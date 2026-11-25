@@ -52,7 +52,7 @@ try {
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
  await check('Library opens on demand, searches instruments, and dismisses with Escape',async()=>{
   assert.equal(await library.isVisible(),false);
-  await bodyFocus();await page.keyboard.press('b');await library.waitFor();
+  await bodyFocus();await page.keyboard.press('l');await library.waitFor();
   await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Search library');
   await page.getByLabel('Search library',{exact:true}).fill('resonant');
   assert.equal(await library.locator('.instrument-card').count(),1);
@@ -121,7 +121,7 @@ try {
   await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Composition preview"]').getBoundingClientRect(),h=document.querySelector('.preview-host'),fit=Math.min(h.clientWidth,h.clientHeight*16/9);return Math.abs(c.width-fit)<3&&c.width>innerWidth*.5;});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await snapshot('focus');
-  await page.keyboard.press('b');await library.waitFor();
+  await page.keyboard.press('l');await library.waitFor();
   await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
   assert.equal(await page.getByRole('button',{name:'Exit focus mode',exact:true}).isVisible(),true);
   await page.keyboard.press('Escape');await page.getByRole('button',{name:'Focus preview',exact:true}).waitFor();

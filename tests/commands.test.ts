@@ -12,7 +12,9 @@ test('keyOf reads letters by code so layouts and Shift do not change them', () =
   assert.equal(keyOf(k({ code: 'KeyB', key: 'B', shiftKey: true }), mac), 'Shift+B');
   assert.equal(keyOf(k({ code: 'KeyS', metaKey: true, shiftKey: true }), mac), 'Shift+Mod+S');
   assert.equal(keyOf(k({ code: 'KeyS', ctrlKey: true }), { mac: false }), 'Mod+S');
-  assert.equal(keyOf(k({ code: 'KeyS', ctrlKey: true }), mac), 'S');
+  assert.equal(keyOf(k({ code: 'KeyS', ctrlKey: true }), mac), 'Ctrl+S');
+  assert.equal(keyOf(k({ code: 'KeyS', metaKey: true }), { mac: false }), 'Meta+S');
+  assert.equal(keyOf(k({ code: 'KeyS', ctrlKey: true, metaKey: true, altKey: true, shiftKey: true }), mac), 'Shift+Alt+Ctrl+Mod+S');
   assert.equal(keyOf(k({ code: 'Space' }), mac), 'Space');
   assert.equal(keyOf(k({ code: 'Digit1' }), mac), 'Digit1');
   assert.equal(keyOf(k({ code: 'Digit1', shiftKey: true }), mac), 'Shift+Digit1');

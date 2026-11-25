@@ -32,6 +32,7 @@ export function useWorkspace() {
     closePopovers(); setFocusMode(value => !value);
     requestAnimationFrame(() => focusButton.current?.focus({ preventScroll: true }));
   };
+  const toggleLibrary = () => { library.current?.togglePopover(); };
   const toggleLayers = () => {
     updatePreferences(value => ({ ...value, layersExpanded: !value.layersExpanded }));
     requestAnimationFrame(() => layersButton.current?.focus({ preventScroll: true }));
@@ -42,5 +43,5 @@ export function useWorkspace() {
   };
   return { ...preferences, focusMode, setFocusMode, libraryOpen, setLibraryOpen, variationOpen, setVariationOpen,
     library, variation, libraryButton, layersButton, inspectorButton, focusButton, variationButton,
-    toggleFocus, toggleLayers, toggleInspector, closePopovers };
+    toggleFocus, toggleLibrary, toggleLayers, toggleInspector, closePopovers };
 }

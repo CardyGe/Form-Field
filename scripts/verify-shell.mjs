@@ -80,20 +80,30 @@ try {
   // ---- Studio keys, and Meridian's moves ----
   const library = page.getByRole('complementary', { name: 'Library', exact: true });
   const layersButton = page.getByRole('button', { name: 'Toggle layer list', exact: true });
-  await check('Studio: b opens the library and l toggles the layer list', async () => {
+  await check('Studio: l opens the library, and the layers button toggles the layer list', async () => {
     assert.equal(await library.isVisible(), false);
-    await bodyFocus(); await page.keyboard.press('b');
+    await bodyFocus(); await page.keyboard.press('l');
     await library.waitFor();
     await page.keyboard.press('Escape'); await library.waitFor({ state: 'hidden' });
     const before = await layersButton.getAttribute('aria-expanded');
-    await bodyFocus(); await page.keyboard.press('l');
+    await layersButton.click();
     await waitFor(async () => (await layersButton.getAttribute('aria-expanded')) !== before, 'the layer list to toggle');
-    await page.keyboard.press('l');
+    await layersButton.click();
     await waitFor(async () => (await layersButton.getAttribute('aria-expanded')) === before, 'the layer list to toggle back');
   });
 
+  await check('Studio: typing brief into the project name changes the name and opens nothing', async () => {
+    const name = page.getByLabel('Project name', { exact: true });
+    const shell = await page.locator('.studio-shell').getAttribute('class');
+    await name.fill(''); await name.focus(); await page.keyboard.type('brief');
+    await page.keyboard.press('Enter');
+    await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'brief', 'the project to be named brief');
+    assert.equal(await library.isVisible(), false, 'the library stays closed');
+    assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
+  });
+
   await check('Studio: with a Meridian layer selected, n presses the Next move while held', async () => {
-    await bodyFocus(); await page.keyboard.press('b'); await library.waitFor();
+    await bodyFocus(); await page.keyboard.press('l'); await library.waitFor();
     await library.getByRole('button', { name: 'Add Meridian', exact: true }).click();
     await library.waitFor({ state: 'hidden' });
     const next = page.getByRole('region', { name: 'Moves', exact: true }).getByRole('button', { name: /^Next/ });

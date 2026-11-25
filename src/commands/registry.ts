@@ -28,12 +28,17 @@ const NAMED: Record<string, string> = {
   BracketLeft: '[', BracketRight: ']', Backslash: '\\',
 };
 
-function isMac(): boolean {
-  if (typeof process !== 'undefined' && process.platform) return process.platform === 'darwin';
-  return typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
+/** The page's platform first; Node's only where there is no navigator. */
+export function isMac(): boolean {
+  if (typeof navigator !== 'undefined') {
+    const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || '';
+    return /mac/i.test(platform);
+  }
+  return typeof process !== 'undefined' && process.platform === 'darwin';
 }
 
-/** Canonical key name: 'B', 'Shift+Mod+S', 'Space', 'Digit1', '?'. Letters and digits come from `code`. */
+/** Canonical key name: 'B', 'Shift+Mod+S', 'Space', 'Digit1', '?'. Letters and digits come from `code`.
+ *  Modifier order: Shift+ Alt+ Ctrl+ (Mac) or Meta+ (elsewhere) Mod+. */
 export function keyOf(e: KeyLike, opts: { mac?: boolean } = {}): string {
   const mac = opts.mac ?? isMac();
   const mod = mac ? e.metaKey : e.ctrlKey;
@@ -44,7 +49,9 @@ export function keyOf(e: KeyLike, opts: { mac?: boolean } = {}): string {
   else if (/^Digit[0-9]$/.test(e.code)) name = e.code;
   else if (NAMED[e.code]) name = NAMED[e.code];
   else { name = e.key; shiftable = false; } // punctuation: Shift is already in the produced character
-  return (shiftable && e.shiftKey ? 'Shift+' : '') + (e.altKey ? 'Alt+' : '') + (mod ? 'Mod+' : '') + name;
+  // The modifier that is not Mod still counts, so Ctrl+B on a Mac never fires a bare-B command.
+  const other = mac ? (e.ctrlKey ? 'Ctrl+' : '') : (e.metaKey ? 'Meta+' : '');
+  return (shiftable && e.shiftKey ? 'Shift+' : '') + (e.altKey ? 'Alt+' : '') + other + (mod ? 'Mod+' : '') + name;
 }
 
 export function createRegistry(): Registry {

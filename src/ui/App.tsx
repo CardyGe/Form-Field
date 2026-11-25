@@ -46,6 +46,8 @@ import { listensToMusic, motionParameters } from '../meridian/panel';
 import { motionIgnored } from '../meridian/parameters';
 import { sameCanvasValues } from '../core/canvas-interaction';
 import { loadInstallation } from './installation';
+import { CommandProvider, useCommands, useContextKeys } from '../commands/CommandProvider';
+import { studioCommands, type StudioApi } from '../commands/studio-commands';
 
 const TAU = Math.PI * 2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -69,6 +71,13 @@ function lookCaption(preset: typeof PRESETS[number]): string {
     ? preset.description : `${FRACTAL_FAMILIES[style]} · ${FRACTAL_VARIANTS[style][variant]}`;
   if (preset.kind === 'kaleidoscope') return `${KALEIDOSCOPE_MOTIFS[Math.round(preset.params.motif ?? 0)]} · ${preset.params.spiral ? 'Spiral' : KALEIDOSCOPE_SYMMETRIES[Math.round(preset.params.group ?? 0)]}`;
   return `${sculptureForms[Math.round(preset.params.form ?? 0)]} · Sculpture`;
+}
+
+/** Studio's keys, registered inside the command provider App renders. `api` is one object App keeps current. */
+function StudioKeys({ api, keys }: { api: StudioApi; keys: Record<string, boolean> }) {
+  useContextKeys(keys);
+  useCommands(studioCommands(api), [api]);
+  return null;
 }
 
 function EditableName({ value, label, maxLength, onCommit }: { value: string; label: string; maxLength: number; onCommit: (s: string) => void }) {
@@ -312,35 +321,26 @@ export default function App() {
     const release = () => endGesture(); window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
     return () => { window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
   }, []);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (exportOpen || mode !== 'studio') return;
-      const command = e.metaKey || e.ctrlKey;
-      if (e.key === 'Escape' && workspace.library.current?.matches(':popover-open')) {
-        e.preventDefault(); workspace.library.current.hidePopover(); workspace.libraryButton.current?.focus(); return;
-      }
-      if (e.key === 'Escape' && workspace.variation.current?.matches(':popover-open')) {
-        e.preventDefault(); workspace.variation.current.hidePopover(); workspace.variationButton.current?.focus(); return;
-      }
-      const target = e.target as HTMLElement;
-      const editing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable;
-      if (!command && !e.altKey && !editing && !e.repeat) {
-        const key = e.key.toLowerCase();
-        if (key === 'f') { e.preventDefault(); workspace.toggleFocus(); return; }
-        if (key === 'b') { e.preventDefault(); workspace.library.current?.togglePopover(); return; }
-        if (key === 'l' && !workspace.focusMode) { e.preventDefault(); workspace.toggleLayers(); return; }
-        if (key === 'i' && !workspace.focusMode) { e.preventDefault(); workspace.toggleInspector(); return; }
-        if (e.key === 'Escape' && workspace.focusMode && !workspace.libraryOpen && !workspace.variationOpen) { e.preventDefault(); workspace.setFocusMode(false); workspace.focusButton.current?.focus(); return; }
-      }
-      if (command && ['s', 'n', 'o'].includes(e.key.toLowerCase()) && shapeEditRef.current) { e.preventDefault(); notify(shapeEditRef.current.draft ? 'Apply or discard this draft first: it is not a Studio project.' : shapeEditRef.current.from === 'perform' ? 'Go back to Perform first: this composition belongs to a clip.' : 'Go back to Map first: this composition belongs to a shape.'); }
-      else if (command && e.key.toLowerCase() === 's') { e.preventDefault(); void save(e.shiftKey); }
-      else if (command && e.key.toLowerCase() === 'n' && !exporting) { e.preventDefault(); void newProject(); }
-      else if (command && e.key.toLowerCase() === 'o') { e.preventDefault(); void open(); }
-      else if (command && e.key.toLowerCase() === 'z' && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-      else if (e.code === 'Space' && !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'SUMMARY'].includes((e.target as HTMLElement).tagName)) { e.preventDefault(); setPlaying(v => !v); }
-    };
-    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  });
+  // Studio's keys run through the command list. One object, refreshed every render, so the commands always reach the latest state.
+  const studioApi = useRef({} as StudioApi).current;
+  const shapeEditNotice = () => { const edit = shapeEditRef.current; if (!edit) return false; notify(edit.draft ? 'Apply or discard this draft first: it is not a Studio project.' : edit.from === 'perform' ? 'Go back to Perform first: this composition belongs to a clip.' : 'Go back to Map first: this composition belongs to a shape.'); return true; };
+  Object.assign(studioApi, {
+    save: asNew => { if (!shapeEditNotice()) void save(asNew); },
+    open: () => { if (!shapeEditNotice()) void open(); },
+    newProject: () => { if (!shapeEditNotice()) void newProject(); },
+    undo, redo,
+    togglePlaying: () => setPlaying(v => !v),
+    toggleFocus: workspace.toggleFocus,
+    toggleLibrary: workspace.toggleLibrary,
+    toggleInspector: workspace.toggleInspector,
+    // An open popover closes first, and focus goes back to its button; then focus mode ends.
+    escape: typing => {
+      if (workspace.library.current?.matches(':popover-open')) { workspace.library.current.hidePopover(); workspace.libraryButton.current?.focus(); return true; }
+      if (workspace.variation.current?.matches(':popover-open')) { workspace.variation.current.hidePopover(); workspace.variationButton.current?.focus(); return true; }
+      if (!typing && workspace.focusMode && !workspace.libraryOpen && !workspace.variationOpen) { workspace.setFocusMode(false); workspace.focusButton.current?.focus(); return true; }
+      return false;
+    },
+  } satisfies StudioApi);
   useEffect(() => { if (exportOpen) workspace.closePopovers(); }, [exportOpen]);
   useEffect(() => { setResolution(`${project.width}x${project.height}`); setExportRate(`${project.fps.num}/${project.fps.den}`); }, [project.width, project.height, project.fps.num, project.fps.den]);
   useEffect(() => window.studio?.onBeforeClose(async () => {
@@ -530,7 +530,7 @@ export default function App() {
 
   const modeSwitch = <><div className="brand"><div className="brand-mark">f<span>f</span></div><div>Form <span>&</span> Field</div></div>
     <div className="mode-switch" role="group" aria-label="Section"><button aria-pressed={mode === 'studio'} onClick={() => setMode('studio')}>Studio</button><button aria-pressed={mode === 'live'} disabled={exporting} title={exporting ? 'Live is available when the export has finished' : 'Live camera to projector'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('live'); }}>Live</button><button aria-pressed={mode === 'map'} disabled={exporting} title={exporting ? 'Map is available when the export has finished' : 'Map shapes onto the projector'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('map'); }}>Map</button><button aria-pressed={mode === 'perform'} disabled={exporting} title={exporting ? 'Perform is available when the export has finished' : 'Play clips and scenes live'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('perform'); }}>Perform</button></div></>;
-  return <div className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
+  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><div className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
     <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
     <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
     <input ref={maskInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], true); e.target.value = ''; }} />
@@ -559,11 +559,11 @@ export default function App() {
     <aside className="left-panel" id="layer-panel" aria-label="Composition layers">
       <div className="layers-heading"><div><Icon name="layers" size={15} /><span className="layer-heading-label">Layers</span><span>{project.layers.length}/4</span></div><button className="icon-button" title="Add instrument" aria-label="Add instrument" popoverTarget="library-drawer"><Icon name="plus" size={16} /></button></div>
       <div className="layer-list">{[...project.layers].reverse().map((layer, reversedIndex) => { const index = project.layers.length - reversedIndex - 1; return <div key={layer.id} className={`layer-row ${selected?.id === layer.id ? 'selected' : ''} ${layer.visible ? '' : 'layer-is-hidden'}`} onClick={() => setSelectedId(layer.id)}><button className="layer-visibility" title={layer.visible ? 'Hide layer' : 'Show layer'} onClick={e => { e.stopPropagation(); editLayer(l => ({ ...l, visible: !l.visible }), layer.id); }}><Icon name={layer.visible ? 'eye' : 'eyeOff'} size={15} /></button><button className="layer-select" title={layer.visible ? layer.name : `${layer.name} · Hidden`} aria-description={layer.visible ? 'Visible layer' : 'Hidden layer'} aria-label={`Select ${layer.name}`} aria-pressed={selected?.id === layer.id} onClick={() => setSelectedId(layer.id)}><span className={`layer-glyph ${layer.kind}`}><Icon name={layer.kind} size={18} /></span><div className="layer-name"><strong>{layer.name}</strong><small>{layer.blend} · {Math.round(layer.opacity * 100)}%</small></div></button><button className="icon-button layer-randomize" title={`Randomize ${layer.name}`} aria-label={`Randomize ${layer.name}`} onClick={e => { e.stopPropagation(); randomizeEffect(layer.id); }}><Icon name="shuffle" size={14} /></button><div className="layer-order"><button title="Move layer forward" disabled={index === project.layers.length - 1} onClick={e => { e.stopPropagation(); moveLayer(index, 1); }}><Icon name="up" size={12} /></button><button title="Move layer backward" disabled={index === 0} onClick={e => { e.stopPropagation(); moveLayer(index, -1); }}><Icon name="down" size={12} /></button></div></div>; })}</div>
-      <button className="layer-panel-toggle" onClick={workspace.toggleLayers} title={workspace.layersExpanded ? 'Collapse layer list · L' : 'Expand layer list · L'} aria-label={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'}><Icon name="layers" size={16}/>{workspace.layersExpanded && <span>Collapse</span>}</button>
+      <button className="layer-panel-toggle" onClick={workspace.toggleLayers} title={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'} aria-label={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'}><Icon name="layers" size={16}/>{workspace.layersExpanded && <span>Collapse</span>}</button>
     </aside>
 
     <section className="center-panel"><div className="viewer-toolbar">
-      <div className="workspace-tools"><button ref={workspace.libraryButton} className={`workspace-tool ${workspace.libraryOpen ? 'active' : ''}`} aria-label="Open library" aria-expanded={workspace.libraryOpen} aria-controls="library-drawer" popoverTarget="library-drawer" title="Library · B"><Icon name="library" size={16}/><span>Library</span></button><button ref={workspace.layersButton} className={`workspace-tool ${workspace.layersExpanded ? 'active' : ''}`} aria-label="Toggle layer list" aria-expanded={workspace.layersExpanded} aria-controls="layer-panel" onClick={workspace.toggleLayers} disabled={workspace.focusMode} title="Layers · L"><Icon name="layers" size={16}/></button><span className="viewer-meta">{project.width} × {project.height}<span> · {Number((project.fps.num / project.fps.den).toFixed(2))} fps</span></span></div>
+      <div className="workspace-tools"><button ref={workspace.libraryButton} className={`workspace-tool ${workspace.libraryOpen ? 'active' : ''}`} aria-label="Open library" aria-expanded={workspace.libraryOpen} aria-controls="library-drawer" popoverTarget="library-drawer" title="Library · L"><Icon name="library" size={16}/><span>Library</span></button><button ref={workspace.layersButton} className={`workspace-tool ${workspace.layersExpanded ? 'active' : ''}`} aria-label="Toggle layer list" aria-expanded={workspace.layersExpanded} aria-controls="layer-panel" onClick={workspace.toggleLayers} disabled={workspace.focusMode} title="Layers"><Icon name="layers" size={16}/></button><span className="viewer-meta">{project.width} × {project.height}<span> · {Number((project.fps.num / project.fps.den).toFixed(2))} fps</span></span></div>
       <div className="viewer-options"><span className="live-badge"><i />{exporting ? 'Exporting' : playing ? 'Playing' : 'Paused'}</span><button className={checker ? 'selected-tool' : ''} title="Toggle transparency checker" aria-pressed={checker} onClick={() => setChecker(v => !v)}><Icon name="grid" size={15} /></button><button ref={workspace.inspectorButton} className={`workspace-tool ${workspace.inspectorOpen && !workspace.focusMode ? 'active' : ''}`} aria-label="Toggle inspector" aria-expanded={workspace.inspectorOpen && !workspace.focusMode} aria-controls="inspector-panel" onClick={workspace.toggleInspector} disabled={workspace.focusMode} title="Inspector · I"><Icon name="inspector" size={16}/></button><button ref={workspace.focusButton} className="workspace-tool focus-toggle" aria-label={workspace.focusMode ? 'Exit focus mode' : 'Focus preview'} aria-pressed={workspace.focusMode} onClick={workspace.toggleFocus} title={workspace.focusMode ? 'Exit focus · F or Esc' : 'Focus preview · F'}><Icon name="focus" size={16}/><span>{workspace.focusMode ? 'Exit focus' : 'Focus'}</span></button></div>
     </div>
       <div className="preview-stage">{flashGuardOff && <div className="m-flash-warning" role="alert">Meridian flash guard is off</div>}<Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
@@ -629,7 +629,7 @@ export default function App() {
       <div className="export-actions"><button className="secondary-button" disabled={exporting || stillBusy} onClick={() => void still()}><Icon name="image" size={16} />{stillBusy ? 'Rendering still…' : 'Save PNG still'}</button>{exporting ? <button className="secondary-button danger" onClick={async () => { cancel.current = true; try { if (activeJob.current) await window.studio?.cancelExport(activeJob.current); } catch (e) { reportError(String(e)); } }}>Stop safely</button> : <button className="primary-button" onClick={() => void startExport()} disabled={stillBusy || !window.studio || !status || !status.ffmpeg || !status.ffprobe}><Icon name="download" size={16} />{isEvolving(project)?'Render clip':'Render loop'}</button>}</div>
       {jobs.some(j => ['interrupted', 'cancelled', 'failed'].includes(j.status)) && <div className="recoverable-jobs"><h3>Recoverable jobs</h3>{jobs.filter(j => ['interrupted', 'cancelled', 'failed'].includes(j.status)).slice(0, 3).map(job => <div key={job.id}><span>{job.request.project.name}<small>{job.completedFrames.length}/{job.totalFrames} frames · {job.status}</small></span><button disabled={exporting} onClick={async () => { try { const resumed = await window.studio!.resumeExport(job.id); await runJob(resumed); } catch (e) { reportError(String(e)); } }}>Resume <Icon name="arrow" size={13} /></button></div>)}</div>}
     </section></ExportDialog>}
-  </div>;
+  </div></CommandProvider>;
 }
 
 function slug(name: string) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'composition'; }
