@@ -1,0 +1,494 @@
+{
+  "repaired": true,
+  "show": {
+    "format": "formshow",
+    "groups": [
+      {
+        "id": "g1",
+        "locked": false,
+        "name": "Group",
+        "visible": true
+      }
+    ],
+    "links": [
+      {
+        "amount": 1,
+        "attackMs": 10,
+        "high": 1,
+        "id": "l1",
+        "input": "audio.bass",
+        "low": 0,
+        "mode": "modulate",
+        "name": "Bass to A",
+        "on": true,
+        "releaseMs": 100,
+        "target": "shape.a.brightness"
+      }
+    ],
+    "performance": {
+      "clips": [],
+      "launchQuantize": "1bar",
+      "scenes": [],
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-3",
+          "name": "Zone 3",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-4",
+          "name": "Zone 4",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-5",
+          "name": "Zone 5",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-6",
+          "name": "Zone 6",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-7",
+          "name": "Zone 7",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-8",
+          "name": "Ceiling",
+          "protected": true,
+          "target": null
+        }
+      ]
+    },
+    "photo": null,
+    "sceneFade": 4,
+    "sceneId": "s1",
+    "scenes": [
+      {
+        "fadeSeconds": 3,
+        "id": "s1",
+        "name": "Scene 1",
+        "shapes": {
+          "a": {
+            "blocker": false,
+            "border": {
+              "colour": "shape",
+              "glow": 0,
+              "width": 0
+            },
+            "brightness": 1,
+            "fill": "colour",
+            "placement": {
+              "kind": "fit",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "pin": null,
+              "turn": 0,
+              "zoom": 1
+            },
+            "softEdge": 0,
+            "sourceId": "inst-a",
+            "tint": "#ffffff",
+            "visible": true
+          },
+          "b": {
+            "blocker": false,
+            "border": {
+              "colour": "shape",
+              "glow": 0,
+              "width": 0
+            },
+            "brightness": 1,
+            "fill": "colour",
+            "placement": {
+              "kind": "fit",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "pin": null,
+              "turn": 0,
+              "zoom": 1
+            },
+            "softEdge": 0,
+            "sourceId": null,
+            "tint": "#ffffff",
+            "visible": true
+          }
+        }
+      }
+    ],
+    "shapes": [
+      {
+        "blocker": false,
+        "border": {
+          "colour": "shape",
+          "glow": 0,
+          "width": 0
+        },
+        "brightness": 1,
+        "colour": "#ff0000",
+        "fill": "colour",
+        "groupId": "g1",
+        "holes": [],
+        "id": "a",
+        "locked": false,
+        "name": "A",
+        "placement": {
+          "kind": "fit",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "pin": null,
+          "turn": 0,
+          "zoom": 1
+        },
+        "points": [
+          {
+            "x": 0.1,
+            "y": 0.1
+          },
+          {
+            "x": 0.9,
+            "y": 0.1
+          },
+          {
+            "x": 0.5,
+            "y": 0.9
+          }
+        ],
+        "softEdge": 0,
+        "sourceId": "inst-a",
+        "tint": "#ffffff",
+        "visible": true
+      },
+      {
+        "blocker": false,
+        "border": {
+          "colour": "shape",
+          "glow": 0,
+          "width": 0
+        },
+        "brightness": 1,
+        "colour": "#00aaff",
+        "fill": "colour",
+        "groupId": "g1",
+        "holes": [],
+        "id": "b",
+        "locked": false,
+        "name": "B",
+        "placement": {
+          "kind": "fit",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "pin": null,
+          "turn": 0,
+          "zoom": 1
+        },
+        "points": [
+          {
+            "x": 0.2,
+            "y": 0.2
+          },
+          {
+            "x": 0.6,
+            "y": 0.2
+          },
+          {
+            "x": 0.6,
+            "y": 0.6
+          },
+          {
+            "x": 0.2,
+            "y": 0.6
+          }
+        ],
+        "softEdge": 0,
+        "sourceId": null,
+        "tint": "#ffffff",
+        "visible": true
+      }
+    ],
+    "sources": [
+      {
+        "id": "inst-a",
+        "kind": "instrument",
+        "project": {
+          "background": "#100d1c",
+          "duration": 10,
+          "fps": {
+            "den": 1,
+            "num": 30
+          },
+          "height": 2160,
+          "id": "id-1",
+          "layers": [
+            {
+              "blend": "normal",
+              "id": "id-2",
+              "kind": "relief",
+              "mask": {
+                "invert": false,
+                "kind": "none",
+                "size": 0.8,
+                "softness": 0.15
+              },
+              "modulations": {},
+              "name": "Neon Shutters",
+              "opacity": 1,
+              "palette": [
+                "#ff5fa2",
+                "#5ff2ff",
+                "#ffe45c",
+                "#b28cff",
+                "#ff9a3c",
+                "#0a0614"
+              ],
+              "params": {
+                "anisotropy": 0,
+                "axis": 0,
+                "backgroundOpacity": 1,
+                "bendAmount": 0,
+                "bendAngle": 0,
+                "bendChroma": 0,
+                "bendCycles": 1,
+                "bendDetail": 3,
+                "bendFalloff": 0.5,
+                "bendField": 0,
+                "bendPoints": 3,
+                "bendScale": 3,
+                "bevel": 0.12,
+                "clearcoat": 0,
+                "columns": 7,
+                "cycles": 1,
+                "delayShape": 1,
+                "delaySpread": 0.6,
+                "depth": 0.5,
+                "echo": 0,
+                "echoBlend": 0,
+                "echoBlock": 0,
+                "echoCentreX": 0,
+                "echoCentreY": 0,
+                "echoColourDrift": 0,
+                "echoCrush": 0,
+                "echoDriftX": 0,
+                "echoDriftY": 0,
+                "echoEdge": 0,
+                "echoEvents": 0,
+                "echoFrame": 0,
+                "echoHue": 0,
+                "echoKeep": 0,
+                "echoLens": 0,
+                "echoMelt": 0,
+                "echoPixel": 0,
+                "echoPunch": 0,
+                "echoRotate": 0,
+                "echoRound": 0,
+                "echoSlip": 0,
+                "echoSquare": 0,
+                "echoStreak": 0,
+                "echoStreakAxis": 0,
+                "echoTiltX": 0,
+                "echoTiltY": 0,
+                "echoWindow": 0,
+                "echoZoom": 0.96,
+                "eddyScale": 1.4,
+                "exposure": 1,
+                "fillLight": 0.26,
+                "flowDirection": 0,
+                "gap": 0.08,
+                "glowMix": 0,
+                "glowSize": 0.5,
+                "glowSpread": 0,
+                "glowStreak": 0,
+                "glowStreakAngle": 0,
+                "glowStreakShape": 0,
+                "glowThreshold": 0.5,
+                "glowTint": 0,
+                "gradCycles": 0,
+                "gradKeep": 0,
+                "gradMidpoint": 0.5,
+                "gradMix": 0,
+                "gradOffset": 0,
+                "gradPalette": 0,
+                "gradeHighlightColour": 2,
+                "gradeHighlightTint": 0,
+                "gradeShadowColour": 1,
+                "gradeShadowTint": 0,
+                "gradeTemperature": 0,
+                "gradeTint": 0,
+                "highlightRoll": 0,
+                "hingeBias": 0,
+                "hue": 0,
+                "keyHigh": 1,
+                "keyHue": 120,
+                "keyHueRange": 40,
+                "keyInvert": 0,
+                "keyLow": 0.25,
+                "keyMix": 0,
+                "keyMode": 0,
+                "keySoftness": 0.1,
+                "lightAngle": -0.7,
+                "lightHeight": 1,
+                "liquidAmount": 0,
+                "liquidChroma": 0,
+                "liquidCycles": 1,
+                "liquidDetail": 3,
+                "liquidScale": 2,
+                "liquidSteps": 6,
+                "liquidStyle": 0,
+                "liquidTrail": 0,
+                "lumaWarpAmount": 0,
+                "lumaWarpAngle": 90,
+                "lumaWarpChannel": 0,
+                "lumaWarpChroma": 0,
+                "lumaWarpMode": 0,
+                "lumaWarpSoft": 0.2,
+                "lumaWarpSource": 0,
+                "lumaWarpThreshold": 0,
+                "mirrorAmount": 0,
+                "mirrorAngle": 0,
+                "mirrorMode": 0,
+                "mirrorSegments": 6,
+                "mirrorTurns": 0,
+                "motion": 1,
+                "opening": 0.65,
+                "organic": 0,
+                "panelMix": 0.5,
+                "pause": 0.4,
+                "phaseOffset": 0,
+                "phaseSpread": 0,
+                "phrase": 0,
+                "polarAmount": 0,
+                "polarCentreX": 0,
+                "polarCentreY": 0,
+                "polarMode": 0,
+                "polarTwist": 0,
+                "printAngle": 45,
+                "printArea": 0,
+                "printCeiling": 1,
+                "printColour": 0,
+                "printDot": 0,
+                "printEdgeFeather": 0.25,
+                "printEdgeSense": 0.5,
+                "printEdgeWidth": 12,
+                "printFloor": 0,
+                "printGain": 0,
+                "printInk": 1,
+                "printInvert": 0,
+                "printMatrix": 2,
+                "printMax": 0.8,
+                "printMix": 0,
+                "printPaper": 0,
+                "printScroll": 0,
+                "printSize": 8,
+                "printSoft": 0,
+                "printType": 0,
+                "reliefMode": 1,
+                "rotation": 0,
+                "roughness": 0.35,
+                "roundness": 0,
+                "saturation": 1,
+                "scale": 1,
+                "seed": 1729,
+                "shadow": 0.6,
+                "shadowLift": 0,
+                "sheenAngle": 0,
+                "slitBlocks": 8,
+                "slitChroma": 0,
+                "slitDecay": 0.7,
+                "slitDirection": 0,
+                "slitMode": 0,
+                "slitReach": 1,
+                "slitScroll": 0,
+                "slitShape": 0,
+                "slitShift": 0,
+                "slitSlices": 12,
+                "slitSmooth": 0,
+                "slitSpan": 30,
+                "slitTwist": 0,
+                "slitZoom": 0,
+                "splitAmount": 0,
+                "splitAngle": 0,
+                "splitBlocks": 0,
+                "splitChance": 0.5,
+                "splitOrder": 0,
+                "splitSamples": 3,
+                "splitShape": 0,
+                "splitThreshold": 0.15,
+                "splitTravel": 1,
+                "splitWaves": 4,
+                "stagger": 0,
+                "stretch": 1,
+                "toneContrast": 1,
+                "toneGamma": 1,
+                "tonePivot": 0.18,
+                "toonBands": 5,
+                "toonCycles": 0,
+                "toonMix": 1,
+                "toonOffset": 0,
+                "toonOutline": 2.5,
+                "toonOutlineColor": 0,
+                "toonSoftness": 0,
+                "travel": 0.6,
+                "twist": 0,
+                "vibrance": 0,
+                "warp": 0,
+                "warpScale": 1.2,
+                "waveCount": 2
+              },
+              "transform": {
+                "rotation": 0,
+                "scale": 1,
+                "x": 0,
+                "y": 0
+              },
+              "visible": true
+            }
+          ],
+          "name": "Untitled composition",
+          "schemaVersion": 1,
+          "seed": 1729,
+          "transparent": false,
+          "width": 3840
+        },
+        "revision": 0,
+        "speed": 1,
+        "tempoSync": null
+      }
+    ],
+    "stage": {
+      "height": 1080,
+      "width": 1920
+    },
+    "stageCorners": null,
+    "triggers": [],
+    "version": 9,
+    "videos": []
+  }
+}

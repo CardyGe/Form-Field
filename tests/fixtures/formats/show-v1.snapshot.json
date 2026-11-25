@@ -1,0 +1,170 @@
+{
+  "repaired": false,
+  "show": {
+    "format": "formshow",
+    "groups": [],
+    "links": [],
+    "performance": {
+      "clips": [],
+      "launchQuantize": "1bar",
+      "scenes": [],
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-3",
+          "name": "Zone 3",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-4",
+          "name": "Zone 4",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-5",
+          "name": "Zone 5",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-6",
+          "name": "Zone 6",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-7",
+          "name": "Zone 7",
+          "protected": false,
+          "target": null
+        },
+        {
+          "id": "zone-8",
+          "name": "Ceiling",
+          "protected": true,
+          "target": null
+        }
+      ]
+    },
+    "photo": null,
+    "sceneFade": 2,
+    "sceneId": null,
+    "scenes": [],
+    "shapes": [
+      {
+        "blocker": false,
+        "border": {
+          "colour": "shape",
+          "glow": 0,
+          "width": 0
+        },
+        "brightness": 1,
+        "colour": "#ff0000",
+        "fill": "colour",
+        "groupId": null,
+        "holes": [],
+        "id": "a",
+        "locked": false,
+        "name": "A",
+        "placement": {
+          "kind": "fit",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "pin": null,
+          "turn": 0,
+          "zoom": 1
+        },
+        "points": [
+          {
+            "x": 0.1,
+            "y": 0.1
+          },
+          {
+            "x": 0.9,
+            "y": 0.1
+          },
+          {
+            "x": 0.5,
+            "y": 0.9
+          }
+        ],
+        "softEdge": 0,
+        "sourceId": null,
+        "tint": "#ffffff",
+        "visible": true
+      },
+      {
+        "blocker": false,
+        "border": {
+          "colour": "shape",
+          "glow": 0,
+          "width": 0
+        },
+        "brightness": 1,
+        "colour": "#00aaff",
+        "fill": "colour",
+        "groupId": null,
+        "holes": [],
+        "id": "b",
+        "locked": true,
+        "name": "B",
+        "placement": {
+          "kind": "fit",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "pin": null,
+          "turn": 0,
+          "zoom": 1
+        },
+        "points": [
+          {
+            "x": 0.2,
+            "y": 0.2
+          },
+          {
+            "x": 0.6,
+            "y": 0.2
+          },
+          {
+            "x": 0.6,
+            "y": 0.6
+          },
+          {
+            "x": 0.2,
+            "y": 0.6
+          }
+        ],
+        "softEdge": 0,
+        "sourceId": null,
+        "tint": "#ffffff",
+        "visible": true
+      }
+    ],
+    "sources": [],
+    "stage": {
+      "height": 1080,
+      "width": 1920
+    },
+    "stageCorners": null,
+    "triggers": [],
+    "version": 9,
+    "videos": []
+  }
+}
