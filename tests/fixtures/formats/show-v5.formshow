@@ -62,7 +62,7 @@
       "kind": "instrument",
       "project": {
         "schemaVersion": 1,
-        "id": "fd0f08b2-0201-45aa-8628-8a13cd379e7c",
+        "id": "2e106938-05ad-42ec-afc5-a116179bd4fb",
         "name": "Untitled composition",
         "seed": 1729,
         "duration": 10,
@@ -76,7 +76,7 @@
         "transparent": false,
         "layers": [
           {
-            "id": "e905b9e2-4466-4f70-9c1c-610dc2c8cd01",
+            "id": "c7383e88-05f6-417d-bda5-7b0c389c2f1c",
             "name": "Neon Shutters",
             "kind": "relief",
             "visible": true,
@@ -377,7 +377,7 @@
       "id": "l1",
       "input": "audio.bass",
       "target": "shape.a.brightness",
-      "mode": "level",
+      "mode": "modulate",
       "amount": 1,
       "low": 0,
       "high": 1,

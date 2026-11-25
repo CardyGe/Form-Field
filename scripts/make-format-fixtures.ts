@@ -42,7 +42,7 @@ write('show-v5.formshow', {
   sources: [{ id: 'inst-a', kind: 'instrument', project: composition('porcelain-shutters'), speed: 1, revision: 0 }],
   groups: [{ id: 'g1', name: 'Group', visible: true, locked: false }], photo: null, stageCorners: null,
   scenes: [{ id: 's1', name: 'Scene 1', fadeSeconds: 3, shapes: { a: sceneState('inst-a'), b: sceneState(null) } }], sceneId: 's1', sceneFade: 4,
-  links: [{ id: 'l1', input: 'audio.bass', target: 'shape.a.brightness', mode: 'level', amount: 1, low: 0, high: 1, attackMs: 10, releaseMs: 100, on: true, name: 'Bass to A' }],
+  links: [{ id: 'l1', input: 'audio.bass', target: 'shape.a.brightness', mode: 'modulate', amount: 1, low: 0, high: 1, attackMs: 10, releaseMs: 100, on: true, name: 'Bass to A' }],
   triggers: [],
 });
 
