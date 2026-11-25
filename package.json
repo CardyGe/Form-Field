@@ -21,6 +21,7 @@
     "test:ui": "npm run build && node scripts/verify-ui.mjs",
     "test:workspace": "npm run build && node scripts/verify-workspace-ui.mjs",
     "test:packaged": "node scripts/verify-packaged.mjs",
+    "test:shell": "npm run build && node scripts/verify-shell.mjs",
     "test:map": "npm run build && node scripts/verify-map.mjs",
     "test:perform": "npm run build && node scripts/verify-perform.mjs",
     "test:perform:soak": "npm run build && node scripts/verify-perform-soak.mjs",

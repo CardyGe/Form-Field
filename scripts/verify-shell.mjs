@@ -1,0 +1,262 @@
+// Real Electron smoke check of the app's shell: the four screens, the projector windows and today's keyboard.
+// Run: npm run test:shell   (builds first). Uses a throwaway user-data folder under work/shell/<timestamp>/.
+// It pins what the keys do now, so later changes to how keys are wired can be checked against it.
+// Writes a screenshot of each screen to the same folder.
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { _electron as electron } from 'playwright';
+
+const root = process.cwd();
+const out = path.join(root, 'work/shell', new Date().toISOString().replace(/[:.]/g, '-'));
+const profile = path.join(out, 'profile');
+await fs.mkdir(profile, { recursive: true });
+
+// Output windows open as ordinary windows here, so a run never takes over the screens.
+const env = { ...process.env, STUDIO_LIVE_TEST_WINDOW: '1' };
+delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
+const app = await electron.launch({ args: [root, `--user-data-dir=${profile}`, '--mute-audio'], env });
+// File dialogs are never answered: nothing here opens or saves a file.
+await app.evaluate(({ dialog }) => {
+  dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
+  dialog.showSaveDialog = async () => ({ canceled: true, filePath: undefined });
+});
+const page = await app.firstWindow();
+const errors = [], consoleErrors = [], checks = [];
+page.setDefaultTimeout(15000);
+page.on('pageerror', e => errors.push(String(e)));
+page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+await page.setViewportSize({ width: 1512, height: 982 }).catch(() => {});
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function check(name, run) {
+  await run();
+  assert.deepEqual(errors, [], `page errors during "${name}"`);
+  checks.push(name);
+  console.log('PASS ' + name);
+}
+const snapshot = name => page.screenshot({ path: path.join(out, name + '.png') });
+const waitFor = async (test, what, ms = 10000) => {
+  const end = Date.now() + ms;
+  for (;;) { if (await test()) return; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(40); }
+};
+const pressed = locator => locator.getAttribute('aria-pressed');
+// Map, Live and Perform draw over Studio with their own copy of the section switch.
+const go = async name => {
+  const over = page.locator('.live-shell');
+  await ((await over.count()) ? over : page).getByRole('button', { name, exact: true }).first().click();
+};
+// Keys act on the page, not a text box: park the focus on a button.
+const bodyFocus = () => page.getByRole('button', { name: 'Toggle layer list', exact: true }).focus();
+const stageOf = () => page.getByLabel('Stage', { exact: true });
+const outputWindow = async open => {
+  const opened = app.waitForEvent('window', { timeout: 15000 });
+  await open.click();
+  const win = await opened;
+  win.on('pageerror', e => errors.push(`output: ${e}`));
+  return win;
+};
+const closeAndWait = async (win, close, reopen) => {
+  const closed = win.waitForEvent('close', { timeout: 15000 });
+  await close.click();
+  await closed;
+  await reopen.waitFor();
+};
+
+try {
+  await page.getByText('Export engine ready', { exact: true }).waitFor();
+  await page.getByLabel('Project name', { exact: true }).waitFor();
+
+  // ---- the four screens ----
+  await check('each of the four screens opens from the Section switch', async () => {
+    await snapshot('studio');
+    await go('Live'); await page.getByRole('region', { name: 'Live', exact: true }).waitFor(); await snapshot('live');
+    await go('Map'); await page.getByRole('region', { name: 'Map', exact: true }).waitFor(); await snapshot('map');
+    await go('Perform'); await page.getByRole('region', { name: 'Perform', exact: true }).waitFor(); await snapshot('perform');
+    await go('Studio'); await page.getByLabel('Project name', { exact: true }).waitFor();
+    assert.equal(await page.locator('.live-shell').count(), 0);
+  });
+
+  // ---- Studio keys, and Meridian's moves ----
+  const library = page.getByRole('complementary', { name: 'Library', exact: true });
+  const layersButton = page.getByRole('button', { name: 'Toggle layer list', exact: true });
+  await check('Studio: b opens the library and l toggles the layer list', async () => {
+    assert.equal(await library.isVisible(), false);
+    await bodyFocus(); await page.keyboard.press('b');
+    await library.waitFor();
+    await page.keyboard.press('Escape'); await library.waitFor({ state: 'hidden' });
+    const before = await layersButton.getAttribute('aria-expanded');
+    await bodyFocus(); await page.keyboard.press('l');
+    await waitFor(async () => (await layersButton.getAttribute('aria-expanded')) !== before, 'the layer list to toggle');
+    await page.keyboard.press('l');
+    await waitFor(async () => (await layersButton.getAttribute('aria-expanded')) === before, 'the layer list to toggle back');
+  });
+
+  await check('Studio: with a Meridian layer selected, n presses the Next move while held', async () => {
+    await bodyFocus(); await page.keyboard.press('b'); await library.waitFor();
+    await library.getByRole('button', { name: 'Add Meridian', exact: true }).click();
+    await library.waitFor({ state: 'hidden' });
+    const next = page.getByRole('region', { name: 'Moves', exact: true }).getByRole('button', { name: /^Next/ });
+    await next.waitFor();
+    const hold = page.getByRole('region', { name: 'Moves', exact: true }).getByRole('button', { name: /^Hold/ });
+    assert.equal(await pressed(next), 'false');
+    await bodyFocus();
+    await page.keyboard.down('n');
+    await waitFor(async () => (await pressed(next)) === 'true', 'Next to read as pressed');
+    assert.equal(await pressed(hold), 'false', 'only the matching move is pressed');
+    await snapshot('studio-meridian-move');
+    await page.keyboard.up('n');
+    await waitFor(async () => (await pressed(next)) === 'false', 'Next to be released');
+  });
+
+  // ---- Live ----
+  await check('Live: Open output opens a projector window and Close output closes it', async () => {
+    await go('Live');
+    await page.getByRole('region', { name: 'Live', exact: true }).waitFor();
+    const open = page.getByRole('button', { name: 'Open output', exact: true });
+    await waitFor(async () => (await open.count()) === 1 && await open.isEnabled(), 'Live Open output to be enabled');
+    const win = await outputWindow(open);
+    const close = page.getByRole('button', { name: 'Close output', exact: true });
+    await close.waitFor();
+    assert.equal(app.windows().filter(w => !w.isClosed()).length, 2);
+    await closeAndWait(win, close, open);
+  });
+
+  // ---- Map ----
+  await check('Map: Open output opens a projector window and Close output closes it', async () => {
+    await go('Map');
+    await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
+    const open = page.getByRole('button', { name: 'Open output', exact: true });
+    await waitFor(async () => (await open.count()) === 1 && await open.isEnabled(), 'Map Open output to be enabled');
+    const win = await outputWindow(open);
+    await win.waitForURL(/#map-output/);
+    const close = page.getByRole('button', { name: 'Close output', exact: true });
+    await close.waitFor();
+    assert.equal(app.windows().filter(w => !w.isClosed()).length, 2);
+    await closeAndWait(win, close, open);
+  });
+
+  const tool = name => page.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name, exact: true });
+  await check('Map: r selects the Rectangle tool', async () => {
+    await stageOf().waitFor();
+    assert.equal(await pressed(tool('Select')), 'true');
+    await page.getByLabel('Stage area', { exact: true }).focus();
+    await page.keyboard.press('r');
+    await waitFor(async () => (await pressed(tool('Rectangle'))) === 'true', 'the Rectangle tool to be chosen');
+    assert.equal(await pressed(tool('Select')), 'false');
+    await page.keyboard.press('v');
+    await waitFor(async () => (await pressed(tool('Select'))) === 'true', 'the Select tool to come back');
+  });
+
+  await check('Map: b taps the tempo, and four taps 400 ms apart read about 150 BPM', async () => {
+    const bpm = page.getByLabel('BPM', { exact: true }).first();
+    await bpm.waitFor();
+    const read = async () => (await bpm.evaluate(el => 'value' in el && el.value !== undefined && el.tagName === 'INPUT' ? `${el.value} BPM` : el.textContent)).trim();
+    const before = await read();
+    assert.notEqual(before, '150 BPM', 'the readout already shows the tapped tempo');
+    await page.getByLabel('Stage area', { exact: true }).focus();
+    for (let i = 0; i < 4; i++) { if (i) await sleep(400); await page.keyboard.press('b'); }
+    await waitFor(async () => (await read()) !== before, 'the BPM readout to change');
+    const tapped = parseInt(await read(), 10);
+    assert.ok(Math.abs(tapped - 150) <= 8, `four taps 400 ms apart read ${tapped} BPM`);
+  });
+
+  await check('Map: 1 switches to scene 1 when two scenes exist', async () => {
+    const scenes = page.getByRole('toolbar', { name: 'Scenes', exact: true });
+    await scenes.getByRole('button', { name: '+ Scene', exact: true }).click();
+    await scenes.getByRole('button', { name: '+ Scene', exact: true }).click();
+    const one = scenes.getByRole('button', { name: /Scene 1$/ }), two = scenes.getByRole('button', { name: /Scene 2$/ });
+    await waitFor(async () => (await pressed(two)) === 'true', 'scene 2 to be the one on stage');
+    assert.equal(await pressed(one), 'false');
+    await page.getByLabel('Stage area', { exact: true }).focus();
+    await page.keyboard.press('1');
+    await waitFor(async () => (await pressed(one)) === 'true', 'scene 1 to be the one on stage');
+    assert.equal(await pressed(two), 'false');
+    await page.keyboard.press('2');
+    await waitFor(async () => (await pressed(two)) === 'true', 'scene 2 to come back');
+  });
+
+  // ---- Perform ----
+  let wall;
+  const view = () => page.evaluate(() => window.__studioTest.perform());
+  await check('Perform: Space with the show stopped does nothing', async () => {
+    await go('Perform');
+    await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+    const before = await view();
+    assert.equal(before.running, false);
+    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 4 } });
+    await page.keyboard.press('Space');
+    await sleep(300);
+    const after = await view();
+    assert.equal(after.running, false);
+    assert.deepEqual(after.clock, before.clock);
+    assert.equal(await page.getByRole('button', { name: 'Start show' }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: 'End show' }).count(), 0);
+  });
+
+  // Amber needs a running show: one shape in Map, zone 1 on it, two scenes with a look in zone 1.
+  await go('Map');
+  await check('Perform: a one-zone show can be built and started', async () => {
+    const stage = stageOf();
+    await stage.waitFor();
+    const r = await stage.evaluate(c => { const b = c.getBoundingClientRect(); return { left: b.left, top: b.top, width: b.width, height: b.height }; });
+    const at = (fx, fy) => [r.left + fx * r.width, r.top + fy * r.height];
+    await tool('Rectangle').click();
+    await page.mouse.move(...at(.1, .15)); await page.mouse.down();
+    await page.mouse.move(...at(.25, .4), { steps: 4 }); await page.mouse.move(...at(.4, .6), { steps: 4 }); await page.mouse.up();
+    await tool('Select').click();
+    await go('Perform');
+    await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Choose the place for zone 1' }).click();
+    await page.getByRole('menuitem', { name: 'Shape 1', exact: true }).click();
+    const cell = (row, zone) => page.locator(`[data-cell="${row}-${zone}"]`);
+    for (const row of [0, 1]) {
+      await page.getByRole('button', { name: 'Add scene' }).click();
+      await cell(row, 0).click();
+      await page.locator('[data-pf-look="preset:salt-mandala"]').click();
+      await page.locator(`[data-cell="${row}-0"][data-filled="true"]`).waitFor({ timeout: 4000 });
+      await page.getByRole('button', { name: 'Close looks' }).click();
+    }
+    // Looks are prepared on the projector's picture: the wall must be open before the show can arm a scene.
+    const openWall = page.getByRole('button', { name: 'Open projector', exact: true });
+    await waitFor(async () => await openWall.isEnabled(), 'Open projector to be enabled');
+    wall = await outputWindow(openWall);
+    await page.getByRole('button', { name: 'Close projector', exact: true }).waitFor();
+    const start = page.getByRole('button', { name: 'Start show' });
+    await waitFor(async () => await start.isEnabled(), 'Start show to be enabled');
+    await start.click();
+    await page.getByRole('button', { name: 'End show' }).waitFor();
+    assert.equal((await view()).running, true);
+    await snapshot('perform-running');
+  });
+
+  await check('Perform: 1 held then released lights amber strip 1 while it waits and clears it once it lands', async () => {
+    const amber = page.getByRole('button', { name: 'Amber 1', exact: true });
+    const flashing = async () => /\bflash\b/.test(await amber.getAttribute('class'));
+    // The room stays black until Send All and Bank next: bring the first scene in, as a performer would.
+    await page.evaluate(() => window.__studioTest.react.testBeat(true));
+    await page.getByRole('button', { name: 'Send All', exact: true }).click();
+    await waitFor(async () => (await view()).controls.ready, 'Send All to be read');
+    await waitFor(async () => (await view()).armed.length >= 1, 'the first scene to arm', 20000);
+    await page.getByRole('button', { name: 'Bank next', exact: true }).click();
+    await waitFor(async () => (await view()).launcher.sceneIndex === 0, 'the first scene to land', 20000);
+    const first = (await view()).launcher.playing[0];
+    assert.notEqual(first, null);
+    assert.equal(await flashing(), false, 'amber strip 1 is steady once its clip plays');
+    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 4 } });
+    await page.keyboard.down('Digit1');
+    await waitFor(flashing, 'amber strip 1 to light');
+    await snapshot('perform-amber');
+    await page.keyboard.up('Digit1');
+    await waitFor(async () => (await view()).launcher.playing[0] !== first, 'the next clip to land in zone 1', 20000);
+    await waitFor(async () => !(await flashing()), 'amber strip 1 to clear');
+  });
+
+  await check('Perform: Close projector closes the wall window', async () => {
+    await closeAndWait(wall, page.getByRole('button', { name: 'Close projector', exact: true }), page.getByRole('button', { name: 'Open projector', exact: true }));
+  });
+} finally {
+  if (consoleErrors.length) console.log(`note: ${consoleErrors.length} console error(s), first: ${consoleErrors[0].slice(0, 200)}`);
+  await app.close().catch(() => {});
+}
+console.log(`\n${checks.length} checks passed. Screenshots: ${path.relative(root, out)}`);
