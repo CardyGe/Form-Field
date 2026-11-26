@@ -651,6 +651,25 @@ try {
     await studio.getByLabel('Change all linked shapes', { exact: true }).check();
   });
 
+  await check('a library click on two of three shapes sharing a look changes those two only', async () => {
+    // Follows the check above: three cells share Hot Mandala, the fourth plays its own look.
+    const plays = () => studio.locator('.map-shape-list li.member .map-row-plays').allTextContents();
+    const start = await plays();
+    assert.equal(start.filter(n => n === 'Hot Mandala').length, 3, `three cells do not share Hot Mandala: ${start.join(', ')}`);
+    await focusStage(); await studio.keyboard.press('Escape');
+    // The top cell first: the bottom cell's turn handle sits over the top cell's middle.
+    await clickOn([.5, .3]); await clickOn([.5, .5], ['Shift']);
+    await openSection(studio, 'effect');
+    await studio.getByRole('button', { name: 'Looks', exact: true }).click();
+    const named = (await studio.locator('aside.lib .lib-target').textContent()).trim();
+    assert.equal(named, '2 shapes', `the library header reads ${named}`);
+    await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
+    await studio.locator('aside.lib .lib-item[data-look="preset:porcelain-shutters"]').click();
+    for (const end = Date.now() + 5000; Date.now() < end && (await plays()).filter(n => n === 'Hot Mandala').length !== 1; ) await sleep(150);
+    const after = await plays();
+    assert.equal(after.filter(n => n === 'Hot Mandala').length, 1, `the third shape changed too: ${after.join(', ')}`);
+  });
+
   // Stage 5: scenes, sound and MIDI.
   const sceneButtons = () => studio.getByRole('toolbar', { name: 'Scenes' }).locator('.map-scene');
   const currentScene = () => studio.getByRole('toolbar', { name: 'Scenes' }).locator('.map-scene[aria-pressed="true"]').textContent();

@@ -889,7 +889,7 @@ try {
 
     await run('library drag: Map help says a drop changes the shape it lands on, or every selected shape', async () => {
       await tile(`look:${lookId}`).hover();
-      await until(async () => (await line.locator('.sl-help').textContent()).endsWith('Drag onto a shape. With several selected, all take it.'), 'the drop help in the status line', 3000)
+      await until(async () => (await line.locator('.sl-help').textContent()).endsWith('Drag onto a shape, or press Looks on a shape and click. With several selected, all take it.'), 'the drop help in the status line', 3000)
         .catch(async e => { throw new Error(`${e.message}: reads "${await line.locator('.sl-help').textContent()}"`); });
     });
 

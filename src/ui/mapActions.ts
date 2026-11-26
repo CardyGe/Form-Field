@@ -86,10 +86,9 @@ export function mapActions(map: Map) {
       if (!from || !map.dispatch({ type: 'makeSeparate', shapeId, sourceId: id }, merge)) return null;
       return { id, left: linksLeftBehind(before, map.currentShow(), from, id) };
     },
-    /** A shape's own fill or file: 'grid', 'colour', 'image' or 'video' (both ask for a file). linked: shapes sharing its instrument change with it. */
+    /** A shape's own fill or picture: 'grid', 'colour' or 'image' (asks for a file). linked: shapes sharing its instrument change with it. */
     play(shapeId: string, value: string, linked = true) {
       if (value === 'image') { void pickImage().then(image => { if (image) map.dispatch({ type: 'setContent', shapeId, content: { kind: 'image', sourceId: newSourceId(), image, linked } }); }); return; }
-      if (value === 'video') { void window.studio?.map?.chooseVideo().then(file => { if (file) map.dispatch({ type: 'setContent', shapeId, content: { kind: 'video', videoId: `video-${stamp()}`, path: file.path, name: file.name, linked } }); }); return; }
       if (value === 'colour' || value === 'grid') map.dispatch({ type: 'setContent', shapeId, content: { kind: value, linked } });
     },
     /**
@@ -106,6 +105,15 @@ export function mapActions(map: Map) {
       if (ref.kind !== 'preset') { const sourceId = ref.kind === 'look' ? ref.sourceId : ref.videoId; return each(() => ({ kind: 'look', sourceId, linked })); }
       const sourceId = newSourceId();
       return each(first => first ? { kind: 'preset', presetId: ref.presetId, sourceId, seed: randomSeed(), linked } : { kind: 'look', sourceId, linked });
+    },
+    /** A video file chosen once for these shapes, as one undo step: the first takes the file, the rest play it. linked as for play(). */
+    playVideo(shapeIds: string[], linked = false) {
+      if (!shapeIds.length) return;
+      void window.studio?.map?.chooseVideo().then(file => {
+        if (!file) return;
+        const videoId = `video-${stamp()}`, merge = `library-${stamp()}`;
+        shapeIds.every((shapeId, i) => map.dispatch({ type: 'setContent', shapeId, content: i === 0 ? { kind: 'video', videoId, path: file.path, name: file.name, linked } : { kind: 'look', sourceId: videoId, linked } }, merge));
+      });
     },
     toggleSolo(shapeId: string) {
       const s = map.solo;

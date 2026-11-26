@@ -160,11 +160,17 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   /** A look dragged onto a cell, or clicked in the library for the selected one: a refusal goes to the status line, and a look that lands clears it. */
   const dropLook = (row: number, zone: number, look: string) => { if (fillCell(row, zone, look, reason => sayDrop(dropRefusal(reason)))) sayDrop(null); };
   // The selected cell is what a click in the library fills, and the library's header names it. Its Video button sends 'video', which asks for a file.
-  const targetName = selected && set.scenes[selected.row] ? `${set.scenes[selected.row].name} · ${set.zones[selected.zone]?.name ?? 'Zone'}` : null;
+  // During a show only an empty cell can be filled from the library, so a stray click never replaces what a scene plays.
+  const targetName = selected && set.scenes[selected.row] && !(view.running && set.scenes[selected.row].cells[selected.zone])
+    ? `${set.scenes[selected.row].name} · ${set.zones[selected.zone]?.name ?? 'Zone'}` : null;
   useEffect(() => { setLibraryTarget(selected && targetName !== null ? { kind: 'cell', row: selected.row, zone: selected.zone, name: targetName } : null); }, [selected?.row, selected?.zone, targetName]);
   useEffect(() => () => setLibraryTarget(null), []);
   const pickedRef = useRef((_value: string) => {});
-  pickedRef.current = value => { if (selected && targetName !== null) dropLook(selected.row, selected.zone, value); };
+  pickedRef.current = value => {
+    if (!selected || targetName === null) return;
+    if (service.running && current().scenes[selected.row]?.cells[selected.zone]) { sayDrop('Pick an empty cell during a show.'); return; }
+    dropLook(selected.row, selected.zone, value);
+  };
   useEffect(() => { onLibraryPick(value => pickedRef.current(value)); return () => onLibraryPick(null); }, []);
   /** A cell chosen to fill: the library shows, if it was collapsed, when the cell is empty. */
   const chooseCell = (row: number, zone: number) => {
@@ -249,11 +255,13 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     ];
   };
 
-  /** A show never inherits Map's Test grid or Freeze unseen. */
+  /** A show never inherits Map's Test grid or Freeze unseen. The chosen cell is let go, so the library fills nothing until an empty cell is chosen. */
   const startShow = () => {
     const cleared = [map.testGrid ? 'Test grid' : '', map.freeze ? 'Freeze' : ''].filter(Boolean);
     if (map.testGrid) map.setTestGrid(false);
     if (map.freeze) map.setFreeze(false);
+    setSelected(null);
+    setLibraryTarget(null);
     startPerformShow();
     if (cleared.length) say(`${cleared.join(' and ')} turned off for the show.`);
   };

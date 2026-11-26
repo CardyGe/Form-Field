@@ -788,8 +788,6 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
   const qualityReduced = map.outputOpen ? !!wall?.meridianQuality?.reduced : localReduced;
   const soloOn = map.solo.shapes.length + map.solo.groups.length > 0;
-  // Several shapes playing one instrument count as that one instrument: a look picked for them changes it through the first.
-  const sharedSelection = map.selectedIds.length > 1 && (() => { const first = map.show.shapes.find(s => s.id === map.selectedId); return !!first?.sourceId && map.selectedIds.every(id => map.show.shapes.find(s => s.id === id)?.sourceId === first.sourceId); })();
   // Looks on the Details card makes the selection what a click in the library fills, until the selection changes.
   const selectionKey = map.selectedIds.join(' ');
   const [looksFor, setLooksFor] = useState<string | null>(null);
@@ -800,8 +798,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   useEffect(() => () => setLibraryTarget(null), []);
   const openLooks = () => { if (!map.selectedId) return; setLooksFor(selectionKey); onShowLibrary?.(); };
   /**
-   * A tile clicked in the library for the chosen shape: what a drop on it does, refused as a drop is. With "Change all"
-   * on (or several shapes of one instrument), the shape's instrument changes for every shape that shares it, as before.
+   * A tile clicked in the library for the chosen shape, refused as a drop is. Several selected: exactly a drop on the
+   * selection, each shape on its own. One selected: with "Change all" on, every shape sharing its instrument changes too.
    */
   const pickLook = (value: string) => {
     const target = libraryTarget(), shape = target?.kind === 'shape' ? map.show.shapes.find(s => s.id === target.id) : undefined;
@@ -809,10 +807,11 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     if (performService().running) { sayDrop(dropRefusal('show-running')); return; }
     if (shape.blocker) { sayDrop('A blocker plays nothing.'); return; }
     if (isShapeLocked(map.show, shape)) { sayDrop('That shape is locked.'); return; }
-    const linked = sharedSelection || (map.selectedIds.length <= 1 && linkedChanges);
+    const several = map.selectedIds.length > 1, linked = !several && linkedChanges;
+    const ids = several ? shapesTakingDrop(map.show, shape.id, map.selectedIds) : [shape.id];
     sayDrop(null);
-    if (value === 'video') { act.play(shape.id, 'video', linked); return; }
-    if (act.placeLook(linked ? [shape.id] : shapesTakingDrop(map.show, shape.id, map.selectedIds), value, linked)) return;
+    if (value === 'video') { act.playVideo(ids, linked); return; }
+    if (act.placeLook(ids, value, linked)) return;
     const refused = map.currentRefusal();
     if (refused) sayDrop(refused === 'locked' ? 'That shape is locked.' : dropRefusal(refused));
   };

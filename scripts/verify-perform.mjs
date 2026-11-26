@@ -125,7 +125,7 @@ try {
     assert.equal(await libraryHead().count(), 0, 'the library names a target before any cell was chosen');
     await tile('preset:salt-mandala').click();
     await until(async () => (await statusLine().textContent()).includes('Pick a cell or a shape first, or drag.'), 3000, 'the status line to say what to do');
-    assert.equal(await tile('preset:salt-mandala').evaluate(el => el === document.activeElement), true, 'the clicked tile is not selected');
+    assert.equal(await tile('preset:salt-mandala').evaluate(el => el === document.activeElement), true, 'the clicked tile did not take focus');
     assert.equal(await studio.locator('[data-cell][data-filled="true"]').count(), 0, 'a click with no cell chosen filled one');
     // With a cell selected, a click on a preset tile fills it, and the library's header names the cell.
     await cell(0, 0).click();
@@ -224,6 +224,9 @@ try {
     await studio.getByText('Test grid and Freeze turned off for the show').waitFor({ timeout: 2000 });
     assert.equal(await studio.getByRole('button', { name: /turn off$/ }).count(), 0);
   });
+  await check('Start show lets go of the chosen cell: the library names no target', async () => {
+    assert.equal(await libraryHead().count(), 0, 'the library still names a cell after Start show');
+  });
   await studio.evaluate(() => window.__studioTest.react.testBeat(true));
   const setRange = async (label, value) => studio.getByRole('slider', { name: label, exact: true }).fill(String(value));
 
@@ -304,14 +307,37 @@ try {
     const a = await cell(0, 0).boundingBox(), amber = await studio.getByRole('button', { name: 'Amber 1', exact: true }).boundingBox();
     assert.ok(Math.abs(a.x - amber.x) < 8, `the grid is out of line with the strips: ${a.x} against ${amber.x}`);
     const clipA = await studio.evaluate(() => window.__studioTest.performSet().scenes[0].cells[0]);
-    const head = await libraryHead().count() ? (await libraryHead().textContent()).trim() : null;
     await cell(0, 0).click();
-    assert.equal(await libraryHead().count() ? (await libraryHead().textContent()).trim() : null, head, 'a click during a show chose the cell instead of playing it');
+    assert.equal(await libraryHead().count(), 0, 'a click on a filled cell during a show made it the library\'s target');
     await until(async () => (await view(studio)).launcher.playing[0] === clipA, 12000, 'the clicked cell to land');
     assert.equal(await place(), layout, 'the layout moved');
     await studio.locator('.pf-scene', { hasText: 'Scene 2' }).click();
     await until(async () => (await view(studio)).launcher.sceneIndex === 1, 12000, 'the clicked scene to land');
     assert.equal(await place(), layout, 'the layout moved');
+  });
+  await check('during a show a library click never replaces a filled cell, and fills an empty one that was chosen', async () => {
+    const scenes = () => studio.evaluate(() => JSON.stringify(window.__studioTest.performSet().scenes));
+    const before = await scenes();
+    // A filled cell clicked during the show plays; the library has nothing to fill.
+    await tile('preset:porcelain-shutters').click();
+    await sleep(300);
+    assert.equal(await scenes(), before, 'a library click during a show changed the set');
+    assert.equal(await libraryHead().count(), 0, 'the library names a target during a show');
+    // An empty cell chosen (right-click) is the target, and a click fills it.
+    await cell(1, 1).click({ button: 'right' });
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 2 · Shape 2', 'the chosen empty cell is not the target');
+    await tile('preset:porcelain-shutters').click();
+    await studio.locator('[data-cell="1-1"][data-filled="true"]').waitFor({ timeout: 4000 });
+    // Now filled, it is no longer the target: a second click changes nothing.
+    await until(async () => (await libraryHead().count()) === 0, 2000, 'the filled cell to stop being the target');
+    const filled = await scenes();
+    await tile('preset:salt-mandala').click();
+    await sleep(300);
+    assert.equal(await scenes(), filled, 'a second library click replaced the cell during the show');
+    // Undone, so the set and its undo history are as the checks after this one expect.
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    await studio.locator('[data-cell="1-1"][data-filled="false"]').waitFor({ timeout: 3000 });
+    assert.equal(await scenes(), before, 'undo did not take the fill back');
   });
   await check('during a show a press with slight mouse movement still launches, and never overwrites a cell', async () => {
     const setBefore = await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet().scenes));

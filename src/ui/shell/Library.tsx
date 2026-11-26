@@ -82,7 +82,7 @@ function pick(mode: Workspace, value: string): void {
 
 /** What hovering a tile adds to its help, where the workspace has somewhere to drop it. In Create the show's own looks also open on a double-click. */
 function dropHelp(mode: Workspace, entry: LibraryEntry): string | undefined {
-  if (mode === 'map') return 'Drag onto a shape. With several selected, all take it.';
+  if (mode === 'map') return 'Drag onto a shape, or press Looks on a shape and click. With several selected, all take it.';
   if (mode === 'perform') return 'Click to fill the chosen cell, or drag onto any cell.';
   if (mode !== 'studio') return undefined;
   if (entry.value.startsWith('look:')) return 'Double-click or drag onto the picture to edit it.';
@@ -166,7 +166,7 @@ function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
   };
   return <button ref={tile as RefObject<HTMLButtonElement>} type="button" className="lib-item" draggable data-look={entry.value}
     data-help={help ? `${named} · ${help}` : named}
-    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag} onKeyDown={menuKey} onClick={() => pick(mode, entry.value)}
+    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag} onKeyDown={menuKey} onClick={e => { if (e.detail <= 1) pick(mode, entry.value); }}
     onContextMenu={own ? e => { e.preventDefault(); leave(); onMenu(entry, e.clientX, e.clientY, null); } : undefined}
     onDoubleClick={onOpen && own ? () => { leave(); onOpen(entry.value); } : undefined}>
     {art}
@@ -306,7 +306,7 @@ export function Library({ mode, shown, hidden, width, chip, onToggle, onWidth, o
         {CHIPS.map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
       <div className="lib-grid">
-        {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={() => pick(mode, 'video')}>Video</button>}
+        {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick(mode, 'video'); }}>Video</button>}
         {listed.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen}
           onMenu={openMenu} renaming={renaming === entry.value} onRenamed={renamed(entry)} />)}
         {empty && <p className="lib-empty">{empty}</p>}
