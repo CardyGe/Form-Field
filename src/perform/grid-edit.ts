@@ -1,5 +1,5 @@
 /** Editing the Perform grid. Pure: each function returns a new set, and a clip still playing or queued is never dropped. */
-import { playedBy, type ShowDocument } from '../map/show';
+import { inShow, type ShowDocument } from '../map/show';
 import type { LauncherState } from './launcher';
 import { MAX_PERFORM_SCENES, ZONE_COUNT, type Clip, type PerformanceSet, type Zone } from './types';
 
@@ -11,7 +11,7 @@ export function savedShow(show: ShowDocument): ShowDocument {
   const performance = dropUnusedClips(show.performance);
   if (performance.clips.length === show.performance.clips.length) return show;
   const next = { ...show, performance };
-  return { ...next, sources: next.sources.filter(s => playedBy(next, s.id)), videos: next.videos.filter(v => playedBy(next, v.id)) };
+  return { ...next, sources: next.sources.filter(s => inShow(next, s.id)), videos: next.videos.filter(v => inShow(next, v.id)) };
 }
 
 /** The clips a running show still needs: playing, queued, or what Solo + Amber would go back to. */
