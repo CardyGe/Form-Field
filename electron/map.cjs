@@ -180,6 +180,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     showPath = target;
     return target;
   });
+  // The show file last opened or saved, so the studio can name it; null until then.
+  handle('showPath', () => showPath);
   handle('displays', () => {
     const primary = screen.getPrimaryDisplay().id;
     return screen.getAllDisplays().map((display, index) => ({ id: display.id, primary: display.id === primary,

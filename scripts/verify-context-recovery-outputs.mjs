@@ -67,13 +67,13 @@ const failures = [];
 const attempt = async (label, run) => { try { await run(); } catch (error) { failures.push(label); console.error(`FAIL ${error.message.split('\n')[0]}`); } };
 try {
   await studio.getByText('Export engine ready', { exact: true }).waitFor();
-  await studio.getByRole('button', { name: 'Live', exact: true }).click();
+  await studio.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
   const liveRegion = studio.getByRole('region', { name: 'Live' });
   await liveRegion.waitFor();
   await liveRegion.locator('select', { has: studio.locator('option', { hasText: 'Test pattern' }) }).first().selectOption({ label: 'Test pattern' });
   await attempt('Live preview', () => exercise('Live preview', studio, studio.getByLabel('Live preview', { exact: true }), true));
 
-  await liveRegion.getByRole('button', { name: 'Map', exact: true }).click();
+  await studio.locator('header.top-bar').getByRole('button', { name: 'Map', exact: true }).click();
   await studio.getByRole('region', { name: 'Map' }).waitFor();
   const stage = studio.getByLabel('Stage', { exact: true });
   await stage.waitFor();

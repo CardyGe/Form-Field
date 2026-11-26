@@ -234,6 +234,8 @@ export interface MapBridge {
   findVideo(name: string): Promise<{ path: string; name: string } | null>;
   /** The file written, or null when the person cancelled. */
   saveShow(text: string, saveAs: boolean): Promise<string | null>;
+  /** The show file last opened or saved, or null. */
+  showPath(): Promise<string | null>;
   displays(): Promise<{ id: number; label: string; primary: boolean }[]>;
   openOutput(displayId: number): Promise<void>;
   closeOutput(): Promise<void>;

@@ -1,5 +1,5 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useRef, type ComponentProps, type ReactNode } from 'react';
+import { useRef, type ComponentProps } from 'react';
 import { LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
 import { useLive } from './useLive';
 import { InstallationControls } from './InstallationControls';
@@ -19,8 +19,8 @@ function peopleLine(status: PeopleStatus | null): string {
 }
 const CAMERA_OFF = 'Camera access is off. Allow Form & Field in System Settings › Privacy & Security › Camera, then reopen the app.';
 
-/** The Live screen. `header` is the app's own mode switch, so both screens share it. */
-export default function LivePanel({ header, onError }: { header: ReactNode; onError: (message: string) => void }) {
+/** The Live screen (Camera, in the top bar). Its action row is the workspace toolbar under the app's one top bar. */
+export default function LivePanel({ onError }: { onError: (message: string) => void }) {
   const live = useLive(onError), s = live.settings, fileInput = useRef<HTMLInputElement>(null);
   const state = live.sourceState, refused = live.access === 'refused' || state.status === 'refused';
   const set = (change: Partial<LiveSettings>) => live.update(v => ({ ...v, ...change }));
@@ -49,7 +49,7 @@ export default function LivePanel({ header, onError }: { header: ReactNode; onEr
   const { reactFor } = links;
 
   return <section className="live-shell" role="region" aria-label="Live">
-    <header className="app-header">{header}<div className="live-actions">
+    <div className="ws-toolbar"><div className="live-actions">
       <label className="live-inline">Display<select aria-label="Display" value={s.display ?? ''} disabled={live.outputOpen || !live.displays.length} onChange={e => set({ display: Number(e.target.value) })}>
         {live.displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
       {live.outputOpen ? <button className="primary-button" onClick={live.closeOutput}>Close output</button>
@@ -58,7 +58,7 @@ export default function LivePanel({ header, onError }: { header: ReactNode; onEr
       <FlashGuardButton on={live.flashGuard} onChange={live.setFlashGuard} />
       <button className="text-button" onClick={live.clear}>Clear</button>
       <span className="live-fps" title="Frames per second">{live.fps ? `${Math.round(live.fps)} fps` : ''}</span>
-    </div></header>
+    </div></div>
     <div className="live-body">
       <aside className="live-column" aria-label="Setup"><h2>Setup</h2>
         <label className="stacked-label">Source<select aria-label="Source" value={sourceValue} disabled={live.outputOpen && s.source.kind === 'file'} onChange={e => {

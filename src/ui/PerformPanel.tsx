@@ -1,5 +1,5 @@
 /** The Perform screen: status, the clip grid and the on-screen MIDImix. It plays the set; it never changes Map's shapes or scenes. */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import './perform.css';
 import { REHEARSAL, REHEARSAL_PAUSED } from '../react/audio';
 import { reactivityIfStarted } from '../react/engine';
@@ -53,7 +53,7 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
 const audioWord = (a: PerformView['audio']) => a.state === 'on' ? (a.label === REHEARSAL ? 'rehearsal' : a.label === REHEARSAL_PAUSED ? 'paused' : 'on') : a.state === 'starting' ? 'starting' : a.state === 'off' ? 'off' : a.state === 'refused' ? 'not allowed' : 'lost';
 const audioTone = (a: PerformView['audio']) => a.state === 'on' ? 'good' : a.state === 'off' || a.state === 'starting' ? 'quiet' : 'bad';
 
-export default function PerformPanel({ header, onError, onEditClip, onCopyClip, draftName, onOpenDraft }: { header: ReactNode; onError: (message: string) => void; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void }) {
+export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft }: { onError: (message: string) => void; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void }) {
   const map = useMap(onError);
   const perform = usePerform();
   const { view, service } = perform;
@@ -236,7 +236,7 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
   const fps = map.wallState?.fps;
 
   return <section className="live-shell pf-shell" role="region" aria-label="Perform">
-    <header className="app-header">{header}
+    <div className="ws-toolbar">
       <div className="pf-health">
         <button type="button" className="pf-head-btn" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
         <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
@@ -249,7 +249,7 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
           ? <button type="button" className="pf-head-btn" onClick={map.closeOutput}>Close projector</button>
           : <button type="button" className="pf-head-btn" disabled={!map.desktop || map.display === null} onClick={() => void map.openOutput()}>Open projector</button>}
       </div>
-    </header>
+    </div>
     <div className="pf-status">
       <div className="pf-tempo">
         <strong>{view.running ? view.clock.bpm.toFixed(1) : '---'}</strong><span>BPM</span>

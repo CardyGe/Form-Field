@@ -74,10 +74,9 @@ try {
   await studio.setViewportSize({ width: 1512, height: 982 }).catch(() => {});
   await studio.getByLabel('Project name', { exact: true }).waitFor();
   await sleep(1200);
-  // Map and Perform draw over Studio with their own copy of the section switch.
+  // One top bar for every workspace; its tabs name Studio "Create" and Live "Camera".
   const go = async name => {
-    const over = studio.locator('.live-shell');
-    await ((await over.count()) ? over : studio).getByRole('button', { name, exact: true }).first().click();
+    await studio.locator('header.top-bar').getByRole('button', { name: { Studio: 'Create', Live: 'Camera' }[name] ?? name, exact: true }).click();
   };
 
   await check('Perform opens from the section switch, and shows an empty set plainly', async () => {
@@ -705,7 +704,7 @@ try {
     await studio.getByRole('button', { name: 'Stop rehearsal' }).waitFor({ timeout: 3000 });
     await studio.screenshot({ path: path.join(shots, 'perform-rehearsing.png') });
     const clipped = await studio.evaluate(() => {
-      const items = [...document.querySelectorAll('.pf-shell .app-header button, .pf-rehearse button')].filter(b => b.offsetParent).map(b => ({ name: b.getAttribute('aria-label') || b.textContent, r: b.getBoundingClientRect() }));
+      const items = [...document.querySelectorAll('.pf-shell .ws-toolbar button, .pf-rehearse button')].filter(b => b.offsetParent).map(b => ({ name: b.getAttribute('aria-label') || b.textContent, r: b.getBoundingClientRect() }));
       const off = items.filter(i => i.r.left < 0 || i.r.top < 0 || i.r.right > innerWidth).map(i => i.name);
       const over = items.filter((a, i) => items.some((b, j) => j > i && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)).map(i => i.name);
       return [...off, ...over];

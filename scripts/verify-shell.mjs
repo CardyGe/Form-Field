@@ -42,11 +42,12 @@ const waitFor = async (test, what, ms = 10000) => {
   for (;;) { if (await test()) return; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(40); }
 };
 const pressed = locator => locator.getAttribute('aria-pressed');
-// Map, Live and Perform draw over Studio with their own copy of the section switch.
-const go = async name => {
-  const over = page.locator('.live-shell');
-  await ((await over.count()) ? over : page).getByRole('button', { name, exact: true }).first().click();
-};
+// One top bar for every workspace. Its tabs name Studio "Create" and Live "Camera".
+const topBar = () => page.locator('header.top-bar');
+const TAB = { Studio: 'Create', Live: 'Camera' };
+const go = async name => { await topBar().getByRole('button', { name: TAB[name] ?? name, exact: true }).click(); };
+const regionOf = { Create: null, Camera: 'Live', Map: 'Map', Perform: 'Perform' };
+const shown = async tab => { if (regionOf[tab]) await page.getByRole('region', { name: regionOf[tab], exact: true }).waitFor(); else await page.getByLabel('Project name', { exact: true }).waitFor(); };
 // Keys act on the page, not a text box: park the focus on a button.
 const bodyFocus = () => page.getByRole('button', { name: 'Toggle layer list', exact: true }).focus();
 const stageOf = () => page.getByLabel('Stage', { exact: true });
@@ -69,13 +70,61 @@ try {
   await page.getByLabel('Project name', { exact: true }).waitFor();
 
   // ---- the four screens ----
-  await check('each of the four screens opens from the Section switch', async () => {
+  await check('each of the four screens opens from the top bar\'s tabs', async () => {
     await snapshot('studio');
     await go('Live'); await page.getByRole('region', { name: 'Live', exact: true }).waitFor(); await snapshot('live');
     await go('Map'); await page.getByRole('region', { name: 'Map', exact: true }).waitFor(); await snapshot('map');
     await go('Perform'); await page.getByRole('region', { name: 'Perform', exact: true }).waitFor(); await snapshot('perform');
     await go('Studio'); await page.getByLabel('Project name', { exact: true }).waitFor();
     assert.equal(await page.locator('.live-shell').count(), 0);
+  });
+
+  // ---- the top bar ----
+  await check('each workspace shows exactly one top bar, and none of the old headers remain', async () => {
+    for (const tab of ['Create', 'Camera', 'Map', 'Perform']) {
+      await topBar().getByRole('button', { name: tab, exact: true }).click();
+      await shown(tab);
+      assert.equal(await page.locator('header.top-bar').count(), 1, `${tab} shows one top bar`);
+      assert.equal(await topBar().isVisible(), true, `${tab}: the top bar is on screen`);
+      assert.equal(await page.locator('.app-header .brand').count(), 0, `${tab}: an old header is still drawn`);
+      assert.equal(await topBar().getByRole('button', { name: tab, exact: true }).getAttribute('aria-pressed'), 'true');
+      await topBar().screenshot({ path: path.join(out, `topbar-${tab.toLowerCase()}.png`) });
+    }
+    await go('Studio'); await shown('Create');
+  });
+
+  await check('⌘1–⌘4 switch workspaces, and the top bar follows', async () => {
+    for (const [key, tab] of [['2', 'Camera'], ['3', 'Map'], ['4', 'Perform'], ['1', 'Create']]) {
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press(`ControlOrMeta+${key}`);
+      await shown(tab);
+      await waitFor(async () => (await topBar().getByRole('button', { name: tab, exact: true }).getAttribute('aria-pressed')) === 'true', `the ${tab} tab to be pressed`);
+    }
+    assert.equal(await page.locator('.live-shell').count(), 0);
+  });
+
+  await check('top bar: Blackout with no projector open says so in the status area, not as an alert', async () => {
+    assert.equal(await topBar().getByText('No projector', { exact: true }).count(), 1);
+    await topBar().getByRole('button', { name: 'Blackout', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'No projector open' }).waitFor({ timeout: 5000 });
+    assert.equal(await page.getByRole('alert').count(), 0, 'Blackout with no projector raised an alert');
+  });
+
+  await check('top bar: four taps 400 ms apart read 150 BPM, and a typed tempo replaces it', async () => {
+    const bpm = topBar().getByRole('button', { name: 'BPM', exact: true });
+    const read = async () => parseFloat(await bpm.textContent());
+    const tap = topBar().getByRole('button', { name: 'Tap', exact: true });
+    for (let i = 0; i < 4; i++) { if (i) await sleep(400); await tap.click(); }
+    await waitFor(async () => Math.abs((await read()) - 150) <= 8, 'the top bar to read about 150 BPM');
+    const tapped = await read();
+    assert.ok(Math.abs(tapped - 150) <= 8, `four taps 400 ms apart read ${tapped} BPM`);
+    // The beat lights are drawn from the engine: one of the four is lit.
+    await waitFor(async () => (await topBar().locator('.tb-beats i.on').count()) === 1, 'a beat light');
+    await bpm.click();
+    const typed = topBar().getByLabel('Type a tempo', { exact: true });
+    await typed.fill('120'); await typed.press('Enter');
+    await waitFor(async () => (await read()) === 120, 'the typed tempo to show');
+    assert.equal(await bpm.isVisible(), true);
   });
 
   // ---- Studio keys, and Meridian's moves ----
@@ -290,6 +339,8 @@ try {
     await page.getByRole('button', { name: 'End show' }).waitFor();
     assert.equal((await view()).running, true);
     await snapshot('perform-running');
+    await topBar().getByText('On projector', { exact: true }).waitFor();
+    await topBar().screenshot({ path: path.join(out, 'topbar-on-projector.png') });
   });
 
   await check('Perform: 1 held then released lights amber strip 1 while it waits and clears it once it lands', async () => {
@@ -386,6 +437,32 @@ try {
 
   await check('Perform: Close projector closes the wall window', async () => {
     await closeAndWait(wall, page.getByRole('button', { name: 'Close projector', exact: true }), page.getByRole('button', { name: 'Open projector', exact: true }));
+  });
+
+  await check('the shape-edit bar appears under the top bar when a Map shape is edited in Studio', async () => {
+    await page.getByRole('button', { name: 'End show' }).click();
+    await page.getByRole('button', { name: 'End show now' }).click();
+    await waitFor(async () => !(await view()).running, 'the show to end');
+    await go('Map'); await shown('Map');
+    await page.getByRole('region', { name: 'Map', exact: true }).getByRole('button', { name: 'Shape 1', exact: true }).click();
+    const panels = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ });
+    if (await panels.count()) await panels.click();
+    await page.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
+    await page.getByRole('button', { name: 'Change look' }).click();
+    await page.locator('[data-look="preset:salt-mandala"]').click();
+    await sleep(150);
+    await page.getByRole('button', { name: 'Close looks' }).click().catch(() => {});
+    await page.locator('.look-browser').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
+    const bar = page.locator('.shape-edit-bar');
+    await bar.waitFor();
+    assert.match(await bar.textContent(), /Editing Shape 1 from Map/);
+    const top = await topBar().boundingBox(), box = await bar.boundingBox(), row = await page.locator('.studio-toolbar').boundingBox();
+    assert.ok(box.y >= top.y + top.height - 1 && box.y + box.height <= row.y + row.height + 1, `the bar is not in the row under the top bar: ${JSON.stringify({ top, box, row })}`);
+    assert.equal(await topBar().getByRole('button', { name: 'Create', exact: true }).getAttribute('aria-pressed'), 'true');
+    await snapshot('studio-editing-shape');
+    await bar.getByRole('button', { name: 'Back to Map' }).click();
+    await shown('Map');
   });
 } finally {
   if (consoleErrors.length) console.log(`note: ${consoleErrors.length} console error(s), first: ${consoleErrors[0].slice(0, 200)}`);

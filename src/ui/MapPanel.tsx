@@ -1,5 +1,5 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
 import { useMap, showReacts, type MapTool } from './useMap';
 import MapMenu, { type MenuEntry } from './MapMenu';
@@ -134,8 +134,8 @@ async function photoFromFile(file: File): Promise<string> {
   throw new Error('too large');
 }
 
-/** The Map screen. `header` is the app's own mode switch, so all screens share it. */
-export default function MapPanel({ header, onError, onEditInStudio }: { header: ReactNode; onError: (message: string) => void; onEditInStudio?: (sourceId: string, shapeId: string) => void }) {
+/** The Map screen. Its action row is the workspace toolbar under the app's one top bar. */
+export default function MapPanel({ onError, onEditInStudio }: { onError: (message: string) => void; onEditInStudio?: (sourceId: string, shapeId: string) => void }) {
   const map = useMap(onError);
   const act = mapActions(map);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -752,7 +752,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
   };
 
   return <section className="live-shell map-shell" role="region" aria-label="Map">
-    <header className="app-header">{header}
+    <div className="ws-toolbar">
       <div className="live-actions map-actions">
         <button className="text-button compact" disabled={!map.desktop || !map.loaded} title="Open a show file; it replaces the shapes here" onClick={() => void map.openShow()}><Icon name="folder" size={16} /><span>Open</span></button>
         <button className="text-button compact" disabled={!map.desktop || !map.loaded} title="Save the show to a file you name" onClick={() => void map.saveShowAs()}><Icon name="save" size={16} /><span>Save As</span></button>
@@ -772,7 +772,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
         <span className="divider" />
         <button className="icon-button" aria-label="Undo" disabled={!map.canUndo} title="Undo · ⌘Z" onClick={map.undo}><Icon name="undo" /></button>
         <button className="icon-button" aria-label="Redo" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}><Icon name="redo" /></button>
-      </div></header>
+      </div></div>
     <div className="map-body">
       <aside className="live-column map-shapes" aria-label="Shapes">
         <div className="map-list-head"><h2>Shapes <span className="muted-text">{map.show.shapes.length || ''}</span></h2>

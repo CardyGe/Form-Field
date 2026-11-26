@@ -25,6 +25,18 @@ const followsMusic = (s: LiveSettings | null): boolean => s?.look === 'meridian'
  */
 export const liveOutputControl: { toggleBlackout: (() => boolean) | null } = { toggleBlackout: null };
 
+/** The artwork window as the top bar shows it: open or not, and the frame rate its previews report. */
+export interface LiveOutputStatus { open: boolean; fps: number }
+let liveOutputNow: LiveOutputStatus = { open: false, fps: 0 };
+const liveOutputListeners = new Set<() => void>();
+export const liveOutputStatus = (): LiveOutputStatus => liveOutputNow;
+export function onLiveOutputStatus(listener: () => void): () => void { liveOutputListeners.add(listener); return () => { liveOutputListeners.delete(listener); }; }
+function setLiveOutput(next: LiveOutputStatus): void {
+  if (next.open === liveOutputNow.open && next.fps === liveOutputNow.fps) return;
+  liveOutputNow = next;
+  for (const listener of liveOutputListeners) listener();
+}
+
 /**
  * Everything the Live screen does. While the artwork window is closed the
  * picture is drawn here, on `canvas`. While it is open the artwork window
@@ -204,6 +216,10 @@ export function useLive(onError: (message: string) => void) {
   // Refreshed every render, so B always toggles from the latest state; withdrawn when the Live screen goes.
   useEffect(() => { liveOutputControl.toggleBlackout = () => { if (!outputOpen) return false; setBlackout(!latest.current.blackout); return true; }; });
   useEffect(() => () => { liveOutputControl.toggleBlackout = null; }, []);
+  // Whether the artwork window is open, and its frame rate, for the top bar; closed once the Live screen goes.
+  const shownFps = outputOpen ? Math.round(fps) : 0;
+  useEffect(() => setLiveOutput({ open: outputOpen, fps: shownFps }), [outputOpen, shownFps]);
+  useEffect(() => () => setLiveOutput({ open: false, fps: 0 }), []);
   const setFlashGuard = (on: boolean) => { setFlashGuardState(on); if (stage.current) stage.current.renderer.flashGuard = on; if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const clear = () => { stage.current?.renderer.clear(); if (outputOpen) bridge?.send({ type: 'clear' }); };
   const openOutput = async () => {

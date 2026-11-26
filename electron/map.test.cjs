@@ -105,7 +105,7 @@ const stranger = { sender: {}, senderFrame: {} };
 
 test('a window that is not the studio cannot control Map', async () => {
   const h = harness();
-  for (const name of ['loadAutosave', 'saveAutosave', 'openShow', 'saveShow', 'displays', 'openOutput', 'closeOutput']) {
+  for (const name of ['loadAutosave', 'saveAutosave', 'openShow', 'saveShow', 'showPath', 'displays', 'openOutput', 'closeOutput']) {
     await assert.rejects(async () => h.handlers.get(`studio:map:${name}`)(stranger, 7), { message: 'This window cannot control Map.' }, name);
   }
 });
@@ -212,7 +212,9 @@ test('Open Show loads the chosen file', async () => {
     const chosen = path.join(dir, 'show.formshow');
     await fs.writeFile(chosen, '{"version":1}');
     const h = harness({ dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [chosen] }), showSaveDialog: async () => ({ canceled: true }) } });
+    assert.equal(await h.handlers.get('studio:map:showPath')(h.fromStudio), null);
     assert.deepEqual(await h.handlers.get('studio:map:openShow')(h.fromStudio), { version: 1 });
+    assert.equal(await h.handlers.get('studio:map:showPath')(h.fromStudio), chosen);
   });
 });
 

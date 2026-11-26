@@ -245,7 +245,7 @@ try {
   await studio.setViewportSize({ width: 1512, height: 982 }).catch(() => {});
   await studio.getByLabel('Project name', { exact: true }).waitFor();
   await sleep(1200);
-  const go = async name => { const over = studio.locator('.live-shell'); await ((await over.count()) ? over : studio).getByRole('button', { name, exact: true }).first().click(); };
+  const go = async name => { await studio.locator('header.top-bar').getByRole('button', { name: { Studio: 'Create', Live: 'Camera' }[name] ?? name, exact: true }).click(); };
   const view = () => studio.evaluate(() => window.__studioTest.perform());
 
   // ---- The room: eight shapes, drawn in Map ----

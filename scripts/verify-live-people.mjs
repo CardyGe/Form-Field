@@ -27,7 +27,7 @@ const checks = [];
 const check = async (name, run) => { await run(); checks.push(name); console.log('PASS ' + name); };
 try {
   await page.getByText('Export engine ready', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
   await page.getByText(/^Camera running/).waitFor();
   await check('Multiclass loads in its worker and returns masks', async () => {
     let state;

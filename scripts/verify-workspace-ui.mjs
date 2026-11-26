@@ -116,7 +116,7 @@ try {
   await page.getByRole('complementary',{name:'Layer inspector',exact:true}).waitFor({state:'hidden'});
   await bodyFocus();await page.keyboard.press('f');
   await page.getByRole('button',{name:'Exit focus mode',exact:true}).waitFor();
-  assert.equal(await page.locator('.app-header').isVisible(),false);
+  assert.equal(await page.locator('header.top-bar').isVisible(),false);
   assert.equal(await page.getByRole('complementary',{name:'Composition layers',exact:true}).isVisible(),false);
   await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Composition preview"]').getBoundingClientRect(),h=document.querySelector('.preview-host'),fit=Math.min(h.clientWidth,h.clientHeight*16/9);return Math.abs(c.width-fit)<3&&c.width>innerWidth*.5;});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

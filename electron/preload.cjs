@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     chooseVideo: () => invoke('map:chooseVideo'),
     findVideo: (name) => invoke('map:findVideo', name),
     saveShow: (text, saveAs) => invoke('map:saveShow', text, saveAs),
+    showPath: () => invoke('map:showPath'),
     displays: () => invoke('map:displays'),
     openOutput: displayId => invoke('map:openOutput', displayId),
     closeOutput: () => invoke('map:closeOutput'),

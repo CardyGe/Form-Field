@@ -1,3 +1,88 @@
 /* Cascade order for the whole app. Declared first (imported before styles.css in main.tsx):
    today's stylesheets sit in `legacy`, and new shell styles go in `shell` so they win without specificity fights. */
 @layer legacy, shell;
+
+@layer shell {
+  /* ---- the top bar: one for every workspace, 48 px, controls 28 px ---- */
+  .top-bar { height: 48px; min-height: 48px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px; overflow: hidden; background: var(--ff-panel); border-bottom: 1px solid var(--ff-line); color: var(--ff-text); font: 13px/1.3 var(--ff-font); -webkit-app-region: drag; }
+  .top-bar button, .top-bar input { -webkit-app-region: no-drag; font-family: inherit; }
+  .top-bar :focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
+  .tb-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-weight: 600; white-space: nowrap; }
+  .tb-mark { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; background: var(--ff-accent); color: var(--ff-accent-ink); font: 700 13px/1 var(--ff-font); }
+
+  .tb-tabs { display: flex; flex-shrink: 0; gap: 2px; padding: 3px; border: 1px solid var(--ff-line); border-radius: calc(var(--ff-r) + 2px); background: var(--ff-bg); }
+  .tb-tabs button { height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0 12px; border: 0; border-radius: var(--ff-r); background: none; color: var(--ff-muted); font-size: 13px; font-weight: 500; }
+  .tb-tabs button:hover:not(:disabled) { color: var(--ff-text); }
+  .tb-tabs button[aria-pressed="true"] { background: var(--ff-raised); color: var(--ff-text); box-shadow: inset 0 0 0 1px var(--ff-line2); }
+  .tb-tabs button:disabled { opacity: .45; cursor: default; }
+  .tb-tabs kbd { font: 11px var(--ff-font); color: var(--ff-faint); }
+
+  .tb-doc { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; flex: 0 1 auto; line-height: 1.2; }
+  .tb-doc b, .tb-doc input { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+  .tb-doc input { width: 240px; min-width: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--ff-text); }
+  .tb-doc input:hover { box-shadow: 0 1px 0 var(--ff-line2); }
+  .tb-doc > span, .tb-doc-line { display: flex; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 11px; color: var(--ff-faint); }
+  .tb-doc-line .project-file { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .tb-doc-line .project-file::after { content: " ·"; }
+  .tb-doc .save-failed { color: var(--ff-warn); }
+  .tb-gap { flex: 1 1 0; min-width: 0; }
+
+  .tb-clock { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 3px 3px 3px 4px; border: 1px solid var(--ff-line); border-radius: calc(var(--ff-r) + 2px); background: var(--ff-bg); }
+  .tb-bpm { height: 28px; min-width: 64px; display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 2px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--ff-text); font-size: 15px; font-weight: 600; line-height: 28px; font-variant-numeric: tabular-nums; }
+  .tb-bpm small { font-size: 11px; font-weight: 500; color: var(--ff-muted); }
+  .tb-bpm:hover:not(:disabled) { background: var(--ff-hover); }
+  .tb-bpm:disabled { opacity: 1; cursor: default; }
+  .tb-bpm[hidden] { display: none; }
+  .tb-bpm-input { width: 64px; height: 28px; padding: 0 4px; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 15px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .tb-beats { display: flex; gap: 4px; }
+  .tb-beats i { width: 8px; height: 8px; border-radius: 2px; background: var(--ff-line2); }
+  .tb-beats i.on { background: var(--ff-accent); }
+  .tb-chip { height: 28px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--ff-raised); color: var(--ff-muted); font-size: 12px; }
+  .tb-chip:hover { background: var(--ff-hover); color: var(--ff-text); }
+  .tb-word { min-width: 56px; padding-right: 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--ff-muted); }
+  .tb-word[data-tone="locked"] { color: var(--ff-next); }
+  .tb-word[data-tone="holding"] { color: var(--ff-warn); }
+  .tb-word[data-tone="manual"] { color: var(--ff-midi); }
+  .tb-word:empty { display: none; }
+
+  .tb-meter { flex-shrink: 0; }
+  .tb-midi { display: flex; align-items: center; gap: 8px; max-width: 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ff-muted); }
+  .tb-midi i { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--ff-line2); }
+  .tb-midi i.on { background: var(--ff-next); }
+
+  .tb-out { display: flex; flex-direction: column; justify-content: center; flex-shrink: 0; line-height: 1.2; white-space: nowrap; }
+  .tb-out b { font-size: 12px; font-weight: 600; color: var(--ff-faint); }
+  .tb-out.on b { color: var(--ff-live); }
+  .tb-out span { font-size: 11px; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
+  .tb-blackout { height: 28px; flex-shrink: 0; padding: 0 12px; border: 1px solid color-mix(in oklab, var(--ff-live) 45%, var(--ff-bg)); border-radius: var(--ff-r); background: color-mix(in oklab, var(--ff-live) 12%, var(--ff-bg)); color: var(--ff-live); font-size: 12px; font-weight: 600; }
+  .tb-blackout:hover { background: color-mix(in oklab, var(--ff-live) 22%, var(--ff-bg)); }
+
+  /* Narrower windows: words that repeat what is plain go first, then the meter; every control stays. */
+  @media (max-width: 1360px) {
+    .tb-brand-name, .tb-tabs kbd { display: none; }
+  }
+  @media (max-width: 1180px) {
+    .tb-midi { gap: 0; font-size: 0; }
+    .tb-doc b, .tb-doc input { max-width: 160px; }
+    .tb-doc-line .project-file { display: none; }
+  }
+  @media (max-width: 1040px) {
+    .top-bar { gap: 8px; }
+    .tb-meter, .tb-word, .tb-out span { display: none; }
+    .tb-tabs button { padding: 0 8px; }
+    .tb-doc b, .tb-doc input { max-width: 120px; }
+  }
+
+  /* ---- each workspace's own toolbar, under the top bar ---- */
+  .ws-toolbar { height: 36px; min-height: 36px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px; border-bottom: 1px solid var(--ff-line); background: var(--ff-panel); }
+  .ws-toolbar > .live-actions, .ws-toolbar > .pf-health { margin-left: 0; }
+  .ws-toolbar .primary-button { min-height: 28px; padding: 4px 12px; font-size: 12px; }
+  .ws-toolbar .pf-head-btn, .ws-toolbar .pf-pill { min-height: 28px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
+  .studio-toolbar .shape-edit-bar { flex: 0 1 auto; min-width: 0; }
+  .studio-toolbar .header-actions { margin-left: auto; }
+
+  /* Camera, Map and Perform draw over Create, below the top bar. */
+  .live-shell { top: 48px; }
+  /* Create's focus mode gives the whole window to the picture. */
+  .focus-preview[data-workspace="studio"] > .top-bar, .focus-preview .studio-toolbar { display: none; }
+}

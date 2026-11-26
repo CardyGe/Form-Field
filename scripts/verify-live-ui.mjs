@@ -53,7 +53,7 @@ try {
   // The studio autosaves shortly after starting; wait for that so there is a project to compare with.
   const project = await until(() => page.evaluate(() => window.studio.loadAutosave()), v => !!v?.layers?.length, 'the studio never autosaved');
   await check('Live opens, finds the camera and paints from its movement', async () => {
-    await page.getByRole('button', { name: 'Live', exact: true }).click();
+    await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await live(page).waitFor();
     await page.getByText(/^Camera running/).waitFor();
     await until(() => lit(page, preview(page)), v => v > .003, 'preview stayed dark');
@@ -66,9 +66,9 @@ try {
     await page.getByLabel('Show tracking', { exact: true }).uncheck();
   });
   await check('Blackout hides the picture and Clear wipes it', async () => {
-    await page.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
     await until(() => lit(page, preview(page), 2), v => v === 0, 'blackout was not black');
-    await page.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
     await until(() => lit(page, preview(page)), v => v > .003, 'picture did not return');
     await page.getByLabel('Movement response', { exact: true }).fill('0');
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
@@ -87,11 +87,11 @@ try {
     await until(() => lit(page, page.getByAltText('Output preview', { exact: true })), v => v > .003, 'operator preview stayed dark');
     assert.equal(await page.getByLabel('Show tracking', { exact: true }).isDisabled(), true);
     await page.getByText(/^Showing on the output · Camera running/).waitFor(); // the artwork window reports its camera
-    await page.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
     await until(() => lit(output, output.locator('canvas'), 2), v => v === 0, 'blackout did not reach the output');
-    await page.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
     // B on the artwork window is Blackout too; Escape there no longer closes it.
-    const blackout = page.getByRole('button', { name: 'Blackout', exact: true });
+    const blackout = live(page).getByRole('button', { name: 'Blackout', exact: true });
     await output.keyboard.press('b');
     await until(() => blackout.getAttribute('aria-pressed'), v => v === 'true', 'B on the artwork window did not black out');
     await output.keyboard.press('b');
@@ -108,12 +108,12 @@ try {
     await page.getByLabel('Fade time', { exact: true }).fill('12');
     await page.getByLabel('Mirror', { exact: true }).uncheck();
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.paint?.fadeSeconds === 12 && v.mirror === false, 'settings were not saved');
-    await live(page).getByRole('button', { name: 'Studio', exact: true }).click();
+    await page.locator('header.top-bar').getByRole('button', { name: 'Create', exact: true }).click();
     await live(page).waitFor({ state: 'hidden' });
     assert.deepEqual(await page.evaluate(() => window.studio.loadAutosave()), project);
     await app.close();
     ({ app, page } = await launch());
-    await page.getByRole('button', { name: 'Live', exact: true }).click();
+    await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await until(() => page.getByLabel('Fade time', { exact: true }).inputValue(), v => v === '12', 'saved fade time was not restored');
     assert.equal(await page.getByLabel('Mirror', { exact: true }).isChecked(), false);
   });
@@ -121,7 +121,7 @@ try {
     await app.close();
     await fs.writeFile(path.join(profile, 'live-settings.json'), '{oops');
     ({ app, page } = await launch());
-    await page.getByRole('button', { name: 'Live', exact: true }).click();
+    await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await page.getByText(/^Camera running/).waitFor();
     assert.equal(await page.getByLabel('Fade time', { exact: true }).inputValue(), '30');
   });
@@ -141,9 +141,9 @@ try {
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
     const output = await opened;
     await until(() => lit(output, output.locator('canvas')), v => v > .5, 'wall did not reach the output');
-    await page.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
     await until(() => lit(output, output.locator('canvas'), 2), v => v === 0, 'Relief blackout failed');
-    await page.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
     await page.getByRole('button', { name: 'Close output', exact: true }).click();
     await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
     await look.selectOption('paint');
@@ -192,7 +192,7 @@ try {
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'smoke' && v?.smoke?.smoulder === .8 && v?.smoke?.emit === .2 && v?.smoke?.forever === true, 'smoke settings were not saved');
     await app.close();
     ({ app, page } = await launch());
-    await page.getByRole('button', { name: 'Live', exact: true }).click();
+    await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await until(() => page.getByLabel('Smoulder', { exact: true }).inputValue(), v => v === '0.8', 'Smoulder was not restored');
     await page.getByLabel('Use empty room', { exact: true }).uncheck();
     await page.getByLabel('Look', { exact: true }).selectOption('paint');
@@ -228,12 +228,12 @@ try {
   await check('Refused camera access explains where to allow it and offers other sources', async () => {
     await app.close();
     ({ app, page } = await launch('denied'));
-    await page.getByRole('button', { name: 'Live', exact: true }).click();
+    await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await page.getByText('Camera access is off. Allow Form & Field in System Settings › Privacy & Security › Camera, then reopen the app.', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Use a video file', exact: true }).waitFor();
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
     await until(() => lit(page, preview(page)), v => v > .01, 'test pattern did not paint');
-    await live(page).getByRole('button', { name: 'Studio', exact: true }).click();
+    await page.locator('header.top-bar').getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByLabel('Composition preview', { exact: true }).waitFor();
   });
 } finally {

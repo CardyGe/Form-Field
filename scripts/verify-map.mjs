@@ -241,7 +241,7 @@ try {
   });
 
   await check('Blackout turns the whole output black', async () => {
-    await studio.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true }).click();
     let s;
     for (let i = 0; i < 30; i++) { s = await sample(output, []); if (s.grid.every(c => near(c, BLACK, 4))) break; await sleep(100); }
     assert.equal(s.grid.length, 24 * 14);
@@ -249,7 +249,7 @@ try {
     assert.equal(bad.length, 0, `${bad.length} grid pixels are not black, e.g. rgb(${bad[0]})`);
     await fs.writeFile(path.join(out, 'output-blackout.png'), Buffer.from(s.png, 'base64'));
     // Not vacuous: switching blackout off brings the red back.
-    await studio.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true }).click();
     let back;
     for (let i = 0; i < 30; i++) { back = await sample(output, [[.425, .425]]); if (near(back.colours[0], RED)) break; await sleep(100); }
     assert.ok(near(back.colours[0], RED), `after Blackout off the inside is rgb(${back.colours[0]})`);
@@ -571,9 +571,9 @@ try {
     let flat;
     for (let i = 0; i < 30; i++) { flat = await operatorAt(stage, .02, .2); if (!near(flat, BLACK, 40)) break; await sleep(100); }
     assert.ok(!near(flat, BLACK, 40), `the operator screen is rgb(${flat}) where the flat stage has the shape`);
-    await studio.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true }).click();
     await wallUntil([[.02, .02], [.18, .18], [.5, .5]], c => c.every(x => near(x, BLACK, 2)), 'blackout');
-    await studio.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true }).click();
     await studio.getByRole('button', { name: 'Reset corners', exact: true }).click();
     await wallUntil([[.02, .02]], c => coloured(c[0]), 'after reset');
     await studio.getByRole('button', { name: 'Stage corners', exact: true }).click();
@@ -851,6 +851,8 @@ try {
     const min = Number(await slider.getAttribute('min')), max = Number(await slider.getAttribute('max'));
     const adjustedBefore = (await wallStats()).adjusted ?? 0;
     // A real drag with the mouse: one gesture, so one undo step however many values it passes through.
+    // The top bar and the toolbar row take more height than the old header, so the slider may need scrolling to.
+    await slider.scrollIntoViewIfNeeded();
     const box = await slider.boundingBox();
     await studio.mouse.move(box.x + 4, box.y + box.height / 2); await studio.mouse.down();
     for (let i = 1; i <= 8; i++) { await studio.mouse.move(box.x + 4 + (box.width - 8) * i / 9, box.y + box.height / 2); await sleep(40); }
@@ -1154,7 +1156,7 @@ try {
     await output.keyboard.press('Escape');
     await sleep(800);
     assert.equal(output.isClosed(), false, 'Escape closed the projector window');
-    const blackout = studio.getByRole('button', { name: 'Blackout', exact: true }).first();
+    const blackout = studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true }).first();
     const reads = async (value, what) => { for (const end = Date.now() + 10000; (await blackout.getAttribute('aria-pressed')) !== value; await sleep(100)) if (Date.now() > end) throw new Error(what); };
     await reads('false', 'Blackout was already on');
     await output.keyboard.press('b');
@@ -1171,7 +1173,7 @@ try {
   await check('leaving Map and coming back keeps the shapes and the undo history', async () => {
     // The hidden Studio header has its own mode switch, so the button is taken from the Map screen.
     const shapesBefore = await studio.getByRole('list').locator('li').count();
-    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Studio', exact: true }).click();
+    await studio.locator('header.top-bar').getByRole('button', { name: 'Create', exact: true }).click();
     await studio.getByRole('region', { name: 'Map' }).waitFor({ state: 'detached', timeout: 5000 });
     await studio.getByRole('button', { name: 'Map', exact: true }).click();
     await studio.getByRole('region', { name: 'Map' }).waitFor();
@@ -1179,14 +1181,14 @@ try {
     const undo = studio.getByRole('button', { name: 'Undo', exact: true });
     assert.equal(await undo.isDisabled(), false, 'Undo is disabled after coming back to Map');
     // Studio has its own composition back.
-    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Studio', exact: true }).click();
+    await studio.locator('header.top-bar').getByRole('button', { name: 'Create', exact: true }).click();
     await studio.getByRole('region', { name: 'Map' }).waitFor({ state: 'detached' });
     assert.equal(await projectName(), ownTitle);
     await studio.getByRole('button', { name: 'Map', exact: true }).click();
   });
 
   await check('Live: Glow on the beat moves the look’s setting with the test beat; the saved setting stays as set', async () => {
-    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Live', exact: true }).click();
+    await studio.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     const liveRegion = studio.getByRole('region', { name: 'Live' });
     await liveRegion.waitFor();
     await studio.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
@@ -1204,7 +1206,7 @@ try {
     assert.ok(Math.max(...values) - Math.min(...values) > 0.02, `Spread did not move with the beat: ${values.map(v => v.toFixed(3)).join(', ')}`);
     if (set !== null) assert.ok(values.some(v => Math.abs(v - Number(set)) > 0.01) && Number.isFinite(Number(set)), 'the slider follows the link');
     await react('testBeat', false);
-    await liveRegion.getByRole('button', { name: 'Map', exact: true }).click();
+    await studio.locator('header.top-bar').getByRole('button', { name: 'Map', exact: true }).click();
     await studio.getByRole('region', { name: 'Map' }).waitFor();
   });
 
@@ -1374,7 +1376,7 @@ try {
     const d = (await output.evaluate(() => window.__mapStats.meridian.ev));
     assert.deepEqual(await output.evaluate(() => window.__mapStats.prepares), prepares, 'a scene change prepared the source again');
     assert.ok(d.beats > c.beats && d.frames > c.frames, 'the source stopped at the scene change');
-    const blackout = studio.getByRole('button', { name: 'Blackout', exact: true });
+    const blackout = studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true });
     await blackout.click(); await sleep(400);
     const dark = await sample(output, [[.18, .3], [.5, .8]]);
     assert.ok(dark.grid.every(p => near(p, BLACK, 0)), 'Blackout left light on the wall');
@@ -1408,10 +1410,10 @@ try {
     await studio.locator('.map-flash-guard', { hasText: 'Meridian flash guard: limiting' }).waitFor({ timeout: 4000 });
     const edge = await sample(output, [[.01, .5], [.99, .5], [.5, .01], [.5, .99]]);
     assert.ok(edge.colours.every(p => near(p, BLACK, 0)), `the dim touched the bent stage's outside: ${JSON.stringify(edge.colours)}`);
-    await studio.getByRole('button', { name: 'Blackout', exact: true }).click(); await sleep(300);
+    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true }).click(); await sleep(300);
     const dark = await sample(output, [[.2, .5], [.5, .5], [.8, .5]]);
     assert.ok(dark.colours.every(p => near(p, BLACK, 0)), 'Blackout did not win over the guard');
-    await studio.getByRole('button', { name: 'Blackout', exact: true }).click();
+    await studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true }).click();
     meridianReport.measureCost = await output.evaluate(() => window.__mapGuardProbe());
     meridianReport.strobe = { off, onset: on, steady, area: stats.flashGuard.area, cpuMs: stats.flashGuard.cpuMs, wallFps: stats.fps, level: stats.level };
   });
@@ -1500,7 +1502,7 @@ try {
   await check('Blackout hammered over a bright frozen wall is counted and limited, and still goes black at once', async () => {
     await stopBursts(); await react('midi', [0xb0, 21, 127]);
     await sleep(1600);
-    const freeze = studio.getByRole('button', { name: 'Freeze', exact: true }), blackout = studio.getByRole('button', { name: 'Blackout', exact: true });
+    const freeze = studio.getByRole('button', { name: 'Freeze', exact: true }), blackout = studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true });
     await freeze.click(); await sleep(300);
     const counting = captureFlashes(5000);
     await studio.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Blackout'); let n = 0; window.__hammer = setInterval(() => { if (n++ < 40) b.click(); else clearInterval(window.__hammer); }, 100); });
@@ -1526,7 +1528,7 @@ try {
     await sleep(1600);
     const guard = await output.evaluate(() => window.__mapStats.flashGuard);
     assert.ok(guard?.on && guard.failed === null, `guard after the reset: ${JSON.stringify(guard)}`);
-    const freeze = studio.getByRole('button', { name: 'Freeze', exact: true }), blackout = studio.getByRole('button', { name: 'Blackout', exact: true });
+    const freeze = studio.getByRole('button', { name: 'Freeze', exact: true }), blackout = studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true });
     await react('midi', [0xb0, 21, 127]); await sleep(1600);
     await freeze.click(); await sleep(300);
     const counting = captureFlashes(5000);

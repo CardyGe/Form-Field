@@ -115,6 +115,25 @@ interface Session {
 export interface ClipCopy { fromSourceId: string; sourceId: string; clip: Clip; row: number; zone: number }
 type PendingCopy = ClipCopy & { sceneId: string; replaces: string | null };
 let session: Session | null = null;
+
+/**
+ * What the top bar shows of Map, followed for the window's life: the show's file, whether its autosave failed,
+ * and whether the wall is open with the frame rate it last reported. One object per change, for useSyncExternalStore.
+ */
+export interface MapStatus { file: string | null; saveFailed: boolean; wallOpen: boolean; fps: number | null }
+let mapStatusNow: MapStatus = { file: null, saveFailed: false, wallOpen: false, fps: null };
+const mapStatusListeners = new Set<() => void>();
+export const mapStatus = (): MapStatus => mapStatusNow;
+export function onMapStatus(listener: () => void): () => void { mapStatusListeners.add(listener); return () => { mapStatusListeners.delete(listener); }; }
+function setMapStatus(change: Partial<MapStatus>): void {
+  const next = { ...mapStatusNow, ...change };
+  if ((Object.keys(next) as (keyof MapStatus)[]).every(k => next[k] === mapStatusNow[k])) return;
+  mapStatusNow = next;
+  for (const listener of mapStatusListeners) listener();
+}
+/** The show's file name, asked of the app after an Open (the file dialog runs there). */
+const learnShowFile = () => void window.studio?.map?.showPath?.().then(file => setMapStatus({ file: file ? fileName(file) : null })).catch(() => {});
+
 function mapSession(): Session {
   if (session) return session;
   const bridge = window.studio?.map;
@@ -125,20 +144,20 @@ function mapSession(): Session {
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;
       // A failed write is reported, never swallowed: the operator keeps working and can Save As.
-      try { await bridge.saveAutosave(JSON.stringify(savedShow(show))); created.saveFailed = false; created.onSaveResult?.(false); }
-      catch (error) { created.saveFailed = true; created.onSaveResult?.(true); throw error; }
+      try { await bridge.saveAutosave(JSON.stringify(savedShow(show))); created.saveFailed = false; setMapStatus({ saveFailed: false }); created.onSaveResult?.(false); }
+      catch (error) { created.saveFailed = true; setMapStatus({ saveFailed: true }); created.onSaveResult?.(true); throw error; }
     }, 500),
   };
   // Registered once for the window's life: closing must not lose an edit made in the last half second,
   // and a save that fails refuses the close, with a message, even when Map is not on screen.
   if (bridge) window.studio?.onBeforeClose(async () => {
     try { await created.saver.flush(); }
-    catch { created.saveFailed = true; created.onSaveResult?.(true); throw new Error('The Map show could not be saved. Open Map and use Save As to keep it.'); }
+    catch { created.saveFailed = true; setMapStatus({ saveFailed: true }); created.onSaveResult?.(true); throw new Error('The Map show could not be saved. Open Map and use Save As to keep it.'); }
   });
   // Followed for the window's life, so the session knows whether the wall is open even while Map is not shown.
   // A wall that opens or reloads during a show is told the show again from here, whichever section is on screen.
-  bridge?.onOutputChanged(open => { created.outputOpen = open; wallChanged(created, open); if (!open) created.wallHeld = false; if (open) { created.sentSources = new Map(); performService().wallReopened(); } });
-  bridge?.onState(state => { performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
+  bridge?.onOutputChanged(open => { created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open); if (!open) created.wallHeld = false; if (open) { created.sentSources = new Map(); performService().wallReopened(); } });
+  bridge?.onState(state => { if (created.outputOpen) setMapStatus({ fps: state.fps }); performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
   linkPerformToMap({
     send: message => bridge?.send(message),
     isOpen: () => created.outputOpen,
@@ -847,6 +866,7 @@ export function useMap(onError: (message: string) => void) {
     if (listening.current.outputOpen) bridge.send({ type: 'performanceReset' });
     step({ type: 'load', show: next });
     const dropped = leftOut(opened, next);
+    learnShowFile();
     setNotice(dropped > 0 ? `Show opened. ${dropped} shape${dropped === 1 ? '' : 's'} could not be read and ${dropped === 1 ? 'was' : 'were'} left out.` : 'Show opened');
   };
   // Save As always asks for a file name, and says which file it wrote.
@@ -854,7 +874,7 @@ export function useMap(onError: (message: string) => void) {
     if (!bridge || !canEdit(loadedRef.current)) return;
     try {
       const file = await bridge.saveShow(JSON.stringify(savedShow(stateRef.current.show)), true);
-      if (file) setNotice(`Saved as ${fileName(file)}`);
+      if (file) { setMapStatus({ file: fileName(file) }); setNotice(`Saved as ${fileName(file)}`); }
     } catch { setNotice('Could not save the show file. Nothing was changed on disk.'); }
   };
 
