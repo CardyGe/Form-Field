@@ -7,8 +7,8 @@ import { ZONE_COUNT, type Blend, type Clip, type PerformanceSet, type Scene } fr
 import type { ShowDocument } from '../map/show';
 import { LIVE_SOURCE_ID, isVideoId, TEMPO_SYNC_BEATS } from '../map/show';
 import MapMenu, { type MenuEntry } from './MapMenu';
+import { LOOK_DRAG, useLookDrag } from '../looks/drag';
 
-export const LOOK_DRAG = 'application/x-formfield-look';
 const CLIP_DRAG = 'application/x-formfield-clip';
 
 export type CellState = 'empty' | 'idle' | 'playing' | 'queued';
@@ -86,6 +86,9 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
   const [sceneMenu, setSceneMenu] = useState<{ x: number; y: number; row: number } | null>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  // A look on its way from the library lights every cell it can land on (none during a show: cells refuse drops then).
+  const lookDrag = useLookDrag() && !view.running;
+  useEffect(() => { if (!lookDrag) setOver(null); }, [lookDrag]);
   const closeMenu = useCallback(() => setMenu(null), []), closeSceneMenu = useCallback(() => setSceneMenu(null), []);
   const rowsBox = useRef<HTMLDivElement>(null), wheeled = useRef(-Infinity);
   // The row about to land, or else the one playing, stays in view. A deliberate scroll is left alone for a moment.
@@ -121,6 +124,8 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
     if (view.armed.includes(clip.sourceId)) return { tone: 'green', text: 'Ready' };
     return null;
   };
+  /** Over a cell, or over its name inside it: the cell stays the one under the pointer. */
+  const dragOver = (e: DragEvent, key: string) => { if (running) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(key); };
   const drop = (e: DragEvent, row: number, zone: number) => {
     e.preventDefault(); setOver(null);
     const clipId = e.dataTransfer.getData(CLIP_DRAG), look = e.dataTransfer.getData(LOOK_DRAG);
@@ -154,12 +159,12 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
           const clip = clipOf(clipId), state = stateOf(row, zone, clipId), ready = clip ? readiness(clip, state) : null, key = `${row}-${zone}`;
           return <button key={zone} type="button" data-cell={key} data-filled={clip ? 'true' : 'false'} data-state={state} draggable={!!clip && !running}
             aria-label={`${scene.name}, ${set.zones[zone].name}: ${clip ? `${clip.name}${state === 'playing' ? ', playing' : state === 'queued' ? ', queued' : ''}` : 'empty'}`}
-            className={`pf-cell ${state} ${selected?.row === row && selected.zone === zone ? 'selected' : ''} ${over === key ? 'over' : ''}`}
+            className={`pf-cell ${state} ${selected?.row === row && selected.zone === zone ? 'selected' : ''} ${lookDrag ? `drop-ok ${over === key ? 'drop-over' : ''}` : over === key ? 'over' : ''}`}
             onPointerDown={e => { if (running && e.button === 0 && !e.ctrlKey) actions.clickCell(row, zone); }}
             onClick={e => { if (!running || e.detail === 0) actions.clickCell(row, zone); }}
             onContextMenu={e => { e.preventDefault(); if (clip) setMenu({ x: e.clientX, y: e.clientY, row, zone }); else actions.fillCell(row, zone); }}
             onDragStart={e => { if (clip && !running) { e.dataTransfer.setData(CLIP_DRAG, clip.id); e.dataTransfer.effectAllowed = 'copy'; } }}
-            onDragOver={e => { if (running) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(key); }} onDragLeave={() => setOver(o => o === key ? null : o)} onDrop={e => { if (!running) drop(e, row, zone); }}>
+            onDragEnter={e => dragOver(e, key)} onDragOver={e => dragOver(e, key)} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(o => o === key ? null : o); }} onDrop={e => { if (!running) drop(e, row, zone); }}>
             {clip ? <>
               <span className="pf-mark" aria-hidden>{state === 'playing' ? '▶' : state === 'queued' ? '◆' : ''}</span>
               <span className="pf-clip-name">{clip.name}</span>

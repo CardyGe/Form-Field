@@ -1,8 +1,9 @@
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type DragEvent, type MouseEvent } from 'react';
 import type { useMap } from './useMap';
 import MapIcon from './mapIcons';
 import { LIVE_SOURCE_ID, isVideoId, type Shape } from '../map/show';
 import { reactsLabel } from '../map/targets';
+import { canTakeDrop, carriesLook, LOOK_DRAG, useLookDrag } from '../looks/drag';
 
 type Map = ReturnType<typeof useMap>;
 
@@ -26,8 +27,20 @@ const closedFolders = new Set<string>();
  * icons that show on hover, or stay when they are not at rest; groups are folders with their members below.
  * Clicking a name selects; Shift-click adds to the selection; clicking a folder selects its members.
  */
-export default function MapShapeList({ map, onMenu }: { map: Map; onMenu: (e: MouseEvent, shapeId: string) => void }) {
+export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; onMenu: (e: MouseEvent, shapeId: string) => void; /** A look dropped from the library on a shape's row. */ onDropLook: (shapeId: string, value: string) => void }) {
   const [, redraw] = useState(0);
+  // A look on its way from the library lights each row whose shape can take it.
+  const lookDrag = useLookDrag();
+  const [over, setOver] = useState<string | null>(null);
+  useEffect(() => { if (!lookDrag) setOver(null); }, [lookDrag]);
+  const takes = (shape: Shape) => lookDrag && map.loaded && canTakeDrop(map.show, shape.id);
+  const dragOver = (e: DragEvent, id: string) => { if (!carriesLook(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(id); };
+  const dropProps = (shape: Shape) => takes(shape) ? {
+    onDragEnter: (e: DragEvent) => dragOver(e, shape.id),
+    onDragOver: (e: DragEvent) => dragOver(e, shape.id),
+    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(o => o === shape.id ? null : o); },
+    onDrop: (e: DragEvent) => { e.preventDefault(); setOver(null); onDropLook(shape.id, e.dataTransfer.getData(LOOK_DRAG)); },
+  } : {};
   const select = (e: MouseEvent, ids: string[]) => {
     if (e.shiftKey) {
       const all = ids.every(id => map.selectedIds.includes(id));
@@ -48,8 +61,8 @@ export default function MapShapeList({ map, onMenu }: { map: Map; onMenu: (e: Mo
     <button className={`map-icon ${soloed ? 'set solo' : ''}`} aria-pressed={soloed} aria-label={`Solo ${label}`} title="Solo: show only soloed shapes, on the projector too" onClick={on.solo}><MapIcon name="solo" /></button>
   </span>;
 
-  const shapeRow = (shape: Shape, member: boolean) => <li key={shape.id} className={`map-row ${map.selectedIds.includes(shape.id) ? 'selected' : ''} ${member ? 'member' : ''} ${shape.visible ? '' : 'hidden'}`}
-    onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, shape.id); }}>
+  const shapeRow = (shape: Shape, member: boolean) => <li key={shape.id} className={`map-row ${map.selectedIds.includes(shape.id) ? 'selected' : ''} ${member ? 'member' : ''} ${shape.visible ? '' : 'hidden'} ${takes(shape) ? `drop-ok ${over === shape.id ? 'drop-over' : ''}` : ''}`}
+    {...dropProps(shape)} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, shape.id); }}>
     <button className="map-shape-name" aria-pressed={map.selectedIds.includes(shape.id)} aria-label={shape.name} title={shape.blocker ? 'Blocker: blacks out everything beneath it' : undefined} onClick={e => select(e, [shape.id])}>
       <span className={`map-swatch ${shape.blocker ? 'blocker' : ''}`} style={{ background: shape.blocker ? undefined : shape.colour }} /><span className="map-row-name">{shape.name}</span>
       <span className="map-row-plays">{plays(shape)}</span>{reactsLabel(map.show, shape.id) && <span className="map-row-reacts" title="Reacts to sound or MIDI">{reactsLabel(map.show, shape.id)}</span>}</button>

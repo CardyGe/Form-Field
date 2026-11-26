@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Workspace } from '../../commands/registry';
 import { entryNote, filterEntries, libraryEntries, type LibraryChip, type LibraryEntry } from '../../looks/looks';
 import { previewKey } from '../../looks/preview-keys';
+import { dropRefusal, sayDrop, startLookDrag } from '../../looks/drag';
 import { LookPreviews } from '../lookPreviews';
 import { currentShow, onShowChange, showLoaded } from '../useMap';
 import { performService } from '../../perform/service';
@@ -27,8 +28,14 @@ function renderOf(entry: LibraryEntry): { preset: string } | { project: Project 
   return null;
 }
 
-/** One entry: a 16:9 still made when the tile first comes into view, its name, and its uses or group. Resting on it plays it. */
-function Tile({ entry, previews }: { entry: LibraryEntry; previews: LookPreviews | null }) {
+/** What hovering a tile adds to its help, where the workspace has somewhere to drop it. */
+const DROP_HELP: Partial<Record<Workspace, string>> = { map: 'Drag onto a shape. With several selected, all take it.' };
+
+/**
+ * One entry: a 16:9 still made when the tile first comes into view, its name, and its uses or group. Resting on it
+ * plays it; dragging it carries the look to a cell or a shape.
+ */
+function Tile({ entry, previews, mode }: { entry: LibraryEntry; previews: LookPreviews | null; mode: Workspace }) {
   const key = previewKey(entry), render = renderOf(entry);
   const preset = render && 'preset' in render ? render.preset : null;
   const [still, setStill] = useState<{ key: string; url: string } | null>(() => {
@@ -56,6 +63,8 @@ function Tile({ entry, previews }: { entry: LibraryEntry; previews: LookPreviews
     if (preset) previews.play(preset, live.current); else if (project) previews.playProject(key, project, live.current);
     return () => previews.stop();
   }, [playing, previews, preset, project, key]);
+  // A show starting takes the GPU back at once, from a preview already playing too.
+  useEffect(() => playing ? performService().subscribe(v => { if (v.running) setPlaying(false); }) : undefined, [playing]);
   useEffect(() => () => window.clearTimeout(rest.current), []);
   // A running show has the GPU: the library shows stills only then.
   const restart = () => {
@@ -64,10 +73,17 @@ function Tile({ entry, previews }: { entry: LibraryEntry; previews: LookPreviews
     rest.current = window.setTimeout(() => { if (!performService().running) setPlaying(true); }, REST_MS);
   };
   const leave = () => { window.clearTimeout(rest.current); setPlaying(false); };
-  const note = entryNote(entry);
+  const note = entryNote(entry), named = entry.name === entry.group ? entry.name : `${entry.name} · ${entry.group}`;
+  // During a show the look still travels, but nothing lights up and nothing takes it.
+  const drag = (e: ReactDragEvent<HTMLButtonElement>) => {
+    leave();
+    const running = performService().running;
+    startLookDrag(e, entry.value, !running);
+    if (running) sayDrop(dropRefusal('show-running'));
+  };
   return <button ref={tile} type="button" className="lib-item" draggable data-look={entry.value}
-    data-help={entry.name === entry.group ? entry.name : `${entry.name} · ${entry.group}`}
-    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave}>
+    data-help={DROP_HELP[mode] ? `${named} · ${DROP_HELP[mode]}` : named}
+    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag}>
     <span className="lib-art">
       {still?.key === key && <img src={still.url} alt="" draggable={false} />}
       {hasRender && <canvas ref={live} width={192} height={108} className={playing ? 'playing' : ''} />}
@@ -150,7 +166,7 @@ export function Library({ mode, shown, hidden, width, chip, onToggle, onWidth, o
         {CHIPS.map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
       <div className="lib-grid">
-        {listed.map(entry => <Tile key={entry.value} entry={entry} previews={previews} />)}
+        {listed.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} />)}
         {empty && <p className="lib-empty">{empty}</p>}
       </div>
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}

@@ -40,10 +40,13 @@ export function libraryEntries(show: ShowDocument): LibraryEntry[] {
   ];
 }
 
-/** Entries on the chip (all keeps every one) whose name or group contains the query, ignoring case. */
+/** Whether an entry shows under a chip: All keeps every one; Media is the show's videos, which also stay under This show. */
+const onChip = (e: LibraryEntry, chip: LibraryChip) => chip === 'all' || e.chip === chip || (chip === 'media' && e.value.startsWith('video:'));
+
+/** Entries on the chip whose name or group contains the query, ignoring case. */
 export function filterEntries(entries: LibraryEntry[], chip: LibraryChip, query: string): LibraryEntry[] {
   const q = query.trim().toLowerCase();
-  return entries.filter(e => (chip === 'all' || e.chip === chip) && (q === '' || e.name.toLowerCase().includes(q) || e.group.toLowerCase().includes(q)));
+  return entries.filter(e => onChip(e, chip) && (q === '' || e.name.toLowerCase().includes(q) || e.group.toLowerCase().includes(q)));
 }
 
 /** A tile's second line: how often the show uses its own looks and videos ("1 use", "3 uses", "Not used"); a preset's or the camera's group. */

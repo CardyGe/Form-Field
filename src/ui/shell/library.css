@@ -46,6 +46,15 @@
   .lib-note { margin-top: -4px; font-size: 11px; color: var(--ff-faint); }
   .lib-empty { grid-column: 1 / -1; margin: 0; padding: 4px 0; font-size: 12px; line-height: 1.4; color: var(--ff-muted); }
 
+  /* ---- a look on its way from the library (body[data-drag-look]): what can take it is outlined in the accent, the one
+     under the pointer more firmly, and the rest of the centre steps back. The top bar, the status line, the workspace
+     toolbars and the library stay as they are. The Map stage is outlined at its picture's edge, where the shapes are. ---- */
+  .drop-ok, .map-stage.drop-ok > canvas:not(.map-handles) { outline: 1px solid var(--ff-accent); outline-offset: -1px; }
+  .drop-over, .map-stage.drop-over > canvas:not(.map-handles) { outline-width: 2px; outline-offset: -2px; }
+  .map-stage.drop-ok { outline: none; }
+  body[data-drag-look] :is(.pf-status, .pf-notice-row, .pf-head, .pf-scene, .pf-scene-name, .pf-empty-note, .pf-looks, .pf-main > :not(.pf-grid-area),
+    .map-centre > :not(.map-stage), .map-list-head, .map-shapes > p, .map-row:not(.drop-ok), .map-inspector) { opacity: .6; }
+
   .lib-edge { position: absolute; top: 0; right: -1px; bottom: 0; width: 5px; z-index: 1; cursor: col-resize; touch-action: none; }
   .lib-edge:hover, .lib-edge:focus-visible { outline: 0; background: var(--ff-line2); }
 }

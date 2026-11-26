@@ -413,7 +413,7 @@ export default function App() {
   useEffect(() => { onStudioWallWarning(text => notify(`Map: ${text}.`)); return () => onStudioWallWarning(null); }, [notify]);
   // For the scripted checks: what Studio holds, and an edit made the way the controls make one.
   // How many looks and videos the show holds, read the way the library reads them, from any workspace.
-  useEffect(() => { window.__studioTest = { ...window.__studioTest, showLooks: () => showEntries(currentShow()).length }; }, []);
+  useEffect(() => { window.__studioTest = { ...window.__studioTest, showLooks: () => showEntries(currentShow()).length, show: () => currentShow() }; }, []);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, studioDraft: { get: () => projectRef.current, edit: (fn: (p: Project) => Project) => replace(fn(projectRef.current)) } }; }, [replace]);
   /** Opens a Map shape's composition in Studio, setting Studio's own project, history and file aside. */
   const editShapeInStudio = (sourceId: string, shapeId: string, clip?: { name: string; copy?: ClipCopy }) => {

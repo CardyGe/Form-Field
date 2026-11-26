@@ -1,5 +1,5 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
 import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
 import { useMap, showReacts, type MapTool } from './useMap';
 import MapMenu, { type MenuEntry } from './MapMenu';
@@ -25,6 +25,7 @@ import { MapCompositor } from '../map/compositor';
 import { GOVERNOR_SCALES } from '../map/playout';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
+import { carriesLook, dropRefusal, LOOK_DRAG, sayDrop, shapeForDrop, shapesTakingDrop, useLookDrag } from '../looks/drag';
 
 const REASONS: Record<string, string> = {
   crossing: 'Outline crosses itself', collapsed: 'Outline is too thin or flat', 'too-few': 'A shape needs at least three points',
@@ -155,6 +156,11 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
   const penRef = useRef<Pen | null>(null);
   const setPen = (next: Pen | null) => { penRef.current = next; setPenState(next); };
   const [hover, setHover] = useState<Point | null>(null);
+  // A look on its way from the library: the stage is lit, and the shape it would land on is outlined in the accent.
+  const lookDrag = useLookDrag();
+  const [dropAt, setDropAt] = useState<string | null>(null);
+  const dropShape = lookDrag ? dropAt : null;
+  useEffect(() => { if (!lookDrag) setDropAt(null); }, [lookDrag]);
   const [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null);
   // Stage corners: while on, the four corner handles are shown and the shape tools rest; the last one touched takes the arrow keys.
   // The look browser, open for the selected shape.
@@ -212,7 +218,7 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
     return () => { compositor.current?.dispose(); compositor.current = null; };
   }, []);
   const drawInputs = { cornersMode, cornerIndex, shown, refused, selectedId: map.selectedId, selectedIds: map.selectedIds, selectedIndex: map.selectedIndex, selectedRing: map.selectedRing, outputOpen: map.outputOpen, wallPicture: map.wallPicture,
-    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool };
+    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
   const inputs = useRef(drawInputs);
   inputs.current = drawInputs;
   const playedShow = useRef<ShowDocument | null>(null);
@@ -266,6 +272,11 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
       if (!d.selectedIds.includes(s.id) || !isShapeShown(picture, s) || d.refused?.ids.includes(s.id)) continue;
       ctx.beginPath(); for (const ring of [s.points, ...s.holes]) traceRing(ctx, ringPx(ring));
       ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2 * k; ctx.stroke();
+    }
+    const target = d.dropShape ? picture.shapes.find(s => s.id === d.dropShape) : undefined;
+    if (target && canvas.current) {
+      ctx.beginPath(); for (const ring of [target.points, ...target.holes]) traceRing(ctx, ringPx(ring));
+      ctx.strokeStyle = getComputedStyle(canvas.current).getPropertyValue('--ff-accent').trim() || '#ffffff'; ctx.lineWidth = 3 * k; ctx.stroke();
     }
     const selected = picture.shapes.find(s => s.id === d.selectedId);
     const handle = HANDLE_SIZE_PX * k;
@@ -354,7 +365,7 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
     }
     }
   }, []);
-  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, drawStage]);
+  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, dropShape, drawStage]);
   // Instruments move, so while they play here the stage is drawn every frame.
   const playsHere = !map.outputOpen && ((refused?.show ?? shown).sources.length > 0 || showReacts(shown) || usesLive(shown));
   useEffect(() => {
@@ -721,6 +732,30 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
     } catch { setInspectorNote('That picture could not be opened. Use a JPEG or PNG photo.'); }
   };
 
+  /** A look from the library onto this shape: it alone, or every selected shape when it is one of several selected. */
+  const dropLookOn = (shapeId: string, value: string) => {
+    if (act.placeLook(shapesTakingDrop(map.show, shapeId, map.selectedIds), value)) sayDrop(null);
+    else if (map.currentRefusal() === 'too-many-sources') sayDrop(dropRefusal('too-many-sources'));
+  };
+  const stageDragOver = (e: DragEvent<HTMLElement>) => {
+    if (!carriesLook(e)) { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) e.preventDefault(); return; }
+    // No highlight means no drop: a running show, or a drag that was called off.
+    if (!lookDrag) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    const at = map.loaded && !cornersMode ? shapeForDrop(map.show, pointerAt(e)) : null;
+    if (at !== dropAt) setDropAt(at);
+  };
+  const stageDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    if (carriesLook(e)) {
+      setDropAt(null);
+      const value = e.dataTransfer.getData(LOOK_DRAG), at = map.loaded && !cornersMode ? shapeForDrop(map.show, pointerAt(e)) : null;
+      if (at) dropLookOn(at, value); else sayDrop('Drop on a shape.');
+      return;
+    }
+    const file = [...e.dataTransfer.files].find(f => /^image\/(jpeg|png)$/.test(f.type)); if (file) void choosePhoto(file); else setInspectorNote('Drop a JPEG or PNG photo of the room.');
+  };
+
   const reason = dragNote ?? (map.lastRefusal ? (map.lastRefusal.endsWith('…') ? map.lastRefusal : `Not applied: ${reasonText(map.lastRefusal)}`) : null);
   // How the wall is keeping up, from its report once a second.
   const wall = map.wallState;
@@ -792,7 +827,7 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
         <div className="map-list-head"><h2>Shapes <span className="muted-text">{map.show.shapes.length || ''}</span></h2>
           <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button></div>
         {map.show.shapes.length === 0 && <p className="muted-text">No shapes yet. Add a photo of the room to trace over (Room photo, or drop one on the stage), then pick a drawing tool above the stage.</p>}
-        <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} />
+        <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} onDropLook={dropLookOn} />
       </aside>
       <div className="map-centre">
         <div className="map-tools" role="toolbar" aria-label="Tools">
@@ -811,10 +846,9 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
           </>}
         </div>
         <MapStageFocus />
-        <main className="map-stage" tabIndex={0} aria-label="Stage area" style={{ cursor: map.tool === 'select' && !cornersMode ? 'default' : 'crosshair', touchAction: 'none' }}
+        <main className={`map-stage ${lookDrag ? `drop-ok ${dropShape ? 'drop-over' : ''}` : ''}`} tabIndex={0} aria-label="Stage area" style={{ cursor: map.tool === 'select' && !cornersMode ? 'default' : 'crosshair', touchAction: 'none' }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => setHover(null)}
-          onDragOver={e => { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) e.preventDefault(); }}
-          onDrop={e => { e.preventDefault(); const file = [...e.dataTransfer.files].find(f => /^image\/(jpeg|png)$/.test(f.type)); if (file) void choosePhoto(file); else setInspectorNote('Drop a JPEG or PNG photo of the room.'); }}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
+          onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
           onDoubleClick={onDoubleClick} onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
           <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>
         <MapSoundStrip map={map} />

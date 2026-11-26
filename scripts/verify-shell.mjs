@@ -799,4 +799,129 @@ try {
     console.log('PASS at the 960 × 640 minimum window the library starts collapsed and Create\'s centre keeps at least 480 px');
   } finally { await small.close().catch(() => {}); }
 }
+// Dragging looks from the library: onto Perform cells and Map shapes, by reference (one look in the show, many uses).
+// Real drags: Playwright's mouse drives Chromium's own drag and drop, so dragstart carries the look's data as it would by hand.
+{
+  const fresh = path.join(out, 'profile-drag'), shots = path.join(root, 'work/shell/library');
+  await fs.mkdir(fresh, { recursive: true }); await fs.mkdir(shots, { recursive: true });
+  const dragApp = await electron.launch({ args: [root, `--user-data-dir=${fresh}`, '--mute-audio'], env });
+  const run = async (name, fn) => { await fn(); checks.push(name); console.log('PASS ' + name); };
+  try {
+    const win = await dragApp.firstWindow();
+    win.setDefaultTimeout(15000);
+    const dragErrors = [];
+    win.on('pageerror', e => dragErrors.push(String(e)));
+    await win.setViewportSize({ width: 1512, height: 982 }).catch(() => {});
+    await win.getByLabel('Project name', { exact: true }).waitFor();
+    const lib = win.locator('aside.lib'), bar = win.locator('header.top-bar'), line = win.locator('footer.status-line');
+    const show = () => win.evaluate(() => window.__studioTest.show());
+    const until = async (test, what, ms = 8000) => { const end = Date.now() + ms; for (;;) { if (await test()) return; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(40); } };
+    const tile = value => lib.locator(`.lib-item[data-look="${value}"]`);
+    const cell = (row, zone) => win.locator(`[data-cell="${row}-${zone}"]`);
+    const lit = () => win.evaluate(() => document.querySelectorAll('.drop-ok, .drop-over').length);
+    const dragging = () => win.evaluate(() => 'dragLook' in document.body.dataset);
+    /** Presses on the element and moves the pointer to a point, the drag still held. */
+    const hold = async (from, x, y) => {
+      const a = await from.boundingBox();
+      await win.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await win.mouse.down();
+      await win.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 12, { steps: 3 });
+      await win.mouse.move(x, y, { steps: 8 });
+    };
+    const centreOf = async el => { const b = await el.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    let lookId;
+
+    await bar.getByRole('button', { name: 'Perform', exact: true }).click();
+    await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+    await win.getByRole('button', { name: 'Add scene' }).click();
+    await cell(0, 1).waitFor();
+
+    await run('library drag: a preset dropped on a Perform cell places a clip with a new look of its own', async () => {
+      await lib.getByRole('button', { name: 'All', exact: true }).click();
+      await tile('preset:salt-mandala').scrollIntoViewIfNeeded();
+      await tile('preset:salt-mandala').dragTo(cell(0, 0));
+      await until(async () => (await show()).performance.clips.length === 1, 'the cell to take the preset');
+      const s = await show();
+      assert.equal(s.sources.length, 1);
+      lookId = s.sources[0].id;
+      assert.equal(s.performance.clips[0].sourceId, lookId);
+      assert.equal(await lit(), 0, 'a target stayed lit after the drop');
+      assert.equal(await dragging(), false);
+    });
+
+    await run('library drag: the show\'s own look dropped on a second cell plays by reference: one source, two clips, 2 uses', async () => {
+      await lib.getByRole('button', { name: 'This show', exact: true }).click();
+      await tile(`look:${lookId}`).dragTo(cell(0, 1));
+      await until(async () => (await show()).performance.clips.length === 2, 'the second cell to take the look');
+      const s = await show();
+      assert.equal(s.sources.length, 1, 'the look was copied');
+      assert.deepEqual(s.performance.clips.map(c => c.sourceId), [lookId, lookId]);
+      await until(async () => (await tile(`look:${lookId}`).locator('.lib-note').textContent()).trim() === '2 uses', 'the tile to read 2 uses');
+    });
+
+    await run('library drag: mid-drag over the grid every cell is outlined and the one under the pointer more firmly; Escape clears it all', async () => {
+      await hold(tile(`look:${lookId}`), ...(await centreOf(cell(0, 2))));
+      await until(dragging, 'body[data-drag-look] while dragging', 3000);
+      await until(async () => (await cell(0, 2).getAttribute('class')).includes('drop-over'), 'the cell under the pointer to be drop-over', 3000);
+      assert.ok((await win.locator('.pf-cell.drop-ok').count()) >= 2, 'the cells are not lit');
+      assert.equal(await bar.evaluate(el => getComputedStyle(el).opacity), '1', 'the top bar dimmed');
+      assert.equal(await line.evaluate(el => getComputedStyle(el).opacity), '1', 'the status line dimmed');
+      assert.equal(await lib.evaluate(el => getComputedStyle(el).opacity), '1', 'the library dimmed');
+      assert.equal(await win.locator('.pf-status').evaluate(el => getComputedStyle(el).opacity), '0.6', 'the rest of the centre did not step back');
+      await win.screenshot({ path: path.join(shots, 'drag-perform.png') });
+      await win.keyboard.press('Escape');
+      await until(async () => !(await dragging()), 'Escape to clear body[data-drag-look]', 3000);
+      assert.equal(await lit(), 0, 'a target stayed lit after Escape');
+      // Let go away from every target.
+      await win.mouse.move(...(await centreOf(win.locator('.pf-status'))), { steps: 4 }); await win.mouse.up();
+      assert.equal((await show()).performance.clips.length, 2, 'the cancelled drag placed a clip');
+    });
+
+    await bar.getByRole('button', { name: 'Map', exact: true }).click();
+    await win.getByRole('region', { name: 'Map', exact: true }).waitFor();
+    const stage = win.getByLabel('Stage', { exact: true });
+    const r = await stage.boundingBox(), at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
+    await win.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name: 'Rectangle', exact: true }).click();
+    await win.mouse.move(...at(.1, .15)); await win.mouse.down();
+    await win.mouse.move(...at(.25, .4), { steps: 4 }); await win.mouse.move(...at(.4, .6), { steps: 4 }); await win.mouse.up();
+    await win.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name: 'Select', exact: true }).click();
+    await until(async () => (await show()).shapes.length === 1, 'the rectangle');
+
+    await run('library drag: Map help says a drop changes the shape it lands on, or every selected shape', async () => {
+      await tile(`look:${lookId}`).hover();
+      await until(async () => (await line.locator('.sl-help').textContent()).endsWith('Drag onto a shape. With several selected, all take it.'), 'the drop help in the status line', 3000)
+        .catch(async e => { throw new Error(`${e.message}: reads "${await line.locator('.sl-help').textContent()}"`); });
+    });
+
+    await run('library drag: the same look dropped on a rectangle plays there by reference: shape.sourceId is its id, 3 uses', async () => {
+      await hold(tile(`look:${lookId}`), ...at(.25, .4));
+      await until(async () => (await win.locator('main.map-stage').getAttribute('class')).includes('drop-over'), 'the stage to be drop-over above the shape', 3000);
+      assert.equal(await win.locator('.map-row.drop-ok').count(), 1, 'the shape\'s row is not lit');
+      assert.equal(await win.locator('.map-inspector').evaluate(el => getComputedStyle(el).opacity), '0.6', 'the details did not step back');
+      await win.screenshot({ path: path.join(shots, 'drag-map.png') });
+      await win.mouse.up();
+      await until(async () => (await show()).shapes[0].sourceId === lookId, 'the rectangle to play the look');
+      assert.equal((await show()).sources.length, 1, 'the look was copied');
+      await until(async () => (await tile(`look:${lookId}`).locator('.lib-note').textContent()).trim() === '3 uses', 'the tile to read 3 uses');
+      assert.equal(await lit(), 0, 'a target stayed lit after the drop');
+    });
+
+    await run('library drag: a drop on empty stage changes nothing, says Drop on a shape., and leaves nothing lit', async () => {
+      const before = await show();
+      await lib.getByRole('button', { name: 'Camera', exact: true }).click();
+      await tile('live').dragTo(stage, { targetPosition: { x: r.width * .8, y: r.height * .8 } });
+      await line.locator('.sl-warn').filter({ hasText: /^Drop on a shape\.$/ }).waitFor({ timeout: 3000 });
+      assert.deepEqual(await show(), before, 'the show changed');
+      assert.equal(await lit(), 0, 'a target stayed lit');
+      assert.equal(await dragging(), false);
+    });
+
+    await run('library drag: the camera dropped on the shape\'s row plays there, and the status line note clears', async () => {
+      await tile('live').dragTo(win.locator('.map-row').first());
+      await until(async () => (await show()).shapes[0].sourceId === 'live', 'the row\'s shape to play the camera');
+      assert.equal(await line.locator('.sl-warn').filter({ hasText: /^Drop on a shape\.$/ }).count(), 0, 'the refusal stayed');
+      assert.equal(await lit(), 0);
+    });
+    assert.deepEqual(dragErrors, [], 'page errors while dragging looks');
+  } finally { await dragApp.close().catch(() => {}); }
+}
 console.log(`\n${checks.length} checks passed. Screenshots: ${path.relative(root, out)}`);

@@ -20,7 +20,8 @@ import ControllerSurface from './ControllerSurface';
 import { kindArt } from './kindArt';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { newSourceId, randomSeed } from './mapActions';
-import PerformGrid, { LOOK_DRAG, type GridActions } from './PerformGrid';
+import PerformGrid, { type GridActions } from './PerformGrid';
+import { dropRefusal, LOOK_DRAG, parseLook, sayDrop } from '../looks/drag';
 import { ReactDevices } from './ReactControls';
 import { startPerformShow, useMap, type ClipCopy } from './useMap';
 import { usePerform } from './usePerform';
@@ -121,31 +122,42 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
 
   /** What the running show still needs, so an edit can never pull a clip out from under it. */
   const inUse = () => clipsInUse(service.view().launcher);
-  const apply = (action: EditAction) => {
+  type Tell = (reason: string) => void;
+  const sayRefusal: Tell = reason => say(REFUSALS[reason] ?? 'That change could not be made.');
+  const apply = (action: EditAction, tell = sayRefusal) => {
     const ok = map.dispatch(action);
-    if (!ok) say(REFUSALS[map.currentRefusal() ?? ''] ?? 'That change could not be made.');
+    if (!ok) tell(map.currentRefusal() ?? '');
     return ok;
   };
-  const edit = (next: PerformanceSet) => apply({ type: 'setPerformance', performance: next });
+  const edit = (next: PerformanceSet, tell = sayRefusal) => apply({ type: 'setPerformance', performance: next }, tell);
   const current = () => map.currentShow().performance;
 
-  const fillCell = (row: number, zone: number, look: string) => {
-    const base = current();
-    if (look === 'live') { edit(placeClip(base, row, zone, newClip('Live', LIVE_SOURCE_ID), inUse())); return; }
+  /** True when the cell took the look. The show's own looks and videos are placed by reference: no copy, no new source. */
+  const fillCell = (row: number, zone: number, look: string, tell = sayRefusal): boolean => {
+    const base = current(), ref = parseLook(look);
+    if (look === 'live') return edit(placeClip(base, row, zone, newClip('Live', LIVE_SOURCE_ID), inUse()), tell);
     if (look === 'video') {
       void window.studio?.map?.chooseVideo().then(file => {
         if (!file) return;
         const videoId = `video-${stamp()}`;
-        apply({ type: 'addClipVideo', videoId, path: file.path, name: file.name, performance: placeClip(current(), row, zone, newClip(file.name, videoId), inUse()) });
+        apply({ type: 'addClipVideo', videoId, path: file.path, name: file.name, performance: placeClip(current(), row, zone, newClip(file.name, videoId), inUse()) }, tell);
       });
-      return;
+      return false;
+    }
+    if (ref?.kind === 'look' || ref?.kind === 'video') {
+      const show = map.currentShow(), id = ref.kind === 'look' ? ref.sourceId : ref.videoId;
+      const name = ref.kind === 'look' ? show.sources.find(s => s.id === id)?.project.name : show.videos.find(v => v.id === id)?.name;
+      if (name === undefined) { tell('not-found'); return false; }
+      return edit(placeClip(base, row, zone, newClip(name, id), inUse()), tell);
     }
     const preset = PRESETS.find(p => `preset:${p.id}` === look);
     const project = preset && presetComposition(preset.id, randomSeed());
-    if (!preset || !project) return;
+    if (!preset || !project) return false;
     const sourceId = newSourceId();
-    apply({ type: 'addClipSource', sourceId, project, performance: placeClip(base, row, zone, newClip(preset.name, sourceId), inUse()) });
+    return apply({ type: 'addClipSource', sourceId, project, performance: placeClip(base, row, zone, newClip(preset.name, sourceId), inUse()) }, tell);
   };
+  /** A look dragged onto a cell: a refusal goes to the status line, and a drop that lands clears it. */
+  const dropLook = (row: number, zone: number, look: string) => { if (fillCell(row, zone, look, reason => sayDrop(dropRefusal(reason)))) sayDrop(null); };
   /** One draft at a time, so a second edit can never replace one that has not been applied. */
   const draftInTheWay = () => { if (draftName !== null) say(`Apply or discard the draft of ${draftName} first.`); return draftName !== null; };
   const editClip = (row: number, zone: number) => {
@@ -175,7 +187,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   };
 
   const actions: GridActions = {
-    dropLook: fillCell,
+    dropLook,
     linkClip: (row, zone, clipId) => { edit(setCell(current(), row, zone, clipId, inUse())); },
     clear: (row, zone) => { edit(setCell(current(), row, zone, null, inUse())); },
     duplicate,

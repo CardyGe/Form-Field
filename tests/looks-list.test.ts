@@ -83,6 +83,16 @@ test('videos follow looks in show order', () => {
   assert.equal(entries[1].name, 'Tunnel');
 });
 
+test('Media lists the show\'s videos, which also stay under This show', () => {
+  let show = edit(createShow(), { type: 'addLook', sourceId: 's1', project: look() });
+  show = { ...show, videos: [{ id: 'video-1', path: '/a.mp4', name: 'Tunnel', speed: 1, tempoSync: null }, { id: 'video-2', path: '/b.mp4', name: 'Rain', speed: 1, tempoSync: null }] };
+  const all = libraryEntries(show);
+  assert.deepEqual(filterEntries(all, 'media', '').map(e => e.value), ['video:video-1', 'video:video-2']);
+  assert.deepEqual(filterEntries(all, 'media', 'rain').map(e => e.value), ['video:video-2']);
+  assert.deepEqual(filterEntries(all, 'show', '').map(e => e.value), ['look:s1', 'video:video-1', 'video:video-2']);
+  assert.deepEqual(filterEntries(libraryEntries(createShow()), 'media', ''), [], 'a show with no videos has no media');
+});
+
 test('an empty show lists no show entries, still the camera and every preset', () => {
   const show = createShow();
   assert.deepEqual(showEntries(show), []);
