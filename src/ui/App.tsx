@@ -36,18 +36,22 @@ import { reconcileTile, tileBlockers } from '../core/tile-edges';
 import { useWorkspace } from './useWorkspace';
 import LivePanel from './LivePanel';
 import { KIND_LABELS } from '../core/library';
-import { applyClipDraft, beginClipCopyDraft, beginClipEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
+import { toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
 import { performService } from '../perform/service';
 import { projectForStudioSave, stashStudio, type ShapeEdit } from './studio-edit';
 import MapPanel from './MapPanel';
 import PerformPanel from './PerformPanel';
-import { MeridianControls, useMeridianPerformance } from './MeridianControls';
+import { MeridianControls, useMeridianPerformance, type MeridianPerformance } from './MeridianControls';
 import { listensToMusic, motionParameters } from '../meridian/panel';
 import { motionIgnored } from '../meridian/parameters';
 import { sameCanvasValues } from '../core/canvas-interaction';
 import { loadInstallation } from './installation';
-import { CommandProvider, useCommands, useContextKeys } from '../commands/CommandProvider';
+import { CommandProvider, useCommands, useContextKeys, useRegistry } from '../commands/CommandProvider';
 import { studioCommands, type StudioApi } from '../commands/studio-commands';
+import { meridianCommands, type MeridianKeyApi } from '../commands/meridian-commands';
+import { outputCommands, type OutputKeyApi } from '../commands/output-commands';
+import type { Workspace } from '../commands/registry';
+import { liveOutputControl } from './useLive';
 
 const TAU = Math.PI * 2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -77,6 +81,31 @@ function lookCaption(preset: typeof PRESETS[number]): string {
 function StudioKeys({ api, keys }: { api: StudioApi; keys: Record<string, boolean> }) {
   useContextKeys(keys);
   useCommands(studioCommands(api), [api]);
+  return null;
+}
+
+/** Meridian's move keys, while a Meridian layer is selected in Studio. The performance lives in App, above the provider. */
+function MeridianKeys({ performance }: { performance: MeridianPerformance }) {
+  useContextKeys({ meridianSelected: performance.active });
+  const api = useRef({} as MeridianKeyApi).current;
+  Object.assign(api, { press: performance.press, release: performance.release } satisfies MeridianKeyApi);
+  useCommands(meridianCommands(api), [api]);
+  return null;
+}
+
+/** Blackout on B, and B pressed on a projector window, which that window relays here: both run `output.blackout`. */
+function OutputKeys({ api, workspace }: { api: OutputKeyApi; workspace: Workspace }) {
+  useCommands(outputCommands(api), [api]);
+  const registry = useRegistry(), workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+  useEffect(() => {
+    const fromProjector = (message: unknown) => {
+      if ((message as { type?: unknown } | null)?.type !== 'blackout-toggle') return;
+      registry.all().find(c => c.id === 'output.blackout')?.run({ workspace: workspaceRef.current, typing: false }, true);
+    };
+    const offs = [window.studio?.map?.onOutputMessage(fromProjector), window.studio?.live?.onOutputMessage(fromProjector)];
+    return () => { for (const off of offs) off?.(); };
+  }, [registry]);
   return null;
 }
 
@@ -321,6 +350,15 @@ export default function App() {
     const release = () => endGesture(); window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
     return () => { window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
   }, []);
+  // Blackout toggles whichever projector is open, from any screen: Map's wall is followed by the Map session for the
+  // window's life; Live's window is open only while the Live screen is, and useLive lends its switch while mounted.
+  const outputApi = useRef({} as OutputKeyApi).current;
+  outputApi.blackout = () => {
+    const map = toggleMapBlackout(), live = liveOutputControl.toggleBlackout?.() ?? false;
+    const which = map && live ? 'both' : map ? 'map' : live ? 'live' : 'none';
+    if (which === 'none') notify('No projector open');
+    return which;
+  };
   // Studio's keys run through the command list. One object, refreshed every render, so the commands always reach the latest state.
   const studioApi = useRef({} as StudioApi).current;
   const shapeEditNotice = () => { const edit = shapeEditRef.current; if (!edit) return false; notify(edit.draft ? 'Apply or discard this draft first: it is not a Studio project.' : edit.from === 'perform' ? 'Go back to Perform first: this composition belongs to a clip.' : 'Go back to Map first: this composition belongs to a shape.'); return true; };
@@ -530,7 +568,7 @@ export default function App() {
 
   const modeSwitch = <><div className="brand"><div className="brand-mark">f<span>f</span></div><div>Form <span>&</span> Field</div></div>
     <div className="mode-switch" role="group" aria-label="Section"><button aria-pressed={mode === 'studio'} onClick={() => setMode('studio')}>Studio</button><button aria-pressed={mode === 'live'} disabled={exporting} title={exporting ? 'Live is available when the export has finished' : 'Live camera to projector'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('live'); }}>Live</button><button aria-pressed={mode === 'map'} disabled={exporting} title={exporting ? 'Map is available when the export has finished' : 'Map shapes onto the projector'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('map'); }}>Map</button><button aria-pressed={mode === 'perform'} disabled={exporting} title={exporting ? 'Perform is available when the export has finished' : 'Play clips and scenes live'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('perform'); }}>Perform</button></div></>;
-  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><div className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
+  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><div className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
     <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
     <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
     <input ref={maskInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], true); e.target.value = ''; }} />
@@ -614,7 +652,7 @@ export default function App() {
     {mode === 'map' && <MapPanel header={modeSwitch} onError={reportError} onEditInStudio={editShapeInStudio} />}
     {mode === 'perform' && <PerformPanel header={modeSwitch} onError={reportError} onEditClip={(sourceId, name) => editShapeInStudio(sourceId, '', { name })} onCopyClip={copy => editShapeInStudio(copy.sourceId, '', { name: copy.clip.name, copy })} draftName={shapeEdit?.draft ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} />}
 
-    <footer className="app-footer" inert={mode !== 'studio'}><span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>B</kbd> library <kbd>L</kbd> layers <kbd>I</kbd> inspector</span><span className="footer-status"><span className={status && (!status.ffmpeg || !status.ffprobe) ? 'engine-unavailable' : ''}>{status?.ffmpeg && status.ffprobe ? 'Export engine ready' : status ? 'Export engine unavailable' : 'Movies and sequences require the desktop app'}</span><span className="build-label" title={`Commit ${__FORM_FIELD_BUILD__.commit}${__FORM_FIELD_BUILD__.modified ? ' with uncommitted changes' : ''} · built ${new Date(__FORM_FIELD_BUILD__.date).toLocaleString()}`}>v{__FORM_FIELD_BUILD__.version} · build {__FORM_FIELD_BUILD__.build}{__FORM_FIELD_BUILD__.modified ? '+' : ''}</span></span></footer>
+    <footer className="app-footer" inert={mode !== 'studio'}><span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span><span className="footer-status"><span className={status && (!status.ffmpeg || !status.ffprobe) ? 'engine-unavailable' : ''}>{status?.ffmpeg && status.ffprobe ? 'Export engine ready' : status ? 'Export engine unavailable' : 'Movies and sequences require the desktop app'}</span><span className="build-label" title={`Commit ${__FORM_FIELD_BUILD__.commit}${__FORM_FIELD_BUILD__.modified ? ' with uncommitted changes' : ''} · built ${new Date(__FORM_FIELD_BUILD__.date).toLocaleString()}`}>v{__FORM_FIELD_BUILD__.version} · build {__FORM_FIELD_BUILD__.build}{__FORM_FIELD_BUILD__.modified ? '+' : ''}</span></span></footer>
     {!exportOpen && <Notices message={message} error={error} onDismiss={() => setError('')} />}
 
     {exportOpen && <ExportDialog busy={exporting} onClose={() => setExportOpen(false)}><section className="export-modal"><Notices message={message} error={error} onDismiss={() => setError('')} /><div className="modal-title"><div><h2 id="export-heading">Export</h2></div><button className="icon-button" disabled={exporting} onClick={() => setExportOpen(false)} aria-label="Close export"><Icon name="close" /></button></div>

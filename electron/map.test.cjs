@@ -154,6 +154,22 @@ test('only the output window can say it is ready, and only the studio can send m
   assert.deepEqual(delivered, [['studio:map:message', { type: 'blackout', on: true }]]);
 });
 
+test('B on the wall reaches the studio as a Blackout toggle; nothing else does, and only from the wall', async () => {
+  const h = harness();
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  const relay = h.listeners.get('studio:map:to-studio');
+  const relayed = () => h.sent.filter(([channel]) => channel === 'studio:map:from-output');
+  relay(h.fromStudio, { type: 'blackout-toggle' });
+  relay(stranger, { type: 'blackout-toggle' });
+  relay(h.fromOutput(), { type: 'close' });
+  relay(h.fromOutput(), null);
+  assert.equal(relayed().length, 0);
+  relay(h.fromOutput(), { type: 'blackout-toggle', extra: 'x'.repeat(10) });
+  assert.deepEqual(relayed(), [['studio:map:from-output', { type: 'blackout-toggle' }]]);
+  assert.equal(h.windows[0].destroyed, false, 'the wall stays open');
+  assert.equal(h.listeners.has('studio:map:close'), false, 'the wall can no longer close itself');
+});
+
 test('acceptMapMessage checks the envelope and size', () => {
   assert.equal(acceptMapMessage({ type: 'show', show: {} }), true);
   assert.equal(acceptMapMessage({ type: 'show', show: 'x' }), false);

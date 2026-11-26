@@ -20,7 +20,9 @@ import { newSourceId, randomSeed } from './mapActions';
 import PerformGrid, { LOOK_DRAG, type GridActions } from './PerformGrid';
 import { ReactDevices } from './ReactControls';
 import { startPerformShow, useMap, type ClipCopy } from './useMap';
-import { keysBelongElsewhere, usePerform } from './usePerform';
+import { usePerform } from './usePerform';
+import { useCommands } from '../commands/CommandProvider';
+import { performCommands, type PerformKeyApi } from '../commands/perform-commands';
 
 const QUANTIZE: { value: Quantize; label: string }[] = [{ value: '1/4', label: '1 beat' }, { value: '1/2', label: '2 beats' }, { value: '1bar', label: '1 bar' }, { value: '2bar', label: '2 bars' }, { value: '4bar', label: '4 bars' }];
 const LOOKS = [
@@ -97,15 +99,13 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
   useEffect(() => { map.setReactivityPanel(soundOpen); if (soundOpen) map.startEngine(); return () => map.setReactivityPanel(false); }, [soundOpen]);
   // Grid edits undo here, as Map's do there. A step the running show cannot take says why.
   useEffect(() => { if (map.lastRefusal && /^(That undo|Map scenes|End the Perform)/.test(map.lastRefusal)) say(map.lastRefusal); }, [map.lastRefusal, say]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyZ' || keysBelongElsewhere(e.target)) return;
-      e.preventDefault();
-      if (e.shiftKey) map.redo(); else map.undo();
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [map.undo, map.redo]);
+  // The controller keys, Space, F and ⌘Z run through the command list. One object, refreshed every render, so they reach the latest state.
+  const performKeys = useRef({} as PerformKeyApi).current;
+  Object.assign(performKeys, {
+    running: () => service.running, press: perform.press, release: perform.release, drop: perform.drop,
+    tap: () => service.action({ type: 'tap' }), follow: () => service.action({ type: 'follow' }), undo: map.undo, redo: map.redo,
+  } satisfies PerformKeyApi);
+  useCommands(performCommands(performKeys), [performKeys]);
 
   /** What the running show still needs, so an edit can never pull a clip out from under it. */
   const inUse = () => clipsInUse(service.view().launcher);

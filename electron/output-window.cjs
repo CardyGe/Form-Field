@@ -1,7 +1,7 @@
 'use strict';
 
-// The artwork window, shared by Live and Map: frameless, full-display, Escape closes it,
-// no navigation or new windows, and the display is kept awake while it is open.
+// The artwork window, shared by Live and Map: frameless, full-display, no navigation or new windows, and the display
+// is kept awake while it is open. Escape never closes it: the studio's Close output does. B on it is Blackout (the page relays it).
 
 /** A 960 × 540 window centred in the display's work area (the screen less the menu bar and Dock). */
 function centred(display) {
@@ -27,7 +27,6 @@ function createOutputWindow({ BrowserWindow, powerSaveBlocker, display, preload,
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-attach-webview', event => event.preventDefault());
   window.webContents.on('will-navigate', event => event.preventDefault());
-  window.webContents.on('before-input-event', (event, input) => { if (input.type === 'keyDown' && input.key === 'Escape') { event.preventDefault(); window.close(); } });
   window.webContents.on('render-process-gone', () => { if (!window.isDestroyed()) window.close(); });
   window.once('ready-to-show', () => { if (window.isDestroyed()) return; window.show(); if (windowed || framed) return; if (process.platform === 'darwin') window.setSimpleFullScreen(true); else window.setFullScreen(true); });
   // A projector gets no keyboard or mouse input, so without this macOS would dim or sleep it mid-show.

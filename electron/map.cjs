@@ -217,7 +217,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
 
   // The output page says when it is ready; only then is the studio told the output is open (and sends the show).
   ipcMain.on('studio:map:ready', event => { if (fromOutput(event)) tellStudio('studio:map:output', true); });
-  ipcMain.on('studio:map:close', event => { if (fromOutput(event)) closeOutput(); });
+  // B pressed on the wall: the studio runs Blackout. Escape no longer closes the wall.
+  ipcMain.on('studio:map:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:map:from-output', { type: 'blackout-toggle' }); });
   ipcMain.on('studio:map:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:map:state', state); });
   // A small picture of the wall, so the operator screen shows what the projector really has.
   ipcMain.on('studio:map:preview', (event, bytes) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:map:preview', bytes); });

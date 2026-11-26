@@ -82,3 +82,12 @@ test('on a separate display the output still goes full screen', () => {
   assert.equal(fullScreen, true);
   assert.equal(window.options.frame, false);
 });
+
+test('Escape on the artwork window never closes it', () => {
+  const { blocker, BrowserWindow } = fakes();
+  const { window } = createOutputWindow({ BrowserWindow, powerSaveBlocker: blocker, display, preload: '/p.js', windowed: false });
+  let prevented = false;
+  window.handlers['before-input-event']?.({ preventDefault() { prevented = true; } }, { type: 'keyDown', key: 'Escape' });
+  assert.equal(window.closed, undefined);
+  assert.equal(prevented, false, 'the key reaches the page');
+});

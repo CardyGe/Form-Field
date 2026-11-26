@@ -19,6 +19,13 @@ const MERIDIAN_SIGNALS = ['audio.level', 'audio.bass', 'audio.mids', 'audio.high
 const followsMusic = (s: LiveSettings | null): boolean => s?.look === 'meridian' && s.meridian.liveMusic >= .5;
 
 /**
+ * Live's Blackout for the B key, which App handles on every screen. Live's artwork window is open only while the Live
+ * screen is (useLive closes it on leaving, and Map closes it on opening its own), so useLive lends its switch here
+ * while mounted. toggleBlackout returns false, and changes nothing, when the artwork window is not open.
+ */
+export const liveOutputControl: { toggleBlackout: (() => boolean) | null } = { toggleBlackout: null };
+
+/**
  * Everything the Live screen does. While the artwork window is closed the
  * picture is drawn here, on `canvas`. While it is open the artwork window
  * draws it and owns the camera; this side only sends settings and shows the
@@ -194,6 +201,9 @@ export function useLive(onError: (message: string) => void) {
 
   const update = useCallback((change: (value: LiveSettings) => LiveSettings) => setSettings(value => value && validateLiveSettings(change(value))), []);
   const setBlackout = (on: boolean) => { setBlackoutState(on); if (stage.current) stage.current.renderer.blackout = on; if (outputOpen) bridge?.send({ type: 'blackout', on }); };
+  // Refreshed every render, so B always toggles from the latest state; withdrawn when the Live screen goes.
+  useEffect(() => { liveOutputControl.toggleBlackout = () => { if (!outputOpen) return false; setBlackout(!latest.current.blackout); return true; }; });
+  useEffect(() => () => { liveOutputControl.toggleBlackout = null; }, []);
   const setFlashGuard = (on: boolean) => { setFlashGuardState(on); if (stage.current) stage.current.renderer.flashGuard = on; if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const clear = () => { stage.current?.renderer.clear(); if (outputOpen) bridge?.send({ type: 'clear' }); };
   const openOutput = async () => {

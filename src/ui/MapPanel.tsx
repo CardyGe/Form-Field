@@ -15,7 +15,7 @@ import { paint, ringPx, shownOnWall, traceRing } from '../map/draw';
 import { applyEdit, attemptEdit, type EditAction } from '../map/editor';
 import { rectangleFromDrag, stageFromPointer, stagePixelsPerScreenPixel } from '../map/geometry';
 import { useCommands, useContextKeys } from '../commands/CommandProvider';
-import { mapCommands, type MapKeyApi } from '../commands/map-commands';
+import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-commands';
 import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map/outline';
 import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
 import { boxHandles, marqueeSelect, pick, selectionBox, transformFor, type Box, type BoxHandle } from '../map/gestures';
@@ -585,7 +585,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
     // In Stage corners only the corner keys, Escape, undo and redo act: the shapes cannot be grabbed in this mode.
     if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo'].includes(action)) return false;
     switch (action) {
-      case 'scene': { const scene = map.show.scenes[Number(e.key) - 1]; if (!scene) return false; map.switchScene(scene.id); return true; }
+      case 'scene': { const n = sceneNumber(e), scene = n === null ? undefined : map.show.scenes[n - 1]; if (!scene) return false; map.switchScene(scene.id); return true; }
       case 'tap': map.startEngine().tap(); return true;
       case 'undo': map.undo(); return true;
       case 'redo': map.redo(); return true;

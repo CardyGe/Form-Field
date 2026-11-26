@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { keyOf } from '../commands/registry';
 import { MapCompositor, MAX_ARMED, type ShapeBlend, type SwapResult } from '../map/compositor';
 import { performDraw } from '../perform/wall-values';
 import { isShapeShown, LIVE_SOURCE_ID, STAGE_SIZE } from '../map/show';
@@ -175,7 +176,8 @@ export default function MapOutput() {
       (window as unknown as { __mapProbeFrame?: () => unknown }).__mapProbeFrame = () => compositor.probeFrameCost();
       (window as unknown as { __mapWallLimiter?: (on: boolean) => void }).__mapWallLimiter = on => compositor.setWallLimiterForCheck(on);
     }
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') bridge.requestClose(); };
+    // B is Blackout here too: the studio toggles it. Escape does nothing (the studio's Close output closes the wall).
+    const key = (event: KeyboardEvent) => { if (keyOf(event) === 'B' && !event.repeat) { event.preventDefault(); bridge.toStudio({ type: 'blackout-toggle' }); } };
     window.addEventListener('keydown', key);
     bridge.ready();
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); off(); encoder.terminate(); compositor.dispose(); };

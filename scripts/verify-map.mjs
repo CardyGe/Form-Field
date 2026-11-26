@@ -1147,13 +1147,22 @@ try {
     await studio.locator('.map-effect-parts').getByRole('button', { name: 'Settings', exact: true }).click();
   });
 
-  await check('Escape in the output window closes it', async () => {
-    const closed = output.waitForEvent('close', { timeout: 10000 });
+  await check('Escape in the output window leaves it open; B there toggles Blackout; Close output closes it', async () => {
     // The operator would click the projector window; here the window is focused directly.
     await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('map-output')); w?.show(); w?.focus(); w?.webContents.focus(); });
     await sleep(300);
-    // The window may go away while the key press is still being acknowledged.
-    await output.keyboard.press('Escape').catch(() => {});
+    await output.keyboard.press('Escape');
+    await sleep(800);
+    assert.equal(output.isClosed(), false, 'Escape closed the projector window');
+    const blackout = studio.getByRole('button', { name: 'Blackout', exact: true }).first();
+    const reads = async (value, what) => { for (const end = Date.now() + 10000; (await blackout.getAttribute('aria-pressed')) !== value; await sleep(100)) if (Date.now() > end) throw new Error(what); };
+    await reads('false', 'Blackout was already on');
+    await output.keyboard.press('b');
+    await reads('true', 'B on the projector window did not black out');
+    await output.keyboard.press('b');
+    await reads('false', 'B on the projector window did not bring the picture back');
+    const closed = output.waitForEvent('close', { timeout: 10000 });
+    await studio.getByRole('button', { name: 'Close output' }).click();
     await closed;
     await studio.getByRole('button', { name: 'Open output' }).waitFor({ timeout: 10000 });
     assert.ok(!app.windows().some(w => /#map-output/.test(w.url())));
@@ -1249,7 +1258,7 @@ try {
   // that exists only in the check window; it is always switched back on.
   const wallLimiter = on => output.evaluate(on => window.__mapWallLimiter(on), on);
   const unlimited = async run => { await wallLimiter(false); try { return await run(); } finally { await wallLimiter(true); } };
-  // An earlier check closed the projector window with Escape.
+  // An earlier check closed the projector window.
   if (!app.windows().some(w => /#map-output/.test(w.url()))) {
     const opened = app.waitForEvent('window', { timeout: 15000 });
     await studio.getByRole('button', { name: 'Open output' }).click();

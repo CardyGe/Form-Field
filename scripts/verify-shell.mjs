@@ -1,6 +1,7 @@
 // Real Electron smoke check of the app's shell: the four screens, the projector windows and today's keyboard.
 // Run: npm run test:shell   (builds first). Uses a throwaway user-data folder under work/shell/<timestamp>/.
 // It pins what the keys do now, so later changes to how keys are wired can be checked against it.
+// B is Blackout on every screen, in text fields and on the projector window; Escape never closes a projector window.
 // Writes a screenshot of each screen to the same folder.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -92,14 +93,15 @@ try {
     await waitFor(async () => (await layersButton.getAttribute('aria-expanded')) === before, 'the layer list to toggle back');
   });
 
-  await check('Studio: typing brief into the project name changes the name and opens nothing', async () => {
+  // Not 'brief': b is Blackout everywhere, text fields included. f, l and i are the panel letters a name must not trigger.
+  await check('Studio: typing flint into the project name changes the name and opens nothing', async () => {
     const name = page.getByLabel('Project name', { exact: true });
     const shell = await page.locator('.studio-shell').getAttribute('class');
-    await name.fill(''); await name.focus(); await page.keyboard.type('brief');
+    await name.fill(''); await name.focus(); await page.keyboard.type('flint');
     await page.keyboard.press('Enter');
-    await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'brief', 'the project to be named brief');
+    await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'flint', 'the project to be named flint');
     assert.equal(await library.isVisible(), false, 'the library stays closed');
-    assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
+    assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f, l and i neither focus the viewer nor hide the inspector');
   });
 
   await check('Studio: with a Meridian layer selected, n presses the Next move while held', async () => {
@@ -133,17 +135,47 @@ try {
   });
 
   // ---- Map ----
-  await check('Map: Open output opens a projector window and Close output closes it', async () => {
+  // ---- Blackout on B, and Escape on the projector window ----
+  const blackoutButton = () => page.getByRole('region', { name: 'Map', exact: true }).getByRole('button', { name: 'Blackout', exact: true });
+  const focusWindow = url => app.evaluate(({ BrowserWindow }, url) => { const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes(url)); w?.show(); w?.focus(); w?.webContents.focus(); }, url);
+  let mapWall;
+  await check('Map: Open output opens a projector window; Escape on it leaves it open', async () => {
     await go('Map');
     await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
     const open = page.getByRole('button', { name: 'Open output', exact: true });
     await waitFor(async () => (await open.count()) === 1 && await open.isEnabled(), 'Map Open output to be enabled');
-    const win = await outputWindow(open);
-    await win.waitForURL(/#map-output/);
-    const close = page.getByRole('button', { name: 'Close output', exact: true });
-    await close.waitFor();
+    mapWall = await outputWindow(open);
+    await mapWall.waitForURL(/#map-output/);
+    await page.getByRole('button', { name: 'Close output', exact: true }).waitFor();
     assert.equal(app.windows().filter(w => !w.isClosed()).length, 2);
-    await closeAndWait(win, close, open);
+    await mapWall.waitForSelector('canvas');
+    await focusWindow('map-output'); await sleep(300);
+    await mapWall.keyboard.press('Escape');
+    await sleep(800);
+    assert.equal(mapWall.isClosed(), false, 'Escape closed the projector window');
+    assert.equal(await page.getByRole('button', { name: 'Close output', exact: true }).count(), 1);
+  });
+
+  await check('Map: B on the projector window toggles its Blackout', async () => {
+    assert.equal(await pressed(blackoutButton()), 'false');
+    await mapWall.keyboard.press('b');
+    await waitFor(async () => (await pressed(blackoutButton())) === 'true', 'Blackout to turn on from the projector window');
+    await mapWall.keyboard.press('b');
+    await waitFor(async () => (await pressed(blackoutButton())) === 'false', 'Blackout to turn off from the projector window');
+  });
+
+  await check('Map: Close output closes the projector window', async () => {
+    await closeAndWait(mapWall, page.getByRole('button', { name: 'Close output', exact: true }), page.getByRole('button', { name: 'Open output', exact: true }));
+  });
+
+  await check('Studio: b with no projector open says so', async () => {
+    await go('Studio');
+    const name = page.getByLabel('Project name', { exact: true });
+    await name.focus(); await page.keyboard.press('b');
+    await page.getByText('No projector open', { exact: true }).waitFor({ timeout: 5000 });
+    await go('Map');
+    await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
+    assert.equal(await pressed(blackoutButton()), 'false');
   });
 
   const tool = name => page.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name, exact: true });
@@ -260,6 +292,29 @@ try {
     await page.keyboard.up('Digit1');
     await waitFor(async () => (await view()).launcher.playing[0] !== first, 'the next clip to land in zone 1', 20000);
     await waitFor(async () => !(await flashing()), 'amber strip 1 to clear');
+  });
+
+  // Leaving Map closes its wall unless a show is running: during the show it stays open on every screen.
+  await check('Studio: b while typing in the project name toggles the Map projector\'s Blackout during a show', async () => {
+    await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => !x.webContents.getURL().includes('#')); w?.focus(); w?.webContents.focus(); }); await sleep(200);
+    await go('Studio');
+    const name = page.getByLabel('Project name', { exact: true });
+    await name.waitFor();
+    const before = await name.inputValue();
+    await name.focus(); await page.keyboard.press('End');
+    await page.keyboard.press('b');
+    await go('Map');
+    await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
+    await waitFor(async () => (await pressed(blackoutButton())) === 'true', 'Blackout to be on after b in the project name');
+    await go('Studio');
+    await name.waitFor();
+    assert.equal(await name.inputValue(), before, 'b is Blackout, not a letter in the name');
+    await name.focus(); await page.keyboard.press('b');
+    await go('Map');
+    await waitFor(async () => (await pressed(blackoutButton())) === 'false', 'Blackout to be off after a second b');
+    await go('Perform');
+    await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+    assert.equal((await view()).running, true, 'the show is still running');
   });
 
   await check('Perform: Close projector closes the wall window', async () => {

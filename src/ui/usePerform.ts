@@ -23,6 +23,7 @@ export function keysBelongElsewhere(target: EventTarget | null): boolean {
 /**
  * The computer keyboard as the MIDImix. Read by physical key, so Shift (Solo) + 1 is still key 1.
  * Space (tap) and F (Follow) are actions rather than controller events, so they are not here.
+ * The command list (src/commands/perform-commands.ts) hands each key to this mapping.
  */
 export function keyboardControl(event: KeyLike): ControlEvent | null {
   const down = event.type === 'keydown';
@@ -83,30 +84,17 @@ export function usePerform() {
     showHeld();
   }, [release]);
 
+  /** A held control let go without ending it (a Send All cut off part-way never reads the controls). */
+  const drop = useCallback((id: string) => { if (down.current.delete(id)) showHeld(); }, []);
+  // The keys reach press, release and drop through the command list (src/commands/perform-commands.ts), which lets go
+  // of held keys on Cmd and on a lost focus. A lost focus also lets go of what the screen holds (Enter on a held button,
+  // the latched Solo), as it always has, and leaving the screen lets go of everything.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!service.running) return;
-      const isDown = e.type === 'keydown';
-      if (!keysBelongElsewhere(e.target) && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code === 'Space' || e.code === 'KeyF')) {
-        // Held on a focused button, Space must not also click it.
-        e.preventDefault();
-        if (isDown && !e.repeat) service.action({ type: e.code === 'Space' ? 'tap' : 'follow' });
-        return;
-      }
-      const control = keyboardControl(e);
-      if (!control) return;
-      const id = controlId(control);
-      if (isDown) { e.preventDefault(); press(control); }
-      // Only a press that was taken is released: a stray key-up must never finish a Send All.
-      else if (down.current.has(id)) release(id);
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKey);
     window.addEventListener('blur', releaseAll);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('blur', releaseAll); releaseAll(); };
-  }, [service, press, release, releaseAll]);
+    return () => { window.removeEventListener('blur', releaseAll); releaseAll(); };
+  }, [releaseAll]);
 
   const sendAll = useCallback(() => { service.control({ kind: 'sendAllStart' }); service.control({ kind: 'sendAllEnd' }); }, [service]);
   const endShow = useCallback(() => { releaseAll(); endPerformShow(); }, [releaseAll]);
-  return { service, view, held, press, release, sendAll, endShow, controlId };
+  return { service, view, held, press, release, drop, sendAll, endShow, controlId };
 }

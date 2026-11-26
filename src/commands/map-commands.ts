@@ -1,4 +1,4 @@
-import type { Command, Context } from './registry';
+import type { Command, Context, KeyLike } from './registry';
 import type { Shortcut } from '../map/keys';
 
 /** What Map's keys ask MapPanel to do. The key event carries the scene digit, the arrow and Shift. */
@@ -16,6 +16,12 @@ const stage = (c: Context) => map(c) && (!!c.mapOnStage || c.focusTag === 'BODY'
 const withShift = (...keys: string[]) => keys.flatMap(key => [key, `Shift+${key}`]);
 const ARROWS = withShift('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown');
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `Digit${n}`);
+
+/** The scene a digit key picks, 1 to 9, read from the physical key so every layout (and Shift) picks the same scene. */
+export function sceneNumber(e: Pick<KeyLike, 'code'>): number | null {
+  const m = /^Digit([1-9])$/.exec(e.code);
+  return m ? Number(m[1]) : null;
+}
 
 export function mapCommands(api: MapKeyApi): Command[] {
   const cmd = (id: string, title: string, group: Command['group'], keys: string[], shortcut: Shortcut, more: Partial<Command> = {}): Command =>

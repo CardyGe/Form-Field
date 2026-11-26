@@ -148,8 +148,8 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
 
   // The artwork page says when it is ready; only then is the studio told the output is open.
   ipcMain.on('studio:live:ready', event => { if (fromOutput(event)) tellStudio('studio:live:output', true); });
-  // Escape pressed in the artwork page. The window also listens for the key itself, in case the page is not responding.
-  ipcMain.on('studio:live:close', event => { if (fromOutput(event)) closeOutput(); });
+  // B pressed on the artwork window: the studio runs Blackout. Escape no longer closes the window.
+  ipcMain.on('studio:live:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:live:from-output', { type: 'blackout-toggle' }); });
   ipcMain.on('studio:live:send', (event, message) => { if (fromStudio(event) && alive(output) && acceptMessage(message)) output.webContents.send('studio:live:message', message); });
   ipcMain.on('studio:live:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:live:state', state); });
   ipcMain.on('studio:live:preview', (event, bytes, fps) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:live:preview', bytes, Number.isFinite(fps) ? fps : 0); });

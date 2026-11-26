@@ -90,7 +90,16 @@ try {
     await page.getByRole('button', { name: 'Blackout', exact: true }).click();
     await until(() => lit(output, output.locator('canvas'), 2), v => v === 0, 'blackout did not reach the output');
     await page.getByRole('button', { name: 'Blackout', exact: true }).click();
-    await output.keyboard.press('Escape').catch(() => {}); // the window closes on key down, before the key comes back up
+    // B on the artwork window is Blackout too; Escape there no longer closes it.
+    const blackout = page.getByRole('button', { name: 'Blackout', exact: true });
+    await output.keyboard.press('b');
+    await until(() => blackout.getAttribute('aria-pressed'), v => v === 'true', 'B on the artwork window did not black out');
+    await output.keyboard.press('b');
+    await until(() => blackout.getAttribute('aria-pressed'), v => v === 'false', 'B on the artwork window did not bring the picture back');
+    await output.keyboard.press('Escape');
+    await new Promise(r => setTimeout(r, 800));
+    assert.equal(output.isClosed(), false, 'Escape closed the artwork window');
+    await page.getByRole('button', { name: 'Close output', exact: true }).click();
     await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
     await until(() => lit(page, preview(page)), v => v > .003, 'operator renderer did not restart');
     assert.equal(app.windows().length, 1);

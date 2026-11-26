@@ -150,6 +150,18 @@ function mapSession(): Session {
   return created;
 }
 
+/** The Map screens on show, told when Blackout is toggled from outside them (B, on any screen or on the wall). */
+const blackoutShown = new Set<(on: boolean) => void>();
+/** Blackout, toggled from the keyboard on any screen: the wall's own switch. False, and nothing changes, when the wall is not open. */
+export function toggleMapBlackout(): boolean {
+  const s = session;
+  if (!s?.outputOpen) return false;
+  s.blackout = !s.blackout;
+  window.studio?.map.send({ type: 'blackout', on: s.blackout });
+  for (const show of blackoutShown) show(s.blackout);
+  return true;
+}
+
 /** Everything the wall needs to draw the show, in the order a newly opened wall takes it. Works with Map not on screen. */
 function sendWholeShow(s: Session): void {
   const bridge = window.studio?.map;
@@ -449,6 +461,7 @@ export function useMap(onError: (message: string) => void) {
   /** Goes up every time an output says it is ready, even one that reloaded while already open: it is sent everything. */
   const [outputEpoch, setOutputEpoch] = useState(0);
   const [blackout, setBlackoutState] = useState(kept.blackout);
+  useEffect(() => { blackoutShown.add(setBlackoutState); setBlackoutState(kept.blackout); return () => { blackoutShown.delete(setBlackoutState); }; }, []);
   const [flashGuard, setFlashGuardState] = useState(kept.flashGuard);
   const [testGrid, setTestGridState] = useState(kept.testGrid);
   const [freeze, setFreezeState] = useState(kept.freeze);

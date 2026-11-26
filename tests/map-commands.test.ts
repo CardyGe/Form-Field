@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRegistry, isMac, type Context, type KeyLike } from '../src/commands/registry';
-import { mapCommands, type MapKeyApi } from '../src/commands/map-commands';
+import { mapCommands, sceneNumber, type MapKeyApi } from '../src/commands/map-commands';
 import { studioCommands, type StudioApi } from '../src/commands/studio-commands';
 import type { Shortcut } from '../src/map/keys';
 
@@ -92,4 +92,12 @@ test('a key aimed at the page body counts as on the stage', () => {
   const { press } = setup();
   assert.equal(press(k({ code: 'Delete', key: 'Delete' }), ctx({ mapOnStage: false, focusTag: 'BODY' }))?.shortcut, 'delete');
   assert.equal(press(k({ code: 'Delete', key: 'Delete' }), ctx({ mapOnStage: false, focusTag: 'BUTTON' })), null);
+});
+
+test('a scene key is read by its physical digit, so other layouts and Shift still pick scenes 1 to 9', () => {
+  for (let n = 1; n <= 9; n++) assert.equal(sceneNumber(k({ code: `Digit${n}`, key: `${n}` })), n);
+  // AZERTY: the 1 key gives & unshifted; Shift+1 on QWERTY gives !.
+  assert.equal(sceneNumber(k({ code: 'Digit1', key: '&' })), 1);
+  assert.equal(sceneNumber(k({ code: 'Digit1', key: '!', shiftKey: true })), 1);
+  assert.equal(sceneNumber(k({ code: 'KeyA', key: '1' })), null);
 });

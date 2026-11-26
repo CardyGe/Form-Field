@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { keyOf } from '../commands/registry';
 import { Stage } from '../live/Stage';
 import { validateLiveSettings } from '../live/settings';
 import { acceptSignals } from '../react/signals';
@@ -44,7 +45,8 @@ export default function LiveOutput() {
       void small.convertToBlob({ type: 'image/jpeg', quality: .7 }).then(blob => blob.arrayBuffer()).then(bytes => bridge.sendPreview(bytes, fps)).catch(() => {}).finally(() => { busy = false; });
     };
     raf = requestAnimationFrame(tick);
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') bridge.requestClose(); };
+    // B is Blackout here too: the studio toggles it. Escape does nothing (the studio's Close output closes the artwork window).
+    const key = (event: KeyboardEvent) => { if (keyOf(event) === 'B' && !event.repeat) { event.preventDefault(); bridge.toStudio({ type: 'blackout-toggle' }); } };
     window.addEventListener('keydown', key);
     bridge.ready();
     return () => { clearInterval(reporting); cancelAnimationFrame(raf); window.removeEventListener('keydown', key); off(); stage.dispose(); };

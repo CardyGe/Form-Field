@@ -173,6 +173,9 @@ export interface StudioBridge {
   installation?: InstallationBridge;
 }
 /** Sent from the studio window to the artwork window. */
+/** What a projector window tells the studio: only that B was pressed on it. */
+export type OutputToStudio = { type: 'blackout-toggle' };
+
 export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
 /** What the artwork window reports: its camera, and person finding when the look uses it. */
 export type LiveReport = SourceState & { people?: PeopleStatus; roomCaptured?: boolean; /** Meridian Live: words and counts, never a picture. */ meridian?: { status: string; bodies: number; limiterOn: boolean; limiterError: string | null; qualityReduced?: boolean } };
@@ -199,8 +202,10 @@ export interface LiveBridge {
   onOutputChanged(callback: (open: boolean) => void): () => void;
   /** Called by the artwork window when it can receive messages. */
   ready(): void;
-  /** Called by the artwork window to close itself (Escape). */
-  requestClose(): void;
+  /** Called by the artwork window: B was pressed there, so the studio toggles Blackout. */
+  toStudio(message: OutputToStudio): void;
+  /** The studio hears what the artwork window relays (B pressed there). */
+  onOutputMessage(callback: (message: OutputToStudio) => void): () => void;
   /** The artwork window reports its camera, so the operator sees a lost camera during a show. */
   sendState(state: LiveReport): void;
   onState(callback: (state: LiveReport) => void): () => void;
@@ -232,8 +237,10 @@ export interface MapBridge {
   onDisplaysChanged(callback: () => void): () => void;
   /** Called by the output window when it can receive messages. */
   ready(): void;
-  /** Called by the output window to close itself (Escape). */
-  requestClose(): void;
+  /** Called by the output window: B was pressed there, so the studio toggles Blackout. */
+  toStudio(message: OutputToStudio): void;
+  /** The studio hears what the output window relays (B pressed there). */
+  onOutputMessage(callback: (message: OutputToStudio) => void): () => void;
   /** Called by the output window: a small JPEG of what the wall shows. */
   /** True only in the scripted checks' own test window. */
   readonly checks?: boolean;
