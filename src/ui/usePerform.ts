@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ControlEvent } from '../perform/controls';
 import type { PerformView } from '../perform/service';
 import { endPerformShow, performSession } from './useMap';
+import { isTextEntry } from '../map/keys';
 
 type KeyLike = Pick<KeyboardEvent, 'type' | 'code' | 'repeat' | 'metaKey' | 'ctrlKey' | 'altKey' | 'target'>;
 
 const RED_KEYS = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI'];
-const NOT_TYPING = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color']);
 
 /** A text field, a menu or a dialog has the keys: the controller does not. */
 export function keysBelongElsewhere(target: EventTarget | null): boolean {
@@ -15,8 +15,7 @@ export function keysBelongElsewhere(target: EventTarget | null): boolean {
   if (!el || typeof el.tagName !== 'string') return false;
   // A menu on the Perform screen can be closed without any event reaching the page, so it must never hold the keys.
   if (el.tagName === 'SELECT') return !el.closest?.('[data-controller-keys]');
-  if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
-  if (el.tagName === 'INPUT' && !NOT_TYPING.has(el.type ?? 'text')) return true;
+  if (isTextEntry(el)) return true;
   return !!el.closest?.('[role="menu"], [role="dialog"], dialog');
 }
 

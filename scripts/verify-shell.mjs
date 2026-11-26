@@ -294,7 +294,7 @@ try {
   });
 
   // Leaving Map closes its wall unless a show is running: during the show it stays open on every screen.
-  await check('Studio: during a show, typing brief in the project name leaves Blackout alone; b on the page toggles the Map projector\'s Blackout', async () => {
+  await check('Studio: during a show, typing brief in the project name leaves Blackout alone; b on the page or on a focused slider toggles the Map projector\'s Blackout', async () => {
     await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => !x.webContents.getURL().includes('#')); w?.focus(); w?.webContents.focus(); }); await sleep(200);
     const toMap = async () => { await go('Map'); await page.getByRole('region', { name: 'Map', exact: true }).waitFor(); };
     await toMap();
@@ -316,6 +316,20 @@ try {
     await bodyFocus(); await page.keyboard.press('b');
     await toMap();
     await waitFor(async () => (await pressed(blackoutButton())) === 'false', 'Blackout to be off after a second b');
+    // A slider keeps B: touching a control must never silence Blackout.
+    await go('Studio');
+    const slider = page.locator('#inspector-panel input[type="range"]:not([disabled])').first();
+    await slider.waitFor();
+    const sliderValue = await slider.inputValue();
+    await slider.focus(); await page.keyboard.press('b');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('type')), 'range', 'focus stayed on the slider');
+    assert.equal(await slider.inputValue(), sliderValue, 'b left the slider alone');
+    await toMap();
+    await waitFor(async () => (await pressed(blackoutButton())) === 'true', 'Blackout to be on after b on a focused slider');
+    await go('Studio');
+    await slider.focus(); await page.keyboard.press('b');
+    await toMap();
+    await waitFor(async () => (await pressed(blackoutButton())) === 'false', 'Blackout to be off after a second b on the slider');
     await go('Perform');
     await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
     assert.equal((await view()).running, true, 'the show is still running');

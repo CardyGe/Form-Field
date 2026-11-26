@@ -21,17 +21,37 @@ function setup(result: 'map' | 'live' | 'both' | 'none' = 'map') {
   return { r, calls: () => calls };
 }
 
-test('B fires in all four workspaces when not typing; with typing:true B resolves to nothing', () => {
+const target = (tagName: string, more: Record<string, unknown> = {}) => ({ tagName, ...more }) as unknown as EventTarget;
+/** What the provider does: resolve, run with the event, and whether the key was taken (false lets the b through). */
+const press = (r: ReturnType<typeof setup>['r'], c: Context, t: EventTarget | null) => {
+  const command = r.resolve(k({ code: 'KeyB', key: 'b' }), c);
+  if (!command) return null;
+  return { id: command.id, taken: command.run(c, true, { code: 'KeyB', key: 'b', target: t } as unknown as KeyboardEvent) !== false };
+};
+
+test('B fires in all four workspaces, and on a focused slider, checkbox or dropdown', () => {
   const { r, calls } = setup();
+  const controls = [target('INPUT', { type: 'range' }), target('INPUT', { type: 'checkbox' }), target('INPUT', { type: 'radio' }), target('SELECT'), target('BUTTON')];
   for (const workspace of ['studio', 'live', 'map', 'perform'] as const) {
-    const c = ctx({ workspace, focusTag: 'BODY', meridianSelected: true, mapOnStage: true });
-    const command = r.resolve(k({ code: 'KeyB', key: 'b' }), c);
-    assert.equal(command?.id, 'output.blackout', workspace);
-    assert.notEqual(command!.run(c, true), false, 'B is always taken');
-    assert.equal(r.resolve(k({ code: 'KeyB', key: 'b' }), ctx({ workspace, typing: true, focusTag: 'INPUT', meridianSelected: true, mapOnStage: true })), null, `${workspace} while typing`);
+    const base = { workspace, meridianSelected: true, mapOnStage: true };
+    assert.deepEqual(press(r, ctx({ ...base, focusTag: 'BODY' }), target('BODY')), { id: 'output.blackout', taken: true }, workspace);
+    // The provider marks every INPUT and SELECT as typing; Blackout still answers on the ones that hold no text.
+    for (const t of controls) {
+      const tag = (t as unknown as { tagName: string }).tagName;
+      const typing = tag === 'INPUT' || tag === 'SELECT';
+      assert.deepEqual(press(r, ctx({ ...base, typing, focusTag: tag }), t), { id: 'output.blackout', taken: true }, `${workspace} on ${tag} ${(t as unknown as { type?: string }).type ?? ''}`);
+    }
   }
-  assert.equal(calls(), 4);
+  assert.equal(calls(), 4 * 6);
   for (const workspace of ['studio', 'live', 'map', 'perform'] as const) assert.deepEqual(r.conflicts(ctx({ workspace, meridianSelected: true })), [], workspace);
+});
+
+test('B in a text field types b and leaves Blackout alone', () => {
+  const { r, calls } = setup();
+  const fields = [target('INPUT'), target('INPUT', { type: 'text' }), target('INPUT', { type: 'search' }), target('INPUT', { type: 'number' }), target('TEXTAREA'), target('DIV', { isContentEditable: true })];
+  for (const workspace of ['studio', 'live', 'map', 'perform'] as const) for (const t of fields)
+    assert.deepEqual(press(r, ctx({ workspace, typing: true, focusTag: 'INPUT', meridianSelected: true, mapOnStage: true }), t), { id: 'output.blackout', taken: false }, workspace);
+  assert.equal(calls(), 0);
 });
 
 test('blackout is bare B only, and never repeats', () => {

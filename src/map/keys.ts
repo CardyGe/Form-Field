@@ -5,6 +5,17 @@ export function isTypingTarget(target: { tagName?: string; isContentEditable?: b
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable === true;
 }
 
+/** Inputs that hold no text: keys pressed on them are not typing. */
+const NOT_TYPING = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color']);
+
+/** A place text is typed into: a text-like input, a textarea, or editable content. Sliders, checkboxes and dropdowns are not. */
+export function isTextEntry(target: { tagName?: string; type?: string; isContentEditable?: boolean } | null | undefined): boolean {
+  if (!target) return false;
+  const tag = (target.tagName ?? '').toUpperCase();
+  if (tag === 'TEXTAREA' || target.isContentEditable === true) return true;
+  return tag === 'INPUT' && !NOT_TYPING.has(target.type ?? 'text');
+}
+
 /** A field commits only when its text differs from what it showed when the user began editing. */
 export function shouldCommit(startText: string, draft: string): boolean {
   return draft !== startText;
