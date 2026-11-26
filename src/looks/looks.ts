@@ -1,0 +1,47 @@
+// The library's list: this show's looks and videos, the camera and the presets, with where each is used.
+import { LIVE_SOURCE_ID, type ShowDocument } from '../map/show';
+import { PRESETS } from '../core/project';
+import { KIND_LABELS } from '../core/library';
+
+export type LibraryChip = 'all' | 'show' | 'presets' | 'media' | 'camera';
+/** value is the drag payload: 'look:<sourceId>' | 'video:<videoId>' | 'preset:<presetId>' | 'live'. */
+export interface LibraryEntry { value: string; name: string; group: string; chip: Exclude<LibraryChip, 'all'>; uses: number; revision?: number }
+export interface Use { kind: 'shape' | 'clip'; id: string; name: string }
+
+const SHOW_GROUP = 'This show';
+
+/** Every shape that plays the source, live or in a stored scene (once each), then every clip placed in a scene cell (once each). */
+export function whereUsed(show: ShowDocument, id: string): Use[] {
+  const uses: Use[] = [];
+  for (const shape of show.shapes) {
+    if (shape.sourceId === id || show.scenes.some(sc => sc.shapes[shape.id]?.sourceId === id)) uses.push({ kind: 'shape', id: shape.id, name: shape.name });
+  }
+  const placed = new Set(show.performance.scenes.flatMap(sc => sc.cells));
+  for (const clip of show.performance.clips) {
+    if (clip.sourceId === id && placed.has(clip.id)) uses.push({ kind: 'clip', id: clip.id, name: clip.name });
+  }
+  return uses;
+}
+
+/** The looks then the videos this show holds, in show order. */
+export function showEntries(show: ShowDocument): LibraryEntry[] {
+  return [
+    ...show.sources.map((s): LibraryEntry => ({ value: `look:${s.id}`, name: s.project.name, group: SHOW_GROUP, chip: 'show', uses: whereUsed(show, s.id).length, revision: s.revision })),
+    ...show.videos.map((v): LibraryEntry => ({ value: `video:${v.id}`, name: v.name, group: SHOW_GROUP, chip: 'show', uses: whereUsed(show, v.id).length })),
+  ];
+}
+
+/** The show's entries, then the camera, then every preset grouped by its kind. */
+export function libraryEntries(show: ShowDocument): LibraryEntry[] {
+  return [
+    ...showEntries(show),
+    { value: 'live', name: 'Camera', group: 'Camera', chip: 'camera', uses: whereUsed(show, LIVE_SOURCE_ID).length },
+    ...PRESETS.map((p): LibraryEntry => ({ value: `preset:${p.id}`, name: p.name, group: KIND_LABELS[p.kind] ?? p.kind, chip: 'presets', uses: 0 })),
+  ];
+}
+
+/** Entries on the chip (all keeps every one) whose name or group contains the query, ignoring case. */
+export function filterEntries(entries: LibraryEntry[], chip: LibraryChip, query: string): LibraryEntry[] {
+  const q = query.trim().toLowerCase();
+  return entries.filter(e => (chip === 'all' || e.chip === chip) && (q === '' || e.name.toLowerCase().includes(q) || e.group.toLowerCase().includes(q)));
+}
