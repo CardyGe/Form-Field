@@ -24,7 +24,7 @@
 - **Keys** (spec, Keyboard map):
   - ⌘1–⌘4 switch Create / Camera / Map / Perform.
   - ⌘K opens search; ? opens the shortcut sheet.
-  - B is Blackout everywhere, even in text fields and on projector windows.
+  - B is Blackout: B works everywhere except while typing in a text field; the Blackout button always works. It also works on projector windows.
   - L, I and F toggle Library, Inspector and Focus, but not in Perform.
   - Space plays and pauses in Create, and taps tempo in Map and Perform.
   - Esc never blacks out and never closes a projector window.
@@ -45,7 +45,7 @@
 
 ## Review Focus
 
-1. **Typing never fires a single-key command**, except B Blackout, which the spec requires in text fields. Test: typing "brief" in the Studio project-name field changes the name and triggers nothing else. Covered in Task 4.
+1. **Typing never fires a single-key command**, B Blackout included. Test: typing "brief" in the Studio project-name field changes the name and triggers nothing else. Covered in Task 4.
 2. **Held keys always release.** A Perform strip or Meridian move held when the window loses focus, or when ⌘ is pressed, must release. Today's handlers do this; the dispatcher must keep it. Covered in Task 6.
 3. **Two commands claiming one key in the same context** is a programming error caught at registration, not a silent first-wins. Covered in Task 3.
 4. **Workspace switches during an open draft or Studio shape edit** follow today's rules: `finishShapeEdit` and the draft prompts run. ⌘1–⌘4 must call the same path as the tabs. Covered in Task 9.

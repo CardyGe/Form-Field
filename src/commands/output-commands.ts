@@ -6,9 +6,9 @@ export interface OutputKeyApi {
   blackout(): 'map' | 'live' | 'both' | 'none';
 }
 
-/** Blackout is B, on every screen, in text fields too, and from the projector windows (which relay it here). */
+/** Blackout is B, on every screen except while typing in a text field, and from the projector windows (which relay it here). */
 export function outputCommands(api: OutputKeyApi): Command[] {
   return [
-    { id: 'output.blackout', title: 'Blackout', group: 'Output', keys: ['B'], inText: true, run: () => { api.blackout(); } },
+    { id: 'output.blackout', title: 'Blackout', group: 'Output', keys: ['B'], run: () => { api.blackout(); } },
   ];
 }

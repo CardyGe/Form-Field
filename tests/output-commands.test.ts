@@ -21,15 +21,16 @@ function setup(result: 'map' | 'live' | 'both' | 'none' = 'map') {
   return { r, calls: () => calls };
 }
 
-test('blackout fires everywhere', () => {
+test('B fires in all four workspaces when not typing; with typing:true B resolves to nothing', () => {
   const { r, calls } = setup();
-  for (const workspace of ['studio', 'live', 'map', 'perform'] as const) for (const typing of [false, true]) {
-    const c = ctx({ workspace, typing, focusTag: typing ? 'INPUT' : 'BODY', meridianSelected: true, mapOnStage: true });
+  for (const workspace of ['studio', 'live', 'map', 'perform'] as const) {
+    const c = ctx({ workspace, focusTag: 'BODY', meridianSelected: true, mapOnStage: true });
     const command = r.resolve(k({ code: 'KeyB', key: 'b' }), c);
-    assert.equal(command?.id, 'output.blackout', `${workspace}${typing ? ' while typing' : ''}`);
+    assert.equal(command?.id, 'output.blackout', workspace);
     assert.notEqual(command!.run(c, true), false, 'B is always taken');
+    assert.equal(r.resolve(k({ code: 'KeyB', key: 'b' }), ctx({ workspace, typing: true, focusTag: 'INPUT', meridianSelected: true, mapOnStage: true })), null, `${workspace} while typing`);
   }
-  assert.equal(calls(), 8);
+  assert.equal(calls(), 4);
   for (const workspace of ['studio', 'live', 'map', 'perform'] as const) assert.deepEqual(r.conflicts(ctx({ workspace, meridianSelected: true })), [], workspace);
 });
 

@@ -82,7 +82,7 @@ Left to right:
 4. **Sound in:** a four-band meter. Click it to choose the input and gain.
 5. **MIDI:** connected devices, as a dot and a name. Click to open mapping.
 6. **Projector monitor:** a live thumbnail of what the projector shows, with "On projector" and its frame rate. Click to open output settings: display, test grid, Identify, Freeze, stage corners. A red frame means it is live; grey means no projector is open.
-7. **Master fader and Blackout.** Blackout fades over the time set in output settings. A second press while fading cuts at once. Blackout has its own key, which works everywhere, including in text fields.
+7. **Master fader and Blackout.** Blackout fades over the time set in output settings. A second press while fading cuts at once. Blackout has its own key. B works everywhere except while typing in a text field; the Blackout button always works.
 8. **Show button:** Show mode on and off.
 9. **⌘K:** search every command, look, shape, clip and setting.
 
@@ -244,7 +244,7 @@ Help for the control under the pointer: what it does, its range, its link, and t
 | ⌘1 / ⌘2 / ⌘3 / ⌘4 | Create / Camera / Map / Perform |
 | ⌘K | Search |
 | ? | Shortcut sheet |
-| B | Blackout (everywhere, even in text fields and on the projector window) |
+| B | Blackout (everywhere except while typing; the button always works) |
 | L / I / F | Library / Inspector / Focus viewer (not in Perform, where letters are the controller) |
 | ⌘M | MIDI map mode |
 | Space | Play/pause in Create; Tap in Map and Perform |
@@ -354,7 +354,7 @@ These answer questions an independent builder raised. Each is my call unless mar
   - Both stay provisional until the real MIDImix is read (Perform task 16).
 - **Esc never blacks out.**
   - Today Esc on the projector window closes the output, which is a show hazard. In the new build, Esc only leaves modes, drags and menus, and the projector window ignores it.
-  - **Blackout is B** (user's decision). It works everywhere, including while a text field has focus, and on the projector window. The library moves to L.
+  - **Blackout is B** (user's decision). B works everywhere except while typing in a text field; the Blackout button always works. It also works on the projector window. The library moves to L.
 - **One camera look plays at a time** (user's decision).
   - Shapes and clips that play a camera look all show the one current camera look.
   - Launching a different camera look crossfades to it.
