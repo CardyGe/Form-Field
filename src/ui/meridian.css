@@ -1,3 +1,4 @@
+@layer legacy {
 /* Meridian control surface: large, high-contrast targets for a dark room, inside the normal inspector width. */
 .meridian-controls { --m-hot: var(--accent); --m-well: #111211; --m-edge: #3c3e39; display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-bottom: 16px; }
 .m-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -97,3 +98,4 @@
 .installation-pace button { flex: 1; padding: 3px 6px; font-size: 11.5px; border-radius: 4px; border: 1px solid #3a3a3a; background: #1b1b1b; color: inherit; }
 .installation-pace button.is-on { background: #2a3a52; border-color: #4c6a92; }
 .installation-error { color: #ffb454; margin: 0; }
+}

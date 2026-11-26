@@ -1,4 +1,5 @@
-@import './map.css';
+@import './map.css' layer(legacy);
+@layer legacy {
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #ededeb;
@@ -596,3 +597,4 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .shortcut-groups dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .shortcut-groups dt { min-width: 0; }
 .shortcut-groups dd { margin: 0; }
+}

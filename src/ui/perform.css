@@ -1,3 +1,4 @@
+@layer legacy {
 /* The Perform screen: played in a dark room from a metre away. Large type, near-black surfaces, colour only where it means something. */
 .pf-shell { --pf-amber: #ffb02e; --pf-red: #ff5a4d; --pf-green: #8fe36b; --pf-bg: #0b0c0b; --pf-cell: #181a18; --pf-edge: #2e312e; --pf-cols: repeat(8, minmax(0, 1fr)) 176px; background: var(--pf-bg); user-select: none; -webkit-user-select: none; }
 .pf-shell input[type="search"], .pf-scene-name { user-select: text; -webkit-user-select: text; }
@@ -168,3 +169,4 @@ button.pf-zone:hover { background: #1b1d1b; }
 .pf-check ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .pf-check li b { color: #ffd88a; margin-right: 4px; }
 .pf-check li.error b { color: #ffc4bd; }
+}

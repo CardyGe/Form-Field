@@ -1,0 +1,3 @@
+/* Cascade order for the whole app. Declared first (imported before styles.css in main.tsx):
+   today's stylesheets sit in `legacy`, and new shell styles go in `shell` so they win without specificity fights. */
+@layer legacy, shell;
