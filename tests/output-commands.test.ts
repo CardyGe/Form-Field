@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRegistry, type Context, type KeyLike } from '../src/commands/registry';
+import { createDispatcher } from '../src/commands/CommandProvider';
 import { outputCommands } from '../src/commands/output-commands';
 import { studioCommands, type StudioApi } from '../src/commands/studio-commands';
 import { mapCommands, type MapKeyApi } from '../src/commands/map-commands';
@@ -54,10 +55,33 @@ test('B in a text field types b and leaves Blackout alone', () => {
   assert.equal(calls(), 0);
 });
 
-test('blackout is bare B only, and never repeats', () => {
+test('blackout is bare B only, and a held B never toggles twice', () => {
   const { r } = setup();
   const command = r.resolve(k({ code: 'KeyB' }), ctx())!;
-  assert.equal(command.repeat ?? false, false);
   assert.equal(command.hold ?? false, false);
   for (const o of [{ shiftKey: true }, { altKey: true }, { metaKey: true }, { ctrlKey: true }]) assert.equal(r.resolve(k({ code: 'KeyB', ...o }), ctx())?.id ?? null, null, JSON.stringify(o));
+});
+
+test('a held b keeps typing in a text field, and a held B on a slider toggles Blackout once', () => {
+  let calls = 0;
+  const r = createRegistry();
+  r.register(outputCommands({ blackout: () => { calls += 1; return 'map'; } }));
+  const dispatcher = createDispatcher(r, () => ({ workspace: 'studio' }));
+  const ev = (t: EventTarget, repeat: boolean) => {
+    const e = { type: 'keydown', code: 'KeyB', key: 'b', repeat, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, target: t, prevented: false,
+      preventDefault() { e.prevented = true; } };
+    return e as unknown as KeyboardEvent & { prevented: boolean };
+  };
+  const field = target('INPUT', { type: 'text' }), slider = target('INPUT', { type: 'range' });
+  for (const repeat of [false, true, true]) {
+    const e = ev(field, repeat);
+    dispatcher.keydown(e);
+    assert.equal(e.prevented, false, `${repeat ? 'a repeat' : 'the first'} b reaches the text field`);
+  }
+  assert.equal(calls, 0);
+  const first = ev(slider, false), repeat = ev(slider, true);
+  dispatcher.keydown(first); dispatcher.keydown(repeat);
+  assert.equal(first.prevented, true);
+  assert.equal(repeat.prevented, true, 'the repeat is kept away from the slider');
+  assert.equal(calls, 1, 'the repeat does not toggle Blackout again');
 });

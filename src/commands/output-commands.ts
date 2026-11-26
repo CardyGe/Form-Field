@@ -13,7 +13,13 @@ export interface OutputKeyApi {
  */
 export function outputCommands(api: OutputKeyApi): Command[] {
   return [
-    { id: 'output.blackout', title: 'Blackout', group: 'Output', keys: ['B'], inText: true,
-      run: (_c, _down, e) => { if (e && isTextEntry(e.target as HTMLElement | null)) return false; api.blackout(); } },
+    // `repeat` so a held b in a text field keeps typing (its repeats reach run, which lets them through);
+    // elsewhere a repeat is kept away and ignored, so holding B never flickers Blackout.
+    { id: 'output.blackout', title: 'Blackout', group: 'Output', keys: ['B'], inText: true, repeat: true,
+      run: (_c, _down, e) => {
+        if (e && isTextEntry(e.target as HTMLElement | null)) return false;
+        if (e?.repeat) return true;
+        api.blackout();
+      } },
   ];
 }
