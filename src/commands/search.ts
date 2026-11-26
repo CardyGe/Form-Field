@@ -1,4 +1,10 @@
-import type { Command } from './registry';
+import type { Command, Context } from './registry';
+
+/**
+ * The context for a command run by name (search or the menu): not typing, no dialog in the way, and no focused element.
+ * Rules that leave a key to a focused button (Space on a button) are about the key, not the command.
+ */
+export const handContext = (c: Context): Context => ({ ...c, typing: false, commandDialog: false, focusTag: 'BODY' });
 
 /** The groups in the order the shortcut sheet shows them. */
 export const GROUP_ORDER: Command['group'][] = ['File', 'Edit', 'View', 'Output', 'Tempo', 'Create', 'Meridian', 'Map', 'Perform'];

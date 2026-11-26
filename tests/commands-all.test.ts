@@ -9,7 +9,7 @@ import { meridianCommands, type MeridianKeyApi } from '../src/commands/meridian-
 import { outputCommands, type OutputKeyApi } from '../src/commands/output-commands';
 import { viewCommands, workspaceCommands } from '../src/commands/view-commands';
 import { accelerator, menuModel } from '../src/commands/menu';
-import { keyGlyphs, searchCommands } from '../src/commands/search';
+import { handContext, keyGlyphs, searchCommands } from '../src/commands/search';
 
 /** Every command module, registered as App, MapPanel and PerformPanel register them, with stub APIs. */
 function everything() {
@@ -142,7 +142,10 @@ test('the menu is built from the list: File, Edit, View, Output, Tempo, first ke
   const view = model.find(g => g.label === 'View')!.items;
   assert.deepEqual(view.find(i => i.id === 'workspace.map'), { id: 'workspace.map', title: 'Map', accelerator: 'CmdOrCtrl+3' });
   assert.deepEqual(view.find(i => i.id === 'view.shortcuts'), { id: 'view.shortcuts', title: 'Shortcuts', accelerator: 'Shift+/' });
-  assert.deepEqual(model.find(g => g.label === 'Output')!.items, [{ id: 'output.blackout', title: 'Blackout', accelerator: 'B' }]);
+  assert.deepEqual(model.find(g => g.label === 'Output')!.items, [{ id: 'output.blackout', title: 'Blackout' }], 'a bare key gets no accelerator');
+  assert.deepEqual(view.find(i => i.id === 'studio.play'), { id: 'studio.play', title: 'Play' });
+  assert.deepEqual(model.find(g => g.label === 'Edit')!.items.find(i => i.title === 'Undo')?.accelerator, 'CmdOrCtrl+Z');
+  for (const item of model.flatMap(g => g.items)) assert.ok(!item.accelerator || /CmdOrCtrl\+|^Shift\+\/$/.test(item.accelerator), `${item.id}: ${item.accelerator}`);
   // One Undo, one Tap: the same title in a group is one item, whichever module is enabled runs it.
   const edit = model.find(g => g.label === 'Edit')!.items;
   assert.equal(edit.filter(i => i.title === 'Undo').length, 1);
@@ -152,4 +155,17 @@ test('the menu is built from the list: File, Edit, View, Output, Tempo, first ke
   assert.ok(ids.every(id => !hidden.has(id)));
   const noKey: Command = { id: 'x.none', title: 'None', group: 'Output', run: () => {} };
   assert.deepEqual(menuModel([noKey]), [{ label: 'Output', items: [{ id: 'x.none', title: 'None' }] }]);
+});
+
+test('a command run by name ignores the focused button: Play and Tap are there from search and the menu', () => {
+  const { r } = everything();
+  const listed = (c: Context) => r.all().filter(cmd => !cmd.hidden && isEnabled(cmd, c)).map(cmd => cmd.id);
+  for (const focusTag of ['BUTTON', 'SUMMARY', 'INPUT']) {
+    assert.ok(listed(handContext({ workspace: 'studio', typing: true, focusTag, commandDialog: true })).includes('studio.play'), focusTag);
+    assert.ok(listed(handContext({ workspace: 'map', typing: false, focusTag, mapOnStage: false })).includes('map.tap'), focusTag);
+  }
+  const c = handContext({ workspace: 'map', typing: true, focusTag: 'BUTTON', commandDialog: true });
+  assert.equal(c.typing, false); assert.equal(c.commandDialog, false); assert.equal(c.focusTag, 'BODY');
+  // The key itself still leaves Space to a focused button.
+  assert.ok(!listed({ workspace: 'studio', typing: false, focusTag: 'BUTTON' }).includes('studio.play'));
 });

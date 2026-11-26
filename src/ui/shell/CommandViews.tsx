@@ -4,6 +4,7 @@ import { useCommandContext, useCommands, useContextKeys, useRegistry } from '../
 import { isEnabled, type Command, type Context } from '../../commands/registry';
 import { viewCommands, type ViewApi } from '../../commands/view-commands';
 import { menuModel } from '../../commands/menu';
+import { handContext } from '../../commands/search';
 import { CommandSearch } from './CommandSearch';
 import { ShortcutSheet } from './ShortcutSheet';
 
@@ -43,8 +44,8 @@ export function CommandViews() {
     if (element.isConnected) element.focus();
   }, [open]);
 
-  /** What the commands see from where the operator was: not typing, and no dialog in the way. */
-  const context = (target: Element | null): Context => ({ ...contextOf(target), typing: false, commandDialog: false });
+  /** What a command run by name sees: the screen it was run on, as handContext describes. */
+  const context = (target: Element | null): Context => handContext(contextOf(target));
 
   const runFromSearch = (command: Command) => {
     const c = context(opener.current);
