@@ -45,14 +45,14 @@ function useHoverHelp(): void {
 
 /**
  * The line at the foot of every workspace: help on the left, then warnings, the Meridian flash guard and the projector.
- * `idle` is shown where there is no help; `extra` is the workspace's own quiet notes, before the projector.
+ * `idle` (else the workspace's note) is shown where there is no help; `extra` is the workspace's own quiet notes, before the projector.
  */
 export function StatusLine({ mode, idle, extra }: { mode: Workspace; idle?: ReactNode; extra?: ReactNode }) {
   useHoverHelp();
   useProjectorFeed();
-  const { help, warnings, flashGuard, projector, projectorDetail } = useSyncExternalStore(statusStore.subscribe, statusStore.get);
+  const { help, note, warnings, flashGuard, projector, projectorDetail } = useSyncExternalStore(statusStore.subscribe, statusStore.get);
   return <footer className="status-line" data-workspace={mode}>
-    <span className="sl-help">{help ?? idle}</span>
+    <span className="sl-help">{help ?? idle ?? note}</span>
     <span className="sl-warnings" role="status">{warnings.map(w => <span key={w.id} className="sl-warn">{w.text}</span>)}</span>
     {flashGuard !== null && <span className={`sl-guard ${flashGuard ? '' : 'off'}`}>{flashGuard ? 'Flash guard on' : 'Flash guard off'}</span>}
     {extra}

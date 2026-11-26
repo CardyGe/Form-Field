@@ -17,7 +17,7 @@ await fs.mkdir(profile, { recursive: true });
 const env = { ...process.env, STUDIO_LIVE_TEST_WINDOW: '1' };
 delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
 const app = await electron.launch({ args: [root, `--user-data-dir=${profile}`, '--mute-audio'], env });
-// File dialogs are never answered: nothing here opens or saves a file.
+// File dialogs are never answered, except where one check saves a file into this run's folder.
 await app.evaluate(({ dialog }) => {
   dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
   dialog.showSaveDialog = async () => ({ canceled: true, filePath: undefined });
@@ -111,6 +111,18 @@ try {
       assert.ok(box.y + box.height <= line.y + 1, `${tab} runs under the status line: ${JSON.stringify({ box, line })}`);
       // The element at the line's middle is the line itself, not a workspace drawn over it.
       assert.equal(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('footer.status-line'), { x: line.x + line.width - 4, y: line.y + line.height / 2 }), true, `${tab}: something covers the status line`);
+      // With no help to show, the line still says something about the workspace.
+      await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+      const idle = (await statusLine().locator('.sl-help').textContent()).trim();
+      assert.ok(idle.length > 0, `${tab}: the status line is blank when idle`);
+      if (tab === 'Map') {
+        // Map's everyday status is in the line; its own row keeps only alerts and the Output guard, never an empty strip.
+        assert.equal(idle, 'Ready', 'Map\'s status is not in the status line');
+        const row = page.locator('footer.map-status');
+        assert.equal(await row.getByText('Ready', { exact: true }).count(), 0, 'Map\'s row still says Ready');
+        const parts = await row.evaluate(el => [...el.children].filter(c => c.getBoundingClientRect().width > 0 && (c.textContent ?? '').trim()).length);
+        assert.ok(parts > 0, 'Map shows an empty row above the status line');
+      }
       await statusLine().screenshot({ path: path.join(out, `status-${tab.toLowerCase()}.png`) });
     }
     await go('Studio'); await shown('Create');
@@ -225,6 +237,28 @@ try {
     assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
   });
 
+  await check('⌘S writes the named file, and the top bar reads Saved until the next edit', async () => {
+    const file = path.join(out, 'saved.formfield');
+    await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, file);
+    const state = topBar().locator('.tb-doc-line [role=status]');
+    try {
+      await bodyFocus(); await page.keyboard.press('ControlOrMeta+s');
+      await waitFor(async () => (await state.textContent()) === 'Saved', 'the top bar to read Saved after the first save');
+      assert.match(await state.getAttribute('title'), /^Saved to saved\.formfield at /);
+      assert.equal(await page.locator('.toast').count(), 0, 'saving raised a toast');
+      // An edit brings the autosave wording back; ⌘S on the now named file says Saved again, with no dialog.
+      await page.evaluate(() => window.__studioTest.studioDraft.edit(p => ({ ...p, name: 'brief saved' })));
+      await waitFor(async () => (await state.textContent()) === 'Autosaved', 'the autosave wording after an edit');
+      await app.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => { throw new Error('a named file asked for a name'); }; });
+      await bodyFocus(); await page.keyboard.press('ControlOrMeta+s');
+      await waitFor(async () => (await state.textContent()) === 'Saved', 'the top bar to read Saved after ⌘S on the named file');
+      assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).name, 'brief saved', 'the named file was not written');
+      assert.equal(await page.locator('.toast').count(), 0, 'saving raised a toast');
+    } finally {
+      await app.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => ({ canceled: true, filePath: undefined }); });
+    }
+  });
+
   // ---- the views over the command list ----
   await check('? opens the shortcut sheet, Esc closes it, and focus goes back to the button it was opened from', async () => {
     await bodyFocus(); await page.keyboard.press('?');
@@ -318,12 +352,24 @@ try {
     await closeAndWait(mapWall, page.getByRole('button', { name: 'Close output', exact: true }), page.getByRole('button', { name: 'Open output', exact: true }));
   });
 
-  await check('Studio: b with no projector open says so', async () => {
+  await check('Studio: b with no projector open says so, in focus mode too, where the status line stays on screen', async () => {
     await go('Studio');
     await page.getByLabel('Project name', { exact: true }).waitFor();
-    await bodyFocus(); await page.keyboard.press('b');
+    assert.equal(await statusLine().getByText('No projector open', { exact: true }).count(), 0, 'the warning is already up');
+    await bodyFocus(); await page.keyboard.press('f');
+    await page.getByRole('button', { name: 'Exit focus mode', exact: true }).waitFor();
+    assert.equal(await topBar().isVisible(), false, 'focus mode keeps the top bar');
+    assert.equal(await statusLine().isVisible(), true, 'focus mode hides the status line');
+    const line = await statusLine().boundingBox(), viewport = await page.evaluate(() => innerHeight);
+    assert.ok(Math.abs(line.y + line.height - viewport) <= 1, `the status line is not at the foot of the window in focus mode: ${JSON.stringify(line)}`);
+    const host = await page.locator('.preview-host').boundingBox();
+    assert.ok(host.y + host.height <= line.y + 1, `the preview runs under the status line in focus mode: ${JSON.stringify({ host, line })}`);
+    await page.keyboard.press('b');
     await statusLine().getByText('No projector open', { exact: true }).waitFor({ timeout: 5000 });
+    await snapshot('studio-focus-no-projector');
     assert.equal(await statusLine().locator('.sl-projector').count(), 0, 'the line still shows a projector');
+    await page.keyboard.press('f');
+    await page.getByRole('button', { name: 'Focus preview', exact: true }).waitFor();
     await go('Map');
     await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
     assert.equal(await pressed(blackoutButton()), 'false');

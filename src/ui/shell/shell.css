@@ -94,6 +94,6 @@
 
   /* Camera, Map and Perform draw over Create, between the top bar and the status line. */
   .live-shell { top: 48px; bottom: 26px; }
-  /* Create's focus mode gives the whole window to the picture. */
-  .focus-preview[data-workspace="studio"] > .top-bar, .focus-preview .studio-toolbar, .focus-preview[data-workspace="studio"] > .status-line { display: none; }
+  /* Create's focus mode gives the picture everything but the status line, which every workspace keeps. */
+  .focus-preview[data-workspace="studio"] > .top-bar, .focus-preview .studio-toolbar { display: none; }
 }

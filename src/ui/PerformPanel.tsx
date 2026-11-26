@@ -8,6 +8,7 @@ import { KIND_LABELS } from '../core/library';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
 import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
 import { useFlashGuardStatus } from './shell/StatusLine';
+import { statusStore } from './shell/status-store';
 import { presetComposition, type EditAction } from '../map/editor';
 import { checkSet } from '../perform/check-set';
 import { importMapScenes } from '../perform/import-scenes';
@@ -65,6 +66,10 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
   const guardWarning = mapGuardStatus(guardPolicy, liveMeridian, { limiting: false, failed: !!map.wallState?.flashGuard?.failed }, map.wallState?.live?.limiter ?? null).warning;
   useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
+  // Perform's everyday status in the status line: whether the show runs, and how many scenes it has.
+  const scenes = set.scenes.length;
+  const showNote = `${view.running ? 'Show running' : 'Show stopped'} · ${scenes} scene${scenes === 1 ? '' : 's'}`;
+  useEffect(() => { statusStore.setNote(showNote); return () => statusStore.setNote(null); }, [showNote]);
   const [looksOpen, setLooksOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<{ row: number; zone: number } | null>(null);

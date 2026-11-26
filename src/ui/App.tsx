@@ -249,7 +249,7 @@ export default function App() {
   /** A Map shape's composition being edited here. Studio's own project is set aside meanwhile, and saved, not this one. */
   const [shapeEdit, setShapeEdit] = useState<ShapeEdit | null>(null);
   const shapeEditRef = useRef<ShapeEdit | null>(null);
-  const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready');
+  const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready'), [savedAt, setSavedAt] = useState<Date | null>(null);
   const [ready, setReady] = useState(false), [status, setStatus] = useState<StudioStatus | null>(null), [locks, setLocks] = useState({ palette: true, structure: false, motion: true, material: false });
   const [modKey, setModKey] = useState('warp'), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
   const [format, setFormat] = useState<ExportFormat>('prores4444'), [outputDir, setOutputDir] = useState(''), [resolution, setResolution] = useState('3840x2160'), [exportRate, setExportRate] = useState('30/1'), [exportAlpha, setExportAlpha] = useState(true), [supersample, setSupersample] = useState<Supersample>(1);
@@ -311,7 +311,7 @@ export default function App() {
   const fileName = filePath.split('/').pop() ?? '';
   const save = async (saveAs = false) => { try {
     const snapshot = validateProject(projectRef.current);
-    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs); if (!result.canceled) { setFilePath(result.path ?? ''); if (!result.path) notify('Project saved.'); } }
+    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs); if (!result.canceled) { setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
     else { download(new TextEncoder().encode(JSON.stringify(projectRef.current, null, 2)), `${projectRef.current.name}.formfield`, 'application/json'); notify('Project downloaded.'); }
   } catch (e) { reportError(String(e)); } };
   // Recorded like any edit, so Undo brings the previous composition back.
@@ -354,7 +354,8 @@ export default function App() {
     if (!ready || shapeEditRef.current) return; setSaved('Saving…');
     const timer = setTimeout(() => {
       const task = Promise.resolve().then(() => { const snapshot = validateProject(project); return window.studio ? window.studio.saveAutosave(snapshot) : localStorage.setItem('formfield-autosave', JSON.stringify(snapshot)); });
-      void task.then(() => setSaved('Autosaved')).catch(() => setSaved('Save project to keep changes'));
+      // An autosave that was already waiting when the file was written leaves "Saved" up; the next edit replaces it.
+      void task.then(() => setSaved(s => (s === 'Saved' ? s : 'Autosaved'))).catch(() => setSaved('Save project to keep changes'));
     }, 700);
     autosaveTimer.current = timer;
     return () => { clearTimeout(timer); if (autosaveTimer.current === timer) autosaveTimer.current = null; };
@@ -582,7 +583,7 @@ export default function App() {
     } catch (e) { reportError(String(e)); }
   };
 
-  const studioDoc = <><EditableName label="Project name" value={project.name} maxLength={80} onCommit={name => edit(p => ({ ...p, name }))} /><span className="tb-doc-line">{fileName && <span className="project-file" title={filePath}>{fileName}</span>}<span role="status" className={saved === 'Save project to keep changes' ? 'save-failed' : ''}>{saved}</span></span></>;
+  const studioDoc = <><EditableName label="Project name" value={project.name} maxLength={80} onCommit={name => edit(p => ({ ...p, name }))} /><span className="tb-doc-line">{fileName && <span className="project-file" title={filePath}>{fileName}</span>}<span role="status" className={saved === 'Save project to keep changes' ? 'save-failed' : ''} title={saved === 'Saved' && savedAt ? `Saved${fileName ? ` to ${fileName}` : ''} at ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : undefined}>{saved}</span></span></>;
   return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
     <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
     <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
@@ -668,7 +669,7 @@ export default function App() {
     {mode === 'perform' && <PerformPanel onError={reportError} onEditClip={(sourceId, name) => editShapeInStudio(sourceId, '', { name })} onCopyClip={copy => editShapeInStudio(copy.sourceId, '', { name: copy.clip.name, copy })} draftName={shapeEdit?.draft ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} />}
 
     <StatusLine mode={mode}
-      idle={mode === 'studio' && <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span>}
+      idle={mode !== 'studio' ? undefined : <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span>}
       extra={mode === 'studio' && <><span className={status && (!status.ffmpeg || !status.ffprobe) ? 'sl-warn' : ''}>{status?.ffmpeg && status.ffprobe ? 'Export engine ready' : status ? 'Export engine unavailable' : 'Movies and sequences require the desktop app'}</span><span className="sl-build" title={`Commit ${__FORM_FIELD_BUILD__.commit}${__FORM_FIELD_BUILD__.modified ? ' with uncommitted changes' : ''} · built ${new Date(__FORM_FIELD_BUILD__.date).toLocaleString()}`}>v{__FORM_FIELD_BUILD__.version} · build {__FORM_FIELD_BUILD__.build}{__FORM_FIELD_BUILD__.modified ? '+' : ''}</span></>} />
     {!exportOpen && <Notices message={message} error={error} onDismiss={() => setError('')} />}
 

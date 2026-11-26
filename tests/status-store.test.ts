@@ -20,7 +20,8 @@ test('a warning stays until its id clears it', () => {
   store.warn('export', 'Export engine unavailable');
   assert.deepEqual(store.get().warnings, [{ id: 'projector', text: 'No projector open' }, { id: 'export', text: 'Export engine unavailable' }]);
   // Other changes leave it alone: there is no timer, and help, the projector and the guard are separate.
-  store.setHelp('Black out the projector · B'); store.setProjector({ fps: 60, dropped: 0 }); store.setFlashGuard(true);
+  store.setHelp('Black out the projector · B'); store.setProjector({ fps: 60, dropped: 0 }); store.setFlashGuard(true); store.setNote('Ready');
+  assert.equal(store.get().note, 'Ready');
   assert.deepEqual(store.get().warnings.map(w => w.id), ['projector', 'export']);
   // The same id again replaces its text in place; another id never clears it.
   store.warn('projector', 'No projector open');

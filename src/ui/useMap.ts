@@ -34,7 +34,7 @@ export interface Display { id: number; label: string; primary: boolean }
 
 const TOO_LARGE = 'This show is too large to send to the wall. The wall keeps its last show.';
 const TOO_LARGE_SOURCE = 'A composition is too large to send to the projector, so its shape keeps what the projector already had, or its colour.';
-export const SAVE_FAILED = 'Could not save — keep working, then use Save As';
+export const SAVE_FAILED = 'Could not save — keep working, then use Save as';
 const DAMAGED = 'That file could not be read. Nothing was changed.';
 const SCENES_PAUSED = 'Map scenes are paused while a Perform show is running. They work again after End show.';
 const UNDO_PLAYING = 'That undo would remove a clip the show is playing. End the show first.';
@@ -152,7 +152,7 @@ function mapSession(): Session {
   // and a save that fails refuses the close, with a message, even when Map is not on screen.
   if (bridge) window.studio?.onBeforeClose(async () => {
     try { await created.saver.flush(); }
-    catch { created.saveFailed = true; setMapStatus({ saveFailed: true }); created.onSaveResult?.(true); throw new Error('The Map show could not be saved. Open Map and use Save As to keep it.'); }
+    catch { created.saveFailed = true; setMapStatus({ saveFailed: true }); created.onSaveResult?.(true); throw new Error('The Map show could not be saved. Open Map and use Save as to keep it.'); }
   });
   // Followed for the window's life, so the session knows whether the wall is open even while Map is not shown.
   // A wall that opens or reloads during a show is told the show again from here, whichever section is on screen.
@@ -854,7 +854,7 @@ export function useMap(onError: (message: string) => void) {
     if (performService().running) { setLastRefusal(OPEN_PAUSED); return; }
     // Open replaces everything here, so it asks first when there is something to lose.
     const count = stateRef.current.show.shapes.length;
-    if (count > 0 && !window.confirm(`Open a show file? It replaces the ${count} shape${count === 1 ? '' : 's'} here. Use Save As first to keep ${count === 1 ? 'it' : 'them'}.`)) return;
+    if (count > 0 && !window.confirm(`Open a show file? It replaces the ${count} shape${count === 1 ? '' : 's'} here. Use Save as first to keep ${count === 1 ? 'it' : 'them'}.`)) return;
     let opened: unknown;
     try { opened = await bridge.openShow(); } catch { opened = { damaged: true }; }
     if (opened === null || opened === undefined) return;

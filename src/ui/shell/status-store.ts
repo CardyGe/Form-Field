@@ -11,6 +11,8 @@ export interface StatusState {
   projector: ProjectorInfo | null;
   /** A workspace's own note on how the projector keeps up (Map's governor: "instruments drawn at 75 %"). */
   projectorDetail: string | null;
+  /** The showing workspace's own everyday status (Map's "Ready", Camera's source), read where there is no help. */
+  note: string | null;
   /** Meridian's flash guard for what is shown now; null where there is no Meridian, and the line leaves it out. */
   flashGuard: boolean | null;
 }
@@ -22,12 +24,13 @@ export interface StatusStore {
   setProjector(info: ProjectorInfo | null): void;
   setProjectorDetail(text: string | null): void;
   setFlashGuard(on: boolean | null): void;
+  setNote(text: string | null): void;
   subscribe(listener: () => void): () => void;
 }
 
 /** A new store. One object per change, so useSyncExternalStore can compare snapshots. */
 export function createStatusStore(): StatusStore {
-  let state: StatusState = { help: null, warnings: [], projector: null, projectorDetail: null, flashGuard: null };
+  let state: StatusState = { help: null, warnings: [], projector: null, projectorDetail: null, note: null, flashGuard: null };
   const listeners = new Set<() => void>();
   const change = (next: Partial<StatusState>) => { state = { ...state, ...next }; for (const listener of listeners) listener(); };
   return {
@@ -46,6 +49,7 @@ export function createStatusStore(): StatusStore {
     },
     setProjectorDetail: text => { if (text !== state.projectorDetail) change({ projectorDetail: text }); },
     setFlashGuard: on => { if (on !== state.flashGuard) change({ flashGuard: on }); },
+    setNote: text => { if (text !== state.note) change({ note: text }); },
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 }

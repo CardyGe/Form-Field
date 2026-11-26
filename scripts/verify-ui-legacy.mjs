@@ -464,7 +464,7 @@ try {
   await check('native save/open restores imported assets and complete layer state', async () => {
     await saved(project => project.transparent && project.layers.some(layer => layer.kind === 'fractal' && layer.mask.kind === 'circle'));
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByText('Project saved.', { exact: true }).waitFor();
+    await page.locator('header.top-bar .tb-doc-line [role=status]').filter({ hasText: /^Saved$/ }).waitFor();
     const original = JSON.parse(await fs.readFile(projectFile, 'utf8'));
     assert.equal(original.layers.length, 4);
     assert.deepEqual(new Set(original.layers.map(layer => layer.kind)), new Set(['surface', 'sculpture', 'fractal', 'image']));

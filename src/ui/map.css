@@ -10,7 +10,7 @@
 .map-swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #484848; flex-shrink: 0; }
 .map-shape-list .text-button { min-height: 24px; padding: 2px 6px; font-size: 10px; }
 .map-shape-list .text-button[aria-pressed="false"] { color: var(--muted); }
-.map-status { display: flex; justify-content: space-between; gap: 12px; padding: 6px 14px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); }
+.map-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); }
 
 .map-stage:focus { outline: none; }
 .map-inspector { display: grid; align-content: start; gap: 8px; }
