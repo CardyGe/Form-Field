@@ -65,9 +65,15 @@ export function usedByText(uses: Use[]): string {
 /** Why Delete did nothing: the first two uses, then how many more. */
 export const deleteRefusal = (uses: Use[]): string => `Used by ${listNames(uses, 2)}. Clear those first.`;
 
-/** "A", "A and B", "A, B and C"; past `most` names the rest is "and N more". */
+/**
+ * "A", "A and B", "A, B and C"; a name used more than once is said once with its count, "A (2)". Past `most` names the
+ * rest is "and N more".
+ */
 function listNames(uses: Use[], most: number): string {
-  const names = uses.slice(0, most).map(u => u.name), more = uses.length - names.length;
+  const counts = new Map<string, number>();
+  for (const u of uses) counts.set(u.name, (counts.get(u.name) ?? 0) + 1);
+  const all = [...counts].map(([name, n]) => n > 1 ? `${name} (${n})` : name);
+  const names = all.slice(0, most), more = all.length - names.length;
   if (more > 0) return `${names.join(', ')} and ${more} more`;
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }

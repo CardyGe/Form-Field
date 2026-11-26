@@ -58,6 +58,7 @@ import { CommandViews } from './shell/CommandViews';
 import { TopBar } from './shell/TopBar';
 import { StatusLine, useFlashGuardStatus } from './shell/StatusLine';
 import { Library } from './shell/Library';
+import { setOpenLook } from '../looks/open-look';
 import { statusStore } from './shell/status-store';
 import type { Workspace } from '../commands/registry';
 import { liveOutputControl } from './useLive';
@@ -511,7 +512,7 @@ export default function App() {
         .then(() => setSaved('Autosaved')).catch(() => setSaved('Save project to keep changes'));
     }
     const edit: ShapeEdit = { ...about, stash: kept ?? stashStudio({ project: projectRef.current, history: history.current, future: future.current, filePath, selectedId, phase: phase.current }) };
-    shapeEditRef.current = edit; setShapeEdit(edit);
+    shapeEditRef.current = edit; setShapeEdit(edit); setOpenLook(edit.sourceId);
     history.current = []; future.current = [];
     // Shown without being recorded: opening the composition is not an edit to it.
     projectRef.current = shown; setProject(shown); setHistoryRevision(n => n + 1);
@@ -539,7 +540,7 @@ export default function App() {
     const edit = shapeEditRef.current;
     if (!edit) { setMode(to); return; }
     endStudioEdit();
-    shapeEditRef.current = null; setShapeEdit(null);
+    shapeEditRef.current = null; setShapeEdit(null); setOpenLook(null);
     history.current = edit.stash.history; future.current = edit.stash.future;
     projectRef.current = edit.stash.project; setProject(edit.stash.project); setHistoryRevision(n => n + 1);
     setSelectedId(edit.stash.selectedId); phase.current = edit.stash.phase; setFilePath(edit.stash.filePath);

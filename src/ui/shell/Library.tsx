@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Workspace } from '../../commands/registry';
 import { deleteRefusal, entryNote, filterEntries, libraryEntries, usedByText, whereUsed, type LibraryChip, type LibraryEntry } from '../../looks/looks';
 import { requestReveal } from '../../looks/reveal';
+import { openLookRefusal } from '../../looks/open-look';
 import { previewKey } from '../../looks/preview-keys';
 import { dropRefusal, sayDrop, startLookDrag } from '../../looks/drag';
 import { LookPreviews } from '../lookPreviews';
@@ -42,8 +43,11 @@ function duplicateEntry(entry: LibraryEntry): void {
 }
 /** The last look Delete took and what the status line said, so the line can clear once Undo brings it back. */
 let deleted: { id: string; text: string } | null = null;
-/** Only a look nothing plays goes, at once: Undo in Map or Perform brings it back. */
+/** Only a look nothing plays and Create does not have open goes, at once: Undo in Map or Perform brings it back. */
 function deleteEntry(entry: LibraryEntry): void {
+  // A look open in Create, a draft above all, is never pulled from under its edit.
+  const open = openLookRefusal(idOf(entry));
+  if (open) { say(open); return; }
   const uses = whereUsed(currentShow(), idOf(entry)), refused = editShow({ type: 'removeLook', sourceId: idOf(entry) });
   deleted = refused ? null : { id: idOf(entry), text: `Deleted ${entry.name}. Undo brings it back.` };
   say(deleted ? deleted.text
@@ -298,7 +302,7 @@ export function Library({ mode, shown, hidden, width, chip, onToggle, onWidth, o
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}
         aria-valuemin={LIBRARY_WIDTH.min} aria-valuemax={LIBRARY_WIDTH.max} aria-valuenow={width} title="Drag to change the library's width"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} />
-      {menu && <MapMenu x={menu.x} y={menu.y} label={menu.entry.name} entries={tileMenu(menu.entry)} onClose={closeMenu} />}
+      {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.entry.name} entries={tileMenu(menu.entry)} onClose={closeMenu} />}
     </>}
   </aside>;
 }

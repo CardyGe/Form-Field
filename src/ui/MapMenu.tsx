@@ -10,7 +10,7 @@ export type MenuEntry =
  * A right-click menu at the pointer. It keeps itself on screen, takes focus so the arrow keys move through it,
  * and closes on Escape, a click elsewhere, scrolling, resizing or leaving the window.
  */
-export default function MapMenu({ x, y, entries, label, onClose }: { x: number; y: number; entries: MenuEntry[]; label: string; onClose: () => void }) {
+export default function MapMenu({ x, y, entries, label, className, onClose }: { x: number; y: number; entries: MenuEntry[]; label: string; /** An extra class, for a screen that styles its menu its own way. */ className?: string; onClose: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: x, top: y });
 
@@ -55,7 +55,7 @@ export default function MapMenu({ x, y, entries, label, onClose }: { x: number; 
   };
   const choose = (action: () => void) => { onClose(); action(); };
 
-  return <div ref={menu} className="map-menu" role="menu" aria-label={label} style={{ left: at.left, top: at.top }} onKeyDown={onKeyDown} onContextMenu={e => e.preventDefault()}>
+  return <div ref={menu} className={className ? `map-menu ${className}` : 'map-menu'} role="menu" aria-label={label} style={{ left: at.left, top: at.top }} onKeyDown={onKeyDown} onContextMenu={e => e.preventDefault()}>
     {entries.map((entry, i) => {
       if (entry.kind === 'separator') return <hr key={i} role="separator" />;
       if (entry.kind === 'swatches') return <div key={i} className="map-menu-swatches" role="group" aria-label={entry.label}>

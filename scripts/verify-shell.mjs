@@ -1138,6 +1138,13 @@ try {
       await tile(`look:${lookId}`).click({ button: 'right' });
       await tileMenu().waitFor();
       assert.deepEqual((await tileMenu().getByRole('menuitem').allTextContents()).map(t => t.trim()), ['Rename', 'Duplicate', 'Delete', 'Show where used']);
+      const look = await tileMenu().evaluate(el => { const m = getComputedStyle(el), b = el.querySelector('button'), d = el.querySelector('button.danger');
+        return { shadow: m.boxShadow, height: b.getBoundingClientRect().height, size: getComputedStyle(b).fontSize, danger: getComputedStyle(d).color,
+          live: getComputedStyle(document.documentElement).getPropertyValue('--ff-live').trim() }; });
+      assert.equal(look.shadow, 'none', 'the tile menu has a shadow');
+      assert.equal(look.height, 24);
+      assert.equal(look.size, '12px');
+      assert.equal(look.danger, await win.evaluate(c => { const s = document.createElement('span'); s.style.color = c; document.body.append(s); const v = getComputedStyle(s).color; s.remove(); return v; }, look.live), 'Delete is not in --ff-live');
       await win.screenshot({ path: path.join(shots, 'tile-menu.png') });
       await win.keyboard.press('Escape');
       await until(async () => (await tileMenu().count()) === 0, 'Escape to close the menu', 3000);
@@ -1150,7 +1157,7 @@ try {
 
     await run('tile menu: Delete on a used look leaves it and says which uses to clear', async () => {
       await choose(`look:${lookId}`, 'Delete');
-      await said(`Used by ${name} and ${name}. Clear those first.`);
+      await said(`Used by ${name} (2). Clear those first.`);
       assert.equal((await show()).sources.length, 1, 'the look went');
     });
 
@@ -1158,7 +1165,7 @@ try {
       await cell(0, 3).click();
       await until(async () => (await cell(0, 3).getAttribute('class')).includes('selected'), 'the empty cell to be selected', 3000);
       await choose(`look:${lookId}`, 'Show where used');
-      await said(`Used by ${name} and ${name}`);
+      await said(`Used by ${name} (2)`);
       await until(async () => (await cell(0, 0).getAttribute('class')).includes('selected'), 'the first cell to be selected', 3000);
       await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
     });
@@ -1250,6 +1257,21 @@ try {
       await said('Not used.');
       await win.getByLabel('Project name', { exact: true }).waitFor();
       await lookBar.getByRole('button', { name: 'Done', exact: true }).click();
+    });
+
+    await run('Delete: a look open in Create stays, its edit stays open, and the status line says to close it; after Done it can go', async () => {
+      await keys('ControlOrMeta+1');
+      await win.getByLabel('Project name', { exact: true }).waitFor();
+      await tile(`look:${copyId}`).dblclick();
+      await lookBar.waitFor();
+      await choose(`look:${copyId}`, 'Delete');
+      await said('Close the look in Create first.');
+      assert.ok((await show()).sources.some(x => x.id === copyId), 'the open look was deleted');
+      assert.equal(await lookBar.count(), 1, 'the edit closed');
+      await lookBar.getByRole('button', { name: 'Done', exact: true }).click();
+      await choose(`look:${copyId}`, 'Delete');
+      await until(async () => !(await show()).sources.some(x => x.id === copyId), 'the closed look to go');
+      await said('Deleted Night glass two. Undo brings it back.');
     });
 
     await run('Show where used in Map selects the shapes that play the look', async () => {

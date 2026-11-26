@@ -8,6 +8,7 @@ import { createPerformanceSet } from '../src/perform/set';
 import { PRESETS } from '../src/core/project';
 import { deleteRefusal, sharedBeyond, usedByText, whereUsed, type Use } from '../src/looks/looks';
 import { onReveal, requestReveal } from '../src/looks/reveal';
+import { openLookRefusal, openLook, setOpenLook } from '../src/looks/open-look';
 
 const look = (seed = 1) => presetComposition(PRESETS[0].id, seed)!;
 const edit = (show: ShowDocument, action: EditAction): ShowDocument => { const r = applyEdit(show, action); assert.ok(r.ok, r.ok ? '' : `refused: ${r.reason}`); return r.show; };
@@ -29,6 +30,8 @@ test('Show where used names up to four uses, then how many more; nothing is "Not
   assert.equal(usedByText(uses('A', 'B')), 'Used by A and B');
   assert.equal(usedByText(uses('A', 'B', 'C', 'D')), 'Used by A, B, C and D');
   assert.equal(usedByText(uses('A', 'B', 'C', 'D', 'E', 'F')), 'Used by A, B, C, D and 2 more');
+  assert.equal(usedByText(uses('Hot Mandala', 'Hot Mandala')), 'Used by Hot Mandala (2)');
+  assert.equal(usedByText(uses('Shape 1', 'Hot Mandala', 'Hot Mandala')), 'Used by Shape 1 and Hot Mandala (2)');
 });
 
 test('Delete refused on a used look names the first two uses, then how many more', () => {
@@ -36,6 +39,7 @@ test('Delete refused on a used look names the first two uses, then how many more
   assert.equal(deleteRefusal(uses('A', 'B')), 'Used by A and B. Clear those first.');
   assert.equal(deleteRefusal(uses('A', 'B', 'C')), 'Used by A, B and 1 more. Clear those first.');
   assert.equal(deleteRefusal(uses('A', 'B', 'C', 'D', 'E')), 'Used by A, B and 3 more. Clear those first.');
+  assert.equal(deleteRefusal(uses('A', 'A', 'B', 'C')), 'Used by A (2), B and 1 more. Clear those first.');
 });
 
 test('a clip\'s look is shared when another placed clip or any shape plays it, never by the clip alone', () => {
@@ -87,4 +91,15 @@ test('a reveal reaches every screen listening, until it stops', () => {
   stop();
   requestReveal(uses('B'));
   assert.deepEqual(heard.map(h => h.map(u => u.name)), [['A']]);
+});
+
+test('Delete leaves the look open in Create alone, draft or not, and says so; other looks may go', () => {
+  assert.equal(openLookRefusal('s1', 's1'), 'Close the look in Create first.');
+  assert.equal(openLookRefusal('s2', 's1'), null);
+  assert.equal(openLookRefusal('s1', null), null);
+  setOpenLook('s1');
+  assert.equal(openLook(), 's1');
+  assert.equal(openLookRefusal('s1'), 'Close the look in Create first.');
+  setOpenLook(null);
+  assert.equal(openLookRefusal('s1'), null);
 });

@@ -44,6 +44,13 @@
   .lib-name, .lib-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lib-name { font-size: 12px; color: var(--ff-text); }
   .lib-note { margin-top: -4px; font-size: 11px; color: var(--ff-faint); }
+  /* The tile menu: the shell's own look over the shared menu component (Map's menus keep theirs). */
+  .map-menu.lib-menu { min-width: 160px; padding: 4px; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-raised); box-shadow: none; font: 12px/1.3 var(--ff-font); }
+  .map-menu.lib-menu > button { height: 24px; min-height: 24px; padding: 0 8px; border-radius: 4px; color: var(--ff-text); font-size: 12px; }
+  .map-menu.lib-menu > button:hover:not(:disabled), .map-menu.lib-menu > button:focus-visible { background: var(--ff-hover); outline: none; }
+  .map-menu.lib-menu > button:disabled { color: var(--ff-faint); }
+  .map-menu.lib-menu > button.danger:not(:disabled) { color: var(--ff-live); }
+  .map-menu.lib-menu hr { margin: 4px 0; border-top-color: var(--ff-line); }
   /* Rename in place: the name's own line becomes the field, its text where the name was. */
   .lib-item.renaming { cursor: default; }
   .lib .lib-rename { box-sizing: border-box; width: calc(100% + 8px); height: 16px; margin: 0 -4px; padding: 0 3px; border: 1px solid var(--ff-muted); border-radius: 2px; background: var(--ff-bg); font-size: 12px; line-height: 14px; }
