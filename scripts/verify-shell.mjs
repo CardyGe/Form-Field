@@ -686,4 +686,27 @@ try {
   if (consoleErrors.length) console.log(`note: ${consoleErrors.length} console error(s), first: ${consoleErrors[0].slice(0, 200)}`);
   await app.close().catch(() => {});
 }
+
+// The show is the app's, not Map's: after a restart its looks can be read on Create without Map ever being opened.
+// The same profile is started again, with a show saved as Map's autosave: one shape playing one look.
+{
+  const v9 = JSON.parse(await fs.readFile(path.join(root, 'tests/fixtures/formats/show-v9.formshow'), 'utf8')), look = v9.sources[0];
+  const show = { ...v9, shapes: [{ ...v9.shapes[0], sourceId: look.id, groupId: null }], sources: [look], groups: [], videos: [], scenes: [], sceneId: null, links: [], triggers: [], performance: { ...v9.performance, scenes: [], clips: [] } };
+  await fs.writeFile(path.join(profile, 'map-autosave.formshow'), JSON.stringify(show));
+  const again = await electron.launch({ args: [root, `--user-data-dir=${profile}`, '--mute-audio'], env });
+  try {
+    const win = await again.firstWindow();
+    win.setDefaultTimeout(15000);
+    const restartErrors = [];
+    win.on('pageerror', e => restartErrors.push(String(e)));
+    await win.getByLabel('Project name', { exact: true }).waitFor();
+    await win.waitForFunction(() => window.__studioTest?.showLooks?.() === 1, null, { timeout: 15000 }).catch(() => {});
+    assert.equal(await win.evaluate(() => window.__studioTest.showLooks()), 1, 'the saved show\'s look cannot be read from Create');
+    assert.equal(await win.getByRole('region', { name: 'Map', exact: true }).count(), 0, 'Map was opened');
+    assert.equal(await win.locator('header.top-bar').getByRole('button', { name: 'Create', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(restartErrors, [], 'page errors after the restart');
+    checks.push('after a restart, the saved show\'s looks can be read on Create without opening Map');
+    console.log('PASS after a restart, the saved show\'s looks can be read on Create without opening Map');
+  } finally { await again.close().catch(() => {}); }
+}
 console.log(`\n${checks.length} checks passed. Screenshots: ${path.relative(root, out)}`);
