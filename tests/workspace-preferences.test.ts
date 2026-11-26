@@ -37,13 +37,13 @@ test('Create remembers its own chip, Instruments with nothing saved; its two chi
   assert.equal(preferencesFrom({ libraryChip: 'layer-presets', libraryChipCreate: 'show' }, 1440).libraryChip, 'all');
 });
 
-test('a chip of the looks chosen anywhere is the chip everywhere; a chip of Create\'s is Create\'s, and All elsewhere', () => {
+test('a chip of the looks chosen anywhere is the chip everywhere; a chip of Create\'s is Create\'s alone', () => {
   const start = preferencesFrom(null, 1440);
   const show = chooseChip(start, 'show', false);
   assert.deepEqual([show.libraryChip, show.libraryChipCreate], ['show', 'show']);
   const presets = chooseChip(start, 'presets', true);
   assert.deepEqual([presets.libraryChip, presets.libraryChipCreate], ['presets', 'presets']);
   const instruments = chooseChip(show, 'instruments', true);
-  assert.deepEqual([instruments.libraryChip, instruments.libraryChipCreate], ['all', 'instruments']);
+  assert.deepEqual([instruments.libraryChip, instruments.libraryChipCreate], ['show', 'instruments']);
   assert.equal(chooseChip(show, 'layer-presets', false), show, 'Create\'s chips are not chosen elsewhere');
 });

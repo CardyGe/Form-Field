@@ -28,11 +28,11 @@ export function preferencesFrom(stored: unknown, windowWidth: number): Preferenc
 }
 /**
  * One chip is remembered, as before: a chip of the looks chosen anywhere is the chip on every workspace, Create included.
- * Create's own two chips are remembered for Create, and the other workspaces show All meanwhile.
+ * Create's own two chips are remembered for Create alone and leave the chip of the other workspaces as it was.
  */
 export function chooseChip(value: Preferences, chip: PanelChip, inCreate: boolean): Preferences {
   if (isLookChip(chip)) return { ...value, libraryChip: chip, libraryChipCreate: chip };
-  return inCreate ? { ...value, libraryChip: 'all', libraryChipCreate: chip } : value;
+  return inCreate ? { ...value, libraryChipCreate: chip } : value;
 }
 function readPreferences(): Preferences {
   try { return preferencesFrom(JSON.parse(localStorage.getItem(KEY) ?? 'null'), window.innerWidth); } catch { return defaults; }
