@@ -5,7 +5,9 @@ import { REHEARSAL, REHEARSAL_PAUSED } from '../react/audio';
 import { reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
 import { KIND_LABELS } from '../core/library';
-import { LIVE_SOURCE_ID, isVideoId, type ShowDocument } from '../map/show';
+import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
+import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
+import { useFlashGuardStatus } from './shell/StatusLine';
 import { presetComposition, type EditAction } from '../map/editor';
 import { checkSet } from '../perform/check-set';
 import { importMapScenes } from '../perform/import-scenes';
@@ -58,6 +60,11 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const perform = usePerform();
   const { view, service } = perform;
   const set = map.show.performance;
+  // The status line's flash guard, for the show's Meridian layers (and a Live playing Meridian): off whenever Map's footer would warn.
+  const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
+  const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
+  const guardWarning = mapGuardStatus(guardPolicy, liveMeridian, { limiting: false, failed: !!map.wallState?.flashGuard?.failed }, map.wallState?.live?.limiter ?? null).warning;
+  useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
   const [looksOpen, setLooksOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<{ row: number; zone: number } | null>(null);

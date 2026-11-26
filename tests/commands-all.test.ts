@@ -138,7 +138,7 @@ test('the menu is built from the list: File, Edit, View, Output, Tempo, first ke
   const model = menuModel(r.all());
   assert.deepEqual(model.map(g => g.label), ['File', 'Edit', 'View', 'Output', 'Tempo']);
   const file = model[0].items;
-  assert.deepEqual(file.find(i => i.id === 'file.saveAs'), { id: 'file.saveAs', title: 'Save As', accelerator: 'Shift+CmdOrCtrl+S' });
+  assert.deepEqual(file.find(i => i.id === 'file.saveAs'), { id: 'file.saveAs', title: 'Save as', accelerator: 'Shift+CmdOrCtrl+S' });
   const view = model.find(g => g.label === 'View')!.items;
   assert.deepEqual(view.find(i => i.id === 'workspace.map'), { id: 'workspace.map', title: 'Map', accelerator: 'CmdOrCtrl+3' });
   assert.deepEqual(view.find(i => i.id === 'view.shortcuts'), { id: 'view.shortcuts', title: 'Shortcuts', accelerator: 'Shift+/' });
@@ -149,6 +149,9 @@ test('the menu is built from the list: File, Edit, View, Output, Tempo, first ke
   // One Undo, one Tap: the same title in a group is one item, whichever module is enabled runs it.
   const edit = model.find(g => g.label === 'Edit')!.items;
   assert.equal(edit.filter(i => i.title === 'Undo').length, 1);
+  // Select all is the Edit menu's native item: the menu never lists it twice, and search and the sheet still have it.
+  assert.equal(edit.some(i => i.id === 'map.selectAll'), false, 'map.selectAll is in the menu beside the native Select All');
+  assert.ok(r.all().some(c => c.id === 'map.selectAll' && !c.hidden), 'map.selectAll stays in search and the sheet');
   assert.equal(model.find(g => g.label === 'Tempo')!.items.filter(i => i.title === 'Tap').length, 1);
   const ids = model.flatMap(g => g.items.map(i => i.id));
   const hidden = new Set(r.all().filter(c => c.hidden).map(c => c.id));

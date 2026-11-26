@@ -233,7 +233,8 @@ try {
     }, { projectFile, stillFile });
     // The project came from Open, so plain Save would write back to the fixture. Save As asks for a new file.
     await canvas.focus(); await page.keyboard.press('Meta+Shift+S');
-    await page.getByText('Saved to interactive.formfield.', { exact: true }).waitFor();
+    // No toast: the top bar names the file it was saved to.
+    await page.locator('header.top-bar .project-file').filter({ hasText: /^interactive\.formfield$/ }).waitFor();
     assert.deepEqual(JSON.parse(await fs.readFile(projectFile, 'utf8')), edited);
     await page.getByTitle('Undo · ⌘Z', { exact: true }).click();
     await saved(p => p.layers[0].transform.x === 0);

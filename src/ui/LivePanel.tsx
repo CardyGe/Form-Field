@@ -2,6 +2,7 @@ import { FlashGuardButton } from './FlashGuardButton';
 import { useRef, type ComponentProps } from 'react';
 import { LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
 import { useLive } from './useLive';
+import { useFlashGuardStatus } from './shell/StatusLine';
 import { InstallationControls } from './InstallationControls';
 import { LINKS_BUDGET, IGNORE_STILL, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, NOISE_FLOOR, PAINT_CONTROLS, SENSITIVITY, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, usesPeople, type Box, type LiveSettings, type SignalKey } from '../live/settings';
 import { RELIEF_PALETTES, validateReliefPalette } from '../live/relief-palettes';
@@ -47,6 +48,8 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
   // Sound and MIDI: links live in the settings, so they are saved with them and reach the artwork window.
   const links = liveLinks(s, live.update, live.engine, live.startEngine, onError);
   const { reactFor } = links;
+  // Meridian's own flash limiter is always on in Camera; the status line says off while it cannot run.
+  useFlashGuardStatus(s.look === 'meridian' ? !live.meridian?.limiterError : null);
 
   return <section className="live-shell" role="region" aria-label="Live">
     <div className="ws-toolbar"><div className="live-actions">

@@ -15,7 +15,7 @@ function ShowDoc() {
   const status = useSyncExternalStore(onMapStatus, mapStatus);
   return <div className="tb-doc">
     <b title={status.file ?? undefined}>{status.file ?? 'Untitled show'}</b>
-    <span className={status.saveFailed ? 'save-failed' : ''} title="The show is saved as you work. Use Save As to keep a copy in a file.">{status.saveFailed ? 'Not saved' : 'Autosaved'}</span>
+    <span className={status.saveFailed ? 'save-failed' : ''} title="The show is saved as you work. Use Save as to keep a copy in a file.">{status.saveFailed ? 'Not saved' : 'Autosaved'}</span>
   </div>;
 }
 

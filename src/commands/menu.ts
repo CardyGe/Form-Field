@@ -19,7 +19,7 @@ export function accelerator(key: string): string {
 }
 
 /**
- * The application menu, from the command list. Hidden commands are left out; a command's first key is its accelerator
+ * The application menu, from the command list. Hidden commands, and those marked `menu: false`, are left out; a command's first key is its accelerator
  * when it carries a modifier (⌘K, ⇧⌘S, ? as Shift+/); bare keys (B, Space, F, Esc) show in search and the sheet only.
  * The same title in one group is one item (Undo from Studio, Map and Perform): the renderer runs whichever is enabled.
  */
@@ -28,7 +28,7 @@ export function menuModel(all: Command[]): MenuGroup[] {
   for (const label of MENU_GROUPS) {
     const items: MenuItem[] = [], seen = new Set<string>();
     for (const command of all) {
-      if (command.group !== label || command.hidden || seen.has(command.title)) continue;
+      if (command.group !== label || command.hidden || command.menu === false || seen.has(command.title)) continue;
       seen.add(command.title);
       // Only keys with a modifier: a bare key in the native menu could stand between the operator and a text field.
       const first = command.keys?.find((key, i) => i === 0 && (key.includes('Mod+') || key === '?'));

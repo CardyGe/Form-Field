@@ -53,6 +53,8 @@ import { outputCommands, type OutputKeyApi } from '../commands/output-commands';
 import { workspaceCommands, type WorkspaceApi } from '../commands/view-commands';
 import { CommandViews } from './shell/CommandViews';
 import { TopBar } from './shell/TopBar';
+import { StatusLine, useFlashGuardStatus } from './shell/StatusLine';
+import { statusStore } from './shell/status-store';
 import type { Workspace } from '../commands/registry';
 import { liveOutputControl } from './useLive';
 
@@ -234,6 +236,8 @@ export default function App() {
   const hasEmber = project.layers.some(l => l.visible && l.kind === 'scope' && l.params.scopeMode === 1);
   const hasMeridian = project.layers.some(listensToMusic);
   const flashGuardOff = project.layers.some(l => l.visible && l.kind === 'meridian' && (l.params.safetyFlashGuard ?? 1) < .5);
+  // The status line's flash guard while Create shows; Camera, Map and Perform set their own.
+  useFlashGuardStatus(mode !== 'studio' ? undefined : project.layers.some(l => l.visible && l.kind === 'meridian') ? !flashGuardOff : null);
   useEffect(() => {
     if (!emberSound || mode !== 'studio' || !(hasEmber || hasMeridian)) return;
     let shown = 0;
@@ -307,7 +311,7 @@ export default function App() {
   const fileName = filePath.split('/').pop() ?? '';
   const save = async (saveAs = false) => { try {
     const snapshot = validateProject(projectRef.current);
-    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs); if (!result.canceled) { setFilePath(result.path ?? ''); notify(result.path ? `Saved to ${result.path.split('/').pop()}.` : 'Project saved.'); } }
+    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs); if (!result.canceled) { setFilePath(result.path ?? ''); if (!result.path) notify('Project saved.'); } }
     else { download(new TextEncoder().encode(JSON.stringify(projectRef.current, null, 2)), `${projectRef.current.name}.formfield`, 'application/json'); notify('Project downloaded.'); }
   } catch (e) { reportError(String(e)); } };
   // Recorded like any edit, so Undo brings the previous composition back.
@@ -365,7 +369,8 @@ export default function App() {
   outputApi.blackout = () => {
     const map = toggleMapBlackout(), live = liveOutputControl.toggleBlackout?.() ?? false;
     const which = map && live ? 'both' : map ? 'map' : live ? 'live' : 'none';
-    if (which === 'none') notify('No projector open');
+    // Said in the status line until an output opens: the top bar already reads "No projector".
+    if (which === 'none') statusStore.warn('projector', 'No projector open');
     return which;
   };
   // Studio's keys run through the command list. One object, refreshed every render, so the commands always reach the latest state.
@@ -554,7 +559,6 @@ export default function App() {
         setProgress({ jobId: job.id, status: 'encoding', rendered: job.totalFrames, total: job.totalFrames, message: 'Encoding high-precision frames…' });
         const result = await bridge.finishExport(job.id);
         setProgress({ jobId: job.id, status: result.status, rendered: job.totalFrames, total: job.totalFrames, outputPath: result.outputPath, seam: result.seam, edges: result.edges, message: 'Export verified and ready.' });
-        notify((result.seam?.status === 'seam' ? 'Export complete, but the loop has a visible seam.' : 'Export complete.') + (result.edges?.status === 'seam' ? ' The tile edges show a seam.' : ''));
       }
     } catch (e) {
       if (!cancel.current) {
@@ -663,7 +667,9 @@ export default function App() {
     {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={editShapeInStudio} />}
     {mode === 'perform' && <PerformPanel onError={reportError} onEditClip={(sourceId, name) => editShapeInStudio(sourceId, '', { name })} onCopyClip={copy => editShapeInStudio(copy.sourceId, '', { name: copy.clip.name, copy })} draftName={shapeEdit?.draft ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} />}
 
-    <footer className="app-footer" inert={mode !== 'studio'}><span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span><span className="footer-status"><span className={status && (!status.ffmpeg || !status.ffprobe) ? 'engine-unavailable' : ''}>{status?.ffmpeg && status.ffprobe ? 'Export engine ready' : status ? 'Export engine unavailable' : 'Movies and sequences require the desktop app'}</span><span className="build-label" title={`Commit ${__FORM_FIELD_BUILD__.commit}${__FORM_FIELD_BUILD__.modified ? ' with uncommitted changes' : ''} · built ${new Date(__FORM_FIELD_BUILD__.date).toLocaleString()}`}>v{__FORM_FIELD_BUILD__.version} · build {__FORM_FIELD_BUILD__.build}{__FORM_FIELD_BUILD__.modified ? '+' : ''}</span></span></footer>
+    <StatusLine mode={mode}
+      idle={mode === 'studio' && <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span>}
+      extra={mode === 'studio' && <><span className={status && (!status.ffmpeg || !status.ffprobe) ? 'sl-warn' : ''}>{status?.ffmpeg && status.ffprobe ? 'Export engine ready' : status ? 'Export engine unavailable' : 'Movies and sequences require the desktop app'}</span><span className="sl-build" title={`Commit ${__FORM_FIELD_BUILD__.commit}${__FORM_FIELD_BUILD__.modified ? ' with uncommitted changes' : ''} · built ${new Date(__FORM_FIELD_BUILD__.date).toLocaleString()}`}>v{__FORM_FIELD_BUILD__.version} · build {__FORM_FIELD_BUILD__.build}{__FORM_FIELD_BUILD__.modified ? '+' : ''}</span></>} />
     {!exportOpen && <Notices message={message} error={error} onDismiss={() => setError('')} />}
 
     {exportOpen && <ExportDialog busy={exporting} onClose={() => setExportOpen(false)}><section className="export-modal"><Notices message={message} error={error} onDismiss={() => setError('')} /><div className="modal-title"><div><h2 id="export-heading">Export</h2></div><button className="icon-button" disabled={exporting} onClick={() => setExportOpen(false)} aria-label="Close export"><Icon name="close" /></button></div>

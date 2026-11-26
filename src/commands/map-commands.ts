@@ -41,7 +41,8 @@ export function mapCommands(api: MapKeyApi): Command[] {
     cmd('map.undo', 'Undo', 'Edit', ['Mod+Z'], 'undo', { repeat: true }),
     cmd('map.redo', 'Redo', 'Edit', ['Shift+Mod+Z'], 'redo', { repeat: true }),
     cmd('map.duplicate', 'Duplicate', 'Edit', ['Mod+D'], 'duplicate'),
-    cmd('map.selectAll', 'Select all', 'Edit', ['Mod+A'], 'select-all'),
+    // The Edit menu's own Select All (a native role) stands for it there, so the menu never lists it twice.
+    cmd('map.selectAll', 'Select all', 'Edit', ['Mod+A'], 'select-all', { menu: false }),
     cmd('map.group', 'Group', 'Map', ['Mod+G'], 'group'),
     cmd('map.ungroup', 'Ungroup', 'Map', ['Shift+Mod+G'], 'ungroup'),
     cmd('map.deselect', 'Deselect', 'Map', withShift('Escape'), 'deselect'),

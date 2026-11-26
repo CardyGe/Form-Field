@@ -13,6 +13,7 @@ export interface Command {
   repeat?: boolean;                 // runs on auto-repeat too (holding ⌘Z keeps undoing)
   aliases?: string[];
   hidden?: boolean;                 // a held key only (Perform strips, Meridian moves): the sheet lists it, search and the menu skip it
+  menu?: false;                     // left out of the application menu only, where a native item already does it (⌘A); search and the sheet keep it
   run: (c: Context, down: boolean, e?: KeyboardEvent) => void | boolean; // false = not handled, let the key through
 }
 

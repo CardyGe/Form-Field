@@ -81,8 +81,19 @@
   .studio-toolbar .shape-edit-bar { flex: 0 1 auto; min-width: 0; }
   .studio-toolbar .header-actions { margin-left: auto; }
 
-  /* Camera, Map and Perform draw over Create, below the top bar. */
-  .live-shell { top: 48px; }
+  /* ---- the status line: one for every workspace, 26 px, at the foot of the window ---- */
+  .status-line { height: 26px; min-height: 26px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 12px; overflow: hidden; border-top: 1px solid var(--ff-line); background: var(--ff-panel); color: var(--ff-faint); font: 11px/1 var(--ff-font); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .status-line > span { flex-shrink: 0; }
+  .status-line .sl-help { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ff-muted); }
+  .status-line .sl-warnings { display: flex; gap: 16px; }
+  .status-line .sl-warn, .status-line .sl-guard.off { color: var(--ff-warn); }
+  .status-line .sl-guard { color: var(--ff-muted); }
+  .status-line .workspace-shortcuts { display: flex; align-items: center; gap: 4px; color: var(--ff-faint); }
+  .status-line .workspace-shortcuts kbd { margin-left: 8px; color: var(--ff-muted); font: inherit; }
+  .status-line .workspace-shortcuts kbd:first-child { margin-left: 0; }
+
+  /* Camera, Map and Perform draw over Create, between the top bar and the status line. */
+  .live-shell { top: 48px; bottom: 26px; }
   /* Create's focus mode gives the whole window to the picture. */
-  .focus-preview[data-workspace="studio"] > .top-bar, .focus-preview .studio-toolbar { display: none; }
+  .focus-preview[data-workspace="studio"] > .top-bar, .focus-preview .studio-toolbar, .focus-preview[data-workspace="studio"] > .status-line { display: none; }
 }

@@ -44,6 +44,8 @@ const waitFor = async (test, what, ms = 10000) => {
 const pressed = locator => locator.getAttribute('aria-pressed');
 // One top bar for every workspace. Its tabs name Studio "Create" and Live "Camera".
 const topBar = () => page.locator('header.top-bar');
+// One status line at the foot of every workspace.
+const statusLine = () => page.locator('footer.status-line');
 const TAB = { Studio: 'Create', Live: 'Camera' };
 const go = async name => { await topBar().getByRole('button', { name: TAB[name] ?? name, exact: true }).click(); };
 const regionOf = { Create: null, Camera: 'Live', Map: 'Map', Perform: 'Perform' };
@@ -93,6 +95,40 @@ try {
     await go('Studio'); await shown('Create');
   });
 
+  await check('each workspace shows one status line, 26 px high at the foot of the window, and the workspace ends above it', async () => {
+    const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    for (const tab of ['Create', 'Camera', 'Map', 'Perform']) {
+      await topBar().getByRole('button', { name: tab, exact: true }).click();
+      await shown(tab);
+      assert.equal(await statusLine().count(), 1, `${tab} shows one status line`);
+      const line = await statusLine().boundingBox();
+      assert.ok(line && Math.round(line.height) === 26, `${tab}: the status line is ${line?.height} px high`);
+      assert.ok(Math.abs(line.y + line.height - viewport.height) <= 1 && line.x <= 0 && line.width >= viewport.width - 1, `${tab}: the status line is not across the foot of the window: ${JSON.stringify(line)}`);
+      assert.equal(await statusLine().evaluate(el => getComputedStyle(el).fontSize), '11px');
+      // What the workspace shows ends above the line: nothing is drawn under it.
+      const content = regionOf[tab] ? page.getByRole('region', { name: regionOf[tab], exact: true }) : page.locator('main.workspace');
+      const box = await content.boundingBox();
+      assert.ok(box.y + box.height <= line.y + 1, `${tab} runs under the status line: ${JSON.stringify({ box, line })}`);
+      // The element at the line's middle is the line itself, not a workspace drawn over it.
+      assert.equal(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('footer.status-line'), { x: line.x + line.width - 4, y: line.y + line.height / 2 }), true, `${tab}: something covers the status line`);
+      await statusLine().screenshot({ path: path.join(out, `status-${tab.toLowerCase()}.png`) });
+    }
+    await go('Studio'); await shown('Create');
+    // Create has no Meridian yet: the line leaves the flash guard out.
+    assert.equal(await statusLine().getByText(/^Flash guard/).count(), 0, 'a flash guard is shown with no Meridian');
+  });
+
+  await check('hovering a top-bar control shows its help in the status line, and it clears when the pointer leaves', async () => {
+    const help = statusLine().locator('.sl-help');
+    await topBar().getByRole('button', { name: 'Blackout', exact: true }).hover();
+    await waitFor(async () => (await help.textContent()) === 'Black out the projector · B', 'Blackout\'s help in the status line', 3000)
+      .catch(async e => { throw new Error(`${e.message}: reads "${await help.textContent()}"`); });
+    await topBar().getByRole('button', { name: 'Tap', exact: true }).hover();
+    await waitFor(async () => (await help.textContent()) === 'Tap on the beat', 'Tap\'s help in the status line', 3000);
+    await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+    await waitFor(async () => !/Tap on the beat/.test(await help.textContent()), 'the help to clear', 3000);
+  });
+
   await check('⌘1–⌘4 switch workspaces, and the top bar follows', async () => {
     for (const [key, tab] of [['2', 'Camera'], ['3', 'Map'], ['4', 'Perform'], ['1', 'Create']]) {
       await page.evaluate(() => document.activeElement?.blur());
@@ -119,11 +155,15 @@ try {
     await page.evaluate(() => window.__studioTest.react.testBeat(false));
   });
 
-  await check('top bar: Blackout with no projector open says so in the status area, not as an alert', async () => {
+  await check('top bar: Blackout with no projector open says so in the status line, not as a toast or an alert', async () => {
     assert.equal(await topBar().getByText('No projector', { exact: true }).count(), 1);
     await topBar().getByRole('button', { name: 'Blackout', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'No projector open' }).waitFor({ timeout: 5000 });
+    await statusLine().getByRole('status').filter({ hasText: 'No projector open' }).waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('.toast').filter({ hasText: 'No projector open' }).count(), 0, 'Blackout with no projector raised a toast');
     assert.equal(await page.getByRole('alert').count(), 0, 'Blackout with no projector raised an alert');
+    // It stays: there is no timer.
+    await sleep(5000);
+    assert.equal(await statusLine().getByText('No projector open', { exact: true }).count(), 1, 'the warning went by itself');
   });
 
   await check('top bar: four taps 400 ms apart read 150 BPM, and a typed tempo replaces it', async () => {
@@ -219,6 +259,8 @@ try {
     await waitFor(async () => (await pressed(next)) === 'true', 'Next to read as pressed');
     assert.equal(await pressed(hold), 'false', 'only the matching move is pressed');
     await snapshot('studio-meridian-move');
+    // A composition with Meridian: the status line shows its flash guard.
+    await statusLine().getByText('Flash guard on', { exact: true }).waitFor({ timeout: 3000 });
     await page.keyboard.up('n');
     await waitFor(async () => (await pressed(next)) === 'false', 'Next to be released');
   });
@@ -246,6 +288,9 @@ try {
     await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
     const open = page.getByRole('button', { name: 'Open output', exact: true });
     await waitFor(async () => (await open.count()) === 1 && await open.isEnabled(), 'Map Open output to be enabled');
+    // Blackout with the wall closed says so in the status line, until the wall opens.
+    await topBar().getByRole('button', { name: 'Blackout', exact: true }).click();
+    await statusLine().getByText('No projector open', { exact: true }).waitFor({ timeout: 5000 });
     mapWall = await outputWindow(open);
     await mapWall.waitForURL(/#map-output/);
     await page.getByRole('button', { name: 'Close output', exact: true }).waitFor();
@@ -256,6 +301,9 @@ try {
     await sleep(800);
     assert.equal(mapWall.isClosed(), false, 'Escape closed the projector window');
     assert.equal(await page.getByRole('button', { name: 'Close output', exact: true }).count(), 1);
+    // An open output clears "No projector open", and the line shows the projector.
+    await waitFor(async () => (await statusLine().getByText('No projector open', { exact: true }).count()) === 0, 'the warning to clear once the Map output opened', 5000);
+    await statusLine().locator('.sl-projector').filter({ hasText: /^Projector (\d+ fps|open)/ }).waitFor({ timeout: 5000 });
   });
 
   await check('Map: B on the projector window toggles its Blackout', async () => {
@@ -274,7 +322,8 @@ try {
     await go('Studio');
     await page.getByLabel('Project name', { exact: true }).waitFor();
     await bodyFocus(); await page.keyboard.press('b');
-    await page.getByText('No projector open', { exact: true }).waitFor({ timeout: 5000 });
+    await statusLine().getByText('No projector open', { exact: true }).waitFor({ timeout: 5000 });
+    assert.equal(await statusLine().locator('.sl-projector').count(), 0, 'the line still shows a projector');
     await go('Map');
     await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
     assert.equal(await pressed(blackoutButton()), 'false');

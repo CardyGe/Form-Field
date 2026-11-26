@@ -67,7 +67,7 @@ export function performCommands(api: PerformKeyApi): Command[] {
     control('perform.bankBack', 'Bank back', '[', { kind: 'bankBack', down: true }),
     control('perform.bankNext', 'Bank next', ']', { kind: 'bankNext', down: true }),
     control('perform.solo', 'Solo', 'Shift', { kind: 'solo', down: true }),
-    control('perform.sendAll', 'Send All', '\\', { kind: 'sendAllStart' }),
+    control('perform.sendAll', 'Send all', '\\', { kind: 'sendAllStart' }),
     action('perform.tap', 'Tap', 'Space', () => api.tap()),
     action('perform.follow', 'Follow', 'F', () => api.follow()),
     edit('perform.undo', 'Undo', 'Mod+Z', () => api.undo()),
