@@ -148,10 +148,15 @@ try {
     assert.ok(Math.abs(tapped - 150) <= 8, `four taps 400 ms apart read ${tapped} BPM`);
     // The beat lights are drawn from the engine: one of the four is lit.
     await waitFor(async () => (await topBar().locator('.tb-beats i.on').count()) === 1, 'a beat light');
+    // Typing a tempo changes the tempo only, as the sound strips' BPM field does: the saved tempo source stays as it was.
+    const source = () => page.evaluate(() => JSON.parse(localStorage.getItem('reactivity') ?? '{}').tempo);
+    const sourceBefore = await source();
+    assert.equal(sourceBefore, 'tap', 'Tap saves Tap as the tempo source');
     await bpm.click();
     const typed = topBar().getByLabel('Type a tempo', { exact: true });
     await typed.fill('120'); await typed.press('Enter');
     await waitFor(async () => (await read()) === 120, 'the typed tempo to show');
+    assert.equal(await source(), sourceBefore, 'typing a tempo changed the saved tempo source');
     assert.equal(await bpm.isVisible(), true);
   });
 

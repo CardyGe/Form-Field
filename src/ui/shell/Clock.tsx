@@ -61,11 +61,12 @@ export function Clock() {
   const tap = () => { const service = performService(); if (service.running) service.action({ type: 'tap' }); else reactivity().tap(); };
   const resync = () => { const service = performService(); if (service.running) service.action({ type: 'downbeat' }); else reactivity().setBarStart(); };
   const cancelled = useRef(false);
+  // As the sound strips' BPM field: only the tempo changes, never the saved tempo source.
   const commit = (value: string) => {
     setEditing(false);
     if (cancelled.current) { cancelled.current = false; return; }
     const typed = Number(value);
-    if (value.trim() && Number.isFinite(typed)) reactivity().setPrefs({ tempo: 'fixed', bpm: Math.min(BPM_RANGE.max, Math.max(BPM_RANGE.min, typed)) });
+    if (value.trim() && Number.isFinite(typed)) reactivity().setPrefs({ bpm: Math.min(BPM_RANGE.max, Math.max(BPM_RANGE.min, typed)) });
   };
 
   return <div className="tb-clock" role="group" aria-label="Clock">

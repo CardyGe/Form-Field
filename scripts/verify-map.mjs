@@ -1505,7 +1505,7 @@ try {
     const freeze = studio.getByRole('button', { name: 'Freeze', exact: true }), blackout = studio.getByRole('region', { name: 'Map' }).getByRole('button', { name: 'Blackout', exact: true });
     await freeze.click(); await sleep(300);
     const counting = captureFlashes(5000);
-    await studio.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Blackout'); let n = 0; window.__hammer = setInterval(() => { if (n++ < 40) b.click(); else clearInterval(window.__hammer); }, 100); });
+    await studio.evaluate(() => { const b = [...document.querySelectorAll('section[aria-label="Map"] button')].find(x => x.textContent.trim() === 'Blackout'); let n = 0; window.__hammer = setInterval(() => { if (n++ < 40) b.click(); else clearInterval(window.__hammer); }, 100); });
     const seen = await counting;
     await studio.evaluate(() => clearInterval(window.__hammer));
     meridianReport.frozenBlackout = seen;
@@ -1532,7 +1532,7 @@ try {
     await react('midi', [0xb0, 21, 127]); await sleep(1600);
     await freeze.click(); await sleep(300);
     const counting = captureFlashes(5000);
-    await studio.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Blackout'); let n = 0; window.__hammer = setInterval(() => { if (n++ < 40) b.click(); else clearInterval(window.__hammer); }, 100); });
+    await studio.evaluate(() => { const b = [...document.querySelectorAll('section[aria-label="Map"] button')].find(x => x.textContent.trim() === 'Blackout'); let n = 0; window.__hammer = setInterval(() => { if (n++ < 40) b.click(); else clearInterval(window.__hammer); }, 100); });
     const seen = await counting;
     await studio.evaluate(() => clearInterval(window.__hammer));
     meridianReport.frozenBlackoutAfterReset = seen;
