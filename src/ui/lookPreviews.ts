@@ -1,23 +1,26 @@
 /**
- * Previews of Library presets for Map's look browser, made with one StudioRenderer: a still of each preset, made the
- * first time it is asked for and kept while the app is open, and a moving preview of one preset at a time (on hover).
+ * Previews of looks (Library presets and the show's own compositions), made with one StudioRenderer: a still of each,
+ * made the first time it is asked for and kept while the app is open (the newest 96), and a moving preview of one
+ * look at a time (on hover).
  * The renderer, and its graphics context, is given back when the browser closes.
  */
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { presetComposition } from '../map/editor';
 import { advancePhase } from '../map/playout';
 import type { Project } from '../shared/types';
+import { remember } from '../looks/preview-keys';
 
 const SIZE = { width: 192, height: 108 };
 const stills = new Map<string, string>();
 const PREVIEW_SEED = 4242;
+const STILL_LIMIT = 96;
 
 export class LookPreviews {
   private canvas = document.createElement('canvas');
   private renderer: StudioRenderer | null = null;
-  private queue: { id: string; done: (url: string | null) => void }[] = [];
+  private queue: { key: string; project: Project; done: (url: string | null) => void }[] = [];
   private busy = false;
-  private moving: { id: string; target: HTMLCanvasElement; project: Project | null; phase: number; last: number } | null = null;
+  private moving: { key: string; target: HTMLCanvasElement; project: Project | null; phase: number; last: number } | null = null;
   private raf = 0;
   private disposed = false;
 
@@ -28,11 +31,19 @@ export class LookPreviews {
 
   /** A still of the preset, as an image URL; from memory when it has been made before. */
   still(id: string): Promise<string | null> {
-    const held = stills.get(id);
+    const key = `preset:${id}`, held = stills.get(key);
     if (held) return Promise.resolve(held);
-    return new Promise(done => { this.queue.push({ id, done }); void this.next(); });
+    const project = presetComposition(id, PREVIEW_SEED);
+    return project ? this.stillOf(key, project) : Promise.resolve(null);
   }
-  static known(id: string): string | undefined { return stills.get(id); }
+  static known(id: string): string | undefined { return stills.get(`preset:${id}`); }
+
+  /** A still of any composition, as an image URL, kept under `key`; from memory when it has been made before. */
+  stillOf(key: string, project: Project): Promise<string | null> {
+    const held = stills.get(key);
+    if (held) return Promise.resolve(held);
+    return new Promise(done => { this.queue.push({ key, project, done }); void this.next(); });
+  }
 
   private async next(): Promise<void> {
     if (this.busy || this.moving) return;
@@ -40,8 +51,8 @@ export class LookPreviews {
     if (!job) return;
     this.busy = true;
     try {
-      const project = presetComposition(job.id, PREVIEW_SEED), studio = this.studio;
-      if (!project || !studio || this.disposed) { job.done(null); return; }
+      const project = job.project, studio = this.studio;
+      if (!studio || this.disposed) { job.done(null); return; }
       await studio.prepare(project);
       if (this.disposed) { job.done(null); return; }
       // A little way into the loop, where most looks have something on screen.
@@ -49,7 +60,7 @@ export class LookPreviews {
       const copy = document.createElement('canvas'); copy.width = SIZE.width; copy.height = SIZE.height;
       copy.getContext('2d')!.drawImage(this.canvas, 0, 0, SIZE.width, SIZE.height);
       const url = copy.toDataURL('image/jpeg', 0.82);
-      stills.set(job.id, url);
+      remember(stills, job.key, url, STILL_LIMIT);
       job.done(url);
     } catch { job.done(null); }
     finally { this.busy = false; if (!this.disposed) void this.next(); }
@@ -57,10 +68,16 @@ export class LookPreviews {
 
   /** Plays the preset into `target` until stop() (stills wait meanwhile). */
   play(id: string, target: HTMLCanvasElement): void {
+    const project = presetComposition(id, PREVIEW_SEED);
+    if (project) this.playProject(`preset:${id}`, project, target); else this.stop();
+  }
+
+  /** Plays any composition into `target` until stop() (stills wait meanwhile). */
+  playProject(key: string, project: Project, target: HTMLCanvasElement): void {
     this.stop();
-    const project = presetComposition(id, PREVIEW_SEED), studio = this.studio;
-    if (!project || !studio) return;
-    const moving = { id, target, project: null as Project | null, phase: Math.PI * 0.6, last: performance.now() };
+    const studio = this.studio;
+    if (!studio) return;
+    const moving = { key, target, project: null as Project | null, phase: Math.PI * 0.6, last: performance.now() };
     this.moving = moving;
     void studio.prepare(project).then(() => { if (this.moving === moving) moving.project = project; }).catch(() => {});
     const loop = (now: number) => {
