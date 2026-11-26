@@ -10,8 +10,8 @@ export const SHELL_REDRAW_MS = 1000 / 15;
 const SOURCE_WORDS: Record<SavedTempoSource, string> = { beat: 'BEAT', tap: 'TAP', midi: 'MIDI', fixed: 'FIXED' };
 
 /**
- * Starts listening to the engine once something has started it (asking must not open the microphone),
- * and calls `draw` a few times a second with it. Nothing here sets React state per frame.
+ * Calls `draw` a few times a second with the engine, once something has started it. Only reads: it never subscribes,
+ * so the top bar is never the reason the engine runs or the microphone is open. Nothing here sets React state per frame.
  */
 export function useEngineTicks(draw: (engine: ReactivityEngine | null) => void, onEngine?: (engine: ReactivityEngine) => () => void) {
   const drawRef = useRef(draw), engineRef = useRef(onEngine);
@@ -22,8 +22,7 @@ export function useEngineTicks(draw: (engine: ReactivityEngine | null) => void, 
       const started = reactivityIfStarted();
       if (started && started !== engine) {
         engine = started;
-        // Keeps the engine reading every frame, so the tempo follows the music and the meters move.
-        offs = [started.subscribe(() => {}), ...(engineRef.current ? [engineRef.current(started)] : [])];
+        offs = engineRef.current ? [engineRef.current(started)] : [];
       }
       drawRef.current(engine);
     };

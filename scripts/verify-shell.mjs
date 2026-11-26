@@ -103,6 +103,22 @@ try {
     assert.equal(await page.locator('.live-shell').count(), 0);
   });
 
+  // The top bar only reads the sound engine: leaving the screens that use sound lets the input go, as before the top bar.
+  await check('leaving Map lets the sound input go: the top bar never keeps the engine listening, and Tap opens no input', async () => {
+    const react = () => page.evaluate(() => ({ listening: window.__studioTest.react.listening(), audio: window.__studioTest.react.audio().state }));
+    await go('Map'); await shown('Map');
+    await waitFor(() => page.evaluate(() => !!window.__studioTest?.react), 'Map to start the sound engine');
+    await page.evaluate(() => window.__studioTest.react.testBeat(true));
+    await waitFor(async () => { const r = await react(); return r.listening && r.audio === 'on'; }, 'the test beat to play in Map');
+    await go('Studio'); await shown('Create');
+    await waitFor(async () => { const r = await react(); return !r.listening && r.audio === 'off'; }, 'the sound input to be let go after leaving Map', 4000);
+    // The meter rests, and the clock's own controls never open the input.
+    await topBar().getByRole('button', { name: 'Tap', exact: true }).click();
+    await sleep(1500);
+    assert.deepEqual(await react(), { listening: false, audio: 'off' }, 'the top bar opened the sound input');
+    await page.evaluate(() => window.__studioTest.react.testBeat(false));
+  });
+
   await check('top bar: Blackout with no projector open says so in the status area, not as an alert', async () => {
     assert.equal(await topBar().getByText('No projector', { exact: true }).count(), 1);
     await topBar().getByRole('button', { name: 'Blackout', exact: true }).click();
@@ -114,8 +130,20 @@ try {
     const bpm = topBar().getByRole('button', { name: 'BPM', exact: true });
     const read = async () => parseFloat(await bpm.textContent());
     const tap = topBar().getByRole('button', { name: 'Tap', exact: true });
-    for (let i = 0; i < 4; i++) { if (i) await sleep(400); await tap.click(); }
-    await waitFor(async () => Math.abs((await read()) - 150) <= 8, 'the top bar to read about 150 BPM');
+    // Clicked from inside the page on a 400 ms schedule: driven from here, each click's own latency (25 ms or more on a
+    // busy machine) adds to the gap, and 425 ms apart honestly reads 141 BPM.
+    await tap.waitFor();
+    const tappedAt = await page.evaluate(async () => {
+      const button = [...document.querySelectorAll('header.top-bar button')].find(b => b.textContent === 'Tap'), times = [];
+      const start = performance.now();
+      for (let i = 0; i < 4; i++) {
+        await new Promise(r => setTimeout(r, Math.max(0, start + i * 400 - performance.now())));
+        times.push(performance.now()); button.click();
+      }
+      return times;
+    });
+    await waitFor(async () => Math.abs((await read()) - 150) <= 8, 'the top bar to read about 150 BPM')
+      .catch(async e => { throw new Error(`${e.message}: reads ${await bpm.textContent()}; taps ${tappedAt.map((t, i) => i ? Math.round(t - tappedAt[i - 1]) : 0).join(', ')} ms apart`); });
     const tapped = await read();
     assert.ok(Math.abs(tapped - 150) <= 8, `four taps 400 ms apart read ${tapped} BPM`);
     // The beat lights are drawn from the engine: one of the four is lit.

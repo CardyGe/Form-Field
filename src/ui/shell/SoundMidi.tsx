@@ -7,6 +7,7 @@ import { useEngineTicks } from './Clock';
 const BANDS = ['audio.level', 'audio.bass', 'audio.mids', 'audio.highs'] as const;
 const BAR = 4, GAP = 2, HEIGHT = 18, WIDTH = BANDS.length * BAR + (BANDS.length - 1) * GAP;
 
+const IDLE = {};
 type MidiShown = { name: string; on: boolean; title: string };
 const NO_MIDI: MidiShown = { name: 'No MIDI', on: false, title: 'MIDI is off' };
 function midiShown(engine: ReactivityEngine): MidiShown {
@@ -23,8 +24,9 @@ export function SoundMidi() {
   const meter = useMemo(() => new MeterStore(), []);
   const [midi, setMidi] = useState<MidiShown>(NO_MIDI);
 
-  // The signals reach the store a few times a second; only the canvas listens, and it is drawn without React.
-  useEngineTicks(engine => { if (engine) meter.set(engine.signals); }, engine => {
+  // The signals reach the store a few times a second while something else has the engine running; otherwise the meter
+  // rests. Only the canvas listens, and it is drawn without React.
+  useEngineTicks(engine => meter.set(engine?.listening ? engine.signals : IDLE), engine => {
     const seen = () => setMidi(current => { const next = midiShown(engine); return next.name === current.name && next.on === current.on && next.title === current.title ? current : next; });
     seen();
     return engine.onChange(seen);
