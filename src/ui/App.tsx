@@ -50,6 +50,8 @@ import { CommandProvider, useCommands, useContextKeys, useRegistry } from '../co
 import { studioCommands, type StudioApi } from '../commands/studio-commands';
 import { meridianCommands, type MeridianKeyApi } from '../commands/meridian-commands';
 import { outputCommands, type OutputKeyApi } from '../commands/output-commands';
+import { workspaceCommands, type WorkspaceApi } from '../commands/view-commands';
+import { CommandViews } from './shell/CommandViews';
 import type { Workspace } from '../commands/registry';
 import { liveOutputControl } from './useLive';
 
@@ -81,6 +83,12 @@ function lookCaption(preset: typeof PRESETS[number]): string {
 function StudioKeys({ api, keys }: { api: StudioApi; keys: Record<string, boolean> }) {
   useContextKeys(keys);
   useCommands(studioCommands(api), [api]);
+  return null;
+}
+
+/** ⌘1–⌘4: the header's Section buttons, from the keyboard and the menu. */
+function WorkspaceKeys({ api }: { api: WorkspaceApi }) {
+  useCommands(workspaceCommands(api), [api]);
   return null;
 }
 
@@ -379,6 +387,9 @@ export default function App() {
       return false;
     },
   } satisfies StudioApi);
+  // The Section buttons and ⌘1–⌘4 take this one path.
+  const workspaceApi = useRef({} as WorkspaceApi).current;
+  workspaceApi.go = to => { if (to === 'studio') { setMode('studio'); return; } workspace.closePopovers(); setExportOpen(false); finishShapeEdit(to); };
   useEffect(() => { if (exportOpen) workspace.closePopovers(); }, [exportOpen]);
   useEffect(() => { setResolution(`${project.width}x${project.height}`); setExportRate(`${project.fps.num}/${project.fps.den}`); }, [project.width, project.height, project.fps.num, project.fps.den]);
   useEffect(() => window.studio?.onBeforeClose(async () => {
@@ -567,8 +578,8 @@ export default function App() {
   };
 
   const modeSwitch = <><div className="brand"><div className="brand-mark">f<span>f</span></div><div>Form <span>&</span> Field</div></div>
-    <div className="mode-switch" role="group" aria-label="Section"><button aria-pressed={mode === 'studio'} onClick={() => setMode('studio')}>Studio</button><button aria-pressed={mode === 'live'} disabled={exporting} title={exporting ? 'Live is available when the export has finished' : 'Live camera to projector'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('live'); }}>Live</button><button aria-pressed={mode === 'map'} disabled={exporting} title={exporting ? 'Map is available when the export has finished' : 'Map shapes onto the projector'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('map'); }}>Map</button><button aria-pressed={mode === 'perform'} disabled={exporting} title={exporting ? 'Perform is available when the export has finished' : 'Play clips and scenes live'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('perform'); }}>Perform</button></div></>;
-  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><div className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
+    <div className="mode-switch" role="group" aria-label="Section"><button aria-pressed={mode === 'studio'} title="Compose in Studio · ⌘1" onClick={() => workspaceApi.go('studio')}>Studio</button><button aria-pressed={mode === 'live'} disabled={exporting} title={exporting ? 'Live is available when the export has finished' : 'Live camera to projector · ⌘2'} onClick={() => workspaceApi.go('live')}>Live</button><button aria-pressed={mode === 'map'} disabled={exporting} title={exporting ? 'Map is available when the export has finished' : 'Map shapes onto the projector · ⌘3'} onClick={() => workspaceApi.go('map')}>Map</button><button aria-pressed={mode === 'perform'} disabled={exporting} title={exporting ? 'Perform is available when the export has finished' : 'Play clips and scenes live · ⌘4'} onClick={() => workspaceApi.go('perform')}>Perform</button></div></>;
+  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews /><div className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
     <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
     <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
     <input ref={maskInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], true); e.target.value = ''; }} />

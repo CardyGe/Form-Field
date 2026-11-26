@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { createRegistry, type Command, type Context, type Registry, type Workspace } from './registry';
+import { createRegistry, keyOf, type Command, type Context, type Registry, type Workspace } from './registry';
 import { isTypingTarget } from '../map/keys';
 
 type ContextValue = string | number | boolean | null;
@@ -25,6 +25,8 @@ export function createDispatcher(registry: Registry, base: () => BaseContext) {
       if (e.key === 'Meta') { releaseAll(); return; }
       if (held.has(e.code)) { e.preventDefault(); return; } // a held key repeating
       const c = context(e.target as Target);
+      // While the search or the shortcut sheet is open, its field has the keys: B and Space type there; ⌘K still closes it.
+      if (c.commandDialog && !keyOf(e).includes('Mod+')) return;
       const command = registry.resolve(e, c);
       if (!command) return;
       // A repeat of a key whose command does not repeat is still that command's key: keep the default away.
@@ -41,10 +43,12 @@ export function createDispatcher(registry: Registry, base: () => BaseContext) {
       command.run(context(e.target as Target), false, e);
     },
     blur: releaseAll,
+    /** The context a key aimed at `target` would see. */
+    context,
   };
 }
 
-interface Shell { registry: Registry; setKeys(id: string, keys: Record<string, ContextValue> | null): void }
+interface Shell { registry: Registry; context(target: Target): Context; setKeys(id: string, keys: Record<string, ContextValue> | null): void }
 const CommandContext = createContext<Shell | null>(null);
 
 function useShell(): Shell {
@@ -59,7 +63,8 @@ export function CommandProvider({ workspace, children }: { workspace: Workspace;
   const [shell] = useState(() => {
     const registry = createRegistry(), published = new Map<string, Record<string, ContextValue>>();
     const base = (): BaseContext => Object.assign({}, ...published.values(), { workspace: workspaceRef.current });
-    return { registry, dispatcher: createDispatcher(registry, base),
+    const dispatcher = createDispatcher(registry, base);
+    return { registry, dispatcher, context: dispatcher.context,
       setKeys: (id: string, keys: Record<string, ContextValue> | null) => { if (keys) published.set(id, keys); else published.delete(id); } };
   });
   useEffect(() => {
@@ -86,4 +91,9 @@ export function useContextKeys(keys: Record<string, ContextValue>) {
 
 export function useRegistry(): Registry {
   return useShell().registry;
+}
+
+/** The current context, as a key aimed at `target` would see it: what search and the menu check `when` against. */
+export function useCommandContext(): (target: Element | null) => Context {
+  return useShell().context;
 }

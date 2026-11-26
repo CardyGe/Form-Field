@@ -13,6 +13,7 @@ const crypto = require('node:crypto');
 const live = require('./live.cjs');
 const map = require('./map.cjs');
 const installation = require('./installation.cjs');
+const { validateMenuModel, menuTemplate } = require('./menu.cjs');
 const { ExportManager, atomicWrite, asBuffer, validateProject, resolveMediaTools } = require('./export-manager.cjs');
 
 app.setName('Form & Field');
@@ -201,11 +202,21 @@ function setupIPC() {
     await fs.access(filename);
     shell.showItemInFolder(filename);
   });
+  // The studio page sends its command list as a menu model whenever the list changes.
+  ipcMain.on('studio:menu:set', (event, model) => {
+    try { rendererTrusted(event); setMenu(validateMenuModel(model)); } catch (error) { console.error(`Menu not updated: ${error.message}`); }
+  });
   ipcMain.on('studio:close-ready', (event, token, result) => {
     try { rendererTrusted(event); } catch { return; }
     if (!closeWaiter || token !== closeWaiter.token || event.sender !== closeWaiter.sender) return;
     closeWaiter.finish(result?.ok === true ? null : new Error(typeof result?.error === 'string' ? result.error : 'The editor could not save its latest changes.'));
   });
+}
+
+/** The application menu from the command list's model; [] before the page sends one. */
+function setMenu(model) {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(model, { appName: 'Form & Field', devTools: !app.isPackaged,
+    send: id => { if (window && !window.isDestroyed()) window.webContents.send('studio:menu:command', id); } })));
 }
 
 function createWindow() {
@@ -254,12 +265,7 @@ app.whenReady().then(async () => {
     settingsFile: path.join(app.getPath('userData'), 'installation.json'), logFile: path.join(app.getPath('userData'), 'installation-faults.log') });
   mapControl = map.setupMap({ allowChecks: !app.isPackaged, videoFiles, BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, autosavePath: path.join(app.getPath('userData'), 'map-autosave.formshow'),
     preload: path.join(__dirname, 'preload.cjs'), studio: () => window, open: pageOpener('map-output'), closeLiveOutput: () => liveControl?.closeOutput() });
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Form & Field', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
-    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
-    { label: 'View', submenu: [{ role: 'togglefullscreen' }, ...(!app.isPackaged ? [{ role: 'toggleDevTools' }] : [])] },
-    { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'front' }] },
-  ]));
+  setMenu([]);
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 }).catch(error => { console.error(error); dialog.showErrorBox('Form & Field could not start', error.message); app.quit(); });

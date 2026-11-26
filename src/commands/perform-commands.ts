@@ -33,7 +33,7 @@ export function performCommands(api: PerformKeyApi): Command[] {
   const control = (id: string, title: string, key: string, held: ControlEvent): Command => {
     const releaseId = 'strip' in held ? `${held.kind}-${held.strip}` : held.kind === 'sendAllStart' ? 'sendAll' : held.kind;
     return {
-      id, title, group: 'Perform', keys: key === 'Shift' ? ['Shift'] : withShift(key), when: perform, inText: true, hold: true,
+      id, title, group: 'Perform', keys: key === 'Shift' ? ['Shift'] : withShift(key), when: perform, inText: true, hold: true, hidden: true,
       run: (_c, down, e) => {
         if (down) {
           if (!api.running() || !e) return false;

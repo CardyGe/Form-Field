@@ -16,6 +16,8 @@ const stage = (c: Context) => map(c) && (!!c.mapOnStage || c.focusTag === 'BODY'
 const withShift = (...keys: string[]) => keys.flatMap(key => [key, `Shift+${key}`]);
 const ARROWS = withShift('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown');
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `Digit${n}`);
+// Run from the search or the menu there is no key: the commands that read one (scene, nudge) are hidden there.
+const NO_KEY = { key: '', code: '', shiftKey: false, altKey: false, metaKey: false, ctrlKey: false, repeat: false } as KeyboardEvent;
 
 /** The scene a digit key picks, 1 to 9, read from the physical key so every layout (and Shift) picks the same scene. */
 export function sceneNumber(e: Pick<KeyLike, 'code'>): number | null {
@@ -25,14 +27,14 @@ export function sceneNumber(e: Pick<KeyLike, 'code'>): number | null {
 
 export function mapCommands(api: MapKeyApi): Command[] {
   const cmd = (id: string, title: string, group: Command['group'], keys: string[], shortcut: Shortcut, more: Partial<Command> = {}): Command =>
-    ({ id, title, group, keys, when: map, run: (_c, _down, e) => !!e && api.act(shortcut, e), ...more });
+    ({ id, title, group, keys, when: map, run: (_c, _down, e) => api.act(shortcut, e ?? NO_KEY), ...more });
   return [
     cmd('map.tool.select', 'Select', 'Map', withShift('V'), 'select'),
     cmd('map.tool.rectangle', 'Rectangle', 'Map', withShift('R'), 'rectangle'),
     cmd('map.tool.triangle', 'Triangle', 'Map', withShift('T'), 'triangle'),
     cmd('map.tool.ellipse', 'Ellipse', 'Map', withShift('E'), 'ellipse'),
     cmd('map.tool.pen', 'Pen', 'Map', withShift('P'), 'pen'),
-    cmd('map.scene', 'Scene', 'Map', DIGITS, 'scene'),
+    cmd('map.scene', 'Scene', 'Map', DIGITS, 'scene', { hidden: true }),
     // Space presses a focused button or opens a focused summary, so it taps only elsewhere.
     cmd('map.tap', 'Tap', 'Tempo', withShift('Space'), 'tap', { when: c => map(c) && c.focusTag !== 'BUTTON' && c.focusTag !== 'SUMMARY' }),
     // Not inText: in a text field, the field's own undo wins. Holding them keeps undoing.
@@ -47,6 +49,6 @@ export function mapCommands(api: MapKeyApi): Command[] {
     cmd('map.delete', 'Delete', 'Edit', withShift('Delete', 'Backspace'), 'delete', { when: stage, repeat: true }),
     cmd('map.nextCorner', 'Next corner', 'Map', ['Tab'], 'next-corner', { when: stage, repeat: true }),
     cmd('map.previousCorner', 'Previous corner', 'Map', ['Shift+Tab'], 'previous-corner', { when: stage, repeat: true }),
-    cmd('map.nudge', 'Nudge', 'Map', ARROWS, 'arrow', { repeat: true }),
+    cmd('map.nudge', 'Nudge', 'Map', ARROWS, 'arrow', { repeat: true, hidden: true }),
   ];
 }

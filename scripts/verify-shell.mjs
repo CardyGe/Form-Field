@@ -103,6 +103,27 @@ try {
     assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
   });
 
+  // ---- the views over the command list ----
+  await check('? opens the shortcut sheet, Esc closes it, and focus goes back to the button it was opened from', async () => {
+    await bodyFocus(); await page.keyboard.press('?');
+    const sheet = page.getByRole('dialog', { name: 'Shortcuts', exact: true });
+    await sheet.waitFor();
+    for (const group of ['File', 'Edit', 'View', 'Output']) await sheet.getByRole('region', { name: group, exact: true }).waitFor();
+    await sheet.getByText('Blackout', { exact: true }).waitFor();
+    await snapshot('shortcut-sheet');
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Toggle layer list', 'focus went back to the opener');
+  });
+
+  await check('⌘3 shows Map and ⌘1 comes back to Studio', async () => {
+    await bodyFocus(); await page.keyboard.press('ControlOrMeta+3');
+    await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
+    await page.keyboard.press('ControlOrMeta+1');
+    await page.getByLabel('Project name', { exact: true }).waitFor();
+    assert.equal(await page.locator('.live-shell').count(), 0);
+  });
+
   await check('Studio: with a Meridian layer selected, n presses the Next move while held', async () => {
     await bodyFocus(); await page.keyboard.press('l'); await library.waitFor();
     await library.getByRole('button', { name: 'Add Meridian', exact: true }).click();
@@ -333,6 +354,34 @@ try {
     await go('Perform');
     await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
     assert.equal((await view()).running, true, 'the show is still running');
+  });
+
+  await check('Search: b and Space type in its field; ⌘K, black, Enter toggles the Map projector\'s Blackout and focus goes back', async () => {
+    await go('Map'); await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
+    assert.equal(await pressed(blackoutButton()), 'false');
+    const search = page.getByRole('combobox', { name: 'Search commands', exact: true });
+    const run = async query => {
+      await page.getByLabel('Stage area', { exact: true }).focus();
+      await page.keyboard.press('ControlOrMeta+k');
+      await search.waitFor();
+      await page.keyboard.type(query);
+      await page.getByRole('option', { selected: true }).filter({ hasText: 'Blackout' }).waitFor();
+      await snapshot('command-search');
+      await page.keyboard.press('Enter');
+      await search.waitFor({ state: 'hidden' });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Stage area', 'focus went back to the opener');
+    };
+    await page.getByLabel('Stage area', { exact: true }).focus();
+    await page.keyboard.press('ControlOrMeta+k');
+    await search.waitFor();
+    await page.keyboard.type('b '); await sleep(300);
+    assert.equal(await search.inputValue(), 'b ', 'b and Space typed into the search field');
+    assert.equal(await pressed(blackoutButton()), 'false', 'b in the search field toggled Blackout');
+    await page.keyboard.press('Escape'); await search.waitFor({ state: 'hidden' });
+    await run('black');
+    await waitFor(async () => (await pressed(blackoutButton())) === 'true', 'Blackout to be on from the search');
+    await run('black');
+    await waitFor(async () => (await pressed(blackoutButton())) === 'false', 'Blackout to be off from the search');    await go('Perform'); await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
   });
 
   await check('Perform: Close projector closes the wall window', async () => {

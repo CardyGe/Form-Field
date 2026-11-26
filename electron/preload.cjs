@@ -42,6 +42,11 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     closeHandlers.add(callback);
     return () => closeHandlers.delete(callback);
   },
+  // The application menu, built from the command list; a click comes back as the command's id.
+  menu: Object.freeze({
+    set: model => ipcRenderer.send('studio:menu:set', model),
+    onCommand: callback => subscribe('studio:menu:command', callback),
+  }),
   installation: Object.freeze({
     get: () => invoke('installation:get'),
     set: settings => invoke('installation:set', settings),

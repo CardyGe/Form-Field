@@ -12,6 +12,7 @@ export interface Command {
   hold?: boolean;                   // receives key-up as run(ctx, false)
   repeat?: boolean;                 // runs on auto-repeat too (holding ⌘Z keeps undoing)
   aliases?: string[];
+  hidden?: boolean;                 // a held key only (Perform strips, Meridian moves): the sheet lists it, search and the menu skip it
   run: (c: Context, down: boolean, e?: KeyboardEvent) => void | boolean; // false = not handled, let the key through
 }
 
@@ -55,13 +56,16 @@ export function keyOf(e: KeyLike, opts: { mac?: boolean } = {}): string {
   return (shiftable && e.shiftKey ? 'Shift+' : '') + (e.altKey ? 'Alt+' : '') + other + (mod ? 'Mod+' : '') + name;
 }
 
+/** Whether the command's `when` allows it in this context (typing aside). */
+export const isEnabled = (cmd: Command, c: Context): boolean => !cmd.when || cmd.when(c);
+
 export function createRegistry(): Registry {
   let commands: Command[] = [];
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach(fn => fn());
 
   const enabled = (key: string, c: Context): Command[] =>
-    commands.filter(cmd => cmd.keys?.includes(key) && (!cmd.when || cmd.when(c)) && (!c.typing || cmd.inText));
+    commands.filter(cmd => cmd.keys?.includes(key) && isEnabled(cmd, c) && (!c.typing || cmd.inText));
 
   return {
     register(added) {

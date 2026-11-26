@@ -21,7 +21,7 @@ const studio = (c: Context) => c.workspace === 'studio' && !c.exportOpen;
 export function studioCommands(api: StudioApi): Command[] {
   return [
     { id: 'file.save', title: 'Save', group: 'File', keys: ['Mod+S'], when: studio, inText: true, run: () => api.save(false) },
-    { id: 'file.saveAs', title: 'Save as', group: 'File', keys: ['Shift+Mod+S'], when: studio, inText: true, run: () => api.save(true) },
+    { id: 'file.saveAs', title: 'Save As', group: 'File', keys: ['Shift+Mod+S'], when: studio, inText: true, run: () => api.save(true) },
     { id: 'file.open', title: 'Open', group: 'File', keys: ['Mod+O'], when: studio, inText: true, run: () => api.open() },
     { id: 'file.new', title: 'New', group: 'File', keys: ['Mod+N'], when: c => studio(c) && !c.exporting, inText: true, run: () => api.newProject() },
     // Not inText: in a text field, the field's own undo wins.

@@ -20,7 +20,7 @@ export function meridianCommands(api: MeridianKeyApi): Command[] {
   // Which physical keys hold which move, so two keys on one move release it only once both are up.
   const holds = new KeyHolds();
   const move = (id: string, title: string, keys: string[], char: string): Command => ({
-    id, title, group: 'Meridian', keys, when: selected, inText: true, hold: true,
+    id, title, group: 'Meridian', keys, when: selected, inText: true, hold: true, hidden: true,
     run: (_c, down, e) => {
       if (down) {
         const action = performanceShortcut({ key: char, metaKey: false, ctrlKey: false, altKey: false, target: (e?.target ?? null) as HTMLInputElement | null });

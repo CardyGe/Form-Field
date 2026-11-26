@@ -171,6 +171,13 @@ export interface StudioBridge {
   map: MapBridge;
   /** Installation mode: absent in older builds. */
   installation?: InstallationBridge;
+  /** The application menu, built from the command list. */
+  menu?: MenuBridge;
+}
+export interface MenuBridge {
+  set(model: { label: string; items: { id: string; title: string; accelerator?: string }[] }[]): void;
+  /** A menu click: the command's id. */
+  onCommand(callback: (id: string) => void): () => void;
 }
 /** Sent from the studio window to the artwork window. */
 /** What a projector window tells the studio: only that B was pressed on it. */
