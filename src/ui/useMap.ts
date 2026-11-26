@@ -36,6 +36,7 @@ const TOO_LARGE = 'This show is too large to send to the wall. The wall keeps it
 const TOO_LARGE_SOURCE = 'A composition is too large to send to the projector, so its shape keeps what the projector already had, or its colour.';
 export const SAVE_FAILED = 'Could not save — keep working, then use Save as';
 const DAMAGED = 'That file could not be read. Nothing was changed.';
+const UNREADABLE_SAVED = 'The saved show could not be read, so Map starts with an empty show.';
 const SCENES_PAUSED = 'Map scenes are paused while a Perform show is running. They work again after End show.';
 const UNDO_PLAYING = 'That undo would remove a clip the show is playing. End the show first.';
 const UNDO_LAYOUT = 'That undo would change the zones or scenes the show is using. End the show first.';
@@ -108,8 +109,8 @@ interface Session {
   live: LiveSettings | null;
   /** A show ended with the wall open: it stays open, on Map's picture, until the operator closes it. */
   wallHeld: boolean;
-  /** Shapes the saved show held that could not be read, for the next Map screen to say; 0 once said. */
-  loadDropped: number;
+  /** What the next Map screen says about the saved show as it loaded (shapes left out, or none of it readable); null once said. */
+  loadNotice: string | null;
 }
 /** Duplicate and edit during a show: the copy to make at Apply, so a Discard leaves the show exactly as it was. */
 export interface ClipCopy { fromSourceId: string; sourceId: string; clip: Clip; row: number; zone: number }
@@ -140,7 +141,7 @@ function mapSession(): Session {
   const created: Session = {
     state: initialMapState(createShow()), loaded: false, saveFailed: false, onSaveResult: null,
     outputOpen: false, sentSources: new Map(), blackout: false, flashGuard: true, testGrid: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
-    solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, loadDropped: 0,
+    solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, loadNotice: null,
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;
       // A failed write is reported, never swallowed: the operator keeps working and can Save As.
@@ -174,9 +175,18 @@ function mapSession(): Session {
 async function loadSaved(s: Session): Promise<void> {
   const saved = await window.studio?.map?.loadAutosave().catch(() => null) ?? null;
   if (s.loaded) return;
-  const show = validateShow(saved).show;
+  let show: ShowDocument, notice: string | null = null;
+  try {
+    show = validateShow(saved).show;
+    const dropped = leftOut(saved, show);
+    if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
+  } catch {
+    // Never left waiting: a show that cannot be read at all starts the app on an empty one, and says so.
+    show = createShow();
+    notice = UNREADABLE_SAVED;
+  }
   s.loaded = true;
-  s.loadDropped = leftOut(saved, show);
+  s.loadNotice = notice;
   setSessionState(s, mapReducer(s.state, { type: 'load', show }));
 }
 
@@ -464,6 +474,7 @@ export const mapSessionForTest = {
   /** An undo, redo or edit taken as Map's screen takes it. */
   step(action: Parameters<typeof mapReducer>[1]): MapState { return stepSession(mapSession(), action); },
   flush: (): Promise<void> => mapSession().saver.flush(),
+  loadNotice: (): string | null => mapSession().loadNotice,
   markAllSent(): void { const s = mapSession(); s.sentSources = new Map(s.state.show.sources.map(x => [x.id, x.revision])); },
 };
 
@@ -553,8 +564,7 @@ export function useMap(onError: (message: string) => void) {
     const follow = () => {
       if (stateRef.current !== kept.state) { stateRef.current = kept.state; setState(kept.state); }
       setLoaded(kept.loaded);
-      const dropped = kept.loadDropped;
-      if (dropped > 0) { kept.loadDropped = 0; setNotice(`${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`); }
+      if (kept.loadNotice !== null) { setNotice(kept.loadNotice); kept.loadNotice = null; }
     };
     follow();
     return onShowChange(follow);

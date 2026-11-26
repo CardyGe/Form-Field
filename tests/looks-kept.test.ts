@@ -7,6 +7,7 @@ import { applyEdit, presetComposition, type EditAction } from '../src/map/editor
 import { savedShow } from '../src/perform/grid-edit';
 import { toWire, sourcesToSend } from '../src/map/messages';
 import { PRESETS } from '../src/core/project';
+import { needsPrepare } from '../src/map/playout';
 
 const PRESET = PRESETS[0].id;
 const look = (seed = 1) => presetComposition(PRESET, seed)!;
@@ -77,13 +78,27 @@ test('the 65th look is refused with too-many-sources', () => {
   assert.equal(refusal(withLook(), { type: 'addLook', sourceId: 's1', project }), 'duplicate-id');
 });
 
-test('renameLook changes project.name and revision; an empty name is refused', () => {
+test('renameLook changes project.name only, not the revision; an empty name is refused', () => {
   const show = edit(withLook(), { type: 'renameLook', sourceId: 's1', name: '  Night \u0007tide ' });
   assert.equal(show.sources[0].project.name, 'Night tide');
-  assert.equal(show.sources[0].revision, 1);
+  assert.equal(show.sources[0].revision, 0, 'a name is not part of the picture');
   assert.equal(refusal(show, { type: 'renameLook', sourceId: 's1', name: '   ' }), 'bad-name');
   assert.equal(refusal(show, { type: 'renameLook', sourceId: 's1', name: 'x'.repeat(81) }), 'bad-name');
   assert.equal(refusal(show, { type: 'renameLook', sourceId: 'nope', name: 'A' }), 'not-found');
+});
+
+test('renaming a look a shape plays sends the wall nothing', () => {
+  let show = edit(withLook(), rect('a'));
+  show = edit(show, { type: 'setContent', shapeId: 'a', content: { kind: 'look', sourceId: 's1' } });
+  const { sent } = sourcesToSend(show, new Map());
+  show = edit(show, { type: 'renameLook', sourceId: 's1', name: 'Night tide' });
+  assert.deepEqual(sourcesToSend(show, sent).messages, []);
+});
+
+test('a composition that differs only in its name is never prepared again', () => {
+  const before = look(), after = { ...before, name: `${before.name} renamed` };
+  assert.equal(needsPrepare(before, after), false);
+  assert.equal(needsPrepare(before, { ...after, seed: before.seed + 1 }), true, 'any other change still prepares it again');
 });
 
 test('duplicateLook makes a kept copy with its own id and "copy" in the name', () => {

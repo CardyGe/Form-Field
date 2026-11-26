@@ -919,7 +919,8 @@ function stageLook(next: ShowDocument, action: Extract<EditAction, { type: 'addL
       if (i < 0) return { reason: 'not-found' };
       const name = typeof action.name === 'string' ? cleanName(action.name).trim() : '';
       if (!name || name.length > 80) return { reason: 'bad-name' };
-      next.sources[i] = { ...next.sources[i], project: { ...next.sources[i].project, name }, revision: next.sources[i].revision + 1 };
+      // A name is not part of the picture: the revision stays, so the wall is sent nothing and never prepares the look again.
+      next.sources[i] = { ...next.sources[i], project: { ...next.sources[i].project, name } };
       return done;
     }
     case 'duplicateLook': {

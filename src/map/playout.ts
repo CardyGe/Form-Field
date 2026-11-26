@@ -147,11 +147,12 @@ export function freezeLeaving<T>(fades: Iterable<{ from: T | string; fromSource?
 
 /**
  * Whether a changed composition must be prepared again before it plays. Not when only settings that can follow sound
- * changed (the same as links change them for drawing): the effect is adjusted in place, never restarted.
+ * changed (the same as links change them for drawing): the effect is adjusted in place, never restarted. Nor when only
+ * its name changed: a name is not part of the picture.
  */
 export function needsPrepare(before: Project, after: Project): boolean {
   if (before === after) return false;
-  const { layers: a, ...restA } = before, { layers: b, ...restB } = after;
+  const { layers: a, name: _na, ...restA } = before, { layers: b, name: _nb, ...restB } = after;
   if (JSON.stringify(restA) !== JSON.stringify(restB) || a.length !== b.length) return true;
   for (let i = 0; i < a.length; i++) {
     // Opacity is read each frame when the effect is drawn, as its settings are.
