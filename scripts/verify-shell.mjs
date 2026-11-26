@@ -188,9 +188,9 @@ try {
     await snapshot('library');
   });
 
-  await check('library: hovering a tile puts its name and group in the status line', async () => {
+  await check('library: hovering a tile puts its name and group in the status line, and in Create how to edit it', async () => {
     const tile = panel().locator('.lib-item[data-look^="preset:"]').first();
-    const want = `${(await tile.locator('.lib-name').textContent()).trim()} · ${(await tile.locator('.lib-note').textContent()).trim()}`;
+    const want = `${(await tile.locator('.lib-name').textContent()).trim()} · ${(await tile.locator('.lib-note').textContent()).trim()} · Drag onto the picture to edit it as a new look in the show.`;
     await tile.hover();
     await waitFor(async () => (await statusLine().locator('.sl-help').textContent()) === want, `"${want}" in the status line`, 3000)
       .catch(async e => { throw new Error(`${e.message}: reads "${await statusLine().locator('.sl-help').textContent()}"`); });
@@ -923,5 +923,173 @@ try {
     });
     assert.deepEqual(dragErrors, [], 'page errors while dragging looks');
   } finally { await dragApp.close().catch(() => {}); }
+}
+// Create edits the show's looks: Add to show, the viewer and a double-click open a look of the show in Create, edited in
+// place; Create's own composition, file and undo come back afterwards. During a running show the look opens as a draft.
+{
+  const fresh = path.join(out, 'profile-create-looks'), shots = path.join(root, 'work/shell/library');
+  await fs.mkdir(fresh, { recursive: true }); await fs.mkdir(shots, { recursive: true });
+  const createApp = await electron.launch({ args: [root, `--user-data-dir=${fresh}`, '--mute-audio'], env });
+  const run = async (name, fn) => { await fn(); checks.push(name); console.log('PASS ' + name); };
+  try {
+    const win = await createApp.firstWindow();
+    win.setDefaultTimeout(15000);
+    const createErrors = [];
+    win.on('pageerror', e => createErrors.push(String(e)));
+    await win.setViewportSize({ width: 1512, height: 982 }).catch(() => {});
+    await win.getByLabel('Project name', { exact: true }).waitFor();
+    const lib = win.locator('aside.lib'), bar = win.locator('header.top-bar'), line = win.locator('footer.status-line');
+    const show = () => win.evaluate(() => window.__studioTest.show());
+    const studio = () => win.evaluate(() => window.__studioTest.studioDraft.get());
+    const setOpacity = n => win.evaluate(n => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: p.layers.map((l, i) => i === 0 ? { ...l, opacity: n } : l) })), n);
+    const until = async (test, what, ms = 8000) => { const end = Date.now() + ms; for (;;) { if (await test()) return; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(40); } };
+    const tile = value => lib.locator(`.lib-item[data-look="${value}"]`);
+    const lookBar = win.locator('.look-edit-bar');
+    const addToShow = win.getByRole('button', { name: 'Add to show', exact: true });
+    const keys = async combo => { await win.getByRole('button', { name: 'Toggle layer list', exact: true }).focus().catch(() => {}); await win.keyboard.press(combo); };
+    await until(() => win.evaluate(() => !!window.__studioTest?.studioDraft), 'the Studio test hook');
+    await win.evaluate(() => window.__studioTest.studioDraft.edit(p => ({ ...p, name: 'Glass study' })));
+    await setOpacity(0.8);
+    let lookId;
+
+    await run('Create: Add to show adds one look named after the composition, and Create then edits it: the bar reads its name and Not used', async () => {
+      assert.equal(await addToShow.getAttribute('title'), 'Put this composition in the show as a look');
+      await addToShow.click();
+      await until(async () => (await show()).sources.length === 1, 'the look in the show');
+      const s = await show();
+      lookId = s.sources[0].id;
+      assert.equal(s.sources[0].project.name, 'Glass study');
+      await lib.getByRole('button', { name: 'This show', exact: true }).click();
+      assert.equal((await tile(`look:${lookId}`).locator('.lib-name').textContent()).trim(), 'Glass study');
+      await lookBar.waitFor();
+      assert.equal((await lookBar.locator('.look-edit-name').textContent()).trim(), 'Glass study · Not used');
+      assert.equal(await addToShow.count(), 0, 'Add to show stays while a look is edited');
+    });
+
+    await run('Create: a change to the open look goes straight into the show (its revision goes up)', async () => {
+      const before = (await show()).sources[0].revision;
+      await setOpacity(0.4);
+      await until(async () => (await show()).sources[0].revision > before, 'the revision to go up');
+      assert.equal((await show()).sources[0].project.layers[0].opacity, 0.4);
+    });
+
+    await run('Create: ⌘3 then ⌘1 brings Create\'s own composition back, unchanged', async () => {
+      await keys('ControlOrMeta+3');
+      await win.getByRole('region', { name: 'Map', exact: true }).waitFor();
+      await keys('ControlOrMeta+1');
+      await win.getByLabel('Project name', { exact: true }).waitFor();
+      assert.equal(await lookBar.count(), 0);
+      assert.equal((await studio()).layers[0].opacity, 0.8, 'Create\'s own composition took the look\'s change');
+      await addToShow.waitFor();
+    });
+
+    // A rectangle in Map playing the look, with the wall open, edited from Map first.
+    await keys('ControlOrMeta+3');
+    await win.getByRole('region', { name: 'Map', exact: true }).waitFor();
+    const stage = win.getByLabel('Stage', { exact: true });
+    const r = await stage.boundingBox(), at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
+    await win.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name: 'Rectangle', exact: true }).click();
+    await win.mouse.move(...at(.1, .15)); await win.mouse.down();
+    await win.mouse.move(...at(.25, .4), { steps: 4 }); await win.mouse.move(...at(.4, .6), { steps: 4 }); await win.mouse.up();
+    await win.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name: 'Select', exact: true }).click();
+    await until(async () => (await show()).shapes.length === 1, 'the rectangle');
+    await tile(`look:${lookId}`).dragTo(stage, { targetPosition: { x: r.width * .25, y: r.height * .4 } });
+    await until(async () => (await show()).shapes[0].sourceId === lookId, 'the rectangle to play the look');
+
+    await run('Create: with the wall open, a look opened from the library takes the place of a shape\'s edit, keeps the wall open, and says On projector', async () => {
+      const open = win.getByRole('button', { name: 'Open output', exact: true });
+      await until(async () => (await open.count()) === 1 && await open.isEnabled(), 'Map Open output to be enabled');
+      const opened = createApp.waitForEvent('window', { timeout: 15000 });
+      await open.click();
+      const wall = await opened;
+      wall.on('pageerror', e => createErrors.push(`output: ${e}`));
+      await win.getByRole('button', { name: 'Close output', exact: true }).waitFor();
+      await win.locator('.map-row').first().click();
+      await win.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: 'Effect', exact: true }).click();
+      await win.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
+      await win.getByRole('button', { name: 'Back to Map', exact: true }).waitFor();
+      await tile(`look:${lookId}`).dblclick();
+      await lookBar.waitFor();
+      assert.equal((await lookBar.locator('.look-edit-name').textContent()).trim(), 'Glass study · 1 use');
+      await lookBar.getByText('On projector', { exact: true }).waitFor();
+      assert.equal(await bar.getByText('On projector', { exact: true }).count(), 1, 'the wall closed');
+      const before = (await show()).sources[0].revision;
+      await setOpacity(0.6);
+      await until(async () => (await show()).sources[0].revision > before, 'the shape\'s look to take the change');
+      assert.equal((await show()).shapes[0].sourceId, lookId, 'the shape plays the same look, with no further step');
+      await win.screenshot({ path: path.join(shots, 'create-editing-look.png') });
+      await lookBar.getByRole('button', { name: 'Done', exact: true }).click();
+      await addToShow.waitFor();
+      assert.equal((await studio()).layers[0].opacity, 0.8);
+      assert.equal(await bar.getByText('On projector', { exact: true }).count(), 1, 'Done closed the wall');
+      const closed = wall.waitForEvent('close', { timeout: 15000 });
+      await keys('ControlOrMeta+3');
+      await win.getByRole('button', { name: 'Close output', exact: true }).click();
+      await closed;
+    });
+
+    await run('Create: a preset dropped on the picture becomes a look in the show and opens; the camera dropped there says where it plays', async () => {
+      await keys('ControlOrMeta+1');
+      await win.getByLabel('Project name', { exact: true }).waitFor();
+      await lib.getByRole('button', { name: 'All', exact: true }).click();
+      await tile('preset:salt-mandala').scrollIntoViewIfNeeded();
+      await tile('preset:salt-mandala').dragTo(win.locator('.preview-stage'));
+      await until(async () => (await show()).sources.length === 2, 'the preset to join the show');
+      await lookBar.waitFor();
+      assert.match((await lookBar.locator('.look-edit-name').textContent()).trim(), / · Not used$/);
+      assert.equal(await win.locator('.drop-ok, .drop-over').count(), 0, 'the picture stayed lit');
+      await tile('live').scrollIntoViewIfNeeded();
+      await tile('live').dragTo(win.locator('.preview-stage'));
+      await line.locator('.sl-warn').filter({ hasText: /^Open Camera or Map to play that\.$/ }).waitFor({ timeout: 3000 });
+      assert.equal((await show()).sources.length, 2);
+      await lookBar.getByRole('button', { name: 'Done', exact: true }).click();
+      await addToShow.waitFor();
+    });
+
+    await run('Create: during a Perform show a double-clicked look opens as a draft; the show\'s look changes only at Apply', async () => {
+      await keys('ControlOrMeta+4');
+      await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+      await win.getByRole('button', { name: 'Choose the place for zone 1' }).click();
+      await win.getByRole('menuitem', { name: 'Shape 1', exact: true }).click();
+      await win.getByRole('button', { name: 'Add scene' }).click();
+      await lib.getByRole('button', { name: 'This show', exact: true }).click();
+      await tile(`look:${lookId}`).dragTo(win.locator('[data-cell="0-0"]'));
+      await until(async () => (await show()).performance.clips.length === 1, 'the cell to take the look');
+      const openWall = win.getByRole('button', { name: 'Open projector', exact: true });
+      await until(async () => await openWall.isEnabled(), 'Open projector to be enabled');
+      const opened = createApp.waitForEvent('window', { timeout: 15000 });
+      await openWall.click();
+      const wall = await opened;
+      wall.on('pageerror', e => createErrors.push(`output: ${e}`));
+      const start = win.getByRole('button', { name: 'Start show' });
+      await until(async () => await start.isEnabled(), 'Start show to be enabled', 15000);
+      await start.click();
+      await win.getByRole('button', { name: 'End show' }).waitFor();
+      await keys('ControlOrMeta+1');
+      await win.getByLabel('Project name', { exact: true }).waitFor();
+      await tile(`look:${lookId}`).dblclick();
+      const draftBar = win.locator('.shape-edit-bar');
+      await draftBar.getByRole('button', { name: 'Apply to show', exact: true }).waitFor();
+      await draftBar.getByRole('button', { name: 'Discard', exact: true }).waitFor();
+      assert.match(await draftBar.textContent(), /Draft of Glass study/);
+      const before = (await show()).sources.find(x => x.id === lookId).revision;
+      await setOpacity(0.3);
+      await sleep(300);
+      assert.equal((await show()).sources.find(x => x.id === lookId).revision, before, 'the draft reached the show before Apply');
+      await draftBar.getByRole('button', { name: 'Apply to show', exact: true }).click();
+      await until(async () => (await show()).sources.find(x => x.id === lookId).revision > before, 'Apply to reach the show');
+      assert.equal((await show()).sources.find(x => x.id === lookId).project.layers[0].opacity, 0.3);
+      await addToShow.waitFor();
+      assert.equal((await studio()).layers[0].opacity, 0.8);
+      await keys('ControlOrMeta+4');
+      await win.getByRole('button', { name: 'End show' }).click();
+      await win.getByRole('button', { name: 'End show now' }).click();
+      await win.getByRole('button', { name: 'Start show' }).waitFor();
+      const closed = wall.waitForEvent('close', { timeout: 15000 });
+      await win.getByRole('button', { name: 'Close projector', exact: true }).click();
+      await closed;
+    });
+    assert.deepEqual(createErrors, [], 'page errors while Create edits the show\'s looks');
+  } finally { await createApp.close().catch(() => {}); }
 }
 console.log(`\n${checks.length} checks passed. Screenshots: ${path.relative(root, out)}`);

@@ -28,14 +28,20 @@ function renderOf(entry: LibraryEntry): { preset: string } | { project: Project 
   return null;
 }
 
-/** What hovering a tile adds to its help, where the workspace has somewhere to drop it. */
-const DROP_HELP: Partial<Record<Workspace, string>> = { map: 'Drag onto a shape. With several selected, all take it.' };
+/** What hovering a tile adds to its help, where the workspace has somewhere to drop it. In Create the show's own looks also open on a double-click. */
+function dropHelp(mode: Workspace, entry: LibraryEntry): string | undefined {
+  if (mode === 'map') return 'Drag onto a shape. With several selected, all take it.';
+  if (mode !== 'studio') return undefined;
+  if (entry.value.startsWith('look:')) return 'Double-click or drag onto the picture to edit it.';
+  if (entry.value.startsWith('preset:')) return 'Drag onto the picture to edit it as a new look in the show.';
+  return undefined;
+}
 
 /**
  * One entry: a 16:9 still made when the tile first comes into view, its name, and its uses or group. Resting on it
  * plays it; dragging it carries the look to a cell or a shape.
  */
-function Tile({ entry, previews, mode }: { entry: LibraryEntry; previews: LookPreviews | null; mode: Workspace }) {
+function Tile({ entry, previews, mode, onOpen }: { entry: LibraryEntry; previews: LookPreviews | null; mode: Workspace; onOpen?: (value: string) => void }) {
   const key = previewKey(entry), render = renderOf(entry);
   const preset = render && 'preset' in render ? render.preset : null;
   const [still, setStill] = useState<{ key: string; url: string } | null>(() => {
@@ -74,16 +80,18 @@ function Tile({ entry, previews, mode }: { entry: LibraryEntry; previews: LookPr
   };
   const leave = () => { window.clearTimeout(rest.current); setPlaying(false); };
   const note = entryNote(entry), named = entry.name === entry.group ? entry.name : `${entry.name} · ${entry.group}`;
-  // During a show the look still travels, but nothing lights up and nothing takes it.
+  // During a show the look still travels, but nothing lights up and nothing takes it, except Create's picture, which opens a draft.
   const drag = (e: ReactDragEvent<HTMLButtonElement>) => {
     leave();
-    const running = performService().running;
-    startLookDrag(e, entry.value, !running);
-    if (running) sayDrop(dropRefusal('show-running'));
+    const refused = performService().running && mode !== 'studio';
+    startLookDrag(e, entry.value, !refused);
+    if (refused) sayDrop(dropRefusal('show-running'));
   };
+  const help = dropHelp(mode, entry);
   return <button ref={tile} type="button" className="lib-item" draggable data-look={entry.value}
-    data-help={DROP_HELP[mode] ? `${named} · ${DROP_HELP[mode]}` : named}
-    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag}>
+    data-help={help ? `${named} · ${help}` : named}
+    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag}
+    onDoubleClick={onOpen && entry.chip === 'show' ? () => { leave(); onOpen(entry.value); } : undefined}>
     <span className="lib-art">
       {still?.key === key && <img src={still.url} alt="" draggable={false} />}
       {hasRender && <canvas ref={live} width={192} height={108} className={playing ? 'playing' : ''} />}
@@ -104,6 +112,8 @@ export interface LibraryProps {
   onToggle(): void;
   onWidth(width: number): void;
   onChip(chip: LibraryChip): void;
+  /** Create: a tile of the show's own, double-clicked, opens there. */
+  onOpen?: (value: string) => void;
 }
 
 /**
@@ -111,7 +121,7 @@ export interface LibraryProps {
  * search, a chip per kind and tiles with previews. Collapsed it is a 28 px strip with one Library button. Its right edge
  * drags its width. One preview renderer is held while the panel is shown and given back when it collapses.
  */
-export function Library({ mode, shown, hidden, width, chip, onToggle, onWidth, onChip }: LibraryProps) {
+export function Library({ mode, shown, hidden, width, chip, onToggle, onWidth, onChip, onOpen }: LibraryProps) {
   const show = useSyncExternalStore(onShowChange, currentShow);
   const loaded = showLoaded();
   const [query, setQuery] = useState('');
@@ -166,7 +176,7 @@ export function Library({ mode, shown, hidden, width, chip, onToggle, onWidth, o
         {CHIPS.map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
       <div className="lib-grid">
-        {listed.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} />)}
+        {listed.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen} />)}
         {empty && <p className="lib-empty">{empty}</p>}
       </div>
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}

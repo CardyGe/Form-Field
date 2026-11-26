@@ -8,7 +8,7 @@ import { installationMessage, logFault, saveInstallation, useInstallation } from
 import { installationDisplay } from './installation-display';
 import { useLiveSettings } from './useLiveSettings';
 import type { LiveSettings } from '../live/settings';
-import { createShow, usesLive, validateShow, type ShowDocument } from '../map/show';
+import { createShow, isShapeShown, usesLive, validateShow, type ShowDocument } from '../map/show';
 import { reactivity, type ReactivityEngine } from '../react/engine';
 import { fire, type TriggerAction } from '../react/links';
 import type { Signals } from '../react/signals';
@@ -327,6 +327,26 @@ export function beginStudioEdit(sourceId: string, shapeId: string, clipName?: st
 export function beginClipEdit(sourceId: string, draft: boolean): { project: Project; shapeName: string } | null {
   const clip = mapSession().state.show.performance.clips.find(c => c.sourceId === sourceId);
   return clip ? beginStudioEdit(sourceId, '', clip.name, draft) : null;
+}
+
+/** Opens a look of the show in Studio from the library, with no shape: named by its composition. Null when it is not in the show. */
+export function beginLookEdit(sourceId: string, draft: boolean): { project: Project; shapeName: string } | null {
+  const source = mapSession().state.show.sources.find(s => s.id === sourceId);
+  return source ? beginStudioEdit(sourceId, '', source.project.name, draft) : null;
+}
+
+/**
+ * Whether the look is on the projector now: the wall is open and, during a show, a clip of it is playing there;
+ * otherwise a shape the wall shows plays it.
+ */
+export function lookOnWall(sourceId: string): boolean {
+  const s = mapSession(), service = performService(), show = s.state.show;
+  if (!s.outputOpen) return false;
+  if (service.running) {
+    const { playing, launched } = service.view().launcher;
+    return playing.some((id, zone) => launched[zone] && show.performance.clips.find(c => c.id === id)?.sourceId === sourceId);
+  }
+  return show.shapes.some(shape => shape.sourceId === sourceId && isShapeShown(show, shape));
 }
 
 /** Duplicate and edit during a show: a draft of a copy that does not exist until Apply. */

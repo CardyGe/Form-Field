@@ -51,6 +51,8 @@ export function filterEntries(entries: LibraryEntry[], chip: LibraryChip, query:
 
 /** A tile's second line: how often the show uses its own looks and videos ("1 use", "3 uses", "Not used"); a preset's or the camera's group. */
 export function entryNote(entry: LibraryEntry): string {
-  if (entry.chip !== 'show') return entry.group;
-  return entry.uses === 0 ? 'Not used' : entry.uses === 1 ? '1 use' : `${entry.uses} uses`;
+  return entry.chip === 'show' ? usesNote(entry.uses) : entry.group;
 }
+
+/** How often the show uses a look or video: "Not used", "1 use", "3 uses". */
+export const usesNote = (uses: number): string => uses === 0 ? 'Not used' : uses === 1 ? '1 use' : `${uses} uses`;

@@ -6,7 +6,7 @@ import { supportsPrint } from '../rendering/print-screen';
 import { PALETTE_LIBRARY } from '../core/palettes';
 import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEIDOSCOPE_SOURCES, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeDrawsMotif, kaleidoscopeHidden, kaleidoscopeRouteHidden } from './kaleidoscope-controls';
 import { INSTRUMENTS, isInstrument, PROJECTION_LOOK_IDS } from '../core/instruments';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent as ReactDragEvent, type RefObject, type ReactNode } from 'react';
 import type { ExportFormat, Supersample, ExportJob, ExportProgress, Layer, LayerKind, Modulation, ParameterDefinition, Project, StudioStatus } from '../shared/types';
 import { KALEIDOSCOPE_INPUT, applyPreset, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported } from '../core/project';
 import { frameCount, phaseAtFrame, sampleModulation } from '../core/timeline';
@@ -36,9 +36,12 @@ import { reconcileTile, tileBlockers } from '../core/tile-edges';
 import { useWorkspace } from './useWorkspace';
 import LivePanel from './LivePanel';
 import { KIND_LABELS } from '../core/library';
-import { currentShow, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
+import { currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
 import { performService } from '../perform/service';
-import { projectForStudioSave, stashStudio, type ShapeEdit } from './studio-edit';
+import { addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
+import { carriesLook, LOOK_DRAG, parseLook, useLookDrag } from '../looks/drag';
+import { presetComposition } from '../map/editor';
+import { newSourceId, randomSeed } from './mapActions';
 import MapPanel from './MapPanel';
 import PerformPanel from './PerformPanel';
 import { MeridianControls, useMeridianPerformance, type MeridianPerformance } from './MeridianControls';
@@ -95,6 +98,25 @@ function StudioKeys({ api, keys }: { api: StudioApi; keys: Record<string, boolea
 function WorkspaceKeys({ api }: { api: WorkspaceApi }) {
   useCommands(workspaceCommands(api), [api]);
   return null;
+}
+
+/**
+ * The bar over Create while a look of the show, opened from the library, is edited in place: its name and how often the
+ * show uses it, "On projector" while the open wall shows it, and Done, back to Create's own composition.
+ */
+function LookEditBar({ sourceId, onDone }: { sourceId: string; onDone: () => void }) {
+  const show = useSyncExternalStore(onShowChange, currentShow);
+  const wallOpen = useSyncExternalStore(onMapStatus, mapStatus).wallOpen;
+  // Read again when the show's playing clips change; React skips the render when the answer is the same.
+  const [onWall, setOnWall] = useState(() => lookOnWall(sourceId));
+  useEffect(() => { const seen = () => setOnWall(lookOnWall(sourceId)); seen(); return performService().subscribe(seen); }, [sourceId, show, wallOpen]);
+  const bar = lookEditBar(show, sourceId);
+  if (!bar) return null;
+  return <div className="look-edit-bar" role="status">
+    <span className="look-edit-name"><strong>{bar.name}</strong> · {bar.note}</span>
+    {wallOpen && onWall && <span className="look-edit-live">On projector</span>}
+    <button type="button" className="look-edit-done" title="Close this look and go back to your own composition" onClick={onDone}>Done</button>
+  </div>;
 }
 
 /** Meridian's move keys, while a Meridian layer is selected in Studio. The performance lives in App, above the provider. */
@@ -378,7 +400,7 @@ export default function App() {
   };
   // Studio's keys run through the command list. One object, refreshed every render, so the commands always reach the latest state.
   const studioApi = useRef({} as StudioApi).current;
-  const shapeEditNotice = () => { const edit = shapeEditRef.current; if (!edit) return false; notify(edit.draft ? 'Apply or discard this draft first: it is not a Studio project.' : edit.from === 'perform' ? 'Go back to Perform first: this composition belongs to a clip.' : 'Go back to Map first: this composition belongs to a shape.'); return true; };
+  const shapeEditNotice = () => { const edit = shapeEditRef.current; if (!edit) return false; notify(edit.draft ? 'Apply or discard this draft first: it is not a Studio project.' : edit.from === 'library' ? 'Choose Done first: this composition is a look in the show.' : edit.from === 'perform' ? 'Go back to Perform first: this composition belongs to a clip.' : 'Go back to Map first: this composition belongs to a shape.'); return true; };
   Object.assign(studioApi, {
     save: asNew => { if (!shapeEditNotice()) void save(asNew); },
     open: () => { if (!shapeEditNotice()) void open(); },
@@ -415,27 +437,80 @@ export default function App() {
   // How many looks and videos the show holds, read the way the library reads them, from any workspace.
   useEffect(() => { window.__studioTest = { ...window.__studioTest, showLooks: () => showEntries(currentShow()).length, show: () => currentShow() }; }, []);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, studioDraft: { get: () => projectRef.current, edit: (fn: (p: Project) => Project) => replace(fn(projectRef.current)) } }; }, [replace]);
-  /** Opens a Map shape's composition in Studio, setting Studio's own project, history and file aside. */
-  const editShapeInStudio = (sourceId: string, shapeId: string, clip?: { name: string; copy?: ClipCopy }) => {
+  /**
+   * Opens a look of the show in Studio: a Map shape's, a Perform clip's, or one from the library. Studio's own project,
+   * history and file are set aside meanwhile. During a show it is a draft, and only one draft is open at a time.
+   */
+  const openInStudio = (sourceId: string, about: { from: 'map'; shapeId: string } | { from: 'perform'; name: string; copy?: ClipCopy } | { from: 'library' }) => {
+    const library = about.from === 'library';
+    // The library's refusals go to the status line, as its drops' do.
+    const say = library ? (text: string) => statusStore.warn('library', text) : notify;
+    const open = shapeEditRef.current;
     // One edit at a time: an open draft is never replaced by another.
-    if (shapeEditRef.current) { if (shapeEditRef.current.draft) { notify('Apply or discard the open draft first.'); setMode('studio'); } return; }
+    if (open?.draft) { say('Apply or discard the open draft first.'); setMode('studio'); return; }
+    // A look from the library takes the place of one edited live, whose changes are already in the show.
+    if (open && !library) return;
+    if (open && open.from === 'library' && open.sourceId === sourceId) { setMode('studio'); return; }
     // Studio must have restored its own project first, or the restore could land on the shape's composition.
-    if (!ready) { notify('Studio is still opening. Try again in a moment.'); return; }
+    if (!ready) { say('Studio is still opening. Try again in a moment.'); return; }
+    if (library && !currentShow().sources.some(x => x.id === sourceId)) { say('That look is no longer in the show.'); return; }
     // During a show every edit is a draft, also one opened from Map: the source may be on the wall.
-    const draft = !!clip?.copy || performService().running;
-    const own = validateProject(projectRef.current);
-    const begun = clip?.copy ? beginClipCopyDraft(clip.copy) : clip ? beginClipEdit(sourceId, draft) : beginStudioEdit(sourceId, shapeId, undefined, draft);
+    const draft = (about.from === 'perform' && !!about.copy) || performService().running;
+    // Studio's own state is already aside while another look is open: it stays there, as it was.
+    const own = open ? open.stash.project : validateProject(projectRef.current);
+    if (open) endStudioEdit();
+    const begun = about.from === 'perform' ? (about.copy ? beginClipCopyDraft(about.copy) : beginClipEdit(sourceId, draft))
+      : about.from === 'map' ? beginStudioEdit(sourceId, about.shapeId, undefined, draft) : beginLookEdit(sourceId, draft);
     if (!begun) return;
-    setAsideStudio(own, { sourceId, shapeName: clip?.name ?? begun.shapeName, from: clip ? 'perform' : 'map', draft }, begun.project);
+    if (library) statusStore.warn('library', null);
+    setAsideStudio(own, { sourceId, shapeName: about.from === 'perform' ? about.name : begun.shapeName, from: about.from, draft }, begun.project, open?.stash);
     workspace.closePopovers(); setExportOpen(false); setMode('studio');
   };
-  /** Studio's own project, history and file go aside, saved, and the edit's composition takes their place. */
-  const setAsideStudio = (own: Project, about: Pick<ShapeEdit, 'sourceId' | 'shapeName' | 'from' | 'draft'>, shown: Project) => {
+  /** A look of the show, opened from the library: edited in place, or as a draft during a show. */
+  const editLook = (sourceId: string) => openInStudio(sourceId, { from: 'library' });
+  /** Puts a composition in the show as a new look, then opens that look. */
+  const addAndEditLook = (project: Project) => {
+    const say = (text: string) => statusStore.warn('library', text);
+    if (shapeEditRef.current?.draft) { say('Apply or discard the open draft first.'); return; }
+    if (!ready) { say('Studio is still opening. Try again in a moment.'); return; }
+    const sourceId = newSourceId(), refused = editShow({ type: 'addLook', sourceId, project });
+    if (refused) { say(addToShowRefusal(refused)); return; }
+    editLook(sourceId);
+  };
+  /** Add to show: a copy of Create's own composition, made now. Create keeps its own file and undo, and returns to them after. */
+  const addToShow = () => { if (!shapeEditRef.current) addAndEditLook(structuredClone(validateProject(projectRef.current))); };
+  /** A tile dropped on the viewer, or one of the show's tiles double-clicked, in Create. */
+  const openFromLibrary = (value: string) => {
+    const ref = parseLook(value);
+    if (!ref) return;
+    if (ref.kind === 'look') { editLook(ref.sourceId); return; }
+    if (ref.kind !== 'preset') { statusStore.warn('library', 'Open Camera or Map to play that.'); return; }
+    // It would add a look and open a draft of something nothing plays: a running show keeps it simple.
+    if (performService().running) { statusStore.warn('library', 'End the show to change what plays.'); return; }
+    const project = presetComposition(ref.presetId, randomSeed());
+    if (project) addAndEditLook(project); else statusStore.warn('library', addToShowRefusal('unknown-preset'));
+  };
+  // The look being edited went from the show (an undo in Map, Delete in the library): the edit closes, and Create's own composition returns.
+  useEffect(() => {
+    if (shapeEdit?.from !== 'library') return;
+    const { sourceId } = shapeEdit;
+    const gone = () => {
+      if (shapeEditRef.current?.sourceId !== sourceId || currentShow().sources.some(x => x.id === sourceId)) return;
+      statusStore.warn('library', 'That look is no longer in the show.');
+      closeShapeEdit(modeRef.current);
+    };
+    gone();
+    return onShowChange(gone);
+  }, [shapeEdit]);
+  /** Studio's own project, history and file go aside, saved, and the edit's composition takes their place. An edit that replaces another keeps the stash it had. */
+  const setAsideStudio = (own: Project, about: Pick<ShapeEdit, 'sourceId' | 'shapeName' | 'from' | 'draft'>, shown: Project, kept?: StudioStash) => {
     // Studio's own latest change is saved before it is set aside.
-    if (autosaveTimer.current) { clearTimeout(autosaveTimer.current); autosaveTimer.current = null; }
-    void (window.studio ? window.studio.saveAutosave(own) : Promise.resolve(localStorage.setItem('formfield-autosave', JSON.stringify(own))))
-      .then(() => setSaved('Autosaved')).catch(() => setSaved('Save project to keep changes'));
-    const edit: ShapeEdit = { ...about, stash: stashStudio({ project: projectRef.current, history: history.current, future: future.current, filePath, selectedId, phase: phase.current }) };
+    if (!kept) {
+      if (autosaveTimer.current) { clearTimeout(autosaveTimer.current); autosaveTimer.current = null; }
+      void (window.studio ? window.studio.saveAutosave(own) : Promise.resolve(localStorage.setItem('formfield-autosave', JSON.stringify(own))))
+        .then(() => setSaved('Autosaved')).catch(() => setSaved('Save project to keep changes'));
+    }
+    const edit: ShapeEdit = { ...about, stash: kept ?? stashStudio({ project: projectRef.current, history: history.current, future: future.current, filePath, selectedId, phase: phase.current }) };
     shapeEditRef.current = edit; setShapeEdit(edit);
     history.current = []; future.current = [];
     // Shown without being recorded: opening the composition is not an edit to it.
@@ -452,13 +527,13 @@ export default function App() {
     if (!edit) return;
     const refused = applyClipDraft();
     if (refused) { notify(`That draft could not be applied: ${refused}. It is still open.`); return; }
-    closeShapeEdit(edit.from ?? 'perform');
+    closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
   };
   const discardDraft = () => {
     const edit = shapeEditRef.current;
     if (!edit) return;
     discardClipDraft();
-    closeShapeEdit(edit.from ?? 'perform');
+    closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
   };
   const closeShapeEdit = (to: 'studio' | 'live' | 'map' | 'perform') => {
     const edit = shapeEditRef.current;
@@ -469,8 +544,8 @@ export default function App() {
     projectRef.current = edit.stash.project; setProject(edit.stash.project); setHistoryRevision(n => n + 1);
     setSelectedId(edit.stash.selectedId); phase.current = edit.stash.phase; setFilePath(edit.stash.filePath);
     // Going to Live instead of Map: the Map wall that stayed open for the edit closes, as leaving Map does.
-    // A running show keeps it, wherever the operator goes.
-    if (to !== 'map' && to !== 'perform' && !wallStaysOpen()) void window.studio?.map?.closeOutput().catch(() => {});
+    // A running show keeps it, wherever the operator goes. A look opened from the library never opened the wall, and leaves it as it is.
+    if (edit.from !== 'library' && to !== 'map' && to !== 'perform' && !wallStaysOpen()) void window.studio?.map?.closeOutput().catch(() => {});
     setMode(to);
   };
   // The draft's bar says plainly when the show it was opened in has ended.
@@ -589,6 +664,11 @@ export default function App() {
     } catch (e) { reportError(String(e)); }
   };
 
+  // The viewer takes a look from the library: lit while one is on its way, more firmly under the pointer.
+  const lookDragging = useLookDrag();
+  const [viewerOver, setViewerOver] = useState(false);
+  useEffect(() => { if (!lookDragging) setViewerOver(false); }, [lookDragging]);
+  const lookOver = (e: ReactDragEvent<HTMLDivElement>) => { if (!carriesLook(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setViewerOver(true); };
   // Focus mode in Create gives the picture the library's room too.
   const libraryHidden = workspace.focusMode && mode === 'studio';
   const studioDoc = <><EditableName label="Project name" value={project.name} maxLength={80} onCommit={name => edit(p => ({ ...p, name }))} /><span className="tb-doc-line">{fileName && <span className="project-file" title={filePath}>{fileName}</span>}<span role="status" className={saved === 'Save project to keep changes' ? 'save-failed' : ''} title={saved === 'Saved' && savedAt ? `Saved${fileName ? ` to ${fileName}` : ''} at ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : undefined}>{saved}</span></span></>;
@@ -599,13 +679,14 @@ export default function App() {
     <TopBar mode={mode} exporting={exporting} studio={studioDoc} onSwitch={to => workspaceApi.go(to)} />
     <div className="ws-toolbar studio-toolbar" inert={mode !== 'studio'}>
       {shapeEdit?.draft && <div className="shape-edit-bar" role="status"><span>Draft of <strong>{shapeEdit.shapeName}</strong> · {draftStatus}{draftZones.length > 1 && ` · Apply changes zones ${draftZones.map(z => z + 1).join(', ')}: they share this look`}</span><button className="primary-button" disabled={draftStarting} title={draftStarting ? 'The last change to this look is still starting. Your draft is kept.' : undefined} onClick={applyDraft}>{draftStarting ? 'Starting…' : draftShowRunning ? 'Apply to show' : 'Apply to clip'}</button><button className="secondary-button" onClick={discardDraft}>Discard</button></div>}
-      {shapeEdit && !shapeEdit.draft && <div className="shape-edit-bar" role="status">Editing <strong>{shapeEdit.shapeName}</strong> from {shapeEdit.from === 'perform' ? 'Perform' : 'Map'} · changes show on the projector<button className="primary-button" onClick={() => finishShapeEdit(shapeEdit.from ?? 'map')}>Back to {shapeEdit.from === 'perform' ? 'Perform' : 'Map'}</button></div>}
-      <div className="header-actions"><button className="icon-button" title="Undo · ⌘Z" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button><button className="icon-button" title="Redo · ⇧⌘Z" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button><span className="divider" /><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button><button className="primary-button" disabled={!!shapeEdit} title={shapeEdit ? 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></div>
+      {shapeEdit && !shapeEdit.draft && shapeEdit.from === 'library' && <LookEditBar sourceId={shapeEdit.sourceId} onDone={() => closeShapeEdit('studio')} />}
+      {shapeEdit && !shapeEdit.draft && shapeEdit.from !== 'library' && <div className="shape-edit-bar" role="status">Editing <strong>{shapeEdit.shapeName}</strong> from {shapeEdit.from === 'perform' ? 'Perform' : 'Map'} · changes show on the projector<button className="primary-button" onClick={() => finishShapeEdit(shapeEdit.from === 'perform' ? 'perform' : 'map')}>Back to {shapeEdit.from === 'perform' ? 'Perform' : 'Map'}</button></div>}
+      <div className="header-actions"><button className="icon-button" title="Undo · ⌘Z" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button><button className="icon-button" title="Redo · ⇧⌘Z" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button><span className="divider" /><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button>{!shapeEdit && <button className="text-button" title="Put this composition in the show as a look" onClick={addToShow}>Add to show</button>}<button className="primary-button" disabled={!!shapeEdit} title={shapeEdit ? shapeEdit.from === 'library' ? 'Choose Done to export your own composition' : 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></div>
     </div>
 
     <div className="shell-body">
     <Library mode={mode} shown={workspace.libraryShown} hidden={libraryHidden} width={workspace.libraryWidth} chip={workspace.libraryChip}
-      onToggle={workspace.toggleLibrary} onWidth={workspace.setLibraryWidth} onChip={workspace.setLibraryChip} />
+      onToggle={workspace.toggleLibrary} onWidth={workspace.setLibraryWidth} onChip={workspace.setLibraryChip} onOpen={mode === 'studio' ? openFromLibrary : undefined} />
     <main className="workspace" inert={mode !== 'studio'}>
     <aside id="library-drawer" className="library-drawer" popover="auto" ref={workspace.library} onToggle={e => { const opened=e.currentTarget.matches(':popover-open'); workspace.setLibraryOpen(opened); if(opened) e.currentTarget.querySelector<HTMLInputElement>('input[type="search"]')?.focus(); }} aria-label="Library" onKeyDown={e => { if(e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); workspace.library.current?.hidePopover(); workspace.libraryButton.current?.focus(); } }}>
       <div className="drawer-heading"><strong>Library</strong><button className="icon-button" aria-label="Close library" popoverTarget="library-drawer" popoverTargetAction="hide"><Icon name="close" size={16} /></button></div>
@@ -631,7 +712,10 @@ export default function App() {
       <div className="workspace-tools"><button ref={workspace.libraryButton} className={`workspace-tool ${workspace.libraryOpen ? 'active' : ''}`} aria-label="Open library" aria-expanded={workspace.libraryOpen} aria-controls="library-drawer" popoverTarget="library-drawer" title="Library"><Icon name="library" size={16}/><span>Library</span></button><button ref={workspace.layersButton} className={`workspace-tool ${workspace.layersExpanded ? 'active' : ''}`} aria-label="Toggle layer list" aria-expanded={workspace.layersExpanded} aria-controls="layer-panel" onClick={workspace.toggleLayers} disabled={workspace.focusMode} title="Layers"><Icon name="layers" size={16}/></button><span className="viewer-meta">{project.width} × {project.height}<span> · {Number((project.fps.num / project.fps.den).toFixed(2))} fps</span></span></div>
       <div className="viewer-options"><span className="live-badge"><i />{exporting ? 'Exporting' : playing ? 'Playing' : 'Paused'}</span><button className={checker ? 'selected-tool' : ''} title="Toggle transparency checker" aria-pressed={checker} onClick={() => setChecker(v => !v)}><Icon name="grid" size={15} /></button><button ref={workspace.inspectorButton} className={`workspace-tool ${workspace.inspectorOpen && !workspace.focusMode ? 'active' : ''}`} aria-label="Toggle inspector" aria-expanded={workspace.inspectorOpen && !workspace.focusMode} aria-controls="inspector-panel" onClick={workspace.toggleInspector} disabled={workspace.focusMode} title="Inspector · I"><Icon name="inspector" size={16}/></button><button ref={workspace.focusButton} className="workspace-tool focus-toggle" aria-label={workspace.focusMode ? 'Exit focus mode' : 'Focus preview'} aria-pressed={workspace.focusMode} onClick={workspace.toggleFocus} title={workspace.focusMode ? 'Exit focus · F or Esc' : 'Focus preview · F'}><Icon name="focus" size={16}/><span>{workspace.focusMode ? 'Exit focus' : 'Focus'}</span></button></div>
     </div>
-      <div className="preview-stage">{flashGuardOff && <div className="m-flash-warning" role="alert">Meridian flash guard is off</div>}<Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
+      <div className={`preview-stage${lookDragging ? ' drop-ok' : ''}${lookDragging && viewerOver ? ' drop-over' : ''}`}
+        onDragEnter={lookOver} onDragOver={lookOver}
+        onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setViewerOver(false); }}
+        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}>{flashGuardOff && <div className="m-flash-warning" role="alert">Meridian flash guard is off</div>}<Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
         const current = projectRef.current;
         const before = current.layers.find(l => l.id === layer.id);
         if (before && !sameCanvasValues(before, layer)) replace({ ...current, layers: current.layers.map(l => l.id === layer.id ? layer : l) }, record);
@@ -677,8 +761,8 @@ export default function App() {
     </main>
     </div>
     {mode === 'live' && <LivePanel onError={reportError} />}
-    {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={editShapeInStudio} />}
-    {mode === 'perform' && <PerformPanel onError={reportError} onEditClip={(sourceId, name) => editShapeInStudio(sourceId, '', { name })} onCopyClip={copy => editShapeInStudio(copy.sourceId, '', { name: copy.clip.name, copy })} draftName={shapeEdit?.draft ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} />}
+    {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} />}
+    {mode === 'perform' && <PerformPanel onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} />}
 
     <StatusLine mode={mode}
       idle={mode !== 'studio' ? undefined : <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span>}

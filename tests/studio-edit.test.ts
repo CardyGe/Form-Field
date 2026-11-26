@@ -47,3 +47,34 @@ test('a whole Studio editing session is one undo step in Map', () => {
   assert.equal(refused.show, state.show);
   assert.equal(refused.refusal, 'too-many-layers');
 });
+
+// ---- Create edits the show's looks (shared looks library, Task 7) ----
+import { addToShowRefusal, lookEditBar } from '../src/ui/studio-edit';
+import { presetComposition } from '../src/map/editor';
+
+test('the look edit bar names the look and says how often the show uses it, until the look leaves the show', () => {
+  let show = createShow();
+  const add = applyEdit(show, { type: 'addLook', sourceId: 'look-1', project: { ...presetComposition('porcelain-shutters', 1)!, name: 'Shutters' } });
+  assert.ok(add.ok);
+  show = add.show;
+  assert.deepEqual(lookEditBar(show, 'look-1'), { name: 'Shutters', note: 'Not used' });
+  const rect = applyEdit(show, { type: 'addRectangle', id: 'a', a: { x: 0.1, y: 0.1 }, b: { x: 0.3, y: 0.3 }, colour: '#ff0000' });
+  assert.ok(rect.ok);
+  const plays = applyEdit(rect.show, { type: 'setContent', shapeId: 'a', content: { kind: 'look', sourceId: 'look-1' } });
+  assert.ok(plays.ok);
+  assert.deepEqual(lookEditBar(plays.show, 'look-1'), { name: 'Shutters', note: '1 use' });
+  const rect2 = applyEdit(plays.show, { type: 'addRectangle', id: 'b', a: { x: 0.5, y: 0.5 }, b: { x: 0.7, y: 0.7 }, colour: '#00ff00' });
+  assert.ok(rect2.ok);
+  const twice = applyEdit(rect2.show, { type: 'setContent', shapeId: 'b', content: { kind: 'look', sourceId: 'look-1' } });
+  assert.ok(twice.ok);
+  assert.equal(lookEditBar(twice.show, 'look-1')?.note, '2 uses');
+  assert.equal(lookEditBar(createShow(), 'look-1'), null, 'a look no longer in the show has no bar');
+});
+
+test('Add to show says why the show would not take the composition', () => {
+  assert.equal(addToShowRefusal('too-many-sources'), 'The show is full. It can hold 64 looks.');
+  assert.equal(addToShowRefusal('too-many-layers'), 'A look can have at most four layers.');
+  assert.equal(addToShowRefusal('loading'), 'The show is still opening.');
+  assert.equal(addToShowRefusal('bad-composition'), 'That could not be added to the show.');
+  assert.equal(addToShowRefusal('duplicate-id'), 'That could not be added to the show.');
+});
