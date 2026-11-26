@@ -57,7 +57,8 @@ test('map commands rest while a menu or the look browser is open, and while typi
   const { press } = setup();
   for (const [name, key] of EVERY) {
     assert.equal(press(key, ctx({ mapMenuOpen: true })), null, `${name} with the menu open`);
-    assert.equal(press(key, ctx({ typing: true })), null, `${name} while typing`);
+    // Space is inText (a slider or dropdown still taps); its own run lets a text entry's space through.
+    if (name !== 'Space') assert.equal(press(key, ctx({ typing: true })), null, `${name} while typing`);
   }
 });
 
@@ -70,12 +71,30 @@ test('Delete, Backspace, Tab, Shift+Tab and Enter act only from the stage', () =
   }
 });
 
-test('Space taps, but not on a focused button or summary', () => {
-  const { press } = setup();
+test('Space always taps in Map, on a focused button or summary too; only a text entry gets its space', () => {
+  const { r, press } = setup();
   const space = k({ code: 'Space', key: ' ' });
-  assert.equal(press(space, ctx({ focusTag: 'BUTTON' })), null);
-  assert.equal(press(space, ctx({ focusTag: 'SUMMARY' })), null);
-  assert.equal(press(space, ctx({ focusTag: 'CANVAS' }))?.shortcut, 'tap');
+  for (const focusTag of ['BUTTON', 'SUMMARY', 'CANVAS', 'BODY']) assert.equal(press(space, ctx({ focusTag }))?.shortcut, 'tap', focusTag);
+  // A focused slider, checkbox or dropdown counts as typing for the registry, but is not a text entry: Space still taps.
+  const at = (target: object) => ({ ...space, target }) as unknown as KeyLike;
+  for (const target of [{ tagName: 'INPUT', type: 'range' }, { tagName: 'INPUT', type: 'checkbox' }, { tagName: 'SELECT' }])
+    assert.equal(press(at(target), ctx({ typing: true, focusTag: target.tagName }))?.shortcut, 'tap', JSON.stringify(target));
+  const field = press(at({ tagName: 'INPUT', type: 'text' }), ctx({ typing: true, focusTag: 'INPUT' }));
+  assert.equal(field?.handled, false, 'a text field gets its space');
+  assert.equal(field?.shortcut, undefined);
+  const tap = r.all().find(c => c.id === 'map.tap')!;
+  assert.equal(tap.hold, true, 'holds its key so the key-up never clicks a focused button');
+  // The key-up is kept from the button; a repeat never taps again.
+  let prevented = 0;
+  tap.run(ctx(), false, { ...space, preventDefault: () => { prevented++; } } as unknown as KeyboardEvent);
+  assert.equal(prevented, 1);
+  assert.equal(press({ ...space, repeat: true } as KeyLike)?.shortcut, undefined, 'a held Space taps once');
+});
+
+test('the number pad picks scenes as the top row does', () => {
+  const { press } = setup();
+  for (let n = 1; n <= 9; n++) assert.equal(press(k({ code: `Numpad${n}`, key: `${n}` }))?.shortcut, 'scene', `Numpad${n}`);
+  for (let n = 1; n <= 9; n++) assert.equal(sceneNumber(k({ code: `Numpad${n}`, key: `${n}` })), n);
 });
 
 test('act decides whether the key is taken; arrows, undo, redo, Tab and Delete repeat', () => {

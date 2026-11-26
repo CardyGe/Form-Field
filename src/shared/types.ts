@@ -175,14 +175,14 @@ export interface StudioBridge {
   menu?: MenuBridge;
 }
 export interface MenuBridge {
-  set(model: { label: string; items: { id: string; title: string; accelerator?: string }[] }[]): void;
+  set(model: { label: string; items: { id: string; title: string; accelerator?: string; enabled?: boolean }[] }[]): void;
   /** A menu click: the command's id. */
   onCommand(callback: (id: string) => void): () => void;
 }
-/** Sent from the studio window to the artwork window. */
 /** What a projector window tells the studio: only that B was pressed on it. */
 export type OutputToStudio = { type: 'blackout-toggle' };
 
+/** Sent from the studio window to the artwork window. */
 export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
 /** What the artwork window reports: its camera, and person finding when the look uses it. */
 export type LiveReport = SourceState & { people?: PeopleStatus; roomCaptured?: boolean; /** Meridian Live: words and counts, never a picture. */ meridian?: { status: string; bodies: number; limiterOn: boolean; limiterError: string | null; qualityReduced?: boolean } };

@@ -81,6 +81,6 @@ export function Clock() {
     <span className="tb-beats" ref={beats} aria-hidden="true"><i /><i /><i /><i /></span>
     <button type="button" className="tb-chip" title="Tap on the beat" onClick={tap}>Tap</button>
     <button type="button" className="tb-chip" title="The bar starts on this beat" onClick={resync}>Resync</button>
-    <span className="tb-word" ref={word} title="Where the tempo comes from" />
+    <span className="tb-word" ref={word} title={running ? 'How the show clock is keeping time: locked to the music, holding, or set by hand' : 'Where the tempo comes from'} />
   </div>;
 }

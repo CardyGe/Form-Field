@@ -120,8 +120,8 @@ let session: Session | null = null;
  * What the top bar shows of Map, followed for the window's life: the show's file, whether its autosave failed,
  * and whether the wall is open with the frame rate it last reported. One object per change, for useSyncExternalStore.
  */
-export interface MapStatus { file: string | null; saveFailed: boolean; wallOpen: boolean; fps: number | null }
-let mapStatusNow: MapStatus = { file: null, saveFailed: false, wallOpen: false, fps: null };
+export interface MapStatus { file: string | null; saveFailed: boolean; wallOpen: boolean; fps: number | null; /** Map's Blackout, kept while the wall is closed: it opens dark. */ blackout: boolean }
+let mapStatusNow: MapStatus = { file: null, saveFailed: false, wallOpen: false, fps: null, blackout: false };
 const mapStatusListeners = new Set<() => void>();
 export const mapStatus = (): MapStatus => mapStatusNow;
 export function onMapStatus(listener: () => void): () => void { mapStatusListeners.add(listener); return () => { mapStatusListeners.delete(listener); }; }
@@ -176,6 +176,7 @@ export function toggleMapBlackout(): boolean {
   const s = session;
   if (!s?.outputOpen) return false;
   s.blackout = !s.blackout;
+  setMapStatus({ blackout: s.blackout });
   window.studio?.map.send({ type: 'blackout', on: s.blackout });
   for (const show of blackoutShown) show(s.blackout);
   return true;
@@ -706,7 +707,7 @@ export function useMap(onError: (message: string) => void) {
   const [performing, setPerforming] = useState(() => performService().running);
   useEffect(() => { setPerforming(performService().running); return performService().subscribe(v => setPerforming(v.running)); }, []);
 
-  const setBlackout = (on: boolean) => { kept.blackout = on; setBlackoutState(on); if (outputOpen) bridge?.send({ type: 'blackout', on }); };
+  const setBlackout = (on: boolean) => { kept.blackout = on; setMapStatus({ blackout: on }); setBlackoutState(on); if (outputOpen) bridge?.send({ type: 'blackout', on }); };
   const setFlashGuard = (on: boolean) => { kept.flashGuard = on; setFlashGuardState(on); if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const setTestGrid = (on: boolean) => { kept.testGrid = on; setTestGridState(on); if (outputOpen) bridge?.send({ type: 'testGrid', on }); };
   /** Freeze holds the wall's picture: the instruments stop where they are. */

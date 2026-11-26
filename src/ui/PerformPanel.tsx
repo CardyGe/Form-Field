@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import './perform.css';
 import { REHEARSAL, REHEARSAL_PAUSED } from '../react/audio';
-import { reactivityIfStarted } from '../react/engine';
+import { reactivity, reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
 import { KIND_LABELS } from '../core/library';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
@@ -115,7 +115,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const performKeys = useRef({} as PerformKeyApi).current;
   Object.assign(performKeys, {
     running: () => service.running, press: perform.press, release: perform.release, drop: perform.drop,
-    tap: () => service.action({ type: 'tap' }), follow: () => service.action({ type: 'follow' }), undo: map.undo, redo: map.redo,
+    tap: () => { if (service.running) service.action({ type: 'tap' }); else reactivity().tap(); }, follow: () => service.action({ type: 'follow' }), undo: map.undo, redo: map.redo,
   } satisfies PerformKeyApi);
   useCommands(performCommands(performKeys), [performKeys]);
 

@@ -390,7 +390,9 @@ export default function App() {
     escape: typing => {
       if (workspace.library.current?.matches(':popover-open')) { workspace.library.current.hidePopover(); workspace.libraryButton.current?.focus(); return true; }
       if (workspace.variation.current?.matches(':popover-open')) { workspace.variation.current.hidePopover(); workspace.variationButton.current?.focus(); return true; }
-      if (!typing && workspace.focusMode && !workspace.libraryOpen && !workspace.variationOpen) { workspace.setFocusMode(false); workspace.focusButton.current?.focus(); return true; }
+      // Neither popover is open now, read from the popovers themselves above: the libraryOpen and variationOpen flags
+      // follow toggle events that arrive a task later, so a quick Esc after a close used to be lost.
+      if (!typing && workspace.focusMode) { workspace.setFocusMode(false); workspace.focusButton.current?.focus(); return true; }
       return false;
     },
   } satisfies StudioApi);
@@ -584,7 +586,7 @@ export default function App() {
   };
 
   const studioDoc = <><EditableName label="Project name" value={project.name} maxLength={80} onCommit={name => edit(p => ({ ...p, name }))} /><span className="tb-doc-line">{fileName && <span className="project-file" title={filePath}>{fileName}</span>}<span role="status" className={saved === 'Save project to keep changes' ? 'save-failed' : ''} title={saved === 'Saved' && savedAt ? `Saved${fileName ? ` to ${fileName}` : ''} at ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : undefined}>{saved}</span></span></>;
-  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
+  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews menuContext={`${mode} ${exporting} ${exportOpen}`} /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
     <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
     <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
     <input ref={maskInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], true); e.target.value = ''; }} />

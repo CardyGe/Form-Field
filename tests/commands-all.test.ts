@@ -123,7 +123,7 @@ test('keys read as mac glyphs', () => {
   assert.equal(keyGlyphs([]), '');
 });
 
-test('accelerators: Mod is CmdOrCtrl, digits drop Digit, ? is Shift+/', () => {
+test('accelerators: Mod is CmdOrCtrl, digits drop Digit', () => {
   assert.equal(accelerator('Mod+K'), 'CmdOrCtrl+K');
   assert.equal(accelerator('Shift+Mod+S'), 'Shift+CmdOrCtrl+S');
   assert.equal(accelerator('Space'), 'Space');
@@ -141,11 +141,12 @@ test('the menu is built from the list: File, Edit, View, Output, Tempo, first ke
   assert.deepEqual(file.find(i => i.id === 'file.saveAs'), { id: 'file.saveAs', title: 'Save as', accelerator: 'Shift+CmdOrCtrl+S' });
   const view = model.find(g => g.label === 'View')!.items;
   assert.deepEqual(view.find(i => i.id === 'workspace.map'), { id: 'workspace.map', title: 'Map', accelerator: 'CmdOrCtrl+3' });
-  assert.deepEqual(view.find(i => i.id === 'view.shortcuts'), { id: 'view.shortcuts', title: 'Shortcuts', accelerator: 'Shift+/' });
+  assert.deepEqual(view.find(i => i.id === 'view.shortcuts'), { id: 'view.shortcuts', title: 'Shortcuts' }, '? is not a ⌘ key: no accelerator');
   assert.deepEqual(model.find(g => g.label === 'Output')!.items, [{ id: 'output.blackout', title: 'Blackout' }], 'a bare key gets no accelerator');
   assert.deepEqual(view.find(i => i.id === 'studio.play'), { id: 'studio.play', title: 'Play' });
   assert.deepEqual(model.find(g => g.label === 'Edit')!.items.find(i => i.title === 'Undo')?.accelerator, 'CmdOrCtrl+Z');
-  for (const item of model.flatMap(g => g.items)) assert.ok(!item.accelerator || /CmdOrCtrl\+|^Shift\+\/$/.test(item.accelerator), `${item.id}: ${item.accelerator}`);
+  for (const item of model.flatMap(g => g.items)) assert.ok(!item.accelerator || /CmdOrCtrl\+/.test(item.accelerator), `${item.id}: ${item.accelerator}`);
+  assert.equal(view.some(i => i.id === 'view.escape'), false, 'Close (Esc) is a key only, not a menu item');
   // One Undo, one Tap: the same title in a group is one item, whichever module is enabled runs it.
   const edit = model.find(g => g.label === 'Edit')!.items;
   assert.equal(edit.filter(i => i.title === 'Undo').length, 1);
@@ -171,4 +172,42 @@ test('a command run by name ignores the focused button: Play and Tap are there f
   assert.equal(c.typing, false); assert.equal(c.commandDialog, false); assert.equal(c.focusTag, 'BODY');
   // The key itself still leaves Space to a focused button.
   assert.ok(!listed({ workspace: 'studio', typing: false, focusTag: 'BUTTON' }).includes('studio.play'));
+});
+
+test('Shift+B is Blackout too: Solo (Shift) held in Perform never stops it; Shift+B in a text field types', () => {
+  let toggled = 0;
+  const r = createRegistry();
+  r.register(outputCommands({ blackout: () => { toggled++; return 'map'; } }));
+  r.register(performCommands({ running: () => true } as PerformKeyApi));
+  const shiftB = { key: 'B', code: 'KeyB', metaKey: false, ctrlKey: false, altKey: false, shiftKey: true };
+  for (const workspace of WORKSPACES) {
+    const c: Context = { workspace, typing: false };
+    const command = r.resolve(shiftB, c);
+    assert.equal(command?.id, 'output.blackout', workspace);
+    command!.run(c, true, { ...shiftB, target: null } as unknown as KeyboardEvent);
+  }
+  assert.equal(toggled, 4);
+  const typed = r.resolve(shiftB, { workspace: 'map', typing: true })!.run({ workspace: 'map', typing: true }, true, { ...shiftB, target: { tagName: 'INPUT', type: 'text' } } as unknown as KeyboardEvent);
+  assert.equal(typed, false);
+  assert.equal(toggled, 4);
+});
+
+test('built for a context, the menu greys out what does not run there; the same title is live if any of its commands is', () => {
+  const { r } = everything();
+  const item = (model: ReturnType<typeof menuModel>, id: string) => model.flatMap(g => g.items).find(i => i.id === id);
+  const studio = menuModel(r.all(), handContext({ workspace: 'studio', typing: false }));
+  assert.equal(item(studio, 'file.save')?.enabled, true);
+  assert.equal(item(studio, 'output.blackout')?.enabled, true);
+  const live = menuModel(r.all(), handContext({ workspace: 'live', typing: false }));
+  assert.equal(item(live, 'file.save')?.enabled, false, 'Save is Create\'s');
+  assert.equal(item(live, 'edit.undo')?.enabled, false, 'no undo on Camera');
+  const map = menuModel(r.all(), handContext({ workspace: 'map', typing: false }));
+  assert.equal(map.flatMap(g => g.items).find(i => i.title === 'Undo')?.enabled, true, 'Undo is Map\'s there');
+  assert.equal(map.flatMap(g => g.items).find(i => i.title === 'Tap')?.enabled, true);
+  const exporting = menuModel(r.all(), handContext({ workspace: 'studio', typing: false, exporting: true }));
+  assert.equal(item(exporting, 'workspace.map')?.enabled, false);
+  assert.equal(item(exporting, 'workspace.studio')?.enabled, true);
+  assert.equal(item(exporting, 'file.new')?.enabled, false);
+  // Without a context the model says nothing about it (main treats that as enabled).
+  assert.equal(item(menuModel(r.all()), 'file.save')?.enabled, undefined);
 });

@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import type { Workspace } from '../../commands/registry';
 import { mapStatus, onMapStatus } from '../useMap';
 import { Clock } from './Clock';
@@ -19,11 +19,34 @@ function ShowDoc() {
   </div>;
 }
 
+/** The rows whose buttons a pointer click leaves unfocused: the top bar, each workspace's toolbar and the status line. */
+export const NO_POINTER_FOCUS = '.top-bar, .ws-toolbar, .status-line';
+
+/**
+ * A pointer click on a button in those rows does what it does but leaves focus off the button, so the next Space or
+ * Enter is a key again (Tap, Play), never a second press of Blackout or Open output. What had focus lets go of it, as
+ * a click would make it (a field being typed in commits). Keyboard focus (Tab) is untouched.
+ */
+export function usePointerClicksKeepKeys(): void {
+  useEffect(() => {
+    const down = (e: MouseEvent) => {
+      const button = e.button === 0 && e.target instanceof Element ? e.target.closest('button') : null;
+      if (!button || button.disabled || !button.closest(NO_POINTER_FOCUS)) return;
+      e.preventDefault();
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused !== document.body && focused !== button) focused.blur();
+    };
+    document.addEventListener('mousedown', down, true);
+    return () => document.removeEventListener('mousedown', down, true);
+  }, []);
+}
+
 /**
  * The one top bar, the same on every workspace: the workspaces, what is open, the clock, sound and MIDI, and the projector.
  * `studio` is Create's own document slot (its project name, file and save state). `onSwitch` is the path ⌘1–⌘4 take too.
  */
 export function TopBar({ mode, exporting, studio, onSwitch }: { mode: Workspace; exporting: boolean; studio: ReactNode; onSwitch: (to: Workspace) => void }) {
+  usePointerClicksKeepKeys();
   return <header className="top-bar">
     <div className="tb-brand"><span className="tb-mark" aria-hidden="true">f</span><span className="tb-brand-name">Form &amp; Field</span></div>
     <nav className="tb-tabs" role="group" aria-label="Workspace">

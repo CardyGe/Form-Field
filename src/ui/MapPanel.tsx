@@ -732,8 +732,12 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
   const cornersHint = cornersMode ? `Stage corners: drag a numbered corner, or use the arrow keys on corner ${cornerIndex + 1} (Shift for 10 pixels, Tab for the next corner). This screen stays flat; the projector bends.` : null;
   // What needs the operator stays in Map's own row: refusals, save and send failures, an instrument that could not start.
   const alert = reason ?? map.saveError ?? map.sendWarning ?? failing;
-  // Map's everyday status reads in the status line, where there is no help to show.
-  const note = inspectorNote ?? map.notice ?? cornersHint ?? penHint ?? (map.loaded ? 'Ready' : 'Loading…');
+  // What Map just did or could not do (opened, saved, a file that could not be read, a bad field) stays in the status
+  // line's warnings, where hover help never covers it, until the next change replaces or clears it.
+  const result = inspectorNote ?? map.notice;
+  useEffect(() => { statusStore.warn('map-notice', result); return () => statusStore.warn('map-notice', null); }, [result]);
+  // Map's everyday status (Ready, the mode it is in) reads in the status line where there is no help to show.
+  const note = cornersHint ?? penHint ?? (map.loaded ? 'Ready' : 'Loading…');
   useEffect(() => { statusStore.setNote(note); return () => statusStore.setNote(null); }, [note]);
   // Safety stays on screen whatever else the status line is saying.
   const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
@@ -770,7 +774,7 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
         <label className="live-inline">Projector<select aria-label="Projector" value={map.display ?? ''} disabled={map.outputOpen || !map.displays.length} onChange={e => map.setDisplay(Number(e.target.value))}>
           {map.displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
         {map.outputOpen ? <button className="primary-button" onClick={map.closeOutput}>Close output</button>
-          : <button className="primary-button" disabled={!map.desktop || map.display === null} title="Show the stage on the chosen projector, full screen · On this screen it opens as a window you can move · Esc closes it" onClick={() => void map.openOutput()}>Open output</button>}
+          : <button className="primary-button" disabled={!map.desktop || map.display === null} title="Show the stage on the chosen projector, full screen · On this screen it opens as a window you can move · Close output takes it down" onClick={() => void map.openOutput()}>Open output</button>}
         <span className="divider" />
         <button className={`text-button live-toggle ${map.blackout ? 'on' : ''}`} aria-pressed={map.blackout} title="Black out the projector" onClick={() => map.setBlackout(!map.blackout)}><Icon name="eyeOff" size={16} /><span>Blackout</span></button>
         <button className={`text-button live-toggle ${map.freeze ? 'on' : ''}`} aria-pressed={map.freeze} title="Hold the picture: the instruments stop where they are" onClick={() => map.setFreeze(!map.freeze)}><Icon name="pause" size={16} /><span>Freeze</span></button>

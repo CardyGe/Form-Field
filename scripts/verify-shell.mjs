@@ -2,6 +2,7 @@
 // Run: npm run test:shell   (builds first). Uses a throwaway user-data folder under work/shell/<timestamp>/.
 // It pins what the keys do now, so later changes to how keys are wired can be checked against it.
 // B is Blackout on every screen except while typing, and on the projector window; Escape never closes a projector window.
+// Space is Tap in Map and Perform even after a toolbar button was clicked: a clicked toolbar button never keeps the focus.
 // Writes a screenshot of each screen to the same folder.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -66,6 +67,14 @@ const closeAndWait = async (win, close, reopen) => {
   await closed;
   await reopen.waitFor();
 };
+
+// The top bar's Blackout, and what it and the status line say about it.
+const topBlackout = () => topBar().locator('button.tb-blackout');
+const blackoutShown = async () => ({ pressed: await topBlackout().getAttribute('aria-pressed'), text: (await topBlackout().textContent()).trim(),
+  warned: await statusLine().locator('.sl-warn').filter({ hasText: /^Blackout on$/ }).count() });
+const topBpm = async () => parseFloat(await topBar().getByRole('button', { name: 'BPM', exact: true }).textContent());
+const tapSpace = async (gap, times = 4) => { for (let i = 0; i < times; i++) { if (i) await sleep(gap); await page.keyboard.press('Space'); } };
+const focusMain = () => app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => !x.webContents.getURL().includes('#')); w?.focus(); w?.webContents.focus(); });
 
 try {
   await page.getByText('Export engine ready', { exact: true }).waitFor();
@@ -348,6 +357,37 @@ try {
     await waitFor(async () => (await pressed(blackoutButton())) === 'false', 'Blackout to turn off from the projector window');
   });
 
+  await check('Map: after a click on Open output, Space taps the tempo and the projector stays open (the button never kept the focus)', async () => {
+    await focusMain(); await sleep(200);
+    const close = page.getByRole('button', { name: 'Close output', exact: true });
+    assert.equal(await close.evaluate(el => el === document.activeElement), false, 'the clicked Open output button (now Close output) has the focus');
+    const before = await topBpm();
+    await tapSpace(500);
+    await sleep(800);
+    assert.equal(mapWall.isClosed(), false, 'Space closed the projector window');
+    assert.equal(await close.count(), 1);
+    await waitFor(async () => Math.abs((await topBpm()) - 120) <= 8, 'four Space taps 500 ms apart to read about 120 BPM')
+      .catch(async e => { throw new Error(`${e.message}: reads ${await topBpm()} (was ${before})`); });
+  });
+
+  await check('Map: after a click on the top bar\'s Blackout, Space taps the tempo and never toggles Blackout; the top bar and status line show Blackout on', async () => {
+    assert.equal(await pressed(blackoutButton()), 'false');
+    await topBlackout().click();
+    await waitFor(async () => (await pressed(blackoutButton())) === 'true', 'Blackout to be on from the top bar');
+    await waitFor(async () => { const b = await blackoutShown(); return b.pressed === 'true' && b.text === 'Blackout on' && b.warned === 1; }, 'the top bar and the status line to show Blackout on', 3000)
+      .catch(async e => { throw new Error(`${e.message}: ${JSON.stringify(await blackoutShown())}`); });
+    assert.equal(await topBlackout().evaluate(el => el === document.activeElement), false, 'the clicked Blackout button has the focus');
+    const before = await topBpm();
+    await tapSpace(400);
+    await sleep(600);
+    assert.equal(await pressed(blackoutButton()), 'true', 'Space toggled Blackout');
+    await waitFor(async () => Math.abs((await topBpm()) - 150) <= 8, 'four Space taps 400 ms apart to read about 150 BPM')
+      .catch(async e => { throw new Error(`${e.message}: reads ${await topBpm()} (was ${before})`); });
+    await topBlackout().click();
+    await waitFor(async () => (await pressed(blackoutButton())) === 'false', 'Blackout to be off again');
+    await waitFor(async () => { const b = await blackoutShown(); return b.pressed === 'false' && b.text === 'Blackout' && b.warned === 0; }, 'the Blackout on state to clear', 3000);
+  });
+
   await check('Map: Close output closes the projector window', async () => {
     await closeAndWait(mapWall, page.getByRole('button', { name: 'Close output', exact: true }), page.getByRole('button', { name: 'Open output', exact: true }));
   });
@@ -391,11 +431,16 @@ try {
     const bpm = page.getByLabel('BPM', { exact: true }).first();
     await bpm.waitFor();
     const read = async () => (await bpm.evaluate(el => 'value' in el && el.value !== undefined && el.tagName === 'INPUT' ? `${el.value} BPM` : el.textContent)).trim();
+    // The checks before left the tempo at 150: type another first, so the taps must change it.
+    await topBar().getByRole('button', { name: 'BPM', exact: true }).click();
+    await topBar().getByLabel('Type a tempo', { exact: true }).fill('100');
+    await page.keyboard.press('Enter');
+    await waitFor(async () => Math.abs((await topBpm()) - 100) < 0.5, 'the typed tempo of 100');
     const before = await read();
     assert.notEqual(before, '150 BPM', 'the readout already shows the tapped tempo');
     await page.getByLabel('Stage area', { exact: true }).focus();
     for (let i = 0; i < 4; i++) { if (i) await sleep(400); await page.keyboard.press('Space'); }
-    await waitFor(async () => (await read()) !== before, 'the BPM readout to change');
+    await waitFor(async () => Math.abs(parseInt(await read(), 10) - 150) <= 8, 'the BPM readout to read about 150').catch(() => {});
     const tapped = parseInt(await read(), 10);
     assert.ok(Math.abs(tapped - 150) <= 8, `four taps 400 ms apart read ${tapped} BPM`);
   });
@@ -418,17 +463,19 @@ try {
   // ---- Perform ----
   let wall;
   const view = () => page.evaluate(() => window.__studioTest.perform());
-  await check('Perform: Space with the show stopped does nothing', async () => {
+  await check('Perform: Space with the show stopped taps the tempo and starts nothing, also after a click on a toolbar button', async () => {
     await go('Perform');
     await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
     const before = await view();
     assert.equal(before.running, false);
     await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 4 } });
-    await page.keyboard.press('Space');
+    const bpmBefore = await topBpm();
+    await tapSpace(500);
     await sleep(300);
     const after = await view();
     assert.equal(after.running, false);
-    assert.deepEqual(after.clock, before.clock);
+    await waitFor(async () => Math.abs((await topBpm()) - 120) <= 8, 'four Space taps 500 ms apart to read about 120 BPM in Perform')
+      .catch(async e => { throw new Error(`${e.message}: reads ${await topBpm()} (was ${bpmBefore})`); });
     assert.equal(await page.getByRole('button', { name: 'Start show' }).count(), 1);
     assert.equal(await page.getByRole('button', { name: 'End show' }).count(), 0);
   });
@@ -493,6 +540,20 @@ try {
     await waitFor(async () => !(await flashing()), 'amber strip 1 to clear');
   });
 
+  await check('Perform: B blacks out with a clip menu open, and the menu stays open', async () => {
+    await page.locator('[data-cell="0-0"]').click({ button: 'right' });
+    const menu = page.getByRole('menu', { name: /options$/ });
+    await menu.waitFor();
+    assert.equal((await blackoutShown()).pressed, 'false');
+    await page.keyboard.press('b');
+    await waitFor(async () => (await blackoutShown()).pressed === 'true', 'Blackout to be on from B with the clip menu open', 3000);
+    assert.equal(await menu.count(), 1, 'B closed the clip menu');
+    await page.keyboard.press('b');
+    await waitFor(async () => (await blackoutShown()).pressed === 'false', 'Blackout to be off from a second B', 3000);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+  });
+
   // Leaving Map closes its wall unless a show is running: during the show it stays open on every screen.
   await check('Studio: during a show, typing brief in the project name leaves Blackout alone; b on the page or on a focused slider toggles the Map projector\'s Blackout', async () => {
     await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => !x.webContents.getURL().includes('#')); w?.focus(); w?.webContents.focus(); }); await sleep(200);
@@ -530,6 +591,35 @@ try {
     await slider.focus(); await page.keyboard.press('b');
     await toMap();
     await waitFor(async () => (await pressed(blackoutButton())) === 'false', 'Blackout to be off after a second b on the slider');
+    await go('Perform');
+    await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+    assert.equal((await view()).running, true, 'the show is still running');
+  });
+
+  await check('Create: B with the Map projector open shows Blackout on in the top bar and the status line; a click on Blackout then Space plays, not Blackout', async () => {
+    await go('Studio'); await shown('Create');
+    await bodyFocus(); await page.keyboard.press('b');
+    await waitFor(async () => { const b = await blackoutShown(); return b.pressed === 'true' && b.text === 'Blackout on' && b.warned === 1; }, 'Blackout on in the top bar and the status line', 3000)
+      .catch(async e => { throw new Error(`${e.message}: ${JSON.stringify(await blackoutShown())}`); });
+    await page.mouse.move(2, 400); await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+    await page.screenshot({ path: path.join(out, 'blackout-on.png') });
+    await page.keyboard.press('b');
+    await waitFor(async () => { const b = await blackoutShown(); return b.pressed === 'false' && b.text === 'Blackout' && b.warned === 0; }, 'Blackout off and its warning gone', 3000);
+    // A pointer click on the top bar's Blackout leaves the focus where it was: Space then plays or pauses.
+    await page.evaluate(() => document.activeElement?.blur());
+    const badge = page.locator('.viewer-options .live-badge');
+    const playingBefore = (await badge.textContent()).trim();
+    await topBlackout().click();
+    await waitFor(async () => (await blackoutShown()).pressed === 'true', 'Blackout on from the top bar in Create', 3000);
+    await page.keyboard.press('Space');
+    await waitFor(async () => (await badge.textContent()).trim() !== playingBefore, 'Space to toggle play', 3000)
+      .catch(async e => { throw new Error(`${e.message}: reads ${await badge.textContent()}, focus on ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))}`); });
+    await sleep(300);
+    assert.equal((await blackoutShown()).pressed, 'true', 'Space toggled Blackout in Create');
+    await page.keyboard.press('Space');
+    await waitFor(async () => (await badge.textContent()).trim() === playingBefore, 'Space to toggle play back', 3000);
+    await topBlackout().click();
+    await waitFor(async () => (await blackoutShown()).pressed === 'false', 'Blackout off again', 3000);
     await go('Perform');
     await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
     assert.equal((await view()).running, true, 'the show is still running');

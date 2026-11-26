@@ -2,6 +2,17 @@
 
 A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha.
 
+## What moved in this build
+
+One top bar, one clock and one status line now serve every workspace, and every key goes through one command list. A few keys moved:
+
+- **Space taps the tempo in Map** (it was B). In Perform Space taps too; in Create it still plays and pauses.
+- **B is Blackout on every screen**, including the projector windows, except while you type in a text field. The top bar's Blackout button reads **Blackout on** and the status line warns while it is on.
+- **L opens the library** in Create (it was B). The layer list no longer has a key; use the Layers button.
+- **⌘1–⌘4 switch workspaces**: Create, Camera, Map, Perform.
+- **Esc no longer closes the projector.** Use **Close output**.
+- **⌘ is the only command key on Mac.** ⌘K searches every command; **?** lists the shortcuts.
+
 ## What's new: Meridian (alpha)
 
 - **Meridian (alpha):** a generative artwork and live instrument. Its default style, **Evolve**, is one calm, continuous structure of mostly white rings, arcs and spokes that slowly morphs through 15 forms and never resets. **Pulse** and **Dense** remain selectable. Treat it as alpha until feedback from its first party is in.
@@ -179,9 +190,9 @@ For sharing, `npm run build:signal` creates the static site in `work/signal-melt
 2. Open **Live**. The first time, macOS asks for camera access. If it was refused, allow Form & Field in System Settings › Privacy & Security › Camera and reopen the app.
 3. Choose the camera under **Source**. **Test pattern** gives moving shapes to try a look without a camera, and **Use a video file** plays a clip in the preview.
 4. Tick **Show tracking** to see the camera with the movement it has found drawn over it. Use the four **Area** sliders to leave out screens, curtains and bystanders. Raise **Camera noise floor** if a still room lights up; raise **Sensitivity** if gestures barely register. This view only ever appears on your screen.
-5. Choose the projector under **Display** and press **Open output**. The artwork fills that display. **Esc** closes it.
+5. Choose the projector under **Display** and press **Open output**. The artwork fills that display. **Close output** takes it down; Esc never closes a projector.
 
-**Blackout** makes the output black at once while everything keeps running. **Clear** wipes the artwork.
+**Blackout** (or **B**, on any screen) makes the output black at once while everything keeps running. **Clear** wipes the artwork.
 
 **Paint** is the first look. Moving lays down opaque, bristly strokes of colour; standing still lets them fade. Movement response sets how readily paint appears, Stroke length and Spread shape each throw, Bristle goes from broad strokes to fine hairs, Fade time is how long paint lasts, and Colour change is how quickly the colour moves through the palette.
 
@@ -232,15 +243,19 @@ The canvas takes priority. The slim left rail selects layers; expand **Layers** 
 
 Playback, timeline, duration and **Vary** share one compact bottom dock. The settings button beside Vary opens variation amount and **Keep** locks. Panel layout is remembered separately from the composition.
 
-| Shortcut | Workspace action |
+| Shortcut | Action |
 | --- | --- |
-| **B** | Show/hide Library |
-| **L** | Expand/collapse the layer list |
+| **⌘1–⌘4** | Switch workspace: Create, Camera, Map, Perform |
+| **⌘K** | Search every command |
+| **?** | List the shortcuts |
+| **B** | Blackout, on every screen (except while typing in a text field) |
+| **L** | Show/hide the Library |
 | **I** | Show/hide the inspector |
 | **F** | Focus the preview; press again to restore the layout |
-| **Esc** | Close an open drawer/settings panel, then exit focus mode |
+| **Space** | Play/pause in Create; tap the tempo in Map and Perform |
+| **Esc** | Close an open drawer/settings panel, then exit focus mode. Esc never closes a projector |
 
-These shortcuts leave text fields and export dialogs alone. Focus mode also has a visible exit button. The desktop window can be resized to 960 × 640.
+The layer list has no key: use the Layers button. These shortcuts leave text fields and export dialogs alone. Focus mode also has a visible exit button. The desktop window can be resized to 960 × 640.
 
 The [workspace research and measurements](docs/research/workspace-ux-2026-11-10.md) record the design rationale and before/after canvas area. `npm run test:ui` builds the current app and verifies the workspace, gestures, persistence and native media exports. The earlier fixed-panel smoke script is retained as `scripts/verify-ui-legacy.mjs` for reference.
 

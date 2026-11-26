@@ -23,6 +23,8 @@ test('anything else is refused', () => {
     null, 'File', {}, [null], [{ label: 'File' }], [{ label: 5, items: [] }], [{ label: '', items: [] }],
     [{ label: 'File', items: 'x' }], [{ label: 'File', items: [{ id: 'a' }] }], [{ label: 'File', items: [{ id: 3, title: 'A' }] }],
     [{ label: 'File', items: [{ id: 'a', title: 'A', accelerator: 7 }] }],
+    [{ label: 'File', items: [{ id: 'a', title: 'A', enabled: 'yes' }] }],
+    [{ label: 'File', items: [{ id: 'a', title: 'A', enabled: 1 }] }],
     [{ label: 'File', items: [{ id: 'a b', title: 'A' }] }],
     [{ label: 'x'.repeat(41), items: [] }],
     [{ label: 'File', items: [{ id: 'a', title: 'x'.repeat(61) }] }],
@@ -70,4 +72,19 @@ test('before the page sends a model the menu still has the app, Edit roles, View
   assert.deepEqual(template.map(m => m.label), ['Form & Field', 'Edit', 'View', 'Window']);
   assert.deepEqual(template[1].submenu.map(i => i.role), ['undo', 'redo', undefined, 'cut', 'copy', 'paste', 'selectAll']);
   assert.deepEqual(template[2].submenu.map(i => i.role), ['togglefullscreen', 'toggleDevTools']);
+});
+
+test('enabled passes through validation; a disabled item is greyed, but a native edit item stays live', () => {
+  const withEnabled = [
+    { label: 'File', items: [{ id: 'file.save', title: 'Save', accelerator: 'CmdOrCtrl+S', enabled: false }] },
+    { label: 'Edit', items: [{ id: 'edit.undo', title: 'Undo', accelerator: 'CmdOrCtrl+Z', enabled: false }] },
+    { label: 'Output', items: [{ id: 'output.blackout', title: 'Blackout', enabled: true }] },
+  ];
+  assert.deepEqual(validateMenuModel(withEnabled), withEnabled);
+  const template = menuTemplate(validateMenuModel(withEnabled), { appName: 'Form & Field', devTools: false, send: () => {} });
+  const item = id => template.flatMap(m => m.submenu).find(i => i.id === id);
+  assert.equal(item('file.save').enabled, false);
+  assert.equal(item('output.blackout').enabled, true);
+  assert.equal(item('edit.undo').enabled, true, 'a text field elsewhere still needs the native undo through it');
+  assert.equal(menuTemplate(model, { appName: 'x', devTools: false, send: () => {} }).flatMap(m => m.submenu).find(i => i.id === 'file.save').enabled, true, 'no enabled field: enabled');
 });

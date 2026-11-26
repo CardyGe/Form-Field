@@ -17,8 +17,9 @@ function runOnce(command: Command, c: Context) {
 /**
  * The views over the command list: ⌘K search, the ? shortcut sheet and the application menu. One dialog at a time;
  * closing it gives focus back to where it was opened from, before a chosen command runs.
+ * `menuContext` names what the menu's greyed items follow (the workspace, an export): a change rebuilds the menu.
  */
-export function CommandViews() {
+export function CommandViews({ menuContext = '' }: { menuContext?: string }) {
   const registry = useRegistry(), contextOf = useCommandContext();
   const [open, setOpen] = useState<'search' | 'sheet' | null>(null);
   const openRef = useRef(open), opener = useRef<HTMLElement | null>(null);
@@ -53,16 +54,21 @@ export function CommandViews() {
     runOnce(command, c);
   };
 
-  // The menu: rebuilt from the list when it changes, at most every 100 ms.
+  // The menu: rebuilt from the list, and for the screen it is used on, when either changes, at most every 100 ms.
+  // Each item is greyed where no command behind it runs, as a click from the menu would find it.
+  const sendMenu = useRef<() => void>(() => {});
   useEffect(() => {
     const menu = window.studio?.menu;
     if (!menu) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const send = () => { clearTimeout(timer); timer = setTimeout(() => menu.set(menuModel(registry.all())), 100); };
+    const send = () => { clearTimeout(timer); timer = setTimeout(() => menu.set(menuModel(registry.all(), context(document.activeElement))), 100); };
+    sendMenu.current = send;
     send();
     const off = registry.subscribe(send);
-    return () => { clearTimeout(timer); off(); };
+    return () => { clearTimeout(timer); off(); sendMenu.current = () => {}; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registry]);
+  useEffect(() => sendMenu.current(), [menuContext]);
   // A menu item names one command; whichever command with its group and title is enabled here runs (Undo on any screen).
   useEffect(() => window.studio?.menu?.onCommand(id => {
     const all = registry.all(), named = all.find(command => command.id === id);

@@ -4,8 +4,8 @@
 
 @layer shell {
   /* ---- the top bar: one for every workspace, 48 px, controls 28 px ---- */
-  .top-bar { height: 48px; min-height: 48px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px; overflow: hidden; background: var(--ff-panel); border-bottom: 1px solid var(--ff-line); color: var(--ff-text); font: 13px/1.3 var(--ff-font); -webkit-app-region: drag; }
-  .top-bar button, .top-bar input { -webkit-app-region: no-drag; font-family: inherit; }
+  .top-bar { height: 48px; min-height: 48px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px; overflow: hidden; background: var(--ff-panel); border-bottom: 1px solid var(--ff-line); color: var(--ff-text); font: 13px/1.3 var(--ff-font); }
+  .top-bar button, .top-bar input { font-family: inherit; }
   .top-bar :focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
   .tb-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-weight: 600; white-space: nowrap; }
   .tb-mark { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; background: var(--ff-accent); color: var(--ff-accent-ink); font: 700 13px/1 var(--ff-font); }
@@ -56,6 +56,8 @@
   .tb-out span { font-size: 11px; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
   .tb-blackout { height: 28px; flex-shrink: 0; padding: 0 12px; border: 1px solid color-mix(in oklab, var(--ff-live) 45%, var(--ff-bg)); border-radius: var(--ff-r); background: color-mix(in oklab, var(--ff-live) 12%, var(--ff-bg)); color: var(--ff-live); font-size: 12px; font-weight: 600; }
   .tb-blackout:hover { background: color-mix(in oklab, var(--ff-live) 22%, var(--ff-bg)); }
+  /* Blackout on: filled, so the room going dark is plain from across the desk. */
+  .tb-blackout[aria-pressed="true"], .tb-blackout[aria-pressed="true"]:hover { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); }
 
   /* Narrower windows: words that repeat what is plain go first, then the meter; every control stays. */
   @media (max-width: 1360px) {

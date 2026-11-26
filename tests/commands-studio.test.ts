@@ -25,7 +25,7 @@ function setup() {
     calls.length = 0;
     const cmd = r.resolve(key, c);
     if (!cmd) return null;
-    const handled = cmd.run(c, true);
+    const handled = cmd.run(c, true, (key as { target?: unknown }).target ? key as KeyboardEvent : undefined);
     return { calls: calls.slice(), handled: handled !== false };
   };
   return { r, press, setEscape: (v: boolean) => { escapeHandles = v; } };
@@ -60,8 +60,12 @@ test('studio letters stay out of text fields, file keys do not, undo leaves nati
   const { press } = setup();
   const typing = ctx({ typing: true, focusTag: 'INPUT' });
   for (const code of ['KeyF', 'KeyL', 'KeyI', 'Space']) assert.equal(press(k({ code }), typing), null, code);
-  assert.equal(press(mod('KeyZ'), typing), null);
-  assert.equal(press(mod('KeyZ', { shiftKey: true }), typing), null);
+  // In a text entry ⌘Z and ⇧⌘Z are the field's own: the command lets the key through.
+  const inField = (key: KeyLike, target: object) => ({ ...key, target }) as unknown as KeyLike;
+  const textBox = { tagName: 'INPUT', type: 'text' };
+  assert.equal(press(inField(mod('KeyZ'), textBox), typing)?.handled, false);
+  assert.equal(press(inField(mod('KeyZ', { shiftKey: true }), textBox), typing)?.handled, false);
+  assert.deepEqual(press(inField(mod('KeyZ'), textBox), typing)?.calls, []);
   assert.deepEqual(press(mod('KeyS'), typing)?.calls, ['save:false']);
   assert.deepEqual(press(mod('KeyO'), typing)?.calls, ['open']);
   assert.deepEqual(press(mod('KeyN'), typing)?.calls, ['new']);
@@ -158,4 +162,19 @@ test('the dispatcher releases a held command by identity, on its keyup, on blur 
   assert.deepEqual(log, ['next:true', 'next:false'], 'Cmd lets go of every held key');
   d.keyup(ev({ code: 'KeyN' }) as unknown as KeyboardEvent);
   assert.deepEqual(log, ['next:true', 'next:false']);
+});
+
+test('⌘Z and ⇧⌘Z undo the composition while a dropdown or slider has focus (it is not a text entry)', () => {
+  const { press } = setup();
+  const typing = ctx({ typing: true, focusTag: 'SELECT' });
+  const on = (key: KeyLike, target: object) => ({ ...key, target }) as unknown as KeyLike;
+  assert.deepEqual(press(on(mod('KeyZ'), { tagName: 'SELECT' }), typing)?.calls, ['undo']);
+  assert.deepEqual(press(on(mod('KeyZ', { shiftKey: true }), { tagName: 'SELECT' }), typing)?.calls, ['redo']);
+  assert.deepEqual(press(on(mod('KeyZ'), { tagName: 'INPUT', type: 'range' }), ctx({ typing: true, focusTag: 'INPUT' }))?.calls, ['undo']);
+  assert.deepEqual(press(on(mod('KeyZ'), { tagName: 'TEXTAREA' }), ctx({ typing: true, focusTag: 'TEXTAREA' }))?.calls, []);
+});
+
+test('Escape (Close) is a key only: hidden from search and the menu', () => {
+  const { r } = setup();
+  assert.equal(r.all().find(c => c.id === 'view.escape')?.hidden, true);
 });

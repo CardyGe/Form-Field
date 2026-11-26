@@ -9,7 +9,7 @@ const ID = /^[A-Za-z0-9_.-]+$/;
 
 const text = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max;
 
-/** The model as { label, items: [{ id, title, accelerator? }] }[], copied with only those fields; throws on anything else. */
+/** The model as { label, items: [{ id, title, accelerator?, enabled? }] }[], copied with only those fields; throws on anything else. */
 function validateMenuModel(model) {
   const refuse = () => { throw new TypeError('Expected a menu model.'); };
   if (!Array.isArray(model) || model.length > LIMITS.groups) refuse();
@@ -20,7 +20,8 @@ function validateMenuModel(model) {
       items: group.items.map(item => {
         if (!item || typeof item !== 'object' || !text(item.id, LIMITS.id) || !ID.test(item.id) || !text(item.title, LIMITS.title)) refuse();
         if (item.accelerator !== undefined && !text(item.accelerator, LIMITS.accelerator)) refuse();
-        return item.accelerator === undefined ? { id: item.id, title: item.title } : { id: item.id, title: item.title, accelerator: item.accelerator };
+        if (item.enabled !== undefined && typeof item.enabled !== 'boolean') refuse();
+        return { id: item.id, title: item.title, ...(item.accelerator === undefined ? {} : { accelerator: item.accelerator }), ...(item.enabled === undefined ? {} : { enabled: item.enabled }) };
       }),
     };
   });
@@ -34,6 +35,9 @@ const NATIVE = { 'CmdOrCtrl+Z': 'undo', 'Shift+CmdOrCtrl+Z': 'redo', 'CmdOrCtrl+
 function menuTemplate(model, { appName, devTools, send }) {
   const generated = label => (model.find(g => g.label === label)?.items ?? []).map(item => ({
     id: item.id, label: item.title, ...(item.accelerator ? { accelerator: item.accelerator } : {}), registerAccelerator: false,
+    // Greyed where no command behind it runs. An item standing for a native edit (⌘Z, ⇧⌘Z) stays live, so a text field's
+    // own undo still reaches it on a screen with no undo of its own.
+    enabled: item.enabled !== false || !!NATIVE[item.accelerator],
     click: (_menuItem, window, event) => {
       if (!event?.triggeredByAccelerator) { send(item.id); return; }
       const native = NATIVE[item.accelerator];

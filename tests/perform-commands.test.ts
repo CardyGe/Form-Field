@@ -109,15 +109,20 @@ test('Space taps and F follows once per press, and Space\'s key-up is kept from 
   assert.deepEqual(actions.splice(0), ['follow']);
 });
 
-test('with the show stopped, controller keys, Space and F let the key through', () => {
+test('with the show stopped, controller keys and F let the key through; Space still taps, also on a focused button', () => {
   const { events, actions, dispatcher } = setup(false);
-  for (const code of ['Digit1', 'KeyQ', 'Space', 'KeyF', 'ShiftLeft', 'Backslash']) {
+  for (const code of ['Digit1', 'KeyQ', 'KeyF', 'ShiftLeft', 'Backslash']) {
     const down = ev('keydown', code);
     dispatcher.keydown(down); dispatcher.keyup(ev('keyup', code));
     assert.equal(down.prevented, false, code);
   }
   assert.deepEqual(events, []);
   assert.deepEqual(actions, []);
+  const button = { tagName: 'BUTTON', closest: () => null } as unknown as EventTarget;
+  const down = ev('keydown', 'Space', { target: button }), up = ev('keyup', 'Space', { target: button });
+  dispatcher.keydown(down); dispatcher.keyup(up);
+  assert.deepEqual(actions, ['tap']);
+  assert.equal(down.prevented && up.prevented, true, 'the button never clicks');
 });
 
 test('a text field, a menu or a dialog keeps the controller keys, a slider does not', () => {
@@ -164,4 +169,21 @@ test('Perform undo is Cmd Z only and repeats', () => {
   dispatcher.keydown(typed);
   assert.equal(typed.prevented, false);
   assert.deepEqual(actions, ['undo']);
+});
+
+test('Space taps on a focused dropdown or slider; a text field, a menu or a dialog keeps it', () => {
+  const { actions, dispatcher } = setup();
+  const select = { tagName: 'SELECT', closest: () => null } as unknown as EventTarget;
+  const slider = { tagName: 'INPUT', type: 'range', closest: () => null } as unknown as EventTarget;
+  for (const target of [select, slider]) {
+    const down = ev('keydown', 'Space', { target });
+    dispatcher.keydown(down); dispatcher.keyup(ev('keyup', 'Space', { target }));
+    assert.equal(down.prevented, true);
+  }
+  assert.deepEqual(actions.splice(0), ['tap', 'tap']);
+  const dialog = { tagName: 'BUTTON', closest: (s: string) => s.includes('dialog') ? {} : null } as unknown as EventTarget;
+  const down = ev('keydown', 'Space', { target: dialog });
+  dispatcher.keydown(down); dispatcher.keyup(ev('keyup', 'Space', { target: dialog }));
+  assert.equal(down.prevented, false);
+  assert.deepEqual(actions, []);
 });

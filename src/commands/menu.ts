@@ -1,6 +1,7 @@
-import type { Command } from './registry';
+import { isEnabled, type Command, type Context } from './registry';
 
-export interface MenuItem { id: string; title: string; accelerator?: string }
+/** `enabled` is set when the model is built for a context: false greys the item out where no command with its title runs. */
+export interface MenuItem { id: string; title: string; accelerator?: string; enabled?: boolean }
 export interface MenuGroup { label: string; items: MenuItem[] }
 
 /** The groups the application menu shows, in its order. The rest (Map, Perform, Create, Meridian) live on their screens. */
@@ -20,19 +21,22 @@ export function accelerator(key: string): string {
 
 /**
  * The application menu, from the command list. Hidden commands, and those marked `menu: false`, are left out; a command's first key is its accelerator
- * when it carries a modifier (⌘K, ⇧⌘S, ? as Shift+/); bare keys (B, Space, F, Esc) show in search and the sheet only.
+ * only when it carries ⌘ (⌘K, ⇧⌘S); every other key (B, ?, Space, F, Esc) shows in search and the sheet only.
  * The same title in one group is one item (Undo from Studio, Map and Perform): the renderer runs whichever is enabled.
+ * With a context, each item says whether any command behind it is enabled there.
  */
-export function menuModel(all: Command[]): MenuGroup[] {
+export function menuModel(all: Command[], c?: Context): MenuGroup[] {
   const groups: MenuGroup[] = [];
   for (const label of MENU_GROUPS) {
     const items: MenuItem[] = [], seen = new Set<string>();
     for (const command of all) {
       if (command.group !== label || command.hidden || command.menu === false || seen.has(command.title)) continue;
       seen.add(command.title);
-      // Only keys with a modifier: a bare key in the native menu could stand between the operator and a text field.
-      const first = command.keys?.find((key, i) => i === 0 && (key.includes('Mod+') || key === '?'));
-      items.push(first ? { id: command.id, title: command.title, accelerator: accelerator(first) } : { id: command.id, title: command.title });
+      // Only ⌘ keys: any other key in the native menu could stand between the operator and a text field.
+      const first = command.keys?.find((key, i) => i === 0 && key.includes('Mod+'));
+      const item: MenuItem = first ? { id: command.id, title: command.title, accelerator: accelerator(first) } : { id: command.id, title: command.title };
+      if (c) item.enabled = all.some(other => other.group === label && other.title === command.title && isEnabled(other, c));
+      items.push(item);
     }
     if (items.length) groups.push({ label, items });
   }

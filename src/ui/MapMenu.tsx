@@ -50,8 +50,8 @@ export default function MapMenu({ x, y, entries, label, onClose }: { x: number; 
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); buttons[(index - 1 + buttons.length) % buttons.length]?.focus(); }
     else if (e.key === 'Home') { e.preventDefault(); buttons[0]?.focus(); }
     else if (e.key === 'End') { e.preventDefault(); buttons.at(-1)?.focus(); }
-    // Keys pressed inside the menu belong to it, never to the stage behind it.
-    e.stopPropagation();
+    // Keys pressed inside the menu belong to it, never to the stage behind it; only B (Blackout) goes on, from every screen.
+    if (e.code !== 'KeyB' || e.metaKey || e.ctrlKey || e.altKey) e.stopPropagation();
   };
   const choose = (action: () => void) => { onClose(); action(); };
 

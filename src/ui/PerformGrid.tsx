@@ -43,6 +43,12 @@ const BLENDS: { label: string; blend: Blend | null; ceiling?: boolean }[] = [
 const BANDS: { label: string; band: Clip['audioBand'] }[] = [{ label: 'Bass', band: 'bass' }, { label: 'Mids', band: 'mid' }, { label: 'Highs', band: 'high' }, { label: 'Level', band: 'level' }];
 const sameBlend = (a: Blend | null, b: Blend | null) => a?.kind === b?.kind && a?.bars === b?.bars;
 
+/**
+ * The keys a clip menu uses itself (moving between its buttons, pressing one, closing it). Only these stop at the menu:
+ * every other key goes on to the command list, so B blacks out with a menu open.
+ */
+const MENU_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab']);
+
 function CellMenu({ x, y, clip, zone, set, show, actions, row, onClose }: { x: number; y: number; clip: Clip; zone: number; row: number; set: PerformanceSet; show: ShowDocument; actions: GridActions; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: x, top: y });
@@ -63,7 +69,7 @@ function CellMenu({ x, y, clip, zone, set, show, actions, row, onClose }: { x: n
   const act = (fn: () => void) => { fn(); onClose(); };
   const chip = (label: string, on: boolean, fn: () => void) => <button key={label} type="button" role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} onClick={() => act(fn)}>{label}</button>;
   return <div ref={box} className="pf-menu" role="menu" aria-label={`${clip.name} options`} style={at} onContextMenu={e => e.preventDefault()}
-    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') onClose(); }}>
+    onKeyDown={e => { if (MENU_KEYS.has(e.key)) e.stopPropagation(); if (e.key === 'Escape') onClose(); }}>
     <strong>{clip.name}</strong>
     {!isLive && !isVideoId(clip.sourceId) && <button type="button" role="menuitem" onClick={() => act(() => actions.editClip(row, zone))}>Edit</button>}
     {!isLive && <button type="button" role="menuitem" onClick={() => act(() => actions.duplicate(row, zone))}>{isVideoId(clip.sourceId) ? 'Duplicate' : 'Duplicate and edit'}</button>}

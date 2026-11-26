@@ -55,11 +55,12 @@ test('B in a text field types b and leaves Blackout alone', () => {
   assert.equal(calls(), 0);
 });
 
-test('blackout is bare B only, and a held B never toggles twice', () => {
+test('blackout is B or Shift+B (Solo held in Perform), never with ⌥, ⌘ or ⌃, and a held B never toggles twice', () => {
   const { r } = setup();
   const command = r.resolve(k({ code: 'KeyB' }), ctx())!;
   assert.equal(command.hold ?? false, false);
-  for (const o of [{ shiftKey: true }, { altKey: true }, { metaKey: true }, { ctrlKey: true }]) assert.equal(r.resolve(k({ code: 'KeyB', ...o }), ctx())?.id ?? null, null, JSON.stringify(o));
+  assert.equal(r.resolve(k({ code: 'KeyB', shiftKey: true }), ctx())?.id, 'output.blackout');
+  for (const o of [{ altKey: true }, { metaKey: true }, { ctrlKey: true }]) assert.equal(r.resolve(k({ code: 'KeyB', ...o }), ctx())?.id ?? null, null, JSON.stringify(o));
 });
 
 test('a held b keeps typing in a text field, and a held B on a slider toggles Blackout once', () => {

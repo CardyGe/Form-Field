@@ -3,6 +3,7 @@ import type { Workspace } from '../../commands/registry';
 import { mapStatus, onMapStatus } from '../useMap';
 import { liveOutputStatus, onLiveOutputStatus } from '../useLive';
 import { helpFor, statusStore } from './status-store';
+import { blackoutOn } from './ProjectorStatus';
 
 /**
  * Meridian's flash guard for the status line, from whichever workspace is showing: on or off where what it shows has
@@ -16,11 +17,13 @@ export function useFlashGuardStatus(guard: boolean | null | undefined): void {
   }, [guard]);
 }
 
-/** The projector as the top bar sees it, Map's wall or Camera's output window. An open output clears "No projector open". */
+/** The projector as the top bar sees it, Map's wall or Camera's output window, and Blackout. An open output clears "No projector open". */
 function useProjectorFeed(): void {
   useEffect(() => {
     const feed = () => {
       const map = mapStatus(), live = liveOutputStatus();
+      // Blackout stays in the line, in amber, until it is off again: the room is dark on purpose.
+      statusStore.warn('blackout', blackoutOn(map, live) ? 'Blackout on' : null);
       if (!map.wallOpen && !live.open) { statusStore.setProjector(null); return; }
       statusStore.warn('projector', null);
       // No output reports dropped frames yet: the count stays 0, and the line shows it only above zero.
