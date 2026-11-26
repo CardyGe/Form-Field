@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'work/kaleidoscope-task7');
@@ -99,8 +100,8 @@ try {
   await sleep(1200);
   pictures.instrument = await sample(output, [...INSIDE, ...OUTSIDE]);
 
-  await studio.getByRole('button', { name: 'Open library', exact: true }).click().catch(() => {});
-  await studio.getByLabel('Search library', { exact: true }).fill('kaleidoscope');
+  await createChip(studio, 'Instruments');
+  await studio.getByLabel('Search the library', { exact: true }).fill('kaleidoscope');
   await studio.getByRole('button', { name: 'Add Kaleidoscope', exact: true }).click();
   await studio.getByLabel('Source', { exact: true }).waitFor();
 

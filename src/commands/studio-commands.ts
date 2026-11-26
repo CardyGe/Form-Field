@@ -11,7 +11,7 @@ export interface StudioApi {
   togglePlaying(): void;
   toggleFocus(): void;
   toggleInspector(): void;
-  /** Closes an open popover, or leaves focus mode when not typing. True when it handled something. */
+  /** Closes the variation settings, or leaves focus mode when not typing. True when it handled something. */
   escape(typing?: boolean): boolean;
 }
 
@@ -32,7 +32,7 @@ export function studioCommands(api: StudioApi): Command[] {
     { id: 'studio.play', title: 'Play', group: 'View', keys: ['Space'], when: c => studio(c) && c.focusTag !== 'BUTTON' && c.focusTag !== 'SUMMARY', run: () => api.togglePlaying() },
     { id: 'view.focus', title: 'Focus', group: 'View', keys: ['F'], when: studio, run: () => api.toggleFocus() },
     { id: 'view.inspector', title: 'Inspector', group: 'View', keys: ['I'], when: c => studio(c) && !c.focusMode, run: () => api.toggleInspector() },
-    // In text too: Escape closes the library while its search box has focus.
+    // In text too: Escape closes the variation settings while one of their controls has focus.
     // Hidden: a key, not something to look up or pick from the menu (from there it would close nothing on its own).
     { id: 'view.escape', title: 'Close', group: 'View', keys: ['Escape'], when: studio, inText: true, hidden: true, run: c => api.escape(c.typing) },
   ];

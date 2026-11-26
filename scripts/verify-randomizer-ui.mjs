@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
+import { createChip } from './library-ui.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/quality-pass/randomizer-ui');
 await fs.mkdir(out,{recursive:true});
 await build({stdin:{contents:`export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions} from './src/core/project';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
@@ -66,7 +67,7 @@ try {
  assert.deepEqual(await page.evaluate(()=>window.studio.loadAutosave()),fullyLocked);
  await page.getByTitle('Unlock structure',{exact:true}).click();
  await page.getByTitle('Unlock material',{exact:true}).click();
- await page.getByRole('button',{name:'Presets',exact:true}).click();
+ await createChip(page, 'Layer presets');
  await page.getByLabel('Preset library filter',{exact:true}).selectOption('signature');
  assert.equal(await page.locator('.preset-card').count(),20);
  await page.locator('.signature-thumbnail').evaluateAll(images=>images.forEach(im=>im.loading='eager'));

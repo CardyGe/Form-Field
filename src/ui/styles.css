@@ -72,8 +72,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .tab-switch button { position: relative; min-height: 34px; flex: 1; padding: 6px 0; color: var(--muted); font-weight: 500; font-size: 12px; }
 .tab-switch button.active { color: var(--ink); }
 .tab-switch button.active::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: var(--ink); }
-.library-tabs, .inspector-tabs { margin: 0 12px; }
-.library-content { flex: 1; min-height: 0; padding: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.inspector-tabs { margin: 0 12px; }
 .instrument-card { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px; margin: 0; border: 1px solid transparent; border-radius: 5px; overflow: hidden; text-align: left; background: transparent; }
 .instrument-card:hover, .preset-card:hover { border-color: #808080; }
 .instrument-art { display: block; width: 54px; height: 40px; flex-shrink: 0; border-radius: 4px; object-fit: cover; background: #141414; }
@@ -336,15 +335,9 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .layer-glyph { width: 21px; height: 28px; }
 .layers-expanded .layers-heading > div > svg { display: none; }
 .layers-expanded .layer-heading-label { color: var(--ink); font-weight: 600; }
-.library-drawer { position: fixed; inset: 96px auto 76px 12px; width: 312px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 172px); margin: 0; padding: 0; border: 1px solid #55584e; border-radius: 8px; color: var(--ink); background: #20211f; box-shadow: 0 16px 56px #0008; }
-.library-drawer:popover-open { display: flex; flex-direction: column; }
-.library-drawer::backdrop, .variation-settings::backdrop { background: transparent; }
-.focus-preview .library-drawer { top: 44px; bottom: 58px; max-height: calc(100dvh - 102px); }
+.variation-settings::backdrop { background: transparent; }
 .drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 5px 10px 5px 14px; }
 .drawer-heading > strong { font-size: 12px; font-weight: 600; }
-.library-search { display: flex; align-items: center; gap: 8px; margin: 0 12px 6px; padding: 0 8px; border: 1px solid #4c4e46; border-radius: 4px; background: #151714; color: #92998b; }
-.library-search:focus-within { border-color: #9bac82; }
-.library-search input { width: 100%; min-width: 0; height: 32px; padding: 5px 0; border: 0; background: transparent; color: var(--ink); font-size: 11px; outline: none; }
 .instrument-list { display: flex; flex-direction: column; gap: 3px; }
 .instrument-info > div { flex: 1; }
 .instrument-card:hover, .preset-card:hover { background: #ffffff08; border-color: #5e6652; }
@@ -413,7 +406,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
   .time-readout, .transport-controls > .icon-button { display: none; }
   .workspace-tool.focus-toggle > span { display: none; }
   .layers-expanded { --layers-width: 160px; }
-  .library-drawer { width: 296px; }
   .right-panel { width: 276px; }
 }
 @media (pointer: coarse) {

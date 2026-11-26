@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bundle = path.resolve(process.argv[2] || path.join(base, 'work/release/mac-arm64/Form & Field.app'));
@@ -184,9 +185,9 @@ try {
     familyImages.add(await digest());
   }
   assert.equal(familyImages.size, 3, 'The packaged Fractal families must render three distinct GPU images.');
-  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await createChip(page, 'Layer presets');
   await page.locator('.preset-card').filter({ has: page.locator('strong', { hasText: /^Chromatic Lattice$/ }) }).click();
-  await page.getByRole('button', { name: 'Instruments', exact: true }).click();
+  await createChip(page, 'Instruments');
   await page.getByLabel('Fractal variant', { exact: true }).selectOption('2');
   await page.getByLabel('Fractal render quality', { exact: true }).selectOption('2');
   await page.getByLabel('Fractal coloring', { exact: true }).selectOption('2');

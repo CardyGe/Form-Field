@@ -6,6 +6,7 @@ import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
+import { createChip } from './library-ui.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const bundle=process.argv[2]?path.resolve(process.argv[2]):null;
 const out=path.join(root,'work/instruments/ui-'+(bundle?'packaged-':'')+Date.now()),profile=path.join(out,'profile'),fixture=path.join(out,'fixture.formfield'),destination=path.join(out,'exports');
@@ -29,7 +30,7 @@ try{
  for(const info of m.INSTRUMENTS){
   const base={...m.createProject(),name:'Instrument '+info.kind,duration:.2,width:960,height:540,transparent:true};base.layers[0].visible=false;
   await fs.writeFile(fixture,JSON.stringify(base));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===base.id);
-  await page.getByRole('button',{name:'Instruments',exact:true}).click();
+  await createChip(page, 'Instruments');
   await page.getByRole('button',{name:'Add '+info.name,exact:true}).click();
   const added=await saved(p=>p.layers.length===2&&p.layers[1].kind===info.kind);assert.ok(added.layers[1].name);
   if(info.kind==='relief')await page.getByLabel('Relief construction',{exact:true}).selectOption('0');
@@ -51,7 +52,7 @@ try{
   await page.getByTitle('Animate Pattern scale',{exact:true}).click();await page.getByLabel('Motion source',{exact:true}).selectOption('sine');
   await saved(p=>p.layers[1].modulations.scale?.kind==='sine');
   assert.equal(await page.getByLabel('Motion parameter',{exact:true}).locator('option[value="branching"]').count(),0);
-  await page.getByRole('button',{name:'Presets',exact:true}).click();await page.getByLabel('Preset library filter',{exact:true}).selectOption(info.kind);
+  await createChip(page, 'Layer presets');await page.getByLabel('Preset library filter',{exact:true}).selectOption(info.kind);
   assert.equal(await page.locator('.preset-card').count(),info.looks.length);
   for(const look of info.looks){
    await page.locator('.preset-card').filter({has:page.locator('strong',{hasText:new RegExp('^'+look.name+'$')})}).click();

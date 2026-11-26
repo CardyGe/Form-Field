@@ -280,14 +280,12 @@ try {
   });
 
   // ---- Studio keys, and Meridian's moves ----
-  // Create's own drawer of instruments and presets, opened from its Open library button (it has no key of its own now).
-  const library = page.locator('#library-drawer');
+  // Create's instruments and layer presets are two chips of the library panel; Create has no drawer of its own.
   const layersButton = page.getByRole('button', { name: 'Toggle layer list', exact: true });
   await check('Studio: l hides the library panel and shows it again, with a toolbar button focused; the layers button toggles the layer list', async () => {
-    assert.equal(await library.isVisible(), false);
+    assert.equal(await page.locator('aside[popover]').count(), 0, 'Create has a library popover of its own');
     await bodyFocus(); await page.keyboard.press('l');
     await waitFor(panelCollapsed, 'l to collapse the library panel', 3000);
-    assert.equal(await library.isVisible(), false, 'l opened Create\'s drawer');
     await bodyFocus(); await page.keyboard.press('l');
     await waitFor(async () => !(await panelCollapsed()), 'l to show the library panel again', 3000);
     const before = await layersButton.getAttribute('aria-expanded');
@@ -303,7 +301,7 @@ try {
     await name.fill(''); await name.focus(); await page.keyboard.type('brief');
     await page.keyboard.press('Enter');
     await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'brief', 'the project to be named brief');
-    assert.equal(await library.isVisible(), false, 'the library stays closed');
+    assert.equal(await panelCollapsed(), false, 'the library panel stays as it was');
     assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
   });
 
@@ -351,9 +349,9 @@ try {
   });
 
   await check('Studio: with a Meridian layer selected, n presses the Next move while held', async () => {
-    await page.getByRole('button', { name: 'Open library', exact: true }).click(); await library.waitFor();
-    await library.getByRole('button', { name: 'Add Meridian', exact: true }).click();
-    await library.waitFor({ state: 'hidden' });
+    await panel().getByRole('button', { name: 'Instruments', exact: true }).click();
+    await panel().getByRole('button', { name: 'Add Meridian', exact: true }).click();
+    assert.equal(await panelCollapsed(), false, 'adding an instrument collapsed the library');
     const next = page.getByRole('region', { name: 'Moves', exact: true }).getByRole('button', { name: /^Next/ });
     await next.waitFor();
     const hold = page.getByRole('region', { name: 'Moves', exact: true }).getByRole('button', { name: /^Hold/ });

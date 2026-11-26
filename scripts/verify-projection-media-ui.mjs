@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
+import { createChip } from './library-ui.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/projection-media/ui-'+Date.now());
 await fs.mkdir(out,{recursive:true});
 await build({stdin:{contents:`export {createProject,createLayer,applyPreset,validateProject} from './src/core/project';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
@@ -28,7 +29,7 @@ try{
  await page.getByRole('button',{name:'Motion',exact:true}).click();await page.getByLabel('Motion parameter',{exact:true}).selectOption('opacity');await page.getByLabel('Motion source',{exact:true}).selectOption('sine');await page.getByLabel('Animation range',{exact:true}).selectOption('endpoints');
  await page.getByLabel('Lower endpoint',{exact:true}).fill('.2');await page.getByLabel('Upper endpoint',{exact:true}).fill('.8');const endpoints=await saved(p=>p.layers[0].modulations.opacity?.range?.min===.2&&p.layers[0].modulations.opacity?.range?.max===.8);m.validateProject(endpoints);
  await page.locator('body').focus();await page.keyboard.press('Shift+Meta+S');await page.locator('header.top-bar .tb-doc-line [role=status]').filter({hasText:/^Saved$/}).waitFor();assert.deepEqual(JSON.parse(await fs.readFile(savedFile,'utf8')).layers,endpoints.layers);checks.push('Endpoint controls survive Save as (⇧⌘S) to a new file with version-2 surface data');
- await page.getByRole('button',{name:'Open library',exact:true}).click();await page.getByRole('button',{name:'Presets',exact:true}).click();await page.getByLabel('Preset library filter',{exact:true}).selectOption('projection');assert.equal(await page.locator('.preset-card').count(),5);assert.equal(await page.locator('.preset-card img').count(),5);await page.getByRole('button',{name:'Close library',exact:true}).click();checks.push('Nine projection studies have actual renderer thumbnails');
+ await createChip(page,'Layer presets');await page.getByLabel('Preset library filter',{exact:true}).selectOption('projection');assert.equal(await page.locator('.preset-card').count(),5);assert.equal(await page.locator('.preset-card img').count(),5);checks.push('Nine projection studies have actual renderer thumbnails');
  await open('livingink','ink-estuary',1,{loopReturn:0});await page.getByRole('button',{name:'Shape',exact:true}).click();await page.getByLabel('Chemical resolution',{exact:true}).selectOption('0');await saved(p=>p.layers[0].params.simulationQuality===0);await page.getByRole('button',{name:'Play',exact:true}).click();await page.getByRole('button',{name:'Pause',exact:true}).waitFor();await page.getByRole('button',{name:'Play',exact:true}).waitFor({timeout:10000});assert.equal(await page.getByText('Evolving clip',{exact:true}).count(),1);
  await page.getByRole('button',{name:'Play',exact:true}).click();await page.getByRole('button',{name:'Pause',exact:true}).waitFor();await page.getByRole('button',{name:'Pause',exact:true}).click();checks.push('Evolving clips with Loop return at 0 stop and replay without an implicit loop; quality saves');
  await page.screenshot({path:path.join(out,'evolving-ink-ui.png')});

@@ -18,11 +18,13 @@ if(bundle)await app.evaluate(({dialog},{fixture,projectFile})=>{dialog.showOpenD
 const page=await app.firstWindow(),errors=[],checks=[];
 page.setDefaultTimeout(15000);
 page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-const canvas=page.getByLabel('Composition preview',{exact:true}),library=page.locator('#library-drawer');
+const canvas=page.getByLabel('Composition preview',{exact:true}),library=page.locator('aside.lib'),search=library.getByLabel('Search the library',{exact:true});
 const state=()=>page.evaluate(()=>window.studio.loadAutosave());
 async function saved(predicate){for(let i=0;i<100;i++){const p=await state();if(p&&predicate(p))return p;await page.waitForTimeout(100);}throw Error('Autosave did not reach expected state');}
 async function check(name,fn){await fn();assert.equal(await page.getByRole('alert').count(),0);checks.push(name);console.log('PASS '+name);}
-async function libraryShow(){if(!await library.isVisible())await page.getByRole('button',{name:'Open library',exact:true}).click();}
+// Create's instruments and layer presets are two chips of the one library panel, shown from its strip when collapsed.
+async function libraryShow(chip='Instruments'){if(await library.getAttribute('data-shown')!=='true')await library.getByRole('button',{name:'Library',exact:true}).click();await library.getByRole('button',{name:chip,exact:true}).click();}
+const chipRows=()=>library.locator('.lib-chips button').evaluateAll(all=>{const tops=[...new Set(all.map(b=>Math.round(b.getBoundingClientRect().top)))].sort((a,b)=>a-b);return {tops,labels:all.map(b=>b.textContent),gap:getComputedStyle(all[0].parentElement).rowGap,scroll:all[0].parentElement.scrollWidth>all[0].parentElement.clientWidth};});
 async function bodyFocus(){await page.getByRole('button',{name:'Toggle layer list',exact:true}).focus();}
 async function waitAttribute(locator,name,value){
  for(let i=0;i<100;i++){if(await locator.getAttribute(name)===value)return;await page.waitForTimeout(25);}
@@ -58,22 +60,47 @@ try {
   }
  });
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
- await check('Create\'s instrument library opens from its button, searches instruments, and dismisses with Escape',async()=>{
-  assert.equal(await library.isVisible(),false);
-  await page.getByRole('button',{name:'Open library',exact:true}).click();await library.waitFor();
-  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Search library');
-  await page.getByLabel('Search library',{exact:true}).fill('resonant');
+ await check('Create\'s instruments are the library panel\'s first chip: its search finds them, Escape clears it, and Create alone has the two chips',async()=>{
+  assert.equal(await page.locator('.workspace-tools').getByRole('button',{name:/library/i}).count(),0,'the viewer tools have no library button of their own');
+  assert.equal(await page.locator('aside[popover]').count(),0,'Create has no library popover of its own');
+  const rows=await chipRows();
+  assert.deepEqual(rows.labels,['Instruments','Layer presets','All','This show','Presets','Media','Camera']);
+  assert.equal(rows.tops.length,2,'Create\'s seven chips wrap to two rows');assert.equal(rows.gap,'4px','4 px between the chip rows');assert.equal(rows.scroll,false);
+  await libraryShow('Instruments');
+  await search.fill('resonant');
   assert.equal(await library.locator('.instrument-card').count(),1);
+  const card=await library.locator('.instrument-card').first().boundingBox(),grid=await library.locator('.lib-grid').boundingBox();
+  assert.ok(card.width>grid.width-40,'an instrument card takes the panel\'s row');
   await snapshot('search');
-  await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
-  await waitAttribute(page.getByRole('button',{name:'Open library',exact:true}),'aria-expanded','false');
+  // The search's text stays when the chip changes: All finds no look called resonant.
+  await library.getByRole('button',{name:'All',exact:true}).click();
+  assert.equal(await search.inputValue(),'resonant');
+  await library.getByRole('button',{name:'Instruments',exact:true}).click();
+  await search.press('Escape');assert.equal(await search.inputValue(),'');
+  assert.equal(await library.getAttribute('data-shown'),'true');
+  assert.ok(await library.locator('.instrument-card').count()>10);
+  // The other workspaces keep one row of five chips, and Create's chip is its own.
+  await bodyFocus();await page.keyboard.press('ControlOrMeta+3');await page.getByRole('region',{name:'Map',exact:true}).waitFor();
+  const map=await chipRows();
+  assert.deepEqual(map.labels,['All','This show','Presets','Media','Camera']);assert.equal(map.tops.length,1);
+  assert.equal(await library.locator('.lib-chips button[aria-pressed="true"]').count(),1);
+  await page.keyboard.press('ControlOrMeta+1');await page.getByLabel('Project name',{exact:true}).waitFor();
+  assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');
+  // The layer rail's + shows the panel on Instruments, from its strip or another chip.
+  await library.getByRole('button',{name:'Layer presets',exact:true}).click();
+  await page.getByRole('button',{name:'Hide library',exact:true}).click();await library.locator('.lib-strip').waitFor();
+  await page.getByRole('button',{name:'Add instrument',exact:true}).click();
+  await page.locator('aside.lib[data-shown="true"]').waitFor();
+  assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Search the library');
   assert.deepEqual(await state(),original);
  });
  await check('instrument insertion, rail selection and expanded layer actions remain available',async()=>{
-  await libraryShow();await page.getByLabel('Search library',{exact:true}).fill('sculpture');
+  await libraryShow();await search.fill('sculpture');
   await page.getByRole('button',{name:'Add sculpture',exact:true}).click();
-  await library.waitFor({state:'hidden'});
   await saved(p=>p.layers.length===2);
+  assert.equal(await library.getAttribute('data-shown'),'true','adding an instrument leaves the library shown');
+  assert.equal(await search.inputValue(),'sculpture');await search.fill('');
   const surface=page.getByRole('button',{name:'Select '+original.layers[0].name,exact:true});
   await surface.click();
   await page.waitForFunction(name=>document.querySelector('[aria-label="Layer name"]')?.value===name,original.layers[0].name);
@@ -120,6 +147,7 @@ try {
  });
  await check('focus mode restores panels, Escape and shortcuts do not interfere with text editing',async()=>{
   const before=await state();
+  await libraryShow();await search.fill('focus');
   await page.getByRole('button',{name:'Toggle inspector',exact:true}).click();
   await page.getByRole('complementary',{name:'Layer inspector',exact:true}).waitFor({state:'hidden'});
   await bodyFocus();await page.keyboard.press('f');
@@ -129,17 +157,20 @@ try {
   await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Composition preview"]').getBoundingClientRect(),h=document.querySelector('.preview-host'),fit=Math.min(h.clientWidth,h.clientHeight*16/9);return Math.abs(c.width-fit)<3&&c.width>innerWidth*.5;});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await snapshot('focus');
-  await page.getByRole('button',{name:'Open library',exact:true}).click();await library.waitFor();
-  await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
-  assert.equal(await page.getByRole('button',{name:'Exit focus mode',exact:true}).isVisible(),true);
+  // Focus mode hides the library with the rest of the layout; Esc leaves focus mode, and the library comes back as it was.
+  assert.equal(await library.isVisible(),false,'focus mode hides the library');
   await page.keyboard.press('Escape');await page.getByRole('button',{name:'Focus preview',exact:true}).waitFor();
+  await library.waitFor();
+  assert.equal(await search.inputValue(),'focus','the library\'s search survives focus mode');
+  assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');
+  await search.fill('');
   assert.equal(await page.getByRole('complementary',{name:'Layer inspector',exact:true}).isVisible(),false);
   await bodyFocus();await page.keyboard.press('i');
   await page.getByRole('complementary',{name:'Layer inspector',exact:true}).waitFor();
   const name=page.getByLabel('Project name',{exact:true});await name.focus();
   const text=await name.inputValue();await name.fill('f bil');
   assert.equal(await page.getByRole('button',{name:'Focus preview',exact:true}).isVisible(),true);
-  assert.equal(await library.isVisible(),false);await name.fill(text);await name.press('Tab');
+  assert.equal(await library.getAttribute('data-shown'),'true','typing l in a field leaves the library as it was');await name.fill(text);await name.press('Tab');
   assert.deepEqual(await state(),before);
  });
  await check('animation keys and Finish edits remain fully functional in compact rows',async()=>{
@@ -240,18 +271,22 @@ try {
   await fs.writeFile(fixture,JSON.stringify(original));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===original.id);
  });
  await check('preset browsing preserves the family filter and applies normal saved looks',async()=>{
-  await libraryShow();await page.getByLabel('Search library',{exact:true}).fill('');
-  await library.getByRole('button',{name:'Presets',exact:true}).click();
-  await page.getByLabel('Preset library filter',{exact:true}).selectOption('finish');
+  await libraryShow('Layer presets');await search.fill('');
+  const filter=page.getByLabel('Preset library filter',{exact:true});
+  assert.equal(Math.round((await filter.boundingBox()).height),24,'the preset filter is a 24 px select');
+  await filter.selectOption('finish');
   assert.equal(await library.locator('.finish-card').count(),26);
   await snapshot('finish-library');
-  await page.getByLabel('Search library',{exact:true}).fill('tunnel');
+  await search.fill('tunnel');
   assert.ok(await library.locator('.preset-card').count()>0);
-  await page.getByLabel('Search library',{exact:true}).fill('');
-  await page.getByLabel('Preset library filter',{exact:true}).selectOption('surface');
+  await search.fill('');
+  await filter.selectOption('surface');
+  // Preset cards sit two across, as the look tiles do.
+  const [a,b]=await library.locator('.preset-card').evaluateAll(all=>all.slice(0,2).map(c=>{const r=c.getBoundingClientRect();return {top:r.top,left:r.left};}));
+  assert.equal(Math.round(a.top),Math.round(b.top),'two preset cards share a row');assert.ok(b.left>a.left);
   const card=library.locator('.preset-card').first(),name=await card.locator('strong').innerText();
   await card.click();await saved(p=>p.layers[0].name===name);
-  await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
+  assert.equal(await library.getAttribute('data-shown'),'true','applying a preset leaves the library shown');
  });
  await check('workspace preferences, the library\'s width and chip among them, survive reload without changing the project',async()=>{
   const before=await state();

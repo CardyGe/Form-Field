@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), stage = path.join(root, 'work/meridian/music-stage');
 const profile = path.join(stage, `app-profile-${Date.now()}`);
@@ -18,10 +19,8 @@ try {
   ui.on('pageerror', e => errors.push(String(e)));
   await real.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 1000));
   await ui.getByText('Export engine ready', { exact: true }).waitFor();
-  await ui.getByRole('button', { name: 'Open library', exact: true }).click();
+  await createChip(ui, 'Instruments');
   await ui.getByRole('button', { name: 'Add Meridian', exact: true }).click();
-  const close = ui.getByRole('button', { name: 'Close library', exact: true });
-  if (await close.isVisible()) await close.click();
   await ui.getByRole('button', { name: 'Store seed in slot 1' }).click();
   await ui.evaluate(() => document.activeElement?.blur());
 

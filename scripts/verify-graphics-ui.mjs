@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {_electron as electron} from 'playwright';
+import { createChip } from './library-ui.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/graphics-build/ui');
 await fs.mkdir(out,{recursive:true});
 await fs.rm(path.join(out,'user-data'),{recursive:true,force:true});
@@ -42,7 +43,7 @@ try{
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'Graphic family',exact:true}).inputValue(),'2');
   assert.equal(await page.getByRole('spinbutton',{name:'Contour spacing value',exact:true}).inputValue(),'8');
-  await page.getByRole('button',{name:'Presets',exact:true}).click();
+  await createChip(page, 'Layer presets');
   const cards=await page.locator('.preset-card').count();assert.equal(cards,6,'selected graphics family preset filter');
   await page.screenshot({path:path.join(out,'integrated-graphics.png')});
   assert.deepEqual(errors,[]);await fs.writeFile(path.join(out,'report.json'),JSON.stringify({status:'passed',counts,persistence:true,modulation:true,opacity:true,presetFilter:true,errors},null,2));console.log('Graphics UI verified',counts);

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'work/meridian');
@@ -223,10 +224,8 @@ async function verifyInApp(qa, failures) {
   ui.on('console', message => { if (message.type() === 'error') appErrors.push(message.text()); });
   try {
     await ui.getByText('Export engine ready', { exact: true }).waitFor();
-    await ui.getByRole('button', { name: 'Open library', exact: true }).click();
+    await createChip(ui, 'Instruments');
     await ui.getByRole('button', { name: 'Add Meridian', exact: true }).click();
-    const closeLibrary = ui.getByRole('button', { name: 'Close library', exact: true });
-    if (await closeLibrary.isVisible()) await closeLibrary.click();
     let saved = null;
     for (let i = 0; i < 150 && !saved; i++) {
       const project = await ui.evaluate(() => window.studio.loadAutosave());

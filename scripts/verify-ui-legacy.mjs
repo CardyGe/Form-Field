@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { _electron as electron } from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const require = createRequire(import.meta.url);
 const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -385,7 +386,7 @@ try {
     await page.getByRole('button', { name: 'Open', exact: true }).click();
     await saved(project => project.name === complete.name && project.layers[1].params.quality === 1);
     await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
-    await page.getByRole('button', { name: 'Presets', exact: true }).click();
+    await createChip(page, 'Layer presets');
     assert.equal(await page.locator('.preset-card').count(), 5, 'Current selection shows the five relevant family looks.');
     await page.getByLabel('Preset library filter', { exact: true }).selectOption('fractal-1');
     assert.equal(await page.locator('.preset-card').count(), 5);
@@ -399,7 +400,7 @@ try {
     await page.screenshot({ path: path.join(artifacts, 'fractal-controls.png'), fullPage: true });
     await page.getByTitle('Delete layer', { exact: true }).click();
     await saved(project => project.layers.length === 1 && project.layers[0].kind === 'surface');
-    await page.getByRole('button', { name: 'Instruments', exact: true }).click();
+    await createChip(page, 'Instruments');
   });
 
   await check('opacity animation routes correctly and fractional cycles are rounded', async () => {
@@ -654,7 +655,7 @@ try {
     await savedProjectFile(project => JSON.stringify(project) === JSON.stringify(original));
     const originalBytes = await fs.readFile(projectFile);
     try {
-      await page.getByRole('button', { name: 'Presets', exact: true }).click();
+      await createChip(page, 'Layer presets');
       for (const [filter, count] of [['signature', 20], ['all', 139], ['graphic', 32], ['super8', 6], ['oil', 9], ['surface', 17], ['surface-0', 5], ['surface-1', 4], ['surface-2', 4], ['surface-3', 4], ['sculpture', 11], ['sculpture-0', 3], ['sculpture-1', 3], ['sculpture-2', 3], ['sculpture-3', 2], ['fractal', 15]]) {
         await page.getByLabel('Preset library filter', { exact: true }).selectOption(filter);
         assert.equal(await page.locator('.preset-card').count(), count, `Library ${filter} must show ${count} matching looks.`);
@@ -676,7 +677,7 @@ try {
       await page.getByRole('button', { name: 'Open', exact: true }).click();
       await page.waitForFunction(name => document.querySelector('[aria-label="Layer name"]')?.value === name, original.layers[0].name);
       await saved(project => JSON.stringify(project) === JSON.stringify(original));
-      await page.getByRole('button', { name: 'Instruments', exact: true }).click();
+      await createChip(page, 'Instruments');
     }
   });
 
@@ -702,7 +703,7 @@ try {
       await page.getByLabel('Lens lift value', { exact: true }).fill('1');
       await page.getByLabel('Lens lift value', { exact: true }).press('Tab');
       for (const role of ['Paint', 'Secondary paint', 'Ink', 'Substrate', 'Shadow tint', 'Rim tint']) assert.equal(await page.getByLabel(role, { exact: true }).count(), 1);
-      await page.getByRole('button', { name: 'Presets', exact: true }).click();
+      await createChip(page, 'Layer presets');
       await page.getByLabel('Preset library filter', { exact: true }).selectOption('selected');
       assert.equal(await page.locator('.preset-card').count(), 9);
       for (const name of ['Cobalt Tide', 'Ember Glass', 'Pearl Ink', 'Cellular Lift', 'Ink Drag', 'Chromatic Slides', 'Acid Slide']) {
@@ -774,7 +775,7 @@ try {
       await page.getByRole('button', { name: 'Open', exact: true }).click();
       await page.waitForFunction(name => document.querySelector('[aria-label="Layer name"]')?.value === name, original.layers[0].name);
       await saved(project => JSON.stringify(project) === JSON.stringify(original));
-      await page.getByRole('button', { name: 'Instruments', exact: true }).click();
+      await createChip(page, 'Instruments');
     }
   });
 
@@ -825,7 +826,7 @@ try {
       assert.notEqual(await canvasDigest(), before, 'The selected mode must change the real preview.');
       assert.equal(await page.getByLabel('Paint texture value', { exact: true }).inputValue(), '0.91');
       for (const role of ['Paint 1', 'Paint 2', 'Paint 3', 'Paint 4', 'Ink', 'Paper']) assert.equal(await page.getByLabel(role, { exact: true }).count(), 1);
-      await page.getByRole('button', { name: 'Presets', exact: true }).click();
+      await createChip(page, 'Layer presets');
       await page.getByLabel('Preset library filter', { exact: true }).selectOption('selected');
       assert.equal(await page.locator('.preset-card').count(), 6);
       for (const name of modes) {
@@ -854,7 +855,7 @@ try {
       await page.getByRole('button', { name: 'Open', exact: true }).click();
       await page.waitForFunction(name => document.querySelector('[aria-label="Layer name"]')?.value === name, original.layers[0].name);
       await saved(project => JSON.stringify(project) === JSON.stringify(original));
-      await page.getByRole('button', { name: 'Instruments', exact: true }).click();
+      await createChip(page, 'Instruments');
     }
   });
 
