@@ -85,7 +85,7 @@ export function ReactDevices({ engine, meter, onStart, layout = 'column', audioO
             onBlur={e => { const v = Number(e.target.value); if (Number.isFinite(v)) engine.setPrefs({ bpm: Math.min(BPM_RANGE.max, Math.max(BPM_RANGE.min, v)) }); }}
             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
         : <output className="react-bpm" aria-label="BPM">{Math.round(bpm)} BPM</output>}
-      <button className="text-button" title="Tap on the beat · B" onClick={() => engine.tap()}>Tap</button>
+      <button className="text-button" title="Tap on the beat · Space" onClick={() => engine.tap()}>Tap</button>
       <span className="react-beats" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} className={i === beat ? 'on' : ''} />)}</span>
     </div></>}
   </div>;

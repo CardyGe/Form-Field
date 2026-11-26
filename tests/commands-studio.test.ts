@@ -106,6 +106,31 @@ test('the dispatcher prevents only handled keys, skips repeats and reads typing 
   assert.deepEqual(log, ['x']); assert.equal(typed.prevented, false);
 });
 
+test('a skipped repeat still prevents the key; a repeat command runs on every repeat', () => {
+  const r = createRegistry(), log: string[] = [];
+  r.register([
+    { id: 'x', title: 'X', group: 'View', keys: ['X'], run: () => { log.push('x'); } },
+    { id: 'y', title: 'Y', group: 'View', keys: ['Y'], repeat: true, run: () => { log.push('y'); } },
+  ]);
+  const d = createDispatcher(r, () => ({ workspace: 'studio' }));
+  const again = ev({ code: 'KeyX', repeat: true }); d.keydown(again as unknown as KeyboardEvent);
+  assert.deepEqual(log, [], 'the repeat is skipped');
+  assert.equal(again.prevented, true, 'but its default action is still prevented');
+  const y1 = ev({ code: 'KeyY' }), y2 = ev({ code: 'KeyY', repeat: true });
+  d.keydown(y1 as unknown as KeyboardEvent); d.keydown(y2 as unknown as KeyboardEvent);
+  assert.deepEqual(log, ['y', 'y']); assert.equal(y2.prevented, true);
+  const none = ev({ code: 'KeyQ', repeat: true }); d.keydown(none as unknown as KeyboardEvent);
+  assert.equal(none.prevented, false, 'a repeat that resolves to nothing passes through');
+});
+
+test('holding Studio undo or redo keeps repeating', () => {
+  const r = createRegistry();
+  r.register(studioCommands({} as StudioApi));
+  assert.equal(r.resolve(mod('KeyZ'), ctx())?.repeat, true);
+  assert.equal(r.resolve(mod('KeyZ', { shiftKey: true }), ctx())?.repeat, true);
+  assert.ok(!r.resolve(mod('KeyS'), ctx())?.repeat, 'save does not repeat');
+});
+
 test('the dispatcher releases a held command by identity, on its keyup, on blur and on Meta', () => {
   const r = createRegistry(), log: string[] = [];
   const hold = (id: string, key: string) => ({ id, title: id, group: 'Meridian' as const, keys: [key], hold: true, run: (_c: Context, down: boolean) => { log.push(`${id}:${down}`); } });

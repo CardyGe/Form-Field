@@ -25,8 +25,8 @@ export function studioCommands(api: StudioApi): Command[] {
     { id: 'file.open', title: 'Open', group: 'File', keys: ['Mod+O'], when: studio, inText: true, run: () => api.open() },
     { id: 'file.new', title: 'New', group: 'File', keys: ['Mod+N'], when: c => studio(c) && !c.exporting, inText: true, run: () => api.newProject() },
     // Not inText: in a text field, the field's own undo wins.
-    { id: 'edit.undo', title: 'Undo', group: 'Edit', keys: ['Mod+Z'], when: studio, run: () => api.undo() },
-    { id: 'edit.redo', title: 'Redo', group: 'Edit', keys: ['Shift+Mod+Z'], when: studio, run: () => api.redo() },
+    { id: 'edit.undo', title: 'Undo', group: 'Edit', keys: ['Mod+Z'], when: studio, repeat: true, run: () => api.undo() },
+    { id: 'edit.redo', title: 'Redo', group: 'Edit', keys: ['Shift+Mod+Z'], when: studio, repeat: true, run: () => api.redo() },
     { id: 'studio.play', title: 'Play', group: 'View', keys: ['Space'], when: c => studio(c) && c.focusTag !== 'BUTTON' && c.focusTag !== 'SUMMARY', run: () => api.togglePlaying() },
     { id: 'view.focus', title: 'Focus', group: 'View', keys: ['F'], when: studio, run: () => api.toggleFocus() },
     { id: 'view.library', title: 'Library', group: 'View', keys: ['L'], when: studio, run: () => api.toggleLibrary() },

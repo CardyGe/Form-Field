@@ -35,9 +35,9 @@ export function shortcutFor(e: { key: string; metaKey: boolean; ctrlKey: boolean
   if (key === 't') return 'triangle';
   if (key === 'e') return 'ellipse';
   if (key === 'p') return 'pen';
-  // Stage 5: 1 to 9 switch to that scene; B taps the tempo (T is the triangle).
+  // Stage 5: 1 to 9 switch to that scene; Space taps the tempo.
   if (/^[1-9]$/.test(e.key)) return 'scene';
-  if (key === 'b') return 'tap';
+  if (e.key === ' ') return 'tap';
   // Enter closes a Pen outline, only from the stage: on a button it presses the button.
   if (e.key === 'Enter') return e.onStage ? 'close' : null;
   if (e.key === 'Escape') return 'deselect';

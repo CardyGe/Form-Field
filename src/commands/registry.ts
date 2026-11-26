@@ -10,6 +10,7 @@ export interface Command {
   when?: (c: Context) => boolean;   // absent = always
   inText?: boolean;                 // fires while typing (only output.blackout, file and undo commands)
   hold?: boolean;                   // receives key-up as run(ctx, false)
+  repeat?: boolean;                 // runs on auto-repeat too (holding ⌘Z keeps undoing)
   aliases?: string[];
   run: (c: Context, down: boolean, e?: KeyboardEvent) => void | boolean; // false = not handled, let the key through
 }

@@ -14,7 +14,8 @@ import { mapActions, newId, newSourceId } from './mapActions';
 import { paint, ringPx, shownOnWall, traceRing } from '../map/draw';
 import { applyEdit, attemptEdit, type EditAction } from '../map/editor';
 import { rectangleFromDrag, stageFromPointer, stagePixelsPerScreenPixel } from '../map/geometry';
-import { shortcutFor } from '../map/keys';
+import { useCommands, useContextKeys } from '../commands/CommandProvider';
+import { mapCommands, type MapKeyApi } from '../commands/map-commands';
 import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map/outline';
 import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
 import { boxHandles, marqueeSelect, pick, selectionBox, transformFor, type Box, type BoxHandle } from '../map/gestures';
@@ -88,6 +89,20 @@ function visibleCorner(p: Point, stage: Element, area: Element): Point {
   return { x: Math.min(x1, Math.max(x0, p.x)), y: Math.min(y1, Math.max(y0, p.y)) };
 }
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/** Publishes `mapOnStage`: true while the stage has focus, or nothing does, as the keys that act only from the stage need. */
+function MapStageFocus() {
+  const onStage = (el: EventTarget | null) => !(el instanceof Element) || el === document.body || !!el.closest('.map-stage');
+  const [stage, setStage] = useState(() => onStage(document.activeElement));
+  useEffect(() => {
+    const focusIn = (e: FocusEvent) => setStage(onStage(e.target));
+    const focusOut = (e: FocusEvent) => setStage(onStage(e.relatedTarget));
+    document.addEventListener('focusin', focusIn); document.addEventListener('focusout', focusOut);
+    return () => { document.removeEventListener('focusin', focusIn); document.removeEventListener('focusout', focusOut); };
+  }, []);
+  useContextKeys({ mapOnStage: stage });
+  return null;
+}
 
 /** The photo, decoded once per picture, and the rectangle it fills: as large as fits on the stage, centred. */
 function usePhoto(data: string | null, onLoad: () => void) {
@@ -555,75 +570,63 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
 
   // The Details panel or the Sound & MIDI panel; the meters run only while the second is open.
 
-  // Shortcuts work from anywhere in Map, unless the key press belongs to a text box.
-  const onKeyDown = (e: globalThis.KeyboardEvent) => {
-    if (menu || looksOpen) return; // the open menu, or the look browser, handles its own keys
-    const target = e.target as HTMLElement | null;
-    // Delete, Backspace, Tab and Enter act on shapes only while the stage has focus (or nothing does), never from a button.
-    const onStage = !target || target === document.body || !!target.closest?.('.map-stage');
+  // Shortcuts work from anywhere in Map, unless the key press belongs to a text box: the command list
+  // (src/commands/map-commands.ts) decides which keys reach `act`. `act` is replaced every render so it never goes stale.
+  // It returns true where the key's default is kept away; the tool letters and Escape keep theirs, as they always have.
+  const mapKeys = useRef({} as MapKeyApi).current;
+  mapKeys.act = (action, e) => {
     // While a Pen outline is open, Backspace takes back its last point and Escape abandons it.
-    if (penRef.current && onStage && (e.key === 'Backspace' || e.key === 'Delete')) {
-      e.preventDefault();
+    if (action === 'delete' && penRef.current) {
       const p = penRef.current;
       setPen(p.points.length > 1 ? { ...p, points: p.points.slice(0, -1) } : null);
-      return;
+      return true;
     }
-    const action = shortcutFor({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, onStage, target });
-    if (!action) return;
     const shape = map.show.shapes.find(s => s.id === map.selectedId) ?? null;
     // In Stage corners only the corner keys, Escape, undo and redo act: the shapes cannot be grabbed in this mode.
-    if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo'].includes(action)) return;
+    if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo'].includes(action)) return false;
     switch (action) {
-      case 'scene': { const scene = map.show.scenes[Number(e.key) - 1]; if (scene) { e.preventDefault(); map.switchScene(scene.id); } break; }
-      case 'tap': e.preventDefault(); map.startEngine().tap(); break;
-      case 'undo': e.preventDefault(); map.undo(); break;
-      case 'redo': e.preventDefault(); map.redo(); break;
-      case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); break;
-      case 'close': if (penRef.current) { e.preventDefault(); closePen(); } break;
-      case 'deselect': if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); setHover(null); } else map.setSelection(null); break;
-      case 'select-all': e.preventDefault(); map.selectMany(map.show.shapes.filter(s => isShapeShown(map.show, s)).map(s => s.id)); break;
-      case 'group': e.preventDefault(); act.group(); break;
-      case 'ungroup': e.preventDefault(); act.ungroup(shape?.groupId ?? null); break;
-      case 'duplicate': if (map.selectedIds.length) { e.preventDefault(); act.duplicate(); } break;
-      case 'delete': if (map.selectedIds.length) { e.preventDefault(); act.remove(); } break;
+      case 'scene': { const scene = map.show.scenes[Number(e.key) - 1]; if (!scene) return false; map.switchScene(scene.id); return true; }
+      case 'tap': map.startEngine().tap(); return true;
+      case 'undo': map.undo(); return true;
+      case 'redo': map.redo(); return true;
+      case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); return false;
+      case 'close': if (!penRef.current) return false; closePen(); return true;
+      case 'deselect': if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); setHover(null); } else map.setSelection(null); return false;
+      case 'select-all': map.selectMany(map.show.shapes.filter(s => isShapeShown(map.show, s)).map(s => s.id)); return true;
+      case 'group': act.group(); return true;
+      case 'ungroup': act.ungroup(shape?.groupId ?? null); return true;
+      case 'duplicate': if (!map.selectedIds.length) return false; act.duplicate(); return true;
+      case 'delete': if (!map.selectedIds.length) return false; act.remove(); return true;
       case 'next-corner': case 'previous-corner': {
         // In Stage corners, Tab steps between the four corners for the arrow keys.
-        if (cornersMode) { e.preventDefault(); setCornerIndex(i => (i + (action === 'next-corner' ? 1 : 3)) % 4); break; }
-        if (!shape) return;
-        e.preventDefault();
+        if (cornersMode) { setCornerIndex(i => (i + (action === 'next-corner' ? 1 : 3)) % 4); return true; }
+        if (!shape) return false;
         // Every point of the shape in one sequence: its outline, then each hole.
         const all = [shape.points, ...shape.holes].flatMap((ring, r) => ring.map((_, i) => ({ ring: r - 1, index: i })));
         const at = map.selectedIndex === null ? -1 : all.findIndex(p => p.ring === map.selectedRing && p.index === map.selectedIndex);
         const next = action === 'next-corner' ? all[(at + 1) % all.length] : all[at <= 0 ? all.length - 1 : at - 1];
         map.setSelection(shape.id, next.index, next.ring);
-        break;
+        return true;
       }
       case 'arrow': {
+        const step = ARROWS[e.key], size = e.shiftKey ? 10 : 1;
         if (cornersMode) {
-          const step = ARROWS[e.key], q = stageCornerPoints(map.show)[cornerIndex];
-          if (!step) return;
-          e.preventDefault();
-          const size = e.shiftKey ? 10 : 1;
+          const q = stageCornerPoints(map.show)[cornerIndex];
+          if (!step) return false;
           map.dispatch({ type: 'moveStageCorner', index: cornerIndex, to: { x: q.x + step[0] * size / STAGE_SIZE.width, y: q.y + step[1] * size / STAGE_SIZE.height } });
-          break;
+          return true;
         }
-        const step = ARROWS[e.key];
-        if (!step || !map.selectedIds.length) return;
-        e.preventDefault();
-        const size = e.shiftKey ? 10 : 1;
+        if (!step || !map.selectedIds.length) return false;
         if (shape && map.selectedIndex !== null && map.selectedIds.length === 1) map.dispatch({ type: 'nudgePoint', shapeId: shape.id, ring: map.selectedRing, index: map.selectedIndex, dxPx: step[0] * size, dyPx: step[1] * size, joined: map.snap });
         else map.dispatch({ type: 'moveShapes', shapeIds: act.selected(), dx: step[0] * size / STAGE_SIZE.width, dy: step[1] * size / STAGE_SIZE.height });
-        break;
+        return true;
       }
     }
+    return false;
   };
-  const keyHandler = useRef(onKeyDown);
-  keyHandler.current = onKeyDown;
-  useEffect(() => {
-    const listener = (e: globalThis.KeyboardEvent) => keyHandler.current(e);
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
-  }, []);
+  useCommands(mapCommands(mapKeys), [mapKeys]);
+  // The open menu, or the look browser, handles its own keys.
+  useContextKeys({ mapMenuOpen: !!menu || looksOpen, mapPen: !!pen, mapCorners: cornersMode });
   useEffect(() => setInspectorNote(null), [map.selectedId, map.selectedIndex]);
 
   const focusName = () => requestAnimationFrame(() => {
@@ -793,6 +796,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
             <button className="text-button" onClick={() => map.dispatch({ type: 'setPhoto', photo: null })}>Remove photo</button>
           </>}
         </div>
+        <MapStageFocus />
         <main className="map-stage" tabIndex={0} aria-label="Stage area" style={{ cursor: map.tool === 'select' && !cornersMode ? 'default' : 'crosshair', touchAction: 'none' }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => setHover(null)}
           onDragOver={e => { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) e.preventDefault(); }}

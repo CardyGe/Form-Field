@@ -158,14 +158,14 @@ try {
     await waitFor(async () => (await pressed(tool('Select'))) === 'true', 'the Select tool to come back');
   });
 
-  await check('Map: b taps the tempo, and four taps 400 ms apart read about 150 BPM', async () => {
+  await check('Map: Space taps the tempo, and four taps 400 ms apart read about 150 BPM', async () => {
     const bpm = page.getByLabel('BPM', { exact: true }).first();
     await bpm.waitFor();
     const read = async () => (await bpm.evaluate(el => 'value' in el && el.value !== undefined && el.tagName === 'INPUT' ? `${el.value} BPM` : el.textContent)).trim();
     const before = await read();
     assert.notEqual(before, '150 BPM', 'the readout already shows the tapped tempo');
     await page.getByLabel('Stage area', { exact: true }).focus();
-    for (let i = 0; i < 4; i++) { if (i) await sleep(400); await page.keyboard.press('b'); }
+    for (let i = 0; i < 4; i++) { if (i) await sleep(400); await page.keyboard.press('Space'); }
     await waitFor(async () => (await read()) !== before, 'the BPM readout to change');
     const tapped = parseInt(await read(), 10);
     assert.ok(Math.abs(tapped - 150) <= 8, `four taps 400 ms apart read ${tapped} BPM`);

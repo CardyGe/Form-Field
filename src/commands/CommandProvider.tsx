@@ -26,7 +26,9 @@ export function createDispatcher(registry: Registry, base: () => BaseContext) {
       if (held.has(e.code)) { e.preventDefault(); return; } // a held key repeating
       const c = context(e.target as Target);
       const command = registry.resolve(e, c);
-      if (!command || (e.repeat && !command.hold)) return;
+      if (!command) return;
+      // A repeat of a key whose command does not repeat is still that command's key: keep the default away.
+      if (e.repeat && !command.hold && !command.repeat) { e.preventDefault(); return; }
       if (command.run(c, true, e) === false) return;
       e.preventDefault();
       if (command.hold) held.set(e.code, command);

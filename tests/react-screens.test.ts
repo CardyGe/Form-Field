@@ -7,14 +7,14 @@ import { createShow } from '../src/map/show';
 const key = (k: string, extra: Partial<{ metaKey: boolean; shiftKey: boolean; target: { tagName: string } }> = {}) =>
   shortcutFor({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, target: null, ...extra });
 
-test('1 to 9 switch scenes and B taps the tempo, never from a text box', () => {
+test('1 to 9 switch scenes and Space taps the tempo, never from a text box', () => {
   assert.equal(key('1'), 'scene');
   assert.equal(key('9'), 'scene');
   assert.equal(key('0'), null);
-  assert.equal(key('b'), 'tap');
-  assert.equal(key('B'), 'tap');
+  assert.equal(key(' '), 'tap');
+  assert.equal(key('b'), null, 'B no longer taps');
   assert.equal(key('1', { target: { tagName: 'INPUT' } }), null);
-  assert.equal(key('b', { metaKey: true }), null);
+  assert.equal(key(' ', { metaKey: true }), null);
   assert.equal(key('t'), 'triangle', 'T stays the triangle');
 });
 
