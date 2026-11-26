@@ -227,6 +227,8 @@ export interface MapBridge {
   /** The saved working show as parsed JSON, or null. Pass the result through validateShow. */
   loadAutosave(): Promise<unknown>;
   saveAutosave(text: string): Promise<void>;
+  /** Copies the autosave the page could not read to map-autosave.formshow.damaged (the first copy is kept). False when there is none. */
+  keepDamaged(): Promise<boolean>;
   /** The chosen show file as parsed JSON; null when cancelled; { damaged: true } when the file cannot be read. */
   openShow(): Promise<unknown>;
   /** Stage 6: a video file picked by Greg (Video… or Find…), which the projector may then play. */

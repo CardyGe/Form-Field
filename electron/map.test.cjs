@@ -181,6 +181,23 @@ test('acceptMapMessage checks the envelope and size', () => {
   assert.equal(acceptMapMessage(null), false);
 });
 
+test('an autosave the page cannot read is kept as .damaged: the first copy stays, and with no autosave nothing happens', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'auto.formshow'), damaged = `${file}.damaged`;
+    const h = harness({ autosavePath: file }), keep = () => h.handlers.get('studio:map:keepDamaged')(h.fromStudio);
+    assert.equal(await keep(), false);
+    assert.equal(await fs.access(damaged).then(() => true, () => false), false);
+    await fs.writeFile(file, '{"shapes":"unreadable"}');
+    assert.equal(await keep(), true);
+    assert.equal(await fs.readFile(damaged, 'utf8'), '{"shapes":"unreadable"}');
+    await fs.writeFile(file, '{"shapes":[]}');
+    assert.equal(await keep(), true);
+    assert.equal(await fs.readFile(damaged, 'utf8'), '{"shapes":"unreadable"}', 'a later empty show never replaces the first copy');
+    assert.equal(await fs.readFile(file, 'utf8'), '{"shapes":[]}', 'the autosave itself is left alone');
+    await assert.rejects(async () => h.handlers.get('studio:map:keepDamaged')(stranger), { message: 'This window cannot control Map.' });
+  });
+});
+
 test('autosave and show saves are serialised: overlapping saves never run at once', async () => {
   await inTempDir(async dir => {
     const file = path.join(dir, 'auto.formshow');

@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     checks: process.argv.includes('--form-field-checks'),
     loadAutosave: () => invoke('map:loadAutosave'),
     saveAutosave: text => invoke('map:saveAutosave', text),
+    keepDamaged: () => invoke('map:keepDamaged'),
     openShow: () => invoke('map:openShow'),
     chooseVideo: () => invoke('map:chooseVideo'),
     findVideo: (name) => invoke('map:findVideo', name),

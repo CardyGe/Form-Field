@@ -37,6 +37,8 @@ const TOO_LARGE_SOURCE = 'A composition is too large to send to the projector, s
 export const SAVE_FAILED = 'Could not save — keep working, then use Save as';
 const DAMAGED = 'That file could not be read. Nothing was changed.';
 const UNREADABLE_SAVED = 'The saved show could not be read, so Map starts with an empty show.';
+const UNREADABLE_KEPT = `${UNREADABLE_SAVED} The old file is kept as map-autosave.formshow.damaged.`;
+const UNREADABLE_LOST = `${UNREADABLE_SAVED} The old file could not be kept.`;
 const SCENES_PAUSED = 'Map scenes are paused while a Perform show is running. They work again after End show.';
 const UNDO_PLAYING = 'That undo would remove a clip the show is playing. End the show first.';
 const UNDO_LAYOUT = 'That undo would change the zones or scenes the show is using. End the show first.';
@@ -182,8 +184,11 @@ async function loadSaved(s: Session): Promise<void> {
     if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
   } catch {
     // Never left waiting: a show that cannot be read at all starts the app on an empty one, and says so.
+    // The old file is kept first, while the session is still loading, so no autosave can replace it before the copy.
     show = createShow();
-    notice = UNREADABLE_SAVED;
+    const kept = await window.studio?.map?.keepDamaged().then(k => k, () => null);
+    notice = kept === null ? UNREADABLE_LOST : kept ? UNREADABLE_KEPT : UNREADABLE_SAVED;
+    if (s.loaded) return;
   }
   s.loaded = true;
   s.loadNotice = notice;
