@@ -87,7 +87,7 @@ try {
   if (await effect.count()) await effect.click();
   await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
   await studio.getByRole('button', { name: 'Change look' }).click();
-  await studio.locator('[data-look="preset:salt-mandala"]').click();
+  await studio.locator('.look-browser [data-look="preset:salt-mandala"]').click();
   await sleep(150);
   await studio.keyboard.press('Escape');
   await studio.locator('.look-browser').waitFor({ state: 'detached', timeout: 2000 }).catch(async () => {
@@ -111,7 +111,7 @@ try {
     if (await effect.count()) await effect.click();
     await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
     await studio.getByRole('button', { name: 'Change look' }).click();
-    await studio.locator('[data-look="video"]').click();
+    await studio.locator('.look-browser [data-look="video"]').click();
     await studio.getByRole('button', { name: 'Close looks' }).click({ timeout: 2000 }).catch(() => {});
     await wall.waitForFunction(() => Object.values(window.__mapStats?.videos ?? {}).some(v => v.state === 'playing'), null, { timeout: 15000 });
   } catch (error) { videoProblem = String(error.message ?? error).split('\n')[0]; }

@@ -14,7 +14,7 @@ import { _electron as electron } from 'playwright';
 const playLook = async (page, value) => {
   await openSection(page, 'effect');
   await page.getByRole('button', { name: 'Change look' }).click();
-  await page.locator(`[data-look="${value}"]`).click();
+  await page.locator(`.look-browser [data-look="${value}"]`).click();
   // A person presses Escape well after the click; pressed within milliseconds it can arrive before the page settles.
   await new Promise(r => setTimeout(r, 150));
   await page.keyboard.press('Escape');
@@ -910,7 +910,7 @@ try {
   const shapeHash = () => output.evaluate(() => { const c = document.querySelector('canvas'), o = new OffscreenCanvas(c.width, c.height), x = o.getContext('2d'); x.drawImage(c, 0, 0); let h = 0, dark = 0;
     for (let i = 0; i < 30; i++) for (let j = 0; j < 16; j++) { const d = x.getImageData(Math.floor(c.width * (.22 + i * .009)), Math.floor(c.height * (.22 + j * .022)), 1, 1).data; h = (h * 31 + d[0] + d[1] * 7 + d[2] * 13) >>> 0; if (d[0] + d[1] + d[2] < 20) dark++; }
     return { h, dark }; });
-  const pickLook = async value => { await openSection(studio, 'effect'); await studio.getByRole('button', { name: 'Change look' }).click(); await studio.locator(`[data-look="${value}"]`).click(); };
+  const pickLook = async value => { await openSection(studio, 'effect'); await studio.getByRole('button', { name: 'Change look' }).click(); await studio.locator(`.look-browser [data-look="${value}"]`).click(); };
 
   await check('an image tile plays a chosen picture in a shape on the wall', async () => {
     await clearStage();

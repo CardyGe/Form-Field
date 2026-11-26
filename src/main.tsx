@@ -4,6 +4,7 @@ import App from './ui/App';
 import LiveOutput from './ui/LiveOutput';
 import MapOutput from './ui/MapOutput';
 import './ui/shell/shell.css';
+import './ui/shell/library.css';
 import './ui/styles.css';
 import { applyTheme, makeTheme } from './ui/theme';
 

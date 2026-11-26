@@ -19,7 +19,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const playLook = async (page, value) => {
   await openSection(page, 'effect');
   await page.getByRole('button', { name: 'Change look' }).click();
-  await page.locator(`[data-look="${value}"]`).click();
+  await page.locator(`.look-browser [data-look="${value}"]`).click();
   await sleep(150);
   await page.keyboard.press('Escape');
   await page.locator('.look-browser').waitFor({ state: 'detached', timeout: 2000 }).catch(async () => {

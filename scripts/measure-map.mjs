@@ -18,7 +18,7 @@ import { _electron as electron } from 'playwright';
 const playLook = async (page, value) => {
   await openSection(page, 'effect');
   await page.getByRole('button', { name: 'Change look' }).click();
-  await page.locator(`[data-look="${value}"]`).click();
+  await page.locator(`.look-browser [data-look="${value}"]`).click();
   // A person presses Escape well after the click; pressed within milliseconds it can arrive before the page settles.
   await new Promise(r => setTimeout(r, 150));
   await page.keyboard.press('Escape');

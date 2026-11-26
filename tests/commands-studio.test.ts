@@ -15,7 +15,7 @@ function setup() {
   const api: StudioApi = {
     save: asNew => { calls.push(`save:${asNew}`); }, open: () => { calls.push('open'); }, newProject: () => { calls.push('new'); },
     undo: () => { calls.push('undo'); }, redo: () => { calls.push('redo'); }, togglePlaying: () => { calls.push('play'); },
-    toggleFocus: () => { calls.push('focus'); }, toggleLibrary: () => { calls.push('library'); }, toggleInspector: () => { calls.push('inspector'); },
+    toggleFocus: () => { calls.push('focus'); }, toggleInspector: () => { calls.push('inspector'); },
     escape: typing => { calls.push(`escape:${!!typing}`); return escapeHandles; },
   };
   const r = createRegistry();
@@ -47,7 +47,7 @@ test('studio commands keep today\'s keys', () => {
   assert.deepEqual(press(k({ code: 'Space' }), ctx({ focusTag: 'DIV' }))?.calls, ['play']);
 
   assert.deepEqual(press(k({ code: 'KeyF' }))?.calls, ['focus']);
-  assert.deepEqual(press(k({ code: 'KeyL' }))?.calls, ['library']);
+  assert.equal(press(k({ code: 'KeyL' })), null, 'L is the library panel\'s, on every workspace, not Studio\'s');
   assert.deepEqual(press(k({ code: 'KeyI' }))?.calls, ['inspector']);
   for (const code of ['KeyF', 'KeyL', 'KeyI']) assert.equal(press(k({ code }), ctx({ workspace: 'perform' })), null, code);
 

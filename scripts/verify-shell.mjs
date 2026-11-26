@@ -48,6 +48,7 @@ const topBar = () => page.locator('header.top-bar');
 // One status line at the foot of every workspace.
 const statusLine = () => page.locator('footer.status-line');
 const TAB = { Studio: 'Create', Live: 'Camera' };
+const TAB_OF = { Create: 'Studio', Camera: 'Live', Map: 'Map', Perform: 'Perform' };
 const go = async name => { await topBar().getByRole('button', { name: TAB[name] ?? name, exact: true }).click(); };
 const regionOf = { Create: null, Camera: 'Live', Map: 'Map', Perform: 'Perform' };
 const shown = async tab => { if (regionOf[tab]) await page.getByRole('region', { name: regionOf[tab], exact: true }).waitFor(); else await page.getByLabel('Project name', { exact: true }).waitFor(); };
@@ -74,6 +75,12 @@ const blackoutShown = async () => ({ pressed: await topBlackout().getAttribute('
   warned: await statusLine().locator('.sl-warn').filter({ hasText: /^Blackout on$/ }).count() });
 const topBpm = async () => parseFloat(await topBar().getByRole('button', { name: 'BPM', exact: true }).textContent());
 const tapSpace = async (gap, times = 4) => { for (let i = 0; i < times; i++) { if (i) await sleep(gap); await page.keyboard.press('Space'); } };
+// The one library panel, docked on the left of every workspace; collapsed it is a 28 px strip with one Library button.
+const panel = () => page.locator('aside.lib');
+const panelWidth = async () => Math.round((await panel().boundingBox())?.width ?? 0);
+const panelCollapsed = async () => (await panel().getAttribute('data-shown')) === 'false';
+// Keys on the page, not on a field or a button, in any workspace.
+const pageFocus = () => page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
 const focusMain = () => app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => !x.webContents.getURL().includes('#')); w?.focus(); w?.webContents.focus(); });
 
 try {
@@ -137,6 +144,57 @@ try {
     await go('Studio'); await shown('Create');
     // Create has no Meridian yet: the line leaves the flash guard out.
     assert.equal(await statusLine().getByText(/^Flash guard/).count(), 0, 'a flash guard is shown with no Meridian');
+  });
+
+  // ---- the library panel ----
+  await check('each workspace shows exactly one library panel, and L collapses it to its strip and shows it again', async () => {
+    for (const tab of ['Create', 'Camera', 'Map', 'Perform']) {
+      await go(TAB_OF[tab]); await shown(tab);
+      assert.equal(await page.locator('aside.lib:visible').count(), 1, `${tab} shows one library panel`);
+      assert.equal(await panelCollapsed(), false, `${tab}: the library starts shown at this size`);
+      assert.equal(await panelWidth(), 232, `${tab}: the library is not at its default width`);
+      // It sits between the toolbar row and the status line, at the window's left edge.
+      const lib = await panel().boundingBox(), line = await statusLine().boundingBox(), toolbar = await page.locator('.ws-toolbar:visible').first().boundingBox();
+      assert.ok(lib.x <= 0 && Math.abs(lib.y - (toolbar.y + toolbar.height)) <= 1 && Math.abs(lib.y + lib.height - line.y) <= 1, `${tab}: the library is not docked under the toolbar: ${JSON.stringify({ lib, toolbar, line })}`);
+      await pageFocus(); await page.keyboard.press('l');
+      await waitFor(panelCollapsed, `${tab}: L to collapse the library`, 3000);
+      assert.equal(await panelWidth(), 28, `${tab}: the collapsed library is not a 28 px strip`);
+      assert.equal(await panel().getByRole('button', { name: 'Library', exact: true }).isVisible(), true, `${tab}: the strip has no Library button`);
+      await pageFocus(); await page.keyboard.press('l');
+      await waitFor(async () => !(await panelCollapsed()), `${tab}: L to show the library again`, 3000);
+      assert.equal(await panelWidth(), 232, `${tab}: the library did not come back at its width`);
+    }
+    await go('Studio'); await shown('Create');
+    const name = page.getByLabel('Project name', { exact: true }), before = await name.inputValue();
+    await name.focus(); await page.keyboard.press('End'); await page.keyboard.type('l');
+    assert.equal(await panelCollapsed(), false, 'typing l in the project name collapsed the library');
+    assert.equal(await name.inputValue(), before + 'l', 'l did not type into the project name');
+    await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
+    assert.equal(await name.inputValue(), before);
+  });
+
+  await check('library: This show on an empty show says how to add a look, and a search with no result says Nothing matches.', async () => {
+    await panel().getByRole('button', { name: 'This show', exact: true }).click();
+    assert.equal(await panel().getByRole('button', { name: 'This show', exact: true }).getAttribute('aria-pressed'), 'true');
+    await panel().getByText('No looks yet. Drag a preset onto a shape or a cell.', { exact: true }).waitFor({ timeout: 3000 });
+    assert.equal(await panel().locator('.lib-item').count(), 0);
+    await panel().getByRole('button', { name: 'All', exact: true }).click();
+    assert.ok(await panel().locator('.lib-item').count() > 2, 'All lists the camera and the presets');
+    const search = panel().getByPlaceholder('Search', { exact: true });
+    await search.fill('zzzz');
+    await panel().getByText('Nothing matches.', { exact: true }).waitFor({ timeout: 3000 });
+    assert.equal(await panel().locator('.lib-item').count(), 0);
+    await search.fill('');
+    await snapshot('library');
+  });
+
+  await check('library: hovering a tile puts its name and group in the status line', async () => {
+    const tile = panel().locator('.lib-item[data-look^="preset:"]').first();
+    const want = `${(await tile.locator('.lib-name').textContent()).trim()} · ${(await tile.locator('.lib-note').textContent()).trim()}`;
+    await tile.hover();
+    await waitFor(async () => (await statusLine().locator('.sl-help').textContent()) === want, `"${want}" in the status line`, 3000)
+      .catch(async e => { throw new Error(`${e.message}: reads "${await statusLine().locator('.sl-help').textContent()}"`); });
+    await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
   });
 
   await check('hovering a top-bar control shows its help in the status line, and it clears when the pointer leaves', async () => {
@@ -222,13 +280,16 @@ try {
   });
 
   // ---- Studio keys, and Meridian's moves ----
-  const library = page.getByRole('complementary', { name: 'Library', exact: true });
+  // Create's own drawer of instruments and presets, opened from its Open library button (it has no key of its own now).
+  const library = page.locator('#library-drawer');
   const layersButton = page.getByRole('button', { name: 'Toggle layer list', exact: true });
-  await check('Studio: l opens the library, and the layers button toggles the layer list', async () => {
+  await check('Studio: l hides the library panel and shows it again, with a toolbar button focused; the layers button toggles the layer list', async () => {
     assert.equal(await library.isVisible(), false);
     await bodyFocus(); await page.keyboard.press('l');
-    await library.waitFor();
-    await page.keyboard.press('Escape'); await library.waitFor({ state: 'hidden' });
+    await waitFor(panelCollapsed, 'l to collapse the library panel', 3000);
+    assert.equal(await library.isVisible(), false, 'l opened Create\'s drawer');
+    await bodyFocus(); await page.keyboard.press('l');
+    await waitFor(async () => !(await panelCollapsed()), 'l to show the library panel again', 3000);
     const before = await layersButton.getAttribute('aria-expanded');
     await layersButton.click();
     await waitFor(async () => (await layersButton.getAttribute('aria-expanded')) !== before, 'the layer list to toggle');
@@ -290,7 +351,7 @@ try {
   });
 
   await check('Studio: with a Meridian layer selected, n presses the Next move while held', async () => {
-    await bodyFocus(); await page.keyboard.press('l'); await library.waitFor();
+    await page.getByRole('button', { name: 'Open library', exact: true }).click(); await library.waitFor();
     await library.getByRole('button', { name: 'Add Meridian', exact: true }).click();
     await library.waitFor({ state: 'hidden' });
     const next = page.getByRole('region', { name: 'Moves', exact: true }).getByRole('button', { name: /^Next/ });
@@ -667,7 +728,7 @@ try {
     if (await panels.count()) await panels.click();
     await page.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
     await page.getByRole('button', { name: 'Change look' }).click();
-    await page.locator('[data-look="preset:salt-mandala"]').click();
+    await page.locator('.look-browser [data-look="preset:salt-mandala"]').click();
     await sleep(150);
     await page.getByRole('button', { name: 'Close looks' }).click().catch(() => {});
     await page.locator('.look-browser').waitFor({ state: 'detached' });
@@ -703,10 +764,39 @@ try {
     await win.waitForFunction(() => window.__studioTest?.showLooks?.() === 1, null, { timeout: 15000 }).catch(() => {});
     assert.equal(await win.evaluate(() => window.__studioTest.showLooks()), 1, 'the saved show\'s look cannot be read from Create');
     assert.equal(await win.getByRole('region', { name: 'Map', exact: true }).count(), 0, 'Map was opened');
+    const lib = win.locator('aside.lib');
+    await lib.getByRole('button', { name: 'This show', exact: true }).click();
+    await win.waitForFunction(() => document.querySelectorAll('aside.lib .lib-item').length === 1, null, { timeout: 5000 }).catch(() => {});
+    assert.equal(await lib.locator('.lib-item').count(), 1, 'This show does not list the show\'s one look');
+    assert.equal(await lib.locator('.lib-item').getAttribute('data-look'), `look:${look.id}`);
+    assert.equal((await lib.locator('.lib-item .lib-note').textContent()).trim(), '1 use');
     assert.equal(await win.locator('header.top-bar').getByRole('button', { name: 'Create', exact: true }).getAttribute('aria-pressed'), 'true');
     assert.deepEqual(restartErrors, [], 'page errors after the restart');
-    checks.push('after a restart, the saved show\'s looks can be read on Create without opening Map');
-    console.log('PASS after a restart, the saved show\'s looks can be read on Create without opening Map');
+    checks.push('after a restart, the saved show\'s looks can be read on Create without opening Map, and This show lists its one look with 1 use');
+    console.log('PASS after a restart, the saved show\'s looks can be read on Create without opening Map, and This show lists its one look with 1 use');
   } finally { await again.close().catch(() => {}); }
+}
+// At the 960 × 640 minimum window, with nothing saved, the library starts as its strip and Create's centre keeps at least 480 px.
+{
+  const fresh = path.join(out, 'profile-small');
+  await fs.mkdir(fresh, { recursive: true });
+  const small = await electron.launch({ args: [root, `--user-data-dir=${fresh}`, '--mute-audio'], env });
+  try {
+    const win = await small.firstWindow();
+    win.setDefaultTimeout(15000);
+    await win.getByLabel('Project name', { exact: true }).waitFor();
+    await small.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(960, 640));
+    await win.reload();
+    await win.getByLabel('Project name', { exact: true }).waitFor();
+    const size = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    assert.deepEqual(size, { width: 960, height: 640 }, 'the window is not at its minimum');
+    assert.equal(await win.locator('aside.lib').getAttribute('data-shown'), 'false', 'the library is not collapsed at the minimum window');
+    assert.equal(Math.round((await win.locator('aside.lib').boundingBox()).width), 28);
+    const centre = await win.locator('.center-panel').boundingBox();
+    assert.ok(centre.width >= 480, `Create's centre is ${centre.width} px at 960 × 640`);
+    await win.screenshot({ path: path.join(out, 'library-960.png') });
+    checks.push('at the 960 × 640 minimum window the library starts collapsed and Create\'s centre keeps at least 480 px');
+    console.log('PASS at the 960 × 640 minimum window the library starts collapsed and Create\'s centre keeps at least 480 px');
+  } finally { await small.close().catch(() => {}); }
 }
 console.log(`\n${checks.length} checks passed. Screenshots: ${path.relative(root, out)}`);

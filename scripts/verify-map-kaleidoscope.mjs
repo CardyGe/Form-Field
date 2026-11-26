@@ -87,7 +87,7 @@ try {
   await studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ }).click();
   await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
   await studio.getByRole('button', { name: 'Change look' }).click();
-  await studio.locator('[data-look="preset:porcelain-shutters"]').click();
+  await studio.locator('.look-browser [data-look="preset:porcelain-shutters"]').click();
   await sleep(150);
   await studio.keyboard.press('Escape');
   await studio.locator('.look-browser').waitFor({ state: 'detached', timeout: 2000 }).catch(async () => { await studio.getByRole('button', { name: 'Close looks' }).click(); });

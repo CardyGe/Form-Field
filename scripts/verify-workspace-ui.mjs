@@ -18,7 +18,7 @@ if(bundle)await app.evaluate(({dialog},{fixture,projectFile})=>{dialog.showOpenD
 const page=await app.firstWindow(),errors=[],checks=[];
 page.setDefaultTimeout(15000);
 page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-const canvas=page.getByLabel('Composition preview',{exact:true}),library=page.getByRole('complementary',{name:'Library',exact:true});
+const canvas=page.getByLabel('Composition preview',{exact:true}),library=page.locator('#library-drawer');
 const state=()=>page.evaluate(()=>window.studio.loadAutosave());
 async function saved(predicate){for(let i=0;i<100;i++){const p=await state();if(p&&predicate(p))return p;await page.waitForTimeout(100);}throw Error('Autosave did not reach expected state');}
 async function check(name,fn){await fn();assert.equal(await page.getByRole('alert').count(),0);checks.push(name);console.log('PASS '+name);}
@@ -40,19 +40,27 @@ try {
   for(const [i,size] of [[1180,760],[1440,900],[1920,1080]].entries()){
    await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setSize(...size),size);
    await page.waitForTimeout(300);
-   const m=await canvas.evaluate(c=>{const b=c.getBoundingClientRect();return {width:innerWidth,height:innerHeight,area:b.width*b.height,overflow:document.documentElement.scrollWidth>innerWidth};});
+   const measure=()=>canvas.evaluate(c=>{const b=c.getBoundingClientRect();return {width:innerWidth,height:innerHeight,area:b.width*b.height,overflow:document.documentElement.scrollWidth>innerWidth};});
+   // The library panel (232 px, shown by default) takes its room from the centre: with it open the canvas keeps over a fifth
+   // of the window (0.24 at 1180 × 760, 0.33 at 1440 × 900); Create's own layout is measured with it as its 28 px strip.
+   const open=await measure();
+   assert.equal(open.overflow,false);assert.ok(open.area/(open.width*open.height)>.2,`with the library open the canvas is ${(open.area/(open.width*open.height)).toFixed(3)} of the window`);
+   await snapshot('studio-library-'+size[0]);
+   await page.getByRole('button',{name:'Hide library',exact:true}).click();await page.waitForTimeout(150);
+   const m=await measure();
    assert.equal(m.overflow,false);assert.ok(m.area/(m.width*m.height)>.35);
    const baseline=before?.[i];
    const comparable=baseline?.viewport.width===m.width&&baseline?.viewport.height===m.height;
    if(comparable)assert.ok(m.area>baseline.canvas.area*1.5);
-   metrics.push({...m,gain:comparable?m.area/baseline.canvas.area:null});
+   metrics.push({...m,gain:comparable?m.area/baseline.canvas.area:null,libraryOpen:open.area/(open.width*open.height)});
    await snapshot('studio-'+size[0]);
+   await page.locator('aside.lib').getByRole('button',{name:'Library',exact:true}).click();await page.locator('aside.lib[data-shown="true"]').waitFor();
   }
  });
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
- await check('Library opens on demand, searches instruments, and dismisses with Escape',async()=>{
+ await check('Create\'s instrument library opens from its button, searches instruments, and dismisses with Escape',async()=>{
   assert.equal(await library.isVisible(),false);
-  await bodyFocus();await page.keyboard.press('l');await library.waitFor();
+  await page.getByRole('button',{name:'Open library',exact:true}).click();await library.waitFor();
   await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Search library');
   await page.getByLabel('Search library',{exact:true}).fill('resonant');
   assert.equal(await library.locator('.instrument-card').count(),1);
@@ -121,7 +129,7 @@ try {
   await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Composition preview"]').getBoundingClientRect(),h=document.querySelector('.preview-host'),fit=Math.min(h.clientWidth,h.clientHeight*16/9);return Math.abs(c.width-fit)<3&&c.width>innerWidth*.5;});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await snapshot('focus');
-  await page.keyboard.press('l');await library.waitFor();
+  await page.getByRole('button',{name:'Open library',exact:true}).click();await library.waitFor();
   await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
   assert.equal(await page.getByRole('button',{name:'Exit focus mode',exact:true}).isVisible(),true);
   await page.keyboard.press('Escape');await page.getByRole('button',{name:'Focus preview',exact:true}).waitFor();
@@ -245,13 +253,23 @@ try {
   await card.click();await saved(p=>p.layers[0].name===name);
   await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
  });
- await check('workspace preferences survive reload without changing the project',async()=>{
+ await check('workspace preferences, the library\'s width and chip among them, survive reload without changing the project',async()=>{
   const before=await state();
   await page.getByRole('button',{name:'Toggle layer list',exact:true}).click();
   await page.getByRole('button',{name:'Toggle inspector',exact:true}).click();
+  // The library's width is dragged at its right edge, and its chip is chosen; both are remembered.
+  const lib=page.locator('aside.lib'),edge=await lib.locator('.lib-edge').boundingBox(),widthBefore=Math.round((await lib.boundingBox()).width);
+  await page.mouse.move(edge.x+edge.width/2,edge.y+200);await page.mouse.down();await page.mouse.move(edge.x+edge.width/2+40,edge.y+200,{steps:5});await page.mouse.up();
+  assert.equal(Math.round((await lib.boundingBox()).width),widthBefore+40);
+  await lib.getByRole('button',{name:'Presets',exact:true}).click();
   await page.reload();await page.getByText('Export engine ready',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Toggle layer list',exact:true}).getAttribute('aria-expanded'),'true');
   assert.equal(await page.getByRole('button',{name:'Toggle inspector',exact:true}).getAttribute('aria-expanded'),'false');
+  assert.equal(Math.round((await lib.boundingBox()).width),widthBefore+40,'the library width was not remembered');
+  assert.equal(await lib.getByRole('button',{name:'Presets',exact:true}).getAttribute('aria-pressed'),'true','the library chip was not remembered');
+  await lib.getByRole('button',{name:'All',exact:true}).click();
+  await lib.locator('.lib-edge').focus();for(let i=0;i<5;i++)await page.keyboard.press('ArrowLeft');
+  assert.equal(Math.round((await lib.boundingBox()).width),widthBefore);
   assert.deepEqual(await state(),before);
   await page.getByRole('button',{name:'Toggle layer list',exact:true}).click();
   await page.getByRole('button',{name:'Toggle inspector',exact:true}).click();
@@ -261,8 +279,13 @@ try {
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(960,640));await page.waitForTimeout(300);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
   assert.equal(overflow,false);
+  // This profile saved the library as shown, and a saved choice wins at any size; the canvas is measured with it as its strip,
+  // as the library starts at this size when nothing is saved.
+  await page.getByRole('button',{name:'Hide library',exact:true}).click();await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.ok((await canvas.boundingBox()).width>550);
   await snapshot('small-window');
+  await page.locator('aside.lib').getByRole('button',{name:'Library',exact:true}).click();
  });
  await check('all source inspectors retain valid editable control rows',async()=>{
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));

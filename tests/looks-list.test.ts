@@ -6,7 +6,7 @@ import { applyEdit, presetComposition, type EditAction } from '../src/map/editor
 import { addRow, placeClip } from '../src/perform/grid-edit';
 import { createPerformanceSet } from '../src/perform/set';
 import { PRESETS } from '../src/core/project';
-import { whereUsed, showEntries, libraryEntries, filterEntries } from '../src/looks/looks';
+import { whereUsed, showEntries, libraryEntries, filterEntries, entryNote } from '../src/looks/looks';
 
 const look = (seed = 1) => presetComposition(PRESETS[0].id, seed)!;
 const edit = (show: ShowDocument, action: EditAction): ShowDocument => { const r = applyEdit(show, action); assert.ok(r.ok, r.ok ? '' : `refused: ${r.reason}`); return r.show; };
@@ -91,4 +91,15 @@ test('an empty show lists no show entries, still the camera and every preset', (
   assert.deepEqual(all[0], { value: 'live', name: 'Camera', group: 'Camera', chip: 'camera', uses: 0 });
   assert.equal(all[1].value, `preset:${PRESETS[0].id}`);
   assert.equal(all[1].chip, 'presets');
+});
+
+test('a tile\'s second line: uses for the show\'s looks and videos, the group for presets and the camera', () => {
+  const entries = libraryEntries(twoShapesAndAClip());
+  assert.equal(entryNote(entries[0]), '3 uses');
+  assert.equal(entryNote({ ...entries[0], uses: 1 }), '1 use');
+  assert.equal(entryNote({ ...entries[0], uses: 0 }), 'Not used');
+  assert.equal(entryNote({ value: 'video:v1', name: 'Clip', group: 'This show', chip: 'show', uses: 0 }), 'Not used');
+  const camera = entries.find(e => e.value === 'live')!, preset = entries.find(e => e.chip === 'presets')!;
+  assert.equal(entryNote({ ...camera, uses: 2 }), camera.group);
+  assert.equal(entryNote(preset), preset.group);
 });

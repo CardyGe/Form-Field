@@ -13,15 +13,15 @@ import { handContext, keyGlyphs, searchCommands } from '../src/commands/search';
 
 /** Every command module, registered as App, MapPanel and PerformPanel register them, with stub APIs. */
 function everything() {
-  const r = createRegistry(), went: string[] = [], viewed: string[] = [];
+  const r = createRegistry(), went: string[] = [], viewed: string[] = [], library: string[] = [];
   r.register(studioCommands({} as StudioApi));
   r.register(meridianCommands({} as MeridianKeyApi));
   r.register(outputCommands({} as OutputKeyApi));
-  r.register(workspaceCommands({ go: w => { went.push(w); } }));
+  r.register(workspaceCommands({ go: w => { went.push(w); }, toggleLibrary: () => { library.push('toggle'); } }));
   r.register(viewCommands({ search: () => { viewed.push('search'); }, shortcuts: () => { viewed.push('shortcuts'); } }));
   r.register(mapCommands({} as MapKeyApi));
   r.register(performCommands({} as PerformKeyApi));
-  return { r, went, viewed };
+  return { r, went, viewed, library };
 }
 
 const WORKSPACES: Workspace[] = ['studio', 'live', 'map', 'perform'];
@@ -54,6 +54,21 @@ test('⌘1–⌘4 go to the four screens; the three show screens wait while an e
   const exporting: Context = { workspace: 'studio', typing: false, exporting: true };
   assert.equal(r.resolve(mod(1), exporting)?.id, 'workspace.studio');
   for (const n of [2, 3, 4]) assert.equal(r.resolve(mod(n), exporting), null);
+});
+
+test('L shows and hides the library on every workspace, never while typing or over the export dialog', () => {
+  const { r, library } = everything();
+  const l: KeyLike = { key: 'l', code: 'KeyL', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
+  for (const workspace of WORKSPACES) {
+    const c: Context = { workspace, typing: false, focusTag: 'BODY', meridianSelected: true, mapOnStage: true };
+    const command = r.resolve(l, c);
+    assert.equal(command?.id, 'view.library', workspace);
+    command?.run(c, true);
+  }
+  assert.deepEqual(library, ['toggle', 'toggle', 'toggle', 'toggle']);
+  assert.equal(r.resolve(l, { workspace: 'map', typing: true }), null, 'l types in a text field');
+  assert.equal(r.resolve(l, { workspace: 'studio', typing: false, exportOpen: true }), null, 'the export dialog keeps its keys');
+  assert.equal(r.all().find(c => c.id === 'view.library')?.title, 'Library');
 });
 
 test('⌘K opens the search, also from a text field; ? opens the shortcut sheet', () => {
