@@ -44,6 +44,10 @@
   .lib-name, .lib-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lib-name { font-size: 12px; color: var(--ff-text); }
   .lib-note { margin-top: -4px; font-size: 11px; color: var(--ff-faint); }
+  /* Rename in place: the name's own line becomes the field, its text where the name was. */
+  .lib-item.renaming { cursor: default; }
+  .lib .lib-rename { box-sizing: border-box; width: calc(100% + 8px); height: 16px; margin: 0 -4px; padding: 0 3px; border: 1px solid var(--ff-muted); border-radius: 2px; background: var(--ff-bg); font-size: 12px; line-height: 14px; }
+  .lib .lib-rename:focus-visible { outline: none; }
   .lib-empty { grid-column: 1 / -1; margin: 0; padding: 4px 0; font-size: 12px; line-height: 1.4; color: var(--ff-muted); }
 
   /* ---- a look on its way from the library (body[data-drag-look]): what can take it is outlined in the accent, the one

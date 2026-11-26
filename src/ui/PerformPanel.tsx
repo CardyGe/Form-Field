@@ -12,7 +12,7 @@ import { statusStore } from './shell/status-store';
 import { presetComposition, type EditAction } from '../map/editor';
 import { checkSet } from '../perform/check-set';
 import { importMapScenes } from '../perform/import-scenes';
-import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, zonesFromGroups } from '../perform/grid-edit';
+import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, uniqueCopy, zonesFromGroups } from '../perform/grid-edit';
 import type { PerformView } from '../perform/service';
 import { beatAt } from '../perform/timing';
 import { BEATS_PER_BAR, MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
@@ -23,7 +23,8 @@ import { newSourceId, randomSeed } from './mapActions';
 import PerformGrid, { type GridActions } from './PerformGrid';
 import { dropRefusal, LOOK_DRAG, parseLook, sayDrop } from '../looks/drag';
 import { ReactDevices } from './ReactControls';
-import { startPerformShow, useMap, type ClipCopy } from './useMap';
+import { currentShow, startPerformShow, useMap, type ClipCopy } from './useMap';
+import { onReveal } from '../looks/reveal';
 import { usePerform } from './usePerform';
 import { useCommands } from '../commands/CommandProvider';
 import { performCommands, type PerformKeyApi } from '../commands/perform-commands';
@@ -74,6 +75,14 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const [looksOpen, setLooksOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<{ row: number; zone: number } | null>(null);
+  // Show where used, from the library: the first cell holding a clip of the look is selected.
+  useEffect(() => onReveal(uses => {
+    const clipIds = new Set(uses.filter(u => u.kind === 'clip').map(u => u.id)), scenes = currentShow().performance.scenes;
+    for (let row = 0; row < scenes.length; row++) {
+      const zone = scenes[row].cells.findIndex(c => c !== null && clipIds.has(c));
+      if (zone >= 0) { setSelected({ row, zone }); return; }
+    }
+  }), []);
   const [zoneMenu, setZoneMenu] = useState<{ x: number; y: number; zone: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
@@ -186,8 +195,17 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     onEditClip(sourceId, name);
   };
 
+  /** Make unique: this clip gets its own copy of the look, in the same cell, and Create stays shut. Not during a show. */
+  const makeUnique = (row: number, zone: number) => {
+    if (service.running) return;
+    const action = uniqueCopy(map.currentShow(), row, zone, { sourceId: newSourceId(), clipId: `clip-${stamp()}` }, inUse());
+    const tell: Tell = reason => statusStore.warn('library', reason === 'too-many-sources' ? 'The show is full. It can hold 64 looks.' : 'That clip could not be made unique.');
+    if (action && apply(action, tell)) statusStore.warn('library', null);
+  };
+
   const actions: GridActions = {
     dropLook,
+    makeUnique,
     linkClip: (row, zone, clipId) => { edit(setCell(current(), row, zone, clipId, inUse())); },
     clear: (row, zone) => { edit(setCell(current(), row, zone, null, inUse())); },
     duplicate,

@@ -56,3 +56,22 @@ export function entryNote(entry: LibraryEntry): string {
 
 /** How often the show uses a look or video: "Not used", "1 use", "3 uses". */
 export const usesNote = (uses: number): string => uses === 0 ? 'Not used' : uses === 1 ? '1 use' : `${uses} uses`;
+
+/** "Not used." or "Used by A, B, C and D", with "and N more" past four: Show where used, in the status line. */
+export function usedByText(uses: Use[]): string {
+  return uses.length ? `Used by ${listNames(uses, 4)}` : 'Not used.';
+}
+
+/** Why Delete did nothing: the first two uses, then how many more. */
+export const deleteRefusal = (uses: Use[]): string => `Used by ${listNames(uses, 2)}. Clear those first.`;
+
+/** "A", "A and B", "A, B and C"; past `most` names the rest is "and N more". */
+function listNames(uses: Use[], most: number): string {
+  const names = uses.slice(0, most).map(u => u.name), more = uses.length - names.length;
+  if (more > 0) return `${names.join(', ')} and ${more} more`;
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** Whether anything besides this clip plays the source: another clip in a scene cell, or any shape. */
+export const sharedBeyond = (show: ShowDocument, sourceId: string, clipId: string): boolean =>
+  whereUsed(show, sourceId).some(u => u.kind === 'shape' || u.id !== clipId);

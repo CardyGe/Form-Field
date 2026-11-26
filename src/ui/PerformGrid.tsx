@@ -8,6 +8,7 @@ import type { ShowDocument } from '../map/show';
 import { LIVE_SOURCE_ID, isVideoId, TEMPO_SYNC_BEATS } from '../map/show';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { LOOK_DRAG, useLookDrag } from '../looks/drag';
+import { sharedBeyond } from '../looks/looks';
 
 const CLIP_DRAG = 'application/x-formfield-clip';
 
@@ -17,6 +18,8 @@ export interface GridActions {
   linkClip: (row: number, zone: number, clipId: string) => void;
   clear: (row: number, zone: number) => void;
   duplicate: (row: number, zone: number) => void;
+  /** Gives the clip its own copy of a look it shares, without opening Create. */
+  makeUnique: (row: number, zone: number) => void;
   /** Opens the clip's look in Studio: a draft during a show. */
   editClip: (row: number, zone: number) => void;
   setBlend: (clipId: string, blend: Blend | null) => void;
@@ -49,7 +52,7 @@ const sameBlend = (a: Blend | null, b: Blend | null) => a?.kind === b?.kind && a
  */
 const MENU_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab']);
 
-function CellMenu({ x, y, clip, zone, set, show, actions, row, onClose }: { x: number; y: number; clip: Clip; zone: number; row: number; set: PerformanceSet; show: ShowDocument; actions: GridActions; onClose: () => void }) {
+function CellMenu({ x, y, clip, zone, set, show, actions, row, running, onClose }: { x: number; y: number; clip: Clip; zone: number; row: number; set: PerformanceSet; show: ShowDocument; actions: GridActions; running: boolean; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: x, top: y });
   // Once, when it opens: the show redraws this menu many times a second, and that must never pull focus back.
@@ -66,6 +69,8 @@ function CellMenu({ x, y, clip, zone, set, show, actions, row, onClose }: { x: n
   const timing = isVideoId(clip.sourceId) ? show.videos.find(v => v.id === clip.sourceId)?.tempoSync : show.sources.find(s => s.id === clip.sourceId)?.tempoSync;
   const sharedWith = zonesSharingSource(set, clip.sourceId).filter(z => z !== zone);
   const isLive = clip.sourceId === LIVE_SOURCE_ID, others = set.clips.filter(c => c.id !== clip.id);
+  // Only one of the show's looks that another clip or a shape also plays can be made unique.
+  const unique = !isLive && !isVideoId(clip.sourceId) && sharedBeyond(show, clip.sourceId, clip.id);
   const act = (fn: () => void) => { fn(); onClose(); };
   const chip = (label: string, on: boolean, fn: () => void) => <button key={label} type="button" role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} onClick={() => act(fn)}>{label}</button>;
   return <div ref={box} className="pf-menu" role="menu" aria-label={`${clip.name} options`} style={at} onContextMenu={e => e.preventDefault()}
@@ -73,6 +78,7 @@ function CellMenu({ x, y, clip, zone, set, show, actions, row, onClose }: { x: n
     <strong>{clip.name}</strong>
     {!isLive && !isVideoId(clip.sourceId) && <button type="button" role="menuitem" onClick={() => act(() => actions.editClip(row, zone))}>Edit</button>}
     {!isLive && <button type="button" role="menuitem" onClick={() => act(() => actions.duplicate(row, zone))}>{isVideoId(clip.sourceId) ? 'Duplicate' : 'Duplicate and edit'}</button>}
+    {unique && <button type="button" role="menuitem" disabled={running} title={running ? 'End the show to make this unique.' : 'Give this clip its own copy of the look'} onClick={() => act(() => actions.makeUnique(row, zone))}>Make unique</button>}
     <h4>Blend</h4><div className="pf-chips">{BLENDS.filter(b => !b.ceiling || zone === ZONE_COUNT - 1).map(b => chip(b.label, sameBlend(clip.blend, b.blend), () => actions.setBlend(clip.id, b.blend)))}</div>
     {!isLive && <><h4 title={sharedWith.length ? 'This look is shared, so a change of timing reaches every zone using it.' : undefined}>Timing{sharedWith.length > 0 && ` (also zone ${sharedWith.map(n => n + 1).join(', ')})`}</h4><div className="pf-chips">{chip('Free', !timing, () => actions.setTiming(clip.sourceId, null))}{TEMPO_SYNC_BEATS.map(n => chip(`${n} beat${n === 1 ? '' : 's'}`, timing === n, () => actions.setTiming(clip.sourceId, n)))}</div></>}
     <h4>Audio band</h4><div className="pf-chips">{BANDS.map(b => chip(b.label, clip.audioBand === b.band, () => actions.setBand(clip.id, b.band)))}</div>
@@ -185,7 +191,7 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
       </div>)}
       {set.scenes.length === 0 && <p className="pf-empty-note">Add a scene, choose a place for each zone along the top, then click a cell and pick a look.</p>}
     </div>
-    {menu && clipOf(set.scenes[menu.row]?.cells[menu.zone] ?? null) && <CellMenu {...menu} clip={clipOf(set.scenes[menu.row].cells[menu.zone])!} set={set} show={show} actions={actions} onClose={closeMenu} />}
+    {menu && clipOf(set.scenes[menu.row]?.cells[menu.zone] ?? null) && <CellMenu {...menu} clip={clipOf(set.scenes[menu.row].cells[menu.zone])!} set={set} show={show} actions={actions} running={running} onClose={closeMenu} />}
     {sceneMenu && <MapMenu x={sceneMenu.x} y={sceneMenu.y} label="Scene" entries={sceneEntries(sceneMenu.row)} onClose={closeSceneMenu} />}
   </div>;
 }

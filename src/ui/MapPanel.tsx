@@ -2,6 +2,7 @@ import { FlashGuardButton } from './FlashGuardButton';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
 import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
 import { useMap, showReacts, type MapTool } from './useMap';
+import { onReveal } from '../looks/reveal';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import MapShapeList from './MapShapeList';
 import MapIcon from './mapIcons';
@@ -141,6 +142,10 @@ async function photoFromFile(file: File): Promise<string> {
 export default function MapPanel({ onError, onEditInStudio }: { onError: (message: string) => void; onEditInStudio?: (sourceId: string, shapeId: string) => void }) {
   const map = useMap(onError);
   const act = mapActions(map);
+  // Show where used, from the library: the shapes that play the look are selected.
+  const selectMany = useRef(map.selectMany);
+  selectMany.current = map.selectMany;
+  useEffect(() => onReveal(uses => { const ids = uses.filter(u => u.kind === 'shape').map(u => u.id); if (ids.length) selectMany.current(ids); }), []);
   const canvas = useRef<HTMLCanvasElement>(null);
   /** A see-through layer over the whole stage area, for handles that sit outside the stage (box handles, stage corners). */
   const handles = useRef<HTMLCanvasElement>(null);

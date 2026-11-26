@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 /** One line of a right-click menu. */
 export type MenuEntry =
-  | { kind: 'item'; label: string; shortcut?: string; disabled?: boolean; danger?: boolean; checked?: boolean; onSelect: () => void }
+  | { kind: 'item'; label: string; shortcut?: string; disabled?: boolean; danger?: boolean; checked?: boolean; /** Hover help, such as why the item is off. */ title?: string; onSelect: () => void }
   | { kind: 'separator' }
   | { kind: 'swatches'; label: string; colours: string[]; current: string | null; disabled?: boolean; onPick: (colour: string) => void };
 
@@ -63,7 +63,7 @@ export default function MapMenu({ x, y, entries, label, onClose }: { x: number; 
           aria-label={`${entry.label} ${colour}`} title={colour} disabled={entry.disabled} style={{ background: colour }} onClick={() => choose(() => entry.onPick(colour))} />)}
       </div>;
       return <button key={i} type="button" role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={entry.checked}
-        className={entry.danger ? 'danger' : ''} disabled={entry.disabled} onClick={() => choose(entry.onSelect)}>
+        className={entry.danger ? 'danger' : ''} disabled={entry.disabled} title={entry.title} onClick={() => choose(entry.onSelect)}>
         <span>{entry.checked !== undefined && <span className="map-menu-check" aria-hidden>{entry.checked ? '✓' : ''}</span>}{entry.label}</span>
         {entry.shortcut && <kbd>{entry.shortcut}</kbd>}
       </button>;

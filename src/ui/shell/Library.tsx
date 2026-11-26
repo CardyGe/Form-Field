@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { Workspace } from '../../commands/registry';
-import { entryNote, filterEntries, libraryEntries, type LibraryChip, type LibraryEntry } from '../../looks/looks';
+import { deleteRefusal, entryNote, filterEntries, libraryEntries, usedByText, whereUsed, type LibraryChip, type LibraryEntry } from '../../looks/looks';
+import { requestReveal } from '../../looks/reveal';
 import { previewKey } from '../../looks/preview-keys';
 import { dropRefusal, sayDrop, startLookDrag } from '../../looks/drag';
 import { LookPreviews } from '../lookPreviews';
-import { currentShow, onShowChange, showLoaded } from '../useMap';
+import { currentShow, editShow, onShowChange, showLoaded } from '../useMap';
+import { newSourceId } from '../mapActions';
+import MapMenu, { type MenuEntry } from '../MapMenu';
+import { statusStore } from './status-store';
 import { performService } from '../../perform/service';
 import { LIBRARY_WIDTH } from '../useWorkspace';
 import { Icon } from '../LayerControls';
@@ -17,6 +21,42 @@ const CHIPS: { id: LibraryChip; label: string }[] = [
 /** How long the pointer rests on a tile before its preview plays. */
 const REST_MS = 250;
 const WIDTH_STEP = 8;
+const FULL = 'The show is full. It can hold 64 looks.';
+
+/** The library's line in the status line: the last action's result or refusal, until the next one. */
+const say = (text: string | null) => statusStore.warn('library', text);
+/** The look's or video's id in the show: everything after the first colon of the tile's value. */
+const idOf = (entry: LibraryEntry) => entry.value.slice(entry.value.indexOf(':') + 1);
+
+/** A new name for a show look. True when the field may close: the name was taken, unchanged, or the look is gone. */
+function renameEntry(entry: LibraryEntry, name: string): boolean {
+  if (name.trim() === entry.name) return true;
+  const refused = editShow({ type: 'renameLook', sourceId: idOf(entry), name });
+  if (refused === 'bad-name') { say('A name needs 1 to 80 characters.'); return false; }
+  say(refused && refused !== 'not-found' ? 'That look could not be renamed.' : null);
+  return true;
+}
+function duplicateEntry(entry: LibraryEntry): void {
+  const refused = editShow({ type: 'duplicateLook', sourceId: idOf(entry), newId: newSourceId() });
+  say(!refused ? null : refused === 'too-many-sources' ? FULL : 'That look could not be copied.');
+}
+/** The last look Delete took and what the status line said, so the line can clear once Undo brings it back. */
+let deleted: { id: string; text: string } | null = null;
+/** Only a look nothing plays goes, at once: Undo in Map or Perform brings it back. */
+function deleteEntry(entry: LibraryEntry): void {
+  const uses = whereUsed(currentShow(), idOf(entry)), refused = editShow({ type: 'removeLook', sourceId: idOf(entry) });
+  deleted = refused ? null : { id: idOf(entry), text: `Deleted ${entry.name}. Undo brings it back.` };
+  say(deleted ? deleted.text
+    : refused === 'in-use' ? (uses.length ? deleteRefusal(uses) : 'Still held by the Perform set. Clear its clip first.')
+    : refused === 'show-running' ? 'End the show to delete a look that is playing.'
+    : 'That look could not be deleted.');
+}
+/** The uses in the status line; Map selects the shapes and Perform the first cell. No workspace changes. */
+function revealEntry(entry: LibraryEntry): void {
+  const uses = whereUsed(currentShow(), idOf(entry));
+  say(usedByText(uses));
+  requestReveal(uses);
+}
 
 /** What a tile renders: a show look's own composition, a preset's id, or nothing (videos and the camera). */
 function renderOf(entry: LibraryEntry): { preset: string } | { project: Project } | null {
@@ -41,7 +81,14 @@ function dropHelp(mode: Workspace, entry: LibraryEntry): string | undefined {
  * One entry: a 16:9 still made when the tile first comes into view, its name, and its uses or group. Resting on it
  * plays it; dragging it carries the look to a cell or a shape.
  */
-function Tile({ entry, previews, mode, onOpen }: { entry: LibraryEntry; previews: LookPreviews | null; mode: Workspace; onOpen?: (value: string) => void }) {
+function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
+  entry: LibraryEntry; previews: LookPreviews | null; mode: Workspace; onOpen?: (value: string) => void;
+  /** The show's own tiles: right-click or the menu key. `from` is the tile when the keys opened it, for focus to come back to. */
+  onMenu(entry: LibraryEntry, x: number, y: number, from: HTMLElement | null): void;
+  renaming: boolean;
+  /** Rename ends: true when the field may close. */
+  onRenamed(name: string | null): boolean;
+}) {
   const key = previewKey(entry), render = renderOf(entry);
   const preset = render && 'preset' in render ? render.preset : null;
   const [still, setStill] = useState<{ key: string; url: string } | null>(() => {
@@ -49,7 +96,7 @@ function Tile({ entry, previews, mode, onOpen }: { entry: LibraryEntry; previews
     return known ? { key, url: known } : null;
   });
   const [playing, setPlaying] = useState(false);
-  const tile = useRef<HTMLButtonElement>(null), live = useRef<HTMLCanvasElement>(null), rest = useRef(0);
+  const tile = useRef<HTMLElement>(null), live = useRef<HTMLCanvasElement>(null), rest = useRef(0);
   const project = render && 'project' in render ? render.project : null;
   const hasRender = !!render;
   useEffect(() => {
@@ -88,18 +135,50 @@ function Tile({ entry, previews, mode, onOpen }: { entry: LibraryEntry; previews
     if (refused) sayDrop(dropRefusal('show-running'));
   };
   const help = dropHelp(mode, entry);
-  return <button ref={tile} type="button" className="lib-item" draggable data-look={entry.value}
+  const own = entry.chip === 'show';
+  const art = <span className="lib-art">
+    {still?.key === key && <img src={still.url} alt="" draggable={false} />}
+    {hasRender && <canvas ref={live} width={192} height={108} className={playing ? 'playing' : ''} />}
+  </span>;
+  // The camera's group is its own name: said once.
+  const noteLine = <span className="lib-note">{note === entry.name ? '' : note}</span>;
+  if (renaming) return <div ref={tile as RefObject<HTMLDivElement>} className="lib-item renaming" data-look={entry.value}>
+    {art}<RenameField name={entry.name} onDone={name => onRenamed(name)} onKeysDone={() => requestAnimationFrame(() => tile.current?.focus())} />{noteLine}
+  </div>;
+  const menuKey = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (!own || !(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return;
+    e.preventDefault(); e.stopPropagation(); leave();
+    const box = e.currentTarget.getBoundingClientRect();
+    onMenu(entry, box.left + 8, box.bottom, e.currentTarget);
+  };
+  return <button ref={tile as RefObject<HTMLButtonElement>} type="button" className="lib-item" draggable data-look={entry.value}
     data-help={help ? `${named} · ${help}` : named}
-    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag}
-    onDoubleClick={onOpen && entry.chip === 'show' ? () => { leave(); onOpen(entry.value); } : undefined}>
-    <span className="lib-art">
-      {still?.key === key && <img src={still.url} alt="" draggable={false} />}
-      {hasRender && <canvas ref={live} width={192} height={108} className={playing ? 'playing' : ''} />}
-    </span>
+    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag} onKeyDown={menuKey}
+    onContextMenu={own ? e => { e.preventDefault(); leave(); onMenu(entry, e.clientX, e.clientY, null); } : undefined}
+    onDoubleClick={onOpen && own ? () => { leave(); onOpen(entry.value); } : undefined}>
+    {art}
     <span className="lib-name">{entry.name}</span>
-    {/* The camera's group is its own name: said once. */}
-    <span className="lib-note">{note === entry.name ? '' : note}</span>
+    {noteLine}
   </button>;
+}
+
+/**
+ * The tile's name as a text field, chosen whole. Enter or leaving it keeps the name, Escape keeps the old one. A name that
+ * is refused leaves the field open. `onDone(null)` cancels; it returns whether the field may close.
+ */
+function RenameField({ name, onDone, onKeysDone }: { name: string; onDone(name: string | null): boolean; onKeysDone(): void }) {
+  const closed = useRef(false);
+  const finish = (value: string | null, fromKeys: boolean) => {
+    if (closed.current || !onDone(value)) return;
+    closed.current = true;
+    if (fromKeys) onKeysDone();
+  };
+  return <input className="lib-rename" aria-label="Look name" defaultValue={name} autoFocus spellCheck={false}
+    onFocus={e => e.currentTarget.select()} onBlur={e => finish(e.currentTarget.value, false)}
+    onKeyDown={e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finish(e.currentTarget.value, true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null, true); }
+    }} />;
 }
 
 export interface LibraryProps {
@@ -134,8 +213,44 @@ export function Library({ mode, shown, hidden, width, chip, onToggle, onWidth, o
     return () => { made.dispose(); setPreviews(null); };
   }, [open]);
   const entries = useMemo(() => libraryEntries(show), [show]);
+  // "Undo brings it back" is said until it has.
+  useEffect(() => {
+    const gone = deleted;
+    if (!gone || !(show.sources.some(s => s.id === gone.id) || show.videos.some(v => v.id === gone.id))) return;
+    deleted = null;
+    if (statusStore.get().warnings.some(w => w.id === 'library' && w.text === gone.text)) say(null);
+  }, [show]);
   const listed = filterEntries(entries, chip, query);
   const aside = useRef<HTMLElement>(null);
+
+  // The tile menu (the show's own looks and videos) and the one name being edited in place.
+  const [menu, setMenu] = useState<{ x: number; y: number; entry: LibraryEntry } | null>(null);
+  const menuFrom = useRef<HTMLElement | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  useEffect(() => { if (renaming && !entries.some(e => e.value === renaming)) setRenaming(null); }, [entries, renaming]);
+  const openMenu = useCallback((entry: LibraryEntry, x: number, y: number, from: HTMLElement | null) => { menuFrom.current = from; setMenu({ x, y, entry }); }, []);
+  // Opened from the keys, the focus goes back to the tile (unless Rename took it); opened by the pointer, it stays where the pointer put it.
+  const closeMenu = useCallback(() => {
+    const from = menuFrom.current;
+    menuFrom.current = null;
+    setMenu(null);
+    if (from) requestAnimationFrame(() => { if (from.isConnected && (!document.activeElement || document.activeElement === document.body)) from.focus(); });
+  }, []);
+  const tileMenu = (entry: LibraryEntry): MenuEntry[] => {
+    const video = entry.value.startsWith('video:');
+    return [
+      { kind: 'item', label: 'Rename', disabled: video, title: video ? 'Videos are renamed in Finder' : undefined, onSelect: () => setRenaming(entry.value) },
+      { kind: 'item', label: 'Duplicate', disabled: video, title: video ? 'A video is one file' : undefined, onSelect: () => duplicateEntry(entry) },
+      { kind: 'item', label: 'Delete', danger: true, onSelect: () => deleteEntry(entry) },
+      { kind: 'separator' },
+      { kind: 'item', label: 'Show where used', onSelect: () => revealEntry(entry) },
+    ];
+  };
+  const renamed = (entry: LibraryEntry) => (name: string | null) => {
+    const closes = name === null || renameEntry(entry, name);
+    if (closes) setRenaming(null);
+    return closes;
+  };
 
   // The width follows the pointer on the page at once (the shell's --lib-w), and is remembered when it is let go.
   const drag = useRef<{ x: number; width: number; now: number } | null>(null);
@@ -176,12 +291,14 @@ export function Library({ mode, shown, hidden, width, chip, onToggle, onWidth, o
         {CHIPS.map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
       <div className="lib-grid">
-        {listed.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen} />)}
+        {listed.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen}
+          onMenu={openMenu} renaming={renaming === entry.value} onRenamed={renamed(entry)} />)}
         {empty && <p className="lib-empty">{empty}</p>}
       </div>
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}
         aria-valuemin={LIBRARY_WIDTH.min} aria-valuemax={LIBRARY_WIDTH.max} aria-valuenow={width} title="Drag to change the library's width"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} />
+      {menu && <MapMenu x={menu.x} y={menu.y} label={menu.entry.name} entries={tileMenu(menu.entry)} onClose={closeMenu} />}
     </>}
   </aside>;
 }

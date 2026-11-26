@@ -1092,4 +1092,218 @@ try {
     assert.deepEqual(createErrors, [], 'page errors while Create edits the show\'s looks');
   } finally { await createApp.close().catch(() => {}); }
 }
+// The library's tile menu on the show's own looks: Rename in place, Duplicate, Delete (refused while anything plays the
+// look; Undo brings a deleted one back), Show where used; and Perform's Make unique on a clip whose look is shared.
+{
+  const fresh = path.join(out, 'profile-tile-menu'), shots = path.join(root, 'work/shell/library');
+  await fs.mkdir(fresh, { recursive: true }); await fs.mkdir(shots, { recursive: true });
+  const menuApp = await electron.launch({ args: [root, `--user-data-dir=${fresh}`, '--mute-audio'], env });
+  const run = async (name, fn) => { await fn(); checks.push(name); console.log('PASS ' + name); };
+  try {
+    const win = await menuApp.firstWindow();
+    win.setDefaultTimeout(15000);
+    const menuErrors = [];
+    win.on('pageerror', e => menuErrors.push(String(e)));
+    await win.setViewportSize({ width: 1512, height: 982 }).catch(() => {});
+    await win.getByLabel('Project name', { exact: true }).waitFor();
+    const lib = win.locator('aside.lib'), bar = win.locator('header.top-bar'), line = win.locator('footer.status-line');
+    const show = () => win.evaluate(() => window.__studioTest.show());
+    const until = async (test, what, ms = 8000) => { const end = Date.now() + ms; for (;;) { if (await test()) return; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(40); } };
+    const tile = value => lib.locator(`.lib-item[data-look="${value}"]`);
+    const noteOf = async value => (await tile(value).locator('.lib-note').textContent()).trim();
+    const cell = (row, zone) => win.locator(`[data-cell="${row}-${zone}"]`);
+    const said = text => line.locator('.sl-warn').filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).waitFor({ timeout: 3000 })
+      .catch(async e => { throw new Error(`${e.message}: the status line reads "${await line.textContent()}"`); });
+    const tileMenu = () => win.locator('.map-menu[role="menu"]');
+    const choose = async (value, item) => { await tile(value).click({ button: 'right' }); await tileMenu().getByRole('menuitem', { name: item, exact: true }).click(); };
+    const keys = async combo => { await bar.getByRole('button', { name: 'Perform', exact: true }).focus().catch(() => {}); await win.keyboard.press(combo); };
+    const lookBar = win.locator('.look-edit-bar');
+    const field = lib.locator('input.lib-rename');
+
+    await bar.getByRole('button', { name: 'Perform', exact: true }).click();
+    await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+    await win.getByRole('button', { name: 'Add scene' }).click();
+    await cell(0, 1).waitFor();
+    await lib.getByRole('button', { name: 'All', exact: true }).click();
+    await tile('preset:salt-mandala').scrollIntoViewIfNeeded();
+    await tile('preset:salt-mandala').dragTo(cell(0, 0));
+    await until(async () => (await show()).performance.clips.length === 1, 'the cell to take the preset');
+    const lookId = (await show()).sources[0].id, name = (await show()).sources[0].project.name;
+    await lib.getByRole('button', { name: 'This show', exact: true }).click();
+    await tile(`look:${lookId}`).dragTo(cell(0, 1));
+    await until(async () => await noteOf(`look:${lookId}`) === '2 uses', 'the tile to read 2 uses');
+    let copyId;
+
+    await run('tile menu: right-click on a show look offers Rename, Duplicate, Delete, Show where used, in that order', async () => {
+      await tile(`look:${lookId}`).click({ button: 'right' });
+      await tileMenu().waitFor();
+      assert.deepEqual((await tileMenu().getByRole('menuitem').allTextContents()).map(t => t.trim()), ['Rename', 'Duplicate', 'Delete', 'Show where used']);
+      await win.screenshot({ path: path.join(shots, 'tile-menu.png') });
+      await win.keyboard.press('Escape');
+      await until(async () => (await tileMenu().count()) === 0, 'Escape to close the menu', 3000);
+      await lib.getByRole('button', { name: 'Presets', exact: true }).click();
+      await tile('preset:salt-mandala').click({ button: 'right' });
+      await sleep(200);
+      assert.equal(await tileMenu().count(), 0, 'a preset tile opened the menu');
+      await lib.getByRole('button', { name: 'This show', exact: true }).click();
+    });
+
+    await run('tile menu: Delete on a used look leaves it and says which uses to clear', async () => {
+      await choose(`look:${lookId}`, 'Delete');
+      await said(`Used by ${name} and ${name}. Clear those first.`);
+      assert.equal((await show()).sources.length, 1, 'the look went');
+    });
+
+    await run('tile menu: Show where used in Perform lists the uses and selects the first cell holding the look; Perform stays', async () => {
+      await cell(0, 3).click();
+      await until(async () => (await cell(0, 3).getAttribute('class')).includes('selected'), 'the empty cell to be selected', 3000);
+      await choose(`look:${lookId}`, 'Show where used');
+      await said(`Used by ${name} and ${name}`);
+      await until(async () => (await cell(0, 0).getAttribute('class')).includes('selected'), 'the first cell to be selected', 3000);
+      await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+    });
+
+    await run('Make unique: a shared clip offers it after Duplicate and edit; the clip gets its own look and 2 uses become two tiles of 1 use', async () => {
+      await cell(0, 1).click({ button: 'right' });
+      const menu = win.locator('.pf-menu');
+      await menu.waitFor();
+      const items = (await menu.locator(':scope > button').allTextContents()).map(t => t.trim());
+      assert.equal(items.indexOf('Make unique'), items.indexOf('Duplicate and edit') + 1, `the menu reads ${items.join(', ')}`);
+      await menu.getByRole('menuitem', { name: 'Make unique', exact: true }).click();
+      await until(async () => (await show()).sources.length === 2, 'the clip to have its own look');
+      const s = await show();
+      const mine = s.performance.clips.find(c => c.id === s.performance.scenes[0].cells[1]);
+      assert.notEqual(mine.sourceId, lookId);
+      assert.equal(s.performance.clips.find(c => c.id === s.performance.scenes[0].cells[0]).sourceId, lookId);
+      await until(async () => await noteOf(`look:${lookId}`) === '1 use' && await noteOf(`look:${mine.sourceId}`) === '1 use', 'two tiles of 1 use');
+      await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+      assert.equal(await lookBar.count(), 0, 'Create opened');
+      await cell(0, 0).click({ button: 'right' });
+      await menu.waitFor();
+      assert.equal(await menu.getByRole('menuitem', { name: 'Make unique', exact: true }).count(), 0, 'a clip with a look of its own offers Make unique');
+      await win.keyboard.press('Escape');
+    });
+
+    await run('tile menu: Duplicate adds "<name> copy" under This show, Not used', async () => {
+      const before = (await show()).sources.map(x => x.id);
+      await choose(`look:${lookId}`, 'Duplicate');
+      await until(async () => (await show()).sources.length === 3, 'the copy');
+      const copy = (await show()).sources.find(x => !before.includes(x.id));
+      copyId = copy.id;
+      assert.equal(copy.project.name, `${name} copy`);
+      await until(async () => (await tile(`look:${copyId}`).count()) === 1 && await noteOf(`look:${copyId}`) === 'Not used', 'the copy\'s tile to read Not used');
+    });
+
+    await run('tile menu: Delete on an unused look removes it at once, says so, and ⌘Z in Perform brings it back', async () => {
+      await choose(`look:${copyId}`, 'Delete');
+      await until(async () => (await show()).sources.length === 2, 'the copy to go');
+      await said(`Deleted ${name} copy. Undo brings it back.`);
+      assert.equal(await tile(`look:${copyId}`).count(), 0);
+      await keys('ControlOrMeta+z');
+      await until(async () => (await show()).sources.some(x => x.id === copyId), 'Undo to bring the copy back');
+      await tile(`look:${copyId}`).waitFor();
+      await until(async () => (await line.locator('.sl-warn').filter({ hasText: /Undo brings it back/ }).count()) === 0, 'the status line to stop offering Undo', 3000);
+    });
+
+    await run('Rename: Shift+F10 on a focused tile opens its menu; Rename makes the name a field, chosen whole; an empty name is refused and the field stays; Enter keeps a new one', async () => {
+      await tile(`look:${copyId}`).focus();
+      await win.keyboard.press('Shift+F10');
+      await tileMenu().waitFor();
+      await win.keyboard.press('Enter');
+      await field.waitFor();
+      assert.equal(await field.evaluate(el => document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length), true, 'the name is not chosen whole');
+      assert.equal(await field.inputValue(), `${name} copy`);
+      assert.equal(await field.evaluate(el => getComputedStyle(el).fontSize), '12px');
+      await field.fill('Night gl');
+      await win.screenshot({ path: path.join(shots, 'tile-rename.png') });
+      await field.fill('');
+      await win.keyboard.press('Enter');
+      await said('A name needs 1 to 80 characters.');
+      assert.equal(await field.count(), 1, 'the field closed');
+      await field.fill('Night glass');
+      await win.keyboard.press('Enter');
+      await until(async () => (await show()).sources.find(x => x.id === copyId).project.name === 'Night glass', 'the new name in the show');
+      assert.equal(await field.count(), 0);
+      assert.equal((await tile(`look:${copyId}`).locator('.lib-name').textContent()).trim(), 'Night glass');
+      await until(() => win.evaluate(id => document.activeElement?.getAttribute('data-look') === `look:${id}`, copyId), 'the focus back on the tile', 3000);
+    });
+
+    await run('Rename: Escape leaves the name as it was', async () => {
+      await choose(`look:${copyId}`, 'Rename');
+      await field.fill('Something else');
+      await win.keyboard.press('Escape');
+      await until(async () => (await field.count()) === 0, 'Escape to close the field', 3000);
+      assert.equal((await show()).sources.find(x => x.id === copyId).project.name, 'Night glass');
+    });
+
+    await run('Rename: with the look open in Create, the edit bar takes the new name at once; Show where used there only reports', async () => {
+      await keys('ControlOrMeta+1');
+      await win.getByLabel('Project name', { exact: true }).waitFor();
+      await tile(`look:${copyId}`).dblclick();
+      await lookBar.waitFor();
+      assert.equal((await lookBar.locator('.look-edit-name').textContent()).trim(), 'Night glass · Not used');
+      await choose(`look:${copyId}`, 'Rename');
+      await field.fill('Night glass two');
+      await win.keyboard.press('Enter');
+      await until(async () => (await lookBar.locator('.look-edit-name').textContent()).trim() === 'Night glass two · Not used', 'the bar to take the new name', 3000);
+      await choose(`look:${copyId}`, 'Show where used');
+      await said('Not used.');
+      await win.getByLabel('Project name', { exact: true }).waitFor();
+      await lookBar.getByRole('button', { name: 'Done', exact: true }).click();
+    });
+
+    await run('Show where used in Map selects the shapes that play the look', async () => {
+      await keys('ControlOrMeta+3');
+      await win.getByRole('region', { name: 'Map', exact: true }).waitFor();
+      const stage = win.getByLabel('Stage', { exact: true });
+      const r = await stage.boundingBox(), at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
+      const tools = win.getByRole('toolbar', { name: 'Tools', exact: true });
+      for (const [x0, x1] of [[.1, .3], [.6, .8]]) {
+        await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
+        await win.mouse.move(...at(x0, .15)); await win.mouse.down();
+        await win.mouse.move(...at((x0 + x1) / 2, .4), { steps: 4 }); await win.mouse.move(...at(x1, .6), { steps: 4 }); await win.mouse.up();
+      }
+      await tools.getByRole('button', { name: 'Select', exact: true }).click();
+      await until(async () => (await show()).shapes.length === 2, 'the rectangles');
+      await tile(`look:${lookId}`).dragTo(stage, { targetPosition: { x: r.width * .2, y: r.height * .4 } });
+      await until(async () => (await show()).shapes[0].sourceId === lookId, 'the first rectangle to play the look');
+      await win.locator('.map-row').nth(1).click();
+      await until(async () => (await win.locator('.map-row.selected').count()) === 1, 'the second rectangle alone selected', 3000);
+      await choose(`look:${lookId}`, 'Show where used');
+      const shape = (await show()).shapes[0];
+      await said(`Used by ${shape.name} and ${name}`);
+      await until(async () => (await win.locator('.map-row.selected').count()) === 1 && (await win.locator('.map-row.selected .map-row-name').textContent()).trim() === shape.name, 'the shape playing the look to be selected', 3000);
+    });
+
+    await run('Make unique: during a show it stays in the menu, off, saying why', async () => {
+      await keys('ControlOrMeta+4');
+      await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
+      await win.getByRole('button', { name: 'Choose the place for zone 1' }).click();
+      await win.getByRole('menuitem', { name: (await show()).shapes[1].name, exact: true }).click();
+      const openWall = win.getByRole('button', { name: 'Open projector', exact: true });
+      await until(async () => await openWall.isEnabled(), 'Open projector to be enabled');
+      const opened = menuApp.waitForEvent('window', { timeout: 15000 });
+      await openWall.click();
+      const wall = await opened;
+      wall.on('pageerror', e => menuErrors.push(`output: ${e}`));
+      const start = win.getByRole('button', { name: 'Start show' });
+      await until(async () => await start.isEnabled(), 'Start show to be enabled', 15000);
+      await start.click();
+      await win.getByRole('button', { name: 'End show' }).waitFor();
+      await cell(0, 0).click({ button: 'right' });
+      const unique = win.locator('.pf-menu').getByRole('menuitem', { name: 'Make unique', exact: true });
+      await unique.waitFor();
+      assert.equal(await unique.isDisabled(), true);
+      assert.equal(await unique.getAttribute('title'), 'End the show to make this unique.');
+      await win.keyboard.press('Escape');
+      await win.getByRole('button', { name: 'End show' }).click();
+      await win.getByRole('button', { name: 'End show now' }).click();
+      await win.getByRole('button', { name: 'Start show' }).waitFor();
+      const closed = wall.waitForEvent('close', { timeout: 15000 });
+      await win.getByRole('button', { name: 'Close projector', exact: true }).click();
+      await closed;
+    });
+    assert.deepEqual(menuErrors, [], 'page errors while using the tile menu');
+  } finally { await menuApp.close().catch(() => {}); }
+}
 console.log(`\n${checks.length} checks passed. Screenshots: ${path.relative(root, out)}`);
