@@ -19,6 +19,12 @@
   .lib-strip:hover { background: var(--ff-hover); color: var(--ff-text); }
 
   .lib-head { display: flex; gap: 4px; padding: 12px 12px 8px; }
+  /* What a click on a tile fills: one line, the chosen cell's or shape's name. */
+  .lib-target { flex: 0 0 auto; padding: 12px 12px 0; overflow: hidden; color: var(--ff-text); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-target + .lib-head { padding-top: 8px; }
+  /* Media's Video: a video file of your own, for the chosen cell or shape. */
+  .lib-video { grid-column: 1 / -1; justify-self: start; height: 24px; padding: 0 8px; border: 1px solid var(--ff-line2); border-radius: 4px; background: none; color: var(--ff-text); font-size: 12px; }
+  .lib-video:hover { background: var(--ff-hover); }
   .lib-search { flex: 1; min-width: 0; height: 24px; display: flex; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid var(--ff-line); border-radius: 4px; background: var(--ff-bg); color: var(--ff-faint); }
   .lib-search:focus-within { border-color: var(--ff-muted); }
   .lib-search input { flex: 1; min-width: 0; height: 22px; padding: 0; border: 0; background: none; font-size: 12px; }
@@ -63,7 +69,7 @@
   .drop-ok, .map-stage.drop-ok > canvas:not(.map-handles) { outline: 1px solid var(--ff-accent); outline-offset: -1px; }
   .drop-over, .map-stage.drop-over > canvas:not(.map-handles) { outline-width: 2px; outline-offset: -2px; }
   .map-stage.drop-ok { outline: none; }
-  body[data-drag-look] :is(.pf-status, .pf-notice-row, .pf-head, .pf-scene, .pf-scene-name, .pf-empty-note, .pf-looks, .pf-main > :not(.pf-grid-area),
+  body[data-drag-look] :is(.pf-status, .pf-notice-row, .pf-head, .pf-scene, .pf-scene-name, .pf-empty-note, .pf-main > :not(.pf-grid-area),
     .map-centre > :not(.map-stage), .map-list-head, .map-shapes > p, .map-row:not(.drop-ok), .map-inspector) { opacity: .6; }
 
   .lib-edge { position: absolute; top: 0; right: -1px; bottom: 0; width: 5px; z-index: 1; cursor: col-resize; touch-action: none; }

@@ -266,7 +266,6 @@ try {
 
   // ---- The set, built on the Perform screen ----
   const cell = (row, zone) => studio.locator(`[data-cell="${row}-${zone}"]`);
-  const closeLooks = async () => { const b = studio.getByRole('button', { name: 'Close looks' }); if (await b.count()) await b.click(); };
   for (let z = 0; z < ZONES; z++) {
     await studio.getByRole('button', { name: `Choose the place for zone ${z + 1}` }).click();
     await studio.getByRole('menuitem', { name: `Shape ${z + 1}`, exact: true }).click();
@@ -274,12 +273,14 @@ try {
   for (let r = 0; r < SCENES; r++) await studio.getByRole('button', { name: 'Add scene' }).click();
   await studio.locator(`[data-cell="${SCENES - 1}-0"]`).waitFor();
   await studio.evaluate(() => document.querySelector('[data-cell="0-0"]').click());
-  await studio.locator('[data-pf-look^="preset:"]').first().waitFor();
-  const presets = await studio.evaluate(() => [...document.querySelectorAll('[data-pf-look^="preset:"]')].map(b => b.dataset.pfLook));
+  // Looks are picked from the library: a click on a tile fills the selected cell.
+  await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
+  await studio.locator('aside.lib .lib-item[data-look^="preset:"]').first().waitFor();
+  const presets = await studio.evaluate(() => [...document.querySelectorAll('aside.lib .lib-item[data-look^="preset:"]')].map(b => b.dataset.look));
   const place = async (row, zone, look) => {
     await studio.evaluate(([r, z]) => document.querySelector(`[data-cell="${r}-${z}"]`).click(), [row, zone]);
-    await studio.locator(`[data-pf-look="${look}"]`).waitFor();
-    await studio.evaluate(l => document.querySelector(`[data-pf-look="${l}"]`).click(), look);
+    await studio.locator(`aside.lib .lib-item[data-look="${look}"]`).waitFor();
+    await studio.evaluate(l => document.querySelector(`aside.lib .lib-item[data-look="${l}"]`).click(), look);
     await studio.locator(`[data-cell="${row}-${zone}"][data-filled="true"]`).waitFor({ timeout: 4000 });
   };
   // A different look in each cell of the six room zones, stepping through the whole list so every kind of instrument is in.
@@ -288,7 +289,6 @@ try {
   const nextLook = () => { const look = presets[(pick++ * 7) % presets.length]; used.push(look); return look; };
   for (let r = 0; r < SCENES; r++) for (let z = 0; z < 6; z++) await place(r, z, nextLook());
   for (let r = 0; r < SCENES; r += 2) await place(r, CEILING_ZONE, nextLook());
-  await closeLooks();
   const chooseIn = async (row, zone, name) => { await cell(row, zone).click({ button: 'right' }); await studio.getByRole('menuitemradio', { name, exact: true }).click(); };
   for (let r = 0; r < SCENES; r += 2) {
     await chooseIn(r, CEILING_ZONE, 'Dissolve 8');
@@ -300,7 +300,6 @@ try {
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '5', '-movflags', '+faststart', clip]);
   await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, clip);
   await place(0, VIDEO_ZONE, 'video');
-  await closeLooks();
   await chooseIn(0, VIDEO_ZONE, '4 beats');
   for (let r = 1; r < SCENES; r++) { await cell(0, VIDEO_ZONE).dragTo(cell(r, VIDEO_ZONE)); await studio.locator(`[data-cell="${r}-${VIDEO_ZONE}"][data-filled="true"]`).waitFor({ timeout: 3000 }); }
   const built = await studio.evaluate(() => { const s = window.__studioTest.performSet(); return { clips: s.clips.length, live: s.clips.filter(c => c.name === 'Live').length, videoId: s.clips.find(c => c.sourceId.startsWith('video-'))?.sourceId, videos: s.clips.filter(c => c.sourceId.startsWith('video-')).length, ceilingRows: s.scenes.filter(x => x.includeProtected).length, dissolves: s.clips.filter(c => c.blend?.kind === 'dissolve').length }; });

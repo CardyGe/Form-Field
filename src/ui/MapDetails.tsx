@@ -246,11 +246,13 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
 }
 
 /**
- * What a shape plays, as one card: a picture and name, Change…, Vary, Edit in Studio, palette, speed, sharing and Blocker.
+ * What a shape plays, as one card: a picture and name, Looks, Vary, Edit in Studio, its own fills (Its colour, Grid pattern,
+ * Image…), palette, speed, sharing and Blocker.
  * Shapes sharing an instrument are one instrument: the card says so, and a change of look reaches them all unless
  * "Change all" is unticked.
  */
 function ContentCard({ map, shape, locked, onOpenLooks, onEditInStudio, linked, setLinked, whole = false, setNote }: { map: Map; shape: Shape; locked: boolean; onOpenLooks: () => void; onEditInStudio?: (sourceId: string, shapeId: string) => void; linked: boolean; setLinked: (on: boolean) => void; whole?: boolean; setNote?: (text: string | null) => void }) {
+  const act = mapActions(map);
   const source = shape.sourceId ? map.show.sources.find(s => s.id === shape.sourceId) ?? null : null;
   // Shapes playing the same thing (an instrument, or Live) are one: a new look reaches them all.
   const sharers = shape.sourceId ? map.show.shapes.filter(s => s.sourceId === shape.sourceId) : [];
@@ -268,9 +270,15 @@ function ContentCard({ map, shape, locked, onOpenLooks, onEditInStudio, linked, 
           {sharers.length > 1 && <small>{isLive ? 'Live' : 'One instrument'} across {sharers.length} shapes</small>}</div>
       </div>
       <div className="map-toggles">
-        <button className={shape.sourceId || shape.blocker ? 'text-button' : 'secondary-button map-choose'} data-opens-looks disabled={locked || shape.blocker} aria-label="Change look" title="Choose what this shape plays" onClick={onOpenLooks}>{shape.sourceId || shape.blocker ? 'Change…' : 'Choose an effect…'}</button>
+        <button className={shape.sourceId || shape.blocker ? 'text-button' : 'secondary-button map-choose'} disabled={locked || shape.blocker} title="Pick what this shape plays: click a look in the library" onClick={onOpenLooks}>Looks</button>
         {source && <button className="text-button" disabled={locked} title="A new variation of this instrument" onClick={() => map.dispatch({ type: 'varySource', sourceId: source.id, entropy: randomSeed() })}>Vary</button>}
         {source && onEditInStudio && <button className="text-button" disabled={locked} title="Every control, in Studio; changes show on the projector as you make them" onClick={() => onEditInStudio(source.id, shape.id)}>Edit in Studio</button>}
+      </div>
+      {/* The shape's own fills, which are no looks of the show's. */}
+      <div className="map-toggles">
+        <button className="text-button" disabled={locked || shape.blocker} title="The shape's plain colour" onClick={() => act.play(shape.id, 'colour', linked)}>Its colour</button>
+        <button className="text-button" disabled={locked || shape.blocker} title="Lines in the shape's colour, for lining up" onClick={() => act.play(shape.id, 'grid', linked)}>Grid pattern</button>
+        <button className="text-button" disabled={locked || shape.blocker} title="A picture of your own: PNG or JPEG" onClick={() => act.play(shape.id, 'image', linked)}>Image…</button>
       </div>
       {sharers.length > 1 && !whole && <label className="map-check" title="On: a new look, colour or grid pattern changes every linked shape. Off: only this one (it gets its own).">
         <input type="checkbox" aria-label="Change all linked shapes" checked={linked} onChange={e => setLinked(e.target.checked)} />Change all {sharers.length} linked shapes</label>}

@@ -86,14 +86,10 @@ try {
   const effect = studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ });
   if (await effect.count()) await effect.click();
   await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
-  await studio.getByRole('button', { name: 'Change look' }).click();
-  await studio.locator('.look-browser [data-look="preset:salt-mandala"]').click();
-  await sleep(150);
-  await studio.keyboard.press('Escape');
-  await studio.locator('.look-browser').waitFor({ state: 'detached', timeout: 2000 }).catch(async () => {
-    await studio.getByRole('button', { name: 'Close looks' }).click();
-    await studio.locator('.look-browser').waitFor({ state: 'detached' });
-  });
+  // Looks are picked from the library: Looks on the Details card makes the shape the target of a click.
+  await studio.getByRole('button', { name: 'Looks', exact: true }).click();
+  await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
+  await studio.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click();
   await wall.waitForFunction(() => Object.keys(window.__mapStats?.prepares ?? {}).length === 1, null, { timeout: 15000 });
   await sleep(1500);
 
@@ -110,9 +106,9 @@ try {
     await studio.getByRole('button', { name: 'Select', exact: true }).click();
     if (await effect.count()) await effect.click();
     await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
-    await studio.getByRole('button', { name: 'Change look' }).click();
-    await studio.locator('.look-browser [data-look="video"]').click();
-    await studio.getByRole('button', { name: 'Close looks' }).click({ timeout: 2000 }).catch(() => {});
+    await studio.getByRole('button', { name: 'Looks', exact: true }).click();
+    await studio.locator('aside.lib').getByRole('button', { name: 'Media', exact: true }).click();
+    await studio.locator('aside.lib').getByRole('button', { name: 'Video', exact: true }).click();
     await wall.waitForFunction(() => Object.values(window.__mapStats?.videos ?? {}).some(v => v.state === 'playing'), null, { timeout: 15000 });
   } catch (error) { videoProblem = String(error.message ?? error).split('\n')[0]; }
 

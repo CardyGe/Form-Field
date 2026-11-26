@@ -4,7 +4,6 @@ import './perform.css';
 import { REHEARSAL, REHEARSAL_PAUSED } from '../react/audio';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
-import { KIND_LABELS } from '../core/library';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
 import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
 import { useFlashGuardStatus } from './shell/StatusLine';
@@ -17,11 +16,11 @@ import type { PerformView } from '../perform/service';
 import { beatAt } from '../perform/timing';
 import { BEATS_PER_BAR, MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
 import ControllerSurface from './ControllerSurface';
-import { kindArt } from './kindArt';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { newSourceId, randomSeed } from './mapActions';
 import PerformGrid, { type GridActions } from './PerformGrid';
-import { dropRefusal, LOOK_DRAG, parseLook, sayDrop } from '../looks/drag';
+import { dropRefusal, parseLook, sayDrop } from '../looks/drag';
+import { onLibraryPick, setLibraryTarget } from '../looks/target';
 import { ReactDevices } from './ReactControls';
 import { currentShow, startPerformShow, useMap, type ClipCopy } from './useMap';
 import { onReveal } from '../looks/reveal';
@@ -30,11 +29,6 @@ import { useCommands } from '../commands/CommandProvider';
 import { performCommands, type PerformKeyApi } from '../commands/perform-commands';
 
 const QUANTIZE: { value: Quantize; label: string }[] = [{ value: '1/4', label: '1 beat' }, { value: '1/2', label: '2 beats' }, { value: '1bar', label: '1 bar' }, { value: '2bar', label: '2 bars' }, { value: '4bar', label: '4 bars' }];
-const LOOKS = [
-  { value: 'live', name: 'Live', group: 'Your own', art: undefined as string | undefined },
-  { value: 'video', name: 'Video…', group: 'Your own', art: undefined as string | undefined },
-  ...PRESETS.map(p => ({ value: `preset:${p.id}`, name: p.name, group: KIND_LABELS[p.kind] ?? p.kind, art: kindArt(p.kind) })),
-];
 const FULL = 'The set is full. It can hold 64 looks, so clear one you no longer use.';
 const REFUSALS: Record<string, string> = { 'too-many-sources': FULL, 'too-many-videos': 'The set is full. It can hold 16 videos, so clear one you no longer use.', 'not-a-video': 'That file is not a video this app can play.' };
 const stamp = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -58,7 +52,7 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
 const audioWord = (a: PerformView['audio']) => a.state === 'on' ? (a.label === REHEARSAL ? 'rehearsal' : a.label === REHEARSAL_PAUSED ? 'paused' : 'on') : a.state === 'starting' ? 'starting' : a.state === 'off' ? 'off' : a.state === 'refused' ? 'not allowed' : 'lost';
 const audioTone = (a: PerformView['audio']) => a.state === 'on' ? 'good' : a.state === 'off' || a.state === 'starting' ? 'quiet' : 'bad';
 
-export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft }: { onError: (message: string) => void; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void }) {
+export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary }: { onError: (message: string) => void; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
   const map = useMap(onError);
   const perform = usePerform();
   const { view, service } = perform;
@@ -72,8 +66,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const scenes = set.scenes.length;
   const showNote = `${view.running ? 'Show running' : 'Show stopped'} · ${scenes} scene${scenes === 1 ? '' : 's'}`;
   useEffect(() => { statusStore.setNote(showNote); return () => statusStore.setNote(null); }, [showNote]);
-  const [looksOpen, setLooksOpen] = useState(false);
-  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<{ row: number; zone: number } | null>(null);
   // Show where used, from the library: the first cell holding a clip of the look is selected.
   useEffect(() => onReveal(uses => {
@@ -165,8 +157,20 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     const sourceId = newSourceId();
     return apply({ type: 'addClipSource', sourceId, project, performance: placeClip(base, row, zone, newClip(preset.name, sourceId), inUse()) }, tell);
   };
-  /** A look dragged onto a cell: a refusal goes to the status line, and a drop that lands clears it. */
+  /** A look dragged onto a cell, or clicked in the library for the selected one: a refusal goes to the status line, and a look that lands clears it. */
   const dropLook = (row: number, zone: number, look: string) => { if (fillCell(row, zone, look, reason => sayDrop(dropRefusal(reason)))) sayDrop(null); };
+  // The selected cell is what a click in the library fills, and the library's header names it. Its Video button sends 'video', which asks for a file.
+  const targetName = selected && set.scenes[selected.row] ? `${set.scenes[selected.row].name} · ${set.zones[selected.zone]?.name ?? 'Zone'}` : null;
+  useEffect(() => { setLibraryTarget(selected && targetName !== null ? { kind: 'cell', row: selected.row, zone: selected.zone, name: targetName } : null); }, [selected?.row, selected?.zone, targetName]);
+  useEffect(() => () => setLibraryTarget(null), []);
+  const pickedRef = useRef((_value: string) => {});
+  pickedRef.current = value => { if (selected && targetName !== null) dropLook(selected.row, selected.zone, value); };
+  useEffect(() => { onLibraryPick(value => pickedRef.current(value)); return () => onLibraryPick(null); }, []);
+  /** A cell chosen to fill: the library shows, if it was collapsed, when the cell is empty. */
+  const chooseCell = (row: number, zone: number) => {
+    setSelected({ row, zone });
+    if (!current().scenes[row]?.cells[zone]) onShowLibrary();
+  };
   /** One draft at a time, so a second edit can never replace one that has not been applied. */
   const draftInTheWay = () => { if (draftName !== null) say(`Apply or discard the draft of ${draftName} first.`); return draftName !== null; };
   const editClip = (row: number, zone: number) => {
@@ -219,7 +223,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     setIncludeCeiling: (row, includeProtected) => { edit(changeRow(current(), row, { includeProtected })); },
     chooseZone: (zone, x, y) => { if (service.running) say('Zones stay as they are during a show. End the show to change them.'); else setZoneMenu({ x, y, zone }); },
     clickCell: (row, zone) => {
-      if (!service.running) { setSelected({ row, zone }); setLooksOpen(true); return; }
+      if (!service.running) { chooseCell(row, zone); return; }
       if (!current().scenes[row]?.cells[zone]) return;
       if (service.view().controls.ready) service.action({ type: 'launchCell', row, zone }); else say('Press Send All first.');
     },
@@ -227,7 +231,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       if (!service.running) return;
       if (service.view().controls.ready) service.action({ type: 'launchScene', row }); else say('Press Send All first.');
     },
-    fillCell: (row, zone) => { setSelected({ row, zone }); setLooksOpen(true); },
+    fillCell: chooseCell,
   };
   const zoneEntries = (zone: number): MenuEntry[] => {
     const show: ShowDocument = map.show, target = set.zones[zone].target;
@@ -245,12 +249,11 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     ];
   };
 
-  /** A show never inherits Map's Test grid or Freeze unseen. The look list closes so the whole grid is there to play. */
+  /** A show never inherits Map's Test grid or Freeze unseen. */
   const startShow = () => {
     const cleared = [map.testGrid ? 'Test grid' : '', map.freeze ? 'Freeze' : ''].filter(Boolean);
     if (map.testGrid) map.setTestGrid(false);
     if (map.freeze) map.setFreeze(false);
-    setLooksOpen(false);
     startPerformShow();
     if (cleared.length) say(`${cleared.join(' and ')} turned off for the show.`);
   };
@@ -271,7 +274,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const timed = useMemo(() => Object.fromEntries(set.clips.filter(c => view.prepareMs[c.sourceId] !== undefined).map(c => [c.id, view.prepareMs[c.sourceId]])), [set.clips, view.prepareMs]);
   const canStart = map.loaded && set.scenes.some(s => s.cells.some(c => c !== null));
   const line = nextLine(view, set, canStart);
-  const shownLooks = useMemo(() => { const q = query.trim().toLowerCase(); return LOOKS.filter(l => !q || `${l.name} ${l.group}`.toLowerCase().includes(q)); }, [query]);
   const stateWord = view.clock.state.toUpperCase();
   const beatInBar = view.running ? ((Math.floor(beatAt(view.clock, performance.timeOrigin + performance.now()) - view.clock.barOffset) % BEATS_PER_BAR) + BEATS_PER_BAR) % BEATS_PER_BAR : -1;
   const midiWord = view.midi === 'connected' ? 'on' : view.midi === 'lost' ? 'lost' : 'on screen';
@@ -338,19 +340,8 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       </div>
     </div>
     <div className="pf-main">
-      {/* The list sits beside the grid, so every cell stays reachable and the controller is never covered during a show. */}
       <div className="pf-grid-area">
         <PerformGrid set={set} show={map.show} view={view} selected={selected} actions={actions} />
-        {looksOpen && <aside className={`pf-looks ${selected && selected.zone >= 4 ? 'left' : ''}`} aria-label="Looks">
-          <div className="pf-looks-head"><strong>{selected ? `${set.scenes[selected.row]?.name ?? 'Scene'} · ${set.zones[selected.zone].name}` : 'Looks'}</strong>
-            <button type="button" className="pf-head-btn" aria-label="Close looks" onClick={() => setLooksOpen(false)}>Close</button></div>
-          <input type="search" aria-label="Search looks" placeholder="Search looks…" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.stopPropagation()} />
-          <p>{view.running ? 'Click to fill the chosen cell.' : 'Click to fill the chosen cell, or drag on to any cell.'}</p>
-          <div className="pf-look-list">{shownLooks.map(l => <button key={l.value} type="button" draggable={!view.running} data-pf-look={l.value} className="pf-look"
-            onDragStart={e => { e.dataTransfer.setData(LOOK_DRAG, l.value); e.dataTransfer.effectAllowed = 'copy'; }}
-            onClick={() => { if (selected) fillCell(selected.row, selected.zone, l.value); else say('Click a cell first.'); }}>
-            <span className="pf-look-art">{l.art && <img src={l.art} alt="" />}</span><span><b>{l.name}</b><small>{l.group}</small></span></button>)}</div>
-        </aside>}
       </div>
       <ControllerSurface view={view} set={set} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} />
     </div>
@@ -358,11 +349,11 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     {soundOpen && <aside className="pf-sound" aria-label="Sound input" data-controller-keys onChange={e => (e.target as HTMLElement).blur()}
       onKeyDown={e => { if (e.key === 'Escape' && (e.target as HTMLElement).tagName === 'SELECT') (e.target as HTMLElement).blur(); }}
       onKeyUp={e => { if (e.key === 'Escape' && (e.target as HTMLElement).tagName === 'SELECT') (e.target as HTMLElement).blur(); }}>
-      <div className="pf-looks-head"><strong>Sound input</strong><button type="button" className="pf-head-btn" aria-label="Close sound input" onClick={() => setSoundOpen(false)}>Close</button></div>
+      <div className="pf-aside-head"><strong>Sound input</strong><button type="button" className="pf-head-btn" aria-label="Close sound input" onClick={() => setSoundOpen(false)}>Close</button></div>
       <ReactDevices audioOnly engine={map.engine} meter={map.signals} onStart={() => map.startEngine()} />
     </aside>}
     {checkOpen && <aside className="pf-sound pf-check" aria-label="Check Set" data-controller-keys>
-      <div className="pf-looks-head"><strong>Check Set</strong><button type="button" className="pf-head-btn" aria-label="Close Check Set" onClick={() => setCheckOpen(false)}>Close</button></div>
+      <div className="pf-aside-head"><strong>Check Set</strong><button type="button" className="pf-head-btn" aria-label="Close Check Set" onClick={() => setCheckOpen(false)}>Close</button></div>
       <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
     </aside>}
     {zoneMenu && <MapMenu x={zoneMenu.x} y={zoneMenu.y} label={`Place for zone ${zoneMenu.zone + 1}`} entries={zoneEntries(zoneMenu.zone)} onClose={() => setZoneMenu(null)} />}

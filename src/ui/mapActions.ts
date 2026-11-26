@@ -77,7 +77,6 @@ export function mapActions(map: Map) {
       const ids = several(n, newId);
       if (map.dispatch({ type: 'makeGrid', shapeId, rows, cols, gapPx, ids, sourceIds: several(n, newSourceId), groupId: newGroupId(), spread })) map.selectMany(ids);
     },
-    /** What a shape plays: 'grid', 'colour', 'live' or 'preset:<id>'. linked: shapes sharing its instrument change with it. */
     /**
      * Make separate: this shape gets its own copy of its effect, with the effect's reactions as far as the link limit
      * allows. Returns the new effect's id and how many reactions stayed behind (for a note), or null when refused.
@@ -87,25 +86,26 @@ export function mapActions(map: Map) {
       if (!from || !map.dispatch({ type: 'makeSeparate', shapeId, sourceId: id }, merge)) return null;
       return { id, left: linksLeftBehind(before, map.currentShow(), from, id) };
     },
+    /** A shape's own fill or file: 'grid', 'colour', 'image' or 'video' (both ask for a file). linked: shapes sharing its instrument change with it. */
     play(shapeId: string, value: string, linked = true) {
       if (value === 'image') { void pickImage().then(image => { if (image) map.dispatch({ type: 'setContent', shapeId, content: { kind: 'image', sourceId: newSourceId(), image, linked } }); }); return; }
       if (value === 'video') { void window.studio?.map?.chooseVideo().then(file => { if (file) map.dispatch({ type: 'setContent', shapeId, content: { kind: 'video', videoId: `video-${stamp()}`, path: file.path, name: file.name, linked } }); }); return; }
-      if (value === 'colour' || value === 'grid' || value === 'live') map.dispatch({ type: 'setContent', shapeId, content: { kind: value, linked } });
-      else if (value.startsWith('preset:')) map.dispatch({ type: 'setContent', shapeId, content: { kind: 'preset', presetId: value.slice('preset:'.length), sourceId: newSourceId(), seed: randomSeed(), linked } });
+      if (value === 'colour' || value === 'grid') map.dispatch({ type: 'setContent', shapeId, content: { kind: value, linked } });
     },
     /**
      * A look dropped from the library ('look:<id>', 'video:<id>', 'preset:<id>' or 'live') onto these shapes, as one
      * undo step. Each changes on its own (shapes sharing its instrument keep theirs), and all of them play one look:
-     * a preset is made once, for the first, and the rest play that. False when refused (map.currentRefusal() says why).
+     * a preset is made once, for the first, and the rest play that. linked (a click with "Change all" on): shapes
+     * sharing an instrument change with it, as one instrument. False when refused (map.currentRefusal() says why).
      */
-    placeLook(shapeIds: string[], value: string): boolean {
+    placeLook(shapeIds: string[], value: string, linked = false): boolean {
       const ref = parseLook(value), merge = `library-${stamp()}`;
       if (!ref || !shapeIds.length) return false;
       const each = (content: (first: boolean) => Content) => shapeIds.every((shapeId, i) => map.dispatch({ type: 'setContent', shapeId, content: content(i === 0) }, merge));
-      if (ref.kind === 'live') return each(() => ({ kind: 'live', linked: false }));
-      if (ref.kind !== 'preset') { const sourceId = ref.kind === 'look' ? ref.sourceId : ref.videoId; return each(() => ({ kind: 'look', sourceId, linked: false })); }
+      if (ref.kind === 'live') return each(() => ({ kind: 'live', linked }));
+      if (ref.kind !== 'preset') { const sourceId = ref.kind === 'look' ? ref.sourceId : ref.videoId; return each(() => ({ kind: 'look', sourceId, linked })); }
       const sourceId = newSourceId();
-      return each(first => first ? { kind: 'preset', presetId: ref.presetId, sourceId, seed: randomSeed(), linked: false } : { kind: 'look', sourceId, linked: false });
+      return each(first => first ? { kind: 'preset', presetId: ref.presetId, sourceId, seed: randomSeed(), linked } : { kind: 'look', sourceId, linked });
     },
     toggleSolo(shapeId: string) {
       const s = map.solo;

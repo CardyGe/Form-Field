@@ -104,9 +104,14 @@ try {
 
   // ---- The set, built on the Perform screen ----
   const cell = (row, zone) => studio.locator(`[data-cell="${row}-${zone}"]`);
+  // Looks are picked from the library: a click on a tile fills the selected cell.
+  const library = studio.locator('aside.lib');
+  const tile = look => library.locator(`.lib-item[data-look="${look}"]`);
+  const libraryHead = () => library.locator('.lib-target');
+  const statusLine = () => studio.locator('footer.status-line');
   const place = async (row, zone, look) => {
     await cell(row, zone).click();
-    await studio.locator(`[data-pf-look="${look}"]`).click();
+    await tile(look).click();
     await studio.locator(`[data-cell="${row}-${zone}"][data-filled="true"]`).waitFor({ timeout: 4000 });
   };
   await check('zones are assigned from Map, scenes added and clips placed', async () => {
@@ -115,8 +120,17 @@ try {
       await studio.getByRole('menuitem', { name: `Shape ${z + 1}`, exact: true }).click();
     }
     await studio.getByRole('button', { name: 'Add scene' }).click();
+    // No cell chosen yet: a click on a tile only selects it, and the status line says what to do.
+    await library.getByRole('button', { name: 'All', exact: true }).click();
+    assert.equal(await libraryHead().count(), 0, 'the library names a target before any cell was chosen');
+    await tile('preset:salt-mandala').click();
+    await until(async () => (await statusLine().textContent()).includes('Pick a cell or a shape first, or drag.'), 3000, 'the status line to say what to do');
+    assert.equal(await tile('preset:salt-mandala').evaluate(el => el === document.activeElement), true, 'the clicked tile is not selected');
+    assert.equal(await studio.locator('[data-cell][data-filled="true"]').count(), 0, 'a click with no cell chosen filled one');
+    // With a cell selected, a click on a preset tile fills it, and the library's header names the cell.
+    await cell(0, 0).click();
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 1 · Shape 1', 'the library header does not name the chosen cell');
     await place(0, 0, 'preset:salt-mandala');
-    await studio.getByRole('button', { name: 'Close looks' }).click();
     await studio.screenshot({ path: path.join(shots, 'perform-1-scene.png') });
     const big = await cell(0, 0).boundingBox();
     assert.ok(big.height >= 100, `one scene's row is only ${big.height}px tall`);
@@ -126,9 +140,9 @@ try {
     await place(0, 2, 'preset:salt-mandala');
     await place(1, 0, 'preset:porcelain-shutters');
     await studio.screenshot({ path: path.join(shots, 'perform-looks.png') });
-    const master = await studio.getByRole('slider', { name: 'Master', exact: true }).boundingBox(), looks = await studio.getByRole('complementary', { name: 'Looks' }).boundingBox();
-    assert.ok(looks.y + looks.height <= master.y, 'the look list covers the controller');
-    await studio.getByRole('button', { name: 'Close looks' }).click();
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 2 · Shape 1', 'the header does not follow the selected cell');
+    const master = await studio.getByRole('slider', { name: 'Master', exact: true }).boundingBox(), lib = await library.boundingBox();
+    assert.ok(lib.x + lib.width <= master.x, 'the library covers the controller');
   });
 
   await check('dragging a filled cell on to another links the same clip', async () => {
@@ -141,15 +155,12 @@ try {
     await studio.locator('[data-cell="1-2"][data-filled="false"]').waitFor({ timeout: 3000 });
   });
 
-  await check('a look drags from the list on to a cell', async () => {
-    await cell(1, 1).click();
-    await studio.locator('[data-pf-look="preset:salt-mandala"]').dragTo(cell(1, 1));
+  await check('a look drags from the library on to a cell', async () => {
+    await tile('preset:salt-mandala').dragTo(cell(1, 1));
     await studio.locator('[data-cell="1-1"][data-filled="true"]').waitFor({ timeout: 3000 });
-    await studio.getByRole('button', { name: 'Close looks' }).click();
     await cell(1, 1).click({ button: 'right' });
     await studio.getByRole('menuitem', { name: 'Clear' }).click();
     await studio.locator('[data-cell="1-1"][data-filled="false"]').waitFor({ timeout: 3000 });
-    await studio.getByRole('button', { name: 'Close looks' }).click().catch(() => {});
   });
   await check('the right-click menu sets a blend, timing and audio band', async () => {
     const clipAt = () => studio.evaluate(() => { const s = window.__studioTest.performSet(); return s.clips.find(c => c.id === s.scenes[0].cells[1]); });
@@ -293,8 +304,9 @@ try {
     const a = await cell(0, 0).boundingBox(), amber = await studio.getByRole('button', { name: 'Amber 1', exact: true }).boundingBox();
     assert.ok(Math.abs(a.x - amber.x) < 8, `the grid is out of line with the strips: ${a.x} against ${amber.x}`);
     const clipA = await studio.evaluate(() => window.__studioTest.performSet().scenes[0].cells[0]);
+    const head = await libraryHead().count() ? (await libraryHead().textContent()).trim() : null;
     await cell(0, 0).click();
-    assert.equal(await studio.getByRole('complementary', { name: 'Looks' }).count(), 0, 'a click during a show opened the look list');
+    assert.equal(await libraryHead().count() ? (await libraryHead().textContent()).trim() : null, head, 'a click during a show chose the cell instead of playing it');
     await until(async () => (await view(studio)).launcher.playing[0] === clipA, 12000, 'the clicked cell to land');
     assert.equal(await place(), layout, 'the layout moved');
     await studio.locator('.pf-scene', { hasText: 'Scene 2' }).click();

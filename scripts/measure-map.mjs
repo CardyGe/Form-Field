@@ -14,19 +14,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
 
-// The look browser and the Details panel's folding sections (Map UI pass).
+// Looks are picked from the library: Looks on the Details card makes the shape the target, and a click on a tile fills
+// it. The shape's own fills (Its colour, Grid pattern, Image…) are buttons on the card; Video is at the top of Media.
 const playLook = async (page, value) => {
   await openSection(page, 'effect');
-  await page.getByRole('button', { name: 'Change look' }).click();
-  await page.locator(`.look-browser [data-look="${value}"]`).click();
-  // A person presses Escape well after the click; pressed within milliseconds it can arrive before the page settles.
-  await new Promise(r => setTimeout(r, 150));
-  await page.keyboard.press('Escape');
-  // If the key was lost, the panel's own close button.
-  await page.locator('.look-browser').waitFor({ state: 'detached', timeout: 2000 }).catch(async () => {
-    await page.getByRole('button', { name: 'Close looks' }).click();
-    await page.locator('.look-browser').waitFor({ state: 'detached' });
-  });
+  const own = { colour: 'Its colour', grid: 'Grid pattern', image: 'Image…' }[value];
+  if (own) { await page.getByRole('button', { name: own, exact: true }).click(); return; }
+  await page.getByRole('button', { name: 'Looks', exact: true }).click();
+  const lib = page.locator('aside.lib');
+  if (value === 'video') { await lib.getByRole('button', { name: 'Media', exact: true }).click(); await lib.getByRole('button', { name: 'Video', exact: true }).click(); return; }
+  await lib.getByRole('button', { name: 'All', exact: true }).click();
+  await lib.locator(`.lib-item[data-look="${value}"]`).click();
 };
 // Details has Shape, Effect and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
 const openSection = async (page, id) => {

@@ -560,9 +560,9 @@ try {
     for (const row of [0, 1]) {
       await page.getByRole('button', { name: 'Add scene' }).click();
       await cell(row, 0).click();
-      await page.locator('[data-pf-look="preset:salt-mandala"]').click();
+      await panel().getByRole('button', { name: 'All', exact: true }).click();
+      await panel().locator('.lib-item[data-look="preset:salt-mandala"]').click();
       await page.locator(`[data-cell="${row}-0"][data-filled="true"]`).waitFor({ timeout: 4000 });
-      await page.getByRole('button', { name: 'Close looks' }).click();
     }
     // Looks are prepared on the projector's picture: the wall must be open before the show can arm a scene.
     const openWall = page.getByRole('button', { name: 'Open projector', exact: true });
@@ -727,11 +727,12 @@ try {
     const panels = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ });
     if (await panels.count()) await panels.click();
     await page.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
-    await page.getByRole('button', { name: 'Change look' }).click();
-    await page.locator('.look-browser [data-look="preset:salt-mandala"]').click();
-    await sleep(150);
-    await page.getByRole('button', { name: 'Close looks' }).click().catch(() => {});
-    await page.locator('.look-browser').waitFor({ state: 'detached' });
+    // Looks on the Details card makes the shape the library's target: the header names it, and a click on a tile fills it.
+    await page.getByRole('button', { name: 'Looks', exact: true }).click();
+    assert.equal((await panel().locator('.lib-target').textContent()).trim(), 'Shape 1', 'the library header does not name the shape');
+    await panel().getByRole('button', { name: 'All', exact: true }).click();
+    await panel().locator('.lib-item[data-look="preset:salt-mandala"]').click();
+    await waitFor(async () => (await page.getByRole('button', { name: 'Edit in Studio', exact: true }).count()) > 0, 'the shape to play the look');
     await page.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
     const bar = page.locator('.shape-edit-bar');
     await bar.waitFor();

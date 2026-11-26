@@ -86,11 +86,10 @@ try {
   // The layer below the Kaleidoscope: an ordinary instrument.
   await studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ }).click();
   await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
-  await studio.getByRole('button', { name: 'Change look' }).click();
-  await studio.locator('.look-browser [data-look="preset:porcelain-shutters"]').click();
-  await sleep(150);
-  await studio.keyboard.press('Escape');
-  await studio.locator('.look-browser').waitFor({ state: 'detached', timeout: 2000 }).catch(async () => { await studio.getByRole('button', { name: 'Close looks' }).click(); });
+  // Picked from the library: Looks makes the shape the target of a click on a tile.
+  await studio.getByRole('button', { name: 'Looks', exact: true }).click();
+  await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
+  await studio.locator('aside.lib .lib-item[data-look="preset:porcelain-shutters"]').click();
   await sleep(1500);
   await studio.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
   await studio.locator('.shape-edit-bar').waitFor();

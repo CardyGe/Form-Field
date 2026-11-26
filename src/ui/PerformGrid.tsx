@@ -7,7 +7,7 @@ import { ZONE_COUNT, type Blend, type Clip, type PerformanceSet, type Scene } fr
 import type { ShowDocument } from '../map/show';
 import { LIVE_SOURCE_ID, isVideoId, TEMPO_SYNC_BEATS } from '../map/show';
 import MapMenu, { type MenuEntry } from './MapMenu';
-import { LOOK_DRAG, useLookDrag } from '../looks/drag';
+import { carriesLook, LOOK_DRAG, useLookDrag } from '../looks/drag';
 import { sharedBeyond } from '../looks/looks';
 
 const CLIP_DRAG = 'application/x-formfield-clip';
@@ -130,12 +130,12 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
     if (view.armed.includes(clip.sourceId)) return { tone: 'green', text: 'Ready' };
     return null;
   };
-  /** Over a cell, or over its name inside it: the cell stays the one under the pointer. */
-  const dragOver = (e: DragEvent, key: string) => { if (running) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(key); };
+  /** Over a cell, or over its name inside it: the cell stays the one under the pointer. A look lands only while the library's drag lights the cells. */
+  const dragOver = (e: DragEvent, key: string) => { if (running || (carriesLook(e) && !lookDrag)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(key); };
   const drop = (e: DragEvent, row: number, zone: number) => {
     e.preventDefault(); setOver(null);
     const clipId = e.dataTransfer.getData(CLIP_DRAG), look = e.dataTransfer.getData(LOOK_DRAG);
-    if (clipId) actions.linkClip(row, zone, clipId); else if (look) actions.dropLook(row, zone, look);
+    if (clipId) actions.linkClip(row, zone, clipId); else if (look && lookDrag) actions.dropLook(row, zone, look);
   };
   const sceneEntries = (row: number): MenuEntry[] => {
     const scene: Scene | undefined = set.scenes[row];

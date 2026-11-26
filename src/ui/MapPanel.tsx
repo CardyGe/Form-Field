@@ -9,8 +9,6 @@ import MapIcon from './mapIcons';
 import { Icon } from './LayerControls';
 import MapDetails from './MapDetails';
 import MapSoundStrip from './MapSoundStrip';
-import MapLookBrowser from './MapLookBrowser';
-import { PRESETS } from '../core/project';
 import { mapActions, newId, newSourceId } from './mapActions';
 import { paint, ringPx, shownOnWall, traceRing } from '../map/draw';
 import { applyEdit, attemptEdit, type EditAction } from '../map/editor';
@@ -21,12 +19,14 @@ import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map
 import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
 import { boxHandles, marqueeSelect, pick, selectionBox, transformFor, type Box, type BoxHandle } from '../map/gestures';
 import { ownCornersPinnable } from '../map/placement';
-import { LIVE_SOURCE_ID, isVideoId, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
+import { LIVE_SOURCE_ID, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
 import { MapCompositor } from '../map/compositor';
 import { GOVERNOR_SCALES } from '../map/playout';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { carriesLook, dropRefusal, LOOK_DRAG, sayDrop, shapeForDrop, shapesTakingDrop, useLookDrag } from '../looks/drag';
+import { libraryTarget, onLibraryPick, setLibraryTarget } from '../looks/target';
+import { performService } from '../perform/service';
 
 const REASONS: Record<string, string> = {
   crossing: 'Outline crosses itself', collapsed: 'Outline is too thin or flat', 'too-few': 'A shape needs at least three points',
@@ -139,7 +139,7 @@ async function photoFromFile(file: File): Promise<string> {
 }
 
 /** The Map screen. Its action row is the workspace toolbar under the app's one top bar. */
-export default function MapPanel({ onError, onEditInStudio }: { onError: (message: string) => void; onEditInStudio?: (sourceId: string, shapeId: string) => void }) {
+export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { onError: (message: string) => void; onEditInStudio?: (sourceId: string, shapeId: string) => void; /** Shows the library panel if it is collapsed. */ onShowLibrary?: () => void }) {
   const map = useMap(onError);
   const act = mapActions(map);
   // Show where used, from the library: the shapes that play the look are selected.
@@ -168,8 +168,6 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
   useEffect(() => { if (!lookDrag) setDropAt(null); }, [lookDrag]);
   const [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null);
   // Stage corners: while on, the four corner handles are shown and the shape tools rest; the last one touched takes the arrow keys.
-  // The look browser, open for the selected shape.
-  const [looksOpen, setLooksOpen] = useState(false);
   // Linked shapes are one instrument: a change of look reaches them all, unless this is turned off.
   const [linkedChanges, setLinkedChanges] = useState(true);
   const [cornersMode, setCornersMode] = useState(false);
@@ -643,8 +641,8 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
     return false;
   };
   useCommands(mapCommands(mapKeys), [mapKeys]);
-  // The open menu, or the look browser, handles its own keys.
-  useContextKeys({ mapMenuOpen: !!menu || looksOpen, mapPen: !!pen, mapCorners: cornersMode });
+  // The open menu handles its own keys.
+  useContextKeys({ mapMenuOpen: !!menu, mapPen: !!pen, mapCorners: cornersMode });
   useEffect(() => setInspectorNote(null), [map.selectedId, map.selectedIndex]);
 
   const focusName = () => requestAnimationFrame(() => {
@@ -790,20 +788,37 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
   useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
   const qualityReduced = map.outputOpen ? !!wall?.meridianQuality?.reduced : localReduced;
   const soloOn = map.solo.shapes.length + map.solo.groups.length > 0;
-  // The browser follows the single selected shape; it closes when there is none, or a Blocker or locked shape is picked.
-  // Several shapes playing one instrument count as that one instrument: the browser changes it through the first of them.
+  // Several shapes playing one instrument count as that one instrument: a look picked for them changes it through the first.
   const sharedSelection = map.selectedIds.length > 1 && (() => { const first = map.show.shapes.find(s => s.id === map.selectedId); return !!first?.sourceId && map.selectedIds.every(id => map.show.shapes.find(s => s.id === id)?.sourceId === first.sourceId); })();
-  const lookShape = map.selectedIds.length === 1 || sharedSelection ? map.show.shapes.find(s => s.id === map.selectedId && !s.blocker && !isShapeLocked(map.show, s)) ?? null : null;
-  /** What the shape plays, as the browser names it: a preset's id when its instrument is still that one-layer preset. */
-  const currentLook = (shape: typeof lookShape & {}) => {
-    if (!shape.sourceId) return shape.fill;
-    if (shape.sourceId === LIVE_SOURCE_ID) return 'live';
-    if (isVideoId(shape.sourceId)) return 'video';
-    if (map.show.sources.find(s => s.id === shape.sourceId)?.project.layers[0]?.kind === 'image') return 'image';
-    const project = map.show.sources.find(s => s.id === shape.sourceId)?.project;
-    const preset = project && project.layers.length === 1 ? PRESETS.find(p => p.name === project.name) : undefined;
-    return preset ? `preset:${preset.id}` : '';
+  // Looks on the Details card makes the selection what a click in the library fills, until the selection changes.
+  const selectionKey = map.selectedIds.join(' ');
+  const [looksFor, setLooksFor] = useState<string | null>(null);
+  useEffect(() => setLooksFor(k => k === selectionKey ? k : null), [selectionKey]);
+  const targetShape = looksFor === selectionKey && map.selectedId ? map.show.shapes.find(s => s.id === map.selectedId) ?? null : null;
+  const targetName = targetShape ? (map.selectedIds.length > 1 ? `${map.selectedIds.length} shapes` : targetShape.name) : null;
+  useEffect(() => { setLibraryTarget(targetShape && targetName !== null ? { kind: 'shape', id: targetShape.id, name: targetName } : null); }, [targetShape?.id, targetName]);
+  useEffect(() => () => setLibraryTarget(null), []);
+  const openLooks = () => { if (!map.selectedId) return; setLooksFor(selectionKey); onShowLibrary?.(); };
+  /**
+   * A tile clicked in the library for the chosen shape: what a drop on it does, refused as a drop is. With "Change all"
+   * on (or several shapes of one instrument), the shape's instrument changes for every shape that shares it, as before.
+   */
+  const pickLook = (value: string) => {
+    const target = libraryTarget(), shape = target?.kind === 'shape' ? map.show.shapes.find(s => s.id === target.id) : undefined;
+    if (!shape) return;
+    if (performService().running) { sayDrop(dropRefusal('show-running')); return; }
+    if (shape.blocker) { sayDrop('A blocker plays nothing.'); return; }
+    if (isShapeLocked(map.show, shape)) { sayDrop('That shape is locked.'); return; }
+    const linked = sharedSelection || (map.selectedIds.length <= 1 && linkedChanges);
+    sayDrop(null);
+    if (value === 'video') { act.play(shape.id, 'video', linked); return; }
+    if (act.placeLook(linked ? [shape.id] : shapesTakingDrop(map.show, shape.id, map.selectedIds), value, linked)) return;
+    const refused = map.currentRefusal();
+    if (refused) sayDrop(refused === 'locked' ? 'That shape is locked.' : dropRefusal(refused));
   };
+  const picked = useRef(pickLook);
+  picked.current = pickLook;
+  useEffect(() => { onLibraryPick(value => picked.current(value)); return () => onLibraryPick(null); }, []);
 
   return <section className="live-shell map-shell" role="region" aria-label="Map">
     <div className="ws-toolbar">
@@ -859,11 +874,10 @@ export default function MapPanel({ onError, onEditInStudio }: { onError: (messag
         <MapSoundStrip map={map} />
       </div>
       <aside className="live-column map-inspector" aria-label="Details">
-        <MapDetails map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={() => setLooksOpen(o => !o)} linked={linkedChanges} setLinked={setLinkedChanges} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />
+        <MapDetails map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={openLooks} linked={linkedChanges} setLinked={setLinkedChanges} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />
       </aside>
     </div>
     <footer className="map-status" role="status"><span className="map-status-alert">{alert}</span><FlashGuardButton on={map.flashGuard} onChange={map.setFlashGuard} />{guardWarning && <strong className="map-flash-guard is-off" role="alert">{guardWarning}</strong>}{guardLimiting && <strong className="map-flash-guard" role="alert">Meridian flash guard: limiting</strong>}{map.installationWaiting && <strong className="map-quality" role="status">{map.installationWaiting}</strong>}{qualityReduced && <strong className="map-quality" role="status" title="Meridian is drawing less bloom, tearing or small detail to keep the wall smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</strong>}</footer>
-    {looksOpen && lookShape && <MapLookBrowser current={currentLook(lookShape)} colour={lookShape.colour} onPick={value => act.play(lookShape.id, value, sharedSelection || linkedChanges)} onClose={() => setLooksOpen(false)} />}
     {menu && <MapMenu x={menu.x} y={menu.y} label={menu.shapeId ? 'Shape' : 'Stage'} entries={menuEntries(menu.shapeId)} onClose={() => setMenu(null)} />}
   </section>;
 }
