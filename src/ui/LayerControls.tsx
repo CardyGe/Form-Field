@@ -26,7 +26,7 @@ export const coloringModes = ['Palette', 'Duotone', 'Contours'];
 export const mirrorModes = ['Original', 'Flip horizontal', 'Flip vertical', 'Flip both'];
 export const gradingKeys = ['saturation', 'hue', 'exposure',...FINISH_KEYS];
 export const graphicChoiceKeys = ['profile', 'fill', 'sweep', 'corners'];
-export const choiceKeys = ['scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
+export const choiceKeys = ['scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
 export const super8ControlGroups: [string, string[]][] = [
   ['Paint geometry', ['scale', 'steps', 'coverage', 'erosion', 'rotation']],
   ['Paint texture', ['texture', 'textureScale', 'roughness', 'bleed', 'emulsion']],
@@ -230,6 +230,8 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
         {selected.kind === 'surface' && <ChoiceParameter label="Variant" name="Surface variant" options={surfaceVariants[Math.round(selected.params.style ?? 0)]} value={selected.params.variant} onChange={variant => edit(l => ({ ...l, params: { ...l.params, variant } }))} />}
         {selected.kind === 'sculpture' && <ChoiceParameter label="Form" name="Sculpture form" options={sculptureForms} value={selected.params.form} onChange={form => edit(l => ({ ...l, params: { ...l.params, form } }))} />}
         {isFoil && <>
+          <ChoiceParameter label="Foil body" name="Foil body" options={['Sheet', 'Inflated']} value={selected.params.foilBody ?? 0}
+            onChange={foilBody => edit(l => ({ ...l, params: { ...l.params, foilBody } }))} />
           <ChoiceParameter label="Motion style" name="Foil motion" options={FOIL_MOTIONS} value={selected.params.foilMotion ?? 0}
             onChange={foilMotion => edit(l => ({ ...l, params: { ...l.params, foilMotion } }))} />
           <label className="stacked-label">Material style<select aria-label="Foil material style" value={foilMaterial} onChange={e => {

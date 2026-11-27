@@ -1,13 +1,59 @@
 export const foilDeformation = /* glsl */`
 uniform float studioFoilMotion, studioFoilDirection, studioFoilTravel, studioFoilGather;
 uniform float studioFoilDelay, studioFoilHold, studioFoilWidth;
+uniform float studioFoilBody;
 
 float foilPacket(float x, float centre, float width) {
   float gap=(x-centre)/width;
   return exp(-gap*gap);
 }
 
+float foilValley(float u, float v, float centre, float phase, float width, float density) {
+  float d=u-centre;
+  float pocket=foilPacket(d,0.,width);
+  // A broad trough compresses into several much narrower adjacent ridges.
+  float bands=density*(d+.052*tanh(d*7.))+phase;
+  return pocket*(-.19+.038*sin(bands)+.009*sin(2.*bands+.5))*mix(.64,1.,.5+.5*cos(2.4*v));
+}
+
+vec3 studioInflatedFoil(vec3 source, float seed) {
+  vec2 p=source.xy;
+  float r2=dot(p,p), t=studioPhase, phase=t+seed;
+  vec2 direction=vec2(cos(studioFoilDirection),sin(studioFoilDirection));
+  float u=dot(p,direction), v=dot(p,vec2(-direction.y,direction.x));
+  float delay=studioFoilDelay;
+  float travel=studioFoilTravel;
+  float curl=studioCurl;
+  float bunch=smoothstep(-.8,mix(.9,.1,studioFoilHold),cos(phase-2.9*v*delay));
+  float density=19.+10.*studioFoldFrequency;
+  float width=mix(.12,.32,studioFoilWidth);
+  float spine=.27*travel*sin(phase)+(.24+.19*curl)*sin(v*3.6+.75*sin(t));
+  float flank=-.5+.21*travel*cos(phase+1.9)+.21*sin(v*4.1-t);
+  float crossFold=.53+.19*travel*sin(t+2.6)-.23*cos(u*4.6+phase);
+  float compression=foilValley(u,v,spine,phase,width,density)
+    +.74*foilValley(u,v,flank,-phase,width*.73,density*.95)
+    +.58*foilValley(v,u,crossFold,t+.8,width*.67,density*.85);
+  float lobes=.21*sin(u*3.1+v*1.3+.63*sin(phase))
+    +.19*cos(v*4.1-u*1.6-phase)+.105*sin(u*4.2+v*4.8+t);
+  float accordion=.14*sin(u*density*.31-t)*(1.+.25*cos(v*4.));
+  float rolling=lobes+.72*studioFoilGather*compression;
+  float gathering=lobes+studioFoilGather*compression*mix(.46,1.22,bunch);
+  float height=studioFoilMotion<.5 ? rolling : studioFoilMotion<1.5 ? gathering : accordion+.54*lobes;
+  float depth=mix(.38,.74,studioThickness);
+  float z=source.z*(depth+.10*cos(u*4.-v*2.+phase)) + studioFold*height;
+  z+=curl*.13*(p.x*p.x-p.y*p.y);
+
+  // Round rectangular outline, with small, independent changes on each edge.
+  // The polynomial widens the diagonals without a pole or a UV seam.
+  vec2 xy=p*(1.+.71*p.x*p.x*p.y*p.y);
+  xy.x*=1.+studioAsymmetry*.14*sin(p.y*4.-phase);
+  xy.x+=studioAsymmetry*.092*sin(p.y*3.1+t+seed);
+  xy.y*=studioStretch;
+  return vec3(xy,z);
+}
+
 vec3 studioFoil(vec3 source, float seed) {
+  if(studioFoilBody>.5) return studioInflatedFoil(source,seed);
   vec2 p=source.xy;
   float t=studioPhase;
   float angle=studioFoilDirection;
@@ -67,8 +113,14 @@ vec3 studioFoilNormal(vec3 source, vec3 face) {
 `;
 
 export const foilReflection = /* glsl */`
-uniform vec3 studioFoilMain, studioFoilSecondary, studioFoilHighlight;
+uniform vec3 studioFoilBase, studioFoilMain, studioFoilSecondary, studioFoilHighlight;
 uniform float studioFoilLightAngle, studioFoilLightPower, studioFoilHighlightWidth, studioFoilSparkle, studioFoilGrey;
+uniform float studioFoilBody, studioFoilFilm;
+
+float foilCard(float x, float centre, float width) {
+  float d=(x-centre)/width;
+  return exp(-d*d);
+}
 
 vec3 studioFoilLight(vec3 normal, vec3 view, float roughness) {
   vec3 r=reflect(-view,normal);
@@ -87,6 +139,26 @@ vec3 studioFoilLight(vec3 normal, vec3 view, float roughness) {
   float spots=(1.-smoothstep(.065,.18,length(fract(grid)-.5)))*step(.94,hash);
   spots*=1.-smoothstep(.33,.83,max(fwidth(grid.x),fwidth(grid.y)));
   float sparkle=spots*studioFoilSparkle*(.22+1.35*strip+.43*grazing);
+  if(studioFoilBody>.5) {
+    // Directional studio colours seen through a shallow optical layer. The
+    // bent ray samples an analytic environment and keeps the main pass opaque.
+    vec3 bent=refract(-view,normal,.73);
+    float pool=dot(bent.xy,axis)*2.4+.55*vertical+.75*studioSource.y;
+    float tint=.5+.5*sin(pool*3.1+1.8*across);
+    vec3 body=mix(studioFoilBase,studioFoilMain,.84*smoothstep(.55,.97,tint));
+    body=mix(body,studioFoilSecondary,.78*smoothstep(.58,.91,vertical+.55*across));
+    float card=foilCard(vertical+.24*across,.62,width*1.21);
+    float fill=foilCard(across-.5*vertical,-.68,width*1.07);
+    float ndv=max(0.,dot(normal,view));
+    float film=9.4*(1.-ndv)+2.6*vertical+2.3*studioSource.y;
+    vec3 spectrum=.51+.49*cos(film+vec3(0.,4.18,2.09));
+    vec3 rim=mix(studioFoilHighlight,spectrum,studioFoilFilm*.76);
+    float edge=pow(1.-ndv,3.2);
+    return (body*(.52+.23*edge)
+      +studioFoilHighlight*(.95*card+.43*fill)
+      +rim*(.64*edge+.21*studioFoilFilm*fill))*studioFoilLightPower
+      +sparkle*2.5*studioFoilHighlight;
+  }
   return cards*studioFoilLightPower+sparkle*studioFoilHighlight;
 }
 `;
@@ -95,9 +167,11 @@ export const foilBackgroundFragment = /* glsl */`
 varying vec2 vUv;
 uniform vec3 uStart, uEnd;
 uniform vec2 uDirection;
-uniform float uOpacity;
+uniform float uOpacity, uBody, uPhase;
 void main(){
-  float t=smoothstep(-.63,.63,dot(vUv-.5,uDirection));
+  float axis=dot(vUv-.5,uDirection);
+  float field=.19*sin(vUv.y*6.3-uPhase)+.21*cos(vUv.x*5.5+uPhase)+.13*cos(uPhase);
+  float t=uBody>.5 ? smoothstep(.09,.53,axis+field) : smoothstep(-.63,.63,axis);
   gl_FragColor=vec4(mix(uStart,uEnd,t)*uOpacity,uOpacity);
 }
 `;

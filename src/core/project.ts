@@ -97,6 +97,7 @@ const parameter = (key: string, label: string, min: number, max: number, step: n
   ({ key, label, min, max, step, default: value, section });
 
 const FOIL_PARAMETERS = [
+  parameter('foilBody', 'Foil body', 0, 1, 1, 0, 'Shape'),
   parameter('foilMotion', 'Foil motion', 0, 2, 1, 0, 'Motion'),
   parameter('foilDirection', 'Travel direction', -Math.PI, Math.PI, .01, -.55, 'Motion'),
   parameter('foilGather', 'Gather and release', 0, 1, .01, .68, 'Motion'),
@@ -701,10 +702,12 @@ export const PRESETS: Preset[] = [
   preset('chrome-dahlia', 'Chrome Dahlia', 'A tightly gathered dahlia with electric highlights and fine folds.', 'sculpture', ELECTRIC, { form: 1, fold: 0.7, ridges: 0.7, opening: 0.3, lobes: 11, thickness: 0.3, curl: 0.8, twist: -0.6, stretch: 0.95, cameraPitch: 0.2, roughness: 0.22, iridescence: 0.5, metallic: 0.65, clearcoat: 0.9, lightAngle: -0.45, shadowStrength: 0.45, shadowSoftness: 0.6, spin: 1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
   preset('aurora-ribbon', 'Aurora Ribbon', 'A broad asymmetric ribbon in lime and violet light.', 'sculpture', LIME_VIOLET, { form: 2, fold: 0.9, ridges: 0.8, opening: 0.1, twist: -1, lobes: 5, thickness: 0.7, curl: 0.9, asymmetry: 0.35, stretch: 0.75, foldFrequency: 1.4, cameraPitch: 0.6, cameraYaw: 0.4, roughness: 0.24, iridescence: 1, filmScale: 1.45, metallic: 0.45, clearcoat: 0.9, lightAngle: -0.8, saturation: 1.25, shadowStrength: 0.45, shadowSoftness: 0.6, spin: -1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
   preset('liquid-trefoil', 'Liquid Trefoil', 'A smooth looping knot in cyan, magenta and yellow.', 'sculpture', POP_PORTAL, { form: 3, fold: 0.2, ridges: 0.3, opening: 0.55, twist: 0.4, thickness: 0.65, cameraPitch: 0.3, roughness: 0.23, iridescence: 0.62, metallic: 0.45, clearcoat: 0.9, lightAngle: 0.35, shadowStrength: 0.45, shadowSoftness: 0.6, spin: 1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
-  preset('prism-foil', 'Prism Foil', 'Iridescent foil with broad rolling folds and tight travelling creases.', 'sculpture', FOIL_PALETTES[0].colors, {
-    ...FOIL_MATERIALS[0].params, form: FOLDED_FOIL_FORM, foilMotion: 0, fold: .94, foldFrequency: 1.1,
-    ridges: .48, thickness: .28, stretch: 1.15, curl: .68, asymmetry: .48, foilGather: .86,
-    foilTravel: .9, foilSparkle: .31, lightPower: 1.12, zoom: 1.63, cameraPitch: .16, cameraYaw: -.09,
+  preset('prism-foil', 'Prism Foil', 'An iridescent membrane with inflated lobes and tight travelling creases.', 'sculpture', FOIL_PALETTES[0].colors, {
+    ...FOIL_MATERIALS[0].params, form: FOLDED_FOIL_FORM, foilBody: 1, foilMotion: 1, fold: .93, foldFrequency: 1.5,
+    ridges: .27, thickness: .46, stretch: 1.13, curl: .58, asymmetry: .63, foilGather: .91, foilWidth: .36,
+    foilDirection: -.96, foilTravel: .95, foilSparkle: .67, foilHighlightWidth: .32, lightPower: 1.17,
+    shadowStrength: .34, shadowSoftness: .56, foilBackground: 1, foilBackgroundAngle: 1.39,
+    zoom: 1.39, cameraPitch: .12, cameraYaw: -.1,
   }),
   preset('foil-concertina', 'Concertina', 'A directional front gathers and releases a field of glossy pleats.', 'sculpture', FOIL_PALETTES[1].colors, {
     ...FOIL_MATERIALS[1].params, form: FOLDED_FOIL_FORM, foilMotion: 2, fold: .91, foldFrequency: .98,
@@ -919,7 +922,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
   for (const d of definitions) {
     const key = d.key, original = layer.params[key];
     const locked = d.section === 'Motion' ? locks.motion : d.section === 'Material' ? locks.material : locks.structure;
-    if (locked || VARIATION_FIXED.has(key) || ['foilMotion', 'foilGrey', 'foilBackground'].includes(key) || d.momentary || d.structural || layer.kind === 'fractal' && ['focalX', 'focalY', 'cutout', 'autoTravel', 'position', 'passage', 'reveal'].includes(key) || (locks.palette && ['hue','saturation','vibrance'].includes(key))) continue;
+    if (locked || VARIATION_FIXED.has(key) || ['foilBody', 'foilMotion', 'foilGrey', 'foilBackground'].includes(key) || d.momentary || d.structural || layer.kind === 'fractal' && ['focalX', 'focalY', 'cutout', 'autoTravel', 'position', 'passage', 'reveal'].includes(key) || (locks.palette && ['hue','saturation','vibrance'].includes(key))) continue;
     // A Kaleidoscope control with no effect right now keeps its value for when it returns.
     if (inactive?.has(key) || (ownEcho && FEEDBACK_KEYS.includes(key))) continue;
     // Preserve artist-authored routes and their baseline values as a unit.

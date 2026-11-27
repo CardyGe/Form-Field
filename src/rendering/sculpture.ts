@@ -207,8 +207,8 @@ vec3 studioSourceCoordinates(vec3 source) {
 
 vec3 studioNormal(vec3 source, vec3 face) {
   float epsilon=.0006;
-  if(studioForm>3.5) return studioFoilNormal(source,face);
-  if(studioForm>1.5) {
+  if(studioForm>3.5 && studioFoilBody<.5) return studioFoilNormal(source,face);
+  if(studioForm>1.5 && studioForm<3.5) {
     vec3 a=studioDeform(source+vec3(epsilon,0,0))-studioDeform(source-vec3(epsilon,0,0));
     vec3 b=studioDeform(source+vec3(0,epsilon,0))-studioDeform(source-vec3(0,epsilon,0));
     return studioSafeNormal(cross(a,b),vec3(cos(source.x)*cos(source.y),sin(source.x)*cos(source.y),sin(source.y)));

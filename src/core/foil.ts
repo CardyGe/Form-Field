@@ -4,7 +4,7 @@ export const FOIL_MOTIONS = ['Rolling', 'Gather and release', 'Accordion'];
 export const FOIL_SWATCHES = ['Base', 'Main reflection', 'Secondary reflection', 'Highlight', 'Background A', 'Background B'];
 
 export const FOIL_PALETTES = [
-  { name: 'Electric Prism', colors: ['#263dff', '#179dff', '#ff39c4', '#fff4c4', '#2427ed', '#ad35ff'] },
+  { name: 'Electric Prism', colors: ['#171bdc', '#08e8fc', '#ff2cbb', '#fff7dc', '#3320ee', '#ffeb3c'] },
   { name: 'UV Citrus', colors: ['#241452', '#adff13', '#8225ff', '#fbffd2', '#170838', '#5723b9'] },
   { name: 'Ice', colors: ['#103a65', '#39ddff', '#9b9bff', '#e8ffff', '#132854', '#356dac'] },
   { name: 'Opal', colors: ['#625780', '#b2f5e4', '#efb0ff', '#fff4f1', '#373264', '#8479ac'] },

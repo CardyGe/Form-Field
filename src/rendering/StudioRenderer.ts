@@ -54,7 +54,7 @@ import {
 const TAU = Math.PI * 2;
 const SCULPTURE_SHAPE_DEFAULTS = Object.fromEntries(parameterDefinitions('sculpture')
   .filter(({ key }) => ['form','lobes','thickness','stretch','curl','foldFrequency','asymmetry','ridgeScale',
-    'foilMotion','foilDirection','foilTravel','foilGather','foilDelay','foilHold','foilWidth','foilHighlightWidth','foilSparkle','foilGrey'].includes(key))
+    'foilBody','foilMotion','foilDirection','foilTravel','foilGather','foilDelay','foilHold','foilWidth','foilHighlightWidth','foilSparkle','foilGrey'].includes(key))
   .map(({ key, default: value }) => [key,value]));
 const FRACTAL_DEFAULTS = Object.fromEntries(parameterDefinitions('fractal')
   .filter(({ key }) => !['cycles','saturation','hue','colorMode','colorSteps','colorMix'].includes(key)).map(({ key, default: value }) => [key, value]));
@@ -361,9 +361,11 @@ export class StudioRenderer {
   private readonly sculptureGeometry = new THREE.SphereGeometry(1, 320, 192);
   private readonly sculptureTorusGeometry = createSculptureTorusGeometry();
   private foilGeometry: THREE.BoxGeometry | null = null;
+  private inflatedFoilGeometry: THREE.SphereGeometry | null = null;
   private readonly foilBackground = material(foilBackgroundFragment, {
     uStart: { value: new THREE.Color() }, uEnd: { value: new THREE.Color() },
     uDirection: { value: new THREE.Vector2() }, uOpacity: { value: 0 },
+    uBody: { value: 0 }, uPhase: { value: 0 },
   });
   private readonly sculptureMaterial: THREE.MeshPhysicalMaterial;
   private readonly sculptureDepthMaterial: THREE.MeshDepthMaterial;
@@ -382,9 +384,9 @@ export class StudioRenderer {
     studioPhase: { value: 0 }, studioFold: { value: .6 }, studioRidges: { value: .5 },
     studioBreath: { value: .25 }, studioSeed: { value: 1 },
     studioOpening: { value: .55 }, studioTwist: { value: .3 },
-    studioFoilMain: { value: new THREE.Color() }, studioFoilSecondary: { value: new THREE.Color() },
+    studioFoilBase: { value: new THREE.Color() }, studioFoilMain: { value: new THREE.Color() }, studioFoilSecondary: { value: new THREE.Color() },
     studioFoilHighlight: { value: new THREE.Color() }, studioFoilLightPower: { value: 1 },
-    studioFoilLightAngle: { value: 0 },
+    studioFoilLightAngle: { value: 0 }, studioFoilFilm: { value: 0 },
     ...Object.fromEntries(Object.entries(SCULPTURE_SHAPE_DEFAULTS).map(([key,value])=>[`studio${key[0].toUpperCase()}${key.slice(1)}`,{value}])) ,
   };
   private readonly assets = new Map<string, Asset>();
@@ -591,14 +593,14 @@ export class StudioRenderer {
         }
         #include <opaque_fragment>`);
     };
-    this.sculptureMaterial.customProgramCacheKey = () => 'form-field-sculpture-v8-foil';
+    this.sculptureMaterial.customProgramCacheKey = () => 'form-field-sculpture-v9-foil';
     this.sculptureDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     this.sculptureDepthMaterial.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.sculptureUniforms);
       shader.vertexShader = sculptureDeformation + '\n' + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = studioDeform(position);');
     };
-    this.sculptureDepthMaterial.customProgramCacheKey = () => 'form-field-sculpture-depth-v7-foil';
+    this.sculptureDepthMaterial.customProgramCacheKey = () => 'form-field-sculpture-depth-v8-foil';
     this.sculpture = new THREE.Mesh(this.sculptureGeometry, this.sculptureMaterial);
     // Shader deformation moves vertices outside the original sphere bounds.
     this.sculpture.frustumCulled = false;
@@ -1102,9 +1104,15 @@ export class StudioRenderer {
       for(const [key,value] of Object.entries(SCULPTURE_SHAPE_DEFAULTS))u[`studio${key[0].toUpperCase()}${key.slice(1)}`].value=number(layer,key,value);
       const form = number(layer, 'form', 0);
       const foil = form === FOLDED_FOIL_FORM;
+      const inflated = foil && u.studioFoilBody.value === 1;
       const grey = foil && number(layer, 'foilGrey', 0) === 1;
-      this.sculpture.geometry = foil ? (this.foilGeometry ??= new THREE.BoxGeometry(2, 2, 2, 176, 152, 1))
-        : form >= 2 ? this.sculptureTorusGeometry : this.sculptureGeometry;
+      if (foil) {
+        this.sculpture.geometry = inflated
+          ? (this.inflatedFoilGeometry ??= new THREE.SphereGeometry(1, 448, 288))
+          : (this.foilGeometry ??= new THREE.BoxGeometry(2, 2, 2, 176, 152, 1));
+      } else {
+        this.sculpture.geometry = form >= 2 ? this.sculptureTorusGeometry : this.sculptureGeometry;
+      }
       u.studioPhase.value = localPhase;
       u.studioFold.value = number(layer, 'fold', .6); u.studioRidges.value = number(layer, 'ridges', .5);
       u.studioOpening.value = number(layer, 'opening', .55); u.studioTwist.value = number(layer, 'twist', .3);
@@ -1145,11 +1153,13 @@ export class StudioRenderer {
       this.ensureEnvironment();
       const background = foil && !grey ? number(layer, 'foilBackground', 0) : 0;
       if (foil) {
+        u.studioFoilBase.value.set(layer.palette[0]);
         u.studioFoilMain.value.set(layer.palette[1]);
         u.studioFoilSecondary.value.set(layer.palette[2]);
         u.studioFoilHighlight.value.set(layer.palette[3]);
         u.studioFoilLightAngle.value = light;
         u.studioFoilLightPower.value = power;
+        u.studioFoilFilm.value = this.sculptureMaterial.iridescence;
       }
       this.renderer.setRenderTarget(this.source);
       if (background > 0) {
@@ -1159,6 +1169,8 @@ export class StudioRenderer {
         backdrop.uEnd.value.set(layer.palette[5]);
         backdrop.uDirection.value.set(Math.cos(angle), Math.sin(angle));
         backdrop.uOpacity.value = background;
+        backdrop.uBody.value = inflated ? 1 : 0;
+        backdrop.uPhase.value = localPhase;
         this.draw(this.foilBackground, this.source);
         const autoClear = this.renderer.autoClear;
         this.renderer.autoClear = false;
@@ -2248,7 +2260,7 @@ export class StudioRenderer {
     for (const texture of this.liquidLayouts.values()) texture.dispose();
     this.liquidLayouts.clear();
     this.sculptureGeometry.dispose(); this.sculptureTorusGeometry.dispose(); this.quadGeometry.dispose(); this.fallback.dispose(); this.printNoise.dispose(); this.filmThickness.dispose();
-    this.foilGeometry?.dispose(); this.foilBackground.dispose();
+    this.foilGeometry?.dispose(); this.inflatedFoilGeometry?.dispose(); this.foilBackground.dispose();
     this.keyLight.shadow.dispose();
     this.renderer.dispose();
   }
