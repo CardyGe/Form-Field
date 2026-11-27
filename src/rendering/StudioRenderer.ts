@@ -54,7 +54,8 @@ import {
 const TAU = Math.PI * 2;
 const SCULPTURE_SHAPE_DEFAULTS = Object.fromEntries(parameterDefinitions('sculpture')
   .filter(({ key }) => ['form','lobes','thickness','stretch','curl','foldFrequency','asymmetry','ridgeScale',
-    'foilBody','foilMotion','foilDirection','foilTravel','foilGather','foilDelay','foilHold','foilWidth','foilHighlightWidth','foilSparkle','foilOptics','foilDispersion','foilGrey'].includes(key))
+    'foilBody','foilMotion','foilDirection','foilTravel','foilFlow','foilGather','foilDelay','foilHold','foilWidth',
+    'foilHighlightWidth','foilSparkle','foilOptics','foilDispersion','foilColourTravel','foilGrey'].includes(key))
   .map(({ key, default: value }) => [key,value]));
 const FRACTAL_DEFAULTS = Object.fromEntries(parameterDefinitions('fractal')
   .filter(({ key }) => !['cycles','saturation','hue','colorMode','colorSteps','colorMix'].includes(key)).map(({ key, default: value }) => [key, value]));
@@ -363,8 +364,9 @@ export class StudioRenderer {
   private foilGeometry: THREE.BoxGeometry | null = null;
   private readonly foilBackground = material(foilBackgroundFragment, {
     uStart: { value: new THREE.Color() }, uEnd: { value: new THREE.Color() },
+    uRose: { value: new THREE.Color() }, uAqua: { value: new THREE.Color() },
     uDirection: { value: new THREE.Vector2() }, uOpacity: { value: 0 },
-    uBody: { value: 0 }, uPhase: { value: 0 },
+    uBody: { value: 0 }, uPhase: { value: 0 }, uColourTravel: { value: 0 },
   });
   private readonly sculptureMaterial: THREE.MeshPhysicalMaterial;
   private readonly sculptureDepthMaterial: THREE.MeshDepthMaterial;
@@ -384,7 +386,7 @@ export class StudioRenderer {
     studioBreath: { value: .25 }, studioSeed: { value: 1 },
     studioOpening: { value: .55 }, studioTwist: { value: .3 },
     studioFoilBase: { value: new THREE.Color() }, studioFoilMain: { value: new THREE.Color() }, studioFoilSecondary: { value: new THREE.Color() },
-    studioFoilHighlight: { value: new THREE.Color() }, studioFoilLightPower: { value: 1 },
+    studioFoilHighlight: { value: new THREE.Color() }, studioFoilWarm: { value: new THREE.Color() }, studioFoilLightPower: { value: 1 },
     studioFoilLightAngle: { value: 0 }, studioFoilFilm: { value: 0 },
     ...Object.fromEntries(Object.entries(SCULPTURE_SHAPE_DEFAULTS).map(([key,value])=>[`studio${key[0].toUpperCase()}${key.slice(1)}`,{value}])) ,
   };
@@ -599,14 +601,14 @@ export class StudioRenderer {
         }
         #include <opaque_fragment>`);
     };
-    this.sculptureMaterial.customProgramCacheKey = () => 'form-field-sculpture-v10-foil';
+    this.sculptureMaterial.customProgramCacheKey = () => 'form-field-sculpture-v11-foil';
     this.sculptureDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     this.sculptureDepthMaterial.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.sculptureUniforms);
       shader.vertexShader = sculptureDeformation + '\n' + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = studioDeform(position);');
     };
-    this.sculptureDepthMaterial.customProgramCacheKey = () => 'form-field-sculpture-depth-v9-foil';
+    this.sculptureDepthMaterial.customProgramCacheKey = () => 'form-field-sculpture-depth-v10-foil';
     this.sculpture = new THREE.Mesh(this.sculptureGeometry, this.sculptureMaterial);
     // Shader deformation moves vertices outside the original sphere bounds.
     this.sculpture.frustumCulled = false;
@@ -1159,6 +1161,7 @@ export class StudioRenderer {
         u.studioFoilMain.value.set(layer.palette[1]);
         u.studioFoilSecondary.value.set(layer.palette[2]);
         u.studioFoilHighlight.value.set(layer.palette[3]);
+        u.studioFoilWarm.value.set(layer.palette[5]);
         u.studioFoilLightAngle.value = light;
         u.studioFoilLightPower.value = power;
         u.studioFoilFilm.value = this.sculptureMaterial.iridescence;
@@ -1169,10 +1172,13 @@ export class StudioRenderer {
         const angle = number(layer, 'foilBackgroundAngle', .7);
         backdrop.uStart.value.set(layer.palette[4]);
         backdrop.uEnd.value.set(layer.palette[5]);
+        backdrop.uRose.value.set(layer.palette[2]);
+        backdrop.uAqua.value.set(layer.palette[1]);
         backdrop.uDirection.value.set(Math.cos(angle), Math.sin(angle));
         backdrop.uOpacity.value = background;
         backdrop.uBody.value = inflated ? 1 : 0;
         backdrop.uPhase.value = localPhase;
+        backdrop.uColourTravel.value = u.studioFoilColourTravel.value;
         this.draw(this.foilBackground, this.source);
         const autoClear = this.renderer.autoClear;
         this.renderer.autoClear = false;

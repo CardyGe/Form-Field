@@ -205,7 +205,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
   const foilMaterial = isFoil ? FOIL_MATERIALS.find(look =>
     Object.entries(look.params).every(([key, value]) => selected.params[key] === value))?.name ?? '' : '';
   const swatchLabel = (i: number) => {
-    if (isFoil) return FOIL_SWATCHES[i];
+    if (isFoil) return i === 5 && selected.params.foilBody === 1 ? 'Background B and warm light' : FOIL_SWATCHES[i];
     if (selected.kind === 'sculpture') return i === 0 ? 'Base color' : 'Sheen color';
     if (selected.kind === 'oil') return oilPaletteLabels[i];
     if (selected.kind === 'liquid') return liquidPaletteLabels[i];

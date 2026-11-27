@@ -717,18 +717,20 @@ test('older Sculpture projects load without exposing Foil controls', () => {
   assert.ok(visibleParameterDefinitions(applyPreset(loaded, 'prism-foil')).some(d => d.key === 'foilDirection'));
 });
 
-test('inflated Foil optics migrate and are visible only for the inflated body', () => {
+test('inflated Foil controls migrate and are visible only for the inflated body', () => {
   const layer = applyPreset(createLayer('sculpture'), 'prism-foil');
   const older = clone(layer);
-  delete older.params.foilOptics;
-  delete older.params.foilDispersion;
+  const keys = ['foilOptics', 'foilDispersion', 'foilFlow', 'foilColourTravel'];
+  for (const key of keys) delete older.params[key];
   const loaded = validateProject({ ...createProject(), layers: [older] }).layers[0];
   const definitions = visibleParameterDefinitions(loaded);
-  for (const key of ['foilOptics', 'foilDispersion']) {
+  const sheet = applyPreset(loaded, 'foil-concertina');
+  for (const key of keys) {
     assert.equal(loaded.params[key], definitions.find(d => d.key === key)?.default);
-    const sheet = applyPreset(loaded, 'foil-concertina');
     assert.ok(!visibleParameterDefinitions(sheet).some(d => d.key === key));
   }
+  assert.equal(loaded.params.foilFlow, 0);
+  assert.equal(loaded.params.foilColourTravel, 0);
 });
 
 test('palette locks retain both swatches and color grading while exposure follows the material lock', () => {

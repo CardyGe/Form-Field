@@ -1,6 +1,7 @@
 const inflatedFoldField = /* glsl */`
 uniform float studioFoilMotion, studioFoilDirection, studioFoilTravel, studioFoilGather;
 uniform float studioFoilDelay, studioFoilHold, studioFoilWidth;
+uniform float studioFoilFlow;
 
 float foilPacket(float x, float centre, float width) {
   float gap=(x-centre)/width;
@@ -10,6 +11,22 @@ float foilPacket(float x, float centre, float width) {
 vec2 foilFrame(vec2 p) {
   vec2 axis=vec2(cos(studioFoilDirection),sin(studioFoilDirection));
   return vec2(dot(p,axis),dot(p,vec2(-axis.y,axis.x)));
+}
+
+vec2 foilFlowFrame(vec2 uv, float t, float seed, out mat2 slope) {
+  float flow=studioFoilFlow*studioFoilTravel;
+  float phase=t+seed;
+  float across=2.7*uv.y-phase;
+  float crest=5.1*uv.y+phase+.47*sin(t);
+  float u=uv.x+flow*(.31*sin(across)+.083*sin(crest));
+  float along=2.45*u-phase+.77;
+  float tail=4.4*u-2.*t+seed;
+  float v=uv.y+flow*(.28*sin(along)+.056*sin(tail));
+  // Two shears let the bend pass around the surface with no coordinate flips.
+  float du=flow*(.837*cos(across)+.4233*cos(crest));
+  float dv=flow*(.686*cos(along)+.2464*cos(tail));
+  slope=mat2(1.,dv,du,1.+du*dv);
+  return vec2(u,v);
 }
 
 vec3 foilDistances(vec2 uv, float t, float seed, float curl) {
@@ -47,7 +64,9 @@ float foilValley(float d, float width) {
 vec3 studioInflatedFoil(vec3 source, float seed) {
   vec2 p=source.xy;
   float t=studioPhase, phase=t+seed, curl=studioCurl;
-  vec2 uv=foilFrame(p);
+  mat2 flowSlope;
+  vec2 frame=foilFrame(p);
+  vec2 uv=foilFlowFrame(frame,t,seed,flowSlope);
   float u=uv.x, v=uv.y;
   float width=mix(.11,.30,studioFoilWidth);
   vec3 d=foilDistances(uv,t,seed,curl);
@@ -67,6 +86,7 @@ vec3 studioInflatedFoil(vec3 source, float seed) {
   vec2 xy=p*(1.+.71*p.x*p.x*p.y*p.y);
   xy.x*=1.+studioAsymmetry*.14*sin(p.y*4.-phase);
   xy.x+=studioAsymmetry*.092*sin(p.y*3.1+t+seed);
+  xy+=.16*(uv-frame);
   xy.y*=studioStretch;
   return vec3(xy,z);
 }
@@ -132,10 +152,10 @@ vec3 studioFoilNormal(vec3 source, vec3 face) {
 `;
 
 export const foilReflection = /* glsl */`
-uniform vec3 studioFoilBase, studioFoilMain, studioFoilSecondary, studioFoilHighlight;
+uniform vec3 studioFoilBase, studioFoilMain, studioFoilSecondary, studioFoilHighlight, studioFoilWarm;
 uniform float studioFoilLightAngle, studioFoilLightPower, studioFoilHighlightWidth, studioFoilSparkle, studioFoilGrey;
 uniform float studioFoilBody, studioFoilFilm;
-uniform float studioPhase, studioFold, studioCurl, studioFoldFrequency, studioFoilOptics, studioFoilDispersion;
+uniform float studioPhase, studioFold, studioCurl, studioFoldFrequency, studioFoilOptics, studioFoilDispersion, studioFoilColourTravel;
 ${inflatedFoldField}
 
 vec3 foilDistanceSlopes(vec2 uv, float t, float seed, float curl) {
@@ -166,13 +186,15 @@ vec3 studioInflatedFoilNormal(vec3 position, vec3 normal, out float footprint) {
   footprint=0.;
   if(studioFoilMotion>1.5 || studioRidges<=0.) return normal;
   float seed=mod(studioSeed,97.)*.17, t=studioPhase;
-  vec2 uv=foilFrame(studioSource.xy);
+  vec2 source=foilFrame(studioSource.xy);
+  mat2 flowSlope;
+  vec2 uv=foilFlowFrame(source,t,seed,flowSlope);
   float width=mix(.11,.30,studioFoilWidth);
   vec3 d=foilDistances(uv,t,seed,studioCurl);
   vec3 weight=foilWeights(uv,d,width,t+seed);
   vec3 slopes=foilDistanceSlopes(uv,t,seed,studioCurl);
   float density=31.+12.*studioFoldFrequency;
-  vec2 du=dFdx(uv), dv=dFdy(uv);
+  vec2 du=flowSlope*dFdx(source), dv=flowSlope*dFdy(source);
   vec3 cells;
   // Evaluate the slope per fragment. Differencing the height in screen space
   // would give neighbouring pixels the same slope and put a grid in reflections.
@@ -201,7 +223,24 @@ vec3 foilThroughLight(vec2 p) {
   float warm=smoothstep(.28,.68,p.x-.68*p.y);
   vec3 light=mix(studioFoilBase,studioFoilMain,.83*cyan);
   light=mix(light,studioFoilSecondary,.69*rose);
-  return mix(light,studioFoilHighlight,.54*warm);
+  light=mix(light,studioFoilHighlight,.54*warm);
+  if(studioFoilColourTravel<=0.) return light;
+
+  // Move coloured pools through the bent-ray coordinates. Their positions
+  // wrap continuously, while the silver key remains tied to the fold normals.
+  float phase=studioPhase+.63*sin(2.4*p.y)+.46*cos(2.3*p.x);
+  float ribbon=2.8*p.x-1.74*p.y-phase;
+  float amber=smoothstep(.04,.79,cos(ribbon));
+  float pink=smoothstep(.16,.91,cos(ribbon+1.66));
+  float aqua=smoothstep(-.22,.87,cos(ribbon-2.06+sin(3.1*p.y)));
+  float warmPass=mix(.28,1.,smoothstep(-.69,.68,cos(studioPhase-.87)));
+  float pinkPass=mix(.42,1.,smoothstep(-.68,.77,cos(studioPhase-2.6)));
+  vec3 moving=mix(studioFoilBase,studioFoilMain,.83*aqua);
+  moving=mix(moving,studioFoilSecondary,.91*pink*pinkPass);
+  moving=mix(moving,studioFoilWarm*vec3(1.08,.88,1.),.93*amber*warmPass);
+  vec3 overlap=sqrt(studioFoilWarm*studioFoilMain);
+  moving=mix(moving,overlap,.32*warmPass*smoothstep(.10,.33,amber*aqua));
+  return mix(light,moving,studioFoilColourTravel);
 }
 
 vec3 studioInflatedFoilLight(vec3 normal, vec3 view, vec2 axis, float width) {
@@ -226,10 +265,13 @@ vec3 studioInflatedFoilLight(vec3 normal, vec3 view, vec2 axis, float width) {
   float fill=foilCard(across-.42*vertical,-.64,width*.82)*(1.-smoothstep(-.23,.74,vertical));
   float kick=foilCard(vertical-.36*across,-.57,width*.29)*smoothstep(-.45,.78,across);
   float film=11.6*(1.-ndv)+2.2*vertical+2.4*studioSource.y;
+  film+=studioFoilColourTravel*1.3*sin(studioPhase-3.1*studioSource.y);
   vec3 spectrum=.52+.48*cos(film+vec3(0.,4.18,2.09));
   vec3 rim=mix(studioFoilHighlight,spectrum,studioFoilFilm*.81);
   vec3 keyTint=mix(studioFoilHighlight,studioFoilHighlight*vec3(1.,.72,.37),
     .42*studioFoilFilm*smoothstep(-.12,.54,across));
+  float movingKey=smoothstep(-.16,.86,cos(studioPhase-2.4*across+1.45*vertical));
+  keyTint=mix(keyTint,studioFoilWarm,.63*studioFoilColourTravel*movingKey);
   vec3 reflectedLight=.93*keyTint*key+.50*studioFoilHighlight*fill+rim*(.29*kick+.44*grazing);
   float fresnel=.14+.86*grazing;
   return (body * absorb * (.84-.22*fresnel)+reflectedLight)*studioFoilLightPower;
@@ -270,12 +312,22 @@ vec3 studioFoilLight(vec3 normal, vec3 view, float roughness, float footprint) {
 export const foilBackgroundFragment = /* glsl */`
 varying vec2 vUv;
 uniform vec3 uStart, uEnd;
+uniform vec3 uRose, uAqua;
 uniform vec2 uDirection;
-uniform float uOpacity, uBody, uPhase;
+uniform float uOpacity, uBody, uPhase, uColourTravel;
 void main(){
   float axis=dot(vUv-.5,uDirection);
   float field=.19*sin(vUv.y*6.3-uPhase)+.21*cos(vUv.x*5.5+uPhase)+.13*cos(uPhase);
   float t=uBody>.5 ? smoothstep(.09,.53,axis+field) : smoothstep(-.63,.63,axis);
-  gl_FragColor=vec4(mix(uStart,uEnd,t)*uOpacity,uOpacity);
+  vec3 backdrop=mix(uStart,uEnd,t);
+  if(uBody>.5 && uColourTravel>0.) {
+    float drift=uPhase+2.9*vUv.x-3.7*vUv.y+uDirection.x;
+    float rose=smoothstep(.11,.89,sin(drift));
+    float aqua=smoothstep(.36,.91,sin(drift-2.15));
+    vec3 light=mix(mix(uStart,uAqua,aqua),uRose,rose);
+    float amber=smoothstep(.03,.63,axis+field+.19*cos(drift+.78));
+    backdrop=mix(backdrop,mix(light,uEnd,amber),uColourTravel);
+  }
+  gl_FragColor=vec4(backdrop*uOpacity,uOpacity);
 }
 `;

@@ -98,6 +98,7 @@ const parameter = (key: string, label: string, min: number, max: number, step: n
 
 const FOIL_PARAMETERS = [
   parameter('foilBody', 'Foil body', 0, 1, 1, 0, 'Shape'),
+  { ...parameter('foilFlow', 'Fold flow', 0, 1, .01, 0, 'Motion'), description: 'Makes the inflated fold curl and travel as one continuous bend.' },
   parameter('foilMotion', 'Foil motion', 0, 2, 1, 0, 'Motion'),
   parameter('foilDirection', 'Travel direction', -Math.PI, Math.PI, .01, -.55, 'Motion'),
   parameter('foilGather', 'Gather and release', 0, 1, .01, .68, 'Motion'),
@@ -109,12 +110,14 @@ const FOIL_PARAMETERS = [
   { ...parameter('foilSparkle', 'Sparkle', 0, 1, .01, .18, 'Material'), advanced: true },
   { ...parameter('foilOptics', 'Optical depth', 0, 1, .01, .58, 'Material'), description: 'Changes how far the colours inside the inflated foil shift as the surface bends.' },
   { ...parameter('foilDispersion', 'Colour separation', 0, 1, .01, .45, 'Material'), advanced: true },
+  { ...parameter('foilColourTravel', 'Colour travel', 0, 1, .01, 0, 'Material'), description: 'Sweeps the editable reflection and background colours through the inflated foil as it moves.' },
   parameter('foilBackground', 'Background opacity', 0, 1, .01, 0, 'Material'),
   { ...parameter('foilBackgroundAngle', 'Background direction', -Math.PI, Math.PI, .01, .7, 'Material'), advanced: true },
   parameter('foilGrey', 'Grey proof', 0, 1, 1, 0, 'Material'),
 ];
 const FOIL_KEYS = new Set(FOIL_PARAMETERS.map(d => d.key));
 const FOIL_HIDDEN = new Set(['opening', 'twist', 'lobes', 'breath', 'sheen']);
+const INFLATED_FOIL_KEYS = new Set(['foilOptics', 'foilDispersion', 'foilFlow', 'foilColourTravel']);
 const FOIL_LABELS: Record<string, string> = {
   fold: 'Fold depth', foldFrequency: 'Crease density', curl: 'Edge curl', stretch: 'Sheet stretch', ridges: 'Fine ridges',
 };
@@ -571,7 +574,7 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   if (layer.kind === 'sculpture') {
     if (layer.params.form !== FOLDED_FOIL_FORM) return definitions.filter(d => !FOIL_KEYS.has(d.key));
     return definitions.filter(d => !FOIL_HIDDEN.has(d.key) &&
-      (layer.params.foilBody === 1 || (d.key !== 'foilOptics' && d.key !== 'foilDispersion'))).map(d =>
+      (layer.params.foilBody === 1 || !INFLATED_FOIL_KEYS.has(d.key))).map(d =>
       FOIL_LABELS[d.key] ? { ...d, label: FOIL_LABELS[d.key] } : d);
   }
   if (layer.kind === 'graphic') {
@@ -709,7 +712,7 @@ export const PRESETS: Preset[] = [
     ...FOIL_MATERIALS[0].params, form: FOLDED_FOIL_FORM, foilBody: 1, foilMotion: 1, fold: .93, foldFrequency: 1.5,
     ridges: .72, thickness: .46, stretch: 1.13, curl: .58, asymmetry: .63, foilGather: .91, foilWidth: .36,
     foilDirection: -.96, foilTravel: .95, foilSparkle: .54, foilHighlightWidth: .36, lightPower: 1.13,
-    foilOptics: .62, foilDispersion: .52,
+    foilOptics: .62, foilDispersion: .52, foilFlow: .87, foilColourTravel: .93,
     shadowStrength: .34, shadowSoftness: .56, foilBackground: 1, foilBackgroundAngle: 1.39,
     zoom: 1.39, cameraPitch: .12, cameraYaw: -.1,
   }),
