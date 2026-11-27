@@ -107,6 +107,8 @@ const FOIL_PARAMETERS = [
   { ...parameter('foilWidth', 'Crease width', 0, 1, .01, .48, 'Shape'), advanced: true },
   { ...parameter('foilHighlightWidth', 'Highlight width', 0, 1, .01, .46, 'Material'), advanced: true },
   { ...parameter('foilSparkle', 'Sparkle', 0, 1, .01, .18, 'Material'), advanced: true },
+  { ...parameter('foilOptics', 'Optical depth', 0, 1, .01, .58, 'Material'), description: 'Changes how far the colours inside the inflated foil shift as the surface bends.' },
+  { ...parameter('foilDispersion', 'Colour separation', 0, 1, .01, .45, 'Material'), advanced: true },
   parameter('foilBackground', 'Background opacity', 0, 1, .01, 0, 'Material'),
   { ...parameter('foilBackgroundAngle', 'Background direction', -Math.PI, Math.PI, .01, .7, 'Material'), advanced: true },
   parameter('foilGrey', 'Grey proof', 0, 1, 1, 0, 'Material'),
@@ -568,7 +570,8 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const definitions = parameterDefinitions(layer.kind);
   if (layer.kind === 'sculpture') {
     if (layer.params.form !== FOLDED_FOIL_FORM) return definitions.filter(d => !FOIL_KEYS.has(d.key));
-    return definitions.filter(d => !FOIL_HIDDEN.has(d.key)).map(d =>
+    return definitions.filter(d => !FOIL_HIDDEN.has(d.key) &&
+      (layer.params.foilBody === 1 || (d.key !== 'foilOptics' && d.key !== 'foilDispersion'))).map(d =>
       FOIL_LABELS[d.key] ? { ...d, label: FOIL_LABELS[d.key] } : d);
   }
   if (layer.kind === 'graphic') {
@@ -704,8 +707,9 @@ export const PRESETS: Preset[] = [
   preset('liquid-trefoil', 'Liquid Trefoil', 'A smooth looping knot in cyan, magenta and yellow.', 'sculpture', POP_PORTAL, { form: 3, fold: 0.2, ridges: 0.3, opening: 0.55, twist: 0.4, thickness: 0.65, cameraPitch: 0.3, roughness: 0.23, iridescence: 0.62, metallic: 0.45, clearcoat: 0.9, lightAngle: 0.35, shadowStrength: 0.45, shadowSoftness: 0.6, spin: 1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
   preset('prism-foil', 'Prism Foil', 'An iridescent membrane with inflated lobes and tight travelling creases.', 'sculpture', FOIL_PALETTES[0].colors, {
     ...FOIL_MATERIALS[0].params, form: FOLDED_FOIL_FORM, foilBody: 1, foilMotion: 1, fold: .93, foldFrequency: 1.5,
-    ridges: .27, thickness: .46, stretch: 1.13, curl: .58, asymmetry: .63, foilGather: .91, foilWidth: .36,
-    foilDirection: -.96, foilTravel: .95, foilSparkle: .67, foilHighlightWidth: .32, lightPower: 1.17,
+    ridges: .72, thickness: .46, stretch: 1.13, curl: .58, asymmetry: .63, foilGather: .91, foilWidth: .36,
+    foilDirection: -.96, foilTravel: .95, foilSparkle: .54, foilHighlightWidth: .36, lightPower: 1.13,
+    foilOptics: .62, foilDispersion: .52,
     shadowStrength: .34, shadowSoftness: .56, foilBackground: 1, foilBackgroundAngle: 1.39,
     zoom: 1.39, cameraPitch: .12, cameraYaw: -.1,
   }),
