@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { foilDeformation } from './foil';
 
 /**
  * A torus has two periodic coordinates. Encoding them explicitly avoids the
@@ -50,6 +51,9 @@ vec3 studioSafeNormal(vec3 v, vec3 fallback) {
   float size=dot(v,v);
   return size>1.e-16?v*inversesqrt(size):fallback;
 }
+
+vec3 studioDeform(vec3 source);
+${foilDeformation}
 
 // Blending adjacent integer harmonics keeps the toroidal seams closed even
 // while a continuous frequency control is being animated.
@@ -180,6 +184,7 @@ vec3 studioKnot(vec2 uv, float seed, float breathing, float opening) {
 
 vec3 studioDeform(vec3 source) {
   float seed=mod(studioSeed,97.)*.17;
+  if(studioForm>3.5) return studioFoil(source,seed);
   float breathing=studioBreath*sin(studioPhase);
   float opening=studioOpening+breathing*.35*min(studioOpening,1.-studioOpening);
   vec3 p;
@@ -195,12 +200,14 @@ vec3 studioDeform(vec3 source) {
 }
 
 vec3 studioSourceCoordinates(vec3 source) {
+  if(studioForm>3.5) return source;
   if(studioForm<1.5) return normalize(source);
   return vec3(cos(source.x),sin(source.x),cos(source.y));
 }
 
-vec3 studioNormal(vec3 source) {
+vec3 studioNormal(vec3 source, vec3 face) {
   float epsilon=.0006;
+  if(studioForm>3.5) return studioFoilNormal(source,face);
   if(studioForm>1.5) {
     vec3 a=studioDeform(source+vec3(epsilon,0,0))-studioDeform(source-vec3(epsilon,0,0));
     vec3 b=studioDeform(source+vec3(0,epsilon,0))-studioDeform(source-vec3(0,epsilon,0));
@@ -217,10 +224,11 @@ vec3 studioNormal(vec3 source) {
 
 export const sculptureDetail = /* glsl */`
 varying vec3 studioSource;
-uniform float studioRidges, studioSeed, studioRidgeScale;
+uniform float studioRidges, studioSeed, studioRidgeScale, studioForm;
 vec3 studioDetailNormal(vec3 position, vec3 normal) {
   float seed=mod(studioSeed,97.)*.17;
   float ridge=(studioSource.x*138.+studioSource.y*27.+2.4*sin(studioSource.y*5.+seed))*studioRidgeScale;
+  if(studioForm>3.5) ridge=(studioSource.x*122.+studioSource.y*24.+4.*sin(studioSource.y*5.+seed))*studioRidgeScale;
   float bandlimit=1.-smoothstep(.45,1.4,fwidth(ridge));
   float slope=studioRidges*.00085*cos(ridge)*bandlimit;
   vec2 dh=slope*vec2(dFdx(ridge),dFdy(ridge));

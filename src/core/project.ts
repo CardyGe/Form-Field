@@ -18,6 +18,7 @@ import { INSTRUMENTS, INSTRUMENT_KINDS, INSTRUMENT_PARAMETERS, INSTRUMENT_UPGRAD
 import type { Layer, LayerKind, MeridianLayerState, ParameterDefinition, Preset, Project } from '../shared/types';
 import { SMOKE_CLOUD_SCHEMES } from '../rendering/smoke-cloud-model';
 import { GRAPHIC_LOOKS, GRAPHIC_PARAMETERS, GRAPHIC_VARIANTS, graphicVisibleKeys } from './graphics';
+import { FOLDED_FOIL_FORM, FOIL_MATERIALS, FOIL_PALETTES } from './foil';
 
 const TAU = Math.PI * 2;
 export const MAX_ASSET_BYTES = 20 * 1024 * 1024;
@@ -94,6 +95,26 @@ const kaleidoscopeOwnsEcho = (layer: Pick<Layer, 'kind' | 'params'>) =>
 
 const parameter = (key: string, label: string, min: number, max: number, step: number, value: number, section: ParameterDefinition['section']): ParameterDefinition =>
   ({ key, label, min, max, step, default: value, section });
+
+const FOIL_PARAMETERS = [
+  parameter('foilMotion', 'Foil motion', 0, 2, 1, 0, 'Motion'),
+  parameter('foilDirection', 'Travel direction', -Math.PI, Math.PI, .01, -.55, 'Motion'),
+  parameter('foilGather', 'Gather and release', 0, 1, .01, .68, 'Motion'),
+  { ...parameter('foilTravel', 'Travel amount', 0, 1, .01, .8, 'Motion'), advanced: true },
+  { ...parameter('foilDelay', 'Fold delay', 0, 1, .01, .36, 'Motion'), advanced: true },
+  { ...parameter('foilHold', 'Hold length', 0, 1, .01, .3, 'Motion'), advanced: true },
+  { ...parameter('foilWidth', 'Crease width', 0, 1, .01, .48, 'Shape'), advanced: true },
+  { ...parameter('foilHighlightWidth', 'Highlight width', 0, 1, .01, .46, 'Material'), advanced: true },
+  { ...parameter('foilSparkle', 'Sparkle', 0, 1, .01, .18, 'Material'), advanced: true },
+  parameter('foilBackground', 'Background opacity', 0, 1, .01, 0, 'Material'),
+  { ...parameter('foilBackgroundAngle', 'Background direction', -Math.PI, Math.PI, .01, .7, 'Material'), advanced: true },
+  parameter('foilGrey', 'Grey proof', 0, 1, 1, 0, 'Material'),
+];
+const FOIL_KEYS = new Set(FOIL_PARAMETERS.map(d => d.key));
+const FOIL_HIDDEN = new Set(['opening', 'twist', 'lobes', 'breath', 'sheen']);
+const FOIL_LABELS: Record<string, string> = {
+  fold: 'Fold depth', foldFrequency: 'Crease density', curl: 'Edge curl', stretch: 'Sheet stretch', ridges: 'Fine ridges',
+};
 
 export const SCOPE_MODES = ['Classic', 'Ember Pulse'];
 const SCOPE_MODE = parameter('scopeMode', 'Oscilloscope mode', 0, 1, 1, 0, 'Shape');
@@ -204,7 +225,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     ...TIMING_PARAMETERS.map(d => ({ ...d })),
   ],
   sculpture: [
-    parameter('form', 'Form', 0, 3, 1, 0, 'Shape'),
+    parameter('form', 'Form', 0, FOLDED_FOIL_FORM, 1, 0, 'Shape'),
     parameter('fold', 'Fold', 0, 1, 0.01, 0.6, 'Shape'),
     parameter('ridges', 'Ridges', 0, 1, 0.01, 0.5, 'Shape'),
     parameter('opening', 'Opening', 0, 1, 0.01, 0.55, 'Shape'),
@@ -235,6 +256,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('saturation', 'Saturation', 0, 2, 0.01, 1, 'Material'),
     parameter('hue', 'Hue shift', -Math.PI, Math.PI, 0.01, 0, 'Material'),
     parameter('exposure', 'Exposure', 0.25, 2, 0.01, 1, 'Material'),
+    ...FOIL_PARAMETERS,
   ],
   fractal: [
     parameter('style', 'Pattern', 0, FRACTAL_FAMILIES.length - 1, 1, 0, 'Shape'),
@@ -512,7 +534,7 @@ const GRADING_FIELDS = ['saturation', 'hue', 'exposure'];
 const ADDED_FIELDS: Partial<Record<LayerKind, string[]>> = {
   kaleidoscope: ['twist', 'lens', 'melt', 'morphTo', 'morphs'],
   surface: [...TIMING_KEYS,'anisotropy','sheenAngle','iridescence', 'roundness', 'relief', 'variant', 'density', 'stretch', 'turbulence', 'centerX', 'centerY', 'lightAngle', 'roughness', ...GRADING_FIELDS],
-  sculpture: ['spin', 'opening', 'twist', 'form', 'lobes', 'thickness', 'stretch', 'curl', 'foldFrequency', 'asymmetry', 'ridgeScale', 'metallic', 'clearcoat', 'sheen', 'filmScale', 'lightPower', 'shadowStrength', 'shadowSoftness', ...GRADING_FIELDS],
+  sculpture: ['spin', 'opening', 'twist', 'form', 'lobes', 'thickness', 'stretch', 'curl', 'foldFrequency', 'asymmetry', 'ridgeScale', 'metallic', 'clearcoat', 'sheen', 'filmScale', 'lightPower', 'shadowStrength', 'shadowSoftness', ...GRADING_FIELDS, ...FOIL_KEYS],
   fractal: [...FRACTAL_ADDED_FIELDS, 'colorMode', 'colorSteps', 'colorMix', 'saturation', 'hue', 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon'],
   super8: [...SUPER8_PROJECTOR_KEYS, ...SUPER8_ROLL_KEYS],
   oil: ['layout','dome','anisotropy','sheenAngle','caustics', 'iridescence', 'deformation', 'lensDepth', 'cellComplexity', 'dispersion'],
@@ -543,6 +565,11 @@ export function visibleParameterDefinitions(layer: Layer): ParameterDefinition[]
 }
 function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const definitions = parameterDefinitions(layer.kind);
+  if (layer.kind === 'sculpture') {
+    if (layer.params.form !== FOLDED_FOIL_FORM) return definitions.filter(d => !FOIL_KEYS.has(d.key));
+    return definitions.filter(d => !FOIL_HIDDEN.has(d.key)).map(d =>
+      FOIL_LABELS[d.key] ? { ...d, label: FOIL_LABELS[d.key] } : d);
+  }
   if (layer.kind === 'graphic') {
     const keys = graphicVisibleKeys(layer.params.style, layer.params.variant, layer.params.fill, layer.params.sweep);
     return definitions.filter(d => keys.has(d.key)||FINISH_KEYS.includes(d.key));
@@ -674,6 +701,17 @@ export const PRESETS: Preset[] = [
   preset('chrome-dahlia', 'Chrome Dahlia', 'A tightly gathered dahlia with electric highlights and fine folds.', 'sculpture', ELECTRIC, { form: 1, fold: 0.7, ridges: 0.7, opening: 0.3, lobes: 11, thickness: 0.3, curl: 0.8, twist: -0.6, stretch: 0.95, cameraPitch: 0.2, roughness: 0.22, iridescence: 0.5, metallic: 0.65, clearcoat: 0.9, lightAngle: -0.45, shadowStrength: 0.45, shadowSoftness: 0.6, spin: 1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
   preset('aurora-ribbon', 'Aurora Ribbon', 'A broad asymmetric ribbon in lime and violet light.', 'sculpture', LIME_VIOLET, { form: 2, fold: 0.9, ridges: 0.8, opening: 0.1, twist: -1, lobes: 5, thickness: 0.7, curl: 0.9, asymmetry: 0.35, stretch: 0.75, foldFrequency: 1.4, cameraPitch: 0.6, cameraYaw: 0.4, roughness: 0.24, iridescence: 1, filmScale: 1.45, metallic: 0.45, clearcoat: 0.9, lightAngle: -0.8, saturation: 1.25, shadowStrength: 0.45, shadowSoftness: 0.6, spin: -1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
   preset('liquid-trefoil', 'Liquid Trefoil', 'A smooth looping knot in cyan, magenta and yellow.', 'sculpture', POP_PORTAL, { form: 3, fold: 0.2, ridges: 0.3, opening: 0.55, twist: 0.4, thickness: 0.65, cameraPitch: 0.3, roughness: 0.23, iridescence: 0.62, metallic: 0.45, clearcoat: 0.9, lightAngle: 0.35, shadowStrength: 0.45, shadowSoftness: 0.6, spin: 1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
+  preset('prism-foil', 'Prism Foil', 'Iridescent foil with broad rolling folds and tight travelling creases.', 'sculpture', FOIL_PALETTES[0].colors, {
+    ...FOIL_MATERIALS[0].params, form: FOLDED_FOIL_FORM, foilMotion: 0, fold: .94, foldFrequency: 1.1,
+    ridges: .48, thickness: .28, stretch: 1.15, curl: .68, asymmetry: .48, foilGather: .86,
+    foilTravel: .9, foilSparkle: .31, lightPower: 1.12, zoom: 1.63, cameraPitch: .16, cameraYaw: -.09,
+  }),
+  preset('foil-concertina', 'Concertina', 'A directional front gathers and releases a field of glossy pleats.', 'sculpture', FOIL_PALETTES[1].colors, {
+    ...FOIL_MATERIALS[1].params, form: FOLDED_FOIL_FORM, foilMotion: 2, fold: .91, foldFrequency: .98,
+    ridges: .21, thickness: .37, stretch: .84, curl: .36, asymmetry: .2, foilDirection: -.29,
+    foilGather: .74, foilTravel: .95, foilHold: .54, foilWidth: .6, foilHighlightWidth: .24,
+    lightPower: 1.19, zoom: 1.55, cameraPitch: .24, cameraYaw: .15,
+  }),
   preset('prismatic-fold', 'Prismatic Fold', 'Luminous folded geometry arranged into a shifting neon kaleidoscope.', 'fractal', FRACTAL_PALETTE, { style: 0, zoom: 1.17, detail: .65, reveal: .38 }),
   preset('velvet-petals', 'Hot Petals', 'Overlapping petals in hot pink, orange and yellow.', 'fractal', HOT_SIGNAL, { style: 0, variant: 1, scale: 1.8, detail: 0.48, fold: 0.64, symmetry: 8, twist: -0.12, morph: 0.1, travel: 0.18, relief: 0.52, glow: 0.25, density: 0.8, lineWidth: 1.15, zoom: 1.24, reveal: .54 }),
   preset('luminous-weave', 'Luminous Weave', 'Fine interlocking ribbons in electric cyan, blue and violet.', 'fractal', ELECTRIC, { style: 0, variant: 2, scale: 2.2, detail: 0.7, fold: 0.4, symmetry: 6, twist: 0.34, morph: 0.1, travel: 0.3, density: 1.2, lineWidth: 0.8, relief: 0.58, glow: 0.18, zoom: 1.19, reveal: .28 }),
@@ -881,7 +919,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
   for (const d of definitions) {
     const key = d.key, original = layer.params[key];
     const locked = d.section === 'Motion' ? locks.motion : d.section === 'Material' ? locks.material : locks.structure;
-    if (locked || VARIATION_FIXED.has(key) || d.momentary || d.structural || layer.kind === 'fractal' && ['focalX', 'focalY', 'cutout', 'autoTravel', 'position', 'passage', 'reveal'].includes(key) || (locks.palette && ['hue','saturation','vibrance'].includes(key))) continue;
+    if (locked || VARIATION_FIXED.has(key) || ['foilMotion', 'foilGrey', 'foilBackground'].includes(key) || d.momentary || d.structural || layer.kind === 'fractal' && ['focalX', 'focalY', 'cutout', 'autoTravel', 'position', 'passage', 'reveal'].includes(key) || (locks.palette && ['hue','saturation','vibrance'].includes(key))) continue;
     // A Kaleidoscope control with no effect right now keeps its value for when it returns.
     if (inactive?.has(key) || (ownEcho && FEEDBACK_KEYS.includes(key))) continue;
     // Preserve artist-authored routes and their baseline values as a unit.
