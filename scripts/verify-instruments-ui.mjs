@@ -59,7 +59,7 @@ try{
    const p=await saved(p=>p.layers[1].name===look.name),expected=m.PRESETS.find(x=>x.id===look.id);
    assert.deepEqual({...p.layers[1].params,seed:undefined},{...expected.params,seed:undefined});assert.deepEqual(p.layers[1].palette,expected.palette);assert.deepEqual(p.layers[1].modulations,{});
   }
-  const source={...base,layers:[m.applyPreset(m.createLayer(info.kind),info.looks[3].id)]};Object.assign(source.layers[0].params,{backgroundOpacity:0,toneContrast:1.15,toneGamma:1.08,vibrance:.18});
+  const source={...base,layers:[m.applyPreset(m.createLayer(info.kind),(info.looks[3]??info.looks.at(-1)).id)]};Object.assign(source.layers[0].params,{backgroundOpacity:0,toneContrast:1.15,toneGamma:1.08,vibrance:.18});
   await fs.writeFile(fixture,JSON.stringify(source));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===source.id&&p.layers.length===1);
   const savedPath=path.join(out,info.kind+'.formfield'),stillPath=path.join(out,info.kind+'.png');
   await app.evaluate(({dialog},p)=>{dialog.showSaveDialog=async(_w,o)=>({canceled:false,filePath:o.title.includes('PNG')?p.still:p.saved});},{still:stillPath,saved:savedPath});

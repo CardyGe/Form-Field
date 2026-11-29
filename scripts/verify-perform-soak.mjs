@@ -279,8 +279,14 @@ try {
   const presets = await studio.evaluate(() => [...document.querySelectorAll('aside.lib .lib-item[data-look^="preset:"]')].map(b => b.dataset.look));
   const place = async (row, zone, look) => {
     await studio.evaluate(([r, z]) => document.querySelector(`[data-cell="${r}-${z}"]`).click(), [row, zone]);
-    await studio.locator(`aside.lib .lib-item[data-look="${look}"]`).waitFor();
-    await studio.evaluate(l => document.querySelector(`aside.lib .lib-item[data-look="${l}"]`).click(), look);
+    if (look === 'video') { // the library's Media group holds a Video button, not a tile
+      await studio.locator('aside.lib').getByRole('button', { name: 'Media', exact: true }).click();
+      await studio.locator('aside.lib .lib-video').click();
+      await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
+    } else {
+      await studio.locator(`aside.lib .lib-item[data-look="${look}"]`).waitFor();
+      await studio.evaluate(l => document.querySelector(`aside.lib .lib-item[data-look="${l}"]`).click(), look);
+    }
     await studio.locator(`[data-cell="${row}-${zone}"][data-filled="true"]`).waitFor({ timeout: 4000 });
   };
   // A different look in each cell of the six room zones, stepping through the whole list so every kind of instrument is in.
