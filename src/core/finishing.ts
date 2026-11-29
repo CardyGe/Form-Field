@@ -322,6 +322,24 @@ export const DATABEND_PARAMETERS:ParameterDefinition[]=[
  {key:'databendDepth',label:'Depth',min:0,max:1,step:0.01,default:0.25,section:'Material',description:'How deep the damage cuts into the picture.'},
  {key:'databendCycles',label:'Cycles per loop',min:0,max:16,step:1,default:1,section:'Motion',description:'How many times Comb sweeps, or Stutter jumps and returns, per loop. Loops close exactly.'},
 ];
+/** Pixel sort: sorts runs of pixels by brightness, hue or saturation into long streaks. Off by default (Pixel sort 0). */
+export const SORT_PARAMETERS:ParameterDefinition[]=[
+ {key:'sortAmount',label:'Pixel sort',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the sorted picture. 0 is off.'},
+ {key:'sortShape',label:'Shape',min:0,max:2,step:1,default:0,section:'Shape',description:'Sort across, out along rays from a centre or around it in rings.'},
+ {key:'sortAngle',label:'Angle',min:-180,max:180,step:1,default:90,section:'Shape',description:'The direction of the sort lines, in degrees.'},
+ {key:'sortCentreX',label:'Centre X',min:-0.5,max:0.5,step:.01,default:0,section:'Shape',description:'Where rays leave or rings circle, across the frame.'},
+ {key:'sortCentreY',label:'Centre Y',min:-0.5,max:0.5,step:.01,default:0,section:'Shape',description:'Where rays leave or rings circle, up the frame.'},
+ {key:'sortBy',label:'Sort by',min:0,max:2,step:1,default:0,section:'Material',description:'Brightness, Hue or Saturation.'},
+ {key:'sortLow',label:'Low',min:0,max:1,step:.01,default:0.25,section:'Material',description:'The lowest value that gets sorted.'},
+ {key:'sortHigh',label:'High',min:0,max:1,step:.01,default:0.8,section:'Material',description:'The highest value that gets sorted.'},
+ {key:'sortInvert',label:'Invert range',min:0,max:1,step:1,default:0,section:'Material',description:'Sorts the values outside the range instead.'},
+ {key:'sortReverse',label:'Reverse',min:0,max:1,step:1,default:0,section:'Material',description:'Sorts from high to low instead of low to high.'},
+ {key:'sortLength',label:'Max run',min:2,max:2048,step:1,default:400,section:'Shape',description:'The longest streak, in pixels at 1080 lines.'},
+ {key:'sortChance',label:'Chance',min:0,max:1,step:.01,default:1,section:'Material',description:'The share of runs that get sorted.'},
+ {key:'sortSwing',label:'Range swing per loop',min:0,max:8,step:1,default:0,section:'Motion',description:'How many times the range swings up and down per loop. Loops close exactly.'},
+ {key:'sortSwingDepth',label:'Swing depth',min:0,max:0.5,step:.01,default:0.15,section:'Material',description:'How far the range swings.'},
+ {key:'sortSpin',label:'Spin per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'Whole turns of the sort lines per loop. Loops close exactly.'},
+];
 export const FINISH_PARAMETERS:ParameterDefinition[]=[
  {key:'toneContrast',label:'Tonal contrast',min:.5,max:2,step:.01,default:1,section:'Material',description:'Luminance contrast around the pivot, preserving colour ratios.'},
  {key:'tonePivot',label:'Contrast pivot',min:.05,max:.75,step:.01,default:.18,section:'Material',description:'Anchor for Tonal contrast. Neutral contrast leaves the pivot inactive.'},
@@ -351,6 +369,7 @@ export const FINISH_PARAMETERS:ParameterDefinition[]=[
  ...LUMA_WARP_PARAMETERS,
  ...POLAR_PARAMETERS,
  ...MIRROR_PARAMETERS,
+ ...SORT_PARAMETERS,
 ];
 export const FINISH_KEYS=FINISH_PARAMETERS.map(p=>p.key);
 export const TOON_KEYS=TOON_PARAMETERS.map(p=>p.key);
@@ -365,6 +384,7 @@ export const VHS_KEYS=VHS_PARAMETERS.map(p=>p.key);
 export const DROP_KEYS=DROP_PARAMETERS.map(p=>p.key);
 export const CRT_KEYS=CRT_PARAMETERS.map(p=>p.key);
 export const JPEG_KEYS=JPEG_PARAMETERS.map(p=>p.key);
+export const SORT_KEYS=SORT_PARAMETERS.map(p=>p.key);
 export const DATABEND_KEYS=DATABEND_PARAMETERS.map(p=>p.key);
 export const SPLIT_KEYS=SPLIT_PARAMETERS.map(p=>p.key);
 export const GRADIENT_KEYS=GRADIENT_PARAMETERS.map(p=>p.key);

@@ -112,7 +112,7 @@ test('search matches names, groups and descriptions, with every word required', 
 
 test('the picker filters by group and search together', () => {
   assert.equal(pickerEffects(FINISH_EFFECTS, 'All', '').length, FINISH_EFFECTS.length);
-  assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Warp', '').map(item => item.id), ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror']);
+  assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Warp', '').map(item => item.id), ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror', 'sort']);
   assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Warp', 'circle').map(item => item.id), ['polar']);
   assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Time', 'circle'), []);
 });
@@ -156,7 +156,7 @@ test('a layer below means a visible layer under this one', () => {
 
 test('warp labels and descriptions avoid the technical words', () => {
   const banned = /displacement|domain|curl|divergence|gradient|advection/i;
-  for (const id of ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror']) {
+  for (const id of ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror', 'sort']) {
     const item = effect(id), defs = visibleParameterDefinitions(createLayer('surface')).filter(d => item.keys.includes(d.key));
     for (const text of [item.label, item.description, ...defs.flatMap(d => [d.label, d.description ?? ''])]) assert.doesNotMatch(text, banned, `${id}: ${text}`);
   }
