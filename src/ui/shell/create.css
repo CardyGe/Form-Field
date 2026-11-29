@@ -181,12 +181,10 @@
   .right-panel .finish-reset { height: 20px; min-height: 0; padding: 0 6px; border-radius: 3px; color: var(--ff-muted); font-size: 11px; }
   .right-panel .finish-reset:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
   .right-panel .finish-reset:active:not(:disabled) { background: var(--ff-line2); }
-  .right-panel .finish-hop-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .right-panel .finish-hop-row > span { flex: none; color: var(--ff-faint); font-size: 11px; }
-  .right-panel .finish-hop { display: flex; gap: 0; margin: 0; overflow-x: auto; border: 1px solid var(--ff-edge); border-radius: 4px; scrollbar-width: none; }
-  .right-panel .finish-hop button { flex: none; height: 20px; padding: 0 8px; border: 0; border-radius: 0; color: var(--ff-muted); font-size: 11px; }
-  .right-panel .finish-hop button + button { border-left: 1px solid var(--ff-edge); }
-  .right-panel .finish-hop button:hover { background: var(--ff-hover); color: var(--ff-text); }
+  .right-panel .finish-hop { display: flex; gap: 2px; margin: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--ff-line); }
+  .right-panel .finish-hop button { flex: none; height: var(--ctl-h); padding: 0 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; color: var(--ff-muted); font-size: 12px; }
+  .right-panel .finish-hop button:hover { color: var(--ff-text); }
+  .right-panel .finish-hop button[aria-pressed="true"] { color: var(--ff-text); border-bottom-color: var(--ff-accent); }
   .right-panel .finish-hop button:focus-visible { outline-offset: -2px; }
   .right-panel .finish-copy { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 0 0 12px; overflow: hidden; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
 

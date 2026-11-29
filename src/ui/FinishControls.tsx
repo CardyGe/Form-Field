@@ -216,22 +216,26 @@ export function FinishSections({ layer, definitions, edit, animate, onStart, onE
     </div>;
   }
   if (openId) {
-    const index = order.indexOf(openId), previous = order[(index - 1 + order.length) % order.length], next = order[(index + 1) % order.length];
-    const active = effects.filter(item => item.id !== openId && finishEffectOn(layer, item, definitions));
+    // The strip keeps every effect that is on in one fixed order, this one included, so a tab never moves under the pointer; the arrows step along it.
+    const chain = effects.filter(item => item.id === openId || finishEffectOn(layer, item, definitions));
+    const steps = effect ? chain.map(item => item.id) : order, index = steps.indexOf(openId);
+    const previous = steps[(index - 1 + steps.length) % steps.length], next = steps[(index + 1) % steps.length];
     return <div ref={root} className="finish-detail" onKeyDown={e => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.type !== 'range')) { e.stopPropagation(); setOpen(null); } }}>
       <div className="finish-detail-head">
         <div className="finish-head-row">
           <button type="button" className="finish-back" aria-label="All finishes" onClick={() => setOpen(null)}><Chevron back />Effects</button>
           <h3>{effect?.label ?? panel!.label}</h3>
+          {!effect && <>
           <button type="button" className="finish-step" aria-label={'Previous: ' + labelOf(previous)} title={labelOf(previous)} onClick={() => setOpen(previous)}><Chevron back /></button>
           <button type="button" className="finish-step" aria-label={'Next: ' + labelOf(next)} title={labelOf(next)} onClick={() => setOpen(next)}><Chevron /></button>
+          </>}
           {effect && hasPower(effect) && powerSwitch(effect)}
         </div>
         {effect && <div className="finish-actions">
           <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => { keep(effect.id); onStart(); edit(l => resetFinishEffect(l, effect, definitions)); onEnd(); storedAmounts.delete(layer.id + ':' + effect.id); }}>Reset</button>
           <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => remove(effect)}>Remove</button>
         </div>}
-        {active.length > 0 && <div className="finish-hop-row"><span aria-hidden="true">Also on</span><div className="finish-hop" role="group" aria-label="Effects that are on">{active.map(item => <button type="button" key={item.id} onClick={() => setOpen(item.id)}>{item.label}</button>)}</div></div>}
+        {effect && chain.length > 1 && <div className="finish-hop" role="group" aria-label="Effects that are on">{chain.map(item => <button type="button" key={item.id} aria-pressed={item.id === openId} onClick={() => setOpen(item.id)}>{item.label}</button>)}</div>}
       </div>
       {effect && <p className="muted-text finish-copy" title={effect.description}>{effect.description}</p>}
       <div className="finish-detail-body">{effect ? body(effect.id) : panel!.content}</div>
