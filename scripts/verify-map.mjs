@@ -1685,7 +1685,7 @@ try {
     const picture = () => output.evaluate(() => {
       const c = document.querySelector('canvas'), o = new OffscreenCanvas(160, 90), x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, 160, 90);
       const d = x.getImageData(0, 0, 160, 90).data, halves = [[], []], mean = [0, 0];
-      for (let py = 12; py < 78; py++) for (let px = 0; px < 160; px++) { if (px > 74 && px < 86) continue; const side = px < 80 ? 0 : 1, at = (py * 160 + px) * 4, v = (d[at] + d[at + 1] + d[at + 2]) / 765; halves[side].push(v); mean[side] += v; }
+      for (let py = 12; py < 78; py++) for (let px = 0; px < 160; px++) { if (px > 74 && px < 85) continue; /* 75 columns each side, so the halves line up */ const side = px < 80 ? 0 : 1, at = (py * 160 + px) * 4, v = (d[at] + d[at + 1] + d[at + 2]) / 765; halves[side].push(v); mean[side] += v; }
       return { halves, mean: mean.map((m, i) => m / halves[i].length) };
     });
     const differ = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
@@ -1699,12 +1699,13 @@ try {
       assert.ok(moved.every(m => m > 1e-4), `${label}: a half is frozen (${moved.map(m => m.toFixed(5)).join(', ')})`);
       return b;
     };
+    await sleep(3000);
     const now = await growing('playing');
-    assert.ok(differ(now.halves[0], now.halves[1]) > .02, 'the two shapes show the same picture');
+    await fs.writeFile(path.join(out, 'morphogen-two-shapes.png'), Buffer.from((await sample(output, [])).png, 'base64'));
+    assert.ok(differ(now.halves[0], now.halves[1]) > .02, `the two shapes show the same picture: means ${now.mean.map(m => m.toFixed(3))}, difference ${differ(now.halves[0], now.halves[1]).toFixed(4)}`);
     const stats = await output.evaluate(() => window.__mapStats);
     assert.equal(stats.wallLimiter?.on, true, `the wall flash limiter is not on: ${JSON.stringify(stats.wallLimiter)}`);
     assert.deepEqual(stats.failing, []);
-    await fs.writeFile(path.join(out, 'morphogen-two-shapes.png'), Buffer.from((await sample(output, [])).png, 'base64'));
     // Each source loses its graphics context; its pattern forms again and fades back up.
     const before = stats.contextLosses;
     await output.evaluate(() => window.__mapLoseAll(400, true));

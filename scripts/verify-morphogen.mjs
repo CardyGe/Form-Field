@@ -18,6 +18,8 @@ export {Passes} from './src/live/passes';
 export {Gpu} from './src/map/gpu';
 export {LiveRenderer} from './src/live/LiveRenderer';
 export {defaultLiveSettings} from './src/live/settings';
+export {StudioRenderer} from './src/rendering/StudioRenderer';
+export {applyPreset, createLayer, createProject} from './src/core/project';
 export * as THREE from 'three';`, resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'morphogen.js'), logLevel: 'error' });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="a" width="1920" height="1080" style="width:100vw;height:100vh;display:block"></canvas>');
 await fs.writeFile(path.join(out, 'main.cjs'), `const {app,BrowserWindow}=require('electron');
@@ -342,6 +344,43 @@ try {
     console.log('live', JSON.stringify(r));
     assert.equal(r.height, 1080);
     assert.ok(r.mean > 40, `picture is dark: ${r.mean}`);
+  });
+  await check('the Studio instrument plays two looks at once, each its own pattern, through StudioRenderer', async () => {
+    const r = await page.evaluate(async () => {
+      const { m } = window.t, W = 480, H = 270;
+      const make = look => {
+        const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+        const studio = new m.StudioRenderer(canvas), project = { ...m.createProject(), duration: 8, background: '#000000', layers: [m.applyPreset(m.createLayer('morphogen'), look)] };
+        return { canvas, studio, project };
+      };
+      const shows = [make('orchid-lens'), make('solar-fingers')];
+      for (const s of shows) await s.studio.prepare(s.project);
+      const read = s => {
+        const copy = new OffscreenCanvas(W, H), x = copy.getContext('2d', { willReadFrequently: true }); x.drawImage(s.canvas, 0, 0);
+        const d = x.getImageData(0, 0, W, H).data, v = new Float32Array(W * H);
+        for (let i = 0; i < v.length; i++) v[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 765;
+        return v;
+      };
+      const mean = v => v.reduce((a, b) => a + b, 0) / v.length, differ = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; };
+      let phase = 0, last = [], urls = [];
+      const started = performance.now();
+      while (performance.now() - started < 5000) {
+        await new Promise(requestAnimationFrame);
+        phase += .01;
+        last = shows.map(s => { s.studio.render(s.project, phase, W, H); return read(s); });
+      }
+      for (const s of shows) { s.studio.render(s.project, phase, W, H); urls.push(s.canvas.toDataURL('image/png')); }
+      await new Promise(requestAnimationFrame);
+      const later = shows.map(s => { s.studio.render(s.project, phase + .01, W, H); return read(s); });
+      const result = { means: last.map(mean), between: differ(last[0], last[1]), moved: last.map((v, i) => differ(v, later[i])), urls };
+      for (const s of shows) s.studio.dispose();
+      return result;
+    });
+    for (const [i, url] of r.urls.entries()) await fs.writeFile(path.join(out, `studio-${i ? 'solar-fingers' : 'orchid-lens'}.png`), Buffer.from(url.split(',')[1], 'base64'));
+    console.log('studio', JSON.stringify({ ...r, urls: undefined }));
+    assert.ok(r.means.every(v => v > .05), `a Studio Morphogen is dark: ${r.means}`);
+    assert.ok(r.between > .05, `the two looks show the same picture: ${r.between}`);
+    assert.ok(r.moved.every(v => v > 1e-4), `a Studio Morphogen is frozen: ${r.moved}`);
   });
   /* STAGES */
   await check('no page errors', async () => assert.deepEqual(errors, []));

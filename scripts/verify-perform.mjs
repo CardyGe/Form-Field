@@ -677,23 +677,34 @@ try {
   });
   await check('a Morphogen clip arms without stalling the wall, lands, grows and keeps moving', async () => {
     await place(3, 0, 'preset:orchid-lens');
+    await place(3, 1, 'preset:salt-mandala');
     await studio.getByRole('button', { name: 'Close looks' }).click();
     await studio.getByRole('button', { name: 'Start show' }).click();
+    // A new show starts with every fader down, so they go up before Send All. Zone 2 plays a familiar look beside it.
+    await setRange('Master', 1);
+    for (let z = 1; z <= 2; z++) await setRange(`Fader ${z}`, 1);
     await studio.getByRole('button', { name: 'Send All' }).click();
+    try {
     // The wall's longest gap between frames while the new look prepares: its shaders link without holding up the page.
     await wall.evaluate(() => { const w = window; w.__gap = 0; let last = performance.now(); const tick = now => { w.__gap = Math.max(w.__gap, now - last); last = now; if (!w.__gapStop) requestAnimationFrame(tick); }; w.__gapStop = false; requestAnimationFrame(tick); });
     await studio.locator('[data-row="3"] .pf-scene').click();
     await until(async () => (await view(studio)).launcher.sceneIndex === 3, 15000, 'the Morphogen scene to land');
-    await until(async () => (await litIn(wall))[0] > LIT, 15000, 'the Morphogen pattern to form on zone 1');
+    await until(async () => (await litIn(wall))[0] > LIT, 15000, 'the Morphogen pattern to form on zone 1').catch(async error => {
+      await wall.screenshot({ path: path.join(shots, 'perform-morphogen-fail.png') }).catch(() => {});
+      const v = await view(studio), w = await wall.evaluate(() => { const s = window.__mapStats; return s && { failing: s.failing, prepares: s.prepares, restarts: s.restarts }; });
+      throw new Error(`${error.message}: lit ${await litIn(wall)}; controls ${JSON.stringify(v.controls)}; playing ${JSON.stringify(v.launcher.playing)}; waiting ${JSON.stringify(v.waiting)}; armed ${JSON.stringify(v.armed)}; wall ${JSON.stringify(w)}`);
+    });
     const gap = await wall.evaluate(() => { window.__gapStop = true; return window.__gap; });
     console.log(`Morphogen clip: longest wall frame gap while arming and landing ${gap.toFixed(0)} ms`);
     assert.ok(gap < 400, `the wall stalled for ${gap.toFixed(0)} ms while Morphogen started`);
     const a = await zoneColours(wall); await sleep(1500); const b = await zoneColours(wall);
     assert.ok(Math.hypot(...a[0].map((v, i) => v - b[0][i])) > .3, `zone 1 is frozen: ${a[0]} → ${b[0]}`);
     await wall.screenshot({ path: path.join(shots, 'perform-morphogen.png') }).catch(() => {});
+    } finally {
     await studio.getByRole('button', { name: 'End show' }).click();
     await studio.getByRole('button', { name: 'End show now' }).click();
     await until(async () => !(await view(studio)).running, 3000, 'the show to end');
+    }
   });
   // ---- Rehearsal: a recorded mix through the same analyser. Muted by --mute-audio, so a check run is silent. ----
   const rehearsalDir = await fs.mkdtemp(path.join(out, 'rehearsal-'));
