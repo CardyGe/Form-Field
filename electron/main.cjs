@@ -13,6 +13,7 @@ const { pathToFileURL } = require('node:url');
 const crypto = require('node:crypto');
 const live = require('./live.cjs');
 const map = require('./map.cjs');
+const userData = require('./user-data.cjs');
 const installation = require('./installation.cjs');
 const { validateMenuModel, menuTemplate } = require('./menu.cjs');
 const { ExportManager, atomicWrite, asBuffer, validateProject, resolveMediaTools } = require('./export-manager.cjs');
@@ -26,6 +27,12 @@ if (explicitUserData) {
   if (!path.isAbsolute(explicitUserData)) throw new Error('--user-data-dir must be an absolute path.');
   mkdirSync(explicitUserData, { recursive: true });
   app.setPath('userData', explicitUserData);
+} else {
+  // Never the show build's folder: see user-data.cjs.
+  const showBuildData = app.getPath('userData'), own = userData.userDataFor(app.getPath('appData'));
+  mkdirSync(own, { recursive: true });
+  app.setPath('userData', own);
+  userData.seedUserData(showBuildData, own);
 }
 let window;
 let manager;
