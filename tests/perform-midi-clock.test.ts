@@ -157,6 +157,25 @@ test('Tap, then the clock falls silent and runs again: one Follow goes back to M
   assert.deepEqual(r.engine.prefs, r.saved, 'saved preferences are untouched');
 });
 
+test('Tap, then Follow back to MIDI clock, then silence: the show follows the music, and MIDI clock takes it back on its own', () => {
+  const r = rig();
+  r.engine.tempo.midiStart(r.at() / 1000);
+  r.service.startShow();
+  r.ticks(48);
+  r.service.action({ type: 'tap' });
+  r.ticks(12);
+  r.service.action({ type: 'follow' });
+  assert.equal(r.engine.tempo.source, 'midi');
+  r.run(2500);
+  assert.equal(r.engine.tempo.source, 'follow');
+  assert.notEqual(r.engine.tempo.followState, 'manual', 'following the music, not the old tap');
+  assert.ok(!r.service.view().notices.some(n => /tapped tempo/.test(n)), r.service.view().notices.join(' | '));
+  r.ticks(48);
+  assert.equal(r.engine.tempo.source, 'midi', 'back on MIDI clock with no Follow press');
+  assert.ok(!r.service.view().notices.some(n => /MIDI clock/.test(n)), r.service.view().notices.join(' | '));
+  assert.deepEqual(r.engine.prefs, r.saved, 'saved preferences are untouched');
+});
+
 test('Follow with no MIDI clock running follows the music', () => {
   const r = rig();
   r.service.startShow();
