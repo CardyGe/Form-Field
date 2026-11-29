@@ -14,7 +14,7 @@
 .m-fader-centre { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #62655c; }
 .m-fader-cap { position: absolute; left: 4px; right: 4px; bottom: clamp(0px, calc(var(--level) - 3px), calc(100% - 6px)); height: 6px; border-radius: 2px; background: var(--m-hot); box-shadow: 0 0 8px color-mix(in srgb, var(--m-hot) 45%, transparent); }
 .m-macro-name { max-width: 100%; margin-top: 4px; overflow: hidden; color: var(--ink); font-size: 11px; font-weight: 500; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.m-macro-value { color: var(--muted); font-size: 10px; line-height: 12px; font-variant-numeric: tabular-nums; }
+.m-macro-value { color: var(--muted); font-size: 11px; line-height: 12px; font-variant-numeric: tabular-nums; }
 
 .m-pads { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
 .m-pad { grid-column: span 3; position: relative; display: flex; align-items: center; justify-content: center; height: 40px; min-width: 0; padding: 0 2px; border: 1px solid var(--m-edge); border-radius: 5px; background: var(--raised); color: var(--ink); font-size: 11px; font-weight: 600; touch-action: none; user-select: none; transition: background 60ms, transform 40ms; }
@@ -53,7 +53,7 @@
 .m-group-toggle { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 2px; color: #dcdcd8; font-size: 12px; font-weight: 500; text-align: left; }
 .m-group-toggle:disabled { opacity: 1; cursor: default; }
 .m-group-toggle svg { color: #8f918a; }
-.m-group-toggle small { margin-left: auto; color: #8f918a; font-size: 10px; font-weight: 400; }
+.m-group-toggle small { margin-left: auto; color: #8f918a; font-size: 11px; font-weight: 400; }
 .m-lock { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 4px; color: #777a70; }
 .m-lock:hover { background: var(--raised); color: var(--ink); }
 .m-lock[aria-pressed=true] { color: var(--m-hot); }
@@ -81,7 +81,7 @@
 
 .m-music-note { margin: 6px 0 0; font-size: 11px; opacity: .65; }
 .m-param.is-unused { opacity: .42; position: relative; }
-.m-unused { display: block; font-size: 10px; letter-spacing: .02em; opacity: .9; }
+.m-unused { display: block; font-size: 11px; letter-spacing: .02em; opacity: .9; }
 .m-style-note { flex: 1 1 100%; margin: 4px 0 0; font-size: 11.5px; line-height: 1.35; color: #ffb454; }
 .m-guard { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
 .m-guard span { flex: 1 1 120px; }

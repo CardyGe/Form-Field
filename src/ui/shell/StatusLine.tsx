@@ -40,9 +40,13 @@ function useHoverHelp(): void {
   useEffect(() => {
     const over = (e: PointerEvent) => statusStore.setHelp(e.target instanceof Element ? helpFor(e.target) : null);
     const leave = () => statusStore.setHelp(null);
+    // Tabbing to a control says what it does, as resting the pointer on it does.
+    const focus = (e: FocusEvent) => statusStore.setHelp(e.target instanceof Element && e.target.matches(':focus-visible') ? helpFor(e.target) : null);
     document.addEventListener('pointerover', over);
+    document.addEventListener('focusin', focus);
+    document.addEventListener('focusout', leave);
     document.documentElement.addEventListener('pointerleave', leave);
-    return () => { document.removeEventListener('pointerover', over); document.documentElement.removeEventListener('pointerleave', leave); };
+    return () => { document.removeEventListener('pointerover', over); document.removeEventListener('focusin', focus); document.removeEventListener('focusout', leave); document.documentElement.removeEventListener('pointerleave', leave); };
   }, []);
 }
 

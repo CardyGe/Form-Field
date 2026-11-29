@@ -8,7 +8,7 @@
 .map-shape-list li.selected { background: var(--raised); }
 .map-shape-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #484848; flex-shrink: 0; }
-.map-shape-list .text-button { min-height: 24px; padding: 2px 6px; font-size: 10px; }
+.map-shape-list .text-button { min-height: 24px; padding: 2px 6px; font-size: 11px; }
 .map-shape-list .text-button[aria-pressed="false"] { color: var(--muted); }
 .map-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); }
 
@@ -76,7 +76,7 @@
 .map-shape-list li.map-row.selected { background: var(--raised); }
 .map-shape-name { gap: 6px; padding: 0 4px; min-height: 24px; border: 0; background: none; color: var(--ink); }
 .map-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.map-row-plays { flex: none; max-width: 92px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 10px; }
+.map-row-plays { flex: none; max-width: 92px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11px; }
 .map-group-row .map-shape-name { font-weight: 600; color: var(--muted); }
 .map-row-icons { display: flex; flex: none; }
 .map-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
@@ -108,8 +108,8 @@
 .map-content-thumb.blocker { background: repeating-linear-gradient(45deg, #111 0 4px, #555 4px 6px); }
 .map-content-name { display: grid; min-width: 0; font-size: 12px; }
 .map-content-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.map-content-name small { color: var(--muted); font-size: 10px; }
-.map-content-card .map-check small { margin-left: 4px; font-size: 10px; }
+.map-content-name small { color: var(--muted); font-size: 11px; }
+.map-content-card .map-check small { margin-left: 4px; font-size: 11px; }
 .map-point { display: grid; gap: 4px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; }
 .map-point h3 { margin: 0; }
 .map-xy { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -129,13 +129,13 @@
 /* A shape's name comes first; what it plays gives way. */
 .map-row-name { min-width: 48px; }
 .map-row-plays { max-width: 74px; }
-.map-row-count { color: var(--muted); font-weight: 400; font-size: 10px; }
+.map-row-count { color: var(--muted); font-weight: 400; font-size: 11px; }
 
 /* Stage 5: scenes, and sound and MIDI. */
 .map-scenes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 8px; border-top: 1px solid var(--line); font-size: 11px; }
 .map-scene { display: inline-flex; align-items: center; gap: 5px; }
 .map-scene[aria-pressed="true"] { background: var(--raised); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.map-scene kbd { font: inherit; font-size: 10px; color: var(--muted); }
+.map-scene kbd { font: inherit; font-size: 11px; color: var(--muted); }
 .map-scene-name { width: 110px; }
 .map-inspector-tabs { display: flex; gap: 2px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .map-inspector-tabs button { flex: 1; padding: 6px 4px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -154,7 +154,7 @@
 .react-status { margin: 0; font-size: 11px; color: var(--muted); }
 .react-status.warn { color: #f0b060; }
 .react-meters { display: grid; gap: 3px; }
-.react-meter { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); }
+.react-meter { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .react-meter i { display: block; height: 6px; border-radius: 3px; background: var(--accent); transform-origin: left; transition: transform 60ms linear; }
 .react-light { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--line); }
 .react-light.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
@@ -188,8 +188,8 @@
 .map-effect-settings { display: grid; gap: 6px; margin-top: 8px; }
 .map-effect-settings .control-section { border-top: 1px solid var(--line); }
 .map-layer-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.map-animated { font-size: 10px; color: var(--accent); padding: 0 4px; }
-.map-row-reacts { margin-left: 4px; font-size: 10px; color: var(--accent); }
+.map-animated { font-size: 11px; color: var(--accent); padding: 0 4px; }
+.map-row-reacts { margin-left: 4px; font-size: 11px; color: var(--accent); }
 .map-sound-tab { display: grid; gap: 6px; }
 .parameter .react-to { display: inline-flex; }
 

@@ -94,9 +94,12 @@ export function makeTheme({ base, accent, contrast = 0.5 }: ThemeInput): Theme {
   const line = toHex(neutral(bgL + dir * step * 1.6));
   const line2 = fit(neutral(bgL + dir * step * 3), panel, 1.6, dir);
 
-  const text = fit(neutral(dark ? 0.9 + 0.06 * k : 0.2 - 0.06 * k), panel, 7 + 2 * k, (-dir) as 1 | -1);
-  const muted = fit(neutral(dark ? 0.72 + 0.1 * k : 0.4 - 0.1 * k), panel, 4.5 + 1.5 * k, (-dir) as 1 | -1);
-  const faint = fit(neutral(dark ? 0.55 + 0.1 * k : 0.55 - 0.1 * k), panel, 3 + 0.6 * k, (-dir) as 1 | -1);
+  const text = fit(neutral(dark ? 0.9 + 0.06 * k : 0.2 - 0.06 * k), panel, 7 + 2 * k, dir);
+  const muted = fit(neutral(dark ? 0.72 + 0.1 * k : 0.4 - 0.1 * k), panel, 4.5 + 1.5 * k, dir);
+  // Faint text is 11px: AA small text, on the lightest surface that carries it.
+  const faint = fit(neutral(dark ? 0.55 + 0.1 * k : 0.55 - 0.1 * k), raised, 4.5 + 0.3 * k, dir);
+  // Borders of fields and buttons: 3:1 against the panel, so a control's edge can be seen (line and line2 are dividers).
+  const edge = fit(neutral(bgL + dir * step * 3), panel, 3, dir);
 
   const a = hexToOklch(accent);
   const accentHex = toHex(a);
@@ -104,7 +107,7 @@ export function makeTheme({ base, accent, contrast = 0.5 }: ThemeInput): Theme {
   const darkInk = fit({ l: 0.15, c: 0.02, h: a.h }, accentHex, 7, -1);
   const accentInk = contrastRatio(darkInk, accentHex) >= contrastRatio(lightInk, accentHex) ? darkInk : lightInk;
 
-  const state = (hue: number, chroma: number) => fit({ l: dark ? 0.72 : 0.5, c: chroma, h: hue }, panel, 3 + 1.5 * k, (-dir) as 1 | -1);
+  const state = (hue: number, chroma: number) => fit({ l: dark ? 0.72 : 0.5, c: chroma, h: hue }, panel, 3 + 1.5 * k, dir);
 
   return {
     '--ff-bg': bg,
@@ -113,6 +116,7 @@ export function makeTheme({ base, accent, contrast = 0.5 }: ThemeInput): Theme {
     '--ff-hover': hover,
     '--ff-line': line,
     '--ff-line2': line2,
+    '--ff-edge': edge,
     '--ff-text': text,
     '--ff-muted': muted,
     '--ff-faint': faint,

@@ -33,7 +33,7 @@
   .tb-bpm:hover:not(:disabled) { background: var(--ff-hover); }
   .tb-bpm:disabled { opacity: 1; cursor: default; }
   .tb-bpm[hidden] { display: none; }
-  .tb-bpm-input { width: 64px; height: 28px; padding: 0 4px; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 15px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .tb-bpm-input { width: 64px; height: 28px; padding: 0 4px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 15px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
   .tb-beats { display: flex; gap: 4px; }
   .tb-beats i { width: 8px; height: 8px; border-radius: 2px; background: var(--ff-line2); }
   .tb-beats i.on { background: var(--ff-accent); }
@@ -47,6 +47,7 @@
 
   .tb-meter { flex-shrink: 0; }
   .tb-midi { display: flex; align-items: center; gap: 8px; max-width: 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ff-muted); }
+  .tb-midi-short { display: none; }
   .tb-midi i { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--ff-line2); }
   .tb-midi i.on { background: var(--ff-next); }
 
@@ -64,7 +65,8 @@
     .tb-brand-name, .tb-tabs kbd { display: none; }
   }
   @media (max-width: 1180px) {
-    .tb-midi { gap: 0; font-size: 0; }
+    .tb-midi-name { display: none; }
+    .tb-midi-short { display: inline; }
     .tb-doc b, .tb-doc input { max-width: 160px; }
     .tb-doc-line .project-file { display: none; }
   }
@@ -87,7 +89,7 @@
   .look-edit-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .look-edit-name strong { color: var(--ff-text); font-weight: 600; }
   .look-edit-live { flex-shrink: 0; color: var(--ff-live); font-weight: 600; }
-  .look-edit-done { flex-shrink: 0; height: 24px; padding: 0 8px; border: 1px solid var(--ff-line2); border-radius: var(--ff-r); background: none; color: var(--ff-text); font: 500 12px var(--ff-font); }
+  .look-edit-done { flex-shrink: 0; height: 28px; padding: 0 8px; border: 1px solid var(--ff-edge); border-radius: var(--ff-r); background: none; color: var(--ff-text); font: 500 12px var(--ff-font); }
   .look-edit-done:hover { background: var(--ff-hover); }
   .look-edit-done:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
 

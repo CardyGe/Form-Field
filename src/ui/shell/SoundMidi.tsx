@@ -58,6 +58,6 @@ export function SoundMidi() {
 
   return <>
     <canvas ref={canvas} className="tb-meter" style={{ width: WIDTH, height: HEIGHT }} role="img" aria-label="Sound in" title="Sound in: level, bass, mids, highs" />
-    <span className="tb-midi" title={midi.title}><i className={midi.on ? 'on' : ''} />{midi.name}</span>
+    <span className="tb-midi" title={midi.title}><i className={midi.on ? 'on' : ''} /><span className="tb-midi-name">{midi.name}</span><span className="tb-midi-short">{midi.on ? 'MIDI' : 'No MIDI'}</span></span>
   </>;
 }
