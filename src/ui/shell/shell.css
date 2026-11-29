@@ -109,3 +109,17 @@
   /* Create's focus mode gives the picture everything but the status line, which every workspace keeps. */
   .focus-preview[data-workspace="studio"] > .top-bar, .focus-preview[data-workspace="studio"] > .studio-toolbar { display: none; }
 }
+
+/* ---- one control grammar for every workspace: flat, 28 px, 1 px edges, 4 px radius ---- */
+@layer shell {
+  .primary-button, .secondary-button { min-height: 28px; padding: 3px 12px; font-size: 12px; font-weight: 500; }
+  .ws-toolbar .secondary-button, .ws-toolbar .pf-head-btn { background: var(--ff-raised); }
+  .live-control { display: grid; grid-template-columns: minmax(92px, 1.2fr) minmax(40px, 1fr) 40px; align-items: center; gap: 6px; min-height: 28px; margin-bottom: 4px; }
+  .live-control > span { display: contents; }
+  .live-control input[type="range"] { order: 2; appearance: none; height: 28px; margin: 0; border: 0; background: linear-gradient(var(--ff-line2), var(--ff-line2)) center / 100% 2px no-repeat; accent-color: auto; cursor: pointer; }
+  .live-control input[type="range"]::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--ff-text); }
+  .live-control output { order: 3; text-align: right; }
+  .live-check input, input[type="checkbox"], input[type="radio"] { accent-color: var(--ff-accent); }
+  .map-status { min-height: 26px; padding: 0 12px; }
+  .map-sound-strip { padding: 4px 12px; gap: 4px 16px; }
+}

@@ -4,6 +4,7 @@
  * look at a time (on hover).
  * The renderer, and its graphics context, is given back when the browser closes.
  */
+import { useEffect, useSyncExternalStore } from 'react';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { presetComposition } from '../map/editor';
 import { advancePhase } from '../map/playout';
@@ -14,6 +15,7 @@ const SIZE = { width: 192, height: 108 };
 const stills = new Map<string, string>();
 const PREVIEW_SEED = 4242;
 const STILL_LIMIT = 96;
+const stillListeners = new Set<() => void>();
 
 export class LookPreviews {
   private canvas = document.createElement('canvas');
@@ -61,6 +63,7 @@ export class LookPreviews {
       copy.getContext('2d')!.drawImage(this.canvas, 0, 0, SIZE.width, SIZE.height);
       const url = copy.toDataURL('image/jpeg', 0.82);
       remember(stills, job.key, url, STILL_LIMIT);
+      for (const listener of stillListeners) listener();
       job.done(url);
     } catch { job.done(null); }
     finally { this.busy = false; if (!this.disposed) void this.next(); }
@@ -107,4 +110,21 @@ export class LookPreviews {
     (this.canvas.getContext('webgl2') ?? this.canvas.getContext('webgl'))?.getExtension('WEBGL_lose_context')?.loseContext();
     this.renderer = null;
   }
+}
+
+// Perform's clip frames show a look small while the library may be closed: one shared renderer, made only on first need
+// and given back when a show starts, so a running show keeps the GPU. During a show only stills already made are shown.
+let thumbMaker: LookPreviews | null = null;
+const subscribeStills = (listener: () => void) => { stillListeners.add(listener); return () => { stillListeners.delete(listener); }; };
+
+/** The still held under `key`, made now when it is missing and `canMake` (never while a show runs). */
+export function useStill(key: string | null, project: Project | undefined, canMake: boolean): string | null {
+  const url = useSyncExternalStore(subscribeStills, () => (key ? stills.get(key) ?? null : null));
+  useEffect(() => {
+    if (!canMake && thumbMaker) { thumbMaker.dispose(); thumbMaker = null; }
+    if (!key || !project || url || !canMake) return;
+    thumbMaker ??= new LookPreviews();
+    void thumbMaker.stillOf(key, project);
+  }, [key, project, url, canMake]);
+  return url;
 }

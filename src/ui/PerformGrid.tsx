@@ -8,6 +8,7 @@ import type { ShowDocument } from '../map/show';
 import { LIVE_SOURCE_ID, isVideoId, TEMPO_SYNC_BEATS } from '../map/show';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { carriesLook, LOOK_DRAG, useLookDrag } from '../looks/drag';
+import { useStill } from './lookPreviews';
 import { sharedBeyond } from '../looks/looks';
 
 const CLIP_DRAG = 'application/x-formfield-clip';
@@ -51,6 +52,13 @@ const sameBlend = (a: Blend | null, b: Blend | null) => a?.kind === b?.kind && a
  * every other key goes on to the command list, so B blacks out with a menu open.
  */
 const MENU_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab']);
+
+/** A clip's look as a small still, from the show's own composition; videos and the camera have none. */
+function ClipThumb({ show, sourceId, running }: { show: ShowDocument; sourceId: string; running: boolean }) {
+  const source = show.sources.find(s => s.id === sourceId);
+  const url = useStill(source ? `look:${source.id}:${source.revision}` : null, source?.project, !running);
+  return <span className="pf-thumb" aria-hidden>{url && <img src={url} alt="" draggable={false} />}</span>;
+}
 
 function CellMenu({ x, y, clip, zone, set, show, actions, row, running, onClose }: { x: number; y: number; clip: Clip; zone: number; row: number; set: PerformanceSet; show: ShowDocument; actions: GridActions; running: boolean; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -172,6 +180,7 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
             onDragStart={e => { if (clip && !running) { e.dataTransfer.setData(CLIP_DRAG, clip.id); e.dataTransfer.effectAllowed = 'copy'; } }}
             onDragEnter={e => dragOver(e, key)} onDragOver={e => dragOver(e, key)} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(o => o === key ? null : o); }} onDrop={e => { if (!running) drop(e, row, zone); }}>
             {clip ? <>
+              <ClipThumb show={show} sourceId={clip.sourceId} running={running} />
               <span className="pf-mark" aria-hidden>{state === 'playing' ? '▶' : state === 'queued' ? '◆' : ''}</span>
               <span className="pf-clip-name">{clip.name}</span>
               {ready && <span className={`pf-ready ${ready.tone}`}><i />{ready.tone === 'green' ? '' : ready.text}</span>}
