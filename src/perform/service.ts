@@ -306,7 +306,9 @@ export class PerformService {
     if (this.isRunning) {
       if (['lost', 'missing', 'failed'].includes(this.audio.state)) notices.push('Audio lost. The show keeps running on the held tempo.');
       if (this.midi === 'lost') notices.push('MIDImix lost. The picture keeps its values until it reconnects.');
-      if (this.deps.clock.midiClock?.() === 'silent') notices.push('MIDI clock stopped. The show follows the music until it runs again.');
+      const midiClock = this.deps.clock.midiClock?.();
+      if (midiClock === 'silent') notices.push('MIDI clock stopped. The show follows the music until it runs again.');
+      if (midiClock === 'operator') notices.push('MIDI clock running. Press Follow to go back to it.');
       if (!this.deps.wall.isOpen()) notices.push('The projector window is closed. The show carries on and resumes when it opens.');
     }
     return { running: this.isRunning, clock, launcher: this.launcher, controls: this.controls, shift: this.shift, audio: this.audio, midi: this.midi, armed: this.wallArmed, waiting, stuck, notices, prepareMs: Object.fromEntries(this.prepared) };

@@ -7,7 +7,7 @@ Each task was built by one agent and reviewed by another. A final review covered
 ## Known limits to check at Meridian
 
 - **Beat clock, tested on synthetic audio only.** After an abrupt change from 128 BPM to a related syncopated tempo (for example 3-3-2 at 102, 171 or 175 BPM), LOCKED can stay on the wrong tempo for up to a minute. Music shifted exactly half a beat with strong off-beats can stay LOCKED half a beat out. **Tap, then Follow** fixes both.
-- **MIDI clock.** With MIDI clock running, one Tap or Follow takes the show off the clock until End show, and nothing on screen says so. Greg's rig follows deck audio, so this only matters if MIDI clock is used. Fix it with Task 16.
+- **MIDI clock.** With MIDI clock running, Tap takes the show off the clock. The status then says "MIDI clock running. Press Follow to go back to it.", and Follow hands the show back. Greg's rig follows deck audio, so this only matters if MIDI clock is used.
 - **MIDI clock and bar 1.** When MIDI clock takes over again after a stop and start, press "This is the 1" to line up bar 1.
 - **Cold scene jumps.** The next scene and any follow target are prepared in advance. Jumping to a scene not played recently can make some zones land 1–2 bars late, up to about 4 seconds. Each late zone shows as waiting.
 - **Flashing.** Audio reaction and Red bursts are limited to 3 large brightness swings per second per zone. Flashing inside a look itself is not measured, so check looks by eye before a public show.
@@ -27,7 +27,7 @@ Each line gives the decision, then what it costs if it was wrong.
 4. A hard cut into a new phase at the same tempo stays HOLDING until Tap. Cost: one tap in a rare case.
 5. A wrong LOCKED is treated as worse than HOLDING. Phase locks only with a clear margin, never above 175 BPM, and LOCKED must keep earning itself. Cost: slower lock on ambiguous music.
 6. Any new tempo needs 32 beats of agreement before the running grid changes, and leaving LOCKED never moves the beat. Cost: about 15–20 s to follow a real tempo change unless tapped.
-7. Tap and Follow always work during a show. A silent MIDI clock hands over to following the music after 2 s.
+7. Tap and Follow always work during a show. A silent MIDI clock hands over to following the music after 2 s. With MIDI clock running, Follow toggles: from MIDI clock it follows the music, and once the operator has taken over it goes back to MIDI clock. Cost: Follow means two things in a MIDI clock show.
 
 **Launching and the wall**
 8. A clip's blend bars snap to the allowed values (fade ½–8, dissolve 8/16/32) at launch. Follow rule keywords are read before scene names.

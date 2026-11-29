@@ -104,7 +104,7 @@ test('MIDI clock silent for two seconds hands the show to the music, and takes i
   assert.deepEqual(r.engine.prefs, r.saved, 'saved preferences are untouched');
 });
 
-test('Tap and Follow work during a MIDI clock show, and MIDI clock does not take back what the operator chose', () => {
+test('Tap takes over from a running MIDI clock, and Follow hands the show back to it', () => {
   const r = rig();
   r.engine.tempo.midiStart(r.at() / 1000);
   r.service.startShow();
@@ -115,18 +115,55 @@ test('Tap and Follow work during a MIDI clock show, and MIDI clock does not take
   assert.equal(r.engine.tempo.followState, 'manual', 'Tap takes the show to MANUAL');
   r.ticks(48);
   assert.equal(r.engine.tempo.followState, 'manual', 'a running MIDI clock does not undo a tap');
+  assert.equal(r.engine.showMidiClock(), 'operator');
+  const before = r.engine.tempo.snapshot(r.at() / 1000).beats;
   r.service.action({ type: 'follow' });
-  assert.equal(r.engine.tempo.followState, 'holding', 'Follow goes back to following the music');
+  const after = r.engine.tempo.snapshot(r.at() / 1000).beats;
+  assert.equal(r.engine.tempo.source, 'midi', 'Follow hands the show back to the running MIDI clock');
+  assert.equal(r.engine.showMidiClock(), 'leading');
+  assert.ok(Math.abs(after - before) <= 1 / 24, `no beat jump on the switch: ${before} -> ${after}`);
   r.ticks(48);
-  assert.equal(r.engine.tempo.source, 'follow', 'and MIDI clock leaves it there while it keeps running');
-  // Follow straight from MIDI clock follows the music too.
+  assert.equal(r.engine.tempo.source, 'midi', 'and MIDI clock keeps leading');
+  assert.deepEqual(r.engine.prefs, r.saved, 'saved preferences are untouched');
+});
+
+test('Follow straight from MIDI clock follows the music, and Follow again goes back to MIDI clock', () => {
   const s = rig();
   s.engine.tempo.midiStart(s.at() / 1000);
   s.service.startShow();
   s.ticks(48);
+  const before = s.engine.tempo.snapshot(s.at() / 1000).beats;
   s.service.action({ type: 'follow' });
+  assert.ok(Math.abs(s.engine.tempo.snapshot(s.at() / 1000).beats - before) <= 1 / 24, 'no beat jump leaving MIDI clock');
   assert.equal(s.engine.tempo.source, 'follow');
-  assert.deepEqual(r.engine.prefs, r.saved, 'saved preferences are untouched');
+  assert.equal(s.engine.tempo.followState, 'holding');
+  s.ticks(48);
+  assert.equal(s.engine.tempo.source, 'follow', 'a running MIDI clock does not take back what the operator chose');
+  s.service.action({ type: 'follow' });
+  assert.equal(s.engine.tempo.source, 'midi');
+  assert.deepEqual(s.engine.prefs, s.saved, 'saved preferences are untouched');
+});
+
+test('while the operator has taken over from a running MIDI clock, the status says how to go back', () => {
+  const r = rig();
+  r.engine.tempo.midiStart(r.at() / 1000);
+  r.service.startShow();
+  r.ticks(48);
+  const notice = (n: string) => /MIDI clock running/.test(n) && /Follow/.test(n);
+  assert.ok(!r.service.view().notices.some(notice), 'no notice while MIDI clock leads');
+  r.service.action({ type: 'tap' });
+  r.ticks(12);
+  assert.ok(r.service.view().notices.some(notice), `the notice shows: ${r.service.view().notices.join(' | ')}`);
+  r.service.action({ type: 'follow' });
+  r.ticks(12);
+  assert.ok(!r.service.view().notices.some(notice), 'gone once MIDI clock leads again');
+  // A tap, then the clock falls silent: the show follows the music after 2 s and the notice gives way to the stopped one.
+  r.service.action({ type: 'tap' });
+  r.run(2100);
+  assert.equal(r.engine.tempo.source, 'follow');
+  assert.equal(r.engine.showMidiClock(), 'silent');
+  const notices = r.service.view().notices;
+  assert.ok(!notices.some(notice) && notices.some(n => /MIDI clock stopped/.test(n)), notices.join(' | '));
 });
 
 test('without a MIDI show nothing changes: MIDI clock as a plain source still waits for its ticks', () => {
