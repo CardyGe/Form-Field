@@ -20,6 +20,8 @@ import { MAX_WALL_LAUNCHES, type PerformValues, type WallLaunch } from './wall-p
 
 export interface PerformView {
   running: boolean; clock: ClockSnapshot; launcher: LauncherState; controls: ControlValues; shift: boolean; audio: AudioStatus; midi: 'none' | 'connected' | 'lost';
+  /** In a show whose saved source is MIDI clock: whether it leads, is silent, or Tap took over. Null otherwise. */
+  midiClock: 'leading' | 'silent' | 'operator' | null;
   /** The sources the wall says are ready. */
   armed: string[];
   /** Asked for and not ready yet (the amber dot). */
@@ -302,16 +304,15 @@ export class PerformService {
     const barMs = BEATS_PER_BAR * 60000 / clock.bpm;
     // Looks start one at a time, so a full row can honestly take two bars.
     const stuck = waiting.filter(id => now - (this.requestedAt.get(id) ?? now) >= STUCK_AFTER_BARS * barMs);
-    const notices: string[] = [];
+    const notices: string[] = [], midiClock = this.isRunning ? this.deps.clock.midiClock?.() ?? null : null;
     if (this.isRunning) {
       if (['lost', 'missing', 'failed'].includes(this.audio.state)) notices.push('Audio lost. The show keeps running on the held tempo.');
       if (this.midi === 'lost') notices.push('MIDImix lost. The picture keeps its values until it reconnects.');
-      const midiClock = this.deps.clock.midiClock?.();
-      if (midiClock === 'silent') notices.push('MIDI clock stopped. The show follows the music until it runs again.');
+      if (midiClock === 'silent') notices.push(clock.state === 'manual' ? 'MIDI clock stopped. The show keeps the tapped tempo until it runs again.' : 'MIDI clock stopped. The show follows the music until it runs again.');
       if (midiClock === 'operator') notices.push('MIDI clock running. Press Follow to go back to it.');
       if (!this.deps.wall.isOpen()) notices.push('The projector window is closed. The show carries on and resumes when it opens.');
     }
-    return { running: this.isRunning, clock, launcher: this.launcher, controls: this.controls, shift: this.shift, audio: this.audio, midi: this.midi, armed: this.wallArmed, waiting, stuck, notices, prepareMs: Object.fromEntries(this.prepared) };
+    return { running: this.isRunning, clock, launcher: this.launcher, controls: this.controls, shift: this.shift, audio: this.audio, midi: this.midi, midiClock, armed: this.wallArmed, waiting, stuck, notices, prepareMs: Object.fromEntries(this.prepared) };
   }
 
   // ---- The wall ----

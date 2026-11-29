@@ -279,9 +279,8 @@ export class TempoClock {
   }
   /**
    * A show whose saved source is MIDI clock. MIDI clock leads it only while it is running and ticking: stopped, or silent
-   * for MIDI_SILENT_S, the show follows the music, and it leads again when it runs. Tap, or Follow pressed while MIDI
-   * clock leads, hands the show to the operator; Follow pressed while the operator has it and MIDI clock is running
-   * hands it back, and so does MIDI clock falling silent. `operator`: Tap or Follow chose the source.
+   * for MIDI_SILENT_S, the show follows the music (or keeps a tapped tempo), and it leads again when it runs. Tap hands
+   * the show to the operator; Follow, with MIDI clock running, hands it back. `operator`: Tap chose the source.
    */
   private midiShow: { operator: boolean } | null = null;
   beginMidiShow(): void { this.midiShow = { operator: false }; }
@@ -306,7 +305,7 @@ export class TempoClock {
     if (this.source === 'midi') return 'leading';
     return this.midiRunning(t) ? 'operator' : 'silent';
   }
-  /** During a MIDI clock show, Tap or Follow moves the show off MIDI clock, carrying the beat count on. */
+  /** During a MIDI clock show, Tap moves the show off MIDI clock, carrying the beat count on. */
   private operatorTakes(t: number): void {
     if (!this.midiShow) return;
     this.midiShow.operator = true;
@@ -331,11 +330,10 @@ export class TempoClock {
     this.tap(t);
     if (this.taps.length >= 2) this.follow.hasTempo = true;
   }
-  /** Back to following the music, from the current beat and tempo, or, in a MIDI clock show the operator took over, back to the running MIDI clock. */
+  /** Back to following the music, from the current beat and tempo. In a MIDI clock show with the clock running, back to MIDI clock instead. */
   resumeFollow(t: number): void {
-    // From MIDI clock, the switch itself starts following (HOLDING until onsets lock).
-    if (this.midiShow && this.source === 'midi') { this.operatorTakes(t); return; }
-    if (this.midiShow?.operator && this.midiRunning(t)) { this.midiTakesBack(t); return; }
+    // Already led by MIDI clock, Follow has nothing to do.
+    if (this.midiShow && this.midiRunning(t)) { if (this.source !== 'midi') this.midiTakesBack(t); return; }
     this.operatorTakes(t);
     if (this.source !== 'follow' || this.follow.state !== 'manual') return;
     this.anchor = { t, beats: this.beatsAt(t) };

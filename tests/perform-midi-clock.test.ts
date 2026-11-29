@@ -127,21 +127,46 @@ test('Tap takes over from a running MIDI clock, and Follow hands the show back t
   assert.deepEqual(r.engine.prefs, r.saved, 'saved preferences are untouched');
 });
 
-test('Follow straight from MIDI clock follows the music, and Follow again goes back to MIDI clock', () => {
+test('Follow while MIDI clock leads changes nothing', () => {
   const s = rig();
   s.engine.tempo.midiStart(s.at() / 1000);
   s.service.startShow();
   s.ticks(48);
   const before = s.engine.tempo.snapshot(s.at() / 1000).beats;
   s.service.action({ type: 'follow' });
-  assert.ok(Math.abs(s.engine.tempo.snapshot(s.at() / 1000).beats - before) <= 1 / 24, 'no beat jump leaving MIDI clock');
-  assert.equal(s.engine.tempo.source, 'follow');
-  assert.equal(s.engine.tempo.followState, 'holding');
-  s.ticks(48);
-  assert.equal(s.engine.tempo.source, 'follow', 'a running MIDI clock does not take back what the operator chose');
-  s.service.action({ type: 'follow' });
   assert.equal(s.engine.tempo.source, 'midi');
+  assert.equal(s.engine.showMidiClock(), 'leading');
+  assert.equal(s.engine.tempo.snapshot(s.at() / 1000).beats, before, 'the beat does not move');
   assert.deepEqual(s.engine.prefs, s.saved, 'saved preferences are untouched');
+});
+
+test('Tap, then the clock falls silent and runs again: one Follow goes back to MIDI clock', () => {
+  const r = rig();
+  r.engine.tempo.midiStart(r.at() / 1000);
+  r.service.startShow();
+  r.ticks(48);
+  r.service.action({ type: 'tap' });
+  r.run(2500);
+  assert.equal(r.engine.showMidiClock(), 'silent');
+  r.ticks(48);
+  assert.equal(r.engine.showMidiClock(), 'operator', 'the tap still holds while the clock runs again');
+  const before = r.engine.tempo.snapshot(r.at() / 1000).beats;
+  r.service.action({ type: 'follow' });
+  assert.equal(r.engine.tempo.source, 'midi', 'one press is enough');
+  assert.ok(Math.abs(r.engine.tempo.snapshot(r.at() / 1000).beats - before) <= 1 / 24, 'no beat jump');
+  assert.deepEqual(r.engine.prefs, r.saved, 'saved preferences are untouched');
+});
+
+test('Follow with no MIDI clock running follows the music', () => {
+  const r = rig();
+  r.service.startShow();
+  r.run(100);
+  r.service.action({ type: 'tap' });
+  assert.equal(r.engine.tempo.followState, 'manual');
+  r.service.action({ type: 'follow' });
+  assert.equal(r.engine.tempo.source, 'follow');
+  assert.equal(r.engine.tempo.followState, 'holding');
+  assert.deepEqual(r.engine.prefs, r.saved, 'saved preferences are untouched');
 });
 
 test('while the operator has taken over from a running MIDI clock, the status says how to go back', () => {
@@ -157,13 +182,18 @@ test('while the operator has taken over from a running MIDI clock, the status sa
   r.service.action({ type: 'follow' });
   r.ticks(12);
   assert.ok(!r.service.view().notices.some(notice), 'gone once MIDI clock leads again');
-  // A tap, then the clock falls silent: the show follows the music after 2 s and the notice gives way to the stopped one.
+  // A tap, then the clock falls silent: the show keeps the tapped tempo, and the stopped notice says so.
   r.service.action({ type: 'tap' });
   r.run(2100);
   assert.equal(r.engine.tempo.source, 'follow');
   assert.equal(r.engine.showMidiClock(), 'silent');
-  const notices = r.service.view().notices;
-  assert.ok(!notices.some(notice) && notices.some(n => /MIDI clock stopped/.test(n)), notices.join(' | '));
+  let notices = r.service.view().notices;
+  assert.ok(!notices.some(notice) && notices.some(n => /MIDI clock stopped/.test(n) && /tapped tempo/.test(n) && !/follows the music/.test(n)), notices.join(' | '));
+  assert.equal(r.service.view().midiClock, 'silent');
+  // Follow with the clock still silent: now it really follows the music, and the notice says that.
+  r.service.action({ type: 'follow' });
+  notices = r.service.view().notices;
+  assert.ok(notices.some(n => /MIDI clock stopped/.test(n) && /follows the music/.test(n)), notices.join(' | '));
 });
 
 test('without a MIDI show nothing changes: MIDI clock as a plain source still waits for its ticks', () => {

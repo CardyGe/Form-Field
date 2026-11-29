@@ -230,7 +230,9 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
   const canStart = map.loaded && set.scenes.some(s => s.cells.some(c => c !== null));
   const line = nextLine(view, set, canStart);
   const shownLooks = useMemo(() => { const q = query.trim().toLowerCase(); return LOOKS.filter(l => !q || `${l.name} ${l.group}`.toLowerCase().includes(q)); }, [query]);
-  const stateWord = view.clock.state.toUpperCase();
+  // A MIDI clock that leads the show reads as MANUAL to the follow clock: say MIDI, and Follow has nothing to offer.
+  const midiLeads = view.midiClock === 'leading';
+  const stateWord = midiLeads ? 'MIDI' : view.clock.state.toUpperCase();
   const beatInBar = view.running ? ((Math.floor(beatAt(view.clock, performance.timeOrigin + performance.now()) - view.clock.barOffset) % BEATS_PER_BAR) + BEATS_PER_BAR) % BEATS_PER_BAR : -1;
   const midiWord = view.midi === 'connected' ? 'on' : view.midi === 'lost' ? 'lost' : 'on screen';
   const fps = map.wallState?.fps;
@@ -254,7 +256,7 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
       <div className="pf-tempo">
         <strong>{view.running ? view.clock.bpm.toFixed(1) : '---'}</strong><span>BPM</span>
         <span className="pf-beats" aria-hidden>{[0, 1, 2, 3].map(i => <i key={i} className={i === beatInBar ? 'on' : ''} />)}</span>
-        <span className={`pf-lock ${view.clock.state}`} title="The clock's best guess. If launches land wrong, press Tap in time, then Follow.">{view.running ? stateWord : 'STOPPED'}</span>
+        <span className={`pf-lock ${midiLeads ? 'locked' : view.clock.state}`} title="The clock's best guess. If launches land wrong, press Tap in time, then Follow.">{view.running ? stateWord : 'STOPPED'}</span>
       </div>
       {/* Not a native select: one would keep the keyboard after closing, and the controller keys would silently stop. */}
       <div className="pf-launch">Launch<button type="button" aria-label="Launch timing" aria-haspopup="menu" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setLaunchMenu({ x: r.left, y: r.bottom + 4 }); }}>{QUANTIZE.find(q => q.value === set.launchQuantize)?.label} ▾</button></div>
@@ -265,7 +267,7 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
       </div>}
       <div className="pf-clock-keys">
         <button type="button" className="pf-key" disabled={!view.running} title="Space" onClick={() => service.action({ type: 'tap' })}>Tap</button>
-        <button type="button" className={`pf-key ${view.running && view.clock.state === 'manual' ? 'attention' : ''}`} disabled={!view.running} title="F · go back to following the music" onClick={() => service.action({ type: 'follow' })}>Follow</button>
+        <button type="button" className={`pf-key ${view.running && view.clock.state === 'manual' && !midiLeads ? 'attention' : ''}`} disabled={!view.running} title={midiLeads ? 'F' : view.midiClock === 'operator' ? 'F · go back to MIDI clock' : 'F · go back to following the music'} onClick={() => service.action({ type: 'follow' })}>Follow</button>
         <button type="button" className="pf-key one" disabled={!view.running} title="Press exactly on the real downbeat · Solo + Bank ◀" onClick={() => service.action({ type: 'downbeat' })}>This is the 1</button>
       </div>
       <div className="pf-show-keys">

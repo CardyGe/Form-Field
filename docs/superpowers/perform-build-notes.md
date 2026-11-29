@@ -27,7 +27,7 @@ Each line gives the decision, then what it costs if it was wrong.
 4. A hard cut into a new phase at the same tempo stays HOLDING until Tap. Cost: one tap in a rare case.
 5. A wrong LOCKED is treated as worse than HOLDING. Phase locks only with a clear margin, never above 175 BPM, and LOCKED must keep earning itself. Cost: slower lock on ambiguous music.
 6. Any new tempo needs 32 beats of agreement before the running grid changes, and leaving LOCKED never moves the beat. Cost: about 15–20 s to follow a real tempo change unless tapped.
-7. Tap and Follow always work during a show. A silent MIDI clock hands over to following the music after 2 s. With MIDI clock running, Follow toggles: from MIDI clock it follows the music, and once the operator has taken over it goes back to MIDI clock. Cost: Follow means two things in a MIDI clock show.
+7. Tap and Follow always work during a show. A silent MIDI clock hands over to following the music after 2 s. In a MIDI clock show with the clock running, Follow means back to MIDI clock: one press after a Tap returns to it, and while it leads Follow does nothing. With the clock stopped, Follow follows the music. Cost: in a MIDI clock show the operator cannot choose to follow the music while the clock runs.
 
 **Launching and the wall**
 8. A clip's blend bars snap to the allowed values (fade ½–8, dissolve 8/16/32) at launch. Follow rule keywords are read before scene names.
