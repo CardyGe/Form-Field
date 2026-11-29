@@ -374,10 +374,12 @@ export class StudioRenderer {
    * start of one, like the JPEG targets, and go when no visible layer sorts.
    */
   private sortTargets: { colour: THREE.WebGLRenderTarget; keys: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]; output: THREE.WebGLRenderTarget } | null = null;
-  /** How many times the sort buffer targets were reallocated, for the checks. */
+  /** How many times the sort buffer targets were reallocated (all three at once counts once), for the checks. */
   sortReallocations = 0;
   /** The largest buffer this frame asked for. */
   private sortNeed: [number, number] = [0, 0];
+  /** The largest buffer this frame's shapes could grow to (see sortSource). */
+  private sortHold: [number, number] = [0, 0];
   /** Geometry every sort pass shares (see sort.ts). */
   private readonly sortGeometry: Uniforms = { uSize: { value: new THREE.Vector2(1, 1) }, uDir: { value: new THREE.Vector2(1, 0) }, uSpan: { value: new THREE.Vector2(1, 1) }, uStep: { value: new THREE.Vector2(1, 1) }, uSamples: { value: 1 }, uRange: { value: null },
     uCentre: { value: new THREE.Vector2() }, uTurn: { value: 0 }, uBy: { value: 0 }, uLow: { value: 0 }, uHigh: { value: 1 }, uInvert: { value: 0 } };
@@ -1540,23 +1542,31 @@ export class StudioRenderer {
     const polar = shape ? sortPolar(width, height, shape, number(layer, 'sortCentreX', 0), number(layer, 'sortCentreY', 0), most) : null;
     const across = polar ? null : sortAcross(width, height, number(layer, 'sortAngle', 90) + turn * 180 / Math.PI, most);
     const g = polar ?? across!, w = g.samples, h = g.lines;
-    // Turning Across lines change their span and count every frame, so a turning or modulated angle holds buffers for
-    // any angle (the span and the lines across never pass the diagonal), and they are never resized over the loop.
+    // The shape's largest buffer at this frame size: Across at any angle (the span and the lines across never pass the
+    // diagonal), Rays and Rings from a corner (the largest radius). Turning Across (Spin or a modulated angle) holds it
+    // from the start; otherwise any growth past the first allocation jumps straight to it, so a live Angle or Centre
+    // drag reallocates at most once.
     const diagonal = Math.min(most, Math.ceil(Math.hypot(width, height) - 1e-6)), turning = !polar && (spin !== 0 || !!original.modulations.sortAngle);
-    const [holdW, holdH] = turning ? [Math.min(4096, 2 ** Math.floor(Math.log2(most)), diagonal), diagonal] : [w, h];
+    const corner = polar && sortPolar(width, height, shape, .5, .5, most);
+    const [holdW, holdH] = corner ? [corner.samples, corner.lines] : [Math.min(4096, 2 ** Math.floor(Math.log2(most)), diagonal), diagonal];
+    const [needW, needH] = turning ? [holdW, holdH] : [w, h];
     const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    const fresh = !this.sortTargets;
     if (!this.sortTargets) {
       const colour = target();
       colour.texture.minFilter = colour.texture.magFilter = THREE.NearestFilter;
       this.sortTargets = { colour, keys: [buffer(), buffer()], output: target() };
     }
     const { colour, keys, output } = this.sortTargets;
-    // Grow to fit at once and note the need; shrinking waits for the next frame (see shrinkSort).
-    for (const rt of [colour, ...keys]) {
-      if (rt.width < holdW || rt.height < holdH) { rt.setSize(Math.max(rt.width, holdW), Math.max(rt.height, holdH)); this.sortReallocations++; }
-      rt.viewport.set(0, 0, w, h);
+    // Grow at once and note the need; shrinking waits for the next frame (see shrinkSort).
+    if (colour.width < needW || colour.height < needH) {
+      const [toW, toH] = fresh ? [needW, needH] : [Math.max(needW, holdW), Math.max(needH, holdH)];
+      for (const rt of [colour, ...keys]) rt.setSize(Math.max(rt.width, toW), Math.max(rt.height, toH));
+      this.sortReallocations++;
     }
-    this.sortNeed = [Math.max(this.sortNeed[0], holdW), Math.max(this.sortNeed[1], holdH)];
+    for (const rt of [colour, ...keys]) rt.viewport.set(0, 0, w, h);
+    this.sortNeed = [Math.max(this.sortNeed[0], needW), Math.max(this.sortNeed[1], needH)];
+    this.sortHold = [Math.max(this.sortHold[0], holdW), Math.max(this.sortHold[1], holdH)];
     if (output.width !== width || output.height !== height) output.setSize(width, height);
     setWrap(output, this.tiling);
     const geo = this.sortGeometry;
@@ -1564,9 +1574,10 @@ export class StudioRenderer {
     if (polar) { (geo.uCentre.value as THREE.Vector2).fromArray(polar.centre); (geo.uSpan.value as THREE.Vector2).set(polar.radius, polar.lines); }
     else { (geo.uDir.value as THREE.Vector2).fromArray(across!.dir); (geo.uSpan.value as THREE.Vector2).set(across!.span, across!.across); }
     (geo.uStep.value as THREE.Vector2).set(g.spacing, g.lineSpacing); geo.uSamples.value = w;
-    if (!this.sortRanges || this.sortRanges.image.height < holdH) {
+    if (!this.sortRanges || this.sortRanges.image.height < h) {
       this.sortRanges?.dispose();
-      this.sortRanges = new THREE.DataTexture(new Float32Array(2 * holdH), 1, holdH, THREE.RGFormat, THREE.FloatType);
+      const rows = Math.max(h, holdH);
+      this.sortRanges = new THREE.DataTexture(new Float32Array(2 * rows), 1, rows, THREE.RGFormat, THREE.FloatType);
     }
     const ranges = this.sortRanges.image.data as Float32Array;
     if (polar) sortPolarRanges(width, height, polar, turn, ranges); else sortLineRanges(width, height, across!, ranges);
@@ -1577,7 +1588,9 @@ export class StudioRenderer {
     const run = runs.uniforms, within = (key: string, fallback: number) => Math.min(1, Math.max(0, number(layer, key, fallback)));
     run.uColour.value = colour.texture; geo.uBy.value = Math.min(2, Math.max(0, Math.round(number(layer, 'sortBy', 0))));
     // Not clamped after the swing: a range swung past 0 or 1 still holds what lies inside it.
-    [geo.uLow.value, geo.uHigh.value] = swingRange(number(layer, 'sortLow', .05), number(layer, 'sortHigh', 1), number(layer, 'sortSwingDepth', .15), Math.round(number(layer, 'sortSwing', 0)), phase);
+    // A reversed pair still sorts the range between them.
+    const low = number(layer, 'sortLow', .25), high = number(layer, 'sortHigh', .8);
+    [geo.uLow.value, geo.uHigh.value] = swingRange(Math.min(low, high), Math.max(low, high), number(layer, 'sortSwingDepth', .15), Math.round(number(layer, 'sortSwing', 0)), phase);
     geo.uInvert.value = Math.round(number(layer, 'sortInvert', 0)); run.uReverse.value = Math.round(number(layer, 'sortReverse', 0));
     const runLength = Math.min(2048, Math.max(2, number(layer, 'sortLength', 400)));
     run.uMaxRun.value = sortMaxRun(runLength, height, g.spacing); run.uRunPixels.value = runLength * height / 1080;
@@ -1604,11 +1617,13 @@ export class StudioRenderer {
 
   /** At the start of a frame: sort buffers more than twice what the last frame needed shrink to that need. */
   private shrinkSort(): void {
-    const [w, h] = this.sortNeed;
-    if (this.sortTargets && w > 0 && h > 0) for (const rt of [this.sortTargets.colour, ...this.sortTargets.keys]) {
-      if (w * h < rt.width * rt.height / 2) { rt.setSize(w, h); this.sortReallocations++; }
+    const [w, h] = this.sortNeed, [holdW, holdH] = this.sortHold, t = this.sortTargets;
+    // Judged against the largest the frame's shapes could grow to, so a buffer grown to it for a drag is kept.
+    if (t && w > 0 && h > 0 && holdW * holdH < t.colour.width * t.colour.height / 2) {
+      for (const rt of [t.colour, ...t.keys]) rt.setSize(w, h);
+      this.sortReallocations++;
     }
-    this.sortNeed = [0, 0];
+    this.sortNeed = [0, 0]; this.sortHold = [0, 0];
   }
 
   private releaseSort(): void {

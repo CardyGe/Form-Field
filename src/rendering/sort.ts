@@ -251,11 +251,12 @@ ivec2 bufferAt(vec2 point) {
 bool inFrame(vec2 point) { return all(greaterThanEqual(point, vec2(0.))) && all(lessThan(point, uSize)); }
 uniform int uBy;
 uniform float uLow, uHigh, uInvert;
-// Brightness, Hue or Saturation of the unpremultiplied colour, in 4096 steps.
+// Brightness, Hue or Saturation of the unpremultiplied colour, in 4096 steps. Brightness is linear Y encoded as the
+// display would, so the range reads as people see it (as Characters' tone does).
 int level(vec4 c) {
   vec3 u = c.rgb / c.a;
   float hi = max(u.r, max(u.g, u.b)), lo = min(u.r, min(u.g, u.b)), d = hi - lo, v;
-  if (uBy == 0) v = dot(u, vec3(.2126, .7152, .0722));
+  if (uBy == 0) { float y = clamp(dot(u, vec3(.2126, .7152, .0722)), 0., 1.); v = y <= .0031308 ? 12.92 * y : 1.055 * pow(y, 1. / 2.4) - .055; }
   else if (uBy == 2) v = hi > 0. ? d / hi : 0.;
   else if (d <= 0.) v = 0.;
   else v = fract((hi == u.r ? (u.g - u.b) / d : hi == u.g ? 2. + (u.b - u.r) / d : 4. + (u.r - u.g) / d) / 6. + 1.);

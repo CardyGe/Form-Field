@@ -2,7 +2,71 @@
 
 Proof for Pixel sort on branch `pixel-sort`, against the baseline at `bd6bb1d` (local main, which already has Tiles, Signal and Warp). Run on 2026-11-29 on one Apple Silicon Mac, while other sessions kept the machine busy (1-minute load average 1.7 to 8). The render checks live in `scripts/verify-sort.mjs`.
 
+## Final review fixes
+
+After the whole-branch review (Rulings 3, 10, 11 and 12, and M2), on 2026-11-29 from about 20:15. These results replace the earlier ones where they differ; the earlier sections below are kept as the record and marked where they no longer hold.
+
+| Fix | Change | Shown failing first | Now |
+| --- | --- | --- | --- |
+| Brightness as people see it (Ruling 10) | `level()` clamps linear Y to 0..1 and encodes it to sRGB, as Characters' tone does. Low and High are back at .25 and .8. Every JS brightness oracle in `verify-sort.mjs` uses the same encode (`window.sq.luma`) | Not a new check: the existing oracles (sort-cpu, sort-angle, sort-range, sort-rays, sort-rings, sort-centre) were switched to the encode with the shader, and all pass | see sheet below |
+| Live drags (Ruling 11) | Any growth of the sort buffers past the first allocation jumps straight to the shape's largest size at that frame size: Across's diagonal hold, or for Rays and Rings the geometry from a corner centre (largest radius). Shrinking is judged against that largest size and goes to what the frame used, so a drag cannot ping-pong. A reallocation now counts once for all three buffers | new `sort-drag-buffers` on the old code: 60 counted reallocations each for Angle 90→45, Rays and Rings centre → corner over 20 frames (20 events of 3 buffers) | 1 each (limit 1) |
+| Low above High (Ruling 12) | `sortSource` sorts between min and max of the pair | new `sort-reversed-range` on the old code: 74058 pixels differ from Low .25 High .8, 0% moved | 0 differ, 40.5% moved |
+| Gate validity (Ruling 3 amended) | 10 s of continuous rendering first; an attempt counts only when its warm plain frame is within 20% of a quiet reference (see "The gate" below) | n/a | INCONCLUSIVE on every attempt (plain 3.2 to 3.9 ms against 0.67) |
+| Two sorted layers (M2) | new `sort-shared-pixels`: Across 45 by Brightness on the left half and Rings by Hue reversed on the right, with a gap; each half of the frame matches that layer alone byte for byte | n/a (new property check) | 0 pixels differ either side; 58.9% and 39.5% sorted away from plain |
+
+**Sheet at the restored defaults** (`--only=sheet` and the full run, same numbers). Brightness sorts visibly on every layer by the number: Fractal 6.3/255, Liquid 5.7 (Across, Rays, Rings 5.2 to 6.3), over the rule 2 Pass line of 4. By eye on the sheets the Fractal and Liquid change is real but subtle: highlights and edges streak, the dark ground and the large red bubbles stay put. The sheet **fails** on four pairs at 1/255 or less:
+
+| Pair | Change from plain | Why |
+| --- | --- | --- |
+| Sort by Saturation on Fractal | 0.31 | Saturation reads 1 for a colour with a channel at 0; High .8 leaves those out |
+| Sort by Hue on Liquid | 0.00 | Liquid's reds and oranges sit under Low .25 in hue |
+| Sort by Saturation on Liquid | 0.00 | as Fractal |
+| Invert on Image | 0.69 | the smooth picture's brightness lies almost all inside .25 to .8 |
+
+The encode applies to Brightness only (Ruling 10), so Hue and Saturation are back to their pre-retune behaviour; these three pairs failed the first full run for the same reason. No row was given its own window and no default was changed to pass them: that needs a decision.
+
+**Invert at the defaults is not clearly visible.** The sheet now judges Invert at the defaults (the .25 to .8 window special case is gone). Change from plain: Surface 2.30/255, Fractal 7.29, Liquid 1.93, Image 0.69. On Fractal it shows; on Surface and Liquid it is Weak and hard to see by eye (it sorts the black ground and the brightest yellow, which barely change when sorted among themselves); on Image it fails.
+
+**Final runs.** `npx tsc --noEmit` clean. `npm test`: 1619 unit and 106 Electron tests pass. Full `verify-sort.mjs --baseline`: 29 passed, 2 failed, 1 inconclusive. The failures were `sheet` (above) and `sort-shared`, which counted 1 reallocation: an earlier check had left larger buffers, so its second frame shrank them once. The check now starts from released buffers and passed (`--only=sort-polar-scale,sort-engage,sort-float,sort-shared`, the checks that run before it). `sort-gate` inconclusive (see The gate). `npm run test:workspace`: 14 passed, first run. `npm run test:map`: failed on the first run (1 FAIL, "a show with no Meridian (Oil and Liquid) comes back from lost graphics contexts"), failed on the second (8 FAIL starting with "a new rectangle shows its grid pattern…": the centre read rgb(0,0,0), then "a crossing outline is refused" timed out, with the machine at load 6.7), and passed on the third (70 ok). `verify-signal-path --only=neutral,all-presets`: 2 passed, 198 of 198 presets byte-identical.
+
+**sort-seek's seam** is .39 now (plain source .04): it was .15 before the retune and .71 after it.
+
+**Thumbnail.** The recipe sets Low .05 and High .95 itself, so the encode changes which pixels sort. `sort.jpg` was regenerated alone (`--only=sort`; the other 24 thumbnails byte-identical by md5) and opened: it still reads as tall vertical drips inside the bands, a little more of each band streaked than before.
+
+## Memory, first turning-on and the party set rule
+
+**Memory is per renderer.** Every renderer holds its own sort buffers: each Map output slot, the export and each look preview. Within one renderer all sorted layers share one set, sized for the largest. Per renderer, with the frame-sized output:
+
+| Case | 1080 | 4K |
+| --- | --- | --- |
+| Across at 90 (default), measured | 63 MiB | 253 MiB |
+| Across at 45, measured | 119 MiB | 461 MiB |
+| Rays or Rings, centred, measured | 67 MiB | 167 MiB |
+| Turning Across (Spin or modulated angle), or after any Angle drag that grew the buffers, measured | 127 MiB | 476 MiB |
+| Rays after a Centre drag that grew the buffers, computed | about 119 MiB | about 255 MiB |
+| Rings after a Centre drag that grew the buffers, computed | about 119 MiB | about 270 MiB |
+
+So three Map slots at 1080 with a turning Across layer each hold about 381 MiB between them.
+
+**First turning-on costs 31 to 61 ms once** (31.5, 52.5 and, in the final run on a busy machine, 60.9 ms on a fresh renderer at 1080), mostly allocating buffers. That is two to four dropped frames at 60 fps. Add sort before the drop, not on it: turn it on at a low amount a bar or two early, then bring the amount up.
+
+**Party set rule**, until it has been timed on the party machine:
+
+- One sorted layer at a time.
+- No Across at 45 degrees and no turning Across (Spin or a modulated Angle) on top of it.
+- No Rays or Rings while a second layer is sorted.
+
+## Timing on the party machine
+
+1. Quit everything else that draws: other Form & Field windows, browsers, video players.
+2. Find the machine's quiet plain frame: `node scripts/verify-sort.mjs --only=sort-gate --quiet-plain=1000`. Every attempt comes out inconclusive on purpose and prints its warm plain time. Take the lowest of the three.
+3. Run `node scripts/verify-sort.mjs --only=sort-gate --quiet-plain=<that number>`. The gate warms up for 10 s, then times 1080 at the defaults.
+4. It must say PASS with "defaults add" at or under 12 ms. INCONCLUSIVE means the plain frame moved more than 20%: something else was drawing. Close it and run step 3 again.
+
 ## Check results
+
+The tables below are from before the final review fixes, except where the section above says otherwise.
+
 
 Every result is listed, reruns included. "Final code" is the committed code. The mutation run below was made on top of it and undone.
 
@@ -54,9 +118,30 @@ Two full runs, one each side of the retune (the range does not change the work: 
 | Rays | +3.72 / +11.85 | +5.14 / +16.39 | +9.38 / +22.75 | 67 MiB | 167 MiB |
 | Rings | +4.06 / +13.78 | +5.26 / +16.87 | +8.97 / +21.99 | 67 MiB | 167 MiB |
 
+Final review run (load 3.17 at the start, beside another checkout's Electron), added time per frame: 1280x720 plain 5.98 ms, Across 90 +8.66, Across 45 +11.66, Rays +10.99, Rings +14.47; 1920x1080 plain 11.25, +14.57, +19.75, +15.78, +16.63; 3840x2160 plain 33.35, +44.42, +49.67, +23.41, +22.42. Memory unchanged (63, 119, 67, 67 MiB at 1080; 253, 461, 167, 167 at 4K): a layer that is not dragged still allocates only what it uses.
+
 Load average at the start: 3.31 (first figures) and 2.25 (second). Memory is the sort buffers (colour, two key targets and the output, 8 bytes a texel) one sorted layer holds at that size. Turning Across (Spin or a modulated angle) holds buffers for any angle: 4096 x 4406 at 4K, 476 MiB with the output; 2203 x 2203 at 1080, 127 MiB (both measured). Every sorted layer shares one set of buffers, sized for the largest.
 
-The gate (`sort-gate`, 1920x1080, the smooth Image layer, defaults may add at most 12 ms) never ran with the 1-minute load average under 2 except once, where it **failed at 14.15 ms** (load 1.73, before the retune). Every other attempt was inconclusive by the gate's own rule and was timed anyway:
+### The gate
+
+**The rule now (Ruling 3 amended).** The 1-minute CPU load average cannot see another app's GPU work, so it no longer decides. Each attempt renders plain and sorted frames back to back for 10 s, so the GPU is at speed, then times 7 interleaved rounds as before. The attempt counts only when its warm plain frame (lower quartile) is within 20% of the quiet reference; otherwise it waits a minute and retries, and after three attempts the gate is INCONCLUSIVE. The limit stays 12 ms at 1080 defaults.
+
+**The reference: 0.67 ms** (`QUIET_PLAIN_MS`, or `--quiet-plain=<ms>`). It is the fastest plain frame this gate has measured on this machine: 0.67 ms at 19:51 and 19:57, 0.81 at 20:03. Every other run, before and after, gave 2.4 to 3.9 ms, beside another checkout's Electron GPU helper. That other Electron (the main checkout's, PIDs 45766 and 87900, not started by this work and not stopped) was running for every run listed here, so no truly quiet reference exists yet. A separate calibration run with the reference set out of reach (`--quiet-plain=1000`) gave warm plain 3.90, 3.80 and 3.41 ms (cold 4.13, 4.03, 3.48), so warming up did not reproduce the fast cluster: it was not a GPU clock ramp.
+
+Every attempt under the new rule:
+
+| Run | Plain warm (cold) | Defaults add | Angle 45 adds | Load | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| calibration 1 (~20:43) | 3.90 (4.13) | 22.53 | 28.62 | 1.96 | not gated (calibration) |
+| calibration 2 | 3.80 (4.03) | 22.74 | 28.70 | 1.75 | not gated (calibration) |
+| calibration 3 | 3.41 (3.48) | 18.21 | 24.00 | 1.75 | not gated (calibration) |
+| full run, attempt 1 (~20:50) | 3.18 (3.72) | 15.84 | 21.50 | 2.30 | inconclusive |
+| full run, attempt 2 | 3.16 (3.40) | 17.73 | 22.36 | 1.83 | inconclusive |
+| full run, attempt 3 | 3.40 (3.52) | 19.08 | 24.62 | 3.12 | inconclusive |
+
+**The gate is INCONCLUSIVE, not passed.** Beside the other Electron the defaults add 16 to 23 ms at 1080, over 12 ms; in the one fast cluster they added about 4 ms. The sRGB encode adds a `pow` per value read, which may cost a little; it was not timed apart from the other GPU work.
+
+**Earlier gate runs**, under the old CPU load rule. The gate (`sort-gate`, 1920x1080, the smooth Image layer, defaults may add at most 12 ms) never ran with the 1-minute load average under 2 except once, where it **failed at 14.15 ms** (load 1.73, before the retune). Every other attempt was inconclusive by the gate's own rule and was timed anyway:
 
 | When | Load averages of the 3 attempts | Defaults add | Angle 45 adds | Plain |
 | --- | --- | --- | --- | --- |
@@ -77,6 +162,9 @@ Exports are not affected beyond taking longer: every frame sorts from scratch, s
 
 ## Retunes
 
+**Reverted in the final review.** The .05 to 1 range below was undone: Low is .25 and High .8 again, and Brightness is now read encoded as the display shows it (Ruling 10), so Fractal's purples (linear about .1, encoded about .35) and saturated reds (linear .21, encoded about .5) fall inside .25 to .8. The table and reasons below are the record of the earlier retune.
+
+
 | Control | Old default | New default | Why |
 | --- | --- | --- | --- |
 | Pixel sort Low (`sortLow`) | .25 | .05 | Values are read in linear light. A saturated red's brightness is about .21 and Fractal's purples about .1, so under Low .25 the defaults sorted 2.1% of Fractal's lit pixels and 6.3% of Liquid's: their sheets matched plain (0.10 to 0.36/255). Low .05 is about a quarter grey on screen, so the dark ground still ends each run. |
@@ -93,9 +181,9 @@ Share of lit pixels inside the range, three phases at 480x270, read from the fin
 | Saturation .25 to .8 (old) | 3.6% | 0.5% | 0% | 36.5% |
 | Saturation .05 to 1 (new) | 100% | 100% | 100% | 99.8% |
 
-After it, the full `verify-sort.mjs`, `npm test` and the workspace and Map runs above all ran on the final code. `sort-seek`'s report-only seam rose from .15 to .71 (plain source .04): with more pixels sorted, the tiny change of the moving source between the end and the start of the loop is magnified more. 0 and TAU still give the same bytes.
+After it, the full `verify-sort.mjs`, `npm test` and the workspace and Map runs above all ran on the final code. `sort-seek`'s report-only seam rose from .15 to .71 (plain source .04; .39 after the final review): with more pixels sorted, the tiny change of the moving source between the end and the start of the loop is magnified more. 0 and TAU still give the same bytes.
 
-**Invert range on the sheet.** Outside the new default range lies only the near-black, so Invert at the defaults changes Surface by .63/255 and Image by .32/255. That is a true reading, not a fault: inverting a range that covers almost everything sorts almost nothing. The sheet shows Invert on a .25 to .8 window, where it sorts what lies outside the window. This is a sheet choice, not a default.
+**Invert range on the sheet.** Superseded: the sheet judges Invert at the defaults again (see Final review fixes).
 
 **Thumbnail.** The old card's source was turned 1.2 rad, so its band edges leaned about 20 degrees and the streaks looked tilted. The recipe now turns it a quarter (1.5708 rad), so the bands and the streaks both run straight down, with Max run 2048 so runs reach the card's full height with no restart line (at Max run 900 a break showed two thirds of the way down). Against the same recipe unsorted, the sorted card shows jagged vertical drips and mixed colour inside the bands where the plain card has smooth bands. Turning it 1.4 rad showed the streaks crossing band edges more clearly but brought back a 10 degree lean, so it was not kept. Only `src/ui/assets/finish/sort.jpg` was rewritten (`--only=sort`; the other 24 thumbnails are byte-identical by md5).
 
@@ -111,40 +199,42 @@ Judged on rules 2 (reads on a wall), 3 (changes over the loop) and 6 (clean at p
 - **Rule 3**, from `sheet-metrics.json`: the choice's change between the three phases against plain's. Pass: at least 75% of plain's. Weak: 40% to 75%. Fail: under 40%.
 - **Rule 6**, by eye on the 1:1 crops of a 1080 frame. Pass: streaks hold together over 4 px or more, with no hard seam. Weak: a hard seam, or 1 to 3 px stripes or speckle over less than a third of the crop. Fail: either over more than a third of the crop.
 
-| Choice | Surface | Fractal | Liquid | Image | Rule 3 (moving layers) | Rule 6 |
+Rule 2 and rule 3 below are from the final review's sheet at the restored defaults (.25 to .8, Brightness encoded). Rule 6 was not judged again on the new crops; that column is carried from the earlier review.
+
+| Choice | Surface | Fractal | Liquid | Image | Rule 3 (moving layers) | Rule 6 (earlier) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Across (default) | Pass, 35.5 | Pass, 6.6 | Pass, 6.6 | Pass, 16.4 | Pass, 96 to 99% | Pass |
-| Rays | Pass, 19.9 | Pass, 6.0 | Pass, 6.7 | Pass, 16.4 | Pass, 98 to 100% | Weak: 1 px spokes near the centre |
-| Rings | Pass, 32.7 | Pass, 5.8 | Pass, 6.0 | Pass, 14.0 | Pass, 97 to 99% | Weak: a hard seam from the centre to the right, where each ring starts |
-| Sort by Brightness (default) | Pass, 35.5 | Pass, 6.6 | Pass, 6.6 | Pass, 16.4 | Pass | Pass |
-| Sort by Hue | Pass, 27.4 | Pass, 27.4 | Pass, 10.6 | Pass, 13.0 | Pass, 87 to 99% | Weak: speckle where hues are close |
-| Sort by Saturation | Pass, 43.6 | Pass, 26.4 | Pass, 31.4 | Pass, 9.7 | Pass, 79 to 96% | Weak: speckle on Liquid and Image |
-| Reverse | Pass, 32.5 | Pass, 6.9 | Pass, 6.7 | Pass, 9.5 | Pass | Pass |
-| Invert (.25 to .8) | Pass, 6.1 | Pass, 20.2 | Pass, 29.2 | Pass, 9.5 | Pass, 80 to 100% | Pass |
-| Max run 40 | Pass, 9.7 | Pass, 5.6 | Pass, 4.0 | **Weak, 1.9** | Pass | Pass |
-| Max run 400 (default) | Pass, 35.5 | Pass, 6.6 | Pass, 6.6 | Pass, 16.4 | Pass | Pass |
-| Max run 2048 | Pass, 35.7 | Pass, 6.6 | Pass, 6.6 | Pass, 51.5 | Pass | Weak on Image: fine horizontal colour lines where whole columns sort alike |
+| Across (default) | Pass, 15.1 | Pass, 6.3 | Pass, 5.7 | Pass, 15.7 | Pass, 98 to 99% | Pass |
+| Rays | Pass, 8.2 | Pass, 5.8 | Pass, 5.7 | Pass, 16.0 | Pass, 98 to 100% | Weak: 1 px spokes near the centre |
+| Rings | Pass, 10.2 | Pass, 5.5 | Pass, 5.2 | Pass, 13.5 | Pass, 99% | Weak: a hard seam from the centre to the right, where each ring starts |
+| Sort by Brightness (default) | Pass, 15.1 | Pass, 6.3 | Pass, 5.7 | Pass, 15.7 | Pass | Pass |
+| Sort by Hue | Weak, 2.0 | Pass, 16.3 | **Fail, 0.00** | Pass, 8.5 | Pass, 93 to 100% | Weak: speckle where hues are close |
+| Sort by Saturation | Weak, 1.3 | **Fail, 0.31** | **Fail, 0.00** | Pass, 4.3 | Pass, 100% | Weak: speckle on Liquid and Image |
+| Reverse | Pass, 6.0 | Pass, 6.6 | Pass, 5.8 | Pass, 7.7 | Pass | Pass |
+| Invert (default range) | Weak, 2.3 | Pass, 7.3 | Weak, 1.9 | **Fail, 0.69** | Pass, 99 to 100% | not judged at the defaults |
+| Max run 40 | Pass, 6.3 | Pass, 5.4 | Weak, 3.7 | Weak, 1.8 | Pass | Pass |
+| Max run 400 (default) | Pass, 15.1 | Pass, 6.3 | Pass, 5.7 | Pass, 15.7 | Pass | Pass |
+| Max run 2048 | Pass, 15.1 | Pass, 6.3 | Pass, 5.7 | Pass, 40.4 | Pass | Weak on Image: fine horizontal colour lines where whole columns sort alike |
 
-Change is in /255. Brightness was 99.9% to 102.9% of plain everywhere.
+Change is in /255. Brightness was 100% of plain or more everywhere.
 
-- **Fractal reads weakest of the moving layers.** Most of the preset is dark purple under Low .05 in linear light. The sort shows on the bright filaments and edges (6/255) but much of the frame stays plain by eye. Lower Low brightens the effect (Low .02 takes 77% of Fractal's lit pixels) at the cost of sorting the dark ground on every other layer, so .05 was kept.
-- **Max run 40 on the Image still is Weak** by the number (1.9/255), but its 1:1 crop shows clear 40-pixel stepped bands. Short runs on a smooth picture change little once averaged into a 120x68 thumbnail.
+- **Fractal and Liquid** pass by the number at the defaults (5.2 to 6.6/255) but read subtle by eye: edges and highlights streak, the large fills stay put.
+- **Four Fails**: Hue and Saturation on Liquid, Saturation on Fractal, Invert on Image (see Final review fixes). They need a decision on the Hue and Saturation ranges or on Invert; nothing was retuned to pass them.
+- **Max run 40 on the Image still is Weak** by the number (1.8/255), but its 1:1 crop showed clear 40-pixel stepped bands in the earlier review.
 - **Rings' seam** is where each ring's sorted run starts and ends. It is the shape's nature, not a fault, and Spin moves it around the loop. Sort Rings with Chance under 1 or a shorter Max run to break it up.
-
-No Fail, so no default was retuned on the eye review.
 
 ## Known limits
 
 - **Across byte identity is per machine.** Across renders are byte-identical from run to run and after a seek on one machine, and the checks compare against renders on the same machine. Another GPU or driver can round a float at a pixel's knife edge differently and move a handful of pixels, so the bytes are not promised to match across GPUs.
 - **Rays wedge edges.** Mapping each frame pixel back to its nearest ray sample is approximate at a wedge's sharp edges: under .5% of pixels land slightly nearer the centre than they should (`sort-rays`: 7 of 1882 bright pixels, nearest 6.96 px inward).
 - **Every frame sorts from scratch.** There is no state from one frame to the next, so seeking and exporting repeat exactly, and the cost is paid on every frame.
-- **Cost.** About 4 to 16 ms more per 1080 frame with the defaults, depending on other GPU work, and 19 to 35 ms at 4K. The defaults added 4 to 16 ms at 1080 across runs (14 to 16 ms beside another session's GPU work, over the 12 ms gate; 4 ms in a fast cluster whose cause is unknown). The gate itself stays inconclusive (see above). At 4K a sorted layer alone takes the frame to 34 to 54 ms, under 30 fps. Rays and Rings cost less than Across at 4K because one side of their buffers is capped at 2048: Rays' line count, Rings' samples per ring.
-- **Memory.** 63 to 127 MiB at 1080 and 167 to 476 MiB at 4K, the most for turning Across.
+- **Cost.** About 4 to 23 ms more per 1080 frame with the defaults, depending on other GPU work, and 19 to 50 ms at 4K (Surface, preview-cost). The defaults added 14 to 23 ms at 1080 beside another session's GPU work, over the 12 ms gate, and about 4 ms in one fast cluster whose cause is unknown. The gate stays inconclusive (see The gate). At 4K a sorted layer alone takes the frame well under 30 fps. Rays and Rings cost less than Across at 4K because one side of their buffers is capped at 2048: Rays' line count, Rings' samples per ring.
+- **Memory.** Per renderer (each Map slot, the export and each look preview): 63 to 127 MiB at 1080 and 167 to 476 MiB at 4K, the most for turning Across or after an Angle drag. See Memory, first turning-on and the party set rule.
 - **GPU limit.** On a GPU whose largest target is under the frame's diagonal, lines are set slightly further apart (each line then covers slightly more than a pixel) rather than failing.
 
 ## What was not verified
 
-- A quiet machine. Every timing ran beside other sessions' GPU work.
+- A quiet machine. Every timing ran beside other sessions' GPU work, so the gate has no trustworthy quiet reference yet.
+- The party machine. The party set rule stands until it is timed there (see Timing on the party machine).
 - Other GPUs, Windows and Linux. All runs were on one Apple Silicon Mac; the lowered GPU limits were simulated on it.
 - A projector or LED wall. Rule 6 was judged on 1:1 crops of a 1080 frame on a laptop screen.
 - Real footage or camera input. The Image rows use a synthetic smooth picture.

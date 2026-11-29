@@ -143,7 +143,7 @@ Pixel sort in Finish → Add effect sorts the layer's pixels into streaks along 
 - **Max run** caps a streak's length in pixels of a 1080-line frame, so a 4K export matches the preview; **Chance** leaves some runs unsorted.
 - **Range swing** and **Spin** move the range and turn the lines a whole number of times per loop, so loops close exactly.
 
-Pixels move whole, so bright highlights and transparency travel intact. Every frame sorts from scratch, so seeking and exporting repeat exactly. It is costly: on an Apple Silicon Mac the defaults add about 4 to 16 ms per 1080 frame, depending on other GPU work, and 19 to 35 ms at 4K, with 63 to 127 MiB of buffers at 1080 and up to 476 MiB at 4K. Results are in [the pixel sort proof](docs/sort-proof.md); check with `node scripts/verify-sort.mjs --baseline=<older checkout>`.
+Pixels move whole, so bright highlights and transparency travel intact. Every frame sorts from scratch, so seeking and exporting repeat exactly. It is costly: on an Apple Silicon Mac the defaults add about 4 to 23 ms per 1080 frame, depending on other GPU work, and 19 to 50 ms at 4K, with 63 to 127 MiB of buffers at 1080 and up to 476 MiB at 4K for each renderer (each Map slot, export and look preview holds its own). Until it is timed on the party machine, sort one layer at a time; see the party set rule in the proof. Results are in [the pixel sort proof](docs/sort-proof.md); check with `node scripts/verify-sort.mjs --baseline=<older checkout>`.
 
 ## Time displacement
 

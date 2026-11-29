@@ -21,6 +21,14 @@ const out = path.join(root, 'work/sort');
 const BLANK_PRESETS = [];
 // The most Pixel sort may add to a 1920x1080 frame on this machine.
 const GATE_MS = 12;
+// The gate's witness: the plain 1920x1080 smooth-Image frame on this machine with the GPU free and warm, in ms. A
+// timing counts only when its plain frame is within PLAIN_SLACK of it. Another machine needs its own: pass
+// --quiet-plain=<ms>, measured as in docs/sort-proof.md (Timing on the party machine).
+// 0.67 ms: the fastest plain frame this gate has seen here (19:51 and 19:57 on 2026-11-29, 0.81 at 20:03; every other
+// run 2.4 to 3.9 ms beside another checkout's Electron). Whether the GPU was free then is not established.
+const QUIET_PLAIN_MS = Number(option('quiet-plain') ?? 0.67);
+const PLAIN_SLACK = .2;
+const WARM_MS = 10000;
 
 const needsBaseline = () => baseline ? null : { ok: false, detail: 'needs --baseline=<checkout>' };
 const NO_SORT = 'Pixel sort does not change the render. ';
@@ -39,12 +47,11 @@ const SHEET_KINDS = ['surface', 'fractal', 'liquid', 'image'];
 const SHEET_LEAST = .5;
 const SHEET_LIT_LEAST = .05;
 const SHEET_CHANGE_LEAST = 1;
-// Each choice at full amount, every other control at its default, except Invert range: outside the default range (.05
-// to 1) lies only the near-black, which changes Surface and Image under 1/255, so it is shown on a .25 to .8 window.
+// Each choice at full amount, every other control at its default.
 const SHEET_GROUPS = [
   ['Shape', ['Across', 'Rays', 'Rings'].map((name, i) => [name, { sortAmount: 1, sortShape: i }])],
   ['Sort by', ['Brightness', 'Hue', 'Saturation'].map((name, i) => [name, { sortAmount: 1, sortBy: i }])],
-  ['Options', [['Reverse', { sortAmount: 1, sortReverse: 1 }], ['Invert .25-.8', { sortAmount: 1, sortInvert: 1, sortLow: .25, sortHigh: .8 }]]],
+  ['Options', [['Reverse', { sortAmount: 1, sortReverse: 1 }], ['Invert', { sortAmount: 1, sortInvert: 1 }]]],
   ['Max run', [40, 400, 2048].map(v => [`${v}`, { sortAmount: 1, sortLength: v }])],
 ];
 // Pixel sort with Warp, Split, Gradient, LED wall, VHS, CRT, Glow, Feedback and Time.
@@ -112,7 +119,7 @@ const CHECKS = [
     run: async ({ page }) => {
       const rows = await page.evaluate(async () => {
         const q = window.sq, T = q.m.THREE, W = 2048, H = 1080, half = v => T.DataUtils.fromHalfFloat(T.DataUtils.toHalfFloat(v));
-        const luma = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
+        const luma = (r, g, b) => q.luma([r, g, b]);
         // Each pixel's colour and its 12-bit value, nudging green off any rounding edge so fp32 on the GPU agrees.
         let h = 12345;
         const noise = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; };
@@ -123,7 +130,9 @@ const CHECKS = [
           const ramp = .5 + .45 * Math.sin(x / 2048 * 6.3 + y * .01), n = noise();
           let g = half(Math.min(1, Math.max(0, (n < .3 ? Math.round(ramp * 8) / 8 : ramp) * .8 + n * .2)));
           let v = luma(r, g, b) * 4095;
-          while (Math.abs(v - Math.floor(v) - .5) < .02) { g = half(g + (g < .5 ? 1 : -1) / 1024); v = luma(r, g, b) * 4095; }
+          // One direction per pixel, so the nudge cannot step back and forth across .5.
+          const nudge = (g < .5 ? 1 : -1) / 1024;
+          while (Math.abs(v - Math.floor(v) - .5) < .02) { g = half(g + nudge); v = luma(r, g, b) * 4095; }
           const k = (y * W + x) * 4; colour[k] = r; colour[k + 1] = g; colour[k + 2] = b; colour[k + 3] = 1;
           value[y * W + x] = Math.round(Math.min(4095, Math.max(0, v)));
         }
@@ -253,7 +262,7 @@ const CHECKS = [
     // brightening along itself, and its pixels stay on the band.
     run: async ({ page }) => {
       const r = await page.evaluate(async all => {
-        const q = window.sq, W = 960, H = 540, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+        const q = window.sq, W = 960, H = 540, { luma } = q;
         const falls = (res, line, count, length) => {
           let bad = 0;
           for (let a = 0; a < count; a++) for (let b = 1; b < length; b++) if (luma(res.at(...line(a, b))) < luma(res.at(...line(a, b - 1))) - 1 / 4095) bad++;
@@ -285,7 +294,7 @@ const CHECKS = [
     // On noise, out-of-range pixels form short runs, and a run already in order does not move, so over 10% must move.
     run: async ({ page }) => {
       const rows = await page.evaluate(async () => {
-        const q = window.sq, W = 960, H = 540, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], rows = [];
+        const q = window.sq, W = 960, H = 540, { luma } = q, rows = [];
         for (const [angle, invert] of [[0, 0], [0, 1], [45, 0], [45, 1]]) {
           const res = q.sortFloat({ sortAmount: 1, sortAngle: angle, sortLow: .25, sortHigh: .8, sortInvert: invert }, W, H, q.noisePixel);
           let shifted = 0, fixed = 0, moved = 0, movable = 0;
@@ -349,7 +358,7 @@ const CHECKS = [
     // touching the centre stay exactly as they were.
     run: async ({ page }) => {
       const r = await page.evaluate(async all => {
-        const q = window.sq, W = 960, H = 540, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+        const q = window.sq, W = 960, H = 540, { luma } = q;
         const polar = (x, y) => { const dx = x + .5 - W / 2, dy = y + .5 - H / 2; return [Math.hypot(dx, dy), Math.atan2(dy, dx) * 180 / Math.PI]; };
         const arc = (x, y) => { const [d, a] = polar(x, y); return Math.abs(d - 100) <= 2 && a >= 10 && a <= 80; };
         const res = q.sortFloat({ ...all, sortShape: 1 }, W, H, (x, y) => { if (arc(x, y)) return [1, 1, 1, 1]; const c = q.noisePixel(x, y); return [c[0] * .6, c[1] * .6, c[2] * .6, 1]; });
@@ -378,7 +387,7 @@ const CHECKS = [
     // 1 px of some input bright pixel's radius.
     run: async ({ page }) => {
       const r = await page.evaluate(async all => {
-        const q = window.sq, W = 960, H = 540, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+        const q = window.sq, W = 960, H = 540, { luma } = q;
         const polar = (x, y) => { const dx = x + .5 - W / 2, dy = y + .5 - H / 2; return [Math.hypot(dx, dy), Math.atan2(dy, dx) * 180 / Math.PI]; };
         const dash = (x, y) => { const [d] = polar(x, y); return Math.abs(x + .5 - W / 2) < 1.2 && y + .5 > H / 2 && [60, 100, 140, 180].some(k => Math.abs(d - k) <= 1); };
         const res = q.sortFloat({ ...all, sortShape: 2 }, W, H, (x, y) => { if (dash(x, y)) return [1, 1, 1, 1]; const c = q.noisePixel(x, y); return [c[0] * .6, c[1] * .6, c[2] * .6, 1]; });
@@ -405,7 +414,7 @@ const CHECKS = [
     // it (over .005). At 960x540 and 3840x2160.
     run: async ({ page }) => {
       const rows = await page.evaluate(async all => {
-        const q = window.sq, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], rows = [];
+        const q = window.sq, { luma } = q, rows = [];
         for (const [W, H] of [[960, 540], [3840, 2160]]) {
           const cx = W * .75, cy = H / 2, far = Math.hypot(cx, cy);
           const pixel = (x, y) => { const v = .05 + .9 * Math.hypot(x + .5 - cx, y + .5 - cy) / far; return [v, v, v, 1]; };
@@ -498,6 +507,46 @@ const CHECKS = [
         return { reallocated: q.renderer.sortReallocations - before };
       });
       return { ok: r.reallocated === 0, detail: `${r.reallocated} reallocations over 60 frames of a full turn after the first (limit 0)` };
+    },
+  },
+  {
+    name: 'sort-drag-buffers',
+    // A live drag writes the param every frame, with no Spin or modulation: Angle 90 to 45 (Across) and Centre from the
+    // middle to a corner (Rays, Rings), 20 frames each at 1920x1080 after a first frame at the start value. Any growth
+    // jumps straight to the shape's largest size, so each drag reallocates the sort targets at most once.
+    run: async ({ page }) => {
+      const rows = await page.evaluate(async () => {
+        const q = window.sq, rows = [];
+        for (const [name, start, at] of [
+          ['Angle 90 to 45', { sortAngle: 90 }, t => ({ sortAngle: 90 - 45 * t })],
+          ['Rays centre to corner', { sortShape: 1 }, t => ({ sortShape: 1, sortCentreX: .5 * t, sortCentreY: .5 * t })],
+          ['Rings centre to corner', { sortShape: 2 }, t => ({ sortShape: 2, sortCentreX: .5 * t, sortCentreY: .5 * t })],
+        ]) {
+          const layer = q.smooth({ sortAmount: 1, ...start }), p = q.project([layer]);
+          q.renderer.releaseSort();
+          await q.renderer.prepare(p); q.renderer.render(p, .9, 1920, 1080);
+          const before = q.renderer.sortReallocations;
+          for (let i = 1; i <= 20; i++) { Object.assign(layer.params, at(i / 20)); q.renderer.render(p, .9, 1920, 1080); }
+          rows.push({ name, reallocated: q.renderer.sortReallocations - before });
+        }
+        return rows;
+      });
+      return { ok: rows.every(r => r.reallocated <= 1), detail: `${rows.map(r => `${r.name}: ${r.reallocated} reallocations over 20 frames`).join('; ')} (limit 1 each)` };
+    },
+  },
+  {
+    name: 'sort-reversed-range',
+    // Low above High sorts the range between them: Low .8 High .25 gives the same bytes as Low .25 High .8, and moves pixels.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, W = 480, H = 270;
+        const read = params => { const res = q.sortFloat({ sortAmount: 1, ...params }, W, H, q.noisePixel), out = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out.push(res.at(x, y).join()); return { out, input: res }; };
+        const a = read({ sortLow: .25, sortHigh: .8 }), b = read({ sortLow: .8, sortHigh: .25 });
+        let differ = 0, moved = 0;
+        for (let i = 0; i < a.out.length; i++) { if (a.out[i] !== b.out[i]) differ++; if (b.out[i] !== a.input.input(i % W, Math.floor(i / W)).join()) moved++; }
+        return { differ, moved: moved / a.out.length };
+      });
+      return { ok: r.differ === 0 && r.moved > .1, detail: `Low .8 High .25 against Low .25 High .8: ${r.differ} pixels differ (limit 0); ${(r.moved * 100).toFixed(1)}% moved (over 10%)` };
     },
   },
   {
@@ -600,6 +649,8 @@ const CHECKS = [
         const held = () => { const t = q.renderer.sortTargets; return t ? [t.colour, ...t.keys].reduce((s, rt) => s + rt.width * rt.height * 8, 0) / 2 ** 20 : 0; };
         const top = () => { const l = q.soft({ sortAmount: 1, sortAngle: 0 }); l.id = 'soft-top'; return l; };
         const both = q.project([q.smooth({ sortAmount: 1, sortAngle: 45 }), top()]);
+        // From no buffers, so a larger frame left by an earlier check does not shrink here.
+        q.renderer.releaseSort();
         await q.renderer.prepare(both); q.renderer.render(both, .9, 1920, 1080);
         const before = q.renderer.sortReallocations;
         for (let i = 0; i < 5; i++) q.renderer.render(both, .9, 1920, 1080);
@@ -613,6 +664,25 @@ const CHECKS = [
       });
       const ok = r.reallocated === 0 && r.after > 0 && r.after <= 2 * r.alone;
       return { ok, detail: `${r.reallocated} reallocations over 5 frames after the first (limit 0); 960 alone ${r.alone.toFixed(1)} MB, after a 4K frame (${r.big.toFixed(1)} MB) and two 960 frames ${r.after.toFixed(1)} MB (at most ${(2 * r.alone).toFixed(1)})` };
+    },
+  },
+  {
+    name: 'sort-shared-pixels',
+    // Two sorted layers with different settings in one 960x540 frame (Across 45 by Brightness on the left half, Rings by
+    // Hue reversed on the right, an empty gap between): where only one has coverage, the frame matches that layer
+    // rendered alone byte for byte, and each differs from its plain render there.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, W = 960, H = 540;
+        const left = q.half('left', { sortAmount: 1, sortAngle: 45 }), right = q.half('right', { sortAmount: 1, sortShape: 2, sortBy: 1, sortReverse: 1 });
+        const plainLeft = q.half('left'), plainRight = q.half('right');
+        const both = await q.px(q.project([left, right])), aloneL = await q.px(q.project([left])), aloneR = await q.px(q.project([right]));
+        const flatL = await q.px(q.project([plainLeft])), flatR = await q.px(q.project([plainRight]));
+        const compare = (a, b, from, to) => { let differ = 0, n = 0; for (let y = 0; y < H; y++) for (let x = from; x < to; x++) { const k = (y * W + x) * 4; n++; if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2] || a[k + 3] !== b[k + 3]) differ++; } return { differ, share: differ / n }; };
+        return { left: compare(both, aloneL, 0, 420), right: compare(both, aloneR, 540, W), sortedL: compare(aloneL, flatL, 0, 420).share, sortedR: compare(aloneR, flatR, 540, W).share };
+      });
+      const ok = r.left.differ === 0 && r.right.differ === 0 && r.sortedL > .05 && r.sortedR > .05;
+      return { ok, detail: `left half (Across 45): ${r.left.differ} pixels differ from it alone (limit 0), ${(r.sortedL * 100).toFixed(1)}% sorted away from plain; right half (Rings, Hue, Reverse): ${r.right.differ} differ (limit 0), ${(r.sortedR * 100).toFixed(1)}% sorted (both over 5%)` };
     },
   },
   {
@@ -640,36 +710,41 @@ const CHECKS = [
   },
   {
     name: 'sort-gate',
-    // Pixel sort at its defaults may add at most GATE_MS to a 1920x1080 frame. Plain and sorted alternate within each
-    // of 7 rounds of 20 frames, each round gives a difference, and the gate takes the lower quartile, so a burst of other
-    // GPU work in one round cannot fail it. A loaded machine (1-minute load average over 2) makes the timing
-    // inconclusive: wait and retry twice, then report inconclusive rather than fail. Angle 45 is reported beside it.
+    // Pixel sort at its defaults may add at most GATE_MS to a 1920x1080 frame. Each attempt first renders plain and
+    // sorted frames back to back for WARM_MS, so the GPU is at speed, then plain and sorted alternate within each of 7
+    // rounds of 20 frames; the gate takes the lower quartile of the per-round differences. The CPU load average cannot
+    // see another app's GPU work, so the plain frame is the witness: an attempt counts only when plain's lower quartile
+    // is within PLAIN_SLACK of QUIET_PLAIN_MS. Otherwise wait a minute and retry, and after 3 attempts report
+    // inconclusive rather than fail. Angle 45 is reported beside it.
     run: async ({ page }) => {
-      const loads = [];
+      const attempts = [];
       for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt) await new Promise(r => setTimeout(r, 60000));
-        const load = os.loadavg()[0]; loads.push(load.toFixed(2));
-        const loaded = load > 2;
-        if (loaded && attempt < 2) { console.log(`inconclusive: machine loaded (load average ${load.toFixed(2)}), attempt ${attempt + 1} of 3`); continue; }
-        const r = await page.evaluate(async () => {
+        const r = await page.evaluate(async warmMs => {
           const q = window.sq, gl = q.renderer.renderer.getContext(), one = new Uint8Array(4), W = 1920, H = 1080, frames = 20, rounds = 7;
           const sync = () => { q.renderer.renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); };
           const projects = [{}, { sortAmount: 1 }, { sortAmount: 1, sortAngle: 45 }].map(params => q.project([q.smooth(params)]));
           for (const p of projects) { await q.renderer.prepare(p); for (let i = 0; i < 3; i++) q.renderer.render(p, .9, W, H); }
           const time = p => { sync(); const start = performance.now(); for (let i = 0; i < frames; i++) q.renderer.render(p, .9 + i * .01, W, H); sync(); return (performance.now() - start) / frames; };
+          const cold = time(projects[0]);
+          // Yield now and then so the page stays responsive.
+          for (const until = performance.now() + warmMs; performance.now() < until;) { time(projects[0]); time(projects[1]); time(projects[2]); await new Promise(r => setTimeout(r, 0)); }
           const defaults = [], diagonal = [], plain = [];
           for (let round = 0; round < rounds; round++) {
             const a = time(projects[0]), b = time(projects[1]), c = time(projects[0]), d = time(projects[2]);
-            plain.push(a); defaults.push(b - a); diagonal.push(d - c);
+            plain.push(a, c); defaults.push(b - a); diagonal.push(d - c);
           }
           const quartile = v => [...v].sort((x, y) => x - y)[Math.floor((v.length - 1) / 4)];
-          return { added: quartile(defaults), diagonal: quartile(diagonal), plain: quartile(plain), rounds: defaults.map(v => v.toFixed(1)).join(' ') };
-        });
+          return { added: quartile(defaults), diagonal: quartile(diagonal), plain: quartile(plain), cold, rounds: defaults.map(v => v.toFixed(1)).join(' ') };
+        }, WARM_MS);
+        const valid = Math.abs(r.plain - QUIET_PLAIN_MS) <= PLAIN_SLACK * QUIET_PLAIN_MS;
+        const line = `attempt ${attempt + 1}: plain ${r.plain.toFixed(2)} ms warm (${r.cold.toFixed(2)} cold), defaults add ${r.added.toFixed(2)} ms (rounds ${r.rounds}), angle 45 adds ${r.diagonal.toFixed(2)}, load average ${os.loadavg()[0].toFixed(2)}`;
+        attempts.push(line);
+        if (!valid) { console.log(`inconclusive: plain ${r.plain.toFixed(2)} ms is not within ${PLAIN_SLACK * 100}% of the quiet ${QUIET_PLAIN_MS} ms; ${line}`); continue; }
         const ok = r.added <= GATE_MS && r.added > .2;
-        // Still loaded on the last attempt: the numbers are recorded, but they decide nothing.
-        if (loaded) return { ok: true, inconclusive: true, detail: `machine loaded on 3 attempts a minute apart (load averages ${loads.join(', ')}, limit 2); timed anyway, not gated: defaults add ${r.added.toFixed(2)} ms, lower quartile of 7 rounds (${r.rounds}); angle 45 adds ${r.diagonal.toFixed(2)} ms; plain ${r.plain.toFixed(2)} ms` };
-        return { ok, detail: `${r.added <= .2 ? NO_SORT : ''}load average ${load.toFixed(2)}; defaults add ${r.added.toFixed(2)} ms, lower quartile of 7 rounds (${r.rounds}) (limit ${GATE_MS}); angle 45 adds ${r.diagonal.toFixed(2)} ms (report only); plain ${r.plain.toFixed(2)} ms` };
+        return { ok, detail: `${r.added <= .2 ? NO_SORT : ''}defaults add ${r.added.toFixed(2)} ms (limit ${GATE_MS}), plain ${r.plain.toFixed(2)} ms against the quiet ${QUIET_PLAIN_MS} ms; ${attempts.join('; ')}` };
       }
+      return { ok: true, inconclusive: true, detail: `plain never within ${PLAIN_SLACK * 100}% of the quiet ${QUIET_PLAIN_MS} ms in 3 attempts, so the GPU was busy with other work; timed anyway, not gated: ${attempts.join('; ')}` };
     },
   },
   {
@@ -993,6 +1068,14 @@ try {
     // (200, 120, 60), opaque to x 300 of 960, fading to nothing at x 500.
     const softUrl = await dataUrl(960, 540, x => { const at = (x + 960 / 540 / 2) * 540; return [200, 120, 60, Math.round(255 * Math.min(1, Math.max(0, (500 - at) / 200)))]; });
     const soft = (params = {}) => image(softUrl, params, 'soft');
+    // The smooth picture on one half only: opaque to x 380 of 960 and gone by 420 ('left'), or gone before 540 and
+    // opaque from 580 ('right'), so the two never overlap.
+    const halfUrls = {};
+    for (const side of ['left', 'right']) halfUrls[side] = await dataUrl(960, 540, (x, y) => {
+      const at = (x + 960 / 540 / 2) * 540, cover = side === 'left' ? (420 - at) / 40 : (at - 540) / 40;
+      return [Math.round(128 + 90 * Math.sin(9.1 * x + .4)), Math.round(128 + 90 * Math.cos(7.3 * y - .7)), Math.round(128 + 70 * Math.sin(5.2 * x + 6.7 * y)), Math.round(255 * Math.min(1, Math.max(0, cover)))];
+    });
+    const half = (side, params = {}) => image(halfUrls[side], params, side);
     const moving = (params = {}) => { const l = m.applyPreset(m.createLayer('surface'), m.PRESETS.find(p => p.kind === 'surface').id); l.id = 'moving-proof'; Object.assign(l.params, params); return l; };
     const project = (layers, transparent = false) => { const p = m.createProject(); p.id = 'sort-proof'; p.layers = layers; p.background = '#000000'; p.transparent = transparent; return p; };
     // Exact highlights: the display only clamps and encodes, so pixel values can be reasoned about.
@@ -1049,6 +1132,8 @@ try {
       const start = await shot(p, 0), wrapped = await shot(p, Math.PI * 2), before = await shot(p, Math.PI * 2 - 1e-4);
       return { literal: same(start, wrapped), seam: difference(await pixels(start), await pixels(before)) };
     };
+    // Sort by Brightness's value: linear Y, clamped and encoded as the display would (level() in sort.ts).
+    const luma = c => { const y = Math.min(1, Math.max(0, .2126 * c[0] + .7152 * c[1] + .0722 * c[2])); return y <= .0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - .055; };
     const litShare = px => { let lit = 0; for (let i = 0; i < px.length; i += 4) if (Math.max(px[i], px[i + 1], px[i + 2]) > 8) lit++; return lit / (px.length / 4); };
     // An sRGB frame averaged down by a whole factor in linear light, then encoded again.
     const toLinear = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
@@ -1070,7 +1155,7 @@ try {
     // Sheets: a PNG blob as base64, and a caption box.
     const b64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
     const label = (x, text, X, Y, w = 220) => { x.font = '600 15px sans-serif'; x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(X, Y, w, 22); x.fillStyle = '#fff'; x.fillText(text, X + 5, Y + 16); };
-    window.sq = { m, old, renderer, tinyUrl, image, smooth, soft, moving, base, b64, label, project, exact, readTarget, noisePixel, sortFloat, pixels, shot, px, difference, same, loop, litShare, linearDown };
+    window.sq = { m, old, renderer, luma, tinyUrl, image, smooth, soft, half, moving, base, b64, label, project, exact, readTarget, noisePixel, sortFloat, pixels, shot, px, difference, same, loop, litShare, linearDown };
   }, !!baseline);
 
   for (const check of selected) {
