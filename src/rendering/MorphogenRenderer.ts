@@ -13,6 +13,8 @@ const MAX_STEP = .1;
 const ON_TIME_MS = 1000 / 60;
 /** A pattern forms in about 100 frames; past this a warm-up gives up rather than hold a prepare forever. */
 const WARM_LIMIT = 240;
+/** Shaders that never finish linking (a lost context) cannot hold a prepare for longer than this. */
+const WARM_MS = 10_000;
 const NO_INPUT = { flow: null, people: null, impulse: 0, seedBurst: 0 };
 
 interface Field { engine: MorphEngine; time: number; at: number | null; phase: number | null; frame: number }
@@ -49,9 +51,10 @@ export class MorphogenRenderer {
   /** Steps each new pattern off the wall, one step per pause, until it has formed. Shaders still linking just wait a turn. */
   async warm(renderer: THREE.WebGLRenderer, layers: readonly Layer[], width: number, height: number, pause: () => Promise<void>, wanted: () => boolean): Promise<void> {
     for (const layer of layers) {
-      const field = this.field(renderer, layer, width, height);
-      for (let i = 0; i < WARM_LIMIT && !field.engine.ready && wanted(); i++) {
-        try { field.time += 1 / 60; field.engine.step(1 / 60, field.time, played(layer), NO_INPUT, ON_TIME_MS); }
+      const field = this.field(renderer, layer, width, height), until = performance.now() + WARM_MS;
+      // A fresh engine reads as ready until its first step seeds it, so it always takes at least one. Steps refused while shaders link do not count.
+      for (let steps = 0; steps < WARM_LIMIT && (steps === 0 || !field.engine.ready) && wanted() && performance.now() < until;) {
+        try { field.time += 1 / 60; field.engine.step(1 / 60, field.time, played(layer), NO_INPUT, ON_TIME_MS); steps++; }
         catch (error) { if (!(error instanceof ProgramsCompiling)) throw error; }
         await pause();
       }

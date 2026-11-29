@@ -388,6 +388,28 @@ try {
     assert.ok(r.moved.every(v => v > 1e-4), `a Studio Morphogen is frozen: ${r.moved}`);
     assert.ok(r.movedEdge < r.fullEdge * .2, `Scale and Position did not move the picture: left edge ${r.movedEdge} against ${r.fullEdge}`);
   });
+  await check('a new Morphogen is grown during prepare, so its first frame on the wall is already formed, even with the program gate on', async () => {
+    const r = await page.evaluate(async () => {
+      const { m } = window.t, W = 480, H = 270, out = [];
+      for (const gated of [false, true]) {
+        const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+        const studio = new m.StudioRenderer(canvas), project = { ...m.createProject(), background: '#000000', layers: [m.applyPreset(m.createLayer('morphogen'), 'twin-moons')] };
+        if (gated) studio.holdFirstDraw();
+        const started = performance.now();
+        await studio.prepare(project);
+        const prepareMs = performance.now() - started;
+        let drawn = false;
+        for (let i = 0; i < 200 && !drawn; i++) { try { studio.render(project, 0, W, H); drawn = true; } catch (error) { if (error.name !== 'ProgramsCompiling') throw error; await new Promise(requestAnimationFrame); } }
+        const copy = new OffscreenCanvas(W, H), x = copy.getContext('2d', { willReadFrequently: true }); x.drawImage(canvas, 0, 0);
+        const d = x.getImageData(0, 0, W, H).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 765;
+        out.push({ gated, prepareMs: Math.round(prepareMs), drawn, mean: sum / (W * H) });
+        studio.dispose();
+      }
+      return out;
+    });
+    console.log('first frame', JSON.stringify(r));
+    for (const x of r) assert.ok(x.drawn && x.mean > .2, `first frame after prepare is dark: ${JSON.stringify(x)}`);
+  });
   // The real app (needs a build: npm run test:morphogen does one). Studio's Library adds it, it plays, and its panel is its own.
   await check('in the app, the Library adds Morphogen, the preview grows and moves, and its own choices replace the palette swatches', async () => {
     try { await fs.access(path.join(root, 'dist/index.html')); } catch { throw new Error('no build: run npm run build first'); }
@@ -422,7 +444,7 @@ try {
       assert.ok(seen.mean > .1, `the Studio preview is dark: ${seen.mean}`);
       assert.ok(seen.moved > 1e-3, `the Studio preview is frozen: ${seen.moved}`);
       assert.deepEqual(appErrors, []);
-    } finally { await real.close().catch(() => {}); }
+    } finally { real.process().kill('SIGKILL'); } // the app asks before quitting, so close() would wait on its dialog
   });
   /* STAGES */
   await check('no page errors', async () => assert.deepEqual(errors, []));

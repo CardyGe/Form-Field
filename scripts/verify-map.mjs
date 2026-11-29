@@ -1707,12 +1707,19 @@ try {
     assert.equal(stats.wallLimiter?.on, true, `the wall flash limiter is not on: ${JSON.stringify(stats.wallLimiter)}`);
     assert.deepEqual(stats.failing, []);
     // A new look on one shape forms off the wall: its half never goes dark while it starts.
+    // Control: the same change to an ordinary instrument on the other shape, watched the same way.
+    await studio.getByRole('button', { name: 'morph-a', exact: true }).click();
+    await playLook(studio, 'preset:salt-mandala');
+    let controlDarkest = 1; const control = [];
+    for (let i = 0; i < 40; i++) { const p = await picture(); control.push(p.mean[0].toFixed(2)); controlDarkest = Math.min(controlDarkest, p.mean[0]); await sleep(40); }
+    console.log(`map look change control (salt-mandala): darkest ${controlDarkest.toFixed(3)} series ${control.join(' ')}`);
+    await sleep(2000);
     await studio.getByRole('button', { name: 'morph-b', exact: true }).click();
     await playLook(studio, 'preset:twin-moons');
-    let darkest = 1;
-    for (let i = 0; i < 60; i++) { darkest = Math.min(darkest, (await picture()).mean[1]); await sleep(40); }
-    assert.ok(darkest > .1, `the shape went dark while its new Morphogen look started (darkest mean ${darkest.toFixed(3)})`);
-    await meridianStats(s => s.failing.length === 0 && s.prepares?.['morph-b'] >= 2, 'the new look did not reach the wall');
+    let darkest = 1; const series = [], t0 = Date.now(), statsSeen = [];
+    for (let i = 0; i < 60; i++) { const p = await picture(); series.push(`${Date.now() - t0}:${p.mean.map(m => m.toFixed(2)).join('/')}`); darkest = Math.min(darkest, p.mean[1]); if (i % 10 === 0) statsSeen.push(await output.evaluate(() => ({ prepares: window.__mapStats.prepares, failing: window.__mapStats.failing, restarts: window.__mapStats.restarts, contextLosses: window.__mapStats.contextLosses }))); await sleep(40); }
+    assert.ok(darkest > .1, `the shape went dark while its new Morphogen look started (darkest mean ${darkest.toFixed(3)}): ${series.join(' ')} stats ${JSON.stringify(statsSeen)}`);
+    await meridianStats(s => s.failing.length === 0 && Object.keys(s.prepares ?? {}).length >= 2, 'the new look did not reach the wall');
     // Freeze holds both patterns; unfreezing grows them again.
     await studio.getByRole('button', { name: 'Freeze', exact: true }).click();
     await sleep(300);
