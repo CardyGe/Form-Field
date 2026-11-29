@@ -1167,10 +1167,16 @@ try {
       if (await settings.getByRole('button', { name: `Add ${name}`, exact: true }).count()) await settings.getByRole('button', { name: `Add ${name}`, exact: true }).click();
       await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
     }
+    // Pixel sort lives in the Warp group.
+    await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
+    await settings.getByRole('group', { name: 'Effect groups', exact: true }).getByRole('button', { name: 'Warp', exact: true }).click();
+    await settings.getByRole('button', { name: 'Add Pixel sort', exact: true }).click();
+    await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
+    names.push('Pixel sort');
     await studio.getByRole('button', { name: 'Lock Shape 1' }).click();
     // Every control each effect shows at its defaults once added: sliders (each with its number box) and choices.
     // The counts keep the check from passing on an empty panel, for effects with no choices too.
-    const least = { VHS: [7, 0], Dropout: [4, 1], CRT: [7, 2], 'JPEG damage': [5, 0], Databend: [5, 2] };
+    const least = { VHS: [7, 0], Dropout: [4, 1], CRT: [7, 2], 'JPEG damage': [5, 0], Databend: [5, 2], 'Pixel sort': [6, 2] };
     for (const name of names) {
       await settings.getByRole('button', { name: `${name} settings`, exact: true }).click();
       const [sliders, choices] = least[name];
@@ -1178,7 +1184,8 @@ try {
       assert.ok(await selects.count() >= choices, `${name} shows its ${choices} choices (found ${await selects.count()})`);
       assert.ok(await ranges.count() >= sliders, `${name} shows its ${sliders} sliders (found ${await ranges.count()})`);
       assert.ok(await numbers.count() >= sliders, `${name} shows a number box for each of its ${sliders} sliders (found ${await numbers.count()})`);
-      for (const [what, list] of [['choice', selects], ['slider', ranges], ['number box', numbers]]) {
+      if (name === 'Pixel sort') assert.ok(await settings.getByRole('switch').count() >= 2, 'Pixel sort shows its 2 switches');
+      for (const [what, list] of [['choice', selects], ['slider', ranges], ['number box', numbers], ['switch', settings.getByRole('switch')]]) {
         const open = await list.evaluateAll(all => all.filter(e => !(e.disabled || !!e.closest('fieldset:disabled'))).map(e => e.getAttribute('aria-label') || e.tagName));
         assert.deepEqual(open, [], `${name} has a ${what} that is not disabled while locked: ${open.join(', ')}`);
       }
