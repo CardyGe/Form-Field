@@ -41,7 +41,8 @@ export class LookPreviews {
     this.busy = true;
     try {
       const project = presetComposition(job.id, PREVIEW_SEED), studio = this.studio;
-      if (!project || !studio || this.disposed) { job.done(null); return; }
+      // Morphogen grows from nothing, so its first frame is black: the browser shows the instrument's picture instead.
+      if (!project || !studio || this.disposed || project.layers.some(l => l.kind === 'morphogen')) { job.done(null); return; }
       await studio.prepare(project);
       if (this.disposed) { job.done(null); return; }
       // A little way into the loop, where most looks have something on screen.

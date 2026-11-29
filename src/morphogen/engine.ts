@@ -39,10 +39,11 @@ export class MorphEngine {
   /** The quality the governor has chosen, for the operator and checks. */
   get qualityState(): QualityState { return this.quality.state; }
 
-  step(seconds: number, time: number, params: MorphParams, input: MorphInput): void {
+  /** `frameMs` is the real time since the last drawn frame, for the quality governor, when `seconds` is not (Studio). */
+  step(seconds: number, time: number, params: MorphParams, input: MorphInput, frameMs = seconds * 1000): void {
     this.seed = params.seed;
     this.quality.setBase(SIM_HEIGHTS[params.quality] ?? 576);
-    const milliseconds = seconds * 1000, chosen = this.quality.update(milliseconds, this.budget.estimate(milliseconds));
+    const chosen = this.quality.update(frameMs, this.budget.estimate(frameMs));
     this.solver.setQuality(chosen.steps, chosen.simHeight);
     const { driftBoost, seedBurst } = this.help;
     this.help = { driftBoost, seedBurst: 0 };
