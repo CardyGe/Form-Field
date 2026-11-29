@@ -6,6 +6,7 @@
 // To add a check, add an entry to CHECKS: `run` receives the helpers below and returns { ok, detail }. Code passed to
 // `page.evaluate` runs in the renderer and reaches the page helpers through `window.sq`.
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -103,29 +104,30 @@ const CHECKS = [
           const k = (y * W + x) * 4; colour[k] = r; colour[k + 1] = g; colour[k + 2] = b; colour[k + 3] = 1;
           value[y * W + x] = Math.round(Math.min(4095, Math.max(0, v)));
         }
-        const cases = [['plain sort', {}], ['Reverse', { sortReverse: 1 }], ['Max run 64', { sortLength: 64 }], ['Low .3 High .7', { sortLow: .3, sortHigh: .7 }], ['Low .3 High .7 inverted', { sortLow: .3, sortHigh: .7, sortInvert: 1 }]];
+        // 1500 wide: lines of 1500 samples in a 2048-sample network, so the padding past the frame is covered too.
+        const cases = [['plain sort', {}], ['Reverse', { sortReverse: 1 }], ['Max run 64', { sortLength: 64 }], ['Low .3 High .7', { sortLow: .3, sortHigh: .7 }], ['Low .3 High .7 inverted', { sortLow: .3, sortHigh: .7, sortInvert: 1 }], ['1500 wide', {}, 1500]];
         const results = [];
-        for (const [name, extra] of cases) {
+        for (const [name, extra, wide = W] of cases) {
           const params = { sortAmount: 1, sortAngle: 0, sortLow: 0, sortHigh: 1, sortLength: 2048, ...extra };
-          const res = q.sortFloat(params, W, H, (x, y) => { const k = (y * W + x) * 4; return [colour[k], colour[k + 1], colour[k + 2], colour[k + 3]]; });
+          const res = q.sortFloat(params, wide, H, (x, y) => { const k = (y * W + x) * 4; return [colour[k], colour[k + 1], colour[k + 2], colour[k + 3]]; });
           const maxRun = Math.floor(params.sortLength * H / 1080);
           let wrong = 0, moved = 0, firstWrong = '';
           for (let y = 0; y < H; y++) {
             const values = [], active = [];
-            for (let x = 0; x < W; x++) { const v = value[y * W + x]; values.push(v); active.push(q.m.inRange(v / 4095, params.sortLow, params.sortHigh, !!params.sortInvert)); }
+            for (let x = 0; x < wide; x++) { const v = value[y * W + x]; values.push(v); active.push(q.m.inRange(v / 4095, params.sortLow, params.sortHigh, !!params.sortInvert)); }
             const expected = q.m.sortLine(values, active, maxRun, !!params.sortReverse);
-            for (let x = 0; x < W; x++) {
+            for (let x = 0; x < wide; x++) {
               const c = res.at(x, y), index = Math.round(c[0] * 64 - .5) + 64 * Math.round(c[2] * 32 - .5);
               if (index !== x) moved++;
               if (index !== expected[x]) { if (!wrong) firstWrong = `row ${y} x ${x}: got ${index}, expected ${expected[x]}`; wrong++; }
             }
           }
-          results.push({ name, wrong, moved: moved / (W * H), firstWrong, sorted: res.sorted });
+          results.push({ name, total: wide * H, wrong, moved: moved / (wide * H), firstWrong, sorted: res.sorted });
         }
         return results;
       });
       const ok = rows.every(r => r.wrong === 0 && r.moved > .05);
-      return { ok, detail: `${rows.some(r => !r.sorted) ? NO_SORT : ''}${rows.map(r => `${r.name}: ${r.wrong} wrong of 2211840${r.firstWrong ? ` (first ${r.firstWrong})` : ''}, ${(r.moved * 100).toFixed(1)}% moved`).join('; ')}` };
+      return { ok, detail: `${rows.some(r => !r.sorted) ? NO_SORT : ''}${rows.map(r => `${r.name}: ${r.wrong} wrong of ${r.total}${r.firstWrong ? ` (first ${r.firstWrong})` : ''}, ${(r.moved * 100).toFixed(1)}% moved`).join('; ')}` };
     },
   },
   {
@@ -172,7 +174,7 @@ const CHECKS = [
   {
     name: 'sort-alpha',
     // Two noisy shapes with soft edges and an empty band between them, at angles 0, 45 and 90: every pixel empty in the
-    // input stays empty, and no output pixel with alpha under 1/255 has any colour.
+    // input stays empty, no output pixel with alpha under 1/255 has any colour, and no covered pixel goes empty.
     run: async ({ page }) => {
       const rows = await page.evaluate(async all => {
         const q = window.sq, W = 960, H = 540, rows = [];
@@ -180,20 +182,21 @@ const CHECKS = [
         const cover = (x, y) => Math.min(Math.min(1, Math.max(0, (420 - x) / 40)) + Math.min(1, Math.max(0, (x - 540) / 40)), Math.min(1, Math.max(0, (Math.min(y, H - 1 - y) - 20) / 30)));
         for (const angle of [0, 45, 90]) {
           const res = q.sortFloat({ ...all, sortAngle: angle }, W, H, (x, y) => { const c = q.noisePixel(x, y), a = cover(x, y); return [c[0] * a, c[1] * a, c[2] * a, a]; });
-          let gained = 0, coloured = 0, band = 0, moved = 0;
+          let gained = 0, coloured = 0, band = 0, moved = 0, holes = 0;
           for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
             const o = res.at(x, y), i = res.input(x, y);
             if (i[3] < 1 / 255 && (o[0] || o[1] || o[2] || o[3])) gained++;
             if (o[3] < 1 / 255 && (o[0] || o[1] || o[2])) coloured++;
+            if (i[3] >= 1 / 255 && o[3] < 1 / 255) holes++;
             if (x >= 420 && x < 540 && (o[0] || o[1] || o[2] || o[3])) band++;
             if (o.join() !== i.join()) moved++;
           }
-          rows.push({ angle, gained, coloured, band, moved: moved / (W * H), sorted: res.sorted });
+          rows.push({ angle, gained, coloured, band, holes, moved: moved / (W * H), sorted: res.sorted });
         }
         return rows;
       }, ALL);
-      const ok = rows.every(r => r.gained === 0 && r.coloured === 0 && r.band === 0 && r.moved > .2);
-      return { ok, detail: `${rows.some(r => !r.sorted) ? NO_SORT : ''}${rows.map(r => `angle ${r.angle}: ${r.gained} empty pixels gained colour, ${r.coloured} clear pixels coloured, ${r.band} in the band (all limit 0), ${(r.moved * 100).toFixed(1)}% moved`).join('; ')}` };
+      const ok = rows.every(r => r.gained === 0 && r.coloured === 0 && r.band === 0 && r.holes === 0 && r.moved > .2);
+      return { ok, detail: `${rows.some(r => !r.sorted) ? NO_SORT : ''}${rows.map(r => `angle ${r.angle}: ${r.gained} empty pixels gained colour, ${r.coloured} clear pixels coloured, ${r.band} in the band, ${r.holes} covered pixels gone empty (all limit 0), ${(r.moved * 100).toFixed(1)}% moved`).join('; ')}` };
     },
   },
   {
@@ -229,14 +232,15 @@ const CHECKS = [
   },
   {
     name: 'sort-range',
-    // Low .25 and High .8: every pixel outside the range is where it was, byte for byte, and pixels inside move.
+    // Low .25 and High .8, at angles 0 and 45: every pixel outside the range is where it was, byte for byte, and pixels
+    // inside move.
     // Inverted: every pixel inside the range stays, and pixels outside move. Values within .002 of an edge are skipped.
     // On noise, out-of-range pixels form short runs, and a run already in order does not move, so over 10% must move.
     run: async ({ page }) => {
       const rows = await page.evaluate(async () => {
         const q = window.sq, W = 960, H = 540, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], rows = [];
-        for (const invert of [0, 1]) {
-          const res = q.sortFloat({ sortAmount: 1, sortAngle: 0, sortLow: .25, sortHigh: .8, sortInvert: invert }, W, H, q.noisePixel);
+        for (const [angle, invert] of [[0, 0], [0, 1], [45, 0], [45, 1]]) {
+          const res = q.sortFloat({ sortAmount: 1, sortAngle: angle, sortLow: .25, sortHigh: .8, sortInvert: invert }, W, H, q.noisePixel);
           let shifted = 0, fixed = 0, moved = 0, movable = 0;
           for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
             const i = res.input(x, y), v = luma(i);
@@ -244,12 +248,12 @@ const CHECKS = [
             const stays = (v >= .25 && v <= .8) === !!invert, same = res.at(x, y).join() === i.join();
             if (stays) { fixed++; if (!same) shifted++; } else { movable++; if (!same) moved++; }
           }
-          rows.push({ invert, shifted, fixed, moved: moved / movable, sorted: res.sorted });
+          rows.push({ angle, invert, shifted, fixed, moved: moved / movable, sorted: res.sorted });
         }
         return rows;
       });
       const ok = rows.every(r => r.shifted === 0 && r.fixed > 10000 && r.moved > .1);
-      return { ok, detail: `${rows.some(r => !r.sorted) ? NO_SORT : ''}${rows.map(r => `${r.invert ? 'inverted' : 'plain range'}: ${r.shifted} of ${r.fixed} pixels that should stay moved (limit 0), ${(r.moved * 100).toFixed(1)}% of the rest moved (over 10%)`).join('; ')}` };
+      return { ok, detail: `${rows.some(r => !r.sorted) ? NO_SORT : ''}${rows.map(r => `angle ${r.angle} ${r.invert ? 'inverted' : 'plain range'}: ${r.shifted} of ${r.fixed} pixels that should stay moved (limit 0), ${(r.moved * 100).toFixed(1)}% of the rest moved (over 10%)`).join('; ')}` };
     },
   },
   {
@@ -360,11 +364,34 @@ const CHECKS = [
   },
   {
     name: 'sort-gate',
-    // Pixel sort at its defaults may add at most GATE_MS to a 1920x1080 frame. Angle 45 is reported beside it.
+    // Pixel sort at its defaults may add at most GATE_MS to a 1920x1080 frame. Plain and sorted alternate within each
+    // of 7 rounds of 20 frames, each round gives a difference, and the gate takes the lower quartile, so a burst of other
+    // GPU work in one round cannot fail it. A loaded machine (1-minute load average over 2) makes the timing
+    // inconclusive: wait and retry twice, then report inconclusive rather than fail. Angle 45 is reported beside it.
     run: async ({ page }) => {
-      const ms = await timeFrames(page, [['plain', {}], ['defaults', { sortAmount: 1 }], ['angle 45', { sortAmount: 1, sortAngle: 45 }]], 1920, 1080, 20);
-      const added = ms[1] - ms[0], diagonal = ms[2] - ms[0];
-      return { ok: added <= GATE_MS && added > .2, detail: `${added <= .2 ? NO_SORT : ''}defaults add ${added.toFixed(2)} ms (limit ${GATE_MS}); angle 45 adds ${diagonal.toFixed(2)} ms; plain ${ms[0].toFixed(2)} ms` };
+      const loads = [];
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt) await new Promise(r => setTimeout(r, 60000));
+        const load = os.loadavg()[0]; loads.push(load.toFixed(2));
+        if (load > 2) { console.log(`inconclusive: machine loaded (load average ${load.toFixed(2)}), attempt ${attempt + 1} of 3`); continue; }
+        const r = await page.evaluate(async () => {
+          const q = window.sq, gl = q.renderer.renderer.getContext(), one = new Uint8Array(4), W = 1920, H = 1080, frames = 20, rounds = 7;
+          const sync = () => { q.renderer.renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); };
+          const projects = [{}, { sortAmount: 1 }, { sortAmount: 1, sortAngle: 45 }].map(params => q.project([q.smooth(params)]));
+          for (const p of projects) { await q.renderer.prepare(p); for (let i = 0; i < 3; i++) q.renderer.render(p, .9, W, H); }
+          const time = p => { sync(); const start = performance.now(); for (let i = 0; i < frames; i++) q.renderer.render(p, .9 + i * .01, W, H); sync(); return (performance.now() - start) / frames; };
+          const defaults = [], diagonal = [], plain = [];
+          for (let round = 0; round < rounds; round++) {
+            const a = time(projects[0]), b = time(projects[1]), c = time(projects[0]), d = time(projects[2]);
+            plain.push(a); defaults.push(b - a); diagonal.push(d - c);
+          }
+          const quartile = v => [...v].sort((x, y) => x - y)[Math.floor((v.length - 1) / 4)];
+          return { added: quartile(defaults), diagonal: quartile(diagonal), plain: quartile(plain), rounds: defaults.map(v => v.toFixed(1)).join(' ') };
+        });
+        const ok = r.added <= GATE_MS && r.added > .2;
+        return { ok, detail: `${r.added <= .2 ? NO_SORT : ''}load average ${load.toFixed(2)}; defaults add ${r.added.toFixed(2)} ms, lower quartile of 7 rounds (${r.rounds}) (limit ${GATE_MS}); angle 45 adds ${r.diagonal.toFixed(2)} ms (report only); plain ${r.plain.toFixed(2)} ms` };
+      }
+      return { ok: true, inconclusive: true, detail: `machine loaded on 3 attempts a minute apart (load averages ${loads.join(', ')}, limit 2); not timed` };
     },
   },
 ];
@@ -499,12 +526,13 @@ try {
     catch (error) { result = { ok: false, detail: String(error?.message ?? error).split('\n')[0] }; }
     if (errors.length) result = { ok: false, detail: `${result.detail}; page error: ${errors[0].slice(0, 300)}` };
     results.push({ name: check.name, ...result });
-    console.log(`${result.ok ? 'PASS' : 'FAIL'} ${check.name}: ${result.detail}`);
+    console.log(`${result.inconclusive ? 'INCONCLUSIVE' : result.ok ? 'PASS' : 'FAIL'} ${check.name}: ${result.detail}`);
   }
 } finally {
   await fs.writeFile(path.join(out, 'report.json'), JSON.stringify(results, null, 2));
   await app.close();
 }
 const failed = results.filter(r => !r.ok).length;
-console.log(`${results.length - failed} passed, ${failed} failed`);
+const inconclusive = results.filter(r => r.inconclusive).length;
+console.log(`${results.length - failed - inconclusive} passed, ${failed} failed${inconclusive ? `, ${inconclusive} inconclusive` : ''}`);
 if (failed || results.length !== selected.length) process.exitCode = 1;

@@ -155,6 +155,21 @@ bool inFrame(vec2 point) { return all(greaterThanEqual(point, vec2(0.))) && all(
 uniform sampler2D uRange;
 ivec2 lineRange(int j) { return ivec2(texelFetch(uRange, ivec2(0, j), 0).rg); }
 bool outside(ivec2 b, ivec2 range) { return b.x < range.x || b.x > range.y; }
+uniform int uBy;
+uniform float uLow, uHigh, uInvert;
+// Brightness, Hue or Saturation of the unpremultiplied colour, in 4096 steps.
+int level(vec4 c) {
+  vec3 u = c.rgb / c.a;
+  float hi = max(u.r, max(u.g, u.b)), lo = min(u.r, min(u.g, u.b)), d = hi - lo, v;
+  if (uBy == 0) v = dot(u, vec3(.2126, .7152, .0722));
+  else if (uBy == 2) v = hi > 0. ? d / hi : 0.;
+  else if (d <= 0.) v = 0.;
+  else v = fract((hi == u.r ? (u.g - u.b) / d : hi == u.g ? 2. + (u.b - u.r) / d : 4. + (u.r - u.g) / d) / 6. + 1.);
+  return int(floor(clamp(v, 0., 1.) * 4095. + .5));
+}
+bool inValueRange(int q) { float v = float(q) / 4095.; return (v >= uLow && v <= uHigh) != (uInvert > .5); }
+// Whether a pixel's colour can join a run: covered and in range.
+bool sorts(vec4 c) { return c.a >= 1. / 255. && inValueRange(level(c)); }
 // The source pixel at a frame pixel (y down), read whole from a source of any size.
 vec4 framePixel(sampler2D source, ivec2 px) {
   vec2 uv = (vec2(px.x, uSize.y - 1. - float(px.y)) + .5) / uSize;
@@ -181,8 +196,8 @@ void main() {
  */
 export const sortRunFragment = sortCommon + /* glsl */`
 uniform sampler2D uColour, uKeys;
-uniform int uMode, uMaxRun, uBy;
-uniform float uLow, uHigh, uInvert, uReverse, uChance, uSeed;
+uniform int uMode, uMaxRun;
+uniform float uReverse, uChance, uSeed;
 uvec3 pcg(uvec3 v) {
   v = v * 1664525u + 1013904223u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
@@ -190,23 +205,12 @@ uvec3 pcg(uvec3 v) {
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   return v;
 }
-// Brightness, Hue or Saturation of the unpremultiplied colour, in 4096 steps.
-int level(vec4 c) {
-  vec3 u = c.rgb / c.a;
-  float hi = max(u.r, max(u.g, u.b)), lo = min(u.r, min(u.g, u.b)), d = hi - lo, v;
-  if (uBy == 0) v = dot(u, vec3(.2126, .7152, .0722));
-  else if (uBy == 2) v = hi > 0. ? d / hi : 0.;
-  else if (d <= 0.) v = 0.;
-  else v = fract((hi == u.r ? (u.g - u.b) / d : hi == u.g ? 2. + (u.b - u.r) / d : 4. + (u.r - u.g) / d) / 6. + 1.);
-  return int(floor(clamp(v, 0., 1.) * 4095. + .5));
-}
 bool sortable(ivec2 b, out int q) {
   vec4 c = texelFetch(uColour, b, 0);
   q = 0;
   if (!inFrame(framePoint(b)) || c.a < 1. / 255.) return false;
   q = level(c);
-  float v = float(q) / 4095.;
-  return (v >= uLow && v <= uHigh) != (uInvert > .5);
+  return inValueRange(q);
 }
 void main() {
   ivec2 b = ivec2(gl_FragCoord.xy), range = lineRange(b.y);
@@ -265,15 +269,21 @@ void main() {
 `;
 }
 
-/** Gather: the colour that sorted to a buffer sample, read whole from where its index says it came from. */
+/**
+ * Gather: where the sample that sorted to buffer sample b came from (its index along the line), and the frame point a
+ * frame pixel takes when it moves as its nearest sample did.
+ */
 export const sortGatherFragment = /* glsl */`
 uniform sampler2D uColour, uKeys;
-vec4 gathered(ivec2 b) { return texelFetch(uColour, ivec2(int(texelFetch(uKeys, b, 0).g), b.y), 0); }
+int gatheredFrom(ivec2 b) { return int(texelFetch(uKeys, b, 0).g); }
+vec2 movedPoint(vec2 point, ivec2 b, int from) { return point + framePoint(ivec2(from, b.y)) - framePoint(b); }
 `;
 
 /**
- * Back: each frame pixel takes the nearest buffer sample's gathered colour, mixed with the plain layer by the amount.
- * Pixels empty in the plain layer stay empty, so nothing lands outside coverage.
+ * Back: a frame pixel that cannot sort (empty or out of range), or whose nearest sample did not move, stays plain, byte
+ * for byte, so off-axis resampling never drops or repeats unsorted pixels. A pixel whose sample moved moves the same
+ * distance along the line and takes the source pixel it lands on, so a run lands whole without holes; if that pixel
+ * cannot sort (the run's edge), it takes the moved sample's own colour instead. Mixed with plain by the amount.
  */
 export const sortBackFragment = sortCommon + sortGatherFragment + /* glsl */`
 uniform sampler2D uSource;
@@ -281,9 +291,15 @@ uniform float uAmount;
 void main() {
   vec2 point = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
   vec4 plain = framePixel(uSource, ivec2(floor(point)));
-  if (plain.a < 1. / 255.) { gl_FragColor = plain; return; }
   ivec2 b = bufferAt(point), range = lineRange(b.y);
-  vec4 sorted = gathered(ivec2(clamp(b.x, range.x, range.y), b.y));
+  // An empty range is unreachable from a frame pixel (the nearest line passes within half a pixel of its centre, so it
+  // meets the frame); checked anyway so clamp never sees min > max.
+  if (!sorts(plain) || range.x > range.y) { gl_FragColor = plain; return; }
+  b.x = clamp(b.x, range.x, range.y);
+  int from = gatheredFrom(b);
+  if (from == b.x) { gl_FragColor = plain; return; }
+  vec4 sorted = framePixel(uSource, clamp(ivec2(floor(movedPoint(point, b, from))), ivec2(0), ivec2(uSize) - 1));
+  if (!sorts(sorted)) sorted = texelFetch(uColour, ivec2(from, b.y), 0);
   gl_FragColor = uAmount >= 1. ? sorted : mix(plain, sorted, uAmount);
 }
 `;

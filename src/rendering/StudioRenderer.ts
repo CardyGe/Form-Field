@@ -374,11 +374,12 @@ export class StudioRenderer {
   /** The largest buffer this frame asked for. */
   private sortNeed: [number, number] = [0, 0];
   /** Geometry every sort pass shares (see sort.ts). */
-  private readonly sortGeometry: Uniforms = { uSize: { value: new THREE.Vector2(1, 1) }, uDir: { value: new THREE.Vector2(1, 0) }, uSpan: { value: new THREE.Vector2(1, 1) }, uStep: { value: new THREE.Vector2(1, 1) }, uSamples: { value: 1 }, uRange: { value: null } };
+  private readonly sortGeometry: Uniforms = { uSize: { value: new THREE.Vector2(1, 1) }, uDir: { value: new THREE.Vector2(1, 0) }, uSpan: { value: new THREE.Vector2(1, 1) }, uStep: { value: new THREE.Vector2(1, 1) }, uSamples: { value: 1 }, uRange: { value: null },
+    uBy: { value: 0 }, uLow: { value: 0 }, uHigh: { value: 1 }, uInvert: { value: 0 } };
   private readonly sortMap = material(sortMapFragment, { ...this.sortGeometry, uSource: { value: null } });
   private readonly sortRun = material(sortRunFragment, {
-    ...this.sortGeometry, uColour: { value: null }, uKeys: { value: null }, uMode: { value: 0 }, uMaxRun: { value: 1 }, uBy: { value: 0 },
-    uLow: { value: 0 }, uHigh: { value: 1 }, uInvert: { value: 0 }, uReverse: { value: 0 }, uChance: { value: 1 }, uSeed: { value: 0 },
+    ...this.sortGeometry, uColour: { value: null }, uKeys: { value: null }, uMode: { value: 0 }, uMaxRun: { value: 1 },
+    uReverse: { value: 0 }, uChance: { value: 1 }, uSeed: { value: 0 },
   });
   /** The sort network, one program per number of steps a pass runs (1 to 3). */
   private readonly sortSteps = [1, 2, 3].map(steps => material(sortStepFragment(steps), { ...this.sortGeometry, uKeys: { value: null }, uMasks: { value: [0, 0, 0] } }));
@@ -1534,9 +1535,9 @@ export class StudioRenderer {
     this.sortMap.uniforms.uSource.value = source;
     this.draw(this.sortMap, colour);
     const run = this.sortRun.uniforms, within = (key: string, fallback: number) => Math.min(1, Math.max(0, number(layer, key, fallback)));
-    run.uColour.value = colour.texture; run.uBy.value = Math.min(2, Math.max(0, Math.round(number(layer, 'sortBy', 0))));
-    run.uLow.value = number(layer, 'sortLow', .25); run.uHigh.value = number(layer, 'sortHigh', .8);
-    run.uInvert.value = Math.round(number(layer, 'sortInvert', 0)); run.uReverse.value = Math.round(number(layer, 'sortReverse', 0));
+    run.uColour.value = colour.texture; geo.uBy.value = Math.min(2, Math.max(0, Math.round(number(layer, 'sortBy', 0))));
+    geo.uLow.value = number(layer, 'sortLow', .25); geo.uHigh.value = number(layer, 'sortHigh', .8);
+    geo.uInvert.value = Math.round(number(layer, 'sortInvert', 0)); run.uReverse.value = Math.round(number(layer, 'sortReverse', 0));
     run.uMaxRun.value = sortMaxRun(Math.min(2048, Math.max(2, number(layer, 'sortLength', 400))), height, g.spacing);
     run.uChance.value = within('sortChance', 1);
     // Wrapped to 0..1000: a negative seed would make the shader's unsigned hash input undefined.
