@@ -120,6 +120,55 @@ export function sortLineRanges(width: number, height: number, g: ReturnType<type
   return into;
 }
 
+const TAU = Math.PI * 2;
+
+/**
+ * Rays and Rings: sort lines around a centre given in frame units (-.5..+.5 of width and height, Y up), here in pixels
+ * with y down; `radius` reaches the farthest corner. Rays (shape 1): one ray per output pixel of circumference at that
+ * radius, at most 4096, `lineSpacing` radians apart, each `samples` samples `spacing` px apart outward. Rings (shape 2):
+ * one ring per output pixel of radius, `lineSpacing` px apart; ring j holds sortLineLength of its own circumference in
+ * samples (see sortPolarRanges), and `length` is the outermost ring's.
+ */
+export function sortPolar(width: number, height: number, shape: number, centreX: number, centreY: number) {
+  const centre: [number, number] = [width * (.5 + centreX), height * (.5 - centreY)];
+  const radius = Math.max(1, ...[0, width].flatMap(x => [0, height].map(y => Math.hypot(x - centre[0], y - centre[1]))));
+  if (shape === 1) {
+    const length = sortLineLength(radius), spacing = Math.max(1, radius / length), lines = Math.min(4096, Math.ceil(TAU * radius - 1e-6));
+    return { shape, centre, radius, length, spacing, samples: Math.min(length, Math.ceil(radius / spacing - 1e-6)), lines, lineSpacing: TAU / lines };
+  }
+  const lines = Math.max(1, Math.ceil(radius - 1e-6)), lineSpacing = radius / lines, length = sortLineLength(TAU * (lines - .5) * lineSpacing);
+  return { shape, centre, radius, length, spacing: 1, samples: length, lines, lineSpacing };
+}
+
+/** How far a ray from `centre` at angle `a` (y down) runs inside the frame. */
+function rayExit(width: number, height: number, centre: [number, number], a: number): number {
+  const d = [Math.cos(a), Math.sin(a)], size = [width, height];
+  let t = Infinity;
+  for (let i = 0; i < 2; i++) if (Math.abs(d[i]) > 1e-12) t = Math.min(t, ((d[i] > 0 ? size[i] : 0) - centre[i]) / d[i]);
+  return Math.max(0, t);
+}
+
+/**
+ * sortLineRanges for Rays and Rings, with the lines turned by `turn` radians. A ray's range runs from the centre to a
+ * sample past where its angular cell (the angles whose nearest ray it is) leaves the frame; a ring's is all its samples,
+ * so its sample count is range end + 1.
+ */
+export function sortPolarRanges(width: number, height: number, g: ReturnType<typeof sortPolar>, turn: number, into: Float32Array): Float32Array {
+  const corners = [0, width].flatMap(x => [0, height].map(y => [x, y]));
+  for (let j = 0; j < g.lines; j++) {
+    into[2 * j] = 0;
+    if (g.shape !== 1) { into[2 * j + 1] = sortLineLength(TAU * (j + .5) * g.lineSpacing) - 1; continue; }
+    const from = j * g.lineSpacing + turn;
+    let exit = Math.max(rayExit(width, height, g.centre, from), rayExit(width, height, g.centre, from + g.lineSpacing));
+    for (const [x, y] of corners) {
+      const a = Math.atan2(y - g.centre[1], x - g.centre[0]), within = (((a - from) % TAU) + TAU) % TAU;
+      if (within < g.lineSpacing) exit = Math.max(exit, Math.hypot(x - g.centre[0], y - g.centre[1]));
+    }
+    into[2 * j + 1] = Math.min(g.samples - 1, Math.floor(exit / g.spacing) + 1);
+  }
+  return into;
+}
+
 /** Max run in buffer samples: `length` pixels of a 1080-line frame, at `spacing` pixels per sample. */
 export function sortMaxRun(length: number, height: number, spacing: number): number {
   return Math.max(1, Math.floor(length * height / 1080 / spacing + 1e-9));
@@ -137,28 +186,62 @@ export function sortPasses(length: number): number[][] {
 }
 
 /*
- * The pass, in buffer space: each line is a texel row, each sample a texel. Geometry is the Across mapping between
- * buffer samples and frame points (in pixels, y down); Rays and Rings replace these two functions.
+ * The pass, in buffer space: each line is a texel row, each sample a texel. Geometry is the mapping between buffer
+ * samples and frame points (in pixels, y down), by the SHAPE define: Across (0), Rays (1, rows are angles, samples
+ * radius) or Rings (2, rows are radii, samples angles). A define rather than a uniform, so each shape is its own
+ * program and Across compiles exactly as it did alone. Polar uniforms: uCentre in pixels, uTurn the spin in radians, uSpan.y the
+ * line count; uStep is (radius per sample, radians per ray) for Rays and (unused, radius per ring) for Rings.
  */
 const sortCommon = /* glsl */`
 precision highp float;
 precision highp int;
-uniform vec2 uSize, uDir, uSpan, uStep;
+#ifndef SHAPE
+#define SHAPE 0
+#endif
+uniform vec2 uSize, uDir, uSpan, uStep, uCentre;
 uniform int uSamples;
-vec2 framePoint(ivec2 b) {
-  vec2 t = (vec2(b) + .5) * uStep - .5 * uSpan;
-  return .5 * uSize + t.x * uDir + t.y * vec2(-uDir.y, uDir.x);
-}
-// The nearest buffer sample to a frame point.
-ivec2 bufferAt(vec2 point) {
-  vec2 r = point - .5 * uSize, t = (vec2(dot(r, uDir), dot(r, vec2(-uDir.y, uDir.x))) + .5 * uSpan) / uStep;
-  return clamp(ivec2(floor(t)), ivec2(0), ivec2(uSamples, int(ceil(uSpan.y / uStep.y - 1e-3))) - 1);
-}
-bool inFrame(vec2 point) { return all(greaterThanEqual(point, vec2(0.))) && all(lessThan(point, uSize)); }
+uniform float uTurn;
+const float TAU = 6.28318530718;
 // The samples of line j that can matter (see sortLineRanges); empty when x > y.
 uniform sampler2D uRange;
 ivec2 lineRange(int j) { return ivec2(texelFetch(uRange, ivec2(0, j), 0).rg); }
 bool outside(ivec2 b, ivec2 range) { return b.x < range.x || b.x > range.y; }
+// Rings: ring j's sample count (its range is all of them).
+float ringSamples(int j) { return float(lineRange(j).y + 1); }
+vec2 polarPoint(float r, float a) { return uCentre + r * vec2(cos(a), sin(a)); }
+vec2 framePoint(ivec2 b) {
+#if SHAPE == 1
+  return polarPoint((float(b.x) + .5) * uStep.x, (float(b.y) + .5) * uStep.y + uTurn);
+#elif SHAPE == 2
+  return polarPoint((float(b.y) + .5) * uStep.y, (float(b.x) + .5) * TAU / ringSamples(b.y) + uTurn);
+#else
+  vec2 t = (vec2(b) + .5) * uStep - .5 * uSpan;
+  return .5 * uSize + t.x * uDir + t.y * vec2(-uDir.y, uDir.x);
+#endif
+}
+// A frame point's distance from the centre and its turn past the first ray or sample, 0 to 1.
+vec2 polarOf(vec2 point) {
+  vec2 r = point - uCentre;
+  return vec2(length(r), r == vec2(0.) ? 0. : fract((atan(r.y, r.x) - uTurn) / TAU));
+}
+// The nearest buffer sample to a frame point.
+ivec2 bufferAt(vec2 point) {
+#if SHAPE == 0
+  vec2 r = point - .5 * uSize, t = (vec2(dot(r, uDir), dot(r, vec2(-uDir.y, uDir.x))) + .5 * uSpan) / uStep;
+  return clamp(ivec2(floor(t)), ivec2(0), ivec2(uSamples, int(ceil(uSpan.y / uStep.y - 1e-3))) - 1);
+#else
+  vec2 p = polarOf(point);
+  int lines = int(uSpan.y);
+#if SHAPE == 1
+  return ivec2(min(int(floor(p.x / uStep.x)), uSamples - 1), min(int(floor(p.y * float(lines))), lines - 1));
+#else
+  int j = min(int(floor(p.x / uStep.y)), lines - 1);
+  float n = ringSamples(j);
+  return ivec2(min(int(floor(p.y * n)), int(n) - 1), j);
+#endif
+#endif
+}
+bool inFrame(vec2 point) { return all(greaterThanEqual(point, vec2(0.))) && all(lessThan(point, uSize)); }
 uniform int uBy;
 uniform float uLow, uHigh, uInvert;
 // Brightness, Hue or Saturation of the unpremultiplied colour, in 4096 steps.
@@ -196,12 +279,20 @@ void main() {
  * Runs, in three modes. 0: each sample points at the sample before it when both are active, else at itself. 1: three
  * pointer jumps, so each pass reaches 8 times as far (log2 of the line's samples jumps reach every run's start). 2: the key, R = run start * 4096 plus the
  * 12-bit value (4095 minus it when reversed) and G = the sample's index; Max run splits runs and Chance drops whole
- * runs. An inactive sample keys as its own run, so it stays put.
+ * runs. An inactive sample keys as its own run, so it stays put. A ray's first sample never sorts, so the centre stays.
  */
 export const sortRunFragment = sortCommon + /* glsl */`
 uniform sampler2D uColour, uKeys;
 uniform int uMode, uMaxRun;
-uniform float uReverse, uChance, uSeed;
+uniform float uReverse, uChance, uSeed, uRunPixels;
+// Max run in samples: uMaxRun, or for a ring, uRunPixels over that ring's pixels per sample.
+int maxRun(int j, ivec2 range) {
+#if SHAPE != 2
+  return uMaxRun;
+#else
+  return max(1, int(floor(uRunPixels * float(range.y + 1) / (TAU * (float(j) + .5) * uStep.y) + 1e-6)));
+#endif
+}
 uvec3 pcg(uvec3 v) {
   v = v * 1664525u + 1013904223u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
@@ -212,7 +303,7 @@ uvec3 pcg(uvec3 v) {
 bool sortable(ivec2 b, out int q) {
   vec4 c = texelFetch(uColour, b, 0);
   q = 0;
-  if (!inFrame(framePoint(b)) || c.a < 1. / 255.) return false;
+  if ((SHAPE == 1 && b.x == 0) || !inFrame(framePoint(b)) || c.a < 1. / 255.) return false;
   q = level(c);
   return inValueRange(q);
 }
@@ -232,7 +323,8 @@ void main() {
     bool on = sortable(b, q);
     int start = int(texelFetch(uKeys, b, 0).r);
     if (on) {
-      start += (i - start) / uMaxRun * uMaxRun;
+      int run = maxRun(b.y, range);
+      start += (i - start) / run * run;
       uvec3 h = pcg(uvec3(uint(start), uint(b.y), uint(uSeed) + 7919u));
       if (uChance < 1. && float(h.x >> 8u) / 16777216. >= uChance) on = false;
     }
@@ -275,19 +367,34 @@ void main() {
 
 /**
  * Gather: where the sample that sorted to buffer sample b came from (its index along the line), and the frame point a
- * frame pixel takes when it moves as its nearest sample did.
+ * frame pixel takes when it moves as its nearest sample did: along the line for Across, out along its own ray for
+ * Rays, and around its own circle for Rings, so its radius holds.
  */
 export const sortGatherFragment = /* glsl */`
 uniform sampler2D uColour, uKeys;
 int gatheredFrom(ivec2 b) { return int(texelFetch(uKeys, b, 0).g); }
-vec2 movedPoint(vec2 point, ivec2 b, int from) { return point + framePoint(ivec2(from, b.y)) - framePoint(b); }
+vec2 movedPoint(vec2 point, ivec2 b, int from) {
+#if SHAPE == 0
+  return point + framePoint(ivec2(from, b.y)) - framePoint(b);
+#else
+  vec2 r = point - uCentre;
+  float d = float(from - b.x);
+#if SHAPE == 1
+  return r == vec2(0.) ? point : uCentre + r * (1. + d * uStep.x / length(r));
+#else
+  float a = d * TAU / ringSamples(b.y), c = cos(a), s = sin(a);
+  return uCentre + vec2(c * r.x - s * r.y, s * r.x + c * r.y);
+#endif
+#endif
+}
 `;
 
 /**
  * Back: a frame pixel that cannot sort (empty or out of range), or whose nearest sample did not move, stays plain, byte
  * for byte, so off-axis resampling never drops or repeats unsorted pixels. A pixel whose sample moved moves the same
  * distance along the line and takes the source pixel it lands on, so a run lands whole without holes; if that pixel
- * cannot sort (the run's edge), it takes the moved sample's own colour instead. Mixed with plain by the amount.
+ * is outside the frame or cannot sort (the run's edge), it takes the moved sample's own colour instead. Mixed with
+ * plain by the amount.
  */
 export const sortBackFragment = sortCommon + sortGatherFragment + /* glsl */`
 uniform sampler2D uSource;
@@ -302,7 +409,8 @@ void main() {
   b.x = clamp(b.x, range.x, range.y);
   int from = gatheredFrom(b);
   if (from == b.x) { gl_FragColor = plain; return; }
-  vec4 sorted = framePixel(uSource, clamp(ivec2(floor(movedPoint(point, b, from))), ivec2(0), ivec2(uSize) - 1));
+  vec2 moved = movedPoint(point, b, from);
+  vec4 sorted = inFrame(moved) ? framePixel(uSource, ivec2(floor(moved))) : vec4(0.);
   if (!sorts(sorted)) sorted = texelFetch(uColour, ivec2(from, b.y), 0);
   gl_FragColor = uAmount >= 1. ? sorted : mix(plain, sorted, uAmount);
 }

@@ -27,7 +27,8 @@ const NO_SORT = 'Pixel sort does not change the render. ';
 // Every value sorts, in one run per line as long as the frame allows.
 const ALL = { sortAmount: 1, sortLow: 0, sortHigh: 1, sortLength: 2048 };
 const COST_SIZES = [[960, 540], [1920, 1080], [3840, 2160]];
-const COST_CASES = [['defaults (angle 90)', { sortAmount: 1 }], ['angle 0', { sortAmount: 1, sortAngle: 0 }], ['angle 45', { sortAmount: 1, sortAngle: 45 }]];
+const COST_CASES = [['defaults (angle 90)', { sortAmount: 1 }], ['angle 0', { sortAmount: 1, sortAngle: 0 }], ['angle 45', { sortAmount: 1, sortAngle: 45 }], ['Rays', { sortAmount: 1, sortShape: 1 }], ['Rings', { sortAmount: 1, sortShape: 2 }]];
+const TAU = Math.PI * 2;
 
 // Mean ms per frame for each case at W x H, the median of three rounds of `frames` frames.
 const timeFrames = async (page, cases, W, H, frames = 12) => page.evaluate(async ([cases, W, H, frames]) => {
@@ -283,7 +284,8 @@ const CHECKS = [
   {
     name: 'sort-seek',
     // Frame 60 drawn directly, then after frames 90 and 10: the same bytes. Phase 0 and TAU match. The seam (TAU - 1e-4
-    // against 0) is reported beside plain's: sorting magnifies the source's own tiny change there, and Task 3 gates it.
+    // against 0) is reported beside plain's: sorting magnifies the moving source's own tiny change there, so the seam
+    // gates (sort-swing, sort-spin) use a static source.
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
         const q = window.sq, total = 300, phase = f => f * Math.PI * 2 / total;
@@ -316,6 +318,203 @@ const CHECKS = [
     },
   },
   {
+    name: 'sort-rays',
+    // Rays from the middle of a 960x540 frame: noise under .6, and a bright arc at radius 100 from 10 to 80 degrees
+    // (y down). Sorted low to high outward, the arc's pixels land farther out on the same rays: none leaves the wedge
+    // (2 degree margin) and their mean radius grows past 200. Under .5% come nearer the centre: at the wedge's sharp
+    // edges a moved pixel can land on the neighbouring ray's bright pixel (the back-map takes the source pixel where it
+    // lands). Rays near the centre are denser than pixels, so a bright pixel can land on several. The four pixels
+    // touching the centre stay exactly as they were.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async all => {
+        const q = window.sq, W = 960, H = 540, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+        const polar = (x, y) => { const dx = x + .5 - W / 2, dy = y + .5 - H / 2; return [Math.hypot(dx, dy), Math.atan2(dy, dx) * 180 / Math.PI]; };
+        const arc = (x, y) => { const [d, a] = polar(x, y); return Math.abs(d - 100) <= 2 && a >= 10 && a <= 80; };
+        const res = q.sortFloat({ ...all, sortShape: 1 }, W, H, (x, y) => { if (arc(x, y)) return [1, 1, 1, 1]; const c = q.noisePixel(x, y); return [c[0] * .6, c[1] * .6, c[2] * .6, 1]; });
+        let bright = 0, strays = 0, nearer = 0, radius = 0, input = 0, nearest = Infinity;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          if (luma(res.input(x, y)) > .95) input++;
+          if (luma(res.at(x, y)) <= .95) continue;
+          const [d, a] = polar(x, y); bright++; radius += d;
+          if (a < 8 || a > 82) strays++;
+          if (d < 98) nearer++;
+          nearest = Math.min(nearest, d);
+        }
+        let centre = 0;
+        for (const [x, y] of [[479, 269], [480, 269], [479, 270], [480, 270]]) if (res.at(x, y).join() !== res.input(x, y).join()) centre++;
+        return { bright, input, strays, nearer, nearest, radius: radius / Math.max(1, bright), centre, sorted: res.sorted };
+      }, ALL);
+      const ok = r.bright > r.input * .5 && r.strays === 0 && r.nearer <= r.bright * .005 && r.radius > 200 && r.centre === 0;
+      return { ok, detail: `${!r.sorted ? NO_SORT : ''}${r.bright} bright pixels (input ${r.input}), mean radius ${r.radius.toFixed(1)} (over 200; input 100), ${r.strays} off the wedge (limit 0), ${r.nearer} nearer the centre than the arc (under .5%), nearest ${r.nearest.toFixed(2)} px; ${r.centre} of 4 centre pixels moved (limit 0)` };
+    },
+  },
+  {
+    name: 'sort-rings',
+    // Rings around the middle of a 960x540 frame: noise under .6, and a bright radial line straight down from the
+    // centre, in dashes at radii 60, 100, 140 and 180. Sorted low to high around each circle, the dashes spread away
+    // from the line (under 20% of bright pixels within 10 degrees of it), and every bright pixel's radius is within
+    // 1 px of some input bright pixel's radius.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async all => {
+        const q = window.sq, W = 960, H = 540, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+        const polar = (x, y) => { const dx = x + .5 - W / 2, dy = y + .5 - H / 2; return [Math.hypot(dx, dy), Math.atan2(dy, dx) * 180 / Math.PI]; };
+        const dash = (x, y) => { const [d] = polar(x, y); return Math.abs(x + .5 - W / 2) < 1.2 && y + .5 > H / 2 && [60, 100, 140, 180].some(k => Math.abs(d - k) <= 1); };
+        const res = q.sortFloat({ ...all, sortShape: 2 }, W, H, (x, y) => { if (dash(x, y)) return [1, 1, 1, 1]; const c = q.noisePixel(x, y); return [c[0] * .6, c[1] * .6, c[2] * .6, 1]; });
+        const radii = [];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (luma(res.input(x, y)) > .95) radii.push(polar(x, y)[0]);
+        let bright = 0, onLine = 0, off = 0, worst = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          if (luma(res.at(x, y)) <= .95) continue;
+          const [d, a] = polar(x, y), gap = Math.min(...radii.map(k => Math.abs(d - k)));
+          bright++; worst = Math.max(worst, gap);
+          if (gap > 1) off++;
+          if (Math.abs(a - 90) < 10) onLine++;
+        }
+        return { bright, input: radii.length, onLine, off, worst, sorted: res.sorted };
+      }, ALL);
+      const ok = r.bright > r.input * .5 && r.onLine < r.bright * .2 && r.off === 0;
+      return { ok, detail: `${!r.sorted ? NO_SORT : ''}${r.bright} bright pixels (input ${r.input}); ${r.onLine} still within 10 degrees of the line (under 20%); ${r.off} more than 1 px from an input radius (limit 0), worst ${r.worst.toFixed(2)} px` };
+    },
+  },
+  {
+    name: 'sort-centre',
+    // Rays with Centre X .25 on a picture that brightens with distance from a quarter frame width right of the middle:
+    // already sorted outward from there, so it all but stays (mean change under .002), while Rays from the middle move
+    // it (over .005). At 960x540 and 3840x2160.
+    run: async ({ page }) => {
+      const rows = await page.evaluate(async all => {
+        const q = window.sq, luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], rows = [];
+        for (const [W, H] of [[960, 540], [3840, 2160]]) {
+          const cx = W * .75, cy = H / 2, far = Math.hypot(cx, cy);
+          const pixel = (x, y) => { const v = .05 + .9 * Math.hypot(x + .5 - cx, y + .5 - cy) / far; return [v, v, v, 1]; };
+          const change = params => {
+            const res = q.sortFloat({ ...all, sortShape: 1, ...params }, W, H, pixel);
+            let sum = 0;
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) sum += Math.abs(luma(res.at(x, y)) - luma(res.input(x, y)));
+            return { mean: sum / (W * H), sorted: res.sorted };
+          };
+          const right = change({ sortCentreX: .25 }), middle = change({});
+          rows.push({ W, right: right.mean, middle: middle.mean, sorted: right.sorted && middle.sorted });
+        }
+        return rows;
+      }, ALL);
+      const ok = rows.every(r => r.right < .002 && r.middle > .005);
+      return { ok, detail: `${rows.some(r => !r.sorted) ? NO_SORT : ''}${rows.map(r => `${r.W}: mean change ${r.right.toFixed(4)} from the expected centre (under .002), ${r.middle.toFixed(4)} from the middle (over .005)`).join('; ')}` };
+    },
+  },
+  {
+    name: 'sort-swing',
+    // A static picture, Range swing 2 with depth .15: phase 0 and a quarter loop differ; phase 0 and TAU give the same
+    // bytes; the seam (TAU - 1e-4 against 0) changes no more than the same step mid-loop (PI - 1e-4 against PI, the
+    // same slope); and phase 1 repeats byte for byte after seeking elsewhere.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, p = q.exact(q.project([q.smooth({ sortAmount: 1, sortSwing: 2, sortSwingDepth: .15 })]));
+        const step = async (a, b) => q.difference(await q.px(p, a), await q.px(p, b));
+        const first = await q.shot(p, 1); await q.shot(p, 2.5); await q.shot(p, .3);
+        return { moves: await step(0, Math.PI / 4), loop: await q.loop(p), mid: await step(Math.PI - 1e-4, Math.PI), seek: q.same(first, await q.shot(p, 1)) };
+      });
+      const ok = r.moves > 1 && r.loop.literal && r.loop.seam <= 2 * r.mid + .05 && r.seek;
+      return { ok, detail: `phase 0 against a quarter loop ${r.moves.toFixed(2)} (over 1); 0/TAU ${r.loop.literal ? 'match' : 'differ'}; seam ${r.loop.seam.toFixed(4)} against mid-loop ${r.mid.toFixed(4)} (at most twice it + .05); after seeking ${r.seek ? 'byte-identical' : 'DIFFERS'}` };
+    },
+  },
+  {
+    name: 'sort-spin',
+    // Spin 1. Across at angle 0 a quarter loop in matches angle 90 unspun, and half a loop in matches angle 180 (under
+    // 1% of pixels differ). Rays and Rings, Chance .5 and Max run 40, on noise that repeats every quarter turn about
+    // the middle: a quarter loop in is the phase 0 picture turned a quarter, within 240 px of the middle (under 2% of
+    // pixels differ, against over 10% unturned). On a static picture each shape's 0 and TAU match and the seam changes
+    // no more than the same step mid-loop.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async all => {
+        const q = window.sq, W = 960, H = 540, cx = W / 2, cy = H / 2;
+        const differ = (a, b, pick) => { let n = 0, d = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const m = pick(x, y); if (!m) continue; n++; if (a.at(x, y).join() !== b.at(...m).join()) d++; } return d / n; };
+        const every = (x, y) => [x, y];
+        const across = [[Math.PI / 2, 90], [Math.PI, 180]].map(([phase, angle]) => differ(
+          q.sortFloat({ ...all, sortAngle: 0, sortSpin: 1 }, W, H, q.noisePixel, phase), q.sortFloat({ ...all, sortAngle: angle }, W, H, q.noisePixel), every));
+        // Noise the same at every quarter turn about the middle: each pixel turned into one quadrant before hashing.
+        const quarter = (x, y) => {
+          let dx = x + .5 - cx, dy = y + .5 - cy;
+          while (!(dx > 0 && dy >= 0) && (dx || dy)) [dx, dy] = [dy, -dx];
+          const c = q.noisePixel(Math.round(dx + 4000), Math.round(dy + 4000));
+          return [c[0], c[1], c[2], 1];
+        };
+        const inside = turn => (x, y) => {
+          const dx = x + .5 - cx, dy = y + .5 - cy;
+          if (Math.hypot(dx, dy) > 240) return null;
+          return turn ? [Math.floor(cx + dy), Math.floor(cy - dx)] : [x, y];
+        };
+        const polar = [];
+        for (const shape of [1, 2]) {
+          const params = { ...all, sortShape: shape, sortSpin: 1, sortChance: .5, sortLength: 40 };
+          const still = q.sortFloat(params, W, H, quarter, 0), turned = q.sortFloat(params, W, H, quarter, Math.PI / 2);
+          polar.push({ shape, turned: differ(turned, still, inside(true)), unturned: differ(turned, still, inside(false)), sorted: still.sorted });
+        }
+        const loops = [];
+        for (const params of [{ sortAngle: 30 }, { sortShape: 1, sortChance: .5 }, { sortShape: 2, sortChance: .5, sortLength: 120 }]) {
+          const p = q.exact(q.project([q.smooth({ sortAmount: 1, sortSpin: 1, ...params })]));
+          loops.push({ loop: await q.loop(p), mid: q.difference(await q.px(p, Math.PI - 1e-4), await q.px(p, Math.PI)) });
+        }
+        return { across, polar, loops };
+      }, ALL);
+      const ok = r.across.every(v => v < .01) && r.polar.every(p => p.turned < .02 && p.unturned > .1) && r.loops.every(l => l.loop.literal && l.loop.seam <= 2 * l.mid + .05);
+      const names = ['Across', 'Rays', 'Rings'];
+      return { ok, detail: `Across quarter loop against angle 90 ${(r.across[0] * 100).toFixed(2)}%, half loop against 180 ${(r.across[1] * 100).toFixed(2)}% (under 1%); ${r.polar.map(p => `${names[p.shape]} quarter loop against phase 0 turned ${(p.turned * 100).toFixed(2)}% (under 2%), unturned ${(p.unturned * 100).toFixed(1)}% (over 10%)`).join('; ')}; ${r.loops.map((l, i) => `${names[i]} 0/TAU ${l.loop.literal ? 'match' : 'differ'}, seam ${l.loop.seam.toFixed(4)} against mid-loop ${l.mid.toFixed(4)}`).join('; ')} (seam at most twice mid-loop + .05)` };
+    },
+  },
+  {
+    name: 'sort-chance',
+    // Chance .5. Across at angle 0: rows of noise cut every 32 px by black (below Low .05), so runs of 31; about half
+    // the runs come out unchanged (within 10 points of 50%). Rays: rings of black every 32 px of radius, so the noise
+    // between them is runs along each ray; about half of its pixels come out unchanged. Rendering again gives the
+    // same bytes.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async all => {
+        const q = window.sq, W = 960, H = 540, params = { ...all, sortLow: .05, sortChance: .5 };
+        const grey = (x, y) => { const c = q.noisePixel(x, y); return [.1 + .8 * c[0], .1 + .8 * c[1], .1 + .8 * c[2], 1]; };
+        const rows = (x, y) => x % 32 === 0 ? [0, 0, 0, 1] : grey(x, y);
+        const a = q.sortFloat({ ...params, sortAngle: 0 }, W, H, rows), a2 = q.sortFloat({ ...params, sortAngle: 0 }, W, H, rows);
+        let runs = 0, kept = 0, same = true;
+        for (let y = 0; y < H; y++) for (let s = 1; s + 31 <= W; s += 32) {
+          runs++;
+          let changed = false;
+          for (let x = s; x < s + 31; x++) if (a.at(x, y).join() !== a.input(x, y).join()) changed = true;
+          if (!changed) kept++;
+        }
+        for (let y = 0; y < H; y += 7) for (let x = 0; x < W; x++) if (a.at(x, y).join() !== a2.at(x, y).join()) same = false;
+        const rings = (x, y) => Math.floor(Math.hypot(x + .5 - W / 2, y + .5 - H / 2)) % 32 === 0 ? [0, 0, 0, 1] : grey(x, y);
+        const b = q.sortFloat({ ...params, sortShape: 1 }, W, H, rings), b2 = q.sortFloat({ ...params, sortShape: 1 }, W, H, rings);
+        let lit = 0, still = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = b.input(x, y); if (!i[0]) continue;
+          lit++; if (b.at(x, y).join() === i.join()) still++;
+          if (y % 7 === 0 && b.at(x, y).join() !== b2.at(x, y).join()) same = false;
+        }
+        return { across: kept / runs, rays: still / lit, same, sorted: a.sorted && b.sorted };
+      }, ALL);
+      const ok = Math.abs(r.across - .5) <= .1 && Math.abs(r.rays - .5) <= .1 && r.same;
+      return { ok, detail: `${!r.sorted ? NO_SORT : ''}Across ${(r.across * 100).toFixed(1)}% of runs unchanged, Rays ${(r.rays * 100).toFixed(1)}% of pixels unchanged (both 40-60%); rendering again ${r.same ? 'byte-identical' : 'DIFFERS'}` };
+    },
+  },
+  {
+    name: 'sort-polar-scale',
+    // Rays and Rings for a 960 preview and a 3840 export, the export averaged down 4x4 in linear light.
+    run: async ({ page }) => {
+      const rows = await page.evaluate(async () => {
+        const q = window.sq, rows = [];
+        const plain = await q.px(q.exact(q.project([q.smooth()])));
+        for (const [name, params] of [['Rays', { sortAmount: 1, sortShape: 1 }], ['Rings', { sortAmount: 1, sortShape: 2 }], ['Rays off centre, Max run 120', { sortAmount: 1, sortShape: 1, sortCentreX: .3, sortCentreY: -.2, sortLength: 120 }], ['Rings off centre, Max run 120', { sortAmount: 1, sortShape: 2, sortCentreX: -.2, sortCentreY: .3, sortLength: 120 }]]) {
+          const p = q.exact(q.project([q.smooth(params)]));
+          const small = await q.px(p, .9, 960, 540), big = await q.px(p, .9, 3840, 2160);
+          rows.push({ name, mean: q.difference(small, q.linearDown(big, 960, 540, 4)), change: q.difference(small, plain) });
+        }
+        return rows;
+      });
+      const ok = rows.every(r => r.mean < 5 && r.change > 1);
+      return { ok, detail: `${rows.some(r => r.change <= 1) ? NO_SORT : ''}${rows.map(r => `${r.name}: ${r.mean.toFixed(3)} (moved ${r.change.toFixed(2)})`).join(', ')} (limit 5/255)` };
+    },
+  },
+  {
     name: 'sort-engage',
     // An amount of .001 is all but plain; an amount of 1 is not.
     run: async ({ page }) => {
@@ -341,7 +540,7 @@ const CHECKS = [
           q.sortFloat({ sortAmount: 1, sortAngle: 0, sortLow: .5, sortHigh: 1 }, W, 1080, x => x === W - 1 ? [1, 1, 1, 1] : [0, 0, 0, 1]);
           const t = q.renderer.sortTargets;
           if (!t) return { formats: 'no sort targets', rows };
-          const final = t.keys.find(rt => rt.texture === q.renderer.sortBack.uniforms.uKeys.value);
+          const final = t.keys.find(rt => rt.texture === q.renderer.sortBack[0].uniforms.uKeys.value);
           const data = q.readTarget(final, final.width, final.height), k = (5 * final.width + W - 1) * 4;
           rows.push({ W, key: data[k], index: data[k + 1] });
         }
@@ -385,7 +584,18 @@ const CHECKS = [
       const lines = [];
       for (const [W, H] of COST_SIZES) {
         const ms = await timeFrames(page, [['plain', {}], ...COST_CASES], W, H);
-        lines.push(`${W}x${H}: plain ${ms[0].toFixed(2)}; ${COST_CASES.map(([name], i) => `${name} ${ms[i + 1].toFixed(2)} (+${(ms[i + 1] - ms[0]).toFixed(2)})`).join(', ')}`);
+        // The sort buffers each case holds alone at this size, in MiB.
+        const held = await page.evaluate(async ([cases, W, H]) => {
+          const q = window.sq, out = [];
+          for (const [, params] of cases) {
+            q.renderer.releaseSort();
+            const p = q.project([q.smooth(params)]); await q.renderer.prepare(p); q.renderer.render(p, .9, W, H);
+            const t = q.renderer.sortTargets;
+            out.push(t ? [t.colour, ...t.keys].reduce((s, rt) => s + rt.width * rt.height * 8, 0) / 2 ** 20 : 0);
+          }
+          return out;
+        }, [COST_CASES, W, H]);
+        lines.push(`${W}x${H}: plain ${ms[0].toFixed(2)}; ${COST_CASES.map(([name], i) => `${name} ${ms[i + 1].toFixed(2)} (+${(ms[i + 1] - ms[0]).toFixed(2)}, ${held[i].toFixed(0)} MiB)`).join(', ')}`);
       }
       return { ok: true, detail: `report only, ms per frame: ${lines.join(' | ')}` };
     },
@@ -493,13 +703,13 @@ try {
     };
     // A half-float picture from pixel(x, y), y from the top, through the sort pass alone and read back in float.
     // at(x, y) is the output, input(x, y) the picture as stored; sorted is false when the pass left the source alone.
-    const sortFloat = (params, W, H, pixel) => {
+    const sortFloat = (params, W, H, pixel, phase = .9) => {
       const T = m.THREE, layer = m.createLayer('image'); Object.assign(layer.params, params);
       const half = new Uint16Array(W * H * 4);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = pixel(x, y), k = ((H - 1 - y) * W + x) * 4; for (let i = 0; i < 4; i++) half[k + i] = T.DataUtils.toHalfFloat(c[i]); }
       const source = new T.DataTexture(half, W, H, T.RGBAFormat, T.HalfFloatType);
       source.minFilter = source.magFilter = T.LinearFilter; source.needsUpdate = true;
-      const result = renderer.sortSource(layer, layer, source, .9, W, H);
+      const result = renderer.sortSource(layer, layer, source, phase, W, H);
       const sorted = result !== source && !!renderer.sortTargets;
       const data = sorted ? readTarget(renderer.sortTargets.output, W, H) : null;
       source.dispose();

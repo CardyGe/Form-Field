@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PRESETS, applyPreset, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { SORT_KEYS } from '../src/core/finishing';
 import { layerTileBlocker } from '../src/core/tile-edges';
-import { inRange, runStarts, sortActive, sortControlVisible, sortLine, sortLineLength, swingRange } from '../src/rendering/sort';
+import { inRange, runStarts, sortActive, sortControlVisible, sortLine, sortLineLength, sortPolar, sortPolarRanges, swingRange } from '../src/rendering/sort';
 
 test('pixel sort is off by default and older projects migrate without it', () => {
   const project = createProject();
@@ -52,6 +52,30 @@ test('sort lines are powers of two up to 4096', () => {
   assert.equal(sortLineLength(3840), 4096);
   assert.equal(sortLineLength(5000), 4096);
   assert.equal(sortLineLength(5), 8);
+});
+test('rays: one per pixel of the largest circumference up to 4096, from a centre in frame units', () => {
+  const rays = sortPolar(1920, 1080, 1, .25, .25);
+  assert.deepEqual(rays.centre, [1440, 270]);
+  assert.equal(rays.radius, Math.hypot(1440, 810));
+  assert.equal(rays.lines, 4096);
+  assert.equal(rays.spacing, 1);
+  assert.equal(rays.samples, Math.ceil(rays.radius));
+  assert.equal(sortPolar(200, 100, 1, 0, 0).lines, Math.ceil(2 * Math.PI * Math.hypot(100, 50)));
+  // Every ray's range reaches past where it leaves the frame, so no frame pixel's nearest sample is cut off.
+  const g = sortPolar(960, 540, 1, -.3, .1), ranges = sortPolarRanges(960, 540, g, .7, new Float32Array(2 * g.lines));
+  for (let j = 0; j < g.lines; j++) {
+    const a = (j + .5) * g.lineSpacing + .7, [cx, cy] = g.centre;
+    let r = 0;
+    while (cx + r * Math.cos(a) >= 0 && cx + r * Math.cos(a) <= 960 && cy + r * Math.sin(a) >= 0 && cy + r * Math.sin(a) <= 540) r += .25;
+    assert.ok(ranges[2 * j] === 0 && ranges[2 * j + 1] >= Math.min(g.samples - 1, Math.floor((r - .25) / g.spacing)), `ray ${j}`);
+  }
+});
+test('rings: one per pixel of radius, each with its own circumference in samples', () => {
+  const g = sortPolar(960, 540, 2, 0, 0), ranges = sortPolarRanges(960, 540, g, 0, new Float32Array(2 * g.lines));
+  assert.equal(g.lines, Math.ceil(Math.hypot(480, 270)));
+  assert.deepEqual([ranges[0], ranges[1]], [0, sortLineLength(Math.PI * g.lineSpacing) - 1]);
+  assert.equal(ranges[2 * g.lines - 1] + 1, g.length);
+  assert.equal(g.length, 4096);
 });
 test('variations never switch pixel sort on or change its choices', () => {
   for (const preset of PRESETS) {
