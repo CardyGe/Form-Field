@@ -91,3 +91,13 @@ test('Escape on the artwork window never closes it', () => {
   assert.equal(window.closed, undefined);
   assert.equal(prevented, false, 'the key reaches the page');
 });
+
+test('Cmd or Ctrl+Escape closes the window from the main process; Escape alone and other keys do not', () => {
+  const { blocker, BrowserWindow } = fakes();
+  const { window } = createOutputWindow({ BrowserWindow, powerSaveBlocker: blocker, display, preload: '/p.js', title: 'T', windowed: false });
+  const press = input => { let prevented = false; window.closed = false; window.handlers['before-input-event']({ preventDefault: () => { prevented = true; } }, { type: 'keyDown', ...input }); return { closed: !!window.closed, prevented }; };
+  assert.deepEqual(press({ key: 'Escape' }), { closed: false, prevented: false });
+  assert.deepEqual(press({ key: 'b', meta: true }), { closed: false, prevented: false });
+  assert.deepEqual(press({ key: 'Escape', meta: true }), { closed: true, prevented: true });
+  assert.deepEqual(press({ key: 'Escape', control: true }), { closed: true, prevented: true });
+});
