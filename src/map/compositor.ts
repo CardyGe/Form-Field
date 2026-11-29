@@ -764,8 +764,10 @@ export class MapCompositor {
       const meridian = hasMeridian(slot.project);
       const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), meridian ? 1 : scale);
       try {
-        if (meridian) { slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt); slot.performanceDt = 0; }
+        if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt);
         slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now });
+        // Only a drawn frame uses up the Conductor's time: a draw the program gate refuses hands it on to the next one.
+        slot.performanceDt = 0;
         if (swapAfterDraw) { this.settleSwap(source.id, 'started'); if (slot.texture) this.startSwap(source.id, slot.texture); }
         slot.texture = this.gpu.upload(slot.canvas, slot.texture);
         slot.shown = slot.project;
