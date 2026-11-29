@@ -78,3 +78,212 @@ export function swingRange(low: number, high: number, depth: number, cycles: num
 export function sortLineLength(span: number): number {
   return 2 ** Math.ceil(Math.log2(Math.max(1, Math.min(2048, span))));
 }
+
+/**
+ * Across: the frame's rotated bounding box cut into sort lines. `dir` is the sort direction in pixels with y down (angle
+ * 0 runs left to right, 90 downward). Lines are `spacing` pixels per sample along `dir` and `lineSpacing` apart across
+ * it, one line per output pixel across. `samples` of each line's `length` are stored; the rest lie past the frame.
+ */
+export function sortAcross(width: number, height: number, angle: number) {
+  // Snapped, so quarter turns land on pixel centres exactly.
+  const turn = angle * Math.PI / 180, snap = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v);
+  const dir: [number, number] = [snap(Math.cos(turn)), snap(Math.sin(turn))];
+  const span = width * Math.abs(dir[0]) + height * Math.abs(dir[1]), across = width * Math.abs(dir[1]) + height * Math.abs(dir[0]);
+  const length = sortLineLength(span), spacing = Math.max(1, span / length);
+  const samples = Math.min(length, Math.ceil(span / spacing - 1e-6)), lines = Math.max(1, Math.ceil(across - 1e-6));
+  return { dir, span, across, length, spacing, samples, lines, lineSpacing: across / lines };
+}
+
+/**
+ * For each line, the first and last sample within a sample of the frame, clamped to the stored samples, into `into`
+ * (two per line). The pass never draws or reads the others: past the frame they would key below or above every sample
+ * between, so they never move. An empty line is stored as 1, 0.
+ */
+export function sortLineRanges(width: number, height: number, g: ReturnType<typeof sortAcross>, into: Float32Array): Float32Array {
+  const [dx, dy] = g.dir, size = [width, height], dir = [dx, dy];
+  for (let j = 0; j < g.lines; j++) {
+    const u = (j + .5) * g.lineSpacing - g.across / 2, base = [width / 2 - u * dy, height / 2 + u * dx];
+    let t0 = -Infinity, t1 = Infinity, empty = false;
+    for (let a = 0; a < 2; a++) {
+      if (Math.abs(dir[a]) > 1e-9) {
+        const e0 = -base[a] / dir[a], e1 = (size[a] - base[a]) / dir[a];
+        t0 = Math.max(t0, Math.min(e0, e1)); t1 = Math.min(t1, Math.max(e0, e1));
+      } else if (base[a] < 0 || base[a] > size[a]) empty = true;
+    }
+    const at = (t: number, margin: number) => Math.min(g.samples - 1, Math.max(0, Math.floor((t + g.span / 2) / g.spacing) + margin));
+    if (empty || t0 > t1) { into[2 * j] = 1; into[2 * j + 1] = 0; } else { into[2 * j] = at(t0, -1); into[2 * j + 1] = at(t1, 1); }
+  }
+  return into;
+}
+
+/** Max run in buffer samples: `length` pixels of a 1080-line frame, at `spacing` pixels per sample. */
+export function sortMaxRun(length: number, height: number, spacing: number): number {
+  return Math.max(1, Math.floor(length * height / 1080 / spacing + 1e-9));
+}
+
+/**
+ * The bitonic network on lines of `length` samples, every merge ascending, as XOR masks (each block's mirror, then
+ * halving distances), three steps to a pass: on this machine that beat one, two and four, and limits on far steps.
+ */
+export function sortPasses(length: number): number[][] {
+  const masks: number[] = [], passes: number[][] = [];
+  for (let k = 2; k <= length; k *= 2) { masks.push(k - 1); for (let j = k / 4; j >= 1; j /= 2) masks.push(j); }
+  for (let i = 0; i < masks.length; i += 3) passes.push(masks.slice(i, i + 3));
+  return passes;
+}
+
+/*
+ * The pass, in buffer space: each line is a texel row, each sample a texel. Geometry is the Across mapping between
+ * buffer samples and frame points (in pixels, y down); Rays and Rings replace these two functions.
+ */
+const sortCommon = /* glsl */`
+precision highp float;
+precision highp int;
+uniform vec2 uSize, uDir, uSpan, uStep;
+uniform int uSamples;
+vec2 framePoint(ivec2 b) {
+  vec2 t = (vec2(b) + .5) * uStep - .5 * uSpan;
+  return .5 * uSize + t.x * uDir + t.y * vec2(-uDir.y, uDir.x);
+}
+// The nearest buffer sample to a frame point.
+ivec2 bufferAt(vec2 point) {
+  vec2 r = point - .5 * uSize, t = (vec2(dot(r, uDir), dot(r, vec2(-uDir.y, uDir.x))) + .5 * uSpan) / uStep;
+  return clamp(ivec2(floor(t)), ivec2(0), ivec2(uSamples, int(ceil(uSpan.y / uStep.y - 1e-3))) - 1);
+}
+bool inFrame(vec2 point) { return all(greaterThanEqual(point, vec2(0.))) && all(lessThan(point, uSize)); }
+// The samples of line j that can matter (see sortLineRanges); empty when x > y.
+uniform sampler2D uRange;
+ivec2 lineRange(int j) { return ivec2(texelFetch(uRange, ivec2(0, j), 0).rg); }
+bool outside(ivec2 b, ivec2 range) { return b.x < range.x || b.x > range.y; }
+// The source pixel at a frame pixel (y down), read whole from a source of any size.
+vec4 framePixel(sampler2D source, ivec2 px) {
+  vec2 uv = (vec2(px.x, uSize.y - 1. - float(px.y)) + .5) / uSize;
+  return texelFetch(source, ivec2(uv * vec2(textureSize(source, 0))), 0);
+}
+`;
+
+/** Map: each buffer sample takes the frame pixel under it, premultiplied, whole. Samples past the frame take the edge. */
+export const sortMapFragment = sortCommon + /* glsl */`
+uniform sampler2D uSource;
+void main() {
+  ivec2 b = ivec2(gl_FragCoord.xy);
+  if (outside(b, lineRange(b.y))) discard;
+  ivec2 px = ivec2(floor(framePoint(b)));
+  gl_FragColor = framePixel(uSource, clamp(px, ivec2(0), ivec2(uSize) - 1));
+}
+`;
+
+/**
+ * Runs, in three modes. 0: each sample points at the sample before it when both are active, else at itself. 1: three
+ * pointer jumps, so each pass reaches 8 times as far (log2 of the line's samples jumps reach every run's start). 2: the key, R = run start * 4096 plus the
+ * 12-bit value (4095 minus it when reversed) and G = the sample's index; Max run splits runs and Chance drops whole
+ * runs. An inactive sample keys as its own run, so it stays put.
+ */
+export const sortRunFragment = sortCommon + /* glsl */`
+uniform sampler2D uColour, uKeys;
+uniform int uMode, uMaxRun, uBy;
+uniform float uLow, uHigh, uInvert, uReverse, uChance, uSeed;
+uvec3 pcg(uvec3 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return v;
+}
+// Brightness, Hue or Saturation of the unpremultiplied colour, in 4096 steps.
+int level(vec4 c) {
+  vec3 u = c.rgb / c.a;
+  float hi = max(u.r, max(u.g, u.b)), lo = min(u.r, min(u.g, u.b)), d = hi - lo, v;
+  if (uBy == 0) v = dot(u, vec3(.2126, .7152, .0722));
+  else if (uBy == 2) v = hi > 0. ? d / hi : 0.;
+  else if (d <= 0.) v = 0.;
+  else v = fract((hi == u.r ? (u.g - u.b) / d : hi == u.g ? 2. + (u.b - u.r) / d : 4. + (u.r - u.g) / d) / 6. + 1.);
+  return int(floor(clamp(v, 0., 1.) * 4095. + .5));
+}
+bool sortable(ivec2 b, out int q) {
+  vec4 c = texelFetch(uColour, b, 0);
+  q = 0;
+  if (!inFrame(framePoint(b)) || c.a < 1. / 255.) return false;
+  q = level(c);
+  float v = float(q) / 4095.;
+  return (v >= uLow && v <= uHigh) != (uInvert > .5);
+}
+void main() {
+  ivec2 b = ivec2(gl_FragCoord.xy), range = lineRange(b.y);
+  if (outside(b, range)) discard;
+  int i = b.x, q, before;
+  if (uMode == 0) {
+    bool on = sortable(b, q);
+    gl_FragColor = vec4(float(on && i > range.x && sortable(ivec2(i - 1, b.y), before) ? i - 1 : i), 0., 0., 1.);
+  } else if (uMode == 1) {
+    // Three jumps: following the pointers 8 times.
+    int p = i;
+    for (int n = 0; n < 8; n++) p = int(texelFetch(uKeys, ivec2(p, b.y), 0).r);
+    gl_FragColor = vec4(float(p), 0., 0., 1.);
+  } else {
+    bool on = sortable(b, q);
+    int start = int(texelFetch(uKeys, b, 0).r);
+    if (on) {
+      start += (i - start) / uMaxRun * uMaxRun;
+      uvec3 h = pcg(uvec3(uint(start), uint(b.y), uint(uSeed) + 7919u));
+      if (uChance < 1. && float(h.x >> 8u) / 16777216. >= uChance) on = false;
+    }
+    gl_FragColor = vec4(on ? float(start) * 4096. + float(uReverse > .5 ? 4095 - q : q) : float(i) * 4096., float(i), 0., 1.);
+  }
+}
+`;
+
+/**
+ * `steps` steps of the bitonic network in one pass, every merge ascending: step t pairs each sample with the one
+ * uMasks[t] away by XOR (a block's mirror is its size minus one), and the lower position keeps the smaller key (R, then
+ * G). The 2^steps samples the result depends on are read once and the steps run on them here, unrolled, which saves the
+ * writes and reads of the passes between. Samples outside the line's range key below or above all others.
+ */
+export function sortStepFragment(steps: number): string {
+  const lanes = 1 << steps, code: string[] = [];
+  for (let l = 1; l < lanes; l++) {
+    const bit = 31 - Math.clz32(l);
+    code.push(`int p${l} = p${l ^ (1 << bit)} ^ uMasks[${bit}];`);
+  }
+  for (let l = 0; l < lanes; l++) code.push(`vec2 k${l} = keyAt(p${l}, b.y, range);`);
+  for (let t = 0; t < steps; t++) for (let l = 0; l < lanes; l++) if (!(l & (1 << t))) code.push(`order(k${l}, k${l | (1 << t)}, p${l} < p${l | (1 << t)});`);
+  return sortCommon + /* glsl */`
+uniform sampler2D uKeys;
+uniform int uMasks[3];
+vec2 keyAt(int p, int y, ivec2 range) { return p < range.x ? vec2(-1.) : p > range.y ? vec2(3e38) : texelFetch(uKeys, ivec2(p, y), 0).rg; }
+// The lower position keeps the smaller key.
+void order(inout vec2 a, inout vec2 b, bool aLower) {
+  if ((a.x > b.x || (a.x == b.x && a.y > b.y)) == aLower) { vec2 t = a; a = b; b = t; }
+}
+void main() {
+  ivec2 b = ivec2(gl_FragCoord.xy), range = lineRange(b.y);
+  if (outside(b, range)) discard;
+  int p0 = b.x;
+  ${code.join('\n  ')}
+  gl_FragColor = vec4(k0, 0., 1.);
+}
+`;
+}
+
+/** Gather: the colour that sorted to a buffer sample, read whole from where its index says it came from. */
+export const sortGatherFragment = /* glsl */`
+uniform sampler2D uColour, uKeys;
+vec4 gathered(ivec2 b) { return texelFetch(uColour, ivec2(int(texelFetch(uKeys, b, 0).g), b.y), 0); }
+`;
+
+/**
+ * Back: each frame pixel takes the nearest buffer sample's gathered colour, mixed with the plain layer by the amount.
+ * Pixels empty in the plain layer stay empty, so nothing lands outside coverage.
+ */
+export const sortBackFragment = sortCommon + sortGatherFragment + /* glsl */`
+uniform sampler2D uSource;
+uniform float uAmount;
+void main() {
+  vec2 point = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
+  vec4 plain = framePixel(uSource, ivec2(floor(point)));
+  if (plain.a < 1. / 255.) { gl_FragColor = plain; return; }
+  ivec2 b = bufferAt(point), range = lineRange(b.y);
+  vec4 sorted = gathered(ivec2(clamp(b.x, range.x, range.y), b.y));
+  gl_FragColor = uAmount >= 1. ? sorted : mix(plain, sorted, uAmount);
+}
+`;

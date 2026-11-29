@@ -39,6 +39,7 @@ import { layerWarpView, warpActive, warpFragment, warpPicture, warpPoints } from
 import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive } from './tiles';
 import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
+import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortRunFragment, sortStepFragment } from './sort';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
 import { packDroplets, liquidPackKey, LIQUID_BINS, LIQUID_SLOTS } from './liquid-pack';
@@ -362,6 +363,28 @@ export class StudioRenderer {
   private readonly jpegRowsInverse = material(jpegFragments.rowsInverse, {
     ...jpegUniforms(), uTerms: { value: null }, uColumns: { value: null }, uBlocks: { value: new THREE.Vector2(1, 1) }, uChroma: { value: .5 }, uGlitch: { value: 0 }, uSlot: { value: 0 },
   });
+  /**
+   * Pixel sort: the sort buffer's colour and two key targets it ping-pongs between (one texel per sample, one row per
+   * line), shared by all layers, plus the frame-sized output. The buffer targets grow within a frame and shrink at the
+   * start of one, like the JPEG targets, and go when no visible layer sorts.
+   */
+  private sortTargets: { colour: THREE.WebGLRenderTarget; keys: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]; output: THREE.WebGLRenderTarget } | null = null;
+  /** How many times the sort buffer targets were reallocated, for the checks. */
+  sortReallocations = 0;
+  /** The largest buffer this frame asked for. */
+  private sortNeed: [number, number] = [0, 0];
+  /** Geometry every sort pass shares (see sort.ts). */
+  private readonly sortGeometry: Uniforms = { uSize: { value: new THREE.Vector2(1, 1) }, uDir: { value: new THREE.Vector2(1, 0) }, uSpan: { value: new THREE.Vector2(1, 1) }, uStep: { value: new THREE.Vector2(1, 1) }, uSamples: { value: 1 }, uRange: { value: null } };
+  private readonly sortMap = material(sortMapFragment, { ...this.sortGeometry, uSource: { value: null } });
+  private readonly sortRun = material(sortRunFragment, {
+    ...this.sortGeometry, uColour: { value: null }, uKeys: { value: null }, uMode: { value: 0 }, uMaxRun: { value: 1 }, uBy: { value: 0 },
+    uLow: { value: 0 }, uHigh: { value: 1 }, uInvert: { value: 0 }, uReverse: { value: 0 }, uChance: { value: 1 }, uSeed: { value: 0 },
+  });
+  /** The sort network, one program per number of steps a pass runs (1 to 3). */
+  private readonly sortSteps = [1, 2, 3].map(steps => material(sortStepFragment(steps), { ...this.sortGeometry, uKeys: { value: null }, uMasks: { value: [0, 0, 0] } }));
+  /** Each line's first and last sample that matter, one texel per line; grows only, and goes with the targets. */
+  private sortRanges: THREE.DataTexture | null = null;
+  private readonly sortBack = material(sortBackFragment, { ...this.sortGeometry, uSource: { value: null }, uColour: { value: null }, uKeys: { value: null }, uAmount: { value: 0 } });
   /** This frame's loop length in frames, so per-frame randomness repeats on seeks and across the loop seam. */
   private loopFrames = 300;
   private readonly feedbackStates = new Map<string, FeedbackState>();
@@ -1223,6 +1246,7 @@ export class StudioRenderer {
     // Tiled sources wrap, so Glow and outlines read across the frame edges.
     setWrap(this.source, this.tiling);
     this.shrinkJpeg();
+    this.shrinkSort();
     this.renderer.info.reset();
     this.renderer.setClearColor(0, 0);
     this.renderer.setRenderTarget(this.accumA); this.renderer.clear();
@@ -1263,7 +1287,8 @@ export class StudioRenderer {
         : this.drawSource(layer, drawPhase, original, duration, smokeAudio, signals, orbitalClock);
       const warped = warpActive(original) ? this.warpSource(original, layer, sourceTexture, below.texture, wrapped, width, height) : sourceTexture;
       const lensed = lensActive(original) ? this.lensSource(original, layer, warped, wrapped, width, height) : warped;
-      const finished = tilesActive(original) ? this.tileSource(original, layer, lensed, wrapped, width, height) : lensed;
+      const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
+      const finished = tilesActive(original) ? this.tileSource(original, layer, sorted, wrapped, width, height) : sorted;
       const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
       // Exports always use the full compositor; a live untouched Smoke Cloud does not need its cost at 4K.
       // A layer with a tile amount above zero is not untouched, so only the plain source reaches this path.
@@ -1468,6 +1493,87 @@ export class StudioRenderer {
     u.uKeyInvert.value = Math.round(number(layer, 'keyInvert', 0));
     this.draw(this.lens, output);
     return output.texture;
+  }
+
+  /**
+   * Pixel sort, after Colour and Lens and before the tile pass: maps the layer into a buffer of sort lines, finds runs,
+   * sorts each line with a bitonic network on (run start, value, index) keys in RG32F, then maps each frame pixel back
+   * to the nearest sample's gathered colour. Pixels move whole, so over-range light and alpha travel intact. Stateless:
+   * every frame sorts from scratch. Max run is in pixels of a 1080-line frame.
+   */
+  sortSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    if (!sortActive(original)) return source;
+    // A modulated amount can rest at zero, where there is nothing to do.
+    const amount = Math.min(1, Math.max(0, number(layer, 'sortAmount', 0)));
+    if (amount <= 0) return source;
+    const g = sortAcross(width, height, number(layer, 'sortAngle', 90)), w = g.samples, h = g.lines;
+    const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    if (!this.sortTargets) {
+      const colour = target();
+      colour.texture.minFilter = colour.texture.magFilter = THREE.NearestFilter;
+      this.sortTargets = { colour, keys: [buffer(), buffer()], output: target() };
+    }
+    const { colour, keys, output } = this.sortTargets;
+    // Grow to fit at once and note the need; shrinking waits for the next frame (see shrinkSort).
+    for (const rt of [colour, ...keys]) {
+      if (rt.width < w || rt.height < h) { rt.setSize(Math.max(rt.width, w), Math.max(rt.height, h)); this.sortReallocations++; }
+      rt.viewport.set(0, 0, w, h);
+    }
+    this.sortNeed = [Math.max(this.sortNeed[0], w), Math.max(this.sortNeed[1], h)];
+    if (output.width !== width || output.height !== height) output.setSize(width, height);
+    setWrap(output, this.tiling);
+    const geo = this.sortGeometry;
+    (geo.uSize.value as THREE.Vector2).set(width, height); (geo.uDir.value as THREE.Vector2).fromArray(g.dir);
+    (geo.uSpan.value as THREE.Vector2).set(g.span, g.across); (geo.uStep.value as THREE.Vector2).set(g.spacing, g.lineSpacing); geo.uSamples.value = w;
+    if (!this.sortRanges || this.sortRanges.image.height < h) {
+      this.sortRanges?.dispose();
+      this.sortRanges = new THREE.DataTexture(new Float32Array(2 * h), 1, h, THREE.RGFormat, THREE.FloatType);
+    }
+    sortLineRanges(width, height, g, this.sortRanges.image.data as Float32Array);
+    this.sortRanges.needsUpdate = true; geo.uRange.value = this.sortRanges;
+    this.sortMap.uniforms.uSource.value = source;
+    this.draw(this.sortMap, colour);
+    const run = this.sortRun.uniforms, within = (key: string, fallback: number) => Math.min(1, Math.max(0, number(layer, key, fallback)));
+    run.uColour.value = colour.texture; run.uBy.value = Math.min(2, Math.max(0, Math.round(number(layer, 'sortBy', 0))));
+    run.uLow.value = number(layer, 'sortLow', .25); run.uHigh.value = number(layer, 'sortHigh', .8);
+    run.uInvert.value = Math.round(number(layer, 'sortInvert', 0)); run.uReverse.value = Math.round(number(layer, 'sortReverse', 0));
+    run.uMaxRun.value = sortMaxRun(Math.min(2048, Math.max(2, number(layer, 'sortLength', 400))), height, g.spacing);
+    run.uChance.value = within('sortChance', 1);
+    // Wrapped to 0..1000: a negative seed would make the shader's unsigned hash input undefined.
+    run.uSeed.value = ((number(layer, 'seed', 0) % 1000) + 1000) % 1000;
+    let next = 0;
+    let latest: THREE.Texture | null = null;
+    const pass = (program: THREE.ShaderMaterial) => { program.uniforms.uKeys.value = latest; this.draw(program, keys[next]); latest = keys[next].texture; next = 1 - next; };
+    run.uMode.value = 0; pass(this.sortRun);
+    run.uMode.value = 1;
+    for (let reach = 1; reach < w; reach *= 8) pass(this.sortRun);
+    run.uMode.value = 2; pass(this.sortRun);
+    for (const masks of sortPasses(g.length)) {
+      const program = this.sortSteps[masks.length - 1], into = program.uniforms.uMasks.value as number[];
+      masks.forEach((mask, i) => { into[i] = mask; });
+      pass(program);
+    }
+    const back = this.sortBack.uniforms;
+    back.uSource.value = source; back.uColour.value = colour.texture; back.uKeys.value = latest; back.uAmount.value = amount;
+    this.draw(this.sortBack, output);
+    return output.texture;
+  }
+
+  /** At the start of a frame: sort buffers more than twice what the last frame needed shrink to that need. */
+  private shrinkSort(): void {
+    const [w, h] = this.sortNeed;
+    if (this.sortTargets && w > 0 && h > 0) for (const rt of [this.sortTargets.colour, ...this.sortTargets.keys]) {
+      if (w * h < rt.width * rt.height / 2) { rt.setSize(w, h); this.sortReallocations++; }
+    }
+    this.sortNeed = [0, 0];
+  }
+
+  private releaseSort(): void {
+    if (this.sortTargets) { for (const rt of [this.sortTargets.colour, ...this.sortTargets.keys, this.sortTargets.output]) rt.dispose(); this.sortTargets = null; }
+    this.sortRanges?.dispose(); this.sortRanges = null; this.sortGeometry.uRange.value = null;
+    for (const program of [this.sortMap, this.sortRun, ...this.sortSteps, this.sortBack]) {
+      for (const key of ['uSource', 'uColour', 'uKeys']) if (program.uniforms[key]) program.uniforms[key].value = null;
+    }
   }
 
   /**
@@ -2140,6 +2246,7 @@ export class StudioRenderer {
       this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
       this.releaseJpeg();
     }
+    if (this.sortTargets && !project.layers.some(layer => layer.visible && sortActive(layer))) this.releaseSort();
   }
 
   /**
@@ -2314,6 +2421,8 @@ export class StudioRenderer {
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();
     this.releaseJpeg();
     for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) program.dispose();
+    this.releaseSort();
+    for (const program of [this.sortMap, this.sortRun, ...this.sortSteps, this.sortBack]) program.dispose();
     this.graphics.dispose(); this.instruments.dispose();
     this.orbital?.dispose(); this.orbital = null;
     for (const mat of [this.super8, this.super8Projector, this.oilFields, this.oilPaint, this.oilLens, this.liquid, this.surface, this.fractal, this.copy, this.image, this.composite, this.finish, this.display, this.downsample, this.feedback, this.slit, this.slitBound, this.slitLag, this.timeGather, this.timeBound, this.timeLight, this.timeMedian, this.sculptureMaterial, this.sculptureDepthMaterial]) mat.dispose();
