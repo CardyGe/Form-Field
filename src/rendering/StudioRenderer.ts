@@ -805,6 +805,7 @@ export class StudioRenderer {
     await Promise.all(pending);
     this.assertUsable();
     if (revision === this.prepareRevision) await this.compileKaleidoscope(project);
+    if (revision === this.prepareRevision) await this.compileSort(project);
     this.assertUsable();
     if (revision === this.prepareRevision) {
       const done = await retryWhenLinked(() => {
@@ -851,6 +852,25 @@ export class StudioRenderer {
     finally { this.quad.material = shown; this.renderer.setRenderTarget(bound); }
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([ready, new Promise(resolve => { timer = setTimeout(resolve, COMPILE_WAIT_MS); })]);
+    clearTimeout(timer);
+  }
+
+  /**
+   * Compiles every pixel sort program, all three shapes, before the first sorted frame, so a shape change mid-set does
+   * not stall. Only for projects that sort; the wait is capped like the Kaleidoscope's.
+   */
+  private async compileSort(project: Project): Promise<void> {
+    if (!project.layers.some(layer => layer.visible && sortActive(layer))) return;
+    const shown = this.quad.material, bound = this.renderer.getRenderTarget(), ready: Promise<unknown>[] = [];
+    this.renderer.setRenderTarget(this.source);
+    try {
+      for (const program of [...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]) {
+        this.quad.material = program;
+        ready.push(this.renderer.compileAsync(this.quadScene, this.quadCamera));
+      }
+    } finally { this.quad.material = shown; this.renderer.setRenderTarget(bound); }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([Promise.all(ready), new Promise(resolve => { timer = setTimeout(resolve, COMPILE_WAIT_MS); })]);
     clearTimeout(timer);
   }
 
@@ -1514,10 +1534,14 @@ export class StudioRenderer {
     // A modulated amount can rest at zero, where there is nothing to do.
     const amount = Math.min(1, Math.max(0, number(layer, 'sortAmount', 0)));
     if (amount <= 0) return source;
-    const shape = Math.min(2, Math.max(0, Math.round(number(layer, 'sortShape', 0)))), turn = Math.round(number(layer, 'sortSpin', 0)) * phase;
+    const shape = Math.min(2, Math.max(0, Math.round(number(layer, 'sortShape', 0)))), spin = Math.round(number(layer, 'sortSpin', 0)), turn = spin * phase;
     const polar = shape ? sortPolar(width, height, shape, number(layer, 'sortCentreX', 0), number(layer, 'sortCentreY', 0)) : null;
     const across = polar ? null : sortAcross(width, height, number(layer, 'sortAngle', 90) + turn * 180 / Math.PI);
     const g = polar ?? across!, w = g.samples, h = g.lines;
+    // Turning Across lines change their span and count every frame, so a turning or modulated angle holds buffers for
+    // any angle (the span and the lines across never pass the diagonal), and they are never resized over the loop.
+    const diagonal = Math.ceil(Math.hypot(width, height) - 1e-6), turning = !polar && (spin !== 0 || !!original.modulations.sortAngle);
+    const [holdW, holdH] = turning ? [Math.min(4096, diagonal), diagonal] : [w, h];
     const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
     if (!this.sortTargets) {
       const colour = target();
@@ -1527,10 +1551,10 @@ export class StudioRenderer {
     const { colour, keys, output } = this.sortTargets;
     // Grow to fit at once and note the need; shrinking waits for the next frame (see shrinkSort).
     for (const rt of [colour, ...keys]) {
-      if (rt.width < w || rt.height < h) { rt.setSize(Math.max(rt.width, w), Math.max(rt.height, h)); this.sortReallocations++; }
+      if (rt.width < holdW || rt.height < holdH) { rt.setSize(Math.max(rt.width, holdW), Math.max(rt.height, holdH)); this.sortReallocations++; }
       rt.viewport.set(0, 0, w, h);
     }
-    this.sortNeed = [Math.max(this.sortNeed[0], w), Math.max(this.sortNeed[1], h)];
+    this.sortNeed = [Math.max(this.sortNeed[0], holdW), Math.max(this.sortNeed[1], holdH)];
     if (output.width !== width || output.height !== height) output.setSize(width, height);
     setWrap(output, this.tiling);
     const geo = this.sortGeometry;
@@ -1538,9 +1562,9 @@ export class StudioRenderer {
     if (polar) { (geo.uCentre.value as THREE.Vector2).fromArray(polar.centre); (geo.uSpan.value as THREE.Vector2).set(polar.radius, polar.lines); }
     else { (geo.uDir.value as THREE.Vector2).fromArray(across!.dir); (geo.uSpan.value as THREE.Vector2).set(across!.span, across!.across); }
     (geo.uStep.value as THREE.Vector2).set(g.spacing, g.lineSpacing); geo.uSamples.value = w;
-    if (!this.sortRanges || this.sortRanges.image.height < h) {
+    if (!this.sortRanges || this.sortRanges.image.height < holdH) {
       this.sortRanges?.dispose();
-      this.sortRanges = new THREE.DataTexture(new Float32Array(2 * h), 1, h, THREE.RGFormat, THREE.FloatType);
+      this.sortRanges = new THREE.DataTexture(new Float32Array(2 * holdH), 1, holdH, THREE.RGFormat, THREE.FloatType);
     }
     const ranges = this.sortRanges.image.data as Float32Array;
     if (polar) sortPolarRanges(width, height, polar, turn, ranges); else sortLineRanges(width, height, across!, ranges);

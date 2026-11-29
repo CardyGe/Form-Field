@@ -53,14 +53,14 @@ test('sort lines are powers of two up to 4096', () => {
   assert.equal(sortLineLength(5000), 4096);
   assert.equal(sortLineLength(5), 8);
 });
-test('rays: one per pixel of the largest circumference up to 4096, from a centre in frame units', () => {
+test('rays: one per pixel of the largest circumference up to 2048, from a centre in frame units', () => {
   const rays = sortPolar(1920, 1080, 1, .25, .25);
   assert.deepEqual(rays.centre, [1440, 270]);
   assert.equal(rays.radius, Math.hypot(1440, 810));
-  assert.equal(rays.lines, 4096);
+  assert.equal(rays.lines, 2048);
   assert.equal(rays.spacing, 1);
   assert.equal(rays.samples, Math.ceil(rays.radius));
-  assert.equal(sortPolar(200, 100, 1, 0, 0).lines, Math.ceil(2 * Math.PI * Math.hypot(100, 50)));
+  assert.equal(sortPolar(100, 50, 1, 0, 0).lines, Math.ceil(2 * Math.PI * Math.hypot(50, 25)));
   // Every ray's range reaches past where it leaves the frame, so no frame pixel's nearest sample is cut off.
   const g = sortPolar(960, 540, 1, -.3, .1), ranges = sortPolarRanges(960, 540, g, .7, new Float32Array(2 * g.lines));
   for (let j = 0; j < g.lines; j++) {

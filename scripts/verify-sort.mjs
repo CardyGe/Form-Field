@@ -463,6 +463,22 @@ const CHECKS = [
     },
   },
   {
+    name: 'sort-spin-buffers',
+    // Across with Spin 1 at 1920x1080, 60 frames over a full loop: after the first frame the sort targets are never
+    // reallocated, though the lines' span and count change as they turn.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, p = q.project([q.smooth({ sortAmount: 1, sortSpin: 1 })]);
+        q.renderer.releaseSort();
+        await q.renderer.prepare(p); q.renderer.render(p, 0, 1920, 1080);
+        const before = q.renderer.sortReallocations;
+        for (let i = 1; i <= 60; i++) q.renderer.render(p, i * Math.PI * 2 / 60, 1920, 1080);
+        return { reallocated: q.renderer.sortReallocations - before };
+      });
+      return { ok: r.reallocated === 0, detail: `${r.reallocated} reallocations over 60 frames of a full turn after the first (limit 0)` };
+    },
+  },
+  {
     name: 'sort-chance',
     // Chance .5. Across at angle 0: rows of noise cut every 32 px by black (below Low .05), so runs of 31; about half
     // the runs come out unchanged (within 10 points of 50%). Rays: rings of black every 32 px of radius, so the noise

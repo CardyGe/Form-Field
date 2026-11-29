@@ -125,7 +125,7 @@ const TAU = Math.PI * 2;
 /**
  * Rays and Rings: sort lines around a centre given in frame units (-.5..+.5 of width and height, Y up), here in pixels
  * with y down; `radius` reaches the farthest corner. Rays (shape 1): one ray per output pixel of circumference at that
- * radius, at most 4096, `lineSpacing` radians apart, each `samples` samples `spacing` px apart outward. Rings (shape 2):
+ * radius, at most 2048 (for cost), `lineSpacing` radians apart, each `samples` samples `spacing` px apart outward. Rings (shape 2):
  * one ring per output pixel of radius, `lineSpacing` px apart; ring j holds sortLineLength of its own circumference in
  * samples (see sortPolarRanges), and `length` is the outermost ring's.
  */
@@ -133,7 +133,7 @@ export function sortPolar(width: number, height: number, shape: number, centreX:
   const centre: [number, number] = [width * (.5 + centreX), height * (.5 - centreY)];
   const radius = Math.max(1, ...[0, width].flatMap(x => [0, height].map(y => Math.hypot(x - centre[0], y - centre[1]))));
   if (shape === 1) {
-    const length = sortLineLength(radius), spacing = Math.max(1, radius / length), lines = Math.min(4096, Math.ceil(TAU * radius - 1e-6));
+    const length = sortLineLength(radius), spacing = Math.max(1, radius / length), lines = Math.min(2048, Math.ceil(TAU * radius - 1e-6));
     return { shape, centre, radius, length, spacing, samples: Math.min(length, Math.ceil(radius / spacing - 1e-6)), lines, lineSpacing: TAU / lines };
   }
   const lines = Math.max(1, Math.ceil(radius - 1e-6)), lineSpacing = radius / lines, length = sortLineLength(TAU * (lines - .5) * lineSpacing);
