@@ -2,7 +2,7 @@
  * Live's look controls, shared by the Live screen and Map's Live card: the look, each look's sliders (each with ∿),
  * palettes and starts; and the Sound & MIDI part (devices, reactions, links). Both screens edit the same settings.
  */
-import { type ComponentProps } from 'react';
+import { type ComponentProps, type ReactNode } from 'react';
 import { LinkRow, ReactDevices, ReactTo, linkFor } from './ReactControls';
 import { LIVE_REACTIONS, MAX_LIVE_LINKS, liveReactionLinks, liveTargetOptions, liveTargetRange, type LiveReaction } from '../live/modulate';
 import { newItemId } from './mapActions';
@@ -26,6 +26,11 @@ export function Slider({ label, value, min, max, step, unit = '', shown, disable
   const field = <label className="live-control"><span>{label}<output>{shown ?? `${step >= 1 ? value : value.toFixed(2)}${unit}`}</output></span>
     <input aria-label={label} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={e => onChange(Number(e.target.value))} /></label>;
   return react ? <div className="live-react-field">{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
+}
+
+/** A tick-box row: one line. The help sentence is kept for the status line (data-help) and for Map's card, which shows it. */
+export function LiveCheck({ help, children }: { help: string; children: ReactNode }) {
+  return <label className="live-check" data-help={help}>{children}<small>{help}</small></label>;
 }
 
 /** Live's links: kept in its settings, so they are saved with them and reach wherever Live is drawn. */
@@ -58,12 +63,11 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   const setSmoke = (change: Partial<LiveSettings['smoke']>) => update(v => ({ ...v, smoke: { ...v.smoke, ...change } }));
   const setSignal = (change: Partial<LiveSettings['signal']>) => update(v => ({ ...v, signal: { ...v.signal, ...change } }));
   return <>
-        <label className="stacked-label">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="stacked-label live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {s.look === 'morphogen' ? <MorphogenPanel s={s} update={update} reactFor={reactFor} /> : s.look === 'relief' ? <>
-          <label className="live-check"><input type="checkbox" checked={s.reliefPresence} onChange={e => {
+          <LiveCheck help="Stand still to see your shape. Sweep toward someone opposite you to meet in the middle."><input type="checkbox" checked={s.reliefPresence} onChange={e => {
             onView(); set({ reliefPresence: e.target.checked });
-          }} />Body imprint
-            <small>Stand still to see your shape. Sweep toward someone opposite you to meet in the middle.</small></label>
+          }} />Body imprint</LiveCheck>
           <label className="stacked-label">Preset<select aria-label="Relief preset" value={reliefPreset?.name ?? ''} onChange={e => {
             const preset = RELIEF_PRESETS.find(p => p.name === e.target.value);
             if (preset) setRelief(preset.settings);
@@ -83,23 +87,23 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <label className="stacked-label">Finish<select aria-label="Finish" value={s.relief.finish} onChange={e => setRelief({ finish: e.target.value as ReliefSettings['finish'] })}>
             {Object.entries(RELIEF_FINISHES).map(([v, name]) => <option key={v} value={v}>{name}</option>)}
           </select></label>
-          <label className="stacked-label">Colour scheme<select aria-label="Colour scheme" value={s.reliefPalette} onChange={e => set({ reliefPalette: validateReliefPalette(e.target.value) })}>
+          <div className="live-colour"><label className="stacked-label">Colour scheme<select aria-label="Colour scheme" value={s.reliefPalette} onChange={e => set({ reliefPalette: validateReliefPalette(e.target.value) })}>
             {Object.entries(RELIEF_PALETTES).map(([name, palette]) => <option key={name} value={name}>{palette.label}</option>)}
           </select></label>
           {s.reliefPalette !== 'material' && <div className="live-swatches" aria-hidden="true">
             {RELIEF_PALETTES[s.reliefPalette].colours.map((colour, i) => <i key={i} style={{ background: colour }} />)}
-          </div>}
+          </div>}</div>
           {RELIEF_CONTROLS.map(c => <Slider key={c.key} label={c.label} value={s.relief[c.key]} min={c.min} max={c.max} step={c.step}
             unit={c.key === 'settle' ? ' s' : c.key === 'lightAngle' ? '°' : ''} onChange={value => setRelief({ [c.key]: value })} react={reactFor(`live.relief.${c.key}`)} />)}
         </> : signal ? <>
           <p className="live-note">Sweep an arm to leave coloured outlines of earlier poses. Hold still to build light, then move to release it.</p>
           <div className="live-starts" role="group" aria-label="Start from">{SIGNAL_STARTS.map(start =>
             <button key={start.label} className={`text-button ${Object.entries(start.values).every(([k, v]) => s.signal[k as keyof typeof start.values] === v) ? 'on' : ''}`} onClick={() => { setSignal({ ...start.values, hold: false }); onClear(); }}>{start.label}</button>)}</div>
-          <label className="live-check"><input aria-label="Remove background" type="checkbox" checked={s.signal.removeBackground} onChange={e => setSignal({ removeBackground: e.target.checked })} />Remove background<small>Only people enter the artwork. The room stays black while detection loads.</small></label>
-          <label className="live-check"><input aria-label="Keep still poses" type="checkbox" checked={s.signal.keepStill} onChange={e => setSignal({ keepStill: e.target.checked })} />Keep still poses<small>Standing still charges the artwork instead of making you disappear.</small></label>
-          <label className="stacked-label">Palette<select aria-label="Palette" value={signalPaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setSignal({ palette: [...found[1]] }); }}>
+          <LiveCheck help="Only people enter the artwork. The room stays black while detection loads."><input aria-label="Remove background" type="checkbox" checked={s.signal.removeBackground} onChange={e => setSignal({ removeBackground: e.target.checked })} />Remove background</LiveCheck>
+          <LiveCheck help="Standing still charges the artwork instead of making you disappear."><input aria-label="Keep still poses" type="checkbox" checked={s.signal.keepStill} onChange={e => setSignal({ keepStill: e.target.checked })} />Keep still poses</LiveCheck>
+          <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={signalPaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setSignal({ palette: [...found[1]] }); }}>
             {!signalPaletteName && <option value="">Custom</option>}{PALETTES.map(([name]) => <option key={name}>{name}</option>)}</select></label>
-          <div className="live-swatches">{rampHex(s.signal.palette).map((c, i) => <i key={i} style={{ background: c }} />)}</div>
+          <div className="live-swatches">{rampHex(s.signal.palette).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
           <div role="group" aria-label="Pose history">
             {SIGNAL_CONTROLS.filter(c => POSE_CONTROLS.includes(c.key)).map(c => <Slider key={c.key}
               label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step}
@@ -112,7 +116,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
             unit={['memorySeconds', 'chargeSeconds'].includes(c.key) ? ' s' : ''}
             onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}
           <details><summary>Cutout and detail</summary>{SIGNAL_CONTROLS.filter(c => ['maskThreshold','maskSoftness','focus','blockSize','mix'].includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}</details>
-          <label className="live-check"><input aria-label="Hold frame memory" type="checkbox" checked={s.signal.hold} onChange={e => setSignal({ hold: e.target.checked })} />Hold frame memory<small>Stops new frames and poses from being captured. Movement still bends the frame memory.</small></label>
+          <LiveCheck help="Stops new frames and poses from being captured. Movement still bends the frame memory."><input aria-label="Hold frame memory" type="checkbox" checked={s.signal.hold} onChange={e => setSignal({ hold: e.target.checked })} />Hold frame memory</LiveCheck>
           <p className="live-note">Depth relief uses brightness as a depth map. Depth focus chooses the brightness plane that stays in place.</p>
         </> : s.look === 'meridian' ? <MeridianLiveControls s={s} update={update} reactFor={reactFor} />
         : smoke ? <>
@@ -121,20 +125,19 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
             <button key={start.id} className={`text-button ${Object.entries(start.values).every(([k, v]) => s.smoke[k as keyof typeof start.values] === v) ? 'on' : ''}`} onClick={() => setSmoke({ ...start.values })}>{start.label}</button>)}</div>
           {SMOKE_CONTROLS.map(c => c.key === 'lifeSeconds' ? <div key={c.key}>
             <Slider label={c.label} value={s.smoke.lifeSeconds} min={c.min} max={c.max} step={c.step} unit=" s" shown={s.smoke.forever ? 'Forever' : undefined} disabled={s.smoke.forever} onChange={value => setSmoke({ lifeSeconds: value })} />
-            <label className="live-check"><input aria-label="Forever" type="checkbox" checked={s.smoke.forever} onChange={e => setSmoke({ forever: e.target.checked })} />Forever
-              <small>Smoke never fades and stays in the picture: people move it around. Turn Emit down once it is full; Clear empties it.</small></label>
+            <LiveCheck help="Smoke never fades and stays in the picture: people move it around. Turn Emit down once it is full; Clear empties it."><input aria-label="Forever" type="checkbox" checked={s.smoke.forever} onChange={e => setSmoke({ forever: e.target.checked })} />Forever</LiveCheck>
           </div> : <Slider key={c.key} label={c.label} value={s.smoke[c.key]} min={c.min} max={c.max} step={c.step} onChange={value => setSmoke({ [c.key]: value })} react={reactFor(`live.smoke.${c.key}`)} />)}
-          <label className="stacked-label">Palette<select aria-label="Palette" value={smokePaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setSmoke({ palette: [...found[1]] }); }}>
+          <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={smokePaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setSmoke({ palette: [...found[1]] }); }}>
             {!smokePaletteName && <option value="">Custom</option>}{PALETTES.map(([name]) => <option key={name}>{name}</option>)}</select></label>
-          <div className="live-swatches" title="Darkest to brightest, as people are coloured">{rampHex(s.smoke.palette).map((c, i) => <i key={i} style={{ background: c }} />)}</div>
+          <div className="live-swatches" title="Darkest to brightest, as people are coloured">{rampHex(s.smoke.palette).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
         </> : <>
           <p className="live-note">Movement lays down paint. Standing still lets it fade.</p>
           {PAINT_CONTROLS.filter(c => c.key !== 'ground').map(c => <Slider key={c.key} label={c.label} value={s.paint[c.key]} min={c.min} max={c.max} step={c.step} unit={c.key === 'fadeSeconds' ? ' s' : ''}
             onChange={value => update(v => ({ ...v, paint: { ...v.paint, [c.key]: value } }))} react={reactFor(`live.paint.${c.key}`)} />)}
-          <label className="stacked-label">Palette<select aria-label="Palette" value={paletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) set({ palette: [...found[1]] }); }}>
+          <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={paletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) set({ palette: [...found[1]] }); }}>
             {!paletteName && <option value="">Custom</option>}{PALETTES.map(([name]) => <option key={name}>{name}</option>)}</select></label>
           <div className="live-swatches">{s.palette.slice(0, 5).map((c, i) => <i key={i} style={{ background: c }} />)}</div>
-          <label className="stacked-label">Ground<select aria-label="Ground" value={s.paint.ground >= .5 ? 1 : 0} onChange={e => update(v => ({ ...v, paint: { ...v.paint, ground: Number(e.target.value) } }))}><option value={0}>Black</option><option value={1}>White</option></select></label>
+          <label className="stacked-label">Ground<select aria-label="Ground" value={s.paint.ground >= .5 ? 1 : 0} onChange={e => update(v => ({ ...v, paint: { ...v.paint, ground: Number(e.target.value) } }))}><option value={0}>Black</option><option value={1}>White</option></select></label></div>
         </>}
   </>;
 }

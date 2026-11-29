@@ -185,7 +185,7 @@ try {
     const before = await studio.evaluate(() => { const s = window.__studioTest.performSet(); return s.clips.find(c => c.id === s.scenes[0].cells[1]); });
     await cell(0, 1).click({ button: 'right' });
     await studio.getByRole('menuitem', { name: 'Duplicate and edit' }).click();
-    await studio.getByRole('button', { name: 'Back to Perform' }).click({ timeout: 5000 });
+    await studio.getByRole('button', { name: 'Done', exact: true }).click({ timeout: 5000 });
     await studio.getByRole('region', { name: 'Perform' }).waitFor();
     const after = await studio.evaluate(() => { const s = window.__studioTest.performSet(); return s.clips.find(c => c.id === s.scenes[0].cells[1]); });
     assert.notEqual(after.sourceId, before.sourceId);
@@ -507,9 +507,8 @@ try {
   };
   // The layer list starts collapsed, which hides its eye buttons.
   const toggleLayer = async () => {
-    const expand = studio.getByRole('button', { name: 'Expand layer list' });
-    if (await expand.count()) await expand.click();
-    await studio.getByTitle(/^(Hide|Show) layer$/).first().click();
+    // The look is edited in Perform's own sidebar, with its layers listed there.
+    await studio.locator('.pf-side').getByTitle(/^(Hide|Show) layer$/).first().click();
   };
   const openDraft = async (zone = 2) => {
     const row = await studio.evaluate(z => { const v = window.__studioTest.perform(), s = window.__studioTest.performSet(); return s.scenes.findIndex(r => r.cells[z] === v.launcher.playing[z]); }, zone);
@@ -535,7 +534,7 @@ try {
     assert.equal(await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet())), setBefore);
     // Typing in a Studio field never reaches the controller.
     const queued = (await view(studio)).launcher.queue.length;
-    const name = studio.getByLabel('Project name', { exact: true });
+    const name = studio.locator('.pf-side').getByLabel('Layer name', { exact: true });
     await name.click();
     await studio.keyboard.type('1q[');
     await studio.keyboard.press('Escape');
@@ -585,13 +584,12 @@ try {
     await studio.evaluate(url => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: p.layers.map(l => ({ ...l, mask: { kind: 'image', softness: .1, invert: false, size: 1, dataUrl: url } })) })), bad);
     await studio.getByRole('button', { name: 'Apply to show' }).click();
     await studio.getByText('The new look could not start. The old one is still playing.').waitFor({ timeout: 8000 });
-    await studio.getByRole('button', { name: 'Back to draft' }).waitFor({ timeout: 3000 });
+    await studio.locator('.pf-side').waitFor({ timeout: 3000 });
     for (let i = 0; i < 8; i++) { assert.ok((await litIn(wall))[1] > LIT, 'the zone lost its picture'); await sleep(150); }
     await until(() => wall.evaluate(() => (window.__mapStats?.failing ?? []).length === 0), 4000, 'the wall to be back on the old look');
     assert.equal(await studio.locator('.error-toast').count(), 0, 'a lasting error covers the controller');
     assert.equal(await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet())), setBefore);
     assert.equal(await studio.getByRole('button', { name: 'Undo', exact: true }).isEnabled(), undoBefore);
-    await studio.getByRole('button', { name: 'Back to draft' }).click();
     await studio.getByRole('button', { name: 'Apply to show' }).waitFor({ timeout: 3000 });
     assert.equal(await studio.evaluate(() => window.__studioTest.studioDraft.get().layers[0].mask.dataUrl), bad, 'the draft lost its content');
     await studio.getByRole('button', { name: 'Discard' }).click();
@@ -611,12 +609,11 @@ try {
     await openDraft();
     await toggleLayer();
     await go('Perform');
-    await studio.getByRole('button', { name: 'Back to draft' }).waitFor({ timeout: 3000 });
+    await studio.locator('.pf-side').waitFor({ timeout: 3000 });
     const setBefore = await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet())), fades = await crossfades();
     await studio.getByRole('button', { name: 'End show' }).click();
     await studio.getByRole('button', { name: 'End show now' }).click();
     await until(async () => !(await view(studio)).running, 3000, 'the show to end');
-    await studio.getByRole('button', { name: 'Back to draft' }).click();
     await studio.getByText('The show has ended').waitFor({ timeout: 3000 });
     assert.equal(await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet())), setBefore);
     assert.equal(await crossfades(), fades, 'End show applied the draft');

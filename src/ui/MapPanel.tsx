@@ -843,17 +843,22 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       </div></div>
     <div className="map-body">
       <aside className="live-column map-shapes" aria-label="Shapes">
-        <div className="map-list-head"><h2>Shapes <span className="muted-text">{map.show.shapes.length || ''}</span></h2>
+        <div className="map-list-head"><h2>Shapes <span className="map-count">{map.show.shapes.length || ''}</span></h2>
           <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button></div>
-        {map.show.shapes.length === 0 && <p className="muted-text">No shapes yet. Add a photo of the room to trace over (Room photo, or drop one on the stage), then pick a drawing tool above the stage.</p>}
+        {map.show.shapes.length === 0 && <p className="muted-text map-empty">No shapes yet. Draw one with a tool above the stage.</p>}
         <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} onDropLook={dropLookOn} />
       </aside>
       <div className="map-centre">
         <div className="map-tools" role="toolbar" aria-label="Tools">
-          {TOOLS.map(t => <button key={t.tool} className="text-button map-tool" aria-label={t.label} aria-pressed={map.tool === t.tool} title={`${t.title} · ${t.key}`} onClick={() => chooseTool(t.tool)}><MapIcon name={t.tool} size={15} /><span aria-hidden="true">{t.label}</span><kbd aria-hidden="true">{t.key}</kbd></button>)}
+          {(() => {
+            // The tip for the chosen tool shows in the status line on hover, not as a line of text in the bar.
+            const hint = map.tool === 'select' ? 'Alt-drag copies · double-click a side to add a point' : map.tool === 'pen' ? 'Alt on the first click inside the selected shape cuts a hole' : 'Alt-drag inside the selected shape cuts a hole';
+            return <div className="map-seg" role="group" aria-label="Drawing tools">
+              {TOOLS.map(t => <button key={t.tool} className="text-button map-tool" aria-label={t.label} aria-pressed={map.tool === t.tool} title={`${t.title} · ${t.key}`} data-help={`${t.title} · ${t.key}${map.tool === t.tool ? ` · ${hint}` : ''}`} onClick={() => chooseTool(t.tool)}><MapIcon name={t.tool} size={15} /><span aria-hidden="true">{t.label}</span><kbd aria-hidden="true">{t.key}</kbd></button>)}
+            </div>;
+          })()}
+          <span className="map-sep" aria-hidden="true" />
           <button className="text-button map-photo-button" disabled={!map.loaded} title="A photograph of the room or object you are mapping, to trace over. Only on this screen: it never reaches the projector. You can also drop a picture on the stage." onClick={() => photoInput.current?.click()}>{map.show.photo ? 'Room photo ✓' : 'Room photo…'}</button>
-          {(() => { const hint = map.tool === 'select' ? 'Alt-drag copies · double-click a side to add a point' : map.tool === 'pen' ? 'Alt on the first click inside the selected shape cuts a hole' : 'Alt-drag inside the selected shape cuts a hole'; return <span className="muted-text map-tool-hint" title={hint}>{hint}</span>; })()}
-          <span className="map-bar-gap" />
           <label className="map-check" title="Points join other shapes' points and sides, and the stage's edges and centre. Corners on the same spot move together. Hold Ctrl to switch it off for a moment.">
             <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap</label>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png" hidden aria-label="Photo file" onChange={e => { void choosePhoto(e.target.files?.[0]); e.target.value = ''; }} />
@@ -870,13 +875,14 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
           onDoubleClick={onDoubleClick} onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
           <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>
-        <MapSoundStrip map={map} />
       </div>
       <aside className="live-column map-inspector" aria-label="Details">
         <MapDetails map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={openLooks} linked={linkedChanges} setLinked={setLinkedChanges} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />
       </aside>
     </div>
-    <footer className="map-status" role="status"><span className="map-status-alert">{alert}</span><FlashGuardButton on={map.flashGuard} onChange={map.setFlashGuard} />{guardWarning && <strong className="map-flash-guard is-off" role="alert">{guardWarning}</strong>}{guardLimiting && <strong className="map-flash-guard" role="alert">Meridian flash guard: limiting</strong>}{map.installationWaiting && <strong className="map-quality" role="status">{map.installationWaiting}</strong>}{qualityReduced && <strong className="map-quality" role="status" title="Meridian is drawing less bloom, tearing or small detail to keep the wall smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</strong>}</footer>
+    <MapSoundStrip map={map}>
+          <footer className="map-status" role="status"><span className="map-status-alert" title={alert ?? undefined}>{alert}</span><FlashGuardButton on={map.flashGuard} onChange={map.setFlashGuard} />{guardWarning && <strong className="map-flash-guard is-off" role="alert">{guardWarning}</strong>}{guardLimiting && <strong className="map-flash-guard" role="alert">Meridian flash guard: limiting</strong>}{map.installationWaiting && <strong className="map-quality" role="status">{map.installationWaiting}</strong>}{qualityReduced && <strong className="map-quality" role="status" title="Meridian is drawing less bloom, tearing or small detail to keep the wall smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</strong>}</footer>
+    </MapSoundStrip>
     {menu && <MapMenu x={menu.x} y={menu.y} label={menu.shapeId ? 'Shape' : 'Stage'} entries={menuEntries(menu.shapeId)} onClose={() => setMenu(null)} />}
   </section>;
 }

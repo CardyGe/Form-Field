@@ -52,9 +52,9 @@ function SliderField({ label, value, min, max, step, unit, disabled, onCommit, f
   const [draft, setDraft] = useState<number | null>(null);
   const commit = () => { if (draft !== null && draft !== value) onCommit(draft); setDraft(null); };
   const shown = draft ?? value;
-  const field = <label className="map-field">{label} · {format ? format(shown) : `${Math.round(shown)}${unit ?? ''}`}
-    <input aria-label={label} type="range" min={min} max={max} step={step} value={shown} disabled={disabled}
-      onChange={e => setDraft(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} /></label>;
+  const field = <label className="map-field map-slider"><span className="map-slider-label">{label}</span>
+    <input aria-label={label} type="range" min={min} max={max} step={step} value={shown} disabled={disabled} style={{ ['--fill' as string]: `${max > min ? Math.round((shown - min) / (max - min) * 100) : 0}%` }}
+      onChange={e => setDraft(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} /><span className="map-slider-value">{format ? format(shown) : `${Math.round(shown)}${unit ?? ''}`}</span></label>;
   return react ? <div className="map-react-field">{field}<ReactButton map={react.map} target={react.target} label={label} disabled={disabled} /></div> : field;
 }
 
@@ -97,7 +97,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
     const first = map.show.shapes.find(s => s.id === map.selectedId);
     const one = !!first?.sourceId && ids.every(id => map.show.shapes.find(s => s.id === id)?.sourceId === first.sourceId);
     return <>
-      <p>{ids.length} shapes selected{one ? ', one instrument' : ''}</p>
+      <p className="map-many"><strong>{ids.length} shapes selected</strong>{one ? ', one instrument' : ''}</p>
       {one && first && <ContentCard setNote={setNote} map={map} shape={first} locked={anyLocked} onOpenLooks={onOpenLooks} onEditInStudio={onEditInStudio} linked setLinked={() => {}} whole />}
       <p className="muted-text">Drag any of them to move them all; drag the box corners to scale, the round handle to turn. Shift-click a shape to add or remove it.</p>
       <div className="map-toggles"><button className="text-button" disabled={anyLocked} title="Put these shapes in a folder · ⌘G" onClick={() => act.group(ids)}>Group</button>
@@ -107,7 +107,12 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
       {(() => { const g = first?.groupId ? map.show.groups.find(x => x.id === first.groupId) : undefined; return g && ids.every(id => map.show.shapes.find(s => s.id === id)?.groupId === g.id) ? <GroupCard map={map} group={g} /> : null; })()}
     </>;
   }
-  if (!shape) return <p className="muted-text">Pick a shape to see its details. Shift-click or drag a box on the stage to pick several.</p>;
+  if (!shape) return <div className="map-none"><p>No shape selected</p>
+    <dl className="map-gestures">
+      <div><dt><kbd>Click</kbd></dt><dd>pick a shape</dd></div>
+      <div><dt><kbd>Shift</kbd><kbd>Click</kbd></dt><dd>add or remove one</dd></div>
+      <div><dt><kbd>Drag</kbd></dt><dd>box-select several</dd></div>
+    </dl></div>;
 
   const reacts = reactsLabel(map.show, shape.id);
   const commitName = (text: string) => { const name = text.trim(); if (name && name !== shape.name) map.dispatch({ type: 'rename', shapeId: shape.id, name }); };
@@ -143,6 +148,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
 
   return <>
     <div className="map-detail-head">
+      <span className="map-kind">{shape.blocker ? 'Blocker' : 'Shape'} · {shape.points.length} points{shape.holes.length ? ` · ${shape.holes.length} ${shape.holes.length === 1 ? 'hole' : 'holes'}` : ''}</span>
       <label className="map-colour" title="The shape's colour"><input type="color" aria-label="Colour" value={shape.colour} disabled={locked} onChange={e => commitColour(e.target.value)} /></label>
       <CommitField label="Name" value={shape.name} onCommit={commitName} maxLength={MAX_NAME_LENGTH} />
     </div>

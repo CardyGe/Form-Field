@@ -1,2 +1,225 @@
+/* Perform: the screen played live in a dark room. Two bars (toolbar, transport), the clip grid, the controller strips.
+   The grid and the strips share --pf-cols, so a strip sits exactly under its zone. State is colour AND a word:
+   green frame + ON = playing, dashed orange frame + NEXT = queued. Nothing here animates. */
 @layer shell {
+  .pf-shell { --pf-cols: repeat(8, minmax(0, 1fr)) var(--pf-scene-w); --pf-scene-w: 176px; --pf-gap: 5px; }
+
+  /* ---- bar 1: the workspace toolbar. Edit actions, then health, then the projector ---- */
+  .pf-health { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+  .pf-group { display: flex; align-items: center; gap: 8px; }
+  .pf-projector { margin-left: auto; flex-shrink: 0; }
+  .pf-chips { display: flex; align-items: center; height: 28px; border: 1px solid var(--ff-line2); border-radius: 4px; overflow: hidden; }
+  .pf-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 100%; padding: 0 10px; border: 0; border-radius: 0; background: none; color: var(--ff-muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pf-pill + .pf-pill { border-left: 1px solid var(--ff-line2); }
+  .pf-pill i { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--ff-line2); }
+  .pf-pill.good { color: var(--ff-text); }
+  .pf-pill.good i { background: var(--ff-next); }
+  .pf-pill.bad { color: var(--ff-live); border-color: var(--ff-line2); }
+  .pf-pill.bad i { background: var(--ff-live); }
+  button.pf-pill { cursor: pointer; }
+  button.pf-pill:hover { background: var(--ff-hover); color: var(--ff-text); }
+  button.pf-pill:active { background: var(--ff-line2); }
+  button.pf-pill[aria-expanded="true"] { background: var(--ff-raised); color: var(--ff-text); }
+
+  /* ---- bar 2: transport. State and the one main action | launch timing and what is next | the performing keys ---- */
+  .pf-status { height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-bottom: 1px solid var(--ff-line); background: var(--ff-bg); }
+  .pf-left, .pf-right, .pf-mid { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pf-left { flex-shrink: 0; gap: 12px; }
+  .pf-mid { flex: 1; gap: 16px; padding: 0 16px; border-left: 1px solid var(--ff-line); border-right: 1px solid var(--ff-line); height: 34px; }
+  .pf-right { flex-shrink: 0; }
+  .pf-state { display: inline-flex; align-items: center; gap: 6px; min-width: 88px; font-size: 13px; font-weight: 600; color: var(--ff-muted); }
+  .pf-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--ff-line2); }
+  .pf-state.running { color: var(--ff-text); }
+  .pf-state.running i { background: var(--ff-next); }
+  .pf-state.rehearsing { color: var(--ff-text); }
+  .pf-state.rehearsing i { background: var(--ff-sound); }
+
+  .pf-launch { flex-shrink: 0; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ff-faint); white-space: nowrap; }
+  .pf-launch button {
+    min-height: 0; height: 28px; padding: 0 26px 0 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background-color: var(--ff-bg); color: var(--ff-text); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+    background-image: linear-gradient(to top right, transparent calc(50% - .7px), var(--ff-muted) calc(50% - .7px), var(--ff-muted) calc(50% + .7px), transparent calc(50% + .7px)), linear-gradient(to bottom right, transparent calc(50% - .7px), var(--ff-muted) calc(50% - .7px), var(--ff-muted) calc(50% + .7px), transparent calc(50% + .7px));
+    background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  }
+  .pf-launch button:hover:not(:disabled) { background-color: var(--ff-raised); }
+  .pf-next { flex-shrink: 0; min-width: 150px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ff-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pf-next.urgent { color: var(--ff-accent); font-weight: 600; }
+  .pf-flags { flex-shrink: 0; display: flex; gap: 6px; }
+  .pf-flags button { min-height: 0; height: 28px; padding: 0 8px; border: 1px solid var(--ff-warn); border-radius: 4px; color: var(--ff-warn); font-size: 11px; font-weight: 600; }
+  .pf-notices { flex: 1; min-width: 0; height: auto; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; max-height: 34px; padding: 0; border: 0; overflow: hidden; white-space: normal; font-size: 11px; line-height: 14px; font-weight: 500; color: var(--ff-muted); }
+  .pf-notices > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .pf-notices .bad { color: var(--ff-live); }
+  .pf-notices .pf-head-btn { min-height: 0; height: 22px; margin-left: 6px; padding: 0 8px; font-size: 11px; vertical-align: middle; }
+  .pf-dot-red { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ff-live); }
+
+  .pf-key { min-height: 0; height: 28px; padding: 0 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pf-key:hover:not(:disabled) { background: var(--ff-hover); }
+  .pf-key:active:not(:disabled) { background: var(--ff-line2); }
+  .pf-key.one { color: var(--ff-text); border-color: var(--ff-edge); }
+  .pf-key.attention { color: var(--ff-bg); background: var(--ff-next); border-color: var(--ff-next); }
+  .pf-key.black { min-width: 64px; color: var(--ff-live); border-color: color-mix(in oklab, var(--ff-live) 50%, var(--ff-bg)); }
+  .pf-key.black.on, .pf-key.black.on:hover { color: var(--ff-bg); background: var(--ff-live); border-color: var(--ff-live); }
+  .pf-key.start { min-width: 96px; padding: 0 14px; color: var(--ff-accent-ink); font-weight: 600; background: var(--ff-accent); border-color: var(--ff-accent); }
+  .pf-key.start:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 88%, white); border-color: transparent; }
+  .pf-key.start:active:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 80%, black); border-color: transparent; }
+  .pf-key.end { min-width: 96px; font-weight: 600; color: var(--ff-live); border-color: color-mix(in oklab, var(--ff-live) 55%, var(--ff-bg)); }
+  .pf-rehearse { position: static; display: flex; gap: 6px; margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--ff-line); }
+  .pf-rehearse .pf-head-btn { min-height: 0; height: 28px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
+
+  /* ---- the workspace: grid, then the strips directly under it. What is left stays calm ---- */
+  .pf-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 12px 12px; overflow: hidden; }
+  .pf-grid-area { flex: 0 1 auto; min-height: 0; }
+  .pf-grid { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+
+  /* zone header: number, name, place. It sits outside the scrolling rows, so it stays put */
+  .pf-head { flex-shrink: 0; display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); padding-right: 8px; }
+  .pf-zone { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 16px 14px; column-gap: 6px; align-items: center; align-content: center; min-width: 0; height: 36px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--ff-line2); border-radius: 0; text-align: left; color: var(--ff-text); }
+  .pf-zone b { grid-row: 1 / 3; align-self: center; min-width: 14px; font-size: 15px; font-weight: 600; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
+  .pf-zone .pf-zone-name { grid-column: 2; font-size: 12px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-zone small { grid-column: 2; font-size: 11px; font-weight: 400; color: var(--ff-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-zone em { grid-column: 3; grid-row: 1 / 3; margin: 0; font-size: 11px; color: var(--ff-midi); }
+  .pf-zone.unset small { color: var(--ff-faint); }
+  .pf-zone.live { border-bottom: 2px solid var(--ff-next); margin-bottom: -1px; }
+  .pf-zone.live b { color: var(--ff-next); }
+  button.pf-zone:hover { background: var(--ff-panel); }
+  .pf-scenes-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 500; color: var(--ff-faint); }
+  .pf-add { height: 24px; margin: 0; padding: 0 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; }
+  .pf-add:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--ff-hover); }
+  .pf-add[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+
+  /* rows: 104 px frames (about 5:4 at 1512 px, the still is cropped to fill) that only shrink when the scenes do not fit */
+  .pf-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--pf-gap); scrollbar-gutter: stable; }
+  .pf-rows[data-density] { gap: var(--pf-gap); }
+  .pf-row { display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); flex-shrink: 0; }
+  .pf-rows > .pf-row { flex: 0 1 104px; min-height: 27px; max-height: none; grid-auto-rows: minmax(0, 1fr); }
+
+  /* cells: a frame with the look's still and a name strip */
+  .pf-cell { display: block; position: relative; height: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; font-weight: 500; text-align: left; }
+  .pf-cell:hover { border-color: var(--ff-edge); }
+  .pf-thumb { position: absolute; inset: 0; background: var(--ff-raised); }
+  .pf-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .pf-clip-name { position: absolute; left: 0; right: 0; bottom: 0; flex: none; display: block; padding: 0 6px; height: 18px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 500; background: color-mix(in oklab, var(--ff-bg) 82%, transparent); color: var(--ff-text); }
+  .pf-mark { position: absolute; z-index: 1; top: 4px; left: 4px; display: none; padding: 0 5px; height: 14px; line-height: 14px; border-radius: 2px; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-shadow: none; }
+  .pf-cell.playing .pf-mark, .pf-cell.queued .pf-mark { display: block; }
+  .pf-cell.playing { border: 2px solid var(--ff-next); }
+  .pf-cell.playing .pf-mark { color: var(--ff-bg); background: var(--ff-next); }
+  .pf-cell.playing .pf-clip-name { background: var(--ff-next); color: var(--ff-bg); font-weight: 600; }
+  .pf-cell.queued { border: 2px dashed var(--ff-accent); animation: none; }
+  .pf-cell.queued .pf-mark { color: var(--ff-accent-ink); background: var(--ff-accent); }
+  .pf-cell.queued .pf-clip-name { color: var(--ff-accent); font-weight: 600; }
+  .pf-cell.selected { border: 2px solid var(--ff-accent); }
+  .pf-cell.over { border-color: var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 14%, var(--ff-bg)); }
+  .pf-cell.drop-ok { border-color: var(--ff-edge); }
+  .pf-cell.drop-over { border: 2px solid var(--ff-accent); }
+  .pf-ready { position: absolute; z-index: 1; top: 4px; right: 4px; display: inline-flex; align-items: center; gap: 3px; height: 14px; padding: 0 4px; border-radius: 2px; background: color-mix(in oklab, var(--ff-bg) 82%, transparent); font-size: 10px; font-weight: 600; }
+  .pf-ready i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pf-ready.green { color: var(--ff-next); }
+  .pf-ready.amber { color: var(--ff-warn); }
+  .pf-ready.red { color: var(--ff-live); }
+
+  /* empty cells: quiet dashed frames; a + shows when one can be filled */
+  .pf-cell.empty { display: grid; place-items: center; background: none; border: 1px dashed var(--ff-line2); color: var(--ff-faint); }
+  .pf-cell.empty:hover { border-color: var(--ff-edge); background: color-mix(in oklab, var(--ff-text) 3%, var(--ff-bg)); }
+  .pf-empty { font-size: 18px; line-height: 1; font-weight: 300; opacity: 0; }
+  .pf-grid[data-running="false"] .pf-cell.empty:hover .pf-empty, .pf-grid[data-running="false"] .pf-cell.empty.selected .pf-empty, .pf-cell.empty:focus-visible .pf-empty { opacity: 1; color: var(--ff-muted); }
+  .pf-cell.empty.selected { border: 1px dashed var(--ff-accent); }
+
+  /* scenes: number, name, launch triangle; the whole button launches on pointer-down during a show */
+  .pf-scene { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; min-height: 0; padding: 0 8px; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; }
+  .pf-scene:hover { border-color: var(--ff-edge); background: var(--ff-raised); }
+  .pf-tri { flex-shrink: 0; position: relative; width: 22px; height: 22px; border: 1px solid var(--ff-line2); border-radius: 4px; }
+  .pf-tri::after { content: ""; position: absolute; left: 8px; top: 5px; width: 8px; height: 10px; background: var(--ff-muted); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .pf-scene:hover .pf-tri { border-color: var(--ff-edge); }
+  .pf-scene:hover .pf-tri::after { background: var(--ff-text); }
+  .pf-sname { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
+  .pf-n { display: block; font-size: 11px; font-weight: 500; line-height: 13px; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
+  .pf-scene small { font-size: 11px; font-weight: 400; color: var(--ff-muted); }
+  .pf-scene .pf-mark { position: static; flex-shrink: 0; }
+  .pf-scene.playing .pf-mark, .pf-scene.queued .pf-mark { display: block; }
+  .pf-scene.playing { border: 2px solid var(--ff-next); color: var(--ff-text); }
+  .pf-scene.playing .pf-mark { color: var(--ff-bg); background: var(--ff-next); }
+  .pf-scene.playing .pf-tri { border-color: var(--ff-next); }
+  .pf-scene.playing .pf-tri::after { background: var(--ff-next); }
+  .pf-scene.queued { border: 2px dashed var(--ff-accent); animation: none; color: var(--ff-text); }
+  .pf-scene.queued .pf-mark { color: var(--ff-accent-ink); background: var(--ff-accent); }
+  .pf-scene.queued .pf-tri { border-color: var(--ff-accent); }
+  .pf-scene.queued .pf-tri::after { background: var(--ff-accent); }
+  .pf-scene-name { min-width: 0; height: 100%; padding: 0 8px; border: 2px solid var(--ff-accent); border-radius: 4px; background: var(--ff-bg); color: var(--ff-text); font-size: 13px; font-weight: 600; }
+
+  .pf-empty-note { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 0; }
+  .pf-empty-note p { margin: 0; font-size: 13px; color: var(--ff-muted); }
+  .pf-empty-note button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+
+  /* ---- controller strips: the MIDImix. Same columns as the grid. They take the height that is left, up to 360 px ---- */
+  .pf-controller { flex: 1 0 auto; min-height: 176px; max-height: 360px; display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); padding: 0 8px 0 0; border-top: 0; }
+  .pf-strip { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--ff-line); border-radius: 4px; background: var(--ff-panel); }
+  .pf-strip-head { flex-shrink: 0; display: flex; align-items: baseline; gap: 6px; height: 14px; min-width: 0; font-size: 11px; line-height: 14px; color: var(--ff-faint); }
+  .pf-strip-head b { font-weight: 600; color: var(--ff-text); font-variant-numeric: tabular-nums; }
+  .pf-strip-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-knobs { flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+  .pf-knob span { font-size: 11px; font-weight: 400; color: var(--ff-muted); }
+  .pf-knob-dial { border-color: var(--ff-edge); }
+  .pf-strip-lower { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 6px; }
+  .pf-buttons { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pf-btn { min-width: 0; min-height: 0; height: 28px; padding: 0 4px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; touch-action: none; }
+  .pf-btn.amber, .pf-btn.red { color: var(--ff-text); border-color: var(--ff-edge); }
+  .pf-btn.amber.on { color: var(--ff-bg); background: var(--ff-next); border-color: var(--ff-next); }
+  .pf-btn.amber.flash { color: var(--ff-accent); border: 1px dashed var(--ff-accent); animation: none; }
+  .pf-btn.red.on { color: var(--ff-text); background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); }
+  .pf-btn.red.beat { border-color: var(--ff-muted); }
+  .pf-btn.solo.on { color: var(--ff-accent-ink); background: var(--ff-accent); border-color: var(--ff-accent); }
+  .pf-btn.sendall.attention { color: var(--ff-accent-ink); background: var(--ff-accent); border-color: var(--ff-accent); }
+
+  .pf-fader-box { min-height: 0; display: grid; grid-template-columns: 8px 28px; grid-template-rows: minmax(0, 1fr) 14px; column-gap: 2px; justify-content: center; }
+  .pf-scale {
+    grid-column: 1; grid-row: 1; margin: 6px 0;
+    --t: var(--ff-muted);
+    background:
+      linear-gradient(var(--t), var(--t)) 100% 0% / 8px 1px no-repeat,
+      linear-gradient(var(--t), var(--t)) 100% 25% / 4px 1px no-repeat,
+      linear-gradient(var(--t), var(--t)) 100% 50% / 8px 1px no-repeat,
+      linear-gradient(var(--t), var(--t)) 100% 75% / 4px 1px no-repeat,
+      linear-gradient(var(--t), var(--t)) 100% 100% / 8px 1px no-repeat;
+  }
+  .pf-fader { grid-column: 2; grid-row: 1; width: 28px; height: 100%; min-height: 64px; justify-self: center; }
+  .pf-fader::-webkit-slider-runnable-track { width: 4px; border-radius: 2px; background: var(--ff-line2); }
+  .pf-fader::-webkit-slider-thumb { width: 24px; height: 12px; margin-left: -10px; border-radius: 2px; background: var(--ff-text); box-shadow: none; border: 0; }
+  .pf-fader:hover::-webkit-slider-thumb { background: color-mix(in oklab, var(--ff-text) 88%, var(--ff-accent)); }
+  .pf-val { grid-column: 1 / -1; grid-row: 2; text-align: center; font-size: 11px; line-height: 14px; color: var(--ff-muted); font-variant-numeric: tabular-nums; }
+
+  .pf-master-strip { flex-direction: column; background: var(--ff-raised); border-color: var(--ff-line2); }
+  .pf-master-strip .pf-strip-head b { text-transform: none; }
+  .pf-master-keys { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pf-master-keys .pf-btn { min-height: 0; height: 28px; font-size: 12px; background: var(--ff-bg); }
+  .pf-master-keys .pf-btn:hover:not(:disabled, .on, .attention) { background: var(--ff-hover); }
+  .pf-master-keys .pf-btn.sendall { margin-top: auto; }
+
+  /* ---- panels over the grid ---- */
+  .pf-sound { top: 88px; max-height: calc(100% - 88px - 200px); border-radius: 4px; box-shadow: none; border-color: var(--ff-edge); background: var(--ff-panel); }
+  .pf-aside-head { font-size: 13px; }
+
+  @media (prefers-reduced-motion: reduce) { .pf-cell, .pf-scene, .pf-btn { animation: none; transition: none; } }
+
+  /* A clip's look edited beside the grid: the Create inspector under the toolbar, the grid and strips narrowed to make room. */
+  .pf-shell[data-side] > .pf-status, .pf-shell[data-side] > .pf-notice-row, .pf-shell[data-side] > .pf-main { margin-right: var(--inspector-width); }
+  .pf-shell > .pf-side { position: absolute; z-index: 5; top: 36px; right: 0; bottom: 0; width: var(--inspector-width); display: flex; flex-direction: column; overflow-y: auto; border-left: 1px solid var(--ff-line); background: var(--ff-panel); }
+  .pf-side .side-head { flex: none; display: grid; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ff-line); }
+  .pf-side .side-title { display: grid; gap: 2px; min-width: 0; }
+  .pf-side .side-title .eyebrow { color: var(--ff-faint); font-size: 11px; }
+  .pf-side .side-title strong { overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-side .side-actions { display: flex; align-items: center; gap: 6px; }
+  .pf-side .side-actions .primary-button { margin-left: auto; }
+  .pf-side .side-preview { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-bg); }
+  .pf-side .side-preview .preview-host, .pf-side .side-preview canvas { width: 100%; height: 100%; }
+  .pf-side .side-layers { display: grid; margin: -8px -12px 0; }
+  .pf-side .side-layer { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 4px; border-top: 1px solid var(--ff-line); }
+  .pf-side .side-layer.on { background: var(--ff-raised); box-shadow: inset 2px 0 0 var(--ff-accent); }
+  .pf-side .side-layer.off .side-layer-name { color: var(--ff-faint); }
+  .pf-side .side-layer-name { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 0; background: none; color: var(--ff-text); font-size: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-side .side-preview .canvas-reset, .pf-side .side-preview .canvas-target, .pf-side .side-preview .canvas-interaction-bar, .pf-side .side-preview .canvas-readout { display: none; }
+  .pf-shell[data-side] { --pf-scene-w: 136px; }
+  /* Beside the sidebar the strips are narrow: knob names show their first letters (the full name stays in the title). */
+  .pf-shell[data-side] .pf-knob span { max-width: 3.3ch; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+  .pf-shell .pf-add, .pf-shell .pf-master-keys .pf-btn { white-space: nowrap; }
+  .pf-shell[data-side] .pf-knobs { gap: 0; }
+  .pf-side .side-status { margin: 0; color: var(--ff-muted); font-size: 11px; line-height: 1.4; }
 }

@@ -63,7 +63,7 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
 
   const shapeRow = (shape: Shape, member: boolean) => <li key={shape.id} className={`map-row ${map.selectedIds.includes(shape.id) ? 'selected' : ''} ${member ? 'member' : ''} ${shape.visible ? '' : 'hidden'} ${takes(shape) ? `drop-ok ${over === shape.id ? 'drop-over' : ''}` : ''}`}
     {...dropProps(shape)} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, shape.id); }}>
-    <button className="map-shape-name" aria-pressed={map.selectedIds.includes(shape.id)} aria-label={shape.name} title={shape.blocker ? 'Blocker: blacks out everything beneath it' : undefined} onClick={e => select(e, [shape.id])}>
+    <button className="map-shape-name" aria-pressed={map.selectedIds.includes(shape.id)} aria-label={shape.name} title={shape.blocker ? 'Blocker: blacks out everything beneath it' : `${shape.name} · ${plays(shape)}`} onClick={e => select(e, [shape.id])}>
       <span className={`map-swatch ${shape.blocker ? 'blocker' : ''}`} style={{ background: shape.blocker ? undefined : shape.colour }} /><span className="map-row-name">{shape.name}</span>
       <span className="map-row-plays">{plays(shape)}</span>{reactsLabel(map.show, shape.id) && <span className="map-row-reacts" title="Reacts to sound or MIDI">{reactsLabel(map.show, shape.id)}</span>}</button>
     {toggles(shape.name, shape.visible, shape.locked, map.solo.shapes.includes(shape.id), {

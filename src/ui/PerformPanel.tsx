@@ -1,5 +1,5 @@
 /** The Perform screen: status, the clip grid and the on-screen MIDImix. It plays the set; it never changes Map's shapes or scenes. */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import './perform.css';
 import { REHEARSAL, REHEARSAL_PAUSED } from '../react/audio';
 import { reactivity, reactivityIfStarted } from '../react/engine';
@@ -15,7 +15,7 @@ import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, remov
 import { MIDIMIX_PERFORM_INPUTS } from '../perform/midimix';
 import type { PerformView } from '../perform/service';
 import { beatAt } from '../perform/timing';
-import { BEATS_PER_BAR, MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
+import { MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
 import ControllerSurface from './ControllerSurface';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { newSourceId, randomSeed } from './mapActions';
@@ -37,7 +37,7 @@ const newClip = (name: string, sourceId: string): Clip => ({ id: `clip-${stamp()
 
 /** The next thing to do or the next thing coming, in one line that can be read from a metre away. */
 function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { text: string; urgent: boolean } {
-  if (!view.running) return { text: canStart ? 'Ready. Press Start show.' : 'Add a scene with a clip to start.', urgent: false };
+  if (!view.running) return { text: canStart ? 'Ready' : 'Add a clip to start', urgent: false };
   if (!view.controls.ready) return { text: 'Press SEND ALL to read the controls', urgent: true };
   const { queue, sceneIndex } = view.launcher, now = beatAt(view.clock, performance.timeOrigin + performance.now());
   const beatsTo = (beat: number) => { const n = Math.max(0, Math.ceil(beat - now)); return `${n} beat${n === 1 ? '' : 's'}`; };
@@ -53,7 +53,7 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
 const audioWord = (a: PerformView['audio']) => a.state === 'on' ? (a.label === REHEARSAL ? 'rehearsal' : a.label === REHEARSAL_PAUSED ? 'paused' : 'on') : a.state === 'starting' ? 'starting' : a.state === 'off' ? 'off' : a.state === 'refused' ? 'not allowed' : 'lost';
 const audioTone = (a: PerformView['audio']) => a.state === 'on' ? 'good' : a.state === 'off' || a.state === 'starting' ? 'quiet' : 'bad';
 
-export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary }: { onError: (message: string) => void; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
+export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, sidebar }: { onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
   const map = useMap(onError);
   const perform = usePerform();
   const { view, service } = perform;
@@ -283,69 +283,68 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const timed = useMemo(() => Object.fromEntries(set.clips.filter(c => view.prepareMs[c.sourceId] !== undefined).map(c => [c.id, view.prepareMs[c.sourceId]])), [set.clips, view.prepareMs]);
   const canStart = map.loaded && set.scenes.some(s => s.cells.some(c => c !== null));
   const line = nextLine(view, set, canStart);
-  const stateWord = view.clock.state.toUpperCase();
-  const beatInBar = view.running ? ((Math.floor(beatAt(view.clock, performance.timeOrigin + performance.now()) - view.clock.barOffset) % BEATS_PER_BAR) + BEATS_PER_BAR) % BEATS_PER_BAR : -1;
   const midiWord = view.midi === 'connected' ? 'connected' : view.midi === 'lost' ? 'lost' : 'on screen';
   const fps = map.wallState?.fps;
 
-  return <section className="live-shell pf-shell" role="region" aria-label="Perform">
+  const stateKey = rehearsal ? 'rehearsing' : view.running ? 'running' : 'stopped';
+  return <section className="live-shell pf-shell" role="region" aria-label="Perform" data-side={sidebar ? '' : undefined}>
     <div className="ws-toolbar">
       <div className="pf-health">
-        <button type="button" className="pf-head-btn" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
-        <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
-        <button type="button" className="pf-head-btn" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}>Undo</button>
-        <button type="button" className="pf-head-btn" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}>Redo</button>
-        <span className={`pf-pill ${map.outputOpen ? 'good' : 'quiet'}`}><i />WALL {map.outputOpen ? (fps ? `${fps} fps` : 'open') : 'closed'}</span>
-        <span className={`pf-pill ${view.midi === 'lost' ? 'bad' : view.midi === 'connected' ? 'good' : 'quiet'}`}><i />MIDImix {midiWord}</span>
-        <button type="button" className={`pf-pill ${audioTone(shownAudio)}`} aria-expanded={soundOpen} title="Choose the sound input" onClick={() => setSoundOpen(o => !o)}><i />AUDIO {audioWord(shownAudio)}</button>
+        <div className="pf-group">
+          <button type="button" className="pf-head-btn" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
+          <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
+          <button type="button" className="pf-head-btn" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}>Undo</button>
+          <button type="button" className="pf-head-btn" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}>Redo</button>
+        </div>
+        <div className="pf-chips">
+          <span className={`pf-pill ${map.outputOpen ? 'good' : 'quiet'}`}><i />WALL {map.outputOpen ? (fps ? `${fps} fps` : 'open') : 'closed'}</span>
+          <span className={`pf-pill ${view.midi === 'lost' ? 'bad' : view.midi === 'connected' ? 'good' : 'quiet'}`}><i />MIDImix {midiWord}</span>
+          <button type="button" className={`pf-pill ${audioTone(shownAudio)}`} aria-expanded={soundOpen} title="Choose the sound input" onClick={() => setSoundOpen(o => !o)}><i />AUDIO {audioWord(shownAudio)}</button>
+        </div>
         {map.outputOpen
-          ? <button type="button" className="pf-head-btn" onClick={map.closeOutput}>Close projector</button>
-          : <button type="button" className="pf-head-btn" disabled={!map.desktop || map.display === null} onClick={() => void map.openOutput()}>Open projector</button>}
+          ? <button type="button" className="pf-head-btn pf-projector" onClick={map.closeOutput}>Close projector</button>
+          : <button type="button" className="pf-head-btn pf-projector" disabled={!map.desktop || map.display === null} onClick={() => void map.openOutput()}>Open projector</button>}
       </div>
     </div>
     <div className="pf-status">
-      <div className="pf-tempo">
-        <strong>{view.running ? view.clock.bpm.toFixed(1) : '---'}</strong><span>BPM</span>
-        <span className="pf-beats" aria-hidden>{[0, 1, 2, 3].map(i => <i key={i} className={i === beatInBar ? 'on' : ''} />)}</span>
-        <span className={`pf-lock ${view.clock.state}`} title="The clock's best guess. If launches land wrong, press Tap in time, then Follow.">{view.running ? stateWord : 'STOPPED'}</span>
-      </div>
-      {/* Not a native select: one would keep the keyboard after closing, and the controller keys would silently stop. */}
-      <div className="pf-launch">Launch<button type="button" aria-label="Launch timing" aria-haspopup="menu" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setLaunchMenu({ x: r.left, y: r.bottom + 4 }); }}>{QUANTIZE.find(q => q.value === set.launchQuantize)?.label} ▾</button></div>
-      <div className={`pf-next ${line.urgent ? 'urgent' : ''}`} role="status">{line.text}</div>
-      {(map.freeze || map.testGrid) && <div className="pf-flags">
-        {map.freeze && <button type="button" aria-label="Frozen: turn off" onClick={() => map.setFreeze(false)}>FROZEN ✕</button>}
-        {map.testGrid && <button type="button" aria-label="Test grid: turn off" onClick={() => map.setTestGrid(false)}>TEST GRID ✕</button>}
-      </div>}
-      <div className="pf-clock-keys">
-        <button type="button" className="pf-key" disabled={!view.running} title="Space" onClick={() => service.action({ type: 'tap' })}>Tap</button>
-        <button type="button" className={`pf-key ${view.running && view.clock.state === 'manual' ? 'attention' : ''}`} disabled={!view.running} title="F · go back to following the music" onClick={() => service.action({ type: 'follow' })}>Follow</button>
-        <button type="button" className="pf-key one" disabled={!view.running} title="Press exactly on the real downbeat · Solo + Bank ◀" onClick={() => service.action({ type: 'downbeat' })}>This is the 1</button>
-      </div>
-      <div className="pf-show-keys">
-        <button type="button" className={`pf-key black ${map.blackout ? 'on' : ''}`} aria-pressed={map.blackout} onClick={() => map.setBlackout(!map.blackout)}>Black</button>
+      <div className="pf-left">
+        <span className={`pf-state ${stateKey}`} title="Whether the show is running"><i />{stateKey === 'rehearsing' ? 'Rehearsing' : stateKey === 'running' ? 'Running' : 'Stopped'}</span>
         {view.running
           ? <button type="button" className="pf-key end" onClick={() => setConfirming(true)}>End show</button>
           : <button type="button" className="pf-key start" disabled={!canStart} title={canStart ? 'Start the show. The room stays black until Send All and Bank ▶.' : 'Add a scene with a clip first'} onClick={startShow}>Start show</button>}
       </div>
-    </div>
-    {/* Always there at one height, so a note appearing never moves the grid during a show. */}
-    <div className="pf-notice-row">
-      <div className="pf-notices" role="status" title={[note, ...view.notices].filter(Boolean).join('\n')}>
-        {draftName !== null && <span>Draft of {draftName} is open <button type="button" className="pf-head-btn" onClick={onOpenDraft}>Back to draft</button></span>}
-        {note && <span>{note}</span>}
-        {view.stuck.length > 0 && <span className="bad"><i className="pf-dot-red" />{view.stuck.length === 1 ? 'A look is' : `${view.stuck.length} looks are`} too heavy to get ready. The zone keeps its current look.</span>}
-        {view.notices.map(n => <span key={n} className="bad">{n}</span>)}
+      <div className="pf-mid">
+        {/* Not a native select: one would keep the keyboard after closing, and the controller keys would silently stop. */}
+        <div className="pf-launch">Launch<button type="button" aria-label="Launch timing" aria-haspopup="menu" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setLaunchMenu({ x: r.left, y: r.bottom + 4 }); }}>{QUANTIZE.find(q => q.value === set.launchQuantize)?.label}</button></div>
+        <div className={`pf-next ${line.urgent ? 'urgent' : ''}`} role="status">{line.text}</div>
+        {(map.freeze || map.testGrid) && <div className="pf-flags">
+          {map.freeze && <button type="button" aria-label="Frozen: turn off" onClick={() => map.setFreeze(false)}>FROZEN ✕</button>}
+          {map.testGrid && <button type="button" aria-label="Test grid: turn off" onClick={() => map.setTestGrid(false)}>TEST GRID ✕</button>}
+        </div>}
+        {/* A note appears here and never moves the grid: the bar has one height. */}
+        <div className="pf-notices" role="status" title={[note, ...view.notices].filter(Boolean).join('\n')}>
+          {draftName !== null && <span>Draft of {draftName} is open <button type="button" className="pf-head-btn" onClick={onOpenDraft}>Back to draft</button></span>}
+          {note && <span>{note}</span>}
+          {view.stuck.length > 0 && <span className="bad"><i className="pf-dot-red" />{view.stuck.length === 1 ? 'A look is' : `${view.stuck.length} looks are`} too heavy to get ready. The zone keeps its current look.</span>}
+          {view.notices.map(n => <span key={n} className="bad">{n}</span>)}
+        </div>
       </div>
-      <div className="pf-rehearse" role="group" aria-label="Rehearsal">
-        <input ref={mixPicker} type="file" hidden accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" aria-label="Rehearsal file"
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) playMix(file); }} />
-        {rehearsal
-          ? <>
-            <button type="button" className="pf-head-btn" aria-label={rehearsal === 'paused' ? 'Play rehearsal' : 'Pause rehearsal'} onClick={e => { e.currentTarget.blur(); soundEngine?.audio.pauseFile(rehearsal === 'playing'); }}>{rehearsal === 'paused' ? 'Play' : 'Pause'}</button>
-            <button type="button" className="pf-head-btn" aria-label="Stop rehearsal" title="Stop and go back to the chosen sound input" onClick={e => { e.currentTarget.blur(); void stopRehearsal(); }}>Stop</button>
-            <button type="button" className="pf-head-btn" disabled={loadingMix} title="Play a different recorded mix" onClick={e => { e.currentTarget.blur(); mixPicker.current?.click(); }}>{loadingMix ? 'Loading mix' : 'Change mix'}</button>
-          </>
-          : <button type="button" className="pf-head-btn" disabled={loadingMix} title="Practise with a recorded mix. It plays to the speakers and is never saved." onClick={e => { e.currentTarget.blur(); mixPicker.current?.click(); }}>{loadingMix ? 'Loading mix' : 'Rehearse'}</button>}
+      <div className="pf-right">
+        {/* Tap and Resync live in the top bar: the same clock, so not a second pair here. */}
+        <button type="button" className={`pf-key ${view.running && view.clock.state === 'manual' ? 'attention' : ''}`} disabled={!view.running} title="F · go back to following the music" onClick={() => service.action({ type: 'follow' })}>Follow</button>
+        <button type="button" className="pf-key one" disabled={!view.running} title="Press exactly on the real downbeat · Solo + Bank ◀" onClick={() => service.action({ type: 'downbeat' })}>This is the 1</button>
+        <button type="button" className={`pf-key black ${map.blackout ? 'on' : ''}`} aria-pressed={map.blackout} onClick={() => map.setBlackout(!map.blackout)}>Black</button>
+        <div className="pf-rehearse" role="group" aria-label="Rehearsal">
+          <input ref={mixPicker} type="file" hidden accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" aria-label="Rehearsal file"
+            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) playMix(file); }} />
+          {rehearsal
+            ? <>
+              <button type="button" className="pf-head-btn" aria-label={rehearsal === 'paused' ? 'Play rehearsal' : 'Pause rehearsal'} onClick={e => { e.currentTarget.blur(); soundEngine?.audio.pauseFile(rehearsal === 'playing'); }}>{rehearsal === 'paused' ? 'Play' : 'Pause'}</button>
+              <button type="button" className="pf-head-btn" aria-label="Stop rehearsal" title="Stop and go back to the chosen sound input" onClick={e => { e.currentTarget.blur(); void stopRehearsal(); }}>Stop</button>
+              <button type="button" className="pf-head-btn" disabled={loadingMix} title="Play a different recorded mix" onClick={e => { e.currentTarget.blur(); mixPicker.current?.click(); }}>{loadingMix ? 'Loading mix' : 'Change mix'}</button>
+            </>
+            : <button type="button" className="pf-head-btn" disabled={loadingMix} title="Practise with a recorded mix. It plays to the speakers and is never saved." onClick={e => { e.currentTarget.blur(); mixPicker.current?.click(); }}>{loadingMix ? 'Loading mix' : 'Rehearse'}</button>}
+        </div>
       </div>
     </div>
     <div className="pf-main">
@@ -371,5 +370,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
         <div className="pf-confirm-keys"><button type="button" autoFocus className="pf-key" onClick={() => setConfirming(false)}>Keep playing</button>
           <button type="button" className="pf-key end" onClick={() => { perform.endShow(); setConfirming(false); }}>End show now</button></div></div>
     </div>}
+  {sidebar}
   </section>;
 }

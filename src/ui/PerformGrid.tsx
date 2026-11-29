@@ -156,16 +156,22 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
     ];
   };
   const linkedWith = (zone: number) => { const id = pictures[zone].sourceId; return id ? (linked.get(id) ?? []).filter(z => z !== zone) : []; };
-  return <div className="pf-grid" role="group" aria-label="Clips">
+  /** Where a zone plays: the Map group or shape it is tied to. */
+  const placeOf = (z: PerformanceSet['zones'][number]) => {
+    if (!z.target) return 'No place';
+    const name = z.target.kind === 'group' ? show.groups.find(g => g.id === z.target!.id)?.name : show.shapes.find(sh => sh.id === z.target!.id)?.name;
+    return name ?? 'Place missing';
+  };
+  return <div className="pf-grid" role="group" aria-label="Clips" data-running={running}>
     <div className="pf-row pf-head">
       {set.zones.map((z, i) => {
         const shared = linkedWith(i);
         return <button key={z.id} type="button" className={`pf-zone ${z.target ? '' : 'unset'} ${launcher.playing[i] ? 'live' : ''}`} aria-label={`Choose the place for zone ${i + 1}`}
           title={z.target ? `${z.name}: click to choose another place` : 'Click to choose a Map group or shape'} onClick={e => actions.chooseZone(i, e.clientX, e.clientY)}>
-          <b>{i + 1}</b><span>{z.name}</span>{shared.length > 0 && <em title={`Shares one picture with zone ${shared.map(n => n + 1).join(', ')}`}>⇄ {shared.map(n => n + 1).join(' ')}</em>}
+          <b>{i + 1}</b><span className="pf-zone-name">{z.name}</span><small>{placeOf(z)}</small>{shared.length > 0 && <em title={`Shares one picture with zone ${shared.map(n => n + 1).join(', ')}`}>⇄ {shared.map(n => n + 1).join(' ')}</em>}
         </button>;
       })}
-      <div className="pf-zone pf-scenes-head">Scenes<button type="button" className="pf-add" aria-label="Add scene" title={running ? 'End the show to add a scene' : 'Add a scene'} aria-disabled={running} disabled={set.scenes.length >= 16} onClick={actions.addScene}>+ Scene</button></div>
+      <div className="pf-zone pf-scenes-head">Scenes{set.scenes.length > 0 && <button type="button" className="pf-add" aria-label="Add scene" title={running ? 'End the show to add a scene' : 'Add a scene'} aria-disabled={running} disabled={set.scenes.length >= 16} onClick={actions.addScene}>+ Scene</button>}</div>
     </div>
     <div className="pf-rows" ref={rowsBox} data-density={set.scenes.length <= 4 ? 'large' : set.scenes.length <= 8 ? 'medium' : 'compact'} onWheel={() => { wheeled.current = performance.now(); }}>
       {set.scenes.map((scene, row) => <div className={`pf-row ${launcher.sceneIndex === row ? 'current' : ''}`} data-row={row} key={scene.id}>
@@ -181,10 +187,10 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
             onDragEnter={e => dragOver(e, key)} onDragOver={e => dragOver(e, key)} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(o => o === key ? null : o); }} onDrop={e => { if (!running) drop(e, row, zone); }}>
             {clip ? <>
               <ClipThumb show={show} sourceId={clip.sourceId} running={running} />
-              <span className="pf-mark" aria-hidden>{state === 'playing' ? '▶' : state === 'queued' ? '◆' : ''}</span>
+              <span className="pf-mark" aria-hidden>{state === 'playing' ? 'ON' : state === 'queued' ? 'NEXT' : ''}</span>
               <span className="pf-clip-name">{clip.name}</span>
               {ready && <span className={`pf-ready ${ready.tone}`}><i />{ready.tone === 'green' ? '' : ready.text}</span>}
-            </> : <span className="pf-empty" aria-hidden>·</span>}
+            </> : <span className="pf-empty" aria-hidden>+</span>}
           </button>;
         })}
         {renaming === row
@@ -195,10 +201,11 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
               onPointerDown={e => { if (running && e.button === 0 && !e.ctrlKey) actions.clickScene(row); }}
               onClick={e => { if (e.detail === 0) actions.clickScene(row); }}
               onContextMenu={e => { e.preventDefault(); setSceneMenu({ x: e.clientX, y: e.clientY, row }); }} onDoubleClick={() => { if (!running) setRenaming(row); }}>
-              <span className="pf-mark" aria-hidden>{queuedRow === row ? '◆' : launcher.sceneIndex === row ? '▶' : ''}</span>{scene.name}{scene.includeProtected && <small> +ceiling</small>}
+              <span className="pf-tri" aria-hidden /><span className="pf-sname"><span className="pf-n" aria-hidden>{row + 1}</span>{scene.name}{scene.includeProtected && <small> +ceiling</small>}</span>
+              <span className="pf-mark" aria-hidden>{queuedRow === row ? 'NEXT' : launcher.sceneIndex === row ? 'ON' : ''}</span>
             </button>}
       </div>)}
-      {set.scenes.length === 0 && <p className="pf-empty-note">Add a scene, choose a place for each zone along the top, then click a cell and pick a look.</p>}
+      {set.scenes.length === 0 && <div className="pf-empty-note"><p>No scenes yet.</p><button type="button" className="primary-button" aria-label="Add scene" aria-disabled={running} onClick={actions.addScene}>+ Scene</button></div>}
     </div>
     {menu && clipOf(set.scenes[menu.row]?.cells[menu.zone] ?? null) && <CellMenu {...menu} clip={clipOf(set.scenes[menu.row].cells[menu.zone])!} set={set} show={show} actions={actions} running={running} onClose={closeMenu} />}
     {sceneMenu && <MapMenu x={sceneMenu.x} y={sceneMenu.y} label="Scene" entries={sceneEntries(sceneMenu.row)} onClose={closeSceneMenu} />}
