@@ -348,12 +348,15 @@ try {
   await check('the Studio instrument plays two looks at once, each its own pattern, through StudioRenderer', async () => {
     const r = await page.evaluate(async () => {
       const { m } = window.t, W = 480, H = 270;
-      const make = look => {
+      const make = (look, transform) => {
         const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-        const studio = new m.StudioRenderer(canvas), project = { ...m.createProject(), duration: 8, background: '#000000', layers: [m.applyPreset(m.createLayer('morphogen'), look)] };
+        const layer = m.applyPreset(m.createLayer('morphogen'), look);
+        if (transform) layer.transform = { ...layer.transform, ...transform };
+        const studio = new m.StudioRenderer(canvas), project = { ...m.createProject(), duration: 8, background: '#000000', layers: [layer] };
         return { canvas, studio, project };
       };
-      const shows = [make('orchid-lens'), make('solar-fingers')];
+      // The third is the first look, shrunk and moved: the layer's Scale and Position must reach the picture.
+      const shows = [make('orchid-lens'), make('solar-fingers'), make('orchid-lens', { scale: .4, x: .5 })];
       for (const s of shows) await s.studio.prepare(s.project);
       const read = s => {
         const copy = new OffscreenCanvas(W, H), x = copy.getContext('2d', { willReadFrequently: true }); x.drawImage(s.canvas, 0, 0);
@@ -369,10 +372,12 @@ try {
         phase += .01;
         last = shows.map(s => { s.studio.render(s.project, phase, W, H); return read(s); });
       }
-      for (const s of shows) { s.studio.render(s.project, phase, W, H); urls.push(s.canvas.toDataURL('image/png')); }
+      for (const s of shows.slice(0, 2)) { s.studio.render(s.project, phase, W, H); urls.push(s.canvas.toDataURL('image/png')); }
+      // Left edge of the moved, shrunk copy is background only.
+      const edge = v => { let t = 0, n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W * .3; x++) { t += v[y * W + x]; n++; } return t / n; };
       await new Promise(requestAnimationFrame);
       const later = shows.map(s => { s.studio.render(s.project, phase + .01, W, H); return read(s); });
-      const result = { means: last.map(mean), between: differ(last[0], last[1]), moved: last.map((v, i) => differ(v, later[i])), urls };
+      const result = { means: last.slice(0, 2).map(mean), between: differ(last[0], last[1]), moved: last.slice(0, 2).map((v, i) => differ(v, later[i])), movedEdge: edge(last[2]), fullEdge: edge(last[0]), urls };
       for (const s of shows) s.studio.dispose();
       return result;
     });
@@ -381,6 +386,43 @@ try {
     assert.ok(r.means.every(v => v > .05), `a Studio Morphogen is dark: ${r.means}`);
     assert.ok(r.between > .05, `the two looks show the same picture: ${r.between}`);
     assert.ok(r.moved.every(v => v > 1e-4), `a Studio Morphogen is frozen: ${r.moved}`);
+    assert.ok(r.movedEdge < r.fullEdge * .2, `Scale and Position did not move the picture: left edge ${r.movedEdge} against ${r.fullEdge}`);
+  });
+  // The real app (needs a build: npm run test:morphogen does one). Studio's Library adds it, it plays, and its panel is its own.
+  await check('in the app, the Library adds Morphogen, the preview grows and moves, and its own choices replace the palette swatches', async () => {
+    try { await fs.access(path.join(root, 'dist/index.html')); } catch { throw new Error('no build: run npm run build first'); }
+    const profile = await fs.mkdtemp(path.join(out, 'app-profile-')), entry = path.join(out, 'app.cjs');
+    await fs.writeFile(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+    const appEnv = { ...process.env }; delete appEnv.ELECTRON_RUN_AS_NODE; delete appEnv.STUDIO_DEV_URL;
+    const real = await electron.launch({ args: [entry], env: appEnv });
+    try {
+      const ui = await real.firstWindow(), appErrors = [];
+      ui.setDefaultTimeout(45000);
+      ui.on('pageerror', e => appErrors.push(String(e)));
+      await ui.getByText('Export engine ready', { exact: true }).waitFor();
+      await ui.getByRole('button', { name: 'Open library', exact: true }).click();
+      await ui.getByRole('button', { name: 'Add Morphogen', exact: true }).click();
+      const closeLibrary = ui.getByRole('button', { name: 'Close library', exact: true });
+      if (await closeLibrary.isVisible()) await closeLibrary.click();
+      await ui.waitForFunction(async () => (await window.studio.loadAutosave())?.layers.some(l => l.kind === 'morphogen'), null, { timeout: 15000 });
+      for (const name of ['Flow type', 'Form', 'Palette', 'Quality']) await ui.getByRole('combobox', { name, exact: true }).waitFor({ timeout: 5000 });
+      assert.equal(await ui.getByRole('combobox', { name: 'Palette preset', exact: true }).count(), 0, 'the unused palette swatches are shown');
+      await ui.waitForTimeout(2500);
+      const preview = ui.locator('.preview-stage canvas').first();
+      const shots = [(await preview.screenshot()).toString('base64')];
+      await ui.waitForTimeout(800);
+      shots.push((await preview.screenshot()).toString('base64'));
+      await ui.screenshot({ path: path.join(out, 'studio-app.png') });
+      const seen = await page.evaluate(async shots => {
+        const read = async b64 => { const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()), c = new OffscreenCanvas(160, 90), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bitmap, 0, 0, 160, 90); const d = x.getImageData(0, 0, 160, 90).data, v = []; for (let i = 0; i < d.length; i += 4) v.push((d[i] + d[i + 1] + d[i + 2]) / 765); return v; };
+        const [a, b] = await Promise.all(shots.map(read));
+        return { mean: b.reduce((s, v) => s + v, 0) / b.length, moved: a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length };
+      }, shots);
+      console.log('app', JSON.stringify(seen));
+      assert.ok(seen.mean > .1, `the Studio preview is dark: ${seen.mean}`);
+      assert.ok(seen.moved > 1e-3, `the Studio preview is frozen: ${seen.moved}`);
+      assert.deepEqual(appErrors, []);
+    } finally { await real.close().catch(() => {}); }
   });
   /* STAGES */
   await check('no page errors', async () => assert.deepEqual(errors, []));

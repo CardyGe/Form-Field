@@ -1706,7 +1706,21 @@ try {
     const stats = await output.evaluate(() => window.__mapStats);
     assert.equal(stats.wallLimiter?.on, true, `the wall flash limiter is not on: ${JSON.stringify(stats.wallLimiter)}`);
     assert.deepEqual(stats.failing, []);
-    // Each source loses its graphics context; its pattern forms again and fades back up.
+    // A new look on one shape forms off the wall: its half never goes dark while it starts.
+    await studio.getByRole('button', { name: 'morph-b', exact: true }).click();
+    await playLook(studio, 'preset:twin-moons');
+    let darkest = 1;
+    for (let i = 0; i < 60; i++) { darkest = Math.min(darkest, (await picture()).mean[1]); await sleep(40); }
+    assert.ok(darkest > .1, `the shape went dark while its new Morphogen look started (darkest mean ${darkest.toFixed(3)})`);
+    await meridianStats(s => s.failing.length === 0 && s.prepares?.['morph-b'] >= 2, 'the new look did not reach the wall');
+    // Freeze holds both patterns; unfreezing grows them again.
+    await studio.getByRole('button', { name: 'Freeze', exact: true }).click();
+    await sleep(300);
+    const f1 = await picture(); await sleep(1000); const f2 = await picture();
+    assert.ok(differ(f1.halves[0], f2.halves[0]) < 1e-3 && differ(f1.halves[1], f2.halves[1]) < 1e-3, 'a frozen Morphogen kept moving');
+    await studio.getByRole('button', { name: 'Freeze', exact: true }).click();
+    await growing('after Freeze');
+    // Each source loses its graphics context; its pattern forms again and comes back.
     const before = stats.contextLosses;
     await output.evaluate(() => window.__mapLoseAll(400, true));
     let back = null;
@@ -1716,7 +1730,7 @@ try {
     const after = await output.evaluate(() => window.__mapStats);
     assert.ok(after.contextLosses >= before + 2, `the sources did not lose their contexts: ${before} → ${after.contextLosses}`);
     assert.deepEqual(after.failing, [], 'a Morphogen failed after lost graphics');
-    meridianReport.morphogen = { lit: lit.mean, after: back.mean, prepares: after.prepares, restarts: after.restarts };
+    meridianReport.morphogen = { lit: lit.mean, after: back.mean, darkestWhileStarting: darkest, prepares: after.prepares, restarts: after.restarts };
     await clearStage();
   });
   await fs.writeFile(path.join(out, 'meridian-wall-report.json'), JSON.stringify(meridianReport, null, 2));

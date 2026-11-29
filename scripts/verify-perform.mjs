@@ -685,10 +685,18 @@ try {
     for (let z = 1; z <= 2; z++) await setRange(`Fader ${z}`, 1);
     await studio.getByRole('button', { name: 'Send All' }).click();
     try {
+    // Zone 1 is playing first, so a Morphogen landing over it can be watched for any dip.
+    await studio.locator('[data-row="0"] .pf-scene').click();
+    await until(async () => (await view(studio)).launcher.sceneIndex === 0, 15000, 'scene 1 to land');
+    await until(async () => (await litIn(wall))[0] > LIT, 8000, 'zone 1 to light');
     // The wall's longest gap between frames while the new look prepares: its shaders link without holding up the page.
     await wall.evaluate(() => { const w = window; w.__gap = 0; let last = performance.now(); const tick = now => { w.__gap = Math.max(w.__gap, now - last); last = now; if (!w.__gapStop) requestAnimationFrame(tick); }; w.__gapStop = false; requestAnimationFrame(tick); });
     await studio.locator('[data-row="3"] .pf-scene').click();
-    await until(async () => (await view(studio)).launcher.sceneIndex === 3, 15000, 'the Morphogen scene to land');
+    let dimmest = 1;
+    await until(async () => { dimmest = Math.min(dimmest, (await litIn(wall))[0]); return (await view(studio)).launcher.sceneIndex === 3; }, 15000, 'the Morphogen scene to land');
+    for (const end = Date.now() + 3000; Date.now() < end; await sleep(50)) dimmest = Math.min(dimmest, (await litIn(wall))[0]);
+    console.log(`Morphogen clip: dimmest zone 1 while landing ${dimmest.toFixed(3)}`);
+    assert.ok(dimmest > LIT, `zone 1 dipped to ${dimmest.toFixed(3)} lit while Morphogen landed`);
     await until(async () => (await litIn(wall))[0] > LIT, 15000, 'the Morphogen pattern to form on zone 1').catch(async error => {
       await wall.screenshot({ path: path.join(shots, 'perform-morphogen-fail.png') }).catch(() => {});
       const v = await view(studio), w = await wall.evaluate(() => { const s = window.__mapStats; return s && { failing: s.failing, prepares: s.prepares, restarts: s.restarts }; });

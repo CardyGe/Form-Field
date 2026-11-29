@@ -31,7 +31,7 @@ import { ScopeRenderer } from './ScopeRenderer';
 import { SmokeCloudRenderer } from './SmokeCloud';
 import { compositesPlainly, plainOverFragment } from './smoke-cloud-composite';
 import { MeridianRenderer, type MeridianRuntime } from './MeridianRenderer';
-import { MorphogenRenderer } from './MorphogenRenderer';
+import { MorphogenRenderer, morphogenKey } from './MorphogenRenderer';
 import { MeridianGovernor, type MeridianQuality } from '../meridian/governor';
 import { BLUE_NOISE_SIZE, blueNoise, printActive, printShimmerShift, printUniforms, retroColours } from './print-screen';
 import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap } from './bloom';
@@ -221,6 +221,8 @@ export class StudioRenderer {
   private previewPlaying = true;
   private meridian: MeridianRenderer | null = null;
   private morphogen: MorphogenRenderer | null = null;
+  /** Places Morphogen's finished picture in the layer's view (Scale, Position, Turn); transparent outside it. */
+  private morphogenView: THREE.ShaderMaterial | null = null;
   private readonly meridianRuntime: MeridianRuntime = {};
   private performanceSet = false;
   /** Meridian's quality governor for this renderer's live picture. An export never uses it. */
@@ -779,6 +781,12 @@ export class StudioRenderer {
     this.assertUsable();
     if (revision === this.prepareRevision) await this.compileKaleidoscope(project);
     this.assertUsable();
+    const morphogens = project.layers.filter(layer => layer.visible && layer.kind === 'morphogen');
+    if (morphogens.length && revision === this.prepareRevision) {
+      this.morphogen ??= new MorphogenRenderer();
+      await this.morphogen.warm(this.renderer, morphogens, this.width, this.height, () => new Promise(resolve => setTimeout(resolve, 8)),
+        () => { this.assertUsable(); return revision === this.prepareRevision; });
+    }
     if (revision === this.prepareRevision) {
       const done = await retryWhenLinked(() => {
         const state = this.drawState();
@@ -796,8 +804,7 @@ export class StudioRenderer {
       this.smokeClouds?.keep(new Set(project.layers.filter(layer => layer.kind === 'smokecloud' && layer.visible).map(layer => layer.id)));
       const orbitalIds = new Set(project.layers.filter(layer => layer.visible && layer.kind === 'orbital').map(layer => layer.id));
       if (orbitalIds.size) this.orbital?.keep(orbitalIds);
-      const morphogenIds = new Set(project.layers.filter(layer => layer.visible && layer.kind === 'morphogen').map(layer => layer.id));
-      if (morphogenIds.size) this.morphogen?.keep(morphogenIds);
+      if (morphogens.length) this.morphogen?.keep(new Set(morphogens.map(morphogenKey)));
       else if (this.morphogen) { this.morphogen.dispose(); this.morphogen = null; }
       else if (this.orbital) { this.orbital.dispose(); this.orbital = null; }
       if (!project.layers.some(layer => layer.kind === 'graphic' && layer.visible)) {
@@ -1114,8 +1121,11 @@ export class StudioRenderer {
       this.draw(this.image, this.source);
     } else if (layer.kind === 'morphogen') {
       this.morphogen ??= new MorphogenRenderer();
-      this.copy.uniforms.uImage.value = this.morphogen.draw(this.renderer, layer, this.width, this.height, { phase, duration, exporting: this.exporting, playing: this.previewPlaying });
-      this.draw(this.copy, this.source);
+      this.morphogenView ??= material(`precision highp float;varying vec2 vUv;uniform sampler2D uImage;uniform mat3 uView,uViewInverse;uniform float uViewScale;
+void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.)))||any(greaterThan(p,vec2(1.)))?vec4(0.):texture2D(uImage,p);}`, { uImage: { value: null }, ...viewUniforms() });
+      this.morphogenView.uniforms.uImage.value = this.morphogen.draw(this.renderer, layer, this.width, this.height, { phase, duration, exporting: this.exporting, playing: this.previewPlaying });
+      setSourceView(this.morphogenView.uniforms, sourceViewMatrix(transform, aspect), layer.transform.scale);
+      this.draw(this.morphogenView, this.source);
     } else if (layer.kind === 'meridian') {
       this.meridian ??= new MeridianRenderer();
       this.meridianRuntime.structure = original.params;
@@ -2331,7 +2341,7 @@ export class StudioRenderer {
     this.oilPattern.dispose();
     this.scope?.dispose(); this.scope = null;
     this.smokeClouds?.dispose(); this.smokeClouds = null;
-    this.morphogen?.dispose(); this.morphogen = null;
+    this.morphogen?.dispose(); this.morphogen = null; this.morphogenView?.dispose(); this.morphogenView = null;
     this.plainOver?.dispose(); this.plainOver = null;
     this.meridian?.dispose(); this.meridian = null;
     this.kaleidoscope?.dispose(); this.kaleidoscope = null;
