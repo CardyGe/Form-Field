@@ -135,6 +135,16 @@ Five effects in Finish → Add effect → Signal damage a layer like a worn broa
 
 All five together at their defaults add about 8 ms per frame at 1080 on an Apple Silicon Mac and 22 ms at 4K; VHS Colour bleed and small JPEG blocks are the costly settings at 4K. Results are in [the signal proof](docs/signal-proof.md); check with `node scripts/verify-signal-path.mjs --baseline=<older checkout>`.
 
+## Pixel sort
+
+Pixel sort in Finish → Add effect sorts the layer's pixels into streaks along lines: **Across** at any angle, out along **Rays** from a centre, or around it in **Rings**. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Colour and Lens and before LED wall, Characters and Tiles.
+
+- **Sort by** Brightness, Hue or Saturation, only the values between **Low** and **High** (or outside them with **Invert range**), low to high or **Reverse**.
+- **Max run** caps a streak's length in pixels of a 1080-line frame, so a 4K export matches the preview; **Chance** leaves some runs unsorted.
+- **Range swing** and **Spin** move the range and turn the lines a whole number of times per loop, so loops close exactly.
+
+Pixels move whole, so bright highlights and transparency travel intact. Every frame sorts from scratch, so seeking and exporting repeat exactly. It is costly: on an Apple Silicon Mac the defaults add about 4 to 16 ms per 1080 frame, depending on other GPU work, and 19 to 35 ms at 4K, with 63 to 127 MiB of buffers at 1080 and up to 476 MiB at 4K. Results are in [the pixel sort proof](docs/sort-proof.md); check with `node scripts/verify-sort.mjs --baseline=<older checkout>`.
+
 ## Time displacement
 
 Finish → Time displacement makes parts of the frame show the layer as it was some frames ago. This is the slit-scan look: stepped terraces, tears and block-shuffled time. It's available for every layer except Graphic Patterns and Ink *Evolving*.

@@ -1535,13 +1535,15 @@ export class StudioRenderer {
     const amount = Math.min(1, Math.max(0, number(layer, 'sortAmount', 0)));
     if (amount <= 0) return source;
     const shape = Math.min(2, Math.max(0, Math.round(number(layer, 'sortShape', 0)))), spin = Math.round(number(layer, 'sortSpin', 0)), turn = spin * phase;
-    const polar = shape ? sortPolar(width, height, shape, number(layer, 'sortCentreX', 0), number(layer, 'sortCentreY', 0)) : null;
-    const across = polar ? null : sortAcross(width, height, number(layer, 'sortAngle', 90) + turn * 180 / Math.PI);
+    // Lines and samples keep within the GPU's largest target, as the tile cells do.
+    const most = this.maxTargetSize;
+    const polar = shape ? sortPolar(width, height, shape, number(layer, 'sortCentreX', 0), number(layer, 'sortCentreY', 0), most) : null;
+    const across = polar ? null : sortAcross(width, height, number(layer, 'sortAngle', 90) + turn * 180 / Math.PI, most);
     const g = polar ?? across!, w = g.samples, h = g.lines;
     // Turning Across lines change their span and count every frame, so a turning or modulated angle holds buffers for
     // any angle (the span and the lines across never pass the diagonal), and they are never resized over the loop.
-    const diagonal = Math.ceil(Math.hypot(width, height) - 1e-6), turning = !polar && (spin !== 0 || !!original.modulations.sortAngle);
-    const [holdW, holdH] = turning ? [Math.min(4096, diagonal), diagonal] : [w, h];
+    const diagonal = Math.min(most, Math.ceil(Math.hypot(width, height) - 1e-6)), turning = !polar && (spin !== 0 || !!original.modulations.sortAngle);
+    const [holdW, holdH] = turning ? [Math.min(4096, 2 ** Math.floor(Math.log2(most)), diagonal), diagonal] : [w, h];
     const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
     if (!this.sortTargets) {
       const colour = target();
@@ -1575,7 +1577,7 @@ export class StudioRenderer {
     const run = runs.uniforms, within = (key: string, fallback: number) => Math.min(1, Math.max(0, number(layer, key, fallback)));
     run.uColour.value = colour.texture; geo.uBy.value = Math.min(2, Math.max(0, Math.round(number(layer, 'sortBy', 0))));
     // Not clamped after the swing: a range swung past 0 or 1 still holds what lies inside it.
-    [geo.uLow.value, geo.uHigh.value] = swingRange(number(layer, 'sortLow', .25), number(layer, 'sortHigh', .8), number(layer, 'sortSwingDepth', .15), Math.round(number(layer, 'sortSwing', 0)), phase);
+    [geo.uLow.value, geo.uHigh.value] = swingRange(number(layer, 'sortLow', .05), number(layer, 'sortHigh', 1), number(layer, 'sortSwingDepth', .15), Math.round(number(layer, 'sortSwing', 0)), phase);
     geo.uInvert.value = Math.round(number(layer, 'sortInvert', 0)); run.uReverse.value = Math.round(number(layer, 'sortReverse', 0));
     const runLength = Math.min(2048, Math.max(2, number(layer, 'sortLength', 400)));
     run.uMaxRun.value = sortMaxRun(runLength, height, g.spacing); run.uRunPixels.value = runLength * height / 1080;

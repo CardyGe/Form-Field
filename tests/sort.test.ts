@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PRESETS, applyPreset, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { SORT_KEYS } from '../src/core/finishing';
 import { layerTileBlocker } from '../src/core/tile-edges';
-import { inRange, runStarts, sortActive, sortControlVisible, sortLine, sortLineLength, sortPolar, sortPolarRanges, swingRange } from '../src/rendering/sort';
+import { inRange, runStarts, sortAcross, sortActive, sortControlVisible, sortLine, sortLineLength, sortPolar, sortPolarRanges, swingRange } from '../src/rendering/sort';
 
 test('pixel sort is off by default and older projects migrate without it', () => {
   const project = createProject();
@@ -76,6 +76,17 @@ test('rings: one per pixel of radius, each with its own circumference in samples
   assert.deepEqual([ranges[0], ranges[1]], [0, sortLineLength(Math.PI * g.lineSpacing) - 1]);
   assert.equal(ranges[2 * g.lines - 1] + 1, g.length);
   assert.equal(g.length, 2048);
+});
+test('sort lines and samples keep within the GPU limit', () => {
+  // A line across 16384x64 at the diagonal would want 16385 lines.
+  assert.equal(sortAcross(16384, 64, Math.atan2(16384, 64) * 180 / Math.PI).lines, 16385);
+  assert.equal(sortAcross(16384, 64, Math.atan2(16384, 64) * 180 / Math.PI, 16384).lines, 16384);
+  const small = sortAcross(3840, 2160, 0, 2048);
+  assert.deepEqual([small.length, small.samples, small.spacing, small.lines], [2048, 2048, 3840 / 2048, 2048]);
+  assert.equal(sortPolar(3840, 2160, 1, 0, 0, 2048).length, 2048);
+  assert.equal(sortPolar(3840, 2160, 2, .5, .5, 2048).lines, 2048);
+  // Under the limit nothing changes.
+  assert.deepEqual(sortAcross(3840, 2160, 37, 16384), sortAcross(3840, 2160, 37));
 });
 test('variations never switch pixel sort on or change its choices', () => {
   for (const preset of PRESETS) {

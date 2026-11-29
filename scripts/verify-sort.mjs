@@ -1,7 +1,7 @@
 // Real Electron/WebGL checks for Pixel sort.
-// Run: node scripts/verify-sort.mjs --baseline=<checkout of the commit before it> [--only=neutral,sort-cpu,sort-whole,...]
+// Run: node scripts/verify-sort.mjs --baseline=<checkout of the commit before it> [--only=neutral,sort-cpu,sort-whole,...,all-presets,old-file,stack,sheet,preview-cost]
 // --only takes comma-separated name prefixes. Each check prints one PASS or FAIL line, and any failure makes the exit
-// code non-zero. Output goes to work/sort.
+// code non-zero. Output goes to work/sort; sheets, the old project file and preview times go to work/sort-proof.
 //
 // To add a check, add an entry to CHECKS: `run` receives the helpers below and returns { ok, detail }. Code passed to
 // `page.evaluate` runs in the renderer and reaches the page helpers through `window.sq`.
@@ -29,6 +29,28 @@ const ALL = { sortAmount: 1, sortLow: 0, sortHigh: 1, sortLength: 2048 };
 const COST_SIZES = [[960, 540], [1920, 1080], [3840, 2160]];
 const COST_CASES = [['defaults (angle 90)', { sortAmount: 1 }], ['angle 0', { sortAmount: 1, sortAngle: 0 }], ['angle 45', { sortAmount: 1, sortAngle: 45 }], ['Rays', { sortAmount: 1, sortShape: 1 }], ['Rings', { sortAmount: 1, sortShape: 2 }]];
 const TAU = Math.PI * 2;
+
+// Whole-branch proof: sheets, the old file and the preview cost.
+const proof = path.join(root, 'work/sort-proof');
+const SHEET_KINDS = ['surface', 'fractal', 'liquid', 'image'];
+// Sheet gates: every choice keeps at least this share of plain's mean brightness on every layer kind over three phases;
+// a stage gone black has under 5% of pixels lit on a phase or a mean under 2/255; a choice that differs from plain
+// changes 120x68 thumbnails by over 1/255 on average over three phases.
+const SHEET_LEAST = .5;
+const SHEET_LIT_LEAST = .05;
+const SHEET_CHANGE_LEAST = 1;
+// Each choice at full amount, every other control at its default, except Invert range: outside the default range (.05
+// to 1) lies only the near-black, which changes Surface and Image under 1/255, so it is shown on a .25 to .8 window.
+const SHEET_GROUPS = [
+  ['Shape', ['Across', 'Rays', 'Rings'].map((name, i) => [name, { sortAmount: 1, sortShape: i }])],
+  ['Sort by', ['Brightness', 'Hue', 'Saturation'].map((name, i) => [name, { sortAmount: 1, sortBy: i }])],
+  ['Options', [['Reverse', { sortAmount: 1, sortReverse: 1 }], ['Invert .25-.8', { sortAmount: 1, sortInvert: 1, sortLow: .25, sortHigh: .8 }]]],
+  ['Max run', [40, 400, 2048].map(v => [`${v}`, { sortAmount: 1, sortLength: v }])],
+];
+// Pixel sort with Warp, Split, Gradient, LED wall, VHS, CRT, Glow, Feedback and Time.
+const STACK = { sortAmount: 1, bendAmount: .2, bendField: 1, splitAmount: 6, gradMix: .6, ledAmount: 1, ledSize: 12, vhsAmount: 1, crtAmount: 1, glowMix: .6, echo: .6, slitShift: .5 };
+const PREVIEW_CASES = [['Plain', {}], ['Across (angle 90)', { sortAmount: 1 }], ['Across angle 45', { sortAmount: 1, sortAngle: 45 }], ['Rays', { sortAmount: 1, sortShape: 1 }], ['Rings', { sortAmount: 1, sortShape: 2 }]];
+const PREVIEW_SIZES = [[1280, 720], [1920, 1080], [3840, 2160]];
 
 // Mean ms per frame for each case at W x H, the median of three rounds of `frames` frames.
 const timeFrames = async (page, cases, W, H, frames = 12) => page.evaluate(async ([cases, W, H, frames]) => {
@@ -627,7 +649,8 @@ const CHECKS = [
       for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt) await new Promise(r => setTimeout(r, 60000));
         const load = os.loadavg()[0]; loads.push(load.toFixed(2));
-        if (load > 2) { console.log(`inconclusive: machine loaded (load average ${load.toFixed(2)}), attempt ${attempt + 1} of 3`); continue; }
+        const loaded = load > 2;
+        if (loaded && attempt < 2) { console.log(`inconclusive: machine loaded (load average ${load.toFixed(2)}), attempt ${attempt + 1} of 3`); continue; }
         const r = await page.evaluate(async () => {
           const q = window.sq, gl = q.renderer.renderer.getContext(), one = new Uint8Array(4), W = 1920, H = 1080, frames = 20, rounds = 7;
           const sync = () => { q.renderer.renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); };
@@ -643,9 +666,278 @@ const CHECKS = [
           return { added: quartile(defaults), diagonal: quartile(diagonal), plain: quartile(plain), rounds: defaults.map(v => v.toFixed(1)).join(' ') };
         });
         const ok = r.added <= GATE_MS && r.added > .2;
+        // Still loaded on the last attempt: the numbers are recorded, but they decide nothing.
+        if (loaded) return { ok: true, inconclusive: true, detail: `machine loaded on 3 attempts a minute apart (load averages ${loads.join(', ')}, limit 2); timed anyway, not gated: defaults add ${r.added.toFixed(2)} ms, lower quartile of 7 rounds (${r.rounds}); angle 45 adds ${r.diagonal.toFixed(2)} ms; plain ${r.plain.toFixed(2)} ms` };
         return { ok, detail: `${r.added <= .2 ? NO_SORT : ''}load average ${load.toFixed(2)}; defaults add ${r.added.toFixed(2)} ms, lower quartile of 7 rounds (${r.rounds}) (limit ${GATE_MS}); angle 45 adds ${r.diagonal.toFixed(2)} ms (report only); plain ${r.plain.toFixed(2)} ms` };
       }
-      return { ok: true, inconclusive: true, detail: `machine loaded on 3 attempts a minute apart (load averages ${loads.join(', ')}, limit 2); not timed` };
+    },
+  },
+  {
+    name: 'sort-limit',
+    // Lines and samples keep within the GPU's largest target. (1) With the limit lowered to 4096 (a 3840x2160 frame)
+    // and to 2048 (the least WebGL 2 allows; a 2048x1152 frame), at angle 0, angle 45, turning, Rays and Rings off
+    // centre: every sort target and the line-range texture within the limit, no GL error, and the sort still changes
+    // the picture. (2) At the real limit, a frame as wide
+    // as it allows and 64 tall, sorted along its diagonal, would want one more line than the limit.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, R = q.renderer, gl = R.renderer.getContext(), real = R.maxTargetSize, rows = [];
+        const sizes = () => { const t = R.sortTargets; return [...[t.colour, ...t.keys].map(rt => [rt.width, rt.height]), [1, R.sortRanges.image.height]]; };
+        try {
+          // The output itself keeps within the limit, so each limit gets the largest 16:9 frame it allows.
+          for (const [limit, W, H] of [[4096, 3840, 2160], [2048, 2048, 1152]]) for (const [name, params] of [['angle 0', { sortAngle: 0 }], ['angle 45', { sortAngle: 45 }], ['turning', { sortSpin: 1 }], ['Rays', { sortShape: 1 }], ['Rings', { sortShape: 2, sortCentreX: .5, sortCentreY: .5 }]]) {
+            R.maxTargetSize = limit; R.releaseSort(); while (gl.getError() !== gl.NO_ERROR);
+            const d = await q.px(q.exact(q.project([q.smooth({ sortAmount: 1, ...params })])), .9, W, H), largest = Math.max(...sizes().flat()), error = gl.getError();
+            const plain = await q.px(q.exact(q.project([q.smooth()])), .9, W, H);
+            rows.push({ limit, size: `${W}x${H}`, name, largest, error, change: q.difference(d, plain), lit: q.litShare(d) });
+          }
+        } finally { R.maxTargetSize = real; R.releaseSort(); }
+        // (2) Rendered through the sort pass alone, from a flat float picture.
+        const T = q.m.THREE, W = Math.min(16384, real), H = 64, data = new Float32Array(W * H * 4);
+        for (let i = 0; i < W * H; i++) data.set([(i % W) / W, .4, ((i * 7) % 13) / 13, 1], i * 4);
+        const source = new T.DataTexture(data, W, H, T.RGBAFormat, T.FloatType); source.needsUpdate = true;
+        const layer = q.m.createLayer('image'); Object.assign(layer.params, { sortAmount: 1, sortAngle: Math.atan2(W, H) * 180 / Math.PI });
+        while (gl.getError() !== gl.NO_ERROR);
+        const out = R.sortSource(layer, layer, source, .9, W, H), wide = { W, real, largest: Math.max(...sizes().flat()), error: gl.getError(), sorted: out !== source };
+        source.dispose(); R.releaseSort();
+        return { rows, wide };
+      });
+      const ok = r.rows.length === 10 && r.rows.every(x => x.largest <= x.limit && x.error === 0 && x.change > 1 && x.lit > .05) && r.wide.largest <= r.wide.real && r.wide.error === 0 && r.wide.sorted;
+      return { ok, detail: `${r.rows.map(x => `limit ${x.limit} at ${x.size}, ${x.name}: largest side ${x.largest}, GL error ${x.error}, change from plain ${x.change.toFixed(2)}`).join('; ')} (sides within the limit, change over 1); ${r.wide.W}x64 along the diagonal: largest side ${r.wide.largest} (GPU limit ${r.wide.real}), GL error ${r.wide.error}, ${r.wide.sorted ? 'sorted' : 'NOT SORTED'}` };
+    },
+  },
+  {
+    name: 'all-presets-neutral',
+    // Every preset in the older checkout, at one phase, byte for byte against the same preset now, and none blank.
+    run: async ({ page }) => {
+      const missing = needsBaseline(); if (missing) return missing;
+      const r = await page.evaluate(async () => {
+        const q = window.sq, before = new q.old.StudioRenderer(document.querySelector('#b')), changed = [], blank = [];
+        const current = new Set(q.m.PRESETS.map(p => p.id));
+        const make = (m, preset) => { const l = m.applyPreset(m.createLayer(preset.kind), preset.id); l.id = 'preset-proof'; const p = m.createProject(); p.id = 'preset-proof'; p.layers = [l]; p.background = '#000000'; return p; };
+        let compared = 0, lowest = 1;
+        for (const preset of q.old.PRESETS) {
+          if (!current.has(preset.id)) continue;
+          const now = make(q.m, preset), then = make(q.old, preset);
+          await q.renderer.prepare(now); await before.prepare(then);
+          const a = await q.renderer.exportPNG(now, .9, 960, 540);
+          if (!q.same(a, await before.exportPNG(then, .9, 960, 540))) changed.push(preset.id);
+          const share = q.litShare(await q.pixels(a)); lowest = Math.min(lowest, share); if (share < .005) blank.push(preset.id);
+          compared++;
+        }
+        before.dispose();
+        return { total: q.old.PRESETS.length, now: current.size, compared, missing: q.old.PRESETS.map(p => p.id).filter(id => !current.has(id)), changed, blank, lowest };
+      });
+      const unexpected = r.blank.filter(id => !BLANK_PRESETS.includes(id));
+      const ok = r.compared === r.total && r.compared > 0 && !r.changed.length && !r.missing.length && !unexpected.length;
+      return { ok, detail: `${r.compared} of ${r.total} baseline presets compared at phase .9, 960x540 (${r.now} presets now); ${r.changed.length ? `changed: ${r.changed.join(', ')}` : 'all byte-identical'}${r.missing.length ? `; missing now: ${r.missing.join(', ')}` : ''}; lowest lit share ${(r.lowest * 100).toFixed(2)}% (limit .5%); blank: ${r.blank.join(', ') || 'none'}` };
+    },
+  },
+  {
+    name: 'old-file',
+    // A project written by the older build's own code, with Tiles (LED wall, Characters, Tiles), Signal (VHS, CRT,
+    // JPEG damage, Dropout, Databend) and Warp (Warp, Liquid, Luma Warp, Polar, Mirror) on, goes to disk, is read back
+    // and opens in both builds. The file holds no sort keys; opening it fills them in at their defaults, and every render
+    // matches the older build's byte for byte.
+    run: async ({ page }) => {
+      const missing = needsBaseline(); if (missing) return missing;
+      await fs.mkdir(proof, { recursive: true });
+      const file = path.join(proof, 'baseline-project.formfield');
+      const saved = await page.evaluate(() => {
+        const q = window.sq, o = q.old, p = o.createProject();
+        const add = (kind, finish, extra = {}) => {
+          const preset = o.PRESETS.find(x => x.kind === kind);
+          let l = preset ? o.applyPreset(o.createLayer(kind), preset.id) : o.createLayer(kind);
+          if (kind === 'image') l.image = { name: 'tiny.png', dataUrl: q.tinyUrl, width: 64, height: 36, fit: 'contain' };
+          l = o.applyFinish(l, finish); Object.assign(l, extra); return l;
+        };
+        p.id = 'old-file-proof'; p.name = 'Baseline project'; p.background = '#000000';
+        p.layers = [add('surface', 'finish-tunnel'), add('fractal', 'finish-terraces', { opacity: .7, blend: 'screen' }), add('liquid', 'finish-soft-glow', { opacity: .6, blend: 'screen' }), add('image', 'finish-halftone', { opacity: .5 })];
+        const looks = [
+          { ledAmount: 1, ledSize: 12, bendAmount: .2, bendField: 1, vhsAmount: 1 },
+          { charAmount: .6, charSize: 18, liquidAmount: .25, lumaWarpAmount: .15, crtAmount: 1 },
+          { tileAmount: 1, tileStyle: 1, tileSize: 22, polarAmount: .6, jpegAmount: .8, dropAmount: 1, dropChance: .5 },
+          { tileAmount: .8, tileSize: 16, mirrorAmount: 1, mirrorMode: 1, databendAmount: 1 },
+        ];
+        p.layers.forEach((l, i) => Object.assign(l.params, looks[i]));
+        return JSON.stringify(o.validateProject(p), null, 2);
+      });
+      await fs.writeFile(file, saved);
+      const text = await fs.readFile(file, 'utf8');
+      const r = await page.evaluate(async text => {
+        const q = window.sq, before = new q.old.StudioRenderer(document.querySelector('#b')), changed = [], blank = [], offDefault = [];
+        const raw = JSON.parse(text), now = q.m.validateProject(JSON.parse(text)), then = q.old.validateProject(JSON.parse(text));
+        const sortKeys = new Set(q.m.SORT_KEYS), on = keys => raw.layers.reduce((n, l) => n + keys.filter(k => (l.params[k] ?? 0) > 0).length, 0);
+        let added = 0, compared = 0, lowest = 1, sortInFile = 0, sortOpened = 0;
+        raw.layers.forEach(l => { for (const key of Object.keys(l.params)) if (sortKeys.has(key)) sortInFile++; });
+        now.layers.forEach((l, i) => {
+          const defs = q.m.parameterDefinitions(l.kind);
+          for (const key of Object.keys(l.params)) {
+            if (sortKeys.has(key)) sortOpened++;
+            if (!(key in raw.layers[i].params)) { added++; const d = defs.find(x => x.key === key); if (!d || l.params[key] !== d.default) offDefault.push(`${l.kind}.${key}`); }
+          }
+        });
+        const scenes = [['all layers', p => p], ...now.layers.map((l, i) => [l.kind, p => ({ ...p, layers: [p.layers[i]] })])];
+        for (const [name, pick] of scenes) {
+          const a = pick(now), b = pick(then);
+          await q.renderer.prepare(a); await before.prepare(b);
+          for (const phase of [0, 2.1, 4.2]) {
+            compared++;
+            const shot = await q.renderer.exportPNG(a, phase, 960, 540);
+            if (!q.same(shot, await before.exportPNG(b, phase, 960, 540))) changed.push(`${name}@${phase}`);
+            const share = q.litShare(await q.pixels(shot)); lowest = Math.min(lowest, share); if (share < .005) blank.push(`${name}@${phase}`);
+          }
+        }
+        before.dispose();
+        return {
+          schema: raw.schemaVersion, savedSchema: now.schemaVersion, kinds: now.layers.map(l => l.kind), added, offDefault, compared, changed, blank, lowest, sortInFile, sortOpened,
+          tilesOn: on(['ledAmount', 'charAmount', 'tileAmount']), signalOn: on(['vhsAmount', 'crtAmount', 'jpegAmount', 'dropAmount', 'databendAmount']), warpsOn: on(['bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount']),
+        };
+      }, text);
+      const ok = r.compared === 15 && !r.blank.length && !r.changed.length && !r.offDefault.length && r.added > 0 && r.sortInFile === 0 && r.sortOpened > 0 && r.tilesOn === 4 && r.signalOn === 5 && r.warpsOn === 5 && r.savedSchema === r.schema;
+      return { ok, detail: `${path.relative(root, file)}: schema ${r.schema} in the file, ${r.savedSchema} once opened, layers ${r.kinds.join(', ')}; on in the file: ${r.tilesOn} tile finishes (want 4), ${r.signalOn} signal effects (want 5), ${r.warpsOn} warps (want 5); ${r.sortInFile} sort keys in the file, ${r.sortOpened} once opened; ${r.added} new keys filled in, ${r.offDefault.length} off default${r.offDefault.length ? ` (${r.offDefault.slice(0, 8).join(', ')})` : ''}; ${r.compared} renders ${r.changed.length ? `changed: ${r.changed.join(', ')}` : 'byte-identical'}; lowest lit share ${(r.lowest * 100).toFixed(2)}% (limit .5%); blank: ${r.blank.join(', ') || 'none'}` };
+    },
+  },
+  {
+    name: 'stack',
+    // Pixel sort with Warp, Split, Gradient, LED wall, VHS, CRT, Glow, Feedback and Time on one Surface layer:
+    // non-blank, the same bytes after seeking away and back, and taking out any one effect changes the render at one
+    // of three phases (a render that ignored it would not change).
+    run: async ({ page }) => {
+      const r = await page.evaluate(async full => {
+        const q = window.sq, phases = [.9, 3.3, 5.1], effect = k => /Amount$|^echo$|^slitShift$|Mix$/.test(k);
+        const make = params => q.project([q.base('surface', params)]);
+        const firsts = [];
+        for (const phase of phases) firsts.push(await q.shot(make(full), phase));
+        const again = await q.shot(make(full), phases[0]);
+        const inert = [];
+        for (const key of Object.keys(full)) {
+          if (!effect(key)) continue;
+          let same = true;
+          for (let i = 0; i < phases.length && same; i++) same = q.same(firsts[i], await q.shot(make({ ...full, [key]: 0 }), phases[i]));
+          if (same) inert.push(key);
+        }
+        const lit = await Promise.all(firsts.map(async b => q.litShare(await q.pixels(b))));
+        return { same: q.same(firsts[0], again), lit: Math.min(...lit), inert, effects: Object.keys(full).filter(effect).length };
+      }, STACK);
+      const ok = r.same && r.lit > .05 && !r.inert.length && r.effects === 10;
+      return { ok, detail: `${r.effects} effects on (want 10); seek ${r.same ? 'byte-identical' : 'DIFFERS'}; least lit share ${(r.lit * 100).toFixed(1)}% over 3 phases (over 5%); effects with no effect in the stack: ${r.inert.join(', ') || 'none'}` };
+    },
+  },
+  {
+    name: 'sheet',
+    // Contact sheets for judging by eye: one per group and layer kind, three phases, plus 1:1 crops of a 1080 frame.
+    // Gates: every choice keeps at least SHEET_LEAST of plain's brightness, no stage goes black (SHEET_LIT_LEAST, or a
+    // mean under 2/255), and every choice differs from plain by over SHEET_CHANGE_LEAST.
+    run: async ({ page }) => {
+      await fs.mkdir(proof, { recursive: true });
+      const metrics = []; let written = 0;
+      const save = async sheets => { for (const sheet of sheets) { await fs.writeFile(path.join(proof, sheet.name), Buffer.from(sheet.data, 'base64')); written++; } };
+      for (const kind of SHEET_KINDS) {
+        const r = await page.evaluate(async ([groups, kind]) => {
+          const q = window.sq, { b64, label } = q, W = 400, H = 225, TAU = Math.PI * 2, phases = [0, TAU / 3, 2 * TAU / 3], sheets = [], metrics = [];
+          const thumb = async bytes => {
+            const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            const c = new OffscreenCanvas(120, 68), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bitmap, 0, 0, 120, 68);
+            return { bitmap, data: x.getImageData(0, 0, 120, 68).data };
+          };
+          const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3; return s / (a.length / 4); };
+          const mean = d => { let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; return s / (d.length / 4); };
+          const plainThumbs = [], plainFull = [];
+          for (let col = 0; col < 3; col++) { const bytes = await q.shot(q.project([q.base(kind)]), phases[col], 960, 540); plainThumbs.push((await thumb(bytes)).data); plainFull.push(mean(await q.pixels(bytes))); }
+          for (const [group, types] of groups) {
+            const rows = [['Plain', {}], ...types], sheet = new OffscreenCanvas(W * 3, H * rows.length), x = sheet.getContext('2d');
+            x.fillStyle = '#000'; x.fillRect(0, 0, sheet.width, sheet.height);
+            for (let row = 0; row < rows.length; row++) {
+              const [name, params] = rows[row], project = q.project([q.base(kind, params)]), shots = [], full = [], lit = [];
+              for (let col = 0; col < 3; col++) {
+                const bytes = await q.shot(project, phases[col], 960, 540), t = await thumb(bytes), d = await q.pixels(bytes);
+                shots.push(t.data); full.push(mean(d)); lit.push(q.litShare(d));
+                x.drawImage(t.bitmap, col * W, row * H, W, H); label(x, `${name} ${col + 1}/3`, col * W, row * H);
+              }
+              if (!row) continue;
+              metrics.push({ kind, group, type: name, brightness: full.reduce((a, v) => a + v, 0) / 3, plainBrightness: plainFull.reduce((a, v) => a + v, 0) / 3, leastLit: Math.min(...lit), leastMean: Math.min(...full), acrossLoop: (diff(shots[0], shots[1]) + diff(shots[1], shots[2]) + diff(shots[2], shots[0])) / 3, plainLoop: (diff(plainThumbs[0], plainThumbs[1]) + diff(plainThumbs[1], plainThumbs[2]) + diff(plainThumbs[2], plainThumbs[0])) / 3, fromPlain: shots.reduce((a, v, i) => a + diff(v, plainThumbs[i]), 0) / 3 });
+            }
+            sheets.push({ name: `sheet-${kind}-${group.toLowerCase().replace(/ /g, '-')}.png`, data: await b64(await sheet.convertToBlob({ type: 'image/png' })) });
+          }
+          const looks = [['Plain', {}], ...groups.flatMap(([group, types]) => types.map(([name, params]) => [`${group}: ${name}`, params]))];
+          const crop = new OffscreenCanvas(480 * 4, 270 * Math.ceil(looks.length / 4)), c = crop.getContext('2d');
+          for (let i = 0; i < looks.length; i++) {
+            const bitmap = await createImageBitmap(new Blob([await q.shot(q.project([q.base(kind, looks[i][1])]), phases[1], 1920, 1080)], { type: 'image/png' }));
+            const X = (i % 4) * 480, Y = (i >> 2) * 270; c.drawImage(bitmap, 720, 405, 480, 270, X, Y, 480, 270); label(c, looks[i][0], X, Y);
+          }
+          sheets.push({ name: `crop-1080-${kind}.png`, data: await b64(await crop.convertToBlob({ type: 'image/png' })) });
+          return { sheets, metrics };
+        }, [SHEET_GROUPS, kind]);
+        await save(r.sheets);
+        for (const m of r.metrics) m.share = m.brightness / m.plainBrightness;
+        metrics.push(...r.metrics);
+      }
+      await fs.writeFile(path.join(proof, 'sheet-metrics.json'), JSON.stringify({ looks: metrics }, null, 2));
+      const types = SHEET_GROUPS.reduce((a, [, t]) => a + t.length, 0), expected = SHEET_KINDS.length * (SHEET_GROUPS.length + 1);
+      const flat = metrics.filter(m => m.fromPlain <= SHEET_CHANGE_LEAST), dim = metrics.filter(m => m.share < SHEET_LEAST), black = metrics.filter(m => m.leastLit < SHEET_LIT_LEAST || m.leastMean < 2);
+      const name = m => `${m.group} ${m.type} on ${m.kind}`;
+      const lowest = list => list.reduce((a, m) => (m.share < a.share ? m : a));
+      const ok = written === expected && metrics.length === types * SHEET_KINDS.length && !flat.length && !dim.length && !black.length;
+      return { ok, detail: `${written} sheets, ${metrics.length} choice and layer pairs in ${path.relative(root, proof)}; no visible change from plain (${SHEET_CHANGE_LEAST}/255 or less): ${flat.map(m => `${name(m)} ${m.fromPlain.toFixed(2)}`).join(', ') || 'none'} (least ${Math.min(...metrics.map(m => m.fromPlain)).toFixed(2)}); brightness against plain, lowest ${(lowest(metrics).share * 100).toFixed(1)}% (${name(lowest(metrics))}; limit ${SHEET_LEAST * 100}%), too dim: ${dim.map(m => `${name(m)} ${(m.share * 100).toFixed(1)}%`).join(', ') || 'none'}; black stages (lit share under ${SHEET_LIT_LEAST * 100}% on a phase, or a mean under 2/255): ${black.map(name).join(', ') || 'none'}` };
+    },
+  },
+  {
+    name: 'preview-cost',
+    // Report only. A Surface layer at 1280x720, 1920x1080 and 3840x2160, each shape against plain. Every case runs in
+    // each of 7 rounds, interleaved, so a burst of other work lands on all of them alike; each case's added time is the
+    // lower quartile of its per-round difference from plain. Then the sort buffers each case holds at each size, and the
+    // first frame after switching shape on a fresh renderer, against a steady frame.
+    run: async ({ page }) => {
+      const load = os.loadavg()[0];
+      const rows = await page.evaluate(async ([cases, sizes]) => {
+        const q = window.sq, canvas = document.createElement('canvas'), R = new q.m.StudioRenderer(canvas), gl = R.renderer.getContext(), one = new Uint8Array(4), rows = [];
+        const sync = () => { R.renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); };
+        const quartile = v => [...v].sort((x, y) => x - y)[Math.floor((v.length - 1) / 4)];
+        const held = () => { const t = R.sortTargets; return t ? [t.colour, ...t.keys, t.output].reduce((s, rt) => s + rt.width * rt.height * 8, 0) / 2 ** 20 : 0; };
+        try {
+          for (const [W, H] of sizes) {
+            const frames = W > 2000 ? 10 : 20, projects = cases.map(([, params]) => q.project([q.base('surface', params)]));
+            for (const p of projects) { await R.prepare(p); for (let i = 0; i < 3; i++) R.render(p, .9, W, H); }
+            const time = p => { sync(); const start = performance.now(); for (let i = 0; i < frames; i++) R.render(p, .9 + i * .01, W, H); sync(); return (performance.now() - start) / frames; };
+            const added = cases.map(() => []), plain = [];
+            for (let round = 0; round < 7; round++) {
+              let base = 0;
+              projects.forEach((p, c) => { const ms = time(p); if (!c) { base = ms; plain.push(ms); } else added[c].push(ms - base); });
+            }
+            const memory = [];
+            for (const p of projects) { R.releaseSort(); await R.prepare(p); R.render(p, .9, W, H); memory.push(held()); }
+            rows.push({ size: `${W}x${H}`, frames, plain: quartile(plain), added: added.map(v => (v.length ? quartile(v) : 0)), spread: added.map(v => (v.length ? Math.max(...v) - Math.min(...v) : 0)), memory });
+          }
+          // The first frame after a shape switch. Prepared as Across, then switched without preparing again; the steady
+          // frame is the median of 5 more. Then, on another fresh renderer prepared with Pixel sort off, the first sorted
+          // frame, which compiles its programs on the spot.
+          const switches = [];
+          const R2 = new q.m.StudioRenderer(document.createElement('canvas'));
+          const fresh = new q.m.StudioRenderer(document.createElement('canvas'));
+          try {
+            const across = q.project([q.base('surface', { sortAmount: 1 })]);
+            await R2.prepare(across);
+            const time2 = (r, p) => { const g = r.renderer.getContext(); r.renderer.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, one); const start = performance.now(); r.render(p, .9, 1920, 1080); r.renderer.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, one); return performance.now() - start; };
+            const firstAcross = time2(R2, across);
+            for (let i = 0; i < 3; i++) time2(R2, across);
+            for (const shape of [1, 2]) {
+              const p = q.project([q.base('surface', { sortAmount: 1, sortShape: shape })]), first = time2(R2, p), steady = [];
+              for (let i = 0; i < 5; i++) steady.push(time2(R2, p));
+              switches.push({ shape, first, steady: steady.sort((a, b) => a - b)[2] });
+            }
+            const off = q.project([q.base('surface')]);
+            await fresh.prepare(off); time2(fresh, off);
+            const cold = q.project([q.base('surface', { sortAmount: 1, sortShape: 2 })]), coldFirst = time2(fresh, cold);
+            return { rows, switches, firstAcross, coldFirst };
+          } finally { R2.dispose(); fresh.dispose(); }
+        } finally { R.dispose(); }
+      }, [PREVIEW_CASES, PREVIEW_SIZES]);
+      await fs.mkdir(proof, { recursive: true });
+      await fs.writeFile(path.join(proof, 'preview-cost.json'), JSON.stringify({ load, ...rows }, null, 2));
+      const text = rows.rows.map(r => `${r.size} (${r.frames} frames a round): plain ${r.plain.toFixed(2)} ms; ${PREVIEW_CASES.slice(1).map(([name], i) => `${name} +${r.added[i + 1].toFixed(2)} (spread ${r.spread[i + 1].toFixed(1)}, ${r.memory[i + 1].toFixed(0)} MiB)`).join(', ')}`).join(' | ');
+      const names = ['', 'Rays', 'Rings'];
+      return { ok: rows.rows.length === PREVIEW_SIZES.length, detail: `report only, load average ${load.toFixed(2)} at the start. Surface layer, lower quartile of 7 interleaved rounds. ${text} | first frame after prepare (Across) ${rows.firstAcross.toFixed(1)} ms; switching shape without preparing again: ${rows.switches.map(s => `${names[s.shape]} first ${s.first.toFixed(1)} ms against steady ${s.steady.toFixed(1)}`).join(', ')}; on a renderer prepared with sort off, the first Rings frame ${rows.coldFirst.toFixed(1)} ms` };
     },
   },
 ];
@@ -661,8 +953,8 @@ export {encodePNG} from './src/rendering/png';${extra}`, resolveDir: dir, loader
   bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, file),
   nodePaths: [path.join(root, 'node_modules')], logLevel: 'silent',
 });
-await bundle(root, 'renderer.js', `\nexport {inRange,sortLine} from './src/rendering/sort';\nexport * as THREE from 'three';`);
-if (baseline) await bundle(path.resolve(baseline), 'baseline.js');
+await bundle(root, 'renderer.js', `\nexport {inRange,sortLine} from './src/rendering/sort';\nexport * as THREE from 'three';\nexport {validateProject,parameterDefinitions} from './src/core/project';\nexport {SORT_KEYS} from './src/core/finishing';`);
+if (baseline) await bundle(path.resolve(baseline), 'baseline.js', `\nexport {applyFinish,validateProject} from './src/core/project';`);
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><meta charset="utf-8"><canvas id="a" width="960" height="540"></canvas><canvas id="b" width="960" height="540"></canvas>');
 await fs.writeFile(path.join(out, 'main.cjs'), `const {app,BrowserWindow}=require('electron');
 app.setPath('userData',${JSON.stringify(path.join(out, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -770,7 +1062,15 @@ try {
       }
       return reduced;
     };
-    window.sq = { m, old, renderer, tinyUrl, image, smooth, soft, moving, project, exact, readTarget, noisePixel, sortFloat, pixels, shot, px, difference, same, loop, litShare, linearDown };
+    // The first preset of a kind, or the smooth picture for Image, with these params.
+    const base = (kind, params = {}) => {
+      if (kind === 'image') return smooth(params);
+      const l = m.applyPreset(m.createLayer(kind), m.PRESETS.find(p => p.kind === kind).id); l.id = `${kind}-proof`; Object.assign(l.params, params); return l;
+    };
+    // Sheets: a PNG blob as base64, and a caption box.
+    const b64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
+    const label = (x, text, X, Y, w = 220) => { x.font = '600 15px sans-serif'; x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(X, Y, w, 22); x.fillStyle = '#fff'; x.fillText(text, X + 5, Y + 16); };
+    window.sq = { m, old, renderer, tinyUrl, image, smooth, soft, moving, base, b64, label, project, exact, readTarget, noisePixel, sortFloat, pixels, shot, px, difference, same, loop, litShare, linearDown };
   }, !!baseline);
 
   for (const check of selected) {
