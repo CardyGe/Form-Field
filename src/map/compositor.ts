@@ -36,6 +36,7 @@ import { StructureHold } from '../meridian/structure-hold';
 import { guardBeforeCompositions, wallGuardPolicy, type WallGuardPolicy } from '../meridian/wall-guard';
 import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limiter';
 import { borderPicture, borderRunPicture, coveragePicture, flatPatternPicture, outlinePath, patternPicture, type Box } from './coverage';
+import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 /** What the compositor needs of a show: its shapes and groups, and each source's speed. Works for a stored show or the wall's. */
 export interface PlayShow { shapes: Shape[]; sources: { id: string; speed: number; tempoSync?: number | null; followOutline?: FollowOutline | null }[]; groups: Group[]; links?: Link[];
@@ -150,7 +151,7 @@ export interface CompositorStats {
   /** The stage's own graphics context was lost and is waiting to come back: the wall is black meanwhile. */
   contextLost: boolean;
   /** Live in Map: whether the show's Live runs (null: none, camera off). */
-  live?: { running: boolean; state: string; midimix?: { active: boolean; look: number | null; queued: number | null } | null; limiter?: { limiting: boolean; error: string | null } | null } | null;
+  live?: { running: boolean; state: string; midimix?: MidimixStatus | null; limiter?: { limiting: boolean; error: string | null } | null } | null;
   /** Stage 6: each video playing, by id: its state, and the beats a tempo loop plays as. */
   videos?: Record<string, { state: string; playsAs: number | null }>;
   linked?: Record<string, number>;

@@ -215,6 +215,24 @@ try {
     await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'paint' && v.source.kind === 'camera', 'the camera and Paint were not restored');
   });
+  await check('The MIDImix plays Morphogen: Solo + Bank Right, an amber and a red, each shown on the Live screen', async () => {
+    await page.getByLabel('Look', { exact: true }).selectOption('morphogen');
+    const line = page.getByRole('status').filter({ hasText: /^MIDImix:/ });
+    await line.filter({ hasText: 'MIDImix: normal. Hold Solo and press Bank Right for Morphogen mode.' }).waitFor();
+    // The real device's bytes (captured 29 November 2026): Solo 27, Bank Right 26, Mute 2 is note 4, Rec Arm 1 note 3.
+    const send = bytes => page.evaluate(b => window.__studioTest.react.midi(b), bytes);
+    const press = async (...notes) => { for (const n of notes) { await send([0x90, n, 127]); await page.waitForTimeout(100); } for (const n of notes.reverse()) await send([0x80, n, 127]); await page.waitForTimeout(200); };
+    await press(27, 26);
+    await line.filter({ hasText: /^MIDImix: Morphogen mode on$/ }).waitFor();
+    await press(4);
+    await line.filter({ hasText: /^MIDImix: Morphogen mode on · Solar Fingers$/ }).waitFor();
+    await press(3);
+    await line.filter({ hasText: /· Hold$/ }).waitFor();
+    await press(3);
+    await press(27, 26);
+    await line.filter({ hasText: /^MIDImix: normal/ }).waitFor();
+    await page.getByLabel('Look', { exact: true }).selectOption('paint');
+  });
   await check('No page errors with the camera allowed', async () => assert.deepEqual(errors, []));
   await check('Refused camera access explains where to allow it and offers other sources', async () => {
     await app.close();

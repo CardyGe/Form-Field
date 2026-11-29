@@ -39,6 +39,7 @@ export class Stage {
     };
     // Read-only status for the scripted checks and for support: never any picture.
     window.__studioTest = { ...window.__studioTest, livePeople: () => this.renderer.peopleDiagnostics(), liveDrawn: () => this.renderer.drawn, liveMeridian: () => this.renderer.meridianReport(),
+      liveMidimix: () => this.renderer.midimix, liveSignals: () => Object.keys(this.renderer.signals),
       liveFrames: { mark: () => { this.gaps = []; }, read: () => frameStats(this.gaps) } };
     this.raf = requestAnimationFrame(tick);
     this.renderer.start();

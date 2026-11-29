@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLayer } from '../src/core/project';
-import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup } from '../src/map/midimix';
+import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup, withoutMorphogen } from '../src/map/midimix';
 import { createShow } from '../src/map/show';
 import { linkFor } from '../src/ui/ReactControls';
 
@@ -47,4 +47,10 @@ test('Map waits for pickup after selection, reconnect, or an on-screen edit', ()
   assert.equal(pickup.move(brightness, 64 / 127, 1), undefined, 'a nearby initial report arms pickup without writing an edit');
   assert.equal(pickup.move(brightness, 64 / 127, 1), undefined);
   assert.equal(pickup.move(brightness, .75, 1), 1.5);
+});
+
+test('while Morphogen mode plays, Map gives up only the knobs Morphogen uses and keeps its faders', () => {
+  const bindings = mapMidiBindings(createShow(), 'shape', 'source', 0, createLayer('fractal'));
+  assert.deepEqual(withoutMorphogen(bindings, false), bindings);
+  assert.deepEqual(withoutMorphogen(bindings, true).map(binding => binding.cc), [19, 23, 18, 21, 22]);
 });

@@ -53,13 +53,13 @@ test('a 30 Hz strobe is caught within two flashes of the limit', () => {
 const map: MidimixMap = {
   confirmed: true, knobs: [0, 1, 2].map(row => Array.from({ length: 8 }, (_, s) => `midi.cc.1.${10 * (row + 1) + s}`)),
   faders: Array.from({ length: 8 }, (_, s) => `midi.cc.1.${50 + s}`), master: 'midi.cc.1.60',
-  amber: Array.from({ length: 8 }, (_, s) => `midi.note.1.${s}`), red: Array.from({ length: 8 }, (_, s) => `midi.note.1.${10 + s}`), solo: 'midi.note.1.20', sendAll: 'midi.note.1.21',
+  amber: Array.from({ length: 8 }, (_, s) => `midi.note.1.${s}`), red: Array.from({ length: 8 }, (_, s) => `midi.note.1.${10 + s}`), solo: 'midi.note.1.20', modeSwitch: 'midi.note.1.21',
 };
 
 test('re-entering the mode does not jump a macro to a knob moved while away', () => {
   const mode = new MidimixMode(map, new MorphPerformer()), signals: Signals = {}, current = neutralMacros();
   const tick = () => mode.update(signals, 1 / 60, current);
-  const toggle = () => { signals[map.solo] = 1; signals[map.sendAll] = 1; tick(); signals[map.sendAll] = 0; signals[map.solo] = 0; return tick(); };
+  const toggle = () => { signals[map.solo] = 1; signals[map.modeSwitch] = 1; tick(); signals[map.modeSwitch] = 0; signals[map.solo] = 0; return tick(); };
   toggle();
   signals[map.knobs[0][0]] = .5; tick(); signals[map.knobs[0][0]] = .2; assert.equal(tick().macros.growth, .2);
   toggle();

@@ -1,12 +1,10 @@
 import type { MidiInput } from '../react/midi';
-import { isMidimix, MIDIMIX_STRIP_CCS as STRIP_CCS } from '../react/midimix';
+import {
+  isMidimix, MIDIMIX_ARM_NOTES as ARM_NOTES, MIDIMIX_BANK_LEFT as BANK_LEFT, MIDIMIX_BANK_RIGHT as BANK_RIGHT, MIDIMIX_MASTER_CC as MASTER_CC,
+  MIDIMIX_MUTE_NOTES as MUTE_NOTES, MIDIMIX_SOLO as SOLO, MIDIMIX_SOLO_MUTE_NOTES as SOLO_MUTE_NOTES, MIDIMIX_STRIP_CCS as STRIP_CCS,
+} from '../react/midimix';
 import type { ControlEvent } from './controls';
 
-const MASTER_CC = 62;
-const MUTE_NOTES = STRIP_CCS.map((_, strip) => 1 + strip * 3);
-const SOLO_MUTE_NOTES = MUTE_NOTES.map(note => note + 1);
-const ARM_NOTES = MUTE_NOTES.map(note => note + 2);
-const BANK_LEFT = 25, BANK_RIGHT = 26, SOLO = 27;
 const POSITION_COUNT = STRIP_CCS.length * 4 + 1;
 const SEND_ALL_QUIET_MS = 100;
 

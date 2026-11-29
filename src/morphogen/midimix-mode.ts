@@ -6,6 +6,9 @@ import type { MorphPerformer } from './performer';
 
 const PICKUP = .015, QUEUE_TIMEOUT_SECONDS = 1, DEFAULT_MORPH_SECONDS = 4, MAX_MORPH_SECONDS = 16;
 
+/** What Morphogen mode reports to the screen and the button lights. */
+export interface MidimixStatus { active: boolean; look: number | null; queued: number | null; held: boolean }
+
 export interface MidimixView {
   active: boolean;
   macros: Record<MacroKey, number>;
@@ -41,7 +44,7 @@ export class MidimixMode {
 
   update(signals: Signals, seconds: number, current: Record<MacroKey, number> = neutralMacros()): MidimixView {
     const solo = (signals[this.map.solo] ?? 0) > 0;
-    if (this.rose(signals, this.map.sendAll) && solo) {
+    if (this.rose(signals, this.map.modeSwitch) && solo) {
       this.active = !this.active;
       // A knob moved while away must pass through the playing value again before it takes over.
       this.caught.clear();

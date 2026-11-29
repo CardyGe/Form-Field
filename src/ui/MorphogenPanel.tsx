@@ -3,6 +3,8 @@ import type { LiveSettings } from '../live/settings';
 import { MORPH_CONTROLS, type MorphControl, type MorphKey, type MorphSection } from '../morphogen/params';
 import { MORPH_PALETTES } from '../morphogen/palettes';
 import { MORPH_LOOKS } from '../morphogen/looks';
+import { midimixStatusText } from '../morphogen/midimix-lights';
+import type { MidimixStatus } from '../morphogen/midimix-mode';
 import { Slider, type ReactFor } from './LiveLookControls';
 
 const CHOICES: Partial<Record<MorphKey, readonly string[]>> = {
@@ -14,7 +16,8 @@ const CHOICES: Partial<Record<MorphKey, readonly string[]>> = {
 const SECTIONS: MorphSection[] = ['Macros', 'Pattern', 'Flow', 'Forms', 'Motion', 'Relief', 'Material', 'Iridescence', 'Colour', 'Finish', 'System'];
 const OPEN: MorphSection[] = ['Macros'];
 
-export function MorphogenPanel({ s, update, reactFor }: { s: LiveSettings; update: (change: (value: LiveSettings) => LiveSettings) => void; reactFor: ReactFor }) {
+/** `midimix` is shown on the Live screen; Map's Live card shows its own line, so it passes none. */
+export function MorphogenPanel({ s, update, reactFor, midimix }: { s: LiveSettings; update: (change: (value: LiveSettings) => LiveSettings) => void; reactFor: ReactFor; midimix?: MidimixStatus | null }) {
   const set = (key: MorphKey, value: number) => update(v => ({ ...v, morphogen: { ...v.morphogen, [key]: value } }));
   const cue = s.morphogenCue;
   const move = (change: Partial<LiveSettings['morphogenCue']>) => update(v => ({ ...v, morphogenCue: { ...v.morphogenCue, ...change } }));
@@ -28,6 +31,7 @@ export function MorphogenPanel({ s, update, reactFor }: { s: LiveSettings; updat
   };
   return <>
     <p className="live-note">A living stripe pattern that grows by itself. Sound and movement in the room can push it.</p>
+    {midimix !== undefined && <p className="react-status" role="status">{midimixStatusText(midimix)}</p>}
     <label className="stacked-label">Morph to look<select aria-label="Morph to look" value={cue.look} onChange={e => chooseLook(Number(e.target.value))}>
       {MORPH_LOOKS.map((look, i) => <option key={look.id} value={i}>{look.name}</option>)}</select></label>
     <Slider label="Morph time" value={cue.seconds} min={0} max={32} step={.5} unit=" s" onChange={seconds => move({ seconds })} />

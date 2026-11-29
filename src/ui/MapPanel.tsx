@@ -21,6 +21,8 @@ import { boxHandles, marqueeSelect, pick, selectionBox, transformFor, type Box, 
 import { ownCornersPinnable } from '../map/placement';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
 import { MapCompositor } from '../map/compositor';
+import { useMorphogenMidimix } from './useMorphogenMidimix';
+import type { MidimixStatus } from '../morphogen/midimix-mode';
 import { GOVERNOR_SCALES } from '../map/playout';
 
 const REASONS: Record<string, string> = {
@@ -166,7 +168,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
   map.onSignals.current = signals => compositor.current?.setSignals(signals);
   // Live's Clear and Capture empty room reach this screen's Live directly.
   // This screen's own Live, as the Live card's status line shows it while the output is closed.
-  const [localLive, setLocalLive] = useState<{ running: boolean; state: string } | null>(null);
+  const [localLive, setLocalLive] = useState<{ running: boolean; state: string; midimix?: MidimixStatus | null } | null>(null);
   const [localVideos, setLocalVideos] = useState<Record<string, { state: string; playsAs: number | null }>>({});
   const [localLimiting, setLocalLimiting] = useState(false);
   const [localFailed, setLocalFailed] = useState(false);
@@ -176,7 +178,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
     if (map.outputOpen) { setLocalLive(null); setLocalVideos({}); setLocalLimiting(false); setLocalFailed(false); setLocalReduced(false); setLocalLiveLimiter(null); return; }
     const timer = setInterval(() => {
       const next = compositor.current?.stats().live ?? null;
-      setLocalLive(old => old?.running === next?.running && old?.state === next?.state ? old : next);
+      setLocalLive(old => old?.running === next?.running && old?.state === next?.state && JSON.stringify(old?.midimix) === JSON.stringify(next?.midimix) ? old : next);
       const videos = compositor.current?.stats().videos ?? {};
       setLocalVideos(old => JSON.stringify(old) === JSON.stringify(videos) ? old : videos);
       setLocalLimiting(!!compositor.current?.stats().flashGuard?.limiting);
@@ -728,6 +730,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
   const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
   // A Live playing Meridian runs its own flash limiter; its state and any error show here too.
   const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
+  useMorphogenMidimix(usesLive(map.show) && map.live?.look === 'morphogen', () => map.outputOpen ? map.wallState?.live?.midimix : compositor.current?.stats().live?.midimix);
   const { warning: guardWarning, limiting: guardLimiting } = mapGuardStatus(guardPolicy, liveMeridian,
     { limiting: map.outputOpen ? !!wall?.flashGuard?.limiting : localLimiting, failed: !!(map.outputOpen ? wall?.flashGuard?.failed : localFailed) },
     map.outputOpen ? wall?.live?.limiter ?? null : localLiveLimiter);

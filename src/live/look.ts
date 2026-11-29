@@ -10,6 +10,7 @@ import type * as THREE from 'three';
 import type { LiveSettings } from './settings';
 import type { PeopleStatus } from './MaskProvider';
 import type { MorphogenPlay } from '../morphogen/play';
+import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 export interface TrackingFeed {
   /** The camera image after mirroring, up to 1280 × 720. Stored as it arrives (sRGB values). */
@@ -42,7 +43,7 @@ export interface Look {
   /** Hands the look the performance that should survive it being rebuilt. */
   adoptPlay?(play: MorphogenPlay): void;
   /** What the operator should see about how the look is being played. */
-  readonly midimix?: { active: boolean; look: number | null; queued: number | null };
+  readonly midimix?: MidimixStatus;
   resize(width: number, height: number): void;
   clear(): void;
   dispose(): void;

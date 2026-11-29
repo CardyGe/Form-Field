@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup, type MapMidiBinding } from '../map/midimix';
+import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup, withoutMorphogen, type MapMidiBinding } from '../map/midimix';
+import { morphogenModeOn } from './useMorphogenMidimix';
 import { isShapeLocked, isShapeShown, type Shape, type ShowDocument } from '../map/show';
 import { EditGrouper } from '../map/undo-group';
 import { performService } from '../perform/service';
@@ -119,7 +120,7 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
       const target = current();
       if (target?.key !== key) { reset(); key = target?.key; }
       if (!target) return;
-      const binding = target.bindings.find(item => item.cc === bytes[1]);
+      const binding = withoutMorphogen(target.bindings, morphogenModeOn()).find(item => item.cc === bytes[1]);
       if (!binding) return;
       const value = pending.get(binding.cc) ?? valueOf(target, binding);
       if (value === undefined) return;

@@ -3,6 +3,7 @@
  * the tempo clock. learn() hands the next control or note that moves to a callback. inject() feeds bytes in, for checks.
  */
 import type { Signals } from './signals';
+import { isMidimix } from './midimix';
 
 export type MidiStatus = { state: 'off' } | { state: 'on'; devices: string[] } | { state: 'unavailable'; reason: string };
 export interface MidiClockSink { midiTick(t: number): void; midiStart(t: number): void; midiContinue(t: number): void; midiStop(): void }
@@ -22,6 +23,8 @@ export class MidiInput {
   private readonly portChanges = new Set<() => void>();
   private enabled = false;
   private users = 0;
+  /** Users that play looks from the MIDImix, so its messages become signals even with the MIDI preference off. */
+  private feeders = 0;
 
   constructor(private readonly clock: MidiClockSink) {}
 
@@ -36,6 +39,14 @@ export class MidiInput {
     this.users++;
     void this.connect();
     return () => { this.users--; this.closeIfUnused(); };
+  }
+
+  /** Like retain(), and the MIDImix's messages also become signals (Morphogen is played from it with no links set up). */
+  feed(): () => void {
+    this.feeders++;
+    const release = this.retain();
+    let released = false;
+    return () => { if (released) return; released = true; this.feeders--; release(); };
   }
 
   get inputs(): MIDIInput[] { return [...this.wired]; }
@@ -76,7 +87,8 @@ export class MidiInput {
           this.wired.add(input);
           input.onmidimessage = e => {
             if (!e.data) return;
-            if (this.enabled) this.receive(e.data, performance.now() / 1000);
+            // Fed alone, only the MIDImix plays: another controller (or its clock) stays out until MIDI is switched on.
+            if (this.enabled || (this.feeders && isMidimix(input))) this.receive(e.data, performance.now() / 1000);
             for (const listen of this.messages) listen(e.data, input);
           };
         }

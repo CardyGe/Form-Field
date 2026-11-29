@@ -5,6 +5,7 @@ import type { SourceState } from '../live/source';
 import type { PeopleStatus } from '../live/MaskProvider';
 import { reactivity, type ReactivityEngine } from '../react/engine';
 import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
+import { useMorphogenMidimix } from './useMorphogenMidimix';
 import { MeterStore } from '../react/meter';
 import { performService } from '../perform/service';
 import { heardSignals, onlySignals } from '../live/heard';
@@ -164,6 +165,7 @@ export function useLive(onError: (message: string) => void) {
   const links = settings?.links ?? [];
   // Morphogen is played from the MIDImix, so it listens even with no links set up.
   const morphogen = settings?.look === 'morphogen';
+  const midimix = useMorphogenMidimix(morphogen, () => stage.current?.renderer.midimix);
   const music = followsMusic(settings);
   const reacts = links.some(l => l.on) || morphogen || music;
   const [panelOpen, setPanelOpen] = useState(false);
@@ -214,7 +216,7 @@ export function useLive(onError: (message: string) => void) {
   const retry = () => { if (settings) stage.current?.retry(settings, file); if (outputOpen) bridge?.send({ type: 'retry' }); };
   const chooseFile = (chosen: File) => { setFile(chosen); update(s => ({ ...s, source: { kind: 'file', deviceId: s.source.deviceId } })); };
 
-  return { settings: settings ?? defaultLiveSettings(), ready, access, update, sourceState, cameras, displays, outputOpen, blackout, setBlackout, flashGuard, setFlashGuard, clear,
+  return { settings: settings ?? defaultLiveSettings(), midimix, ready, access, update, sourceState, cameras, displays, outputOpen, blackout, setBlackout, flashGuard, setFlashGuard, clear,
     openOutput, closeOutput, view, setView, people, meridian, installationWaiting, captureRoom, fps, preview, setCanvas, file, chooseFile, retry, desktop: !!bridge,
     engine, startEngine: (): ReactivityEngine => { const e = engine ?? reactivity(); if (!engine) setEngine(e); return e; }, signals: meter, reactivityPanel: panelOpen, setReactivityPanel: setPanelOpen };
 }
