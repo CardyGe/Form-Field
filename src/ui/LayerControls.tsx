@@ -13,6 +13,7 @@ import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEID
 import { INSTRUMENTS, isInstrument } from '../core/instruments';
 import { ORBIT_CHOICES, ORBIT_LOOKS, ORBIT_PALETTES, ORBIT_SWATCHES, recallOrbitalLook, type OrbitalLookLocks } from '../core/orbital';
 import { GRAPHIC_FAMILIES, GRAPHIC_VARIANTS, GRAPHIC_LOOKS, CELL_WAVE_PALETTES, CELL_AUDIO_SOURCES, CELL_LIGHT_LAYOUTS, CELL_LIGHT_CYCLES, isCellWave } from '../core/graphics';
+import { ParamLinks, ParamLinkButton } from './ParamLink';
 import { EMBER_SMOKE_ORIGINS, EMBER_SMOKE_STYLES } from '../rendering/ember-fluid-model';
 
 const foldSwatches = ['Main shadow', 'Main band', 'Main highlight', 'Return shadow', 'Return band', 'Return highlight'];
@@ -115,6 +116,7 @@ const isSwatchControl = (d: ParameterDefinition) => d.step === 1 && d.max === 6 
 
 export function Parameter({ definition: d, value, animated, onChange, onAnimate, onStart, onEnd, extra, readOnly = false }: { definition: ParameterDefinition; value: number; animated: boolean; onChange: (n: number) => void; onAnimate?: () => void; onStart: () => void; onEnd: () => void; extra?: ReactNode; readOnly?: boolean }) {
   const palette = useContext(SwatchPalette), swatches = palette && palette.length >= 6 && isSwatchControl(d) ? palette : null;
+  const link = useContext(ParamLinks)?.(d) ?? null;
   const pins = useContext(MacroPins), pinnable = !!pins && pins.pinnable.has(d.key), pinned = !!pins?.pinned.has(d.key);
   const percent = (value - d.min) / (d.max - d.min) * 100;
   // Fine control works in tenths of a slider step, so values show one more decimal place.
@@ -139,7 +141,7 @@ export function Parameter({ definition: d, value, animated, onChange, onAnimate,
     setDraft(String(Number(next.toFixed(precision))));
     if (next !== value) onChange(next);
   };
-  return <div className={`parameter${d.step < 0.001 ? ' precise-parameter' : ''}`}><div className="parameter-label"><label title={`${d.description ? `${d.label}: ${d.description}` : d.label}\nDouble-click to reset`} htmlFor={`parameter-${d.key}`} onDoubleClick={reset}>{d.label}</label><div><button className="parameter-reset" aria-label={`Reset ${d.label}`} title={`Reset ${d.label}`} disabled={value===d.default} onClick={()=>onChange(d.default)}>↺</button>{extra}{onAnimate && <button className={`mod-button ${animated ? 'active' : ''}`} onClick={onAnimate} title={`Animate ${d.label}`} aria-pressed={animated}><Icon name="wave" size={14} /></button>}<input aria-label={`${d.label} value`} disabled={readOnly} type="number" min={d.min} max={d.max} step={d.step} value={draft} onFocus={() => { editing.current = true; dirty.current = false; }} onChange={e => { dirty.current = true; setDraft(e.target.value); }} onBlur={commit} onKeyDown={e => { if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur(); } else if (e.key === 'Enter' || ((e.metaKey || e.ctrlKey) && ['s', 'o'].includes(e.key.toLowerCase()))) e.currentTarget.blur(); }} /></div></div>{swatches ? <div className="swatch-row" role="radiogroup" aria-label={d.label}>{Array.from({ length: 7 - d.min }, (_, n) => n + d.min).map(n =>
+  return <div className={`parameter${d.step < 0.001 ? ' precise-parameter' : ''}${link ? ' has-link' : ''}`}><div className="parameter-label"><label title={`${d.description ? `${d.label}: ${d.description}` : d.label}\nDouble-click to reset`} htmlFor={`parameter-${d.key}`} onDoubleClick={reset}>{d.label}</label><div><button className="parameter-reset" aria-label={`Reset ${d.label}`} title={`Reset ${d.label}`} disabled={value===d.default} onClick={()=>onChange(d.default)}>↺</button>{extra}{onAnimate && <button className={`mod-button ${animated ? 'active' : ''}`} onClick={onAnimate} title={`Animate ${d.label}`} aria-pressed={animated}><Icon name="wave" size={14} /></button>}<input aria-label={`${d.label} value`} disabled={readOnly} type="number" min={d.min} max={d.max} step={d.step} value={draft} onFocus={() => { editing.current = true; dirty.current = false; }} onChange={e => { dirty.current = true; setDraft(e.target.value); }} onBlur={commit} onKeyDown={e => { if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur(); } else if (e.key === 'Enter' || ((e.metaKey || e.ctrlKey) && ['s', 'o'].includes(e.key.toLowerCase()))) e.currentTarget.blur(); }} /></div></div>{swatches ? <div className="swatch-row" role="radiogroup" aria-label={d.label}>{Array.from({ length: 7 - d.min }, (_, n) => n + d.min).map(n =>
       <button key={n} type="button" role="radio" aria-checked={Math.round(value) === n} className={`swatch${n === 0 ? ' none' : ''}`} style={n ? { background: swatches[n - 1] } as CSSProperties : undefined}
         aria-label={n === 0 ? `${d.label}: none` : `${d.label}: palette colour ${n}`} title={n === 0 ? 'None' : `Palette colour ${n}`} disabled={readOnly}
         onClick={() => { onStart(); onChange(n); onEnd(); }} />)}</div> : <input id={`parameter-${d.key}`} aria-label={d.label} disabled={readOnly} type="range" min={d.min} max={d.max} step={fineBy} value={value} style={{ '--fill': `${percent}%` } as CSSProperties} title="Double-click to reset · hold Shift for fine control"
@@ -161,7 +163,7 @@ export function Parameter({ definition: d, value, animated, onChange, onAnimate,
     }}
     onKeyUp={onEnd} onChange={e => { if (!fine.current) onChange(snapTo(Number(e.target.value), d.step)); }} />}
     {pinnable && <button type="button" className={`macro-pin${pinned ? ' on' : ''}`} aria-label={pinned ? `Unpin ${d.label}` : `Pin ${d.label} to macros`} aria-pressed={pinned}
-      title={pinned ? `Unpin ${d.label} from the macros` : pins!.pinned.size >= pins!.max ? `The macros hold ${pins!.max}` : `Pin ${d.label} to the macros`} disabled={!pinned && pins!.pinned.size >= pins!.max} onClick={() => pins!.toggle(d.key)}><Icon name="pin" size={12} /></button>}</div>;
+      title={pinned ? `Unpin ${d.label} from the macros` : pins!.pinned.size >= pins!.max ? `The macros hold ${pins!.max}` : `Pin ${d.label} to the macros`} disabled={!pinned && pins!.pinned.size >= pins!.max} onClick={() => pins!.toggle(d.key)}><Icon name="pin" size={12} /></button>}{link && <ParamLinkButton label={d.label} api={link} />}</div>;
 }
 
 /**

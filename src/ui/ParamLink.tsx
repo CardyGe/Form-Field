@@ -1,0 +1,55 @@
+/**
+ * The one link gesture on a parameter row: a small ~ that opens Sound, Beat, MIDI (learn) and, when linked, Clear.
+ * It uses the links the owner already stores (Map's show links) and the same Learn as the ∿ button; a row outside a
+ * provider, or a setting the provider refuses, shows nothing.
+ */
+import { createContext, useEffect, useRef, useState } from 'react';
+import type { ReactivityEngine } from '../react/engine';
+import type { Link } from '../react/links';
+import type { ParameterDefinition } from '../shared/types';
+import { startLearning, stopLearning, stopLearningFor, useLearning } from './react-learn';
+import { LINK_KIND_LETTER, LINK_KIND_NAME, linkState } from './param-link';
+
+export interface ParamLinkApi {
+  target: string; links: readonly Link[]; engine: ReactivityEngine | null; disabled?: boolean;
+  onStart: () => ReactivityEngine | void; onAdd: (input: string) => void; onClear: () => void;
+}
+/** Gives each row its link, or null where the setting cannot be linked. Rows outside a provider show no ~. */
+export const ParamLinks = createContext<((d: ParameterDefinition) => ParamLinkApi | null) | null>(null);
+
+export function ParamLinkButton({ label, api }: { label: string; api: ParamLinkApi }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null), button = useRef<HTMLButtonElement>(null);
+  const learnKey = `react-to:${api.target}`, learning = useLearning() === learnKey;
+  const { kind, count } = linkState(api.links);
+  // Closing, by any means, stops a Learn this menu started.
+  const close = (refocus = false) => { setOpen(false); stopLearningFor(learnKey); if (refocus) button.current?.focus(); };
+  useEffect(() => () => stopLearningFor(learnKey), [learnKey]);
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) close(); };
+    window.addEventListener('pointerdown', away);
+    return () => window.removeEventListener('pointerdown', away);
+  }, [open]);
+  const pick = (input: string) => { api.onStart(); api.onAdd(input); close(true); };
+  const move = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(true); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...box.current!.querySelectorAll<HTMLElement>('[role="menuitem"]')], at = items.indexOf(document.activeElement as HTMLElement);
+    items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  };
+  return <span ref={box} className="param-link" onKeyDown={move}>
+    <button ref={button} type="button" className={`param-link-button${kind ? ` on ${kind}` : ''}`} aria-label={`Link ${label}`} aria-haspopup="menu" aria-expanded={open}
+      title={kind ? `${label}: linked to ${LINK_KIND_NAME[kind]}${count > 1 ? ` (+${count - 1})` : ''}` : count ? `${label}: links are switched off` : `Link ${label}`}
+      disabled={api.disabled} data-kind={kind ?? undefined} onClick={() => open ? close() : setOpen(true)}>~{kind && <i aria-hidden="true">{LINK_KIND_LETTER[kind]}</i>}</button>
+    {open && <div className="param-link-menu" role="menu" aria-label={`Link ${label}`}>
+      <button type="button" role="menuitem" onClick={() => pick('audio.level')}>Sound</button>
+      <button type="button" role="menuitem" onClick={() => pick('beat.pulse')}>Beat</button>
+      <button type="button" role="menuitem" className={learning ? 'on' : ''}
+        onClick={() => { const e = api.onStart() ?? api.engine; if (!e) return; if (learning) stopLearning(); else startLearning(e, learnKey, input => { api.onAdd(input); close(true); }); }}>{learning ? 'Move a control…' : 'MIDI (learn)'}</button>
+      {count > 0 && <button type="button" role="menuitem" className="clear" onClick={() => { api.onClear(); close(true); }}>Clear</button>}
+    </div>}
+  </span>;
+}
