@@ -127,7 +127,7 @@ const TAU = Math.PI * 2;
  * with y down; `radius` reaches the farthest corner. Rays (shape 1): one ray per output pixel of circumference at that
  * radius, at most 2048 (for cost), `lineSpacing` radians apart, each `samples` samples `spacing` px apart outward. Rings (shape 2):
  * one ring per output pixel of radius, `lineSpacing` px apart; ring j holds sortLineLength of its own circumference in
- * samples (see sortPolarRanges), and `length` is the outermost ring's.
+ * samples, at most 2048 for cost (see sortPolarRanges), and `length` is the outermost ring's.
  */
 export function sortPolar(width: number, height: number, shape: number, centreX: number, centreY: number) {
   const centre: [number, number] = [width * (.5 + centreX), height * (.5 - centreY)];
@@ -136,9 +136,11 @@ export function sortPolar(width: number, height: number, shape: number, centreX:
     const length = sortLineLength(radius), spacing = Math.max(1, radius / length), lines = Math.min(2048, Math.ceil(TAU * radius - 1e-6));
     return { shape, centre, radius, length, spacing, samples: Math.min(length, Math.ceil(radius / spacing - 1e-6)), lines, lineSpacing: TAU / lines };
   }
-  const lines = Math.max(1, Math.ceil(radius - 1e-6)), lineSpacing = radius / lines, length = sortLineLength(TAU * (lines - .5) * lineSpacing);
+  const lines = Math.max(1, Math.ceil(radius - 1e-6)), lineSpacing = radius / lines, length = ringSamples(TAU * (lines - .5) * lineSpacing);
   return { shape, centre, radius, length, spacing: 1, samples: length, lines, lineSpacing };
 }
+
+const ringSamples = (circumference: number) => Math.min(2048, sortLineLength(circumference));
 
 /** How far a ray from `centre` at angle `a` (y down) runs inside the frame. */
 function rayExit(width: number, height: number, centre: [number, number], a: number): number {
@@ -157,7 +159,7 @@ export function sortPolarRanges(width: number, height: number, g: ReturnType<typ
   const corners = [0, width].flatMap(x => [0, height].map(y => [x, y]));
   for (let j = 0; j < g.lines; j++) {
     into[2 * j] = 0;
-    if (g.shape !== 1) { into[2 * j + 1] = sortLineLength(TAU * (j + .5) * g.lineSpacing) - 1; continue; }
+    if (g.shape !== 1) { into[2 * j + 1] = ringSamples(TAU * (j + .5) * g.lineSpacing) - 1; continue; }
     const from = j * g.lineSpacing + turn;
     let exit = Math.max(rayExit(width, height, g.centre, from), rayExit(width, height, g.centre, from + g.lineSpacing));
     for (const [x, y] of corners) {

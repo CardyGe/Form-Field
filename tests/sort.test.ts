@@ -75,7 +75,7 @@ test('rings: one per pixel of radius, each with its own circumference in samples
   assert.equal(g.lines, Math.ceil(Math.hypot(480, 270)));
   assert.deepEqual([ranges[0], ranges[1]], [0, sortLineLength(Math.PI * g.lineSpacing) - 1]);
   assert.equal(ranges[2 * g.lines - 1] + 1, g.length);
-  assert.equal(g.length, 4096);
+  assert.equal(g.length, 2048);
 });
 test('variations never switch pixel sort on or change its choices', () => {
   for (const preset of PRESETS) {
