@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { _electron as electron } from 'playwright';
+import { build } from 'esbuild';
 import { createChip } from './library-ui.mjs';
 
 const require = createRequire(import.meta.url);
@@ -24,6 +25,12 @@ let ffmpegPath, ffprobePath;
 const errors = [], warnings = [], checks = [];
 const fractalAddedFields = ['variant', 'quality', 'density', 'juliaReal', 'juliaImag', 'trap', 'boxScale', 'boxRadius', 'radial', 'roughness', 'lightAngle', 'exposure', 'lineWidth'];
 let app, page;
+// The looks the library holds are data: read them from the model so the check follows the library instead of a copy of its names.
+await fs.mkdir(artifacts, { recursive: true });
+await build({ stdin: { contents: "export {PRESETS} from './src/core/project'; export {PROJECTION_LOOK_IDS} from './src/core/instruments';", resolveDir: base, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', outfile: path.join(artifacts, 'presets.cjs'), logLevel: 'silent' });
+const { PRESETS, PROJECTION_LOOK_IDS } = require(path.join(artifacts, 'presets.cjs'));
+const fractalLooks = PRESETS.filter(p => p.kind === 'fractal');
+const presetsOf = (kind, key, n) => PRESETS.filter(p => p.kind === kind && (n === undefined || p.params[key] === n));
 
 await fs.access(path.join(base, 'dist', 'index.html')).catch(() => { throw new Error('Build the app before verification: npm run build'); });
 // Keep concurrent builds from removing assets during reload/recovery checks.
@@ -70,7 +77,7 @@ pngFixture(fixtureFile); pngFixture(maskFile, true);
 // Only native file dialogs are replaced. Rendering, IPC, persistence, frame
 // writes, FFmpeg encoding and output verification all use the actual app.
 await fs.writeFile(wrapper, `const { app, dialog } = require('electron');
-app.setPath('userData', ${JSON.stringify(userData)});
+app.commandLine.appendSwitch('user-data-dir', ${JSON.stringify(userData)});
 dialog.showSaveDialog = async (_window, options) => ({ canceled: false, filePath: options.title.includes('PNG') ? ${JSON.stringify(path.join(runDirectory, 'still.png'))} : ${JSON.stringify(projectFile)} });
 dialog.showOpenDialog = async (_window, options) => ({ canceled: false, filePaths: options.properties.includes('openDirectory') ? [${JSON.stringify(outputDirectory)}] : [${JSON.stringify(projectFile)}] });
 dialog.showErrorBox = (title, message) => { console.error(title + ': ' + message); app.exit(1); };
@@ -86,6 +93,20 @@ async function check(name, operation) {
   if (await alert.count()) throw new Error(`App error after ${name}: ${await alert.innerText()}`);
 }
 
+// Inspector sections other than Shape start collapsed. These checks are about the controls, not the folding, so each
+// section opens once when it appears (a later manual toggle is left alone).
+const openSections = () => {
+  const open = () => document.querySelectorAll('details.inspector-section:not([data-seen])').forEach(d => { d.dataset.seen = '1'; d.open = true; });
+  const watch = () => { new MutationObserver(open).observe(document.documentElement, { childList: true, subtree: true }); open(); };
+  if (document.documentElement) watch(); else document.addEventListener('DOMContentLoaded', watch);
+};
+
+// The layer rows' own buttons (order, randomize) only show once the list is expanded.
+async function expandLayers() {
+  const toggle = page.getByRole('button', { name: 'Toggle layer list', exact: true });
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+}
+
 async function canvasDigest() {
   await page.locator('canvas[aria-label="Composition preview"]').waitFor({ state: 'visible' });
   await page.waitForTimeout(200);
@@ -97,7 +118,8 @@ async function canvasDigest() {
 }
 
 function select(label, scope = page) {
-  return scope.locator('label.stacked-label').filter({ hasText: new RegExp(`^${label}`, 'i') }).locator('select');
+  return scope.locator('label.stacked-label').filter({ hasText: new RegExp(`^${label}`, 'i') }).locator('select')
+    .or(scope.getByRole('combobox', { name: new RegExp(`^${label}$`, 'i') })); // Finish controls name the select itself
 }
 
 // Avoid eval inside the app's strict CSP: autosave polling is performed in Node.
@@ -128,6 +150,8 @@ async function launchStudio({ recovery = false } = {}) {
   delete environment.STUDIO_DEV_URL;
   app = await electron.launch({ args: [wrapper], cwd: runtimeBase, env: environment, timeout: 45000 });
   page = await app.firstWindow({ timeout: 45000 });
+  await page.addInitScript(openSections);
+  await page.evaluate(openSections);
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push({ type: 'pageerror', message: error.message }));
   page.on('requestfailed', request => console.error(JSON.stringify({ type: 'requestfailed', url: request.url(), failure: request.failure() }))); 
@@ -212,7 +236,7 @@ try {
     await savedProjectFile(project => project.layers[0].params.roundness === 0.92 && project.layers[0].params.relief === 0.18);
     await roundness.fill('0.12'); await roundness.press('Tab');
     await relief.fill('0.85'); await relief.press('Tab');
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Roundness value"]')?.value === '0.92' && document.querySelector('[aria-label="Relief value"]')?.value === '0.18');
     await saved(project => project.layers[0].params.roundness === 0.92 && project.layers[0].params.relief === 0.18);
     assert.equal(Number(await roundness.inputValue()), 0.92);
@@ -231,7 +255,7 @@ try {
     assert.equal(legacy.schemaVersion, 1);
     await fs.writeFile(projectFile, JSON.stringify(legacy, null, 2));
     try {
-      await page.getByRole('button', { name: 'Open', exact: true }).click();
+      await page.getByTitle('Open · ⌘O', { exact: true }).click();
       const normalized = await saved(project => project.name === legacy.name);
       assert.deepEqual(normalized.layers, [{ ...legacy.layers[0], params: { ...legacy.layers[0].params, roundness: 0.6, relief: 0.55 } }]);
       assert.equal(Number(await page.getByLabel('Roundness value', { exact: true }).inputValue()), 0.6);
@@ -240,7 +264,7 @@ try {
     } finally {
       await fs.writeFile(projectFile, currentBytes);
     }
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await saved(project => project.name === current.name && project.layers[0].params.roundness === 0.92 && project.layers[0].params.relief === 0.18);
   });
 
@@ -342,7 +366,7 @@ try {
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await savedProjectFile(project => project.layers[1]?.kind === 'fractal' && project.layers[1].params.fold === 0.84);
     await fold.fill('0.1'); await fold.press('Tab');
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Layer name"]')?.value === 'Acid Tide');
     await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
     await saved(project => project.layers[1].params.fold === 0.84);
@@ -357,11 +381,12 @@ try {
     precise.layers[1].params.style = 1;
     precise.layers[1].params.juliaReal = -0.74499123;
     await fs.writeFile(projectFile, JSON.stringify(precise, null, 2));
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await saved(project => project.name === precise.name);
     await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
     const untouched = page.getByLabel('Julia real value', { exact: true });
-    assert.equal(await untouched.inputValue(), '-0.74499');
+    // The box shows one decimal finer than the step (six places here); the stored number stays exact.
+    assert.equal(await untouched.inputValue(), '-0.744991');
     await untouched.focus(); await untouched.press('Tab');
     // The fixture already has the expected number. Remove it first so the
     // following assertion cannot mistake the fixture for a completed native save.
@@ -375,7 +400,7 @@ try {
     for (const key of fractalAddedFields) delete legacy.layers[1].params[key];
     legacy.layers[1].params.morph = 0.35;
     await fs.writeFile(projectFile, JSON.stringify(legacy, null, 2));
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     const migrated = await saved(project => project.name === legacy.name);
     assert.equal(migrated.layers[1].params.quality, 2);
     assert.equal(migrated.layers[1].params.juliaReal, -0.74543);
@@ -383,16 +408,17 @@ try {
     assert.equal(migrated.layers[1].params.morph, 0.35);
     assert.deepEqual(migrated.layers[1].modulations, legacy.layers[1].modulations);
     await fs.writeFile(projectFile, currentBytes);
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await saved(project => project.name === complete.name && project.layers[1].params.quality === 1);
     await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
     await createChip(page, 'Layer presets');
-    assert.equal(await page.locator('.preset-card').count(), 5, 'Current selection shows the five relevant family looks.');
+    const family = style => fractalLooks.filter(p => p.params.style === style).map(p => p.name);
+    const style = complete.layers[1].params.style;
+    assert.deepEqual(await page.locator('.preset-card strong').allTextContents(), family(style), 'Current selection shows the relevant family looks.');
     await page.getByLabel('Preset library filter', { exact: true }).selectOption('fractal-1');
-    assert.equal(await page.locator('.preset-card').count(), 5);
-    assert.deepEqual(await page.locator('.preset-card strong').allTextContents(), ['Velvet Julia', 'Coral Mandala', 'Spiral Garden', 'Ember Julia', 'Amber Julia']);
+    assert.deepEqual(await page.locator('.preset-card strong').allTextContents(), family(1));
     await page.getByLabel('Preset library filter', { exact: true }).selectOption('all');
-    const looks = [['Prismatic Fold', 0, 0], ['Velvet Petals', 0, 1], ['Luminous Weave', 0, 2], ['Velvet Julia', 1, 0], ['Coral Mandala', 1, 1], ['Spiral Garden', 1, 2], ['Abyssal Cathedral', 2, 0], ['Ivory Vault', 2, 1], ['Chromatic Lattice', 2, 2], ['Ink Lace', 0, 0], ['Ember Julia', 1, 0], ['Porcelain Vault', 2, 1]];
+    const looks = fractalLooks.map(p => [p.name, p.params.style, p.params.variant]);
     for (const [name, style, variant] of looks) {
       await page.locator('.preset-card').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }).click();
       await saved(project => project.layers.length === 2 && project.layers[1].kind === 'fractal' && project.layers[1].name === name && project.layers[1].params.style === style && project.layers[1].params.variant === variant);
@@ -441,9 +467,11 @@ try {
     await page.getByRole('button', { name: 'Add fractal', exact: true }).click();
     await saved(project => project.layers.length === 4);
     assert.equal(await page.getByTitle('Duplicate layer', { exact: true }).isDisabled(), true);
-    assert.equal(await page.getByTitle('Add a surface layer', { exact: true }).isDisabled(), true);
+    // The library's tiles stay live at the limit; adding is refused with a notice.
     await page.getByRole('button', { name: 'Add surface', exact: true }).click();
+    await page.getByText('This composition already has four layers.', { exact: true }).waitFor();
     assert.equal(await page.locator('.layer-row').count(), 4);
+    await expandLayers();
     const sculpture = page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' });
     await sculpture.getByTitle('Move layer forward', { exact: true }).click();
     assert.equal((await page.locator('.layer-name strong').allTextContents())[0], 'Pearl Sculpture');
@@ -472,7 +500,7 @@ try {
     assert.match(original.layers.find(layer => layer.kind === 'image').image.dataUrl, /^data:image\/png;base64,/);
     await page.getByLabel('Project name', { exact: true }).fill('Changed after saving');
     await page.getByLabel('Project name', { exact: true }).press('Tab');
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await page.waitForFunction(name => document.querySelector('[aria-label="Project name"]')?.value === name, original.name);
     assert.equal(await page.getByLabel('Project name', { exact: true }).inputValue(), original.name);
     await saved(project => project.name === original.name);
@@ -508,7 +536,7 @@ try {
     });
     await opening.fill('0.12'); await opening.press('Tab');
     await twist.fill('0.75'); await twist.press('Tab');
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Layer name"]')?.value === 'Acid Tide');
     await page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Opening value"]')?.value === '0.88' && document.querySelector('[aria-label="Twist value"]')?.value === '-0.65');
@@ -533,7 +561,7 @@ try {
     assert.equal(legacy.schemaVersion, 1);
     await fs.writeFile(projectFile, JSON.stringify(legacy, null, 2));
     try {
-      await page.getByRole('button', { name: 'Open', exact: true }).click();
+      await page.getByTitle('Open · ⌘O', { exact: true }).click();
       const normalized = await saved(project => project.name === legacy.name);
       const sculpture = normalized.layers.find(layer => layer.kind === 'sculpture');
       assert.deepEqual(sculpture.params, { ...legacySculpture.params, opening: 0.55, twist: 0.3 });
@@ -547,7 +575,7 @@ try {
     } finally {
       await fs.writeFile(projectFile, currentBytes);
     }
-    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await saved(project => project.name === current.name && project.layers.find(layer => layer.kind === 'sculpture').params.opening === 0.88);
   });
 
@@ -643,7 +671,7 @@ try {
       }
     } finally {
       await fs.writeFile(projectFile, originalBytes);
-      await page.getByRole('button', { name: 'Open', exact: true }).click();
+      await page.getByTitle('Open · ⌘O', { exact: true }).click();
       await page.waitForFunction(name => document.querySelector('[aria-label="Layer name"]')?.value === name, original.layers[0].name);
       await saved(project => JSON.stringify(project) === JSON.stringify(original));
     }
@@ -656,13 +684,16 @@ try {
     const originalBytes = await fs.readFile(projectFile);
     try {
       await createChip(page, 'Layer presets');
-      for (const [filter, count] of [['signature', 20], ['all', 139], ['graphic', 32], ['super8', 6], ['oil', 9], ['surface', 17], ['surface-0', 5], ['surface-1', 4], ['surface-2', 4], ['surface-3', 4], ['sculpture', 11], ['sculpture-0', 3], ['sculpture-1', 3], ['sculpture-2', 3], ['sculpture-3', 2], ['fractal', 15]]) {
+      const kinds = ['graphic', 'super8', 'oil', 'surface', 'sculpture', 'fractal'];
+      const counts = [['projection', PROJECTION_LOOK_IDS.length], ['all', PRESETS.length], ...kinds.map(k => [k, presetsOf(k).length]),
+        ...[0, 1, 2, 3].map(n => [`surface-${n}`, presetsOf('surface', 'style', n).length]), ...[0, 1, 2, 3].map(n => [`sculpture-${n}`, presetsOf('sculpture', 'form', n).length])];
+      for (const [filter, count] of counts) {
         await page.getByLabel('Preset library filter', { exact: true }).selectOption(filter);
         assert.equal(await page.locator('.preset-card').count(), count, `Library ${filter} must show ${count} matching looks.`);
       }
       for (const [kind, names] of [
-        ['surface', ['Citrine Braids', 'Velvet Ribbons', 'Ripple Glass', 'Vortex Pool', 'Coral Beads', 'Satin Strands', 'Twin Suns', 'Chromatic Lens']],
-        ['sculpture', ['Pearl Bloom', 'Chrome Dahlia', 'Satin Orbit', 'Aurora Ribbon', 'Liquid Trefoil']],
+        ['surface', presetsOf('surface').slice(0, 8).map(p => p.name)],
+        ['sculpture', presetsOf('sculpture').slice(0, 5).map(p => p.name)],
       ]) {
         const name = original.layers.find(layer => layer.kind === kind).name;
         await page.locator('.layer-row').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }).click();
@@ -674,7 +705,7 @@ try {
       }
     } finally {
       await fs.writeFile(projectFile, originalBytes);
-      await page.getByRole('button', { name: 'Open', exact: true }).click();
+      await page.getByTitle('Open · ⌘O', { exact: true }).click();
       await page.waitForFunction(name => document.querySelector('[aria-label="Layer name"]')?.value === name, original.layers[0].name);
       await saved(project => JSON.stringify(project) === JSON.stringify(original));
       await createChip(page, 'Instruments');
@@ -688,7 +719,8 @@ try {
     const originalBytes = await fs.readFile(projectFile);
     try {
       await page.getByRole('button', { name: 'Delete layer', exact: true }).click();
-      await page.locator('.oil-card').click();
+      await createChip(page, 'Instruments');
+      await page.getByRole('button', { name: 'Add oil slides', exact: true }).click();
       await saved(project => project.layers.length === 4 && project.layers.some(layer => layer.kind === 'oil'));
       for (const layer of original.layers.slice(1)) {
         const row = page.locator('.layer-row').filter({ has: page.locator('strong', { hasText: new RegExp(`^${layer.name}$`) }) });
@@ -705,8 +737,9 @@ try {
       for (const role of ['Paint', 'Secondary paint', 'Ink', 'Substrate', 'Shadow tint', 'Rim tint']) assert.equal(await page.getByLabel(role, { exact: true }).count(), 1);
       await createChip(page, 'Layer presets');
       await page.getByLabel('Preset library filter', { exact: true }).selectOption('selected');
-      assert.equal(await page.locator('.preset-card').count(), 9);
-      for (const name of ['Cobalt Tide', 'Ember Glass', 'Pearl Ink', 'Cellular Lift', 'Ink Drag', 'Chromatic Slides', 'Acid Slide']) {
+      assert.equal(await page.locator('.preset-card').count(), presetsOf('oil').length);
+      const oilNames = presetsOf('oil').slice(0, 7).map(p => p.name);
+      for (const name of oilNames) {
         await page.locator('.preset-card').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }).click();
         await saved(project => project.layers.some(layer => layer.kind === 'oil' && layer.name === name));
       }
@@ -726,9 +759,9 @@ try {
       const authored = await saved(project => project.layers.find(layer => layer.kind === 'oil')?.modulations.travel?.kind === 'noise');
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await savedProjectFile(project => JSON.stringify(project) === JSON.stringify(authored));
-      await page.getByRole('button', { name: 'Open', exact: true }).click();
+      await page.getByTitle('Open · ⌘O', { exact: true }).click();
       await saved(project => JSON.stringify(project) === JSON.stringify(authored));
-      await page.locator('.layer-row').filter({ hasText: 'Acid Slide' }).click();
+      await page.locator('.layer-row').filter({ hasText: oilNames.at(-1) }).click();
       await page.getByRole('button', { name: 'Shape', exact: true }).click();
       assert.equal(await page.getByLabel('Oil render quality', { exact: true }).inputValue(), '2');
       assert.equal(await page.getByLabel('Oil substrate', { exact: true }).inputValue(), '0');
@@ -772,7 +805,7 @@ try {
       await modal.getByRole('button', { name: 'Close export', exact: true }).click();
     } finally {
       await fs.writeFile(projectFile, originalBytes);
-      await page.getByRole('button', { name: 'Open', exact: true }).click();
+      await page.getByTitle('Open · ⌘O', { exact: true }).click();
       await page.waitForFunction(name => document.querySelector('[aria-label="Layer name"]')?.value === name, original.layers[0].name);
       await saved(project => JSON.stringify(project) === JSON.stringify(original));
       await createChip(page, 'Instruments');
@@ -828,7 +861,7 @@ try {
       for (const role of ['Paint 1', 'Paint 2', 'Paint 3', 'Paint 4', 'Ink', 'Paper']) assert.equal(await page.getByLabel(role, { exact: true }).count(), 1);
       await createChip(page, 'Layer presets');
       await page.getByLabel('Preset library filter', { exact: true }).selectOption('selected');
-      assert.equal(await page.locator('.preset-card').count(), 6);
+      assert.equal(await page.locator('.preset-card').count(), presetsOf('super8').length);
       for (const name of modes) {
         await page.locator('.preset-card').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }).click();
         await saved(project => project.layers.length === 4 && project.layers.some(layer => layer.kind === 'super8' && layer.name === name));
@@ -841,7 +874,7 @@ try {
       const authored = await saved(project => project.layers.find(layer => layer.kind === 'super8').modulations.feedback?.kind === 'sine' && project.layers.find(layer => layer.kind === 'super8').modulations.lightLeak?.kind === 'noise');
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await savedProjectFile(project => JSON.stringify(project) === JSON.stringify(authored));
-      await page.getByRole('button', { name: 'Open', exact: true }).click();
+      await page.getByTitle('Open · ⌘O', { exact: true }).click();
       await saved(project => JSON.stringify(project) === JSON.stringify(authored));
       await page.locator('.layer-row').filter({ has: page.locator('strong', { hasText: /^Cut-out Collage$/ }) }).click();
       await page.getByRole('button', { name: 'Motion', exact: true }).click();
@@ -852,7 +885,7 @@ try {
       await page.screenshot({ path: path.join(artifacts, 'super8-paint.png'), fullPage: true });
     } finally {
       await fs.writeFile(projectFile, originalBytes);
-      await page.getByRole('button', { name: 'Open', exact: true }).click();
+      await page.getByTitle('Open · ⌘O', { exact: true }).click();
       await page.waitForFunction(name => document.querySelector('[aria-label="Layer name"]')?.value === name, original.layers[0].name);
       await saved(project => JSON.stringify(project) === JSON.stringify(original));
       await createChip(page, 'Instruments');

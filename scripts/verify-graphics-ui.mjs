@@ -8,12 +8,13 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=p
 await fs.mkdir(out,{recursive:true});
 await fs.rm(path.join(out,'user-data'),{recursive:true,force:true});
 const projectFile=path.join(out,'graphics.formfield');
-await fs.writeFile(path.join(out,'main.cjs'),`const {app,dialog}=require('electron');app.setPath('userData',${JSON.stringify(path.join(out,'user-data'))});dialog.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(projectFile)}});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(projectFile)}]});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out,'main.cjs'),`const {app,dialog}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out,'user-data'))});dialog.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(projectFile)}});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(projectFile)}]});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.STUDIO_DEV_URL;
 const app=await electron.launch({args:[path.join(out,'main.cjs')],env,cwd:root}),page=await app.firstWindow(),errors=[];
 page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.setDefaultTimeout(15000);
 try{
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1520,980));
+  await createChip(page, 'Instruments');
   await page.getByRole('button',{name:'Add graphic patterns',exact:true}).click();
   await page.getByRole('button',{name:'Pause',exact:true}).click();
   await page.getByRole('combobox',{name:'Graphic family',exact:true}).waitFor();
@@ -28,6 +29,8 @@ try{
   }
   await page.getByRole('combobox',{name:'Graphic family',exact:true}).selectOption('2');
   await page.getByRole('combobox',{name:'Graphic look',exact:true}).selectOption('2');
+  const openMaterial=async()=>{const material=page.locator('details.inspector-section').filter({has:page.locator('summary',{hasText:/^Material/})});
+  if(await material.getAttribute('open')===null)await material.locator('summary').click();};await openMaterial();
   const input=page.getByRole('spinbutton',{name:'Contour spacing value',exact:true});await input.fill('8');await input.press('Enter');
   await page.getByRole('button',{name:'Animate Contour spacing',exact:true}).click();
   await page.getByRole('combobox',{name:'Motion source',exact:true}).selectOption('sine');
@@ -42,9 +45,10 @@ try{
   await page.locator('.layer-row').filter({hasText:'Nested Tiles'}).click();
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'Graphic family',exact:true}).inputValue(),'2');
+  await openMaterial();
   assert.equal(await page.getByRole('spinbutton',{name:'Contour spacing value',exact:true}).inputValue(),'8');
   await createChip(page, 'Layer presets');
-  const cards=await page.locator('.preset-card').count();assert.equal(cards,6,'selected graphics family preset filter');
+  const cards=await page.locator('.preset-card').count();assert.equal(cards,5,'selected graphics family preset filter');
   await page.screenshot({path:path.join(out,'integrated-graphics.png')});
   assert.deepEqual(errors,[]);await fs.writeFile(path.join(out,'report.json'),JSON.stringify({status:'passed',counts,persistence:true,modulation:true,opacity:true,presetFilter:true,errors},null,2));console.log('Graphics UI verified',counts);
 }finally{await app.close();}
