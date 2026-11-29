@@ -336,7 +336,7 @@ try {
  await check('preset browsing preserves the family filter and applies normal saved looks',async()=>{
   await libraryShow('Layer presets');await search.fill('');
   const filter=page.getByLabel('Preset library filter',{exact:true});
-  assert.equal(Math.round((await filter.boundingBox()).height),24,'the preset filter is a 24 px select');
+  assert.equal(Math.round((await filter.boundingBox()).height),28,'the preset filter is a 28 px select');
   await filter.selectOption('finish');
   assert.equal(await library.locator('.finish-card').count(),26);
   await snapshot('finish-library');

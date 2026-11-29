@@ -48,20 +48,20 @@ export function usePointerClicksKeepKeys(): void {
 export function TopBar({ mode, exporting, studio, onSwitch }: { mode: Workspace; exporting: boolean; studio: ReactNode; onSwitch: (to: Workspace) => void }) {
   usePointerClicksKeepKeys();
   return <header className="top-bar">
-    <div className="tb-brand"><span className="tb-mark" aria-hidden="true">f</span><span className="tb-brand-name">Form &amp; Field</span></div>
-    <nav className="tb-tabs" role="group" aria-label="Workspace">
-      {TABS.map(tab => {
-        const waits = exporting && tab.id !== 'studio';
-        return <button key={tab.id} type="button" aria-pressed={mode === tab.id} disabled={waits}
-          title={waits ? `${tab.label} is available when the export has finished` : `${tab.label} · ⌘${tab.key}`}
-          onClick={() => onSwitch(tab.id)}>{tab.label}<kbd aria-hidden="true">{tab.key}</kbd></button>;
-      })}
-    </nav>
-    {mode === 'studio' ? <div className="tb-doc">{studio}</div> : mode === 'live' ? <div className="tb-doc"><b>Camera</b></div> : <ShowDoc />}
+    <div className="tb-group tb-lead">
+      <div className="tb-brand"><span className="tb-mark" aria-hidden="true">f</span><span className="tb-brand-name">Form &amp; Field</span></div>
+      <nav className="tb-tabs" role="group" aria-label="Workspace">
+        {TABS.map(tab => {
+          const waits = exporting && tab.id !== 'studio';
+          return <button key={tab.id} type="button" aria-pressed={mode === tab.id} disabled={waits}
+            title={waits ? `${tab.label} is available when the export has finished` : `${tab.label} · ⌘${tab.key}`}
+            onClick={() => onSwitch(tab.id)}>{tab.label}<kbd aria-hidden="true">{tab.key}</kbd></button>;
+        })}
+      </nav>
+      {mode === 'studio' ? <div className="tb-doc">{studio}</div> : mode === 'live' ? <div className="tb-doc"><b>Camera</b></div> : <ShowDoc />}
+    </div>
     <span className="tb-gap" />
-    <Clock />
-    <SoundMidi />
-    <span className="tb-gap" />
-    <ProjectorStatus />
+    <div className="tb-group tb-time"><Clock /><SoundMidi /></div>
+    <div className="tb-group tb-out-group"><ProjectorStatus /></div>
   </header>;
 }

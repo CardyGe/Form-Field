@@ -5,6 +5,9 @@ import LiveOutput from './ui/LiveOutput';
 import MapOutput from './ui/MapOutput';
 import './ui/shell/shell.css';
 import './ui/shell/library.css';
+import './ui/shell/controls.css';
+import './ui/shell/topbar.css';
+import './ui/shell/create.css';
 import './ui/styles.css';
 import { applyTheme, makeTheme } from './ui/theme';
 

@@ -1141,7 +1141,7 @@ try {
         return { shadow: m.boxShadow, height: b.getBoundingClientRect().height, size: getComputedStyle(b).fontSize, danger: getComputedStyle(d).color,
           live: getComputedStyle(document.documentElement).getPropertyValue('--ff-live').trim() }; });
       assert.equal(look.shadow, 'none', 'the tile menu has a shadow');
-      assert.equal(look.height, 24);
+      assert.equal(look.height, 28);
       assert.equal(look.size, '12px');
       assert.equal(look.danger, await win.evaluate(c => { const s = document.createElement('span'); s.style.color = c; document.body.append(s); const v = getComputedStyle(s).color; s.remove(); return v; }, look.live), 'Delete is not in --ff-live');
       await win.screenshot({ path: path.join(shots, 'tile-menu.png') });
