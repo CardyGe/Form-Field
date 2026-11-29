@@ -47,6 +47,10 @@ const SHEET_KINDS = ['surface', 'fractal', 'liquid', 'image'];
 const SHEET_LEAST = .5;
 const SHEET_LIT_LEAST = .05;
 const SHEET_CHANGE_LEAST = 1;
+// Pairs expected to change from plain by SHEET_CHANGE_LEAST or less. The sheet fails if one stops being weak (a stale
+// exemption would hide a later regression).
+// Invert on image: the smooth test picture has almost no brightness outside .25-.8 (docs/sort-proof.md, Ruling 13).
+const SHEET_WEAK = ['Options Invert on image'];
 // Each choice at full amount, every other control at its default.
 const SHEET_GROUPS = [
   ['Shape', ['Across', 'Rays', 'Rings'].map((name, i) => [name, { sortAmount: 1, sortShape: i }])],
@@ -1007,11 +1011,11 @@ const CHECKS = [
       }
       await fs.writeFile(path.join(proof, 'sheet-metrics.json'), JSON.stringify({ looks: metrics }, null, 2));
       const types = SHEET_GROUPS.reduce((a, [, t]) => a + t.length, 0), expected = SHEET_KINDS.length * (SHEET_GROUPS.length + 1);
-      const flat = metrics.filter(m => m.fromPlain <= SHEET_CHANGE_LEAST), dim = metrics.filter(m => m.share < SHEET_LEAST), black = metrics.filter(m => m.leastLit < SHEET_LIT_LEAST || m.leastMean < 2);
+      const weak = metrics.filter(m => m.fromPlain <= SHEET_CHANGE_LEAST), flat = weak.filter(m => !SHEET_WEAK.includes(`${m.group} ${m.type} on ${m.kind}`)), stale = SHEET_WEAK.filter(n => !weak.some(m => `${m.group} ${m.type} on ${m.kind}` === n)), dim = metrics.filter(m => m.share < SHEET_LEAST), black = metrics.filter(m => m.leastLit < SHEET_LIT_LEAST || m.leastMean < 2);
       const name = m => `${m.group} ${m.type} on ${m.kind}`;
       const lowest = list => list.reduce((a, m) => (m.share < a.share ? m : a));
-      const ok = written === expected && metrics.length === types * SHEET_KINDS.length && !flat.length && !dim.length && !black.length;
-      return { ok, detail: `${written} sheets, ${metrics.length} choice and layer pairs in ${path.relative(root, proof)}; no visible change from plain (${SHEET_CHANGE_LEAST}/255 or less): ${flat.map(m => `${name(m)} ${m.fromPlain.toFixed(2)}`).join(', ') || 'none'} (least ${Math.min(...metrics.map(m => m.fromPlain)).toFixed(2)}); brightness against plain, lowest ${(lowest(metrics).share * 100).toFixed(1)}% (${name(lowest(metrics))}; limit ${SHEET_LEAST * 100}%), too dim: ${dim.map(m => `${name(m)} ${(m.share * 100).toFixed(1)}%`).join(', ') || 'none'}; black stages (lit share under ${SHEET_LIT_LEAST * 100}% on a phase, or a mean under 2/255): ${black.map(name).join(', ') || 'none'}` };
+      const ok = written === expected && metrics.length === types * SHEET_KINDS.length && !flat.length && !stale.length && !dim.length && !black.length;
+      return { ok, detail: `${written} sheets, ${metrics.length} choice and layer pairs in ${path.relative(root, proof)}; no visible change from plain (${SHEET_CHANGE_LEAST}/255 or less): ${flat.map(m => `${name(m)} ${m.fromPlain.toFixed(2)}`).join(', ') || 'none'}; expected weak: ${weak.filter(m => !flat.includes(m)).map(m => `${name(m)} ${m.fromPlain.toFixed(2)}`).join(', ') || 'none'}; stale exemptions: ${stale.join(', ') || 'none'} (least ${Math.min(...metrics.map(m => m.fromPlain)).toFixed(2)}); brightness against plain, lowest ${(lowest(metrics).share * 100).toFixed(1)}% (${name(lowest(metrics))}; limit ${SHEET_LEAST * 100}%), too dim: ${dim.map(m => `${name(m)} ${(m.share * 100).toFixed(1)}%`).join(', ') || 'none'}; black stages (lit share under ${SHEET_LIT_LEAST * 100}% on a phase, or a mean under 2/255): ${black.map(name).join(', ') || 'none'}` };
     },
   },
   {

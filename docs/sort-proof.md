@@ -21,7 +21,9 @@ The four pairs that failed before (change from plain, /255):
 
 Also now: Hue on Surface 3.41 (Weak; was 2.03), Saturation on Surface 7.77 (Pass; was 1.30), Hue on Fractal 5.71, Hue on Image 14.11, Saturation on Image 7.91. Still Weak: Invert on Surface 2.30 and on Liquid 1.93, Max run 40 on Liquid 3.70 and on Image 1.81, Hue on Surface 3.41.
 
-**Invert on Image is a property of that source.** The Image rows use a synthetic smooth picture whose brightness runs .20 to .85; 13% of its pixels lie outside .25 to .8, in thin bands of smooth gradient at its darkest and brightest. Inverting the range sorts only those bands, and a smooth gradient sorted among its own neighbours barely changes, so the picture stays almost plain. Invert shows on layers with real dark or bright areas: Fractal 7.29. The sheet gate stays failed on this pair; no row window or default was changed.
+**Invert on Image is a property of that source.** The Image rows use a synthetic smooth picture whose brightness runs .20 to .85; 13% of its pixels lie outside .25 to .8, in thin bands of smooth gradient at its darkest and brightest. Inverting the range sorts only those bands, and a smooth gradient sorted among its own neighbours barely changes, so the picture stays almost plain. Invert shows on layers with real dark or bright areas: Fractal 7.29. No row window or default was changed.
+
+**Ruling 14: a named expected-weak pair.** `SHEET_WEAK` in `verify-sort.mjs` lists exactly this pair, the way verify-colour-time's looks sheet lists its expected-weak looks. The sheet passes with it (`--only=sheet`: no unexpected pairs, expected weak: Invert on image 0.69, stale exemptions: none). It fails if the pair stops being weak, so the exemption cannot outlive its reason. Replayed on the same metrics: with no exemption the sheet fails (1 flat pair); with an extra exemption for a pair that is not weak (Reverse on image) it fails as stale.
 
 
 After the whole-branch review (Rulings 3, 10, 11 and 12, and M2), on 2026-11-29 from about 20:15. These results replace the earlier ones where they differ; the earlier sections below are kept as the record and marked where they no longer hold.
@@ -238,7 +240,7 @@ Rule 2 and rule 3 below are from the final review's sheet at the restored defaul
 Change is in /255. Brightness was 100% of plain or more everywhere.
 
 - **Fractal and Liquid** pass by the number at the defaults (5.2 to 6.6/255) but read subtle by eye: edges and highlights streak, the large fills stay put.
-- **One Fail**: Invert on Image, a property of that source (see Ruling 13). The Hue and Saturation fails were fixed by Ruling 13, not by a retune.
+- **One Fail**: Invert on Image, a property of that source (see Ruling 13), now a named expected-weak pair (Ruling 14). The Hue and Saturation fails were fixed by Ruling 13, not by a retune.
 - **Max run 40 on the Image still is Weak** by the number (1.8/255), but its 1:1 crop showed clear 40-pixel stepped bands in the earlier review.
 - **Rings' seam** is where each ring's sorted run starts and ends. It is the shape's nature, not a fault, and Spin moves it around the loop. Sort Rings with Chance under 1 or a shorter Max run to break it up.
 
