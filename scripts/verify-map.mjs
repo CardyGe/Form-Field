@@ -851,6 +851,7 @@ try {
     const min = Number(await slider.getAttribute('min')), max = Number(await slider.getAttribute('max'));
     const adjustedBefore = (await wallStats()).adjusted ?? 0;
     // A real drag with the mouse: one gesture, so one undo step however many values it passes through.
+    await slider.scrollIntoViewIfNeeded();
     const box = await slider.boundingBox();
     await studio.mouse.move(box.x + 4, box.y + box.height / 2); await studio.mouse.down();
     for (let i = 1; i <= 8; i++) { await studio.mouse.move(box.x + 4 + (box.width - 8) * i / 9, box.y + box.height / 2); await sleep(40); }
