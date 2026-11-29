@@ -740,9 +740,19 @@ try {
     assert.ok(r.calm.detail < r.wild.detail * .6, `calm ${r.calm.detail.toFixed(2)}, wild ${r.wild.detail.toFixed(2)}`);
   });
   await check('smoke: Vividness keeps mixed colours saturated instead of grey', async () => {
-    const r = await page.evaluate(() => { const at = vividness => { window.live.smoke(s => { s.smoke.vividness = vividness; s.smoke.swirl = 1; s.smoke.colourChange = 1; s.smoke.palette = [...window.live.m.NEON_STRATA]; }); window.live.run(480); return window.live.offFigure().saturation; };
-      return { flat: at(0), vivid: at(1) }; });
-    assert.ok(r.vivid > r.flat * 1.3, `saturation at Vividness 1: ${r.vivid.toFixed(2)}, at 0: ${r.flat.toFixed(2)}`);
+    // Both readings come from the same smoke, pixel by pixel: Vividness only colours the picture, and two separate runs differ by
+    // more than it does whenever a slow frame (a shader compiling, other apps on the GPU) trips the stalled-camera restart.
+    // Only pixels that are lit, away from the figure, and greyish at Vividness 0 count: those are what Vividness is for.
+    const r = await page.evaluate(() => { const { renderer } = window.live.smoke(s => { s.smoke.swirl = 1; s.smoke.colourChange = 1; s.smoke.palette = [...window.live.m.NEON_STRATA]; }); window.live.run(480);
+      renderer.flashGuard = false;
+      const at = vividness => { renderer.settings.smoke.vividness = vividness; renderer.frame(0); const { data, width } = window.live.pixels(), f = window.live.figureAt();
+        return Array.from({ length: data.length / 4 }, (_, p) => { const i = p * 4, hi = Math.max(data[i], data[i + 1], data[i + 2]);
+          return hi < 30 || Math.abs((p % width) / width - f.x) < .15 ? -1 : (hi - Math.min(data[i], data[i + 1], data[i + 2])) / hi; }); };
+      const before = at(0), after = at(1); let flat = 0, vivid = 0, n = 0;
+      before.forEach((s, p) => { if (s >= 0 && s < .5 && after[p] >= 0) { flat += s; vivid += after[p]; n++; } });
+      return { flat: flat / Math.max(1, n), vivid: vivid / Math.max(1, n), n }; });
+    assert.ok(r.n > 1000, `only ${r.n} greyish smoke pixels to judge`);
+    assert.ok(r.vivid > r.flat * 1.6, `saturation of greyish smoke at Vividness 1: ${r.vivid.toFixed(2)}, at 0: ${r.flat.toFixed(2)}`);
   });
   // --- Meridian Live: people move the living structure ---
   await page.evaluate(() => {
