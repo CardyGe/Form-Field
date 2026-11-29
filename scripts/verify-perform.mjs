@@ -675,6 +675,26 @@ try {
     assert.equal(await clips(), held, 'the first End show\'s timer removed a clip during the second handover');
     await until(async () => await clips() === held - 1, secondEnd + 4500 - Date.now(), 'the clip to go after the last handover');
   });
+  await check('a Morphogen clip arms without stalling the wall, lands, grows and keeps moving', async () => {
+    await place(3, 0, 'preset:orchid-lens');
+    await studio.getByRole('button', { name: 'Close looks' }).click();
+    await studio.getByRole('button', { name: 'Start show' }).click();
+    await studio.getByRole('button', { name: 'Send All' }).click();
+    // The wall's longest gap between frames while the new look prepares: its shaders link without holding up the page.
+    await wall.evaluate(() => { const w = window; w.__gap = 0; let last = performance.now(); const tick = now => { w.__gap = Math.max(w.__gap, now - last); last = now; if (!w.__gapStop) requestAnimationFrame(tick); }; w.__gapStop = false; requestAnimationFrame(tick); });
+    await studio.locator('[data-row="3"] .pf-scene').click();
+    await until(async () => (await view(studio)).launcher.sceneIndex === 3, 15000, 'the Morphogen scene to land');
+    await until(async () => (await litIn(wall))[0] > LIT, 15000, 'the Morphogen pattern to form on zone 1');
+    const gap = await wall.evaluate(() => { window.__gapStop = true; return window.__gap; });
+    console.log(`Morphogen clip: longest wall frame gap while arming and landing ${gap.toFixed(0)} ms`);
+    assert.ok(gap < 400, `the wall stalled for ${gap.toFixed(0)} ms while Morphogen started`);
+    const a = await zoneColours(wall); await sleep(1500); const b = await zoneColours(wall);
+    assert.ok(Math.hypot(...a[0].map((v, i) => v - b[0][i])) > .3, `zone 1 is frozen: ${a[0]} → ${b[0]}`);
+    await wall.screenshot({ path: path.join(shots, 'perform-morphogen.png') }).catch(() => {});
+    await studio.getByRole('button', { name: 'End show' }).click();
+    await studio.getByRole('button', { name: 'End show now' }).click();
+    await until(async () => !(await view(studio)).running, 3000, 'the show to end');
+  });
   // ---- Rehearsal: a recorded mix through the same analyser. Muted by --mute-audio, so a check run is silent. ----
   const rehearsalDir = await fs.mkdtemp(path.join(out, 'rehearsal-'));
   const mixFile = path.join(rehearsalDir, 'private-mix-name-7f3a.wav'), notAudio = path.join(rehearsalDir, 'not-audio.wav');

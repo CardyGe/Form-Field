@@ -1679,6 +1679,45 @@ try {
     meridianReport.nonMeridianReset = { darkestShare: darkest.map(d => +d.toFixed(3)), before, afterInstruments, wholeBackMs: back, afterWhole, contextLosses: statsWhole.contextLosses, restarts: statsWhole.restarts };
     await clearStage();
   });
+  await check('Morphogen on two shapes at once: two patterns of their own, both growing, limited, and back after lost graphics', async () => {
+    await openFile('morphogens');
+    await meridianStats(s => s.failing.length === 0 && s.prepares?.['morph-a'] >= 1 && s.prepares?.['morph-b'] >= 1, 'the two Morphogens are not playing');
+    const picture = () => output.evaluate(() => {
+      const c = document.querySelector('canvas'), o = new OffscreenCanvas(160, 90), x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, 160, 90);
+      const d = x.getImageData(0, 0, 160, 90).data, halves = [[], []], mean = [0, 0];
+      for (let py = 12; py < 78; py++) for (let px = 0; px < 160; px++) { if (px > 74 && px < 86) continue; const side = px < 80 ? 0 : 1, at = (py * 160 + px) * 4, v = (d[at] + d[at + 1] + d[at + 2]) / 765; halves[side].push(v); mean[side] += v; }
+      return { halves, mean: mean.map((m, i) => m / halves[i].length) };
+    });
+    const differ = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+    // A fresh pattern fades up as it forms.
+    let lit = null;
+    for (const until = Date.now() + 15000; Date.now() < until; await sleep(250)) { const p = await picture(); if (p.mean.every(m => m > .03)) { lit = p; break; } }
+    assert.ok(lit, `a Morphogen never formed: ${JSON.stringify((await picture()).mean)}`);
+    const growing = async label => {
+      const a = await picture(); await sleep(1000); const b = await picture();
+      const moved = [differ(a.halves[0], b.halves[0]), differ(a.halves[1], b.halves[1])];
+      assert.ok(moved.every(m => m > 1e-4), `${label}: a half is frozen (${moved.map(m => m.toFixed(5)).join(', ')})`);
+      return b;
+    };
+    const now = await growing('playing');
+    assert.ok(differ(now.halves[0], now.halves[1]) > .02, 'the two shapes show the same picture');
+    const stats = await output.evaluate(() => window.__mapStats);
+    assert.equal(stats.wallLimiter?.on, true, `the wall flash limiter is not on: ${JSON.stringify(stats.wallLimiter)}`);
+    assert.deepEqual(stats.failing, []);
+    await fs.writeFile(path.join(out, 'morphogen-two-shapes.png'), Buffer.from((await sample(output, [])).png, 'base64'));
+    // Each source loses its graphics context; its pattern forms again and fades back up.
+    const before = stats.contextLosses;
+    await output.evaluate(() => window.__mapLoseAll(400, true));
+    let back = null;
+    for (const until = Date.now() + 15000; Date.now() < until; await sleep(250)) { const p = await picture(); if (p.mean.every(m => m > .03)) { back = p; break; } }
+    assert.ok(back, `a Morphogen did not come back after lost graphics: ${JSON.stringify((await picture()).mean)}`);
+    await growing('after lost graphics');
+    const after = await output.evaluate(() => window.__mapStats);
+    assert.ok(after.contextLosses >= before + 2, `the sources did not lose their contexts: ${before} → ${after.contextLosses}`);
+    assert.deepEqual(after.failing, [], 'a Morphogen failed after lost graphics');
+    meridianReport.morphogen = { lit: lit.mean, after: back.mean, prepares: after.prepares, restarts: after.restarts };
+    await clearStage();
+  });
   await fs.writeFile(path.join(out, 'meridian-wall-report.json'), JSON.stringify(meridianReport, null, 2));
   console.log('meridian wall', JSON.stringify(meridianReport));
 

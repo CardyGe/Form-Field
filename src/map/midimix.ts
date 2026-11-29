@@ -29,6 +29,7 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   image: ['saturation', 'exposure'],
   smokecloud: ['cloudCore', 'cloudTurbulence'],
   meridian: ['macroDensity', 'macroSpeed'],
+  morphogen: ['growth', 'chaos'],
   kaleidoscope: ['cell', 'twist'],
   livingink: ['relief', 'flow'],
   relief: ['opening', 'motion'],
