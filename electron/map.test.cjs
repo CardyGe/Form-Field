@@ -152,6 +152,14 @@ test('only the output window can say it is ready, and only the studio can send m
   out.send = (...args) => delivered.push(args);
   h.listeners.get('studio:map:send')(h.fromStudio, { type: 'blackout', on: true });
   assert.deepEqual(delivered, [['studio:map:message', { type: 'blackout', on: true }]]);
+  // Master: from the studio and a finite number only.
+  delivered.length = 0;
+  h.listeners.get('studio:map:send')(h.fromOutput(), { type: 'master', level: 0.2 });
+  h.listeners.get('studio:map:send')(h.fromStudio, { type: 'master', level: NaN });
+  h.listeners.get('studio:map:send')(h.fromStudio, { type: 'master', level: '0.2' });
+  assert.deepEqual(delivered, []);
+  h.listeners.get('studio:map:send')(h.fromStudio, { type: 'master', level: 0.2 });
+  assert.deepEqual(delivered, [['studio:map:message', { type: 'master', level: 0.2 }]]);
 });
 
 test('B on the wall reaches the studio as a Blackout toggle; nothing else does, and only from the wall', async () => {

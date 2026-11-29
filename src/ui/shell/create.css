@@ -28,7 +28,7 @@
 
   .layer-row { height: 28px; min-width: 0; margin: 0; padding: 0 4px 0 0; gap: 2px; border: 0; border-radius: 4px; background: none; }
   .layer-row:hover { background: var(--ff-hover); }
-  .layer-row.selected { background: var(--ff-raised); box-shadow: inset 2px 0 0 var(--ff-accent); }
+  .layer-row.selected { background: color-mix(in oklab, var(--ff-accent) 12%, var(--ff-raised)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ff-accent) 50%, var(--ff-bg)); }
   .layer-visibility { width: 24px; height: 24px; margin-left: 2px; color: var(--ff-muted); }
   .layer-select { min-height: 28px; padding: 0; gap: 6px; flex: 1; }
   .layer-glyph { width: 18px; height: 24px; color: var(--ff-muted); }
@@ -235,4 +235,36 @@
   .right-panel .swatch:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
   /* The strip's last tab adds an effect. */
   .right-panel .finish-hop .finish-hop-add { margin-left: auto; padding: 0 8px; color: var(--ff-muted); font-size: 15px; line-height: 1; }
+  /* ---- macros: pinned controls as ring dials (rows of eight), snapshots A to D, randomise ---- */
+  .right-panel .macro-bar { flex: none; margin: 0; padding: 0 12px 12px; border-top: 1px solid var(--ff-line); }
+  .right-panel .macro-bar > h3 { display: flex; align-items: center; min-height: 32px; margin: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .right-panel .macro-bar > h3 > span { margin-left: auto; color: var(--ff-faint); font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .right-panel .macro-empty { margin: 0; overflow: hidden; color: var(--ff-faint); font-size: 11px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+  .macro-dials { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 4px; margin: 0 0 8px; }
+  .macro { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .macro-dial { width: 30px; height: 30px; border-radius: 50%; cursor: ns-resize; touch-action: none; }
+  .macro-dial svg { display: block; }
+  .macro-dial:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
+  .macro-track { stroke: var(--ff-line2); }
+  .macro-fill { stroke: var(--ff-accent); }
+  .macro-name, .macro-value { max-width: 100%; overflow: hidden; color: var(--ff-faint); font-size: 11px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+  .macro-value { display: none; color: var(--ff-text); font-variant-numeric: tabular-nums; }
+  .macro:hover .macro-name, .macro:focus-within .macro-name { display: none; }
+  .macro:hover .macro-value, .macro:focus-within .macro-value { display: block; }
+  .macro-slots, .macro-actions { display: grid; gap: 4px; }
+  .macro-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 4px; }
+  .macro-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .macro-slot { padding: 0; font-size: 12px; }
+  .macro-slot:not(.filled) { border-style: dashed; background: none; color: var(--ff-faint); }
+  .macro-slot[data-state] { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }
+  .macro-action { padding: 0 4px; overflow: hidden; border-color: var(--ff-edge); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .macro-action[aria-pressed="true"] { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }
+  .macro-action:disabled { opacity: .45; }
+  /* The pin sits in the gutter left of a row: faint on hover or focus, accent when pinned. */
+  .right-panel .macro-pin { position: absolute; left: -12px; top: 50%; width: 16px; height: 16px; min-height: 0; margin-top: -8px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--ff-faint); cursor: pointer; opacity: 0; }
+  .right-panel .parameter:hover .macro-pin, .right-panel .parameter:focus-within .macro-pin, .right-panel .macro-pin.on { opacity: 1; }
+  .right-panel .macro-pin:hover:not(:disabled) { color: var(--ff-text); }
+  .right-panel .macro-pin.on { color: var(--ff-accent); }
+  .right-panel .macro-pin:disabled { cursor: default; opacity: .35; }
+  .right-panel .macro-pin:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 0; }
 }

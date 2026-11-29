@@ -1,0 +1,97 @@
+/**
+ * Macros for every look: a layer pins up to 16 of its own settings to a bar of dials, keeps four snapshots (A to D) of
+ * their values, and can randomise them. All of it is plain layer data (layer.macros), so it follows the look into
+ * Perform clips and Map shapes, and every change is an ordinary layer edit. The functions return a new layer, or the
+ * same one when there is nothing to do.
+ */
+import type { Layer, LayerMacros, MacroSlot, ParameterDefinition } from '../shared/types';
+import { MACRO_PINS_MAX, fineStep, macroDefinitions, seededRandom, snapParameter } from './project';
+
+/** Randomise moves a setting by at most this share of its full range, either way, and never past its ends. */
+export const RANDOMISE_REACH = 0.3;
+
+export const pinsOf = (layer: Layer): string[] => layer.macros?.pins ?? [];
+const definitionOf = (layer: Layer, key: string): ParameterDefinition | undefined => macroDefinitions(layer.kind).find(d => d.key === key);
+const valueOf = (layer: Layer, d: ParameterDefinition) => layer.params[d.key] ?? d.default;
+
+/** The macro bar of a layer, or none: an empty bar is never kept. */
+function withMacros(layer: Layer, macros: LayerMacros | undefined): Layer {
+  const { macros: _old, ...rest } = layer;
+  return macros && macros.pins.length ? { ...rest, macros } : rest;
+}
+
+export function isPinnable(layer: Layer, key: string): boolean { return !!definitionOf(layer, key); }
+
+/** Pins a setting. Does nothing for a key this layer does not have, one already pinned, or a full bar. */
+export function pinMacro(layer: Layer, key: string): Layer {
+  const pins = pinsOf(layer);
+  if (pins.includes(key) || pins.length >= MACRO_PINS_MAX || !definitionOf(layer, key)) return layer;
+  return withMacros(layer, { ...layer.macros, pins: [...pins, key] });
+}
+
+/** Unpins a setting and forgets its value in every snapshot. */
+export function unpinMacro(layer: Layer, key: string): Layer {
+  if (!pinsOf(layer).includes(key)) return layer;
+  const snapshots: NonNullable<LayerMacros['snapshots']> = {};
+  for (const [slot, values] of Object.entries(layer.macros?.snapshots ?? {}) as [MacroSlot, Record<string, number>][]) {
+    const { [key]: _gone, ...rest } = values;
+    if (Object.keys(rest).length) snapshots[slot] = rest;
+  }
+  return withMacros(layer, { pins: pinsOf(layer).filter(k => k !== key), ...(Object.keys(snapshots).length ? { snapshots } : {}) });
+}
+
+/** Sets a pinned setting, snapped like its slider (to `step`, the setting's own step unless a fine one is given). */
+export function setPinned(layer: Layer, key: string, value: number, step?: number): Layer {
+  const d = definitionOf(layer, key);
+  if (!d || !pinsOf(layer).includes(key) || !Number.isFinite(value)) return layer;
+  const next = snapParameter(d, value, step ?? d.step);
+  return next === layer.params[key] ? layer : { ...layer, params: { ...layer.params, [key]: next } };
+}
+
+/** Keeps the current values of the pinned settings in a slot, replacing what was there. */
+export function storeSnapshot(layer: Layer, slot: MacroSlot): Layer {
+  const defs = pinsOf(layer).map(key => definitionOf(layer, key)).filter((d): d is ParameterDefinition => !!d);
+  if (!defs.length) return layer;
+  const values = Object.fromEntries(defs.map(d => [d.key, valueOf(layer, d)]));
+  return withMacros(layer, { ...layer.macros!, snapshots: { ...layer.macros!.snapshots, [slot]: values } });
+}
+
+export const snapshotFilled = (layer: Layer, slot: MacroSlot): boolean => !!layer.macros?.snapshots?.[slot];
+
+/** Puts a slot's values back. A setting pinned after the slot was stored keeps its value. */
+export function recallSnapshot(layer: Layer, slot: MacroSlot): Layer {
+  const stored = layer.macros?.snapshots?.[slot];
+  if (!stored) return layer;
+  const params = { ...layer.params };
+  for (const key of pinsOf(layer)) {
+    const d = definitionOf(layer, key);
+    if (d && key in stored && Number.isFinite(stored[key])) params[key] = snapParameter(d, stored[key], fineStep(d));
+  }
+  return { ...layer, params };
+}
+
+/**
+ * Randomises the pinned settings and nothing else. Each one is drawn uniformly from the window of RANDOMISE_REACH of
+ * its range either side of where it is now, cut off at the setting's own limits (so a value at an end moves inward
+ * instead of piling up there), then snapped to the setting's step. The same layer and seed always give the same
+ * result. `before` holds the old values, for undoRandomise.
+ */
+export function randomisePinned(layer: Layer, seed: number): { layer: Layer; before: Record<string, number> } {
+  const random = seededRandom(seed), before: Record<string, number> = {}, params = { ...layer.params };
+  for (const key of pinsOf(layer)) {
+    const d = definitionOf(layer, key);
+    if (!d) continue;
+    const now = valueOf(layer, d), reach = (d.max - d.min) * RANDOMISE_REACH;
+    const lo = Math.max(d.min, now - reach), hi = Math.min(d.max, now + reach);
+    before[key] = now;
+    params[key] = snapParameter(d, lo + random() * (hi - lo));
+  }
+  return { layer: Object.keys(before).length ? { ...layer, params } : layer, before };
+}
+
+/** Restores the values randomisePinned replaced, for the settings that are still pinned. */
+export function undoRandomise(layer: Layer, before: Record<string, number>): Layer {
+  const params = { ...layer.params };
+  for (const key of pinsOf(layer)) if (key in before && Number.isFinite(before[key])) params[key] = before[key];
+  return { ...layer, params };
+}

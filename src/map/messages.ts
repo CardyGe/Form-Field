@@ -18,6 +18,8 @@ export type MapMessage =
   /** One source's composition, sent once per revision. crossfade: a draft applied during a show, held until ready and then faded in. */
   | { type: 'source'; id: string; revision: number; project: Project; crossfade?: true }
   | { type: 'blackout'; on: boolean }
+  /** Master: dims the whole wall, last of all. Not saved: every launch starts at 1. */
+  | { type: 'master'; level: number }
   /** The wall's flash guard. Not saved: every launch starts with it on. */
   | { type: 'flashGuard'; on: boolean }
   | { type: 'testGrid'; on: boolean }
@@ -159,6 +161,7 @@ export function acceptMapMessage(value: unknown): value is MapMessage {
   switch (value.type) {
     case 'show': return plain(value.show) && (value.fadeMs === undefined || (finite(value.fadeMs) && (value.fadeMs as number) >= 0 && (value.fadeMs as number) <= 30000));
     case 'source': return typeof value.id === 'string' && value.id !== '' && Number.isInteger(value.revision) && (value.revision as number) >= 0 && plain(value.project) && (value.crossfade === undefined || value.crossfade === true);
+    case 'master': return finite(value.level);
     case 'blackout':
     case 'flashGuard':
     case 'testGrid':

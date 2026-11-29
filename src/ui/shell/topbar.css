@@ -41,6 +41,11 @@
   .tb-out-text small { font-size: 11px; line-height: 14px; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
   .tb-out .tb-out-text b { font-size: 12px; line-height: 16px; }
   .tb-out:not(.on) .tb-out-text b { color: var(--ff-muted); }
+  /* Master: a label, a 96 px slider, a percent. Below 100 the percent is amber, so a forgotten Master shows. */
+  .tb-master { display: flex; align-items: center; gap: 8px; height: 28px; flex-shrink: 0; font-size: 12px; color: var(--ff-muted); }
+  .tb-master input[type="range"] { width: 96px; flex-shrink: 0; }
+  .tb-master output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--ff-text); }
+  .tb-master.low output { color: var(--ff-warn); font-weight: 600; }
   .tb-blackout:active { background: color-mix(in oklab, var(--ff-live) 32%, var(--ff-bg)); }
   .tb-blackout[aria-pressed="true"]:active { background: color-mix(in oklab, var(--ff-live) 80%, var(--ff-bg)); }
 
@@ -50,6 +55,7 @@
   }
   @media (max-width: 1180px) {
     .tb-word, .tb-out-text small { display: none; }
+    .tb-master > span { display: none; }
     .tb-out-text { min-width: 0; }
   }
   @media (max-width: 1040px) {

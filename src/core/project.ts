@@ -15,7 +15,7 @@ import { MERIDIAN_LOOKS } from '../meridian/presets';
 import { MERIDIAN_FIXED, MERIDIAN_GROUPS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
 import { SCORE_STYLE_DENSE } from '../meridian/pulse';
 import { INSTRUMENTS, INSTRUMENT_KINDS, INSTRUMENT_PARAMETERS, INSTRUMENT_UPGRADE_KEYS, isInstrument } from './instruments';
-import type { Layer, LayerKind, MeridianLayerState, ParameterDefinition, Preset, Project } from '../shared/types';
+import type { Layer, LayerKind, LayerMacros, MeridianLayerState, ParameterDefinition, Preset, Project } from '../shared/types';
 import { SMOKE_CLOUD_SCHEMES } from '../rendering/smoke-cloud-model';
 import { ORBIT_ADDED_KEYS, ORBIT_LOOKS, ORBIT_PALETTES, ORBIT_PARAMETERS, orbitVisibleParameter } from './orbital';
 import { CELL_WAVE_KEYS, GRAPHIC_LOOKS, GRAPHIC_PARAMETERS, GRAPHIC_VARIANTS, graphicVisibleKeys } from './graphics';
@@ -968,6 +968,40 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
+/** A slider's fine step: a tenth of its step, or 1 for whole-number controls. */
+export function fineStep(d: ParameterDefinition): number { return d.step === 1 ? 1 : d.step / 10; }
+/** Snaps to the grid of `step` from the control's minimum, then clamps. The one rule the sliders, the macro dials and the file check share. */
+export function snapParameter(d: ParameterDefinition, n: number, step = d.step): number {
+  return Math.min(d.max, Math.max(d.min, Number((d.min + Math.round((n - d.min) / step) * step).toFixed(7))));
+}
+export const MACRO_PINS_MAX = 16;
+export const MACRO_SLOTS = ['A', 'B', 'C', 'D'] as const;
+/** The controls of a kind that can sit on a macro bar: every setting except buttons that act on a press. */
+export function macroDefinitions(kind: LayerKind): ParameterDefinition[] { return DEFINITIONS[kind].filter(d => !d.momentary).map(d => ({ ...d })); }
+
+/** A layer's macro bar as read from a file: unknown, repeated or excess pins and stray snapshot values are dropped; undefined when nothing is left. */
+function macrosState(input: unknown, kind: LayerKind): LayerMacros | undefined {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
+  const raw = input as Record<string, unknown>;
+  if (!Array.isArray(raw.pins)) return undefined;
+  const defs = macroDefinitions(kind), pins: string[] = [];
+  for (const key of raw.pins) if (typeof key === 'string' && defs.some(d => d.key === key) && !pins.includes(key) && pins.length < MACRO_PINS_MAX) pins.push(key);
+  if (!pins.length) return undefined;
+  const state: LayerMacros = { pins };
+  const slots = typeof raw.snapshots === 'object' && raw.snapshots !== null && !Array.isArray(raw.snapshots) ? raw.snapshots as Record<string, unknown> : {};
+  for (const slot of MACRO_SLOTS) {
+    const capture = slots[slot];
+    if (typeof capture !== 'object' || capture === null || Array.isArray(capture)) continue;
+    const values: Record<string, number> = {};
+    for (const [key, value] of Object.entries(capture as Record<string, unknown>)) {
+      const d = defs.find(def => def.key === key);
+      if (d && pins.includes(key) && typeof value === 'number' && Number.isFinite(value)) values[key] = snapParameter(d, value, fineStep(d));
+    }
+    if (Object.keys(values).length) (state.snapshots ??= {})[slot] = values;
+  }
+  return state;
+}
+
 export function clampParameter(value: number, definition: ParameterDefinition): number {
   const clamped = Math.max(definition.min, Math.min(definition.max, value));
   return definition.step === 1 ? Math.round(clamped) || 0 : clamped;
@@ -1247,7 +1281,7 @@ function meridianState(input: unknown): MeridianLayerState | undefined {
 
 function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const path = `layers[${index}]`; const layer = object(input, path);
-  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian'], path);
+  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros'], path);
   if(own(layer,'surface')){
     if(version!==2)fail(`${path}.surface`,'requires document version 2.');
     const surface=object(layer.surface,`${path}.surface`);keys(surface,['source','role','influence','points','clipMask'],`${path}.surface`);if(own(surface,'clipMask'))boolean(surface.clipMask,`${path}.surface.clipMask`);
@@ -1328,6 +1362,9 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   delete result.meridian;
   const state = kind === 'meridian' ? meridianState(layer.meridian) : undefined;
   if (state) result.meridian = state;
+  delete result.macros;
+  const macros = own(layer, 'macros') ? macrosState(layer.macros, kind) : undefined;
+  if (macros) result.macros = macros;
   return result;
 }
 

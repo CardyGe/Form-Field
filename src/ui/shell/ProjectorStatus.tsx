@@ -4,6 +4,7 @@ import { liveOutputStatus, onLiveOutputStatus, type LiveOutputStatus } from '../
 import { useCommandContext, useRegistry } from '../../commands/CommandProvider';
 import { handContext } from '../../commands/search';
 import { ProjectorMonitor } from './ProjectorMonitor';
+import { MasterFader } from './MasterFader';
 
 /** Blackout, Map's or Camera's: Map's is kept while its wall is closed (it opens dark), Camera's darkens its preview too. */
 export const blackoutOn = (map: MapStatus, live: LiveOutputStatus): boolean => map.blackout || live.blackout;
@@ -20,6 +21,7 @@ export function ProjectorStatus() {
   const blackout = (target: Element) => registry.all().find(command => command.id === 'output.blackout')?.run(handContext(contextOf(target)), true);
   return <>
     <ProjectorMonitor on={on} from={map.wallOpen ? 'map' : 'live'} fps={fps} />
+    <MasterFader />
     <button type="button" className="tb-blackout" aria-pressed={dark} title={dark ? 'The projector is blacked out: press to bring the picture back · B' : 'Black out the projector · B'}
       onClick={e => blackout(e.currentTarget)}>{dark ? 'Blackout on' : 'Blackout'}</button>
   </>;

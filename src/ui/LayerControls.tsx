@@ -4,7 +4,7 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Layer, LayerKind, ParameterDefinition } from '../shared/types';
-import { KALEIDOSCOPE_INPUT, applyPreset, EMBER_PALETTES, FRACTAL_FAMILIES, FRACTAL_VARIANTS, visibleParameterDefinitions, SCOPE_MODES, SUPER8_MODES, FOLD_DIRECTIONS, FOLD_PATHS, FOLD_SHAPES, SURFACE_FAMILIES, SURFACE_FOLD, SURFACE_VARIANTS } from '../core/project';
+import { KALEIDOSCOPE_INPUT, applyPreset, fineStep, snapParameter, EMBER_PALETTES, FRACTAL_FAMILIES, FRACTAL_VARIANTS, visibleParameterDefinitions, SCOPE_MODES, SUPER8_MODES, FOLD_DIRECTIONS, FOLD_PATHS, FOLD_SHAPES, SURFACE_FAMILIES, SURFACE_FOLD, SURFACE_VARIANTS } from '../core/project';
 import { FINISH_KEYS } from '../core/finishing';
 import { FOLD_PALETTES, PALETTE_LIBRARY } from '../core/palettes';
 import { FOLDED_FOIL_FORM, FOIL_MATERIALS, FOIL_MOTIONS, FOIL_PALETTES, FOIL_SWATCHES } from '../core/foil';
@@ -101,24 +101,28 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     grid: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 12h18M12 3v18" /></>,
     reset: <><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7" /></>,
     info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7v.1" /></>,
+    pin: <path d="M9 3h6l-1 6 3 3H7l3-3-1-6ZM12 12v9" />,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] ?? paths.info}</svg>;
 }
 
 /** The palette of the layer whose controls are showing, so a control that picks a palette swatch (1 to 6) can draw them. */
 export const SwatchPalette = createContext<string[] | null>(null);
+/** The macro pins of the layer whose controls are showing. Rows outside a provider (Map, Motion, transform) show no pin. */
+export const MacroPins = createContext<{ pinned: ReadonlySet<string>; /** The keys of this layer that can be pinned. */ pinnable: ReadonlySet<string>; max: number; toggle: (key: string) => void } | null>(null);
 /** A whole-number control over the six palette swatches (0 may mean "none"), as its description says. */
 const isSwatchControl = (d: ParameterDefinition) => d.step === 1 && d.max === 6 && d.min <= 1 && /palette swatch|1–6/i.test(d.description ?? '');
 
 export function Parameter({ definition: d, value, animated, onChange, onAnimate, onStart, onEnd, extra, readOnly = false }: { definition: ParameterDefinition; value: number; animated: boolean; onChange: (n: number) => void; onAnimate?: () => void; onStart: () => void; onEnd: () => void; extra?: ReactNode; readOnly?: boolean }) {
   const palette = useContext(SwatchPalette), swatches = palette && palette.length >= 6 && isSwatchControl(d) ? palette : null;
+  const pins = useContext(MacroPins), pinnable = !!pins && pins.pinnable.has(d.key), pinned = !!pins?.pinned.has(d.key);
   const percent = (value - d.min) / (d.max - d.min) * 100;
   // Fine control works in tenths of a slider step, so values show one more decimal place.
-  const fineStep = d.step === 1 ? 1 : d.step / 10;
-  const precision = Math.min(7, Math.max(0, Math.ceil(-Math.log10(fineStep))));
-  // The slider itself steps in fineStep so fine values are representable; ordinary drags and keys still land on d.step.
-  const snapTo = (n: number, step: number) => clamp(Number((d.min + Math.round((n - d.min) / step) * step).toFixed(7)), d.min, d.max);
-  const snapFine = (n: number) => snapTo(n, fineStep);
+  const fineBy = fineStep(d);
+  const precision = Math.min(7, Math.max(0, Math.ceil(-Math.log10(fineBy))));
+  // The slider itself steps in the fine step so fine values are representable; ordinary drags and keys still land on d.step.
+  const snapTo = (n: number, step: number) => snapParameter(d, n, step);
+  const snapFine = (n: number) => snapTo(n, fineBy);
   const fine = useRef<{ x: number; value: number } | null>(null), latest = useRef(value);
   latest.current = value;
   const reset = () => { if (value !== d.default) onChange(d.default); };
@@ -138,7 +142,7 @@ export function Parameter({ definition: d, value, animated, onChange, onAnimate,
   return <div className={`parameter${d.step < 0.001 ? ' precise-parameter' : ''}`}><div className="parameter-label"><label title={`${d.description ? `${d.label}: ${d.description}` : d.label}\nDouble-click to reset`} htmlFor={`parameter-${d.key}`} onDoubleClick={reset}>{d.label}</label><div><button className="parameter-reset" aria-label={`Reset ${d.label}`} title={`Reset ${d.label}`} disabled={value===d.default} onClick={()=>onChange(d.default)}>↺</button>{extra}{onAnimate && <button className={`mod-button ${animated ? 'active' : ''}`} onClick={onAnimate} title={`Animate ${d.label}`} aria-pressed={animated}><Icon name="wave" size={14} /></button>}<input aria-label={`${d.label} value`} disabled={readOnly} type="number" min={d.min} max={d.max} step={d.step} value={draft} onFocus={() => { editing.current = true; dirty.current = false; }} onChange={e => { dirty.current = true; setDraft(e.target.value); }} onBlur={commit} onKeyDown={e => { if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur(); } else if (e.key === 'Enter' || ((e.metaKey || e.ctrlKey) && ['s', 'o'].includes(e.key.toLowerCase()))) e.currentTarget.blur(); }} /></div></div>{swatches ? <div className="swatch-row" role="radiogroup" aria-label={d.label}>{Array.from({ length: 7 - d.min }, (_, n) => n + d.min).map(n =>
       <button key={n} type="button" role="radio" aria-checked={Math.round(value) === n} className={`swatch${n === 0 ? ' none' : ''}`} style={n ? { background: swatches[n - 1] } as CSSProperties : undefined}
         aria-label={n === 0 ? `${d.label}: none` : `${d.label}: palette colour ${n}`} title={n === 0 ? 'None' : `Palette colour ${n}`} disabled={readOnly}
-        onClick={() => { onStart(); onChange(n); onEnd(); }} />)}</div> : <input id={`parameter-${d.key}`} aria-label={d.label} disabled={readOnly} type="range" min={d.min} max={d.max} step={fineStep} value={value} style={{ '--fill': `${percent}%` } as CSSProperties} title="Double-click to reset · hold Shift for fine control"
+        onClick={() => { onStart(); onChange(n); onEnd(); }} />)}</div> : <input id={`parameter-${d.key}`} aria-label={d.label} disabled={readOnly} type="range" min={d.min} max={d.max} step={fineBy} value={value} style={{ '--fill': `${percent}%` } as CSSProperties} title="Double-click to reset · hold Shift for fine control"
     onPointerDown={() => { fine.current = null; onStart(); }}
     onPointerMove={e => {
       // Holding Shift during a drag moves the value at a tenth of the pointer's speed, from where Shift went down.
@@ -152,10 +156,12 @@ export function Parameter({ definition: d, value, animated, onChange, onAnimate,
     onKeyDown={e => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
       e.preventDefault(); onStart();
-      const by = e.shiftKey ? fineStep : d.step;
+      const by = e.shiftKey ? fineBy : d.step;
       onChange(snapFine(value + (['ArrowRight', 'ArrowUp'].includes(e.key) ? by : -by)));
     }}
-    onKeyUp={onEnd} onChange={e => { if (!fine.current) onChange(snapTo(Number(e.target.value), d.step)); }} />}</div>;
+    onKeyUp={onEnd} onChange={e => { if (!fine.current) onChange(snapTo(Number(e.target.value), d.step)); }} />}
+    {pinnable && <button type="button" className={`macro-pin${pinned ? ' on' : ''}`} aria-label={pinned ? `Unpin ${d.label}` : `Pin ${d.label} to macros`} aria-pressed={pinned}
+      title={pinned ? `Unpin ${d.label} from the macros` : pins!.pinned.size >= pins!.max ? `The macros hold ${pins!.max}` : `Pin ${d.label} to the macros`} disabled={!pinned && pins!.pinned.size >= pins!.max} onClick={() => pins!.toggle(d.key)}><Icon name="pin" size={12} /></button>}</div>;
 }
 
 /**

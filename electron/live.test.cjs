@@ -74,6 +74,12 @@ test('only the three known messages pass to the artwork window', () => {
   assert.equal(live.acceptMessage({ type: 'clear' }), true);
   for (const bad of [null, 'clear', [], { type: 'eval' }, {}, { type: 'settings', settings: { blob: 'x'.repeat(20000) } }]) assert.equal(live.acceptMessage(bad), false);
 });
+test('Master reaches the artwork window only as a finite number', () => {
+  for (const level of [0, 0.4, 1, 7, -3]) assert.equal(live.acceptMessage({ type: 'master', level }), true, `${level}`);
+  for (const level of [NaN, Infinity, -Infinity, '0.4', null, undefined, true, [0.4], { v: 1 }]) assert.equal(live.acceptMessage({ type: 'master', level }), false, String(level));
+  assert.equal(live.acceptMessage({ type: 'master' }), false);
+  assert.equal(live.acceptMessage({ type: 'master', on: true }), false);
+});
 test('previews are small byte buffers', () => {
   assert.equal(live.acceptPreview(new Uint8Array(1000)), true);
   assert.equal(live.acceptPreview(new ArrayBuffer(1000)), true);

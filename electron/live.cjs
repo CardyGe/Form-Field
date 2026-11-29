@@ -57,7 +57,7 @@ const path = require('node:path');
 
 const MESSAGE_LIMIT = 16 * 1024;
 const PREVIEW_LIMIT = 512 * 1024;
-const MESSAGE_TYPES = new Set(['settings', 'blackout', 'flashGuard', 'clear', 'retry', 'captureRoom', 'signals', 'installation']);
+const MESSAGE_TYPES = new Set(['settings', 'blackout', 'master', 'flashGuard', 'clear', 'retry', 'captureRoom', 'signals', 'installation']);
 const PEOPLE_STATES = new Set(['loading', 'running', 'failed', 'behind']);
 const SOURCE_STATES = new Set(['idle', 'starting', 'running', 'refused', 'none', 'lost', 'error']);
 const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -80,7 +80,9 @@ async function saveSettings(file, settings) {
 
 /** What the studio window may send to the artwork window. Values are range-checked by the page that receives them. */
 function acceptMessage(message) {
-  return plain(message) && MESSAGE_TYPES.has(message.type) && small(message);
+  if (!plain(message) || !MESSAGE_TYPES.has(message.type) || !small(message)) return false;
+  // Master is the one level here that must never arrive as anything but a number: the page clamps it to 0..1.
+  return message.type !== 'master' || (typeof message.level === 'number' && Number.isFinite(message.level));
 }
 
 /** What the artwork window may tell the studio about its camera. */

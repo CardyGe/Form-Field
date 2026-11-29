@@ -38,6 +38,14 @@ export interface Layer {
   modulations: Record<string, Modulation>;
   /** Meridian only: group locks, the two morph captures, the morph position and the optional mark. */
   meridian?: MeridianLayerState;
+  /** Parameters pinned to the macro bar, and the four snapshots of their values. Absent when nothing is pinned. */
+  macros?: LayerMacros;
+}
+export type MacroSlot = 'A' | 'B' | 'C' | 'D';
+export interface LayerMacros {
+  /** Keys of this layer's parameter definitions, at most 16, no duplicates. */
+  pins: string[];
+  snapshots?: Partial<Record<MacroSlot, Record<string, number>>>;
 }
 export interface MeridianLayerState {
   locks: string[];
@@ -183,7 +191,7 @@ export interface MenuBridge {
 export type OutputToStudio = { type: 'blackout-toggle' };
 
 /** Sent from the studio window to the artwork window. */
-export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
+export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
 /** What the artwork window reports: its camera, and person finding when the look uses it. */
 export type LiveReport = SourceState & { people?: PeopleStatus; roomCaptured?: boolean; /** Meridian Live: words and counts, never a picture. */ meridian?: { status: string; bodies: number; limiterOn: boolean; limiterError: string | null; qualityReduced?: boolean } };
 /** Installation mode's saved settings, as the main process validates them. */

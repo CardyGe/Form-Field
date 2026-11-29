@@ -5,6 +5,7 @@ import type { Signals } from '../react/signals';
 import { MAX_SOURCE_LAYERS, validateWireShow, type WireShow } from './show';
 import type { DrawOptions } from './draw';
 import { validateLiveSettings, type LiveSettings } from '../live/settings';
+import { clampMaster, isMasterLevel } from '../shared/master';
 import { applyPerformMessage, initialWallPerform, type WallPerform } from '../perform/wall-perform';
 
 /** What the wall shows: the show, the compositions it has been sent (by revision), and the overlays. */
@@ -13,6 +14,8 @@ export interface WallState {
   projects: Map<string, { revision: number; project: Project }>;
   options: DrawOptions;
   freeze: boolean;
+  /** Master, 0 to 1: the operator's dimmer over the whole wall. Not part of any show. */
+  master: number;
   /** The latest signals, and the fade time the next show change should use (a scene switch), if any. */
   signals: Signals;
   fadeMs: number | null;
@@ -28,6 +31,7 @@ export function initialWall(): WallState {
     projects: new Map(),
     options: { blackout: false, testGrid: false, identifyId: null, crosshair: null, selectedId: null, selectedIndex: null, outlinesOnly: false, invalidIds: [] },
     freeze: false,
+    master: 1,
     signals: {},
     fadeMs: null,
     live: null,
@@ -71,6 +75,7 @@ export function applyMapMessage(state: WallState, value: unknown): WallState {
       return { ...state, projects };
     }
     case 'freeze': return { ...state, freeze: message.on };
+    case 'master': return isMasterLevel(message.level) ? { ...state, master: clampMaster(message.level) } : state;
     case 'blackout': return { ...state, options: { ...state.options, blackout: message.on } };
     case 'flashGuard': return { ...state, options: { ...state.options, flashGuard: message.on } };
     case 'testGrid': return { ...state, options: { ...state.options, testGrid: message.on } };
