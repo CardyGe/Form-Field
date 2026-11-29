@@ -1,4 +1,6 @@
+import type { OrbitalClock } from '../core/orbital';
 import { EmberSmokeAudio, usesEmberSmokeAudio, type SmokeAudioFrame } from '../react/ember-smoke';
+import { TileLightAudio, usesTileLightAudio } from '../react/tile-light';
 import type { Signals } from '../react/signals';
 import {FINISH_PARAMETERS} from '../core/finishing';
 import { InstrumentRenderer } from './InstrumentRenderer';
@@ -6,6 +8,7 @@ import { ProgramGate, ProgramsCompiling, retryWhenLinked, type LinkingProgram } 
 import { isInstrument } from '../core/instruments';
 import * as THREE from 'three';
 import { GraphicRenderer } from './GraphicRenderer';
+import { OrbitalRenderer } from './OrbitalRenderer';
 import { KaleidoscopeRenderer, kaleidoscopeInputMode } from './KaleidoscopeRenderer';
 import { graphicRenderPlan } from './graphic-view';
 import { imageFit, sourceViewMatrix } from './source-view';
@@ -14,7 +17,8 @@ import { evaluateLayer, frameCount, phaseAtFrame } from '../core/timeline';
 import { echoAppliedInSource, echoFade, echoSettings, feedbackActive, feedbackFragment, frameAtPhase, historyFrames, kaleidoscopeInput } from './feedback';
 import { channelSliceCounts, echoWeights, previewSliceScale, slicePhase, sliceWarpScale, slitActive, slitFragment, sliceDelays, sliceSourceRenders } from './slitscan';
 import { TIME_ECHO, TIME_MEDIAN, medianFramePlan, type MedianPlan, timeGatherFragment, timeMedianFragment, timeMode, timeTargetNeeds } from './time-stats';
-import { KALEIDOSCOPE_INPUT, parameterDefinitions } from '../core/project';
+import { KALEIDOSCOPE_INPUT, parameterDefinitions, SURFACE_FOLD } from '../core/project';
+import { FOLDED_FOIL_FORM } from '../core/foil';
 import type { Layer, Project } from '../shared/types';
 import { encodePNG } from './png';
 import { fractalFragment } from './fractal';
@@ -22,6 +26,7 @@ import { oilFieldsFragment, oilPaintFragment, oilLensFragment } from './oil';
 import { oilMotion, OIL_WAKE_SAMPLES } from './oil-motion';
 import { OilPatternBaker } from './oil-pattern';
 import { liquidFragment } from './liquid';
+import { FoldTransition, type FoldTransitionFrame } from './fold-transition';
 import { ScopeRenderer } from './ScopeRenderer';
 import { SmokeCloudRenderer } from './SmokeCloud';
 import { compositesPlainly, plainOverFragment } from './smoke-cloud-composite';
@@ -43,6 +48,7 @@ import { super8ProjectorFragment } from './super8-projector';
 import type { GpuTimer } from './gpu-timer';
 import { super8Clock, super8History, super8Transport, SUPER8_HISTORY } from './super8-motion';
 import { sculptureDeformation, sculptureDetail, createSculptureTorusGeometry } from './sculpture';
+import { foilBackgroundFragment, foilReflection } from './foil';
 import {
   fullscreenVertex, surfaceFragment, imageFragment, compositeFragment,
   finishFragment, displayFragment,
@@ -51,7 +57,9 @@ import {
 
 const TAU = Math.PI * 2;
 const SCULPTURE_SHAPE_DEFAULTS = Object.fromEntries(parameterDefinitions('sculpture')
-  .filter(({ key }) => ['form','lobes','thickness','stretch','curl','foldFrequency','asymmetry','ridgeScale'].includes(key))
+  .filter(({ key }) => ['form','lobes','thickness','stretch','curl','foldFrequency','asymmetry','ridgeScale',
+    'foilBody','foilMotion','foilDirection','foilTravel','foilFlow','foilGather','foilDelay','foilHold','foilWidth',
+    'foilHighlightWidth','foilSparkle','foilOptics','foilDispersion','foilColourTravel','foilGrey'].includes(key))
   .map(({ key, default: value }) => [key,value]));
 const FRACTAL_DEFAULTS = Object.fromEntries(parameterDefinitions('fractal')
   .filter(({ key }) => !['cycles','saturation','hue','colorMode','colorSteps','colorMix'].includes(key)).map(({ key, default: value }) => [key, value]));
@@ -121,7 +129,8 @@ function surfaceUniforms(): Uniforms {
   return {
     ...viewUniforms(),
     uPalette: { value: DEFAULT_PALETTE.map((hex) => new THREE.Color(hex)) },
-    uAspect: { value: 1 }, uPhase: { value: 0 }, uSeed: { value: 0 },
+    uAspect: { value: 1 }, uPhase: { value: 0 }, uLoopPhase: { value: 0 }, uSeed: { value: 0 },
+    uFoldMorphFrom: { value: 0 }, uFoldMorphMix: { value: 1 }, uFoldMorphDirection: { value: 0 },
     uResolution:{value:new THREE.Vector2(1,1)},
     ...Object.fromEntries(Object.entries(SURFACE_DEFAULTS).map(([key,value])=>[`u${key[0].toUpperCase()}${key.slice(1)}`,{value}])),
   };
@@ -158,6 +167,7 @@ function number(layer: Layer, key: string, fallback: number): number {
 const COMPILE_WAIT_MS = 15000;
 
 export class StudioRenderer {
+  private tileLightAudio?: TileLightAudio;
   private emberAudio?: EmberSmokeAudio;
   /** Reused by render() to read the canvas size without allocating. */
   private readonly canvasSize = new THREE.Vector2();
@@ -195,6 +205,7 @@ export class StudioRenderer {
   private readonly super8: THREE.ShaderMaterial;
   private readonly super8Projector: THREE.ShaderMaterial;
   private super8Source: THREE.WebGLRenderTarget | null = null;
+  private orbital: OrbitalRenderer | null = null;
   private graphicSource: THREE.WebGLRenderTarget | null = null;
   private readonly liquid: THREE.ShaderMaterial;
   private readonly liquidLayouts = new Map<string, THREE.DataTexture>();
@@ -203,6 +214,9 @@ export class StudioRenderer {
   private plainOver: THREE.ShaderMaterial | null = null;
   /** For checks: draws every layer through the full compositor. */
   fullCompositorOnly = false;
+  private readonly foldTransitions = new Map<string, FoldTransition>();
+  private readonly foldFrames = new Map<string, FoldTransitionFrame>();
+  private foldProject: string | null = null;
   private previewPlaying = true;
   private meridian: MeridianRenderer | null = null;
   private readonly meridianRuntime: MeridianRuntime = {};
@@ -357,6 +371,13 @@ export class StudioRenderer {
   private readonly sculptureCamera = new THREE.PerspectiveCamera(40, 1, .1, 50);
   private readonly sculptureGeometry = new THREE.SphereGeometry(1, 320, 192);
   private readonly sculptureTorusGeometry = createSculptureTorusGeometry();
+  private foilGeometry: THREE.BoxGeometry | null = null;
+  private readonly foilBackground = material(foilBackgroundFragment, {
+    uStart: { value: new THREE.Color() }, uEnd: { value: new THREE.Color() },
+    uRose: { value: new THREE.Color() }, uAqua: { value: new THREE.Color() },
+    uDirection: { value: new THREE.Vector2() }, uOpacity: { value: 0 },
+    uBody: { value: 0 }, uPhase: { value: 0 }, uColourTravel: { value: 0 },
+  });
   private readonly sculptureMaterial: THREE.MeshPhysicalMaterial;
   private readonly sculptureDepthMaterial: THREE.MeshDepthMaterial;
   private readonly sculpture: THREE.Mesh;
@@ -374,6 +395,9 @@ export class StudioRenderer {
     studioPhase: { value: 0 }, studioFold: { value: .6 }, studioRidges: { value: .5 },
     studioBreath: { value: .25 }, studioSeed: { value: 1 },
     studioOpening: { value: .55 }, studioTwist: { value: .3 },
+    studioFoilBase: { value: new THREE.Color() }, studioFoilMain: { value: new THREE.Color() }, studioFoilSecondary: { value: new THREE.Color() },
+    studioFoilHighlight: { value: new THREE.Color() }, studioFoilWarm: { value: new THREE.Color() }, studioFoilLightPower: { value: 1 },
+    studioFoilLightAngle: { value: 0 }, studioFoilFilm: { value: 0 },
     ...Object.fromEntries(Object.entries(SCULPTURE_SHAPE_DEFAULTS).map(([key,value])=>[`studio${key[0].toUpperCase()}${key.slice(1)}`,{value}])) ,
   };
   private readonly assets = new Map<string, Asset>();
@@ -565,23 +589,36 @@ export class StudioRenderer {
       Object.assign(shader.uniforms, this.sculptureUniforms);
       shader.vertexShader = 'uniform mat3 uViewInverse;\nvarying vec3 studioSource;\n' + sculptureDeformation + '\n' + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>',
-        '#include <beginnormal_vertex>\nobjectNormal = studioNormal(position);');
+        '#include <beginnormal_vertex>\nobjectNormal = studioNormal(position, normal);');
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
         'vec3 transformed = studioDeform(position);\nstudioSource = studioSourceCoordinates(position);');
       shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nvec2 viewOffset=uViewInverse[0].xy+uViewInverse[1].xy+2.*uViewInverse[2].xy-vec2(1.);\ngl_Position.xy=mat2(uViewInverse)*gl_Position.xy+viewOffset*gl_Position.w;');
-      shader.fragmentShader = sculptureDetail + '\n' + shader.fragmentShader;
+      shader.fragmentShader = sculptureDetail + '\n' + foilReflection + '\n' + shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
-        '#include <normal_fragment_maps>\nnormal = studioDetailNormal(-vViewPosition, normal);');
+        `#include <normal_fragment_maps>
+        float foilFootprint=0.;
+        if(studioForm>3.5 && studioFoilBody>.5) {
+          normal=studioInflatedFoilNormal(-vViewPosition,normal,foilFootprint);
+        } else {
+          normal=studioDetailNormal(-vViewPosition,normal);
+        }`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+        if(studioForm>3.5) {
+          if(studioFoilGrey>.5) outgoingLight=vec3(dot(outgoingLight,vec3(.2126,.7152,.0722)));
+          else outgoingLight=outgoingLight*(studioFoilBody>.5 ? .49 : 1.)+
+            studioFoilLight(normal,normalize(vViewPosition),roughnessFactor,foilFootprint);
+        }
+        #include <opaque_fragment>`);
     };
-    this.sculptureMaterial.customProgramCacheKey = () => 'form-field-sculpture-v7-view';
+    this.sculptureMaterial.customProgramCacheKey = () => 'form-field-sculpture-v11-foil';
     this.sculptureDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     this.sculptureDepthMaterial.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.sculptureUniforms);
       shader.vertexShader = sculptureDeformation + '\n' + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = studioDeform(position);');
     };
-    this.sculptureDepthMaterial.customProgramCacheKey = () => 'form-field-sculpture-depth-v6';
+    this.sculptureDepthMaterial.customProgramCacheKey = () => 'form-field-sculpture-depth-v10-foil';
     this.sculpture = new THREE.Mesh(this.sculptureGeometry, this.sculptureMaterial);
     // Shader deformation moves vertices outside the original sphere bounds.
     this.sculpture.frustumCulled = false;
@@ -754,6 +791,9 @@ export class StudioRenderer {
       if (!project.layers.some(layer => layer.kind === 'oil' && layer.visible)) this.releaseOilTargets();
       this.scope?.keepEmberLayers(new Set(project.layers.filter(layer => layer.kind === 'scope' && layer.visible && layer.params.scopeMode === 1).map(layer => layer.id)));
       this.smokeClouds?.keep(new Set(project.layers.filter(layer => layer.kind === 'smokecloud' && layer.visible).map(layer => layer.id)));
+      const orbitalIds = new Set(project.layers.filter(layer => layer.visible && layer.kind === 'orbital').map(layer => layer.id));
+      if (orbitalIds.size) this.orbital?.keep(orbitalIds);
+      else if (this.orbital) { this.orbital.dispose(); this.orbital = null; }
       if (!project.layers.some(layer => layer.kind === 'graphic' && layer.visible)) {
         this.graphicSource?.dispose(); this.graphicSource = null;
       }
@@ -958,7 +998,7 @@ export class StudioRenderer {
     return texture;
   }
 
-  private drawSource(layer: Layer, phase: number, original: Layer = layer, duration = 10, smokeAudio?: SmokeAudioFrame): THREE.Texture {
+  private drawSource(layer: Layer, phase: number, original: Layer = layer, duration = 10, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock): THREE.Texture {
     const aspect = this.width / this.height;
     const surface = this.tiling ? this.tiledSurface ??= tiledSurfaceMaterial() : this.surface;
     const uniforms=layer.kind==='surface'?surface.uniforms:layer.kind==='fractal'?this.fractal.uniforms:
@@ -971,6 +1011,9 @@ export class StudioRenderer {
     const localPhase = phase * cycles;
     if (isInstrument(layer.kind)) {
       this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration);
+    } else if (layer.kind === 'orbital') {
+      this.orbital ??= new OrbitalRenderer();
+      this.orbital.draw(this.renderer, this.source, layer, phase, duration, this.width, this.height, orbitalClock, this.previewPlaying);
     } else if (layer.kind === 'graphic') {
       if (!this.graphicSource) {
         this.graphicSource = target(true);
@@ -981,7 +1024,7 @@ export class StudioRenderer {
       }
       const plan=graphicRenderPlan(layer,phase,this.width,this.height,this.maxTargetSize);
       if (this.graphicSource.width !== plan.width || this.graphicSource.height !== plan.height) this.graphicSource.setSize(plan.width,plan.height);
-      this.graphics.draw(this.renderer,this.graphicSource,layer,phase,plan.width,plan.height,plan.inView);
+      this.graphics.draw(this.renderer,this.graphicSource,layer,phase,plan.width,plan.height,plan.inView,signals);
       return this.graphicSource.texture;
     } else if (layer.kind === 'super8') {
       this.drawSuper8(layer, original, phase, duration);
@@ -1007,10 +1050,17 @@ export class StudioRenderer {
     } else if (layer.kind === 'surface') {
       const u = surface.uniforms;
       (u.uResolution.value as THREE.Vector2).set(this.width,this.height);
-      u.uAspect.value = aspect; u.uPhase.value = localPhase;
+      u.uAspect.value = aspect; u.uPhase.value = localPhase; u.uLoopPhase.value = phase;
       u.uSeed.value = number(layer, 'seed', 0) % 1_000_003;
       for (const [key, fallback] of Object.entries(SURFACE_DEFAULTS)) {
         u[`u${key[0].toUpperCase()}${key.slice(1)}`].value = number(layer, key, fallback);
+      }
+      const morph = this.foldFrames.get(original.id);
+      if (layer.params.style === SURFACE_FOLD) {
+        u.uFoldShape.value = morph?.to ?? u.uFoldShape.value;
+        u.uFoldMorphFrom.value = morph?.from ?? u.uFoldShape.value;
+        u.uFoldMorphMix.value = morph?.mix ?? 1;
+        u.uFoldMorphDirection.value = morph?.angle ?? 0;
       }
       const colors = u.uPalette.value as THREE.Color[];
       for (let i = 0; i < 6; i++) colors[i].set(layer.palette[i] ?? DEFAULT_PALETTE[i]);
@@ -1083,17 +1133,23 @@ export class StudioRenderer {
     } else {
       const u = this.sculptureUniforms;
       for(const [key,value] of Object.entries(SCULPTURE_SHAPE_DEFAULTS))u[`studio${key[0].toUpperCase()}${key.slice(1)}`].value=number(layer,key,value);
-      this.sculpture.geometry=number(layer,'form',0)>=2?this.sculptureTorusGeometry:this.sculptureGeometry;
+      const form = number(layer, 'form', 0);
+      const foil = form === FOLDED_FOIL_FORM;
+      const inflated = foil && u.studioFoilBody.value === 1;
+      const grey = foil && number(layer, 'foilGrey', 0) === 1;
+      this.sculpture.geometry = foil && !inflated
+        ? (this.foilGeometry ??= new THREE.BoxGeometry(2, 2, 2, 176, 152, 1))
+        : !foil && form >= 2 ? this.sculptureTorusGeometry : this.sculptureGeometry;
       u.studioPhase.value = localPhase;
       u.studioFold.value = number(layer, 'fold', .6); u.studioRidges.value = number(layer, 'ridges', .5);
       u.studioOpening.value = number(layer, 'opening', .55); u.studioTwist.value = number(layer, 'twist', .3);
       u.studioBreath.value = number(layer, 'breath', .25); u.studioSeed.value = number(layer, 'seed', 1) % 1_000_003;
-      this.sculptureMaterial.color.set(layer.palette[0] ?? '#f6dfef').lerp(new THREE.Color('#ffffff'), .10).multiplyScalar(.58);
+      this.sculptureMaterial.color.set(grey ? '#b7b7b7' : layer.palette[0] ?? '#f6dfef').lerp(new THREE.Color('#ffffff'), .10).multiplyScalar(.58);
       this.sculptureMaterial.sheenColor.set(layer.palette[2] ?? '#bdb7eb');
-      this.sculptureMaterial.roughness = number(layer, 'roughness', .3);
-      this.sculptureMaterial.metalness = THREE.MathUtils.lerp(Math.max(0,.48-this.sculptureMaterial.roughness*.55),1,number(layer,'metallic',0));
-      this.sculptureMaterial.clearcoat=number(layer,'clearcoat',.82);
-      this.sculptureMaterial.sheen=number(layer,'sheen',.23);
+      this.sculptureMaterial.roughness = grey ? .46 : number(layer, 'roughness', .3);
+      this.sculptureMaterial.metalness = grey ? .05 : THREE.MathUtils.lerp(Math.max(0,.48-this.sculptureMaterial.roughness*.55),1,number(layer,'metallic',0));
+      this.sculptureMaterial.clearcoat=grey ? 0 : number(layer,'clearcoat',.82);
+      this.sculptureMaterial.sheen=foil ? 0 : number(layer,'sheen',.23);
       const film=number(layer,'filmScale',1);
       this.sculptureMaterial.iridescenceThicknessMinimum=110*film;
       this.sculptureMaterial.iridescenceThicknessMaximum=1050*film;
@@ -1105,8 +1161,8 @@ export class StudioRenderer {
       const extent=2.2*Math.max(1,number(layer,'stretch',1))+.4*number(layer,'asymmetry',0);
       const shadowCamera=this.keyLight.shadow.camera;
       if(shadowCamera.right!==extent){Object.assign(shadowCamera,{left:-extent,right:extent,top:extent,bottom:-extent});shadowCamera.updateProjectionMatrix();}
-      this.sculptureMaterial.iridescence = number(layer, 'iridescence', .85);
-      const breath = number(layer, 'breath', .25);
+      this.sculptureMaterial.iridescence = grey ? 0 : number(layer, 'iridescence', .85);
+      const breath = foil ? 0 : number(layer, 'breath', .25);
       // Spin turns the form a whole number of times per loop about a tilted
       // axis, so its silhouette keeps changing and the loop still closes.
       const spin = Math.round(number(layer, 'spin', 0)) * localPhase;
@@ -1122,13 +1178,43 @@ export class StudioRenderer {
       this.sculptureScene.environmentRotation.y = light * .35;
       this.keyLight.position.set(Math.sin(light) * 4.5, 2.8, Math.cos(light) * 4.5);
       this.ensureEnvironment();
+      const background = foil && !grey ? number(layer, 'foilBackground', 0) : 0;
+      if (foil) {
+        u.studioFoilBase.value.set(layer.palette[0]);
+        u.studioFoilMain.value.set(layer.palette[1]);
+        u.studioFoilSecondary.value.set(layer.palette[2]);
+        u.studioFoilHighlight.value.set(layer.palette[3]);
+        u.studioFoilWarm.value.set(layer.palette[5]);
+        u.studioFoilLightAngle.value = light;
+        u.studioFoilLightPower.value = power;
+        u.studioFoilFilm.value = this.sculptureMaterial.iridescence;
+      }
       this.renderer.setRenderTarget(this.source);
-      this.renderer.render(this.sculptureScene, this.sculptureCamera);
+      if (background > 0) {
+        const backdrop = this.foilBackground.uniforms;
+        const angle = number(layer, 'foilBackgroundAngle', .7);
+        backdrop.uStart.value.set(layer.palette[4]);
+        backdrop.uEnd.value.set(layer.palette[5]);
+        backdrop.uRose.value.set(layer.palette[2]);
+        backdrop.uAqua.value.set(layer.palette[1]);
+        backdrop.uDirection.value.set(Math.cos(angle), Math.sin(angle));
+        backdrop.uOpacity.value = background;
+        backdrop.uBody.value = inflated ? 1 : 0;
+        backdrop.uPhase.value = localPhase;
+        backdrop.uColourTravel.value = u.studioFoilColourTravel.value;
+        this.draw(this.foilBackground, this.source);
+        const autoClear = this.renderer.autoClear;
+        this.renderer.autoClear = false;
+        try { this.renderer.render(this.sculptureScene, this.sculptureCamera); }
+        finally { this.renderer.autoClear = autoClear; }
+      } else {
+        this.renderer.render(this.sculptureScene, this.sculptureCamera);
+      }
     }
     return this.source.texture;
   }
 
-  private renderFrame(project: Project, phase: number, width: number, height: number, smokeAudio?: SmokeAudioFrame): void {
+  private renderFrame(project: Project, phase: number, width: number, height: number, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock): void {
     this.assertUsable();
     if (!Number.isFinite(phase)) throw new Error('Frame phase must be finite.');
     if (project.layers.length > 4) throw new Error('This version supports at most four composition layers.');
@@ -1170,9 +1256,11 @@ export class StudioRenderer {
       if (layer.opacity <= 0) continue;
       this.belowInput = hasBelow && layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) === KALEIDOSCOPE_INPUT.below
         ? this.captureBelow(below.texture) : null;
+      const clipClock = finiteEvolving(original) || (original.kind === 'orbital' && original.params.orbitPlayback !== 1 && orbitalClock === undefined);
+      const drawPhase = clipClock ? Math.max(0, Math.min(TAU, phase)) : original.kind === 'super8' ? wrapped : sourcePhase;
       const sourceTexture = feedback ? this.feedbackSource(original, framePhase, total, duration)
         : slitActive(original) ? this.slitSource(original, wrapped, total, duration)
-        : this.drawSource(layer, finiteEvolving(original) ? Math.max(0,Math.min(TAU,phase)) : original.kind === 'super8' ? wrapped : sourcePhase, original, duration, smokeAudio);
+        : this.drawSource(layer, drawPhase, original, duration, smokeAudio, signals, orbitalClock);
       const warped = warpActive(original) ? this.warpSource(original, layer, sourceTexture, below.texture, wrapped, width, height) : sourceTexture;
       const lensed = lensActive(original) ? this.lensSource(original, layer, warped, wrapped, width, height) : warped;
       const finished = tilesActive(original) ? this.tileSource(original, layer, lensed, wrapped, width, height) : lensed;
@@ -1987,8 +2075,32 @@ export class StudioRenderer {
     state.previousValid = true; state.exact = true; state.settle = null;
   }
 
-  /** True while a paused preview is still refining a feedback history. */
+  private beginFoldFrame(project: Project, now: number, signals?: Signals): void {
+    if (this.foldProject !== project.id) {
+      this.foldTransitions.clear();
+      this.foldProject = project.id;
+    }
+    const beat = signals?.['tempo.beat'], phase = signals?.['tempo.phase'];
+    const tempo = beat === undefined || phase === undefined ? null : beat + phase;
+    for (const layer of project.layers) {
+      if (!layer.visible || layer.opacity <= 0 || layer.kind !== 'surface' || layer.params.style !== SURFACE_FOLD) continue;
+      const p = layer.params, shape = p.foldShape ?? 0;
+      let transition = this.foldTransitions.get(layer.id);
+      if (!transition) {
+        transition = new FoldTransition(shape);
+        this.foldTransitions.set(layer.id, transition);
+      }
+      this.foldFrames.set(layer.id, transition.update({
+        shape, duration: p.foldMorphTime ?? .75, hold: p.foldMorphHold ?? 0,
+        angle: p.foldMorphAngle ?? 0, nextBeat: !!p.foldMorphBeat,
+      }, now, tempo));
+    }
+    for (const id of this.foldTransitions.keys()) if (!this.foldFrames.has(id)) this.foldTransitions.delete(id);
+  }
+
+  /** Keep a paused preview drawing while a morph or effect history is settling. */
   needsRefresh(): boolean {
+    for (const transition of this.foldTransitions.values()) if (transition.pending) return true;
     for (const state of this.feedbackStates.values()) if (state.settle) return true;
     return (this.scope?.needsRefresh() ?? false) || (this.smokeClouds?.needsRefresh() ?? false);
   }
@@ -2055,6 +2167,8 @@ export class StudioRenderer {
   meridianReport(): ReturnType<MeridianRenderer['performanceReport']> | null { return this.meridian?.performanceReport() ?? null; }
 
   /** A project was loaded: linked Meridian moves from the last one end here. */
+  resetOrbitalPlayback(): void { this.orbital?.reset(); }
+
   resetMeridianPerformance(): void { this.meridian?.resetPerformance(); }
 
   /**
@@ -2069,25 +2183,31 @@ export class StudioRenderer {
     this.performanceSet = true;
   }
 
-  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean }, playing = true): void {
+  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean }, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
     this.previewPlaying = playing;
+    const audio = sound?.tempoOnly ? undefined : sound;
     // With the tempo source on the detected beat and no sound, the tempo clock is only a default: Meridian stays on its own.
     if (this.performanceSet) this.performanceSet = false;
     else {
-      this.meridianRuntime.signals = sound && (sound.externalTempo || sound.signals['audio.level'] !== undefined) ? sound.signals : undefined;
-      this.meridianRuntime.externalTempo = sound?.externalTempo === true;
+      this.meridianRuntime.signals = audio && (audio.externalTempo || audio.signals['audio.level'] !== undefined) ? audio.signals : undefined;
+      this.meridianRuntime.externalTempo = audio?.externalTempo === true;
       this.meridianRuntime.dt = undefined;
     }
     const w = width ?? Math.max(1, Math.round(this.canvas.clientWidth || this.canvas.width || 960));
     const h = height ?? Math.max(1, Math.round(this.canvas.clientHeight || this.canvas.height || 540));
-    if (sound && project.layers.some(usesEmberSmokeAudio)) this.emberAudio ??= new EmberSmokeAudio();
+    if (audio && project.layers.some(usesEmberSmokeAudio)) this.emberAudio ??= new EmberSmokeAudio();
     else this.emberAudio = undefined;
+    const tileSound = playing && audio && project.layers.some(usesTileLightAudio) ? audio : undefined;
+    if (tileSound) this.tileLightAudio ??= new TileLightAudio();
+    else this.tileLightAudio = undefined;
     this.gate.check();
     const state = this.gate.on ? this.drawState() : null;
     try {
-      const smoke = sound ? this.emberAudio?.advance(sound.signals, sound.now) : undefined;
-      this.renderFrame(project, phase, w, h, smoke);
+      const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
+      this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
+      const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
+      this.renderFrame(project, phase, w, h, smoke, tileSignals, orbitalClock);
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.
       const canvasSize = this.renderer.getSize(this.canvasSize);
@@ -2099,6 +2219,8 @@ export class StudioRenderer {
     } catch (error) {
       if (state && error instanceof ProgramsCompiling) this.abandon(state);
       throw error;
+    } finally {
+      this.foldFrames.clear();
     }
   }
 
@@ -2193,6 +2315,7 @@ export class StudioRenderer {
     this.releaseJpeg();
     for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) program.dispose();
     this.graphics.dispose(); this.instruments.dispose();
+    this.orbital?.dispose(); this.orbital = null;
     for (const mat of [this.super8, this.super8Projector, this.oilFields, this.oilPaint, this.oilLens, this.liquid, this.surface, this.fractal, this.copy, this.image, this.composite, this.finish, this.display, this.downsample, this.feedback, this.slit, this.slitBound, this.slitLag, this.timeGather, this.timeBound, this.timeLight, this.timeMedian, this.sculptureMaterial, this.sculptureDepthMaterial]) mat.dispose();
     this.oilPattern.dispose();
     this.scope?.dispose(); this.scope = null;
@@ -2205,6 +2328,7 @@ export class StudioRenderer {
     for (const texture of this.liquidLayouts.values()) texture.dispose();
     this.liquidLayouts.clear();
     this.sculptureGeometry.dispose(); this.sculptureTorusGeometry.dispose(); this.quadGeometry.dispose(); this.fallback.dispose(); this.printNoise.dispose(); this.filmThickness.dispose();
+    this.foilGeometry?.dispose(); this.foilBackground.dispose();
     this.keyLight.shadow.dispose();
     this.renderer.dispose();
   }
