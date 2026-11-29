@@ -4,7 +4,8 @@
  * look at a time (on hover).
  * The renderer, and its graphics context, is given back when the browser closes.
  */
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { performService } from '../perform/service';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { presetComposition } from '../map/editor';
 import { advancePhase } from '../map/playout';
@@ -39,6 +40,7 @@ export class LookPreviews {
     return project ? this.stillOf(key, project) : Promise.resolve(null);
   }
   static known(id: string): string | undefined { return stills.get(`preset:${id}`); }
+  static held(key: string): string | undefined { return stills.get(key); }
 
   /** A still of any composition, as an image URL, kept under `key`; from memory when it has been made before. */
   stillOf(key: string, project: Project): Promise<string | null> {
@@ -127,4 +129,20 @@ export function useStill(key: string | null, project: Project | undefined, canMa
     void thumbMaker.stillOf(key, project);
   }, [key, project, url, canMake]);
   return url;
+}
+
+/**
+ * One preview renderer for a browser of looks, shared by all its cards: made when the browser shows (its graphics context
+ * only on the first still), given back when it hides, and held back at once while a show runs. Null while a show runs.
+ */
+export function useBrowserPreviews(): LookPreviews | null {
+  const running = useSyncExternalStore(fn => performService().subscribe(fn), () => performService().running);
+  const [previews, setPreviews] = useState<LookPreviews | null>(null);
+  useEffect(() => {
+    if (running) return;
+    const made = new LookPreviews();
+    setPreviews(made);
+    return () => { made.dispose(); setPreviews(null); };
+  }, [running]);
+  return previews;
 }

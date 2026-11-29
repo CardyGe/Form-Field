@@ -204,16 +204,15 @@ export function FinishSections({ layer, definitions, edit, animate, onStart, onE
     const closePicker = () => { setSearch(''); setOpen(null); };
     const cannotAdd = (item: FinishEffect) => !effects.includes(item) && hasPower(item) && blocked(item, Object.keys(item.power));
     return <div ref={root} className="finish-picker" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } }}>
-      <div className="finish-detail-head">
-        <div className="finish-detail-nav"><button type="button" className="finish-back" onClick={closePicker}><Chevron back />All finishes</button></div>
-        <div className="finish-detail-title"><h3>Add effect</h3></div>
+      <div className="finish-detail-head finish-picker-head">
+        <div className="finish-head-row"><button type="button" className="finish-back" aria-label="All finishes" onClick={closePicker}><Chevron back />Effects</button><h3>Add effect</h3></div>
         <input className="finish-search" type="search" aria-label="Search effects" placeholder="Search effects" autoFocus value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && found[0] && !cannotAdd(found[0])) { e.preventDefault(); pick(found[0]); } }} />
+        <div className="finish-groups" role="group" aria-label="Effect groups">{['All', ...groups].map(name => <button type="button" key={name} aria-pressed={effectiveGroup === name} onMouseDown={e => e.preventDefault()} onClick={() => setGroup(name as FinishGroup | 'All')}>{name}</button>)}</div>
       </div>
-      <div className="finish-parts finish-groups" role="group" aria-label="Effect groups">{['All', ...groups].map(name => <button type="button" key={name} aria-pressed={effectiveGroup === name} onMouseDown={e => e.preventDefault()} onClick={() => setGroup(name as FinishGroup | 'All')}>{name}</button>)}</div>
       {FINISH_GROUPS.map(name => { const items = found.filter(item => item.group === name); return items.length > 0 && <section key={name} className="finish-picker-group"><h3>{name}</h3><div>
-        {items.map(item => { const inUse = effects.includes(item); return <button type="button" key={item.id} className={inUse ? 'in-use' : ''} aria-label={(inUse ? 'Open ' : 'Add ') + item.label} title={item.description} disabled={cannotAdd(item)} onClick={() => pick(item)}><img src={FINISH_THUMBS[item.id]} alt="" /><span>{item.label}</span>{inUse && <small>Added</small>}</button>; })}
+        {items.map(item => { const inUse = effects.includes(item); return <button type="button" key={item.id} className={inUse ? 'in-use' : ''} aria-label={(inUse ? 'Open ' : 'Add ') + item.label} title={item.description} disabled={cannotAdd(item)} onClick={() => pick(item)}><img src={FINISH_THUMBS[item.id]} alt="" /><span><b>{item.label}</b><em>{item.description}</em></span>{inUse && <small><i aria-hidden="true" />On</small>}</button>; })}
       </div></section>; })}
-      {found.length === 0 && <p className="muted-text">No effects match that search.</p>}
+      {found.length === 0 && <p className="finish-none">No effects match</p>}
     </div>;
   }
   if (openId) {
@@ -221,19 +220,20 @@ export function FinishSections({ layer, definitions, edit, animate, onStart, onE
     const active = effects.filter(item => item.id !== openId && finishEffectOn(layer, item, definitions));
     return <div ref={root} className="finish-detail" onKeyDown={e => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.type !== 'range')) { e.stopPropagation(); setOpen(null); } }}>
       <div className="finish-detail-head">
-        <div className="finish-detail-nav">
-          <button type="button" className="finish-back" onClick={() => setOpen(null)}><Chevron back />All finishes</button>
+        <div className="finish-head-row">
+          <button type="button" className="finish-back" aria-label="All finishes" onClick={() => setOpen(null)}><Chevron back />Effects</button>
+          <h3>{effect?.label ?? panel!.label}</h3>
           <button type="button" className="finish-step" aria-label={'Previous: ' + labelOf(previous)} title={labelOf(previous)} onClick={() => setOpen(previous)}><Chevron back /></button>
           <button type="button" className="finish-step" aria-label={'Next: ' + labelOf(next)} title={labelOf(next)} onClick={() => setOpen(next)}><Chevron /></button>
-        </div>
-        <div className="finish-detail-title"><h3>{effect?.label ?? panel!.label}</h3>
-          {effect && <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => { keep(effect.id); onStart(); edit(l => resetFinishEffect(l, effect, definitions)); onEnd(); storedAmounts.delete(layer.id + ':' + effect.id); }}>Reset</button>}
-          {effect && <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => remove(effect)}>Remove</button>}
           {effect && hasPower(effect) && powerSwitch(effect)}
         </div>
-        {active.length > 0 && <div className="finish-hop" role="group" aria-label="Effects that are on">{active.map(item => <button type="button" key={item.id} onClick={() => setOpen(item.id)}>{item.label}</button>)}</div>}
+        {effect && <div className="finish-actions">
+          <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => { keep(effect.id); onStart(); edit(l => resetFinishEffect(l, effect, definitions)); onEnd(); storedAmounts.delete(layer.id + ':' + effect.id); }}>Reset</button>
+          <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => remove(effect)}>Remove</button>
+        </div>}
+        {active.length > 0 && <div className="finish-hop-row"><span aria-hidden="true">Also on</span><div className="finish-hop" role="group" aria-label="Effects that are on">{active.map(item => <button type="button" key={item.id} onClick={() => setOpen(item.id)}>{item.label}</button>)}</div></div>}
       </div>
-      {effect && <p className="muted-text finish-copy">{effect.description}</p>}
+      {effect && <p className="muted-text finish-copy" title={effect.description}>{effect.description}</p>}
       <div className="finish-detail-body">{effect ? body(effect.id) : panel!.content}</div>
     </div>;
   }

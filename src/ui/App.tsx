@@ -6,9 +6,9 @@ import { supportsPrint } from '../rendering/print-screen';
 import { PALETTE_LIBRARY } from '../core/palettes';
 import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEIDOSCOPE_SOURCES, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeDrawsMotif, kaleidoscopeHidden, kaleidoscopeRouteHidden } from './kaleidoscope-controls';
 import { INSTRUMENTS, isInstrument, PROJECTION_LOOK_IDS } from '../core/instruments';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent as ReactDragEvent, type RefObject, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent as ReactDragEvent, type RefObject, type ReactNode } from 'react';
 import type { ExportFormat, Supersample, ExportJob, ExportProgress, Layer, LayerKind, Modulation, ParameterDefinition, Project, StudioStatus } from '../shared/types';
-import { KALEIDOSCOPE_INPUT, applyPreset, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, SURFACE_VARIANTS } from '../core/project';
+import { KALEIDOSCOPE_INPUT, applyPreset, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, hashSeed, SURFACE_VARIANTS } from '../core/project';
 import { frameCount, phaseAtFrame, sampleModulation } from '../core/timeline';
 import { isEvolving } from '../core/playback';
 import { SurfaceEditor } from './SurfaceEditor';
@@ -39,6 +39,7 @@ import LivePanel from './LivePanel';
 import { KIND_LABELS } from '../core/library';
 import { currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
 import { performService } from '../perform/service';
+import { LookPreviews, useBrowserPreviews } from './lookPreviews';
 import { addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
 import { carriesLook, LOOK_DRAG, parseLook, useLookDrag } from '../looks/drag';
 import { presetComposition } from '../map/editor';
@@ -72,6 +73,58 @@ const resolutions = ['3840x2160', '4096x2160', '3840x2400', '2160x3840', '2160x2
 const rates = ['24/1', '25/1', '30/1', '50/1', '60/1', '30000/1001', '60000/1001'];
 const actualDuration = (p: Project) => frameCount(p) * p.fps.den / p.fps.num;
 const kindLabels = KIND_LABELS;
+
+/** The Layer presets browser's one preview renderer, held while it is shown and not while a show runs. */
+function PreviewHost({ children }: { children(previews: LookPreviews | null): ReactNode }) { return <>{children(useBrowserPreviews())}</>; }
+
+/** The selected layer with one finish on it, alone on a fresh composition, for a card's picture. */
+function finishProject(layer: Layer, finishId: string): Project | null {
+  try { const p = createProject(); p.layers = [{ ...applyFinish(layer, finishId), visible: true, opacity: 1, blend: 'normal' }]; return validateProject(p); } catch { return null; }
+}
+const finishKey = (layer: Layer, finishId: string) => `finish:${finishId}:${layer.id}:${hashSeed(JSON.stringify([layer.params, layer.palette, layer.image?.name]))}`;
+
+/**
+ * A card of the Layer presets browser: a 16:9 picture made when it scrolls into view (a bundled one where there is one),
+ * a moving preview after resting on it, then the name and caption as children.
+ */
+function LookCard({ previews, stillKey, delay = 0, fixed, applied, help, className = '', disabled, make, play, onClick, children }: {
+  previews: LookPreviews | null; stillKey: string; delay?: number; fixed?: string; applied?: boolean; help?: string; className?: string; disabled?: boolean;
+  make(previews: LookPreviews): Promise<string | null>; play(previews: LookPreviews, target: HTMLCanvasElement): void; onClick(): void; children: ReactNode;
+}) {
+  const [url, setUrl] = useState<string | null>(() => LookPreviews.held(stillKey) ?? null);
+  const [playing, setPlaying] = useState(false);
+  const card = useRef<HTMLButtonElement>(null), canvas = useRef<HTMLCanvasElement>(null), rest = useRef(0), latest = useRef({ make, play });
+  latest.current = { make, play };
+  useEffect(() => {
+    if (!previews || fixed || disabled || !card.current) return;
+    let cancelled = false, wait = 0;
+    const seen = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      seen.disconnect();
+      // A changed key (a finish on an edited layer) settles first, so dragging a slider does not render every card.
+      wait = window.setTimeout(() => { void latest.current.make(previews).then(made => { if (!cancelled && made) setUrl(made); }); }, LookPreviews.held(stillKey) ? 0 : delay);
+    });
+    seen.observe(card.current);
+    return () => { cancelled = true; window.clearTimeout(wait); seen.disconnect(); };
+  }, [previews, stillKey, fixed, disabled, delay]);
+  const running = playing && !!previews;
+  useEffect(() => {
+    if (!running || !previews || !canvas.current) return;
+    latest.current.play(previews, canvas.current);
+    return () => previews.stop();
+  }, [running, previews]);
+  useEffect(() => () => window.clearTimeout(rest.current), []);
+  const restart = () => { window.clearTimeout(rest.current); if (!playing && previews && !disabled) rest.current = window.setTimeout(() => setPlaying(true), 250); };
+  const leave = () => { window.clearTimeout(rest.current); setPlaying(false); };
+  return <button ref={card} type="button" className={`preset-card ${className}`.trim()} disabled={disabled} data-applied={applied || undefined} data-help={help} aria-current={applied || undefined}
+    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onClick={onClick}>
+    <span className="lib-art">
+      {fixed ? <img className="signature-thumbnail" src={fixed} alt="" loading="lazy" /> : url && <img src={url} alt="" draggable={false} />}
+      {running && <canvas ref={canvas} className="playing" width={192} height={108} aria-hidden="true" />}
+    </span>
+    {children}
+  </button>;
+}
 
 function lookCaption(preset: typeof PRESETS[number]): string {
   const style = Math.round(preset.params.style ?? 0), variant = Math.round(preset.params.variant ?? 0);
@@ -684,14 +737,20 @@ export default function App() {
   const libraryHidden = workspace.focusMode && mode === 'studio';
   // Create's two chips of the library panel: instruments added as layers, and presets and finishes for the selected layer.
   const libraryInstruments = <div className="instrument-list">{searchedInstruments.map(info => <button key={info.kind} aria-label={info.label} className="instrument-card" onClick={() => addLayer(info.kind)}><img className="instrument-art" src={info.image} alt="" /><div className="instrument-info"><div><strong>{info.name}</strong><small>{info.caption}</small></div><Icon name="plus" size={14} /></div></button>)}{!searchedInstruments.length && <p className="empty-note">No instruments match “{librarySearch}”.</p>}<button className="import-button" onClick={() => addLayer('image')}><Icon name="image" size={16} /><span>Import image<small>PNG / JPEG</small></span></button></div>;
-  const libraryPresets = <><label className="stacked-label preset-filter">Filter<select aria-label="Preset library filter" value={presetFilter} onChange={e => setPresetFilter(e.target.value)}><option value="selected">Current selection</option><option value="all">All presets</option><option value="projection">Projection motion · {PROJECTION_LOOK_IDS.length} studies</option><option value="flat">Flat colour &amp; outlines · {FLAT_LOOK_IDS.length} looks</option><option value="finish">Finishes for any layer · {FINISH_LOOKS.length - 1} looks</option><optgroup label="Surfaces"><option value="surface">All surfaces</option>{patterns.surface!.map((label, index) => <option key={index} value={`surface-${index}`}>{label}</option>)}</optgroup><optgroup label="Sculptures"><option value="sculpture">All sculptures</option>{sculptureForms.map((label, index) => <option key={index} value={`sculpture-${index}`}>{label}</option>)}</optgroup><optgroup label="Fractals"><option value="fractal">All fractals</option><option value="fractal-0">Folded lace</option><option value="fractal-1">Julia blooms</option><option value="fractal-2">Mandelbox worlds</option><option value="fractal-3">Portals</option><option value="fractal-projection">Fractals for projection</option></optgroup><optgroup label="Graphic Patterns"><option value="graphic">All graphic patterns</option>{GRAPHIC_FAMILIES.map((label, index) => <option key={index} value={`graphic-${index}`}>{label}</option>)}</optgroup><optgroup label="Light, material & space">{INSTRUMENTS.map(i=><option key={i.kind} value={i.kind}>{i.name}</option>)}</optgroup><option value="orbital">Orbital Chroma</option><option value="oil">Oil Slides</option><option value="liquid">Liquid Light</option><option value="scope">Oscilloscope</option><option value="super8">Super 8 Paint</option></select></label><div className="preset-list">{presetFilter === 'finish' ? searchedFinishes.map(finish => <button key={finish.id} className="preset-card finish-card" disabled={!selected || !finishSupported(selected, finish.id)} onClick={() => { if (selected && finishSupported(selected, finish.id)) editLayer(l => applyFinish(l, finish.id)); }}><strong>{finish.name}</strong><span>{finish.description}</span></button>) : searchedPresets.map(preset => <button key={preset.id} className="preset-card" onClick={() => {
+  const presetCount = presetFilter === 'finish' ? searchedFinishes.length : searchedPresets.length;
+  // The All views read as one list under a heading per kind; every other filter is a single list.
+  const presetGroups = effectivePresetFilter === 'all' ? [...searchedPresets.reduce((map, p) => map.set(kindLabels[p.kind], [...map.get(kindLabels[p.kind]) ?? [], p]), new Map<string, typeof searchedPresets>())].map(([label, items]) => ({ label, items })) : [{ label: '', items: searchedPresets }];
+  const libraryPresets = <PreviewHost>{previews => <><div className="preset-filter"><select aria-label="Preset library filter" value={presetFilter} onChange={e => { setPresetFilter(e.target.value); e.currentTarget.closest('.lib-grid')?.scrollTo(0, 0); }}><option value="selected">Current selection</option><option value="all">All presets</option><option value="projection">Projection motion · {PROJECTION_LOOK_IDS.length} studies</option><option value="flat">Flat colour &amp; outlines · {FLAT_LOOK_IDS.length} looks</option><option value="finish">Finishes for any layer · {FINISH_LOOKS.length - 1} looks</option><optgroup label="Surfaces"><option value="surface">All surfaces</option>{patterns.surface!.map((label, index) => <option key={index} value={`surface-${index}`}>{label}</option>)}</optgroup><optgroup label="Sculptures"><option value="sculpture">All sculptures</option>{sculptureForms.map((label, index) => <option key={index} value={`sculpture-${index}`}>{label}</option>)}</optgroup><optgroup label="Fractals"><option value="fractal">All fractals</option><option value="fractal-0">Folded lace</option><option value="fractal-1">Julia blooms</option><option value="fractal-2">Mandelbox worlds</option><option value="fractal-3">Portals</option><option value="fractal-projection">Fractals for projection</option></optgroup><optgroup label="Graphic Patterns"><option value="graphic">All graphic patterns</option>{GRAPHIC_FAMILIES.map((label, index) => <option key={index} value={`graphic-${index}`}>{label}</option>)}</optgroup><optgroup label="Light, material & space">{INSTRUMENTS.map(i=><option key={i.kind} value={i.kind}>{i.name}</option>)}</optgroup><option value="orbital">Orbital Chroma</option><option value="oil">Oil Slides</option><option value="liquid">Liquid Light</option><option value="scope">Oscilloscope</option><option value="super8">Super 8 Paint</option></select><span className="preset-count">{presetCount}</span></div><div className="preset-list">{presetFilter === 'finish' ? searchedFinishes.map(finish => { const ok = !!selected && finishSupported(selected, finish.id); return <LookCard key={finish.id} className="finish-card" help={`${finish.name} · ${finish.description}`} previews={previews} disabled={!ok} stillKey={selected ? finishKey(selected, finish.id) : finish.id} delay={400}
+        make={p => selected && ok ? p.stillOf(finishKey(selected, finish.id), finishProject(selected, finish.id)!) : Promise.resolve(null)} play={(p, c) => selected && ok && p.playProject(finishKey(selected, finish.id), finishProject(selected, finish.id)!, c)}
+        onClick={() => { if (selected && ok) editLayer(l => applyFinish(l, finish.id)); }}><strong>{finish.name}</strong><span>{finish.description}</span></LookCard>; }) : presetGroups.map(group => <Fragment key={group.label}>{group.label && <h3 className="preset-group">{group.label}<span>{group.items.length}</span></h3>}{group.items.map(preset => <LookCard key={preset.id} previews={previews} stillKey={`preset:${preset.id}`} applied={!!selected && selected.kind === preset.kind && selected.name === preset.name}
+        fixed={PROJECTION_LOOK_IDS.includes(preset.id) ? projectionThumbnails[`./assets/projection/${preset.id}.png`] : undefined} make={p => p.still(preset.id)} play={(p, c) => p.play(preset.id, c)} onClick={() => {
         if(preset.params.inkMode===2&&project.duration>60){notify('Shorten the clip to 60 seconds before selecting evolving chemistry.');return;}
         // Flat looks are authored as exact palette colour; soft highlight roll-off would dull them.
         if ((preset.params.toonMix ?? 0) > 0 && project.highlights !== 'exact') { edit(p => ({ ...p, highlights: 'exact' })); notify('Exact colour turned on for flat palette colour. Change it under Finish → Output.'); }
         if (selected && selected.kind === preset.kind) editLayer(l => applyPreset(l, preset.id));
         else if (project.layers.length < 4) { const layer = applyPreset(createLayer(preset.kind), preset.id); edit(p => ({ ...p, layers: [...p.layers, layer] })); setSelectedId(layer.id); }
         else notify('Select a matching instrument or remove a layer first.');
-      }}>{PROJECTION_LOOK_IDS.includes(preset.id) && <img className="signature-thumbnail" src={projectionThumbnails[`./assets/projection/${preset.id}.png`]} alt="" loading="lazy" />}<div className="preset-swatches">{preset.palette.map((c, i) => <i key={i} style={{ background: c }} />)}</div><strong>{preset.name}</strong><span>{lookCaption(preset)}</span></button>)}</div>{presetFilter === 'finish' && (!selected || !finishSupported(selected)) && <p className="library-empty">Finishes apply to the selected layer. Graphic Patterns and evolving Ink cannot take them.</p>}{(presetFilter === 'finish' ? !searchedFinishes.length : !searchedPresets.length) && <p className="library-empty">No looks match this search and filter.</p>}</>;
+      }}><strong>{preset.name}</strong><span>{lookCaption(preset)}</span></LookCard>)}</Fragment>)}</div>{presetFilter === 'finish' && (!selected || !finishSupported(selected)) && <p className="library-empty">Finishes apply to the selected layer. Graphic Patterns and evolving Ink cannot take them.</p>}{(presetFilter === 'finish' ? !searchedFinishes.length : !searchedPresets.length) && <p className="library-empty">No looks match.</p>}</>}</PreviewHost>;
   const studioDoc = <><EditableName label="Project name" value={project.name} maxLength={80} onCommit={name => edit(p => ({ ...p, name }))} /><span className="tb-doc-line">{fileName && <span className="project-file" title={filePath}>{fileName}</span>}<span role="status" className={saved === 'Save project to keep changes' ? 'save-failed' : ''} title={saved === 'Saved' && savedAt ? `Saved${fileName ? ` to ${fileName}` : ''} at ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : undefined}>{saved}</span></span></>;
   return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews menuContext={`${mode} ${exporting} ${exportOpen}`} /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`} style={{ ['--lib-w' as string]: `${libraryHidden ? 0 : workspace.libraryShown ? workspace.libraryWidth : 28}px` }}>
     <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />

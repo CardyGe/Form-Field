@@ -141,14 +141,88 @@
   .right-panel .fractal-options .stacked-label, .right-panel .oil-options .stacked-label { margin-bottom: 8px; }
   .right-panel .graphic-options > p, .right-panel .fractal-options > p, .right-panel .oil-options > p, .right-panel .super8-options > p { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
 
-  /* Finish: its headers read like the other tabs' */
+  /* ---- Finish: list, Add effect browser, effect detail ---- */
   .right-panel .finish-mix { padding-bottom: 8px; }
   .right-panel .finish-mix h3 { display: flex; }
   .right-panel .finish-effects-head { min-height: 32px; margin: 0; padding: 0; border-top: 1px solid var(--ff-line); }
   .right-panel .finish-effects-head h3, .right-panel .finish-group h3 { margin: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-  .right-panel .finish-effects-head small { color: var(--ff-faint); font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+  .right-panel .finish-effects-head small { margin-left: 6px; color: var(--ff-faint); font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
   .right-panel .finish-group { margin-top: 0; padding-top: 0; }
   .right-panel .finish-group h3 { display: flex; align-items: center; min-height: 32px; margin: 0; }
-  .right-panel .finish-add { min-height: 24px; }
-  .right-panel .finish-empty { margin: 0 0 8px; color: var(--ff-faint); }
+  /* Add effect is a quiet text action; the accent stays for what is chosen. */
+  .right-panel .finish-add { gap: 4px; min-height: 0; height: var(--ctl-h); padding: 0 6px 0 4px; border-color: transparent; background: none; color: var(--ff-muted); font-size: 11px; }
+  .right-panel .finish-add span { color: var(--ff-muted); font-size: 14px; }
+  .right-panel .finish-add:hover { border-color: var(--ff-edge); background: var(--ff-hover); color: var(--ff-text); }
+  .right-panel .finish-add:hover span { color: var(--ff-accent); }
+  .right-panel .finish-add:active { background: var(--ff-line2); }
+  .right-panel .finish-empty { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
+
+  /* list rows: dot, name, value (right, faint, tabular), chevron, switch; 28 px */
+  .right-panel .finish-row { grid-template-columns: minmax(0, 1fr) 34px; min-height: 28px; }
+  .right-panel .finish-row:hover { background: var(--ff-hover); }
+  .right-panel .finish-row-open { grid-template-columns: 6px minmax(0, auto) minmax(0, 1fr) 12px; gap: 8px; min-height: 28px; padding: 0 2px 0 6px; border-radius: 4px; color: var(--ff-text); font-size: 12px; }
+  .right-panel .finish-row-open small { color: var(--ff-faint); }
+  .right-panel .finish-row-open svg { width: 12px; height: 12px; color: var(--ff-faint); }
+  .right-panel .finish-row-open:hover svg { color: var(--ff-muted); }
+  .right-panel .finish-row:not(.on) .finish-row-open { color: var(--ff-muted); }
+  .right-panel .finish-row-open:focus-visible { outline-offset: -2px; }
+
+  /* sticky header shared by the browser and the detail: back, name, then the rest */
+  .right-panel .finish-detail-head { position: sticky; top: -12px; z-index: 3; display: grid; gap: 6px; margin: -12px -12px 8px; padding: 8px 12px; border-bottom: 1px solid var(--ff-line); background: var(--ff-panel); }
+  .right-panel .finish-head-row { display: flex; align-items: center; gap: 2px; min-width: 0; height: 28px; }
+  .right-panel .finish-head-row h3 { flex: 1; min-width: 0; margin: 0 4px 0 6px; overflow: hidden; color: var(--ff-text); font-size: 15px; font-weight: 600; line-height: 28px; white-space: nowrap; text-overflow: ellipsis; }
+  .right-panel .finish-back, .right-panel .finish-step { display: inline-flex; flex: none; align-items: center; justify-content: center; height: var(--ctl-h); min-height: 0; border-radius: 4px; color: var(--ff-muted); font-size: 11px; }
+  .right-panel .finish-back { gap: 2px; padding: 0 6px 0 2px; }
+  .right-panel .finish-step { width: var(--ctl-h); padding: 0; }
+  .right-panel .finish-back:hover, .right-panel .finish-step:hover { background: var(--ff-hover); color: var(--ff-text); }
+  .right-panel .finish-back:active, .right-panel .finish-step:active { background: var(--ff-line2); }
+  .right-panel .finish-head-row .finish-switch { flex: none; margin: 0 0 0 6px; }
+  .right-panel .finish-actions { display: flex; gap: 2px; margin: -2px 0 0 -6px; }
+  .right-panel .finish-reset { height: 20px; min-height: 0; padding: 0 6px; border-radius: 3px; color: var(--ff-muted); font-size: 11px; }
+  .right-panel .finish-reset:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
+  .right-panel .finish-reset:active:not(:disabled) { background: var(--ff-line2); }
+  .right-panel .finish-hop-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .right-panel .finish-hop-row > span { flex: none; color: var(--ff-faint); font-size: 11px; }
+  .right-panel .finish-hop { display: flex; gap: 0; margin: 0; overflow-x: auto; border: 1px solid var(--ff-edge); border-radius: 4px; scrollbar-width: none; }
+  .right-panel .finish-hop button { flex: none; height: 20px; padding: 0 8px; border: 0; border-radius: 0; color: var(--ff-muted); font-size: 11px; }
+  .right-panel .finish-hop button + button { border-left: 1px solid var(--ff-edge); }
+  .right-panel .finish-hop button:hover { background: var(--ff-hover); color: var(--ff-text); }
+  .right-panel .finish-hop button:focus-visible { outline-offset: -2px; }
+  .right-panel .finish-copy { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 0 0 12px; overflow: hidden; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
+
+  /* detail parameters: a label column that wraps to two lines instead of cutting the word */
+  .right-panel .finish-detail-body .parameter { grid-template-columns: 100px minmax(0, 1fr) 78px; gap: 6px; min-height: 28px; margin: 0 0 6px; }
+  .right-panel .finish-detail-body .parameter.precise-parameter { grid-template-columns: 100px minmax(0, 1fr) 78px; }
+  .right-panel .finish-detail-body .parameter-label > label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; align-self: center; overflow: hidden; line-height: 1.2; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+  .right-panel .finish-detail-body .parameter-label > div, .right-panel .finish-detail-body .precise-parameter .parameter-label > div { grid-template-columns: 40px 16px 20px; }
+  .right-panel .finish-detail-body .parameter-label input, .right-panel .finish-detail-body .precise-parameter .parameter-label input { width: 40px; }
+  .right-panel .finish-detail-body .stacked-label { grid-template-columns: 100px minmax(0, 1fr); gap: 6px; margin: 0 0 6px; line-height: 1.2; }
+
+  /* Add effect: search and group chips under the sticky title, then one row per effect */
+  .right-panel .finish-picker-head { gap: 8px; }
+  .right-panel .finish-search { width: 100%; margin: 0; }
+  .right-panel .finish-search:focus-visible { outline: none; border-color: var(--ff-accent); box-shadow: inset 0 0 0 1px var(--ff-accent); }
+  /* one row of plain words (the Library's chips look the same); a narrower panel scrolls it instead of cutting a word */
+  .right-panel .finish-groups { display: flex; gap: 0; margin: 0 -4px; overflow-x: auto; scrollbar-width: none; }
+  .right-panel .finish-groups::-webkit-scrollbar { display: none; }
+  .right-panel .finish-groups button { flex: none; height: 22px; min-height: 0; padding: 0 4px; overflow: visible; border: 0; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; text-overflow: clip; }
+  .right-panel .finish-groups button:hover { background: var(--ff-hover); color: var(--ff-text); }
+  .right-panel .finish-groups button:focus-visible { outline-offset: -2px; }
+  .right-panel .finish-groups button[aria-pressed="true"], .right-panel .finish-groups button[aria-pressed="true"]:hover { background: var(--ctl-on-bg); color: var(--ff-accent); }
+  .right-panel .finish-picker-group { margin: 0 0 12px; }
+  .right-panel .finish-picker-group h3 { display: flex; align-items: center; height: 24px; margin: 0; color: var(--ff-faint); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .right-panel .finish-picker-group > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .right-panel .finish-picker-group button { position: static; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 6px 4px 4px; overflow: visible; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-text); text-align: left; }
+  .right-panel .finish-picker-group button:hover:not(:disabled) { border-color: transparent; background: var(--ff-hover); }
+  .right-panel .finish-picker-group button:active:not(:disabled) { background: var(--ff-line2); }
+  .right-panel .finish-picker-group button:focus-visible { outline-offset: -2px; }
+  .right-panel .finish-picker-group button.in-use { border-color: transparent; }
+  .right-panel .finish-picker-group img { width: 56px; height: 32px; aspect-ratio: auto; border-radius: 3px; background: var(--ff-bg); }
+  .right-panel .finish-picker-group span { display: grid; min-width: 0; padding: 0; gap: 2px; overflow: hidden; font-size: 12px; }
+  .right-panel .finish-picker-group b { overflow: hidden; font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .right-panel .finish-picker-group em { overflow: hidden; color: var(--ff-faint); font-size: 11px; font-style: normal; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .right-panel .finish-picker-group small { position: static; display: inline-flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 400; }
+  .right-panel .finish-picker-group small i { width: 6px; height: 6px; border-radius: 50%; background: var(--ff-accent); }
+  .right-panel .finish-none { margin: 8px 0; color: var(--ff-faint); font-size: 11px; }
+  @media (prefers-reduced-motion: reduce) { .right-panel .finish-picker-group button, .right-panel .finish-add { transition: none; } }
 }
