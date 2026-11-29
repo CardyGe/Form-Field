@@ -6,11 +6,13 @@
 import { acceptMapMessage, wallInputs, type MapMessage } from '../map/messages';
 import { LIVE_SOURCE_ID, type ShowDocument } from '../map/show';
 import type { LiveSettings } from '../live/settings';
-import { reactivity, type AudioStatus, type MidiStatus } from '../react/engine';
+import { reactivity, studioMidi, type AudioStatus } from '../react/engine';
+import type { MidiInput } from '../react/midi';
 import type { Signals } from '../react/signals';
 import type { TempoClock } from '../react/tempo';
 import { applyControl, holdForReconnect, initialControls, knobOffset, speedFactor, type ControlEvent, type ControlValues, type PerformAction } from './controls';
 import { armList, bankBack, bankNext, initialLauncher, landed, launchNow, queueCell, queueScene, queueZone, retime, returnZone, stopZone, type Launch, type LauncherState } from './launcher';
+import { PerformMidimix } from './midimix';
 import { linkedZones, zoneShapes, type ZonePicture } from './resolve';
 import { bandSignal, breathValue, BURST_TIMES, reactionSpeed, stepReaction, unit, zoneBrightness, type ReactionState } from './reaction';
 import { dueFollow } from './sequence';
@@ -22,6 +24,7 @@ export interface PerformView {
   running: boolean; clock: ClockSnapshot; launcher: LauncherState; controls: ControlValues; shift: boolean; audio: AudioStatus; midi: 'none' | 'connected' | 'lost';
   /** In a show whose saved source is MIDI clock: whether it leads, is silent, or Tap took over. Null otherwise. */
   midiClock: 'leading' | 'silent' | 'operator' | null;
+  bursts: boolean[];
   /** The sources the wall says are ready. */
   armed: string[];
   /** Asked for and not ready yet (the amber dot). */
@@ -35,13 +38,12 @@ export interface PerformView {
 export interface WallLink { send(m: MapMessage): void; isOpen(): boolean; sendWholeShow(): void }
 export interface ClockLink {
   snapshot(nowMs: number): ClockSnapshot; begin(): void; end(): void; tap(): void; follow(): void; setBarStart(): void; subscribe(fn: (signals: Signals) => void): () => void;
-  /** The sound input's and the controller's status, when the clock has them. */
+  /** The sound input's status, when the clock has it. */
   audio?(): AudioStatus;
-  midi?(): MidiStatus;
   /** During a show whose saved source is MIDI clock: whether it leads, is silent, or Tap or Follow took over. */
   midiClock?(): 'leading' | 'silent' | 'operator' | null;
 }
-interface Deps { wall: WallLink; clock: ClockLink; show: () => ShowDocument; now: () => number; id: () => string; random: () => number; live?: () => LiveSettings | null }
+interface Deps { wall: WallLink; clock: ClockLink; show: () => ShowDocument; now: () => number; id: () => string; random: () => number; live?: () => LiveSettings | null; midi?: () => MidiInput }
 
 const MAX_ARMED = 8;
 const VALUES_EVERY_MS = 1000 / 30;
@@ -76,8 +78,11 @@ export class PerformService {
   private launcher = initialLauncher();
   private controls = initialControls();
   private shift = false;
+  private hardwareShift = false;
   private audio: AudioStatus = { state: 'off' };
   private midi: PerformView['midi'] = 'none';
+  private midimix: PerformMidimix | null = null;
+  private midiWatchers = 0;
   private wallArmed: string[] = [];
   private requested: string[] = [];
   /** When each requested source was first asked for. */
@@ -97,6 +102,7 @@ export class PerformService {
   /** The bar offset each source on the wall plays with, kept so a reopened wall gets them back. */
   private phases = new Map<string, number>();
   private bursts = Array.from({ length: ZONE_COUNT }, () => false);
+  private hardwareBursts = Array.from({ length: ZONE_COUNT }, () => false);
   private reaction = calm();
   private signals: Signals = {};
   private lastFrame: number | null = null;
@@ -111,11 +117,36 @@ export class PerformService {
   /** Cheap, for guards that run every frame. */
   get running(): boolean { return this.isRunning; }
 
+  /** Detect the controller on the Perform screen and keep it open for the duration of a show. */
+  watchMidimix(): () => void {
+    this.midiWatchers++;
+    this.updateMidimix();
+    return () => { this.midiWatchers--; this.updateMidimix(); };
+  }
+
+  private updateMidimix(): void {
+    if (!this.isRunning && !this.midiWatchers) {
+      this.midimix?.close();
+      this.midimix = null;
+      this.midi = 'none';
+      return;
+    }
+    if (!this.midimix && this.deps.midi) {
+      this.midimix = new PerformMidimix(this.deps.midi(), connected => {
+        if (!connected && this.isRunning) { this.controllerLost(); return; }
+        this.midi = connected ? 'connected' : 'none';
+        this.publish(true);
+      }, events => this.applyControls(events, true));
+    }
+    this.midimix?.setPlaying(this.isRunning);
+  }
+
   startShow(): void {
     if (this.isRunning) return;
     this.reset();
     this.isRunning = true;
     this.deps.clock.begin();
+    this.updateMidimix();
     this.sendStart();
     this.pushValues(this.deps.now(), true);
     this.sendArm();
@@ -130,16 +161,28 @@ export class PerformService {
     this.send({ type: 'performEnd' });
     this.deps.clock.end();
     this.isRunning = false;
+    this.updateMidimix();
     this.reset();
     this.publish(true);
   }
 
   control(e: ControlEvent): void {
+    this.applyControls([e], false);
+  }
+
+  private applyControls(events: readonly ControlEvent[], hardware: boolean): void {
     if (!this.isRunning) return;
-    const { values, actions, shift } = applyControl(this.controls, e, this.shift);
-    this.controls = values;
-    this.shift = shift;
-    for (const a of actions) this.action(a);
+    for (const e of events) {
+      const { values, actions, shift } = applyControl(this.controls, e, this.shift || this.hardwareShift);
+      this.controls = values;
+      if (e.kind === 'solo') {
+        if (hardware) this.hardwareShift = shift; else this.shift = shift;
+      }
+      for (const a of actions) {
+        if (a.type === 'burst' && hardware) this.hardwareBursts[a.zone] = a.on;
+        else this.action(a);
+      }
+    }
     this.pushValues(this.deps.now());
     this.publish(true);
   }
@@ -265,7 +308,7 @@ export class PerformService {
   tick(): void {
     if (!this.isRunning) return;
     const now = this.deps.now();
-    this.readStatus();
+    this.audio = this.deps.clock.audio?.() ?? this.audio;
     this.stepEnvelopes(now);
     this.prune();
     for (const [id, late] of this.replaced) if (now > late.until) this.replaced.delete(id);
@@ -279,14 +322,28 @@ export class PerformService {
     this.syncWall();
     this.sendSignals();
     this.pushValues(now);
+    this.updateMidimixLights(now);
     this.publish(false);
+  }
+
+  private updateMidimixLights(now: number): void {
+    if (!this.midimix?.connected) return;
+    const beat = beatAt(this.deps.clock.snapshot(now), now);
+    const onBeat = beat - Math.floor(beat) < .3;
+    const queued = new Set(this.launcher.queue.flatMap(launch => launch.changes.map(change => change.zone)));
+    this.midimix.setLights(
+      this.launcher.playing.map((clip, zone) => queued.has(zone) ? onBeat : clip !== null),
+      this.bursts.map((on, zone) => on || this.hardwareBursts[zone] || (zone === 0 && onBeat)),
+    );
   }
 
   /** The controller went away: the picture keeps running, and each control has to earn its way back. */
   controllerLost(): void {
     if (!this.isRunning) return;
     this.shift = false;
-    for (let zone = 0; zone < ZONE_COUNT; zone++) this.action({ type: 'burst', zone, on: false });
+    this.hardwareShift = false;
+    this.bursts.fill(false);
+    this.hardwareBursts.fill(false);
     this.controls = holdForReconnect(this.controls);
     this.midi = 'lost';
     this.publish(true);
@@ -312,7 +369,7 @@ export class PerformService {
       if (midiClock === 'operator') notices.push('MIDI clock running. Press Follow to go back to it.');
       if (!this.deps.wall.isOpen()) notices.push('The projector window is closed. The show carries on and resumes when it opens.');
     }
-    return { running: this.isRunning, clock, launcher: this.launcher, controls: this.controls, shift: this.shift, audio: this.audio, midi: this.midi, midiClock, armed: this.wallArmed, waiting, stuck, notices, prepareMs: Object.fromEntries(this.prepared) };
+    return { running: this.isRunning, clock, launcher: this.launcher, controls: this.controls, shift: this.shift || this.hardwareShift, bursts: this.bursts.map((on, zone) => on || this.hardwareBursts[zone]), audio: this.audio, midi: this.midi, midiClock, armed: this.wallArmed, waiting, stuck, notices, prepareMs: Object.fromEntries(this.prepared) };
   }
 
   // ---- The wall ----
@@ -518,16 +575,6 @@ export class PerformService {
   }
 
   // ---- Values ----
-  private readStatus(): void {
-    const audio = this.deps.clock.audio?.(), midi = this.deps.clock.midi?.();
-    if (audio) this.audio = audio;
-    // Until the MIDImix itself is recognised (Task 16) no device here gives the controls their input, so a device coming
-    // or going never holds them: controllerLost() is for the device that actually sends the controls.
-    if (!midi) return;
-    if (midi.state === 'on' && midi.devices.length > 0) this.midi = 'connected';
-    else if (this.midi !== 'lost') this.midi = 'none';
-  }
-
   private clipOf(zone: number): Clip | undefined {
     const id = this.launcher.playing[zone];
     return id === null ? undefined : this.deps.show().performance.clips.find(c => c.id === id);
@@ -540,13 +587,14 @@ export class PerformService {
     // A lost input counts as silence, so the reaction eases out whatever the last signals were.
     const live = !['lost', 'missing', 'failed', 'refused'].includes(this.audio.state), pulse = live ? unit(this.signals['beat.pulse']) : 0;
     for (let i = 0; i < ZONE_COUNT; i++) {
+      const burst = this.bursts[i] || this.hardwareBursts[i];
       if (i === CEILING) {
         // The ceiling's Knob 3 is breath, so it never answers the sound, and its bloom ignores the kick. Both go through the flash guard.
-        this.reaction[i] = stepReaction(this.reaction[i], 0, 0, this.bursts[i], 0, dt / 1000, BURST_TIMES.ceiling, breathValue(this.controls.knobs[i][2], now / 1000));
+        this.reaction[i] = stepReaction(this.reaction[i], 0, 0, burst, 0, dt / 1000, BURST_TIMES.ceiling, breathValue(this.controls.knobs[i][2], now / 1000));
         continue;
       }
       const band = live ? bandSignal(this.signals, this.clipOf(i)?.audioBand ?? 'level') : 0;
-      this.reaction[i] = stepReaction(this.reaction[i], band, this.controls.knobs[i][2], this.bursts[i], pulse, dt / 1000, BURST_TIMES.room);
+      this.reaction[i] = stepReaction(this.reaction[i], band, this.controls.knobs[i][2], burst, pulse, dt / 1000, BURST_TIMES.room);
     }
   }
 
@@ -597,7 +645,8 @@ export class PerformService {
     this.launcher = initialLauncher();
     this.controls = initialControls();
     this.shift = false;
-    this.midi = 'none';
+    this.hardwareShift = false;
+    this.midi = this.midimix?.connected ? 'connected' : 'none';
     this.wallArmed = [];
     this.requested = [];
     this.requestedAt.clear();
@@ -608,6 +657,7 @@ export class PerformService {
     for (const sent of this.sentClips) sent.clear();
     this.phases.clear();
     this.bursts.fill(false);
+    this.hardwareBursts.fill(false);
     this.reaction = calm();
     this.signals = {};
     this.lastFrame = null;
@@ -623,7 +673,7 @@ export function linkPerformToMap(link: PerformMapLink): void { mapLink = link; }
 
 let service: PerformService | null = null;
 let launchIds = 0;
-/** The one service for this window. Nothing listens to sound or MIDI until a show starts. */
+/** The one service for this window. It can detect a MIDImix while Perform is open. */
 export function performService(): PerformService {
   if (service) return service;
   const origin = () => performance.timeOrigin;
@@ -642,9 +692,9 @@ export function performService(): PerformService {
       setBarStart: () => reactivity().setBarStart(),
       subscribe: fn => reactivity().subscribe(fn),
       audio: () => reactivity().audio.status,
-      midi: () => reactivity().midi.status,
       midiClock: () => reactivity().showMidiClock(),
     },
+    midi: studioMidi,
     show: () => mapLink?.show() ?? (() => { throw new Error('Perform needs the Map session'); })(),
     live: () => mapLink?.live() ?? null,
     now: () => origin() + performance.now(),

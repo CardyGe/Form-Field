@@ -58,7 +58,9 @@ export function usePerform() {
     setView(service.view());
     const test = window.__studioTest ?? {};
     window.__studioTest = { ...test, perform: () => service.view(), performControl: (e: ControlEvent) => service.control(e) };
-    return service.subscribe(setView);
+    const unsubscribe = service.subscribe(setView);
+    const unwatch = service.watchMidimix();
+    return () => { unsubscribe(); unwatch(); };
   }, [service]);
 
   const press = useCallback((e: ControlEvent) => {

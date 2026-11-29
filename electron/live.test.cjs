@@ -19,6 +19,9 @@ test('the studio window alone may listen to sound (its audio only) and to MIDI w
   assert.equal(live.allowPermission('media', { mediaTypes: ['video', 'audio'] }, true, true), false);
   assert.equal(live.allowPermission('midi', {}, true, true), true);
   assert.equal(live.allowPermission('midiSysex', {}, true, true), false);
+  assert.equal(live.allowPermission('midiSysex', { isMainFrame: true }, true, true), true);
+  assert.equal(live.allowPermission('midiSysex', { isMainFrame: false }, true, true), false);
+  assert.equal(live.allowPermission('midiSysex', { isMainFrame: true }, true, false), false);
   assert.equal(live.allowPermission('midi', {}, true, false), false);
   assert.equal(live.allowPermission('midi', {}, false, true), false);
   assert.equal(live.allowPermissionCheck('media', { mediaType: 'audio' }, true, true), true);

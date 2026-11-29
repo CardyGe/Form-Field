@@ -87,6 +87,11 @@ try {
     await studio.screenshot({ path: path.join(shots, 'perform-empty.png') });
   });
 
+  await check('the desktop studio can open ordinary Web MIDI', async () => {
+    const sysex = await studio.evaluate(async () => (await navigator.requestMIDIAccess({ sysex: false })).sysexEnabled);
+    assert.equal(sysex, false);
+  });
+
   // ---- The room, drawn in Map ----
   await go('Map');
   const stage = studio.getByLabel('Stage', { exact: true });
@@ -186,7 +191,7 @@ try {
     await studio.getByRole('button', { name: 'Check Set' }).click();
     const panel = studio.getByRole('complementary', { name: 'Check Set' });
     await panel.waitFor({ timeout: 3000 });
-    await panel.getByText(/not checked until the MIDImix is set up/).waitFor({ timeout: 3000 });
+    assert.equal(await panel.getByText(/not checked until the MIDImix is set up/).count(), 0);
     await panel.getByText(/The wall dims fast flashing/).waitFor({ timeout: 3000 });
     await studio.getByRole('button', { name: 'Close Check Set' }).click();
   });
@@ -203,6 +208,13 @@ try {
     return w;
   };
   wall = await openWall();
+  await check('the projector cannot open Web MIDI', async () => {
+    const error = await wall.evaluate(async () => {
+      try { await navigator.requestMIDIAccess({ sysex: false }); }
+      catch (error) { return error.name; }
+    });
+    assert.equal(error, 'NotAllowedError');
+  });
   // Left on in Map: neither may carry into a show unseen.
   await go('Map');
   await studio.locator('.live-shell').getByRole('button', { name: 'Test grid' }).click();

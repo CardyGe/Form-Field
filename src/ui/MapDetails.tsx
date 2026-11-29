@@ -19,6 +19,8 @@ import MapSoundTab from './MapSoundTab';
 import { ReactTo, linkFor } from './ReactControls';
 import { newItemId } from './mapActions';
 import { PRESETS } from '../core/project';
+import { mapMidiLayer } from '../map/midimix';
+import { useMapMidi } from './useMapMidi';
 import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, POUR, SOLAR } from '../core/palettes';
 
 type Map = ReturnType<typeof useMap>;
@@ -75,6 +77,12 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
   const [grid, setGrid] = useState({ rows: '2', cols: '2', gap: '0', spread: true });
   const many = map.selectedIds.length > 1;
   const shape = map.show.shapes.find(s => s.id === map.selectedId) ?? null;
+  const [effectLayer, setEffectLayer] = useState<{ shapeId: string; layerId: string }>();
+  const requestedLayer = effectLayer?.shapeId === shape?.id ? effectLayer?.layerId : undefined;
+  const source = shape && map.show.sources.find(item => item.id === shape.sourceId);
+  const layers = source ? source.project.layers : [];
+  const layerIndex = mapMidiLayer(layers, requestedLayer);
+  const midi = useMapMidi(map, many ? null : shape?.id ?? null, layers[layerIndex], setNote);
   const locked = shape ? isShapeLocked(map.show, shape) : false;
   const group = shape?.groupId ? map.show.groups.find(g => g.id === shape.groupId) ?? null : null;
   const ring = shape && map.selectedIndex !== null ? (map.selectedRing < 0 ? shape.points : shape.holes[map.selectedRing]) : null;
@@ -138,6 +146,13 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
       <label className="map-colour" title="The shape's colour"><input type="color" aria-label="Colour" value={shape.colour} disabled={locked} onChange={e => commitColour(e.target.value)} /></label>
       <CommitField label="Name" value={shape.name} onCommit={commitName} maxLength={MAX_NAME_LENGTH} />
     </div>
+    {midi.connected && midi.bindings.length > 0 && <details className="map-midi-controls">
+      <summary>MIDImix controls</summary>
+      {map.performing ? <p className="muted-text">Perform is using the MIDImix.</p> : <>
+        <dl>{midi.bindings.map(binding => <div key={binding.cc}><dt>{binding.control}</dt><dd>{binding.label}</dd></div>)}</dl>
+        <p className="muted-text">Move a control through its current value to take over.</p>
+      </>}
+    </details>}
     {group && <div className="map-group-line"><span className="muted-text">In</span>
       <CommitField label="Group name" value={group.name} maxLength={MAX_NAME_LENGTH} disabled={group.locked} onCommit={text => { const name = text.trim(); if (name && name !== group.name) map.dispatch({ type: 'renameGroup', groupId: group.id, name }); }} />
       <button className="text-button" disabled={group.locked} title="Dissolve this group; its shapes stay · ⇧⌘G" onClick={() => act.ungroup(group.id)}>Ungroup</button></div>}
@@ -239,7 +254,8 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
       {!shape.blocker && !shape.sourceId && <p className="muted-text">Pick an effect to see its settings here, and what can react to sound.</p>}
       {!shape.blocker && shape.sourceId === LIVE_SOURCE_ID && <MapLiveCard map={map} locked={locked} onError={text => setNote(text)} localStatus={liveStatus} />}
       {!shape.blocker && isVideoId(shape.sourceId) && <MapVideoPanel map={map} shape={shape} locked={locked} status={videoStatus[shape.sourceId] ?? null} />}
-      {!shape.blocker && shape.sourceId && shape.sourceId !== LIVE_SOURCE_ID && !isVideoId(shape.sourceId) && <MapEffectTab key={shape.id} map={map} shape={shape} locked={locked} linked={linked} setNote={setNote} />}
+      {!shape.blocker && source && <MapEffectTab key={shape.id} map={map} shape={shape} locked={locked} linked={linked} setNote={setNote}
+        layerIndex={layerIndex} selectLayer={layerId => setEffectLayer({ shapeId: shape.id, layerId })} />}
     </>}
     {tab === 'sound' && <MapSoundTab map={map} shape={shape} locked={locked} setNote={setNote} />}
   </>;
