@@ -11,7 +11,7 @@ import { ProgramsCompiling } from '../rendering/program-gate';
 import type { Project } from '../shared/types';
 import { drawCommands, ringPx, shownOnWall, stageCommands, type DrawOptions } from './draw';
 import { borderColour, fadeKey } from './edge';
-import { advancePhase, blendAlphas, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, needsPrepare, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
+import { advancePhase, blendAlphas, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
 import { isEvolving } from '../core/playback';
 import { LIVE_SOURCE_ID, SPEED_RANGE, STAGE_SIZE, usesLive, type FollowOutline, type Group, type Point, type Shape } from './show';
 import type { BlendKind } from '../perform/types';
@@ -60,12 +60,6 @@ const RESTORE_WAIT_MS = 2000;
 export type ShapeBlend = { kind: BlendKind; durationMs: number };
 /** Most sources kept ready beside the ones playing: Perform's renderer budget (8 playing, 8 armed, 1 leaving the ceiling). */
 export const MAX_ARMED = 8;
-/**
- * Who keeps a renderer when all MAX_LIVE_INSTRUMENTS are taken, highest first: a source a shape plays; the look
- * leaving the ceiling through its dissolve; a source kept ready; a room look still moving while it fades out (it holds
- * as a still instead). Map alone only ever has sources that play, so nothing there is let go for another.
- */
-const RANK = { playing: 3, dissolving: 2, armed: 1, leaving: 0 } as const;
 /** While the wall settles after a show, the most one frame moves the fades on (seconds). */
 const SETTLING_STEP_S = 0.05;
 
@@ -921,27 +915,20 @@ export class MapCompositor {
     return { medianMs: +costs[costs.length >> 1].toFixed(2), worstMs: +costs[costs.length - 1].toFixed(2) };
   }
 
-  /** Whether Meridian on this wall still has detail of its own to give up before Map draws every other frame. */
-  private meridianReduction(): 'none' | 'reducing' | 'exhausted' {
-    let found = false;
+  /** The Meridian sources this wall has renderers for, with how far each has reduced (see meridianReduction in playout). */
+  private *meridianSources(): Iterable<{ rank: number; keptWarm: boolean; quality: () => { reduced: boolean; level: number } }> {
     for (const slot of this.slots.values()) {
-      if (!slot.renderer || !slot.project || !hasMeridian(slot.project)) continue;
-      found = true;
-      if (slot.renderer.meridianQuality().level < 3 - 1e-6) return 'reducing';
+      const renderer = slot.renderer;
+      if (!renderer || !slot.project || !hasMeridian(slot.project)) continue;
+      yield { rank: slot.rank, keptWarm: slot.keptWarm, quality: () => renderer.meridianQuality() };
     }
-    return found ? 'exhausted' : 'none';
   }
 
-  /** The most reduced Meridian source on this wall, or null when none plays Meridian. */
-  private meridianQuality(): { reduced: boolean; level: number } | null {
-    let found = false, reduced = false, level = 0;
-    for (const slot of this.slots.values()) {
-      if (!slot.renderer || !slot.project || !hasMeridian(slot.project)) continue;
-      const q = slot.renderer.meridianQuality();
-      found = true; reduced ||= q.reduced; level = Math.max(level, q.level);
-    }
-    return found ? { reduced, level } : null;
-  }
+  /** Whether Meridian on this wall still has detail of its own to give up before Map draws every other frame. */
+  private meridianReduction(): 'none' | 'reducing' | 'exhausted' { return meridianReduction(this.meridianSources()); }
+
+  /** The most reduced Meridian source on the stage, or null when none plays Meridian. */
+  private meridianQuality(): { reduced: boolean; level: number } | null { return meridianQuality(this.meridianSources()); }
 
   /**
    * For the scripted checks: a whole graphics card reset, as macOS gives one. Every context this wall uses is lost (the stage and
