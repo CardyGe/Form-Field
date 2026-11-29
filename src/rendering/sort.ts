@@ -251,20 +251,25 @@ ivec2 bufferAt(vec2 point) {
 bool inFrame(vec2 point) { return all(greaterThanEqual(point, vec2(0.))) && all(lessThan(point, uSize)); }
 uniform int uBy;
 uniform float uLow, uHigh, uInvert;
-// Brightness, Hue or Saturation of the unpremultiplied colour, in 4096 steps. Brightness is linear Y encoded as the
-// display would, so the range reads as people see it (as Characters' tone does).
+// Brightness of the unpremultiplied colour: linear Y encoded as the display would, so the range reads as people see it
+// (as Characters' tone does).
+float brightnessOf(vec3 u) { float y = clamp(dot(u, vec3(.2126, .7152, .0722)), 0., 1.); return y <= .0031308 ? 12.92 * y : 1.055 * pow(y, 1. / 2.4) - .055; }
+int quantised(float v) { return int(floor(clamp(v, 0., 1.) * 4095. + .5)); }
+// The range always tests brightness, in 4096 steps.
+int brightness(vec4 c) { return quantised(brightnessOf(c.rgb / c.a)); }
+// The sort key: Brightness, Hue or Saturation (Sort by) of the unpremultiplied colour, in 4096 steps.
 int level(vec4 c) {
   vec3 u = c.rgb / c.a;
   float hi = max(u.r, max(u.g, u.b)), lo = min(u.r, min(u.g, u.b)), d = hi - lo, v;
-  if (uBy == 0) { float y = clamp(dot(u, vec3(.2126, .7152, .0722)), 0., 1.); v = y <= .0031308 ? 12.92 * y : 1.055 * pow(y, 1. / 2.4) - .055; }
+  if (uBy == 0) v = brightnessOf(u);
   else if (uBy == 2) v = hi > 0. ? d / hi : 0.;
   else if (d <= 0.) v = 0.;
   else v = fract((hi == u.r ? (u.g - u.b) / d : hi == u.g ? 2. + (u.b - u.r) / d : 4. + (u.r - u.g) / d) / 6. + 1.);
-  return int(floor(clamp(v, 0., 1.) * 4095. + .5));
+  return quantised(v);
 }
 bool inValueRange(int q) { float v = float(q) / 4095.; return (v >= uLow && v <= uHigh) != (uInvert > .5); }
-// Whether a pixel's colour can join a run: covered and in range.
-bool sorts(vec4 c) { return c.a >= 1. / 255. && inValueRange(level(c)); }
+// Whether a pixel's colour can join a run: covered and its brightness in range.
+bool sorts(vec4 c) { return c.a >= 1. / 255. && inValueRange(brightness(c)); }
 // The source pixel at a frame pixel (y down), read whole from a source of any size.
 vec4 framePixel(sampler2D source, ivec2 px) {
   vec2 uv = (vec2(px.x, uSize.y - 1. - float(px.y)) + .5) / uSize;
@@ -313,7 +318,7 @@ bool sortable(ivec2 b, out int q) {
   q = 0;
   if ((SHAPE == 1 && b.x == 0) || !inFrame(framePoint(b)) || c.a < 1. / 255.) return false;
   q = level(c);
-  return inValueRange(q);
+  return inValueRange(brightness(c));
 }
 void main() {
   ivec2 b = ivec2(gl_FragCoord.xy), range = lineRange(b.y);

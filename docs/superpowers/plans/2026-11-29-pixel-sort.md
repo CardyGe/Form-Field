@@ -23,7 +23,7 @@ Pixels move whole, so premultiplied colour, alpha and over-range light travel in
 |---|---|
 | Shape: Linear, Radial | Shape: Across (any angle), Rays (out from a centre), Rings (around a centre) |
 | Key: luma, hue, sat | Sort by: Brightness, Hue, Saturation |
-| Window segments, invert | Low and High range, Invert range |
+| Window segments, invert | Low and High range (always by brightness), Invert range |
 | Reverse | Reverse |
 | Clip length | Max run |
 | Random skip | Chance |
@@ -290,7 +290,7 @@ Feed `sorted` to `tileSource`. Inside `sortSource`:
    - Samples outside the frame are inactive.
    - The buffer stores the premultiplied colour, with linear filtering off for the gather.
 2. **Runs.**
-   - Each sample is active when alpha ≥ 1/255, its value is in range, and the run's chance hash passes. The value is Brightness, Hue or Saturation of the unpremultiplied colour, clamped to 0..1.
+   - Each sample is active when alpha ≥ 1/255, its brightness is in range, and the run's chance hash passes. The range always tests brightness: linear Y of the unpremultiplied colour, clamped to 0..1 and sRGB-encoded (Ruling 13). Sort by (Brightness, Hue or Saturation, clamped to 0..1) sets only the order within a run.
    - Find run starts with log₂(N) pointer-jumping passes. Then split runs at multiples of Max run, converted to buffer samples. Max run is in 1080-line pixels, so convert it with `height / 1080` and the buffer's sample spacing.
    - The chance hash uses the run start, the line and the seed.
 3. **Sort.**

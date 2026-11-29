@@ -2,7 +2,27 @@
 
 Proof for Pixel sort on branch `pixel-sort`, against the baseline at `bd6bb1d` (local main, which already has Tiles, Signal and Warp). Run on 2026-11-29 on one Apple Silicon Mac, while other sessions kept the machine busy (1-minute load average 1.7 to 8). The render checks live in `scripts/verify-sort.mjs`.
 
-## Final review fixes
+## Ruling 13: the range is always brightness
+
+Low, High and Invert range always pick pixels by brightness (linear Y, sRGB-encoded); Sort by chooses only the order within a run. In the shader, `sorts()` and the run pass test `brightness(c)` and `level(c)` is the sort key only. For Brightness both are the same value, so Brightness renders are unchanged: `sort.jpg` regenerated to the same md5 (06e51c…), and every Brightness row of the sheet is unchanged.
+
+- **New check `sort-key-range`**: red to orange hues (every hue under .1, outside .25 to .8) at brightness inside the range, with 8% dark pixels breaking the runs, sorted by Hue and by Saturation against the CPU reference. Before the change: FAIL, 210208 and 226922 pixels unlike the reference, Hue 0.0% moved. After: 0 and 0, 81.1% and 81.2% moved.
+- **`sort-shared-pixels`** now also runs on buffers left oversized by a 3840x2160 Rings frame (2048x2203 still in use for the 960 frame): 0 pixels differ either side, as from released buffers.
+- **Full `verify-sort.mjs --baseline`: 31 passed, 1 failed, 1 inconclusive.** The failure is `sheet` on one pair, Invert on Image (0.69/255). The gate stayed inconclusive (plain 2.46, 2.61 and 2.60 ms warm against the 0.67 reference; defaults add 13.64, 14.35 and 12.26 ms; load 4.2 to 6.4). `sort-seek`'s seam .39, unchanged.
+
+The four pairs that failed before (change from plain, /255):
+
+| Pair | Before Ruling 13 | Now |
+| --- | --- | --- |
+| Sort by Hue on Liquid | 0.00 | Pass, 6.27 |
+| Sort by Saturation on Liquid | 0.00 | Pass, 5.93 |
+| Sort by Saturation on Fractal | 0.31 | Pass, 6.49 |
+| Invert on Image | 0.69 | **Fail, 0.69** (unchanged) |
+
+Also now: Hue on Surface 3.41 (Weak; was 2.03), Saturation on Surface 7.77 (Pass; was 1.30), Hue on Fractal 5.71, Hue on Image 14.11, Saturation on Image 7.91. Still Weak: Invert on Surface 2.30 and on Liquid 1.93, Max run 40 on Liquid 3.70 and on Image 1.81, Hue on Surface 3.41.
+
+**Invert on Image is a property of that source.** The Image rows use a synthetic smooth picture whose brightness runs .20 to .85; 13% of its pixels lie outside .25 to .8, in thin bands of smooth gradient at its darkest and brightest. Inverting the range sorts only those bands, and a smooth gradient sorted among its own neighbours barely changes, so the picture stays almost plain. Invert shows on layers with real dark or bright areas: Fractal 7.29. The sheet gate stays failed on this pair; no row window or default was changed.
+
 
 After the whole-branch review (Rulings 3, 10, 11 and 12, and M2), on 2026-11-29 from about 20:15. These results replace the earlier ones where they differ; the earlier sections below are kept as the record and marked where they no longer hold.
 
@@ -207,8 +227,8 @@ Rule 2 and rule 3 below are from the final review's sheet at the restored defaul
 | Rays | Pass, 8.2 | Pass, 5.8 | Pass, 5.7 | Pass, 16.0 | Pass, 98 to 100% | Weak: 1 px spokes near the centre |
 | Rings | Pass, 10.2 | Pass, 5.5 | Pass, 5.2 | Pass, 13.5 | Pass, 99% | Weak: a hard seam from the centre to the right, where each ring starts |
 | Sort by Brightness (default) | Pass, 15.1 | Pass, 6.3 | Pass, 5.7 | Pass, 15.7 | Pass | Pass |
-| Sort by Hue | Weak, 2.0 | Pass, 16.3 | **Fail, 0.00** | Pass, 8.5 | Pass, 93 to 100% | Weak: speckle where hues are close |
-| Sort by Saturation | Weak, 1.3 | **Fail, 0.31** | **Fail, 0.00** | Pass, 4.3 | Pass, 100% | Weak: speckle on Liquid and Image |
+| Sort by Hue (after Ruling 13) | Weak, 3.4 | Pass, 5.7 | Pass, 6.3 | Pass, 14.1 | Pass, 99 to 100% | Weak: speckle where hues are close |
+| Sort by Saturation (after Ruling 13) | Pass, 7.8 | Pass, 6.5 | Pass, 5.9 | Pass, 7.9 | Pass, 98 to 99% | Weak: speckle on Liquid and Image |
 | Reverse | Pass, 6.0 | Pass, 6.6 | Pass, 5.8 | Pass, 7.7 | Pass | Pass |
 | Invert (default range) | Weak, 2.3 | Pass, 7.3 | Weak, 1.9 | **Fail, 0.69** | Pass, 99 to 100% | not judged at the defaults |
 | Max run 40 | Pass, 6.3 | Pass, 5.4 | Weak, 3.7 | Weak, 1.8 | Pass | Pass |
@@ -218,7 +238,7 @@ Rule 2 and rule 3 below are from the final review's sheet at the restored defaul
 Change is in /255. Brightness was 100% of plain or more everywhere.
 
 - **Fractal and Liquid** pass by the number at the defaults (5.2 to 6.6/255) but read subtle by eye: edges and highlights streak, the large fills stay put.
-- **Four Fails**: Hue and Saturation on Liquid, Saturation on Fractal, Invert on Image (see Final review fixes). They need a decision on the Hue and Saturation ranges or on Invert; nothing was retuned to pass them.
+- **One Fail**: Invert on Image, a property of that source (see Ruling 13). The Hue and Saturation fails were fixed by Ruling 13, not by a retune.
 - **Max run 40 on the Image still is Weak** by the number (1.8/255), but its 1:1 crop showed clear 40-pixel stepped bands in the earlier review.
 - **Rings' seam** is where each ring's sorted run starts and ends. It is the shape's nature, not a fault, and Spin moves it around the loop. Sort Rings with Chance under 1 or a shorter Max run to break it up.
 

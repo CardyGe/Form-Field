@@ -256,6 +256,51 @@ const CHECKS = [
     },
   },
   {
+    name: 'sort-key-range',
+    // The range always picks pixels by brightness; Sort by sets only the order. Red to orange hues (under .1, outside
+    // .25 to .8) at brightness inside the default range, with dark pixels (under .25) scattered through: by Hue and by
+    // Saturation at angle 0, every row must match the CPU reference sample for sample (runs between dark pixels sorted
+    // by the key, dark pixels in place). Values within .02 of a 12-bit rounding edge or .003 of a range edge are redrawn.
+    run: async ({ page }) => {
+      const rows = await page.evaluate(async () => {
+        const q = window.sq, T = q.m.THREE, W = 960, H = 270, half = v => T.DataUtils.fromHalfFloat(T.DataUtils.toHalfFloat(v));
+        let h = 777;
+        const rand = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; };
+        // As level() in sort.ts.
+        const hueOf = ([r, g, b]) => { const hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); if (d <= 0) return 0; const x = (hi === r ? (g - b) / d : hi === g ? 2 + (b - r) / d : 4 + (r - g) / d) / 6 + 1; return x - Math.floor(x); };
+        const satOf = ([r, g, b]) => { const hi = Math.max(r, g, b); return hi > 0 ? (hi - Math.min(r, g, b)) / hi : 0; };
+        const safe = v => Math.abs(v * 4095 - Math.floor(v * 4095) - .5) > .02;
+        const colour = [];
+        for (let i = 0; i < W * H; i++) for (;;) {
+          const dark = rand() < .08, hue = rand() * .1, sat = .3 + .7 * rand(), v = dark ? .02 + .03 * rand() : .35 + .45 * rand();
+          const f = hue * 6, c = [v, v * (1 - sat * (1 - f)), v * (1 - sat)].map(half);
+          const y = q.luma(c);
+          if (!safe(y) || !safe(hueOf(c)) || !safe(satOf(c)) || Math.abs(y - .25) < .003 || Math.abs(y - .8) < .003) continue;
+          colour.push([...c, 1]); break;
+        }
+        const out = [];
+        for (const [name, by, key] of [['Hue', 1, hueOf], ['Saturation', 2, satOf]]) {
+          const res = q.sortFloat({ sortAmount: 1, sortAngle: 0, sortBy: by, sortLength: 2048 }, W, H, (x, y) => colour[y * W + x]);
+          let wrong = 0, moved = 0, active = 0, outside = 0;
+          for (let y = 0; y < H; y++) {
+            const row = colour.slice(y * W, y * W + W), on = row.map(c => q.m.inRange(q.luma(c), .25, .8, false)), inKeyRange = row.filter(c => key(c) >= .25 && key(c) <= .8).length;
+            outside += row.length - inKeyRange; active += on.filter(Boolean).length;
+            const expected = q.m.sortLine(row.map(c => Math.round(key(c) * 4095)), on, 2048, false);
+            for (let x = 0; x < W; x++) {
+              const got = res.at(x, y).join(), want = row[expected[x]].join();
+              if (got !== want) wrong++;
+              if (got !== row[x].join()) moved++;
+            }
+          }
+          out.push({ name, wrong, moved: moved / (W * H), active: active / (W * H), outside: outside / (W * H), sorted: res.sorted });
+        }
+        return out;
+      });
+      const ok = rows.every(r => r.wrong === 0 && r.moved > .5);
+      return { ok, detail: `${rows.some(r => !r.sorted) ? NO_SORT : ''}${rows.map(r => `${r.name}: ${r.wrong} pixels unlike the CPU reference (limit 0), ${(r.moved * 100).toFixed(1)}% moved (over 50%); ${(r.active * 100).toFixed(1)}% bright enough to sort, ${(r.outside * 100).toFixed(1)}% with the key outside .25 to .8`).join('; ')}` };
+    },
+  },
+  {
     name: 'sort-angle',
     // Noise sorted in one run per line: at angle 0 every row brightens left to right, at angle 90 every column
     // brightens downward (ties within one 12-bit step may come in either order). At angle 45 a diagonal band that dims along itself, on black outside the range, comes out
@@ -670,19 +715,31 @@ const CHECKS = [
     name: 'sort-shared-pixels',
     // Two sorted layers with different settings in one 960x540 frame (Across 45 by Brightness on the left half, Rings by
     // Hue reversed on the right, an empty gap between): where only one has coverage, the frame matches that layer
-    // rendered alone byte for byte, and each differs from its plain render there.
+    // rendered alone byte for byte, and each differs from its plain render there. Run twice: from released buffers, and
+    // on buffers left oversized by a 3840x2160 Rings frame (2048 x 2203, under twice what the 960 frame could grow to,
+    // so they are not shrunk; the buffer size in use is reported and must still be the 4K one).
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
-        const q = window.sq, W = 960, H = 540;
+        const q = window.sq, W = 960, H = 540, R = q.renderer;
         const left = q.half('left', { sortAmount: 1, sortAngle: 45 }), right = q.half('right', { sortAmount: 1, sortShape: 2, sortBy: 1, sortReverse: 1 });
-        const plainLeft = q.half('left'), plainRight = q.half('right');
-        const both = await q.px(q.project([left, right])), aloneL = await q.px(q.project([left])), aloneR = await q.px(q.project([right]));
-        const flatL = await q.px(q.project([plainLeft])), flatR = await q.px(q.project([plainRight]));
         const compare = (a, b, from, to) => { let differ = 0, n = 0; for (let y = 0; y < H; y++) for (let x = from; x < to; x++) { const k = (y * W + x) * 4; n++; if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2] || a[k + 3] !== b[k + 3]) differ++; } return { differ, share: differ / n }; };
-        return { left: compare(both, aloneL, 0, 420), right: compare(both, aloneR, 540, W), sortedL: compare(aloneL, flatL, 0, 420).share, sortedR: compare(aloneR, flatR, 540, W).share };
+        const size = () => { const t = R.sortTargets.colour; return `${t.width}x${t.height}`; };
+        const flatL = await q.px(q.project([q.half('left')])), flatR = await q.px(q.project([q.half('right')]));
+        const pass = async () => {
+          const both = await q.px(q.project([left, right])), used = size(), aloneL = await q.px(q.project([left])), aloneR = await q.px(q.project([right]));
+          return { left: compare(both, aloneL, 0, 420).differ, right: compare(both, aloneR, 540, W).differ, sortedL: compare(aloneL, flatL, 0, 420).share, sortedR: compare(aloneR, flatR, 540, W).share, used };
+        };
+        R.releaseSort();
+        const fresh = await pass();
+        R.releaseSort();
+        await q.px(q.project([q.smooth({ sortAmount: 1, sortShape: 2 })]), .9, 3840, 2160);
+        const big = size(), after = await pass();
+        return { fresh, big, after };
       });
-      const ok = r.left.differ === 0 && r.right.differ === 0 && r.sortedL > .05 && r.sortedR > .05;
-      return { ok, detail: `left half (Across 45): ${r.left.differ} pixels differ from it alone (limit 0), ${(r.sortedL * 100).toFixed(1)}% sorted away from plain; right half (Rings, Hue, Reverse): ${r.right.differ} differ (limit 0), ${(r.sortedR * 100).toFixed(1)}% sorted (both over 5%)` };
+      const good = x => x.left === 0 && x.right === 0 && x.sortedL > .05 && x.sortedR > .05;
+      const line = (name, x) => `${name} (buffers ${x.used}): left half (Across 45) ${x.left} pixels differ from it alone, ${(x.sortedL * 100).toFixed(1)}% sorted; right half (Rings, Hue, Reverse) ${x.right} differ, ${(x.sortedR * 100).toFixed(1)}% sorted`;
+      const ok = good(r.fresh) && good(r.after) && r.after.used === r.big;
+      return { ok, detail: `${line('fresh', r.fresh)}; ${line(`after a 4K frame left ${r.big}`, r.after)} (limits 0 differ, over 5% sorted, the 4K buffers still in use)` };
     },
   },
   {

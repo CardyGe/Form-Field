@@ -139,7 +139,7 @@ All five together at their defaults add about 8 ms per frame at 1080 on an Apple
 
 Pixel sort in Finish → Add effect sorts the layer's pixels into streaks along lines: **Across** at any angle, out along **Rays** from a centre, or around it in **Rings**. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Colour and Lens and before LED wall, Characters and Tiles.
 
-- **Sort by** Brightness, Hue or Saturation, only the values between **Low** and **High** (or outside them with **Invert range**), low to high or **Reverse**.
+- **Low** and **High** pick the pixels that sort by their brightness (or those outside it with **Invert range**); **Sort by** Brightness, Hue or Saturation sets their order, low to high or **Reverse**.
 - **Max run** caps a streak's length in pixels of a 1080-line frame, so a 4K export matches the preview; **Chance** leaves some runs unsorted.
 - **Range swing** and **Spin** move the range and turn the lines a whole number of times per loop, so loops close exactly.
 
