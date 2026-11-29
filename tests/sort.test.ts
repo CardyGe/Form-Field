@@ -46,10 +46,11 @@ test('the range swing closes the loop', () => {
   assert.ok(Math.abs(a[0] - b[0]) < 1e-4 && Math.abs(a[1] - b[1]) < 1e-4);
   assert.deepEqual(swingRange(.25, .8, .15, 0, 1.3), [.25, .8]);
 });
-test('sort lines are powers of two up to 2048', () => {
+test('sort lines are powers of two up to 4096', () => {
   assert.equal(sortLineLength(960), 1024);
   assert.equal(sortLineLength(1920), 2048);
-  assert.equal(sortLineLength(3840), 2048);
+  assert.equal(sortLineLength(3840), 4096);
+  assert.equal(sortLineLength(5000), 4096);
   assert.equal(sortLineLength(5), 8);
 });
 test('variations never switch pixel sort on or change its choices', () => {

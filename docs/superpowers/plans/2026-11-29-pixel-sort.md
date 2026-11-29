@@ -85,7 +85,7 @@ Pixels move whole, so premultiplied colour, alpha and over-range light travel in
   - `runStarts(active: boolean[], maxRun: number): number[]`, which for each index gives the index where its run starts. An inactive sample is its own run. A run longer than `maxRun` restarts every `maxRun` samples.
   - `sortLine(values: number[], active: boolean[], maxRun: number, reverse: boolean): number[]`, a CPU reference that returns, for each output position, the source index it takes
   - `swingRange(low: number, high: number, depth: number, cycles: number, wrapped: number): [number, number]`
-  - `sortLineLength(span: number): number`, which gives the samples per sort line: the frame span in output pixels, capped at 2048 and rounded up to a power of two
+  - `sortLineLength(span: number): number`, which gives the samples per sort line: the frame span in output pixels, capped at 4096 (Ruling 4: every pixel up to 4K gets its own sample; run start ≤ 4095 keeps the key under 2^24, exact in float32) and rounded up to a power of two
 
 All keys use `section:'Material'` unless marked M (`'Motion'`) or S (`'Shape'`).
 
@@ -167,10 +167,10 @@ test('the range swing closes the loop', () => {
   assert.ok(Math.abs(a[0] - b[0]) < 1e-4 && Math.abs(a[1] - b[1]) < 1e-4);
   assert.deepEqual(swingRange(.25, .8, .15, 0, 1.3), [.25, .8]);
 });
-test('sort lines are powers of two up to 2048', () => {
+test('sort lines are powers of two up to 4096', () => {
   assert.equal(sortLineLength(960), 1024);
   assert.equal(sortLineLength(1920), 2048);
-  assert.equal(sortLineLength(3840), 2048);
+  assert.equal(sortLineLength(3840), 4096);
   assert.equal(sortLineLength(5), 8);
 });
 test('variations never switch pixel sort on or change its choices', () => {

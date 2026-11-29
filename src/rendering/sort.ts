@@ -74,9 +74,13 @@ export function swingRange(low: number, high: number, depth: number, cycles: num
   return [low + shift, high + shift];
 }
 
-/** Samples per sort line: the frame span in output pixels, capped at 2048 and rounded up to a power of two. */
+/**
+ * Samples per sort line: the frame span in output pixels, capped at 4096 and rounded up to a power of two, so every
+ * output pixel up to 4K gets its own sample. The cap keeps the key exact in float32: run start ≤ 4095, so
+ * R = start * 4096 + value ≤ 4095 * 4096 + 4095 = 2^24 - 1, the largest whole number float32 holds exactly.
+ */
 export function sortLineLength(span: number): number {
-  return 2 ** Math.ceil(Math.log2(Math.max(1, Math.min(2048, span))));
+  return 2 ** Math.ceil(Math.log2(Math.max(1, Math.min(4096, span))));
 }
 
 /**

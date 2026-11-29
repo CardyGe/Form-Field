@@ -131,6 +131,30 @@ const CHECKS = [
     },
   },
   {
+    name: 'sort-4k-whole',
+    // A 3840x2160 export at angle 0, every value in range and Max run 2048 (4096 samples at 2160 lines), so each row is
+    // one run: every pixel of the row must appear in it exactly once. Red and blue encode each pixel's index.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, W = 3840, H = 2160;
+        const res = q.sortFloat({ sortAmount: 1, sortAngle: 0, sortLow: 0, sortHigh: 1, sortLength: 2048 }, W, H, (x, y) => {
+          const n = q.noisePixel(x, y)[1];
+          return [((x & 63) + .5) / 64, n, ((x >> 6) + .5) / 64, 1];
+        });
+        let duplicated = 0, missing = 0, moved = 0;
+        const seen = new Uint8Array(W);
+        for (let y = 0; y < H; y++) {
+          seen.fill(0);
+          for (let x = 0; x < W; x++) { const c = res.at(x, y), i = Math.round(c[0] * 64 - .5) + 64 * Math.round(c[2] * 64 - .5); if (i !== x) moved++; if (i >= 0 && i < W && seen[i]++) duplicated++; }
+          for (let x = 0; x < W; x++) if (!seen[x]) missing++;
+        }
+        return { duplicated, missing, moved: moved / (W * H), sorted: res.sorted };
+      });
+      const ok = r.duplicated === 0 && r.missing === 0 && r.moved > .5;
+      return { ok, detail: `${!r.sorted ? NO_SORT : ''}${r.duplicated} duplicated, ${r.missing} missing of 8294400 (limits 0); ${(r.moved * 100).toFixed(1)}% moved` };
+    },
+  },
+  {
     name: 'sort-whole',
     // Noise in half float through the pass at angles 0, 45 and 90: every output pixel's colour is exactly some input
     // pixel's colour, so nothing blends inside runs or when the buffer is mapped back.
@@ -306,22 +330,26 @@ const CHECKS = [
   },
   {
     name: 'sort-float',
-    // The sort targets are RG32F. A 2048-sample line whose last sample (index 2047, white) starts a run of its own:
-    // after the sort its key is exactly 2047 * 4096 + 4095 and its index exactly 2047.
+    // The sort targets are RG32F. Lines of 2048 and 4096 samples whose last sample (white) starts a run of its own:
+    // after the sort its key is exactly start * 4096 + 4095 and its index exactly start. At 4096 that is 2^24 - 1,
+    // the largest whole number float32 holds exactly.
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
-        const q = window.sq, T = q.m.THREE, W = 2048, H = 1080;
-        // Black outside the range everywhere except the last column, so x 2047 starts its own run.
-        q.sortFloat({ sortAmount: 1, sortAngle: 0, sortLow: .5, sortHigh: 1 }, W, H, x => x === 2047 ? [1, 1, 1, 1] : [0, 0, 0, 1]);
-        const t = q.renderer.sortTargets;
-        if (!t) return { formats: 'no sort targets' };
-        const formats = t.keys.map(rt => `${rt.texture.format === T.RGFormat ? 'RG' : '?'}${rt.texture.type === T.FloatType ? '32F' : '?'}`).join(' ');
-        const final = t.keys.find(rt => rt.texture === q.renderer.sortBack.uniforms.uKeys.value);
-        const data = q.readTarget(final, final.width, final.height), k = (5 * final.width + 2047) * 4;
-        return { formats, key: data[k], index: data[k + 1] };
+        const q = window.sq, T = q.m.THREE, rows = [];
+        for (const W of [2048, 4096]) {
+          // Black outside the range everywhere except the last column, so it starts its own run.
+          q.sortFloat({ sortAmount: 1, sortAngle: 0, sortLow: .5, sortHigh: 1 }, W, 1080, x => x === W - 1 ? [1, 1, 1, 1] : [0, 0, 0, 1]);
+          const t = q.renderer.sortTargets;
+          if (!t) return { formats: 'no sort targets', rows };
+          const final = t.keys.find(rt => rt.texture === q.renderer.sortBack.uniforms.uKeys.value);
+          const data = q.readTarget(final, final.width, final.height), k = (5 * final.width + W - 1) * 4;
+          rows.push({ W, key: data[k], index: data[k + 1] });
+        }
+        const formats = q.renderer.sortTargets.keys.map(rt => `${rt.texture.format === T.RGFormat ? 'RG' : '?'}${rt.texture.type === T.FloatType ? '32F' : '?'}`).join(' ');
+        return { formats, rows };
       });
-      const ok = r.formats === 'RG32F RG32F' && r.key === 2047 * 4096 + 4095 && r.index === 2047;
-      return { ok, detail: `targets ${r.formats} (RG32F RG32F); key ${r.key} (${2047 * 4096 + 4095}), index ${r.index} (2047)` };
+      const ok = r.formats === 'RG32F RG32F' && r.rows.length === 2 && r.rows.every(x => x.key === (x.W - 1) * 4096 + 4095 && x.index === x.W - 1);
+      return { ok, detail: `targets ${r.formats} (RG32F RG32F); ${r.rows.map(x => `${x.W}: key ${x.key} (${(x.W - 1) * 4096 + 4095}), index ${x.index} (${x.W - 1})`).join('; ')}` };
     },
   },
   {
