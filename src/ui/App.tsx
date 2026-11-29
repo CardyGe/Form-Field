@@ -140,7 +140,7 @@ const projectionThumbnails = import.meta.glob<string>('./assets/projection/*.png
 const startingLooks:Partial<Record<LayerKind,string>>={livingink:'tidal-pigment',relief:'breathing-facade',kaleidoscope:'kaleido-neon-bloom',orbital:'orbital-wall-blueprint'};
 const instrumentCatalogue = [
   { kind: 'surface', name: 'Surface', caption: '4 patterns · 12 variants', image: surfaceThumb, label: 'Add surface' },
-  { kind: 'sculpture', name: 'Sculpture', caption: 'Shell · bloom · ribbon · knot', image: sculptureThumb, label: 'Add sculpture' },
+  { kind: 'sculpture', name: 'Sculpture', caption: 'Shell · bloom · ribbon · knot · foil', image: sculptureThumb, label: 'Add sculpture' },
   { kind: 'fractal', name: 'Fractals', caption: 'Folded Lace · Julia · Mandelbox · Portal', image: fractalThumb, label: 'Add fractal' },
   { kind: 'kaleidoscope', name: 'Kaleidoscope', caption: 'Mirrors · tiles · spirals', image: kaleidoscopeThumb, label: 'Add Kaleidoscope' },
   { kind: 'super8', name: 'Super 8 Paint', caption: 'Paint · moving film · projector', image: super8Thumb, label: 'Add Super 8 Paint' },

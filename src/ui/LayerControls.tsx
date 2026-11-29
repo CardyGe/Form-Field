@@ -7,6 +7,7 @@ import type { Layer, LayerKind, ParameterDefinition } from '../shared/types';
 import { KALEIDOSCOPE_INPUT, applyPreset, EMBER_PALETTES, FRACTAL_FAMILIES, FRACTAL_VARIANTS, visibleParameterDefinitions, SCOPE_MODES, SUPER8_MODES, FOLD_DIRECTIONS, FOLD_PATHS, FOLD_SHAPES, SURFACE_FAMILIES, SURFACE_FOLD, SURFACE_VARIANTS } from '../core/project';
 import { FINISH_KEYS } from '../core/finishing';
 import { FOLD_PALETTES, PALETTE_LIBRARY } from '../core/palettes';
+import { FOLDED_FOIL_FORM, FOIL_MATERIALS, FOIL_MOTIONS, FOIL_PALETTES, FOIL_SWATCHES } from '../core/foil';
 import { kaleidoscopeInput } from '../rendering/feedback';
 import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEIDOSCOPE_SOURCES, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeDrawsMotif, kaleidoscopeHidden } from './kaleidoscope-controls';
 import { INSTRUMENTS, isInstrument } from '../core/instruments';
@@ -22,12 +23,12 @@ export const patterns: Partial<Record<LayerKind, string[]>> = {
   surface: SURFACE_FAMILIES,
   fractal: FRACTAL_FAMILIES,
 };
-export const sculptureForms = ['Shell', 'Bloom', 'Ribbon', 'Knot'];
+export const sculptureForms = ['Shell', 'Bloom', 'Ribbon', 'Knot', 'Folded Foil'];
 export const coloringModes = ['Palette', 'Duotone', 'Contours'];
 export const mirrorModes = ['Original', 'Flip horizontal', 'Flip vertical', 'Flip both'];
 export const gradingKeys = ['saturation', 'hue', 'exposure',...FINISH_KEYS];
 export const graphicChoiceKeys = ['profile', 'fill', 'sweep', 'corners', 'cellAudioSource', 'cellLightLayout', 'cellLightCycles'];
-export const choiceKeys = [...Object.keys(ORBIT_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
+export const choiceKeys = [...Object.keys(ORBIT_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
 export const super8ControlGroups: [string, string[]][] = [
   ['Paint geometry', ['scale', 'steps', 'coverage', 'erosion', 'rotation']],
   ['Paint texture', ['texture', 'textureScale', 'roughness', 'bleed', 'emulsion']],
@@ -225,11 +226,14 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
   const isEmber = selected.kind === 'scope' && selected.params.scopeMode === 1;
   const emberScheme = isEmber ? EMBER_PALETTES.find(look => look.palette.every((colour, i) => colour === selected.palette[i]))?.id ?? '' : '';
   const cellWave = selected.kind === 'graphic' && isCellWave(selected.params.style, selected.params.variant);
-  const specialPalettes = isFold ? FOLD_PALETTES : cellWave ? CELL_WAVE_PALETTES : isOrbital ? ORBIT_PALETTES : null;
+  const isFoil = selected.kind === 'sculpture' && selected.params.form === FOLDED_FOIL_FORM;
+  const specialPalettes = isFold ? FOLD_PALETTES : cellWave ? CELL_WAVE_PALETTES : isOrbital ? ORBIT_PALETTES : isFoil ? FOIL_PALETTES : null;
   const palettes = specialPalettes ? [...specialPalettes, ...PALETTE_LIBRARY] : PALETTE_LIBRARY;
   const paletteName = palettes.find(choice => choice.colors.every((color, i) => color === selected.palette[i]?.toLowerCase()))?.name ?? '';
   const paletteOptionsMarkup = (options: typeof PALETTE_LIBRARY) => options.map(choice => <option key={choice.name} value={choice.name}>{choice.name}</option>);
   const scopeSwatch = (i: number) => isEmber && i === 5 ? 'Smoke tint' : scopePaletteLabels[i];
+  const foilMaterial = isFoil ? FOIL_MATERIALS.find(look =>
+    Object.entries(look.params).every(([key, value]) => selected.params[key] === value))?.name ?? '' : '';
   const controlGroups = selected.kind === 'super8'
     ? super8ControlGroups.filter(([title]) => title !== 'Film gate' || selected.params.gateMode > 0)
       .map(([title, keys]) => ({ title, defs: keys.map(key => definitions.find(d => d.key === key)!).filter(d => d.key !== 'sprockets' || selected.params.gateMode === 2) }))
@@ -275,6 +279,18 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
           onChange={foldPath => edit(l => ({ ...l, params: { ...l.params, foldPath } }))} />}
         {isFold && <ChoiceParameter label="Flow direction" name="Fold flow direction" options={FOLD_DIRECTIONS} value={selected.params.foldDirection} onChange={foldDirection => edit(l => ({ ...l, params: { ...l.params, foldDirection } }))} />}
         {selected.kind === 'sculpture' && <ChoiceParameter label="Form" name="Sculpture form" options={sculptureForms} value={selected.params.form} onChange={form => edit(l => ({ ...l, params: { ...l.params, form } }))} />}
+        {isFoil && <>
+          <ChoiceParameter label="Foil body" name="Foil body" options={['Sheet', 'Inflated']} value={selected.params.foilBody ?? 0}
+            onChange={foilBody => edit(l => ({ ...l, params: { ...l.params, foilBody } }))} />
+          <ChoiceParameter label="Motion style" name="Foil motion" options={FOIL_MOTIONS} value={selected.params.foilMotion ?? 0}
+            onChange={foilMotion => edit(l => ({ ...l, params: { ...l.params, foilMotion } }))} />
+          <label className="stacked-label">Material style<select aria-label="Foil material style" value={foilMaterial} onChange={e => {
+            const look = FOIL_MATERIALS.find(item => item.name === e.target.value);
+            if (look) edit(l => ({ ...l, params: { ...l.params, ...look.params } }));
+          }}><option value="" disabled>Custom</option>{FOIL_MATERIALS.map(look => <option key={look.name}>{look.name}</option>)}</select></label>
+          <ChoiceParameter label="View" name="Foil view" options={['Material', 'Grey proof']} value={selected.params.foilGrey ?? 0}
+            onChange={foilGrey => edit(l => ({ ...l, params: { ...l.params, foilGrey } }))} />
+        </>}
         {selected.kind === 'fractal' && <div className="fractal-options"><label className="stacked-label">Variant<select aria-label="Fractal variant" value={Math.round(selected.params.variant ?? 0)} onChange={e => edit(l => ({ ...l, params: { ...l.params, variant: Number(e.target.value) } }))}>{FRACTAL_VARIANTS[Math.round(selected.params.style ?? 0)].map((label, value) => <option key={value} value={value}>{label}</option>)}</select></label><>{Math.round(selected.params.style ?? 0) === 2 && <label className="stacked-label">Radial fold<select aria-label="Mandelbox radial fold" value={Math.round(selected.params.radial ?? 0)} onChange={e => edit(l => ({ ...l, params: { ...l.params, radial: Number(e.target.value) } }))}><option value="0">Off</option><option value="1">On</option></select></label>}</><label className="stacked-label">Render quality<select aria-label="Fractal render quality" value={Math.round(selected.params.quality ?? 2)} onChange={e => edit(l => ({ ...l, params: { ...l.params, quality: Number(e.target.value) } }))}><option value="0">Draft</option><option value="1">Standard</option><option value="2">High</option></select></label><p>Quality sets the export sampling. Preview uses a lighter render.</p></div>}
         {selected.kind === 'fractal' && selected.params.style === 3 && <ChoiceParameter label="Travel mode" name="Fractal travel mode" options={['Manual', 'Loop']} value={selected.params.autoTravel} onChange={autoTravel => edit(l => ({ ...l, params: { ...l.params, autoTravel } }))} />}
         {selected.kind === 'fractal' && <ChoiceParameter label="Coloring" name="Fractal coloring" options={coloringModes} value={selected.params.colorMode} onChange={colorMode => edit(l => ({ ...l, params: { ...l.params, colorMode } }))} />}
@@ -308,7 +324,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
         {selected.kind === 'relief' && selected.params.reliefMode !== 2 && <ChoiceParameter label="Hinge axis" name="Relief hinge axis" options={['Vertical','Horizontal','Diagonal']} value={selected.params.axis} onChange={axis=>edit(l=>({...l,params:{...l.params,axis}}))}/>}
         {selected.kind === 'oil' && <div className="oil-options"><ChoiceParameter label="Render quality" name="Oil render quality" options={['Draft', 'Standard', 'High']} value={selected.params.quality} onChange={quality => edit(l => ({ ...l, params: { ...l.params, quality } }))} /><ChoiceParameter label="Substrate" name="Oil substrate" options={['Transparent cutout', 'Colored substrate']} value={selected.params.substrate} onChange={substrate => edit(l => ({ ...l, params: { ...l.params, substrate } }))} />{selected.params.substrate === 0 && <p>Transparency keeps the glass tint and reflections.</p>}<button className="oil-fine-button" aria-expanded={oilFine} onClick={() => setOilFine(value => !value)}>{oilFine ? 'Hide fine tuning' : 'Show fine tuning'}<Icon name={oilFine ? 'up' : 'down'} size={13} /></button>{oilFine && <p>Organic shape softens the dome. Lens depth changes its bulge. Cell complexity adds branching; Color separation adds colored edges.</p>}</div>}
         {imageSlot}
-        {parametersSlot ?? controlGroups.map(({ title, defs: groupDefs }) => { const defs = groupDefs.filter(d => !(selected.kind === 'kaleidoscope' && (KALEIDOSCOPE_OWN_KEYS.includes(d.key) || kaleidoscopeHidden(selected.params).has(d.key))) && !choiceKeys.includes(d.key) && !(selected.kind === 'livingink' && d.key === 'pattern') && !(selected.kind === 'relief' && d.key === 'axis') && !(selected.kind === 'graphic' && graphicChoiceKeys.includes(d.key)) && !gradingKeys.includes(d.key) && (selected.kind !== 'oil' || oilFine || !oilFineControls.includes(d.key))).map(d => ({ ...d, advanced: d.advanced || secondaryShapeControls[selected.kind]?.includes(d.key) })); if (!defs.length) return null; return <details className="control-section inspector-section" key={`${selected.kind}-${title}`} open={title === 'Shape' || title === 'Paint geometry' || (selected.kind === 'fractal' || isFold) && title === 'Motion' || isFold && title === 'Material'}><summary>{title}<span>{defs.length}</span></summary>{defs.filter(d=>!d.advanced).map(d => <Parameter key={d.key} definition={d} value={selected.params[d.key] ?? d.default} animated={!!selected.modulations[d.key]} onChange={n => edit(l => ({ ...l, params: { ...l.params, [d.key]: n } }))} onAnimate={!onAnimateKey || d.step === 1 || d.preparation || d.structural ? undefined : () => onAnimateKey(d.key)} extra={paramExtra?.(d)} readOnly={readOnly?.(d)} onStart={onStart} onEnd={onEnd} />)}{defs.some(d=>d.advanced)&&<details className="advanced-controls"><summary>Advanced {title.toLowerCase()}<span>{defs.filter(d=>d.advanced).length}</span></summary>{defs.filter(d=>d.advanced).map(d=><Parameter key={d.key} definition={d} value={selected.params[d.key]??d.default} animated={!!selected.modulations[d.key]} onChange={n=>edit(l=>({...l,params:{...l.params,[d.key]:n}}))} onAnimate={!onAnimateKey||d.step===1||d.preparation||d.structural?undefined:()=>onAnimateKey(d.key)} extra={paramExtra?.(d)} readOnly={readOnly?.(d)} onStart={onStart} onEnd={onEnd}/>)}</details>}</details>; })}
+        {parametersSlot ?? controlGroups.map(({ title, defs: groupDefs }) => { const defs = groupDefs.filter(d => !(selected.kind === 'kaleidoscope' && (KALEIDOSCOPE_OWN_KEYS.includes(d.key) || kaleidoscopeHidden(selected.params).has(d.key))) && !choiceKeys.includes(d.key) && !(selected.kind === 'livingink' && d.key === 'pattern') && !(selected.kind === 'relief' && d.key === 'axis') && !(selected.kind === 'graphic' && graphicChoiceKeys.includes(d.key)) && !gradingKeys.includes(d.key) && (selected.kind !== 'oil' || oilFine || !oilFineControls.includes(d.key))).map(d => ({ ...d, advanced: d.advanced || secondaryShapeControls[selected.kind]?.includes(d.key) && !(isFoil && ['stretch', 'foldFrequency'].includes(d.key)) })); if (!defs.length) return null; return <details className="control-section inspector-section" key={`${selected.kind}-${title}`} open={title === 'Shape' || title === 'Paint geometry' || (selected.kind === 'fractal' || isFold) && title === 'Motion' || isFold && title === 'Material'}><summary>{title}<span>{defs.length}</span></summary>{defs.filter(d=>!d.advanced).map(d => <Parameter key={d.key} definition={d} value={selected.params[d.key] ?? d.default} animated={!!selected.modulations[d.key]} onChange={n => edit(l => ({ ...l, params: { ...l.params, [d.key]: n } }))} onAnimate={!onAnimateKey || d.step === 1 || d.preparation || d.structural ? undefined : () => onAnimateKey(d.key)} extra={paramExtra?.(d)} readOnly={readOnly?.(d)} onStart={onStart} onEnd={onEnd} />)}{defs.some(d=>d.advanced)&&<details className="advanced-controls"><summary>Advanced {title.toLowerCase()}<span>{defs.filter(d=>d.advanced).length}</span></summary>{defs.filter(d=>d.advanced).map(d=><Parameter key={d.key} definition={d} value={selected.params[d.key]??d.default} animated={!!selected.modulations[d.key]} onChange={n=>edit(l=>({...l,params:{...l.params,[d.key]:n}}))} onAnimate={!onAnimateKey||d.step===1||d.preparation||d.structural?undefined:()=>onAnimateKey(d.key)} extra={paramExtra?.(d)} readOnly={readOnly?.(d)} onStart={onStart} onEnd={onEnd}/>)}</details>}</details>; })}
         {surfaceSlot}
         {selected.kind !== 'image' && <section className="control-section">
           <h3>Palette</h3>
@@ -317,8 +333,9 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             <option value="" disabled>Custom</option>{EMBER_PALETTES.map(look => <option value={look.id} key={look.id}>{look.name}</option>)}
           </select></label>}
           <div className="palette-editor">{selected.palette.map((color, i) => {
-            if (selected.kind === 'sculpture' && i !== 0 && i !== 2) return null;
-            const label = isFold ? foldSwatches[i]
+            if (selected.kind === 'sculpture' && !isFoil && i !== 0 && i !== 2) return null;
+            const label = isFoil ? (i === 5 && selected.params.foilBody === 1 ? 'Background B and warm light' : FOIL_SWATCHES[i])
+              : isFold ? foldSwatches[i]
               : selected.kind === 'sculpture' ? (i === 0 ? 'Base color' : 'Sheen color')
               : selected.kind === 'oil' ? oilPaletteLabels[i]
               : selected.kind === 'liquid' ? liquidPaletteLabels[i]
@@ -334,7 +351,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
           <label className="stacked-label palette-choice">Palette preset<select aria-label="Palette preset" value={paletteName}
             onChange={e => { const choice = palettes.find(item => item.name === e.target.value); if (choice) edit(l => ({ ...l, palette: [...choice.colors] })); }}>
             <option value="" disabled>Custom</option>
-            {specialPalettes && <optgroup label={isFold ? 'Liquid Fold' : isOrbital ? 'Orbital Chroma' : 'Packed Tiles'}>{paletteOptionsMarkup(specialPalettes)}</optgroup>}
+            {specialPalettes && <optgroup label={isFold ? 'Liquid Fold' : isOrbital ? 'Orbital Chroma' : isFoil ? 'Folded Foil' : 'Packed Tiles'}>{paletteOptionsMarkup(specialPalettes)}</optgroup>}
             {specialPalettes ? <optgroup label="Palette library">{paletteOptionsMarkup(PALETTE_LIBRARY)}</optgroup>
               : paletteOptionsMarkup(PALETTE_LIBRARY)}
           </select></label>
