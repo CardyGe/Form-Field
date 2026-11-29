@@ -218,9 +218,21 @@
   .right-panel .finish-picker-group img { width: 56px; height: 32px; aspect-ratio: auto; border-radius: 3px; background: var(--ff-bg); }
   .right-panel .finish-picker-group span { display: grid; min-width: 0; padding: 0; gap: 2px; overflow: hidden; font-size: 12px; }
   .right-panel .finish-picker-group b { overflow: hidden; font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-  .right-panel .finish-picker-group em { overflow: hidden; color: var(--ff-faint); font-size: 11px; font-style: normal; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .right-panel .finish-picker-group em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ff-faint); font-size: 11px; font-style: normal; line-height: 1.25; white-space: normal; }
   .right-panel .finish-picker-group small { position: static; display: inline-flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 400; }
   .right-panel .finish-picker-group small i { width: 6px; height: 6px; border-radius: 50%; background: var(--ff-accent); }
   .right-panel .finish-none { margin: 8px 0; color: var(--ff-faint); font-size: 11px; }
   @media (prefers-reduced-motion: reduce) { .right-panel .finish-picker-group button, .right-panel .finish-add { transition: none; } }
+
+  /* A bit more room for the inspector, so a label and its slider both fit. */
+  .studio-shell:not(.inspector-hidden) { --inspector-width: 312px; }
+  /* Controls that choose one of the layer's six palette colours. */
+  .right-panel .swatch-row { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .right-panel .swatch { flex: none; width: 16px; height: 16px; padding: 0; border: 1px solid var(--ff-edge); border-radius: 4px; }
+  .right-panel .swatch.none { background: linear-gradient(135deg, transparent 46%, var(--ff-faint) 46% 54%, transparent 54%), var(--ff-raised); }
+  .right-panel .swatch[aria-checked="true"] { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
+  .right-panel .swatch:hover:not([aria-checked="true"]) { border-color: var(--ff-text); }
+  .right-panel .swatch:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
+  /* The strip's last tab adds an effect. */
+  .right-panel .finish-hop .finish-hop-add { margin-left: auto; padding: 0 8px; color: var(--ff-muted); font-size: 15px; line-height: 1; }
 }
