@@ -9,10 +9,12 @@ function allowPermission(permission, details, isOurWindow, isStudioWindow = fals
   if (isOurWindow !== true) return false;
   const types = details?.mediaTypes;
   if (permission === 'media' && Array.isArray(types) && types.length === 1 && types[0] === 'video') return true;
-  // Sound and MIDI (never system-exclusive) for the reactivity engine, which listens in the studio window only.
+  // Sound and MIDI for the reactivity engine, which listens in the studio window only.
   if (isStudioWindow !== true) return false;
   if (permission === 'media') return Array.isArray(types) && types.length === 1 && types[0] === 'audio';
-  return permission === 'midi';
+  // Chromium labels the first permission request midiSysex even for requestMIDIAccess({ sysex: false }).
+  // Allow that request in the studio's top-level document. The app asks for basic MIDI only.
+  return permission === 'midi' || (permission === 'midiSysex' && details?.isMainFrame === true);
 }
 
 /**

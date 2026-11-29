@@ -198,16 +198,29 @@ export class ReactivityEngine {
 }
 
 let engine: ReactivityEngine | null = null;
-/** The engine if something has started it, without starting it: asking must not open the microphone. */
-export const reactivityIfStarted = (): ReactivityEngine | null => engine;
-/** The one engine for this window, started the first time it is asked for. */
-export function reactivity(): ReactivityEngine {
+let started = false;
+
+function windowEngine(): ReactivityEngine {
   if (engine) return engine;
   engine = new ReactivityEngine();
-  void engine.begin(() => window.studio?.live?.microphoneAccess?.() ?? Promise.resolve('granted'));
   // For scripted checks: a test beat in place of a device, and MIDI bytes as if a controller sent them.
   const e = engine;
   window.__studioTest = { ...window.__studioTest, react: { testBeat: (on: boolean) => e.setPrefs({ audioDevice: on ? TEST_TONE : null }), midi: (bytes: number[]) => e.midi.inject(bytes), signals: () => e.signals, audio: () => e.audio.status, listening: () => e.listening, mixElement: () => e.audio.fileElement, audioDevice: (id: string) => e.setPrefs({ audioDevice: id }) } };
   return engine;
 }
+
+/** Inspect the controller without opening the audio input. */
+export const studioMidi = (): MidiInput => windowEngine().midi;
+export const reactivityIfStarted = (): ReactivityEngine | null => started ? engine : null;
+
+/** The one engine for this window, with saved sound and MIDI preferences applied. */
+export function reactivity(): ReactivityEngine {
+  const current = windowEngine();
+  if (!started) {
+    started = true;
+    void current.begin(() => window.studio?.live?.microphoneAccess?.() ?? Promise.resolve('granted'));
+  }
+  return current;
+}
+
 export type { AudioStatus, MidiStatus };

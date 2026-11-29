@@ -19,9 +19,11 @@ import type { Layer, ParameterDefinition } from '../shared/types';
 type Map = ReturnType<typeof useMap>;
 const RESTARTS = 'Changing this restarts the effect, so it can’t follow sound';
 
-export default function MapEffectTab({ map, shape, locked, linked, setNote }: { map: Map; shape: Shape; locked: boolean; linked: boolean; setNote: (text: string | null) => void }) {
+export default function MapEffectTab({ map, shape, locked, linked, setNote, layerIndex, selectLayer }: {
+  map: Map; shape: Shape; locked: boolean; linked: boolean; setNote: (text: string | null) => void;
+  layerIndex: number; selectLayer: (id: string) => void;
+}) {
   const source = shape.sourceId ? map.show.sources.find(s => s.id === shape.sourceId) ?? null : null;
-  const [layerIndex, setLayerIndex] = useState(0);
   const [oilFine, setOilFine] = useState(false);
   /** The two parts of an effect's settings, as Studio splits them: its look and shape, and its finish. */
   const [part, setPart] = useState<'settings' | 'finish'>('settings');
@@ -46,11 +48,12 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote }: { 
     const changed = Object.keys({ ...layer.params, ...next.params }).filter(k => layer.params[k] !== next.params[k]);
     const { params: _a, ...restBefore } = layer, { params: _b, ...restAfter } = next;
     const onlyNumbers = JSON.stringify(restBefore) === JSON.stringify(restAfter) && changed.every(k => typeof next.params[k] === 'number');
+    if (onlyNumbers && changed.length === 0) return;
     // One key for the whole change: the copy (if any) and the change are one undo step.
     const merge = grouper.current.key(onlyNumbers ? `param-${source.id}-${index}-${changed.join(',')}` : `project-${source.id}-${index}`);
     const id = target(merge);
     if (!id) return;
-    if (onlyNumbers && changed.length) {
+    if (onlyNumbers) {
       map.dispatch({ type: 'setSourceLayer', sourceId: id, layer: index, params: Object.fromEntries(changed.map(k => [k, next.params[k]])) }, merge);
     } else {
       const project = map.currentShow().sources.find(s => s.id === id)?.project ?? source.project;
@@ -74,7 +77,7 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote }: { 
       <button className="text-button" disabled={locked} title="Choose another picture for this shape" onClick={() => mapActions(map).play(shape.id, 'image', linked)}>Replace…</button>
     </div>}
     {layers.length > 1 && <div className="map-layer-chips" role="group" aria-label="Layer">{layers.map((l, i) =>
-      <button key={l.id} className={`look-chip ${i === index ? 'on' : ''}`} aria-pressed={i === index} onClick={() => setLayerIndex(i)}>{i + 1} · {l.name}</button>)}</div>}
+      <button key={l.id} className={`look-chip ${i === index ? 'on' : ''}`} aria-pressed={i === index} onClick={() => selectLayer(l.id)}>{i + 1} · {l.name}</button>)}</div>}
     <div className="tab-switch map-effect-parts" role="group" aria-label="Effect settings">{(['settings', 'finish'] as const).map(t =>
       <button key={t} aria-pressed={part === t} className={part === t ? 'active' : ''} onClick={() => setPart(t)}>{t === 'settings' ? 'Settings' : 'Finish'}</button>)}</div>
     {part === 'settings'

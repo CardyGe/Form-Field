@@ -9,6 +9,7 @@ const { version: applicationVersion } = require('../package.json');
 const fs = require('node:fs/promises');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const crypto = require('node:crypto');
 const live = require('./live.cjs');
 const map = require('./map.cjs');
@@ -227,14 +228,19 @@ function createWindow() {
   });
   const devURL = process.env.STUDIO_DEV_URL;
   if (devURL && (!/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(devURL))) throw new Error('STUDIO_DEV_URL must be a local development server.');
+  const studioFile = path.join(__dirname, '..', 'dist', 'index.html');
+  const studioURL = devURL ? new URL(devURL).href : pathToFileURL(studioFile).href;
   const session = window.webContents.session;
   // Everything is refused except camera video for this app's own windows: the studio, Live's output, and Map's output (Live in Map).
   const ours = contents => live.isCameraWindow(contents, { studio: () => window, isLiveOutput: c => !!liveControl?.isOutput(c), isMapOutput: c => !!mapControl?.isOutput(c) });
   // The studio window may also listen to sound and MIDI for reactivity; output windows never do.
   const studioWindow = contents => !!contents && !!window && !window.isDestroyed() && contents === window.webContents;
+  const studioPermission = (contents, permission, details) => studioWindow(contents) &&
+    ((permission !== 'midi' && permission !== 'midiSysex') ||
+      (details?.isMainFrame === true && details.requestingUrl?.split('#')[0] === studioURL));
   if (!session.protocol.isProtocolHandled('formfield-video')) session.protocol.handle('formfield-video', request => videoFiles.handle(request));
-  session.setPermissionRequestHandler((contents, permission, callback, details) => callback(live.allowPermission(permission, details, ours(contents), studioWindow(contents))));
-  session.setPermissionCheckHandler((contents, permission, _origin, details) => live.allowPermissionCheck(permission, details, ours(contents), studioWindow(contents)));
+  session.setPermissionRequestHandler((contents, permission, callback, details) => callback(live.allowPermission(permission, details, ours(contents), studioPermission(contents, permission, details))));
+  session.setPermissionCheckHandler((contents, permission, _origin, details) => live.allowPermissionCheck(permission, details, ours(contents), studioPermission(contents, permission, details)));
   const csp = ["default-src 'self'", `script-src 'self' 'wasm-unsafe-eval'${devURL ? " 'unsafe-inline'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob: formfield-video:", "font-src 'self' data:", `connect-src 'self' formfield-video:${devURL ? ` ${devURL} ${devURL.replace(/^http/, 'ws')}` : ''}`, "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "frame-src 'none'"].join('; ');
   session.webRequest.onHeadersReceived((details, callback) => callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } }));
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -246,7 +252,7 @@ function createWindow() {
   window.on('close', event => { if (!quitting && !approvedClosures.has(window)) { event.preventDefault(); void requestClose(); } });
   window.on('closed', () => { window = undefined; liveControl?.closeOutput(); mapControl?.closeOutput(); manager.interruptAll().catch(error => console.error(error)); });
   if (devURL) window.loadURL(devURL);
-  else window.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  else window.loadFile(studioFile);
 }
 
 app.whenReady().then(async () => {

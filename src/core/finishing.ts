@@ -98,11 +98,11 @@ export const GLOW_PARAMETERS:ParameterDefinition[]=[
  */
 export const PRINT_PARAMETERS:ParameterDefinition[]=[
  {key:'printMix',label:'Print screen',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the screened layer. 0 is off.'},
- {key:'printType',label:'Screen type',min:0,max:2,step:1,default:0,section:'Material',description:'Dots, lines or ordered dither.'},
+ {key:'printType',label:'Screen type',min:0,max:3,step:1,default:0,section:'Material',description:'Dots, lines, ordered dither or blue noise.'},
  {key:'printSize',label:'Screen size',min:1,max:64,step:.25,default:8,section:'Material',description:'Dot pitch, line pitch or the size of one dither cell, in pixels at 1080 lines.'},
  {key:'printAngle',label:'Screen angle',min:-90,max:90,step:.5,default:45,section:'Material',description:'Turns the whole screen about the frame centre, in degrees.'},
  {key:'printDot',label:'Dot shape',min:0,max:3,step:1,default:0,section:'Material',description:'Round, Classic (round dots that join into a checkerboard at mid tone, then round holes), Diamond or Square.'},
- {key:'printMatrix',label:'Dither matrix',min:0,max:2,step:1,default:2,section:'Material',description:'2×2, 4×4 or 8×8 Bayer pattern.'},
+ {key:'printMatrix',label:'Dither pattern',min:0,max:2,step:1,default:2,section:'Material',description:'2×2, 4×4 or 8×8 Bayer pattern.'},
  {key:'printScroll',label:'Screen travel per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'The screen slides this many whole cells along its angle per loop; the loop closes exactly.'},
  {key:'printFloor',label:'Tone floor',min:0,max:1,step:.01,default:0,section:'Material',description:'Tones below this print nothing.'},
  {key:'printCeiling',label:'Tone ceiling',min:0,max:1,step:.01,default:1,section:'Material',description:'Tones above this print the largest mark.'},
@@ -110,13 +110,15 @@ export const PRINT_PARAMETERS:ParameterDefinition[]=[
  {key:'printGain',label:'Dot gain',min:-1,max:1,step:.01,default:0,section:'Material',description:'Bends the tone curve: positive fattens the marks, negative thins them.'},
  {key:'printSoft',label:'Mark softness',min:0,max:1,step:.01,default:0,section:'Material',description:'0 is a crisp filtered edge; 1 softens each mark across half a cell.'},
  {key:'printInvert',label:'Invert',min:0,max:1,step:1,default:0,section:'Material',description:'Off: bright tone makes big marks, like light on dark. On: dark tone makes big marks, like ink on paper.'},
- {key:'printColour',label:'Screen colour',min:0,max:3,step:1,default:0,section:'Material',description:'Layer colour, one palette ink, three added RGB light screens, or four overprinted CMYK ink screens.'},
+ {key:'printColour',label:'Screen colour',min:0,max:4,step:1,default:0,section:'Material',description:'Layer colour, one palette ink, three added RGB light screens, four overprinted CMYK ink screens, or a retro palette.'},
  {key:'printInk',label:'Ink',min:1,max:6,step:1,default:1,section:'Material',description:'Palette swatch used by Palette ink.'},
  {key:'printPaper',label:'Paper',min:0,max:6,step:1,default:0,section:'Material',description:'0 leaves the gaps transparent; 1–6 fill them with that palette swatch, inside the layer\'s own coverage.'},
  {key:'printArea',label:'Print area',min:0,max:2,step:1,default:0,section:'Material',description:'Everywhere, edges only, or away from edges. Outside the area the layer shows as normal.'},
  {key:'printEdgeWidth',label:'Edge width',min:1,max:64,step:.5,default:12,section:'Material',description:'How far the edge band reaches from an edge, in pixels at 1080 lines.'},
  {key:'printEdgeSense',label:'Edge sensitivity',min:0,max:1,step:.01,default:.5,section:'Material',description:'How small a tone step counts as an edge. Higher finds fainter edges.'},
  {key:'printEdgeFeather',label:'Edge feather',min:0,max:1,step:.01,default:.25,section:'Material',description:'Softness of the boundary between screened and plain.'},
+ {key:'printRetro',label:'Retro palette',min:0,max:3,step:1,default:0,section:'Material',description:'Game Boy, CGA, Teletext or Green screen, used when Screen colour is Retro palette.'},
+ {key:'printShimmer',label:'Shimmer',min:0,max:1,step:1,default:0,section:'Motion',description:'On: the dither or blue-noise pattern changes each frame, so the screen shimmers. Off: it holds still.'},
 ];
 /**
  * Split: the layer's colour channels are pulled apart along a direction, so
@@ -234,6 +236,92 @@ export const MIRROR_PARAMETERS:ParameterDefinition[]=[
  {key:'mirrorAngle',label:'Mirror angle',min:-180,max:180,step:1,default:0,section:'Shape',description:'Turns the mirror lines, in degrees.'},
  {key:'mirrorTurns',label:'Mirror turns per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'Whole turns the mirror makes per loop; the loop closes exactly.'},
 ];
+/** LED wall: the picture rebuilt as a grid of glowing LEDs. Off by default (LED wall 0). */
+export const LED_PARAMETERS:ParameterDefinition[]=[
+ {key:'ledAmount',label:'LED wall',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to a wall of LEDs. 0 is off.'},
+ {key:'ledSize',label:'LED pitch',min:2,max:64,step:.25,default:10,section:'Shape',description:'Distance between LEDs, in pixels at 1080 lines.'},
+ {key:'ledDot',label:'LED size',min:.2,max:1,step:.01,default:.75,section:'Shape',description:'How much of each cell the LED fills.'},
+ {key:'ledShape',label:'LED shape',min:0,max:2,step:1,default:0,section:'Shape',description:'Round, square or stripes.'},
+ {key:'ledBrightness',label:'LED brightness',min:.5,max:4,step:.01,default:1.5,section:'Material',description:'How hard the LEDs shine.'},
+ {key:'ledGaps',label:'LED background',min:0,max:7,step:1,default:1,section:'Material',description:'What shows between the LEDs: transparent, black or a palette swatch.'},
+ {key:'ledDead',label:'Dead LEDs',min:0,max:.2,step:.001,default:0,section:'Material',description:'The share of LEDs that stay dark.'},
+ {key:'ledScan',label:'LED scan lines',min:0,max:1,step:.01,default:0,section:'Material',description:'Darkens alternate rows, like a scanned display.'},
+ {key:'ledFlicker',label:'LED flicker',min:0,max:1,step:.01,default:0,section:'Motion',description:'Each LED shimmers a little. Loops close exactly.'},
+];
+/** Characters: the picture rebuilt from text characters. Off by default (Characters 0). */
+export const CHAR_PARAMETERS:ParameterDefinition[]=[
+ {key:'charAmount',label:'Characters',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to text characters. 0 is off.'},
+ {key:'charSize',label:'Character size',min:4,max:96,step:.25,default:16,section:'Shape',description:'Height of one character cell, in pixels at 1080 lines.'},
+ {key:'charSet',label:'Character set',min:0,max:3,step:1,default:0,section:'Shape',description:'Density, Blocks, Binary or Dots.'},
+ {key:'charColour',label:'Character colour',min:0,max:1,step:1,default:0,section:'Material',description:'Layer colour or one palette ink.'},
+ {key:'charInk',label:'Character ink',min:1,max:6,step:1,default:1,section:'Material',description:'Palette swatch used by Palette ink.'},
+ {key:'charGaps',label:'Character background',min:0,max:7,step:1,default:1,section:'Material',description:'What shows behind the characters: transparent, black or a palette swatch.'},
+ {key:'charContrast',label:'Character contrast',min:.5,max:3,step:.01,default:1,section:'Material',description:'Stretches the tone that picks each character.'},
+ {key:'charSwaps',label:'Character swaps per loop',min:0,max:32,step:1,default:0,section:'Motion',description:'How often characters change to a different one, per loop. Loops close exactly.'},
+ {key:'charSwapChance',label:'Swap chance',min:0,max:1,step:.01,default:.05,section:'Material',description:'The share of cells that swap each time.'},
+];
+/** Tiles: the picture rebuilt from mosaic tiles, bricks or beads. Off by default (Tiles 0). */
+export const TILE_PARAMETERS:ParameterDefinition[]=[
+ {key:'tileAmount',label:'Tiles',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to tiles. 0 is off.'},
+ {key:'tileStyle',label:'Tile style',min:0,max:2,step:1,default:0,section:'Shape',description:'Mosaic, Brick or Beads.'},
+ {key:'tileSize',label:'Tile size',min:3,max:96,step:.25,default:18,section:'Shape',description:'Height of one tile, in pixels at 1080 lines.'},
+ {key:'tileGrout',label:'Grout width',min:0,max:.5,step:.01,default:.12,section:'Shape',description:'The gap between tiles, as a share of a tile.'},
+ {key:'tileGaps',label:'Grout colour',min:0,max:7,step:1,default:1,section:'Material',description:'What fills the grout: transparent, black or a palette swatch.'},
+ {key:'tileRelief',label:'Tile relief',min:0,max:1,step:.01,default:.5,section:'Material',description:'How much each tile is lit as a raised block.'},
+ {key:'tileLight',label:'Light angle',min:-180,max:180,step:1,default:135,section:'Material',description:'The direction the relief light comes from, in degrees.'},
+ {key:'tileJitter',label:'Irregularity',min:0,max:1,step:.01,default:.3,section:'Material',description:'How far each mosaic tile strays from the grid.'},
+];
+/** VHS: worn videotape with wobbling lines, bleeding colour, noise bands and a torn bottom edge. Off by default (VHS 0). */
+export const VHS_PARAMETERS:ParameterDefinition[]=[
+ {key:'vhsAmount',label:'VHS',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to worn videotape. 0 is off.'},
+ {key:'vhsTracking',label:'Tracking wobble',min:0,max:1,step:0.01,default:0.4,section:'Material',description:'How far lines wobble sideways.'},
+ {key:'vhsBleed',label:'Colour bleed',min:0,max:1,step:0.01,default:0.5,section:'Material',description:'How far colour smears sideways from edges.'},
+ {key:'vhsNoise',label:'Noise bands',min:0,max:1,step:0.01,default:0.3,section:'Material',description:'Strength of the noisy bands drifting through the picture.'},
+ {key:'vhsHeadSwitch',label:'Head switching',min:0,max:1,step:0.01,default:0.4,section:'Material',description:'How torn and shifted the bottom edge of the picture is.'},
+ {key:'vhsAge',label:'Tape age',min:0,max:1,step:0.01,default:0.3,section:'Material',description:'Overall wear: fade, grain and drift.'},
+ {key:'vhsRoll',label:'Rolling bar per loop',min:0,max:8,step:1,default:0,section:'Motion',description:'How many times a rolling bar crosses the picture per loop. Loops close exactly.'},
+];
+/** Dropout: bands of the picture drop out to black, noise or a held line. Off by default (Dropout 0). */
+export const DROP_PARAMETERS:ParameterDefinition[]=[
+ {key:'dropAmount',label:'Dropout',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to dropouts. 0 is off.'},
+ {key:'dropChance',label:'Dropout chance',min:0,max:1,step:0.01,default:0.15,section:'Material',description:'The chance, each frame, that a dropout starts.'},
+ {key:'dropBands',label:'Dropout bands',min:1,max:20,step:1,default:4,section:'Shape',description:'How many bands the picture is cut into.'},
+ {key:'dropFill',label:'Dropout fill',min:0,max:2,step:1,default:0,section:'Material',description:'What a dropout shows: black, noise or a held line.'},
+ {key:'dropBurst',label:'Burst length',min:1,max:8,step:1,default:1,section:'Motion',description:'How many frames a dropout lasts. Loops close exactly.'},
+];
+/** CRT: an old tube screen with curved glass, scan lines, a colour mask and dark corners. Off by default (CRT 0). */
+export const CRT_PARAMETERS:ParameterDefinition[]=[
+ {key:'crtAmount',label:'CRT',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to a tube screen. 0 is off.'},
+ {key:'crtCurve',label:'Screen curve',min:0,max:0.5,step:0.01,default:0.15,section:'Shape',description:'How far the glass bulges.'},
+ {key:'crtLines',label:'Scan lines',min:120,max:1080,step:1,default:480,section:'Shape',description:'How many scan lines the screen has.'},
+ {key:'crtLineDepth',label:'Scan line depth',min:0,max:1,step:0.01,default:0.5,section:'Material',description:'How dark the gaps between scan lines are.'},
+ {key:'crtMask',label:'Screen mask',min:0,max:3,step:1,default:1,section:'Shape',description:'None, Stripes, Slots or Dots.'},
+ {key:'crtMaskSize',label:'Mask size',min:1,max:12,step:0.25,default:5,section:'Shape',description:'Size of one mask cell, in pixels at 1080 lines.'},
+ {key:'crtCorners',label:'Dark corners',min:0,max:1,step:0.01,default:0.4,section:'Material',description:'How much the corners of the screen darken.'},
+ {key:'crtBezel',label:'Outside the screen',min:0,max:1,step:1,default:1,section:'Material',description:'What shows beyond the curved glass: transparent or black.'},
+ {key:'crtBrightness',label:'CRT brightness',min:0.5,max:3,step:0.01,default:1.3,section:'Material',description:'Makes up for the light the lines and mask take away.'},
+];
+/** JPEG damage: heavy picture compression with blocky detail, smeared colour and broken blocks. Off by default (JPEG damage 0). */
+export const JPEG_PARAMETERS:ParameterDefinition[]=[
+ {key:'jpegAmount',label:'JPEG damage',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to compression damage. 0 is off.'},
+ {key:'jpegQuality',label:'Quality',min:0,max:1,step:0.01,default:0.2,section:'Material',description:'How much detail survives. Low is blockier.'},
+ {key:'jpegBlock',label:'Block size',min:4,max:64,step:0.25,default:8,section:'Shape',description:'Size of one block, in pixels at 1080 lines.'},
+ {key:'jpegChroma',label:'Colour damage',min:0,max:1,step:0.01,default:0.5,section:'Material',description:'How much colour is smeared and lost.'},
+ {key:'jpegGlitch',label:'Broken blocks',min:0,max:1,step:0.01,default:0,section:'Material',description:'The share of blocks replaced with other blocks.'},
+ {key:'jpegGlitchSwaps',label:'Block changes per loop',min:0,max:32,step:2,default:4,section:'Motion',description:'How often broken blocks change, per loop, in steps of 2 so loops close exactly.'},
+];
+/** Databend: treats the picture as sound, with echoes, combs, folds, stutters and corruption. Off by default (Databend 0). */
+export const DATABEND_PARAMETERS:ParameterDefinition[]=[
+ {key:'databendAmount',label:'Databend',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to the bent picture. 0 is off.'},
+ {key:'databendMode',label:'Databend mode',min:0,max:4,step:1,default:0,section:'Shape',description:'Echo, Comb, Fold, Stutter or Corrupt.'},
+ {key:'databendAxis',label:'Direction',min:0,max:2,step:1,default:2,section:'Shape',description:'Across, Down or Wrap.'},
+ {key:'databendDistance',label:'Distance',min:1,max:960,step:0.5,default:120,section:'Shape',description:'How far each echo or fold reaches, in pixels at 1080 lines.'},
+ {key:'databendRepeats',label:'Repeats',min:1,max:8,step:1,default:4,section:'Material',description:'How many echoes are laid down.'},
+ {key:'databendFeedback',label:'Feedback',min:0,max:0.95,step:0.01,default:0.55,section:'Material',description:'How much of each echo feeds the next.'},
+ {key:'databendSplit',label:'Channel split',min:0,max:1,step:0.01,default:0.33,section:'Material',description:'How far the colour channels are pulled apart.'},
+ {key:'databendDepth',label:'Depth',min:0,max:1,step:0.01,default:0.25,section:'Material',description:'How deep the damage cuts into the picture.'},
+ {key:'databendCycles',label:'Cycles per loop',min:0,max:16,step:1,default:1,section:'Motion',description:'How many times Comb sweeps, or Stutter jumps and returns, per loop. Loops close exactly.'},
+];
 export const FINISH_PARAMETERS:ParameterDefinition[]=[
  {key:'toneContrast',label:'Tonal contrast',min:.5,max:2,step:.01,default:1,section:'Material',description:'Luminance contrast around the pivot, preserving colour ratios.'},
  {key:'tonePivot',label:'Contrast pivot',min:.05,max:.75,step:.01,default:.18,section:'Material',description:'Anchor for Tonal contrast. Neutral contrast leaves the pivot inactive.'},
@@ -246,6 +334,14 @@ export const FINISH_PARAMETERS:ParameterDefinition[]=[
  ...SLIT_PARAMETERS,
  ...GLOW_PARAMETERS,
  ...PRINT_PARAMETERS,
+ ...LED_PARAMETERS,
+ ...CHAR_PARAMETERS,
+ ...TILE_PARAMETERS,
+ ...VHS_PARAMETERS,
+ ...DROP_PARAMETERS,
+ ...CRT_PARAMETERS,
+ ...JPEG_PARAMETERS,
+ ...DATABEND_PARAMETERS,
  ...SPLIT_PARAMETERS,
  ...GRADIENT_PARAMETERS,
  ...GRADE_PARAMETERS,
@@ -262,6 +358,14 @@ export const FEEDBACK_KEYS=FEEDBACK_PARAMETERS.map(p=>p.key);
 export const SLIT_KEYS=SLIT_PARAMETERS.map(p=>p.key);
 export const GLOW_KEYS=GLOW_PARAMETERS.map(p=>p.key);
 export const PRINT_KEYS=PRINT_PARAMETERS.map(p=>p.key);
+export const LED_KEYS=LED_PARAMETERS.map(p=>p.key);
+export const CHAR_KEYS=CHAR_PARAMETERS.map(p=>p.key);
+export const TILE_KEYS=TILE_PARAMETERS.map(p=>p.key);
+export const VHS_KEYS=VHS_PARAMETERS.map(p=>p.key);
+export const DROP_KEYS=DROP_PARAMETERS.map(p=>p.key);
+export const CRT_KEYS=CRT_PARAMETERS.map(p=>p.key);
+export const JPEG_KEYS=JPEG_PARAMETERS.map(p=>p.key);
+export const DATABEND_KEYS=DATABEND_PARAMETERS.map(p=>p.key);
 export const SPLIT_KEYS=SPLIT_PARAMETERS.map(p=>p.key);
 export const GRADIENT_KEYS=GRADIENT_PARAMETERS.map(p=>p.key);
 export const GRADE_KEYS=GRADE_PARAMETERS.map(p=>p.key);

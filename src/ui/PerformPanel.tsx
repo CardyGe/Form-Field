@@ -12,6 +12,7 @@ import { presetComposition, type EditAction } from '../map/editor';
 import { checkSet } from '../perform/check-set';
 import { importMapScenes } from '../perform/import-scenes';
 import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, uniqueCopy, zonesFromGroups } from '../perform/grid-edit';
+import { MIDIMIX_PERFORM_INPUTS } from '../perform/midimix';
 import type { PerformView } from '../perform/service';
 import { beatAt } from '../perform/timing';
 import { BEATS_PER_BAR, MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
@@ -284,7 +285,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const line = nextLine(view, set, canStart);
   const stateWord = view.clock.state.toUpperCase();
   const beatInBar = view.running ? ((Math.floor(beatAt(view.clock, performance.timeOrigin + performance.now()) - view.clock.barOffset) % BEATS_PER_BAR) + BEATS_PER_BAR) % BEATS_PER_BAR : -1;
-  const midiWord = view.midi === 'connected' ? 'on' : view.midi === 'lost' ? 'lost' : 'on screen';
+  const midiWord = view.midi === 'connected' ? 'connected' : view.midi === 'lost' ? 'lost' : 'on screen';
   const fps = map.wallState?.fps;
 
   return <section className="live-shell pf-shell" role="region" aria-label="Perform">
@@ -362,7 +363,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     </aside>}
     {checkOpen && <aside className="pf-sound pf-check" aria-label="Check Set" data-controller-keys>
       <div className="pf-aside-head"><strong>Check Set</strong><button type="button" className="pf-head-btn" aria-label="Close Check Set" onClick={() => setCheckOpen(false)}>Close</button></div>
-      <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
+      <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed, midiInputs: MIDIMIX_PERFORM_INPUTS }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
     </aside>}
     {zoneMenu && <MapMenu x={zoneMenu.x} y={zoneMenu.y} label={`Place for zone ${zoneMenu.zone + 1}`} entries={zoneEntries(zoneMenu.zone)} onClose={() => setZoneMenu(null)} />}
     {confirming && <div className="pf-confirm" role="dialog" aria-modal="true" aria-label="End the show?" onKeyDown={e => { if (e.key === 'Escape') setConfirming(false); }}>

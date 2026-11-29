@@ -6,6 +6,7 @@ import type { Signals } from './signals';
 
 export type MidiStatus = { state: 'off' } | { state: 'on'; devices: string[] } | { state: 'unavailable'; reason: string };
 export interface MidiClockSink { midiTick(t: number): void; midiStart(t: number): void; midiContinue(t: number): void; midiStop(): void }
+type MidiMessage = (data: Uint8Array, input: MIDIInput) => void;
 
 export class MidiInput {
   status: MidiStatus = { state: 'off' };
@@ -16,42 +17,96 @@ export class MidiInput {
   lastMessage = 0;
   private access: MIDIAccess | null = null;
   private learning: ((signal: string) => void) | null = null;
+  private readonly wired = new Set<MIDIInput>();
+  private readonly messages = new Set<MidiMessage>();
+  private readonly portChanges = new Set<() => void>();
+  private enabled = false;
+  private users = 0;
 
   constructor(private readonly clock: MidiClockSink) {}
 
   private starting: Promise<void> | null = null;
-  private generation = 0;
   start(): Promise<void> {
+    this.enabled = true;
+    return this.connect();
+  }
+
+  /** Keep the ports open for a dedicated controller without changing the saved MIDI preference. */
+  retain(): () => void {
+    this.users++;
+    void this.connect();
+    return () => { this.users--; this.closeIfUnused(); };
+  }
+
+  get inputs(): MIDIInput[] { return [...this.wired]; }
+  get outputs(): MIDIOutput[] { return [...(this.access?.outputs.values() ?? [])].filter(p => p.state === 'connected'); }
+
+  listen(listener: MidiMessage): () => void {
+    this.messages.add(listener);
+    return () => { this.messages.delete(listener); };
+  }
+
+  watchPorts(listener: () => void): () => void {
+    this.portChanges.add(listener);
+    listener();
+    return () => { this.portChanges.delete(listener); };
+  }
+
+  private connect(): Promise<void> {
     if (this.access) return Promise.resolve();
     // One request at a time: two would hear every message twice (and double the clock).
     this.starting ??= this.open().finally(() => { this.starting = null; });
     return this.starting;
   }
+
   private async open(): Promise<void> {
-    const generation = this.generation;
     try {
       const access = await navigator.requestMIDIAccess({ sysex: false });
-      if (generation !== this.generation) return; // stopped meanwhile
+      if (!this.enabled && !this.users) return;
       this.access = access;
       const wire = () => {
-        for (const input of access.inputs.values()) input.onmidimessage = e => { if (e.data) this.receive(e.data, performance.now() / 1000); };
-        this.status = { state: 'on', devices: [...access.inputs.values()].map(i => i.name ?? 'MIDI input') };
-        this.onStatus(this.status);
+        const connected = new Set([...access.inputs.values()].filter(input => input.state === 'connected'));
+        for (const input of this.wired) {
+          if (connected.has(input)) continue;
+          this.wired.delete(input);
+          input.onmidimessage = null;
+        }
+        for (const input of connected) {
+          if (this.wired.has(input)) continue;
+          this.wired.add(input);
+          input.onmidimessage = e => {
+            if (!e.data) return;
+            if (this.enabled) this.receive(e.data, performance.now() / 1000);
+            for (const listen of this.messages) listen(e.data, input);
+          };
+        }
+        this.report({ state: 'on', devices: [...connected].map(i => i.name ?? 'MIDI input') });
       };
       access.onstatechange = wire;
       wire();
     } catch (error) {
-      this.status = { state: 'unavailable', reason: String((error as Error)?.message ?? error) };
-      this.onStatus(this.status);
+      if (this.enabled || this.users) this.report({ state: 'unavailable', reason: String((error as Error)?.message ?? error) });
     }
   }
 
   stop(): void {
-    this.generation++;
-    if (this.access) { this.access.onstatechange = null; for (const input of this.access.inputs.values()) input.onmidimessage = null; }
+    this.enabled = false;
+    this.closeIfUnused();
+  }
+
+  private closeIfUnused(): void {
+    if (this.enabled || this.users) return;
+    if (this.access) this.access.onstatechange = null;
+    for (const input of this.wired) input.onmidimessage = null;
+    this.wired.clear();
     this.access = null;
-    this.status = { state: 'off' };
+    this.report({ state: 'off' });
+  }
+
+  private report(status: MidiStatus): void {
+    this.status = status;
     this.onStatus(this.status);
+    for (const listener of this.portChanges) listener();
   }
 
   /** The next control or note that moves goes to `callback` instead of only to the signals. Null stops learning. */

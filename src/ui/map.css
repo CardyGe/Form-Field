@@ -98,6 +98,17 @@
 .map-inspector *, .map-inspector *::before, .map-inspector *::after { box-sizing: border-box; }
 .map-inspector select, .map-inspector input:not([type="checkbox"]):not([type="color"]) { width: 100%; max-width: 100%; min-width: 0; }
 .map-detail-head { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: end; }
+.map-midi-controls {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.map-midi-controls summary { cursor: pointer; color: var(--accent); }
+.map-midi-controls dl { display: grid; gap: 3px; margin: 8px 0; }
+.map-midi-controls dl > div { display: grid; grid-template-columns: minmax(90px, 1fr) 1fr; gap: 8px; }
+.map-midi-controls dt { color: var(--muted); }
+.map-midi-controls dd, .map-midi-controls p { margin: 0; }
 .map-colour input { width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
 .map-content-card { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,0.02); }
 .map-content-top { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: center; }

@@ -1,4 +1,6 @@
+import type { OrbitalClock } from '../core/orbital';
 import { EmberSmokeAudio, usesEmberSmokeAudio, type SmokeAudioFrame } from '../react/ember-smoke';
+import { TileLightAudio, usesTileLightAudio } from '../react/tile-light';
 import type { Signals } from '../react/signals';
 import {FINISH_PARAMETERS} from '../core/finishing';
 import { InstrumentRenderer } from './InstrumentRenderer';
@@ -6,6 +8,7 @@ import { ProgramGate, ProgramsCompiling, retryWhenLinked, type LinkingProgram } 
 import { isInstrument } from '../core/instruments';
 import * as THREE from 'three';
 import { GraphicRenderer } from './GraphicRenderer';
+import { OrbitalRenderer } from './OrbitalRenderer';
 import { KaleidoscopeRenderer, kaleidoscopeInputMode } from './KaleidoscopeRenderer';
 import { graphicRenderPlan } from './graphic-view';
 import { imageFit, sourceViewMatrix } from './source-view';
@@ -14,7 +17,8 @@ import { evaluateLayer, frameCount, phaseAtFrame } from '../core/timeline';
 import { echoAppliedInSource, echoFade, echoSettings, feedbackActive, feedbackFragment, frameAtPhase, historyFrames, kaleidoscopeInput } from './feedback';
 import { channelSliceCounts, echoWeights, previewSliceScale, slicePhase, sliceWarpScale, slitActive, slitFragment, sliceDelays, sliceSourceRenders } from './slitscan';
 import { TIME_ECHO, TIME_MEDIAN, medianFramePlan, type MedianPlan, timeGatherFragment, timeMedianFragment, timeMode, timeTargetNeeds } from './time-stats';
-import { KALEIDOSCOPE_INPUT, parameterDefinitions } from '../core/project';
+import { KALEIDOSCOPE_INPUT, parameterDefinitions, SURFACE_FOLD } from '../core/project';
+import { FOLDED_FOIL_FORM } from '../core/foil';
 import type { Layer, Project } from '../shared/types';
 import { encodePNG } from './png';
 import { fractalFragment } from './fractal';
@@ -22,15 +26,20 @@ import { oilFieldsFragment, oilPaintFragment, oilLensFragment } from './oil';
 import { oilMotion, OIL_WAKE_SAMPLES } from './oil-motion';
 import { OilPatternBaker } from './oil-pattern';
 import { liquidFragment } from './liquid';
+import { FoldTransition, type FoldTransitionFrame } from './fold-transition';
 import { ScopeRenderer } from './ScopeRenderer';
 import { SmokeCloudRenderer } from './SmokeCloud';
 import { compositesPlainly, plainOverFragment } from './smoke-cloud-composite';
 import { MeridianRenderer, type MeridianRuntime } from './MeridianRenderer';
 import { MeridianGovernor, type MeridianQuality } from '../meridian/governor';
-import { printActive, printUniforms } from './print-screen';
+import { BLUE_NOISE_SIZE, blueNoise, printActive, printShimmerShift, printUniforms, retroColours } from './print-screen';
 import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap } from './bloom';
 import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, whiteBalance } from './colour-lens';
 import { layerWarpView, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
+import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive } from './tiles';
+import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
+import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
+import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
 import { packDroplets, liquidPackKey, LIQUID_BINS, LIQUID_SLOTS } from './liquid-pack';
 import { finiteEvolving } from '../core/playback';
@@ -39,6 +48,7 @@ import { super8ProjectorFragment } from './super8-projector';
 import type { GpuTimer } from './gpu-timer';
 import { super8Clock, super8History, super8Transport, SUPER8_HISTORY } from './super8-motion';
 import { sculptureDeformation, sculptureDetail, createSculptureTorusGeometry } from './sculpture';
+import { foilBackgroundFragment, foilReflection } from './foil';
 import {
   fullscreenVertex, surfaceFragment, imageFragment, compositeFragment,
   finishFragment, displayFragment,
@@ -47,7 +57,9 @@ import {
 
 const TAU = Math.PI * 2;
 const SCULPTURE_SHAPE_DEFAULTS = Object.fromEntries(parameterDefinitions('sculpture')
-  .filter(({ key }) => ['form','lobes','thickness','stretch','curl','foldFrequency','asymmetry','ridgeScale'].includes(key))
+  .filter(({ key }) => ['form','lobes','thickness','stretch','curl','foldFrequency','asymmetry','ridgeScale',
+    'foilBody','foilMotion','foilDirection','foilTravel','foilFlow','foilGather','foilDelay','foilHold','foilWidth',
+    'foilHighlightWidth','foilSparkle','foilOptics','foilDispersion','foilColourTravel','foilGrey'].includes(key))
   .map(({ key, default: value }) => [key,value]));
 const FRACTAL_DEFAULTS = Object.fromEntries(parameterDefinitions('fractal')
   .filter(({ key }) => !['cycles','saturation','hue','colorMode','colorSteps','colorMix'].includes(key)).map(({ key, default: value }) => [key, value]));
@@ -117,7 +129,8 @@ function surfaceUniforms(): Uniforms {
   return {
     ...viewUniforms(),
     uPalette: { value: DEFAULT_PALETTE.map((hex) => new THREE.Color(hex)) },
-    uAspect: { value: 1 }, uPhase: { value: 0 }, uSeed: { value: 0 },
+    uAspect: { value: 1 }, uPhase: { value: 0 }, uLoopPhase: { value: 0 }, uSeed: { value: 0 },
+    uFoldMorphFrom: { value: 0 }, uFoldMorphMix: { value: 1 }, uFoldMorphDirection: { value: 0 },
     uResolution:{value:new THREE.Vector2(1,1)},
     ...Object.fromEntries(Object.entries(SURFACE_DEFAULTS).map(([key,value])=>[`u${key[0].toUpperCase()}${key.slice(1)}`,{value}])),
   };
@@ -132,6 +145,11 @@ function target(depth = false, bytes = false): THREE.WebGLRenderTarget {
   });
   result.texture.colorSpace = bytes ? THREE.NoColorSpace : THREE.LinearSRGBColorSpace;
   return result;
+}
+
+/** The uniforms every JPEG damage pass shares (signalCommon's and the block size). */
+function jpegUniforms(): Uniforms {
+  return { uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 }, uBlock: { value: 8 }, uChromaX: { value: 8 }, uN: { value: 8 }, uNc: { value: 8 } };
 }
 
 function number(layer: Layer, key: string, fallback: number): number {
@@ -149,6 +167,7 @@ function number(layer: Layer, key: string, fallback: number): number {
 const COMPILE_WAIT_MS = 15000;
 
 export class StudioRenderer {
+  private tileLightAudio?: TileLightAudio;
   private emberAudio?: EmberSmokeAudio;
   /** Reused by render() to read the canvas size without allocating. */
   private readonly canvasSize = new THREE.Vector2();
@@ -186,6 +205,7 @@ export class StudioRenderer {
   private readonly super8: THREE.ShaderMaterial;
   private readonly super8Projector: THREE.ShaderMaterial;
   private super8Source: THREE.WebGLRenderTarget | null = null;
+  private orbital: OrbitalRenderer | null = null;
   private graphicSource: THREE.WebGLRenderTarget | null = null;
   private readonly liquid: THREE.ShaderMaterial;
   private readonly liquidLayouts = new Map<string, THREE.DataTexture>();
@@ -194,6 +214,9 @@ export class StudioRenderer {
   private plainOver: THREE.ShaderMaterial | null = null;
   /** For checks: draws every layer through the full compositor. */
   fullCompositorOnly = false;
+  private readonly foldTransitions = new Map<string, FoldTransition>();
+  private readonly foldFrames = new Map<string, FoldTransitionFrame>();
+  private foldProject: string | null = null;
   private previewPlaying = true;
   private meridian: MeridianRenderer | null = null;
   private readonly meridianRuntime: MeridianRuntime = {};
@@ -279,6 +302,68 @@ export class StudioRenderer {
     uMirrorAmount: { value: 0 }, uMirrorMode: { value: 0 }, uMirrorSegments: { value: 6 }, uMirrorTurn: { value: 0 },
     uLayerView: { value: new THREE.Matrix3() }, uLayerInverse: { value: new THREE.Matrix3() }, uLayerMoved: { value: 0 }, uLayerBounded: { value: 0 }, uLayerExtent: { value: new THREE.Vector2(1, 1) }, uPictureInset: { value: new THREE.Vector2(0, 0) },
   });
+  /** Material tiles: the cell colours and the rebuilt layer, shared by all layers and built on first use. */
+  private tileCells: THREE.WebGLRenderTarget | null = null;
+  private tileTarget: THREE.WebGLRenderTarget | null = null;
+  private readonly cellColour = material(cellColourFragment, {
+    uSource: { value: null }, uSourceSize: { value: new THREE.Vector2(1, 1) }, uCellUv: { value: new THREE.Vector2(1, 1) }, uRows: { value: 1 },
+    uOrigin: { value: new THREE.Vector2() }, uOddShift: { value: 0 },
+  });
+  /** Characters: each set's glyphs, drawn on first use and kept until the tile targets are released. */
+  private readonly glyphTextures = new Map<string, { texture: THREE.DataTexture; count: number; columns: number }>();
+  private readonly tile = material(tileFragment, {
+    uSource: { value: null }, uCells: { value: null }, uGrid: { value: new THREE.Vector2(1, 1) }, uCellsSize: { value: new THREE.Vector2(1, 1) }, uCellUv: { value: new THREE.Vector2(1, 1) },
+    uCellPx: { value: new THREE.Vector2(1, 1) }, uSeed: { value: 0 }, uPhase: { value: 0 },
+    uLedAmount: { value: 0 }, uLedDot: { value: .75 }, uLedShape: { value: 0 }, uLedBrightness: { value: 1.5 }, uLedDead: { value: 0 },
+    uLedScan: { value: 0 }, uLedFlicker: { value: 0 }, uLedCycles: { value: 10 }, uLedGapOn: { value: 1 }, uLedGap: { value: new THREE.Color() },
+    uGlyphs: { value: null }, uCharGrid: { value: new THREE.Vector2(1, 1) }, uCharCellUv: { value: new THREE.Vector2(1, 1) }, uCharCellPx: { value: new THREE.Vector2(1, 1) },
+    uCharOrigin: { value: 0 }, uCharAmount: { value: 0 }, uCharCount: { value: 2 }, uCharColumns: { value: 2 }, uCharGlyphPx: { value: GLYPH_PX }, uCharSpread: { value: GLYPH_SPREAD },
+    uCharContrast: { value: 1 }, uCharInkOn: { value: 0 }, uCharGapOn: { value: 1 }, uCharSwaps: { value: 0 }, uCharSwapChance: { value: 0 },
+    uCharInk: { value: new THREE.Color() }, uCharGap: { value: new THREE.Color() },
+    uTileGrid: { value: new THREE.Vector2(1, 1) }, uTileCellUv: { value: new THREE.Vector2(1, 1) }, uTileCellPx: { value: new THREE.Vector2(1, 1) }, uTileLight: { value: new THREE.Vector2(-1, 0) },
+    uTileOrigin: { value: 0 }, uTileAmount: { value: 0 }, uTileStyle: { value: 0 }, uTileGrout: { value: .12 }, uTileRelief: { value: .5 }, uTileJitter: { value: .3 },
+    uTileGapOn: { value: 1 }, uTileGap: { value: new THREE.Color() },
+  });
+  /** This frame's loop length in seconds, so LED flicker keeps its pace on long and short loops. */
+  private loopSeconds = 10;
+  /** Signal path: two targets the stages ping-pong between, shared by all layers and built on first use. */
+  private signalTargets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null = null;
+  private readonly vhs = material(vhsFragment, {
+    uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 },
+    uPhase: { value: 0 }, uTracking: { value: .4 }, uBleed: { value: .5 }, uNoise: { value: .3 }, uHead: { value: .4 }, uAge: { value: .3 }, uRoll: { value: 0 },
+  });
+  private readonly drop = material(dropFragment, {
+    uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 },
+    uFrames: { value: 1 }, uChance: { value: .15 }, uBands: { value: 4 }, uFill: { value: 0 }, uBurst: { value: 1 },
+  });
+  private readonly crt = material(crtFragment, {
+    uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 },
+    uCurve: { value: .15 }, uScanLines: { value: 480 }, uDepth: { value: .5 }, uMask: { value: 1 }, uMaskSize: { value: 5 }, uCorners: { value: .4 }, uBezel: { value: 1 }, uBright: { value: 1.3 },
+  });
+  private readonly databend = material(databendFragment, {
+    uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 },
+    uPhase: { value: 0 }, uFrames: { value: 1 }, uMode: { value: 0 }, uAxis: { value: 2 }, uDistance: { value: 120 }, uRepeats: { value: 4 }, uFeedback: { value: .55 },
+    uSplit: { value: .33 }, uDepth: { value: .5 }, uCycles: { value: 1 },
+  });
+  /**
+   * JPEG damage: two grid targets (one texel per sample of every block) and one as wide as the grid and as tall as the
+   * frame. They grow to fit at once, shrink at the start of a frame when the last frame needed under half of them,
+   * each pass drawing into its own corner, and go with the signal targets.
+   */
+  private jpegTargets: { grid: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]; columns: THREE.WebGLRenderTarget } | null = null;
+  /** How many times the JPEG targets were reallocated, for the checks. */
+  jpegReallocations = 0;
+  /** The largest size each JPEG target (grid, grid, columns) was asked for this frame. */
+  private jpegNeed: [number, number][] = [[0, 0], [0, 0], [0, 0]];
+  private readonly jpegRows = material(jpegFragments.rowsForward, jpegUniforms());
+  private readonly jpegStepTable = new Float32Array(128).fill(1);
+  private readonly jpegColumns = material(jpegFragments.columnsForward, { ...jpegUniforms(), uGrid: { value: null }, uSteps: { value: this.jpegStepTable } });
+  private readonly jpegColumnsInverse = material(jpegFragments.columnsInverse, { ...jpegUniforms(), uTerms: { value: null } });
+  private readonly jpegRowsInverse = material(jpegFragments.rowsInverse, {
+    ...jpegUniforms(), uTerms: { value: null }, uColumns: { value: null }, uBlocks: { value: new THREE.Vector2(1, 1) }, uChroma: { value: .5 }, uGlitch: { value: 0 }, uSlot: { value: 0 },
+  });
+  /** This frame's loop length in frames, so per-frame randomness repeats on seeks and across the loop seam. */
+  private loopFrames = 300;
   private readonly feedbackStates = new Map<string, FeedbackState>();
   /** Exports need the full steady state; the preview may approximate after a seek. */
   private exactFeedback = false;
@@ -286,6 +371,13 @@ export class StudioRenderer {
   private readonly sculptureCamera = new THREE.PerspectiveCamera(40, 1, .1, 50);
   private readonly sculptureGeometry = new THREE.SphereGeometry(1, 320, 192);
   private readonly sculptureTorusGeometry = createSculptureTorusGeometry();
+  private foilGeometry: THREE.BoxGeometry | null = null;
+  private readonly foilBackground = material(foilBackgroundFragment, {
+    uStart: { value: new THREE.Color() }, uEnd: { value: new THREE.Color() },
+    uRose: { value: new THREE.Color() }, uAqua: { value: new THREE.Color() },
+    uDirection: { value: new THREE.Vector2() }, uOpacity: { value: 0 },
+    uBody: { value: 0 }, uPhase: { value: 0 }, uColourTravel: { value: 0 },
+  });
   private readonly sculptureMaterial: THREE.MeshPhysicalMaterial;
   private readonly sculptureDepthMaterial: THREE.MeshDepthMaterial;
   private readonly sculpture: THREE.Mesh;
@@ -303,10 +395,15 @@ export class StudioRenderer {
     studioPhase: { value: 0 }, studioFold: { value: .6 }, studioRidges: { value: .5 },
     studioBreath: { value: .25 }, studioSeed: { value: 1 },
     studioOpening: { value: .55 }, studioTwist: { value: .3 },
+    studioFoilBase: { value: new THREE.Color() }, studioFoilMain: { value: new THREE.Color() }, studioFoilSecondary: { value: new THREE.Color() },
+    studioFoilHighlight: { value: new THREE.Color() }, studioFoilWarm: { value: new THREE.Color() }, studioFoilLightPower: { value: 1 },
+    studioFoilLightAngle: { value: 0 }, studioFoilFilm: { value: 0 },
     ...Object.fromEntries(Object.entries(SCULPTURE_SHAPE_DEFAULTS).map(([key,value])=>[`studio${key[0].toUpperCase()}${key.slice(1)}`,{value}])) ,
   };
   private readonly assets = new Map<string, Asset>();
   private readonly fallback: THREE.DataTexture;
+  /** Print screen's blue-noise threshold tile: one red byte per cell, read exactly. */
+  private readonly printNoise: THREE.DataTexture;
   private width = 1;
   private height = 1;
   private disposed = false;
@@ -348,6 +445,10 @@ export class StudioRenderer {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     this.fallback.needsUpdate = true;
+    this.printNoise = new THREE.DataTexture(blueNoise(), BLUE_NOISE_SIZE, BLUE_NOISE_SIZE, THREE.RedFormat, THREE.UnsignedByteType);
+    this.printNoise.magFilter = this.printNoise.minFilter = THREE.NearestFilter;
+    this.printNoise.wrapS = this.printNoise.wrapT = THREE.RepeatWrapping;
+    this.printNoise.unpackAlignment = 1; this.printNoise.generateMipmaps = false; this.printNoise.needsUpdate = true;
 
     this.surface = material(surfaceFragment, surfaceUniforms());
     this.fractal = material(fractalFragment, {
@@ -412,6 +513,8 @@ export class StudioRenderer {
       ...Object.fromEntries(BLOOM_HEIGHTS.map((_, i) => [`uGlowLevel${i}`, { value: this.fallback }])),
       uGlowChannels: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector3()) }, uGlowStreakMap: { value: this.fallback }, uGlowColour: { value: new THREE.Color() }, uGlowOn: { value: 0 },
       uPrintOn: { value: 0 }, uPrintCells: { value: 135 }, uPrintOffset: { value: 0 }, uPrintAngles: { value: [0, 0, 0, 0] },
+      uPrintNoise: { value: this.printNoise }, uPrintShift: { value: new THREE.Vector2() },
+      uPrintRetroColours: { value: Array.from({ length: 8 }, () => new THREE.Color()) }, uPrintRetroCount: { value: 2 },
       ...Object.fromEntries(FINISH_PARAMETERS.map(d=>['u'+d.key[0].toUpperCase()+d.key.slice(1),{value:d.default}])),
       uSaturation: {value:1}, uHue: {value:0}, uExposure:{value:1},
       uColorMode:{value:0},uColorSteps:{value:6},uColorMix:{value:1},uColorOffset:{value:0},
@@ -486,23 +589,36 @@ export class StudioRenderer {
       Object.assign(shader.uniforms, this.sculptureUniforms);
       shader.vertexShader = 'uniform mat3 uViewInverse;\nvarying vec3 studioSource;\n' + sculptureDeformation + '\n' + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>',
-        '#include <beginnormal_vertex>\nobjectNormal = studioNormal(position);');
+        '#include <beginnormal_vertex>\nobjectNormal = studioNormal(position, normal);');
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
         'vec3 transformed = studioDeform(position);\nstudioSource = studioSourceCoordinates(position);');
       shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nvec2 viewOffset=uViewInverse[0].xy+uViewInverse[1].xy+2.*uViewInverse[2].xy-vec2(1.);\ngl_Position.xy=mat2(uViewInverse)*gl_Position.xy+viewOffset*gl_Position.w;');
-      shader.fragmentShader = sculptureDetail + '\n' + shader.fragmentShader;
+      shader.fragmentShader = sculptureDetail + '\n' + foilReflection + '\n' + shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
-        '#include <normal_fragment_maps>\nnormal = studioDetailNormal(-vViewPosition, normal);');
+        `#include <normal_fragment_maps>
+        float foilFootprint=0.;
+        if(studioForm>3.5 && studioFoilBody>.5) {
+          normal=studioInflatedFoilNormal(-vViewPosition,normal,foilFootprint);
+        } else {
+          normal=studioDetailNormal(-vViewPosition,normal);
+        }`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+        if(studioForm>3.5) {
+          if(studioFoilGrey>.5) outgoingLight=vec3(dot(outgoingLight,vec3(.2126,.7152,.0722)));
+          else outgoingLight=outgoingLight*(studioFoilBody>.5 ? .49 : 1.)+
+            studioFoilLight(normal,normalize(vViewPosition),roughnessFactor,foilFootprint);
+        }
+        #include <opaque_fragment>`);
     };
-    this.sculptureMaterial.customProgramCacheKey = () => 'form-field-sculpture-v7-view';
+    this.sculptureMaterial.customProgramCacheKey = () => 'form-field-sculpture-v11-foil';
     this.sculptureDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     this.sculptureDepthMaterial.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.sculptureUniforms);
       shader.vertexShader = sculptureDeformation + '\n' + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = studioDeform(position);');
     };
-    this.sculptureDepthMaterial.customProgramCacheKey = () => 'form-field-sculpture-depth-v6';
+    this.sculptureDepthMaterial.customProgramCacheKey = () => 'form-field-sculpture-depth-v10-foil';
     this.sculpture = new THREE.Mesh(this.sculptureGeometry, this.sculptureMaterial);
     // Shader deformation moves vertices outside the original sphere bounds.
     this.sculpture.frustumCulled = false;
@@ -675,6 +791,9 @@ export class StudioRenderer {
       if (!project.layers.some(layer => layer.kind === 'oil' && layer.visible)) this.releaseOilTargets();
       this.scope?.keepEmberLayers(new Set(project.layers.filter(layer => layer.kind === 'scope' && layer.visible && layer.params.scopeMode === 1).map(layer => layer.id)));
       this.smokeClouds?.keep(new Set(project.layers.filter(layer => layer.kind === 'smokecloud' && layer.visible).map(layer => layer.id)));
+      const orbitalIds = new Set(project.layers.filter(layer => layer.visible && layer.kind === 'orbital').map(layer => layer.id));
+      if (orbitalIds.size) this.orbital?.keep(orbitalIds);
+      else if (this.orbital) { this.orbital.dispose(); this.orbital = null; }
       if (!project.layers.some(layer => layer.kind === 'graphic' && layer.visible)) {
         this.graphicSource?.dispose(); this.graphicSource = null;
       }
@@ -879,7 +998,7 @@ export class StudioRenderer {
     return texture;
   }
 
-  private drawSource(layer: Layer, phase: number, original: Layer = layer, duration = 10, smokeAudio?: SmokeAudioFrame): THREE.Texture {
+  private drawSource(layer: Layer, phase: number, original: Layer = layer, duration = 10, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock): THREE.Texture {
     const aspect = this.width / this.height;
     const surface = this.tiling ? this.tiledSurface ??= tiledSurfaceMaterial() : this.surface;
     const uniforms=layer.kind==='surface'?surface.uniforms:layer.kind==='fractal'?this.fractal.uniforms:
@@ -892,6 +1011,9 @@ export class StudioRenderer {
     const localPhase = phase * cycles;
     if (isInstrument(layer.kind)) {
       this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration);
+    } else if (layer.kind === 'orbital') {
+      this.orbital ??= new OrbitalRenderer();
+      this.orbital.draw(this.renderer, this.source, layer, phase, duration, this.width, this.height, orbitalClock, this.previewPlaying);
     } else if (layer.kind === 'graphic') {
       if (!this.graphicSource) {
         this.graphicSource = target(true);
@@ -902,7 +1024,7 @@ export class StudioRenderer {
       }
       const plan=graphicRenderPlan(layer,phase,this.width,this.height,this.maxTargetSize);
       if (this.graphicSource.width !== plan.width || this.graphicSource.height !== plan.height) this.graphicSource.setSize(plan.width,plan.height);
-      this.graphics.draw(this.renderer,this.graphicSource,layer,phase,plan.width,plan.height,plan.inView);
+      this.graphics.draw(this.renderer,this.graphicSource,layer,phase,plan.width,plan.height,plan.inView,signals);
       return this.graphicSource.texture;
     } else if (layer.kind === 'super8') {
       this.drawSuper8(layer, original, phase, duration);
@@ -928,10 +1050,17 @@ export class StudioRenderer {
     } else if (layer.kind === 'surface') {
       const u = surface.uniforms;
       (u.uResolution.value as THREE.Vector2).set(this.width,this.height);
-      u.uAspect.value = aspect; u.uPhase.value = localPhase;
+      u.uAspect.value = aspect; u.uPhase.value = localPhase; u.uLoopPhase.value = phase;
       u.uSeed.value = number(layer, 'seed', 0) % 1_000_003;
       for (const [key, fallback] of Object.entries(SURFACE_DEFAULTS)) {
         u[`u${key[0].toUpperCase()}${key.slice(1)}`].value = number(layer, key, fallback);
+      }
+      const morph = this.foldFrames.get(original.id);
+      if (layer.params.style === SURFACE_FOLD) {
+        u.uFoldShape.value = morph?.to ?? u.uFoldShape.value;
+        u.uFoldMorphFrom.value = morph?.from ?? u.uFoldShape.value;
+        u.uFoldMorphMix.value = morph?.mix ?? 1;
+        u.uFoldMorphDirection.value = morph?.angle ?? 0;
       }
       const colors = u.uPalette.value as THREE.Color[];
       for (let i = 0; i < 6; i++) colors[i].set(layer.palette[i] ?? DEFAULT_PALETTE[i]);
@@ -1004,17 +1133,23 @@ export class StudioRenderer {
     } else {
       const u = this.sculptureUniforms;
       for(const [key,value] of Object.entries(SCULPTURE_SHAPE_DEFAULTS))u[`studio${key[0].toUpperCase()}${key.slice(1)}`].value=number(layer,key,value);
-      this.sculpture.geometry=number(layer,'form',0)>=2?this.sculptureTorusGeometry:this.sculptureGeometry;
+      const form = number(layer, 'form', 0);
+      const foil = form === FOLDED_FOIL_FORM;
+      const inflated = foil && u.studioFoilBody.value === 1;
+      const grey = foil && number(layer, 'foilGrey', 0) === 1;
+      this.sculpture.geometry = foil && !inflated
+        ? (this.foilGeometry ??= new THREE.BoxGeometry(2, 2, 2, 176, 152, 1))
+        : !foil && form >= 2 ? this.sculptureTorusGeometry : this.sculptureGeometry;
       u.studioPhase.value = localPhase;
       u.studioFold.value = number(layer, 'fold', .6); u.studioRidges.value = number(layer, 'ridges', .5);
       u.studioOpening.value = number(layer, 'opening', .55); u.studioTwist.value = number(layer, 'twist', .3);
       u.studioBreath.value = number(layer, 'breath', .25); u.studioSeed.value = number(layer, 'seed', 1) % 1_000_003;
-      this.sculptureMaterial.color.set(layer.palette[0] ?? '#f6dfef').lerp(new THREE.Color('#ffffff'), .10).multiplyScalar(.58);
+      this.sculptureMaterial.color.set(grey ? '#b7b7b7' : layer.palette[0] ?? '#f6dfef').lerp(new THREE.Color('#ffffff'), .10).multiplyScalar(.58);
       this.sculptureMaterial.sheenColor.set(layer.palette[2] ?? '#bdb7eb');
-      this.sculptureMaterial.roughness = number(layer, 'roughness', .3);
-      this.sculptureMaterial.metalness = THREE.MathUtils.lerp(Math.max(0,.48-this.sculptureMaterial.roughness*.55),1,number(layer,'metallic',0));
-      this.sculptureMaterial.clearcoat=number(layer,'clearcoat',.82);
-      this.sculptureMaterial.sheen=number(layer,'sheen',.23);
+      this.sculptureMaterial.roughness = grey ? .46 : number(layer, 'roughness', .3);
+      this.sculptureMaterial.metalness = grey ? .05 : THREE.MathUtils.lerp(Math.max(0,.48-this.sculptureMaterial.roughness*.55),1,number(layer,'metallic',0));
+      this.sculptureMaterial.clearcoat=grey ? 0 : number(layer,'clearcoat',.82);
+      this.sculptureMaterial.sheen=foil ? 0 : number(layer,'sheen',.23);
       const film=number(layer,'filmScale',1);
       this.sculptureMaterial.iridescenceThicknessMinimum=110*film;
       this.sculptureMaterial.iridescenceThicknessMaximum=1050*film;
@@ -1026,8 +1161,8 @@ export class StudioRenderer {
       const extent=2.2*Math.max(1,number(layer,'stretch',1))+.4*number(layer,'asymmetry',0);
       const shadowCamera=this.keyLight.shadow.camera;
       if(shadowCamera.right!==extent){Object.assign(shadowCamera,{left:-extent,right:extent,top:extent,bottom:-extent});shadowCamera.updateProjectionMatrix();}
-      this.sculptureMaterial.iridescence = number(layer, 'iridescence', .85);
-      const breath = number(layer, 'breath', .25);
+      this.sculptureMaterial.iridescence = grey ? 0 : number(layer, 'iridescence', .85);
+      const breath = foil ? 0 : number(layer, 'breath', .25);
       // Spin turns the form a whole number of times per loop about a tilted
       // axis, so its silhouette keeps changing and the loop still closes.
       const spin = Math.round(number(layer, 'spin', 0)) * localPhase;
@@ -1043,13 +1178,43 @@ export class StudioRenderer {
       this.sculptureScene.environmentRotation.y = light * .35;
       this.keyLight.position.set(Math.sin(light) * 4.5, 2.8, Math.cos(light) * 4.5);
       this.ensureEnvironment();
+      const background = foil && !grey ? number(layer, 'foilBackground', 0) : 0;
+      if (foil) {
+        u.studioFoilBase.value.set(layer.palette[0]);
+        u.studioFoilMain.value.set(layer.palette[1]);
+        u.studioFoilSecondary.value.set(layer.palette[2]);
+        u.studioFoilHighlight.value.set(layer.palette[3]);
+        u.studioFoilWarm.value.set(layer.palette[5]);
+        u.studioFoilLightAngle.value = light;
+        u.studioFoilLightPower.value = power;
+        u.studioFoilFilm.value = this.sculptureMaterial.iridescence;
+      }
       this.renderer.setRenderTarget(this.source);
-      this.renderer.render(this.sculptureScene, this.sculptureCamera);
+      if (background > 0) {
+        const backdrop = this.foilBackground.uniforms;
+        const angle = number(layer, 'foilBackgroundAngle', .7);
+        backdrop.uStart.value.set(layer.palette[4]);
+        backdrop.uEnd.value.set(layer.palette[5]);
+        backdrop.uRose.value.set(layer.palette[2]);
+        backdrop.uAqua.value.set(layer.palette[1]);
+        backdrop.uDirection.value.set(Math.cos(angle), Math.sin(angle));
+        backdrop.uOpacity.value = background;
+        backdrop.uBody.value = inflated ? 1 : 0;
+        backdrop.uPhase.value = localPhase;
+        backdrop.uColourTravel.value = u.studioFoilColourTravel.value;
+        this.draw(this.foilBackground, this.source);
+        const autoClear = this.renderer.autoClear;
+        this.renderer.autoClear = false;
+        try { this.renderer.render(this.sculptureScene, this.sculptureCamera); }
+        finally { this.renderer.autoClear = autoClear; }
+      } else {
+        this.renderer.render(this.sculptureScene, this.sculptureCamera);
+      }
     }
     return this.source.texture;
   }
 
-  private renderFrame(project: Project, phase: number, width: number, height: number, smokeAudio?: SmokeAudioFrame): void {
+  private renderFrame(project: Project, phase: number, width: number, height: number, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock): void {
     this.assertUsable();
     if (!Number.isFinite(phase)) throw new Error('Frame phase must be finite.');
     if (project.layers.length > 4) throw new Error('This version supports at most four composition layers.');
@@ -1057,6 +1222,7 @@ export class StudioRenderer {
     this.tiling = project.tileEdges === true && tileBlockers(project).length === 0;
     // Tiled sources wrap, so Glow and outlines read across the frame edges.
     setWrap(this.source, this.tiling);
+    this.shrinkJpeg();
     this.renderer.info.reset();
     this.renderer.setClearColor(0, 0);
     this.renderer.setRenderTarget(this.accumA); this.renderer.clear();
@@ -1065,6 +1231,8 @@ export class StudioRenderer {
     const wrapped = ((phase % TAU) + TAU) % TAU;
     const duration = frameCount(project) * project.fps.den / project.fps.num;
     const total = frameCount(project);
+    this.loopSeconds = duration;
+    this.loopFrames = total;
     this.meridianRuntime.loopFrames = total;
     this.releaseFeedback(project);
     this.releaseTimeTargets(project);
@@ -1088,23 +1256,28 @@ export class StudioRenderer {
       if (layer.opacity <= 0) continue;
       this.belowInput = hasBelow && layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) === KALEIDOSCOPE_INPUT.below
         ? this.captureBelow(below.texture) : null;
+      const clipClock = finiteEvolving(original) || (original.kind === 'orbital' && original.params.orbitPlayback !== 1 && orbitalClock === undefined);
+      const drawPhase = clipClock ? Math.max(0, Math.min(TAU, phase)) : original.kind === 'super8' ? wrapped : sourcePhase;
       const sourceTexture = feedback ? this.feedbackSource(original, framePhase, total, duration)
         : slitActive(original) ? this.slitSource(original, wrapped, total, duration)
-        : this.drawSource(layer, finiteEvolving(original) ? Math.max(0,Math.min(TAU,phase)) : original.kind === 'super8' ? wrapped : sourcePhase, original, duration, smokeAudio);
+        : this.drawSource(layer, drawPhase, original, duration, smokeAudio, signals, orbitalClock);
       const warped = warpActive(original) ? this.warpSource(original, layer, sourceTexture, below.texture, wrapped, width, height) : sourceTexture;
-      const finished = lensActive(original) ? this.lensSource(original, layer, warped, wrapped, width, height) : warped;
+      const lensed = lensActive(original) ? this.lensSource(original, layer, warped, wrapped, width, height) : warped;
+      const finished = tilesActive(original) ? this.tileSource(original, layer, lensed, wrapped, width, height) : lensed;
+      const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
       // Exports always use the full compositor; a live untouched Smoke Cloud does not need its cost at 4K.
+      // A layer with a tile amount above zero is not untouched, so only the plain source reaches this path.
       if (!this.exporting && !this.fullCompositorOnly && compositesPlainly(layer, this.tiling)) {
         // Alone in the frame, it is already the finished composite: drawing it over nothing changes no pixel.
-        if (project.layers.filter(item => item.visible).length === 1) { soleSource = finished; continue; }
+        if (project.layers.filter(item => item.visible).length === 1) { soleSource = signalled; continue; }
         this.plainOver ??= new THREE.ShaderMaterial({ vertexShader: fullscreenVertex, fragmentShader: plainOverFragment, uniforms: { uBelow: { value: null }, uSource: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
-        this.plainOver.uniforms.uBelow.value = below.texture; this.plainOver.uniforms.uSource.value = finished;
+        this.plainOver.uniforms.uBelow.value = below.texture; this.plainOver.uniforms.uSource.value = signalled;
         this.draw(this.plainOver, next);
         [below, next] = [next, below];
         continue;
       }
       const u = this.composite.uniforms;
-      u.uBelow.value = below.texture; u.uSource.value = finished;
+      u.uBelow.value = below.texture; u.uSource.value = signalled;
       (u.uTranslation.value as THREE.Vector2).set(layer.transform.x, -layer.transform.y);
       (u.uTexel.value as THREE.Vector2).set(1 / width, 1 / height);
       u.uAspect.value = width / height; u.uScale.value = layer.transform.scale;
@@ -1126,8 +1299,8 @@ export class StudioRenderer {
       u.uMaskSize.value = layer.mask.size; u.uMaskSoftness.value = layer.mask.softness;
       u.uMaskInvert.value = Number(layer.mask.invert);
       u.uGlow.value = number(layer, 'glow', layer.kind === 'sculpture' ? .12 : 0);
-      this.bindGlow(original, layer, finished, width, height);
-      this.bindPrint(original, layer, wrapped);
+      this.bindGlow(original, layer, signalled, width, height);
+      this.bindPrint(original, layer, wrapped, total);
       for(const d of FINISH_PARAMETERS)u['u'+d.key[0].toUpperCase()+d.key.slice(1)].value=number(layer,d.key,d.default);
       u.uSaturation.value=number(layer,'saturation',1);u.uHue.value=number(layer,'hue',0);
       // Original Fractal exposure stays in its original source pass; new colour
@@ -1298,6 +1471,254 @@ export class StudioRenderer {
   }
 
   /**
+   * Material tiles: rebuilds the layer from a grid of cells after Warp and
+   * Colour and Lens and before Glow, so LED light can glow. Its targets are its
+   * own, so it never enters the echo history. Cells are sized in pixels of a
+   * 1080-line frame and fixed to the frame, so previews and 4K exports match.
+   */
+  tileSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    if (!tilesActive(original)) return source;
+    // A modulated amount can rest at zero, where there is nothing to do.
+    const amount = (key: string) => Math.min(1, Math.max(0, number(layer, key, 0)));
+    const led = amount('ledAmount'), chars = amount('charAmount'), tiles = amount('tileAmount');
+    if (led <= 0 && chars <= 0 && tiles <= 0) return source;
+    // The grids sit side by side in one target, so each keeps to its share of the widest target the GPU allows.
+    const share = Math.floor(this.maxTargetSize / ((led > 0 ? 1 : 0) + (chars > 0 ? 1 : 0) + (tiles > 0 ? 1 : 0))), most = this.maxTargetSize;
+    const ledGrid = fitCellGrid(width, height, number(layer, 'ledSize', 10), share, most), charGrid = fitCellGrid(width, height, number(layer, 'charSize', 16), share, most);
+    const tileGrid = fitCellGrid(width, height, number(layer, 'tileSize', 18), share - 1, most), style = Math.min(2, Math.max(0, Math.round(number(layer, 'tileStyle', 0))));
+    // LED cells sit at the target's left edge, character cells to their right and tile cells after those. Tiles keep
+    // a spare column, so Brick's offset rows have a cell for the part brick at each end.
+    const ledCols = led > 0 ? ledGrid.cols : 0, charCols = chars > 0 ? charGrid.cols : 0, tileCols = tiles > 0 ? tileGrid.cols + 1 : 0;
+    const rows = Math.max(led > 0 ? ledGrid.rows : 0, chars > 0 ? charGrid.rows : 0, tiles > 0 ? tileGrid.rows : 0);
+    if (!this.tileCells) {
+      this.tileCells = target();
+      this.tileCells.texture.minFilter = this.tileCells.texture.magFilter = THREE.NearestFilter;
+    }
+    const cells = this.tileCells;
+    // Grow only: layers at different sizes share the target, each drawing into its corner of it.
+    const cols = ledCols + charCols + tileCols;
+    if (cells.width < cols || cells.height < rows) cells.setSize(Math.max(cells.width, cols), Math.max(cells.height, rows));
+    const c = this.cellColour.uniforms;
+    c.uSource.value = source; (c.uSourceSize.value as THREE.Vector2).set(width, height);
+    const average = (grid: ReturnType<typeof fitCellGrid>, origin: number, columns = grid.cols, oddShift = 0) => {
+      cells.viewport.set(origin, 0, columns, grid.rows);
+      (c.uCellUv.value as THREE.Vector2).set(grid.cellUv[0], grid.cellUv[1]); c.uRows.value = grid.rows;
+      (c.uOrigin.value as THREE.Vector2).set(origin, 0); c.uOddShift.value = oddShift;
+      // A clear empties the whole target, so the second grid must not clear the first.
+      if (origin > 0) this.drawOnto(this.cellColour, cells); else this.draw(this.cellColour, cells);
+    };
+    if (led > 0) average(ledGrid, 0);
+    if (chars > 0) average(charGrid, ledCols);
+    // Brick's odd rows average the half-cell-offset footprint of each brick, so its colour is the brick's own.
+    if (tiles > 0) average(tileGrid, ledCols + charCols, tileCols, style === 1 ? .5 : 0);
+    this.tileTarget ??= target();
+    const output = this.tileTarget;
+    if (output.width !== width || output.height !== height) output.setSize(width, height);
+    setWrap(output, this.tiling);
+    const u = this.tile.uniforms;
+    u.uSource.value = source; u.uCells.value = cells.texture;
+    (u.uCellsSize.value as THREE.Vector2).set(cells.width, cells.height);
+    // Wrapped to 0..1000: a negative seed would make the shader's unsigned hash input undefined.
+    u.uSeed.value = ((number(layer, 'seed', 0) % 1000) + 1000) % 1000; u.uPhase.value = phase;
+    // Background fill: 0 Transparent, 1 Black, then the layer's palette swatches.
+    const fill = (key: string, on: { value: unknown }, colour: { value: unknown }) => {
+      const gaps = Math.round(number(layer, key, 1));
+      on.value = Number(gaps >= 1);
+      (colour.value as THREE.Color).set(gaps >= 2 ? layer.palette[gaps - 2] ?? DEFAULT_PALETTE[gaps - 2] : '#000000');
+    };
+    u.uLedAmount.value = led;
+    if (led > 0) {
+      (u.uGrid.value as THREE.Vector2).set(ledGrid.cols, ledGrid.rows);
+      (u.uCellUv.value as THREE.Vector2).set(ledGrid.cellUv[0], ledGrid.cellUv[1]);
+      (u.uCellPx.value as THREE.Vector2).set(ledGrid.cellUv[0] * width, ledGrid.cellUv[1] * height);
+      u.uLedDot.value = number(layer, 'ledDot', .75);
+      u.uLedShape.value = Math.round(number(layer, 'ledShape', 0)); u.uLedBrightness.value = Math.max(0, number(layer, 'ledBrightness', 1.5));
+      u.uLedDead.value = number(layer, 'ledDead', 0); u.uLedScan.value = number(layer, 'ledScan', 0);
+      u.uLedFlicker.value = number(layer, 'ledFlicker', 0);
+      // About one shimmer a second, as whole cycles per loop.
+      u.uLedCycles.value = Math.max(1, Math.round(this.loopSeconds));
+      fill('ledGaps', u.uLedGapOn, u.uLedGap);
+    }
+    u.uCharAmount.value = chars;
+    if (chars > 0) {
+      const set = CHAR_SETS[Math.min(CHAR_SETS.length - 1, Math.max(0, Math.round(number(layer, 'charSet', 0))))], glyphs = this.glyphTexture(set.glyphs);
+      u.uGlyphs.value = glyphs.texture; u.uCharCount.value = glyphs.count; u.uCharColumns.value = glyphs.columns;
+      (u.uCharGrid.value as THREE.Vector2).set(charGrid.cols, charGrid.rows); u.uCharOrigin.value = ledCols;
+      (u.uCharCellUv.value as THREE.Vector2).set(charGrid.cellUv[0], charGrid.cellUv[1]);
+      (u.uCharCellPx.value as THREE.Vector2).set(charGrid.cellUv[0] * width, charGrid.cellUv[1] * height);
+      u.uCharContrast.value = number(layer, 'charContrast', 1);
+      // 0 Layer colour, 1 Palette ink: swatch 1..6 of the layer's palette.
+      const inkOn = Math.round(number(layer, 'charColour', 0)) === 1, ink = Math.min(6, Math.max(1, Math.round(number(layer, 'charInk', 1)))) - 1;
+      u.uCharInkOn.value = Number(inkOn); (u.uCharInk.value as THREE.Color).set(layer.palette[ink] ?? DEFAULT_PALETTE[ink]);
+      fill('charGaps', u.uCharGapOn, u.uCharGap);
+      u.uCharSwaps.value = Math.max(0, Math.round(number(layer, 'charSwaps', 0))); u.uCharSwapChance.value = Math.min(1, Math.max(0, number(layer, 'charSwapChance', .05)));
+    }
+    u.uTileAmount.value = tiles;
+    if (tiles > 0) {
+      (u.uTileGrid.value as THREE.Vector2).set(tileCols, tileGrid.rows); u.uTileOrigin.value = ledCols + charCols; u.uTileStyle.value = style;
+      (u.uTileCellUv.value as THREE.Vector2).set(tileGrid.cellUv[0], tileGrid.cellUv[1]);
+      (u.uTileCellPx.value as THREE.Vector2).set(tileGrid.cellUv[0] * width, tileGrid.cellUv[1] * height);
+      u.uTileGrout.value = Math.min(1, Math.max(0, number(layer, 'tileGrout', .12)));
+      u.uTileRelief.value = Math.min(1, Math.max(0, number(layer, 'tileRelief', .5)));
+      u.uTileJitter.value = Math.min(1, Math.max(0, number(layer, 'tileJitter', .3)));
+      // Light angle in degrees on screen: 0 from the right, counter-clockwise, 90 from the top. The shader's y runs down.
+      const angle = number(layer, 'tileLight', 135) * Math.PI / 180;
+      (u.uTileLight.value as THREE.Vector2).set(Math.cos(angle), -Math.sin(angle));
+      fill('tileGaps', u.uTileGapOn, u.uTileGap);
+    }
+    this.draw(this.tile, output);
+    return output.texture;
+  }
+
+  /**
+   * Signal path: damages the finished layer like a worn broadcast after the tile pass and before Glow, so CRT light
+   * can glow. Each active stage runs in pass order, ping-ponging between two targets of its own, so it never enters
+   * the echo history, and is mixed with its input by that effect's amount. Sizes are in pixels of a 1080-line frame;
+   * per-frame randomness hashes the loop frame, so seeks and the loop seam repeat.
+   */
+  signalSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    if (!signalActive(original)) return source;
+    const amount = (key: string) => Math.min(1, Math.max(0, number(layer, key, 0)));
+    const frames = Math.max(1, this.loopFrames), frame = loopFrame(phase, frames);
+    // Wrapped to 0..1000: a negative seed would make the shader's unsigned hash input undefined.
+    const seed = ((number(layer, 'seed', 0) % 1000) + 1000) % 1000;
+    let input = source, next = 0;
+    for (const stage of signalStages(original)) {
+      const program = { vhs: this.vhs, drop: this.drop, crt: this.crt, jpeg: this.jpegRowsInverse, databend: this.databend }[stage];
+      // A modulated amount can rest at zero, where there is nothing to do.
+      const mix = amount(`${stage}Amount`);
+      if (!program || mix <= 0) continue;
+      this.signalTargets ??= [target(), target()];
+      const output = this.signalTargets[next];
+      if (output.width !== width || output.height !== height) output.setSize(width, height);
+      setWrap(output, this.tiling);
+      if (stage === 'jpeg') {
+        this.jpegStage(layer, input, output, { width, height, seed, frame, frames, mix });
+        input = output.texture; next = 1 - next;
+        continue;
+      }
+      const u = program.uniforms;
+      u.uSource.value = input; (u.uSize.value as THREE.Vector2).set(width, height); u.uLines.value = 1080 / height;
+      u.uSeed.value = seed; u.uFrame.value = frame; u.uAmount.value = mix;
+      const within = (key: string, low: number, high: number, fallback: number) => Math.min(high, Math.max(low, number(layer, key, fallback)));
+      if (stage === 'databend') {
+        u.uPhase.value = phase; u.uFrames.value = frames;
+        u.uMode.value = Math.round(within('databendMode', 0, 4, 0)); u.uAxis.value = Math.round(within('databendAxis', 0, 2, 2));
+        u.uDistance.value = within('databendDistance', 1, 960, 120); u.uRepeats.value = Math.round(within('databendRepeats', 1, 8, 4));
+        u.uFeedback.value = within('databendFeedback', 0, .95, .55); u.uSplit.value = amount('databendSplit'); u.uDepth.value = amount('databendDepth');
+        // Whole cycles only, so the loop closes.
+        u.uCycles.value = Math.round(within('databendCycles', 0, 16, 1));
+      } else if (stage === 'vhs') {
+        u.uPhase.value = phase;
+        u.uTracking.value = amount('vhsTracking'); u.uBleed.value = amount('vhsBleed'); u.uNoise.value = amount('vhsNoise');
+        u.uHead.value = amount('vhsHeadSwitch'); u.uAge.value = amount('vhsAge');
+        // Whole passes only, so the loop closes.
+        u.uRoll.value = Math.max(0, Math.round(number(layer, 'vhsRoll', 0)));
+      } else if (stage === 'crt') {
+        u.uCurve.value = within('crtCurve', 0, .5, .15); u.uScanLines.value = within('crtLines', 120, 1080, 480);
+        u.uDepth.value = amount('crtLineDepth'); u.uCorners.value = amount('crtCorners');
+        u.uMask.value = Math.min(3, Math.max(0, Math.round(number(layer, 'crtMask', 1))));
+        u.uMaskSize.value = within('crtMaskSize', 1, 12, 5);
+        u.uBezel.value = Math.min(1, Math.max(0, Math.round(number(layer, 'crtBezel', 1))));
+        u.uBright.value = within('crtBrightness', .5, 3, 1.3);
+      } else {
+        u.uFrames.value = frames; u.uChance.value = amount('dropChance');
+        u.uBands.value = Math.min(20, Math.max(1, Math.round(number(layer, 'dropBands', 4))));
+        u.uFill.value = Math.min(2, Math.max(0, Math.round(number(layer, 'dropFill', 0))));
+        u.uBurst.value = Math.min(8, Math.max(1, Math.round(number(layer, 'dropBurst', 1))));
+      }
+      this.draw(program, output);
+      input = output.texture; next = 1 - next;
+    }
+    return input;
+  }
+
+  /**
+   * JPEG damage in four passes (see jpeg-blocks.ts): rows forward and columns forward with quantising into the grid,
+   * columns inverse into a grid-wide, frame-tall target, then rows inverse into this stage's output with broken blocks
+   * and the mix. Broken blocks change on `jpegGlitchSwaps` slots of the loop: the loop frame (nearest, with the closing
+   * frame mapped back to 0) picks its slot, so seeks repeat and the seam closes.
+   */
+  private jpegStage(layer: Layer, input: THREE.Texture, output: THREE.WebGLRenderTarget, at: { width: number; height: number; seed: number; frame: number; frames: number; mix: number }): void {
+    const { width, height } = at;
+    const within = (key: string, low: number, high: number, fallback: number) => Math.min(high, Math.max(low, number(layer, key, fallback)));
+    // Changes come in pairs: a closing loop cannot change exactly once.
+    const block = within('jpegBlock', 4, 64, 8), chroma = within('jpegChroma', 0, 1, .5), swaps = 2 * Math.round(within('jpegGlitchSwaps', 0, 32, 4) / 2);
+    const { cols, rows } = blockGrid(width, height, block), { n, nc } = jpegSamples(block, height);
+    // Brightness blocks n x n texels each from the left, then colour blocks (2x2 brightness blocks each) nc x nc each.
+    const chromaX = cols * n, gridW = chromaX + Math.ceil(cols / 2) * nc, gridH = Math.max(rows * n, Math.ceil(rows / 2) * nc);
+    // Grow to fit at once and note the need; shrinking waits for the next frame (see shrinkJpeg), so layers of
+    // different sizes in one frame share the targets without reallocating them.
+    const need = this.jpegNeed;
+    const fit = (rt: THREE.WebGLRenderTarget, w: number, h: number, i: number) => {
+      if (rt.width < w || rt.height < h) { rt.setSize(Math.max(rt.width, w), Math.max(rt.height, h)); this.jpegReallocations++; }
+      need[i] = [Math.max(need[i][0], w), Math.max(need[i][1], h)];
+      rt.viewport.set(0, 0, w, h);
+    };
+    // Two channels are enough: a brightness term, or two colour terms.
+    const pair = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    this.jpegTargets ??= { grid: [pair(), pair()], columns: pair() };
+    const [rowTerms, terms] = this.jpegTargets.grid, columns = this.jpegTargets.columns;
+    fit(rowTerms, gridW, gridH, 0); fit(terms, gridW, gridH, 1); fit(columns, gridW, height, 2);
+    for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) {
+      const u = program.uniforms;
+      u.uSource.value = input; (u.uSize.value as THREE.Vector2).set(width, height); u.uLines.value = 1080 / height;
+      u.uSeed.value = at.seed; u.uFrame.value = at.frame; u.uAmount.value = at.mix; u.uBlock.value = block; u.uChromaX.value = chromaX; u.uN.value = n; u.uNc.value = nc;
+    }
+    this.draw(this.jpegRows, rowTerms);
+    this.jpegColumns.uniforms.uGrid.value = rowTerms.texture;
+    jpegSteps(within('jpegQuality', 0, 1, .2), chroma, this.jpegStepTable);
+    this.draw(this.jpegColumns, terms);
+    this.jpegColumnsInverse.uniforms.uTerms.value = terms.texture;
+    this.draw(this.jpegColumnsInverse, columns);
+    const u = this.jpegRowsInverse.uniforms;
+    u.uTerms.value = terms.texture; u.uColumns.value = columns.texture; (u.uBlocks.value as THREE.Vector2).set(cols, rows);
+    u.uChroma.value = chroma; u.uGlitch.value = within('jpegGlitch', 0, 1, 0);
+    u.uSlot.value = swaps > 0 ? Math.floor(at.frame * swaps / at.frames) : 0;
+    this.draw(this.jpegRowsInverse, output);
+  }
+
+  /**
+   * At the start of a frame: a JPEG target more than twice what the last frame needed of it shrinks to that need.
+   * The new frame grows it again only if it needs more.
+   */
+  private shrinkJpeg(): void {
+    const targets = this.jpegTargets;
+    if (targets) [...targets.grid, targets.columns].forEach((rt, i) => {
+      const [w, h] = this.jpegNeed[i];
+      if (w > 0 && h > 0 && w * h < rt.width * rt.height / 2) { rt.setSize(w, h); this.jpegReallocations++; }
+    });
+    this.jpegNeed = [[0, 0], [0, 0], [0, 0]];
+  }
+
+  private releaseJpeg(): void {
+    if (this.jpegTargets) { for (const rt of [...this.jpegTargets.grid, this.jpegTargets.columns]) rt.dispose(); this.jpegTargets = null; }
+    for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) {
+      for (const key of ['uSource', 'uGrid', 'uTerms', 'uColumns']) if (program.uniforms[key]) program.uniforms[key].value = null;
+    }
+  }
+
+  /** A character set's glyphs as edge distances, one channel, built once and kept until the tile targets go. */
+  private glyphTexture(glyphs: string): { texture: THREE.DataTexture; count: number; columns: number } {
+    let entry = this.glyphTextures.get(glyphs);
+    if (!entry) {
+      const atlas = buildGlyphAtlas(glyphs, GLYPH_PX);
+      // Half floats, which every WebGL2 device filters; the distances need far less precision than they give.
+      const texture = new THREE.DataTexture(Uint16Array.from(atlas.field, v => THREE.DataUtils.toHalfFloat(v)), atlas.width, atlas.height, THREE.RedFormat, THREE.HalfFloatType);
+      texture.minFilter = texture.magFilter = THREE.LinearFilter; texture.generateMipmaps = false;
+      texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; texture.needsUpdate = true;
+      entry = { texture, count: Array.from(glyphs).length, columns: atlas.columns };
+      this.glyphTextures.set(glyphs, entry);
+    }
+    return entry;
+  }
+
+  private releaseGlyphs(): void {
+    for (const entry of this.glyphTextures.values()) entry.texture.dispose();
+    this.glyphTextures.clear(); this.tile.uniforms.uGlyphs.value = null;
+  }
+
+  /**
    * Glow finish: blurs the bright light of the layer's finished source for the
    * composite pass. It reads the source after Feedback and Time displacement
    * and writes only to its own targets, so it never enters the echo history.
@@ -1330,12 +1751,19 @@ export class StudioRenderer {
    * needs no targets of its own and never enters the echo history. Its
    * geometry is in frame units, the same at every render size.
    */
-  private bindPrint(original: Layer, layer: Layer, loopPhase: number): void {
+  private bindPrint(original: Layer, layer: Layer, loopPhase: number, frames: number): void {
     const u = this.composite.uniforms, on = printActive(original) && number(layer, 'printMix', 0) > 0;
     u.uPrintOn.value = Number(on);
     if (!on) return;
     const screen = printUniforms(layer, loopPhase);
     u.uPrintCells.value = screen.cells; u.uPrintAngles.value = screen.angles; u.uPrintOffset.value = screen.scroll;
+    // Shimmer moves the threshold pattern by whole cells once per loop frame.
+    (u.uPrintShift.value as THREE.Vector2).fromArray(printShimmerShift(layer, loopPhase, frames));
+    // Retro palettes are sRGB hex, dark to light; Color.set converts them to the linear light the composite works in.
+    const colours = retroColours(number(layer, 'printRetro', 0));
+    const slots = u.uPrintRetroColours.value as THREE.Color[];
+    for (let i = 0; i < slots.length; i++) slots[i].set(colours[Math.min(i, colours.length - 1)]);
+    u.uPrintRetroCount.value = colours.length;
   }
 
   private sourcePhase(original: Layer, wrapped: number, duration: number): number {
@@ -1647,8 +2075,32 @@ export class StudioRenderer {
     state.previousValid = true; state.exact = true; state.settle = null;
   }
 
-  /** True while a paused preview is still refining a feedback history. */
+  private beginFoldFrame(project: Project, now: number, signals?: Signals): void {
+    if (this.foldProject !== project.id) {
+      this.foldTransitions.clear();
+      this.foldProject = project.id;
+    }
+    const beat = signals?.['tempo.beat'], phase = signals?.['tempo.phase'];
+    const tempo = beat === undefined || phase === undefined ? null : beat + phase;
+    for (const layer of project.layers) {
+      if (!layer.visible || layer.opacity <= 0 || layer.kind !== 'surface' || layer.params.style !== SURFACE_FOLD) continue;
+      const p = layer.params, shape = p.foldShape ?? 0;
+      let transition = this.foldTransitions.get(layer.id);
+      if (!transition) {
+        transition = new FoldTransition(shape);
+        this.foldTransitions.set(layer.id, transition);
+      }
+      this.foldFrames.set(layer.id, transition.update({
+        shape, duration: p.foldMorphTime ?? .75, hold: p.foldMorphHold ?? 0,
+        angle: p.foldMorphAngle ?? 0, nextBeat: !!p.foldMorphBeat,
+      }, now, tempo));
+    }
+    for (const id of this.foldTransitions.keys()) if (!this.foldFrames.has(id)) this.foldTransitions.delete(id);
+  }
+
+  /** Keep a paused preview drawing while a morph or effect history is settling. */
   needsRefresh(): boolean {
+    for (const transition of this.foldTransitions.values()) if (transition.pending) return true;
     for (const state of this.feedbackStates.values()) if (state.settle) return true;
     return (this.scope?.needsRefresh() ?? false) || (this.smokeClouds?.needsRefresh() ?? false);
   }
@@ -1679,6 +2131,15 @@ export class StudioRenderer {
     if (!needs.driver && this.slitDriverTarget) { this.slitDriverTarget.dispose(); this.slitDriverTarget = null; slit.uDriver.value = this.fallback; }
     if (this.lensTarget && !project.layers.some(layer => layer.visible && lensActive(layer))) { this.lensTarget.dispose(); this.lensTarget = null; }
     if (this.warpTarget && !project.layers.some(layer => layer.visible && warpActive(layer))) { this.warpTarget.dispose(); this.warpTarget = null; }
+    if ((this.tileTarget || this.tileCells) && !project.layers.some(layer => layer.visible && tilesActive(layer))) {
+      this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs();
+      this.tile.uniforms.uSource.value = this.tile.uniforms.uCells.value = this.cellColour.uniforms.uSource.value = null;
+    }
+    if (this.signalTargets && !project.layers.some(layer => layer.visible && signalActive(layer))) {
+      for (const output of this.signalTargets) output.dispose();
+      this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
+      this.releaseJpeg();
+    }
   }
 
   /**
@@ -1706,6 +2167,8 @@ export class StudioRenderer {
   meridianReport(): ReturnType<MeridianRenderer['performanceReport']> | null { return this.meridian?.performanceReport() ?? null; }
 
   /** A project was loaded: linked Meridian moves from the last one end here. */
+  resetOrbitalPlayback(): void { this.orbital?.reset(); }
+
   resetMeridianPerformance(): void { this.meridian?.resetPerformance(); }
 
   /**
@@ -1720,25 +2183,31 @@ export class StudioRenderer {
     this.performanceSet = true;
   }
 
-  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean }, playing = true): void {
+  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean }, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
     this.previewPlaying = playing;
+    const audio = sound?.tempoOnly ? undefined : sound;
     // With the tempo source on the detected beat and no sound, the tempo clock is only a default: Meridian stays on its own.
     if (this.performanceSet) this.performanceSet = false;
     else {
-      this.meridianRuntime.signals = sound && (sound.externalTempo || sound.signals['audio.level'] !== undefined) ? sound.signals : undefined;
-      this.meridianRuntime.externalTempo = sound?.externalTempo === true;
+      this.meridianRuntime.signals = audio && (audio.externalTempo || audio.signals['audio.level'] !== undefined) ? audio.signals : undefined;
+      this.meridianRuntime.externalTempo = audio?.externalTempo === true;
       this.meridianRuntime.dt = undefined;
     }
     const w = width ?? Math.max(1, Math.round(this.canvas.clientWidth || this.canvas.width || 960));
     const h = height ?? Math.max(1, Math.round(this.canvas.clientHeight || this.canvas.height || 540));
-    if (sound && project.layers.some(usesEmberSmokeAudio)) this.emberAudio ??= new EmberSmokeAudio();
+    if (audio && project.layers.some(usesEmberSmokeAudio)) this.emberAudio ??= new EmberSmokeAudio();
     else this.emberAudio = undefined;
+    const tileSound = playing && audio && project.layers.some(usesTileLightAudio) ? audio : undefined;
+    if (tileSound) this.tileLightAudio ??= new TileLightAudio();
+    else this.tileLightAudio = undefined;
     this.gate.check();
     const state = this.gate.on ? this.drawState() : null;
     try {
-      const smoke = sound ? this.emberAudio?.advance(sound.signals, sound.now) : undefined;
-      this.renderFrame(project, phase, w, h, smoke);
+      const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
+      this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
+      const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
+      this.renderFrame(project, phase, w, h, smoke, tileSignals, orbitalClock);
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.
       const canvasSize = this.renderer.getSize(this.canvasSize);
@@ -1750,6 +2219,8 @@ export class StudioRenderer {
     } catch (error) {
       if (state && error instanceof ProgramsCompiling) this.abandon(state);
       throw error;
+    } finally {
+      this.foldFrames.clear();
     }
   }
 
@@ -1838,7 +2309,13 @@ export class StudioRenderer {
     this.tiledSurface?.dispose(); this.tiledSurface = null;
     this.lensTarget?.dispose(); this.lensTarget = null; this.lens.dispose();
     this.warpTarget?.dispose(); this.warpTarget = null; this.warp.dispose();
+    this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs(); this.tile.dispose(); this.cellColour.dispose();
+    for (const output of this.signalTargets ?? []) output.dispose();
+    this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();
+    this.releaseJpeg();
+    for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) program.dispose();
     this.graphics.dispose(); this.instruments.dispose();
+    this.orbital?.dispose(); this.orbital = null;
     for (const mat of [this.super8, this.super8Projector, this.oilFields, this.oilPaint, this.oilLens, this.liquid, this.surface, this.fractal, this.copy, this.image, this.composite, this.finish, this.display, this.downsample, this.feedback, this.slit, this.slitBound, this.slitLag, this.timeGather, this.timeBound, this.timeLight, this.timeMedian, this.sculptureMaterial, this.sculptureDepthMaterial]) mat.dispose();
     this.oilPattern.dispose();
     this.scope?.dispose(); this.scope = null;
@@ -1850,7 +2327,8 @@ export class StudioRenderer {
     this.sliceSourceSmooth?.dispose(); this.sliceSourceSmooth = null;
     for (const texture of this.liquidLayouts.values()) texture.dispose();
     this.liquidLayouts.clear();
-    this.sculptureGeometry.dispose(); this.sculptureTorusGeometry.dispose(); this.quadGeometry.dispose(); this.fallback.dispose(); this.filmThickness.dispose();
+    this.sculptureGeometry.dispose(); this.sculptureTorusGeometry.dispose(); this.quadGeometry.dispose(); this.fallback.dispose(); this.printNoise.dispose(); this.filmThickness.dispose();
+    this.foilGeometry?.dispose(); this.foilBackground.dispose();
     this.keyLight.shadow.dispose();
     this.renderer.dispose();
   }

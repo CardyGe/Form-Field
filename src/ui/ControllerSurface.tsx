@@ -43,7 +43,7 @@ export default function ControllerSurface({ view, set, held, press, release, con
   view: PerformView; set: PerformanceSet; held: ReadonlySet<string>;
   press: (e: ControlEvent) => void; release: (id: string) => void; control: (e: ControlEvent) => void; sendAll: () => void;
 }) {
-  const { controls, launcher, clock, running, shift } = view;
+  const { controls, launcher, clock, running, shift, bursts } = view;
   const beat = beatAt(clock, performance.timeOrigin + performance.now());
   const onBeat = running && ((beat % 1) + 1) % 1 < .3;
   const queuedZones = new Set(launcher.queue.flatMap(l => l.changes.map(c => c.zone)));
@@ -52,7 +52,7 @@ export default function ControllerSurface({ view, set, held, press, release, con
     {Array.from({ length: ZONE_COUNT }, (_, strip) => {
       const names = strip === ZONE_COUNT - 1 ? CEILING_KNOBS : KNOBS;
       const amber = queuedZones.has(strip) ? 'flash' : launcher.playing[strip] !== null ? 'on' : '';
-      const red = held.has(`red-${strip}`) ? 'on' : strip === 0 && onBeat ? 'beat' : '';
+      const red = bursts[strip] || held.has(`red-${strip}`) ? 'on' : strip === 0 && onBeat ? 'beat' : '';
       return <div className="pf-strip" key={strip}>
         <div className="pf-knobs">{names.map((short, k) => <Knob key={short} short={short} label={`Strip ${strip + 1} ${short}`} value={controls.knobs[strip][k]}
           inactive={k === 0 && sourceOf(strip) === LIVE_SOURCE_ID} onChange={value => control({ kind: 'knob', strip, knob: k as 0 | 1 | 2, value })} />)}</div>

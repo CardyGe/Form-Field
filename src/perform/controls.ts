@@ -1,6 +1,5 @@
 /**
- * Perform control logic: abstract control events (from the on-screen controller now,
- * from the MIDImix later) in, performance actions and control values out.
+ * Perform control logic for the on-screen controller, keyboard, and MIDImix.
  * Pure: inputs are never mutated, and control positions are never saved anywhere.
  */
 

@@ -1,9 +1,11 @@
 import type { Layer, Project } from '../shared/types';
 import { feedbackActive } from '../rendering/feedback';
 import { printActive } from '../rendering/print-screen';
+import { signalActive } from '../rendering/signal';
 import { slitActive } from '../rendering/slitscan';
+import { tilesActive } from '../rendering/tiles';
 import { warpActive } from '../rendering/warp';
-import { parameterDefinitions } from './project';
+import { parameterDefinitions, SURFACE_FOLD } from './project';
 import { sourceViewMatrix } from '../rendering/source-view';
 
 export const TAU = Math.PI * 2;
@@ -17,6 +19,7 @@ export function layerTileBlocker(layer: Layer): string | null {
   const n = layer.name, p = layer.params;
   if (layer.kind !== 'surface') return `${n}: this instrument can't tile yet.`;
   if (p.style === 1) return `${n}: the Contours style can't tile.`;
+  if (p.style === SURFACE_FOLD) return `${n}: Liquid Fold cannot tile across frame edges.`;
   if (p.style === 3) return `${n}: the Fusion style can't tile.`;
   if (p.style === 2 && p.variant === 0) return `${n}: the Melt style can't tile.`;
   if (layer.mask.kind !== 'none') return `${n} has a mask.`;
@@ -27,6 +30,15 @@ export function layerTileBlocker(layer: Layer): string | null {
   if (feedbackActive(layer)) return `${n}: Feedback can't tile.`;
   if (slitActive(layer)) return `${n}: Time displacement can't tile.`;
   if (printActive(layer)) return `${n}: Print screen can't tile.`;
+  if (tilesActive(layer)) {
+    const on = (key: string) => (p[key] ?? 0) > 0 || !!m[key];
+    return `${n}: ${on('ledAmount') ? 'LED wall' : on('charAmount') ? 'Characters' : 'Tiles'} can't use Tile Edges.`;
+  }
+  if (signalActive(layer)) {
+    const on = (key: string) => (p[key] ?? 0) > 0 || !!m[key];
+    const name = on('vhsAmount') ? 'VHS' : on('dropAmount') ? 'Dropout' : on('crtAmount') ? 'CRT' : on('jpegAmount') ? 'JPEG damage' : 'Databend';
+    return `${n}: ${name} can't use Tile Edges.`;
+  }
   if (warpActive(layer)) return `${n}: Warp can't tile.`;
   return null;
 }

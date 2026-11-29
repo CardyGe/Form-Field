@@ -527,7 +527,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .finish-parts button { min-height: 24px; border-radius: 3px; color: var(--muted); font-size: 11px; }
 .finish-parts button:hover { color: var(--ink); }
 .finish-parts button[aria-pressed=true] { color: var(--ink); background: #414141; }
-.finish-groups { grid-template-columns: repeat(6,minmax(0,1fr)); margin: 6px 0 0; }
+.finish-groups { grid-template-columns: repeat(7,minmax(0,1fr)); margin: 6px 0 0; }
 .finish-groups button { min-width: 0; padding: 0 2px; overflow: hidden; font-size: 10.5px; text-overflow: ellipsis; }
 .finish-detail-body .parameter input[type=range] { height: 24px; }
 .finish-detail-body .parameter-label input { height: 22px; }
@@ -582,4 +582,11 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .shortcut-groups dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .shortcut-groups dt { min-width: 0; }
 .shortcut-groups dd { margin: 0; }
+
+.orbital-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+.orbital-choice-grid .stacked-label { min-width: 0; }
+.orbital-choice-grid select { width: 100%; }
+
+.orbital-look-controls { margin-bottom: 10px; }
+.orbital-look-locks { display: flex; flex-wrap: wrap; column-gap: 12px; }
 }

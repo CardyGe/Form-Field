@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createLayer } from '../src/core/project';
+import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup } from '../src/map/midimix';
+import { createShow } from '../src/map/show';
+import { linkFor } from '../src/ui/ReactControls';
+
+test('Map chooses a few high-impact controls for the focused look and its existing finish', () => {
+  const show = createShow();
+  const fractal = createLayer('fractal'), sculpture = createLayer('sculpture');
+  const keys = (layer: typeof fractal, finish?: string) => Object.fromEntries(
+    mapMidiBindings(show, 'shape', 'source', 0, layer, finish).map(binding => [binding.cc, binding.key]),
+  );
+  assert.deepEqual(keys(fractal), { 16: 'scale', 17: 'twist', 18: 'hue', 19: 'brightness', 20: 'glowMix', 21: 'bendAmount', 22: 'echo', 23: 'softEdge' });
+  assert.equal(keys(sculpture)[16], 'opening');
+  fractal.params.printMix = 1;
+  const finish = activeMapMidiFinish(fractal);
+  assert.equal(keys(fractal, finish)[22], 'printMix');
+  fractal.params.printMix = 0;
+  assert.equal(keys(fractal, finish)[22], 'printMix', 'the selected finish remains playable after turning it all the way down');
+  assert.equal(mapMidiLayer([fractal, sculpture], undefined), 1);
+  assert.equal(mapMidiLayer([fractal, sculpture], fractal.id), 0);
+  sculpture.visible = false;
+  assert.equal(mapMidiLayer([fractal, sculpture], undefined), 0);
+  assert.deepEqual(keys(sculpture), { 19: 'brightness', 23: 'softEdge' });
+});
+
+test('Map preserves explicit MIDI assignments and parameters controlled by a link or by animation', () => {
+  const show = createShow(), layer = createLayer('surface');
+  show.links.push(linkFor('explicit', 'midi.cc.1.18', 'shape.shape.brightness', ''));
+  show.links.push({ ...linkFor('override', 'audio.level', 'source.source.param.0.warp', ''), mode: 'control' });
+  layer.modulations.scale = { kind: 'sine', cycles: 1, phase: 0, amount: 1, points: [] };
+  const bindings = mapMidiBindings(show, 'shape', 'source', 0, layer);
+  assert.ok(!bindings.some(binding => binding.cc === 18 || binding.key === 'warp' || binding.key === 'scale'));
+  assert.ok(bindings.some(binding => binding.key === 'glowMix'));
+});
+
+test('Map waits for pickup after selection, reconnect, or an on-screen edit', () => {
+  const pickup = new MapMidiPickup();
+  const brightness = mapMidiBindings(createShow(), 'shape', null, 0).find(binding => binding.key === 'brightness')!;
+  assert.equal(pickup.move(brightness, 0, 1), undefined);
+  assert.equal(pickup.move(brightness, .3, 1), undefined);
+  assert.equal(pickup.move(brightness, .6, 1), 1.2);
+  assert.equal(pickup.move(brightness, .75, 1.2), 1.5);
+  assert.equal(pickup.move(brightness, .8, .5), undefined, 'an on-screen edit disengages the fader');
+  pickup.reset();
+  assert.equal(pickup.move(brightness, 64 / 127, 1), undefined, 'a nearby initial report arms pickup without writing an edit');
+  assert.equal(pickup.move(brightness, 64 / 127, 1), undefined);
+  assert.equal(pickup.move(brightness, .75, 1), 1.5);
+});

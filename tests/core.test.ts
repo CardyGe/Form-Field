@@ -1,3 +1,4 @@
+import { ORBIT_LOOKS } from '../src/core/orbital';
 import {FINISH_KEYS} from '../src/core/finishing';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -383,7 +384,7 @@ test('fractal defaults and all family variants roundtrip alongside existing laye
   ].sort());
   assert.equal(layer.params.quality, 2);
   assert.equal(layer.params.morph, 0.1);
-  assert.deepEqual(parameterDefinitions('fractal').filter((definition) => definition.step === 1).map((definition) => definition.key).sort(), ['autoTravel', 'bendAngle', 'bendCycles', 'bendDetail', 'bendField', 'bendPoints', 'colorMode', 'colorRun', 'colorSteps', 'cycles', 'echoBlend', 'echoBlock', 'echoKeep', 'echoPixel', 'echoStreakAxis', 'glowStreakAngle', 'glowStreakShape', 'glowTint', 'gradCycles', 'gradKeep', 'gradPalette', 'gradeHighlightColour', 'gradeShadowColour', 'keyHue', 'keyHueRange', 'keyInvert', 'keyMode', 'liquidCycles', 'liquidDetail', 'liquidSteps', 'liquidStyle', 'lumaWarpAngle', 'lumaWarpChannel', 'lumaWarpMode', 'lumaWarpSource', 'mirrorAngle', 'mirrorMode', 'mirrorSegments', 'mirrorTurns', 'polarMode', 'printArea', 'printColour', 'printDot', 'printInk', 'printInvert', 'printMatrix', 'printPaper', 'printScroll', 'printType', 'quality', 'radial', 'slitBlocks', 'slitDirection', 'slitMode', 'slitScroll', 'slitShape', 'slitSlices', 'slitSpan', 'splitAngle', 'splitBlocks', 'splitOrder', 'splitSamples', 'splitShape', 'splitTravel', 'splitWaves', 'style', 'symmetry', 'toonBands', 'toonCycles', 'toonOutlineColor', 'variant']);
+  assert.deepEqual(parameterDefinitions('fractal').filter((definition) => definition.step === 1).map((definition) => definition.key).sort(), ['autoTravel', 'bendAngle', 'bendCycles', 'bendDetail', 'bendField', 'bendPoints', 'charColour', 'charGaps', 'charInk', 'charSet', 'charSwaps', 'colorMode', 'colorRun', 'colorSteps', 'crtBezel', 'crtLines', 'crtMask', 'cycles', 'databendAxis', 'databendCycles', 'databendMode', 'databendRepeats', 'dropBands', 'dropBurst', 'dropFill', 'echoBlend', 'echoBlock', 'echoKeep', 'echoPixel', 'echoStreakAxis', 'glowStreakAngle', 'glowStreakShape', 'glowTint', 'gradCycles', 'gradKeep', 'gradPalette', 'gradeHighlightColour', 'gradeShadowColour', 'keyHue', 'keyHueRange', 'keyInvert', 'keyMode', 'ledGaps', 'ledShape', 'liquidCycles', 'liquidDetail', 'liquidSteps', 'liquidStyle', 'lumaWarpAngle', 'lumaWarpChannel', 'lumaWarpMode', 'lumaWarpSource', 'mirrorAngle', 'mirrorMode', 'mirrorSegments', 'mirrorTurns', 'polarMode', 'printArea', 'printColour', 'printDot', 'printInk', 'printInvert', 'printMatrix', 'printPaper', 'printRetro', 'printScroll', 'printShimmer', 'printType', 'quality', 'radial', 'slitBlocks', 'slitDirection', 'slitMode', 'slitScroll', 'slitShape', 'slitSlices', 'slitSpan', 'splitAngle', 'splitBlocks', 'splitOrder', 'splitSamples', 'splitShape', 'splitTravel', 'splitWaves', 'style', 'symmetry', 'tileGaps', 'tileLight', 'tileStyle', 'toonBands', 'toonCycles', 'toonOutlineColor', 'variant', 'vhsRoll']);
   const presets = PRESETS.filter((preset) => preset.kind === 'fractal');
   assert.equal(presets.length, 23 + FRACTAL_PROJECTION_LOOK_IDS.length);
   assert.equal(new Set(presets.map((preset) => preset.id)).size, presets.length);
@@ -690,21 +691,47 @@ test('Fractal contour controls appear only for contour coloring without deleting
   assert.equal(varied.params.colorMode, 1, 'Gentle variations retain the chosen coloring algorithm');
 });
 
-test('the curated library covers every Surface pattern, four Sculpture forms and three Fractal colorings', () => {
-  assert.equal(PRESETS.filter(p => p.kind !== 'graphic' && p.kind !== 'meridian').length, 94 + 32 + 10 + FRACTAL_PROJECTION_LOOK_IDS.length);
+test('the curated library covers every Surface pattern, five Sculpture forms and three Fractal colorings', () => {
+  assert.equal(PRESETS.filter(p => p.kind !== 'graphic' && p.kind !== 'meridian').length, 98 + 32 + 10 + 2 + ORBIT_LOOKS.length + FRACTAL_PROJECTION_LOOK_IDS.length);
   assert.equal(new Set(PRESETS.map(preset => preset.id)).size, PRESETS.length);
   const surfaces = PRESETS.filter(preset => preset.kind === 'surface');
-  assert.equal(surfaces.length, 14);
-  assert.deepEqual([...new Set(surfaces.map(preset => preset.params.style))].sort(), [0, 1, 2, 3]);
+  assert.equal(surfaces.length, 18);
+  assert.deepEqual([...new Set(surfaces.map(preset => preset.params.style))].sort(), [0, 1, 2, 3, 4]);
   const sculptures = PRESETS.filter(preset => preset.kind === 'sculpture');
-  assert.equal(sculptures.length, 5);
-  assert.deepEqual(sculptures.reduce((counts, preset) => { counts[preset.params.form]++; return counts; }, [0, 0, 0, 0]), [1, 2, 1, 1]);
+  assert.equal(sculptures.length, 7);
+  assert.deepEqual(sculptures.reduce((counts, preset) => { counts[preset.params.form]++; return counts; }, [0, 0, 0, 0, 0]), [1, 2, 1, 1, 2]);
   assert.deepEqual([...new Set(PRESETS.filter(preset => preset.kind === 'fractal').map(preset => preset.params.colorMode))].sort(), [0, 1, 2]);
   for (const kind of ['surface', 'sculpture', 'fractal'] as const) {
     const layer = applyPreset(createLayer(kind), PRESETS.find(preset => preset.kind === kind && (preset.params.variant > 0 || preset.params.form > 0 || preset.params.colorMode > 0))!.id);
     const varied = varyLayer(layer, 0.35, { palette: false, structure: false, material: false, motion: false });
     for (const key of ['style', 'variant', 'form', 'colorMode']) if (key in layer.params) assert.equal(varied.params[key], layer.params[key], 'A gentle variation retains the chosen discrete form and coloring');
   }
+});
+
+test('older Sculpture projects load without exposing Foil controls', () => {
+  const layer = applyPreset(createLayer('sculpture'), 'liquid-trefoil');
+  const project = { ...createProject(), layers: [clone(layer)] };
+  for (const key of Object.keys(layer.params).filter(key => key.startsWith('foil'))) delete project.layers[0].params[key];
+  const loaded = validateProject(project).layers[0];
+  assert.deepEqual(loaded, layer);
+  assert.ok(!visibleParameterDefinitions(loaded).some(d => d.key.startsWith('foil')));
+  assert.ok(visibleParameterDefinitions(applyPreset(loaded, 'prism-foil')).some(d => d.key === 'foilDirection'));
+});
+
+test('inflated Foil controls migrate and are visible only for the inflated body', () => {
+  const layer = applyPreset(createLayer('sculpture'), 'prism-foil');
+  const older = clone(layer);
+  const keys = ['foilOptics', 'foilDispersion', 'foilFlow', 'foilColourTravel'];
+  for (const key of keys) delete older.params[key];
+  const loaded = validateProject({ ...createProject(), layers: [older] }).layers[0];
+  const definitions = visibleParameterDefinitions(loaded);
+  const sheet = applyPreset(loaded, 'foil-concertina');
+  for (const key of keys) {
+    assert.equal(loaded.params[key], definitions.find(d => d.key === key)?.default);
+    assert.ok(!visibleParameterDefinitions(sheet).some(d => d.key === key));
+  }
+  assert.equal(loaded.params.foilFlow, 0);
+  assert.equal(loaded.params.foilColourTravel, 0);
 });
 
 test('palette locks retain both swatches and color grading while exposure follows the material lock', () => {
