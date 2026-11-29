@@ -24,9 +24,10 @@ const MAX_LIFT = .6;
 /** Reaction and bursts add up to this share to a free clip's speed. */
 const SPEED_FOLD = .5;
 /**
- * Flash guard, always on. Audio reaction and bursts may not make a zone rise and fall by more than this share of full
+ * The audio guard, always on. Audio reaction and bursts may not make a zone rise and fall by more than this share of full
  * brightness more than three times a second. Past that the lift is held where it is and then follows on, never dropped.
- * It limits only this reaction. It does not look inside a look for flashing, and never limits cuts, faders or Master.
+ * This describes the audio guard only: it limits only this reaction, not cuts, faders, Master or flashing inside a look.
+ * The wall's own flash limiters (src/map/flash-limiter.ts and the guards in src/map/gpu.ts) judge the final output.
  */
 export const LARGE_SWING = .1;
 /** After a large turn the lift may not turn back for this long, so a full rise and fall takes at least 0.4 s (2.5 a second). */

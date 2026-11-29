@@ -187,7 +187,7 @@ try {
     const panel = studio.getByRole('complementary', { name: 'Check Set' });
     await panel.waitFor({ timeout: 3000 });
     await panel.getByText(/not checked until the MIDImix is set up/).waitFor({ timeout: 3000 });
-    await panel.getByText(/does not analyse flashing inside a look/).waitFor({ timeout: 3000 });
+    await panel.getByText(/The wall dims fast flashing/).waitFor({ timeout: 3000 });
     await studio.getByRole('button', { name: 'Close Check Set' }).click();
   });
 

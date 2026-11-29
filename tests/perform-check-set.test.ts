@@ -32,7 +32,7 @@ function room(): ShowDocument {
   show.performance.scenes = [scene('p1', Array.from({ length: 8 }, (_, i) => i === 7 ? 'c2' : 'c1'))];
   return show;
 }
-const STANDING = /does not analyse|not checked until|not been timed/;
+const STANDING = /not a certified test|not checked until|not been timed/;
 const messages = (show: ShowDocument, stats?: Parameters<typeof checkSet>[1]) => checkSet(show, stats).filter(r => !STANDING.test(r.message));
 
 test('a tidy set raises nothing but the standing reminder about flashing inside looks', () => {
@@ -40,7 +40,9 @@ test('a tidy set raises nothing but the standing reminder about flashing inside 
   assert.deepEqual(messages(room()), []);
   assert.equal(all.length, 1);
   assert.match(all[0].message, /by eye/);
-  assert.match(all[0].message, /audio/i);
+  assert.match(all[0].message, /wall dims fast flashing/);
+  assert.match(all[0].message, /not a certified test/);
+  assert.doesNotMatch(all[0].message, /audio|does not analyse/i, 'the wall limits every fast flash now, not only the audio');
   assert.equal(all[0].level, 'warning'); assert.equal(all[0].zone, null);
 });
 
