@@ -13,6 +13,7 @@ import type { Gpu, Texture } from './gpu';
 import type { MorphogenPlay } from '../morphogen/play';
 import { liveReadiness, type LiveReadiness } from './liveReady';
 import { LIMITER } from '../meridian/wall-limiter';
+import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 /** Live draws at this shape whatever its quality. */
 export const LIVE_ASPECT = 16 / 9;
@@ -72,7 +73,7 @@ export class LiveSlot {
   set morphogenPlay(play: MorphogenPlay) { this.stage.renderer.morphogenPlay = play; }
 
   /** Morphogen mode on the MIDImix, for the operator's screen. */
-  get midimix(): { active: boolean; look: number | null; queued: number | null } | null { return this.stage.renderer.midimix; }
+  get midimix(): MidimixStatus | null { return this.stage.renderer.midimix; }
 
   get readiness(): LiveReadiness {
     const settings = this.stage.renderer.settings, people = this.stage.renderer.peopleDiagnostics();

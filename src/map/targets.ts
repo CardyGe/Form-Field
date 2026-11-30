@@ -7,6 +7,7 @@
  */
 import { ORBIT_CHOICES, orbitVisibleParameter } from '../core/orbital';
 import { MERIDIAN_UNLINKED } from '../meridian/parameters';
+import { MORPH_CHOICES } from '../morphogen/studio';
 import { readParameterDefinitions, scopeParameterVisible, surfaceParameterVisible, visibleParameterDefinitions } from '../core/project';
 import type { Layer, ParameterDefinition } from '../shared/types';
 import { BRIGHTNESS_MAX, LIVE_SOURCE_ID, SPEED_RANGE, ZOOM_RANGE, isVideoId, type ShowDocument } from './show';
@@ -38,6 +39,8 @@ export function canLinkParameter(layer: Layer, key: string): boolean {
   if (layer.kind === 'orbital') return !(key in ORBIT_CHOICES) && !['orbitRecall', 'orbitCount', 'orbitArms', 'orbitTurns', 'orbitCycles', 'orbitBackgroundCycles', 'orbitColourCycles'].includes(key);
   if (layer.kind === 'surface' && ['foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'foldMorphTime', 'foldMorphHold', 'foldMorphAngle'].includes(key)) return false;
   if (layer.kind === 'meridian') return !MERIDIAN_UNLINKED.includes(key);
+  // A sound link on a choice would jump between flow types, forms or palettes, and Quality restarts the solver ladder.
+  if (layer.kind === 'morphogen') return !(key in MORPH_CHOICES);
   return layer.kind !== 'scope' || key !== 'scopeMode' && key !== 'emberPhrases';
 }
 

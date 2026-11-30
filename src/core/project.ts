@@ -1,4 +1,4 @@
-import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
+import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { isSimplePolygon } from './surface-layout';
 import { TIMING_PARAMETERS, TIMING_KEYS } from './timing';
 import { NEON_STRATA, ACID_DRIP, POP_PORTAL, POUR, HOT_SIGNAL, LIME_VIOLET, ELECTRIC, CANDY, SOLAR, CYAN_YELLOW, LASER_GARDEN, ULTRAVIOLET, VAPOR, SUNSET_RAVE, DEEP_REEF, MOLTEN, PRISM, TOXIC, AURORA, BUBBLEGUM, ICE_FIRE, PSYCH_70S, ELECTRIC_LIME, BLOOD_ORANGE, MINT_MAGENTA, CRIMSON_TEAL, FOLD_PALETTES } from './palettes';
@@ -8,12 +8,15 @@ import { supportsGlow } from '../rendering/bloom';
 import { supportsPrint } from '../rendering/print-screen';
 import { supportsTiles } from '../rendering/tiles';
 import { supportsSignal } from '../rendering/signal';
+import { supportsSort } from '../rendering/sort';
 import { supportsLens } from '../rendering/colour-lens';
 import { supportsWarp } from '../rendering/warp';
 import { SCOPE_FIGURES } from '../rendering/scope-curve';
 import { MERIDIAN_LOOKS } from '../meridian/presets';
 import { MERIDIAN_FIXED, MERIDIAN_GROUPS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
 import { SCORE_STYLE_DENSE } from '../meridian/pulse';
+import { MORPH_LOOKS } from '../morphogen/looks';
+import { MORPH_DESCRIPTION, MORPH_PARAMETERS, morphSwatch } from '../morphogen/studio';
 import { INSTRUMENTS, INSTRUMENT_KINDS, INSTRUMENT_PARAMETERS, INSTRUMENT_UPGRADE_KEYS, isInstrument } from './instruments';
 import type { Layer, LayerKind, LayerMacros, MeridianLayerState, ParameterDefinition, Preset, Project } from '../shared/types';
 import { SMOKE_CLOUD_SCHEMES } from '../rendering/smoke-cloud-model';
@@ -526,6 +529,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
   graphic: GRAPHIC_PARAMETERS,
   orbital: ORBIT_PARAMETERS,
   meridian: MERIDIAN_PARAMETERS.map(d => ({ ...d })),
+  morphogen: MORPH_PARAMETERS.map(d => ({ ...d })),
   kaleidoscope: [
     parameter('input', 'Source', 0, 3, 1, 0, 'Shape'),
     parameter('group', 'Symmetry', 0, 4, 1, 0, 'Shape'),
@@ -596,6 +600,7 @@ const ADDED_FIELDS: Partial<Record<LayerKind, string[]>> = {
   graphic: [...TIMING_KEYS, ...CELL_WAVE_KEYS],
   orbital: ORBIT_ADDED_KEYS,
   meridian: MERIDIAN_PARAMETERS.map(d => d.key),
+  morphogen: MORPH_PARAMETERS.map(d => d.key),
   image: ['mirror', 'repeat', ...GRADING_FIELDS],
 };
 
@@ -608,6 +613,8 @@ const LENS_KEYS = [...SPLIT_KEYS, ...GRADIENT_KEYS, ...GRADE_KEYS, ...KEY_KEYS];
 const TILE_ALL_KEYS = [...LED_KEYS, ...CHAR_KEYS, ...TILE_KEYS];
 /** Every control of the signal pass: hidden on layers that take no signal damage. */
 const SIGNAL_ALL_KEYS = [...VHS_KEYS, ...DROP_KEYS, ...CRT_KEYS, ...JPEG_KEYS, ...DATABEND_KEYS];
+/** Every control of the pixel sort pass: hidden on layers that cannot be sorted. */
+const SORT_ALL_KEYS = [...SORT_KEYS];
 /** Every control of the warp pass: hidden on layers that take no warp. */
 const WARP_ALL_KEYS = [...WARP_KEYS, ...LIQUID_KEYS, ...LUMA_WARP_KEYS, ...POLAR_KEYS, ...MIRROR_KEYS];
 export function surfaceParameterVisible(params: Layer['params'], key: string): boolean {
@@ -620,11 +627,11 @@ export function surfaceParameterVisible(params: Layer['params'], key: string): b
 
 export function visibleParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const visible = familyParameterDefinitions(layer);
-  const glow = supportsGlow(layer), print = supportsPrint(layer), lens = supportsLens(layer), warp = supportsWarp(layer), tiles = supportsTiles(layer), signal = supportsSignal(layer);
+  const glow = supportsGlow(layer), print = supportsPrint(layer), lens = supportsLens(layer), warp = supportsWarp(layer), tiles = supportsTiles(layer), signal = supportsSignal(layer), sort = supportsSort(layer);
   // Meridian has its own bloom and afterglow, so the shared glow and echo would fight them.
-  const meridian = layer.kind === 'meridian';
-  return glow && print && lens && warp && tiles && signal && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (print || !PRINT_KEYS.includes(d.key)) &&
-    (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
+  const meridian = layer.kind === 'meridian' || layer.kind === 'morphogen';
+  return glow && print && lens && warp && tiles && signal && sort && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (print || !PRINT_KEYS.includes(d.key)) &&
+    (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
 }
 function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const definitions = parameterDefinitions(layer.kind);
@@ -829,6 +836,7 @@ PRESETS.push(
   preset('pour-lace', 'Pour Lace', 'Acrylic-pour yellow and cyan with dark lacing.', 'surface', POUR, { style: 0, variant: 1, scale: 2.6, warp: 0.8, detail: 0.6, turbulence: 0.35, roundness: 0.85, relief: 0, softness: 0, contrast: 0.75, reveal: 0, toonMix: 1, toonBands: 4, toonSoftness: 0.05, toonOutline: 2.5, delayShape: 0, delaySpread: 0.4, pause: 0.3 }),
 );
 
+PRESETS.push(...MORPH_LOOKS.map(look => preset(look.id, look.name, MORPH_DESCRIPTION, 'morphogen', morphSwatch(look.params.palette), look.params)));
 PRESETS.push(...MERIDIAN_LOOKS.map(look => preset(look.id, look.name, look.description, 'meridian', look.palette, { colourPalette: 0, colourPeakPalette: 0, ...look.params })));
 
 /** Two Surface showcases for the feedback and time-displacement finishes. */
@@ -893,7 +901,7 @@ export function finishSupported(layer: Pick<Layer, 'kind' | 'params'>, finishId?
   const look = FINISH_LOOKS.find(item => item.id === finishId);
   if (layer.kind === 'orbital') {
     if (look && ((!supportsFeedback(layer) && 'echo' in look.params) || (!supportsSlitScan(layer) && 'slitShift' in look.params))) return false;
-  } else if (!supportsFeedback(layer) || !supportsSlitScan(layer) || !supportsWarp(layer) || !supportsTiles(layer) || !supportsSignal(layer)) return false;
+  } else if (!supportsFeedback(layer) || !supportsSlitScan(layer) || !supportsWarp(layer) || !supportsTiles(layer) || !supportsSignal(layer) || !supportsSort(layer)) return false;
   if (!look) return true;
   if ('echo' in look.params && kaleidoscopeOwnsEcho(layer)) return false;
   return (supportsGlow(layer) || !GLOW_KEYS.some(key => key in look.params)) && (supportsPrint(layer) || !PRINT_KEYS.some(key => key in look.params)) &&
@@ -916,12 +924,12 @@ export function createLayer(kind: LayerKind): Layer {
   if (!(kind in DEFINITIONS)) throw new Error(`Unknown layer kind: ${String(kind)}`);
   return {
     id: crypto.randomUUID(),
-    name: INSTRUMENTS.find(i=>i.kind===kind)?.name ?? (kind === 'surface' ? 'Chromatic Field' : kind === 'sculpture' ? 'Pearl Sculpture' : kind === 'fractal' ? 'Prismatic Fractal' : kind === 'oil' ? 'Oil Slides' : kind === 'liquid' ? 'Liquid Light' : kind === 'smokecloud' ? 'Smoke Cloud' : kind === 'scope' ? 'Oscilloscope' : kind === 'meridian' ? 'Meridian' : kind === 'super8' ? 'Super 8 Paint' : kind === 'graphic' ? 'Graphic Patterns' : kind === 'orbital' ? 'Orbital Chroma' : kind === 'kaleidoscope' ? 'Kaleidoscope' : 'Image'),
+    name: INSTRUMENTS.find(i=>i.kind===kind)?.name ?? (kind === 'surface' ? 'Chromatic Field' : kind === 'sculpture' ? 'Pearl Sculpture' : kind === 'fractal' ? 'Prismatic Fractal' : kind === 'oil' ? 'Oil Slides' : kind === 'liquid' ? 'Liquid Light' : kind === 'smokecloud' ? 'Smoke Cloud' : kind === 'scope' ? 'Oscilloscope' : kind === 'meridian' ? 'Meridian' : kind === 'morphogen' ? 'Morphogen' : kind === 'super8' ? 'Super 8 Paint' : kind === 'graphic' ? 'Graphic Patterns' : kind === 'orbital' ? 'Orbital Chroma' : kind === 'kaleidoscope' ? 'Kaleidoscope' : 'Image'),
     kind, visible: true, opacity: 1, blend: 'normal',
     transform: { x: 0, y: 0, scale: 1, rotation: 0 },
     mask: { kind: 'none', softness: 0.15, invert: false, size: 0.8 },
-    params: { ...defaultParams(kind), ...(isInstrument(kind) ? INSTRUMENTS.find(i=>i.kind===kind)!.looks[0].params : kind === 'graphic' ? GRAPHIC_LOOKS[0].params : kind === 'super8' ? SUPER8_PROJECTOR_LOOK : kind === 'fractal' ? { evolution: FRACTAL_EVOLUTION } : {}), seed: 1729 },
-    palette: [...(isInstrument(kind) ? (INSTRUMENTS.find(i=>i.kind===kind)!.looks[0].palette ?? INSTRUMENTS.find(i=>i.kind===kind)!.palette) : kind === 'smokecloud' ? SMOKE_CLOUD_SCHEMES[0].palette : kind === 'sculpture' ? SCULPTURE_PALETTE : kind === 'fractal' ? FRACTAL_PALETTE : kind === 'oil' ? OIL_PALETTE : kind === 'liquid' ? LIQUID_PALETTE : kind === 'scope' ? SCOPE_PALETTE : kind === 'meridian' ? MERIDIAN_PALETTE : kind === 'super8' ? SUPER8_PALETTE : kind === 'graphic' ? GRAPHIC_LOOKS[0].palette : kind === 'orbital' ? ORBIT_PALETTES[0].colors : DEFAULT_PALETTE)], modulations: {},
+    params: { ...defaultParams(kind), ...(isInstrument(kind) ? INSTRUMENTS.find(i=>i.kind===kind)!.looks[0].params : kind === 'graphic' ? GRAPHIC_LOOKS[0].params : kind === 'morphogen' ? MORPH_LOOKS[0].params : kind === 'super8' ? SUPER8_PROJECTOR_LOOK : kind === 'fractal' ? { evolution: FRACTAL_EVOLUTION } : {}), seed: 1729 },
+    palette: [...(isInstrument(kind) ? (INSTRUMENTS.find(i=>i.kind===kind)!.looks[0].palette ?? INSTRUMENTS.find(i=>i.kind===kind)!.palette) : kind === 'smokecloud' ? SMOKE_CLOUD_SCHEMES[0].palette : kind === 'sculpture' ? SCULPTURE_PALETTE : kind === 'fractal' ? FRACTAL_PALETTE : kind === 'oil' ? OIL_PALETTE : kind === 'liquid' ? LIQUID_PALETTE : kind === 'scope' ? SCOPE_PALETTE : kind === 'meridian' ? MERIDIAN_PALETTE : kind === 'morphogen' ? morphSwatch(MORPH_LOOKS[0].params.palette) : kind === 'super8' ? SUPER8_PALETTE : kind === 'graphic' ? GRAPHIC_LOOKS[0].palette : kind === 'orbital' ? ORBIT_PALETTES[0].colors : DEFAULT_PALETTE)], modulations: {},
   };
 }
 
@@ -1030,7 +1038,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
       !['flowMode','inkMode','reliefMode','style','variant','form','mode','colorMode','profile','fill','sweep','pattern','axis'].includes(key) || p.params[key] === layer.params[key]));
   // Stay near the closest authored structure, rather than walking every slider
   // towards an extreme after repeated clicks. One recipe drives the whole look.
-  const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key))
+  const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key) && !SORT_ALL_KEYS.includes(d.key))
     .reduce((n,d) => n + ((layer.params[d.key] - p.params[d.key]) / (d.max-d.min)) ** 2, 0);
   const anchor = recipes.sort((a,b) => distance(a)-distance(b))[0];
   const inactive = layer.kind === 'kaleidoscope' ? kaleidoscopeHidden(layer.params) : null;
@@ -1054,7 +1062,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
     const glow = GLOW_KEYS.includes(key);
     // Colour and Lens are explicit choices too: never varied. Glow's streak
     // shape is a stepped choice, so it is fixed even when glow is on.
-    if (WARP_ALL_KEYS.includes(key) || TILE_ALL_KEYS.includes(key) || SIGNAL_ALL_KEYS.includes(key) || LENS_KEYS.includes(key) || key === 'glowStreakShape' || key === 'glowStreakAngle') continue;
+    if (WARP_ALL_KEYS.includes(key) || TILE_ALL_KEYS.includes(key) || SIGNAL_ALL_KEYS.includes(key) || SORT_ALL_KEYS.includes(key) || LENS_KEYS.includes(key) || key === 'glowStreakShape' || key === 'glowStreakAngle') continue;
     // These extras are off at their stored value, so a variation must not switch them on.
     if (key in VARIATION_OFF_VALUES && original === VARIATION_OFF_VALUES[key]) continue;
     if (glow && (key === 'glowMix' || key === 'glowTint' || !((layer.params.glowMix ?? 0) > 0))) continue;
@@ -1291,7 +1299,7 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
     if(!isSimplePolygon(surface.points as {x:number;y:number}[]))fail(`${path}.surface.points`,'must form a simple polygon with a useful area.');
     if(surface.source==='mask'&&(layer.mask as Record<string,unknown>)?.kind!=='image')fail(`${path}.surface.source`,'requires an imported image mask.');
   }
-  const kind = choice(layer.kind, ['surface', 'sculpture', 'fractal', 'oil', 'liquid', 'scope', 'super8', 'graphic', 'orbital', 'image', 'smokecloud', 'meridian', 'kaleidoscope', ...INSTRUMENT_KINDS] as const, `${path}.kind`);
+  const kind = choice(layer.kind, ['surface', 'sculpture', 'fractal', 'oil', 'liquid', 'scope', 'super8', 'graphic', 'orbital', 'image', 'smokecloud', 'meridian', 'morphogen', 'kaleidoscope', ...INSTRUMENT_KINDS] as const, `${path}.kind`);
   text(layer.id, `${path}.id`, 100); text(layer.name, `${path}.name`);
   boolean(layer.visible, `${path}.visible`); number(layer.opacity, `${path}.opacity`, 0, 1);
   choice(layer.blend, ['normal', 'screen', 'multiply', 'add', 'source'] as const, `${path}.blend`);

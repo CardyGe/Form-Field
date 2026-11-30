@@ -22,6 +22,7 @@ import drop from './assets/finish/drop.jpg';
 import crt from './assets/finish/crt.jpg';
 import jpeg from './assets/finish/jpeg.jpg';
 import databend from './assets/finish/databend.jpg';
+import sort from './assets/finish/sort.jpg';
 import tone from './assets/finish/tone.jpg';
 
-export const FINISH_THUMBS: Record<string, string> = { balance, colour, feedback, flat, glow, gradient, key, led, chars, tiles, liquid, lumaWarp, mirror, polar, print, split, time, tone, warp, vhs, drop, crt, jpeg, databend };
+export const FINISH_THUMBS: Record<string, string> = { balance, colour, feedback, flat, glow, gradient, key, led, chars, tiles, liquid, lumaWarp, mirror, polar, print, split, time, tone, warp, vhs, drop, crt, jpeg, databend, sort };

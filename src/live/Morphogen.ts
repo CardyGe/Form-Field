@@ -5,7 +5,7 @@ import type { Passes } from './passes';
 import type { LiveSettings } from './settings';
 import { MorphEngine } from '../morphogen/engine';
 import { MACROS, macrosFrom, type MacroKey } from '../morphogen/macros';
-import type { MidimixView } from '../morphogen/midimix-mode';
+import type { MidimixStatus, MidimixView } from '../morphogen/midimix-mode';
 import { MorphogenPlay } from '../morphogen/play';
 
 export class Morphogen implements Look {
@@ -19,9 +19,9 @@ export class Morphogen implements Look {
 
   get output(): THREE.Texture { return this.engine.output; }
   get ready(): boolean { return this.engine.ready; }
-  get midimix(): { active: boolean; look: number | null; queued: number | null } {
+  get midimix(): MidimixStatus {
     const lights = this.view?.lights;
-    return { active: this.view?.active ?? false, look: lights && lights.amber.includes(true) ? lights.amber.indexOf(true) : null, queued: lights?.queued ?? null };
+    return { active: this.view?.active ?? false, look: lights && lights.amber.includes(true) ? lights.amber.indexOf(true) : null, queued: lights?.queued ?? null, held: lights?.red[0] ?? false };
   }
 
   adoptPlay(play: MorphogenPlay): void { this.play = play; }

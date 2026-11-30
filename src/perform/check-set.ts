@@ -18,7 +18,7 @@ const DEFAULT_BPM = 128;
 /** Looks that cut or flicker fast inside themselves: the only ones the code can name. */
 const FAST_KINDS = ['texturecuts', 'glitchtunnel'] as const;
 const KIND_NAMES: Record<string, string> = { texturecuts: 'Texture Cuts', glitchtunnel: 'Feedback Glitch' };
-const REMINDER = 'The app limits flashes that follow the audio, but it does not analyse flashing inside a look. Check every look by eye before a public show.';
+const REMINDER = 'The wall dims fast flashing, but this lowers risk and is not a certified test. Check every look by eye before a public show.';
 
 export function checkSet(show: ShowDocument, stats: CheckStats = {}): CheckResult[] {
   const out: CheckResult[] = [];

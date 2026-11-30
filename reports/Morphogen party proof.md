@@ -4,7 +4,7 @@
 
 ## Decision today: not yet a go
 
-The software checks and the 8-hour soak pass, but two required proofs have not happened: the real MIDImix capture and a rehearsal with the projector and DJ audio. The soak also missed the slow-frame target in 9 of 479 minutes. The go or no-go is Greg's call on 2 December.
+The software checks and the 8-hour soak pass, and the real MIDImix has been captured, but the rehearsal with the projector and DJ audio has not happened. The soak also missed the slow-frame target in 9 of 479 minutes. The go or no-go is Greg's call on 2 December.
 
 ## Measured
 
@@ -29,7 +29,7 @@ Frame timing varied between runs, from 3.8 to 8.2 ms median in shorter checks, d
 ## Not proven
 
 - **Frame margin under show load:** the soak's worst minute used the whole 16.7 ms of a 60 fps frame before any show load was added.
-- **MIDImix:** the control map is a marked placeholder. The mode is tested with simulated messages only, and button lights are not driven.
+- **MIDImix in the app:** the control map was read from the real device on 29 November and matches the factory layout, and the button lights respond. Morphogen mode switches with Solo + Bank Right. Played from the device in the app's Live screen on 29 November, the mode, a look change, Hold and the lights all worked, and the screen shows the mode. Map and the output window are still to be tried with the device in the rehearsal.
 - **Faders:** Morphogen mode leaves them alone, but they need Map brightness links until Perform exists.
 - **Real room:** projector moiré, brightness, real DJ audio and mapped surfaces are untested.
 - **Flash safety:** the limiter reduces risk and is not a certified photosensitive test. It has no off switch, so deliberate fast strobes in any Map show are dimmed.
@@ -42,6 +42,5 @@ Frame timing varied between runs, from 3.8 to 8.2 ms median in shorter checks, d
 
 ## Before 2 December
 
-1. Capture the real MIDImix controls.
-2. Rehearse with the projector, DJ audio or a recorded mix, the MIDImix and mapped surfaces, and watch frame timing.
-3. Decide: **Go**, **Go with sound-driven brightness off**, or **No-go**.
+1. Rehearse with the projector, DJ audio or a recorded mix, the MIDImix and mapped surfaces, and watch frame timing.
+2. Decide: **Go**, **Go with sound-driven brightness off**, or **No-go**.

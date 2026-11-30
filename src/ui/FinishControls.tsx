@@ -13,6 +13,7 @@ import type { Layer, ParameterDefinition } from '../shared/types';
 import { ChoiceParameter, Parameter, SwatchPalette } from './LayerControls';
 import { LiquidSection, LumaWarpSection, MirrorSection, PolarSection, WarpSection } from './WarpSections';
 import { CharactersSection, LedSection, TilesSection } from './TileSections';
+import { SortSection } from './SortSection';
 import { CrtSection, DatabendSection, DropoutSection, JpegSection, VhsSection } from './SignalSections';
 import { ColourSplitSection, GradientMapSection, ColourBalanceSection, KeySection } from './ColourSections';
 
@@ -166,6 +167,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       case 'chars': return <CharactersSection {...sectionProps} />;
       case 'tiles': return <TilesSection {...sectionProps} />;
       case 'print': return <PrintScreenSection {...sectionProps} />;
+      case 'sort': return <SortSection {...sectionProps} />;
       case 'vhs': return <VhsSection {...sectionProps} />;
       case 'drop': return <DropoutSection {...sectionProps} />;
       case 'crt': return <CrtSection {...sectionProps} />;

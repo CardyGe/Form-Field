@@ -50,7 +50,9 @@ export function Clock() {
       const snap = engine.tempo.snapshot(performance.now() / 1000);
       text = snap.bpm.toFixed(1);
       beat = ((Math.floor(snap.beats + 1e-9) - snap.barOffset) % BEATS_PER_BAR + BEATS_PER_BAR) % BEATS_PER_BAR;
-      if (performService().running) { state = snap.state.toUpperCase(); tone = snap.state; }
+      const service = performService();
+      // A MIDI clock that leads the show reads as MANUAL to the follow clock: say MIDI, and Follow has nothing to offer.
+      if (service.running) { const leads = service.view().midiClock === 'leading'; state = leads ? 'MIDI' : snap.state.toUpperCase(); tone = leads ? 'locked' : snap.state; }
       else { state = SOURCE_WORDS[engine.prefs.tempo]; tone = 'source'; }
     }
     if (bpm.current && text !== now.bpm) { bpm.current.textContent = text; now.bpm = text; }

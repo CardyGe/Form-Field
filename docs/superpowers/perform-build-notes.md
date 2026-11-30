@@ -7,10 +7,10 @@ Each task was built by one agent and reviewed by another. A final review covered
 ## Known limits to check at Meridian
 
 - **Beat clock, tested on synthetic audio only.** After an abrupt change from 128 BPM to a related syncopated tempo (for example 3-3-2 at 102, 171 or 175 BPM), LOCKED can stay on the wrong tempo for up to a minute. Music shifted exactly half a beat with strong off-beats can stay LOCKED half a beat out. **Tap, then Follow** fixes both.
-- **MIDI clock.** With MIDI clock running, one Tap or Follow takes the show off the clock until End show, and nothing on screen says so. Greg's rig follows deck audio, so this only matters if MIDI clock is used. Fix it with Task 16.
+- **MIDI clock.** With MIDI clock running, Tap takes the show off the clock. The status then says "MIDI clock running. Press Follow to go back to it.", and Follow hands the show back. Greg's rig follows deck audio, so this only matters if MIDI clock is used.
 - **MIDI clock and bar 1.** When MIDI clock takes over again after a stop and start, press "This is the 1" to line up bar 1.
 - **Cold scene jumps.** The next scene and any follow target are prepared in advance. Jumping to a scene not played recently can make some zones land 1–2 bars late, up to about 4 seconds. Each late zone shows as waiting.
-- **Flashing.** Audio reaction and Red bursts are limited to 3 large brightness swings per second per zone. Flashing inside a look itself is not measured, so check looks by eye before a public show.
+- **Flashing.** Audio reaction and Red bursts are limited to 3 large brightness swings per second per zone. Since main's wall flash limiter landed, the wall also dims fast flashing on its final output (more than 3 flashes a second over a large part of the picture), whatever causes it, including flashing inside a look and deliberate cuts, faders and Master. With a guarded Meridian look in the show it limits fast brightness rises across the whole stage. This lowers risk and is not a certified test, so check every look by eye before a public show.
 - **Last fixes not soaked.** The final arming fixes were checked by tests only, at Greg's request. One 6-minute trial showed a single 3.6-second freeze on the first pass, cause unknown. The last full 30-minute soak, before those fixes, had no freeze of 250 ms or more.
 - **Soak conditions.** The soak ran on this Mac with a synthetic mix, a 960 × 540 wall window and other apps running. The 1% low frame rate was about 13–14 fps, and GPU memory rose about 2 MB per minute. Both need a longer run on the show machine.
 - **Feel.** Audio reaction amounts, ceiling breath and bloom, crossfade timing and the look on tulle are first guesses for the room.
@@ -27,7 +27,7 @@ Each line gives the decision, then what it costs if it was wrong.
 4. A hard cut into a new phase at the same tempo stays HOLDING until Tap. Cost: one tap in a rare case.
 5. A wrong LOCKED is treated as worse than HOLDING. Phase locks only with a clear margin, never above 175 BPM, and LOCKED must keep earning itself. Cost: slower lock on ambiguous music.
 6. Any new tempo needs 32 beats of agreement before the running grid changes, and leaving LOCKED never moves the beat. Cost: about 15–20 s to follow a real tempo change unless tapped.
-7. Tap and Follow always work during a show. A silent MIDI clock hands over to following the music after 2 s.
+7. Tap and Follow always work during a show. A silent MIDI clock hands over to following the music after 2 s. In a MIDI clock show with the clock running, Follow means back to MIDI clock: one press after a Tap returns to it, and while it leads Follow does nothing. With the clock stopped, Follow follows the music. Cost: in a MIDI clock show the operator cannot choose to follow the music while the clock runs.
 
 **Launching and the wall**
 8. A clip's blend bars snap to the allowed values (fade ½–8, dissolve 8/16/32) at launch. Follow rule keywords are read before scene names.
@@ -55,7 +55,7 @@ Each line gives the decision, then what it costs if it was wrong.
 26. Only one Apply at a time per look, and "Starting…" shows until the projector confirms it.
 
 **Safety, Check Set and Rehearse**
-27. A flash guard limits audio-driven flashes to 3 per second per zone. Greg's own cuts, faders and Master are not limited.
+27. A flash guard limits audio-driven flashes to 3 per second per zone. The wall's flash limiter then judges the final output, so fast flashing from Greg's own cuts, faders and Master is dimmed too. Cost: a deliberate strobe of more than 3 flashes a second over a large part of the wall is softened.
 28. Check Set says MIDI clashes are not checked until the MIDImix is set up. It times how long each look takes to get ready, and says when looks are untimed.
 29. Imported Map scenes leave the ceiling alone unless switched on, and reuse only untuned clips.
 30. Rehearse streams the file from disk instead of loading it whole: 158 MB for an hour instead of about 3.7 GB. Nothing is written or sent.

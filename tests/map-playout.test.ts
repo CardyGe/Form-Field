@@ -113,3 +113,20 @@ test('on a Meridian show, Map does not halve the frame rate until Meridian has g
   assert.equal(plain.level, 3, 'shows without Meridian are as before');
   assert.equal(meridianFirst(g, 'none'), g, 'no copy when nothing changes');
 });
+
+test('Meridian quality counts only the renderers on the stage, never looks kept ready for a launch', async () => {
+  const { RANK, meridianReduction, meridianQuality } = await import('../src/map/playout');
+  // Level 0 is full detail and 3 is Meridian's floor, with nothing left to give up.
+  const source = (rank: number, level: number, keptWarm = false) => ({ rank, keptWarm, quality: () => ({ reduced: level > 0, level }) });
+  // An armed look waiting for its launch and one kept warm are never paced, so they sit at full detail and say nothing.
+  const idle = [source(RANK.armed, 0), source(-1, 0, true), source(RANK.playing, 0, true)];
+  assert.equal(meridianReduction([source(RANK.playing, 3), ...idle]), 'exhausted', 'only the playing source counts');
+  assert.deepEqual(meridianQuality([source(RANK.playing, 3), ...idle]), { reduced: true, level: 3 });
+  assert.equal(meridianReduction(idle), 'none', 'nothing on the stage plays Meridian');
+  assert.equal(meridianQuality(idle), null);
+  // On the stage, playing or fading out, a source with detail left still holds Map's governor back.
+  assert.equal(meridianReduction([source(RANK.playing, 2)]), 'reducing');
+  assert.equal(meridianReduction([source(RANK.playing, 3), source(RANK.dissolving, 1)]), 'reducing');
+  assert.equal(meridianReduction([source(RANK.leaving, 0)]), 'reducing');
+  assert.deepEqual(meridianQuality([source(RANK.playing, 0), source(RANK.leaving, 2)]), { reduced: true, level: 2 });
+});

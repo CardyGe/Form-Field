@@ -143,7 +143,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
           {live.installationWaiting && <p className="live-status warn" role="status">{live.installationWaiting}</p>}
           {live.meridian.qualityReduced && <p className="live-status" role="status" title="Less bloom, tearing or small detail, to keep the output smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</p>}
         </section>}
-        <LiveLookControls s={s} update={live.update} reactFor={reactFor} onView={() => live.setView('art')} onClear={live.clear} />
+        <LiveLookControls s={s} update={live.update} reactFor={reactFor} onView={() => live.setView('art')} onClear={live.clear} midimix={live.midimix} />
       </aside>
     </div>
   </section>;

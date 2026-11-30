@@ -10,6 +10,7 @@ import { LINKS_BUDGET, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFAC
 import { RELIEF_PALETTES, validateReliefPalette } from '../live/relief-palettes';
 import { rampHex } from '../live/colour';
 import { MorphogenPanel } from './MorphogenPanel';
+import type { MidimixStatus } from '../morphogen/midimix-mode';
 import type { ReactivityEngine } from '../react/engine';
 import type { MeterStore } from '../react/meter';
 import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, SOLAR } from '../core/palettes';
@@ -52,7 +53,7 @@ export function liveLinks(s: LiveSettings, update: Update, engine: ReactivityEng
 }
 
 /** The look and its controls. onView: the look changed (the Live screen goes back to the artwork view). */
-export function LiveLookControls({ s, update, reactFor, onView = () => {}, onClear }: { s: LiveSettings; update: Update; reactFor: ReactFor; onView?: () => void; onClear: () => void }) {
+export function LiveLookControls({ s, update, reactFor, onView = () => {}, onClear, midimix }: { s: LiveSettings; update: Update; reactFor: ReactFor; onView?: () => void; onClear: () => void; midimix?: MidimixStatus | null }) {
   const set = (change: Partial<LiveSettings>) => update(v => ({ ...v, ...change }));
   const paletteName = PALETTES.find(([, colours]) => colours.join() === s.palette.join())?.[0] ?? '';
   const signalPaletteName = PALETTES.find(([, colours]) => colours.join() === s.signal.palette.join())?.[0] ?? '';
@@ -64,7 +65,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   const setSignal = (change: Partial<LiveSettings['signal']>) => update(v => ({ ...v, signal: { ...v.signal, ...change } }));
   return <>
         <label className="stacked-label live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        {s.look === 'morphogen' ? <MorphogenPanel s={s} update={update} reactFor={reactFor} /> : s.look === 'relief' ? <>
+        {s.look === 'morphogen' ? <MorphogenPanel s={s} update={update} reactFor={reactFor} midimix={midimix} /> : s.look === 'relief' ? <>
           <LiveCheck help="Stand still to see your shape. Sweep toward someone opposite you to meet in the middle."><input type="checkbox" checked={s.reliefPresence} onChange={e => {
             onView(); set({ reliefPresence: e.target.checked });
           }} />Body imprint</LiveCheck>

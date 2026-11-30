@@ -240,7 +240,7 @@ Greg chose to make Morphogen a **full candidate for the party around 6 December*
 
 ## MIDImix: Morphogen mode
 
-The mode is entered and left with **Solo + Send All**. It is shown on screen and by the amber lights. Perform's normal layout is unchanged outside it.
+The mode is entered and left with **Solo + Bank Right** (changed 29 November 2026: the real Send All sends only knob and fader positions, never a button message). It is shown on screen and by the button lights: the amber of the look playing, and Rec Arm 1 while Hold is on. Perform's normal layout is unchanged outside it.
 
 ```text
            STRIP 1   2       3        4     5     6     7       8

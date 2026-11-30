@@ -30,7 +30,7 @@ export function bloomChannelWeights(amount: number, size: number, spread: number
 /** Glow cannot run on tiled patterns (the source is a tile, not the frame);
  * the Oscilloscope and Meridian have their own bloom. */
 export function supportsGlow(layer: Pick<Layer, 'kind'>): boolean {
-  return layer.kind !== 'graphic' && layer.kind !== 'scope' && layer.kind !== 'smokecloud' && layer.kind !== 'meridian';
+  return layer.kind !== 'graphic' && layer.kind !== 'scope' && layer.kind !== 'smokecloud' && layer.kind !== 'meridian' && layer.kind !== 'morphogen';
 }
 
 export function glowActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {

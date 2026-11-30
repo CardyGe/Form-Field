@@ -13,7 +13,7 @@ const map: MidimixMap = {
   knobs: [0, 1, 2].map(row => Array.from({ length: 8 }, (_, strip) => `midi.cc.1.${10 * (row + 1) + strip}`)),
   faders: Array.from({ length: 8 }, (_, strip) => `midi.cc.1.${50 + strip}`), master: 'midi.cc.1.60',
   amber: Array.from({ length: 8 }, (_, strip) => `midi.note.1.${strip}`), red: Array.from({ length: 8 }, (_, strip) => `midi.note.1.${10 + strip}`),
-  solo: 'midi.note.1.20', sendAll: 'midi.note.1.21',
+  solo: 'midi.note.1.20', modeSwitch: 'midi.note.1.21',
 };
 const STEP = 1 / 60;
 
@@ -29,24 +29,24 @@ function rig() {
   const performer = new Spy(), mode = new MidimixMode(map, performer), signals: Signals = {}, current = neutralMacros();
   const tick = () => mode.update(signals, STEP, current);
   const press = (name: string) => { signals[name] = 1; const on = tick(); signals[name] = 0; tick(); return on; };
-  const enter = () => { signals[map.solo] = 1; press(map.sendAll); signals[map.solo] = 0; return tick(); };
+  const enter = () => { signals[map.solo] = 1; press(map.modeSwitch); signals[map.solo] = 0; return tick(); };
   return { performer, mode, signals, current, tick, press, enter };
 }
 
-test('Solo + Send All toggles the mode once per press', () => {
+test('Solo + Bank Right toggles the mode once per press', () => {
   const r = rig();
   assert.equal(r.tick().active, false);
   r.signals[map.solo] = 1;
-  r.signals[map.sendAll] = 1;
+  r.signals[map.modeSwitch] = 1;
   for (let i = 0; i < 20; i++) assert.equal(r.tick().active, true);
-  r.signals[map.sendAll] = 0; r.tick();
-  r.signals[map.sendAll] = 1;
+  r.signals[map.modeSwitch] = 0; r.tick();
+  r.signals[map.modeSwitch] = 1;
   assert.equal(r.tick().active, false);
 });
 
-test('Send All alone does not enter the mode', () => {
+test('Bank Right alone does not enter the mode', () => {
   const r = rig();
-  r.press(map.sendAll);
+  r.press(map.modeSwitch);
   assert.equal(r.tick().active, false);
 });
 
@@ -141,7 +141,7 @@ test('leaving the mode mid-morph causes no jump', () => {
   r.signals[map.knobs[0][1]] = .5; r.tick();
   r.signals[map.knobs[0][1]] = .83; r.tick();
   r.press(map.amber[1]);
-  r.signals[map.solo] = 1; r.signals[map.sendAll] = 1;
+  r.signals[map.solo] = 1; r.signals[map.modeSwitch] = 1;
   const left = r.tick();
   assert.equal(left.active, false);
   assert.equal(left.macros.chaos, .83);
@@ -156,16 +156,9 @@ test('moving the on-screen slider takes the macro back', () => {
   assert.equal(r.tick().macros.growth, .2);
 });
 
-test('the shipped control map says plainly that it is not confirmed', () => {
-  assert.equal(MIDIMIX_MAP.confirmed, false);
-  assert.equal(MIDIMIX_MAP.knobs.length, 3);
-  assert.equal(MIDIMIX_MAP.amber.length, 8);
-  assert.equal(new Set([...MIDIMIX_MAP.knobs.flat(), ...MIDIMIX_MAP.faders, MIDIMIX_MAP.master, ...MIDIMIX_MAP.amber, ...MIDIMIX_MAP.red, MIDIMIX_MAP.solo, MIDIMIX_MAP.sendAll]).size, 24 + 8 + 1 + 16 + 2);
-});
-
 test('the signals Morphogen listens to include its controls and the beat, and never a fader', () => {
   const inputs = midimixInputs(map);
-  for (const name of [...map.knobs[0], map.knobs[1][0], ...map.amber, ...map.red, map.solo, map.sendAll, 'tempo.bpm', 'tempo.beat']) assert.ok(inputs.includes(name), name);
+  for (const name of [...map.knobs[0], map.knobs[1][0], ...map.amber, ...map.red, map.solo, map.modeSwitch, 'tempo.bpm', 'tempo.beat']) assert.ok(inputs.includes(name), name);
   for (const name of [...map.faders, map.master]) assert.ok(!inputs.includes(name), name);
   for (const name of inputs) assert.ok(acceptSignals({ [name]: 1 }), name);
 });

@@ -2,6 +2,7 @@ import type { Layer, Project } from '../shared/types';
 import { feedbackActive } from '../rendering/feedback';
 import { printActive } from '../rendering/print-screen';
 import { signalActive } from '../rendering/signal';
+import { sortActive } from '../rendering/sort';
 import { slitActive } from '../rendering/slitscan';
 import { tilesActive } from '../rendering/tiles';
 import { warpActive } from '../rendering/warp';
@@ -39,6 +40,7 @@ export function layerTileBlocker(layer: Layer): string | null {
     const name = on('vhsAmount') ? 'VHS' : on('dropAmount') ? 'Dropout' : on('crtAmount') ? 'CRT' : on('jpegAmount') ? 'JPEG damage' : 'Databend';
     return `${n}: ${name} can't use Tile Edges.`;
   }
+  if (sortActive(layer)) return `${n}: Pixel sort can't use Tile Edges.`;
   if (warpActive(layer)) return `${n}: Warp can't tile.`;
   return null;
 }

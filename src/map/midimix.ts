@@ -1,5 +1,6 @@
 import { KALEIDOSCOPE_INPUT, visibleParameterDefinitions } from '../core/project';
 import { MIDIMIX_STRIP_CCS } from '../react/midimix';
+import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import type { Layer, LayerKind } from '../shared/types';
 import { BRIGHTNESS_MAX, SOFT_EDGE_MAX, type ShowDocument } from './show';
@@ -29,6 +30,7 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   image: ['saturation', 'exposure'],
   smokecloud: ['cloudCore', 'cloudTurbulence'],
   meridian: ['macroDensity', 'macroSpeed'],
+  morphogen: ['growth', 'chaos'],
   kaleidoscope: ['cell', 'twist'],
   livingink: ['relief', 'flow'],
   relief: ['opening', 'motion'],
@@ -83,6 +85,13 @@ export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers'>, 
     bindings.push({ cc, control, kind: 'param', key, min, max, step, label });
   }
   return bindings.filter(binding => available(binding.cc));
+}
+
+const MORPHOGEN_CCS = new Set(midimixInputs(MIDIMIX_MAP).filter(name => name.startsWith('midi.cc.1.')).map(name => Number(name.slice(10))));
+
+/** While Morphogen mode plays, the knobs it uses are its alone, so one turn never moves two pictures. Faders stay Map's. */
+export function withoutMorphogen(bindings: MapMidiBinding[], playing: boolean): MapMidiBinding[] {
+  return playing ? bindings.filter(binding => !MORPHOGEN_CCS.has(binding.cc)) : bindings;
 }
 
 interface Pickup {

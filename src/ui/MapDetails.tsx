@@ -70,7 +70,7 @@ function ReactButton({ map, target, label, disabled }: { map: Map; target: strin
 let lastTab: 'shape' | 'effect' | 'sound' = 'shape';
 
 /** The Details panel: the selected shape's name, colour, what it plays, its edge, shape tools and its chosen point. */
-export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, linked, setLinked, liveStatus = null, videoStatus = {} }: { videoStatus?: Record<string, { state: string; playsAs: number | null }>; liveStatus?: { running: boolean; state: string } | null; map: Map; onEditInStudio?: (sourceId: string, shapeId: string) => void; setNote: (text: string | null) => void; onOpenLooks: () => void; linked: boolean; setLinked: (on: boolean) => void }) {
+export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, linked, setLinked, liveStatus = null, videoStatus = {} }: { videoStatus?: Record<string, { state: string; playsAs: number | null }>; liveStatus?: { running: boolean; state: string; midimix?: import('../morphogen/midimix-mode').MidimixStatus | null } | null; map: Map; onEditInStudio?: (sourceId: string, shapeId: string) => void; setNote: (text: string | null) => void; onOpenLooks: () => void; linked: boolean; setLinked: (on: boolean) => void }) {
   const act = mapActions(map);
   const [tab, setTab] = useState<'shape' | 'effect' | 'sound'>(lastTab);
   const chooseTab = (t: 'shape' | 'effect' | 'sound') => { lastTab = t; setTab(t); };

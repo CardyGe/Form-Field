@@ -31,6 +31,7 @@ import { ScopeRenderer } from './ScopeRenderer';
 import { SmokeCloudRenderer } from './SmokeCloud';
 import { compositesPlainly, plainOverFragment } from './smoke-cloud-composite';
 import { MeridianRenderer, type MeridianRuntime } from './MeridianRenderer';
+import { MorphogenRenderer, morphogenKey } from './MorphogenRenderer';
 import { MeridianGovernor, type MeridianQuality } from '../meridian/governor';
 import { BLUE_NOISE_SIZE, blueNoise, printActive, printShimmerShift, printUniforms, retroColours } from './print-screen';
 import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap } from './bloom';
@@ -39,6 +40,7 @@ import { layerWarpView, warpActive, warpFragment, warpPicture, warpPoints } from
 import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive } from './tiles';
 import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
+import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
 import { packDroplets, liquidPackKey, LIQUID_BINS, LIQUID_SLOTS } from './liquid-pack';
@@ -136,6 +138,11 @@ function surfaceUniforms(): Uniforms {
   };
 }
 
+/** One program per pixel sort shape, by the SHAPE define (see sort.ts), all sharing `uniforms`. */
+function sortShapes(fragmentShader: string, uniforms: Uniforms): THREE.ShaderMaterial[] {
+  return [0, 1, 2].map(shape => { const result = material(fragmentShader, uniforms); result.defines = { SHAPE: shape }; return result; });
+}
+
 function target(depth = false, bytes = false): THREE.WebGLRenderTarget {
   const result = new THREE.WebGLRenderTarget(1, 1, {
     type: bytes ? THREE.UnsignedByteType : THREE.HalfFloatType,
@@ -219,6 +226,9 @@ export class StudioRenderer {
   private foldProject: string | null = null;
   private previewPlaying = true;
   private meridian: MeridianRenderer | null = null;
+  private morphogen: MorphogenRenderer | null = null;
+  /** Places Morphogen's finished picture in the layer's view (Scale, Position, Turn); transparent outside it. */
+  private morphogenView: THREE.ShaderMaterial | null = null;
   private readonly meridianRuntime: MeridianRuntime = {};
   private performanceSet = false;
   /** Meridian's quality governor for this renderer's live picture. An export never uses it. */
@@ -362,6 +372,32 @@ export class StudioRenderer {
   private readonly jpegRowsInverse = material(jpegFragments.rowsInverse, {
     ...jpegUniforms(), uTerms: { value: null }, uColumns: { value: null }, uBlocks: { value: new THREE.Vector2(1, 1) }, uChroma: { value: .5 }, uGlitch: { value: 0 }, uSlot: { value: 0 },
   });
+  /**
+   * Pixel sort: the sort buffer's colour and two key targets it ping-pongs between (one texel per sample, one row per
+   * line), shared by all layers, plus the frame-sized output. The buffer targets grow within a frame and shrink at the
+   * start of one, like the JPEG targets, and go when no visible layer sorts.
+   */
+  private sortTargets: { colour: THREE.WebGLRenderTarget; keys: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]; output: THREE.WebGLRenderTarget } | null = null;
+  /** How many times the sort buffer targets were reallocated (all three at once counts once), for the checks. */
+  sortReallocations = 0;
+  /** The largest buffer this frame asked for. */
+  private sortNeed: [number, number] = [0, 0];
+  /** The largest buffer this frame's shapes could grow to (see sortSource). */
+  private sortHold: [number, number] = [0, 0];
+  /** Geometry every sort pass shares (see sort.ts). */
+  private readonly sortGeometry: Uniforms = { uSize: { value: new THREE.Vector2(1, 1) }, uDir: { value: new THREE.Vector2(1, 0) }, uSpan: { value: new THREE.Vector2(1, 1) }, uStep: { value: new THREE.Vector2(1, 1) }, uSamples: { value: 1 }, uRange: { value: null },
+    uCentre: { value: new THREE.Vector2() }, uTurn: { value: 0 }, uBy: { value: 0 }, uLow: { value: 0 }, uHigh: { value: 1 }, uInvert: { value: 0 } };
+  /** Map, Runs and Back come one program per shape (Across, Rays, Rings), each set sharing its uniforms. */
+  private readonly sortMap = sortShapes(sortMapFragment, { ...this.sortGeometry, uSource: { value: null } });
+  private readonly sortRun = sortShapes(sortRunFragment, {
+    ...this.sortGeometry, uColour: { value: null }, uKeys: { value: null }, uMode: { value: 0 }, uMaxRun: { value: 1 },
+    uReverse: { value: 0 }, uChance: { value: 1 }, uSeed: { value: 0 }, uRunPixels: { value: 1 },
+  });
+  /** The sort network, one program per number of steps a pass runs (1 to 3). */
+  private readonly sortSteps = [1, 2, 3].map(steps => material(sortStepFragment(steps), { ...this.sortGeometry, uKeys: { value: null }, uMasks: { value: [0, 0, 0] } }));
+  /** Each line's first and last sample that matter, one texel per line; grows only, and goes with the targets. */
+  private sortRanges: THREE.DataTexture | null = null;
+  private readonly sortBack = sortShapes(sortBackFragment, { ...this.sortGeometry, uSource: { value: null }, uColour: { value: null }, uKeys: { value: null }, uAmount: { value: 0 } });
   /** This frame's loop length in frames, so per-frame randomness repeats on seeks and across the loop seam. */
   private loopFrames = 300;
   private readonly feedbackStates = new Map<string, FeedbackState>();
@@ -419,6 +455,7 @@ export class StudioRenderer {
     this.instruments.resetGpuHistory();
     this.scope?.resetGpuHistory();
     this.smokeClouds?.resetGpuHistory();
+    this.morphogen?.resetGpuHistory();
     // The studio light was drawn on the lost context: it is made again the next time a sculpture needs it.
     this.environment?.dispose(); this.environment = null; this.sculptureScene.environment = null;
     // Every program links again on the new context, so none counts as linked, and a wait on the old one is over.
@@ -775,7 +812,14 @@ export class StudioRenderer {
     await Promise.all(pending);
     this.assertUsable();
     if (revision === this.prepareRevision) await this.compileKaleidoscope(project);
+    if (revision === this.prepareRevision) await this.compileSort(project);
     this.assertUsable();
+    const morphogens = project.layers.filter(layer => layer.visible && layer.kind === 'morphogen');
+    if (morphogens.length && revision === this.prepareRevision) {
+      this.morphogen ??= new MorphogenRenderer();
+      await this.morphogen.warm(this.renderer, morphogens, this.width, this.height, () => new Promise(resolve => setTimeout(resolve, 8)),
+        () => { this.assertUsable(); return revision === this.prepareRevision; });
+    }
     if (revision === this.prepareRevision) {
       const done = await retryWhenLinked(() => {
         const state = this.drawState();
@@ -793,6 +837,8 @@ export class StudioRenderer {
       this.smokeClouds?.keep(new Set(project.layers.filter(layer => layer.kind === 'smokecloud' && layer.visible).map(layer => layer.id)));
       const orbitalIds = new Set(project.layers.filter(layer => layer.visible && layer.kind === 'orbital').map(layer => layer.id));
       if (orbitalIds.size) this.orbital?.keep(orbitalIds);
+      if (morphogens.length) this.morphogen?.keep(new Set(morphogens.map(morphogenKey)));
+      else if (this.morphogen) { this.morphogen.dispose(); this.morphogen = null; }
       else if (this.orbital) { this.orbital.dispose(); this.orbital = null; }
       if (!project.layers.some(layer => layer.kind === 'graphic' && layer.visible)) {
         this.graphicSource?.dispose(); this.graphicSource = null;
@@ -821,6 +867,25 @@ export class StudioRenderer {
     finally { this.quad.material = shown; this.renderer.setRenderTarget(bound); }
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([ready, new Promise(resolve => { timer = setTimeout(resolve, COMPILE_WAIT_MS); })]);
+    clearTimeout(timer);
+  }
+
+  /**
+   * Compiles every pixel sort program, all three shapes, before the first sorted frame, so a shape change mid-set does
+   * not stall. Only for projects that sort; the wait is capped like the Kaleidoscope's.
+   */
+  private async compileSort(project: Project): Promise<void> {
+    if (!project.layers.some(layer => layer.visible && sortActive(layer))) return;
+    const shown = this.quad.material, bound = this.renderer.getRenderTarget(), ready: Promise<unknown>[] = [];
+    this.renderer.setRenderTarget(this.source);
+    try {
+      for (const program of [...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]) {
+        this.quad.material = program;
+        ready.push(this.renderer.compileAsync(this.quadScene, this.quadCamera));
+      }
+    } finally { this.quad.material = shown; this.renderer.setRenderTarget(bound); }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([Promise.all(ready), new Promise(resolve => { timer = setTimeout(resolve, COMPILE_WAIT_MS); })]);
     clearTimeout(timer);
   }
 
@@ -1106,6 +1171,13 @@ export class StudioRenderer {
       const [x, y] = imageFit(layer.image, aspect);
       (this.image.uniforms.uFit.value as THREE.Vector2).set(x, y);
       this.draw(this.image, this.source);
+    } else if (layer.kind === 'morphogen') {
+      this.morphogen ??= new MorphogenRenderer();
+      this.morphogenView ??= material(`precision highp float;varying vec2 vUv;uniform sampler2D uImage;uniform mat3 uView,uViewInverse;uniform float uViewScale;
+void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.)))||any(greaterThan(p,vec2(1.)))?vec4(0.):texture2D(uImage,p);}`, { uImage: { value: null }, ...viewUniforms() });
+      this.morphogenView.uniforms.uImage.value = this.morphogen.draw(this.renderer, layer, this.width, this.height, { phase, duration, exporting: this.exporting, playing: this.previewPlaying });
+      setSourceView(this.morphogenView.uniforms, sourceViewMatrix(transform, aspect), layer.transform.scale);
+      this.draw(this.morphogenView, this.source);
     } else if (layer.kind === 'meridian') {
       this.meridian ??= new MeridianRenderer();
       this.meridianRuntime.structure = original.params;
@@ -1219,10 +1291,12 @@ export class StudioRenderer {
     if (!Number.isFinite(phase)) throw new Error('Frame phase must be finite.');
     if (project.layers.length > 4) throw new Error('This version supports at most four composition layers.');
     this.resize(width, height);
+    this.morphogen?.nextFrame();
     this.tiling = project.tileEdges === true && tileBlockers(project).length === 0;
     // Tiled sources wrap, so Glow and outlines read across the frame edges.
     setWrap(this.source, this.tiling);
     this.shrinkJpeg();
+    this.shrinkSort();
     this.renderer.info.reset();
     this.renderer.setClearColor(0, 0);
     this.renderer.setRenderTarget(this.accumA); this.renderer.clear();
@@ -1263,7 +1337,8 @@ export class StudioRenderer {
         : this.drawSource(layer, drawPhase, original, duration, smokeAudio, signals, orbitalClock);
       const warped = warpActive(original) ? this.warpSource(original, layer, sourceTexture, below.texture, wrapped, width, height) : sourceTexture;
       const lensed = lensActive(original) ? this.lensSource(original, layer, warped, wrapped, width, height) : warped;
-      const finished = tilesActive(original) ? this.tileSource(original, layer, lensed, wrapped, width, height) : lensed;
+      const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
+      const finished = tilesActive(original) ? this.tileSource(original, layer, sorted, wrapped, width, height) : sorted;
       const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
       // Exports always use the full compositor; a live untouched Smoke Cloud does not need its cost at 4K.
       // A layer with a tile amount above zero is not untouched, so only the plain source reaches this path.
@@ -1468,6 +1543,116 @@ export class StudioRenderer {
     u.uKeyInvert.value = Math.round(number(layer, 'keyInvert', 0));
     this.draw(this.lens, output);
     return output.texture;
+  }
+
+  /**
+   * Pixel sort, after Colour and Lens and before the tile pass: maps the layer into a buffer of sort lines, finds runs,
+   * sorts each line with a bitonic network on (run start, value, index) keys in RG32F, then maps each frame pixel back
+   * to the nearest sample's gathered colour. Pixels move whole, so over-range light and alpha travel intact. Stateless:
+   * every frame sorts from scratch, and Spin and Range swing are functions of the wrapped phase. Max run is in pixels of
+   * a 1080-line frame.
+   */
+  sortSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    if (!sortActive(original)) return source;
+    // A modulated amount can rest at zero, where there is nothing to do.
+    const amount = Math.min(1, Math.max(0, number(layer, 'sortAmount', 0)));
+    if (amount <= 0) return source;
+    const shape = Math.min(2, Math.max(0, Math.round(number(layer, 'sortShape', 0)))), spin = Math.round(number(layer, 'sortSpin', 0)), turn = spin * phase;
+    // Lines and samples keep within the GPU's largest target, as the tile cells do.
+    const most = this.maxTargetSize;
+    const polar = shape ? sortPolar(width, height, shape, number(layer, 'sortCentreX', 0), number(layer, 'sortCentreY', 0), most) : null;
+    const across = polar ? null : sortAcross(width, height, number(layer, 'sortAngle', 90) + turn * 180 / Math.PI, most);
+    const g = polar ?? across!, w = g.samples, h = g.lines;
+    // The shape's largest buffer at this frame size: Across at any angle (the span and the lines across never pass the
+    // diagonal), Rays and Rings from a corner (the largest radius). Turning Across (Spin or a modulated angle) holds it
+    // from the start; otherwise any growth past the first allocation jumps straight to it, so a live Angle or Centre
+    // drag reallocates at most once.
+    const diagonal = Math.min(most, Math.ceil(Math.hypot(width, height) - 1e-6)), turning = !polar && (spin !== 0 || !!original.modulations.sortAngle);
+    const corner = polar && sortPolar(width, height, shape, .5, .5, most);
+    const [holdW, holdH] = corner ? [corner.samples, corner.lines] : [Math.min(4096, 2 ** Math.floor(Math.log2(most)), diagonal), diagonal];
+    const [needW, needH] = turning ? [holdW, holdH] : [w, h];
+    const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    const fresh = !this.sortTargets;
+    if (!this.sortTargets) {
+      const colour = target();
+      colour.texture.minFilter = colour.texture.magFilter = THREE.NearestFilter;
+      this.sortTargets = { colour, keys: [buffer(), buffer()], output: target() };
+    }
+    const { colour, keys, output } = this.sortTargets;
+    // Grow at once and note the need; shrinking waits for the next frame (see shrinkSort).
+    if (colour.width < needW || colour.height < needH) {
+      const [toW, toH] = fresh ? [needW, needH] : [Math.max(needW, holdW), Math.max(needH, holdH)];
+      for (const rt of [colour, ...keys]) rt.setSize(Math.max(rt.width, toW), Math.max(rt.height, toH));
+      this.sortReallocations++;
+    }
+    for (const rt of [colour, ...keys]) rt.viewport.set(0, 0, w, h);
+    this.sortNeed = [Math.max(this.sortNeed[0], needW), Math.max(this.sortNeed[1], needH)];
+    this.sortHold = [Math.max(this.sortHold[0], holdW), Math.max(this.sortHold[1], holdH)];
+    if (output.width !== width || output.height !== height) output.setSize(width, height);
+    setWrap(output, this.tiling);
+    const geo = this.sortGeometry;
+    (geo.uSize.value as THREE.Vector2).set(width, height); geo.uTurn.value = turn;
+    if (polar) { (geo.uCentre.value as THREE.Vector2).fromArray(polar.centre); (geo.uSpan.value as THREE.Vector2).set(polar.radius, polar.lines); }
+    else { (geo.uDir.value as THREE.Vector2).fromArray(across!.dir); (geo.uSpan.value as THREE.Vector2).set(across!.span, across!.across); }
+    (geo.uStep.value as THREE.Vector2).set(g.spacing, g.lineSpacing); geo.uSamples.value = w;
+    if (!this.sortRanges || this.sortRanges.image.height < h) {
+      this.sortRanges?.dispose();
+      const rows = Math.max(h, holdH);
+      this.sortRanges = new THREE.DataTexture(new Float32Array(2 * rows), 1, rows, THREE.RGFormat, THREE.FloatType);
+    }
+    const ranges = this.sortRanges.image.data as Float32Array;
+    if (polar) sortPolarRanges(width, height, polar, turn, ranges); else sortLineRanges(width, height, across!, ranges);
+    this.sortRanges.needsUpdate = true; geo.uRange.value = this.sortRanges;
+    const map = this.sortMap[shape], runs = this.sortRun[shape], backs = this.sortBack[shape];
+    map.uniforms.uSource.value = source;
+    this.draw(map, colour);
+    const run = runs.uniforms, within = (key: string, fallback: number) => Math.min(1, Math.max(0, number(layer, key, fallback)));
+    run.uColour.value = colour.texture; geo.uBy.value = Math.min(2, Math.max(0, Math.round(number(layer, 'sortBy', 0))));
+    // Not clamped after the swing: a range swung past 0 or 1 still holds what lies inside it.
+    // A reversed pair still sorts the range between them.
+    const low = number(layer, 'sortLow', .25), high = number(layer, 'sortHigh', .8);
+    [geo.uLow.value, geo.uHigh.value] = swingRange(Math.min(low, high), Math.max(low, high), number(layer, 'sortSwingDepth', .15), Math.round(number(layer, 'sortSwing', 0)), phase);
+    geo.uInvert.value = Math.round(number(layer, 'sortInvert', 0)); run.uReverse.value = Math.round(number(layer, 'sortReverse', 0));
+    const runLength = Math.min(2048, Math.max(2, number(layer, 'sortLength', 400)));
+    run.uMaxRun.value = sortMaxRun(runLength, height, g.spacing); run.uRunPixels.value = runLength * height / 1080;
+    run.uChance.value = within('sortChance', 1);
+    // Wrapped to 0..1000: a negative seed would make the shader's unsigned hash input undefined.
+    run.uSeed.value = ((number(layer, 'seed', 0) % 1000) + 1000) % 1000;
+    let next = 0;
+    let latest: THREE.Texture | null = null;
+    const pass = (program: THREE.ShaderMaterial) => { program.uniforms.uKeys.value = latest; this.draw(program, keys[next]); latest = keys[next].texture; next = 1 - next; };
+    run.uMode.value = 0; pass(runs);
+    run.uMode.value = 1;
+    for (let reach = 1; reach < w; reach *= 8) pass(runs);
+    run.uMode.value = 2; pass(runs);
+    for (const masks of sortPasses(g.length)) {
+      const program = this.sortSteps[masks.length - 1], into = program.uniforms.uMasks.value as number[];
+      masks.forEach((mask, i) => { into[i] = mask; });
+      pass(program);
+    }
+    const back = backs.uniforms;
+    back.uSource.value = source; back.uColour.value = colour.texture; back.uKeys.value = latest; back.uAmount.value = amount;
+    this.draw(backs, output);
+    return output.texture;
+  }
+
+  /** At the start of a frame: sort buffers more than twice what the last frame needed shrink to that need. */
+  private shrinkSort(): void {
+    const [w, h] = this.sortNeed, [holdW, holdH] = this.sortHold, t = this.sortTargets;
+    // Judged against the largest the frame's shapes could grow to, so a buffer grown to it for a drag is kept.
+    if (t && w > 0 && h > 0 && holdW * holdH < t.colour.width * t.colour.height / 2) {
+      for (const rt of [t.colour, ...t.keys]) rt.setSize(w, h);
+      this.sortReallocations++;
+    }
+    this.sortNeed = [0, 0]; this.sortHold = [0, 0];
+  }
+
+  private releaseSort(): void {
+    if (this.sortTargets) { for (const rt of [this.sortTargets.colour, ...this.sortTargets.keys, this.sortTargets.output]) rt.dispose(); this.sortTargets = null; }
+    this.sortRanges?.dispose(); this.sortRanges = null; this.sortGeometry.uRange.value = null;
+    for (const program of [...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]) {
+      for (const key of ['uSource', 'uColour', 'uKeys']) if (program.uniforms[key]) program.uniforms[key].value = null;
+    }
   }
 
   /**
@@ -2140,6 +2325,7 @@ export class StudioRenderer {
       this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
       this.releaseJpeg();
     }
+    if (this.sortTargets && !project.layers.some(layer => layer.visible && sortActive(layer))) this.releaseSort();
   }
 
   /**
@@ -2314,12 +2500,15 @@ export class StudioRenderer {
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();
     this.releaseJpeg();
     for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) program.dispose();
+    this.releaseSort();
+    for (const program of [...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]) program.dispose();
     this.graphics.dispose(); this.instruments.dispose();
     this.orbital?.dispose(); this.orbital = null;
     for (const mat of [this.super8, this.super8Projector, this.oilFields, this.oilPaint, this.oilLens, this.liquid, this.surface, this.fractal, this.copy, this.image, this.composite, this.finish, this.display, this.downsample, this.feedback, this.slit, this.slitBound, this.slitLag, this.timeGather, this.timeBound, this.timeLight, this.timeMedian, this.sculptureMaterial, this.sculptureDepthMaterial]) mat.dispose();
     this.oilPattern.dispose();
     this.scope?.dispose(); this.scope = null;
     this.smokeClouds?.dispose(); this.smokeClouds = null;
+    this.morphogen?.dispose(); this.morphogen = null; this.morphogenView?.dispose(); this.morphogenView = null;
     this.plainOver?.dispose(); this.plainOver = null;
     this.meridian?.dispose(); this.meridian = null;
     this.kaleidoscope?.dispose(); this.kaleidoscope = null;

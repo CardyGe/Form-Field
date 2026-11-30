@@ -89,6 +89,45 @@ export function meridianFirst(g: Governor, meridian: 'none' | 'reducing' | 'exha
   return meridian === 'reducing' && g.level === 3 ? { level: 2, slow: 0, fast: 0 } : g;
 }
 
+/**
+ * Who keeps a renderer when all MAX_LIVE_INSTRUMENTS are taken, highest first: a source a shape plays; the look
+ * leaving the ceiling through its dissolve; a source kept ready; a room look still moving while it fades out (it holds
+ * as a still instead). Map alone only ever has sources that play, so nothing there is let go for another. A renderer
+ * nothing wants this frame has rank -1.
+ */
+export const RANK = { playing: 3, dissolving: 2, armed: 1, leaving: 0 } as const;
+
+/** A Meridian source with a renderer: its rank this frame, whether Perform keeps it warm, and its own governor's level. */
+export interface MeridianSource { rank: number; keptWarm: boolean; quality(): { reduced: boolean; level: number } }
+/**
+ * Only a source drawn on the stage is paced, so only its quality is real: playing, dissolving or fading out. Perform's
+ * looks kept ready, armed and waiting for a launch or kept warm after one, are never paced and stay at full detail.
+ * Map alone has no such looks, so with no show this counts every Meridian source as before.
+ */
+const onStage = (s: MeridianSource) => !s.keptWarm && s.rank !== RANK.armed && s.rank >= RANK.leaving;
+
+/** Whether Meridian on the stage still has detail of its own to give up (level below its floor of 3), or none plays it. */
+export function meridianReduction(sources: Iterable<MeridianSource>): 'none' | 'reducing' | 'exhausted' {
+  let found = false;
+  for (const s of sources) {
+    if (!onStage(s)) continue;
+    found = true;
+    if (s.quality().level < 3 - 1e-6) return 'reducing';
+  }
+  return found ? 'exhausted' : 'none';
+}
+
+/** The most reduced Meridian source on the stage, or null when none plays Meridian there. */
+export function meridianQuality(sources: Iterable<MeridianSource>): { reduced: boolean; level: number } | null {
+  let found = false, reduced = false, level = 0;
+  for (const s of sources) {
+    if (!onStage(s)) continue;
+    const q = s.quality();
+    found = true; reduced ||= q.reduced; level = Math.max(level, q.level);
+  }
+  return found ? { reduced, level } : null;
+}
+
 export const drawsThisFrame = (level: Governor['level'], frameIndex: number) => level < 3 || frameIndex % 2 === 0;
 
 /** The order sources are worked through in a frame: armed ones last and most urgent first, so a queued look gets the frame's one start before a look only kept ready for later. With nothing armed, the order is unchanged. */

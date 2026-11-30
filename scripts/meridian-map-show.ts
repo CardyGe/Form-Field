@@ -1,7 +1,7 @@
 // Show files for the Meridian checks in verify-map.mjs. Run with tsx: meridian-map-show.ts <output folder>
 import fs from 'node:fs';
 import path from 'node:path';
-import { createLayer, createProject } from '../src/core/project';
+import { applyPreset, createLayer, createProject } from '../src/core/project';
 import { createShow, shapeExtras, type CurvePoint, type Shape, type ShowDocument } from '../src/map/show';
 import type { Link } from '../src/react/links';
 import type { Project } from '../src/shared/types';
@@ -59,6 +59,17 @@ function oilLiquid(): ShowDocument {
 }
 
 /** A white wall a MIDI control flashes, with a small Evolve so the wall guard is on (or, with guard 0, warned about). */
+/** Two shapes, each its own Morphogen with its own look. */
+function morphogens(): ShowDocument {
+  const morph = (id: string, look: string): Project => {
+    const project = createProject(), layer = applyPreset(createLayer('morphogen'), look);
+    layer.id = `${id}-check`;
+    project.schemaVersion = 2; project.layers = [layer]; project.background = '#000000'; project.duration = 8; project.fps = { num: 60, den: 1 };
+    return project;
+  };
+  return { ...createShow(), shapes: [shape('morph-a', box(.04, .1, .48, .9), 'morph-a'), shape('morph-b', box(.52, .1, .96, .9), 'morph-b')], sources: [source('morph-a', morph('morph-a', 'orchid-lens')), source('morph-b', morph('morph-b', 'solar-fingers'))] };
+}
+
 function burst(guard: number): ShowDocument {
   return {
     ...createShow(),
@@ -80,4 +91,4 @@ function halves(): ShowDocument {
 
 const out = process.argv[2];
 fs.mkdirSync(out, { recursive: true });
-for (const [name, show] of Object.entries({ calm: calm(), 'strobe-on': strobe(1), 'strobe-off': strobe(0), plain: plain(), 'oil-liquid': oilLiquid(), 'burst-on': burst(1), 'burst-off': burst(0), halves: halves() })) fs.writeFileSync(path.join(out, `meridian-${name}.formshow`), JSON.stringify(show));
+for (const [name, show] of Object.entries({ calm: calm(), 'strobe-on': strobe(1), 'strobe-off': strobe(0), plain: plain(), 'oil-liquid': oilLiquid(), morphogens: morphogens(), 'burst-on': burst(1), 'burst-off': burst(0), halves: halves() })) fs.writeFileSync(path.join(out, `meridian-${name}.formshow`), JSON.stringify(show));

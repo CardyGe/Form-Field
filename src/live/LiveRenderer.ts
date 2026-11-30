@@ -30,6 +30,7 @@ import { GUARD_COLUMNS, GUARD_MAX_STEP, GUARD_ROWS, flashGuardApplyGLSL, flashGu
 import { trackingViewFragment } from './tracking-shaders';
 import { LiveModulator } from './modulate';
 import type { Signals } from '../react/signals';
+import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope };
 /** Meridian on the Live output keeps to the same flash rule as the wall in Map, at Flash Guard's default strictness. */
@@ -179,7 +180,7 @@ export class LiveRenderer {
   /** False while the look is still forming its first picture. */
   get lookReady(): boolean { return !!this.look && this.lookKind === this.settings.look && (this.look.ready ?? true); }
   /** Morphogen mode on the MIDImix, when the look on screen has one. */
-  get midimix(): { active: boolean; look: number | null; queued: number | null } | null { return this.look?.midimix ?? null; }
+  get midimix(): MidimixStatus | null { return this.look?.midimix ?? null; }
 
   start(): void {
     if (this.running || this.disposed) return;

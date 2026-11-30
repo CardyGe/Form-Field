@@ -133,7 +133,7 @@ function lookCaption(preset: typeof PRESETS[number]): string {
   if (isInstrument(preset.kind)) return preset.description;
   if (preset.kind === 'surface') return `${patterns.surface![style]} · ${SURFACE_VARIANTS[style][variant]}`;
   if (preset.kind === 'super8') return SUPER8_MODES[Math.round(preset.params.mode)];
-  if (preset.kind === 'orbital') return preset.description;
+  if (preset.kind === 'orbital' || preset.kind === 'morphogen') return preset.description;
   if (preset.kind === 'graphic') return `${GRAPHIC_FAMILIES[style]} · ${GRAPHIC_VARIANTS[style][variant] ?? 'Custom'}`;
   if (preset.kind === 'oil') return 'Paint · glass · cellular ink';
   if (preset.kind === 'liquid') return 'Oil droplets · dye · projector';
@@ -278,6 +278,7 @@ const instrumentCatalogue = [
   { kind: 'scope', name: 'Oscilloscope', caption: 'Glowing line · signal · beam', image: scopeThumb, label: 'Add oscilloscope' },
   { kind: 'smokecloud', name: 'Smoke Cloud', caption: 'Fluid smoke · fine points · ring', image: smokeCloudThumb, label: 'Add smoke cloud' },
   { kind: 'meridian', name: 'Meridian', caption: 'Rings · spokes · living light', image: meridianThumb, label: 'Add Meridian' },
+  { kind: 'morphogen', name: 'Morphogen', caption: 'Growing stripes · oil-film relief', image: instrumentThumbnails['./assets/instruments/morphogen.png'] ?? graphicThumb, label: 'Add Morphogen' },
   { kind: 'orbital', name: 'Orbital Chroma', caption: 'Kinetic sculpture · animated print', image: instrumentThumbnails['./assets/instruments/orbital.png'] ?? graphicThumb, label: 'Add Orbital Chroma' },
   { kind: 'graphic', name: 'Graphic Patterns', caption: 'Waves · circles · tiles · paths', image: graphicThumb, label: 'Add graphic patterns' },
   ...INSTRUMENTS.map(info => ({ kind: info.kind, name: info.name, caption: info.description, image: projectionThumbnails[`./assets/projection/${startingLooks[info.kind]}.png`]??instrumentThumbnails[`./assets/instruments/${info.kind}.png`], label: `Add ${info.name}` })),
@@ -352,7 +353,7 @@ export default function App() {
   const modulation = selected?.modulations[selectedModKey];
   // An opaque Kaleidoscope above hides this layer completely, so its controls would appear to do nothing.
   const coveredBy = selected ? project.layers.slice(project.layers.findIndex(l => l.id === selected.id) + 1).find(l => l.kind === 'kaleidoscope' && l.visible && l.opacity >= 1 && l.blend === 'normal' && l.mask.kind === 'none' && Math.round(l.params.input ?? 0) !== KALEIDOSCOPE_INPUT.feedback) : undefined;
-  const effectivePresetFilter = presetFilter === 'selected' ? selected?.kind === 'surface' || selected?.kind === 'fractal' || selected?.kind === 'graphic' ? `${selected.kind}-${Math.round(selected.params.style ?? 0)}` : selected?.kind === 'sculpture' ? `sculpture-${Math.round(selected.params.form ?? 0)}` : selected && ['oil', 'liquid', 'scope', 'super8', 'meridian', 'kaleidoscope', 'orbital'].includes(selected.kind) ? selected.kind : selected && isInstrument(selected.kind) ? selected.kind : 'all' : presetFilter;
+  const effectivePresetFilter = presetFilter === 'selected' ? selected?.kind === 'surface' || selected?.kind === 'fractal' || selected?.kind === 'graphic' ? `${selected.kind}-${Math.round(selected.params.style ?? 0)}` : selected?.kind === 'sculpture' ? `sculpture-${Math.round(selected.params.form ?? 0)}` : selected && ['oil', 'liquid', 'scope', 'super8', 'meridian', 'morphogen', 'kaleidoscope', 'orbital'].includes(selected.kind) ? selected.kind : selected && isInstrument(selected.kind) ? selected.kind : 'all' : presetFilter;
   const visiblePresets = PRESETS.filter(preset => effectivePresetFilter === 'projection' && PROJECTION_LOOK_IDS.includes(preset.id) || effectivePresetFilter === 'fractal-projection' && FRACTAL_PROJECTION_LOOK_IDS.includes(preset.id) || effectivePresetFilter === 'flat' && FLAT_LOOK_IDS.includes(preset.id) || effectivePresetFilter === 'all' || preset.kind === effectivePresetFilter || `${preset.kind}-${preset.kind === 'sculpture' ? preset.params.form : preset.params.style}` === effectivePresetFilter);
   const searchedFinishes = FINISH_LOOKS.filter(f => `${f.name} ${f.description}`.toLowerCase().includes(libraryQuery) && !(selected?.kind === 'kaleidoscope' && 'echo' in f.params && !finishSupported(selected, f.id)));
   const searchedPresets = visiblePresets.filter(p => `${p.name} ${p.description} ${kindLabels[p.kind]}`.toLowerCase().includes(libraryQuery));
