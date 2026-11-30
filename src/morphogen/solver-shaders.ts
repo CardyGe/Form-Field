@@ -97,6 +97,7 @@ void main(){
  // Growth and steering scale with K², so Drive means the same thing at every stripe width and only the chosen width grows.
  vec2 v=o+uDt*(K*K*(r*o+uAsym*o*o-o*o*o)-op+uAlign*min(K,vec2(1.))*along);
  if(uNoise>0.)v+=(vec2(hash(vec2(c)),hash(vec2(c)+37.))-.5)*uNoise;
- if(isnan(v.x)||isinf(v.x))v.x=0.;if(isnan(v.y)||isinf(v.y))v.y=0.;
+ // Not isnan or isinf: on a Mac a shader using them does different maths when it is first compiled than when it loads from the shader cache.
+ v=mix(v,vec2(0.),equal(floatBitsToUint(v)&0x7f800000u,uvec2(0x7f800000u)));
  gl_FragColor=vec4(clamp(v,-1.5,1.5),0.,1.);
 }`;

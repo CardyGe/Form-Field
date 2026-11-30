@@ -837,9 +837,9 @@ export class StudioRenderer {
       this.smokeClouds?.keep(new Set(project.layers.filter(layer => layer.kind === 'smokecloud' && layer.visible).map(layer => layer.id)));
       const orbitalIds = new Set(project.layers.filter(layer => layer.visible && layer.kind === 'orbital').map(layer => layer.id));
       if (orbitalIds.size) this.orbital?.keep(orbitalIds);
+      else if (this.orbital) { this.orbital.dispose(); this.orbital = null; }
       if (morphogens.length) this.morphogen?.keep(new Set(morphogens.map(morphogenKey)));
       else if (this.morphogen) { this.morphogen.dispose(); this.morphogen = null; }
-      else if (this.orbital) { this.orbital.dispose(); this.orbital = null; }
       if (!project.layers.some(layer => layer.kind === 'graphic' && layer.visible)) {
         this.graphicSource?.dispose(); this.graphicSource = null;
       }
