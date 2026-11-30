@@ -73,7 +73,7 @@ test('the luma driver stays in range past full tone', () => {
 });
 test('every warp key belongs to one Finish effect in the Warp group', () => {
   const ids = FINISH_EFFECTS.filter(item => item.group === 'Warp').map(item => item.id);
-  assert.deepEqual(ids, ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror']);
+  assert.deepEqual(ids, ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror', 'sort']);
 });
 test('a layer counts as below only if it can show', () => {
   const at = (id: string, visible: boolean, opacity: number, animated = false) => ({ id, visible, opacity, modulations: (animated ? { opacity: {} } : {}) as never });

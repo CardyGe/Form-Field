@@ -165,7 +165,7 @@ try {
     for(const group of ['Colour','Light','Warp','Surface','Time','Signal']){
      await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:group,exact:true}).click();
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'The '+group+' group of Add effect fits one screen.');
-     if(group==='Warp')assert.equal(await page.locator('.finish-picker-group button').count(),5,'The Warp filter shows five cards.');
+     if(group==='Warp')assert.equal(await page.locator('.finish-picker-group button').count(),6,'The Warp filter shows six cards.');
     }
     const groupRow=page.getByRole('group',{name:'Effect groups',exact:true});
     assert.equal(await groupRow.getByRole('button').count(),7,'The picker has All and six groups.');
@@ -175,7 +175,7 @@ try {
     assert.equal(await page.locator('.finish-picker-group button').count(),5,'The Signal filter shows five cards.');
     assert.ok(await page.locator('.finish-picker-group img').evaluateAll(all=>all.length===5&&all.every(i=>i.complete&&i.naturalWidth>0)),'The Signal cards have thumbnails.');
     await groupRow.getByRole('button',{name:'All',exact:true}).click();
-    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===24&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
+    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===25&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
     await snapshot('add-effect');
     const search=page.getByLabel('Search effects',{exact:true});await search.fill('halftone');
     assert.equal(await page.locator('.finish-picker-group button').count(),1);await search.fill('');await page.keyboard.press('Escape');
@@ -183,7 +183,7 @@ try {
     await page.getByRole('button',{name:'Add effect',exact:true}).click();
     assert.equal(await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:'All',exact:true}).getAttribute('aria-pressed'),'true','The group filter starts at All again.');
     await openFinish(page);
-    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount']]){
+    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount']]){
      await openFinish(page,title);await saved(x=>x.layers[0].params[key]>0);
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),title+' fits one screen.');
      if(title==='Luma Warp'){
@@ -191,6 +191,25 @@ try {
       await page.getByLabel('Driven by',{exact:true}).selectOption('1');await saved(x=>x.layers[0].params.lumaWarpSource===1);
       assert.equal(await page.getByText('There is no layer below this one, so nothing moves.',{exact:true}).count(),1,'The bottom layer says why nothing moves.');
       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Luma Warp with its message fits one screen.');
+     }
+     if(title==='Pixel sort'){
+      assert.deepEqual(await page.getByLabel('Shape',{exact:true}).locator('option').allTextContents(),['Across','Rays','Rings']);
+      assert.deepEqual(await page.getByLabel('Sort by',{exact:true}).locator('option').allTextContents(),['Brightness','Hue','Saturation']);
+      assert.equal(await page.getByLabel('Angle value',{exact:true}).count(),1,'Across shows Angle.');
+      assert.equal(await page.getByLabel('Centre X value',{exact:true}).count(),0,'Across has no centre.');
+      assert.equal(await page.getByLabel('Swing depth value',{exact:true}).count(),0,'No swing hides its depth.');
+      for(const label of ['Invert range','Reverse'])assert.equal(await page.getByRole('switch',{name:label,exact:true}).getAttribute('aria-checked'),'false',label+' starts off.');
+      assert.equal(await page.getByTitle('Animate Angle',{exact:true}).count(),1,'Angle can animate.');
+      for(const label of ['Shape','Sort by','Max run','Range swing per loop','Spin per loop'])assert.equal(await page.getByTitle('Animate '+label,{exact:true}).count(),0,label+' cannot animate.');
+      await page.getByRole('switch',{name:'Reverse',exact:true}).click();await saved(x=>x.layers[0].params.sortReverse===1);
+      await page.getByRole('switch',{name:'Reverse',exact:true}).click();await saved(x=>x.layers[0].params.sortReverse===0);
+      const swing=page.getByLabel('Range swing per loop value',{exact:true});await swing.fill('2');await swing.press('Enter');await saved(x=>x.layers[0].params.sortSwing===2);
+      for(const [shape,label] of [['0','Across'],['1','Rays'],['2','Rings']]){
+       await page.getByLabel('Shape',{exact:true}).selectOption(shape);await saved(x=>x.layers[0].params.sortShape===Number(shape));
+       assert.equal(await page.getByLabel('Swing depth value',{exact:true}).count(),1,label+' with Range swing shows its depth.');
+       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Pixel sort '+label+' with Range swing fits one screen.');
+      }
+      assert.ok(!/bitonic|segment|\bkey\b|luma|composite/i.test(await panel.innerText()),'Pixel sort uses plain words.');
      }
      await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params[key]===0);
     }
@@ -284,7 +303,7 @@ try {
   await openFinish(page);await page.getByRole('button',{name:'Add effect',exact:true}).click();
   const groups=page.getByRole('group',{name:'Effect groups',exact:true});
   await groups.getByRole('button',{name:'Warp',exact:true}).click();
-  assert.equal(await page.locator('.finish-picker-group button').count(),5,'The Warp filter shows five cards.');
+  assert.equal(await page.locator('.finish-picker-group button').count(),6,'The Warp filter shows six cards.');
   await page.getByRole('button',{name:'Select Flat',exact:true}).click();
   await groups.getByRole('button',{name:'All',exact:true}).waitFor();
   assert.equal(await page.getByText('No effects match that search.',{exact:true}).count(),0,'A filter the new layer lacks shows no false empty state.');

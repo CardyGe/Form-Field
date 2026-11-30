@@ -520,6 +520,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .finish-switch[aria-checked=true] span { background: #19200f; transform: translateX(12px); }
 .finish-switch:disabled { opacity: .45; cursor: not-allowed; }
 .finish-switch-space { display: block; }
+.sort-switch { display: flex; align-items: center; justify-content: space-between; min-height: 28px; color: var(--muted); font-size: 11px; }
 .finish-detail-head { position: sticky; top: -12px; z-index: 3; margin: -12px -12px 6px; padding: 6px 12px 7px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .finish-detail-nav { display: grid; grid-template-columns: minmax(0,1fr) 26px 26px; gap: 2px; align-items: center; }
 .finish-back, .finish-step { display: inline-flex; align-items: center; justify-content: center; min-height: 26px; border-radius: 4px; color: var(--muted); font-size: 11px; }
