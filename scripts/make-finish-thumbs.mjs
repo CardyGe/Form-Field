@@ -31,7 +31,7 @@ const chosen = Object.fromEntries(Object.entries(RECIPES).filter(([id]) => !only
 await fs.mkdir(out, { recursive: true }); await fs.mkdir(assets, { recursive: true });
 await build({ stdin: { contents: "export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer} from './src/core/project';", resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'renderer.js'), loader: { '.png': 'dataurl', '.jpg': 'dataurl' }, logLevel: 'error' });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><meta charset="utf-8"><canvas id="a" width="480" height="240"></canvas>');
-await fs.writeFile(path.join(out, 'main.cjs'), `const {app,BrowserWindow}=require('electron');app.setPath('userData',${JSON.stringify(path.join(out, 'profile'))});app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:640,height:400,webPreferences:{backgroundThrottling:false,contextIsolation:true}});w.loadFile(${JSON.stringify(path.join(out, 'index.html'))});});`);
+await fs.writeFile(path.join(out, 'main.cjs'), `const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'profile'))});app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:640,height:400,webPreferences:{backgroundThrottling:false,contextIsolation:true}});w.loadFile(${JSON.stringify(path.join(out, 'index.html'))});});`);
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ args: [path.join(out, 'main.cjs')], env });
 try {

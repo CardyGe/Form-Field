@@ -23,7 +23,7 @@ export {MERIDIAN_DEFAULTS,MERIDIAN_PARAMETERS} from './src/meridian/parameters';
 export {PRIMITIVE} from './src/meridian/types';`, resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(stage, 'renderer.js'), logLevel: 'silent' });
 await fs.writeFile(path.join(stage, 'index.html'), '<!doctype html><meta charset="utf-8"><canvas width="960" height="540"></canvas>');
 await fs.writeFile(path.join(stage, 'main.cjs'), `const {app,BrowserWindow}=require('electron');
-app.setPath('userData',${JSON.stringify(path.join(stage, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(stage, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:1280,height:800,webPreferences:{backgroundThrottling:false,contextIsolation:true,nodeIntegration:false}});w.loadFile(${JSON.stringify(path.join(stage, 'index.html'))});});`);
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
@@ -215,7 +215,7 @@ async function verifyInApp(qa, failures) {
   const FRAMES = 12, profile = path.join(stage, `app-profile-${Date.now()}`);
   await fs.mkdir(profile, { recursive: true });
   const entry = path.join(stage, 'app.cjs');
-  await fs.writeFile(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+  await fs.writeFile(entry, `const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
   const appEnv = { ...process.env }; delete appEnv.ELECTRON_RUN_AS_NODE; delete appEnv.STUDIO_DEV_URL;
   const real = await electron.launch({ args: [entry], env: appEnv });
   const ui = await real.firstWindow(), appErrors = [];

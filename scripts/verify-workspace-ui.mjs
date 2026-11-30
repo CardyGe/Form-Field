@@ -10,7 +10,7 @@ await fs.mkdir(out,{recursive:true});
 await build({stdin:{contents:`export {createLayer,createProject,parameterDefinitions} from './src/core/project';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
 const model=createRequire(import.meta.url)(path.join(out,'model.cjs'));
 const fixture=path.join(out,'fixture.formfield'),projectFile=path.join(out,'saved.formfield');
-await fs.writeFile(path.join(out,'main.cjs'),`const {app,dialog}=require('electron');app.setPath('userData',${JSON.stringify(path.join(out,'profile'))});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(fixture)}]});dialog.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(projectFile)}});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out,'main.cjs'),`const {app,dialog}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out,'profile'))});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(fixture)}]});dialog.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(projectFile)}});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.STUDIO_DEV_URL;
 const bundle=process.argv[2]?path.resolve(process.argv[2]):null;
 const app=await electron.launch(bundle?{executablePath:path.join(bundle,'Contents/MacOS/Form & Field'),args:[`--user-data-dir=${path.join(out,'profile')}`],env}:{args:[path.join(out,'main.cjs')],env});

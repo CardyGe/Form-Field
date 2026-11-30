@@ -24,7 +24,7 @@ export {defaultLiveSettings} from './src/live/settings';
 export * as THREE from 'three';`, resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'show.js'), logLevel: 'error' });
 await fs.writeFile(path.join(out, 'show.html'), '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="a" width="640" height="360"></canvas>');
 await fs.writeFile(path.join(out, 'show-main.cjs'), `const {app,BrowserWindow}=require('electron');
-app.setPath('userData',${JSON.stringify(path.join(out, 'user-data-show'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');app.commandLine.appendSwitch('disable-background-timer-throttling');app.commandLine.appendSwitch('js-flags','--expose-gc');
+app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'user-data-show'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');app.commandLine.appendSwitch('disable-background-timer-throttling');app.commandLine.appendSwitch('js-flags','--expose-gc');
 app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:640,height:360,useContentSize:true,webPreferences:{backgroundThrottling:false,contextIsolation:true,nodeIntegration:false}});w.loadFile(${JSON.stringify(path.join(out, 'show.html'))});});`);
 
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;

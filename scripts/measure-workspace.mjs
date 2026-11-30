@@ -4,7 +4,7 @@ import {_electron as electron} from 'playwright';
 const root=process.cwd(),label=process.argv[2]||'after',out=path.join(root,'work/workspace-ui');
 await fs.mkdir(out,{recursive:true});
 const profile=await fs.mkdtemp(path.join(out,'profile-'));
-await fs.writeFile(path.join(out,'measure-main.cjs'),`const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out,'measure-main.cjs'),`const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.STUDIO_DEV_URL;
 const app=await electron.launch({args:[path.join(out,'measure-main.cjs')],env}),page=await app.firstWindow();
 try {

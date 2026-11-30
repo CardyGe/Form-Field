@@ -11,7 +11,7 @@ await fs.mkdir(out, { recursive: true });
 const profile = path.join(out, 'profile');
 const wrapper = async (name, access) => {
   const file = path.join(out, `${name}.cjs`);
-  await fs.writeFile(file, `const {app,systemPreferences}=require('electron');app.setPath('userData',${JSON.stringify(profile)});
+  await fs.writeFile(file, `const {app,systemPreferences}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');${access === 'granted' ? "app.commandLine.appendSwitch('use-fake-ui-for-media-stream');" : ''}
 systemPreferences.getMediaAccessStatus=()=>${JSON.stringify(access)};systemPreferences.askForMediaAccess=async()=>${access === 'granted'};
 require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
