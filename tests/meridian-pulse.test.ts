@@ -38,13 +38,31 @@ test('phrases differ from one another across a long run', () => {
   assert.ok(seen.size >= 60, `${seen.size} of 64`);
 });
 
-test('each phrase ends on a single dot', () => {
-  for (let phrase = 0; phrase < 8; phrase++) {
-    const list = draw(at(phrase, 126));
-    assert.equal(list.count, 1);
-    assert.equal(list.data[0], PRIMITIVE.dot);
+test('a Pulse phrase never draws an empty or lone-dot frame', () => {
+  for (const params of [{}, { macroDensity: 0 }] as Record<string, number>[]) for (let phrase = 0; phrase < 8; phrase++) for (let tick = 0; tick < 128; tick++) {
+    const list = draw(at(phrase, tick), params);
+    // Density 0 can legitimately leave one bare ring, but never a lone dot or a lone line.
+    assert.ok(list.count >= 1, `phrase ${phrase} tick ${tick} is empty`);
+    assert.ok(!(list.count === 1 && (list.data[0] === PRIMITIVE.dot || list.data[0] === PRIMITIVE.segment)), `phrase ${phrase} tick ${tick} is a lone dot or line`);
   }
 });
+
+const heroTicks = (params: Record<string, number>, phrase: number, tickSeconds: number) => {
+  const fired: number[] = [];
+  for (let tick = 0; tick < 128; tick++) if (pulseHeroFires(1729, { phrase, tick, frac: 0, ticks: 128, tickSeconds }, params, tick)) fired.push(tick);
+  return fired;
+};
+const joinGaps = (extra: Record<string, number>) => {
+  for (const macroSpeed of [0, .5, 1]) for (const scoreLoopPhrase of [0, 1]) for (let phrase = 0; phrase < 6; phrase++) {
+    const params = { ...MERIDIAN_DEFAULTS, macroSpeed, macroTension: 1, scoreLoopPhrase, ...extra }, tickSeconds = pulseTickSeconds(params);
+    const here = heroTicks(params, phrase, tickSeconds), next = scoreLoopPhrase ? here : heroTicks(params, phrase + 1, tickSeconds);
+    assert.ok(here.length > 0 && next.length > 0, 'both phrases fire');
+    const gap = (128 - here[here.length - 1] + next[0]) * tickSeconds;
+    assert.ok(gap >= 1 / 3, `${gap}s across the join at speed ${macroSpeed}, loop ${scoreLoopPhrase}, phrase ${phrase}`);
+  }
+};
+test('the hero gap holds across a phrase join, loop or not', () => joinGaps({}));
+test('the Flash guard grid also keeps the join gap', () => joinGaps({ macroWeight: 1, macroSpeed: 1, macroDensity: 1 }));
 
 test('an export holds a whole number of phrases and closes', () => {
   for (const duration of [2, 7.7, 10, 20, 33.3]) for (const macroSpeed of [0, .5, 1]) {

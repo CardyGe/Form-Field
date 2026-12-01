@@ -192,7 +192,7 @@ async function readMark(file: File): Promise<NonNullable<NonNullable<Layer['meri
   return mark;
 }
 
-/** Off until a PNG is imported. Pulse and Dense only: Evolve never draws it, so there it shows only a stored Mark, to remove. */
+/** Off until a PNG is imported. Dense only: Pulse and Evolve never draw it, so there it shows only a stored Mark, to remove. */
 function MarkControl({ layer, edit, notify }: { layer: Layer; edit: (change: (l: Layer) => Layer) => void; notify: (message: string) => void }) {
   const input = useRef<HTMLInputElement>(null), mark = layer.meridian?.mark;
   const choose = async (file: File | undefined) => {
@@ -206,7 +206,7 @@ function MarkControl({ layer, edit, notify }: { layer: Layer; edit: (change: (l:
   const applies = markApplies(layer);
   if (!applies && !mark) return null;
   return <>
-    <div className="m-heading" title={MARK_HINT}><span>Mark</span><small>{applies ? (mark ? `${mark.width} × ${mark.height}` : 'Off') : 'Pulse and Dense only'}</small></div>
+    <div className="m-heading" title={MARK_HINT}><span>Mark</span><small>{applies ? (mark ? `${mark.width} × ${mark.height}` : 'Off') : 'Dense only'}</small></div>
     <input ref={input} hidden type="file" accept="image/png" aria-label="Mark PNG file" onChange={e => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
     <div className="m-mark-row">
       {applies && <button className={`m-capture m-mark ${mark ? 'is-filled' : ''}`} title={MARK_HINT} onClick={() => input.current?.click()}>{mark ? 'Replace PNG' : 'Import PNG'}</button>}
