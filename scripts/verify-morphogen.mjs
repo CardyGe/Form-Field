@@ -26,6 +26,8 @@ await fs.writeFile(path.join(out, 'main.cjs'), `const {app,BrowserWindow}=requir
 app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:1920,height:1080,useContentSize:true,webPreferences:{backgroundThrottling:false,contextIsolation:true,nodeIntegration:false}});w.loadFile(${JSON.stringify(path.join(out, 'index.html'))});});`);
 
+// The first shader compile on a fresh profile is the one that can differ, so every run starts with a cold shader cache.
+await fs.rm(path.join(out, 'user-data'), { recursive: true, force: true });
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ args: [path.join(out, 'main.cjs')], env });
 const page = await app.firstWindow();
@@ -53,6 +55,40 @@ try {
     };
   });
 
+  // Must stay first: only the first Morphogen compiled on a fresh profile can differ.
+  await check('the first still on a cold shader cache matches later ones, and a bad number never stays in the field', async () => {
+    const r = await page.evaluate(async () => {
+      const { m, passes, field } = window.t, stills = [];
+      const project = { ...m.createProject(), background: '#000000', layers: [m.applyPreset(m.createLayer('morphogen'), 'twin-moons')] };
+      for (let i = 0; i < 2; i++) {
+        const studio = new m.StudioRenderer(document.createElement('canvas'));
+        stills.push(await studio.exportPNG(project, .9, 960, 540));
+        studio.dispose();
+      }
+      const solver = new m.MorphSolver(passes, 256, 144), params = m.defaultMorphParams(), input = { flow: null, people: null, impulse: 0, seedBurst: 0 };
+      solver.step(1 / 60, 0, { ...params, drive: NaN }, input);
+      const held = field(solver, 256, 144).every(v => v === 0);
+      solver.dispose();
+      return { same: stills[0].length === stills[1].length && stills[0].every((v, i) => v === stills[1][i]), held };
+    });
+    assert.ok(r.same, 'the same still exported twice differs');
+    assert.ok(r.held, 'NaN reached the field');
+  });
+  await check('preparing a project without Morphogen keeps Orbital while it is shown and frees it after', async () => {
+    const r = await page.evaluate(async () => {
+      const { m } = window.t, project = { ...m.createProject(), layers: [m.createLayer('orbital')] }, studio = new m.StudioRenderer(document.createElement('canvas'));
+      await studio.prepare(project); studio.render(project, 0, 320, 180);
+      const first = studio.orbital;
+      await studio.prepare(project);
+      const kept = Boolean(first) && studio.orbital === first;
+      await studio.prepare({ ...project, layers: [m.applyPreset(m.createLayer('morphogen'), 'twin-moons')] });
+      const freed = studio.orbital === null;
+      studio.dispose();
+      return { kept, freed };
+    });
+    assert.ok(r.kept, 'Orbital was thrown away while shown');
+    assert.ok(r.freed, 'Orbital was not freed after it left the project');
+  });
   await check('radial flow grows aligned stripes that fork to keep their spacing', async () => {
     const r = await page.evaluate(() => {
       const { m, passes, field } = window.t, W = 1024, H = 576;
@@ -414,7 +450,7 @@ try {
   await check('in the app, the Library adds Morphogen, the preview grows and moves, and its own choices replace the palette swatches', async () => {
     try { await fs.access(path.join(root, 'dist/index.html')); } catch { throw new Error('no build: run npm run build first'); }
     const profile = await fs.mkdtemp(path.join(out, 'app-profile-')), entry = path.join(out, 'app.cjs');
-    await fs.writeFile(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+    await fs.writeFile(entry, `const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
     const appEnv = { ...process.env }; delete appEnv.ELECTRON_RUN_AS_NODE; delete appEnv.STUDIO_DEV_URL;
     const real = await electron.launch({ args: [entry], env: appEnv });
     try {
@@ -422,11 +458,14 @@ try {
       ui.setDefaultTimeout(45000);
       ui.on('pageerror', e => appErrors.push(String(e)));
       await ui.getByText('Export engine ready', { exact: true }).waitFor();
-      await ui.getByRole('button', { name: 'Open library', exact: true }).click();
-      await ui.getByRole('button', { name: 'Add Morphogen', exact: true }).click();
-      const closeLibrary = ui.getByRole('button', { name: 'Close library', exact: true });
-      if (await closeLibrary.isVisible()) await closeLibrary.click();
-      await ui.waitForFunction(async () => (await window.studio.loadAutosave())?.layers.some(l => l.kind === 'morphogen'), null, { timeout: 15000 });
+      const library = ui.locator('aside.lib');
+      if (await library.getAttribute('data-shown') !== 'true') await library.getByRole('button', { name: 'Library', exact: true }).click();
+      await library.getByRole('button', { name: 'Instruments', exact: true }).click();
+      await library.getByRole('button', { name: 'Add Morphogen', exact: true }).click();
+      // Polled here: waitForFunction takes an async predicate's promise as true at once.
+      const saved = () => ui.evaluate(async () => Boolean((await window.studio.loadAutosave())?.layers.some(l => l.kind === 'morphogen')));
+      for (let i = 0; i < 60 && !await saved(); i++) await ui.waitForTimeout(250);
+      assert.ok(await saved(), 'Morphogen was not added and autosaved');
       for (const name of ['Flow type', 'Form', 'Palette', 'Quality']) await ui.getByRole('combobox', { name, exact: true }).waitFor({ timeout: 5000 });
       assert.equal(await ui.getByRole('combobox', { name: 'Palette preset', exact: true }).count(), 0, 'the unused palette swatches are shown');
       await ui.waitForTimeout(2500);
