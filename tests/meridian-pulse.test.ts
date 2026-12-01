@@ -62,7 +62,7 @@ const joinGaps = (extra: Record<string, number>) => {
   }
 };
 test('the hero gap holds across a phrase join, loop or not', () => joinGaps({}));
-test('the Flash guard grid also keeps the join gap', () => joinGaps({ macroWeight: 1, macroSpeed: 1, macroDensity: 1 }));
+test('pulseHeroFires keeps the join gap with the Flash guard grid engaged', () => joinGaps({ macroWeight: 1, macroSpeed: 1, macroDensity: 1 }));
 
 test('an export holds a whole number of phrases and closes', () => {
   for (const duration of [2, 7.7, 10, 20, 33.3]) for (const macroSpeed of [0, .5, 1]) {

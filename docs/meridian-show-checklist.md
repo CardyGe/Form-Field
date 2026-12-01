@@ -27,6 +27,7 @@ Print this on one page. Meridian is alpha until party feedback is in.
 - Too busy: lower **Density** or **Speed**, or press **H** to hold the shape.
 - Too plain: raise **Heat** or **Weight**, or press **N**.
 - Music changes: use **Drop** or **Collapse**.
+- Pulse phrases join without a gap; the Mark is Dense-only.
 
 ## If something goes wrong
 

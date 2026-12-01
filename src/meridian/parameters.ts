@@ -41,7 +41,7 @@ const SCORE: Row[] = [
   ['scoreEvolution', 'Evolution', 0, 1, 0.01, 0.5, 'How quickly Evolve changes form, from frozen at 0 to restless at full.'],
   ['scoreHoldShape', 'Hold shape', 0, 1, 1, 0, 'On, Evolve stays on its current form while it keeps turning and breathing.'],
   ['scoreBpm', 'Tempo', 40, 220, 1, 124, 'Beats per minute of the Pulse sequencer, and of the soft pulse of light in Evolve.'],
-  ['scorePulseBars', 'Pulse phrase', 1, 16, 1, 4, 'How many bars one Pulse composition lasts before it collapses and the next begins.'],
+  ['scorePulseBars', 'Pulse phrase', 1, 16, 1, 4, 'How many bars one Pulse composition lasts. Phrases stay busy to the last tick and the next joins with no gap.'],
   ['scoreLoopPhrase', 'Loop this phrase', 0, 1, 1, 0, 'On, Pulse keeps repeating the current composition. Off, every phrase is new.'],
   ['scoreBars', 'Phrase length', 1, 32, 1, 8, 'How many bars one phrase lasts, from the first point to the rest.'],
   ['scoreQuantise', 'Quantise', 0, 3, 1, 1, 'When a move you press actually happens: 0 at once, 1 on the beat, 2 on the bar, 3 at the next phrase.'],
