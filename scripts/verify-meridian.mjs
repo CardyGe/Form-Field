@@ -96,8 +96,8 @@ async function verifySurface(real, ui, qa, failures) {
   await ui.waitForTimeout(60);
   if (!holding.some(text => text.startsWith('Hold')) || (await held()).length) failures.push(`Hold did not press and release (${holding.join()})`);
   // A press is not an edit: the project does not change, so nothing prepares, pauses or autosaves.
-  const status = ui.locator('.project-title [role=status]');
-  await ui.waitForFunction(() => document.querySelector('.project-title [role=status]')?.textContent === 'Autosaved');
+  const status = ui.locator('.tb-doc-line [role=status]');
+  await ui.waitForFunction(() => document.querySelector('.tb-doc-line [role=status]')?.textContent === 'Autosaved');
   const savedBefore = JSON.stringify(await ui.evaluate(() => window.studio.loadAutosave()));
   const statuses = new Set();
   await ui.keyboard.down('n');
@@ -218,6 +218,8 @@ async function verifySurface(real, ui, qa, failures) {
   await ui.locator('.inspector-content').evaluate(element => { element.scrollTop = 0; });
   await ui.waitForTimeout(300);
   await ui.locator('#inspector-panel').screenshot({ path: path.join(out, 'control-surface.png') });
+  // The groups are only in the page while Deep is open; measure them open.
+  if (!(await ui.locator('.m-groups').count())) { await deep.click(); await ui.locator('.m-groups').waitFor(); }
   await size(960, 640);
   result.overflow = await ui.evaluate(() => ['.inspector-content', '.meridian-controls', '.m-macros', '.m-pads', '.m-bank', '.m-groups'].filter(selector => { const e = document.querySelector(selector); return e.scrollWidth > e.clientWidth; }).concat(document.documentElement.scrollWidth > innerWidth ? ['page'] : []));
   if (result.overflow.length) failures.push(`horizontal overflow at the minimum width: ${result.overflow.join(', ')}`);
