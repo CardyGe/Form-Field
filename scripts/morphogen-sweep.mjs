@@ -8,6 +8,8 @@ import { _electron as electron } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const sweepOut = path.join(root, 'work/morphogen');
+/** Every macro must change the picture at least this much (mean luma difference, 0-1) in 2 s, both ways from the centre. */
+export const MACRO_MIN_DIFF = 0.10;
 const dir = path.join(sweepOut, 'sweep'), W = 960, H = 540, TH_W = 160, TH_H = 90;
 
 /** The one definition of "how different": mean absolute difference of per-pixel luma (0-1) between two frames from `frame`. */
