@@ -22,9 +22,9 @@ const followsMusic = (s: LiveSettings | null): boolean => s?.look === 'meridian'
 /**
  * Live's Blackout for the B key, which App handles on every screen. Live's artwork window is open only while the Live
  * screen is (useLive closes it on leaving, and Map closes it on opening its own), so useLive lends its switch here
- * while mounted. toggleBlackout returns false, and changes nothing, when the artwork window is not open.
+ * while mounted. toggleBlackout returns false, and changes nothing, when the artwork window is not open, unless `arm`: then the next window opens dark.
  */
-export const liveOutputControl: { toggleBlackout: (() => boolean) | null } = { toggleBlackout: null };
+export const liveOutputControl: { toggleBlackout: ((arm?: boolean) => boolean) | null } = { toggleBlackout: null };
 
 /** The artwork window as the top bar shows it: open or not, and the frame rate its previews report. */
 export interface LiveOutputStatus { open: boolean; fps: number; /** Camera's Blackout (its preview goes dark too). */ blackout: boolean }
@@ -216,7 +216,7 @@ export function useLive(onError: (message: string) => void) {
   const update = useCallback((change: (value: LiveSettings) => LiveSettings) => setSettings(value => value && validateLiveSettings(change(value))), []);
   const setBlackout = (on: boolean) => { setBlackoutState(on); if (stage.current) stage.current.renderer.blackout = on; if (outputOpen) bridge?.send({ type: 'blackout', on }); };
   // Refreshed every render, so B always toggles from the latest state; withdrawn when the Live screen goes.
-  useEffect(() => { liveOutputControl.toggleBlackout = () => { if (!outputOpen) return false; setBlackout(!latest.current.blackout); return true; }; });
+  useEffect(() => { liveOutputControl.toggleBlackout = arm => { if (!outputOpen && !arm) return false; setBlackout(!latest.current.blackout); return true; }; });
   useEffect(() => () => { liveOutputControl.toggleBlackout = null; }, []);
   // Whether the artwork window is open, and its frame rate, for the top bar; closed once the Live screen goes.
   const shownFps = outputOpen ? Math.round(fps) : 0;

@@ -20,7 +20,7 @@ globals.window = { studio: { onBeforeClose: () => () => {}, map: {
 } } };
 globals.requestAnimationFrame = () => 0;
 
-const { currentShow, editShow, mapSessionForTest, onShowChange, showLoaded } = await import('../src/ui/useMap');
+const { currentShow, editShow, mapSessionForTest, mapStatus, onShowChange, showLoaded, toggleMapBlackout } = await import('../src/ui/useMap');
 const { performService } = await import('../src/perform/service');
 
 const look = () => presetComposition(PRESETS[0].id, 1)!;
@@ -88,4 +88,15 @@ test('during a Perform show only adding, keeping, renaming and copying looks, an
     assert.equal(editShow({ type: 'setContent', shapeId: 'a', content: { kind: 'colour' } }), 'show-running');
     assert.equal(currentShow(), before);
   } finally { service.isRunning = false; }
+});
+
+test('Blackout with the wall closed is armed only when asked, and nothing is sent to a wall that is not there', () => {
+  fresh();
+  assert.equal(toggleMapBlackout(), false, 'B never arms by itself');
+  assert.equal(mapStatus().blackout, false);
+  assert.equal(toggleMapBlackout(true), true);
+  assert.equal(mapStatus().blackout, true, 'kept, so the wall opens dark');
+  assert.deepEqual(sent.filter(m => m.type === 'blackout'), []);
+  assert.equal(toggleMapBlackout(true), true);
+  assert.equal(mapStatus().blackout, false);
 });

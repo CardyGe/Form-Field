@@ -66,9 +66,9 @@ try {
     await page.getByLabel('Show tracking', { exact: true }).uncheck();
   });
   await check('Blackout hides the picture and Clear wipes it', async () => {
-    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
+    await page.locator('header.top-bar button.tb-blackout').click();
     await until(() => lit(page, preview(page), 2), v => v === 0, 'blackout was not black');
-    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
+    await page.locator('header.top-bar button.tb-blackout').click();
     await until(() => lit(page, preview(page)), v => v > .003, 'picture did not return');
     await page.getByLabel('Movement response', { exact: true }).fill('0');
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
@@ -87,11 +87,11 @@ try {
     await until(() => lit(page, page.getByAltText('Output preview', { exact: true })), v => v > .003, 'operator preview stayed dark');
     assert.equal(await page.getByLabel('Show tracking', { exact: true }).isDisabled(), true);
     await page.locator('p.live-status').getByText(/^Showing on the output · Camera running/).waitFor(); // the artwork window reports its camera
-    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
+    await page.locator('header.top-bar button.tb-blackout').click();
     await until(() => lit(output, output.locator('canvas'), 2), v => v === 0, 'blackout did not reach the output');
-    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
+    await page.locator('header.top-bar button.tb-blackout').click();
     // B on the artwork window is Blackout too; Escape there no longer closes it.
-    const blackout = live(page).getByRole('button', { name: 'Blackout', exact: true });
+    const blackout = page.locator('header.top-bar button.tb-blackout');
     await output.keyboard.press('b');
     await until(() => blackout.getAttribute('aria-pressed'), v => v === 'true', 'B on the artwork window did not black out');
     await output.keyboard.press('b');
@@ -141,9 +141,9 @@ try {
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
     const output = await opened;
     await until(() => lit(output, output.locator('canvas')), v => v > .5, 'wall did not reach the output');
-    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
+    await page.locator('header.top-bar button.tb-blackout').click();
     await until(() => lit(output, output.locator('canvas'), 2), v => v === 0, 'Relief blackout failed');
-    await live(page).getByRole('button', { name: 'Blackout', exact: true }).click();
+    await page.locator('header.top-bar button.tb-blackout').click();
     await page.getByRole('button', { name: 'Close output', exact: true }).click();
     await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
     await look.selectOption('paint');

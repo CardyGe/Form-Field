@@ -68,7 +68,6 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
         : <button className="primary-button" disabled={!live.desktop || s.display === null || s.source.kind === 'file'} title={s.source.kind === 'file' ? 'Video files play in this preview only. Choose a camera or the test pattern to open the output.' : 'Show the artwork full screen on the chosen display · Close output takes it down'} onClick={() => void live.openOutput()}>Open output</button>}
       <button className="text-button" onClick={live.clear}>Clear</button>
       <i className="cam-sep" aria-hidden="true" />
-      <button className={`text-button live-toggle ${live.blackout ? 'on' : ''}`} aria-pressed={live.blackout} onClick={() => live.setBlackout(!live.blackout)}>Blackout</button>
       <FlashGuardButton on={live.flashGuard} onChange={live.setFlashGuard} />
       <span className="live-fps" title="Frames per second">{live.fps ? `${Math.round(live.fps)} fps` : ''}</span>
     </div></div>

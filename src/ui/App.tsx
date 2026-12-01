@@ -455,8 +455,10 @@ export default function App() {
   outputApi.blackout = () => {
     const map = toggleMapBlackout(), live = liveOutputControl.toggleBlackout?.() ?? false;
     const which = map && live ? 'both' : map ? 'map' : live ? 'live' : 'none';
-    // Said in the status line until an output opens: the top bar already reads "No projector".
-    if (which === 'none') statusStore.warn('projector', 'No projector open');
+    if (which !== 'none') return which;
+    // No projector open: Blackout is armed for this screen, so the output opens dark. Create has no output to arm.
+    if (mode === 'live' ? liveOutputControl.toggleBlackout?.(true) : mode !== 'studio' && toggleMapBlackout(true)) return mode === 'live' ? 'live' : 'map';
+    statusStore.warn('projector', 'No projector open');
     return which;
   };
   // Studio's keys run through the command list. One object, refreshed every render, so the commands always reach the latest state.

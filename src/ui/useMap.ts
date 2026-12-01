@@ -234,13 +234,13 @@ export function editShow(action: EditAction): string | null {
 
 /** The Map screens on show, told when Blackout is toggled from outside them (B, on any screen or on the wall). */
 const blackoutShown = new Set<(on: boolean) => void>();
-/** Blackout, toggled from the keyboard on any screen: the wall's own switch. False, and nothing changes, when the wall is not open. */
-export function toggleMapBlackout(): boolean {
-  const s = session;
-  if (!s?.outputOpen) return false;
+/** Blackout, toggled from the keyboard on any screen: the wall's own switch. With the wall closed it changes nothing and says false, unless `arm`: then it is kept, and the wall opens dark. */
+export function toggleMapBlackout(arm = false): boolean {
+  const s = arm ? mapSession() : session;
+  if (!s || (!s.outputOpen && !arm)) return false;
   s.blackout = !s.blackout;
   setMapStatus({ blackout: s.blackout });
-  window.studio?.map.send({ type: 'blackout', on: s.blackout });
+  if (s.outputOpen) window.studio?.map.send({ type: 'blackout', on: s.blackout });
   for (const show of blackoutShown) show(s.blackout);
   return true;
 }

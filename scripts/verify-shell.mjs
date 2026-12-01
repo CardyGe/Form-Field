@@ -382,7 +382,7 @@ try {
 
   // ---- Map ----
   // ---- Blackout on B, and Escape on the projector window ----
-  const blackoutButton = () => page.getByRole('region', { name: 'Map', exact: true }).getByRole('button', { name: 'Blackout', exact: true });
+  const blackoutButton = topBlackout; // the top bar's is the only Blackout button
   const focusWindow = url => app.evaluate(({ BrowserWindow }, url) => { const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes(url)); w?.show(); w?.focus(); w?.webContents.focus(); }, url);
   let mapWall;
   await check('Map: Open output opens a projector window; Escape on it leaves it open', async () => {
@@ -390,9 +390,11 @@ try {
     await page.getByRole('region', { name: 'Map', exact: true }).waitFor();
     const open = page.getByRole('button', { name: 'Open output', exact: true });
     await waitFor(async () => (await open.count()) === 1 && await open.isEnabled(), 'Map Open output to be enabled');
-    // Blackout with the wall closed says so in the status line, until the wall opens.
-    await topBar().getByRole('button', { name: 'Blackout', exact: true }).click();
-    await statusLine().getByText('No projector open', { exact: true }).waitFor({ timeout: 5000 });
+    // Blackout with the wall closed on Map is armed: the top bar and the status line say so, and the wall opens dark. Off again before it opens.
+    await topBlackout().click();
+    await waitFor(async () => { const b = await blackoutShown(); return b.pressed === 'true' && b.text === 'Blackout on' && b.warned === 1; }, 'Blackout armed with the wall closed', 3000);
+    await topBlackout().click();
+    await waitFor(async () => { const b = await blackoutShown(); return b.pressed === 'false' && b.warned === 0; }, 'Blackout disarmed', 3000);
     mapWall = await outputWindow(open);
     await mapWall.waitForURL(/#map-output/);
     await page.getByRole('button', { name: 'Close output', exact: true }).waitFor();
