@@ -62,16 +62,31 @@ async function verifySurface(real, ui, qa, failures) {
   const held = () => ui.locator('.m-pad.is-down').allTextContents();
   const result = {};
   await size(1600, 1000);
-  result.groups = await ui.locator('.m-group').count();
-  if (result.groups !== 13) failures.push(`the panel shows ${result.groups} of 13 groups`);
+  // The 144 deep parameters sit behind one closed fold; the search box stays above it.
+  const deep = ui.locator('.m-deep > summary');
+  const shoot = async name => { await ui.locator('.m-search').scrollIntoViewIfNeeded(); await ui.locator('.inspector-content').evaluate(element => { element.scrollTop = element.scrollHeight; }); await ui.waitForTimeout(200); await ui.locator('#inspector-panel').screenshot({ path: path.join(out, name) }); };
+  await ui.locator('.inspector-content').evaluate(element => { element.scrollTop = 0; });
+  result.groupsClosed = await ui.locator('.m-group').count();
+  if (result.groupsClosed !== 0) failures.push(`${result.groupsClosed} groups show with Deep closed`);
+  await shoot('deep-closed.png');
 
   const search = ui.getByRole('searchbox', { name: 'Search parameters' });
   await search.fill('failing screen');
   result.searchGroups = await ui.locator('.m-group').count();
-  if (result.searchGroups !== 1 || !(await ui.getByText('Scan bands', { exact: true }).count())) failures.push('search did not find Scan bands by its description');
+  if (result.searchGroups !== 1 || !(await ui.getByText('Scan bands', { exact: true }).count())) failures.push('search did not find Scan bands by its description with Deep closed');
   await search.press('n');
   if ((await held()).length) failures.push('a move fired while typing in search');
   await search.fill('');
+  if (await ui.locator('.m-group').count() !== 0) failures.push('clearing the search left Deep open');
+
+  await deep.click();
+  await ui.locator('.m-group').first().waitFor();
+  result.groups = await ui.locator('.m-group').count();
+  if (result.groups !== 13) failures.push(`the panel shows ${result.groups} of 13 groups after opening Deep`);
+  await shoot('deep-open.png');
+  await search.fill('failing screen');
+  await search.fill('');
+  if (await ui.locator('.m-group').count() !== 13) failures.push('Deep closed itself after a search');
 
   await blur();
   await ui.keyboard.down('h');
@@ -235,12 +250,14 @@ async function verifyInApp(qa, failures) {
     if (!saved) { failures.push('the Meridian card did not add a layer'); return { added: false }; }
 
     await ui.getByRole('button', { name: 'Shape', exact: true }).click();
+    await ui.locator('.m-deep > summary').click();
     await ui.getByRole('button', { name: /^Rings/ }).click();
     await ui.getByRole('button', { name: /^Nodes/ }).click();
     const animateStructural = await ui.getByTitle('Animate Node density', { exact: true }).count();
     const animateLive = await ui.getByTitle('Animate Ring weight', { exact: true }).count();
     if (animateStructural !== 0) failures.push('Node density, a structural parameter, offers Animate');
     if (animateLive !== 1) failures.push('Ring weight no longer offers Animate');
+    await ui.locator('.m-deep > summary').click();
     await ui.getByRole('button', { name: 'Motion', exact: true }).click();
     const motionOption = await ui.locator('select[aria-label="Motion parameter"] option[value="nodeDensity"]').count();
     const motionLive = await ui.locator('select[aria-label="Motion parameter"] option[value="ringWeight"]').count();
