@@ -1,6 +1,6 @@
 # Form & Field
 
-A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha.
+A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha; the One Shell look below is the next build.
 
 ## What moved in this build
 
@@ -23,6 +23,20 @@ The looks now live in one library:
 - **Looks nothing plays yet stay in the show.** A show saved by this build and opened in 0.17 loses only those unplayed looks.
 - **Gone:** Perform's Looks panel, Map's look browser and Create's library drawer with its Open library button. **Live** on a Map shape is now the library's Camera tile. A shape's own fills (Its colour, Grid pattern, Image) are buttons on Map's details card; **Video** is a button at the top of the Media chip.
 - **A show that cannot be read** is kept as `map-autosave.formshow.damaged` and Map starts empty.
+
+## What's new: the One Shell look
+
+The whole app now shares one design and one set of screens. The look is a warm near-black with hairlines and a single safelight-orange accent. Create, Camera, Map and Perform all use the same top bar, library and status line.
+
+- **Master fader.** The top bar's **Projector master** slider dims the projector output from 100% down to black. It acts after the flash guards, only ever dims, is never saved in a file, and returns to 100% every launch. Blackout is unchanged.
+- **Macros and snapshots.** Hover any control in the inspector and pin it (up to 16 per look). The pinned dials appear in the **macro bar** under the viewer. Four snapshots, A to D, store the pinned values; **Randomise** moves each pinned setting by at most 30% of its range and never past its ends. Macros belong to the look, so they follow it into Perform clips and Map shapes. An empty bar shows one line: "Pin a control to play it here."
+- **One link gesture.** Map's effect controls carry a small **~** button. Click it to link that control to **Sound**, the **Beat** or a **MIDI** controller. This is Map only, because only Map and Live store those links. It replaces the old React-to section on the Effect tab.
+- **Perform side panel.** A selected clip's settings open in a panel beside the grid, so editing never switches tabs. The controller strips show short labels (Spd, Col, Aud, Drf, Brt) and shrink at narrow widths.
+- **New instruments.** **Morphogen** (a growing reaction-diffusion field, a Studio instrument, Perform clip and Map shape, playable from a MIDImix), **Orbital**, and the **Pixel sort** pass (see [Pixel sort](#pixel-sort)). A project holding Morphogen saves, autosaves and exports like any other.
+- **Its own settings folder.** This build keeps `Form & Field One Shell` in Application Support, seeded once from the show build's folder (the show, the project, Camera's settings, granted videos and installation mode). It never writes to the show build's folder, so the two can be installed side by side.
+- **Narrow windows.** The window can be 960 × 640. At 1180 and below the top bar hides the level meter and shortens the document name; Blackout and Master always stay visible. Perform is cramped at 960 and is meant to be used wider.
+
+Files saved with pinned macros open in this build. The 0.17 show build does not read the `macros` key; a patch for it is on the branch `patch/0.17-ignore-macros` (not yet packaged). 0.17 stays the show build until it has been rehearsed on the show Mac.
 
 ## What's new: Meridian (alpha)
 
@@ -595,6 +609,9 @@ The default destination is `~/Documents/Form & Field Exports`. Each job has its 
 
 ## Current limits
 
+Not yet done: a packaged One Shell build for rehearsal (so the packaged-app checks, including Super 8, have not been run against it), one single Blackout control instead of one per screen, and a link store so the **~** gesture works outside Map.
+
+
 The first instruments focus on liquid/contour fields, folded forms, fractal families, graphic patterns and painted film, with curated presets including five Super 8 Paint looks. Four composition layers, PNG/JPEG imports, SDR output, and 1–60 second loops are supported in the interface. There is no projection warping, node graph, imported video, audio analysis or fluid simulation in this version. Super 8 Paint reconstructs a bounded six-impression feedback trail. Still export uses 8-bit PNG; use the PNG sequence path for 16-bit output. Signing/notarization and broader hardware qualification remain release work.
 
 The baseline machine is an Apple M5 Pro with 24 GB unified memory. Rendering complex 4K loops takes time and retains a disk cache. Performance measurements in `work/` are specific to this machine and test composition.
@@ -617,6 +634,8 @@ npm run dev
 `node scripts/verify-quality.mjs` renders every preset at multiple phases, stresses every family at slider extremes and checks randomized variants. It writes a review gallery to `work/quality-pass/gallery.html`. `node scripts/verify-randomizer-ui.mjs` checks all ten layer types, three variation amounts, locks, routes and undo/redo through native persistence.
 
 `npm run start` builds and opens the desktop app without a development server. `npm run build` runs TypeScript validation and produces the renderer. `npm test` runs core and native export tests with actual media tools. `node scripts/verify-graphics.mjs` checks the graphic presets, looping, controls, transparency, 4K stills and native movie export; `node scripts/verify-graphics-ui.mjs` checks their integrated UI and persistence. `node scripts/verify-super8.mjs` checks all five film modes, every paint/projector control, frame holds, continuous transport, feedback history, exact loops, alpha, 4K output and resumed native exports. Set `SUPER8_CAPTURE_MOTION=1` to also capture a short ProRes projector preview. `node scripts/verify-super8-ui.mjs [app-path]` checks packaged projector controls, older project migration, save/open and native alpha output. `node scripts/verify-oil.mjs` checks Oil rendering, looping, alpha, mixed layers and 4K output in Electron. `node scripts/verify-ui.mjs` drives the built Electron application, including native persistence and a real transparent movie export; only file dialogs are replaced for repeatability.
+
+`npm test` and `npx tsc --noEmit` must be clean. The per-screen checks are `scripts/verify-*.mjs` (shell, workspace-ui, live-ui, perform, perform-contexts, map, instruments-ui and others); they pass `--user-data-dir` so they never touch your own folder, and `work/prod-checks/full.sh` runs them in series.
 
 `npm run package` builds an Apple Silicon `.app` under `work/release`. The local alpha is not notarized. Media-tool build instructions and notices are included with the bundled tools.
 
