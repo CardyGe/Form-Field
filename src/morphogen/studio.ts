@@ -17,8 +17,8 @@ const SECTION: Record<MorphSection, ParameterDefinition['section']> = {
   Macros: 'Shape', Pattern: 'Shape', Forms: 'Shape', Flow: 'Motion', Motion: 'Motion', Relief: 'Material', Material: 'Material',
   Iridescence: 'Material', Colour: 'Material', Finish: 'Material', Camera: 'Camera', Reaction: 'Camera', System: 'Camera',
 };
-/** The macros, motion and colour stay in view; the fine controls sit under Advanced. */
-const UP_FRONT: MorphSection[] = ['Macros', 'Motion', 'Colour'];
+/** The macros stay in view (the choices have their own dropdowns); the fine controls sit under Advanced. */
+const UP_FRONT: MorphSection[] = ['Macros'];
 
 /** The layer's own seed stands in for Morphogen's, so a Studio seed of any size still validates and varies the pattern. */
 export const MORPH_PARAMETERS: ParameterDefinition[] = MORPH_CONTROLS.filter(c => c.key !== 'seed').map(c => ({

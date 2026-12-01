@@ -7,8 +7,7 @@ import { midimixStatusText } from '../morphogen/midimix-lights';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 import { Slider, type ReactFor } from './LiveLookControls';
 
-const SECTIONS: MorphSection[] = ['Macros', 'Pattern', 'Flow', 'Forms', 'Motion', 'Relief', 'Material', 'Iridescence', 'Colour', 'Finish', 'System'];
-const OPEN: MorphSection[] = ['Macros'];
+const SECTIONS: MorphSection[] = ['Pattern', 'Flow', 'Forms', 'Motion', 'Relief', 'Material', 'Iridescence', 'Colour', 'Finish', 'System'];
 
 /** `midimix` is shown on the Live screen; Map's Live card shows its own line, so it passes none. */
 export function MorphogenPanel({ s, update, reactFor, midimix }: { s: LiveSettings; update: (change: (value: LiveSettings) => LiveSettings) => void; reactFor: ReactFor; midimix?: MidimixStatus | null }) {
@@ -35,6 +34,10 @@ export function MorphogenPanel({ s, update, reactFor, midimix }: { s: LiveSettin
       <button className="text-button" title="Back to before the last Mutate" onClick={() => move({ undo: cue.undo + 1 })}>Undo</button>
       <button className="text-button" title="A burst of disorder that heals back into a pattern" onClick={() => move({ scramble: cue.scramble + 1 })}>Scramble</button>
     </div>
-    {SECTIONS.map(section => <details key={section} open={OPEN.includes(section)}><summary>{section}</summary>{MORPH_CONTROLS.filter(c => c.section === section).map(control)}</details>)}
+    <details open><summary>Macros</summary>{MORPH_CONTROLS.filter(c => c.section === 'Macros').map(control)}</details>
+    {control(MORPH_CONTROLS.find(c => c.key === 'palette')!)}
+    <details><summary>More</summary>
+      {SECTIONS.map(section => <details key={section}><summary>{section}</summary>{MORPH_CONTROLS.filter(c => c.section === section && c.key !== 'palette').map(control)}</details>)}
+    </details>
   </>;
 }
