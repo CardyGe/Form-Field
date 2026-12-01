@@ -102,16 +102,17 @@ export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach
     });
     if (best) { const b = best as { ring: number; index: number; t: number }; return { kind: 'side', shapeId: single.id, ring: b.ring, index: b.index, t: b.t }; }
   }
-  // One-gesture grab: the topmost shape that is shown, free and unselected offers its corners without being selected first.
-  const grabbable = [...show.shapes].reverse().find(s => !selection.ids.includes(s.id) && isShapeShown(show, s) && !isShapeLocked(show, s)
+  // One-gesture grab: the topmost shown shape under or near the pointer offers its corners without being selected first,
+  // but only if it is free and unselected; otherwise it blocks the shapes below (never reach through it).
+  const top = [...show.shapes].reverse().find(s => isShapeShown(show, s)
     && (hitShape(at, s.points, s.holes) || rings(s).some(ring => ring.some(q => dist(p, toPx(q)) <= reach.reachPx))));
-  if (grabbable) {
+  if (top && !selection.ids.includes(top.id) && !isShapeLocked(show, top)) {
     let best: { ring: number; index: number; d: number } | null = null;
-    rings(grabbable).forEach((ring, r) => ring.forEach((point, index) => {
+    rings(top).forEach((ring, r) => ring.forEach((point, index) => {
       const d = dist(p, toPx(point));
       if (d <= reach.reachPx && (!best || d < best.d)) best = { ring: r - 1, index, d };
     }));
-    if (best) { const b = best as { ring: number; index: number }; return { kind: 'point', shapeId: grabbable.id, ring: b.ring, index: b.index }; }
+    if (best) { const b = best as { ring: number; index: number }; return { kind: 'point', shapeId: top.id, ring: b.ring, index: b.index }; }
   }
   // The last shape in the list is drawn on top, so it is the one picked.
   const hit = [...show.shapes].reverse().find(s => isShapeShown(show, s) && hitShape(at, s.points, s.holes));

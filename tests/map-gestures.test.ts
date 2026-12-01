@@ -127,3 +127,11 @@ test('samePick: a side differs by shape and index, not t', () => {
   assert.equal(samePick(null, { kind: 'empty' }), false);
   assert.equal(samePick({ kind: 'box', handle: 'nw' }, { kind: 'box', handle: 'ne' }), false);
 });
+
+test('a locked or selected shape on top blocks the corners of the shape below it', () => {
+  // low's corner (.3,.3) lies inside top's body.
+  const mk = (over: Partial<Shape>) => show(shape('low', sq(.3, .3, .6, .6)), shape('top', sq(.2, .2, .5, .5), over));
+  const at = px(.3 * W + 2, .3 * H + 2);
+  assert.deepEqual(pick(at, mk({ locked: true }), none, reach), { kind: 'shape', shapeId: 'top' });
+  assert.deepEqual(pick(at, mk({}), { ids: ['top'], ring: -1, index: null }, reach), { kind: 'shape', shapeId: 'top' });
+});
