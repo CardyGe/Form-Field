@@ -1,11 +1,10 @@
 /**
- * The strip under the stage, always visible: the sound input with its meters, the tempo with Tap, MIDI, the scenes,
- * and Show, a popover for what acts on the whole show (triggers, and reactions only a scene not on screen uses).
+ * The strip under the stage, always visible: the scenes and Show, a popover for what acts on the whole show (triggers,
+ * and reactions only a scene not on screen uses). Sound, MIDI and tempo are in the top bar, the same on every screen.
  * What a single shape reacts to is in that shape's Sound tab.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { useMap } from './useMap';
-import { ReactDevices } from './ReactControls';
 import MapScenes from './MapScenes';
 import MapReactivity from './MapReactivity';
 
@@ -15,7 +14,7 @@ type Map = ReturnType<typeof useMap>;
 export default function MapSoundStrip({ map, children }: { map: Map; children?: ReactNode }) {
   const [showOpen, setShowOpen] = useState(false);
   const pop = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
-  // The meters run while the strip is on screen, once sound and MIDI have been started.
+  // Map keeps the engine running while it is on screen, so the top bar's tempo follows the beat and its menu's meters move.
   useEffect(() => { map.setReactivityPanel(true); return () => map.setReactivityPanel(false); }, []);
   useEffect(() => {
     if (!showOpen) return;
@@ -25,8 +24,7 @@ export default function MapSoundStrip({ map, children }: { map: Map; children?: 
     return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key, true); };
   }, [showOpen]);
   const count = map.show.triggers.length;
-  return <div className="map-sound-strip" role="region" aria-label="Sound and scenes">
-    <ReactDevices engine={map.engine} meter={map.signals} onStart={map.startEngine} layout="strip" needsInput={map.show.links.some(l => l.on && /^(audio|beat)\./.test(l.input))} />
+  return <div className="map-sound-strip" role="region" aria-label="Scenes">
     <MapScenes map={map} />
     <button ref={button} className={`text-button ${showOpen ? 'live-toggle on' : ''}`} aria-label="Show-wide sound and triggers" aria-expanded={showOpen}
       title="Triggers, and reactions only a scene not on screen uses" onClick={() => setShowOpen(o => !o)}>Show{count ? <small> · {count}</small> : null}</button>

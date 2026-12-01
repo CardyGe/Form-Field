@@ -81,7 +81,7 @@
   .ws-toolbar { height: 36px; min-height: 36px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px; border-bottom: 1px solid var(--ff-line); background: var(--ff-panel); }
   .ws-toolbar > .live-actions, .ws-toolbar > .pf-health { margin-left: 0; }
   .ws-toolbar .primary-button { min-height: 28px; padding: 4px 12px; font-size: 12px; }
-  .ws-toolbar .pf-head-btn, .ws-toolbar .pf-pill { min-height: 28px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
+  .ws-toolbar .pf-head-btn { min-height: 28px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
   .studio-toolbar .shape-edit-bar { flex: 0 1 auto; min-width: 0; }
   .studio-toolbar .header-actions { margin-left: auto; }
   /* A look of the show open in Create: its name, its uses, On projector while the wall shows it, and Done. */

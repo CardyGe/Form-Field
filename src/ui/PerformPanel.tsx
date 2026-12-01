@@ -1,7 +1,6 @@
 /** The Perform screen: status, the clip grid and the on-screen MIDImix. It plays the set; it never changes Map's shapes or scenes. */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import './perform.css';
-import { REHEARSAL, REHEARSAL_PAUSED } from '../react/audio';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
@@ -22,7 +21,6 @@ import { newSourceId, randomSeed } from './mapActions';
 import PerformGrid, { type GridActions } from './PerformGrid';
 import { dropRefusal, parseLook, sayDrop } from '../looks/drag';
 import { onLibraryPick, setLibraryTarget } from '../looks/target';
-import { ReactDevices } from './ReactControls';
 import { currentShow, startPerformShow, useMap, type ClipCopy } from './useMap';
 import { onReveal } from '../looks/reveal';
 import { usePerform } from './usePerform';
@@ -50,8 +48,6 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
   return { text: up ? `Up next: ${up.name}` : 'Last scene', urgent: false };
 }
 
-const audioWord = (a: PerformView['audio']) => a.state === 'on' ? (a.label === REHEARSAL ? 'rehearsal' : a.label === REHEARSAL_PAUSED ? 'paused' : 'on') : a.state === 'starting' ? 'starting' : a.state === 'off' ? 'off' : a.state === 'refused' ? 'not allowed' : 'lost';
-const audioTone = (a: PerformView['audio']) => a.state === 'on' ? 'good' : a.state === 'off' || a.state === 'starting' ? 'quiet' : 'bad';
 
 export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, sidebar }: { onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
   const map = useMap(onError);
@@ -78,7 +74,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   }), []);
   const [zoneMenu, setZoneMenu] = useState<{ x: number; y: number; zone: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [soundOpen, setSoundOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [launchMenu, setLaunchMenu] = useState<{ x: number; y: number } | null>(null);
   const closeLaunchMenu = useCallback(() => setLaunchMenu(null), []);
@@ -91,7 +86,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const soundEngine = map.engine ?? reactivityIfStarted();
   useEffect(() => soundEngine ? soundEngine.onChange(soundChanged) : undefined, [soundEngine]);
   const rehearsal = soundEngine?.audio.rehearsal ?? null;
-  const shownAudio = rehearsal && soundEngine ? soundEngine.audio.status : view.audio;
   const mixPicker = useRef<HTMLInputElement>(null);
   const loadingMix = soundEngine?.audio.fileLoading ?? false;
   /** The file stays where it is on disk and is read locally as it plays. It is handed over at once, so a later Stop or pick always wins. */
@@ -111,7 +105,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     say(`The mix could not be read any more, so rehearsal stopped.${inputGone() ? ' Your sound input is not available.' : ''}${service.running ? ' The show keeps running.' : ''}`);
   }, [mixFault, soundEngine]);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, performSet: () => map.currentShow().performance }; }, [map.currentShow]);
-  useEffect(() => { map.setReactivityPanel(soundOpen); if (soundOpen) map.startEngine(); return () => map.setReactivityPanel(false); }, [soundOpen]);
   // Grid edits undo here, as Map's do there. A step the running show cannot take says why.
   useEffect(() => { if (map.lastRefusal && /^(That undo|Map scenes|End the Perform)/.test(map.lastRefusal)) say(map.lastRefusal); }, [map.lastRefusal, say]);
   // The controller keys, Space, F and ⌘Z run through the command list. One object, refreshed every render, so they reach the latest state.
@@ -283,8 +276,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const timed = useMemo(() => Object.fromEntries(set.clips.filter(c => view.prepareMs[c.sourceId] !== undefined).map(c => [c.id, view.prepareMs[c.sourceId]])), [set.clips, view.prepareMs]);
   const canStart = map.loaded && set.scenes.some(s => s.cells.some(c => c !== null));
   const line = nextLine(view, set, canStart);
-  const midiWord = view.midi === 'connected' ? 'connected' : view.midi === 'lost' ? 'lost' : 'on screen';
-  const fps = map.wallState?.fps;
 
   const stateKey = rehearsal ? 'rehearsing' : view.running ? 'running' : 'stopped';
   return <section className="live-shell pf-shell" role="region" aria-label="Perform" data-side={sidebar ? '' : undefined}>
@@ -295,11 +286,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
           <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
           <button type="button" className="pf-head-btn" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}>Undo</button>
           <button type="button" className="pf-head-btn" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}>Redo</button>
-        </div>
-        <div className="pf-chips">
-          <span className={`pf-pill ${map.outputOpen ? 'good' : 'quiet'}`}><i />WALL {map.outputOpen ? (fps ? `${fps} fps` : 'open') : 'closed'}</span>
-          <span className={`pf-pill ${view.midi === 'lost' ? 'bad' : view.midi === 'connected' ? 'good' : 'quiet'}`}><i />MIDImix {midiWord}</span>
-          <button type="button" className={`pf-pill ${audioTone(shownAudio)}`} aria-expanded={soundOpen} title="Choose the sound input" onClick={() => setSoundOpen(o => !o)}><i />AUDIO {audioWord(shownAudio)}</button>
         </div>
         {map.outputOpen
           ? <button type="button" className="pf-head-btn pf-projector" onClick={map.closeOutput}>Close output</button>
@@ -354,12 +340,6 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       <ControllerSurface view={view} set={set} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} />
     </div>
     {launchMenu && <MapMenu x={launchMenu.x} y={launchMenu.y} label="Launch timing" onClose={closeLaunchMenu} entries={QUANTIZE.map((q): MenuEntry => ({ kind: 'item', label: q.label, checked: set.launchQuantize === q.value, onSelect: () => { edit({ ...current(), launchQuantize: q.value }); } }))} />}
-    {soundOpen && <aside className="pf-sound" aria-label="Sound input" data-controller-keys onChange={e => (e.target as HTMLElement).blur()}
-      onKeyDown={e => { if (e.key === 'Escape' && (e.target as HTMLElement).tagName === 'SELECT') (e.target as HTMLElement).blur(); }}
-      onKeyUp={e => { if (e.key === 'Escape' && (e.target as HTMLElement).tagName === 'SELECT') (e.target as HTMLElement).blur(); }}>
-      <div className="pf-aside-head"><strong>Sound input</strong><button type="button" className="pf-head-btn" aria-label="Close sound input" onClick={() => setSoundOpen(false)}>Close</button></div>
-      <ReactDevices audioOnly engine={map.engine} meter={map.signals} onStart={() => map.startEngine()} />
-    </aside>}
     {checkOpen && <aside className="pf-sound pf-check" aria-label="Check Set" data-controller-keys>
       <div className="pf-aside-head"><strong>Check Set</strong><button type="button" className="pf-head-btn" aria-label="Close Check Set" onClick={() => setCheckOpen(false)}>Close</button></div>
       <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed, midiInputs: MIDIMIX_PERFORM_INPUTS }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>

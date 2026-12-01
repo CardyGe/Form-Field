@@ -911,13 +911,20 @@ try {
     await studio.getByRole('dialog', { name: 'Show-wide sound and triggers' }).waitFor({ state: 'detached', timeout: 2000 });
   });
 
-  await check('the sound strip keeps the input, meters and scenes on screen at 1280 wide', async () => {
+  await check('the strip keeps the scenes and Show on screen at 1280 wide, and sound and tempo live in the top bar menu', async () => {
     await studio.setViewportSize({ width: 1280, height: 800 });
     await sleep(400);
-    for (const name of ['Sound input', 'Sound levels', 'Scenes']) {
-      const box = await studio.getByLabel(name, { exact: true }).first().boundingBox();
+    for (const [name, role] of [['Scenes', 'region'], ['Show-wide sound and triggers', 'button'], ['Sound and MIDI', 'button']]) {
+      const box = await studio.getByRole(role, { name, exact: true }).first().boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= 1280 && box.y + box.height <= 800, `${name} is off screen: ${JSON.stringify(box)}`);
     }
+    assert.equal(await studio.getByLabel('Sound input', { exact: true }).count(), 0, 'the strip no longer carries the sound input');
+    await studio.getByRole('button', { name: 'Sound and MIDI' }).click();
+    const pop = studio.getByRole('dialog', { name: 'Sound and MIDI' });
+    for (const name of ['Sound input', 'Sound levels', 'MIDI controllers', 'Tempo source']) await pop.getByLabel(name, { exact: true }).waitFor({ timeout: 3000 });
+    assert.equal(await pop.getByRole('button', { name: 'Tap' }).count(), 0, 'Tap stays in the top bar only');
+    await studio.keyboard.press('Escape');
+    await pop.waitFor({ state: 'detached', timeout: 2000 });
     await studio.setViewportSize({ width: 1500, height: 900 });
     await sleep(300);
   });

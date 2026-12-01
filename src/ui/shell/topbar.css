@@ -31,6 +31,18 @@
   .tb-chip:active { background: var(--ff-bg); }
   .tb-word { min-width: 0; padding: 0; font-size: 11px; letter-spacing: .06em; }
 
+  /* Sound and MIDI as one button; its menu holds the input, the meters, MIDI on/off and the tempo source. */
+  .tb-sound { display: flex; align-items: center; }
+  .tb-sound-btn { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; }
+  .tb-sound-btn:hover, .tb-sound-btn.on { background: var(--ff-raised); }
+  .tb-pop { position: fixed; z-index: 60; display: grid; gap: 8px; width: 280px; padding: 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; }
+  .tb-pop .react-devices { padding-bottom: 0; border-bottom: 0; }
+  .tb-pop .map-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tb-pop .map-check { display: flex; align-items: center; gap: 8px; }
+  .tb-pop .map-field select { width: 160px; }
+  .tb-pop .react-meter i { background: var(--ff-sound); }
+  .tb-pop .react-meter { background-image: linear-gradient(var(--ff-line2), var(--ff-line2)); background-size: calc(100% - 44px) 4px; }
+  .tb-pop .react-meter i { height: 4px; border-radius: 0; }
   .tb-meter { align-self: center; }
   .tb-midi { gap: 6px; max-width: 150px; line-height: 28px; }
   .tb-midi i { width: 6px; height: 6px; }

@@ -1,5 +1,5 @@
 /**
- * The sound and MIDI controls shared by Map and Live: the devices with their meters, the tempo with Tap, one row per
+ * The sound and MIDI controls shared by the top bar's popover and Live: the devices with their meters, the tempo with Tap, one row per
  * link, and the small "React to…" button beside a slider.
  */
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
@@ -37,10 +37,8 @@ function Meter({ label, value }: { label: string; value: number }) {
 }
 
 /** The sound input, MIDI and tempo, with meters. With no engine yet, a single button starts it. */
-export function ReactDevices({ engine, meter, onStart, layout = 'column', audioOnly = false, needsInput = false }: {
-  engine: ReactivityEngine | null; meter: MeterStore; onStart: () => void; layout?: 'column' | 'strip'; audioOnly?: boolean;
-  /** A reaction listens to sound but no input is chosen: the input select is highlighted. */
-  needsInput?: boolean;
+export function ReactDevices({ engine, meter, onStart, layout = 'column', audioOnly = false }: {
+  engine: ReactivityEngine | null; meter: MeterStore; onStart: () => void; layout?: 'column' | 'pop'; audioOnly?: boolean;
 }) {
   useEngine(engine);
   // Only this part re-renders with the meters.
@@ -62,7 +60,7 @@ export function ReactDevices({ engine, meter, onStart, layout = 'column', audioO
   const beat = Math.floor(signals['tempo.beat'] ?? 0) % 4, bpm = signals['tempo.bpm'] ?? p.bpm;
   const midiActive = performance.now() - engine.midi.lastMessage < 250;
   return <div className={`react-devices ${layout}`}>
-    <label className={`map-field ${needsInput && !p.audioDevice ? 'react-needs-input' : ''}`} title={needsInput && !p.audioDevice ? 'A reaction listens to sound: choose an input' : undefined}>Sound input<select aria-label="Sound input" value={p.audioDevice ?? ''} onChange={e => engine.setPrefs({ audioDevice: e.target.value || null })}>
+    <label className="map-field">Sound input<select aria-label="Sound input" value={p.audioDevice ?? ''} onChange={e => engine.setPrefs({ audioDevice: e.target.value || null })}>
       <option value="">Off</option>
       {inputs.map(i => <option key={i.id} value={i.id}>{i.label}</option>)}
       {p.audioDevice && p.audioDevice !== TEST_TONE && !inputs.some(i => i.id === p.audioDevice) && <option value={p.audioDevice}>Saved input</option>}
@@ -80,13 +78,13 @@ export function ReactDevices({ engine, meter, onStart, layout = 'column', audioO
     <div className="react-tempo">
       <label className="map-field">Tempo<select aria-label="Tempo source" value={p.tempo} onChange={e => engine.setPrefs({ tempo: e.target.value as SavedTempoSource })}>
         {(Object.keys(TEMPO_LABELS) as SavedTempoSource[]).map(k => <option key={k} value={k}>{TEMPO_LABELS[k]}</option>)}</select></label>
-      {p.tempo === 'fixed'
+      {layout !== 'pop' && (p.tempo === 'fixed'
         ? <label className="map-field">BPM<input aria-label="BPM" className="narrow" type="number" min={BPM_RANGE.min} max={BPM_RANGE.max} defaultValue={Math.round(p.bpm)} key={p.bpm}
             onBlur={e => { const v = Number(e.target.value); if (Number.isFinite(v)) engine.setPrefs({ bpm: Math.min(BPM_RANGE.max, Math.max(BPM_RANGE.min, v)) }); }}
             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
-        : <output className="react-bpm" aria-label="BPM">{Math.round(bpm)} BPM</output>}
-      <button className="text-button" title="Tap on the beat · Space" onClick={() => engine.tap()}>Tap</button>
-      <span className="react-beats" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} className={i === beat ? 'on' : ''} />)}</span>
+        : <output className="react-bpm" aria-label="BPM">{Math.round(bpm)} BPM</output>)}
+      {layout !== 'pop' && <button className="text-button" title="Tap on the beat · Space" onClick={() => engine.tap()}>Tap</button>}
+      {layout !== 'pop' && <span className="react-beats" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} className={i === beat ? 'on' : ''} />)}</span>}
     </div></>}
   </div>;
 }

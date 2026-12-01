@@ -8,18 +8,6 @@
   .pf-health { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
   .pf-group { display: flex; align-items: center; gap: 8px; }
   .pf-projector { margin-left: auto; flex-shrink: 0; }
-  .pf-chips { display: flex; align-items: center; height: 28px; border: 1px solid var(--ff-line2); border-radius: 4px; overflow: hidden; }
-  .pf-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 100%; padding: 0 10px; border: 0; border-radius: 0; background: none; color: var(--ff-muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
-  .pf-pill + .pf-pill { border-left: 1px solid var(--ff-line2); }
-  .pf-pill i { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--ff-line2); }
-  .pf-pill.good { color: var(--ff-text); }
-  .pf-pill.good i { background: var(--ff-next); }
-  .pf-pill.bad { color: var(--ff-live); border-color: var(--ff-line2); }
-  .pf-pill.bad i { background: var(--ff-live); }
-  button.pf-pill { cursor: pointer; }
-  button.pf-pill:hover { background: var(--ff-hover); color: var(--ff-text); }
-  button.pf-pill:active { background: var(--ff-line2); }
-  button.pf-pill[aria-expanded="true"] { background: var(--ff-raised); color: var(--ff-text); }
 
   /* ---- bar 2: transport. State and the one main action | launch timing and what is next | the performing keys ---- */
   .pf-status { height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-bottom: 1px solid var(--ff-line); background: var(--ff-bg); }

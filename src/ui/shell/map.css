@@ -62,45 +62,13 @@
   .map-stage { padding: 32px; background-color: var(--ff-bg); background-image: radial-gradient(circle, color-mix(in oklab, var(--ff-line2) 80%, transparent) 1px, transparent 1.2px); background-size: 24px 24px; background-position: center; }
   .map-stage canvas:not(.map-handles) { border-color: var(--ff-edge); background: #000; }
 
-  /* ---- the strip along the foot: SOUND | MIDI | TEMPO | SCENES ... Show, alerts, Output guard ---- */
+  /* ---- the strip along the foot: SCENES, Show ... alerts, Output guard ---- */
   .map-sound-strip { flex: none; flex-wrap: wrap; gap: 4px 0; min-height: 40px; padding: 6px 12px; border-top: 1px solid var(--ff-line); background: var(--ff-panel); color: var(--ff-muted); font-size: 11px; }
-  .map-sound-strip .react-devices.strip { display: contents; }
-  .map-sound-strip :is(.map-field, .map-check, .react-tempo, .map-scenes, .map-inline-range) { margin: 0; }
-  /* group labels: small caps, faint */
-  .map-sound-strip .react-devices.strip > .map-field:has(select[aria-label="Sound input"]),
-  .map-sound-strip .react-tempo > .map-field:has(select[aria-label="Tempo source"]) { font-size: 0; }
-  .map-sound-strip .react-devices.strip > .map-field:has(select[aria-label="Sound input"])::before { content: "Sound"; width: 40px; }
-  .map-sound-strip .react-tempo::before { content: "Tempo"; width: 40px; }
-  .map-sound-strip .map-scenes > .muted-text, .map-sound-strip .map-field:has(select[aria-label="Sound input"])::before, .map-sound-strip .react-tempo::before {
-    color: var(--ff-faint); font-size: 10px; font-weight: 600; letter-spacing: .06em; line-height: 1; text-transform: uppercase;
-  }
-  .map-sound-strip .map-scenes > .muted-text { width: 44px; flex: none; }
-  .map-sound-strip .react-devices.strip > .map-field { order: 1; display: inline-flex; align-items: center; gap: 8px; }
-  .map-sound-strip .react-devices.strip > .map-field select { width: 128px; }
-  /* Status words only when something is wrong; the select already says Off, and the top bar says the rest. */
-  .map-sound-strip .react-status { display: none; order: 2; max-width: 240px; margin: 0 0 0 8px; overflow: hidden; color: var(--ff-warn); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .map-sound-strip .react-status.warn { display: block; }
-  /* five levels in one 60 px cluster: bass, mids, highs, level, beat */
-  .map-sound-strip .react-meters { order: 3; display: grid; gap: 1px; width: 60px; margin: 0 12px 0 8px; }
-  .map-sound-strip .react-meter { display: block; height: 3px; border-radius: 1px; background: var(--ff-line2); background-image: none; overflow: hidden; }
-  .map-sound-strip .react-meter > span { display: none; }
-  .map-sound-strip .react-meter i { width: 100%; height: 100%; border-radius: 0; background: var(--ff-sound); transition: none; }
-  /* dividers: a 1 px line 20 px high at the left of each group after the first */
-  .map-sound-strip :is(.react-devices.strip > .map-check, .react-tempo, .map-scenes) { padding-left: 12px; margin-left: 12px; background: linear-gradient(var(--ff-line2), var(--ff-line2)) left center / 1px 20px no-repeat; }
-  .map-sound-strip .react-devices.strip > .map-check { order: 4; min-height: 24px; color: var(--ff-text); font-size: 12px; white-space: nowrap; }
-  .map-sound-strip .react-light { width: 6px; height: 6px; margin: 0 0 0 2px; background: var(--ff-line2); box-shadow: none; }
-  .map-sound-strip .react-light.on { background: var(--ff-midi); }
-  .map-sound-strip .react-tempo { order: 5; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
-  .map-sound-strip .react-tempo select { width: 124px; }
-  .map-sound-strip .react-tempo .map-field { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
-  .map-sound-strip .react-tempo .map-field:has(select) { gap: 0; }
-  .map-sound-strip .react-tempo input.narrow { width: 56px; }
-  .map-sound-strip .react-bpm { min-width: 64px; padding: 0; color: var(--ff-text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .map-sound-strip .react-tempo > .text-button, .map-sound-strip .map-scenes .text-button, .map-sound-strip > .text-button { height: 24px; min-height: 0; padding: 0 8px; border-color: var(--ff-edge); background: var(--ff-raised); color: var(--ff-text); font-size: 12px; }
-  .map-sound-strip .react-tempo > .text-button:hover:not(:disabled), .map-sound-strip .map-scenes .text-button:hover:not(:disabled), .map-sound-strip > .text-button:hover:not(:disabled) { background: var(--ff-hover); }
-  .map-sound-strip .react-beats { display: inline-flex; gap: 4px; padding: 0; }
-  .map-sound-strip .react-beats i { width: 6px; height: 6px; background: var(--ff-line2); }
-  .map-sound-strip .react-beats i.on { background: var(--ff-accent); }
+  .map-sound-strip :is(.map-scenes, .map-inline-range) { margin: 0; }
+  /* the Scenes label: small caps, faint */
+  .map-sound-strip .map-scenes > .muted-text { flex: none; width: 44px; color: var(--ff-faint); font-size: 10px; font-weight: 600; letter-spacing: .06em; line-height: 1; text-transform: uppercase; }
+  .map-sound-strip .map-scenes .text-button, .map-sound-strip > .text-button { height: 24px; min-height: 0; padding: 0 8px; border-color: var(--ff-edge); background: var(--ff-raised); color: var(--ff-text); font-size: 12px; }
+  .map-sound-strip .map-scenes .text-button:hover:not(:disabled), .map-sound-strip > .text-button:hover:not(:disabled) { background: var(--ff-hover); }
   .map-sound-strip .map-scenes { order: 6; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 4px; border-top: 0; font-size: 12px; }
   .map-sound-strip .map-scene { gap: 6px; box-shadow: none; }
   .map-sound-strip .map-scene kbd { color: var(--ff-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -204,7 +172,6 @@
   .map-inspector .look-chip { height: 22px; padding: 0 8px; border-color: var(--ff-edge); font-size: 11px; }
   .map-inspector .look-chip.on { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }
   .react-panel .react-link, .react-trigger { border-color: var(--ff-line); border-radius: 4px; }
-  @media (prefers-reduced-motion: reduce) { .map-sound-strip .react-meter i { transition: none; } }
 
   /* ---- the Studio controls inside the Effect tab: Create's inspector rules, applied to this panel ---- */
   .map-inspector .control-section { margin: 0; padding: 0; border-top: 1px solid var(--ff-line); }

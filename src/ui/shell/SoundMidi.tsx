@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MeterStore } from '../../react/meter';
-import type { ReactivityEngine } from '../../react/engine';
+import { reactivity, type ReactivityEngine } from '../../react/engine';
+import { ReactDevices } from '../ReactControls';
 import { useEngineTicks } from './Clock';
 
 /** The four bands, in the order they are drawn: the same signals the Map and Studio meters read. */
@@ -18,11 +19,32 @@ function midiShown(engine: ReactivityEngine): MidiShown {
   return NO_MIDI;
 }
 
-/** Sound in, as four small bars drawn on a canvas, and the MIDI controller. */
+/** Sound in, as four small bars drawn on a canvas, and the MIDI controller. Click for the sound input, MIDI and tempo source. */
 export function SoundMidi() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const meter = useMemo(() => new MeterStore(), []);
   const [midi, setMidi] = useState<MidiShown>(NO_MIDI);
+  const [open, setOpen] = useState(false);
+  // The top bar clips what overflows it, so the menu is placed on the window from the button.
+  const [at, setAt] = useState({ top: 0, right: 0 });
+  const [engine, setEngine] = useState<ReactivityEngine | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // Open: the engine runs so the meters move; closed, nothing here keeps it (or the microphone) going.
+  useEffect(() => {
+    if (!open) return;
+    const e = reactivity();
+    setEngine(e);
+    const off = e.subscribe(() => {});
+    const away = (ev: PointerEvent) => { if (!box.current?.contains(ev.target as Node)) setOpen(false); };
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      ev.stopImmediatePropagation(); setOpen(false);
+      // The keyboard goes back to the show, never stays in the closed menu.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    };
+    window.addEventListener('pointerdown', away); window.addEventListener('keydown', key, true);
+    return () => { off(); window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key, true); };
+  }, [open]);
 
   // The signals reach the store a few times a second while something else has the engine running; otherwise the meter
   // rests. Only the canvas listens, and it is drawn without React.
@@ -56,8 +78,13 @@ export function SoundMidi() {
     return meter.subscribe(draw);
   }, [meter]);
 
-  return <>
+  return <div className="tb-sound" ref={box}>
+    <button type="button" className={`tb-sound-btn ${open ? 'on' : ''}`} aria-label="Sound and MIDI" aria-expanded={open} aria-haspopup="dialog" title="Sound input, MIDI and tempo source" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAt({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) }); setOpen(o => !o); }}>
     <canvas ref={canvas} className="tb-meter" style={{ width: WIDTH, height: HEIGHT }} role="img" aria-label="Sound in" title="Sound in: level, bass, mids, highs" />
     <span className="tb-midi" title={midi.title}><i className={midi.on ? 'on' : ''} /><span className="tb-midi-name">{midi.name}</span><span className="tb-midi-short">{midi.on ? 'MIDI' : 'No MIDI'}</span></span>
-  </>;
+    </button>
+    {open && <div className="tb-pop" role="dialog" aria-label="Sound and MIDI" style={at} data-controller-keys onChange={e => (e.target as HTMLElement).blur()}>
+      <ReactDevices layout="pop" engine={engine} meter={meter} onStart={() => setEngine(reactivity())} />
+    </div>}
+  </div>;
 }

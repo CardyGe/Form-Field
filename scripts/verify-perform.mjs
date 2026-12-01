@@ -26,7 +26,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = false, scanUserData = null;
 const check = async (name, run) => {
   try { await run(); results.push(`ok    ${name}`); }
-  catch (error) { failed = true; results.push(`FAIL  ${name}\n      ${String(error.message).split('\n')[0]}`); process.exitCode = 1; }
+  catch (error) { failed = true; results.push(`FAIL  ${name}\n      ${String(error.message).split('\n').slice(0, 8).join(' | ')}`); process.exitCode = 1; }
 };
 const until = async (test, ms, what) => {
   const end = Date.now() + ms;
@@ -191,10 +191,14 @@ try {
     assert.notEqual(after.sourceId, before.sourceId);
     assert.match(after.name, /copy$/);
   });
-  await check('the sound input opens from the status row', async () => {
-    await studio.getByRole('button', { name: /^AUDIO/ }).click();
-    await studio.getByRole('complementary', { name: 'Sound input' }).waitFor({ timeout: 3000 });
-    await studio.getByRole('button', { name: 'Close sound input' }).click();
+  await check('the sound input opens from the top bar, with MIDI and the tempo source, and Escape closes it', async () => {
+    await studio.getByRole('button', { name: 'Sound and MIDI' }).click();
+    const pop = studio.getByRole('dialog', { name: 'Sound and MIDI' });
+    await pop.waitFor({ timeout: 3000 });
+    for (const name of ['Sound input', 'MIDI controllers', 'Tempo source']) await pop.getByLabel(name, { exact: true }).waitFor({ timeout: 3000 });
+    assert.equal(await studio.locator('.pf-chips, .pf-pill').count(), 0, 'the status pills are gone: the top bar says it');
+    await studio.keyboard.press('Escape');
+    await pop.waitFor({ state: 'detached', timeout: 2000 });
   });
 
   await check('Check Set opens and shows its standing lines', async () => {
@@ -376,8 +380,8 @@ try {
     assert.equal(await studio.locator('[data-row]').count(), before);
   });
   await check('closing the sound input menu with Escape gives the keyboard back', async () => {
-    await studio.getByRole('button', { name: /^AUDIO/ }).click();
-    const select = studio.locator('.pf-sound select').first();
+    await studio.getByRole('button', { name: 'Sound and MIDI' }).click();
+    const select = studio.getByRole('dialog', { name: 'Sound and MIDI' }).locator('select').first();
     await select.waitFor({ timeout: 3000 });
     await select.focus();
     await studio.keyboard.press('Escape');
@@ -386,7 +390,6 @@ try {
     await until(async () => (await view(studio)).shift, 1000, 'the keyboard to work');
     await studio.keyboard.up('Shift');
     await until(async () => !(await view(studio)).shift, 1000, 'Shift to release');
-    await studio.getByRole('button', { name: 'Close sound input' }).click();
   });
   await check('an open right-click menu keeps its focus while the show plays', async () => {
     await cell(0, 1).click({ button: 'right' });
