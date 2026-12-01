@@ -12,6 +12,15 @@ const SWEEP = 270;
 /** Only the main mouse button plays. On a Mac, Ctrl-click is a right-click. */
 const primary = (e: PointerEvent) => e.button === 0 && !e.ctrlKey;
 
+/** A fader with its scale (0, 25, 50, 75, 100) and its value, as on the hardware. */
+function Fader({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return <div className="pf-fader-box">
+    <span className="pf-scale" aria-hidden />
+    <input className="pf-fader" type="range" min={0} max={1} step={.01} aria-label={label} value={value} onChange={e => onChange(Number(e.target.value))} />
+    <span className="pf-val" aria-hidden>{Math.round(value * 100)}</span>
+  </div>;
+}
+
 function Knob({ label, short, value, inactive, onChange }: { label: string; short: string; value: number; inactive: boolean; onChange: (v: number) => void }) {
   const drag = useRef<{ y: number; from: number } | null>(null);
   const set = (v: number) => onChange(Math.min(1, Math.max(0, v)));
@@ -54,6 +63,7 @@ export default function ControllerSurface({ view, set, held, press, release, con
       const amber = queuedZones.has(strip) ? 'flash' : launcher.playing[strip] !== null ? 'on' : '';
       const red = bursts[strip] || held.has(`red-${strip}`) ? 'on' : strip === 0 && onBeat ? 'beat' : '';
       return <div className="pf-strip" key={strip}>
+        <div className="pf-strip-head"><b>{strip + 1}</b><span>{set.zones[strip]?.name}</span></div>
         <div className="pf-knobs">{names.map((short, k) => <Knob key={short} short={short} label={`Strip ${strip + 1} ${short}`} value={controls.knobs[strip][k]}
           inactive={k === 0 && sourceOf(strip) === LIVE_SOURCE_ID} onChange={value => control({ kind: 'knob', strip, knob: k as 0 | 1 | 2, value })} />)}</div>
         <div className="pf-strip-lower">
@@ -61,12 +71,13 @@ export default function ControllerSurface({ view, set, held, press, release, con
             <Hold label={`Amber ${strip + 1}`} text={shift ? 'Back' : 'Next'} className={`pf-btn amber ${amber}`} event={{ kind: 'amber', strip, down: true }} id={`amber-${strip}`} press={press} release={release} />
             <Hold label={`Red ${strip + 1}`} text={shift ? 'Stop' : strip === ZONE_COUNT - 1 ? 'Bloom' : 'Burst'} className={`pf-btn red ${red}`} event={{ kind: 'red', strip, down: true }} id={`red-${strip}`} press={press} release={release} />
           </div>
-          <input className="pf-fader" type="range" min={0} max={1} step={.01} aria-label={`Fader ${strip + 1}`} value={controls.faders[strip]}
-            onChange={e => control({ kind: 'fader', strip, value: Number(e.target.value) })} />
+          <Fader label={`Fader ${strip + 1}`} value={controls.faders[strip]} onChange={value => control({ kind: 'fader', strip, value })} />
         </div>
       </div>;
     })}
     <div className="pf-strip pf-master-strip">
+      <div className="pf-strip-head"><b>Master</b></div>
+      <div className="pf-strip-lower">
       <div className="pf-master-keys">
         <Hold label="Bank back" text={shift ? 'This is the 1' : 'Bank ◀'} className="pf-btn bank" event={{ kind: 'bankBack', down: true }} id="bankBack" press={press} release={release} />
         <Hold label="Bank next" text={shift ? 'Launch now' : 'Bank ▶'} className="pf-btn bank" event={{ kind: 'bankNext', down: true }} id="bankNext" press={press} release={release} />
@@ -74,9 +85,8 @@ export default function ControllerSurface({ view, set, held, press, release, con
         <button type="button" aria-label="Solo" aria-pressed={shift} className={`pf-btn solo ${shift ? 'on' : ''}`} title="Click to latch · or hold Shift" onClick={() => { if (held.has('solo')) release('solo'); else press({ kind: 'solo', down: true }); }}>{shift ? 'Solo on' : 'Solo · Shift'}</button>
         <button type="button" className={`pf-btn sendall ${running && !controls.ready ? 'attention' : ''}`} disabled={!running} onClick={sendAll}>Send All</button>
       </div>
-      <label className="pf-master-fader"><span>Master</span>
-        <input className="pf-fader" type="range" min={0} max={1} step={.01} aria-label="Master" value={controls.master} onChange={e => control({ kind: 'master', value: Number(e.target.value) })} />
-      </label>
+      <Fader label="Master" value={controls.master} onChange={value => control({ kind: 'master', value })} />
+      </div>
     </div>
   </div>;
 }

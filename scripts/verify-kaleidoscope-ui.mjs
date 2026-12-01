@@ -8,6 +8,7 @@ import zlib from 'node:zlib';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const root = process.cwd(), out = path.join(root, 'work/kaleidoscope-ui', new Date().toISOString().replace(/[:.]/g, '-'));
 await fs.mkdir(out, {recursive: true});
@@ -38,7 +39,7 @@ const fixture = model.validateProject({...model.createProject(), layers: [broken
 const profile = path.join(out, 'profile');
 await fs.mkdir(profile, {recursive: true});
 await fs.writeFile(path.join(profile, 'autosave.formfield'), JSON.stringify(fixture));
-await fs.writeFile(path.join(out, 'main.cjs'), `const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out, 'main.cjs'), `const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
 
 const env = {...process.env}; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
 const app = await electron.launch({args: [path.join(out, 'main.cjs')], env});
@@ -67,8 +68,8 @@ try {
   });
 
   await check('the Kaleidoscope card adds a Kaleidoscope layer', async () => {
-    await page.getByRole('button', {name: 'Open library', exact: true}).click();
-    await page.getByLabel('Search library', {exact: true}).fill('kaleidoscope');
+    await createChip(page, 'Instruments');
+    await page.getByLabel('Search the library', {exact: true}).fill('kaleidoscope');
     assert.equal(await page.getByRole('button', {name: 'Add Kaleidoscope', exact: true}).count(), 1);
     await page.getByRole('button', {name: 'Add Kaleidoscope', exact: true}).click();
     const p = await saved(x => x.layers.length === 2);
@@ -172,8 +173,8 @@ try {
   });
 
   await check('the old Kaleidoscope fractal style reads Folded Lace', async () => {
-    await page.getByRole('button', {name: 'Open library', exact: true}).click().catch(() => {});
-    await page.getByLabel('Search library', {exact: true}).fill('fractal');
+    await createChip(page, 'Instruments');
+    await page.getByLabel('Search the library', {exact: true}).fill('fractal');
     assert.equal(await page.getByText('Folded Lace · Julia · Mandelbox · Portal', {exact: true}).count(), 1);
     await page.getByRole('button', {name: 'Add fractal', exact: true}).click();
     const fractal = await saved(x => x.layers.length === 3 && x.layers[2].kind === 'fractal');

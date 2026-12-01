@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { keyOf } from '../commands/registry';
 import { Stage } from '../live/Stage';
 import { validateLiveSettings } from '../live/settings';
 import { acceptSignals } from '../react/signals';
+import { applyMaster, clampMaster, isMasterLevel } from '../shared/master';
 import { setInstallation } from '../meridian/installation-state';
 
 const PREVIEW = [480, 270] as const;
@@ -25,6 +27,7 @@ export default function LiveOutput() {
     const off = bridge.onMessage(message => {
       if (message.type === 'settings') stage.apply(latest = validateLiveSettings(message.settings));
       else if (message.type === 'blackout') stage.renderer.blackout = message.on === true;
+      else if (message.type === 'master') { if (isMasterLevel(message.level)) applyMaster(canvas.current, clampMaster(message.level)); }
       else if (message.type === 'flashGuard') stage.renderer.flashGuard = message.on !== false;
       else if (message.type === 'clear') stage.renderer.clear();
       else if (message.type === 'retry') stage.retry(latest);
@@ -44,7 +47,8 @@ export default function LiveOutput() {
       void small.convertToBlob({ type: 'image/jpeg', quality: .7 }).then(blob => blob.arrayBuffer()).then(bytes => bridge.sendPreview(bytes, fps)).catch(() => {}).finally(() => { busy = false; });
     };
     raf = requestAnimationFrame(tick);
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') bridge.requestClose(); };
+    // B is Blackout here too: the studio toggles it. Escape does nothing (the studio's Close output closes the artwork window).
+    const key = (event: KeyboardEvent) => { if (keyOf(event) === 'B' && !event.repeat) { event.preventDefault(); bridge.toStudio({ type: 'blackout-toggle' }); } };
     window.addEventListener('keydown', key);
     bridge.ready();
     return () => { clearInterval(reporting); cancelAnimationFrame(raf); window.removeEventListener('keydown', key); off(); stage.dispose(); };

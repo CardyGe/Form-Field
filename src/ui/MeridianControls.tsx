@@ -4,7 +4,7 @@ import type { Layer, ParameterDefinition } from '../shared/types';
 import { ChoiceParameter, Icon, Parameter } from './LayerControls';
 import { MACRO_KEYS, MERIDIAN_GROUPS, MERIDIAN_PARAMETERS, motionIgnored } from '../meridian/parameters';
 import { musicStatus } from '../meridian/music-status';
-import { EVOLVE_INACTIVE, applyLockedVariation, applyMorph, captureMorph, filterParameters, MARK_HINT, markApplies, MAX_STORED_SEED, MERIDIAN_CHOICES, PANEL_PARAMETERS, performanceShortcut, KeyHolds, recallSeed, SEED_SLOTS, storeSeed, toggleGroupLock, type MoveKey, type PerformanceAction } from '../meridian/panel';
+import { EVOLVE_INACTIVE, applyLockedVariation, applyMorph, captureMorph, filterParameters, MARK_HINT, markApplies, MAX_STORED_SEED, MERIDIAN_CHOICES, PANEL_PARAMETERS, recallSeed, SEED_SLOTS, storeSeed, toggleGroupLock, type MoveKey, type PerformanceAction } from '../meridian/panel';
 import { heldMoves } from '../meridian/held-moves';
 import { assertImportableImage, MAX_IMPORT_SIDE, meridianMark } from '../core/project';
 import './meridian.css';
@@ -23,7 +23,11 @@ const PADS: readonly { action: MoveKey; label: string; hint?: string; connected?
   { action: 'moveBurst', label: 'Burst' },
 ];
 
-export interface MeridianPerformance { pressed: ReadonlySet<PerformanceAction>; press: (action: PerformanceAction) => void; release: (action: PerformanceAction) => void }
+export interface MeridianPerformance {
+  pressed: ReadonlySet<PerformanceAction>; press: (action: PerformanceAction) => void; release: (action: PerformanceAction) => void;
+  /** The move keys act: Studio is showing (not exporting) and a Meridian layer is selected. Published as `meridianSelected`. */
+  active: boolean;
+}
 
 /**
  * Plays the moves, from buttons and keys. It lives in App so the keys still work in focus mode and on every tab.
@@ -35,7 +39,6 @@ export function useMeridianPerformance({ layer, enabled, edit, notify }: {
 }): MeridianPerformance {
   const [pressed, setPressed] = useState<ReadonlySet<PerformanceAction>>(() => new Set());
   const held = useRef(new Set<PerformanceAction>());
-  const keys = useRef(new KeyHolds());
   const latest = useRef({ layer, edit, notify });
   latest.current = { layer, edit, notify };
   const layerId = layer?.kind === 'meridian' ? layer.id : undefined;
@@ -63,34 +66,22 @@ export function useMeridianPerformance({ layer, enabled, edit, notify }: {
     if (id) heldMoves.set(id, action.startsWith('recall:') ? 'moveRecall' : action, 0);
   }, []);
 
+  // The keys reach press and release through the command list (src/commands/meridian-commands.ts), which lets go of
+  // every held key on Cmd and on a lost focus. They act only while `active`, published as the `meridianSelected` key.
+  const active = enabled && !!layerId;
   useEffect(() => {
-    if (!enabled || !layerId) return;
-    // macOS does not deliver a letter's keyup while Cmd is down, so Cmd lets go of every held key.
-    const releaseKeys = () => { for (const action of keys.current.clear()) release(action); };
-    const down = (e: KeyboardEvent) => {
-      if (e.key === 'Meta') { releaseKeys(); return; }
-      const action = performanceShortcut({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, target: e.target as HTMLInputElement | null });
-      if (!action) return;
-      e.preventDefault();
-      if (e.repeat) return;
-      keys.current.down(e.code, action);
-      press(action);
-    };
-    const up = (e: KeyboardEvent) => {
-      if (e.key === 'Meta') { releaseKeys(); return; }
-      const action = keys.current.up(e.code);
-      if (action) release(action);
-    };
-    const releaseAll = () => { keys.current.clear(); for (const action of [...held.current]) release(action); };
-    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', releaseAll);
+    if (!active || !layerId) return;
+    const releaseAll = () => { for (const action of [...held.current]) release(action); };
+    // A lost focus also lets go of moves held on screen.
+    window.addEventListener('blur', releaseAll);
     return () => {
-      window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', releaseAll);
-      keys.current.clear(); held.current.clear();
+      window.removeEventListener('blur', releaseAll);
+      held.current.clear();
       heldMoves.clear(layerId);
       setPressed(new Set());
     };
-  }, [enabled, layerId, press, release]);
-  return { pressed, press, release };
+  }, [active, layerId, release]);
+  return { pressed, press, release, active };
 }
 
 /** A vertical fader. It moves from where it is, so grabbing it on stage never makes the picture jump. */

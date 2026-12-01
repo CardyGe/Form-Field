@@ -1,29 +1,34 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
 import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
 import { useMap, showReacts, type MapTool } from './useMap';
+import { onReveal } from '../looks/reveal';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import MapShapeList from './MapShapeList';
 import MapIcon from './mapIcons';
 import { Icon } from './LayerControls';
 import MapDetails from './MapDetails';
 import MapSoundStrip from './MapSoundStrip';
-import MapLookBrowser from './MapLookBrowser';
-import { PRESETS } from '../core/project';
 import { mapActions, newId, newSourceId } from './mapActions';
 import { paint, ringPx, shownOnWall, traceRing } from '../map/draw';
 import { applyEdit, attemptEdit, type EditAction } from '../map/editor';
 import { rectangleFromDrag, stageFromPointer, stagePixelsPerScreenPixel } from '../map/geometry';
-import { shortcutFor } from '../map/keys';
+import { useCommands, useContextKeys } from '../commands/CommandProvider';
+import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-commands';
 import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map/outline';
 import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
 import { boxHandles, marqueeSelect, pick, selectionBox, transformFor, type Box, type BoxHandle } from '../map/gestures';
 import { ownCornersPinnable } from '../map/placement';
-import { LIVE_SOURCE_ID, isVideoId, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
+import { LIVE_SOURCE_ID, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
 import { MapCompositor } from '../map/compositor';
 import { useMorphogenMidimix } from './useMorphogenMidimix';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 import { GOVERNOR_SCALES } from '../map/playout';
+import { useFlashGuardStatus } from './shell/StatusLine';
+import { statusStore } from './shell/status-store';
+import { carriesLook, dropRefusal, LOOK_DRAG, sayDrop, shapeForDrop, shapesTakingDrop, useLookDrag } from '../looks/drag';
+import { libraryTarget, onLibraryPick, setLibraryTarget } from '../looks/target';
+import { performService } from '../perform/service';
 
 const REASONS: Record<string, string> = {
   crossing: 'Outline crosses itself', collapsed: 'Outline is too thin or flat', 'too-few': 'A shape needs at least three points',
@@ -91,6 +96,20 @@ function visibleCorner(p: Point, stage: Element, area: Element): Point {
 }
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
+/** Publishes `mapOnStage`: true while the stage has focus, or nothing does, as the keys that act only from the stage need. */
+function MapStageFocus() {
+  const onStage = (el: EventTarget | null) => !(el instanceof Element) || el === document.body || !!el.closest('.map-stage');
+  const [stage, setStage] = useState(() => onStage(document.activeElement));
+  useEffect(() => {
+    const focusIn = (e: FocusEvent) => setStage(onStage(e.target));
+    const focusOut = (e: FocusEvent) => setStage(onStage(e.relatedTarget));
+    document.addEventListener('focusin', focusIn); document.addEventListener('focusout', focusOut);
+    return () => { document.removeEventListener('focusin', focusIn); document.removeEventListener('focusout', focusOut); };
+  }, []);
+  useContextKeys({ mapOnStage: stage });
+  return null;
+}
+
 /** The photo, decoded once per picture, and the rectangle it fills: as large as fits on the stage, centred. */
 function usePhoto(data: string | null, onLoad: () => void) {
   return useMemo(() => {
@@ -121,10 +140,14 @@ async function photoFromFile(file: File): Promise<string> {
   throw new Error('too large');
 }
 
-/** The Map screen. `header` is the app's own mode switch, so all screens share it. */
-export default function MapPanel({ header, onError, onEditInStudio }: { header: ReactNode; onError: (message: string) => void; onEditInStudio?: (sourceId: string, shapeId: string) => void }) {
+/** The Map screen. Its action row is the workspace toolbar under the app's one top bar. */
+export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { onError: (message: string) => void; onEditInStudio?: (sourceId: string, shapeId: string) => void; /** Shows the library panel if it is collapsed. */ onShowLibrary?: () => void }) {
   const map = useMap(onError);
   const act = mapActions(map);
+  // Show where used, from the library: the shapes that play the look are selected.
+  const selectMany = useRef(map.selectMany);
+  selectMany.current = map.selectMany;
+  useEffect(() => onReveal(uses => { const ids = uses.filter(u => u.kind === 'shape').map(u => u.id); if (ids.length) selectMany.current(ids); }), []);
   const canvas = useRef<HTMLCanvasElement>(null);
   /** A see-through layer over the whole stage area, for handles that sit outside the stage (box handles, stage corners). */
   const handles = useRef<HTMLCanvasElement>(null);
@@ -140,10 +163,13 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
   const penRef = useRef<Pen | null>(null);
   const setPen = (next: Pen | null) => { penRef.current = next; setPenState(next); };
   const [hover, setHover] = useState<Point | null>(null);
+  // A look on its way from the library: the stage is lit, and the shape it would land on is outlined in the accent.
+  const lookDrag = useLookDrag();
+  const [dropAt, setDropAt] = useState<string | null>(null);
+  const dropShape = lookDrag ? dropAt : null;
+  useEffect(() => { if (!lookDrag) setDropAt(null); }, [lookDrag]);
   const [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null);
   // Stage corners: while on, the four corner handles are shown and the shape tools rest; the last one touched takes the arrow keys.
-  // The look browser, open for the selected shape.
-  const [looksOpen, setLooksOpen] = useState(false);
   // Linked shapes are one instrument: a change of look reaches them all, unless this is turned off.
   const [linkedChanges, setLinkedChanges] = useState(true);
   const [cornersMode, setCornersMode] = useState(false);
@@ -197,7 +223,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
     return () => { compositor.current?.dispose(); compositor.current = null; };
   }, []);
   const drawInputs = { cornersMode, cornerIndex, shown, refused, selectedId: map.selectedId, selectedIds: map.selectedIds, selectedIndex: map.selectedIndex, selectedRing: map.selectedRing, outputOpen: map.outputOpen, wallPicture: map.wallPicture,
-    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool };
+    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
   const inputs = useRef(drawInputs);
   inputs.current = drawInputs;
   const playedShow = useRef<ShowDocument | null>(null);
@@ -251,6 +277,11 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
       if (!d.selectedIds.includes(s.id) || !isShapeShown(picture, s) || d.refused?.ids.includes(s.id)) continue;
       ctx.beginPath(); for (const ring of [s.points, ...s.holes]) traceRing(ctx, ringPx(ring));
       ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2 * k; ctx.stroke();
+    }
+    const target = d.dropShape ? picture.shapes.find(s => s.id === d.dropShape) : undefined;
+    if (target && canvas.current) {
+      ctx.beginPath(); for (const ring of [target.points, ...target.holes]) traceRing(ctx, ringPx(ring));
+      ctx.strokeStyle = getComputedStyle(canvas.current).getPropertyValue('--ff-accent').trim() || '#ffffff'; ctx.lineWidth = 3 * k; ctx.stroke();
     }
     const selected = picture.shapes.find(s => s.id === d.selectedId);
     const handle = HANDLE_SIZE_PX * k;
@@ -339,7 +370,7 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
     }
     }
   }, []);
-  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, drawStage]);
+  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, dropShape, drawStage]);
   // Instruments move, so while they play here the stage is drawn every frame.
   const playsHere = !map.outputOpen && ((refused?.show ?? shown).sources.length > 0 || showReacts(shown) || usesLive(shown));
   useEffect(() => {
@@ -557,75 +588,63 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
 
   // The Details panel or the Sound & MIDI panel; the meters run only while the second is open.
 
-  // Shortcuts work from anywhere in Map, unless the key press belongs to a text box.
-  const onKeyDown = (e: globalThis.KeyboardEvent) => {
-    if (menu || looksOpen) return; // the open menu, or the look browser, handles its own keys
-    const target = e.target as HTMLElement | null;
-    // Delete, Backspace, Tab and Enter act on shapes only while the stage has focus (or nothing does), never from a button.
-    const onStage = !target || target === document.body || !!target.closest?.('.map-stage');
+  // Shortcuts work from anywhere in Map, unless the key press belongs to a text box: the command list
+  // (src/commands/map-commands.ts) decides which keys reach `act`. `act` is replaced every render so it never goes stale.
+  // It returns true where the key's default is kept away; the tool letters and Escape keep theirs, as they always have.
+  const mapKeys = useRef({} as MapKeyApi).current;
+  mapKeys.act = (action, e) => {
     // While a Pen outline is open, Backspace takes back its last point and Escape abandons it.
-    if (penRef.current && onStage && (e.key === 'Backspace' || e.key === 'Delete')) {
-      e.preventDefault();
+    if (action === 'delete' && penRef.current) {
       const p = penRef.current;
       setPen(p.points.length > 1 ? { ...p, points: p.points.slice(0, -1) } : null);
-      return;
+      return true;
     }
-    const action = shortcutFor({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, onStage, target });
-    if (!action) return;
     const shape = map.show.shapes.find(s => s.id === map.selectedId) ?? null;
     // In Stage corners only the corner keys, Escape, undo and redo act: the shapes cannot be grabbed in this mode.
-    if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo'].includes(action)) return;
+    if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo'].includes(action)) return false;
     switch (action) {
-      case 'scene': { const scene = map.show.scenes[Number(e.key) - 1]; if (scene) { e.preventDefault(); map.switchScene(scene.id); } break; }
-      case 'tap': e.preventDefault(); map.startEngine().tap(); break;
-      case 'undo': e.preventDefault(); map.undo(); break;
-      case 'redo': e.preventDefault(); map.redo(); break;
-      case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); break;
-      case 'close': if (penRef.current) { e.preventDefault(); closePen(); } break;
-      case 'deselect': if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); setHover(null); } else map.setSelection(null); break;
-      case 'select-all': e.preventDefault(); map.selectMany(map.show.shapes.filter(s => isShapeShown(map.show, s)).map(s => s.id)); break;
-      case 'group': e.preventDefault(); act.group(); break;
-      case 'ungroup': e.preventDefault(); act.ungroup(shape?.groupId ?? null); break;
-      case 'duplicate': if (map.selectedIds.length) { e.preventDefault(); act.duplicate(); } break;
-      case 'delete': if (map.selectedIds.length) { e.preventDefault(); act.remove(); } break;
+      case 'scene': { const n = sceneNumber(e), scene = n === null ? undefined : map.show.scenes[n - 1]; if (!scene) return false; map.switchScene(scene.id); return true; }
+      case 'tap': map.startEngine().tap(); return true;
+      case 'undo': map.undo(); return true;
+      case 'redo': map.redo(); return true;
+      case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); return false;
+      case 'close': if (!penRef.current) return false; closePen(); return true;
+      case 'deselect': if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); setHover(null); } else map.setSelection(null); return false;
+      case 'select-all': map.selectMany(map.show.shapes.filter(s => isShapeShown(map.show, s)).map(s => s.id)); return true;
+      case 'group': act.group(); return true;
+      case 'ungroup': act.ungroup(shape?.groupId ?? null); return true;
+      case 'duplicate': if (!map.selectedIds.length) return false; act.duplicate(); return true;
+      case 'delete': if (!map.selectedIds.length) return false; act.remove(); return true;
       case 'next-corner': case 'previous-corner': {
         // In Stage corners, Tab steps between the four corners for the arrow keys.
-        if (cornersMode) { e.preventDefault(); setCornerIndex(i => (i + (action === 'next-corner' ? 1 : 3)) % 4); break; }
-        if (!shape) return;
-        e.preventDefault();
+        if (cornersMode) { setCornerIndex(i => (i + (action === 'next-corner' ? 1 : 3)) % 4); return true; }
+        if (!shape) return false;
         // Every point of the shape in one sequence: its outline, then each hole.
         const all = [shape.points, ...shape.holes].flatMap((ring, r) => ring.map((_, i) => ({ ring: r - 1, index: i })));
         const at = map.selectedIndex === null ? -1 : all.findIndex(p => p.ring === map.selectedRing && p.index === map.selectedIndex);
         const next = action === 'next-corner' ? all[(at + 1) % all.length] : all[at <= 0 ? all.length - 1 : at - 1];
         map.setSelection(shape.id, next.index, next.ring);
-        break;
+        return true;
       }
       case 'arrow': {
+        const step = ARROWS[e.key], size = e.shiftKey ? 10 : 1;
         if (cornersMode) {
-          const step = ARROWS[e.key], q = stageCornerPoints(map.show)[cornerIndex];
-          if (!step) return;
-          e.preventDefault();
-          const size = e.shiftKey ? 10 : 1;
+          const q = stageCornerPoints(map.show)[cornerIndex];
+          if (!step) return false;
           map.dispatch({ type: 'moveStageCorner', index: cornerIndex, to: { x: q.x + step[0] * size / STAGE_SIZE.width, y: q.y + step[1] * size / STAGE_SIZE.height } });
-          break;
+          return true;
         }
-        const step = ARROWS[e.key];
-        if (!step || !map.selectedIds.length) return;
-        e.preventDefault();
-        const size = e.shiftKey ? 10 : 1;
+        if (!step || !map.selectedIds.length) return false;
         if (shape && map.selectedIndex !== null && map.selectedIds.length === 1) map.dispatch({ type: 'nudgePoint', shapeId: shape.id, ring: map.selectedRing, index: map.selectedIndex, dxPx: step[0] * size, dyPx: step[1] * size, joined: map.snap });
         else map.dispatch({ type: 'moveShapes', shapeIds: act.selected(), dx: step[0] * size / STAGE_SIZE.width, dy: step[1] * size / STAGE_SIZE.height });
-        break;
+        return true;
       }
     }
+    return false;
   };
-  const keyHandler = useRef(onKeyDown);
-  keyHandler.current = onKeyDown;
-  useEffect(() => {
-    const listener = (e: globalThis.KeyboardEvent) => keyHandler.current(e);
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
-  }, []);
+  useCommands(mapCommands(mapKeys), [mapKeys]);
+  // The open menu handles its own keys.
+  useContextKeys({ mapMenuOpen: !!menu, mapPen: !!pen, mapCorners: cornersMode });
   useEffect(() => setInspectorNote(null), [map.selectedId, map.selectedIndex]);
 
   const focusName = () => requestAnimationFrame(() => {
@@ -718,14 +737,48 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
     } catch { setInspectorNote('That picture could not be opened. Use a JPEG or PNG photo.'); }
   };
 
+  /** A look from the library onto this shape: it alone, or every selected shape when it is one of several selected. */
+  const dropLookOn = (shapeId: string, value: string) => {
+    if (act.placeLook(shapesTakingDrop(map.show, shapeId, map.selectedIds), value)) sayDrop(null);
+    else if (map.currentRefusal() === 'too-many-sources') sayDrop(dropRefusal('too-many-sources'));
+  };
+  const stageDragOver = (e: DragEvent<HTMLElement>) => {
+    if (!carriesLook(e)) { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) e.preventDefault(); return; }
+    // No highlight means no drop: a running show, or a drag that was called off.
+    if (!lookDrag) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    const at = map.loaded && !cornersMode ? shapeForDrop(map.show, pointerAt(e)) : null;
+    if (at !== dropAt) setDropAt(at);
+  };
+  const stageDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    if (carriesLook(e)) {
+      setDropAt(null);
+      const value = e.dataTransfer.getData(LOOK_DRAG), at = map.loaded && !cornersMode ? shapeForDrop(map.show, pointerAt(e)) : null;
+      if (at) dropLookOn(at, value); else sayDrop('Drop on a shape.');
+      return;
+    }
+    const file = [...e.dataTransfer.files].find(f => /^image\/(jpeg|png)$/.test(f.type)); if (file) void choosePhoto(file); else setInspectorNote('Drop a JPEG or PNG photo of the room.');
+  };
+
   const reason = dragNote ?? (map.lastRefusal ? (map.lastRefusal.endsWith('…') ? map.lastRefusal : `Not applied: ${reasonText(map.lastRefusal)}`) : null);
   // How the wall is keeping up, from its report once a second.
   const wall = map.wallState;
-  const wallText = wall ? `Showing on the projector · ${wall.fps} fps${wall.level ? ` · instruments drawn at ${Math.round(GOVERNOR_SCALES[wall.level] * 100)} %${wall.level === 3 ? ', every other frame' : ''}` : ''}` : 'Showing on the projector';
+  // The wall's frame rate is in the status line; Map adds how its governor is keeping up.
+  const governorText = map.outputOpen && wall?.level ? `instruments drawn at ${Math.round(GOVERNOR_SCALES[wall.level] * 100)} %${wall.level === 3 ? ', every other frame' : ''}` : null;
+  useEffect(() => { statusStore.setProjectorDetail(governorText); return () => statusStore.setProjectorDetail(null); }, [governorText]);
   const failing = wall?.failing[0] ? `An instrument could not start, so its shape plays its colour: ${wall.failing[0].reason}` : null;
   const penHint = pen ? `Pen: ${pen.points.length} point${pen.points.length === 1 ? '' : 's'}${pen.hole ? ' (a hole)' : ''} · click the first point or press Enter to close · Backspace takes back a point · Esc abandons` : null;
   const cornersHint = cornersMode ? `Stage corners: drag a numbered corner, or use the arrow keys on corner ${cornerIndex + 1} (Shift for 10 pixels, Tab for the next corner). This screen stays flat; the projector bends.` : null;
-  const status = reason ?? inspectorNote ?? map.saveError ?? map.sendWarning ?? failing ?? map.notice ?? cornersHint ?? penHint ?? (map.outputOpen ? wallText : map.loaded ? 'Ready' : 'Loading…');
+  // What needs the operator stays in Map's own row: refusals, save and send failures, an instrument that could not start.
+  const alert = reason ?? map.saveError ?? map.sendWarning ?? failing;
+  // What Map just did or could not do (opened, saved, a file that could not be read, a bad field) stays in the status
+  // line's warnings, where hover help never covers it, until the next change replaces or clears it.
+  const result = inspectorNote ?? map.notice;
+  useEffect(() => { statusStore.warn('map-notice', result); return () => statusStore.warn('map-notice', null); }, [result]);
+  // Map's everyday status (Ready, the mode it is in) reads in the status line where there is no help to show.
+  const note = cornersHint ?? penHint ?? (map.loaded ? 'Ready' : 'Loading…');
+  useEffect(() => { statusStore.setNote(note); return () => statusStore.setNote(null); }, [note]);
   // Safety stays on screen whatever else the status line is saying.
   const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
   // A Live playing Meridian runs its own flash limiter; its state and any error show here too.
@@ -734,33 +787,51 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
   const { warning: guardWarning, limiting: guardLimiting } = mapGuardStatus(guardPolicy, liveMeridian,
     { limiting: map.outputOpen ? !!wall?.flashGuard?.limiting : localLimiting, failed: !!(map.outputOpen ? wall?.flashGuard?.failed : localFailed) },
     map.outputOpen ? wall?.live?.limiter ?? null : localLiveLimiter);
+  // The status line's flash guard: off whenever the footer warns about it.
+  useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
   const qualityReduced = map.outputOpen ? !!wall?.meridianQuality?.reduced : localReduced;
   const soloOn = map.solo.shapes.length + map.solo.groups.length > 0;
-  // The browser follows the single selected shape; it closes when there is none, or a Blocker or locked shape is picked.
-  // Several shapes playing one instrument count as that one instrument: the browser changes it through the first of them.
-  const sharedSelection = map.selectedIds.length > 1 && (() => { const first = map.show.shapes.find(s => s.id === map.selectedId); return !!first?.sourceId && map.selectedIds.every(id => map.show.shapes.find(s => s.id === id)?.sourceId === first.sourceId); })();
-  const lookShape = map.selectedIds.length === 1 || sharedSelection ? map.show.shapes.find(s => s.id === map.selectedId && !s.blocker && !isShapeLocked(map.show, s)) ?? null : null;
-  /** What the shape plays, as the browser names it: a preset's id when its instrument is still that one-layer preset. */
-  const currentLook = (shape: typeof lookShape & {}) => {
-    if (!shape.sourceId) return shape.fill;
-    if (shape.sourceId === LIVE_SOURCE_ID) return 'live';
-    if (isVideoId(shape.sourceId)) return 'video';
-    if (map.show.sources.find(s => s.id === shape.sourceId)?.project.layers[0]?.kind === 'image') return 'image';
-    const project = map.show.sources.find(s => s.id === shape.sourceId)?.project;
-    const preset = project && project.layers.length === 1 ? PRESETS.find(p => p.name === project.name) : undefined;
-    return preset ? `preset:${preset.id}` : '';
+  // Looks on the Details card makes the selection what a click in the library fills, until the selection changes.
+  const selectionKey = map.selectedIds.join(' ');
+  const [looksFor, setLooksFor] = useState<string | null>(null);
+  useEffect(() => setLooksFor(k => k === selectionKey ? k : null), [selectionKey]);
+  const targetShape = looksFor === selectionKey && map.selectedId ? map.show.shapes.find(s => s.id === map.selectedId) ?? null : null;
+  const targetName = targetShape ? (map.selectedIds.length > 1 ? `${map.selectedIds.length} shapes` : targetShape.name) : null;
+  useEffect(() => { setLibraryTarget(targetShape && targetName !== null ? { kind: 'shape', id: targetShape.id, name: targetName } : null); }, [targetShape?.id, targetName]);
+  useEffect(() => () => setLibraryTarget(null), []);
+  const openLooks = () => { if (!map.selectedId) return; setLooksFor(selectionKey); onShowLibrary?.(); };
+  /**
+   * A tile clicked in the library for the chosen shape, refused as a drop is. Several selected: exactly a drop on the
+   * selection, each shape on its own. One selected: with "Change all" on, every shape sharing its instrument changes too.
+   */
+  const pickLook = (value: string) => {
+    const target = libraryTarget(), shape = target?.kind === 'shape' ? map.show.shapes.find(s => s.id === target.id) : undefined;
+    if (!shape) return;
+    if (performService().running) { sayDrop(dropRefusal('show-running')); return; }
+    if (shape.blocker) { sayDrop('A blocker plays nothing.'); return; }
+    if (isShapeLocked(map.show, shape)) { sayDrop('That shape is locked.'); return; }
+    const several = map.selectedIds.length > 1, linked = !several && linkedChanges;
+    const ids = several ? shapesTakingDrop(map.show, shape.id, map.selectedIds) : [shape.id];
+    sayDrop(null);
+    if (value === 'video') { act.playVideo(ids, linked); return; }
+    if (act.placeLook(ids, value, linked)) return;
+    const refused = map.currentRefusal();
+    if (refused) sayDrop(refused === 'locked' ? 'That shape is locked.' : dropRefusal(refused));
   };
+  const picked = useRef(pickLook);
+  picked.current = pickLook;
+  useEffect(() => { onLibraryPick(value => picked.current(value)); return () => onLibraryPick(null); }, []);
 
   return <section className="live-shell map-shell" role="region" aria-label="Map">
-    <header className="app-header">{header}
+    <div className="ws-toolbar">
       <div className="live-actions map-actions">
         <button className="text-button compact" disabled={!map.desktop || !map.loaded} title="Open a show file; it replaces the shapes here" onClick={() => void map.openShow()}><Icon name="folder" size={16} /><span>Open</span></button>
-        <button className="text-button compact" disabled={!map.desktop || !map.loaded} title="Save the show to a file you name" onClick={() => void map.saveShowAs()}><Icon name="save" size={16} /><span>Save As</span></button>
+        <button className="text-button compact" disabled={!map.desktop || !map.loaded} title="Save the show to a file you name" onClick={() => void map.saveShowAs()}><Icon name="save" size={16} /><span>Save as</span></button>
         <span className="divider" />
         <label className="live-inline">Projector<select aria-label="Projector" value={map.display ?? ''} disabled={map.outputOpen || !map.displays.length} onChange={e => map.setDisplay(Number(e.target.value))}>
           {map.displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
         {map.outputOpen ? <button className="primary-button" onClick={map.closeOutput}>Close output</button>
-          : <button className="primary-button" disabled={!map.desktop || map.display === null} title="Show the stage on the chosen projector, full screen · On this screen it opens as a window you can move · Esc closes it" onClick={() => void map.openOutput()}>Open output</button>}
+          : <button className="primary-button" disabled={!map.desktop || map.display === null} title="Show the stage on the chosen projector, full screen · On this screen it opens as a window you can move · Close output takes it down" onClick={() => void map.openOutput()}>Open output</button>}
         <span className="divider" />
         <button className={`text-button live-toggle ${map.blackout ? 'on' : ''}`} aria-pressed={map.blackout} title="Black out the projector" onClick={() => map.setBlackout(!map.blackout)}><Icon name="eyeOff" size={16} /><span>Blackout</span></button>
         <button className={`text-button live-toggle ${map.freeze ? 'on' : ''}`} aria-pressed={map.freeze} title="Hold the picture: the instruments stop where they are" onClick={() => map.setFreeze(!map.freeze)}><Icon name="pause" size={16} /><span>Freeze</span></button>
@@ -772,20 +843,25 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
         <span className="divider" />
         <button className="icon-button" aria-label="Undo" disabled={!map.canUndo} title="Undo · ⌘Z" onClick={map.undo}><Icon name="undo" /></button>
         <button className="icon-button" aria-label="Redo" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}><Icon name="redo" /></button>
-      </div></header>
+      </div></div>
     <div className="map-body">
       <aside className="live-column map-shapes" aria-label="Shapes">
-        <div className="map-list-head"><h2>Shapes <span className="muted-text">{map.show.shapes.length || ''}</span></h2>
+        <div className="map-list-head"><h2>Shapes <span className="map-count">{map.show.shapes.length || ''}</span></h2>
           <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button></div>
-        {map.show.shapes.length === 0 && <p className="muted-text">No shapes yet. Add a photo of the room to trace over (Room photo, or drop one on the stage), then pick a drawing tool above the stage.</p>}
-        <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} />
+        {map.show.shapes.length === 0 && <p className="muted-text map-empty">No shapes yet. Draw one with a tool above the stage.</p>}
+        <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} onDropLook={dropLookOn} />
       </aside>
       <div className="map-centre">
         <div className="map-tools" role="toolbar" aria-label="Tools">
-          {TOOLS.map(t => <button key={t.tool} className="text-button map-tool" aria-label={t.label} aria-pressed={map.tool === t.tool} title={`${t.title} · ${t.key}`} onClick={() => chooseTool(t.tool)}><MapIcon name={t.tool} size={15} /><span aria-hidden="true">{t.label}</span><kbd aria-hidden="true">{t.key}</kbd></button>)}
+          {(() => {
+            // The tip for the chosen tool shows in the status line on hover, not as a line of text in the bar.
+            const hint = map.tool === 'select' ? 'Alt-drag copies · double-click a side to add a point' : map.tool === 'pen' ? 'Alt on the first click inside the selected shape cuts a hole' : 'Alt-drag inside the selected shape cuts a hole';
+            return <div className="map-seg" role="group" aria-label="Drawing tools">
+              {TOOLS.map(t => <button key={t.tool} className="text-button map-tool" aria-label={t.label} aria-pressed={map.tool === t.tool} title={`${t.title} · ${t.key}`} data-help={`${t.title} · ${t.key}${map.tool === t.tool ? ` · ${hint}` : ''}`} onClick={() => chooseTool(t.tool)}><MapIcon name={t.tool} size={15} /><span aria-hidden="true">{t.label}</span><kbd aria-hidden="true">{t.key}</kbd></button>)}
+            </div>;
+          })()}
+          <span className="map-sep" aria-hidden="true" />
           <button className="text-button map-photo-button" disabled={!map.loaded} title="A photograph of the room or object you are mapping, to trace over. Only on this screen: it never reaches the projector. You can also drop a picture on the stage." onClick={() => photoInput.current?.click()}>{map.show.photo ? 'Room photo ✓' : 'Room photo…'}</button>
-          {(() => { const hint = map.tool === 'select' ? 'Alt-drag copies · double-click a side to add a point' : map.tool === 'pen' ? 'Alt on the first click inside the selected shape cuts a hole' : 'Alt-drag inside the selected shape cuts a hole'; return <span className="muted-text map-tool-hint" title={hint}>{hint}</span>; })()}
-          <span className="map-bar-gap" />
           <label className="map-check" title="Points join other shapes' points and sides, and the stage's edges and centre. Corners on the same spot move together. Hold Ctrl to switch it off for a moment.">
             <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap</label>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png" hidden aria-label="Photo file" onChange={e => { void choosePhoto(e.target.files?.[0]); e.target.value = ''; }} />
@@ -796,20 +872,20 @@ export default function MapPanel({ header, onError, onEditInStudio }: { header: 
             <button className="text-button" onClick={() => map.dispatch({ type: 'setPhoto', photo: null })}>Remove photo</button>
           </>}
         </div>
-        <main className="map-stage" tabIndex={0} aria-label="Stage area" style={{ cursor: map.tool === 'select' && !cornersMode ? 'default' : 'crosshair', touchAction: 'none' }}
+        <MapStageFocus />
+        <main className={`map-stage ${lookDrag ? `drop-ok ${dropShape ? 'drop-over' : ''}` : ''}`} tabIndex={0} aria-label="Stage area" style={{ cursor: map.tool === 'select' && !cornersMode ? 'default' : 'crosshair', touchAction: 'none' }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => setHover(null)}
-          onDragOver={e => { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) e.preventDefault(); }}
-          onDrop={e => { e.preventDefault(); const file = [...e.dataTransfer.files].find(f => /^image\/(jpeg|png)$/.test(f.type)); if (file) void choosePhoto(file); else setInspectorNote('Drop a JPEG or PNG photo of the room.'); }}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
+          onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
           onDoubleClick={onDoubleClick} onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
           <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>
-        <MapSoundStrip map={map} />
       </div>
       <aside className="live-column map-inspector" aria-label="Details">
-        <MapDetails map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={() => setLooksOpen(o => !o)} linked={linkedChanges} setLinked={setLinkedChanges} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />
+        <MapDetails map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={openLooks} linked={linkedChanges} setLinked={setLinkedChanges} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />
       </aside>
     </div>
-    <footer className="map-status" role="status"><span>{status}</span><FlashGuardButton on={map.flashGuard} onChange={map.setFlashGuard} />{guardWarning && <strong className="map-flash-guard is-off" role="alert">{guardWarning}</strong>}{guardLimiting && <strong className="map-flash-guard" role="alert">Meridian flash guard: limiting</strong>}{map.installationWaiting && <strong className="map-quality" role="status">{map.installationWaiting}</strong>}{qualityReduced && <strong className="map-quality" role="status" title="Meridian is drawing less bloom, tearing or small detail to keep the wall smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</strong>}{map.loaded && <span className={`map-saved ${map.saveError ? 'save-failed' : ''}`} title="The show is saved as you work. Use Save As to keep a copy in a file.">{map.saveError ? 'Not saved' : 'Autosaved'}</span>}</footer>
-    {looksOpen && lookShape && <MapLookBrowser current={currentLook(lookShape)} colour={lookShape.colour} onPick={value => act.play(lookShape.id, value, sharedSelection || linkedChanges)} onClose={() => setLooksOpen(false)} />}
+    <MapSoundStrip map={map}>
+          <footer className="map-status" role="status"><span className="map-status-alert" title={alert ?? undefined}>{alert}</span><FlashGuardButton on={map.flashGuard} onChange={map.setFlashGuard} />{guardWarning && <strong className="map-flash-guard is-off" role="alert">{guardWarning}</strong>}{guardLimiting && <strong className="map-flash-guard" role="alert">Meridian flash guard: limiting</strong>}{map.installationWaiting && <strong className="map-quality" role="status">{map.installationWaiting}</strong>}{qualityReduced && <strong className="map-quality" role="status" title="Meridian is drawing less bloom, tearing or small detail to keep the wall smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</strong>}</footer>
+    </MapSoundStrip>
     {menu && <MapMenu x={menu.x} y={menu.y} label={menu.shapeId ? 'Shape' : 'Stage'} entries={menuEntries(menu.shapeId)} onClose={() => setMenu(null)} />}
   </section>;
 }

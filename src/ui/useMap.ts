@@ -8,7 +8,7 @@ import { installationMessage, logFault, saveInstallation, useInstallation } from
 import { installationDisplay } from './installation-display';
 import { useLiveSettings } from './useLiveSettings';
 import type { LiveSettings } from '../live/settings';
-import { createShow, usesLive, validateShow, type ShowDocument } from '../map/show';
+import { createShow, isShapeShown, usesLive, validateShow, type ShowDocument } from '../map/show';
 import { reactivity, type ReactivityEngine } from '../react/engine';
 import { fire, type TriggerAction } from '../react/links';
 import type { Signals } from '../react/signals';
@@ -34,8 +34,11 @@ export interface Display { id: number; label: string; primary: boolean }
 
 const TOO_LARGE = 'This show is too large to send to the wall. The wall keeps its last show.';
 const TOO_LARGE_SOURCE = 'A composition is too large to send to the projector, so its shape keeps what the projector already had, or its colour.';
-export const SAVE_FAILED = 'Could not save — keep working, then use Save As';
+export const SAVE_FAILED = 'Could not save — keep working, then use Save as';
 const DAMAGED = 'That file could not be read. Nothing was changed.';
+const UNREADABLE_SAVED = 'The saved show could not be read, so Map starts with an empty show.';
+const UNREADABLE_KEPT = `${UNREADABLE_SAVED} The old file is kept as map-autosave.formshow.damaged.`;
+const UNREADABLE_LOST = `${UNREADABLE_SAVED} The old file could not be kept.`;
 const SCENES_PAUSED = 'Map scenes are paused while a Perform show is running. They work again after End show.';
 const UNDO_PLAYING = 'That undo would remove a clip the show is playing. End the show first.';
 const UNDO_LAYOUT = 'That undo would change the zones or scenes the show is using. End the show first.';
@@ -108,37 +111,56 @@ interface Session {
   live: LiveSettings | null;
   /** A show ended with the wall open: it stays open, on Map's picture, until the operator closes it. */
   wallHeld: boolean;
-  /** The screen showing the session, told when the session's state is tidied without an edit. */
-  onStateTidied: ((state: MapState) => void) | null;
+  /** What the next Map screen says about the saved show as it loaded (shapes left out, or none of it readable); null once said. */
+  loadNotice: string | null;
 }
 /** Duplicate and edit during a show: the copy to make at Apply, so a Discard leaves the show exactly as it was. */
 export interface ClipCopy { fromSourceId: string; sourceId: string; clip: Clip; row: number; zone: number }
 type PendingCopy = ClipCopy & { sceneId: string; replaces: string | null };
 let session: Session | null = null;
+
+/**
+ * What the top bar shows of Map, followed for the window's life: the show's file, whether its autosave failed,
+ * and whether the wall is open with the frame rate it last reported. One object per change, for useSyncExternalStore.
+ */
+export interface MapStatus { file: string | null; saveFailed: boolean; wallOpen: boolean; fps: number | null; /** Map's Blackout, kept while the wall is closed: it opens dark. */ blackout: boolean }
+let mapStatusNow: MapStatus = { file: null, saveFailed: false, wallOpen: false, fps: null, blackout: false };
+const mapStatusListeners = new Set<() => void>();
+export const mapStatus = (): MapStatus => mapStatusNow;
+export function onMapStatus(listener: () => void): () => void { mapStatusListeners.add(listener); return () => { mapStatusListeners.delete(listener); }; }
+function setMapStatus(change: Partial<MapStatus>): void {
+  const next = { ...mapStatusNow, ...change };
+  if ((Object.keys(next) as (keyof MapStatus)[]).every(k => next[k] === mapStatusNow[k])) return;
+  mapStatusNow = next;
+  for (const listener of mapStatusListeners) listener();
+}
+/** The show's file name, asked of the app after an Open (the file dialog runs there). */
+const learnShowFile = () => void window.studio?.map?.showPath?.().then(file => setMapStatus({ file: file ? fileName(file) : null })).catch(() => {});
+
 function mapSession(): Session {
   if (session) return session;
   const bridge = window.studio?.map;
   const created: Session = {
     state: initialMapState(createShow()), loaded: false, saveFailed: false, onSaveResult: null,
     outputOpen: false, sentSources: new Map(), blackout: false, flashGuard: true, testGrid: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
-    solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, onStateTidied: null,
+    solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, loadNotice: null,
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;
       // A failed write is reported, never swallowed: the operator keeps working and can Save As.
-      try { await bridge.saveAutosave(JSON.stringify(savedShow(show))); created.saveFailed = false; created.onSaveResult?.(false); }
-      catch (error) { created.saveFailed = true; created.onSaveResult?.(true); throw error; }
+      try { await bridge.saveAutosave(JSON.stringify(savedShow(show))); created.saveFailed = false; setMapStatus({ saveFailed: false }); created.onSaveResult?.(false); }
+      catch (error) { created.saveFailed = true; setMapStatus({ saveFailed: true }); created.onSaveResult?.(true); throw error; }
     }, 500),
   };
   // Registered once for the window's life: closing must not lose an edit made in the last half second,
   // and a save that fails refuses the close, with a message, even when Map is not on screen.
   if (bridge) window.studio?.onBeforeClose(async () => {
     try { await created.saver.flush(); }
-    catch { created.saveFailed = true; created.onSaveResult?.(true); throw new Error('The Map show could not be saved. Open Map and use Save As to keep it.'); }
+    catch { created.saveFailed = true; setMapStatus({ saveFailed: true }); created.onSaveResult?.(true); throw new Error('The Map show could not be saved. Open Map and use Save as to keep it.'); }
   });
   // Followed for the window's life, so the session knows whether the wall is open even while Map is not shown.
   // A wall that opens or reloads during a show is told the show again from here, whichever section is on screen.
-  bridge?.onOutputChanged(open => { created.outputOpen = open; wallChanged(created, open); if (!open) created.wallHeld = false; if (open) { created.sentSources = new Map(); performService().wallReopened(); } });
-  bridge?.onState(state => { performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
+  bridge?.onOutputChanged(open => { created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open); if (!open) created.wallHeld = false; if (open) { created.sentSources = new Map(); performService().wallReopened(); } });
+  bridge?.onState(state => { if (created.outputOpen) setMapStatus({ fps: state.fps }); performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
   linkPerformToMap({
     send: message => bridge?.send(message),
     isOpen: () => created.outputOpen,
@@ -147,7 +169,80 @@ function mapSession(): Session {
     live: () => created.live,
   });
   session = created;
+  void loadSaved(created);
   return created;
+}
+
+/** The saved working show, once per window, as the app starts. A damaged file was already moved aside by the main process, so an empty show is fine. */
+async function loadSaved(s: Session): Promise<void> {
+  const saved = await window.studio?.map?.loadAutosave().catch(() => null) ?? null;
+  if (s.loaded) return;
+  let show: ShowDocument, notice: string | null = null;
+  try {
+    show = validateShow(saved).show;
+    const dropped = leftOut(saved, show);
+    if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
+  } catch {
+    // Never left waiting: a show that cannot be read at all starts the app on an empty one, and says so.
+    // The old file is kept first, while the session is still loading, so no autosave can replace it before the copy.
+    show = createShow();
+    const kept = await window.studio?.map?.keepDamaged().then(k => k, () => null);
+    notice = kept === null ? UNREADABLE_LOST : kept ? UNREADABLE_KEPT : UNREADABLE_SAVED;
+    if (s.loaded) return;
+  }
+  s.loaded = true;
+  s.loadNotice = notice;
+  setSessionState(s, mapReducer(s.state, { type: 'load', show }));
+}
+
+/** Told after every change to the show or its undo history: an edit, undo, redo, load or Studio edit, from any screen. */
+const showListeners = new Set<() => void>();
+/** Every write of the session's state comes here, so the Map and Perform screens and the rest of the app never disagree. */
+function setSessionState(s: Session, next: MapState): void {
+  const was = s.state;
+  s.state = next;
+  if (next.show === was.show && next.past === was.past && next.future === was.future) return;
+  for (const listener of [...showListeners]) listener();
+}
+/** One step of the show's history, from Map's screen or anywhere else: saved when the show changes. */
+function stepSession(s: Session, action: Parameters<typeof mapReducer>[1]): MapState {
+  const before = s.state, after = mapReducer(before, action);
+  setSessionState(s, after);
+  if (after.show !== before.show) s.saver.save(after.show);
+  return after;
+}
+/** The session's show; an empty show until the saved one has loaded. */
+export function currentShow(): ShowDocument { return mapSession().state.show; }
+export function showLoaded(): boolean { return mapSession().loaded; }
+export function onShowChange(listener: () => void): () => void { mapSession(); showListeners.add(listener); return () => { showListeners.delete(listener); }; }
+/** During a Perform show the library may still add, keep, rename and copy looks, and remove one nothing uses. */
+const RUNNING_LOOK_EDITS: ReadonlySet<EditAction['type']> = new Set(['addLook', 'keepLook', 'renameLook', 'duplicateLook', 'removeLook']);
+/** One edit from outside Map. Saved and sent to the wall exactly as Map's own dispatch does. Returns the refusal reason, or null. */
+export function editShow(action: EditAction): string | null {
+  const s = mapSession();
+  if (!canEdit(s.loaded)) return 'loading';
+  if (performService().running && !RUNNING_LOOK_EDITS.has(action.type)) return 'show-running';
+  const next = mapReducer(s.state, { type: 'edit', action });
+  if (next.refusal !== null) return next.refusal;
+  if (next.show === s.state.show) return null;
+  setSessionState(s, next);
+  s.saver.save(next.show);
+  // A Map or Perform screen on show sends the wall every change of its show itself.
+  if (s.mounted === 0) pushToWall(s, next.show);
+  return null;
+}
+
+/** The Map screens on show, told when Blackout is toggled from outside them (B, on any screen or on the wall). */
+const blackoutShown = new Set<(on: boolean) => void>();
+/** Blackout, toggled from the keyboard on any screen: the wall's own switch. False, and nothing changes, when the wall is not open. */
+export function toggleMapBlackout(): boolean {
+  const s = session;
+  if (!s?.outputOpen) return false;
+  s.blackout = !s.blackout;
+  setMapStatus({ blackout: s.blackout });
+  window.studio?.map.send({ type: 'blackout', on: s.blackout });
+  for (const show of blackoutShown) show(s.blackout);
+  return true;
 }
 
 /** Everything the wall needs to draw the show, in the order a newly opened wall takes it. Works with Map not on screen. */
@@ -193,8 +288,7 @@ function dropShowOnlyClips(s: Session): void {
   if (performService().running) return;
   const { state } = s, show = savedShow(state.show), past = state.past.map(savedShow), future = state.future.map(savedShow);
   if (show === state.show && past.every((p, i) => p === state.past[i]) && future.every((f, i) => f === state.future[i])) return;
-  s.state = { ...state, show, past, future };
-  s.onStateTidied?.(s.state);
+  setSessionState(s, { ...state, show, past, future });
 }
 /** Whether leaving a section must keep the wall open: a show is running, or one has just ended on it. */
 export function wallStaysOpen(): boolean { return performService().running || mapSession().wallHeld; }
@@ -233,6 +327,26 @@ export function beginStudioEdit(sourceId: string, shapeId: string, clipName?: st
 export function beginClipEdit(sourceId: string, draft: boolean): { project: Project; shapeName: string } | null {
   const clip = mapSession().state.show.performance.clips.find(c => c.sourceId === sourceId);
   return clip ? beginStudioEdit(sourceId, '', clip.name, draft) : null;
+}
+
+/** Opens a look of the show in Studio from the library, with no shape: named by its composition. Null when it is not in the show. */
+export function beginLookEdit(sourceId: string, draft: boolean): { project: Project; shapeName: string } | null {
+  const source = mapSession().state.show.sources.find(s => s.id === sourceId);
+  return source ? beginStudioEdit(sourceId, '', source.project.name, draft) : null;
+}
+
+/**
+ * Whether the look is on the projector now: the wall is open and, during a show, a clip of it is playing there;
+ * otherwise a shape the wall shows plays it.
+ */
+export function lookOnWall(sourceId: string): boolean {
+  const s = mapSession(), service = performService(), show = s.state.show;
+  if (!s.outputOpen) return false;
+  if (service.running) {
+    const { playing, launched } = service.view().launcher;
+    return playing.some((id, zone) => launched[zone] && show.performance.clips.find(c => c.id === id)?.sourceId === sourceId);
+  }
+  return show.shapes.some(shape => shape.sourceId === sourceId && isShapeShown(show, shape));
 }
 
 /** Duplicate and edit during a show: a draft of a copy that does not exist until Apply. */
@@ -299,14 +413,13 @@ function draftFailedOnWall(s: Session, failed: { id: string; revision: number })
     ? { ...show, sources: show.sources.map(x => x.id === failed.id ? { ...x, project: applied.before.project, revision: applied.before.revision } : x) } : show;
   const { state } = s;
   const show = state.show === applied.show ? applied.pushed : back(state.show);
-  s.state = { ...state, show, past: state.past.filter(p => p !== applied.pushed).map(back), future: state.future.map(back) };
+  setSessionState(s, { ...state, show, past: state.past.filter(p => p !== applied.pushed).map(back), future: state.future.map(back) });
   s.saver.save(show);
   const source = show.sources.find(x => x.id === failed.id);
   if (source && s.outputOpen) {
     window.studio?.map.send({ type: 'source', id: source.id, revision: source.revision, project: source.project });
     s.sentSources = new Map(s.sentSources).set(source.id, source.revision);
   }
-  s.onStateTidied?.(s.state);
   s.failedDrafts.push({ sourceId: failed.id, project: applied.project, name: applied.name });
   s.onDraftFailed?.();
 }
@@ -333,9 +446,8 @@ function applyCopyDraft(s: Session, edit: NonNullable<Session['studioEdit']>, co
   const performance = placeClip(show.performance, row, copy.zone, copy.clip, clipsInUse(performService().view().launcher));
   const next = mapReducer(s.state, { type: 'edit', action: { type: 'addClipSource', sourceId: copy.sourceId, project: edit.latest ?? structuredClone(from.project), speed: from.speed, tempoSync: from.tempoSync, performance } });
   if (next.show === show) return next.refusal === 'too-many-sources' ? 'the set is full' : STUDIO_REFUSALS[next.refusal ?? ''] ?? next.refusal ?? 'the change could not be made';
-  s.state = next;
+  setSessionState(s, next);
   s.saver.save(next.show);
-  s.onStateTidied?.(next);
   if (!pushToWall(s, next.show).sources) s.onStudioWarning?.('the copy is too large to send to the projector, so it cannot be launched yet');
   s.studioEdit = null;
   return null;
@@ -362,9 +474,8 @@ export function applyClipDraft(): string | null {
   const message: MapMessage = { type: 'source', id: source.id, revision: source.revision, project: source.project, crossfade: true };
   // Checked before anything changes, so the show and the wall never disagree.
   if (s.outputOpen && !acceptMapMessage(message as unknown)) return 'the composition is too large to send to the projector';
-  s.state = next;
+  setSessionState(s, next);
   s.saver.save(next.show);
-  s.onStateTidied?.(next);
   if (s.outputOpen) {
     s.applied.set(source.id, { revision: source.revision, before: { project: was.project, revision: was.revision }, pushed: before.show, show: next.show, project: source.project, name: edit.name });
     window.studio?.map.send(message);
@@ -381,10 +492,14 @@ export function discardClipDraft(): void {
 
 /** For tests: puts a show into the session, as if it had been loaded. */
 export const mapSessionForTest = {
-  load(state: MapState): void { const s = mapSession(); s.state = state; s.loaded = true; s.studioEdit = null; s.applied.clear(); s.failedDrafts = []; },
+  load(state: MapState): void { const s = mapSession(); s.loaded = true; s.studioEdit = null; s.applied.clear(); s.failedDrafts = []; setSessionState(s, state); },
   state: (): MapState => mapSession().state,
   /** The show changes under an open edit. */
-  replace(state: MapState): void { mapSession().state = state; },
+  replace(state: MapState): void { setSessionState(mapSession(), state); },
+  /** An undo, redo or edit taken as Map's screen takes it. */
+  step(action: Parameters<typeof mapReducer>[1]): MapState { return stepSession(mapSession(), action); },
+  flush: (): Promise<void> => mapSession().saver.flush(),
+  loadNotice: (): string | null => mapSession().loadNotice,
   markAllSent(): void { const s = mapSession(); s.sentSources = new Map(s.state.show.sources.map(x => [x.id, x.revision])); },
 };
 
@@ -402,7 +517,7 @@ export function studioEdit(project: Project): string | null {
   if (!edit) return null;
   if (edit.draft) { edit.latest = project; return null; }
   const before = s.state;
-  s.state = applyStudioEdit(before, edit.sourceId, project, edit.first);
+  setSessionState(s, applyStudioEdit(before, edit.sourceId, project, edit.first));
   if (s.state.show === before.show) return STUDIO_REFUSALS[s.state.refusal ?? ''] ?? s.state.refusal;
   edit.first = false;
   s.saver.save(s.state.show);
@@ -449,6 +564,7 @@ export function useMap(onError: (message: string) => void) {
   /** Goes up every time an output says it is ready, even one that reloaded while already open: it is sent everything. */
   const [outputEpoch, setOutputEpoch] = useState(0);
   const [blackout, setBlackoutState] = useState(kept.blackout);
+  useEffect(() => { blackoutShown.add(setBlackoutState); setBlackoutState(kept.blackout); return () => { blackoutShown.delete(setBlackoutState); }; }, []);
   const [flashGuard, setFlashGuardState] = useState(kept.flashGuard);
   const [testGrid, setTestGridState] = useState(kept.testGrid);
   const [freeze, setFreezeState] = useState(kept.freeze);
@@ -468,21 +584,15 @@ export function useMap(onError: (message: string) => void) {
   latest.current = { shown, blackout, flashGuard, testGrid, freeze };
   const saver = kept.saver;
 
-  // The saved working show, once per window. A damaged file was already moved aside by the main process, so an empty show is fine.
+  // The session holds the show (loaded as the app starts); this screen follows it, whoever changed it.
   useEffect(() => {
-    if (kept.loaded) return;
-    let cancelled = false;
-    void (async () => {
-      const saved = await bridge?.loadAutosave().catch(() => null) ?? null;
-      if (cancelled || kept.loaded) return;
-      const next = validateShow(saved).show;
-      kept.state = stateRef.current = mapReducer(stateRef.current, { type: 'load', show: next });
-      kept.loaded = true;
-      setState(stateRef.current); setLoaded(true);
-      const dropped = leftOut(saved, next);
-      if (dropped > 0) setNotice(`${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`);
-    })();
-    return () => { cancelled = true; };
+    const follow = () => {
+      if (stateRef.current !== kept.state) { stateRef.current = kept.state; setState(kept.state); }
+      setLoaded(kept.loaded);
+      if (kept.loadNotice !== null) { setNotice(kept.loadNotice); kept.loadNotice = null; }
+    };
+    follow();
+    return onShowChange(follow);
   }, []);
 
   const refreshDisplays = useCallback(async () => {
@@ -502,13 +612,12 @@ export function useMap(onError: (message: string) => void) {
     });
     const offState = bridge.onState(setWallState);
     kept.onSaveResult = failed => setSaveError(failed ? SAVE_FAILED : null);
-    kept.onStateTidied = next => { stateRef.current = next; setState(next); };
     kept.mounted++;
     // Leaving Map writes what is waiting. A failure stays recorded in the session and still refuses the close.
     // The wall closes too, unless a shape is being edited in Studio: then it stays open and follows the edits.
     // Decided a moment later: React's development double mount remounts at once, and must not close the wall.
     return () => {
-      offOutput(); offDisplays(); offPreview(); offState(); kept.onSaveResult = null; kept.onStateTidied = null; saver.flush().catch(() => {});
+      offOutput(); offDisplays(); offPreview(); offState(); kept.onSaveResult = null; saver.flush().catch(() => {});
       kept.mounted--;
       setTimeout(() => { if (kept.mounted === 0 && !kept.studioEdit && !wallStaysOpen()) void bridge.closeOutput().catch(() => {}); }, 0);
     };
@@ -646,11 +755,11 @@ export function useMap(onError: (message: string) => void) {
   const loadedRef = useRef(false);
   loadedRef.current = loaded;
   const step = useCallback((action: Parameters<typeof mapReducer>[1]) => {
-    const before = stateRef.current;
-    const after = mapReducer(before, action);
-    kept.state = stateRef.current = after;
+    const before = kept.state, after = stepSession(kept, action);
+    // Taken here too: a refusal changes only the note, which tells no listener.
+    stateRef.current = after;
     setState(after);
-    if (after.show !== before.show) { saver.save(after.show); setNotice(null); }
+    if (after.show !== before.show) setNotice(null);
     return after;
   }, []);
   const dispatch = useCallback((action: EditAction, merge?: string) => {
@@ -674,7 +783,7 @@ export function useMap(onError: (message: string) => void) {
   const [performing, setPerforming] = useState(() => performService().running);
   useEffect(() => { setPerforming(performService().running); return performService().subscribe(v => setPerforming(v.running)); }, []);
 
-  const setBlackout = (on: boolean) => { kept.blackout = on; setBlackoutState(on); if (outputOpen) bridge?.send({ type: 'blackout', on }); };
+  const setBlackout = (on: boolean) => { kept.blackout = on; setMapStatus({ blackout: on }); setBlackoutState(on); if (outputOpen) bridge?.send({ type: 'blackout', on }); };
   const setFlashGuard = (on: boolean) => { kept.flashGuard = on; setFlashGuardState(on); if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const setTestGrid = (on: boolean) => { kept.testGrid = on; setTestGridState(on); if (outputOpen) bridge?.send({ type: 'testGrid', on }); };
   /** Freeze holds the wall's picture: the instruments stop where they are. */
@@ -822,7 +931,7 @@ export function useMap(onError: (message: string) => void) {
     if (performService().running) { setLastRefusal(OPEN_PAUSED); return; }
     // Open replaces everything here, so it asks first when there is something to lose.
     const count = stateRef.current.show.shapes.length;
-    if (count > 0 && !window.confirm(`Open a show file? It replaces the ${count} shape${count === 1 ? '' : 's'} here. Use Save As first to keep ${count === 1 ? 'it' : 'them'}.`)) return;
+    if (count > 0 && !window.confirm(`Open a show file? It replaces the ${count} shape${count === 1 ? '' : 's'} here. Use Save as first to keep ${count === 1 ? 'it' : 'them'}.`)) return;
     let opened: unknown;
     try { opened = await bridge.openShow(); } catch { opened = { damaged: true }; }
     if (opened === null || opened === undefined) return;
@@ -834,6 +943,7 @@ export function useMap(onError: (message: string) => void) {
     if (listening.current.outputOpen) bridge.send({ type: 'performanceReset' });
     step({ type: 'load', show: next });
     const dropped = leftOut(opened, next);
+    learnShowFile();
     setNotice(dropped > 0 ? `Show opened. ${dropped} shape${dropped === 1 ? '' : 's'} could not be read and ${dropped === 1 ? 'was' : 'were'} left out.` : 'Show opened');
   };
   // Save As always asks for a file name, and says which file it wrote.
@@ -841,7 +951,7 @@ export function useMap(onError: (message: string) => void) {
     if (!bridge || !canEdit(loadedRef.current)) return;
     try {
       const file = await bridge.saveShow(JSON.stringify(savedShow(stateRef.current.show)), true);
-      if (file) setNotice(`Saved as ${fileName(file)}`);
+      if (file) { setMapStatus({ file: fileName(file) }); setNotice(`Saved as ${fileName(file)}`); }
     } catch { setNotice('Could not save the show file. Nothing was changed on disk.'); }
   };
 

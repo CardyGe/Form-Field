@@ -19,7 +19,7 @@ export {TestSource, TestMaskProvider} from './src/live/test-source';
 export {defaultLiveSettings} from './src/live/settings';`, resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(scratch, 'proof.js'), logLevel: 'silent' });
 await fs.writeFile(path.join(scratch, 'index.html'), '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="a"></canvas>');
 await fs.writeFile(path.join(scratch, 'main.cjs'), `const {app,BrowserWindow}=require('electron');
-app.setPath('userData',${JSON.stringify(path.join(scratch, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(scratch, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:1920,height:1080,webPreferences:{backgroundThrottling:false}});w.loadFile(${JSON.stringify(path.join(scratch, 'index.html'))});});`);
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ args: [path.join(scratch, 'main.cjs')], env });

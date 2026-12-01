@@ -6,13 +6,15 @@ import { supportsPrint } from '../rendering/print-screen';
 import { PALETTE_LIBRARY } from '../core/palettes';
 import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEIDOSCOPE_SOURCES, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeDrawsMotif, kaleidoscopeHidden, kaleidoscopeRouteHidden } from './kaleidoscope-controls';
 import { INSTRUMENTS, isInstrument, PROJECTION_LOOK_IDS } from '../core/instruments';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent as ReactDragEvent, type RefObject, type ReactNode } from 'react';
 import type { ExportFormat, Supersample, ExportJob, ExportProgress, Layer, LayerKind, Modulation, ParameterDefinition, Project, StudioStatus } from '../shared/types';
-import { KALEIDOSCOPE_INPUT, applyPreset, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, SURFACE_VARIANTS } from '../core/project';
+import { KALEIDOSCOPE_INPUT, MACRO_PINS_MAX, macroDefinitions, applyPreset, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, hashSeed, SURFACE_VARIANTS } from '../core/project';
 import { frameCount, phaseAtFrame, sampleModulation } from '../core/timeline';
 import { isEvolving } from '../core/playback';
 import { SurfaceEditor } from './SurfaceEditor';
-import { LayerShapeControls, Parameter, ChoiceParameter, Icon, patterns, mirrorModes, sculptureForms } from './LayerControls';
+import { LayerShapeControls, Parameter, ChoiceParameter, Icon, MacroPins, patterns, mirrorModes, sculptureForms } from './LayerControls';
+import { MacroBar } from './MacroBar';
+import { pinMacro, pinsOf, unpinMacro } from '../core/macros';
 import { FinishSections } from './FinishControls';
 import { visibleBelow } from '../rendering/warp';
 import { GRAPHIC_FAMILIES, GRAPHIC_VARIANTS } from '../core/graphics';
@@ -37,16 +39,34 @@ import { reconcileTile, tileBlockers } from '../core/tile-edges';
 import { useWorkspace } from './useWorkspace';
 import LivePanel from './LivePanel';
 import { KIND_LABELS } from '../core/library';
-import { applyClipDraft, beginClipCopyDraft, beginClipEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
+import { currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
 import { performService } from '../perform/service';
-import { projectForStudioSave, stashStudio, type ShapeEdit } from './studio-edit';
+import { LookPreviews, useBrowserPreviews } from './lookPreviews';
+import { addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
+import { carriesLook, LOOK_DRAG, parseLook, useLookDrag } from '../looks/drag';
+import { presetComposition } from '../map/editor';
+import { newSourceId, randomSeed } from './mapActions';
 import MapPanel from './MapPanel';
 import PerformPanel from './PerformPanel';
-import { MeridianControls, useMeridianPerformance } from './MeridianControls';
+import { MeridianControls, useMeridianPerformance, type MeridianPerformance } from './MeridianControls';
 import { listensToMusic, motionParameters } from '../meridian/panel';
 import { motionIgnored } from '../meridian/parameters';
 import { sameCanvasValues } from '../core/canvas-interaction';
 import { loadInstallation } from './installation';
+import { CommandProvider, useCommands, useContextKeys, useRegistry } from '../commands/CommandProvider';
+import { studioCommands, type StudioApi } from '../commands/studio-commands';
+import { meridianCommands, type MeridianKeyApi } from '../commands/meridian-commands';
+import { outputCommands, type OutputKeyApi } from '../commands/output-commands';
+import { workspaceCommands, type WorkspaceApi } from '../commands/view-commands';
+import { CommandViews } from './shell/CommandViews';
+import { TopBar } from './shell/TopBar';
+import { StatusLine, useFlashGuardStatus } from './shell/StatusLine';
+import { Library } from './shell/Library';
+import { setOpenLook } from '../looks/open-look';
+import { statusStore } from './shell/status-store';
+import type { Workspace } from '../commands/registry';
+import { liveOutputControl } from './useLive';
+import { showEntries } from '../looks/looks';
 
 const TAU = Math.PI * 2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -55,6 +75,58 @@ const resolutions = ['3840x2160', '4096x2160', '3840x2400', '2160x3840', '2160x2
 const rates = ['24/1', '25/1', '30/1', '50/1', '60/1', '30000/1001', '60000/1001'];
 const actualDuration = (p: Project) => frameCount(p) * p.fps.den / p.fps.num;
 const kindLabels = KIND_LABELS;
+
+/** The Layer presets browser's one preview renderer, held while it is shown and not while a show runs. */
+function PreviewHost({ children }: { children(previews: LookPreviews | null): ReactNode }) { return <>{children(useBrowserPreviews())}</>; }
+
+/** The selected layer with one finish on it, alone on a fresh composition, for a card's picture. */
+function finishProject(layer: Layer, finishId: string): Project | null {
+  try { const p = createProject(); p.layers = [{ ...applyFinish(layer, finishId), visible: true, opacity: 1, blend: 'normal' }]; return validateProject(p); } catch { return null; }
+}
+const finishKey = (layer: Layer, finishId: string) => `finish:${finishId}:${layer.id}:${hashSeed(JSON.stringify([layer.params, layer.palette, layer.image?.name]))}`;
+
+/**
+ * A card of the Layer presets browser: a 16:9 picture made when it scrolls into view (a bundled one where there is one),
+ * a moving preview after resting on it, then the name and caption as children.
+ */
+function LookCard({ previews, stillKey, delay = 0, fixed, applied, help, className = '', disabled, make, play, onClick, children }: {
+  previews: LookPreviews | null; stillKey: string; delay?: number; fixed?: string; applied?: boolean; help?: string; className?: string; disabled?: boolean;
+  make(previews: LookPreviews): Promise<string | null>; play(previews: LookPreviews, target: HTMLCanvasElement): void; onClick(): void; children: ReactNode;
+}) {
+  const [url, setUrl] = useState<string | null>(() => LookPreviews.held(stillKey) ?? null);
+  const [playing, setPlaying] = useState(false);
+  const card = useRef<HTMLButtonElement>(null), canvas = useRef<HTMLCanvasElement>(null), rest = useRef(0), latest = useRef({ make, play });
+  latest.current = { make, play };
+  useEffect(() => {
+    if (!previews || fixed || disabled || !card.current) return;
+    let cancelled = false, wait = 0;
+    const seen = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      seen.disconnect();
+      // A changed key (a finish on an edited layer) settles first, so dragging a slider does not render every card.
+      wait = window.setTimeout(() => { void latest.current.make(previews).then(made => { if (!cancelled && made) setUrl(made); }); }, LookPreviews.held(stillKey) ? 0 : delay);
+    });
+    seen.observe(card.current);
+    return () => { cancelled = true; window.clearTimeout(wait); seen.disconnect(); };
+  }, [previews, stillKey, fixed, disabled, delay]);
+  const running = playing && !!previews;
+  useEffect(() => {
+    if (!running || !previews || !canvas.current) return;
+    latest.current.play(previews, canvas.current);
+    return () => previews.stop();
+  }, [running, previews]);
+  useEffect(() => () => window.clearTimeout(rest.current), []);
+  const restart = () => { window.clearTimeout(rest.current); if (!playing && previews && !disabled) rest.current = window.setTimeout(() => setPlaying(true), 250); };
+  const leave = () => { window.clearTimeout(rest.current); setPlaying(false); };
+  return <button ref={card} type="button" className={`preset-card ${className}`.trim()} disabled={disabled} data-applied={applied || undefined} data-help={help} aria-current={applied || undefined}
+    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onClick={onClick}>
+    <span className="lib-art">
+      {fixed ? <img className="signature-thumbnail" src={fixed} alt="" loading="lazy" /> : url && <img src={url} alt="" draggable={false} />}
+      {running && <canvas ref={canvas} className="playing" width={192} height={108} aria-hidden="true" />}
+    </span>
+    {children}
+  </button>;
+}
 
 function lookCaption(preset: typeof PRESETS[number]): string {
   const style = Math.round(preset.params.style ?? 0), variant = Math.round(preset.params.variant ?? 0);
@@ -71,6 +143,63 @@ function lookCaption(preset: typeof PRESETS[number]): string {
     ? preset.description : `${FRACTAL_FAMILIES[style]} · ${FRACTAL_VARIANTS[style][variant]}`;
   if (preset.kind === 'kaleidoscope') return `${KALEIDOSCOPE_MOTIFS[Math.round(preset.params.motif ?? 0)]} · ${preset.params.spiral ? 'Spiral' : KALEIDOSCOPE_SYMMETRIES[Math.round(preset.params.group ?? 0)]}`;
   return `${sculptureForms[Math.round(preset.params.form ?? 0)]} · Sculpture`;
+}
+
+/** Studio's keys, registered inside the command provider App renders. `api` is one object App keeps current. */
+function StudioKeys({ api, keys }: { api: StudioApi; keys: Record<string, boolean> }) {
+  useContextKeys(keys);
+  useCommands(studioCommands(api), [api]);
+  return null;
+}
+
+/** ⌘1–⌘4: the top bar's workspace tabs, from the keyboard and the menu. */
+function WorkspaceKeys({ api }: { api: WorkspaceApi }) {
+  useCommands(workspaceCommands(api), [api]);
+  return null;
+}
+
+/**
+ * The bar over Create while a look of the show, opened from the library, is edited in place: its name and how often the
+ * show uses it, "On projector" while the open wall shows it, and Done, back to Create's own composition.
+ */
+function LookEditBar({ sourceId, onDone }: { sourceId: string; onDone: () => void }) {
+  const show = useSyncExternalStore(onShowChange, currentShow);
+  const wallOpen = useSyncExternalStore(onMapStatus, mapStatus).wallOpen;
+  // Read again when the show's playing clips change; React skips the render when the answer is the same.
+  const [onWall, setOnWall] = useState(() => lookOnWall(sourceId));
+  useEffect(() => { const seen = () => setOnWall(lookOnWall(sourceId)); seen(); return performService().subscribe(seen); }, [sourceId, show, wallOpen]);
+  const bar = lookEditBar(show, sourceId);
+  if (!bar) return null;
+  return <div className="look-edit-bar" role="status">
+    <span className="look-edit-name"><strong>{bar.name}</strong> · {bar.note}</span>
+    {wallOpen && onWall && <span className="look-edit-live">On projector</span>}
+    <button type="button" className="look-edit-done" title="Close this look and go back to your own composition" onClick={onDone}>Done</button>
+  </div>;
+}
+
+/** Meridian's move keys, while a Meridian layer is selected in Studio. The performance lives in App, above the provider. */
+function MeridianKeys({ performance }: { performance: MeridianPerformance }) {
+  useContextKeys({ meridianSelected: performance.active });
+  const api = useRef({} as MeridianKeyApi).current;
+  Object.assign(api, { press: performance.press, release: performance.release } satisfies MeridianKeyApi);
+  useCommands(meridianCommands(api), [api]);
+  return null;
+}
+
+/** Blackout on B, and B pressed on a projector window, which that window relays here: both run `output.blackout`. */
+function OutputKeys({ api, workspace }: { api: OutputKeyApi; workspace: Workspace }) {
+  useCommands(outputCommands(api), [api]);
+  const registry = useRegistry(), workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+  useEffect(() => {
+    const fromProjector = (message: unknown) => {
+      if ((message as { type?: unknown } | null)?.type !== 'blackout-toggle') return;
+      registry.all().find(c => c.id === 'output.blackout')?.run({ workspace: workspaceRef.current, typing: false }, true);
+    };
+    const offs = [window.studio?.map?.onOutputMessage(fromProjector), window.studio?.live?.onOutputMessage(fromProjector)];
+    return () => { for (const off of offs) off?.(); };
+  }, [registry]);
+  return null;
 }
 
 function EditableName({ value, label, maxLength, onCommit }: { value: string; label: string; maxLength: number; onCommit: (s: string) => void }) {
@@ -165,7 +294,7 @@ export default function App() {
   const projectRef = useRef(project), history = useRef<Project[]>([]), future = useRef<Project[]>([]), gesture = useRef(false);
   const [tiledView, setTiledView] = useState(false), [historyRevision, setHistoryRevision] = useState(0), [selectedId, setSelectedId] = useState(project.layers[0]?.id ?? '');
   const [finishOpen, setFinishOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<'Shape' | 'Motion' | 'Finish'>('Shape'), [libraryTab, setLibraryTab] = useState<'Instruments' | 'Presets'>('Instruments');
+  const [tab, setTab] = useState<'Shape' | 'Motion' | 'Finish'>('Shape');
   const [presetFilter, setPresetFilter] = useState('selected');
   const [oilFine, setOilFine] = useState(false);
   const [variationStrength, setVariationStrength] = useState(.35);
@@ -192,6 +321,8 @@ export default function App() {
   const hasMeridian = project.layers.some(listensToMusic);
   const hasTileAudio = project.layers.some(usesTileLightAudio);
   const flashGuardOff = project.layers.some(l => l.visible && l.kind === 'meridian' && (l.params.safetyFlashGuard ?? 1) < .5);
+  // The status line's flash guard while Create shows; Camera, Map and Perform set their own.
+  useFlashGuardStatus(mode !== 'studio' ? undefined : project.layers.some(l => l.visible && l.kind === 'meridian') ? !flashGuardOff : null);
   useEffect(() => {
     if (!emberSound || mode !== 'studio' || !(hasEmber || hasMeridian || hasTileAudio)) return;
     let shown = 0;
@@ -203,7 +334,7 @@ export default function App() {
   /** A Map shape's composition being edited here. Studio's own project is set aside meanwhile, and saved, not this one. */
   const [shapeEdit, setShapeEdit] = useState<ShapeEdit | null>(null);
   const shapeEditRef = useRef<ShapeEdit | null>(null);
-  const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready');
+  const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready'), [savedAt, setSavedAt] = useState<Date | null>(null);
   const [ready, setReady] = useState(false), [status, setStatus] = useState<StudioStatus | null>(null), [locks, setLocks] = useState({ palette: true, structure: false, motion: true, material: false });
   const [modKey, setModKey] = useState('warp'), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
   const [format, setFormat] = useState<ExportFormat>('prores4444'), [outputDir, setOutputDir] = useState(''), [resolution, setResolution] = useState('3840x2160'), [exportRate, setExportRate] = useState('30/1'), [exportAlpha, setExportAlpha] = useState(true), [supersample, setSupersample] = useState<Supersample>(1);
@@ -265,7 +396,7 @@ export default function App() {
   const fileName = filePath.split('/').pop() ?? '';
   const save = async (saveAs = false) => { try {
     const snapshot = validateProject(projectRef.current);
-    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs); if (!result.canceled) { setFilePath(result.path ?? ''); notify(result.path ? `Saved to ${result.path.split('/').pop()}.` : 'Project saved.'); } }
+    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs); if (!result.canceled) { setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
     else { download(new TextEncoder().encode(JSON.stringify(projectRef.current, null, 2)), `${projectRef.current.name}.formfield`, 'application/json'); notify('Project downloaded.'); }
   } catch (e) { reportError(String(e)); } };
   // Recorded like any edit, so Undo brings the previous composition back.
@@ -308,7 +439,8 @@ export default function App() {
     if (!ready || shapeEditRef.current) return; setSaved('Saving…');
     const timer = setTimeout(() => {
       const task = Promise.resolve().then(() => { const snapshot = validateProject(project); return window.studio ? window.studio.saveAutosave(snapshot) : localStorage.setItem('formfield-autosave', JSON.stringify(snapshot)); });
-      void task.then(() => setSaved('Autosaved')).catch(() => setSaved('Save project to keep changes'));
+      // An autosave that was already waiting when the file was written leaves "Saved" up; the next edit replaces it.
+      void task.then(() => setSaved(s => (s === 'Saved' ? s : 'Autosaved'))).catch(() => setSaved('Save project to keep changes'));
     }, 700);
     autosaveTimer.current = timer;
     return () => { clearTimeout(timer); if (autosaveTimer.current === timer) autosaveTimer.current = null; };
@@ -317,35 +449,47 @@ export default function App() {
     const release = () => endGesture(); window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
     return () => { window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
   }, []);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (exportOpen || mode !== 'studio') return;
-      const command = e.metaKey || e.ctrlKey;
-      if (e.key === 'Escape' && workspace.library.current?.matches(':popover-open')) {
-        e.preventDefault(); workspace.library.current.hidePopover(); workspace.libraryButton.current?.focus(); return;
-      }
-      if (e.key === 'Escape' && workspace.variation.current?.matches(':popover-open')) {
-        e.preventDefault(); workspace.variation.current.hidePopover(); workspace.variationButton.current?.focus(); return;
-      }
-      const target = e.target as HTMLElement;
-      const editing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable;
-      if (!command && !e.altKey && !editing && !e.repeat) {
-        const key = e.key.toLowerCase();
-        if (key === 'f') { e.preventDefault(); workspace.toggleFocus(); return; }
-        if (key === 'b') { e.preventDefault(); workspace.library.current?.togglePopover(); return; }
-        if (key === 'l' && !workspace.focusMode) { e.preventDefault(); workspace.toggleLayers(); return; }
-        if (key === 'i' && !workspace.focusMode) { e.preventDefault(); workspace.toggleInspector(); return; }
-        if (e.key === 'Escape' && workspace.focusMode && !workspace.libraryOpen && !workspace.variationOpen) { e.preventDefault(); workspace.setFocusMode(false); workspace.focusButton.current?.focus(); return; }
-      }
-      if (command && ['s', 'n', 'o'].includes(e.key.toLowerCase()) && shapeEditRef.current) { e.preventDefault(); notify(shapeEditRef.current.draft ? 'Apply or discard this draft first: it is not a Studio project.' : shapeEditRef.current.from === 'perform' ? 'Go back to Perform first: this composition belongs to a clip.' : 'Go back to Map first: this composition belongs to a shape.'); }
-      else if (command && e.key.toLowerCase() === 's') { e.preventDefault(); void save(e.shiftKey); }
-      else if (command && e.key.toLowerCase() === 'n' && !exporting) { e.preventDefault(); void newProject(); }
-      else if (command && e.key.toLowerCase() === 'o') { e.preventDefault(); void open(); }
-      else if (command && e.key.toLowerCase() === 'z' && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-      else if (e.code === 'Space' && !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'SUMMARY'].includes((e.target as HTMLElement).tagName)) { e.preventDefault(); setPlaying(v => !v); }
-    };
-    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  });
+  // Blackout toggles whichever projector is open, from any screen: Map's wall is followed by the Map session for the
+  // window's life; Live's window is open only while the Live screen is, and useLive lends its switch while mounted.
+  const outputApi = useRef({} as OutputKeyApi).current;
+  outputApi.blackout = () => {
+    const map = toggleMapBlackout(), live = liveOutputControl.toggleBlackout?.() ?? false;
+    const which = map && live ? 'both' : map ? 'map' : live ? 'live' : 'none';
+    // Said in the status line until an output opens: the top bar already reads "No projector".
+    if (which === 'none') statusStore.warn('projector', 'No projector open');
+    return which;
+  };
+  // Studio's keys run through the command list. One object, refreshed every render, so the commands always reach the latest state.
+  const studioApi = useRef({} as StudioApi).current;
+  const shapeEditNotice = () => { const edit = shapeEditRef.current; if (!edit) return false; notify(edit.draft ? 'Apply or discard this draft first: it is not a Studio project.' : edit.from === 'library' ? 'Choose Done first: this composition is a look in the show.' : edit.from === 'perform' ? 'Go back to Perform first: this composition belongs to a clip.' : 'Go back to Map first: this composition belongs to a shape.'); return true; };
+  Object.assign(studioApi, {
+    save: asNew => { if (!shapeEditNotice()) void save(asNew); },
+    open: () => { if (!shapeEditNotice()) void open(); },
+    newProject: () => { if (!shapeEditNotice()) void newProject(); },
+    undo, redo,
+    togglePlaying: () => setPlaying(v => !v),
+    toggleFocus: workspace.toggleFocus,
+    toggleInspector: workspace.toggleInspector,
+    // The variation settings close first, and focus goes back to their button; then focus mode ends.
+    escape: typing => {
+      if (workspace.variation.current?.matches(':popover-open')) { workspace.variation.current.hidePopover(); workspace.variationButton.current?.focus(); return true; }
+      // The popover is closed now, read from the popover itself above: the variationOpen flag follows toggle events
+      // that arrive a task later, so a quick Esc after a close used to be lost.
+      if (!typing && workspace.focusMode) { workspace.setFocusMode(false); workspace.focusButton.current?.focus(); return true; }
+      return false;
+    },
+  } satisfies StudioApi);
+  // The top bar's tabs and ⌘1–⌘4 take this one path.
+  const workspaceApi = useRef({} as WorkspaceApi).current;
+  workspaceApi.toggleLibrary = workspace.toggleLibrary;
+  /** Perform and Map open the library when a cell or a shape is chosen to fill from it. */
+  const showLibrary = () => { if (!workspace.libraryShown) workspace.toggleLibrary(); };
+  /** The layer rail's +: the library on Create's Instruments chip, its search ready for a name. */
+  const showInstruments = () => {
+    showLibrary(); workspace.setLibraryChip('instruments', true);
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('aside.lib input[type="search"]')?.focus());
+  };
+  workspaceApi.go = to => { if (to === 'studio') { setMode('studio'); return; } workspace.closePopovers(); setExportOpen(false); finishShapeEdit(to); };
   useEffect(() => { if (exportOpen) workspace.closePopovers(); }, [exportOpen]);
   useEffect(() => { setResolution(`${project.width}x${project.height}`); setExportRate(`${project.fps.num}/${project.fps.den}`); }, [project.width, project.height, project.fps.num, project.fps.den]);
   useEffect(() => window.studio?.onBeforeClose(async () => {
@@ -357,29 +501,86 @@ export default function App() {
 
   useEffect(() => { onStudioWallWarning(text => notify(`Map: ${text}.`)); return () => onStudioWallWarning(null); }, [notify]);
   // For the scripted checks: what Studio holds, and an edit made the way the controls make one.
+  // How many looks and videos the show holds, read the way the library reads them, from any workspace.
+  useEffect(() => { window.__studioTest = { ...window.__studioTest, showLooks: () => showEntries(currentShow()).length, show: () => currentShow() }; }, []);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, studioDraft: { get: () => projectRef.current, edit: (fn: (p: Project) => Project) => replace(fn(projectRef.current)) } }; }, [replace]);
-  /** Opens a Map shape's composition in Studio, setting Studio's own project, history and file aside. */
-  const editShapeInStudio = (sourceId: string, shapeId: string, clip?: { name: string; copy?: ClipCopy }) => {
+  /**
+   * Opens a look of the show in Studio: a Map shape's, a Perform clip's, or one from the library. Studio's own project,
+   * history and file are set aside meanwhile. During a show it is a draft, and only one draft is open at a time.
+   */
+  const openInStudio = (sourceId: string, about: { from: 'map'; shapeId: string } | { from: 'perform'; name: string; copy?: ClipCopy } | { from: 'library' }) => {
+    const library = about.from === 'library';
+    // The library's refusals go to the status line, as its drops' do.
+    const say = library ? (text: string) => statusStore.warn('library', text) : notify;
+    const open = shapeEditRef.current;
     // One edit at a time: an open draft is never replaced by another.
-    if (shapeEditRef.current) { if (shapeEditRef.current.draft) { notify('Apply or discard the open draft first.'); setMode('studio'); } return; }
+    if (open?.draft) { say('Apply or discard the open draft first.'); if (!(open.from === 'perform' && modeRef.current === 'perform')) setMode('studio'); return; }
+    // A look from the library takes the place of one edited live, whose changes are already in the show.
+    if (open && !library && !(about.from === 'perform' && open.from === 'perform')) return;
+    if (open && open.from === 'library' && open.sourceId === sourceId) { setMode('studio'); return; }
     // Studio must have restored its own project first, or the restore could land on the shape's composition.
-    if (!ready) { notify('Studio is still opening. Try again in a moment.'); return; }
+    if (!ready) { say('Studio is still opening. Try again in a moment.'); return; }
+    if (library && !currentShow().sources.some(x => x.id === sourceId)) { say('That look is no longer in the show.'); return; }
     // During a show every edit is a draft, also one opened from Map: the source may be on the wall.
-    const draft = !!clip?.copy || performService().running;
-    const own = validateProject(projectRef.current);
-    const begun = clip?.copy ? beginClipCopyDraft(clip.copy) : clip ? beginClipEdit(sourceId, draft) : beginStudioEdit(sourceId, shapeId, undefined, draft);
+    const draft = (about.from === 'perform' && !!about.copy) || performService().running;
+    // Studio's own state is already aside while another look is open: it stays there, as it was.
+    const own = open ? open.stash.project : validateProject(projectRef.current);
+    if (open) endStudioEdit();
+    const begun = about.from === 'perform' ? (about.copy ? beginClipCopyDraft(about.copy) : beginClipEdit(sourceId, draft))
+      : about.from === 'map' ? beginStudioEdit(sourceId, about.shapeId, undefined, draft) : beginLookEdit(sourceId, draft);
     if (!begun) return;
-    setAsideStudio(own, { sourceId, shapeName: clip?.name ?? begun.shapeName, from: clip ? 'perform' : 'map', draft }, begun.project);
-    workspace.closePopovers(); setExportOpen(false); setMode('studio');
+    if (library) statusStore.warn('library', null);
+    setAsideStudio(own, { sourceId, shapeName: about.from === 'perform' ? about.name : begun.shapeName, from: about.from, draft }, begun.project, open?.stash);
+    workspace.closePopovers(); setExportOpen(false);
+    // A clip's look is edited in Perform's own sidebar; every other edit opens in Create.
+    if (about.from !== 'perform') setMode('studio');
   };
-  /** Studio's own project, history and file go aside, saved, and the edit's composition takes their place. */
-  const setAsideStudio = (own: Project, about: Pick<ShapeEdit, 'sourceId' | 'shapeName' | 'from' | 'draft'>, shown: Project) => {
+  /** A look of the show, opened from the library: edited in place, or as a draft during a show. */
+  const editLook = (sourceId: string) => openInStudio(sourceId, { from: 'library' });
+  /** Puts a composition in the show as a new look, then opens that look. */
+  const addAndEditLook = (project: Project) => {
+    const say = (text: string) => statusStore.warn('library', text);
+    if (shapeEditRef.current?.draft) { say('Apply or discard the open draft first.'); return; }
+    if (!ready) { say('Studio is still opening. Try again in a moment.'); return; }
+    const sourceId = newSourceId(), refused = editShow({ type: 'addLook', sourceId, project });
+    if (refused) { say(addToShowRefusal(refused)); return; }
+    editLook(sourceId);
+  };
+  /** Add to show: a copy of Create's own composition, made now. Create keeps its own file and undo, and returns to them after. */
+  const addToShow = () => { if (!shapeEditRef.current) addAndEditLook(structuredClone(validateProject(projectRef.current))); };
+  /** A tile dropped on the viewer, or one of the show's tiles double-clicked, in Create. */
+  const openFromLibrary = (value: string) => {
+    const ref = parseLook(value);
+    if (!ref) return;
+    if (ref.kind === 'look') { editLook(ref.sourceId); return; }
+    if (ref.kind !== 'preset') { statusStore.warn('library', 'Open Camera or Map to play that.'); return; }
+    // It would add a look and open a draft of something nothing plays: a running show keeps it simple.
+    if (performService().running) { statusStore.warn('library', 'End the show to change what plays.'); return; }
+    const project = presetComposition(ref.presetId, randomSeed());
+    if (project) addAndEditLook(project); else statusStore.warn('library', addToShowRefusal('unknown-preset'));
+  };
+  // The look being edited went from the show (an undo in Map, Delete in the library): the edit closes, and Create's own composition returns.
+  useEffect(() => {
+    if (shapeEdit?.from !== 'library') return;
+    const { sourceId } = shapeEdit;
+    const gone = () => {
+      if (shapeEditRef.current?.sourceId !== sourceId || currentShow().sources.some(x => x.id === sourceId)) return;
+      statusStore.warn('library', 'That look is no longer in the show.');
+      closeShapeEdit(modeRef.current);
+    };
+    gone();
+    return onShowChange(gone);
+  }, [shapeEdit]);
+  /** Studio's own project, history and file go aside, saved, and the edit's composition takes their place. An edit that replaces another keeps the stash it had. */
+  const setAsideStudio = (own: Project, about: Pick<ShapeEdit, 'sourceId' | 'shapeName' | 'from' | 'draft'>, shown: Project, kept?: StudioStash) => {
     // Studio's own latest change is saved before it is set aside.
-    if (autosaveTimer.current) { clearTimeout(autosaveTimer.current); autosaveTimer.current = null; }
-    void (window.studio ? window.studio.saveAutosave(own) : Promise.resolve(localStorage.setItem('formfield-autosave', JSON.stringify(own))))
-      .then(() => setSaved('Autosaved')).catch(() => setSaved('Save project to keep changes'));
-    const edit: ShapeEdit = { ...about, stash: stashStudio({ project: projectRef.current, history: history.current, future: future.current, filePath, selectedId, phase: phase.current }) };
-    shapeEditRef.current = edit; setShapeEdit(edit);
+    if (!kept) {
+      if (autosaveTimer.current) { clearTimeout(autosaveTimer.current); autosaveTimer.current = null; }
+      void (window.studio ? window.studio.saveAutosave(own) : Promise.resolve(localStorage.setItem('formfield-autosave', JSON.stringify(own))))
+        .then(() => setSaved('Autosaved')).catch(() => setSaved('Save project to keep changes'));
+    }
+    const edit: ShapeEdit = { ...about, stash: kept ?? stashStudio({ project: projectRef.current, history: history.current, future: future.current, filePath, selectedId, phase: phase.current }) };
+    shapeEditRef.current = edit; setShapeEdit(edit); setOpenLook(edit.sourceId);
     history.current = []; future.current = [];
     // Shown without being recorded: opening the composition is not an edit to it.
     projectRef.current = shown; setProject(shown); setHistoryRevision(n => n + 1);
@@ -395,25 +596,25 @@ export default function App() {
     if (!edit) return;
     const refused = applyClipDraft();
     if (refused) { notify(`That draft could not be applied: ${refused}. It is still open.`); return; }
-    closeShapeEdit(edit.from ?? 'perform');
+    closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
   };
   const discardDraft = () => {
     const edit = shapeEditRef.current;
     if (!edit) return;
     discardClipDraft();
-    closeShapeEdit(edit.from ?? 'perform');
+    closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
   };
   const closeShapeEdit = (to: 'studio' | 'live' | 'map' | 'perform') => {
     const edit = shapeEditRef.current;
     if (!edit) { setMode(to); return; }
     endStudioEdit();
-    shapeEditRef.current = null; setShapeEdit(null);
+    shapeEditRef.current = null; setShapeEdit(null); setOpenLook(null);
     history.current = edit.stash.history; future.current = edit.stash.future;
     projectRef.current = edit.stash.project; setProject(edit.stash.project); setHistoryRevision(n => n + 1);
     setSelectedId(edit.stash.selectedId); phase.current = edit.stash.phase; setFilePath(edit.stash.filePath);
     // Going to Live instead of Map: the Map wall that stayed open for the edit closes, as leaving Map does.
-    // A running show keeps it, wherever the operator goes.
-    if (to !== 'map' && to !== 'perform' && !wallStaysOpen()) void window.studio?.map?.closeOutput().catch(() => {});
+    // A running show keeps it, wherever the operator goes. A look opened from the library never opened the wall, and leaves it as it is.
+    if (edit.from !== 'library' && to !== 'map' && to !== 'perform' && !wallStaysOpen()) void window.studio?.map?.closeOutput().catch(() => {});
     setMode(to);
   };
   // The draft's bar says plainly when the show it was opened in has ended.
@@ -452,7 +653,7 @@ export default function App() {
   const addLayer = (kind: LayerKind) => {
     if (projectRef.current.layers.length >= 4) { notify('This composition already has four layers.'); return; }
     if (kind === 'image') { imageInput.current?.click(); return; }
-    const layer = startingLooks[kind]?applyPreset(createLayer(kind),startingLooks[kind]!):createLayer(kind); if(isInstrument(kind)&&!startingLooks[kind]){layer.params.organic=.65;layer.params.motion=.55;} edit(p => ({ ...p, layers: [...p.layers, layer] })); setSelectedId(layer.id); setTab('Shape'); workspace.library.current?.hidePopover();
+    const layer = startingLooks[kind]?applyPreset(createLayer(kind),startingLooks[kind]!):createLayer(kind); if(isInstrument(kind)&&!startingLooks[kind]){layer.params.organic=.65;layer.params.motion=.55;} edit(p => ({ ...p, layers: [...p.layers, layer] })); setSelectedId(layer.id); setTab('Shape');
   };
   const moveLayer = (index: number, direction: number) => edit(p => {
     const to = index + direction; if (to < 0 || to >= p.layers.length) return p;
@@ -509,7 +710,6 @@ export default function App() {
         setProgress({ jobId: job.id, status: 'encoding', rendered: job.totalFrames, total: job.totalFrames, message: 'Encoding high-precision frames…' });
         const result = await bridge.finishExport(job.id);
         setProgress({ jobId: job.id, status: result.status, rendered: job.totalFrames, total: job.totalFrames, outputPath: result.outputPath, seam: result.seam, edges: result.edges, message: 'Export verified and ready.' });
-        notify((result.seam?.status === 'seam' ? 'Export complete, but the loop has a visible seam.' : 'Export complete.') + (result.edges?.status === 'seam' ? ' The tile edges show a seam.' : ''));
       }
     } catch (e) {
       if (!cancel.current) {
@@ -533,49 +733,119 @@ export default function App() {
     } catch (e) { reportError(String(e)); }
   };
 
-  const modeSwitch = <><div className="brand"><div className="brand-mark">f<span>f</span></div><div>Form <span>&</span> Field</div></div>
-    <div className="mode-switch" role="group" aria-label="Section"><button aria-pressed={mode === 'studio'} onClick={() => setMode('studio')}>Studio</button><button aria-pressed={mode === 'live'} disabled={exporting} title={exporting ? 'Live is available when the export has finished' : 'Live camera to projector'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('live'); }}>Live</button><button aria-pressed={mode === 'map'} disabled={exporting} title={exporting ? 'Map is available when the export has finished' : 'Map shapes onto the projector'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('map'); }}>Map</button><button aria-pressed={mode === 'perform'} disabled={exporting} title={exporting ? 'Perform is available when the export has finished' : 'Play clips and scenes live'} onClick={() => { workspace.closePopovers(); setExportOpen(false); finishShapeEdit('perform'); }}>Perform</button></div></>;
-  return <div className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`}>
-    <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
-    <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
-    <input ref={maskInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], true); e.target.value = ''; }} />
-    <header className="app-header" inert={mode !== 'studio'}>{modeSwitch}
-      {shapeEdit?.draft && <div className="shape-edit-bar" role="status"><span>Draft of <strong>{shapeEdit.shapeName}</strong> · {draftStatus}{draftZones.length > 1 && ` · Apply changes zones ${draftZones.map(z => z + 1).join(', ')}: they share this look`}</span><button className="primary-button" disabled={draftStarting} title={draftStarting ? 'The last change to this look is still starting. Your draft is kept.' : undefined} onClick={applyDraft}>{draftStarting ? 'Starting…' : draftShowRunning ? 'Apply to show' : 'Apply to clip'}</button><button className="secondary-button" onClick={discardDraft}>Discard</button></div>}
-      {shapeEdit && !shapeEdit.draft && <div className="shape-edit-bar" role="status">Editing <strong>{shapeEdit.shapeName}</strong> from {shapeEdit.from === 'perform' ? 'Perform' : 'Map'} · changes show on the projector<button className="primary-button" onClick={() => finishShapeEdit(shapeEdit.from ?? 'map')}>Back to {shapeEdit.from === 'perform' ? 'Perform' : 'Map'}</button></div>}
-      <div className="project-title"><EditableName label="Project name" value={project.name} maxLength={80} onCommit={name => edit(p => ({ ...p, name }))} />{fileName && <span className="project-file" title={filePath}>{fileName}</span>}<span role="status" className={saved === 'Save project to keep changes' ? 'save-failed' : ''}>{saved}</span></div>
-      <div className="header-actions"><button className="icon-button" title="Undo · ⌘Z" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button><button className="icon-button" title="Redo · ⇧⌘Z" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button><span className="divider" /><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button><button className="primary-button" disabled={!!shapeEdit} title={shapeEdit ? 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></div>
-    </header>
-
-    <main className="workspace" inert={mode !== 'studio'}>
-    <aside id="library-drawer" className="library-drawer" popover="auto" ref={workspace.library} onToggle={e => { const opened=e.currentTarget.matches(':popover-open'); workspace.setLibraryOpen(opened); if(opened) e.currentTarget.querySelector<HTMLInputElement>('input[type="search"]')?.focus(); }} aria-label="Library" onKeyDown={e => { if(e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); workspace.library.current?.hidePopover(); workspace.libraryButton.current?.focus(); } }}>
-      <div className="drawer-heading"><strong>Library</strong><button className="icon-button" aria-label="Close library" popoverTarget="library-drawer" popoverTargetAction="hide"><Icon name="close" size={16} /></button></div>
-      <label className="library-search"><Icon name="search" size={15} /><input type="search" autoFocus aria-label="Search library" placeholder="Search instruments and looks…" value={librarySearch} onChange={e=>setLibrarySearch(e.target.value)} /></label>
-      <div className="tab-switch library-tabs">{(['Instruments', 'Presets'] as const).map(t => <button key={t} aria-pressed={libraryTab === t} className={libraryTab === t ? 'active' : ''} onClick={() => setLibraryTab(t)}>{t}</button>)}</div>
-      <div className="library-content">{libraryTab === 'Instruments' ? <div className="instrument-list">{searchedInstruments.map(info => <button key={info.kind} aria-label={info.label} className="instrument-card" onClick={() => addLayer(info.kind)}><img className="instrument-art" src={info.image} alt="" /><div className="instrument-info"><div><strong>{info.name}</strong><small>{info.caption}</small></div><Icon name="plus" size={14} /></div></button>)}{!searchedInstruments.length && <p className="empty-note">No instruments match “{librarySearch}”.</p>}<button className="import-button" onClick={() => addLayer('image')}><Icon name="image" size={16} /><span>Import image<small>PNG / JPEG</small></span></button></div> : <><label className="stacked-label preset-filter">Filter<select aria-label="Preset library filter" value={presetFilter} onChange={e => setPresetFilter(e.target.value)}><option value="selected">Current selection</option><option value="all">All presets</option><option value="projection">Projection motion · {PROJECTION_LOOK_IDS.length} studies</option><option value="flat">Flat colour &amp; outlines · {FLAT_LOOK_IDS.length} looks</option><option value="finish">Finishes for any layer · {FINISH_LOOKS.length - 1} looks</option><optgroup label="Surfaces"><option value="surface">All surfaces</option>{patterns.surface!.map((label, index) => <option key={index} value={`surface-${index}`}>{label}</option>)}</optgroup><optgroup label="Sculptures"><option value="sculpture">All sculptures</option>{sculptureForms.map((label, index) => <option key={index} value={`sculpture-${index}`}>{label}</option>)}</optgroup><optgroup label="Fractals"><option value="fractal">All fractals</option><option value="fractal-0">Folded lace</option><option value="fractal-1">Julia blooms</option><option value="fractal-2">Mandelbox worlds</option><option value="fractal-3">Portals</option><option value="fractal-projection">Fractals for projection</option></optgroup><optgroup label="Graphic Patterns"><option value="graphic">All graphic patterns</option>{GRAPHIC_FAMILIES.map((label, index) => <option key={index} value={`graphic-${index}`}>{label}</option>)}</optgroup><optgroup label="Light, material & space">{INSTRUMENTS.map(i=><option key={i.kind} value={i.kind}>{i.name}</option>)}</optgroup><option value="orbital">Orbital Chroma</option><option value="oil">Oil Slides</option><option value="liquid">Liquid Light</option><option value="scope">Oscilloscope</option><option value="super8">Super 8 Paint</option></select></label><div className="preset-list">{presetFilter === 'finish' ? searchedFinishes.map(finish => <button key={finish.id} className="preset-card finish-card" disabled={!selected || !finishSupported(selected, finish.id)} onClick={() => { if (selected && finishSupported(selected, finish.id)) editLayer(l => applyFinish(l, finish.id)); }}><strong>{finish.name}</strong><span>{finish.description}</span></button>) : searchedPresets.map(preset => <button key={preset.id} className="preset-card" onClick={() => {
+  // The viewer takes a look from the library: lit while one is on its way, more firmly under the pointer.
+  const lookDragging = useLookDrag();
+  const [viewerOver, setViewerOver] = useState(false);
+  useEffect(() => { if (!lookDragging) setViewerOver(false); }, [lookDragging]);
+  const lookOver = (e: ReactDragEvent<HTMLDivElement>) => { if (!carriesLook(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setViewerOver(true); };
+  // Focus mode in Create gives the picture the library's room too.
+  const libraryHidden = workspace.focusMode && mode === 'studio';
+  // Create's two chips of the library panel: instruments added as layers, and presets and finishes for the selected layer.
+  const libraryInstruments = <div className="instrument-list">{searchedInstruments.map(info => <button key={info.kind} aria-label={info.label} className="instrument-card" onClick={() => addLayer(info.kind)}><img className="instrument-art" src={info.image} alt="" /><div className="instrument-info"><div><strong>{info.name}</strong><small>{info.caption}</small></div><Icon name="plus" size={14} /></div></button>)}{!searchedInstruments.length && <p className="empty-note">No instruments match “{librarySearch}”.</p>}<button className="import-button" onClick={() => addLayer('image')}><Icon name="image" size={16} /><span>Import image<small>PNG / JPEG</small></span></button></div>;
+  const presetCount = presetFilter === 'finish' ? searchedFinishes.length : searchedPresets.length;
+  // The All views read as one list under a heading per kind; every other filter is a single list.
+  const presetGroups = effectivePresetFilter === 'all' ? [...searchedPresets.reduce((map, p) => map.set(kindLabels[p.kind], [...map.get(kindLabels[p.kind]) ?? [], p]), new Map<string, typeof searchedPresets>())].map(([label, items]) => ({ label, items })) : [{ label: '', items: searchedPresets }];
+  const libraryPresets = <PreviewHost>{previews => <><div className="preset-filter"><select aria-label="Preset library filter" value={presetFilter} onChange={e => { setPresetFilter(e.target.value); e.currentTarget.closest('.lib-grid')?.scrollTo(0, 0); }}><option value="selected">Current selection</option><option value="all">All presets</option><option value="projection">Projection motion · {PROJECTION_LOOK_IDS.length} studies</option><option value="flat">Flat colour &amp; outlines · {FLAT_LOOK_IDS.length} looks</option><option value="finish">Finishes for any layer · {FINISH_LOOKS.length - 1} looks</option><optgroup label="Surfaces"><option value="surface">All surfaces</option>{patterns.surface!.map((label, index) => <option key={index} value={`surface-${index}`}>{label}</option>)}</optgroup><optgroup label="Sculptures"><option value="sculpture">All sculptures</option>{sculptureForms.map((label, index) => <option key={index} value={`sculpture-${index}`}>{label}</option>)}</optgroup><optgroup label="Fractals"><option value="fractal">All fractals</option><option value="fractal-0">Folded lace</option><option value="fractal-1">Julia blooms</option><option value="fractal-2">Mandelbox worlds</option><option value="fractal-3">Portals</option><option value="fractal-projection">Fractals for projection</option></optgroup><optgroup label="Graphic Patterns"><option value="graphic">All graphic patterns</option>{GRAPHIC_FAMILIES.map((label, index) => <option key={index} value={`graphic-${index}`}>{label}</option>)}</optgroup><optgroup label="Light, material & space">{INSTRUMENTS.map(i=><option key={i.kind} value={i.kind}>{i.name}</option>)}</optgroup><option value="orbital">Orbital Chroma</option><option value="oil">Oil Slides</option><option value="liquid">Liquid Light</option><option value="scope">Oscilloscope</option><option value="super8">Super 8 Paint</option></select><span className="preset-count">{presetCount}</span></div><div className="preset-list">{presetFilter === 'finish' ? searchedFinishes.map(finish => { const ok = !!selected && finishSupported(selected, finish.id); return <LookCard key={finish.id} className="finish-card" help={`${finish.name} · ${finish.description}`} previews={previews} disabled={!ok} stillKey={selected ? finishKey(selected, finish.id) : finish.id} delay={400}
+        make={p => selected && ok ? p.stillOf(finishKey(selected, finish.id), finishProject(selected, finish.id)!) : Promise.resolve(null)} play={(p, c) => selected && ok && p.playProject(finishKey(selected, finish.id), finishProject(selected, finish.id)!, c)}
+        onClick={() => { if (selected && ok) editLayer(l => applyFinish(l, finish.id)); }}><strong>{finish.name}</strong><span>{finish.description}</span></LookCard>; }) : presetGroups.map(group => <Fragment key={group.label}>{group.label && <h3 className="preset-group">{group.label}<span>{group.items.length}</span></h3>}{group.items.map(preset => <LookCard key={preset.id} previews={previews} stillKey={`preset:${preset.id}`} applied={!!selected && selected.kind === preset.kind && selected.name === preset.name}
+        fixed={PROJECTION_LOOK_IDS.includes(preset.id) ? projectionThumbnails[`./assets/projection/${preset.id}.png`] : undefined} make={p => p.still(preset.id)} play={(p, c) => p.play(preset.id, c)} onClick={() => {
         if(preset.params.inkMode===2&&project.duration>60){notify('Shorten the clip to 60 seconds before selecting evolving chemistry.');return;}
         // Flat looks are authored as exact palette colour; soft highlight roll-off would dull them.
         if ((preset.params.toonMix ?? 0) > 0 && project.highlights !== 'exact') { edit(p => ({ ...p, highlights: 'exact' })); notify('Exact colour turned on for flat palette colour. Change it under Finish → Output.'); }
         if (selected && selected.kind === preset.kind) editLayer(l => applyPreset(l, preset.id));
         else if (project.layers.length < 4) { const layer = applyPreset(createLayer(preset.kind), preset.id); edit(p => ({ ...p, layers: [...p.layers, layer] })); setSelectedId(layer.id); }
         else notify('Select a matching instrument or remove a layer first.');
-      }}>{PROJECTION_LOOK_IDS.includes(preset.id) && <img className="signature-thumbnail" src={projectionThumbnails[`./assets/projection/${preset.id}.png`]} alt="" loading="lazy" />}<div className="preset-swatches">{preset.palette.map((c, i) => <i key={i} style={{ background: c }} />)}</div><strong>{preset.name}</strong><span>{lookCaption(preset)}</span></button>)}</div></>}</div>
-      {libraryTab === 'Presets' && presetFilter === 'finish' && (!selected || !finishSupported(selected)) && <p className="library-empty">Finishes apply to the selected layer. Graphic Patterns and evolving Ink cannot take them.</p>}{libraryTab === 'Presets' && (presetFilter === 'finish' ? !searchedFinishes.length : !searchedPresets.length) && <p className="library-empty">No looks match this search and filter.</p>}
-    </aside>
-    <aside className="left-panel" id="layer-panel" aria-label="Composition layers">
-      <div className="layers-heading"><div><Icon name="layers" size={15} /><span className="layer-heading-label">Layers</span><span>{project.layers.length}/4</span></div><button className="icon-button" title="Add instrument" aria-label="Add instrument" popoverTarget="library-drawer"><Icon name="plus" size={16} /></button></div>
-      <div className="layer-list">{[...project.layers].reverse().map((layer, reversedIndex) => { const index = project.layers.length - reversedIndex - 1; return <div key={layer.id} className={`layer-row ${selected?.id === layer.id ? 'selected' : ''} ${layer.visible ? '' : 'layer-is-hidden'}`} onClick={() => setSelectedId(layer.id)}><button className="layer-visibility" title={layer.visible ? 'Hide layer' : 'Show layer'} onClick={e => { e.stopPropagation(); editLayer(l => ({ ...l, visible: !l.visible }), layer.id); }}><Icon name={layer.visible ? 'eye' : 'eyeOff'} size={15} /></button><button className="layer-select" title={layer.visible ? layer.name : `${layer.name} · Hidden`} aria-description={layer.visible ? 'Visible layer' : 'Hidden layer'} aria-label={`Select ${layer.name}`} aria-pressed={selected?.id === layer.id} onClick={() => setSelectedId(layer.id)}><span className={`layer-glyph ${layer.kind}`}><Icon name={layer.kind} size={18} /></span><div className="layer-name"><strong>{layer.name}</strong><small>{layer.blend} · {Math.round(layer.opacity * 100)}%</small></div></button><button className="icon-button layer-randomize" title={`Randomize ${layer.name}`} aria-label={`Randomize ${layer.name}`} onClick={e => { e.stopPropagation(); randomizeEffect(layer.id); }}><Icon name="shuffle" size={14} /></button><div className="layer-order"><button title="Move layer forward" disabled={index === project.layers.length - 1} onClick={e => { e.stopPropagation(); moveLayer(index, 1); }}><Icon name="up" size={12} /></button><button title="Move layer backward" disabled={index === 0} onClick={e => { e.stopPropagation(); moveLayer(index, -1); }}><Icon name="down" size={12} /></button></div></div>; })}</div>
-      <button className="layer-panel-toggle" onClick={workspace.toggleLayers} title={workspace.layersExpanded ? 'Collapse layer list · L' : 'Expand layer list · L'} aria-label={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'}><Icon name="layers" size={16}/>{workspace.layersExpanded && <span>Collapse</span>}</button>
-    </aside>
+      }}><strong>{preset.name}</strong><span>{lookCaption(preset)}</span></LookCard>)}</Fragment>)}</div>{presetFilter === 'finish' && (!selected || !finishSupported(selected)) && <p className="library-empty">Finishes apply to the selected layer. Graphic Patterns and evolving Ink cannot take them.</p>}{(presetFilter === 'finish' ? !searchedFinishes.length : !searchedPresets.length) && <p className="library-empty">No looks match.</p>}</>}</PreviewHost>;
+  const studioDoc = <><EditableName label="Project name" value={project.name} maxLength={80} onCommit={name => edit(p => ({ ...p, name }))} /><span className="tb-doc-line">{fileName && <span className="project-file" title={filePath}>{fileName}</span>}<span role="status" className={saved === 'Save project to keep changes' ? 'save-failed' : ''} title={saved === 'Saved' && savedAt ? `Saved${fileName ? ` to ${fileName}` : ''} at ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : undefined}>{saved}</span></span></>;
+  // Perform edits a clip's look in a sidebar of its own screen: the same inspector as Create's, with the picture above it.
+  const sideMode = mode === 'perform' && shapeEdit?.from === 'perform';
+  const sideRendererRef = useRef<StudioRenderer | null>(null);
+  const sideHead = sideMode && shapeEdit ? <div className="side-head">
+    <div className="side-title"><span className="eyebrow">{shapeEdit.draft ? 'Draft of clip' : 'Editing clip'}</span><strong title={shapeEdit.shapeName}>{shapeEdit.shapeName}</strong></div>
+    <div className="side-actions">
+      <button className="icon-button" title="Undo · ⌘Z" aria-label="Undo look edit" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button>
+      <button className="icon-button" title="Redo · ⇧⌘Z" aria-label="Redo look edit" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button>
+      {shapeEdit.draft
+        ? <><button className="primary-button" disabled={draftStarting} title={draftStarting ? 'The last change to this look is still starting. Your draft is kept.' : draftStatus} onClick={applyDraft}>{draftStarting ? 'Starting…' : draftShowRunning ? 'Apply to show' : 'Apply to clip'}</button><button className="secondary-button" onClick={discardDraft}>Discard</button></>
+        : <button className="primary-button" onClick={() => finishShapeEdit('perform')}>Done</button>}
+    </div>
+    {shapeEdit.draft && <p className="side-status" role="status">{draftStatus}{draftZones.length > 1 && ` · Apply changes zones ${draftZones.map(z => z + 1).join(', ')}: they share this look`}</p>}
+    <div className="side-preview"><Preview tiled={false} project={project} playing={playing && !exporting} phase={phase} rendererRef={sideRendererRef} smokeSound={emberSound} onError={previewError} onEnded={() => setPlaying(false)} checker={false} layer={selected} locks={locks} blocked onChange={() => {}} onVary={randomizeEffect} onNotice={notify} /></div>
+    <div className="side-layers" role="group" aria-label="Layers">{[...project.layers].reverse().map(layer => <div key={layer.id} className={`side-layer${layer.id === selected?.id ? ' on' : ''}${layer.visible ? '' : ' off'}`}>
+      <button type="button" className="icon-button" title={layer.visible ? 'Hide layer' : 'Show layer'} aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`} onClick={() => editLayer(l => ({ ...l, visible: !l.visible }), layer.id)}><Icon name={layer.visible ? 'eye' : 'eyeOff'} size={14} /></button>
+      <button type="button" className="side-layer-name" aria-pressed={layer.id === selected?.id} onClick={() => setSelectedId(layer.id)}>{layer.name}</button></div>)}</div>
+  </div> : null;
+  const macroPins = selected ? { pinned: new Set(pinsOf(selected)), pinnable: new Set(macroDefinitions(selected.kind).map(d => d.key)), max: MACRO_PINS_MAX,
+    toggle: (key: string) => editLayer(l => pinsOf(l).includes(key) ? unpinMacro(l, key) : pinMacro(l, key)) } : null;
+  const inspector = (
+<aside className={`right-panel${sideMode ? ' pf-side' : ''}`} id="inspector-panel" aria-label="Layer inspector">{sideHead}{selected ? <>
+      <div className="inspector-title"><span className="eyebrow">{kindLabels[selected.kind] ?? selected.kind}</span><div><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><button className="icon-button" title="Duplicate layer" disabled={project.layers.length >= 4} onClick={() => { const copy = structuredClone(selected); copy.id = uid(); copy.name = `${copy.name.slice(0, 54)} copy`; edit(p => ({ ...p, layers: [...p.layers, copy] })); setSelectedId(copy.id); }}><Icon name="copy" size={15} /></button><button className="icon-button" title="Delete layer" disabled={project.layers.length <= 1} onClick={() => { const layers = project.layers.filter(l => l.id !== selected.id); edit(p => ({ ...p, layers })); setSelectedId(layers.at(-1)?.id ?? ''); }}><Icon name="trash" size={15} /></button></div></div>
+      <MacroBar layer={selected} edit={editLayer} onStart={beginGesture} onEnd={endGesture} />
+      <div className="tab-switch inspector-tabs">{(['Shape', 'Motion', 'Finish'] as const).map(t => <button key={t} aria-pressed={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
+      <MacroPins.Provider value={macroPins}><div className="inspector-content">{tab === 'Shape' ? <>
+        {coveredBy && <p className="muted-text" role="status" title="Select that layer, hide it, or set its Source to Layer below.">Covered by {coveredBy.name}; changes here won't show.</p>}
+        <LayerShapeControls layer={selected} isBottomLayer={project.layers[0]?.id === selected.id} onChooseKaleidoscopeImage={() => kaleidoscopeInputRef.current?.click()} edit={editLayer} onAnimateKey={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} seed={project.seed} duration={project.duration} notify={notify} oilFine={oilFine} setOilFine={setOilFine}
+          graphicAudioSlot={<>
+            <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
+            <p className="muted-text">Sound lifts highlights in playback; export keeps loop timing.</p>
+          </>}
+          scopeAudioSlot={<details className="control-section"><summary>Smoke audio input</summary>
+            <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
+            <p className="muted-text">Drives playback; exports use the looping phrase.</p>
+          </details>}
+          parametersSlot={selected.kind === 'meridian' ? <MeridianControls soundSlot={<ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />} layer={selected} edit={editLayer} performance={meridianPerformance} notify={notify} onAnimateKey={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} /> : undefined}
+          imageSlot={<>{selected.kind === 'image' && <div className="image-settings">{selected.image ? <img src={selected.image.dataUrl} alt={selected.image.name} /> : <p>Import a PNG or JPEG to begin.</p>}<label>Image fit<select aria-label="Image fit" value={selected.image?.fit ?? 'contain'} onChange={e => editLayer(l => ({ ...l, image: l.image ? { ...l.image, fit: e.target.value as 'contain' | 'cover' } : undefined }))}><option value="contain">Contain</option><option value="cover">Cover</option></select></label><ChoiceParameter label="Mirror" name="Image mirror" options={mirrorModes} value={selected.params.mirror} onChange={mirror => editLayer(l => ({ ...l, params: { ...l.params, mirror } }))} /></div>}</>} surfaceSlot={<>{isInstrument(selected.kind)&&<SurfaceEditor layer={selected} onChange={surface=>editLayer(l=>{const next={...l};if(surface)next.surface=surface;else delete next.surface;return next;})} onStart={beginGesture} onEnd={endGesture}/>}</>} />
+      </> : tab === 'Motion' ? <MacroPins.Provider value={null}>
+                <label className="stacked-label">Parameter<select aria-label="Motion parameter" value={selectedModKey} onChange={e => setModKey(e.target.value)}>{routeDefinitions.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}{!motionParameters(definitions).some(d => d.key === selectedModKey) && allDefinitions.some(d => d.key === selectedModKey) && <option value={selectedModKey}>{allDefinitions.find(d => d.key === selectedModKey)!.label} · other family</option>}<option value="opacity">Layer opacity</option><optgroup label="Layer transform"><option value="transform.x">Horizontal</option><option value="transform.y">Vertical</option><option value="transform.scale">Size</option><option value="transform.rotation">Rotation</option></optgroup></select></label>
+        <label className="stacked-label">Motion source<select aria-label="Motion source" value={modulation?.kind ?? 'off'} onChange={e => changeMod(e.target.value === 'off' ? undefined : { ...(modulation ?? defaultMod(e.target.value as Modulation['kind'])), kind: e.target.value as Modulation['kind'] })}><option value="off">Off</option><option value="sine">Sine</option><option value="pulse">Pulse</option><option value="noise">Smooth noise</option><option value="keyframes">Keyframes</option></select></label>
+        {modulation ? <>{!modulation.range&&<Parameter definition={{ key: 'amount', label: 'Depth', min: 0, max: 1, step: .01, default: .2, section: 'Motion' }} value={modulation.amount} animated={false} onChange={n => changeMod({ ...modulation, amount: n })} onStart={beginGesture} onEnd={endGesture} />}<Parameter definition={{ key: 'cycles', label: 'Cycles per loop', min: 1, max: 8, step: 1, default: 1, section: 'Motion' }} value={modulation.cycles} animated={false} onChange={n => changeMod({ ...modulation, cycles: n })} onStart={beginGesture} onEnd={endGesture} /><Parameter definition={{ key: 'phase', label: 'Phase offset', min: 0, max: 1, step: .01, default: 0, section: 'Motion' }} value={modulation.phase} animated={false} onChange={n => changeMod({ ...modulation, phase: n })} onStart={beginGesture} onEnd={endGesture} />{modulation.kind === 'keyframes' && <KeyframeCurve mod={modulation} onChange={changeMod} onStart={beginGesture} onEnd={endGesture} />}<button className="wide-button" onClick={() => changeMod(undefined)}>Remove animation</button></> : <p className="muted-text">Choose a motion source.</p>}
+        {modulation && <section className="control-section"><label className="stacked-label" title="Endpoints define the full movement without clipping at the control limits. Depth applies to offset routes.">Animation range<select aria-label="Animation range" value={modulation.range?'endpoints':'offset'} onChange={e=>{if(e.target.value==='offset'){const {range,...rest}=modulation;changeMod(rest);}else{const d=allDefinitions.find(d=>d.key===selectedModKey),bounds=d?[d.min,d.max]:selectedModKey==='opacity'?[0,1]:selectedModKey==='transform.scale'?[.05,8]:selectedModKey==='transform.rotation'?[-TAU,TAU]:[-2,2];changeMod({...modulation,range:{min:bounds[0],max:bounds[1]}});}}}><option value="offset">Offset from base</option><option value="endpoints">Smooth between endpoints</option></select></label>{modulation.range&&<div className="endpoint-controls">{(['min','max'] as const).map(key=><label key={key}>{key==='min'?'Lower endpoint':'Upper endpoint'}<input type="number" aria-label={key==='min'?'Lower endpoint':'Upper endpoint'} step="any" value={modulation.range![key]} onChange={e=>{const n=Number(e.target.value),d=allDefinitions.find(d=>d.key===selectedModKey),bounds=d?[d.min,d.max]:selectedModKey==='opacity'?[0,1]:selectedModKey==='transform.scale'?[.05,8]:selectedModKey==='transform.rotation'?[-TAU,TAU]:[-2,2];if(Number.isFinite(n)&&n>=bounds[0]&&n<=bounds[1]&&(key==='min'?n<modulation.range!.max:n>modulation.range!.min))changeMod({...modulation,range:{...modulation.range!,[key]:n}});}}/></label>)}</div>}</section>}
+        <section className="control-section"><h3>Active routes</h3>{Object.entries(selected.modulations).length ? Object.entries(selected.modulations).map(([key, mod]) => routeHidden?.has(key) ? <p className="muted-text" key={key}>{allDefinitions.find(d => d.key === key)?.label ?? key}: waits until this control is in use again.</p> : <button className="route-row" key={key} onClick={() => setModKey(key)}><Icon name="wave" size={15} /><span>{allDefinitions.find(d => d.key === key)?.label ?? key}</span><small>{motionIgnored(selected, key) ? 'Not used on Evolve' : `${mod.kind} · ${mod.cycles}×`}</small></button>) : <p className="muted-text">No parameter animations.</p>}</section>
+      </MacroPins.Provider> : <>
+        <FinishSections hasLayerBelow={visibleBelow(project.layers, selected.id)} layer={selected} definitions={definitions} edit={editLayer} animate={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} open={finishOpen} onOpen={setFinishOpen} layerPanels={[
+          { id: 'transform', label: 'Transform', summary: selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1 ? 'Moved' : '', on: !!(selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1), content: <MacroPins.Provider value={null}>{([{ key: 'x', label: 'Horizontal', min: -2, max: 2, step: .01, default: 0 }, { key: 'y', label: 'Vertical', min: -2, max: 2, step: .01, default: 0 }, { key: 'scale', label: 'Size', min: .05, max: 8, step: .01, default: 1 }, { key: 'rotation', label: 'Rotation', min: -Math.PI, max: Math.PI, step: .01, default: 0 }] as const).map(d => <Parameter key={d.key} definition={{ ...d, section: 'Shape' }} value={selected.transform[d.key]} animated={!!selected.modulations[`transform.${d.key}`]} onChange={n => editLayer(l => ({ ...l, transform: { ...l.transform, [d.key]: n } }))} onAnimate={() => { setModKey(`transform.${d.key}`); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} />)}</MacroPins.Provider> },
+          { id: 'mask', label: 'Mask', summary: selected.mask.kind === 'none' ? '' : selected.mask.kind === 'image' ? 'Image' : selected.mask.kind === 'circle' ? 'Circle' : 'Rectangle', on: selected.mask.kind !== 'none', content: <MacroPins.Provider value={null}><label className="stacked-label">Mask shape<select value={selected.mask.kind} onChange={e => { const kind = e.target.value as Layer['mask']['kind']; if (kind === 'image' && !selected.mask.dataUrl) maskInput.current?.click(); else editLayer(l => ({ ...l, mask: { kind, softness: l.mask.softness, invert: l.mask.invert, size: l.mask.size, ...(kind === 'image' ? { dataUrl: l.mask.dataUrl } : {}) } })); }}><option value="none">None</option><option value="circle">Circle</option><option value="rectangle">Rectangle</option><option value="image">Imported image</option></select></label>{selected.mask.kind !== 'none' && <><Parameter definition={{ key: 'size', label: 'Mask size', min: .05, max: 2, step: .01, default: 1, section: 'Shape' }} value={selected.mask.size} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, size: n } }))} onStart={beginGesture} onEnd={endGesture} /><Parameter definition={{ key: 'softness', label: 'Feather', min: 0, max: 1, step: .01, default: .1, section: 'Shape' }} value={selected.mask.softness} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, softness: n } }))} onStart={beginGesture} onEnd={endGesture} /><label className="checkbox-row"><input type="checkbox" checked={selected.mask.invert} onChange={e => editLayer(l => ({ ...l, mask: { ...l.mask, invert: e.target.checked } }))} />Invert mask</label>{selected.mask.kind === 'image' && <button className="wide-button" onClick={() => maskInput.current?.click()}>Replace mask image</button>}</>}</MacroPins.Provider> },
+          { id: 'output', label: 'Output', summary: project.highlights === 'exact' ? 'Exact colour' : '', content: <><label className="checkbox-row"><input type="checkbox" aria-label="Exact colour" checked={project.highlights === 'exact'} onChange={e => edit(p => ({ ...p, highlights: e.target.checked ? 'exact' : 'soft' }))} />Exact colour (no highlight roll-off)</label><p className="muted-text">Off for lit 3D and glowing sources.</p>{(() => { const blockers = tileBlockers(project); return <><label className="checkbox-row"><input type="checkbox" aria-label="Tile edges" checked={!!project.tileEdges} disabled={blockers.length > 0} onChange={e => edit(p => { const { tileEdges: _off, ...rest } = p; return e.target.checked ? { ...rest, tileEdges: true } : rest; })} />Tile edges</label><p className="muted-text">Export repeats seamlessly in both directions.</p>{blockers.map((b, i) => <p key={i} className="muted-text">{b}</p>)}</>; })()}</> },
+          { id: 'background', label: 'Background', summary: project.transparent ? 'Transparent' : project.background, content: <><label className="checkbox-row"><input type="checkbox" checked={project.transparent} onChange={e => edit(p => ({ ...p, transparent: e.target.checked }))} />Transparent background</label><label className="background-color">Background color<input aria-label="Background color" type="color" value={project.background} onChange={e => edit(p => ({ ...p, background: e.target.value }))} /></label></> },
+        ]} />
+      </>}</div></MacroPins.Provider>
+    </> : <div className="empty-inspector"><Icon name="layers" size={32} /><h2>No layers</h2><p>Add an instrument or image to begin.</p><button className="secondary-button" onClick={() => addLayer('surface')}>Add surface</button></div>}</aside>
+  );
+  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews menuContext={`${mode} ${exporting} ${exportOpen}`} /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`} style={{ ['--lib-w' as string]: `${libraryHidden ? 0 : workspace.libraryShown ? workspace.libraryWidth : 28}px` }}>
+    <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
+    <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
+    <input ref={maskInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], true); e.target.value = ''; }} />
+    <TopBar mode={mode} exporting={exporting} studio={studioDoc} onSwitch={to => workspaceApi.go(to)} />
+    <div className="ws-toolbar studio-toolbar" inert={mode !== 'studio'}>
+      {!sideMode && shapeEdit?.draft && <div className="shape-edit-bar" role="status"><span>Draft of <strong>{shapeEdit.shapeName}</strong> · {draftStatus}{draftZones.length > 1 && ` · Apply changes zones ${draftZones.map(z => z + 1).join(', ')}: they share this look`}</span><button className="primary-button" disabled={draftStarting} title={draftStarting ? 'The last change to this look is still starting. Your draft is kept.' : undefined} onClick={applyDraft}>{draftStarting ? 'Starting…' : draftShowRunning ? 'Apply to show' : 'Apply to clip'}</button><button className="secondary-button" onClick={discardDraft}>Discard</button></div>}
+      {!sideMode && shapeEdit && !shapeEdit.draft && shapeEdit.from === 'library' && <LookEditBar sourceId={shapeEdit.sourceId} onDone={() => closeShapeEdit('studio')} />}
+      {!sideMode && shapeEdit && !shapeEdit.draft && shapeEdit.from !== 'library' && <div className="shape-edit-bar" role="status">Editing <strong>{shapeEdit.shapeName}</strong> from {shapeEdit.from === 'perform' ? 'Perform' : 'Map'} · changes show on the projector<button className="primary-button" onClick={() => finishShapeEdit(shapeEdit.from === 'perform' ? 'perform' : 'map')}>Back to {shapeEdit.from === 'perform' ? 'Perform' : 'Map'}</button></div>}
+      <div className="header-actions"><button className="icon-button" title="Undo · ⌘Z" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button><button className="icon-button" title="Redo · ⇧⌘Z" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button><span className="divider" /><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button>{!shapeEdit && <button className="text-button" title="Put this composition in the show as a look" onClick={addToShow}>Add to show</button>}<button className="primary-button" disabled={!!shapeEdit} title={shapeEdit ? shapeEdit.from === 'library' ? 'Choose Done to export your own composition' : 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></div>
+    </div>
+
+    <div className="shell-body">
+    <Library mode={mode} shown={workspace.libraryShown} hidden={libraryHidden} width={workspace.libraryWidth} chip={mode === 'studio' ? workspace.libraryChipCreate : workspace.libraryChip}
+      onToggle={workspace.toggleLibrary} onWidth={workspace.setLibraryWidth} onChip={chip => workspace.setLibraryChip(chip, mode === 'studio')} onOpen={mode === 'studio' ? openFromLibrary : undefined}
+      create={mode === 'studio' ? { instruments: libraryInstruments, presets: libraryPresets, search: librarySearch, onSearch: setLibrarySearch } : undefined} />
+    <main className="workspace" inert={mode !== 'studio'}>
 
     <section className="center-panel"><div className="viewer-toolbar">
-      <div className="workspace-tools"><button ref={workspace.libraryButton} className={`workspace-tool ${workspace.libraryOpen ? 'active' : ''}`} aria-label="Open library" aria-expanded={workspace.libraryOpen} aria-controls="library-drawer" popoverTarget="library-drawer" title="Library · B"><Icon name="library" size={16}/><span>Library</span></button><button ref={workspace.layersButton} className={`workspace-tool ${workspace.layersExpanded ? 'active' : ''}`} aria-label="Toggle layer list" aria-expanded={workspace.layersExpanded} aria-controls="layer-panel" onClick={workspace.toggleLayers} disabled={workspace.focusMode} title="Layers · L"><Icon name="layers" size={16}/></button><span className="viewer-meta">{project.width} × {project.height}<span> · {Number((project.fps.num / project.fps.den).toFixed(2))} fps</span></span></div>
+      <div className="workspace-tools"><button ref={workspace.layersButton} className={`workspace-tool ${workspace.layersExpanded ? 'active' : ''}`} aria-label="Toggle layer list" aria-expanded={workspace.layersExpanded} aria-controls="layer-panel" onClick={workspace.toggleLayers} disabled={workspace.focusMode} title="Layers"><Icon name="layers" size={16}/></button><span className="viewer-meta">{selected && <strong>{selected.name}</strong>}{project.width} × {project.height}<span> · {Number((project.fps.num / project.fps.den).toFixed(2))} fps</span></span></div>
       <div className="viewer-options"><span className="live-badge"><i />{exporting ? 'Exporting' : playing ? 'Playing' : 'Paused'}</span><button className={checker ? 'selected-tool' : ''} title="Toggle transparency checker" aria-pressed={checker} onClick={() => setChecker(v => !v)}><Icon name="grid" size={15} /></button><button ref={workspace.inspectorButton} className={`workspace-tool ${workspace.inspectorOpen && !workspace.focusMode ? 'active' : ''}`} aria-label="Toggle inspector" aria-expanded={workspace.inspectorOpen && !workspace.focusMode} aria-controls="inspector-panel" onClick={workspace.toggleInspector} disabled={workspace.focusMode} title="Inspector · I"><Icon name="inspector" size={16}/></button><button ref={workspace.focusButton} className="workspace-tool focus-toggle" aria-label={workspace.focusMode ? 'Exit focus mode' : 'Focus preview'} aria-pressed={workspace.focusMode} onClick={workspace.toggleFocus} title={workspace.focusMode ? 'Exit focus · F or Esc' : 'Focus preview · F'}><Icon name="focus" size={16}/><span>{workspace.focusMode ? 'Exit focus' : 'Focus'}</span></button></div>
     </div>
-      <div className="preview-stage">{flashGuardOff && <div className="m-flash-warning" role="alert">Meridian flash guard is off</div>}<Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
+      <div className={`preview-stage${lookDragging ? ' drop-ok' : ''}${lookDragging && viewerOver ? ' drop-over' : ''}`}
+        onDragEnter={lookOver} onDragOver={lookOver}
+        onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setViewerOver(false); }}
+        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}>{flashGuardOff && <div className="m-flash-warning" role="alert">Meridian flash guard is off</div>}<Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
         const current = projectRef.current;
         const before = current.layers.find(l => l.id === layer.id);
         if (before && !sameCanvasValues(before, layer)) replace({ ...current, layers: current.layers.map(l => l.id === layer.id ? layer : l) }, record);
       }} onVary={randomizeEffect} onNotice={notify} />{project.tileEdges && <label className="checkbox-row tiled-view"><input type="checkbox" aria-label="Tiled view" checked={tiledView} onChange={e => setTiledView(e.target.checked)} />Tiled view (2 × 2 preview, not saved or exported)</label>}</div>
+      <aside className="left-panel" id="layer-panel" aria-label="Composition layers">
+        <div className="layers-heading"><div><span className="layer-heading-label">Layers</span><span>{project.layers.length}/4</span></div><button className="icon-button" title="Add instrument" aria-label="Add instrument" onClick={showInstruments}><Icon name="plus" size={16} /></button></div>
+        <div className="layer-list">{[...project.layers].reverse().map((layer, reversedIndex) => { const index = project.layers.length - reversedIndex - 1; return <div key={layer.id} className={`layer-row ${selected?.id === layer.id ? 'selected' : ''} ${layer.visible ? '' : 'layer-is-hidden'}`} onClick={() => setSelectedId(layer.id)}><button className="layer-visibility" title={layer.visible ? 'Hide layer' : 'Show layer'} onClick={e => { e.stopPropagation(); editLayer(l => ({ ...l, visible: !l.visible }), layer.id); }}><Icon name={layer.visible ? 'eye' : 'eyeOff'} size={15} /></button><button className="layer-select" title={layer.visible ? layer.name : `${layer.name} · Hidden`} aria-description={layer.visible ? 'Visible layer' : 'Hidden layer'} aria-label={`Select ${layer.name}`} aria-pressed={selected?.id === layer.id} onClick={() => setSelectedId(layer.id)}><span className={`layer-glyph ${layer.kind}`}><Icon name={layer.kind} size={18} /></span><div className="layer-name"><strong>{layer.name}</strong><small>{layer.blend} · {Math.round(layer.opacity * 100)}%<i style={{ ['--op' as string]: layer.opacity }} /></small></div></button><button className="icon-button layer-randomize" title={`Randomize ${layer.name}`} aria-label={`Randomize ${layer.name}`} onClick={e => { e.stopPropagation(); randomizeEffect(layer.id); }}><Icon name="shuffle" size={14} /></button><div className="layer-order"><button title="Move layer forward" disabled={index === project.layers.length - 1} onClick={e => { e.stopPropagation(); moveLayer(index, 1); }}><Icon name="up" size={12} /></button><button title="Move layer backward" disabled={index === 0} onClick={e => { e.stopPropagation(); moveLayer(index, -1); }}><Icon name="down" size={12} /></button></div></div>; })}</div>
+        <button className="layer-panel-toggle" onClick={workspace.toggleLayers} title={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'} aria-label={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'}><Icon name={workspace.layersExpanded ? 'down' : 'up'} size={14}/></button>
+      </aside>
       <Transport project={project} phase={phase} playing={playing} onPlaying={() => {if(isEvolving(project)&&phase.current>=TAU){phase.current=0;setPlaying(true);}else setPlaying(v=>!v);}} onDuration={n => edit(p => ({ ...p, duration: n }))}>
         <div className="variation-actions"><button className="variation-button" aria-label="Randomize effect" title="Coherent variations within this effect; respects Keep locks" disabled={!selected} onClick={() => { if (selected) randomizeEffect(selected.id); }}><Icon name="shuffle" size={14} />Vary</button><button className="icon-button variation-settings-toggle" ref={workspace.variationButton} aria-label="Variation settings" aria-expanded={workspace.variationOpen} aria-controls="variation-settings" popoverTarget="variation-settings" title="Variation amount and Keep locks"><Icon name="settings" size={16}/></button></div>
         <div id="variation-settings" className="variation-settings" popover="auto" ref={workspace.variation} onToggle={e=>workspace.setVariationOpen(e.currentTarget.matches(':popover-open'))}>
@@ -586,44 +856,16 @@ export default function App() {
       </Transport>
     </section>
 
-    <aside className="right-panel" id="inspector-panel" aria-label="Layer inspector">{selected ? <>
-      <div className="inspector-title"><span className="eyebrow">Selected layer</span><div><Icon name={selected.kind} size={20} /><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><button className="icon-button" title="Duplicate layer" disabled={project.layers.length >= 4} onClick={() => { const copy = structuredClone(selected); copy.id = uid(); copy.name = `${copy.name.slice(0, 54)} copy`; edit(p => ({ ...p, layers: [...p.layers, copy] })); setSelectedId(copy.id); }}><Icon name="copy" size={15} /></button><button className="icon-button" title="Delete layer" disabled={project.layers.length <= 1} onClick={() => { const layers = project.layers.filter(l => l.id !== selected.id); edit(p => ({ ...p, layers })); setSelectedId(layers.at(-1)?.id ?? ''); }}><Icon name="trash" size={15} /></button></div></div>
-      <div className="tab-switch inspector-tabs">{(['Shape', 'Motion', 'Finish'] as const).map(t => <button key={t} aria-pressed={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
-      <div className="inspector-content">{tab === 'Shape' ? <>
-        {coveredBy && <p className="muted-text" role="status">Covered by {coveredBy.name} above, so changes here won't show. Select that layer, hide it, or set its Source to Layer below.</p>}
-        <LayerShapeControls layer={selected} isBottomLayer={project.layers[0]?.id === selected.id} onChooseKaleidoscopeImage={() => kaleidoscopeInputRef.current?.click()} edit={editLayer} onAnimateKey={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} seed={project.seed} duration={project.duration} notify={notify} oilFine={oilFine} setOilFine={setOilFine}
-          graphicAudioSlot={<>
-            <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
-            <p className="muted-text">Sound lifts the highlights during playback. The tile motion keeps its loop timing, including on export.</p>
-          </>}
-          scopeAudioSlot={<details className="control-section"><summary>Smoke audio input</summary>
-            <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
-            <p className="muted-text">The input drives playback. Exports use the repeating smoke phrase.</p>
-          </details>}
-          parametersSlot={selected.kind === 'meridian' ? <MeridianControls soundSlot={<ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />} layer={selected} edit={editLayer} performance={meridianPerformance} notify={notify} onAnimateKey={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} /> : undefined}
-          imageSlot={<>{selected.kind === 'image' && <div className="image-settings">{selected.image ? <img src={selected.image.dataUrl} alt={selected.image.name} /> : <p>Import a PNG or JPEG to begin.</p>}<label>Image fit<select aria-label="Image fit" value={selected.image?.fit ?? 'contain'} onChange={e => editLayer(l => ({ ...l, image: l.image ? { ...l.image, fit: e.target.value as 'contain' | 'cover' } : undefined }))}><option value="contain">Contain</option><option value="cover">Cover</option></select></label><ChoiceParameter label="Mirror" name="Image mirror" options={mirrorModes} value={selected.params.mirror} onChange={mirror => editLayer(l => ({ ...l, params: { ...l.params, mirror } }))} /></div>}</>} surfaceSlot={<>{isInstrument(selected.kind)&&<SurfaceEditor layer={selected} onChange={surface=>editLayer(l=>{const next={...l};if(surface)next.surface=surface;else delete next.surface;return next;})} onStart={beginGesture} onEnd={endGesture}/>}</>} />
-      </> : tab === 'Motion' ? <>
-        <p className="motion-help">Animate a parameter over the {isEvolving(project)?'clip':'loop'}.</p>
-        <label className="stacked-label">Parameter<select aria-label="Motion parameter" value={selectedModKey} onChange={e => setModKey(e.target.value)}>{routeDefinitions.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}{!motionParameters(definitions).some(d => d.key === selectedModKey) && allDefinitions.some(d => d.key === selectedModKey) && <option value={selectedModKey}>{allDefinitions.find(d => d.key === selectedModKey)!.label} · other family</option>}<option value="opacity">Layer opacity</option><optgroup label="Layer transform"><option value="transform.x">Horizontal</option><option value="transform.y">Vertical</option><option value="transform.scale">Size</option><option value="transform.rotation">Rotation</option></optgroup></select></label>
-        <label className="stacked-label">Motion source<select aria-label="Motion source" value={modulation?.kind ?? 'off'} onChange={e => changeMod(e.target.value === 'off' ? undefined : { ...(modulation ?? defaultMod(e.target.value as Modulation['kind'])), kind: e.target.value as Modulation['kind'] })}><option value="off">Off</option><option value="sine">Sine</option><option value="pulse">Pulse</option><option value="noise">Smooth noise</option><option value="keyframes">Keyframes</option></select></label>
-        {modulation ? <>{!modulation.range&&<Parameter definition={{ key: 'amount', label: 'Depth', min: 0, max: 1, step: .01, default: .2, section: 'Motion' }} value={modulation.amount} animated={false} onChange={n => changeMod({ ...modulation, amount: n })} onStart={beginGesture} onEnd={endGesture} />}<Parameter definition={{ key: 'cycles', label: 'Cycles per loop', min: 1, max: 8, step: 1, default: 1, section: 'Motion' }} value={modulation.cycles} animated={false} onChange={n => changeMod({ ...modulation, cycles: n })} onStart={beginGesture} onEnd={endGesture} /><Parameter definition={{ key: 'phase', label: 'Phase offset', min: 0, max: 1, step: .01, default: 0, section: 'Motion' }} value={modulation.phase} animated={false} onChange={n => changeMod({ ...modulation, phase: n })} onStart={beginGesture} onEnd={endGesture} />{modulation.kind === 'keyframes' && <KeyframeCurve mod={modulation} onChange={changeMod} onStart={beginGesture} onEnd={endGesture} />}<button className="wide-button" onClick={() => changeMod(undefined)}>Remove animation</button></> : <div className="empty-note"><Icon name="wave" size={28} /><p>Choose a motion source.</p></div>}
-        {modulation && <section className="control-section"><label className="stacked-label">Animation range<select aria-label="Animation range" value={modulation.range?'endpoints':'offset'} onChange={e=>{if(e.target.value==='offset'){const {range,...rest}=modulation;changeMod(rest);}else{const d=allDefinitions.find(d=>d.key===selectedModKey),bounds=d?[d.min,d.max]:selectedModKey==='opacity'?[0,1]:selectedModKey==='transform.scale'?[.05,8]:selectedModKey==='transform.rotation'?[-TAU,TAU]:[-2,2];changeMod({...modulation,range:{min:bounds[0],max:bounds[1]}});}}}><option value="offset">Offset from base</option><option value="endpoints">Smooth between endpoints</option></select></label>{modulation.range&&<div className="endpoint-controls">{(['min','max'] as const).map(key=><label key={key}>{key==='min'?'Lower endpoint':'Upper endpoint'}<input type="number" aria-label={key==='min'?'Lower endpoint':'Upper endpoint'} step="any" value={modulation.range![key]} onChange={e=>{const n=Number(e.target.value),d=allDefinitions.find(d=>d.key===selectedModKey),bounds=d?[d.min,d.max]:selectedModKey==='opacity'?[0,1]:selectedModKey==='transform.scale'?[.05,8]:selectedModKey==='transform.rotation'?[-TAU,TAU]:[-2,2];if(Number.isFinite(n)&&n>=bounds[0]&&n<=bounds[1]&&(key==='min'?n<modulation.range!.max:n>modulation.range!.min))changeMod({...modulation,range:{...modulation.range!,[key]:n}});}}/></label>)}</div>}<p className="motion-help">Endpoints define the full movement without clipping at the control limits. Depth applies to offset routes.</p></section>}
-        <section className="control-section"><h3>Active routes</h3>{Object.entries(selected.modulations).length ? Object.entries(selected.modulations).map(([key, mod]) => routeHidden?.has(key) ? <p className="muted-text" key={key}>{allDefinitions.find(d => d.key === key)?.label ?? key}: waits until this control is in use again.</p> : <button className="route-row" key={key} onClick={() => setModKey(key)}><Icon name="wave" size={15} /><span>{allDefinitions.find(d => d.key === key)?.label ?? key}</span><small>{motionIgnored(selected, key) ? 'Not used on Evolve' : `${mod.kind} · ${mod.cycles}×`}</small></button>) : <p className="muted-text">No parameter animations.</p>}</section>
-      </> : <>
-        <FinishSections hasLayerBelow={visibleBelow(project.layers, selected.id)} layer={selected} definitions={definitions} edit={editLayer} animate={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} open={finishOpen} onOpen={setFinishOpen} layerPanels={[
-          { id: 'transform', label: 'Transform', summary: selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1 ? 'Moved' : '', on: !!(selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1), content: <>{([{ key: 'x', label: 'Horizontal', min: -2, max: 2, step: .01, default: 0 }, { key: 'y', label: 'Vertical', min: -2, max: 2, step: .01, default: 0 }, { key: 'scale', label: 'Size', min: .05, max: 8, step: .01, default: 1 }, { key: 'rotation', label: 'Rotation', min: -Math.PI, max: Math.PI, step: .01, default: 0 }] as const).map(d => <Parameter key={d.key} definition={{ ...d, section: 'Shape' }} value={selected.transform[d.key]} animated={!!selected.modulations[`transform.${d.key}`]} onChange={n => editLayer(l => ({ ...l, transform: { ...l.transform, [d.key]: n } }))} onAnimate={() => { setModKey(`transform.${d.key}`); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} />)}</> },
-          { id: 'mask', label: 'Mask', summary: selected.mask.kind === 'none' ? '' : selected.mask.kind === 'image' ? 'Image' : selected.mask.kind === 'circle' ? 'Circle' : 'Rectangle', on: selected.mask.kind !== 'none', content: <><label className="stacked-label">Mask shape<select value={selected.mask.kind} onChange={e => { const kind = e.target.value as Layer['mask']['kind']; if (kind === 'image' && !selected.mask.dataUrl) maskInput.current?.click(); else editLayer(l => ({ ...l, mask: { kind, softness: l.mask.softness, invert: l.mask.invert, size: l.mask.size, ...(kind === 'image' ? { dataUrl: l.mask.dataUrl } : {}) } })); }}><option value="none">None</option><option value="circle">Circle</option><option value="rectangle">Rectangle</option><option value="image">Imported image</option></select></label>{selected.mask.kind !== 'none' && <><Parameter definition={{ key: 'size', label: 'Mask size', min: .05, max: 2, step: .01, default: 1, section: 'Shape' }} value={selected.mask.size} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, size: n } }))} onStart={beginGesture} onEnd={endGesture} /><Parameter definition={{ key: 'softness', label: 'Feather', min: 0, max: 1, step: .01, default: .1, section: 'Shape' }} value={selected.mask.softness} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, softness: n } }))} onStart={beginGesture} onEnd={endGesture} /><label className="checkbox-row"><input type="checkbox" checked={selected.mask.invert} onChange={e => editLayer(l => ({ ...l, mask: { ...l.mask, invert: e.target.checked } }))} />Invert mask</label>{selected.mask.kind === 'image' && <button className="wide-button" onClick={() => maskInput.current?.click()}>Replace mask image</button>}</>}</> },
-          { id: 'output', label: 'Output', summary: project.highlights === 'exact' ? 'Exact colour' : '', content: <><label className="checkbox-row"><input type="checkbox" aria-label="Exact colour" checked={project.highlights === 'exact'} onChange={e => edit(p => ({ ...p, highlights: e.target.checked ? 'exact' : 'soft' }))} />Exact colour (no highlight roll-off)</label><p className="muted-text">Keeps palette colours at their exact values. Turn off for lit 3D and glowing sources, whose highlights then roll off softly.</p>{(() => { const blockers = tileBlockers(project); return <><label className="checkbox-row"><input type="checkbox" aria-label="Tile edges" checked={!!project.tileEdges} disabled={blockers.length > 0} onChange={e => edit(p => { const { tileEdges: _off, ...rest } = p; return e.target.checked ? { ...rest, tileEdges: true } : rest; })} />Tile edges</label><p className="muted-text">The exported clip repeats seamlessly side by side and top to bottom, for mapping copies onto neighbouring surfaces.</p>{blockers.map((b, i) => <p key={i} className="muted-text">{b}</p>)}</>; })()}</> },
-          { id: 'background', label: 'Background', summary: project.transparent ? 'Transparent' : project.background, content: <><label className="checkbox-row"><input type="checkbox" checked={project.transparent} onChange={e => edit(p => ({ ...p, transparent: e.target.checked }))} />Transparent background</label><label className="background-color">Background color<input aria-label="Background color" type="color" value={project.background} onChange={e => edit(p => ({ ...p, background: e.target.value }))} /></label></> },
-        ]} />
-      </>}</div>
-    </> : <div className="empty-inspector"><Icon name="layers" size={32} /><h2>No layers</h2><p>Add an instrument or image to begin.</p><button className="secondary-button" onClick={() => addLayer('surface')}>Add surface</button></div>}</aside>
+    {!sideMode && inspector}
     </main>
-    {mode === 'live' && <LivePanel header={modeSwitch} onError={reportError} />}
-    {mode === 'map' && <MapPanel header={modeSwitch} onError={reportError} onEditInStudio={editShapeInStudio} />}
-    {mode === 'perform' && <PerformPanel header={modeSwitch} onError={reportError} onEditClip={(sourceId, name) => editShapeInStudio(sourceId, '', { name })} onCopyClip={copy => editShapeInStudio(copy.sourceId, '', { name: copy.clip.name, copy })} draftName={shapeEdit?.draft ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} />}
+    </div>
+    {mode === 'live' && <LivePanel onError={reportError} />}
+    {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} onShowLibrary={showLibrary} />}
+    {mode === 'perform' && <PerformPanel onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} sidebar={sideMode ? inspector : undefined} onShowLibrary={showLibrary} />}
 
-    <footer className="app-footer" inert={mode !== 'studio'}><span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>B</kbd> library <kbd>L</kbd> layers <kbd>I</kbd> inspector</span><span className="footer-status"><span className={status && (!status.ffmpeg || !status.ffprobe) ? 'engine-unavailable' : ''}>{status?.ffmpeg && status.ffprobe ? 'Export engine ready' : status ? 'Export engine unavailable' : 'Movies and sequences require the desktop app'}</span><span className="build-label" title={`Commit ${__FORM_FIELD_BUILD__.commit}${__FORM_FIELD_BUILD__.modified ? ' with uncommitted changes' : ''} · built ${new Date(__FORM_FIELD_BUILD__.date).toLocaleString()}`}>v{__FORM_FIELD_BUILD__.version} · build {__FORM_FIELD_BUILD__.build}{__FORM_FIELD_BUILD__.modified ? '+' : ''}</span></span></footer>
+    <StatusLine mode={mode}
+      idle={mode !== 'studio' ? undefined : <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span>}
+      extra={mode === 'studio' && <><span className={status && (!status.ffmpeg || !status.ffprobe) ? 'sl-warn' : ''}>{status?.ffmpeg && status.ffprobe ? 'Export engine ready' : status ? 'Export engine unavailable' : 'Movies and sequences require the desktop app'}</span><span className="sl-build" title={`Commit ${__FORM_FIELD_BUILD__.commit}${__FORM_FIELD_BUILD__.modified ? ' with uncommitted changes' : ''} · built ${new Date(__FORM_FIELD_BUILD__.date).toLocaleString()}`}>v{__FORM_FIELD_BUILD__.version} · build {__FORM_FIELD_BUILD__.build}{__FORM_FIELD_BUILD__.modified ? '+' : ''}</span></>} />
     {!exportOpen && <Notices message={message} error={error} onDismiss={() => setError('')} />}
 
     {exportOpen && <ExportDialog busy={exporting} onClose={() => setExportOpen(false)}><section className="export-modal"><Notices message={message} error={error} onDismiss={() => setError('')} /><div className="modal-title"><div><h2 id="export-heading">Export</h2></div><button className="icon-button" disabled={exporting} onClick={() => setExportOpen(false)} aria-label="Close export"><Icon name="close" /></button></div>
@@ -638,7 +880,7 @@ export default function App() {
       <div className="export-actions"><button className="secondary-button" disabled={exporting || stillBusy} onClick={() => void still()}><Icon name="image" size={16} />{stillBusy ? 'Rendering still…' : 'Save PNG still'}</button>{exporting ? <button className="secondary-button danger" onClick={async () => { cancel.current = true; try { if (activeJob.current) await window.studio?.cancelExport(activeJob.current); } catch (e) { reportError(String(e)); } }}>Stop safely</button> : <button className="primary-button" onClick={() => void startExport()} disabled={stillBusy || !window.studio || !status || !status.ffmpeg || !status.ffprobe}><Icon name="download" size={16} />{isEvolving(project)?'Render clip':'Render loop'}</button>}</div>
       {jobs.some(j => ['interrupted', 'cancelled', 'failed'].includes(j.status)) && <div className="recoverable-jobs"><h3>Recoverable jobs</h3>{jobs.filter(j => ['interrupted', 'cancelled', 'failed'].includes(j.status)).slice(0, 3).map(job => <div key={job.id}><span>{job.request.project.name}<small>{job.completedFrames.length}/{job.totalFrames} frames · {job.status}</small></span><button disabled={exporting} onClick={async () => { try { const resumed = await window.studio!.resumeExport(job.id); await runJob(resumed); } catch (e) { reportError(String(e)); } }}>Resume <Icon name="arrow" size={13} /></button></div>)}</div>}
     </section></ExportDialog>}
-  </div>;
+  </div></CommandProvider>;
 }
 
 function slug(name: string) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'composition'; }

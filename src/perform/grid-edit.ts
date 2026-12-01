@@ -1,5 +1,6 @@
 /** Editing the Perform grid. Pure: each function returns a new set, and a clip still playing or queued is never dropped. */
-import { playedBy, type ShowDocument } from '../map/show';
+import { inShow, type ShowDocument } from '../map/show';
+import type { EditAction } from '../map/editor';
 import type { LauncherState } from './launcher';
 import { MAX_PERFORM_SCENES, ZONE_COUNT, type Clip, type PerformanceSet, type Zone } from './types';
 
@@ -11,7 +12,7 @@ export function savedShow(show: ShowDocument): ShowDocument {
   const performance = dropUnusedClips(show.performance);
   if (performance.clips.length === show.performance.clips.length) return show;
   const next = { ...show, performance };
-  return { ...next, sources: next.sources.filter(s => playedBy(next, s.id)), videos: next.videos.filter(v => playedBy(next, v.id)) };
+  return { ...next, sources: next.sources.filter(s => inShow(next, s.id)), videos: next.videos.filter(v => inShow(next, v.id)) };
 }
 
 /** The clips a running show still needs: playing, queued, or what Solo + Amber would go back to. */
@@ -86,6 +87,19 @@ export function setCell(set: PerformanceSet, row: number, zone: number, clipId: 
 /** A new clip, placed in a cell. */
 export function placeClip(set: PerformanceSet, row: number, zone: number, clip: Clip, keep: readonly string[] = []): PerformanceSet {
   return setCell({ ...set, clips: [...set.clips, clip] }, row, zone, clip.id, keep);
+}
+
+/**
+ * Make unique: the clip in this cell gets its own copy of its look, named "<look> copy", in the same cell and with the
+ * same settings. Other clips and shapes keep the look they had. Null when the cell holds no clip of one of the show's looks.
+ */
+export function uniqueCopy(show: ShowDocument, row: number, zone: number, ids: { sourceId: string; clipId: string }, keep: readonly string[] = []): EditAction | null {
+  const set = show.performance, clip = set.clips.find(c => c.id === set.scenes[row]?.cells[zone]);
+  const source = clip && show.sources.find(s => s.id === clip.sourceId);
+  if (!clip || !source) return null;
+  const project = { ...structuredClone(source.project), name: `${source.project.name.slice(0, 75)} copy` };
+  const copy: Clip = { ...clip, id: ids.clipId, sourceId: ids.sourceId };
+  return { type: 'addClipSource', sourceId: ids.sourceId, project, speed: source.speed, tempoSync: source.tempoSync, performance: placeClip(set, row, zone, copy, keep) };
 }
 
 export function changeClip(set: PerformanceSet, clipId: string, change: Partial<Pick<Clip, 'blend' | 'audioBand' | 'name'>>): PerformanceSet {

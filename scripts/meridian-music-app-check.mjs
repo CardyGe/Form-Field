@@ -4,12 +4,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), stage = path.join(root, 'work/meridian/music-stage');
 const profile = path.join(stage, `app-profile-${Date.now()}`);
 await fs.mkdir(profile, { recursive: true });
 const entry = path.join(stage, 'app-check.cjs');
-await fs.writeFile(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+await fs.writeFile(entry, `const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
 const real = await electron.launch({ args: [entry], env });
 try {
@@ -18,10 +19,8 @@ try {
   ui.on('pageerror', e => errors.push(String(e)));
   await real.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 1000));
   await ui.getByText('Export engine ready', { exact: true }).waitFor();
-  await ui.getByRole('button', { name: 'Open library', exact: true }).click();
+  await createChip(ui, 'Instruments');
   await ui.getByRole('button', { name: 'Add Meridian', exact: true }).click();
-  const close = ui.getByRole('button', { name: 'Close library', exact: true });
-  if (await close.isVisible()) await close.click();
   await ui.getByRole('button', { name: 'Store seed in slot 1' }).click();
   await ui.evaluate(() => document.activeElement?.blur());
 

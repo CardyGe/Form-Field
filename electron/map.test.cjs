@@ -105,7 +105,7 @@ const stranger = { sender: {}, senderFrame: {} };
 
 test('a window that is not the studio cannot control Map', async () => {
   const h = harness();
-  for (const name of ['loadAutosave', 'saveAutosave', 'openShow', 'saveShow', 'displays', 'openOutput', 'closeOutput']) {
+  for (const name of ['loadAutosave', 'saveAutosave', 'openShow', 'saveShow', 'showPath', 'displays', 'openOutput', 'closeOutput']) {
     await assert.rejects(async () => h.handlers.get(`studio:map:${name}`)(stranger, 7), { message: 'This window cannot control Map.' }, name);
   }
 });
@@ -152,6 +152,30 @@ test('only the output window can say it is ready, and only the studio can send m
   out.send = (...args) => delivered.push(args);
   h.listeners.get('studio:map:send')(h.fromStudio, { type: 'blackout', on: true });
   assert.deepEqual(delivered, [['studio:map:message', { type: 'blackout', on: true }]]);
+  // Master: from the studio and a finite number only.
+  delivered.length = 0;
+  h.listeners.get('studio:map:send')(h.fromOutput(), { type: 'master', level: 0.2 });
+  h.listeners.get('studio:map:send')(h.fromStudio, { type: 'master', level: NaN });
+  h.listeners.get('studio:map:send')(h.fromStudio, { type: 'master', level: '0.2' });
+  assert.deepEqual(delivered, []);
+  h.listeners.get('studio:map:send')(h.fromStudio, { type: 'master', level: 0.2 });
+  assert.deepEqual(delivered, [['studio:map:message', { type: 'master', level: 0.2 }]]);
+});
+
+test('B on the wall reaches the studio as a Blackout toggle; nothing else does, and only from the wall', async () => {
+  const h = harness();
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  const relay = h.listeners.get('studio:map:to-studio');
+  const relayed = () => h.sent.filter(([channel]) => channel === 'studio:map:from-output');
+  relay(h.fromStudio, { type: 'blackout-toggle' });
+  relay(stranger, { type: 'blackout-toggle' });
+  relay(h.fromOutput(), { type: 'close' });
+  relay(h.fromOutput(), null);
+  assert.equal(relayed().length, 0);
+  relay(h.fromOutput(), { type: 'blackout-toggle', extra: 'x'.repeat(10) });
+  assert.deepEqual(relayed(), [['studio:map:from-output', { type: 'blackout-toggle' }]]);
+  assert.equal(h.windows[0].destroyed, false, 'the wall stays open');
+  assert.equal(h.listeners.has('studio:map:close'), false, 'the wall can no longer close itself');
 });
 
 test('acceptMapMessage checks the envelope and size', () => {
@@ -163,6 +187,23 @@ test('acceptMapMessage checks the envelope and size', () => {
   assert.equal(acceptMapMessage({ type: 'show', show: { big: 'x'.repeat(600000) } }), false);
   assert.equal(acceptMapMessage({ type: 'show', show: { big: 'x'.repeat(400000) } }), true); // Map's limit is 512 KB (the largest stage 3 show is about 360 KB)
   assert.equal(acceptMapMessage(null), false);
+});
+
+test('an autosave the page cannot read is kept as .damaged: the first copy stays, and with no autosave nothing happens', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'auto.formshow'), damaged = `${file}.damaged`;
+    const h = harness({ autosavePath: file }), keep = () => h.handlers.get('studio:map:keepDamaged')(h.fromStudio);
+    assert.equal(await keep(), false);
+    assert.equal(await fs.access(damaged).then(() => true, () => false), false);
+    await fs.writeFile(file, '{"shapes":"unreadable"}');
+    assert.equal(await keep(), true);
+    assert.equal(await fs.readFile(damaged, 'utf8'), '{"shapes":"unreadable"}');
+    await fs.writeFile(file, '{"shapes":[]}');
+    assert.equal(await keep(), true);
+    assert.equal(await fs.readFile(damaged, 'utf8'), '{"shapes":"unreadable"}', 'a later empty show never replaces the first copy');
+    assert.equal(await fs.readFile(file, 'utf8'), '{"shapes":[]}', 'the autosave itself is left alone');
+    await assert.rejects(async () => h.handlers.get('studio:map:keepDamaged')(stranger), { message: 'This window cannot control Map.' });
+  });
 });
 
 test('autosave and show saves are serialised: overlapping saves never run at once', async () => {
@@ -196,7 +237,9 @@ test('Open Show loads the chosen file', async () => {
     const chosen = path.join(dir, 'show.formshow');
     await fs.writeFile(chosen, '{"version":1}');
     const h = harness({ dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [chosen] }), showSaveDialog: async () => ({ canceled: true }) } });
+    assert.equal(await h.handlers.get('studio:map:showPath')(h.fromStudio), null);
     assert.deepEqual(await h.handlers.get('studio:map:openShow')(h.fromStudio), { version: 1 });
+    assert.equal(await h.handlers.get('studio:map:showPath')(h.fromStudio), chosen);
   });
 });
 

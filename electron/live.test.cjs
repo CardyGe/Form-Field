@@ -74,6 +74,12 @@ test('only the three known messages pass to the artwork window', () => {
   assert.equal(live.acceptMessage({ type: 'clear' }), true);
   for (const bad of [null, 'clear', [], { type: 'eval' }, {}, { type: 'settings', settings: { blob: 'x'.repeat(20000) } }]) assert.equal(live.acceptMessage(bad), false);
 });
+test('Master reaches the artwork window only as a finite number', () => {
+  for (const level of [0, 0.4, 1, 7, -3]) assert.equal(live.acceptMessage({ type: 'master', level }), true, `${level}`);
+  for (const level of [NaN, Infinity, -Infinity, '0.4', null, undefined, true, [0.4], { v: 1 }]) assert.equal(live.acceptMessage({ type: 'master', level }), false, String(level));
+  assert.equal(live.acceptMessage({ type: 'master' }), false);
+  assert.equal(live.acceptMessage({ type: 'master', on: true }), false);
+});
 test('previews are small byte buffers', () => {
   assert.equal(live.acceptPreview(new Uint8Array(1000)), true);
   assert.equal(live.acceptPreview(new ArrayBuffer(1000)), true);
@@ -203,4 +209,33 @@ test('a packaged app never gives the artwork window the check hooks, even with t
     await checks.handlers.get('studio:live:openOutput')(checks.fromStudio, 7);
     assert.deepEqual(checks.windows[0].options.webPreferences.additionalArguments, ['--form-field-checks']);
   } finally { if (before === undefined) delete process.env.STUDIO_LIVE_TEST_WINDOW; else process.env.STUDIO_LIVE_TEST_WINDOW = before; }
+});
+
+test('B on the artwork window reaches the studio as a Blackout toggle; nothing else does, and only from that window', async () => {
+  const { EventEmitter } = require('node:events');
+  const handlers = new Map(), listeners = new Map(), sent = [], screen = new EventEmitter(), windows = [];
+  const display = { id: 7, label: 'Projector', size: { width: 1920, height: 1080 }, bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
+  screen.getAllDisplays = () => [display]; screen.getPrimaryDisplay = () => display;
+  const contents = () => Object.assign(new EventEmitter(), { mainFrame: {}, send: (...args) => sent.push(args), setWindowOpenHandler() {} });
+  const studio = { isDestroyed: () => false, webContents: contents() };
+  class BrowserWindow extends EventEmitter {
+    constructor(options) { super(); this.options = options; this.webContents = contents(); this.destroyed = false; windows.push(this); }
+    isDestroyed() { return this.destroyed; } show() {} setSimpleFullScreen() {} setFullScreen() {}
+    close() { if (this.destroyed) return; this.destroyed = true; this.emit('closed'); }
+  }
+  live.setupLive({ BrowserWindow, screen, preload: '/preload.cjs', studio: () => studio, open() {}, settingsFile: '/nonexistent/live.json', systemPreferences: {},
+    ipcMain: { handle: (name, fn) => handlers.set(name, fn), on: (name, fn) => listeners.set(name, fn) },
+    powerSaveBlocker: { start: () => 1, stop() {}, isStarted: () => true } });
+  await handlers.get('studio:live:openOutput')({ sender: studio.webContents, senderFrame: studio.webContents.mainFrame }, 7);
+  const output = { sender: windows[0].webContents, senderFrame: windows[0].webContents.mainFrame };
+  const relay = listeners.get('studio:live:to-studio');
+  const relayed = () => sent.filter(([channel]) => channel === 'studio:live:from-output');
+  relay({ sender: studio.webContents, senderFrame: studio.webContents.mainFrame }, { type: 'blackout-toggle' });
+  relay({ sender: {}, senderFrame: {} }, { type: 'blackout-toggle' });
+  relay(output, { type: 'close' });
+  assert.equal(relayed().length, 0);
+  relay(output, { type: 'blackout-toggle' });
+  assert.deepEqual(relayed(), [['studio:live:from-output', { type: 'blackout-toggle' }]]);
+  assert.equal(windows[0].destroyed, false, 'the artwork window stays open');
+  assert.equal(listeners.has('studio:live:close'), false, 'the artwork window can no longer close itself');
 });

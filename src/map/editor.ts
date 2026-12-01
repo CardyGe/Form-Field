@@ -1,6 +1,6 @@
 import {
-  BORDER_MAX, GLOW_MAX, MAX_GROUPS, MAX_NAME_LENGTH, MAX_SHAPES, MAX_SOURCES, MAX_SOURCE_LAYERS, PHOTO_TEXT_LIMIT, SOFT_EDGE_MAX, SPEED_RANGE, STAGE_SIZE,
-  BRIGHTNESS_MAX, ZOOM_RANGE, MAX_LINKS, MAX_TRIGGERS, TEMPO_SYNC_BEATS, playedBy, readLink, readTrigger, cleanName, isShapeLocked, normaliseGroups, shapeExtras,
+  BORDER_MAX, GLOW_MAX, MAX_GROUPS, MAX_NAME_LENGTH, MAX_SHAPES, MAX_SOURCES, MAX_SOURCE_LAYERS, MAX_ID_LENGTH, PHOTO_TEXT_LIMIT, SOFT_EDGE_MAX, SPEED_RANGE, STAGE_SIZE,
+  BRIGHTNESS_MAX, ZOOM_RANGE, MAX_LINKS, MAX_TRIGGERS, TEMPO_SYNC_BEATS, playedBy, inShow, readLink, readTrigger, cleanName, isShapeLocked, normaliseGroups, shapeExtras,
   type Border, type BorderRun, type AutoAdvance, type FollowOutline, STAGGER_MAX, readBorderRun, readAutoAdvance, type Placement, type CurvePoint, type Photo, type Point, type Ring, type Shape, type ShowDocument, type Source, LIVE_SOURCE_ID,
   IMAGE_FILE_LIMIT, IMAGE_SHOW_LIMIT, MAX_VIDEOS, dataUrlBytes, imageBytes, isVideoId, isVideoPath,
 } from './show';
@@ -72,7 +72,9 @@ export type EditAction =
    */
   | { type: 'setContent'; shapeId: string; content: ({ kind: 'colour' } | { kind: 'grid' } | { kind: 'live' } | { kind: 'preset'; presetId: string; sourceId: string; seed: number }
     | { kind: 'image'; sourceId: string; image: { name: string; dataUrl: string; width: number; height: number } }
-    | { kind: 'video'; videoId: string; path: string; name: string }) & { linked?: boolean } }
+    | { kind: 'video'; videoId: string; path: string; name: string }
+    /** A look or a video the show already has: the shape plays it, shared. */
+    | { kind: 'look'; sourceId: string }) & { linked?: boolean } }
   | { type: 'varySource'; sourceId: string; entropy: number }
   | { type: 'setSourcePalette'; sourceId: string; palette: string[] }
   | { type: 'setSourceSpeed'; sourceId: string; speed: number }
@@ -118,6 +120,12 @@ export type EditAction =
   // Perform: the whole set as one undo step. A clip's new source or video arrives with the set that names it, or it would be tidied away.
   | { type: 'setPerformance'; performance: PerformanceSet }
   | { type: 'addClipSource'; sourceId: string; project: Project; performance: PerformanceSet; speed?: number; tempoSync?: number | null }
+  /** The library's looks (stage 4a): kept in the show with nothing playing them. */
+  | { type: 'addLook'; sourceId: string; project: Project }
+  | { type: 'keepLook'; sourceId: string; keep: boolean }
+  | { type: 'renameLook'; sourceId: string; name: string }
+  | { type: 'duplicateLook'; sourceId: string; newId: string }
+  | { type: 'removeLook'; sourceId: string }
   | { type: 'addClipVideo'; videoId: string; path: string; name: string; performance: PerformanceSet; speed?: number; tempoSync?: number | null };
 
 export type EditResult = { ok: true; show: ShowDocument } | { ok: false; reason: string };
@@ -180,7 +188,7 @@ const PHOTO = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/;
 const MAX_GRID_SIDE = 16;
 
 /** Sources no shape plays any more are dropped. */
-const dropUnplayed = (show: ShowDocument) => { show.sources = show.sources.filter(src => playedBy(show, src.id)); show.videos = show.videos.filter(v => playedBy(show, v.id)); };
+const dropUnplayed = (show: ShowDocument) => { show.sources = show.sources.filter(src => inShow(show, src.id)); show.videos = show.videos.filter(v => inShow(show, v.id)); };
 
 /** True when a source is one of Greg's pictures (a one-layer image composition). */
 /** A group is locked when it, or any of its shapes, is. */
@@ -359,6 +367,7 @@ function stage(show: ShowDocument, action: EditAction): Staged {
   switch (action.type) {
     case 'varySource': case 'setSourcePalette': case 'setSourceSpeed': case 'setSourceProject': case 'setSourceLayer': return stageSource(next, action);
     case 'setPerformance': case 'addClipSource': case 'addClipVideo': return stagePerformance(next, action, show);
+    case 'addLook': case 'keepLook': case 'renameLook': case 'duplicateLook': case 'removeLook': return stageLook(next, action);
     case 'addRectangle': return stage(show, { type: 'addShape', id: action.id, points: rectangleFromDrag(clampToStage(action.a), clampToStage(action.b)), colour: action.colour });
     case 'addShape': {
       if (next.shapes.length >= MAX_SHAPES) return { reason: 'too-many-shapes' };
@@ -453,7 +462,7 @@ function stage(show: ShowDocument, action: EditAction): Staged {
       if (action.sourceIds.length < members.length || new Set(action.sourceIds).size !== action.sourceIds.length) return { reason: 'needs-source-id' };
       if (action.sourceIds.some(id => next.sources.some(s => s.id === id) || isVideoId(id) || id === LIVE_SOURCE_ID)) return { reason: 'duplicate-id' };
       const leaving = new Set(members.map(m => m.sourceId!));
-      const stays = next.sources.filter(src => !leaving.has(src.id) || playedBy({ shapes: next.shapes.filter(s => !members.includes(s)), scenes: next.scenes, performance: next.performance }, src.id)).length;
+      const stays = next.sources.filter(src => !leaving.has(src.id) || inShow({ kept: next.kept, shapes: next.shapes.filter(s => !members.includes(s)), scenes: next.scenes, performance: next.performance }, src.id)).length;
       if (stays + members.length > MAX_SOURCES) return { reason: 'too-many-sources' };
       members.forEach((shape, i) => {
         const source = next.sources.find(s => s.id === shape.sourceId)!;
@@ -635,10 +644,19 @@ function stage(show: ShowDocument, action: EditAction): Staged {
         if (shape.blocker) return { reason: 'blocker' };
         if (!isVideoPath(content.path)) return { reason: 'not-a-video' };
         if (!isVideoId(content.videoId) || next.videos.some(v => v.id === content.videoId)) return { reason: 'duplicate-id' };
-        const stays = next.videos.filter(v => !linked.every(s => s.sourceId === v.id) || playedBy({ shapes: next.shapes.filter(s => !linked.includes(s)), scenes: next.scenes, performance: next.performance }, v.id));
+        const stays = next.videos.filter(v => !linked.every(s => s.sourceId === v.id) || inShow({ kept: next.kept, shapes: next.shapes.filter(s => !linked.includes(s)), scenes: next.scenes, performance: next.performance }, v.id));
         if (stays.length >= MAX_VIDEOS) return { reason: 'too-many-videos' };
         next.videos = [...next.videos, { id: content.videoId, path: content.path, name: cleanName(content.name).slice(0, 120), speed: 1, tempoSync: null }];
         for (const s of linked) s.sourceId = content.videoId;
+        dropUnplayed(next);
+        return done();
+      }
+      // A look or a video the show already has: every linked shape plays it, shared with whatever else does.
+      if (content.kind === 'look') {
+        if (shape.blocker) return { reason: 'blocker' };
+        if (!next.sources.some(s => s.id === content.sourceId) && !next.videos.some(v => v.id === content.sourceId)) return { reason: 'not-found' };
+        if (linked.every(s => s.sourceId === content.sourceId)) return { show, touched: [] };
+        for (const s of linked) s.sourceId = content.sourceId;
         dropUnplayed(next);
         return done();
       }
@@ -665,7 +683,7 @@ function stage(show: ShowDocument, action: EditAction): Staged {
       if (!project) return { reason: 'unknown-preset' };
       const old = shape.sourceId;
       // Live is no source of the show's, so leaving it frees no room.
-      const oldGoes = old !== null && old !== LIVE_SOURCE_ID && !playedBy({ shapes: next.shapes.filter(s => s !== shape), scenes: next.scenes, performance: next.performance }, old);
+      const oldGoes = old !== null && old !== LIVE_SOURCE_ID && !inShow({ kept: next.kept, shapes: next.shapes.filter(s => s !== shape), scenes: next.scenes, performance: next.performance }, old);
       if (next.sources.length - (oldGoes ? 1 : 0) >= MAX_SOURCES) return { reason: 'too-many-sources' };
       next.sources.push({ id: content.sourceId, kind: 'instrument', project, speed: 1, revision: 0, tempoSync: null });
       // Several shapes on Live take the new look together, as one new instrument.
@@ -837,7 +855,7 @@ function stageGrid(next: ShowDocument, action: Extract<EditAction, { type: 'make
   const sharedMedia = isVideoId(shape.sourceId) || (!!shape.sourceId && isPictureSource(next, shape.sourceId));
   if (source && !action.spread && !sharedMedia) {
     if (action.sourceIds.length !== count || new Set(action.sourceIds).size !== count || action.sourceIds.some(id => taken.has(id) || action.ids.includes(id))) return { reason: 'duplicate-id' };
-    const sharedElsewhere = playedBy({ shapes: next.shapes.filter(s => s !== shape), scenes: next.scenes, performance: next.performance }, source.id);
+    const sharedElsewhere = inShow({ kept: next.kept, shapes: next.shapes.filter(s => s !== shape), scenes: next.scenes, performance: next.performance }, source.id);
     if (next.sources.length - (sharedElsewhere ? 0 : 1) + count > MAX_SOURCES) return { reason: 'too-many-sources' };
   }
   let groupId = shape.groupId;
@@ -874,6 +892,50 @@ function pinnable(shape: Shape): Shape {
 
 /** Scene edits. The shapes on screen are the live scene, so it is written back before another is brought in. */
 /** Perform's set, checked as a file would be. Sources only the old set played go; a new one comes in with the set naming it. */
+/** The library's own edits to the show's looks. A kept look stays in the show with nothing playing it. */
+function stageLook(next: ShowDocument, action: Extract<EditAction, { type: 'addLook' | 'keepLook' | 'renameLook' | 'duplicateLook' | 'removeLook' }>): Staged {
+  const taken = (id: string) => id === LIVE_SOURCE_ID || isVideoId(id) || next.sources.some(s => s.id === id);
+  const keep = (ids: string[]) => { if (ids.length) next.kept = ids; else delete next.kept; };
+  const done: Staged = { show: next, touched: [] };
+  if (action.type === 'addLook') {
+    if (typeof action.sourceId !== 'string' || !action.sourceId || action.sourceId.length > MAX_ID_LENGTH || taken(action.sourceId)) return { reason: 'duplicate-id' };
+    if (next.sources.length >= MAX_SOURCES) return { reason: 'too-many-sources' };
+    let project: Project;
+    try { project = validateProject(action.project); } catch { return { reason: 'bad-composition' }; }
+    if (project.layers.length > MAX_SOURCE_LAYERS) return { reason: 'too-many-layers' };
+    next.sources = [...next.sources, { id: action.sourceId, kind: 'instrument', project, speed: 1, revision: 0, tempoSync: null }];
+    keep([...(next.kept ?? []), action.sourceId]);
+    return done;
+  }
+  const i = next.sources.findIndex(s => s.id === action.sourceId), isVideo = next.videos.some(v => v.id === action.sourceId);
+  if (i < 0 && !isVideo) return { reason: 'not-found' };
+  const without = (next.kept ?? []).filter(id => id !== action.sourceId);
+  switch (action.type) {
+    case 'keepLook': keep(action.keep ? [...without, action.sourceId] : without); dropUnplayed(next); return done;
+    case 'removeLook':
+      if (playedBy(next, action.sourceId)) return { reason: 'in-use' };
+      keep(without); dropUnplayed(next); return done;
+    case 'renameLook': {
+      if (i < 0) return { reason: 'not-found' };
+      const name = typeof action.name === 'string' ? cleanName(action.name).trim() : '';
+      if (!name || name.length > 80) return { reason: 'bad-name' };
+      // A name is not part of the picture: the revision stays, so the wall is sent nothing and never prepares the look again.
+      next.sources[i] = { ...next.sources[i], project: { ...next.sources[i].project, name } };
+      return done;
+    }
+    case 'duplicateLook': {
+      if (i < 0) return { reason: 'not-found' };
+      if (typeof action.newId !== 'string' || !action.newId || action.newId.length > MAX_ID_LENGTH || taken(action.newId)) return { reason: 'duplicate-id' };
+      if (next.sources.length >= MAX_SOURCES) return { reason: 'too-many-sources' };
+      const from = next.sources[i], project = structuredClone(from.project);
+      project.name = `${from.project.name.slice(0, 75)} copy`;
+      next.sources = [...next.sources, { ...from, id: action.newId, project, revision: 0 }];
+      keep([...(next.kept ?? []), action.newId]);
+      return done;
+    }
+  }
+}
+
 function stagePerformance(next: ShowDocument, action: Extract<EditAction, { type: 'setPerformance' | 'addClipSource' | 'addClipVideo' }>, original: ShowDocument): Staged {
   if (action.type === 'addClipSource') {
     if (action.sourceId === LIVE_SOURCE_ID || isVideoId(action.sourceId) || next.sources.some(s => s.id === action.sourceId)) return { reason: 'duplicate-id' };
@@ -967,7 +1029,7 @@ function tidy(show: ShowDocument): ShowDocument {
   const scenesOk = show.scenes.every(sc => Object.keys(sc.shapes).every(id => ids.has(id)));
   const scenes = scenesOk ? show.scenes : show.scenes.map(sc => ({ ...sc, shapes: Object.fromEntries(Object.entries(sc.shapes).filter(([id]) => ids.has(id))) }));
   const base = scenesOk ? show : { ...show, scenes };
-  const sources = base.sources.filter(src => playedBy(base, src.id)), videos = base.videos.filter(v => playedBy(base, v.id));
+  const sources = base.sources.filter(src => inShow(base, src.id)), videos = base.videos.filter(v => inShow(base, v.id));
   const withSources = sources.length === base.sources.length && videos.length === base.videos.length ? base : { ...base, sources, videos };
   const links = withSources.links.filter(l => readLink(l, withSources));
   // A trigger whose scene or instrument has gone is kept, switched off and set to Next scene, for the operator to see.

@@ -10,7 +10,7 @@ await fs.mkdir(out,{recursive:true});
 await build({stdin:{contents:`export {createLayer,createProject,parameterDefinitions} from './src/core/project';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
 const model=createRequire(import.meta.url)(path.join(out,'model.cjs'));
 const fixture=path.join(out,'fixture.formfield'),projectFile=path.join(out,'saved.formfield');
-await fs.writeFile(path.join(out,'main.cjs'),`const {app,dialog}=require('electron');app.setPath('userData',${JSON.stringify(path.join(out,'profile'))});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(fixture)}]});dialog.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(projectFile)}});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out,'main.cjs'),`const {app,dialog}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out,'profile'))});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(fixture)}]});dialog.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(projectFile)}});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.STUDIO_DEV_URL;
 const bundle=process.argv[2]?path.resolve(process.argv[2]):null;
 const app=await electron.launch(bundle?{executablePath:path.join(bundle,'Contents/MacOS/Form & Field'),args:[`--user-data-dir=${path.join(out,'profile')}`],env}:{args:[path.join(out,'main.cjs')],env});
@@ -18,11 +18,13 @@ if(bundle)await app.evaluate(({dialog},{fixture,projectFile})=>{dialog.showOpenD
 const page=await app.firstWindow(),errors=[],checks=[];
 page.setDefaultTimeout(15000);
 page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-const canvas=page.getByLabel('Composition preview',{exact:true}),library=page.getByRole('complementary',{name:'Library',exact:true});
+const canvas=page.getByLabel('Composition preview',{exact:true}),library=page.locator('aside.lib'),search=library.getByLabel('Search the library',{exact:true});
 const state=()=>page.evaluate(()=>window.studio.loadAutosave());
 async function saved(predicate){for(let i=0;i<100;i++){const p=await state();if(p&&predicate(p))return p;await page.waitForTimeout(100);}throw Error('Autosave did not reach expected state');}
 async function check(name,fn){await fn();assert.equal(await page.getByRole('alert').count(),0);checks.push(name);console.log('PASS '+name);}
-async function libraryShow(){if(!await library.isVisible())await page.getByRole('button',{name:'Open library',exact:true}).click();}
+// Create's instruments and layer presets are two chips of the one library panel, shown from its strip when collapsed.
+async function libraryShow(chip='Instruments'){if(await library.getAttribute('data-shown')!=='true')await library.getByRole('button',{name:'Library',exact:true}).click();await library.getByRole('button',{name:chip,exact:true}).click();}
+const chipRows=()=>library.locator('.lib-chips button').evaluateAll(all=>{const tops=[...new Set(all.map(b=>Math.round(b.getBoundingClientRect().top)))].sort((a,b)=>a-b);return {tops,labels:all.map(b=>b.textContent),gap:getComputedStyle(all[0].parentElement).rowGap,scroll:all[0].parentElement.scrollWidth>all[0].parentElement.clientWidth};});
 async function bodyFocus(){await page.getByRole('button',{name:'Toggle layer list',exact:true}).focus();}
 async function waitAttribute(locator,name,value){
  for(let i=0;i<100;i++){if(await locator.getAttribute(name)===value)return;await page.waitForTimeout(25);}
@@ -40,32 +42,65 @@ try {
   for(const [i,size] of [[1180,760],[1440,900],[1920,1080]].entries()){
    await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setSize(...size),size);
    await page.waitForTimeout(300);
-   const m=await canvas.evaluate(c=>{const b=c.getBoundingClientRect();return {width:innerWidth,height:innerHeight,area:b.width*b.height,overflow:document.documentElement.scrollWidth>innerWidth};});
+   const measure=()=>canvas.evaluate(c=>{const b=c.getBoundingClientRect();return {width:innerWidth,height:innerHeight,area:b.width*b.height,overflow:document.documentElement.scrollWidth>innerWidth};});
+   // The library panel (232 px, shown by default) takes its room from the centre: with it open the canvas keeps over a fifth
+   // of the window (0.24 at 1180 × 760, 0.33 at 1440 × 900); Create's own layout is measured with it as its 28 px strip.
+   const open=await measure();
+   assert.equal(open.overflow,false);assert.ok(open.area/(open.width*open.height)>.2,`with the library open the canvas is ${(open.area/(open.width*open.height)).toFixed(3)} of the window`);
+   await snapshot('studio-library-'+size[0]);
+   await page.getByRole('button',{name:'Hide library',exact:true}).click();await page.waitForTimeout(150);
+   const m=await measure();
    assert.equal(m.overflow,false);assert.ok(m.area/(m.width*m.height)>.35);
    const baseline=before?.[i];
    const comparable=baseline?.viewport.width===m.width&&baseline?.viewport.height===m.height;
    if(comparable)assert.ok(m.area>baseline.canvas.area*1.5);
-   metrics.push({...m,gain:comparable?m.area/baseline.canvas.area:null});
+   metrics.push({...m,gain:comparable?m.area/baseline.canvas.area:null,libraryOpen:open.area/(open.width*open.height)});
    await snapshot('studio-'+size[0]);
+   await page.locator('aside.lib').getByRole('button',{name:'Library',exact:true}).click();await page.locator('aside.lib[data-shown="true"]').waitFor();
   }
  });
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
- await check('Library opens on demand, searches instruments, and dismisses with Escape',async()=>{
-  assert.equal(await library.isVisible(),false);
-  await bodyFocus();await page.keyboard.press('b');await library.waitFor();
-  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Search library');
-  await page.getByLabel('Search library',{exact:true}).fill('resonant');
+ await check('Create\'s instruments are the library panel\'s first chip: its search finds them, Escape clears it, and Create alone has the two chips',async()=>{
+  assert.equal(await page.locator('.workspace-tools').getByRole('button',{name:/library/i}).count(),0,'the viewer tools have no library button of their own');
+  assert.equal(await page.locator('aside[popover]').count(),0,'Create has no library popover of its own');
+  const rows=await chipRows();
+  assert.deepEqual(rows.labels,['Instruments','Layer presets','All','This show','Presets','Media','Camera']);
+  assert.equal(rows.tops.length,2,'Create\'s seven chips wrap to two rows');assert.equal(rows.gap,'4px','4 px between the chip rows');assert.equal(rows.scroll,false);
+  await libraryShow('Instruments');
+  await search.fill('resonant');
   assert.equal(await library.locator('.instrument-card').count(),1);
+  const card=await library.locator('.instrument-card').first().boundingBox(),grid=await library.locator('.lib-grid').boundingBox();
+  assert.ok(card.width>grid.width-40,'an instrument card takes the panel\'s row');
   await snapshot('search');
-  await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
-  await waitAttribute(page.getByRole('button',{name:'Open library',exact:true}),'aria-expanded','false');
+  // The search's text stays when the chip changes: All finds no look called resonant.
+  await library.getByRole('button',{name:'All',exact:true}).click();
+  assert.equal(await search.inputValue(),'resonant');
+  await library.getByRole('button',{name:'Instruments',exact:true}).click();
+  await search.press('Escape');assert.equal(await search.inputValue(),'');
+  assert.equal(await library.getAttribute('data-shown'),'true');
+  assert.ok(await library.locator('.instrument-card').count()>10);
+  // The other workspaces keep one row of five chips, and Create's chip is its own.
+  await bodyFocus();await page.keyboard.press('ControlOrMeta+3');await page.getByRole('region',{name:'Map',exact:true}).waitFor();
+  const map=await chipRows();
+  assert.deepEqual(map.labels,['All','This show','Presets','Media','Camera']);assert.equal(map.tops.length,1);
+  assert.equal(await library.locator('.lib-chips button[aria-pressed="true"]').count(),1);
+  await page.keyboard.press('ControlOrMeta+1');await page.getByLabel('Project name',{exact:true}).waitFor();
+  assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');
+  // The layer rail's + shows the panel on Instruments, from its strip or another chip.
+  await library.getByRole('button',{name:'Layer presets',exact:true}).click();
+  await page.getByRole('button',{name:'Hide library',exact:true}).click();await library.locator('.lib-strip').waitFor();
+  await page.getByRole('button',{name:'Add instrument',exact:true}).click();
+  await page.locator('aside.lib[data-shown="true"]').waitFor();
+  assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Search the library');
   assert.deepEqual(await state(),original);
  });
  await check('instrument insertion, rail selection and expanded layer actions remain available',async()=>{
-  await libraryShow();await page.getByLabel('Search library',{exact:true}).fill('sculpture');
+  await libraryShow();await search.fill('sculpture');
   await page.getByRole('button',{name:'Add sculpture',exact:true}).click();
-  await library.waitFor({state:'hidden'});
   await saved(p=>p.layers.length===2);
+  assert.equal(await library.getAttribute('data-shown'),'true','adding an instrument leaves the library shown');
+  assert.equal(await search.inputValue(),'sculpture');await search.fill('');
   const surface=page.getByRole('button',{name:'Select '+original.layers[0].name,exact:true});
   await surface.click();
   await page.waitForFunction(name=>document.querySelector('[aria-label="Layer name"]')?.value===name,original.layers[0].name);
@@ -112,26 +147,30 @@ try {
  });
  await check('focus mode restores panels, Escape and shortcuts do not interfere with text editing',async()=>{
   const before=await state();
+  await libraryShow();await search.fill('focus');
   await page.getByRole('button',{name:'Toggle inspector',exact:true}).click();
   await page.getByRole('complementary',{name:'Layer inspector',exact:true}).waitFor({state:'hidden'});
   await bodyFocus();await page.keyboard.press('f');
   await page.getByRole('button',{name:'Exit focus mode',exact:true}).waitFor();
-  assert.equal(await page.locator('.app-header').isVisible(),false);
+  assert.equal(await page.locator('header.top-bar').isVisible(),false);
   assert.equal(await page.getByRole('complementary',{name:'Composition layers',exact:true}).isVisible(),false);
   await page.waitForFunction(()=>{const c=document.querySelector('canvas[aria-label="Composition preview"]').getBoundingClientRect(),h=document.querySelector('.preview-host'),fit=Math.min(h.clientWidth,h.clientHeight*16/9);return Math.abs(c.width-fit)<3&&c.width>innerWidth*.5;});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await snapshot('focus');
-  await page.keyboard.press('b');await library.waitFor();
-  await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
-  assert.equal(await page.getByRole('button',{name:'Exit focus mode',exact:true}).isVisible(),true);
+  // Focus mode hides the library with the rest of the layout; Esc leaves focus mode, and the library comes back as it was.
+  assert.equal(await library.isVisible(),false,'focus mode hides the library');
   await page.keyboard.press('Escape');await page.getByRole('button',{name:'Focus preview',exact:true}).waitFor();
+  await library.waitFor();
+  assert.equal(await search.inputValue(),'focus','the library\'s search survives focus mode');
+  assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');
+  await search.fill('');
   assert.equal(await page.getByRole('complementary',{name:'Layer inspector',exact:true}).isVisible(),false);
   await bodyFocus();await page.keyboard.press('i');
   await page.getByRole('complementary',{name:'Layer inspector',exact:true}).waitFor();
   const name=page.getByLabel('Project name',{exact:true});await name.focus();
   const text=await name.inputValue();await name.fill('f bil');
   assert.equal(await page.getByRole('button',{name:'Focus preview',exact:true}).isVisible(),true);
-  assert.equal(await library.isVisible(),false);await name.fill(text);await name.press('Tab');
+  assert.equal(await library.getAttribute('data-shown'),'true','typing l in a field leaves the library as it was');await name.fill(text);await name.press('Tab');
   assert.deepEqual(await state(),before);
  });
  await check('animation keys and Finish edits remain fully functional in compact rows',async()=>{
@@ -314,26 +353,40 @@ try {
   await fs.writeFile(fixture,JSON.stringify(original));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===original.id);
  });
  await check('preset browsing preserves the family filter and applies normal saved looks',async()=>{
-  await libraryShow();await page.getByLabel('Search library',{exact:true}).fill('');
-  await library.getByRole('button',{name:'Presets',exact:true}).click();
-  await page.getByLabel('Preset library filter',{exact:true}).selectOption('finish');
+  await libraryShow('Layer presets');await search.fill('');
+  const filter=page.getByLabel('Preset library filter',{exact:true});
+  assert.equal(Math.round((await filter.boundingBox()).height),28,'the preset filter is a 28 px select');
+  await filter.selectOption('finish');
   assert.equal(await library.locator('.finish-card').count(),26);
   await snapshot('finish-library');
-  await page.getByLabel('Search library',{exact:true}).fill('tunnel');
+  await search.fill('tunnel');
   assert.ok(await library.locator('.preset-card').count()>0);
-  await page.getByLabel('Search library',{exact:true}).fill('');
-  await page.getByLabel('Preset library filter',{exact:true}).selectOption('surface');
+  await search.fill('');
+  await filter.selectOption('surface');
+  // Preset cards sit two across, as the look tiles do.
+  const [a,b]=await library.locator('.preset-card').evaluateAll(all=>all.slice(0,2).map(c=>{const r=c.getBoundingClientRect();return {top:r.top,left:r.left};}));
+  assert.equal(Math.round(a.top),Math.round(b.top),'two preset cards share a row');assert.ok(b.left>a.left);
   const card=library.locator('.preset-card').first(),name=await card.locator('strong').innerText();
   await card.click();await saved(p=>p.layers[0].name===name);
-  await page.keyboard.press('Escape');await library.waitFor({state:'hidden'});
+  assert.equal(await library.getAttribute('data-shown'),'true','applying a preset leaves the library shown');
  });
- await check('workspace preferences survive reload without changing the project',async()=>{
+ await check('workspace preferences, the library\'s width and chip among them, survive reload without changing the project',async()=>{
   const before=await state();
   await page.getByRole('button',{name:'Toggle layer list',exact:true}).click();
   await page.getByRole('button',{name:'Toggle inspector',exact:true}).click();
+  // The library's width is dragged at its right edge, and its chip is chosen; both are remembered.
+  const lib=page.locator('aside.lib'),edge=await lib.locator('.lib-edge').boundingBox(),widthBefore=Math.round((await lib.boundingBox()).width);
+  await page.mouse.move(edge.x+edge.width/2,edge.y+200);await page.mouse.down();await page.mouse.move(edge.x+edge.width/2+40,edge.y+200,{steps:5});await page.mouse.up();
+  assert.equal(Math.round((await lib.boundingBox()).width),widthBefore+40);
+  await lib.getByRole('button',{name:'Presets',exact:true}).click();
   await page.reload();await page.getByText('Export engine ready',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Toggle layer list',exact:true}).getAttribute('aria-expanded'),'true');
   assert.equal(await page.getByRole('button',{name:'Toggle inspector',exact:true}).getAttribute('aria-expanded'),'false');
+  assert.equal(Math.round((await lib.boundingBox()).width),widthBefore+40,'the library width was not remembered');
+  assert.equal(await lib.getByRole('button',{name:'Presets',exact:true}).getAttribute('aria-pressed'),'true','the library chip was not remembered');
+  await lib.getByRole('button',{name:'All',exact:true}).click();
+  await lib.locator('.lib-edge').focus();for(let i=0;i<5;i++)await page.keyboard.press('ArrowLeft');
+  assert.equal(Math.round((await lib.boundingBox()).width),widthBefore);
   assert.deepEqual(await state(),before);
   await page.getByRole('button',{name:'Toggle layer list',exact:true}).click();
   await page.getByRole('button',{name:'Toggle inspector',exact:true}).click();
@@ -343,8 +396,13 @@ try {
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(960,640));await page.waitForTimeout(300);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
   assert.equal(overflow,false);
+  // This profile saved the library as shown, and a saved choice wins at any size; the canvas is measured with it as its strip,
+  // as the library starts at this size when nothing is saved.
+  await page.getByRole('button',{name:'Hide library',exact:true}).click();await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.ok((await canvas.boundingBox()).width>550);
   await snapshot('small-window');
+  await page.locator('aside.lib').getByRole('button',{name:'Library',exact:true}).click();
  });
  await check('all source inspectors retain valid editable control rows',async()=>{
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));

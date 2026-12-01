@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'work/super8-projector');
@@ -66,7 +67,7 @@ try {
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   assert.equal(await page.getByLabel('Super 8 projector view',{exact:true}).inputValue(),'2');
   assert.equal(await page.getByLabel('Reel turns per loop value',{exact:true}).inputValue(),'4');
-  await page.getByRole('button',{name:'Presets',exact:true}).click();
+  await createChip(page, 'Layer presets');
   await page.getByLabel('Preset library filter',{exact:true}).selectOption('all');
   assert.equal(await page.locator('.preset-card').count(),127);
   await page.screenshot({path:path.join(out,'packaged-projector.png'),fullPage:true});

@@ -2,6 +2,28 @@
 
 A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha.
 
+## What moved in this build
+
+One top bar, one clock and one status line now serve every workspace, and every key goes through one command list. A few keys moved:
+
+- **Space taps the tempo in Map** (it was B). In Perform Space taps too; in Create it still plays and pauses.
+- **B is Blackout on every screen**, including the projector windows, except while you type in a text field. The top bar's Blackout button reads **Blackout on** and the status line warns while it is on.
+- **L shows and hides the library** on every screen (in Create it was B). The layer list no longer has a key; use the Layers button.
+- **⌘1–⌘4 switch workspaces**: Create, Camera, Map, Perform.
+- **Esc no longer closes the projector.** Use **Close output**.
+- **⌘ is the only command key on Mac.** ⌘K searches every command; **?** lists the shortcuts.
+
+The looks now live in one library:
+
+- **One panel on every screen.** It sits on the left of Create, Camera, Map and Perform. Its chips are All, This show, Presets, Media and Camera; Create adds Instruments and Layer presets, which is what the old drawer held. Drag its edge to change the width; the width and the chip are remembered.
+- **A look plays by reference.** Drag a tile onto a Perform cell, a Map shape (on the stage or in the shape list) or the Create viewer. The show keeps one copy and every place that plays it shares it; the tile shows how many places that is. With a cell selected in Perform, or after pressing **Looks** on a shape in Map, a click on a tile fills that target.
+- **Edit in Create.** Double-click a look in This show, or drop it on the viewer. The bar over the viewer names it, with its use count, **On projector** when it is on the wall, and **Done**. During a show an edit is a draft with **Apply** and **Discard**, as before.
+- **Add to show** puts Create's own composition into the show as a look.
+- **Rename, Duplicate, Delete and Show where used** are on a right-click in This show. Delete is refused while anything plays the look or while Create has it open. **Make unique** on a Perform clip's menu gives that clip its own copy.
+- **Looks nothing plays yet stay in the show.** A show saved by this build and opened in 0.17 loses only those unplayed looks.
+- **Gone:** Perform's Looks panel, Map's look browser and Create's library drawer with its Open library button. **Live** on a Map shape is now the library's Camera tile. A shape's own fills (Its colour, Grid pattern, Image) are buttons on Map's details card; **Video** is a button at the top of the Media chip.
+- **A show that cannot be read** is kept as `map-autosave.formshow.damaged` and Map starts empty.
+
 ## What's new: Meridian (alpha)
 
 - **Meridian (alpha):** a generative artwork and live instrument. Its default style, **Evolve**, is one calm, continuous structure of mostly white rings, arcs and spokes that slowly morphs through 15 forms and never resets. **Pulse** and **Dense** remain selectable. Treat it as alpha until feedback from its first party is in.
@@ -213,9 +235,9 @@ For sharing, `npm run build:signal` creates the static site in `work/signal-melt
 2. Open **Live**. The first time, macOS asks for camera access. If it was refused, allow Form & Field in System Settings › Privacy & Security › Camera and reopen the app.
 3. Choose the camera under **Source**. **Test pattern** gives moving shapes to try a look without a camera, and **Use a video file** plays a clip in the preview.
 4. Tick **Show tracking** to see the camera with the movement it has found drawn over it. Use the four **Area** sliders to leave out screens, curtains and bystanders. Raise **Camera noise floor** if a still room lights up; raise **Sensitivity** if gestures barely register. This view only ever appears on your screen.
-5. Choose the projector under **Display** and press **Open output**. The artwork fills that display. **Esc** closes it.
+5. Choose the projector under **Display** and press **Open output**. The artwork fills that display. **Close output** takes it down; Esc never closes a projector.
 
-**Blackout** makes the output black at once while everything keeps running. **Clear** wipes the artwork.
+**Blackout** (or **B**, on any screen) makes the output black at once while everything keeps running. **Clear** wipes the artwork.
 
 **Paint** is the first look. Moving lays down opaque, bristly strokes of colour; standing still lets them fade. Movement response sets how readily paint appears, Stroke length and Spread shape each throw, Bristle goes from broad strokes to fine hairs, Fade time is how long paint lasts, and Colour change is how quickly the colour moves through the palette.
 
@@ -262,19 +284,23 @@ People are found on this computer by Google's MediaPipe Multiclass model, which 
 
 ## Workspace
 
-The canvas takes priority. The slim left rail selects layers; expand **Layers** for visibility, order and per-layer variation actions. **Library** opens a searchable drawer of instruments and looks. The inspector uses single-row controls and expandable sections: the main shape controls start open, with secondary geometry under **Advanced shape**. Values, reset buttons and animation controls remain beside each slider.
+The canvas takes priority. The slim left rail selects layers; expand **Layers** for visibility, order and per-layer variation actions. **Library** shows the library panel, a searchable list of instruments and looks that is also on the other workspaces; press **L** to show or hide it. The inspector uses single-row controls and expandable sections: the main shape controls start open, with secondary geometry under **Advanced shape**. Values, reset buttons and animation controls remain beside each slider.
 
 Playback, timeline, duration and **Vary** share one compact bottom dock. The settings button beside Vary opens variation amount and **Keep** locks. Panel layout is remembered separately from the composition.
 
-| Shortcut | Workspace action |
+| Shortcut | Action |
 | --- | --- |
-| **B** | Show/hide Library |
-| **L** | Expand/collapse the layer list |
+| **⌘1–⌘4** | Switch workspace: Create, Camera, Map, Perform |
+| **⌘K** | Search every command |
+| **?** | List the shortcuts |
+| **B** | Blackout, on every screen (except while typing in a text field) |
+| **L** | Show/hide the Library |
 | **I** | Show/hide the inspector |
 | **F** | Focus the preview; press again to restore the layout |
-| **Esc** | Close an open drawer/settings panel, then exit focus mode |
+| **Space** | Play/pause in Create; tap the tempo in Map and Perform |
+| **Esc** | Close an open drawer/settings panel, then exit focus mode. Esc never closes a projector |
 
-These shortcuts leave text fields and export dialogs alone. Focus mode also has a visible exit button. The desktop window can be resized to 960 × 640.
+The layer list has no key: use the Layers button. These shortcuts leave text fields and export dialogs alone. Focus mode also has a visible exit button. The desktop window can be resized to 960 × 640.
 
 The [workspace research and measurements](docs/research/workspace-ux-2026-11-10.md) record the design rationale and before/after canvas area. `npm run test:ui` builds the current app and verifies the workspace, gestures, persistence and native media exports. The earlier fixed-panel smoke script is retained as `scripts/verify-ui-legacy.mjs` for reference.
 
@@ -432,7 +458,7 @@ Check it with `node scripts/verify-liquid.mjs` (add `--quick` for stills only).
 
 ## Oscilloscope controls
 
-**Ember Pulse** is an Oscilloscope look with a hollow filament bloom, outward-travelling rings and rolling smoke. Find Ember Pulse, Glacier Vapour, Orchid Static, Acid Plume and Silver Ash in Studio's Looks or Map's look browser. The Colour scheme menu changes the palette independently of the effect settings.
+**Ember Pulse** is an Oscilloscope look with a hollow filament bloom, outward-travelling rings and rolling smoke. Find Ember Pulse, Glacier Vapour, Orchid Static, Acid Plume and Silver Ash in the library's Presets chip. The Colour scheme menu changes the palette independently of the effect settings.
 
 Smoke controls the amount of vapour. Use Smoke curl and Smoke lift for its movement, Smoke spread and Smoke persistence for its reach and wake, and Smoke thickness, Smoke detail and Smoke lighting for its appearance. Use **Smoke audio input** in Studio or **Sound & MIDI** in Map. Detected kicks emit new plumes, sustained bass gives them body, and highs brighten fine wisps. Smoke audio response sets how much they react. Exports use the repeating authored smoke phrase. For a four-bar loop, set Phrases per loop to four in Studio and Loop with the tempo to 16 beats in Map.
 

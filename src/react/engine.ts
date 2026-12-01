@@ -66,6 +66,8 @@ export class ReactivityEngine {
       this.stopping = setTimeout(() => { if (!this.listeners.size && !this.audio.rehearsal) this.audio.stop(); }, 1000);
     };
   }
+  /** Whether something is subscribed, so the signals are fresh. Readers that must never keep the engine running ask this. */
+  get listening(): boolean { return this.listeners.size > 0; }
   /** Told when devices, status or preferences change (for the panel). */
   onChange(listener: () => void): () => void { this.changes.add(listener); return () => this.changes.delete(listener); }
   private changed(): void { for (const c of this.changes) c(); }
@@ -81,10 +83,13 @@ export class ReactivityEngine {
     this.changed();
   }
 
-  /** Starts what the preferences ask for. */
+  /**
+   * Starts what the preferences ask for. The sound input opens only for a listener (subscribe opens it for the first one),
+   * so starting the engine for a tap or a typed tempo never opens the microphone on its own.
+   */
   async begin(allowMicrophone: () => Promise<'granted' | 'refused'>): Promise<void> {
     this.allow = allowMicrophone;
-    await this.applyAudio();
+    if (this.listeners.size) await this.applyAudio();
     if (this.prefs.midi) await this.midi.start();
   }
   private allow: () => Promise<'granted' | 'refused'> = async () => 'refused';
@@ -200,7 +205,7 @@ function windowEngine(): ReactivityEngine {
   engine = new ReactivityEngine();
   // For scripted checks: a test beat in place of a device, and MIDI bytes as if a controller sent them.
   const e = engine;
-  window.__studioTest = { ...window.__studioTest, react: { testBeat: (on: boolean) => e.setPrefs({ audioDevice: on ? TEST_TONE : null }), midi: (bytes: number[]) => e.midi.inject(bytes), signals: () => e.signals, audio: () => e.audio.status, mixElement: () => e.audio.fileElement, audioDevice: (id: string) => e.setPrefs({ audioDevice: id }) } };
+  window.__studioTest = { ...window.__studioTest, react: { testBeat: (on: boolean) => e.setPrefs({ audioDevice: on ? TEST_TONE : null }), midi: (bytes: number[]) => e.midi.inject(bytes), signals: () => e.signals, audio: () => e.audio.status, listening: () => e.listening, mixElement: () => e.audio.fileElement, audioDevice: (id: string) => e.setPrefs({ audioDevice: id }) } };
   return engine;
 }
 

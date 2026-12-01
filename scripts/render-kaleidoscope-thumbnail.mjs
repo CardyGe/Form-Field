@@ -18,7 +18,7 @@ const profile = path.join(out, 'profile');
 await fs.rm(profile, {recursive: true, force: true});
 await fs.mkdir(profile, {recursive: true});
 await fs.writeFile(path.join(profile, 'autosave.formfield'), JSON.stringify(project));
-await fs.writeFile(path.join(out, 'main.cjs'), `const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out, 'main.cjs'), `const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
 const env = {...process.env}; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
 const app = await electron.launch({args: [path.join(out, 'main.cjs')], env});
 const page = await app.firstWindow();

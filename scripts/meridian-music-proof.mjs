@@ -37,7 +37,7 @@ export {AutoGain,bandEnergies,rms} from './src/react/features';
 export {BeatDetector} from './src/react/beat';
 export {TempoClock} from './src/react/tempo';`, resolveDir: root, loader: 'ts' }, bundle: true, format: 'iife', globalName: 'proof', platform: 'browser', target: 'es2022', outfile: path.join(stage, 'bundle.js'), logLevel: 'silent' });
 await fs.writeFile(path.join(stage, 'index.html'), '<!doctype html><meta charset="utf-8"><canvas id="c" width="1920" height="1080"></canvas><script src="bundle.js"></script>');
-await fs.writeFile(path.join(stage, 'main.cjs'), `const {app,BrowserWindow}=require('electron');app.setPath('userData',${JSON.stringify(path.join(stage, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
+await fs.writeFile(path.join(stage, 'main.cjs'), `const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(stage, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:1280,height:800,webPreferences:{backgroundThrottling:false,contextIsolation:false,nodeIntegration:true}});w.loadFile(${JSON.stringify(path.join(stage, 'index.html'))});});`);
 
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;

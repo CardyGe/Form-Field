@@ -10,7 +10,7 @@ import { kaleidoscopeInput } from '../rendering/feedback';
 import { FINISH_GROUPS, pickerEffects, addFinishEffect, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, hasPower, powerLocked, printControlShown, printDisabledOptions, resetFinishEffect, toggleFinishEffect, type FinishEffect, type FinishGroup } from './finish-rack';
 import { FINISH_THUMBS } from './finish-thumbs';
 import type { Layer, ParameterDefinition } from '../shared/types';
-import { ChoiceParameter, Parameter } from './LayerControls';
+import { ChoiceParameter, Parameter, SwatchPalette } from './LayerControls';
 import { LiquidSection, LumaWarpSection, MirrorSection, PolarSection, WarpSection } from './WarpSections';
 import { CharactersSection, LedSection, TilesSection } from './TileSections';
 import { SortSection } from './SortSection';
@@ -33,7 +33,7 @@ const PRINT_GROUPS: [string, string[]][] = [
   ['Colour', ['printColour', 'printInk', 'printRetro', 'printPaper']],
   ['Where it prints', ['printArea', 'printEdgeWidth', 'printEdgeSense', 'printEdgeFeather']],
 ];
-export function PrintScreenSection({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: FinishProps) {
+function PrintScreenBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: FinishProps) {
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
   const on = (layer.params.printMix ?? 0) > 0 || !!layer.modulations.printMix;
   return <>
@@ -87,7 +87,7 @@ const ADD_VIEW = 'add-effect';
 
 const Chevron = ({ back = false }: { back?: boolean }) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg>;
 
-export function FinishSections({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, layerPanels = [], open: openProp, onOpen }: FinishProps) {
+function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, layerPanels = [], open: openProp, onOpen }: FinishProps) {
   const p = layer.params, mod = layer.modulations;
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const requested = openProp === undefined ? ownOpen : openProp;
@@ -96,6 +96,7 @@ export function FinishSections({ layer, definitions, edit, animate, onStart, onE
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState<FinishGroup | 'All'>('All');
   const root = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const [feedbackPart, setFeedbackPart] = useState('Move');
   const available = finishEffectsFor(layer, definitions);
   const added = addedEffects.get(layer.id) ?? new Set<string>();
@@ -206,36 +207,46 @@ export function FinishSections({ layer, definitions, edit, animate, onStart, onE
     const closePicker = () => { setSearch(''); setOpen(null); };
     const cannotAdd = (item: FinishEffect) => !effects.includes(item) && hasPower(item) && blocked(item, Object.keys(item.power));
     return <div ref={root} className="finish-picker" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } }}>
-      <div className="finish-detail-head">
-        <div className="finish-detail-nav"><button type="button" className="finish-back" onClick={closePicker}><Chevron back />All finishes</button></div>
-        <div className="finish-detail-title"><h3>Add effect</h3></div>
+      <div className="finish-detail-head finish-picker-head">
+        <div className="finish-head-row"><button type="button" className="finish-back" aria-label="All finishes" onClick={closePicker}><Chevron back />Effects</button><h3>Add effect</h3></div>
         <input className="finish-search" type="search" aria-label="Search effects" placeholder="Search effects" autoFocus value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && found[0] && !cannotAdd(found[0])) { e.preventDefault(); pick(found[0]); } }} />
+        <div className="finish-groups" role="group" aria-label="Effect groups">{['All', ...groups].map(name => <button type="button" key={name} aria-pressed={effectiveGroup === name} onMouseDown={e => e.preventDefault()} onClick={() => setGroup(name as FinishGroup | 'All')}>{name}</button>)}</div>
       </div>
-      <div className="finish-parts finish-groups" role="group" aria-label="Effect groups">{['All', ...groups].map(name => <button type="button" key={name} aria-pressed={effectiveGroup === name} onMouseDown={e => e.preventDefault()} onClick={() => setGroup(name as FinishGroup | 'All')}>{name}</button>)}</div>
       {FINISH_GROUPS.map(name => { const items = found.filter(item => item.group === name); return items.length > 0 && <section key={name} className="finish-picker-group"><h3>{name}</h3><div>
-        {items.map(item => { const inUse = effects.includes(item); return <button type="button" key={item.id} className={inUse ? 'in-use' : ''} aria-label={(inUse ? 'Open ' : 'Add ') + item.label} title={item.description} disabled={cannotAdd(item)} onClick={() => pick(item)}><img src={FINISH_THUMBS[item.id]} alt="" /><span>{item.label}</span>{inUse && <small>Added</small>}</button>; })}
+        {items.map(item => { const inUse = effects.includes(item); return <button type="button" key={item.id} className={inUse ? 'in-use' : ''} aria-label={(inUse ? 'Open ' : 'Add ') + item.label} title={item.description} disabled={cannotAdd(item)} onClick={() => pick(item)}><img src={FINISH_THUMBS[item.id]} alt="" /><span><b>{item.label}</b><em>{item.description}</em></span>{inUse && <small><i aria-hidden="true" />On</small>}</button>; })}
       </div></section>; })}
-      {found.length === 0 && <p className="muted-text">No effects match that search.</p>}
+      {found.length === 0 && <p className="finish-none">No effects match</p>}
     </div>;
   }
   if (openId) {
-    const index = order.indexOf(openId), previous = order[(index - 1 + order.length) % order.length], next = order[(index + 1) % order.length];
-    const active = effects.filter(item => item.id !== openId && finishEffectOn(layer, item, definitions));
+    // The strip keeps every effect that is on in one fixed order, this one included, so a tab never moves under the pointer; the arrows step along it.
+    const chain = effects.filter(item => item.id === openId || finishEffectOn(layer, item, definitions));
+    const steps = effect ? chain.map(item => item.id) : order, index = steps.indexOf(openId);
+    const previous = steps[(index - 1 + steps.length) % steps.length], next = steps[(index + 1) % steps.length];
     return <div ref={root} className="finish-detail" onKeyDown={e => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.type !== 'range')) { e.stopPropagation(); setOpen(null); } }}>
       <div className="finish-detail-head">
-        <div className="finish-detail-nav">
-          <button type="button" className="finish-back" onClick={() => setOpen(null)}><Chevron back />All finishes</button>
+        <div className="finish-head-row">
+          <button type="button" className="finish-back" aria-label="All finishes" onClick={() => setOpen(null)}><Chevron back />Effects</button>
+          <h3>{effect?.label ?? panel!.label}</h3>
+          {!effect && <>
           <button type="button" className="finish-step" aria-label={'Previous: ' + labelOf(previous)} title={labelOf(previous)} onClick={() => setOpen(previous)}><Chevron back /></button>
           <button type="button" className="finish-step" aria-label={'Next: ' + labelOf(next)} title={labelOf(next)} onClick={() => setOpen(next)}><Chevron /></button>
-        </div>
-        <div className="finish-detail-title"><h3>{effect?.label ?? panel!.label}</h3>
-          {effect && <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => { keep(effect.id); onStart(); edit(l => resetFinishEffect(l, effect, definitions)); onEnd(); storedAmounts.delete(layer.id + ':' + effect.id); }}>Reset</button>}
-          {effect && <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => remove(effect)}>Remove</button>}
+          </>}
           {effect && hasPower(effect) && powerSwitch(effect)}
         </div>
-        {active.length > 0 && <div className="finish-hop" role="group" aria-label="Effects that are on">{active.map(item => <button type="button" key={item.id} onClick={() => setOpen(item.id)}>{item.label}</button>)}</div>}
+        {effect && <div className="finish-actions">
+          <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => { keep(effect.id); onStart(); edit(l => resetFinishEffect(l, effect, definitions)); onEnd(); storedAmounts.delete(layer.id + ':' + effect.id); }}>Reset</button>
+          <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => remove(effect)}>Remove</button>
+        </div>}
+        {effect && <div className="finish-hop" role="group" aria-label="Effects that are on" ref={strip} onKeyDown={e => {
+          if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || chain.length < 2) return;
+          e.preventDefault();
+          const to = chain[(chain.findIndex(item => item.id === openId) + (e.key === 'ArrowRight' ? 1 : chain.length - 1)) % chain.length];
+          setOpen(to.id);
+          requestAnimationFrame(() => strip.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus());
+        }}>{chain.map(item => <button type="button" key={item.id} aria-pressed={item.id === openId} onClick={() => setOpen(item.id)}>{item.label}</button>)}<button type="button" className="finish-hop-add" aria-label="Add effect" title="Add effect" onClick={() => setOpen(ADD_VIEW)}>+</button></div>}
       </div>
-      {effect && <p className="muted-text finish-copy">{effect.description}</p>}
+      {effect && <p className="muted-text finish-copy" title={effect.description}>{effect.description}</p>}
       <div className="finish-detail-body">{effect ? body(effect.id) : panel!.content}</div>
     </div>;
   }
@@ -251,3 +262,7 @@ export function FinishSections({ layer, definitions, edit, animate, onStart, onE
     {layerPanels.length > 0 && <section className="finish-group"><h3>Layer</h3>{layerPanels.map(item => rowFor(item.id, item.label, item.summary ?? '', !!item.on, <span className="finish-switch-space" />))}</section>}
   </div>;
 }
+
+/** Both entry points give the palette to the controls under them, which draw palette-swatch choices as swatches. */
+export function FinishSections(props: FinishProps) { return <SwatchPalette.Provider value={props.layer.palette}><FinishSectionsBody {...props} /></SwatchPalette.Provider>; }
+export function PrintScreenSection(props: FinishProps) { return <SwatchPalette.Provider value={props.layer.palette}><PrintScreenBody {...props} /></SwatchPalette.Provider>; }

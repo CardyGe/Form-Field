@@ -42,6 +42,11 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     closeHandlers.add(callback);
     return () => closeHandlers.delete(callback);
   },
+  // The application menu, built from the command list; a click comes back as the command's id.
+  menu: Object.freeze({
+    set: model => ipcRenderer.send('studio:menu:set', model),
+    onCommand: callback => subscribe('studio:menu:command', callback),
+  }),
   installation: Object.freeze({
     get: () => invoke('installation:get'),
     set: settings => invoke('installation:set', settings),
@@ -52,10 +57,12 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     checks: process.argv.includes('--form-field-checks'),
     loadAutosave: () => invoke('map:loadAutosave'),
     saveAutosave: text => invoke('map:saveAutosave', text),
+    keepDamaged: () => invoke('map:keepDamaged'),
     openShow: () => invoke('map:openShow'),
     chooseVideo: () => invoke('map:chooseVideo'),
     findVideo: (name) => invoke('map:findVideo', name),
     saveShow: (text, saveAs) => invoke('map:saveShow', text, saveAs),
+    showPath: () => invoke('map:showPath'),
     displays: () => invoke('map:displays'),
     openOutput: displayId => invoke('map:openOutput', displayId),
     closeOutput: () => invoke('map:closeOutput'),
@@ -64,7 +71,9 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     onOutputChanged: callback => subscribe('studio:map:output', callback),
     onDisplaysChanged: callback => subscribe('studio:map:displays', callback),
     ready: () => ipcRenderer.send('studio:map:ready'),
-    requestClose: () => ipcRenderer.send('studio:map:close'),
+    // B on the projector window: the studio toggles Blackout. Only { type: 'blackout-toggle' } is passed on.
+    toStudio: message => ipcRenderer.send('studio:map:to-studio', message),
+    onOutputMessage: callback => subscribe('studio:map:from-output', callback),
     sendPreview: jpeg => ipcRenderer.send('studio:map:preview', jpeg),
     sendState: state => ipcRenderer.send('studio:map:state', state),
     onState: callback => subscribe('studio:map:state', callback),
@@ -82,7 +91,8 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     onMessage: callback => subscribe('studio:live:message', callback),
     onOutputChanged: callback => subscribe('studio:live:output', callback),
     ready: () => ipcRenderer.send('studio:live:ready'),
-    requestClose: () => ipcRenderer.send('studio:live:close'),
+    toStudio: message => ipcRenderer.send('studio:live:to-studio', message),
+    onOutputMessage: callback => subscribe('studio:live:from-output', callback),
     sendState: state => ipcRenderer.send('studio:live:state', state),
     onState: callback => subscribe('studio:live:state', callback),
     onDisplaysChanged: callback => subscribe('studio:live:displays', callback),

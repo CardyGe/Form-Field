@@ -38,6 +38,14 @@ export interface Layer {
   modulations: Record<string, Modulation>;
   /** Meridian only: group locks, the two morph captures, the morph position and the optional mark. */
   meridian?: MeridianLayerState;
+  /** Parameters pinned to the macro bar, and the four snapshots of their values. Absent when nothing is pinned. */
+  macros?: LayerMacros;
+}
+export type MacroSlot = 'A' | 'B' | 'C' | 'D';
+export interface LayerMacros {
+  /** Keys of this layer's parameter definitions, at most 16, no duplicates. */
+  pins: string[];
+  snapshots?: Partial<Record<MacroSlot, Record<string, number>>>;
 }
 export interface MeridianLayerState {
   locks: string[];
@@ -171,9 +179,19 @@ export interface StudioBridge {
   map: MapBridge;
   /** Installation mode: absent in older builds. */
   installation?: InstallationBridge;
+  /** The application menu, built from the command list. */
+  menu?: MenuBridge;
 }
+export interface MenuBridge {
+  set(model: { label: string; items: { id: string; title: string; accelerator?: string; enabled?: boolean }[] }[]): void;
+  /** A menu click: the command's id. */
+  onCommand(callback: (id: string) => void): () => void;
+}
+/** What a projector window tells the studio: only that B was pressed on it. */
+export type OutputToStudio = { type: 'blackout-toggle' };
+
 /** Sent from the studio window to the artwork window. */
-export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
+export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
 /** What the artwork window reports: its camera, and person finding when the look uses it. */
 export type LiveReport = SourceState & { people?: PeopleStatus; roomCaptured?: boolean; /** Meridian Live: words and counts, never a picture. */ meridian?: { status: string; bodies: number; limiterOn: boolean; limiterError: string | null; qualityReduced?: boolean } };
 /** Installation mode's saved settings, as the main process validates them. */
@@ -199,8 +217,10 @@ export interface LiveBridge {
   onOutputChanged(callback: (open: boolean) => void): () => void;
   /** Called by the artwork window when it can receive messages. */
   ready(): void;
-  /** Called by the artwork window to close itself (Escape). */
-  requestClose(): void;
+  /** Called by the artwork window: B was pressed there, so the studio toggles Blackout. */
+  toStudio(message: OutputToStudio): void;
+  /** The studio hears what the artwork window relays (B pressed there). */
+  onOutputMessage(callback: (message: OutputToStudio) => void): () => void;
   /** The artwork window reports its camera, so the operator sees a lost camera during a show. */
   sendState(state: LiveReport): void;
   onState(callback: (state: LiveReport) => void): () => void;
@@ -215,6 +235,8 @@ export interface MapBridge {
   /** The saved working show as parsed JSON, or null. Pass the result through validateShow. */
   loadAutosave(): Promise<unknown>;
   saveAutosave(text: string): Promise<void>;
+  /** Copies the autosave the page could not read to map-autosave.formshow.damaged (the first copy is kept). False when there is none. */
+  keepDamaged(): Promise<boolean>;
   /** The chosen show file as parsed JSON; null when cancelled; { damaged: true } when the file cannot be read. */
   openShow(): Promise<unknown>;
   /** Stage 6: a video file picked by Greg (Video… or Find…), which the projector may then play. */
@@ -222,6 +244,8 @@ export interface MapBridge {
   findVideo(name: string): Promise<{ path: string; name: string } | null>;
   /** The file written, or null when the person cancelled. */
   saveShow(text: string, saveAs: boolean): Promise<string | null>;
+  /** The show file last opened or saved, or null. */
+  showPath(): Promise<string | null>;
   displays(): Promise<{ id: number; label: string; primary: boolean }[]>;
   openOutput(displayId: number): Promise<void>;
   closeOutput(): Promise<void>;
@@ -232,8 +256,10 @@ export interface MapBridge {
   onDisplaysChanged(callback: () => void): () => void;
   /** Called by the output window when it can receive messages. */
   ready(): void;
-  /** Called by the output window to close itself (Escape). */
-  requestClose(): void;
+  /** Called by the output window: B was pressed there, so the studio toggles Blackout. */
+  toStudio(message: OutputToStudio): void;
+  /** The studio hears what the output window relays (B pressed there). */
+  onOutputMessage(callback: (message: OutputToStudio) => void): () => void;
   /** Called by the output window: a small JPEG of what the wall shows. */
   /** True only in the scripted checks' own test window. */
   readonly checks?: boolean;

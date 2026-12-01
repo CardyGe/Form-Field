@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 /** One line of a right-click menu. */
 export type MenuEntry =
-  | { kind: 'item'; label: string; shortcut?: string; disabled?: boolean; danger?: boolean; checked?: boolean; onSelect: () => void }
+  | { kind: 'item'; label: string; shortcut?: string; disabled?: boolean; danger?: boolean; checked?: boolean; /** Hover help, such as why the item is off. */ title?: string; onSelect: () => void }
   | { kind: 'separator' }
   | { kind: 'swatches'; label: string; colours: string[]; current: string | null; disabled?: boolean; onPick: (colour: string) => void };
 
@@ -10,7 +10,7 @@ export type MenuEntry =
  * A right-click menu at the pointer. It keeps itself on screen, takes focus so the arrow keys move through it,
  * and closes on Escape, a click elsewhere, scrolling, resizing or leaving the window.
  */
-export default function MapMenu({ x, y, entries, label, onClose }: { x: number; y: number; entries: MenuEntry[]; label: string; onClose: () => void }) {
+export default function MapMenu({ x, y, entries, label, className, onClose }: { x: number; y: number; entries: MenuEntry[]; label: string; /** An extra class, for a screen that styles its menu its own way. */ className?: string; onClose: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: x, top: y });
 
@@ -50,12 +50,12 @@ export default function MapMenu({ x, y, entries, label, onClose }: { x: number; 
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); buttons[(index - 1 + buttons.length) % buttons.length]?.focus(); }
     else if (e.key === 'Home') { e.preventDefault(); buttons[0]?.focus(); }
     else if (e.key === 'End') { e.preventDefault(); buttons.at(-1)?.focus(); }
-    // Keys pressed inside the menu belong to it, never to the stage behind it.
-    e.stopPropagation();
+    // Keys pressed inside the menu belong to it, never to the stage behind it; only B (Blackout) goes on, from every screen.
+    if (e.code !== 'KeyB' || e.metaKey || e.ctrlKey || e.altKey) e.stopPropagation();
   };
   const choose = (action: () => void) => { onClose(); action(); };
 
-  return <div ref={menu} className="map-menu" role="menu" aria-label={label} style={{ left: at.left, top: at.top }} onKeyDown={onKeyDown} onContextMenu={e => e.preventDefault()}>
+  return <div ref={menu} className={className ? `map-menu ${className}` : 'map-menu'} role="menu" aria-label={label} style={{ left: at.left, top: at.top }} onKeyDown={onKeyDown} onContextMenu={e => e.preventDefault()}>
     {entries.map((entry, i) => {
       if (entry.kind === 'separator') return <hr key={i} role="separator" />;
       if (entry.kind === 'swatches') return <div key={i} className="map-menu-swatches" role="group" aria-label={entry.label}>
@@ -63,7 +63,7 @@ export default function MapMenu({ x, y, entries, label, onClose }: { x: number; 
           aria-label={`${entry.label} ${colour}`} title={colour} disabled={entry.disabled} style={{ background: colour }} onClick={() => choose(() => entry.onPick(colour))} />)}
       </div>;
       return <button key={i} type="button" role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={entry.checked}
-        className={entry.danger ? 'danger' : ''} disabled={entry.disabled} onClick={() => choose(entry.onSelect)}>
+        className={entry.danger ? 'danger' : ''} disabled={entry.disabled} title={entry.title} onClick={() => choose(entry.onSelect)}>
         <span>{entry.checked !== undefined && <span className="map-menu-check" aria-hidden>{entry.checked ? '✓' : ''}</span>}{entry.label}</span>
         {entry.shortcut && <kbd>{entry.shortcut}</kbd>}
       </button>;

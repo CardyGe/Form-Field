@@ -1,0 +1,67 @@
+@layer shell {
+  /* The top bar in three groups: where you are, the clock and what listens, the projector. Dividers are 1px hairlines. */
+  .top-bar { gap: 16px; }
+  .tb-group { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .tb-lead { flex: 0 1 auto; overflow: hidden; }
+  .tb-time, .tb-out-group { flex-shrink: 0; }
+  .tb-time::before, .tb-out-group::before { content: ""; width: 1px; height: 28px; background: var(--ff-line2); }
+  .tb-time { gap: 16px; }
+  .tb-time::before { margin-right: -4px; }
+
+  .tb-brand { gap: 8px; }
+  .tb-tabs { gap: 2px; padding: 2px; border-radius: 6px; background: var(--ff-bg); }
+  .tb-tabs button { height: 28px; padding: 0 12px; border-radius: 4px; }
+  .tb-tabs button:hover:not(:disabled) { background: var(--ff-hover); }
+  .tb-tabs button[aria-pressed="true"] { background: var(--ff-raised); box-shadow: inset 0 0 0 1px var(--ff-edge); }
+  .tb-tabs button:disabled { cursor: not-allowed; }
+  .tb-tabs kbd { opacity: .8; font-variant-numeric: tabular-nums; }
+
+  .tb-doc { gap: 1px; }
+  .tb-doc > span { line-height: 14px; }
+
+  .tb-clock { gap: 8px; padding: 2px 8px 2px 2px; border-radius: 6px; }
+  .tb-bpm { min-width: 76px; border-radius: 4px; }
+  .tb-bpm:active:not(:disabled) { background: var(--ff-raised); }
+  .tb-beats { gap: 4px; }
+  .tb-beats i { width: 8px; height: 8px; border-radius: 1px; }
+  .tb-chip { height: 28px; padding: 0 12px; border: 1px solid var(--ff-line2); background: var(--ff-raised); color: var(--ff-text); }
+  .tb-chip:hover { background: var(--ff-hover); border-color: var(--ff-edge); }
+  .tb-chip:active { background: var(--ff-bg); }
+  .tb-word { min-width: 0; padding: 0; font-size: 11px; letter-spacing: .06em; }
+
+  .tb-meter { align-self: center; }
+  .tb-midi { gap: 6px; max-width: 150px; line-height: 28px; }
+  .tb-midi i { width: 6px; height: 6px; }
+
+  .tb-out { flex-direction: row; align-items: center; gap: 8px; }
+  .tb-screen { position: relative; width: 72px; height: 40px; flex-shrink: 0; box-sizing: border-box; border: 1px solid var(--ff-line2); border-radius: 2px; background: var(--ff-bg); overflow: hidden; }
+  .tb-screen img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .tb-out.on .tb-screen { border-color: var(--ff-live); }
+  .tb-out-text { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 78px; }
+  .tb-out-text small { font-size: 11px; line-height: 14px; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
+  .tb-out .tb-out-text b { font-size: 12px; line-height: 16px; }
+  .tb-out:not(.on) .tb-out-text b { color: var(--ff-muted); }
+  /* Master: a label, a 96 px slider, a percent. Below 100 the percent is amber, so a forgotten Master shows. */
+  .tb-master { display: flex; align-items: center; gap: 8px; height: 28px; flex-shrink: 0; font-size: 12px; color: var(--ff-muted); }
+  .tb-master input[type="range"] { width: 96px; flex-shrink: 0; }
+  .tb-master output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--ff-text); }
+  .tb-master.low output { color: var(--ff-warn); font-weight: 600; }
+  .tb-blackout:active { background: color-mix(in oklab, var(--ff-live) 32%, var(--ff-bg)); }
+  .tb-blackout[aria-pressed="true"]:active { background: color-mix(in oklab, var(--ff-live) 80%, var(--ff-bg)); }
+
+  /* Narrower windows: words go first, then the picture and the meter; every control stays. */
+  @media (max-width: 1360px) {
+    .top-bar, .tb-group, .tb-time { gap: 12px; }
+  }
+  @media (max-width: 1180px) {
+    .tb-word, .tb-out-text small { display: none; }
+    .tb-master > span { display: none; }
+    .tb-out-text { min-width: 0; }
+  }
+  @media (max-width: 1040px) {
+    .top-bar, .tb-group, .tb-time { gap: 8px; }
+    .tb-screen { display: none; }
+    .tb-chip { padding: 0 8px; }
+    .tb-bpm { min-width: 64px; }
+  }
+}

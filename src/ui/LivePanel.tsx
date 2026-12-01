@@ -1,7 +1,9 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useRef, type ComponentProps, type ReactNode } from 'react';
-import { LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
+import { useEffect, useRef, type ComponentProps } from 'react';
+import { LiveCheck, LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
 import { useLive } from './useLive';
+import { useFlashGuardStatus } from './shell/StatusLine';
+import { statusStore } from './shell/status-store';
 import { InstallationControls } from './InstallationControls';
 import { LINKS_BUDGET, IGNORE_STILL, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, NOISE_FLOOR, PAINT_CONTROLS, SENSITIVITY, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, usesPeople, type Box, type LiveSettings, type SignalKey } from '../live/settings';
 import { RELIEF_PALETTES, validateReliefPalette } from '../live/relief-palettes';
@@ -19,8 +21,8 @@ function peopleLine(status: PeopleStatus | null): string {
 }
 const CAMERA_OFF = 'Camera access is off. Allow Form & Field in System Settings › Privacy & Security › Camera, then reopen the app.';
 
-/** The Live screen. `header` is the app's own mode switch, so both screens share it. */
-export default function LivePanel({ header, onError }: { header: ReactNode; onError: (message: string) => void }) {
+/** The Live screen (Camera, in the top bar). Its action row is the workspace toolbar under the app's one top bar. */
+export default function LivePanel({ onError }: { onError: (message: string) => void }) {
   const live = useLive(onError), s = live.settings, fileInput = useRef<HTMLInputElement>(null);
   const state = live.sourceState, refused = live.access === 'refused' || state.status === 'refused';
   const set = (change: Partial<LiveSettings>) => live.update(v => ({ ...v, ...change }));
@@ -47,69 +49,91 @@ export default function LivePanel({ header, onError }: { header: ReactNode; onEr
   // Sound and MIDI: links live in the settings, so they are saved with them and reach the artwork window.
   const links = liveLinks(s, live.update, live.engine, live.startEngine, onError);
   const { reactFor } = links;
+  // Meridian's own flash limiter is always on in Camera; the status line says off while it cannot run.
+  useFlashGuardStatus(s.look === 'meridian' ? !live.meridian?.limiterError : null);
+  // Camera's everyday status in the status line: the source, and whether the output shows it.
+  const note = `${status || 'Ready'} · ${LOOK_LABELS[s.look]}`;
+  useEffect(() => { statusStore.setNote(note); return () => statusStore.setNote(null); }, [note]);
 
-  return <section className="live-shell" role="region" aria-label="Live">
-    <header className="app-header">{header}<div className="live-actions">
+  const statusTone = refused || ['none', 'lost', 'error'].includes(state.status) ? 'warn' : state.status === 'running' ? 'ok' : 'wait';
+  const peopleTone = people.status?.state === 'failed' || people.status?.state === 'behind' ? 'warn' : people.status?.state === 'running' ? 'ok' : 'wait';
+  const boxStyle = { left: `${s.box.left * 100}%`, bottom: `${s.box.bottom * 100}%`, width: `${(s.box.right - s.box.left) * 100}%`, height: `${(s.box.top - s.box.bottom) * 100}%` };
+  const chooseLook = (look: LookKind) => { live.setView('art'); set({ look }); };
+
+  return <section className="live-shell cam-shell" role="region" aria-label="Live">
+    <div className="ws-toolbar"><div className="live-actions cam-bar">
       <label className="live-inline">Display<select aria-label="Display" value={s.display ?? ''} disabled={live.outputOpen || !live.displays.length} onChange={e => set({ display: Number(e.target.value) })}>
         {live.displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
       {live.outputOpen ? <button className="primary-button" onClick={live.closeOutput}>Close output</button>
-        : <button className="primary-button" disabled={!live.desktop || s.display === null || s.source.kind === 'file'} title={s.source.kind === 'file' ? 'Video files play in this preview only. Choose a camera or the test pattern to open the output.' : 'Show the artwork full screen on the chosen display · Esc closes it'} onClick={() => void live.openOutput()}>Open output</button>}
+        : <button className="primary-button" disabled={!live.desktop || s.display === null || s.source.kind === 'file'} title={s.source.kind === 'file' ? 'Video files play in this preview only. Choose a camera or the test pattern to open the output.' : 'Show the artwork full screen on the chosen display · Close output takes it down'} onClick={() => void live.openOutput()}>Open output</button>}
+      <button className="text-button" onClick={live.clear}>Clear</button>
+      <i className="cam-sep" aria-hidden="true" />
       <button className={`text-button live-toggle ${live.blackout ? 'on' : ''}`} aria-pressed={live.blackout} onClick={() => live.setBlackout(!live.blackout)}>Blackout</button>
       <FlashGuardButton on={live.flashGuard} onChange={live.setFlashGuard} />
-      <button className="text-button" onClick={live.clear}>Clear</button>
       <span className="live-fps" title="Frames per second">{live.fps ? `${Math.round(live.fps)} fps` : ''}</span>
-    </div></header>
+    </div></div>
     <div className="live-body">
-      <aside className="live-column" aria-label="Setup"><h2>Setup</h2>
-        <label className="stacked-label">Source<select aria-label="Source" value={sourceValue} disabled={live.outputOpen && s.source.kind === 'file'} onChange={e => {
-          const value = e.target.value;
-          if (value === FILE) fileInput.current?.click();
-          else live.update(v => ({ ...v, source: value === TEST ? { kind: 'test', deviceId: v.source.deviceId } : { kind: 'camera', deviceId: value || null } }));
-        }}>
-          {!live.cameras.length && <option value="">Camera</option>}
-          {live.cameras.map(c => <option key={c.deviceId} value={c.deviceId}>{c.label}</option>)}
-          {s.source.kind === 'camera' && s.source.deviceId && !live.cameras.some(c => c.deviceId === s.source.deviceId) && <option value={s.source.deviceId}>Saved camera</option>}
-          <option value={TEST}>Test pattern</option>
-          {s.source.kind === 'file' && <option value={FILE}>{live.file?.name ?? 'Video file'}</option>}
-        </select></label>
-        <input ref={fileInput} hidden type="file" accept="video/*" onChange={e => { const chosen = e.target.files?.[0]; if (chosen) live.chooseFile(chosen); e.target.value = ''; }} />
-        <button className="secondary-button live-wide" disabled={live.outputOpen} onClick={() => fileInput.current?.click()}>Use a video file</button>
-        <p className={`live-status ${refused || ['none', 'lost', 'error'].includes(state.status) ? 'warn' : ''}`} role="status">{status}</p>
-        {(state.status === 'lost' || state.status === 'none') && <button className="secondary-button live-wide" onClick={live.retry}>Try the camera again</button>}
-        <label className="live-check"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror<small>On when the camera faces the people</small></label>
-        <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} onChange={sensitivity => set({ sensitivity })} react={reactFor('live.sensitivity')} />
-        <Slider label="Camera noise floor" value={s.noiseFloor} min={NOISE_FLOOR.min} max={NOISE_FLOOR.max} step={.005} onChange={noiseFloor => set({ noiseFloor })} />
-        <h3>Interaction area</h3>
-        <Slider label="Area left" value={s.box.left} min={0} max={1} step={.01} onChange={v => setBox('left', v)} />
-        <Slider label="Area right" value={s.box.right} min={0} max={1} step={.01} onChange={v => setBox('right', v)} />
-        <Slider label="Area bottom" value={s.box.bottom} min={0} max={1} step={.01} onChange={v => setBox('bottom', v)} />
-        <Slider label="Area top" value={s.box.top} min={0} max={1} step={.01} onChange={v => setBox('top', v)} />
-        <label className="live-check"><input aria-label="Show tracking" type="checkbox" disabled={live.outputOpen} checked={live.view === 'tracking'} onChange={e => live.setView(e.target.checked ? 'tracking' : 'art')} />Show tracking
-          <small>{live.outputOpen ? 'Close the output to adjust tracking.' : 'Camera with movement drawn over it. Only ever shown here.'}</small></label>
-        {findingPeople && <section className="live-people" aria-label="Finding people">
+      <aside className="live-column cam-col" aria-label="Setup"><h2>Setup</h2>
+        <section className="cam-sec"><h3>Source</h3>
+          <label className="cam-row"><select aria-label="Source" value={sourceValue} disabled={live.outputOpen && s.source.kind === 'file'} onChange={e => {
+            const value = e.target.value;
+            if (value === FILE) fileInput.current?.click();
+            else live.update(v => ({ ...v, source: value === TEST ? { kind: 'test', deviceId: v.source.deviceId } : { kind: 'camera', deviceId: value || null } }));
+          }}>
+            {!live.cameras.length && <option value="">Camera</option>}
+            {live.cameras.map(c => <option key={c.deviceId} value={c.deviceId}>{c.label}</option>)}
+            {s.source.kind === 'camera' && s.source.deviceId && !live.cameras.some(c => c.deviceId === s.source.deviceId) && <option value={s.source.deviceId}>Saved camera</option>}
+            <option value={TEST}>Test pattern</option>
+            {s.source.kind === 'file' && <option value={FILE}>{live.file?.name ?? 'Video file'}</option>}
+          </select></label>
+          <input ref={fileInput} hidden type="file" accept="video/*" onChange={e => { const chosen = e.target.files?.[0]; if (chosen) live.chooseFile(chosen); e.target.value = ''; }} />
+          <p className="live-status cam-status" data-tone={statusTone} data-help={status} role="status">{status}</p>
+          <div className="cam-buttons">
+            <button className="secondary-button live-wide" disabled={live.outputOpen} onClick={() => fileInput.current?.click()}>Use a video file</button>
+            {(state.status === 'lost' || state.status === 'none') && <button className="secondary-button live-wide" onClick={live.retry}>Try the camera again</button>}
+          </div>
+          <LiveCheck help="On when the camera faces the people"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror</LiveCheck>
+        </section>
+        <section className="cam-sec"><h3>Tracking</h3>
+          <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} onChange={sensitivity => set({ sensitivity })} react={reactFor('live.sensitivity')} />
+          <Slider label="Camera noise floor" value={s.noiseFloor} min={NOISE_FLOOR.min} max={NOISE_FLOOR.max} step={.005} onChange={noiseFloor => set({ noiseFloor })} />
+          <LiveCheck help={live.outputOpen ? 'Close the output to adjust tracking.' : 'Camera with movement drawn over it. Only ever shown here.'}><input aria-label="Show tracking" type="checkbox" disabled={live.outputOpen} checked={live.view === 'tracking'} onChange={e => live.setView(e.target.checked ? 'tracking' : 'art')} />Show tracking</LiveCheck>
+          <div className="cam-area" role="group" aria-label="Interaction area">
+            <h4>Interaction area</h4>
+            <div className="cam-area-box" aria-hidden="true"><i style={boxStyle} /></div>
+            <Slider label="Area left" value={s.box.left} min={0} max={1} step={.01} onChange={v => setBox('left', v)} />
+            <Slider label="Area right" value={s.box.right} min={0} max={1} step={.01} onChange={v => setBox('right', v)} />
+            <Slider label="Area bottom" value={s.box.bottom} min={0} max={1} step={.01} onChange={v => setBox('bottom', v)} />
+            <Slider label="Area top" value={s.box.top} min={0} max={1} step={.01} onChange={v => setBox('top', v)} />
+          </div>
+        </section>
+        {findingPeople && <section className="cam-sec live-people" aria-label="Finding people">
           <h3>Finding people</h3>
-          <label className="live-check"><input aria-label="Show people" type="checkbox" disabled={live.outputOpen} checked={live.view === 'people'} onChange={e => live.setView(e.target.checked ? 'people' : 'art')} />Show people
-            <small>{live.outputOpen ? 'Close the output to adjust tracking.' : 'Blue is a person; pink is their outline. Only ever shown here.'}</small></label>
+          <LiveCheck help={live.outputOpen ? 'Close the output to adjust tracking.' : 'Blue is a person; pink is their outline. Only ever shown here.'}><input aria-label="Show people" type="checkbox" disabled={live.outputOpen} checked={live.view === 'people'} onChange={e => live.setView(e.target.checked ? 'people' : 'art')} />Show people</LiveCheck>
           {(smoke || (signal && !s.signal.keepStill)) && s.people.ignoreStillSeconds !== null && <Slider label="Ignore still objects" value={s.people.ignoreStillSeconds} min={IGNORE_STILL.min} max={IGNORE_STILL.max} step={1} unit=" s" onChange={v => setPeople({ ignoreStillSeconds: v })} />}
-          {(smoke || (signal && !s.signal.keepStill)) && <label className="live-check"><input aria-label="Ignore still objects off" type="checkbox" checked={s.people.ignoreStillSeconds === null} onChange={e => setPeople({ ignoreStillSeconds: e.target.checked ? null : IGNORE_STILL.default })} />Count still objects too
-            <small>Off: anything the camera thinks is a person counts, even a poster.</small></label>}
-          <label className="live-check"><input aria-label="Use empty room" type="checkbox" checked={s.people.useEmptyRoom} onChange={e => setPeople({ useEmptyRoom: e.target.checked })} />Use empty room
-            <small>Only counts what differs from the empty room. Needs a fixed camera and steady light.</small></label>
+          {(smoke || (signal && !s.signal.keepStill)) && <LiveCheck help="Off: anything the camera thinks is a person counts, even a poster."><input aria-label="Ignore still objects off" type="checkbox" checked={s.people.ignoreStillSeconds === null} onChange={e => setPeople({ ignoreStillSeconds: e.target.checked ? null : IGNORE_STILL.default })} />Count still objects too</LiveCheck>}
+          <LiveCheck help="Only counts what differs from the empty room. Needs a fixed camera and steady light."><input aria-label="Use empty room" type="checkbox" checked={s.people.useEmptyRoom} onChange={e => setPeople({ useEmptyRoom: e.target.checked })} />Use empty room</LiveCheck>
           {s.people.useEmptyRoom && <button className="secondary-button live-wide" onClick={live.captureRoom}>Capture empty room</button>}
-          {peopleStatus && <p className={`live-status ${people.status?.state === 'failed' || people.status?.state === 'behind' ? 'warn' : ''}`} role="status">{peopleStatus}</p>}
-          {roomMissing && <p className="live-status warn">Capture the empty room again</p>}
+          {peopleStatus && <p className="live-status cam-status" data-tone={peopleTone} data-help={peopleStatus} role="status">{peopleStatus}</p>}
+          {roomMissing && <p className="live-status cam-status" data-tone="warn">Capture the empty room again</p>}
         </section>}
-        <label className="stacked-label">Output quality<select aria-label="Output quality" value={s.quality} onChange={e => set({ quality: Number(e.target.value) === 720 ? 720 : 1080 })}><option value={1080}>1920 × 1080</option><option value={720}>1280 × 720 · lighter</option></select></label>
+        <section className="cam-sec"><h3>Output</h3>
+          <label className="cam-field">Quality<select aria-label="Output quality" value={s.quality} onChange={e => set({ quality: Number(e.target.value) === 720 ? 720 : 1080 })}><option value={1080}>1920 × 1080</option><option value={720}>1280 × 720 · lighter</option></select></label>
+        </section>
         <details className="live-react" open={live.reactivityPanel} onToggle={e => live.setReactivityPanel(e.currentTarget.open)}>
           <summary>Sound &amp; MIDI{s.links.length ? <small> · {s.links.length} {s.links.length === 1 ? 'link' : 'links'}</small> : null}</summary>
           <LiveReactSection s={s} links={links} engine={live.engine} meter={live.signals} onStart={live.startEngine} />
         </details>
       </aside>
       <div className="live-stage">
-        {live.outputOpen ? (live.preview ? <img alt="Output preview" src={live.preview} /> : <p className="live-status">Waiting for the output…</p>)
-          : <canvas aria-label="Live preview" ref={live.setCanvas} />}
+        <div className="cam-frame">
+          {live.outputOpen ? (live.preview ? <img alt="Output preview" src={live.preview} /> : <p className="live-status">Waiting for the output…</p>)
+            : <canvas aria-label="Live preview" ref={live.setCanvas} />}
+        </div>
+        <div className="cam-looks" role="group" aria-label="Looks">{Object.entries(LOOK_LABELS).map(([key, label]) =>
+          <button key={key} className="text-button" aria-pressed={s.look === key} onClick={() => chooseLook(key as LookKind)}>{label}</button>)}</div>
       </div>
-      <aside className="live-column" aria-label={LOOK_LABELS[s.look]}>
+      <aside className="live-column cam-col cam-look" aria-label={LOOK_LABELS[s.look]}>
         {s.look === 'meridian' && live.meridian && <section className="live-people" aria-label="Meridian status">
           <p className={`live-status ${live.meridian.status.startsWith('Camera lost') || live.meridian.status.startsWith('Movement only') ? 'warn' : ''}`} role="status">{live.meridian.status}</p>
           {live.meridian.status.startsWith('Movement only') && <p className="live-status warn">People are being found from movement alone. Keep the projection and moving lights out of the camera's view; Throw and Release wait until people are found.</p>}

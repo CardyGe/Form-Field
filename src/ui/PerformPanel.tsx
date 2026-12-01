@@ -2,33 +2,34 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import './perform.css';
 import { REHEARSAL, REHEARSAL_PAUSED } from '../react/audio';
-import { reactivityIfStarted } from '../react/engine';
+import { reactivity, reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
-import { KIND_LABELS } from '../core/library';
-import { LIVE_SOURCE_ID, isVideoId, type ShowDocument } from '../map/show';
+import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
+import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
+import { useFlashGuardStatus } from './shell/StatusLine';
+import { statusStore } from './shell/status-store';
 import { presetComposition, type EditAction } from '../map/editor';
 import { checkSet } from '../perform/check-set';
 import { importMapScenes } from '../perform/import-scenes';
-import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, zonesFromGroups } from '../perform/grid-edit';
+import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, uniqueCopy, zonesFromGroups } from '../perform/grid-edit';
 import { MIDIMIX_PERFORM_INPUTS } from '../perform/midimix';
 import type { PerformView } from '../perform/service';
 import { beatAt } from '../perform/timing';
-import { BEATS_PER_BAR, MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
+import { MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
 import ControllerSurface from './ControllerSurface';
-import { kindArt } from './kindArt';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { newSourceId, randomSeed } from './mapActions';
-import PerformGrid, { LOOK_DRAG, type GridActions } from './PerformGrid';
+import PerformGrid, { type GridActions } from './PerformGrid';
+import { dropRefusal, parseLook, sayDrop } from '../looks/drag';
+import { onLibraryPick, setLibraryTarget } from '../looks/target';
 import { ReactDevices } from './ReactControls';
-import { startPerformShow, useMap, type ClipCopy } from './useMap';
-import { keysBelongElsewhere, usePerform } from './usePerform';
+import { currentShow, startPerformShow, useMap, type ClipCopy } from './useMap';
+import { onReveal } from '../looks/reveal';
+import { usePerform } from './usePerform';
+import { useCommands } from '../commands/CommandProvider';
+import { performCommands, type PerformKeyApi } from '../commands/perform-commands';
 
 const QUANTIZE: { value: Quantize; label: string }[] = [{ value: '1/4', label: '1 beat' }, { value: '1/2', label: '2 beats' }, { value: '1bar', label: '1 bar' }, { value: '2bar', label: '2 bars' }, { value: '4bar', label: '4 bars' }];
-const LOOKS = [
-  { value: 'live', name: 'Live', group: 'Your own', art: undefined as string | undefined },
-  { value: 'video', name: 'Video…', group: 'Your own', art: undefined as string | undefined },
-  ...PRESETS.map(p => ({ value: `preset:${p.id}`, name: p.name, group: KIND_LABELS[p.kind] ?? p.kind, art: kindArt(p.kind) })),
-];
 const FULL = 'The set is full. It can hold 64 looks, so clear one you no longer use.';
 const REFUSALS: Record<string, string> = { 'too-many-sources': FULL, 'too-many-videos': 'The set is full. It can hold 16 videos, so clear one you no longer use.', 'not-a-video': 'That file is not a video this app can play.' };
 const stamp = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -36,7 +37,7 @@ const newClip = (name: string, sourceId: string): Clip => ({ id: `clip-${stamp()
 
 /** The next thing to do or the next thing coming, in one line that can be read from a metre away. */
 function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { text: string; urgent: boolean } {
-  if (!view.running) return { text: canStart ? 'Ready. Press Start show.' : 'Add a scene with a clip to start.', urgent: false };
+  if (!view.running) return { text: canStart ? 'Ready' : 'Add a clip to start', urgent: false };
   if (!view.controls.ready) return { text: 'Press SEND ALL to read the controls', urgent: true };
   const { queue, sceneIndex } = view.launcher, now = beatAt(view.clock, performance.timeOrigin + performance.now());
   const beatsTo = (beat: number) => { const n = Math.max(0, Math.ceil(beat - now)); return `${n} beat${n === 1 ? '' : 's'}`; };
@@ -52,14 +53,29 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
 const audioWord = (a: PerformView['audio']) => a.state === 'on' ? (a.label === REHEARSAL ? 'rehearsal' : a.label === REHEARSAL_PAUSED ? 'paused' : 'on') : a.state === 'starting' ? 'starting' : a.state === 'off' ? 'off' : a.state === 'refused' ? 'not allowed' : 'lost';
 const audioTone = (a: PerformView['audio']) => a.state === 'on' ? 'good' : a.state === 'off' || a.state === 'starting' ? 'quiet' : 'bad';
 
-export default function PerformPanel({ header, onError, onEditClip, onCopyClip, draftName, onOpenDraft }: { header: ReactNode; onError: (message: string) => void; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void }) {
+export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, sidebar }: { onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
   const map = useMap(onError);
   const perform = usePerform();
   const { view, service } = perform;
   const set = map.show.performance;
-  const [looksOpen, setLooksOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  // The status line's flash guard, for the show's Meridian layers (and a Live playing Meridian): off whenever Map's footer would warn.
+  const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
+  const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
+  const guardWarning = mapGuardStatus(guardPolicy, liveMeridian, { limiting: false, failed: !!map.wallState?.flashGuard?.failed }, map.wallState?.live?.limiter ?? null).warning;
+  useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
+  // Perform's everyday status in the status line: whether the show runs, and how many scenes it has.
+  const scenes = set.scenes.length;
+  const showNote = `${view.running ? 'Show running' : 'Show stopped'} · ${scenes} scene${scenes === 1 ? '' : 's'}`;
+  useEffect(() => { statusStore.setNote(showNote); return () => statusStore.setNote(null); }, [showNote]);
   const [selected, setSelected] = useState<{ row: number; zone: number } | null>(null);
+  // Show where used, from the library: the first cell holding a clip of the look is selected.
+  useEffect(() => onReveal(uses => {
+    const clipIds = new Set(uses.filter(u => u.kind === 'clip').map(u => u.id)), scenes = currentShow().performance.scenes;
+    for (let row = 0; row < scenes.length; row++) {
+      const zone = scenes[row].cells.findIndex(c => c !== null && clipIds.has(c));
+      if (zone >= 0) { setSelected({ row, zone }); return; }
+    }
+  }), []);
   const [zoneMenu, setZoneMenu] = useState<{ x: number; y: number; zone: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
@@ -98,42 +114,69 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
   useEffect(() => { map.setReactivityPanel(soundOpen); if (soundOpen) map.startEngine(); return () => map.setReactivityPanel(false); }, [soundOpen]);
   // Grid edits undo here, as Map's do there. A step the running show cannot take says why.
   useEffect(() => { if (map.lastRefusal && /^(That undo|Map scenes|End the Perform)/.test(map.lastRefusal)) say(map.lastRefusal); }, [map.lastRefusal, say]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyZ' || keysBelongElsewhere(e.target)) return;
-      e.preventDefault();
-      if (e.shiftKey) map.redo(); else map.undo();
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [map.undo, map.redo]);
+  // The controller keys, Space, F and ⌘Z run through the command list. One object, refreshed every render, so they reach the latest state.
+  const performKeys = useRef({} as PerformKeyApi).current;
+  Object.assign(performKeys, {
+    running: () => service.running, press: perform.press, release: perform.release, drop: perform.drop,
+    tap: () => { if (service.running) service.action({ type: 'tap' }); else reactivity().tap(); }, follow: () => service.action({ type: 'follow' }), undo: map.undo, redo: map.redo,
+  } satisfies PerformKeyApi);
+  useCommands(performCommands(performKeys), [performKeys]);
 
   /** What the running show still needs, so an edit can never pull a clip out from under it. */
   const inUse = () => clipsInUse(service.view().launcher);
-  const apply = (action: EditAction) => {
+  type Tell = (reason: string) => void;
+  const sayRefusal: Tell = reason => say(REFUSALS[reason] ?? 'That change could not be made.');
+  const apply = (action: EditAction, tell = sayRefusal) => {
     const ok = map.dispatch(action);
-    if (!ok) say(REFUSALS[map.currentRefusal() ?? ''] ?? 'That change could not be made.');
+    if (!ok) tell(map.currentRefusal() ?? '');
     return ok;
   };
-  const edit = (next: PerformanceSet) => apply({ type: 'setPerformance', performance: next });
+  const edit = (next: PerformanceSet, tell = sayRefusal) => apply({ type: 'setPerformance', performance: next }, tell);
   const current = () => map.currentShow().performance;
 
-  const fillCell = (row: number, zone: number, look: string) => {
-    const base = current();
-    if (look === 'live') { edit(placeClip(base, row, zone, newClip('Live', LIVE_SOURCE_ID), inUse())); return; }
+  /** True when the cell took the look. The show's own looks and videos are placed by reference: no copy, no new source. */
+  const fillCell = (row: number, zone: number, look: string, tell = sayRefusal): boolean => {
+    const base = current(), ref = parseLook(look);
+    if (look === 'live') return edit(placeClip(base, row, zone, newClip('Live', LIVE_SOURCE_ID), inUse()), tell);
     if (look === 'video') {
       void window.studio?.map?.chooseVideo().then(file => {
         if (!file) return;
         const videoId = `video-${stamp()}`;
-        apply({ type: 'addClipVideo', videoId, path: file.path, name: file.name, performance: placeClip(current(), row, zone, newClip(file.name, videoId), inUse()) });
+        apply({ type: 'addClipVideo', videoId, path: file.path, name: file.name, performance: placeClip(current(), row, zone, newClip(file.name, videoId), inUse()) }, tell);
       });
-      return;
+      return false;
+    }
+    if (ref?.kind === 'look' || ref?.kind === 'video') {
+      const show = map.currentShow(), id = ref.kind === 'look' ? ref.sourceId : ref.videoId;
+      const name = ref.kind === 'look' ? show.sources.find(s => s.id === id)?.project.name : show.videos.find(v => v.id === id)?.name;
+      if (name === undefined) { tell('not-found'); return false; }
+      return edit(placeClip(base, row, zone, newClip(name, id), inUse()), tell);
     }
     const preset = PRESETS.find(p => `preset:${p.id}` === look);
     const project = preset && presetComposition(preset.id, randomSeed());
-    if (!preset || !project) return;
+    if (!preset || !project) return false;
     const sourceId = newSourceId();
-    apply({ type: 'addClipSource', sourceId, project, performance: placeClip(base, row, zone, newClip(preset.name, sourceId), inUse()) });
+    return apply({ type: 'addClipSource', sourceId, project, performance: placeClip(base, row, zone, newClip(preset.name, sourceId), inUse()) }, tell);
+  };
+  /** A look dragged onto a cell, or clicked in the library for the selected one: a refusal goes to the status line, and a look that lands clears it. */
+  const dropLook = (row: number, zone: number, look: string) => { if (fillCell(row, zone, look, reason => sayDrop(dropRefusal(reason)))) sayDrop(null); };
+  // The selected cell is what a click in the library fills, and the library's header names it. Its Video button sends 'video', which asks for a file.
+  // During a show only an empty cell can be filled from the library, so a stray click never replaces what a scene plays.
+  const targetName = selected && set.scenes[selected.row] && !(view.running && set.scenes[selected.row].cells[selected.zone])
+    ? `${set.scenes[selected.row].name} · ${set.zones[selected.zone]?.name ?? 'Zone'}` : null;
+  useEffect(() => { setLibraryTarget(selected && targetName !== null ? { kind: 'cell', row: selected.row, zone: selected.zone, name: targetName } : null); }, [selected?.row, selected?.zone, targetName]);
+  useEffect(() => () => setLibraryTarget(null), []);
+  const pickedRef = useRef((_value: string) => {});
+  pickedRef.current = value => {
+    if (!selected || targetName === null) return;
+    if (service.running && current().scenes[selected.row]?.cells[selected.zone]) { sayDrop('Pick an empty cell during a show.'); return; }
+    dropLook(selected.row, selected.zone, value);
+  };
+  useEffect(() => { onLibraryPick(value => pickedRef.current(value)); return () => onLibraryPick(null); }, []);
+  /** A cell chosen to fill: the library shows, if it was collapsed, when the cell is empty. */
+  const chooseCell = (row: number, zone: number) => {
+    setSelected({ row, zone });
+    if (!current().scenes[row]?.cells[zone]) onShowLibrary();
   };
   /** One draft at a time, so a second edit can never replace one that has not been applied. */
   const draftInTheWay = () => { if (draftName !== null) say(`Apply or discard the draft of ${draftName} first.`); return draftName !== null; };
@@ -163,8 +206,17 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
     onEditClip(sourceId, name);
   };
 
+  /** Make unique: this clip gets its own copy of the look, in the same cell, and Create stays shut. Not during a show. */
+  const makeUnique = (row: number, zone: number) => {
+    if (service.running) return;
+    const action = uniqueCopy(map.currentShow(), row, zone, { sourceId: newSourceId(), clipId: `clip-${stamp()}` }, inUse());
+    const tell: Tell = reason => statusStore.warn('library', reason === 'too-many-sources' ? 'The show is full. It can hold 64 looks.' : 'That clip could not be made unique.');
+    if (action && apply(action, tell)) statusStore.warn('library', null);
+  };
+
   const actions: GridActions = {
-    dropLook: fillCell,
+    dropLook,
+    makeUnique,
     linkClip: (row, zone, clipId) => { edit(setCell(current(), row, zone, clipId, inUse())); },
     clear: (row, zone) => { edit(setCell(current(), row, zone, null, inUse())); },
     duplicate,
@@ -178,7 +230,7 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
     setIncludeCeiling: (row, includeProtected) => { edit(changeRow(current(), row, { includeProtected })); },
     chooseZone: (zone, x, y) => { if (service.running) say('Zones stay as they are during a show. End the show to change them.'); else setZoneMenu({ x, y, zone }); },
     clickCell: (row, zone) => {
-      if (!service.running) { setSelected({ row, zone }); setLooksOpen(true); return; }
+      if (!service.running) { chooseCell(row, zone); return; }
       if (!current().scenes[row]?.cells[zone]) return;
       if (service.view().controls.ready) service.action({ type: 'launchCell', row, zone }); else say('Press Send All first.');
     },
@@ -186,7 +238,7 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
       if (!service.running) return;
       if (service.view().controls.ready) service.action({ type: 'launchScene', row }); else say('Press Send All first.');
     },
-    fillCell: (row, zone) => { setSelected({ row, zone }); setLooksOpen(true); },
+    fillCell: chooseCell,
   };
   const zoneEntries = (zone: number): MenuEntry[] => {
     const show: ShowDocument = map.show, target = set.zones[zone].target;
@@ -204,12 +256,13 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
     ];
   };
 
-  /** A show never inherits Map's Test grid or Freeze unseen. The look list closes so the whole grid is there to play. */
+  /** A show never inherits Map's Test grid or Freeze unseen. The chosen cell is let go, so the library fills nothing until an empty cell is chosen. */
   const startShow = () => {
     const cleared = [map.testGrid ? 'Test grid' : '', map.freeze ? 'Freeze' : ''].filter(Boolean);
     if (map.testGrid) map.setTestGrid(false);
     if (map.freeze) map.setFreeze(false);
-    setLooksOpen(false);
+    setSelected(null);
+    setLibraryTarget(null);
     startPerformShow();
     if (cleared.length) say(`${cleared.join(' and ')} turned off for the show.`);
   };
@@ -230,88 +283,73 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
   const timed = useMemo(() => Object.fromEntries(set.clips.filter(c => view.prepareMs[c.sourceId] !== undefined).map(c => [c.id, view.prepareMs[c.sourceId]])), [set.clips, view.prepareMs]);
   const canStart = map.loaded && set.scenes.some(s => s.cells.some(c => c !== null));
   const line = nextLine(view, set, canStart);
-  const shownLooks = useMemo(() => { const q = query.trim().toLowerCase(); return LOOKS.filter(l => !q || `${l.name} ${l.group}`.toLowerCase().includes(q)); }, [query]);
-  // A MIDI clock that leads the show reads as MANUAL to the follow clock: say MIDI, and Follow has nothing to offer.
-  const midiLeads = view.midiClock === 'leading';
-  const stateWord = midiLeads ? 'MIDI' : view.clock.state.toUpperCase();
-  const beatInBar = view.running ? ((Math.floor(beatAt(view.clock, performance.timeOrigin + performance.now()) - view.clock.barOffset) % BEATS_PER_BAR) + BEATS_PER_BAR) % BEATS_PER_BAR : -1;
   const midiWord = view.midi === 'connected' ? 'connected' : view.midi === 'lost' ? 'lost' : 'on screen';
   const fps = map.wallState?.fps;
 
-  return <section className="live-shell pf-shell" role="region" aria-label="Perform">
-    <header className="app-header">{header}
+  const stateKey = rehearsal ? 'rehearsing' : view.running ? 'running' : 'stopped';
+  return <section className="live-shell pf-shell" role="region" aria-label="Perform" data-side={sidebar ? '' : undefined}>
+    <div className="ws-toolbar">
       <div className="pf-health">
-        <button type="button" className="pf-head-btn" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
-        <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
-        <button type="button" className="pf-head-btn" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}>Undo</button>
-        <button type="button" className="pf-head-btn" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}>Redo</button>
-        <span className={`pf-pill ${map.outputOpen ? 'good' : 'quiet'}`}><i />WALL {map.outputOpen ? (fps ? `${fps} fps` : 'open') : 'closed'}</span>
-        <span className={`pf-pill ${view.midi === 'lost' ? 'bad' : view.midi === 'connected' ? 'good' : 'quiet'}`}><i />MIDImix {midiWord}</span>
-        <button type="button" className={`pf-pill ${audioTone(shownAudio)}`} aria-expanded={soundOpen} title="Choose the sound input" onClick={() => setSoundOpen(o => !o)}><i />AUDIO {audioWord(shownAudio)}</button>
+        <div className="pf-group">
+          <button type="button" className="pf-head-btn" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
+          <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
+          <button type="button" className="pf-head-btn" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}>Undo</button>
+          <button type="button" className="pf-head-btn" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}>Redo</button>
+        </div>
+        <div className="pf-chips">
+          <span className={`pf-pill ${map.outputOpen ? 'good' : 'quiet'}`}><i />WALL {map.outputOpen ? (fps ? `${fps} fps` : 'open') : 'closed'}</span>
+          <span className={`pf-pill ${view.midi === 'lost' ? 'bad' : view.midi === 'connected' ? 'good' : 'quiet'}`}><i />MIDImix {midiWord}</span>
+          <button type="button" className={`pf-pill ${audioTone(shownAudio)}`} aria-expanded={soundOpen} title="Choose the sound input" onClick={() => setSoundOpen(o => !o)}><i />AUDIO {audioWord(shownAudio)}</button>
+        </div>
         {map.outputOpen
-          ? <button type="button" className="pf-head-btn" onClick={map.closeOutput}>Close projector</button>
-          : <button type="button" className="pf-head-btn" disabled={!map.desktop || map.display === null} onClick={() => void map.openOutput()}>Open projector</button>}
+          ? <button type="button" className="pf-head-btn pf-projector" onClick={map.closeOutput}>Close projector</button>
+          : <button type="button" className="pf-head-btn pf-projector" disabled={!map.desktop || map.display === null} onClick={() => void map.openOutput()}>Open projector</button>}
       </div>
-    </header>
+    </div>
     <div className="pf-status">
-      <div className="pf-tempo">
-        <strong>{view.running ? view.clock.bpm.toFixed(1) : '---'}</strong><span>BPM</span>
-        <span className="pf-beats" aria-hidden>{[0, 1, 2, 3].map(i => <i key={i} className={i === beatInBar ? 'on' : ''} />)}</span>
-        <span className={`pf-lock ${midiLeads ? 'locked' : view.clock.state}`} title="The clock's best guess. If launches land wrong, press Tap in time, then Follow.">{view.running ? stateWord : 'STOPPED'}</span>
-      </div>
-      {/* Not a native select: one would keep the keyboard after closing, and the controller keys would silently stop. */}
-      <div className="pf-launch">Launch<button type="button" aria-label="Launch timing" aria-haspopup="menu" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setLaunchMenu({ x: r.left, y: r.bottom + 4 }); }}>{QUANTIZE.find(q => q.value === set.launchQuantize)?.label} ▾</button></div>
-      <div className={`pf-next ${line.urgent ? 'urgent' : ''}`} role="status">{line.text}</div>
-      {(map.freeze || map.testGrid) && <div className="pf-flags">
-        {map.freeze && <button type="button" aria-label="Frozen: turn off" onClick={() => map.setFreeze(false)}>FROZEN ✕</button>}
-        {map.testGrid && <button type="button" aria-label="Test grid: turn off" onClick={() => map.setTestGrid(false)}>TEST GRID ✕</button>}
-      </div>}
-      <div className="pf-clock-keys">
-        <button type="button" className="pf-key" disabled={!view.running} title="Space" onClick={() => service.action({ type: 'tap' })}>Tap</button>
-        <button type="button" className={`pf-key ${view.running && view.clock.state === 'manual' && !midiLeads ? 'attention' : ''}`} disabled={!view.running} title={midiLeads ? 'F' : view.midiClock === 'operator' ? 'F · go back to MIDI clock' : 'F · go back to following the music'} onClick={() => service.action({ type: 'follow' })}>Follow</button>
-        <button type="button" className="pf-key one" disabled={!view.running} title="Press exactly on the real downbeat · Solo + Bank ◀" onClick={() => service.action({ type: 'downbeat' })}>This is the 1</button>
-      </div>
-      <div className="pf-show-keys">
-        <button type="button" className={`pf-key black ${map.blackout ? 'on' : ''}`} aria-pressed={map.blackout} onClick={() => map.setBlackout(!map.blackout)}>Black</button>
+      <div className="pf-left">
+        <span className={`pf-state ${stateKey}`} title="Whether the show is running"><i />{stateKey === 'rehearsing' ? 'Rehearsing' : stateKey === 'running' ? 'Running' : 'Stopped'}</span>
         {view.running
           ? <button type="button" className="pf-key end" onClick={() => setConfirming(true)}>End show</button>
           : <button type="button" className="pf-key start" disabled={!canStart} title={canStart ? 'Start the show. The room stays black until Send All and Bank ▶.' : 'Add a scene with a clip first'} onClick={startShow}>Start show</button>}
       </div>
-    </div>
-    {/* Always there at one height, so a note appearing never moves the grid during a show. */}
-    <div className="pf-notice-row">
-      <div className="pf-notices" role="status" title={[note, ...view.notices].filter(Boolean).join('\n')}>
-        {draftName !== null && <span>Draft of {draftName} is open <button type="button" className="pf-head-btn" onClick={onOpenDraft}>Back to draft</button></span>}
-        {note && <span>{note}</span>}
-        {view.stuck.length > 0 && <span className="bad"><i className="pf-dot-red" />{view.stuck.length === 1 ? 'A look is' : `${view.stuck.length} looks are`} too heavy to get ready. The zone keeps its current look.</span>}
-        {view.notices.map(n => <span key={n} className="bad">{n}</span>)}
+      <div className="pf-mid">
+        {/* Not a native select: one would keep the keyboard after closing, and the controller keys would silently stop. */}
+        <div className="pf-launch">Launch<button type="button" aria-label="Launch timing" aria-haspopup="menu" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setLaunchMenu({ x: r.left, y: r.bottom + 4 }); }}>{QUANTIZE.find(q => q.value === set.launchQuantize)?.label}</button></div>
+        <div className={`pf-next ${line.urgent ? 'urgent' : ''}`} role="status">{line.text}</div>
+        {(map.freeze || map.testGrid) && <div className="pf-flags">
+          {map.freeze && <button type="button" aria-label="Frozen: turn off" onClick={() => map.setFreeze(false)}>FROZEN ✕</button>}
+          {map.testGrid && <button type="button" aria-label="Test grid: turn off" onClick={() => map.setTestGrid(false)}>TEST GRID ✕</button>}
+        </div>}
+        {/* A note appears here and never moves the grid: the bar has one height. */}
+        <div className="pf-notices" role="status" title={[note, ...view.notices].filter(Boolean).join('\n')}>
+          {draftName !== null && <span>Draft of {draftName} is open <button type="button" className="pf-head-btn" onClick={onOpenDraft}>Back to draft</button></span>}
+          {note && <span>{note}</span>}
+          {view.stuck.length > 0 && <span className="bad"><i className="pf-dot-red" />{view.stuck.length === 1 ? 'A look is' : `${view.stuck.length} looks are`} too heavy to get ready. The zone keeps its current look.</span>}
+          {view.notices.map(n => <span key={n} className="bad">{n}</span>)}
+        </div>
       </div>
-      <div className="pf-rehearse" role="group" aria-label="Rehearsal">
-        <input ref={mixPicker} type="file" hidden accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" aria-label="Rehearsal file"
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) playMix(file); }} />
-        {rehearsal
-          ? <>
-            <button type="button" className="pf-head-btn" aria-label={rehearsal === 'paused' ? 'Play rehearsal' : 'Pause rehearsal'} onClick={e => { e.currentTarget.blur(); soundEngine?.audio.pauseFile(rehearsal === 'playing'); }}>{rehearsal === 'paused' ? 'Play' : 'Pause'}</button>
-            <button type="button" className="pf-head-btn" aria-label="Stop rehearsal" title="Stop and go back to the chosen sound input" onClick={e => { e.currentTarget.blur(); void stopRehearsal(); }}>Stop</button>
-            <button type="button" className="pf-head-btn" disabled={loadingMix} title="Play a different recorded mix" onClick={e => { e.currentTarget.blur(); mixPicker.current?.click(); }}>{loadingMix ? 'Loading mix' : 'Change mix'}</button>
-          </>
-          : <button type="button" className="pf-head-btn" disabled={loadingMix} title="Practise with a recorded mix. It plays to the speakers and is never saved." onClick={e => { e.currentTarget.blur(); mixPicker.current?.click(); }}>{loadingMix ? 'Loading mix' : 'Rehearse'}</button>}
+      <div className="pf-right">
+        {/* Tap and Resync live in the top bar: the same clock, so not a second pair here. */}
+        <button type="button" className={`pf-key ${view.running && view.clock.state === 'manual' ? 'attention' : ''}`} disabled={!view.running} title="F · go back to following the music" onClick={() => service.action({ type: 'follow' })}>Follow</button>
+        <button type="button" className="pf-key one" disabled={!view.running} title="Press exactly on the real downbeat · Solo + Bank ◀" onClick={() => service.action({ type: 'downbeat' })}>This is the 1</button>
+        <button type="button" className={`pf-key black ${map.blackout ? 'on' : ''}`} aria-pressed={map.blackout} onClick={() => map.setBlackout(!map.blackout)}>Black</button>
+        <div className="pf-rehearse" role="group" aria-label="Rehearsal">
+          <input ref={mixPicker} type="file" hidden accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" aria-label="Rehearsal file"
+            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) playMix(file); }} />
+          {rehearsal
+            ? <>
+              <button type="button" className="pf-head-btn" aria-label={rehearsal === 'paused' ? 'Play rehearsal' : 'Pause rehearsal'} onClick={e => { e.currentTarget.blur(); soundEngine?.audio.pauseFile(rehearsal === 'playing'); }}>{rehearsal === 'paused' ? 'Play' : 'Pause'}</button>
+              <button type="button" className="pf-head-btn" aria-label="Stop rehearsal" title="Stop and go back to the chosen sound input" onClick={e => { e.currentTarget.blur(); void stopRehearsal(); }}>Stop</button>
+              <button type="button" className="pf-head-btn" disabled={loadingMix} title="Play a different recorded mix" onClick={e => { e.currentTarget.blur(); mixPicker.current?.click(); }}>{loadingMix ? 'Loading mix' : 'Change mix'}</button>
+            </>
+            : <button type="button" className="pf-head-btn" disabled={loadingMix} title="Practise with a recorded mix. It plays to the speakers and is never saved." onClick={e => { e.currentTarget.blur(); mixPicker.current?.click(); }}>{loadingMix ? 'Loading mix' : 'Rehearse'}</button>}
+        </div>
       </div>
     </div>
     <div className="pf-main">
-      {/* The list sits beside the grid, so every cell stays reachable and the controller is never covered during a show. */}
       <div className="pf-grid-area">
         <PerformGrid set={set} show={map.show} view={view} selected={selected} actions={actions} />
-        {looksOpen && <aside className={`pf-looks ${selected && selected.zone >= 4 ? 'left' : ''}`} aria-label="Looks">
-          <div className="pf-looks-head"><strong>{selected ? `${set.scenes[selected.row]?.name ?? 'Scene'} · ${set.zones[selected.zone].name}` : 'Looks'}</strong>
-            <button type="button" className="pf-head-btn" aria-label="Close looks" onClick={() => setLooksOpen(false)}>Close</button></div>
-          <input type="search" aria-label="Search looks" placeholder="Search looks…" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.stopPropagation()} />
-          <p>{view.running ? 'Click to fill the chosen cell.' : 'Click to fill the chosen cell, or drag on to any cell.'}</p>
-          <div className="pf-look-list">{shownLooks.map(l => <button key={l.value} type="button" draggable={!view.running} data-pf-look={l.value} className="pf-look"
-            onDragStart={e => { e.dataTransfer.setData(LOOK_DRAG, l.value); e.dataTransfer.effectAllowed = 'copy'; }}
-            onClick={() => { if (selected) fillCell(selected.row, selected.zone, l.value); else say('Click a cell first.'); }}>
-            <span className="pf-look-art">{l.art && <img src={l.art} alt="" />}</span><span><b>{l.name}</b><small>{l.group}</small></span></button>)}</div>
-        </aside>}
       </div>
       <ControllerSurface view={view} set={set} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} />
     </div>
@@ -319,11 +357,11 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
     {soundOpen && <aside className="pf-sound" aria-label="Sound input" data-controller-keys onChange={e => (e.target as HTMLElement).blur()}
       onKeyDown={e => { if (e.key === 'Escape' && (e.target as HTMLElement).tagName === 'SELECT') (e.target as HTMLElement).blur(); }}
       onKeyUp={e => { if (e.key === 'Escape' && (e.target as HTMLElement).tagName === 'SELECT') (e.target as HTMLElement).blur(); }}>
-      <div className="pf-looks-head"><strong>Sound input</strong><button type="button" className="pf-head-btn" aria-label="Close sound input" onClick={() => setSoundOpen(false)}>Close</button></div>
+      <div className="pf-aside-head"><strong>Sound input</strong><button type="button" className="pf-head-btn" aria-label="Close sound input" onClick={() => setSoundOpen(false)}>Close</button></div>
       <ReactDevices audioOnly engine={map.engine} meter={map.signals} onStart={() => map.startEngine()} />
     </aside>}
     {checkOpen && <aside className="pf-sound pf-check" aria-label="Check Set" data-controller-keys>
-      <div className="pf-looks-head"><strong>Check Set</strong><button type="button" className="pf-head-btn" aria-label="Close Check Set" onClick={() => setCheckOpen(false)}>Close</button></div>
+      <div className="pf-aside-head"><strong>Check Set</strong><button type="button" className="pf-head-btn" aria-label="Close Check Set" onClick={() => setCheckOpen(false)}>Close</button></div>
       <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed, midiInputs: MIDIMIX_PERFORM_INPUTS }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
     </aside>}
     {zoneMenu && <MapMenu x={zoneMenu.x} y={zoneMenu.y} label={`Place for zone ${zoneMenu.zone + 1}`} entries={zoneEntries(zoneMenu.zone)} onClose={() => setZoneMenu(null)} />}
@@ -332,5 +370,6 @@ export default function PerformPanel({ header, onError, onEditClip, onCopyClip, 
         <div className="pf-confirm-keys"><button type="button" autoFocus className="pf-key" onClick={() => setConfirming(false)}>Keep playing</button>
           <button type="button" className="pf-key end" onClick={() => { perform.endShow(); setConfirming(false); }}>End show now</button></div></div>
     </div>}
+  {sidebar}
   </section>;
 }

@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cycles = Number(process.argv[2] ?? 20), LIMIT_MS = 3000;
 const out = path.join(root, 'work/context-recovery-outputs', new Date().toISOString().replace(/[:.]/g, '-'));
 await fs.mkdir(out, { recursive: true });
-await fs.writeFile(path.join(out, 'main.cjs'), `const {app}=require('electron');app.setPath('userData',${JSON.stringify(path.join(out, 'profile'))});app.commandLine.appendSwitch('use-fake-device-for-media-stream');app.commandLine.appendSwitch('use-fake-ui-for-media-stream');require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out, 'main.cjs'), `const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'profile'))});app.commandLine.appendSwitch('use-fake-device-for-media-stream');app.commandLine.appendSwitch('use-fake-ui-for-media-stream');require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
 const app = await electron.launch({ args: [path.join(out, 'main.cjs')], env });
 // Windows stay visible so they keep rendering, but real mouse and keyboard input must not reach them.
@@ -67,13 +67,13 @@ const failures = [];
 const attempt = async (label, run) => { try { await run(); } catch (error) { failures.push(label); console.error(`FAIL ${error.message.split('\n')[0]}`); } };
 try {
   await studio.getByText('Export engine ready', { exact: true }).waitFor();
-  await studio.getByRole('button', { name: 'Live', exact: true }).click();
+  await studio.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
   const liveRegion = studio.getByRole('region', { name: 'Live' });
   await liveRegion.waitFor();
   await liveRegion.locator('select', { has: studio.locator('option', { hasText: 'Test pattern' }) }).first().selectOption({ label: 'Test pattern' });
   await attempt('Live preview', () => exercise('Live preview', studio, studio.getByLabel('Live preview', { exact: true }), true));
 
-  await liveRegion.getByRole('button', { name: 'Map', exact: true }).click();
+  await studio.locator('header.top-bar').getByRole('button', { name: 'Map', exact: true }).click();
   await studio.getByRole('region', { name: 'Map' }).waitFor();
   const stage = studio.getByLabel('Stage', { exact: true });
   await stage.waitFor();

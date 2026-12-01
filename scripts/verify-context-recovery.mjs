@@ -17,7 +17,7 @@ await fs.mkdir(out, { recursive: true });
 await build({ stdin: { contents: `export {createProject,createLayer,applyPreset,PRESETS} from './src/core/project';`, resolveDir: root, loader: 'ts' }, bundle: true, format: 'cjs', platform: 'node', outfile: path.join(out, 'model.cjs'), logLevel: 'silent' });
 const model = createRequire(import.meta.url)(path.join(out, 'model.cjs'));
 const fixture = path.join(out, 'fixture.formfield');
-await fs.writeFile(path.join(out, 'main.cjs'), `const {app,dialog}=require('electron');app.setPath('userData',${JSON.stringify(path.join(out, 'profile'))});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(fixture)}]});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out, 'main.cjs'), `const {app,dialog}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'profile'))});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(fixture)}]});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
 const app = await electron.launch({ args: [path.join(out, 'main.cjs')], env });
 const page = await app.firstWindow();

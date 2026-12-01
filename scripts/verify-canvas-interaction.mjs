@@ -12,7 +12,7 @@ await fs.mkdir(out, { recursive: true });
 await build({ stdin: { contents: `export {createProject,createLayer,applyPreset,validateProject} from './src/core/project'; export {canvasAxes} from './src/core/canvas-interaction';`, resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', outfile: path.join(out, 'model.cjs'), logLevel: 'silent' });
 const model = createRequire(import.meta.url)(path.join(out, 'model.cjs'));
 const fixture = path.join(out, 'fixture.formfield');
-await fs.writeFile(path.join(out, 'main.cjs'), `const {app,dialog}=require('electron'); app.setPath('userData',${JSON.stringify(path.join(out, 'profile'))}); dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(fixture)}]}); require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out, 'main.cjs'), `const {app,dialog}=require('electron'); app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'profile'))}); dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(fixture)}]}); require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
 const bundle = process.argv[2] ? path.resolve(process.argv[2]) : null;
 const app = await electron.launch(bundle
@@ -233,7 +233,8 @@ try {
     }, { projectFile, stillFile });
     // The project came from Open, so plain Save would write back to the fixture. Save As asks for a new file.
     await canvas.focus(); await page.keyboard.press('Meta+Shift+S');
-    await page.getByText('Saved to interactive.formfield.', { exact: true }).waitFor();
+    // No toast: the top bar names the file it was saved to.
+    await page.locator('header.top-bar .project-file').filter({ hasText: /^interactive\.formfield$/ }).waitFor();
     assert.deepEqual(JSON.parse(await fs.readFile(projectFile, 'utf8')), edited);
     await page.getByTitle('Undo · ⌘Z', { exact: true }).click();
     await saved(p => p.layers[0].transform.x === 0);

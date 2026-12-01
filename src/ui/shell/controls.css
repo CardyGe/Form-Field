@@ -1,0 +1,213 @@
+/* The control kit: every button, field, slider, tick box, tab and section header in the four workspaces.
+   Flat, 1 px edges, 4 px radius, 24 px high in panels and 28 px in bars (--ctl-h). Rest / hover / pressed / focus / disabled / on.
+   This layer beats the legacy one, so a rule here replaces a legacy rule for the same property whatever its specificity:
+   families that legacy styles per screen only get the properties they share, and their screen variants are restated below. */
+@layer shell {
+  :root {
+    --ctl-h: 24px;
+    --ctl-r: 4px;
+    /* "Chosen": a tint of the accent with an accent edge. One look for every segmented choice and toggle. */
+    --ctl-on-bg: color-mix(in oklab, var(--ff-accent) 16%, var(--ff-bg));
+    --ctl-on-edge: color-mix(in oklab, var(--ff-accent) 55%, var(--ff-bg));
+  }
+  .ws-toolbar, .top-bar, .app-header, .header-actions, .live-actions, .map-tools, .shape-edit-bar, .transport, .viewer-toolbar, .export-modal, .command-panel { --ctl-h: 28px; }
+
+  /* ---- focus: one ring for everything, 2 px accent, 1 px off ---- */
+  :where(button, input, select, textarea, summary, a, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
+  .map-stage:focus-visible, .map-menu > button:focus-visible, canvas:focus-visible { outline: none; }
+  /* Fields drawn inside a frame show the ring on the frame. */
+  :where(.command-field, .m-search input, .destination > input):focus-visible { outline: none; }
+  .command-field:focus-visible { border-bottom-color: var(--ff-accent); }
+  .m-search:focus-within, .destination:focus-within { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
+  .palette-editor > label:focus-within, .map-menu-swatches button:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
+
+  /* ---- disabled: the same for all ---- */
+  :where(button, input, select, textarea):disabled { opacity: .45; cursor: not-allowed; }
+  .parameter-reset:disabled { opacity: .25; cursor: default; }
+
+  /* ---- scrollbars: thin, a quiet thumb that wakes on hover ---- */
+  /* 8 px, as Perform's grid pads for (scrollbar-gutter: stable). */
+  ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { min-height: 24px; min-width: 24px; border: 2px solid transparent; border-radius: 4px; background: var(--ff-line2); background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ff-edge); background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:active { background: var(--ff-muted); background-clip: padding-box; }
+
+  /* ---- fields: selects, numbers, text. Inset (darker than the panel), 1 px edge ---- */
+  select, :where(input[type="number"], input[type="text"], input[type="search"], input[type="url"], input[type="email"]), .map-field input:not([type]) {
+    height: var(--ctl-h); min-height: 0; padding: 0 6px; border: 1px solid var(--ff-edge); border-radius: var(--ctl-r);
+    background-color: var(--ff-bg); color: var(--ff-text); font: 12px/1 var(--ff-font); font-variant-numeric: tabular-nums;
+  }
+  select:hover:not(:disabled), :where(input[type="number"], input[type="text"], input[type="search"], input[type="url"], input[type="email"]):hover:not(:disabled), .map-field input:not([type]):hover:not(:disabled) { background-color: var(--ff-raised); }
+  .parameter-label input[type="number"] { text-align: right; }
+  :where(input[type="number"], input[type="text"], input[type="search"])::placeholder { color: var(--ff-faint); }
+  :where(input[type="search"])::-webkit-search-cancel-button { display: none; }
+
+  /* The chevron is two diagonal hairlines, so it follows the tokens. */
+  select {
+    appearance: none; -webkit-appearance: none; padding-right: 26px; cursor: pointer; text-overflow: ellipsis;
+    background-image:
+      linear-gradient(to top right, transparent calc(50% - .7px), var(--ff-muted) calc(50% - .7px), var(--ff-muted) calc(50% + .7px), transparent calc(50% + .7px)),
+      linear-gradient(to bottom right, transparent calc(50% - .7px), var(--ff-muted) calc(50% - .7px), var(--ff-muted) calc(50% + .7px), transparent calc(50% + .7px));
+    background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  }
+  select:hover:not(:disabled) { background-image:
+      linear-gradient(to top right, transparent calc(50% - .7px), var(--ff-text) calc(50% - .7px), var(--ff-text) calc(50% + .7px), transparent calc(50% + .7px)),
+      linear-gradient(to bottom right, transparent calc(50% - .7px), var(--ff-text) calc(50% - .7px), var(--ff-text) calc(50% + .7px), transparent calc(50% + .7px)); }
+  select:disabled { cursor: not-allowed; }
+  select option { background: var(--ff-panel); color: var(--ff-text); }
+  /* Frameless fields keep to their frame. */
+  .m-search input { height: auto; padding: 0; border: 0; background: none; }
+  .destination > input { height: auto; padding: 4px; border: 0; background: none; text-align: left; }
+
+  /* ---- colour swatch input ---- */
+  :where(input[type="color"]) { padding: 2px; border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); background: var(--ff-bg); cursor: pointer; }
+  :where(input[type="color"])::-webkit-color-swatch-wrapper { padding: 0; }
+  :where(input[type="color"])::-webkit-color-swatch { border: 0; border-radius: 2px; }
+  .palette-editor input, .map-tint.custom input { padding: 0; border: 0; background: none; }
+
+  /* ---- tick boxes and radios: 14 px, accent when on, the tick drawn by mask so it takes the ink colour ---- */
+  input[type="checkbox"], input[type="radio"] {
+    appearance: none; -webkit-appearance: none; position: relative; flex-shrink: 0; width: 14px; height: 14px; padding: 0;
+    border: 1px solid var(--ff-edge); border-radius: 3px; background: var(--ff-bg); cursor: pointer; accent-color: var(--ff-accent);
+  }
+  input[type="radio"] { border-radius: 50%; }
+  input[type="checkbox"]:hover:not(:disabled, :checked), input[type="radio"]:hover:not(:disabled, :checked) { border-color: var(--ff-muted); background: var(--ff-raised); }
+  input[type="checkbox"]:checked, input[type="radio"]:checked { border-color: var(--ff-accent); background: var(--ff-accent); }
+  input[type="checkbox"]:checked:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 88%, white); }
+  input[type="checkbox"]:active:not(:disabled) { background: var(--ff-line2); }
+  input[type="checkbox"]:checked:active:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 80%, black); }
+  input[type="checkbox"]::after, input[type="radio"]::after { content: ""; position: absolute; inset: 0; background: var(--ff-accent-ink); opacity: 0; }
+  input[type="checkbox"]::after {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.7l4.4-5' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.7l4.4-5' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  input[type="radio"]::after { inset: 3px; border-radius: 50%; }
+  input[type="checkbox"]:checked::after, input[type="radio"]:checked::after { opacity: 1; }
+
+  /* ---- sliders: a 2 px track (filled to --fill where the control gives one), a 10 px thumb ---- */
+  input[type="range"]:not(.pf-fader, .timeline-scrub) {
+    -webkit-appearance: none; appearance: none; display: block; height: var(--ctl-h); margin: 0; padding: 0; border: 0; border-radius: 0; cursor: pointer; accent-color: auto;
+    background: linear-gradient(to right, var(--ctl-fill, var(--ff-muted)) var(--fill, 0%), var(--ff-line2) var(--fill, 0%)) center / 100% 2px no-repeat;
+  }
+  input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: var(--ff-text); }
+  input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--ff-text); }
+  input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 12px; height: 12px; }
+  input[type="range"]:not(.pf-fader, .timeline-scrub):focus-visible { outline: none; }
+  input[type="range"]:not(.pf-fader, .timeline-scrub):focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
+  .m-morph { --ctl-fill: var(--m-hot, var(--ff-muted)); }
+  .m-morph input[type="range"]::-webkit-slider-thumb { width: 10px; height: 18px; border-radius: 2px; }
+  .timeline-scrub:focus-visible { outline: none; }
+  .timeline-scrub:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
+
+  /* ---- buttons: three weights. Primary (the one main action), raised, ghost ---- */
+  .primary-button, .secondary-button, .wide-button, .variation-button, .play-button, .live-wide, .pf-head-btn, .import-button {
+    min-height: var(--ctl-h); border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); font-weight: 500;
+  }
+  .secondary-button, .wide-button, .variation-button, .play-button, .live-wide, .pf-head-btn, .import-button { background: var(--ff-raised); color: var(--ff-text); }
+  .secondary-button:hover:not(:disabled), .wide-button:hover:not(:disabled), .variation-button:hover:not(:disabled), .play-button:hover:not(:disabled),
+  .live-wide:hover:not(:disabled), .pf-head-btn:hover:not(:disabled), .import-button:hover:not(:disabled) { background: var(--ff-hover); }
+  .secondary-button:active:not(:disabled), .wide-button:active:not(:disabled), .variation-button:active:not(:disabled), .play-button:active:not(:disabled),
+  .live-wide:active:not(:disabled), .pf-head-btn:active:not(:disabled), .import-button:active:not(:disabled) { background: var(--ff-line2); }
+  .play-button, .variation-button { min-height: 0; height: var(--ctl-h); }
+  .play-button { width: var(--ctl-h); padding: 0; }
+  .wide-button { min-height: calc(var(--ctl-h) + 4px); }
+
+  .primary-button { background: var(--ff-accent); border-color: var(--ff-accent); color: var(--ff-accent-ink); font-weight: 600; }
+  .primary-button:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 88%, white); border-color: transparent; }
+  .primary-button:active:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 80%, black); border-color: transparent; }
+
+  /* Ghost: no edge until you point at it. Padding and size stay with the screen (the narrow bars shrink them to an icon). */
+  .text-button, .icon-button { min-height: var(--ctl-h); border: 1px solid transparent; border-radius: var(--ctl-r); }
+  .text-button:hover:not(:disabled, .on, [aria-pressed="true"]), .icon-button:hover:not(:disabled, .on, [aria-pressed="true"]) { background: var(--ff-hover); color: var(--ff-text); }
+  .text-button:active:not(:disabled, .on, [aria-pressed="true"]), .icon-button:active:not(:disabled, .on, [aria-pressed="true"]) { background: var(--ff-line2); color: var(--ff-text); }
+  .icon-button { width: var(--ctl-h); height: var(--ctl-h); min-height: 0; }
+  .text-button[aria-pressed="true"], .icon-button[aria-pressed="true"] { background: var(--ff-raised); color: var(--ff-text); }
+  .danger-button:hover:not(:disabled) { color: var(--ff-live); }
+  .variation-settings-toggle[aria-expanded="true"] { background: var(--ff-raised); color: var(--ff-text); }
+
+  /* Screen variants of the weights above. */
+  .secondary-button.danger, .danger-button, .pf-menu > button.danger { color: var(--ff-live); }
+  .secondary-button.danger { border-color: color-mix(in oklab, var(--ff-live) 50%, var(--ff-bg)); }
+  .text-button.live-toggle.on, .live-toggle.on { background: var(--ff-live); border-color: var(--ff-live); color: var(--ff-bg); }
+  .live-toggle.on:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-live) 88%, white); color: var(--ff-bg); }
+  .map-tools .text-button[aria-pressed="true"], .map-tools .map-tool[aria-pressed="true"] { background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); color: var(--ff-text); }
+  .live-starts .text-button, .map-content-card .map-toggles .text-button { border-color: var(--ff-edge); }
+  .live-starts .text-button:hover:not(:disabled, .on), .map-content-card .map-toggles .text-button:hover:not(:disabled) { border-color: var(--ff-edge); }
+  .live-starts .text-button.on { background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); color: var(--ff-text); }
+  .live-starts .text-button.on:hover:not(:disabled) { background: var(--ctl-on-bg); }
+
+  /* Perform's buttons keep their performing size; they get the same edge, radius and states. */
+  .pf-key, .pf-btn, .pf-launch button, .pf-flags button, .pf-chips button, .pf-head-btn, .pf-add { border-radius: var(--ctl-r); }
+  .pf-btn:hover:not(:disabled, .on, .attention, .flash), .pf-launch button:hover:not(:disabled) { background: var(--ff-hover); }
+  .pf-btn:active:not(:disabled, .on, .attention, .flash), .pf-launch button:active:not(:disabled) { filter: none; background: var(--ff-line2); }
+  .pf-flags button:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 12%, var(--ff-bg)); }
+  .pf-flags button:active:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 22%, var(--ff-bg)); }
+
+  /* ---- segmented choices: a row or grid of options, one chosen ---- */
+  .pattern-picker button, .lock-controls button, .installation-pace button, .m-pulse button, .finish-parts button, .viewer-options > button, .mode-switch button {
+    border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); background: var(--ff-raised); color: var(--ff-muted);
+    font-size: 11px; font-weight: 500; text-transform: none;
+  }
+  .pattern-picker button, .lock-controls button, .installation-pace button, .m-pulse button { min-height: 0; height: var(--ctl-h); padding-top: 0; padding-bottom: 0; }
+  .pattern-picker button:hover:not(:disabled), .lock-controls button:hover:not(:disabled), .installation-pace button:hover:not(:disabled), .m-pulse button:hover:not(:disabled),
+  .finish-parts button:hover:not(:disabled), .viewer-options > button:hover:not(:disabled), .mode-switch button:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
+  .pattern-picker button.active, .lock-controls button.locked, .installation-pace button.is-on, .m-pulse button.is-on, .finish-parts button[aria-pressed="true"],
+  .viewer-options > button.selected-tool, .mode-switch button[aria-pressed="true"],
+  .pattern-picker button.active:hover, .lock-controls button.locked:hover, .installation-pace button.is-on:hover, .m-pulse button.is-on:hover, .finish-parts button[aria-pressed="true"]:hover,
+  .viewer-options > button.selected-tool:hover, .mode-switch button[aria-pressed="true"]:hover { background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); color: var(--ff-text); }
+  .viewer-options > button { min-width: var(--ctl-h); height: var(--ctl-h); padding: 0 4px; }
+  /* Joined groups share one frame. */
+  .mode-switch { border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); background: var(--ff-raised); }
+  .mode-switch button { min-height: 0; height: calc(var(--ctl-h) - 2px); padding: 0 12px; border: 0; border-radius: 0; background: none; font-size: 12px; }
+  .mode-switch button + button { border-left: 1px solid var(--ff-edge); }
+  .mode-switch button[aria-pressed="true"], .mode-switch button[aria-pressed="true"]:hover { border-color: var(--ff-edge); }
+  .finish-parts { gap: 4px; padding: 0; background: none; border-radius: 0; }
+  .finish-parts button { min-height: 0; height: var(--ctl-h); }
+  .finish-picker-group button:focus-visible { outline-offset: -2px; }
+
+  /* ---- tabs: plain words, the chosen one in the accent over a 2 px line (the Library's chips are the same) ---- */
+  .tab-switch { border-bottom-color: var(--ff-line); }
+  .tab-switch button, .map-inspector-tabs button { min-height: 0; height: 28px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ff-muted); font-size: 12px; font-weight: 500; }
+  .tab-switch button:hover:not(:disabled), .map-inspector-tabs button:hover:not(:disabled) { color: var(--ff-text); }
+  .tab-switch button.active, .map-inspector-tabs button[aria-selected="true"] { border-bottom-color: var(--ff-accent); color: var(--ff-accent); }
+  .tab-switch button.active::after { content: none; }
+
+  /* ---- section headers: details > summary, chevron at the left, the count (or state) at the right ---- */
+  :where(details):not(.react-to, .react-link) > summary {
+    display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: calc(var(--ctl-h) + 4px); padding: 0; margin-bottom: 0; cursor: pointer; list-style: none; user-select: none;
+    color: var(--ff-text); font-size: 12px; font-weight: 600; letter-spacing: 0;
+  }
+  :where(details):not(.react-to, .react-link) > summary::-webkit-details-marker { display: none; }
+  :where(details):not(.react-to, .react-link) > summary::before {
+    content: ""; flex: none; width: 5px; height: 5px; margin: 0 3px 0 1px; border-right: 1.5px solid var(--ff-muted); border-bottom: 1.5px solid var(--ff-muted); background: none;
+    transform: rotate(-45deg); transition: transform .1s;
+  }
+  :where(details[open]):not(.react-to, .react-link) > summary::before { transform: rotate(45deg); }
+  :where(details):not(.react-to, .react-link) > summary:hover::before { border-color: var(--ff-text); }
+  :where(details):not([open], .react-to, .react-link) > summary { color: var(--ff-muted); }
+  :where(details):not([open], .react-to, .react-link) > summary:hover { color: var(--ff-text); }
+  :where(details):not(.react-to, .react-link) > summary > span:last-child { margin-left: auto; color: var(--ff-faint); font-weight: 400; font-size: 11px; font-variant-numeric: tabular-nums; }
+  :where(details):not(.react-to, .react-link) > summary small { color: var(--ff-faint); font-size: 11px; font-weight: 400; }
+  .map-section summary > span:first-child { flex: 1; }
+  .map-section > summary > .map-section-summary { margin-left: 0; }
+  .map-midi-controls summary, .map-grid-tool summary, .live-react > summary { color: var(--ff-text); }
+  .react-link summary:hover, .react-to summary:hover { color: var(--ff-text); }
+  .react-to summary { min-width: var(--ctl-h); height: var(--ctl-h); border-radius: var(--ctl-r); }
+  .live-react-field { align-items: start; }
+  .live-react-field > .react-to { margin-top: 2px; }
+  .react-to summary:hover { background: var(--ff-hover); }
+  .react-to.on summary { color: var(--ff-accent); }
+
+  /* ---- switches (role="switch") ---- */
+  .finish-switch:hover:not(:disabled) { border-color: var(--ff-muted); }
+  .finish-switch[aria-checked="true"]:hover:not(:disabled) { border-color: var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 88%, white); }
+  @media (prefers-reduced-motion: reduce) { .finish-switch span, :where(details) > summary::before { transition: none; } }
+
+  /* ---- key chips ---- */
+  .map-tool kbd, .canvas-interaction-bar kbd {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--ff-line2); border-radius: 3px;
+    background: none; color: var(--ff-muted); font: 500 11px/1 var(--ff-font); font-variant-numeric: tabular-nums;
+  }
+  .map-tools .map-tool[aria-pressed="true"] kbd { border-color: var(--ctl-on-edge); color: var(--ff-accent); }
+}

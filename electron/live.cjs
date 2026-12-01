@@ -57,7 +57,7 @@ const path = require('node:path');
 
 const MESSAGE_LIMIT = 16 * 1024;
 const PREVIEW_LIMIT = 512 * 1024;
-const MESSAGE_TYPES = new Set(['settings', 'blackout', 'flashGuard', 'clear', 'retry', 'captureRoom', 'signals', 'installation']);
+const MESSAGE_TYPES = new Set(['settings', 'blackout', 'master', 'flashGuard', 'clear', 'retry', 'captureRoom', 'signals', 'installation']);
 const PEOPLE_STATES = new Set(['loading', 'running', 'failed', 'behind']);
 const SOURCE_STATES = new Set(['idle', 'starting', 'running', 'refused', 'none', 'lost', 'error']);
 const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -80,7 +80,9 @@ async function saveSettings(file, settings) {
 
 /** What the studio window may send to the artwork window. Values are range-checked by the page that receives them. */
 function acceptMessage(message) {
-  return plain(message) && MESSAGE_TYPES.has(message.type) && small(message);
+  if (!plain(message) || !MESSAGE_TYPES.has(message.type) || !small(message)) return false;
+  // Master is the one level here that must never arrive as anything but a number: the page clamps it to 0..1.
+  return message.type !== 'master' || (typeof message.level === 'number' && Number.isFinite(message.level));
 }
 
 /** What the artwork window may tell the studio about its camera. */
@@ -150,8 +152,8 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
 
   // The artwork page says when it is ready; only then is the studio told the output is open.
   ipcMain.on('studio:live:ready', event => { if (fromOutput(event)) tellStudio('studio:live:output', true); });
-  // Escape pressed in the artwork page. The window also listens for the key itself, in case the page is not responding.
-  ipcMain.on('studio:live:close', event => { if (fromOutput(event)) closeOutput(); });
+  // B pressed on the artwork window: the studio runs Blackout. Escape no longer closes the window.
+  ipcMain.on('studio:live:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:live:from-output', { type: 'blackout-toggle' }); });
   ipcMain.on('studio:live:send', (event, message) => { if (fromStudio(event) && alive(output) && acceptMessage(message)) output.webContents.send('studio:live:message', message); });
   ipcMain.on('studio:live:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:live:state', state); });
   ipcMain.on('studio:live:preview', (event, bytes, fps) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:live:preview', bytes, Number.isFinite(fps) ? fps : 0); });

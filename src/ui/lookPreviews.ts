@@ -1,23 +1,29 @@
 /**
- * Previews of Library presets for Map's look browser, made with one StudioRenderer: a still of each preset, made the
- * first time it is asked for and kept while the app is open, and a moving preview of one preset at a time (on hover).
+ * Previews of looks (Library presets and the show's own compositions), made with one StudioRenderer: a still of each,
+ * made the first time it is asked for and kept while the app is open (the newest 96), and a moving preview of one
+ * look at a time (on hover).
  * The renderer, and its graphics context, is given back when the browser closes.
  */
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { performService } from '../perform/service';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { presetComposition } from '../map/editor';
 import { advancePhase } from '../map/playout';
 import type { Project } from '../shared/types';
+import { remember } from '../looks/preview-keys';
 
 const SIZE = { width: 192, height: 108 };
 const stills = new Map<string, string>();
 const PREVIEW_SEED = 4242;
+const STILL_LIMIT = 96;
+const stillListeners = new Set<() => void>();
 
 export class LookPreviews {
   private canvas = document.createElement('canvas');
   private renderer: StudioRenderer | null = null;
-  private queue: { id: string; done: (url: string | null) => void }[] = [];
+  private queue: { key: string; project: Project; done: (url: string | null) => void }[] = [];
   private busy = false;
-  private moving: { id: string; target: HTMLCanvasElement; project: Project | null; phase: number; last: number } | null = null;
+  private moving: { key: string; target: HTMLCanvasElement; project: Project | null; phase: number; last: number } | null = null;
   private raf = 0;
   private disposed = false;
 
@@ -28,11 +34,20 @@ export class LookPreviews {
 
   /** A still of the preset, as an image URL; from memory when it has been made before. */
   still(id: string): Promise<string | null> {
-    const held = stills.get(id);
+    const key = `preset:${id}`, held = stills.get(key);
     if (held) return Promise.resolve(held);
-    return new Promise(done => { this.queue.push({ id, done }); void this.next(); });
+    const project = presetComposition(id, PREVIEW_SEED);
+    return project ? this.stillOf(key, project) : Promise.resolve(null);
   }
-  static known(id: string): string | undefined { return stills.get(id); }
+  static known(id: string): string | undefined { return stills.get(`preset:${id}`); }
+  static held(key: string): string | undefined { return stills.get(key); }
+
+  /** A still of any composition, as an image URL, kept under `key`; from memory when it has been made before. */
+  stillOf(key: string, project: Project): Promise<string | null> {
+    const held = stills.get(key);
+    if (held) return Promise.resolve(held);
+    return new Promise(done => { this.queue.push({ key, project, done }); void this.next(); });
+  }
 
   private async next(): Promise<void> {
     if (this.busy || this.moving) return;
@@ -40,9 +55,9 @@ export class LookPreviews {
     if (!job) return;
     this.busy = true;
     try {
-      const project = presetComposition(job.id, PREVIEW_SEED), studio = this.studio;
+      const project = job.project, studio = this.studio;
       // Morphogen grows from nothing, so its first frame is black: the browser shows the instrument's picture instead.
-      if (!project || !studio || this.disposed || project.layers.some(l => l.kind === 'morphogen')) { job.done(null); return; }
+      if (!studio || this.disposed || project.layers.some(l => l.kind === 'morphogen')) { job.done(null); return; }
       await studio.prepare(project);
       if (this.disposed) { job.done(null); return; }
       // A little way into the loop, where most looks have something on screen.
@@ -50,7 +65,8 @@ export class LookPreviews {
       const copy = document.createElement('canvas'); copy.width = SIZE.width; copy.height = SIZE.height;
       copy.getContext('2d')!.drawImage(this.canvas, 0, 0, SIZE.width, SIZE.height);
       const url = copy.toDataURL('image/jpeg', 0.82);
-      stills.set(job.id, url);
+      remember(stills, job.key, url, STILL_LIMIT);
+      for (const listener of stillListeners) listener();
       job.done(url);
     } catch { job.done(null); }
     finally { this.busy = false; if (!this.disposed) void this.next(); }
@@ -58,10 +74,16 @@ export class LookPreviews {
 
   /** Plays the preset into `target` until stop() (stills wait meanwhile). */
   play(id: string, target: HTMLCanvasElement): void {
+    const project = presetComposition(id, PREVIEW_SEED);
+    if (project) this.playProject(`preset:${id}`, project, target); else this.stop();
+  }
+
+  /** Plays any composition into `target` until stop() (stills wait meanwhile). */
+  playProject(key: string, project: Project, target: HTMLCanvasElement): void {
     this.stop();
-    const project = presetComposition(id, PREVIEW_SEED), studio = this.studio;
-    if (!project || !studio) return;
-    const moving = { id, target, project: null as Project | null, phase: Math.PI * 0.6, last: performance.now() };
+    const studio = this.studio;
+    if (!studio) return;
+    const moving = { key, target, project: null as Project | null, phase: Math.PI * 0.6, last: performance.now() };
     this.moving = moving;
     void studio.prepare(project).then(() => { if (this.moving === moving) moving.project = project; }).catch(() => {});
     const loop = (now: number) => {
@@ -91,4 +113,37 @@ export class LookPreviews {
     (this.canvas.getContext('webgl2') ?? this.canvas.getContext('webgl'))?.getExtension('WEBGL_lose_context')?.loseContext();
     this.renderer = null;
   }
+}
+
+// Perform's clip frames show a look small while the library may be closed: one shared renderer, made only on first need
+// and given back when a show starts, so a running show keeps the GPU. During a show only stills already made are shown.
+let thumbMaker: LookPreviews | null = null;
+const subscribeStills = (listener: () => void) => { stillListeners.add(listener); return () => { stillListeners.delete(listener); }; };
+
+/** The still held under `key`, made now when it is missing and `canMake` (never while a show runs). */
+export function useStill(key: string | null, project: Project | undefined, canMake: boolean): string | null {
+  const url = useSyncExternalStore(subscribeStills, () => (key ? stills.get(key) ?? null : null));
+  useEffect(() => {
+    if (!canMake && thumbMaker) { thumbMaker.dispose(); thumbMaker = null; }
+    if (!key || !project || url || !canMake) return;
+    thumbMaker ??= new LookPreviews();
+    void thumbMaker.stillOf(key, project);
+  }, [key, project, url, canMake]);
+  return url;
+}
+
+/**
+ * One preview renderer for a browser of looks, shared by all its cards: made when the browser shows (its graphics context
+ * only on the first still), given back when it hides, and held back at once while a show runs. Null while a show runs.
+ */
+export function useBrowserPreviews(): LookPreviews | null {
+  const running = useSyncExternalStore(fn => performService().subscribe(fn), () => performService().running);
+  const [previews, setPreviews] = useState<LookPreviews | null>(null);
+  useEffect(() => {
+    if (running) return;
+    const made = new LookPreviews();
+    setPreviews(made);
+    return () => { made.dispose(); setPreviews(null); };
+  }, [running]);
+  return previews;
 }

@@ -65,6 +65,8 @@ export interface ShowDocument { format: 'formshow'; version: 9; stage: { width: 
   /** Version 9: the Perform set (zones, scenes and clips). Empty for a show that does not use Perform. */
   performance: PerformanceSet;
   autoAdvance?: AutoAdvance | null;
+  /** Looks and videos the library keeps even when nothing plays them. Absent when there are none. */
+  kept?: string[];
   scenes: Scene[]; sceneId: string | null; sceneFade: number; links: Link[]; triggers: Trigger[] }
 /** A source as the wall first hears of it: everything but the composition, which travels in its own message. */
 export interface WireSource { id: string; kind: 'instrument'; speed: number; revision: number; tempoSync: number | null; followOutline?: FollowOutline | null }
@@ -423,9 +425,15 @@ export function validateShow(value: unknown): { show: ShowDocument; repaired: bo
       if (t && !(t.kind === 'group' ? show.groups.some(g => g.id === t.id) : show.shapes.some(s => s.id === t.id))) { zone.target = null; repaired = true; }
     }
   }
-  show.sources = [...sources.values()].filter(source => playedBy(show, source.id));
+  // The library's kept looks: ids the file knows, once each. They stay in the show with nothing playing them.
+  if (value.kept !== undefined) {
+    const kept = Array.isArray(value.kept) ? [...new Set(value.kept.filter((id): id is string => typeof id === 'string' && (sources.has(id) || videos.videos.some(v => v.id === id))))] : [];
+    if (!Array.isArray(value.kept) || kept.length !== value.kept.length) repaired = true;
+    if (kept.length) show.kept = kept;
+  }
+  show.sources = [...sources.values()].filter(source => inShow(show, source.id));
   if (show.sources.length !== sources.size) repaired = true;
-  show.videos = videos.videos.filter(v => playedBy(show, v.id));
+  show.videos = videos.videos.filter(v => inShow(show, v.id));
   if (show.videos.length !== videos.videos.length) repaired = true;
   const auto = readAutoAdvance(value.autoAdvance);
   if (auto.value) show.autoAdvance = auto.value;
@@ -500,6 +508,11 @@ function validateSource(value: unknown): { source: Source; repaired: boolean } |
 export function playedBy(show: { shapes: Shape[]; scenes?: Scene[]; performance?: PerformanceSet }, sourceId: string): boolean {
   return show.shapes.some(s => s.sourceId === sourceId) || (show.scenes ?? []).some(sc => Object.values(sc.shapes).some(st => st.sourceId === sourceId))
     || (show.performance ? clipSourceIds(show.performance).includes(sourceId) : false);
+}
+
+/** Whether a look or a video belongs in the show: something plays it, or the library keeps it. */
+export function inShow(show: { shapes: Shape[]; scenes?: Scene[]; performance?: PerformanceSet; kept?: string[] }, id: string): boolean {
+  return playedBy(show, id) || !!show.kept?.includes(id);
 }
 
 function readTempoSync(value: unknown): { value: number | null; repaired: boolean } {

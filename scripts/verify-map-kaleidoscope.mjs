@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { createChip } from './library-ui.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'work/kaleidoscope-task7');
@@ -86,11 +87,10 @@ try {
   // The layer below the Kaleidoscope: an ordinary instrument.
   await studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ }).click();
   await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
-  await studio.getByRole('button', { name: 'Change look' }).click();
-  await studio.locator('[data-look="preset:porcelain-shutters"]').click();
-  await sleep(150);
-  await studio.keyboard.press('Escape');
-  await studio.locator('.look-browser').waitFor({ state: 'detached', timeout: 2000 }).catch(async () => { await studio.getByRole('button', { name: 'Close looks' }).click(); });
+  // Picked from the library: Looks makes the shape the target of a click on a tile.
+  await studio.getByRole('button', { name: 'Looks', exact: true }).click();
+  await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
+  await studio.locator('aside.lib .lib-item[data-look="preset:porcelain-shutters"]').click();
   await sleep(1500);
   await studio.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
   await studio.locator('.shape-edit-bar').waitFor();
@@ -100,8 +100,8 @@ try {
   await sleep(1200);
   pictures.instrument = await sample(output, [...INSIDE, ...OUTSIDE]);
 
-  await studio.getByRole('button', { name: 'Open library', exact: true }).click().catch(() => {});
-  await studio.getByLabel('Search library', { exact: true }).fill('kaleidoscope');
+  await createChip(studio, 'Instruments');
+  await studio.getByLabel('Search the library', { exact: true }).fill('kaleidoscope');
   await studio.getByRole('button', { name: 'Add Kaleidoscope', exact: true }).click();
   await studio.getByLabel('Source', { exact: true }).waitFor();
 

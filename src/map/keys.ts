@@ -5,6 +5,17 @@ export function isTypingTarget(target: { tagName?: string; isContentEditable?: b
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable === true;
 }
 
+/** Inputs that hold no text: keys pressed on them are not typing. */
+const NOT_TYPING = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color']);
+
+/** A place text is typed into: a text-like input, a textarea, or editable content. Sliders, checkboxes and dropdowns are not. */
+export function isTextEntry(target: { tagName?: string; type?: string; isContentEditable?: boolean } | null | undefined): boolean {
+  if (!target) return false;
+  const tag = (target.tagName ?? '').toUpperCase();
+  if (tag === 'TEXTAREA' || target.isContentEditable === true) return true;
+  return tag === 'INPUT' && !NOT_TYPING.has(target.type ?? 'text');
+}
+
 /** A field commits only when its text differs from what it showed when the user began editing. */
 export function shouldCommit(startText: string, draft: string): boolean {
   return draft !== startText;
@@ -35,9 +46,9 @@ export function shortcutFor(e: { key: string; metaKey: boolean; ctrlKey: boolean
   if (key === 't') return 'triangle';
   if (key === 'e') return 'ellipse';
   if (key === 'p') return 'pen';
-  // Stage 5: 1 to 9 switch to that scene; B taps the tempo (T is the triangle).
+  // Stage 5: 1 to 9 switch to that scene; Space taps the tempo.
   if (/^[1-9]$/.test(e.key)) return 'scene';
-  if (key === 'b') return 'tap';
+  if (e.key === ' ') return 'tap';
   // Enter closes a Pen outline, only from the stage: on a button it presses the button.
   if (e.key === 'Enter') return e.onStage ? 'close' : null;
   if (e.key === 'Escape') return 'deselect';

@@ -21,6 +21,17 @@ async function loadShowFile(file) {
   return null;
 }
 
+/**
+ * Keeps a show file the page could not read as `${file}.damaged`, before an autosave can replace it.
+ * The first copy is kept: a later call never replaces it. False when there is no file to keep.
+ */
+async function keepDamagedFile(file) {
+  if (!(await exists(file))) return false;
+  try { await fs.copyFile(file, `${file}.damaged`, require('node:fs').constants.COPYFILE_EXCL); }
+  catch (error) { if (!error || error.code !== 'EEXIST') throw error; }
+  return true;
+}
+
 /** Atomic save: the previous file is kept as `${file}.previous`; a failure leaves the original in place. */
 async function saveShowFile(file, text) {
   const temporary = `${file}.${process.pid}.tmp`;
@@ -94,6 +105,7 @@ function acceptMapMessage(value) {
   switch (value.type) {
     case 'show': return plain(value.show) && (value.fadeMs === undefined || (finite(value.fadeMs) && value.fadeMs >= 0 && value.fadeMs <= 30000));
     case 'source': return typeof value.id === 'string' && value.id !== '' && Number.isInteger(value.revision) && value.revision >= 0 && plain(value.project) && (value.crossfade === undefined || value.crossfade === true);
+    case 'master': return finite(value.level);
     case 'blackout':
     case 'flashGuard':
     case 'testGrid':
@@ -155,6 +167,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   // The autosave is written by the page, so it only restores videos granted before; a show Greg opens grants its own.
   const grantVideos = (show, trusted) => { if (show && videoFiles) videoFiles.allowFromShow(show, { trusted }); return show; };
   handle('loadAutosave', async () => { await videoFiles?.ready; return grantVideos(await queued(() => loadShowFile(autosavePath)), false); });
+  // The page could not read the autosave: it is kept before the empty show that replaces it is saved. Takes nothing from the page.
+  handle('keepDamaged', () => queued(() => keepDamagedFile(autosavePath)));
   handle('saveAutosave', text => { checkText(text); return queuedSave(autosavePath, text); });
   // The parsed show; null when the person cancelled; { damaged: true } when the chosen file cannot be read.
   handle('openShow', async () => {
@@ -180,6 +194,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     showPath = target;
     return target;
   });
+  // The show file last opened or saved, so the studio can name it; null until then.
+  handle('showPath', () => showPath);
   handle('displays', () => {
     const primary = screen.getPrimaryDisplay().id;
     return screen.getAllDisplays().map((display, index) => ({ id: display.id, primary: display.id === primary,
@@ -217,7 +233,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
 
   // The output page says when it is ready; only then is the studio told the output is open (and sends the show).
   ipcMain.on('studio:map:ready', event => { if (fromOutput(event)) tellStudio('studio:map:output', true); });
-  ipcMain.on('studio:map:close', event => { if (fromOutput(event)) closeOutput(); });
+  // B pressed on the wall: the studio runs Blackout. Escape no longer closes the wall.
+  ipcMain.on('studio:map:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:map:from-output', { type: 'blackout-toggle' }); });
   ipcMain.on('studio:map:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:map:state', state); });
   // A small picture of the wall, so the operator screen shows what the projector really has.
   ipcMain.on('studio:map:preview', (event, bytes) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:map:preview', bytes); });
@@ -228,4 +245,4 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   return { closeOutput, isOutput: contents => alive(output) && contents === output.webContents };
 }
 
-module.exports = { loadShowFile, saveShowFile, acceptMapMessage, acceptState, setupMap };
+module.exports = { loadShowFile, saveShowFile, keepDamagedFile, acceptMapMessage, acceptState, setupMap };

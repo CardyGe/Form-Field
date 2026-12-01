@@ -74,10 +74,9 @@ try {
   await studio.setViewportSize({ width: 1512, height: 982 }).catch(() => {});
   await studio.getByLabel('Project name', { exact: true }).waitFor();
   await sleep(1200);
-  // Map and Perform draw over Studio with their own copy of the section switch.
+  // One top bar for every workspace; its tabs name Studio "Create" and Live "Camera".
   const go = async name => {
-    const over = studio.locator('.live-shell');
-    await ((await over.count()) ? over : studio).getByRole('button', { name, exact: true }).first().click();
+    await studio.locator('header.top-bar').getByRole('button', { name: { Studio: 'Create', Live: 'Camera' }[name] ?? name, exact: true }).click();
   };
 
   await check('Perform opens from the section switch, and shows an empty set plainly', async () => {
@@ -110,9 +109,14 @@ try {
 
   // ---- The set, built on the Perform screen ----
   const cell = (row, zone) => studio.locator(`[data-cell="${row}-${zone}"]`);
+  // Looks are picked from the library: a click on a tile fills the selected cell.
+  const library = studio.locator('aside.lib');
+  const tile = look => library.locator(`.lib-item[data-look="${look}"]`);
+  const libraryHead = () => library.locator('.lib-target');
+  const statusLine = () => studio.locator('footer.status-line');
   const place = async (row, zone, look) => {
     await cell(row, zone).click();
-    await studio.locator(`[data-pf-look="${look}"]`).click();
+    await tile(look).click();
     await studio.locator(`[data-cell="${row}-${zone}"][data-filled="true"]`).waitFor({ timeout: 4000 });
   };
   await check('zones are assigned from Map, scenes added and clips placed', async () => {
@@ -121,8 +125,17 @@ try {
       await studio.getByRole('menuitem', { name: `Shape ${z + 1}`, exact: true }).click();
     }
     await studio.getByRole('button', { name: 'Add scene' }).click();
+    // No cell chosen yet: a click on a tile only selects it, and the status line says what to do.
+    await library.getByRole('button', { name: 'All', exact: true }).click();
+    assert.equal(await libraryHead().count(), 0, 'the library names a target before any cell was chosen');
+    await tile('preset:salt-mandala').click();
+    await until(async () => (await statusLine().textContent()).includes('Pick a cell or a shape first, or drag.'), 3000, 'the status line to say what to do');
+    assert.equal(await tile('preset:salt-mandala').evaluate(el => el === document.activeElement), true, 'the clicked tile did not take focus');
+    assert.equal(await studio.locator('[data-cell][data-filled="true"]').count(), 0, 'a click with no cell chosen filled one');
+    // With a cell selected, a click on a preset tile fills it, and the library's header names the cell.
+    await cell(0, 0).click();
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 1 · Shape 1', 'the library header does not name the chosen cell');
     await place(0, 0, 'preset:salt-mandala');
-    await studio.getByRole('button', { name: 'Close looks' }).click();
     await studio.screenshot({ path: path.join(shots, 'perform-1-scene.png') });
     const big = await cell(0, 0).boundingBox();
     assert.ok(big.height >= 100, `one scene's row is only ${big.height}px tall`);
@@ -132,9 +145,9 @@ try {
     await place(0, 2, 'preset:salt-mandala');
     await place(1, 0, 'preset:porcelain-shutters');
     await studio.screenshot({ path: path.join(shots, 'perform-looks.png') });
-    const master = await studio.getByRole('slider', { name: 'Master', exact: true }).boundingBox(), looks = await studio.getByRole('complementary', { name: 'Looks' }).boundingBox();
-    assert.ok(looks.y + looks.height <= master.y, 'the look list covers the controller');
-    await studio.getByRole('button', { name: 'Close looks' }).click();
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 2 · Shape 1', 'the header does not follow the selected cell');
+    const master = await studio.getByRole('slider', { name: 'Master', exact: true }).boundingBox(), lib = await library.boundingBox();
+    assert.ok(lib.x + lib.width <= master.x, 'the library covers the controller');
   });
 
   await check('dragging a filled cell on to another links the same clip', async () => {
@@ -147,15 +160,12 @@ try {
     await studio.locator('[data-cell="1-2"][data-filled="false"]').waitFor({ timeout: 3000 });
   });
 
-  await check('a look drags from the list on to a cell', async () => {
-    await cell(1, 1).click();
-    await studio.locator('[data-pf-look="preset:salt-mandala"]').dragTo(cell(1, 1));
+  await check('a look drags from the library on to a cell', async () => {
+    await tile('preset:salt-mandala').dragTo(cell(1, 1));
     await studio.locator('[data-cell="1-1"][data-filled="true"]').waitFor({ timeout: 3000 });
-    await studio.getByRole('button', { name: 'Close looks' }).click();
     await cell(1, 1).click({ button: 'right' });
     await studio.getByRole('menuitem', { name: 'Clear' }).click();
     await studio.locator('[data-cell="1-1"][data-filled="false"]').waitFor({ timeout: 3000 });
-    await studio.getByRole('button', { name: 'Close looks' }).click().catch(() => {});
   });
   await check('the right-click menu sets a blend, timing and audio band', async () => {
     const clipAt = () => studio.evaluate(() => { const s = window.__studioTest.performSet(); return s.clips.find(c => c.id === s.scenes[0].cells[1]); });
@@ -175,7 +185,7 @@ try {
     const before = await studio.evaluate(() => { const s = window.__studioTest.performSet(); return s.clips.find(c => c.id === s.scenes[0].cells[1]); });
     await cell(0, 1).click({ button: 'right' });
     await studio.getByRole('menuitem', { name: 'Duplicate and edit' }).click();
-    await studio.getByRole('button', { name: 'Back to Perform' }).click({ timeout: 5000 });
+    await studio.getByRole('button', { name: 'Done', exact: true }).click({ timeout: 5000 });
     await studio.getByRole('region', { name: 'Perform' }).waitFor();
     const after = await studio.evaluate(() => { const s = window.__studioTest.performSet(); return s.clips.find(c => c.id === s.scenes[0].cells[1]); });
     assert.notEqual(after.sourceId, before.sourceId);
@@ -225,6 +235,9 @@ try {
   await check('Start show clears Test grid and Freeze, and says so', async () => {
     await studio.getByText('Test grid and Freeze turned off for the show').waitFor({ timeout: 2000 });
     assert.equal(await studio.getByRole('button', { name: /turn off$/ }).count(), 0);
+  });
+  await check('Start show lets go of the chosen cell: the library names no target', async () => {
+    assert.equal(await libraryHead().count(), 0, 'the library still names a cell after Start show');
   });
   await studio.evaluate(() => window.__studioTest.react.testBeat(true));
   const setRange = async (label, value) => studio.getByRole('slider', { name: label, exact: true }).fill(String(value));
@@ -307,12 +320,36 @@ try {
     assert.ok(Math.abs(a.x - amber.x) < 8, `the grid is out of line with the strips: ${a.x} against ${amber.x}`);
     const clipA = await studio.evaluate(() => window.__studioTest.performSet().scenes[0].cells[0]);
     await cell(0, 0).click();
-    assert.equal(await studio.getByRole('complementary', { name: 'Looks' }).count(), 0, 'a click during a show opened the look list');
+    assert.equal(await libraryHead().count(), 0, 'a click on a filled cell during a show made it the library\'s target');
     await until(async () => (await view(studio)).launcher.playing[0] === clipA, 12000, 'the clicked cell to land');
     assert.equal(await place(), layout, 'the layout moved');
     await studio.locator('.pf-scene', { hasText: 'Scene 2' }).click();
     await until(async () => (await view(studio)).launcher.sceneIndex === 1, 12000, 'the clicked scene to land');
     assert.equal(await place(), layout, 'the layout moved');
+  });
+  await check('during a show a library click never replaces a filled cell, and fills an empty one that was chosen', async () => {
+    const scenes = () => studio.evaluate(() => JSON.stringify(window.__studioTest.performSet().scenes));
+    const before = await scenes();
+    // A filled cell clicked during the show plays; the library has nothing to fill.
+    await tile('preset:porcelain-shutters').click();
+    await sleep(300);
+    assert.equal(await scenes(), before, 'a library click during a show changed the set');
+    assert.equal(await libraryHead().count(), 0, 'the library names a target during a show');
+    // An empty cell chosen (right-click) is the target, and a click fills it.
+    await cell(1, 1).click({ button: 'right' });
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 2 · Shape 2', 'the chosen empty cell is not the target');
+    await tile('preset:porcelain-shutters').click();
+    await studio.locator('[data-cell="1-1"][data-filled="true"]').waitFor({ timeout: 4000 });
+    // Now filled, it is no longer the target: a second click changes nothing.
+    await until(async () => (await libraryHead().count()) === 0, 2000, 'the filled cell to stop being the target');
+    const filled = await scenes();
+    await tile('preset:salt-mandala').click();
+    await sleep(300);
+    assert.equal(await scenes(), filled, 'a second library click replaced the cell during the show');
+    // Undone, so the set and its undo history are as the checks after this one expect.
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    await studio.locator('[data-cell="1-1"][data-filled="false"]').waitFor({ timeout: 3000 });
+    assert.equal(await scenes(), before, 'undo did not take the fill back');
   });
   await check('during a show a press with slight mouse movement still launches, and never overwrites a cell', async () => {
     const setBefore = await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet().scenes));
@@ -470,9 +507,8 @@ try {
   };
   // The layer list starts collapsed, which hides its eye buttons.
   const toggleLayer = async () => {
-    const expand = studio.getByRole('button', { name: 'Expand layer list' });
-    if (await expand.count()) await expand.click();
-    await studio.getByTitle(/^(Hide|Show) layer$/).first().click();
+    // The look is edited in Perform's own sidebar, with its layers listed there.
+    await studio.locator('.pf-side').getByTitle(/^(Hide|Show) layer$/).first().click();
   };
   const openDraft = async (zone = 2) => {
     const row = await studio.evaluate(z => { const v = window.__studioTest.perform(), s = window.__studioTest.performSet(); return s.scenes.findIndex(r => r.cells[z] === v.launcher.playing[z]); }, zone);
@@ -498,7 +534,7 @@ try {
     assert.equal(await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet())), setBefore);
     // Typing in a Studio field never reaches the controller.
     const queued = (await view(studio)).launcher.queue.length;
-    const name = studio.getByLabel('Project name', { exact: true });
+    const name = studio.locator('.pf-side').getByLabel('Layer name', { exact: true });
     await name.click();
     await studio.keyboard.type('1q[');
     await studio.keyboard.press('Escape');
@@ -548,13 +584,12 @@ try {
     await studio.evaluate(url => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: p.layers.map(l => ({ ...l, mask: { kind: 'image', softness: .1, invert: false, size: 1, dataUrl: url } })) })), bad);
     await studio.getByRole('button', { name: 'Apply to show' }).click();
     await studio.getByText('The new look could not start. The old one is still playing.').waitFor({ timeout: 8000 });
-    await studio.getByRole('button', { name: 'Back to draft' }).waitFor({ timeout: 3000 });
+    await studio.locator('.pf-side').waitFor({ timeout: 3000 });
     for (let i = 0; i < 8; i++) { assert.ok((await litIn(wall))[1] > LIT, 'the zone lost its picture'); await sleep(150); }
     await until(() => wall.evaluate(() => (window.__mapStats?.failing ?? []).length === 0), 4000, 'the wall to be back on the old look');
     assert.equal(await studio.locator('.error-toast').count(), 0, 'a lasting error covers the controller');
     assert.equal(await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet())), setBefore);
     assert.equal(await studio.getByRole('button', { name: 'Undo', exact: true }).isEnabled(), undoBefore);
-    await studio.getByRole('button', { name: 'Back to draft' }).click();
     await studio.getByRole('button', { name: 'Apply to show' }).waitFor({ timeout: 3000 });
     assert.equal(await studio.evaluate(() => window.__studioTest.studioDraft.get().layers[0].mask.dataUrl), bad, 'the draft lost its content');
     await studio.getByRole('button', { name: 'Discard' }).click();
@@ -574,12 +609,11 @@ try {
     await openDraft();
     await toggleLayer();
     await go('Perform');
-    await studio.getByRole('button', { name: 'Back to draft' }).waitFor({ timeout: 3000 });
+    await studio.locator('.pf-side').waitFor({ timeout: 3000 });
     const setBefore = await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet())), fades = await crossfades();
     await studio.getByRole('button', { name: 'End show' }).click();
     await studio.getByRole('button', { name: 'End show now' }).click();
     await until(async () => !(await view(studio)).running, 3000, 'the show to end');
-    await studio.getByRole('button', { name: 'Back to draft' }).click();
     await studio.getByText('The show has ended').waitFor({ timeout: 3000 });
     assert.equal(await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet())), setBefore);
     assert.equal(await crossfades(), fades, 'End show applied the draft');
@@ -678,7 +712,6 @@ try {
   await check('a Morphogen clip arms without stalling the wall, lands, grows and keeps moving', async () => {
     await place(3, 0, 'preset:orchid-lens');
     await place(3, 1, 'preset:salt-mandala');
-    await studio.getByRole('button', { name: 'Close looks' }).click();
     await studio.getByRole('button', { name: 'Start show' }).click();
     // A new show starts with every fader down, so they go up before Send All. Zone 2 plays a familiar look beside it.
     await setRange('Master', 1);
@@ -756,7 +789,7 @@ try {
     await studio.getByRole('button', { name: 'Stop rehearsal' }).waitFor({ timeout: 3000 });
     await studio.screenshot({ path: path.join(shots, 'perform-rehearsing.png') });
     const clipped = await studio.evaluate(() => {
-      const items = [...document.querySelectorAll('.pf-shell .app-header button, .pf-rehearse button')].filter(b => b.offsetParent).map(b => ({ name: b.getAttribute('aria-label') || b.textContent, r: b.getBoundingClientRect() }));
+      const items = [...document.querySelectorAll('.pf-shell .ws-toolbar button, .pf-rehearse button')].filter(b => b.offsetParent).map(b => ({ name: b.getAttribute('aria-label') || b.textContent, r: b.getBoundingClientRect() }));
       const off = items.filter(i => i.r.left < 0 || i.r.top < 0 || i.r.right > innerWidth).map(i => i.name);
       const over = items.filter((a, i) => items.some((b, j) => j > i && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)).map(i => i.name);
       return [...off, ...over];

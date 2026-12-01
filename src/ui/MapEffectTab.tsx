@@ -11,6 +11,7 @@ import { visibleBelow } from '../rendering/warp';
 import { EditGrouper } from '../map/undo-group';
 import { visibleParameterDefinitions } from '../core/project';
 import { ReactTo, linkFor } from './ReactControls';
+import { ParamLinks, type ParamLinkApi } from './ParamLink';
 import { mapActions, newItemId } from './mapActions';
 import { reactable } from '../map/targets';
 import type { Shape } from '../map/show';
@@ -69,8 +70,16 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       onAdd={input => { const id = target(); if (id) map.dispatch({ type: 'addLink', link: linkFor(newItemId('link'), input, `source.${id}.param.${index}.${d.key}`, '') }); }}
       onStop={() => map.dispatch({ type: 'removeLinks', target: t })} />;
   };
+  /** The same links as the ∿, offered from the row's ~. Nothing for a setting that restarts the effect or is animated in Studio. */
+  const rowLink = (d: ParameterDefinition): ParamLinkApi | null => {
+    if (layer.modulations[d.key] || !reactable(d).ok) return null;
+    const t = targetOf(d);
+    return { target: t, links: map.show.links.filter(l => l.target === t), engine: map.engine, disabled: locked, onStart: map.startEngine,
+      onAdd: input => { const id = target(); if (id) map.dispatch({ type: 'addLink', link: linkFor(newItemId('link'), input, `source.${id}.param.${index}.${d.key}`, '') }); },
+      onClear: () => map.dispatch({ type: 'removeLinks', target: t }) };
+  };
   const picture = layer.kind === 'image' ? layer.image : undefined;
-  return <div className="map-effect-settings">
+  return <ParamLinks.Provider value={rowLink}><div className="map-effect-settings">
     {picture && <div className="map-image-panel">
       <label className="map-field">Fit<select aria-label="Picture fit" value={picture.fit} disabled={locked} onChange={e => edit(l => ({ ...l, image: { ...l.image!, fit: e.target.value === 'contain' ? 'contain' : 'cover' } }))}>
         <option value="cover">Cover: fills the shape, cropping the edges</option><option value="contain">Contain: the whole picture, with bars</option></select></label>
@@ -86,5 +95,5 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
           oilFine={oilFine} setOilFine={change => setOilFine(change)} paramExtra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />
       : <FinishSections hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={visibleParameterDefinitions(layer)} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           extra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />}
-  </div>;
+  </div></ParamLinks.Provider>;
 }

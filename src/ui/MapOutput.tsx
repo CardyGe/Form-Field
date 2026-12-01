@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { keyOf } from '../commands/registry';
 import { MapCompositor, MAX_ARMED, type ShapeBlend, type SwapResult } from '../map/compositor';
 import { performDraw } from '../perform/wall-values';
 import { isShapeShown, LIVE_SOURCE_ID, STAGE_SIZE } from '../map/show';
 import { applyMapMessage, fitWallReport, initialWall, swapOutcome } from '../map/wall';
 import { overlayShow, type ZonePicture } from '../perform/resolve';
 import { isPerformMessage, stepWallPerform, type WallPerform } from '../perform/wall-perform';
+import { applyMaster } from '../shared/master';
 import { setInstallation } from '../meridian/installation-state';
 import PreviewWorker from '../map/preview-worker?worker&inline';
 
@@ -96,6 +98,8 @@ export default function MapOutput() {
       // Signals come every frame: only they are passed on, not the whole show again.
       if (kind === 'signals') { heard = performance.now(); compositor.setSignals(state.signals); return; }
       if (kind === 'fade') return;
+      // Master dims the canvas and nothing else: the show is not applied again.
+      if (kind === 'master') { applyMaster(element, state.master); return; }
       if (kind === 'liveClear') { compositor.liveClear(); return; }
       if (kind === 'liveCaptureRoom') { compositor.liveCaptureRoom(); return; }
       if (kind === 'liveRetry') { compositor.liveRetry(); return; }
@@ -175,7 +179,8 @@ export default function MapOutput() {
       (window as unknown as { __mapProbeFrame?: () => unknown }).__mapProbeFrame = () => compositor.probeFrameCost();
       (window as unknown as { __mapWallLimiter?: (on: boolean) => void }).__mapWallLimiter = on => compositor.setWallLimiterForCheck(on);
     }
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') bridge.requestClose(); };
+    // B is Blackout here too: the studio toggles it. Escape does nothing (the studio's Close output closes the wall).
+    const key = (event: KeyboardEvent) => { if (keyOf(event) === 'B' && !event.repeat) { event.preventDefault(); bridge.toStudio({ type: 'blackout-toggle' }); } };
     window.addEventListener('keydown', key);
     bridge.ready();
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); off(); encoder.terminate(); compositor.dispose(); };

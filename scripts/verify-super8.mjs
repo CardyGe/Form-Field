@@ -20,7 +20,7 @@ export {EXRLoader} from 'three/addons/loaders/EXRLoader.js'; export {FloatType} 
   outfile: path.join(out, 'renderer.js'), logLevel: 'silent' });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><canvas width="960" height="540"></canvas>');
 await fs.writeFile(path.join(out, 'main.cjs'), `const {app,BrowserWindow}=require('electron');
-app.setPath('userData',${JSON.stringify(path.join(out, 'user-data'))});
+app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'user-data'))});
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.whenReady().then(()=>{const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}});w.loadFile(${JSON.stringify(path.join(out, 'index.html'))});});`);
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;

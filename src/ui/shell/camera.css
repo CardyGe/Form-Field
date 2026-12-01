@@ -1,0 +1,106 @@
+/* Camera: the toolbar, the Setup column, the stage and the look column. Scoped to .cam-shell, so Map's Live card keeps its own look.
+   Rows are the same as Create's inspector: a 104 px label column, one 24 px line per control, section headers in small caps. */
+@layer shell {
+  /* ---- toolbar: Display, Open output, Clear | Blackout, guard ... fps ---- */
+  .cam-shell .cam-bar { flex: 1; min-width: 0; gap: 8px; }
+  .cam-shell .cam-bar .live-inline { flex: 0 1 auto; min-width: 0; gap: 8px; color: var(--ff-faint); font-size: 11px; }
+  .cam-shell .cam-bar .live-inline select { width: 220px; max-width: 100%; min-height: 0; height: 28px; padding: 0 26px 0 8px; font-size: 12px; }
+  .cam-shell .cam-bar .text-button { height: 28px; min-height: 0; padding: 0 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: none; color: var(--ff-text); font-size: 12px; font-weight: 500; }
+  .cam-shell .cam-bar .text-button:hover:not(:disabled) { background: var(--ff-hover); }
+  .cam-shell .cam-bar .text-button:active:not(:disabled) { background: var(--ff-line2); }
+  .cam-shell .cam-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--ff-line2); }
+  .cam-shell .cam-bar .text-button.live-toggle:not(.on, .flash-guard) { border-color: color-mix(in oklab, var(--ff-live) 45%, var(--ff-bg)); color: var(--ff-live); }
+  .cam-shell .cam-bar .text-button.live-toggle:not(.on, .flash-guard):hover:not(:disabled) { background: color-mix(in oklab, var(--ff-live) 14%, var(--ff-bg)); }
+  .cam-shell .cam-bar .text-button.live-toggle.on { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); }
+  /* The guard is a status chip: a green dot and its state word; off turns it red and shouting. */
+  .cam-shell .cam-bar .text-button.flash-guard { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; border-color: var(--ff-line2); color: var(--ff-muted); }
+  .cam-shell .cam-bar .text-button.flash-guard::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ff-next); }
+  .cam-shell .cam-bar .text-button.flash-guard.on { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); font-weight: 600; }
+  .cam-shell .cam-bar .text-button.flash-guard.on::before { background: var(--ff-bg); }
+  .cam-shell .live-fps { margin-left: auto; min-width: 56px; color: var(--ff-faint); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+  /* ---- the three columns ---- */
+  .cam-shell .live-body { grid-template-columns: 280px minmax(0, 1fr) 320px; }
+  .cam-shell .cam-col { --cam-label: 108px; padding: 0 12px 12px; background: var(--ff-panel); }
+  .cam-shell .cam-look { --cam-label: 116px; }
+  .cam-shell .cam-col > h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cam-shell .cam-col h3, .cam-shell .cam-col h4, .cam-shell .live-colour::before { display: flex; align-items: center; min-height: 32px; margin: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .cam-shell .cam-col h4 { min-height: 24px; color: var(--ff-muted); font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .cam-shell .cam-sec { margin: 0; padding: 0 0 8px; border-top: 1px solid var(--ff-line); }
+  .cam-shell .cam-sec:first-of-type { border-top: 0; }
+  .cam-shell .cam-sec.live-people { margin: 0; }
+
+  /* rows */
+  .cam-shell .cam-col .live-control { grid-template-columns: var(--cam-label) minmax(0, 1fr) 32px; gap: 8px; min-height: 24px; margin: 0 28px 8px 0; color: var(--ff-muted); font-size: 12px; }
+  .cam-shell .cam-col .live-control > span { white-space: nowrap; }
+  .cam-shell .cam-col .live-control input[type="range"] { height: 24px; }
+  .cam-shell .cam-col .live-control output { color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cam-shell .cam-col .live-react-field { grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; margin: 0 0 8px; }
+  .cam-shell .cam-col .live-react-field > .live-control { margin: 0; }
+  .cam-shell .cam-col .live-react-field > .react-to { display: flex; margin: 0; }
+  .cam-shell .cam-col .react-to summary { min-width: 24px; height: 24px; min-height: 0; font-size: 12px; }
+  .cam-shell .cam-col .live-control input[type="range"]:disabled { opacity: .45; }
+  .cam-shell .cam-col .stacked-label, .cam-shell .cam-field, .cam-shell .cam-row { display: grid; grid-template-columns: var(--cam-label) minmax(0, 1fr); align-items: center; gap: 8px; min-height: 24px; margin: 0 0 8px; color: var(--ff-muted); font-size: 12px; }
+  .cam-shell .cam-row { grid-template-columns: minmax(0, 1fr); }
+  .cam-shell .cam-col select { min-width: 0; height: 24px; font-size: 12px; }
+  .cam-shell .cam-col .live-check { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0 0 8px; color: var(--ff-text); font-size: 12px; }
+  .cam-shell .cam-col .live-check small { display: none; }
+  .cam-shell .cam-col .live-wide { width: 100%; min-height: 24px; height: 24px; margin: 0; padding: 0 8px; font-size: 12px; }
+  .cam-shell .cam-buttons { display: grid; gap: 4px; margin: 0 0 8px; }
+  .cam-shell .cam-col .live-note { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
+  .cam-shell .cam-col .live-starts:not(.meridian-moves) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0 0 8px; }
+  .cam-shell .cam-col .live-starts .text-button { height: 24px; min-height: 0; padding: 0 8px; font-size: 11px; justify-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* camera status: one line, a dot and a word; the full sentence is the hover help */
+  .cam-shell .cam-status { min-height: 24px; margin: 0 0 8px; overflow: hidden; color: var(--ff-text); font-size: 12px; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+  .cam-shell .cam-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--ff-faint); }
+  .cam-shell .cam-status[data-tone="ok"]::before { background: var(--ff-next); }
+  .cam-shell .cam-status[data-tone="warn"]::before { background: var(--ff-warn); }
+  .cam-shell .cam-status[data-tone="warn"] { color: var(--ff-warn); line-height: 1.4; white-space: normal; }
+  .cam-shell .cam-col .live-status:not(.cam-status) { min-height: 0; margin: 0 0 8px; color: var(--ff-muted); font-size: 11px; }
+  .cam-shell .cam-col .live-status.warn { color: var(--ff-warn); }
+
+  /* interaction area: the rectangle on a 16:9 box, the four values under it in 2 x 2 */
+  .cam-shell .cam-area { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; row-gap: 4px; margin: 0 0 4px; }
+  .cam-shell .cam-area > h4 { grid-column: 1; align-self: start; }
+  .cam-shell .cam-area-box { position: relative; grid-column: 2; justify-self: end; width: 120px; height: 68px; margin: 4px 0 8px; border: 1px solid var(--ff-edge); border-radius: 2px; background: var(--ff-bg); }
+  .cam-shell .cam-area-box > i { position: absolute; border: 1px solid var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 12%, transparent); }
+  .cam-shell .cam-area .live-react-field { display: contents; }
+  .cam-shell .cam-col .cam-area .live-control { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; min-height: 0; margin: 0 0 4px; }
+  .cam-shell .cam-area .live-control output { grid-column: 2; grid-row: 1; order: 0; }
+  .cam-shell .cam-area .live-control input[type="range"] { grid-column: 1 / -1; grid-row: 2; order: 0; height: 16px; }
+
+  /* sound and midi */
+  .cam-shell .live-react { display: block; margin: 0; padding: 0; border-top: 1px solid var(--ff-line); }
+  .cam-shell .live-react > summary { min-height: 32px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .cam-shell .live-react > summary small { letter-spacing: 0; text-transform: none; }
+  .cam-shell .live-react[open] { padding-bottom: 8px; }
+
+  /* ---- look column ---- */
+  .cam-shell .cam-look { display: flex; flex-direction: column; padding-top: 12px; border-left: 1px solid var(--ff-line); border-right: 0; }
+  /* The look is the column's header whatever follows it (Meridian's status comes first in the markup); Colour goes last. */
+  .cam-shell .cam-look > .live-look { order: -3; }
+  .cam-shell .cam-look > .live-look + .live-note, .cam-shell .cam-look > .live-look + .live-note + .live-note { order: -2; }
+  .cam-shell .cam-look > .live-colour { order: 3; }
+  .cam-shell .cam-look .live-look { display: block; flex: none; min-height: 0; margin: 0 0 4px; font-size: 0; }
+  .cam-shell .cam-look .live-look select { width: 100%; height: 24px; padding-left: 8px; font-size: 12px; font-weight: 500; }
+  .cam-shell .cam-look > * { flex: none; }
+  .cam-shell .live-colour { margin: 4px 0 0; padding: 0 0 4px; border-top: 1px solid var(--ff-line); }
+  .cam-shell .live-colour::before { content: "Colour"; }
+  .cam-shell .cam-look .live-swatches { gap: 4px; margin: -4px 0 8px calc(var(--cam-label) + 8px); }
+  .cam-shell .cam-look .live-swatches i { height: 16px; border: 1px solid var(--ff-edge); border-radius: 3px; }
+  .cam-shell .cam-look details { margin: 0 0 8px; }
+  .cam-shell .cam-look details > summary { min-height: 28px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .cam-shell .cam-look .live-people { padding: 0; border: 0; }
+
+  /* ---- stage: a 1 px frame, centred 16:9; the look choices quiet underneath ---- */
+  .cam-shell .live-stage { flex-direction: column; justify-content: flex-start; gap: 0; padding: 0; }
+  .cam-shell .cam-frame { flex: 1; min-width: 0; min-height: 0; width: 100%; padding: 12px; display: grid; place-items: center; container-type: size; box-sizing: border-box; }
+  .cam-shell .cam-frame canvas, .cam-shell .cam-frame img { width: min(100cqw, calc(100cqh * 16 / 9)); height: auto; max-width: none; max-height: none; aspect-ratio: 16 / 9; border: 1px solid var(--ff-line2); }
+  .cam-shell .cam-frame > p { margin: 0; color: var(--ff-faint); font-size: 12px; }
+  .cam-shell .cam-looks { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 36px; padding: 0 12px; border-top: 1px solid var(--ff-line); box-sizing: border-box; }
+  .cam-shell .cam-looks .text-button { height: 24px; min-height: 0; padding: 0 12px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; }
+  .cam-shell .cam-looks .text-button:hover { background: var(--ff-hover); color: var(--ff-text); }
+  .cam-shell .cam-looks .text-button:active { background: var(--ff-line2); }
+  .cam-shell .cam-looks .text-button[aria-pressed="true"] { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }
+}

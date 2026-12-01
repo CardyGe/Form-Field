@@ -6,13 +6,14 @@ import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
+import { createChip } from './library-ui.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const bundle=process.argv[2]?path.resolve(process.argv[2]):null;
 const out=path.join(root,'work/instruments/ui-'+(bundle?'packaged-':'')+Date.now()),profile=path.join(out,'profile'),fixture=path.join(out,'fixture.formfield'),destination=path.join(out,'exports');
 await fs.mkdir(destination,{recursive:true});await fs.mkdir(profile,{recursive:true});
 await build({stdin:{contents:`export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions} from './src/core/project';export {INSTRUMENTS} from './src/core/instruments';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
 const m=createRequire(import.meta.url)(path.join(out,'model.cjs'));
-await fs.writeFile(path.join(out,'main.cjs'),`const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
+await fs.writeFile(path.join(out,'main.cjs'),`const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.STUDIO_DEV_URL;
 const launch=bundle?{executablePath:path.join(bundle,'Contents/MacOS/Form & Field'),args:['--user-data-dir='+profile],env}:{args:[path.join(out,'main.cjs')],env};
 const app=await electron.launch(launch),page=await app.firstWindow(),errors=[],checks=[];page.setDefaultTimeout(45000);
@@ -29,7 +30,7 @@ try{
  for(const info of m.INSTRUMENTS){
   const base={...m.createProject(),name:'Instrument '+info.kind,duration:.2,width:960,height:540,transparent:true};base.layers[0].visible=false;
   await fs.writeFile(fixture,JSON.stringify(base));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===base.id);
-  await page.getByRole('button',{name:'Instruments',exact:true}).click();
+  await createChip(page, 'Instruments');
   await page.getByRole('button',{name:'Add '+info.name,exact:true}).click();
   const added=await saved(p=>p.layers.length===2&&p.layers[1].kind===info.kind);assert.ok(added.layers[1].name);
   if(info.kind==='relief')await page.getByLabel('Relief construction',{exact:true}).selectOption('0');
@@ -37,12 +38,15 @@ try{
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   await page.getByLabel('Pattern scale value',{exact:true}).fill('2.1');await page.getByLabel('Pattern scale value',{exact:true}).press('Tab');
   await saved(p=>p.layers[1].params.scale===2.1);
+  // Texture Cuts and Feedback Glitch keep a short, own control set: no field warp, so no advanced disclosure.
+  if(['texturecuts','glitchtunnel'].includes(info.kind))assert.equal(await page.locator('.advanced-controls summary',{hasText:/^Advanced shape/}).count(),0,info.kind+' has no advanced shape controls');else{
   const advanced=page.locator('.advanced-controls').filter({has:page.locator('summary',{hasText:/^Advanced shape/})});
   if(await advanced.getAttribute('open')!==null)await advanced.locator('summary').click();
   const disclosure=advanced.locator('summary');await disclosure.focus();await disclosure.press('Space');
   assert.notEqual(await advanced.getAttribute('open'),null,'Space opens advanced controls');assert.equal(await page.getByRole('button',{name:'Play',exact:true}).count(),1,'Disclosure keyboard action must not start playback');
   await page.getByLabel('Domain warp value',{exact:true}).fill('.35');await page.getByLabel('Domain warp value',{exact:true}).press('Tab');await saved(p=>p.layers[1].params.warp===.35);
   await page.getByRole('button',{name:'Reset Domain warp',exact:true}).click();await saved(p=>p.layers[1].params.warp===0);
+  }
   if(info.kind==='livingink'){
    for(const name of ['Branching','Seed coverage','Development'])assert.equal(await page.getByTitle('Animate '+name,{exact:true}).count(),0);
    await page.getByLabel('Ink growth family',{exact:true}).selectOption('3');await saved(p=>p.layers[1].params.pattern===3);
@@ -51,18 +55,19 @@ try{
   await page.getByTitle('Animate Pattern scale',{exact:true}).click();await page.getByLabel('Motion source',{exact:true}).selectOption('sine');
   await saved(p=>p.layers[1].modulations.scale?.kind==='sine');
   assert.equal(await page.getByLabel('Motion parameter',{exact:true}).locator('option[value="branching"]').count(),0);
-  await page.getByRole('button',{name:'Presets',exact:true}).click();await page.getByLabel('Preset library filter',{exact:true}).selectOption(info.kind);
+  await createChip(page, 'Layer presets');await page.getByLabel('Preset library filter',{exact:true}).selectOption(info.kind);
   assert.equal(await page.locator('.preset-card').count(),info.looks.length);
   for(const look of info.looks){
    await page.locator('.preset-card').filter({has:page.locator('strong',{hasText:new RegExp('^'+look.name+'$')})}).click();
-   const p=await saved(p=>p.layers[1].name===look.name),expected=m.PRESETS.find(x=>x.id===look.id);
+   // The first look can share the added layer's name, so also wait for its params to land (else the check reads the layer from before the click).
+   const expected=m.PRESETS.find(x=>x.id===look.id),p=await saved(p=>p.layers[1].name===look.name&&JSON.stringify({...p.layers[1].params,seed:0},Object.keys(expected.params).sort().concat('seed'))===JSON.stringify({...expected.params,seed:0},Object.keys(expected.params).sort().concat('seed')));
    assert.deepEqual({...p.layers[1].params,seed:undefined},{...expected.params,seed:undefined});assert.deepEqual(p.layers[1].palette,expected.palette);assert.deepEqual(p.layers[1].modulations,{});
   }
-  const source={...base,layers:[m.applyPreset(m.createLayer(info.kind),info.looks[3].id)]};Object.assign(source.layers[0].params,{backgroundOpacity:0,toneContrast:1.15,toneGamma:1.08,vibrance:.18});
+  const source={...base,layers:[m.applyPreset(m.createLayer(info.kind),(info.looks[3]??info.looks.at(-1)).id)]};Object.assign(source.layers[0].params,{backgroundOpacity:0,toneContrast:1.15,toneGamma:1.08,vibrance:.18});
   await fs.writeFile(fixture,JSON.stringify(source));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===source.id&&p.layers.length===1);
   const savedPath=path.join(out,info.kind+'.formfield'),stillPath=path.join(out,info.kind+'.png');
   await app.evaluate(({dialog},p)=>{dialog.showSaveDialog=async(_w,o)=>({canceled:false,filePath:o.title.includes('PNG')?p.still:p.saved});},{still:stillPath,saved:savedPath});
-  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('button',{name:'Save',exact:true}).click({modifiers:['Shift']});// an opened file saves in place; Shift is Save as
   for(let i=0;i<100;i++){if(await fs.stat(savedPath).catch(()=>null))break;await page.waitForTimeout(100);}
   assert.deepEqual(JSON.parse(await fs.readFile(savedPath,'utf8')),source);
   await page.getByRole('button',{name:'Shape',exact:true}).click();await page.screenshot({path:path.join(out,info.kind+'-studio.png')});

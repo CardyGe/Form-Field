@@ -1,6 +1,6 @@
 import type { Project } from '../shared/types';
 import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
-import { MAX_ID_LENGTH, MAX_SHAPES, usesLive, type CurvePoint, type Point, type ShowDocument, type WireShow } from './show';
+import { MAX_ID_LENGTH, MAX_SHAPES, usesLive, playedBy, type CurvePoint, type Point, type ShowDocument, type WireShow } from './show';
 import { shapeValidity } from './outline';
 import { EMBER_SMOKE_INPUTS } from '../react/ember-smoke';
 import { acceptSignals, type Signals } from '../react/signals';
@@ -18,6 +18,8 @@ export type MapMessage =
   /** One source's composition, sent once per revision. crossfade: a draft applied during a show, held until ready and then faded in. */
   | { type: 'source'; id: string; revision: number; project: Project; crossfade?: true }
   | { type: 'blackout'; on: boolean }
+  /** Master: dims the whole wall, last of all. Not saved: every launch starts at 1. */
+  | { type: 'master'; level: number }
   /** The wall's flash guard. Not saved: every launch starts with it on. */
   | { type: 'flashGuard'; on: boolean }
   | { type: 'testGrid'; on: boolean }
@@ -93,7 +95,8 @@ export function toWire(show: ShowDocument): WireShow {
       // Rounding moves points by up to 0.1 projector pixels; a shape that would then touch itself goes as it is.
       return shapeValidity(rounded.points, rounded.holes).ok && ownCornersPinnable(rounded) === ownCornersPinnable(shape) ? rounded : shape;
     }),
-    sources: show.sources.map(({ id, kind, speed, revision, tempoSync, followOutline }) => ({ id, kind, speed, revision, tempoSync, ...(followOutline ? { followOutline } : {}) })),
+    // A look the library keeps but nothing plays stays on this screen: the wall never loads it.
+    sources: show.sources.filter(src => playedBy(show, src.id)).map(({ id, kind, speed, revision, tempoSync, followOutline }) => ({ id, kind, speed, revision, tempoSync, ...(followOutline ? { followOutline } : {}) })),
     links: show.links,
     groups: show.groups,
     // Not rounded: a pinnable quad at the edge of the rules could round to one that is not.
@@ -114,6 +117,8 @@ export function sourcesToSend(show: ShowDocument, sent: ReadonlyMap<string, numb
   const messages: MapMessage[] = [];
   const next = new Map<string, number>();
   for (const source of show.sources) {
+    // Kept by the library but played by nothing: it stays off the wall until something plays it.
+    if (!playedBy(show, source.id)) continue;
     if (sent.get(source.id) !== source.revision) messages.push({ type: 'source', id: source.id, revision: source.revision, project: source.project });
     next.set(source.id, source.revision);
   }
@@ -156,6 +161,7 @@ export function acceptMapMessage(value: unknown): value is MapMessage {
   switch (value.type) {
     case 'show': return plain(value.show) && (value.fadeMs === undefined || (finite(value.fadeMs) && (value.fadeMs as number) >= 0 && (value.fadeMs as number) <= 30000));
     case 'source': return typeof value.id === 'string' && value.id !== '' && Number.isInteger(value.revision) && (value.revision as number) >= 0 && plain(value.project) && (value.crossfade === undefined || value.crossfade === true);
+    case 'master': return finite(value.level);
     case 'blackout':
     case 'flashGuard':
     case 'testGrid':
