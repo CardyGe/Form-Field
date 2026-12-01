@@ -450,7 +450,7 @@ try {
   await check('in the app, the Library adds Morphogen, the preview grows and moves, and its own choices replace the palette swatches', async () => {
     try { await fs.access(path.join(root, 'dist/index.html')); } catch { throw new Error('no build: run npm run build first'); }
     const profile = await fs.mkdtemp(path.join(out, 'app-profile-')), entry = path.join(out, 'app.cjs');
-    await fs.writeFile(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
+    await fs.writeFile(entry, `const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root, 'electron/main.cjs'))});`);
     const appEnv = { ...process.env }; delete appEnv.ELECTRON_RUN_AS_NODE; delete appEnv.STUDIO_DEV_URL;
     const real = await electron.launch({ args: [entry], env: appEnv });
     try {
@@ -458,11 +458,14 @@ try {
       ui.setDefaultTimeout(45000);
       ui.on('pageerror', e => appErrors.push(String(e)));
       await ui.getByText('Export engine ready', { exact: true }).waitFor();
-      await ui.getByRole('button', { name: 'Open library', exact: true }).click();
-      await ui.getByRole('button', { name: 'Add Morphogen', exact: true }).click();
-      const closeLibrary = ui.getByRole('button', { name: 'Close library', exact: true });
-      if (await closeLibrary.isVisible()) await closeLibrary.click();
-      await ui.waitForFunction(async () => (await window.studio.loadAutosave())?.layers.some(l => l.kind === 'morphogen'), null, { timeout: 15000 });
+      const library = ui.locator('aside.lib');
+      if (await library.getAttribute('data-shown') !== 'true') await library.getByRole('button', { name: 'Library', exact: true }).click();
+      await library.getByRole('button', { name: 'Instruments', exact: true }).click();
+      await library.getByRole('button', { name: 'Add Morphogen', exact: true }).click();
+      // Polled here: waitForFunction takes an async predicate's promise as true at once.
+      const saved = () => ui.evaluate(async () => Boolean((await window.studio.loadAutosave())?.layers.some(l => l.kind === 'morphogen')));
+      for (let i = 0; i < 60 && !await saved(); i++) await ui.waitForTimeout(250);
+      assert.ok(await saved(), 'Morphogen was not added and autosaved');
       for (const name of ['Flow type', 'Form', 'Palette', 'Quality']) await ui.getByRole('combobox', { name, exact: true }).waitFor({ timeout: 5000 });
       assert.equal(await ui.getByRole('combobox', { name: 'Palette preset', exact: true }).count(), 0, 'the unused palette swatches are shown');
       await ui.waitForTimeout(2500);
