@@ -41,7 +41,7 @@
     background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
   }
   .pf-launch button:hover:not(:disabled) { background-color: var(--ff-raised); }
-  .pf-next { flex-shrink: 0; min-width: 150px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ff-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pf-next { flex: 1 1 0; min-width: 48px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ff-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pf-next.urgent { color: var(--ff-accent); font-weight: 600; }
   .pf-flags { flex-shrink: 0; display: flex; gap: 6px; }
   .pf-flags button { min-height: 0; height: 28px; padding: 0 8px; border: 1px solid var(--ff-warn); border-radius: 4px; color: var(--ff-warn); font-size: 11px; font-weight: 600; }
@@ -90,7 +90,7 @@
   .pf-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--pf-gap); scrollbar-gutter: stable; }
   .pf-rows[data-density] { gap: var(--pf-gap); }
   .pf-row { display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); flex-shrink: 0; }
-  .pf-rows > .pf-row { flex: 0 1 104px; min-height: 27px; max-height: none; grid-auto-rows: minmax(0, 1fr); }
+  .pf-rows > .pf-row { flex: 1 1 104px; min-height: 27px; max-height: 150px; grid-auto-rows: minmax(0, 1fr); }
 
   /* cells: a frame with the look's still and a name strip */
   .pf-cell { display: block; position: relative; height: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; font-weight: 500; text-align: left; }
@@ -218,8 +218,19 @@
   .pf-side .side-preview .canvas-reset, .pf-side .side-preview .canvas-target, .pf-side .side-preview .canvas-interaction-bar, .pf-side .side-preview .canvas-readout { display: none; }
   .pf-shell[data-side] { --pf-scene-w: 136px; }
   /* Beside the sidebar the strips are narrow: knob names show their first letters (the full name stays in the title). */
-  .pf-shell[data-side] .pf-knob span { max-width: 3.3ch; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+  .pf-shell[data-side] .pf-knob span { font-size: 0; }
+  .pf-shell[data-side] .pf-knob span::after { content: attr(data-short); font-size: 11px; }
+  .pf-shell[data-side] .pf-knob-dial { width: 22px; height: 22px; }
+  .pf-shell[data-side] .pf-knob-dial i { height: 7px; }
   .pf-shell .pf-add, .pf-shell .pf-master-keys .pf-btn { white-space: nowrap; }
-  .pf-shell[data-side] .pf-knobs { gap: 0; }
+  .pf-shell[data-side] .pf-knobs { gap: 2px; }
   .pf-side .side-status { margin: 0; color: var(--ff-muted); font-size: 11px; line-height: 1.4; }
+}
+
+/* Narrow windows: the idle "Ready" line gives way; a line that needs the operator stays, but short. */
+@layer shell {
+  @media (max-width: 1040px) {
+    .pf-next:not(.urgent) { display: none; }
+    .pf-next.urgent { flex: 0 1 auto; max-width: 96px; }
+  }
 }

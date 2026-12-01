@@ -10,7 +10,7 @@ import { FinishSections } from './FinishControls';
 import { visibleBelow } from '../rendering/warp';
 import { EditGrouper } from '../map/undo-group';
 import { visibleParameterDefinitions } from '../core/project';
-import { ReactTo, linkFor } from './ReactControls';
+import { linkFor } from './ReactControls';
 import { ParamLinks, type ParamLinkApi } from './ParamLink';
 import { mapActions, newItemId } from './mapActions';
 import { reactable } from '../map/targets';
@@ -65,10 +65,7 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
   const extra = (d: ParameterDefinition) => {
     if (layer.modulations[d.key]) return <span className="map-animated" title="This setting is animated in Studio: Studio’s animation moves it">animated in Studio</span>;
     if (!reactable(d).ok) return <span className="react-to disabled" title={RESTARTS} aria-label={`${d.label}: ${RESTARTS}`}><span className="react-to-icon">∿</span></span>;
-    const t = targetOf(d), links = map.show.links.filter(l => l.target === t);
-    return <ReactTo label={d.label} target={t} linked={links.length} engine={map.engine} disabled={locked} onStart={map.startEngine}
-      onAdd={input => { const id = target(); if (id) map.dispatch({ type: 'addLink', link: linkFor(newItemId('link'), input, `source.${id}.param.${index}.${d.key}`, '') }); }}
-      onStop={() => map.dispatch({ type: 'removeLinks', target: t })} />;
+    return null; // the row's ~ (ParamLinkButton) is the one link control
   };
   /** The same links as the ∿, offered from the row's ~. Nothing for a setting that restarts the effect or is animated in Studio. */
   const rowLink = (d: ParameterDefinition): ParamLinkApi | null => {

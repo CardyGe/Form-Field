@@ -43,7 +43,7 @@ export function ParamLinkButton({ label, api }: { label: string; api: ParamLinkA
   return <span ref={box} className="param-link" onKeyDown={move}>
     <button ref={button} type="button" className={`param-link-button${kind ? ` on ${kind}` : ''}`} aria-label={`Link ${label}`} aria-haspopup="menu" aria-expanded={open}
       title={kind ? `${label}: linked to ${LINK_KIND_NAME[kind]}${count > 1 ? ` (+${count - 1})` : ''}` : count ? `${label}: links are switched off` : `Link ${label}`}
-      disabled={api.disabled} data-kind={kind ?? undefined} onClick={() => open ? close() : setOpen(true)}>~{kind && <i aria-hidden="true">{LINK_KIND_LETTER[kind]}</i>}</button>
+      disabled={api.disabled} data-kind={kind ?? undefined} onClick={() => open ? close() : setOpen(true)}><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M1.5 8c1.5-4 3-4 5.5-1s4 3 5.5-1" /></svg>{kind && <i aria-hidden="true">{LINK_KIND_LETTER[kind]}</i>}</button>
     {open && <div className="param-link-menu" role="menu" aria-label={`Link ${label}`}>
       <button type="button" role="menuitem" onClick={() => pick('audio.level')}>Sound</button>
       <button type="button" role="menuitem" onClick={() => pick('beat.pulse')}>Beat</button>

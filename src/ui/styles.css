@@ -126,7 +126,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .live-badge i { display: none; }
 .preview-stage { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0 10px 10px; }
 .preview-host { display: flex; align-items: center; justify-content: center; position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; border: 1px solid var(--ff-hover); border-radius: 3px; background: var(--ff-bg); }
-.preview-host.checker { background-color: var(--ff-bg); background-image: conic-gradient(var(--ff-raised) 25%, transparent 0 50%, var(--ff-raised) 0 75%, transparent 0); background-size: 16px 16px; }
+.preview-host.checker canvas:not(.tile-preview) { background-color: var(--ff-bg); background-image: conic-gradient(var(--ff-raised) 25%, transparent 0 50%, var(--ff-raised) 0 75%, transparent 0); background-size: 16px 16px; }
 .preview-host canvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
 .variation-bar { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 8px; padding: 16px 24px; }
 .variation-label { color: var(--muted); font-size: 12px; }

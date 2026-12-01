@@ -7,6 +7,7 @@ import { ZONE_COUNT, type PerformanceSet } from '../perform/types';
 import { LIVE_SOURCE_ID } from '../map/show';
 
 const KNOBS = ['Speed', 'Colour', 'Audio'] as const;
+const SHORT: Record<string, string> = { Speed: 'Spd', Colour: 'Col', Audio: 'Aud', Drift: 'Drf', Breath: 'Brt' };
 const CEILING_KNOBS = ['Drift', 'Colour', 'Breath'] as const;
 const SWEEP = 270;
 /** Only the main mouse button plays. On a Mac, Ctrl-click is a right-click. */
@@ -35,7 +36,7 @@ function Knob({ label, short, value, inactive, onChange }: { label: string; shor
       onPointerDown={e => { if (!primary(e)) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, from: value }; }}
       onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
       onDoubleClick={() => set(.5)} onKeyDown={key}><i /></div>
-    <span>{short}</span>
+    <span data-short={SHORT[short]}>{short}</span>
   </div>;
 }
 

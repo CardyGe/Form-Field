@@ -239,7 +239,8 @@
   .right-panel .macro-bar { flex: none; margin: 0; padding: 0 12px 12px; border-top: 1px solid var(--ff-line); }
   .right-panel .macro-bar > h3 { display: flex; align-items: center; min-height: 32px; margin: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   .right-panel .macro-bar > h3 > span { margin-left: auto; color: var(--ff-faint); font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  .right-panel .macro-empty { margin: 0; overflow: hidden; color: var(--ff-faint); font-size: 11px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+  .right-panel .macro-empty { min-width: 0; margin: 0 8px; overflow: hidden; color: var(--ff-faint); font-size: 11px; font-style: normal; font-weight: 400; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
+  .right-panel .macro-bar:has(.macro-empty) { padding-bottom: 0; }
   .macro-dials { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 4px; margin: 0 0 8px; }
   .macro { display: flex; flex-direction: column; align-items: center; min-width: 0; }
   .macro-dial { width: 30px; height: 30px; border-radius: 50%; cursor: ns-resize; touch-action: none; }
@@ -273,7 +274,7 @@
 @layer shell {
   .parameter.has-link > .parameter-label > label { padding-right: 20px; }
   .param-link { position: relative; grid-column: 1; grid-row: 1; justify-self: end; z-index: 2; }
-  .param-link-button { display: inline-flex; align-items: center; gap: 1px; height: 18px; min-height: 0; min-width: 18px; padding: 0 3px; justify-content: center; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-faint); font: 13px/1 var(--ff-font); cursor: pointer; opacity: .55; }
+  .param-link-button { display: inline-flex; align-items: center; gap: 1px; height: 18px; min-height: 0; min-width: 18px; padding: 0 3px; justify-content: center; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-faint); font: 13px/1 var(--ff-font); cursor: pointer; opacity: .6; }
   .param-link-button i { font-style: normal; font-size: 9px; font-weight: 600; }
   .parameter:hover .param-link-button, .parameter:focus-within .param-link-button, .param-link-button.on, .param-link-button[aria-expanded="true"] { opacity: 1; }
   .param-link-button:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
@@ -290,4 +291,9 @@
   .param-link-menu button:active { background: var(--ff-line2); }
   .param-link-menu button.on { color: var(--ff-midi); }
   .param-link-menu button.clear { color: var(--ff-muted); border-top: 1px solid var(--ff-line2); border-radius: 0 0 3px 3px; }
+}
+
+/* Narrow windows: the loop label gives way before it collides with Duration. */
+@layer shell {
+  @media (max-width: 1040px) { .loop-label { display: none; } }
 }

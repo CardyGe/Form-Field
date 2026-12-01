@@ -853,7 +853,7 @@ try {
   });
 
   // Map sound pass: the Effect tab's own settings, its ∿, the Show popover and the strip.
-  const effectSlider = () => studio.locator('.map-effect-settings .parameter:has(details.react-to) input[type="range"]').first();
+  const effectSlider = () => studio.locator('.map-effect-settings .parameter:has(.param-link-button) input[type="range"]').first();
   await check('an Effect-tab slider moved with the output open changes the effect without preparing it again, as one undo step', async () => {
     await clearStage();
     await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]);
@@ -885,9 +885,9 @@ try {
 
   await check('∿ on an Effect setting, with the test beat, moves that setting on the wall', async () => {
     await openSection(studio, 'effect');
-    const row = studio.locator('.map-effect-settings .parameter:has(details.react-to)').first();
-    await row.locator('details.react-to > summary').click();
-    await studio.getByRole('menuitem', { name: 'Bass', exact: true }).click();
+    const row = studio.locator('.map-effect-settings .parameter:has(.param-link-button)').first();
+    await row.locator('.param-link-button').click();
+    await studio.getByRole('menuitem', { name: 'Sound', exact: true }).click();
     await reactReady();
     await react('testBeat', true);
     const seen = new Set();

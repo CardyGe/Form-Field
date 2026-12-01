@@ -58,7 +58,7 @@ export function MacroBar({ layer, edit, onStart, onEnd }: { layer: Layer; edit: 
   // What the last randomise replaced, for the layer it was done on.
   const [before, setBefore] = useState<{ id: string; values: Record<string, number> } | null>(null);
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 700); return () => clearTimeout(t); }, [flash]);
-  if (!pins.length) return <section className="macro-bar" aria-label="Macros"><h3>Macros<span>0 of {MACRO_PINS_MAX}</span></h3><p className="macro-empty" title="The pin shows when you hover a control.">Pin a control to play it here.</p></section>;
+  if (!pins.length) return <section className="macro-bar" aria-label="Macros"><h3 title="The pin shows when you hover a control.">Macros<em className="macro-empty">Pin a control to play it here.</em><span>0 of {MACRO_PINS_MAX}</span></h3></section>;
   const canUndo = before?.id === layer.id;
   const slot = (s: MacroSlot, shift: boolean) => {
     const filled = snapshotFilled(layer, s);

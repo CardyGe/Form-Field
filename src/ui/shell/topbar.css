@@ -46,6 +46,11 @@
   .tb-master input[type="range"] { width: 96px; flex-shrink: 0; }
   .tb-master output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--ff-text); }
   .tb-master.low output { color: var(--ff-warn); font-weight: 600; }
+  /* Blackout is never squeezed or clipped: the lead group (tabs, document name) gives way first. */
+  .tb-blackout { flex-shrink: 0; min-width: max-content; white-space: nowrap; }
+  .tb-out-group { min-width: max-content; }
+  .tb-lead { min-width: 0; }
+  .tb-doc { overflow: hidden; }
   .tb-blackout:active { background: color-mix(in oklab, var(--ff-live) 32%, var(--ff-bg)); }
   .tb-blackout[aria-pressed="true"]:active { background: color-mix(in oklab, var(--ff-live) 80%, var(--ff-bg)); }
 
@@ -55,7 +60,8 @@
   }
   @media (max-width: 1180px) {
     .tb-word, .tb-out-text small { display: none; }
-    .tb-master > span { display: none; }
+    .tb-master > span, .tb-meter { display: none; }
+    .tb-doc b, .tb-doc input { max-width: 110px; }
     .tb-out-text { min-width: 0; }
   }
   @media (max-width: 1040px) {
@@ -63,5 +69,7 @@
     .tb-screen { display: none; }
     .tb-chip { padding: 0 8px; }
     .tb-bpm { min-width: 64px; }
+    .tb-doc b, .tb-doc input { max-width: 72px; }
+    .tb-master input[type="range"] { width: 72px; }
   }
 }
