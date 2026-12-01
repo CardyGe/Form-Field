@@ -24,7 +24,7 @@ export function MasterFader() {
   };
   return <div className={`tb-master ${percent < 100 ? 'low' : ''}`} data-help="Master dims the whole projector, after every guard. Double-click for 100 · arrows 1, Shift 10. Blackout is separate">
     <span>Master</span>
-    <input type="range" style={{ '--fill': `${percent}%` } as CSSProperties} min={0} max={100} step={1} value={percent} aria-label="Master" aria-valuetext={`${percent} percent`}
+    <input type="range" style={{ '--fill': `${percent}%` } as CSSProperties} min={0} max={100} step={1} value={percent} aria-label="Projector master" aria-valuetext={`${percent} percent`}
       onChange={e => set(e.currentTarget.valueAsNumber)} onDoubleClick={() => set(100)} onKeyDown={key} onPointerUp={e => e.currentTarget.blur()} />
     <output>{percent}%</output>
   </div>;

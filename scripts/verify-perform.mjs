@@ -712,7 +712,6 @@ try {
   await check('a Morphogen clip arms without stalling the wall, lands, grows and keeps moving', async () => {
     await place(3, 0, 'preset:orchid-lens');
     await place(3, 1, 'preset:salt-mandala');
-    await studio.getByRole('button', { name: 'Close looks' }).click();
     await studio.getByRole('button', { name: 'Start show' }).click();
     // A new show starts with every fader down, so they go up before Send All. Zone 2 plays a familiar look beside it.
     await setRange('Master', 1);
