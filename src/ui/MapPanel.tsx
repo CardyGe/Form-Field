@@ -888,6 +888,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           <button className="text-button map-photo-button" disabled={!map.loaded} title="A photograph of the room or object you are mapping, to trace over. Only on this screen: it never reaches the projector. You can also drop a picture on the stage." onClick={() => photoInput.current?.click()}>{map.show.photo ? 'Room photo ✓' : 'Room photo…'}</button>
           <label className="map-check" title="Points join other shapes' points and sides, and the stage's edges and centre. Corners on the same spot move together. Hold Ctrl to switch it off for a moment.">
             <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap</label>
+          <label className="map-check" title="Draw the selected shape's corners on the projector, to line up against the real surface. Off during a show.">
+            <input type="checkbox" aria-label="Marks on wall" checked={map.marksOnWall} disabled={!map.outputOpen} onChange={e => map.setMarksOnWall(e.target.checked)} />Marks on wall</label>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png" hidden aria-label="Photo file" onChange={e => { void choosePhoto(e.target.files?.[0]); e.target.value = ''; }} />
           {map.show.photo && <>
             <label className="map-check"><input type="checkbox" aria-label="Show photo" checked={map.photoShown} onChange={e => map.setPhotoShown(e.target.checked)} />Shown</label>

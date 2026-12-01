@@ -83,6 +83,8 @@ interface Session {
   /** Not saved: every launch starts with the guard on. */
   flashGuard: boolean;
   testGrid: boolean;
+  /** Not saved: every launch starts with the shape marks off the wall. */
+  marksOnWall: boolean;
   freeze: boolean;
   /**
    * A composition being edited in Studio: the wall stays open and follows the edits. A draft (begun during a show)
@@ -142,7 +144,7 @@ function mapSession(): Session {
   const bridge = window.studio?.map;
   const created: Session = {
     state: initialMapState(createShow()), loaded: false, saveFailed: false, onSaveResult: null,
-    outputOpen: false, sentSources: new Map(), blackout: false, flashGuard: true, testGrid: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
+    outputOpen: false, sentSources: new Map(), blackout: false, flashGuard: true, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
     solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, loadNotice: null,
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;
@@ -567,6 +569,8 @@ export function useMap(onError: (message: string) => void) {
   useEffect(() => { blackoutShown.add(setBlackoutState); setBlackoutState(kept.blackout); return () => { blackoutShown.delete(setBlackoutState); }; }, []);
   const [flashGuard, setFlashGuardState] = useState(kept.flashGuard);
   const [testGrid, setTestGridState] = useState(kept.testGrid);
+  const [marksOnWall, setMarksOnWallState] = useState(kept.marksOnWall);
+  const marksMessage = useRef<MapMessage>({ type: 'marks', ids: [], ring: -1, index: null });
   const [freeze, setFreezeState] = useState(kept.freeze);
   /** How the wall is keeping up, as it reports once a second while the output is open. */
   const [wallState, setWallState] = useState<import('../map/compositor').CompositorStats | null>(null);
@@ -710,6 +714,7 @@ export function useMap(onError: (message: string) => void) {
     sendNow({ type: 'blackout', on: latest.current.blackout });
     sendNow({ type: 'flashGuard', on: latest.current.flashGuard });
     sendNow({ type: 'testGrid', on: latest.current.testGrid });
+    sendNow(marksMessage.current);
     sendNow({ type: 'freeze', on: latest.current.freeze });
     // Solo before the show, so the wall never paints one frame of the shapes solo hides.
     sendNow({ type: 'solo', ids: soloIds(latest.current.shown, kept.solo) });
@@ -786,6 +791,7 @@ export function useMap(onError: (message: string) => void) {
   const setBlackout = (on: boolean) => { kept.blackout = on; setMapStatus({ blackout: on }); setBlackoutState(on); if (outputOpen) bridge?.send({ type: 'blackout', on }); };
   const setFlashGuard = (on: boolean) => { kept.flashGuard = on; setFlashGuardState(on); if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const setTestGrid = (on: boolean) => { kept.testGrid = on; setTestGridState(on); if (outputOpen) bridge?.send({ type: 'testGrid', on }); };
+  const setMarksOnWall = (on: boolean) => { kept.marksOnWall = on; setMarksOnWallState(on); };
   /** Freeze holds the wall's picture: the instruments stop where they are. */
   const setFreeze = (on: boolean) => { kept.freeze = on; setFreezeState(on); if (outputOpen) bridge?.send({ type: 'freeze', on }); };
 
@@ -925,6 +931,15 @@ export function useMap(onError: (message: string) => void) {
     if (dragging) sendNextFrame(message); else sendNow(message);
   }, [crossX, crossY, selectedId, outputOpen]);
 
+  // The selected shape's corners on the wall, when asked for. Not during a show, nor while Studio has the wall (as the crosshair).
+  const marksOn = marksOnWall && !performing && !kept.studioEdit;
+  marksMessage.current = marksOn ? { type: 'marks', ids: selectedIds, ring: selectedRing, index: selectedIndex } : { type: 'marks', ids: [], ring: -1, index: null };
+  useEffect(() => {
+    if (!outputOpen || !bridge) return;
+    sendNow(marksMessage.current);
+    return () => { bridge.send({ type: 'marks', ids: [], ring: -1, index: null }); }; // leaving Map clears the wall
+  }, [marksOn, outputOpen, selectedIds.join(), selectedRing, selectedIndex]);
+
   // Open replaces the held show and its undo history through the normal load path. A cancel does nothing and says nothing.
   const openShow = async () => {
     if (!bridge || !canEdit(loadedRef.current)) return;
@@ -982,5 +997,5 @@ export function useMap(onError: (message: string) => void) {
   return { performing, currentRefusal: () => stateRef.current.refusal, currentShow: () => stateRef.current.show, live, updateLive: liveSettings.update, clearLive, captureLiveRoom, retryLive, retryVideos, onLiveAction, switchScene, stepScene, pendingFade, engine: engine, startEngine: (): ReactivityEngine => { const e = engine ?? reactivity(); if (!engine) setEngine(e); return e; }, signals: meter, onSignals, reactivityPanel: panelOpen, setReactivityPanel: setPanelOpen,
     show, shown, preview, setPreview, wallPicture, openShow, saveShowAs, saveError, notice, loaded, selectedId, selectedIds, selectedIndex, selectedRing, setSelection, selectMany, toggleSelected, identify, setSelectedId: (id: string | null) => setSelection(id), tool, setTool,
     solo, setSolo, soloed, snap, setSnap, photoShown, setPhotoShown, setLastRefusal, dispatch, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0,
-    lastRefusal, installationWaiting, sendWarning: sendWarning ?? sourceWarning, blackout, setBlackout, flashGuard, setFlashGuard, testGrid, setTestGrid, freeze, setFreeze, wallState, displays, display, setDisplay, outputOpen, openOutput, closeOutput, desktop: !!bridge };
+    lastRefusal, installationWaiting, sendWarning: sendWarning ?? sourceWarning, blackout, setBlackout, flashGuard, setFlashGuard, testGrid, setTestGrid, marksOnWall, setMarksOnWall, freeze, setFreeze, wallState, displays, display, setDisplay, outputOpen, openOutput, closeOutput, desktop: !!bridge };
 }
