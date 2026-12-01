@@ -17,7 +17,7 @@ import { useCommands, useContextKeys } from '../commands/CommandProvider';
 import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-commands';
 import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map/outline';
 import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
-import { boxHandles, marqueeSelect, pick, selectionBox, transformFor, type Box, type BoxHandle } from '../map/gestures';
+import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, marqueeSelect, pick, selectionBox, transformFor, type Box, type BoxHandle } from '../map/gestures';
 import { ownCornersPinnable } from '../map/placement';
 import { LIVE_SOURCE_ID, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
 import { MapCompositor } from '../map/compositor';
@@ -56,8 +56,6 @@ const COLOURS = ['#ff3b30', '#34c759', '#0a84ff', '#ffcc00', '#bf5af2', '#ff9f0a
 const MIN_DRAG_PX = 4;       // a drawn box smaller than this (projector pixels) creates nothing
 const REACH_PX = 10;         // how close to a point counts as grabbing it, and snapping reach (pixels on screen)
 const HANDLE_SIZE_PX = 12;   // point handle size (pixels on screen)
-const BOX_OUTSET_PX = 14;    // the scale handles sit this far outside the selection (pixels on screen)
-const TURN_PX = 26;          // the turn handle sits this far above the box (pixels on screen)
 const PHOTO_SIZE = { width: STAGE_SIZE.width, height: STAGE_SIZE.height };
 const TOOLS: { tool: MapTool; label: string; key: string; title: string }[] = [
   { tool: 'select', label: 'Select', key: 'V', title: 'Pick, move, scale and turn shapes; drag points and curve handles' },
@@ -67,14 +65,16 @@ const TOOLS: { tool: MapTool; label: string; key: string; title: string }[] = [
   { tool: 'pen', label: 'Pen', key: 'P', title: 'Click for a corner, click and drag for a curve; Enter or click the first point to close' },
 ];
 
+/** Where a press landed (client pixels) and whether it has moved far enough to be a drag yet. */
+type Press = { down: { x: number; y: number }; armed: boolean };
 type Drag =
   | { kind: 'draw'; tool: 'rectangle' | 'triangle' | 'ellipse'; start: Point; id: string; hole: string | null }
-  | { kind: 'move'; shapeIds: string[]; start: Point; copies: { ids: string[]; sourceIds: string[] } | null }
-  | { kind: 'point'; shapeId: string; ring: number; index: number; start: Point; alt: boolean }
+  | { kind: 'move'; shapeIds: string[]; start: Point; copies: { ids: string[]; sourceIds: string[] } | null } & Press
+  | { kind: 'point'; shapeId: string; ring: number; index: number; start: Point; alt: boolean } & Press
   | { kind: 'handle'; shapeId: string; ring: number; index: number; which: 'in' | 'out' }
-  | { kind: 'box'; handle: BoxHandle; start: Point; box: Box; shapeIds: string[] }
-  | { kind: 'pin'; shapeId: string; index: number; start: Point }
-  | { kind: 'corner'; index: number; start: Point }
+  | { kind: 'box'; handle: BoxHandle; start: Point; box: Box; shapeIds: string[] } & Press
+  | ({ kind: 'pin'; shapeId: string; index: number; start: Point } & Press)
+  | ({ kind: 'corner'; index: number; start: Point } & Press)
   | { kind: 'marquee'; start: Point; now: Point; additive: boolean }
   | { kind: 'pen-handle' };
 /** A Pen outline being drawn: its points so far, and the shape it will cut a hole in, if any. */
@@ -386,7 +386,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
   };
   const reasonText = (reason: string) => REASONS[reason] ?? reason;
-  const reach = () => ({ reachPx: REACH_PX * screenScale(), outsetPx: BOX_OUTSET_PX * screenScale(), turnPx: TURN_PX * screenScale() });
+  const reach = () => ({ reachPx: GRAB_PX * screenScale(), outsetPx: BOX_OUTSET_PX * screenScale(), turnPx: TURN_PX * screenScale() });
   /** Snapping is on unless switched off, or Ctrl is held. */
   const snapping = (e: { ctrlKey: boolean }) => map.snap && !e.ctrlKey;
   const snapped = (at: Point, e: { ctrlKey: boolean }, exclude: string[]): Point => {
@@ -464,7 +464,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     if (cornersMode) {
       const free = pointerFree(e), here = stagePx(free), r = CORNER_PX * 1.5 * screenScale(), area = e.currentTarget;
       const i = stageCornerPoints(map.show).findIndex(q => { const c = stagePx(visibleCorner(q, canvas.current!, area)); return Math.hypot(c.x - here.x, c.y - here.y) <= r; });
-      if (i >= 0) { setCornerIndex(i); drag.current = { kind: 'corner', index: i, start: free }; e.currentTarget.setPointerCapture(e.pointerId); }
+      if (i >= 0) { setCornerIndex(i); drag.current = { kind: 'corner', index: i, start: free, down: { x: e.clientX, y: e.clientY }, armed: false }; e.currentTarget.setPointerCapture(e.pointerId); }
       return;
     }
     if (tool === 'pen') {
@@ -487,14 +487,14 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       drag.current = { kind: 'draw', tool, start: snapped(raw, e, []), id: newId(), hole: holeTarget(raw, e.altKey) };
     } else {
       const picked = pick(pointerFree(e), map.show, selection(), reach());
-      if (picked.kind === 'pin') drag.current = { kind: 'pin', shapeId: picked.shapeId, index: picked.index, start: raw };
+      if (picked.kind === 'pin') drag.current = { kind: 'pin', shapeId: picked.shapeId, index: picked.index, start: raw, down: { x: e.clientX, y: e.clientY }, armed: false };
       else if (picked.kind === 'handle') drag.current = { kind: 'handle', shapeId: picked.shapeId, ring: picked.ring, index: picked.index, which: picked.which };
       else if (picked.kind === 'point') {
         map.setSelection(picked.shapeId, picked.index, picked.ring);
-        drag.current = { kind: 'point', shapeId: picked.shapeId, ring: picked.ring, index: picked.index, start: raw, alt: e.altKey };
+        drag.current = { kind: 'point', shapeId: picked.shapeId, ring: picked.ring, index: picked.index, start: raw, alt: e.altKey, down: { x: e.clientX, y: e.clientY }, armed: false };
       } else if (picked.kind === 'box') {
         const ids = act.selected();
-        drag.current = { kind: 'box', handle: picked.handle, start: stagePx(pointerFree(e)), box: selectionBox(map.show, ids)!, shapeIds: ids };
+        drag.current = { kind: 'box', handle: picked.handle, start: stagePx(pointerFree(e)), box: selectionBox(map.show, ids)!, shapeIds: ids, down: { x: e.clientX, y: e.clientY }, armed: false };
       } else if (picked.kind === 'side' || picked.kind === 'shape') {
         const id = picked.shapeId;
         if (e.shiftKey) { map.toggleSelected(id); return; }
@@ -502,7 +502,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         if (!map.selectedIds.includes(id)) map.setSelection(id);
         else if (map.selectedIndex !== null) map.setSelection(map.selectedId, null, -1);
         // Alt-drag leaves the originals where they are and drags copies.
-        drag.current = { kind: 'move', shapeIds: ids, start: raw, copies: e.altKey ? { ids: ids.map(() => newId()), sourceIds: ids.map(() => newSourceId()) } : null };
+        drag.current = { kind: 'move', shapeIds: ids, start: raw, copies: e.altKey ? { ids: ids.map(() => newId()), sourceIds: ids.map(() => newSourceId()) } : null, down: { x: e.clientX, y: e.clientY }, armed: false };
       } else {
         if (!e.shiftKey) map.setSelection(null);
         drag.current = { kind: 'marquee', start: raw, now: raw, additive: e.shiftKey };
@@ -527,6 +527,10 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       const point: CurvePoint = curved ? { x: last.x, y: last.y, in: { x: -out.x, y: -out.y }, out } : { x: last.x, y: last.y };
       setPen({ ...p, points: [...p.points.slice(0, -1), point] });
       return;
+    }
+    if ('armed' in d && !d.armed) {
+      if (!crossedThreshold(d.down, { x: e.clientX, y: e.clientY })) return;
+      d.armed = true;
     }
     const action = editFor(d, d.kind === 'box' || d.kind === 'corner' ? pointerFree(e) : raw, e);
     if (!action) { setPreview(null); setDragNote(null); setRefused(null); return; }
@@ -555,7 +559,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     const startPx = d.kind === 'box' ? d.start : 'start' in d ? stagePx(d.start) : null;
     const nowPx = stagePx(raw);
-    const moved = startPx ? Math.hypot(nowPx.x - startPx.x, nowPx.y - startPx.y) >= MIN_DRAG_PX / 2 : true;
+    const moved = 'armed' in d ? d.armed : startPx ? Math.hypot(nowPx.x - startPx.x, nowPx.y - startPx.y) >= MIN_DRAG_PX / 2 : true;
     // Alt-click on a point switches it between corner and curve.
     if (d.kind === 'point' && !moved && d.alt) {
       const shape = map.show.shapes.find(s => s.id === d.shapeId);
@@ -609,7 +613,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       case 'redo': map.redo(); return true;
       case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); return false;
       case 'close': if (!penRef.current) return false; closePen(); return true;
-      case 'deselect': if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); setHover(null); } else map.setSelection(null); return false;
+      case 'deselect': if (drag.current) { clearDrag(); return false; } if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); setHover(null); } else map.setSelection(null); return false;
       case 'select-all': map.selectMany(map.show.shapes.filter(s => isShapeShown(map.show, s)).map(s => s.id)); return true;
       case 'group': act.group(); return true;
       case 'ungroup': act.ungroup(shape?.groupId ?? null); return true;
