@@ -20,6 +20,7 @@ import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap
 import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, marqueeSelect, pick, samePick, selectionBox, transformFor, type Box, type BoxHandle, type Picked } from '../map/gestures';
 import { hoverCursor } from '../map/hover';
 import { drawHover } from './mapHover';
+import { onHighlight } from './mapHighlight';
 import { ownCornersPinnable } from '../map/placement';
 import { LIVE_SOURCE_ID, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
 import { MapCompositor } from '../map/compositor';
@@ -168,6 +169,9 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // What a press would grab (Select tool only), lit before the press, and the cursor that goes with it.
   const [hovered, setHovered] = useState<Picked | null>(null);
   const [cursor, setCursor] = useState('default');
+  // Shapes the layer list is pointing at, lit on the stage.
+  const [rowHighlight, setRowHighlight] = useState<string[]>([]);
+  useEffect(() => onHighlight(setRowHighlight), []);
   // A look on its way from the library: the stage is lit, and the shape it would land on is outlined in the accent.
   const lookDrag = useLookDrag();
   const [dropAt, setDropAt] = useState<string | null>(null);
@@ -229,7 +233,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     return () => { compositor.current?.dispose(); compositor.current = null; };
   }, []);
   const drawInputs = { cornersMode, cornerIndex, shown, refused, selectedId: map.selectedId, selectedIds: map.selectedIds, selectedIndex: map.selectedIndex, selectedRing: map.selectedRing, outputOpen: map.outputOpen, wallPicture: map.wallPicture,
-    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, hovered, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
+    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, hovered, rowHighlight, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
   const inputs = useRef(drawInputs);
   inputs.current = drawInputs;
   const playedShow = useRef<ShowDocument | null>(null);
@@ -365,6 +369,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     const boxPoint = d.hovered?.kind === 'box' && box ? boxHandles(box, { outsetPx: BOX_OUTSET_PX * k, turnPx: TURN_PX * k })[d.hovered.handle] : null;
     drawHover(ctx, d.hovered, picture, k, handle, boxPoint);
+    for (const shapeId of d.rowHighlight) if (!(d.hovered && 'shapeId' in d.hovered && d.hovered.shapeId === shapeId)) drawHover(ctx, { kind: 'shape', shapeId }, picture, k, handle, null);
     // Stage corners: where the stage's corners go on the projector, numbered, joined by a dashed line.
     if (d.cornersMode) {
       const corners = stageCornerPoints(picture).map(p => visibleCorner(p, c, area)).map(stagePx);
@@ -378,7 +383,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     }
   }, []);
-  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, hovered, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, dropShape, drawStage]);
+  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, hovered, rowHighlight, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, dropShape, drawStage]);
   // Instruments move, so while they play here the stage is drawn every frame.
   const playsHere = !map.outputOpen && ((refused?.show ?? shown).sources.length > 0 || showReacts(shown) || usesLive(shown));
   useEffect(() => {
