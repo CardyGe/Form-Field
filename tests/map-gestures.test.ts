@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, selectionBox, transformFor, marqueeSelect, type Selection } from '../src/map/gestures';
+import { pick, selectionBox, transformFor, marqueeSelect, crossedThreshold, samePick, GRAB_PX, BOX_OUTSET_PX, type Selection } from '../src/map/gestures';
 import { createShow, shapeExtras, STAGE_SIZE, type CurvePoint, type Shape } from '../src/map/show';
 import { transformRing } from '../src/map/outline';
 
@@ -76,4 +76,54 @@ test('a pinned shape without four corners offers its four pin handles, before it
   // Not while it plays Fit.
   const fit = shape('t', tri.points, { placement: { ...tri.placement, kind: 'fit' } });
   assert.notEqual(pick(px(.25 * W + 3, .25 * H), show(fit), sel, reach).kind, 'pin');
+});
+
+test('crossedThreshold: 3 px is a click, 4 px is a drag', () => {
+  const o = { x: 0, y: 0 };
+  assert.equal(crossedThreshold(o, { x: 3, y: 0 }), false);
+  assert.equal(crossedThreshold(o, { x: 3, y: 3 }), true);
+  assert.equal(crossedThreshold(o, { x: 0, y: 4 }), true);
+  assert.equal(crossedThreshold(o, { x: 8, y: 0 }, 10), false);
+  assert.equal(crossedThreshold(o, { x: 10, y: 0 }, 10), true);
+});
+
+test('a corner of an unselected shape is grabbed in one press', () => {
+  const s = show(shape('a', sq(.2, .2, .4, .4)), shape('b', sq(.5, .5, .7, .7)));
+  const want = { kind: 'point', shapeId: 'b', ring: -1, index: 0 };
+  assert.deepEqual(pick(px(.5 * W + 3, .5 * H), s, { ids: ['a'], ring: -1, index: null }, reach), want);
+  assert.deepEqual(pick(px(.5 * W + 3, .5 * H), s, none, reach), want);
+});
+
+test('only the topmost shape offers its corners', () => {
+  const s = show(shape('lower', sq(.2, .2, .5, .5)), shape('upper', sq(.2, .2, .4, .4)));
+  assert.deepEqual(pick(px(.2 * W + 2, .2 * H), s, none, reach), { kind: 'point', shapeId: 'upper', ring: -1, index: 0 });
+  // lower's corner (.5,.5) is outside upper, so it is offered; one under upper's body is not.
+  const t = show(shape('lower', sq(.3, .3, .6, .6)), shape('upper', sq(.2, .2, .5, .5)));
+  assert.deepEqual(pick(px(.3 * W + 2, .3 * H + 2), t, none, reach), { kind: 'shape', shapeId: 'upper' });
+});
+
+test('hidden and locked shapes offer no corners', () => {
+  const s = show(shape('b', sq(.5, .5, .7, .7), { locked: true }), shape('c', sq(.1, .1, .3, .3), { visible: false }));
+  // The locked shape can still be picked as a shape (as today), never by a corner; the hidden one not at all.
+  assert.deepEqual(pick(px(.5 * W + 3, .5 * H), s, none, reach), { kind: 'shape', shapeId: 'b' });
+  assert.deepEqual(pick(px(.1 * W + 3, .1 * H), s, none, reach), { kind: 'empty' });
+});
+
+test("a selected shape's own handles still come first", () => {
+  const s = show(shape('a', sq(.2, .2, .4, .4)), shape('b', sq(.4, .4, .6, .6)));
+  assert.deepEqual(pick(px(.4 * W, .4 * H), s, { ids: ['a'], ring: -1, index: null }, reach), { kind: 'point', shapeId: 'a', ring: -1, index: 2 });
+});
+
+test('zones of a corner and its box handle do not overlap', () => {
+  assert.ok(Math.hypot(BOX_OUTSET_PX, BOX_OUTSET_PX) >= 2 * GRAB_PX);
+});
+
+test('samePick: a side differs by shape and index, not t', () => {
+  const side = (shapeId: string, index: number, t: number) => ({ kind: 'side' as const, shapeId, ring: -1, index, t });
+  assert.equal(samePick(side('a', 1, .2), side('a', 1, .8)), true);
+  assert.equal(samePick(side('a', 1, .2), side('a', 2, .2)), false);
+  assert.equal(samePick(side('a', 1, .2), side('b', 1, .2)), false);
+  assert.equal(samePick(null, null), true);
+  assert.equal(samePick(null, { kind: 'empty' }), false);
+  assert.equal(samePick({ kind: 'box', handle: 'nw' }, { kind: 'box', handle: 'ne' }), false);
 });

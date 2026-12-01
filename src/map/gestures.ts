@@ -22,6 +22,23 @@ export type Picked =
 export interface Reach { reachPx: number; outsetPx: number; turnPx: number }
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
+/** Stage pixels: how close counts as on a point, how far box handles sit outside the box and the turn handle above it. */
+export const GRAB_PX = 14, BOX_OUTSET_PX = 20, TURN_PX = 26;
+/** Screen pixels the pointer must travel before a press becomes a drag. */
+export const DRAG_START_PX = 4;
+
+export function crossedThreshold(from: Point, to: Point, px = DRAG_START_PX): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) >= px;
+}
+
+/** Same thing picked; a side ignores `t`, so hover does not repaint while sliding along one side. */
+export function samePick(a: Picked | null, b: Picked | null): boolean {
+  if (!a || !b) return a === b;
+  if (a.kind === 'side' && b.kind === 'side') return a.shapeId === b.shapeId && a.ring === b.ring && a.index === b.index;
+  const { t: _a, ...x } = a as Picked & { t?: number }, { t: _b, ...y } = b as Picked & { t?: number };
+  return JSON.stringify(Object.entries(x).sort()) === JSON.stringify(Object.entries(y).sort());
+}
+
 const toPx = (p: Point): Point => ({ x: p.x * STAGE_SIZE.width, y: p.y * STAGE_SIZE.height });
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const rings = (shape: Shape) => [shape.points, ...shape.holes];
@@ -84,6 +101,17 @@ export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach
       if (near.distance <= reach.reachPx && (!best || near.distance < best.distance)) best = { ring: r - 1, ...near };
     });
     if (best) { const b = best as { ring: number; index: number; t: number }; return { kind: 'side', shapeId: single.id, ring: b.ring, index: b.index, t: b.t }; }
+  }
+  // One-gesture grab: the topmost shape that is shown, free and unselected offers its corners without being selected first.
+  const grabbable = [...show.shapes].reverse().find(s => !selection.ids.includes(s.id) && isShapeShown(show, s) && !isShapeLocked(show, s)
+    && (hitShape(at, s.points, s.holes) || rings(s).some(ring => ring.some(q => dist(p, toPx(q)) <= reach.reachPx))));
+  if (grabbable) {
+    let best: { ring: number; index: number; d: number } | null = null;
+    rings(grabbable).forEach((ring, r) => ring.forEach((point, index) => {
+      const d = dist(p, toPx(point));
+      if (d <= reach.reachPx && (!best || d < best.d)) best = { ring: r - 1, index, d };
+    }));
+    if (best) { const b = best as { ring: number; index: number }; return { kind: 'point', shapeId: grabbable.id, ring: b.ring, index: b.index }; }
   }
   // The last shape in the list is drawn on top, so it is the one picked.
   const hit = [...show.shapes].reverse().find(s => isShapeShown(show, s) && hitShape(at, s.points, s.holes));
