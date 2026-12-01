@@ -47,7 +47,7 @@ try{
   assert.equal(await page.getByRole('combobox',{name:'Graphic family',exact:true}).inputValue(),'2');
   await openMaterial();
   assert.equal(await page.getByRole('spinbutton',{name:'Contour spacing value',exact:true}).inputValue(),'8');
-  await createChip(page, 'Layer presets');
+  await createChip(page, 'Layers');
   const cards=await page.locator('.preset-card').count();assert.equal(cards,5,'selected graphics family preset filter');
   await page.screenshot({path:path.join(out,'integrated-graphics.png')});
   assert.deepEqual(errors,[]);await fs.writeFile(path.join(out,'report.json'),JSON.stringify({status:'passed',counts,persistence:true,modulation:true,opacity:true,presetFilter:true,errors},null,2));console.log('Graphics UI verified',counts);

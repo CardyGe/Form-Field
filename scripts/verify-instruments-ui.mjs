@@ -55,7 +55,7 @@ try{
   await page.getByTitle('Animate Pattern scale',{exact:true}).click();await page.getByLabel('Motion source',{exact:true}).selectOption('sine');
   await saved(p=>p.layers[1].modulations.scale?.kind==='sine');
   assert.equal(await page.getByLabel('Motion parameter',{exact:true}).locator('option[value="branching"]').count(),0);
-  await createChip(page, 'Layer presets');await page.getByLabel('Preset library filter',{exact:true}).selectOption(info.kind);
+  await createChip(page, 'Layers');await page.getByLabel('Preset library filter',{exact:true}).selectOption(info.kind);
   assert.equal(await page.locator('.preset-card').count(),info.looks.length);
   for(const look of info.looks){
    await page.locator('.preset-card').filter({has:page.locator('strong',{hasText:new RegExp('^'+look.name+'$')})}).click();

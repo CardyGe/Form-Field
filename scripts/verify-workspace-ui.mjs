@@ -60,12 +60,12 @@ try {
   }
  });
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
- await check('Create\'s instruments are the library panel\'s first chip: its search finds them, Escape clears it, and Create alone has the two chips',async()=>{
+ await check('Create\'s instruments are the library panel\'s first chip: its search finds them, Escape clears it, and Create alone has the two chips on its one row',async()=>{
   assert.equal(await page.locator('.workspace-tools').getByRole('button',{name:/library/i}).count(),0,'the viewer tools have no library button of their own');
   assert.equal(await page.locator('aside[popover]').count(),0,'Create has no library popover of its own');
   const rows=await chipRows();
-  assert.deepEqual(rows.labels,['Instruments','Layer presets','All','This show','Presets','Media','Camera']);
-  assert.equal(rows.tops.length,2,'Create\'s seven chips wrap to two rows');assert.equal(rows.gap,'4px','4 px between the chip rows');assert.equal(rows.scroll,false);
+  assert.deepEqual(rows.labels,['Instruments','Layers','All','Show','Presets','Media','Camera']);
+  assert.equal(rows.tops.length,1,'Create\'s seven chips are one row, which scrolls when the panel is narrower');
   await libraryShow('Instruments');
   await search.fill('resonant');
   assert.equal(await library.locator('.instrument-card').count(),1);
@@ -82,12 +82,12 @@ try {
   // The other workspaces keep one row of five chips, and Create's chip is its own.
   await bodyFocus();await page.keyboard.press('ControlOrMeta+3');await page.getByRole('region',{name:'Map',exact:true}).waitFor();
   const map=await chipRows();
-  assert.deepEqual(map.labels,['All','This show','Presets','Media','Camera']);assert.equal(map.tops.length,1);
+  assert.deepEqual(map.labels,['All','Show','Presets','Media','Camera']);assert.equal(map.tops.length,1);
   assert.equal(await library.locator('.lib-chips button[aria-pressed="true"]').count(),1);
   await page.keyboard.press('ControlOrMeta+1');await page.getByLabel('Project name',{exact:true}).waitFor();
   assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');
   // The layer rail's + shows the panel on Instruments, from its strip or another chip.
-  await library.getByRole('button',{name:'Layer presets',exact:true}).click();
+  await library.getByRole('button',{name:'Layers',exact:true}).click();
   await page.getByRole('button',{name:'Hide library',exact:true}).click();await library.locator('.lib-strip').waitFor();
   await page.getByRole('button',{name:'Add instrument',exact:true}).click();
   await page.locator('aside.lib[data-shown="true"]').waitFor();
@@ -353,7 +353,7 @@ try {
   await fs.writeFile(fixture,JSON.stringify(original));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===original.id);
  });
  await check('preset browsing preserves the family filter and applies normal saved looks',async()=>{
-  await libraryShow('Layer presets');await search.fill('');
+  await libraryShow('Layers');await search.fill('');
   const filter=page.getByLabel('Preset library filter',{exact:true});
   assert.equal(Math.round((await filter.boundingBox()).height),28,'the preset filter is a 28 px select');
   await filter.selectOption('finish');

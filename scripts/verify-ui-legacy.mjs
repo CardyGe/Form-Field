@@ -411,7 +411,7 @@ try {
     await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await saved(project => project.name === complete.name && project.layers[1].params.quality === 1);
     await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
-    await createChip(page, 'Layer presets');
+    await createChip(page, 'Layers');
     const family = style => fractalLooks.filter(p => p.params.style === style).map(p => p.name);
     const style = complete.layers[1].params.style;
     assert.deepEqual(await page.locator('.preset-card strong').allTextContents(), family(style), 'Current selection shows the relevant family looks.');
@@ -683,7 +683,7 @@ try {
     await savedProjectFile(project => JSON.stringify(project) === JSON.stringify(original));
     const originalBytes = await fs.readFile(projectFile);
     try {
-      await createChip(page, 'Layer presets');
+      await createChip(page, 'Layers');
       const kinds = ['graphic', 'super8', 'oil', 'surface', 'sculpture', 'fractal'];
       const counts = [['projection', PROJECTION_LOOK_IDS.length], ['all', PRESETS.length], ...kinds.map(k => [k, presetsOf(k).length]),
         ...[0, 1, 2, 3].map(n => [`surface-${n}`, presetsOf('surface', 'style', n).length]), ...[0, 1, 2, 3].map(n => [`sculpture-${n}`, presetsOf('sculpture', 'form', n).length])];
@@ -735,7 +735,7 @@ try {
       await page.getByLabel('Lens lift value', { exact: true }).fill('1');
       await page.getByLabel('Lens lift value', { exact: true }).press('Tab');
       for (const role of ['Paint', 'Secondary paint', 'Ink', 'Substrate', 'Shadow tint', 'Rim tint']) assert.equal(await page.getByLabel(role, { exact: true }).count(), 1);
-      await createChip(page, 'Layer presets');
+      await createChip(page, 'Layers');
       await page.getByLabel('Preset library filter', { exact: true }).selectOption('selected');
       assert.equal(await page.locator('.preset-card').count(), presetsOf('oil').length);
       const oilNames = presetsOf('oil').slice(0, 7).map(p => p.name);
@@ -859,7 +859,7 @@ try {
       assert.notEqual(await canvasDigest(), before, 'The selected mode must change the real preview.');
       assert.equal(await page.getByLabel('Paint texture value', { exact: true }).inputValue(), '0.91');
       for (const role of ['Paint 1', 'Paint 2', 'Paint 3', 'Paint 4', 'Ink', 'Paper']) assert.equal(await page.getByLabel(role, { exact: true }).count(), 1);
-      await createChip(page, 'Layer presets');
+      await createChip(page, 'Layers');
       await page.getByLabel('Preset library filter', { exact: true }).selectOption('selected');
       assert.equal(await page.locator('.preset-card').count(), presetsOf('super8').length);
       for (const name of modes) {

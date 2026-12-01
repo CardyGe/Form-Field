@@ -33,12 +33,13 @@
   .lib-hide:hover { background: var(--ff-hover); color: var(--ff-text); }
 
   /* The chips are plain words; the chosen one is underlined in the accent. */
-  .lib-chips { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 4px; margin: 0 12px 8px; border-bottom: 1px solid var(--ff-line); }
-  .lib-chips button { height: 28px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .lib-chips { display: flex; justify-content: space-between; gap: 0 6px; margin: 0 12px 8px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--ff-line); }
+  .lib-chips::-webkit-scrollbar { display: none; }
+  .lib-chips[data-more="true"] { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .lib-chips button { height: 28px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; white-space: nowrap; flex: none; }
   .lib-chips button:hover { color: var(--ff-text); }
   .lib-chips button[aria-pressed="true"] { border-bottom-color: var(--ff-accent); color: var(--ff-accent); }
-  /* Create's two chips come first: its seven take two rows, 4 px apart, from the left. The other workspaces keep one row. */
-  .lib-chips-create { justify-content: flex-start; gap: 4px 12px; }
+  /* One row everywhere; Create puts Instruments and Layers first. Narrowed past what fits, the row scrolls. */
 
   /* ---- Create's Instruments and Layer presets: the drawer's own cards, fitted to the panel ---- */
   .lib-grid.lib-create { display: flex; flex-direction: column; gap: 8px; }

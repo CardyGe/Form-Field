@@ -187,7 +187,7 @@ try {
     familyImages.add(await digest());
   }
   assert.equal(familyImages.size, 3, 'The packaged Fractal families must render three distinct GPU images.');
-  await createChip(page, 'Layer presets');
+  await createChip(page, 'Layers');
   await page.locator('.preset-card').filter({ has: page.locator('strong', { hasText: /^Chromatic Lattice$/ }) }).click();
   await createChip(page, 'Instruments');
   await page.getByLabel('Fractal variant', { exact: true }).selectOption('2');

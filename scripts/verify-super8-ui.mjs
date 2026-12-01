@@ -67,7 +67,7 @@ try {
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   assert.equal(await page.getByLabel('Super 8 projector view',{exact:true}).inputValue(),'2');
   assert.equal(await page.getByLabel('Reel turns per loop value',{exact:true}).inputValue(),'4');
-  await createChip(page, 'Layer presets');
+  await createChip(page, 'Layers');
   await page.getByLabel('Preset library filter',{exact:true}).selectOption('all');
   assert.equal(await page.locator('.preset-card').count(),127);
   await page.screenshot({path:path.join(out,'packaged-projector.png'),fullPage:true});

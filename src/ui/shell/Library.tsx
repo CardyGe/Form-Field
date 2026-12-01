@@ -21,10 +21,10 @@ export type CreateChip = 'instruments' | 'layer-presets';
 /** A chip of the panel: one of the looks', or in Create one of its own two. */
 export type PanelChip = LibraryChip | CreateChip;
 const CHIPS: { id: LibraryChip; label: string }[] = [
-  { id: 'all', label: 'All' }, { id: 'show', label: 'This show' }, { id: 'presets', label: 'Presets' },
+  { id: 'all', label: 'All' }, { id: 'show', label: 'Show' }, { id: 'presets', label: 'Presets' },
   { id: 'media', label: 'Media' }, { id: 'camera', label: 'Camera' },
 ];
-const CREATE_CHIPS: { id: CreateChip; label: string }[] = [{ id: 'instruments', label: 'Instruments' }, { id: 'layer-presets', label: 'Layer presets' }];
+const CREATE_CHIPS: { id: CreateChip; label: string }[] = [{ id: 'instruments', label: 'Instruments' }, { id: 'layer-presets', label: 'Layers' }];
 const isCreateChip = (chip: PanelChip): chip is CreateChip => chip === 'instruments' || chip === 'layer-presets';
 /** How long the pointer rests on a tile before its preview plays. */
 const REST_MS = 250;
@@ -231,6 +231,10 @@ export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, on
   const [ownQuery, setOwnQuery] = useState('');
   // Create's chips are Create's alone: elsewhere one of them reads as All.
   const chip = create || !isCreateChip(chosen) ? chosen : 'all';
+  // The chip row scrolls when the panel is narrower than it; a fade on the right edge says there is more.
+  const chipRow = useRef<HTMLDivElement>(null);
+  const markMore = () => { const r = chipRow.current; if (r) r.dataset.more = String(r.scrollLeft + r.clientWidth < r.scrollWidth - 1); };
+  useEffect(markMore);
   const lookChip = isCreateChip(chip) ? null : chip;
   // In Create the one search is Create's, so the typed text stays as the chip changes and through focus mode.
   const query = create ? create.search : ownQuery, setQuery = create ? create.onSearch : setOwnQuery;
@@ -318,8 +322,8 @@ export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, on
           onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} /></label>
         <button type="button" className="lib-hide" aria-label="Hide library" title="Hide library · L" onClick={onToggle}><Icon name="close" size={14} /></button>
       </div>
-      <div className={create ? 'lib-chips lib-chips-create' : 'lib-chips'} role="group" aria-label="Kinds">
-        {[...(create ? CREATE_CHIPS : []), ...CHIPS].map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} onClick={() => onChip(c.id)}>{c.label}</button>)}
+      <div className="lib-chips" ref={chipRow} onScroll={markMore} role="group" aria-label="Kinds">
+        {[...(create ? CREATE_CHIPS : []), ...CHIPS].map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} ref={el => { if (chip === c.id) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
       {create && isCreateChip(chip) ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
         {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick(mode, 'video'); }}>Video</button>}

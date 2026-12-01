@@ -174,8 +174,8 @@ try {
   });
 
   await check('library: This show on an empty show says how to add a look, and a search with no result says Nothing matches.', async () => {
-    await panel().getByRole('button', { name: 'This show', exact: true }).click();
-    assert.equal(await panel().getByRole('button', { name: 'This show', exact: true }).getAttribute('aria-pressed'), 'true');
+    await panel().getByRole('button', { name: 'Show', exact: true }).click();
+    assert.equal(await panel().getByRole('button', { name: 'Show', exact: true }).getAttribute('aria-pressed'), 'true');
     await panel().getByText('No looks yet. Drag a preset onto a shape or a cell.', { exact: true }).waitFor({ timeout: 3000 });
     assert.equal(await panel().locator('.lib-item').count(), 0);
     await panel().getByRole('button', { name: 'All', exact: true }).click();
@@ -766,7 +766,7 @@ try {
     assert.equal(await win.evaluate(() => window.__studioTest.showLooks()), 1, 'the saved show\'s look cannot be read from Create');
     assert.equal(await win.getByRole('region', { name: 'Map', exact: true }).count(), 0, 'Map was opened');
     const lib = win.locator('aside.lib');
-    await lib.getByRole('button', { name: 'This show', exact: true }).click();
+    await lib.getByRole('button', { name: 'Show', exact: true }).click();
     await win.waitForFunction(() => document.querySelectorAll('aside.lib .lib-item').length === 1, null, { timeout: 5000 }).catch(() => {});
     assert.equal(await lib.locator('.lib-item').count(), 1, 'This show does not list the show\'s one look');
     assert.equal(await lib.locator('.lib-item').getAttribute('data-look'), `look:${look.id}`);
@@ -850,7 +850,7 @@ try {
     });
 
     await run('library drag: the show\'s own look dropped on a second cell plays by reference: one source, two clips, 2 uses', async () => {
-      await lib.getByRole('button', { name: 'This show', exact: true }).click();
+      await lib.getByRole('button', { name: 'Show', exact: true }).click();
       await tile(`look:${lookId}`).dragTo(cell(0, 1));
       await until(async () => (await show()).performance.clips.length === 2, 'the second cell to take the look');
       const s = await show();
@@ -960,7 +960,7 @@ try {
       const s = await show();
       lookId = s.sources[0].id;
       assert.equal(s.sources[0].project.name, 'Glass study');
-      await lib.getByRole('button', { name: 'This show', exact: true }).click();
+      await lib.getByRole('button', { name: 'Show', exact: true }).click();
       assert.equal((await tile(`look:${lookId}`).locator('.lib-name').textContent()).trim(), 'Glass study');
       await lookBar.waitFor();
       assert.equal((await lookBar.locator('.look-edit-name').textContent()).trim(), 'Glass study · Not used');
@@ -1053,7 +1053,7 @@ try {
       await win.getByRole('button', { name: 'Choose the place for zone 1' }).click();
       await win.getByRole('menuitem', { name: 'Shape 1', exact: true }).click();
       await win.getByRole('button', { name: 'Add scene' }).click();
-      await lib.getByRole('button', { name: 'This show', exact: true }).click();
+      await lib.getByRole('button', { name: 'Show', exact: true }).click();
       await tile(`look:${lookId}`).dragTo(win.locator('[data-cell="0-0"]'));
       await until(async () => (await show()).performance.clips.length === 1, 'the cell to take the look');
       const openWall = win.getByRole('button', { name: 'Open output', exact: true });
@@ -1130,7 +1130,7 @@ try {
     await tile('preset:salt-mandala').dragTo(cell(0, 0));
     await until(async () => (await show()).performance.clips.length === 1, 'the cell to take the preset');
     const lookId = (await show()).sources[0].id, name = (await show()).sources[0].project.name;
-    await lib.getByRole('button', { name: 'This show', exact: true }).click();
+    await lib.getByRole('button', { name: 'Show', exact: true }).click();
     await tile(`look:${lookId}`).dragTo(cell(0, 1));
     await until(async () => await noteOf(`look:${lookId}`) === '2 uses', 'the tile to read 2 uses');
     let copyId;
@@ -1153,7 +1153,7 @@ try {
       await tile('preset:salt-mandala').click({ button: 'right' });
       await sleep(200);
       assert.equal(await tileMenu().count(), 0, 'a preset tile opened the menu');
-      await lib.getByRole('button', { name: 'This show', exact: true }).click();
+      await lib.getByRole('button', { name: 'Show', exact: true }).click();
     });
 
     await run('tile menu: Delete on a used look leaves it and says which uses to clear', async () => {

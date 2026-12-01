@@ -70,7 +70,7 @@ try {
  assert.deepEqual(await page.evaluate(()=>window.studio.loadAutosave()),fullyLocked);
  await variation();await page.getByTitle('Unlock structure',{exact:true}).click();
  await variation();await page.getByTitle('Unlock material',{exact:true}).click();
- await createChip(page, 'Layer presets');
+ await createChip(page, 'Layers');
  await page.getByLabel('Preset library filter',{exact:true}).selectOption('projection');// the fixed-thumbnail looks (the old 'signature' set was cut in 0.12)
  const signature=m.PRESETS.filter(p=>m.PROJECTION_LOOK_IDS.includes(p.id));
  assert.equal(await page.locator('.preset-card').count(),signature.length);
