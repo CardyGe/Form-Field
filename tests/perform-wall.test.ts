@@ -225,3 +225,13 @@ test('the wall state carries Perform and refuses a bad message', () => {
   assert.equal(applyMapMessage(wall, { type: 'performArm', sourceIds: [3] }), wall);
   assert.equal(applyMapMessage(wall, { type: 'performEnd' }).perform.active, false);
 });
+
+test('marks are set by the message, refused while a show runs, and cleared when one starts', () => {
+  const marks = { type: 'marks', ids: ['a'], ring: -1, index: 0 };
+  const marked = applyMapMessage(initialWall(), marks);
+  assert.deepEqual(marked.options.marks, { ids: ['a'], ring: -1, index: 0 });
+  assert.equal(applyMapMessage(marked, { type: 'marks', ids: [], ring: -1, index: null }).options.marks, null);
+  const running = applyMapMessage(marked, { type: 'performStart', zones: black() });
+  assert.equal(running.options.marks, null);
+  assert.equal(applyMapMessage(running, marks), running);
+});

@@ -26,6 +26,8 @@ export type MapMessage =
   | { type: 'freeze'; on: boolean }
   | { type: 'identify'; shapeId: string | null }
   | { type: 'crosshair'; point: Point | null; shapeId: string | null }
+  /** Big corner squares and an outline on the wall for these shapes while editing; no ids means none. ring -1 is the outline, index the chosen point. */
+  | { type: 'marks'; ids: string[]; ring: number; index: number | null }
   /** Only these shapes reach the wall; none means no solo. Not saved. */
   | { type: 'solo'; ids: string[] }
   /** What sound, the beat, tempo and MIDI are doing, once a frame while something reacts. */
@@ -168,6 +170,7 @@ export function acceptMapMessage(value: unknown): value is MapMessage {
     case 'freeze': return typeof value.on === 'boolean';
     case 'identify': return idOrNull(value.shapeId);
     case 'crosshair': return idOrNull(value.shapeId) && (value.point === null || (plain(value.point) && finite(value.point.x) && finite(value.point.y)));
+    case 'marks': return listOf(value.ids, MAX_SHAPES, id => typeof id === 'string') && Number.isInteger(value.ring) && (value.index === null || (Number.isInteger(value.index) && (value.index as number) >= 0));
     case 'solo': return Array.isArray(value.ids) && value.ids.every(id => typeof id === 'string');
     case 'signals': return within(value, SIGNALS_LIMIT) && acceptSignals(value.signals);
     case 'fade': return finite(value.ms) && (value.ms as number) >= 0 && (value.ms as number) <= 30000;

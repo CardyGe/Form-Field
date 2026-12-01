@@ -129,3 +129,26 @@ test('solo shows only the soloed shapes; a hidden group hides its members', () =
   assert.deepEqual(stageCommands(grouped, opts()).filter(c => c.kind === 'fill').map(c => c.shapeId), ['b']);
   assert.equal(shownOnWall(grouped, grouped.shapes[0], []), false);
 });
+
+test('marks: a stroke and a black-and-white square per point, the chosen point yellow, drawn before the crosshair', () => {
+    const marks = { ids: ['a'], ring: -1, index: 1 };
+    const cmds = stageCommands(show(shape('a')), opts({ marks, crosshair: { x: 0.5, y: 0.5 } }));
+    const strokes = cmds.filter(c => c.kind === 'stroke');
+    assert.partialDeepStrictEqual(strokes[0], { shapeId: 'a', colour: '#ffd400', width: 3 });
+    const rects = cmds.filter(c => c.kind === 'rect');
+    assert.equal(rects.length, 3 * 2 + 1);
+    assert.deepEqual(rects.map(r => r.colour).filter(c => c === '#ffd400'), ['#ffd400']);
+    assert.deepEqual(rects[0].points, [{ x: 0.1 * STAGE_SIZE.width - 12, y: 0.2 * STAGE_SIZE.height - 12 }, { x: 0.1 * STAGE_SIZE.width + 12, y: 0.2 * STAGE_SIZE.height + 12 }]);
+    assert.equal(cmds.at(-1)!.kind, 'line');
+    assert.ok(cmds.lastIndexOf(rects.at(-1)!) < cmds.findIndex(c => c.kind === 'line'));
+    // a ring other than the outline picks no point
+    assert.equal(stageCommands(show(shape('a')), opts({ marks: { ids: ['a'], ring: 0, index: 1 } })).filter(c => c.kind === 'rect').length, 6);
+});
+
+test('marks: none when blackout, hidden shapes skipped, unknown ids ignored', () => {
+    const marks = { ids: ['a', 'b', 'zzz'], ring: -1, index: null };
+    assert.equal(stageCommands(show(shape('a')), opts({ blackout: true, marks })).length, 1);
+    const cmds = stageCommands(show(shape('a'), shape('b', { visible: false })), opts({ marks }));
+    assert.equal(cmds.filter(c => c.kind === 'rect').length, 6);
+    assert.ok(cmds.every(c => c.shapeId !== 'b'));
+});

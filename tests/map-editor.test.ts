@@ -134,6 +134,17 @@ test('acceptMapMessage accepts a crosshair with a null point', () => {
   assert.ok(acceptMapMessage({ type: 'crosshair', point: null, shapeId: null }));
 });
 
+test('acceptMapMessage accepts marks and refuses bad ones', () => {
+  assert.ok(acceptMapMessage({ type: 'marks', ids: ['a'], ring: -1, index: 0 }));
+  assert.ok(acceptMapMessage({ type: 'marks', ids: [], ring: -1, index: null }));
+  assert.equal(acceptMapMessage({ type: 'marks', ids: 'a', ring: -1, index: null }), false);
+  assert.equal(acceptMapMessage({ type: 'marks', ids: [3], ring: -1, index: null }), false);
+  assert.equal(acceptMapMessage({ type: 'marks', ids: ['a'], ring: 0.5, index: null }), false);
+  assert.equal(acceptMapMessage({ type: 'marks', ids: ['a'], ring: -1, index: -1 }), false);
+  assert.equal(acceptMapMessage({ type: 'marks', ids: ['a'], ring: -1, index: 1.5 }), false);
+  assert.equal(acceptMapMessage({ type: 'marks', ids: Array.from({ length: 65 }, (_, i) => `s${i}`), ring: -1, index: null }), false);
+});
+
 test('acceptMapMessage refuses unknown types, bad fields and non-objects', () => {
   assert.equal(acceptMapMessage({ type: 'explode' }), false);
   assert.equal(acceptMapMessage({ type: 'blackout', on: 'yes' }), false);
