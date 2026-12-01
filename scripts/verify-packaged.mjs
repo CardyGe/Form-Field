@@ -41,10 +41,12 @@ try {
   page.setDefaultTimeout(20000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  // The inspector folds its groups shut; keep them open so every numeric field can be typed into.
+  await page.evaluate(() => { const open = () => document.querySelectorAll('.right-panel details').forEach(d => { d.open = true; }); open(); new MutationObserver(open).observe(document.body, { childList: true, subtree: true }); });
   await page.getByText('Export engine ready', { exact: true }).waitFor({ timeout: 45000 });
   const status = await page.evaluate(() => window.studio.getStatus());
   assert.equal(status.version, expectedVersion);
-  await page.getByText(`v${expectedVersion}`, { exact: true }).waitFor();
+  await page.getByText(new RegExp(`^v${expectedVersion.replace(/\./g, "\\.")} · build \\d+\\+?$`)).waitFor();
   assert.equal(status.ffmpeg, true); assert.equal(status.ffprobe, true);
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   const canvas = page.locator('canvas[aria-label="Composition preview"]');
@@ -147,7 +149,7 @@ try {
   await page.getByRole('button', { name: 'Close export', exact: true }).click();
 
   await surfaceLayer.getByTitle('Hide layer', { exact: true }).click();
-  await page.locator('.oil-card').click();
+  await page.getByRole('button', { name: 'Add oil slides', exact: true }).click();
   await page.getByLabel('Oil substrate', { exact: true }).selectOption('0');
   const oilBefore = await digest();
   await page.getByLabel('Refraction value', { exact: true }).fill('0');
