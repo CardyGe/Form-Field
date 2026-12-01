@@ -17,7 +17,9 @@ import { useCommands, useContextKeys } from '../commands/CommandProvider';
 import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-commands';
 import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map/outline';
 import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
-import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, marqueeSelect, pick, selectionBox, transformFor, type Box, type BoxHandle } from '../map/gestures';
+import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, marqueeSelect, pick, samePick, selectionBox, transformFor, type Box, type BoxHandle, type Picked } from '../map/gestures';
+import { hoverCursor } from '../map/hover';
+import { drawHover } from './mapHover';
 import { ownCornersPinnable } from '../map/placement';
 import { LIVE_SOURCE_ID, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
 import { MapCompositor } from '../map/compositor';
@@ -163,6 +165,9 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const penRef = useRef<Pen | null>(null);
   const setPen = (next: Pen | null) => { penRef.current = next; setPenState(next); };
   const [hover, setHover] = useState<Point | null>(null);
+  // What a press would grab (Select tool only), lit before the press, and the cursor that goes with it.
+  const [hovered, setHovered] = useState<Picked | null>(null);
+  const [cursor, setCursor] = useState('default');
   // A look on its way from the library: the stage is lit, and the shape it would land on is outlined in the accent.
   const lookDrag = useLookDrag();
   const [dropAt, setDropAt] = useState<string | null>(null);
@@ -174,6 +179,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const [linkedChanges, setLinkedChanges] = useState(true);
   const [cornersMode, setCornersMode] = useState(false);
   const [cornerIndex, setCornerIndex] = useState(0);
+  useEffect(() => { setHovered(null); setCursor(hoverCursor(null, { tool: map.tool, alt: false, cornersMode })); }, [map.tool, cornersMode]);
   const [snapMark, setSnapMark] = useState<SnapTarget | null>(null);
   const [inspectorNote, setInspectorNote] = useState<string | null>(null);
   const shown = map.shown;
@@ -223,7 +229,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     return () => { compositor.current?.dispose(); compositor.current = null; };
   }, []);
   const drawInputs = { cornersMode, cornerIndex, shown, refused, selectedId: map.selectedId, selectedIds: map.selectedIds, selectedIndex: map.selectedIndex, selectedRing: map.selectedRing, outputOpen: map.outputOpen, wallPicture: map.wallPicture,
-    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
+    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, hovered, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
   const inputs = useRef(drawInputs);
   inputs.current = drawInputs;
   const playedShow = useRef<ShowDocument | null>(null);
@@ -357,6 +363,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       for (const name of ['nw', 'ne', 'se', 'sw'] as const) { ctx.fillStyle = '#ffd400'; ctx.fillRect(h[name].x - handle / 2.5, h[name].y - handle / 2.5, handle / 1.25, handle / 1.25); }
       ctx.beginPath(); ctx.arc(h.turn.x, h.turn.y, handle / 2, 0, Math.PI * 2); ctx.fillStyle = '#ffd400'; ctx.fill();
     }
+    const boxPoint = d.hovered?.kind === 'box' && box ? boxHandles(box, { outsetPx: BOX_OUTSET_PX * k, turnPx: TURN_PX * k })[d.hovered.handle] : null;
+    drawHover(ctx, d.hovered, picture, k, handle, boxPoint);
     // Stage corners: where the stage's corners go on the projector, numbered, joined by a dashed line.
     if (d.cornersMode) {
       const corners = stageCornerPoints(picture).map(p => visibleCorner(p, c, area)).map(stagePx);
@@ -370,7 +378,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     }
   }, []);
-  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, dropShape, drawStage]);
+  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, hovered, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, dropShape, drawStage]);
   // Instruments move, so while they play here the stage is drawn every frame.
   const playsHere = !map.outputOpen && ((refused?.show ?? shown).sources.length > 0 || showReacts(shown) || usesLive(shown));
   useEffect(() => {
@@ -457,6 +465,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || !map.loaded) return;
+    setHovered(null);
     const raw = pointerAt(e);
     map.setLastRefusal(null); setDragNote(null);
     const tool = map.tool;
@@ -515,7 +524,13 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     const raw = pointerAt(e);
     const d = drag.current;
     if (map.tool === 'pen' && penRef.current) setHover(snapping(e) ? snapPoint(raw, map.show, { shapeIds: [] }, REACH_PX * screenScale()).at : raw);
-    if (!d) return;
+    if (!d) {
+      const p = map.tool === 'select' && !cornersMode && map.loaded ? pick(pointerFree(e), map.show, selection(), reach()) : null;
+      if (!samePick(p, hovered)) setHovered(p);
+      const c = hoverCursor(p, { tool: map.tool, alt: e.altKey, cornersMode });
+      if (c !== cursor) setCursor(c);
+      return;
+    }
     if (d.kind === 'marquee') { d.now = raw; setMarquee({ a: d.start, b: raw }); return; }
     if (d.kind === 'pen-handle') {
       // Dragging away from a just-placed Pen point gives it curve handles, mirrored.
@@ -877,8 +892,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           </>}
         </div>
         <MapStageFocus />
-        <main className={`map-stage ${lookDrag ? `drop-ok ${dropShape ? 'drop-over' : ''}` : ''}`} tabIndex={0} aria-label="Stage area" style={{ cursor: map.tool === 'select' && !cornersMode ? 'default' : 'crosshair', touchAction: 'none' }}
-          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => setHover(null)}
+        <main className={`map-stage ${lookDrag ? `drop-ok ${dropShape ? 'drop-over' : ''}` : ''}`} tabIndex={0} aria-label="Stage area" style={{ cursor, touchAction: 'none' }}
+          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => { setHover(null); setHovered(null); }}
           onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
           onDoubleClick={onDoubleClick} onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
           <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>
