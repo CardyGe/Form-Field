@@ -67,7 +67,7 @@ export function TopBar({ mode, exporting, studio, onSwitch }: { mode: Workspace;
             onClick={() => onSwitch(tab.id)}>{tab.label}<kbd aria-hidden="true">{tab.key}</kbd></button>;
         })}
       </nav>
-      {mode === 'studio' ? <div className="tb-doc">{studio}</div> : mode === 'live' ? <div className="tb-doc"><b>Camera</b></div> : <ShowDoc />}
+      {mode === 'studio' ? <div className="tb-doc">{studio}</div> : mode === 'live' ? null : <ShowDoc />}
     </div>
     <span className="tb-gap" />
     <div className="tb-group tb-time"><Clock /><SoundMidi /><SearchButton /></div>

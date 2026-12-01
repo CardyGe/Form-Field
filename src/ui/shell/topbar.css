@@ -9,6 +9,8 @@
   .tb-time::before { margin-right: -4px; }
 
   .tb-brand { gap: 8px; }
+  /* The wordmark gives way before the show name does. */
+  @media (max-width: 1500px) { .tb-brand-name { display: none; } }
   .tb-tabs { gap: 2px; padding: 2px; border-radius: 6px; background: var(--ff-bg); }
   .tb-tabs button { height: 28px; padding: 0 12px; border-radius: 4px; }
   .tb-tabs button:hover:not(:disabled) { background: var(--ff-hover); }

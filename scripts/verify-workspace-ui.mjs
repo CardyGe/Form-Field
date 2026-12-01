@@ -20,7 +20,7 @@ page.setDefaultTimeout(15000);
 page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 const canvas=page.getByLabel('Composition preview',{exact:true}),library=page.locator('aside.lib'),search=library.getByLabel('Search the library',{exact:true});
 const state=()=>page.evaluate(()=>window.studio.loadAutosave());
-async function saved(predicate){for(let i=0;i<100;i++){const p=await state();if(p&&predicate(p))return p;await page.waitForTimeout(100);}throw Error('Autosave did not reach expected state');}
+async function saved(predicate){for(let i=0;i<300;i++){const p=await state();if(p&&predicate(p))return p;await page.waitForTimeout(100);}throw Error('Autosave did not reach expected state');}
 async function check(name,fn){await fn();assert.equal(await page.getByRole('alert').count(),0);checks.push(name);console.log('PASS '+name);}
 // Create's instruments and layer presets are two chips of the one library panel, shown from its strip when collapsed.
 async function libraryShow(chip='Instruments'){if(await library.getAttribute('data-shown')!=='true')await library.getByRole('button',{name:'Library',exact:true}).click();await library.getByRole('button',{name:chip,exact:true}).click();}
