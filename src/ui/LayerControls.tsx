@@ -262,13 +262,13 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
         {isInstrument(selected.kind) && <p className="projection-help" title={`Pattern scale reveals more of the field. Field background controls transparent gaps.${selected.kind==='livingink' ? ' Growth family and Branching prepare a seeded chemical pattern; playback animates its flow and pigment.' : ''}`}>{INSTRUMENTS.find(i=>i.kind===selected.kind)!.description}</p>}
         {isOrbital && <div className="orbital-choices">
           <OrbitalLookControls key={selected.id} onRecall={(look, locks) => edit(layer => recallOrbitalLook(layer, look, locks))} />
-          <div className="orbital-choice-grid">{definitions.filter(d => d.key in ORBIT_CHOICES).map(d => (
+          <div>{definitions.filter(d => d.key in ORBIT_CHOICES).map(d => (
             <ChoiceParameter key={d.key} label={d.label} name={d.label} options={[...ORBIT_CHOICES[d.key as keyof typeof ORBIT_CHOICES]]}
               value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
           ))}</div>
           {selected.params.orbitPlayback === 2 && <p className="motion-help">The cue fades at the end of the composition duration. Return to start to replay it.</p>}
         </div>}
-        {selected.kind === 'morphogen' && <div className="orbital-choice-grid">{definitions.filter(d => d.key in MORPH_CHOICES).map(d => (
+        {selected.kind === 'morphogen' && <div>{definitions.filter(d => d.key in MORPH_CHOICES).map(d => (
           <ChoiceParameter key={d.key} label={d.label} name={d.label} options={[...MORPH_CHOICES[d.key as keyof typeof MORPH_CHOICES]!]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
         ))}</div>}
