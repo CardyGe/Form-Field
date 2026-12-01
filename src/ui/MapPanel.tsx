@@ -844,12 +844,6 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         <button className="icon-button" aria-label="Redo" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}><Icon name="redo" /></button>
       </div></div>
     <div className="map-body">
-      <aside className="live-column map-shapes" aria-label="Shapes">
-        <div className="map-list-head"><h2>Shapes <span className="map-count">{map.show.shapes.length || ''}</span></h2>
-          <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button></div>
-        {map.show.shapes.length === 0 && <p className="muted-text map-empty">No shapes yet. Draw one with a tool above the stage.</p>}
-        <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} onDropLook={dropLookOn} />
-      </aside>
       <div className="map-centre">
         <div className="map-tools" role="toolbar" aria-label="Tools">
           {(() => {
@@ -877,6 +871,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
           onDoubleClick={onDoubleClick} onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
           <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>
+      <aside className="live-column map-shapes" aria-label="Shapes">
+        <div className="map-list-head"><h2>Shapes <span className="map-count">{map.show.shapes.length || ''}</span></h2>
+          <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button></div>
+        {map.show.shapes.length === 0 && <p className="muted-text map-empty">No shapes yet. Draw one with a tool above the stage.</p>}
+        <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} onDropLook={dropLookOn} />
+      </aside>
       </div>
       <aside className="live-column map-inspector" aria-label="Details">
         <MapDetails map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={openLooks} linked={linkedChanges} setLinked={setLinkedChanges} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />

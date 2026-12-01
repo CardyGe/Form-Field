@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MeterStore } from '../../react/meter';
-import { reactivity, type ReactivityEngine } from '../../react/engine';
+import { loadPrefs, reactivity, type ReactivityEngine } from '../../react/engine';
+import { linksNeedSound } from '../../react/links';
+import { currentShow, onShowChange } from '../useMap';
 import { ReactDevices } from '../ReactControls';
 import { useEngineTicks } from './Clock';
 
@@ -28,6 +30,8 @@ export function SoundMidi() {
   // The top bar clips what overflows it, so the menu is placed on the window from the button.
   const [at, setAt] = useState({ top: 0, right: 0 });
   const [engine, setEngine] = useState<ReactivityEngine | null>(null);
+  const wantsSound = useSyncExternalStore(onShowChange, () => linksNeedSound(currentShow().links));
+  const [noInput, setNoInput] = useState(() => loadPrefs().audioDevice === null);
   const box = useRef<HTMLDivElement>(null);
   // Open: the engine runs so the meters move; closed, nothing here keeps it (or the microphone) going.
   useEffect(() => {
@@ -48,7 +52,7 @@ export function SoundMidi() {
 
   // The signals reach the store a few times a second while something else has the engine running; otherwise the meter
   // rests. Only the canvas listens, and it is drawn without React.
-  useEngineTicks(engine => meter.set(engine?.listening ? engine.signals : IDLE), engine => {
+  useEngineTicks(engine => { meter.set(engine?.listening ? engine.signals : IDLE); setNoInput(engine ? engine.prefs.audioDevice === null : loadPrefs().audioDevice === null); }, engine => {
     const seen = () => setMidi(current => { const next = midiShown(engine); return next.name === current.name && next.on === current.on && next.title === current.title ? current : next; });
     seen();
     return engine.onChange(seen);
@@ -78,8 +82,9 @@ export function SoundMidi() {
     return meter.subscribe(draw);
   }, [meter]);
 
+  const waiting = wantsSound && noInput;
   return <div className="tb-sound" ref={box}>
-    <button type="button" className={`tb-sound-btn ${open ? 'on' : ''}`} aria-label="Sound and MIDI" aria-expanded={open} aria-haspopup="dialog" title="Sound input, MIDI and tempo source" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAt({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) }); setOpen(o => !o); }}>
+    <button type="button" className={`tb-sound-btn ${open ? 'on' : ''} ${waiting ? 'waiting' : ''}`} aria-label="Sound and MIDI" aria-expanded={open} aria-haspopup="dialog" title={waiting ? 'A link is waiting for sound: choose an input' : 'Sound input, MIDI and tempo source'} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAt({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) }); setOpen(o => !o); }}>
     <canvas ref={canvas} className="tb-meter" style={{ width: WIDTH, height: HEIGHT }} role="img" aria-label="Sound in" title="Sound in: level, bass, mids, highs" />
     <span className="tb-midi" title={midi.title}><i className={midi.on ? 'on' : ''} /><span className="tb-midi-name">{midi.name}</span><span className="tb-midi-short">{midi.on ? 'MIDI' : 'No MIDI'}</span></span>
     </button>

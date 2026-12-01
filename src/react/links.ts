@@ -12,6 +12,8 @@ export type TriggerAction =
   | { kind: 'vary'; sourceId: string } | { kind: 'blackout' } | { kind: 'freeze' } | { kind: 'tap' };
 /** when 'on': a note going on, or a control rising past halfway. 'beats': every `every` beats of the clock. */
 export interface Trigger { id: string; input: string; when: 'on' | 'beats'; every: number; action: TriggerAction; on: boolean }
+/** Some enabled link listens to sound or the beat: with no sound input chosen it has nothing to hear. */
+export const linksNeedSound = (links: readonly Link[]): boolean => links.some(l => l.on && /^(audio|beat)\./.test(l.input));
 export interface Range { min: number; max: number }
 
 /** Exponential smoothing with separate rise (attack) and fall (release) times. */

@@ -35,6 +35,8 @@
   .tb-sound { display: flex; align-items: center; }
   .tb-sound-btn { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; }
   .tb-sound-btn:hover, .tb-sound-btn.on { background: var(--ff-raised); }
+  .tb-sound-btn.waiting { position: relative; }
+  .tb-sound-btn.waiting::after { content: ''; position: absolute; top: 3px; right: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--ff-warn); }
   .tb-pop { position: fixed; z-index: 60; display: grid; gap: 8px; width: 280px; padding: 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; }
   .tb-pop .react-devices { padding-bottom: 0; border-bottom: 0; }
   .tb-pop .map-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -138,7 +138,7 @@
   .live-starts .text-button.on:hover:not(:disabled) { background: var(--ctl-on-bg); }
 
   /* Perform's buttons keep their performing size; they get the same edge, radius and states. */
-  .pf-key, .pf-btn, .pf-launch button, .pf-flags button, .pf-chips button, .pf-head-btn, .pf-add { border-radius: var(--ctl-r); }
+  .pf-key, .pf-btn, .pf-launch button, .pf-flags button, .pf-opts button, .pf-head-btn, .pf-add { border-radius: var(--ctl-r); }
   .pf-btn:hover:not(:disabled, .on, .attention, .flash), .pf-launch button:hover:not(:disabled) { background: var(--ff-hover); }
   .pf-btn:active:not(:disabled, .on, .attention, .flash), .pf-launch button:active:not(:disabled) { filter: none; background: var(--ff-line2); }
   .pf-flags button:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 12%, var(--ff-bg)); }

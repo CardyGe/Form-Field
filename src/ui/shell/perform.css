@@ -213,6 +213,11 @@
   .pf-shell .pf-add, .pf-shell .pf-master-keys .pf-btn { white-space: nowrap; }
   .pf-shell[data-side] .pf-knobs { gap: 2px; }
   .pf-side .side-status { margin: 0; color: var(--ff-muted); font-size: 11px; line-height: 1.4; }
+  /* The option rows in a clip's menu: Blend, Timing, Audio band, Link to. */
+  .pf-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pf-opts button { min-height: 26px; padding: 0 9px; border: 1px solid var(--ff-line2); border-radius: 4px; background: none; color: var(--ff-text); font-size: 12px; font-weight: 500; }
+  .pf-opts button:hover { background: var(--ff-hover); }
+  .pf-opts button.on { border-color: var(--ff-accent); background: var(--ff-accent); color: var(--ff-accent-ink); }
 }
 
 /* Narrow windows: the idle "Ready" line gives way; a line that needs the operator stays, but short. */

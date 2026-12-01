@@ -199,3 +199,13 @@ test('later: holding an arrow key (many key-downs, one key-up) is one undo step'
   g.end();
   assert.notEqual(g.key('x'), a);
 });
+
+test('a link that listens to sound or the beat needs a sound input; an off or MIDI link does not', async () => {
+  const { linksNeedSound } = await import('../src/react/links');
+  const l = (input: string, on = true): Link => ({ ...link('l', 'a.b', input), on });
+  assert.equal(linksNeedSound([]), false);
+  assert.equal(linksNeedSound([l('audio.bass')]), true);
+  assert.equal(linksNeedSound([l('beat.kick')]), true);
+  assert.equal(linksNeedSound([l('audio.bass', false)]), false);
+  assert.equal(linksNeedSound([l('midi.cc1')]), false);
+});

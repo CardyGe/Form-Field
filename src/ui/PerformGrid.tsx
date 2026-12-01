@@ -87,10 +87,10 @@ function CellMenu({ x, y, clip, zone, set, show, actions, row, running, onClose 
     {!isLive && !isVideoId(clip.sourceId) && <button type="button" role="menuitem" onClick={() => act(() => actions.editClip(row, zone))}>Edit</button>}
     {!isLive && <button type="button" role="menuitem" onClick={() => act(() => actions.duplicate(row, zone))}>{isVideoId(clip.sourceId) ? 'Duplicate' : 'Duplicate and edit'}</button>}
     {unique && <button type="button" role="menuitem" disabled={running} title={running ? 'End the show to make this unique.' : 'Give this clip its own copy of the look'} onClick={() => act(() => actions.makeUnique(row, zone))}>Make unique</button>}
-    <h4>Blend</h4><div className="pf-chips">{BLENDS.filter(b => !b.ceiling || zone === ZONE_COUNT - 1).map(b => chip(b.label, sameBlend(clip.blend, b.blend), () => actions.setBlend(clip.id, b.blend)))}</div>
-    {!isLive && <><h4 title={sharedWith.length ? 'This look is shared, so a change of timing reaches every zone using it.' : undefined}>Timing{sharedWith.length > 0 && ` (also zone ${sharedWith.map(n => n + 1).join(', ')})`}</h4><div className="pf-chips">{chip('Free', !timing, () => actions.setTiming(clip.sourceId, null))}{TEMPO_SYNC_BEATS.map(n => chip(`${n} beat${n === 1 ? '' : 's'}`, timing === n, () => actions.setTiming(clip.sourceId, n)))}</div></>}
-    <h4>Audio band</h4><div className="pf-chips">{BANDS.map(b => chip(b.label, clip.audioBand === b.band, () => actions.setBand(clip.id, b.band)))}</div>
-    {others.length > 0 && <><h4>Link to</h4><div className="pf-chips">{others.slice(0, 12).map(c => <button key={c.id} type="button" role="menuitem" onClick={() => act(() => actions.linkClip(row, zone, c.id))}>{c.name}</button>)}</div></>}
+    <h4>Blend</h4><div className="pf-opts">{BLENDS.filter(b => !b.ceiling || zone === ZONE_COUNT - 1).map(b => chip(b.label, sameBlend(clip.blend, b.blend), () => actions.setBlend(clip.id, b.blend)))}</div>
+    {!isLive && <><h4 title={sharedWith.length ? 'This look is shared, so a change of timing reaches every zone using it.' : undefined}>Timing{sharedWith.length > 0 && ` (also zone ${sharedWith.map(n => n + 1).join(', ')})`}</h4><div className="pf-opts">{chip('Free', !timing, () => actions.setTiming(clip.sourceId, null))}{TEMPO_SYNC_BEATS.map(n => chip(`${n} beat${n === 1 ? '' : 's'}`, timing === n, () => actions.setTiming(clip.sourceId, n)))}</div></>}
+    <h4>Audio band</h4><div className="pf-opts">{BANDS.map(b => chip(b.label, clip.audioBand === b.band, () => actions.setBand(clip.id, b.band)))}</div>
+    {others.length > 0 && <><h4>Link to</h4><div className="pf-opts">{others.slice(0, 12).map(c => <button key={c.id} type="button" role="menuitem" onClick={() => act(() => actions.linkClip(row, zone, c.id))}>{c.name}</button>)}</div></>}
     <button type="button" role="menuitem" className="danger" onClick={() => act(() => actions.clear(row, zone))}>Clear</button>
   </div>;
 }

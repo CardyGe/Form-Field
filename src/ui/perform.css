@@ -104,10 +104,6 @@ button.pf-zone:hover { background: var(--ff-panel); }
 .pf-menu > button { min-height: 34px; padding: 4px 9px; border-radius: 5px; text-align: left; font-size: 14px; font-weight: 600; background: var(--ff-raised); }
 .pf-menu > button:hover { background: var(--ff-hover); }
 .pf-menu > button.danger { color: var(--ff-live); }
-.pf-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.pf-chips button { min-height: 30px; padding: 3px 9px; border: 1px solid var(--ff-line2); border-radius: 5px; font-size: 13px; font-weight: 600; }
-.pf-chips button:hover { background: var(--ff-hover); }
-.pf-chips button.on { color: var(--ff-accent-ink); background: var(--accent); border-color: var(--accent); }
 
 .pf-controller { flex-shrink: 0; display: grid; grid-template-columns: var(--pf-cols); gap: 5px; padding: 8px 8px 8px 0; border-top: 1px solid var(--pf-edge); }
 .pf-strip { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px 5px; border: 1px solid var(--ff-line); border-radius: 4px; background: var(--ff-panel); }

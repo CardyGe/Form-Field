@@ -14,7 +14,7 @@ export interface ReactPrefs { audioDevice: string | null; midi: boolean; tempo: 
 const PREFS_KEY = 'reactivity';
 const DEFAULT_PREFS: ReactPrefs = { audioDevice: null, midi: false, tempo: 'beat', bpm: 120 };
 
-function loadPrefs(): ReactPrefs {
+export function loadPrefs(): ReactPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null') as Partial<ReactPrefs> | null;
     if (!raw || typeof raw !== 'object') return { ...DEFAULT_PREFS };
