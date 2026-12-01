@@ -302,8 +302,8 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
           <button type="button" className={`pf-pill ${audioTone(shownAudio)}`} aria-expanded={soundOpen} title="Choose the sound input" onClick={() => setSoundOpen(o => !o)}><i />AUDIO {audioWord(shownAudio)}</button>
         </div>
         {map.outputOpen
-          ? <button type="button" className="pf-head-btn pf-projector" onClick={map.closeOutput}>Close projector</button>
-          : <button type="button" className="pf-head-btn pf-projector" disabled={!map.desktop || map.display === null} onClick={() => void map.openOutput()}>Open projector</button>}
+          ? <button type="button" className="pf-head-btn pf-projector" onClick={map.closeOutput}>Close output</button>
+          : <button type="button" className="pf-head-btn pf-projector" disabled={!map.desktop || map.display === null} onClick={() => void map.openOutput()}>Open output</button>}
       </div>
     </div>
     <div className="pf-status">

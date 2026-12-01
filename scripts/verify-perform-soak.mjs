@@ -315,7 +315,7 @@ try {
 
   // ---- The wall and the mix ----
   const opened = app.waitForEvent('window', { timeout: 15000 });
-  await studio.getByRole('button', { name: 'Open projector' }).click();
+  await studio.getByRole('button', { name: 'Open output' }).click();
   const wall = await opened;
   await wall.waitForURL(/#map-output/);
   await wall.waitForSelector('canvas');
@@ -323,7 +323,7 @@ try {
   wall.on('console', m => { if (m.type() === 'error') note('wall console', m.text()); });
   wall.on('crash', () => note('wall', 'crashed'));
   wall.on('close', () => { if (!closing) note('wall', 'the wall window closed'); });
-  await studio.getByRole('button', { name: 'Close projector' }).waitFor({ timeout: 10000 });
+  await studio.getByRole('button', { name: 'Close output' }).waitFor({ timeout: 10000 });
   const rowOf = await studio.evaluate(() => { const set = window.__studioTest.performSet(), out = {}; set.scenes.forEach((scene, row) => scene.cells.forEach(id => { const source = set.clips.find(c => c.id === id)?.sourceId; if (source && !source.startsWith('video-')) out[source] = row; })); return out; });
   await wall.evaluate(installProbe, { boxes: BOXES, rowOf });
   await studio.evaluate(installScheduler, { scenes: SCENES, barsPerScene: BARS_PER_SCENE });

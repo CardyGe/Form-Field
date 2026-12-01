@@ -563,10 +563,10 @@ try {
       await page.locator(`[data-cell="${row}-0"][data-filled="true"]`).waitFor({ timeout: 4000 });
     }
     // Looks are prepared on the projector's picture: the wall must be open before the show can arm a scene.
-    const openWall = page.getByRole('button', { name: 'Open projector', exact: true });
-    await waitFor(async () => await openWall.isEnabled(), 'Open projector to be enabled');
+    const openWall = page.getByRole('button', { name: 'Open output', exact: true });
+    await waitFor(async () => await openWall.isEnabled(), 'Open output to be enabled');
     wall = await outputWindow(openWall);
-    await page.getByRole('button', { name: 'Close projector', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Close output', exact: true }).waitFor();
     const start = page.getByRole('button', { name: 'Start show' });
     await waitFor(async () => await start.isEnabled(), 'Start show to be enabled');
     await start.click();
@@ -713,7 +713,7 @@ try {
   });
 
   await check('Perform: Close projector closes the wall window', async () => {
-    await closeAndWait(wall, page.getByRole('button', { name: 'Close projector', exact: true }), page.getByRole('button', { name: 'Open projector', exact: true }));
+    await closeAndWait(wall, page.getByRole('button', { name: 'Close output', exact: true }), page.getByRole('button', { name: 'Open output', exact: true }));
   });
 
   await check('the shape-edit bar appears under the top bar when a Map shape is edited in Studio', async () => {
@@ -1054,8 +1054,8 @@ try {
       await lib.getByRole('button', { name: 'This show', exact: true }).click();
       await tile(`look:${lookId}`).dragTo(win.locator('[data-cell="0-0"]'));
       await until(async () => (await show()).performance.clips.length === 1, 'the cell to take the look');
-      const openWall = win.getByRole('button', { name: 'Open projector', exact: true });
-      await until(async () => await openWall.isEnabled(), 'Open projector to be enabled');
+      const openWall = win.getByRole('button', { name: 'Open output', exact: true });
+      await until(async () => await openWall.isEnabled(), 'Open output to be enabled');
       const opened = createApp.waitForEvent('window', { timeout: 15000 });
       await openWall.click();
       const wall = await opened;
@@ -1085,7 +1085,7 @@ try {
       await win.getByRole('button', { name: 'End show now' }).click();
       await win.getByRole('button', { name: 'Start show' }).waitFor();
       const closed = wall.waitForEvent('close', { timeout: 15000 });
-      await win.getByRole('button', { name: 'Close projector', exact: true }).click();
+      await win.getByRole('button', { name: 'Close output', exact: true }).click();
       await closed;
     });
     assert.deepEqual(createErrors, [], 'page errors while Create edits the show\'s looks');
@@ -1301,8 +1301,8 @@ try {
       await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
       await win.getByRole('button', { name: 'Choose the place for zone 1' }).click();
       await win.getByRole('menuitem', { name: (await show()).shapes[1].name, exact: true }).click();
-      const openWall = win.getByRole('button', { name: 'Open projector', exact: true });
-      await until(async () => await openWall.isEnabled(), 'Open projector to be enabled');
+      const openWall = win.getByRole('button', { name: 'Open output', exact: true });
+      await until(async () => await openWall.isEnabled(), 'Open output to be enabled');
       const opened = menuApp.waitForEvent('window', { timeout: 15000 });
       await openWall.click();
       const wall = await opened;
@@ -1321,7 +1321,7 @@ try {
       await win.getByRole('button', { name: 'End show now' }).click();
       await win.getByRole('button', { name: 'Start show' }).waitFor();
       const closed = wall.waitForEvent('close', { timeout: 15000 });
-      await win.getByRole('button', { name: 'Close projector', exact: true }).click();
+      await win.getByRole('button', { name: 'Close output', exact: true }).click();
       await closed;
     });
     assert.deepEqual(menuErrors, [], 'page errors while using the tile menu');

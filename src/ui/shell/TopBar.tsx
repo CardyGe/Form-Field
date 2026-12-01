@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import type { Workspace } from '../../commands/registry';
 import { mapStatus, onMapStatus } from '../useMap';
+import { useCommandContext, useRegistry } from '../../commands/CommandProvider';
+import { handContext } from '../../commands/search';
 import { Clock } from './Clock';
 import { SoundMidi } from './SoundMidi';
 import { ProjectorStatus } from './ProjectorStatus';
@@ -9,6 +11,13 @@ const TABS: { id: Workspace; label: string; key: string }[] = [
   { id: 'studio', label: 'Create', key: '1' }, { id: 'live', label: 'Camera', key: '2' },
   { id: 'map', label: 'Map', key: '3' }, { id: 'perform', label: 'Perform', key: '4' },
 ];
+
+/** The same command as ⌘K, run by hand, for anyone who does not know the key. */
+function SearchButton() {
+  const registry = useRegistry(), contextOf = useCommandContext();
+  return <button type="button" className="tb-search" title="Search every command · ⌘K"
+    onClick={e => registry.all().find(c => c.id === 'view.search')?.run(handContext(contextOf(e.currentTarget)), true)}>⌘K</button>;
+}
 
 /** Map and Perform work on one show: its file, and whether it is saved. */
 function ShowDoc() {
@@ -61,7 +70,7 @@ export function TopBar({ mode, exporting, studio, onSwitch }: { mode: Workspace;
       {mode === 'studio' ? <div className="tb-doc">{studio}</div> : mode === 'live' ? <div className="tb-doc"><b>Camera</b></div> : <ShowDoc />}
     </div>
     <span className="tb-gap" />
-    <div className="tb-group tb-time"><Clock /><SoundMidi /></div>
+    <div className="tb-group tb-time"><Clock /><SoundMidi /><SearchButton /></div>
     <div className="tb-group tb-out-group"><ProjectorStatus /></div>
   </header>;
 }

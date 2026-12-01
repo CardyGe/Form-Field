@@ -209,12 +209,12 @@ try {
   let wall;
   const openWall = async () => {
     const opened = app.waitForEvent('window', { timeout: 15000 });
-    await studio.getByRole('button', { name: 'Open projector' }).click();
+    await studio.getByRole('button', { name: 'Open output' }).click();
     const w = await opened;
     await w.waitForURL(/#map-output/);
     await w.waitForSelector('canvas');
     w.on('pageerror', e => errors.push(`wall: ${e}`));
-    await studio.getByRole('button', { name: 'Close projector' }).waitFor({ timeout: 10000 });
+    await studio.getByRole('button', { name: 'Close output' }).waitFor({ timeout: 10000 });
     return w;
   };
   wall = await openWall();
@@ -490,8 +490,8 @@ try {
     await until(async () => (await litIn(wall)).slice(0, 3).every(v => v > LIT), 4000, 'the picture to return');
   });
   await check('closing and reopening the wall restores the picture', async () => {
-    await studio.getByRole('button', { name: 'Close projector' }).click();
-    await studio.getByRole('button', { name: 'Open projector' }).waitFor({ timeout: 5000 });
+    await studio.getByRole('button', { name: 'Close output' }).click();
+    await studio.getByRole('button', { name: 'Open output' }).waitFor({ timeout: 5000 });
     wall = await openWall();
     await until(async () => (await litIn(wall)).slice(0, 3).every(v => v > LIT), 15000, 'the picture on the new wall');
     assert.ok((await litIn(wall))[3] < .005, 'the unassigned shape is lit on the new wall');

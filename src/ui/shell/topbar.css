@@ -49,6 +49,8 @@
   /* Blackout is never squeezed or clipped: the lead group (tabs, document name) gives way first. */
   .tb-blackout { flex-shrink: 0; min-width: max-content; white-space: nowrap; }
   .tb-out-group { min-width: max-content; }
+  .tb-search { flex-shrink: 0; height: 28px; padding: 0 8px; font-size: 12px; color: var(--ff-muted); }
+  @media (max-width: 1040px) { .tb-search { display: none; } }
   .tb-lead { min-width: 0; }
   .tb-doc { overflow: hidden; }
   .tb-blackout:active { background: color-mix(in oklab, var(--ff-live) 32%, var(--ff-bg)); }

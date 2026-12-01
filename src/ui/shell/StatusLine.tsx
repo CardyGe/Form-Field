@@ -4,6 +4,7 @@ import { mapStatus, onMapStatus } from '../useMap';
 import { liveOutputStatus, onLiveOutputStatus } from '../useLive';
 import { helpFor, statusStore } from './status-store';
 import { blackoutOn } from './ProjectorStatus';
+import { master } from './master-store';
 
 /**
  * Meridian's flash guard for the status line, from whichever workspace is showing: on or off where what it shows has
@@ -35,6 +36,15 @@ function useProjectorFeed(): void {
   }, []);
 }
 
+/** A Master left below 100% stays in the line, so a dimmed room is never a surprise. */
+function useMasterWarning(): void {
+  useEffect(() => {
+    const feed = () => { const level = master.get(); statusStore.warn('master', level < 1 ? `Master ${Math.round(level * 100)}%` : null); };
+    feed();
+    return master.subscribe(feed);
+  }, []);
+}
+
 /** Help for whatever the pointer is over: one listener for the whole page, cleared when the pointer leaves the window. */
 function useHoverHelp(): void {
   useEffect(() => {
@@ -57,6 +67,7 @@ function useHoverHelp(): void {
 export function StatusLine({ mode, idle, extra }: { mode: Workspace; idle?: ReactNode; extra?: ReactNode }) {
   useHoverHelp();
   useProjectorFeed();
+  useMasterWarning();
   const { help, note, warnings, flashGuard, projector, projectorDetail } = useSyncExternalStore(statusStore.subscribe, statusStore.get);
   return <footer className="status-line" data-workspace={mode}>
     <span className="sl-help">{help ?? idle ?? note}</span>

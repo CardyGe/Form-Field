@@ -34,6 +34,7 @@ The whole app now shares one design and one set of screens. The look is a warm n
 - **Perform side panel.** A selected clip's settings open in a panel beside the grid, so editing never switches tabs. The controller strips show short labels (Spd, Col, Aud, Drf, Brt) and shrink at narrow widths.
 - **New instruments.** **Morphogen** (a growing reaction-diffusion field, a Studio instrument, Perform clip and Map shape, playable from a MIDImix), **Orbital**, and the **Pixel sort** pass (see [Pixel sort](#pixel-sort)). A project holding Morphogen saves, autosaves and exports like any other.
 - **Its own settings folder.** This build keeps `Form & Field One Shell` in Application Support, seeded once from the show build's folder (the show, the project, Camera's settings, granted videos and installation mode). It never writes to the show build's folder, so the two can be installed side by side.
+- **Top bar and status line.** A **⌘K** button opens command search. A Master below 100% stays in the status line. Every screen says **Open output** and **Close output**. Blackout stays on each screen as well as the top bar: Map's and Camera's buttons can arm it before a projector is open, which the top bar's cannot.
 - **Narrow windows.** The window can be 960 × 640. At 1180 and below the top bar hides the level meter and shortens the document name; Blackout and Master always stay visible. Perform is cramped at 960 and is meant to be used wider.
 
 Files saved with pinned macros open in this build. The 0.17 show build does not read the `macros` key; a patch for it is on the branch `patch/0.17-ignore-macros` (not yet packaged). 0.17 stays the show build until it has been rehearsed on the show Mac.
@@ -609,7 +610,7 @@ The default destination is `~/Documents/Form & Field Exports`. Each job has its 
 
 ## Current limits
 
-Not yet done: a packaged One Shell build for rehearsal (so the packaged-app checks, including Super 8, have not been run against it), one single Blackout control instead of one per screen, and a link store so the **~** gesture works outside Map.
+Not yet done: a packaged One Shell build for rehearsal (so the packaged-app checks, including Super 8, have not been run against it), wider Map and Camera stages, and a link store so the **~** gesture works outside Map.
 
 
 The first instruments focus on liquid/contour fields, folded forms, fractal families, graphic patterns and painted film, with curated presets including five Super 8 Paint looks. Four composition layers, PNG/JPEG imports, SDR output, and 1–60 second loops are supported in the interface. There is no projection warping, node graph, imported video, audio analysis or fluid simulation in this version. Super 8 Paint reconstructs a bounded six-impression feedback trail. Still export uses 8-bit PNG; use the PNG sequence path for 16-bit output. Signing/notarization and broader hardware qualification remain release work.
