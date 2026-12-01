@@ -312,7 +312,9 @@ function fillCell(cell: Cell, composition: Composition, tick: number): void {
   const scaledRings = rings === 0 ? (more > 1.6 ? 1 : 0) : Math.max(1, Math.round(rings * more));
   fillRings(cell, composition, scaledRings, ringStart, stride, c);
   // A busy picture keeps its spokes between grid ticks, so a hit there cannot relight most of the frame.
-  const grid = macro.busy ? tick - (tick % macro.heroEvery) : tick;
+  // The grid stops where heroes stop, so no relight lands closer than a heroEvery to the next phrase's first.
+  const lastHero = Math.max(0, composition.ticks - macro.heroEvery);
+  const grid = macro.busy ? Math.min(tick - (tick % macro.heroEvery), lastHero - (lastHero % macro.heroEvery)) : tick;
   if (grid !== tick) spokes = spokesOf(composition.deck[sectionOf(composition, grid) * DECK + Math.floor(r[grid * 4] * DECK)], sectionOf(composition, grid));
   const spokeSeed = r[grid * 4 + 3];
   fillSpokes(cell, composition, Math.round(spokes * more), Math.floor(spokeSeed * composition.symmetry * 2), spokeSeed);
@@ -330,7 +332,7 @@ function fillCell(cell: Cell, composition: Composition, tick: number): void {
   if (glitch > 0) {
     const roll = r[at + 2] * 3.7 % 1;
     if (cell.heroRadius > 0 && roll < glitch * glitch * glitch * 0.8 + 0.01) { cell.torn = 1; cell.tornRadius = cell.heroRadius; }
-    else if (glitch > 0.6 && cell.rings > 0 && section > 0 && (!macro.flashGuard || tick % macro.heroEvery === 0) && roll < (glitch - 0.6) * 2.2) {
+    else if (glitch > 0.6 && cell.rings > 0 && section > 0 && (!macro.flashGuard || (tick % macro.heroEvery === 0 && tick <= composition.ticks - macro.heroEvery)) && roll < (glitch - 0.6) * 2.2) {
       cell.torn = 1;
       let largest = 0;
       for (let i = 0; i < cell.rings; i++) if (cell.ringRadius[i] > largest && cell.ringRadius[i] < 0.62) largest = cell.ringRadius[i];
