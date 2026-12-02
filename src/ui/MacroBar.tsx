@@ -14,7 +14,8 @@ const ARC = 2 * Math.PI * RADIUS * SWEEP / 360, FULL = 2 * Math.PI * RADIUS;
 const DRAG = 140;
 const primary = (e: PointerEvent) => e.button === 0 && !e.ctrlKey;
 
-function Dial({ d, value, onStart, onEnd, onSet, onUnpin }: { d: ParameterDefinition; value: number; onStart: () => void; onEnd: () => void; onSet: (value: number, step: number) => void; onUnpin: () => void }) {
+/** One pinned setting as a dial. Without `onUnpin` (Perform's live dials) Delete does nothing; `disabled` makes it read-only. */
+export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, disabled }: { d: ParameterDefinition; value: number; onStart: () => void; onEnd: () => void; onSet: (value: number, step: number) => void; onUnpin?: () => void; disabled?: boolean }) {
   const drag = useRef<{ y: number; from: number; fine: boolean } | null>(null), latest = useRef(value);
   latest.current = value;
   const range = d.max - d.min, fraction = range > 0 ? Math.min(1, Math.max(0, (value - d.min) / range)) : 0;
@@ -29,17 +30,18 @@ function Dial({ d, value, onStart, onEnd, onSet, onUnpin }: { d: ParameterDefini
     onSet(from + (y - e.clientY) / DRAG * range * (e.shiftKey ? .1 : 1), e.shiftKey ? fine : d.step);
   };
   const key = (e: KeyboardEvent) => {
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); onUnpin(); return; }
+    if (disabled) return;
+    if (onUnpin && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); e.stopPropagation(); onUnpin(); return; }
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault(); e.stopPropagation(); onStart();
     const by = e.shiftKey ? fine : d.step;
     onSet(value + (e.key === 'ArrowRight' || e.key === 'ArrowUp' ? by : -by), fine);
   };
-  return <div className="macro" title={`${d.label}${d.description ? `: ${d.description}` : ''}\nDrag up or down · Shift for fine · double-click to reset · Delete to unpin`}>
-    <div className="macro-dial" role="slider" tabIndex={0} aria-label={`Macro: ${d.label}`} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={Number(value.toFixed(precision))} aria-valuetext={shown}
-      onPointerDown={e => { if (!primary(e)) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, from: value, fine: e.shiftKey }; onStart(); }}
+  return <div className="macro" title={`${d.label}${d.description ? `: ${d.description}` : ''}\nDrag up or down · Shift for fine · double-click to reset${onUnpin ? ' · Delete to unpin' : ''}`}>
+    <div className="macro-dial" role="slider" tabIndex={0} aria-label={`Macro: ${d.label}`} aria-disabled={disabled || undefined} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={Number(value.toFixed(precision))} aria-valuetext={shown}
+      onPointerDown={e => { if (!primary(e) || disabled) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, from: value, fine: e.shiftKey }; onStart(); }}
       onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-      onDoubleClick={() => { onStart(); onSet(d.default, fine); onEnd(); }}
+      onDoubleClick={() => { if (disabled) return; onStart(); onSet(d.default, fine); onEnd(); }}
       onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow')) onEnd(); }}>
       <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
         <g transform={`rotate(${90 + (360 - SWEEP) / 2} ${SIZE / 2} ${SIZE / 2})`} fill="none" strokeWidth="3" strokeLinecap="round">
