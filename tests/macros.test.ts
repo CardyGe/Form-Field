@@ -8,10 +8,12 @@ const defs = (layer: Layer) => macroDefinitions(layer.kind);
 /** Continuous settings (not whole-number choices) of a layer, with room to move. */
 const continuous = (layer: Layer) => defs(layer).filter(d => d.step < 1 && d.max - d.min > 0 && !['seed'].includes(d.key));
 const pinned = (layer: Layer, count: number) => continuous(layer).slice(0, count).reduce((l, d) => pinMacro(l, d.key), layer);
+/** A layer whose maker emptied its bar: no default pins. */
+const fresh = (kind: Layer['kind']): Layer => ({ ...createLayer(kind), macros: { pins: [] } });
 const reopen = (layer: Layer) => validateProject(JSON.parse(JSON.stringify({ ...createProject(), layers: [layer] }))).layers[0];
 
 test('pinning keeps order, ignores duplicates and unknown keys, and stops at 16', () => {
-  let layer = createLayer('surface');
+  let layer = fresh('surface');
   const keys = continuous(layer).slice(0, 20).map(d => d.key);
   assert.ok(keys.length >= 20);
   assert.equal(pinMacro(layer, 'noSuchControl'), layer);
@@ -37,19 +39,21 @@ test('pinning never touches the input layer, and a button that acts on a press c
   assert.equal(layer.macros, undefined);
 });
 
-test('unpinning removes the pin and its snapshot values, and the last one removes macros altogether', () => {
+test('unpinning removes the pin and its snapshot values, and the last one leaves an empty bar, not the defaults', () => {
   const [a, b] = continuous(createLayer('surface')).map(d => d.key);
-  let layer = pinMacro(pinMacro(createLayer('surface'), a), b);
+  let layer = pinMacro(pinMacro(fresh('surface'), a), b);
   layer = storeSnapshot(storeSnapshot(layer, 'A'), 'B');
   layer = unpinMacro(layer, a);
   assert.deepEqual(layer.macros, { pins: [b], snapshots: { A: { [b]: layer.params[b] }, B: { [b]: layer.params[b] } } });
   assert.equal(unpinMacro(layer, a), layer);
   layer = unpinMacro(layer, b);
-  assert.equal('macros' in layer, false);
+  assert.deepEqual(layer.macros, { pins: [] });
+  assert.deepEqual(pinsOf(layer), []);
+  assert.deepEqual(reopen(layer).macros, { pins: [] }, 'the file keeps the empty bar too');
 });
 
 test('setPinned snaps to the step like a slider, clamps to the range, and only moves pinned settings', () => {
-  const base = createLayer('surface'), d = continuous(base).find(x => x.step === .01 && x.min >= 0)!;
+  const base = fresh('surface'), d = continuous(base).find(x => x.step === .01 && x.min >= 0)!;
   assert.ok(d);
   const layer = pinMacro(base, d.key);
   assert.equal(setPinned(base, d.key, d.max), base, 'not pinned: nothing happens');
@@ -63,14 +67,14 @@ test('setPinned snaps to the step like a slider, clamps to the range, and only m
 });
 
 test('whole-number settings stay whole', () => {
-  const layer = createLayer('surface'), d = defs(layer).find(x => x.step === 1 && x.max - x.min >= 3)!;
+  const layer = fresh('surface'), d = defs(layer).find(x => x.step === 1 && x.max - x.min >= 3)!;
   assert.ok(d);
   assert.equal(setPinned(pinMacro(layer, d.key), d.key, d.min + 1.6).params[d.key], d.min + 2);
 });
 
 test('snapshots store the pinned values, recall them, and leave other settings alone', () => {
   const [a, b, c] = continuous(createLayer('surface'));
-  let layer = pinMacro(pinMacro(createLayer('surface'), a.key), b.key);
+  let layer = pinMacro(pinMacro(fresh('surface'), a.key), b.key);
   assert.equal(snapshotFilled(layer, 'A'), false);
   assert.equal(recallSnapshot(layer, 'A'), layer, 'an empty slot recalls nothing');
   layer = setPinned(setPinned(layer, a.key, a.max, fineStep(a)), b.key, b.min, fineStep(b));
@@ -94,7 +98,7 @@ test('snapshots store the pinned values, recall them, and leave other settings a
 });
 
 test('randomise is deterministic, stays inside the window and the range, and moves only pinned settings', () => {
-  const base = createLayer('surface'), layer = pinned(base, 10);
+  const base = fresh('surface'), layer = pinned(base, 10);
   const first = randomisePinned(layer, 1234), again = randomisePinned(layer, 1234), other = randomisePinned(layer, 99);
   assert.deepEqual(first, again);
   assert.notDeepEqual(first.layer.params, other.layer.params);
@@ -114,7 +118,7 @@ test('randomise is deterministic, stays inside the window and the range, and mov
 });
 
 test('randomise at an end of the range moves inward and never leaves the range', () => {
-  const base = createLayer('surface'), d = continuous(base).find(x => x.step === .01)!;
+  const base = fresh('surface'), d = continuous(base).find(x => x.step === .01)!;
   for (const edge of [d.min, d.max]) {
     const layer = setPinned(pinMacro(base, d.key), d.key, edge);
     for (let seed = 1; seed <= 40; seed++) {
@@ -126,14 +130,14 @@ test('randomise at an end of the range moves inward and never leaves the range',
 });
 
 test('randomise with nothing pinned changes nothing', () => {
-  const layer = createLayer('surface');
+  const layer = fresh('surface');
   const { layer: next, before } = randomisePinned(layer, 5);
   assert.equal(next, layer);
   assert.deepEqual(before, {});
 });
 
 test('undo randomise restores the values from before, for settings still pinned', () => {
-  const layer = pinned(createLayer('oil'), 6), { layer: random, before } = randomisePinned(layer, 77);
+  const layer = pinned(fresh('oil'), 6), { layer: random, before } = randomisePinned(layer, 77);
   assert.notDeepEqual(random.params, layer.params);
   assert.deepEqual(undoRandomise(random, before).params, layer.params);
   const [first, ...rest] = pinsOf(random);
@@ -144,7 +148,7 @@ test('undo randomise restores the values from before, for settings still pinned'
 });
 
 test('macros survive validateProject unchanged and the file keeps no empty field', () => {
-  let layer = pinned(createLayer('sculpture'), 5);
+  let layer = pinned(fresh('sculpture'), 5);
   layer = storeSnapshot(randomisePinned(layer, 3).layer, 'C');
   layer = storeSnapshot(layer, 'A');
   assert.deepEqual(reopen(layer), layer);
@@ -165,9 +169,10 @@ test('validateProject cleans a damaged macro bar instead of refusing the file', 
   assert.deepEqual(Object.keys(cleaned.macros!), ['pins', 'snapshots']);
   assert.deepEqual(Object.keys(cleaned.macros!.snapshots!), ['A']);
   assert.deepEqual(cleaned.macros!.snapshots!.A, { [real[0]]: d0.max, [real[1]]: continuous(base)[1].min }, 'clamped, and only pinned numeric values kept');
-  for (const bad of [undefined, null, 5, 'x', [], {}, { pins: [] }, { pins: 'a' }, { pins: ['nonsense'] }, { snapshots: { A: { [real[0]]: 1 } } }]) {
+  for (const bad of [undefined, null, 5, 'x', [], {}, { pins: 'a' }, { pins: ['nonsense'] }, { snapshots: { A: { [real[0]]: 1 } } }]) {
     assert.equal('macros' in open(bad), false, JSON.stringify(bad));
   }
+  assert.deepEqual(open({ pins: [], snapshots: { A: { [real[0]]: 1 } } }).macros, { pins: [] }, 'an empty bar is the maker\'s own');
   // A pin for another kind of layer is dropped, and a button that acts on a press is not a macro.
   const meridian = createLayer('meridian'), momentary = parameterDefinitions('meridian').find(d => d.momentary)!;
   const m = reopen({ ...meridian, macros: { pins: [momentary.key, real[0]] } } as Layer);
@@ -185,4 +190,19 @@ test('a project without macros opens exactly as it was', () => {
   assert.deepEqual(opened, project);
   assert.deepEqual(JSON.parse(JSON.stringify(opened)), saved);
   assert.ok(opened.layers.every(l => !('macros' in l)));
+});
+
+test('a layer with no bar of its own plays its kind\'s default pins, and the first edit makes them its own', () => {
+  const layer = createLayer('oil'), defaults = pinsOf(layer);
+  assert.ok(defaults.length >= 6);
+  assert.equal(layer.macros, undefined);
+  const extra = continuous(layer).find(d => !defaults.includes(d.key))!.key;
+  assert.deepEqual(pinMacro(layer, extra).macros, { pins: [...defaults, extra] });
+  assert.deepEqual(unpinMacro(layer, defaults[0]).macros, { pins: defaults.slice(1) });
+  const stored = storeSnapshot(layer, 'A');
+  assert.deepEqual(stored.macros!.pins, defaults);
+  assert.deepEqual(Object.keys(stored.macros!.snapshots!.A!), defaults);
+  assert.notEqual(setPinned(layer, defaults[0], continuous(layer).find(d => d.key === defaults[0])!.max), layer, 'a default pin plays');
+  assert.deepEqual(Object.keys(randomisePinned(layer, 9).before), defaults);
+  assert.deepEqual(pinsOf(reopen(layer)), defaults, 'an old file opens with the defaults');
 });

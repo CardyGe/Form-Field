@@ -2,22 +2,23 @@
  * Macros for every look: a layer pins up to 16 of its own settings to a bar of dials, keeps four snapshots (A to D) of
  * their values, and can randomise them. All of it is plain layer data (layer.macros), so it follows the look into
  * Perform clips and Map shapes, and every change is an ordinary layer edit. The functions return a new layer, or the
- * same one when there is nothing to do.
+ * same one when there is nothing to do. A layer with no macros of its own plays its kind's DEFAULT_PINS; the first edit
+ * to its bar copies them into layer.macros, and an emptied bar is kept as `{ pins: [] }` so the defaults stay away.
  */
 import type { Layer, LayerMacros, MacroSlot, ParameterDefinition } from '../shared/types';
+import { DEFAULT_PINS } from './default-pins';
 import { MACRO_PINS_MAX, fineStep, macroDefinitions, seededRandom, snapParameter } from './project';
 
 /** Randomise moves a setting by at most this share of its full range, either way, and never past its ends. */
 export const RANDOMISE_REACH = 0.3;
 
-export const pinsOf = (layer: Layer): string[] => layer.macros?.pins ?? [];
+export const pinsOf = (layer: Layer): string[] => layer.macros?.pins ?? DEFAULT_PINS[layer.kind] ?? [];
 const definitionOf = (layer: Layer, key: string): ParameterDefinition | undefined => macroDefinitions(layer.kind).find(d => d.key === key);
 const valueOf = (layer: Layer, d: ParameterDefinition) => layer.params[d.key] ?? d.default;
 
-/** The macro bar of a layer, or none: an empty bar is never kept. */
-function withMacros(layer: Layer, macros: LayerMacros | undefined): Layer {
-  const { macros: _old, ...rest } = layer;
-  return macros && macros.pins.length ? { ...rest, macros } : rest;
+/** The macro bar of a layer. An empty bar is kept (as `{ pins: [] }`), so the defaults do not come back. */
+function withMacros(layer: Layer, macros: LayerMacros): Layer {
+  return { ...layer, macros };
 }
 
 export function isPinnable(layer: Layer, key: string): boolean { return !!definitionOf(layer, key); }
@@ -53,7 +54,7 @@ export function storeSnapshot(layer: Layer, slot: MacroSlot): Layer {
   const defs = pinsOf(layer).map(key => definitionOf(layer, key)).filter((d): d is ParameterDefinition => !!d);
   if (!defs.length) return layer;
   const values = Object.fromEntries(defs.map(d => [d.key, valueOf(layer, d)]));
-  return withMacros(layer, { ...layer.macros!, snapshots: { ...layer.macros!.snapshots, [slot]: values } });
+  return withMacros(layer, { pins: pinsOf(layer), ...layer.macros, snapshots: { ...layer.macros?.snapshots, [slot]: values } });
 }
 
 export const snapshotFilled = (layer: Layer, slot: MacroSlot): boolean => !!layer.macros?.snapshots?.[slot];
