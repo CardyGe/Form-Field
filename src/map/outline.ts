@@ -152,6 +152,9 @@ export function hitShape(at: Point, outline: Ring, holes: Ring[]): boolean {
   return pointInPolygon(at, flatten(outline)) && !holes.some(h => pointInPolygon(at, flatten(h)));
 }
 
+/** The point `t` (0..1) of the way along side `side`, following its curve, as stage fractions. */
+export const pointOnSide = (ring: Ring, side: number, t: number): Point => cubic(sideControls(ring, side), t);
+
 /** The side nearest to a point: its index, how far along it (0..1), and the distance in projector pixels. */
 export function nearestSide(at: Point, ring: Ring): { index: number; t: number; distance: number } {
   const p = toPx(at);

@@ -17,6 +17,8 @@ export interface DrawOptions {
   blackout: boolean; testGrid: boolean; identifyId: string | null; crosshair: Point | null;
   selectedId: string | null; selectedIndex: number | null; outlinesOnly: boolean; invalidIds: string[];
   solo?: string[]; operator?: boolean;
+  /** Editing against the real surface: a yellow outline and big black-and-white corner squares for these shapes. ring -1 is the outline; index is the chosen point. */
+  marks?: { ids: string[]; ring: number; index: number | null } | null;
   /** The wall's flash guard. On unless the operator has turned it off for this session. */
   flashGuard?: boolean;
 }
@@ -105,6 +107,19 @@ export function stageCommands(show: Shapes, options: DrawOptions): PathCommand[]
       out.push({ kind: 'rect', shapeId: selected.id, colour: '#ffd400',
         points: [{ x: c.x - HANDLE, y: c.y - HANDLE }, { x: c.x + HANDLE, y: c.y + HANDLE }] });
     }
+  }
+
+  const marked = new Set(options.marks?.ids);
+  for (const s of show.shapes) {
+    if (!marked.has(s.id) || !shown(s) || invalid.has(s.id)) continue;
+    out.push({ kind: 'stroke', shapeId: s.id, ...outlineOf(s), colour: '#ffd400', width: 3 });
+    const square = (c: Point, half: number, colour: string) => out.push({ kind: 'rect', shapeId: s.id, colour, points: [{ x: c.x - half, y: c.y - half }, { x: c.x + half, y: c.y + half }] });
+    s.points.forEach((p, i) => {
+      const c = px(p), chosen = options.marks!.ring === -1 && options.marks!.index === i;
+      square(c, 12, '#000000');
+      if (chosen) square(c, 14, '#ffd400'); // yellow 28 px over its black one, the white centre still on top
+      square(c, 8, '#ffffff');
+    });
   }
 
   if (options.crosshair) {

@@ -203,7 +203,7 @@ export class MapCompositor {
   private readonly gpu: Gpu;
   private show: PlayShow = { shapes: [], sources: [], groups: [] };
   private projects = new Map<string, Project>();
-  private options: DrawOptions = { blackout: false, testGrid: false, identifyId: null, crosshair: null, selectedId: null, selectedIndex: null, outlinesOnly: false, invalidIds: [] };
+  private options: DrawOptions = { blackout: false, testGrid: false, identifyId: null, crosshair: null, selectedId: null, selectedIndex: null, outlinesOnly: false, invalidIds: [], marks: null };
   private corners: H3 = IDENTITY;
   private frozen = false;
   private readonly slots = new Map<string, Slot>();

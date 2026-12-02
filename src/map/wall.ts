@@ -29,7 +29,7 @@ export function initialWall(): WallState {
   return {
     show: validateWireShow({ format: 'formshow', version: 4, shapes: [], sources: [], groups: [], stageCorners: null }),
     projects: new Map(),
-    options: { blackout: false, testGrid: false, identifyId: null, crosshair: null, selectedId: null, selectedIndex: null, outlinesOnly: false, invalidIds: [] },
+    options: { blackout: false, testGrid: false, identifyId: null, crosshair: null, selectedId: null, selectedIndex: null, outlinesOnly: false, invalidIds: [], marks: null },
     freeze: false,
     master: 1,
     signals: {},
@@ -81,6 +81,7 @@ export function applyMapMessage(state: WallState, value: unknown): WallState {
     case 'testGrid': return { ...state, options: { ...state.options, testGrid: message.on } };
     case 'identify': return { ...state, options: { ...state.options, identifyId: message.shapeId } };
     case 'crosshair': return { ...state, options: { ...state.options, crosshair: message.point, selectedId: message.shapeId } };
+    case 'marks': return state.perform.active ? state : { ...state, options: { ...state.options, marks: message.ids.length ? { ids: message.ids, ring: message.ring, index: message.index } : null } };
     case 'solo': return { ...state, options: { ...state.options, solo: message.ids } };
     case 'signals': return { ...state, signals: message.signals };
     case 'fade': return { ...state, fadeMs: message.ms };
@@ -88,7 +89,9 @@ export function applyMapMessage(state: WallState, value: unknown): WallState {
     case 'liveClear': case 'liveCaptureRoom': case 'liveRetry': case 'videoRetry': case 'performanceReset': case 'installation': return state;
     case 'performStart': case 'performEnd': case 'performArm': case 'performLaunch': case 'performCancel': case 'performValues': {
       const perform = applyPerformMessage(state.perform, message);
-      return perform === state.perform ? state : { ...state, perform };
+      // A show starting leaves editing behind: the marks go.
+      const options = message.type === 'performStart' && state.options.marks ? { ...state.options, marks: null } : state.options;
+      return perform === state.perform && options === state.options ? state : { ...state, perform, options };
     }
   }
 }

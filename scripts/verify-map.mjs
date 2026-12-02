@@ -1,7 +1,7 @@
 // Real Electron check of the Map section: draw, project, refusal (red on the operator screen), the wall's picture
 // on the operator screen, Lock, keys from buttons, blackout, instruments, Edit in Studio, the stage 3 drawing kit
 // (ellipse, holes, Pen curves, Blocker, soft edge and border, solo and groups, joined corners, grids, Photo),
-// Escape, and coming back to Map.
+// Escape, hover, the drag threshold, one-press corners, marks on the wall, and coming back to Map.
 // Run: npm run test:map   (builds first). Uses a throwaway user-data folder under work/map/.
 // Writes work/map/output-rectangle.png and work/map/output-blackout.png for review by eye.
 import fs from 'node:fs/promises';
@@ -55,7 +55,8 @@ const nextPick = file => app.evaluate((_e, f) => { globalThis.__nextPick = f; },
 const results = [];
 const check = async (name, run) => {
   try { await run(); results.push(`ok    ${name}`); }
-  catch (error) { results.push(`FAIL  ${name}\n      ${String(error.message).split('\n')[0]}`); process.exitCode = 1; }
+  catch (error) { results.push(`FAIL  ${name}\n      ${String(error.message).split('\n').slice(0, 3).join(' | ')}`); process.exitCode = 1; }
+  console.log(results[results.length - 1]); // as it goes, so a crash later still shows what ran
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
@@ -367,6 +368,218 @@ try {
   /** The selected shape plays its plain colour, not the grid pattern new shapes start with. */
   const asColour = () => playLook(studio, 'colour');
 
+  // ---- Map feel: hover, drag threshold, one-press corner, Escape, marks on the wall ----
+  const stageCursor = () => studio.evaluate(() => getComputedStyle(document.querySelector('.map-stage')).cursor);
+  const cursorOver = async ([x, y], want) => {
+    await studio.mouse.move(x - 6, y - 6); await studio.mouse.move(x, y, { steps: 3 });
+    let got;
+    for (let i = 0; i < 20; i++) { got = await stageCursor(); if (got === want) return; await sleep(50); }
+    throw new Error(`the cursor over (${Math.round(x)}, ${Math.round(y)}) is "${got}", not "${want}"`);
+  };
+  /** Every shape's points as the show holds them (stage fractions). */
+  const pointsNow = () => studio.evaluate(() => window.__studioTest.show().shapes.map(s => s.points.map(p => [p.x, p.y])));
+  const selectedRows = () => studio.locator('.map-shape-list li.map-row.selected').count();
+  /** A real press at `from`, moved by `by` pixels in steps, then released (Escape pressed first when asked). */
+  const pressMove = async (from, by, { escape = false, steps = 8 } = {}) => {
+    await studio.mouse.move(...from); await studio.mouse.down();
+    try {
+      await studio.mouse.move(from[0] + by[0], from[1] + by[1], { steps });
+      if (escape) await studio.keyboard.press('Escape');
+    } finally { await studio.mouse.up(); }
+  };
+  const rectShape = async () => { await clearStage(); await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]); await tool('Select'); await asColour(); };
+
+  await check('hover: the cursor is Move over a shape, a pointer over an unselected corner, and the plain arrow over empty stage', async () => {
+    await rectShape();
+    const at = await geo();
+    await cursorOver(at(.35, .35), 'move');
+    await clickOn([.8, .8]);
+    assert.equal(await selectedRows(), 0, 'a click on empty stage left a shape selected');
+    await cursorOver(at(.2, .2), 'pointer');
+    await cursorOver(at(.8, .8), 'default');
+  });
+
+  await check('a press that moves 2 px changes nothing: the points stay and it makes no history entry', async () => {
+    await clearStage(); await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]); await tool('Select');
+    const at = await geo();
+    const showNow = () => studio.evaluate(() => JSON.stringify(window.__studioTest.show()));
+    const plain = await showNow();
+    await asColour();
+    const withColour = await showNow();
+    assert.notEqual(plain, withColour, 'the colour look did not change the show');
+    await clickOn([.8, .8]);
+    const before = JSON.stringify(await pointsNow());
+    await pressMove(at(.35, .35), [2, 1], { steps: 2 });
+    assert.equal(JSON.stringify(await pointsNow()), before, 'a 2 px press moved the shape');
+    assert.equal(await showNow(), withColour, 'a 2 px press changed the show');
+    assert.equal(await selectedRows(), 1, 'the press did not select the shape');
+    // One Undo must take back the colour (the last real change), not a phantom entry made by the press; Redo restores it.
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.equal(await showNow(), plain, 'Undo after a 2 px press did not undo the colour: the press made a history entry of its own');
+    await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+    assert.equal(await showNow(), withColour, 'Redo did not bring the colour back');
+    // Not vacuous: 40 px does move it.
+    await pressMove(at(.35, .35), [40, 20]);
+    assert.notEqual(JSON.stringify(await pointsNow()), before, 'a 40 px drag did not move the shape');
+  });
+
+  await check('one gesture: with nothing selected, a press on a corner and a 40 px drag moves that corner and selects the shape', async () => {
+    await rectShape();
+    const at = await geo();
+    await clickOn([.8, .8]);
+    assert.equal(await selectedRows(), 0);
+    const before = (await pointsNow())[0], [x, y] = at(before[0][0], before[0][1]);
+    await pressMove([x, y], [40, 30]);
+    const after = (await pointsNow())[0];
+    const [nx, ny] = at(after[0][0], after[0][1]);
+    assert.ok(Math.hypot(nx - x - 40, ny - y - 30) <= 8, `the corner moved to (${nx - x}, ${ny - y}) px, not (40, 30)`);
+    after.slice(1).forEach((p, i) => assert.deepEqual(p, before[i + 1], `corner ${i + 1} moved too`));
+    assert.equal(await selectedRows(), 1, 'the shape is not selected after the corner drag');
+  });
+
+  await check('Escape in the middle of a 60 px drag puts the shape back exactly where it was', async () => {
+    await rectShape();
+    const at = await geo();
+    const before = JSON.stringify(await pointsNow());
+    await pressMove(at(.35, .35), [60, 40], { escape: true });
+    assert.equal(JSON.stringify(await pointsNow()), before, 'the shape moved although Escape was pressed');
+    // Not vacuous: the same drag without Escape moves it.
+    await pressMove(at(.35, .35), [60, 40]);
+    assert.notEqual(JSON.stringify(await pointsNow()), before, 'the drag without Escape did not move the shape');
+  });
+
+  await check('a press 11 px off a corner drags it by the pointer\'s travel: it does not jump under the pointer', async () => {
+    await rectShape();
+    const at = await geo();
+    await clickOn([.8, .8]);
+    assert.equal(await selectedRows(), 0);
+    const before = (await pointsNow())[0], [x, y] = at(before[0][0], before[0][1]);
+    // 8 px right and 8 px down is 11.3 px from the corner, inside the 14 px reach; then 6 px more (past the 4 px threshold).
+    await pressMove([x + 8, y + 8], [6, 0]);
+    const after = (await pointsNow())[0];
+    const [nx, ny] = at(after[0][0], after[0][1]);
+    assert.ok(Math.hypot(nx - (x + 6), ny - y) <= 3, `the corner moved by (${(nx - x).toFixed(1)}, ${(ny - y).toFixed(1)}) px, not by the pointer's (6, 0)`);
+    after.slice(1).forEach((p, i) => assert.deepEqual(p, before[i + 1], `corner ${i + 1} moved too`));
+  });
+
+  await check('the cursor is a crosshair with Rectangle and Pen, and the plain arrow with Select over empty stage', async () => {
+    const at = await geo();
+    await tool('Rectangle'); await cursorOver(at(.8, .8), 'crosshair');
+    await tool('Pen'); await cursorOver(at(.8, .8), 'crosshair');
+    await tool('Select'); await cursorOver(at(.8, .8), 'default');
+  });
+
+  await check('Escape in the middle of a scale-handle drag leaves every point where it was', async () => {
+    await rectShape();
+    const at = await geo();
+    const before = JSON.stringify(await pointsNow());
+    const [x, y] = at(.2, .2);
+    // The top-left scale handle sits 20 screen pixels out from the corner (BOX_OUTSET_PX).
+    await pressMove([x - 20, y - 20], [-40, -30], { escape: true });
+    assert.equal(JSON.stringify(await pointsNow()), before, 'the shape scaled although Escape was pressed');
+    await pressMove([x - 20, y - 20], [-40, -30]);
+    assert.notEqual(JSON.stringify(await pointsNow()), before, 'the same drag without Escape did not scale the shape');
+  });
+
+  await check('a plain click on a curve handle changes nothing and makes no history entry; dragging it does', async () => {
+    await clearStage();
+    await tool('Pen');
+    const at = await geo();
+    await clickOn([.6, .2]);
+    await studio.mouse.move(...at(.85, .2)); await studio.mouse.down(); await studio.mouse.move(...at(.9, .3), { steps: 6 }); await studio.mouse.up();
+    await clickOn([.85, .5]); await clickOn([.6, .5]);
+    await focusStage(); await studio.keyboard.press('Enter');
+    await tool('Select');
+    assert.equal(await shapeCount(), 1);
+    const showNow = () => studio.evaluate(() => JSON.stringify(window.__studioTest.show()));
+    const plain = await showNow();
+    await asColour();
+    const withColour = await showNow();
+    assert.notEqual(plain, withColour, 'the colour look did not change the show');
+    const point = (await studio.evaluate(() => window.__studioTest.show().shapes[0].points[1]));
+    assert.ok(point.out, 'the Pen drag made no curve handle');
+    await clickOn([point.x, point.y]);
+    const tip = at(point.x + point.out.x, point.y + point.out.y);
+    await studio.mouse.click(...tip);
+    assert.equal(await showNow(), withColour, 'a plain click on the curve handle changed the show');
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.equal(await showNow(), plain, 'Undo did not take back the colour: the click on the handle made a history entry of its own');
+    await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+    // Not vacuous: dragging the same handle does change the point.
+    await clickOn([point.x, point.y]);
+    await pressMove(tip, [30, 20]);
+    assert.notEqual(await showNow(), withColour, 'dragging the curve handle changed nothing');
+  });
+
+  await check('hovering a row of the shape list lights that shape on the stage, and leaving the row puts it out', async () => {
+    await rectShape();
+    const at = await geo();
+    await clickOn([.8, .8]);
+    // White pixels of the operator overlay along the shape's left side.
+    const lit = () => studio.evaluate(([fx, fy]) => {
+      const layer = document.querySelector('.map-handles'), c = document.querySelector('.map-stage canvas[aria-label="Stage"]');
+      const lb = layer.getBoundingClientRect(), cb = c.getBoundingClientRect(), dpr = layer.width / lb.width, r = 5;
+      const x = Math.round((cb.left - lb.left + fx * cb.width) * dpr), y = Math.round((cb.top - lb.top + fy * cb.height) * dpr);
+      const d = layer.getContext('2d', { willReadFrequently: true }).getImageData(x - r, y - r, 2 * r + 1, 2 * r + 1).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200 && d[i + 3] > 200) n++;
+      return n;
+    }, [.2, .35]);
+    const settle = async (want, what) => { let n; for (let i = 0; i < 30; i++) { n = await lit(); if (want ? n > 0 : n === 0) return; await sleep(100); } throw new Error(`${what}: ${n} white pixels on the outline`); };
+    assert.equal(await lit(), 0, 'the outline was already lit before the pointer reached the row');
+    await studio.locator('.map-shape-list li.map-row').first().hover();
+    await settle(true, 'hovering the row did not light the shape');
+    await studio.mouse.move(...at(.8, .8), { steps: 3 });
+    await settle(false, 'leaving the row left the shape lit');
+  });
+
+  /** Yellow (#ffd400) pixels on the wall in a (2r+1) px square around a stage fraction. */
+  const wallYellow = (fx, fy, r = 4) => output.evaluate(([fx, fy, r]) => {
+    const c = document.querySelector('canvas'), n = 2 * r + 1, o = new OffscreenCanvas(n, n), x = o.getContext('2d', { willReadFrequently: true });
+    x.drawImage(c, Math.round(fx * c.width) - r, Math.round(fy * c.height) - r, n, n, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data; let hits = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 220 && d[i + 1] > 170 && d[i + 1] < 245 && d[i + 2] < 70) hits++;
+    return hits;
+  }, [fx, fy, r]);
+  const yellowUntil = async (want, fx, fy, what, r = 4) => {
+    let n;
+    for (let i = 0; i < 40; i++) { n = await wallYellow(fx, fy, r); if (want ? n > 0 : n === 0) return n; await sleep(100); }
+    throw new Error(`${what}: ${n} yellow pixels at (${fx.toFixed(3)}, ${fy.toFixed(3)})`);
+  };
+
+  await check('Marks on wall: yellow outline and corner squares on the wall for the selected shape, gone when unticked, kept when another shape is selected', async () => {
+    const marks = studio.getByLabel('Marks on wall', { exact: true });
+    try {
+      await rectShape();
+      const at = await geo();
+      const [p0, p1] = (await pointsNow())[0];
+      const mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+      await sleep(300);
+      assert.equal(await wallYellow(...mid), 0, 'yellow on the wall before Marks was ticked');
+      await marks.check();
+      await yellowUntil(true, mid[0], mid[1], 'no outline after ticking Marks');
+      // The first corner: a white centre in a black square; chosen, a yellow ring around them.
+      const corner = await wallUntil([p0], c => near(c[0], [255, 255, 255], 30), 'corner centre');
+      assert.ok(near(corner[0], [255, 255, 255], 30));
+      await clickOn(p0);
+      await yellowUntil(true, p0[0] + 11 / 1920, p0[1] + 11 / 1080, 'no yellow ring round the chosen first corner', 2);
+      await fs.writeFile(path.join(out, 'output-marks.png'), Buffer.from((await sample(output, [])).png, 'base64'));
+      // Selecting another shape leaves marks drawn: on its outline, and never gone for long in between.
+      await tool('Rectangle'); await dragOn([.6, .2], [.9, .5]); await tool('Select');
+      const second = (await pointsNow())[1], mid2 = [(second[0][0] + second[1][0]) / 2, (second[0][1] + second[1][1]) / 2];
+      await yellowUntil(true, mid2[0], mid2[1], 'no outline on the second shape');
+      await studio.locator('.map-shape-list li .map-shape-name').nth(0).click();
+      const seen = []; const t0 = Date.now();
+      while (Date.now() - t0 < 1200) { seen.push([Date.now() - t0, (await wallYellow(...mid)) + (await wallYellow(...mid2))]); await sleep(30); }
+      const last = seen.filter(([t]) => t > 400);
+      assert.ok(last.length >= 5 && last.every(([, n]) => n > 0), `marks are not drawn after another shape is selected: ${JSON.stringify(seen.filter(([, n]) => n === 0))}`);
+      assert.ok(await wallYellow(...mid) > 0, 'the newly selected shape has no outline');
+      assert.equal(await wallYellow(...mid2), 0, 'the shape no longer selected still has an outline');
+      await marks.uncheck();
+      await yellowUntil(false, mid[0], mid[1], 'the outline stays after unticking Marks');
+      assert.equal(await wallYellow(p0[0] + 11 / 1920, p0[1] + 11 / 1080, 2), 0, 'the corner ring stays after unticking Marks');
+    } finally { if (await marks.isChecked()) await marks.uncheck(); }
+  });
+
   await check('an ellipse projects a round shape; a hole cut with Alt is black on the wall, and Undo takes it away', async () => {
     await clearStage();
     await tool('Ellipse');
@@ -440,6 +653,25 @@ try {
     await wallUntil([[.2, .2], [.6, .6]], c => near(c[0], BLACK) && near(c[1], BLACK), 'hidden group');
     await studio.getByRole('button', { name: /^Show group / }).click();
     await wallUntil([[.2, .2], [.6, .6]], c => coloured(c[0]) && coloured(c[1]), 'group shown again');
+  });
+
+  await check('Solo: a selected shape that Solo hides can still be moved by its body, and nothing else moves', async () => {
+    await clearStage();
+    await tool('Rectangle'); await dragOn([.1, .1], [.3, .3]); await asColour();
+    await tool('Rectangle'); await dragOn([.5, .5], [.7, .7]); await asColour();
+    await tool('Select');
+    const names = await studio.locator('.map-shape-list li .map-row-name').allTextContents();
+    try {
+      await studio.getByRole('button', { name: `Solo ${names[0]}`, exact: true }).click();
+      await studio.locator('.map-shape-list li .map-shape-name').nth(1).click();
+      const at = await geo();
+      const before = await pointsNow();
+      await pressMove(at(.6, .6), [40, 20]);
+      const after = await pointsNow();
+      assert.deepEqual(after[0], before[0], 'the soloed shape moved');
+      assert.notDeepEqual(after[1], before[1], 'the selected, Solo-hidden shape did not move by its body');
+      assert.equal(await selectedRows(), 1, 'the shape was deselected by the drag');
+    } finally { await studio.getByRole('button', { name: 'Solo on · Clear' }).click({ timeout: 3000 }).catch(() => {}); }
   });
 
   await check('Snap: a corner drawn onto a neighbour’s corner joins it, and dragging one moves both', async () => {
@@ -584,14 +816,14 @@ try {
     await clickOn([.85, .85]);
     await wallUntil([[.97, .97]], c => coloured(c[0]), 'shape in the corner');
     const r = await stage.evaluate(c => { const b = c.getBoundingClientRect(); return { right: b.right, bottom: b.bottom }; });
-    // The bottom-right handle sits 14 screen pixels out from the corner: outside the stage itself.
+    // The bottom-right handle sits 20 screen pixels out from the corner (BOX_OUTSET_PX): outside the stage itself.
     const handle = await studio.evaluate(({ x, y }) => {
       const layer = document.querySelector('.map-handles'), b = layer.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
       return Array.from(layer.getContext('2d').getImageData(Math.round((x - b.left) * dpr), Math.round((y - b.top) * dpr), 1, 1).data.slice(0, 3));
-    }, { x: r.right + 14, y: r.bottom + 14 });
+    }, { x: r.right + 20, y: r.bottom + 20 });
     assert.ok(handle[0] > 200 && handle[1] > 150 && handle[2] < 80, `the handle beside the stage is rgb(${handle}), not drawn`);
     const at = await geo();
-    await studio.mouse.move(r.right + 14, r.bottom + 14); await studio.mouse.down();
+    await studio.mouse.move(r.right + 20, r.bottom + 20); await studio.mouse.down();
     await studio.mouse.move(...at(.85, .85), { steps: 8 }); await studio.mouse.up();
     await wallUntil([[.97, .97], [.75, .75]], c => near(c[0], BLACK) && coloured(c[1]), 'shrunk by its handle');
   });
@@ -1023,6 +1255,8 @@ try {
     const ix = 6 / 1920, iy = 6 / 1080, along = [.25, .35, .45, .55];
     const points = [...along.map(x => [x, .2 + iy]), ...along.map(y => [.6 - ix, y]), ...along.map(x => [x, .6 - iy]), ...along.map(y => [.2 + ix, y])];
     const white = c => c[0] > 200 && c[1] > 200 && c[2] > 200;
+    // Not before the run has taken effect: until then the whole border is solid white.
+    await wallUntil(points, c => !c.every(white), 'the border run to start');
     const lit = new Set(); let most = 0;
     for (let i = 0; i < 24; i++) {
       const { colours } = await sample(output, points);
@@ -1781,6 +2015,49 @@ try {
   });
   await fs.writeFile(path.join(out, 'meridian-wall-report.json'), JSON.stringify(meridianReport, null, 2));
   console.log('meridian wall', JSON.stringify(meridianReport));
+
+  // Last, because a show leaves the wall in Perform's hands.
+  await check('Marks on wall: ticked in Map, none are drawn once Map is left or while a show runs, and the box is unticked after a show', async () => {
+    const marks = studio.getByLabel('Marks on wall', { exact: true });
+    const topBar = name => studio.locator('header.top-bar').getByRole('button', { name, exact: true });
+    try {
+      await rectShape();
+      const [p0, p1] = (await pointsNow())[0], mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+      await marks.check();
+      await yellowUntil(true, mid[0], mid[1], 'no outline after ticking Marks');
+      await topBar('Perform').click();
+      // Leaving Map clears them at once, before any show starts.
+      await yellowUntil(false, mid[0], mid[1], 'the outline stays on the wall after Map is left');
+      assert.equal(await wallYellow(p0[0] + 11 / 1920, p0[1] + 11 / 1080, 2), 0, 'a corner mark stays on the wall after Map is left');
+      // The smallest set that can start: one scene with one clip in zone 1, which is the shape on the stage.
+      await studio.getByRole('button', { name: 'Choose the place for zone 1' }).click();
+      await studio.getByRole('menuitem').first().click();
+      await studio.getByRole('button', { name: 'Add scene' }).click();
+      const library = studio.locator('aside.lib');
+      await library.getByRole('button', { name: 'All', exact: true }).click();
+      await studio.locator('[data-cell="0-0"]').click();
+      await library.locator('.lib-item[data-look="preset:salt-mandala"]').click();
+      await studio.locator('[data-cell="0-0"][data-filled="true"]').waitFor({ timeout: 4000 });
+      await studio.getByRole('button', { name: 'Start show' }).click();
+      await studio.getByRole('button', { name: 'End show' }).waitFor({ timeout: 5000 });
+      // Not once in a second and a half, not just at the end.
+      for (let i = 0; i < 15; i++) { assert.equal(await wallYellow(...mid), 0, 'the outline is on the wall during the show'); assert.equal(await wallYellow(p0[0] + 11 / 1920, p0[1] + 11 / 1080, 2), 0, 'a corner mark is on the wall during the show'); await sleep(100); }
+      await studio.getByRole('button', { name: 'End show' }).click();
+      await studio.getByRole('button', { name: 'End show now' }).click();
+      await studio.getByRole('button', { name: 'Start show' }).waitFor({ timeout: 5000 });
+      await topBar('Map').click();
+      await studio.getByRole('region', { name: 'Map' }).waitFor();
+      // A show unticks it: the marks never come back on the projector without the operator's own tick.
+      assert.equal(await marks.isChecked(), false, 'Marks on wall is still ticked after a show');
+      await clickOn([mid[0], mid[1] + .1]);
+      for (let i = 0; i < 10; i++) { assert.equal(await wallYellow(...mid), 0, 'the outline is back on the wall after the show without Marks being ticked'); await sleep(100); }
+      await marks.check();
+      await yellowUntil(true, mid[0], mid[1], 'the outline did not come back when Marks was ticked again');
+    } finally {
+      if (await studio.getByRole('region', { name: 'Map' }).count() === 0) { await studio.locator('header.top-bar').getByRole('button', { name: 'Map', exact: true }).click(); await studio.getByRole('region', { name: 'Map' }).waitFor(); }
+      if (await marks.isChecked()) await marks.uncheck({ timeout: 3000 }).catch(() => {});
+    }
+  });
 
   await check('no page errors', async () => { assert.deepEqual(errors, []); });
 } catch (error) {

@@ -3,6 +3,7 @@ import type { useMap } from './useMap';
 import MapIcon from './mapIcons';
 import { LIVE_SOURCE_ID, isVideoId, type Shape } from '../map/show';
 import { reactsLabel } from '../map/targets';
+import { setHighlight } from './mapHighlight';
 import { canTakeDrop, carriesLook, LOOK_DRAG, useLookDrag } from '../looks/drag';
 
 type Map = ReturnType<typeof useMap>;
@@ -32,6 +33,10 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
   // A look on its way from the library lights each row whose shape can take it.
   const lookDrag = useLookDrag();
   const [over, setOver] = useState<string | null>(null);
+  useEffect(() => () => setHighlight([]), []);
+  // A row that goes (deleted) never hears its pointerleave, and Undo would bring the shape back lit: drop the highlight when the shapes or their groups change.
+  const shapeIds = map.show.shapes.map(s => `${s.id}:${s.groupId}`).join(' ');
+  useEffect(() => setHighlight([]), [shapeIds]);
   useEffect(() => { if (!lookDrag) setOver(null); }, [lookDrag]);
   const takes = (shape: Shape) => lookDrag && map.loaded && canTakeDrop(map.show, shape.id);
   const dragOver = (e: DragEvent, id: string) => { if (!carriesLook(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(id); };
@@ -62,7 +67,7 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
   </span>;
 
   const shapeRow = (shape: Shape, member: boolean) => <li key={shape.id} className={`map-row ${map.selectedIds.includes(shape.id) ? 'selected' : ''} ${member ? 'member' : ''} ${shape.visible ? '' : 'hidden'} ${takes(shape) ? `drop-ok ${over === shape.id ? 'drop-over' : ''}` : ''}`}
-    {...dropProps(shape)} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, shape.id); }}>
+    onPointerEnter={() => setHighlight([shape.id])} onPointerLeave={() => setHighlight([])} {...dropProps(shape)} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, shape.id); }}>
     <button className="map-shape-name" aria-pressed={map.selectedIds.includes(shape.id)} aria-label={shape.name} title={shape.blocker ? 'Blocker: blacks out everything beneath it' : `${shape.name} · ${plays(shape)}`} onClick={e => select(e, [shape.id])}>
       <span className={`map-swatch ${shape.blocker ? 'blocker' : ''}`} style={{ background: shape.blocker ? undefined : shape.colour }} /><span className="map-row-name">{shape.name}</span>
       <span className="map-row-plays">{plays(shape)}</span>{reactsLabel(map.show, shape.id) && <span className="map-row-reacts" title="Reacts to sound or MIDI">{reactsLabel(map.show, shape.id)}</span>}</button>
@@ -84,7 +89,7 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
     const firstSource = item.members[0].sourceId;
     const shared = firstSource && item.members.every(m => m.sourceId === firstSource) ? (firstSource === LIVE_SOURCE_ID ? 'Live' : map.show.sources.find(s => s.id === firstSource)?.project.name ?? null) : null;
     return [
-      <li key={`group-${group.id}`} className={`map-row map-group-row ${allSelected ? 'selected' : ''} ${group.visible ? '' : 'hidden'}`} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, ids[0]); }}>
+      <li key={`group-${group.id}`} className={`map-row map-group-row ${allSelected ? 'selected' : ''} ${group.visible ? '' : 'hidden'}`} onPointerEnter={() => setHighlight(ids)} onPointerLeave={() => setHighlight([])} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, ids[0]); }}>
         <button className="map-folder" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} ${group.name}`} onClick={() => { if (open) closedFolders.add(group.id); else closedFolders.delete(group.id); redraw(n => n + 1); }}><MapIcon name={open ? 'chevronDown' : 'chevronRight'} size={12} /></button>
         <button className="map-shape-name" aria-pressed={allSelected} title="Select every shape in this group" onClick={e => select(e, ids)}>
           <MapIcon name="folder" size={13} /><span className="map-row-name">{group.name} <span className="map-row-count">{ids.length}</span></span>

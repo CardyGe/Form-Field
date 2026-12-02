@@ -4,6 +4,7 @@
  */
 import { STAGE_SIZE, isShapeLocked, isShapeShown, type Group, type Point, type Shape } from './show';
 import { flatten, hitShape, nearestSide, ringBounds, rotateAbout, scaleAbout, type Matrix } from './outline';
+import { shownOnWall } from './draw';
 import { ownCornersPinnable } from './placement';
 
 type Shapes = { shapes: Shape[]; groups: Group[] };
@@ -21,6 +22,25 @@ export type Picked =
 /** Distances in stage pixels: how close counts as on a point, how far the box handles sit outside the box, how far above it the turn handle is. */
 export interface Reach { reachPx: number; outsetPx: number; turnPx: number }
 export interface Box { x0: number; y0: number; x1: number; y1: number }
+
+/** Screen pixels (MapPanel scales them to the stage): how close counts as on a point, how far box handles sit outside the box and the turn handle above it. */
+export const GRAB_PX = 14, BOX_OUTSET_PX = 20, TURN_PX = 26;
+/** Screen pixels the pointer must travel before a press becomes a drag. */
+export const DRAG_START_PX = 4;
+
+/** Where a pressed point sits relative to the pointer (stage fractions): the drag keeps it, so the point never jumps under the pointer. */
+export const grabOffset = (target: Point, pointer: Point): Point => ({ x: target.x - pointer.x, y: target.y - pointer.y });
+export const dragTo = (pointer: Point, offset: Point): Point => ({ x: pointer.x + offset.x, y: pointer.y + offset.y });
+
+export function crossedThreshold(from: Point, to: Point, px = DRAG_START_PX): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) >= px;
+}
+
+/** Same thing picked, including how far along a side (the hover dot follows the pointer). */
+export function samePick(a: Picked | null, b: Picked | null): boolean {
+  if (!a || !b) return a === b;
+  return JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+}
 
 const toPx = (p: Point): Point => ({ x: p.x * STAGE_SIZE.width, y: p.y * STAGE_SIZE.height });
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -44,9 +64,17 @@ export function boxHandles(box: Box, reach: Pick<Reach, 'outsetPx' | 'turnPx'>):
   };
 }
 
-/** What a press at `at` (stage fractions) grabs: the chosen point's handles, points, box handles, sides, a shape, or nothing. */
-export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach): Picked {
+/** A shape a press can reach: shown on the stage, where a selected shape counts as shown even when Solo hides it (its outline and handles are drawn). */
+export const pickable = (show: Shapes, s: Shape, soloed: string[], selectedIds: string[]): boolean => shownOnWall(show, s, soloed) || (selectedIds.includes(s.id) && isShapeShown(show, s));
+
+/**
+ * What a press at `at` (stage fractions) grabs: the chosen point's handles, points, box handles, sides, a shape, or nothing.
+ * `mods`: Shift adds to the selection and Alt copies, so under either an unselected shape's corner is not grabbed in one press.
+ * `soloed`: the shape ids Solo leaves on the stage; any other shape is not shown, so it is neither lit, grabbed nor blocking.
+ */
+export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach, mods: { shift?: boolean; alt?: boolean } = {}, soloed: string[] = []): Picked {
   const p = toPx(at);
+  const shownHere = (s: Shape) => pickable(show, s, soloed, selection.ids);
   const selected = show.shapes.filter(s => selection.ids.includes(s.id) && isShapeShown(show, s));
   const editable = selected.length === selection.ids.length && selected.length > 0 && !selected.some(s => isShapeLocked(show, s));
   const single = editable && selected.length === 1 ? selected[0] : null;
@@ -85,8 +113,20 @@ export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach
     });
     if (best) { const b = best as { ring: number; index: number; t: number }; return { kind: 'side', shapeId: single.id, ring: b.ring, index: b.index, t: b.t }; }
   }
+  // One-gesture grab: the topmost shown shape under or near the pointer offers its corners without being selected first,
+  // but only if it is free and unselected; otherwise it blocks the shapes below (never reach through it).
+  const top = [...show.shapes].reverse().find(s => shownHere(s)
+    && (hitShape(at, s.points, s.holes) || rings(s).some(ring => ring.some(q => dist(p, toPx(q)) <= reach.reachPx))));
+  if (top && !mods.shift && !mods.alt && !selection.ids.includes(top.id) && !isShapeLocked(show, top)) {
+    let best: { ring: number; index: number; d: number } | null = null;
+    rings(top).forEach((ring, r) => ring.forEach((point, index) => {
+      const d = dist(p, toPx(point));
+      if (d <= reach.reachPx && (!best || d < best.d)) best = { ring: r - 1, index, d };
+    }));
+    if (best) { const b = best as { ring: number; index: number }; return { kind: 'point', shapeId: top.id, ring: b.ring, index: b.index }; }
+  }
   // The last shape in the list is drawn on top, so it is the one picked.
-  const hit = [...show.shapes].reverse().find(s => isShapeShown(show, s) && hitShape(at, s.points, s.holes));
+  const hit = [...show.shapes].reverse().find(s => shownHere(s) && hitShape(at, s.points, s.holes));
   return hit ? { kind: 'shape', shapeId: hit.id } : { kind: 'empty' };
 }
 
