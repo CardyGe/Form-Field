@@ -74,7 +74,7 @@ type Drag =
   | { kind: 'draw'; tool: 'rectangle' | 'triangle' | 'ellipse'; start: Point; id: string; hole: string | null }
   | { kind: 'move'; shapeIds: string[]; start: Point; copies: { ids: string[]; sourceIds: string[] } | null } & Press
   | { kind: 'point'; shapeId: string; ring: number; index: number; start: Point; alt: boolean } & Press
-  | { kind: 'handle'; shapeId: string; ring: number; index: number; which: 'in' | 'out' }
+  | { kind: 'handle'; shapeId: string; ring: number; index: number; which: 'in' | 'out' } & Press
   | { kind: 'box'; handle: BoxHandle; start: Point; box: Box; shapeIds: string[] } & Press
   | ({ kind: 'pin'; shapeId: string; index: number; start: Point } & Press)
   | ({ kind: 'corner'; index: number; start: Point } & Press)
@@ -500,9 +500,9 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     } else if (tool !== 'select') {
       drag.current = { kind: 'draw', tool, start: snapped(raw, e, []), id: newId(), hole: holeTarget(raw, e.altKey) };
     } else {
-      const picked = pick(pointerFree(e), map.show, selection(), reach());
+      const picked = pick(pointerFree(e), map.show, selection(), reach(), { shift: e.shiftKey, alt: e.altKey });
       if (picked.kind === 'pin') drag.current = { kind: 'pin', shapeId: picked.shapeId, index: picked.index, start: raw, down: { x: e.clientX, y: e.clientY }, armed: false };
-      else if (picked.kind === 'handle') drag.current = { kind: 'handle', shapeId: picked.shapeId, ring: picked.ring, index: picked.index, which: picked.which };
+      else if (picked.kind === 'handle') drag.current = { kind: 'handle', shapeId: picked.shapeId, ring: picked.ring, index: picked.index, which: picked.which, down: { x: e.clientX, y: e.clientY }, armed: false };
       else if (picked.kind === 'point') {
         map.setSelection(picked.shapeId, picked.index, picked.ring);
         drag.current = { kind: 'point', shapeId: picked.shapeId, ring: picked.ring, index: picked.index, start: raw, alt: e.altKey, down: { x: e.clientX, y: e.clientY }, armed: false };
@@ -530,7 +530,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     const d = drag.current;
     if (map.tool === 'pen' && penRef.current) setHover(snapping(e) ? snapPoint(raw, map.show, { shapeIds: [] }, REACH_PX * screenScale()).at : raw);
     if (!d) {
-      const p = map.tool === 'select' && !cornersMode && map.loaded ? pick(pointerFree(e), map.show, selection(), reach()) : null;
+      const p = map.tool === 'select' && !cornersMode && map.loaded ? pick(pointerFree(e), map.show, selection(), reach(), { shift: e.shiftKey, alt: e.altKey }) : null;
       if (!samePick(p, hovered)) setHovered(p);
       const c = hoverCursor(p, { tool: map.tool, alt: e.altKey, cornersMode });
       if (c !== cursor) setCursor(c);
@@ -587,7 +587,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       if (point) map.dispatch({ type: 'setCurve', shapeId: d.shapeId, ring: d.ring, index: d.index, curved: !isCurved(point) });
       return;
     }
-    if ((d.kind === 'point' || d.kind === 'move' || d.kind === 'box' || d.kind === 'pin' || d.kind === 'corner') && !moved) return; // a plain click only selects
+    if ((d.kind === 'point' || d.kind === 'handle' || d.kind === 'move' || d.kind === 'box' || d.kind === 'pin' || d.kind === 'corner') && !moved) return; // a plain click only selects
     const action = editFor(d, raw, e);
     if (!action) return;
     if (!map.dispatch(action)) return;
@@ -889,7 +889,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           <label className="map-check" title="Points join other shapes' points and sides, and the stage's edges and centre. Corners on the same spot move together. Hold Ctrl to switch it off for a moment.">
             <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap</label>
           <label className="map-check" title="Draw the selected shape's corners on the projector, to line up against the real surface. Off during a show.">
-            <input type="checkbox" aria-label="Marks on wall" checked={map.marksOnWall} disabled={!map.outputOpen} onChange={e => map.setMarksOnWall(e.target.checked)} />Marks on wall</label>
+            <input type="checkbox" aria-label="Marks on wall" checked={map.marksOnWall} disabled={!map.outputOpen || map.performing} onChange={e => map.setMarksOnWall(e.target.checked)} />Marks on wall</label>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png" hidden aria-label="Photo file" onChange={e => { void choosePhoto(e.target.files?.[0]); e.target.value = ''; }} />
           {map.show.photo && <>
             <label className="map-check"><input type="checkbox" aria-label="Show photo" checked={map.photoShown} onChange={e => map.setPhotoShown(e.target.checked)} />Shown</label>

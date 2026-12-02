@@ -937,8 +937,12 @@ export function useMap(onError: (message: string) => void) {
   useEffect(() => {
     if (!outputOpen || !bridge) return;
     sendNow(marksMessage.current);
-    return () => { bridge.send({ type: 'marks', ids: [], ring: -1, index: null }); }; // leaving Map clears the wall
   }, [marksOn, outputOpen, selectedIds.join(), selectedRing, selectedIndex]);
+  // Leaving Map or closing the wall clears the marks; a selection change does not, so the wall never blinks between two sets.
+  useEffect(() => {
+    if (!outputOpen || !bridge) return;
+    return () => { bridge.send({ type: 'marks', ids: [], ring: -1, index: null }); };
+  }, [outputOpen]);
 
   // Open replaces the held show and its undo history through the normal load path. A cancel does nothing and says nothing.
   const openShow = async () => {
