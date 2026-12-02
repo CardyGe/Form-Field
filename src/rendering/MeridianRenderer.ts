@@ -19,7 +19,7 @@ import { installation } from '../meridian/installation-state';
 import { musicStatus } from '../meridian/music-status';
 import { applyLockedVariation, MAX_STORED_SEED } from '../meridian/panel';
 import { MERIDIAN_DEFAULTS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
-import { advanceTransport, applyPulseLight, createTransport, evaluatePulse, exactClock, isPulse, pulseRestStart, pulseScheme, type PulseClock, type PulseTransport } from '../meridian/pulse';
+import { advanceTransport, applyPulseLight, createTransport, evaluatePulse, exactClock, isPulse, pulseScheme, type PulseClock, type PulseTransport } from '../meridian/pulse';
 import { MERIDIAN_SCHEMES, SEED_SCHEME } from '../meridian/schemes';
 import { PRIMITIVE, type PerformanceState, type Score, type ScoreForm } from '../meridian/types';
 import { BLOOM_HEIGHTS, BloomPyramid, lightTarget } from './bloom';
@@ -607,7 +607,7 @@ export class MeridianRenderer {
     const progress = (clock.tick + clock.frac) / clock.ticks;
     sourceViewMatrix(layer.transform, width / height, this.view);
     this.view.invert();
-    this.prepareMark(runtime?.mark, progress, pulseRestStart(seed, clock), live, width / height);
+    this.markAlpha = 0;
     this.renderList(renderer, list, live, layer.palette, this.view, layer.transform.scale, progress, 0, width, height, target, draw);
   }
 

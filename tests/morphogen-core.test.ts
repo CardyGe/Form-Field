@@ -4,6 +4,7 @@ import { MORPH_CONTROLS, defaultMorphParams, validateMorphParams } from '../src/
 import { accumulateSteps, stableStep } from '../src/morphogen/stability';
 import { formAt } from '../src/morphogen/forms';
 import { ActivityGovernor, fieldActivity } from '../src/morphogen/activity';
+import { MACROS, applyMacros, neutralMacros } from '../src/morphogen/macros';
 
 test('steps carry their fraction to the next frame', () => {
   const first = accumulateSteps(0, 1 / 60, 6, .1, 12);
@@ -162,4 +163,18 @@ test('solver forms stripes at the requested spacing', () => {
     if (total > best) { best = total; bestPeriod = period; }
   }
   assert.ok(Math.abs(bestPeriod - wavelength) <= wavelength * .2, `period ${bestPeriod}`);
+});
+
+test('macros at the centre leave a look unchanged', () => {
+  const base = defaultMorphParams();
+  assert.equal(applyMacros(base, neutralMacros()), base);
+});
+
+test('every macro moves at least one fast-reading parameter by a visible share of its range at full sweep', () => {
+  const base = defaultMorphParams(), fast = ['shimmer', 'flowSpeed', 'surge', 'depth', 'bloom', 'colourShift', 'irid', 'chroma', 'saturation', 'exposure', 'lineSharp', 'refraction'] as const;
+  const range = (key: typeof fast[number]) => { const c = MORPH_CONTROLS.find(control => control.key === key)!; return c.max - c.min; };
+  for (const macro of MACROS) for (const end of [0, 1]) {
+    const out = applyMacros(base, { ...neutralMacros(), [macro]: end });
+    assert.ok(fast.some(key => Math.abs(out[key] - base[key]) >= .2 * range(key)), `${macro} at ${end}`);
+  }
 });

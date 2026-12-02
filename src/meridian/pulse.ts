@@ -57,7 +57,7 @@ class Composition {
   readonly ladder = new Float32Array(LADDER);
   readonly deck = new Uint8Array(SECTION_DECKS.length * DECK);
   symmetry = 4; turn = 0; drift = 0; lineAngle = 0; latticeRows = 2; scheme = 1; heroRung = 3;
-  buildAt = 0; fullAt = 0; flurryAt = 0; lineAt = 0; dotAt = 0;
+  buildAt = 0; fullAt = 0; flurryAt = 0;
 }
 
 class Cell {
@@ -180,8 +180,6 @@ function compile(slot: Composition, seed: number, phrase: number, ticks: number)
   slot.buildAt = Math.round(ticks * (0.14 + random() * 0.07));
   slot.fullAt = Math.round(ticks * (0.42 + random() * 0.1));
   slot.flurryAt = Math.round(ticks * (0.7 + random() * 0.05));
-  slot.lineAt = Math.round(ticks * 0.86);
-  slot.dotAt = Math.round(ticks * 0.93);
   SECTION_DECKS.forEach((deck, section) => {
     const order = [...deck];
     for (let i = order.length - 1; i > 0; i--) { const k = Math.floor(random() * (i + 1)), held = order[i]; order[i] = order[k]; order[k] = held; }
@@ -191,13 +189,13 @@ function compile(slot: Composition, seed: number, phrase: number, ticks: number)
   slot.hit.fill(0, 0, ticks);
   // One Euclidean pattern per section, on sixteenths, restated each bar with a seeded rotation.
   const patterns = SECTION_HITS.map(options => euclid(pick(options), 16, Math.floor(random() * 16)));
-  for (let tick = 0; tick < slot.lineAt; tick += 2) {
+  for (let tick = 0; tick < ticks; tick += 2) {
     const section = tick < slot.buildAt ? 0 : tick < slot.fullAt ? 1 : tick < slot.flurryAt ? 2 : 3;
     const sixteenth = (tick / 2) % 16;
     if (section === 3 || patterns[section][sixteenth] || sixteenth === 0) slot.hit[tick] = 1;
   }
   // The flurry doubles to every tick for its last stretch.
-  for (let tick = Math.round(slot.flurryAt + (slot.lineAt - slot.flurryAt) * 0.55); tick < slot.lineAt; tick++) slot.hit[tick] = 1;
+  for (let tick = Math.round(slot.flurryAt + (ticks - slot.flurryAt) * 0.55); tick < ticks; tick++) slot.hit[tick] = 1;
   slot.hit[0] = 1;
 }
 
@@ -218,12 +216,6 @@ export function pulseScheme(seed: number, clock: PulseClock): number {
   return compositionFor(seed, clock.phrase, clock.ticks).scheme;
 }
 
-/** How far through the phrase the final dot begins, for the Mark. */
-export function pulseRestStart(seed: number, clock: PulseClock): number {
-  const composition = compositionFor(seed, clock.phrase, clock.ticks);
-  return composition.dotAt / composition.ticks;
-}
-
 /** Heat also opens the light: at zero the picture is plain white line, at full it glows. */
 export function applyPulseLight(source: Readonly<Record<string, number>>, live: Record<string, number>): void {
   const heat = unit(source.macroHeat);
@@ -242,7 +234,8 @@ function sectionOf(composition: Composition, tick: number): number {
 }
 
 function heroAt(composition: Composition, tick: number): boolean {
-  if (tick >= composition.lineAt || tick % macro.heroEvery !== 0) return false;
+  // The last hero stays a full heroEvery before the next phrase's tick 0, so the flash gap holds across the join.
+  if (tick > composition.ticks - macro.heroEvery || tick % macro.heroEvery !== 0) return false;
   const base = HERO_CHANCE[sectionOf(composition, tick)], tension = macro.tension;
   const chance = tension <= 0.5 ? base * (0.08 + 1.84 * tension) : base + (1 - base) * (tension - 0.5) * 2;
   return composition.random[tick * 4 + 1] < chance;
@@ -250,11 +243,11 @@ function heroAt(composition: Composition, tick: number): boolean {
 
 function hitAt(composition: Composition, tick: number): boolean {
   // Heavy lines changing very fast are a large flash in themselves, so the Flash guard holds them to the hero's grid.
-  if (macro.guarded) return tick === 0 || (tick < composition.lineAt && tick % macro.heroEvery === 0);
+  if (macro.guarded) return tick === 0 || (tick <= composition.ticks - macro.heroEvery && tick % macro.heroEvery === 0);
   if (composition.hit[tick] === 1 || heroAt(composition, tick)) return true;
   // Chaos adds hits the grid did not write, some of them off the sixteenth.
   const chaos = macro.chaos;
-  return chaos > 0.5 && tick < composition.lineAt && composition.random[tick * 4 + 3] < (chaos - 0.5) * 0.62;
+  return chaos > 0.5 && composition.random[tick * 4 + 3] < (chaos - 0.5) * 0.62;
 }
 
 function lastHit(composition: Composition, from: number): number {
@@ -319,7 +312,9 @@ function fillCell(cell: Cell, composition: Composition, tick: number): void {
   const scaledRings = rings === 0 ? (more > 1.6 ? 1 : 0) : Math.max(1, Math.round(rings * more));
   fillRings(cell, composition, scaledRings, ringStart, stride, c);
   // A busy picture keeps its spokes between grid ticks, so a hit there cannot relight most of the frame.
-  const grid = macro.busy ? tick - (tick % macro.heroEvery) : tick;
+  // The grid stops where heroes stop, so no relight lands closer than a heroEvery to the next phrase's first.
+  const lastHero = Math.max(0, composition.ticks - macro.heroEvery);
+  const grid = macro.busy ? Math.min(tick - (tick % macro.heroEvery), lastHero - (lastHero % macro.heroEvery)) : tick;
   if (grid !== tick) spokes = spokesOf(composition.deck[sectionOf(composition, grid) * DECK + Math.floor(r[grid * 4] * DECK)], sectionOf(composition, grid));
   const spokeSeed = r[grid * 4 + 3];
   fillSpokes(cell, composition, Math.round(spokes * more), Math.floor(spokeSeed * composition.symmetry * 2), spokeSeed);
@@ -337,7 +332,7 @@ function fillCell(cell: Cell, composition: Composition, tick: number): void {
   if (glitch > 0) {
     const roll = r[at + 2] * 3.7 % 1;
     if (cell.heroRadius > 0 && roll < glitch * glitch * glitch * 0.8 + 0.01) { cell.torn = 1; cell.tornRadius = cell.heroRadius; }
-    else if (glitch > 0.6 && cell.rings > 0 && section > 0 && (!macro.flashGuard || tick % macro.heroEvery === 0) && roll < (glitch - 0.6) * 2.2) {
+    else if (glitch > 0.6 && cell.rings > 0 && section > 0 && (!macro.flashGuard || (tick % macro.heroEvery === 0 && tick <= composition.ticks - macro.heroEvery)) && roll < (glitch - 0.6) * 2.2) {
       cell.torn = 1;
       let largest = 0;
       for (let i = 0; i < cell.rings; i++) if (cell.ringRadius[i] > largest && cell.ringRadius[i] < 0.62) largest = cell.ringRadius[i];
@@ -397,21 +392,6 @@ function drawTorn(out: DisplayList, composition: Composition, radius: number, wi
   }
 }
 
-function drawCollapse(out: DisplayList, composition: Composition, tick: number, frac: number): void {
-  const scale = Math.min(macro.scale, 1.6), weight = Math.max(0.7, Math.min(macro.weight, 2));
-  if (tick < composition.dotAt) {
-    // The whole picture has become one thick bar, and it shortens in steps.
-    const span = Math.max(1, composition.dotAt - composition.lineAt), step = Math.floor(((tick - composition.lineAt) / span) * 5);
-    const half = (0.13 * (1 - step / 5) + 0.012) * scale;
-    const cos = Math.cos(composition.lineAngle), sin = Math.sin(composition.lineAngle);
-    out.push(PRIMITIVE.segment, -cos * half, -sin * half, cos * half, sin * half, 0, -11 * weight / REFERENCE_HEIGHT, 0.45, 0, 1.3, 0, 0.5);
-    return;
-  }
-  // The dot breathes once with the last beat, then the next phrase opens from it.
-  const rest = (tick + frac - composition.dotAt) / Math.max(1, composition.ticks - composition.dotAt);
-  out.push(PRIMITIVE.dot, 0, 0, (0.0085 - 0.0035 * rest) * scale, 0, 0, 0, 0.45, 0, 1.2, 0, 0.5);
-}
-
 function readMacros(params: Readonly<Record<string, number>>, tickSeconds: number): void {
   macro.density = unit(params.macroDensity);
   macro.tension = unit(params.macroTension);
@@ -438,7 +418,6 @@ export function evaluatePulse(seed: number, clock: PulseClock, params: Readonly<
   out.clear();
   readMacros(params, clock.tickSeconds);
   const composition = compositionFor(seed >>> 0, clock.phrase, clock.ticks), tick = Math.min(clock.tick, clock.ticks - 1);
-  if (tick >= composition.lineAt) { drawCollapse(out, composition, tick, clock.frac); return; }
   const hit = lastHit(composition, tick), previous = hit > 0 ? lastHit(composition, hit - 1) : 0;
   fillCell(now, composition, hit);
   if (previous !== hit) fillCell(before, composition, previous); else before.rings = 0, before.spokes = 0;

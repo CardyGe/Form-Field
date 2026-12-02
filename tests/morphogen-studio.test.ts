@@ -4,7 +4,7 @@ import { applyPreset, createLayer, createProject, parameterDefinitions, PRESETS,
 import { GLOW_KEYS, FEEDBACK_KEYS } from '../src/core/finishing';
 import { MORPH_LOOKS } from '../src/morphogen/looks';
 import { MORPH_CONTROLS } from '../src/morphogen/params';
-import { MORPH_CHOICES } from '../src/morphogen/studio';
+import { MORPH_CHOICES, MORPH_PARAMETERS } from '../src/morphogen/studio';
 import { canLinkParameter } from '../src/map/targets';
 import { supportsGlow } from '../src/rendering/bloom';
 import { supportsFeedback } from '../src/rendering/feedback';
@@ -46,4 +46,12 @@ test('sound links move the continuous controls, never a choice', () => {
   const layer = createLayer('morphogen');
   for (const key of Object.keys(MORPH_CHOICES)) assert.equal(canLinkParameter(layer, key), false, key);
   assert.equal(canLinkParameter(layer, 'growth'), true);
+});
+
+test('Studio shows only the macros up front; the choices stay in their own dropdowns', () => {
+  const upFront = MORPH_PARAMETERS.filter(d => !d.advanced && !(d.key in MORPH_CHOICES));
+  assert.equal(upFront.length, 8);
+  assert.ok(upFront.every(d => d.group === 'Macros'));
+  assert.equal(MORPH_PARAMETERS.length, MORPH_CONTROLS.length - 1);
+  for (const key of Object.keys(MORPH_CHOICES)) assert.ok(MORPH_PARAMETERS.some(d => d.key === key), key);
 });

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
+import { launchSweep, lumaDiff, MACRO_MIN_DIFF } from './morphogen-sweep.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'work/morphogen');
@@ -486,6 +487,20 @@ try {
     } finally { real.process().kill('SIGKILL'); } // the app asks before quitting, so close() would wait on its dialog
   });
   /* STAGES */
+  await check('every macro changes the picture by at least MACRO_MIN_DIFF in two seconds, both ways', async () => {
+    const sweep = await launchSweep(); // its own Electron and profile folder, so it does not touch this one
+    try {
+      const base = await sweep.frame(), weak = [];
+      for (const key of ['growth', 'chaos', 'density', 'liquid', 'heat', 'prism', 'warp', 'impact'])
+        for (const [end, value] of [['down', 0], ['up', 1]]) {
+          const diff = lumaDiff(await sweep.frame({ [key]: value }), base);
+          if (diff < MACRO_MIN_DIFF) weak.push(`${key} ${end} ${diff.toFixed(3)}`);
+        }
+      assert.deepEqual(sweep.errors, []);
+      assert.deepEqual(weak, [], `below ${MACRO_MIN_DIFF}: ${weak.join(', ')}`);
+    } finally { await sweep.close(); }
+  });
+
   await check('no page errors', async () => assert.deepEqual(errors, []));
 } finally {
   await app.close();

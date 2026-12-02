@@ -62,16 +62,31 @@ async function verifySurface(real, ui, qa, failures) {
   const held = () => ui.locator('.m-pad.is-down').allTextContents();
   const result = {};
   await size(1600, 1000);
-  result.groups = await ui.locator('.m-group').count();
-  if (result.groups !== 13) failures.push(`the panel shows ${result.groups} of 13 groups`);
+  // The 144 deep parameters sit behind one closed fold; the search box stays above it.
+  const deep = ui.locator('.m-deep > summary');
+  const shoot = async name => { await ui.locator('.m-search').scrollIntoViewIfNeeded(); await ui.locator('.inspector-content').evaluate(element => { element.scrollTop = element.scrollHeight; }); await ui.waitForTimeout(200); await ui.locator('#inspector-panel').screenshot({ path: path.join(out, name) }); };
+  await ui.locator('.inspector-content').evaluate(element => { element.scrollTop = 0; });
+  result.groupsClosed = await ui.locator('.m-group').count();
+  if (result.groupsClosed !== 0) failures.push(`${result.groupsClosed} groups show with Deep closed`);
+  await shoot('deep-closed.png');
 
   const search = ui.getByRole('searchbox', { name: 'Search parameters' });
   await search.fill('failing screen');
   result.searchGroups = await ui.locator('.m-group').count();
-  if (result.searchGroups !== 1 || !(await ui.getByText('Scan bands', { exact: true }).count())) failures.push('search did not find Scan bands by its description');
+  if (result.searchGroups !== 1 || !(await ui.getByText('Scan bands', { exact: true }).count())) failures.push('search did not find Scan bands by its description with Deep closed');
   await search.press('n');
   if ((await held()).length) failures.push('a move fired while typing in search');
   await search.fill('');
+  if (await ui.locator('.m-group').count() !== 0) failures.push('clearing the search left Deep open');
+
+  await deep.click();
+  await ui.locator('.m-group').first().waitFor();
+  result.groups = await ui.locator('.m-group').count();
+  if (result.groups !== 13) failures.push(`the panel shows ${result.groups} of 13 groups after opening Deep`);
+  await shoot('deep-open.png');
+  await search.fill('failing screen');
+  await search.fill('');
+  if (await ui.locator('.m-group').count() !== 13) failures.push('Deep closed itself after a search');
 
   await blur();
   await ui.keyboard.down('h');
@@ -81,8 +96,8 @@ async function verifySurface(real, ui, qa, failures) {
   await ui.waitForTimeout(60);
   if (!holding.some(text => text.startsWith('Hold')) || (await held()).length) failures.push(`Hold did not press and release (${holding.join()})`);
   // A press is not an edit: the project does not change, so nothing prepares, pauses or autosaves.
-  const status = ui.locator('.project-title [role=status]');
-  await ui.waitForFunction(() => document.querySelector('.project-title [role=status]')?.textContent === 'Autosaved');
+  const status = ui.locator('.tb-doc-line [role=status]');
+  await ui.waitForFunction(() => document.querySelector('.tb-doc-line [role=status]')?.textContent === 'Autosaved');
   const savedBefore = JSON.stringify(await ui.evaluate(() => window.studio.loadAutosave()));
   const statuses = new Set();
   await ui.keyboard.down('n');
@@ -183,11 +198,11 @@ async function verifySurface(real, ui, qa, failures) {
   await morphSlider.fill('0');
   await ui.getByRole('button', { name: 'Play', exact: true }).click();
 
-  // Mark: not offered on Evolve, which never draws it. On Pulse it is off until a PNG is imported, and removable again.
+  // Mark: not offered on Evolve, which never draws it. On Dense it is off until a PNG is imported, and removable again.
   const markOnEvolve = await ui.getByLabel('Mark PNG file').count();
   if (markOnEvolve !== 0) failures.push('the Mark is offered on Evolve, which never draws it');
   const styleButton = name => ui.getByRole('group', { name: 'Style' }).getByRole('button', { name, exact: true });
-  await styleButton('Pulse').click();
+  await styleButton('Dense').click();
   const markState = () => ui.locator('.m-heading', { hasText: 'Mark' }).locator('small').textContent();
   const markOff = await markState();
   const png = await qa.evaluate(async () => { const canvas = new OffscreenCanvas(24, 12); canvas.getContext('2d').fillRect(2, 2, 20, 8); return Array.from(new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())); });
@@ -203,6 +218,8 @@ async function verifySurface(real, ui, qa, failures) {
   await ui.locator('.inspector-content').evaluate(element => { element.scrollTop = 0; });
   await ui.waitForTimeout(300);
   await ui.locator('#inspector-panel').screenshot({ path: path.join(out, 'control-surface.png') });
+  // The groups are only in the page while Deep is open; measure them open.
+  if (!(await ui.locator('.m-groups').count())) { await deep.click(); await ui.locator('.m-groups').waitFor(); }
   await size(960, 640);
   result.overflow = await ui.evaluate(() => ['.inspector-content', '.meridian-controls', '.m-macros', '.m-pads', '.m-bank', '.m-groups'].filter(selector => { const e = document.querySelector(selector); return e.scrollWidth > e.clientWidth; }).concat(document.documentElement.scrollWidth > innerWidth ? ['page'] : []));
   if (result.overflow.length) failures.push(`horizontal overflow at the minimum width: ${result.overflow.join(', ')}`);
@@ -235,12 +252,14 @@ async function verifyInApp(qa, failures) {
     if (!saved) { failures.push('the Meridian card did not add a layer'); return { added: false }; }
 
     await ui.getByRole('button', { name: 'Shape', exact: true }).click();
+    await ui.locator('.m-deep > summary').click();
     await ui.getByRole('button', { name: /^Rings/ }).click();
     await ui.getByRole('button', { name: /^Nodes/ }).click();
     const animateStructural = await ui.getByTitle('Animate Node density', { exact: true }).count();
     const animateLive = await ui.getByTitle('Animate Ring weight', { exact: true }).count();
     if (animateStructural !== 0) failures.push('Node density, a structural parameter, offers Animate');
     if (animateLive !== 1) failures.push('Ring weight no longer offers Animate');
+    await ui.locator('.m-deep > summary').click();
     await ui.getByRole('button', { name: 'Motion', exact: true }).click();
     const motionOption = await ui.locator('select[aria-label="Motion parameter"] option[value="nodeDensity"]').count();
     const motionLive = await ui.locator('select[aria-label="Motion parameter"] option[value="ringWeight"]').count();

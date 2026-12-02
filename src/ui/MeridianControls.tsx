@@ -192,7 +192,7 @@ async function readMark(file: File): Promise<NonNullable<NonNullable<Layer['meri
   return mark;
 }
 
-/** Off until a PNG is imported. Pulse and Dense only: Evolve never draws it, so there it shows only a stored Mark, to remove. */
+/** Off until a PNG is imported. Dense only: Pulse and Evolve never draw it, so there it shows only a stored Mark, to remove. */
 function MarkControl({ layer, edit, notify }: { layer: Layer; edit: (change: (l: Layer) => Layer) => void; notify: (message: string) => void }) {
   const input = useRef<HTMLInputElement>(null), mark = layer.meridian?.mark;
   const choose = async (file: File | undefined) => {
@@ -206,7 +206,7 @@ function MarkControl({ layer, edit, notify }: { layer: Layer; edit: (change: (l:
   const applies = markApplies(layer);
   if (!applies && !mark) return null;
   return <>
-    <div className="m-heading" title={MARK_HINT}><span>Mark</span><small>{applies ? (mark ? `${mark.width} × ${mark.height}` : 'Off') : 'Pulse and Dense only'}</small></div>
+    <div className="m-heading" title={MARK_HINT}><span>Mark</span><small>{applies ? (mark ? `${mark.width} × ${mark.height}` : 'Off') : 'Dense only'}</small></div>
     <input ref={input} hidden type="file" accept="image/png" aria-label="Mark PNG file" onChange={e => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
     <div className="m-mark-row">
       {applies && <button className={`m-capture m-mark ${mark ? 'is-filled' : ''}`} title={MARK_HINT} onClick={() => input.current?.click()}>{mark ? 'Replace PNG' : 'Import PNG'}</button>}
@@ -273,7 +273,7 @@ export function MeridianControls({ layer, edit, performance, notify, onAnimateKe
   layer: Layer; edit: (change: (l: Layer) => Layer) => void; performance: MeridianPerformance; notify: (message: string) => void;
   onAnimateKey?: (key: string) => void; onStart: () => void; onEnd: () => void;
 }) {
-  const [query, setQuery] = useState(''), [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [query, setQuery] = useState(''), [open, setOpen] = useState<ReadonlySet<string>>(() => new Set()), [deepOpen, setDeepOpen] = useState(false);
   const searching = query.trim().length > 0;
   const groups = filterParameters(PANEL_PARAMETERS, query);
   const locks = layer.meridian?.locks ?? [], evolve = Math.round(layer.params.scoreStyle ?? 2) === 2;
@@ -301,7 +301,9 @@ export function MeridianControls({ layer, edit, performance, notify, onAnimateKe
     {evolve && soundSlot && <MusicBlock slot={soundSlot} />}
     {evolve && <section className="m-block" aria-label="Installation"><InstallationControls surface="map" /></section>}
     <label className="m-search"><Icon name="search" size={14} /><input type="search" aria-label="Search parameters" placeholder={`Search ${PANEL_PARAMETERS.length} parameters`} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} /></label>
-    <div className="m-groups">
+    <details className="m-deep" open={searching || deepOpen} onToggle={e => { if (!searching) setDeepOpen(e.currentTarget.open); }}>
+    <summary onClick={e => { if (searching) e.preventDefault(); }}><span>Deep</span><small>{PANEL_PARAMETERS.length}</small></summary>
+    {(searching || deepOpen) && <div className="m-groups">
       {MERIDIAN_GROUPS.filter(group => groups.has(group)).map(group => {
         const expanded = searching || open.has(group), locked = locks.includes(group);
         return <section className={`m-group ${locked ? 'is-locked' : ''}`} key={group}>
@@ -313,6 +315,7 @@ export function MeridianControls({ layer, edit, performance, notify, onAnimateKe
         </section>;
       })}
       {!groups.size && <p className="m-empty">No parameters match “{query}”.</p>}
-    </div>
+    </div>}
+    </details>
   </div>;
 }

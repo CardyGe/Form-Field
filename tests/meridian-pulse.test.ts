@@ -38,12 +38,51 @@ test('phrases differ from one another across a long run', () => {
   assert.ok(seen.size >= 60, `${seen.size} of 64`);
 });
 
-test('each phrase ends on a single dot', () => {
-  for (let phrase = 0; phrase < 8; phrase++) {
-    const list = draw(at(phrase, 126));
-    assert.equal(list.count, 1);
-    assert.equal(list.data[0], PRIMITIVE.dot);
+test('a Pulse phrase never draws an empty or lone-dot frame', () => {
+  for (const params of [{}, { macroDensity: 0 }] as Record<string, number>[]) for (let phrase = 0; phrase < 8; phrase++) for (let tick = 0; tick < 128; tick++) {
+    const list = draw(at(phrase, tick), params);
+    // Density 0 can legitimately leave one bare ring, but never a lone dot or a lone line.
+    assert.ok(list.count >= 1, `phrase ${phrase} tick ${tick} is empty`);
+    assert.ok(!(list.count === 1 && (list.data[0] === PRIMITIVE.dot || list.data[0] === PRIMITIVE.segment)), `phrase ${phrase} tick ${tick} is a lone dot or line`);
   }
+});
+
+const heroTicks = (params: Record<string, number>, phrase: number, tickSeconds: number) => {
+  const fired: number[] = [];
+  for (let tick = 0; tick < 128; tick++) if (pulseHeroFires(1729, { phrase, tick, frac: 0, ticks: 128, tickSeconds }, params, tick)) fired.push(tick);
+  return fired;
+};
+const joinGaps = (extra: Record<string, number>) => {
+  for (const macroSpeed of [0, .5, 1]) for (const scoreLoopPhrase of [0, 1]) for (let phrase = 0; phrase < 6; phrase++) {
+    const params = { ...MERIDIAN_DEFAULTS, macroSpeed, macroTension: 1, scoreLoopPhrase, ...extra }, tickSeconds = pulseTickSeconds(params);
+    const here = heroTicks(params, phrase, tickSeconds), next = scoreLoopPhrase ? here : heroTicks(params, phrase + 1, tickSeconds);
+    assert.ok(here.length > 0 && next.length > 0, 'both phrases fire');
+    const gap = (128 - here[here.length - 1] + next[0]) * tickSeconds;
+    assert.ok(gap >= 1 / 3, `${gap}s across the join at speed ${macroSpeed}, loop ${scoreLoopPhrase}, phrase ${phrase}`);
+  }
+};
+test('the hero gap holds across a phrase join, loop or not', () => joinGaps({}));
+test('pulseHeroFires keeps the hero gap with the Flash guard grid engaged (heroes only)', () => joinGaps({ macroWeight: 1, macroSpeed: 1, macroDensity: 1 }));
+
+test('with the Flash guard on, no tear starts and no busy relight lands in the last heroEvery ticks', () => {
+  const arcs = (list: DisplayList) => { let n = 0; for (let i = 0; i < list.count; i++) if (list.data[i * STRIDE] === PRIMITIVE.arc) n++; return n; };
+  // Where each spoke points and starts, not where it ends (the end eases in).
+  const spokes = (list: DisplayList) => { const out: string[] = []; for (let i = 0; i < list.count; i++) { const o = i * STRIDE; if (list.data[o] === PRIMITIVE.segment) out.push(`${Math.atan2(list.data[o + 4], list.data[o + 3]).toFixed(4)} ${Math.hypot(list.data[o + 1], list.data[o + 2]).toFixed(4)}`); } return out.sort().join('|'); };
+  let checked = 0;
+  // 124 bpm at Speed 1 is 0.0151 s a tick; lower speeds make the window shorter in ticks.
+  for (const macroSpeed of [1, .75, .5, .1]) for (const macroWeight of [.5, 1]) for (const seed of [1729, 7, 99, 4242, 31337]) for (let phrase = 0; phrase < 6; phrase++) {
+    const params = { ...MERIDIAN_DEFAULTS, macroSpeed, macroWeight, macroGlitch: 1, macroTension: 1, macroOrder: 1, macroDensity: 1, safetyFlashGuard: 1 };
+    const tickSeconds = pulseTickSeconds(params), every = Math.max(2, Math.ceil(0.34 / (tickSeconds * 4)) * 4), last = 128 - every;
+    // The picture at the last tick a hit may land on, aged forward: a hit inside the window would change its tears or spokes.
+    const frame = (tick: number, frac: number) => { const list = new DisplayList(4000); evaluatePulse(seed, { phrase, tick, frac, ticks: 128, tickSeconds }, params, list); return list; };
+    for (let tick = last + 1; tick < 128; tick++) {
+      const held = frame(last, tick - last), now = frame(tick, 0);
+      assert.ok(arcs(now) <= arcs(held), `a tear starts at tick ${tick}, seed ${seed}, phrase ${phrase}, speed ${macroSpeed}`);
+      assert.equal(spokes(now), spokes(held), `spokes change at tick ${tick}, seed ${seed}, phrase ${phrase}, speed ${macroSpeed}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 0);
 });
 
 test('an export holds a whole number of phrases and closes', () => {
