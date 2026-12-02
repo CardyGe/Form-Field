@@ -377,7 +377,6 @@ try {
   };
   /** Every shape's points as the show holds them (stage fractions). */
   const pointsNow = () => studio.evaluate(() => window.__studioTest.show().shapes.map(s => s.points.map(p => [p.x, p.y])));
-  const undoOff = () => studio.getByRole('button', { name: 'Undo', exact: true }).isDisabled();
   const selectedRows = () => studio.locator('.map-shape-list li.map-row.selected').count();
   /** A real press at `from`, moved by `by` pixels in steps, then released (Escape pressed first when asked). */
   const pressMove = async (from, by, { escape = false, steps = 8 } = {}) => {
@@ -399,15 +398,25 @@ try {
     await cursorOver(at(.8, .8), 'default');
   });
 
-  await check('a press that moves 2 px changes nothing: the points and the Undo button stay as they were', async () => {
-    await rectShape();
+  await check('a press that moves 2 px changes nothing: the points stay and it makes no history entry', async () => {
+    await clearStage(); await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]); await tool('Select');
     const at = await geo();
+    const showNow = () => studio.evaluate(() => JSON.stringify(window.__studioTest.show()));
+    const plain = await showNow();
+    await asColour();
+    const withColour = await showNow();
+    assert.notEqual(plain, withColour, 'the colour look did not change the show');
     await clickOn([.8, .8]);
-    const before = JSON.stringify(await pointsNow()), undoWas = await undoOff();
+    const before = JSON.stringify(await pointsNow());
     await pressMove(at(.35, .35), [2, 1], { steps: 2 });
     assert.equal(JSON.stringify(await pointsNow()), before, 'a 2 px press moved the shape');
-    assert.equal(await undoOff(), undoWas, 'a 2 px press changed the Undo button');
+    assert.equal(await showNow(), withColour, 'a 2 px press changed the show');
     assert.equal(await selectedRows(), 1, 'the press did not select the shape');
+    // One Undo must take back the colour (the last real change), not a phantom entry made by the press; Redo restores it.
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.equal(await showNow(), plain, 'Undo after a 2 px press did not undo the colour: the press made a history entry of its own');
+    await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+    assert.equal(await showNow(), withColour, 'Redo did not bring the colour back');
     // Not vacuous: 40 px does move it.
     await pressMove(at(.35, .35), [40, 20]);
     assert.notEqual(JSON.stringify(await pointsNow()), before, 'a 40 px drag did not move the shape');
