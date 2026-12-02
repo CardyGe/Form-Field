@@ -361,8 +361,8 @@ try {
     await waitFor(async () => (await pressed(next)) === 'true', 'Next to read as pressed');
     assert.equal(await pressed(hold), 'false', 'only the matching move is pressed');
     await snapshot('studio-meridian-move');
-    // A composition with Meridian: the status line shows its flash guard.
-    await statusLine().getByText('Flash guard on', { exact: true }).waitFor({ timeout: 3000 });
+    // A composition with Meridian: the status line shows its flash guard, off by default.
+    await statusLine().getByText('Flash guard off', { exact: true }).waitFor({ timeout: 3000 });
     await page.keyboard.up('n');
     await waitFor(async () => (await pressed(next)) === 'false', 'Next to be released');
   });

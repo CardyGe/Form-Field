@@ -14,7 +14,8 @@ const link = (id: string, input: string, target: string): Link => ({ id, input, 
 function meridian(style: number, seed: number, params: Record<string, number> = {}): Project {
   const project = createProject(), layer = createLayer('meridian');
   layer.id = `meridian-${style}-${seed}`;
-  Object.assign(layer.params, { scoreStyle: style, seed, ...params });
+  // The guard is off in a new layer; these shows stay guarded unless a check passes its own setting.
+  Object.assign(layer.params, { scoreStyle: style, seed, safetyFlashGuard: 1, ...params });
   project.schemaVersion = 2; project.layers = [layer]; project.background = '#000000'; project.duration = 2; project.fps = { num: 60, den: 1 };
   return project;
 }

@@ -1693,7 +1693,9 @@ try {
     // The baseline has no limiter at all: Meridian's guard is off in this show and the always-on limiter is switched off.
     const off = await unlimited(async () => { await sleep(800); return captureFlashes(4000); });
     assert.ok(off.flashes >= 4, `the check is not strobing without any limiter: ${JSON.stringify(off)}`);
-    assert.match(await studio.locator('.map-flash-guard').textContent(), /Meridian flash guard is off/);
+    // Off is the default and no warning: the footer stays quiet and the status line says so plainly.
+    assert.equal(await studio.locator('.map-flash-guard').count(), 0, 'a guard that is simply off warns in the footer');
+    assert.equal((await studio.locator('.status-line .sl-guard').textContent()).trim(), 'Flash guard off');
     // Counted from before the strobe starts, so the guard's first second, when it has no rhythm to go on, is included.
     await clearStage(); await sleep(700);
     const counting = captureFlashes(10000);
@@ -1868,10 +1870,13 @@ try {
     assert.ok(timer);
     let raw, seen, wall, guarded;
     // The area guard is the first limiter on a show without Meridian; switched off here, the always-on limiter must hold the strobe alone.
+    // The Output guard is off at every launch, so the first call may find it already off.
     const areaGuard = async on => {
+      const now = await studio.getByRole('button', { name: 'Output guard on', exact: true }).count() > 0;
+      if (now === on) return;
       if (!on) studio.once('dialog', d => d.accept());
-      await studio.getByRole('button', { name: on ? 'Output guard OFF' : 'Output guard on', exact: true }).click();
-      await studio.getByRole('button', { name: on ? 'Output guard on' : 'Output guard OFF', exact: true }).waitFor();
+      await studio.getByRole('button', { name: now ? 'Output guard on' : 'Output guard off', exact: true }).click();
+      await studio.getByRole('button', { name: on ? 'Output guard on' : 'Output guard off', exact: true }).waitFor();
     };
     try {
       await areaGuard(false);
