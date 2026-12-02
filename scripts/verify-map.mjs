@@ -655,6 +655,25 @@ try {
     await wallUntil([[.2, .2], [.6, .6]], c => coloured(c[0]) && coloured(c[1]), 'group shown again');
   });
 
+  await check('Solo: a selected shape that Solo hides can still be moved by its body, and nothing else moves', async () => {
+    await clearStage();
+    await tool('Rectangle'); await dragOn([.1, .1], [.3, .3]); await asColour();
+    await tool('Rectangle'); await dragOn([.5, .5], [.7, .7]); await asColour();
+    await tool('Select');
+    const names = await studio.locator('.map-shape-list li .map-row-name').allTextContents();
+    try {
+      await studio.getByRole('button', { name: `Solo ${names[0]}`, exact: true }).click();
+      await studio.locator('.map-shape-list li .map-shape-name').nth(1).click();
+      const at = await geo();
+      const before = await pointsNow();
+      await pressMove(at(.6, .6), [40, 20]);
+      const after = await pointsNow();
+      assert.deepEqual(after[0], before[0], 'the soloed shape moved');
+      assert.notDeepEqual(after[1], before[1], 'the selected, Solo-hidden shape did not move by its body');
+      assert.equal(await selectedRows(), 1, 'the shape was deselected by the drag');
+    } finally { await studio.getByRole('button', { name: 'Solo on · Clear' }).click({ timeout: 3000 }).catch(() => {}); }
+  });
+
   await check('Snap: a corner drawn onto a neighbour’s corner joins it, and dragging one moves both', async () => {
     await clearStage();
     await tool('Rectangle'); await dragOn([.1, .1], [.2, .2]);
