@@ -245,6 +245,7 @@ try {
   await studio.setViewportSize({ width: 1512, height: 982 }).catch(() => {});
   await studio.getByLabel('Project name', { exact: true }).waitFor();
   await sleep(1200);
+  if (process.env.SOAK_DIAG) await studio.evaluate(() => { const live = new Set(), b = window.__blobs = { size: 0, total: 0 }, c = URL.createObjectURL.bind(URL), r = URL.revokeObjectURL.bind(URL); URL.createObjectURL = o => { const u = c(o); live.add(u); b.size = live.size; b.total++; return u; }; URL.revokeObjectURL = u => { live.delete(u); b.size = live.size; r(u); }; });
   const go = async name => { await studio.locator('header.top-bar').getByRole('button', { name: { Studio: 'Create', Live: 'Camera' }[name] ?? name, exact: true }).click(); };
   const view = () => studio.evaluate(() => window.__studioTest.perform());
 
@@ -352,15 +353,23 @@ try {
   // ---- The run ----
   const t0 = Date.now(), minutesIn = () => (Date.now() - t0) / 60000;
   const memory = [], videoChecks = [];
+  // SOAK_DIAG=1: what the Studio page holds besides JS objects, to find what a native-memory climb is made of. Not a criterion.
+  let cdp = null;
+  const diag = async () => {
+    cdp ??= await studio.context().newCDPSession(studio);
+    const c = await cdp.send('Memory.getDOMCounters'), pm = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
+    const d = await studio.evaluate(() => ({ els: document.querySelectorAll('*').length, canvases: document.querySelectorAll('canvas').length, imgs: document.querySelectorAll('img').length, blobs: window.__blobs?.size ?? null, blobTotal: window.__blobs?.total ?? null }));
+    return { nodes: c.nodes, listeners: c.jsEventListeners, docs: c.documents, layouts: pm.LayoutCount, styleRecalc: pm.RecalcStyleCount, ...d };
+  };
   const sampleMemory = async () => {
     const m = await app.evaluate(({ app: a, BrowserWindow }) => {
       const pidOf = test => BrowserWindow.getAllWindows().find(w => test(w.webContents.getURL()))?.webContents.getOSProcessId();
       const wallPid = pidOf(u => u.includes('#map-output')), studioPid = pidOf(u => !u.includes('#map-output'));
       const list = a.getAppMetrics(), mb = p => p ? Math.round(p.memory.workingSetSize / 1024) : null;
-      return { studio: mb(list.find(p => p.pid === studioPid)), wall: mb(list.find(p => p.pid === wallPid)), gpu: mb(list.find(p => p.type === 'GPU')), total: Math.round(list.reduce((s, p) => s + p.memory.workingSetSize, 0) / 1024) };
+      return { studioPriv: Math.round(list.find(p => p.pid === studioPid).memory.privateBytes / 1024), studio: mb(list.find(p => p.pid === studioPid)), wall: mb(list.find(p => p.pid === wallPid)), gpu: mb(list.find(p => p.type === 'GPU')), total: Math.round(list.reduce((s, p) => s + p.memory.workingSetSize, 0) / 1024) };
     });
     const heap = page => page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576)).catch(() => null);
-    memory.push({ min: round(minutesIn()), ...m, studioHeap: await heap(studio), wallHeap: await heap(wall) });
+    memory.push({ min: round(minutesIn()), ...m, studioHeap: await heap(studio), wallHeap: await heap(wall), ...(process.env.SOAK_DIAG ? { diag: await diag() } : {}) });
   };
   /** The video's playback, and how far it is from where the beat says a locked loop should be (0 to 0.5 of a loop). */
   const checkVideo = async pace => {
