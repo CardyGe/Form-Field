@@ -34,8 +34,8 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
   const lookDrag = useLookDrag();
   const [over, setOver] = useState<string | null>(null);
   useEffect(() => () => setHighlight([]), []);
-  // A row that goes (deleted) never hears its pointerleave, and Undo would bring the shape back lit: drop the highlight when the shapes change.
-  const shapeIds = map.show.shapes.map(s => s.id).join(' ');
+  // A row that goes (deleted) never hears its pointerleave, and Undo would bring the shape back lit: drop the highlight when the shapes or their groups change.
+  const shapeIds = map.show.shapes.map(s => `${s.id}:${s.groupId}`).join(' ');
   useEffect(() => setHighlight([]), [shapeIds]);
   useEffect(() => { if (!lookDrag) setOver(null); }, [lookDrag]);
   const takes = (shape: Shape) => lookDrag && map.loaded && canTakeDrop(map.show, shape.id);

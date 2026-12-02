@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, selectionBox, transformFor, marqueeSelect, crossedThreshold, samePick, grabOffset, dragTo, GRAB_PX, BOX_OUTSET_PX, type Selection } from '../src/map/gestures';
+import { pick, selectionBox, transformFor, marqueeSelect, crossedThreshold, samePick, grabOffset, dragTo, pickable, GRAB_PX, BOX_OUTSET_PX, type Selection } from '../src/map/gestures';
 import { createShow, shapeExtras, STAGE_SIZE, type CurvePoint, type Shape } from '../src/map/show';
 import { transformRing } from '../src/map/outline';
 
@@ -163,4 +163,14 @@ test('a drag keeps the grabbed point where it was under the pointer: no jump at 
   const to = dragTo(px(.5 * W + 17, .5 * H - 6), grab);
   assert.ok(Math.abs(to.x * W - (.5 * W + 6)) < 1e-9 && Math.abs(to.y * H - .5 * H) < 1e-9);
   assert.deepEqual(dragTo(press, grab), corner);
+});
+
+test('a selected shape that Solo hides can still be grabbed by its body, but an unselected one cannot', () => {
+  const s = show(shape('a', sq(.1, .1, .3, .3)), shape('b', sq(.5, .5, .7, .7)));
+  const inB = px(.6 * W, .6 * H);
+  assert.deepEqual(pick(inB, s, none, reach, {}, ['a']), { kind: 'empty' });
+  assert.deepEqual(pick(inB, s, { ids: ['b'], ring: -1, index: null }, reach, {}, ['a']), { kind: 'shape', shapeId: 'b' });
+  assert.equal(pickable(s, s.shapes[1], ['a'], []), false);
+  assert.equal(pickable(s, s.shapes[1], ['a'], ['b']), true);
+  assert.equal(pickable(s, { ...s.shapes[1], visible: false }, ['a'], ['b']), false);
 });

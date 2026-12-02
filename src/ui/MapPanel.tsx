@@ -17,7 +17,7 @@ import { useCommands, useContextKeys } from '../commands/CommandProvider';
 import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-commands';
 import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map/outline';
 import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
-import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, dragTo, grabOffset, marqueeSelect, pick, samePick, selectionBox, transformFor, type Box, type BoxHandle, type Picked } from '../map/gestures';
+import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, dragTo, grabOffset, marqueeSelect, pick, pickable, samePick, selectionBox, transformFor, type Box, type BoxHandle, type Picked } from '../map/gestures';
 import { hoverCursor } from '../map/hover';
 import { drawHover } from './mapHover';
 import { onHighlight } from './mapHighlight';
@@ -431,9 +431,9 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         const exclude = [d.shapeId, ...(joined && from ? joinedAnchors(map.show, d.shapeId, from).map(j => j.shapeId) : [])];
         return { type: 'movePoint', shapeId: d.shapeId, ring: d.ring, index: d.index, to: snapped(at, e, exclude), joined };
       }
-      case 'pin': return { type: 'movePin', shapeId: d.shapeId, index: d.index, to: snapped(clampToStage(dragTo(raw, d.grab)), e, [d.shapeId]) };
+      case 'pin': return { type: 'movePin', shapeId: d.shapeId, index: d.index, to: snapped(dragTo(raw, d.grab), e, [d.shapeId]) };
       case 'corner': setSnapMark(null); return { type: 'moveStageCorner', index: d.index, to: dragTo(raw, d.grab) };
-      case 'handle': setSnapMark(null); return { type: 'moveHandle', shapeId: d.shapeId, ring: d.ring, index: d.index, which: d.which, to: clampToStage(dragTo(raw, d.grab)), mirror: !e.altKey };
+      case 'handle': setSnapMark(null); return { type: 'moveHandle', shapeId: d.shapeId, ring: d.ring, index: d.index, which: d.which, to: dragTo(raw, d.grab), mirror: !e.altKey };
       case 'box': {
         const m = transformFor(d.handle, d.start, stagePx(raw), d.box, e.shiftKey);
         return { type: 'transformShapes', shapeIds: d.shapeIds, matrix: m };
@@ -482,7 +482,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     if (cornersMode) {
       const free = pointerFree(e), here = stagePx(free), r = CORNER_PX * 1.5 * screenScale(), area = e.currentTarget;
       const i = stageCornerPoints(map.show).findIndex(q => { const c = stagePx(visibleCorner(q, canvas.current!, area)); return Math.hypot(c.x - here.x, c.y - here.y) <= r; });
-      if (i >= 0) { setCornerIndex(i); drag.current = { kind: 'corner', index: i, start: free, grab: grabOffset(visibleCorner(stageCornerPoints(map.show)[i], canvas.current!, area), free), down: { x: e.clientX, y: e.clientY }, armed: false }; e.currentTarget.setPointerCapture(e.pointerId); }
+      if (i >= 0) { setCornerIndex(i); drag.current = { kind: 'corner', index: i, start: free, grab: grabOffset(stageCornerPoints(map.show)[i], free), down: { x: e.clientX, y: e.clientY }, armed: false }; e.currentTarget.setPointerCapture(e.pointerId); }
       return;
     }
     if (tool === 'pen') {
@@ -596,6 +596,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const finishDrag = (e: PointerEvent<HTMLElement>, commit: boolean) => {
     const d = drag.current;
     clearDrag();
+    // Still over the stage: look again from here, so the light and cursor follow the click (or the cancelled drag) without a move.
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+      lastPointer.current = { clientX: e.clientX, clientY: e.clientY, shift: e.shiftKey, alt: e.altKey };
+      refreshHover(lastPointer.current);
+    } else lastPointer.current = null;
     if (!d || !commit) return;
     const raw = pointerFor(d, e);
     if (d.kind === 'pen-handle') return;
@@ -718,7 +724,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     if (!map.loaded || cornersMode) return;
     const at = stageFromPointer(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY);
     // The topmost visible shape under the pointer, as a left click would pick.
-    const hit = [...map.show.shapes].reverse().find(s => isShapeShown(map.show, s) && hitShape(at, s.points, s.holes));
+    const hit = [...map.show.shapes].reverse().find(s => pickable(map.show, s, map.soloed, map.selectedIds) && hitShape(at, s.points, s.holes));
     openMenu(e.clientX, e.clientY, hit?.id ?? null);
   };
   const menuEntries = (shapeId: string | null): MenuEntry[] => {

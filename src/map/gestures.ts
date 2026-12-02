@@ -64,6 +64,9 @@ export function boxHandles(box: Box, reach: Pick<Reach, 'outsetPx' | 'turnPx'>):
   };
 }
 
+/** A shape a press can reach: shown on the stage, where a selected shape counts as shown even when Solo hides it (its outline and handles are drawn). */
+export const pickable = (show: Shapes, s: Shape, soloed: string[], selectedIds: string[]): boolean => shownOnWall(show, s, soloed) || (selectedIds.includes(s.id) && isShapeShown(show, s));
+
 /**
  * What a press at `at` (stage fractions) grabs: the chosen point's handles, points, box handles, sides, a shape, or nothing.
  * `mods`: Shift adds to the selection and Alt copies, so under either an unselected shape's corner is not grabbed in one press.
@@ -71,7 +74,7 @@ export function boxHandles(box: Box, reach: Pick<Reach, 'outsetPx' | 'turnPx'>):
  */
 export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach, mods: { shift?: boolean; alt?: boolean } = {}, soloed: string[] = []): Picked {
   const p = toPx(at);
-  const shownHere = (s: Shape) => shownOnWall(show, s, soloed);
+  const shownHere = (s: Shape) => pickable(show, s, soloed, selection.ids);
   const selected = show.shapes.filter(s => selection.ids.includes(s.id) && isShapeShown(show, s));
   const editable = selected.length === selection.ids.length && selected.length > 0 && !selected.some(s => isShapeLocked(show, s));
   const single = editable && selected.length === 1 ? selected[0] : null;
