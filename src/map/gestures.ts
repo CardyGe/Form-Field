@@ -31,12 +31,10 @@ export function crossedThreshold(from: Point, to: Point, px = DRAG_START_PX): bo
   return Math.hypot(to.x - from.x, to.y - from.y) >= px;
 }
 
-/** Same thing picked; a side ignores `t`, so hover does not repaint while sliding along one side. */
+/** Same thing picked, including how far along a side (the hover dot follows the pointer). */
 export function samePick(a: Picked | null, b: Picked | null): boolean {
   if (!a || !b) return a === b;
-  if (a.kind === 'side' && b.kind === 'side') return a.shapeId === b.shapeId && a.ring === b.ring && a.index === b.index;
-  const { t: _a, ...x } = a as Picked & { t?: number }, { t: _b, ...y } = b as Picked & { t?: number };
-  return JSON.stringify(Object.entries(x).sort()) === JSON.stringify(Object.entries(y).sort());
+  return JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 }
 
 const toPx = (p: Point): Point => ({ x: p.x * STAGE_SIZE.width, y: p.y * STAGE_SIZE.height });
@@ -62,7 +60,8 @@ export function boxHandles(box: Box, reach: Pick<Reach, 'outsetPx' | 'turnPx'>):
 }
 
 /** What a press at `at` (stage fractions) grabs: the chosen point's handles, points, box handles, sides, a shape, or nothing. */
-export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach): Picked {
+/** `mods`: Shift adds to the selection and Alt copies, so under either an unselected shape's corner is not grabbed in one press. */
+export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach, mods: { shift?: boolean; alt?: boolean } = {}): Picked {
   const p = toPx(at);
   const selected = show.shapes.filter(s => selection.ids.includes(s.id) && isShapeShown(show, s));
   const editable = selected.length === selection.ids.length && selected.length > 0 && !selected.some(s => isShapeLocked(show, s));
@@ -106,7 +105,7 @@ export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach
   // but only if it is free and unselected; otherwise it blocks the shapes below (never reach through it).
   const top = [...show.shapes].reverse().find(s => isShapeShown(show, s)
     && (hitShape(at, s.points, s.holes) || rings(s).some(ring => ring.some(q => dist(p, toPx(q)) <= reach.reachPx))));
-  if (top && !selection.ids.includes(top.id) && !isShapeLocked(show, top)) {
+  if (top && !mods.shift && !mods.alt && !selection.ids.includes(top.id) && !isShapeLocked(show, top)) {
     let best: { ring: number; index: number; d: number } | null = null;
     rings(top).forEach((ring, r) => ring.forEach((point, index) => {
       const d = dist(p, toPx(point));

@@ -118,14 +118,23 @@ test('zones of a corner and its box handle do not overlap', () => {
   assert.ok(Math.hypot(BOX_OUTSET_PX, BOX_OUTSET_PX) >= 2 * GRAB_PX);
 });
 
-test('samePick: a side differs by shape and index, not t', () => {
+test('samePick: a side differs by shape, index and how far along it', () => {
   const side = (shapeId: string, index: number, t: number) => ({ kind: 'side' as const, shapeId, ring: -1, index, t });
-  assert.equal(samePick(side('a', 1, .2), side('a', 1, .8)), true);
+  assert.equal(samePick(side('a', 1, .2), side('a', 1, .2)), true);
+  assert.equal(samePick(side('a', 1, .2), side('a', 1, .8)), false);
   assert.equal(samePick(side('a', 1, .2), side('a', 2, .2)), false);
   assert.equal(samePick(side('a', 1, .2), side('b', 1, .2)), false);
   assert.equal(samePick(null, null), true);
   assert.equal(samePick(null, { kind: 'empty' }), false);
   assert.equal(samePick({ kind: 'box', handle: 'nw' }, { kind: 'box', handle: 'ne' }), false);
+});
+
+test('Shift and Alt skip the one-press corner of an unselected shape', () => {
+  const s = show(shape('b', sq(.5, .5, .7, .7)));
+  const at = px(.5 * W + 3, .5 * H);
+  assert.equal(pick(at, s, none, reach).kind, 'point');
+  assert.deepEqual(pick(at, s, none, reach, { shift: true }), { kind: 'shape', shapeId: 'b' });
+  assert.deepEqual(pick(at, s, none, reach, { alt: true }), { kind: 'shape', shapeId: 'b' });
 });
 
 test('a locked or selected shape on top blocks the corners of the shape below it', () => {
