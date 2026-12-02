@@ -144,7 +144,7 @@ function mapSession(): Session {
   const bridge = window.studio?.map;
   const created: Session = {
     state: initialMapState(createShow()), loaded: false, saveFailed: false, onSaveResult: null,
-    outputOpen: false, sentSources: new Map(), blackout: false, flashGuard: true, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
+    outputOpen: false, sentSources: new Map(), blackout: false, flashGuard: false, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
     solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, loadNotice: null,
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;

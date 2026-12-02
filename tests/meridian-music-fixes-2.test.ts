@@ -12,7 +12,7 @@ import { MeridianRenderer, type MeridianRuntime } from '../src/rendering/Meridia
 import { PRIMITIVE } from '../src/meridian/types';
 import type { Layer, Project } from '../src/shared/types';
 
-const DT = 1 / 60, on = { ...MERIDIAN_DEFAULTS }, idle: EvolveMoves = { next: false, hold: false, drop: false, collapse: false, burst: false };
+const DT = 1 / 60, on = { ...MERIDIAN_DEFAULTS, safetyFlashGuard: 1 }, idle: EvolveMoves = { next: false, hold: false, drop: false, collapse: false, burst: false };
 
 function defaultList(seed: number, aspect: number, evolution: number): Float32Array {
   const transport = createEvolveTransport(), list = new DisplayList(2000), p = { ...MERIDIAN_DEFAULTS };

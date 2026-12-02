@@ -15,7 +15,7 @@ import type { Project } from '../src/shared/types';
 const TAU = Math.PI * 2;
 const meridian = (style = 2, extra: Record<string, number> = {}): Project => {
   const project = createProject(), layer = createLayer('meridian');
-  Object.assign(layer.params, { scoreStyle: style, ...extra });
+  Object.assign(layer.params, { scoreStyle: style, safetyFlashGuard: 1, ...extra });
   project.layers = [layer];
   return project;
 };
@@ -89,6 +89,15 @@ test('the wall guard follows the show: none without Meridian, the strictest sett
   assert.equal(policy(hidden).present, false, 'a hidden layer is not on the wall');
 });
 
+test('a new Meridian layer has its guard off, so the wall is not guarded unless a layer turns it on', () => {
+  const project = createProject(); project.layers = [createLayer('meridian')];
+  assert.equal(project.layers[0].params.safetyFlashGuard, 0);
+  assert.deepEqual({ present: policy(project).present, on: policy(project).on, warn: policy(project).warn }, { present: true, on: false, warn: true });
+  const missing = createProject(), layer = createLayer('meridian'); delete layer.params.safetyFlashGuard; missing.layers = [layer];
+  assert.equal(policy(missing).on, false, 'a saved layer without the setting follows the default: off');
+  assert.equal(policy(meridian(2, { safetyFlashGuard: 1 })).on, true, 'a layer that stores the guard on keeps it');
+});
+
 test('a structural link on Dense is held until the loop comes round; a saved edit is not', () => {
   const hold = new StructureHold(), project = meridian(1, { ringCount: 6 });
   const link = (value: number) => [{ layer: 0, key: 'ringCount', value }, { layer: 0, key: 'lightExposure', value: 1.5 }];
@@ -115,16 +124,18 @@ test('Map shows the guard state and any limiter error of a Live playing Meridian
   const none = policy(createProject());
   const calm = { limiting: false, failed: false };
   // A show with no Meridian anywhere: nothing to say, whatever Live reports for another look.
-  assert.deepEqual(mapGuardStatus(none, false, calm, { limiting: true, error: 'x' }), { warning: null, limiting: false });
+  assert.deepEqual(mapGuardStatus(none, false, calm, { limiting: true, error: 'x' }), { warning: null, limiting: false, on: false });
   // Live plays Meridian: its own limiter's state reaches the footer.
-  assert.deepEqual(mapGuardStatus(none, true, calm, { limiting: true, error: null }), { warning: null, limiting: true });
+  assert.deepEqual(mapGuardStatus(none, true, calm, { limiting: true, error: null }), { warning: null, limiting: true, on: true });
   assert.match(mapGuardStatus(none, true, calm, { limiting: false, error: 'the flash limiter could not start' }).warning ?? '', /Flash limiter unavailable.*Live/);
-  assert.deepEqual(mapGuardStatus(none, true, calm, null), { warning: null, limiting: false }, 'Live not drawing yet');
+  assert.deepEqual(mapGuardStatus(none, true, calm, null), { warning: null, limiting: false, on: true }, 'Live not drawing yet');
   // The wall's own guard is unchanged.
   const guarded = policy(meridian()), off = policy(meridian(2, { safetyFlashGuard: 0 }));
-  assert.deepEqual(mapGuardStatus(guarded, false, { limiting: true, failed: false }, null), { warning: null, limiting: true });
+  assert.deepEqual(mapGuardStatus(guarded, false, { limiting: true, failed: false }, null), { warning: null, limiting: true, on: true });
   assert.equal(mapGuardStatus(guarded, false, { limiting: false, failed: true }, null).warning, 'Flash limiter unavailable: only the basic wall limiter is running');
-  assert.equal(mapGuardStatus(off, false, calm, null).warning, 'Meridian flash guard is off: only the basic wall limiter is running');
+  assert.equal(mapGuardStatus(guarded, false, { limiting: false, failed: true }, null).on, false, 'a guard that cannot run is not shown as on');
+  // A guard that is simply off is the default, not a warning: the footer stays quiet and the status line says off.
+  assert.deepEqual(mapGuardStatus(off, false, calm, null), { warning: null, limiting: false, on: false });
   const { readFileSync } = await import('node:fs');
   assert.ok(/mapGuardStatus\(/.test(readFileSync(new URL('../src/ui/MapPanel.tsx', import.meta.url), 'utf8')), 'the footer uses the rule');
 });

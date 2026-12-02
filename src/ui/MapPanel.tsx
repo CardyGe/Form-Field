@@ -842,11 +842,11 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // A Live playing Meridian runs its own flash limiter; its state and any error show here too.
   const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
   useMorphogenMidimix(usesLive(map.show) && map.live?.look === 'morphogen', () => map.outputOpen ? map.wallState?.live?.midimix : compositor.current?.stats().live?.midimix);
-  const { warning: guardWarning, limiting: guardLimiting } = mapGuardStatus(guardPolicy, liveMeridian,
+  const { warning: guardWarning, limiting: guardLimiting, on: guardOn } = mapGuardStatus(guardPolicy, liveMeridian,
     { limiting: map.outputOpen ? !!wall?.flashGuard?.limiting : localLimiting, failed: !!(map.outputOpen ? wall?.flashGuard?.failed : localFailed) },
     map.outputOpen ? wall?.live?.limiter ?? null : localLiveLimiter);
-  // The status line's flash guard: off whenever the footer warns about it.
-  useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
+  // The status line's flash guard: on while a guard runs; off, quietly, when none does or the footer warns it cannot.
+  useFlashGuardStatus(guardPolicy.present || liveMeridian ? guardOn : null);
   const qualityReduced = map.outputOpen ? !!wall?.meridianQuality?.reduced : localReduced;
   const soloOn = map.solo.shapes.length + map.solo.groups.length > 0;
   // Looks on the Details card makes the selection what a click in the library fills, until the selection changes.

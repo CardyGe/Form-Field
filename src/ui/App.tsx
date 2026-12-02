@@ -50,7 +50,7 @@ import MapPanel from './MapPanel';
 import PerformPanel from './PerformPanel';
 import { MeridianControls, useMeridianPerformance, type MeridianPerformance } from './MeridianControls';
 import { listensToMusic, motionParameters } from '../meridian/panel';
-import { motionIgnored } from '../meridian/parameters';
+import { MERIDIAN_DEFAULTS, motionIgnored } from '../meridian/parameters';
 import { sameCanvasValues } from '../core/canvas-interaction';
 import { loadInstallation } from './installation';
 import { CommandProvider, useCommands, useContextKeys, useRegistry } from '../commands/CommandProvider';
@@ -320,9 +320,9 @@ export default function App() {
   const hasEmber = project.layers.some(l => l.visible && l.kind === 'scope' && l.params.scopeMode === 1);
   const hasMeridian = project.layers.some(listensToMusic);
   const hasTileAudio = project.layers.some(usesTileLightAudio);
-  const flashGuardOff = project.layers.some(l => l.visible && l.kind === 'meridian' && (l.params.safetyFlashGuard ?? 1) < .5);
+  const flashGuardOn = project.layers.some(l => l.visible && l.kind === 'meridian' && (l.params.safetyFlashGuard ?? MERIDIAN_DEFAULTS.safetyFlashGuard) >= .5);
   // The status line's flash guard while Create shows; Camera, Map and Perform set their own.
-  useFlashGuardStatus(mode !== 'studio' ? undefined : project.layers.some(l => l.visible && l.kind === 'meridian') ? !flashGuardOff : null);
+  useFlashGuardStatus(mode !== 'studio' ? undefined : project.layers.some(l => l.visible && l.kind === 'meridian') ? flashGuardOn : null);
   useEffect(() => {
     if (!emberSound || mode !== 'studio' || !(hasEmber || hasMeridian || hasTileAudio)) return;
     let shown = 0;
@@ -838,7 +838,7 @@ export default function App() {
       <div className={`preview-stage${lookDragging ? ' drop-ok' : ''}${lookDragging && viewerOver ? ' drop-over' : ''}`}
         onDragEnter={lookOver} onDragOver={lookOver}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setViewerOver(false); }}
-        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}>{flashGuardOff && <div className="m-flash-warning" role="alert">Meridian flash guard is off</div>}<Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
+        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}><Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
         const current = projectRef.current;
         const before = current.layers.find(l => l.id === layer.id);
         if (before && !sameCanvasValues(before, layer)) replace({ ...current, layers: current.layers.map(l => l.id === layer.id ? layer : l) }, record);

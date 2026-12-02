@@ -54,11 +54,11 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const perform = usePerform();
   const { view, service } = perform;
   const set = map.show.performance;
-  // The status line's flash guard, for the show's Meridian layers (and a Live playing Meridian): off whenever Map's footer would warn.
+  // The status line's flash guard, for the show's Meridian layers (and a Live playing Meridian): on while a guard runs, off when none does or Map's footer would warn.
   const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
   const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
-  const guardWarning = mapGuardStatus(guardPolicy, liveMeridian, { limiting: false, failed: !!map.wallState?.flashGuard?.failed }, map.wallState?.live?.limiter ?? null).warning;
-  useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
+  const guardOn = mapGuardStatus(guardPolicy, liveMeridian, { limiting: false, failed: !!map.wallState?.flashGuard?.failed }, map.wallState?.live?.limiter ?? null).on;
+  useFlashGuardStatus(guardPolicy.present || liveMeridian ? guardOn : null);
   // Perform's everyday status in the status line: whether the show runs, and how many scenes it has.
   const scenes = set.scenes.length;
   const showNote = `${view.running ? 'Show running' : 'Show stopped'} · ${scenes} scene${scenes === 1 ? '' : 's'}`;

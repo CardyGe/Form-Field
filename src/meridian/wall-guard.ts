@@ -22,7 +22,7 @@ export function wallGuardPolicy(projects: Iterable<{ layers: readonly GuardLayer
   for (const project of projects) for (const layer of project.layers) {
     if (!layer.visible || layer.kind !== 'meridian') continue;
     present = true;
-    if (setting(layer.params.safetyFlashGuard, 1) < 0.5) { warn = true; continue; }
+    if (setting(layer.params.safetyFlashGuard, MERIDIAN_DEFAULTS.safetyFlashGuard) < 0.5) { warn = true; continue; }
     on = true;
     settings.safetyMaxFlashes = Math.min(settings.safetyMaxFlashes, setting(layer.params.safetyMaxFlashes, 3));
     settings.safetyRedLimit = Math.min(settings.safetyRedLimit, setting(layer.params.safetyRedLimit, 0.5));
@@ -45,12 +45,12 @@ export function guardBeforeCompositions(policy: WallGuardPolicy): WallGuardPolic
 }
 
 /** What Map's footer says about flash limiting: the wall's own guard, and the limiter of a Live that plays Meridian. The basic
- * wall limiter runs on every wall whatever this says, so a warning never claims the wall is unlimited. */
+ * wall limiter runs on every wall whatever this says, so a warning never claims the wall is unlimited. A guard that is simply
+ * off (the default) is no warning: `on` is what the status line shows. Only a guard that is on and cannot run warns. */
 export function mapGuardStatus(policy: WallGuardPolicy, liveMeridian: boolean, wall: { limiting: boolean; failed: boolean },
-  live: { limiting: boolean; error: string | null } | null): { warning: string | null; limiting: boolean } {
+  live: { limiting: boolean; error: string | null } | null): { warning: string | null; limiting: boolean; on: boolean } {
   const liveFailed = liveMeridian && !!live?.error;
   const warning = policy.on && wall.failed ? 'Flash limiter unavailable: only the basic wall limiter is running'
-    : liveFailed ? 'Flash limiter unavailable on Live: only the basic wall limiter covers Meridian Live'
-    : policy.warn ? (policy.on ? 'Meridian flash guard is off on one layer' : 'Meridian flash guard is off: only the basic wall limiter is running') : null;
-  return { warning, limiting: (policy.on && wall.limiting) || (liveMeridian && !!live?.limiting) };
+    : liveFailed ? 'Flash limiter unavailable on Live: only the basic wall limiter covers Meridian Live' : null;
+  return { warning, limiting: (policy.on && wall.limiting) || (liveMeridian && !!live?.limiting), on: !warning && (policy.on || liveMeridian) };
 }

@@ -66,7 +66,7 @@ export class LiveRenderer {
   settings: LiveSettings = defaultLiveSettings();
   blackout = false;
   /** Holds back rapid flashing in the artwork. Map turns this off for its Live, because the wall has its own guard. */
-  flashGuard = true;
+  flashGuard = false;
   /** This frame's sound, beat, tempo and MIDI; the settings' links read them. */
   signals: Signals = {};
   private readonly modulator = new LiveModulator();
