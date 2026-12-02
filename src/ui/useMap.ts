@@ -170,6 +170,8 @@ function mapSession(): Session {
     show: () => created.state.show,
     live: () => created.live,
   });
+  // A show unticks Marks on wall even while Map is not on screen (the hook below does the same for a mounted Map).
+  performService().subscribe(v => { if (v.running) created.marksOnWall = false; });
   session = created;
   void loadSaved(created);
   return created;
