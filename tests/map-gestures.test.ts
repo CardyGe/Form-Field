@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, selectionBox, transformFor, marqueeSelect, crossedThreshold, samePick, GRAB_PX, BOX_OUTSET_PX, type Selection } from '../src/map/gestures';
+import { pick, selectionBox, transformFor, marqueeSelect, crossedThreshold, samePick, grabOffset, dragTo, GRAB_PX, BOX_OUTSET_PX, type Selection } from '../src/map/gestures';
 import { createShow, shapeExtras, STAGE_SIZE, type CurvePoint, type Shape } from '../src/map/show';
 import { transformRing } from '../src/map/outline';
 
@@ -143,4 +143,24 @@ test('a locked or selected shape on top blocks the corners of the shape below it
   const at = px(.3 * W + 2, .3 * H + 2);
   assert.deepEqual(pick(at, mk({ locked: true }), none, reach), { kind: 'shape', shapeId: 'top' });
   assert.deepEqual(pick(at, mk({}), { ids: ['top'], ring: -1, index: null }, reach), { kind: 'shape', shapeId: 'top' });
+});
+
+test('a shape Solo hides is neither lit, grabbed, nor blocking the corners below it', () => {
+  // low's corner (.3,.3) lies inside top's body; Solo leaves only low on the stage.
+  const s = show(shape('low', sq(.3, .3, .6, .6)), shape('top', sq(.2, .2, .5, .5)));
+  const at = px(.3 * W + 2, .3 * H + 2);
+  assert.deepEqual(pick(at, s, none, reach), { kind: 'shape', shapeId: 'top' });
+  assert.deepEqual(pick(at, s, none, reach, {}, ['low']), { kind: 'point', shapeId: 'low', ring: -1, index: 0 });
+  // top's own corner and body: nothing there while soloed out.
+  assert.deepEqual(pick(px(.2 * W + 2, .2 * H + 2), s, none, reach, {}, ['low']), { kind: 'empty' });
+  assert.deepEqual(pick(px(.25 * W, .25 * H), s, none, reach, {}, ['low']), { kind: 'empty' });
+});
+
+test('a drag keeps the grabbed point where it was under the pointer: no jump at the threshold', () => {
+  const corner = px(.5 * W, .5 * H), press = px(.5 * W + 11, .5 * H - 6);
+  const grab = grabOffset(corner, press);
+  // Pointer moves 6 px right: the corner moves 6 px, not 11.
+  const to = dragTo(px(.5 * W + 17, .5 * H - 6), grab);
+  assert.ok(Math.abs(to.x * W - (.5 * W + 6)) < 1e-9 && Math.abs(to.y * H - .5 * H) < 1e-9);
+  assert.deepEqual(dragTo(press, grab), corner);
 });

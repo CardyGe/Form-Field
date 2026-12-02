@@ -787,6 +787,8 @@ export function useMap(onError: (message: string) => void) {
   }, [step]);
   const [performing, setPerforming] = useState(() => performService().running);
   useEffect(() => { setPerforming(performService().running); return performService().subscribe(v => setPerforming(v.running)); }, []);
+  // Marks on the wall are ticked again after a show: they never come back on the projector by themselves.
+  useEffect(() => { if (performing) { kept.marksOnWall = false; setMarksOnWallState(false); } }, [performing]);
 
   const setBlackout = (on: boolean) => { kept.blackout = on; setMapStatus({ blackout: on }); setBlackoutState(on); if (outputOpen) bridge?.send({ type: 'blackout', on }); };
   const setFlashGuard = (on: boolean) => { kept.flashGuard = on; setFlashGuardState(on); if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };

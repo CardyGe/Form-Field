@@ -8,6 +8,12 @@ const px = (p: Point): Point => ({ x: p.x * STAGE_SIZE.width, y: p.y * STAGE_SIZ
 
 export function drawHover(ctx: CanvasRenderingContext2D, picked: Picked | null, show: ShowDocument, k: number, handlePx: number, boxPoint: Point | null): void {
   if (!picked || picked.kind === 'empty') return;
+  ctx.save();
+  draw(ctx, picked, show, k, handlePx, boxPoint);
+  ctx.restore();
+}
+
+function draw(ctx: CanvasRenderingContext2D, picked: Exclude<Picked, { kind: 'empty' }>, show: ShowDocument, k: number, handlePx: number, boxPoint: Point | null): void {
   const ring = (at: Point, r: number) => { ctx.beginPath(); ctx.arc(at.x, at.y, r, 0, Math.PI * 2); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * k; ctx.stroke(); };
   if (picked.kind === 'box') { if (boxPoint) ring(boxPoint, handlePx * 0.9); return; }
   const shape = show.shapes.find(s => s.id === picked.shapeId);
@@ -19,7 +25,7 @@ export function drawHover(ctx: CanvasRenderingContext2D, picked: Picked | null, 
     if (picked.kind === 'side') {
       const g = px(pointOnSide(picked.ring < 0 ? shape.points : shape.holes[picked.ring], picked.index, picked.t));
       ctx.beginPath(); ctx.arc(g.x, g.y, 5 * k, 0, Math.PI * 2); ctx.fillStyle = '#00e0ff'; ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5 * k; ctx.stroke();
     }
     return;
   }
