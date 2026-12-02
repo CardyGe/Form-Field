@@ -49,8 +49,8 @@ function Hold({ label, text, className, event, id, press, release }: { label: st
     onKeyUp={e => { if (e.key === 'Enter') { e.stopPropagation(); release(id); } }}>{text}</button>;
 }
 
-export default function ControllerSurface({ view, set, held, press, release, control, sendAll }: {
-  view: PerformView; set: PerformanceSet; held: ReadonlySet<string>;
+export default function ControllerSurface({ view, set, focus, onFocus, held, press, release, control, sendAll }: {
+  view: PerformView; set: PerformanceSet; /** The zone the live dials play, during a show. */ focus: number | null; onFocus: (zone: number) => void; held: ReadonlySet<string>;
   press: (e: ControlEvent) => void; release: (id: string) => void; control: (e: ControlEvent) => void; sendAll: () => void;
 }) {
   const { controls, launcher, clock, running, shift, bursts } = view;
@@ -64,7 +64,8 @@ export default function ControllerSurface({ view, set, held, press, release, con
       const amber = queuedZones.has(strip) ? 'flash' : launcher.playing[strip] !== null ? 'on' : '';
       const red = bursts[strip] || held.has(`red-${strip}`) ? 'on' : strip === 0 && onBeat ? 'beat' : '';
       return <div className="pf-strip" key={strip}>
-        <div className="pf-strip-head"><b>{strip + 1}</b><span>{set.zones[strip]?.name}</span></div>
+        <button type="button" className="pf-strip-head" disabled={!running} aria-pressed={focus === strip} aria-label={`Dial zone ${strip + 1}`} title={running ? 'Show this zone\'s look on the live dials' : undefined}
+          onClick={() => onFocus(strip)}><b>{strip + 1}</b><span>{set.zones[strip]?.name}</span></button>
         <div className="pf-knobs">{names.map((short, k) => <Knob key={short} short={short} label={`Strip ${strip + 1} ${short}`} value={controls.knobs[strip][k]}
           inactive={k === 0 && sourceOf(strip) === LIVE_SOURCE_ID} onChange={value => control({ kind: 'knob', strip, knob: k as 0 | 1 | 2, value })} />)}</div>
         <div className="pf-strip-lower">

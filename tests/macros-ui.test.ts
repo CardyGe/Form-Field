@@ -6,6 +6,7 @@ import { MacroBar } from '../src/ui/MacroBar';
 import { MacroPins, Parameter } from '../src/ui/LayerControls';
 import { createLayer, macroDefinitions } from '../src/core/project';
 import { pinMacro, storeSnapshot } from '../src/core/macros';
+import { DEFAULT_PINS } from '../src/core/default-pins';
 
 const noop = () => {};
 const d = macroDefinitions('surface').find(x => x.step < 1)!;
@@ -25,11 +26,17 @@ test('a parameter row shows a pin only inside a macro provider, with the pin sta
   for (const html of [off, on, row(null)]) assert.ok(html.includes(`aria-label="${d.label}"`) && html.includes(`aria-label="${d.label} value"`));
 });
 
-test('the macro bar shows one line when nothing is pinned, and dials with snapshots when something is', () => {
+test('the macro bar shows one line when nothing is pinned, the defaults on a new layer, and dials with snapshots when something is', () => {
   const bar = (layer: ReturnType<typeof createLayer>) => renderToStaticMarkup(createElement(MacroBar, { layer, edit: noop, onStart: noop, onEnd: noop }));
-  const empty = bar(createLayer('surface'));
+  const empty = bar({ ...createLayer('surface'), macros: { pins: [] } });
   assert.ok(empty.includes('Pin a control to play it here.') && empty.includes('0 of 16') && !empty.includes('role="slider"'));
-  let layer = createLayer('surface');
+  assert.equal(bar(createLayer('surface')).match(/role="slider"/g)?.length, DEFAULT_PINS.surface.length, 'a new layer starts with its default dials');
+  const defaults = bar(createLayer('surface'));
+  assert.ok(!defaults.includes('Snapshot A') && !defaults.includes('Randomise'), 'default dials alone: no snapshots or randomise yet');
+  const folded = renderToStaticMarkup(createElement(MacroBar, { layer: createLayer('surface'), edit: noop, onStart: noop, onEnd: noop, fold: true }));
+  assert.ok(folded.startsWith('<details') && !/<details[^>]*\sopen/.test(folded), 'in Create the default dials sit in a closed fold');
+  assert.ok(/<details[^>]*\sopen/.test(defaults), 'unfolded elsewhere (the Perform side panel)');
+  let layer: ReturnType<typeof createLayer> = { ...createLayer('surface'), macros: { pins: [] } };
   for (const x of macroDefinitions('surface').slice(0, 9)) layer = pinMacro(layer, x.key);
   layer = storeSnapshot(layer, 'B');
   const html = bar(layer);

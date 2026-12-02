@@ -383,6 +383,11 @@ export function clipDraftOnWall(): boolean {
 export function onClipDraftFailed(listener: (() => void) | null): void { mapSession().onDraftFailed = listener; }
 /** Told when an Apply stops waiting on the wall. */
 export function onClipApplySettled(listener: ((note: string | null) => void) | null): void { mapSession().onApplySettled = listener; }
+/** Whether a look is open in Studio (draft or live) or still starting from an Apply: Perform's live dials leave it alone. */
+export function sourceBusy(sourceId: string): boolean {
+  const s = mapSession();
+  return s.studioEdit?.sourceId === sourceId || s.applied.has(sourceId);
+}
 /** Whether the open draft's look has an earlier Apply the wall has not answered yet. */
 export function clipApplyStarting(): boolean {
   const s = mapSession(), edit = s.studioEdit;
