@@ -11,11 +11,12 @@
 //   score  = max(change, motion).
 // Ends: min and max, except where they are the same picture or a pan: cyclic ([-pi,pi], [-180,180], hue, phase offset)
 // and framing (centre, focal, vanish, press, camera, tilt) controls are probed at default -/+ a quarter of the range.
-// Candidates: the kind's own controls the live-dial filter allows (tests/default-pins.test.ts) and the colour grade.
+// Candidates: the kind's own controls the live-dial filter allows (tests/default-pins.test.ts); the colour grade (GRADE)
+// only fills a kind with under six of its own (it moves every pixel, so it would top every kind like the effects below).
 // The finishing effects every kind shares are left out (each would top every kind with the same eight); on surface
 // their amount knobs are measured for the record only.
 // Picks: strongest first, at most 8, score >= floor = max(40% of the kind's best, 3x the repeat noise, 1.5/255);
-// at most one of BRIGHTNESS; of two controls whose low-to-high changes correlate > .95, or an X/Y pair, the weaker is dropped;
+// at most one of BRIGHTNESS (fades to black count); of two controls whose low-to-high changes correlate > .95, or an X/Y pair, the weaker is dropped;
 // under 6 picks, the next strongest fill to 6. Meridian and Morphogen keep their curated macros and are not measured.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -28,7 +29,7 @@ const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','
 const W = 256, H = 144, TIMES = [2, 4.5], STEP = .25, GRID = Array.from({ length: 20 }, (_, i) => i / 2);
 const KEEP = ['meridian', 'morphogen'];
 const GRADE = ['toneContrast', 'tonePivot', 'toneGamma', 'shadowLift', 'highlightRoll', 'vibrance', 'gradeTemperature', 'gradeTint'];
-const BRIGHTNESS = ['exposure', 'lightPower', 'toneGamma', 'shadowLift', 'tonePivot', 'highlightRoll', 'fillLight', 'intensity', 'backgroundOpacity'];
+const BRIGHTNESS = ['exposure', 'shutter', 'orbitFade', 'lightPower', 'toneGamma', 'shadowLift', 'tonePivot', 'highlightRoll', 'fillLight', 'intensity', 'backgroundOpacity'];
 const FRAMING = /[XY]$|^camera/;
 const FLOOR_SHARE = .4, NOISE_TIMES = 3, FLOOR_MIN = 1.5 / 255, SAME = .95, MOST = 8, LEAST = 6;
 
@@ -142,13 +143,14 @@ try {
     for (const c of controls) Object.assign(c, await page.evaluate(([k, c, t, s, g]) => window.pins.probe(k, c, t, s, g), [kind, c, TIMES, STEP, GRID]));
     for (const c of controls) c.score = Math.max(c.change, c.motion);
     controls.sort((a, b) => b.score - a.score);
-    const eligible = controls.filter(c => c.live && !c.fx);
+    // The kind's own controls first; the grade (shared by every kind) only fills a kind that has under six of its own.
+    const own = c => !GRADE.includes(c.key), eligible = [...controls.filter(c => c.live && !c.fx && own(c)), ...controls.filter(c => c.live && !own(c))];
     const bright = c => BRIGHTNESS.includes(c.key);
     const best = eligible[0]?.score ?? 0, floor = Math.max(FLOOR_SHARE * best, NOISE_TIMES * noise, FLOOR_MIN);
     const picks = [], dropped = [];
     for (const c of eligible) {
       if (picks.length === MOST) break;
-      if (c.score < floor && picks.length >= LEAST) break;
+      if (picks.length >= LEAST && (c.score < floor || !own(c))) break;
       if (bright(c) && picks.some(bright)) { dropped.push({ key: c.key, why: 'second brightness control' }); continue; }
       const twin = /[XY]$/.test(c.key) ? picks.filter(p => p.key === c.key.slice(0, -1) + (c.key.endsWith('X') ? 'Y' : 'X')).map(p => p.key) : [];
       for (const p of picks) if (await page.evaluate(([k, a, b]) => window.pins.correlation(k, a, b), [kind, p.key, c.key]) > SAME) twin.push(p.key);
@@ -156,6 +158,7 @@ try {
       c.belowFloor = c.score < floor;
       picks.push(c);
     }
+    picks.sort((a, b) => b.score - a.score);
     const rejectedAbove = controls.slice(0, MOST).filter(c => !c.live).map(c => c.key);
     result[kind] = { floor, noise, best, seconds: (Date.now() - t0) / 1000, picks: picks.map(c => c.key), dropped, rejectedInTop8: rejectedAbove, controls };
     const sheet = await page.evaluate(rows => window.pins.sheet(rows), picks.map(c => ({ label: `${c.key}${c.belowFloor ? ' (fill)' : ''}`, note: `${(c.score * 255).toFixed(1)}/255  ${c.change >= c.motion ? 'change' : 'motion'}`, tags: [`${kind}.${c.key}:low`, `${kind}.${c.key}:high`] })));
