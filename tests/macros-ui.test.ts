@@ -31,6 +31,11 @@ test('the macro bar shows one line when nothing is pinned, the defaults on a new
   const empty = bar({ ...createLayer('surface'), macros: { pins: [] } });
   assert.ok(empty.includes('Pin a control to play it here.') && empty.includes('0 of 16') && !empty.includes('role="slider"'));
   assert.equal(bar(createLayer('surface')).match(/role="slider"/g)?.length, DEFAULT_PINS.surface.length, 'a new layer starts with its default dials');
+  const defaults = bar(createLayer('surface'));
+  assert.ok(!defaults.includes('Snapshot A') && !defaults.includes('Randomise'), 'default dials alone: no snapshots or randomise yet');
+  const folded = renderToStaticMarkup(createElement(MacroBar, { layer: createLayer('surface'), edit: noop, onStart: noop, onEnd: noop, fold: true }));
+  assert.ok(folded.startsWith('<details') && !/<details[^>]*\sopen/.test(folded), 'in Create the default dials sit in a closed fold');
+  assert.ok(/<details[^>]*\sopen/.test(defaults), 'unfolded elsewhere (the Perform side panel)');
   let layer: ReturnType<typeof createLayer> = { ...createLayer('surface'), macros: { pins: [] } };
   for (const x of macroDefinitions('surface').slice(0, 9)) layer = pinMacro(layer, x.key);
   layer = storeSnapshot(layer, 'B');

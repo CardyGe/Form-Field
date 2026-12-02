@@ -240,7 +240,13 @@
   .right-panel .macro-bar > h3 { display: flex; align-items: center; min-height: 32px; margin: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   .right-panel .macro-bar > h3 > span { margin-left: auto; color: var(--ff-faint); font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
   .right-panel .macro-empty { min-width: 0; margin: 0 8px; overflow: hidden; color: var(--ff-faint); font-size: 11px; font-style: normal; font-weight: 400; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
-  .right-panel .macro-bar:has(.macro-empty) { padding-bottom: 0; }
+  .right-panel .macro-bar:has(.macro-empty), .right-panel .macro-defaults:not([open]) { padding-bottom: 0; }
+  .right-panel .macro-defaults > summary { display: flex; align-items: center; gap: 6px; min-height: 32px; list-style: none; cursor: pointer; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .right-panel .macro-defaults > summary::-webkit-details-marker { display: none; }
+  .right-panel .macro-defaults > summary::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border-right: 1.5px solid var(--ff-muted); border-bottom: 1.5px solid var(--ff-muted); transform: rotate(-45deg); }
+  .right-panel .macro-defaults[open] > summary::before { transform: rotate(45deg); }
+  .right-panel .macro-defaults > summary:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
+  .right-panel .macro-defaults > summary > span { margin-left: auto; color: var(--ff-faint); font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
   .macro-dials { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 4px; margin: 0 0 8px; }
   .macro { display: flex; flex-direction: column; align-items: center; min-width: 0; }
   .macro-dial { width: 30px; height: 30px; border-radius: 50%; cursor: ns-resize; touch-action: none; }
