@@ -157,7 +157,7 @@
   .pf-live-group { flex: none; display: flex; align-items: center; gap: 2px; }
   .pf-live-group + .pf-live-group { padding-left: 12px; border-left: 1px solid var(--ff-line2); }
   .pf-live-layer { max-width: 64px; margin-right: 6px; overflow: hidden; color: var(--ff-faint); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .pf-live-dials .macro { width: 60px; }
+  .pf-live-dials .macro { width: 76px; }
   .pf-live-dials .macro-dial[aria-disabled="true"] { cursor: default; opacity: .4; }
   .pf-live-empty { color: var(--ff-faint); font-size: 11px; }
   .pf-knobs { flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }

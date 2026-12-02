@@ -46,7 +46,10 @@ export default function LiveDials({ target, running, shared, busy, dispatch }: {
       {defs.map(d => <Dial key={d.key} d={d} value={layer.params[d.key] ?? d.default} disabled={busy} onStart={start} onEnd={end}
         onSet={(value, step) => {
           const at = `${target.sourceId}|${index}`, edit = pending.current.get(at) ?? { sourceId: target.sourceId, layer: index, params: {} };
-          edit.params[d.key] = snapParameter(d, value, step);
+          const next = snapParameter(d, value, step);
+          // Pushed past an end, or back to where it is: nothing to save.
+          if (!(d.key in edit.params) && next === (layer.params[d.key] ?? d.default)) return;
+          edit.params[d.key] = next;
           pending.current.set(at, edit);
           frame.current ??= requestAnimationFrame(flush);
         }} />)}
