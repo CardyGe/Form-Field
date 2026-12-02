@@ -495,6 +495,28 @@ try {
     } finally { if (await marks.isChecked()) await marks.uncheck(); }
   });
 
+  await check('Marks on wall: nothing is drawn once Map is left, and they come back with Map', async () => {
+    const marks = studio.getByLabel('Marks on wall', { exact: true });
+    const topBar = name => studio.locator('header.top-bar').getByRole('button', { name, exact: true });
+    try {
+      await rectShape();
+      const [p0, p1] = (await pointsNow())[0], mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+      await marks.check();
+      await yellowUntil(true, mid[0], mid[1], 'no outline after ticking Marks');
+      // Only Map asks for marks, so any other screen (a show runs from Perform, never from here) leaves the wall clean.
+      await topBar('Create').click();
+      await studio.getByRole('region', { name: 'Map' }).waitFor({ state: 'detached', timeout: 5000 });
+      await yellowUntil(false, mid[0], mid[1], 'the outline stays on the wall after leaving Map');
+      assert.equal(await wallYellow(p0[0] + 11 / 1920, p0[1] + 11 / 1080, 2), 0, 'a corner mark stays on the wall after leaving Map');
+      await studio.getByRole('button', { name: 'Map', exact: true }).click();
+      await studio.getByRole('region', { name: 'Map' }).waitFor();
+      await yellowUntil(true, mid[0], mid[1], 'the outline did not come back with Map');
+    } finally {
+      if (await studio.getByRole('region', { name: 'Map' }).count() === 0) { await studio.getByRole('button', { name: 'Map', exact: true }).click(); await studio.getByRole('region', { name: 'Map' }).waitFor(); }
+      if (await marks.isChecked()) await marks.uncheck();
+    }
+  });
+
   await check('an ellipse projects a round shape; a hole cut with Alt is black on the wall, and Undo takes it away', async () => {
     await clearStage();
     await tool('Ellipse');
