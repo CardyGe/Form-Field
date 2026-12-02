@@ -55,7 +55,8 @@ const nextPick = file => app.evaluate((_e, f) => { globalThis.__nextPick = f; },
 const results = [];
 const check = async (name, run) => {
   try { await run(); results.push(`ok    ${name}`); }
-  catch (error) { results.push(`FAIL  ${name}\n      ${String(error.message).split('\n')[0]}`); process.exitCode = 1; }
+  catch (error) { results.push(`FAIL  ${name}\n      ${String(error.message).split('\n').slice(0, 3).join(' | ')}`); process.exitCode = 1; }
+  console.log(results[results.length - 1]); // as it goes, so a crash later still shows what ran
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
@@ -493,28 +494,6 @@ try {
       await yellowUntil(false, mid[0], mid[1], 'the outline stays after unticking Marks');
       assert.equal(await wallYellow(p0[0] + 11 / 1920, p0[1] + 11 / 1080, 2), 0, 'the corner ring stays after unticking Marks');
     } finally { if (await marks.isChecked()) await marks.uncheck(); }
-  });
-
-  await check('Marks on wall: nothing is drawn once Map is left, and they come back with Map', async () => {
-    const marks = studio.getByLabel('Marks on wall', { exact: true });
-    const topBar = name => studio.locator('header.top-bar').getByRole('button', { name, exact: true });
-    try {
-      await rectShape();
-      const [p0, p1] = (await pointsNow())[0], mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
-      await marks.check();
-      await yellowUntil(true, mid[0], mid[1], 'no outline after ticking Marks');
-      // Only Map asks for marks, so any other screen (a show runs from Perform, never from here) leaves the wall clean.
-      await topBar('Create').click();
-      await studio.getByRole('region', { name: 'Map' }).waitFor({ state: 'detached', timeout: 5000 });
-      await yellowUntil(false, mid[0], mid[1], 'the outline stays on the wall after leaving Map');
-      assert.equal(await wallYellow(p0[0] + 11 / 1920, p0[1] + 11 / 1080, 2), 0, 'a corner mark stays on the wall after leaving Map');
-      await studio.getByRole('button', { name: 'Map', exact: true }).click();
-      await studio.getByRole('region', { name: 'Map' }).waitFor();
-      await yellowUntil(true, mid[0], mid[1], 'the outline did not come back with Map');
-    } finally {
-      if (await studio.getByRole('region', { name: 'Map' }).count() === 0) { await studio.getByRole('button', { name: 'Map', exact: true }).click(); await studio.getByRole('region', { name: 'Map' }).waitFor(); }
-      if (await marks.isChecked()) await marks.uncheck();
-    }
   });
 
   await check('an ellipse projects a round shape; a hole cut with Alt is black on the wall, and Undo takes it away', async () => {
@@ -1924,6 +1903,43 @@ try {
   });
   await fs.writeFile(path.join(out, 'meridian-wall-report.json'), JSON.stringify(meridianReport, null, 2));
   console.log('meridian wall', JSON.stringify(meridianReport));
+
+  // Last, because a show leaves the wall in Perform's hands.
+  await check('Marks on wall: ticked in Map, none are drawn once Map is left or while a show runs, and they come back with Map', async () => {
+    const marks = studio.getByLabel('Marks on wall', { exact: true });
+    const topBar = name => studio.locator('header.top-bar').getByRole('button', { name, exact: true });
+    try {
+      await rectShape();
+      const [p0, p1] = (await pointsNow())[0], mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+      await marks.check();
+      await yellowUntil(true, mid[0], mid[1], 'no outline after ticking Marks');
+      await topBar('Perform').click();
+      // The smallest set that can start: one scene with one clip in zone 1, which is the shape on the stage.
+      await studio.getByRole('button', { name: 'Choose the place for zone 1' }).click();
+      await studio.getByRole('menuitem').first().click();
+      await studio.getByRole('button', { name: 'Add scene' }).click();
+      const library = studio.locator('aside.lib');
+      await library.getByRole('button', { name: 'All', exact: true }).click();
+      await studio.locator('[data-cell="0-0"]').click();
+      await library.locator('.lib-item[data-look="preset:salt-mandala"]').click();
+      await studio.locator('[data-cell="0-0"][data-filled="true"]').waitFor({ timeout: 4000 });
+      await studio.getByRole('button', { name: 'Start show' }).click();
+      await studio.getByRole('button', { name: 'End show' }).waitFor({ timeout: 5000 });
+      // Not once in a second and a half, not just at the end.
+      for (let i = 0; i < 15; i++) { assert.equal(await wallYellow(...mid), 0, 'the outline is on the wall during the show'); assert.equal(await wallYellow(p0[0] + 11 / 1920, p0[1] + 11 / 1080, 2), 0, 'a corner mark is on the wall during the show'); await sleep(100); }
+      await studio.getByRole('button', { name: 'End show' }).click();
+      await studio.getByRole('button', { name: 'End show now' }).click();
+      await studio.getByRole('button', { name: 'Start show' }).waitFor({ timeout: 5000 });
+      await topBar('Map').click();
+      await studio.getByRole('region', { name: 'Map' }).waitFor();
+      // Map starts with nothing selected, so there is nothing to mark until a shape is chosen again.
+      await clickOn([mid[0], mid[1] + .1]);
+      await yellowUntil(true, mid[0], mid[1], 'the outline did not come back with Map after the show');
+    } finally {
+      if (await studio.getByRole('region', { name: 'Map' }).count() === 0) { await studio.locator('header.top-bar').getByRole('button', { name: 'Map', exact: true }).click(); await studio.getByRole('region', { name: 'Map' }).waitFor(); }
+      if (await marks.isChecked()) await marks.uncheck({ timeout: 3000 }).catch(() => {});
+    }
+  });
 
   await check('no page errors', async () => { assert.deepEqual(errors, []); });
 } catch (error) {
