@@ -80,7 +80,7 @@ interface Session {
   sentSources: Map<string, number>;
   /** The wall's switches, kept here so they survive leaving Map while the wall stays open. */
   blackout: boolean;
-  /** Not saved: every launch starts with the guard on. */
+  /** Not saved: every launch starts with the guard off. */
   flashGuard: boolean;
   testGrid: boolean;
   /** Not saved: every launch starts with the shape marks off the wall. */

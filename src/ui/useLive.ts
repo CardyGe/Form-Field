@@ -53,7 +53,7 @@ export function useLive(onError: (message: string) => void) {
   const [displays, setDisplays] = useState<Display[]>([]);
   const [outputOpen, setOutputOpen] = useState(false);
   const [blackout, setBlackoutState] = useState(false);
-  // Not saved: every launch starts with the guard on.
+  // Not saved: every launch starts with the guard off.
   const [flashGuard, setFlashGuardState] = useState(false);
   const [view, setView] = useState<'art' | 'tracking' | 'people'>('art');
   const [people, setPeople] = useState<{ status: PeopleStatus | null; roomCaptured: boolean }>({ status: null, roomCaptured: false });

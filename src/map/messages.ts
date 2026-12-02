@@ -20,7 +20,7 @@ export type MapMessage =
   | { type: 'blackout'; on: boolean }
   /** Master: dims the whole wall, last of all. Not saved: every launch starts at 1. */
   | { type: 'master'; level: number }
-  /** The wall's flash guard. Not saved: every launch starts with it on. */
+  /** The wall's Output guard. Not saved: every launch starts with it off. */
   | { type: 'flashGuard'; on: boolean }
   | { type: 'testGrid'; on: boolean }
   | { type: 'freeze'; on: boolean }
