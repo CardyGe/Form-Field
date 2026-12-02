@@ -14,7 +14,7 @@ type Target = ReturnType<typeof liveTarget>;
 
 export default function LiveDials({ target, running, shared, busy, dispatch }: {
   target: Target; running: boolean; /** Zones playing this look (1 when it is not shared). */ shared: number[];
-  /** Open in Create, or still starting from an Apply: read-only here. */ busy: boolean;
+  /** Open for editing (Create or Perform's side panel), or still starting from an Apply: read-only here. */ busy: boolean;
   dispatch: (action: EditAction, merge: string) => boolean;
 }) {
   const grouper = useRef(new EditGrouper());
@@ -31,7 +31,7 @@ export default function LiveDials({ target, running, shared, busy, dispatch }: {
   // Leaving Perform sends what is still waiting.
   useEffect(() => flush, []);
 
-  if (!target) return <div className="pf-live-dials" role="group" aria-label="Live dials"><span className="pf-live-empty">{running ? 'No look playing in this zone' : 'Select a clip to dial its look'}</span></div>;
+  if (!target) return <div className="pf-live-dials" role="group" aria-label="Live dials"><span className="pf-live-empty">{running ? 'Nothing to dial in this zone' : 'Select a clip to dial its look'}</span></div>;
   const groups = target.layers.map((layer, index) => ({ layer, index, defs: liveDefinitions(layer) })).filter(g => g.defs.length);
   const start = () => grouper.current.begin();
   const end = () => { flush(); grouper.current.end(); };
@@ -39,7 +39,7 @@ export default function LiveDials({ target, running, shared, busy, dispatch }: {
     <div className="pf-live-head" title={shared.length > 1 ? `Zones ${shared.map(z => z + 1).join(', ')} play this look: a dial moves them all` : undefined}>
       <b>{target.zone + 1}</b><span>{target.clip.name}</span>
       {shared.length > 1 && <em>{shared.length} zones</em>}
-      {busy && <em>Open in Create</em>}
+      {busy && <em>Being edited</em>}
     </div>
     {groups.length ? groups.map(({ layer, index, defs }) => <div className="pf-live-group" key={layer.id}>
       {groups.length > 1 && <span className="pf-live-layer">{layer.name}</span>}

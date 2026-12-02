@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLayer, macroDefinitions, visibleParameterDefinitions } from '../src/core/project';
+import { createLayer, createProject, macroDefinitions, snapParameter, visibleParameterDefinitions } from '../src/core/project';
+import { needsPrepare } from '../src/map/playout';
 import { DEFAULT_PINS } from '../src/core/default-pins';
 import { INSTRUMENT_KINDS } from '../src/core/instruments';
 import { reactable } from '../src/map/targets';
@@ -28,6 +29,18 @@ test('every default pin is a real, continuous control a new layer shows, and nev
       assert.ok(reactable(d!).ok, `${kind}.${key} changes without a restart`);
       assert.ok(visible.includes(key), `${kind}.${key} shows on a new layer`);
       assert.ok(!MERIDIAN_SAFETY.includes(key), `${kind}.${key} is not a safety setting`);
+    }
+  }
+});
+
+test('turning any default pin is adjusted in place on the wall, never prepared again', () => {
+  for (const kind of KINDS) {
+    const layer = createLayer(kind), before = { ...createProject(), layers: [layer] };
+    for (const d of macroDefinitions(kind).filter(x => DEFAULT_PINS[kind].includes(x.key))) {
+      const now = layer.params[d.key] ?? d.default, next = snapParameter(d, now + (now + d.step <= d.max ? d.step : -d.step));
+      assert.notEqual(next, now, `${kind}.${d.key} moves`);
+      const after = { ...before, layers: [{ ...layer, params: { ...layer.params, [d.key]: next } }] };
+      assert.equal(needsPrepare(before, after), false, `${kind}.${d.key} would restart the clip`);
     }
   }
 });

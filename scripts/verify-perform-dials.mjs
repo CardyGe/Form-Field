@@ -90,6 +90,9 @@ try {
     const after = await source();
     const changed = Object.keys(after.params).filter(k => after.params[k] !== before.params[k]);
     assert.ok(changed.length, `${key}: the settings did not change (revision ${before.revision} to ${after.revision})`);
+    // The whole drag is one undo step.
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until(async () => JSON.stringify((await source()).params) === JSON.stringify(before.params), 2000, 'one Undo to put the drag back');
   });
 
   // The wall, then the show.
@@ -130,7 +133,7 @@ try {
 
   await check('a strip head picks the zone the dials play', async () => {
     await studio.getByRole('button', { name: 'Dial zone 2', exact: true }).click();
-    await dials.getByText('No look playing in this zone').waitFor({ timeout: 2000 });
+    await dials.getByText('Nothing to dial in this zone').waitFor({ timeout: 2000 });
     await studio.getByRole('button', { name: 'Dial zone 1', exact: true }).click();
     await until(async () => await dials.getByRole('slider').count() >= 6, 2000, 'zone 1\'s dials');
     assert.equal(await studio.getByRole('button', { name: 'Dial zone 1', exact: true }).getAttribute('aria-pressed'), 'true');
