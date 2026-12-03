@@ -16,7 +16,7 @@ const map = require('./map.cjs');
 const userData = require('./user-data.cjs');
 const installation = require('./installation.cjs');
 const { validateMenuModel, menuTemplate, quitAllowed } = require('./menu.cjs');
-const { reloadBudget } = require('./output-window.cjs');
+const { watchStudioCrash } = require('./output-window.cjs');
 const { ExportManager, atomicWrite, asBuffer, validateProject, resolveMediaTools } = require('./export-manager.cjs');
 const { createProjectFile } = require('./project-files.cjs');
 
@@ -279,15 +279,15 @@ function createWindow() {
   window.webContents.on('will-navigate', event => event.preventDefault());
   // A crashed operator page is reloaded (up to three times a minute), so Blackout and the controls come back; the projector keeps
   // its picture meanwhile. Once loaded, Live is told its output is still open (Map's session learns it as it loads its show).
-  const studio = window, mayReload = reloadBudget();
-  studio.webContents.on('render-process-gone', (_event, details) => {
+  const studio = window;
+  studio.webContents.on('render-process-gone', () => {
     closeWaiter?.finish(new Error('The editor stopped before it could save its latest changes.')); manager.interruptAll().catch(error => console.error(error));
-    if (quitting || studio.isDestroyed() || details?.reason === 'clean-exit' || !mayReload(Date.now())) return;
-    studio.webContents.once('did-finish-load', () => liveControl?.studioReloaded());
-    // The reloaded page shows no file: ⌘S asks where until a file is opened or saved again.
-    projectFile.forget();
-    studio.webContents.reload();
   });
+  watchStudioCrash({ webContents: studio.webContents, isDestroyed: () => studio.isDestroyed(), quitting: () => quitting,
+    // The reloaded page shows no file: ⌘S asks where until a file is opened or saved again.
+    beforeReload: () => projectFile.forget(),
+    reloaded: () => liveControl?.studioReloaded(),
+    giveUp: () => dialog.showErrorBox('Form & Field must be restarted', 'The editor window stopped working three times in a minute and is not reloaded again. Quit Form & Field and open it again. The projector windows stay open until then.') });
   window.webContents.on('did-fail-load', (_event, code, description) => { if (code !== -3) console.error(`Studio could not load: ${description}`); });
   window.once('ready-to-show', () => window?.show());
   window.on('close', event => { if (!quitting && !approvedClosures.has(window)) { event.preventDefault(); void requestClose(); } });

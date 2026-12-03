@@ -64,4 +64,22 @@ function createOutputWindow({ BrowserWindow, powerSaveBlocker, display, preload,
   return { window, release };
 }
 
-module.exports = { createOutputWindow, reloadBudget, sameDisplay };
+/**
+ * The operator window's page crashing: it reloads in place up to three times a minute (`beforeReload` first), and `reloaded`
+ * is told once the reloaded page has finished loading. Past that, `giveUp`: the app must be restarted. One load listener, so
+ * loads that fail and never finish leave nothing waiting.
+ */
+function watchStudioCrash({ webContents, isDestroyed, quitting, beforeReload, reloaded, giveUp, now = Date.now }) {
+  const mayReload = reloadBudget();
+  let reloading = false;
+  webContents.on('did-finish-load', () => { if (reloading) { reloading = false; reloaded(); } });
+  webContents.on('render-process-gone', (_event, details) => {
+    if (quitting() || isDestroyed() || details?.reason === 'clean-exit') return;
+    if (!mayReload(now())) { giveUp(); return; }
+    beforeReload();
+    reloading = true;
+    webContents.reload();
+  });
+}
+
+module.exports = { createOutputWindow, reloadBudget, sameDisplay, watchStudioCrash };

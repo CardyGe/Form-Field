@@ -148,3 +148,32 @@ test('a display that comes back is the same one when its id or its bounds match'
   assert.equal(sameDisplay(lost, { id: 9, bounds: { x: 1512, y: 0, width: 1280, height: 720 } }), false);
   assert.equal(sameDisplay(null, { id: 7, bounds: lost.bounds }), false);
 });
+
+test('the operator window: a crash reloads it within the budget, says reloaded once per finished load, and past the budget says the app must be restarted', () => {
+  const { EventEmitter } = require('node:events');
+  const { watchStudioCrash } = require('./output-window.cjs');
+  const contents = Object.assign(new EventEmitter(), { reloads: 0, reload() { this.reloads += 1; } });
+  let t = 0, reloaded = 0, before = 0, quitting = false;
+  const gaveUp = [];
+  watchStudioCrash({ webContents: contents, isDestroyed: () => false, quitting: () => quitting, now: () => t,
+    beforeReload: () => { before += 1; }, reloaded: () => { reloaded += 1; }, giveUp: () => gaveUp.push(t) });
+  contents.emit('did-finish-load');
+  assert.equal(reloaded, 0, 'the first load is not a reload');
+  contents.emit('render-process-gone', {}, { reason: 'crashed' });
+  assert.equal(contents.reloads, 1); assert.equal(before, 1);
+  // Loads that fail never finish: no listener is left waiting for each.
+  contents.emit('render-process-gone', {}, { reason: 'crashed' });
+  contents.emit('render-process-gone', {}, { reason: 'crashed' });
+  assert.equal(contents.reloads, 3);
+  assert.ok(contents.listenerCount('did-finish-load') <= 1, `${contents.listenerCount('did-finish-load')} load listeners`);
+  contents.emit('did-finish-load');
+  contents.emit('did-finish-load');
+  assert.equal(reloaded, 1, 'told once, for the load that finished');
+  contents.emit('render-process-gone', {}, { reason: 'crashed' });
+  assert.equal(contents.reloads, 3, 'a fourth crash inside the minute is not reloaded');
+  assert.deepEqual(gaveUp, [0], 'the operator is told to restart');
+  contents.emit('render-process-gone', {}, { reason: 'clean-exit' });
+  quitting = true; t = 120000;
+  contents.emit('render-process-gone', {}, { reason: 'crashed' });
+  assert.equal(contents.reloads, 3); assert.deepEqual(gaveUp, [0], 'a clean exit or a quit is neither reloaded nor reported');
+});
