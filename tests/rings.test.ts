@@ -4,7 +4,7 @@ import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { applyPreset, createLayer, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { INSTRUMENTS } from '../src/core/instruments';
 import { instrumentFragment } from '../src/rendering/instrument-shaders';
-import { RING_TIERS, ringCount, ringExtent, ringFrame, ringGovernor } from '../src/core/rings';
+import { RING_TIERS, ringCount, ringExtent, ringFrame, ringGovernor, ringLoopSeconds, ringSlew } from '../src/core/rings';
 
 const TAU = Math.PI * 2;
 const DEFAULTS: Record<string, number> = { ringSafety: 1, ringsLow: 7, ringsHigh: 115, ringBreath: 1, ringFlow: 2, scale: 1, stretch: 1, motion: 1, cycles: 1, ringHold: 1.35 };
@@ -209,11 +209,11 @@ test('instrumentFragment("rings") declares every uRing uniform the hook sets', (
 
 // Every motion from first principles: the breath and flow as above, plus the travel rates measured on the frames themselves,
 // turned into rings per second with the shader's own constants (wobble 1.6*.7*speed, wander, Prism spin .0042, patches .0056*.5 per axis).
-const allMotion = (p: Record<string, number>, loop: number, aspect: number, height: number, view: number) => {
+const allMotion = (p: Record<string, number>, loop: number, aspect: number, height: number, view: number, start = 0, endless = false) => {
   const g = ringGovernor(p, loop, aspect, height, view), steps = 2000, dt = loop / steps;
-  let lo = 0, centre = 0, spin = 0, n = 0, last = ringFrame(p, 0, loop, aspect, height, view);
+  let lo = 0, centre = 0, spin = 0, n = 0, last = ringFrame(p, start, loop, aspect, height, view, endless);
   for (let i = 1; i <= steps; i++) {
-    const f = ringFrame(p, i / steps * TAU, loop, aspect, height, view);
+    const f = ringFrame(p, start + i / steps * TAU, loop, aspect, height, view, endless);
     lo = Math.max(lo, Math.hypot(f.lo[0] - last.lo[0], f.lo[1] - last.lo[1]) / dt);
     centre = Math.max(centre, Math.hypot(f.centre[0] - last.centre[0], f.centre[1] - last.centre[1]) / dt);
     spin = Math.max(spin, circ(f.spin, last.spin, TAU) / dt);
@@ -223,7 +223,7 @@ const allMotion = (p: Record<string, number>, loop: number, aspect: number, heig
   // Warp: how fast domain() moves a point as the orbit turns, measured on a 5 x 5 grid; weight drift: the edge sits at phi = w/2.
   let warp = 0, weight = 0;
   for (let i = 1; i <= steps; i += 8) {
-    const a = ringFrame(p, (i - 1) / steps * TAU, loop, aspect, height, view), b = ringFrame(p, i / steps * TAU, loop, aspect, height, view);
+    const a = ringFrame(p, start + (i - 1) / steps * TAU, loop, aspect, height, view, endless), b = ringFrame(p, start + i / steps * TAU, loop, aspect, height, view, endless);
     weight = Math.max(weight, Math.abs(b.weight - a.weight) / 2 / dt);
     if (p.warp > 0) for (let u = 0; u <= 4; u++) for (let v = 0; v <= 4; v++) {
       const pa = at(p, { ...a, centre: [0, 0] }, u / 4, v / 4, aspect, view), pb = at(p, { ...b, centre: [0, 0] }, u / 4, v / 4, aspect, view);
@@ -341,4 +341,99 @@ test('weight drift alone on a fast loop stays under the cap', () => {
     const m = allMotion(p, 1, ASPECT, 1080, 1);
     assert.ok(m <= RING_TIERS[ringSafety].edgeHz * 1.02, `measured ${m}`);
   }
+});
+
+// Stage 2: Endless, the real loop and the live slew limiter.
+const MAXED = { ringWobble: 1, ringWobbleSpeed: 2, ringWander: 1, prismPatches: 3, prismSpin: 3, prismAmount: 3, ringWeightDrift: 1 };
+const values = (f: ReturnType<typeof ringFrame>) => ({ weight: f.weight, spin: f.spin, lo: f.lo[0] * 7 + f.lo[1], drift: f.drift });
+
+test('endless frame never realigns', () => {
+  const p = { ...DEFAULTS, ringSafety: 1, prismSpin: 2, ringWeightDrift: .6, ringWander: .4 };
+  assert.ok(ringGovernor(p, 20, ASPECT, 1080).spinTurns !== 0);
+  const loop: ReturnType<typeof ringFrame>[] = [], endless: ReturnType<typeof ringFrame>[] = [];
+  for (let k = 0; k <= 8; k++) { loop.push(ringFrame(p, k * TAU, 20, ASPECT, 1080)); endless.push(ringFrame(p, k * TAU, 20, ASPECT, 1080, 1, true)); }
+  for (const key of ['weight', 'spin', 'lo', 'drift'] as const) {
+    const l = loop.map(f => values(f)[key]), e = endless.map(f => values(f)[key]);
+    assert.ok(l.every(v => circ(v, l[0], TAU) < 1e-9), `loop ${key} realigns`);
+    assert.ok(e.some(v => Math.abs(v - e[0]) > 1e-3), `endless ${key} repeats`);
+  }
+  // the breath keeps its period: same breath position, same count
+  for (let k = 0; k <= 8; k++) assert.ok(Math.abs(endless[k].count - loop[0].count) < 1e-9);
+  for (const x of [.13, .5, .77]) assert.ok(Math.abs(ringFrame(p, 5 * TAU + x * TAU, 20, ASPECT, 1080, 1, true).count - ringFrame(p, x * TAU, 20, ASPECT, 1080).count) < 1e-9);
+});
+
+// Fastest change per second of weight, lo, centre and spin over 4 s of unwrapped phase.
+const rates = (p: Record<string, number>, loop: number, endless: boolean) => {
+  const steps = 4000, dt = 4 / steps, r = { weight: 0, lo: 0, centre: 0, spin: 0 };
+  let last = ringFrame(p, 0, loop, ASPECT, 1080, 1, endless);
+  for (let i = 1; i <= steps; i++) {
+    const f = ringFrame(p, TAU * i * dt / loop, loop, ASPECT, 1080, 1, endless);
+    r.weight = Math.max(r.weight, Math.abs(f.weight - last.weight) / dt);
+    r.lo = Math.max(r.lo, Math.hypot(f.lo[0] - last.lo[0], f.lo[1] - last.lo[1]) / dt);
+    r.centre = Math.max(r.centre, Math.hypot(f.centre[0] - last.centre[0], f.centre[1] - last.centre[1]) / dt);
+    r.spin = Math.max(r.spin, circ(f.spin, last.spin, TAU) / dt);
+    last = f;
+  }
+  return r;
+};
+
+test('endless terms are never faster than loop', () => {
+  for (const ringSafety of [0, 1]) for (const [loop, cycles] of [[4, 1], [4, 3], [20, 1]]) {
+    const p = { ...DEFAULTS, ...MAXED, ringSafety, cycles };
+    const l = rates(p, loop, false), e = rates(p, loop, true);
+    for (const key of ['weight', 'lo', 'centre', 'spin'] as const) assert.ok(e[key] <= l[key] + 1e-9, `tier ${ringSafety} loop ${loop} cycles ${cycles} ${key}: endless ${e[key]} > loop ${l[key]}`);
+  }
+});
+
+test('endless obeys the cap over 72 h', () => {
+  const start = TAU * 259200 / 20;
+  for (const ringSafety of [0, 1]) {
+    const p = { ...createLayer('rings').params, ...MAXED, ringSafety, warp: 1, warpScale: .25, ringTear: 1 };
+    const f = ringFrame(p, start, 20, ASPECT, 1080, 1, true);
+    for (const v of [f.count, f.flowPhase, f.drift, f.spin, ...f.lo, ...f.centre, f.weight, f.motion, f.tearSteps]) assert.ok(Number.isFinite(v));
+    // no loss of motion from precision: a 60th of a second later the slow terms have moved
+    const g = ringFrame(p, start + TAU / 20 / 60, 20, ASPECT, 1080, 1, true);
+    assert.ok(Math.abs(g.weight - f.weight) > 1e-6 && Math.abs(g.lo[0] - f.lo[0]) + Math.abs(g.lo[1] - f.lo[1]) > 1e-6);
+    const m = allMotion(p, 20, ASPECT, 1080, 1, start, true);
+    assert.ok(m <= RING_TIERS[ringSafety].edgeHz * 1.02, `measured ${m}`);
+  }
+});
+
+test('fast real loops hold the cap', () => {
+  for (const ringSafety of [0, 1]) for (const loop of [.47, 5]) for (const extra of [{}, MAXED]) {
+    const cap = RING_TIERS[ringSafety].edgeHz, p = { ...createLayer('rings').params, ...extra, ringSafety };
+    assert.ok(ringGovernor(p, loop, ASPECT, 1080).edgeHz <= cap * 1.02, `tier ${ringSafety} loop ${loop}`);
+    assert.ok(allMotion(p, loop, ASPECT, 1080, 1) <= cap * 1.02, `measured, tier ${ringSafety} loop ${loop}`);
+  }
+  assert.equal(ringLoopSeconds(10, 4), 10 / 4);
+  assert.equal(ringLoopSeconds(20, 1, { beats: 1, bpm: 128 }), 60 / 128);
+  assert.equal(ringLoopSeconds(10, 0), 3600);
+  assert.equal(ringLoopSeconds(10, -2), 3600);
+  assert.equal(ringLoopSeconds(10, NaN), 3600);
+  assert.equal(ringLoopSeconds(10, Infinity), 3600);
+  assert.equal(ringLoopSeconds(10, 2, { beats: 4, bpm: 0 }), 5);
+  assert.equal(ringLoopSeconds(10, 2, { beats: 4, bpm: NaN }), 5);
+});
+
+test('slew', () => {
+  for (const ringSafety of [0, 1]) for (const loop of [4, 20]) {
+    const p = { ...DEFAULTS, ringSafety }, g = ringGovernor(p, loop, ASPECT, 1080), frames = Math.round(loop * 60);
+    let prev: number | undefined;
+    for (let i = 0; i <= frames; i++) {
+      const target = ringFrame(p, i / frames * TAU, loop, ASPECT, 1080).count, out = ringSlew(prev, target, 1 / 60, g);
+      assert.equal(out, target, `tier ${ringSafety} loop ${loop} frame ${i}: natural count moves faster than slope`);
+      prev = out;
+    }
+    let n = 20;
+    for (let i = 0; i < 20000 && n < 200; i++) { const next = ringSlew(n, 200, 1 / 60, g); assert.ok(next - n <= g.slope / 60 + 1e-12 && next > n); n = next; }
+    assert.equal(n, 200);
+    for (const dt of [0, -1, .3, NaN]) assert.equal(ringSlew(20, 200, dt, g), 200, `dt ${dt}`);
+    assert.equal(ringSlew(undefined, 200, 1 / 60, g), 200);
+  }
+  // Open: the frame carries slope Infinity (the governor keeps the clip's 22 for the breath shape), so the limiter passes through
+  const open = ringFrame({ ...DEFAULTS, ringSafety: 2 }, 1, 20, ASPECT, 1080);
+  assert.equal(open.slope, Infinity);
+  assert.equal(ringSlew(20, 200, 1 / 60, open), 200);
+  const show = ringFrame(DEFAULTS, 1, 20, ASPECT, 1080);
+  assert.equal(show.slope, ringGovernor(DEFAULTS, 20, ASPECT, 1080).slope);
 });

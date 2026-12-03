@@ -108,29 +108,48 @@ export function ringGovernor(p: Params, loopSeconds: number, aspect: number, hei
   return g;
 }
 
-/** lo, the wander, the weight drift and motion (the warp orbit's uMotion) are already shrunk by extraScale; tearSteps re-deals the tear at most at the tier cap; floor is the tier's pixel floor. */
-export interface RingFrame { count: number; motion: number; flowPhase: number; drift: number; spin: number; lo: [number, number]; centre: [number, number]; weight: number; contrast: number; tunnel: 0 | 1; extraScale: number; tearSteps: number; floor: number }
+/** lo, the wander, the weight drift and motion (the warp orbit's uMotion) are already shrunk by extraScale; tearSteps re-deals the tear at most at the tier cap; floor is the tier's pixel floor; slope is the live limiter's rate (Infinity at Open). */
+export interface RingFrame { count: number; motion: number; flowPhase: number; drift: number; spin: number; lo: [number, number]; centre: [number, number]; weight: number; contrast: number; tunnel: 0 | 1; extraScale: number; tearSteps: number; floor: number; slope: number }
 
-/** Everything the shader needs for one instant. `phase` is the loop phase in radians; slow phases stay periodic over it. */
-export function ringFrame(p: Params, phase: number, loopSeconds: number, aspect: number, height: number, viewScale = 1): RingFrame {
+/** Everything the shader needs for one instant. `phase` is the loop phase in radians; slow phases stay periodic over it.
+ * Endless: `phase` is unwrapped; the breath keeps its period and every other slow term runs on a longer, unrelated one, so nothing gets faster and the whole never realigns. */
+export function ringFrame(p: Params, phase: number, loopSeconds: number, aspect: number, height: number, viewScale = 1, endless = false): RingFrame {
   const g = ringGovernor(p, loopSeconds, aspect, height, viewScale), motion = num(p, 'motion', 1);
   const live = motion > 0 && Number.isFinite(phase), ph = live ? phase : 0;
   const local = live ? ph * cyclesOf(p) + num(p, 'phaseOffset', 0) * TAU : Math.PI / 2; // motion 0 holds x = .25
   const x = fract(local / TAU), angle = TAU * x, s = g.extraScale, wander = .015 * num(p, 'ringWander', .4) * s, tier = tierOf(p);
+  // Endless period factors, all >= 1 so the cap holds; held (motion 0) frames stay the Loop picture.
+  const e = endless && live, slow = (k: number) => TAU * fract(local / TAU / k);
+  const drift = e ? slow(1.272) : angle, wanderAt = e ? slow(1.414) : angle, weightAt = e ? slow(1.618) : local;
   return {
     count: ringCount(x, g, p, loopSeconds),
     motion: live ? motion * s : 0,
     flowPhase: fract(g.flow * ph / TAU),
-    drift: angle,
-    spin: TAU * fract(g.spinTurns * ph / TAU),
-    lo: [s * Math.sin(angle), s * Math.cos(angle)],
-    centre: [num(p, 'ringCentreX', 0) + wander * Math.sin(angle + .5), num(p, 'ringCentreY', 0) + wander * Math.cos(angle)],
-    weight: clamp(num(p, 'ringWeight', .5) + num(p, 'ringWeightDrift', .6) * motion * s * .25 * Math.sin(local), .05, .95),
+    drift,
+    spin: TAU * fract(g.spinTurns * ph / TAU / (e ? 1.732 : 1)),
+    lo: [s * Math.sin(drift), s * Math.cos(drift)],
+    centre: [num(p, 'ringCentreX', 0) + wander * Math.sin(wanderAt + .5), num(p, 'ringCentreY', 0) + wander * Math.cos(wanderAt)],
+    weight: clamp(num(p, 'ringWeight', .5) + num(p, 'ringWeightDrift', .6) * motion * s * .25 * Math.sin(weightAt), .05, .95),
     contrast: Math.min(num(p, 'ringContrast', 1), tier.contrast),
     tunnel: num(p, 'ringSpacing', 0) > .5 ? 1 : 0,
     extraScale: s,
     // each step is a full-contrast re-deal, cycles times a loop: at most 2 a second (or the cap); 0 holds one tear
     tearSteps: Number.isFinite(tier.edgeHz) ? Math.max(0, Math.min(24, Math.floor(Math.min(2, tier.edgeHz) * loopOf(loopSeconds) / cyclesOf(p)))) : 24,
     floor: tier.pixelFloor,
+    slope: Number.isFinite(tier.edgeHz) ? g.slope : Infinity,
   };
+}
+
+/** Live rate guard: moves the shown count toward `target` no faster than `slope` rings per second; a reset (no previous, a jump in time, Open) passes the target through. */
+export function ringSlew(prev: number | undefined, target: number, dt: number, g: { slope: number }): number {
+  if (prev === undefined || !(dt > 0 && dt <= .25) || !Number.isFinite(g.slope)) return target;
+  const step = g.slope * dt;
+  // the natural curve climbs at exactly `slope` on its linear part; 1e-9 keeps rounding from biting it
+  return Math.abs(target - prev) <= step + 1e-9 ? target : prev + Math.sign(target - prev) * step;
+}
+
+/** Real seconds per loop: the base loop over the speed, or the synced beats at the tempo. A stopped or broken speed holds (3600 s). */
+export function ringLoopSeconds(base: number, speed: number, synced?: { beats: number; bpm: number }): number {
+  if (!(speed > 0 && Number.isFinite(speed))) return 3600;
+  return synced && synced.bpm > 0 && Number.isFinite(synced.bpm) && synced.beats > 0 && Number.isFinite(synced.beats) ? synced.beats * 60 / synced.bpm : base / speed;
 }
