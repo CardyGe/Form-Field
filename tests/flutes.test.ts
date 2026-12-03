@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { FLUTE_TIERS, LOBE, capContrast, fluteFrame, type FluteFrame } from '../src/core/flutes';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
-import { createLayer, visibleParameterDefinitions } from '../src/core/project';
+import { PRESETS, applyPreset, createLayer, visibleParameterDefinitions } from '../src/core/project';
 import { instrumentFragment } from '../src/rendering/instrument-shaders';
 
 const TAU = Math.PI * 2;
@@ -212,4 +212,16 @@ test('at motion 0 the warp passes through and adds no flow', () => {
   assert.equal(f.warp, .8);
   assert.equal(flowRateOf(f, 1, 20, p), 0);
   assert.equal(f.flowRate, 0);
+});
+
+test('every fluted look keeps the window under full width and a unique palette', () => {
+  const looks = PRESETS.filter(p => p.kind === 'fluted');
+  assert.deepEqual(looks.map(l => l.id), ['marble-glass', 'glacier', 'indigo-ink', 'neon-ribs', 'moss-gold', 'pastel-calm']);
+  for (const look of looks) {
+    const layer = applyPreset(createLayer('fluted'), look.id);
+    assert.ok(layer.params.paneOpen <= .85, look.id);
+    assert.equal(layer.params.scale, 1, look.id);
+    assert.equal(layer.params.glassSafety, 1, look.id);
+  }
+  assert.equal(new Set(looks.map(l => JSON.stringify(l.palette))).size, looks.length);
 });
