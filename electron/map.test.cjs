@@ -566,3 +566,24 @@ test('a studio page that reloaded with the wall open learns it is open when it a
     assert.equal(told(), 1);
   });
 });
+
+test('a reloaded studio page is told the Blackout and Output guard the wall has, as last relayed; the wall\'s own ready says nothing of them', async () => {
+  await inTempDir(async dir => {
+    const h = harness({ autosavePath: path.join(dir, 'auto.formshow') });
+    const reloadTold = () => h.sent.filter(([channel, open]) => channel === 'studio:map:output' && open === true).at(-1);
+    await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+    h.listeners.get('studio:map:ready')(h.fromOutput());
+    assert.equal(reloadTold()[2], undefined, 'the studio holds the state when the wall itself reloads');
+    h.listeners.get('studio:map:send')(h.fromStudio, { type: 'blackout', on: true });
+    h.listeners.get('studio:map:send')(h.fromStudio, { type: 'flashGuard', on: true });
+    await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
+    assert.deepEqual(reloadTold()[2], { blackout: true, flashGuard: true });
+    h.listeners.get('studio:map:send')(h.fromStudio, { type: 'blackout', on: false });
+    await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
+    assert.deepEqual(reloadTold()[2], { blackout: false, flashGuard: true });
+    // A new wall starts with neither.
+    await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+    await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
+    assert.deepEqual(reloadTold()[2], { blackout: false, flashGuard: false });
+  });
+});

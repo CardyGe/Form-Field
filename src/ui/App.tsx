@@ -66,6 +66,7 @@ import { setOpenLook } from '../looks/open-look';
 import { statusStore } from './shell/status-store';
 import type { Workspace } from '../commands/registry';
 import { liveOutputControl } from './useLive';
+import { followLiveOutput } from './live-output';
 import { showEntries } from '../looks/looks';
 
 const TAU = Math.PI * 2;
@@ -450,7 +451,7 @@ export default function App() {
     return () => { window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
   }, []);
   // Blackout toggles whichever projector is open, from any screen: Map's wall is followed by the Map session for the
-  // window's life; Live's window is open only while the Live screen is, and useLive lends its switch while mounted.
+  // window's life; Live's window is open only while the Live screen is (useLive lends its switch), or after this page reloaded under it.
   const outputApi = useRef({} as OutputKeyApi).current;
   outputApi.blackout = () => {
     const map = toggleMapBlackout(), live = liveOutputControl.toggleBlackout?.() ?? false;
@@ -504,6 +505,8 @@ export default function App() {
   useEffect(() => { onStudioWallWarning(text => notify(`Map: ${text}.`)); return () => onStudioWallWarning(null); }, [notify]);
   // For the scripted checks: what Studio holds, and an edit made the way the controls make one.
   // How many looks and videos the show holds, read the way the library reads them, from any workspace.
+  // Camera's output is followed from the start, so a page that reloads under it (a crash) still has its Blackout on B.
+  useEffect(() => { followLiveOutput(); }, []);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, showLooks: () => showEntries(currentShow()).length, show: () => currentShow() }; }, []);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, studioDraft: { get: () => projectRef.current, edit: (fn: (p: Project) => Project) => replace(fn(projectRef.current)) } }; }, [replace]);
   /**

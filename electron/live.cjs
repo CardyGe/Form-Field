@@ -121,11 +121,14 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
   // The display the output was on when it was unplugged, to reopen it there when it comes back. Any deliberate open or close forgets it.
   let lost = null;
   const closeOutput = () => { lost = null; closeWindow(); };
+  // Blackout and the Output guard as last sent to the open output: a studio page that reloads takes them back, so neither is lost.
+  let held = { blackout: false, flashGuard: false };
+  const tellReloaded = () => { if (alive(output)) tellStudio('studio:live:output', true, { ...held }); };
 
   // Saves and loads run one after another: Map opening as the Live screen closes must read the Live screen's last save.
   let settingsQueue = Promise.resolve();
   const queued = work => { const next = settingsQueue.then(work, work); settingsQueue = next.catch(() => {}); return next; };
-  handle('loadSettings', () => queued(() => loadSettings(settingsFile)));
+  handle('loadSettings', () => { tellReloaded(); return queued(() => loadSettings(settingsFile)); });
   handle('saveSettings', settings => queued(() => saveSettings(settingsFile, settings)));
   handle('cameraAccess', () => ensureCameraAccess(systemPreferences));
   handle('microphoneAccess', () => ensureMicrophoneAccess(systemPreferences));
@@ -148,6 +151,7 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
     const windowed = allowChecks && process.env.STUDIO_LIVE_TEST_WINDOW === '1';
     const { window, release } = createOutputWindow({ BrowserWindow, powerSaveBlocker, display, preload, title: 'Form & Field Live', windowed });
     output = window;
+    held = { blackout: false, flashGuard: false };
     window.on('closed', () => {
       release();
       if (output === window) { output = null; tellStudio('studio:live:output', false); }
@@ -160,7 +164,11 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
   ipcMain.on('studio:live:ready', event => { if (fromOutput(event)) tellStudio('studio:live:output', true); });
   // B pressed on the artwork window: the studio runs Blackout. Escape no longer closes the window.
   ipcMain.on('studio:live:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:live:from-output', { type: 'blackout-toggle' }); });
-  ipcMain.on('studio:live:send', (event, message) => { if (fromStudio(event) && alive(output) && acceptMessage(message)) output.webContents.send('studio:live:message', message); });
+  ipcMain.on('studio:live:send', (event, message) => {
+    if (!fromStudio(event) || !alive(output) || !acceptMessage(message)) return;
+    if (message.type === 'blackout' || message.type === 'flashGuard') held[message.type] = message.on === true;
+    output.webContents.send('studio:live:message', message);
+  });
   ipcMain.on('studio:live:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:live:state', state); });
   ipcMain.on('studio:live:preview', (event, bytes, fps) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:live:preview', bytes, Number.isFinite(fps) ? fps : 0); });
   screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) { closeWindow(); lost = { id: display.id, bounds: display.bounds }; } });
@@ -171,7 +179,7 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
 
   return { closeOutput, isOpen: () => alive(output), isOutput: contents => alive(output) && contents === output.webContents,
     // A studio page that reloaded with the output still open is told it is open, as when the output first said ready.
-    studioReloaded: () => { if (alive(output)) tellStudio('studio:live:output', true); } };
+    studioReloaded: tellReloaded };
 }
 
 module.exports = { isCameraWindow, allowPermission, allowPermissionCheck, ensureCameraAccess, ensureMicrophoneAccess, loadSettings, saveSettings, acceptMessage, acceptState, acceptPreview, pickDisplay, setupLive };

@@ -173,6 +173,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   // The display the wall was on when it was unplugged, to reopen it there when it comes back. Any deliberate open or close forgets it.
   let lost = null;
   const closeOutput = () => { lost = null; closeWindow(); };
+  // Blackout and the Output guard as last sent to the open wall: a studio page that reloads takes them back, so neither is lost.
+  let held = { blackout: false, flashGuard: false };
   const sameScreenAsStudio = display => {
     const window = studio();
     if (!alive(window) || typeof window.getBounds !== 'function' || typeof screen.getDisplayMatching !== 'function') return false;
@@ -198,7 +200,7 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   handle('loadAutosave', async () => {
     // The studio's Map session follows the wall just before it asks for the autosave, once per page: a page that reloaded
     // (after a crash) with the wall still open learns here that it is open, so Blackout and the show reach it again.
-    if (alive(output)) tellStudio('studio:map:output', true);
+    if (alive(output)) tellStudio('studio:map:output', true, { ...held });
     await videoFiles?.ready;
     const show = await queued(loadAutosave);
     return show && show.damaged === true && !('shapes' in show) ? show : grantVideos(show, false);
@@ -256,6 +258,7 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     const framed = !windowed && sameScreenAsStudio(display);
     const { window, release } = createOutputWindow({ BrowserWindow, powerSaveBlocker, display, preload, title: 'Form & Field Map', windowed, framed });
     output = window;
+    held = { blackout: false, flashGuard: false };
     window.on('closed', () => {
       release();
       if (output === window) { output = null; tellStudio('studio:map:output', false); }
@@ -282,7 +285,11 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   ipcMain.on('studio:map:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:map:state', state); });
   // A small picture of the wall, so the operator screen shows what the projector really has.
   ipcMain.on('studio:map:preview', (event, bytes) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:map:preview', bytes); });
-  ipcMain.on('studio:map:send', (event, message) => { if (fromStudio(event) && alive(output) && acceptMapMessage(message)) output.webContents.send('studio:map:message', message); });
+  ipcMain.on('studio:map:send', (event, message) => {
+    if (!fromStudio(event) || !alive(output) || !acceptMapMessage(message)) return;
+    if (message.type === 'blackout' || message.type === 'flashGuard') held[message.type] = message.on === true;
+    output.webContents.send('studio:map:message', message);
+  });
   screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) { closeWindow(); lost = { id: display.id, bounds: display.bounds }; } });
   // The projector is back (a cable knocked out and in): the wall reopens there, and says ready, so the studio sends it the show.
   screen.on('display-added', (_event, display) => { if (lost && !alive(output) && sameDisplay(lost, display)) openOn(display); });

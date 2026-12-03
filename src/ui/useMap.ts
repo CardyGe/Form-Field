@@ -161,7 +161,20 @@ function mapSession(): Session {
   });
   // Followed for the window's life, so the session knows whether the wall is open even while Map is not shown.
   // A wall that opens or reloads during a show is told the show again from here, whichever section is on screen.
-  bridge?.onOutputChanged(open => { created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open); if (!open) created.wallHeld = false; if (open) { created.sentSources = new Map(); performService().wallReopened(); } });
+  // After this page reloads, the app says what the wall still has (`held`): taken before anything is sent, so it is never lit or unguarded.
+  bridge?.onOutputChanged((open, held) => {
+    if (open && held) {
+      created.blackout = held.blackout === true; created.flashGuard = held.flashGuard === true;
+      setMapStatus({ blackout: created.blackout });
+      for (const show of blackoutShown) show(created.blackout);
+    }
+    created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open); if (!open) created.wallHeld = false;
+    if (!open) return;
+    created.sentSources = new Map(); performService().wallReopened();
+    // A wall that reloads with no Map or Perform screen on show and no show running (held after End show, or a Studio
+    // shape edit) is told the show from here. Not while the session is loading: a page that reloaded mid-show leaves the wall as it is.
+    if (created.loaded && created.mounted === 0 && !performService().running) sendWholeShow(created);
+  });
   bridge?.onState(state => { if (created.outputOpen) setMapStatus({ fps: state.fps }); performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
   linkPerformToMap({
     send: message => bridge?.send(message),

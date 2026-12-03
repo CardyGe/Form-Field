@@ -282,3 +282,22 @@ test('a studio page that reloaded with the artwork window open is told it is ope
   h.control.studioReloaded();
   assert.equal(told(), 1);
 });
+
+test('a reloaded studio page that loads Live\'s settings is told the output is open, with the Blackout and Output guard it has', async () => {
+  const h = harness();
+  const told = () => h.sent.filter(([channel, open]) => channel === 'studio:live:output' && open === true);
+  await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
+  assert.equal(told().length, 0, 'no output: nothing said');
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  h.listeners.get('studio:live:ready')(h.fromOutput());
+  assert.equal(told().at(-1)[2], undefined, 'the studio holds the state when the output itself reloads');
+  h.listeners.get('studio:live:send')(h.fromStudio, { type: 'blackout', on: true });
+  h.listeners.get('studio:live:send')(h.fromStudio, { type: 'flashGuard', on: true });
+  await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
+  assert.deepEqual(told().at(-1)[2], { blackout: true, flashGuard: true });
+  h.control.studioReloaded();
+  assert.deepEqual(told().at(-1)[2], { blackout: true, flashGuard: true });
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
+  assert.deepEqual(told().at(-1)[2], { blackout: false, flashGuard: false });
+});

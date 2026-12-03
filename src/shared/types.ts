@@ -191,6 +191,8 @@ export interface MenuBridge {
 }
 /** What a projector window tells the studio: only that B was pressed on it. */
 export type OutputToStudio = { type: 'blackout-toggle' };
+/** Blackout and the Output guard as the app last sent them to an open output, told to a studio page that reloaded. */
+export interface OutputHeld { blackout: boolean; flashGuard: boolean }
 
 /** Sent from the studio window to the artwork window. */
 export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
@@ -215,8 +217,8 @@ export interface LiveBridge {
   closeOutput(): Promise<void>;
   send(message: LiveMessage): void;
   onMessage(callback: (message: LiveMessage) => void): () => void;
-  /** True once the artwork window is ready to receive settings; false when it closes. */
-  onOutputChanged(callback: (open: boolean) => void): () => void;
+  /** True once the artwork window is ready to receive settings; false when it closes. With `held` when this page has reloaded: the state the window has. */
+  onOutputChanged(callback: (open: boolean, held?: OutputHeld) => void): () => void;
   /** Called by the artwork window when it can receive messages. */
   ready(): void;
   /** Called by the artwork window: B was pressed there, so the studio toggles Blackout. */
@@ -253,8 +255,8 @@ export interface MapBridge {
   closeOutput(): Promise<void>;
   send(message: MapMessage): void;
   onMessage(callback: (message: unknown) => void): () => void;
-  /** True once the output window is ready to receive the show; false when it closes. */
-  onOutputChanged(callback: (open: boolean) => void): () => void;
+  /** True once the output window is ready to receive the show; false when it closes. With `held` when this page has reloaded: the state the wall has. */
+  onOutputChanged(callback: (open: boolean, held?: OutputHeld) => void): () => void;
   onDisplaysChanged(callback: () => void): () => void;
   /** Called by the output window when it can receive messages. */
   ready(): void;
