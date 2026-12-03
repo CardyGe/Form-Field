@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { FLUTE_TIERS, LOBE, capContrast, fluteFrame, type FluteFrame } from '../src/core/flutes';
+import { FLUTE_TIERS, LOBE, capContrast, lobeAt, fluteFrame, type FluteFrame } from '../src/core/flutes';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { PRESETS, applyPreset, createLayer, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { instrumentFragment } from '../src/rendering/instrument-shaders';
@@ -19,7 +19,7 @@ const randomParams = (rnd: () => number): Record<string, number> => Object.fromE
 const circ = (a: number, b: number) => { const d = Math.abs(fract(a) - fract(b)); return Math.min(d, 1 - d); };
 // The governed warp moves the field by up to warp*.7*.3*motion/warpScale per radian of the orbit (domainAt).
 const warpReach = (f: FluteFrame, p: Record<string, number>) => f.warp * .7 * .3 * (p.motion ?? 1) / (p.warpScale ?? 1.2);
-const flowRateOf = (f: FluteFrame, cycles: number, loop: number, p: Record<string, number> = {}) => (f.flowDist * cycles / loop + (f.orbit + f.swayAmp + warpReach(f, p)) * TAU * cycles / loop) / LOBE;
+const flowRateOf = (f: FluteFrame, cycles: number, loop: number, p: Record<string, number> = {}) => (f.flowDist * cycles / loop + (f.orbit + f.swayAmp + warpReach(f, p)) * TAU * cycles / loop) / lobeAt(p.marbleSpread ?? 1.4);
 
 test('the tiers are Gentle, Show, Open', () => {
   assert.deepEqual(FLUTE_TIERS.map(t => t.name), ['Gentle', 'Show', 'Open']);
@@ -231,4 +231,14 @@ test('Randomize never moves the Safety tier', () => {
     const layer = createLayer('fluted'); layer.params.glassSafety = tier;
     assert.equal(varyLayer(layer, strength, { palette: false, structure: false, motion: false, material: false }).params.glassSafety, tier);
   }
+});
+
+test('a wide Spread tightens the flow governor so luminance cycles stay under the cap', () => {
+  const base = { ...DEFAULTS, glassSafety: 0, cycles: 8, marbleFlow: 1, fluteSway: 1 }, wide = { ...base, marbleSpread: 3 }, def = { ...base, marbleSpread: 1.4 };
+  const a = fluteFrame(def, 1, 20, 16 / 9, 1080), b = fluteFrame(wide, 1, 20, 16 / 9, 1080);
+  assert.ok(flowRateOf(b, 8, 20, wide) <= FLUTE_TIERS[0].flowHz * 1.001, `${flowRateOf(b, 8, 20, wide)}`);
+  assert.ok(flowRateOf(a, 8, 20, def) <= FLUTE_TIERS[0].flowHz * 1.001);
+  assert.ok(a.limits.includes('flow') && b.limits.includes('flow'));
+  assert.ok(b.flowDist < a.flowDist, `${b.flowDist} >= ${a.flowDist}`);
+  assert.equal(fluteFrame({ ...def, marbleSpread: .5 }, 1, 20, 16 / 9, 1080).flowDist, a.flowDist, 'below the default Spread nothing changes');
 });

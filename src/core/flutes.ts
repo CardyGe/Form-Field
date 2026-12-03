@@ -32,9 +32,12 @@ const read = (p: Params) => ({
   tier: Math.round(clamp(num(p, 'glassSafety', 1), 0, 2)), motion: unit(p, 'motion', 1), cycles: Math.max(1, Math.round(num(p, 'cycles', 1))),
   open: clamp(num(p, 'paneOpen', .7), .35, 1), breath: unit(p, 'paneBreath', .8), width: clamp(num(p, 'fluteWidth', .025), 1e-3, .5), rib: unit(p, 'fluteRib', .3),
   flow: unit(p, 'marbleFlow', .5), drift: unit(p, 'marbleDrift', .5), sway: unit(p, 'fluteSway', .3),
-  warp: unit(p, 'warp', 0), warpScale: clamp(num(p, 'warpScale', 1.2), .25, 6),
+  warp: unit(p, 'warp', 0), warpScale: clamp(num(p, 'warpScale', 1.2), .25, 6), spread: clamp(num(p, 'marbleSpread', 1.4), .4, 3),
 });
 type Knobs = ReturnType<typeof read>;
+
+/** LOBE as the luminance sees it: the colour ramp covers ~spread/1.4 times the default turns per unit of field, so lobes shrink above the default Spread. */
+export const lobeAt = (spread: number) => LOBE / Math.max(1, spread / 1.4);
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Window and pitch (frame-height units, clamped to 12..60 ribs) at breath fraction x with swing scale g. */
@@ -67,7 +70,7 @@ function govern(k: Knobs, loop: number, aspect: number): Governor {
   const { fastest, minPitch } = scan(g);
   // Shared Domain warp moves the field too: domainAt shifts it by warp*.7/warpScale*curl(q) with q orbiting at .3*motion, and |dcurl/dq| <= 1.
   const warpAt1 = k.warp * .7 * .3 * k.motion / k.warpScale;
-  const flowAt1 = (k.flow * k.motion * FLOW_REACH * k.cycles / loop + (k.flow * k.motion * ORBIT_REACH + k.sway * k.motion * SWAY_REACH + warpAt1) * TAU * k.cycles / loop) / LOBE;
+  const flowAt1 = (k.flow * k.motion * FLOW_REACH * k.cycles / loop + (k.flow * k.motion * ORBIT_REACH + k.sway * k.motion * SWAY_REACH + warpAt1) * TAU * k.cycles / loop) / lobeAt(k.spread);
   const f = Math.min(1, tier.flowHz / flowAt1);
   const driftAt1 = k.drift * k.motion * .6 * TAU * k.cycles / loop, d = Math.min(1, tier.driftRate / driftAt1);
   return { g, f, d, edgeHz: fastest, minPitch, flowRate: flowAt1 * f, driftRate: driftAt1 * d };
@@ -76,7 +79,7 @@ function govern(k: Knobs, loop: number, aspect: number): Governor {
 /** Everything the shader needs for one instant. `phase` is the loop phase in radians; slow phases stay periodic over it. */
 export function fluteFrame(p: Params, phase: number, loopSeconds: number, aspectIn: number, heightIn: number, viewScaleIn = 1): FluteFrame {
   const k = read(p), loop = positive(loopSeconds, 20), aspect = positive(aspectIn, 16 / 9), height = positive(heightIn, 1080), view = positive(viewScaleIn, 1);
-  const key = [k.tier, k.motion, k.cycles, k.open, k.breath, k.width, k.rib, k.flow, k.drift, k.sway, k.warp, k.warpScale, loop, aspect].join();
+  const key = [k.tier, k.motion, k.cycles, k.open, k.breath, k.width, k.rib, k.flow, k.drift, k.sway, k.warp, k.warpScale, k.spread, loop, aspect].join();
   let gov = cache.get(key);
   if (!gov) { if (cache.size > 64) cache.clear(); cache.set(key, gov = govern(k, loop, aspect)); }
   const tier = FLUTE_TIERS[k.tier], live = k.motion > 0 && Number.isFinite(phase);
