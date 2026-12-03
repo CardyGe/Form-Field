@@ -189,7 +189,9 @@ void main(){
  // Rib band with soft and analytic edges. Below the tier's pixel floor every per-flute term fades to its mean over a flute (the box-filtered value, as Rings does), so the ribs melt into an even tint, never shimmer and never go black.
  float soft=.04*(.5+2.5*uGlassSoft),e=max(soft,fwidth(u0));
  body*=mix(.98,.92+.08*smoothstep(0.,.5,f),seen);
- float band=mix(max(rib-soft,0.),smoothstep(0.,e,f)*(1.-smoothstep(rib-e,rib,f)),seen);
+ // The band is a rib of width rib-soft box-filtered over the pixel (e flutes): its mean is rib-soft at every size, so a small or shrinking window never shifts the tint.
+ float w=max(rib-soft,0.);vec2 ue=u+vec2(-.5,.5)*e,fe=floor(ue)*w+clamp(fract(ue)-.5*soft,0.,w);
+ float band=mix(w,(fe.y-fe.x)/e,seen);
  // shortcut: .07/rib is the highlight ramp's mean for rib >= .12, approximate below; exact only matters if thin ribs show a tint step.
  float edge=mix(min(.07/rib,1.),smoothstep(rib-.12,rib-.02,f),seen);
  vec3 ribc=mix(far*1.25,uPalette[0],uFluteTint);
