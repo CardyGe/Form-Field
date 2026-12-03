@@ -16,7 +16,9 @@ const SIZE=384,ITERATIONS=1100;
 const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width:number,height:number,clip:number)=>Record<string,number|number[]>>>={
  rings:(layer,phase,width,height,clip)=>{
   const f=ringFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
-  return {uRingCount:f.count,uRingFlowPhase:f.flowPhase,uRingDrift:f.drift,uRingSpin:f.spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,uRingFloor:f.floor,uRingTearSteps:f.tearSteps};
+  return {uRingCount:f.count,uRingFlowPhase:f.flowPhase,uRingDrift:f.drift,uRingSpin:f.spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,uRingFloor:f.floor,uRingTearSteps:f.tearSteps,
+   // domain()'s warp orbit is the only other uPhase/uMotion reader: give it the governed phase and amount, and no Organic or Phrase (hidden here, but a saved file can carry them).
+   uPhase:f.drift,uMotion:f.motion,uOrganic:0};
  },
 };
 const rdCommon=/* glsl */`

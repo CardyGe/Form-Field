@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
-import { createLayer, visibleParameterDefinitions } from '../src/core/project';
+import { applyPreset, createLayer, varyLayer, visibleParameterDefinitions } from '../src/core/project';
+import { INSTRUMENTS } from '../src/core/instruments';
 import { instrumentFragment } from '../src/rendering/instrument-shaders';
 import { RING_TIERS, ringCount, ringExtent, ringFrame, ringGovernor } from '../src/core/rings';
 
@@ -20,10 +21,10 @@ const circ = (a: number, b: number, period: number) => { const d = Math.abs(a - 
 const randomParams = (rnd: () => number): Record<string, number> => Object.fromEntries(INSTRUMENT_PARAMETERS.rings.map(d => { const v = d.min + rnd() * (d.max - d.min); return [d.key, d.step >= 1 ? Math.round(v) : v]; }));
 
 test('peak rings at 16:9 with a 20 s breath match the checked sketch', () => {
-  // Every motion counts toward the cap, so the peaks sit below the sketch's 83 and 36 (wobble, wander and patches take their share).
-  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 1 }, 20) - 71) <= 3);
-  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 0 }, 20) - 28) <= 3);
-  const still = { ringWobble: 0, ringWander: 0, prismPatches: 0 };
+  // Every motion counts toward the cap, so the peaks sit below the sketch's 83 and 36 (wobble, wander, patches and weight drift take their share).
+  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 1 }, 20) - 73) <= 3);
+  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 0 }, 20) - 29) <= 3);
+  const still = { ringWobble: 0, ringWander: 0, prismPatches: 0, ringWeightDrift: 0 };
   assert.ok(Math.abs(peak({ ...DEFAULTS, ...still, ringSafety: 1 }, 20) - 83) <= 4);
   assert.ok(Math.abs(peak({ ...DEFAULTS, ...still, ringSafety: 0 }, 20) - 36) <= 3);
   assert.ok(peak({ ...DEFAULTS, ringSafety: 2 }, 20) >= 110);
@@ -34,9 +35,35 @@ test('the tiers are Gentle, Show, Open', () => {
   assert.equal(RING_TIERS[2].edgeHz, Infinity);
 });
 
+// domain() from instrument-shaders.ts, line by line, at screen uv (u, v): turn, scale, stretch, twist, warp with its orbit; then the ring centre.
+// `phase` and `motion` are what the hook sends as uPhase and uMotion.
+const at = (p: Record<string, number>, f: ReturnType<typeof ringFrame>, u: number, v: number, aspect: number, view: number, phase = f.drift, motion = f.motion) => {
+  const v0 = p.rotation ?? 0, sc = (p.scale ?? 1) * view;
+  let x = (u - .5) * aspect * sc, y = (v - .5) * sc;
+  [x, y] = [Math.cos(v0) * x - Math.sin(v0) * y, Math.sin(v0) * x + Math.cos(v0) * y];
+  x /= p.stretch ?? 1;
+  const tw = (p.twist ?? 0) * Math.hypot(x, y) * .5;
+  [x, y] = [Math.cos(tw) * x - Math.sin(tw) * y, Math.sin(tw) * x + Math.cos(tw) * y];
+  const warp = p.warp ?? 0, ws = p.warpScale ?? 1.2;
+  if (warp > 0) {
+    const qx = x * ws + Math.sin(phase) * motion * .3, qy = y * ws + Math.cos(phase) * motion * .3;
+    x += warp * Math.cos(qy) * Math.sin(qx) * .7 / ws; y += warp * -Math.cos(qx) * Math.sin(qy) * .7 / ws;
+  }
+  return [x - f.centre[0], y - f.centre[1]];
+};
+// Farthest field distance from the ring centre over a 21 x 21 screen grid (edges included) at 12 loop phases.
+const sampledExtent = (p: Record<string, number>, loop: number, aspect: number, view: number) => {
+  let r = 0;
+  for (let k = 0; k < 12; k++) {
+    const f = ringFrame(p, k / 12 * TAU, loop, aspect, 1080, view);
+    for (let i = 0; i <= 20; i++) for (let j = 0; j <= 20; j++) r = Math.max(r, Math.hypot(...at(p, f, i / 20, j / 20, aspect, view)));
+  }
+  return r;
+};
+
 // Worst on-screen rate from first principles: Even rings cross r_max at N' * r_max; Tunnel is .18 * N' * ln r at a fixed radius r in [.02, r_max].
 const worstEdge = (p: Record<string, number>, g: ReturnType<typeof ringGovernor>, loop: number, aspect: number, view: number) => {
-  const tb = loop / p.cycles, rmax = ringExtent(p, aspect, view);
+  const tb = loop / p.cycles, rmax = sampledExtent(p, loop, aspect, view);
   let dn = 0;
   for (let k = 0; k < 600; k++) dn = Math.max(dn, Math.abs(ringCount((k + 1) / 600, g, p, loop) - ringCount(k / 600, g, p, loop)) / (tb / 600));
   let weight = rmax;
@@ -62,7 +89,7 @@ test('edge cycling never exceeds the tier cap', () => {
 
 test('a tall zoomed Tunnel stays under the Gentle cap', () => {
   for (const height of [4320, 8000]) {
-    const p: Record<string, number> = { ...DEFAULTS, ringSafety: 0, ringSpacing: 1, scale: 4, ringsLow: 2, ringsHigh: 260, ringHold: 2.5, ringFlow: 0 };
+    const p: Record<string, number> = { ...DEFAULTS, ringSafety: 0, ringSpacing: 1, scale: 4, ringsLow: 2, ringsHigh: 260, ringHold: 1.35, ringFlow: 0 };
     const g = ringGovernor(p, 20, ASPECT, height, 20);
     const m = worstEdge(p, g, 20, ASPECT, 20);
     assert.ok(m <= 3 * 1.02, `measured ${m} > 3 at height ${height}`);
@@ -193,17 +220,27 @@ const allMotion = (p: Record<string, number>, loop: number, aspect: number, heig
     n = Math.max(n, f.count); last = f;
   }
   const gain = n * (p.ringSpacing > .5 ? .18 / .02 : 1), slope = 2.74;
-  const extras = 1.6 * p.ringWobble * slope * .7 * p.ringWobbleSpeed * lo + gain * centre + gain * .0042 * p.prismAmount * spin + gain * .0056 * p.prismPatches * slope * .5 * Math.SQRT2 * lo;
+  // Warp: how fast domain() moves a point as the orbit turns, measured on a 5 x 5 grid; weight drift: the edge sits at phi = w/2.
+  let warp = 0, weight = 0;
+  for (let i = 1; i <= steps; i += 8) {
+    const a = ringFrame(p, (i - 1) / steps * TAU, loop, aspect, height, view), b = ringFrame(p, i / steps * TAU, loop, aspect, height, view);
+    weight = Math.max(weight, Math.abs(b.weight - a.weight) / 2 / dt);
+    if (p.warp > 0) for (let u = 0; u <= 4; u++) for (let v = 0; v <= 4; v++) {
+      const pa = at(p, { ...a, centre: [0, 0] }, u / 4, v / 4, aspect, view), pb = at(p, { ...b, centre: [0, 0] }, u / 4, v / 4, aspect, view);
+      warp = Math.max(warp, Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / dt);
+    }
+  }
+  const extras = 1.6 * p.ringWobble * slope * .7 * p.ringWobbleSpeed * lo + gain * centre + gain * .0042 * p.prismAmount * spin + gain * .0056 * p.prismPatches * slope * .5 * Math.SQRT2 * lo + gain * warp + weight;
   return worstEdge(p, g, loop, aspect, view) + extras;
 };
 
-test('breath, flow, wobble, wander, Prism spin and patches together stay under the cap', () => {
+test('breath, flow, wobble, wander, Prism spin, patches, warp and weight drift together stay under the cap', () => {
   const rnd = lcg(23);
   for (const tier of [0, 1]) {
     const cap = RING_TIERS[tier].edgeHz;
     for (let i = 0; i < 120; i++) {
       const extreme = i < 6;
-      const p: Record<string, number> = { ...randomParams(rnd), ringSafety: tier, motion: 1, ringBreath: rnd(), ...(extreme ? { ringWobble: 1, ringWobbleSpeed: 2, cycles: 8, prismSpin: 3, prismAmount: 3, prismPatches: 3, ringWander: 1, ringsHigh: 260, ringSpacing: i % 2, ringCentreX: .5, ringCentreY: -.5 } : {}) };
+      const p: Record<string, number> = { ...randomParams(rnd), ringSafety: tier, motion: 1, ringBreath: rnd(), ...(extreme ? { ringWobble: 1, ringWobbleSpeed: 2, cycles: 8, prismSpin: 3, prismAmount: 3, prismPatches: 3, ringWander: 1, ringsHigh: 260, ringSpacing: i % 2, ringCentreX: .5, ringCentreY: -.5, warp: 1, warpScale: .25, ringWeightDrift: 1, stretch: 4, rotation: Math.PI / 2 } : {}) };
       const loop = extreme ? 4 : 1 + rnd() * 120, aspect = .6 + rnd() * 2.4, height = 400 + rnd() * 3000, view = 1 + rnd() * 3;
       const m = allMotion(p, loop, aspect, height, view);
       assert.ok(m <= cap * 1.02, `measured ${m} > ${cap} at ${i} (tier ${tier})`);
@@ -219,12 +256,14 @@ test('Prism spin keeps whole turns and closes the loop when the cap cuts it', ()
   assert.equal(ringGovernor({ ...p, ringSafety: 2 }, 4, ASPECT, 1080).spinTurns, 3);
 });
 
-test('the tear re-deals no faster than the cap', () => {
-  for (const tier of [0, 1]) for (const [cycles, loop] of [[8, 4], [8, 20], [1, 4], [1, 20]]) {
+test('the tear re-deals no faster than 2 a second or the cap', () => {
+  // 0 steps holds one tear (k = floor(drift * 0 / TAU) = 0 in the shader), so a fast loop cannot re-deal faster.
+  for (const tier of [0, 1]) for (const [cycles, loop] of [[8, 4], [8, 20], [1, 4], [1, 20], [1, .1], [8, .1], [8, 2]]) {
     const f = ringFrame({ ...DEFAULTS, ringSafety: tier, cycles, ringTear: 1 }, 1, loop, ASPECT, 1080);
-    assert.ok(Number.isInteger(f.tearSteps) && f.tearSteps >= 1 && f.tearSteps <= 24);
-    assert.ok(f.tearSteps * cycles / loop <= RING_TIERS[tier].edgeHz, `tier ${tier} cycles ${cycles} loop ${loop}`);
+    assert.ok(Number.isInteger(f.tearSteps) && f.tearSteps >= 0 && f.tearSteps <= 24);
+    assert.ok(f.tearSteps * cycles / loop <= Math.min(2, RING_TIERS[tier].edgeHz), `tier ${tier} cycles ${cycles} loop ${loop}`);
   }
+  assert.equal(ringFrame({ ...DEFAULTS, ringSafety: 0, cycles: 8, ringTear: 1 }, 1, 2, ASPECT, 1080).tearSteps, 0);
   assert.equal(ringFrame({ ...DEFAULTS, ringSafety: 2, cycles: 8 }, 1, 4, ASPECT, 1080).tearSteps, 24);
 });
 
@@ -232,4 +271,74 @@ test('an off-centre ring reaches the far corner', () => {
   const p = { ...DEFAULTS, ringCentreX: .5, ringCentreY: -.5, ringWander: 0 };
   assert.ok(Math.abs(ringExtent(p, ASPECT) - Math.hypot(ASPECT / 2 + .5, 1)) < 1e-9);
   assert.ok(ringExtent(p, ASPECT) > 1.7 && ringGovernor(p, 20, ASPECT, 1080).slope < ringGovernor({ ...p, ringCentreX: 0, ringCentreY: 0 }, 20, ASPECT, 1080).slope);
+});
+
+test('the extent follows Direction with Field stretch (hand corner maths)', () => {
+  const p = { ...DEFAULTS, ringWander: 0, stretch: 4 };
+  // Corner (16/18, 1/2): at 0 deg x shrinks to 16/72; at 90 deg it turns to (-1/2, 16/18) and only the -1/2 shrinks.
+  assert.ok(Math.abs(ringExtent({ ...p, rotation: 0 }, ASPECT) - Math.hypot(16 / 72, .5)) < 1e-9);
+  assert.ok(Math.abs(ringExtent({ ...p, rotation: Math.PI / 2 }, ASPECT) - Math.hypot(.125, 16 / 18)) < 1e-9);
+  // 45 deg: (16/18 - 1/2, 16/18 + 1/2) / sqrt 2, then x / 4.
+  assert.ok(Math.abs(ringExtent({ ...p, rotation: Math.PI / 4 }, ASPECT) - Math.hypot((16 / 18 - .5) / Math.SQRT2 / 4, (16 / 18 + .5) / Math.SQRT2)) < 1e-9);
+  // With Field twist the corner can turn to face away from the centre: |corner| + |centre|.
+  assert.ok(Math.abs(ringExtent({ ...p, rotation: 0, twist: .3, ringCentreX: .3, ringCentreY: -.4 }, ASPECT) - (Math.hypot(16 / 72, .5) + .5)) < 1e-9);
+  // Domain warp adds its largest push .7 * warp / Warp scale.
+  assert.ok(Math.abs(ringExtent({ ...p, warp: .5, warpScale: .25 }, ASPECT) - ringExtent(p, ASPECT) - 1.4) < 1e-9);
+});
+
+test('no screen point sits farther from the centre than the extent', () => {
+  const rnd = lcg(31);
+  for (let i = 0; i < 150; i++) {
+    const p: Record<string, number> = { ...randomParams(rnd), motion: 1 }, aspect = .6 + rnd() * 2.4, view = .5 + rnd() * 3;
+    const r = sampledExtent(p, 10, aspect, view), e = ringExtent(p, aspect, view);
+    assert.ok(r <= e + 1e-9, `sampled ${r} > extent ${e} at ${i}`);
+  }
+});
+
+test('the breath peak never falls as Dense rises', () => {
+  for (const ringSafety of [0, 1]) for (const loop of [10, 20]) {
+    let last = 0;
+    for (let high = 20; high <= 260; high += 5) {
+      const m = peak({ ...DEFAULTS, ringSafety, ringsHigh: high }, loop);
+      assert.ok(m >= last - 1e-6, `tier ${ringSafety} loop ${loop}: ${m} at Dense ${high} < ${last}`);
+      last = m;
+    }
+  }
+});
+
+test('the warp orbit and weight drift shrink with the extras and stop at Motion 0', () => {
+  const p = { ...DEFAULTS, warp: 1, warpScale: .25, motion: .8 };
+  const f = ringFrame(p, 1, 10, ASPECT, 1080);
+  assert.ok(f.extraScale < 1);
+  assert.ok(Math.abs(f.motion - .8 * f.extraScale) < 1e-12);
+  assert.equal(ringFrame({ ...p, motion: 0 }, 1, 10, ASPECT, 1080).motion, 0);
+  assert.equal(ringFrame({ ...p, ringSafety: 2 }, 1, 10, ASPECT, 1080).motion, .8);
+});
+
+test('every look stays under the Show cap at a 10 s loop with all motions measured', () => {
+  for (const look of INSTRUMENTS.find(i => i.kind === 'rings')!.looks) {
+    const p = applyPreset(createLayer('rings'), look.id).params;
+    for (const loop of [10, 20]) assert.ok(allMotion(p, loop, ASPECT, 1080, 1) <= 8 * 1.02, `${look.id} at ${loop} s`);
+  }
+});
+
+test('a variation keeps Safety, Colour and Spacing and never turns the tear on', () => {
+  const locks = { palette: false, structure: false, motion: false, material: false };
+  for (const look of INSTRUMENTS.find(i => i.kind === 'rings')!.looks.filter(l => !l.params.ringTear)) for (const [ringSafety, ringColour, ringSpacing] of [[0, 2, 1], [2, 1, 0]]) {
+    const layer = applyPreset(createLayer('rings'), look.id);
+    Object.assign(layer.params, { ringSafety, ringColour, ringSpacing, ringTear: 0 });
+    for (let seed = 1; seed <= 60; seed++) {
+      const v = varyLayer(layer, 1, locks, seed * 7919).params;
+      assert.deepEqual([v.ringSafety, v.ringColour, v.ringSpacing, v.ringTear], [ringSafety, ringColour, ringSpacing, 0], `${look.id} seed ${seed}`);
+    }
+  }
+});
+
+test('weight drift alone on a fast loop stays under the cap', () => {
+  // .125 * drift * omega is 6.3 Hz at 8 cycles a 1 s loop, over Gentle's whole cap unless the governor counts it.
+  for (const ringSafety of [0, 1]) {
+    const p = { ...DEFAULTS, ...NO_EXTRAS, ringSafety, prismSpin: 0, prismAmount: 1, ringWobbleSpeed: 1, warp: 0, ringWeightDrift: 1, cycles: 8 };
+    const m = allMotion(p, 1, ASPECT, 1080, 1);
+    assert.ok(m <= RING_TIERS[ringSafety].edgeHz * 1.02, `measured ${m}`);
+  }
 });
