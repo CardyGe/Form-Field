@@ -12,6 +12,7 @@ import { kaleidoscopeInput } from '../rendering/feedback';
 import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEIDOSCOPE_SOURCES, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeDrawsMotif, kaleidoscopeHidden } from './kaleidoscope-controls';
 import { INSTRUMENTS, isInstrument } from '../core/instruments';
 import { MORPH_CHOICES } from '../morphogen/studio';
+import { RING_TIERS } from '../core/rings';
 import { ORBIT_CHOICES, ORBIT_LOOKS, ORBIT_PALETTES, ORBIT_SWATCHES, recallOrbitalLook, type OrbitalLookLocks } from '../core/orbital';
 import { GRAPHIC_FAMILIES, GRAPHIC_VARIANTS, GRAPHIC_LOOKS, CELL_WAVE_PALETTES, CELL_AUDIO_SOURCES, CELL_LIGHT_LAYOUTS, CELL_LIGHT_CYCLES, isCellWave } from '../core/graphics';
 import { ParamLinks, ParamLinkButton } from './ParamLink';
@@ -30,7 +31,8 @@ export const coloringModes = ['Palette', 'Duotone', 'Contours'];
 export const mirrorModes = ['Original', 'Flip horizontal', 'Flip vertical', 'Flip both'];
 export const gradingKeys = ['saturation', 'hue', 'exposure',...FINISH_KEYS];
 export const graphicChoiceKeys = ['profile', 'fill', 'sweep', 'corners', 'cellAudioSource', 'cellLightLayout', 'cellLightCycles'];
-export const choiceKeys = [...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
+const RING_CHOICES: Record<string, string[]> = { ringSafety: RING_TIERS.map(t => t.name), ringColour: ['Prism', 'Palette', 'Mono'], ringSpacing: ['Even', 'Tunnel'] };
+export const choiceKeys = [...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
 export const super8ControlGroups: [string, string[]][] = [
   ['Paint geometry', ['scale', 'steps', 'coverage', 'erosion', 'rotation']],
   ['Paint texture', ['texture', 'textureScale', 'roughness', 'bleed', 'emulsion']],
@@ -272,6 +274,10 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
         {selected.kind === 'morphogen' && <div>{definitions.filter(d => d.key in MORPH_CHOICES).map(d => (
           <ChoiceParameter key={d.key} label={d.label} name={d.label} options={[...MORPH_CHOICES[d.key as keyof typeof MORPH_CHOICES]!]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
+        ))}</div>}
+        {selected.kind === 'rings' && <div>{definitions.filter(d => d.key in RING_CHOICES).map(d => (
+          <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={RING_CHOICES[d.key]} resetTo={d.default}
+            value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} /></div>
         ))}</div>}
         {selected.kind === 'kaleidoscope' && <KaleidoscopePanel key={selected.id} layer={selected} isBottom={isBottomLayer}
           onParam={(key, value) => edit(l => ({ ...l, params: { ...l.params, [key]: value, ...(key === 'input' && value === KALEIDOSCOPE_INPUT.feedback && !((l.params.echo ?? 0) > 0) ? { echo: .8 } : {}) } }))}
