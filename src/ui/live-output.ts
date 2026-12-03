@@ -56,9 +56,11 @@ export function followLiveOutput(): void {
       }).catch(() => {});
       return;
     }
+    liveKept.open = open;
+    // A mounted Live screen owns the top bar and resends what the output needs: two writers would disagree.
+    if (liveOutputControl.toggleBlackout !== keptToggle) return;
     // Without `held` the window is new or reloaded itself, so it has neither until the Live screen sends them.
     // Closed, the last state is kept: a replugged output with no Live screen gets it back.
-    liveKept.open = open;
     if (open) { liveKept.blackout = held?.blackout === true; liveKept.flashGuard = held?.flashGuard === true; }
     setLiveOutput({ open, fps: open ? liveOutputNow.fps : 0, blackout: open && liveKept.blackout });
   });
