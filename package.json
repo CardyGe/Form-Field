@@ -23,6 +23,7 @@
     "test:ui": "npm run build && node scripts/verify-ui.mjs",
     "test:workspace": "npm run build && node scripts/verify-workspace-ui.mjs",
     "test:wall": "npm run build && node scripts/verify-wall-brightness.mjs",
+    "verify:fluted-map": "npm run build && tsx scripts/verify-fluted-map.mjs",
     "test:packaged": "node scripts/verify-packaged.mjs",
     "test:shell": "npm run build && node scripts/verify-shell.mjs",
     "test:map": "npm run build && node scripts/verify-map.mjs",
