@@ -184,13 +184,15 @@ void main(){
  vec3 body=glassShade(vec2(xs+.5,1.-ys),ramp,sway);
  // The rib catches the field a third of a frame away (the prototype's offset), so ribs carry colour of their own.
  vec3 far=glassShade(vec2(xs+.5+.35,1.-ys),ramp+.18,sway);
- body*=.92+.08*smoothstep(0.,.5,f);
- // Rib band with soft and analytic edges. Below the tier's pixel floor it fades to its mean share of the flute (the box-filtered value, as Rings does), so it melts into an even tint, never shimmers and never goes black.
+ // Rib band with soft and analytic edges. Below the tier's pixel floor every per-flute term fades to its mean over a flute (the box-filtered value, as Rings does), so the ribs melt into an even tint, never shimmer and never go black.
  float soft=.04*(.5+2.5*uGlassSoft),e=max(soft,fwidth(u0)),rib=uFluteRib;
- float band=smoothstep(0.,e,f)*(1.-smoothstep(rib-e,rib,f));
- float px=rib/max(length(vec2(dFdx(u0),dFdy(u0))),1e-6);band=mix(max(rib-soft,0.),band,smoothstep(.5*uGlassFloor,uGlassFloor,px));
+ float seen=smoothstep(.5*uGlassFloor,uGlassFloor,rib/max(length(vec2(dFdx(u0),dFdy(u0))),1e-6));
+ body*=mix(.98,.92+.08*smoothstep(0.,.5,f),seen);
+ float band=mix(max(rib-soft,0.),smoothstep(0.,e,f)*(1.-smoothstep(rib-e,rib,f)),seen);
+ // shortcut: .07/rib is the highlight ramp's mean for rib >= .12, approximate below; exact only matters if thin ribs show a tint step.
+ float edge=mix(min(.07/rib,1.),smoothstep(rib-.12,rib-.02,f),seen);
  vec3 ribc=mix(far*1.25,uPalette[0],uFluteTint);
- ribc=mix(ribc,vec3(1.),uFluteHighlight*.6*smoothstep(rib-.12,rib-.02,f));
+ ribc=mix(ribc,vec3(1.),uFluteHighlight*.6*edge);
  float L=glassLum(ribc),bodyL=glassLum(body),capped=glassCap(L,bodyL,uGlassContrast);
  ribc=L>1e-5?ribc*(capped/L):vec3(capped);
  outputField(mix(body,ribc,band),coverage);
