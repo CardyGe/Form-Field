@@ -29,7 +29,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('prismAmount','Prism',0,3,.01,1,'Material','Size of the colour offsets between the three channels.'),
   q('ringColour','Colour',0,2,1,0,'Material','Prism splits red, green and blue; Palette uses three palette colours as the primaries; Mono sets palette ink on paper.'),
   q('ringSpacing','Spacing',0,1,1,0,'Shape','Even spaces rings equally; Tunnel spaces them on a log scale that streams outward forever.'),
-  q('ringPlayback','Playback',0,1,1,0,'Shape','Loop closes exactly and exports. Endless never repeats; an export holds its first loop. Under Feedback or Slit scan it plays as Loop.'),
+  q('ringPlayback','Playback',0,1,1,0,'Shape','Loop closes exactly and exports. Endless never repeats while playing; exports, Feedback and Slit scan play it as Loop.'),
   q('ringContrast','Contrast',.2,1,.01,1,'Material','Step from ink to paper; the Safety setting may cap it.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.

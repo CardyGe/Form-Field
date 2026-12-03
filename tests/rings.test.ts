@@ -452,7 +452,7 @@ test('slew passes the target through on non-finite values or a bad slope', () =>
 test('Playback is a Loop or Endless choice on the main surface; only Infinite Tunnel runs Endless', () => {
   const d = INSTRUMENT_PARAMETERS.rings.find(x => x.key === 'ringPlayback')!;
   assert.deepEqual([d.label, d.min, d.max, d.step, d.default, d.advanced ?? false], ['Playback', 0, 1, 1, 0, false]);
-  assert.equal(d.description, 'Loop closes exactly and exports. Endless never repeats; an export holds its first loop. Under Feedback or Slit scan it plays as Loop.');
+  assert.equal(d.description, 'Loop closes exactly and exports. Endless never repeats while playing; exports, Feedback and Slit scan play it as Loop.');
   assert.ok(visibleParameterDefinitions(createLayer('rings')).some(x => x.key === 'ringPlayback'));
   assert.ok(!DEFAULT_PINS.rings.includes('ringPlayback'));
   assert.equal(reactable(d).ok, false);

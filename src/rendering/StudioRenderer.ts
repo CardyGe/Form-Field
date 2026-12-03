@@ -1333,8 +1333,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       if (layer.opacity <= 0) continue;
       this.belowInput = hasBelow && layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) === KALEIDOSCOPE_INPUT.below
         ? this.captureBelow(below.texture) : null;
-      const clipClock = finiteEvolving(original) || (original.kind === 'orbital' && original.params.orbitPlayback !== 1 && orbitalClock === undefined)
-        || (original.kind === 'rings' && original.params.ringPlayback === 1 && orbitalClock === undefined);
+      const clipClock = finiteEvolving(original) || (original.kind === 'orbital' && original.params.orbitPlayback !== 1 && orbitalClock === undefined);
       const drawPhase = clipClock ? Math.max(0, Math.min(TAU, phase)) : original.kind === 'super8' ? wrapped : sourcePhase;
       const sourceTexture = feedback ? this.feedbackSource(original, framePhase, total, duration)
         : slitActive(original) ? this.slitSource(original, wrapped, total, duration)

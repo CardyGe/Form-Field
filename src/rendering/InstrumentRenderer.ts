@@ -18,14 +18,14 @@ const SIZE=384,ITERATIONS=1100,TAU=Math.PI*2,fract=(v:number)=>v-Math.floor(v);
 export type CpuContext={clock?:OrbitalClock;live?:boolean;plain?:{loop?:number};state:Map<string,{n:number;t:number;flow?:number;spin?:number}>};
 export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width:number,height:number,clip:number,ctx:CpuContext)=>Record<string,number|number[]>>>={
  rings:(layer,phase,width,height,clip,{clock,live,plain,state})=>{
-  // The clock's real loop feeds the cap; Endless runs unwrapped on the clock's motion (export: the clamped phase it is given).
-  // Feedback and slit (plain) draw Endless as Loop: their wrapped slice phases would make it jump.
-  const endless=layer.params.ringPlayback===1&&!plain;
+  // The clock's real loop feeds the cap; Endless runs unwrapped on the clock's motion. Export (no clock), feedback and slit (plain)
+  // draw Endless as its Loop twin: an export closes, and the wrapped slice phases never jump.
+  const endless=layer.params.ringPlayback===1&&!plain&&!!clock;
   // Live only: a link cannot move the count faster than the frame's slope. The same instant drawn again holds; anything broken resets.
   const prev=state.get(layer.id),t=clock?.transition??NaN,dt=prev?t-prev.t:NaN,keep=!!clock&&!!live&&Number.isFinite(t);
   // While the count comes down, the other motions are sized for the count still on screen, so the fall stays under the cap.
   const held=keep&&!!prev&&Number.isFinite(prev.n)&&dt>=0&&dt<=.25;
-  const f=ringFrame(layer.params,clock&&endless?TAU*clock.motion/clip:phase,clock?.loop??plain?.loop??clip,width/height,height,1/layer.transform.scale,endless,held?prev!.n:undefined);
+  const f=ringFrame(layer.params,endless?TAU*clock!.motion/clip:phase,clock?.loop??plain?.loop??clip,width/height,height,1/layer.transform.scale,endless,held?prev!.n:undefined);
   let {count,flowPhase,spin}=f;
   if(!keep||!Number.isFinite(f.count))state.delete(layer.id);
   else{

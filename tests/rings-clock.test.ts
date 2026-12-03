@@ -51,8 +51,9 @@ test('the hook governs with the clock\'s real loop, or the clip without a clock'
   const u = hook(e, 0, W, H, 20, { clock: { motion: 137, transition: 137, loop: 5 }, live: false, state });
   const ref = frame(e, TAU * 137 / 20, 5, true);
   assert.equal(u.uRingDrift, ref.drift); assert.equal(u.uRingCount, ref.count); assert.equal(u.uRingWeight, ref.weight);
-  // Export (no clock): the phase it is given, unwrapped.
-  assert.equal(hook(e, 1.3, W, H, 20, { state }).uRingDrift, frame(e, 1.3, 20, true).drift);
+  // Export (no clock): Endless draws as its Loop twin, so an export closes.
+  assert.deepEqual(hook(e, 1.3, W, H, 20, { state }), hook(rings(), 1.3, W, H, 20, { state }));
+  assert.notEqual(frame(e, 1.3, 20, true).drift, frame(e, 1.3, 20).drift);
 });
 
 test('live, a link jump in ring count moves at the frame\'s slope; Open, export, a time jump and bad values pass it through', () => {

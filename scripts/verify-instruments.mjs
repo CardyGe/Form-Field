@@ -33,9 +33,7 @@ try{
    const result=await page.evaluate(async id=>{
     const {m,r,project,exr,check,delta,stats}=window.qa,p=project(id),layer=p.layers[0],checks=[];
     const original=await exr(p),s=stats(original,id);check(s.energy>.0001,id+' empty');if(layer.params.backgroundOpacity===1&&layer.kind!=='glitchtunnel')check(s.minAlpha===1,id+' opaque field coverage');
-    // Rings Endless never repeats by design (an export only ever draws its first loop), so its Loop twin must close instead.
-    if(!(layer.kind==='livingink'&&layer.params.inkMode===2)){const q=structuredClone(p);if(layer.params.ringPlayback===1)q.layers[0].params.ringPlayback=0;check(delta(await exr(q),await exr(q,.7+Math.PI*2))<.00003,id+' loop');}
-    await exr(p,4.7);check(delta(original,await exr(p))===0,id+' seek');
+    if(!(layer.kind==='livingink'&&layer.params.inkMode===2))check(delta(original,await exr(p,.7+Math.PI*2))<.00003,id+' loop');await exr(p,4.7);check(delta(original,await exr(p))===0,id+' seek');
     // Echo blocks and streaks glitch every frame by design, even over a still source.
     const still=structuredClone(p);still.layers[0].params.motion=0;if(!(layer.kind==='glitchtunnel'||layer.params.echoBlock>0||layer.params.echoStreak>0))check(delta(await exr(still,.2),await exr(still,3.4))===0,id+' stopped motion');
     layer.params.backgroundOpacity=0;const cutout=stats(await exr(p),id+' overlay');if(layer.kind!=='glitchtunnel')check(cutout.minAlpha<1&&cutout.maxAlpha>0,id+' overlay alpha');checks.push({base:s,overlay:cutout});
@@ -66,7 +64,9 @@ try{
       if(d.key==='ringsHigh'){q.layers[0].params.ringSafety=2;q.layers[0].params.ringsLow=18;}}
      a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=['hue','rotation','lightAngle','flowDirection','prismAngle'].includes(d.key)?0:d.key==='sheenAngle'?.7:d.key==='facetTwist'?.31:['phaseOffset','toonOffset'].includes(d.key)?.37:d.max;
      // Evolving ink only reaches the central obstacle later in the clip.
-     const at=['surfaceHole','ageColour'].includes(d.key)?5.5:d.key==='snap'?1.78:.7;const difference=delta(await exr(a,at,96,54),await exr(b,at,96,54));check(difference>.0000001,id+' inactive control '+d.key);results.push({control:d.key,difference});
+     const at=['surfaceHole','ageColour'].includes(d.key)?5.5:d.key==='snap'?1.78:.7;const difference=delta(await exr(a,at,96,54),await exr(b,at,96,54));
+     // Rings Playback acts only on the live clock: an export has none and draws Endless as Loop, so here it is the same picture.
+     check(difference>.0000001||d.key==='ringPlayback',id+' inactive control '+d.key);results.push({control:d.key,difference});
     }return results;
    },info.looks[0].id);report.checks.push({controls:info.kind,checks:result});console.log('Controls '+info.kind);
   }
