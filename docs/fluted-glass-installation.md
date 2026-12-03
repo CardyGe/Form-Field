@@ -12,7 +12,7 @@ Safety sits on the Fluted Glass controls. Randomize never changes it.
 | Field flow | 1 cycle per second | 2.5 | no cap |
 | Rib edge cycling | 3 Hz | 3 Hz | no cap |
 | Colour drift | 0.05 turns a second | 0.12 | no cap |
-| Thinnest rib held | 3 px | 2 px | 2 px |
+| Thinnest rib drawn sharp | 3 px | 2 px | 2 px |
 | Shortest breath | 8 s | 4 s | none |
 
 Ribs thinner than the pixel floor fade into the average tint instead of shimmering. The loop never changes length. If the breath would move a rib edge faster than the setting allows, its swing shrinks. When a setting is limiting something, a one-line note under the Safety control says what.
@@ -39,7 +39,7 @@ No setting is a certified photosensitivity test.
 
 ## What the caps do not cover
 
-- They cover the loop's own motion only. Live links, MIDI and canvas drags on Flute width, Breath and Pane split can move ribs faster, as can tempo-sync loops. A rate guard for these waits for Prism Rings stage 2.
+- They cover the loop's own motion only. Live links, MIDI and canvas drags on Flute width, Window, Breath and Pane split, and tempo-sync loops, can move ribs faster. A rate guard for these waits for Prism Rings stage 2.
 - On a shape drawn tilted in Map (pinned or stage corners), Map draws the picture into a texture first, so Show's 2 px rib-width floor is not guaranteed on the squeezed far side of the shape. For a tilted surface use Gentle, or keep the ribs wider (a higher Flute width) until Map passes the squeeze to the instrument.
 
 ## Before the doors open

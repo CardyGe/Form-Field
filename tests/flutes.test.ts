@@ -79,6 +79,9 @@ test('ribs stay still while the window breathes', () => {
   const at = (breath: number, i: number) => fluteFrame({ ...DEFAULTS, fluteWidth: .5, motion: 1, paneBreath: breath }, i / 40 * TAU, 20, 16 / 9, 1080);
   for (let i = 0; i < 40; i++) assert.ok(Math.abs(at(0, i).pitch - at(0, 0).pitch) < 1e-9);
   assert.ok(Math.abs(at(.8, 0).pitch - at(.8, 20).pitch) > 1e-4, 'breath narrows the ribs');
+  // pitch / (1 - .47 * breath * (1 - b)) is the base the ribs are anchored to, constant over the whole cycle; b comes back from the window.
+  const breath = .8, open = DEFAULTS.paneOpen, base = (i: number) => { const f = at(breath, i), b = (f.window - open) / ((1 - open) * breath); return f.pitch / (1 - .47 * breath * (1 - b)); };
+  for (let i = 0; i < 40; i++) assert.ok(Math.abs(base(i) - base(0)) < 1e-9, `phase ${i}`);
 });
 
 const sweep = (seed: number, each: (p: Record<string, number>, loop: number, aspect: number, height: number, view: number, tier: typeof FLUTE_TIERS[number]) => void) => {
@@ -312,6 +315,12 @@ test('the limit note lists what is limited in a fixed order, and is empty when n
   const note = fluteLimitNote(DEFAULTS, 10, 16 / 9, 2160);
   assert.match(note, /^Limited here: (breath|flow|drift|ribs)(, (breath|flow|drift|ribs))*$/);
   assert.ok(note.indexOf('breath') < note.indexOf('drift'));
+});
+
+test('the limit note follows the layer zoom: zoomed out, fine ribs fall under the pixel floor', () => {
+  const fine = { ...DEFAULTS, fluteWidth: .1 }; // 1080 px tall: the thinnest rib is about 9 px at scale 1 and 1.9 px at scale .2, under Show's 2 px floor
+  assert.ok(!fluteLimitNote(fine, 10, 16 / 9, 1080).includes('ribs'));
+  assert.ok(fluteLimitNote(fine, 10, 16 / 9, 1080, 1 / .2).includes('ribs'));
 });
 
 test('limits names breath, flow and drift only when the layer has that motion', () => {

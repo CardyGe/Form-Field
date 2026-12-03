@@ -104,7 +104,7 @@ export function fluteFrame(p: Params, phase: number, loopSeconds: number, aspect
 }
 
 /** The one-line note under the Safety choice: what the tier is holding back at these settings, or '' when nothing. */
-export function fluteLimitNote(p: Params, loopSeconds: number, aspect: number, height: number): string {
-  const { limits } = fluteFrame(p, 0, loopSeconds, aspect, height);
+export function fluteLimitNote(p: Params, loopSeconds: number, aspect: number, height: number, viewScale = 1): string {
+  const { limits } = fluteFrame(p, 0, loopSeconds, aspect, height, viewScale);
   return limits.length ? 'Limited here: ' + limits.join(', ') : '';
 }

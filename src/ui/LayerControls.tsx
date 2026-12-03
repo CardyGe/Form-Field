@@ -282,7 +282,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} /></div>
         ))}</div>}
         {selected.kind === 'fluted' && <div>{definitions.filter(d => d.key in FLUTE_CHOICES).map(d => {
-          const note = fluteLimitNote(selected.params, duration, width / height, height);
+          const note = fluteLimitNote(selected.params, duration, width / height, height, 1 / selected.transform.scale);
           return <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={FLUTE_CHOICES[d.key]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
             {note && <p className="muted-text">{note}</p>}</div>;
