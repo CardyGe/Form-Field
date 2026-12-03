@@ -641,8 +641,12 @@ test('an autosave that cannot be read for now (a permission error) is not damage
       fs[step] = async (name, ...rest) => { if (String(name) === file) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }); return real(name, ...rest); };
       let h;
       try {
-        h = harness({ autosavePath: file });
+        const rescue = path.join(dir, 'rescue.formshow');
+        h = harness({ autosavePath: file, dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showSaveDialog: async () => ({ canceled: false, filePath: rescue }) } });
         assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { readError: true }, step);
+        // The notice's way out: Save as still writes the show to a file of its own.
+        assert.equal(await h.handlers.get('studio:map:saveShow')(h.fromStudio, '{"rescued":1}', true), rescue, step);
+        assert.equal(await fs.readFile(rescue, 'utf8'), '{"rescued":1}', step);
       } finally { fs[step] = real; }
       await assert.rejects(async () => h.handlers.get('studio:map:saveAutosave')(h.fromStudio, '{"empty":true}'), /could not be read/, step);
       await assert.rejects(async () => h.handlers.get('studio:map:keepDamaged')(h.fromStudio), /could not be read/, step);
