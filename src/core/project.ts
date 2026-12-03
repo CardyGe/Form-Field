@@ -599,6 +599,7 @@ const ADDED_FIELDS: Partial<Record<LayerKind, string[]>> = {
   scope: [SCOPE_MODE.key, ...EMBER_KEYS],
   graphic: [...TIMING_KEYS, ...CELL_WAVE_KEYS],
   orbital: ORBIT_ADDED_KEYS,
+  rings: ['ringPlayback'], // added after Stage 1 saves; the other rings keys exist in every one
   meridian: MERIDIAN_PARAMETERS.map(d => d.key),
   morphogen: MORPH_PARAMETERS.map(d => d.key),
   image: ['mirror', 'repeat', ...GRADING_FIELDS],

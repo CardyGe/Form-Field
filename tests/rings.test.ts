@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
-import { applyPreset, createLayer, varyLayer, visibleParameterDefinitions } from '../src/core/project';
+import { applyPreset, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { INSTRUMENTS } from '../src/core/instruments';
 import { DEFAULT_PINS } from '../src/core/default-pins';
 import { reactable } from '../src/map/targets';
@@ -464,4 +464,13 @@ test('Playback is a Loop or Endless choice on the main surface; only Infinite Tu
     const layer = createLayer('rings'); layer.params.ringPlayback = seed % 2;
     assert.equal(varyLayer(layer, 1, { palette: false, structure: false, motion: false, material: false }, seed * 104729).params.ringPlayback, seed % 2, `seed ${seed}`);
   }
+});
+
+test('a rings project saved before Playback loads with Playback Loop and nothing else changed; a saved Playback is kept', () => {
+  const project = { ...createProject(), layers: [applyPreset(createLayer('rings'), 'infinite-tunnel')] };
+  const kept = validateProject(structuredClone(project)).layers[0].params;
+  assert.equal(kept.ringPlayback, 1);
+  const old = structuredClone(project); delete old.layers[0].params.ringPlayback;
+  const loaded = validateProject(old).layers[0].params;
+  assert.deepEqual(loaded, { ...project.layers[0].params, ringPlayback: 0 });
 });
