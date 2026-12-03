@@ -1,6 +1,6 @@
 // Fluted Glass model: the breath, safety tiers and governor. Pure maths; the renderer only reads the frame.
 const TAU = Math.PI * 2;
-export const LOBE = .55; // one marble lobe in field units; recalibrated against stills in the shader task
+export const LOBE = .5; // one marble lobe in field units: the shift at which the default marble's correlation halves (measured .48)
 export const FLOW_REACH = 1.5 * LOBE, SWAY_REACH = .3 * LOBE, ORBIT_REACH = .6 * LOBE; // distances at slider 1
 
 export interface FluteTier { name: 'Gentle' | 'Show' | 'Open'; contrast: number; flowHz: number; edgeHz: number; pixelFloor: number; driftRate: number; breathFloor: number }

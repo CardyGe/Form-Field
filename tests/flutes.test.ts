@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { FLUTE_TIERS, LOBE, capContrast, fluteFrame, type FluteFrame } from '../src/core/flutes';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { createLayer, visibleParameterDefinitions } from '../src/core/project';
+import { instrumentFragment } from '../src/rendering/instrument-shaders';
 
 const TAU = Math.PI * 2;
 const fract = (v: number) => v - Math.floor(v);
@@ -179,4 +180,10 @@ test('the fallback defaults equal the declared defaults', () => {
   const declared = Object.fromEntries(INSTRUMENT_PARAMETERS.fluted.map(d => [d.key, d.default]));
   for (const k of Object.keys(RANGES)) if (k !== 'phaseOffset') assert.equal(declared[k], DEFAULTS[k], k);
   for (const phase of [0, 1.3, 4, TAU * .9]) for (const aspect of [16 / 9, 9 / 16]) assert.deepEqual(fluteFrame({}, phase, 20, aspect, 1080), fluteFrame(declared, phase, 20, aspect, 1080), `${phase} ${aspect}`);
+});
+
+test('instrumentFragment("fluted") declares every uGlass uniform the hook sets', () => {
+  const source = instrumentFragment('fluted');
+  for (const name of ['uGlassWindow', 'uGlassPitch', 'uGlassSeam', 'uGlassFlowA', 'uGlassFlowB', 'uGlassFlowMix', 'uGlassFlowDist', 'uGlassOrbit', 'uGlassSwayAmp', 'uGlassAngle', 'uGlassDrift', 'uGlassContrast', 'uGlassSoft', 'uGlassFloor'])
+    assert.match(source, new RegExp(`uniform (float|vec2) [^;]*\\b${name}\\b`), name);
 });
