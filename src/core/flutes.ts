@@ -89,7 +89,7 @@ export function fluteFrame(p: Params, phase: number, loopSeconds: number, aspect
   const { window, pitch } = shape(x, gov.g, k, aspect);
   const amp = k.drift * k.motion * .6 * gov.d, seamA = clamp(num(p, 'paneSeamA', .5), .05, .88), flowA = x;
   const limits: FluteLimit[] = [];
-  if (gov.g < 1) limits.push('breath');
+  if (gov.g < 1 && k.motion > 0 && k.breath > 0) limits.push('breath'); // g is also lowered by the period floor when nothing breathes
   if (gov.f < 1) limits.push('flow');
   if (gov.d < 1) limits.push('drift');
   if (k.rib * gov.minPitch * height / view < tier.pixelFloor) limits.push('ribs');

@@ -313,3 +313,14 @@ test('the limit note lists what is limited in a fixed order, and is empty when n
   assert.match(note, /^Limited here: (breath|flow|drift|ribs)(, (breath|flow|drift|ribs))*$/);
   assert.ok(note.indexOf('breath') < note.indexOf('drift'));
 });
+
+test('limits names breath, flow and drift only when the layer has that motion', () => {
+  const at = (extra: Record<string, number>, loop: number, tier: number) => fluteFrame({ ...DEFAULTS, glassSafety: tier, cycles: 2, ...extra }, 0, loop, 16 / 9, 2160).limits;
+  for (const tier of [0, 1]) for (const loop of [3, 10]) for (const extra of [{ motion: 0 }, { paneBreath: 0 }] as Record<string, number>[]) assert.ok(!at(extra, loop, tier).includes('breath'), `${tier} ${loop} ${JSON.stringify(extra)}`);
+  assert.ok(at({ motion: 1, paneBreath: .8 }, 10, 0).includes('breath'));
+  for (const tier of [0, 1]) for (const loop of [3, 10]) {
+    assert.ok(!at({ marbleDrift: 0 }, loop, tier).includes('drift'), `drift ${tier} ${loop}`);
+    assert.ok(!at({ marbleFlow: 0, fluteSway: 0, warp: 0 }, loop, tier).includes('flow'), `flow ${tier} ${loop}`);
+    assert.ok(!at({ motion: 0 }, loop, tier).some(l => l !== 'ribs'), `motion 0 ${tier} ${loop}`);
+  }
+});

@@ -35,10 +35,13 @@ try{
   await safety.waitFor();assert.deepEqual(await safety.locator('option').allTextContents(),['Gentle','Show','Open']);
   await note.waitFor();assert.equal(await note.textContent(),'Limited here: breath, drift');
   await safety.selectOption('0');await saved(p=>p.layers[0].params.glassSafety===0);assert.match(await note.textContent(),/^Limited here: /);
-  await safety.selectOption('2');await saved(p=>p.layers[0].params.glassSafety===2);
+  await safety.selectOption('2');await saved(p=>p.layers[0].params.glassSafety===2);await note.waitFor({state:'detached'}); // Open limits nothing
+  await safety.selectOption('1');await saved(p=>p.layers[0].params.glassSafety===1);await note.waitFor();
   await page.locator('summary',{hasText:/^Motion/}).first().click();
-  await page.getByLabel('Motion amount value',{exact:true}).fill('0');await page.getByLabel('Motion amount value',{exact:true}).press('Tab');await saved(p=>p.layers[0].params.motion===0);
-  await note.waitFor({state:'detached'});console.log('PASS fluted safety choice and limit note');
+  const motion=page.getByLabel('Motion amount value',{exact:true});
+  await motion.fill('0');await motion.press('Tab');await saved(p=>p.layers[0].params.motion===0);await note.waitFor({state:'detached'}); // Motion 0 alone hides it at Show
+  await motion.fill('1');await motion.press('Tab');await saved(p=>p.layers[0].params.motion===1);await note.waitFor();
+  console.log('PASS fluted safety choice and limit note');
  }
  for(const info of m.INSTRUMENTS){
   const base={...m.createProject(),name:'Instrument '+info.kind,duration:.2,width:960,height:540,transparent:true};base.layers[0].visible=false;
