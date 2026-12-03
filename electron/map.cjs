@@ -54,7 +54,7 @@ async function saveShowFile(file, text, rotate) {
   await atomicWrite(file, text);
 }
 
-const { createOutputWindow } = require('./output-window.cjs');
+const { createOutputWindow, sameDisplay } = require('./output-window.cjs');
 const { acceptPreview } = require('./live.cjs');
 
 // A copy of acceptMapMessage in src/map/messages.ts (the main process cannot load TypeScript).
@@ -169,7 +169,10 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     if (!fromStudio(event)) throw new Error('This window cannot control Map.');
     return operation(...args);
   });
-  const closeOutput = () => { if (alive(output)) output.close(); };
+  const closeWindow = () => { if (alive(output)) output.close(); };
+  // The display the wall was on when it was unplugged, to reopen it there when it comes back. Any deliberate open or close forgets it.
+  let lost = null;
+  const closeOutput = () => { lost = null; closeWindow(); };
   const sameScreenAsStudio = display => {
     const window = studio();
     if (!alive(window) || typeof window.getBounds !== 'function' || typeof screen.getDisplayMatching !== 'function') return false;
@@ -193,6 +196,9 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     return plain(previous) ? previous : { damaged: true, kept };
   };
   handle('loadAutosave', async () => {
+    // The studio's Map session follows the wall just before it asks for the autosave, once per page: a page that reloaded
+    // (after a crash) with the wall still open learns here that it is open, so Blackout and the show reach it again.
+    if (alive(output)) tellStudio('studio:map:output', true);
     await videoFiles?.ready;
     const show = await queued(loadAutosave);
     return show && show.damaged === true && !('shapes' in show) ? show : grantVideos(show, false);
@@ -239,6 +245,9 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   handle('openOutput', displayId => {
     const display = screen.getAllDisplays().find(candidate => candidate.id === displayId);
     if (!display) throw new Error('That display is no longer connected.');
+    openOn(display);
+  });
+  function openOn(display) {
     if (closeLiveOutput) closeLiveOutput();
     closeOutput();
     // Never in a packaged app: the check window carries the scripted checks' hooks.
@@ -252,7 +261,7 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
       if (output === window) { output = null; tellStudio('studio:map:output', false); }
     });
     open(window);
-  });
+  }
   handle('closeOutput', () => closeOutput());
   // Video… and Find…: a video file Greg picks may be played from now on.
   const VIDEO_FILTERS = [{ name: 'Video', extensions: ['mp4', 'mov', 'm4v', 'webm'] }];
@@ -274,10 +283,12 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   // A small picture of the wall, so the operator screen shows what the projector really has.
   ipcMain.on('studio:map:preview', (event, bytes) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:map:preview', bytes); });
   ipcMain.on('studio:map:send', (event, message) => { if (fromStudio(event) && alive(output) && acceptMapMessage(message)) output.webContents.send('studio:map:message', message); });
-  screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) closeOutput(); });
+  screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) { closeWindow(); lost = { id: display.id, bounds: display.bounds }; } });
+  // The projector is back (a cable knocked out and in): the wall reopens there, and says ready, so the studio sends it the show.
+  screen.on('display-added', (_event, display) => { if (lost && !alive(output) && sameDisplay(lost, display)) openOn(display); });
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(change, () => tellStudio('studio:map:displays'));
 
-  return { closeOutput, isOutput: contents => alive(output) && contents === output.webContents };
+  return { closeOutput, isOpen: () => alive(output), isOutput: contents => alive(output) && contents === output.webContents };
 }
 
 module.exports = { loadShowFile, saveShowFile, keepDamagedFile, acceptMapMessage, acceptState, setupMap };

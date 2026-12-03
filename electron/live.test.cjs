@@ -239,3 +239,46 @@ test('B on the artwork window reaches the studio as a Blackout toggle; nothing e
   assert.equal(windows[0].destroyed, false, 'the artwork window stays open');
   assert.equal(listeners.has('studio:live:close'), false, 'the artwork window can no longer close itself');
 });
+
+test('a projector unplugged and plugged back in gets its output back; a deliberate close or another display does not', async () => {
+  const h = harness();
+  const projector = h.displays[1], open = () => h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  await open();
+  assert.equal(h.control.isOpen(), true);
+  h.screen.emit('display-removed', {}, projector);
+  assert.equal(h.control.isOpen(), false);
+  h.screen.emit('display-added', {}, { id: 3, bounds: { x: 0, y: 1000, width: 1280, height: 720 } });
+  assert.equal(h.windows.length, 1, 'another display is not the projector');
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2, 'reopened');
+  assert.equal(h.windows[1].displayId, 7);
+  assert.equal(h.control.isOpen(), true);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2, 'only once');
+  // Should macOS give it a new id, the same bounds still find it.
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, { ...projector, id: 70 });
+  assert.equal(h.windows.length, 3);
+  assert.equal(h.windows[2].displayId, 70);
+  // Closed by the operator while unplugged: it stays closed.
+  h.screen.emit('display-removed', {}, { ...projector, id: 70 });
+  await h.handlers.get('studio:live:closeOutput')(h.fromStudio);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 3);
+  // Closed on the wall itself (Cmd+Escape), with the display still there: nothing to reopen.
+  await open();
+  h.windows.at(-1).close();
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 4);
+  assert.equal(h.control.isOpen(), false);
+});
+
+test('a studio page that reloaded with the artwork window open is told it is open', async () => {
+  const h = harness();
+  const told = () => h.sent.filter(([channel, open]) => channel === 'studio:live:output' && open === true).length;
+  h.control.studioReloaded();
+  assert.equal(told(), 0);
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  h.control.studioReloaded();
+  assert.equal(told(), 1);
+});

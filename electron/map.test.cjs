@@ -521,3 +521,48 @@ test('a packaged app never gives the wall window the check hooks, even with the 
     assert.deepEqual(checks.windows[0].options.webPreferences.additionalArguments, ['--form-field-checks']);
   } finally { if (before === undefined) delete process.env.STUDIO_LIVE_TEST_WINDOW; else process.env.STUDIO_LIVE_TEST_WINDOW = before; }
 });
+
+test('a projector unplugged and plugged back in gets its output back; a deliberate close or another display does not', async () => {
+  const h = harness();
+  const projector = h.displays[1], open = () => h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  await open();
+  assert.equal(h.control.isOpen(), true);
+  h.screen.emit('display-removed', {}, projector);
+  assert.equal(h.control.isOpen(), false);
+  h.screen.emit('display-added', {}, { id: 3, bounds: { x: 0, y: 1000, width: 1280, height: 720 } });
+  assert.equal(h.windows.length, 1, 'another display is not the projector');
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2, 'reopened');
+  assert.equal(h.windows[1].displayId, 7);
+  assert.equal(h.control.isOpen(), true);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2, 'only once');
+  // Should macOS give it a new id, the same bounds still find it.
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, { ...projector, id: 70 });
+  assert.equal(h.windows.length, 3);
+  assert.equal(h.windows[2].displayId, 70);
+  // Closed by the operator while unplugged: it stays closed.
+  h.screen.emit('display-removed', {}, { ...projector, id: 70 });
+  await h.handlers.get('studio:map:closeOutput')(h.fromStudio);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 3);
+  // Closed on the wall itself (Cmd+Escape), with the display still there: nothing to reopen.
+  await open();
+  h.windows.at(-1).close();
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 4);
+  assert.equal(h.control.isOpen(), false);
+});
+
+test('a studio page that reloaded with the wall open learns it is open when it asks for the autosave', async () => {
+  await inTempDir(async dir => {
+    const h = harness({ autosavePath: path.join(dir, 'auto.formshow') });
+    const told = () => h.sent.filter(([channel, open]) => channel === 'studio:map:output' && open === true).length;
+    await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
+    assert.equal(told(), 0, 'no wall: nothing said');
+    await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+    await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
+    assert.equal(told(), 1);
+  });
+});

@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createOutputWindow } = require('./output-window.cjs');
+const { createOutputWindow, reloadBudget, sameDisplay } = require('./output-window.cjs');
 
 function fakes() {
   const blocker = { started: [], stopped: [], running: new Set(),
@@ -12,7 +12,8 @@ function fakes() {
   const created = [];
   class BrowserWindow {
     constructor(options) { this.options = options; this.handlers = {}; this.destroyed = false;
-      this.webContents = { setWindowOpenHandler: fn => { this.openHandler = fn; }, on: (name, fn) => { this.handlers[name] = fn; } };
+      this.reloads = 0;
+      this.webContents = { setWindowOpenHandler: fn => { this.openHandler = fn; }, on: (name, fn) => { this.handlers[name] = fn; }, reload: () => { this.reloads += 1; } };
       created.push(this); }
     isDestroyed() { return this.destroyed; }
     once(name, fn) { this.handlers[`once:${name}`] = fn; }
@@ -100,4 +101,50 @@ test('Cmd or Ctrl+Escape closes the window from the main process; Escape alone a
   assert.deepEqual(press({ key: 'b', meta: true }), { closed: false, prevented: false });
   assert.deepEqual(press({ key: 'Escape', meta: true }), { closed: true, prevented: true });
   assert.deepEqual(press({ key: 'Escape', control: true }), { closed: true, prevented: true });
+});
+
+test('the reload budget allows three reloads in any 60 s, refuses the fourth, and refills after 60 s', () => {
+  const allow = reloadBudget();
+  assert.equal(allow(0), true);
+  assert.equal(allow(10000), true);
+  assert.equal(allow(20000), true);
+  assert.equal(allow(30000), false, 'a fourth inside 60 s');
+  assert.equal(allow(59999), false, 'still inside 60 s of the first');
+  assert.equal(allow(60000), true, 'the first has left the window');
+  assert.equal(allow(60001), false, 'the three since 10 s fill it again');
+  assert.equal(allow(200000), true, 'long after, the budget is full');
+});
+
+test('a crashed artwork page is reloaded, not closed, up to the budget; then the window closes as before', () => {
+  const { blocker, BrowserWindow } = fakes();
+  let now = 0;
+  const { window } = createOutputWindow({ BrowserWindow, powerSaveBlocker: blocker, display, preload: '/p.js', title: 'T', windowed: false, now: () => now });
+  const crash = reason => window.handlers['render-process-gone']({}, { reason });
+  for (let i = 0; i < 3; i += 1) { crash('crashed'); now += 1000; }
+  assert.equal(window.reloads, 3);
+  assert.equal(window.closed, undefined, 'the room keeps the projector window');
+  crash('oom');
+  assert.equal(window.reloads, 3);
+  assert.equal(window.closed, true, 'a fourth crash inside 60 s closes it, as before');
+});
+
+test('a page that exits cleanly, or a window already gone, is never reloaded', () => {
+  const { blocker, BrowserWindow } = fakes();
+  const { window } = createOutputWindow({ BrowserWindow, powerSaveBlocker: blocker, display, preload: '/p.js', title: 'T', windowed: false });
+  window.handlers['render-process-gone']({}, { reason: 'clean-exit' });
+  assert.equal(window.reloads, 0);
+  assert.equal(window.closed, true);
+  const other = createOutputWindow({ BrowserWindow, powerSaveBlocker: blocker, display, preload: '/p.js', title: 'T', windowed: false }).window;
+  other.destroyed = true;
+  other.handlers['render-process-gone']({}, { reason: 'crashed' });
+  assert.equal(other.reloads, 0);
+  assert.equal(other.closed, undefined);
+});
+
+test('a display that comes back is the same one when its id or its bounds match', () => {
+  const lost = { id: 7, bounds: { x: 1512, y: 0, width: 1920, height: 1080 } };
+  assert.equal(sameDisplay(lost, { id: 7, bounds: { x: 0, y: 0, width: 800, height: 600 } }), true);
+  assert.equal(sameDisplay(lost, { id: 9, bounds: { x: 1512, y: 0, width: 1920, height: 1080 } }), true);
+  assert.equal(sameDisplay(lost, { id: 9, bounds: { x: 1512, y: 0, width: 1280, height: 720 } }), false);
+  assert.equal(sameDisplay(null, { id: 7, bounds: lost.bounds }), false);
 });
