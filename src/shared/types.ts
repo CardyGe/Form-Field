@@ -164,6 +164,8 @@ export interface StudioBridge {
   /** A new project has no file: the next save asks where to put it. */
   forgetProjectPath(): Promise<void>;
   openProject(): Promise<{ canceled: boolean; project?: Project; path?: string }>;
+  /** The window took the project openProject returned (its id): ⌘S may save it in place from now on. */
+  adoptProjectPath(id: string): Promise<boolean>;
   chooseExportDirectory(): Promise<string | null>;
   saveStill(bytes: Uint8Array, suggestedName: string): Promise<{ canceled: boolean; path?: string }>;
   beginExport(request: ExportRequest): Promise<ExportJob>;

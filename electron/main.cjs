@@ -17,6 +17,7 @@ const userData = require('./user-data.cjs');
 const installation = require('./installation.cjs');
 const { validateMenuModel, menuTemplate } = require('./menu.cjs');
 const { ExportManager, atomicWrite, asBuffer, validateProject, resolveMediaTools } = require('./export-manager.cjs');
+const { createProjectFile } = require('./project-files.cjs');
 
 app.setName('Form & Field');
 // Chromium keeps 16 graphics contexts a page and silently stops the oldest past that, which on the projector window is
@@ -46,7 +47,7 @@ let closeWaiter = null;
 const approvedClosures = new WeakSet();
 let autosaveQueue = Promise.resolve();
 let autosaveBackedUp = false;
-let documentPath = null;
+const projectFile = createProjectFile();
 const defaultExportDir = () => path.join(app.getPath('documents'), 'Form & Field Exports');
 const autosavePath = () => path.join(app.getPath('userData'), 'autosave.formfield');
 const safeName = value => String(value || 'Untitled').replace(/[\x00-\x1f/\\:*?"<>|]/g, '-').slice(0, 100);
@@ -164,22 +165,22 @@ function setupIPC() {
     autosaveQueue = operation.catch(() => {});
     return operation;
   });
-  // The file this window's project was last opened from or saved to. Only a
-  // path the user picked in a native dialog is ever stored here, so the
-  // renderer can ask to save in place without being able to name a path.
+  // Save in place only to the file this project was opened from or saved to, and only while the project is that file's (same id):
+  // see project-files.cjs. Only a path the user picked in a native dialog is ever held, so the renderer cannot name a path.
   handle('saveProject', async (project, saveAs) => {
     const saved = validateProject(project);
-    if (saveAs !== true && documentPath) {
-      await atomicWrite(documentPath, JSON.stringify(saved, null, 2));
-      return { canceled: false, path: documentPath };
+    const own = projectFile.inPlace(saved.id);
+    if (saveAs !== true && own) {
+      await atomicWrite(own, JSON.stringify(saved, null, 2));
+      return { canceled: false, path: own };
     }
-    const result = await dialog.showSaveDialog(window, { title: 'Save Form & Field project', defaultPath: documentPath || path.join(app.getPath('documents'), `${safeName(saved.name)}.formfield`), filters: [{ name: 'Form & Field project', extensions: ['formfield'] }] });
+    const result = await dialog.showSaveDialog(window, { title: 'Save Form & Field project', defaultPath: own || path.join(app.getPath('documents'), `${safeName(saved.name)}.formfield`), filters: [{ name: 'Form & Field project', extensions: ['formfield'] }] });
     if (result.canceled || !result.filePath) return { canceled: true };
     await atomicWrite(result.filePath, JSON.stringify(saved, null, 2));
-    documentPath = result.filePath;
+    projectFile.saved(result.filePath, saved.id);
     return { canceled: false, path: result.filePath };
   });
-  handle('forgetProjectPath', async () => { documentPath = null; });
+  handle('forgetProjectPath', async () => { projectFile.forget(); });
   handle('openProject', async () => {
     const result = await dialog.showOpenDialog(window, { title: 'Open Form & Field project', properties: ['openFile'], filters: [{ name: 'Form & Field project', extensions: ['formfield', 'json'] }] });
     if (result.canceled || !result.filePaths[0]) return { canceled: true };
@@ -187,9 +188,12 @@ function setupIPC() {
     const stat = await fs.stat(filename);
     if (stat.size > 256 * 1024 * 1024) throw new Error('Project exceeds the local document size limit.');
     const project = validateProject(JSON.parse(await fs.readFile(filename, 'utf8')));
-    documentPath = filename;
+    // Not yet the save target: the window's stricter check may refuse it. The window confirms with adoptProjectPath.
+    projectFile.read(filename, project.id);
     return { canceled: false, project, path: filename };
   });
+  // The window took the project it opened: ⌘S may now save it in place. A string id only; anything else adopts nothing.
+  handle('adoptProjectPath', async id => projectFile.adopt(typeof id === 'string' ? id : null));
   handle('chooseExportDirectory', async () => {
     await fs.mkdir(defaultExportDir(), { recursive: true });
     const result = await dialog.showOpenDialog(window, { title: 'Choose export folder', defaultPath: defaultExportDir(), properties: ['openDirectory', 'createDirectory'] });
