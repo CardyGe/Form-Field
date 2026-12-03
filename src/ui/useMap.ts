@@ -254,6 +254,7 @@ function sendWholeShow(s: Session): void {
   const bridge = window.studio?.map;
   if (!s.outputOpen || !bridge) return;
   bridge.send({ type: 'blackout', on: s.blackout });
+  bridge.send({ type: 'flashGuard', on: s.flashGuard });
   bridge.send({ type: 'testGrid', on: s.testGrid });
   bridge.send({ type: 'freeze', on: s.freeze });
   bridge.send({ type: 'solo', ids: soloIds(s.state.show, s.solo) });

@@ -100,3 +100,16 @@ test('Blackout with the wall closed is armed only when asked, and nothing is sen
   assert.equal(toggleMapBlackout(true), true);
   assert.equal(mapStatus().blackout, false);
 });
+
+test('a wall that reopens during a show is told the Output guard, before the show', () => {
+  fresh();
+  const service = performService() as unknown as { isRunning: boolean };
+  service.isRunning = true;
+  try {
+    sent.length = 0;
+    outputChanged(true);
+    const types = sent.map(m => m.type);
+    assert.deepEqual(sent.filter(m => m.type === 'flashGuard'), [{ type: 'flashGuard', on: false }], 'the guard is said, off at launch');
+    assert.ok(types.indexOf('flashGuard') < types.indexOf('show'), `before the show: ${types.join(', ')}`);
+  } finally { service.isRunning = false; outputChanged(false); }
+});
