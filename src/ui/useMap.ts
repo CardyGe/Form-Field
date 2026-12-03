@@ -226,9 +226,18 @@ async function loadSaved(s: Session): Promise<void> {
     else {
       const from = previous ?? saved;
       if (isDamaged(from)) throw new Error('The saved show could not be read.');
-      show = validateShow(from).show;
+      const read = validateShow(from);
+      show = read.show;
       const dropped = leftOut(from, show);
       if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
+      const { looks, clips } = read.lost;
+      if (looks + clips > 0) {
+        // Kept aside while still loading, so no autosave replaces it first. A .previous opened instead is not that file.
+        const kept = previous === undefined && await window.studio?.map?.keepDamaged().then(k => k, () => false) === true;
+        if (s.loaded) return;
+        const lost = [looks && `${looks} look${looks === 1 ? '' : 's'}`, clips && `${clips} clip${clips === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
+        notice = [notice, `${lost} in this show could not be loaded and ${looks + clips === 1 ? 'was' : 'were'} left out.${kept ? ' The original file is kept.' : ''}`].filter(Boolean).join(' ');
+      }
       if (previous !== undefined) notice = notice ? `${PREVIOUS_OPENED} ${notice}` : PREVIOUS_OPENED;
     }
   } catch {
