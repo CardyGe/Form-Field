@@ -24,7 +24,8 @@ globals.window = { studio: { onBeforeClose: () => () => {}, map: {
 } } };
 globals.requestAnimationFrame = () => 0;
 
-const { currentShow, mapSessionForTest, showLoaded } = await import('../src/ui/useMap');
+const { currentShow, mapSessionForTest, openedNotice, showLoaded } = await import('../src/ui/useMap');
+const { validateShow } = await import('../src/map/show');
 
 test('a look that cannot be read is left out with its clip, Map says how many, and the file is kept first', async () => {
   showLoaded();
@@ -34,4 +35,12 @@ test('a look that cannot be read is left out with its clip, Map says how many, a
   assert.deepEqual(currentShow().performance.clips.map(c => c.id), ['c-good']);
   assert.deepEqual(asked, ['keepDamaged'], 'kept aside, and nothing saved over it while loading');
   assert.equal(mapSessionForTest.loadNotice(), '1 look and 1 clip in this show could not be loaded and were left out. The original file is kept.');
+});
+
+test('Open show file says the same of looks and clips it had to leave out', () => {
+  assert.equal(openedNotice(raw, validateShow(raw)), 'Show opened. 1 look and 1 clip in this show could not be loaded and were left out.');
+  const both = { ...raw, shapes: [{ id: 'broken' }] };
+  assert.equal(openedNotice(both, validateShow(both)), 'Show opened. 1 shape could not be read and was left out. 1 look and 1 clip in this show could not be loaded and were left out.');
+  const good = JSON.parse(JSON.stringify(show));
+  assert.equal(openedNotice(good, validateShow(good)), 'Show opened');
 });

@@ -71,6 +71,18 @@ const leftOut = (raw: unknown, show: ShowDocument): number => {
   const shapes = raw && typeof raw === 'object' ? (raw as { shapes?: unknown }).shapes : undefined;
   return Array.isArray(shapes) ? Math.max(0, shapes.length - show.shapes.length) : 0;
 };
+/** Looks and clips a show file had to leave out, in a sentence; '' when none. */
+function lostSentence({ looks, clips }: { looks: number; clips: number }): string {
+  if (looks + clips === 0) return '';
+  const lost = [looks && `${looks} look${looks === 1 ? '' : 's'}`, clips && `${clips} clip${clips === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
+  return `${lost} in this show could not be loaded and ${looks + clips === 1 ? 'was' : 'were'} left out.`;
+}
+/** What Map says once Open show file has opened `raw`. */
+export function openedNotice(raw: unknown, read: ReturnType<typeof validateShow>): string {
+  const dropped = leftOut(raw, read.show);
+  const said = [dropped > 0 ? `${dropped} shape${dropped === 1 ? '' : 's'} could not be read and ${dropped === 1 ? 'was' : 'were'} left out.` : '', lostSentence(read.lost)].filter(Boolean);
+  return said.length ? `Show opened. ${said.join(' ')}` : 'Show opened';
+}
 const isDamaged = (value: unknown) => !!value && typeof value === 'object' && (value as { damaged?: unknown }).damaged === true && !('shapes' in value);
 /** The app could not read the autosave just now (not damage): it refuses every save over it this session. */
 const isReadError = (value: unknown) => !!value && typeof value === 'object' && (value as { readError?: unknown }).readError === true && !('shapes' in value);
@@ -239,8 +251,7 @@ async function loadSaved(s: Session): Promise<void> {
         // Kept aside while still loading, so no autosave replaces it first. A .previous opened instead is not that file.
         const kept = previous === undefined && await window.studio?.map?.keepDamaged().then(k => k, () => false) === true;
         if (s.loaded) return;
-        const lost = [looks && `${looks} look${looks === 1 ? '' : 's'}`, clips && `${clips} clip${clips === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
-        notice = [notice, `${lost} in this show could not be loaded and ${looks + clips === 1 ? 'was' : 'were'} left out.${kept ? ' The original file is kept.' : ''}`].filter(Boolean).join(' ');
+        notice = [notice, `${lostSentence(read.lost)}${kept ? ' The original file is kept.' : ''}`].filter(Boolean).join(' ');
       }
       if (previous !== undefined) notice = notice ? `${PREVIOUS_OPENED} ${notice}` : PREVIOUS_OPENED;
     }
@@ -1063,15 +1074,14 @@ export function useMap(onError: (message: string) => void) {
     try { opened = await bridge.openShow(); } catch { opened = { damaged: true }; }
     if (opened === null || opened === undefined) return;
     if (isDamaged(opened)) { setNotice(DAMAGED); return; }
-    const { show: next } = validateShow(opened);
+    const read = validateShow(opened), next = read.show;
     setSelection(null); setPreview(null); setLastRefusal(null);
     // A real load ends linked Reseed, Recall and Mutate, even when the same show comes back and its sources keep playing.
     onLiveAction.current?.('performanceReset');
     if (listening.current.outputOpen) bridge.send({ type: 'performanceReset' });
     step({ type: 'load', show: next });
-    const dropped = leftOut(opened, next);
     learnShowFile();
-    setNotice(dropped > 0 ? `Show opened. ${dropped} shape${dropped === 1 ? '' : 's'} could not be read and ${dropped === 1 ? 'was' : 'were'} left out.` : 'Show opened');
+    setNotice(openedNotice(opened, read));
   };
   // Save As always asks for a file name, and says which file it wrote.
   const saveShowAs = async () => {
