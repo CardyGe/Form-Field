@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { validateMenuModel, menuTemplate } = require('./menu.cjs');
+const { validateMenuModel, menuTemplate, quitAllowed, QUIT_WHILE_PLAYING } = require('./menu.cjs');
 
 const model = [
   { label: 'File', items: [{ id: 'file.save', title: 'Save', accelerator: 'CmdOrCtrl+S' }] },
@@ -87,4 +87,34 @@ test('enabled passes through validation; a disabled item is greyed, but a native
   assert.equal(item('output.blackout').enabled, true);
   assert.equal(item('edit.undo').enabled, true, 'a text field elsewhere still needs the native undo through it');
   assert.equal(menuTemplate(model, { appName: 'x', devTools: false, send: () => {} }).flatMap(m => m.submenu).find(i => i.id === 'file.save').enabled, true, 'no enabled field: enabled');
+});
+
+test('the app menu\'s Quit and Hide go through the main process when it handles them, keeping their keys', () => {
+  const calls = [];
+  const template = menuTemplate(model, { appName: 'Form & Field', devTools: false, send: () => {}, quit: () => calls.push('quit'), hide: () => calls.push('hide') });
+  const app = template[0].submenu;
+  const quit = app.find(i => i.accelerator === 'CmdOrCtrl+Q'), hide = app.find(i => i.accelerator === 'CmdOrCtrl+H');
+  assert.equal(quit.role, undefined);
+  assert.equal(hide.role, undefined);
+  assert.equal(quit.label, 'Quit Form & Field');
+  assert.equal(hide.label, 'Hide Form & Field');
+  quit.click(); hide.click();
+  assert.deepEqual(calls, ['quit', 'hide']);
+  assert.deepEqual(app.filter(i => i.role).map(i => i.role), ['about', 'hideOthers', 'unhide']);
+  // Without the handlers the standard roles stay.
+  assert.deepEqual(menuTemplate([], { appName: 'x', devTools: false, send: () => {} })[0].submenu.filter(i => i.role).map(i => i.role), ['about', 'hide', 'hideOthers', 'unhide', 'quit']);
+});
+
+test('Quit asks first only while a projector window is open, and Cancel is the default', async () => {
+  const asked = [];
+  const ask = answer => async options => { asked.push(options); return { response: answer }; };
+  assert.equal(await quitAllowed(false, ask(0)), true);
+  assert.equal(asked.length, 0, 'no output: quits as before, no question');
+  assert.equal(await quitAllowed(true, ask(0)), false);
+  assert.equal(await quitAllowed(true, ask(1)), true);
+  assert.equal(asked.length, 2);
+  assert.equal(asked[0], QUIT_WHILE_PLAYING);
+  assert.deepEqual(QUIT_WHILE_PLAYING.buttons, ['Keep playing', 'Quit']);
+  assert.equal(QUIT_WHILE_PLAYING.defaultId, 0);
+  assert.equal(QUIT_WHILE_PLAYING.cancelId, 0);
 });

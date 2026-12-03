@@ -31,8 +31,21 @@ function validateMenuModel(model) {
 // so the command never runs from there; a text field's ⌘Z, ⌘A, ⌘C, ⌘X and ⌘V still do what the Edit roles do.
 const NATIVE = { 'CmdOrCtrl+Z': 'undo', 'Shift+CmdOrCtrl+Z': 'redo', 'CmdOrCtrl+A': 'selectAll', 'CmdOrCtrl+C': 'copy', 'CmdOrCtrl+X': 'cut', 'CmdOrCtrl+V': 'paste' };
 
-/** The template for Menu.buildFromTemplate. `send(id)` delivers a click to the studio page. */
-function menuTemplate(model, { appName, devTools, send }) {
+// ⌘Q with a projector window open: the room would see the desktop, so Quit asks first, and Cancel is the default.
+const QUIT_WHILE_PLAYING = Object.freeze({ type: 'warning', message: 'Quit while the projector is showing?', detail: 'The room will see the desktop.',
+  buttons: ['Keep playing', 'Quit'], defaultId: 0, cancelId: 0, noLink: true });
+
+/** Whether Quit may go ahead: at once with no projector window open; otherwise only when `ask(QUIT_WHILE_PLAYING)` answers Quit. */
+async function quitAllowed(outputOpen, ask) {
+  if (!outputOpen) return true;
+  return (await ask(QUIT_WHILE_PLAYING)).response === 1;
+}
+
+/**
+ * The template for Menu.buildFromTemplate. `send(id)` delivers a click to the studio page. `quit()` and `hide()`, when given,
+ * run the app menu's Quit (⌘Q) and Hide (⌘H) in place of the standard roles.
+ */
+function menuTemplate(model, { appName, devTools, send, quit, hide }) {
   const generated = label => (model.find(g => g.label === label)?.items ?? []).map(item => ({
     id: item.id, label: item.title, ...(item.accelerator ? { accelerator: item.accelerator } : {}), registerAccelerator: false,
     // Greyed where no command behind it runs. An item standing for a native edit (⌘Z, ⇧⌘Z) stays live, so a text field's
@@ -48,7 +61,9 @@ function menuTemplate(model, { appName, devTools, send }) {
   const own = label => (model.some(g => g.label === label) ? [{ label, submenu: generated(label) }] : []);
   const edit = generated('Edit');
   return [
-    { label: appName, submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: appName, submenu: [{ role: 'about' }, { type: 'separator' },
+      hide ? { label: `Hide ${appName}`, accelerator: 'CmdOrCtrl+H', click: () => hide() } : { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' },
+      quit ? { label: `Quit ${appName}`, accelerator: 'CmdOrCtrl+Q', click: () => quit() } : { role: 'quit' }] },
     ...own('File'),
     { label: 'Edit', submenu: [...(edit.length ? edit : [{ role: 'undo' }, { role: 'redo' }]), { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: withRoles(generated('View'), [{ role: 'togglefullscreen' }, ...(devTools ? [{ role: 'toggleDevTools' }] : [])]) },
@@ -58,4 +73,4 @@ function menuTemplate(model, { appName, devTools, send }) {
   ];
 }
 
-module.exports = { validateMenuModel, menuTemplate };
+module.exports = { validateMenuModel, menuTemplate, quitAllowed, QUIT_WHILE_PLAYING };

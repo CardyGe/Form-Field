@@ -15,7 +15,7 @@ const live = require('./live.cjs');
 const map = require('./map.cjs');
 const userData = require('./user-data.cjs');
 const installation = require('./installation.cjs');
-const { validateMenuModel, menuTemplate } = require('./menu.cjs');
+const { validateMenuModel, menuTemplate, quitAllowed } = require('./menu.cjs');
 const { reloadBudget } = require('./output-window.cjs');
 const { ExportManager, atomicWrite, asBuffer, validateProject, resolveMediaTools } = require('./export-manager.cjs');
 const { createProjectFile } = require('./project-files.cjs');
@@ -226,10 +226,29 @@ function setupIPC() {
   });
 }
 
+const outputOpen = () => !!(liveControl?.isOpen() || mapControl?.isOpen());
+let askingToQuit = false;
+/**
+ * The menu's Quit (⌘Q). With a projector window open it asks first, as a sheet on the studio window (never on the projector).
+ * The asynchronous dialog keeps the main process relaying between studio and wall (B, Blackout, signals) while it is up.
+ */
+async function quitFromMenu() {
+  if (askingToQuit) return;
+  askingToQuit = true;
+  try {
+    const parent = window && !window.isDestroyed() ? window : null;
+    if (await quitAllowed(outputOpen(), options => (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)))) app.quit();
+  } catch (error) { console.error(error); }
+  finally { askingToQuit = false; }
+}
+
 /** The application menu from the command list's model; [] before the page sends one. */
 function setMenu(model) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(model, { appName: 'Form & Field', devTools: !app.isPackaged,
-    send: id => { if (window && !window.isDestroyed()) window.webContents.send('studio:menu:command', id); } })));
+    send: id => { if (window && !window.isDestroyed()) window.webContents.send('studio:menu:command', id); },
+    quit: () => void quitFromMenu(),
+    // ⌘H would hide the projector window with the rest of the app: with one open it does nothing.
+    hide: () => { if (!outputOpen()) app.hide(); } })));
 }
 
 function createWindow() {
