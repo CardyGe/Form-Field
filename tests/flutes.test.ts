@@ -10,7 +10,7 @@ const fract = (v: number) => v - Math.floor(v);
 const lcg = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 // Task 2's table: key -> [min, max, step, default]. Own keys only; the shared ones are added below.
 const RANGES: Record<string, [number, number, number, number]> = {
-  glassSafety: [0, 2, 1, 1], marbleDrift: [0, 1, .01, .5], marbleFlow: [0, 1, .01, .5], fluteWidth: [0, 1, .005, 0], fluteRib: [.1, .6, .01, .3],
+  glassSafety: [0, 2, 1, 1], marbleDrift: [0, 1, .01, .5], marbleFlow: [0, 1, .01, .5], fluteWidth: [0, 1, .005, .285], fluteRib: [.1, .6, .01, .3],
   fluteSoft: [0, 1, .01, .2], paneOpen: [.35, 1, .01, .7], paneBreath: [0, 1, .01, .8], paneSeamA: [.2, .7, .005, .5], paneSeamB: [.6, .95, .005, .86],
   fluteSway: [0, 1, .01, .3], warp: [0, 1, .01, 0], warpScale: [.25, 6, .01, 1.2], motion: [0, 1, .01, 1], cycles: [1, 8, 1, 1], phaseOffset: [0, 1, .01, 0],
 };

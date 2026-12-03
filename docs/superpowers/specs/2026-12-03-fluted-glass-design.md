@@ -7,7 +7,7 @@ Date: 2026-12-03. Status: approved 3 Dec 2026; Stage 1 built on branch `fluted-g
 - The cyclic ramp offset is .15, not .45.
 - LOBE is .5, not .55, and the flow governor now scales it by Spread above the default (1.4), because the colour ramp makes luminance cycle faster.
 - The governor also counts and scales Domain warp (the hook overrides `uWarp` and zeroes `uOrganic`).
-- Stage 2: `fluteWidth` is a 0..1 position (default 0), not a pitch in frame-height units. The base pitch is `pMin * (pMax / pMin) ** w` with `pMin = paneOpen * aspect / 60 / (1 - .47 * paneBreath)` (60 ribs across the narrowest window at w = 0) and `pMax = (paneOpen + (1 - paneOpen) * paneBreath) * aspect / 12` (12 across the widest window at w = 1). Both use constants only, never the breathing window or time, so ribs do not move when the window grows and the control works at every screen shape and at the default Breath. The 12 to 60 clamp and the breath narrowing are unchanged. Stage 1 saved values are clamped, not converted (the kind is unreleased).
+- Stage 2: `fluteWidth` is a 0..1 position (default .285), not a pitch in frame-height units. The base pitch is `pMin * (pMax / pMin) ** w` with `pMin = paneOpen * aspect / 60 / (1 - .47 * paneBreath)` (60 ribs across the narrowest window at w = 0) and `pMax = (paneOpen + (1 - paneOpen) * paneBreath) * aspect / 12` (12 across the widest window at w = 1). Both use constants only, never the breathing window or time, so ribs do not move when the window grows and the control works at every screen shape and at the default Breath. The 12 to 60 clamp and the breath narrowing are unchanged. Stage 1 saved values are clamped, not converted (the kind is unreleased).
 
 Evidence tags: [M] measured on the reference clip or read in the code, [P] seen in the throwaway prototype, [S] source or published research, [I] my judgement (to be checked on a real surface).
 
@@ -156,7 +156,7 @@ All continuous except `glassSafety`. Defaults in brackets.
 
 - **Shared:** `scale`, `rotation`, `motion`, `cycles`, `backgroundOpacity`, `saturation`, `hue`, `exposure`.
 - **Marble:** `marbleSwirl` 0..1 (.6), `marbleDetail` 0..1 (.35), `marbleSpread` .4..3 (1.4), `marbleShadow` 0..1 (.35), `marbleDrift` 0..1 (.5; palette drift), `marbleFlow` 0..1 (.5).
-- **Flutes:** `fluteWidth` 0..1 position from finest to widest ribs (0), `fluteLens` 0..1 (.55), `fluteRib` .1..0.6 of pitch (.3), `fluteTint` 0..1 (.65), `fluteSoft` 0..1 (.2).
+- **Flutes:** `fluteWidth` 0..1 position from finest to widest ribs (.285), `fluteLens` 0..1 (.55), `fluteRib` .1..0.6 of pitch (.3), `fluteTint` 0..1 (.65), `fluteSoft` 0..1 (.2).
 - **Panes:** `paneOpen` .35..1 (.7), `paneBreath` 0..1 (.8), `paneSplit` 0..1 (.6), `paneJag` 0..1 (.5).
 - **Safety:** `glassSafety` 0..2 step 1 (1).
 - **Advanced:** `paneSeamA` (.5), `paneSeamB` (.86), `fluteSway` (.3), `fluteStagger` (.4), `fluteHighlight` (.3).

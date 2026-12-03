@@ -30,7 +30,7 @@ export interface FluteFrame { window: number; pitch: number; warp: number; seamA
 // Everything that shapes the governor; read once per call from the loose parameter bag.
 const read = (p: Params) => ({
   tier: Math.round(clamp(num(p, 'glassSafety', 1), 0, 2)), motion: unit(p, 'motion', 1), cycles: Math.max(1, Math.round(num(p, 'cycles', 1))),
-  open: clamp(num(p, 'paneOpen', .7), .35, 1), breath: unit(p, 'paneBreath', .8), width: unit(p, 'fluteWidth', 0), rib: unit(p, 'fluteRib', .3),
+  open: clamp(num(p, 'paneOpen', .7), .35, 1), breath: unit(p, 'paneBreath', .8), width: unit(p, 'fluteWidth', .285), rib: unit(p, 'fluteRib', .3),
   flow: unit(p, 'marbleFlow', .5), drift: unit(p, 'marbleDrift', .5), sway: unit(p, 'fluteSway', .3),
   warp: unit(p, 'warp', 0), warpScale: clamp(num(p, 'warpScale', 1.2), .25, 6), spread: clamp(num(p, 'marbleSpread', 1.4), .4, 3),
 });

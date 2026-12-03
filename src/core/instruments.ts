@@ -40,7 +40,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('marbleShadow','Shadow',0,1,.01,.35,'Material','How much of the ground colour pools in the dark blobs.'),
   q('marbleDrift','Colour drift',0,1,.01,.5,'Motion','How far the colours slide round the ramp and back each cycle.'),
   q('marbleFlow','Flow',0,1,.01,.5,'Motion','How far the marble travels along Flow direction each cycle, and how much it evolves.'),
-  q('fluteWidth','Flute width',0,1,.005,0,'Shape','From the finest ribs, 60 across the window at its narrowest, to the widest, 12 across the window at its widest.'),
+  q('fluteWidth','Flute width',0,1,.005,.285,'Shape','From the finest ribs, 60 across the window at its narrowest, to the widest, 12 across the window at its widest.'),
   q('fluteLens','Lens',0,1,.01,.55,'Shape','How much of the field each flute magnifies.'),
   q('fluteRib','Rib',.1,.6,.01,.3,'Shape','Share of each flute taken by its bright rib.'),
   q('fluteTint','Rib tint',0,1,.01,.65,'Material','0 makes clear glass ribs that carry the field\'s colour; 1 makes ribs of the first palette colour.'),
