@@ -225,6 +225,8 @@ export class StudioRenderer {
   private readonly foldFrames = new Map<string, FoldTransitionFrame>();
   private foldProject: string | null = null;
   private previewPlaying = true;
+  /** The live clock's real loop this frame (none in export), for sources drawn at many phases (feedback, slit). */
+  private frameLoop: number | undefined;
   private meridian: MeridianRenderer | null = null;
   private morphogen: MorphogenRenderer | null = null;
   /** Places Morphogen's finished picture in the layer's view (Scale, Position, Turn); transparent outside it. */
@@ -1063,7 +1065,7 @@ export class StudioRenderer {
     return texture;
   }
 
-  private drawSource(layer: Layer, phase: number, original: Layer = layer, duration = 10, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock): THREE.Texture {
+  private drawSource(layer: Layer, phase: number, original: Layer = layer, duration = 10, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock, plain?: { loop?: number }): THREE.Texture {
     const aspect = this.width / this.height;
     const surface = this.tiling ? this.tiledSurface ??= tiledSurfaceMaterial() : this.surface;
     const uniforms=layer.kind==='surface'?surface.uniforms:layer.kind==='fractal'?this.fractal.uniforms:
@@ -1075,7 +1077,7 @@ export class StudioRenderer {
     const cycles = Math.max(1, Math.round(number(layer, 'cycles', 1)));
     const localPhase = phase * cycles;
     if (isInstrument(layer.kind)) {
-      this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration,orbitalClock,this.previewPlaying);
+      this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration,orbitalClock,this.previewPlaying,plain);
     } else if (layer.kind === 'orbital') {
       this.orbital ??= new OrbitalRenderer();
       this.orbital.draw(this.renderer, this.source, layer, phase, duration, this.width, this.height, orbitalClock, this.previewPlaying);
@@ -1288,6 +1290,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
 
   private renderFrame(project: Project, phase: number, width: number, height: number, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock): void {
     this.assertUsable();
+    this.frameLoop = orbitalClock?.loop;
     if (!Number.isFinite(phase)) throw new Error('Frame phase must be finite.');
     if (project.layers.length > 4) throw new Error('This version supports at most four composition layers.');
     this.resize(width, height);
@@ -1959,7 +1962,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   /** The layer's own source at a loop phase, with its animation evaluated there. */
   private plainSource(original: Layer, phase: number, duration: number): THREE.Texture {
     const sourcePhase = this.sourcePhase(original, phase, duration);
-    return this.drawSource(evaluateLayer(original, sourcePhase), original.kind === 'super8' ? phase : sourcePhase, original, duration);
+    // Drawn at many phases a frame, so not on the clock's one instant: the clock's real loop only (Rings' cap).
+    return this.drawSource(evaluateLayer(original, sourcePhase), original.kind === 'super8' ? phase : sourcePhase, original, duration, undefined, undefined, undefined, { loop: this.frameLoop });
   }
 
   /**

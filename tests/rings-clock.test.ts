@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import { hasOrbital, hasRings, needsClock } from '../src/core/orbital';
 import { createLayer, createProject } from '../src/core/project';
 import { ringFrame } from '../src/core/rings';
-import { realLoopSeconds } from '../src/map/playout';
+import { loopSeconds, realLoopSeconds, sourceLoopSeconds } from '../src/map/playout';
 import { CPU_UNIFORMS } from '../src/rendering/InstrumentRenderer';
+import { StudioRenderer } from '../src/rendering/StudioRenderer';
 import type { Layer } from '../src/shared/types';
 
 const TAU = Math.PI * 2, W = 1920, H = 1080;
@@ -82,4 +83,43 @@ test('live, a link jump in ring count moves at the frame\'s slope; Open, export,
   const s: State = new Map([[high.id, { n: first, t: 5 }]]);
   assert.equal(hook(high, phase, W, H, loop, { clock: at(NaN), live: true, state: s }).uRingCount, target.count);
   assert.equal(s.size, 0);
+});
+
+// Feedback and slit draw the layer at many phases a frame through plainSource, so they cannot share the clock's one instant:
+// they get its real loop for the cap, and Endless draws as Loop there so a slice never jumps.
+test('the feedback/slit path governs with the clock\'s real loop, and Endless draws as Loop there', () => {
+  const calls: unknown[][] = [];
+  const fake = Object.assign(Object.create(StudioRenderer.prototype), {
+    width: W, height: H, tiling: false, surface: { uniforms: {} }, source: { texture: null }, previewPlaying: true, frameLoop: .47,
+    instruments: { draw: (...args: unknown[]) => calls.push(args) },
+  });
+  const plain = (layer: Layer, phase: number) => {
+    calls.length = 0;
+    (StudioRenderer.prototype as unknown as { plainSource(l: Layer, p: number, d: number): void }).plainSource.call(fake, layer, phase, 20);
+    const [l, ph, w, h, , , , , clip, clock, live, path] = calls[0] as [Layer, number, number, number, unknown, unknown, unknown, unknown, number, undefined, boolean, { loop?: number }];
+    return hook(l, ph, w, h, clip, { clock, live, plain: path, state: new Map() });
+  };
+  const l = rings(), e = rings({ ringPlayback: 1 }), phase = 2.1;
+  assert.equal(plain(l, phase).uRingCount, frame(l, phase, .47).count);
+  assert.notEqual(frame(l, phase, .47).count, frame(l, phase, 20).count);
+  const u = plain(e, phase), loop = frame(e, phase, .47);
+  assert.equal(u.uRingCount, loop.count); assert.equal(u.uRingDrift, loop.drift); assert.equal(u.uRingWeight, loop.weight);
+  assert.notEqual(frame(e, phase, .47, true).weight, loop.weight);
+  // Export has no clock: the clip.
+  fake.frameLoop = undefined;
+  assert.equal(plain(l, phase).uRingCount, frame(l, phase, 20).count);
+});
+
+test('a source\'s real loop: the first tempo heard, its rings layers\' playback, and no sync without tempoSync', () => {
+  const project = (layers: Layer[]) => ({ ...createProject(), layers }), base = loopSeconds(project([rings()]));
+  const loopOnly = project([rings()]), endless = project([rings({ ringPlayback: 1 })]), mixed = project([rings(), { ...rings({ ringPlayback: 1 }), id: 'rings-2' }]);
+  assert.equal(sourceLoopSeconds(loopOnly, 4, 1, 1, [undefined, 128, 90]), 60 / 128); // carried tempo stands in for a missing live bpm
+  assert.equal(sourceLoopSeconds(loopOnly, 4, 1, 1, [100, 128, 90]), 60 / 100);
+  assert.equal(sourceLoopSeconds(loopOnly, 4, 1, 1, [undefined, undefined, 90]), 60 / 90);
+  assert.equal(sourceLoopSeconds(loopOnly, 4, 1, 1, [undefined, undefined, undefined]), base / 4);
+  assert.equal(sourceLoopSeconds(loopOnly, 4, undefined, 1, [128]), base / 4);
+  assert.equal(sourceLoopSeconds(loopOnly, 4, 0, 1, [128]), base / 4);
+  assert.equal(sourceLoopSeconds(endless, 4, 16, 1, [128]), base / 4);
+  assert.equal(sourceLoopSeconds(mixed, 4, 16, 1, [128]), Math.min(base / 4, 16 * 60 / 128));
+  assert.equal(sourceLoopSeconds(mixed, 4, 1, 1, [128]), 60 / 128);
 });

@@ -12,7 +12,7 @@ import { ProgramsCompiling } from '../rendering/program-gate';
 import type { Project } from '../shared/types';
 import { drawCommands, ringPx, shownOnWall, stageCommands, type DrawOptions } from './draw';
 import { borderColour, fadeKey } from './edge';
-import { advancePhase, blendAlphas, loopSeconds, realLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
+import { advancePhase, blendAlphas, sourceLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
 import { isEvolving } from '../core/playback';
 import { LIVE_SOURCE_ID, SPEED_RANGE, STAGE_SIZE, usesLive, type FollowOutline, type Group, type Point, type Shape } from './show';
 import type { BlendKind } from '../perform/types';
@@ -762,11 +762,7 @@ export class MapCompositor {
       }
       // Rings' Safety cap sees the loop as it really plays: Perform's speed, or the tempo sync (set even while frozen, after a reset).
       // A beat can outlive its bpm (End show hands over): the carried or show tempo stands in, as for videos below.
-      if (clocked) {
-        const rings = slot.project.layers.filter(l => l.visible && l.kind === 'rings');
-        slot.orbitalClock.loop = realLoopSeconds(loopSeconds(slot.project), speed, source.tempoSync ? { beats: source.tempoSync, pace, bpm: this.signals['tempo.bpm'] ?? this.carriedTempo.get(source.id) ?? (this.perform ? this.showBpm : undefined) } : undefined,
-          { loop: rings.some(l => l.params.ringPlayback !== 1), endless: rings.some(l => l.params.ringPlayback === 1) });
-      }
+      if (clocked) slot.orbitalClock.loop = sourceLoopSeconds(slot.project, speed, source.tempoSync, pace, [this.signals['tempo.bpm'], this.carriedTempo.get(source.id), this.perform ? this.showBpm : undefined]);
       if (hasMeridian(slot.project)) slot.renderer.paceMeridian(paceMs);
       if (!draw) continue;
       // Drawn once, at the size of the largest place it lands on the stage.
