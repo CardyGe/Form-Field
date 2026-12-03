@@ -9,11 +9,11 @@ import { PRESETS } from '../src/core/project';
 type Sent = { type: string; [key: string]: unknown };
 const sent: Sent[] = [];
 const saved: string[] = [];
-let outputChanged: (open: boolean) => void = () => {};
+let outputChanged: (open: boolean, held?: { blackout: boolean; flashGuard: boolean }) => void = () => {};
 const globals = globalThis as unknown as Record<string, unknown>;
 globals.window = { studio: { onBeforeClose: () => () => {}, map: {
   send: (m: Sent) => { sent.push(m); },
-  onOutputChanged: (fn: (open: boolean) => void) => { outputChanged = fn; return () => {}; },
+  onOutputChanged: (fn: typeof outputChanged) => { outputChanged = fn; return () => {}; },
   onState: () => () => {},
   saveAutosave: async (text: string) => { saved.push(text); },
   loadAutosave: async () => null,
@@ -101,15 +101,24 @@ test('Blackout with the wall closed is armed only when asked, and nothing is sen
   assert.equal(mapStatus().blackout, false);
 });
 
-test('a wall that reopens during a show is told the Output guard, before the show', () => {
+test('a wall that reopens during a show is told the Output guard and Blackout as they are, on or off, before the show', () => {
   fresh();
   const service = performService() as unknown as { isRunning: boolean };
   service.isRunning = true;
   try {
     sent.length = 0;
     outputChanged(true);
-    const types = sent.map(m => m.type);
+    let types = sent.map(m => m.type);
     assert.deepEqual(sent.filter(m => m.type === 'flashGuard'), [{ type: 'flashGuard', on: false }], 'the guard is said, off at launch');
+    assert.deepEqual(sent.filter(m => m.type === 'blackout'), [{ type: 'blackout', on: false }]);
     assert.ok(types.indexOf('flashGuard') < types.indexOf('show'), `before the show: ${types.join(', ')}`);
-  } finally { service.isRunning = false; outputChanged(false); }
+    outputChanged(false);
+    sent.length = 0;
+    // Both on (as the app says after this page reloads under a dark, guarded wall): said on, still before the show.
+    outputChanged(true, { blackout: true, flashGuard: true });
+    types = sent.map(m => m.type);
+    assert.deepEqual(sent.filter(m => m.type === 'flashGuard'), [{ type: 'flashGuard', on: true }]);
+    assert.deepEqual(sent.filter(m => m.type === 'blackout'), [{ type: 'blackout', on: true }]);
+    assert.ok(types.indexOf('flashGuard') < types.indexOf('show') && types.indexOf('blackout') < types.indexOf('show'), `before the show: ${types.join(', ')}`);
+  } finally { service.isRunning = false; outputChanged(true, { blackout: false, flashGuard: false }); outputChanged(false); }
 });

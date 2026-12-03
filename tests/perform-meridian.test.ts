@@ -94,7 +94,13 @@ test('a Meridian look the library only keeps never guards the wall, and the stat
   assert.deepEqual(clipped.performance.clips.map(c => c.sourceId), ['m']);
   assert.equal(toWire(clipped).guardWall, true);
   assert.equal(showGuardPolicy(clipped).on, true);
-  // Map's footer, Perform's status line and Map's own preview of the wall all read the played looks only.
+  // What the preview wall filters its looks with, as behaviour: the kept look is not played; a shape or a clip plays it.
+  const { playedBy } = await import('../src/map/show');
+  assert.deepEqual(show.sources.filter(s => playedBy(show, s.id)).map(s => s.id), ['r']);
+  assert.equal(playedBy(played, 'm'), true);
+  assert.equal(playedBy(clipped, 'm'), true);
+  // Map's footer, Perform's status line and Map's own preview of the wall all read the played looks only. Their wiring inside
+  // the panels is checked on the source: rendering MapPanel and PerformPanel needs WebGL and the whole app.
   const { readFileSync } = await import('node:fs');
   for (const file of ['src/ui/MapPanel.tsx', 'src/ui/PerformPanel.tsx']) {
     const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
