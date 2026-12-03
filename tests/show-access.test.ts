@@ -90,18 +90,17 @@ test('during a Perform show only adding, keeping, renaming and copying looks, an
   } finally { service.isRunning = false; }
 });
 
-test('Map refuses deleting shapes during a Perform show, and deletes and undoes them as before outside one', () => {
+test('Map refuses deleting or splitting shapes during a Perform show, and deletes and undoes them as before outside one', () => {
   fresh();
   assert.equal(editShow({ type: 'addRectangle', id: 'a', a: { x: .1, y: .1 }, b: { x: .4, y: .4 }, colour: '#ffffff' }), null);
   const service = performService() as unknown as { isRunning: boolean };
   service.isRunning = true;
   try {
-    assert.equal(runningRefusal('deleteShapes'), 'End the Perform show before deleting shapes.');
-    assert.equal(runningRefusal('delete'), 'End the Perform show before deleting shapes.');
+    for (const type of ['deleteShapes', 'delete', 'makeGrid'] as const) assert.equal(runningRefusal(type), 'End the Perform show before deleting or splitting shapes.', type);
     assert.match(runningRefusal('switchScene') ?? '', /Map scenes are paused/);
     assert.equal(runningRefusal('moveShapes'), null, 'other shape edits still pass');
   } finally { service.isRunning = false; }
-  for (const type of ['delete', 'deleteShapes', 'switchScene'] as const) assert.equal(runningRefusal(type), null);
+  for (const type of ['delete', 'deleteShapes', 'makeGrid', 'switchScene'] as const) assert.equal(runningRefusal(type), null);
   mapSessionForTest.step({ type: 'edit', action: { type: 'deleteShapes', shapeIds: ['a'] } });
   assert.deepEqual(currentShow().shapes, []);
   mapSessionForTest.step({ type: 'undo' });

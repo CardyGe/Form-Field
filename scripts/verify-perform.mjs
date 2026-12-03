@@ -445,7 +445,7 @@ try {
     assert.ok(before > 0);
     await studio.locator('.map-shape-list li').first().click({ button: 'right' });
     await studio.getByRole('menu').getByRole('menuitem', { name: /^Delete/ }).click();
-    await studio.getByText('End the Perform show before deleting shapes.').first().waitFor({ timeout: 3000 });
+    await studio.getByText('End the Perform show before deleting or splitting shapes.').first().waitFor({ timeout: 3000 });
     assert.equal(await count(), before);
   });
   await check('Live cannot take the projector from a running show, and says why', async () => {
