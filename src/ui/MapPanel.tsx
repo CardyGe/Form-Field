@@ -1,6 +1,7 @@
 import { FlashGuardButton } from './FlashGuardButton';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
-import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
+import { mapGuardStatus } from '../meridian/wall-guard';
+import { showGuardPolicy } from '../map/messages';
 import { useMap, showReacts, type MapTool } from './useMap';
 import { onReveal } from '../looks/reveal';
 import MapMenu, { type MenuEntry } from './MapMenu';
@@ -22,7 +23,7 @@ import { hoverCursor } from '../map/hover';
 import { drawHover } from './mapHover';
 import { onHighlight } from './mapHighlight';
 import { ownCornersPinnable } from '../map/placement';
-import { LIVE_SOURCE_ID, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
+import { LIVE_SOURCE_ID, playedBy, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShapeLocked, isShapeShown, type CurvePoint, type Point, type ShowDocument } from '../map/show';
 import { MapCompositor } from '../map/compositor';
 import { useMorphogenMidimix } from './useMorphogenMidimix';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
@@ -254,7 +255,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     if (local) {
       if (playedShow.current !== picture) {
         // A scene switch crossfades over its fade time here as on the wall.
-        local.setShow(picture, new Map(picture.sources.map(s => [s.id, s.project])), pendingFadeRef.current?.current ?? undefined);
+        local.setShow(picture, new Map(picture.sources.filter(s => playedBy(picture, s.id)).map(s => [s.id, s.project])), pendingFadeRef.current?.current ?? undefined);
         if (pendingFadeRef.current) pendingFadeRef.current.current = null;
         playedShow.current = picture;
       }
@@ -838,7 +839,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const note = cornersHint ?? penHint ?? (map.loaded ? 'Ready' : 'Loading…');
   useEffect(() => { statusStore.setNote(note); return () => statusStore.setNote(null); }, [note]);
   // Safety stays on screen whatever else the status line is saying.
-  const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
+  const guardPolicy = useMemo(() => showGuardPolicy(map.show), [map.show]);
   // A Live playing Meridian runs its own flash limiter; its state and any error show here too.
   const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
   useMorphogenMidimix(usesLive(map.show) && map.live?.look === 'morphogen', () => map.outputOpen ? map.wallState?.live?.midimix : compositor.current?.stats().live?.midimix);

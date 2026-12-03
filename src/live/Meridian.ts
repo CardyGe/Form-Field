@@ -3,8 +3,8 @@
  *
  * The camera picture never reaches this look. People are read from the people, movement and stillness textures as a small
  * presence grid (meridian-presence.ts), turned into anonymous bodies and interactions (src/meridian/live-core.ts), and drawn by
- * the same MeridianRenderer as the Studio instrument, with music through the same Conductor. Live's output then goes through
- * the wall's flash limiter in LiveRenderer.
+ * the same MeridianRenderer as the Studio instrument, with music through the same Conductor. With its guard on, Live's output
+ * then goes through the wall's flash limiter in LiveRenderer.
  */
 import * as THREE from 'three';
 import type { Look, TrackingFeed } from './look';
@@ -30,6 +30,8 @@ export class Meridian implements Look {
   signals: Signals = NO_SIGNALS;
   /** What the quality governor allows this frame, set by LiveRenderer. Never touches line width or the flash limiter. */
   quality: Readonly<MeridianQuality> = FULL_QUALITY;
+  /** Its own Flash Guard, set by LiveRenderer: the Output guard on Camera, the wall's guard in Map. Off, like every guard, until turned on. */
+  guard = false;
   private readonly picture = new MeridianRenderer();
   private readonly target: THREE.WebGLRenderTarget;
   private readonly presence: PresenceGrid;
@@ -68,7 +70,7 @@ export class Meridian implements Look {
     this.sinceGrid += seconds;
     const grid = this.presence.update(feed, this.core.mode);
     if (grid) { this.core.grid(grid, GRID_WIDTH, GRID_HEIGHT, this.sinceGrid, settings.meridian as unknown as Readonly<Record<string, number>>); this.sinceGrid = 0; }
-    this.core.params(settings.meridian as unknown as Readonly<Record<string, number>> & { preset: string | null }, this.layer.params);
+    this.core.params(settings.meridian as unknown as Readonly<Record<string, number>> & { preset: string | null }, this.layer.params, this.guard);
     this.layer.palette = settings.meridian.palette;
     const music = settings.meridian.liveMusic >= 0.5, signals = this.signals;
     const external = signals['tempo.external'] === 1;

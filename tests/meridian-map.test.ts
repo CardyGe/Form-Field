@@ -125,12 +125,17 @@ test('Map shows the guard state and any limiter error of a Live playing Meridian
   const calm = { limiting: false, failed: false };
   // A show with no Meridian anywhere: nothing to say, whatever Live reports for another look.
   assert.deepEqual(mapGuardStatus(none, false, calm, { limiting: true, error: 'x' }), { warning: null, limiting: false, on: false });
-  // Live plays Meridian: its own limiter's state reaches the footer.
-  assert.deepEqual(mapGuardStatus(none, true, calm, { limiting: true, error: null }), { warning: null, limiting: true, on: true });
-  assert.match(mapGuardStatus(none, true, calm, { limiting: false, error: 'the flash limiter could not start' }).warning ?? '', /Flash limiter unavailable.*Live/);
-  assert.deepEqual(mapGuardStatus(none, true, calm, null), { warning: null, limiting: false, on: true }, 'Live not drawing yet');
-  // The wall's own guard is unchanged.
   const guarded = policy(meridian()), off = policy(meridian(2, { safetyFlashGuard: 0 }));
+  // Live plays Meridian on a guarded wall: its own limiter's state reaches the footer.
+  assert.deepEqual(mapGuardStatus(guarded, true, calm, { limiting: true, error: null }), { warning: null, limiting: true, on: true });
+  assert.match(mapGuardStatus(guarded, true, calm, { limiting: false, error: 'the flash limiter could not start' }).warning ?? '', /Flash limiter unavailable.*Live/);
+  assert.deepEqual(mapGuardStatus(guarded, true, calm, null), { warning: null, limiting: false, on: true }, 'Live not drawing yet');
+  // Live's limiter follows the wall's guard: with the guard off (none in the show, or a Meridian layer's guard off) it is off too.
+  for (const unguarded of [none, off]) {
+    assert.deepEqual(mapGuardStatus(unguarded, true, calm, null), { warning: null, limiting: false, on: false }, 'Live Meridian is not guarded');
+    assert.deepEqual(mapGuardStatus(unguarded, true, calm, { limiting: true, error: 'x' }), { warning: null, limiting: false, on: false }, 'an easing or broken limiter that is switched off is not reported');
+  }
+  // The wall's own guard is unchanged.
   assert.deepEqual(mapGuardStatus(guarded, false, { limiting: true, failed: false }, null), { warning: null, limiting: true, on: true });
   assert.equal(mapGuardStatus(guarded, false, { limiting: false, failed: true }, null).warning, 'Flash limiter unavailable: only the basic wall limiter is running');
   assert.equal(mapGuardStatus(guarded, false, { limiting: false, failed: true }, null).on, false, 'a guard that cannot run is not shown as on');

@@ -4,7 +4,7 @@ import { MAX_ID_LENGTH, MAX_SHAPES, usesLive, playedBy, type CurvePoint, type Po
 import { shapeValidity } from './outline';
 import { EMBER_SMOKE_INPUTS } from '../react/ember-smoke';
 import { acceptSignals, type Signals } from '../react/signals';
-import { wallGuardPolicy } from '../meridian/wall-guard';
+import { wallGuardPolicy, type WallGuardPolicy } from '../meridian/wall-guard';
 import { ownCornersPinnable } from './placement';
 import type { LiveSettings } from '../live/settings';
 import { clipSourceIds } from '../perform/set';
@@ -105,10 +105,15 @@ export function toWire(show: ShowDocument): WireShow {
     stageCorners: show.stageCorners,
     usesLive: usesLive(show),
     // Only when true, so what a show without Meridian sends is unchanged.
-    ...(wallGuardPolicy(show.sources.map(s => s.project)).on ? { guardWall: true } : {}),
+    ...(showGuardPolicy(show).on ? { guardWall: true } : {}),
     videos: show.videos,
     clipSourceIds: clipSourceIds(show.performance),
   };
+}
+
+/** The wall guard the show asks for, from the looks something plays: a look the library only keeps never reaches the wall. */
+export function showGuardPolicy(show: ShowDocument): WallGuardPolicy {
+  return wallGuardPolicy(show.sources.filter(src => playedBy(show, src.id)).map(s => s.project));
 }
 
 /**

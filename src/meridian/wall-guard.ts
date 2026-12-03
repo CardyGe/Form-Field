@@ -44,13 +44,13 @@ export function guardBeforeCompositions(policy: WallGuardPolicy): WallGuardPolic
     safetyFullField: Math.min(policy.settings.safetyFullField, MERIDIAN_DEFAULTS.safetyFullField) } };
 }
 
-/** What Map's footer says about flash limiting: the wall's own guard, and the limiter of a Live that plays Meridian. The basic
- * wall limiter runs on every wall whatever this says, so a warning never claims the wall is unlimited. A guard that is simply
- * off (the default) is no warning: `on` is what the status line shows. Only a guard that is on and cannot run warns. */
+/** What Map's footer says about flash limiting: the wall's own guard, and the limiter of a Live that plays Meridian, which follows
+ * the wall's guard. The basic wall limiter runs on every wall whatever this says, so a warning never claims the wall is unlimited.
+ * A guard that is simply off (the default) is no warning: `on` is what the status line shows. Only a guard that is on and cannot run warns. */
 export function mapGuardStatus(policy: WallGuardPolicy, liveMeridian: boolean, wall: { limiting: boolean; failed: boolean },
   live: { limiting: boolean; error: string | null } | null): { warning: string | null; limiting: boolean; on: boolean } {
-  const liveFailed = liveMeridian && !!live?.error;
+  const liveFailed = policy.on && liveMeridian && !!live?.error;
   const warning = policy.on && wall.failed ? 'Flash limiter unavailable: only the basic wall limiter is running'
     : liveFailed ? 'Flash limiter unavailable on Live: only the basic wall limiter covers Meridian Live' : null;
-  return { warning, limiting: (policy.on && wall.limiting) || (liveMeridian && !!live?.limiting), on: !warning && (policy.on || liveMeridian) };
+  return { warning, limiting: policy.on && (wall.limiting || (liveMeridian && !!live?.limiting)), on: !warning && policy.on };
 }

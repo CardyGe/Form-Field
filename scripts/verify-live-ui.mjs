@@ -200,7 +200,12 @@ try {
   await check('Meridian can be chosen, says who is there, runs the flash limiter, loads a Studio look and reaches the output', async () => {
     await page.getByLabel('Look', { exact: true }).selectOption('meridian');
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
+    // The Output guard is off at launch, and Meridian's flash limiter follows it.
+    await page.getByText('Flash guard off', { exact: true }).waitFor({ timeout: 30000 });
+    assert.equal(await page.getByText('Flash limiter on', { exact: true }).count(), 0, 'the limiter runs with the Output guard off');
+    await page.getByRole('button', { name: 'Output guard off', exact: true }).click();
     await page.getByText('Flash limiter on', { exact: true }).waitFor({ timeout: 30000 });
+    await page.getByText('Flash guard on', { exact: true }).waitFor();
     // The test pattern's crowd walks in after a few seconds.
     await page.getByRole('status').filter({ hasText: /^(\d+ (person|people)|Nobody there · attract)$/ }).first().waitFor({ timeout: 30000 });
     await page.getByRole('status').filter({ hasText: /^\d+ (person|people)$/ }).first().waitFor({ timeout: 30000 });
@@ -229,6 +234,12 @@ try {
     await page.getByText('Flash limiter on', { exact: true }).waitFor({ timeout: 30000 }); // reported by the artwork window
     await page.getByRole('button', { name: 'Close output', exact: true }).click();
     await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
+    // Off again (it asks first): the limit eases away and the status line says so.
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Output guard on', exact: true }).click();
+    await page.getByRole('button', { name: 'Output guard off', exact: true }).waitFor();
+    await page.getByText('Flash guard off', { exact: true }).waitFor();
+    await page.getByText('Flash limiter on', { exact: true }).waitFor({ state: 'detached', timeout: 15000 });
     await page.getByLabel('Look', { exact: true }).selectOption('paint');
     await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'paint' && v.source.kind === 'camera', 'the camera and Paint were not restored');

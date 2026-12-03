@@ -57,6 +57,8 @@ export class LiveSlot {
     this.stage.apply(this.fileChosen ? { ...settings, source: { kind: 'test', deviceId: settings.source.deviceId } } : settings);
   }
 
+  /** Meridian's flash limiter follows the wall's guard: on while the show's played Meridian looks have theirs on. */
+  setGuard(on: boolean): void { this.stage.renderer.meridianGuard = on; }
   setSignals(signals: Signals): void { if (!this.frozen) this.stage.renderer.signals = signals; }
   /** Freeze holds Live's picture where it is. */
   setFrozen(on: boolean): void {

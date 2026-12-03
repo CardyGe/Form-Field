@@ -4,7 +4,8 @@ import './perform.css';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
-import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
+import { mapGuardStatus } from '../meridian/wall-guard';
+import { showGuardPolicy } from '../map/messages';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { presetComposition, type EditAction } from '../map/editor';
@@ -57,7 +58,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const { view, service } = perform;
   const set = map.show.performance;
   // The status line's flash guard, for the show's Meridian layers (and a Live playing Meridian): on while a guard runs, off when none does or Map's footer would warn.
-  const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
+  const guardPolicy = useMemo(() => showGuardPolicy(map.show), [map.show]);
   const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
   const guardOn = mapGuardStatus(guardPolicy, liveMeridian, { limiting: false, failed: !!map.wallState?.flashGuard?.failed }, map.wallState?.live?.limiter ?? null).on;
   useFlashGuardStatus(guardPolicy.present || liveMeridian ? guardOn : null);
