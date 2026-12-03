@@ -60,6 +60,15 @@ test('edge cycling never exceeds the tier cap', () => {
   }
 });
 
+test('a tall zoomed Tunnel stays under the Gentle cap', () => {
+  for (const height of [4320, 8000]) {
+    const p: Record<string, number> = { ...DEFAULTS, ringSafety: 0, ringSpacing: 1, scale: 4, ringsLow: 2, ringsHigh: 260, ringHold: 2.5, ringFlow: 0 };
+    const g = ringGovernor(p, 20, ASPECT, height, 20);
+    const m = worstEdge(p, g, 20, ASPECT, 20);
+    assert.ok(m <= 3 * 1.02, `measured ${m} > 3 at height ${height}`);
+  }
+});
+
 test('Tunnel at 16:9 and scale 1 keeps the .72 extent', () => {
   const even = ringGovernor(DEFAULTS, 20, ASPECT, 1080).slope, tunnel = ringGovernor({ ...DEFAULTS, ringSpacing: 1 }, 20, ASPECT, 1080).slope;
   assert.ok(Math.abs(tunnel / even - ringExtent(DEFAULTS, ASPECT) / .72) < 1e-9);
