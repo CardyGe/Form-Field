@@ -439,6 +439,15 @@ try {
     await studio.getByText('Map scenes are paused').first().waitFor({ timeout: 3000 });
     assert.ok(await studio.getByRole('button', { name: '+ Scene' }).isDisabled());
   });
+  await check('a shape cannot be deleted during a show: Map says so and the shape stays', async () => {
+    const count = () => studio.evaluate(() => window.__studioTest.show().shapes.length);
+    const before = await count();
+    assert.ok(before > 0);
+    await studio.locator('.map-shape-list li').first().click({ button: 'right' });
+    await studio.getByRole('menu').getByRole('menuitem', { name: /^Delete/ }).click();
+    await studio.getByText('End the Perform show before deleting shapes.').first().waitFor({ timeout: 3000 });
+    assert.equal(await count(), before);
+  });
   await check('Live cannot take the projector from a running show, and says why', async () => {
     await go('Live');
     const open = studio.locator('.live-shell').getByRole('button', { name: 'Open output' });

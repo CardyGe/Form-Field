@@ -47,6 +47,14 @@ const UNDO_LAYOUT = 'That undo would change the zones or scenes the show is usin
 const OPEN_PAUSED = 'End the Perform show before opening another show file.';
 /** Everything on Map's scene bar: none of it changes while a show runs. */
 const SCENE_BAR_EDITS: ReadonlySet<EditAction['type']> = new Set(['addScene', 'renameScene', 'deleteScene', 'setSceneFade', 'switchScene', 'setAutoAdvance']);
+const DELETE_PAUSED = 'End the Perform show before deleting shapes.';
+/** A deleted shape would leave its zone dark until the show ends, and its undo is refused then too. */
+const SHAPE_DELETES: ReadonlySet<EditAction['type']> = new Set(['delete', 'deleteShapes']);
+/** Why one of Map's own edits must wait for the Perform show to end, or null. */
+export function runningRefusal(type: EditAction['type']): string | null {
+  if (!performService().running) return null;
+  return SCENE_BAR_EDITS.has(type) ? SCENES_PAUSED : SHAPE_DELETES.has(type) ? DELETE_PAUSED : null;
+}
 const HISTORY_NOTES: Record<HistoryBlock, string> = { scenes: SCENES_PAUSED, layout: UNDO_LAYOUT, playing: UNDO_PLAYING, picture: 'That undo would change the running picture. End the show first.' };
 /** The wall holds a show's last looks through its handover (two seconds at most, then a short fade). */
 const AFTER_HANDOVER_MS = 3000;
@@ -829,7 +837,8 @@ export function useMap(onError: (message: string) => void) {
   }, []);
   const dispatch = useCallback((action: EditAction, merge?: string) => {
     if (!canEdit(loadedRef.current)) { setLastRefusal('Loading the show…'); return false; }
-    if (performService().running && SCENE_BAR_EDITS.has(action.type)) { setLastRefusal(SCENES_PAUSED); return false; }
+    const paused = runningRefusal(action.type);
+    if (paused) { setLastRefusal(paused); return false; }
     const after = step({ type: 'edit', action, merge });
     // What triggers and auto-advance do never clears a note the operator may be reading.
     if (merge !== 'trigger' || after.refusal !== null) setLastRefusal(after.refusal);
