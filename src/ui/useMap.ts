@@ -93,6 +93,7 @@ interface Session {
   /** When a look with pictures last went to the wall, and the send waiting to follow it (see sendChangedSources). */
   picturesSentAt: number;
   pictureTimer: ReturnType<typeof setTimeout> | null;
+  pictureSend: { show: () => ShowDocument; deliver: (messages: MapMessage[]) => void } | null;
   /** The wall's switches, kept here so they survive leaving Map while the wall stays open. */
   blackout: boolean;
   /** Not saved: every launch starts with the guard off. */
@@ -159,7 +160,7 @@ function mapSession(): Session {
   const bridge = window.studio?.map;
   const created: Session = {
     state: initialMapState(createShow()), loaded: false, saveFailed: false, onSaveResult: null,
-    outputOpen: false, sentSources: new Map(), picturesSentAt: -Infinity, pictureTimer: null, blackout: false, flashGuard: false, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
+    outputOpen: false, sentSources: new Map(), picturesSentAt: -Infinity, pictureTimer: null, pictureSend: null, blackout: false, flashGuard: false, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
     solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, loadNotice: null,
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;
@@ -375,16 +376,19 @@ export const PICTURE_SEND_MS = 100;
  * picture send, then goes once, at the revision `show` has then: the final dial position always arrives, and nothing older.
  */
 function sendChangedSources(s: Session, show: () => ShowDocument, deliver: (messages: MapMessage[]) => void): void {
-  const now = Date.now();
-  const { messages, sent, waiting } = sourcesToSend(show(), s.sentSources, now - s.picturesSentAt < PICTURE_SEND_MS);
+  // The waiting send uses the screen that sent last: one that has gone since would send its own, older copy of the show.
+  s.pictureSend = { show, deliver };
+  const now = Date.now(), since = now - s.picturesSentAt;
+  // A clock stepped back (time sync, waking from sleep) gives a negative time since: that holds nothing back.
+  const { messages, sent, waiting } = sourcesToSend(show(), s.sentSources, since >= 0 && since < PICTURE_SEND_MS);
   s.sentSources = sent;
   if (messages.some(m => m.type === 'source' && holdsPictures(m.project))) s.picturesSentAt = now;
   if (messages.length) deliver(messages);
   if (waiting && s.pictureTimer === null) s.pictureTimer = setTimeout(() => {
     s.pictureTimer = null;
     // A wall closed meanwhile is sent nothing: it is sent every composition when it opens again.
-    if (s.outputOpen) sendChangedSources(s, show, deliver);
-  }, Math.max(0, s.picturesSentAt + PICTURE_SEND_MS - now));
+    if (s.outputOpen && s.pictureSend) sendChangedSources(s, s.pictureSend.show, s.pictureSend.deliver);
+  }, Math.min(PICTURE_SEND_MS, Math.max(0, PICTURE_SEND_MS - since)));
 }
 
 /** Sends the wall the compositions it lacks, then the show. False when something was too large to send. */
@@ -601,7 +605,7 @@ export const mapSessionForTest = {
   loadNotice: (): string | null => mapSession().loadNotice,
   markAllSent(): void { const s = mapSession(); s.sentSources = new Map(s.state.show.sources.map(x => [x.id, x.revision])); },
   /** The compositions a Map or Perform screen sends after an edit. */
-  sendSources(deliver: (messages: MapMessage[]) => void): void { const s = mapSession(); sendChangedSources(s, () => s.state.show, deliver); },
+  sendSources(deliver: (messages: MapMessage[]) => void, show?: () => ShowDocument): void { const s = mapSession(); sendChangedSources(s, show ?? (() => s.state.show), deliver); },
 };
 
 /** Why Map could not take a change made in Studio, in words. */

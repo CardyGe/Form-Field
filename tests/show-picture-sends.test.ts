@@ -25,6 +25,8 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
 const step = (action: object) => mapSessionForTest.step({ type: 'edit', action } as Parameters<typeof mapSessionForTest.step>[0]);
 const deliver = (messages: object[]) => { for (const m of messages) if (acceptMapMessage(m)) (globals.window as { studio: { map: { send: (m: object) => void } } }).studio.map.send(m); };
 const sources = (id: string) => sent.filter(m => m.type === 'source' && m.id === id);
+// The autosave's timer (half a second) runs out before the mock goes: a handle left over from one mock would be cleared in the next.
+const settle = () => { mock.timers.tick(1000); mock.timers.reset(); };
 const revision = (id: string) => currentShow().sources.find(s => s.id === id)!.revision;
 
 function setUp(): void {
@@ -57,7 +59,7 @@ test('a burst of dial moves on a look with pictures sends at most one each PICTU
     const before = sent.length;
     mock.timers.tick(1000);
     assert.equal(sent.length, before, 'nothing more once the wall has the latest');
-  } finally { mock.timers.reset(); }
+  } finally { settle(); }
 });
 
 test('a look without pictures still goes at every move', () => {
@@ -70,7 +72,7 @@ test('a look without pictures still goes at every move', () => {
       mock.timers.tick(16);
     }
     assert.equal(sources('plain').length, 10);
-  } finally { mock.timers.reset(); }
+  } finally { settle(); }
 });
 
 test('a wall closed while a picture send waits is sent nothing', () => {
@@ -85,5 +87,39 @@ test('a wall closed while a picture send waits is sent nothing', () => {
     outputChanged(false);
     mock.timers.tick(PICTURE_SEND_MS * 2);
     assert.equal(sources('pic').length, 1, 'nothing to a closed wall');
-  } finally { mock.timers.reset(); }
+  } finally { settle(); }
+});
+
+test('a clock stepped back (time sync, waking from sleep) does not hold a picture look back', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 4_000_000 });
+  try {
+    setUp();
+    step({ type: 'setSourceLayer', sourceId: 'pic', layer: 0, params: { seed: 1 } });
+    mapSessionForTest.sendSources(deliver);
+    mock.timers.setTime(4_000_000 - 60_000);
+    step({ type: 'setSourceLayer', sourceId: 'pic', layer: 0, params: { seed: 2 } });
+    mapSessionForTest.sendSources(deliver);
+    mock.timers.tick(PICTURE_SEND_MS);
+    assert.equal(sources('pic').at(-1)?.revision, revision('pic'), 'sent within PICTURE_SEND_MS, not a minute later');
+    // The mock's timers run on the clock that was stepped back (real ones do not): let the first wait end before the next test.
+    mock.timers.tick(60_000);
+  } finally { settle(); }
+});
+
+test('a waiting send goes with the show of the screen that sent last, not of the one that started the wait', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 5_000_000 });
+  try {
+    setUp();
+    step({ type: 'setSourceLayer', sourceId: 'pic', layer: 0, params: { seed: 1 } });
+    mapSessionForTest.sendSources(deliver);
+    step({ type: 'setSourceLayer', sourceId: 'pic', layer: 0, params: { seed: 2 } });
+    // Perform's screen starts the wait, then goes; its copy of the show stays as it was.
+    const perform = currentShow();
+    mapSessionForTest.sendSources(deliver, () => perform);
+    // Map's screen comes up and the look changes again within the wait.
+    step({ type: 'setSourceLayer', sourceId: 'pic', layer: 0, params: { seed: 3 } });
+    mapSessionForTest.sendSources(deliver, () => currentShow());
+    mock.timers.tick(PICTURE_SEND_MS * 3);
+    assert.equal(sources('pic').at(-1)?.revision, revision('pic'), 'the latest dial position reached the wall');
+  } finally { settle(); }
 });
