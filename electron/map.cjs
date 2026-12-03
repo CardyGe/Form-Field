@@ -300,7 +300,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   handle('findVideo', name => pickVideo(typeof name === 'string' && name ? `Find ${name.slice(0, 120)}` : 'Find the video'));
 
   // The output page says when it is ready; only then is the studio told the output is open (and sends the show).
-  ipcMain.on('studio:map:ready', event => { if (fromOutput(event)) tellStudio('studio:map:output', true); });
+  // A page that says ready is new or reloaded itself: it has neither until the studio sends them.
+  ipcMain.on('studio:map:ready', event => { if (fromOutput(event)) { held = { blackout: false, flashGuard: false }; tellStudio('studio:map:output', true); } });
   // B pressed on the wall: the studio runs Blackout. Escape no longer closes the wall.
   ipcMain.on('studio:map:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:map:from-output', { type: 'blackout-toggle' }); });
   ipcMain.on('studio:map:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:map:state', state); });

@@ -1,4 +1,5 @@
 /** Camera's output window as the whole app sees it, Live screen or not. */
+import { MERIDIAN_LIVE_MOVES, validateLiveSettings } from '../live/settings';
 
 /** The artwork window as the top bar shows it: open or not, and the frame rate its previews report. */
 export interface LiveOutputStatus { open: boolean; fps: number; /** Camera's Blackout (its preview goes dark too). */ blackout: boolean }
@@ -42,9 +43,24 @@ export function followLiveOutput(): void {
   if (following || !bridge) return;
   following = true;
   bridge.onOutputChanged((open, held) => {
+    // No Live screen to resend them: an output that reloaded itself (or came back after a replug) is given back what it had.
+    if (open && !held && liveOutputControl.toggleBlackout === keptToggle) {
+      liveKept.open = true;
+      bridge.send({ type: 'blackout', on: liveKept.blackout });
+      bridge.send({ type: 'flashGuard', on: liveKept.flashGuard });
+      void bridge.loadSettings().then(saved => {
+        if (!liveKept.open) return;
+        const settings = validateLiveSettings(saved);
+        for (const key of MERIDIAN_LIVE_MOVES) settings.meridian[key] = 0;
+        bridge.send({ type: 'settings', settings });
+      }).catch(() => {});
+      return;
+    }
     // Without `held` the window is new or reloaded itself, so it has neither until the Live screen sends them.
-    liveKept.open = open; liveKept.blackout = open && held?.blackout === true; liveKept.flashGuard = open && held?.flashGuard === true;
-    setLiveOutput({ open, fps: open ? liveOutputNow.fps : 0, blackout: liveKept.blackout });
+    // Closed, the last state is kept: a replugged output with no Live screen gets it back.
+    liveKept.open = open;
+    if (open) { liveKept.blackout = held?.blackout === true; liveKept.flashGuard = held?.flashGuard === true; }
+    setLiveOutput({ open, fps: open ? liveOutputNow.fps : 0, blackout: open && liveKept.blackout });
   });
   void bridge.loadSettings().catch(() => {});
 }

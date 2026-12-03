@@ -12,7 +12,7 @@ globals.window = { studio: { live: {
   send: (m: Sent) => { sent.push(m); },
   onOutputChanged: (fn: typeof outputChanged) => { outputChanged = fn; return () => {}; },
   // As the app does: an open output is told before the settings come back.
-  loadSettings: async () => { asked++; outputChanged(true, { blackout: true, flashGuard: true }); return null; },
+  loadSettings: async () => { asked++; if (asked === 1) outputChanged(true, { blackout: true, flashGuard: true }); return asked === 1 ? null : { look: 'signal' }; },
 } } };
 
 const { followLiveOutput, liveKept, liveOutputControl, liveOutputStatus } = await import('../src/ui/live-output');
@@ -37,4 +37,15 @@ test('a reloaded page on Create follows the open Camera output, takes its Blacko
   sent.length = 0;
   assert.equal(liveOutputControl.toggleBlackout?.(true), false, 'Create has no Camera output to arm');
   assert.deepEqual(sent, []);
+});
+
+test('the Camera output reloading itself with no Live screen gets back its Blackout, guard and settings', async () => {
+  outputChanged(true, { blackout: true, flashGuard: true });
+  sent.length = 0;
+  outputChanged(true); // the output page crashed and reloaded: it starts unguarded on default settings
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(sent.slice(0, 2), [{ type: 'blackout', on: true }, { type: 'flashGuard', on: true }], 'guard and Blackout at once');
+  const settings = sent.find(m => m.type === 'settings') as { settings?: { look?: string } } | undefined;
+  assert.equal(settings?.settings?.look, 'signal', 'its saved settings follow');
+  assert.deepEqual(liveKept, { open: true, blackout: true, flashGuard: true });
 });

@@ -91,6 +91,13 @@ async function scenario(label, tab, hash, channel) {
       const sent = await after(t, e => e.to === 'output' && (e.v === 'blackout' || e.v === 'flashGuard'));
       if (!sent.some(e => e.v === 'blackout' && e.on === true) || !sent.some(e => e.v === 'flashGuard' && e.on === true) || sent.some(e => e.on === false)) throw new Error(JSON.stringify(sent));
     });
+    if (tab === 'Camera') await check('Camera output: reloading itself with Create on screen, it gets back its Blackout, guard and settings', async () => {
+      const t = await mark();
+      await crash(hash);
+      await until(async () => (await after(t, e => e.to === 'output' && e.v === 'settings')).length, 'settings resent to the reloaded output');
+      const sent = await after(t, e => e.to === 'output' && (e.v === 'blackout' || e.v === 'flashGuard'));
+      if (!sent.some(e => e.v === 'blackout' && e.on === true) || !sent.some(e => e.v === 'flashGuard' && e.on === true) || sent.some(e => e.on === false)) throw new Error(JSON.stringify(sent));
+    });
     await check(`${label}: its own screen, opened after the reload, shows the guard on and the output open`, async () => {
       const clicked = await inStudio(app, `(b => b ? (b.click(), true) : [...document.querySelectorAll('header.top-bar button')].map(b => b.getAttribute('aria-label') || b.textContent).join('|'))([...document.querySelectorAll('header.top-bar button')].find(b => b.textContent.trim().replace(/\\d$/, "") === ${JSON.stringify(tab)} || b.getAttribute('aria-label') === ${JSON.stringify(tab)}))`);
       if (clicked !== true) throw new Error(`no ${tab} button: ${clicked}`);
