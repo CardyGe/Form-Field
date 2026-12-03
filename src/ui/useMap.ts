@@ -3,7 +3,7 @@ import type { EditAction } from '../map/editor';
 import { applyStudioEdit, initialMapState, mapReducer, type MapState } from '../map/state';
 import type { Project } from '../shared/types';
 import { autosaveSchedule, canEdit } from '../map/autosave';
-import { acceptMapMessage, sourcesToSend, toWire, wallInputs, type MapMessage } from '../map/messages';
+import { acceptMapMessage, holdsPictures, sourcesToSend, toWire, wallInputs, type MapMessage } from '../map/messages';
 import { installationMessage, logFault, saveInstallation, useInstallation } from './installation';
 import { installationDisplay } from './installation-display';
 import { useLiveSettings } from './useLiveSettings';
@@ -90,6 +90,9 @@ interface Session {
   /** Whether the wall's window is open, and which composition revisions it has been sent (emptied when it opens). */
   outputOpen: boolean;
   sentSources: Map<string, number>;
+  /** When a look with pictures last went to the wall, and the send waiting to follow it (see sendChangedSources). */
+  picturesSentAt: number;
+  pictureTimer: ReturnType<typeof setTimeout> | null;
   /** The wall's switches, kept here so they survive leaving Map while the wall stays open. */
   blackout: boolean;
   /** Not saved: every launch starts with the guard off. */
@@ -156,7 +159,7 @@ function mapSession(): Session {
   const bridge = window.studio?.map;
   const created: Session = {
     state: initialMapState(createShow()), loaded: false, saveFailed: false, onSaveResult: null,
-    outputOpen: false, sentSources: new Map(), blackout: false, flashGuard: false, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
+    outputOpen: false, sentSources: new Map(), picturesSentAt: -Infinity, pictureTimer: null, blackout: false, flashGuard: false, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
     solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, loadNotice: null,
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;
@@ -364,6 +367,25 @@ function dropShowOnlyClips(s: Session): void {
 }
 /** Whether leaving a section must keep the wall open: a show is running, or one has just ended on it. */
 export function wallStaysOpen(): boolean { return performService().running || mapSession().wallHeld; }
+
+/** A look with pictures goes to the wall at most this often while it changes (a dial ridden on it): each send copies its pictures. */
+export const PICTURE_SEND_MS = 100;
+/**
+ * The compositions the wall lacks, given to `deliver`. A changed look with pictures waits until PICTURE_SEND_MS after the last
+ * picture send, then goes once, at the revision `show` has then: the final dial position always arrives, and nothing older.
+ */
+function sendChangedSources(s: Session, show: () => ShowDocument, deliver: (messages: MapMessage[]) => void): void {
+  const now = Date.now();
+  const { messages, sent, waiting } = sourcesToSend(show(), s.sentSources, now - s.picturesSentAt < PICTURE_SEND_MS);
+  s.sentSources = sent;
+  if (messages.some(m => m.type === 'source' && holdsPictures(m.project))) s.picturesSentAt = now;
+  if (messages.length) deliver(messages);
+  if (waiting && s.pictureTimer === null) s.pictureTimer = setTimeout(() => {
+    s.pictureTimer = null;
+    // A wall closed meanwhile is sent nothing: it is sent every composition when it opens again.
+    if (s.outputOpen) sendChangedSources(s, show, deliver);
+  }, Math.max(0, s.picturesSentAt + PICTURE_SEND_MS - now));
+}
 
 /** Sends the wall the compositions it lacks, then the show. False when something was too large to send. */
 function pushToWall(s: Session, show: ShowDocument): { show: boolean; sources: boolean } {
@@ -578,6 +600,8 @@ export const mapSessionForTest = {
   flush: (): Promise<void> => mapSession().saver.flush(),
   loadNotice: (): string | null => mapSession().loadNotice,
   markAllSent(): void { const s = mapSession(); s.sentSources = new Map(s.state.show.sources.map(x => [x.id, x.revision])); },
+  /** The compositions a Map or Perform screen sends after an edit. */
+  sendSources(deliver: (messages: MapMessage[]) => void): void { const s = mapSession(); sendChangedSources(s, () => s.state.show, deliver); },
 };
 
 /** Why Map could not take a change made in Studio, in words. */
@@ -771,16 +795,16 @@ export function useMap(onError: (message: string) => void) {
    * Compositions the output does not have yet go first, so the show never names one the wall cannot play.
    * The record of what the wall has is the session's (emptied whenever an output opens), shared with Studio edits.
    */
-  const sendSources = (s: ShowDocument) => {
-    const { messages, sent } = sourcesToSend(s, kept.sentSources);
-    kept.sentSources = sent;
-    if (!messages.length) return;
-    let refused = false;
-    for (const message of messages) {
-      if (!acceptMapMessage(message as unknown)) { refused = true; continue; }
-      bridge?.send(message);
-    }
-    setSourceWarning(refused ? TOO_LARGE_SOURCE : null);
+  const sendSources = () => {
+    // What is on screen (latest.current.shown); a send that waited goes with what is on screen then, or the session's show once Map or Perform has gone.
+    sendChangedSources(kept, () => kept.mounted > 0 ? latest.current.shown : kept.state.show, messages => {
+      let refused = false;
+      for (const message of messages) {
+        if (!acceptMapMessage(message as unknown)) { refused = true; continue; }
+        bridge?.send(message);
+      }
+      setSourceWarning(refused ? TOO_LARGE_SOURCE : null);
+    });
   };
 
   // When the wall reports ready: blackout and test grid first, so the wall never paints shapes while Blackout is on.
@@ -795,7 +819,7 @@ export function useMap(onError: (message: string) => void) {
     sendNow({ type: 'freeze', on: latest.current.freeze });
     // Solo before the show, so the wall never paints one frame of the shapes solo hides.
     sendNow({ type: 'solo', ids: soloIds(latest.current.shown, kept.solo) });
-    sendSources(latest.current.shown);
+    sendSources();
     // Live's settings before the show, so a Live shape can start at once.
     sentLive.current = undefined;
     sendLive();
@@ -805,7 +829,7 @@ export function useMap(onError: (message: string) => void) {
   const dragging = preview !== null;
   useEffect(() => {
     if (!outputOpen || !bridge || !loaded) return;
-    sendSources(shown);
+    sendSources();
     if (dragging) sendNextFrame(showMessage(shown) as MapMessage & { type: 'show' });
     else {
       const fadeMs = wallFade.current;
