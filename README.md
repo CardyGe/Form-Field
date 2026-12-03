@@ -435,6 +435,8 @@ The shared optical helpers also improve existing instruments: **Surface → Opti
 
 `node scripts/verify-instruments.mjs` checks every look, every control, transparency, loop closure, seek reproducibility and transformed portrait/square/landscape coverage. `node scripts/verify-instruments-ui.mjs` exercises their editor controls and native PNG/ProRes exports in an isolated profile. Neither changes the working composition.
 
+**Prism Rings** is breathing concentric rings that split into colour. A **Safety** setting caps how fast ring edges may change, how strong the contrast may be, and how close rings may sit in pixels: **Gentle** 3 Hz, contrast to 0.5, 4 px; **Show** (the default) 8 Hz, contrast to 1.0, 3 px; **Open** no speed cap, contrast to 1.0, 2 px. No setting is a certified photosensitivity test.
+
 ## Graphic Patterns controls
 
 Add **Graphic Patterns** from Instruments. It is a normal composition layer with the same masks, blending, opacity, undo/redo, Motion routes, saving and full-resolution export as the other instruments. Five families provide twenty-six starting presets:

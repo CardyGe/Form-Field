@@ -66,7 +66,7 @@ const GLITCH_TUNNELS=[
 // Prism Rings: every look is tuned at Show (20 s breath), Pattern scale 1. Palette: [0..2] primaries, [3] ink, [4] paper, [5] field.
 const RING={scale:1,motion:1,ringSafety:1};
 const RING_LOOKS=[
- {id:'prism-breath',name:'Prism Breath',palette:['#ff0000','#00ff00','#0000ff','#000000','#bdbdbd','#000000'],params:{...RING}},
+ {id:'prism-breath',name:'Prism Breath',palette:['#ff0000','#00ff00','#0000ff','#000000','#bdbdbd','#08080c'],params:{...RING}},
  {id:'pulse-rings',name:'Pulse Rings',palette:['#ff0000','#00ff00','#0000ff','#08080c','#f4f0e6','#08080c'],params:{...RING,ringsLow:4,ringsHigh:60,ringFlow:5,ringWobble:0,prismAmount:0,ringColour:2,ringEdge:.1,ringWeight:.45,ringWeightDrift:.2,ringBreath:.8,ringPaper:1}},
  {id:'facet-halo',name:'Facet Halo',palette:['#ff3d7f','#ffd23d','#2ee6d6','#000000','#ffffff','#08080c'],params:{...RING,ringFacets:6,ringColour:1,prismSpin:1,ringsLow:6,ringsHigh:90,ringWobble:.15,prismAmount:1.6,ringWeight:.55,ringFlow:3,ringPaper:.9}},
  {id:'spiral-bloom',name:'Spiral Bloom',palette:['#7a2bff','#ff5e2b','#2bd9ff','#000000','#ffffff','#0a0614'],params:{...RING,ringColour:1,ringsLow:10,ringsHigh:120,ringWobble:.8,ringWobbleScale:1.2,prismAmount:.8,ringFlow:-3,ringWeight:.5,ringPaper:.9,prismSpin:-1,ringFacets:5,twist:1.6,warp:.4}},
