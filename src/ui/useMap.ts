@@ -171,6 +171,9 @@ function mapSession(): Session {
       created.blackout = held.blackout === true; created.flashGuard = held.flashGuard === true;
       setMapStatus({ blackout: created.blackout });
       for (const show of blackoutShown) show(created.blackout);
+      for (const show of flashGuardShown) show(created.flashGuard);
+      // Held, since nothing is running on this new page: a look at Map or Perform and back does not close it.
+      created.wallHeld = true; sayWallKept(created);
     }
     created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open);
     if (!open) { created.wallHeld = false; sayWallKept(created); return; }
@@ -193,6 +196,8 @@ function mapSession(): Session {
   });
   // A show unticks Marks on wall even while Map is not on screen (the hook below does the same for a mounted Map).
   performService().subscribe(v => { if (v.running) created.marksOnWall = false; sayWallKept(created); });
+  // The app may still hold the word of the page before a reload (a show running then): nothing is held yet on this one.
+  void bridge?.keepWall?.(false).catch(() => {});
   session = created;
   void loadSaved(created);
   return created;
@@ -270,6 +275,9 @@ export function editShow(action: EditAction): string | null {
 
 /** The Map screens on show, told when Blackout is toggled from outside them (B, on any screen or on the wall). */
 const blackoutShown = new Set<(on: boolean) => void>();
+/** The Map screens on show, told when the Output guard is taken from the app after this page reloaded. */
+const flashGuardShown = new Set<(on: boolean) => void>();
+export function onFlashGuardShown(listener: (on: boolean) => void): () => void { flashGuardShown.add(listener); return () => { flashGuardShown.delete(listener); }; }
 /** Blackout, toggled from the keyboard on any screen: the wall's own switch. With the wall closed it changes nothing and says false, unless `arm`: then it is kept, and the wall opens dark. */
 export function toggleMapBlackout(arm = false): boolean {
   const s = arm ? mapSession() : session;
@@ -618,6 +626,7 @@ export function useMap(onError: (message: string) => void) {
   const [blackout, setBlackoutState] = useState(kept.blackout);
   useEffect(() => { blackoutShown.add(setBlackoutState); setBlackoutState(kept.blackout); return () => { blackoutShown.delete(setBlackoutState); }; }, []);
   const [flashGuard, setFlashGuardState] = useState(kept.flashGuard);
+  useEffect(() => { const off = onFlashGuardShown(setFlashGuardState); setFlashGuardState(kept.flashGuard); return off; }, []);
   const [testGrid, setTestGridState] = useState(kept.testGrid);
   const [marksOnWall, setMarksOnWallState] = useState(kept.marksOnWall);
   const marksMessage = useRef<MapMessage>({ type: 'marks', ids: [], ring: -1, index: null });
@@ -759,8 +768,9 @@ export function useMap(onError: (message: string) => void) {
 
   // When the wall reports ready: blackout and test grid first, so the wall never paints shapes while Blackout is on.
   // This effect is declared before the show effect, so it runs first when the output opens.
+  // Not until the saved show has loaded: a page reloaded under a live wall never sends it the empty placeholder.
   useEffect(() => {
-    if (!outputOpen || !bridge) return;
+    if (!outputOpen || !bridge || !loaded) return;
     sendNow({ type: 'blackout', on: latest.current.blackout });
     sendNow({ type: 'flashGuard', on: latest.current.flashGuard });
     sendNow({ type: 'testGrid', on: latest.current.testGrid });
@@ -773,11 +783,11 @@ export function useMap(onError: (message: string) => void) {
     sentLive.current = undefined;
     sendLive();
     sendNow(showMessage(latest.current.shown));
-  }, [outputOpen, outputEpoch]);
+  }, [outputOpen, outputEpoch, loaded]);
   // Then the whole show again after every edit, and the trial show while a drag is in progress.
   const dragging = preview !== null;
   useEffect(() => {
-    if (!outputOpen || !bridge) return;
+    if (!outputOpen || !bridge || !loaded) return;
     sendSources(shown);
     if (dragging) sendNextFrame(showMessage(shown) as MapMessage & { type: 'show' });
     else {

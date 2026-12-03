@@ -23,13 +23,13 @@ test('the wall is kept across an unplug during a show and while held after it, a
   outputChanged(true); // opened for a show
   startPerformShow();
   assert.equal(performService().running, true);
-  assert.deepEqual(kept, [true]);
+  assert.deepEqual(kept, [false, true], 'nothing held when the session starts, then the show');
   endPerformShow();
-  assert.deepEqual(kept, [true], 'held after End show: still kept');
+  assert.deepEqual(kept, [false, true], 'held after End show: still kept');
   outputChanged(false); // closed: nothing holds it now
-  assert.deepEqual(kept, [true, false]);
+  assert.deepEqual(kept, [false, true, false]);
   sent.length = 0;
   outputChanged(true); // opened again (a replug) with no Map or Perform screen and no show: it is held, and told the show
   assert.ok(sent.some(m => m.type === 'solo'));
-  assert.deepEqual(kept, [true, false, true]);
+  assert.deepEqual(kept, [false, true, false, true]);
 });
