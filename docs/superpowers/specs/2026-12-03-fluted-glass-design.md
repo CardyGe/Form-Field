@@ -7,6 +7,7 @@ Date: 2026-12-03. Status: approved 3 Dec 2026; Stage 1 built on branch `fluted-g
 - The cyclic ramp offset is .15, not .45.
 - LOBE is .5, not .55, and the flow governor now scales it by Spread above the default (1.4), because the colour ramp makes luminance cycle faster.
 - The governor also counts and scales Domain warp (the hook overrides `uWarp` and zeroes `uOrganic`).
+- Stage 2: `fluteWidth` is a 0..1 position between the finest (60 across) and widest (12 across) ribs, default .12, not a pitch in frame-height units. Base pitch is `exp(lerp(ln(pmin), ln(pmax), w))` with `pmin = paneOpen*aspect/60`, `pmax = paneOpen*aspect/12`, so the control works at every screen shape. The 12 to 60 clamp and the breath narrowing are unchanged. Sections 8.6 and the range table below still describe the Stage 1 height units. Stage 1 saved values are clamped, not converted (the kind is unreleased).
 
 Evidence tags: [M] measured on the reference clip or read in the code, [P] seen in the throwaway prototype, [S] source or published research, [I] my judgement (to be checked on a real surface).
 

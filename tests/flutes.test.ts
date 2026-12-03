@@ -10,7 +10,7 @@ const fract = (v: number) => v - Math.floor(v);
 const lcg = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 // Task 2's table: key -> [min, max, step, default]. Own keys only; the shared ones are added below.
 const RANGES: Record<string, [number, number, number, number]> = {
-  glassSafety: [0, 2, 1, 1], marbleDrift: [0, 1, .01, .5], marbleFlow: [0, 1, .01, .5], fluteWidth: [.01, .08, .001, .025], fluteRib: [.1, .6, .01, .3],
+  glassSafety: [0, 2, 1, 1], marbleDrift: [0, 1, .01, .5], marbleFlow: [0, 1, .01, .5], fluteWidth: [0, 1, .005, .12], fluteRib: [.1, .6, .01, .3],
   fluteSoft: [0, 1, .01, .2], paneOpen: [.35, 1, .01, .7], paneBreath: [0, 1, .01, .8], paneSeamA: [.2, .7, .005, .5], paneSeamB: [.6, .95, .005, .86],
   fluteSway: [0, 1, .01, .3], warp: [0, 1, .01, 0], warpScale: [.25, 6, .01, 1.2], motion: [0, 1, .01, 1], cycles: [1, 8, 1, 1], phaseOffset: [0, 1, .01, 0],
 };
@@ -34,6 +34,23 @@ test('the pitch holds 12 to 60 ribs across the window at every shape', () => {
     const f = fluteFrame(DEFAULTS, i / 100 * TAU, 20, aspect, 1080), ribs = f.window * aspect / f.pitch;
     assert.ok(ribs >= 12 - 1e-9 && ribs <= 60 + 1e-9, `${ribs} ribs at aspect ${aspect}`);
   }
+});
+
+test('flute width spans the allowed rib counts at every shape', () => {
+  for (const aspect of [9 / 16, 1, 16 / 9, 32 / 9]) {
+    const ribs = (w: number) => { const f = fluteFrame({ ...DEFAULTS, motion: 0, paneOpen: .7, paneBreath: 0, fluteWidth: w }, 0, 20, aspect, 1080); return f.window * aspect / f.pitch; };
+    assert.ok(Math.abs(ribs(0) - 60) <= .5, `w 0: ${ribs(0)} at ${aspect}`);
+    assert.ok(Math.abs(ribs(1) - 12) <= .5, `w 1: ${ribs(1)} at ${aspect}`);
+    const mid = [.25, .5, .75].map(ribs).map(Math.round);
+    assert.ok(mid[0] > mid[1] && mid[1] > mid[2] && mid[0] < 60 && mid[2] > 12, `${mid} at ${aspect}`);
+    assert.ok(new Set([0, .25, .5, .75, 1].map(ribs).map(Math.round)).size >= 3);
+  }
+});
+
+test('ribs stay still while the window breathes', () => {
+  const at = (breath: number, i: number) => fluteFrame({ ...DEFAULTS, fluteWidth: .5, motion: 1, paneBreath: breath }, i / 40 * TAU, 20, 16 / 9, 1080);
+  for (let i = 0; i < 40; i++) assert.ok(Math.abs(at(0, i).pitch - at(0, 0).pitch) < 1e-9);
+  assert.ok(Math.abs(at(.8, 0).pitch - at(.8, 20).pitch) > 1e-4, 'breath narrows the ribs');
 });
 
 const sweep = (seed: number, each: (p: Record<string, number>, loop: number, aspect: number, height: number, view: number, tier: typeof FLUTE_TIERS[number]) => void) => {
@@ -126,11 +143,11 @@ test('the two flow copies cross-fade to zero at their wrap', () => {
 });
 
 test('motion 0 holds one picture', () => {
-  const p: Record<string, number> = { ...DEFAULTS, motion: 0, fluteWidth: .03 }, a = fluteFrame(p, 0, 20, 16 / 9, 1080);
+  const p: Record<string, number> = { ...DEFAULTS, motion: 0, fluteWidth: .5 }, a = fluteFrame(p, 0, 20, 16 / 9, 1080);
   assert.deepEqual(fluteFrame(p, 1, 20, 16 / 9, 1080), a);
   assert.deepEqual(fluteFrame(p, 4, 20, 16 / 9, 1080), a);
   assert.equal(a.window, p.paneOpen + (1 - p.paneOpen) * p.paneBreath);
-  assert.equal(a.pitch, p.fluteWidth);
+  assert.ok(Math.abs(a.pitch - p.paneOpen * 16 / 9 / 60 * Math.pow(5, p.fluteWidth)) < 1e-12); // the clamp is idle at a held window
   for (const key of ['flowDist', 'orbit', 'swayAmp', 'drift'] as const) assert.equal(a[key], 0, key);
 });
 
@@ -141,7 +158,7 @@ test('seam B stays at least .1 below seam A', () => {
 });
 
 test('the pixel floor follows height and view scale', () => {
-  const p = { ...DEFAULTS, glassSafety: 0, fluteWidth: .01, fluteRib: .1 };
+  const p = { ...DEFAULTS, glassSafety: 0, fluteWidth: 0, fluteRib: .1 };
   assert.ok(fluteFrame(p, 0, 20, 16 / 9, 270).limits.includes('ribs'));
   assert.ok(!fluteFrame(p, 0, 20, 16 / 9, 2160).limits.includes('ribs'));
   assert.deepEqual(fluteFrame(p, 0, 20, 16 / 9, 1080, 8), fluteFrame(p, 0, 20, 16 / 9, 135, 1));
