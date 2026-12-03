@@ -31,7 +31,7 @@ export const coloringModes = ['Palette', 'Duotone', 'Contours'];
 export const mirrorModes = ['Original', 'Flip horizontal', 'Flip vertical', 'Flip both'];
 export const gradingKeys = ['saturation', 'hue', 'exposure',...FINISH_KEYS];
 export const graphicChoiceKeys = ['profile', 'fill', 'sweep', 'corners', 'cellAudioSource', 'cellLightLayout', 'cellLightCycles'];
-const RING_CHOICES: Record<string, string[]> = { ringSafety: RING_TIERS.map(t => t.name), ringColour: ['Prism', 'Palette', 'Mono'], ringSpacing: ['Even', 'Tunnel'] };
+const RING_CHOICES: Record<string, string[]> = { ringSafety: RING_TIERS.map(t => t.name), ringColour: ['Prism', 'Palette', 'Mono'], ringSpacing: ['Even', 'Tunnel'], ringPlayback: ['Loop', 'Endless'] };
 export const choiceKeys = [...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
 export const super8ControlGroups: [string, string[]][] = [
   ['Paint geometry', ['scale', 'steps', 'coverage', 'erosion', 'rotation']],

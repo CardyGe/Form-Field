@@ -33,7 +33,8 @@ try{
    const result=await page.evaluate(async id=>{
     const {m,r,project,exr,check,delta,stats}=window.qa,p=project(id),layer=p.layers[0],checks=[];
     const original=await exr(p),s=stats(original,id);check(s.energy>.0001,id+' empty');if(layer.params.backgroundOpacity===1&&layer.kind!=='glitchtunnel')check(s.minAlpha===1,id+' opaque field coverage');
-    if(!(layer.kind==='livingink'&&layer.params.inkMode===2))check(delta(original,await exr(p,.7+Math.PI*2))<.00003,id+' loop');await exr(p,4.7);check(delta(original,await exr(p))===0,id+' seek');
+    // Rings Endless never repeats by design (an export only ever draws its first loop), so the loop-closure check does not apply to it.
+    if(!(layer.kind==='livingink'&&layer.params.inkMode===2)&&layer.params.ringPlayback!==1)check(delta(original,await exr(p,.7+Math.PI*2))<.00003,id+' loop');await exr(p,4.7);check(delta(original,await exr(p))===0,id+' seek');
     // Echo blocks and streaks glitch every frame by design, even over a still source.
     const still=structuredClone(p);still.layers[0].params.motion=0;if(!(layer.kind==='glitchtunnel'||layer.params.echoBlock>0||layer.params.echoStreak>0))check(delta(await exr(still,.2),await exr(still,3.4))===0,id+' stopped motion');
     layer.params.backgroundOpacity=0;const cutout=stats(await exr(p),id+' overlay');if(layer.kind!=='glitchtunnel')check(cutout.minAlpha<1&&cutout.maxAlpha>0,id+' overlay alpha');checks.push({base:s,overlay:cutout});

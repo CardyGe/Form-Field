@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { applyPreset, createLayer, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { INSTRUMENTS } from '../src/core/instruments';
+import { DEFAULT_PINS } from '../src/core/default-pins';
+import { reactable } from '../src/map/targets';
+import { choiceKeys } from '../src/ui/LayerControls';
 import { instrumentFragment } from '../src/rendering/instrument-shaders';
 import { RING_TIERS, ringCount, ringExtent, ringFrame, ringGovernor, ringLoopSeconds, ringSlew } from '../src/core/rings';
 
@@ -191,13 +194,12 @@ test('every output is finite across a 10,000-value fuzz', () => {
 
 test('the rings kind has the spec parameters and hides what does not apply', () => {
   const layer = createLayer('rings'), keys = visibleParameterDefinitions(layer).map(d => d.key);
-  const main = ['ringSafety', 'ringsLow', 'ringsHigh', 'ringBreath', 'ringFlow', 'ringWeight', 'ringWeightDrift', 'ringWobble', 'prismAmount', 'ringColour', 'ringSpacing', 'ringContrast', 'scale', 'motion', 'cycles', 'hue'];
+  const main = ['ringSafety', 'ringsLow', 'ringsHigh', 'ringBreath', 'ringFlow', 'ringWeight', 'ringWeightDrift', 'ringWobble', 'prismAmount', 'ringColour', 'ringSpacing', 'ringPlayback', 'ringContrast', 'scale', 'motion', 'cycles', 'hue'];
   for (const k of main) assert.ok(keys.includes(k), k);
   for (const k of ['lightHeight', 'fillLight', 'anisotropy', 'sheenAngle', 'clearcoat', 'lightAngle', 'roughness', 'flowDirection', 'travel', 'eddyScale', 'phrase', 'organic']) assert.ok(!keys.includes(k), k);
   assert.equal(layer.params.ringSafety, 1);
   assert.equal(layer.params.scale, 1);
   assert.equal(layer.params.motion, 1);
-  assert.ok(!INSTRUMENT_PARAMETERS.rings.some(d => d.key === 'ringPlayback'));
   assert.match(INSTRUMENT_PARAMETERS.rings.find(d => d.key === 'ringSafety')!.description!, /certified/);
 });
 
@@ -322,14 +324,14 @@ test('every look stays under the Show cap at a 10 s loop with all motions measur
   }
 });
 
-test('a variation keeps Safety, Colour and Spacing and never turns the tear on', () => {
+test('a variation keeps Safety, Colour, Spacing and Playback and never turns the tear on', () => {
   const locks = { palette: false, structure: false, motion: false, material: false };
-  for (const look of INSTRUMENTS.find(i => i.kind === 'rings')!.looks.filter(l => !l.params.ringTear)) for (const [ringSafety, ringColour, ringSpacing] of [[0, 2, 1], [2, 1, 0]]) {
+  for (const look of INSTRUMENTS.find(i => i.kind === 'rings')!.looks.filter(l => !l.params.ringTear)) for (const [ringSafety, ringColour, ringSpacing, ringPlayback] of [[0, 2, 1, 1], [2, 1, 0, 0]]) {
     const layer = applyPreset(createLayer('rings'), look.id);
-    Object.assign(layer.params, { ringSafety, ringColour, ringSpacing, ringTear: 0 });
+    Object.assign(layer.params, { ringSafety, ringColour, ringSpacing, ringPlayback, ringTear: 0 });
     for (let seed = 1; seed <= 60; seed++) {
       const v = varyLayer(layer, 1, locks, seed * 7919).params;
-      assert.deepEqual([v.ringSafety, v.ringColour, v.ringSpacing, v.ringTear], [ringSafety, ringColour, ringSpacing, 0], `${look.id} seed ${seed}`);
+      assert.deepEqual([v.ringSafety, v.ringColour, v.ringSpacing, v.ringPlayback, v.ringTear], [ringSafety, ringColour, ringSpacing, ringPlayback, 0], `${look.id} seed ${seed}`);
     }
   }
 });
@@ -443,4 +445,23 @@ test('slew passes the target through on non-finite values or a bad slope', () =>
   assert.equal(ringSlew(Infinity, 50, .016, { slope: 10 }), 50);
   assert.equal(ringSlew(20, NaN, .016, { slope: 10 }), NaN);
   for (const slope of [0, -3, NaN]) assert.equal(ringSlew(20, 50, .016, { slope }), 50);
+});
+
+test('Playback is a Loop or Endless choice on the main surface; only Infinite Tunnel runs Endless', () => {
+  const d = INSTRUMENT_PARAMETERS.rings.find(x => x.key === 'ringPlayback')!;
+  assert.deepEqual([d.label, d.min, d.max, d.step, d.default, d.advanced ?? false], ['Playback', 0, 1, 1, 0, false]);
+  assert.equal(d.description, 'Loop closes exactly and exports. Endless never repeats; an export holds its first loop. Under Feedback or Slit scan it plays as Loop.');
+  assert.ok(visibleParameterDefinitions(createLayer('rings')).some(x => x.key === 'ringPlayback'));
+  assert.ok(!DEFAULT_PINS.rings.includes('ringPlayback'));
+  assert.equal(reactable(d).ok, false);
+  assert.ok(choiceKeys.includes('ringPlayback'));
+  for (const look of INSTRUMENTS.find(i => i.kind === 'rings')!.looks) {
+    const layer = applyPreset(createLayer('rings'), look.id);
+    assert.equal(layer.params.ringPlayback, look.id === 'infinite-tunnel' ? 1 : 0, look.id);
+    if (look.id === 'infinite-tunnel') assert.equal(layer.params.ringSpacing, 1);
+  }
+  for (let seed = 1; seed <= 200; seed++) {
+    const layer = createLayer('rings'); layer.params.ringPlayback = seed % 2;
+    assert.equal(varyLayer(layer, 1, { palette: false, structure: false, motion: false, material: false }, seed * 104729).params.ringPlayback, seed % 2, `seed ${seed}`);
+  }
 });
