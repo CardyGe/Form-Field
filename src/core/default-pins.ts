@@ -27,4 +27,5 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   resonance:    ['hue', 'fill', 'exposure', 'saturation', 'stretch', 'scale'],
   texturecuts:  ['motion', 'rotation', 'scale', 'hue', 'exposure', 'saturation'],
   glitchtunnel: ['boxSize', 'tunnelZoom', 'punch', 'vanishX', 'tiltX', 'hue', 'streaks', 'lens'],
+  rings:        ['ringsHigh', 'ringsLow', 'ringBreath', 'ringWeight', 'ringWobble', 'prismAmount', 'ringContrast', 'hue'],
 };

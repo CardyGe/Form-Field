@@ -136,6 +136,8 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+// Replaced by the real shader in Task 3
+rings:/* glsl */`void main(){outputField(vec3(0.),0.);}`,
 glitchtunnel:/* glsl */`
 ${cutTexturesGLSL}
 // Feedback Glitch: the fresh picture stamped into a box each frame. The

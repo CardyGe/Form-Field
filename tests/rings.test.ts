@@ -1,5 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
+import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
+import { createLayer, visibleParameterDefinitions } from '../src/core/project';
 import { RING_TIERS, ringCount, ringExtent, ringFrame, ringGovernor } from '../src/core/rings';
 
 const TAU = Math.PI * 2;
@@ -14,14 +16,7 @@ const peak = (p: Record<string, number>, loop: number) => {
 };
 const circ = (a: number, b: number, period: number) => { const d = Math.abs(a - b) % period; return Math.min(d, period - d); };
 
-// The spec's parameter table. Task 2 swaps this for INSTRUMENT_PARAMETERS.rings.
-const SPEC: [string, number, number, number][] = [
-  ['ringSafety', 0, 2, 1], ['ringsLow', 2, 40, 0], ['ringsHigh', 20, 260, 0], ['ringBreath', 0, 1, 0], ['ringFlow', -6, 6, 1],
-  ['ringWeight', .1, .9, 0], ['ringWeightDrift', 0, 1, 0], ['ringWobble', 0, 1, 0], ['prismAmount', 0, 3, 0], ['ringSpacing', 0, 1, 1],
-  ['ringContrast', .2, 1, 0], ['ringHold', 1, 2.5, 0], ['ringWander', 0, 1, 0], ['ringCentreX', -1, 1, 0], ['ringCentreY', -1, 1, 0],
-  ['prismSpin', -4, 4, 1], ['scale', .2, 4, 0], ['stretch', .5, 2, 0], ['motion', 0, 1, 0], ['cycles', 1, 8, 1], ['phaseOffset', 0, 1, 0],
-];
-const randomParams = (rnd: () => number): Record<string, number> => Object.fromEntries(SPEC.map(([k, lo, hi, step]) => { const v = lo + rnd() * (hi - lo); return [k, step ? Math.round(v) : v]; }));
+const randomParams = (rnd: () => number): Record<string, number> => Object.fromEntries(INSTRUMENT_PARAMETERS.rings.map(d => { const v = d.min + rnd() * (d.max - d.min); return [d.key, d.step >= 1 ? Math.round(v) : v]; }));
 
 test('peak rings at 16:9 with a 20 s breath match the checked sketch', () => {
   assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 1 }, 20) - 83) <= 4);
@@ -157,4 +152,16 @@ test('every output is finite across a 10,000-value fuzz', () => {
     for (const v of [...Object.values(g).filter(v => typeof v === 'number'), f.count, f.flowPhase, f.drift, f.spin, ...f.lo, ...f.centre, f.weight, f.contrast, f.tunnel] as number[]) assert.ok(Number.isFinite(v), `non-finite at ${i}`);
     assert.ok(f.count >= 1 && f.weight >= .05 && f.weight <= .95);
   }
+});
+
+test('the rings kind has the spec parameters and hides what does not apply', () => {
+  const layer = createLayer('rings'), keys = visibleParameterDefinitions(layer).map(d => d.key);
+  const main = ['ringSafety', 'ringsLow', 'ringsHigh', 'ringBreath', 'ringFlow', 'ringWeight', 'ringWeightDrift', 'ringWobble', 'prismAmount', 'ringColour', 'ringSpacing', 'ringContrast', 'scale', 'motion', 'cycles', 'hue'];
+  for (const k of main) assert.ok(keys.includes(k), k);
+  for (const k of ['lightHeight', 'fillLight', 'anisotropy', 'sheenAngle', 'clearcoat', 'lightAngle', 'roughness', 'flowDirection', 'travel', 'eddyScale', 'phrase', 'organic']) assert.ok(!keys.includes(k), k);
+  assert.equal(layer.params.ringSafety, 1);
+  assert.equal(layer.params.scale, 1);
+  assert.equal(layer.params.motion, 1);
+  assert.ok(!INSTRUMENT_PARAMETERS.rings.some(d => d.key === 'ringPlayback'));
+  assert.match(INSTRUMENT_PARAMETERS.rings.find(d => d.key === 'ringSafety')!.description!, /certified/);
 });

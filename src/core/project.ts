@@ -660,6 +660,11 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
     own.delete('backgroundOpacity');own.add('phaseOffset');
     return definitions.filter(d=>(own.has(d.key)||FINISH_KEYS.includes(d.key))&&!FEEDBACK_KEYS.includes(d.key)&&(d.key!=='streakAxis'||(layer.params.streaks??0)>0));
   }
+  if(layer.kind==='rings'){
+    // The material and directed keys do nothing here; every ring/prism control always shows.
+    const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]);
+    return definitions.filter(d=>/^(ring|prism)/.test(d.key)||keys.has(d.key));
+  }
   if(layer.kind==='texturecuts'){
     const keys=new Set(['cuts','textureSet','scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
     return definitions.filter(d=>keys.has(d.key));

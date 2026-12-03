@@ -20,6 +20,7 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   resonance: ['modalBlend', 'radialMix'],
   texturecuts: ['scale', 'cuts'],
   glitchtunnel: ['tunnelZoom', 'glitch'],
+  rings: ['ringsHigh', 'prismAmount'],
   kaleidoscope: ['twist', 'lens'],
 };
 

@@ -37,6 +37,7 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   resonance: ['bandWidth', 'modalBlend'],
   texturecuts: ['scale', 'motion'],
   glitchtunnel: ['boxSize', 'tunnelZoom'],
+  rings: ['ringsHigh', 'ringBreath'],
 };
 const FINISH_AMOUNTS = ['printMix', 'tileAmount', 'charAmount', 'ledAmount', 'toonMix', 'crtAmount', 'vhsAmount', 'echo'];
 
