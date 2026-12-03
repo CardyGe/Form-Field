@@ -1,0 +1,160 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { FLUTE_TIERS, LOBE, capContrast, fluteFrame, type FluteFrame } from '../src/core/flutes';
+
+const TAU = Math.PI * 2;
+const fract = (v: number) => v - Math.floor(v);
+const lcg = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+// Task 2's table: key -> [min, max, step, default]. Own keys only; the shared ones are added below.
+const RANGES: Record<string, [number, number, number, number]> = {
+  glassSafety: [0, 2, 1, 1], marbleDrift: [0, 1, .01, .5], marbleFlow: [0, 1, .01, .5], fluteWidth: [.01, .08, .001, .025], fluteRib: [.1, .6, .01, .3],
+  fluteSoft: [0, 1, .01, .2], paneOpen: [.35, 1, .01, .7], paneBreath: [0, 1, .01, .8], paneSeamA: [.2, .7, .005, .5], paneSeamB: [.6, .95, .005, .86],
+  fluteSway: [0, 1, .01, .3], motion: [0, 1, .01, 1], cycles: [1, 8, 1, 1], phaseOffset: [0, 1, .01, 0],
+};
+const DEFAULTS: Record<string, number> = Object.fromEntries(Object.entries(RANGES).map(([k, r]) => [k, r[3]]));
+const randomParams = (rnd: () => number): Record<string, number> => Object.fromEntries(Object.entries(RANGES).map(([k, [lo, hi, step]]) => { const v = lo + rnd() * (hi - lo); return [k, step >= 1 ? Math.round(v) : v]; }));
+const circ = (a: number, b: number) => { const d = Math.abs(fract(a) - fract(b)); return Math.min(d, 1 - d); };
+const flowRateOf = (f: FluteFrame, cycles: number, loop: number) => (f.flowDist * cycles / loop + (f.orbit + f.swayAmp) * TAU * cycles / loop) / LOBE;
+
+test('the tiers are Gentle, Show, Open', () => {
+  assert.deepEqual(FLUTE_TIERS.map(t => t.name), ['Gentle', 'Show', 'Open']);
+  assert.equal(FLUTE_TIERS[2].edgeHz, Infinity);
+  const { name: _g, ...gentle } = FLUTE_TIERS[0], { name: _s, ...show } = FLUTE_TIERS[1];
+  assert.deepEqual(gentle, { contrast: .2, flowHz: 1, edgeHz: 3, pixelFloor: 3, driftRate: .05, breathFloor: 8 });
+  assert.deepEqual(show, { contrast: .4, flowHz: 2.5, edgeHz: 3, pixelFloor: 2, driftRate: .12, breathFloor: 4 });
+});
+
+test('the pitch holds 12 to 60 ribs across the window at every shape', () => {
+  for (const aspect of [9 / 16, 1, 16 / 9, 32 / 9]) for (let i = 0; i < 100; i++) {
+    const f = fluteFrame(DEFAULTS, i / 100 * TAU, 20, aspect, 1080), ribs = f.window * aspect / f.pitch;
+    assert.ok(ribs >= 12 - 1e-9 && ribs <= 60 + 1e-9, `${ribs} ribs at aspect ${aspect}`);
+  }
+});
+
+const sweep = (seed: number, each: (p: Record<string, number>, loop: number, aspect: number, height: number, view: number, tier: typeof FLUTE_TIERS[number]) => void) => {
+  const rnd = lcg(seed);
+  for (const tier of [0, 1]) for (let i = 0; i < 200; i++) {
+    const p = { ...randomParams(rnd), glassSafety: tier };
+    each(p, 1 + rnd() * 299, .6 + rnd() * 2.4, 400 + rnd() * 3000, 1 + rnd() * 3, FLUTE_TIERS[tier]);
+  }
+};
+
+test('rib edges never cycle faster than the tier cap', () => {
+  sweep(7, (p, loop, aspect, height, view) => {
+    let last = 1 / fluteFrame(p, 0, loop, aspect, height, view).pitch, fastest = 0;
+    for (let k = 1; k <= 600; k++) { const now = 1 / fluteFrame(p, k / 600 * TAU, loop, aspect, height, view).pitch; fastest = Math.max(fastest, .5 * aspect * Math.abs(now - last) / (loop / 600)); last = now; }
+    assert.ok(fastest <= 3 * 1.02, `measured ${fastest} Hz`);
+    assert.ok(fluteFrame(p, 0, loop, aspect, height, view).edgeHz <= 3 + 1e-9);
+  });
+});
+
+test('flow and sway never exceed the tier rate', () => {
+  let limited = 0;
+  sweep(11, (p, loop, aspect, height, view, tier) => {
+    const f = fluteFrame(p, 1, loop, aspect, height, view), rate = flowRateOf(f, p.cycles, loop);
+    assert.ok(rate <= tier.flowHz * 1.001, `${rate} > ${tier.flowHz}`);
+    assert.ok(Math.abs(f.flowRate - rate) <= 1e-12 * Math.max(1, rate));
+    if (f.limits.includes('flow')) { limited++; assert.ok(rate >= tier.flowHz * .999, 'the governor took more than it had to'); }
+  });
+  assert.ok(limited > 0, 'the sweep never reached the flow cap');
+});
+
+test('colour drift never exceeds the tier rate', () => {
+  let limited = 0;
+  sweep(13, (p, loop, aspect, height, view, tier) => {
+    let peak = 0;
+    for (let i = 0; i < 200; i++) peak = Math.max(peak, Math.abs(fluteFrame(p, i / 200 * TAU, loop, aspect, height, view).drift));
+    const f = fluteFrame(p, 0, loop, aspect, height, view);
+    assert.ok(f.driftRate <= tier.driftRate * (1 + 1e-9), `${f.driftRate} > ${tier.driftRate}`);
+    assert.ok(peak * TAU * p.cycles / loop <= tier.driftRate * (1 + 1e-9) + 1e-12);
+    assert.ok(peak <= .6 + 1e-12);
+    if (f.limits.includes('drift')) { limited++; assert.ok(f.driftRate >= tier.driftRate * .999); }
+  });
+  assert.ok(limited > 0, 'the sweep never reached the drift cap');
+});
+
+test('the contrast cap keeps Michelson at or under the cap', () => {
+  const rnd = lcg(3);
+  for (const cap of [.2, .4]) for (let i = 0; i < 1000; i++) {
+    const rib = .01 + rnd() * .99, body = .01 + rnd() * .99, r = capContrast(rib, body, cap), inside = Math.abs(rib - body) / (rib + body) <= cap;
+    assert.ok(Math.abs(r - body) / (r + body) <= cap + 1e-9, `${r} vs ${body}`);
+    if (inside) assert.equal(r, rib);
+    assert.equal(Math.sign(r - body), Math.sign(rib - body));
+    assert.equal(capContrast(rib, body, 1), rib);
+  }
+  assert.ok(capContrast(1, .1, .2) < 1 && capContrast(.1, 1, .2) > .1, 'both sides are moved');
+});
+
+test('the breath swing follows the period floor, never the loop', () => {
+  const at = (tier: number, x: number) => fluteFrame({ ...DEFAULTS, glassSafety: tier }, x * TAU, 2, 9 / 16, 1080);
+  const swing = (tier: number) => Math.abs(at(tier, .5).pitch - at(tier, 0).pitch);
+  assert.ok(swing(2) > 1e-3, 'Open swings');
+  assert.ok(swing(0) <= .25 * swing(2) + 1e-12, `${swing(0)} vs ${swing(2)}`);
+  assert.ok(at(0, 0).limits.includes('breath'));
+  assert.ok(!at(2, 0).limits.includes('breath'));
+});
+
+test('the frame closes over the loop', () => {
+  const rnd = lcg(5);
+  for (const tier of [0, 1, 2]) for (let cycles = 1; cycles <= 8; cycles++) for (let i = 0; i < 6; i++) {
+    const p = { ...randomParams(rnd), glassSafety: tier, cycles, phaseOffset: i % 2 ? 0 : rnd() }, loop = 1 + rnd() * 299;
+    const a = fluteFrame(p, 0, loop, 16 / 9, 1080), b = fluteFrame(p, TAU, loop, 16 / 9, 1080);
+    for (const key of Object.keys(a) as (keyof FluteFrame)[]) {
+      if (key === 'limits') { assert.deepEqual(a.limits, b.limits); continue; }
+      if (key === 'flowA' || key === 'flowB') { assert.ok(circ(a[key], b[key]) < 1e-9, `${key} ${a[key]} vs ${b[key]}`); continue; }
+      assert.ok(Math.abs(a[key] - b[key]) < 1e-9, `${key} ${a[key]} vs ${b[key]} (tier ${tier}, cycles ${cycles})`);
+    }
+  }
+});
+
+test('the two flow copies cross-fade to zero at their wrap', () => {
+  const mixOf = (flowA: number) => 1 - Math.abs(2 * flowA - 1);
+  const f0 = fluteFrame(DEFAULTS, 0, 20, 16 / 9, 1080), fHalf = fluteFrame(DEFAULTS, TAU / 2, 20, 16 / 9, 1080);
+  assert.equal(f0.flowA, 0); assert.equal(f0.flowMix, 0);
+  assert.equal(fHalf.flowA, .5); assert.equal(fHalf.flowMix, 1);
+  for (let i = 0; i < 50; i++) {
+    const f = fluteFrame(DEFAULTS, (i + .37) / 50 * TAU, 20, 16 / 9, 1080);
+    assert.equal(f.flowMix, mixOf(f.flowA));
+    assert.ok(Math.abs(f.flowMix + mixOf(f.flowB) - 1) < 1e-12);
+  }
+});
+
+test('motion 0 holds one picture', () => {
+  const p: Record<string, number> = { ...DEFAULTS, motion: 0, fluteWidth: .03 }, a = fluteFrame(p, 0, 20, 16 / 9, 1080);
+  assert.deepEqual(fluteFrame(p, 1, 20, 16 / 9, 1080), a);
+  assert.deepEqual(fluteFrame(p, 4, 20, 16 / 9, 1080), a);
+  assert.equal(a.window, p.paneOpen + (1 - p.paneOpen) * p.paneBreath);
+  assert.equal(a.pitch, p.fluteWidth);
+  for (const key of ['flowDist', 'orbit', 'swayAmp', 'drift'] as const) assert.equal(a[key], 0, key);
+});
+
+test('seam B stays at least .1 below seam A', () => {
+  const f = fluteFrame({ ...DEFAULTS, paneSeamA: .9, paneSeamB: .2 }, 1, 20, 16 / 9, 1080);
+  assert.ok(Number.isFinite(f.seamA) && Number.isFinite(f.seamB));
+  assert.ok(f.seamB >= f.seamA + .1 - 1e-12 && f.seamB <= .98);
+});
+
+test('the pixel floor follows height and view scale', () => {
+  const p = { ...DEFAULTS, glassSafety: 0, fluteWidth: .01, fluteRib: .1 };
+  assert.ok(fluteFrame(p, 0, 20, 16 / 9, 270).limits.includes('ribs'));
+  assert.ok(!fluteFrame(p, 0, 20, 16 / 9, 2160).limits.includes('ribs'));
+  assert.deepEqual(fluteFrame(p, 0, 20, 16 / 9, 1080, 8), fluteFrame(p, 0, 20, 16 / 9, 135, 1));
+  assert.equal(fluteFrame(p, 0, 20, 16 / 9, 270).floorPx, 3);
+});
+
+test('missing keys and non-finite inputs fall back', () => {
+  for (const f of [fluteFrame({}, 0, 20, 16 / 9, 1080), fluteFrame({}, NaN, NaN, NaN, NaN, NaN), fluteFrame(DEFAULTS, 1, 0, 0, 0, 0), fluteFrame(DEFAULTS, 1, -3, -2, -1, -1)])
+    for (const [key, v] of Object.entries(f)) if (key !== 'limits') assert.ok(Number.isFinite(v), `${key} = ${v}`);
+  assert.deepEqual(fluteFrame({}, 1, 20, 16 / 9, 1080), fluteFrame(DEFAULTS, 1, 20, 16 / 9, 1080));
+  assert.deepEqual(fluteFrame(DEFAULTS, 1, NaN, NaN, NaN, NaN), fluteFrame(DEFAULTS, 1, 20, 16 / 9, 1080, 1));
+});
+
+test('every output is finite across a 10,000-value fuzz', () => {
+  const rnd = lcg(99), wild = () => { const r = rnd(); return r < .03 ? NaN : r < .05 ? Infinity : r < .07 ? -Infinity : (rnd() - .5) * 20; };
+  for (let i = 0; i < 10000; i++) {
+    const p = i % 2 ? Object.fromEntries(Object.keys(RANGES).map(k => [k, wild()])) : randomParams(rnd);
+    const f = fluteFrame(p, wild() * 3, i % 3 ? rnd() * 400 : wild(), i % 5 ? .3 + rnd() * 4 : wild(), i % 7 ? 100 + rnd() * 4000 : wild(), i % 11 ? .1 + rnd() * 20 : wild());
+    for (const [key, v] of Object.entries(f)) if (key !== 'limits') assert.ok(Number.isFinite(v), `${key} = ${v}`);
+    assert.ok(f.seamB >= f.seamA + .1 - 1e-12 && f.seamB <= .98 + 1e-12);
+  }
+});
