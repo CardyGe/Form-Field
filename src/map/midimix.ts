@@ -38,6 +38,7 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   texturecuts: ['scale', 'motion'],
   glitchtunnel: ['boxSize', 'tunnelZoom'],
   rings: ['ringsHigh', 'ringBreath'],
+  fluted: ['fluteWidth', 'paneBreath'],
 };
 const FINISH_AMOUNTS = ['printMix', 'tileAmount', 'charAmount', 'ledAmount', 'toonMix', 'crtAmount', 'vhsAmount', 'echo'];
 

@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { FLUTE_TIERS, LOBE, capContrast, fluteFrame, type FluteFrame } from '../src/core/flutes';
+import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
+import { createLayer, visibleParameterDefinitions } from '../src/core/project';
 
 const TAU = Math.PI * 2;
 const fract = (v: number) => v - Math.floor(v);
@@ -157,4 +159,24 @@ test('every output is finite across a 10,000-value fuzz', () => {
     for (const [key, v] of Object.entries(f)) if (key !== 'limits') assert.ok(Number.isFinite(v), `${key} = ${v}`);
     assert.ok(f.seamB >= f.seamA + .1 - 1e-12 && f.seamB <= .98 + 1e-12);
   }
+});
+
+test('the fluted kind has the spec parameters and hides what does not apply', () => {
+  const layer = createLayer('fluted'), keys = visibleParameterDefinitions(layer).map(d => d.key), mine = /^(flute|pane[A-Z]|marble|glass)/, own = INSTRUMENT_PARAMETERS.fluted.filter(d => mine.test(d.key));
+  for (const k of [...own.filter(d => !d.advanced).map(d => d.key), 'scale', 'motion', 'cycles', 'hue', 'flowDirection']) assert.ok(keys.includes(k), k);
+  for (const k of ['lightHeight', 'fillLight', 'anisotropy', 'sheenAngle', 'clearcoat', 'lightAngle', 'roughness', 'travel', 'eddyScale', 'phrase', 'organic']) assert.ok(!keys.includes(k), k);
+  assert.equal(layer.params.glassSafety, 1);
+  assert.equal(layer.params.scale, 1);
+  assert.equal(layer.params.motion, 1);
+  for (const [kind, defs] of Object.entries(INSTRUMENT_PARAMETERS)) if (kind !== 'fluted') for (const d of defs) assert.ok(!mine.test(d.key), `${kind}.${d.key}`);
+  assert.match(own.find(d => d.key === 'glassSafety')!.description!, /certified/);
+  assert.deepEqual(INSTRUMENT_PARAMETERS.fluted.filter(d => d.step >= 1 && (mine.test(d.key) || d.key === 'cycles')).map(d => d.key).sort(), ['cycles', 'glassSafety']);
+  const banned = /^(columns|gap|stagger|depth|edge|lens|wobble|fade|split|colourDrift|flow|splitAngle|hold|contrast|breath|ring|prism)/;
+  for (const d of own) assert.ok(!banned.test(d.key), d.key);
+});
+
+test('the fallback defaults equal the declared defaults', () => {
+  const declared = Object.fromEntries(INSTRUMENT_PARAMETERS.fluted.map(d => [d.key, d.default]));
+  for (const k of Object.keys(RANGES)) if (k !== 'phaseOffset') assert.equal(declared[k], DEFAULTS[k], k);
+  for (const phase of [0, 1.3, 4, TAU * .9]) for (const aspect of [16 / 9, 9 / 16]) assert.deepEqual(fluteFrame({}, phase, 20, aspect, 1080), fluteFrame(declared, phase, 20, aspect, 1080), `${phase} ${aspect}`);
 });

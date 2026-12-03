@@ -665,6 +665,10 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
     const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]);
     return definitions.filter(d=>/^(ring|prism)/.test(d.key)||keys.has(d.key));
   }
+  if(layer.kind==='fluted'){
+    const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist','flowDirection',...FINISH_KEYS]);
+    return definitions.filter(d=>/^(flute|pane[A-Z]|marble|glass)/.test(d.key)||keys.has(d.key));
+  }
   if(layer.kind==='texturecuts'){
     const keys=new Set(['cuts','textureSet','scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
     return definitions.filter(d=>keys.has(d.key));

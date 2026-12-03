@@ -136,6 +136,8 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+// Replaced by the real shader in Task 3
+fluted:/* glsl */`void main(){outputField(uPalette[0],1.);}`,
 rings:/* glsl */`
 // Slow phases come from the CPU (src/core/rings.ts), reduced to one turn and frozen at Motion 0, so this body never reads uPhase.
 // uRingWeight and uRingContrast are parameter uniforms that the CPU hook overwrites with the drifting weight and the tier-capped contrast.
