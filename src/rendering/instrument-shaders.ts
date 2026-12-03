@@ -27,8 +27,8 @@ vec2 orbit(){
  vec2 layered=vec2(.62*sin(uPhase+.4)+.23*sin(2.*uPhase-1.2)+.15*sin(3.*uPhase),.6*cos(uPhase-.7)+.28*cos(2.*uPhase+.8)+.12*sin(3.*uPhase+.2));
  return mix(original,layered,uOrganic)*uMotion;
 }
-vec2 domain(){
- vec2 p=spin(uRotation)*((sourceUV(vUv)-.5)*vec2(uAspect,1.))*uScale;
+vec2 domainAt(vec2 uv){
+ vec2 p=spin(uRotation)*((uv-.5)*vec2(uAspect,1.))*uScale;
  p.x/=uStretch;
  if(uTwist!=0.)p=spin(uTwist*length(p)*.5)*p;
  if(uWarp>0.){vec2 q=p*uWarpScale+orbit()*.3;
@@ -43,6 +43,7 @@ vec2 domain(){
   p+=d*sin(dot(p,crossD)*uEddyScale*.7-uPhase*2.+.7)*uOrganic*uMotion*.16;
  }return p;
 }
+vec2 domain(){return domainAt(sourceUV(vUv));}
 vec3 fieldNormal(vec2 p,float h){
   vec2 a=dFdx(p),b=dFdy(p);float det=a.x*b.y-a.y*b.x;
   if(abs(det)<1e-12)return vec3(0,0,1);
