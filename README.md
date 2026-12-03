@@ -22,7 +22,7 @@ The looks now live in one library:
 - **Rename, Duplicate, Delete and Show where used** are on a right-click in This show. Delete is refused while anything plays the look or while Create has it open. **Make unique** on a Perform clip's menu gives that clip its own copy.
 - **Looks nothing plays yet stay in the show.** A show saved by this build and opened in 0.17 loses only those unplayed looks.
 - **Gone:** Perform's Looks panel, Map's look browser and Create's library drawer with its Open library button. **Live** on a Map shape is now the library's Camera tile. A shape's own fills (Its colour, Grid pattern, Image) are buttons on Map's details card; **Video** is a button at the top of the Media chip.
-- **A show that cannot be read** is kept as `map-autosave.formshow.damaged` and Map starts empty.
+- **A show that cannot be read** is kept as `map-autosave.formshow.damaged-<date and time>` (a new copy each time, none replaced). Map then opens the save before it (`map-autosave.formshow.previous`) if that one reads. If neither reads, Map starts empty and says so. A file that does not read never becomes `.previous`, and a show file over 1 GB is refused without being read. Saves are flushed to disk before they replace the file.
 
 ## What's new: the One Shell look
 
@@ -48,7 +48,7 @@ Files saved with pinned macros open in this build. The 0.17 show build does not 
 - **Meridian Live:** reacts to people (orbit, constellation, merge, throw, conduct and more). The camera picture never reaches the output.
 - **Flash guard:** off by default, so Meridian keeps its full brightness. A new Meridian layer, the **Output guard** (Map wall and Live output, for every look except Meridian) and the Map wall guard all come up off, and the Output guard is off again at every launch. For an audience that needs it, press **Turn on** under Safety in the Meridian panel (a guarded Meridian layer also guards other instruments on that wall) and the **Output guard** button. The status line reads "Flash guard off" or "Flash guard on" and the Map footer warns only when a guard that is on cannot run. Files saved with a layer's guard on keep it. A guard that is off does not leave the output unlimited: a basic whole-picture flash limiter, with no switch, always runs on every wall and on the Live output, and Meridian Live keeps its own limiter on. These are much coarser than Meridian's guard and act only when a tenth or more of the picture flashes faster than three times a second. None of it is a certified photosensitivity test.
 - **Hardening:** a quality governor, recovery after graphics resets, an installation mode with autopilot, a text-only fault log, and a soak tool. See `docs/meridian-show-checklist.md` and `reports/Meridian soak.md`.
-- **Not yet tested:** no real projector, camera, room lighting, DJ audio or MIDI hardware, and no 12-hour run on the show Mac. A crashed wall is not reopened automatically.
+- **Not yet tested:** no real projector, camera, room lighting, DJ audio or MIDI hardware, and no 12-hour run on the show Mac. A projector window whose page crashes reloads in place (up to three times a minute, then it closes), and a crashed operator window reloads the same way. A projector unplugged and plugged back in gets its window back. Not tried on real hardware.
 
 ## What's new in 0.17
 
@@ -80,7 +80,7 @@ Files saved with pinned macros open in this build. The 0.17 show build does not 
 - **Print screen finish:** any layer except Graphic Patterns can be redrawn as halftone dots, a line screen or an ordered dither (Finish → Print screen), limited by tone or to its edges, with seven new finishes.
 - **Glow finish:** any layer except Graphic Patterns and Oscilloscope can bloom its bright areas (Finish → Glow), with four new finishes: Soft Glow, Dream Haze, Hot Highlights and Glowing Trails.
 - **Glitch for any feedback:** Glitch echo and the corruption controls from Feedback Glitch work in any layer's Feedback finish.
-- **Files:** **New** (⌘N) starts a fresh composition and Undo brings the previous one back. **Save** (⌘S) writes to the file you last opened or saved; ⇧⌘S or Shift-click saves as a new file. The file name shows in the header.
+- **Files:** **New** (⌘N) starts a fresh composition and Undo brings the previous one back. **Save** (⌘S) writes to the file you last opened or saved, while that file's composition is the one open (after a refused Open, or an Open you undid, it asks where to save); ⇧⌘S or Shift-click saves as a new file. The file name shows in the header.
 - **Finer control:** double-click a slider or its label to reset it. Hold Shift while dragging a slider, or with the arrow keys, to move it a tenth as far.
 - **Smoother playback with images:** imported images and image masks are no longer copied on every frame.
 

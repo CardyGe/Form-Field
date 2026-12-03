@@ -27,13 +27,20 @@ test('a valid show file loads as its parsed object', async () => {
   });
 });
 
+// The copies kept of a damaged file, `${file}.damaged-<time>-<random>`, oldest first.
+const damagedCopies = async file => (await fs.readdir(path.dirname(file))).filter(name => name.startsWith(`${path.basename(file)}.damaged-`)).sort().map(name => path.join(path.dirname(file), name));
+const DAMAGED_NAME = /\.damaged-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[0-9a-f]{8}$/;
+
 test('a file that does not parse is copied byte for byte to .damaged and loads as null', async () => {
   await inTempDir(async dir => {
     const file = path.join(dir, 'show.json');
     const bytes = Buffer.from([0x7b, 0x22, 0x61, 0xff, 0xfe, 0x00]);
     await fs.writeFile(file, bytes);
     assert.equal(await loadShowFile(file), null);
-    assert.deepEqual(await fs.readFile(`${file}.damaged`), bytes);
+    const copies = await damagedCopies(file);
+    assert.equal(copies.length, 1);
+    assert.match(copies[0], DAMAGED_NAME, 'a timestamped name with no colons');
+    assert.deepEqual(await fs.readFile(copies[0]), bytes);
   });
 });
 
@@ -43,9 +50,57 @@ test('valid JSON that is not a plain object is treated as damaged', async () => 
       const file = path.join(dir, 'show.json');
       await fs.writeFile(file, text);
       assert.equal(await loadShowFile(file), null, text);
-      assert.equal(await fs.readFile(`${file}.damaged`, 'utf8'), text);
+      const copies = await damagedCopies(file);
+      assert.equal(copies.length, 1, text);
+      assert.equal(await fs.readFile(copies[0], 'utf8'), text);
     });
   }
+});
+
+test('a second damaged file never replaces the first copy: each gets its own name', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'show.json');
+    await fs.writeFile(file, '{"first":');
+    assert.equal(await loadShowFile(file), null);
+    await fs.writeFile(file, '{"second":');
+    assert.equal(await loadShowFile(file), null);
+    const copies = await damagedCopies(file);
+    assert.equal(copies.length, 2);
+    assert.deepEqual((await Promise.all(copies.map(c => fs.readFile(c, 'utf8')))).sort(), ['{"first":', '{"second":']);
+  });
+});
+
+test('a save never makes a file that does not parse the .previous copy', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'show.json');
+    await fs.writeFile(`${file}.previous`, '{"good":1}');
+    await fs.writeFile(file, '{"trunc');
+    await saveShowFile(file, '{"n":1}');
+    assert.equal(await fs.readFile(file, 'utf8'), '{"n":1}');
+    assert.equal(await fs.readFile(`${file}.previous`, 'utf8'), '{"good":1}', 'the last good copy stays');
+    await saveShowFile(file, '{"n":2}');
+    assert.equal(await fs.readFile(`${file}.previous`, 'utf8'), '{"n":1}', 'a readable file is kept as .previous as before');
+  });
+});
+
+test('a save is durable: written to a unique temporary file, flushed to disk, then renamed', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'show.json');
+    const realOpen = fs.open, opened = [];
+    fs.open = async (name, flags, ...rest) => {
+      const handle = await realOpen(name, flags, ...rest);
+      if (String(name).endsWith('.tmp')) { opened.push({ name: String(name), flags }); const sync = handle.sync.bind(handle); handle.sync = async () => { opened.at(-1).synced = true; return sync(); }; }
+      return handle;
+    };
+    try {
+      await saveShowFile(file, '{"n":1}');
+      await saveShowFile(file, '{"n":2}');
+    } finally { fs.open = realOpen; }
+    assert.equal(opened.length, 2);
+    assert.notEqual(opened[0].name, opened[1].name, 'never a shared temporary name');
+    assert.ok(opened.every(o => o.flags === 'wx' && o.synced), 'created exclusively and flushed before the rename');
+    assert.equal(await fs.readFile(file, 'utf8'), '{"n":2}');
+  });
 });
 
 test('saving twice keeps the first version as .previous', async () => {
@@ -191,18 +246,108 @@ test('acceptMapMessage checks the envelope and size', () => {
 
 test('an autosave the page cannot read is kept as .damaged: the first copy stays, and with no autosave nothing happens', async () => {
   await inTempDir(async dir => {
-    const file = path.join(dir, 'auto.formshow'), damaged = `${file}.damaged`;
+    const file = path.join(dir, 'auto.formshow');
     const h = harness({ autosavePath: file }), keep = () => h.handlers.get('studio:map:keepDamaged')(h.fromStudio);
     assert.equal(await keep(), false);
-    assert.equal(await fs.access(damaged).then(() => true, () => false), false);
+    assert.deepEqual(await damagedCopies(file), []);
     await fs.writeFile(file, '{"shapes":"unreadable"}');
     assert.equal(await keep(), true);
-    assert.equal(await fs.readFile(damaged, 'utf8'), '{"shapes":"unreadable"}');
+    const [first] = await damagedCopies(file);
+    assert.equal(await fs.readFile(first, 'utf8'), '{"shapes":"unreadable"}');
     await fs.writeFile(file, '{"shapes":[]}');
     assert.equal(await keep(), true);
-    assert.equal(await fs.readFile(damaged, 'utf8'), '{"shapes":"unreadable"}', 'a later empty show never replaces the first copy');
+    assert.equal(await fs.readFile(first, 'utf8'), '{"shapes":"unreadable"}', 'a later empty show never replaces the first copy');
+    const copies = await damagedCopies(file);
+    assert.equal(copies.length, 2, 'the later one is kept too, under its own name, never skipped');
+    assert.equal(await fs.readFile(copies.find(c => c !== first), 'utf8'), '{"shapes":[]}');
     assert.equal(await fs.readFile(file, 'utf8'), '{"shapes":[]}', 'the autosave itself is left alone');
     await assert.rejects(async () => h.handlers.get('studio:map:keepDamaged')(stranger), { message: 'This window cannot control Map.' });
+  });
+});
+
+test('an autosave that is empty or cut short loads as damaged, with a copy kept, so the page can say so', async () => {
+  for (const text of ['', '{"format":"formshow","shapes":[{"id":"a"']) {
+    await inTempDir(async dir => {
+      const file = path.join(dir, 'auto.formshow');
+      await fs.writeFile(file, text);
+      const h = harness({ autosavePath: file });
+      assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { damaged: true, kept: true }, JSON.stringify(text));
+      const copies = await damagedCopies(file);
+      assert.equal(copies.length, 1);
+      assert.equal(await fs.readFile(copies[0], 'utf8'), text);
+    });
+  }
+});
+
+test('an autosave damaged a second time, with a .damaged copy already there, is kept again: both copies stay', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'auto.formshow');
+    await fs.writeFile(file, '{"one":');
+    const first = harness({ autosavePath: file });
+    assert.deepEqual(await first.handlers.get('studio:map:loadAutosave')(first.fromStudio), { damaged: true, kept: true });
+    await fs.writeFile(file, '{"two":');
+    const h = harness({ autosavePath: file });
+    assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { damaged: true, kept: true });
+    const copies = await damagedCopies(file);
+    assert.equal(copies.length, 2);
+    assert.deepEqual((await Promise.all(copies.map(c => fs.readFile(c, 'utf8')))).sort(), ['{"one":', '{"two":']);
+  });
+});
+
+test('an autosave that does not parse falls back to a .previous that does', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'auto.formshow');
+    await fs.writeFile(`${file}.previous`, '{"format":"formshow","shapes":[]}');
+    await fs.writeFile(file, '{"format":"formsh');
+    const h = harness({ autosavePath: file });
+    assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { format: 'formshow', shapes: [] });
+    assert.equal((await damagedCopies(file)).length, 1, 'the damaged file is still kept');
+    // A .previous that does not parse either: damaged, and the page is told.
+    await fs.writeFile(`${file}.previous`, '[]');
+    const again = harness({ autosavePath: file });
+    assert.deepEqual(await again.handlers.get('studio:map:loadAutosave')(again.fromStudio), { damaged: true, kept: true });
+  });
+});
+
+test('after a load that found the autosave damaged, saves never put the damaged file in .previous', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'auto.formshow');
+    await fs.writeFile(`${file}.previous`, '{"good":1}');
+    await fs.writeFile(file, '{"good":2');
+    const h = harness({ autosavePath: file });
+    assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { good: 1 });
+    await h.handlers.get('studio:map:saveAutosave')(h.fromStudio, '{"edit":1}');
+    assert.equal(await fs.readFile(`${file}.previous`, 'utf8'), '{"good":1}', 'the last good copy is not clobbered');
+    assert.equal(await fs.readFile(file, 'utf8'), '{"edit":1}');
+    await h.handlers.get('studio:map:saveAutosave')(h.fromStudio, '{"edit":2}');
+    assert.equal(await fs.readFile(`${file}.previous`, 'utf8'), '{"edit":1}', 'once a good save is on disk, it becomes .previous as before');
+    // Both unreadable: the empty show's first save keeps .previous as it was too.
+    await fs.writeFile(`${file}.previous`, 'nope');
+    await fs.writeFile(file, 'nope either');
+    const again = harness({ autosavePath: file });
+    assert.deepEqual(await again.handlers.get('studio:map:loadAutosave')(again.fromStudio), { damaged: true, kept: true });
+    await again.handlers.get('studio:map:saveAutosave')(again.fromStudio, '{"empty":true}');
+    assert.equal(await fs.readFile(`${file}.previous`, 'utf8'), 'nope');
+  });
+});
+
+test('a show file larger than any save is refused without being read: the autosave is moved aside, an opened file is left alone', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'auto.formshow'), opened = path.join(dir, 'big.formshow');
+    for (const name of [file, opened]) { await fs.writeFile(name, '{}'); await fs.truncate(name, 1024 * 1024 * 1024 + 1); }
+    const realRead = fs.readFile, read = [];
+    fs.readFile = async (name, ...rest) => { read.push(String(name)); return realRead(name, ...rest); };
+    try {
+      const h = harness({ autosavePath: file, dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [opened] }), showSaveDialog: async () => ({ canceled: true }) } });
+      assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { damaged: true, kept: true });
+      assert.deepEqual(await h.handlers.get('studio:map:openShow')(h.fromStudio), { damaged: true });
+    } finally { fs.readFile = realRead; }
+    assert.deepEqual(read.filter(name => name === file || name === opened), [], 'neither large file was read into memory');
+    const [kept] = await damagedCopies(file);
+    assert.equal((await fs.stat(kept)).size, 1024 * 1024 * 1024 + 1);
+    assert.equal(await fs.access(file).then(() => true, () => false), false, 'moved, not copied');
+    assert.equal((await fs.stat(opened)).size, 1024 * 1024 * 1024 + 1);
+    assert.deepEqual(await damagedCopies(opened), []);
   });
 });
 
@@ -375,4 +520,49 @@ test('a packaged app never gives the wall window the check hooks, even with the 
     await checks.handlers.get('studio:map:openOutput')(checks.fromStudio, 7);
     assert.deepEqual(checks.windows[0].options.webPreferences.additionalArguments, ['--form-field-checks']);
   } finally { if (before === undefined) delete process.env.STUDIO_LIVE_TEST_WINDOW; else process.env.STUDIO_LIVE_TEST_WINDOW = before; }
+});
+
+test('a projector unplugged and plugged back in gets its output back; a deliberate close or another display does not', async () => {
+  const h = harness();
+  const projector = h.displays[1], open = () => h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  await open();
+  assert.equal(h.control.isOpen(), true);
+  h.screen.emit('display-removed', {}, projector);
+  assert.equal(h.control.isOpen(), false);
+  h.screen.emit('display-added', {}, { id: 3, bounds: { x: 0, y: 1000, width: 1280, height: 720 } });
+  assert.equal(h.windows.length, 1, 'another display is not the projector');
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2, 'reopened');
+  assert.equal(h.windows[1].displayId, 7);
+  assert.equal(h.control.isOpen(), true);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2, 'only once');
+  // Should macOS give it a new id, the same bounds still find it.
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, { ...projector, id: 70 });
+  assert.equal(h.windows.length, 3);
+  assert.equal(h.windows[2].displayId, 70);
+  // Closed by the operator while unplugged: it stays closed.
+  h.screen.emit('display-removed', {}, { ...projector, id: 70 });
+  await h.handlers.get('studio:map:closeOutput')(h.fromStudio);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 3);
+  // Closed on the wall itself (Cmd+Escape), with the display still there: nothing to reopen.
+  await open();
+  h.windows.at(-1).close();
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 4);
+  assert.equal(h.control.isOpen(), false);
+});
+
+test('a studio page that reloaded with the wall open learns it is open when it asks for the autosave', async () => {
+  await inTempDir(async dir => {
+    const h = harness({ autosavePath: path.join(dir, 'auto.formshow') });
+    const told = () => h.sent.filter(([channel, open]) => channel === 'studio:map:output' && open === true).length;
+    await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
+    assert.equal(told(), 0, 'no wall: nothing said');
+    await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+    await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
+    assert.equal(told(), 1);
+  });
 });

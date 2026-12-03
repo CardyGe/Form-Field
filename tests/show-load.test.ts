@@ -24,6 +24,6 @@ test('a saved show that throws while it is read is kept as .damaged first, then 
   assert.equal(loadedWhenAsked, false, 'the copy is asked for before the session is loaded');
   assert.equal(showLoaded(), true);
   assert.equal(currentShow().shapes.length, 0);
-  assert.equal(mapSessionForTest.loadNotice(), 'The saved show could not be read, so Map starts with an empty show. The old file is kept as map-autosave.formshow.damaged.');
+  assert.equal(mapSessionForTest.loadNotice(), 'The saved show could not be read, so Map starts with an empty show. The old file is kept, its name starting map-autosave.formshow.damaged.');
   assert.equal(editShow({ type: 'addLook', sourceId: 's1', project: presetComposition(PRESETS[0].id, 1)! }), null);
 });

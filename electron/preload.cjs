@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
   saveProject: (project, saveAs) => invoke('saveProject', project, saveAs === true),
   forgetProjectPath: () => invoke('forgetProjectPath'),
   openProject: () => invoke('openProject'),
+  adoptProjectPath: id => invoke('adoptProjectPath', id),
   chooseExportDirectory: () => invoke('chooseExportDirectory'),
   saveStill: (bytes, suggestedName) => invoke('saveStill', bytes, suggestedName),
   beginExport: request => invoke('beginExport', request),
