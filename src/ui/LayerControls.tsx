@@ -276,7 +276,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
         ))}</div>}
         {selected.kind === 'rings' && <div>{definitions.filter(d => d.key in RING_CHOICES).map(d => (
-          <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={RING_CHOICES[d.key]} resetTo={d.default}
+          <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={RING_CHOICES[d.key]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} /></div>
         ))}</div>}
         {selected.kind === 'kaleidoscope' && <KaleidoscopePanel key={selected.id} layer={selected} isBottom={isBottomLayer}
