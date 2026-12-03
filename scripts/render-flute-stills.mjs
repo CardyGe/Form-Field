@@ -1,4 +1,5 @@
-// Fluted Glass stills: every look at four phases, the first look at four screen shapes, and four byte checks.
+// Fluted Glass stills: every look at four phases at 16:9, 9:16 and 32:9, the first look at four screen shapes, ghosting probes at Open, and four byte checks.
+// The loop is the app's default project length (10 s, createProject); phase is radians round it, so k*pi/2 is loop phase k/4.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -21,7 +22,8 @@ try{
   return m.INSTRUMENTS.find(i=>i.kind==='fluted').looks.map(l=>l.id);
  });
  const save=async(name,id,phase,w,h,params={})=>fs.writeFile(path.join(out,name),Buffer.from(await page.evaluate(({id,phase,w,h,params})=>window.qa.png(window.qa.project(id,params),phase,w,h),{id,phase,w,h,params})));
- for(const id of looks)for(const k of [0,1,2,3])await save(`${id}-t${k}.png`,id,k*Math.PI/2,960,540);
+ for(const id of looks)for(const k of [0,1,2,3]){await save(`${id}-t${k}.png`,id,k*Math.PI/2,960,540);await save(`${id}-9x16-t${k}.png`,id,k*Math.PI/2,540,960);await save(`${id}-32x9-t${k}.png`,id,k*Math.PI/2,1440,405);}
+ for(const [id,params] of [['neon-ribs',{}],['marble-glass',{marbleFlow:1}]])if(looks.includes(id))for(const k of [1,3])await save(`ghost-${id}-open-t${k}.png`,id,k*Math.PI/2,960,540,{...params,glassSafety:2});
  for(const k of [0,1,2,3])await save(`${looks[0]}-gentle-t${k}.png`,looks[0],k*Math.PI/2,960,540,{glassSafety:0});
  for(const [w,h] of [[540,960],[720,720],[960,540],[1280,360]])await save(`shape-${w}x${h}.png`,looks[0],Math.PI,w,h);
  const same=async(a,b)=>page.evaluate(async([a,b])=>{const {png,project}=window.qa,x=await png(project(a[0],a[1]),a[2],160,90),y=await png(project(b[0],b[1]),b[2],160,90);return x.length===y.length&&x.every((v,i)=>v===y[i]);},[a,b]);
