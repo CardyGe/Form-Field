@@ -618,6 +618,7 @@ export class MapCompositor {
     if (!wanted) { if (this.live) { this.live.dispose(); this.live = null; this.dirty = true; } return; }
     if (!this.live) { this.live = new LiveSlot(this.gpu, this.liveSettings!); this.live.setFrozen(this.frozen); }
     else this.live.setSettings(this.liveSettings!);
+    this.live.setGuard(this.guardPolicy.on);
   }
   private frozenSignals: Signals = {};
   /** Where the stage's corners go on the projector (stage fractions), or null for none. The wall uses this; the operator screen never does. */

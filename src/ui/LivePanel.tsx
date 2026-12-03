@@ -49,8 +49,8 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
   // Sound and MIDI: links live in the settings, so they are saved with them and reach the artwork window.
   const links = liveLinks(s, live.update, live.engine, live.startEngine, onError);
   const { reactFor } = links;
-  // Meridian's own flash limiter is always on in Camera; the status line says off while it cannot run.
-  useFlashGuardStatus(s.look === 'meridian' ? !live.meridian?.limiterError : null);
+  // Meridian's flash limiter follows the Output guard; the status line says off while the guard is off or the limiter cannot run.
+  useFlashGuardStatus(s.look === 'meridian' ? live.flashGuard && !live.meridian?.limiterError : null);
   // Camera's everyday status in the status line: the source, and whether the output shows it.
   const note = `${status || 'Ready'} · ${LOOK_LABELS[s.look]}`;
   useEffect(() => { statusStore.setNote(note); return () => statusStore.setNote(null); }, [note]);

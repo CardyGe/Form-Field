@@ -30,7 +30,7 @@ export type PresenceMode = 'people' | 'movement';
 /** Values the Live look always draws with: the structure placed plainly in the frame, so people land where they are. */
 const FIXED: Readonly<Record<string, number>> = {
   scoreStyle: SCORE_STYLE_EVOLVE, structureZoom: 1, structureCentreX: 0, structureCentreY: 0, structureRotation: 0, structureEllipse: 0, structureTilt: 0,
-  outputSafeMargin: 0, outputTransparent: 0, safetyFlashGuard: 1,
+  outputSafeMargin: 0, outputTransparent: 0,
 };
 const PASSED = ['macroDensity', 'macroTension', 'macroOrder', 'macroSpeed', 'macroWeight', 'macroHeat', 'macroScale', 'colourPalette', 'moveNext', 'moveHold', 'moveCollapse'] as const;
 
@@ -96,8 +96,9 @@ export class MeridianLiveCore {
   /**
    * The layer's values for this frame: the Studio look it started from, the Live values over it, the structure placed plainly,
    * what the crowd lifts, and the moves people and the operator have asked for. `out` is reused from frame to frame.
+   * `guard`: Flash Guard, as the renderer's switch says; off unless it is turned on.
    */
-  params(values: Readonly<Record<string, number>> & { seed?: number; preset?: string | null }, out: Record<string, number>): void {
+  params(values: Readonly<Record<string, number>> & { seed?: number; preset?: string | null }, out: Record<string, number>, guard = false): void {
     if (values.preset !== this.presetId) {
       this.presetId = values.preset;
       this.preset = MERIDIAN_LOOKS.find(l => l.id === values.preset)?.params ?? {};
@@ -105,6 +106,7 @@ export class MeridianLiveCore {
       for (const key in this.preset) out[key] = this.preset[key];
     }
     for (const key in FIXED) out[key] = FIXED[key];
+    out.safetyFlashGuard = guard ? 1 : 0;
     for (let i = 0; i < PASSED.length; i++) { const key = PASSED[i]; out[key] = finite(values[key], MERIDIAN_DEFAULTS[key]); }
     for (const key in LIVE_DEFAULTS) out[key] = finite(values[key], LIVE_DEFAULTS[key as keyof typeof LIVE_DEFAULTS]);
     out.seed = finite(values.seed, MERIDIAN_DEFAULTS.seed);
