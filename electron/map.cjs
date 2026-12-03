@@ -3,44 +3,55 @@
 /** Show file I/O for the Map. The page validates the fields; the main process only checks the file is a JSON object. */
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const crypto = require('node:crypto');
+const { atomicWrite } = require('./export-manager.cjs');
 
 async function exists(file) {
   try { await fs.access(file); return true; } catch { return false; }
 }
 
-/** The parsed show, or null when the file is missing. A file that is not a JSON object is copied to `${file}.damaged`. */
-async function loadShowFile(file) {
-  let bytes;
-  try { bytes = await fs.readFile(file); }
+// What readShowFile says of a file that is not a show: it is not one JSON object, or it is larger than any save (never read).
+const UNREADABLE = 'unreadable', TOO_LARGE = 'too large';
+
+/** The parsed show; null when there is no file; UNREADABLE or TOO_LARGE otherwise. Other read errors are thrown. */
+async function readShowFile(file) {
+  let stat;
+  try { stat = await fs.stat(file); }
   catch (error) { if (error && error.code === 'ENOENT') return null; throw error; }
-  try {
-    const parsed = JSON.parse(bytes.toString('utf8'));
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
-  } catch { /* falls through to the damaged copy */ }
-  await fs.writeFile(`${file}.damaged`, bytes);
-  return null;
+  // The save limit, so every show saved here can be opened again.
+  if (stat.size > SHOW_TEXT_LIMIT) return TOO_LARGE;
+  const bytes = await fs.readFile(file);
+  try { const parsed = JSON.parse(bytes.toString('utf8')); if (plain(parsed)) return parsed; } catch { /* not a show */ }
+  return UNREADABLE;
 }
 
 /**
- * Keeps a show file the page could not read as `${file}.damaged`, before an autosave can replace it.
- * The first copy is kept: a later call never replaces it. False when there is no file to keep.
+ * Keeps a show file that cannot be read under a new `${file}.damaged-<time>-<random>` name, so no copy ever replaces another.
+ * Copied, or moved when `move` (a file too large to read is never copied). False when there is no file to keep.
  */
-async function keepDamagedFile(file) {
+async function keepDamagedFile(file, move = false) {
   if (!(await exists(file))) return false;
-  try { await fs.copyFile(file, `${file}.damaged`, require('node:fs').constants.COPYFILE_EXCL); }
-  catch (error) { if (!error || error.code !== 'EEXIST') throw error; }
+  const kept = `${file}.damaged-${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`;
+  if (move) await fs.rename(file, kept);
+  else await fs.copyFile(file, kept, require('node:fs').constants.COPYFILE_EXCL);
   return true;
 }
 
-/** Atomic save: the previous file is kept as `${file}.previous`; a failure leaves the original in place. */
-async function saveShowFile(file, text) {
-  const temporary = `${file}.${process.pid}.tmp`;
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  try {
-    await fs.writeFile(temporary, text);
-    if (await exists(file)) await fs.copyFile(file, `${file}.previous`);
-    await fs.rename(temporary, file);
-  } catch (error) { await fs.rm(temporary, { force: true }); throw error; }
+/** The parsed show, or null when the file is missing, too large, or not a JSON object. One that does not parse is copied aside first. */
+async function loadShowFile(file) {
+  const show = await readShowFile(file);
+  if (show === UNREADABLE) await keepDamagedFile(file);
+  return show === UNREADABLE || show === TOO_LARGE ? null : show;
+}
+
+/**
+ * Durable save (fsync, a unique temporary file, then rename). The file it replaces is kept as `${file}.previous` only when it is
+ * a readable show, so a damaged file never replaces the last good copy: `rotate` says so when the caller knows, else the file is read.
+ */
+async function saveShowFile(file, text, rotate) {
+  if (rotate === undefined) { try { rotate = plain(await readShowFile(file)); } catch { rotate = false; } }
+  if (rotate && await exists(file)) await fs.copyFile(file, `${file}.previous`);
+  await atomicWrite(file, text);
 }
 
 const { createOutputWindow } = require('./output-window.cjs');
@@ -139,6 +150,8 @@ const FILTERS = [{ name: 'Form & Field Map show', extensions: ['formshow'] }];
 function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, autosavePath, preload, studio, open, closeLiveOutput, videoFiles, allowChecks = true }) {
   let output = null;
   let showPath = null;
+  // Whether the autosave on disk may become .previous: false once it could not be read, until a save replaces it; null until loaded.
+  let autosaveReadable = null;
   // Every write, and the autosave read, goes through one queue, so two saves never overlap
   // and a read never sees a half-finished write (the same pattern as the studio autosave).
   let saveQueue = Promise.resolve();
@@ -147,7 +160,7 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     saveQueue = operation.catch(() => {});
     return operation;
   };
-  const queuedSave = (file, text) => queued(() => saveShowFile(file, text));
+  const queuedSave = (file, text, rotate) => queued(() => saveShowFile(file, text, rotate));
   const alive = window => !!window && !window.isDestroyed();
   const fromStudio = event => alive(studio()) && event.sender === studio().webContents && event.senderFrame === studio().webContents.mainFrame;
   const fromOutput = event => alive(output) && event.sender === output.webContents && event.senderFrame === output.webContents.mainFrame;
@@ -167,10 +180,30 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   // Stage 6: the videos a show names may play once the show is opened through the app (Open, or its own autosave).
   // The autosave is written by the page, so it only restores videos granted before; a show Greg opens grants its own.
   const grantVideos = (show, trusted) => { if (show && videoFiles) videoFiles.allowFromShow(show, { trusted }); return show; };
-  handle('loadAutosave', async () => { await videoFiles?.ready; return grantVideos(await queued(() => loadShowFile(autosavePath)), false); });
+  // The autosave; when it cannot be read it is kept aside and the .previous one is used if that reads; with neither,
+  // { damaged: true, kept } so the page says the show could not be read. A read error is taken as damage, never as no file.
+  const loadAutosave = async () => {
+    let show;
+    try { show = await readShowFile(autosavePath); } catch { show = UNREADABLE; }
+    autosaveReadable = show !== UNREADABLE && show !== TOO_LARGE;
+    if (autosaveReadable) return show;
+    const kept = await keepDamagedFile(autosavePath, show === TOO_LARGE).catch(() => false);
+    let previous = null;
+    try { previous = await readShowFile(`${autosavePath}.previous`); } catch { /* none to fall back on */ }
+    return plain(previous) ? previous : { damaged: true, kept };
+  };
+  handle('loadAutosave', async () => {
+    await videoFiles?.ready;
+    const show = await queued(loadAutosave);
+    return show && show.damaged === true && !('shapes' in show) ? show : grantVideos(show, false);
+  });
   // The page could not read the autosave: it is kept before the empty show that replaces it is saved. Takes nothing from the page.
-  handle('keepDamaged', () => queued(() => keepDamagedFile(autosavePath)));
-  handle('saveAutosave', text => { checkText(text); return queuedSave(autosavePath, text); });
+  handle('keepDamaged', () => queued(async () => { autosaveReadable = false; return keepDamagedFile(autosavePath); }));
+  // Whether to keep the file on disk as .previous is decided in the queue, after the saves before this one.
+  handle('saveAutosave', text => {
+    checkText(text);
+    return queued(async () => { await saveShowFile(autosavePath, text, autosaveReadable ?? undefined); autosaveReadable = true; });
+  });
   // The parsed show; null when the person cancelled; { damaged: true } when the chosen file cannot be read.
   handle('openShow', async () => {
     const result = await dialog.showOpenDialog(studio(), { properties: ['openFile'], filters: FILTERS });
@@ -191,7 +224,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
       if (result.canceled || !result.filePath) return null;
       target = result.filePath;
     }
-    await queuedSave(target, text);
+    // The file opened or saved here was read or written as a show; any other is read before it may become .previous.
+    await queuedSave(target, text, target === showPath ? true : undefined);
     showPath = target;
     return target;
   });

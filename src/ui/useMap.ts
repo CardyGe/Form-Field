@@ -37,7 +37,7 @@ const TOO_LARGE_SOURCE = 'A composition is too large to send to the projector, s
 export const SAVE_FAILED = 'Could not save — keep working, then use Save as';
 const DAMAGED = 'That file could not be read. Nothing was changed.';
 const UNREADABLE_SAVED = 'The saved show could not be read, so Map starts with an empty show.';
-const UNREADABLE_KEPT = `${UNREADABLE_SAVED} The old file is kept as map-autosave.formshow.damaged.`;
+const UNREADABLE_KEPT = `${UNREADABLE_SAVED} The old file is kept, its name starting map-autosave.formshow.damaged.`;
 const UNREADABLE_LOST = `${UNREADABLE_SAVED} The old file could not be kept.`;
 const SCENES_PAUSED = 'Map scenes are paused while a Perform show is running. They work again after End show.';
 const UNDO_PLAYING = 'That undo would remove a clip the show is playing. End the show first.';
@@ -177,12 +177,16 @@ function mapSession(): Session {
   return created;
 }
 
-/** The saved working show, once per window, as the app starts. A damaged file was already moved aside by the main process, so an empty show is fine. */
+/**
+ * The saved working show, once per window, as the app starts. A file the app could not parse (with no readable .previous)
+ * arrives as { damaged: true, kept }: the app has already copied it aside, and Map starts empty and says so.
+ */
 async function loadSaved(s: Session): Promise<void> {
   const saved = await window.studio?.map?.loadAutosave().catch(() => null) ?? null;
   if (s.loaded) return;
   let show: ShowDocument, notice: string | null = null;
   try {
+    if (isDamaged(saved)) throw new Error('The saved show could not be read.');
     show = validateShow(saved).show;
     const dropped = leftOut(saved, show);
     if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
@@ -190,7 +194,7 @@ async function loadSaved(s: Session): Promise<void> {
     // Never left waiting: a show that cannot be read at all starts the app on an empty one, and says so.
     // The old file is kept first, while the session is still loading, so no autosave can replace it before the copy.
     show = createShow();
-    const kept = await window.studio?.map?.keepDamaged().then(k => k, () => null);
+    const kept = isDamaged(saved) ? ((saved as { kept?: unknown }).kept === true || null) : await window.studio?.map?.keepDamaged().then(k => k, () => null);
     notice = kept === null ? UNREADABLE_LOST : kept ? UNREADABLE_KEPT : UNREADABLE_SAVED;
     if (s.loaded) return;
   }

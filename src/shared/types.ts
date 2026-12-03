@@ -232,10 +232,10 @@ export interface LiveBridge {
 }
 
 export interface MapBridge {
-  /** The saved working show as parsed JSON, or null. Pass the result through validateShow. */
+  /** The saved working show as parsed JSON (the .previous one when the last save cannot be parsed), or null; { damaged: true, kept } when neither can be read. */
   loadAutosave(): Promise<unknown>;
   saveAutosave(text: string): Promise<void>;
-  /** Copies the autosave the page could not read to map-autosave.formshow.damaged (the first copy is kept). False when there is none. */
+  /** Copies the autosave the page could not read to a new map-autosave.formshow.damaged-<time> file. False when there is none. */
   keepDamaged(): Promise<boolean>;
   /** The chosen show file as parsed JSON; null when cancelled; { damaged: true } when the file cannot be read. */
   openShow(): Promise<unknown>;

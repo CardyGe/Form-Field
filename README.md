@@ -22,7 +22,7 @@ The looks now live in one library:
 - **Rename, Duplicate, Delete and Show where used** are on a right-click in This show. Delete is refused while anything plays the look or while Create has it open. **Make unique** on a Perform clip's menu gives that clip its own copy.
 - **Looks nothing plays yet stay in the show.** A show saved by this build and opened in 0.17 loses only those unplayed looks.
 - **Gone:** Perform's Looks panel, Map's look browser and Create's library drawer with its Open library button. **Live** on a Map shape is now the library's Camera tile. A shape's own fills (Its colour, Grid pattern, Image) are buttons on Map's details card; **Video** is a button at the top of the Media chip.
-- **A show that cannot be read** is kept as `map-autosave.formshow.damaged` and Map starts empty.
+- **A show that cannot be read** is kept as `map-autosave.formshow.damaged-<date and time>` (a new copy each time, none replaced). Map then opens the save before it (`map-autosave.formshow.previous`) if that one reads. If neither reads, Map starts empty and says so. A file that does not read never becomes `.previous`, and a show file over 1 GB is refused without being read. Saves are flushed to disk before they replace the file.
 
 ## What's new: the One Shell look
 
