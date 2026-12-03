@@ -11,7 +11,7 @@ async function exists(file) {
 }
 
 // What readShowFile says of a file that is not a show: it is not one JSON object, or it is larger than any save (never read).
-const UNREADABLE = 'unreadable', TOO_LARGE = 'too large';
+const UNREADABLE = 'unreadable', TOO_LARGE = 'too large', READ_ERROR = 'read error';
 
 /** The parsed show; null when there is no file; UNREADABLE or TOO_LARGE otherwise. Other read errors are thrown. */
 async function readShowFile(file) {
@@ -27,15 +27,23 @@ async function readShowFile(file) {
 
 /**
  * Keeps a show file that cannot be read under a new `${file}.damaged-<time>-<random>` name, so no copy ever replaces another.
- * Copied, or moved when `move` (a file too large to read is never copied). False when there is no file to keep.
+ * Copied, or moved when `move` (a file too large to read is never copied). False when there is no file to keep. A file the same
+ * as the newest copy is not copied again (one left damaged would be copied at every launch), and only the newest ten copies stay.
  */
 async function keepDamagedFile(file, move = false) {
   if (!(await exists(file))) return false;
+  const dir = path.dirname(file), prefix = `${path.basename(file)}.damaged-`;
+  // The time in the name sorts the copies oldest first.
+  const copies = async () => (await fs.readdir(dir)).filter(name => name.startsWith(prefix)).sort().map(name => path.join(dir, name));
+  const newest = (await copies()).at(-1);
+  if (!move && newest && (await fs.stat(newest)).size === (await fs.stat(file)).size && (await fs.readFile(newest)).equals(await fs.readFile(file))) return true;
   const kept = `${file}.damaged-${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`;
   if (move) await fs.rename(file, kept);
   else await fs.copyFile(file, kept, require('node:fs').constants.COPYFILE_EXCL);
+  for (const old of (await copies()).slice(0, -DAMAGED_COPIES)) await fs.rm(old, { force: true });
   return true;
 }
+const DAMAGED_COPIES = 10;
 
 /** The parsed show, or null when the file is missing, too large, or not a JSON object. One that does not parse is copied aside first. */
 async function loadShowFile(file) {
@@ -152,6 +160,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   let showPath = null;
   // Whether the autosave on disk may become .previous: false once it could not be read, until a save replaces it; null until loaded.
   let autosaveReadable = null;
+  // The autosave was there but could not be read at launch: nothing may replace it this session.
+  let autosaveReadError = false;
   // Every write, and the autosave read, goes through one queue, so two saves never overlap
   // and a read never sees a half-finished write (the same pattern as the studio autosave).
   let saveQueue = Promise.resolve();
@@ -187,30 +197,36 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   const grantVideos = (show, trusted) => { if (show && videoFiles) videoFiles.allowFromShow(show, { trusted }); return show; };
   // The autosave; when it cannot be read it is kept aside and the .previous one is used if that reads; with neither,
   // { damaged: true, kept } so the page says the show could not be read. A read error is taken as damage, never as no file.
+  // A file there that could not be read just now (a permission error, a busy disk) is not damage: it is neither copied nor saved over.
   const loadAutosave = async () => {
     let show;
-    try { show = await readShowFile(autosavePath); } catch { show = UNREADABLE; }
+    try { show = await readShowFile(autosavePath); } catch { autosaveReadError = true; return READ_ERROR; }
     autosaveReadable = show !== UNREADABLE && show !== TOO_LARGE;
-    if (autosaveReadable) return show;
-    const kept = await keepDamagedFile(autosavePath, show === TOO_LARGE).catch(() => false);
+    if (autosaveReadable && show !== null) return show;
+    // Damaged, too large, or missing (lost, or moved aside as too large at the last launch): the save before it, if it reads.
+    const kept = show === null ? false : await keepDamagedFile(autosavePath, show === TOO_LARGE).catch(() => false);
     let previous = null;
     try { previous = await readShowFile(`${autosavePath}.previous`); } catch { /* none to fall back on */ }
-    return plain(previous) ? previous : { damaged: true, kept };
+    if (plain(previous)) return { damaged: true, kept, previous };
+    return show === null ? null : { damaged: true, kept };
   };
+  const refuseAfterReadError = () => { if (autosaveReadError) throw new Error('The saved show could not be read just now, so it is not saved over. Quit and open the app again.'); };
   handle('loadAutosave', async () => {
     // The studio's Map session follows the wall just before it asks for the autosave, once per page: a page that reloaded
     // (after a crash) with the wall still open learns here that it is open, so Blackout and the show reach it again.
     if (alive(output)) tellStudio('studio:map:output', true, { ...held });
     await videoFiles?.ready;
     const show = await queued(loadAutosave);
-    return show && show.damaged === true && !('shapes' in show) ? show : grantVideos(show, false);
+    if (show === READ_ERROR) return { readError: true };
+    if (show && show.damaged === true && !('shapes' in show)) return show.previous ? { ...show, previous: grantVideos(show.previous, false) } : show;
+    return grantVideos(show, false);
   });
   // The page could not read the autosave: it is kept before the empty show that replaces it is saved. Takes nothing from the page.
-  handle('keepDamaged', () => queued(async () => { autosaveReadable = false; return keepDamagedFile(autosavePath); }));
+  handle('keepDamaged', () => queued(async () => { refuseAfterReadError(); autosaveReadable = false; return keepDamagedFile(autosavePath); }));
   // Whether to keep the file on disk as .previous is decided in the queue, after the saves before this one.
   handle('saveAutosave', text => {
     checkText(text);
-    return queued(async () => { await saveShowFile(autosavePath, text, autosaveReadable ?? undefined); autosaveReadable = true; });
+    return queued(async () => { refuseAfterReadError(); await saveShowFile(autosavePath, text, autosaveReadable ?? undefined); autosaveReadable = true; });
   });
   // The parsed show; null when the person cancelled; { damaged: true } when the chosen file cannot be read.
   handle('openShow', async () => {

@@ -300,7 +300,8 @@ test('an autosave that does not parse falls back to a .previous that does', asyn
     await fs.writeFile(`${file}.previous`, '{"format":"formshow","shapes":[]}');
     await fs.writeFile(file, '{"format":"formsh');
     const h = harness({ autosavePath: file });
-    assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { format: 'formshow', shapes: [] });
+    // Said as a fallback, so the page can tell the operator which save it opened.
+    assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { damaged: true, kept: true, previous: { format: 'formshow', shapes: [] } });
     assert.equal((await damagedCopies(file)).length, 1, 'the damaged file is still kept');
     // A .previous that does not parse either: damaged, and the page is told.
     await fs.writeFile(`${file}.previous`, '[]');
@@ -315,7 +316,7 @@ test('after a load that found the autosave damaged, saves never put the damaged 
     await fs.writeFile(`${file}.previous`, '{"good":1}');
     await fs.writeFile(file, '{"good":2');
     const h = harness({ autosavePath: file });
-    assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { good: 1 });
+    assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { damaged: true, kept: true, previous: { good: 1 } });
     await h.handlers.get('studio:map:saveAutosave')(h.fromStudio, '{"edit":1}');
     assert.equal(await fs.readFile(`${file}.previous`, 'utf8'), '{"good":1}', 'the last good copy is not clobbered');
     assert.equal(await fs.readFile(file, 'utf8'), '{"edit":1}');
@@ -586,4 +587,66 @@ test('a reloaded studio page is told the Blackout and Output guard the wall has,
     await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
     assert.deepEqual(reloadTold()[2], { blackout: false, flashGuard: false });
   });
+});
+
+test('damaged copies of the autosave: an unchanged file is not copied again, and only the newest ten are kept', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'auto.formshow');
+    const load = () => { const h = harness({ autosavePath: file }); return h.handlers.get('studio:map:loadAutosave')(h.fromStudio); };
+    await fs.writeFile(file, '{"same":');
+    assert.deepEqual(await load(), { damaged: true, kept: true });
+    assert.deepEqual(await load(), { damaged: true, kept: true }, 'the copy already kept is the file\'s copy');
+    assert.equal((await damagedCopies(file)).length, 1, 'a file left damaged is not copied at every launch');
+    for (let i = 0; i < 12; i++) await fs.writeFile(`${file}.damaged-2020-01-01T00-00-00-0${String(i).padStart(2, '0')}Z-0000000${i % 10}`, `old ${i}`);
+    await fs.writeFile(file, '{"new":');
+    assert.deepEqual(await load(), { damaged: true, kept: true });
+    const copies = await damagedCopies(file);
+    assert.equal(copies.length, 10);
+    assert.equal(await fs.readFile(copies.at(-1), 'utf8'), '{"new":', 'the newest copy is kept');
+    assert.equal(await fs.readFile(copies.at(-2), 'utf8'), '{"same":');
+    assert.equal(await fs.readFile(copies[0], 'utf8'), 'old 4', 'the oldest go');
+  });
+});
+
+test('a missing autosave with a .previous opens the .previous, also after a file too large was moved aside', async () => {
+  await inTempDir(async dir => {
+    const file = path.join(dir, 'auto.formshow');
+    await fs.writeFile(`${file}.previous`, '{"good":1}');
+    const h = harness({ autosavePath: file });
+    assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { damaged: true, kept: false, previous: { good: 1 } });
+    await h.handlers.get('studio:map:saveAutosave')(h.fromStudio, '{"edit":1}');
+    assert.equal(await fs.readFile(`${file}.previous`, 'utf8'), '{"good":1}', 'the first save leaves .previous alone');
+    await fs.rm(file);
+    await fs.writeFile(file, '{}'); await fs.truncate(file, 1024 * 1024 * 1024 + 1);
+    const big = harness({ autosavePath: file });
+    assert.deepEqual(await big.handlers.get('studio:map:loadAutosave')(big.fromStudio), { damaged: true, kept: true, previous: { good: 1 } });
+    const next = harness({ autosavePath: file });
+    assert.deepEqual(await next.handlers.get('studio:map:loadAutosave')(next.fromStudio), { damaged: true, kept: false, previous: { good: 1 } }, 'the next launch still finds it');
+    // With neither, a first launch: nothing to say.
+    await fs.rm(`${file}.previous`);
+    const empty = harness({ autosavePath: file });
+    assert.equal(await empty.handlers.get('studio:map:loadAutosave')(empty.fromStudio), null);
+  });
+});
+
+test('an autosave that cannot be read for now (a permission error) is not damage: nothing is copied or replaced, and saves are refused', async () => {
+  for (const step of ['stat', 'readFile']) {
+    await inTempDir(async dir => {
+      const file = path.join(dir, 'auto.formshow');
+      await fs.writeFile(file, '{"real":1}');
+      await fs.writeFile(`${file}.previous`, '{"older":1}');
+      const real = fs[step];
+      fs[step] = async (name, ...rest) => { if (String(name) === file) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }); return real(name, ...rest); };
+      let h;
+      try {
+        h = harness({ autosavePath: file });
+        assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { readError: true }, step);
+      } finally { fs[step] = real; }
+      await assert.rejects(async () => h.handlers.get('studio:map:saveAutosave')(h.fromStudio, '{"empty":true}'), /could not be read/, step);
+      await assert.rejects(async () => h.handlers.get('studio:map:keepDamaged')(h.fromStudio), /could not be read/, step);
+      assert.equal(await fs.readFile(file, 'utf8'), '{"real":1}', step);
+      assert.equal(await fs.readFile(`${file}.previous`, 'utf8'), '{"older":1}', step);
+      assert.deepEqual(await damagedCopies(file), [], step);
+    });
+  }
 });

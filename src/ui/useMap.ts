@@ -39,6 +39,8 @@ const DAMAGED = 'That file could not be read. Nothing was changed.';
 const UNREADABLE_SAVED = 'The saved show could not be read, so Map starts with an empty show.';
 const UNREADABLE_KEPT = `${UNREADABLE_SAVED} The old file is kept, its name starting map-autosave.formshow.damaged.`;
 const UNREADABLE_LOST = `${UNREADABLE_SAVED} The old file could not be kept.`;
+const PREVIOUS_OPENED = 'The last save could not be read; Map opened the one before it.';
+const UNREADABLE_NOW = 'The saved show could not be read just now, so Map starts with an empty show and does not save over it. Quit and open the app again.';
 const SCENES_PAUSED = 'Map scenes are paused while a Perform show is running. They work again after End show.';
 const UNDO_PLAYING = 'That undo would remove a clip the show is playing. End the show first.';
 const UNDO_LAYOUT = 'That undo would change the zones or scenes the show is using. End the show first.';
@@ -62,6 +64,8 @@ const leftOut = (raw: unknown, show: ShowDocument): number => {
   return Array.isArray(shapes) ? Math.max(0, shapes.length - show.shapes.length) : 0;
 };
 const isDamaged = (value: unknown) => !!value && typeof value === 'object' && (value as { damaged?: unknown }).damaged === true && !('shapes' in value);
+/** The app could not read the autosave just now (not damage): it refuses every save over it this session. */
+const isReadError = (value: unknown) => !!value && typeof value === 'object' && (value as { readError?: unknown }).readError === true && !('shapes' in value);
 
 /**
  * One Map session per window. It outlives the Map screen, so leaving Map and coming back keeps the shapes
@@ -198,11 +202,18 @@ async function loadSaved(s: Session): Promise<void> {
   const saved = await window.studio?.map?.loadAutosave().catch(() => null) ?? null;
   if (s.loaded) return;
   let show: ShowDocument, notice: string | null = null;
+  // The app found the autosave damaged or missing and read the save before it instead.
+  const previous = isDamaged(saved) ? (saved as { previous?: unknown }).previous : undefined;
   try {
-    if (isDamaged(saved)) throw new Error('The saved show could not be read.');
-    show = validateShow(saved).show;
-    const dropped = leftOut(saved, show);
-    if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
+    if (isReadError(saved)) { show = createShow(); notice = UNREADABLE_NOW; }
+    else {
+      const from = previous ?? saved;
+      if (isDamaged(from)) throw new Error('The saved show could not be read.');
+      show = validateShow(from).show;
+      const dropped = leftOut(from, show);
+      if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
+      if (previous !== undefined) notice = notice ? `${PREVIOUS_OPENED} ${notice}` : PREVIOUS_OPENED;
+    }
   } catch {
     // Never left waiting: a show that cannot be read at all starts the app on an empty one, and says so.
     // The old file is kept first, while the session is still loading, so no autosave can replace it before the copy.
