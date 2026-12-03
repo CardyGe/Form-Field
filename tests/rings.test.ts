@@ -1,0 +1,121 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { RING_TIERS, ringCount, ringExtent, ringFrame, ringGovernor } from '../src/core/rings';
+
+const TAU = Math.PI * 2;
+const DEFAULTS: Record<string, number> = { ringSafety: 1, ringsLow: 7, ringsHigh: 115, ringBreath: 1, ringFlow: 2, scale: 1, stretch: 1, motion: 1, cycles: 1, ringHold: 1.35 };
+const ASPECT = 16 / 9;
+const lcg = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+const peak = (p: Record<string, number>, loop: number) => {
+  const g = ringGovernor(p, loop, ASPECT, 1080);
+  let m = 0;
+  for (let i = 0; i < 400; i++) m = Math.max(m, ringCount(i / 400, g, p, loop));
+  return m;
+};
+const circ = (a: number, b: number, period: number) => { const d = Math.abs(a - b) % period; return Math.min(d, period - d); };
+
+// The spec's parameter table. Task 2 swaps this for INSTRUMENT_PARAMETERS.rings.
+const SPEC: [string, number, number, number][] = [
+  ['ringSafety', 0, 2, 1], ['ringsLow', 2, 40, 0], ['ringsHigh', 20, 260, 0], ['ringBreath', 0, 1, 0], ['ringFlow', -6, 6, 1],
+  ['ringWeight', .1, .9, 0], ['ringWeightDrift', 0, 1, 0], ['ringWobble', 0, 1, 0], ['prismAmount', 0, 3, 0], ['ringSpacing', 0, 1, 1],
+  ['ringContrast', .2, 1, 0], ['ringHold', 1, 2.5, 0], ['ringWander', 0, 1, 0], ['ringCentreX', -1, 1, 0], ['ringCentreY', -1, 1, 0],
+  ['prismSpin', -4, 4, 1], ['scale', .2, 4, 0], ['stretch', .5, 2, 0], ['motion', 0, 1, 0], ['cycles', 1, 8, 1], ['phaseOffset', 0, 1, 0],
+];
+const randomParams = (rnd: () => number): Record<string, number> => Object.fromEntries(SPEC.map(([k, lo, hi, step]) => { const v = lo + rnd() * (hi - lo); return [k, step ? Math.round(v) : v]; }));
+
+test('peak rings at 16:9 with a 20 s breath match the checked sketch', () => {
+  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 1 }, 20) - 83) <= 4);
+  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 0 }, 20) - 36) <= 3);
+  assert.ok(peak({ ...DEFAULTS, ringSafety: 2 }, 20) >= 110);
+});
+
+test('the tiers are Gentle, Show, Open', () => {
+  assert.deepEqual(RING_TIERS.map(t => t.name), ['Gentle', 'Show', 'Open']);
+  assert.equal(RING_TIERS[2].edgeHz, Infinity);
+});
+
+test('edge cycling never exceeds the tier cap', () => {
+  const rnd = lcg(7);
+  for (const tier of [0, 1]) {
+    const cap = RING_TIERS[tier].edgeHz;
+    for (let i = 0; i < 200; i++) {
+      const p: Record<string, number> = { ...randomParams(rnd), ringSafety: tier, motion: 1, ringBreath: rnd() };
+      const loop = 1 + rnd() * 300, aspect = .6 + rnd() * 2.4, view = 1 + rnd() * 3;
+      const g = ringGovernor(p, loop, aspect, 400 + rnd() * 3000, view);
+      assert.ok(g.edgeHz <= cap + 1e-9, `governor ${g.edgeHz} > ${cap}`);
+      const tb = loop / p.cycles, extent = p.ringSpacing > .5 ? .72 : ringExtent(p, aspect, view);
+      let m = 0;
+      for (let k = 0; k < 600; k++) m = Math.max(m, Math.abs(ringCount((k + 1) / 600, g, p, loop) - ringCount(k / 600, g, p, loop)) / (tb / 600));
+      assert.ok(m * extent + Math.abs(g.flow) / loop <= cap * 1.02, `measured ${m * extent + Math.abs(g.flow) / loop} > ${cap}`);
+    }
+  }
+});
+
+test('the governor clamps low to high and flow to 40% of the cap', () => {
+  const g = ringGovernor({ ...DEFAULTS, ringsLow: 30, ringsHigh: 20 }, 20, ASPECT, 1080);
+  assert.ok(g.low <= g.high && Number.isFinite(g.low) && Number.isFinite(g.high) && Number.isFinite(g.slope));
+  const gentle = { ...DEFAULTS, ringSafety: 0, ringFlow: 6 };
+  assert.equal(ringGovernor(gentle, 20, ASPECT, 1080).flow, 6);
+  const tight = ringGovernor(gentle, 4, ASPECT, 1080);
+  assert.ok(Math.abs(tight.flow) <= 4);
+  assert.equal(tight.limited, true);
+  assert.ok(Math.abs(ringGovernor({ ...gentle, ringFlow: -6 }, 4, ASPECT, 1080).flow) <= 4);
+});
+
+test('the pixel floor lowers high', () => {
+  const g = ringGovernor({ ...DEFAULTS, ringsHigh: 260 }, 20, ASPECT, 360);
+  assert.equal(g.high, 120);
+  assert.equal(g.limited, true);
+});
+
+test('a zoomed layer is limited by its view scale', () => {
+  const one = ringGovernor(DEFAULTS, 20, ASPECT, 1080, 1).slope;
+  const twenty = ringGovernor(DEFAULTS, 20, ASPECT, 1080, 20).slope;
+  assert.ok(Math.abs(one / twenty - 20) < 1e-9);
+});
+
+test('the frame closes over the loop', () => {
+  for (const cycles of [1, 3]) for (const ringSpacing of [0, 1]) for (const x of [0, .13, .5, .77]) {
+    const p = { ...DEFAULTS, cycles, ringSpacing, prismSpin: 2, ringWeightDrift: .6, ringWander: .4, phaseOffset: .2 };
+    const a = ringFrame(p, x * TAU, 20, ASPECT, 1080), b = ringFrame(p, x * TAU + TAU, 20, ASPECT, 1080);
+    assert.ok(Math.abs(a.count - b.count) < 1e-9);
+    assert.ok(circ(a.flowPhase, b.flowPhase, 1) < 1e-9);
+    assert.ok(circ(a.drift, b.drift, TAU) < 1e-9);
+    assert.ok(circ(a.spin, b.spin, TAU) < 1e-9);
+    for (let i = 0; i < 2; i++) { assert.ok(Math.abs(a.lo[i] - b.lo[i]) < 1e-9); assert.ok(Math.abs(a.centre[i] - b.centre[i]) < 1e-9); }
+    assert.ok(Math.abs(a.weight - b.weight) < 1e-9);
+    assert.equal(a.contrast, b.contrast);
+    assert.equal(a.tunnel, b.tunnel);
+  }
+});
+
+test('the frame reports the weight, contrast cap and spacing', () => {
+  const f = ringFrame({ ...DEFAULTS, ringSafety: 0, ringContrast: 1, ringSpacing: 1, ringWeight: .95, ringWeightDrift: 1 }, 1, 20, ASPECT, 1080);
+  assert.equal(f.contrast, .5);
+  assert.equal(f.tunnel, 1);
+  assert.ok(f.weight <= .95 && f.weight >= .05);
+  assert.equal(ringFrame({}, 1, 20, ASPECT, 1080).contrast, 1);
+});
+
+test('missing keys fall back to the spec defaults', () => {
+  const a = ringFrame({}, 2, 20, ASPECT, 1080), b = ringFrame({ ringSafety: 1, ringsLow: 7, ringsHigh: 115, ringBreath: 1, ringFlow: 2, ringWeight: .5, ringWeightDrift: .6, ringHold: 1.35, ringContrast: 1, scale: 1, stretch: 1, motion: 1, cycles: 1, phaseOffset: 0, ringSpacing: 0, ringWander: .4, prismSpin: 0 }, 2, 20, ASPECT, 1080);
+  assert.deepEqual(a, b);
+});
+
+test('motion 0 holds one picture', () => {
+  const p = { ...DEFAULTS, motion: 0, prismSpin: 2 };
+  const first = ringFrame(p, 0, 20, ASPECT, 1080);
+  for (const ph of [.7, 2, 5.1, 40]) assert.deepEqual(ringFrame(p, ph, 20, ASPECT, 1080), first);
+  assert.equal(first.flowPhase, 0);
+});
+
+test('every output is finite across a 10,000-value fuzz', () => {
+  const rnd = lcg(11), loops = [0, .01, 4, 600];
+  for (let i = 0; i < 10000; i++) {
+    const p = randomParams(rnd), loop = loops[i % 4];
+    const g = ringGovernor(p, loop, .3 + rnd() * 4, rnd() * 4400, .1 + rnd() * 30);
+    const f = ringFrame(p, (rnd() - .2) * 200, loop, .3 + rnd() * 4, rnd() * 4400, .1 + rnd() * 30);
+    for (const v of [...Object.values(g).filter(v => typeof v === 'number'), f.count, f.flowPhase, f.drift, f.spin, ...f.lo, ...f.centre, f.weight, f.contrast, f.tunnel] as number[]) assert.ok(Number.isFinite(v), `non-finite at ${i}`);
+    assert.ok(f.count >= 1 && f.weight >= .05 && f.weight <= .95);
+  }
+});
