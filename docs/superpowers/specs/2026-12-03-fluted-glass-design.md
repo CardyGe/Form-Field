@@ -1,12 +1,13 @@
 # Fluted Glass: design
 
-Date: 2026-12-03. Status: draft for approval. Nothing is built.
+Date: 2026-12-03. Status: approved 3 Dec 2026; Stage 1 built on branch `fluted-glass`.
 
 **Deviations from the first design (Stage 1 build).**
 - Below the pixel floor the ribs fade to the average tint over a flute, not to the field; stagger and sway fade with them.
 - The cyclic ramp offset is .15, not .45.
 - LOBE is .5, not .55, and the flow governor now scales it by Spread above the default (1.4), because the colour ramp makes luminance cycle faster.
 - The governor also counts and scales Domain warp (the hook overrides `uWarp` and zeroes `uOrganic`).
+
 Evidence tags: [M] measured on the reference clip or read in the code, [P] seen in the throwaway prototype, [S] source or published research, [I] my judgement (to be checked on a real surface).
 
 ## 1. Intent
