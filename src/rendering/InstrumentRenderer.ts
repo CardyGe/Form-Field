@@ -8,9 +8,18 @@ import { phraseTime } from './flow-field';
 import { InkSimulation } from './InkSimulation';
 import { ReliefRenderer } from './ReliefRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
+import { RING_TIERS, ringFrame } from '../core/rings';
 
 type Draw=(material:THREE.ShaderMaterial,target:THREE.WebGLRenderTarget)=>void;
 const SIZE=384,ITERATIONS=1100;
+/** Per-kind values computed on the CPU each frame (in doubles), set after the parameter uniforms. A 2-number array becomes a vec2. */
+const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width:number,height:number,clip:number)=>Record<string,number|number[]>>>={
+ rings:(layer,phase,width,height,clip)=>{
+  const f=ringFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
+  return {uRingCount:f.count,uRingFlowPhase:f.flowPhase,uRingDrift:f.drift,uRingSpin:f.spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,
+   uRingFloor:RING_TIERS[Math.min(2,Math.max(0,Math.round(layer.params.ringSafety??1)))].pixelFloor};
+ },
+};
 const rdCommon=/* glsl */`
 precision highp float;varying vec2 vUv;
 uniform sampler2D uState;uniform float uSeed,uFeed,uKill,uSeedCoverage;
@@ -93,6 +102,9 @@ export class InstrumentRenderer {
   (u.uResolution.value as THREE.Vector2).set(width,height);
   for(const d of INSTRUMENT_PARAMETERS[layer.kind])u['u'+d.key[0].toUpperCase()+d.key.slice(1)].value=layer.params[d.key];
   (u.uPalette.value as THREE.Color[]).forEach((c,i)=>c.set(layer.palette[i]));
+  for(const [k,v] of Object.entries(CPU_UNIFORMS[layer.kind]?.(layer,phase,width,height,clip)??{})){
+   if(Array.isArray(v))((u[k]??={value:new THREE.Vector2()}).value as THREE.Vector2).set(v[0],v[1]);else (u[k]??={value:0}).value=v;
+  }
   if(layer.kind==='livingink'&&layer.params.inkMode===2){
    const simulation=(id:string)=>{let sim=this.simulations.get(id);const size=InkSimulation.resolution(layer);if(sim&&sim.size!==size){sim.dispose();this.simulations.delete(id);sim=undefined;}if(!sim){sim=new InkSimulation(size);this.simulations.set(id,sim);}return sim;};
    const sim=simulation(layer.id),time=seconds*layer.params.motion,length=clip*layer.params.motion,ret=layer.params.loopReturn??0;

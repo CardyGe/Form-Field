@@ -136,8 +136,47 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
-// Replaced by the real shader in Task 3
-rings:/* glsl */`void main(){outputField(vec3(0.),0.);}`,
+rings:/* glsl */`
+// Slow phases come from the CPU (src/core/rings.ts), reduced to one turn and frozen at Motion 0, so this body never reads uPhase.
+// uRingWeight and uRingContrast are parameter uniforms that the CPU hook overwrites with the drifting weight and the tier-capped contrast.
+uniform float uRingCount,uRingFlowPhase,uRingDrift,uRingSpin,uRingTunnel,uRingFloor;
+uniform vec2 uRingLo,uRingCentre;
+float ringNoise(vec2 p){return .55*smoothNoise(p)+.3*smoothNoise(p*2.1+7.)+.15*smoothNoise(p*4.3+3.);}
+vec3 ringTint(vec3 b){
+ vec3 c=uRingColour<.5?b*uRingPaper:uRingColour<1.5?min(b.r*uPalette[0]+b.g*uPalette[1]+b.b*uPalette[2],vec3(1.))*(uRingPaper/.9):mix(uPalette[3],uPalette[4],(b.r+b.g+b.b)/3.)*uRingPaper;
+ vec3 mid=vec3(uRingPaper*.5);return max(mid+(c-mid)*uRingContrast,0.);
+}
+void main(){
+ vec2 uv=sourceUV(vUv),p=domain()-uRingCentre;
+ if(uRingTear>0.){
+  // The clip's streak glitch, re-dealt 24 times a breath: thin rows slip sideways, a band near the top tears further, a few columns smear.
+  float k=floor(uRingDrift*24./TAU),band=step(.86,uv.y)*step(uv.y,.93),row=floor(uv.y*90.),col=floor(uv.x*160.);
+  if(hash21(vec2(row,k))<uRingTear*.3+band)p.x+=(hash21(vec2(k,row+7.))-.5)*uRingTear*(.08+.3*band);
+  if(hash21(vec2(col,k+50.))<uRingTear*.08)p.y=hash21(vec2(col,k+3.))-.5;
+ }
+ float angle=uPrismAngle+uRingSpin,w=uRingWeight,thr=cos(PI*w);vec2 dir=vec2(cos(angle),sin(angle)),lo=uRingLo;
+ // The wobble noise travels on a circle (the breath angle), so it repeats every loop; Wobble speed is its radius.
+ float wob=uRingWobble*1.6*(ringNoise(p*uRingWobbleScale+lo*.7*uRingWobbleSpeed)-.5);
+ vec3 b;
+ for(int i=0;i<3;i++){
+  float c=float(i-1);
+  vec2 d=uPrismAmount*.0042*c*dir+uPrismPatches*.0056*(vec2(ringNoise(p*1.6+float(i)*5.+lo*.5),ringNoise(p*1.6+float(i)*9.-lo*.5))-.5);
+  vec2 q=p-d;float r=length(q);
+  // Polygon distance: radius projected on the nearest edge normal (demo3's inverse of this drew petals).
+  if(uRingFacets>2.5){float s=TAU/uRingFacets;r*=cos(mod(atan(q.y,q.x),s)-s*.5);}
+  // Each channel's rings are a little wider than the last (0.4% at Prism 1, Spread 1), so fringes grow toward the edge.
+  float n=uRingCount*(1.+.004*uPrismSpread*uPrismAmount*c);
+  float phi=(uRingTunnel>.5?.18*log(max(r,1e-4)):r)*n-uRingFlowPhase+wob;
+  float k=TAU*fwidth(phi)*.8*(1.+uRingEdge*4.)+.015+uRingEdge*.15;
+  // Below the tier's pixel floor the rings fade to their light/dark mean, never to black; gone by half the floor.
+  float period=1./max(length(vec2(dFdx(phi),dFdy(phi))),1e-6),fade=1.-smoothstep(.5*uRingFloor,uRingFloor,period);
+  if(uRingTunnel>.5)fade=max(fade,1.-smoothstep(.01,.02,r));
+  b[i]=mix(smoothstep(-k,k,cos(TAU*phi)-thr),w,fade);
+ }
+ // Coverage is ink: Field background 1 gives the exact picture, 0 leaves only ink (premultiplied, so bare paper is clear).
+ float alpha=mix(1.-(b.r+b.g+b.b)/3.,1.,uBackgroundOpacity);
+ gl_FragColor=vec4(ringTint(b)*alpha,alpha)*surfaceCoverage(uv);
+}`,
 glitchtunnel:/* glsl */`
 ${cutTexturesGLSL}
 // Feedback Glitch: the fresh picture stamped into a box each frame. The

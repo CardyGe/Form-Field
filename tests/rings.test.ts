@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { createLayer, visibleParameterDefinitions } from '../src/core/project';
+import { instrumentFragment } from '../src/rendering/instrument-shaders';
 import { RING_TIERS, ringCount, ringExtent, ringFrame, ringGovernor } from '../src/core/rings';
 
 const TAU = Math.PI * 2;
@@ -164,4 +165,10 @@ test('the rings kind has the spec parameters and hides what does not apply', () 
   assert.equal(layer.params.motion, 1);
   assert.ok(!INSTRUMENT_PARAMETERS.rings.some(d => d.key === 'ringPlayback'));
   assert.match(INSTRUMENT_PARAMETERS.rings.find(d => d.key === 'ringSafety')!.description!, /certified/);
+});
+
+test('instrumentFragment("rings") declares every uRing uniform the hook sets', () => {
+  const source = instrumentFragment('rings');
+  for (const name of ['uRingCount', 'uRingFlowPhase', 'uRingDrift', 'uRingSpin', 'uRingLo', 'uRingCentre', 'uRingWeight', 'uRingContrast', 'uRingTunnel', 'uRingFloor'])
+    assert.match(source, new RegExp(`uniform (float|vec2) [^;]*\\b${name}\\b`), name);
 });
