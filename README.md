@@ -235,6 +235,12 @@ A feedback instrument: a box of fresh pictures is stamped into the middle of the
 
 Five looks: Feedback Glitch, Neon Collapse, Glitch Staircase, Static Bloom and Melted Signal. The same corruption is available to any layer in the Feedback finish: *Hold brightness*, *Glitch events*, *Colour drift*, *Contrast push* and *Echo pixel size*.
 
+## Fluted Glass
+
+A marbled field seen through reeded glass: vertical ribs that bend the picture behind them, in three panes that differ in rib position and colour but never in time. Six looks: Marble Glass, Glacier, Indigo Ink, Neon Ribs, Moss and Gold and Pastel Calm. *Breath* widens and narrows the window and the ribs, *Flow* moves the marble, *Colour drift* slides the colours round, and *Pane split*, *Seam A* and *Seam B* set how the three panes differ and where they meet. The breath, flow and drift always close with the loop.
+
+**Safety** has three settings. *Gentle* caps the contrast between ribs and field at 0.20, field flow at 1 cycle a second, rib edge cycling at 3 Hz, rib width at 3 px or more, colour drift at 0.05 turns a second and breath at 8 seconds or slower. *Show* (the default) caps contrast at 0.40, flow at 2.5, drift at 0.12 and breath at 4 seconds. *Open* has no cap on contrast, flow, drift or breath speed. Safety changes how far things move, never the loop length. No setting is a certified photosensitivity test.
+
 ## Live
 
 Live turns a camera into projected artwork as it happens. It is a separate screen: switch between **Studio** and **Live** in the header. Nothing in Live is exported or recorded, and camera video never leaves the computer.
