@@ -7,7 +7,7 @@ Date: 2026-12-03. Status: approved 3 Dec 2026; Stage 1 built on branch `fluted-g
 - The cyclic ramp offset is .15, not .45.
 - LOBE is .5, not .55, and the flow governor now scales it by Spread above the default (1.4), because the colour ramp makes luminance cycle faster.
 - The governor also counts and scales Domain warp (the hook overrides `uWarp` and zeroes `uOrganic`).
-- Stage 2: `fluteWidth` is a 0..1 position between the finest (60 across) and widest (12 across) ribs, default .12, not a pitch in frame-height units. Base pitch is `exp(lerp(ln(pmin), ln(pmax), w))` with `pmin = paneOpen*aspect/60`, `pmax = paneOpen*aspect/12`, so the control works at every screen shape. The 12 to 60 clamp and the breath narrowing are unchanged. Sections 8.6 and the range table below still describe the Stage 1 height units. Stage 1 saved values are clamped, not converted (the kind is unreleased).
+- Stage 2: `fluteWidth` is a 0..1 position (default 0), not a pitch in frame-height units. The base pitch is `pMin * (pMax / pMin) ** w` with `pMin = paneOpen * aspect / 60 / (1 - .47 * paneBreath)` (60 ribs across the narrowest window at w = 0) and `pMax = (paneOpen + (1 - paneOpen) * paneBreath) * aspect / 12` (12 across the widest window at w = 1). Both use constants only, never the breathing window or time, so ribs do not move when the window grows and the control works at every screen shape and at the default Breath. The 12 to 60 clamp and the breath narrowing are unchanged. Stage 1 saved values are clamped, not converted (the kind is unreleased).
 
 Evidence tags: [M] measured on the reference clip or read in the code, [P] seen in the throwaway prototype, [S] source or published research, [I] my judgement (to be checked on a real surface).
 
@@ -116,13 +116,13 @@ Three panes with seams at `paneSeamA` (.5) and `paneSeamB` (.86), ragged per flu
 
 `b(x)` is a smooth triangle over the breath cycle `x`.
 - `window(x) = paneOpen + (1 - paneOpen) * paneBreath * b(x)`
-- `pitch(x) = fluteWidth * (1 - .47 * paneBreath * (1 - b(x)))` (the clip's 17 to 32 px ratio is about .53)
+- `pitch(x) = base(fluteWidth) * (1 - .47 * paneBreath * (1 - b(x)))` (the clip's 17 to 32 px ratio is about .53); `base` is the Stage 2 position mapping in the Deviations block
 - Motion 0 holds the open state (`b = 1`). `paneOpen` and `fluteWidth` stay active at breath 0, which satisfies the no-inactive-controls check.
 - **Timing (mirrors Prism Rings, which I read in `src/core/rings.ts`).** The loop length and the integer `cycles` (1 to 8) are never changed by safety. The breath runs exactly `cycles` times per loop, so the loop always closes; marble flow and palette drift also run a whole number of periods or turns per loop. When a tier cap would be exceeded, the governor scales the **amount** down (breath swing, flow distance, drift turns), never the period, and the readout says so. So the "breath period floor" and "colour drift cap" in 8.7 mean: if loop length / `cycles` is shorter than the floor, the breath swing shrinks toward zero (at the extreme the breath holds open, and the readout shows "Breath limited"). A very short loop or high `cycles` can therefore make `paneBreath` look weaker at Gentle and Show; Open lifts it.
 
 ### 8.6 Adaptivity (option 1)
 
-- Pitch is specified in frame-height units (`fluteWidth`) and converted to window-width units: `P = clamp(Ph / (aspect * window), 1/60, 1/12)`. That keeps 9:16, 1:1, 16:9 and 32:9 all showing roughly 12 to 60 ribs. [P: `adaptive-shapes.png`]
+- `fluteWidth` is a position between the finest and widest ribs (Deviations block), converted to a pitch in frame-height units and clamped per instant: `pitch = clamp(pitch, window * aspect / 60, window * aspect / 12)`. That keeps 9:16, 1:1, 16:9 and 32:9 all showing 12 to 60 ribs, and the control moves the rib count over its whole travel at each. [P: `adaptive-shapes.png`]
 - Field coordinates follow the real aspect, so the marble isn't stretched.
 - Pixel floor: ribs thinner than the tier's floor (in px of draw height times view scale) fade into the field colour instead of aliasing.
 - All caps are dimensionless (contrast, luminance cycles/s, edge cycles/s), so they don't need a screen size.
@@ -156,7 +156,7 @@ All continuous except `glassSafety`. Defaults in brackets.
 
 - **Shared:** `scale`, `rotation`, `motion`, `cycles`, `backgroundOpacity`, `saturation`, `hue`, `exposure`.
 - **Marble:** `marbleSwirl` 0..1 (.6), `marbleDetail` 0..1 (.35), `marbleSpread` .4..3 (1.4), `marbleShadow` 0..1 (.35), `marbleDrift` 0..1 (.5; palette drift), `marbleFlow` 0..1 (.5).
-- **Flutes:** `fluteWidth` .01..0.08 of height (.025), `fluteLens` 0..1 (.55), `fluteRib` .1..0.6 of pitch (.3), `fluteTint` 0..1 (.65), `fluteSoft` 0..1 (.2).
+- **Flutes:** `fluteWidth` 0..1 position from finest to widest ribs (0), `fluteLens` 0..1 (.55), `fluteRib` .1..0.6 of pitch (.3), `fluteTint` 0..1 (.65), `fluteSoft` 0..1 (.2).
 - **Panes:** `paneOpen` .35..1 (.7), `paneBreath` 0..1 (.8), `paneSplit` 0..1 (.6), `paneJag` 0..1 (.5).
 - **Safety:** `glassSafety` 0..2 step 1 (1).
 - **Advanced:** `paneSeamA` (.5), `paneSeamB` (.86), `fluteSway` (.3), `fluteStagger` (.4), `fluteHighlight` (.3).

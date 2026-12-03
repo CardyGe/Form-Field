@@ -30,7 +30,7 @@ export interface FluteFrame { window: number; pitch: number; warp: number; seamA
 // Everything that shapes the governor; read once per call from the loose parameter bag.
 const read = (p: Params) => ({
   tier: Math.round(clamp(num(p, 'glassSafety', 1), 0, 2)), motion: unit(p, 'motion', 1), cycles: Math.max(1, Math.round(num(p, 'cycles', 1))),
-  open: clamp(num(p, 'paneOpen', .7), .35, 1), breath: unit(p, 'paneBreath', .8), width: unit(p, 'fluteWidth', .12), rib: unit(p, 'fluteRib', .3),
+  open: clamp(num(p, 'paneOpen', .7), .35, 1), breath: unit(p, 'paneBreath', .8), width: unit(p, 'fluteWidth', 0), rib: unit(p, 'fluteRib', .3),
   flow: unit(p, 'marbleFlow', .5), drift: unit(p, 'marbleDrift', .5), sway: unit(p, 'fluteSway', .3),
   warp: unit(p, 'warp', 0), warpScale: clamp(num(p, 'warpScale', 1.2), .25, 6), spread: clamp(num(p, 'marbleSpread', 1.4), .4, 3),
 });
@@ -40,10 +40,11 @@ type Knobs = ReturnType<typeof read>;
 export const lobeAt = (spread: number) => LOBE / Math.max(1, spread / 1.4);
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
-/** Window and pitch (frame-height units, clamped to 12..60 ribs) at breath fraction x with swing scale g. Width is a position from 60 to 12 ribs across the open pane, so it works at any shape. */
+/** Window and pitch (frame-height units, clamped to 12..60 ribs) at breath fraction x with swing scale g. Width is a position from 60 ribs across the narrowest window to 12 across the widest, built from constants only, so ribs never move when the window grows and it works at any shape. */
 function shape(x: number, g: number, k: Knobs, aspect: number) {
   const b = 1 - k.motion * g * (1 - smooth(1 - Math.abs(2 * x - 1)));
-  const window = k.open + (1 - k.open) * k.breath * b, base = k.open * aspect / 60 * 5 ** k.width;
+  const window = k.open + (1 - k.open) * k.breath * b, wide = k.open + (1 - k.open) * k.breath;
+  const pMin = k.open * aspect / 60 / (1 - .47 * k.breath), base = pMin * (wide * aspect / 12 / pMin) ** k.width; // log-lerp pMin..pMax
   return { window, pitch: clamp(base * (1 - .47 * k.breath * (1 - b)), window * aspect / 60, window * aspect / 12) };
 }
 

@@ -40,7 +40,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('marbleShadow','Shadow',0,1,.01,.35,'Material','How much of the ground colour pools in the dark blobs.'),
   q('marbleDrift','Colour drift',0,1,.01,.5,'Motion','How far the colours slide round the ramp and back each cycle.'),
   q('marbleFlow','Flow',0,1,.01,.5,'Motion','How far the marble travels along Flow direction each cycle, and how much it evolves.'),
-  q('fluteWidth','Flute width',0,1,.005,.12,'Shape','From the finest ribs, about 60 across the window, to the widest, about 12.'),
+  q('fluteWidth','Flute width',0,1,.005,0,'Shape','From the finest ribs, 60 across the window at its narrowest, to the widest, 12 across the window at its widest.'),
   q('fluteLens','Lens',0,1,.01,.55,'Shape','How much of the field each flute magnifies.'),
   q('fluteRib','Rib',.1,.6,.01,.3,'Shape','Share of each flute taken by its bright rib.'),
   q('fluteTint','Rib tint',0,1,.01,.65,'Material','0 makes clear glass ribs that carry the field\'s colour; 1 makes ribs of the first palette colour.'),
@@ -102,12 +102,12 @@ export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'texturecuts',name:'Texture Cuts',description:'Hard cuts between stone, gravel and pixel textures',palette:ELECTRIC,looks:[{id:'rapid-cuts',name:'Rapid Cuts',params:{cuts:40,motion:.35}},{id:'stone-cuts',name:'Stone Cuts',palette:SOLAR,params:{cuts:24,textureSet:1,motion:.5,scale:1.6}},{id:'pixel-cuts',name:'Pixel Cuts',palette:HOT_SIGNAL,params:{cuts:48,textureSet:2,motion:.25,scale:2}},...GLITCH_TUNNELS]},
  {kind:'glitchtunnel',name:'Feedback Glitch',description:'A box of fresh pictures streams outward through corrupting echoes',palette:ELECTRIC,looks:[{id:'feedback-glitch',name:'Feedback Glitch',params:{}},{id:'neon-collapse',name:'Neon Collapse',palette:CANDY,params:{glitch:1.3,colourDrift:.02,crush:.3,hueShift:4,switches:20,pixelSize:6}},{id:'glitch-staircase',name:'Glitch Staircase',palette:HOT_SIGNAL,params:{tiltX:.1,tiltY:.03,vanishX:-.22,streaks:.4,lens:.08,glitch:1.4,boxSize:.32}},{id:'static-bloom',name:'Static Bloom',palette:CYAN_YELLOW,params:{lens:.2,punch:.06,pixelSize:4,edge:.6,tunnelZoom:1.05,boxRound:.5,glitch:.7}},{id:'melted-signal',name:'Melted Signal',palette:LIME_VIOLET,params:{melt:.6,streaks:.3,streakAxis:1,colourDrift:.02,glitch:.6,tunnelZoom:1.025}}]},
  {kind:'rings',name:'Prism Rings',description:'Breathing rings that split into colour',palette:RING_LOOKS[0].palette!,looks:RING_LOOKS},
- {kind:'fluted',name:'Fluted Glass',description:'Marbled colour seen through ribbed glass',palette:['#f2661a','#e0607f','#8d8aa6','#98a02c','#d4470f','#0a0c05'],looks:[{id:'marble-glass',name:'Marble Glass',params:{fluteWidth:.547,fluteRib:.42,fluteTint:1,fluteHighlight:.5,marbleSpread:1.8}},
+ {kind:'fluted',name:'Fluted Glass',description:'Marbled colour seen through ribbed glass',palette:['#f2661a','#e0607f','#8d8aa6','#98a02c','#d4470f','#0a0c05'],looks:[{id:'marble-glass',name:'Marble Glass',params:{fluteWidth:.285,fluteRib:.42,fluteTint:1,fluteHighlight:.5,marbleSpread:1.8}},
   {id:'glacier',name:'Glacier',palette:['#1f6fd1','#38b6e8','#8fe3ee','#5a5fd8','#d8f1f7','#06101c'],params:{fluteWidth:0,marbleSwirl:.8,paneSplit:1,paneOpen:.6,marbleFlow:.35}},
-  {id:'indigo-ink',name:'Indigo Ink',palette:['#2a2f8f','#5b61c8','#1b1d5a','#8c90e0','#0d0f33','#05060f'],params:{fluteWidth:.269,fluteRib:.22,fluteHighlight:.5,marbleSpread:2.2,marbleShadow:.7,paneBreath:.5}},
-  {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ffe600','#00e5ff','#7a2cff','#39ff14','#050008'],params:{fluteWidth:.229,fluteRib:.4,fluteTint:1,fluteHighlight:.6,marbleDetail:.6,marbleDrift:.9,marbleFlow:.8}},
-  {id:'moss-gold',name:'Moss and Gold',palette:['#c9a227','#7a8f2a','#3f6b2a','#e0b84a','#a8541e','#0b0d04'],params:{fluteWidth:.617,fluteRib:.4,fluteHighlight:.4,fluteLens:.8,marbleSwirl:.4,paneJag:.9,paneOpen:.5}},
-  {id:'pastel-calm',name:'Pastel Calm',palette:['#f4b6a3','#e8a7c3','#b9a6e0','#a6c3e8','#c5e0b0','#1a1620'],params:{fluteWidth:.229,fluteRib:.35,fluteTint:.5,fluteHighlight:.1,marbleSpread:.8,marbleShadow:.12,marbleFlow:.25,marbleDrift:.3,fluteSoft:.4,paneBreath:.5}}]},
+  {id:'indigo-ink',name:'Indigo Ink',palette:['#2a2f8f','#5b61c8','#1b1d5a','#8c90e0','#0d0f33','#05060f'],params:{fluteWidth:.108,fluteRib:.22,fluteHighlight:.5,marbleSpread:2.2,marbleShadow:.7,paneBreath:.5}},
+  {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ffe600','#00e5ff','#7a2cff','#39ff14','#050008'],params:{fluteWidth:0,fluteRib:.4,fluteTint:1,fluteHighlight:.6,marbleDetail:.6,marbleDrift:.9,marbleFlow:.8}},
+  {id:'moss-gold',name:'Moss and Gold',palette:['#c9a227','#7a8f2a','#3f6b2a','#e0b84a','#a8541e','#0b0d04'],params:{fluteWidth:.302,fluteRib:.4,fluteHighlight:.4,fluteLens:.8,marbleSwirl:.4,paneJag:.9,paneOpen:.5}},
+  {id:'pastel-calm',name:'Pastel Calm',palette:['#f4b6a3','#e8a7c3','#b9a6e0','#a6c3e8','#c5e0b0','#1a1620'],params:{fluteWidth:.066,fluteRib:.35,fluteTint:.5,fluteHighlight:.1,marbleSpread:.8,marbleShadow:.12,marbleFlow:.25,marbleDrift:.3,fluteSoft:.4,paneBreath:.5}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 
