@@ -158,12 +158,12 @@ float glassMarble(vec2 p){
  float wa=uGlassFlowMix,wb=1.-wa,x=.5*uGlassFlowDist/GLASS_LOBE,rho=exp(-x*x);
  return GLASS_MEAN+(a*wa+b*wb)/sqrt(max(wa*wa+wb*wb+2.*wa*wb*rho,1e-4));
 }
-vec3 glassRamp(float x){float q=fract(x)*5.,i=floor(q);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(0.,1.,q-i));}
+vec3 glassRamp(float x){float q=fract(x)*5.,i=min(floor(q),4.);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(0.,1.,q-i));}
 vec3 glassShade(vec2 uv,float ramp,vec2 sway){
  float s=glassMarble(domainAt(uv)*1.9+sway);
  vec3 c=glassRamp((s-.5)*2.2*uMarbleSpread*.62+GLASS_RAMP+uGlassDrift+ramp);
  // The ground pools below a level that Shadow raises: about the darkest eighth of the field at .35, almost none at 0, over half at 1.
- float t=mix(.15,.5,uMarbleShadow);return mix(c,uPalette[5],smoothstep(t+.1,t,s));
+ float t=mix(.15,.5,uMarbleShadow);return mix(c,uPalette[5],1.-smoothstep(t,t+.1,s));
 }
 float glassLum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 // capContrast from src/core/flutes.ts.
@@ -174,19 +174,20 @@ void main(){
  float u0=xc*uAspect/uGlassPitch,gi=floor(u0),jag=.04*uPaneJag;
  float pane=step(uGlassSeam.x+(hash21(vec2(gi,3.7))-.5)*jag,y)+step(uGlassSeam.y+(hash21(vec2(gi,9.1))-.5)*jag,y);
  float ph=pane*.37*uPaneSplit,ramp=pane*.11*uPaneSplit,yOff=pane*.31*uPaneSplit;
+ // Below the pixel floor the per-flute terms fade out (see the rib band below), stagger and sway included, so thin ribs melt into an even tint.
+ float rib=uFluteRib,seen=smoothstep(.5*uGlassFloor,uGlassFloor,rib/max(length(vec2(dFdx(u0),dFdy(u0))),1e-6));
  float u=u0+ph,i=floor(u),f=fract(u),hj=hash21(vec2(i,pane+1.3));
  float pitchX=uGlassPitch/uAspect,mag=.764*uFluteLens;
  vec2 d=vec2(cos(uFlowDirection),sin(uFlowDirection));
  // Sway slides the glimpse inside each flute along the flow (field units); the rib edges stay put.
- vec2 sway=d*uGlassSwayAmp*sin(uGlassAngle+hj*TAU);
- float xs=(i+.5-ph)*pitchX+(f-.5)*pitchX*mag+(hj-.5)*.03*uFluteStagger;
- float ys=y+(hash21(vec2(i,pane+5.))-.5)*.0375*uFluteStagger+yOff;
+ vec2 sway=d*uGlassSwayAmp*sin(uGlassAngle+hj*TAU)*seen;
+ float xs=(i+.5-ph)*pitchX+(f-.5)*pitchX*mag+(hj-.5)*.03*uFluteStagger*seen;
+ float ys=y+(hash21(vec2(i,pane+5.))-.5)*.0375*uFluteStagger*seen+yOff;
  vec3 body=glassShade(vec2(xs+.5,1.-ys),ramp,sway);
  // The rib catches the field a third of a frame away (the prototype's offset), so ribs carry colour of their own.
  vec3 far=glassShade(vec2(xs+.5+.35,1.-ys),ramp+.18,sway);
  // Rib band with soft and analytic edges. Below the tier's pixel floor every per-flute term fades to its mean over a flute (the box-filtered value, as Rings does), so the ribs melt into an even tint, never shimmer and never go black.
- float soft=.04*(.5+2.5*uGlassSoft),e=max(soft,fwidth(u0)),rib=uFluteRib;
- float seen=smoothstep(.5*uGlassFloor,uGlassFloor,rib/max(length(vec2(dFdx(u0),dFdy(u0))),1e-6));
+ float soft=.04*(.5+2.5*uGlassSoft),e=max(soft,fwidth(u0));
  body*=mix(.98,.92+.08*smoothstep(0.,.5,f),seen);
  float band=mix(max(rib-soft,0.),smoothstep(0.,e,f)*(1.-smoothstep(rib-e,rib,f)),seen);
  // shortcut: .07/rib is the highlight ramp's mean for rib >= .12, approximate below; exact only matters if thin ribs show a tint step.
