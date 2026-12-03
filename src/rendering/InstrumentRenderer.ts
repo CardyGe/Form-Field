@@ -8,15 +8,24 @@ import { phraseTime } from './flow-field';
 import { InkSimulation } from './InkSimulation';
 import { ReliefRenderer } from './ReliefRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
-import { ringFrame } from '../core/rings';
+import { ringFrame, ringSlew } from '../core/rings';
+import type { OrbitalClock } from '../core/orbital';
 
 type Draw=(material:THREE.ShaderMaterial,target:THREE.WebGLRenderTarget)=>void;
-const SIZE=384,ITERATIONS=1100;
+const SIZE=384,ITERATIONS=1100,TAU=Math.PI*2;
 /** Per-kind values computed on the CPU each frame (in doubles), set after the parameter uniforms. A 2-number array becomes a vec2. */
-const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width:number,height:number,clip:number)=>Record<string,number|number[]>>>={
- rings:(layer,phase,width,height,clip)=>{
-  const f=ringFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
-  return {uRingCount:f.count,uRingFlowPhase:f.flowPhase,uRingDrift:f.drift,uRingSpin:f.spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,uRingFloor:f.floor,uRingTearSteps:f.tearSteps,
+/** clock: the live non-looping clock (none in export); live: the picture is playing; state: the live limiter's last count per layer. */
+export type CpuContext={clock?:OrbitalClock;live?:boolean;state:Map<string,{n:number;t:number}>};
+export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width:number,height:number,clip:number,ctx:CpuContext)=>Record<string,number|number[]>>>={
+ rings:(layer,phase,width,height,clip,{clock,live,state})=>{
+  // The clock's real loop feeds the cap; Endless runs unwrapped on the clock's motion (export: the clamped phase it is given).
+  const endless=layer.params.ringPlayback===1;
+  const f=ringFrame(layer.params,clock&&endless?TAU*clock.motion/clip:phase,clock?.loop??clip,width/height,height,1/layer.transform.scale,endless);
+  // Live only: a link cannot move the count faster than the frame's slope. The same instant drawn again holds; anything broken resets.
+  let count=f.count;const prev=state.get(layer.id),t=clock?.transition??NaN,dt=prev?t-prev.t:NaN;
+  if(!clock||!live||!Number.isFinite(t)||!Number.isFinite(f.count))state.delete(layer.id);
+  else{count=dt===0?prev!.n:ringSlew(prev?.n,f.count,dt,f);state.set(layer.id,{n:count,t});}
+  return {uRingCount:count,uRingFlowPhase:f.flowPhase,uRingDrift:f.drift,uRingSpin:f.spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,uRingFloor:f.floor,uRingTearSteps:f.tearSteps,
    // domain()'s warp orbit is the only other uPhase/uMotion reader: give it the governed phase and amount, and no Organic or Phrase (hidden here, but a saved file can carry them).
    uPhase:f.drift,uMotion:f.motion,uOrganic:0};
  },
@@ -52,6 +61,7 @@ export class InstrumentRenderer {
  private readonly surfaces=new Map<string,PreparedSurface>();
  private readonly materials=new Map<InstrumentKind,THREE.ShaderMaterial>();
  private readonly patterns=new Map<string,THREE.WebGLRenderTarget>();
+ private readonly ringState:CpuContext['state']=new Map();
  private readonly init=shader(initFragment,{uSeed:{value:0},uSeedCoverage:{value:.62}});
  private readonly step=shader(stepFragment,{uSeed:{value:0},uState:{value:null},uFeed:{value:.055},uKill:{value:.062}});
  private readonly fallback=new THREE.DataTexture(new Uint8Array([255,0,0,255]),1,1);
@@ -77,6 +87,7 @@ export class InstrumentRenderer {
   }catch(error){a.dispose();throw error;}finally{b.dispose();this.step.uniforms.uState.value=null;}
  }
  prepare(project:Project,draw:Draw,maskImage?:(layer:Layer)=>CanvasImageSource|undefined):void{
+  for(const id of this.ringState.keys())if(!project.layers.some(l=>l.id===id))this.ringState.delete(id);
   const active=new Set(project.layers.filter(l=>l.visible&&l.surface).map(l=>l.id));
   for(const [id,s] of this.surfaces)if(!active.has(id)){s.texture.dispose();this.surfaces.delete(id);}
   for(const layer of project.layers)if(layer.visible&&layer.surface){const old=this.surfaces.get(layer.id);if(old?.key===surfaceKey(layer))continue;const next=prepareSurface(layer,maskImage?.(layer));old?.texture.dispose();this.surfaces.delete(layer.id);if(next)this.surfaces.set(layer.id,next);}
@@ -85,7 +96,7 @@ export class InstrumentRenderer {
   const ids=new Set(project.layers.filter(l=>l.visible&&l.kind==='livingink'&&l.params.inkMode===2).map(l=>l.id));
   for(const [id,sim] of this.simulations)if(!ids.has(id.split('#')[0])){sim.dispose();this.simulations.delete(id);}
  }
- draw(layer:Layer,phase:number,width:number,height:number,target:THREE.WebGLRenderTarget,draw:Draw,renderer:THREE.WebGLRenderer,seconds=0,clip=0):void{
+ draw(layer:Layer,phase:number,width:number,height:number,target:THREE.WebGLRenderTarget,draw:Draw,renderer:THREE.WebGLRenderer,seconds=0,clip=0,clock?:OrbitalClock,live=false):void{
   if(!isInstrument(layer.kind))throw new Error('Unsupported projection instrument');
   let m=this.materials.get(layer.kind);
   if(!m){
@@ -103,7 +114,7 @@ export class InstrumentRenderer {
   (u.uResolution.value as THREE.Vector2).set(width,height);
   for(const d of INSTRUMENT_PARAMETERS[layer.kind])u['u'+d.key[0].toUpperCase()+d.key.slice(1)].value=layer.params[d.key];
   (u.uPalette.value as THREE.Color[]).forEach((c,i)=>c.set(layer.palette[i]));
-  for(const [k,v] of Object.entries(CPU_UNIFORMS[layer.kind]?.(layer,phase,width,height,clip)??{})){
+  for(const [k,v] of Object.entries(CPU_UNIFORMS[layer.kind]?.(layer,phase,width,height,clip,{clock,live,state:this.ringState})??{})){
    if(Array.isArray(v))((u[k]??={value:new THREE.Vector2()}).value as THREE.Vector2).set(v[0],v[1]);else (u[k]??={value:0}).value=v;
   }
   if(layer.kind==='livingink'&&layer.params.inkMode===2){
@@ -127,6 +138,6 @@ export class InstrumentRenderer {
  }
  getStats(){return {materials:this.materials.size,patterns:this.patterns.size};}
  /** After a lost GPU context: grown patterns and simulation state are gone and must be made again. */
- resetGpuHistory(){for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
+ resetGpuHistory(){this.ringState.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
  dispose(){this.relief?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
 }

@@ -142,7 +142,7 @@ export function ringFrame(p: Params, phase: number, loopSeconds: number, aspect:
 
 /** Live rate guard: moves the shown count toward `target` no faster than `slope` rings per second; a reset (no previous, a jump in time, Open) passes the target through. */
 export function ringSlew(prev: number | undefined, target: number, dt: number, g: { slope: number }): number {
-  if (prev === undefined || !(dt > 0 && dt <= .25) || !Number.isFinite(g.slope)) return target;
+  if (prev === undefined || !Number.isFinite(prev) || !Number.isFinite(target) || !(dt > 0 && dt <= .25) || !(g.slope > 0 && g.slope < Infinity)) return target;
   const step = g.slope * dt;
   // the natural curve climbs at exactly `slope` on its linear part; 1e-9 keeps rounding from biting it
   return Math.abs(target - prev) <= step + 1e-9 ? target : prev + Math.sign(target - prev) * step;

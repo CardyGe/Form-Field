@@ -4,6 +4,7 @@
  */
 import { ORBIT_PARAMETERS } from '../core/orbital';
 import { playbackPhase } from '../core/playback';
+import { ringLoopSeconds } from '../core/rings';
 import { frameCount } from '../core/timeline';
 import type { Project } from '../shared/types';
 import { visibleParameterDefinitions } from '../core/project';
@@ -28,7 +29,18 @@ export function sourceSize(points: Point[], scale: number): { width: number; hei
 }
 
 /** How long one loop of a composition lasts, in seconds, as Studio plays it. */
-const loopSeconds = (project: Project) => frameCount(project) * project.fps.den / project.fps.num;
+export const loopSeconds = (project: Project) => frameCount(project) * project.fps.den / project.fps.num;
+
+/**
+ * Real seconds per loop of a Map/Perform source, for Rings' Safety cap. Loop layers follow the tempo sync (beats / pace at
+ * the clock's bpm) when there is one; Endless always runs on speed; a source with both takes the faster, so neither breaks the cap.
+ */
+export function realLoopSeconds(base: number, speed: number, sync?: { beats: number; pace: number; bpm?: number }, playback = { loop: true, endless: false }): number {
+  const free = ringLoopSeconds(base, speed);
+  if (!sync || !playback.loop || !(sync.pace > 0) || !(sync.bpm! > 0 && Number.isFinite(sync.bpm))) return free;
+  const tempo = ringLoopSeconds(base, 1, { beats: sync.beats / sync.pace, bpm: sync.bpm! });
+  return playback.endless ? Math.min(free, tempo) : tempo;
+}
 
 /** The composition's phase after `seconds` at `speed`. Uses Studio's own rule, so evolving compositions stop at their end. */
 export function advancePhase(phase: number, seconds: number, project: Project, speed: number): number {

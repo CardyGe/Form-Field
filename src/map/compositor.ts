@@ -6,13 +6,13 @@
  *
  * The rules (sizing, clock, governor, fades, placement) are in playout.ts and placement.ts and tested there.
  */
-import { advanceOrbitalClock, hasOrbital, type OrbitalClock } from '../core/orbital';
+import { advanceOrbitalClock, needsClock, type OrbitalClock } from '../core/orbital';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { ProgramsCompiling } from '../rendering/program-gate';
 import type { Project } from '../shared/types';
 import { drawCommands, ringPx, shownOnWall, stageCommands, type DrawOptions } from './draw';
 import { borderColour, fadeKey } from './edge';
-import { advancePhase, blendAlphas, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
+import { advancePhase, blendAlphas, loopSeconds, realLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
 import { isEvolving } from '../core/playback';
 import { LIVE_SOURCE_ID, SPEED_RANGE, STAGE_SIZE, usesLive, type FollowOutline, type Group, type Point, type Shape } from './show';
 import type { BlendKind } from '../perform/types';
@@ -750,16 +750,21 @@ export class MapCompositor {
       }
       // Perform's speed for this source (1 without a show), and the beats taken off the count for its bar.
       const pace = this.speedOf(source.id);
-      const orbital = hasOrbital(slot.project);
+      const clocked = needsClock(slot.project), speed = (this.drawn.speed.get(source.id) ?? source.speed) * pace;
       if (!this.frozen) {
         // In tempo sync the loop follows the clock's beats; without a clock it runs at its own speed.
         // Perform: a loop of n beats at speed s plays as n / s beats; a speed of 0 holds it where it is.
         const synced = !source.tempoSync ? null : pace > 0 ? tempoPhase(performClock(this.signals, this.offsetOf(source.id), 1), source.tempoSync / pace) : slot.phase;
-        const speed = (this.drawn.speed.get(source.id) ?? source.speed) * pace;
         slot.phase = synced ?? advancePhase(slot.phase, seconds, slot.project, speed);
-        if (orbital) advanceOrbitalClock(slot.orbitalClock, seconds, speed);
+        if (clocked) advanceOrbitalClock(slot.orbitalClock, seconds, speed);
         // Meridian's Conductor keeps real show time: Perform's speed moves its loop, never its own motion limits.
         slot.performanceDt += seconds;
+      }
+      // Rings' Safety cap sees the loop as it really plays: Perform's speed, or the tempo sync (set even while frozen, after a reset).
+      if (clocked) {
+        const rings = slot.project.layers.filter(l => l.visible && l.kind === 'rings');
+        slot.orbitalClock.loop = realLoopSeconds(loopSeconds(slot.project), speed, source.tempoSync ? { beats: source.tempoSync, pace, bpm: this.signals['tempo.bpm'] } : undefined,
+          { loop: rings.some(l => l.params.ringPlayback !== 1), endless: rings.some(l => l.params.ringPlayback === 1) });
       }
       if (hasMeridian(slot.project)) slot.renderer.paceMeridian(paceMs);
       if (!draw) continue;
@@ -772,7 +777,7 @@ export class MapCompositor {
       const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), meridian ? 1 : scale);
       try {
         if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt);
-        slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now }, true, orbital ? slot.orbitalClock : undefined);
+        slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now }, true, clocked ? slot.orbitalClock : undefined);
         // Only a drawn frame uses up the Conductor's time: a draw the program gate refuses hands it on to the next one.
         slot.performanceDt = 0;
         if (swapAfterDraw) { this.settleSwap(source.id, 'started'); if (slot.texture) this.startSwap(source.id, slot.texture); }

@@ -437,3 +437,10 @@ test('slew', () => {
   const show = ringFrame(DEFAULTS, 1, 20, ASPECT, 1080);
   assert.equal(show.slope, ringGovernor(DEFAULTS, 20, ASPECT, 1080).slope);
 });
+
+test('slew passes the target through on non-finite values or a bad slope', () => {
+  assert.equal(ringSlew(NaN, 50, .016, { slope: 10 }), 50);
+  assert.equal(ringSlew(Infinity, 50, .016, { slope: 10 }), 50);
+  assert.equal(ringSlew(20, NaN, .016, { slope: 10 }), NaN);
+  for (const slope of [0, -3, NaN]) assert.equal(ringSlew(20, 50, .016, { slope }), 50);
+});

@@ -8,7 +8,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { performService } from '../perform/service';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { presetComposition } from '../map/editor';
-import { advancePhase } from '../map/playout';
+import { advancePhase, loopSeconds } from '../map/playout';
+import { advanceOrbitalClock, hasOrbital, hasRings, type OrbitalClock } from '../core/orbital';
 import type { Project } from '../shared/types';
 import { remember } from '../looks/preview-keys';
 
@@ -83,7 +84,7 @@ export class LookPreviews {
     this.stop();
     const studio = this.studio;
     if (!studio) return;
-    const moving = { key, target, project: null as Project | null, phase: Math.PI * 0.6, last: performance.now() };
+    const moving = { key, target, project: null as Project | null, phase: Math.PI * 0.6, last: performance.now(), clock: { motion: 0, transition: 0 } as OrbitalClock };
     this.moving = moving;
     void studio.prepare(project).then(() => { if (this.moving === moving) moving.project = project; }).catch(() => {});
     const loop = (now: number) => {
@@ -91,9 +92,12 @@ export class LookPreviews {
       this.raf = requestAnimationFrame(loop);
       if (!moving.project) return;
       moving.phase = advancePhase(moving.phase, (now - moving.last) / 1000, moving.project, 1);
+      // Rings play live on their own clock (Endless keeps going, the cap sees the real loop); Orbital previews stay as they were.
+      const clock = hasRings(moving.project) && !hasOrbital(moving.project) ? moving.clock : undefined;
+      if (clock) { advanceOrbitalClock(clock, (now - moving.last) / 1000, 1); clock.loop = loopSeconds(moving.project); }
       moving.last = now;
       try {
-        studio.render(moving.project, moving.phase, SIZE.width, SIZE.height);
+        studio.render(moving.project, moving.phase, SIZE.width, SIZE.height, undefined, true, clock);
         target.getContext('2d')?.drawImage(this.canvas, 0, 0, target.width, target.height);
       } catch { /* a preview that cannot draw just stays still */ }
     };
