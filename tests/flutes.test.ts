@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { FLUTE_TIERS, LOBE, capContrast, fluteFrame, type FluteFrame } from '../src/core/flutes';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
-import { PRESETS, applyPreset, createLayer, visibleParameterDefinitions } from '../src/core/project';
+import { PRESETS, applyPreset, createLayer, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { instrumentFragment } from '../src/rendering/instrument-shaders';
 
 const TAU = Math.PI * 2;
@@ -224,4 +224,11 @@ test('every fluted look keeps the window under full width and a unique palette',
     assert.equal(layer.params.glassSafety, 1, look.id);
   }
   assert.equal(new Set(looks.map(l => JSON.stringify(l.palette))).size, looks.length);
+});
+
+test('Randomize never moves the Safety tier', () => {
+  for (const tier of [0, 1, 2]) for (const strength of [.65, 1]) {
+    const layer = createLayer('fluted'); layer.params.glassSafety = tier;
+    assert.equal(varyLayer(layer, strength, { palette: false, structure: false, motion: false, material: false }).params.glassSafety, tier);
+  }
 });
