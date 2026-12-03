@@ -13,6 +13,7 @@ import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEID
 import { INSTRUMENTS, isInstrument } from '../core/instruments';
 import { MORPH_CHOICES } from '../morphogen/studio';
 import { RING_TIERS } from '../core/rings';
+import { FLUTE_CHOICES, fluteLimitNote } from '../core/flutes';
 import { ORBIT_CHOICES, ORBIT_LOOKS, ORBIT_PALETTES, ORBIT_SWATCHES, recallOrbitalLook, type OrbitalLookLocks } from '../core/orbital';
 import { GRAPHIC_FAMILIES, GRAPHIC_VARIANTS, GRAPHIC_LOOKS, CELL_WAVE_PALETTES, CELL_AUDIO_SOURCES, CELL_LIGHT_LAYOUTS, CELL_LIGHT_CYCLES, isCellWave } from '../core/graphics';
 import { ParamLinks, ParamLinkButton } from './ParamLink';
@@ -32,7 +33,7 @@ export const mirrorModes = ['Original', 'Flip horizontal', 'Flip vertical', 'Fli
 export const gradingKeys = ['saturation', 'hue', 'exposure',...FINISH_KEYS];
 export const graphicChoiceKeys = ['profile', 'fill', 'sweep', 'corners', 'cellAudioSource', 'cellLightLayout', 'cellLightCycles'];
 const RING_CHOICES: Record<string, string[]> = { ringSafety: RING_TIERS.map(t => t.name), ringColour: ['Prism', 'Palette', 'Mono'], ringSpacing: ['Even', 'Tunnel'] };
-export const choiceKeys = [...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
+export const choiceKeys = [...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),...Object.keys(FLUTE_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
 export const super8ControlGroups: [string, string[]][] = [
   ['Paint geometry', ['scale', 'steps', 'coverage', 'erosion', 'rotation']],
   ['Paint texture', ['texture', 'textureScale', 'roughness', 'bleed', 'emulsion']],
@@ -230,9 +231,9 @@ function OrbitalLookControls({ onRecall }: { onRecall: (id: string, locks: Orbit
   </details>;
 }
 
-export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscopeImage, locked = false, layer: selected, edit, onAnimateKey, onStart, onEnd, seed, duration, notify, oilFine, setOilFine, imageSlot, surfaceSlot, scopeAudioSlot, graphicAudioSlot, parametersSlot, paramExtra, readOnly }: {
+export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscopeImage, locked = false, layer: selected, edit, onAnimateKey, onStart, onEnd, seed, duration, width, height, notify, oilFine, setOilFine, imageSlot, surfaceSlot, scopeAudioSlot, graphicAudioSlot, parametersSlot, paramExtra, readOnly }: {
   layer: Layer; edit: (change: (l: Layer) => Layer) => void; onAnimateKey?: (key: string) => void; onStart: () => void; onEnd: () => void;
-  seed: number; duration: number; notify: (message: string) => void; oilFine: boolean; setOilFine: (change: (on: boolean) => boolean) => void;
+  seed: number; duration: number; /** The project's output size: the Fluted Glass note reads limits at the shape the layer is drawn in. */ width: number; height: number; notify: (message: string) => void; oilFine: boolean; setOilFine: (change: (on: boolean) => boolean) => void;
   imageSlot?: ReactNode; surfaceSlot?: ReactNode; scopeAudioSlot?: ReactNode; graphicAudioSlot?: ReactNode;
   /** Replaces the setting groups and the seed row with an instrument's own surface. */
   parametersSlot?: ReactNode;
@@ -280,6 +281,12 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
           <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={RING_CHOICES[d.key]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} /></div>
         ))}</div>}
+        {selected.kind === 'fluted' && <div>{definitions.filter(d => d.key in FLUTE_CHOICES).map(d => {
+          const note = fluteLimitNote(selected.params, duration, width / height, height);
+          return <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={FLUTE_CHOICES[d.key]}
+            value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
+            {note && <p className="muted-text">{note}</p>}</div>;
+        })}</div>}
         {selected.kind === 'kaleidoscope' && <KaleidoscopePanel key={selected.id} layer={selected} isBottom={isBottomLayer}
           onParam={(key, value) => edit(l => ({ ...l, params: { ...l.params, [key]: value, ...(key === 'input' && value === KALEIDOSCOPE_INPUT.feedback && !((l.params.echo ?? 0) > 0) ? { echo: .8 } : {}) } }))}
           onChoose={onChooseKaleidoscopeImage}

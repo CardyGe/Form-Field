@@ -24,7 +24,8 @@ export function capContrast(rib: number, body: number, cap: number): number {
   return rib > body ? body * (1 + cap) / (1 - cap) : body * (1 - cap) / (1 + cap);
 }
 
-export type FluteLimit = 'contrast' | 'flow' | 'breath' | 'drift' | 'ribs';
+export type FluteLimit = 'breath' | 'flow' | 'drift' | 'ribs';
+export const FLUTE_CHOICES: Record<string, string[]> = { glassSafety: FLUTE_TIERS.map(t => t.name) };
 export interface FluteFrame { window: number; pitch: number; warp: number; seamA: number; seamB: number; flowA: number; flowB: number; flowMix: number; flowDist: number; orbit: number; swayAmp: number; angle: number; drift: number; contrast: number; soft: number; floorPx: number; edgeHz: number; flowRate: number; driftRate: number; limits: FluteLimit[] }
 
 // Everything that shapes the governor; read once per call from the loose parameter bag.
@@ -92,7 +93,6 @@ export function fluteFrame(p: Params, phase: number, loopSeconds: number, aspect
   if (gov.f < 1) limits.push('flow');
   if (gov.d < 1) limits.push('drift');
   if (k.rib * gov.minPitch * height / view < tier.pixelFloor) limits.push('ribs');
-  if (tier.contrast < 1) limits.push('contrast');
   return {
     window, pitch, warp: k.warp * gov.f, seamA, seamB: clamp(num(p, 'paneSeamB', .86), seamA + .1, .98),
     flowA, flowB: fract(x + .5), flowMix: 1 - Math.abs(2 * flowA - 1),
@@ -101,4 +101,10 @@ export function fluteFrame(p: Params, phase: number, loopSeconds: number, aspect
     drift: amp * Math.sin(local), contrast: tier.contrast, soft: unit(p, 'fluteSoft', .2), floorPx: tier.pixelFloor,
     edgeHz: gov.edgeHz, flowRate: gov.flowRate, driftRate: gov.driftRate, limits,
   };
+}
+
+/** The one-line note under the Safety choice: what the tier is holding back at these settings, or '' when nothing. */
+export function fluteLimitNote(p: Params, loopSeconds: number, aspect: number, height: number): string {
+  const { limits } = fluteFrame(p, 0, loopSeconds, aspect, height);
+  return limits.length ? 'Limited here: ' + limits.join(', ') : '';
 }

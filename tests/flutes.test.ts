@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { FLUTE_TIERS, LOBE, capContrast, lobeAt, fluteFrame, type FluteFrame } from '../src/core/flutes';
+import { FLUTE_CHOICES, FLUTE_TIERS, LOBE, fluteLimitNote, capContrast, lobeAt, fluteFrame, type FluteFrame } from '../src/core/flutes';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { PRESETS, applyPreset, createLayer, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { instrumentFragment } from '../src/rendering/instrument-shaders';
@@ -287,4 +287,29 @@ test('a wide Spread tightens the flow governor so luminance cycles stay under th
   assert.ok(a.limits.includes('flow') && b.limits.includes('flow'));
   assert.ok(b.flowDist < a.flowDist, `${b.flowDist} >= ${a.flowDist}`);
   assert.equal(fluteFrame({ ...def, marbleSpread: .5 }, 1, 20, 16 / 9, 1080).flowDist, a.flowDist, 'below the default Spread nothing changes');
+});
+
+test('limits never names contrast', () => {
+  const rnd = lcg(5);
+  for (let i = 0; i < 300; i++) for (const tier of [0, 1, 2]) for (const loop of [2, 10, 60]) for (const aspect of [9 / 16, 1, 16 / 9, 32 / 9]) {
+    const limits: string[] = fluteFrame({ ...randomParams(rnd), glassSafety: tier }, rnd() * TAU, loop, aspect, 1080).limits;
+    assert.ok(!limits.includes('contrast'), `${tier} ${loop} ${aspect}`);
+  }
+});
+
+test('limits is empty when nothing binds', () => {
+  assert.deepEqual(fluteFrame({ ...DEFAULTS, glassSafety: 2, motion: 0 }, 0, 10, 16 / 9, 2160).limits, []);
+  const calm = fluteFrame({ ...DEFAULTS, glassSafety: 0, marbleFlow: 0, marbleDrift: 0, paneBreath: 0, motion: 1 }, 0, 60, 16 / 9, 2160).limits;
+  for (const k of ['breath', 'flow', 'drift']) assert.ok(!calm.includes(k as never), k);
+});
+
+test('FLUTE_CHOICES lists the tier names in order', () => {
+  assert.deepEqual(FLUTE_CHOICES.glassSafety, ['Gentle', 'Show', 'Open']);
+});
+
+test('the limit note lists what is limited in a fixed order, and is empty when nothing is', () => {
+  assert.equal(fluteLimitNote({ ...DEFAULTS, glassSafety: 2, motion: 0 }, 10, 16 / 9, 2160), '');
+  const note = fluteLimitNote(DEFAULTS, 10, 16 / 9, 2160);
+  assert.match(note, /^Limited here: (breath|flow|drift|ribs)(, (breath|flow|drift|ribs))*$/);
+  assert.ok(note.indexOf('breath') < note.indexOf('drift'));
 });

@@ -794,7 +794,7 @@ export default function App() {
       <div className="tab-switch inspector-tabs">{(['Shape', 'Motion', 'Finish'] as const).map(t => <button key={t} aria-pressed={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
       <MacroPins.Provider value={macroPins}><div className="inspector-content">{tab === 'Shape' ? <>
         {coveredBy && <p className="muted-text" role="status" title="Select that layer, hide it, or set its Source to Layer below.">Covered by {coveredBy.name}; changes here won't show.</p>}
-        <LayerShapeControls layer={selected} isBottomLayer={project.layers[0]?.id === selected.id} onChooseKaleidoscopeImage={() => kaleidoscopeInputRef.current?.click()} edit={editLayer} onAnimateKey={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} seed={project.seed} duration={project.duration} notify={notify} oilFine={oilFine} setOilFine={setOilFine}
+        <LayerShapeControls layer={selected} isBottomLayer={project.layers[0]?.id === selected.id} onChooseKaleidoscopeImage={() => kaleidoscopeInputRef.current?.click()} edit={editLayer} onAnimateKey={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} seed={project.seed} duration={project.duration} width={project.width} height={project.height} notify={notify} oilFine={oilFine} setOilFine={setOilFine}
           graphicAudioSlot={<>
             <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
             <p className="muted-text">Sound lifts highlights in playback; export keeps loop timing.</p>
