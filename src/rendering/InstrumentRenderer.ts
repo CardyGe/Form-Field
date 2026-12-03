@@ -23,7 +23,9 @@ const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width
  },
  fluted:(layer,phase,width,height,clip)=>{
   const f=fluteFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
-  return {uGlassWindow:f.window,uGlassPitch:f.pitch,uGlassSeam:[f.seamA,f.seamB],uGlassFlowA:f.flowA,uGlassFlowB:f.flowB,uGlassFlowMix:f.flowMix,uGlassFlowDist:f.flowDist,uGlassOrbit:f.orbit,uGlassSwayAmp:f.swayAmp,uGlassAngle:f.angle,uGlassDrift:f.drift,uGlassContrast:f.contrast,uGlassSoft:f.soft,uGlassFloor:f.floorPx};
+  return {uGlassWindow:f.window,uGlassPitch:f.pitch,uGlassSeam:[f.seamA,f.seamB],uGlassFlowA:f.flowA,uGlassFlowB:f.flowB,uGlassFlowMix:f.flowMix,uGlassFlowDist:f.flowDist,uGlassOrbit:f.orbit,uGlassSwayAmp:f.swayAmp,uGlassAngle:f.angle,uGlassDrift:f.drift,uGlassContrast:f.contrast,uGlassSoft:f.soft,uGlassFloor:f.floorPx,
+   // Overrides the parameter uniforms: the governed warp, and no Organic (hidden here; the kind's own flow replaces it).
+   uWarp:f.warp,uOrganic:0};
  },
 };
 const rdCommon=/* glsl */`

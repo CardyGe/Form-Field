@@ -12,12 +12,14 @@ const lcg = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 10139042
 const RANGES: Record<string, [number, number, number, number]> = {
   glassSafety: [0, 2, 1, 1], marbleDrift: [0, 1, .01, .5], marbleFlow: [0, 1, .01, .5], fluteWidth: [.01, .08, .001, .025], fluteRib: [.1, .6, .01, .3],
   fluteSoft: [0, 1, .01, .2], paneOpen: [.35, 1, .01, .7], paneBreath: [0, 1, .01, .8], paneSeamA: [.2, .7, .005, .5], paneSeamB: [.6, .95, .005, .86],
-  fluteSway: [0, 1, .01, .3], motion: [0, 1, .01, 1], cycles: [1, 8, 1, 1], phaseOffset: [0, 1, .01, 0],
+  fluteSway: [0, 1, .01, .3], warp: [0, 1, .01, 0], warpScale: [.25, 6, .01, 1.2], motion: [0, 1, .01, 1], cycles: [1, 8, 1, 1], phaseOffset: [0, 1, .01, 0],
 };
 const DEFAULTS: Record<string, number> = Object.fromEntries(Object.entries(RANGES).map(([k, r]) => [k, r[3]]));
 const randomParams = (rnd: () => number): Record<string, number> => Object.fromEntries(Object.entries(RANGES).map(([k, [lo, hi, step]]) => { const v = lo + rnd() * (hi - lo); return [k, step >= 1 ? Math.round(v) : v]; }));
 const circ = (a: number, b: number) => { const d = Math.abs(fract(a) - fract(b)); return Math.min(d, 1 - d); };
-const flowRateOf = (f: FluteFrame, cycles: number, loop: number) => (f.flowDist * cycles / loop + (f.orbit + f.swayAmp) * TAU * cycles / loop) / LOBE;
+// The governed warp moves the field by up to warp*.7*.3*motion/warpScale per radian of the orbit (domainAt).
+const warpReach = (f: FluteFrame, p: Record<string, number>) => f.warp * .7 * .3 * (p.motion ?? 1) / (p.warpScale ?? 1.2);
+const flowRateOf = (f: FluteFrame, cycles: number, loop: number, p: Record<string, number> = {}) => (f.flowDist * cycles / loop + (f.orbit + f.swayAmp + warpReach(f, p)) * TAU * cycles / loop) / LOBE;
 
 test('the tiers are Gentle, Show, Open', () => {
   assert.deepEqual(FLUTE_TIERS.map(t => t.name), ['Gentle', 'Show', 'Open']);
@@ -51,10 +53,11 @@ test('rib edges never cycle faster than the tier cap', () => {
   });
 });
 
-test('flow and sway never exceed the tier rate', () => {
+test('flow, sway and warp never exceed the tier rate', () => {
   let limited = 0;
   sweep(11, (p, loop, aspect, height, view, tier) => {
-    const f = fluteFrame(p, 1, loop, aspect, height, view), rate = flowRateOf(f, p.cycles, loop);
+    const f = fluteFrame(p, 1, loop, aspect, height, view), rate = flowRateOf(f, p.cycles, loop, p);
+    assert.ok(f.warp <= p.warp + 1e-12, 'the governed warp never grows');
     assert.ok(rate <= tier.flowHz * 1.001, `${rate} > ${tier.flowHz}`);
     assert.ok(Math.abs(f.flowRate - rate) <= 1e-12 * Math.max(1, rate));
     if (f.limits.includes('flow')) { limited++; assert.ok(rate >= tier.flowHz * .999, 'the governor took more than it had to'); }
@@ -186,4 +189,27 @@ test('instrumentFragment("fluted") declares every uGlass uniform the hook sets',
   const source = instrumentFragment('fluted');
   for (const name of ['uGlassWindow', 'uGlassPitch', 'uGlassSeam', 'uGlassFlowA', 'uGlassFlowB', 'uGlassFlowMix', 'uGlassFlowDist', 'uGlassOrbit', 'uGlassSwayAmp', 'uGlassAngle', 'uGlassDrift', 'uGlassContrast', 'uGlassSoft', 'uGlassFloor'])
     assert.match(source, new RegExp(`uniform (float|vec2) [^;]*\\b${name}\\b`), name);
+});
+
+test('a high Warp at Gentle with cycles 8 and a 2 s loop is scaled down so the total rate stays at or under 1 luminance cycle/s', () => {
+  const p = { ...DEFAULTS, glassSafety: 0, cycles: 8, warp: 1, warpScale: .25 }, f = fluteFrame(p, 1, 2, 16 / 9, 1080);
+  assert.ok(f.warp < p.warp, `${f.warp}`);
+  assert.ok(flowRateOf(f, 8, 2, p) <= FLUTE_TIERS[0].flowHz * 1.001, `${flowRateOf(f, 8, 2, p)}`);
+  assert.ok(f.limits.includes('flow'));
+});
+
+test('warp 0 leaves the frame unchanged', () => {
+  for (const phase of [0, 1.3, 4]) {
+    const { warp, ...a } = fluteFrame({ ...DEFAULTS, warp: 0 }, phase, 20, 16 / 9, 1080);
+    const { warp: _w, ...b } = fluteFrame((({ warp: _x, ...rest }) => rest)(DEFAULTS), phase, 20, 16 / 9, 1080);
+    assert.equal(warp, 0);
+    assert.deepEqual(a, b);
+  }
+});
+
+test('at motion 0 the warp passes through and adds no flow', () => {
+  const p = { ...DEFAULTS, motion: 0, warp: .8 }, f = fluteFrame(p, 2, 20, 16 / 9, 1080);
+  assert.equal(f.warp, .8);
+  assert.equal(flowRateOf(f, 1, 20, p), 0);
+  assert.equal(f.flowRate, 0);
 });

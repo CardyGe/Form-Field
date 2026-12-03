@@ -25,13 +25,14 @@ export function capContrast(rib: number, body: number, cap: number): number {
 }
 
 export type FluteLimit = 'contrast' | 'flow' | 'breath' | 'drift' | 'ribs';
-export interface FluteFrame { window: number; pitch: number; seamA: number; seamB: number; flowA: number; flowB: number; flowMix: number; flowDist: number; orbit: number; swayAmp: number; angle: number; drift: number; contrast: number; soft: number; floorPx: number; edgeHz: number; flowRate: number; driftRate: number; limits: FluteLimit[] }
+export interface FluteFrame { window: number; pitch: number; warp: number; seamA: number; seamB: number; flowA: number; flowB: number; flowMix: number; flowDist: number; orbit: number; swayAmp: number; angle: number; drift: number; contrast: number; soft: number; floorPx: number; edgeHz: number; flowRate: number; driftRate: number; limits: FluteLimit[] }
 
 // Everything that shapes the governor; read once per call from the loose parameter bag.
 const read = (p: Params) => ({
   tier: Math.round(clamp(num(p, 'glassSafety', 1), 0, 2)), motion: unit(p, 'motion', 1), cycles: Math.max(1, Math.round(num(p, 'cycles', 1))),
   open: clamp(num(p, 'paneOpen', .7), .35, 1), breath: unit(p, 'paneBreath', .8), width: clamp(num(p, 'fluteWidth', .025), 1e-3, .5), rib: unit(p, 'fluteRib', .3),
   flow: unit(p, 'marbleFlow', .5), drift: unit(p, 'marbleDrift', .5), sway: unit(p, 'fluteSway', .3),
+  warp: unit(p, 'warp', 0), warpScale: clamp(num(p, 'warpScale', 1.2), .25, 6),
 });
 type Knobs = ReturnType<typeof read>;
 
@@ -64,7 +65,9 @@ function govern(k: Knobs, loop: number, aspect: number): Governor {
     g = lo;
   }
   const { fastest, minPitch } = scan(g);
-  const flowAt1 = (k.flow * k.motion * FLOW_REACH * k.cycles / loop + (k.flow * k.motion * ORBIT_REACH + k.sway * k.motion * SWAY_REACH) * TAU * k.cycles / loop) / LOBE;
+  // Shared Domain warp moves the field too: domainAt shifts it by warp*.7/warpScale*curl(q) with q orbiting at .3*motion, and |dcurl/dq| <= 1.
+  const warpAt1 = k.warp * .7 * .3 * k.motion / k.warpScale;
+  const flowAt1 = (k.flow * k.motion * FLOW_REACH * k.cycles / loop + (k.flow * k.motion * ORBIT_REACH + k.sway * k.motion * SWAY_REACH + warpAt1) * TAU * k.cycles / loop) / LOBE;
   const f = Math.min(1, tier.flowHz / flowAt1);
   const driftAt1 = k.drift * k.motion * .6 * TAU * k.cycles / loop, d = Math.min(1, tier.driftRate / driftAt1);
   return { g, f, d, edgeHz: fastest, minPitch, flowRate: flowAt1 * f, driftRate: driftAt1 * d };
@@ -73,7 +76,7 @@ function govern(k: Knobs, loop: number, aspect: number): Governor {
 /** Everything the shader needs for one instant. `phase` is the loop phase in radians; slow phases stay periodic over it. */
 export function fluteFrame(p: Params, phase: number, loopSeconds: number, aspectIn: number, heightIn: number, viewScaleIn = 1): FluteFrame {
   const k = read(p), loop = positive(loopSeconds, 20), aspect = positive(aspectIn, 16 / 9), height = positive(heightIn, 1080), view = positive(viewScaleIn, 1);
-  const key = [k.tier, k.motion, k.cycles, k.open, k.breath, k.width, k.rib, k.flow, k.drift, k.sway, loop, aspect].join();
+  const key = [k.tier, k.motion, k.cycles, k.open, k.breath, k.width, k.rib, k.flow, k.drift, k.sway, k.warp, k.warpScale, loop, aspect].join();
   let gov = cache.get(key);
   if (!gov) { if (cache.size > 64) cache.clear(); cache.set(key, gov = govern(k, loop, aspect)); }
   const tier = FLUTE_TIERS[k.tier], live = k.motion > 0 && Number.isFinite(phase);
@@ -87,7 +90,7 @@ export function fluteFrame(p: Params, phase: number, loopSeconds: number, aspect
   if (k.rib * gov.minPitch * height / view < tier.pixelFloor) limits.push('ribs');
   if (tier.contrast < 1) limits.push('contrast');
   return {
-    window, pitch, seamA, seamB: clamp(num(p, 'paneSeamB', .86), seamA + .1, .98),
+    window, pitch, warp: k.warp * gov.f, seamA, seamB: clamp(num(p, 'paneSeamB', .86), seamA + .1, .98),
     flowA, flowB: fract(x + .5), flowMix: 1 - Math.abs(2 * flowA - 1),
     flowDist: k.flow * k.motion * FLOW_REACH * gov.f, orbit: k.flow * k.motion * ORBIT_REACH * gov.f, swayAmp: k.sway * k.motion * SWAY_REACH * gov.f,
     angle: live ? TAU * (fract(x + .5) - .5) : 0, // local mod TAU, centred so the loop seam at phase 0 and TAU agrees
