@@ -139,18 +139,19 @@ const bodies:Record<InstrumentKind,string>={
 rings:/* glsl */`
 // Slow phases come from the CPU (src/core/rings.ts), reduced to one turn and frozen at Motion 0, so this body never reads uPhase.
 // uRingWeight and uRingContrast are parameter uniforms that the CPU hook overwrites with the drifting weight and the tier-capped contrast.
-uniform float uRingCount,uRingFlowPhase,uRingDrift,uRingSpin,uRingTunnel,uRingFloor;
+uniform float uRingCount,uRingFlowPhase,uRingDrift,uRingSpin,uRingTunnel,uRingFloor,uRingTearSteps;
 uniform vec2 uRingLo,uRingCentre;
 float ringNoise(vec2 p){return .55*smoothNoise(p)+.3*smoothNoise(p*2.1+7.)+.15*smoothNoise(p*4.3+3.);}
 vec3 ringTint(vec3 b){
+ // Palette: /.9 because demo3's Palette looks used paper .9 as full brightness.
  vec3 c=uRingColour<.5?b*uRingPaper:uRingColour<1.5?min(b.r*uPalette[0]+b.g*uPalette[1]+b.b*uPalette[2],vec3(1.))*(uRingPaper/.9):mix(uPalette[3],uPalette[4],(b.r+b.g+b.b)/3.)*uRingPaper;
  vec3 mid=vec3(uRingPaper*.5);return max(mid+(c-mid)*uRingContrast,0.);
 }
 void main(){
  vec2 uv=sourceUV(vUv),p=domain()-uRingCentre;
  if(uRingTear>0.){
-  // The clip's streak glitch, re-dealt 24 times a breath: thin rows slip sideways, a band near the top tears further, a few columns smear.
-  float k=floor(uRingDrift*24./TAU),band=step(.86,uv.y)*step(uv.y,.93),row=floor(uv.y*90.),col=floor(uv.x*160.);
+  // The clip's streak glitch, re-dealt a whole number of times a breath (at most the tier's cap): thin rows slip sideways, a band near the top tears further, a few columns smear.
+  float k=floor(uRingDrift*uRingTearSteps/TAU),band=step(.86,uv.y)*step(uv.y,.93),row=floor(uv.y*90.),col=floor(uv.x*160.);
   if(hash21(vec2(row,k))<uRingTear*.3+band)p.x+=(hash21(vec2(k,row+7.))-.5)*uRingTear*(.08+.3*band);
   if(hash21(vec2(col,k+50.))<uRingTear*.08)p.y=hash21(vec2(col,k+3.))-.5;
  }
@@ -163,9 +164,9 @@ void main(){
   vec2 d=uPrismAmount*.0042*c*dir+uPrismPatches*.0056*(vec2(ringNoise(p*1.6+float(i)*5.+lo*.5),ringNoise(p*1.6+float(i)*9.-lo*.5))-.5);
   vec2 q=p-d;float r=length(q);
   // Polygon distance: radius projected on the nearest edge normal (demo3's inverse of this drew petals).
-  if(uRingFacets>2.5){float s=TAU/uRingFacets;r*=cos(mod(atan(q.y,q.x),s)-s*.5);}
-  // Each channel's rings are a little wider than the last (0.4% at Prism 1, Spread 1), so fringes grow toward the edge.
-  float n=uRingCount*(1.+.004*uPrismSpread*uPrismAmount*c);
+  if(uRingFacets>2.5){float s=TAU/uRingFacets;r*=cos(mod(atan(q.y,q.x+1e-9),s)-s*.5);}
+  // Each channel's rings are a little wider than the next (0.4% at Prism 1, Spread 1), so fringes grow toward the edge; never denser than the governed count.
+  float n=uRingCount*(1.-.004*uPrismSpread*uPrismAmount*(1.-c));
   float phi=(uRingTunnel>.5?.18*log(max(r,1e-4)):r)*n-uRingFlowPhase+wob;
   float k=TAU*fwidth(phi)*.8*(1.+uRingEdge*4.)+.015+uRingEdge*.15;
   // Below the tier's pixel floor the rings fade to their light/dark mean, never to black; gone by half the floor.

@@ -2,6 +2,8 @@
 const TAU = Math.PI * 2;
 const CLIP_SLOPE = 22; // rings per height per second: the source clip's own rate
 const GROWTH = .55; // ln per second while the count is still sparse
+const NOISE_SLOPE = 2.74; // steepest slope of the shader's ringNoise per unit of its argument
+const TUNNEL_GAIN = .18 / .02; // Tunnel phase .18*N*ln r moves .18*N/r per unit of centre shift; the shader fades r < .02
 
 export interface RingTier { name: 'Gentle' | 'Show' | 'Open'; edgeHz: number; contrast: number; pixelFloor: number }
 // index = ringSafety
@@ -20,15 +22,18 @@ const loopOf = (seconds: number) => seconds > 0 && Number.isFinite(seconds) ? se
 const positive = (v: number, fallback: number) => v > 0 && Number.isFinite(v) ? v : fallback;
 const cyclesOf = (p: Params) => Math.max(1, Math.round(num(p, 'cycles', 1)));
 
-/** r_max in field units: the farthest screen distance from the centre, including Pattern scale and Field stretch. */
+/** r_max in field units: the farthest screen distance from the ring centre, including Pattern scale, Field stretch, the manual centre offset and the wander. */
 export function ringExtent(p: Params, aspect: number, viewScale = 1): number {
-  return Math.max(num(p, 'scale', 1), 1e-3) * Math.hypot(positive(aspect, 16 / 9) / 2 / Math.max(num(p, 'stretch', 1), .05), .5) * positive(viewScale, 1);
+  // The centre is subtracted after domain(), so it is in field units and is not zoomed with the screen.
+  const zoom = Math.max(num(p, 'scale', 1), 1e-3) * positive(viewScale, 1), wander = .015 * Math.abs(num(p, 'ringWander', .4));
+  return Math.hypot(zoom * positive(aspect, 16 / 9) / 2 / Math.max(num(p, 'stretch', 1), .05) + Math.abs(num(p, 'ringCentreX', 0)) + wander, zoom * .5 + Math.abs(num(p, 'ringCentreY', 0)) + wander);
 }
 
 // Tunnel phase is .18*N*ln r, so a fixed pixel at radius r sees .18*dN/dt*ln r; the shader fades r < .02 to the mean.
 const tunnelExtent = (p: Params, aspect: number, viewScale: number) => .18 * Math.max(4, Math.abs(Math.log(ringExtent(p, aspect, viewScale))));
 
-export interface RingGovernor { slope: number; high: number; low: number; flow: number; edgeHz: number; limited: boolean }
+/** extraScale shrinks the wobble, patch and wander travel; spinTurns is the Prism spin after its share of the cap; extraHz is what those add. */
+export interface RingGovernor { slope: number; high: number; low: number; flow: number; edgeHz: number; limited: boolean; extraScale: number; extraHz: number; spinTurns: number }
 
 // Count at time tau from the sparse end of a half-breath: exponential, then linear at `slope`, then a soft ceiling at `high`.
 function ramp(tau: number, low: number, high: number, slope: number): number {
@@ -53,39 +58,54 @@ export function ringGovernor(p: Params, loopSeconds: number, aspect: number, hei
   const want = Math.round(num(p, 'ringFlow', 2));
   const flow = Math.sign(want) * Math.min(Math.abs(want), open ? Infinity : Math.floor(.4 * tier.edgeHz * loop)) + 0;
   const extent = num(p, 'ringSpacing', 0) > .5 ? tunnelExtent(p, aspect, viewScale) : ringExtent(p, aspect, viewScale);
-  const slope = open ? CLIP_SLOPE : Math.min(CLIP_SLOPE, Math.max(.2, tier.edgeHz - Math.abs(flow) / loop) / extent);
   const wanted = Math.max(1, num(p, 'ringsHigh', 115));
   // rings are field units: on screen the period is height / (N * scale * viewScale)
   const zoom = Math.max(num(p, 'scale', 1), 1e-3) * positive(viewScale, 1);
   const high = Math.min(wanted, positive(height, 1080) / (tier.pixelFloor * zoom));
   const low = clamp(num(p, 'ringsLow', 7), 1, Math.max(1, high));
-  const g: RingGovernor = { slope, high: Math.max(high, low), low, flow, edgeHz: 0, limited: false };
+  // Worst-case edge cycling of the other motions at the governed peak count, in rings per second (see the rings shader).
+  const omega = TAU * cyclesOf(p) / loop, nGain = Math.max(high, low) * (num(p, 'ringSpacing', 0) > .5 ? TUNNEL_GAIN : 1);
+  const travel = 1.6 * num(p, 'ringWobble', .5) * NOISE_SLOPE * .7 * num(p, 'ringWobbleSpeed', 1) * omega // wobble noise on its circle
+    + nGain * .015 * num(p, 'ringWander', .4) * 1.22 * omega // centre wander; 1.22 bounds |d(sin(a+.5), cos a)/da|
+    + nGain * .0056 * num(p, 'prismPatches', 1) * NOISE_SLOPE * .5 * Math.SQRT2 * omega; // patch offsets travel on the same circle at .5
+  const perTurn = nGain * .0042 * num(p, 'prismAmount', 1) * TAU / loop, wantSpin = Math.round(num(p, 'prismSpin', 0));
+  // Finite tiers give the extras a quarter of the cap and Prism spin a quarter of that, in whole turns so the loop closes.
+  const extraScale = open || travel + perTurn * Math.abs(wantSpin) <= 0 ? 1 : Math.min(1, .25 * tier.edgeHz / (travel + perTurn * Math.abs(wantSpin)));
+  const spinTurns = open || perTurn <= 0 ? wantSpin : Math.sign(wantSpin) * Math.min(Math.abs(wantSpin), Math.floor(.0625 * tier.edgeHz / perTurn)) + 0;
+  const extraHz = travel * extraScale + perTurn * Math.abs(spinTurns);
+  const slope = open ? CLIP_SLOPE : Math.min(CLIP_SLOPE, Math.max(.2, tier.edgeHz - Math.abs(flow) / loop - extraHz) / extent);
+  const g: RingGovernor = { slope, high: Math.max(high, low), low, flow, edgeHz: 0, limited: false, extraScale, extraHz, spinTurns };
   const steps = 192, tb = loop / cyclesOf(p);
   let fastest = 0, last = ringCount(0, g, p, loop);
   for (let i = 1; i <= steps; i++) { const n = ringCount(i / steps, g, p, loop); fastest = Math.max(fastest, Math.abs(n - last) / (tb / steps)); last = n; }
-  g.edgeHz = fastest * extent + Math.abs(flow) / loop;
+  g.edgeHz = fastest * extent + Math.abs(flow) / loop + extraHz;
   const tierLowersPeak = !open && ramp(tb / 2, low, g.high, CLIP_SLOPE) - ramp(tb / 2, low, g.high, slope) > 1;
-  g.limited = high < wanted || flow !== want || tierLowersPeak;
+  g.limited = high < wanted || flow !== want || tierLowersPeak || extraScale < 1 || spinTurns !== wantSpin;
   return g;
 }
 
-export interface RingFrame { count: number; flowPhase: number; drift: number; spin: number; lo: [number, number]; centre: [number, number]; weight: number; contrast: number; tunnel: 0 | 1 }
+/** lo and the wander are already shrunk by extraScale; tearSteps re-deals the tear at most at the tier cap; floor is the tier's pixel floor. */
+export interface RingFrame { count: number; flowPhase: number; drift: number; spin: number; lo: [number, number]; centre: [number, number]; weight: number; contrast: number; tunnel: 0 | 1; extraScale: number; tearSteps: number; floor: number }
 
 /** Everything the shader needs for one instant. `phase` is the loop phase in radians; slow phases stay periodic over it. */
 export function ringFrame(p: Params, phase: number, loopSeconds: number, aspect: number, height: number, viewScale = 1): RingFrame {
   const g = ringGovernor(p, loopSeconds, aspect, height, viewScale), motion = num(p, 'motion', 1);
   const live = motion > 0 && Number.isFinite(phase), ph = live ? phase : 0;
   const local = live ? ph * cyclesOf(p) + num(p, 'phaseOffset', 0) * TAU : Math.PI / 2; // motion 0 holds x = .25
-  const x = fract(local / TAU), angle = TAU * x, wander = .015 * num(p, 'ringWander', .4);
+  const x = fract(local / TAU), angle = TAU * x, s = g.extraScale, wander = .015 * num(p, 'ringWander', .4) * s, tier = tierOf(p);
   return {
     count: ringCount(x, g, p, loopSeconds),
     flowPhase: fract(g.flow * ph / TAU),
     drift: angle,
-    spin: TAU * fract(Math.round(num(p, 'prismSpin', 0)) * ph / TAU),
-    lo: [Math.sin(angle), Math.cos(angle)],
+    spin: TAU * fract(g.spinTurns * ph / TAU),
+    lo: [s * Math.sin(angle), s * Math.cos(angle)],
     centre: [num(p, 'ringCentreX', 0) + wander * Math.sin(angle + .5), num(p, 'ringCentreY', 0) + wander * Math.cos(angle)],
     weight: clamp(num(p, 'ringWeight', .5) + num(p, 'ringWeightDrift', .6) * motion * .25 * Math.sin(local), .05, .95),
-    contrast: Math.min(num(p, 'ringContrast', 1), tierOf(p).contrast),
+    contrast: Math.min(num(p, 'ringContrast', 1), tier.contrast),
     tunnel: num(p, 'ringSpacing', 0) > .5 ? 1 : 0,
+    extraScale: s,
+    // each step is a full-contrast re-deal, cycles times a loop
+    tearSteps: Number.isFinite(tier.edgeHz) ? Math.max(1, Math.min(24, Math.floor(tier.edgeHz * loopOf(loopSeconds) / cyclesOf(p)))) : 24,
+    floor: tier.pixelFloor,
   };
 }

@@ -20,8 +20,12 @@ const circ = (a: number, b: number, period: number) => { const d = Math.abs(a - 
 const randomParams = (rnd: () => number): Record<string, number> => Object.fromEntries(INSTRUMENT_PARAMETERS.rings.map(d => { const v = d.min + rnd() * (d.max - d.min); return [d.key, d.step >= 1 ? Math.round(v) : v]; }));
 
 test('peak rings at 16:9 with a 20 s breath match the checked sketch', () => {
-  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 1 }, 20) - 83) <= 4);
-  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 0 }, 20) - 36) <= 3);
+  // Every motion counts toward the cap, so the peaks sit below the sketch's 83 and 36 (wobble, wander and patches take their share).
+  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 1 }, 20) - 71) <= 3);
+  assert.ok(Math.abs(peak({ ...DEFAULTS, ringSafety: 0 }, 20) - 28) <= 3);
+  const still = { ringWobble: 0, ringWander: 0, prismPatches: 0 };
+  assert.ok(Math.abs(peak({ ...DEFAULTS, ...still, ringSafety: 1 }, 20) - 83) <= 4);
+  assert.ok(Math.abs(peak({ ...DEFAULTS, ...still, ringSafety: 0 }, 20) - 36) <= 3);
   assert.ok(peak({ ...DEFAULTS, ringSafety: 2 }, 20) >= 110);
 });
 
@@ -65,9 +69,11 @@ test('a tall zoomed Tunnel stays under the Gentle cap', () => {
   }
 });
 
+const NO_EXTRAS = { ringWobble: 0, ringWander: 0, prismPatches: 0 };
 test('Tunnel at 16:9 and scale 1 keeps the .72 extent', () => {
-  const even = ringGovernor(DEFAULTS, 20, ASPECT, 1080).slope, tunnel = ringGovernor({ ...DEFAULTS, ringSpacing: 1 }, 20, ASPECT, 1080).slope;
-  assert.ok(Math.abs(tunnel / even - ringExtent(DEFAULTS, ASPECT) / .72) < 1e-9);
+  const p = { ...DEFAULTS, ...NO_EXTRAS };
+  const even = ringGovernor(p, 20, ASPECT, 1080).slope, tunnel = ringGovernor({ ...p, ringSpacing: 1 }, 20, ASPECT, 1080).slope;
+  assert.ok(Math.abs(tunnel / even - ringExtent(p, ASPECT) / .72) < 1e-9);
 });
 
 test('the governor clamps low to high and flow to 40% of the cap', () => {
@@ -95,8 +101,9 @@ test('the pixel floor follows Pattern scale and view scale', () => {
 });
 
 test('a zoomed layer is limited by its view scale', () => {
-  const one = ringGovernor(DEFAULTS, 20, ASPECT, 1080, 1).slope;
-  const twenty = ringGovernor(DEFAULTS, 20, ASPECT, 1080, 20).slope;
+  const p = { ...DEFAULTS, ...NO_EXTRAS };
+  const one = ringGovernor(p, 20, ASPECT, 1080, 1).slope;
+  const twenty = ringGovernor(p, 20, ASPECT, 1080, 20).slope;
   assert.ok(Math.abs(one / twenty - 20) < 1e-9);
 });
 
@@ -150,7 +157,7 @@ test('every output is finite across a 10,000-value fuzz', () => {
     if (i % 5 === 0) p.motion = 0;
     const g = ringGovernor(p, loop, aspect, height, view);
     const f = ringFrame(p, (rnd() - .2) * 200, loop, aspect, height, view);
-    for (const v of [...Object.values(g).filter(v => typeof v === 'number'), f.count, f.flowPhase, f.drift, f.spin, ...f.lo, ...f.centre, f.weight, f.contrast, f.tunnel] as number[]) assert.ok(Number.isFinite(v), `non-finite at ${i}`);
+    for (const v of [...Object.values(g).filter(v => typeof v === 'number'), f.count, f.flowPhase, f.drift, f.spin, ...f.lo, ...f.centre, f.weight, f.contrast, f.tunnel, f.extraScale, f.tearSteps, f.floor] as number[]) assert.ok(Number.isFinite(v), `non-finite at ${i}`);
     assert.ok(f.count >= 1 && f.weight >= .05 && f.weight <= .95);
   }
 });
@@ -169,6 +176,60 @@ test('the rings kind has the spec parameters and hides what does not apply', () 
 
 test('instrumentFragment("rings") declares every uRing uniform the hook sets', () => {
   const source = instrumentFragment('rings');
-  for (const name of ['uRingCount', 'uRingFlowPhase', 'uRingDrift', 'uRingSpin', 'uRingLo', 'uRingCentre', 'uRingWeight', 'uRingContrast', 'uRingTunnel', 'uRingFloor'])
+  for (const name of ['uRingCount', 'uRingFlowPhase', 'uRingDrift', 'uRingSpin', 'uRingLo', 'uRingCentre', 'uRingWeight', 'uRingContrast', 'uRingTunnel', 'uRingFloor', 'uRingTearSteps'])
     assert.match(source, new RegExp(`uniform (float|vec2) [^;]*\\b${name}\\b`), name);
+});
+
+// Every motion from first principles: the breath and flow as above, plus the travel rates measured on the frames themselves,
+// turned into rings per second with the shader's own constants (wobble 1.6*.7*speed, wander, Prism spin .0042, patches .0056*.5 per axis).
+const allMotion = (p: Record<string, number>, loop: number, aspect: number, height: number, view: number) => {
+  const g = ringGovernor(p, loop, aspect, height, view), steps = 2000, dt = loop / steps;
+  let lo = 0, centre = 0, spin = 0, n = 0, last = ringFrame(p, 0, loop, aspect, height, view);
+  for (let i = 1; i <= steps; i++) {
+    const f = ringFrame(p, i / steps * TAU, loop, aspect, height, view);
+    lo = Math.max(lo, Math.hypot(f.lo[0] - last.lo[0], f.lo[1] - last.lo[1]) / dt);
+    centre = Math.max(centre, Math.hypot(f.centre[0] - last.centre[0], f.centre[1] - last.centre[1]) / dt);
+    spin = Math.max(spin, circ(f.spin, last.spin, TAU) / dt);
+    n = Math.max(n, f.count); last = f;
+  }
+  const gain = n * (p.ringSpacing > .5 ? .18 / .02 : 1), slope = 2.74;
+  const extras = 1.6 * p.ringWobble * slope * .7 * p.ringWobbleSpeed * lo + gain * centre + gain * .0042 * p.prismAmount * spin + gain * .0056 * p.prismPatches * slope * .5 * Math.SQRT2 * lo;
+  return worstEdge(p, g, loop, aspect, view) + extras;
+};
+
+test('breath, flow, wobble, wander, Prism spin and patches together stay under the cap', () => {
+  const rnd = lcg(23);
+  for (const tier of [0, 1]) {
+    const cap = RING_TIERS[tier].edgeHz;
+    for (let i = 0; i < 120; i++) {
+      const extreme = i < 6;
+      const p: Record<string, number> = { ...randomParams(rnd), ringSafety: tier, motion: 1, ringBreath: rnd(), ...(extreme ? { ringWobble: 1, ringWobbleSpeed: 2, cycles: 8, prismSpin: 3, prismAmount: 3, prismPatches: 3, ringWander: 1, ringsHigh: 260, ringSpacing: i % 2, ringCentreX: .5, ringCentreY: -.5 } : {}) };
+      const loop = extreme ? 4 : 1 + rnd() * 120, aspect = .6 + rnd() * 2.4, height = 400 + rnd() * 3000, view = 1 + rnd() * 3;
+      const m = allMotion(p, loop, aspect, height, view);
+      assert.ok(m <= cap * 1.02, `measured ${m} > ${cap} at ${i} (tier ${tier})`);
+      assert.ok(ringGovernor(p, loop, aspect, height, view).edgeHz <= cap + 1e-9);
+    }
+  }
+});
+
+test('Prism spin keeps whole turns and closes the loop when the cap cuts it', () => {
+  const p = { ...DEFAULTS, ringSafety: 1, prismSpin: 3, prismAmount: 3 };
+  const g = ringGovernor(p, 4, ASPECT, 1080);
+  assert.ok(Number.isInteger(g.spinTurns) && Math.abs(g.spinTurns) < 3);
+  assert.equal(ringGovernor({ ...p, ringSafety: 2 }, 4, ASPECT, 1080).spinTurns, 3);
+});
+
+test('the tear re-deals no faster than the cap', () => {
+  for (const tier of [0, 1]) for (const [cycles, loop] of [[8, 4], [8, 20], [1, 4], [1, 20]]) {
+    const f = ringFrame({ ...DEFAULTS, ringSafety: tier, cycles, ringTear: 1 }, 1, loop, ASPECT, 1080);
+    assert.ok(Number.isInteger(f.tearSteps) && f.tearSteps >= 1 && f.tearSteps <= 24);
+    assert.ok(f.tearSteps * cycles / loop <= RING_TIERS[tier].edgeHz, `tier ${tier} cycles ${cycles} loop ${loop}`);
+  }
+  assert.equal(ringFrame({ ...DEFAULTS, ringSafety: 2, cycles: 8 }, 1, 4, ASPECT, 1080).tearSteps, 24);
+});
+
+test('an off-centre ring reaches the far corner', () => {
+  const p = { ...DEFAULTS, ringCentreX: .5, ringCentreY: -.5, ringWander: 0 };
+  assert.ok(Math.abs(ringExtent(p, ASPECT) - Math.hypot(ASPECT / 2 + .5, 1)) < 1e-9);
+  assert.ok(ringExtent(p, ASPECT) > 1.7 && ringGovernor(p, 20, ASPECT, 1080).slope < ringGovernor({ ...p, ringCentreX: 0, ringCentreY: 0 }, 20, ASPECT, 1080).slope);
 });

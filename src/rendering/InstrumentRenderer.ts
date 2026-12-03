@@ -8,7 +8,7 @@ import { phraseTime } from './flow-field';
 import { InkSimulation } from './InkSimulation';
 import { ReliefRenderer } from './ReliefRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
-import { RING_TIERS, ringFrame } from '../core/rings';
+import { ringFrame } from '../core/rings';
 
 type Draw=(material:THREE.ShaderMaterial,target:THREE.WebGLRenderTarget)=>void;
 const SIZE=384,ITERATIONS=1100;
@@ -16,8 +16,7 @@ const SIZE=384,ITERATIONS=1100;
 const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width:number,height:number,clip:number)=>Record<string,number|number[]>>>={
  rings:(layer,phase,width,height,clip)=>{
   const f=ringFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
-  return {uRingCount:f.count,uRingFlowPhase:f.flowPhase,uRingDrift:f.drift,uRingSpin:f.spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,
-   uRingFloor:RING_TIERS[Math.min(2,Math.max(0,Math.round(layer.params.ringSafety??1)))].pixelFloor};
+  return {uRingCount:f.count,uRingFlowPhase:f.flowPhase,uRingDrift:f.drift,uRingSpin:f.spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,uRingFloor:f.floor,uRingTearSteps:f.tearSteps};
  },
 };
 const rdCommon=/* glsl */`
