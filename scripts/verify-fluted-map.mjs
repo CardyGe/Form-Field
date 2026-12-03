@@ -11,6 +11,7 @@
 // light is that tint averaged in linear light instead of in bytes.
 // Writes work/fluted-map/*.png (capture | reference | difference × 4: at most 240 × 135 wall pixels at the top centre of the shape,
 // enlarged to 480 wide) and results.json.
+// Fails (exit 1) on a wrong tint: see the thresholds at the end.
 // Uses a throwaway user-data folder under work/fluted-map/; never the real app data.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -220,5 +221,13 @@ await fs.writeFile(path.join(out, 'results.json'), JSON.stringify(rows, null, 2)
 const pad = (v, n) => String(v ?? '-').padEnd(n);
 console.log(`\n${pad('look', 22)}${pad('size', 6)}${pad('mode', 9)}${pad('texture', 11)}${pad('ref', 5)}${pad('mean', 7)}${pad('tint', 7)}${pad('light', 7)}${pad('top', 7)}bottom`);
 for (const r of rows) console.log(`${pad(r.look, 22)}${pad(r.size, 6)}${pad(r.mode, 9)}${pad(r.texture, 11)}${pad(r.reference, 5)}${pad(r.mean, 7)}${pad(r.tint, 7)}${pad(r.lightTint, 7)}${pad(r.top, 7)}${r.bottom ?? '-'}`);
-const over = rows.filter(r => !r.look.includes('wide') && r.mean > 12);
-console.log(over.length ? `over 12/255: ${over.map(r => `${r.look} ${r.size} ${r.mode} (${r.mean})`).join(', ')}` : 'every fluted case is within 12/255 of its reference');
+// The check, on the fluted rows (the wide-rib controls only calibrate). Thresholds sit just above the worst values measured
+// after 7e95d1b: light tint 5.55 (Neon Ribs 8% flat) and, where the floor has not engaged (25% and up), mean 5.68 (Neon Ribs 25%
+// corners). The byte mean is not judged below 25%: there ribs under the floor fade to an even tint by design, the 4x reference keeps them.
+const LIGHT_MAX = 7, MEAN_MAX = 7;
+const failures = rows.filter(r => !r.look.includes('wide')).flatMap(r => [
+  ...(r.lightTint > LIGHT_MAX ? [`${r.look} ${r.size} ${r.mode}: light tint ${r.lightTint} is ${(r.lightTint - LIGHT_MAX).toFixed(2)} over ${LIGHT_MAX}`] : []),
+  ...(parseInt(r.size) >= 25 && r.mean > MEAN_MAX ? [`${r.look} ${r.size} ${r.mode}: mean ${r.mean} is ${(r.mean - MEAN_MAX).toFixed(2)} over ${MEAN_MAX}`] : []),
+]);
+console.log(failures.length ? `FAIL\n  ${failures.join('\n  ')}` : `ok    every fluted case within light tint ${LIGHT_MAX} and, from 25% up, mean ${MEAN_MAX} of its reference`);
+if (failures.length) process.exitCode = 1;
