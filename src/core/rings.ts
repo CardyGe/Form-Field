@@ -1,7 +1,6 @@
 // Prism Rings model: the rate-aware breath, safety tiers and governor. Pure maths; the renderer only reads the frame.
 const TAU = Math.PI * 2;
 const CLIP_SLOPE = 22; // rings per height per second: the source clip's own rate
-const TUNNEL_EXTENT = .72; // Tunnel edge cycling is independent of Pattern scale
 const GROWTH = .55; // ln per second while the count is still sparse
 
 export interface RingTier { name: 'Gentle' | 'Show' | 'Open'; edgeHz: number; contrast: number; pixelFloor: number }
@@ -18,12 +17,16 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const fract = (v: number) => v - Math.floor(v);
 const tierOf = (p: Params) => RING_TIERS[clamp(Math.round(num(p, 'ringSafety', 1)), 0, 2)];
 const loopOf = (seconds: number) => seconds > 0 && Number.isFinite(seconds) ? seconds : 20;
+const positive = (v: number, fallback: number) => v > 0 && Number.isFinite(v) ? v : fallback;
 const cyclesOf = (p: Params) => Math.max(1, Math.round(num(p, 'cycles', 1)));
 
 /** r_max in field units: the farthest screen distance from the centre, including Pattern scale and Field stretch. */
 export function ringExtent(p: Params, aspect: number, viewScale = 1): number {
-  return num(p, 'scale', 1) * Math.hypot(aspect / 2 / Math.max(num(p, 'stretch', 1), .05), .5) * viewScale;
+  return Math.max(num(p, 'scale', 1), 1e-3) * Math.hypot(positive(aspect, 16 / 9) / 2 / Math.max(num(p, 'stretch', 1), .05), .5) * positive(viewScale, 1);
 }
+
+// Tunnel phase is .18*N*ln r, so a fixed pixel at radius r sees .18*dN/dt*ln r; the shader fades r < .02 to the mean.
+const tunnelExtent = (p: Params, aspect: number, viewScale: number) => .18 * Math.max(4, Math.abs(Math.log(ringExtent(p, aspect, viewScale))));
 
 export interface RingGovernor { slope: number; high: number; low: number; flow: number; edgeHz: number; limited: boolean }
 
@@ -49,10 +52,12 @@ export function ringGovernor(p: Params, loopSeconds: number, aspect: number, hei
   const tier = tierOf(p), loop = loopOf(loopSeconds), open = !Number.isFinite(tier.edgeHz);
   const want = Math.round(num(p, 'ringFlow', 2));
   const flow = Math.sign(want) * Math.min(Math.abs(want), open ? Infinity : Math.floor(.4 * tier.edgeHz * loop)) + 0;
-  const extent = num(p, 'ringSpacing', 0) > .5 ? TUNNEL_EXTENT : ringExtent(p, aspect, viewScale);
+  const extent = num(p, 'ringSpacing', 0) > .5 ? tunnelExtent(p, aspect, viewScale) : ringExtent(p, aspect, viewScale);
   const slope = open ? CLIP_SLOPE : Math.min(CLIP_SLOPE, Math.max(.2, tier.edgeHz - Math.abs(flow) / loop) / extent);
   const wanted = Math.max(1, num(p, 'ringsHigh', 115));
-  const high = Math.min(wanted, height > 0 ? height / tier.pixelFloor : Infinity);
+  // rings are field units: on screen the period is height / (N * scale * viewScale)
+  const zoom = Math.max(num(p, 'scale', 1), 1e-3) * positive(viewScale, 1);
+  const high = Math.min(wanted, positive(height, 1080) / (tier.pixelFloor * zoom));
   const low = clamp(num(p, 'ringsLow', 7), 1, Math.max(1, high));
   const g: RingGovernor = { slope, high: Math.max(high, low), low, flow, edgeHz: 0, limited: false };
   const steps = 192, tb = loop / cyclesOf(p);

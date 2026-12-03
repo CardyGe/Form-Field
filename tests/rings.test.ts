@@ -34,21 +34,35 @@ test('the tiers are Gentle, Show, Open', () => {
   assert.equal(RING_TIERS[2].edgeHz, Infinity);
 });
 
+// Worst on-screen rate from first principles: Even rings cross r_max at N' * r_max; Tunnel is .18 * N' * ln r at a fixed radius r in [.02, r_max].
+const worstEdge = (p: Record<string, number>, g: ReturnType<typeof ringGovernor>, loop: number, aspect: number, view: number) => {
+  const tb = loop / p.cycles, rmax = ringExtent(p, aspect, view);
+  let dn = 0;
+  for (let k = 0; k < 600; k++) dn = Math.max(dn, Math.abs(ringCount((k + 1) / 600, g, p, loop) - ringCount(k / 600, g, p, loop)) / (tb / 600));
+  let weight = rmax;
+  if (p.ringSpacing > .5) { weight = 0; for (let k = 0; k <= 200; k++) weight = Math.max(weight, .18 * Math.abs(Math.log(.02 * Math.pow(Math.max(rmax, .02) / .02, k / 200)))); }
+  return dn * weight + Math.abs(g.flow) / loop;
+};
+
 test('edge cycling never exceeds the tier cap', () => {
   const rnd = lcg(7);
   for (const tier of [0, 1]) {
     const cap = RING_TIERS[tier].edgeHz;
     for (let i = 0; i < 200; i++) {
-      const p: Record<string, number> = { ...randomParams(rnd), ringSafety: tier, motion: 1, ringBreath: rnd() };
-      const loop = 1 + rnd() * 300, aspect = .6 + rnd() * 2.4, view = 1 + rnd() * 3;
+      const fixed = i < 4 ? [{ scale: 1, v: 1 }, { scale: 4, v: 1 }, { scale: 1, v: 20 }, { scale: 4, v: 20 }][i] : undefined;
+      const p: Record<string, number> = { ...randomParams(rnd), ringSafety: tier, motion: 1, ringBreath: rnd(), ...(fixed ? { scale: fixed.scale, ringSpacing: 1 } : {}) };
+      const loop = 1 + rnd() * 300, aspect = .6 + rnd() * 2.4, view = fixed ? fixed.v : 1 + rnd() * 3;
       const g = ringGovernor(p, loop, aspect, 400 + rnd() * 3000, view);
       assert.ok(g.edgeHz <= cap + 1e-9, `governor ${g.edgeHz} > ${cap}`);
-      const tb = loop / p.cycles, extent = p.ringSpacing > .5 ? .72 : ringExtent(p, aspect, view);
-      let m = 0;
-      for (let k = 0; k < 600; k++) m = Math.max(m, Math.abs(ringCount((k + 1) / 600, g, p, loop) - ringCount(k / 600, g, p, loop)) / (tb / 600));
-      assert.ok(m * extent + Math.abs(g.flow) / loop <= cap * 1.02, `measured ${m * extent + Math.abs(g.flow) / loop} > ${cap}`);
+      const m = worstEdge(p, g, loop, aspect, view);
+      assert.ok(m <= cap * 1.02, `measured ${m} > ${cap} (spacing ${p.ringSpacing}, scale ${p.scale}, view ${view})`);
     }
   }
+});
+
+test('Tunnel at 16:9 and scale 1 keeps the .72 extent', () => {
+  const even = ringGovernor(DEFAULTS, 20, ASPECT, 1080).slope, tunnel = ringGovernor({ ...DEFAULTS, ringSpacing: 1 }, 20, ASPECT, 1080).slope;
+  assert.ok(Math.abs(tunnel / even - ringExtent(DEFAULTS, ASPECT) / .72) < 1e-9);
 });
 
 test('the governor clamps low to high and flow to 40% of the cap', () => {
@@ -68,6 +82,13 @@ test('the pixel floor lowers high', () => {
   assert.equal(g.limited, true);
 });
 
+test('the pixel floor follows Pattern scale and view scale', () => {
+  assert.equal(ringGovernor({ ...DEFAULTS, ringsHigh: 260, scale: 4 }, 20, ASPECT, 1080).high, 90);
+  assert.equal(ringGovernor({ ...DEFAULTS, ringsHigh: 260 }, 20, ASPECT, 1080, 20).high, 18);
+  assert.equal(ringGovernor({ ...DEFAULTS, ringsHigh: 100 }, 20, ASPECT, 1080, .1).high, 100);
+  assert.ok(1080 / (ringGovernor({ ...DEFAULTS, ringsHigh: 260, scale: 4 }, 20, ASPECT, 1080).high * 4) >= 3);
+});
+
 test('a zoomed layer is limited by its view scale', () => {
   const one = ringGovernor(DEFAULTS, 20, ASPECT, 1080, 1).slope;
   const twenty = ringGovernor(DEFAULTS, 20, ASPECT, 1080, 20).slope;
@@ -78,6 +99,7 @@ test('the frame closes over the loop', () => {
   for (const cycles of [1, 3]) for (const ringSpacing of [0, 1]) for (const x of [0, .13, .5, .77]) {
     const p = { ...DEFAULTS, cycles, ringSpacing, prismSpin: 2, ringWeightDrift: .6, ringWander: .4, phaseOffset: .2 };
     const a = ringFrame(p, x * TAU, 20, ASPECT, 1080), b = ringFrame(p, x * TAU + TAU, 20, ASPECT, 1080);
+    assert.ok(Math.abs(ringFrame({ ...p, motion: 0 }, x * TAU, 20, ASPECT, 1080).count - ringFrame({ ...p, motion: 0 }, x * TAU + TAU, 20, ASPECT, 1080).count) < 1e-9);
     assert.ok(Math.abs(a.count - b.count) < 1e-9);
     assert.ok(circ(a.flowPhase, b.flowPhase, 1) < 1e-9);
     assert.ok(circ(a.drift, b.drift, TAU) < 1e-9);
@@ -102,6 +124,12 @@ test('missing keys fall back to the spec defaults', () => {
   assert.deepEqual(a, b);
 });
 
+test('a non-finite aspect, height or view scale falls back', () => {
+  const ok = ringFrame(DEFAULTS, 1, 20, ASPECT, 1080, 1);
+  assert.deepEqual(ringFrame(DEFAULTS, 1, 20, NaN, NaN, NaN), ok);
+  assert.deepEqual(ringFrame(DEFAULTS, 1, 20, Infinity, -5, 0), ok);
+});
+
 test('motion 0 holds one picture', () => {
   const p = { ...DEFAULTS, motion: 0, prismSpin: 2 };
   const first = ringFrame(p, 0, 20, ASPECT, 1080);
@@ -113,8 +141,10 @@ test('every output is finite across a 10,000-value fuzz', () => {
   const rnd = lcg(11), loops = [0, .01, 4, 600];
   for (let i = 0; i < 10000; i++) {
     const p = randomParams(rnd), loop = loops[i % 4];
-    const g = ringGovernor(p, loop, .3 + rnd() * 4, rnd() * 4400, .1 + rnd() * 30);
-    const f = ringFrame(p, (rnd() - .2) * 200, loop, .3 + rnd() * 4, rnd() * 4400, .1 + rnd() * 30);
+    const bad = [NaN, Infinity, 0, -1], aspect = i % 7 === 0 ? bad[i % 4] : .3 + rnd() * 4, height = i % 11 === 0 ? bad[i % 4] : rnd() * 4400, view = i % 13 === 0 ? bad[i % 4] : .1 + rnd() * 30;
+    if (i % 5 === 0) p.motion = 0;
+    const g = ringGovernor(p, loop, aspect, height, view);
+    const f = ringFrame(p, (rnd() - .2) * 200, loop, aspect, height, view);
     for (const v of [...Object.values(g).filter(v => typeof v === 'number'), f.count, f.flowPhase, f.drift, f.spin, ...f.lo, ...f.centre, f.weight, f.contrast, f.tunnel] as number[]) assert.ok(Number.isFinite(v), `non-finite at ${i}`);
     assert.ok(f.count >= 1 && f.weight >= .05 && f.weight <= .95);
   }
