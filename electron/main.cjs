@@ -168,9 +168,9 @@ function setupIPC() {
   });
   // Save in place only to the file this project was opened from or saved to, and only while the project is that file's (same id):
   // see project-files.cjs. Only a path the user picked in a native dialog is ever held, so the renderer cannot name a path.
-  handle('saveProject', async (project, saveAs) => {
+  handle('saveProject', async (project, saveAs, shown) => {
     const saved = validateProject(project);
-    const own = projectFile.inPlace(saved.id);
+    const own = projectFile.inPlace(saved.id, shown);
     if (saveAs !== true && own) {
       await atomicWrite(own, JSON.stringify(saved, null, 2));
       return { canceled: false, path: own };
@@ -284,6 +284,8 @@ function createWindow() {
     closeWaiter?.finish(new Error('The editor stopped before it could save its latest changes.')); manager.interruptAll().catch(error => console.error(error));
     if (quitting || studio.isDestroyed() || details?.reason === 'clean-exit' || !mayReload(Date.now())) return;
     studio.webContents.once('did-finish-load', () => liveControl?.studioReloaded());
+    // The reloaded page shows no file: ⌘S asks where until a file is opened or saved again.
+    projectFile.forget();
     studio.webContents.reload();
   });
   window.webContents.on('did-fail-load', (_event, code, description) => { if (code !== -3) console.error(`Studio could not load: ${description}`); });

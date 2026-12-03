@@ -20,8 +20,11 @@ function createProjectFile() {
     },
     saved(path, id) { current = { path, id }; },
     forget() { current = null; pending = null; },
-    /** The path to write without asking, or null: Save then asks where, as Save As does. */
-    inPlace(id) { return current && typeof id === 'string' && id === current.id ? current.path : null; },
+    /**
+     * The path to write without asking, or null: Save then asks where, as Save As does. Two files may share an id (Save As
+     * keeps it), so the window also says which file it shows; that only confirms the held path, it never names one to write.
+     */
+    inPlace(id, shown) { return current && typeof id === 'string' && id === current.id && typeof shown === 'string' && shown === current.path ? current.path : null; },
   };
 }
 

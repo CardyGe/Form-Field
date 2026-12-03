@@ -391,24 +391,29 @@ export default function App() {
   const meridianPerformance = useMeridianPerformance({ layer: selected, enabled: mode === 'studio' && !exportOpen, edit: (change, id) => editLayer(change, id), notify });
   const beginGesture = () => { if (!gesture.current) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; gesture.current = true; } };
   const endGesture = () => { gesture.current = false; setHistoryRevision(n => n + 1); };
-  const undo = () => { const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); replace(prev, false); } };
-  const redo = () => { const next = future.current.pop(); if (next) { history.current.push(projectRef.current); replace(next, false); } };
+  // The file a composition came from, noted when Open, New, Undo or Redo leaves it, so stepping back across an Open shows
+  // (and ⌘S saves to) that composition's own file, never the one opened after it.
+  const fileOf = useRef(new WeakMap<Project, string>()).current;
+  const step = (to: Project) => { fileOf.set(projectRef.current, filePath); replace(to, false); const file = fileOf.get(to); if (file !== undefined) setFilePath(file); };
+  const undo = () => { const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); step(prev); } };
+  const redo = () => { const next = future.current.pop(); if (next) { history.current.push(projectRef.current); step(next); } };
   const [filePath, setFilePath] = useState('');
   const fileName = filePath.split('/').pop() ?? '';
   const save = async (saveAs = false) => { try {
     const snapshot = validateProject(projectRef.current);
-    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs); if (!result.canceled) { setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
+    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs, filePath); if (!result.canceled) { setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
     else { download(new TextEncoder().encode(JSON.stringify(projectRef.current, null, 2)), `${projectRef.current.name}.formfield`, 'application/json'); notify('Project downloaded.'); }
   } catch (e) { reportError(String(e)); } };
   // Recorded like any edit, so Undo brings the previous composition back.
   const newProject = async () => { try {
     const next = createProject();
+    fileOf.set(projectRef.current, filePath);
     rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; setFilePath('');
     await window.studio?.forgetProjectPath();
     notify('New composition. Undo brings the previous one back.');
   } catch (e) { reportError(String(e)); } };
   const open = async () => { try {
-    if (window.studio) { const result = await window.studio.openProject(); if (result.project) { const next = validateProject(result.project); rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; setFilePath(result.path ?? ''); await window.studio.adoptProjectPath(next.id); } }
+    if (window.studio) { const result = await window.studio.openProject(); if (result.project) { const next = validateProject(result.project); fileOf.set(projectRef.current, filePath); rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; setFilePath(result.path ?? ''); await window.studio.adoptProjectPath(next.id); } }
     else { const input = document.createElement('input'); input.type = 'file'; input.accept = '.formfield,.json'; input.onchange = async () => { try { const file = input.files?.[0]; if (file) { const next = validateProject(JSON.parse(await file.text())); rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; } } catch (e) { reportError(String(e)); } }; input.click(); }
   } catch (e) { reportError(String(e)); } };
 

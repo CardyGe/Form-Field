@@ -80,7 +80,7 @@ Files saved with pinned macros open in this build. The 0.17 show build does not 
 - **Print screen finish:** any layer except Graphic Patterns can be redrawn as halftone dots, a line screen or an ordered dither (Finish → Print screen), limited by tone or to its edges, with seven new finishes.
 - **Glow finish:** any layer except Graphic Patterns and Oscilloscope can bloom its bright areas (Finish → Glow), with four new finishes: Soft Glow, Dream Haze, Hot Highlights and Glowing Trails.
 - **Glitch for any feedback:** Glitch echo and the corruption controls from Feedback Glitch work in any layer's Feedback finish.
-- **Files:** **New** (⌘N) starts a fresh composition and Undo brings the previous one back. **Save** (⌘S) writes to the file you last opened or saved, while that file's composition is the one open (after a refused Open, or an Open you undid, it asks where to save); ⇧⌘S or Shift-click saves as a new file. The file name shows in the header.
+- **Files:** **New** (⌘N) starts a fresh composition and Undo brings the previous one back. **Save** (⌘S) writes to the file you last opened or saved, while that file's composition is the one open and its name is the one in the header (after a refused Open, an Open you undid, or a crash, it asks where to save; Undo past an Open shows the earlier file's name again); ⇧⌘S or Shift-click saves as a new file. The file name shows in the header.
 - **Finer control:** double-click a slider or its label to reset it. Hold Shift while dragging a slider, or with the arrow keys, to move it a tenth as far.
 - **Smoother playback with images:** imported images and image masks are no longer copied on every frame.
 

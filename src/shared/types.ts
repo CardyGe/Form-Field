@@ -160,7 +160,8 @@ export interface StudioBridge {
   loadAutosave(): Promise<Project | null>;
   saveAutosave(project: Project): Promise<void>;
   /** Saves to the file last opened or saved; asks for a file when there is none or saveAs is true. */
-  saveProject(project: Project, saveAs?: boolean): Promise<{ canceled: boolean; path?: string }>;
+  /** `filePath`: the file the window shows this project came from; ⌘S writes in place only when it is the app's own record of it. */
+  saveProject(project: Project, saveAs?: boolean, filePath?: string): Promise<{ canceled: boolean; path?: string }>;
   /** A new project has no file: the next save asks where to put it. */
   forgetProjectPath(): Promise<void>;
   openProject(): Promise<{ canceled: boolean; project?: Project; path?: string }>;

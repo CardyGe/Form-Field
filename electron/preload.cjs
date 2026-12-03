@@ -32,7 +32,7 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
   getStatus: () => invoke('getStatus'),
   loadAutosave: () => invoke('loadAutosave'),
   saveAutosave: project => invoke('saveAutosave', project),
-  saveProject: (project, saveAs) => invoke('saveProject', project, saveAs === true),
+  saveProject: (project, saveAs, filePath) => invoke('saveProject', project, saveAs === true, typeof filePath === 'string' ? filePath : ''),
   forgetProjectPath: () => invoke('forgetProjectPath'),
   openProject: () => invoke('openProject'),
   adoptProjectPath: id => invoke('adoptProjectPath', id),
