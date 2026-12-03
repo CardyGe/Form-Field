@@ -4,7 +4,7 @@ import { hasOrbital, hasRings, needsClock } from '../src/core/orbital';
 import { createLayer, createProject } from '../src/core/project';
 import { ringFrame } from '../src/core/rings';
 import { loopSeconds, realLoopSeconds, sourceLoopSeconds } from '../src/map/playout';
-import { CPU_UNIFORMS } from '../src/rendering/InstrumentRenderer';
+import { CPU_UNIFORMS, type InstrumentRenderer } from '../src/rendering/InstrumentRenderer';
 import { StudioRenderer } from '../src/rendering/StudioRenderer';
 import type { Layer } from '../src/shared/types';
 
@@ -89,15 +89,15 @@ test('live, a link jump in ring count moves at the frame\'s slope; Open, export,
 // Feedback and slit draw the layer at many phases a frame through plainSource, so they cannot share the clock's one instant:
 // they get its real loop for the cap, and Endless draws as Loop there so a slice never jumps.
 test('the feedback/slit path governs with the clock\'s real loop, and Endless draws as Loop there', () => {
-  const calls: unknown[][] = [];
+  const calls: Parameters<InstrumentRenderer['draw']>[] = []; // typed by draw's own signature, so a reorder there breaks tsc here
   const fake = Object.assign(Object.create(StudioRenderer.prototype), {
     width: W, height: H, tiling: false, surface: { uniforms: {} }, source: { texture: null }, previewPlaying: true, frameLoop: .47,
-    instruments: { draw: (...args: unknown[]) => calls.push(args) },
+    instruments: { draw: (...args: Parameters<InstrumentRenderer['draw']>) => calls.push(args) },
   });
   const plain = (layer: Layer, phase: number) => {
     calls.length = 0;
     (StudioRenderer.prototype as unknown as { plainSource(l: Layer, p: number, d: number): void }).plainSource.call(fake, layer, phase, 20);
-    const [l, ph, w, h, , , , , clip, clock, live, path] = calls[0] as [Layer, number, number, number, unknown, unknown, unknown, unknown, number, undefined, boolean, { loop?: number }];
+    const [l, ph, w, h, , , , , clip = 0, clock, live, path] = calls[0];
     return hook(l, ph, w, h, clip, { clock, live, plain: path, state: new Map() });
   };
   const l = rings(), e = rings({ ringPlayback: 1 }), phase = 2.1;
