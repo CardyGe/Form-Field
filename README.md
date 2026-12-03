@@ -435,7 +435,7 @@ The shared optical helpers also improve existing instruments: **Surface → Opti
 
 `node scripts/verify-instruments.mjs` checks every look, every control, transparency, loop closure, seek reproducibility and transformed portrait/square/landscape coverage. `node scripts/verify-instruments-ui.mjs` exercises their editor controls and native PNG/ProRes exports in an isolated profile. Neither changes the working composition.
 
-**Prism Rings** is breathing concentric rings that split into colour. A **Safety** setting caps how fast ring edges may change, how strong the contrast may be, and how close rings may sit in pixels: **Gentle** 3 Hz, contrast to 0.5, 4 px; **Show** (the default) 8 Hz, contrast to 1.0, 3 px; **Open** no speed cap, contrast to 1.0, 2 px. No setting is a certified photosensitivity test.
+**Prism Rings** is breathing concentric rings that split into colour. A **Safety** setting caps how fast the rings' edges may change, how strong the contrast may be, and how close rings may sit in pixels: **Gentle** 3 Hz, contrast to 0.5, 4 px; **Show** (the default) 8 Hz, contrast to 1.0, 3 px; **Open** no speed cap, contrast to 1.0, 2 px. The speed cap covers the rings' own motion at normal playback speed. Map and Perform speed, tempo sync, Motion routes, sound and MIDI links, and finishes such as Echo are not yet counted. No setting is a certified photosensitivity test.
 
 ## Graphic Patterns controls
 
