@@ -1,9 +1,12 @@
 // Prism Rings stills: every rings look at loop phases 0, .25, .5 and .75, 960x540, into work/prism-rings/.
+// The loop is the app's default project length (10 s); --loop <s> renders another.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
+const at=process.argv.indexOf('--loop'),loop=at>0?Number(process.argv[at+1]):undefined;
+if(loop!==undefined&&!(loop>0))throw Error('--loop needs seconds above 0');
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/prism-rings'),shell=path.join(out,'shell');
 await fs.mkdir(shell,{recursive:true});
 await build({stdin:{contents:`export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset} from './src/core/project';export {INSTRUMENTS} from './src/core/instruments';`,resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile:path.join(shell,'renderer.js'),logLevel:'silent'});
@@ -16,12 +19,12 @@ let written=0;
 try{
  const ids=await page.evaluate(async()=>{
   const m=await import('./renderer.js'),r=new m.StudioRenderer(document.querySelector('canvas'));
-  // 20 s: the breath length the looks are tuned at (Show peaks about 71 rings).
-  window.still=(id,phase)=>r.exportPNG({...m.createProject(),duration:20,layers:[m.applyPreset(m.createLayer('rings'),id)]},phase,960,540).then(b=>Array.from(b));
+  // createProject()'s duration is what the app shows (Show peaks about 37 rings at 10 s, 73 at 20 s).
+  window.still=(id,phase,loop)=>r.exportPNG({...m.createProject(),...(loop?{duration:loop}:{}),layers:[m.applyPreset(m.createLayer('rings'),id)]},phase,960,540).then(b=>Array.from(b));
   return m.INSTRUMENTS.find(i=>i.kind==='rings').looks.map(l=>l.id);
  });
  for(const id of ids)for(let k=0;k<4;k++){
-  const bytes=Buffer.from(await page.evaluate(([id,phase])=>window.still(id,phase),[id,k*Math.PI/2]));
+  const bytes=Buffer.from(await page.evaluate(([id,phase,loop])=>window.still(id,phase,loop),[id,k*Math.PI/2,loop]));
   if(errors.length)throw Error(errors.join('\n'));
   await fs.writeFile(path.join(out,`${id}-t${k}.png`),bytes);written++;
  }
