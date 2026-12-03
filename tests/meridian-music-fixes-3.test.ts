@@ -16,7 +16,7 @@ const projectOf = (layers: Layer[]): Project => ({ ...createProject(), layers, d
 
 function solid(id: string, weight: number): Layer {
   const layer = createLayer('meridian'); layer.id = id;
-  Object.assign(layer.params, { scoreStyle: 2, macroDensity: 1, macroHeat: 1, ringWeight: weight, spokeWeight: weight, lightExposure: 4 }); // Bright enough that the live picture's lines light over a quarter of the frame.
+  Object.assign(layer.params, { scoreStyle: 2, macroDensity: 1, macroHeat: 1, ringWeight: weight, spokeWeight: weight, lightExposure: 4, safetyFlashGuard: 1 }); // Bright enough that the live picture's lines light over a quarter of the frame.
   return layer;
 }
 type Mode = 'export' | 'live';

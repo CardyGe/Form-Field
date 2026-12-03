@@ -52,7 +52,7 @@ async function ensureCameraAccess(systemPreferences) {
 }
 
 const fs = require('node:fs/promises');
-const { createOutputWindow } = require('./output-window.cjs');
+const { createOutputWindow, sameDisplay } = require('./output-window.cjs');
 const path = require('node:path');
 
 const MESSAGE_LIMIT = 16 * 1024;
@@ -117,12 +117,18 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
     if (!fromStudio(event)) throw new Error('This window cannot control Live.');
     return operation(...args);
   });
-  const closeOutput = () => { if (alive(output)) output.close(); };
+  const closeWindow = () => { if (alive(output)) output.close(); };
+  // The display the output was on when it was unplugged, to reopen it there when it comes back. Any deliberate open or close forgets it.
+  let lost = null;
+  const closeOutput = () => { lost = null; closeWindow(); };
+  // Blackout and the Output guard as last sent to the open output: a studio page that reloads takes them back, so neither is lost.
+  let held = { blackout: false, flashGuard: false };
+  const tellReloaded = () => { if (alive(output)) tellStudio('studio:live:output', true, { ...held }); };
 
   // Saves and loads run one after another: Map opening as the Live screen closes must read the Live screen's last save.
   let settingsQueue = Promise.resolve();
   const queued = work => { const next = settingsQueue.then(work, work); settingsQueue = next.catch(() => {}); return next; };
-  handle('loadSettings', () => queued(() => loadSettings(settingsFile)));
+  handle('loadSettings', () => { tellReloaded(); return queued(() => loadSettings(settingsFile)); });
   handle('saveSettings', settings => queued(() => saveSettings(settingsFile, settings)));
   handle('cameraAccess', () => ensureCameraAccess(systemPreferences));
   handle('microphoneAccess', () => ensureMicrophoneAccess(systemPreferences));
@@ -134,6 +140,11 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
   handle('openOutput', displayId => {
     const display = pickDisplay(screen.getAllDisplays(), displayId);
     if (!display) throw new Error('That display is no longer connected.');
+    // Already open there (reopened after a replug as installation mode asks again): never a second window.
+    if (alive(output) && output.displayId === display.id) return;
+    openOn(display);
+  });
+  function openOn(display) {
     // Only one artwork window at a time: Live and Map never share the screen.
     if (closeOtherOutput) closeOtherOutput();
     closeOutput();
@@ -142,26 +153,36 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
     const windowed = allowChecks && process.env.STUDIO_LIVE_TEST_WINDOW === '1';
     const { window, release } = createOutputWindow({ BrowserWindow, powerSaveBlocker, display, preload, title: 'Form & Field Live', windowed });
     output = window;
+    held = { blackout: false, flashGuard: false };
     window.on('closed', () => {
       release();
       if (output === window) { output = null; tellStudio('studio:live:output', false); }
     });
     open(window);
-  });
+  }
   handle('closeOutput', () => closeOutput());
 
   // The artwork page says when it is ready; only then is the studio told the output is open.
-  ipcMain.on('studio:live:ready', event => { if (fromOutput(event)) tellStudio('studio:live:output', true); });
+  // A page that says ready is new or reloaded itself: it has neither until the studio sends them.
+  ipcMain.on('studio:live:ready', event => { if (fromOutput(event)) { held = { blackout: false, flashGuard: false }; tellStudio('studio:live:output', true); } });
   // B pressed on the artwork window: the studio runs Blackout. Escape no longer closes the window.
   ipcMain.on('studio:live:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:live:from-output', { type: 'blackout-toggle' }); });
-  ipcMain.on('studio:live:send', (event, message) => { if (fromStudio(event) && alive(output) && acceptMessage(message)) output.webContents.send('studio:live:message', message); });
+  ipcMain.on('studio:live:send', (event, message) => {
+    if (!fromStudio(event) || !alive(output) || !acceptMessage(message)) return;
+    if (message.type === 'blackout' || message.type === 'flashGuard') held[message.type] = message.on === true;
+    output.webContents.send('studio:live:message', message);
+  });
   ipcMain.on('studio:live:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:live:state', state); });
   ipcMain.on('studio:live:preview', (event, bytes, fps) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:live:preview', bytes, Number.isFinite(fps) ? fps : 0); });
-  screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) closeOutput(); });
+  screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) { closeWindow(); lost = { id: display.id, bounds: display.bounds }; } });
+  // The projector is back: the output reopens there, and says ready, so the studio sends it its settings.
+  screen.on('display-added', (_event, display) => { if (lost && !alive(output) && sameDisplay(lost, display)) openOn(display); });
   // The studio keeps its list of displays current, so a projector can be plugged in or pulled out at any time.
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(change, () => tellStudio('studio:live:displays'));
 
-  return { closeOutput, isOutput: contents => alive(output) && contents === output.webContents };
+  return { closeOutput, isOpen: () => alive(output), isOutput: contents => alive(output) && contents === output.webContents,
+    // A studio page that reloaded with the output still open is told it is open, as when the output first said ready.
+    studioReloaded: tellReloaded };
 }
 
 module.exports = { isCameraWindow, allowPermission, allowPermissionCheck, ensureCameraAccess, ensureMicrophoneAccess, loadSettings, saveSettings, acceptMessage, acceptState, acceptPreview, pickDisplay, setupLive };

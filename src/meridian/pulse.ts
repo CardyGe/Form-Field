@@ -1,6 +1,7 @@
 import type { DisplayList } from './display-list';
 import { createRandom } from './random';
 import { euclid } from './rhythm';
+import { MERIDIAN_DEFAULTS } from './parameters';
 import { PRIMITIVE } from './types';
 
 /**
@@ -74,7 +75,7 @@ class Cell {
 const slots = Array.from({ length: SLOTS }, () => new Composition());
 const before = new Cell();
 const now = new Cell();
-const macro = { density: 0.5, tension: 0.5, chaos: 0.5, weight: 1, glitch: 0.5, heat: 0.5, scale: 1, heroEvery: 8, count: 1, guarded: false, flashGuard: true, busy: false };
+const macro = { density: 0.5, tension: 0.5, chaos: 0.5, weight: 1, glitch: 0.5, heat: 0.5, scale: 1, heroEvery: 8, count: 1, guarded: false, flashGuard: false, busy: false };
 let useCounter = 0;
 
 const clamp = (value: number, low: number, high: number): number => (value < low ? low : value > high ? high : value);
@@ -403,7 +404,7 @@ function readMacros(params: Readonly<Record<string, number>>, tickSeconds: numbe
   // 0 leaves a bare ring, the centre is as written, full is about two and a half times as much.
   macro.count = macro.density <= 0.5 ? 0.12 + macro.density * 1.76 : 1 + (macro.density - 0.5) * 3;
   macro.heroEvery = Math.max(2, Math.ceil(FLASH_GAP_SECONDS / (tickSeconds * 4)) * 4);
-  macro.flashGuard = params.safetyFlashGuard !== 0;
+  macro.flashGuard = (params.safetyFlashGuard ?? MERIDIAN_DEFAULTS.safetyFlashGuard) >= .5;
   macro.busy = macro.flashGuard && (macro.count > BUSY_COUNT || macro.chaos > BUSY_CHAOS);
   macro.guarded = macro.flashGuard && macro.weight > GUARD_WEIGHT && (tickSeconds < GUARD_TICK_SECONDS || macro.count > GUARD_COUNT);
 }

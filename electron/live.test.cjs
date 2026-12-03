@@ -239,3 +239,87 @@ test('B on the artwork window reaches the studio as a Blackout toggle; nothing e
   assert.equal(windows[0].destroyed, false, 'the artwork window stays open');
   assert.equal(listeners.has('studio:live:close'), false, 'the artwork window can no longer close itself');
 });
+
+test('a projector unplugged and plugged back in gets its output back; a deliberate close or another display does not', async () => {
+  const h = harness();
+  const projector = h.displays[1], open = () => h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  await open();
+  assert.equal(h.control.isOpen(), true);
+  h.screen.emit('display-removed', {}, projector);
+  assert.equal(h.control.isOpen(), false);
+  h.screen.emit('display-added', {}, { id: 3, bounds: { x: 0, y: 1000, width: 1280, height: 720 } });
+  assert.equal(h.windows.length, 1, 'another display is not the projector');
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2, 'reopened');
+  assert.equal(h.windows[1].displayId, 7);
+  assert.equal(h.control.isOpen(), true);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2, 'only once');
+  // Should macOS give it a new id, the same bounds still find it.
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, { ...projector, id: 70 });
+  assert.equal(h.windows.length, 3);
+  assert.equal(h.windows[2].displayId, 70);
+  // Closed by the operator while unplugged: it stays closed.
+  h.screen.emit('display-removed', {}, { ...projector, id: 70 });
+  await h.handlers.get('studio:live:closeOutput')(h.fromStudio);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 3);
+  // Closed on the wall itself (Cmd+Escape), with the display still there: nothing to reopen.
+  await open();
+  h.windows.at(-1).close();
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 4);
+  assert.equal(h.control.isOpen(), false);
+});
+
+test('a studio page that reloaded with the artwork window open is told it is open', async () => {
+  const h = harness();
+  const told = () => h.sent.filter(([channel, open]) => channel === 'studio:live:output' && open === true).length;
+  h.control.studioReloaded();
+  assert.equal(told(), 0);
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  h.control.studioReloaded();
+  assert.equal(told(), 1);
+});
+
+test('a reloaded studio page that loads Live\'s settings is told the output is open, with the Blackout and Output guard it has', async () => {
+  const h = harness();
+  const told = () => h.sent.filter(([channel, open]) => channel === 'studio:live:output' && open === true);
+  await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
+  assert.equal(told().length, 0, 'no output: nothing said');
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  h.listeners.get('studio:live:ready')(h.fromOutput());
+  assert.equal(told().at(-1)[2], undefined, 'the studio holds the state when the output itself reloads');
+  h.listeners.get('studio:live:send')(h.fromStudio, { type: 'blackout', on: true });
+  h.listeners.get('studio:live:send')(h.fromStudio, { type: 'flashGuard', on: true });
+  await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
+  assert.deepEqual(told().at(-1)[2], { blackout: true, flashGuard: true });
+  h.control.studioReloaded();
+  assert.deepEqual(told().at(-1)[2], { blackout: true, flashGuard: true });
+  await h.handlers.get('studio:live:closeOutput')(h.fromStudio);
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
+  assert.deepEqual(told().at(-1)[2], { blackout: false, flashGuard: false });
+});
+
+test('asking to open the output on the display it is already open on opens no second window (installation mode after a replug)', async () => {
+  const h = harness();
+  const projector = h.displays[1];
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, projector); // reopened here; installation mode then asks for the same display
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  assert.equal(h.windows.length, 2);
+  assert.equal(h.windows[1].destroyed, false);
+});
+
+test('live: an output that reloaded itself starts with neither Blackout nor guard, so a later studio reload is not told it has them', async () => {
+  const h = harness();
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  h.listeners.get('studio:live:send')(h.fromStudio, { type: 'blackout', on: true });
+  h.listeners.get('studio:live:send')(h.fromStudio, { type: 'flashGuard', on: true });
+  h.listeners.get('studio:live:ready')(h.fromOutput()); // the output crashed and reloaded in place
+  await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
+  assert.deepEqual(h.sent.filter(([channel, open]) => channel === 'studio:live:output' && open === true).at(-1)[2], { blackout: false, flashGuard: false });
+});

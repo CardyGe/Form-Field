@@ -9,18 +9,18 @@ import { PRESETS } from '../src/core/project';
 type Sent = { type: string; [key: string]: unknown };
 const sent: Sent[] = [];
 const saved: string[] = [];
-let outputChanged: (open: boolean) => void = () => {};
+let outputChanged: (open: boolean, held?: { blackout: boolean; flashGuard: boolean }) => void = () => {};
 const globals = globalThis as unknown as Record<string, unknown>;
 globals.window = { studio: { onBeforeClose: () => () => {}, map: {
   send: (m: Sent) => { sent.push(m); },
-  onOutputChanged: (fn: (open: boolean) => void) => { outputChanged = fn; return () => {}; },
+  onOutputChanged: (fn: typeof outputChanged) => { outputChanged = fn; return () => {}; },
   onState: () => () => {},
   saveAutosave: async (text: string) => { saved.push(text); },
   loadAutosave: async () => null,
 } } };
 globals.requestAnimationFrame = () => 0;
 
-const { currentShow, editShow, mapSessionForTest, mapStatus, onShowChange, showLoaded, toggleMapBlackout } = await import('../src/ui/useMap');
+const { currentShow, editShow, mapSessionForTest, mapStatus, onShowChange, runningRefusal, showLoaded, toggleMapBlackout } = await import('../src/ui/useMap');
 const { performService } = await import('../src/perform/service');
 
 const look = () => presetComposition(PRESETS[0].id, 1)!;
@@ -90,6 +90,23 @@ test('during a Perform show only adding, keeping, renaming and copying looks, an
   } finally { service.isRunning = false; }
 });
 
+test('Map refuses deleting or splitting shapes during a Perform show, and deletes and undoes them as before outside one', () => {
+  fresh();
+  assert.equal(editShow({ type: 'addRectangle', id: 'a', a: { x: .1, y: .1 }, b: { x: .4, y: .4 }, colour: '#ffffff' }), null);
+  const service = performService() as unknown as { isRunning: boolean };
+  service.isRunning = true;
+  try {
+    for (const type of ['deleteShapes', 'delete', 'makeGrid'] as const) assert.equal(runningRefusal(type), 'End the Perform show before deleting or splitting shapes.', type);
+    assert.match(runningRefusal('switchScene') ?? '', /Map scenes are paused/);
+    assert.equal(runningRefusal('moveShapes'), null, 'other shape edits still pass');
+  } finally { service.isRunning = false; }
+  for (const type of ['delete', 'deleteShapes', 'makeGrid', 'switchScene'] as const) assert.equal(runningRefusal(type), null);
+  mapSessionForTest.step({ type: 'edit', action: { type: 'deleteShapes', shapeIds: ['a'] } });
+  assert.deepEqual(currentShow().shapes, []);
+  mapSessionForTest.step({ type: 'undo' });
+  assert.deepEqual(currentShow().shapes.map(s => s.id), ['a']);
+});
+
 test('Blackout with the wall closed is armed only when asked, and nothing is sent to a wall that is not there', () => {
   fresh();
   assert.equal(toggleMapBlackout(), false, 'B never arms by itself');
@@ -99,4 +116,26 @@ test('Blackout with the wall closed is armed only when asked, and nothing is sen
   assert.deepEqual(sent.filter(m => m.type === 'blackout'), []);
   assert.equal(toggleMapBlackout(true), true);
   assert.equal(mapStatus().blackout, false);
+});
+
+test('a wall that reopens during a show is told the Output guard and Blackout as they are, on or off, before the show', () => {
+  fresh();
+  const service = performService() as unknown as { isRunning: boolean };
+  service.isRunning = true;
+  try {
+    sent.length = 0;
+    outputChanged(true);
+    let types = sent.map(m => m.type);
+    assert.deepEqual(sent.filter(m => m.type === 'flashGuard'), [{ type: 'flashGuard', on: false }], 'the guard is said, off at launch');
+    assert.deepEqual(sent.filter(m => m.type === 'blackout'), [{ type: 'blackout', on: false }]);
+    assert.ok(types.indexOf('flashGuard') < types.indexOf('show'), `before the show: ${types.join(', ')}`);
+    outputChanged(false);
+    sent.length = 0;
+    // Both on (as the app says after this page reloads under a dark, guarded wall): said on, still before the show.
+    outputChanged(true, { blackout: true, flashGuard: true });
+    types = sent.map(m => m.type);
+    assert.deepEqual(sent.filter(m => m.type === 'flashGuard'), [{ type: 'flashGuard', on: true }]);
+    assert.deepEqual(sent.filter(m => m.type === 'blackout'), [{ type: 'blackout', on: true }]);
+    assert.ok(types.indexOf('flashGuard') < types.indexOf('show') && types.indexOf('blackout') < types.indexOf('show'), `before the show: ${types.join(', ')}`);
+  } finally { service.isRunning = false; outputChanged(true, { blackout: false, flashGuard: false }); outputChanged(false); }
 });

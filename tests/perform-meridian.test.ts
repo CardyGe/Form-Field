@@ -77,3 +77,35 @@ test('a wire show from an older wall message (version 8, no clip list) is still 
   assert.deepEqual(read.clipSourceIds, []);
   assert.deepEqual(read.sources.map(s => s.id), ['m']);
 });
+
+test('a Meridian look the library only keeps never guards the wall, and the status line reads the same played looks', async () => {
+  const { showGuardPolicy } = await import('../src/map/messages');
+  const { show, repaired } = validateShow(asFile({ ...createShow(), shapes: [shape('sh', 'r')], sources: [source('r'), source('m', meridianProject())], kept: ['m'] }));
+  assert.equal(repaired, false);
+  assert.deepEqual(show.sources.map(s => s.id), ['r', 'm'], 'the kept look stays in the show');
+  assert.equal('guardWall' in asFile(toWire(show)), false, 'an unplayed guarded look does not guard the wall');
+  assert.deepEqual({ present: showGuardPolicy(show).present, on: showGuardPolicy(show).on }, { present: false, on: false });
+  // A shape starts playing it: the next show message guards the wall, and the status line says so.
+  const played = validateShow(asFile({ ...show, shapes: [...show.shapes, shape('sh2', 'm')] })).show;
+  assert.equal(toWire(played).guardWall, true);
+  assert.equal(showGuardPolicy(played).on, true);
+  // Played only by a Perform clip counts too.
+  const clipped = validateShow(asFile({ ...show, performance: { ...createPerformanceSet(), clips: [clip('c1', 'm')] } })).show;
+  assert.deepEqual(clipped.performance.clips.map(c => c.sourceId), ['m']);
+  assert.equal(toWire(clipped).guardWall, true);
+  assert.equal(showGuardPolicy(clipped).on, true);
+  // What the preview wall filters its looks with, as behaviour: the kept look is not played; a shape or a clip plays it.
+  const { playedBy } = await import('../src/map/show');
+  assert.deepEqual(show.sources.filter(s => playedBy(show, s.id)).map(s => s.id), ['r']);
+  assert.equal(playedBy(played, 'm'), true);
+  assert.equal(playedBy(clipped, 'm'), true);
+  // Map's footer, Perform's status line and Map's own preview of the wall all read the played looks only. Their wiring inside
+  // the panels is checked on the source: rendering MapPanel and PerformPanel needs WebGL and the whole app.
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['src/ui/MapPanel.tsx', 'src/ui/PerformPanel.tsx']) {
+    const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    assert.ok(/showGuardPolicy\(map\.show\)/.test(text), `${file} uses the played looks`);
+    assert.ok(!/wallGuardPolicy\(/.test(text), `${file} never reads every look in the show`);
+  }
+  assert.ok(/local\.setShow\(picture, new Map\(picture\.sources\.filter\(s => playedBy\(picture, s\.id\)\)/.test(readFileSync(new URL('../src/ui/MapPanel.tsx', import.meta.url), 'utf8')), 'the preview wall gets only played looks');
+});

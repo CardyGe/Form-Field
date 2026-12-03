@@ -4,6 +4,8 @@
  * rhythm of transitions would break the limit, one gain eases down until the swing is too small to count, then eases back.
  * The gain never steps harder than the picture already does. It limits light, never geometry. Not a compliance test.
  */
+/** The guard setting a layer without one has: off, as in src/meridian/parameters.ts (this file imports nothing). */
+const GUARD_DEFAULT = 0;
 export const FLASH_STEP = 0.1;  // The smallest change of light in a cell that counts as half a flash.
 const DARKER_LIMIT = 0.8;       // A change whose darker side is brighter than this is not counted.
 const HOLD = 0.8;               // A limited swing is held to this share of the smallest counted change.
@@ -137,7 +139,7 @@ export class FlashGuard {
   step(dt: number, cells: GuardCells, params: Readonly<Record<string, number>>): number {
     if (!Number.isFinite(dt) || dt < 0) return this.gain;
     const n = Math.min(cells.count, CAPACITY), { guarded, fixed, red } = cells, { seen, lit, before, beforeGuarded, high, low, bins, stepBins } = this;
-    if ((params.safetyFlashGuard ?? 1) < 0.5) { if (this.started || this.gain !== 1) this.reset(); return this.gain = 1; }
+    if ((params.safetyFlashGuard ?? GUARD_DEFAULT) < 0.5) { if (this.started || this.gain !== 1) this.reset(); return this.gain = 1; }
     this.now += dt;
     const limit = areaLimit(params), first = !this.started, fade = SWING_FADE * dt;
     bins.fill(0); stepBins.fill(0);
@@ -268,7 +270,7 @@ function redTurnsInLoop(shown: Float32Array, frames: number, n: number, reds: Fl
  */
 export function guardLoopCells(fill: (frame: number) => GuardCells, frames: number, fps: number, params: Readonly<Record<string, number>>, result?: { saturation: number }): Float32Array {
   const count = Math.max(1, Math.round(frames)), rate = fps > 0 ? fps : 30, dt = 1 / rate, table = new Float32Array(count).fill(1);
-  if ((params.safetyFlashGuard ?? 1) < 0.5) return table;
+  if ((params.safetyFlashGuard ?? GUARD_DEFAULT) < 0.5) return table;
   const firstCells = fill(0), n = Math.min(firstCells.count, CAPACITY), guarded = new Float32Array(count * n), reds = new Float32Array(count * n);
   let fixed: Float32Array | null = null, shownRed: Float32Array | null = null;
   const store = (f: number, cells: GuardCells) => {

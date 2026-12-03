@@ -15,8 +15,10 @@ const live = require('./live.cjs');
 const map = require('./map.cjs');
 const userData = require('./user-data.cjs');
 const installation = require('./installation.cjs');
-const { validateMenuModel, menuTemplate } = require('./menu.cjs');
+const { validateMenuModel, menuTemplate, quitAllowed } = require('./menu.cjs');
+const { watchStudioCrash } = require('./output-window.cjs');
 const { ExportManager, atomicWrite, asBuffer, validateProject, resolveMediaTools } = require('./export-manager.cjs');
+const { createProjectFile } = require('./project-files.cjs');
 
 app.setName('Form & Field');
 // Chromium keeps 16 graphics contexts a page and silently stops the oldest past that, which on the projector window is
@@ -46,7 +48,7 @@ let closeWaiter = null;
 const approvedClosures = new WeakSet();
 let autosaveQueue = Promise.resolve();
 let autosaveBackedUp = false;
-let documentPath = null;
+const projectFile = createProjectFile();
 const defaultExportDir = () => path.join(app.getPath('documents'), 'Form & Field Exports');
 const autosavePath = () => path.join(app.getPath('userData'), 'autosave.formfield');
 const safeName = value => String(value || 'Untitled').replace(/[\x00-\x1f/\\:*?"<>|]/g, '-').slice(0, 100);
@@ -67,7 +69,8 @@ async function preserveExistingAutosave() {
 }
 
 function flushRenderer(target) {
-  if (!target || target.isDestroyed()) return Promise.resolve();
+  // A crashed page (given up on after its reloads) has nothing left to save: quitting does not wait 8 s for it.
+  if (!target || target.isDestroyed() || target.webContents.isCrashed()) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const token = crypto.randomUUID();
     const finish = (error) => {
@@ -164,22 +167,22 @@ function setupIPC() {
     autosaveQueue = operation.catch(() => {});
     return operation;
   });
-  // The file this window's project was last opened from or saved to. Only a
-  // path the user picked in a native dialog is ever stored here, so the
-  // renderer can ask to save in place without being able to name a path.
-  handle('saveProject', async (project, saveAs) => {
+  // Save in place only to the file this project was opened from or saved to, and only while the project is that file's (same id):
+  // see project-files.cjs. Only a path the user picked in a native dialog is ever held, so the renderer cannot name a path.
+  handle('saveProject', async (project, saveAs, shown) => {
     const saved = validateProject(project);
-    if (saveAs !== true && documentPath) {
-      await atomicWrite(documentPath, JSON.stringify(saved, null, 2));
-      return { canceled: false, path: documentPath };
+    const own = projectFile.inPlace(saved.id, shown);
+    if (saveAs !== true && own) {
+      await atomicWrite(own, JSON.stringify(saved, null, 2));
+      return { canceled: false, path: own };
     }
-    const result = await dialog.showSaveDialog(window, { title: 'Save Form & Field project', defaultPath: documentPath || path.join(app.getPath('documents'), `${safeName(saved.name)}.formfield`), filters: [{ name: 'Form & Field project', extensions: ['formfield'] }] });
+    const result = await dialog.showSaveDialog(window, { title: 'Save Form & Field project', defaultPath: own || path.join(app.getPath('documents'), `${safeName(saved.name)}.formfield`), filters: [{ name: 'Form & Field project', extensions: ['formfield'] }] });
     if (result.canceled || !result.filePath) return { canceled: true };
     await atomicWrite(result.filePath, JSON.stringify(saved, null, 2));
-    documentPath = result.filePath;
+    projectFile.saved(result.filePath, saved.id);
     return { canceled: false, path: result.filePath };
   });
-  handle('forgetProjectPath', async () => { documentPath = null; });
+  handle('forgetProjectPath', async () => { projectFile.forget(); });
   handle('openProject', async () => {
     const result = await dialog.showOpenDialog(window, { title: 'Open Form & Field project', properties: ['openFile'], filters: [{ name: 'Form & Field project', extensions: ['formfield', 'json'] }] });
     if (result.canceled || !result.filePaths[0]) return { canceled: true };
@@ -187,9 +190,12 @@ function setupIPC() {
     const stat = await fs.stat(filename);
     if (stat.size > 256 * 1024 * 1024) throw new Error('Project exceeds the local document size limit.');
     const project = validateProject(JSON.parse(await fs.readFile(filename, 'utf8')));
-    documentPath = filename;
+    // Not yet the save target: the window's stricter check may refuse it. The window confirms with adoptProjectPath.
+    projectFile.read(filename, project.id);
     return { canceled: false, project, path: filename };
   });
+  // The window took the project it opened: ⌘S may now save it in place. A string id only; anything else adopts nothing.
+  handle('adoptProjectPath', async id => projectFile.adopt(typeof id === 'string' ? id : null));
   handle('chooseExportDirectory', async () => {
     await fs.mkdir(defaultExportDir(), { recursive: true });
     const result = await dialog.showOpenDialog(window, { title: 'Choose export folder', defaultPath: defaultExportDir(), properties: ['openDirectory', 'createDirectory'] });
@@ -221,10 +227,29 @@ function setupIPC() {
   });
 }
 
+const outputOpen = () => !!(liveControl?.isOpen() || mapControl?.isOpen());
+let askingToQuit = false;
+/**
+ * The menu's Quit (⌘Q). With a projector window open it asks first, as a sheet on the studio window (never on the projector).
+ * The asynchronous dialog keeps the main process relaying between studio and wall (B, Blackout, signals) while it is up.
+ */
+async function quitFromMenu() {
+  if (askingToQuit) return;
+  askingToQuit = true;
+  try {
+    const parent = window && !window.isDestroyed() ? window : null;
+    if (await quitAllowed(outputOpen(), options => (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)))) app.quit();
+  } catch (error) { console.error(error); }
+  finally { askingToQuit = false; }
+}
+
 /** The application menu from the command list's model; [] before the page sends one. */
 function setMenu(model) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(model, { appName: 'Form & Field', devTools: !app.isPackaged,
-    send: id => { if (window && !window.isDestroyed()) window.webContents.send('studio:menu:command', id); } })));
+    send: id => { if (window && !window.isDestroyed()) window.webContents.send('studio:menu:command', id); },
+    quit: () => void quitFromMenu(),
+    // ⌘H would hide the projector window with the rest of the app: with one open it does nothing.
+    hide: () => { if (!outputOpen()) app.hide(); } })));
 }
 
 function createWindow() {
@@ -253,7 +278,18 @@ function createWindow() {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-attach-webview', event => event.preventDefault());
   window.webContents.on('will-navigate', event => event.preventDefault());
-  window.webContents.on('render-process-gone', () => { closeWaiter?.finish(new Error('The editor stopped before it could save its latest changes.')); manager.interruptAll().catch(error => console.error(error)); });
+  // A crashed operator page is reloaded (up to three times a minute), so Blackout and the controls come back; the projector keeps
+  // its picture meanwhile. Once loaded, Live is told its output is still open (Map's session learns it as it loads its show).
+  const studio = window;
+  studio.webContents.on('render-process-gone', () => {
+    closeWaiter?.finish(new Error('The editor stopped before it could save its latest changes.')); manager.interruptAll().catch(error => console.error(error));
+  });
+  watchStudioCrash({ webContents: studio.webContents, isDestroyed: () => studio.isDestroyed(), quitting: () => quitting,
+    // The reloaded page shows no file: ⌘S asks where until a file is opened or saved again.
+    beforeReload: () => projectFile.forget(),
+    reloaded: () => liveControl?.studioReloaded(),
+    // Not a blocking box: the main process keeps the projector windows and quitting working behind it.
+    giveUp: () => void dialog.showMessageBox({ type: 'error', title: 'Form & Field must be restarted', message: 'Form & Field must be restarted', detail: 'The editor window stopped working three times in a minute and is not reloaded again. Quit Form & Field and open it again. The projector windows stay open until then.' }).catch(error => console.error(error)) });
   window.webContents.on('did-fail-load', (_event, code, description) => { if (code !== -3) console.error(`Studio could not load: ${description}`); });
   window.once('ready-to-show', () => window?.show());
   window.on('close', event => { if (!quitting && !approvedClosures.has(window)) { event.preventDefault(); void requestClose(); } });

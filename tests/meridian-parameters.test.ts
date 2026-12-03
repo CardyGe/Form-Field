@@ -295,3 +295,8 @@ test('safety settings are never linked to a signal or animated by Motion', async
   const routed = { ...layer, modulations: { safetyRedLimit: { kind: 'sine', cycles: 1, phase: 0, amount: 1, points: [] } } } as never;
   assert.equal(evaluateLayer(routed, 0.25).params.safetyRedLimit, layer.params.safetyRedLimit);
 });
+
+test('Meridian\'s flash guard is off by default; its limits keep their values for when it is turned on', () => {
+  assert.equal(MERIDIAN_DEFAULTS.safetyFlashGuard, 0);
+  assert.deepEqual([MERIDIAN_DEFAULTS.safetyMaxFlashes, MERIDIAN_DEFAULTS.safetyRedLimit, MERIDIAN_DEFAULTS.safetyFullField], [3, 0.5, 0.5]);
+});

@@ -987,11 +987,16 @@ export const MACRO_SLOTS = ['A', 'B', 'C', 'D'] as const;
 /** The controls of a kind that can sit on a macro bar: every setting except buttons that act on a press. */
 export function macroDefinitions(kind: LayerKind): ParameterDefinition[] { return DEFINITIONS[kind].filter(d => !d.momentary).map(d => ({ ...d })); }
 
-/** A layer's macro bar as read from a file: unknown, repeated or excess pins and stray snapshot values are dropped; undefined when nothing is left. */
+/**
+ * A layer's macro bar as read from a file: unknown, repeated or excess pins and stray snapshot values are dropped.
+ * An empty list is the maker's own empty bar and is kept; undefined (the kind's default pins) when the field is
+ * missing or damaged, or when none of its pins is left.
+ */
 function macrosState(input: unknown, kind: LayerKind): LayerMacros | undefined {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
   const raw = input as Record<string, unknown>;
   if (!Array.isArray(raw.pins)) return undefined;
+  if (!raw.pins.length) return { pins: [] };
   const defs = macroDefinitions(kind), pins: string[] = [];
   for (const key of raw.pins) if (typeof key === 'string' && defs.some(d => d.key === key) && !pins.includes(key) && pins.length < MACRO_PINS_MAX) pins.push(key);
   if (!pins.length) return undefined;

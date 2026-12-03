@@ -11,7 +11,7 @@ import { PRIMITIVE } from '../src/meridian/types';
 import { createLayer } from '../src/core/project';
 import { TempoClock } from '../src/react/tempo';
 
-const DT = 1 / 60, on = { ...MERIDIAN_DEFAULTS }, idle = { next: false, hold: false, drop: false, collapse: false, burst: false };
+const DT = 1 / 60, on = { ...MERIDIAN_DEFAULTS, safetyFlashGuard: 1 }, idle = { next: false, hold: false, drop: false, collapse: false, burst: false };
 const held = new HeldMoves();
 const strobe = (f: number, hz = 5) => Math.floor(f * DT * hz * 2 + 1e-6) % 2 === 1;
 

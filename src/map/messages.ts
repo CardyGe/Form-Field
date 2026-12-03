@@ -4,7 +4,7 @@ import { MAX_ID_LENGTH, MAX_SHAPES, usesLive, playedBy, type CurvePoint, type Po
 import { shapeValidity } from './outline';
 import { EMBER_SMOKE_INPUTS } from '../react/ember-smoke';
 import { acceptSignals, type Signals } from '../react/signals';
-import { wallGuardPolicy } from '../meridian/wall-guard';
+import { wallGuardPolicy, type WallGuardPolicy } from '../meridian/wall-guard';
 import { ownCornersPinnable } from './placement';
 import type { LiveSettings } from '../live/settings';
 import { clipSourceIds } from '../perform/set';
@@ -20,7 +20,7 @@ export type MapMessage =
   | { type: 'blackout'; on: boolean }
   /** Master: dims the whole wall, last of all. Not saved: every launch starts at 1. */
   | { type: 'master'; level: number }
-  /** The wall's flash guard. Not saved: every launch starts with it on. */
+  /** The wall's Output guard. Not saved: every launch starts with it off. */
   | { type: 'flashGuard'; on: boolean }
   | { type: 'testGrid'; on: boolean }
   | { type: 'freeze'; on: boolean }
@@ -105,26 +105,40 @@ export function toWire(show: ShowDocument): WireShow {
     stageCorners: show.stageCorners,
     usesLive: usesLive(show),
     // Only when true, so what a show without Meridian sends is unchanged.
-    ...(wallGuardPolicy(show.sources.map(s => s.project)).on ? { guardWall: true } : {}),
+    ...(showGuardPolicy(show).on ? { guardWall: true } : {}),
     videos: show.videos,
     clipSourceIds: clipSourceIds(show.performance),
   };
+}
+
+/** The wall guard the show asks for, from the looks something plays: a look the library only keeps never reaches the wall. */
+export function showGuardPolicy(show: ShowDocument): WallGuardPolicy {
+  return wallGuardPolicy(show.sources.filter(src => playedBy(show, src.id)).map(s => s.project));
 }
 
 /**
  * The composition messages an output still needs, given the revisions it has already been sent.
  * Pure: returns the record to keep. A new output starts from an empty record, so it is sent everything.
  */
-export function sourcesToSend(show: ShowDocument, sent: ReadonlyMap<string, number>): { messages: MapMessage[]; sent: Map<string, number> } {
+export function sourcesToSend(show: ShowDocument, sent: ReadonlyMap<string, number>, holdPictures = false): { messages: MapMessage[]; sent: Map<string, number>; waiting: boolean } {
   const messages: MapMessage[] = [];
   const next = new Map<string, number>();
+  let waiting = false;
   for (const source of show.sources) {
     // Kept by the library but played by nothing: it stays off the wall until something plays it.
     if (!playedBy(show, source.id)) continue;
-    if (sent.get(source.id) !== source.revision) messages.push({ type: 'source', id: source.id, revision: source.revision, project: source.project });
+    const had = sent.get(source.id);
+    // holdPictures: a look with pictures the wall already has a revision of waits, still recorded at the one it has.
+    if (holdPictures && had !== undefined && had !== source.revision && holdsPictures(source.project)) { waiting = true; next.set(source.id, had); continue; }
+    if (had !== source.revision) messages.push({ type: 'source', id: source.id, revision: source.revision, project: source.project });
     next.set(source.id, source.revision);
   }
-  return { messages, sent: next };
+  return { messages, sent: next, waiting };
+}
+
+/** Whether a composition carries pictures (an image, an image mask, Meridian's mark): every message of it copies them all. */
+export function holdsPictures(project: Project): boolean {
+  return project.layers.some(l => !!l.image?.dataUrl || !!l.mask.dataUrl || !!l.meridian?.mark?.dataUrl);
 }
 
 // A copy of this check runs in the main process (electron/map.cjs); tests/map-messages.test.ts keeps the two in step.

@@ -160,10 +160,13 @@ export interface StudioBridge {
   loadAutosave(): Promise<Project | null>;
   saveAutosave(project: Project): Promise<void>;
   /** Saves to the file last opened or saved; asks for a file when there is none or saveAs is true. */
-  saveProject(project: Project, saveAs?: boolean): Promise<{ canceled: boolean; path?: string }>;
+  /** `filePath`: the file the window shows this project came from; ⌘S writes in place only when it is the app's own record of it. */
+  saveProject(project: Project, saveAs?: boolean, filePath?: string): Promise<{ canceled: boolean; path?: string }>;
   /** A new project has no file: the next save asks where to put it. */
   forgetProjectPath(): Promise<void>;
   openProject(): Promise<{ canceled: boolean; project?: Project; path?: string }>;
+  /** The window took the project openProject returned (its id): ⌘S may save it in place from now on. */
+  adoptProjectPath(id: string): Promise<boolean>;
   chooseExportDirectory(): Promise<string | null>;
   saveStill(bytes: Uint8Array, suggestedName: string): Promise<{ canceled: boolean; path?: string }>;
   beginExport(request: ExportRequest): Promise<ExportJob>;
@@ -189,6 +192,8 @@ export interface MenuBridge {
 }
 /** What a projector window tells the studio: only that B was pressed on it. */
 export type OutputToStudio = { type: 'blackout-toggle' };
+/** Blackout and the Output guard as the app last sent them to an open output, told to a studio page that reloaded. */
+export interface OutputHeld { blackout: boolean; flashGuard: boolean }
 
 /** Sent from the studio window to the artwork window. */
 export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
@@ -213,8 +218,8 @@ export interface LiveBridge {
   closeOutput(): Promise<void>;
   send(message: LiveMessage): void;
   onMessage(callback: (message: LiveMessage) => void): () => void;
-  /** True once the artwork window is ready to receive settings; false when it closes. */
-  onOutputChanged(callback: (open: boolean) => void): () => void;
+  /** True once the artwork window is ready to receive settings; false when it closes. With `held` when this page has reloaded: the state the window has. */
+  onOutputChanged(callback: (open: boolean, held?: OutputHeld) => void): () => void;
   /** Called by the artwork window when it can receive messages. */
   ready(): void;
   /** Called by the artwork window: B was pressed there, so the studio toggles Blackout. */
@@ -232,10 +237,10 @@ export interface LiveBridge {
 }
 
 export interface MapBridge {
-  /** The saved working show as parsed JSON, or null. Pass the result through validateShow. */
+  /** The saved working show as parsed JSON (the .previous one when the last save cannot be parsed), or null; { damaged: true, kept } when neither can be read. */
   loadAutosave(): Promise<unknown>;
   saveAutosave(text: string): Promise<void>;
-  /** Copies the autosave the page could not read to map-autosave.formshow.damaged (the first copy is kept). False when there is none. */
+  /** Copies the autosave the page could not read to a new map-autosave.formshow.damaged-<time> file. False when there is none. */
   keepDamaged(): Promise<boolean>;
   /** The chosen show file as parsed JSON; null when cancelled; { damaged: true } when the file cannot be read. */
   openShow(): Promise<unknown>;
@@ -249,10 +254,12 @@ export interface MapBridge {
   displays(): Promise<{ id: number; label: string; primary: boolean }[]>;
   openOutput(displayId: number): Promise<void>;
   closeOutput(): Promise<void>;
+  /** Whether a show runs or holds the wall: only then does the app reopen it when an unplugged projector comes back. */
+  keepWall(on: boolean): Promise<void>;
   send(message: MapMessage): void;
   onMessage(callback: (message: unknown) => void): () => void;
-  /** True once the output window is ready to receive the show; false when it closes. */
-  onOutputChanged(callback: (open: boolean) => void): () => void;
+  /** True once the output window is ready to receive the show; false when it closes. With `held` when this page has reloaded: the state the wall has. */
+  onOutputChanged(callback: (open: boolean, held?: OutputHeld) => void): () => void;
   onDisplaysChanged(callback: () => void): () => void;
   /** Called by the output window when it can receive messages. */
   ready(): void;

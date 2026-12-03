@@ -757,7 +757,8 @@ try {
   // --- Meridian Live: people move the living structure ---
   await page.evaluate(() => {
     // Frames one at a time with a pause between, so the presence grid's reads (which never block a frame) can arrive.
-    window.live.meridian = (scene, change) => { const c = window.live.make(s => { s.look = 'meridian'; change?.(s); }); c.source.crowd = scene; return c; };
+    // The Output guard on, as an operator turns it on: Meridian's flash limiter follows it, and these checks are of the limiter.
+    window.live.meridian = (scene, change) => { const c = window.live.make(s => { s.look = 'meridian'; change?.(s); }); c.source.crowd = scene; c.renderer.flashGuard = true; return c; };
     // The pause comes before each frame, so the last frame is still on the canvas when the caller reads it.
     window.live.walk = async (frames, advance = true) => { const { source, renderer } = window.live.current; for (let i = 0; i < frames; i++) { await new Promise(r => setTimeout(r, 0)); if (advance) source.advance(window.live.STEP); renderer.frame(window.live.STEP); } };
     window.live.report = () => window.live.current.renderer.meridianReport();
@@ -944,6 +945,50 @@ try {
     });
     assert.ok(r.painted > .001, `painted ${r.painted} (before ${r.before})`);
     assert.equal(r.report.limiter.on, false); assert.ok(r.report.limiter.error, 'a warning is given');
+  });
+  await check('meridian: with the Output guard off the limiter does not run, says nothing, and the picture is as drawn', async () => {
+    const r = await page.evaluate(async () => {
+      const { renderer } = window.live.meridian('empty'); renderer.flashGuard = false; await window.live.walk(30);
+      const means = await window.live.strobe();
+      return { means, report: window.live.report().limiter, probe: renderer.probeLimiter() };
+    });
+    assert.equal(r.report.on, false, `limiter ${JSON.stringify(r.report)}`); assert.equal(r.report.error, null);
+    assert.ok(flashCount(r.means) >= 30, `${flashCount(r.means)} flashes in three seconds of a 30 Hz strobe with the guard off`);
+    assert.ok(r.probe === null || r.probe.changedBytes === 0, `the picture was changed: ${JSON.stringify(r.probe)}`);
+  });
+  await check('meridian: the Output guard switched off mid-strobe lets the limit go over seconds, never in one frame', async () => {
+    const r = await page.evaluate(async () => {
+      const { renderer } = window.live.meridian('empty'); await window.live.walk(30);
+      const held = await window.live.strobe();
+      renderer.flashTest = true; renderer.flashGuard = false; const after = [], reports = [];
+      for (let i = 0; i < 360; i++) { await new Promise(r => setTimeout(r, 0)); renderer.frame(window.live.STEP); after.push(window.live.light()); if (i % 60 === 0) reports.push(window.live.report().limiter); }
+      renderer.flashTest = false;
+      return { held, after, reports, last: window.live.report().limiter };
+    });
+    const first = Math.max(...r.after.slice(0, 15)), late = Math.max(...r.after.slice(300));
+    console.log(`guard off mid-strobe: held ${Math.max(...r.held).toFixed(3)}, first quarter second ${first.toFixed(3)}, after five seconds ${late.toFixed(3)}`);
+    assert.ok(flashCount(r.held) <= 1 && Math.max(...r.held) < .2, `not held before the switch: ${Math.max(...r.held).toFixed(3)}`);
+    assert.ok(first < .3, `the limit let go at once: ${first.toFixed(3)} in the first quarter second`);
+    assert.ok(late > .9 && flashCount(r.after.slice(300)) >= 10, `the limit never let go: ${late.toFixed(3)}, ${flashCount(r.after.slice(300))} flashes in the last second`);
+    assert.ok(r.reports[1].on === true && r.reports[1].error === null, `easing: ${JSON.stringify(r.reports[1])}`);
+    assert.ok(r.last.on === false && r.last.error === null, `after easing: ${JSON.stringify(r.last)}`);
+  });
+  await check('meridian: the Output guard switched on over a bright picture holds it from there, with no dip to black', async () => {
+    const r = await page.evaluate(async () => {
+      const { renderer } = window.live.meridian('empty'); renderer.flashGuard = false; await window.live.walk(30);
+      renderer.flashTest = 'white'; await window.live.walk(30); const before = window.live.light();
+      renderer.flashGuard = true; const after = [];
+      for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 0)); renderer.frame(window.live.STEP); after.push(window.live.light()); }
+      const report = window.live.report().limiter;
+      renderer.flashTest = false;
+      const strobe = await window.live.strobe();
+      return { before, after, report, strobe };
+    });
+    console.log(`guard on over white: before ${r.before.toFixed(3)}, darkest after ${Math.min(...r.after).toFixed(3)}`);
+    assert.ok(r.before > .9, `the picture was not white before the switch: ${r.before.toFixed(3)}`);
+    assert.ok(Math.min(...r.after) > .9, `the picture dipped to ${Math.min(...r.after).toFixed(3)} when the guard came on`);
+    assert.ok(r.report.on === true && r.report.error === null, `limiter after the switch: ${JSON.stringify(r.report)}`);
+    assert.ok(flashCount(r.strobe) <= 3 * 3 + 1, `${flashCount(r.strobe)} flashes in three seconds of a 30 Hz strobe once the guard is on`);
   });
   await check('meridian: two minutes at 1080p with the crowd test source', async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.show());

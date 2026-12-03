@@ -39,6 +39,7 @@ try {
     source.crowd = 'proof';
     const renderer = new m.LiveRenderer(canvas, { get element() { return source.element; }, get frameId() { return source.frameId; } }, () => new m.TestMaskProvider(() => source));
     const settings = m.defaultLiveSettings(); settings.look = 'meridian'; settings.quality = H; renderer.settings = settings;
+    renderer.flashGuard = true; // The Output guard on: the proof shows the output through the flash limiter.
     const copy = new OffscreenCanvas(W, H), context = copy.getContext('2d');
     window.proof = {
       // Moves the simulation on by `steps` 60 fps frames, pausing between them so the presence grid can arrive, then captures one.

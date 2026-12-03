@@ -3,7 +3,7 @@ import type { EditAction } from '../map/editor';
 import { applyStudioEdit, initialMapState, mapReducer, type MapState } from '../map/state';
 import type { Project } from '../shared/types';
 import { autosaveSchedule, canEdit } from '../map/autosave';
-import { acceptMapMessage, sourcesToSend, toWire, wallInputs, type MapMessage } from '../map/messages';
+import { acceptMapMessage, holdsPictures, sourcesToSend, toWire, wallInputs, type MapMessage } from '../map/messages';
 import { installationMessage, logFault, saveInstallation, useInstallation } from './installation';
 import { installationDisplay } from './installation-display';
 import { useLiveSettings } from './useLiveSettings';
@@ -37,14 +37,24 @@ const TOO_LARGE_SOURCE = 'A composition is too large to send to the projector, s
 export const SAVE_FAILED = 'Could not save — keep working, then use Save as';
 const DAMAGED = 'That file could not be read. Nothing was changed.';
 const UNREADABLE_SAVED = 'The saved show could not be read, so Map starts with an empty show.';
-const UNREADABLE_KEPT = `${UNREADABLE_SAVED} The old file is kept as map-autosave.formshow.damaged.`;
+const UNREADABLE_KEPT = `${UNREADABLE_SAVED} The old file is kept, its name starting map-autosave.formshow.damaged.`;
 const UNREADABLE_LOST = `${UNREADABLE_SAVED} The old file could not be kept.`;
+const PREVIOUS_OPENED = 'The last save could not be read; Map opened the one before it.';
+const UNREADABLE_NOW = 'The saved show could not be read just now, so Map starts with an empty show and does not save over it. Use Save as to keep what you make, or quit and open the app again.';
 const SCENES_PAUSED = 'Map scenes are paused while a Perform show is running. They work again after End show.';
 const UNDO_PLAYING = 'That undo would remove a clip the show is playing. End the show first.';
 const UNDO_LAYOUT = 'That undo would change the zones or scenes the show is using. End the show first.';
 const OPEN_PAUSED = 'End the Perform show before opening another show file.';
 /** Everything on Map's scene bar: none of it changes while a show runs. */
 const SCENE_BAR_EDITS: ReadonlySet<EditAction['type']> = new Set(['addScene', 'renameScene', 'deleteScene', 'setSceneFade', 'switchScene', 'setAutoAdvance']);
+const REMOVE_PAUSED = 'End the Perform show before deleting or splitting shapes.';
+/** Edits that take a shape's id away (Make grid replaces it with new ones): its zone would go dark until the show ends, and the undo is refused then too. */
+const SHAPE_REMOVALS: ReadonlySet<EditAction['type']> = new Set(['delete', 'deleteShapes', 'makeGrid']);
+/** Why one of Map's own edits must wait for the Perform show to end, or null. */
+export function runningRefusal(type: EditAction['type']): string | null {
+  if (!performService().running) return null;
+  return SCENE_BAR_EDITS.has(type) ? SCENES_PAUSED : SHAPE_REMOVALS.has(type) ? REMOVE_PAUSED : null;
+}
 const HISTORY_NOTES: Record<HistoryBlock, string> = { scenes: SCENES_PAUSED, layout: UNDO_LAYOUT, playing: UNDO_PLAYING, picture: 'That undo would change the running picture. End the show first.' };
 /** The wall holds a show's last looks through its handover (two seconds at most, then a short fade). */
 const AFTER_HANDOVER_MS = 3000;
@@ -61,7 +71,21 @@ const leftOut = (raw: unknown, show: ShowDocument): number => {
   const shapes = raw && typeof raw === 'object' ? (raw as { shapes?: unknown }).shapes : undefined;
   return Array.isArray(shapes) ? Math.max(0, shapes.length - show.shapes.length) : 0;
 };
+/** Looks and clips a show file had to leave out, in a sentence; '' when none. */
+function lostSentence({ looks, clips }: { looks: number; clips: number }): string {
+  if (looks + clips === 0) return '';
+  const lost = [looks && `${looks} look${looks === 1 ? '' : 's'}`, clips && `${clips} clip${clips === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
+  return `${lost} in this show could not be loaded and ${looks + clips === 1 ? 'was' : 'were'} left out.`;
+}
+/** What Map says once Open show file has opened `raw`. */
+export function openedNotice(raw: unknown, read: ReturnType<typeof validateShow>): string {
+  const dropped = leftOut(raw, read.show);
+  const said = [dropped > 0 ? `${dropped} shape${dropped === 1 ? '' : 's'} could not be read and ${dropped === 1 ? 'was' : 'were'} left out.` : '', lostSentence(read.lost)].filter(Boolean);
+  return said.length ? `Show opened. ${said.join(' ')}` : 'Show opened';
+}
 const isDamaged = (value: unknown) => !!value && typeof value === 'object' && (value as { damaged?: unknown }).damaged === true && !('shapes' in value);
+/** The app could not read the autosave just now (not damage): it refuses every save over it this session. */
+const isReadError = (value: unknown) => !!value && typeof value === 'object' && (value as { readError?: unknown }).readError === true && !('shapes' in value);
 
 /**
  * One Map session per window. It outlives the Map screen, so leaving Map and coming back keeps the shapes
@@ -78,9 +102,13 @@ interface Session {
   /** Whether the wall's window is open, and which composition revisions it has been sent (emptied when it opens). */
   outputOpen: boolean;
   sentSources: Map<string, number>;
+  /** When a look with pictures last went to the wall, and the send waiting to follow it (see sendChangedSources). */
+  picturesSentAt: number;
+  pictureTimer: ReturnType<typeof setTimeout> | null;
+  pictureSend: { show: () => ShowDocument; deliver: (messages: MapMessage[]) => void } | null;
   /** The wall's switches, kept here so they survive leaving Map while the wall stays open. */
   blackout: boolean;
-  /** Not saved: every launch starts with the guard on. */
+  /** Not saved: every launch starts with the guard off. */
   flashGuard: boolean;
   testGrid: boolean;
   /** Not saved: every launch starts with the shape marks off the wall. */
@@ -144,7 +172,7 @@ function mapSession(): Session {
   const bridge = window.studio?.map;
   const created: Session = {
     state: initialMapState(createShow()), loaded: false, saveFailed: false, onSaveResult: null,
-    outputOpen: false, sentSources: new Map(), blackout: false, flashGuard: true, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
+    outputOpen: false, sentSources: new Map(), picturesSentAt: -Infinity, pictureTimer: null, pictureSend: null, blackout: false, flashGuard: false, testGrid: false, marksOnWall: false, freeze: false, studioEdit: null, applied: new Map(), failedDrafts: [], onDraftFailed: null, onApplySettled: null, mounted: 0, wallFrame: null, onStudioWarning: null,
     solo: { shapes: [], groups: [] }, snap: true, photoShown: true, live: null, wallHeld: false, loadNotice: null,
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;
@@ -161,7 +189,27 @@ function mapSession(): Session {
   });
   // Followed for the window's life, so the session knows whether the wall is open even while Map is not shown.
   // A wall that opens or reloads during a show is told the show again from here, whichever section is on screen.
-  bridge?.onOutputChanged(open => { created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open); if (!open) created.wallHeld = false; if (open) { created.sentSources = new Map(); performService().wallReopened(); } });
+  // After this page reloads, the app says what the wall still has (`held`): taken before anything is sent, so it is never lit or unguarded.
+  bridge?.onOutputChanged((open, held) => {
+    if (open && held) {
+      created.blackout = held.blackout === true; created.flashGuard = held.flashGuard === true;
+      setMapStatus({ blackout: created.blackout });
+      for (const show of blackoutShown) show(created.blackout);
+      for (const show of flashGuardShown) show(created.flashGuard);
+      // Held, since nothing is running on this new page: a look at Map or Perform and back does not close it.
+      created.wallHeld = true; sayWallKept(created);
+    }
+    created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open);
+    if (!open) { created.wallHeld = false; sayWallKept(created); return; }
+    created.sentSources = new Map(); performService().wallReopened();
+    // A wall that reloads or comes back with no Map or Perform screen on show and no show running (held after End show, or a
+    // Studio shape edit) is told the show from here, and stays held. Not while the session is loading: a page that reloaded
+    // mid-show leaves the wall as it is.
+    if (created.loaded && created.mounted === 0 && !performService().running) {
+      if (!created.studioEdit) { created.wallHeld = true; sayWallKept(created); }
+      sendWholeShow(created);
+    }
+  });
   bridge?.onState(state => { if (created.outputOpen) setMapStatus({ fps: state.fps }); performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
   linkPerformToMap({
     send: message => bridge?.send(message),
@@ -171,26 +219,47 @@ function mapSession(): Session {
     live: () => created.live,
   });
   // A show unticks Marks on wall even while Map is not on screen (the hook below does the same for a mounted Map).
-  performService().subscribe(v => { if (v.running) created.marksOnWall = false; });
+  performService().subscribe(v => { if (v.running) created.marksOnWall = false; sayWallKept(created); });
+  // The app may still hold the word of the page before a reload (a show running then): nothing is held yet on this one.
+  void bridge?.keepWall?.(false).catch(() => {});
   session = created;
   void loadSaved(created);
   return created;
 }
 
-/** The saved working show, once per window, as the app starts. A damaged file was already moved aside by the main process, so an empty show is fine. */
+/**
+ * The saved working show, once per window, as the app starts. A file the app could not parse (with no readable .previous)
+ * arrives as { damaged: true, kept }: the app has already copied it aside, and Map starts empty and says so.
+ */
 async function loadSaved(s: Session): Promise<void> {
   const saved = await window.studio?.map?.loadAutosave().catch(() => null) ?? null;
   if (s.loaded) return;
   let show: ShowDocument, notice: string | null = null;
+  // The app found the autosave damaged or missing and read the save before it instead.
+  const previous = isDamaged(saved) ? (saved as { previous?: unknown }).previous : undefined;
   try {
-    show = validateShow(saved).show;
-    const dropped = leftOut(saved, show);
-    if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
+    if (isReadError(saved)) { show = createShow(); notice = UNREADABLE_NOW; }
+    else {
+      const from = previous ?? saved;
+      if (isDamaged(from)) throw new Error('The saved show could not be read.');
+      const read = validateShow(from);
+      show = read.show;
+      const dropped = leftOut(from, show);
+      if (dropped > 0) notice = `${dropped} shape${dropped === 1 ? '' : 's'} in the saved show could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`;
+      const { looks, clips } = read.lost;
+      if (looks + clips > 0) {
+        // Kept aside while still loading, so no autosave replaces it first. A .previous opened instead is not that file.
+        const kept = previous === undefined && await window.studio?.map?.keepDamaged().then(k => k, () => false) === true;
+        if (s.loaded) return;
+        notice = [notice, `${lostSentence(read.lost)}${kept ? ' The original file is kept.' : ''}`].filter(Boolean).join(' ');
+      }
+      if (previous !== undefined) notice = notice ? `${PREVIOUS_OPENED} ${notice}` : PREVIOUS_OPENED;
+    }
   } catch {
     // Never left waiting: a show that cannot be read at all starts the app on an empty one, and says so.
     // The old file is kept first, while the session is still loading, so no autosave can replace it before the copy.
     show = createShow();
-    const kept = await window.studio?.map?.keepDamaged().then(k => k, () => null);
+    const kept = isDamaged(saved) ? ((saved as { kept?: unknown }).kept === true || null) : await window.studio?.map?.keepDamaged().then(k => k, () => null);
     notice = kept === null ? UNREADABLE_LOST : kept ? UNREADABLE_KEPT : UNREADABLE_SAVED;
     if (s.loaded) return;
   }
@@ -238,6 +307,9 @@ export function editShow(action: EditAction): string | null {
 
 /** The Map screens on show, told when Blackout is toggled from outside them (B, on any screen or on the wall). */
 const blackoutShown = new Set<(on: boolean) => void>();
+/** The Map screens on show, told when the Output guard is taken from the app after this page reloaded. */
+const flashGuardShown = new Set<(on: boolean) => void>();
+export function onFlashGuardShown(listener: (on: boolean) => void): () => void { flashGuardShown.add(listener); return () => { flashGuardShown.delete(listener); }; }
 /** Blackout, toggled from the keyboard on any screen: the wall's own switch. With the wall closed it changes nothing and says false, unless `arm`: then it is kept, and the wall opens dark. */
 export function toggleMapBlackout(arm = false): boolean {
   const s = arm ? mapSession() : session;
@@ -249,11 +321,21 @@ export function toggleMapBlackout(arm = false): boolean {
   return true;
 }
 
+/** The app gives an unplugged wall back when the projector returns only during a show or with the wall held after one. */
+let wallKeptSaid = false;
+function sayWallKept(s: Session): void {
+  const keep = performService().running || s.wallHeld;
+  if (keep === wallKeptSaid) return;
+  wallKeptSaid = keep;
+  void window.studio?.map?.keepWall?.(keep).catch(() => {});
+}
+
 /** Everything the wall needs to draw the show, in the order a newly opened wall takes it. Works with Map not on screen. */
 function sendWholeShow(s: Session): void {
   const bridge = window.studio?.map;
   if (!s.outputOpen || !bridge) return;
   bridge.send({ type: 'blackout', on: s.blackout });
+  bridge.send({ type: 'flashGuard', on: s.flashGuard });
   bridge.send({ type: 'testGrid', on: s.testGrid });
   bridge.send({ type: 'freeze', on: s.freeze });
   bridge.send({ type: 'solo', ids: soloIds(s.state.show, s.solo) });
@@ -275,6 +357,7 @@ export function endPerformShow(): void {
   if (!service.running) return;
   s.wallHeld = s.outputOpen;
   service.endShow();
+  sayWallKept(s);
   // Clips only the show was still holding go once the wall has finished handing over, so its last picture is not pulled away.
   // One timer: a later Start or End replaces it, so it can never land in another show's handover.
   clearShowEndTimer();
@@ -296,6 +379,28 @@ function dropShowOnlyClips(s: Session): void {
 }
 /** Whether leaving a section must keep the wall open: a show is running, or one has just ended on it. */
 export function wallStaysOpen(): boolean { return performService().running || mapSession().wallHeld; }
+
+/** A look with pictures goes to the wall at most this often while it changes (a dial ridden on it): each send copies its pictures. */
+export const PICTURE_SEND_MS = 100;
+/**
+ * The compositions the wall lacks, given to `deliver`. A changed look with pictures waits until PICTURE_SEND_MS after the last
+ * picture send, then goes once, at the revision `show` has then: the final dial position always arrives, and nothing older.
+ */
+function sendChangedSources(s: Session, show: () => ShowDocument, deliver: (messages: MapMessage[]) => void): void {
+  // The waiting send uses the screen that sent last: one that has gone since would send its own, older copy of the show.
+  s.pictureSend = { show, deliver };
+  const now = Date.now(), since = now - s.picturesSentAt;
+  // A clock stepped back (time sync, waking from sleep) gives a negative time since: that holds nothing back.
+  const { messages, sent, waiting } = sourcesToSend(show(), s.sentSources, since >= 0 && since < PICTURE_SEND_MS);
+  s.sentSources = sent;
+  if (messages.some(m => m.type === 'source' && holdsPictures(m.project))) s.picturesSentAt = now;
+  if (messages.length) deliver(messages);
+  if (waiting && s.pictureTimer === null) s.pictureTimer = setTimeout(() => {
+    s.pictureTimer = null;
+    // A wall closed meanwhile is sent nothing: it is sent every composition when it opens again.
+    if (s.outputOpen && s.pictureSend) sendChangedSources(s, s.pictureSend.show, s.pictureSend.deliver);
+  }, Math.min(PICTURE_SEND_MS, Math.max(0, PICTURE_SEND_MS - since)));
+}
 
 /** Sends the wall the compositions it lacks, then the show. False when something was too large to send. */
 function pushToWall(s: Session, show: ShowDocument): { show: boolean; sources: boolean } {
@@ -383,6 +488,11 @@ export function clipDraftOnWall(): boolean {
 export function onClipDraftFailed(listener: (() => void) | null): void { mapSession().onDraftFailed = listener; }
 /** Told when an Apply stops waiting on the wall. */
 export function onClipApplySettled(listener: ((note: string | null) => void) | null): void { mapSession().onApplySettled = listener; }
+/** Whether a look is open in Studio (draft or live) or still starting from an Apply: Perform's live dials leave it alone. */
+export function sourceBusy(sourceId: string): boolean {
+  const s = mapSession();
+  return s.studioEdit?.sourceId === sourceId || s.applied.has(sourceId);
+}
 /** Whether the open draft's look has an earlier Apply the wall has not answered yet. */
 export function clipApplyStarting(): boolean {
   const s = mapSession(), edit = s.studioEdit;
@@ -505,6 +615,8 @@ export const mapSessionForTest = {
   flush: (): Promise<void> => mapSession().saver.flush(),
   loadNotice: (): string | null => mapSession().loadNotice,
   markAllSent(): void { const s = mapSession(); s.sentSources = new Map(s.state.show.sources.map(x => [x.id, x.revision])); },
+  /** The compositions a Map or Perform screen sends after an edit. */
+  sendSources(deliver: (messages: MapMessage[]) => void, show?: () => ShowDocument): void { const s = mapSession(); sendChangedSources(s, show ?? (() => s.state.show), deliver); },
 };
 
 /** Why Map could not take a change made in Studio, in words. */
@@ -570,6 +682,7 @@ export function useMap(onError: (message: string) => void) {
   const [blackout, setBlackoutState] = useState(kept.blackout);
   useEffect(() => { blackoutShown.add(setBlackoutState); setBlackoutState(kept.blackout); return () => { blackoutShown.delete(setBlackoutState); }; }, []);
   const [flashGuard, setFlashGuardState] = useState(kept.flashGuard);
+  useEffect(() => { const off = onFlashGuardShown(setFlashGuardState); setFlashGuardState(kept.flashGuard); return off; }, []);
   const [testGrid, setTestGridState] = useState(kept.testGrid);
   const [marksOnWall, setMarksOnWallState] = useState(kept.marksOnWall);
   const marksMessage = useRef<MapMessage>({ type: 'marks', ids: [], ring: -1, index: null });
@@ -697,22 +810,23 @@ export function useMap(onError: (message: string) => void) {
    * Compositions the output does not have yet go first, so the show never names one the wall cannot play.
    * The record of what the wall has is the session's (emptied whenever an output opens), shared with Studio edits.
    */
-  const sendSources = (s: ShowDocument) => {
-    const { messages, sent } = sourcesToSend(s, kept.sentSources);
-    kept.sentSources = sent;
-    if (!messages.length) return;
-    let refused = false;
-    for (const message of messages) {
-      if (!acceptMapMessage(message as unknown)) { refused = true; continue; }
-      bridge?.send(message);
-    }
-    setSourceWarning(refused ? TOO_LARGE_SOURCE : null);
+  const sendSources = () => {
+    // What is on screen (latest.current.shown); a send that waited goes with what is on screen then, or the session's show once Map or Perform has gone.
+    sendChangedSources(kept, () => kept.mounted > 0 ? latest.current.shown : kept.state.show, messages => {
+      let refused = false;
+      for (const message of messages) {
+        if (!acceptMapMessage(message as unknown)) { refused = true; continue; }
+        bridge?.send(message);
+      }
+      setSourceWarning(refused ? TOO_LARGE_SOURCE : null);
+    });
   };
 
   // When the wall reports ready: blackout and test grid first, so the wall never paints shapes while Blackout is on.
   // This effect is declared before the show effect, so it runs first when the output opens.
+  // Not until the saved show has loaded: a page reloaded under a live wall never sends it the empty placeholder.
   useEffect(() => {
-    if (!outputOpen || !bridge) return;
+    if (!outputOpen || !bridge || !loaded) return;
     sendNow({ type: 'blackout', on: latest.current.blackout });
     sendNow({ type: 'flashGuard', on: latest.current.flashGuard });
     sendNow({ type: 'testGrid', on: latest.current.testGrid });
@@ -720,17 +834,17 @@ export function useMap(onError: (message: string) => void) {
     sendNow({ type: 'freeze', on: latest.current.freeze });
     // Solo before the show, so the wall never paints one frame of the shapes solo hides.
     sendNow({ type: 'solo', ids: soloIds(latest.current.shown, kept.solo) });
-    sendSources(latest.current.shown);
+    sendSources();
     // Live's settings before the show, so a Live shape can start at once.
     sentLive.current = undefined;
     sendLive();
     sendNow(showMessage(latest.current.shown));
-  }, [outputOpen, outputEpoch]);
+  }, [outputOpen, outputEpoch, loaded]);
   // Then the whole show again after every edit, and the trial show while a drag is in progress.
   const dragging = preview !== null;
   useEffect(() => {
-    if (!outputOpen || !bridge) return;
-    sendSources(shown);
+    if (!outputOpen || !bridge || !loaded) return;
+    sendSources();
     if (dragging) sendNextFrame(showMessage(shown) as MapMessage & { type: 'show' });
     else {
       const fadeMs = wallFade.current;
@@ -771,7 +885,8 @@ export function useMap(onError: (message: string) => void) {
   }, []);
   const dispatch = useCallback((action: EditAction, merge?: string) => {
     if (!canEdit(loadedRef.current)) { setLastRefusal('Loading the show…'); return false; }
-    if (performService().running && SCENE_BAR_EDITS.has(action.type)) { setLastRefusal(SCENES_PAUSED); return false; }
+    const paused = runningRefusal(action.type);
+    if (paused) { setLastRefusal(paused); return false; }
     const after = step({ type: 'edit', action, merge });
     // What triggers and auto-advance do never clears a note the operator may be reading.
     if (merge !== 'trigger' || after.refusal !== null) setLastRefusal(after.refusal);
@@ -959,15 +1074,14 @@ export function useMap(onError: (message: string) => void) {
     try { opened = await bridge.openShow(); } catch { opened = { damaged: true }; }
     if (opened === null || opened === undefined) return;
     if (isDamaged(opened)) { setNotice(DAMAGED); return; }
-    const { show: next } = validateShow(opened);
+    const read = validateShow(opened), next = read.show;
     setSelection(null); setPreview(null); setLastRefusal(null);
     // A real load ends linked Reseed, Recall and Mutate, even when the same show comes back and its sources keep playing.
     onLiveAction.current?.('performanceReset');
     if (listening.current.outputOpen) bridge.send({ type: 'performanceReset' });
     step({ type: 'load', show: next });
-    const dropped = leftOut(opened, next);
     learnShowFile();
-    setNotice(dropped > 0 ? `Show opened. ${dropped} shape${dropped === 1 ? '' : 's'} could not be read and ${dropped === 1 ? 'was' : 'were'} left out.` : 'Show opened');
+    setNotice(openedNotice(opened, read));
   };
   // Save As always asks for a file name, and says which file it wrote.
   const saveShowAs = async () => {

@@ -618,6 +618,7 @@ export class MapCompositor {
     if (!wanted) { if (this.live) { this.live.dispose(); this.live = null; this.dirty = true; } return; }
     if (!this.live) { this.live = new LiveSlot(this.gpu, this.liveSettings!); this.live.setFrozen(this.frozen); }
     else this.live.setSettings(this.liveSettings!);
+    this.live.setGuard(this.guardPolicy.on);
   }
   private frozenSignals: Signals = {};
   /** Where the stage's corners go on the projector (stage fractions), or null for none. The wall uses this; the operator screen never does. */
@@ -1177,7 +1178,7 @@ export class MapCompositor {
     // time: while the wall limiter above is guarding a Meridian show (or easing away), the area guard stands aside.
     const clock = performance.now();
     const wallLimiting = this.guardPolicy.on || this.limiterFade !== null;
-    const guarded = !wallLimiting && this.options.flashGuard !== false && !this.options.operator && !this.options.blackout && !this.options.testGrid;
+    const guarded = !wallLimiting && this.options.flashGuard === true && !this.options.operator && !this.options.blackout && !this.options.testGrid;
     // Perform's master level dims the whole stage, last of all before the corners; 1 without a show.
     gpu.finish(this.corners, this.masterNow(now), guarded ? (this.guardClock === null ? 0 : (clock - this.guardClock) / 1000) : null);
     this.guardClock = guarded ? clock : null;

@@ -4,24 +4,27 @@ import './perform.css';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
-import { mapGuardStatus, wallGuardPolicy } from '../meridian/wall-guard';
+import { mapGuardStatus } from '../meridian/wall-guard';
+import { showGuardPolicy } from '../map/messages';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { presetComposition, type EditAction } from '../map/editor';
 import { checkSet } from '../perform/check-set';
 import { importMapScenes } from '../perform/import-scenes';
-import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, uniqueCopy, zonesFromGroups } from '../perform/grid-edit';
+import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, uniqueCopy, zonesFromGroups, zonesSharingSource } from '../perform/grid-edit';
+import { liveTarget } from '../perform/live-dials';
 import { MIDIMIX_PERFORM_INPUTS } from '../perform/midimix';
 import type { PerformView } from '../perform/service';
 import { beatAt } from '../perform/timing';
 import { MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
 import ControllerSurface from './ControllerSurface';
+import LiveDials from './LiveDials';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { newSourceId, randomSeed } from './mapActions';
 import PerformGrid, { type GridActions } from './PerformGrid';
 import { dropRefusal, parseLook, sayDrop } from '../looks/drag';
 import { onLibraryPick, setLibraryTarget } from '../looks/target';
-import { currentShow, startPerformShow, useMap, type ClipCopy } from './useMap';
+import { currentShow, sourceBusy, startPerformShow, useMap, type ClipCopy } from './useMap';
 import { onReveal } from '../looks/reveal';
 import { usePerform } from './usePerform';
 import { useCommands } from '../commands/CommandProvider';
@@ -29,7 +32,7 @@ import { performCommands, type PerformKeyApi } from '../commands/perform-command
 
 const QUANTIZE: { value: Quantize; label: string }[] = [{ value: '1/4', label: '1 beat' }, { value: '1/2', label: '2 beats' }, { value: '1bar', label: '1 bar' }, { value: '2bar', label: '2 bars' }, { value: '4bar', label: '4 bars' }];
 const FULL = 'The set is full. It can hold 64 looks, so clear one you no longer use.';
-const REFUSALS: Record<string, string> = { 'too-many-sources': FULL, 'too-many-videos': 'The set is full. It can hold 16 videos, so clear one you no longer use.', 'not-a-video': 'That file is not a video this app can play.' };
+const REFUSALS: Record<string, string> = { 'too-many-sources': FULL, 'too-many-videos': 'The set is full. It can hold 16 videos, so clear one you no longer use.', 'not-a-video': 'That file is not a video this app can play.', locked: 'That look plays on a locked shape. Unlock it in Map to change it.' };
 const stamp = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 const newClip = (name: string, sourceId: string): Clip => ({ id: `clip-${stamp()}`, name: name.slice(0, 40), sourceId, hueOffset: 0, blend: null, audioBand: 'level' });
 
@@ -54,16 +57,19 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const perform = usePerform();
   const { view, service } = perform;
   const set = map.show.performance;
-  // The status line's flash guard, for the show's Meridian layers (and a Live playing Meridian): off whenever Map's footer would warn.
-  const guardPolicy = useMemo(() => wallGuardPolicy(map.show.sources.map(s => s.project)), [map.show.sources]);
+  // The status line's flash guard, for the show's Meridian layers (and a Live playing Meridian): on while a guard runs, off when none does or Map's footer would warn.
+  const guardPolicy = useMemo(() => showGuardPolicy(map.show), [map.show]);
   const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
-  const guardWarning = mapGuardStatus(guardPolicy, liveMeridian, { limiting: false, failed: !!map.wallState?.flashGuard?.failed }, map.wallState?.live?.limiter ?? null).warning;
-  useFlashGuardStatus(guardPolicy.present || liveMeridian ? !guardWarning : null);
+  const guardOn = mapGuardStatus(guardPolicy, liveMeridian, { limiting: false, failed: !!map.wallState?.flashGuard?.failed }, map.wallState?.live?.limiter ?? null).on;
+  useFlashGuardStatus(guardPolicy.present || liveMeridian ? guardOn : null);
   // Perform's everyday status in the status line: whether the show runs, and how many scenes it has.
   const scenes = set.scenes.length;
   const showNote = `${view.running ? 'Show running' : 'Show stopped'} · ${scenes} scene${scenes === 1 ? '' : 's'}`;
   useEffect(() => { statusStore.setNote(showNote); return () => statusStore.setNote(null); }, [showNote]);
   const [selected, setSelected] = useState<{ row: number; zone: number } | null>(null);
+  // The zone the live dials play during a show: a strip head picks it; until then, the first zone playing.
+  const [focusZone, setFocusZone] = useState<number | null>(null);
+  const dialTarget = liveTarget(map.show, view.running, view.launcher, focusZone, selected);
   // Show where used, from the library: the first cell holding a clip of the look is selected.
   useEffect(() => onReveal(uses => {
     const clipIds = new Set(uses.filter(u => u.kind === 'clip').map(u => u.id)), scenes = currentShow().performance.scenes;
@@ -337,7 +343,9 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       <div className="pf-grid-area">
         <PerformGrid set={set} show={map.show} view={view} selected={selected} actions={actions} />
       </div>
-      <ControllerSurface view={view} set={set} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} />
+      <LiveDials target={dialTarget} running={view.running} shared={dialTarget ? zonesSharingSource(set, dialTarget.sourceId) : []} busy={!!dialTarget && sourceBusy(dialTarget.sourceId)}
+        dispatch={(action, merge) => { const ok = map.dispatch(action, merge); if (!ok) sayRefusal(map.currentRefusal() ?? ''); return ok; }} />
+      <ControllerSurface view={view} set={set} focus={view.running ? dialTarget?.zone ?? focusZone : null} onFocus={setFocusZone} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} />
     </div>
     {launchMenu && <MapMenu x={launchMenu.x} y={launchMenu.y} label="Launch timing" onClose={closeLaunchMenu} entries={QUANTIZE.map((q): MenuEntry => ({ kind: 'item', label: q.label, checked: set.launchQuantize === q.value, onSelect: () => { edit({ ...current(), launchQuantize: q.value }); } }))} />}
     {checkOpen && <aside className="pf-sound pf-check" aria-label="Check Set" data-controller-keys>

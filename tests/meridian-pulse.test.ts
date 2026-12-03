@@ -62,7 +62,7 @@ const joinGaps = (extra: Record<string, number>) => {
   }
 };
 test('the hero gap holds across a phrase join, loop or not', () => joinGaps({}));
-test('pulseHeroFires keeps the hero gap with the Flash guard grid engaged (heroes only)', () => joinGaps({ macroWeight: 1, macroSpeed: 1, macroDensity: 1 }));
+test('pulseHeroFires keeps the hero gap with the Flash guard grid engaged (heroes only)', () => joinGaps({ macroWeight: 1, macroSpeed: 1, macroDensity: 1, safetyFlashGuard: 1 }));
 
 test('with the Flash guard on, no tear starts and no busy relight lands in the last heroEvery ticks', () => {
   const arcs = (list: DisplayList) => { let n = 0; for (let i = 0; i < list.count; i++) if (list.data[i * STRIDE] === PRIMITIVE.arc) n++; return n; };
@@ -147,7 +147,7 @@ test('hero ignitions stay under three a second at any speed and tension', () => 
 });
 
 test('the Flash guard holds heavy, fast picture changes to the flash grid, and can be turned off', () => {
-  const heavy = { ...MERIDIAN_DEFAULTS, macroWeight: 1, macroSpeed: 1, macroTension: 0, macroGlitch: 0 }, tickSeconds = pulseTickSeconds(heavy);
+  const heavy = { ...MERIDIAN_DEFAULTS, safetyFlashGuard: 1, macroWeight: 1, macroSpeed: 1, macroTension: 0, macroGlitch: 0 }, tickSeconds = pulseTickSeconds(heavy);
   const every = Math.ceil(0.34 / (tickSeconds * 4)) * 4, frame = (tick: number, params: Record<string, number>) => JSON.stringify(ringRadii(draw({ phrase: 2, tick, frac: .9, ticks: 128, tickSeconds }, params)));
   let offGrid = 0, unguarded = 0;
   for (let tick = 1; tick < 100; tick++) {

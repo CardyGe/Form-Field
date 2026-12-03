@@ -202,3 +202,19 @@ test('Meridian Live hears a steady tempo from MIDI clock, tap or a fixed BPM, as
   // Both screens use the same rule.
   for (const file of ['src/ui/useLive.ts', 'src/ui/useMap.ts']) assert.ok(/heardSignals\(now, engine\.prefs\.tempo\)/.test(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')), file);
 });
+
+test("Meridian Live's own flash guard follows the switch it is given: off unless it is turned on", () => {
+  const core = new MeridianLiveCore(), values = { ...defaultLiveSettings().meridian } as unknown as Record<string, number> & { preset: string | null };
+  const out: Record<string, number> = {};
+  core.params(values, out);
+  assert.equal(out.safetyFlashGuard, 0, 'off by default, like every guard');
+  core.params(values, out, true);
+  assert.equal(out.safetyFlashGuard, 1);
+  core.params(values, out, false);
+  assert.equal(out.safetyFlashGuard, 0, 'and off again mid-show');
+  // The look is given the switch the renderer follows: the Output guard on Camera, the wall's guard in Map.
+  const look = readFileSync(new URL('../src/live/Meridian.ts', import.meta.url), 'utf8');
+  assert.ok(/this\.core\.params\([^)]*this\.guard\)/.test(look), 'the look passes its guard to the core');
+  const renderer = readFileSync(new URL('../src/live/LiveRenderer.ts', import.meta.url), 'utf8');
+  assert.ok(/this\.look\.guard = /.test(renderer), 'the renderer sets the look\'s guard');
+});

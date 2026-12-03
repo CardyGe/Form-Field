@@ -22,7 +22,7 @@ import { Kaleidoscope } from './Kaleidoscope';
 import { Relief } from './Relief';
 import { Meridian } from './Meridian';
 import { WallLimiterGl } from '../map/wall-limiter-gl';
-import { LIMITER, limiterScales } from '../meridian/wall-limiter';
+import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limiter';
 import { MERIDIAN_DEFAULTS } from '../meridian/parameters';
 import { MeridianGovernor } from '../meridian/governor';
 import type { Look } from './look';
@@ -33,8 +33,8 @@ import type { Signals } from '../react/signals';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope };
-/** Meridian on the Live output keeps to the same flash rule as the wall in Map, at Flash Guard's default strictness. */
 const CONTEXT_LOST = 'the graphics card reset; the limiter starts again as soon as it is back';
+/** Meridian on the Live output, with its guard on, keeps to the same flash rule as the wall in Map, at Flash Guard's default strictness. */
 const MERIDIAN_HOLDS = limiterScales({ safetyMaxFlashes: MERIDIAN_DEFAULTS.safetyMaxFlashes, safetyRedLimit: MERIDIAN_DEFAULTS.safetyRedLimit });
 
 /** Operator setup view: the camera dimmed, people in blue with a pink outline. Never shown in the artwork window. */
@@ -65,8 +65,10 @@ void main() {
 export class LiveRenderer {
   settings: LiveSettings = defaultLiveSettings();
   blackout = false;
-  /** Holds back rapid flashing in the artwork. Map turns this off for its Live, because the wall has its own guard. */
-  flashGuard = true;
+  /** The Output guard: holds back rapid flashing in the artwork, Meridian's through its flash limiter. Map turns this off for its Live, because the wall has its own guard. */
+  flashGuard = false;
+  /** Map's Live only: whether Meridian goes through its flash limiter, by the wall's guard. Null (Camera): the Output guard decides. */
+  meridianGuard: boolean | null = null;
   /** This frame's sound, beat, tempo and MIDI; the settings' links read them. */
   signals: Signals = {};
   private readonly modulator = new LiveModulator();
@@ -112,6 +114,13 @@ export class LiveRenderer {
   limiterError: string | null = null;
   /** Whether the last frame went through the limiter. */
   limited = false;
+  /** Meridian's guard was switched off while it limited: how far the limit has eased away, 0 to 1. Null when it is not easing. */
+  private limiterFade: number | null = null;
+  /** Last frame: whether Meridian's guard was on, and whether Meridian's artwork was drawn, so a switch is told from a change of look. */
+  private guardWas = false;
+  private meridianWas = false;
+  /** The guard was switched on over Meridian: the limiter starts from the picture on screen, as the wall's does, not from black. */
+  private primeFromPicture = false;
   /** The share of the picture the limiter is holding back now; 0 when it is not running. */
   get limitedArea(): number { return this.limited ? this.limiter?.limitedArea ?? 0 : 0; }
   /** Meridian's quality governor for this output: bloom, then tearing, then small marks, when frames stay slow. */
@@ -122,8 +131,8 @@ export class LiveRenderer {
    */
   private checkImage: ((image: THREE.Texture) => THREE.Texture) | null = null;
   private readonly onContextLost = () => {
-    this.contextLost = true; this.limiter = null; this.limitInput = null; this.limitFresh = true; this.limited = false;
-    if (this.settings.look === 'meridian') this.limiterError = CONTEXT_LOST;
+    this.contextLost = true; this.limiter = null; this.limitInput = null; this.limitFresh = true; this.limited = false; this.limiterFade = null;
+    if (this.settings.look === 'meridian' && this.guardWas) this.limiterError = CONTEXT_LOST;
   };
   private readonly onContextRestored = () => { this.contextLost = false; this.limitFresh = true; this.restartLook(); };
 
@@ -220,7 +229,8 @@ export class LiveRenderer {
     if (this.settings.look === 'signal' && this.signalSource !== this.source.element) this.look.clear();
     this.signalSource = this.source.element;
     this.look.setSignals?.(this.signals, this.settings);
-    if (this.look instanceof Meridian) { this.look.signals = this.signals; this.look.quality = this.governor.update(seconds * 1000); }
+    const guardOn = this.meridianGuard ?? this.flashGuard;
+    if (this.look instanceof Meridian) { this.look.signals = this.signals; this.look.quality = this.governor.update(seconds * 1000); this.look.guard = guardOn; }
     this.look.step(step, this.time, this.tracking, settings);
     let image: THREE.Texture = this.look.output, encode = 1;
     if (this.checkImage) image = this.checkImage(image);
@@ -245,20 +255,37 @@ export class LiveRenderer {
     this.final.uniforms.uImage.value = image;
     this.final.uniforms.uEncode.value = encode;
     this.final.uniforms.uBlackout.value = this.blackout ? 1 : 0;
-    // Meridian's artwork goes through the wall's flash limiter. Once it has been used, the other looks' pictures go through it
-    // too, unchanged (the limit faded fully away), so it knows what the wall showed and switching back to Meridian is limited.
-    // The setup views are the operator's only, so they never do.
-    const guarded = this.settings.look === 'meridian' && this.view === 'art';
+    // With its guard on, Meridian's artwork goes through the wall's flash limiter. Once it has been used, every other picture goes
+    // through it too, unchanged (the limit faded fully away), so it knows what the wall showed and switching the guard or Meridian
+    // back on is limited. The setup views are the operator's only, so they never do.
+    const meridianArt = this.settings.look === 'meridian' && this.view === 'art';
+    if (meridianArt && this.meridianWas && !this.contextLost && guardOn !== this.guardWas) {
+      // Switched mid-show, as the wall's guard is: off, the limit eases away; on, it holds from the picture on screen, or from
+      // wherever its easing had reached.
+      if (!guardOn) { if (this.limited) this.limiterFade ??= 0; }
+      else if (this.limiterFade === null) this.primeFromPicture = this.limitFresh;
+    }
+    if (!meridianArt) { this.limiterFade = null; this.primeFromPicture = false; }
+    this.guardWas = guardOn; this.meridianWas = meridianArt;
+    const guarded = meridianArt && (guardOn || this.limiterFade !== null);
     const following = !guarded && this.view === 'art' && this.limiter !== null;
     if (this.contextLost) {
       this.limited = false;
-      if (guarded) this.limiterError = CONTEXT_LOST;
+      this.limiterError = guarded ? CONTEXT_LOST : null;
     } else if (guarded) {
-      if (!this.limitOutput(seconds, 0)) { this.passes.draw(this.final, null); this.limitFresh = true; this.limited = false; }
+      let fade = 0;
+      if (this.limiterFade !== null) {
+        // Switched back on part-way, the limit returns at the same pace rather than snapping on in one frame.
+        this.limiterFade = stepLimiterFade(this.limiterFade, Number.isFinite(seconds) ? Math.min(LIMITER.longestStep, Math.max(0, seconds)) : 0, guardOn);
+        fade = this.limiterFade ?? (guardOn ? 0 : 1);
+      }
+      if (!this.limitOutput(seconds, fade)) { this.passes.draw(this.final, null); this.limitFresh = true; this.limited = false; this.limiterFade = null; }
     } else {
       if (!following || !this.limitOutput(seconds, 1)) { this.passes.draw(this.final, null); this.limitFresh = this.limitFresh || !following; }
       if (this.view !== 'art') this.limitFresh = true;
       this.limited = false;
+      // A limiter that is switched off has nothing to warn about.
+      this.limiterError = null;
     }
     // The artwork window's own flash protection reads the picture before the limiters and dims the whole output on top.
     if (encode === 1) this.limitFlashes();
@@ -283,13 +310,15 @@ export class LiveRenderer {
       const dt = Number.isFinite(seconds) ? Math.min(LIMITER.longestStep, Math.max(0, seconds)) : 0;
       if (this.limitFresh) {
         // A fresh start (first use, a new size, a graphics reset, back from a setup view) begins from black, so the picture
-        // that follows is already limited: a large bright arrival climbs by the rule rather than appearing at once.
+        // that follows is already limited: a large bright arrival climbs by the rule rather than appearing at once. A guard
+        // switched on over Meridian begins from the picture already on screen, so switching it on never dips to black.
         const blackout = this.final.uniforms.uBlackout.value;
-        this.final.uniforms.uBlackout.value = 1;
+        if (!this.primeFromPicture) this.final.uniforms.uBlackout.value = 1;
+        this.primeFromPicture = false;
         this.passes.draw(this.final, this.limitInput!);
         this.final.uniforms.uBlackout.value = blackout;
-        const black = this.limitTexture();
-        const primed = this.limiter.limit(black, null, 0, 0, true, MERIDIAN_HOLDS);
+        const start = this.limitTexture();
+        const primed = this.limiter.limit(start, null, 0, 0, true, MERIDIAN_HOLDS);
         this.renderer.resetState();
         if (!primed) { this.limiterError = this.limiter.error ?? 'the flash limiter could not start'; return false; }
       }

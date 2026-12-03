@@ -11,6 +11,7 @@ import { performService } from '../perform/service';
 import { heardSignals, onlySignals } from '../live/heard';
 import { installationMessage, logFault, saveInstallation, useInstallation } from './installation';
 import { installationDisplay } from './installation-display';
+import { keptToggle, liveKept, liveOutputControl, setLiveOutput } from './live-output';
 
 export interface Display { id: number; label: string; primary: boolean }
 /** What Meridian Live tells the operator: words and counts, never a picture. */
@@ -19,24 +20,7 @@ export interface MeridianReadout { status: string; bodies: number; limiterOn: bo
 const MERIDIAN_SIGNALS = ['audio.level', 'audio.bass', 'audio.mids', 'audio.highs', 'beat.pulse', 'tempo.beat', 'tempo.phase', 'tempo.bpm', 'tempo.external'];
 const followsMusic = (s: LiveSettings | null): boolean => s?.look === 'meridian' && s.meridian.liveMusic >= .5;
 
-/**
- * Live's Blackout for the B key, which App handles on every screen. Live's artwork window is open only while the Live
- * screen is (useLive closes it on leaving, and Map closes it on opening its own), so useLive lends its switch here
- * while mounted. toggleBlackout returns false, and changes nothing, when the artwork window is not open, unless `arm`: then the next window opens dark.
- */
-export const liveOutputControl: { toggleBlackout: ((arm?: boolean) => boolean) | null } = { toggleBlackout: null };
-
-/** The artwork window as the top bar shows it: open or not, and the frame rate its previews report. */
-export interface LiveOutputStatus { open: boolean; fps: number; /** Camera's Blackout (its preview goes dark too). */ blackout: boolean }
-let liveOutputNow: LiveOutputStatus = { open: false, fps: 0, blackout: false };
-const liveOutputListeners = new Set<() => void>();
-export const liveOutputStatus = (): LiveOutputStatus => liveOutputNow;
-export function onLiveOutputStatus(listener: () => void): () => void { liveOutputListeners.add(listener); return () => { liveOutputListeners.delete(listener); }; }
-function setLiveOutput(next: LiveOutputStatus): void {
-  if (next.open === liveOutputNow.open && next.fps === liveOutputNow.fps && next.blackout === liveOutputNow.blackout) return;
-  liveOutputNow = next;
-  for (const listener of liveOutputListeners) listener();
-}
+export { liveOutputControl, liveOutputStatus, onLiveOutputStatus, type LiveOutputStatus } from './live-output';
 
 /**
  * Everything the Live screen does. While the artwork window is closed the
@@ -51,10 +35,11 @@ export function useLive(onError: (message: string) => void) {
   const [sourceState, setSourceState] = useState<SourceState>({ status: 'idle' });
   const [cameras, setCameras] = useState<{ deviceId: string; label: string }[]>([]);
   const [displays, setDisplays] = useState<Display[]>([]);
-  const [outputOpen, setOutputOpen] = useState(false);
-  const [blackout, setBlackoutState] = useState(false);
-  // Not saved: every launch starts with the guard on.
-  const [flashGuard, setFlashGuardState] = useState(true);
+  // Open already only when this page reloaded under an open output: then it has what the app said the output has.
+  const [outputOpen, setOutputOpen] = useState(liveKept.open);
+  const [blackout, setBlackoutState] = useState(liveKept.open && liveKept.blackout);
+  // Not saved: every launch starts with the guard off.
+  const [flashGuard, setFlashGuardState] = useState(liveKept.open && liveKept.flashGuard);
   const [view, setView] = useState<'art' | 'tracking' | 'people'>('art');
   const [people, setPeople] = useState<{ status: PeopleStatus | null; roomCaptured: boolean }>({ status: null, roomCaptured: false });
   const [meridian, setMeridian] = useState<MeridianReadout | null>(null);
@@ -217,7 +202,7 @@ export function useLive(onError: (message: string) => void) {
   const setBlackout = (on: boolean) => { setBlackoutState(on); if (stage.current) stage.current.renderer.blackout = on; if (outputOpen) bridge?.send({ type: 'blackout', on }); };
   // Refreshed every render, so B always toggles from the latest state; withdrawn when the Live screen goes.
   useEffect(() => { liveOutputControl.toggleBlackout = arm => { if (!outputOpen && !arm) return false; setBlackout(!latest.current.blackout); return true; }; });
-  useEffect(() => () => { liveOutputControl.toggleBlackout = null; }, []);
+  useEffect(() => () => { liveOutputControl.toggleBlackout = keptToggle; }, []);
   // Whether the artwork window is open, and its frame rate, for the top bar; closed once the Live screen goes.
   const shownFps = outputOpen ? Math.round(fps) : 0;
   useEffect(() => setLiveOutput({ open: outputOpen, fps: shownFps, blackout }), [outputOpen, shownFps, blackout]);

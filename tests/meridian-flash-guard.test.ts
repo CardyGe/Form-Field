@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FlashGuard, FLASH_STEP } from '../src/meridian/flash-guard';
 import { MERIDIAN_DEFAULTS } from '../src/meridian/parameters';
 
-const DT = 1 / 60, on = { ...MERIDIAN_DEFAULTS };
+const DT = 1 / 60, on = { ...MERIDIAN_DEFAULTS, safetyFlashGuard: 1 };
 const square = (hz: number, f: number) => (Math.floor(f * DT * hz * 2 + 1e-6) % 2 ? 0.1 : 0.9);
 
 function play(hz: number, area: number, red: number, p: Record<string, number> = on, seconds = 12) {

@@ -3,47 +3,66 @@
 /** Show file I/O for the Map. The page validates the fields; the main process only checks the file is a JSON object. */
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const crypto = require('node:crypto');
+const { atomicWrite } = require('./export-manager.cjs');
 
 async function exists(file) {
   try { await fs.access(file); return true; } catch { return false; }
 }
 
-/** The parsed show, or null when the file is missing. A file that is not a JSON object is copied to `${file}.damaged`. */
-async function loadShowFile(file) {
-  let bytes;
-  try { bytes = await fs.readFile(file); }
+// What readShowFile says of a file that is not a show: it is not one JSON object, or it is larger than any save (never read).
+const UNREADABLE = 'unreadable', TOO_LARGE = 'too large', READ_ERROR = 'read error';
+
+/** The parsed show; null when there is no file; UNREADABLE or TOO_LARGE otherwise. Other read errors are thrown. */
+async function readShowFile(file) {
+  let stat;
+  try { stat = await fs.stat(file); }
   catch (error) { if (error && error.code === 'ENOENT') return null; throw error; }
-  try {
-    const parsed = JSON.parse(bytes.toString('utf8'));
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
-  } catch { /* falls through to the damaged copy */ }
-  await fs.writeFile(`${file}.damaged`, bytes);
-  return null;
+  // The save limit, so every show saved here can be opened again.
+  if (stat.size > SHOW_TEXT_LIMIT) return TOO_LARGE;
+  const bytes = await fs.readFile(file);
+  try { const parsed = JSON.parse(bytes.toString('utf8')); if (plain(parsed)) return parsed; } catch { /* not a show */ }
+  return UNREADABLE;
 }
 
 /**
- * Keeps a show file the page could not read as `${file}.damaged`, before an autosave can replace it.
- * The first copy is kept: a later call never replaces it. False when there is no file to keep.
+ * Keeps a show file that cannot be read under a new `${file}.damaged-<time>-<random>` name, so no copy ever replaces another.
+ * Copied, or moved when `move` (a file too large to read is never copied). False when there is no file to keep. A file the same
+ * as the newest copy is not copied again (one left damaged would be copied at every launch), and only the newest ten copies stay.
  */
-async function keepDamagedFile(file) {
+async function keepDamagedFile(file, move = false) {
   if (!(await exists(file))) return false;
-  try { await fs.copyFile(file, `${file}.damaged`, require('node:fs').constants.COPYFILE_EXCL); }
-  catch (error) { if (!error || error.code !== 'EEXIST') throw error; }
+  const dir = path.dirname(file), prefix = `${path.basename(file)}.damaged-`;
+  // The time in the name sorts the copies oldest first.
+  const copies = async () => (await fs.readdir(dir)).filter(name => name.startsWith(prefix)).sort().map(name => path.join(dir, name));
+  const newest = (await copies()).at(-1);
+  if (!move && newest && (await fs.stat(newest)).size === (await fs.stat(file)).size && (await fs.readFile(newest)).equals(await fs.readFile(file))) return true;
+  const kept = `${file}.damaged-${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`;
+  if (move) await fs.rename(file, kept);
+  else await fs.copyFile(file, kept, require('node:fs').constants.COPYFILE_EXCL);
+  for (const old of (await copies()).slice(0, -DAMAGED_COPIES)) await fs.rm(old, { force: true });
   return true;
 }
+const DAMAGED_COPIES = 10;
 
-/** Atomic save: the previous file is kept as `${file}.previous`; a failure leaves the original in place. */
-async function saveShowFile(file, text) {
-  const temporary = `${file}.${process.pid}.tmp`;
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  try {
-    await fs.writeFile(temporary, text);
-    if (await exists(file)) await fs.copyFile(file, `${file}.previous`);
-    await fs.rename(temporary, file);
-  } catch (error) { await fs.rm(temporary, { force: true }); throw error; }
+/** The parsed show, or null when the file is missing, too large, or not a JSON object. One that does not parse is copied aside first. */
+async function loadShowFile(file) {
+  const show = await readShowFile(file);
+  if (show === UNREADABLE) await keepDamagedFile(file);
+  return show === UNREADABLE || show === TOO_LARGE ? null : show;
 }
 
-const { createOutputWindow } = require('./output-window.cjs');
+/**
+ * Durable save (fsync, a unique temporary file, then rename). The file it replaces is kept as `${file}.previous` only when it is
+ * a readable show, so a damaged file never replaces the last good copy: `rotate` says so when the caller knows, else the file is read.
+ */
+async function saveShowFile(file, text, rotate) {
+  if (rotate === undefined) { try { rotate = plain(await readShowFile(file)); } catch { rotate = false; } }
+  if (rotate && await exists(file)) await fs.copyFile(file, `${file}.previous`);
+  await atomicWrite(file, text);
+}
+
+const { createOutputWindow, sameDisplay } = require('./output-window.cjs');
 const { acceptPreview } = require('./live.cjs');
 
 // A copy of acceptMapMessage in src/map/messages.ts (the main process cannot load TypeScript).
@@ -139,6 +158,10 @@ const FILTERS = [{ name: 'Form & Field Map show', extensions: ['formshow'] }];
 function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, autosavePath, preload, studio, open, closeLiveOutput, videoFiles, allowChecks = true }) {
   let output = null;
   let showPath = null;
+  // Whether the autosave on disk may become .previous: false once it could not be read, until a save replaces it; null until loaded.
+  let autosaveReadable = null;
+  // The autosave was there but could not be read at launch: nothing may replace it this session.
+  let autosaveReadError = false;
   // Every write, and the autosave read, goes through one queue, so two saves never overlap
   // and a read never sees a half-finished write (the same pattern as the studio autosave).
   let saveQueue = Promise.resolve();
@@ -147,7 +170,7 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     saveQueue = operation.catch(() => {});
     return operation;
   };
-  const queuedSave = (file, text) => queued(() => saveShowFile(file, text));
+  const queuedSave = (file, text, rotate) => queued(() => saveShowFile(file, text, rotate));
   const alive = window => !!window && !window.isDestroyed();
   const fromStudio = event => alive(studio()) && event.sender === studio().webContents && event.senderFrame === studio().webContents.mainFrame;
   const fromOutput = event => alive(output) && event.sender === output.webContents && event.senderFrame === output.webContents.mainFrame;
@@ -156,7 +179,12 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     if (!fromStudio(event)) throw new Error('This window cannot control Map.');
     return operation(...args);
   });
-  const closeOutput = () => { if (alive(output)) output.close(); };
+  const closeWindow = () => { if (alive(output)) output.close(); };
+  // The display the wall was on when it was unplugged, to reopen it there when it comes back. Any deliberate open or close forgets it.
+  let lost = null;
+  const closeOutput = () => { lost = null; closeWindow(); };
+  // Blackout and the Output guard as last sent to the open wall: a studio page that reloads takes them back, so neither is lost.
+  let held = { blackout: false, flashGuard: false };
   const sameScreenAsStudio = display => {
     const window = studio();
     if (!alive(window) || typeof window.getBounds !== 'function' || typeof screen.getDisplayMatching !== 'function') return false;
@@ -167,10 +195,39 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   // Stage 6: the videos a show names may play once the show is opened through the app (Open, or its own autosave).
   // The autosave is written by the page, so it only restores videos granted before; a show Greg opens grants its own.
   const grantVideos = (show, trusted) => { if (show && videoFiles) videoFiles.allowFromShow(show, { trusted }); return show; };
-  handle('loadAutosave', async () => { await videoFiles?.ready; return grantVideos(await queued(() => loadShowFile(autosavePath)), false); });
+  // The autosave; when it cannot be read it is kept aside and the .previous one is used if that reads; with neither,
+  // { damaged: true, kept } so the page says the show could not be read. A read error is taken as damage, never as no file.
+  // A file there that could not be read just now (a permission error, a busy disk) is not damage: it is neither copied nor saved over.
+  const loadAutosave = async () => {
+    let show;
+    try { show = await readShowFile(autosavePath); } catch { autosaveReadError = true; return READ_ERROR; }
+    autosaveReadable = show !== UNREADABLE && show !== TOO_LARGE;
+    if (autosaveReadable && show !== null) return show;
+    // Damaged, too large, or missing (lost, or moved aside as too large at the last launch): the save before it, if it reads.
+    const kept = show === null ? false : await keepDamagedFile(autosavePath, show === TOO_LARGE).catch(() => false);
+    let previous = null;
+    try { previous = await readShowFile(`${autosavePath}.previous`); } catch { /* none to fall back on */ }
+    if (plain(previous)) return { damaged: true, kept, previous };
+    return show === null ? null : { damaged: true, kept };
+  };
+  const refuseAfterReadError = () => { if (autosaveReadError) throw new Error('The saved show could not be read just now, so it is not saved over. Quit and open the app again.'); };
+  handle('loadAutosave', async () => {
+    // The studio's Map session follows the wall just before it asks for the autosave, once per page: a page that reloaded
+    // (after a crash) with the wall still open learns here that it is open, so Blackout and the show reach it again.
+    if (alive(output)) tellStudio('studio:map:output', true, { ...held });
+    await videoFiles?.ready;
+    const show = await queued(loadAutosave);
+    if (show === READ_ERROR) return { readError: true };
+    if (show && show.damaged === true && !('shapes' in show)) return show.previous ? { ...show, previous: grantVideos(show.previous, false) } : show;
+    return grantVideos(show, false);
+  });
   // The page could not read the autosave: it is kept before the empty show that replaces it is saved. Takes nothing from the page.
-  handle('keepDamaged', () => queued(() => keepDamagedFile(autosavePath)));
-  handle('saveAutosave', text => { checkText(text); return queuedSave(autosavePath, text); });
+  handle('keepDamaged', () => queued(async () => { refuseAfterReadError(); autosaveReadable = false; return keepDamagedFile(autosavePath); }));
+  // Whether to keep the file on disk as .previous is decided in the queue, after the saves before this one.
+  handle('saveAutosave', text => {
+    checkText(text);
+    return queued(async () => { refuseAfterReadError(); await saveShowFile(autosavePath, text, autosaveReadable ?? undefined); autosaveReadable = true; });
+  });
   // The parsed show; null when the person cancelled; { damaged: true } when the chosen file cannot be read.
   handle('openShow', async () => {
     const result = await dialog.showOpenDialog(studio(), { properties: ['openFile'], filters: FILTERS });
@@ -191,7 +248,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
       if (result.canceled || !result.filePath) return null;
       target = result.filePath;
     }
-    await queuedSave(target, text);
+    // The file opened or saved here was read or written as a show; any other is read before it may become .previous.
+    await queuedSave(target, text, target === showPath ? true : undefined);
     showPath = target;
     return target;
   });
@@ -205,6 +263,11 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   handle('openOutput', displayId => {
     const display = screen.getAllDisplays().find(candidate => candidate.id === displayId);
     if (!display) throw new Error('That display is no longer connected.');
+    // Already open there (reopened after a replug as installation mode asks again): never a second window.
+    if (alive(output) && output.displayId === display.id) return;
+    openOn(display);
+  });
+  function openOn(display) {
     if (closeLiveOutput) closeLiveOutput();
     closeOutput();
     // Never in a packaged app: the check window carries the scripted checks' hooks.
@@ -213,13 +276,17 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     const framed = !windowed && sameScreenAsStudio(display);
     const { window, release } = createOutputWindow({ BrowserWindow, powerSaveBlocker, display, preload, title: 'Form & Field Map', windowed, framed });
     output = window;
+    held = { blackout: false, flashGuard: false };
     window.on('closed', () => {
       release();
       if (output === window) { output = null; tellStudio('studio:map:output', false); }
     });
     open(window);
-  });
+  }
   handle('closeOutput', () => closeOutput());
+  // The studio says whether a show is running or holds the wall: only then does an unplugged projector get the wall back.
+  let keepWall = false;
+  handle('keepWall', on => { keepWall = on === true; });
   // Video… and Find…: a video file Greg picks may be played from now on.
   const VIDEO_FILTERS = [{ name: 'Video', extensions: ['mp4', 'mov', 'm4v', 'webm'] }];
   const pickVideo = async title => {
@@ -233,17 +300,25 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   handle('findVideo', name => pickVideo(typeof name === 'string' && name ? `Find ${name.slice(0, 120)}` : 'Find the video'));
 
   // The output page says when it is ready; only then is the studio told the output is open (and sends the show).
-  ipcMain.on('studio:map:ready', event => { if (fromOutput(event)) tellStudio('studio:map:output', true); });
+  // A page that says ready is new or reloaded itself: it has neither until the studio sends them.
+  ipcMain.on('studio:map:ready', event => { if (fromOutput(event)) { held = { blackout: false, flashGuard: false }; tellStudio('studio:map:output', true); } });
   // B pressed on the wall: the studio runs Blackout. Escape no longer closes the wall.
   ipcMain.on('studio:map:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:map:from-output', { type: 'blackout-toggle' }); });
   ipcMain.on('studio:map:state', (event, state) => { if (fromOutput(event) && acceptState(state)) tellStudio('studio:map:state', state); });
   // A small picture of the wall, so the operator screen shows what the projector really has.
   ipcMain.on('studio:map:preview', (event, bytes) => { if (fromOutput(event) && acceptPreview(bytes)) tellStudio('studio:map:preview', bytes); });
-  ipcMain.on('studio:map:send', (event, message) => { if (fromStudio(event) && alive(output) && acceptMapMessage(message)) output.webContents.send('studio:map:message', message); });
-  screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) closeOutput(); });
+  ipcMain.on('studio:map:send', (event, message) => {
+    if (!fromStudio(event) || !alive(output) || !acceptMapMessage(message)) return;
+    if (message.type === 'blackout' || message.type === 'flashGuard') held[message.type] = message.on === true;
+    output.webContents.send('studio:map:message', message);
+  });
+  screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) { closeWindow(); lost = keepWall ? { id: display.id, bounds: display.bounds } : null; } });
+  // The projector is back (a cable knocked out and in) during a show, or with the wall held after one: the wall reopens there,
+  // and says ready, so the studio sends it the show. A wall open with no show is left closed.
+  screen.on('display-added', (_event, display) => { if (lost && !alive(output) && sameDisplay(lost, display)) openOn(display); });
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(change, () => tellStudio('studio:map:displays'));
 
-  return { closeOutput, isOutput: contents => alive(output) && contents === output.webContents };
+  return { closeOutput, isOpen: () => alive(output), isOutput: contents => alive(output) && contents === output.webContents };
 }
 
 module.exports = { loadShowFile, saveShowFile, keepDamagedFile, acceptMapMessage, acceptState, setupMap };

@@ -50,7 +50,7 @@ import MapPanel from './MapPanel';
 import PerformPanel from './PerformPanel';
 import { MeridianControls, useMeridianPerformance, type MeridianPerformance } from './MeridianControls';
 import { listensToMusic, motionParameters } from '../meridian/panel';
-import { motionIgnored } from '../meridian/parameters';
+import { MERIDIAN_DEFAULTS, motionIgnored } from '../meridian/parameters';
 import { sameCanvasValues } from '../core/canvas-interaction';
 import { loadInstallation } from './installation';
 import { CommandProvider, useCommands, useContextKeys, useRegistry } from '../commands/CommandProvider';
@@ -66,6 +66,7 @@ import { setOpenLook } from '../looks/open-look';
 import { statusStore } from './shell/status-store';
 import type { Workspace } from '../commands/registry';
 import { liveOutputControl } from './useLive';
+import { followLiveOutput } from './live-output';
 import { showEntries } from '../looks/looks';
 
 const TAU = Math.PI * 2;
@@ -320,9 +321,9 @@ export default function App() {
   const hasEmber = project.layers.some(l => l.visible && l.kind === 'scope' && l.params.scopeMode === 1);
   const hasMeridian = project.layers.some(listensToMusic);
   const hasTileAudio = project.layers.some(usesTileLightAudio);
-  const flashGuardOff = project.layers.some(l => l.visible && l.kind === 'meridian' && (l.params.safetyFlashGuard ?? 1) < .5);
+  const flashGuardOn = project.layers.some(l => l.visible && l.kind === 'meridian' && (l.params.safetyFlashGuard ?? MERIDIAN_DEFAULTS.safetyFlashGuard) >= .5);
   // The status line's flash guard while Create shows; Camera, Map and Perform set their own.
-  useFlashGuardStatus(mode !== 'studio' ? undefined : project.layers.some(l => l.visible && l.kind === 'meridian') ? !flashGuardOff : null);
+  useFlashGuardStatus(mode !== 'studio' ? undefined : project.layers.some(l => l.visible && l.kind === 'meridian') ? flashGuardOn : null);
   useEffect(() => {
     if (!emberSound || mode !== 'studio' || !(hasEmber || hasMeridian || hasTileAudio)) return;
     let shown = 0;
@@ -390,24 +391,29 @@ export default function App() {
   const meridianPerformance = useMeridianPerformance({ layer: selected, enabled: mode === 'studio' && !exportOpen, edit: (change, id) => editLayer(change, id), notify });
   const beginGesture = () => { if (!gesture.current) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; gesture.current = true; } };
   const endGesture = () => { gesture.current = false; setHistoryRevision(n => n + 1); };
-  const undo = () => { const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); replace(prev, false); } };
-  const redo = () => { const next = future.current.pop(); if (next) { history.current.push(projectRef.current); replace(next, false); } };
+  // The file a composition came from, noted when Open, New, Undo or Redo leaves it, so stepping back across an Open shows
+  // (and ⌘S saves to) that composition's own file, never the one opened after it.
+  const fileOf = useRef(new WeakMap<Project, string>()).current;
+  const step = (to: Project) => { fileOf.set(projectRef.current, filePath); replace(to, false); const file = fileOf.get(to); if (file !== undefined) setFilePath(file); };
+  const undo = () => { const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); step(prev); } };
+  const redo = () => { const next = future.current.pop(); if (next) { history.current.push(projectRef.current); step(next); } };
   const [filePath, setFilePath] = useState('');
   const fileName = filePath.split('/').pop() ?? '';
   const save = async (saveAs = false) => { try {
     const snapshot = validateProject(projectRef.current);
-    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs); if (!result.canceled) { setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
+    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs, filePath); if (!result.canceled) { setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
     else { download(new TextEncoder().encode(JSON.stringify(projectRef.current, null, 2)), `${projectRef.current.name}.formfield`, 'application/json'); notify('Project downloaded.'); }
   } catch (e) { reportError(String(e)); } };
   // Recorded like any edit, so Undo brings the previous composition back.
   const newProject = async () => { try {
     const next = createProject();
+    fileOf.set(projectRef.current, filePath);
     rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; setFilePath('');
     await window.studio?.forgetProjectPath();
     notify('New composition. Undo brings the previous one back.');
   } catch (e) { reportError(String(e)); } };
   const open = async () => { try {
-    if (window.studio) { const result = await window.studio.openProject(); if (result.project) { const next = validateProject(result.project); rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; setFilePath(result.path ?? ''); } }
+    if (window.studio) { const result = await window.studio.openProject(); if (result.project) { const next = validateProject(result.project); fileOf.set(projectRef.current, filePath); rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; setFilePath(result.path ?? ''); await window.studio.adoptProjectPath(next.id); } }
     else { const input = document.createElement('input'); input.type = 'file'; input.accept = '.formfield,.json'; input.onchange = async () => { try { const file = input.files?.[0]; if (file) { const next = validateProject(JSON.parse(await file.text())); rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; } } catch (e) { reportError(String(e)); } }; input.click(); }
   } catch (e) { reportError(String(e)); } };
 
@@ -450,7 +456,7 @@ export default function App() {
     return () => { window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
   }, []);
   // Blackout toggles whichever projector is open, from any screen: Map's wall is followed by the Map session for the
-  // window's life; Live's window is open only while the Live screen is, and useLive lends its switch while mounted.
+  // window's life; Live's window is open only while the Live screen is (useLive lends its switch), or after this page reloaded under it.
   const outputApi = useRef({} as OutputKeyApi).current;
   outputApi.blackout = () => {
     const map = toggleMapBlackout(), live = liveOutputControl.toggleBlackout?.() ?? false;
@@ -504,6 +510,8 @@ export default function App() {
   useEffect(() => { onStudioWallWarning(text => notify(`Map: ${text}.`)); return () => onStudioWallWarning(null); }, [notify]);
   // For the scripted checks: what Studio holds, and an edit made the way the controls make one.
   // How many looks and videos the show holds, read the way the library reads them, from any workspace.
+  // Camera's output is followed from the start, so a page that reloads under it (a crash) still has its Blackout on B.
+  useEffect(() => { followLiveOutput(); }, []);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, showLooks: () => showEntries(currentShow()).length, show: () => currentShow() }; }, []);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, studioDraft: { get: () => projectRef.current, edit: (fn: (p: Project) => Project) => replace(fn(projectRef.current)) } }; }, [replace]);
   /**
@@ -782,7 +790,7 @@ export default function App() {
   const inspector = (
 <aside className={`right-panel${sideMode ? ' pf-side' : ''}`} id="inspector-panel" aria-label="Layer inspector">{sideHead}{selected ? <>
       <div className="inspector-title"><span className="eyebrow">{kindLabels[selected.kind] ?? selected.kind}</span><div><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><button className="icon-button" title="Duplicate layer" disabled={project.layers.length >= 4} onClick={() => { const copy = structuredClone(selected); copy.id = uid(); copy.name = `${copy.name.slice(0, 54)} copy`; edit(p => ({ ...p, layers: [...p.layers, copy] })); setSelectedId(copy.id); }}><Icon name="copy" size={15} /></button><button className="icon-button" title="Delete layer" disabled={project.layers.length <= 1} onClick={() => { const layers = project.layers.filter(l => l.id !== selected.id); edit(p => ({ ...p, layers })); setSelectedId(layers.at(-1)?.id ?? ''); }}><Icon name="trash" size={15} /></button></div></div>
-      <MacroBar layer={selected} edit={editLayer} onStart={beginGesture} onEnd={endGesture} />
+      <MacroBar layer={selected} edit={editLayer} onStart={beginGesture} onEnd={endGesture} fold={!sideMode} />
       <div className="tab-switch inspector-tabs">{(['Shape', 'Motion', 'Finish'] as const).map(t => <button key={t} aria-pressed={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
       <MacroPins.Provider value={macroPins}><div className="inspector-content">{tab === 'Shape' ? <>
         {coveredBy && <p className="muted-text" role="status" title="Select that layer, hide it, or set its Source to Layer below.">Covered by {coveredBy.name}; changes here won't show.</p>}
@@ -838,7 +846,7 @@ export default function App() {
       <div className={`preview-stage${lookDragging ? ' drop-ok' : ''}${lookDragging && viewerOver ? ' drop-over' : ''}`}
         onDragEnter={lookOver} onDragOver={lookOver}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setViewerOver(false); }}
-        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}>{flashGuardOff && <div className="m-flash-warning" role="alert">Meridian flash guard is off</div>}<Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
+        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}><Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
         const current = projectRef.current;
         const before = current.layers.find(l => l.id === layer.id);
         if (before && !sameCanvasValues(before, layer)) replace({ ...current, layers: current.layers.map(l => l.id === layer.id ? layer : l) }, record);

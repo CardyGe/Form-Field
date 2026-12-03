@@ -9,6 +9,13 @@ const subscribe = (channel, callback) => {
   ipcRenderer.on(channel, listener);
   return () => ipcRenderer.removeListener(channel, listener);
 };
+// An output opening or closing; after the studio page reloads, with the Blackout and Output guard the output has.
+const subscribeOutput = (channel, callback) => {
+  if (typeof callback !== 'function') throw new TypeError('Expected a callback.');
+  const listener = (_event, open, held) => callback(open, held);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
 
 ipcRenderer.on('studio:before-close', async (_event, token) => {
   if (typeof token !== 'string') return;
@@ -25,9 +32,10 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
   getStatus: () => invoke('getStatus'),
   loadAutosave: () => invoke('loadAutosave'),
   saveAutosave: project => invoke('saveAutosave', project),
-  saveProject: (project, saveAs) => invoke('saveProject', project, saveAs === true),
+  saveProject: (project, saveAs, filePath) => invoke('saveProject', project, saveAs === true, typeof filePath === 'string' ? filePath : ''),
   forgetProjectPath: () => invoke('forgetProjectPath'),
   openProject: () => invoke('openProject'),
+  adoptProjectPath: id => invoke('adoptProjectPath', id),
   chooseExportDirectory: () => invoke('chooseExportDirectory'),
   saveStill: (bytes, suggestedName) => invoke('saveStill', bytes, suggestedName),
   beginExport: request => invoke('beginExport', request),
@@ -66,9 +74,10 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     displays: () => invoke('map:displays'),
     openOutput: displayId => invoke('map:openOutput', displayId),
     closeOutput: () => invoke('map:closeOutput'),
+    keepWall: on => invoke('map:keepWall', on === true),
     send: message => ipcRenderer.send('studio:map:send', message),
     onMessage: callback => subscribe('studio:map:message', callback),
-    onOutputChanged: callback => subscribe('studio:map:output', callback),
+    onOutputChanged: callback => subscribeOutput('studio:map:output', callback),
     onDisplaysChanged: callback => subscribe('studio:map:displays', callback),
     ready: () => ipcRenderer.send('studio:map:ready'),
     // B on the projector window: the studio toggles Blackout. Only { type: 'blackout-toggle' } is passed on.
@@ -89,7 +98,7 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     closeOutput: () => invoke('live:closeOutput'),
     send: message => ipcRenderer.send('studio:live:send', message),
     onMessage: callback => subscribe('studio:live:message', callback),
-    onOutputChanged: callback => subscribe('studio:live:output', callback),
+    onOutputChanged: callback => subscribeOutput('studio:live:output', callback),
     ready: () => ipcRenderer.send('studio:live:ready'),
     toStudio: message => ipcRenderer.send('studio:live:to-studio', message),
     onOutputMessage: callback => subscribe('studio:live:from-output', callback),

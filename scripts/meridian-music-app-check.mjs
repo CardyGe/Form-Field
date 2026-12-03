@@ -58,18 +58,15 @@ try {
   await ui.waitForFunction(() => /Holding/.test(document.querySelector('[aria-label="Music"] [role=status]')?.textContent ?? ''), null, { timeout: 8000 });
   const afterStop = await music.textContent();
 
-  // Flash guard: one press only asks; the warning stays until it is back on.
+  // Flash guard: off by default and quiet; one press turns it on; turning it off again only asks first.
   await ui.getByRole('button', { name: /^Safety/ }).click();
+  const offAtStart = await ui.getByRole('button', { name: 'Turn on' }).count();
+  await ui.getByRole('button', { name: 'Turn on' }).click();
   await ui.getByRole('button', { name: 'Turn off…' }).click();
-  const warnBefore = await ui.locator('.m-flash-warning').count();
   await ui.getByRole('button', { name: 'Keep on' }).click();
   const keptOn = await ui.getByRole('button', { name: 'Turn off…' }).count();
   await ui.getByRole('button', { name: 'Turn off…' }).click();
   await ui.getByRole('button', { name: 'Turn off', exact: true }).click();
-  await ui.locator('.m-flash-warning').waitFor();
-  const warnWhenOff = await ui.locator('.m-flash-warning').count();
-  await ui.getByRole('button', { name: 'Turn on' }).click();
-  await ui.waitForTimeout(200);
-  const warnAfter = await ui.locator('.m-flash-warning').count();
-  console.log(JSON.stringify({ hitch, locked, withMusic, afterStop, guard: { warnBefore, keptOn, warnWhenOff, warnAfter }, errors, shots }, null, 1));
+  const offAgain = await ui.getByRole('button', { name: 'Turn on' }).count();
+  console.log(JSON.stringify({ hitch, locked, withMusic, afterStop, guard: { offAtStart, keptOn, offAgain }, errors, shots }, null, 1));
 } finally { await real.close(); }
