@@ -140,6 +140,8 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
   handle('openOutput', displayId => {
     const display = pickDisplay(screen.getAllDisplays(), displayId);
     if (!display) throw new Error('That display is no longer connected.');
+    // Already open there (reopened after a replug as installation mode asks again): never a second window.
+    if (alive(output) && output.displayId === display.id) return;
     openOn(display);
   });
   function openOn(display) {

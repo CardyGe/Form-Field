@@ -525,6 +525,7 @@ test('a packaged app never gives the wall window the check hooks, even with the 
 
 test('a projector unplugged and plugged back in gets its output back; a deliberate close or another display does not', async () => {
   const h = harness();
+  await h.handlers.get('studio:map:keepWall')(h.fromStudio, true); // a show is running, or the wall is held after one
   const projector = h.displays[1], open = () => h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
   await open();
   assert.equal(h.control.isOpen(), true);
@@ -583,6 +584,7 @@ test('a reloaded studio page is told the Blackout and Output guard the wall has,
     await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
     assert.deepEqual(reloadTold()[2], { blackout: false, flashGuard: true });
     // A new wall starts with neither.
+    await h.handlers.get('studio:map:closeOutput')(h.fromStudio);
     await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
     await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
     assert.deepEqual(reloadTold()[2], { blackout: false, flashGuard: false });
@@ -649,4 +651,36 @@ test('an autosave that cannot be read for now (a permission error) is not damage
       assert.deepEqual(await damagedCopies(file), [], step);
     });
   }
+});
+
+test('a wall unplugged while no show runs or holds it stays closed when the projector comes back', async () => {
+  const h = harness();
+  const projector = h.displays[1], keep = on => h.handlers.get('studio:map:keepWall')(h.fromStudio, on);
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 1, 'idle: not reopened');
+  await keep(true);
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  await keep(false); // the show ended and the wall is no longer held
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 2);
+  await keep('yes');
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, projector);
+  assert.equal(h.windows.length, 3, 'only true keeps it');
+  await assert.rejects(async () => h.handlers.get('studio:map:keepWall')(stranger, true), { message: 'This window cannot control Map.' });
+});
+
+test('asking to open the wall on the display it is already open on opens no second window (installation mode after a replug)', async () => {
+  const h = harness();
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  assert.equal(h.windows.length, 1);
+  assert.equal(h.windows[0].destroyed, false);
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 1);
+  assert.equal(h.windows.length, 2, 'another display still moves it');
+  assert.equal(h.windows[0].destroyed, true);
 });

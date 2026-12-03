@@ -254,6 +254,8 @@ export interface MapBridge {
   displays(): Promise<{ id: number; label: string; primary: boolean }[]>;
   openOutput(displayId: number): Promise<void>;
   closeOutput(): Promise<void>;
+  /** Whether a show runs or holds the wall: only then does the app reopen it when an unplugged projector comes back. */
+  keepWall(on: boolean): Promise<void>;
   send(message: MapMessage): void;
   onMessage(callback: (message: unknown) => void): () => void;
   /** True once the output window is ready to receive the show; false when it closes. With `held` when this page has reloaded: the state the wall has. */

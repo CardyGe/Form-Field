@@ -172,12 +172,16 @@ function mapSession(): Session {
       setMapStatus({ blackout: created.blackout });
       for (const show of blackoutShown) show(created.blackout);
     }
-    created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open); if (!open) created.wallHeld = false;
-    if (!open) return;
+    created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open);
+    if (!open) { created.wallHeld = false; sayWallKept(created); return; }
     created.sentSources = new Map(); performService().wallReopened();
-    // A wall that reloads with no Map or Perform screen on show and no show running (held after End show, or a Studio
-    // shape edit) is told the show from here. Not while the session is loading: a page that reloaded mid-show leaves the wall as it is.
-    if (created.loaded && created.mounted === 0 && !performService().running) sendWholeShow(created);
+    // A wall that reloads or comes back with no Map or Perform screen on show and no show running (held after End show, or a
+    // Studio shape edit) is told the show from here, and stays held. Not while the session is loading: a page that reloaded
+    // mid-show leaves the wall as it is.
+    if (created.loaded && created.mounted === 0 && !performService().running) {
+      if (!created.studioEdit) { created.wallHeld = true; sayWallKept(created); }
+      sendWholeShow(created);
+    }
   });
   bridge?.onState(state => { if (created.outputOpen) setMapStatus({ fps: state.fps }); performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
   linkPerformToMap({
@@ -188,7 +192,7 @@ function mapSession(): Session {
     live: () => created.live,
   });
   // A show unticks Marks on wall even while Map is not on screen (the hook below does the same for a mounted Map).
-  performService().subscribe(v => { if (v.running) created.marksOnWall = false; });
+  performService().subscribe(v => { if (v.running) created.marksOnWall = false; sayWallKept(created); });
   session = created;
   void loadSaved(created);
   return created;
@@ -277,6 +281,15 @@ export function toggleMapBlackout(arm = false): boolean {
   return true;
 }
 
+/** The app gives an unplugged wall back when the projector returns only during a show or with the wall held after one. */
+let wallKeptSaid = false;
+function sayWallKept(s: Session): void {
+  const keep = performService().running || s.wallHeld;
+  if (keep === wallKeptSaid) return;
+  wallKeptSaid = keep;
+  void window.studio?.map?.keepWall?.(keep).catch(() => {});
+}
+
 /** Everything the wall needs to draw the show, in the order a newly opened wall takes it. Works with Map not on screen. */
 function sendWholeShow(s: Session): void {
   const bridge = window.studio?.map;
@@ -304,6 +317,7 @@ export function endPerformShow(): void {
   if (!service.running) return;
   s.wallHeld = s.outputOpen;
   service.endShow();
+  sayWallKept(s);
   // Clips only the show was still holding go once the wall has finished handing over, so its last picture is not pulled away.
   // One timer: a later Start or End replaces it, so it can never land in another show's handover.
   clearShowEndTimer();

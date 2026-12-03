@@ -263,6 +263,8 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
   handle('openOutput', displayId => {
     const display = screen.getAllDisplays().find(candidate => candidate.id === displayId);
     if (!display) throw new Error('That display is no longer connected.');
+    // Already open there (reopened after a replug as installation mode asks again): never a second window.
+    if (alive(output) && output.displayId === display.id) return;
     openOn(display);
   });
   function openOn(display) {
@@ -282,6 +284,9 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     open(window);
   }
   handle('closeOutput', () => closeOutput());
+  // The studio says whether a show is running or holds the wall: only then does an unplugged projector get the wall back.
+  let keepWall = false;
+  handle('keepWall', on => { keepWall = on === true; });
   // Video… and Find…: a video file Greg picks may be played from now on.
   const VIDEO_FILTERS = [{ name: 'Video', extensions: ['mp4', 'mov', 'm4v', 'webm'] }];
   const pickVideo = async title => {
@@ -306,8 +311,9 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     if (message.type === 'blackout' || message.type === 'flashGuard') held[message.type] = message.on === true;
     output.webContents.send('studio:map:message', message);
   });
-  screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) { closeWindow(); lost = { id: display.id, bounds: display.bounds }; } });
-  // The projector is back (a cable knocked out and in): the wall reopens there, and says ready, so the studio sends it the show.
+  screen.on('display-removed', (_event, display) => { if (alive(output) && output.displayId === display.id) { closeWindow(); lost = keepWall ? { id: display.id, bounds: display.bounds } : null; } });
+  // The projector is back (a cable knocked out and in) during a show, or with the wall held after one: the wall reopens there,
+  // and says ready, so the studio sends it the show. A wall open with no show is left closed.
   screen.on('display-added', (_event, display) => { if (lost && !alive(output) && sameDisplay(lost, display)) openOn(display); });
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(change, () => tellStudio('studio:map:displays'));
 

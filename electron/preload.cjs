@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     displays: () => invoke('map:displays'),
     openOutput: displayId => invoke('map:openOutput', displayId),
     closeOutput: () => invoke('map:closeOutput'),
+    keepWall: on => invoke('map:keepWall', on === true),
     send: message => ipcRenderer.send('studio:map:send', message),
     onMessage: callback => subscribe('studio:map:message', callback),
     onOutputChanged: callback => subscribeOutput('studio:map:output', callback),

@@ -297,7 +297,19 @@ test('a reloaded studio page that loads Live\'s settings is told the output is o
   assert.deepEqual(told().at(-1)[2], { blackout: true, flashGuard: true });
   h.control.studioReloaded();
   assert.deepEqual(told().at(-1)[2], { blackout: true, flashGuard: true });
+  await h.handlers.get('studio:live:closeOutput')(h.fromStudio);
   await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
   await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
   assert.deepEqual(told().at(-1)[2], { blackout: false, flashGuard: false });
+});
+
+test('asking to open the output on the display it is already open on opens no second window (installation mode after a replug)', async () => {
+  const h = harness();
+  const projector = h.displays[1];
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  h.screen.emit('display-removed', {}, projector);
+  h.screen.emit('display-added', {}, projector); // reopened here; installation mode then asks for the same display
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  assert.equal(h.windows.length, 2);
+  assert.equal(h.windows[1].destroyed, false);
 });
