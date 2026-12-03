@@ -692,7 +692,7 @@ test('Fractal contour controls appear only for contour coloring without deleting
 });
 
 test('the curated library covers every Surface pattern, five Sculpture forms and three Fractal colorings', () => {
-  assert.equal(PRESETS.filter(p => p.kind !== 'graphic' && p.kind !== 'meridian' && p.kind !== 'morphogen').length, 99 + 32 + 10 + 2 + ORBIT_LOOKS.length + FRACTAL_PROJECTION_LOOK_IDS.length);
+  assert.equal(PRESETS.filter(p => p.kind !== 'graphic' && p.kind !== 'meridian' && p.kind !== 'morphogen').length, 105 + 32 + 10 + 2 + ORBIT_LOOKS.length + FRACTAL_PROJECTION_LOOK_IDS.length);
   assert.equal(new Set(PRESETS.map(preset => preset.id)).size, PRESETS.length);
   const surfaces = PRESETS.filter(preset => preset.kind === 'surface');
   assert.equal(surfaces.length, 18);

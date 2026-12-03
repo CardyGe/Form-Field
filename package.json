@@ -15,6 +15,7 @@
     "test": "tsx --test tests/*.test.ts && node --test electron/*.test.cjs",
     "test:interaction": "npm run build && node scripts/verify-canvas-interaction.mjs",
     "test:zoom": "npm run build && node scripts/verify-zoom-quality.mjs",
+    "render:rings": "npm run build && node scripts/render-rings-stills.mjs",
     "package": "node scripts/package.mjs",
     "bench": "env -u ELECTRON_RUN_AS_NODE electron scripts/bench.cjs",
     "build:media": "node scripts/build-media-tools.mjs",
