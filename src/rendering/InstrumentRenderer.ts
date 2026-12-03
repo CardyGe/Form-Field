@@ -31,7 +31,7 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
   else{
    count=dt===0?prev!.n:ringSlew(prev?.n,f.count,dt,f);
    // Flow and spin run on their rates, so a new whole number of turns (a new loop length, a link) changes the speed, never the position. Motion 0 holds the export picture.
-   if(held&&f.motion>0&&prev!.flow!==undefined&&prev!.spin!==undefined){flowPhase=fract(prev!.flow+f.flowRate*dt);spin=TAU*fract((prev!.spin+f.spinRate*dt)/TAU);}
+   if(held&&f.motion>0&&Number.isFinite(prev!.flow)&&Number.isFinite(prev!.spin)){flowPhase=fract(prev!.flow!+f.flowRate*dt);spin=TAU*fract((prev!.spin!+f.spinRate*dt)/TAU);}
    state.set(layer.id,{n:count,t,flow:flowPhase,spin});
   }
   return {uRingCount:count,uRingFlowPhase:flowPhase,uRingDrift:f.drift,uRingSpin:spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,uRingFloor:f.floor,uRingTearSteps:f.tearSteps,
