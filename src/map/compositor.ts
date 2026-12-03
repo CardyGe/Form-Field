@@ -761,9 +761,10 @@ export class MapCompositor {
         slot.performanceDt += seconds;
       }
       // Rings' Safety cap sees the loop as it really plays: Perform's speed, or the tempo sync (set even while frozen, after a reset).
+      // A beat can outlive its bpm (End show hands over): the carried or show tempo stands in, as for videos below.
       if (clocked) {
         const rings = slot.project.layers.filter(l => l.visible && l.kind === 'rings');
-        slot.orbitalClock.loop = realLoopSeconds(loopSeconds(slot.project), speed, source.tempoSync ? { beats: source.tempoSync, pace, bpm: this.signals['tempo.bpm'] } : undefined,
+        slot.orbitalClock.loop = realLoopSeconds(loopSeconds(slot.project), speed, source.tempoSync ? { beats: source.tempoSync, pace, bpm: this.signals['tempo.bpm'] ?? this.carriedTempo.get(source.id) ?? (this.perform ? this.showBpm : undefined) } : undefined,
           { loop: rings.some(l => l.params.ringPlayback !== 1), endless: rings.some(l => l.params.ringPlayback === 1) });
       }
       if (hasMeridian(slot.project)) slot.renderer.paceMeridian(paceMs);
