@@ -40,3 +40,9 @@ export function withKnobPin(table: KnobPins | undefined, kind: LayerKind, knob: 
   if (Object.keys(pins).length) next[kind] = pins; else delete next[kind];
   return Object.keys(next).length ? next : undefined;
 }
+
+/** The knob a setting is pinned to, if any. */
+export function pinnedKnobOf(pins: Readonly<Record<string, string>>, key: string): number | undefined {
+  const knob = Object.entries(pins).find(([, pinned]) => pinned === key)?.[0];
+  return knob === undefined ? undefined : Number(knob);
+}

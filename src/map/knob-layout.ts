@@ -52,9 +52,12 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
 const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure', 'hue', 'saturation', 'colourHueDrift',
   'lightBloomAmount', 'glowMix', 'bloom', 'bendAmount', 'warpIn', 'toneContrast', 'lightAfterglow', 'afterglow', 'echo', 'printMix'];
 
+/** Whether a setting can sit on a knob at all: a range, nothing that restarts the effect, nothing structural or momentary. */
+export const canKnob = (d: ParameterDefinition): boolean => d.max > d.min && reactable(d).ok && !d.structural && !d.momentary;
+
 export function knobLayout(layer: Layer, options: KnobLayoutOptions): (KnobSlot | null)[] {
   const adjustable = new Map<string, ParameterDefinition>(visibleParameterDefinitions(layer)
-    .filter(d => d.max > d.min && reactable(d).ok && !d.structural && !d.momentary).map(d => [d.key, d]));
+    .filter(canKnob).map(d => [d.key, d]));
   const safe = (key: string) => !(options.perform && MERIDIAN_SAFETY.includes(key));
   const auto = (key: string) => adjustable.has(key) && safe(key);
   const slots: (ParameterDefinition | null)[] = Array(KNOB_COUNT).fill(null);

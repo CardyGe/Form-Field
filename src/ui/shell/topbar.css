@@ -108,3 +108,4 @@
 .mm-value { color: var(--ff-muted, #8b8d96); font-variant-numeric: tabular-nums; }
 .mm-cell i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ff-text); opacity: .6; }
 .mm-faders { margin: 8px 0 0; color: var(--ff-muted, #8b8d96); }
+.mm-prompt { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 70; padding: 6px 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; }

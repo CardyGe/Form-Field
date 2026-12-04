@@ -7,6 +7,7 @@ import { menuModel } from '../../commands/menu';
 import { handContext } from '../../commands/search';
 import { CommandSearch } from './CommandSearch';
 import MidiOverlay from '../MidiOverlay';
+import { KnobPinMenu } from '../KnobPinMenu';
 import { ShortcutSheet } from './ShortcutSheet';
 
 /** A command run by hand (search or the menu): pressed, and a held one let go at once. */
@@ -85,5 +86,5 @@ export function CommandViews({ menuContext = '' }: { menuContext?: string }) {
   const dialog = open === 'sheet' ? <ShortcutSheet commands={registry.all()} onClose={() => setOpen(null)} />
     : c ? <CommandSearch commands={registry.all().filter(command => !command.hidden && command.id !== 'view.search' && isEnabled(command, c))} onRun={runFromSearch} onClose={() => setOpen(null)} />
     : null;
-  return <>{dialog}<MidiOverlay /></>;
+  return <>{dialog}<MidiOverlay /><KnobPinMenu /></>;
 }

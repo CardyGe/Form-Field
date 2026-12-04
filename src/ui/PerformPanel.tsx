@@ -345,7 +345,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       <div className="pf-grid-area">
         <PerformGrid set={set} show={map.show} view={view} selected={selected} actions={actions} />
       </div>
-      <LiveDials target={dialTarget} running={view.running} shared={dialTarget ? zonesSharingSource(set, dialTarget.sourceId) : []} busy={!!dialTarget && sourceBusy(dialTarget.sourceId)}
+      <LiveDials knobPins={map.show.knobPins} target={dialTarget} running={view.running} shared={dialTarget ? zonesSharingSource(set, dialTarget.sourceId) : []} busy={!!dialTarget && sourceBusy(dialTarget.sourceId)}
         dispatch={(action, merge) => { const ok = map.dispatch(action, merge); if (!ok) sayRefusal(map.currentRefusal() ?? ''); return ok; }} />
       <ControllerSurface view={view} set={set} focus={view.running ? dialTarget?.zone ?? focusZone : null} onFocus={setFocusZone} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} />
     </div>

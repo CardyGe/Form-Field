@@ -15,7 +15,7 @@ const DRAG = 140;
 const primary = (e: PointerEvent) => e.button === 0 && !e.ctrlKey;
 
 /** One pinned setting as a dial. Without `onUnpin` (Perform's live dials) Delete does nothing; `disabled` makes it read-only. */
-export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, disabled }: { d: ParameterDefinition; value: number; onStart: () => void; onEnd: () => void; onSet: (value: number, step: number) => void; onUnpin?: () => void; disabled?: boolean }) {
+export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, onContextMenu, disabled }: { onContextMenu?: (e: React.MouseEvent) => void; d: ParameterDefinition; value: number; onStart: () => void; onEnd: () => void; onSet: (value: number, step: number) => void; onUnpin?: () => void; disabled?: boolean }) {
   const drag = useRef<{ y: number; from: number; fine: boolean } | null>(null), latest = useRef(value);
   latest.current = value;
   const range = d.max - d.min, fraction = range > 0 ? Math.min(1, Math.max(0, (value - d.min) / range)) : 0;
@@ -37,7 +37,7 @@ export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, disabled }: { d
     const by = e.shiftKey ? fine : d.step;
     onSet(value + (e.key === 'ArrowRight' || e.key === 'ArrowUp' ? by : -by), fine);
   };
-  return <div className="macro" title={`${d.label}${d.description ? `: ${d.description}` : ''}\nDrag up or down · Shift for fine · double-click to reset${onUnpin ? ' · Delete to unpin' : ''}`}>
+  return <div className="macro" onContextMenu={onContextMenu} title={`${d.label}${d.description ? `: ${d.description}` : ''}\nDrag up or down · Shift for fine · double-click to reset${onUnpin ? ' · Delete to unpin' : ''}`}>
     <div className="macro-dial" role="slider" tabIndex={0} aria-label={`Macro: ${d.label}`} aria-disabled={disabled || undefined} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={Number(value.toFixed(precision))} aria-valuetext={shown}
       onPointerDown={e => { if (!primary(e) || disabled) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, from: value, fine: e.shiftKey }; onStart(); }}
       onPointerMove={move} onPointerUp={end} onPointerCancel={end}

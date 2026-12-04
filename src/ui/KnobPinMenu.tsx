@@ -1,0 +1,54 @@
+/** Right-click a setting, Map MIDI, move a knob: the knob is pinned to it. One menu and one prompt for the whole app. */
+import { createContext, useEffect, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { canKnob, knobFromSignal } from '../map/knob-layout';
+import { pinnedKnobOf } from '../map/knob-pins';
+import { reactivity } from '../react/engine';
+import type { LayerKind, ParameterDefinition } from '../shared/types';
+import MapMenu from './MapMenu';
+import { startLearning, stopLearning, useLearning } from './react-learn';
+
+/** What a settings row needs to pin a knob: the instrument kind, its pins now, and a way to change one. */
+export interface KnobPinApi { kind: LayerKind; pins: Readonly<Record<string, string>>; set(knob: number, key: string | null): void }
+export const KnobPinContext = createContext<KnobPinApi | null>(null);
+
+interface Asked { x: number; y: number; label: string; key: string; api: KnobPinApi }
+let asked: Asked | null = null;
+const listeners = new Set<() => void>();
+const change = (next: Asked | null) => { asked = next; for (const l of listeners) l(); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const LEARN = 'knob-pin';
+
+/** The row's onContextMenu: opens the menu for a setting a knob can play, and leaves the browser's menu alone otherwise. */
+export function knobPinMenu(api: KnobPinApi | null, d: ParameterDefinition): ((e: MouseEvent) => void) | undefined {
+  if (!api || !canKnob(d)) return undefined;
+  return e => { e.preventDefault(); change({ x: e.clientX, y: e.clientY, label: d.label, key: d.key, api }); };
+}
+
+export function KnobPinMenu() {
+  const open = useSyncExternalStore(subscribe, () => asked), learning = useLearning() === LEARN;
+  const [label, setLabel] = useState('');
+  useEffect(() => {
+    if (!learning) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') stopLearning(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [learning]);
+
+  const learn = (a: Asked) => {
+    setLabel(a.label);
+    const wait = () => startLearning(reactivity(), LEARN, signal => {
+      const knob = knobFromSignal(signal);
+      if (knob === undefined) { wait(); return; } // a fader or a button: keep waiting for a knob
+      a.api.set(knob, a.key);
+    });
+    wait();
+  };
+  const pinned = open ? pinnedKnobOf(open.api.pins, open.key) : undefined;
+  return <>
+    {open && <MapMenu x={open.x} y={open.y} label={`Map ${open.label}`} onClose={() => change(null)} entries={[
+      { kind: 'item', label: 'Map MIDI', onSelect: () => learn(open) },
+      ...(pinned !== undefined ? [{ kind: 'item' as const, label: `Clear MIDI · knob ${pinned % 8 + 1}, row ${Math.floor(pinned / 8) + 1}`, onSelect: () => open.api.set(pinned, null) }] : []),
+    ]} />}
+    {learning && <div className="mm-prompt" role="status">Move a knob for {label} · Esc cancels</div>}
+  </>;
+}
