@@ -60,3 +60,9 @@ test('Perform leaves a knob alone when a link or trigger listens to it, or a lin
   assert.equal(after[first.knob], null);
   after.forEach((slot, knob) => { if (knob !== first.knob) assert.equal(slot?.key ?? null, base[knob]?.key ?? null); });
 });
+
+test('a look with no visible layer gives 24 inert knobs, as on Map', () => {
+  const target = stopped(fixture(), 0)!;
+  const hidden = { ...target, layers: target.layers.map(layer => ({ ...layer, visible: false })) };
+  assert.deepEqual(performKnobSlots(hidden), Array(24).fill(null));
+});

@@ -11,6 +11,7 @@ type Target = NonNullable<ReturnType<typeof liveTarget>>;
 export function performKnobSlots(target: Target | null, show?: Pick<ShowDocument, 'links' | 'triggers' | 'knobPins'>): (KnobSlot | null)[] {
   if (!target) return Array(KNOB_COUNT).fill(null);
   const layerIndex = mapMidiLayer(target.layers, undefined), layer = target.layers[layerIndex];
+  if (!layer?.visible || (layer.opacity === 0 && !layer.modulations.opacity)) return Array(KNOB_COUNT).fill(null);
   const slots = knobLayout(layer, { layerIndex, perform: true, pins: show ? knobPinsFor(show, layer.kind) : undefined,
     unavailable: show ? drivenSettings(show, target.sourceId, layerIndex, layer) : undefined });
   return show ? slots.map(slot => slot && ccListenedTo(show, slot.cc) ? null : slot) : slots;

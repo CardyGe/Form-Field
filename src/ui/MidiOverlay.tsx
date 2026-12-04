@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useLearning } from './react-learn';
 import { setOverlayOpen, useFollow, useOverlayOpen, type FollowState } from './midi-follow-store';
 
 export interface OverlayCell { row: number; strip: number; label: string; valueText: string; ring: number; state: 'on' | 'empty' | 'waiting' | 'pinned' }
@@ -19,13 +20,17 @@ export function overlayCells(follow: FollowState): OverlayCell[] {
 
 /** What every MIDImix control does for the selected shape or clip. Opens with ⇧⌘M; follows the selection live. */
 export default function MidiOverlay() {
-  const open = useOverlayOpen(), follow = useFollow();
+  const open = useOverlayOpen(), follow = useFollow(), learning = useLearning() !== null;
   useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOverlayOpen(false); };
+    if (!open || learning) return;
+    // Esc cancels a menu, a field or a learn first; it closes the overlay only when nothing else wanted it.
+    const key = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if (e.key === 'Escape' && !e.defaultPrevented && !typing) setOverlayOpen(false);
+    };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [open]);
+  }, [open, learning]);
   if (!open) return null;
   const cells = follow ? overlayCells(follow) : [];
   return <div className="mm-overlay" role="dialog" aria-label="MIDI map">
