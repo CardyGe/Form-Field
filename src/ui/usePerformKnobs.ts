@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { MapMidiPickup } from '../map/midimix';
+import { publishFollow } from './midi-follow-store';
 import { performKnobSlots, routeKnob } from '../perform/knobs';
 import type { liveTarget } from '../perform/live-dials';
 import { studioMidi } from '../react/engine';
@@ -19,10 +20,24 @@ export function usePerformKnobs(map: ReturnType<typeof useMap>, target: ReturnTy
   const key = JSON.stringify([target?.sourceId, target?.zone, slots.map(slot => slot && [slot.cc, slot.key, slot.layer])]);
   const latest = useRef({ map, target, slots, key, learning });
   latest.current = { map, target, slots, key, learning };
+  const pickupRef = useRef(new MapMidiPickup()), publishRef = useRef(() => {});
+  publishRef.current = () => {
+    const { map: m, target: t, slots: s } = latest.current;
+    const layers = t ? m.currentShow().sources.find(source => source.id === t.sourceId)?.project.layers : undefined;
+    const live = s.map(slot => slot && routeKnob(true, slot.cc, s, morphogenModeOn()) ? slot : null);
+    publishFollow({
+      surface: 'perform', title: t?.clip.name ?? '', note: t ? null : 'Select a clip', slots: live,
+      values: live.map(slot => slot ? layers?.[slot.layer]?.params[slot.key] ?? null : null),
+      waiting: live.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: live.map(() => false),
+      faders: Array.from({ length: 8 }, (_, i) => ({ label: `Zone ${i + 1}` })),
+    });
+  };
+  useEffect(() => { publishRef.current(); });
+  useEffect(() => () => publishFollow(null), []);
 
   useEffect(() => {
     const midi = studioMidi(), release = midi.retain();
-    const pickup = new MapMidiPickup(), group = new EditGrouper();
+    const pickup = pickupRef.current, group = new EditGrouper();
     const pending = new Map<number, number>();
     let lastEdit = -Infinity, seen: string | undefined, frame = 0, input: MIDIInput | undefined;
 
@@ -68,8 +83,9 @@ export function usePerformKnobs(map: ReturnType<typeof useMap>, target: ReturnTy
       const value = pending.get(slot.cc) ?? valueOf(slot);
       if (value === undefined) return;
       const next = pickup.move({ ...slot, kind: 'param' }, bytes[2] / 127, value);
-      if (next === undefined) return;
+      if (next === undefined) { publishRef.current(); return; }
       pending.set(slot.cc, next);
+      publishRef.current();
       if (!frame) frame = requestAnimationFrame(flush);
     });
     return () => { reset(); unlisten(); unwatch(); release(); };

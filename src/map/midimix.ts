@@ -65,6 +65,9 @@ export class MapMidiPickup {
 
   reset(): void { this.states.clear(); }
 
+  /** Whether this CC's knob has reached its setting; undefined until it has moved. */
+  caught(cc: number): boolean | undefined { return this.states.get(cc)?.caught; }
+
   move(binding: MapMidiBinding, position: number, current: number): number | undefined {
     const last = this.states.get(binding.cc);
     const previous = last?.value === current ? last : undefined;

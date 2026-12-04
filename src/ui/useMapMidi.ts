@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { knobOfCc } from '../map/knob-layout';
+import { publishFollow } from './midi-follow-store';
 import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup, withoutMorphogen, type MapMidiBinding } from '../map/midimix';
 import { morphogenModeOn } from './useMorphogenMidimix';
 import { isShapeLocked, isShapeShown, type Shape, type ShowDocument } from '../map/show';
@@ -7,6 +9,7 @@ import { performService } from '../perform/service';
 import { studioMidi } from '../react/engine';
 import { isMidimix } from '../react/midimix';
 import type { Layer } from '../shared/types';
+import type { KnobSlot } from '../map/knob-layout';
 import { mapActions } from './mapActions';
 import { useLearning } from './react-learn';
 import type { useMap } from './useMap';
@@ -44,10 +47,27 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
   const focus = focusOf(map.show, shapeId, layerId, finish);
   const latest = useRef({ map, focus, layerId, finish, learning, setNote });
   latest.current = { map, focus, layerId, finish, learning, setNote };
+  const pickupRef = useRef(new MapMidiPickup()), publishRef = useRef(() => {});
+  publishRef.current = () => {
+    const f = latest.current.focus;
+    const bindings = f ? withoutMorphogen(f.bindings, morphogenModeOn()) : [];
+    const slots = Array.from({ length: 24 }, (_, knob): KnobSlot | null => {
+      const b = bindings.find(item => item.kind === 'param' && knobOfCc(item.cc) === knob);
+      return b && f ? { knob, cc: b.cc, control: b.control, layer: f.index, key: b.key, label: b.label, min: b.min, max: b.max, step: b.step } : null;
+    });
+    publishFollow({
+      surface: 'map', title: f?.shape.name ?? '', note: f ? null : 'Select a shape', slots,
+      values: slots.map(slot => slot && f?.layer ? f.layer.params[slot.key] ?? null : null),
+      waiting: slots.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: slots.map(() => false),
+      faders: bindings.filter(item => item.kind === 'shape').map(item => ({ label: `${item.control} · ${item.label}` })),
+    });
+  };
+  useEffect(() => { publishRef.current(); });
+  useEffect(() => () => publishFollow(null), []);
 
   useEffect(() => {
     const midi = studioMidi(), release = midi.retain();
-    const pickup = new MapMidiPickup(), group = new EditGrouper();
+    const pickup = pickupRef.current, group = new EditGrouper();
     const pending = new Map<number, number>();
     let lastEdit = -Infinity, key: string | undefined, frame = 0, input: MIDIInput | undefined;
 
@@ -125,6 +145,7 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
       const value = pending.get(binding.cc) ?? valueOf(target, binding);
       if (value === undefined) return;
       const next = pickup.move(binding, bytes[2] / 127, value);
+      publishRef.current();
       if (next === undefined) return;
       pending.set(binding.cc, next);
       if (!frame) frame = requestAnimationFrame(flush);
