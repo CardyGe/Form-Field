@@ -85,3 +85,15 @@ test('the overlay is told when the knobs are not playing anything', () => {
   assert.ok(knobsIdleNote({ running: false, screenOpen: false, preview: true, learning: false }));
   assert.ok(knobsIdleNote({ running: false, screenOpen: false, preview: false, learning: true }));
 });
+
+test('a knob that has not caught its setting is told which way to turn', () => {
+  const pickup = new MapMidiPickup(), binding = { cc: 20, control: 'k', label: 'k', kind: 'param' as const, key: 'warp', min: 0, max: 1, step: .01 };
+  assert.equal(pickup.direction(binding, .5), undefined, 'untouched: nothing known about the knob');
+  pickup.move(binding, .1, .5);
+  assert.equal(pickup.direction(binding, .5), 'up');
+  const high = new MapMidiPickup();
+  high.move(binding, .9, .5);
+  assert.equal(high.direction(binding, .5), 'down');
+  high.move(binding, .5, .5);
+  assert.equal(high.direction(binding, .5), undefined, 'caught: no hint');
+});

@@ -13,7 +13,7 @@ export function overlayCells(follow: FollowState): OverlayCell[] {
     if (!slot) return { row, strip, label: '', valueText: '', ring: 0, state: 'empty' };
     const value = follow.values[knob];
     const ring = value === null ? 0 : Math.max(0, Math.min(1, (value - slot.min) / (slot.max - slot.min)));
-    return { row, strip, label: slot.label, valueText: value === null ? '' : value.toFixed(decimals(slot.step)), ring,
+    return { row, strip, label: slot.label, valueText: value === null ? '' : value.toFixed(decimals(slot.step)) + (follow.waiting[knob] && follow.turn[knob] ? ` ${follow.turn[knob] === 'up' ? '↑' : '↓'}` : ''), ring,
       state: follow.waiting[knob] ? 'waiting' : follow.pinned[knob] ? 'pinned' : 'on' };
   });
 }

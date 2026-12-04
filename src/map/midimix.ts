@@ -96,6 +96,13 @@ export class MapMidiPickup {
   /** Whether this CC's knob has reached its setting; undefined until it has moved. */
   caught(cc: number): boolean | undefined { return this.states.get(cc)?.caught; }
 
+  /** Which way to turn a knob that has not caught its setting yet; undefined once caught or before it has moved. */
+  direction(binding: Pick<MapMidiBinding, 'cc' | 'min' | 'max'>, current: number): 'up' | 'down' | undefined {
+    const state = this.states.get(binding.cc);
+    if (!state || state.caught) return;
+    return state.position < (current - binding.min) / (binding.max - binding.min) ? 'up' : 'down';
+  }
+
   move(binding: MapMidiBinding, position: number, current: number): number | undefined {
     const last = this.states.get(binding.cc);
     const previous = last?.value === current ? last : undefined;

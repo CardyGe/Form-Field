@@ -12,6 +12,8 @@ export interface FollowState {
   values: (number | null)[];
   /** True until a knob has reached its setting (pickup). */
   waiting: boolean[];
+  /** For a waiting knob, which way to turn it. */
+  turn: ('up' | 'down' | null)[];
   /** True where a hand pin put the setting. */
   pinned: boolean[];
   faders: { label: string }[];

@@ -4,7 +4,7 @@ import { MapMidiPickup } from '../src/map/midimix';
 import { getFollow, getOverlayOpen, publishFollow, setOverlayOpen, subscribeFollow, toggleOverlay, type FollowState } from '../src/ui/midi-follow-store';
 
 const state = (values: (number | null)[] = Array(24).fill(null)): FollowState => ({
-  surface: 'map', title: 'Shape', note: null, slots: Array(24).fill(null), values, waiting: Array(24).fill(false), pinned: Array(24).fill(false), faders: [],
+  surface: 'map', title: 'Shape', note: null, slots: Array(24).fill(null), values, waiting: Array(24).fill(false), turn: Array(24).fill(null), pinned: Array(24).fill(false), faders: [],
 });
 
 test('publishing replaces the state and clearing empties it', () => {

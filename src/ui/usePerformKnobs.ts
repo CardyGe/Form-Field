@@ -31,6 +31,7 @@ export function usePerformKnobs(map: ReturnType<typeof useMap>, shown: ReturnTyp
     publishFollow({
       surface: 'perform', title: t?.clip.name ?? '', note: t ? null : b ? 'Look is open for editing' : 'Select a clip', slots: live,
       values: live.map(slot => slot ? layers?.[slot.layer]?.params[slot.key] ?? null : null),
+      turn: live.map((slot, i) => slot ? pickupRef.current.direction(slot, layers?.[slot.layer]?.params[slot.key] ?? 0) ?? null : null),
       waiting: live.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: live.map(slot => !!slot && !!layers?.[slot.layer] && knobPinsFor(m.currentShow(), layers[slot.layer].kind)[slot.knob] === slot.key),
       faders: Array.from({ length: 8 }, (_, i) => ({ label: `Zone ${i + 1}` })),
     });
