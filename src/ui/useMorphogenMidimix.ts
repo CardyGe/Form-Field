@@ -29,3 +29,7 @@ export function useMorphogenMidimix(on: boolean, read: () => MidimixStatus | nul
 let modeOn = false;
 /** Whether Morphogen mode is playing from the MIDImix, so Map can leave Morphogen's knobs to it. */
 export const morphogenModeOn = (): boolean => modeOn;
+/** Perform has no lights of its own to drive, but its knobs still have to leave Morphogen's alone while the mode plays. */
+export function useMorphogenModeFlag(active: boolean): void {
+  useEffect(() => { modeOn = active; return () => { modeOn = false; }; }, [active]);
+}

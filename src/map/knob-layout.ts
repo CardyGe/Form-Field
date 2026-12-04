@@ -27,6 +27,10 @@ export const knobFromSignal = (signal: string): number | undefined => {
   return m ? knobOfCc(Number(m[1])) : undefined;
 };
 
+/** The knob a raw MIDI message turns, when it is a channel 1 CC from the MIDImix. */
+export const knobFromMessage = (bytes: ArrayLike<number>, fromMidimix: boolean): number | undefined =>
+  fromMidimix && bytes.length === 3 && bytes[0] === 0xb0 ? knobOfCc(bytes[1]) : undefined;
+
 export interface KnobSlot { knob: number; cc: number; control: string; layer: number; key: string; label: string; min: number; max: number; step: number }
 export interface KnobLayoutOptions {
   /** Stamped onto every slot: which layer of the look the knob edits. */

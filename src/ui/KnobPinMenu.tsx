@@ -1,11 +1,12 @@
 /** Right-click a setting, Map MIDI, move a knob: the knob is pinned to it. One menu and one prompt for the whole app. */
 import { createContext, useEffect, useState, useSyncExternalStore, type MouseEvent } from 'react';
-import { canKnob, knobFromSignal } from '../map/knob-layout';
+import { canKnob, knobFromMessage } from '../map/knob-layout';
 import { pinnedKnobOf } from '../map/knob-pins';
-import { reactivity } from '../react/engine';
+import { studioMidi } from '../react/engine';
+import { isMidimix } from '../react/midimix';
 import type { LayerKind, ParameterDefinition } from '../shared/types';
 import MapMenu from './MapMenu';
-import { startLearning, stopLearning, useLearning } from './react-learn';
+import { holdLearning, stopLearning, useLearning } from './react-learn';
 
 /** What a settings row needs to pin a knob: the instrument kind, its pins now, and a way to change one. */
 export interface KnobPinApi { kind: LayerKind; pins: Readonly<Record<string, string>>; set(knob: number, key: string | null): void }
@@ -36,12 +37,15 @@ export function KnobPinMenu() {
 
   const learn = (a: Asked) => {
     setLabel(a.label);
-    const wait = () => startLearning(reactivity(), LEARN, signal => {
-      const knob = knobFromSignal(signal);
-      if (knob === undefined) { wait(); return; } // a fader or a button: keep waiting for a knob
+    // Only the MIDImix's knobs count, and the MIDI preference stays as it is; anything else that moves keeps waiting.
+    const midi = studioMidi(), release = midi.retain();
+    const unlisten = midi.listen((bytes, port) => {
+      const knob = knobFromMessage(bytes, isMidimix(port));
+      if (knob === undefined) return;
       a.api.set(knob, a.key);
+      stopLearning();
     });
-    wait();
+    holdLearning(LEARN, () => { unlisten(); release(); });
   };
   const pinned = open ? pinnedKnobOf(open.api.pins, open.key) : undefined;
   return <>

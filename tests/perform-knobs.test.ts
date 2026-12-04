@@ -48,3 +48,15 @@ test('only the MIDImix port moves a setting, and Morphogen mode keeps its knobs'
   const taken = new Set(midimixInputs(MIDIMIX_MAP).filter(name => name.startsWith('midi.cc.1.')).map(name => Number(name.slice(10))));
   for (const slot of slots) if (slot) assert.equal(routeKnob(true, slot.cc, slots, true) === undefined, taken.has(knobCc(slot.knob)));
 });
+
+test('Perform leaves a knob alone when a link or trigger listens to it, or a link or animation drives its setting', async () => {
+  const { linkFor } = await import('../src/ui/ReactControls');
+  const show = fixture(), target = stopped(show, 0)!;
+  const base = performKnobSlots(target, show), first = base.find(slot => slot)!;
+  const listening = { ...show, links: [linkFor('x', `midi.cc.1.${first.cc}`, 'shape.s.brightness', '')] };
+  assert.equal(performKnobSlots(target, listening)[first.knob], null, 'a knob a link listens to is that link\'s, not the look\'s');
+  const driven = { ...show, links: [{ ...linkFor('y', 'audio.level', `source.${target.sourceId}.param.${first.layer}.${first.key}`, ''), mode: 'control' as const }] };
+  const after = performKnobSlots(target, driven);
+  assert.equal(after[first.knob], null);
+  after.forEach((slot, knob) => { if (knob !== first.knob) assert.equal(slot?.key ?? null, base[knob]?.key ?? null); });
+});

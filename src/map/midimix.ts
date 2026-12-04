@@ -28,9 +28,24 @@ export function mapMidiLayer(layers: readonly Layer[], requested: string | undef
     layer.visible && (layer.opacity > 0 || layer.modulations.opacity) ? index : front, 0);
 }
 
+type LinkedShow = Pick<ShowDocument, 'links' | 'triggers'>;
+/** The inputs a link or trigger listens to (their knob is theirs), and the targets a control link drives. Shared by Map and Perform. */
+function linkedInputs(show: LinkedShow) {
+  return {
+    reserved: new Set([...show.links, ...show.triggers].filter(link => link.on).map(link => link.input)),
+    controlled: new Set(show.links.filter(link => link.on && link.mode === 'control').map(link => link.target)),
+  };
+}
+/** Settings of this layer a link or an animation drives now: their knob stays, empty. */
+export function drivenSettings(show: LinkedShow, sourceId: string | null, index: number, layer: Layer): Set<string> {
+  const { controlled } = linkedInputs(show);
+  return new Set(visibleParameterDefinitions(layer).map(d => d.key).filter(key => layer.modulations[key] || controlled.has(`source.${sourceId}.param.${index}.${key}`)));
+}
+/** Whether a link or trigger already listens to this CC on the MIDImix. */
+export const ccListenedTo = (show: LinkedShow, cc: number): boolean => linkedInputs(show).reserved.has(`midi.cc.1.${cc}`);
+
 export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers' | 'knobPins'>, shapeId: string, sourceId: string | null, index: number, layer?: Layer, finish?: string): MapMidiBinding[] {
-  const reserved = new Set([...show.links, ...show.triggers].filter(link => link.on).map(link => link.input));
-  const controlled = new Set(show.links.filter(link => link.on && link.mode === 'control').map(link => link.target));
+  const { reserved, controlled } = linkedInputs(show);
   const available = (cc: number) => !reserved.has(`midi.cc.1.${cc}`);
   const [first, second] = MIDIMIX_STRIP_CCS;
   const bindings: MapMidiBinding[] = [
@@ -40,7 +55,7 @@ export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers' | 
   if (controlled.has(`shape.${shapeId}.brightness`)) bindings.shift();
   if (!layer?.visible || (layer.opacity === 0 && !layer.modulations.opacity)) return bindings.filter(binding => available(binding.cc));
   // A setting a link or animation drives leaves its knob empty where it is; nothing slides.
-  const unavailable = new Set(visibleParameterDefinitions(layer).map(d => d.key).filter(key => layer.modulations[key] || controlled.has(`source.${sourceId}.param.${index}.${key}`)));
+  const unavailable = drivenSettings(show, sourceId, index, layer);
   for (const slot of knobLayout(layer, { layerIndex: index, finish, unavailable, pins: knobPinsFor(show, layer.kind) })) {
     if (slot) bindings.push({ cc: slot.cc, control: slot.control, kind: 'param', key: slot.key, min: slot.min, max: slot.max, step: slot.step, label: slot.label });
   }
@@ -48,6 +63,15 @@ export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers' | 
 }
 
 const MORPHOGEN_CCS = new Set(midimixInputs(MIDIMIX_MAP).filter(name => name.startsWith('midi.cc.1.')).map(name => Number(name.slice(10))));
+
+export const isMorphogenCc = (cc: number): boolean => MORPHOGEN_CCS.has(cc);
+
+/** Why the knobs play nothing right now, for the overlay; null while they play. */
+export function knobsIdleNote(state: { running: boolean; screenOpen: boolean; preview: boolean; learning: boolean }): string | null {
+  if (state.running || state.screenOpen) return 'Knobs follow the clip in Perform';
+  if (state.preview) return 'Knobs are off while previewing';
+  return state.learning ? 'Knobs wait while a setting learns' : null;
+}
 
 /** While Morphogen mode plays, the knobs it uses are its alone, so one turn never moves two pictures. Faders stay Map's. */
 export function withoutMorphogen(bindings: MapMidiBinding[], playing: boolean): MapMidiBinding[] {
@@ -65,6 +89,9 @@ export class MapMidiPickup {
   private readonly states = new Map<number, Pickup>();
 
   reset(): void { this.states.clear(); }
+
+  /** Drops one CC's state, so it has to be caught again (a knob another mode played meanwhile). */
+  forget(cc: number): void { this.states.delete(cc); }
 
   /** Whether this CC's knob has reached its setting; undefined until it has moved. */
   caught(cc: number): boolean | undefined { return this.states.get(cc)?.caught; }

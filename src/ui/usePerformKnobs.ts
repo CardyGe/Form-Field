@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { MapMidiPickup } from '../map/midimix';
+import { isMorphogenCc, MapMidiPickup } from '../map/midimix';
 import { knobPinsFor } from '../map/knob-pins';
 import { publishFollow } from './midi-follow-store';
 import { performKnobSlots, routeKnob } from '../perform/knobs';
@@ -15,19 +15,21 @@ import type { useMap } from './useMap';
  * Perform's knobs follow the selected clip (the one the live dials show): a turn is a saved edit of the look, sent once a frame,
  * with pickup so a knob never makes the picture jump. It works with the show running and with it stopped (the selected cell).
  */
-export function usePerformKnobs(map: ReturnType<typeof useMap>, target: ReturnType<typeof liveTarget>): void {
+export function usePerformKnobs(map: ReturnType<typeof useMap>, shown: ReturnType<typeof liveTarget>, busy: boolean): void {
+  // A look that is open for editing or still applying is not the knobs' to change; they wait, and the overlay says so.
+  const target = busy ? null : shown;
   const learning = useLearning() !== null;
   const slots = performKnobSlots(target, map.show);
   const key = JSON.stringify([target?.sourceId, target?.zone, slots.map(slot => slot && [slot.cc, slot.key, slot.layer])]);
-  const latest = useRef({ map, target, slots, key, learning });
-  latest.current = { map, target, slots, key, learning };
+  const latest = useRef({ map, target, slots, key, learning, busy });
+  latest.current = { map, target, slots, key, learning, busy };
   const pickupRef = useRef(new MapMidiPickup()), publishRef = useRef(() => {});
   publishRef.current = () => {
-    const { map: m, target: t, slots: s } = latest.current;
+    const { map: m, target: t, slots: s, busy: b } = latest.current;
     const layers = t ? m.currentShow().sources.find(source => source.id === t.sourceId)?.project.layers : undefined;
     const live = s.map(slot => slot && routeKnob(true, slot.cc, s, morphogenModeOn()) ? slot : null);
     publishFollow({
-      surface: 'perform', title: t?.clip.name ?? '', note: t ? null : 'Select a clip', slots: live,
+      surface: 'perform', title: t?.clip.name ?? '', note: t ? null : b ? 'Look is open for editing' : 'Select a clip', slots: live,
       values: live.map(slot => slot ? layers?.[slot.layer]?.params[slot.key] ?? null : null),
       waiting: live.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: live.map(slot => !!slot && !!layers?.[slot.layer] && knobPinsFor(m.currentShow(), layers[slot.layer].kind)[slot.knob] === slot.key),
       faders: Array.from({ length: 8 }, (_, i) => ({ label: `Zone ${i + 1}` })),
@@ -79,6 +81,7 @@ export function usePerformKnobs(map: ReturnType<typeof useMap>, target: ReturnTy
       if (bytes.length !== 3 || bytes[0] !== 0xb0) return;
       const { slots: s, key: k, learning: busy } = latest.current;
       if (k !== seen) { reset(); seen = k; }
+      if (morphogenModeOn() && isMorphogenCc(bytes[1]) && port === input) pickup.forget(bytes[1]);
       const slot = routeKnob(port === input, bytes[1], s, morphogenModeOn());
       if (!slot || busy) return;
       const value = pending.get(slot.cc) ?? valueOf(slot);

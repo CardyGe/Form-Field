@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createLayer } from '../src/core/project';
 import { MIDIMIX_MAP, midimixInputs } from '../src/morphogen/midimix-map';
 import { knobCc, knobLayout } from '../src/map/knob-layout';
-import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup, withoutMorphogen } from '../src/map/midimix';
+import { activeMapMidiFinish, isMorphogenCc, knobsIdleNote, mapMidiBindings, mapMidiLayer, MapMidiPickup, withoutMorphogen } from '../src/map/midimix';
 import { createShow } from '../src/map/show';
 import { linkFor } from '../src/ui/ReactControls';
 
@@ -65,4 +65,23 @@ test('while Morphogen mode plays, Map gives up only the knobs Morphogen uses and
   assert.deepEqual(kept, bindings.map(binding => binding.cc).filter(cc => !taken.has(cc)));
   assert.ok(kept.includes(19) && kept.includes(23), 'both faders stay');
   assert.ok(kept.length > 2, 'the other knobs stay');
+});
+
+test('a caught knob that Morphogen mode takes is forgotten, so it cannot jump the setting when the mode ends', () => {
+  const pickup = new MapMidiPickup(), binding = { cc: 16, control: 'k', label: 'k', kind: 'param' as const, key: 'warp', min: 0, max: 1, step: .01 };
+  assert.equal(pickup.move(binding, 0, .5), undefined);
+  assert.equal(pickup.move(binding, .5, .5), undefined);
+  assert.equal(pickup.caught(16), true);
+  pickup.forget(16);
+  assert.equal(pickup.caught(16), undefined);
+  assert.equal(pickup.move(binding, 1, .5), undefined, 'a far turn after forgetting has to be caught again');
+  assert.ok(isMorphogenCc(16) && !isMorphogenCc(19));
+});
+
+test('the overlay is told when the knobs are not playing anything', () => {
+  assert.equal(knobsIdleNote({ running: false, screenOpen: false, preview: false, learning: false }), null);
+  assert.match(knobsIdleNote({ running: true, screenOpen: false, preview: false, learning: false })!, /Perform/);
+  assert.match(knobsIdleNote({ running: false, screenOpen: true, preview: false, learning: false })!, /Perform/);
+  assert.ok(knobsIdleNote({ running: false, screenOpen: false, preview: true, learning: false }));
+  assert.ok(knobsIdleNote({ running: false, screenOpen: false, preview: false, learning: true }));
 });
