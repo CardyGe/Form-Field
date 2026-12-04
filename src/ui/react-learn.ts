@@ -17,6 +17,13 @@ export function startLearning(engine: ReactivityEngine, key: string, take: (sign
   engine.midi.learn(signal => { if (current === mine) { current = null; changed(); } take(signal); });
   changed();
 }
+/** Marks learning as under way (the knobs pause) for a caller that listens itself; `release` runs when it ends or another learn starts. */
+export function holdLearning(key: string, release: () => void): void {
+  current?.cancel();
+  const mine = { key, cancel: () => { release(); if (current === mine) { current = null; changed(); } } };
+  current = mine;
+  changed();
+}
 export function stopLearning(): void { current?.cancel(); }
 /** Stops learning only if `key` is the one learning. */
 export function stopLearningFor(key: string): void { if (current?.key === key) current.cancel(); }

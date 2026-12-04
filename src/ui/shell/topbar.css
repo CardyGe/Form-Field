@@ -91,3 +91,21 @@
     .tb-master input[type="range"] { width: 72px; }
   }
 }
+
+/* The MIDI map: what each MIDImix knob does now. A small panel low on the right, so the stage stays clear. */
+.mm-overlay { position: fixed; right: 12px; bottom: 40px; z-index: 55; width: 520px; max-width: calc(100vw - 24px); padding: 10px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 11px; }
+.mm-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.mm-head b { flex: 1; font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-head span { color: var(--ff-muted, #8b8d96); }
+.mm-head button { border: 0; background: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.mm-note { margin: 0 0 8px; color: var(--ff-muted, #8b8d96); }
+.mm-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.mm-cell { position: relative; display: grid; gap: 1px; padding: 4px 4px 7px; border: 1px solid var(--ff-line2); border-radius: 3px; min-height: 40px; overflow: hidden; }
+.mm-cell.empty { opacity: .35; }
+.mm-cell.waiting { border-color: var(--ff-sound, #f3b443); }
+.mm-cell.pinned { border-color: var(--ff-text); }
+.mm-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-value { color: var(--ff-muted, #8b8d96); font-variant-numeric: tabular-nums; }
+.mm-cell i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ff-text); opacity: .6; }
+.mm-faders { margin: 8px 0 0; color: var(--ff-muted, #8b8d96); }
+.mm-prompt { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 70; padding: 6px 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; }

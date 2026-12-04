@@ -170,9 +170,14 @@ export class PerformService {
     this.applyControls([e], false);
   }
 
+  /** True while the Perform screen holds the controller: Map's knobs stay quiet then. */
+  get screenOpen(): boolean { return this.midiWatchers > 0; }
+
   private applyControls(events: readonly ControlEvent[], hardware: boolean): void {
     if (!this.isRunning) return;
     for (const e of events) {
+      // The hardware knobs follow the selected clip now (usePerformKnobs); the on-screen copy still plays Speed, Colour and Audio.
+      if (hardware && e.kind === 'knob') continue;
       const { values, actions, shift } = applyControl(this.controls, e, this.shift || this.hardwareShift);
       this.controls = values;
       if (e.kind === 'solo') {

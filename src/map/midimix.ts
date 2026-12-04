@@ -1,10 +1,10 @@
-import { KALEIDOSCOPE_INPUT, visibleParameterDefinitions } from '../core/project';
+import { visibleParameterDefinitions } from '../core/project';
 import { MIDIMIX_STRIP_CCS } from '../react/midimix';
 import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
-import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
-import type { Layer, LayerKind } from '../shared/types';
+import type { Layer } from '../shared/types';
 import { BRIGHTNESS_MAX, SOFT_EDGE_MAX, type ShowDocument } from './show';
-import { activeParameterLink, reactable } from './targets';
+import { knobLayout } from './knob-layout';
+import { knobPinsFor } from './knob-pins';
 
 interface Binding {
   cc: number;
@@ -16,30 +16,6 @@ interface Binding {
 }
 export type MapMidiBinding = Binding & ({ kind: 'shape'; key: 'brightness' | 'softEdge' } | { kind: 'param'; key: string });
 
-/** Each pair starts with the instrument's most visible shape and movement controls. */
-const CHARACTER: Record<LayerKind, readonly [string, string]> = {
-  surface: ['scale', 'warp'],
-  sculpture: ['opening', 'twist'],
-  fractal: ['scale', 'twist'],
-  oil: ['cellSize', 'iridescence'],
-  liquid: ['scale', 'warp'],
-  scope: ['radius', 'sway'],
-  super8: ['erosion', 'travel'],
-  graphic: ['size', 'amplitude'],
-  orbital: ['orbitTwist', 'orbitRate'],
-  image: ['saturation', 'exposure'],
-  smokecloud: ['cloudCore', 'cloudTurbulence'],
-  meridian: ['macroDensity', 'macroSpeed'],
-  morphogen: ['growth', 'chaos'],
-  kaleidoscope: ['cell', 'twist'],
-  livingink: ['relief', 'flow'],
-  relief: ['opening', 'motion'],
-  resonance: ['bandWidth', 'modalBlend'],
-  texturecuts: ['scale', 'motion'],
-  glitchtunnel: ['boxSize', 'tunnelZoom'],
-  rings: ['ringsHigh', 'ringBreath'],
-  fluted: ['fluteWidth', 'paneBreath'],
-};
 const FINISH_AMOUNTS = ['printMix', 'tileAmount', 'charAmount', 'ledAmount', 'toonMix', 'crtAmount', 'vhsAmount', 'echo'];
 
 export function activeMapMidiFinish(layer: Layer | undefined): string | undefined {
@@ -52,9 +28,24 @@ export function mapMidiLayer(layers: readonly Layer[], requested: string | undef
     layer.visible && (layer.opacity > 0 || layer.modulations.opacity) ? index : front, 0);
 }
 
-export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers'>, shapeId: string, sourceId: string | null, index: number, layer?: Layer, finish?: string): MapMidiBinding[] {
-  const reserved = new Set([...show.links, ...show.triggers].filter(link => link.on).map(link => link.input));
-  const controlled = new Set(show.links.filter(link => link.on && link.mode === 'control').map(link => link.target));
+type LinkedShow = Pick<ShowDocument, 'links' | 'triggers'>;
+/** The inputs a link or trigger listens to (their knob is theirs), and the targets a control link drives. Shared by Map and Perform. */
+function linkedInputs(show: LinkedShow) {
+  return {
+    reserved: new Set([...show.links, ...show.triggers].filter(link => link.on).map(link => link.input)),
+    controlled: new Set(show.links.filter(link => link.on && link.mode === 'control').map(link => link.target)),
+  };
+}
+/** Settings of this layer a link or an animation drives now: their knob stays, empty. */
+export function drivenSettings(show: LinkedShow, sourceId: string | null, index: number, layer: Layer): Set<string> {
+  const { controlled } = linkedInputs(show);
+  return new Set(visibleParameterDefinitions(layer).map(d => d.key).filter(key => layer.modulations[key] || controlled.has(`source.${sourceId}.param.${index}.${key}`)));
+}
+/** Whether a link or trigger already listens to this CC on the MIDImix. */
+export const ccListenedTo = (show: LinkedShow, cc: number): boolean => linkedInputs(show).reserved.has(`midi.cc.1.${cc}`);
+
+export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers' | 'knobPins'>, shapeId: string, sourceId: string | null, index: number, layer?: Layer, finish?: string): MapMidiBinding[] {
+  const { reserved, controlled } = linkedInputs(show);
   const available = (cc: number) => !reserved.has(`midi.cc.1.${cc}`);
   const [first, second] = MIDIMIX_STRIP_CCS;
   const bindings: MapMidiBinding[] = [
@@ -63,33 +54,24 @@ export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers'>, 
   ];
   if (controlled.has(`shape.${shapeId}.brightness`)) bindings.shift();
   if (!layer?.visible || (layer.opacity === 0 && !layer.modulations.opacity)) return bindings.filter(binding => available(binding.cc));
-  const definitions = visibleParameterDefinitions(layer).filter(d => d.max > d.min && reactable(d).ok &&
-    !d.structural && !d.momentary && !layer.modulations[d.key] && activeParameterLink(layer, d.key) &&
-    !controlled.has(`source.${sourceId}.param.${index}.${d.key}`));
-  const defs = new Map(definitions.map(d => [d.key, d]));
-  if (!supportsFeedback(layer) || (layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) >= KALEIDOSCOPE_INPUT.below)) defs.delete('echo');
-  const assigned = new Set<string>();
-  const [character, motion] = CHARACTER[layer.kind];
-  const knobs: [number, string, string[]][] = [
-    [first, 'Strip 1 · top', [character, 'emberOpening', 'opening', 'scale', 'saturation']],
-    [first + 1, 'Strip 1 · middle', [motion, 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure']],
-    [first + 2, 'Strip 1 · bottom', ['hue', 'colourHueDrift', 'saturation']],
-    [second, 'Strip 2 · top', ['lightBloomAmount', 'glowMix', 'bloom', 'exposure']],
-    [second + 1, 'Strip 2 · middle', ['bendAmount', 'warpIn', 'toneContrast']],
-    [second + 2, 'Strip 2 · bottom', [...(finish ? [finish] : []), 'lightAfterglow', 'afterglow', 'echo', 'printMix', 'toneContrast']],
-  ];
-  for (const [cc, control, candidates] of knobs) {
-    if (!available(cc)) continue;
-    const key = candidates.find(candidate => defs.has(candidate) && !assigned.has(candidate));
-    if (!key) continue;
-    assigned.add(key);
-    const { min, max, step, label } = defs.get(key)!;
-    bindings.push({ cc, control, kind: 'param', key, min, max, step, label });
+  // A setting a link or animation drives leaves its knob empty where it is; nothing slides.
+  const unavailable = drivenSettings(show, sourceId, index, layer);
+  for (const slot of knobLayout(layer, { layerIndex: index, finish, unavailable, pins: knobPinsFor(show, layer.kind) })) {
+    if (slot) bindings.push({ cc: slot.cc, control: slot.control, kind: 'param', key: slot.key, min: slot.min, max: slot.max, step: slot.step, label: slot.label });
   }
   return bindings.filter(binding => available(binding.cc));
 }
 
 const MORPHOGEN_CCS = new Set(midimixInputs(MIDIMIX_MAP).filter(name => name.startsWith('midi.cc.1.')).map(name => Number(name.slice(10))));
+
+export const isMorphogenCc = (cc: number): boolean => MORPHOGEN_CCS.has(cc);
+
+/** Why the knobs play nothing right now, for the overlay; null while they play. */
+export function knobsIdleNote(state: { running: boolean; screenOpen: boolean; preview: boolean; learning: boolean }): string | null {
+  if (state.running || state.screenOpen) return 'Knobs follow the clip in Perform';
+  if (state.preview) return 'Knobs are off while previewing';
+  return state.learning ? 'Knobs wait while a setting learns' : null;
+}
 
 /** While Morphogen mode plays, the knobs it uses are its alone, so one turn never moves two pictures. Faders stay Map's. */
 export function withoutMorphogen(bindings: MapMidiBinding[], playing: boolean): MapMidiBinding[] {
@@ -107,6 +89,19 @@ export class MapMidiPickup {
   private readonly states = new Map<number, Pickup>();
 
   reset(): void { this.states.clear(); }
+
+  /** Drops one CC's state, so it has to be caught again (a knob another mode played meanwhile). */
+  forget(cc: number): void { this.states.delete(cc); }
+
+  /** Whether this CC's knob has reached its setting; undefined until it has moved. */
+  caught(cc: number): boolean | undefined { return this.states.get(cc)?.caught; }
+
+  /** Which way to turn a knob that has not caught its setting yet; undefined once caught or before it has moved. */
+  direction(binding: Pick<MapMidiBinding, 'cc' | 'min' | 'max'>, current: number): 'up' | 'down' | undefined {
+    const state = this.states.get(binding.cc);
+    if (!state || state.caught) return;
+    return state.position < (current - binding.min) / (binding.max - binding.min) ? 'up' : 'down';
+  }
 
   move(binding: MapMidiBinding, position: number, current: number): number | undefined {
     const last = this.states.get(binding.cc);

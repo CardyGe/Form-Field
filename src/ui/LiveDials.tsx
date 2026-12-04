@@ -9,10 +9,14 @@ import { EditGrouper } from '../map/undo-group';
 import { snapParameter } from '../core/project';
 import { liveDefinitions, liveTarget } from '../perform/live-dials';
 import { Dial } from './MacroBar';
+import { knobPinMenu, type KnobPinApi } from './KnobPinMenu';
+import { knobPinsFor, type KnobPins } from '../map/knob-pins';
+import type { LayerKind } from '../shared/types';
 
 type Target = ReturnType<typeof liveTarget>;
 
-export default function LiveDials({ target, running, shared, busy, dispatch }: {
+export default function LiveDials({ target, running, shared, busy, dispatch, knobPins }: {
+  /** The show's hand pins, so a right-click can show and clear them. */ knobPins?: KnobPins;
   target: Target; running: boolean; /** Zones playing this look (1 when it is not shared). */ shared: number[];
   /** Open for editing (Create or Perform's side panel), or still starting from an Apply: read-only here. */ busy: boolean;
   dispatch: (action: EditAction, merge: string) => boolean;
@@ -32,6 +36,7 @@ export default function LiveDials({ target, running, shared, busy, dispatch }: {
   useEffect(() => flush, []);
 
   if (!target) return <div className="pf-live-dials" role="group" aria-label="Live dials"><span className="pf-live-empty">{running ? 'Nothing to dial in this zone' : 'Select a clip to dial its look'}</span></div>;
+  const pinApi = (kind: LayerKind): KnobPinApi => ({ kind, pins: knobPinsFor({ knobPins }, kind), set: (knob, key) => { dispatch({ type: 'setKnobPin', kind, knob, key }, `knob-pin-${performance.now()}`); } });
   const groups = target.layers.map((layer, index) => ({ layer, index, defs: liveDefinitions(layer) })).filter(g => g.defs.length);
   const start = () => grouper.current.begin();
   const end = () => { flush(); grouper.current.end(); };
@@ -43,7 +48,7 @@ export default function LiveDials({ target, running, shared, busy, dispatch }: {
     </div>
     {groups.length ? groups.map(({ layer, index, defs }) => <div className="pf-live-group" key={layer.id}>
       {groups.length > 1 && <span className="pf-live-layer">{layer.name}</span>}
-      {defs.map(d => <Dial key={d.key} d={d} value={layer.params[d.key] ?? d.default} disabled={busy} onStart={start} onEnd={end}
+      {defs.map(d => <Dial key={d.key} d={d} onContextMenu={knobPinMenu(pinApi(layer.kind), d)} value={layer.params[d.key] ?? d.default} disabled={busy} onStart={start} onEnd={end}
         onSet={(value, step) => {
           const at = `${target.sourceId}|${index}`, edit = pending.current.get(at) ?? { sourceId: target.sourceId, layer: index, params: {} };
           const next = snapParameter(d, value, step);

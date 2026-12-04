@@ -27,6 +27,8 @@ import { onLibraryPick, setLibraryTarget } from '../looks/target';
 import { currentShow, sourceBusy, startPerformShow, useMap, type ClipCopy } from './useMap';
 import { onReveal } from '../looks/reveal';
 import { usePerform } from './usePerform';
+import { usePerformKnobs } from './usePerformKnobs';
+import { useMorphogenModeFlag } from './useMorphogenMidimix';
 import { useCommands } from '../commands/CommandProvider';
 import { performCommands, type PerformKeyApi } from '../commands/perform-commands';
 
@@ -70,6 +72,8 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   // The zone the live dials play during a show: a strip head picks it; until then, the first zone playing.
   const [focusZone, setFocusZone] = useState<number | null>(null);
   const dialTarget = liveTarget(map.show, view.running, view.launcher, focusZone, selected);
+  useMorphogenModeFlag(usesLive(map.show) && map.live?.look === 'morphogen' && !!map.wallState?.live?.midimix?.active);
+  usePerformKnobs(map, dialTarget, !!dialTarget && sourceBusy(dialTarget.sourceId));
   // Show where used, from the library: the first cell holding a clip of the look is selected.
   useEffect(() => onReveal(uses => {
     const clipIds = new Set(uses.filter(u => u.kind === 'clip').map(u => u.id)), scenes = currentShow().performance.scenes;
@@ -343,7 +347,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       <div className="pf-grid-area">
         <PerformGrid set={set} show={map.show} view={view} selected={selected} actions={actions} />
       </div>
-      <LiveDials target={dialTarget} running={view.running} shared={dialTarget ? zonesSharingSource(set, dialTarget.sourceId) : []} busy={!!dialTarget && sourceBusy(dialTarget.sourceId)}
+      <LiveDials knobPins={map.show.knobPins} target={dialTarget} running={view.running} shared={dialTarget ? zonesSharingSource(set, dialTarget.sourceId) : []} busy={!!dialTarget && sourceBusy(dialTarget.sourceId)}
         dispatch={(action, merge) => { const ok = map.dispatch(action, merge); if (!ok) sayRefusal(map.currentRefusal() ?? ''); return ok; }} />
       <ControllerSurface view={view} set={set} focus={view.running ? dialTarget?.zone ?? focusZone : null} onFocus={setFocusZone} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} />
     </div>

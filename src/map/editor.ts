@@ -16,7 +16,8 @@ import { ownCornersPinnable, pinCorners } from './placement';
 /** Pin handles at the corners of the shape's box, in stage fractions. */
 const boxPin = (shape: Shape): Point[] => pinCorners({ ...shape, points: shape.points.length === 4 ? [...shape.points, shape.points[0]] : shape.points, placement: { ...shape.placement, pin: null } }).map(q => ({ x: q.x / STAGE_SIZE.width, y: q.y / STAGE_SIZE.height }));
 import { PRESETS, applyPreset, createLayer, createProject, readParameterDefinitions, validateProject, varyLayer } from '../core/project';
-import type { Project } from '../shared/types';
+import type { LayerKind, Project } from '../shared/types';
+import { withKnobPin } from './knob-pins';
 import { validatePerformanceSet } from '../perform/set';
 import type { PerformanceSet } from '../perform/types';
 
@@ -92,6 +93,8 @@ export type EditAction =
   | { type: 'setGroupChase'; groupId: string; on: boolean }
   | { type: 'setBorderRun'; shapeId: string; run: BorderRun | null }
   | { type: 'setAutoAdvance'; autoAdvance: AutoAdvance | null }
+  /** Pins a MIDImix knob to a setting of an instrument kind; a null key clears the knob. */
+  | { type: 'setKnobPin'; kind: LayerKind; knob: number; key: string | null }
   | { type: 'varyEach'; groupId: string; sourceIds: string[]; entropy: number }
   | { type: 'paletteShift'; groupId: string; sourceIds: string[] }
   /** Map's Effect tab: some of one layer's settings, each kept inside its own range. */
@@ -446,6 +449,12 @@ function stage(show: ShowDocument, action: EditAction): Staged {
       const stagger = action.type === 'setGroupStagger' ? clamp(Number.isFinite(action.seconds) ? action.seconds : 0, 0, STAGGER_MAX) : next.groups[g].stagger ?? 0;
       const chase = action.type === 'setGroupChase' ? action.on : next.groups[g].chase ?? false;
       next.groups[g] = { ...rest, ...(stagger > 0 ? { stagger } : {}), ...(chase ? { chase: true } : {}) };
+      return { show: next, touched: [] };
+    }
+    case 'setKnobPin': {
+      const table = withKnobPin(next.knobPins, action.kind, action.knob, action.key);
+      if (table === null) return { reason: 'knob-pin' };
+      if (table) next.knobPins = table; else delete next.knobPins;
       return { show: next, touched: [] };
     }
     case 'setAutoAdvance': {

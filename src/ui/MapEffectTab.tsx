@@ -12,6 +12,8 @@ import { EditGrouper } from '../map/undo-group';
 import { visibleParameterDefinitions } from '../core/project';
 import { linkFor } from './ReactControls';
 import { ParamLinks, type ParamLinkApi } from './ParamLink';
+import { KnobPinContext, type KnobPinApi } from './KnobPinMenu';
+import { knobPinsFor } from '../map/knob-pins';
 import { mapActions, newItemId } from './mapActions';
 import { reactable } from '../map/targets';
 import type { Shape } from '../map/show';
@@ -76,7 +78,8 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       onClear: () => map.dispatch({ type: 'removeLinks', target: t }) };
   };
   const picture = layer.kind === 'image' ? layer.image : undefined;
-  return <ParamLinks.Provider value={rowLink}><div className="map-effect-settings">
+  const pinApi: KnobPinApi = { kind: layer.kind, pins: knobPinsFor(map.show, layer.kind), set: (knob, key) => { map.dispatch({ type: 'setKnobPin', kind: layer.kind, knob, key }); } };
+  return <KnobPinContext.Provider value={pinApi}><ParamLinks.Provider value={rowLink}><div className="map-effect-settings">
     {picture && <div className="map-image-panel">
       <label className="map-field">Fit<select aria-label="Picture fit" value={picture.fit} disabled={locked} onChange={e => edit(l => ({ ...l, image: { ...l.image!, fit: e.target.value === 'contain' ? 'contain' : 'cover' } }))}>
         <option value="cover">Cover: fills the shape, cropping the edges</option><option value="contain">Contain: the whole picture, with bars</option></select></label>
@@ -92,5 +95,5 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
           oilFine={oilFine} setOilFine={change => setOilFine(change)} paramExtra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />
       : <FinishSections hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={visibleParameterDefinitions(layer)} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           extra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />}
-  </div></ParamLinks.Provider>;
+  </div></ParamLinks.Provider></KnobPinContext.Provider>;
 }
