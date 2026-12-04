@@ -36,7 +36,7 @@ export default function LiveDials({ target, running, shared, busy, dispatch, kno
   useEffect(() => flush, []);
 
   if (!target) return <div className="pf-live-dials" role="group" aria-label="Live dials"><span className="pf-live-empty">{running ? 'Nothing to dial in this zone' : 'Select a clip to dial its look'}</span></div>;
-  const pinApi = (kind: LayerKind): KnobPinApi => ({ kind, pins: knobPinsFor({ knobPins }, kind), set: (knob, key) => { dispatch({ type: 'setKnobPin', kind, knob, key }, 'knob-pin'); } });
+  const pinApi = (kind: LayerKind): KnobPinApi => ({ kind, pins: knobPinsFor({ knobPins }, kind), set: (knob, key) => { dispatch({ type: 'setKnobPin', kind, knob, key }); } });
   const groups = target.layers.map((layer, index) => ({ layer, index, defs: liveDefinitions(layer) })).filter(g => g.defs.length);
   const start = () => grouper.current.begin();
   const end = () => { flush(); grouper.current.end(); };
