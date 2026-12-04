@@ -31,7 +31,7 @@ export default function MidiOverlay() {
   return <div className="mm-overlay" role="dialog" aria-label="MIDI map">
     <div className="mm-head"><b>{follow?.title || 'MIDI map'}</b><span>{follow?.surface === 'perform' ? 'Perform' : follow?.surface === 'map' ? 'Map' : ''}</span>
       <button type="button" aria-label="Close MIDI map" onClick={() => setOverlayOpen(false)}>×</button></div>
-    {follow?.note && <p className="mm-note">{follow.note}</p>}
+    {(follow?.note || !follow) && <p className="mm-note">{follow?.note ?? 'Select a shape in Map or a clip in Perform'}</p>}
     <div className="mm-grid">{cells.map((cell, i) => <div key={i} className={`mm-cell ${cell.state}`} title={follow?.slots[i] ? `${follow.slots[i]!.control} · ${follow.slots[i]!.label}` : 'Empty'}
       data-cc={follow?.slots[i]?.cc}>
       <span className="mm-label">{cell.label}</span><span className="mm-value">{cell.valueText}</span><i style={{ width: `${Math.round(cell.ring * 100)}%` }} />

@@ -2,6 +2,17 @@
 
 A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha; the One Shell look below is the next build.
 
+## MIDI follow (MIDImix)
+
+Select a shape in **Map**, or a clip in **Perform**, and the MIDImix's 24 knobs map themselves to that instrument's most useful settings. The top row is the instrument's pins (the ones you set in Create); the two rows below are the next most useful settings, with the finish amount first on row 3. A knob only takes over once it reaches the setting's current value, so nothing jumps. A setting that a link or animation is driving leaves its knob empty; nothing slides to another knob.
+
+- **See it:** **⇧⌘M** (or search "MIDI map" with ⌘K) shows the 24 knobs with their setting and value, the faders, and which are pinned. **Esc** closes it.
+- **Pin by hand:** right-click a setting in Map's panel or Perform's Live dials, choose **Map MIDI**, then move a knob. Right-click again for **Clear MIDI**. Pins are saved with the project and apply to that kind of instrument.
+- **Perform:** the knobs always follow the selected clip (the front layer of its look). The faders and the amber and red buttons are unchanged. With nothing selected the knobs do nothing. Speed, Colour and Audio stay on the on-screen controller.
+- **Map:** faders 1 and 2 stay Brightness and Soft edge. Morphogen mode (Solo + Bank Right) keeps its own knobs and buttons.
+
+Check: `npm run test:midi-follow` opens the real app and checks the overlay. Knob turns are covered by the unit tests; Electron here has no MIDImix.
+
 ## What moved in this build
 
 One top bar, one clock and one status line now serve every workspace, and every key goes through one command list. A few keys moved:
@@ -314,6 +325,7 @@ Playback, timeline, duration and **Vary** share one compact bottom dock. The set
 | --- | --- |
 | **⌘1–⌘4** | Switch workspace: Create, Camera, Map, Perform |
 | **⌘K** | Search every command |
+| **⇧⌘M** | Show/hide the MIDI map (what each MIDImix knob does now) |
 | **?** | List the shortcuts |
 | **B** | Blackout, on every screen (except while typing in a text field) |
 | **L** | Show/hide the Library |
