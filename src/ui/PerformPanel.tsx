@@ -27,6 +27,7 @@ import { onLibraryPick, setLibraryTarget } from '../looks/target';
 import { currentShow, sourceBusy, startPerformShow, useMap, type ClipCopy } from './useMap';
 import { onReveal } from '../looks/reveal';
 import { usePerform } from './usePerform';
+import { usePerformKnobs } from './usePerformKnobs';
 import { useCommands } from '../commands/CommandProvider';
 import { performCommands, type PerformKeyApi } from '../commands/perform-commands';
 
@@ -70,6 +71,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   // The zone the live dials play during a show: a strip head picks it; until then, the first zone playing.
   const [focusZone, setFocusZone] = useState<number | null>(null);
   const dialTarget = liveTarget(map.show, view.running, view.launcher, focusZone, selected);
+  usePerformKnobs(map, dialTarget);
   // Show where used, from the library: the first cell holding a clip of the look is selected.
   useEffect(() => onReveal(uses => {
     const clipIds = new Set(uses.filter(u => u.kind === 'clip').map(u => u.id)), scenes = currentShow().performance.scenes;

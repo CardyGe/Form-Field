@@ -941,3 +941,26 @@ test('the service times each source from arm request to ready, and keeps it in m
   r.service.wallState({ armed: [id] });
   assert.equal(r.service.view().prepareMs[id], 700, 'the first measurement stands');
 });
+
+test('hardware knobs no longer play Speed, Colour and Audio; faders, master and the on-screen knobs still do', () => {
+  const r = rig();
+  r.service.startShow();
+  const knob = (value: number, hardware: boolean) => (r.service as unknown as { applyControls(e: unknown[], hardware: boolean): void })
+    .applyControls([{ kind: 'knob', strip: 0, knob: 0, value, hardware }], hardware);
+  const before = r.service.view().controls.knobs[0][0];
+  knob(0.9, true);
+  assert.equal(r.service.view().controls.knobs[0][0], before, 'a hardware knob does nothing here');
+  r.service.control({ kind: 'knob', strip: 0, knob: 0, value: 0.9 });
+  assert.equal(r.service.view().controls.knobs[0][0], 0.9, 'the on-screen copy still turns it');
+  (r.service as unknown as { applyControls(e: unknown[], hardware: boolean): void }).applyControls([{ kind: 'fader', strip: 1, value: 0.6, hardware: true }], true);
+  assert.equal(r.service.view().controls.faders[1], 0.6, 'a hardware fader still plays');
+});
+
+test('the Perform screen reports when it is open', () => {
+  const r = rig();
+  assert.equal(r.service.screenOpen, false);
+  const release = r.service.watchMidimix();
+  assert.equal(r.service.screenOpen, true);
+  release();
+  assert.equal(r.service.screenOpen, false);
+});

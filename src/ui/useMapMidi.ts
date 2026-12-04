@@ -61,7 +61,7 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
 
     function current() {
       const state = latest.current;
-      if (!state.focus || state.learning || !state.map.loaded || state.map.preview || performService().running) return null;
+      if (!state.focus || state.learning || !state.map.loaded || state.map.preview || performService().running || performService().screenOpen) return null;
       const show = state.map.currentShow();
       if (show === state.map.show) return state.focus;
       const target = focusOf(show, state.focus.shape.id, state.layerId, state.finish);

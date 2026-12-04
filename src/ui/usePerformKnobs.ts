@@ -1,0 +1,77 @@
+import { useEffect, useRef } from 'react';
+import { MapMidiPickup } from '../map/midimix';
+import { performKnobSlots, routeKnob } from '../perform/knobs';
+import type { liveTarget } from '../perform/live-dials';
+import { studioMidi } from '../react/engine';
+import { isMidimix } from '../react/midimix';
+import { EditGrouper } from '../map/undo-group';
+import { morphogenModeOn } from './useMorphogenMidimix';
+import { useLearning } from './react-learn';
+import type { useMap } from './useMap';
+
+/**
+ * Perform's knobs follow the selected clip (the one the live dials show): a turn is a saved edit of the look, sent once a frame,
+ * with pickup so a knob never makes the picture jump. It works with the show running and with it stopped (the selected cell).
+ */
+export function usePerformKnobs(map: ReturnType<typeof useMap>, target: ReturnType<typeof liveTarget>): void {
+  const learning = useLearning() !== null;
+  const slots = performKnobSlots(target);
+  const key = JSON.stringify([target?.sourceId, target?.zone, slots.map(slot => slot && [slot.cc, slot.key, slot.layer])]);
+  const latest = useRef({ map, target, slots, key, learning });
+  latest.current = { map, target, slots, key, learning };
+
+  useEffect(() => {
+    const midi = studioMidi(), release = midi.retain();
+    const pickup = new MapMidiPickup(), group = new EditGrouper();
+    const pending = new Map<number, number>();
+    let lastEdit = -Infinity, seen: string | undefined, frame = 0, input: MIDIInput | undefined;
+
+    function reset() { pickup.reset(); group.end(); pending.clear(); cancelAnimationFrame(frame); frame = 0; }
+    const valueOf = (slot: { key: string; layer: number }) => {
+      const { map: m, target: t } = latest.current;
+      return t ? m.currentShow().sources.find(source => source.id === t.sourceId)?.project.layers[slot.layer]?.params[slot.key] : undefined;
+    };
+
+    function flush() {
+      frame = 0;
+      const { map: m, target: t, slots: s, key: k, learning: busy } = latest.current;
+      if (!t || busy || k !== seen) { reset(); return; }
+      const byLayer = new Map<number, Record<string, number>>();
+      for (const slot of s) {
+        if (!slot) continue;
+        const value = pending.get(slot.cc);
+        if (value === undefined || value === valueOf(slot)) continue;
+        byLayer.set(slot.layer, { ...byLayer.get(slot.layer), [slot.key]: value });
+      }
+      pending.clear();
+      if (!byLayer.size) return;
+      const now = performance.now();
+      if (now - lastEdit > 400) group.end();
+      lastEdit = now;
+      group.begin();
+      const merge = group.key('midimix');
+      for (const [layer, params] of byLayer) if (!m.dispatch({ type: 'setSourceLayer', sourceId: t.sourceId, layer, params }, merge)) pickup.reset();
+    }
+
+    const unwatch = midi.watchPorts(() => {
+      const ports = midi.inputs, next = input && ports.includes(input) ? input : ports.find(isMidimix);
+      if (input === next) return;
+      input = next;
+      reset();
+    });
+    const unlisten = midi.listen((bytes, port) => {
+      if (bytes.length !== 3 || bytes[0] !== 0xb0) return;
+      const { slots: s, key: k, learning: busy } = latest.current;
+      if (k !== seen) { reset(); seen = k; }
+      const slot = routeKnob(port === input, bytes[1], s, morphogenModeOn());
+      if (!slot || busy) return;
+      const value = pending.get(slot.cc) ?? valueOf(slot);
+      if (value === undefined) return;
+      const next = pickup.move({ ...slot, kind: 'param' }, bytes[2] / 127, value);
+      if (next === undefined) return;
+      pending.set(slot.cc, next);
+      if (!frame) frame = requestAnimationFrame(flush);
+    });
+    return () => { reset(); unlisten(); unwatch(); release(); };
+  }, []);
+}
