@@ -4,6 +4,7 @@
  */
 import { ORBIT_PARAMETERS } from '../core/orbital';
 import { playbackPhase } from '../core/playback';
+import { ringLoopSeconds } from '../core/rings';
 import { frameCount } from '../core/timeline';
 import type { Project } from '../shared/types';
 import { visibleParameterDefinitions } from '../core/project';
@@ -28,7 +29,25 @@ export function sourceSize(points: Point[], scale: number): { width: number; hei
 }
 
 /** How long one loop of a composition lasts, in seconds, as Studio plays it. */
-const loopSeconds = (project: Project) => frameCount(project) * project.fps.den / project.fps.num;
+export const loopSeconds = (project: Project) => frameCount(project) * project.fps.den / project.fps.num;
+
+/**
+ * Real seconds per loop of a Map/Perform source, for Rings' Safety cap. Loop layers follow the tempo sync (beats / pace at
+ * the clock's bpm) when there is one; Endless always runs on speed; a source with both takes the faster, so neither breaks the cap.
+ */
+export function realLoopSeconds(base: number, speed: number, sync?: { beats: number; pace: number; bpm?: number }, playback = { loop: true, endless: false }): number {
+  const free = ringLoopSeconds(base, speed), bpm = sync?.bpm;
+  if (!sync || !playback.loop || !(sync.pace > 0) || bpm === undefined || !(bpm > 0 && Number.isFinite(bpm))) return free;
+  const tempo = ringLoopSeconds(base, 1, { beats: sync.beats / sync.pace, bpm });
+  return playback.endless ? Math.min(free, tempo) : tempo;
+}
+
+/** A Map/Perform source's real loop: its visible rings layers' playback, and the first tempo heard in `bpms` (live, carried, show). */
+export function sourceLoopSeconds(project: Project, speed: number, tempoSync: number | null | undefined, pace: number, bpms: (number | undefined)[]): number {
+  const rings = project.layers.filter(l => l.visible && l.kind === 'rings');
+  return realLoopSeconds(loopSeconds(project), speed, tempoSync ? { beats: tempoSync, pace, bpm: bpms.find(b => b !== undefined) } : undefined,
+    { loop: rings.some(l => l.params.ringPlayback !== 1), endless: rings.some(l => l.params.ringPlayback === 1) });
+}
 
 /** The composition's phase after `seconds` at `speed`. Uses Studio's own rule, so evolving compositions stop at their end. */
 export function advancePhase(phase: number, seconds: number, project: Project, speed: number): number {

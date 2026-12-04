@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 type Sent = { type: string; on?: unknown };
 const sent: Sent[] = [];
+const kept: boolean[] = [];
 let outputChanged: (open: boolean, held?: { blackout: boolean; flashGuard: boolean }) => void = () => {};
 const globals = globalThis as unknown as Record<string, unknown>;
 globals.window = { studio: { onBeforeClose: () => () => {}, map: {
@@ -13,12 +14,16 @@ globals.window = { studio: { onBeforeClose: () => () => {}, map: {
   onOutputChanged: (fn: typeof outputChanged) => { outputChanged = fn; return () => {}; },
   onState: () => () => {},
   saveAutosave: async () => {},
+  keepWall: async (on: boolean) => { kept.push(on); },
   // As the app does: an open wall is told before the saved show comes back.
   loadAutosave: async () => { outputChanged(true, { blackout: true, flashGuard: true }); return null; },
 } } };
 globals.requestAnimationFrame = () => 0;
 
-const { mapStatus, showLoaded, toggleMapBlackout } = await import('../src/ui/useMap');
+const { mapStatus, onFlashGuardShown, showLoaded, toggleMapBlackout, wallStaysOpen } = await import('../src/ui/useMap');
+// A Map screen mounted before the app says what the wall has (installation mode opens Map at launch).
+const guardShown: boolean[] = [];
+onFlashGuardShown(on => { guardShown.push(on); });
 
 test('a reloaded page takes the wall\'s Blackout and guard; a wall reload with nothing on screen gets the whole show, held state first', async () => {
   showLoaded(); // starts the session, as App does at mount
@@ -28,6 +33,9 @@ test('a reloaded page takes the wall\'s Blackout and guard; a wall reload with n
   assert.equal(mapStatus().wallOpen, true);
   assert.equal(sent.some(m => m.type === 'blackout' && m.on === false), false, 'the wall is never lit by the reload');
   assert.equal(sent.some(m => m.type === 'flashGuard' && m.on === false), false, 'the guard is never dropped by the reload');
+  assert.deepEqual(guardShown, [true], 'a mounted Map screen follows the guard the wall has');
+  assert.equal(wallStaysOpen(), true, 'the wall is held: looking at Map or Perform and leaving does not close it');
+  assert.deepEqual(kept, [false, true], 'the app first hears nothing is held (its old word is stale), then that the wall is');
 
   sent.length = 0;
   outputChanged(true); // the wall itself reloads: it starts blank, and only the studio can tell it the show

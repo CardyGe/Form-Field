@@ -84,10 +84,28 @@ async function scenario(label, tab, hash, channel) {
       await inStudio(app, "document.querySelector('header.top-bar button.tb-blackout').click()");
       await until(async () => (await after(t, e => e.to === 'output' && e.v === 'blackout' && e.on === true)).length, 'blackout on reached the output');
     });
+    if (tab === 'Map') await check('Map: after the crash, a look at Perform and back to Create leaves the wall open, dark and guarded', async () => {
+      const t = await mark();
+      for (const name of ['Perform', 'Create']) {
+        const clicked = await inStudio(app, `(b => b ? (b.click(), true) : false)([...document.querySelectorAll('header.top-bar button')].find(b => b.textContent.trim().replace(/\\d$/, "") === ${JSON.stringify(name)} || b.getAttribute('aria-label') === ${JSON.stringify(name)}))`);
+        if (clicked !== true) throw new Error(`no ${name} button`);
+        await sleep(1500);
+      }
+      if (!(await win(hash))) throw new Error('the wall closed');
+      const lit = await after(t, e => e.to === 'output' && (e.v === 'blackout' || e.v === 'flashGuard') && e.on === false);
+      if (lit.length) throw new Error(`sent ${JSON.stringify(lit)}`);
+    });
     if (tab === 'Map') await check('Map: the wall reloading with no Map screen (Create on screen) gets the whole show, still dark and guarded', async () => {
       const t = await mark();
       await crash(hash);
       await until(async () => (await after(t, e => e.to === 'output' && e.v === 'show')).length, 'the show was sent to the reloaded wall');
+      const sent = await after(t, e => e.to === 'output' && (e.v === 'blackout' || e.v === 'flashGuard'));
+      if (!sent.some(e => e.v === 'blackout' && e.on === true) || !sent.some(e => e.v === 'flashGuard' && e.on === true) || sent.some(e => e.on === false)) throw new Error(JSON.stringify(sent));
+    });
+    if (tab === 'Camera') await check('Camera output: reloading itself with Create on screen, it gets back its Blackout, guard and settings', async () => {
+      const t = await mark();
+      await crash(hash);
+      await until(async () => (await after(t, e => e.to === 'output' && e.v === 'settings')).length, 'settings resent to the reloaded output');
       const sent = await after(t, e => e.to === 'output' && (e.v === 'blackout' || e.v === 'flashGuard'));
       if (!sent.some(e => e.v === 'blackout' && e.on === true) || !sent.some(e => e.v === 'flashGuard' && e.on === true) || sent.some(e => e.on === false)) throw new Error(JSON.stringify(sent));
     });

@@ -313,3 +313,13 @@ test('asking to open the output on the display it is already open on opens no se
   assert.equal(h.windows.length, 2);
   assert.equal(h.windows[1].destroyed, false);
 });
+
+test('live: an output that reloaded itself starts with neither Blackout nor guard, so a later studio reload is not told it has them', async () => {
+  const h = harness();
+  await h.handlers.get('studio:live:openOutput')(h.fromStudio, 7);
+  h.listeners.get('studio:live:send')(h.fromStudio, { type: 'blackout', on: true });
+  h.listeners.get('studio:live:send')(h.fromStudio, { type: 'flashGuard', on: true });
+  h.listeners.get('studio:live:ready')(h.fromOutput()); // the output crashed and reloaded in place
+  await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
+  assert.deepEqual(h.sent.filter(([channel, open]) => channel === 'studio:live:output' && open === true).at(-1)[2], { blackout: false, flashGuard: false });
+});

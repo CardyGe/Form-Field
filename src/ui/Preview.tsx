@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { Layer, Project } from '../shared/types';
 import type { VariationLocks } from '../core/project';
 import { frameCount } from '../core/timeline';
-import { advanceOrbitalClock, hasOrbital } from '../core/orbital';
+import { advanceOrbitalClock, hasOrbital, needsClock, type OrbitalClock } from '../core/orbital';
 import { playbackPhase } from '../core/playback';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { useCanvasInteraction } from './useCanvasInteraction';
@@ -34,7 +34,7 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
     try { engine = new StudioRenderer(canvas.current); rendererRef.current = engine; }
     catch (error) { onError(String(error)); return; }
     let alive = true, raf = 0, previous = performance.now(), lastPhase = -1, lastDrawn = -1, reduced = false;
-    const orbitalClock = { motion: 0, transition: 0 };
+    const orbitalClock: OrbitalClock = { motion: 0, transition: 0 };
     let orbitalProject: string | null = null, ownPhase = phase.current;
     let box = { width: 960, height: 540 }, density = window.devicePixelRatio;
     const resize = new ResizeObserver(([entry]) => {
@@ -68,7 +68,8 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
       const state = current.current;
       if(density!==window.devicePixelRatio){density=window.devicePixelRatio;invalidate.current=true;}
       const duration = actualDuration(state.project), elapsed = (now - previous) / 1000, step = Math.min(elapsed, .1);
-      const orbital = hasOrbital(state.project);
+      const orbital = hasOrbital(state.project), clocked = needsClock(state.project);
+      orbitalClock.loop = duration;
       if (orbitalProject !== state.project.id || phase.current !== ownPhase) {
         orbitalClock.motion = orbitalClock.transition = phase.current / TAU * duration;
         if (orbital) engine.resetOrbitalPlayback();
@@ -76,7 +77,7 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
       orbitalProject = state.project.id;
       if (state.playing) {
         phase.current = playbackPhase(phase.current, step / duration * TAU, state.project);
-        if (orbital) advanceOrbitalClock(orbitalClock, elapsed, 1);
+        if (clocked) advanceOrbitalClock(orbitalClock, elapsed, 1);
         if (phase.current >= TAU) state.onEnded?.();
       }
       ownPhase = phase.current;
@@ -90,7 +91,7 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
         const meridian = state.project.layers.some(l => l.visible && l.kind === 'meridian');
         if (meridian && lastDrawn >= 0) engine.paceMeridian(now - lastDrawn);
         try { engine.render(state.project, phase.current, size.width, size.height,
-          state.smokeSound ? { signals: state.smokeSound.signals, now, externalTempo: state.smokeSound.prefs.tempo !== 'beat', tempoOnly: !state.playing } : undefined, state.playing, orbital ? orbitalClock : undefined);
+          state.smokeSound ? { signals: state.smokeSound.signals, now, externalTempo: state.smokeSound.prefs.tempo !== 'beat', tempoOnly: !state.playing } : undefined, state.playing, clocked ? orbitalClock : undefined);
           const overlay = tileCanvas.current;
           if (state.tiled && overlay) {
             // Drawn in the same frame as the render, while the WebGL buffer is still valid.

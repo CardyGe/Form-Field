@@ -5,6 +5,8 @@ export const ORBIT_CAPACITY = 160;
 export interface OrbitalClock {
   motion: number;
   transition: number;
+  /** Real seconds per loop, set by whoever advances the clock (Rings' Safety cap reads it; Orbital Chroma does not). */
+  loop?: number;
 }
 
 export function advanceOrbitalClock(clock: OrbitalClock, seconds: number, speed: number): void {
@@ -156,6 +158,9 @@ export const ORBIT_LOOKS: { id: string; name: string; description: string; palet
 ];
 
 export const hasOrbital = (project: Project) => project.layers.some(layer => layer.visible && layer.kind === 'orbital');
+export const hasRings = (project: Project) => project.layers.some(layer => layer.visible && layer.kind === 'rings');
+/** Orbital Chroma and Rings run on the non-looping clock; Orbital-only resets stay under hasOrbital. */
+export const needsClock = (project: Project) => hasOrbital(project) || hasRings(project);
 
 export function orbitFade(layer: Layer, phase: number, duration: number, liveSeconds?: number): number {
   const p = layer.params;

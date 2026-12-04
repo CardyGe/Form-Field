@@ -120,16 +120,25 @@ export function showGuardPolicy(show: ShowDocument): WallGuardPolicy {
  * The composition messages an output still needs, given the revisions it has already been sent.
  * Pure: returns the record to keep. A new output starts from an empty record, so it is sent everything.
  */
-export function sourcesToSend(show: ShowDocument, sent: ReadonlyMap<string, number>): { messages: MapMessage[]; sent: Map<string, number> } {
+export function sourcesToSend(show: ShowDocument, sent: ReadonlyMap<string, number>, holdPictures = false): { messages: MapMessage[]; sent: Map<string, number>; waiting: boolean } {
   const messages: MapMessage[] = [];
   const next = new Map<string, number>();
+  let waiting = false;
   for (const source of show.sources) {
     // Kept by the library but played by nothing: it stays off the wall until something plays it.
     if (!playedBy(show, source.id)) continue;
-    if (sent.get(source.id) !== source.revision) messages.push({ type: 'source', id: source.id, revision: source.revision, project: source.project });
+    const had = sent.get(source.id);
+    // holdPictures: a look with pictures the wall already has a revision of waits, still recorded at the one it has.
+    if (holdPictures && had !== undefined && had !== source.revision && holdsPictures(source.project)) { waiting = true; next.set(source.id, had); continue; }
+    if (had !== source.revision) messages.push({ type: 'source', id: source.id, revision: source.revision, project: source.project });
     next.set(source.id, source.revision);
   }
-  return { messages, sent: next };
+  return { messages, sent: next, waiting };
+}
+
+/** Whether a composition carries pictures (an image, an image mask, Meridian's mark): every message of it copies them all. */
+export function holdsPictures(project: Project): boolean {
+  return project.layers.some(l => !!l.image?.dataUrl || !!l.mask.dataUrl || !!l.meridian?.mark?.dataUrl);
 }
 
 // A copy of this check runs in the main process (electron/map.cjs); tests/map-messages.test.ts keeps the two in step.

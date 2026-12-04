@@ -20,7 +20,7 @@ globals.window = { studio: { onBeforeClose: () => () => {}, map: {
 } } };
 globals.requestAnimationFrame = () => 0;
 
-const { currentShow, editShow, mapSessionForTest, mapStatus, onShowChange, showLoaded, toggleMapBlackout } = await import('../src/ui/useMap');
+const { currentShow, editShow, mapSessionForTest, mapStatus, onShowChange, runningRefusal, showLoaded, toggleMapBlackout } = await import('../src/ui/useMap');
 const { performService } = await import('../src/perform/service');
 
 const look = () => presetComposition(PRESETS[0].id, 1)!;
@@ -88,6 +88,23 @@ test('during a Perform show only adding, keeping, renaming and copying looks, an
     assert.equal(editShow({ type: 'setContent', shapeId: 'a', content: { kind: 'colour' } }), 'show-running');
     assert.equal(currentShow(), before);
   } finally { service.isRunning = false; }
+});
+
+test('Map refuses deleting or splitting shapes during a Perform show, and deletes and undoes them as before outside one', () => {
+  fresh();
+  assert.equal(editShow({ type: 'addRectangle', id: 'a', a: { x: .1, y: .1 }, b: { x: .4, y: .4 }, colour: '#ffffff' }), null);
+  const service = performService() as unknown as { isRunning: boolean };
+  service.isRunning = true;
+  try {
+    for (const type of ['deleteShapes', 'delete', 'makeGrid'] as const) assert.equal(runningRefusal(type), 'End the Perform show before deleting or splitting shapes.', type);
+    assert.match(runningRefusal('switchScene') ?? '', /Map scenes are paused/);
+    assert.equal(runningRefusal('moveShapes'), null, 'other shape edits still pass');
+  } finally { service.isRunning = false; }
+  for (const type of ['delete', 'deleteShapes', 'makeGrid', 'switchScene'] as const) assert.equal(runningRefusal(type), null);
+  mapSessionForTest.step({ type: 'edit', action: { type: 'deleteShapes', shapeIds: ['a'] } });
+  assert.deepEqual(currentShow().shapes, []);
+  mapSessionForTest.step({ type: 'undo' });
+  assert.deepEqual(currentShow().shapes.map(s => s.id), ['a']);
 });
 
 test('Blackout with the wall closed is armed only when asked, and nothing is sent to a wall that is not there', () => {

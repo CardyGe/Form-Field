@@ -102,7 +102,7 @@ out    = mid + (colour − mid)·min(contrast, tierCap)
 
 - **Anti-aliasing.** Edge width from `fwidth(φ_c)`. When the local period drops below the tier's pixel floor, the channel fades to the light/dark balance (the mean), never to black.
 - **Precision.** All slow phases (breath, drift, flow, spin, noise loops) are computed on the CPU in doubles, reduced to one turn, and passed as uniforms. A show running for days never loses ring precision.
-- **Loop closure.** In Loop playback every time term is periodic over the loop: integer cycles and turns, noise travelling on a circle. In Endless playback the slow cycles run on unrelated periods (breath loop ÷ cycles; weight drift 1.618×; colour spin 1.414×; wobble noise 1.272× and 0.867×; hold drift 1.9×), so the whole never realigns.
+- **Loop closure.** In Loop playback every time term is periodic over the loop: integer cycles and turns, noise travelling on a circle. In Endless playback the slow cycles run on unrelated periods (the breath keeps its period, loop ÷ cycles; every other slow term is slowed by a factor of at least 1, so the cap holds: weight drift ×1.618, Prism spin ×1.732, wobble, Tear drift and the warp orbit ×1.272, centre wander ×1.414), so the whole never realigns. There is no hold drift in Endless. Endless runs on speed only and ignores tempo sync. Endless needs the live clock: exports, Feedback and Slit scan (turned up or routed, so a mere route on Feedback counts) play it as Loop, so an export closes.
 - **Tunnel.** `φ = a·ln r − flow·t` is self-similar: scaling by one ring and shifting one cycle gives the same picture, so integer Flow still closes exactly. The centre fades to the mean (a vanishing point).
 
 ### Breath (the shape the clip actually has)
@@ -111,9 +111,9 @@ The clip's count rises exponentially while sparse (about 0.55 ln/s), then eases:
 
 - exponential at 0.55 ln/s while `N < S/0.55`;
 - then linear, `N = N₁ + S·τ`, with slope `S` (rings per height per second);
-- a soft ceiling at `ringsHigh` (knee at 85%), and `hold` as the flat top.
+- a soft ceiling at `ringsHigh` (knee at 85%). Stage 2 has no flat top: Hold is "Breath reach", it scales the climb toward Dense (1–1.35). A real flat-top hold is stage 3.
 
-`S` is the governor's output: `S = (cap − |flow|/loop) / r_max` (Even; Tunnel 0.72×), so the cap is met by construction and no bisection is needed. Fit to the clip: rms 0.250 ln units at `S` ≈ 22, against 0.237 for the clipped triangle, so fidelity is the same and density under a cap is about twice as high **[M][P]**. Seeking, looping and export are untouched because it is a pure function of `x` and the parameters. In Endless, `hold` drifts ±25% on its own period, which is what the clip does.
+`S` is the governor's output: `S = (cap − |flow|/loop) / r_max` (Even; Tunnel 0.72×), so the cap is met by construction and no bisection is needed. Fit to the clip: rms 0.250 ln units at `S` ≈ 22, against 0.237 for the clipped triangle, so fidelity is the same and density under a cap is about twice as high **[M][P]**. Seeking, looping and export are untouched because it is a pure function of `x` and the parameters. The clip's drifting hold is not built; Endless has no hold drift.
 
 ### Safety tiers (the installation feature)
 
@@ -132,7 +132,7 @@ These numbers are **[I]**: the 3 Hz comes from the flash rule, the contrast and 
 How the cap is enforced, without putting state in the picture:
 
 1. **Edge cycling** = `r_max · |dN/dt|` (Even; 0.72 for Tunnel) plus `|flow| / loop`. `r_max` is the farthest screen distance from the centre in the instrument's own units, including Pattern scale and Field stretch; at 16:9 with Pattern scale 1 it is about 1.02 heights. The governor sets the breath's linear slope `S = (cap − |flow|/loop) / r_max` and limits Flow to 40% of the cap. If the breath is too short to reach `ringsHigh` at that slope, the peak is lowered, and the readout says so. The result is a pure function of the parameters, so exports and seeks are unchanged. **Every look sets Pattern scale to 1** (its default of 2.4 would make Sparse and Dense labels wrong by 2.4× and the governor cut 2.4× harder).
-2. **Live rate guard** (stage 2). Sound or MIDI links can push Dense, Sparse or Breath faster than the loop curve. In live playback only (Map, Perform, Preview), a one-number-per-layer slew limiter on the ring count holds the same cap. It is per-layer state held across frames, with the same owners as the Endless clock, and it is not used in export. Preview can therefore differ from export under links.
+2. **Live rate guard** (stage 2). Sound or MIDI links can push Dense, Sparse or Breath faster than the loop curve. In live playback only (Map, Perform, Preview), a per-layer slew limiter on the ring count holds the same cap. It acts on every change to Dense, Sparse or Breath, so hand moves and Perform macros also land at the breath's rate, not only links. While the shown count is above the target, the governor sizes the other motions (wobble, wander, patches, warp, Prism spin) for the shown count, so the whole edge rate stays under the cap during the fall. Live, flow and Prism spin are integrated from their rates in the same state, so a change in their whole number of turns (a new real loop, a link moving the reached count) changes the speed, not the position. The state is held across frames, with the same owners as the Endless clock; it resets on a jump in time, a broken value or a removed layer, is off while the Studio preview is paused and on a layer with Feedback or Slit scan turned up or routed, and is not used in export, which stays a pure function of phase. Preview can therefore differ from export under links.
    Also stage 2: the hook receives the project duration as the loop, so Map/Perform speed and tempo sync (a shorter real loop) bypass the cap; at 1-beat sync and 128 bpm the loop is .47 s and Show's 8 Hz becomes about 170 Hz. Stage 1 says so in the README: the cap covers the rings' own motion at normal playback speed; Map/Perform speed, tempo sync, Motion routes, sound/MIDI links and finishes such as Echo are not yet counted.
 3. **Density floor** from the real output size: ring period at least the tier's pixel floor, so a 4K wall and a 720p preview both stay clean.
 4. **Contrast cap** compresses ink toward the mid-level.
@@ -156,13 +156,13 @@ Keys are prefixed to avoid collisions. Shared instrument controls are reused as 
 | `ringWobble` | Wobble | 0–1 · 0.5 | Phase noise, up to about 0.75 ring |
 | `prismAmount` | Prism | 0–3 · 1 | Size of the channel offsets (colour amount) |
 | `ringColour` | Colour | Prism · Palette · Mono; Prism | Red/green/blue, three palette colours as primaries, or palette ink on paper |
-| `ringPlayback` | Playback | Loop · Endless; Loop | Loop closes exactly and exports; Endless never repeats |
+| `ringPlayback` | Playback | Loop · Endless; Loop | Loop closes exactly and exports; Endless never repeats while playing and exports as Loop |
 | `ringSpacing` | Spacing | Even · Tunnel; Even | Equal spacing, or log spacing streaming outward forever |
 | `ringContrast` | Contrast | 0.2–1 · 1 | Ink-to-paper step (the tier may cap it) |
 
 **Advanced (closed)**
 
-`prismAngle` · `prismSpin` (integer turns of the colour wedges per loop: the "colour changes" control) · `prismPatches` · `prismSpread` · `ringWobbleScale` · `ringWobbleSpeed` · `ringCentreX`, `ringCentreY` · `ringWander` (centre drift, default 0.4) · `ringHold` ("Breath reach": scales the whole climb toward Dense, 1–1.35, default 1.35; a real flat-top hold is stage 2) · `ringFacets` (0 round, 3–12 polygon) · `ringEdge` (soft edge) · `ringPaper` (default 0.733) · `ringTear` (the clip's streak glitch, default 0).
+`prismAngle` · `prismSpin` (integer turns of the colour wedges per loop: the "colour changes" control) · `prismPatches` · `prismSpread` · `ringWobbleScale` · `ringWobbleSpeed` · `ringCentreX`, `ringCentreY` · `ringWander` (centre drift, default 0.4) · `ringHold` ("Breath reach": scales the whole climb toward Dense, 1–1.35, default 1.35; a real flat-top hold is stage 3) · `ringFacets` (0 round, 3–12 polygon) · `ringEdge` (soft edge) · `ringPaper` (default 0.733) · `ringTear` (the clip's streak glitch, default 0).
 
 Shared advanced controls (Field stretch, Domain warp, Field twist, Motion phase, Organic motion) arrive with the kind and follow the full-advanced path in `project.ts`.
 
@@ -192,7 +192,8 @@ The checklist from the repo audit: `src/core/instruments.ts`, `src/rendering/ins
 ## Plan and gates
 
 1. **Look first.** Kind, parameters, shader, `InstrumentRenderer` CPU-uniform hook, rate-aware Breath, Safety governor (pure function), seven looks (Loop playback, Even and Tunnel). Stills of each look at four times in `work/prism-rings/`, shown at 16:9. **Gate: Greg looks at the stills and the app.**
-2. **Endless and the live guard.** Generalise the Orbital clock so a plain instrument can have a non-looping clock in Studio, Map and Perform, and add the live rate guard on the same plumbing. **Gate: Loop remains the default and every existing instrument check still passes.**
+2. **Endless and the live guard. Done (stage 2).** Generalise the Orbital clock so a plain instrument can have a non-looping clock in Studio, Map and Perform, and add the live rate guard on the same plumbing. **Gate: Loop remains the default and every existing instrument check still passes.** Built: the Safety cap uses the real loop (Map and Perform speed, tempo sync); Endless; a live count limiter on Dense, Sparse and Breath, in live playback only, per layer (not on a layer with Feedback or Slit scan turned up or routed, not while paused, none in export); live, the other motions are sized for the shown count during a fall and flow and Prism spin run on their rates; Endless exports as Loop. Still not counted: links on other motion controls (Wobble, Wander, Prism and so on), finishes such as Echo, the layer's own move and rotate, and the warp and wobble interaction (up to about 1–1.5 Hz over the cap in corner cases). A hidden Orbital Chroma layer sharing a project with a visible rings layer keeps the shared clock running.
+   **Stage 3 also gets:** a real flat-top breath hold (Hold is already "Breath reach", 1–1.35; stage 3 adds only the flat top), the live readout, Check Set awareness, a smooth twist bound, and Motion amount as a speed control.
 3. **Integration.** Library card and thumbnail, starting look, filter, export list, Map targets, MIDImix, canvas drag.
 4. **Proof.** Unit tests (parameter ranges, loop closure of every time term, governor bounds as pure functions); a parameter fuzz of 10,000 values (no NaN, blank, or edge cycling above the tier cap); the wall limiter replayed against recorded output at the Gentle and Show tiers; a 1080p and 4K frame-time bench (target: median under 8 ms at 1080p on the M5 Pro, as with Morphogen); a 72 h soak; and a **real-surface review** (projector, LED wall, and a phone filming it) before anything is called installation-ready.
 
@@ -200,7 +201,7 @@ Work happens on a new branch. Merging to main is asked for separately.
 
 ## Calls made in this design (not Greg's)
 
-The name; the rate-aware breath and its fit; tier names and numbers (Gentle / Show / Open: 3 Hz, 8 Hz, contrast 0.5, pixel floors 4/3/2 px); Show as the default tier; no compliance claim for any tier; the live rate guard; the key prefixes; the Endless periods; CPU-side phases; the seven looks; Flow as a non-linkable integer; Endless deferred to stage 2; tear off by default.
+The name; the rate-aware breath and its fit; tier names and numbers (Gentle / Show / Open: 3 Hz, 8 Hz, contrast 0.5, pixel floors 4/3/2 px); Show as the default tier; no compliance claim for any tier; the live rate guard; the key prefixes; the Endless periods; CPU-side phases; the seven looks; Flow as a non-linkable integer; Endless built in stage 2; tear off by default.
 
 ## Not verified
 

@@ -31,6 +31,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('prismAmount','Prism',0,3,.01,1,'Material','Size of the colour offsets between the three channels.'),
   q('ringColour','Colour',0,2,1,0,'Material','Prism splits red, green and blue; Palette uses three palette colours as the primaries; Mono sets palette ink on paper.'),
   q('ringSpacing','Spacing',0,1,1,0,'Shape','Even spaces rings equally; Tunnel spaces them on a log scale that streams outward forever.'),
+  q('ringPlayback','Playback',0,1,1,0,'Shape','Loop closes exactly and exports. Endless never repeats while playing; exports, Feedback and Slit scan play it as Loop.'),
   q('ringContrast','Contrast',.2,1,.01,1,'Material','Step from ink to paper; the Safety setting may cap it.')],
  fluted:[...common().map(d=>d.key==='scale'||d.key==='motion'?{...d,default:1}:d),
   q('glassSafety','Safety',0,2,1,1,'Shape','Caps rib contrast, flow, edge cycling, thin ribs, colour drift and breath swing: '+glassTiers+'. The caps cover the loop\'s own motion only; live links, MIDI and canvas drags on Flute width, Window, Breath and Pane split, and tempo-sync loops, can move ribs faster until the planned rate guard. No setting is a certified photosensitivity test.'),
@@ -91,7 +92,7 @@ const RING_LOOKS=[
  {id:'facet-halo',name:'Facet Halo',palette:['#ff3d7f','#ffd23d','#2ee6d6','#000000','#ffffff','#08080c'],params:{...RING,ringFacets:6,ringColour:1,prismSpin:1,ringsLow:6,ringsHigh:90,ringWobble:.15,prismAmount:1.6,ringWeight:.55,ringFlow:3,ringPaper:.9}},
  {id:'spiral-bloom',name:'Spiral Bloom',palette:['#7a2bff','#ff5e2b','#2bd9ff','#000000','#ffffff','#0a0614'],params:{...RING,ringColour:1,ringsLow:10,ringsHigh:120,ringWobble:.8,ringWobbleScale:1.2,prismAmount:.8,ringFlow:-3,ringWeight:.5,ringPaper:.9,prismSpin:-1,ringFacets:5,twist:1.6,warp:.4}},
  {id:'oil-ripple',name:'Oil Ripple',palette:['#ff8a1f','#c4143c','#ffe08a','#000000','#ffffff','#140305'],params:{...RING,ringWobble:1,ringWobbleScale:1,prismPatches:3,ringColour:1,ringEdge:.5,ringsLow:4,ringsHigh:20,prismAmount:1.2,ringFlow:1,ringWeight:.6,ringWeightDrift:.3,ringPaper:.85,warp:.6,warpScale:4}},
- {id:'infinite-tunnel',name:'Infinite Tunnel',palette:['#00e5ff','#ff2d9a','#ffe600','#000000','#ffffff','#04030f'],params:{...RING,ringSpacing:1,ringsLow:14,ringsHigh:70,ringBreath:.35,ringFlow:3,ringWobble:.25,prismAmount:1.4,ringWeight:.5,ringWeightDrift:.5,ringColour:1,ringPaper:.9,prismSpin:1}},
+ {id:'infinite-tunnel',name:'Infinite Tunnel',palette:['#00e5ff','#ff2d9a','#ffe600','#000000','#ffffff','#04030f'],params:{...RING,ringSpacing:1,ringPlayback:1,ringsLow:14,ringsHigh:70,ringBreath:.35,ringFlow:3,ringWobble:.25,prismAmount:1.4,ringWeight:.5,ringWeightDrift:.5,ringColour:1,ringPaper:.9,prismSpin:1}},
  {id:'static-fan',name:'Static Fan',palette:['#ff0000','#00ff00','#0000ff','#000000','#ffffff','#000000'],params:{...RING,prismAmount:2.4,ringsLow:30,ringsHigh:200,ringWobble:.25,ringFlow:4,prismSpin:2,ringWeight:.4,ringWeightDrift:.8,prismPatches:2,ringTear:.6}},
 ];
 export interface InstrumentInfo {kind:InstrumentKind;name:string;description:string;palette:string[];looks:{id:string;name:string;params:Record<string,number>;palette?:string[]}[]}
