@@ -27,6 +27,22 @@ try{
  const runtime=await app.evaluate(({app})=>({packaged:app.isPackaged,resources:process.resourcesPath}));
  const media=bundle?path.join(runtime.resources,'media'):path.join(root,'build/media'),ffmpeg=path.join(media,'ffmpeg'),ffprobe=path.join(media,'ffprobe');
  await page.getByRole('button',{name:'Pause',exact:true}).click();
+ { // Fluted Glass Safety is a three-way choice with a one-line note of what it limits. Uses the layer's own defaults at the default 10 s project (the loop below is 0.2 s)
+  const base={...m.createProject(),name:'Fluted safety',width:960,height:540,transparent:true};base.layers=[m.createLayer('fluted')];assert.equal(base.duration,10);
+  await fs.writeFile(fixture,JSON.stringify(base));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===base.id);
+  await page.getByRole('button',{name:'Shape',exact:true}).click();
+  const safety=page.getByLabel('Safety',{exact:true}),note=page.locator('p.muted-text',{hasText:/^Limited here:/});
+  await safety.waitFor();assert.deepEqual(await safety.locator('option').allTextContents(),['Gentle','Show','Open']);
+  await note.waitFor();assert.equal(await note.textContent(),'Limited here: breath, drift');
+  await safety.selectOption('0');await saved(p=>p.layers[0].params.glassSafety===0);assert.match(await note.textContent(),/^Limited here: /);
+  await safety.selectOption('2');await saved(p=>p.layers[0].params.glassSafety===2);await note.waitFor({state:'detached'}); // Open limits nothing
+  await safety.selectOption('1');await saved(p=>p.layers[0].params.glassSafety===1);await note.waitFor();
+  await page.locator('summary',{hasText:/^Motion/}).first().click();
+  const motion=page.getByLabel('Motion amount value',{exact:true});
+  await motion.fill('0');await motion.press('Tab');await saved(p=>p.layers[0].params.motion===0);await note.waitFor({state:'detached'}); // Motion 0 alone hides it at Show
+  await motion.fill('1');await motion.press('Tab');await saved(p=>p.layers[0].params.motion===1);await note.waitFor();
+  console.log('PASS fluted safety choice and limit note');
+ }
  for(const info of m.INSTRUMENTS){
   const base={...m.createProject(),name:'Instrument '+info.kind,duration:.2,width:960,height:540,transparent:true};base.layers[0].visible=false;
   await fs.writeFile(fixture,JSON.stringify(base));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===base.id);

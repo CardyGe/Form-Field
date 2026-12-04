@@ -21,6 +21,7 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   texturecuts: ['scale', 'cuts'],
   glitchtunnel: ['tunnelZoom', 'glitch'],
   rings: ['ringsHigh', 'prismAmount'],
+  fluted: ['fluteWidth', 'paneOpen'],
   kaleidoscope: ['twist', 'lens'],
 };
 

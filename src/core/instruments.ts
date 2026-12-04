@@ -1,9 +1,10 @@
 import { ELECTRIC, HOT_SIGNAL, LIME_VIOLET, SOLAR, CANDY, CYAN_YELLOW, FLAT_FINISH } from './palettes';
 import { TIMING_PARAMETERS } from './timing';
 import { RING_TIERS } from './rings';
+import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -11,6 +12,7 @@ const common=()=>[p('scale','Pattern scale',.3,8,.01,2.4),p('rotation','Directio
 // Prism Rings: Pattern scale and Motion amount default to 1 here (the clip's own size and full motion).
 const q=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section'],description:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),description});
 const ringTiers=RING_TIERS.map(t=>`${t.name} ${Number.isFinite(t.edgeHz)?t.edgeHz+' Hz':'no limit'}${Number.isFinite(t.edgeHz)?`, contrast ${t.contrast.toFixed(1)}`:''}, ${t.pixelFloor} px`).join('; ');
+const glassTiers=FLUTE_TIERS.map(t=>`${t.name} ${t.contrast<1?'contrast '+t.contrast.toFixed(2):'no contrast cap'}, ${Number.isFinite(t.flowHz)?'flow '+t.flowHz+' cycles per second':'no flow cap'}, ${Number.isFinite(t.edgeHz)?'rib edges '+t.edgeHz+' Hz':'rib edges uncapped'}, ribs under ${t.pixelFloor} px fade into the average tint, ${Number.isFinite(t.driftRate)?'drift '+t.driftRate+' turns/s':'no drift cap'}, ${t.breathFloor>0?'breath swing shrinks so no edge moves faster than this allows':'full breath swing'}`).join('; ');
 export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>={
  livingink:[...common(),p('pattern','Growth family',0,3,1,0),{...p('branching','Branching',0,1,.01,.5),preparation:true},p('relief','Pigment relief',0,1,.01,.7,'Material'),p('pigment','Pigment amount',.15,.85,.01,.48,'Material'),p('flow','Flow distortion',0,1,.01,.25),...lighting()],
  relief:[...common(),p('columns','Piece density',3,20,1,8),p('opening','Hinge opening',0,1,.01,.65),p('depth','Relief depth',.05,1,.01,.5),p('bevel','Piece bevel',.02,.35,.01,.12),p('waveCount','Travelling bands',1,6,1,2,'Motion'),p('axis','Hinge axis',0,2,1,0),p('shadow','Shadow strength',0,1,.01,.6,'Material'),...lighting()],
@@ -31,6 +33,23 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('ringSpacing','Spacing',0,1,1,0,'Shape','Even spaces rings equally; Tunnel spaces them on a log scale that streams outward forever.'),
   q('ringPlayback','Playback',0,1,1,0,'Shape','Loop closes exactly and exports. Endless never repeats while playing; exports, Feedback and Slit scan play it as Loop.'),
   q('ringContrast','Contrast',.2,1,.01,1,'Material','Step from ink to paper; the Safety setting may cap it.')],
+ fluted:[...common().map(d=>d.key==='scale'||d.key==='motion'?{...d,default:1}:d),
+  q('glassSafety','Safety',0,2,1,1,'Shape','Caps rib contrast, flow, edge cycling, thin ribs, colour drift and breath swing: '+glassTiers+'. The caps cover the loop\'s own motion only; live links, MIDI and canvas drags on Flute width, Window, Breath and Pane split, and tempo-sync loops, can move ribs faster until the planned rate guard. No setting is a certified photosensitivity test.'),
+  q('marbleSwirl','Swirl',0,1,.01,.6,'Shape','How hard the marble folds over itself.'),
+  q('marbleDetail','Detail',0,1,.01,.35,'Shape','Fine veining on top of the broad lobes.'),
+  q('marbleSpread','Spread',.4,3,.01,1.4,'Material','How far the field is pushed across the colour ramp; low is calm, high shows every colour.'),
+  q('marbleShadow','Shadow',0,1,.01,.35,'Material','How much of the ground colour pools in the dark blobs.'),
+  q('marbleDrift','Colour drift',0,1,.01,.5,'Motion','How far the colours slide round the ramp and back each cycle.'),
+  q('marbleFlow','Flow',0,1,.01,.5,'Motion','How far the marble travels along Flow direction each cycle, and how much it evolves.'),
+  q('fluteWidth','Flute width',0,1,.005,.285,'Shape','From the finest ribs, 60 across the window at its narrowest, to the widest, 12 across the window at its widest.'),
+  q('fluteLens','Lens',0,1,.01,.55,'Shape','How much of the field each flute magnifies.'),
+  q('fluteRib','Rib',.1,.6,.01,.3,'Shape','Share of each flute taken by its bright rib.'),
+  q('fluteTint','Rib tint',0,1,.01,.65,'Material','0 makes clear glass ribs that carry the field\'s colour; 1 makes ribs of the first palette colour.'),
+  q('fluteSoft','Softness',0,1,.01,.2,'Material','Softens rib edges; helps on LED walls and cameras.'),
+  q('paneOpen','Window',.35,1,.01,.7,'Shape','Width of the glass window at the narrow end of the breath. It also sets the rib size.'),
+  q('paneBreath','Breath',0,1,.01,.8,'Motion','How far the window and flutes widen and narrow each cycle.'),
+  q('paneSplit','Pane split',0,1,.01,.6,'Shape','How different the three panes are in rib position and colour.'),
+  q('paneJag','Seam jag',0,1,.01,.5,'Shape','How ragged the seams between panes are.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -48,6 +67,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  texturecuts:[],
  glitchtunnel:[],
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
+ fluted:[a('paneSeamA','Seam A',.2,.7,.005,.5,'Shape','Where the first seam sits, measured from the top of the frame.'),a('paneSeamB','Seam B',.6,.95,.005,.86,'Shape','Where the second seam sits, measured from the top of the frame; held at least 0.1 below seam A.'),a('fluteSway','Sway',0,1,.01,.3,'Motion','Slides the glimpse of field inside each flute; rib edges stay still.'),a('fluteStagger','Stagger',0,1,.01,.4,'Shape','A fixed random offset of each flute\'s glimpse.'),a('fluteHighlight','Highlight',0,1,.01,.3,'Material','Brightness of the pale edge on each rib.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -83,6 +103,12 @@ export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'texturecuts',name:'Texture Cuts',description:'Hard cuts between stone, gravel and pixel textures',palette:ELECTRIC,looks:[{id:'rapid-cuts',name:'Rapid Cuts',params:{cuts:40,motion:.35}},{id:'stone-cuts',name:'Stone Cuts',palette:SOLAR,params:{cuts:24,textureSet:1,motion:.5,scale:1.6}},{id:'pixel-cuts',name:'Pixel Cuts',palette:HOT_SIGNAL,params:{cuts:48,textureSet:2,motion:.25,scale:2}},...GLITCH_TUNNELS]},
  {kind:'glitchtunnel',name:'Feedback Glitch',description:'A box of fresh pictures streams outward through corrupting echoes',palette:ELECTRIC,looks:[{id:'feedback-glitch',name:'Feedback Glitch',params:{}},{id:'neon-collapse',name:'Neon Collapse',palette:CANDY,params:{glitch:1.3,colourDrift:.02,crush:.3,hueShift:4,switches:20,pixelSize:6}},{id:'glitch-staircase',name:'Glitch Staircase',palette:HOT_SIGNAL,params:{tiltX:.1,tiltY:.03,vanishX:-.22,streaks:.4,lens:.08,glitch:1.4,boxSize:.32}},{id:'static-bloom',name:'Static Bloom',palette:CYAN_YELLOW,params:{lens:.2,punch:.06,pixelSize:4,edge:.6,tunnelZoom:1.05,boxRound:.5,glitch:.7}},{id:'melted-signal',name:'Melted Signal',palette:LIME_VIOLET,params:{melt:.6,streaks:.3,streakAxis:1,colourDrift:.02,glitch:.6,tunnelZoom:1.025}}]},
  {kind:'rings',name:'Prism Rings',description:'Breathing rings that split into colour',palette:RING_LOOKS[0].palette!,looks:RING_LOOKS},
+ {kind:'fluted',name:'Fluted Glass',description:'Marbled colour seen through ribbed glass',palette:['#f2661a','#e0607f','#8d8aa6','#98a02c','#d4470f','#0a0c05'],looks:[{id:'marble-glass',name:'Marble Glass',params:{fluteWidth:.285,fluteRib:.42,fluteTint:1,fluteHighlight:.5,marbleSpread:1.8}},
+  {id:'glacier',name:'Glacier',palette:['#1f6fd1','#38b6e8','#8fe3ee','#5a5fd8','#d8f1f7','#06101c'],params:{fluteWidth:.2,marbleSwirl:.8,paneSplit:1,paneOpen:.6,marbleFlow:.35}},
+  {id:'indigo-ink',name:'Indigo Ink',palette:['#2a2f8f','#5b61c8','#1b1d5a','#8c90e0','#0d0f33','#05060f'],params:{fluteWidth:.108,fluteRib:.22,fluteHighlight:.5,marbleSpread:2.2,marbleShadow:.7,paneBreath:.5}},
+  {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ffe600','#00e5ff','#7a2cff','#39ff14','#050008'],params:{fluteWidth:.2,fluteRib:.4,fluteTint:1,fluteHighlight:.6,marbleDetail:.6,marbleDrift:.9,marbleFlow:.8}},
+  {id:'moss-gold',name:'Moss and Gold',palette:['#c9a227','#7a8f2a','#3f6b2a','#e0b84a','#a8541e','#0b0d04'],params:{fluteWidth:.302,fluteRib:.4,fluteHighlight:.4,fluteLens:.8,marbleSwirl:.4,paneJag:.9,paneOpen:.5}},
+  {id:'pastel-calm',name:'Pastel Calm',palette:['#f4b6a3','#e8a7c3','#b9a6e0','#a6c3e8','#c5e0b0','#1a1620'],params:{fluteWidth:.066,fluteRib:.35,fluteTint:.5,fluteHighlight:.1,marbleSpread:.8,marbleShadow:.12,marbleFlow:.25,marbleDrift:.3,fluteSoft:.4,paneBreath:.5}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 
