@@ -1,10 +1,9 @@
-import { KALEIDOSCOPE_INPUT, visibleParameterDefinitions } from '../core/project';
+import { visibleParameterDefinitions } from '../core/project';
 import { MIDIMIX_STRIP_CCS } from '../react/midimix';
 import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
-import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
-import type { Layer, LayerKind } from '../shared/types';
+import type { Layer } from '../shared/types';
 import { BRIGHTNESS_MAX, SOFT_EDGE_MAX, type ShowDocument } from './show';
-import { activeParameterLink, reactable } from './targets';
+import { knobLayout } from './knob-layout';
 
 interface Binding {
   cc: number;
@@ -16,30 +15,6 @@ interface Binding {
 }
 export type MapMidiBinding = Binding & ({ kind: 'shape'; key: 'brightness' | 'softEdge' } | { kind: 'param'; key: string });
 
-/** Each pair starts with the instrument's most visible shape and movement controls. */
-const CHARACTER: Record<LayerKind, readonly [string, string]> = {
-  surface: ['scale', 'warp'],
-  sculpture: ['opening', 'twist'],
-  fractal: ['scale', 'twist'],
-  oil: ['cellSize', 'iridescence'],
-  liquid: ['scale', 'warp'],
-  scope: ['radius', 'sway'],
-  super8: ['erosion', 'travel'],
-  graphic: ['size', 'amplitude'],
-  orbital: ['orbitTwist', 'orbitRate'],
-  image: ['saturation', 'exposure'],
-  smokecloud: ['cloudCore', 'cloudTurbulence'],
-  meridian: ['macroDensity', 'macroSpeed'],
-  morphogen: ['growth', 'chaos'],
-  kaleidoscope: ['cell', 'twist'],
-  livingink: ['relief', 'flow'],
-  relief: ['opening', 'motion'],
-  resonance: ['bandWidth', 'modalBlend'],
-  texturecuts: ['scale', 'motion'],
-  glitchtunnel: ['boxSize', 'tunnelZoom'],
-  rings: ['ringsHigh', 'ringBreath'],
-  fluted: ['fluteWidth', 'paneBreath'],
-};
 const FINISH_AMOUNTS = ['printMix', 'tileAmount', 'charAmount', 'ledAmount', 'toonMix', 'crtAmount', 'vhsAmount', 'echo'];
 
 export function activeMapMidiFinish(layer: Layer | undefined): string | undefined {
@@ -63,28 +38,10 @@ export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers'>, 
   ];
   if (controlled.has(`shape.${shapeId}.brightness`)) bindings.shift();
   if (!layer?.visible || (layer.opacity === 0 && !layer.modulations.opacity)) return bindings.filter(binding => available(binding.cc));
-  const definitions = visibleParameterDefinitions(layer).filter(d => d.max > d.min && reactable(d).ok &&
-    !d.structural && !d.momentary && !layer.modulations[d.key] && activeParameterLink(layer, d.key) &&
-    !controlled.has(`source.${sourceId}.param.${index}.${d.key}`));
-  const defs = new Map(definitions.map(d => [d.key, d]));
-  if (!supportsFeedback(layer) || (layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) >= KALEIDOSCOPE_INPUT.below)) defs.delete('echo');
-  const assigned = new Set<string>();
-  const [character, motion] = CHARACTER[layer.kind];
-  const knobs: [number, string, string[]][] = [
-    [first, 'Strip 1 · top', [character, 'emberOpening', 'opening', 'scale', 'saturation']],
-    [first + 1, 'Strip 1 · middle', [motion, 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure']],
-    [first + 2, 'Strip 1 · bottom', ['hue', 'colourHueDrift', 'saturation']],
-    [second, 'Strip 2 · top', ['lightBloomAmount', 'glowMix', 'bloom', 'exposure']],
-    [second + 1, 'Strip 2 · middle', ['bendAmount', 'warpIn', 'toneContrast']],
-    [second + 2, 'Strip 2 · bottom', [...(finish ? [finish] : []), 'lightAfterglow', 'afterglow', 'echo', 'printMix', 'toneContrast']],
-  ];
-  for (const [cc, control, candidates] of knobs) {
-    if (!available(cc)) continue;
-    const key = candidates.find(candidate => defs.has(candidate) && !assigned.has(candidate));
-    if (!key) continue;
-    assigned.add(key);
-    const { min, max, step, label } = defs.get(key)!;
-    bindings.push({ cc, control, kind: 'param', key, min, max, step, label });
+  // A setting a link or animation drives leaves its knob empty where it is; nothing slides.
+  const unavailable = new Set(visibleParameterDefinitions(layer).map(d => d.key).filter(key => layer.modulations[key] || controlled.has(`source.${sourceId}.param.${index}.${key}`)));
+  for (const slot of knobLayout(layer, { layerIndex: index, finish, unavailable })) {
+    if (slot) bindings.push({ cc: slot.cc, control: slot.control, kind: 'param', key: slot.key, min: slot.min, max: slot.max, step: slot.step, label: slot.label });
   }
   return bindings.filter(binding => available(binding.cc));
 }

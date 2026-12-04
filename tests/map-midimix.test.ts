@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLayer } from '../src/core/project';
+import { MIDIMIX_MAP, midimixInputs } from '../src/morphogen/midimix-map';
+import { knobCc, knobLayout } from '../src/map/knob-layout';
 import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup, withoutMorphogen } from '../src/map/midimix';
 import { createShow } from '../src/map/show';
 import { linkFor } from '../src/ui/ReactControls';
@@ -11,13 +13,15 @@ test('Map chooses a few high-impact controls for the focused look and its existi
   const keys = (layer: typeof fractal, finish?: string) => Object.fromEntries(
     mapMidiBindings(show, 'shape', 'source', 0, layer, finish).map(binding => [binding.cc, binding.key]),
   );
-  assert.deepEqual(keys(fractal), { 16: 'scale', 17: 'twist', 18: 'hue', 19: 'brightness', 20: 'glowMix', 21: 'bendAmount', 22: 'echo', 23: 'softEdge' });
-  assert.equal(keys(sculpture)[16], 'opening');
+  const expected = Object.fromEntries(knobLayout(fractal, { layerIndex: 0 }).filter(slot => slot).map(slot => [slot!.cc, slot!.key]));
+  assert.deepEqual(keys(fractal), { ...expected, 19: 'brightness', 23: 'softEdge' });
+  assert.ok(Object.keys(expected).length > 8, 'all the knobs are in use, not just two strips');
+  assert.equal(keys(sculpture)[knobCc(0)], 'zoom', 'row 1 starts with the first pin');
   fractal.params.printMix = 1;
   const finish = activeMapMidiFinish(fractal);
-  assert.equal(keys(fractal, finish)[22], 'printMix');
+  assert.equal(keys(fractal, finish)[knobCc(16)], 'printMix');
   fractal.params.printMix = 0;
-  assert.equal(keys(fractal, finish)[22], 'printMix', 'the selected finish remains playable after turning it all the way down');
+  assert.equal(keys(fractal, finish)[knobCc(16)], 'printMix', 'the selected finish remains playable after turning it all the way down');
   assert.equal(mapMidiLayer([fractal, sculpture], undefined), 1);
   assert.equal(mapMidiLayer([fractal, sculpture], fractal.id), 0);
   sculpture.visible = false;
@@ -33,6 +37,10 @@ test('Map preserves explicit MIDI assignments and parameters controlled by a lin
   const bindings = mapMidiBindings(show, 'shape', 'source', 0, layer);
   assert.ok(!bindings.some(binding => binding.cc === 18 || binding.key === 'warp' || binding.key === 'scale'));
   assert.ok(bindings.some(binding => binding.key === 'glowMix'));
+  const plain = mapMidiBindings(createShow(), 'shape', 'source', 0, createLayer('surface'));
+  const scale = plain.find(binding => binding.key === 'scale')!;
+  assert.ok(scale, 'scale has a knob without the animation');
+  for (const binding of bindings) if (binding.cc !== 18) assert.equal(plain.find(other => other.key === binding.key)?.cc, binding.cc, `${binding.key} did not move`);
 });
 
 test('Map waits for pickup after selection, reconnect, or an on-screen edit', () => {
@@ -52,5 +60,9 @@ test('Map waits for pickup after selection, reconnect, or an on-screen edit', ()
 test('while Morphogen mode plays, Map gives up only the knobs Morphogen uses and keeps its faders', () => {
   const bindings = mapMidiBindings(createShow(), 'shape', 'source', 0, createLayer('fractal'));
   assert.deepEqual(withoutMorphogen(bindings, false), bindings);
-  assert.deepEqual(withoutMorphogen(bindings, true).map(binding => binding.cc), [19, 23, 18, 21, 22]);
+  const taken = new Set(midimixInputs(MIDIMIX_MAP).filter(name => name.startsWith('midi.cc.1.')).map(name => Number(name.slice(10))));
+  const kept = withoutMorphogen(bindings, true).map(binding => binding.cc);
+  assert.deepEqual(kept, bindings.map(binding => binding.cc).filter(cc => !taken.has(cc)));
+  assert.ok(kept.includes(19) && kept.includes(23), 'both faders stay');
+  assert.ok(kept.length > 2, 'the other knobs stay');
 });
