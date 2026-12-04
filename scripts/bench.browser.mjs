@@ -21,6 +21,16 @@ function buildCases({ createProject, createLayer, applyPreset, PRESETS }) {
       return project;
     } });
   }
+  for (const preset of PRESETS.filter(item => item.kind === 'fluted')) {
+    cases.push({ id: `fluted-${preset.id}`, title: `Fluted Glass: ${preset.name}`, project() {
+      const project = createProject();
+      Object.assign(project, { id: 'bench-project', name: preset.id, seed: 1729, transparent: false, background: '#070912', duration: 10 });
+      const layer = applyPreset(createLayer('fluted'), preset.id);
+      layer.id = 'bench-layer'; layer.params.seed = 1729;
+      project.layers = [layer];
+      return project;
+    } });
+  }
   cases.push({ id: 'kaleidoscope-parity', title: 'Kaleidoscope: GPU fold parity', check: kaleidoscopeParity });
   cases.push({ id: 'kaleidoscope-inputs', title: 'Kaleidoscope: image, layer below and feedback', check: kaleidoscopeInputs });
   return cases;

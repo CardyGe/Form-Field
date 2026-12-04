@@ -1,5 +1,5 @@
 // Real Electron check: does the wall get darker per shape as more shapes play the same bright look?
-// Run: npm run test:wall   (builds first). Looks to play: node scripts/verify-wall-brightness.mjs [look...] (default oil and meridian).
+// Run: npm run test:wall   (builds first). Looks to play: node scripts/verify-wall-brightness.mjs [look...] (default oil and meridian; fluted:<look-id>:<tier> plays a Fluted Glass look at that Safety tier).
 // Uses a throwaway user-data folder under work/wall-brightness/; never the real app data.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -59,7 +59,7 @@ try {
   await output.waitForFunction(() => !!window.__mapWallLimiter, null, { timeout: 10000 });
 
   const open = async (kind, n) => {
-    await app.evaluate((_e, f) => { globalThis.__nextPick = f; }, path.join(out, `wall-${kind}-${n}.formshow`));
+    await app.evaluate((_e, f) => { globalThis.__nextPick = f; }, path.join(out, `wall-${kind.replaceAll(':', '-')}-${n}.formshow`));
     await studio.getByTitle('Open a show file; it replaces the shapes here').click();
     await studio.waitForFunction(n => document.querySelectorAll('.map-shape-list li:not(.map-group-row)').length === n, n, { timeout: 8000 });
   };
@@ -71,7 +71,7 @@ try {
     await sleep(2500);
     const r = await film(output, 4000);
     const row = { kind, limiter, shapes: n, ...r };
-    if (process.env.SHOTS) await output.screenshot({ path: path.join(out, `wall-${kind}-${n}-${limiter ? 'limited' : 'free'}.png`) });
+    if (process.env.SHOTS) await output.screenshot({ path: path.join(out, `wall-${kind.replaceAll(':', '-')}-${n}-${limiter ? 'limited' : 'free'}.png`) });
     results.push(row);
     console.log(JSON.stringify(row));
   }

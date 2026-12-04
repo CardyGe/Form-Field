@@ -88,7 +88,7 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       <button key={t} aria-pressed={part === t} className={part === t ? 'active' : ''} onClick={() => setPart(t)}>{t === 'settings' ? 'Settings' : 'Finish'}</button>)}</div>
     {part === 'settings'
       ? <LayerShapeControls locked={locked} layer={layer} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
-          seed={source.project.seed} duration={source.project.duration} notify={text => setNote(text)}
+          seed={source.project.seed} duration={source.project.duration} width={source.project.width} height={source.project.height} notify={text => setNote(text)}
           oilFine={oilFine} setOilFine={change => setOilFine(change)} paramExtra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />
       : <FinishSections hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={visibleParameterDefinitions(layer)} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           extra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />}

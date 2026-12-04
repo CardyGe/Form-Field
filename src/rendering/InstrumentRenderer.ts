@@ -9,6 +9,7 @@ import { InkSimulation } from './InkSimulation';
 import { ReliefRenderer } from './ReliefRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
 import { ringFrame, ringSlew } from '../core/rings';
+import { fluteFrame } from '../core/flutes';
 import type { OrbitalClock } from '../core/orbital';
 
 type Draw=(material:THREE.ShaderMaterial,target:THREE.WebGLRenderTarget)=>void;
@@ -37,6 +38,12 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
   return {uRingCount:count,uRingFlowPhase:flowPhase,uRingDrift:f.drift,uRingSpin:spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,uRingFloor:f.floor,uRingTearSteps:f.tearSteps,
    // domain()'s warp orbit is the only other uPhase/uMotion reader: give it the governed phase and amount, and no Organic or Phrase (hidden here, but a saved file can carry them).
    uPhase:f.drift,uMotion:f.motion,uOrganic:0};
+ },
+ fluted:(layer,phase,width,height,clip)=>{
+  const f=fluteFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
+  return {uGlassWindow:f.window,uGlassPitch:f.pitch,uGlassSeam:[f.seamA,f.seamB],uGlassFlowA:f.flowA,uGlassFlowB:f.flowB,uGlassFlowMix:f.flowMix,uGlassFlowDist:f.flowDist,uGlassOrbit:f.orbit,uGlassSwayAmp:f.swayAmp,uGlassAngle:f.angle,uGlassDrift:f.drift,uGlassContrast:f.contrast,uGlassSoft:f.soft,uGlassFloor:f.floorPx,
+   // Overrides the parameter uniforms: the governed warp, and no Organic (hidden here; the kind's own flow replaces it).
+   uWarp:f.warp,uOrganic:0};
  },
 };
 const rdCommon=/* glsl */`

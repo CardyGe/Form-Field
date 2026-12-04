@@ -3,6 +3,7 @@ import { projectionOpticsGLSL } from './projection-optics';
 import { INSTRUMENT_PARAMETERS, type InstrumentKind } from '../core/instruments';
 import { surfaceFieldGLSL } from './surface-fields';
 import { timingGLSL } from '../core/timing';
+import { LOBE } from '../core/flutes';
 
 const common=/* glsl */`
 precision highp float;
@@ -27,8 +28,8 @@ vec2 orbit(){
  vec2 layered=vec2(.62*sin(uPhase+.4)+.23*sin(2.*uPhase-1.2)+.15*sin(3.*uPhase),.6*cos(uPhase-.7)+.28*cos(2.*uPhase+.8)+.12*sin(3.*uPhase+.2));
  return mix(original,layered,uOrganic)*uMotion;
 }
-vec2 domain(){
- vec2 p=spin(uRotation)*((sourceUV(vUv)-.5)*vec2(uAspect,1.))*uScale;
+vec2 domainAt(vec2 uv){
+ vec2 p=spin(uRotation)*((uv-.5)*vec2(uAspect,1.))*uScale;
  p.x/=uStretch;
  if(uTwist!=0.)p=spin(uTwist*length(p)*.5)*p;
  if(uWarp>0.){vec2 q=p*uWarpScale+orbit()*.3;
@@ -43,6 +44,7 @@ vec2 domain(){
   p+=d*sin(dot(p,crossD)*uEddyScale*.7-uPhase*2.+.7)*uOrganic*uMotion*.16;
  }return p;
 }
+vec2 domain(){return domainAt(sourceUV(vUv));}
 vec3 fieldNormal(vec2 p,float h){
   vec2 a=dFdx(p),b=dFdy(p);float det=a.x*b.y-a.y*b.x;
   if(abs(det)<1e-12)return vec3(0,0,1);
@@ -136,6 +138,68 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+fluted:/* glsl */`
+// Slow phases come from the CPU (src/core/flutes.ts), frozen at Motion 0, so this body never reads uPhase; uGlassAngle is used only through sin and cos.
+uniform float uGlassWindow,uGlassPitch,uGlassFlowA,uGlassFlowB,uGlassFlowMix,uGlassFlowDist,uGlassOrbit,uGlassSwayAmp,uGlassAngle,uGlassDrift,uGlassContrast,uGlassSoft,uGlassFloor;
+uniform vec2 uGlassSeam;
+const float GLASS_MEAN=.4,GLASS_RAMP=.15,GLASS_LOBE=${LOBE.toFixed(4)}; // LOBE in src/core/flutes.ts
+float glassFbm(vec2 p){float a=.5,s=0.,k=.2+.6*uMarbleDetail;for(int i=0;i<3;i++){s+=a*smoothNoise(p);p=p*2.+vec2(17.1,9.7);a*=k;}return s*1.596/(1.+k+k*k);}
+// The prototype's iterated domain warp; the orbit o stands in for its time terms.
+float glassField(vec2 p,vec2 o){
+ float w=2.2*uMarbleSwirl/.6;
+ vec2 q=vec2(glassFbm(p+o),glassFbm(p+vec2(5.2,1.3)-o.yx));
+ vec2 r=vec2(glassFbm(p+w*q+vec2(1.7,9.2)+o*1.1),glassFbm(p+w*q+vec2(8.3,2.8)-o*.8));
+ return glassFbm(p+w*r);
+}
+// Two copies, each travelling one breath, cross-faded where the other jumps back. Mixed before the ramp with the variance kept, so the marble neither ghosts nor softens.
+float glassMarble(vec2 p){
+ vec2 d=vec2(cos(uFlowDirection),sin(uFlowDirection)),o=uGlassOrbit*vec2(cos(uGlassAngle),sin(uGlassAngle));
+ float a=glassField(p-d*uGlassFlowDist*uGlassFlowA,o)-GLASS_MEAN,b=glassField(p-d*uGlassFlowDist*uGlassFlowB,o)-GLASS_MEAN;
+ float wa=uGlassFlowMix,wb=1.-wa,x=.5*uGlassFlowDist/GLASS_LOBE,rho=exp(-x*x);
+ return GLASS_MEAN+(a*wa+b*wb)/sqrt(max(wa*wa+wb*wb+2.*wa*wb*rho,1e-4));
+}
+vec3 glassRamp(float x){float q=fract(x)*5.,i=min(floor(q),4.);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(0.,1.,q-i));}
+vec3 glassShade(vec2 uv,float ramp,vec2 sway){
+ float s=glassMarble(domainAt(uv)*1.9+sway);
+ vec3 c=glassRamp((s-.5)*2.2*uMarbleSpread*.62+GLASS_RAMP+uGlassDrift+ramp);
+ // The ground pools below a level that Shadow raises: about the darkest eighth of the field at .35, almost none at 0, over half at 1.
+ float t=mix(.15,.5,uMarbleShadow);return mix(c,uPalette[5],1.-smoothstep(t,t+.1,s));
+}
+float glassLum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+// capContrast from src/core/flutes.ts.
+float glassCap(float r,float b,float c){if(c>=1.||!(r+b>0.)||abs(r-b)/(r+b)<=c)return r;return r>b?b*(1.+c)/(1.-c):b*(1.-c)/(1.+c);}
+void main(){
+ vec2 uv=sourceUV(vUv);float y=1.-uv.y,xc=uv.x-.5;
+ float aa=max(fwidth(xc),1e-6),coverage=1.-smoothstep(-aa,aa,abs(xc)-uGlassWindow*.5);
+ float u0=xc*uAspect/uGlassPitch,gi=floor(u0),jag=.04*uPaneJag;
+ float pane=step(uGlassSeam.x+(hash21(vec2(gi,3.7))-.5)*jag,y)+step(uGlassSeam.y+(hash21(vec2(gi,9.1))-.5)*jag,y);
+ float ph=pane*.37*uPaneSplit,ramp=pane*.11*uPaneSplit,yOff=pane*.31*uPaneSplit;
+ // Below the pixel floor the per-flute terms fade out (see the rib band below), stagger and sway included, so thin ribs melt into an even tint.
+ float rib=uFluteRib,seen=smoothstep(.5*uGlassFloor,uGlassFloor,rib/max(length(vec2(dFdx(u0),dFdy(u0))),1e-6));
+ float u=u0+ph,i=floor(u),f=fract(u),hj=hash21(vec2(i,pane+1.3));
+ float pitchX=uGlassPitch/uAspect,mag=.764*uFluteLens;
+ vec2 d=vec2(cos(uFlowDirection),sin(uFlowDirection));
+ // Sway slides the glimpse inside each flute along the flow (field units); the rib edges stay put.
+ vec2 sway=d*uGlassSwayAmp*sin(uGlassAngle+hj*TAU)*seen;
+ float xs=(i+.5-ph)*pitchX+(f-.5)*pitchX*mag+(hj-.5)*.03*uFluteStagger*seen;
+ float ys=y+(hash21(vec2(i,pane+5.))-.5)*.0375*uFluteStagger*seen+yOff;
+ vec3 body=glassShade(vec2(xs+.5,1.-ys),ramp,sway);
+ // The rib catches the field a third of a frame away (the prototype's offset), so ribs carry colour of their own.
+ vec3 far=glassShade(vec2(xs+.5+.35,1.-ys),ramp+.18,sway);
+ // Rib band with soft and analytic edges. Below the tier's pixel floor every per-flute term fades to its mean over a flute (the box-filtered value, as Rings does), so the ribs melt into an even tint, never shimmer and never go black.
+ float soft=min(.04*(.5+2.5*uGlassSoft),.5*rib),e=max(soft,fwidth(u0)); // soft stays under half a rib, or a fat Softness on a thin Rib would leave no band
+ body*=mix(.98,.92+.08*smoothstep(0.,.5,f),seen);
+ // The band is a rib of width rib-soft box-filtered over the pixel (e flutes): its mean is rib-soft at every size, so a small or shrinking window never shifts the tint.
+ float w=max(rib-soft,0.);vec2 ue=u+vec2(-.5,.5)*e,fe=floor(ue)*w+clamp(fract(ue)-.5*soft,0.,w);
+ float band=mix(w,(fe.y-fe.x)/e,seen);
+ // shortcut: .07/rib is the highlight ramp's mean for rib >= .12, approximate below; exact only matters if thin ribs show a tint step.
+ float edge=mix(min(.07/rib,1.),smoothstep(rib-.12,rib-.5*soft,f),seen);
+ vec3 ribc=mix(far*1.25,uPalette[0],uFluteTint);
+ ribc=mix(ribc,vec3(1.),uFluteHighlight*.6*edge);
+ float L=glassLum(ribc),bodyL=glassLum(body),capped=glassCap(L,bodyL,uGlassContrast);
+ ribc=L>1e-5?ribc*(capped/L):vec3(capped);
+ outputField(mix(body,ribc,band),coverage);
+}`,
 rings:/* glsl */`
 // Slow phases come from the CPU (src/core/rings.ts), reduced to one turn and frozen at Motion 0, so this body never reads uPhase.
 // uRingWeight and uRingContrast are parameter uniforms that the CPU hook overwrites with the drifting weight and the tier-capped contrast.
