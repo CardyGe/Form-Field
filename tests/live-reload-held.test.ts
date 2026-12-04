@@ -12,10 +12,10 @@ globals.window = { studio: { live: {
   send: (m: Sent) => { sent.push(m); },
   onOutputChanged: (fn: typeof outputChanged) => { outputChanged = fn; return () => {}; },
   // As the app does: an open output is told before the settings come back.
-  loadSettings: async () => { asked++; outputChanged(true, { blackout: true, flashGuard: true }); return null; },
+  loadSettings: async () => { asked++; if (asked === 1) outputChanged(true, { blackout: true, flashGuard: true }); return asked === 1 ? null : { look: 'signal' }; },
 } } };
 
-const { followLiveOutput, liveKept, liveOutputControl, liveOutputStatus } = await import('../src/ui/live-output');
+const { followLiveOutput, keptToggle: keptToggleRef, liveKept, liveOutputControl, liveOutputStatus } = await import('../src/ui/live-output');
 
 test('a reloaded page on Create follows the open Camera output, takes its Blackout and guard, and B toggles it', async () => {
   assert.equal(liveOutputControl.toggleBlackout?.(), false, 'no output known: B changes nothing');
@@ -37,4 +37,30 @@ test('a reloaded page on Create follows the open Camera output, takes its Blacko
   sent.length = 0;
   assert.equal(liveOutputControl.toggleBlackout?.(true), false, 'Create has no Camera output to arm');
   assert.deepEqual(sent, []);
+});
+
+test('the Camera output reloading itself with no Live screen gets back its Blackout, guard and settings', async () => {
+  outputChanged(true, { blackout: true, flashGuard: true });
+  sent.length = 0;
+  outputChanged(true); // the output page crashed and reloaded: it starts unguarded on default settings
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(sent.slice(0, 2), [{ type: 'blackout', on: true }, { type: 'flashGuard', on: true }], 'guard and Blackout at once');
+  const settings = sent.find(m => m.type === 'settings') as { settings?: { look?: string } } | undefined;
+  assert.equal(settings?.settings?.look, 'signal', 'its saved settings follow');
+  assert.deepEqual(liveKept, { open: true, blackout: true, flashGuard: true });
+});
+
+test('with the Live screen mounted, the output reloading itself leaves the top bar to the Live screen', async () => {
+  const { setLiveOutput } = await import('../src/ui/live-output');
+  const own = () => true;
+  liveOutputControl.toggleBlackout = own; // the Live screen lends its switch while mounted
+  try {
+    setLiveOutput({ open: true, fps: 30, blackout: true }); // as useLive writes it: the room is dark
+    sent.length = 0;
+    outputChanged(true); // the output page reloaded: useLive resends Blackout itself
+    assert.deepEqual(liveOutputStatus(), { open: true, fps: 30, blackout: true }, 'still shown dark');
+    assert.deepEqual(sent, [], 'nothing sent from here: the Live screen resends');
+    outputChanged(false);
+    assert.equal(liveKept.open, false, 'open is still followed');
+  } finally { liveOutputControl.toggleBlackout = keptToggleRef; }
 });

@@ -641,8 +641,12 @@ test('an autosave that cannot be read for now (a permission error) is not damage
       fs[step] = async (name, ...rest) => { if (String(name) === file) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }); return real(name, ...rest); };
       let h;
       try {
-        h = harness({ autosavePath: file });
+        const rescue = path.join(dir, 'rescue.formshow');
+        h = harness({ autosavePath: file, dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showSaveDialog: async () => ({ canceled: false, filePath: rescue }) } });
         assert.deepEqual(await h.handlers.get('studio:map:loadAutosave')(h.fromStudio), { readError: true }, step);
+        // The notice's way out: Save as still writes the show to a file of its own.
+        assert.equal(await h.handlers.get('studio:map:saveShow')(h.fromStudio, '{"rescued":1}', true), rescue, step);
+        assert.equal(await fs.readFile(rescue, 'utf8'), '{"rescued":1}', step);
       } finally { fs[step] = real; }
       await assert.rejects(async () => h.handlers.get('studio:map:saveAutosave')(h.fromStudio, '{"empty":true}'), /could not be read/, step);
       await assert.rejects(async () => h.handlers.get('studio:map:keepDamaged')(h.fromStudio), /could not be read/, step);
@@ -683,4 +687,14 @@ test('asking to open the wall on the display it is already open on opens no seco
   await h.handlers.get('studio:map:openOutput')(h.fromStudio, 1);
   assert.equal(h.windows.length, 2, 'another display still moves it');
   assert.equal(h.windows[0].destroyed, true);
+});
+
+test('map: an output that reloaded itself starts with neither Blackout nor guard, so a later studio reload is not told it has them', async () => {
+  const h = harness({ autosavePath: '/nonexistent/auto.formshow' });
+  await h.handlers.get('studio:map:openOutput')(h.fromStudio, 7);
+  h.listeners.get('studio:map:send')(h.fromStudio, { type: 'blackout', on: true });
+  h.listeners.get('studio:map:send')(h.fromStudio, { type: 'flashGuard', on: true });
+  h.listeners.get('studio:map:ready')(h.fromOutput()); // the output crashed and reloaded in place
+  await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
+  assert.deepEqual(h.sent.filter(([channel, open]) => channel === 'studio:map:output' && open === true).at(-1)[2], { blackout: false, flashGuard: false });
 });

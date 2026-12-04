@@ -163,7 +163,8 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
   handle('closeOutput', () => closeOutput());
 
   // The artwork page says when it is ready; only then is the studio told the output is open.
-  ipcMain.on('studio:live:ready', event => { if (fromOutput(event)) tellStudio('studio:live:output', true); });
+  // A page that says ready is new or reloaded itself: it has neither until the studio sends them.
+  ipcMain.on('studio:live:ready', event => { if (fromOutput(event)) { held = { blackout: false, flashGuard: false }; tellStudio('studio:live:output', true); } });
   // B pressed on the artwork window: the studio runs Blackout. Escape no longer closes the window.
   ipcMain.on('studio:live:to-studio', (event, message) => { if (fromOutput(event) && message?.type === 'blackout-toggle') tellStudio('studio:live:from-output', { type: 'blackout-toggle' }); });
   ipcMain.on('studio:live:send', (event, message) => {

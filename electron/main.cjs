@@ -69,7 +69,8 @@ async function preserveExistingAutosave() {
 }
 
 function flushRenderer(target) {
-  if (!target || target.isDestroyed()) return Promise.resolve();
+  // A crashed page (given up on after its reloads) has nothing left to save: quitting does not wait 8 s for it.
+  if (!target || target.isDestroyed() || target.webContents.isCrashed()) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const token = crypto.randomUUID();
     const finish = (error) => {
@@ -287,7 +288,8 @@ function createWindow() {
     // The reloaded page shows no file: ⌘S asks where until a file is opened or saved again.
     beforeReload: () => projectFile.forget(),
     reloaded: () => liveControl?.studioReloaded(),
-    giveUp: () => dialog.showErrorBox('Form & Field must be restarted', 'The editor window stopped working three times in a minute and is not reloaded again. Quit Form & Field and open it again. The projector windows stay open until then.') });
+    // Not a blocking box: the main process keeps the projector windows and quitting working behind it.
+    giveUp: () => void dialog.showMessageBox({ type: 'error', title: 'Form & Field must be restarted', message: 'Form & Field must be restarted', detail: 'The editor window stopped working three times in a minute and is not reloaded again. Quit Form & Field and open it again. The projector windows stay open until then.' }).catch(error => console.error(error)) });
   window.webContents.on('did-fail-load', (_event, code, description) => { if (code !== -3) console.error(`Studio could not load: ${description}`); });
   window.once('ready-to-show', () => window?.show());
   window.on('close', event => { if (!quitting && !approvedClosures.has(window)) { event.preventDefault(); void requestClose(); } });

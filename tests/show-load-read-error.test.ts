@@ -20,5 +20,5 @@ test('an autosave that could not be read just now starts Map empty, says so, and
   assert.equal(showLoaded(), true);
   assert.equal(currentShow().shapes.length, 0);
   assert.deepEqual(asked, []);
-  assert.equal(mapSessionForTest.loadNotice(), 'The saved show could not be read just now, so Map starts with an empty show and does not save over it. Quit and open the app again.');
+  assert.equal(mapSessionForTest.loadNotice(), 'The saved show could not be read just now, so Map starts with an empty show and does not save over it. Use Save as to keep what you make, or quit and open the app again.');
 });

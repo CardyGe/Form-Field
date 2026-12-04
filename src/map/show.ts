@@ -376,13 +376,15 @@ function readShapes(value: unknown): { shapes: Shape[]; groups: Group[]; repaire
   return { shapes: normal.shapes, groups: normal.groups, repaired, ok: true };
 }
 
-export function validateShow(value: unknown): { show: ShowDocument; repaired: boolean } {
+/** lost: looks that could not be read, and Perform clips left out (most with them), so the load can say so. */
+export function validateShow(value: unknown): { show: ShowDocument; repaired: boolean; lost: { looks: number; clips: number } } {
   const read = readShapes(value);
   const show = createShow();
   show.shapes = read.shapes;
   show.groups = read.groups;
   let repaired = read.repaired;
-  if (!isRecord(value) || !read.ok) return { show, repaired };
+  const lost = { looks: 0, clips: 0 };
+  if (!isRecord(value) || !read.ok) return { show, repaired, lost };
   const photo = readPhoto(value.photo);
   show.photo = photo.photo;
   if (photo.repaired) repaired = true;
@@ -397,6 +399,7 @@ export function validateShow(value: unknown): { show: ShowDocument; repaired: bo
     for (const raw of value.sources) {
       if (sources.size >= MAX_SOURCES) { repaired = true; break; }
       const checked = validateSource(raw);
+      if (!checked) lost.looks++;
       if (!checked || sources.has(checked.source.id)) { repaired = true; continue; }
       if (checked.repaired) repaired = true;
       sources.set(checked.source.id, checked.source);
@@ -418,6 +421,8 @@ export function validateShow(value: unknown): { show: ShowDocument; repaired: bo
   if (value.version === 9) {
     const perf = validatePerformanceSet(value.performance, new Set(known.keys()));
     show.performance = perf.set;
+    const rawClips = isRecord(value.performance) && Array.isArray(value.performance.clips) ? value.performance.clips.length : 0;
+    lost.clips = Math.max(0, rawClips - perf.set.clips.length);
     if (perf.repaired) repaired = true;
     // A zone whose group or shape has gone is left unassigned.
     for (const zone of show.performance.zones) {
@@ -441,7 +446,7 @@ export function validateShow(value: unknown): { show: ShowDocument; repaired: bo
   const links = readLinks(value.links, show), triggers = readTriggers(value.triggers, show);
   show.links = links.links; show.triggers = triggers.triggers;
   if (links.repaired || triggers.repaired) repaired = true;
-  return { show, repaired };
+  return { show, repaired, lost };
 }
 
 /**
