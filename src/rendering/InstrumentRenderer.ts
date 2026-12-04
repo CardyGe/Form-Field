@@ -15,7 +15,7 @@ type Draw=(material:THREE.ShaderMaterial,target:THREE.WebGLRenderTarget)=>void;
 const SIZE=384,ITERATIONS=1100,TAU=Math.PI*2,fract=(v:number)=>v-Math.floor(v);
 /** Per-kind values computed on the CPU each frame (in doubles), set after the parameter uniforms. A 2-number array becomes a vec2. */
 /** clock: the live non-looping clock (none in export); live: the picture is playing; plain: drawn at many phases a frame (feedback, slit) with the clock's real loop; state: the live limiter's last count, flow phase and spin per layer. */
-export type CpuContext={clock?:OrbitalClock;live?:boolean;plain?:{loop?:number};state:Map<string,{n:number;t:number;flow?:number;spin?:number}>};
+export type CpuContext={clock?:OrbitalClock;live?:boolean;plain?:{loop?:number};state:Map<string,{n:number;t:number;m?:number;flow?:number;spin?:number}>};
 export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width:number,height:number,clip:number,ctx:CpuContext)=>Record<string,number|number[]>>>={
  rings:(layer,phase,width,height,clip,{clock,live,plain,state})=>{
   // The clock's real loop feeds the cap; Endless runs unwrapped on the clock's motion. Export (no clock), feedback and slit (plain)
@@ -23,16 +23,16 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
   const endless=layer.params.ringPlayback===1&&!plain&&!!clock;
   // Live only: a link cannot move the count faster than the frame's slope. The same instant drawn again holds; anything broken resets.
   const prev=state.get(layer.id),t=clock?.transition??NaN,dt=prev?t-prev.t:NaN,keep=!!clock&&!!live&&Number.isFinite(t);
-  // While the count comes down, the other motions are sized for the count still on screen, so the fall stays under the cap.
-  const held=keep&&!!prev&&Number.isFinite(prev.n)&&dt>=0&&dt<=.25;
-  const f=ringFrame(layer.params,endless?TAU*clock!.motion/clip:phase,clock?.loop??plain?.loop??clip,width/height,height,1/layer.transform.scale,endless,held?prev!.n:undefined);
+  // The other motions are sized for a count that slews at the same slope as the shown count, never below it, so a fall stays under the cap and a jump in Dense does not step them.
+  const held=keep&&!!prev&&Number.isFinite(prev.n)&&Number.isFinite(prev.m)&&dt>=0&&dt<=.25;
+  const f=ringFrame(layer.params,endless?TAU*clock!.motion/clip:phase,clock?.loop??plain?.loop??clip,width/height,height,1/layer.transform.scale,endless,held?prev!.m:undefined);
   let {count,flowPhase,spin}=f;
   if(!keep||!Number.isFinite(f.count))state.delete(layer.id);
   else{
    count=dt===0?prev!.n:ringSlew(prev?.n,f.count,dt,f);
    // Flow and spin run on their rates, so a new whole number of turns (a new loop length, a link) changes the speed, never the position. Motion 0 holds the export picture.
    if(held&&f.motion>0&&Number.isFinite(prev!.flow)&&Number.isFinite(prev!.spin)){flowPhase=fract(prev!.flow!+f.flowRate*dt);spin=TAU*fract((prev!.spin!+f.spinRate*dt)/TAU);}
-   state.set(layer.id,{n:count,t,flow:flowPhase,spin});
+   state.set(layer.id,{n:count,t,m:held?(dt===0?prev!.m!:Math.max(count,ringSlew(prev!.m,f.size,dt,f))):f.size,flow:flowPhase,spin});
   }
   return {uRingCount:count,uRingFlowPhase:flowPhase,uRingDrift:f.drift,uRingSpin:spin,uRingLo:f.lo,uRingCentre:f.centre,uRingWeight:f.weight,uRingContrast:f.contrast,uRingTunnel:f.tunnel,uRingFloor:f.floor,uRingTearSteps:f.tearSteps,
    // domain()'s warp orbit is the only other uPhase/uMotion reader: give it the governed phase and amount, and no Organic or Phrase (hidden here, but a saved file can carry them).

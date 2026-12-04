@@ -45,7 +45,7 @@ const warpScaleOf = (p: Params) => Math.max(num(p, 'warpScale', 1.2), 1e-3);
 const tunnelExtent = (p: Params, aspect: number, viewScale: number) => .18 * Math.max(4, Math.abs(Math.log(ringExtent(p, aspect, viewScale))));
 
 /** extraScale shrinks the wobble, patch and wander travel; spinTurns is the Prism spin after its share of the cap; extraHz is what those add. */
-export interface RingGovernor { slope: number; high: number; low: number; flow: number; edgeHz: number; limited: boolean; extraScale: number; extraHz: number; spinTurns: number }
+export interface RingGovernor { slope: number; high: number; low: number; flow: number; edgeHz: number; limited: boolean; extraScale: number; extraHz: number; spinTurns: number; size: number }
 
 // Count at time tau from the sparse end of a half-breath: exponential, then linear at `slope`, then a soft ceiling at `high`.
 function ramp(tau: number, low: number, high: number, slope: number): number {
@@ -65,7 +65,7 @@ export function ringCount(x: number, g: RingGovernor, p: Params, loopSeconds: nu
   return Math.exp(Math.log(g.low) + (Math.log(Math.max(n, g.low)) - Math.log(g.low)) * blend);
 }
 
-/** `shown`: live only, the count on screen while the limiter brings it down; the extras are sized for it so the fall stays under the cap. */
+/** `shown`: live only, the count the extras are sized for while the limiter moves the count (at least the count on screen); `size` is the count they settle at. */
 export function ringGovernor(p: Params, loopSeconds: number, aspect: number, height: number, viewScale = 1, shown?: number): RingGovernor {
   const tier = tierOf(p), loop = loopOf(loopSeconds), open = !Number.isFinite(tier.edgeHz);
   const want = Math.round(num(p, 'ringFlow', 2));
@@ -98,8 +98,8 @@ export function ringGovernor(p: Params, loopSeconds: number, aspect: number, hei
   const top = Math.max(high, low), tb = loop / cyclesOf(p), reach = (n: number) => ramp(tb / 2, low, top, budget(n).slope);
   let lo = low, hi = top;
   if (reach(top) < top) for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (reach(mid) > mid) lo = mid; else hi = mid; }
-  const { extraScale, spinTurns, extraHz, slope } = budget(shown !== undefined && shown > hi ? shown : hi);
-  const g: RingGovernor = { slope, high: Math.max(high, low), low, flow, edgeHz: 0, limited: false, extraScale, extraHz, spinTurns };
+  const { extraScale, spinTurns, extraHz, slope } = budget(shown ?? hi);
+  const g: RingGovernor = { slope, high: Math.max(high, low), low, flow, edgeHz: 0, limited: false, extraScale, extraHz, spinTurns, size: hi };
   const steps = 192;
   let fastest = 0, last = ringCount(0, g, p, loop);
   for (let i = 1; i <= steps; i++) { const n = ringCount(i / steps, g, p, loop); fastest = Math.max(fastest, Math.abs(n - last) / (tb / steps)); last = n; }
@@ -111,7 +111,7 @@ export function ringGovernor(p: Params, loopSeconds: number, aspect: number, hei
 
 /** lo, the wander, the weight drift and motion (the warp orbit's uMotion) are already shrunk by extraScale; tearSteps re-deals the tear at most at the tier cap; floor is the tier's pixel floor; slope is the live limiter's rate (Infinity at Open).
  * flowRate (rings per second) and spinRate (radians per second) are how fast flowPhase and spin move, for the live hook to integrate. */
-export interface RingFrame { count: number; motion: number; flowPhase: number; flowRate: number; drift: number; spin: number; spinRate: number; lo: [number, number]; centre: [number, number]; weight: number; contrast: number; tunnel: 0 | 1; extraScale: number; tearSteps: number; floor: number; slope: number }
+export interface RingFrame { count: number; motion: number; flowPhase: number; flowRate: number; drift: number; spin: number; spinRate: number; lo: [number, number]; centre: [number, number]; weight: number; contrast: number; tunnel: 0 | 1; extraScale: number; tearSteps: number; floor: number; slope: number; size: number }
 
 /** Everything the shader needs for one instant. `phase` is the loop phase in radians; slow phases stay periodic over it.
  * Endless: `phase` is unwrapped; the breath keeps its period and every other slow term runs on a longer, unrelated one, so nothing gets faster and the whole never realigns. */
@@ -141,6 +141,7 @@ export function ringFrame(p: Params, phase: number, loopSeconds: number, aspect:
     tearSteps: Number.isFinite(tier.edgeHz) ? Math.max(0, Math.min(24, Math.floor(Math.min(2, tier.edgeHz) * loopOf(loopSeconds) / cyclesOf(p)))) : 24,
     floor: tier.pixelFloor,
     slope: Number.isFinite(tier.edgeHz) ? g.slope : Infinity,
+    size: g.size,
   };
 }
 

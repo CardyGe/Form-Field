@@ -62,7 +62,8 @@ test('live, a link jump in ring count moves at the frame\'s slope; Open, export,
   const state: State = new Map();
   const first = hook(low, phase, W, H, loop, { clock: at(5), live: true, state }).uRingCount as number;
   assert.equal(first, frame(low, phase, loop).count);
-  const target = frame(high, phase, loop), step = target.slope * (5.016 - 5); // the clock's own dt, not the rounded .016
+  // The extras (and so the slope) stay sized for the count the limiter is leaving, here Dense 40's, not the new target's.
+  const target = frame(high, phase, loop), step = frame(low, phase, loop).slope * (5.016 - 5); // the clock's own dt, not the rounded .016
   assert.ok(Number.isFinite(step) && target.count - first > 2 * step);
   const second = hook(high, phase, W, H, loop, { clock: at(5.016), live: true, state }).uRingCount as number;
   assert.ok(Math.abs(second - (first + step)) < 1e-9);

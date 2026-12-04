@@ -502,19 +502,20 @@ const LIVE = (layer: (i: number) => Layer, loopAt: (i: number) => number, frames
 };
 const lookLayer = (id: string, params: Record<string, number>): Layer => { const l = applyPreset(createLayer('rings'), id); return { ...l, id: 'fall', params: { ...l.params, ...params } }; };
 
-test('live, a Dense and Sparse fall at the breath peak keeps the whole edge rate under the cap', () => {
-  for (const [id, loop] of [['spiral-bloom', 10], ['static-fan', 2.5], ['infinite-tunnel', 10]] as const) for (const ringSafety of [0, 1]) {
+test('live, a Dense and Sparse fall or rise at the breath peak keeps the whole edge rate under the cap, the jump frame included', () => {
+  for (const [id, loop] of [['spiral-bloom', 10], ['static-fan', 2.5], ['infinite-tunnel', 10]] as const) for (const ringSafety of [0, 1]) for (const rise of [false, true]) {
     const cap = RING_TIERS[ringSafety].edgeHz, high = lookLayer(id, { ringSafety, ringsHigh: 260, ringsLow: 40 }), low = lookLayer(id, { ringSafety, ringsHigh: 20, ringsLow: 2 });
     const p = low.params, tunnel = p.ringSpacing > .5, rmax = sampledExtent(p, loop, ASPECT, 1);
     // Even: a ring crosses r_max at N' * r_max; Tunnel: .18 * N' * |ln r| at its worst radius in [.02, r_max].
     const reach = tunnel ? .18 * Math.max(Math.abs(Math.log(.02)), Math.abs(Math.log(rmax))) : rmax;
     // Start at the peak of the Dense 260 breath (x = .5 at phase pi / cycles), held there for a second, then drop.
     const start = Math.PI / p.cycles / TAU * loop + 50 * loop, peakAt = 60, frames = 60 * (ringSafety ? 60 : 200);
-    const shot = LIVE(i => i < peakAt ? high : low, () => loop, frames, start - peakAt / 60);
-    assert.ok((shot[peakAt - 1].uRingCount as number) > 40, `${id}: no peak to fall from`);
+    const [before, after] = rise ? [low, high] : [high, low];
+    const shot = LIVE(i => i < peakAt ? before : after, () => loop, frames, start - peakAt / 60);
+    assert.ok(rise || (shot[peakAt - 1].uRingCount as number) > 40, `${id}: no peak to fall from`);
     const dt = 1 / 60, num = (u: Record<string, number | number[]>, k: string) => u[k] as number, vec = (u: Record<string, number | number[]>, k: string) => u[k] as number[];
-    // From the frame after the drop: the drop itself re-sizes the other motions once, like any jump in a control.
-    for (let i = peakAt + 1; i < frames; i++) {
+    // From the jump frame itself: the other motions are sized from a count that slews with the shown one, so nothing steps.
+    for (let i = peakAt; i < frames; i++) {
       const a = shot[i - 1], b = shot[i], n = Math.max(num(a, 'uRingCount'), num(b, 'uRingCount')), gain = n * (tunnel ? .18 / .02 : 1), slope = 2.74;
       const lo = Math.hypot(vec(b, 'uRingLo')[0] - vec(a, 'uRingLo')[0], vec(b, 'uRingLo')[1] - vec(a, 'uRingLo')[1]) / dt;
       const centre = Math.hypot(vec(b, 'uRingCentre')[0] - vec(a, 'uRingCentre')[0], vec(b, 'uRingCentre')[1] - vec(a, 'uRingCentre')[1]) / dt;
@@ -529,7 +530,8 @@ test('live, a Dense and Sparse fall at the breath peak keeps the whole edge rate
         + 1.6 * p.ringWobble * slope * .7 * p.ringWobbleSpeed * lo + gain * centre + gain * .0042 * p.prismAmount * spin + gain * .0056 * p.prismPatches * slope * .5 * Math.SQRT2 * lo + gain * warp + weight;
       assert.ok(total <= cap * 1.02, `${id} tier ${ringSafety}: ${total.toFixed(2)} Hz > ${cap} at ${((i - peakAt) / 60).toFixed(2)} s, shown ${num(b, 'uRingCount').toFixed(1)}`);
     }
-    assert.ok((shot[frames - 1].uRingCount as number) <= 20 + 1e-9, `${id} tier ${ringSafety}: the count never landed`);
+    if (rise) assert.ok(Math.max(...shot.map(u => u.uRingCount as number)) > 40, `${id} tier ${ringSafety}: the count never rose`);
+    else assert.ok((shot[frames - 1].uRingCount as number) <= 20 + 1e-9, `${id} tier ${ringSafety}: the count never landed`);
   }
 });
 
