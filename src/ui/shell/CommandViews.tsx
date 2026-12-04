@@ -6,6 +6,7 @@ import { viewCommands, type ViewApi } from '../../commands/view-commands';
 import { menuModel } from '../../commands/menu';
 import { handContext } from '../../commands/search';
 import { CommandSearch } from './CommandSearch';
+import MidiOverlay from '../MidiOverlay';
 import { ShortcutSheet } from './ShortcutSheet';
 
 /** A command run by hand (search or the menu): pressed, and a held one let go at once. */
@@ -80,10 +81,9 @@ export function CommandViews({ menuContext = '' }: { menuContext?: string }) {
     if (command) runOnce(command, c);
   }), [registry]);
 
-  if (open === 'sheet') return <ShortcutSheet commands={registry.all()} onClose={() => setOpen(null)} />;
-  if (open === 'search') {
-    const c = context(opener.current);
-    return <CommandSearch commands={registry.all().filter(command => !command.hidden && command.id !== 'view.search' && isEnabled(command, c))} onRun={runFromSearch} onClose={() => setOpen(null)} />;
-  }
-  return null;
+  const c = open === 'search' ? context(opener.current) : null;
+  const dialog = open === 'sheet' ? <ShortcutSheet commands={registry.all()} onClose={() => setOpen(null)} />
+    : c ? <CommandSearch commands={registry.all().filter(command => !command.hidden && command.id !== 'view.search' && isEnabled(command, c))} onRun={runFromSearch} onClose={() => setOpen(null)} />
+    : null;
+  return <>{dialog}<MidiOverlay /></>;
 }

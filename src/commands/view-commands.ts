@@ -1,3 +1,4 @@
+import { toggleOverlay } from '../ui/midi-follow-store';
 import type { Command, Context, Workspace } from './registry';
 
 /** What the view keys ask the command views (search and the shortcut sheet) to do. */
@@ -22,6 +23,7 @@ export function viewCommands(api: ViewApi): Command[] {
   return [
     // inText: ⌘K opens the search from a text field too, and closes it from its own field.
     { id: 'view.search', title: 'Search', group: 'View', keys: ['Mod+K'], when: notExporting, inText: true, aliases: ['Commands'], run: () => api.search() },
+    { id: 'view.midimap', title: 'MIDI map', group: 'View', keys: ['Shift+Mod+M'], when: notExporting, aliases: ['MIDI', 'Controller', 'Knobs'], run: () => toggleOverlay() },
     { id: 'view.shortcuts', title: 'Shortcuts', group: 'View', keys: ['?'], when: notExporting, aliases: ['Keys', 'Help'], run: () => api.shortcuts() },
   ];
 }
