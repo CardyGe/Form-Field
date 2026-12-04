@@ -9,9 +9,10 @@ import { MERIDIAN_SAFETY } from '../meridian/parameters';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import { MIDIMIX_STRIP_CCS } from '../react/midimix';
 import type { Layer, LayerKind, ParameterDefinition } from '../shared/types';
+import { KNOB_COUNT } from './knob-pins';
 import { activeParameterLink, reactable } from './targets';
 
-export const KNOB_COUNT = 24;
+export { KNOB_COUNT };
 const STRIPS = MIDIMIX_STRIP_CCS.length, PIN_ROW = STRIPS, FINISH_KNOB = STRIPS * 2;
 const ROWS = ['top', 'middle', 'bottom'];
 

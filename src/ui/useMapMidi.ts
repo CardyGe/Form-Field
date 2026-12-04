@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { knobOfCc } from '../map/knob-layout';
+import { knobPinsFor } from '../map/knob-pins';
 import { publishFollow } from './midi-follow-store';
 import { activeMapMidiFinish, mapMidiBindings, mapMidiLayer, MapMidiPickup, withoutMorphogen, type MapMidiBinding } from '../map/midimix';
 import { morphogenModeOn } from './useMorphogenMidimix';
@@ -58,7 +59,7 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
     publishFollow({
       surface: 'map', title: f?.shape.name ?? '', note: f ? null : 'Select a shape', slots,
       values: slots.map(slot => slot && f?.layer ? f.layer.params[slot.key] ?? null : null),
-      waiting: slots.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: slots.map(() => false),
+      waiting: slots.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: slots.map(slot => !!slot && !!f?.layer && knobPinsFor(latest.current.map.currentShow(), f.layer.kind)[slot.knob] === slot.key),
       faders: bindings.filter(item => item.kind === 'shape').map(item => ({ label: `${item.control} · ${item.label}` })),
     });
   };

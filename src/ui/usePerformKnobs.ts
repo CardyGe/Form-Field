@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { MapMidiPickup } from '../map/midimix';
+import { knobPinsFor } from '../map/knob-pins';
 import { publishFollow } from './midi-follow-store';
 import { performKnobSlots, routeKnob } from '../perform/knobs';
 import type { liveTarget } from '../perform/live-dials';
@@ -16,7 +17,7 @@ import type { useMap } from './useMap';
  */
 export function usePerformKnobs(map: ReturnType<typeof useMap>, target: ReturnType<typeof liveTarget>): void {
   const learning = useLearning() !== null;
-  const slots = performKnobSlots(target);
+  const slots = performKnobSlots(target, map.show);
   const key = JSON.stringify([target?.sourceId, target?.zone, slots.map(slot => slot && [slot.cc, slot.key, slot.layer])]);
   const latest = useRef({ map, target, slots, key, learning });
   latest.current = { map, target, slots, key, learning };
@@ -28,7 +29,7 @@ export function usePerformKnobs(map: ReturnType<typeof useMap>, target: ReturnTy
     publishFollow({
       surface: 'perform', title: t?.clip.name ?? '', note: t ? null : 'Select a clip', slots: live,
       values: live.map(slot => slot ? layers?.[slot.layer]?.params[slot.key] ?? null : null),
-      waiting: live.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: live.map(() => false),
+      waiting: live.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: live.map(slot => !!slot && !!layers?.[slot.layer] && knobPinsFor(m.currentShow(), layers[slot.layer].kind)[slot.knob] === slot.key),
       faders: Array.from({ length: 8 }, (_, i) => ({ label: `Zone ${i + 1}` })),
     });
   };

@@ -2,6 +2,7 @@
  * Map show document: the shapes drawn on the stage. validateShow repairs a
  * damaged or outdated file field by field, so the Map always opens.
  */
+import { readKnobPins, type KnobPins } from './knob-pins';
 import { shapeValidity, MAX_HOLES } from './outline';
 import { capture, MAX_SCENES, FADE_RANGE, type Scene, type SceneState } from './scenes';
 import { targetRange, targetNamesKnown } from './targets';
@@ -67,6 +68,8 @@ export interface ShowDocument { format: 'formshow'; version: 9; stage: { width: 
   autoAdvance?: AutoAdvance | null;
   /** Looks and videos the library keeps even when nothing plays them. Absent when there are none. */
   kept?: string[];
+  /** MIDImix knobs pinned by hand, per instrument kind. Absent when there are none. */
+  knobPins?: KnobPins;
   scenes: Scene[]; sceneId: string | null; sceneFade: number; links: Link[]; triggers: Trigger[] }
 /** A source as the wall first hears of it: everything but the composition, which travels in its own message. */
 export interface WireSource { id: string; kind: 'instrument'; speed: number; revision: number; tempoSync: number | null; followOutline?: FollowOutline | null }
@@ -440,6 +443,9 @@ export function validateShow(value: unknown): { show: ShowDocument; repaired: bo
   if (show.sources.length !== sources.size) repaired = true;
   show.videos = videos.videos.filter(v => inShow(show, v.id));
   if (show.videos.length !== videos.videos.length) repaired = true;
+  const pins = readKnobPins(value.knobPins);
+  if (pins.value) show.knobPins = pins.value;
+  if (pins.repaired) repaired = true;
   const auto = readAutoAdvance(value.autoAdvance);
   if (auto.value) show.autoAdvance = auto.value;
   if (auto.repaired) repaired = true;

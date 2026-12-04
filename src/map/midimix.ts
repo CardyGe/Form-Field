@@ -4,6 +4,7 @@ import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
 import type { Layer } from '../shared/types';
 import { BRIGHTNESS_MAX, SOFT_EDGE_MAX, type ShowDocument } from './show';
 import { knobLayout } from './knob-layout';
+import { knobPinsFor } from './knob-pins';
 
 interface Binding {
   cc: number;
@@ -27,7 +28,7 @@ export function mapMidiLayer(layers: readonly Layer[], requested: string | undef
     layer.visible && (layer.opacity > 0 || layer.modulations.opacity) ? index : front, 0);
 }
 
-export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers'>, shapeId: string, sourceId: string | null, index: number, layer?: Layer, finish?: string): MapMidiBinding[] {
+export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers' | 'knobPins'>, shapeId: string, sourceId: string | null, index: number, layer?: Layer, finish?: string): MapMidiBinding[] {
   const reserved = new Set([...show.links, ...show.triggers].filter(link => link.on).map(link => link.input));
   const controlled = new Set(show.links.filter(link => link.on && link.mode === 'control').map(link => link.target));
   const available = (cc: number) => !reserved.has(`midi.cc.1.${cc}`);
@@ -40,7 +41,7 @@ export function mapMidiBindings(show: Pick<ShowDocument, 'links' | 'triggers'>, 
   if (!layer?.visible || (layer.opacity === 0 && !layer.modulations.opacity)) return bindings.filter(binding => available(binding.cc));
   // A setting a link or animation drives leaves its knob empty where it is; nothing slides.
   const unavailable = new Set(visibleParameterDefinitions(layer).map(d => d.key).filter(key => layer.modulations[key] || controlled.has(`source.${sourceId}.param.${index}.${key}`)));
-  for (const slot of knobLayout(layer, { layerIndex: index, finish, unavailable })) {
+  for (const slot of knobLayout(layer, { layerIndex: index, finish, unavailable, pins: knobPinsFor(show, layer.kind) })) {
     if (slot) bindings.push({ cc: slot.cc, control: slot.control, kind: 'param', key: slot.key, min: slot.min, max: slot.max, step: slot.step, label: slot.label });
   }
   return bindings.filter(binding => available(binding.cc));
