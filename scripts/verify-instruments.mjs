@@ -61,6 +61,10 @@ try{
       if(d.key==='toonOutlineColor')q.layers[0].params.toonOutline=3;
       if(d.key.startsWith('toon')&&d.key!=='toonMix')q.layers[0].params.toonMix=1;
       if(d.key==='delayShape')q.layers[0].params.delaySpread=.6;
+      // A fill's own controls only act while blocks use that fill.
+      if(['barFine','barLoose','barStand'].includes(d.key))q.layers[0].params.barLine=1;
+      if(d.key==='barFringe')q.layers[0].params.barGlow=1;
+      if(d.key==='barCycle')q.layers[0].params.barSolid=1;
       if(d.key==='barHits')q.layers[0].params.barPulse=.5;
       if(d.key==='snap')q.layers[0].params.sequence=2;
       if(['strataCentreX','strataCentreY'].includes(d.key))q.layers[0].params.strataShape=1;

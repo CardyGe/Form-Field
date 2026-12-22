@@ -148,8 +148,12 @@ chromablocks:/* glsl */`
 // barNear: this pixel touches a hard edge, so it needs more samples. barAcross: a pixel's width as a share of its block.
 // barFog: how much light is left at the far end of the tunnel.
 float barTime,barPixel,barPx,barAlong,barAcross,barFog;bool barNear;
-// Mixing two far-apart colours passes through grey; put the colour back in the middle of the blend.
-vec4 barBlend(vec4 a,vec4 b,float w){vec4 m=mix(a,b,w);float l=dot(m.rgb,vec3(.2126,.7152,.0722));m.rgb=clamp(mix(vec3(l),m.rgb,1.+4.*w*(1.-w)),0.,m.a);return m;}
+// Mixing two far-apart colours passes through grey; put back the colour the blend lost, never more than its two ends have.
+float barStrong(vec3 c){return length(c-dot(c,vec3(.2126,.7152,.0722)));}
+vec4 barBlend(vec4 a,vec4 b,float w){
+ vec4 m=mix(a,b,w);float l=dot(m.rgb,vec3(.2126,.7152,.0722)),lost=mix(barStrong(a.rgb),barStrong(b.rgb),w)/max(barStrong(m.rgb),1e-4);
+ m.rgb=clamp(mix(vec3(l),m.rgb,clamp(lost,1.,1.+4.*w*(1.-w))),0.,m.a);return m;
+}
 // A hashed value that holds, then eases to the next state; each id moves at its own moment.
 float barDrift(vec2 id){
  float still=hash21(id);if(uBarSteps<.5||uMotion<=0.)return still;
@@ -176,6 +180,35 @@ vec4 barLight(float w,float px,float turns,float fringe,float id,vec3 heart,floa
  float on=smoothstep(0.,.55,up)*smoothstep(0.,.55,down);
  return vec4(c*on,on);
 }
+// OKLab: blends between far-apart hues stay even in brightness and never turn grey.
+vec3 barToLab(vec3 c){vec3 m=pow(max(mat3(.4122214708,.2119034982,.0883024619,.5363325363,.6806995451,.2817188376,.0514459929,.1073969566,.6299787005)*c,0.),vec3(1./3.));
+ return mat3(.2104542553,1.9779984951,.0259040371,.793617785,-2.428592205,.7827717662,-.0040720468,.4505937099,-.808675766)*m;}
+vec3 barFromLab(vec3 c){vec3 m=mat3(1.,1.,1.,.3963377774,-.1055613458,-.0894841775,.2158037573,-.0638541728,-1.291485548)*c;
+ return max(mat3(4.0767416621,-1.2684380046,-.0041960863,-3.3077115913,2.6097574011,-.7034186147,.2309699292,-.3413193965,1.7076147010)*(m*m*m),0.);}
+// Ramp k of the strip, s running 0 to 1 along it: cool out of the dark, warm all through, or hot out of the dark. All end pale. Premultiplied.
+vec4 barRampAt(float k,float s){
+ k=mod(k,6.);if(k==4.)s=1.-s;
+ int kind=int(mod(k,3.));vec3 lab=vec3(0.);float sum=0.,strong=0.;
+ for(int i=0;i<4;i++){
+  int stop=i==3?3:kind==0?(i==2?4:2):kind==1?(i==0?0:i==1?1:4):(i==2?1:0);
+  // Every colour fades in and out of the next as a bell, so there is no point where the blend changes pace.
+  float d=s*3.-float(i),w=exp(-2.7*d*d);vec3 c=barToLab(uPalette[stop]);lab+=c*w;strong+=length(c.yz)*w;sum+=w;
+ }
+ lab/=sum;lab.yz*=clamp(mix(1.,strong/sum/max(length(lab.yz),1e-3),.9),1.,2.);
+ float on=kind==1?1.:smoothstep(0.,.58,s);on*=mix(1.,on,.5);
+ return vec4(barFromLab(lab)*on,on);
+}
+// A strip of six long colour ramps of uneven length, each cut clean where the next begins; blocks show the same strip from different places.
+float barRampEdge(float i){return i+(hash21(vec2(mod(i,6.)+3.,5.7))-.5)*.8;}
+vec4 barRamp(float w,float px,float id){
+ w+=6.*(id+uBarScroll*barTime);
+ float i=floor(w),lo=barRampEdge(i),hi=barRampEdge(i+1.);
+ if(w<lo){i-=1.;hi=lo;lo=barRampEdge(i);}else if(w>=hi){i+=1.;lo=hi;hi=barRampEdge(i+1.);}
+ vec4 c=barRampAt(i,(w-lo)/(hi-lo));
+ // The cut is one pixel wide; Melt softens it.
+ float side=w-lo<hi-w?-1.:1.,soft=max(px*.5,.22*uBarMelt),d=min(w-lo,hi-w);
+ return d<soft?mix(c,barRampAt(i+side,side<0.?1.:0.),.5-.5*smoothstep(0.,soft,d)):c;
+}
 // Share of a line grid inside a pixel: exact, so lines finer than a pixel turn into an even tint instead of moire.
 float barLines(float x,float duty,float w){w=max(w,1e-4);vec2 q=vec2(x-w*.5,x+w*.5),area=floor(q)*duty+min(fract(q),vec2(duty));return clamp((area.y-area.x)/w,0.,1.);}
 // One block: s and y run 0 to 1 across it, v is its place in rows.
@@ -185,14 +218,7 @@ vec4 barDeal(vec2 id,float deal,float s,float y,float v){
  r*=total;// A new colour crosses the block as an edge, never as a muddy mix.
  vec3 c=barPick(tint+uBarCycle*barTime+.06*clamp(s,0.,1.));
  if((r-=uBarSolid)<0.){float fall=odd<.35?0.:odd<.7?1.-y:y;float on=1.-uBarFringe*.9*smoothstep(.1,1.15,fall);return vec4(c*on,on);}
- if((r-=uBarFade)<0.){
-  // One slow blend across the block: pale to cool, colour to dark, two warm colours, or a cool core inside a warm block.
-  float g=.5-.5*cos(TAU*(y*.5+tint+uBarScroll*barTime));
-  if(odd<.3)return vec4(barBlend(vec4(uPalette[3],1.),vec4(uPalette[2],1.),g).rgb,1.);
-  if(odd<.72){float on=mix(1.,.03,g);return vec4(c*on,on);}
-  if(odd<.84)return vec4(barBlend(vec4(uPalette[0],1.),vec4(uPalette[1],1.),g).rgb,1.);
-  return vec4(barBlend(vec4(uPalette[0],1.),vec4(uPalette[2],1.),smoothstep(.72,1.,g)).rgb,1.);
- }
+ if((r-=uBarFade)<0.)return barRamp(v*uBarDetail,barPx*uBarRows*uBarDetail,tint);
  if((r-=uBarGlow)<0.)return barLight(v*uBarDetail*.9,barPx*uBarRows*uBarDetail*.9,uBarScroll,uBarFringe,tint,c,0.);
  if((r-=uBarStripe)<0.)return barLight(v*uBarDetail*2.6,barPx*uBarRows*uBarDetail*2.6,uBarScroll,uBarFringe*.12,tint,odd<.5?uPalette[3]:c,1.);
  if((r-=uBarLine)<0.){
@@ -248,7 +274,8 @@ vec4 barWall(vec2 q){
  if(v<lo){i-=1.;hi=lo;lo=barRowEdge(i);}else if(v>=hi){i+=1.;lo=hi;hi=barRowEdge(i+1.);}
  if(min(v-lo,hi-v)<barPx*uBarRows*1.2)barNear=true;
  vec4 c=barRow(i,q.x,(v-lo)/(hi-lo),v);
- if(uBarMelt<=0.)return c;
+ // A single row fills the frame, so the rows outside it never bleed in.
+ if(uBarMelt<=0.||uBarRows<=1.)return c;
  float side=v-lo<hi-v?-1.:1.,edge=side<0.?lo:hi,far=barRowEdge(side<0.?i-1.:i+2.);
  float reach=uBarMelt*.5*min(hi-lo,abs(far-edge)),d=abs(v-edge);
  if(d>=reach)return c;

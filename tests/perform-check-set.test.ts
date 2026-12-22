@@ -274,7 +274,7 @@ test('Chroma Blocks counts its busiest motion, and its own looks stay under the 
   };
   assert.equal(flashes({}).length, 0);
   const looks = PRESETS.filter(p => p.kind === 'chromablocks');
-  assert.equal(looks.length, 13);
+  assert.equal(looks.length, 16);
   for (const { id } of looks) assert.equal(flashes({}, id, createProject().duration).length, 0, id);
   assert.match(flashes({ barScroll: -4 })[0].message, /6\.0 times a second: Chroma Blocks/);
   assert.match(flashes({ barTravel: -1 })[0].message, /4\.0 times a second: Chroma Blocks/);
