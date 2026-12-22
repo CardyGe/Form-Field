@@ -213,7 +213,7 @@ export const LUMA_WARP_PARAMETERS:ParameterDefinition[]=[
  {key:'lumaWarpMode',label:'Luma direction',min:0,max:2,step:1,default:0,section:'Shape',description:'Push along an angle, along edges or along contours.'},
  {key:'lumaWarpAngle',label:'Luma angle',min:-180,max:180,step:1,default:90,section:'Shape',description:'Direction of the push, in degrees.'},
  {key:'lumaWarpThreshold',label:'Luma threshold',min:0,max:1,step:0.01,default:0,section:'Material',description:'Tones below this are left alone.'},
- {key:'lumaWarpSoft',label:'Luma softness',min:0,max:1,step:0.01,default:0.2,section:'Material',description:'Softens the start of the push.'},
+ {key:'lumaWarpSoft',label:'Luma softness',min:0,max:1,step:0.01,default:0.35,section:'Material',description:'Softens the start of the push.'},
  {key:'lumaWarpChroma',label:'Luma colour fringe',min:0,max:1,step:0.01,default:0,section:'Material',description:'Pushes red and blue by different amounts, so edges grow colour fringes.'},
 ];
 /**
@@ -256,6 +256,7 @@ export const CHAR_PARAMETERS:ParameterDefinition[]=[
  {key:'charColour',label:'Character colour',min:0,max:1,step:1,default:0,section:'Material',description:'Layer colour or one palette ink.'},
  {key:'charInk',label:'Character ink',min:1,max:6,step:1,default:1,section:'Material',description:'Palette swatch used by Palette ink.'},
  {key:'charGaps',label:'Character background',min:0,max:7,step:1,default:1,section:'Material',description:'What shows behind the characters: transparent, black or a palette swatch.'},
+ {key:'charBrightness',label:'Brightness',min:1,max:8,step:.01,default:3,section:'Material',description:'Lifts dark characters, up to this many times. Colours never wash out.'},
  {key:'charContrast',label:'Character contrast',min:.5,max:3,step:.01,default:1,section:'Material',description:'Stretches the tone that picks each character.'},
  {key:'charSwaps',label:'Character swaps per loop',min:0,max:32,step:1,default:0,section:'Motion',description:'How often characters change to a different one, per loop. Loops close exactly.'},
  {key:'charSwapChance',label:'Swap chance',min:0,max:1,step:.01,default:.05,section:'Material',description:'The share of cells that swap each time.'},
@@ -285,9 +286,9 @@ export const VHS_PARAMETERS:ParameterDefinition[]=[
 export const DROP_PARAMETERS:ParameterDefinition[]=[
  {key:'dropAmount',label:'Dropout',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to dropouts. 0 is off.'},
  {key:'dropChance',label:'Dropout chance',min:0,max:1,step:0.01,default:0.15,section:'Material',description:'The chance, each frame, that a dropout starts.'},
- {key:'dropBands',label:'Dropout bands',min:1,max:20,step:1,default:4,section:'Shape',description:'How many bands the picture is cut into.'},
+ {key:'dropBands',label:'Dropout bands',min:1,max:20,step:1,default:8,section:'Shape',description:'How many bands the picture is cut into.'},
  {key:'dropFill',label:'Dropout fill',min:0,max:2,step:1,default:0,section:'Material',description:'What a dropout shows: black, noise or a held line.'},
- {key:'dropBurst',label:'Burst length',min:1,max:8,step:1,default:1,section:'Motion',description:'How many frames a dropout lasts. Loops close exactly.'},
+ {key:'dropBurst',label:'Burst length',min:1,max:8,step:1,default:3,section:'Motion',description:'How many frames a dropout lasts. Loops close exactly.'},
 ];
 /** CRT: an old tube screen with curved glass, scan lines, a colour mask and dark corners. Off by default (CRT 0). */
 export const CRT_PARAMETERS:ParameterDefinition[]=[
@@ -304,10 +305,10 @@ export const CRT_PARAMETERS:ParameterDefinition[]=[
 /** JPEG damage: heavy picture compression with blocky detail, smeared colour and broken blocks. Off by default (JPEG damage 0). */
 export const JPEG_PARAMETERS:ParameterDefinition[]=[
  {key:'jpegAmount',label:'JPEG damage',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to compression damage. 0 is off.'},
- {key:'jpegQuality',label:'Quality',min:0,max:1,step:0.01,default:0.2,section:'Material',description:'How much detail survives. Low is blockier.'},
- {key:'jpegBlock',label:'Block size',min:4,max:64,step:0.25,default:8,section:'Shape',description:'Size of one block, in pixels at 1080 lines.'},
- {key:'jpegChroma',label:'Colour damage',min:0,max:1,step:0.01,default:0.5,section:'Material',description:'How much colour is smeared and lost.'},
- {key:'jpegGlitch',label:'Broken blocks',min:0,max:1,step:0.01,default:0,section:'Material',description:'The share of blocks replaced with other blocks.'},
+ {key:'jpegQuality',label:'Quality',min:0,max:1,step:0.01,default:0.05,section:'Material',description:'How much detail survives. Low is blockier.'},
+ {key:'jpegBlock',label:'Block size',min:4,max:64,step:0.25,default:24,section:'Shape',description:'Size of one block, in pixels at 1080 lines.'},
+ {key:'jpegChroma',label:'Colour damage',min:0,max:1,step:0.01,default:0.8,section:'Material',description:'How much colour is smeared and lost.'},
+ {key:'jpegGlitch',label:'Broken blocks',min:0,max:1,step:0.01,default:0.12,section:'Material',description:'The share of blocks replaced with other blocks.'},
  {key:'jpegGlitchSwaps',label:'Block changes per loop',min:0,max:32,step:2,default:4,section:'Motion',description:'How often broken blocks change, per loop, in steps of 2 so loops close exactly.'},
 ];
 /** Databend: treats the picture as sound, with echoes, combs, folds, stutters and corruption. Off by default (Databend 0). */
@@ -330,8 +331,8 @@ export const SORT_PARAMETERS:ParameterDefinition[]=[
  {key:'sortCentreX',label:'Centre X',min:-0.5,max:0.5,step:.01,default:0,section:'Shape',description:'Where rays leave or rings circle, across the frame.'},
  {key:'sortCentreY',label:'Centre Y',min:-0.5,max:0.5,step:.01,default:0,section:'Shape',description:'Where rays leave or rings circle, up the frame.'},
  {key:'sortBy',label:'Sort by',min:0,max:2,step:1,default:0,section:'Material',description:'The order within each run: by Brightness, Hue or Saturation. The range always picks pixels by brightness.'},
- {key:'sortLow',label:'Low',min:0,max:1,step:.01,default:0.25,section:'Material',description:'The darkest pixels that get sorted, by brightness.'},
- {key:'sortHigh',label:'High',min:0,max:1,step:.01,default:0.8,section:'Material',description:'The brightest pixels that get sorted, by brightness.'},
+ {key:'sortLow',label:'Low',min:0,max:1,step:.01,default:0.08,section:'Material',description:'The darkest pixels that get sorted, by brightness.'},
+ {key:'sortHigh',label:'High',min:0,max:1,step:.01,default:1,section:'Material',description:'The brightest pixels that get sorted, by brightness.'},
  {key:'sortInvert',label:'Invert range',min:0,max:1,step:1,default:0,section:'Material',description:'Sorts the pixels whose brightness is outside the range instead.'},
  {key:'sortReverse',label:'Reverse',min:0,max:1,step:1,default:0,section:'Material',description:'Sorts from high to low instead of low to high.'},
  {key:'sortLength',label:'Max run',min:2,max:2048,step:1,default:400,section:'Shape',description:'The longest streak, in pixels at 1080 lines.'},

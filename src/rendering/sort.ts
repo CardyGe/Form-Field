@@ -83,13 +83,17 @@ export function sortLineLength(span: number): number {
   return 2 ** Math.ceil(Math.log2(Math.max(1, Math.min(4096, span))));
 }
 
+/** Output pixels per side of the block Across moves as one: whole pixels of a 1080-line frame, at least 1. */
+export const sortPixel = (width: number, height: number) => Math.max(1, Math.floor(Math.min(width, height) / 1080));
+
 /** The largest power of two within `most`, so a line's samples still suit the bitonic network. */
 const widest = (most: number) => 2 ** Math.floor(Math.log2(most));
 
 /**
  * Across: the frame's rotated bounding box cut into sort lines. `dir` is the sort direction in pixels with y down (angle
  * 0 runs left to right, 90 downward). Lines are `spacing` pixels per sample along `dir` and `lineSpacing` apart across
- * it, one line per output pixel across. `samples` of each line's `length` are stored; the rest lie past the frame.
+ * it, one line per output pixel across up to 1080 lines and one per whole pixel of a 1080-line frame above: a 4K frame
+ * moves 2x2 blocks whole, for a quarter of the work. `samples` of each line's `length` are stored; the rest lie past the frame.
  * `most` is the GPU's largest target side: lines and samples keep within it, set further apart if they must.
  */
 export function sortAcross(width: number, height: number, angle: number, most = Infinity) {
@@ -97,8 +101,8 @@ export function sortAcross(width: number, height: number, angle: number, most = 
   const turn = angle * Math.PI / 180, snap = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v);
   const dir: [number, number] = [snap(Math.cos(turn)), snap(Math.sin(turn))];
   const span = width * Math.abs(dir[0]) + height * Math.abs(dir[1]), across = width * Math.abs(dir[1]) + height * Math.abs(dir[0]);
-  const length = Math.min(sortLineLength(span), widest(most)), spacing = Math.max(1, span / length);
-  const samples = Math.min(length, Math.ceil(span / spacing - 1e-6)), lines = Math.max(1, Math.min(most, Math.ceil(across - 1e-6)));
+  const pixel = sortPixel(width, height), length = Math.min(sortLineLength(span / pixel), widest(most)), spacing = Math.max(pixel, span / length);
+  const samples = Math.min(length, Math.ceil(span / spacing - 1e-6)), lines = Math.max(1, Math.min(most, Math.ceil(across / pixel - 1e-6)));
   return { dir, span, across, length, spacing, samples, lines, lineSpacing: across / lines };
 }
 

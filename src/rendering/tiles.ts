@@ -58,7 +58,7 @@ export function glyphForTone(tone: number, count: number): number {
 }
 
 const LED_OWN = ['ledSize', 'ledDot', 'ledShape', 'ledBrightness', 'ledGaps', 'ledDead', 'ledScan', 'ledFlicker'];
-const CHAR_OWN = ['charSize', 'charSet', 'charColour', 'charInk', 'charGaps', 'charContrast', 'charSwaps', 'charSwapChance'];
+const CHAR_OWN = ['charSize', 'charSet', 'charColour', 'charInk', 'charGaps', 'charBrightness', 'charContrast', 'charSwaps', 'charSwapChance'];
 const TILE_OWN = ['tileStyle', 'tileSize', 'tileGrout', 'tileGaps', 'tileRelief', 'tileLight', 'tileJitter'];
 
 /** Whether a tile control applies, given the layer's other choices. The amounts are always shown. */
@@ -158,7 +158,7 @@ uniform vec3 uLedGap;
 // Characters have their own grid, stored to the right of the LED cells in the shared target.
 uniform sampler2D uGlyphs;
 uniform vec2 uCharGrid, uCharCellUv, uCharCellPx;
-uniform float uCharOrigin, uCharAmount, uCharCount, uCharColumns, uCharGlyphPx, uCharSpread, uCharContrast, uCharInkOn, uCharGapOn, uCharSwaps, uCharSwapChance;
+uniform float uCharOrigin, uCharAmount, uCharCount, uCharColumns, uCharGlyphPx, uCharSpread, uCharContrast, uCharBrightness, uCharInkOn, uCharGapOn, uCharSwaps, uCharSwapChance;
 uniform vec3 uCharInk, uCharGap;
 // Tiles: a third grid, to the right of the character cells. Brick's grid has a spare column for its offset rows.
 // uTileLight points toward the light in pixel axes, y down.
@@ -224,8 +224,10 @@ Led led(vec2 cell, vec2 p) {
     light *= 1. - .6 * uLedFlicker * wave;
   }
   float lit = min(inside, shape == 2 ? cover.r + cover.g + cover.b : cover.x);
-  // Stripes put each channel in a third of the cell, so the cell's total light is unchanged.
-  result.rgb = c.rgb * light * (shape == 2 ? 3. * cover : cover);
+  // Stripes put each channel in a third of the cell, so its light triples to keep the cell's total, but only as far as
+  // its brightest channel has room: past that the weaker channels would catch up and turn the colour grey.
+  float gain = shape == 2 ? clamp(1. / max(light * max(max(c.r, c.g), c.b), 1e-4), 1., 3.) : 1.;
+  result.rgb = c.rgb * light * gain * cover;
   result.a = c.a * lit;
   result.gap = c.a * (inside - lit);
   return result;
@@ -280,7 +282,9 @@ vec4 charStage(vec2 uv) {
     vec2 inGlyph = clamp(fract(at), .5 / uCharGlyphPx, 1. - .5 / uCharGlyphPx);
     float field = texture2D(uGlyphs, vec2((glyphFor(cell, c) + inGlyph.x) / uCharColumns, inGlyph.y)).r;
     float cover = clamp((field - .5) / ramp + .5, 0., 1.);
-    vec3 ink = uCharInkOn > .5 ? uCharInk * c.a : c.rgb;
+    // A glyph covers only part of its cell, so its colour is lifted, as far as its brightest channel has room: the hue holds.
+    float peak = max(max(c.r, max(c.g, c.b)), 1e-4), lift = clamp(.85 * c.a / peak, 1., uCharBrightness);
+    vec3 ink = uCharInkOn > .5 ? uCharInk * c.a : c.rgb * lift;
     sum += vec4(ink, c.a) * cover + vec4(uCharGap, 1.) * uCharGapOn * c.a * (1. - cover);
   }
   return sum / 16.;
@@ -307,30 +311,45 @@ vec2 cornerShift(vec2 corner) {
   if (corner.y <= 0. || corner.y >= frame.y - 1e-3) shift.y = 0.;
   return shift;
 }
-float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
 
-// Mosaic: quads between the moved grid corners. s is in cells from the frame's top-left, y down. Corners move under
-// half a cell, so the quad holding s is its own cell's or a neighbour's on the side of the cell s is nearer.
-Tile mosaic(vec2 s) {
-  vec2 c = floor(s), lo = c - vec2(fract(s.x) < .5 ? 1. : 0., fract(s.y) < .5 ? 1. : 0.), p = s * uTileCellPx;
+// Mosaic: quads between the moved grid corners, in cells from the frame's top-left, y down. Corners move at most a
+// quarter cell, so a pixel lies in its own cell's quad or a neighbour's on the side of the cell it is nearer: four
+// quads, whose sixteen edges (inward normal, then offset) are worked out once and shared by the pixel's samples.
+vec3 mosaicEdge[16];
+vec2 mosaicLow;
+void mosaicEdges(vec2 f) {
+  mosaicLow = floor(f - .5);
   vec2 k[9];
-  for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { vec2 at = lo + vec2(i, j); k[j * 3 + i] = (at + cornerShift(at)) * uTileCellPx; }
-  float best = -1e9; vec2 owner = c, inward = vec2(0., 1.);
-  for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+  for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { vec2 at = vec2(i, j); k[j * 3 + i] = (at + cornerShift(mosaicLow + at)) * uTileCellPx; }
+  for (int n = 0; n < 4; n++) {
+    int c = n + n / 2;
     // Corners clockwise on screen, so the inside of each edge is to its right in y-down axes.
-    vec2 q[4] = vec2[4](k[j * 3 + i], k[j * 3 + i + 1], k[j * 3 + i + 4], k[j * 3 + i + 3]);
-    float inside = 1e9; vec2 normal = vec2(0.);
+    vec2 q[4] = vec2[4](k[c], k[c + 1], k[c + 4], k[c + 3]);
     for (int e = 0; e < 4; e++) {
-      vec2 a = q[e], edge = q[(e + 1) % 4] - a;
-      float len = max(length(edge), 1e-4), d = cross2(edge, p - a) / len;
-      if (d < inside) { inside = d; normal = vec2(-edge.y, edge.x) / len; }
+      vec2 edge = q[(e + 1) % 4] - q[e], normal = vec2(-edge.y, edge.x) / max(length(edge), 1e-4);
+      mosaicEdge[n * 4 + e] = vec3(normal, -dot(normal, q[e]));
     }
-    if (inside > best) { best = inside; owner = lo + vec2(i, j); inward = normal; }
+  }
+}
+// True when no edge, grout, bevel or change of nearest edge lies near the last sample, so the whole pixel is the same.
+bool mosaicSteady;
+Tile mosaic(vec2 s) {
+  vec3 p = vec3((s - mosaicLow) * uTileCellPx, 1.);
+  float best = -1e9, next = 1e9; vec2 owner = mosaicLow, inward = vec2(0., 1.);
+  for (int n = 0; n < 4; n++) {
+    float inside = 1e9, second = 1e9; vec2 normal = vec2(0.);
+    for (int e = 0; e < 4; e++) {
+      vec3 edge = mosaicEdge[n * 4 + e];
+      float d = dot(edge, p);
+      if (d < inside) { second = inside; inside = d; normal = edge.xy; } else second = min(second, d);
+    }
+    if (inside > best) { best = inside; next = second; owner = mosaicLow + vec2(n % 2, n / 2); inward = normal; }
   }
   // Grout is a band centred on each edge; a sample is a quarter-pixel box, so its share is the box's overlap.
-  float half_ = .5 * uTileGrout * dot(abs(inward), uTileCellPx);
+  float half_ = .5 * uTileGrout * dot(abs(inward), uTileCellPx), bevel = best - half_ - BEVEL * min(uTileCellPx.x, uTileCellPx.y);
   Tile t = Tile(owner, span(4. * best, 4. * half_), vec2(0.), 0., 0.);
-  if (best - half_ < BEVEL * min(uTileCellPx.x, uTileCellPx.y)) t.lean = -inward * TILT;
+  if (bevel < 0.) t.lean = -inward * TILT;
+  mosaicSteady = best > .75 && abs(best - half_) > .75 && abs(bevel) > .75 && next - best > 1.5;
   return t;
 }
 
@@ -361,22 +380,32 @@ Tile beads(vec2 s) {
   return t;
 }
 
+vec4 tileColour(Tile t, int style) {
+  // Only Brick uses the spare last column; Mosaic and Beads read their own grid's cells.
+  vec4 c = cellAt(t.cell, style == 1 ? uTileGrid : uTileGrid - vec2(1., 0.), uTileOrigin);
+  vec3 rgb = c.rgb * (t.shadow > 0. ? mix(1., .45, uTileRelief) : tileShade(t.lean));
+  // The highlight whitens toward the cell's brightest channel, so it never passes the source.
+  rgb = mix(rgb, vec3(max(max(c.r, c.g), c.b)), t.spec);
+  // Grout shows only where the layer has coverage.
+  return vec4(rgb, c.a) * (1. - t.grout) + vec4(uTileGap, 1.) * uTileGapOn * c.a * t.grout;
+}
+
 vec4 tileStage(vec2 uv) {
   vec2 f = vec2(uv.x, 1. - uv.y) / uTileCellUv;
   int style = int(uTileStyle + .5);
   vec4 sum = vec4(0.);
+  if (style == 0) {
+    mosaicEdges(f);
+    // Most pixels lie inside one face or bevel, where all 16 samples would be equal: one is enough.
+    Tile t = mosaic(f);
+    if (mosaicSteady) return tileColour(t, 0);
+  }
   for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
     // Samples spread evenly over the pixel, so edges are filtered to one output pixel at any tile size.
     vec2 s = f + (vec2(i, j) - 1.5) * .25 / uTileCellPx;
     Tile t;
     if (style == 0) t = mosaic(s); else if (style == 1) t = brick(s); else t = beads(s);
-    // Only Brick uses the spare last column; Mosaic and Beads read their own grid's cells.
-    vec4 c = cellAt(t.cell, style == 1 ? uTileGrid : uTileGrid - vec2(1., 0.), uTileOrigin);
-    vec3 rgb = c.rgb * (t.shadow > 0. ? mix(1., .45, uTileRelief) : tileShade(t.lean));
-    // The highlight whitens toward the cell's brightest channel, so it never passes the source.
-    rgb = mix(rgb, vec3(max(max(c.r, c.g), c.b)), t.spec);
-    // Grout shows only where the layer has coverage.
-    sum += vec4(rgb, c.a) * (1. - t.grout) + vec4(uTileGap, 1.) * uTileGapOn * c.a * t.grout;
+    sum += tileColour(t, style);
   }
   return sum / 16.;
 }
