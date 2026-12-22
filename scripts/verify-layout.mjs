@@ -34,11 +34,16 @@ try {
    });
    assert(geometry.tabs.every(r => r.x >= 0 && r.right <= geometry.lead.right + .5), `${width} ${tab}: clipped tabs ${JSON.stringify(geometry)}`);
    if (tab === 'Map') { assert(geometry.pen, 'Pen exists'); assert(geometry.pen.right <= width, 'Pen fits'); }
-   if (tab === 'Camera') assert(geometry.frame.width >= 220, 'Camera stage keeps useful width');
+   if (tab === 'Camera') {
+    assert(geometry.frame.width >= 220, 'Camera stage keeps useful width');
+    const sliders = await page.locator('.cam-look .live-control input[type=range]').evaluateAll(all => all.map(el => el.getBoundingClientRect().width));
+    assert(sliders.length > 0 && sliders.every(w => w >= 80), `${width}: Camera sliders are long enough to use (${sliders.map(Math.round)})`);
+   }
    if (tab === 'Perform') {
     assert.deepEqual(geometry.overlaps, [], 'controller controls do not overlap');
     const scene = await page.locator('.pf-scene').first().boundingBox();
     assert(scene.height >= 32, 'Scene number has vertical room');
+    if (width >= 1180) assert(scene.x + scene.width <= width + 1, 'Scenes show without scrolling');
     const main = page.locator('.pf-main');
     await main.evaluate(el => { el.scrollLeft = el.scrollWidth; });
     const master = await page.locator('.pf-master-strip').boundingBox();

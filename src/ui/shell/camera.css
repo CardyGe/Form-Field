@@ -109,12 +109,21 @@
   .cam-shell .cam-bar .text-button.flash-guard:not(.on)::before { background: var(--ff-line2); }
   @media (max-width: 1180px) {
     /* Keep a useful stage with the library open; labels stack inside the side columns. */
-    .cam-shell .live-body { grid-template-columns: 180px minmax(220px, 1fr) 220px; }
+    .cam-shell .live-body { grid-template-columns: 228px minmax(220px, 1fr) 256px; }
     .cam-shell .cam-col { --cam-label: 64px; padding-inline: 8px; }
     .cam-shell .cam-look { --cam-label: 72px; }
     .cam-shell .cam-col .live-control { grid-template-columns: minmax(0, 1fr) 32px; row-gap: 0; }
-    .cam-shell .cam-col .live-control > span { grid-column: 1 / -1; white-space: normal; }
+    .cam-shell .cam-col .live-control > span > span:first-child { grid-column: 1 / -1; }
+    .cam-shell .cam-col .live-control input[type="range"] { grid-column: 1; grid-row: 2; }
+    .cam-shell .cam-col .live-control :is(output, .live-value) { grid-column: 2; grid-row: 2; }
+    .cam-shell .cam-area > h4 { white-space: nowrap; }
+    .cam-shell .cam-area-box { width: 84px; height: 48px; }
     .cam-shell .cam-looks { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
     .cam-shell .cam-looks .text-button { flex: none; min-height: 28px; }
+  }
+  @media (max-width: 1040px) {
+    .cam-shell .live-body { grid-template-columns: 180px minmax(220px, 1fr) 220px; }
+    .cam-shell .cam-area > h4 { white-space: normal; }
+    .cam-shell .cam-area-box { width: 72px; height: 41px; }
   }
 }

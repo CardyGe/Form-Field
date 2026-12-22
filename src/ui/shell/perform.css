@@ -249,8 +249,9 @@
 @layer shell {
   /* The hardware has eight strips. Scroll the grid and strips together when their controls no longer fit. */
   .pf-main { overflow: auto; }
-  .pf-grid-area, .pf-controller { min-width: 1120px; }
-  .pf-live-dials { min-width: 1104px; }
+  .pf-grid-area, .pf-controller { min-width: 924px; }
+  .pf-live-dials { min-width: 908px; }
+  @media (max-width: 1360px) { .pf-shell { --pf-scene-w: 136px; } }
   .pf-controller { flex-basis: 200px; min-height: 200px; }
   button.pf-strip-head { height: 28px; min-height: 28px; }
   .pf-zone { grid-template-columns: auto minmax(0, 1fr); }
@@ -268,5 +269,11 @@
   @container (max-width: 120px) {
     .pf-knob span { font-size: 0; }
     .pf-knob span::after { content: attr(data-short); font-size: 11px; }
+  }
+  @container (max-width: 100px) {
+    .pf-knob-dial { width: 22px; height: 22px; }
+    .pf-knob-dial i { height: 7px; }
+    .pf-strip-lower { gap: 4px; }
+    .pf-strip-lower .pf-btn { padding: 0; font-size: 11px; }
   }
 }
