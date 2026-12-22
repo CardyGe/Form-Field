@@ -157,6 +157,8 @@ export interface StudioStatus {
 }
 export interface StudioBridge {
   getStatus(): Promise<StudioStatus>;
+  loadDraftRecovery(): Promise<unknown>;
+  saveDraftRecovery(value: import('../ui/studio-edit').DraftRecovery | null): Promise<void>;
   loadAutosave(): Promise<Project | null>;
   saveAutosave(project: Project): Promise<void>;
   /** Saves to the file last opened or saved; asks for a file when there is none or saveAs is true. */

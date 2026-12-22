@@ -119,7 +119,7 @@ interface Session {
    * A composition being edited in Studio: the wall stays open and follows the edits. A draft (begun during a show)
    * holds its changes in `latest` instead, and neither the show nor the wall hears of them until Apply.
    */
-  studioEdit: { sourceId: string; shapeId: string; first: boolean; draft: boolean; latest: Project | null; name: string; copy?: PendingCopy } | null;
+  studioEdit: { sourceId: string; shapeId: string; first: boolean; draft: boolean; latest: Project | null; name: string; sourceProjectId?: string; copy?: PendingCopy } | null;
   /** A draft applied to each source and not yet answered by the wall: at most one per source, so a rollback is always to the look on the wall. */
   applied: Map<string, { revision: number; before: { project: Project; revision: number }; pushed: ShowDocument; show: ShowDocument; project: Project; name: string }>;
   /** Drafts the wall could not start, waiting to be opened again so their work is not lost. */
@@ -147,7 +147,7 @@ interface Session {
 }
 /** Duplicate and edit during a show: the copy to make at Apply, so a Discard leaves the show exactly as it was. */
 export interface ClipCopy { fromSourceId: string; sourceId: string; clip: Clip; row: number; zone: number }
-type PendingCopy = ClipCopy & { sceneId: string; replaces: string | null };
+export type PendingCopy = ClipCopy & { sceneId: string; replaces: string | null };
 let session: Session | null = null;
 
 /**
@@ -575,6 +575,8 @@ function applyCopyDraft(s: Session, edit: NonNullable<Session['studioEdit']>, co
 export function applyClipDraft(): string | null {
   const s = mapSession(), edit = s.studioEdit;
   if (!edit?.draft) return null;
+  const identity = s.state.show.sources.find(x => x.id === (edit.copy?.fromSourceId ?? edit.sourceId));
+  if (edit.sourceProjectId !== undefined && identity?.project.id !== edit.sourceProjectId) return 'the original look is no longer in this show';
   if (edit.copy) return applyCopyDraft(s, edit, edit.copy);
   const close = () => { s.studioEdit = null; return null; };
   if (edit.latest === null) return close();
@@ -1122,3 +1124,18 @@ export function useMap(onError: (message: string) => void) {
     solo, setSolo, soloed, snap, setSnap, photoShown, setPhotoShown, setLastRefusal, dispatch, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0,
     lastRefusal, installationWaiting, sendWarning: sendWarning ?? sourceWarning, blackout, setBlackout, flashGuard, setFlashGuard, testGrid, setTestGrid, marksOnWall, setMarksOnWall, freeze, setFreeze, wallState, displays, display, setDisplay, outputOpen, openOutput, closeOutput, desktop: !!bridge };
 }
+
+/** Recovery installs only a private edit. Missing sources remain editable, and Apply refuses them. */
+export function restorePrivateDraft(value: import('./studio-edit').DraftRecovery): void {
+  const s = mapSession();
+  s.studioEdit = { sourceId: value.sourceId, shapeId: '', first: true, draft: true, latest: value.project, name: value.shapeName, copy: value.copy, sourceProjectId: value.sourceProjectId };
+}
+export function privateDraftMetadata(): { sourceProjectId: string; copy?: PendingCopy } | null {
+  const s = mapSession(), edit = s.studioEdit;
+  if (!edit?.draft) return null;
+  const source = s.state.show.sources.find(x => x.id === (edit.copy?.fromSourceId ?? edit.sourceId));
+  return { sourceProjectId: edit.sourceProjectId ?? source?.project.id ?? '', copy: edit.copy };
+}
+
+/** Commit the show before removing the only durable copy of an applied draft. */
+export function flushDraftShow(): Promise<void> { return mapSession().saver.flush(); }

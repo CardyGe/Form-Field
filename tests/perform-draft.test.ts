@@ -434,3 +434,49 @@ test('the wall takes a crossfading source update, and refuses a malformed flag',
   assert.equal(main.acceptMapMessage({ ...good, crossfade: false }), false);
   assert.equal(main.acceptMapMessage({ ...good, crossfade: 'yes' }), false);
 });
+
+test('restart recovers a private draft, refuses orphan/reused source, and discards without changing show', async () => {
+  const { restorePrivateDraft, privateDraftMetadata } = await import('../src/ui/useMap');
+  const { readDraftRecovery } = await import('../src/ui/studio-edit');
+  const { createProject } = await import('../src/core/project');
+  const state = open(), source = state.show.sources[0], own = createProject();
+  const recovery = readDraftRecovery(JSON.parse(JSON.stringify({ version: 1, sourceId: source.id, sourceProjectId: source.project.id, shapeName: 'Recovered', from: 'perform', project: changed(source.project), studio: own })))!;
+  restorePrivateDraft(recovery);
+  assert.equal(mapSessionForTest.state().show, state.show);
+  assert.equal(privateDraftMetadata()?.sourceProjectId, source.project.id);
+  assert.equal(sent.length, 0);
+  assert.equal(applyClipDraft(), null);
+  assert.equal(mapSessionForTest.state().show.sources[0].project.layers[0].opacity, .5);
+  assert.equal(clipDraftOpen(), false);
+  open(createShow()); restorePrivateDraft(recovery);
+  assert.match(applyClipDraft()!, /original look/);
+  assert.equal(clipDraftOpen(), true);
+  discardClipDraft(); assert.equal(clipDraftOpen(), false);
+  const reused = structuredClone(state.show); reused.sources[0].project.id = 'different';
+  open(reused); restorePrivateDraft(recovery);
+  assert.match(applyClipDraft()!, /original look/);
+  assert.equal(mapSessionForTest.state().show, reused);
+  assert.throws(() => readDraftRecovery({ ...recovery, copy: { zone: 100 } }));
+  assert.throws(() => readDraftRecovery({ ...recovery, project: {} }));
+  discardClipDraft();
+});
+
+test('restart preserves pending-copy destination and stale-cell refusal', async () => {
+  const { restorePrivateDraft, privateDraftMetadata } = await import('../src/ui/useMap');
+  const { readDraftRecovery } = await import('../src/ui/studio-edit');
+  const { createProject } = await import('../src/core/project');
+  const state = open(), source = state.show.sources[0];
+  const copy = { fromSourceId: source.id, sourceId: 'recovered-copy', clip: clip('recovered-clip', 'recovered-copy'), row: 0, zone: 0 };
+  assert.ok(beginClipCopyDraft(copy));
+  const metadata = privateDraftMetadata()!;
+  const recovery = readDraftRecovery(JSON.parse(JSON.stringify({ version: 1, sourceId: copy.sourceId, shapeName: 'Copy', from: 'perform', project: changed(source.project), studio: createProject(), ...metadata })))!;
+  open(state.show); restorePrivateDraft(recovery);
+  assert.equal(mapSessionForTest.state().show.sources.length, state.show.sources.length);
+  assert.equal(applyClipDraft(), null);
+  assert.equal(mapSessionForTest.state().show.sources.find(s => s.id === copy.sourceId)?.project.layers[0].opacity, .5);
+  const stale = structuredClone(state.show); stale.performance.scenes[0].cells[0] = null;
+  open(stale); restorePrivateDraft(recovery);
+  assert.match(applyClipDraft()!, /cell has changed/);
+  assert.equal(clipDraftOpen(), true);
+  discardClipDraft();
+});

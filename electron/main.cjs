@@ -157,6 +157,9 @@ function validatePNG(data) {
 }
 
 function setupIPC() {
+  const drafts = require('./draft-recovery.cjs').draftRecovery(path.join(app.getPath('userData'), 'draft-recovery.json'));
+  handle('loadDraftRecovery', () => drafts.load());
+  handle('saveDraftRecovery', value => drafts.save(value));
   handle('getStatus', async () => ({ version: applicationVersion, platform: process.platform, ...await manager.capabilities(), defaultExportDir: defaultExportDir() }));
   handle('loadAutosave', async () => {
     try { return validateProject(JSON.parse(await fs.readFile(autosavePath(), 'utf8'))); }

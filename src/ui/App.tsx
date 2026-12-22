@@ -41,10 +41,10 @@ import { reconcileTile, tileBlockers } from '../core/tile-edges';
 import { useWorkspace } from './useWorkspace';
 import LivePanel from './LivePanel';
 import { KIND_LABELS } from '../core/library';
-import { currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
+import { flushDraftShow, restorePrivateDraft, privateDraftMetadata, currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
 import { performService } from '../perform/service';
 import { LookPreviews, useBrowserPreviews } from './lookPreviews';
-import { addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
+import { readDraftRecovery, type DraftRecovery, addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
 import { carriesLook, LOOK_DRAG, parseLook, useLookDrag } from '../looks/drag';
 import { presetComposition } from '../map/editor';
 import { newSourceId, randomSeed } from './mapActions';
@@ -339,6 +339,15 @@ export default function App() {
   /** A Map shape's composition being edited here. Studio's own project is set aside meanwhile, and saved, not this one. */
   const [shapeEdit, setShapeEdit] = useState<ShapeEdit | null>(null);
   const shapeEditRef = useRef<ShapeEdit | null>(null);
+  const recoveryBlocked = useRef(false);
+  const recoveryCleanup = useRef<Promise<void>>(Promise.resolve());
+  const recoverySnapshot = (): DraftRecovery | null => {
+    const edit = shapeEditRef.current, metadata = privateDraftMetadata();
+    return edit?.draft && metadata ? { version: 1, sourceId: edit.sourceId, shapeName: edit.shapeName, from: edit.from ?? 'perform', ...metadata, project: validateProject(projectRef.current), studio: validateProject(edit.stash.project) } : null;
+  };
+  const persistDraft = async () => {
+    if (!recoveryBlocked.current) await window.studio?.saveDraftRecovery(recoverySnapshot());
+  };
   const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready'), [savedAt, setSavedAt] = useState<Date | null>(null);
   const [ready, setReady] = useState(false), [status, setStatus] = useState<StudioStatus | null>(null), [locks, setLocks] = useState({ palette: true, structure: false, motion: true, material: false });
   const [modKey, setModKey] = useState('warp'), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
@@ -440,6 +449,16 @@ export default function App() {
             catch (error) { issues.push(`Project recovery: ${String(error)}. The previous autosave is retained in the application recovery folder.`); }
           }
         } else issues.push(`Project recovery: ${String(restored.reason)}. The previous autosave is retained in the application recovery folder.`);
+        try {
+          const draft = readDraftRecovery(await window.studio.loadDraftRecovery());
+          if (!alive) return;
+          if (draft && !shapeEditRef.current) {
+            restorePrivateDraft(draft);
+            setAsideStudio(draft.studio, { sourceId: draft.sourceId, shapeName: draft.shapeName, from: draft.from, draft: true }, draft.project,
+              stashStudio({ project: draft.studio, history: [], future: [], filePath: '', selectedId: draft.studio.layers[0]?.id ?? '', phase: 0 }));
+            notify('Recovered private draft. Apply or discard when ready.');
+          }
+        } catch (error) { recoveryBlocked.current = true; issues.push(`Draft recovery: ${String(error)}. Recovery file retained; draft recovery saving is disabled this session.`); }
         if (issues.length) reportError(issues.join('\n'));
       } else {
         const text = localStorage.getItem('formfield-autosave');
@@ -448,6 +467,11 @@ export default function App() {
     } catch (e) { if (alive) reportError(`Recovery: ${String(e)}`); }
     finally { if (alive) setReady(true); }
   })(); return () => { alive = false; }; }, [replace, reportError]);
+  useEffect(() => {
+    if (!ready || !shapeEditRef.current?.draft) return;
+    const timer = setTimeout(() => { void persistDraft().catch(error => reportError(`Draft recovery save failed: ${String(error)}`)); }, 700);
+    return () => clearTimeout(timer);
+  }, [project, ready, shapeEdit]);
   useEffect(() => {
     // While a Map shape is edited, Studio's own project is set aside and unchanged: nothing to autosave.
     if (!ready || shapeEditRef.current) return; setSaved('Saving…');
@@ -512,6 +536,8 @@ export default function App() {
     await startupTask.current;
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     (document.activeElement as HTMLElement | null)?.blur();
+    await recoveryCleanup.current.catch(() => flushDraftShow());
+    await persistDraft();
     await window.studio!.saveAutosave(validateProject(projectForStudioSave(projectRef.current, shapeEditRef.current)));
   }), []);
 
@@ -579,7 +605,7 @@ export default function App() {
   };
   // The look being edited went from the show (an undo in Map, Delete in the library): the edit closes, and Create's own composition returns.
   useEffect(() => {
-    if (shapeEdit?.from !== 'library') return;
+    if (shapeEdit?.from !== 'library' || shapeEdit.draft) return;
     const { sourceId } = shapeEdit;
     const gone = () => {
       if (shapeEditRef.current?.sourceId !== sourceId || currentShow().sources.some(x => x.id === sourceId)) return;
@@ -614,7 +640,7 @@ export default function App() {
     if (!edit) return;
     const refused = applyClipDraft();
     if (refused) { notify(`That draft could not be applied: ${refused}. It is still open.`); return; }
-    closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
+    closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform', true);
   };
   const discardDraft = () => {
     const edit = shapeEditRef.current;
@@ -622,11 +648,15 @@ export default function App() {
     discardClipDraft();
     closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
   };
-  const closeShapeEdit = (to: 'studio' | 'live' | 'map' | 'perform') => {
+  const closeShapeEdit = (to: 'studio' | 'live' | 'map' | 'perform', applied = false) => {
     const edit = shapeEditRef.current;
     if (!edit) { setMode(to); return; }
     endStudioEdit();
     shapeEditRef.current = null; setShapeEdit(null); setOpenLook(null);
+    if (edit.draft) {
+      recoveryCleanup.current = (applied ? flushDraftShow() : Promise.resolve()).then(() => persistDraft());
+      void recoveryCleanup.current.catch(error => reportError(`Draft recovery cleanup failed: ${String(error)}`));
+    }
     history.current = edit.stash.history; future.current = edit.stash.future;
     projectRef.current = edit.stash.project; setProject(edit.stash.project); setHistoryRevision(n => n + 1);
     setSelectedId(edit.stash.selectedId); phase.current = edit.stash.phase; setFilePath(edit.stash.filePath);

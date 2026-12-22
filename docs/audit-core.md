@@ -16,7 +16,7 @@
 
 ## Deferred / remaining
 
-- Correction A, draft loss on quit/crash: still unresolved. Studio close-save deliberately writes the stashed Studio project and the Map saver writes the committed show. A complete fix must persist and restore draft project, source identity and pending-copy metadata without applying it to the running show or overwriting the stashed project. A project-only autosave would lose that association; localStorage is unsuitable as the sole store for embedded pictures. The existing “kept” wording remains misleading across restart.
+- Correction A is now fixed; recovery design and validation are recorded below.
 - Correction B: unreleased 22 December instrument-field migrations and November `concertina` branch files. Neutral historical shader defaults need verification before accepting the missing fields. No blanket current-default migration was added.
 - Core 2: Create colour input gesture grouping.
 - Core 8: duration and range endpoint draft number entry.
@@ -41,3 +41,17 @@
 - Scope/studio-edit/look actions/look preservation tests: 43 passed.
 - `git diff --check`: passed.
 - Dependencies reused through an ignored local node_modules symlink; no install or package changes.
+
+## Correction A follow-up: durable private drafts
+
+Root re-trace: App's project autosave skips shape edits and close-save deliberately selects `edit.stash.project`; Map saves only the committed show while `studioEdit.latest` holds a running draft. Neither file contained the draft or a pending duplicate's identity/destination. The two original savers were correct for their documents; a third recovery record was missing.
+
+- Added a separate versioned `draft-recovery.json` through main/preload/types. It uses the existing project validators and fsync/atomic-rename writer, including embedded image bytes. Existing `.formfield` and `.formshow` formats are unchanged. No saved-picture defaults or migrations changed.
+- Recovery records contain the private project, Studio's stashed project, source id and original project id, origin/name, and complete pending-copy metadata (source, clip, scene id, zone, expected replaced cell). Startup validates the record and opens a private draft without dispatching a show edit or wall update. Studio's original project remains stashed. No dialogs or performance clicks added.
+- A missing/reused source keeps the recovered draft open and refuses Apply. Pending-copy Apply still checks its original scene/cell. Library's normal missing-look auto-close explicitly excludes private drafts, including during asynchronous show loading.
+- Autosave runs after 700 ms of inactivity; normal close flushes the latest draft. Discard writes a null tombstone. Apply flushes the committed show before clearing recovery; failed cleanup reports an error and close retries persistence. Writes are serialized, so an older pending write cannot resurrect a discarded draft.
+- Unreadable JSON or invalid recovery metadata/project is reported and retained; recovery writes are disabled for that session. The committed Studio/show savers remain independent.
+
+Validation: 34 focused Studio/draft tests passed (restart, missing/reused source, pending-copy success/stale-cell refusal, discard, Apply, validated embedded PNG disk roundtrip); 167 Electron tests passed, including large recovery payloads, queued tombstone ordering and corrupt-file preservation. Typecheck and diff whitespace check passed. Full TypeScript suite: 2056 passed, one failure in `macros-ui.test.ts:43` expecting nine dials but seeing two. The identical failure was reproduced from a temporary archive of unmodified base `b2bc361`; unrelated to recovery. The new standalone image test was added after that full-suite invocation and passed in the focused run.
+
+Limits: desktop Electron recovery only; browser-only preview has no new durable draft store. A hard crash can lose edits inside the 700 ms debounce or an unfinished disk write. Restart restores project data and association, not undo/redo history, selected control, phase or Studio's file-path association. Orphan drafts stay private and refuse Apply rather than guessing another source. No mounted React/native Electron restart, GPU or packaging checks; no user data, push or merge. Base already contained `b2bc361`, so no duplicate cherry-pick was needed.
