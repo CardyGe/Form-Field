@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Layer, MacroSlot, ParameterDefinition } from '../shared/types';
 import { MACRO_PINS_MAX, MACRO_SLOTS, fineStep, macroDefinitions } from '../core/project';
-import { pinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../core/macros';
+import { visiblePinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../core/macros';
 
 const SIZE = 30, RADIUS = 12, SWEEP = 270;
 const ARC = 2 * Math.PI * RADIUS * SWEEP / 360, FULL = 2 * Math.PI * RADIUS;
@@ -59,7 +59,7 @@ export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, onContextMenu, 
  * keeps its height; snapshots and randomise appear once the bar is the maker's own (a pin, an unpin or a store).
  */
 export function MacroBar({ layer, edit, onStart, onEnd, fold = false }: { layer: Layer; edit: (change: (l: Layer) => Layer) => void; onStart: () => void; onEnd: () => void; fold?: boolean }) {
-  const pins = pinsOf(layer), defs = macroDefinitions(layer.kind);
+  const pins = visiblePinsOf(layer), defs = macroDefinitions(layer.kind);
   const [flash, setFlash] = useState<{ slot: MacroSlot; stored: boolean } | null>(null), [storing, setStoring] = useState(false);
   // What the last randomise replaced, for the layer it was done on.
   const [before, setBefore] = useState<{ id: string; values: Record<string, number> } | null>(null);

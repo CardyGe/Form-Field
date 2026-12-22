@@ -29,14 +29,16 @@ test('camera errors become plain states', () => {
 });
 
 import { chooseDisplay } from '../src/live/settings';
-test('a display that has gone is replaced, preferring one that is not this screen', () => {
+test('an explicit display survives unplug and replug; only an unset choice receives a default', () => {
   const both = [{ id: 1, primary: true }, { id: 7, primary: false }];
   assert.equal(chooseDisplay(both, 1), 1);
   assert.equal(chooseDisplay(both, 7), 7);
-  assert.equal(chooseDisplay(both, 99), 7);
+  assert.equal(chooseDisplay(both, 99), 99);
   assert.equal(chooseDisplay(both, null), 7);
-  assert.equal(chooseDisplay([both[0]], 7), 1);
-  assert.equal(chooseDisplay([], 7), null);
+  assert.equal(chooseDisplay([both[0]], 7), 7);
+  assert.equal(chooseDisplay([], 7), 7);
+  assert.equal(chooseDisplay(both, chooseDisplay([both[0]], 7)), 7);
+  assert.equal(chooseDisplay([], null), null);
 });
 
 import { SMOKE_STARTS, SMOKE_CONTROLS } from '../src/live/settings';

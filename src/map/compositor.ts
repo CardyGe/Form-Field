@@ -12,7 +12,7 @@ import { ProgramsCompiling } from '../rendering/program-gate';
 import type { Project } from '../shared/types';
 import { drawCommands, ringPx, shownOnWall, stageCommands, type DrawOptions } from './draw';
 import { borderColour, fadeKey } from './edge';
-import { advancePhase, blendAlphas, phaseLoopSeconds, sourceLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
+import { advancePhase, blendAlphas, phaseLoopSeconds, sourceLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, FrameTally, freezeLeaving, glideNow, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Glide, type Playing } from './playout';
 import { isEvolving } from '../core/playback';
 import { LIVE_SOURCE_ID, SPEED_RANGE, STAGE_SIZE, usesLive, type FollowOutline, type Group, type Point, type Shape } from './show';
 import type { BlendKind } from '../perform/types';
@@ -121,8 +121,6 @@ interface Fade {
    */
   border?: { same: boolean; from: Texture | null; alpha: number; run: { texture: Texture; shape: Shape } | null };
 }
-/** A scene switch's glide of a shape's brightness and visibility, from where they were. */
-interface Glide { brightness: number; alpha: number; start: number; duration: number }
 const CHANGE_FADE_MS = 400;
 /** Stagger: how many sources may keep a second of history at once (about 28 to 64 MB of graphics memory each). */
 const MAX_HISTORIES = 4;
@@ -139,7 +137,11 @@ interface Pictures {
 
 export interface SwapResult { id: string; revision: number; result: 'started' | 'failed' | 'lost' }
 export interface CompositorStats {
+  /** New pictures a second: at the last governor level that is every other frame. */
   fps: number;
+  /** Refreshes the display missed in the last second, and whether the always-on flash limiter dimmed the picture in it. */
+  dropped: number;
+  dimmed: boolean;
   /** Governor level: 0 full size; 1 and 2 drawn smaller; 3 also every other frame. */
   level: number;
   /** Sources whose composition could not be prepared, with the reason. */
@@ -237,9 +239,7 @@ export class MapCompositor {
   private restarts = 0;
   private workMs = 0;
   private frameIndex = 0;
-  private framesThisSecond = 0;
-  private secondStarted = 0;
-  private fps = 0;
+  private readonly tally = new FrameTally();
   private edgeBuilds = 0;
   private disposed = false;
   private lost = false;
@@ -311,17 +311,20 @@ export class MapCompositor {
     const fadeMs = typeof fade === 'number' ? fade : undefined;
     const blends = fade !== undefined && typeof fade !== 'number' ? fade : null;
     const duration = fadeMs ?? CHANGE_FADE_MS;
-    // A launch landing on a shape in the middle of a blend starts from the mix on the wall, held before anything changes.
+    // A shape that changes in the middle of a fade or a blend starts from the mix on the wall, held before anything changes.
     if (handover) this.settling = true;
     const blendFor = (id: string): ShapeBlend | undefined => blends?.get(id) ?? (handover ? { kind: 'fade', durationMs: duration } : undefined);
-    const mixes = blends || handover ? this.holdMixes(show, blendFor) : null;
-    // A scene switch glides brightness and visibility from where they were.
-    if (fadeMs !== undefined && fadeMs > 0) {
+    const playingOf = (shape: Shape): Playing => ({ sourceId: shape.sourceId, kinds: shape.sourceId === LIVE_SOURCE_ID ? 'live' : kindsOf(shape.sourceId ? projects.get(shape.sourceId) : null) });
+    const mixes = this.holdMixes(show, blendFor, playingOf);
+    // A scene switch glides brightness and visibility from where they are now, a glide still running included. A cut ends them.
+    if (fadeMs === 0) this.glides.clear();
+    else if (fadeMs !== undefined) {
       for (const shape of show.shapes) {
         const old = before.shapes.find(s => s.id === shape.id);
         if (!old) continue;
-        const wasShown = shownOnWall(before, old, this.options.solo), isShown = shownOnWall(show, shape, this.options.solo);
-        if (old.brightness !== shape.brightness || wasShown !== isShown) this.glides.set(shape.id, { brightness: old.brightness, alpha: wasShown ? 1 : 0, start: this.fadeClock, duration: fadeMs });
+        const from = glideNow(this.glides.get(shape.id), this.fadeClock, old.brightness, shownOnWall(before, old, this.options.solo)), alpha = shownOnWall(show, shape, this.options.solo) ? 1 : 0;
+        if (from.brightness !== shape.brightness || from.alpha !== alpha) this.glides.set(shape.id, { ...from, start: this.fadeClock, duration: fadeMs });
+        else this.glides.delete(shape.id);
       }
     }
     this.show = show;
@@ -341,11 +344,10 @@ export class MapCompositor {
     // Fades start when a shape changes source, or its source changes instrument. The old picture is copied before
     // the old source is let go, so the shape holds it while the new one starts.
     for (const shape of show.shapes) {
-      const next: Playing = { sourceId: shape.sourceId, kinds: shape.sourceId === LIVE_SOURCE_ID ? 'live' : kindsOf(shape.sourceId ? this.projects.get(shape.sourceId) : null) };
-      const was = this.playing.get(shape.id), blend = blendFor(shape.id);
+      const next = playingOf(shape), was = this.playing.get(shape.id), blend = blendFor(shape.id), mix = mixes.get(shape.id);
       // A launch also blends a shape that was dark and plays the same source as it does in Map: it comes up, it does not pop.
       const appears = !!blends?.has(shape.id) && shownOnWall(show, shape, this.options.solo) && !before.shapes.some(s => s.id === shape.id && shownOnWall(before, s, this.options.solo));
-      if (blend && !this.lost && (shouldFade(was, next) || appears)) this.startBlend(shape, was, blend, before, mixes?.get(shape.id));
+      if (blend && !this.lost && (shouldFade(was, next) || appears)) this.startBlend(shape, was, blend, before, mix);
       // Handing back: a shape whose look is still being made ready waits in black, then fades in.
       else if (handover && !this.lost && shape.sourceId !== null && !shape.blocker && !this.fades.has(shape.id) && shownOnWall(show, shape, this.options.solo) && !this.isReady(shape.sourceId)) this.fades.set(shape.id, { from: '#000000', start: null, duration, kind: 'fade' });
       // An applied draft keeps playing its old look until the new one is ready: frame() starts that crossfade.
@@ -353,17 +355,17 @@ export class MapCompositor {
         const old = was!.sourceId === LIVE_SOURCE_ID ? this.live?.current ?? null : isVideoId(was!.sourceId) ? this.videoSlots.get(was!.sourceId)?.current ?? null : was!.sourceId ? this.slots.get(was!.sourceId)?.texture : null;
         const held = this.fades.get(shape.id);
         // Changing again before the last change was ready keeps fading from what is on the wall, not from the colour.
-        const from = old ? this.gpu.copy(old) : held ? held.from : shape.colour;
+        const from = mix ? mix.texture : old ? this.gpu.copy(old) : held ? held.from : shape.colour;
         if (held && held.from !== from && typeof held.from !== 'string') this.gpu.free(held.from);
         if (held) this.dropBorder(held);
         // A picture kept from a Perform blend keeps its own place.
         const kept = held && held.from === from ? held : undefined;
-        this.fades.set(shape.id, { from, start: shape.sourceId === null ? this.fadeClock : null, duration, ...(kept?.fromInv ? { fromInv: kept.fromInv } : {}), ...(kept?.fromAspect ? { fromAspect: kept.fromAspect } : {}) });
+        this.fades.set(shape.id, { from, start: shape.sourceId === null ? this.fadeClock : null, duration, ...(mix ? { fromInv: mix.inv } : {}), ...(kept?.fromInv ? { fromInv: kept.fromInv } : {}), ...(kept?.fromAspect ? { fromAspect: kept.fromAspect } : {}) });
       }
       this.playing.set(shape.id, next);
     }
     // A held mix no blend took is let go.
-    if (mixes) for (const [id, mix] of mixes) if (this.fades.get(id)?.from !== mix.texture) this.gpu.free(mix.texture);
+    for (const [id, mix] of mixes) if (this.fades.get(id)?.from !== mix.texture) this.gpu.free(mix.texture);
     for (const id of [...this.playing.keys()]) if (!show.shapes.some(s => s.id === id)) { this.playing.delete(id); this.endFade(id); }
     // A shape removed mid-glide takes its glide with it, or the stage would be redrawn every frame from then on.
     for (const id of [...this.glides.keys()]) if (!show.shapes.some(s => s.id === id)) this.glides.delete(id);
@@ -461,23 +463,25 @@ export class MapCompositor {
     const t = this.slots.get(id)?.texture;
     return t ? { texture: t } : null;
   }
-  /** For every shape a launch lands on while it is still blending: the mix on the wall now, as one picture. */
-  private holdMixes(show: PlayShow, blendFor: (shapeId: string) => ShapeBlend | undefined): Map<string, { texture: Texture; inv: H3 }> {
+  /** For every shape that changes what it plays while it is still fading or blending: the mix on the wall now, as one picture. */
+  private holdMixes(show: PlayShow, blendFor: (shapeId: string) => ShapeBlend | undefined, playingOf: (shape: Shape) => Playing): Map<string, { texture: Texture; inv: H3 }> {
     const out = new Map<string, { texture: Texture; inv: H3 }>();
     if (this.lost || this.disposed) return out;
     for (const shape of show.shapes) {
       const blend = blendFor(shape.id), was = this.playing.get(shape.id);
-      if (!blend || blend.kind === 'cut' || !(blend.durationMs > 0) || !was || was.sourceId === shape.sourceId || !this.fades.has(shape.id)) continue;
-      const mix = this.holdMix(shape.id);
+      if (!was || !this.fades.has(shape.id)) continue;
+      if (blend ? blend.kind === 'cut' || !(blend.durationMs > 0) || was.sourceId === shape.sourceId : !shouldFade(was, playingOf(shape))) continue;
+      // A shape a scene is still gliding out is on the wall too. A launch brings such a shape up from black, as any dark one.
+      const mix = this.holdMix(shape.id, !blend && this.glides.has(shape.id));
       if (mix) out.set(shape.id, mix);
     }
     return out;
   }
   /** A shape in the middle of a blend, as one picture of what is on the wall now. Null when it has none to hold. */
-  private holdMix(shapeId: string): { texture: Texture; inv: H3 } | null {
+  private holdMix(shapeId: string, gliding = false): { texture: Texture; inv: H3 } | null {
     // As it was last drawn, links and all, so the held picture is the one on the wall.
     const drawn = this.drawn.show.shapes.find(s => s.id === shapeId);
-    if (!drawn || drawn.blocker || !shownOnWall(this.drawn.show, drawn, this.options.solo)) return null;
+    if (!drawn || drawn.blocker || (!gliding && !shownOnWall(this.drawn.show, drawn, this.options.solo))) return null;
     const picture = this.pictureOf(drawn, this.drawn.show, this.fadeClock);
     if (!picture || !picture.from) return null; // its blend had just finished
     const b = picture.p.box, x = Math.max(0, Math.floor(b.x)), y = Math.max(0, Math.floor(b.y));
@@ -600,7 +604,7 @@ export class MapCompositor {
     if (this.frozen) return;
     if (this.show.links?.length || this.show.sources.some(s => s.tempoSync)) this.dirty = true;
   }
-  setFrozen(frozen: boolean): void { if (frozen !== this.frozen) { this.frozen = frozen; this.frozenSignals = this.signals; this.live?.setFrozen(frozen); for (const v of this.videoSlots.values()) v.setFrozen(frozen); this.dirty = true; } }
+  setFrozen(frozen: boolean): void { if (frozen !== this.frozen) { this.frozen = frozen; this.frozenSignals = this.signals; this.live?.setFrozen(frozen); this.dirty = true; } }
 
   // ---- Live in Map ----
   private adjusted = 0;
@@ -765,14 +769,16 @@ export class MapCompositor {
       const bpms = [this.signals['tempo.bpm'], this.carriedTempo.get(source.id), this.perform ? this.showBpm : undefined];
       if (clocked) slot.orbitalClock.loop = sourceLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms);
       if (hasMeridian(slot.project)) slot.renderer.paceMeridian(paceMs);
+      slot.renderer.liveSimulationLevel = this.governor.level;
       if (!draw) continue;
       // Drawn once, at the size of the largest place it lands on the stage.
       // Sized from the shapes as set, not as links move them: a zoom on the bass would otherwise resize the instrument many times a second.
       // A source kept ready is not on a shape yet: it is sized for the largest shape there is, so it never has to grow when it lands.
       const places = waiting ? this.show.shapes.filter(s => !s.blocker) : [...users, ...(fading?.shapes ?? []).filter(s => !users.includes(s))];
-      // Meridian keeps its full size: smaller would soften its lines. Its own governor gives up bloom, tearing and small marks instead.
+      // Meridian keeps sharp lines. Clouds keep a stable aspect and history: rounded scaled sizes can recreate their fixed simulation.
+      // Their own live fallback reduces simulation work instead.
       const meridian = hasMeridian(slot.project);
-      const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), meridian ? 1 : scale);
+      const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), (meridian || slot.project.layers.some(layer => layer.kind === 'smokecloud')) ? 1 : scale);
       try {
         if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt);
         slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now, loop: phaseLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms) }, true, clocked ? slot.orbitalClock : undefined);
@@ -796,8 +802,8 @@ export class MapCompositor {
     // Each video's newest frame, once for every shape that plays it.
     for (const [id, slot] of this.videoSlots) {
       const had = !!this.videoTextures.get(id);
-      // Perform: a video kept ready waits on its first picture until a shape plays it.
-      const idle = this.armed.includes(id) && !fadingFrom.has(id) && !this.show.shapes.some(s => s.sourceId === id && !s.blocker);
+      // A video no shape on the wall shows (all hidden, soloed away, or only kept ready for Perform) waits on its last picture, not decoding.
+      const idle = !fadingFrom.has(id) && !this.show.shapes.some(s => s.sourceId === id && !s.blocker && (shownOnWall(this.show, s, this.options.solo) || this.glides.has(s.id)));
       if (idle && had) { slot.holdArmed(); continue; }
       slot.setFrozen(this.frozen);
       // Perform's speed and bar for this video (1 and 0 without a show): the slot keeps a locked loop on the beat grid with them.
@@ -837,8 +843,8 @@ export class MapCompositor {
     if (drawn) this.workMs = this.workMs ? this.workMs * .95 + work * .05 : work;
     // The governor judges frames that draw; an idle frame says nothing about how heavy the show is.
     if (!this.frozen && drawn) this.governor = meridianFirst(governorStep(this.governor, frameCost(work, seconds * 1000)), this.meridianReduction());
-    this.framesThisSecond++;
-    if (now - this.secondStarted >= 1000) { this.fps = this.framesThisSecond * 1000 / (now - this.secondStarted); this.framesThisSecond = 0; this.secondStarted = now; }
+    // A frame the instruments sat out shows no new picture; Freeze holds one on purpose, at the wall's full rate.
+    this.tally.push(now, draw || this.frozen, Math.min(this.flashCorrection.gain, this.flashCorrection.redScale));
     return drawn;
   }
 
@@ -877,7 +883,7 @@ export class MapCompositor {
 
   stats(): CompositorStats {
     return {
-      fps: Math.round(this.fps), level: this.governor.level,
+      fps: Math.round(this.tally.fps), dropped: this.tally.dropped, dimmed: this.tally.dimmed, level: this.governor.level,
       failing: [
         // Capped, so one long error cannot push the whole report (and Perform's landings with it) over its size limit.
         ...[...this.slots].filter(([, s]) => s.failed).map(([id, s]) => ({ id, reason: s.failed!.length > 200 ? `${s.failed!.slice(0, 199)}…` : s.failed! })),
@@ -1163,11 +1169,9 @@ export class MapCompositor {
         const show = this.drawn.show;
         for (const shape of show.shapes) {
           const glide = this.glides.get(shape.id), shown = shownOnWall(show, shape, this.options.solo);
-          const t = glide ? fadeAlpha(glide.start, now, glide.duration) : 1;
-          if (glide && t >= 1) this.glides.delete(shape.id);
-          const alpha = (glide && t < 1 ? glide.alpha + ((shown ? 1 : 0) - glide.alpha) * t : shown ? 1 : 0) * (this.drawn.opacity.get(shape.id) ?? 1);
+          if (glide && fadeAlpha(glide.start, now, glide.duration) >= 1) this.glides.delete(shape.id);
+          const at = glideNow(glide, now, shape.brightness, shown), alpha = at.alpha * (this.drawn.opacity.get(shape.id) ?? 1), { brightness } = at;
           if (alpha <= 0) continue;
-          const brightness = glide && t < 1 ? glide.brightness + (shape.brightness - glide.brightness) * t : shape.brightness;
           this.drawShape(brightness === shape.brightness ? shape : { ...shape, brightness }, now, alpha);
         }
       } else this.glides.clear();

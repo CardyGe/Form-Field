@@ -12,7 +12,7 @@
   .cam-shell .cam-bar .text-button.live-toggle:not(.on, .flash-guard) { border-color: color-mix(in oklab, var(--ff-live) 45%, var(--ff-bg)); color: var(--ff-live); }
   .cam-shell .cam-bar .text-button.live-toggle:not(.on, .flash-guard):hover:not(:disabled) { background: color-mix(in oklab, var(--ff-live) 14%, var(--ff-bg)); }
   .cam-shell .cam-bar .text-button.live-toggle.on { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); }
-  /* The guard is a status chip: a green dot and its state word; off turns it red and shouting. */
+  /* The guard is a status chip; its off dot stays neutral. */
   .cam-shell .cam-bar .text-button.flash-guard { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; border-color: var(--ff-line2); color: var(--ff-muted); }
   .cam-shell .cam-bar .text-button.flash-guard::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ff-next); }
   .cam-shell .cam-bar .text-button.flash-guard.on { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); font-weight: 600; }
@@ -103,4 +103,18 @@
   .cam-shell .cam-looks .text-button:hover { background: var(--ff-hover); color: var(--ff-text); }
   .cam-shell .cam-looks .text-button:active { background: var(--ff-line2); }
   .cam-shell .cam-looks .text-button[aria-pressed="true"] { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }
+}
+
+@layer shell {
+  .cam-shell .cam-bar .text-button.flash-guard:not(.on)::before { background: var(--ff-line2); }
+  @media (max-width: 1180px) {
+    /* Keep a useful stage with the library open; labels stack inside the side columns. */
+    .cam-shell .live-body { grid-template-columns: 180px minmax(220px, 1fr) 220px; }
+    .cam-shell .cam-col { --cam-label: 64px; padding-inline: 8px; }
+    .cam-shell .cam-look { --cam-label: 72px; }
+    .cam-shell .cam-col .live-control { grid-template-columns: minmax(0, 1fr) 32px; row-gap: 0; }
+    .cam-shell .cam-col .live-control > span { grid-column: 1 / -1; white-space: normal; }
+    .cam-shell .cam-looks { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
+    .cam-shell .cam-looks .text-button { flex: none; min-height: 28px; }
+  }
 }

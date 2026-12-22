@@ -39,6 +39,17 @@ export function applyPerformMessage(p: WallPerform, m: MapMessage): WallPerform 
   }
 }
 
+/**
+ * This page's steady clock (timeOrigin + performance.now()) to system time, in ms. The two windows' steady clocks part by as long as the
+ * Mac sleeps, so a launch crosses between them in system time and each end turns it over at once: a system clock set later moves nothing queued.
+ */
+export const toSystemMs = (): number => Date.now() - (performance.timeOrigin + performance.now());
+/** A launch message with its time moved by `ms`; any other message as it is. The wall checks it afterwards. */
+export function shiftLaunch(message: unknown, ms: number): unknown {
+  const m = message as { type?: unknown; launch?: { atMs?: unknown } } | null;
+  return m?.type === 'performLaunch' && typeof m.launch?.atMs === 'number' ? { ...m, launch: { ...m.launch, atMs: m.launch.atMs + ms } } : message;
+}
+
 /** The first bar line after now on this launch's own grid, however long the wall stalled. */
 const nextBar = (l: WallLaunch, nowMs: number) => l.atMs + (Math.floor((nowMs - l.atMs) / l.barMs) + 1) * l.barMs;
 

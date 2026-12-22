@@ -59,7 +59,7 @@ test('studio commands keep today\'s keys', () => {
 test('studio letters stay out of text fields, file keys do not, undo leaves native text undo alone', () => {
   const { press } = setup();
   const typing = ctx({ typing: true, focusTag: 'INPUT' });
-  for (const code of ['KeyF', 'KeyL', 'KeyI', 'Space']) assert.equal(press(k({ code }), typing), null, code);
+  for (const code of ['KeyF', 'KeyI', 'Space']) assert.equal(press({ ...k({ code }), target: { tagName: 'INPUT', type: 'text' } } as unknown as KeyLike, typing)?.handled, false, code);
   // In a text entry ⌘Z and ⇧⌘Z are the field's own: the command lets the key through.
   const inField = (key: KeyLike, target: object) => ({ ...key, target }) as unknown as KeyLike;
   const textBox = { tagName: 'INPUT', type: 'text' };
@@ -177,4 +177,16 @@ test('⌘Z and ⇧⌘Z undo the composition while a dropdown or slider has focus
 test('Escape (Close) is a key only: hidden from search and the menu', () => {
   const { r } = setup();
   assert.equal(r.all().find(c => c.id === 'view.escape')?.hidden, true);
+});
+
+test('view keys work after a slider and keep select, text and native Space controls alone', () => {
+  const { press } = setup();
+  const on = (code: string, target: object) => ({ ...k({ code }), target }) as unknown as KeyLike;
+  for (const code of ['KeyF', 'KeyI', 'Space']) {
+    assert.equal(press(on(code, { tagName: 'INPUT', type: 'range' }), ctx({ typing: true }))?.handled, true);
+    for (const target of [{ tagName: 'SELECT' }, { tagName: 'TEXTAREA' }, { tagName: 'INPUT', type: 'text' }]) {
+      assert.equal(press(on(code, target), ctx({ typing: true }))?.handled, false);
+    }
+  }
+  for (const type of ['checkbox', 'color']) assert.equal(press(on('Space', { tagName: 'INPUT', type }), ctx({ typing: true }))?.handled, false);
 });

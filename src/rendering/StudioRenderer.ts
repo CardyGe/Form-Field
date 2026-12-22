@@ -233,6 +233,8 @@ export class StudioRenderer {
   private readonly liquid: THREE.ShaderMaterial;
   private readonly liquidLayouts = new Map<string, THREE.DataTexture>();
   private scope: ScopeRenderer | null = null;
+  /** Wall-only overload fallback. Exact sampling bypasses live stepping entirely. */
+  liveSimulationLevel = 0;
   private smokeClouds: SmokeCloudRenderer | null = null;
   private plainOver: THREE.ShaderMaterial | null = null;
   /** For checks: draws every layer through the full compositor. */
@@ -1124,7 +1126,7 @@ export class StudioRenderer {
     const cycles = Math.max(1, Math.round(number(layer, 'cycles', 1)));
     const localPhase = phase * cycles;
     if (isInstrument(layer.kind)) {
-      this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration,orbitalClock,this.previewPlaying,plain);
+      this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration,orbitalClock,this.previewPlaying,plain,this.liveLoop);
     } else if (layer.kind === 'orbital') {
       this.orbital ??= new OrbitalRenderer();
       this.orbital.draw(this.renderer, this.source, layer, phase, duration, this.width, this.height, orbitalClock, this.previewPlaying);
@@ -1149,7 +1151,7 @@ export class StudioRenderer {
       this.scope.draw(this.renderer, layer, localPhase, this.width, this.height, this.source, (m, t) => this.draw(m, t), smokeAudio, { exact: this.exactFeedback, playing: this.previewPlaying, duration });
     } else if (layer.kind === 'smokecloud') {
       this.smokeClouds ??= new SmokeCloudRenderer();
-      this.smokeClouds.draw(this.renderer, layer, original, localPhase, this.width, this.height, this.source, smokeAudio, { exact: this.exactFeedback, playing: this.previewPlaying, duration });
+      this.smokeClouds.draw(this.renderer, layer, original, localPhase, this.width, this.height, this.source, smokeAudio, { exact: this.exactFeedback, playing: this.previewPlaying, duration, liveLevel: this.liveSimulationLevel });
     } else if (layer.kind === 'liquid') {
       const u = this.liquid.uniforms;
       u.uAspect.value = aspect; u.uPhase.value = localPhase;
@@ -2336,8 +2338,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       if (!changed && state.exact && distance === 1) this.feedbackRun(original, state, frame, frame, total, duration);
       else warmUp(full);
     } else if (distance === 0 && !changed) {
-      // Nothing new: only continue a background settle, or start one for a trail still short when the picture came to rest.
-      if ((paused || this.phaseHeld) && state.depth < full && !state.settle) this.startSettle(state, key, frame, full);
+      // Pausing rebuilds any inexact history, even a long edited trail. A held live source keeps its long trail.
+      if (!state.exact && (paused || (this.phaseHeld && state.depth < full)) && !state.settle) this.startSettle(state, key, frame, full);
     } else if (distance === 0) {
       if (state.previousValid) {
         this.feedbackStep(original, phaseAtFrame(frame, total), total, duration, state.next, state.current);

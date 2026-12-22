@@ -91,3 +91,16 @@ test('Map listens for a restored graphics context after the renderer it prepares
   assert.ok(made > 0 && source.indexOf("canvas.addEventListener('webglcontextrestored'", made) > made);
   assert.equal(source.slice(source.indexOf('const canvas = document.createElement', source.indexOf('private slot(')), made).includes('webglcontextrestored'), false);
 });
+
+test('Morphogen: a refused compilation step does not advance simulation time', () => {
+  const renderer: Rig = new MorphogenRenderer(), layer = createLayer('morphogen');
+  let attempts = 0;
+  const field = { time: 2, drawn: null, engine: { step(_seconds: number, time: number) {
+    assert.equal(time, 2 + 1 / 60);
+    if (++attempts === 1) throw new Error('programs still compiling');
+  } } };
+  assert.throws(() => renderer.step(field, layer, 640, 360, 1 / 60, 1000 / 60));
+  assert.equal(field.time, 2); assert.equal(field.drawn, null);
+  renderer.step(field, layer, 640, 360, 1 / 60, 1000 / 60);
+  assert.equal(field.time, 2 + 1 / 60); assert.equal(typeof field.drawn, 'string');
+});

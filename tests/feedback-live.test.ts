@@ -83,3 +83,17 @@ test('feedback: a new render size while playing carries the trail over', () => {
   assert.equal(rig.copies, 2);
   assert.equal(state.current.width, 1440); assert.equal(state.next.height, 810); assert.equal(state.exact, false);
 });
+
+test('feedback: long edited live history settles exactly on pause, while held live history stays', () => {
+  const rig = feedbackRig(true);
+  for (let i = 0; i < 1200; i++) draw(rig, echo({ hue: i / 2400 }), i / 300 * TAU, 300);
+  const layer = echo({ hue: 1199 / 2400 }), phase = 1199 / 300 * TAU;
+  const state = rig.feedbackStates.get('echo');
+  assert.ok(state.depth >= 300); assert.equal(state.exact, false);
+  assert.equal(draw(rig, layer, phase, 300).steps, 0, 'held live keeps its long trail');
+  rig.previewPlaying = false;
+  draw(rig, layer, phase, 300);
+  assert.ok(state.settle || state.exact, 'pause must start settling even with a long trail');
+  for (let i = 0; i < 1000 && rig.needsRefresh(); i++) draw(rig, layer, phase, 300);
+  assert.equal(state.exact, true); assert.equal(rig.needsRefresh(), false);
+});

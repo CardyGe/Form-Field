@@ -63,9 +63,9 @@ export function advancePhase(phase: number, seconds: number, project: Project, s
 
 /**
  * The frame-rate governor. level 0 draws instruments at full size; each step lowers their drawing size
- * (GOVERNOR_SCALES), and the last also draws them every other frame. slow and fast count consecutive frames.
+ * (GOVERNOR_SCALES), and the last also draws them every other frame. slow and fast count consecutive frames; debt catches repeated expensive frames between cheap callbacks.
  */
-export interface Governor { level: 0 | 1 | 2 | 3; slow: number; fast: number }
+export interface Governor { level: 0 | 1 | 2 | 3; slow: number; fast: number; debt?: number }
 export const GOVERNOR_SCALES = [1, 0.75, 0.5, 0.5] as const;
 /** A frame slower than this is late (the 16.7 ms budget at 60 fps, less a margin). */
 const LATE_MS = 15;
@@ -88,19 +88,54 @@ export function frameCost(workMs: number, intervalMs: number): number {
   return intervalMs > MISSED_REFRESH_MS && intervalMs < STALL_MS ? Math.max(workMs, intervalMs) : workMs;
 }
 
+/** An interval this share over the display's own means a refresh was missed; the display's own is this low share of a second's intervals. */
+const MISSED_SHARE = 1.5, REFRESH_PERCENTILE = .25;
+/** A display that reads slower is believed slowly (2 % a second), so a slow show is not taken for a slow display. */
+const REFRESH_DRIFT = 1.02;
+/** Below this the limiter is really dimming the picture, not finishing its release. */
+const DIMMED_BELOW = .95;
+
+/**
+ * An output's last second, for the operator: the frames that showed a new picture, the refreshes missed (counted against
+ * the display's own rate, so a 30 Hz projector misses none), and whether the always-on flash limiter dimmed the picture.
+ */
+export class FrameTally {
+  fps = 0; dropped = 0; dimmed = false;
+  private readonly intervals: number[] = [];
+  private refresh = Infinity; private drawn = 0; private lowest = 1; private since: number | null = null; private last = 0;
+
+  push(now: number, drew: boolean, light: number): void {
+    if (this.since === null) { this.since = this.last = now; return; }
+    this.intervals.push(now - this.last); this.last = now;
+    if (drew) this.drawn++;
+    this.lowest = Math.min(this.lowest, light);
+    if (now - this.since < 1000) return;
+    const usual = [...this.intervals].sort((a, b) => a - b)[Math.floor(this.intervals.length * REFRESH_PERCENTILE)];
+    this.refresh = Math.min(usual, this.refresh * REFRESH_DRIFT);
+    this.dropped = this.intervals.reduce((n, ms) => n + (ms > this.refresh * MISSED_SHARE ? Math.round(ms / this.refresh) - 1 : 0), 0);
+    this.fps = this.drawn * 1000 / (now - this.since); this.dimmed = this.lowest < DIMMED_BELOW;
+    this.intervals.length = 0; this.drawn = 0; this.lowest = 1; this.since = now;
+  }
+}
+
 export function governorStep(g: Governor, frameMs: number): Governor {
+  if (!Number.isFinite(frameMs) || frameMs < 0) return g;
+  // Bound single spikes, but retain sustained excess work across cheap callbacks.
+  // 900 ms of accumulated excess cannot be supplied by one compilation or dialog.
+  const debt = Math.min(900, Math.max(0, (g.debt ?? 0) + Math.min(100, frameMs) - LATE_MS));
+  if (debt >= 900 && g.level < 3) return { level: (g.level + 1) as Governor['level'], slow: 0, fast: 0, debt: 0 };
   if (frameMs > LATE_MS) {
     const slow = g.slow + 1;
-    if (slow >= STEP_DOWN_AFTER && g.level < 3) return { level: (g.level + 1) as Governor['level'], slow: 0, fast: 0 };
-    return { level: g.level, slow, fast: 0 };
+    if (slow >= STEP_DOWN_AFTER && g.level < 3) return { level: (g.level + 1) as Governor['level'], slow: 0, fast: 0, debt: 0 };
+    return { level: g.level, slow, fast: 0, debt };
   }
   if (frameMs < EASY_MS) {
     const fast = g.fast + 1;
-    if (fast >= STEP_UP_AFTER && g.level > 0) return { level: (g.level - 1) as Governor['level'], slow: 0, fast: 0 };
-    return { level: g.level, slow: 0, fast };
+    if (fast >= STEP_UP_AFTER && g.level > 0) return { level: (g.level - 1) as Governor['level'], slow: 0, fast: 0, debt: 0 };
+    return { level: g.level, slow: 0, fast, debt };
   }
   // Inside budget but without room to spare: hold, and start counting again.
-  return { level: g.level, slow: 0, fast: 0 };
+  return { level: g.level, slow: 0, fast: 0, debt };
 }
 
 /** At the last level instruments are drawn every other frame; the shapes keep their last picture in between. */
@@ -176,6 +211,14 @@ export function fadeAlpha(startedMs: number, nowMs: number, durationMs = 400): n
   // A fade of no time is a cut: done at once (never 0 / 0).
   if (!(durationMs > 0)) return 1;
   return Math.min(1, Math.max(0, (nowMs - startedMs) / durationMs));
+}
+
+/** A scene switch's glide of a shape's brightness and visibility, from where they were. */
+export interface Glide { brightness: number; alpha: number; start: number; duration: number }
+/** Where a glide to this brightness and visibility has got to; with none, it is there. */
+export function glideNow(glide: Glide | undefined, nowMs: number, brightness: number, shown: boolean): { brightness: number; alpha: number } {
+  const t = glide ? fadeAlpha(glide.start, nowMs, glide.duration) : 1, alpha = shown ? 1 : 0;
+  return glide && t < 1 ? { brightness: glide.brightness + (brightness - glide.brightness) * t, alpha: glide.alpha + (alpha - glide.alpha) * t } : { brightness, alpha };
 }
 
 /** How much of the outgoing and incoming picture to show, t from 0 to 1. A cut is done at once; a dip goes through black at the halfway point. */

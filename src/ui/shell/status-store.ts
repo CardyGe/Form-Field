@@ -1,15 +1,30 @@
 // What the status line at the foot of every workspace shows: help for what the pointer is over, warnings that stay
 // until their own id clears them, the Meridian flash guard, and the projector's frame rate. No timers: a warning goes
 // when whatever raised it says so.
+import { GOVERNOR_SCALES } from '../../map/playout';
 
 export interface ProjectorInfo { fps: number; dropped: number }
+/** How an open output keeps up; all at rest while it does. */
+export interface OutputHealth { dropped: number; /** The flash limiter is dimming the picture. */ dimmed: boolean; /** The quality given up, in words. */ quality: string | null }
+export const HEALTHY: OutputHealth = { dropped: 0, dimmed: false, quality: null };
+/** One or two missed refreshes in a second are nobody's problem, and would flicker in the line. */
+const DROPPED_SHOWN_FROM = 3;
+/** Map's level first: its last one halves the rate. Meridian keeps its size and gives up its own detail instead. */
+export function outputHealth(report: { level?: number; dropped?: number; dimmed?: boolean; meridianReduced?: boolean }): OutputHealth {
+  const { level = 0, dropped = 0 } = report;
+  return {
+    dropped: dropped >= DROPPED_SHOWN_FROM ? dropped : 0, dimmed: report.dimmed === true,
+    quality: level > 0 ? `instruments at ${GOVERNOR_SCALES[level] * 100} %${level === 3 ? ', every other frame' : ''}` : report.meridianReduced ? 'Meridian detail reduced' : null,
+  };
+}
+
 export interface StatusWarning { id: string; text: string }
 export interface StatusState {
   help: string | null;
   warnings: StatusWarning[];
   /** The open projector's frame rate, or null with none open. `dropped` is shown only above zero. */
   projector: ProjectorInfo | null;
-  /** A workspace's own note on how the projector keeps up (Map's governor: "instruments drawn at 75 %"). */
+  /** The quality the projector gave up to keep up ("instruments at 75 %"); null at full quality. */
   projectorDetail: string | null;
   /** The showing workspace's own everyday status (Map's "Ready", Camera's source), read where there is no help. */
   note: string | null;

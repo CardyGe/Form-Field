@@ -1,0 +1,78 @@
+PASS shell 59s
+PASS perform 100s
+PASS live-ui 58s
+PASS workspace-ui 137s
+FAIL perform-contexts 147s
+ds":60,"made":24,"lost":[],"dead":[],"stageLost":false,"blackSamples":0,"movedSamples":57,"failing":[],"fewestSources":24,"fps":34,"level":0},"perform":{"cutLateMs":47,"fade":{"early":0.23,"late":0.73},"jump":{"usual":4.3,"atBlend":0.45,"atStop":4.78,"before":144.6,"after":132.9},"dip":{"before":145.6,"middle":4.6,"after":143.9},"fadeUp":0.22,"border":{"full":255,"fadeUpQuarter":0.23,"dipMiddle":0.05,"fadeLowest":1,"stopHalf":0.51,"stopEnd":0},"video":{"duration":2,"rate":[1,2,1],"offGrid":{"plain":0.028,"doubled":0.008,"back":0.012,"released":0.012},"heldMoved":0},"hue":{"plain":[235.5,91.6,104.2],"turned":[106.5,236.5,93.1]},"endFill":[0,0,0,0],"end":{"frames":99,"fewestLit":140,"lit":3600},"endDark":{"litBefore":0,"final":99.2,"biggestStep":0.21,"riseMs":825},"released":47,"reopened":{"frames":247,"flat":0,"settled":73.1,"peakOverSettled":1,"riseMs":400}}}
+PERFORM CONTEXT CHECK FAILED
+PASS graphics-ui 5s
+PASS projection-media-ui 13s
+FAIL instruments-ui 138s
+    "  - waiting for getByLabel('Pattern scale value', { exact: true })"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v25.8.1
+PASS randomizer-ui 285s
+PASS ui-legacy 204s
+PASS kaleidoscope-ui 23s
+PASS perform-dials 10s
+PASS midi-follow 4s
+PASS crash-recovery 17s
+PASS context-recovery-outputs:5 13s
+PASS canvas-interaction 99s
+PASS sound-tunnel 41s
+PASS map-kaleidoscope 18s
+FAIL map 900s
+ok    a MIDI note fires Drop once and Hold once through their links
+ok    Freeze holds the Conductor and evolution; a scene of the same source does not jump it; Blackout wins
+ok    a mixed Dense, Pulse and Evolve strobe is brought within the limit in real wall pixels, inside the stage corners
+ok    repeated bursts stay within the limit in real wall pixels, from their first burst
+
+KILLED: timeout
+PASS instruments 211s
+PASS moire 14s
+FAIL strata 77s
+FAIL cost: 1080: plain 3.37, Across +5.19, Rays +5.79, Rays, Dots +6.21 ms (limit +4); 2160: plain 10.53, Across +14.80, Rays +17.78, Rays, Dots +20.82 ms (limit +12)
+PASS forms: 0: seam 0.008, moves 44.2, lit 95%, still 0.000; 1: seam 0.009, moves 36.3, lit 50%, still 0.000; 2: seam 0.004, moves 9.5, lit 35%, still 0.000; 3: seam 0.003, moves 27.4, lit 78%, still 0.000; 4: seam 0.016, moves 28.9, lit 55%, still 0.000
+FAIL instrument-cost: 1080: form 0 +11.58, form 1 +8.28, form 2 +11.49, form 3 +15.38, form 4 +10.52 ms (limit +6); 2160: form 0 +31.16, form 1 +23.24, form 2 +36.60, form 3 +48.54, form 4 +29.78 ms (limit +16)
+PASS instrument-sheet: instrument.png, forms.png in work/strata (look at them)
+PASS sheet: sparkle.png, sheet.png, crops.png in work/strata (look at them)
+14 passed, 3 failed
+FAIL live-people 0s
+    '  - [pid=N/A] starting temporary directories cleanup',
+    '  - [pid=N/A] finished temporary directories cleanup'
+  ]
+}
+
+Node.js v25.8.1
+PASS every-kind 678s
+FAIL signal-path 397s
+, 20 bands, burst 8 18.02 (-1.72), CRT (defaults) 18.24 (-1.49), CRT Dots, 1080 lines, curve .5 18.55 (-1.18), JPEG damage (defaults) 20.43 (+0.70), JPEG damage Block 4 24.57 (+4.84), Databend Echo (defaults) 20.95 (+1.22), Databend Echo Repeats 8 Split 1 22.25 (+2.52), All five (defaults) 27.74 (+8.01), All five, heaviest 32.08 (+12.35) | 3840x2160 (median of 3 rounds of 30 frames): Plain 62.75 ms (60.73 to 64.18); VHS (defaults) 78.31 (+15.57), VHS Colour bleed 1 93.51 (+30.76), Dropout (defaults) 57.70 (-5.05), Dropout Hold line, 20 bands, burst 8 59.65 (-3.10), CRT (defaults) 61.82 (-0.93), CRT Dots, 1080 lines, curve .5 60.99 (-1.75), JPEG damage (defaults) 66.05 (+3.30), JPEG damage Block 4 79.65 (+16.90), Databend Echo (defaults) 71.60 (+8.85), Databend Echo Repeats 8 Split 1 76.51 (+13.77), All five (defaults) 89.50 (+26.75), All five, heaviest 120.20 (+57.45)
+45 passed, 3 failed
+FAIL live 472s
+ok    meridian: if the limiter cannot run, the picture stays and a warning shows
+ok    meridian: with the Output guard off the limiter does not run, says nothing, and the picture is as drawn
+ok    meridian: the Output guard switched off mid-strobe lets the limit go over seconds, never in one frame
+ok    meridian: the Output guard switched on over a bright picture holds it from there, with no dip to black
+ok    meridian: two minutes at 1080p with the crowd test source
+ok    no page errors
+FAIL sort 354s
+0x720 (20 frames a round): plain 9.25 ms; Across (angle 90) +10.90 (spread 21.2, 28 MiB), Across angle 45 +14.96 (spread 21.4, 53 MiB), Rays +15.72 (spread 13.0, 41 MiB), Rings +19.27 (spread 16.3, 41 MiB) | 1920x1080 (20 frames a round): plain 18.77 ms; Across (angle 90) +17.68 (spread 4.0, 63 MiB), Across angle 45 +23.71 (spread 3.8, 119 MiB), Rays +17.81 (spread 5.8, 67 MiB), Rings +20.88 (spread 3.5, 67 MiB) | 3840x2160 (10 frames a round): plain 61.07 ms; Across (angle 90) +5.66 (spread 9.1, 111 MiB), Across angle 45 +7.05 (spread 9.6, 166 MiB), Rays +12.37 (spread 14.6, 167 MiB), Rings +20.00 (spread 10.9, 167 MiB) | first frame after prepare (Across) 70.7 ms; switching shape without preparing again: Rays first 69.9 ms against steady 45.7, Rings first 50.1 ms against steady 50.7; on a renderer prepared with sort off, the first Rings frame 62.9 ms
+29 passed, 3 failed, 1 inconclusive
+FAIL tiles 352s
+4.87 to 18.66); LED Round pitch 10 (default) 17.51 (+2.47), LED Round pitch 2 17.01 (+1.97), LED Stripes pitch 2 17.35 (+2.30), Characters size 16 (default) 18.89 (+3.85), Characters size 4 17.80 (+2.75), Characters size 4, 8 swaps 18.96 (+3.92), Mosaic size 18 (default) 21.57 (+6.53), Mosaic size 3 21.37 (+6.33), Brick size 3 19.24 (+4.19), Beads size 3 20.26 (+5.22), All three, smallest 25.59 (+10.54) | 3840x2160 (median of 3 rounds of 30 frames): Plain 77.36 ms (62.10 to 78.99); LED Round pitch 10 (default) 75.13 (-2.23), LED Round pitch 2 71.74 (-5.62), LED Stripes pitch 2 68.35 (-9.00), Characters size 16 (default) 75.07 (-2.29), Characters size 4 78.05 (+0.69), Characters size 4, 8 swaps 75.60 (-1.76), Mosaic size 18 (default) 92.69 (+15.33), Mosaic size 3 97.13 (+19.78), Brick size 3 84.34 (+6.98), Beads size 3 86.44 (+9.09), All three, smallest 110.41 (+33.06)
+37 passed, 3 failed
+FAIL warp 485s
+smooth 16:9 picture: 6 of 54 cases with more hard steps than the fold alone, most 0.07% against 0.00% at Unroll + Liquid Chaos .5; busy 16:9 picture: 48 of 54 cases with more hard steps than the fold alone, most 25.76% against 0.00% at Kaleidoscope + Liquid Chaos .5
+PASS picture-driver: 36 cases at 480x270, one pose in the frame and one past it; 0 where Luma moves some held pixel over 2 texels less than the rest (limit 0); most 0.00% of held pixels at Left-right + Warp Noise .15 + Luma, x 0.1, where Luma's move runs from 40.4 to 40.6 texels; every case moves at least 40.6
+PASS picture-hold: 324 cases at 480x270, 2 in-frame and 4 partly off-frame poses; 0 where the hold pulls neighbouring reads more than 3 texels further apart (limit 0); most 0.00% of held pixels at Left-right + Warp Noise .15, x 0.18; widest 0.5 texels at Left-right + Liquid Flow .4 with trail, x 0.35
+73 passed, 3 failed
+FAIL colour-time 900s
+PASS time-vortex: Twist .5 moves Rings by 72.351 (at least 1); phase 0 and TAU match byte for byte; seam (TAU - 1e-4 against 0) mean 0.0305 (limit 0.1)
+PASS time-shift-sweep: distance from shift 0: 0.0001: 0.266, 0.001: 2.134, 0.01: 11.744, 0.1: 55.736 (smallest under .5, rising with shift); route held at 0 against plain 0.0286 (limit .05); warp at shift 1 moves 73.445 (at least 1)
+PASS time-future: Future against reversed Past: worst 0, 0 values over 1 (limit 1); Future differs from Past at the same phase by 60.080; phase 0 and TAU match byte for byte; seam (TAU - 1e-4 against 0) mean 0.0309 (limit 0.1)
+PASS time-seek: frame 40 directly and after frames 0 to 40 byte-identical; look moves the plain layer by 64.666
+
+KILLED: timeout
