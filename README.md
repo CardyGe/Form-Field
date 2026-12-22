@@ -206,7 +206,7 @@ Six Strata looks sit with the other finishes. Every frame is worked out from scr
 
 ### Strata instrument
 
-**Add → Strata** makes its own subject and always draws it through the same contour lines, so it needs no picture or effect. **Form** picks Dunes, Bodies, Figure, Face to face or Knot. Only the controls that form uses are shown: Turn and Nod pose a figure or a knot, Spread sets the gap, Fold crumples the dunes, and Light angle moves where the lines crowd. Everything under **Lines** is the effect above. Every form closes its loop, and Motion 0 holds the form still while the lines keep flowing.
+**Add → Strata** makes its own subject and always draws it through the same contour lines, so it needs no picture or effect. **Form** picks Dunes, Bodies, Figure, Face to face or Knot. Only the controls that form uses are shown: Turn and Nod pose a figure or a knot, Spread sets the gap, Fold crumples the dunes, and Light moves where the lines crowd. Everything under **Lines** is the effect above. Every form closes its loop, and Motion 0 holds the form still while the lines keep flowing.
 
 Eight looks: Pillar, Torch, Face to Face, Violet Dunes, Blue Fall, Gold Knot, Halo and Acid Wire. The Figure is a plain made-up head, not a scan of anyone.
 

@@ -5,7 +5,7 @@ import { STRATA_KEYS, STRATA_PARAMETERS } from '../src/core/finishing';
 import { layerTileBlocker } from '../src/core/tile-edges';
 import { canLinkParameter } from '../src/map/targets';
 import { loopSeconds, phaseLoopSeconds } from '../src/map/playout';
-import { STRATA_COLOURS, StrataLoop, strataAcross, strataActive, ownsStrata, strataColours, strataControlVisible, strataFlow, strataLimitNote, strataRays, strataSettings, strataSum, type StrataLayout } from '../src/rendering/strata';
+import { STRATA_COLOURS, StrataHold, strataAcross, strataActive, ownsStrata, strataColours, strataControlVisible, strataFlow, strataLimitNote, strataRays, strataSettings, strataSum, type StrataLayout } from '../src/rendering/strata';
 
 test('strata is off by default and older projects migrate without it', () => {
   const project = createProject();
@@ -104,15 +104,19 @@ test('in a show the cap counts real seconds: the source speed, or its tempo sync
   assert.equal(strataFlow(flow, synced).lines, 15);
   assert.ok(strataFlow(flow, fast).lines / fast <= 8);
 });
-test('a drifting tempo moves the cap only as the loop comes round, a big change at once, a stop never', () => {
-  const loop = new StrataLoop();
-  assert.equal(loop.at(0, 1.875), 1.875);
-  assert.equal(loop.at(6, 1.86), 1.875);
-  assert.equal(loop.at(5.9, 1.86), 1.875); // a tap nudged the beat back
-  assert.equal(loop.at(6.2, 1.86), 1.875);
-  assert.equal(loop.at(.1, 1.86), 1.86);
-  assert.equal(loop.at(.5, 3600), 1.86);
-  assert.equal(loop.at(.6, .5), .5);
+test('a changing speed never makes the lines jump or outrun the Safety cap', () => {
+  const p = { strataFlow: 80, strataColourFlow: 16, strataSafety: 1 }, hold = new StrataHold(), apart = (a: number, b: number) => Math.abs(a - b - Math.round(a - b));
+  let phase = 0, last: { lines: number; turns: number } | null = null;
+  for (let i = 0; i < 3600; i++) {
+    // The source's speed swings between half and four times, as a link on it would.
+    const speed = .5 + 1.75 * (1 + Math.sin(i / 9)), loop = i > 3000 ? 3600 : 10 / speed;
+    phase = (phase + (i > 3000 ? 0 : Math.PI * 2 / loop / 60)) % (Math.PI * 2);
+    const now = strataSettings(p, ['#ffffff'], phase, loop, hold.at(p, phase, loop));
+    if (last) { assert.ok(apart(now.lines, last.lines) <= 8 / 60 + 1e-6, `lines at ${i}`); assert.ok(apart(now.turns, last.turns) <= 1 / 60 + 1e-6, `colour at ${i}`); }
+    last = now;
+  }
+  const steady = new StrataHold();
+  for (const at of [0, 3, 6, 1]) assert.deepEqual(steady.at(p, at, 10), { lines: 0, turns: 0 });
 });
 test('sound can reach Push and the amount, never the flows or Safety', () => {
   const layer = createLayer('surface');

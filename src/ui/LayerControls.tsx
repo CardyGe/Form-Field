@@ -15,6 +15,7 @@ import { MORPH_CHOICES } from '../morphogen/studio';
 import { RING_TIERS } from '../core/rings';
 import { FLUTE_CHOICES, fluteLimitNote } from '../core/flutes';
 import { StrataSection } from './StrataSection';
+import { ownsStrata } from '../rendering/strata';
 import { ORBIT_CHOICES, ORBIT_LOOKS, ORBIT_PALETTES, ORBIT_SWATCHES, recallOrbitalLook, type OrbitalLookLocks } from '../core/orbital';
 import { GRAPHIC_FAMILIES, GRAPHIC_VARIANTS, GRAPHIC_LOOKS, CELL_WAVE_PALETTES, CELL_AUDIO_SOURCES, CELL_LIGHT_LAYOUTS, CELL_LIGHT_CYCLES, isCellWave } from '../core/graphics';
 import { ParamLinks, ParamLinkButton } from './ParamLink';
@@ -251,6 +252,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
   const isOrbital = selected.kind === 'orbital';
   const scopeMode = definitions.find(d => d.key === 'scopeMode');
   const scopeLocked = scopeMode && readOnly?.(scopeMode);
+  const readyColours = ownsStrata(selected) && (selected.params.strataColours ?? 0) > 0; // a ready-made set ignores the layer palette
   const isEmber = selected.kind === 'scope' && selected.params.scopeMode === 1;
   const emberScheme = isEmber ? EMBER_PALETTES.find(look => look.palette.every((colour, i) => colour === selected.palette[i]))?.id ?? '' : '';
   const cellWave = selected.kind === 'graphic' && isCellWave(selected.params.style, selected.params.variant);
@@ -371,7 +373,8 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
           <StrataSection layer={selected} definitions={definitions} edit={edit} animate={onAnimateKey} onStart={onStart} onEnd={onEnd} extra={paramExtra} readOnly={readOnly} loopSeconds={loopSeconds ?? duration} /></details>}
         {parametersSlot ?? controlGroups.map(({ title, defs: groupDefs }) => { const defs = groupDefs.filter(d => !(selected.kind === 'kaleidoscope' && (KALEIDOSCOPE_OWN_KEYS.includes(d.key) || kaleidoscopeHidden(selected.params).has(d.key))) && !choiceKeys.includes(d.key) && !(selected.kind === 'livingink' && d.key === 'pattern') && !(selected.kind === 'relief' && d.key === 'axis') && !(selected.kind === 'graphic' && graphicChoiceKeys.includes(d.key)) && !gradingKeys.includes(d.key) && (selected.kind !== 'oil' || oilFine || !oilFineControls.includes(d.key))).map(d => ({ ...d, advanced: d.advanced || secondaryShapeControls[selected.kind]?.includes(d.key) && !(isFoil && ['stretch', 'foldFrequency'].includes(d.key)) })); if (!defs.length) return null; return <details className="control-section inspector-section" key={`${selected.kind}-${title}`} open={title === 'Shape' || title === 'Paint geometry' || (selected.kind === 'fractal' || isFold) && title === 'Motion' || isFold && title === 'Material'}><summary>{title}<span>{defs.length}</span></summary>{defs.filter(d=>!d.advanced).map(d => <Parameter key={d.key} definition={d} value={selected.params[d.key] ?? d.default} animated={!!selected.modulations[d.key]} onChange={n => edit(l => ({ ...l, params: { ...l.params, [d.key]: n } }))} onAnimate={!onAnimateKey || d.step === 1 || d.preparation || d.structural ? undefined : () => onAnimateKey(d.key)} extra={paramExtra?.(d)} readOnly={readOnly?.(d)} onStart={onStart} onEnd={onEnd} />)}{defs.some(d=>d.advanced)&&<details className="advanced-controls"><summary>Advanced {title.toLowerCase()}<span>{defs.filter(d=>d.advanced).length}</span></summary>{defs.filter(d=>d.advanced).map(d=><Parameter key={d.key} definition={d} value={selected.params[d.key]??d.default} animated={!!selected.modulations[d.key]} onChange={n=>edit(l=>({...l,params:{...l.params,[d.key]:n}}))} onAnimate={!onAnimateKey||d.step===1||d.preparation||d.structural?undefined:()=>onAnimateKey(d.key)} extra={paramExtra?.(d)} readOnly={readOnly?.(d)} onStart={onStart} onEnd={onEnd}/>)}</details>}</details>; })}
         {surfaceSlot}
-        {selected.kind !== 'image' && selected.kind !== 'morphogen' && <section className="control-section">
+        {selected.kind !== 'image' && selected.kind !== 'morphogen' && !(readyColours && parametersSlot) && <section className="control-section">
+          {!readyColours && <>
           <h3>Palette</h3>
           {isEmber && <label className="stacked-label">Colour scheme<select aria-label="Ember colour scheme" value={emberScheme} disabled={scopeLocked}
             onChange={e => { const look = EMBER_PALETTES.find(item => item.id === e.target.value); if (look) edit(l => ({ ...l, palette: [...look.palette] })); }}>
@@ -379,6 +382,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
           </select></label>}
           <div className="palette-editor">{selected.palette.map((color, i) => {
             if (selected.kind === 'sculpture' && !isFoil && i !== 0 && i !== 2) return null;
+            if (ownsStrata(selected) && i === 5) return null; // lines use the first five
             const label = isFoil ? (i === 5 && selected.params.foilBody === 1 ? 'Background B and warm light' : FOIL_SWATCHES[i])
               : isFold ? foldSwatches[i]
               : selected.kind === 'sculpture' ? (i === 0 ? 'Base color' : 'Sheen color')
@@ -400,6 +404,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             {specialPalettes ? <optgroup label="Palette library">{paletteOptionsMarkup(PALETTE_LIBRARY)}</optgroup>
               : paletteOptionsMarkup(PALETTE_LIBRARY)}
           </select></label>
+          </>}
           {!parametersSlot && <div className="seed-row"><label>Seed<input aria-label="Layer seed" type="number" min="0" max="4294967295" value={selected.params.seed ?? seed} onChange={e => edit(l => ({ ...l, params: { ...l.params, seed: clamp(Math.round(Number(e.target.value)), 0, 4294967295) } }))} /></label><button className="icon-button" title="Next seed" onClick={() => edit(l => ({ ...l, params: { ...l.params, seed: ((l.params.seed ?? 1) + 1) >>> 0 } }))}><Icon name="shuffle" size={15} /></button></div>}
         </section>}
   </fieldset>;

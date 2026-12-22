@@ -16,8 +16,6 @@ export const STRATA_COLOURS = [...GRADIENT_PALETTES.map(p => p.name), 'Spectrum'
 const SPECTRUM = ['#ff2a2a', '#ffd21e', '#16e08a', '#1ec8ff', '#5a35ff', '#ff35c8'];
 /** Whole turns of the colours a second, by Safety: a turn sweeps large areas from light to dark and back. */
 export const STRATA_COLOUR_HZ = [.5, 1, Infinity];
-/** ringLoopSeconds' answer for a source that is not moving. */
-const STOPPED = 3600;
 const TAU = Math.PI * 2;
 
 type Params = Record<string, number>;
@@ -54,26 +52,29 @@ export function strataFlow(p: Params, loopSeconds: number): { lines: number; col
 }
 
 /**
- * The loop the cap divides, in a live show. A drifting tempo would flip the whole-number cap back and forth and jump
- * every line, so a new length waits for the loop to come round unless it is over a tenth out. A stopped source keeps
- * its last one, or its lines would jump as it stops.
+ * Keeps one layer's lines in place in a live show while its loop changes length. The capped counts are whole, so a new
+ * length gives a new count, and count times phase would leap by whole lines late in the loop. The leap is taken off
+ * here, so only the speed changes. Counts stay whole, so the loop still closes.
  */
-export class StrataLoop {
-  private held = 0;
+export class StrataHold {
+  private last: { lines: number; colour: number } | null = null;
   private phase = 0;
-  at(phase: number, seconds: number): number {
-    // A tap or resync can step the beat back a little; only a big drop is the loop coming round.
-    const wrapped = this.phase - phase > Math.PI;
-    this.phase = phase;
-    if (!this.held || (seconds < STOPPED && (wrapped || Math.abs(seconds / this.held - 1) > .1))) this.held = seconds;
-    return this.held;
+  private lines = 0;
+  private turns = 0;
+  /** What to add to the lines and colour turns at this phase. */
+  at(p: Params, phase: number, loopSeconds: number): { lines: number; turns: number } {
+    const now = strataFlow(p, loopSeconds), at = this.phase / TAU, last = this.last ?? now; // from the last frame drawn, so this frame's step is all at the new speed
+    this.lines = (this.lines + (last.lines - now.lines) * at) % 1;
+    this.turns = (this.turns + (last.colour - now.colour) * at) % 1;
+    this.last = now; this.phase = phase;
+    return { lines: this.lines, turns: this.turns };
   }
 }
 
 /** One line for the panel when Safety holds a flow back; empty otherwise. */
 export function strataLimitNote(p: Params, loopSeconds: number): string {
   const f = strataFlow(p, loopSeconds);
-  return f.limited ? `Safety holds Flow at ${f.lines} and Colour flow at ${f.colour} for this loop length.` : '';
+  return f.limited ? `Safety holds Flow at ${f.lines} and Colour flow at ${f.colour} for a ${Number(loopSeconds.toFixed(1))} s loop.` : '';
 }
 
 /** The line colours, linear: the palette's own hues, each lifted so its strongest channel can glow. Black becomes grey. */
@@ -134,7 +135,7 @@ export interface StrataSettings {
   spread: number; lines: number; turns: number; colours: [number, number, number][];
 }
 
-export function strataSettings(p: Params, palette: string[], phase: number, loopSeconds: number): StrataSettings {
+export function strataSettings(p: Params, palette: string[], phase: number, loopSeconds: number, hold = { lines: 0, turns: 0 }): StrataSettings {
   const flow = strataFlow(p, loopSeconds), at = phase / TAU, unit = (key: string, fallback: number) => clamp(num(p, key, fallback), 0, 1);
   return {
     amount: unit('strataAmount', 0), shape: Math.round(num(p, 'strataShape', 0)), angle: num(p, 'strataAngle', 90),
@@ -144,7 +145,7 @@ export function strataSettings(p: Params, palette: string[], phase: number, loop
     fill: unit('strataFill', .15) ** 2, shade: unit('strataShade', 0), ground: unit('strataGround', 1), carry: .06 * unit('strataCarry', .2), black: Math.min(.98, unit('strataBlack', .03)), dots: unit('strataDots', 0),
     spread: 4 * Math.max(0, num(p, 'strataSpread', 1)),
     // Kept under one line and one turn, so float precision holds for any count.
-    lines: (flow.lines * at + num(p, 'strataPush', 0)) % 1, turns: (flow.colour * at) % 1,
+    lines: (flow.lines * at + num(p, 'strataPush', 0) + hold.lines) % 1, turns: (flow.colour * at + hold.turns) % 1,
     colours: strataColours(num(p, 'strataColours', 0), palette),
   };
 }

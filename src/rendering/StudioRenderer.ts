@@ -41,7 +41,7 @@ import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive }
 import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
 import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
-import { StrataLoop, ownsStrata, strataActive, strataSettings } from './strata';
+import { StrataHold, ownsStrata, strataActive, strataSettings } from './strata';
 import { StrataPass } from './StrataPass';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
@@ -307,7 +307,7 @@ export class StudioRenderer {
   private strata: StrataPass | null = null;
   /** Set by a live show only: how long the phase really takes to go round. */
   private liveLoop: number | undefined;
-  private readonly strataLoop = new StrataLoop();
+  private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
     uBendAmount: { value: 0 }, uBendField: { value: 0 }, uBendScale: { value: 3 }, uBendDirection: { value: new THREE.Vector2(1, 0) },
@@ -1572,7 +1572,10 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    * recolours the lines. Stateless: the flow is a function of the wrapped phase, capped by the loop's real length.
    */
   private strataSource(layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
-    const settings = strataSettings(layer.params, layer.palette, phase, this.liveLoop ?? this.loopSeconds);
+    const loop = this.liveLoop ?? this.loopSeconds;
+    let hold: StrataHold | undefined;
+    if (this.liveLoop !== undefined && !(hold = this.strataHolds.get(layer.id))) this.strataHolds.set(layer.id, hold = new StrataHold());
+    const settings = strataSettings(layer.params, layer.palette, phase, loop, hold?.at(layer.params, phase, loop));
     if (ownsStrata(layer)) settings.amount = 1;
     // An animated amount can rest at zero, where there is nothing to do.
     if (settings.amount <= 0) return source;
@@ -2429,7 +2432,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
       this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
-      this.liveLoop = sound?.loop === undefined ? undefined : this.strataLoop.at(phase, sound.loop);
+      this.liveLoop = sound?.loop === undefined ? undefined : sound.loop;
       this.renderFrame(project, phase, w, h, smoke, tileSignals, orbitalClock);
       this.liveLoop = undefined;
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:

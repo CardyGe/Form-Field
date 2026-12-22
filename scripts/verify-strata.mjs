@@ -189,11 +189,11 @@ const CHECKS = [
         await R.prepare(p); R.render(p, 0, 960, 540); const start = R.strata.reallocations, first = R.strata;
         for (let i = 0; i < 40; i++) { Object.assign(l.params, { strataShape: i % 2, strataAngle: i * 9 - 180, strataCentreX: i / 20 - 1, strataCentreY: Math.sin(i) }); R.render(p, i * .1, 960, 540); }
         const grown = R.strata.reallocations - start; l.params.strataAmount = 0; await R.prepare(p); R.render(p, 0, 960, 540);
-        const between = first.output.width; for (let i = 0; i < 300; i++) R.render(p, 0, 960, 540);
+        const between = first.output.width; await new Promise(done => setTimeout(done, 5300));
         const after = first.output.width; l.params.strataAmount = 1; R.render(p, 0, 960, 540);
         return { grown, freed: between === 960 && after === 1, kept: R.strata === first };
       });
-      return { ok: r.grown === 0 && r.freed && r.kept, detail: `${r.grown} reallocations over 40 moves; buffers kept between hits and freed after 300 idle frames: ${r.freed}; shaders kept: ${r.kept}` };
+      return { ok: r.grown === 0 && r.freed && r.kept, detail: `${r.grown} reallocations over 40 moves; buffers kept between hits and freed after 5 idle seconds with nothing drawn: ${r.freed}; shaders kept: ${r.kept}` };
     },
   },
   {
