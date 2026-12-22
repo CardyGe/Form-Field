@@ -344,7 +344,7 @@ try {
   wall.on('close', () => { if (!closing) note('wall', 'the wall window closed'); });
   await studio.getByRole('button', { name: 'Close output' }).waitFor({ timeout: 10000 });
   const rowOf = await studio.evaluate(() => { const set = window.__studioTest.performSet(), out = {}; set.scenes.forEach((scene, row) => scene.cells.forEach(id => { const source = set.clips.find(c => c.id === id)?.sourceId; if (source && !source.startsWith('video-')) out[source] = row; })); return out; });
-  await wall.addScriptTag({ content: `window.createCoverage = ${createCoverage.toString()}` });
+  await wall.evaluate(`window.createCoverage = (${createCoverage.toString()})`);
   await wall.evaluate(installProbe, { boxes: BOXES, rowOf, dwellMs: BARS_PER_SCENE * 4 * 60000 / 128, pixelProbes: !PROFILE });
   await studio.evaluate(installScheduler, { scenes: SCENES, barsPerScene: BARS_PER_SCENE });
 
