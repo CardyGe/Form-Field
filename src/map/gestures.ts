@@ -132,16 +132,16 @@ export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach
 
 /**
  * The transform a box handle asks for, in stage pixels. A corner scales from the opposite corner (Shift keeps the
- * proportions); the turn handle turns about the box's centre (Shift in 15 degree steps).
+ * proportions, Alt scales about the centre); the turn handle turns about the box's centre (Shift in 15 degree steps).
  */
-export function transformFor(handle: BoxHandle, start: Point, now: Point, box: Box, shift: boolean): Matrix {
+export function transformFor(handle: BoxHandle, start: Point, now: Point, box: Box, shift: boolean, alt = false): Matrix {
+  const c = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
   if (handle === 'turn') {
-    const c = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
     let angle = Math.atan2(now.y - c.y, now.x - c.x) - Math.atan2(start.y - c.y, start.x - c.x);
     if (shift) { const step = Math.PI / 12; angle = Math.round(angle / step) * step; }
     return rotateAbout(c, angle);
   }
-  const pivot = { x: handle === 'nw' || handle === 'sw' ? box.x1 : box.x0, y: handle === 'nw' || handle === 'ne' ? box.y1 : box.y0 };
+  const pivot = alt ? c : { x: handle === 'nw' || handle === 'sw' ? box.x1 : box.x0, y: handle === 'nw' || handle === 'ne' ? box.y1 : box.y0 };
   const factor = (n: number, s: number, p: number) => {
     const f = Math.abs(s - p) < 1e-9 ? 1 : (n - p) / (s - p);
     return Math.abs(f) < 0.01 ? Math.sign(f || 1) * 0.01 : f;

@@ -10,8 +10,10 @@ import { applyMaster } from '../shared/master';
 import { setInstallation } from '../meridian/installation-state';
 import PreviewWorker from '../map/preview-worker?worker&inline';
 
-/** At most five previews a second, and only after the wall has changed. */
-const PREVIEW_EVERY_MS = 200;
+/** At most five previews a second, and only after the wall has changed; as fast as they can be made while shapes are being dragged. */
+const PREVIEW_EVERY_MS = 200, PREVIEW_DRAG_MS = 16;
+/** Two shows closer together than this are a drag (or a held slider), until this long after the last one. */
+const DRAG_REST_MS = 300;
 const PREVIEW_HOLD_MS = 1000;
 const REPORT_EVERY_MS = 1000;
 /** Perform starting or ending changes the wall like a short scene switch, never as a jump. */
@@ -68,6 +70,7 @@ export default function MapOutput() {
       syncValues();
     };
     apply();
+    let showAt = -Infinity, dragUntil = 0;
     let swapResults: SwapResult[] = [];
     const off = bridge.onMessage(message => {
       const kind = (message as { type?: string })?.type;
@@ -108,6 +111,7 @@ export default function MapOutput() {
       if (kind === 'installation') { setInstallation(message); return; }
       // A show carrying a fade time is a scene switch, crossfading over the scene's time.
       const fadeMs = (message as { fadeMs?: unknown }).fadeMs;
+      if (kind === 'show') { const at = performance.now(); if (at - showAt < DRAG_REST_MS) dragUntil = at + DRAG_REST_MS; showAt = at; }
       if (kind === 'show' && awaitingShow) { awaitingShow = false; apply(HANDOVER_FADE_MS, true); return; }
       if (kind === 'show' && typeof fadeMs === 'number') { apply(fadeMs); return; }
       apply();
@@ -166,7 +170,7 @@ export default function MapOutput() {
         sentReport = now;
         report();
       }
-      if (busy || !changed || holdPreview || now - sentPicture < PREVIEW_EVERY_MS) return;
+      if (busy || !changed || holdPreview || now - sentPicture < (now < dragUntil && !state.perform.active ? PREVIEW_DRAG_MS : PREVIEW_EVERY_MS)) return;
       // Started straight after a drawn frame.
       if (compositor.requestPreview()) { sentPicture = now; busy = true; reading = true; changed = false; }
     };

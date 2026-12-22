@@ -699,13 +699,17 @@ export function useMap(onError: (message: string) => void) {
   // The wall may still be open from before (a shape edited in Studio keeps it open).
   const [outputOpen, setOutputOpen] = useState(kept.outputOpen);
   // While a drag is in progress this trial show is drawn and sent to the wall; the held show changes only on release.
-  const [preview, setPreview] = useState<ShowDocument | null>(null);
-  const shown = preview ?? show;
+  // The show as a drag in progress would leave it. A ref, not state: each move goes straight to the stage and the wall, and
+  // React hears only of the press and the release.
+  const preview = useRef<ShowDocument | null>(null);
+  const shownNow = () => preview.current ?? kept.state.show;
   const [saveError, setSaveError] = useState<string | null>(kept.saveFailed ? SAVE_FAILED : null);
-  const [wallPicture, setWallPicture] = useState<ImageBitmap | null>(null);
+  // The wall's newest picture, also a ref: the screen hears only whether there is one.
+  const wallPicture = useRef<ImageBitmap | null>(null), onWallPicture = useRef<(() => void) | null>(null);
+  const [hasWallPicture, setHasWallPicture] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const latest = useRef({ shown, blackout, flashGuard, testGrid, freeze });
-  latest.current = { shown, blackout, flashGuard, testGrid, freeze };
+  const latest = useRef({ blackout, flashGuard, testGrid, freeze });
+  latest.current = { blackout, flashGuard, testGrid, freeze };
   const saver = kept.saver;
 
   // The session holds the show (loaded as the app starts); this screen follows it, whoever changed it.
@@ -732,7 +736,7 @@ export function useMap(onError: (message: string) => void) {
     // The wall's own picture, for the operator screen. Old pictures are left to the garbage collector,
     // so one still being drawn is never closed under it.
     const offPreview = bridge.onPreview(bytes => {
-      void createImageBitmap(new Blob([bytes], { type: 'image/jpeg' })).then(setWallPicture).catch(() => {});
+      void createImageBitmap(new Blob([bytes], { type: 'image/jpeg' })).then(picture => { wallPicture.current = picture; setHasWallPicture(true); onWallPicture.current?.(); }).catch(() => {});
     });
     const offState = bridge.onState(setWallState);
     kept.onSaveResult = failed => setSaveError(failed ? SAVE_FAILED : null);
@@ -746,7 +750,7 @@ export function useMap(onError: (message: string) => void) {
       setTimeout(() => { if (kept.mounted === 0 && !kept.studioEdit && !wallStaysOpen()) void bridge.closeOutput().catch(() => {}); }, 0);
     };
   }, []);
-  useEffect(() => { if (!outputOpen) { setWallPicture(null); setWallState(null); } }, [outputOpen]);
+  useEffect(() => { if (!outputOpen) { wallPicture.current = null; setHasWallPicture(false); setWallState(null); } }, [outputOpen]);
 
   // Installation mode: on launch the last show goes to its projector, and Meridian's autopilot runs on the wall. It opens only on
   // the saved projector (or, with none saved, a display that is not the main screen), and tries again whenever the displays
@@ -773,9 +777,8 @@ export function useMap(onError: (message: string) => void) {
     if (wallState.live?.limiter?.error) logFault(`Map: Live flash limiter unavailable: ${wallState.live.limiter.error}`);
   }, [wallState]);
 
-  // Sends to the wall. During a drag, show and crosshair go at most once per animation frame (the latest wins);
-  // anything sent at once replaces what is waiting for the frame, so an old preview never lands after a release.
-  const waiting = useRef<{ show?: MapMessage; crosshair?: MapMessage }>({});
+  // Sends to the wall. During a drag, what is on screen goes at most once per animation frame; a show sent at once
+  // replaces the frame waiting, so an old preview never lands after a release.
   const frame = useRef<number | null>(null);
   const deliver = (message: MapMessage) => {
     if (!acceptMapMessage(message as unknown)) { if (message.type === 'show') setSendWarning(TOO_LARGE); return; } // the wall keeps its last show
@@ -783,22 +786,32 @@ export function useMap(onError: (message: string) => void) {
     bridge?.send(message);
   };
   const sendNow = (message: MapMessage) => {
-    if (message.type === 'show' || message.type === 'crosshair') delete waiting.current[message.type];
+    if (message.type === 'show' && frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; }
     deliver(message);
   };
-  const sendNextFrame = (message: MapMessage & { type: 'show' | 'crosshair' }) => {
-    waiting.current[message.type] = message;
-    if (frame.current !== null) return;
-    frame.current = requestAnimationFrame(() => {
-      frame.current = null;
-      const { show: nextShow, crosshair } = waiting.current;
-      waiting.current = {};
-      if (nextShow) deliver(nextShow);
-      if (crosshair) deliver(crosshair);
-    });
+  const sendFrame = useRef(() => {});
+  sendFrame.current = () => { sendSources(); sendSolo(); deliver(showMessage(shownNow())); deliver(crosshair()); };
+  /** Shows a drag's show on the stage and the wall, or (null) puts the held show back: after a cancelled or refused drag too. */
+  const setPreview = (next: ShowDocument | null) => {
+    if (next === preview.current) return;
+    preview.current = next;
+    if (outputOpen && bridge && loaded) frame.current ??= requestAnimationFrame(() => { frame.current = null; sendFrame.current(); });
   };
-  useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
+  // Left in the middle of a drag: a wall that stays open gets the held show back.
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    if (preview.current && kept.outputOpen) bridge?.send(showMessage(kept.state.show));
+    preview.current = null; frame.current = null;
+  }, []);
   const showMessage = (s: ShowDocument): MapMessage => ({ type: 'show', show: toWire(s) });
+  /** The shapes Solo covers, when they have changed since the wall last heard. */
+  const sentSolo = useRef<string | null>(null);
+  const sendSolo = () => {
+    const ids = soloIds(shownNow(), kept.solo), key = ids.join('\n');
+    if (sentSolo.current === key) return;
+    sentSolo.current = key;
+    deliver({ type: 'solo', ids });
+  };
   /** A scene switch's fade time, for the wall: it travels on the switch's own show message. */
   const wallFade = useRef<number | null>(null);
   /** What the wall was last told of Live: its settings, null (not used), or undefined (nothing yet, since it opened). */
@@ -816,8 +829,8 @@ export function useMap(onError: (message: string) => void) {
    * The record of what the wall has is the session's (emptied whenever an output opens), shared with Studio edits.
    */
   const sendSources = () => {
-    // What is on screen (latest.current.shown); a send that waited goes with what is on screen then, or the session's show once Map or Perform has gone.
-    sendChangedSources(kept, () => kept.mounted > 0 ? latest.current.shown : kept.state.show, messages => {
+    // What is on screen; a send that waited goes with what is on screen then, or the session's show once Map or Perform has gone.
+    sendChangedSources(kept, () => kept.mounted > 0 ? shownNow() : kept.state.show, messages => {
       let refused = false;
       for (const message of messages) {
         if (!acceptMapMessage(message as unknown)) { refused = true; continue; }
@@ -838,32 +851,28 @@ export function useMap(onError: (message: string) => void) {
     sendNow(marksMessage.current);
     sendNow({ type: 'freeze', on: latest.current.freeze });
     // Solo before the show, so the wall never paints one frame of the shapes solo hides.
-    sendNow({ type: 'solo', ids: soloIds(latest.current.shown, kept.solo) });
+    sentSolo.current = null; sendSolo();
     sendSources();
     // Live's settings before the show, so a Live shape can start at once.
     sentLive.current = undefined;
     sendLive();
-    sendNow(showMessage(latest.current.shown));
+    sendNow(showMessage(shownNow()));
   }, [outputOpen, outputEpoch, loaded]);
-  // Then the whole show again after every edit, and the trial show while a drag is in progress.
-  const dragging = preview !== null;
+  // Then the whole show again after every edit. An edit under a drag (a trigger on the beat) goes with the drag's next move.
   useEffect(() => {
-    if (!outputOpen || !bridge || !loaded) return;
+    if (!outputOpen || !bridge || !loaded || preview.current) return;
     sendSources();
-    if (dragging) sendNextFrame(showMessage(shown) as MapMessage & { type: 'show' });
-    else {
-      const fadeMs = wallFade.current;
-      wallFade.current = null;
-      sendNow(fadeMs === null ? showMessage(shown) : { ...showMessage(shown), fadeMs } as MapMessage);
-    }
-  }, [shown, outputOpen]);
+    const fadeMs = wallFade.current;
+    wallFade.current = null;
+    sendNow(fadeMs === null ? showMessage(show) : { ...showMessage(show), fadeMs } as MapMessage);
+  }, [show, outputOpen]);
 
   // Solo reaches the wall as the shapes it covers, sent again whenever that changes.
-  const soloed = soloIds(shown, solo);
+  const soloed = soloIds(show, solo);
   const soloKey = soloed.join('\n');
   useEffect(() => {
     if (!outputOpen || !bridge) return;
-    sendNow({ type: 'solo', ids: soloed });
+    sendSolo();
   }, [soloKey]);
   // Solo and the selection forget shapes and groups that have left the show (deleted, or undone).
   useEffect(() => {
@@ -1048,14 +1057,19 @@ export function useMap(onError: (message: string) => void) {
   const closeOutput = () => { void bridge?.closeOutput(); };
 
   // The wall's crosshair follows the selected corner, including while it is being dragged.
-  const crossShape = selectedId !== null ? shown.shapes.find(s => s.id === selectedId) : undefined;
-  const crossPoint = crossShape && selectedIndex !== null ? (selectedRing < 0 ? crossShape.points : crossShape.holes[selectedRing])?.[selectedIndex] ?? null : null;
-  const crossX = crossPoint?.x ?? null, crossY = crossPoint?.y ?? null;
+  const crossPoint = (s: ShowDocument) => {
+    const shape = selectedId !== null ? s.shapes.find(x => x.id === selectedId) : undefined;
+    return shape && selectedIndex !== null ? (selectedRing < 0 ? shape.points : shape.holes[selectedRing])?.[selectedIndex] ?? null : null;
+  };
+  const crosshair = (): MapMessage => {
+    const p = performing || kept.studioEdit ? null : crossPoint(shownNow());
+    return p ? { type: 'crosshair', point: { x: p.x, y: p.y }, shapeId: selectedId } : { type: 'crosshair', point: null, shapeId: null };
+  };
+  const cross = crossPoint(show);
   useEffect(() => {
     if (!outputOpen || !bridge) return;
-    const message: MapMessage & { type: 'crosshair' } = performing || kept.studioEdit || crossX === null || crossY === null ? { type: 'crosshair', point: null, shapeId: null } : { type: 'crosshair', point: { x: crossX, y: crossY }, shapeId: selectedId };
-    if (dragging) sendNextFrame(message); else sendNow(message);
-  }, [crossX, crossY, selectedId, outputOpen, performing, kept.studioEdit]);
+    sendNow(crosshair());
+  }, [cross?.x, cross?.y, selectedId, outputOpen, performing, kept.studioEdit]);
 
   // The selected shape's corners on the wall, when asked for. Not during a show, nor while Studio has the wall (as the crosshair).
   const marksOn = marksOnWall && !performing && !kept.studioEdit;
@@ -1124,7 +1138,7 @@ export function useMap(onError: (message: string) => void) {
   const setPhotoShown = (on: boolean) => { kept.photoShown = on; setPhotoShownState(on); };
 
   return { performing, currentRefusal: () => stateRef.current.refusal, currentShow: () => stateRef.current.show, live, updateLive: liveSettings.update, clearLive, captureLiveRoom, retryLive, retryVideos, onLiveAction, switchScene, stepScene, pendingFade, engine: engine, startEngine: (): ReactivityEngine => { const e = engine ?? reactivity(); if (!engine) setEngine(e); return e; }, signals: meter, onSignals, reactivityPanel: panelOpen, setReactivityPanel: setPanelOpen,
-    show, shown, preview, setPreview, wallPicture, openShow, saveShowAs, saveError, notice, loaded, selectedId, selectedIds, selectedIndex, selectedRing, setSelection, selectMany, toggleSelected, identify, setSelectedId: (id: string | null) => setSelection(id), tool, setTool,
+    show, shownNow, dragging: () => preview.current !== null, setPreview, wallPicture, onWallPicture, hasWallPicture, openShow, saveShowAs, saveError, notice, loaded, selectedId, selectedIds, selectedIndex, selectedRing, setSelection, selectMany, toggleSelected, identify, setSelectedId: (id: string | null) => setSelection(id), tool, setTool,
     solo, setSolo, soloed, snap, setSnap, photoShown, setPhotoShown, setLastRefusal, dispatch, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0,
     lastRefusal, installationWaiting, sendWarning: sendWarning ?? sourceWarning, blackout, setBlackout, flashGuard, setFlashGuard, testGrid, setTestGrid, marksOnWall, setMarksOnWall, freeze, setFreeze, wallState, displays, display, setDisplay, outputOpen, openOutput, closeOutput, desktop: !!bridge };
 }
