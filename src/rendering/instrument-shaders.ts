@@ -147,12 +147,14 @@ dotlattice:/* glsl */`
 // dots into bars and the other spreads them; each colour slides by its own amount and takes its own wave of light.
 float relief(vec2 p){
  float ph=uMotion>0.?uPhase:0.;
- // The turn must bring the relief back onto itself: a quarter turn for pyramid and cone, a half for the ridge, a whole one for dunes.
- float turn=uDotRelief<1.5?.25:uDotRelief<2.5?.5:1.;
+ // The turn must bring the relief back onto itself: a quarter turn for pyramid and cone, a half for the ridge, a whole one for dunes; twin peaks trade places in a half.
+ float turn=uDotRelief<1.5?.25:uDotRelief<2.5||uDotRelief>3.5?.5:1.;
  vec2 q=spin(.35+ph*turn*uDotTurn+.12*uMotion*sin(ph))*(p-uDotWander*uMotion*.32*vec2(sin(ph+.6)*min(uAspect,1.6),sin(2.*ph)*.7));
  if(uDotRelief<.5)return max(abs(q.x),abs(q.y));
  if(uDotRelief<1.5)return length(q);
  if(uDotRelief<2.5)return abs(q.x);
+ // Two pyramids side by side: they fold the wall into a valley where they meet.
+ if(uDotRelief>3.5){vec2 a=abs(vec2(abs(q.x)-.36,q.y));return max(a.x,a.y)*1.1;}
  return .36+.17*sin(q.x*5.1+sin(q.y*2.3))+.17*sin(q.y*4.3+1.7*sin(q.x*1.9));
 }
 void main(){
@@ -171,7 +173,8 @@ void main(){
   float r=length(vec2(dx,dy));
   // Where dots shrink to a pixel or two they give way to their share of the area: no moire.
   float even=smoothstep(.3,.65,px*max(pack,1.));
-  lit[i]=mix(1.-smoothstep(size-soft,size+soft*.5,r),min(PI*size*size*pack,1.),even)*smoothstep(0.,.1,level);
+  float glow=uDotGlow*.55*level*exp(-max(r-size*.6,0.)*7.);
+  lit[i]=max(mix(1.-smoothstep(size-soft,size+soft*.5,r),min(PI*size*size*pack,1.),even)*smoothstep(0.,.1,level),glow);
   bed[i]=mix(1.-smoothstep(.2-px*.7,.2+px*.7,r),min(.126*pack,1.),even);
  }
  vec3 c=min(uPalette[0]*lit.r+uPalette[1]*lit.g+uPalette[2]*lit.b,vec3(1.));
@@ -188,9 +191,9 @@ float agatePhase,agateScale,agateHole;
 // Looking down a pipe papered with rings: six petals round, stretched along the pipe. Travel moves whole pairs of rows, so the loop closes.
 float agatePipe(vec2 p){
  vec2 q=p-vec2(-.1*min(uAspect,1.3)+.05*uMotion*sin(agatePhase),-.12+.04*uMotion*cos(agatePhase));
- float R=max(length(q),1e-4),around=6.;
- agateScale=R*2.6;agateHole=smoothstep(.075,.1,R)*mix(.25,1.,smoothstep(.07,.42,R));
- vec2 g=vec2(atan(q.y,q.x)/TAU*around,-log(R)*.6+agatePhase/TAU*uAgateTravel*2.);
+ float R=max(length(q),1e-4),around=uAgatePetals;
+ float deep=around/6.;agateScale=R*2.6/deep;agateHole=smoothstep(.075,.1,R)*mix(.25,1.,smoothstep(.07,.42,R));
+ vec2 g=vec2(atan(q.y,q.x)/TAU*around,-log(R)*.6*deep+agatePhase/TAU*uAgateTravel*2.);
  float sum=0.;vec2 base=floor(g);
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
   vec2 id=base+vec2(i,j);float odd=mod(id.y,2.);
@@ -296,13 +299,14 @@ float lampField(vec2 q,float r){
 vec3 lampInk(float t){float q=clamp(t,0.,.9999)*4.,i=floor(q);float f=q-i;return mix(uPalette[int(i)],uPalette[int(i)+1],smoothstep(.45*uLampStep,1.-.45*uLampStep,f));}
 void main(){
  vec2 p=domain();float ph=uMotion>0.?uPhase:0.;
- float across=uAspect/uLampCopies;
+ float across=uAspect/uLampCopies,lag=0.;
+ if(uLampCopies>1.)lag=TAU*uLampStagger*floor((p.x+(mod(uLampCopies,2.)<.5?0.:across*.5))/across)/uLampCopies;
  if(uLampCopies>1.)p.x=mod(p.x+(mod(uLampCopies,2.)<.5?0.:across*.5),across)-across*.5;
  // Rod position; the uneven term never folds because its slope stays under one.
  float v=p.y*uRodCount+uRodUneven*.75*sin(p.y*4.7+1.1)-ph/TAU*uRodRoll,px=max(fwidth(v),1e-5);
  float thick=uRodCount+uRodUneven*.75*4.7*cos(p.y*4.7+1.1),f=2.*fract(v)-1.;
  float soft=.004+.05*uLampSoft*uLampSoft,aa=max(length(vec2(dFdx(p.x),dFdy(p.x))),1e-5);
- float breath=uLampBreath*uMotion*.75*sin(ph);
+ float breath=uLampBreath*uMotion*.75*sin(ph-lag);
  // The lamp never outgrows its share of the frame's width.
  float r=min(uLampSize*.5,across*.46/(uLampShape>.5&&uLampShape<1.5?.42:1.));
  vec3 light=vec3(0.),mask=vec3(0.),spill=vec3(0.),back=vec3(0.),backMask=vec3(0.);
@@ -316,14 +320,14 @@ void main(){
   // Near a rod's edge one pixel sees a tall slice of the lamp; widening the edge keeps those lines from crawling.
   float blur=soft+.018*uRodPrism*abs(float(i-1));
   float m=1.-smoothstep(-blur-spread*.5,blur+spread*.5,d);
-  float wave=.5+.5*sin(TAU*y*uLampBands/max(r*2.,.05)*1.2-ph*uLampRise);
+  float wave=.5+.5*sin(TAU*y*uLampBands/max(r*2.,.05)*1.2-ph*uLampRise+lag);
   float heat=clamp((wave-.5)*1.15+uLampHeat+breath,0.,1.);
   vec3 c=lampInk(smoothstep(0.,1.,heat));
   light[i]=c[i]*m;mask[i]=m;
   if(uRodBack>0.){
    float y2=p.y-bend*.36/max(thick,.5)*(1.+.25*uRodPrism*float(i-1));
    float d2=lampField(vec2(p.x*1.06,y2),r),wide=max(fwidth(y2),aa)*.5+.012+.05*uRodBack;
-   float m2=1.-smoothstep(-wide,wide,d2),wave2=.5+.5*sin(TAU*y2*uLampBands/max(r*2.,.05)*1.2-ph*uLampRise-1.9);
+   float m2=1.-smoothstep(-wide,wide,d2),wave2=.5+.5*sin(TAU*y2*uLampBands/max(r*2.,.05)*1.2-ph*uLampRise+lag-1.9);
    back[i]=lampInk(clamp((wave2-.5)*.9+uLampHeat*.55+breath*.6,0.,1.))[i]*m2;backMask[i]=m2;
   }
   spill[i]=c[i]*exp(-max(d,0.)*mix(30.,7.,uLampGlow))*uLampGlow*.55*(1.-m);
@@ -378,6 +382,13 @@ void main(){
  c*=mix(round,1.,smoothstep(.3,1.,px));
  float sweep=dot(p,vec2(cos(uStrandWaveAngle),sin(uStrandWaveAngle)));
  c*=1.+uStrandWave*uMotion*(1.1*cos(TAU*sweep*.8-ph)-.15);
+ // A thin lit edge on each strand's outer side, as light rakes over folded card.
+ float lip=exp(-max(side>0.?1.-f:f,0.)/max(.07,px*.6))*(1.-crowd)*smoothstep(.05,.45,arc);
+ c+=(c*1.6+vec3(.03))*lip*uStrandEdge;
+ // Slow pools of dark drift through the weave; they follow the strands, never cutting one across its width.
+ vec2 pool=vec2(id/uStrandCount*2.1,p.y*1.9)+uMotion*.45*vec2(cos(ph),sin(ph));
+ float dark=smoothstep(.3,.62,.7*smoothNoise(pool+4.)+.3*smoothNoise(pool*2.3+9.));
+ c*=mix(1.,dark*1.25,uStrandShade);
  c=max(c,0.);float cover=clamp(max(c.r,max(c.g,c.b)),0.,1.);
  outputField(c/max(cover,1e-4),cover);
 }`,
@@ -395,8 +406,8 @@ float slatShape(float kind,vec3 q){
  if(kind<1.5){
   // Four square beams from the crown, out to the shoulder and down to the point.
   vec3 c=q;c.xz=spin(turn)*c.xz;vec2 g=abs(c.xz);if(g.y>g.x)g=g.yx;
-  float beam=min(slatSeg(vec2(g.x,c.y),vec2(0,.42),vec2(.4,.1)),slatSeg(vec2(g.x,c.y),vec2(.4,.1),vec2(0,-.66)));
-  float d=max(beam-.055,g.y-.055);
+  float beam=slatMin(slatSeg(vec2(g.x,c.y),vec2(0,.42),vec2(.4,.1)),slatSeg(vec2(g.x,c.y),vec2(.4,.1),vec2(0,-.66)),.12);
+  float d=length(max(vec2(beam,g.y)-.03,0.))+min(max(beam,g.y)-.03,0.)-.03;
   float ends=min(length(q-vec3(0,1.12,-.5))-.55,length(q-vec3(0,-1.2,-.5))-.55);
   return min(slatMin(d,ends,fuse*.5),length(q-vec3(0,.6+bob*.5,.35))-.12);
  }
@@ -412,9 +423,11 @@ float slatMap(vec3 q){
  return d*uTotemSize;
 }
 vec4 slatColour(vec2 p,float px){
- float v=p.y*uSlatCount,id=floor(v),f=v-id-.5;
+ // Bowed slats: the cuts curve across the frame while the figure behind stays upright.
+ float bow=uSlatBow*.16*p.x*p.x/max(uAspect,.6);
+ float v=(p.y+bow)*uSlatCount,id=floor(v),f=v-id-.5;
  // Magnified about the slat's own centre, more toward its edges.
- vec2 s=vec2(p.x,(id+.5+f*(1.+uSlatLens*(1.+4.*f*f)*1.6))/uSlatCount)*2.;
+ vec2 s=vec2(p.x,(id+.5+f*(1.+uSlatLens*(1.+4.*f*f)*1.6))/uSlatCount-bow)*2.;
  s.x+=.5*uSlatSlip*uMotion*sin(slatPhase+id*.55);
  float across=2.*uAspect/uTotemCopies;
  if(uTotemCopies>1.)s.x=abs(mod(s.x-(mod(uTotemCopies,2.)<.5?0.:across*.5),across*2.)-across)-across*.5;
@@ -423,22 +436,25 @@ vec4 slatColour(vec2 p,float px){
   float c=mod(slatPhase/TAU*4.-uTotemSweep*.75*(.5-id/uSlatCount)+4.,4.),k=floor(c);
   slatFig=vec3(k,mod(k+1.,4.),smoothstep(.72,1.,c-k));
  }
- float z=1.7,near=1e3,edge=1e3,last=1e3,d=1e3;bool hit=false;
+ float z=1.7,near=1e3,edge=1e3,rise=0.,last=1e3,d=1e3;bool hit=false;
  for(int i=0;i<56;i++){
   d=slatMap(vec3(s,z));
   if(d<.0015){hit=true;break;}
-  if(d>last)edge=min(edge,last); // closest pass by a shape in front
   // Closest approach estimated between two steps (the soft-shadow trick), or far bands would show the step pattern.
-  float y=i==0?0.:d*d/(2.*last);near=min(near,sqrt(max(d*d-y*y,0.)));last=d;z-=d*.85;if(z<-1.7)break;
+  float y=i==0?0.:d*d/(2.*last);near=min(near,sqrt(max(d*d-y*y,0.)));
+  if(d-near>rise){rise=d-near;edge=near;} // closest pass by a shape in front, and how far the ray then came clear of it
+  last=d;z-=d*.85;if(z<-1.7)break;
  }
  float t,shade=1.;
  if(hit){
   vec2 e=vec2(.002,0);vec3 q=vec3(s,z);
   vec3 n=normalize(vec3(slatMap(q+e.xyy)-slatMap(q-e.xyy),slatMap(q+e.yxy)-slatMap(q-e.yxy),slatMap(q+e.yyx)-slatMap(q-e.yyx))+1e-7);
   float face=clamp(n.z,0.,1.);
-  t=-uTotemBands*(.55*face+.12*n.x+.1*z)-.08;
-  shade=1.-uTotemRim*(1.-smoothstep(0.,.45,face)*smoothstep(0.,.05,edge));
- }else{t=uTotemBands*.62*near;shade=1.-uTotemRim*(1.-smoothstep(0.,.07,near));}
+  // Toward its outline the figure runs into the colour of the space beside it, so the edge melts instead of cutting.
+  float inside=smoothstep(0.,.75,face);
+  t=-uTotemBands*(.6*face*face+(.14*n.x+.16*n.y+.12*z+.2*s.y)*inside);
+  shade=1.-uTotemRim*(1.-smoothstep(0.,.55,face)*mix(1.,smoothstep(0.,.08,edge),smoothstep(0.,.06,rise)));
+ }else{t=uTotemBands*.62*near;shade=1.-uTotemRim*(1.-smoothstep(0.,.11,near));}
  vec3 c=ring6(t+slatPhase/TAU*uTotemCycle-id*uSlatShift);
  c*=mix(1.,.12,1.-shade);
  // The slat's lower edge casts a line of shade, its upper edge catches light; both fade as slats near a pixel.
