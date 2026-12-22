@@ -187,19 +187,29 @@ void main() {
 }
 `;
 
-/** Sum: each pass adds eight stretches, each uReach samples long, so four passes reach 4096 samples. */
+/**
+ * Sum, in three stages over blocks of eight samples: each sample's total from its block's start; the totals of whole blocks,
+ * an eighth as wide, where each pass adds eight stretches of uReach blocks, so three passes reach 4096 samples; then both together.
+ */
 export const strataSumFragment = /* glsl */`
 precision highp float;
 precision highp int;
-uniform sampler2D uSum;
-uniform int uReach;
+uniform sampler2D uSum, uBlocks;
+uniform int uStage, uReach;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   vec2 total = vec2(0.);
-  for (int k = 0; k < 8; k++) {
-    int x = at.x - k * uReach;
-    if (x < 0) break;
-    total += texelFetch(uSum, ivec2(x, at.y), 0).rg;
+  if (uStage == 0) {
+    for (int k = 0; k <= (at.x & 7); k++) total += texelFetch(uSum, ivec2(at.x - k, at.y), 0).rg;
+  } else if (uStage == 1) {
+    for (int k = 0; k < 8; k++) {
+      int block = at.x - k * uReach;
+      if (block < 0) break;
+      total += uReach == 1 ? texelFetch(uSum, ivec2(block * 8 + 7, at.y), 0).rg : texelFetch(uBlocks, ivec2(block, at.y), 0).rg;
+    }
+  } else {
+    total = texelFetch(uSum, at, 0).rg;
+    if (at.x > 7) total += texelFetch(uBlocks, ivec2((at.x >> 3) - 1, at.y), 0).rg;
   }
   gl_FragColor = vec4(total, 0., 1.);
 }
@@ -226,6 +236,15 @@ vec2 totalAt(float s, float t) {
   int i = int(floor(x)), j = int(floor(y));
   return mix(mix(cell(i - 1, j), cell(i, j), fract(x)), mix(cell(i - 1, j + 1), cell(i, j + 1), fract(x)), fract(y));
 }
+// totalAt, and how lit the ray is there, from the samples either side.
+vec2 totalHere(vec2 ray, out float lit) {
+  float x = (ray.x - uStart.x) / uStep.x, y = (ray.y - uStart.y) / uStep.y - .5;
+  int i = int(floor(x)), j = int(floor(y));
+  vec2 at = fract(vec2(x, y)), a = mix(cell(i - 2, j), cell(i - 2, j + 1), at.y), b = mix(cell(i - 1, j), cell(i - 1, j + 1), at.y);
+  vec2 c = mix(cell(i, j), cell(i, j + 1), at.y), d = mix(cell(i + 1, j), cell(i + 1, j + 1), at.y);
+  lit = (mix(c.y, d.y, at.x) - mix(a.y, b.y, at.x)) / (2. * uStep.x);
+  return mix(b, c, at.x);
+}
 vec2 rayAt(vec2 p) {
   if (uShape == 0) return vec2(dot(p, uDir), dot(p, vec2(-uDir.y, uDir.x)));
   vec2 r = p - uCentre;
@@ -243,9 +262,9 @@ vec3 colourAt(float turn) {
 float fromLine(float total, float shift) { return abs(fract(abs(total) * uDensity - uLines + shift + .5) - .5); }
 void main() {
   vec4 plain = texture2D(uSource, vUv);
-  vec2 ray = rayAt((vUv - .5) * vec2(uAspect, 1.)), way = since(ray), f = abs(way);
+  float here;
+  vec2 ray = rayAt((vUv - .5) * vec2(uAspect, 1.)), way = totalHere(ray, here) - totalAt(uPivot, ray.y), f = abs(way);
   // Lines show past the first lit thing, and on anything lit, so the pivot leaves no gap. The slope softens the outline.
-  float here = (totalAt(ray.x + uStep.x, ray.y).y - totalAt(ray.x - uStep.x, ray.y).y) / (2. * uStep.x);
   float met = max(smoothstep(.003, .003 + max(.007, fwidth(f.y)), f.y), smoothstep(0., 1., here));
   // Lines per output pixel here (from the signed total, which has no fold at the pivot), and this pixel's distance to the nearest line in lines.
   float slope = max(length(vec2(dFdx(way.x), dFdy(way.x))) * uDensity, 1e-6), off = fromLine(f.x, 0.);
