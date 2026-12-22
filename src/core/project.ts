@@ -676,7 +676,9 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   if(layer.kind==='strata'){
     const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]),form=Math.round(layer.params.formKind??2);
     const only:Record<string,number[]>={formCount:[1,4],formBulk:[1,4],formSpread:[1,3],formFold:[0],formTurn:[2,3,4],formNod:[2,3,4]};
-    return definitions.filter(d=>(d.key.startsWith('form')||keys.has(d.key))&&d.key!=='strataAmount'&&(!only[d.key]||only[d.key].includes(form)));
+    // The form is grey until its lines are drawn, so Feedback has no colour to change.
+    const inert=['strataAmount','echoHue','echoCrush','echoColourDrift'];
+    return definitions.filter(d=>(d.key.startsWith('form')||keys.has(d.key))&&!inert.includes(d.key)&&(!only[d.key]||only[d.key].includes(form)));
   }
   if(layer.kind in OWN_KEYS){
     const own=OWN_KEYS[layer.kind]!,keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]);
