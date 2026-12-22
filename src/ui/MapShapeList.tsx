@@ -1,7 +1,7 @@
 import { useEffect, useState, type DragEvent, type MouseEvent } from 'react';
 import type { useMap } from './useMap';
 import MapIcon from './mapIcons';
-import { LIVE_SOURCE_ID, isVideoId, type Shape } from '../map/show';
+import { LIVE_SOURCE_ID, MAX_NAME_LENGTH, isShapeLocked, isVideoId, type Shape } from '../map/show';
 import { reactsLabel } from '../map/targets';
 import { setHighlight } from './mapHighlight';
 import { canTakeDrop, carriesLook, LOOK_DRAG, useLookDrag } from '../looks/drag';
@@ -26,13 +26,18 @@ const closedFolders = new Set<string>();
 /**
  * The shapes as one compact list: a row per shape (colour, name, what it plays) with Shown, Lock and Solo as small
  * icons that show on hover, or stay when they are not at rest; groups are folders with their members below.
- * Clicking a name selects; Shift-click adds to the selection; clicking a folder selects its members.
+ * Clicking a name selects; Shift-click adds to the selection; clicking a folder selects its members; a double-click renames.
  */
 export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; onMenu: (e: MouseEvent, shapeId: string) => void; /** A look dropped from the library on a shape's row. */ onDropLook: (shapeId: string, value: string) => void }) {
   const [, redraw] = useState(0);
   // A look on its way from the library lights each row whose shape can take it.
   const lookDrag = useLookDrag();
   const [over, setOver] = useState<string | null>(null);
+  /** The shape or group whose name is a text box now. */
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const renameBox = (id: string, name: string, commit: (name: string) => void) => <input className="map-rename" aria-label={`Rename ${name}`} defaultValue={name} maxLength={MAX_NAME_LENGTH} autoFocus onFocus={e => e.currentTarget.select()}
+    onBlur={e => { const next = e.currentTarget.value.trim(); setRenaming(r => r === id ? null : r); if (next && next !== name) commit(next); }}
+    onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.value = name; if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); } }} />;
   useEffect(() => () => setHighlight([]), []);
   // A row that goes (deleted) never hears its pointerleave, and Undo would bring the shape back lit: drop the highlight when the shapes or their groups change.
   const shapeIds = map.show.shapes.map(s => `${s.id}:${s.groupId}`).join(' ');
@@ -68,9 +73,9 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
 
   const shapeRow = (shape: Shape, member: boolean) => <li key={shape.id} className={`map-row ${map.selectedIds.includes(shape.id) ? 'selected' : ''} ${member ? 'member' : ''} ${shape.visible ? '' : 'hidden'} ${takes(shape) ? `drop-ok ${over === shape.id ? 'drop-over' : ''}` : ''}`}
     onPointerEnter={() => setHighlight([shape.id])} onPointerLeave={() => setHighlight([])} {...dropProps(shape)} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, shape.id); }}>
-    <button className="map-shape-name" aria-pressed={map.selectedIds.includes(shape.id)} aria-label={shape.name} title={shape.blocker ? 'Blocker: blacks out everything beneath it' : `${shape.name} · ${plays(shape)}`} onClick={e => select(e, [shape.id])}>
+    {renaming === shape.id ? renameBox(shape.id, shape.name, name => map.dispatch({ type: 'rename', shapeId: shape.id, name })) : <button className="map-shape-name" aria-pressed={map.selectedIds.includes(shape.id)} aria-label={shape.name} title={shape.blocker ? 'Blocker: blacks out everything beneath it' : `${shape.name} · ${plays(shape)} · double-click to rename`} onClick={e => select(e, [shape.id])} onDoubleClick={() => { if (!isShapeLocked(map.show, shape)) setRenaming(shape.id); }}>
       <span className={`map-swatch ${shape.blocker ? 'blocker' : ''}`} style={{ background: shape.blocker ? undefined : shape.colour }} /><span className="map-row-name">{shape.name}</span>
-      <span className="map-row-plays">{plays(shape)}</span>{reactsLabel(map.show, shape.id) && <span className="map-row-reacts" title="Reacts to sound or MIDI">{reactsLabel(map.show, shape.id)}</span>}</button>
+      <span className="map-row-plays">{plays(shape)}</span>{reactsLabel(map.show, shape.id) && <span className="map-row-reacts" title="Reacts to sound or MIDI">{reactsLabel(map.show, shape.id)}</span>}</button>}
     {toggles(shape.name, shape.visible, shape.locked, map.solo.shapes.includes(shape.id), {
       show: () => map.dispatch({ type: 'setVisible', shapeId: shape.id, visible: !shape.visible }),
       lock: () => map.dispatch({ type: 'setLocked', shapeId: shape.id, locked: !shape.locked }),
@@ -91,9 +96,9 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
     return [
       <li key={`group-${group.id}`} className={`map-row map-group-row ${allSelected ? 'selected' : ''} ${group.visible ? '' : 'hidden'}`} onPointerEnter={() => setHighlight(ids)} onPointerLeave={() => setHighlight([])} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, ids[0]); }}>
         <button className="map-folder" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} ${group.name}`} onClick={() => { if (open) closedFolders.add(group.id); else closedFolders.delete(group.id); redraw(n => n + 1); }}><MapIcon name={open ? 'chevronDown' : 'chevronRight'} size={12} /></button>
-        <button className="map-shape-name" aria-pressed={allSelected} title="Select every shape in this group" onClick={e => select(e, ids)}>
+        {renaming === group.id ? renameBox(group.id, group.name, name => map.dispatch({ type: 'renameGroup', groupId: group.id, name })) : <button className="map-shape-name" aria-pressed={allSelected} title="Select every shape in this group · double-click to rename" onClick={e => select(e, ids)} onDoubleClick={() => { if (!group.locked) setRenaming(group.id); }}>
           <MapIcon name="folder" size={13} /><span className="map-row-name">{group.name} <span className="map-row-count">{ids.length}</span></span>
-          {shared && <span className="map-row-plays" title="One instrument across this group">{shared}</span>}</button>
+          {shared && <span className="map-row-plays" title="One instrument across this group">{shared}</span>}</button>}
         {toggles(`group ${group.name}`, group.visible, group.locked, map.solo.groups.includes(group.id), {
           show: () => map.dispatch({ type: 'setGroupVisible', groupId: group.id, visible: !group.visible }),
           lock: () => map.dispatch({ type: 'setGroupLocked', groupId: group.id, locked: !group.locked }),

@@ -12,6 +12,7 @@ import { readParameterDefinitions, scopeParameterVisible, surfaceParameterVisibl
 import type { Layer, ParameterDefinition } from '../shared/types';
 import { BRIGHTNESS_MAX, LIVE_SOURCE_ID, SPEED_RANGE, ZOOM_RANGE, isVideoId, type ShowDocument } from './show';
 import type { Link } from '../react/links';
+import type { EditAction } from './editor';
 
 export const SHAPE_PROPS = { brightness: 'Brightness', opacity: 'Opacity', zoom: 'Zoom', turn: 'Turn', movex: 'Move across', movey: 'Move up and down' } as const;
 export type ShapeProp = keyof typeof SHAPE_PROPS;
@@ -163,6 +164,15 @@ export function linkInUse(show: Pick<ShowDocument, 'sources'>, link: ShowDocumen
   if (!t || t.kind !== 'param') return true;
   const layer = show.sources.find(s => s.id === t.sourceId)?.project.layers[t.layer];
   return !!layer && visibleParameterDefinitions(layer).some(d => d.key === t.key);
+}
+
+/** How many reactions did not come with the copies an edit made (the 64-link limit), for a note. 0 for an edit that copies nothing. */
+export function reactionsLeftBehind(before: Pick<ShowDocument, 'shapes' | 'links'>, after: Pick<ShowDocument, 'shapes' | 'links'>, action: EditAction): number {
+  let copies: [from: string, to: string][] = [];
+  if (action.type === 'makeGrid') copies = action.ids.map(id => [action.shapeId, id]);
+  else if (action.type === 'duplicateShapes' || action.type === 'mirrorShapes') copies = action.shapeIds.map((id, i) => [id, action.ids[i]]);
+  else if (action.type === 'varyEach' || action.type === 'paletteShift') copies = before.shapes.filter(s => s.groupId === action.groupId).map(s => [s.id, s.id]);
+  return copies.reduce((n, [from, to]) => n + Math.max(0, shapeLinks(before, from).length - shapeLinks(after, to).length), 0);
 }
 
 /** How many of an effect's reactions did not come with a copy made by Make separate (the 64-link limit), for a note. */

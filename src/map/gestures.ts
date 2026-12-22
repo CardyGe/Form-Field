@@ -132,16 +132,16 @@ export function pick(at: Point, show: Shapes, selection: Selection, reach: Reach
 
 /**
  * The transform a box handle asks for, in stage pixels. A corner scales from the opposite corner (Shift keeps the
- * proportions); the turn handle turns about the box's centre (Shift in 15 degree steps).
+ * proportions, Alt scales about the centre); the turn handle turns about the box's centre (Shift in 15 degree steps).
  */
-export function transformFor(handle: BoxHandle, start: Point, now: Point, box: Box, shift: boolean): Matrix {
+export function transformFor(handle: BoxHandle, start: Point, now: Point, box: Box, shift: boolean, alt = false): Matrix {
+  const c = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
   if (handle === 'turn') {
-    const c = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
     let angle = Math.atan2(now.y - c.y, now.x - c.x) - Math.atan2(start.y - c.y, start.x - c.x);
     if (shift) { const step = Math.PI / 12; angle = Math.round(angle / step) * step; }
     return rotateAbout(c, angle);
   }
-  const pivot = { x: handle === 'nw' || handle === 'sw' ? box.x1 : box.x0, y: handle === 'nw' || handle === 'ne' ? box.y1 : box.y0 };
+  const pivot = alt ? c : { x: handle === 'nw' || handle === 'sw' ? box.x1 : box.x0, y: handle === 'nw' || handle === 'ne' ? box.y1 : box.y0 };
   const factor = (n: number, s: number, p: number) => {
     const f = Math.abs(s - p) < 1e-9 ? 1 : (n - p) / (s - p);
     return Math.abs(f) < 0.01 ? Math.sign(f || 1) * 0.01 : f;
@@ -151,8 +151,21 @@ export function transformFor(handle: BoxHandle, start: Point, now: Point, box: B
   return scaleAbout(pivot, sx, sy);
 }
 
-/** The shown shapes wholly inside the box from `a` to `b` (stage fractions), in list order. */
-export function marqueeSelect(show: Shapes, a: Point, b: Point): string[] {
+/** Whether the line from p to q comes into the box: what is left of it after each side of the box has cut it. */
+function crosses(p: Point, q: Point, { x0, y0, x1, y1 }: Box): boolean {
+  let from = 0, to = 1;
+  for (const [d, start, end] of [[q.x - p.x, x0 - p.x, x1 - p.x], [q.y - p.y, y0 - p.y, y1 - p.y]]) {
+    if (d === 0) { if (start > 0 || end < 0) return false; continue; }
+    from = Math.max(from, Math.min(start / d, end / d)); to = Math.min(to, Math.max(start / d, end / d));
+  }
+  return from <= to;
+}
+
+/** The shapes shown (Solo counts) that the box from `a` to `b` touches (stage fractions), in list order; `whole`: only those wholly inside it. */
+export function marqueeSelect(show: Shapes, a: Point, b: Point, soloed: string[] = [], whole = false): string[] {
   const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
-  return show.shapes.filter(s => isShapeShown(show, s) && flatten(s.points).every(p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)).map(s => s.id);
+  const inside = (s: Shape) => flatten(s.points).every(p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1);
+  // Touched: a side comes into the box, or the box lies within the shape (in a hole it touches nothing).
+  const touched = (s: Shape) => hitShape({ x: x0, y: y0 }, s.points, s.holes) || rings(s).some(ring => { const flat = flatten(ring); return flat.some((p, i) => crosses(p, flat[(i + 1) % flat.length], { x0, y0, x1, y1 })); });
+  return show.shapes.filter(s => shownOnWall(show, s, soloed) && (whole ? inside(s) : touched(s))).map(s => s.id);
 }

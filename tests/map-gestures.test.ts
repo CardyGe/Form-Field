@@ -61,10 +61,18 @@ test('turning goes round the box centre; Shift turns in 15 degree steps', () => 
   assert.ok(Math.abs(deg / 15 - Math.round(deg / 15)) < 1e-9);
 });
 
-test('a dragged box selects the shapes wholly inside it', () => {
+test('a dragged box selects the shapes it touches; with Alt, only those wholly inside', () => {
   const s = show(shape('a', sq(.2, .2, .3, .3)), shape('b', sq(.25, .25, .5, .5)), shape('h', sq(.21, .21, .22, .22), { visible: false }));
-  assert.deepEqual(marqueeSelect(s, { x: .1, y: .1 }, { x: .35, y: .35 }), ['a']);
+  assert.deepEqual(marqueeSelect(s, { x: .1, y: .1 }, { x: .35, y: .35 }, [], true), ['a']);
+  assert.deepEqual(marqueeSelect(s, { x: .1, y: .1 }, { x: .35, y: .35 }), ['a', 'b']);
+  assert.deepEqual(marqueeSelect(s, { x: .4, y: .1 }, { x: .45, y: .9 }), ['b'], 'across it, with no corner inside');
+  assert.deepEqual(marqueeSelect(s, { x: .4, y: .4 }, { x: .41, y: .41 }), ['b'], 'within it');
+  assert.deepEqual(marqueeSelect(s, { x: .1, y: .4 }, { x: .2, y: .6 }), []);
+  const ring = show(shape('r', sq(.1, .1, .9, .9), { holes: [sq(.3, .3, .7, .7)] }), shape('t', [{ x: 0, y: 0 }, { x: .09, y: 0 }, { x: 0, y: .09 }]));
+  assert.deepEqual(marqueeSelect(ring, { x: .4, y: .4 }, { x: .6, y: .6 }), [], 'inside a hole');
+  assert.deepEqual(marqueeSelect(ring, { x: .07, y: .07 }, { x: .09, y: .09 }), [], 'in a triangle’s box but not on it');
   assert.deepEqual(marqueeSelect(s, { x: .6, y: .6 }, { x: .1, y: .1 }), ['a', 'b']);
+  assert.deepEqual(marqueeSelect(s, { x: .1, y: .1 }, { x: .6, y: .6 }, ['b']), ['b'], 'a shape Solo hides is left out');
 });
 
 test('a pinned shape without four corners offers its four pin handles, before its points and the box', () => {

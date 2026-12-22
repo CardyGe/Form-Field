@@ -200,6 +200,44 @@ test('later: holding an arrow key (many key-downs, one key-up) is one undo step'
   assert.notEqual(g.key('x'), a);
 });
 
+test('a held arrow key or a drag through a colour picker is one undo step until it rests', async () => {
+  const { EditGrouper } = await import('../src/map/undo-group');
+  const g = new EditGrouper(), first = g.burst('tint-a', 1000);
+  assert.equal(g.burst('tint-a', 1590), first);
+  assert.equal(g.burst('tint-a', 2180), first, 'the wait starts again with every edit');
+  assert.notEqual(g.burst('tint-b', 2200), first, 'another shape is another step');
+  const next = g.burst('tint-b', 2801);
+  assert.notEqual(next, g.burst('tint-b', 3500), 'a rest ends the step');
+  // A hundred colours on the way through a picker leave the older steps where they were.
+  let state = initialMapState(base());
+  state = mapReducer(state, { type: 'edit', action: { type: 'setColour', shapeId: 'c', colour: '#010101' } });
+  for (let i = 0; i < 120; i++) state = mapReducer(state, { type: 'edit', action: { type: 'setLook', shapeId: 'c', tint: `#${(i + 16).toString(16).padStart(2, '0')}0000` }, merge: g.burst('tint-c', 9000 + i * 16) });
+  assert.equal(state.past.length, 2);
+});
+
+test('Duplicate, Mirror and Make a grid bring the reactions with them, up to the limit, and count what stayed', async () => {
+  const { reactionsLeftBehind } = await import('../src/map/targets');
+  let show = ok(base(), { type: 'addLink', link: link('fx', 'source.sa.speed') });
+  show = ok(show, { type: 'addLink', link: link('own', 'shape.a.brightness') });
+  const actions: EditAction[] = [
+    { type: 'duplicateShapes', shapeIds: ['a'], ids: ['x'], sourceIds: ['sx'] },
+    { type: 'mirrorShapes', shapeIds: ['a'], axis: 'vertical', ids: ['x'], sourceIds: ['sx'] },
+    { type: 'makeGrid', shapeId: 'a', rows: 1, cols: 2, gapPx: 0, ids: ['x', 'y'], sourceIds: ['sx', 'sy'], groupId: 'g' },
+    { type: 'makeGrid', shapeId: 'a', rows: 1, cols: 2, gapPx: 0, ids: ['x', 'y'], sourceIds: ['sx', 'sy'], groupId: 'g', spread: true },
+  ];
+  for (const action of actions) {
+    const after = ok(show, action);
+    assert.deepEqual(shapeLinks(after, 'x').map(l => l.target.split('.').pop()).sort(), ['brightness', 'speed'], JSON.stringify(action));
+    assert.equal(new Set(after.links.map(l => l.id)).size, after.links.length);
+    assert.equal(reactionsLeftBehind(show, after, action), 0);
+  }
+  let full = show;
+  for (let i = 0; i < 61; i++) full = ok(full, { type: 'addLink', link: link(`f${i}`, 'shape.a.zoom') });
+  const capped = ok(full, actions[0]);
+  assert.equal(capped.links.length, 64);
+  assert.equal(reactionsLeftBehind(full, capped, actions[0]), 62);
+});
+
 test('a link that listens to sound or the beat needs a sound input; an off or MIDI link does not', async () => {
   const { linksNeedSound } = await import('../src/react/links');
   const l = (input: string, on = true): Link => ({ ...link('l', 'a.b', input), on });

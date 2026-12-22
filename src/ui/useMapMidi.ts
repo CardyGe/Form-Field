@@ -51,7 +51,7 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
   const pickupRef = useRef(new MapMidiPickup()), publishRef = useRef(() => {});
   publishRef.current = () => {
     const { focus: f, map: m, learning: busy } = latest.current;
-    const idle = knobsIdleNote({ running: performService().running, screenOpen: performService().screenOpen, preview: !!m.preview, learning: busy });
+    const idle = knobsIdleNote({ running: performService().running, screenOpen: performService().screenOpen, preview: m.dragging(), learning: busy });
     const bindings = f && !idle ? withoutMorphogen(f.bindings, morphogenModeOn()) : [];
     const slots = Array.from({ length: 24 }, (_, knob): KnobSlot | null => {
       const b = bindings.find(item => item.kind === 'param' && knobOfCc(item.cc) === knob);
@@ -84,7 +84,7 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
 
     function current() {
       const state = latest.current;
-      if (!state.focus || state.learning || !state.map.loaded || state.map.preview || performService().running || performService().screenOpen) return null;
+      if (!state.focus || state.learning || !state.map.loaded || state.map.dragging() || performService().running || performService().screenOpen) return null;
       const show = state.map.currentShow();
       if (show === state.map.show) return state.focus;
       const target = focusOf(show, state.focus.shape.id, state.layerId, state.finish);

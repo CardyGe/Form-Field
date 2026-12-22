@@ -5,11 +5,11 @@ import type { Project } from '../shared/types';
 const LIMIT = 100;
 
 /** The show, what undo can return to, what redo can return to, and why the last edit was refused. */
-/** merge: the last edit, when the next one of the same kind should join its undo step (nudging one stage corner). */
+/** merge: the last edit's key, when the next one with the same key should join its undo step. */
 export interface MapState { show: ShowDocument; past: ShowDocument[]; future: ShowDocument[]; refusal: string | null; merge?: string | null }
 
 export type MapAction =
-  /** merge: consecutive edits with the same key are one undo step (triggers firing on the beat). */
+  /** merge: consecutive edits with the same key are one undo step (triggers firing on the beat, a held arrow key). */
   | { type: 'edit'; action: EditAction; merge?: string }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -26,8 +26,7 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
       if (!result.ok) return { ...state, refusal: result.reason };
       // An edit that changes nothing is not an undo step.
       if (result.show === state.show) return { ...state, refusal: null };
-      // Moving one stage corner again and again (arrow nudges) is one undo step, so it cannot push older edits out.
-      const merge = action.merge ?? (action.action.type === 'moveStageCorner' ? `corner-${action.action.index}` : null);
+      const merge = action.merge ?? null;
       if (merge && state.merge === merge && state.past.length) return { ...state, show: result.show, future: [], refusal: null, merge };
       return { show: result.show, past: [...state.past, state.show].slice(-LIMIT), future: [], refusal: null, merge };
     }

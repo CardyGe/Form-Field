@@ -286,6 +286,26 @@ function stageSource(next: ShowDocument, action: Extract<EditAction, { sourceId:
 type Staged = { show: ShowDocument; touched: Shape[] } | { reason: string };
 
 /**
+ * The reactions (sound and MIDI links) of a shape or an effect come with its copies, as far as the link limit allows.
+ * `copies`: [from, to] as targets start, e.g. ['shape.a', 'shape.b']. Called once the shapes and sources are final, so
+ * what went with an original makes room first.
+ */
+function copyLinks(next: ShowDocument, copies: [from: string, to: string][]): void {
+  const had = next.links;
+  next.links = had.filter(l => readLink(l, next));
+  const taken = new Set(next.links.map(l => l.id));
+  for (const [from, to] of copies) for (const l of had) {
+    if (!l.target.startsWith(`${from}.`) || next.links.length >= MAX_LINKS) continue;
+    // Named after the first original, so copies of copies stay within the id limit.
+    const base = `${l.id.split('~')[0]}~${to.slice(to.indexOf('.') + 1)}`.slice(0, MAX_ID_LENGTH);
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${n}~${base}`.slice(0, MAX_ID_LENGTH);
+    taken.add(id);
+    next.links.push({ ...l, id, target: to + l.target.slice(from.length) });
+  }
+}
+
+/**
  * Copies of shapes, each placed right after its original (so a copy stays in its original's group), with its own
  * source when the original plays one. `place` gives each copy's points.
  */
@@ -294,9 +314,10 @@ function addCopies(next: ShowDocument, originals: Shape[], ids: string[], source
   if (next.shapes.length + originals.length > MAX_SHAPES) return { reason: 'too-many-shapes' };
   const taken = new Set([...next.shapes.map(s => s.id), ...next.sources.map(s => s.id)]);
   if (new Set(ids).size !== ids.length || ids.some(id => next.shapes.some(s => s.id === id))) return { reason: 'duplicate-id' };
-  const copies: Shape[] = [];
+  const copies: Shape[] = [], links: [string, string][] = [];
   for (const [n, shape] of originals.entries()) {
     const copy: Shape = { ...structuredClone(shape), ...place(shape), id: ids[n], name: name(shape), visible: true, locked: false };
+    links.push([`shape.${shape.id}`, `shape.${copy.id}`]);
     // The copy gets its own source, so from here on its settings are its own.
     // A copy of a Live shape plays Live: there is only one. A copy of a video or a picture shares it: one player, one
     // stored copy (Make separate gives it its own).
@@ -307,7 +328,7 @@ function addCopies(next: ShowDocument, originals: Shape[], ids: string[], source
       if (taken.has(sourceId)) return { reason: 'duplicate-id' };
       if (next.sources.length >= MAX_SOURCES) return { reason: 'too-many-sources' };
       taken.add(sourceId);
-      if (original) { next.sources.push({ ...original, id: sourceId, revision: 0 }); copy.sourceId = sourceId; }
+      if (original) { next.sources.push({ ...original, id: sourceId, revision: 0 }); copy.sourceId = sourceId; links.push([`source.${original.id}`, `source.${sourceId}`]); }
       else copy.sourceId = null;
     }
     // A locked group takes no new members: the copy goes just after the group, on its own.
@@ -320,6 +341,7 @@ function addCopies(next: ShowDocument, originals: Shape[], ids: string[], source
     } else next.shapes.splice(next.shapes.indexOf(shape) + 1, 0, copy);
     copies.push(copy);
   }
+  copyLinks(next, links);
   return { show: next, touched: copies };
 }
 
@@ -473,6 +495,7 @@ function stage(show: ShowDocument, action: EditAction): Staged {
       const leaving = new Set(members.map(m => m.sourceId!));
       const stays = next.sources.filter(src => !leaving.has(src.id) || inShow({ kept: next.kept, shapes: next.shapes.filter(s => !members.includes(s)), scenes: next.scenes, performance: next.performance }, src.id)).length;
       if (stays + members.length > MAX_SOURCES) return { reason: 'too-many-sources' };
+      const links = members.map((shape, i): [string, string] => [`source.${shape.sourceId}`, `source.${action.sourceIds[i]}`]);
       members.forEach((shape, i) => {
         const source = next.sources.find(s => s.id === shape.sourceId)!;
         const project = structuredClone(source.project);
@@ -483,6 +506,7 @@ function stage(show: ShowDocument, action: EditAction): Staged {
         shape.sourceId = action.sourceIds[i];
       });
       dropUnplayed(next);
+      copyLinks(next, links);
       return { show: next, touched: [] };
     }
     case 'relinkVideo': {
@@ -749,8 +773,7 @@ function stage(show: ShowDocument, action: EditAction): Staged {
         if (next.videos.length >= MAX_VIDEOS) return { reason: 'too-many-videos' };
         next.videos = [...next.videos, { ...v, id }];
         shape.sourceId = id;
-        const from = `source.${v.id}.`, room = MAX_LINKS - next.links.length;
-        next.links = [...next.links, ...next.links.filter(l => l.target.startsWith(from)).slice(0, Math.max(0, room)).map(l => ({ ...l, id: `${l.id}~${id}`.slice(0, 64), target: `source.${id}.${l.target.slice(from.length)}` }))];
+        copyLinks(next, [[`source.${v.id}`, `source.${id}`]]);
         return done();
       }
       const source = shape.sourceId ? next.sources.find(src => src.id === shape.sourceId) : undefined;
@@ -763,10 +786,7 @@ function stage(show: ShowDocument, action: EditAction): Staged {
       // A picture made separate is stored again, so it counts against the show's budget.
       if (imageBytes(next) > IMAGE_SHOW_LIMIT) return { reason: 'images-over-budget' };
       // The effect's reactions come with the copy, as far as the link limit allows.
-      const from = `source.${source.id}.`, room = MAX_LINKS - next.links.length;
-      const copies = next.links.filter(l => l.target.startsWith(from)).slice(0, Math.max(0, room))
-        .map(l => ({ ...l, id: `${l.id}~${action.sourceId}`.slice(0, 64), target: `source.${action.sourceId}.${l.target.slice(from.length)}` }));
-      next.links = [...next.links, ...copies.filter(c => !next.links.some(l => l.id === c.id))];
+      copyLinks(next, [[`source.${source.id}`, `source.${action.sourceId}`]]);
       return done();
     }
     case 'setLook': {
@@ -886,6 +906,7 @@ function stageGrid(next: ShowDocument, action: Extract<EditAction, { type: 'make
   if (source && !action.spread && !sharedMedia) next.sources.push(...action.sourceIds.map(id => ({ ...source, id, revision: 0 })));
   next.shapes.splice(next.shapes.indexOf(shape), 1, ...made);
   dropUnplayed(next);
+  copyLinks(next, made.flatMap((cell): [string, string][] => [[`shape.${shape.id}`, `shape.${cell.id}`], ...(source && cell.sourceId !== source.id ? [[`source.${source.id}`, `source.${cell.sourceId}`] as [string, string]] : [])]));
   return { show: normaliseGroups(next), touched: made };
 }
 

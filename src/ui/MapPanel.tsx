@@ -2,7 +2,7 @@ import { FlashGuardButton } from './FlashGuardButton';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
 import { mapGuardStatus } from '../meridian/wall-guard';
 import { showGuardPolicy } from '../map/messages';
-import { useMap, showReacts, type MapTool } from './useMap';
+import { soloIds, useMap, showReacts, type MapTool } from './useMap';
 import { onReveal } from '../looks/reveal';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import MapShapeList from './MapShapeList';
@@ -12,13 +12,16 @@ import MapDetails from './MapDetails';
 import MapSoundStrip from './MapSoundStrip';
 import { mapActions, newId, newSourceId } from './mapActions';
 import { paint, ringPx, shownOnWall, traceRing } from '../map/draw';
-import { applyEdit, attemptEdit, type EditAction } from '../map/editor';
-import { clampToStage, rectangleFromDrag, stageFromPointer, stagePixelsPerScreenPixel } from '../map/geometry';
+import { applyEdit, attemptEdit } from '../map/editor';
+import { stageFromPointer, stagePixelsPerScreenPixel } from '../map/geometry';
 import { useCommands, useContextKeys } from '../commands/CommandProvider';
 import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-commands';
-import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map/outline';
-import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
-import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, dragTo, grabOffset, marqueeSelect, pick, pickable, samePick, selectionBox, transformFor, type Box, type BoxHandle, type Picked } from '../map/gestures';
+import { hitShape, isCurved } from '../map/outline';
+import { RELEASE_PX, SNAP_PX, snapPoint, type Snapped } from '../map/snap';
+import { FIT, panBy, zoomAbout, zoomToBox, ZOOM_STEP, type Fitted, type View } from '../map/viewport';
+import { dragEdit, dragReadout, MIN_DRAG_PX, UNSNAPPED, type Drag } from '../map/stageDrag';
+import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, grabOffset, marqueeSelect, pick, pickable, samePick, selectionBox, type Picked } from '../map/gestures';
+import { EditGrouper } from '../map/undo-group';
 import { hoverCursor } from '../map/hover';
 import { drawHover } from './mapHover';
 import { onHighlight } from './mapHighlight';
@@ -56,8 +59,7 @@ const REASONS: Record<string, string> = {
   'too-many-layers': 'A shape\'s composition can have at most four layers', 'bad-composition': 'That composition could not be read',
 };
 const COLOURS = ['#ff3b30', '#34c759', '#0a84ff', '#ffcc00', '#bf5af2', '#ff9f0a'];
-const MIN_DRAG_PX = 4;       // a drawn box smaller than this (projector pixels) creates nothing
-const REACH_PX = 10;         // snapping reach and the Pen's close-on-first-point radius (pixels on screen); GRAB_PX is the grab radius
+const REACH_PX = 10;         // the Pen's close-on-first-point radius (pixels on screen); GRAB_PX is the grab radius, SNAP_PX the snapping reach
 const HANDLE_SIZE_PX = 12;   // point handle size (pixels on screen)
 const PHOTO_SIZE = { width: STAGE_SIZE.width, height: STAGE_SIZE.height };
 const TOOLS: { tool: MapTool; label: string; key: string; title: string }[] = [
@@ -68,18 +70,6 @@ const TOOLS: { tool: MapTool; label: string; key: string; title: string }[] = [
   { tool: 'pen', label: 'Pen', key: 'P', title: 'Click for a corner, click and drag for a curve; Enter or click the first point to close' },
 ];
 
-/** Where a press landed (client pixels) and whether it has moved far enough to be a drag yet. `grab`, where a drag has one: the grabbed point's offset from the pointer, kept while dragging. */
-type Press = { down: { x: number; y: number }; armed: boolean };
-type Drag =
-  | { kind: 'draw'; tool: 'rectangle' | 'triangle' | 'ellipse'; start: Point; id: string; hole: string | null }
-  | ({ kind: 'move'; shapeIds: string[]; start: Point; copies: { ids: string[]; sourceIds: string[] } | null } & Press)
-  | ({ kind: 'point'; shapeId: string; ring: number; index: number; start: Point; alt: boolean; grab: Point } & Press)
-  | ({ kind: 'handle'; shapeId: string; ring: number; index: number; which: 'in' | 'out'; grab: Point } & Press)
-  | ({ kind: 'box'; handle: BoxHandle; start: Point; box: Box; shapeIds: string[] } & Press)
-  | ({ kind: 'pin'; shapeId: string; index: number; start: Point; grab: Point } & Press)
-  | ({ kind: 'corner'; index: number; start: Point; grab: Point } & Press)
-  | { kind: 'marquee'; start: Point; now: Point; additive: boolean }
-  | { kind: 'pen-handle' };
 /** A Pen outline being drawn: its points so far, and the shape it will cut a hole in, if any. */
 type Pen = { points: CurvePoint[]; hole: string | null };
 
@@ -156,19 +146,28 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const handles = useRef<HTMLCanvasElement>(null);
 
   const drag = useRef<Drag | null>(null);
-  // While a drag is in progress the canvas (and the wall) show map.preview; the real show changes only on release.
-  const setPreview = map.setPreview;
+  /** Where the pointer last was over the stage, while nothing is dragged. */
+  const lastPointer = useRef<{ clientX: number; clientY: number; shift: boolean; alt: boolean } | null>(null);
+  /** The stage area: the pointer's whole field, beside the stage too. */
+  const area = useRef<HTMLElement>(null);
+  // What moves with the pointer is drawn, never rendered: the stage reads it here at the next frame. While a drag is in
+  // progress the stage and the wall show its preview (map.shownNow); the real show changes only on release.
+  // refused: a drag position that would be refused, red on this screen only, while the wall keeps the last valid picture.
+  // hovered: what a press would grab (Select tool only), lit before the press.
+  const live = useRef<{ refused: { show: ShowDocument; ids: string[] } | null; hover: Point | null; hovered: Picked | null; marquee: { a: Point; b: Point } | null; snapped: Snapped }>(
+    { refused: null, hover: null, hovered: null, marquee: null, snapped: UNSNAPPED }).current;
+  const drawing = useRef<{ playing: boolean; frame: number; draw: (now: number) => void }>({ playing: false, frame: 0, draw: () => {} }).current;
+  /** Draws the stage at the next frame, unless it is being drawn every frame already. */
+  const requestDraw = () => { if (!drawing.playing) drawing.frame ||= requestAnimationFrame(now => { drawing.frame = 0; drawing.draw(now); }); };
+  useEffect(() => () => { cancelAnimationFrame(drawing.frame); drawing.frame = 0; }, []);
+  const show = (change: Partial<typeof live>) => { Object.assign(live, change); requestDraw(); };
   const [dragNote, setDragNote] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; shapeId: string | null } | null>(null);
-  // A drag position that would be refused: drawn in red on this screen only, while the wall keeps the last valid picture.
-  const [refused, setRefused] = useState<{ show: ShowDocument; ids: string[] } | null>(null);
   const [pen, setPenState] = useState<Pen | null>(null);
   const penRef = useRef<Pen | null>(null);
   const setPen = (next: Pen | null) => { penRef.current = next; setPenState(next); };
-  const [hover, setHover] = useState<Point | null>(null);
-  // What a press would grab (Select tool only), lit before the press, and the cursor that goes with it.
-  const [hovered, setHovered] = useState<Picked | null>(null);
-  const [cursor, setCursor] = useState('default');
+  const setHovered = (p: Picked | null) => { if (!samePick(live.hovered, p)) show({ hovered: p }); };
+  const setCursor = (cursor: string) => { if (area.current) area.current.style.cursor = cursor; };
   // Shapes the layer list is pointing at, lit on the stage.
   const [rowHighlight, setRowHighlight] = useState<string[]>([]);
   useEffect(() => onHighlight(setRowHighlight), []);
@@ -177,16 +176,13 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const [dropAt, setDropAt] = useState<string | null>(null);
   const dropShape = lookDrag ? dropAt : null;
   useEffect(() => { if (!lookDrag) setDropAt(null); }, [lookDrag]);
-  const [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null);
   // Stage corners: while on, the four corner handles are shown and the shape tools rest; the last one touched takes the arrow keys.
   // Linked shapes are one instrument: a change of look reaches them all, unless this is turned off.
   const [linkedChanges, setLinkedChanges] = useState(true);
   const [cornersMode, setCornersMode] = useState(false);
   const [cornerIndex, setCornerIndex] = useState(0);
   useEffect(() => { setHovered(null); setCursor(hoverCursor(null, { tool: map.tool, alt: false, cornersMode })); }, [map.tool, cornersMode]);
-  const [snapMark, setSnapMark] = useState<SnapTarget | null>(null);
   const [inspectorNote, setInspectorNote] = useState<string | null>(null);
-  const shown = map.shown;
   const [redrawTick, setRedrawTick] = useState(0);
   const redraw = useCallback(() => setRedrawTick(n => n + 1), []);
   useEffect(() => {
@@ -232,21 +228,67 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     try { compositor.current = new MapCompositor(document.createElement('canvas')); } catch { compositor.current = null; }
     return () => { compositor.current?.dispose(); compositor.current = null; };
   }, []);
-  const drawInputs = { cornersMode, cornerIndex, shown, refused, selectedId: map.selectedId, selectedIds: map.selectedIds, selectedIndex: map.selectedIndex, selectedRing: map.selectedRing, outputOpen: map.outputOpen, wallPicture: map.wallPicture,
-    freeze: map.freeze, live: map.live, soloed: map.soloed, pen, hover, hovered, rowHighlight, marquee, snapMark, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
+  const drawInputs = { cornersMode, cornerIndex, shownNow: map.shownNow, selectedId: map.selectedId, selectedIds: map.selectedIds, selectedIndex: map.selectedIndex, selectedRing: map.selectedRing, outputOpen: map.outputOpen, wallPicture: map.wallPicture,
+    freeze: map.freeze, liveSettings: map.live, solo: map.solo, rowHighlight, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
   const inputs = useRef(drawInputs);
   inputs.current = drawInputs;
   const playedShow = useRef<ShowDocument | null>(null);
+  // This screen's view of the stage: the stage canvas is moved and scaled in place, so everything that asks where it is
+  // (the pointer, the marks, a drop) follows. The projector never moves.
+  const view = useRef<View>(FIT), percent = useRef<HTMLSpanElement>(null);
+  // From the drawn rectangles, less the view: offsetLeft and the like are whole pixels, and the point under the pointer would drift.
+  const fitted = (): Fitted => {
+    const c = canvas.current!.getBoundingClientRect(), a = area.current!.getBoundingClientRect(), v = view.current;
+    return { left: c.left - a.left - v.x, top: c.top - a.top - v.y, width: c.width / v.scale, height: c.height / v.scale, areaWidth: a.width, areaHeight: a.height };
+  };
+  const setView = (next: View) => {
+    if (!canvas.current) return;
+    view.current = next;
+    canvas.current.style.transform = next === FIT ? '' : `translate(${next.x}px, ${next.y}px) scale(${next.scale})`;
+    if (percent.current) percent.current.textContent = `${Math.round(next.scale * 100)} %`;
+    requestDraw();
+    if (lastPointer.current) refreshHover(lastPointer.current);
+  };
+  /** Zoomed about the pointer, or about the middle of the stage area. */
+  const zoomBy = (factor: number, at?: { clientX: number; clientY: number }) => {
+    const f = fitted(), r = area.current!.getBoundingClientRect();
+    setView(zoomAbout(view.current, factor, at ? { x: at.clientX - r.left, y: at.clientY - r.top } : { x: f.areaWidth / 2, y: f.areaHeight / 2 }, f));
+  };
+  map.onOpened.current = () => setView(FIT);
+  // Two fingers (or the wheel) pan; a pinch, or the wheel with ⌘, zooms about the pointer. Not React's onWheel, which cannot keep the page from taking it.
+  const onWheel = useRef((_e: WheelEvent) => {});
+  onWheel.current = e => {
+    e.preventDefault();
+    const by = e.deltaMode === 1 ? 16 : 1;
+    if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-Math.max(-25, Math.min(25, e.deltaY * by)) * .01), e);
+    else setView(panBy(view.current, -e.deltaX * by, -e.deltaY * by, fitted()));
+  };
+  useEffect(() => {
+    const wheel = (e: WheelEvent) => onWheel.current(e), stage = area.current;
+    stage?.addEventListener('wheel', wheel, { passive: false });
+    return () => stage?.removeEventListener('wheel', wheel);
+  }, []);
+  /** The drag's numbers beside the pointer, kept inside the stage area; '' hides them. */
+  const readout = useRef<HTMLOutputElement>(null);
+  const setReadout = (text: string, at?: { clientX: number; clientY: number }) => {
+    const el = readout.current;
+    if (!el) return;
+    el.textContent = text; el.hidden = !text;
+    if (!text || !at || !area.current) return;
+    const r = area.current.getBoundingClientRect(), x = at.clientX - r.left, y = at.clientY - r.top;
+    el.style.transform = `translate(${x + 16 + el.offsetWidth > r.width ? x - 12 - el.offsetWidth : x + 16}px, ${y + 20 + el.offsetHeight > r.height ? y - 12 - el.offsetHeight : y + 20}px)`;
+  };
   const screenScale = () => stagePixelsPerScreenPixel(canvas.current?.getBoundingClientRect().width ?? 0);
 
   const drawStage = useCallback((now: number) => {
-    const ctx = canvas.current?.getContext('2d');
+    let ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
-    const d = inputs.current;
+    const { shownNow, ...rest } = inputs.current, shown = shownNow();
+    const d = { ...rest, ...live, pen: penRef.current, soloed: soloIds(shown, rest.solo) };
     // With the output open, the wall's own picture is drawn behind the outlines, so this screen shows what the projector
     // really has; the outlines are drawn here at once, so dragging feels instant while the picture follows a moment later.
-    const background = d.outputOpen ? d.wallPicture ?? undefined : undefined;
-    const picture = d.refused?.show ?? d.shown;
+    const background = d.outputOpen ? d.wallPicture.current ?? undefined : undefined;
+    const picture = d.refused?.show ?? shown;
     const options = { blackout: false, testGrid: false, identifyId: null, crosshair: null, selectedId: d.selectedId, selectedIndex: null,
       outlinesOnly: !!background, invalidIds: d.refused ? d.refused.ids : [], solo: d.soloed, operator: true };
     // With the output closed this screen draws the stage as the wall would (placement, pins, look), instruments or not.
@@ -260,7 +302,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       }
       local.setOptions(options);
       local.setFrozen(d.freeze);
-      local.setLive(d.live);
+      local.setLive(d.liveSettings);
       // This screen draws its marks over the stage, so the stage is drawn again under them every time.
       local.invalidate();
       local.frame(now);
@@ -280,6 +322,20 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         ctx.beginPath(); for (const ring of [s.points, ...s.holes]) traceRing(ctx, ringPx(ring));
         ctx.strokeStyle = s.blocker ? '#808080' : s.colour; ctx.lineWidth = 2 * k; ctx.stroke();
       }
+    }
+    // Marks are drawn on the layer over the whole stage area, in stage pixels: some sit outside the stage, and they stay
+    // sharp, and one size, however far the stage is zoomed.
+    const o = handles.current, area = o?.parentElement, c = canvas.current;
+    ctx = o?.getContext('2d');
+    if (!o || !area || !c || !ctx) return;
+    {
+      const ar = area.getBoundingClientRect(), cr = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      const w = Math.round(ar.width * dpr), h = Math.round(ar.height * dpr);
+      if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const toArea = cr.width > 0 ? cr.width / STAGE_SIZE.width * dpr : 1;
+      ctx.setTransform(toArea, 0, 0, toArea, (cr.left - ar.left) * dpr, (cr.top - ar.top) * dpr);
     }
     // Every selected shape is outlined; the first one's points (holes included) get handles.
     // A refused outline keeps its red: no selection outline is drawn over it.
@@ -340,22 +396,15 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       ctx.save(); ctx.setLineDash([6 * k, 4 * k]); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1 * k; ctx.fillStyle = 'rgba(255,255,255,0.08)';
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.restore();
     }
-    if (d.snapMark) {
-      const c = stagePx(d.snapMark.at);
+    // What a drag snapped to: a ring on a corner or side, a line through whatever lined up.
+    if (d.snapped.target && (d.snapped.target.kind === 'point' || d.snapped.target.kind === 'side')) {
+      const c = stagePx(d.snapped.target.at);
       ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.arc(c.x, c.y, 7 * k, 0, Math.PI * 2); ctx.stroke();
     }
-    // The handles that may sit outside the stage are drawn on the layer over the whole stage area, in stage pixels.
-    const o = handles.current, area = o?.parentElement, c = canvas.current;
-    const octx = o?.getContext('2d');
-    if (o && area && c && octx) {
-      const ar = area.getBoundingClientRect(), cr = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-      const w = Math.round(ar.width * dpr), h = Math.round(ar.height * dpr);
-      if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
-      octx.setTransform(1, 0, 0, 1, 0, 0);
-      octx.clearRect(0, 0, w, h);
-      const toArea = cr.width > 0 ? cr.width / STAGE_SIZE.width * dpr : 1;
-      octx.setTransform(toArea, 0, 0, toArea, (cr.left - ar.left) * dpr, (cr.top - ar.top) * dpr);
-      const ctx = octx;
+    for (const g of d.snapped.guides) {
+      const a = stagePx(g.axis === 'x' ? { x: g.at, y: g.from } : { x: g.from, y: g.at }), b = stagePx(g.axis === 'x' ? { x: g.at, y: g.to } : { x: g.to, y: g.at });
+      ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 1 * k; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
     // The scale-and-turn box around the selection.
     const editable = d.tool === 'select' && d.selectedIds.length > 0 && picture.shapes.filter(s => d.selectedIds.includes(s.id)).every(s => isShapeShown(picture, s) && !isShapeLocked(picture, s));
     const box = editable ? selectionBox(picture, d.selectedIds) : null;
@@ -381,15 +430,17 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         ctx.fillStyle = i === d.cornerIndex ? '#000000' : '#ffffff'; ctx.font = `600 ${14 * k}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), q.x, q.y);
       });
     }
-    }
   }, []);
-  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, shown, refused, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.wallPicture, redrawTick, pen, hover, hovered, rowHighlight, marquee, snapMark, map.soloed.join(), map.photoShown, map.tool, dropShape, drawStage]);
+  drawing.draw = drawStage;
+  map.onWallPicture.current = requestDraw;
+  useEffect(() => { drawStage(performance.now()); }, [cornersMode, cornerIndex, map.show, map.selectedIds, map.selectedIndex, map.selectedRing, map.outputOpen, map.hasWallPicture, redrawTick, pen, rowHighlight, map.soloed.join(), map.photoShown, map.tool, dropShape, drawStage]);
   // Instruments move, so while they play here the stage is drawn every frame.
-  const playsHere = !map.outputOpen && ((refused?.show ?? shown).sources.length > 0 || showReacts(shown) || usesLive(shown));
+  const playsHere = !map.outputOpen && (map.show.sources.length > 0 || showReacts(map.show) || usesLive(map.show));
   useEffect(() => {
+    drawing.playing = playsHere;
     if (!playsHere) return;
     let raf = requestAnimationFrame(function loop(now) { drawStage(now); raf = requestAnimationFrame(loop); });
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); drawing.playing = false; };
   }, [playsHere, drawStage]);
 
   /** Where the pointer is on the stage, kept to the stage; and the same without keeping it there (it may be beside the stage). */
@@ -403,56 +454,20 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const ringOf = (shapeId: string, ring: number) => { const s = map.show.shapes.find(x => x.id === shapeId); return ring < 0 ? s?.points : s?.holes[ring]; };
   const reasonText = (reason: string) => REASONS[reason] ?? reason;
   const reach = () => ({ reachPx: GRAB_PX * screenScale(), outsetPx: BOX_OUTSET_PX * screenScale(), turnPx: TURN_PX * screenScale() });
-  /** Snapping is on unless switched off, or Ctrl is held. */
-  const snapping = (e: { ctrlKey: boolean }) => map.snap && !e.ctrlKey;
-  const snapped = (at: Point, e: { ctrlKey: boolean }, exclude: string[]): Point => {
-    if (!snapping(e)) { setSnapMark(null); return at; }
-    const r = snapPoint(at, map.show, { shapeIds: exclude }, REACH_PX * screenScale());
-    setSnapMark(r.target);
-    return r.at;
+  /** What a drag is held to: the keys down, and how far snapping reaches (off when switched off, or while Ctrl or ⌘ is held). */
+  const modsOf = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }) => ({ shift: e.shiftKey, alt: e.altKey, snap: map.snap && !e.ctrlKey && !e.metaKey ? { pull: SNAP_PX * screenScale(), release: RELEASE_PX * screenScale(), held: live.snapped.held } : null,
+    unseen: map.soloed.length ? map.show.shapes.filter(s => !map.soloed.includes(s.id)).map(s => s.id) : [] });
+  const snapped = (at: Point, e: Parameters<typeof modsOf>[0]): Point => {
+    const { snap, unseen } = modsOf(e);
+    if (snap === null) { show({ snapped: UNSNAPPED }); return at; }
+    const { at: to, ...snapped } = snapPoint(at, map.show, { shapeIds: unseen }, snap);
+    show({ snapped });
+    return to;
   };
   const selection = () => ({ ids: map.selectedIds, ring: map.selectedRing, index: map.selectedIndex });
   const colourFor = () => COLOURS[map.show.shapes.length % COLOURS.length];
 
-  /** The edit a drag asks for at the pointer's current position, or null when it asks for none. */
-  const editFor = (d: Drag, raw: Point, e: { ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): EditAction | null => {
-    switch (d.kind) {
-      case 'draw': {
-        let at = snapped(raw, e, []);
-        if (e.shiftKey) at = squareBox(d.start, at);
-        if (Math.abs(at.x - d.start.x) * STAGE_SIZE.width < MIN_DRAG_PX || Math.abs(at.y - d.start.y) * STAGE_SIZE.height < MIN_DRAG_PX) return null;
-        const points = d.tool === 'ellipse' ? ellipseRing(d.start, at) : d.tool === 'triangle' ? triangleRing(d.start, at) : rectangleFromDrag(d.start, at);
-        return d.hole ? { type: 'addHole', shapeId: d.hole, points } : { type: 'addShape', id: d.id, points, colour: colourFor() };
-      }
-      case 'point': {
-        const at = clampToStage(dragTo(raw, d.grab));
-        const joined = snapping(e);
-        const from = (d.ring < 0 ? map.show.shapes.find(s => s.id === d.shapeId)?.points : map.show.shapes.find(s => s.id === d.shapeId)?.holes[d.ring])?.[d.index];
-        const exclude = [d.shapeId, ...(joined && from ? joinedAnchors(map.show, d.shapeId, from).map(j => j.shapeId) : [])];
-        return { type: 'movePoint', shapeId: d.shapeId, ring: d.ring, index: d.index, to: snapped(at, e, exclude), joined };
-      }
-      case 'pin': return { type: 'movePin', shapeId: d.shapeId, index: d.index, to: snapped(dragTo(raw, d.grab), e, [d.shapeId]) };
-      case 'corner': setSnapMark(null); return { type: 'moveStageCorner', index: d.index, to: dragTo(raw, d.grab) };
-      case 'handle': setSnapMark(null); return { type: 'moveHandle', shapeId: d.shapeId, ring: d.ring, index: d.index, which: d.which, to: dragTo(raw, d.grab), mirror: !e.altKey };
-      case 'box': {
-        const m = transformFor(d.handle, d.start, stagePx(raw), d.box, e.shiftKey);
-        return { type: 'transformShapes', shapeIds: d.shapeIds, matrix: m };
-      }
-      case 'move': {
-        let dx = raw.x - d.start.x, dy = raw.y - d.start.y;
-        if (snapping(e)) {
-          const shapes = map.show.shapes.filter(s => d.shapeIds.includes(s.id));
-          const r = snapMove(shapes.flatMap(s => [...s.points, ...s.holes.flat()]), dx, dy, map.show, { shapeIds: d.shapeIds }, REACH_PX * screenScale());
-          dx = r.dx; dy = r.dy; setSnapMark(r.target);
-        } else setSnapMark(null);
-        if (d.copies) return { type: 'duplicateShapes', shapeIds: d.shapeIds, ids: d.copies.ids, sourceIds: d.copies.sourceIds, offset: { dx, dy } };
-        return { type: 'moveShapes', shapeIds: d.shapeIds, dx, dy };
-      }
-      default: return null;
-    }
-  };
-
-  const clearDrag = () => { drag.current = null; setPreview(null); setDragNote(null); setRefused(null); setMarquee(null); setSnapMark(null); };
+  const clearDrag = () => { drag.current = null; setReadout(''); map.setPreview(null); setDragNote(null); show({ refused: null, marquee: null, snapped: UNSNAPPED }); };
 
   /** Closes the Pen outline: a new shape, or a hole in the shape it was started in. A refused outline keeps the Pen open. */
   const closePen = () => {
@@ -461,7 +476,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     const id = newId();
     const ok = map.dispatch(p.hole ? { type: 'addHole', shapeId: p.hole, points: p.points } : { type: 'addShape', id, points: p.points, colour: colourFor() });
     if (!ok) return;
-    setPen(null); setHover(null);
+    setPen(null); live.hover = null;
     map.setSelection(p.hole ?? id);
   };
 
@@ -473,6 +488,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   };
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    if (e.button === 1) { drag.current = { kind: 'pan', x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); setHovered(null); setCursor('grabbing'); return; }
     if (e.button !== 0 || !map.loaded) return;
     setHovered(null);
     const raw = pointerAt(e);
@@ -487,7 +503,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     if (tool === 'pen') {
       const p = penRef.current;
-      const at = snapped(raw, e, []);
+      const at = snapped(raw, e);
       // Clicking the first point closes the outline.
       if (p && p.points.length >= 3) {
         const first = stagePx(p.points[0]), here = stagePx(raw);
@@ -502,7 +518,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       setPen(next);
       drag.current = { kind: 'pen-handle' };
     } else if (tool !== 'select') {
-      drag.current = { kind: 'draw', tool, start: snapped(raw, e, []), id: newId(), hole: holeTarget(raw, e.altKey) };
+      drag.current = { kind: 'draw', tool, start: snapped(raw, e), id: newId(), hole: holeTarget(raw, e.altKey), colour: colourFor() };
+      live.snapped = { ...live.snapped, held: [] }; // the start's snap has no hold on the other corner
     } else {
       const free = pointerFree(e);
       const picked = pick(free, map.show, selection(), reach(), { shift: e.shiftKey, alt: e.altKey }, map.soloed);
@@ -522,10 +539,10 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         const id = picked.shapeId;
         if (e.shiftKey) { map.toggleSelected(id); return; }
         const ids = map.selectedIds.includes(id) ? act.selected() : [id];
+        // A selected shape keeps its chosen point.
         if (!map.selectedIds.includes(id)) map.setSelection(id);
-        else if (map.selectedIndex !== null) map.setSelection(map.selectedId, null, -1);
         // Alt-drag leaves the originals where they are and drags copies.
-        drag.current = { kind: 'move', shapeIds: ids, start: raw, copies: e.altKey ? { ids: ids.map(() => newId()), sourceIds: ids.map(() => newSourceId()) } : null, down: { x: e.clientX, y: e.clientY }, armed: false };
+        drag.current = { kind: 'move', pressed: id, shapeIds: ids, start: raw, copies: e.altKey ? { ids: ids.map(() => newId()), sourceIds: ids.map(() => newSourceId()) } : null, down: { x: e.clientX, y: e.clientY }, armed: false };
       } else {
         if (!e.shiftKey) map.setSelection(null);
         drag.current = { kind: 'marquee', start: raw, now: raw, additive: e.shiftKey };
@@ -535,11 +552,10 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   };
 
   /** What a press at the last pointer position would grab, and its cursor. Not during a drag; no re-render when nothing changed. */
-  const lastPointer = useRef<{ clientX: number; clientY: number; shift: boolean; alt: boolean } | null>(null);
   const refreshHover = (at: { clientX: number; clientY: number; shift: boolean; alt: boolean }) => {
     if (drag.current || !canvas.current) return;
     const p = map.tool === 'select' && !cornersMode && map.loaded ? pick(pointerFree(at), map.show, selection(), reach(), { shift: at.shift, alt: at.alt }, map.soloed) : null;
-    setHovered(old => samePick(old, p) ? old : p);
+    setHovered(p);
     setCursor(hoverCursor(p, { tool: map.tool, alt: at.alt, cornersMode }));
   };
   // Shift and Alt change what a press grabs, and the selection or the show can change under a resting pointer: look again.
@@ -559,13 +575,14 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     const raw = pointerAt(e);
     const d = drag.current;
-    if (map.tool === 'pen' && penRef.current) setHover(snapping(e) ? snapPoint(raw, map.show, { shapeIds: [] }, REACH_PX * screenScale()).at : raw);
+    if (d?.kind === 'pan') { setView(panBy(view.current, e.clientX - d.x, e.clientY - d.y, fitted())); d.x = e.clientX; d.y = e.clientY; return; }
+    if (map.tool === 'pen' && penRef.current) show({ hover: snapped(raw, e) });
     if (!d) {
       lastPointer.current = { clientX: e.clientX, clientY: e.clientY, shift: e.shiftKey, alt: e.altKey };
       refreshHover(lastPointer.current);
       return;
     }
-    if (d.kind === 'marquee') { d.now = raw; setMarquee({ a: d.start, b: raw }); return; }
+    if (d.kind === 'marquee') { d.now = raw; show({ marquee: { a: d.start, b: raw } }); return; }
     if (d.kind === 'pen-handle') {
       // Dragging away from a just-placed Pen point gives it curve handles, mirrored.
       const p = penRef.current;
@@ -574,27 +591,29 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       const out = { x: raw.x - last.x, y: raw.y - last.y };
       const curved = Math.hypot(out.x * STAGE_SIZE.width, out.y * STAGE_SIZE.height) >= MIN_DRAG_PX;
       const point: CurvePoint = curved ? { x: last.x, y: last.y, in: { x: -out.x, y: -out.y }, out } : { x: last.x, y: last.y };
-      setPen({ ...p, points: [...p.points.slice(0, -1), point] });
+      penRef.current = { ...p, points: [...p.points.slice(0, -1), point] };
+      requestDraw();
       return;
     }
     if ('armed' in d && !d.armed) {
       if (!crossedThreshold(d.down, { x: e.clientX, y: e.clientY })) return;
       d.armed = true;
     }
-    const action = editFor(d, pointerFor(d, e), e);
-    if (!action) { setPreview(null); setDragNote(null); setRefused(null); return; }
+    const { action, snapped: target } = dragEdit(map.show, d, pointerFor(d, e), modsOf(e));
+    live.snapped = target;
+    if (!action) { map.setPreview(null); setDragNote(null); setReadout(''); show({ refused: null }); return; }
     const result = applyEdit(map.show, action);
     // A refused position keeps the last valid picture on the wall, draws the refused outline in red here, and says why.
-    if (result.ok) { setPreview(result.show); setDragNote(null); setRefused(null); }
+    if (result.ok) { map.setPreview(result.show); setDragNote(null); setReadout(dragReadout(d, action, result.show), e); show({ refused: null }); }
     else {
-      setDragNote(reasonText(result.reason));
+      setDragNote(reasonText(result.reason)); setReadout('');
       const attempt = attemptEdit(map.show, action);
-      setRefused(attempt ? { show: attempt.show, ids: attempt.shapeIds } : null);
+      show({ refused: attempt ? { show: attempt.show, ids: attempt.shapeIds } : null });
     }
   };
 
   const finishDrag = (e: PointerEvent<HTMLElement>, commit: boolean) => {
-    const d = drag.current;
+    const d = drag.current, mods = modsOf(e); // read before the drag is cleared, so a release snaps as the last move did
     clearDrag();
     // Still over the stage: look again from here, so the light and cursor follow the click (or the cancelled drag) without a move.
     const r = e.currentTarget.getBoundingClientRect();
@@ -602,13 +621,13 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       lastPointer.current = { clientX: e.clientX, clientY: e.clientY, shift: e.shiftKey, alt: e.altKey };
       refreshHover(lastPointer.current);
     } else lastPointer.current = null;
-    if (!d || !commit) return;
+    if (!d || !commit || d.kind === 'pan') return;
     const raw = pointerFor(d, e);
-    if (d.kind === 'pen-handle') return;
+    if (d.kind === 'pen-handle') { setPenState(penRef.current); return; }
     if (d.kind === 'marquee') {
       const moved = Math.hypot((raw.x - d.start.x) * STAGE_SIZE.width, (raw.y - d.start.y) * STAGE_SIZE.height) >= MIN_DRAG_PX;
       if (!moved) return;
-      const inside = marqueeSelect(map.show, d.start, raw);
+      const inside = marqueeSelect(map.show, d.start, raw, map.soloed, e.altKey);
       map.selectMany(d.additive ? [...map.selectedIds, ...inside.filter(id => !map.selectedIds.includes(id))] : inside);
       return;
     }
@@ -621,8 +640,9 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       if (point) map.dispatch({ type: 'setCurve', shapeId: d.shapeId, ring: d.ring, index: d.index, curved: !isCurved(point) });
       return;
     }
+    if (d.kind === 'move' && !moved && map.selectedIds.length > 1) { map.setSelection(d.pressed); return; }
     if ((d.kind === 'point' || d.kind === 'handle' || d.kind === 'move' || d.kind === 'box' || d.kind === 'pin' || d.kind === 'corner') && !moved) return; // a plain click only selects
-    const action = editFor(d, raw, e);
+    const { action } = dragEdit(map.show, d, raw, mods);
     if (!action) return;
     if (!map.dispatch(action)) return;
     if (action.type === 'addShape') map.setSelection(action.id);
@@ -630,10 +650,10 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     else if (action.type === 'duplicateShapes') map.selectMany(action.ids);
   };
 
-  /** Double-click: on a point removes it, on a side adds one there. */
-  const onDoubleClick = (e: MouseEvent<HTMLCanvasElement>) => {
+  /** Double-click: on a point removes it, on a side adds one there. Heard on the stage area: a press there captures the pointer, so the canvas never gets it. */
+  const onDoubleClick = (e: MouseEvent<HTMLElement>) => {
     if (map.tool !== 'select' || !map.loaded || cornersMode) return;
-    const picked = pick(pointerAt(e), map.show, selection(), reach(), {}, map.soloed);
+    const picked = pick(pointerFree(e), map.show, selection(), reach(), {}, map.soloed);
     if (picked.kind === 'point') {
       if (map.dispatch({ type: 'removePoint', shapeId: picked.shapeId, ring: picked.ring, index: picked.index })) map.setSelection(picked.shapeId);
     } else if (picked.kind === 'side') {
@@ -642,7 +662,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   };
 
   /** Changing tool abandons an open Pen outline; choosing the Pen again keeps it. */
-  const chooseTool = (tool: MapTool) => { if (tool === 'pen' && penRef.current) return; setPen(null); setHover(null); map.setTool(tool); };
+  const chooseTool = (tool: MapTool) => { if (tool === 'pen' && penRef.current) return; setPen(null); show({ hover: null, snapped: UNSNAPPED }); map.setTool(tool); };
 
   // The Details panel or the Sound & MIDI panel; the meters run only while the second is open.
 
@@ -650,6 +670,15 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // (src/commands/map-commands.ts) decides which keys reach `act`. `act` is replaced every render so it never goes stale.
   // It returns true where the key's default is kept away; the tool letters and Escape keep theirs, as they always have.
   const mapKeys = useRef({} as MapKeyApi).current;
+  /** A held arrow key, or a quick run of presses, is one undo step. */
+  const nudges = useRef(new EditGrouper());
+  /** Selects the shape after (or before) the selected one, among those shown; from no selection, the first (or last). */
+  const nextShape = (by: 1 | -1): boolean => {
+    const shown = map.show.shapes.filter(s => shownOnWall(map.show, s, map.soloed)), at = shown.findIndex(s => s.id === map.selectedId);
+    if (!shown.length) return false;
+    map.setSelection(shown[at < 0 ? (by > 0 ? 0 : shown.length - 1) : (at + by + shown.length) % shown.length].id);
+    return true;
+  };
   mapKeys.act = (action, e) => {
     // While a Pen outline is open, Backspace takes back its last point and Escape abandons it.
     if (action === 'delete' && penRef.current) {
@@ -659,7 +688,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     const shape = map.show.shapes.find(s => s.id === map.selectedId) ?? null;
     // In Stage corners only the corner keys, Escape, undo and redo act: the shapes cannot be grabbed in this mode.
-    if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo'].includes(action)) return false;
+    if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo', 'zoom-in', 'zoom-out', 'zoom-fit'].includes(action)) return false;
     switch (action) {
       case 'scene': { const n = sceneNumber(e), scene = n === null ? undefined : map.show.scenes[n - 1]; if (!scene) return false; map.switchScene(scene.id); return true; }
       case 'tap': map.startEngine().tap(); return true;
@@ -667,7 +696,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       case 'redo': map.redo(); return true;
       case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); return false;
       case 'close': if (!penRef.current) return false; closePen(); return true;
-      case 'deselect': if (drag.current) { clearDrag(); return false; } if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); setHover(null); } else map.setSelection(null); return false;
+      case 'deselect': if (drag.current) { clearDrag(); return false; } if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); show({ hover: null, snapped: UNSNAPPED }); } else map.setSelection(null); return false;
+      case 'zoom-in': zoomBy(ZOOM_STEP); return true;
+      case 'zoom-out': zoomBy(1 / ZOOM_STEP); return true;
+      case 'zoom-fit': setView(FIT); return true;
+      case 'zoom-selection': { const box = selectionBox(map.show, map.selectedIds); if (!box) return false; setView(zoomToBox(box, fitted())); return true; }
+      case 'snap': map.setSnap(!map.snap); return true;
       case 'select-all': map.selectMany(map.show.shapes.filter(s => isShapeShown(map.show, s)).map(s => s.id)); return true;
       case 'group': act.group(); return true;
       case 'ungroup': act.ungroup(shape?.groupId ?? null); return true;
@@ -676,7 +710,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       case 'next-corner': case 'previous-corner': {
         // In Stage corners, Tab steps between the four corners for the arrow keys.
         if (cornersMode) { setCornerIndex(i => (i + (action === 'next-corner' ? 1 : 3)) % 4); return true; }
-        if (!shape) return false;
+        if (!shape) return nextShape(action === 'next-corner' ? 1 : -1);
         // Every point of the shape in one sequence: its outline, then each hole.
         const all = [shape.points, ...shape.holes].flatMap((ring, r) => ring.map((_, i) => ({ ring: r - 1, index: i })));
         const at = map.selectedIndex === null ? -1 : all.findIndex(p => p.ring === map.selectedRing && p.index === map.selectedIndex);
@@ -684,17 +718,19 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         map.setSelection(shape.id, next.index, next.ring);
         return true;
       }
+      case 'next-shape': return nextShape(1);
+      case 'previous-shape': return nextShape(-1);
       case 'arrow': {
         const step = ARROWS[e.key], size = e.shiftKey ? 10 : 1;
         if (cornersMode) {
           const q = stageCornerPoints(map.show)[cornerIndex];
           if (!step) return false;
-          map.dispatch({ type: 'moveStageCorner', index: cornerIndex, to: { x: q.x + step[0] * size / STAGE_SIZE.width, y: q.y + step[1] * size / STAGE_SIZE.height } });
+          map.dispatch({ type: 'moveStageCorner', index: cornerIndex, to: { x: q.x + step[0] * size / STAGE_SIZE.width, y: q.y + step[1] * size / STAGE_SIZE.height } }, nudges.current.burst(`corner-${cornerIndex}`));
           return true;
         }
         if (!step || !map.selectedIds.length) return false;
-        if (shape && map.selectedIndex !== null && map.selectedIds.length === 1) map.dispatch({ type: 'nudgePoint', shapeId: shape.id, ring: map.selectedRing, index: map.selectedIndex, dxPx: step[0] * size, dyPx: step[1] * size, joined: map.snap });
-        else map.dispatch({ type: 'moveShapes', shapeIds: act.selected(), dx: step[0] * size / STAGE_SIZE.width, dy: step[1] * size / STAGE_SIZE.height });
+        if (shape && map.selectedIndex !== null && map.selectedIds.length === 1) map.dispatch({ type: 'nudgePoint', shapeId: shape.id, ring: map.selectedRing, index: map.selectedIndex, dxPx: step[0] * size, dyPx: step[1] * size, joined: map.snap }, nudges.current.burst(`nudge-${shape.id}-${map.selectedRing}-${map.selectedIndex}`));
+        else map.dispatch({ type: 'moveShapes', shapeIds: act.selected(), dx: step[0] * size / STAGE_SIZE.width, dy: step[1] * size / STAGE_SIZE.height }, nudges.current.burst(`nudge-${act.selected().join()}`));
         return true;
       }
     }
@@ -735,9 +771,11 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       { kind: 'separator' },
       { kind: 'item', label: 'Test grid', checked: map.testGrid, onSelect: () => map.setTestGrid(!map.testGrid) },
       { kind: 'item', label: 'Blackout', checked: map.blackout, onSelect: () => map.setBlackout(!map.blackout) },
-      { kind: 'item', label: 'Snap', checked: map.snap, onSelect: () => map.setSnap(!map.snap) },
+      { kind: 'item', label: 'Snap', shortcut: '⌥S', checked: map.snap, onSelect: () => map.setSnap(!map.snap) },
       { kind: 'item', label: map.show.photo ? 'Change the room photo…' : 'Add a photo of the room…', onSelect: () => photoInput.current?.click() },
-      ...(map.selectedIds.length ? [{ kind: 'separator' } as const, { kind: 'item', label: 'Deselect', shortcut: 'Esc', onSelect: () => map.setSelection(null) } as const] : []),
+      { kind: 'separator' },
+      { kind: 'item', label: 'Fit', shortcut: '⌘0', onSelect: () => setView(FIT) },
+      ...(map.selectedIds.length ? [{ kind: 'item', label: 'Zoom selection', shortcut: '⌥Z', onSelect: () => { mapKeys.act('zoom-selection', new KeyboardEvent('keydown')); } } as const, { kind: 'separator' } as const, { kind: 'item', label: 'Deselect', shortcut: 'Esc', onSelect: () => map.setSelection(null) } as const] : []),
     ];
     const ids = map.selectedIds.includes(shape.id) ? act.selected() : [shape.id];
     const locked = ids.some(id => { const s = map.show.shapes.find(x => x.id === id); return !!s && isShapeLocked(map.show, s); });
@@ -912,10 +950,15 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           })()}
           <span className="map-sep" aria-hidden="true" />
           <button className="text-button map-photo-button" disabled={!map.loaded} title="A photograph of the room or object you are mapping, to trace over. Only on this screen: it never reaches the projector. You can also drop a picture on the stage." onClick={() => photoInput.current?.click()}>{map.show.photo ? 'Room photo ✓' : 'Room photo…'}</button>
-          <label className="map-check" title="Points join other shapes' points and sides, and the stage's edges and centre. Corners on the same spot move together. Hold Ctrl to switch it off for a moment.">
-            <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap</label>
+          <label className="map-check" title="Points join other shapes' points and sides, and line up with their edges and centres and the stage's. Corners on the same spot move together. Hold Ctrl or ⌘ while dragging to switch it off for a moment · ⌥S">
+            <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap<kbd aria-hidden="true">⌥S</kbd></label>
           <label className="map-check" title="Draw the selected shape's corners on the projector, to line up against the real surface. Off during a show.">
             <input type="checkbox" aria-label="Marks on wall" checked={map.marksOnWall} disabled={!map.outputOpen || map.performing} onChange={e => map.setMarksOnWall(e.target.checked)} />Marks on wall</label>
+          <div className="map-seg map-zoom" role="group" aria-label="Zoom">
+            <button className="text-button map-tool" aria-label="Zoom out" title="Zoom out · ⌘−" onClick={() => zoomBy(1 / ZOOM_STEP)}>−</button>
+            <button className="text-button map-tool" aria-label="Fit" title="Fit the stage · ⌘0 · Pinch or ⌘-scroll zooms, two fingers pan, ⌥Z zooms to the selection" onClick={() => setView(FIT)}><span ref={percent}>100 %</span></button>
+            <button className="text-button map-tool" aria-label="Zoom in" title="Zoom in · ⌘+" onClick={() => zoomBy(ZOOM_STEP)}>+</button>
+          </div>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png" hidden aria-label="Photo file" onChange={e => { void choosePhoto(e.target.files?.[0]); e.target.value = ''; }} />
           {map.show.photo && <>
             <label className="map-check"><input type="checkbox" aria-label="Show photo" checked={map.photoShown} onChange={e => map.setPhotoShown(e.target.checked)} />Shown</label>
@@ -925,11 +968,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           </>}
         </div>
         <MapStageFocus />
-        <main className={`map-stage ${lookDrag ? `drop-ok ${dropShape ? 'drop-over' : ''}` : ''}`} tabIndex={0} aria-label="Stage area" style={{ cursor, touchAction: 'none' }}
-          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => { lastPointer.current = null; setHover(null); setHovered(null); }}
-          onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
-          onDoubleClick={onDoubleClick} onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
-          <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>
+        <main className={`map-stage ${lookDrag ? `drop-ok ${dropShape ? 'drop-over' : ''}` : ''}`} tabIndex={0} aria-label="Stage area" ref={area} style={{ touchAction: 'none' }}
+          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => { lastPointer.current = null; show({ hover: null, snapped: UNSNAPPED }); setHovered(null); }}
+          onDoubleClick={onDoubleClick} onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.hasWallPicture ? 'picture' : 'local'}
+          onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
+          <canvas ref={handles} className="map-handles" aria-hidden="true" />
+          <output ref={readout} className="map-readout" aria-hidden="true" hidden /></main>
       <aside className="live-column map-shapes" aria-label="Shapes">
         <div className="map-list-head"><h2>Shapes <span className="map-count">{map.show.shapes.length || ''}</span></h2>
           <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button></div>
