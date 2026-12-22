@@ -299,12 +299,13 @@ test('bounded writes reject a third unawaited frame rather than accumulating a l
   assert.equal((await manager.finishExport(job.id)).status, 'complete');
 });
 
-test('a renderer change blocks frame reuse while retaining the old snapshot and masters', async () => {
+test('a renderer change blocks frame reuse and unlists the job, while retaining the old snapshot and masters', async () => {
   const { manager, options, job } = await createContext('version-');
   await manager.writeFrame(job.id, 0, fixture);
   await manager.cancelExport(job.id);
   const upgraded = new ExportManager({ ...options, rendererFingerprint: 'another-shader-build' });
-  const restored = (await upgraded.listJobs())[0];
+  assert.deepEqual(await upgraded.listJobs(), [], 'a job that can only fail to resume takes no slot in the panel');
+  const restored = (await upgraded.record(job.id)).job;
   assert.equal(restored.status, 'failed');
   assert.match(restored.error, /software has changed/);
   await assert.rejects(upgraded.resumeExport(job.id), /software has changed/);
@@ -383,4 +384,71 @@ test('a tiled export reports whether its edges meet, without failing a seam', as
   assert.match(ramp.edges.summary, /^Visible tile seam: left\/right/);
   const leftovers = (await fs.readdir(ramp.directory)).filter(name => name.startsWith('edges-'));
   assert.deepEqual(leftovers, [], 'Analysis frames are removed.');
+});
+
+test('the Mac is kept awake from the start or resume of an export until it ends, stops or fails', async () => {
+  const held = new Set(), kinds = [];
+  const powerSaveBlocker = { start: kind => { kinds.push(kind); held.add(kinds.length); return kinds.length; }, stop: id => held.delete(id) };
+  const { options, request } = await createContext('awake-');
+  const manager = new ExportManager({ ...options, jobsDirectory: path.join(root, 'awake-queue'), powerSaveBlocker });
+  const holds = (count, step) => assert.equal(held.size, count, step);
+  await manager.listJobs(); holds(0, 'idle');
+  const job = await manager.beginExport(request); holds(1, 'started');
+  await manager.writeFrame(job.id, 0, fixture); holds(1, 'one blocker, however many frames');
+  await manager.cancelExport(job.id); holds(0, 'stopped');
+  await manager.resumeExport(job.id); holds(1, 'resumed');
+  await assert.rejects(manager.finishExport(job.id), /missing/); holds(0, 'failed');
+  await manager.resumeExport(job.id);
+  await manager.interruptAll(); holds(0, 'interrupted');
+  await manager.resumeExport(job.id);
+  await supply(manager, job);
+  assert.equal((await manager.finishExport(job.id)).status, 'complete'); holds(0, 'complete');
+  assert.deepEqual([...new Set(kinds)], ['prevent-app-suspension']);
+  // A disk that takes no more writes: the job cannot be recorded as stopped, and the Mac may still sleep.
+  const last = await manager.beginExport(request), persist = manager.persist;
+  await fs.rename(last.directory, `${last.directory}-gone`);
+  await fs.writeFile(last.directory, '');
+  await assert.rejects(manager.cancelExport(last.id)); holds(0, 'stopped without a disk');
+  await fs.rm(last.directory);
+  await fs.rename(`${last.directory}-gone`, last.directory);
+  manager.persist = async record => { await persist.call(manager, record); throw new Error('disk full'); };
+  await assert.rejects(manager.resumeExport(last.id), /disk full/); holds(0, 'could not resume');
+  manager.persist = persist;
+  await manager.beginExport(request); holds(1, 'a job that could not resume does not block the next export');
+  await manager.interruptAll();
+});
+
+test('a damaged export list is kept aside and the app starts with an empty one', async () => {
+  for (const text of ['{"half', '[]', 'null']) {
+    const { manager, options, job, request } = await createContext('damaged-');
+    await manager.cancelExport(job.id);
+    const index = path.join(options.jobsDirectory, 'index.json');
+    await fs.writeFile(index, text);
+    const restarted = new ExportManager(options);
+    assert.deepEqual(await restarted.listJobs(), [], text);
+    const kept = (await fs.readdir(options.jobsDirectory)).filter(name => name.startsWith('index.json.damaged-'));
+    assert.equal(kept.length, 1, text);
+    assert.equal(await fs.readFile(path.join(options.jobsDirectory, kept[0]), 'utf8'), text);
+    const next = await restarted.beginExport(request);
+    assert.deepEqual((await new ExportManager(options).listJobs()).map(item => item.id), [next.id], text);
+  }
+});
+
+test('an export that could not be listed does not block the ones after it', async () => {
+  const { manager, options, job, request } = await createContext('unlisted-');
+  await manager.cancelExport(job.id);
+  const index = path.join(options.jobsDirectory, 'index.json'), saved = await fs.readFile(index);
+  await fs.rm(index); await fs.mkdir(index);
+  await assert.rejects(manager.beginExport(request));
+  await fs.rmdir(index); await fs.writeFile(index, saved);
+  const next = await manager.beginExport(request);
+  assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(index, 'utf8'))).sort(), [job.id, next.id].sort());
+});
+
+test('a running job whose snapshot is gone does not block new exports after a restart', async () => {
+  const { options, job, request } = await createContext('no-snapshot-');
+  await fs.rm(path.join(job.directory, 'snapshot.json'));
+  const restarted = new ExportManager(options);
+  assert.deepEqual(await restarted.listJobs(), []);
+  assert.equal((await restarted.beginExport(request)).status, 'rendering');
 });

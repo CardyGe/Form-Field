@@ -303,7 +303,7 @@ app.whenReady().then(async () => {
   // Videos Greg granted are kept in the app's own data, so a restored autosave can play them again (and nothing else).
   videoFiles = createVideoFiles({ fs: require('node:fs/promises'), recordFile: path.join(app.getPath('userData'), 'granted-videos.json') });
   const tools = resolveMediaTools({ allowSystemFallback: !app.isPackaged && process.env.STUDIO_ALLOW_SYSTEM_FFMPEG === '1' });
-  manager = new ExportManager({ ...tools, rendererFingerprint: await rendererFingerprint(), jobsDirectory: path.join(app.getPath('userData'), 'export-jobs'), defaultExportDir: defaultExportDir(), onProgress: progress => { if (window && !window.isDestroyed()) window.webContents.send('studio:export', progress); } });
+  manager = new ExportManager({ ...tools, rendererFingerprint: await rendererFingerprint(), jobsDirectory: path.join(app.getPath('userData'), 'export-jobs'), defaultExportDir: defaultExportDir(), powerSaveBlocker, onProgress: progress => { if (window && !window.isDestroyed()) window.webContents.send('studio:export', progress); } });
   await manager.initializing;
   setupIPC();
   const pageOpener = hash => target => { const devURL = process.env.STUDIO_DEV_URL; if (devURL) target.loadURL(`${devURL.replace(/\/$/, '')}/#${hash}`); else target.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash }); };

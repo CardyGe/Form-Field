@@ -692,7 +692,7 @@ All instruments and modulation use an explicit periodic phase. A loop exports ph
 
 Projects embed imported images and masks. Autosave writes are atomic, debounced during editing, and flushed before native close/quit, including a name still being typed. A failed close save offers to keep editing. One raw copy of the previous autosave is preserved per app session; the latest ten startup backups are retained in the application's `recovery` folder.
 
-Export jobs retain an immutable project snapshot, frame checksums and high-precision masters. **Stop safely** retains completed frames. Recoverable jobs appear in Export after interruption or restart. Resume reconciles cached files and refuses to mix frames from a different renderer build. Keep the same app version to resume an unfinished job.
+Export jobs retain an immutable project snapshot, frame checksums and high-precision masters. **Stop safely** retains completed frames. Recoverable jobs appear in Export after interruption or restart. Resume reconciles cached files and never mixes frames from a different renderer build: a job started in another version is no longer listed, and its files stay in its folder. Keep the same app version to resume an unfinished job. The Mac does not sleep while an export runs. A damaged list of jobs is kept aside as `export-jobs/index.json.damaged-<date and time>` and a new one starts.
 
 Map shows with a Perform set are saved as show version 9. Opened in an older build, a version 9 show loses its Perform set on that build's next autosave, and a show from a newer version opens here without its set; keep a copy before moving shows between builds.
 
