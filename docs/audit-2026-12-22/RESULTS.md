@@ -28,3 +28,7 @@ Initial concurrent GPU measurements are not clean benchmarks. CPU/stub tests est
 Competitor-derived feature ideas (tempo nudge, animated cells, mapping zoom, hold-to-play) remain below correctness work. Keep the existing show build until projector/camera/audio/MIDImix rehearsal verifies the changed build.
 
 No app was packaged, published or installed. User application data, unrelated research notes and recoverable audit worktrees were retained.
+
+## Six-minute performance result
+
+The isolated six-minute run exited 1: memory stability failed (post-warmup fitted wall 12.86 MB/min and GPU 7.70 MB/min, against the existing 2 MB/min criterion). No errors, lost contexts, failing sources or unresolved launches were reported. No frame gaps reached the 250ms stall threshold, but poor pacing persisted: 1% low about 9fps; 119 frames over 100ms were labelled scene 5. These results precede the corrected scene/epoch attribution helper and cannot certify its coverage claims. Full raw results are in perform-soak-six-minute.json. This is not a performance pass or a proven memory leak. Serial two/one/no-Smoke-Cloud scene isolation is running; sustained memory growth still requires longer repeated-cycle analysis.
