@@ -238,10 +238,13 @@ vec2 barPlace(vec2 p){
 }
 void main(){
  vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);barTime=uMotion>0.?uPhase/TAU:0.;barPx=max(length(dx),length(dy));
- // Four samples a pixel keep sliding edges smooth.
- vec4 sum=vec4(0.);
- for(int i=0;i<4;i++){vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(.125,.375):vec2(-.375,.125);sum+=barWall(barPlace(p+dx*o.x+dy*o.y));}
- sum*=.25;outputField(sum.rgb/max(sum.a,1e-4),sum.a);
+ // Four samples a pixel keep sliding edges smooth; a melted wall has soft edges and more to blend, so two do.
+ vec4 sum=vec4(0.);float samples=uBarMelt>.5?2.:4.;
+ for(int i=0;i<4;i++){
+  if(float(i)>=samples)break;
+  vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.125,.375):i==2?vec2(.375,-.125):vec2(-.375,.125);sum+=barWall(barPlace(p+dx*o.x+dy*o.y));
+ }
+ sum/=samples;outputField(sum.rgb/max(sum.a,1e-4),sum.a);
 }`,
 dotlattice:/* glsl */`
 // Straight columns of round dots. A turning height field slides each dot up its column, so one side of the relief packs
