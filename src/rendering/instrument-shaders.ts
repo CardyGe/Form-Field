@@ -142,6 +142,107 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+chromablocks:/* glsl */`
+// Uneven rows, each cut into uneven blocks; every block is flat colour, a band of light, bars, fine lines or nothing.
+// Rows slide by whole trips of their own 5 to 8 blocks, and every layout is one of Recompose hashed states, so the loop closes.
+float barTime,barPx;
+// A hashed value that holds, then eases to the next state; each id moves at its own moment.
+float barDrift(vec2 id){
+ float still=hash21(id);if(uBarSteps<.5||uMotion<=0.)return still;
+ float at=barTime*uBarSteps+hash21(id+37.7),k=floor(at);
+ float a=hash21(id+vec2(mod(k,uBarSteps)*5.31,0.)),b=hash21(id+vec2(mod(k+1.,uBarSteps)*5.31,0.));
+ return mix(still,mix(a,b,smoothstep(.5,1.,fract(at))),uMotion);
+}
+// Edge i never strays half a cell, so edges keep their order and only the next cell can hold a point.
+// One row always fills the frame exactly.
+float barRowEdge(float i){return i+(barDrift(vec2(i,3.1))-.5)*.88*uBarUneven*min(uBarRows-1.,1.);}
+float barEdge(float i,float row,float wrap){return i+(barDrift(vec2(mod(i,wrap)+61.,row))-.5)*.88*uBarUneven;}
+// Flat blocks take the four strong colours; the heart colour is kept for light and lines.
+vec3 barTone(float i){int k=int(mod(i,4.));return uPalette[k==3?4:k];}
+vec3 barPick(float t){float q=fract(t)*4.,i=floor(q);return mix(barTone(i),barTone(i+1.),smoothstep(.9999-.3*uBarMelt,1.,q-i));}
+// Bands of light: out of the dark through one edge colour, a hot heart, the other edge colour and back. Premultiplied.
+vec4 barLight(float w,float turns,float fringe,float id,vec3 heart,float heartMix){
+ float wrap=4.+floor(fract(id*7.7)*3.);w+=id*wrap+turns*wrap*barTime;
+ float i=floor(w),k=mod(i,wrap);
+ float lo=.02+.3*hash21(vec2(k,id*91.)),hi=.98-.3*hash21(vec2(k+17.,id*91.)),s=(w-i-lo)/(hi-lo);
+ float up=clamp(s/(.02+.42*fringe),0.,1.),down=clamp((1.-s)/(.02+.5*fringe),0.,1.);
+ float h=hash21(vec2(k+31.,id*91.));vec3 hot=mix(h<.6?uPalette[3]:h<.8?uPalette[4]:uPalette[1],heart,heartMix);
+ vec3 c=down<1.?mix(uPalette[2],hot,smoothstep(.4,1.,down)):mix(uPalette[0],hot,smoothstep(.4,1.,up));
+ float on=smoothstep(0.,.55,up)*smoothstep(0.,.55,down);
+ return vec4(c*on,on);
+}
+// Share of a line grid inside a pixel: exact, so lines finer than a pixel turn into an even tint instead of moire.
+float barLines(float x,float duty,float w){w=max(w,1e-4);vec2 q=vec2(x-w*.5,x+w*.5),area=floor(q)*duty+min(fract(q),vec2(duty));return clamp((area.y-area.x)/w,0.,1.);}
+// One block: s and y run 0 to 1 across it, v is its place in rows.
+vec4 barDeal(vec2 id,float deal,float s,float y,float v){
+ vec2 key=id+vec2(deal*9.17,deal*3.3);float r=hash21(key+1.9),tint=hash21(key+23.1),odd=hash21(key+47.);
+ float total=uBarSolid+uBarGlow+uBarStripe+uBarLine+uBarGap;if(total<=0.)return vec4(0.);
+ r*=total;// A new colour crosses the block as an edge, never as a muddy mix.
+ vec3 c=barPick(tint+uBarCycle*barTime+.06*clamp(s,0.,1.));
+ if((r-=uBarSolid)<0.){float fall=odd<.35?0.:odd<.7?1.-y:y;float on=1.-uBarFringe*.9*smoothstep(.1,1.15,fall);return vec4(c*on,on);}
+ if((r-=uBarGlow)<0.)return barLight(v*uBarDetail*.9,uBarScroll,uBarFringe,tint,c,0.);
+ if((r-=uBarStripe)<0.)return barLight(v*uBarDetail*2.6,uBarScroll,uBarFringe*.12,tint,odd<.5?uPalette[3]:c,1.);
+ if((r-=uBarLine)<0.){
+  float duty=.12+.5*odd*odd,on;
+  if(tint<.6)on=barLines(v*uBarFine+uBarScroll*4.*barTime,duty,barPx*uBarRows*uBarFine);
+  // Standing lines pack together toward one end, like a barcode.
+  else{float n=uBarFine*uBarRows*uBarWidth*.45;on=barLines(n*(s*.5+s*s*.5),duty,barPx/uBarWidth*n*(.5+s));}
+  return vec4(mix(uPalette[3],c,step(.55,fract(odd*5.3)))*on,on);
+ }
+ return vec4(0.);
+}
+vec4 barFill(vec2 id,float s,float y,float v){
+ if(uBarSteps<.5||uMotion<=0.)return barDeal(id,0.,s,y,v);
+ // The next fill wipes in from one side during the last quarter of each hold; Melt softens the edge of the wipe.
+ float own=hash21(id+7.3),at=barTime*uBarSteps+own,k=floor(at),side=clamp(own<.5?s:1.-s,0.,1.);
+ float soft=uBarMelt*.6+1e-4,in1=clamp((max(fract(at)-.75,0.)*4.*(1.+soft)-side)/soft,0.,1.);in1*=in1*(3.-2.*in1);
+ vec4 c=in1<1.?barDeal(id,mod(k,uBarSteps),s,y,v):vec4(0.);
+ return in1>0.?mix(c,barDeal(id,mod(k+1.,uBarSteps),s,y,v),in1):c;
+}
+vec4 barRow(float row,float u,float y,float v){
+ float wrap=5.+floor(hash21(vec2(row,11.))*4.),way=hash21(vec2(row,13.))<.5?-1.:1.;
+ float x=u/uBarWidth+hash21(vec2(row,17.))*wrap+way*uBarSlide*wrap*barTime;
+ float i=floor(x),lo=barEdge(i,row,wrap),hi=barEdge(i+1.,row,wrap);
+ if(x<lo){i-=1.;hi=lo;lo=barEdge(i,row,wrap);}else if(x>=hi){i+=1.;lo=hi;hi=barEdge(i+1.,row,wrap);}
+ vec4 c=barFill(vec2(mod(i,wrap),row),(x-lo)/(hi-lo),y,v);
+ if(uBarMelt<=0.)return c;
+ float side=x-lo<hi-x?-1.:1.,edge=side<0.?lo:hi,far=barEdge(side<0.?i-1.:i+2.,row,wrap);
+ float reach=uBarMelt*.5*min(hi-lo,abs(far-edge)),d=abs(x-edge);
+ if(d>=reach)return c;
+ float a=min(edge,far),b=max(edge,far);
+ return mix(barFill(vec2(mod(i+side,wrap),row),(x-a)/(b-a),y,v),c,smoothstep(-reach,reach,d));
+}
+vec4 barWall(vec2 q){
+ float v=q.y*uBarRows+.5,i=floor(v),lo=barRowEdge(i),hi=barRowEdge(i+1.);
+ if(v<lo){i-=1.;hi=lo;lo=barRowEdge(i);}else if(v>=hi){i+=1.;lo=hi;hi=barRowEdge(i+1.);}
+ vec4 c=barRow(i,q.x,(v-lo)/(hi-lo),v);
+ if(uBarMelt<=0.)return c;
+ float side=v-lo<hi-v?-1.:1.,edge=side<0.?lo:hi,far=barRowEdge(side<0.?i-1.:i+2.);
+ float reach=uBarMelt*.5*min(hi-lo,abs(far-edge)),d=abs(v-edge);
+ if(d>=reach)return c;
+ float a=min(edge,far),b=max(edge,far);
+ return mix(barRow(i+side,q.x,(v-a)/(b-a),v),c,smoothstep(-reach,reach,d));
+}
+// Along the rows, across the rows. Every layout is mirrored where it closes, so none has a seam.
+vec2 barLayout(float kind,vec2 p){
+ if(kind<.5)return p;
+ if(kind<1.5)return vec2(abs(atan(p.x,p.y+1e-6))*.55,length(p));
+ vec2 a=abs(p);
+ if(kind<2.5)return vec2(a.x-a.y,a.x+a.y)*.72;
+ return vec2(p.x,p.y+a.x*.6);
+}
+vec2 barPlace(vec2 p){
+ if(uBarShape<3.5)return barLayout(uBarShape,p);
+ float at=barTime*4.,k=mod(floor(at),4.);
+ return mix(barLayout(k,p),barLayout(mod(k+1.,4.),p),smoothstep(.55,1.,fract(at)));
+}
+void main(){
+ vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);barTime=uMotion>0.?uPhase/TAU:0.;barPx=max(length(dx),length(dy));
+ // Four samples a pixel keep sliding edges smooth.
+ vec4 sum=vec4(0.);
+ for(int i=0;i<4;i++){vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(.125,.375):vec2(-.375,.125);sum+=barWall(barPlace(p+dx*o.x+dy*o.y));}
+ sum*=.25;outputField(sum.rgb/max(sum.a,1e-4),sum.a);
+}`,
 dotlattice:/* glsl */`
 // Straight columns of round dots. A turning height field slides each dot up its column, so one side of the relief packs
 // dots into bars and the other spreads them; each colour slides by its own amount and takes its own wave of light.

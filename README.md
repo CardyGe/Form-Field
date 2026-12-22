@@ -264,6 +264,18 @@ Five instruments with six looks each, eight for Agate and seven for Dot Lattice.
 
 Waves of light in Dot Lattice, and in Louvre Totem's *Colour cycles*, cover most of the frame. A high count on a short loop, or a fast Perform speed, can make them flash. Check Set warns when a clip's own settings pass three flashes a second; it does not count live moves or sound links.
 
+## Chroma Blocks
+
+A wall of sliding blocks, each filled with flat colour, a glowing spectrum, thick bars, fine lines or nothing. Eight looks: Colour Score, Spectrum Panels, Neon Stack, Meltdown, Sun Disc, Diamond Cut, Shape Shifter and Barcode.
+
+- **Mix:** *Solid*, *Spectrum*, *Bars*, *Lines* and *Gaps* are faders for how many blocks get each fill. Their balance matters, not their total; all at 0 clears the wall.
+- **Shape:** *Layout* bends the rows into a wall, rings, diamonds or chevrons, and *Morph* melts through all four once a loop. *Rows*, *Block width* and *Uneven* set the grid; one row always fills the frame, for tall panels. Use *Direction* to stand the rows upright.
+- **Blend:** *Melt* takes the wall from hard blocks to continuous bands of light. *Fringe* sets how far colour spills over each edge.
+- **Motion:** *Slide* moves the rows past each other, *Scroll* rolls light through the blocks, *Recompose* deals new layouts block by block, and *Colour trips* sends flat blocks round the palette. Every one closes with the loop, and Motion 0 holds completely still.
+- **Colours:** the first and third palette colours edge every band of light, the fourth is its bright heart, the second and fifth are accents, and the last is the ground.
+
+Fast settings on a short loop can flash. Check Set counts the busiest of *Scroll*, *Slide* and *Recompose*, but not live moves or sound links.
+
 ## Live
 
 Live turns a camera into projected artwork as it happens. It is a separate screen: switch between **Studio** and **Live** in the header. Nothing in Live is exported or recorded, and camera video never leaves the computer.

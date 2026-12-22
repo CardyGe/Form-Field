@@ -252,9 +252,9 @@ test('Check Set says how many looks have not been timed', () => {
 });
 
 test('waves of light over the whole frame are counted against three flashes a second, from the clip speed and its tempo sync', () => {
-  const withWaves = (over: { speed?: number; tempoSync?: number | null; motion?: number }) => {
+  const withWaves = (over: { speed?: number; tempoSync?: number | null; motion?: number; cycles?: number }) => {
     const show = room(), s = source('s1'), layer = createLayer('dotlattice');
-    layer.params.dotPulse = -8; layer.params.motion = over.motion ?? 1;
+    layer.params.dotPulse = -8; layer.params.motion = over.motion ?? 1; layer.params.cycles = over.cycles ?? 1;
     s.project.layers = [layer]; s.project.duration = 4;
     show.sources[0] = { ...s, speed: over.speed ?? 1, tempoSync: over.tempoSync ?? null };
     return messages(show, { bpm: 120, midiInputs: [] }).filter(r => /times a second/.test(r.message));
@@ -263,4 +263,16 @@ test('waves of light over the whole frame are counted against three flashes a se
   assert.match(withWaves({ speed: 2 })[0].message, /4\.0 times a second: Dot Lattice/);
   assert.match(withWaves({ tempoSync: 4 })[0].message, /4\.0 times a second/, 'four beats at 120 BPM is a two-second loop');
   assert.equal(withWaves({ speed: 2, motion: 0 }).length, 0, 'still looks do not flash');
+  assert.match(withWaves({ cycles: 2 })[0].message, /4\.0 times a second/, 'Cycles per loop repeats the waves');
+});
+
+test('Chroma Blocks counts its busiest motion, and its own look stays under the limit', () => {
+  const flashes = (params: Record<string, number>) => {
+    const show = room(), s = source('s1'), layer = createLayer('chromablocks');
+    Object.assign(layer.params, params); s.project.layers = [layer]; s.project.duration = 4; show.sources[0] = s;
+    return messages(show, { bpm: 120, midiInputs: [] }).filter(r => /times a second/.test(r.message));
+  };
+  assert.equal(flashes({}).length, 0);
+  assert.match(flashes({ barScroll: -4 })[0].message, /6\.0 times a second: Chroma Blocks/);
+  assert.match(flashes({ barSteps: 16 })[0].message, /4\.0 times a second: Chroma Blocks/);
 });

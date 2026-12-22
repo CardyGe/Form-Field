@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate','dotlattice'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate','dotlattice','chromablocks'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -125,6 +125,24 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('dotTurn','Turn',-4,4,1,1,'Motion','Turns the relief each loop, in steps that bring its shape back onto itself.'),
   q('dotWander','Wander',0,1,.01,.35,'Motion','Lets the peak of the relief drift around the frame.'),
   q('dotContrast','Contrast',0,1,.01,.7,'Material','Low keeps every dot alight, high opens wide black gaps between waves.')],
+ chromablocks:[...unitCommon(),
+  q('barShape','Layout',0,4,1,0,'Shape','Bends the rows of blocks: a flat wall, rings, diamonds or chevrons. Morph melts through all four once a loop.'),
+  q('barRows','Rows',1,24,.25,6,'Shape','Rows of blocks per frame height.'),
+  q('barWidth','Block width',.1,2.5,.01,.46,'Shape','Average width of a block, as a share of the frame height.'),
+  q('barUneven','Uneven',0,1,.01,.45,'Shape','How far row heights and block widths stray from an even grid.'),
+  q('barMelt','Melt',0,1,.01,0,'Shape','0 cuts blocks hard; higher values melt neighbours into one another until the wall is bands of light.'),
+  q('barSolid','Solid',0,1,.01,.55,'Material','Share of blocks in one flat colour.'),
+  q('barGlow','Spectrum',0,1,.01,.6,'Material','Share of blocks that glow from one palette colour through white-hot to another.'),
+  q('barStripe','Bars',0,1,.01,.35,'Material','Share of blocks cut into thick bars.'),
+  q('barLine','Lines',0,1,.01,.4,'Material','Share of blocks drawn as fine lines, lying flat or standing as a barcode.'),
+  q('barGap','Gaps',0,1,.01,.2,'Material','Share of blocks left empty.'),
+  q('barDetail','Detail',.2,6,.01,1,'Shape','How many bands of light and bars fit in a block.'),
+  q('barFine','Line count',3,40,.5,11,'Shape','Fine lines per row.'),
+  q('barFringe','Fringe',0,1,.01,.8,'Material','How far the colour spills over each edge of light, and how deep flat blocks fall into the dark.'),
+  q('barSlide','Slide',-3,3,1,1,'Motion','Slides the rows past each other, each at its own speed. Whole trips per loop.'),
+  q('barScroll','Scroll',-4,4,1,1,'Motion','Rolls the light through the blocks, up or down. Whole trips per loop.'),
+  q('barSteps','Recompose',0,16,1,4,'Motion','How many times per loop the wall deals itself a new layout, block by block. 0 keeps one.'),
+  q('barCycle','Colour trips',-4,4,1,1,'Motion','Whole trips each flat block makes round the palette per loop.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -148,6 +166,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  lantern:[a('lampSoft','Softness',0,1,.01,.25,'Material','Softens the outline of the lamp.'),a('lampStep','Band edge',0,1,.01,.3,'Material','0 blends the colours smoothly, 1 cuts them into bands.')],
  agate:[a('agateSpread','Eye spread',.1,1,.01,.55,'Shape','How far apart the eyes sit when there is more than one.'),a('agateGlow','Rim size',0,1,.01,.35,'Material','How far the rim light reaches.')],
  dotlattice:[a('dotSoft','Dot softness',0,1,.01,.2,'Material','Softens each dot into a glow.'),a('dotBed','Unlit dots',0,1,.01,.12,'Material','Shows the dark bulbs between waves of light.')],
+ chromablocks:[],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -222,6 +241,15 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'dot-dunes',name:'Dunes',palette:['#ff3b6b','#ffb14a','#6b4bff','#fff2ea','#2a0c22','#08020a'],params:{dotRelief:3,dotCount:64,dotFold:.5,dotTurn:0,dotWander:.7,dotBands:1.1,dotSplit:.5,dotLag:.55}},
   {id:'dot-mono',name:'White Noise Wall',palette:['#ffffff','#ffffff','#ffffff','#ffffff','#16181d','#000000'],params:{dotCount:64,dotFold:.7,dotBands:1.6,dotSplit:0,dotLag:0,dotTurn:-1,dotPulse:3,dotContrast:.8,dotGlow:0}},
   {id:'dot-twin',name:'Twin Peaks',palette:['#ff1f5a','#19e6c8','#4b2bff','#fff4e6','#1c0a2e','#050008'],params:{dotRelief:4,dotCount:46,dotFold:.62,dotBands:1.25,dotSplit:.6,dotLag:.6,dotWander:.15}}]},
+ // Palette: [0] and [2] are the two edges of every band of light, [3] its heart; [1] and [4] are accents, [5] the ground.
+ {kind:'chromablocks',name:'Chroma Blocks',description:'Sliding blocks of pure colour, light and line',palette:['#ff1200','#ff5a1a','#0a4dff','#fff2fb','#00b8b0','#000000'],looks:[{id:'chroma-score',name:'Colour Score',params:{}},
+  {id:'chroma-spectrum',name:'Spectrum Panels',palette:['#ff1a00','#ff7ad0','#005bff','#ffd9f2','#a98bff','#000004'],params:{barRows:1,barWidth:.62,barUneven:.5,barSolid:0,barGlow:1,barStripe:0,barLine:0,barGap:0,barDetail:3.4,barFringe:1,barSlide:0,barSteps:0,barScroll:1}},
+  {id:'chroma-neon',name:'Neon Stack',palette:['#ff0a2a','#00ff3c','#7a1cff','#ff2bf0','#ff8a00','#050006'],params:{barRows:13,barWidth:1.1,barUneven:.95,barSolid:1,barGlow:.15,barStripe:.15,barLine:.15,barGap:.45,barFringe:.12,barSteps:8}},
+  {id:'chroma-melt',name:'Meltdown',palette:['#ff2400','#ff0088','#0a3cff','#ffc2f4','#00c8ff','#02000a'],params:{barRows:4.5,barWidth:1.8,barUneven:.8,barMelt:1,barSolid:.5,barGlow:1,barStripe:0,barLine:0,barGap:.1,barDetail:1.1,barFringe:1,barSteps:3}},
+  {id:'chroma-arch',name:'Sun Disc',palette:['#ff2e00','#ffd000','#ff008c','#fff3c0','#7a1cff','#0a0010'],params:{barShape:1,barRows:11,barWidth:.5,barUneven:.6,barSolid:.8,barGlow:.6,barStripe:.2,barLine:.25,barGap:.3,barFringe:.5}},
+  {id:'chroma-diamond',name:'Diamond Cut',palette:['#00e5ff','#7a2cff','#ff1f8f','#f4ffff','#c6ff00','#03000c'],params:{barShape:2,barRows:9,barWidth:.4,barUneven:.7,barMelt:.12,barSolid:.6,barGlow:.8,barLine:.35,barGap:.25,barFringe:.6,barScroll:2}},
+  {id:'chroma-shift',name:'Shape Shifter',palette:['#ff0055','#00f0a0','#2b3cff','#fff8e0','#ffb000','#04000a'],params:{barShape:4,barRows:8,barWidth:.5,barUneven:.6,barSolid:.7,barGlow:.7,barStripe:.25,barLine:.2,barGap:.25}},
+  {id:'chroma-barcode',name:'Barcode',palette:['#ffffff','#c8d4e8','#ffffff','#ffffff','#ffffff','#000000'],params:{barRows:5,barWidth:.9,barUneven:.9,barSolid:.15,barGlow:0,barStripe:.6,barLine:1,barGap:.4,barFine:14,barFringe:0,barDetail:1.4,barSteps:8}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 
