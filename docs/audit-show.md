@@ -22,7 +22,7 @@ Scope: PRODUCT.md and supplied map.md, perform.md and live.md reports. No GPU/ap
 - **Perform 7:** per-band gain changes alter existing saved reactions' appearance; leave current gains pending product decision and listening/visual rehearsal.
 - **Perform 12, 15 and extra notes:** clearing non-dial pins, resync beyond bar indicators, held notes on disconnect, initial MIDI status, and the unexplained 651 ms wall stall remain. No evidence here establishes the stall's cause.
 - **Live 2:** Kaleidoscope's dedicated controls are still missing; control/layout ownership belongs to the other agent. This pass prevents the crash but does not restore that UI.
-- **Live 4–11:** camera recovery/list refresh/failure wording, Signal Melt clearing on modulated mask thresholds, Morphogen at 30 Hz, stale standalone Live signals, saved Meridian Hold form, and camera-rate-dependent movement remain. Signal Melt's appearance key does include maskThreshold/maskSoftness, confirming the reported reset path by inspection; rendering changes beyond the supplied essential fade fix were left for a targeted renderer pass.
+- **Live 4–11:** camera recovery/list refresh/failure wording, Morphogen at 30 Hz, stale standalone Live signals, saved Meridian Hold form, and camera-rate-dependent movement remain. Signal Melt threshold/softness resets are fixed in the follow-up below.
 
 ## Refuted / qualified
 
