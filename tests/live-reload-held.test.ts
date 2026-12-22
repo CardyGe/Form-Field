@@ -2,6 +2,7 @@
 // It still learns the output is open, with the Blackout and Output guard it has, and B reaches the output from there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { HEALTHY } from '../src/ui/shell/status-store';
 
 type Sent = { type: string; on?: unknown };
 const sent: Sent[] = [];
@@ -23,7 +24,7 @@ test('a reloaded page on Create follows the open Camera output, takes its Blacko
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(asked, 1, 'asked once');
   assert.deepEqual(liveKept, { open: true, blackout: true, flashGuard: true });
-  assert.deepEqual(liveOutputStatus(), { open: true, fps: 0, blackout: true }, 'the top bar shows the output dark');
+  assert.deepEqual(liveOutputStatus(), { open: true, fps: 0, blackout: true, ...HEALTHY }, 'the top bar shows the output dark');
   assert.deepEqual(sent, [], 'nothing is sent by the reload');
 
   assert.equal(liveOutputControl.toggleBlackout?.(), true);
@@ -55,10 +56,10 @@ test('with the Live screen mounted, the output reloading itself leaves the top b
   const own = () => true;
   liveOutputControl.toggleBlackout = own; // the Live screen lends its switch while mounted
   try {
-    setLiveOutput({ open: true, fps: 30, blackout: true }); // as useLive writes it: the room is dark
+    setLiveOutput({ open: true, fps: 30, blackout: true, ...HEALTHY }); // as useLive writes it: the room is dark
     sent.length = 0;
     outputChanged(true); // the output page reloaded: useLive resends Blackout itself
-    assert.deepEqual(liveOutputStatus(), { open: true, fps: 30, blackout: true }, 'still shown dark');
+    assert.deepEqual(liveOutputStatus(), { open: true, fps: 30, blackout: true, ...HEALTHY }, 'still shown dark');
     assert.deepEqual(sent, [], 'nothing sent from here: the Live screen resends');
     outputChanged(false);
     assert.equal(liveKept.open, false, 'open is still followed');

@@ -89,9 +89,8 @@ export function applyMapMessage(state: WallState, value: unknown): WallState {
     case 'liveClear': case 'liveCaptureRoom': case 'liveRetry': case 'videoRetry': case 'performanceReset': case 'installation': return state;
     case 'performStart': case 'performEnd': case 'performArm': case 'performLaunch': case 'performCancel': case 'performValues': {
       const perform = applyPerformMessage(state.perform, message);
-      // A show starting leaves editing behind: the marks and the chosen corner's crosshair go.
-      const { marks, crosshair, selectedId } = state.options;
-      const options = message.type === 'performStart' && (marks || crosshair || selectedId !== null) ? { ...state.options, marks: null, crosshair: null, selectedId: null } : state.options;
+      // A show starting leaves editing behind: the marks go.
+      const options = message.type === 'performStart' ? { ...state.options, marks: null, crosshair: null, selectedId: null, selectedIndex: null } : state.options;
       return perform === state.perform && options === state.options ? state : { ...state, perform, options };
     }
   }

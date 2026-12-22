@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const { ExportManager, resolveMediaTools, validateEXR, validateRequest, atomicWrite, frameName, srgbToLinear } = require('./export-manager.cjs');
+const { ExportManager, resolveMediaTools, validateEXR, validateRequest, atomicWrite, frameName, srgbToLinear, buildEncodingArgs } = require('./export-manager.cjs');
 
 const tools = resolveMediaTools();
 let root, fixture;
@@ -164,6 +164,39 @@ test('opaque background is composited in linear light before the output transfer
   }
 });
 
+test('the last column and row of a delivered frame are the last of its master, opaque and transparent', async () => {
+  const filename = path.join(root, 'ramp.exr');
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'nullsrc=s=16x16,format=gbrapf32le,geq=r=(X+1)/16:g=(Y+1)/16:b=0:a=(X+Y+2)/32:interpolation=nearest', '-frames:v', '1', '-c:v', 'exr', '-format', 'float', filename]);
+  const ramp = await fs.readFile(filename), background = [0x33, 0x66].map(value => srgbToLinear(value / 255));
+  for (const transparent of [false, true]) {
+    const { manager, job } = await createContext('ramp-', 'png', transparent, 1);
+    await manager.writeFrame(job.id, 0, ramp);
+    const completed = await manager.finishExport(job.id);
+    const pixels = ffmpeg(['-i', path.join(completed.outputPath, 'frame-000000.png'), '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba64le', 'pipe:1']);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const alpha = (x + y + 2) / 32, at = (y * 16 + x) * 8;
+      const over = (value, matte) => transparent ? value : value * alpha + matte * (1 - alpha);
+      for (const [channel, expected] of [over((x + 1) / 16, background[0]), over((y + 1) / 16, background[1])].entries())
+        assert.ok(Math.abs(srgbToLinear(pixels.readUInt16LE(at + channel * 2) / 65535) - expected) < 0.001, `transparent ${transparent}, pixel ${x},${y}, channel ${channel}: ${srgbToLinear(pixels.readUInt16LE(at + channel * 2) / 65535)} for ${expected}`);
+      assert.ok(Math.abs(pixels.readUInt16LE(at + 6) / 65535 - (transparent ? alpha : 1)) < 0.0001, `alpha at ${x},${y}`);
+    }
+  }
+});
+
+test('encoding on every core delivers the same pixels as on one, in every format', async () => {
+  const directory = await fs.mkdtemp(path.join(root, 'threads-'));
+  await fs.mkdir(path.join(directory, 'cache'));
+  ffmpeg(['-y', '-f', 'lavfi', '-i', "nullsrc=s=640x360,format=gbrapf32le,geq=r='0.5+0.5*sin(X/37+Y/91)*random(1)':g='X/W':b='Y/H*0.05':a='0.5+0.5*sin(X/211)*cos(Y/173)':interpolation=nearest", '-frames:v', '1', '-c:v', 'exr', '-format', 'half', path.join(directory, 'cache', frameName(0))]);
+  for (const [format, transparent] of [['png', false], ['png', true], ['prores422', false], ['prores4444', false], ['prores4444', true], ['hap', false], ['hapq', false], ['hapalpha', true]]) {
+    const output = path.join(directory, format === 'png' ? 'frame-%06d.png' : 'media.mov');
+    const every = buildEncodingArgs({ directory, request: { ...project, width: 640, height: 360, frameCount: 1, format, transparent } }, output);
+    const one = every.with(every.indexOf('-filter_threads') + 1, '1');
+    assert.notDeepEqual(every, one, 'encoding uses more than one thread');
+    const [fast, slow] = [every, one].map(args => { ffmpeg(args); return ffmpeg(['-i', output, '-f', 'framemd5', '-']).toString(); });
+    assert.equal(fast, slow, `${format}${transparent ? ' with alpha' : ''}`);
+  }
+});
+
 for (const [format, transparent, tag] of [['hap', false, 'Hap1'], ['hapq', false, 'HapY'], ['hapalpha', true, 'Hap5']]) {
   test(`${format} round-trip verifies codec variant, rational FPS, sRGB colour and alpha`, async () => {
     const { manager, job } = await createContext(`${format}-`, format, transparent);
@@ -266,12 +299,13 @@ test('bounded writes reject a third unawaited frame rather than accumulating a l
   assert.equal((await manager.finishExport(job.id)).status, 'complete');
 });
 
-test('a renderer change blocks frame reuse while retaining the old snapshot and masters', async () => {
+test('a renderer change blocks frame reuse and unlists the job, while retaining the old snapshot and masters', async () => {
   const { manager, options, job } = await createContext('version-');
   await manager.writeFrame(job.id, 0, fixture);
   await manager.cancelExport(job.id);
   const upgraded = new ExportManager({ ...options, rendererFingerprint: 'another-shader-build' });
-  const restored = (await upgraded.listJobs())[0];
+  assert.deepEqual(await upgraded.listJobs(), [], 'a job that can only fail to resume takes no slot in the panel');
+  const restored = (await upgraded.record(job.id)).job;
   assert.equal(restored.status, 'failed');
   assert.match(restored.error, /software has changed/);
   await assert.rejects(upgraded.resumeExport(job.id), /software has changed/);
@@ -350,4 +384,97 @@ test('a tiled export reports whether its edges meet, without failing a seam', as
   assert.match(ramp.edges.summary, /^Visible tile seam: left\/right/);
   const leftovers = (await fs.readdir(ramp.directory)).filter(name => name.startsWith('edges-'));
   assert.deepEqual(leftovers, [], 'Analysis frames are removed.');
+});
+
+test('the Mac is kept awake from the start or resume of an export until it ends, stops or fails', async () => {
+  const held = new Set(), kinds = [];
+  const powerSaveBlocker = { start: kind => { kinds.push(kind); held.add(kinds.length); return kinds.length; }, stop: id => held.delete(id) };
+  const { options, request } = await createContext('awake-');
+  const manager = new ExportManager({ ...options, jobsDirectory: path.join(root, 'awake-queue'), powerSaveBlocker });
+  const holds = (count, step) => assert.equal(held.size, count, step);
+  await manager.listJobs(); holds(0, 'idle');
+  const job = await manager.beginExport(request); holds(1, 'started');
+  await manager.writeFrame(job.id, 0, fixture); holds(1, 'one blocker, however many frames');
+  await manager.cancelExport(job.id); holds(0, 'stopped');
+  await manager.resumeExport(job.id); holds(1, 'resumed');
+  await assert.rejects(manager.finishExport(job.id), /missing/); holds(0, 'failed');
+  await manager.resumeExport(job.id);
+  await manager.interruptAll(); holds(0, 'interrupted');
+  await manager.resumeExport(job.id);
+  await supply(manager, job);
+  assert.equal((await manager.finishExport(job.id)).status, 'complete'); holds(0, 'complete');
+  assert.deepEqual([...new Set(kinds)], ['prevent-app-suspension']);
+  // A disk that takes no more writes: the job cannot be recorded as stopped, and the Mac may still sleep.
+  const last = await manager.beginExport(request), persist = manager.persist;
+  await fs.rename(last.directory, `${last.directory}-gone`);
+  await fs.writeFile(last.directory, '');
+  await assert.rejects(manager.cancelExport(last.id)); holds(0, 'stopped without a disk');
+  await fs.rm(last.directory);
+  await fs.rename(`${last.directory}-gone`, last.directory);
+  manager.persist = async record => { await persist.call(manager, record); throw new Error('disk full'); };
+  await assert.rejects(manager.resumeExport(last.id), /disk full/); holds(0, 'could not resume');
+  manager.persist = persist;
+  await manager.beginExport(request); holds(1, 'a job that could not resume does not block the next export');
+  await manager.interruptAll();
+});
+
+test('a damaged export list is kept aside and the app starts with an empty one', async () => {
+  for (const text of ['{"half', '[]', 'null']) {
+    const { manager, options, job, request } = await createContext('damaged-');
+    await manager.cancelExport(job.id);
+    const index = path.join(options.jobsDirectory, 'index.json');
+    await fs.writeFile(index, text);
+    const restarted = new ExportManager(options);
+    assert.deepEqual(await restarted.listJobs(), [], text);
+    const kept = (await fs.readdir(options.jobsDirectory)).filter(name => name.startsWith('index.json.damaged-'));
+    assert.equal(kept.length, 1, text);
+    assert.equal(await fs.readFile(path.join(options.jobsDirectory, kept[0]), 'utf8'), text);
+    const next = await restarted.beginExport(request);
+    assert.deepEqual((await new ExportManager(options).listJobs()).map(item => item.id), [next.id], text);
+  }
+});
+
+test('failed quarantine keeps the damaged export list intact and refuses replacement', async () => {
+  const { manager, options, job, request } = await createContext('quarantine-failed-');
+  await manager.cancelExport(job.id);
+  const index = path.join(options.jobsDirectory, 'index.json'), damaged = '{"recoverable';
+  await fs.writeFile(index, damaged);
+  const rename = fs.rename;
+  let restarted;
+  try {
+    fs.rename = async (from, to) => {
+      if (from === index) throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+      return rename(from, to);
+    };
+    restarted = new ExportManager(options);
+    assert.deepEqual(await restarted.listJobs(), []);
+  } finally { fs.rename = rename; }
+  await assert.rejects(restarted.beginExport(request), /could not be preserved/);
+  assert.equal(await fs.readFile(index, 'utf8'), damaged);
+  assert.equal((await fs.readdir(options.jobsDirectory)).some(name => name.startsWith('index.json.damaged-')), false);
+  const recovered = new ExportManager(options);
+  await recovered.listJobs();
+  const kept = (await fs.readdir(options.jobsDirectory)).find(name => name.startsWith('index.json.damaged-'));
+  assert.equal(await fs.readFile(path.join(options.jobsDirectory, kept), 'utf8'), damaged);
+  const next = await recovered.beginExport(request);
+  await recovered.cancelExport(next.id);
+});
+
+test('an export that could not be listed does not block the ones after it', async () => {
+  const { manager, options, job, request } = await createContext('unlisted-');
+  await manager.cancelExport(job.id);
+  const index = path.join(options.jobsDirectory, 'index.json'), saved = await fs.readFile(index);
+  await fs.rm(index); await fs.mkdir(index);
+  await assert.rejects(manager.beginExport(request));
+  await fs.rmdir(index); await fs.writeFile(index, saved);
+  const next = await manager.beginExport(request);
+  assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(index, 'utf8'))).sort(), [job.id, next.id].sort());
+});
+
+test('a running job whose snapshot is gone does not block new exports after a restart', async () => {
+  const { options, job, request } = await createContext('no-snapshot-');
+  await fs.rm(path.join(job.directory, 'snapshot.json'));
+  const restarted = new ExportManager(options);
+  assert.deepEqual(await restarted.listJobs(), []);
+  assert.equal((await restarted.beginExport(request)).status, 'rendering');
 });

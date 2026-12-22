@@ -344,9 +344,9 @@ export function validateLiveSettings(value: unknown): LiveSettings {
   };
 }
 
-/** The display to use for the output: the chosen one if it is still connected, else one that is not this screen, else any. */
+/** Keep an explicit display choice across disconnection; only choose a default when none was selected. */
 export function chooseDisplay(displays: { id: number; primary: boolean }[], current: number | null): number | null {
-  if (displays.some(d => d.id === current)) return current;
+  if (current !== null) return current;
   return (displays.find(d => !d.primary) ?? displays[0])?.id ?? null;
 }
 

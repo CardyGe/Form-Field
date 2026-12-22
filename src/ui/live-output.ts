@@ -1,14 +1,15 @@
 /** Camera's output window as the whole app sees it, Live screen or not. */
 import { MERIDIAN_LIVE_MOVES, validateLiveSettings } from '../live/settings';
+import { HEALTHY, type OutputHealth } from './shell/status-store';
 
-/** The artwork window as the top bar shows it: open or not, and the frame rate its previews report. */
-export interface LiveOutputStatus { open: boolean; fps: number; /** Camera's Blackout (its preview goes dark too). */ blackout: boolean }
-let liveOutputNow: LiveOutputStatus = { open: false, fps: 0, blackout: false };
+/** The artwork window as the top bar and the status line show it: open or not, the frame rate its previews report, and how it keeps up. */
+export interface LiveOutputStatus extends OutputHealth { open: boolean; fps: number; /** Camera's Blackout (its preview goes dark too). */ blackout: boolean }
+let liveOutputNow: LiveOutputStatus = { open: false, fps: 0, blackout: false, ...HEALTHY };
 const liveOutputListeners = new Set<() => void>();
 export const liveOutputStatus = (): LiveOutputStatus => liveOutputNow;
 export function onLiveOutputStatus(listener: () => void): () => void { liveOutputListeners.add(listener); return () => { liveOutputListeners.delete(listener); }; }
 export function setLiveOutput(next: LiveOutputStatus): void {
-  if (next.open === liveOutputNow.open && next.fps === liveOutputNow.fps && next.blackout === liveOutputNow.blackout) return;
+  if ((Object.keys(next) as (keyof LiveOutputStatus)[]).every(k => next[k] === liveOutputNow[k])) return;
   liveOutputNow = next;
   for (const listener of liveOutputListeners) listener();
 }
@@ -62,7 +63,7 @@ export function followLiveOutput(): void {
     // Without `held` the window is new or reloaded itself, so it has neither until the Live screen sends them.
     // Closed, the last state is kept: a replugged output with no Live screen gets it back.
     if (open) { liveKept.blackout = held?.blackout === true; liveKept.flashGuard = held?.flashGuard === true; }
-    setLiveOutput({ open, fps: open ? liveOutputNow.fps : 0, blackout: open && liveKept.blackout });
+    setLiveOutput({ ...(open ? liveOutputNow : { fps: 0, ...HEALTHY }), open, blackout: open && liveKept.blackout });
   });
   void bridge.loadSettings().catch(() => {});
 }

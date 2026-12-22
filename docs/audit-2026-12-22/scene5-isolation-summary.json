@@ -1,0 +1,122 @@
+[
+  {
+    "clouds": 2,
+    "removed": 0,
+    "errors": [],
+    "stopped": null,
+    "profile": {
+      "scene": 5,
+      "holdSeconds": 25,
+      "removeSmoke": 0,
+      "smokeZones": [
+        4,
+        5
+      ],
+      "pixelProbes": false
+    },
+    "frameIntervals": {
+      "samples": 672,
+      "median": 10.0,
+      "p95": 141.89999999999418,
+      "p99": 160.8000000000029,
+      "max": 166.40000000000146
+    },
+    "rafCallbackCosts": {
+      "samples": 672,
+      "median": 3.5,
+      "p95": 143.10000002384186,
+      "p99": 161.4000000357628,
+      "max": 167.30000001192093
+    },
+    "compositorSamples": {
+      "samples": 24,
+      "median": 32.07,
+      "p95": 34.82,
+      "p99": 35.22,
+      "max": 35.22
+    },
+    "governorLevels": [
+      0
+    ]
+  },
+  {
+    "clouds": 1,
+    "removed": 1,
+    "errors": [],
+    "stopped": null,
+    "profile": {
+      "scene": 5,
+      "holdSeconds": 25,
+      "removeSmoke": 1,
+      "smokeZones": [
+        4,
+        5
+      ],
+      "pixelProbes": false
+    },
+    "frameIntervals": {
+      "samples": 995,
+      "median": 9.400000000001455,
+      "p95": 92.5,
+      "p99": 104.20000000000437,
+      "max": 125.70000000000437
+    },
+    "rafCallbackCosts": {
+      "samples": 995,
+      "median": 3.300000011920929,
+      "p95": 95,
+      "p99": 104.60000002384186,
+      "max": 121
+    },
+    "compositorSamples": {
+      "samples": 24,
+      "median": 22.125,
+      "p95": 23.5,
+      "p99": 24.32,
+      "max": 24.32
+    },
+    "governorLevels": [
+      0
+    ]
+  },
+  {
+    "clouds": 0,
+    "removed": 2,
+    "errors": [],
+    "stopped": null,
+    "profile": {
+      "scene": 5,
+      "holdSeconds": 25,
+      "removeSmoke": 2,
+      "smokeZones": [
+        4,
+        5
+      ],
+      "pixelProbes": false
+    },
+    "frameIntervals": {
+      "samples": 1701,
+      "median": 9.900000000001455,
+      "p95": 33.5,
+      "p99": 43,
+      "max": 58
+    },
+    "rafCallbackCosts": {
+      "samples": 1701,
+      "median": 8.399999976158142,
+      "p95": 36.200000047683716,
+      "p99": 46.10000002384186,
+      "max": 62.69999998807907
+    },
+    "compositorSamples": {
+      "samples": 25,
+      "median": 13.16,
+      "p95": 14.47,
+      "p99": 15.6,
+      "max": 15.6
+    },
+    "governorLevels": [
+      0
+    ]
+  }
+]

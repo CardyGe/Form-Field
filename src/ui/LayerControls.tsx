@@ -249,7 +249,7 @@ function OrbitalLookControls({ onRecall }: { onRecall: (id: string, locks: Orbit
 
 export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscopeImage, locked = false, layer: selected, edit, onAnimateKey, onStart, onEnd, seed, duration, loopSeconds, width, height, notify, oilFine, setOilFine, imageSlot, surfaceSlot, scopeAudioSlot, tunnelAudioSlot, graphicAudioSlot, parametersSlot, paramExtra, readOnly }: {
   layer: Layer; edit: (change: (l: Layer) => Layer) => void; onAnimateKey?: (key: string) => void; onStart: () => void; onEnd: () => void;
-  seed: number; duration: number; /** Map: how long the loop really takes at the show's speed, for Strata's Safety note. */ loopSeconds?: number; /** The project's output size: the Fluted Glass note reads limits at the shape the layer is drawn in. */ width: number; height: number; notify: (message: string) => void; oilFine: boolean; setOilFine: (change: (on: boolean) => boolean) => void;
+  seed: number; duration: number; /** Map: how long the loop really takes at the show's speed, for the Safety notes. */ loopSeconds?: number; /** The project's output size: the Fluted Glass note reads limits at the shape the layer is drawn in. */ width: number; height: number; notify: (message: string) => void; oilFine: boolean; setOilFine: (change: (on: boolean) => boolean) => void;
   imageSlot?: ReactNode; surfaceSlot?: ReactNode; scopeAudioSlot?: ReactNode; tunnelAudioSlot?: ReactNode; graphicAudioSlot?: ReactNode;
   /** Replaces the setting groups and the seed row with an instrument's own surface. */
   parametersSlot?: ReactNode;
@@ -303,13 +303,13 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} /></div>
         ))}</div>}
         {selected.kind === 'moire' && <div>{definitions.filter(d => d.key in MOIRE_CHOICES).map(d => {
-          const note = d.key === 'moireSafety' && moireLimitNote(selected.params, duration, width / height, 1 / selected.transform.scale);
+          const note = d.key === 'moireSafety' && moireLimitNote(selected.params, loopSeconds ?? duration, width / height, 1 / selected.transform.scale);
           return <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={MOIRE_CHOICES[d.key]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
             {note && <p className="muted-text">{note}</p>}</div>;
         })}</div>}
         {selected.kind === 'fluted' && <div>{definitions.filter(d => d.key in FLUTE_CHOICES).map(d => {
-          const note = fluteLimitNote(selected.params, duration, width / height, height, 1 / selected.transform.scale);
+          const note = fluteLimitNote(selected.params, loopSeconds ?? duration, width / height, height, 1 / selected.transform.scale);
           return <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={FLUTE_CHOICES[d.key]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
             {note && <p className="muted-text">{note}</p>}</div>;

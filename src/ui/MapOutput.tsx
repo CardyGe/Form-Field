@@ -5,7 +5,7 @@ import { performDraw } from '../perform/wall-values';
 import { isShapeShown, LIVE_SOURCE_ID, STAGE_SIZE } from '../map/show';
 import { applyMapMessage, fitWallReport, initialWall, swapOutcome } from '../map/wall';
 import { overlayShow, type ZonePicture } from '../perform/resolve';
-import { isPerformMessage, stepWallPerform, type WallPerform } from '../perform/wall-perform';
+import { isPerformMessage, shiftLaunch, stepWallPerform, toSystemMs, type WallPerform } from '../perform/wall-perform';
 import { applyMaster } from '../shared/master';
 import { setInstallation } from '../meridian/installation-state';
 import PreviewWorker from '../map/preview-worker?worker&inline';
@@ -72,7 +72,7 @@ export default function MapOutput() {
     const off = bridge.onMessage(message => {
       const kind = (message as { type?: string })?.type;
       const before = state.perform, wallBefore = state;
-      state = applyMapMessage(state, message);
+      state = applyMapMessage(state, shiftLaunch(message, -toSystemMs()));
       // A draft applied during a show: the running look holds until the new one is ready, then crossfades. Always answered.
       const outcome = swapOutcome(wallBefore, state, message);
       if (outcome) {
@@ -135,7 +135,7 @@ export default function MapOutput() {
       raf = requestAnimationFrame(tick);
       if (heard && now - heard > STALE_SIGNALS_MS) { heard = 0; state = { ...state, signals: {} }; compositor.setSignals({}); }
       if (state.perform.active) {
-        // Launches land by the clock both windows share. The queue is kept even when nothing landed: a source that
+        // Launches were turned to this window's own clock as they arrived. The queue is kept even when nothing landed: a source that
         // was not ready has been moved on a bar.
         const step = stepWallPerform(state.perform, performance.timeOrigin + performance.now(), id => compositor.isReady(id));
         if (step.perform !== state.perform) state = { ...state, perform: step.perform };

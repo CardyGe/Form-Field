@@ -323,3 +323,12 @@ test('live: an output that reloaded itself starts with neither Blackout nor guar
   await h.handlers.get('studio:live:loadSettings')(h.fromStudio);
   assert.deepEqual(h.sent.filter(([channel, open]) => channel === 'studio:live:output' && open === true).at(-1)[2], { blackout: false, flashGuard: false });
 });
+
+test('Live output on the controls display stays in a framed window', async () => {
+  const studio = { isDestroyed: () => false, getBounds: () => ({ x: 0, y: 0, width: 100, height: 100 }), webContents: { mainFrame: {} } };
+  const framed = harness({ studio: () => studio });
+  framed.screen.getDisplayMatching = () => framed.displays[0];
+  await framed.handlers.get('studio:live:openOutput')({ sender: studio.webContents, senderFrame: studio.webContents.mainFrame }, 1);
+  assert.equal(framed.windows[0].options.frame, true);
+  assert.equal(framed.windows[0].options.fullscreenable, false);
+});

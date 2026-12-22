@@ -303,3 +303,12 @@
 @layer shell {
   @media (max-width: 1040px) { .loop-label { display: none; } }
 }
+
+@layer shell {
+  .layers-collapsed .layer-list { overflow-x: auto; }
+  .layers-collapsed .layer-row { flex: 0 0 140px; }
+  .right-panel .macro-pin { width: 28px; height: 28px; margin-top: -14px; left: -12px; }
+  .right-panel .parameter:has(> .macro-pin) > .parameter-label { padding-left: 16px; }
+  /* Keep the canvas description for assistive technology; the shell status line carries the visible hint. */
+  .canvas-interaction-bar > p:has(> span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

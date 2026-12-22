@@ -12,7 +12,7 @@ import { ProgramsCompiling } from '../rendering/program-gate';
 import type { Project } from '../shared/types';
 import { drawCommands, ringPx, shownOnWall, stageCommands, type DrawOptions } from './draw';
 import { borderColour, fadeKey } from './edge';
-import { advancePhase, blendAlphas, phaseLoopSeconds, sourceLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, glideNow, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Glide, type Playing } from './playout';
+import { advancePhase, blendAlphas, phaseLoopSeconds, sourceLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, FrameTally, freezeLeaving, glideNow, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Glide, type Playing } from './playout';
 import { isEvolving } from '../core/playback';
 import { LIVE_SOURCE_ID, SPEED_RANGE, STAGE_SIZE, usesLive, type FollowOutline, type Group, type Point, type Shape } from './show';
 import type { BlendKind } from '../perform/types';
@@ -137,7 +137,11 @@ interface Pictures {
 
 export interface SwapResult { id: string; revision: number; result: 'started' | 'failed' | 'lost' }
 export interface CompositorStats {
+  /** New pictures a second: at the last governor level that is every other frame. */
   fps: number;
+  /** Refreshes the display missed in the last second, and whether the always-on flash limiter dimmed the picture in it. */
+  dropped: number;
+  dimmed: boolean;
   /** Governor level: 0 full size; 1 and 2 drawn smaller; 3 also every other frame. */
   level: number;
   /** Sources whose composition could not be prepared, with the reason. */
@@ -235,9 +239,7 @@ export class MapCompositor {
   private restarts = 0;
   private workMs = 0;
   private frameIndex = 0;
-  private framesThisSecond = 0;
-  private secondStarted = 0;
-  private fps = 0;
+  private readonly tally = new FrameTally();
   private edgeBuilds = 0;
   private disposed = false;
   private lost = false;
@@ -724,7 +726,7 @@ export class MapCompositor {
       // Fading or gliding out does not make it the show's: that is how Map's looks leave the wall as a show starts.
       if (!this.perform) slot.showLook = false; else if (waiting || users.some(s => shownOnWall(show, s, this.options.solo))) slot.showLook = true;
       // Back from being kept: it starts again from the top, as a newly made renderer would.
-      if (slot.keptWarm) { slot.keptWarm = false; slot.phase = 0; slot.orbitalClock = { motion: 0, transition: 0 }; slot.shown = null; }
+      if (slot.keptWarm) { slot.keptWarm = false; slot.phase = 0; slot.orbitalClock = { motion: 0, transition: 0 }; slot.shown = null; slot.renderer?.restartFeedback(); }
       // A setting that can follow sound changed (Map's Effect tab): the playing effect is adjusted in place, never restarted.
       // The old look sent back after a draft could not start: it never stopped playing, so it is not started again.
       if (slot.keptOver && project !== slot.keptOver && slot.project && !slot.pending && !needsPrepare(slot.project, project)) { slot.project = project; slot.keptOver = null; slot.failedProject = null; slot.failed = null; }
@@ -767,14 +769,16 @@ export class MapCompositor {
       const bpms = [this.signals['tempo.bpm'], this.carriedTempo.get(source.id), this.perform ? this.showBpm : undefined];
       if (clocked) slot.orbitalClock.loop = sourceLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms);
       if (hasMeridian(slot.project)) slot.renderer.paceMeridian(paceMs);
+      slot.renderer.liveSimulationLevel = this.governor.level;
       if (!draw) continue;
       // Drawn once, at the size of the largest place it lands on the stage.
       // Sized from the shapes as set, not as links move them: a zoom on the bass would otherwise resize the instrument many times a second.
       // A source kept ready is not on a shape yet: it is sized for the largest shape there is, so it never has to grow when it lands.
       const places = waiting ? this.show.shapes.filter(s => !s.blocker) : [...users, ...(fading?.shapes ?? []).filter(s => !users.includes(s))];
-      // Meridian keeps its full size: smaller would soften its lines. Its own governor gives up bloom, tearing and small marks instead.
+      // Meridian keeps sharp lines. Clouds keep a stable aspect and history: rounded scaled sizes can recreate their fixed simulation.
+      // Their own live fallback reduces simulation work instead.
       const meridian = hasMeridian(slot.project);
-      const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), meridian ? 1 : scale);
+      const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), (meridian || slot.project.layers.some(layer => layer.kind === 'smokecloud')) ? 1 : scale);
       try {
         if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt);
         slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now, loop: phaseLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms) }, true, clocked ? slot.orbitalClock : undefined);
@@ -839,8 +843,8 @@ export class MapCompositor {
     if (drawn) this.workMs = this.workMs ? this.workMs * .95 + work * .05 : work;
     // The governor judges frames that draw; an idle frame says nothing about how heavy the show is.
     if (!this.frozen && drawn) this.governor = meridianFirst(governorStep(this.governor, frameCost(work, seconds * 1000)), this.meridianReduction());
-    this.framesThisSecond++;
-    if (now - this.secondStarted >= 1000) { this.fps = this.framesThisSecond * 1000 / (now - this.secondStarted); this.framesThisSecond = 0; this.secondStarted = now; }
+    // A frame the instruments sat out shows no new picture; Freeze holds one on purpose, at the wall's full rate.
+    this.tally.push(now, draw || this.frozen, Math.min(this.flashCorrection.gain, this.flashCorrection.redScale));
     return drawn;
   }
 
@@ -879,7 +883,7 @@ export class MapCompositor {
 
   stats(): CompositorStats {
     return {
-      fps: Math.round(this.fps), level: this.governor.level,
+      fps: Math.round(this.tally.fps), dropped: this.tally.dropped, dimmed: this.tally.dimmed, level: this.governor.level,
       failing: [
         // Capped, so one long error cannot push the whole report (and Perform's landings with it) over its size limit.
         ...[...this.slots].filter(([, s]) => s.failed).map(([id, s]) => ({ id, reason: s.failed!.length > 200 ? `${s.failed!.slice(0, 199)}…` : s.failed! })),
@@ -1063,6 +1067,9 @@ export class MapCompositor {
         this.restartAt.set(id, performance.now() + RESTART_AFTER_MS);
       }, RESTORE_WAIT_MS);
     });
+    try { slot.renderer = new StudioRenderer(canvas); }
+    catch (error) { slot.failed = `This computer could not start an instrument: ${String((error as Error)?.message ?? error)}`; }
+    // Listens after the renderer does: a pattern warmed up before the renderer clears its old state would be thrown away.
     canvas.addEventListener('webglcontextrestored', () => {
       if (this.slots.get(id) !== slot || !slot.lost) return;
       window.clearTimeout(slot.lostTimer);
@@ -1073,8 +1080,6 @@ export class MapCompositor {
       slot.renderer.prepare(project).then(() => { if (this.slots.get(id) === slot) { slot.restoring = false; this.dirty = true; } })
         .catch(error => { if (this.slots.get(id) !== slot) return; slot.restoring = false; this.restarts++; this.release(id, slot); this.restartAt.set(id, performance.now() + RESTART_AFTER_MS); slot.failed = String((error as Error)?.message ?? error); });
     });
-    try { slot.renderer = new StudioRenderer(canvas); }
-    catch (error) { slot.failed = `This computer could not start an instrument: ${String((error as Error)?.message ?? error)}`; }
     this.slots.set(id, slot);
     return slot;
   }
@@ -1089,7 +1094,7 @@ export class MapCompositor {
       if (slot.pending !== project) return; // a newer composition arrived meanwhile
       // An evolving composition plays from its start; a looping one carries on where it was.
       // Not when only the outline it follows moved: dragging a shape never sends its effect back to the start.
-      if (isEvolving(project) && !(follows && slot.project && onlySurfaceDiffers(slot.project, project))) slot.phase = 0;
+      if (isEvolving(project) && !(follows && slot.project && onlySurfaceDiffers(slot.project, project))) { slot.phase = 0; slot.renderer?.restartFeedback(); }
       slot.project = slot.latest && !needsPrepare(project, slot.latest) ? slot.latest : project; slot.latest = null; slot.pending = null; slot.failed = null; slot.failedProject = null; slot.keptOver = null;
       this.dirty = true;
     }).catch(error => {

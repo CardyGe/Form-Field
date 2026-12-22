@@ -113,7 +113,7 @@ export class MapMidiPickup {
       this.states.set(binding.cc, { position, value: current, caught });
       return;
     }
-    const raw = binding.min + position * (binding.max - binding.min);
+    const raw = Math.max(binding.min, Math.min(binding.max, binding.min + position * (binding.max - binding.min)));
     const rounded = binding.min + Math.round((raw - binding.min) / binding.step) * binding.step;
     const value = position === 0 || position === 1 ? raw : Math.max(binding.min, Math.min(binding.max, rounded));
     this.states.set(binding.cc, { position, value, caught: true });

@@ -1,3 +1,4 @@
+import { validateProject } from '../core/project';
 import type { Project } from '../shared/types';
 import type { ShowDocument } from '../map/show';
 import { usesNote, whereUsed } from '../looks/looks';
@@ -30,3 +31,29 @@ const ADD_REFUSALS: Record<string, string> = {
 };
 /** Why Add to show could not put Create's composition in the show, as the status line says it. */
 export const addToShowRefusal = (reason: string): string => ADD_REFUSALS[reason] ?? 'That could not be added to the show.';
+
+/** Versioned private recovery; Studio and the committed show keep their existing file formats. */
+export interface DraftRecovery {
+  version: 1; sourceId: string; sourceProjectId: string; shapeName: string;
+  from: 'map' | 'perform' | 'library'; project: Project; studio: Project;
+  copy?: import('./useMap').PendingCopy;
+}
+
+export function readDraftRecovery(raw: unknown): DraftRecovery | null {
+  if (raw === null) return null;
+  const v = raw as DraftRecovery;
+  if (!v || v.version !== 1 || ![v.sourceId, v.sourceProjectId, v.shapeName].every(x => typeof x === 'string') || !['map', 'perform', 'library'].includes(v.from)) throw new Error('Invalid draft recovery metadata');
+  const c = v.copy;
+  if (c !== undefined) {
+    if (!c || typeof c !== 'object') throw new Error('Invalid draft copy metadata');
+    const clip = c.clip;
+    if (![c.fromSourceId, c.sourceId, c.sceneId].every(x => typeof x === 'string') || c.sourceId !== v.sourceId || !Number.isInteger(c.row) || c.row < 0 || c.row >= 16 || !Number.isInteger(c.zone) || c.zone < 0 || c.zone >= 8 || !(c.replaces === null || typeof c.replaces === 'string') || !clip || typeof clip.id !== 'string' || typeof clip.name !== 'string' || clip.sourceId !== c.sourceId || !Number.isFinite(clip.hueOffset) || !['bass', 'mid', 'high', 'level'].includes(clip.audioBand) || !(clip.blend === null || clip.blend && ['cut', 'fade', 'dip', 'dissolve'].includes(clip.blend.kind) && Number.isFinite(clip.blend.bars))) throw new Error('Invalid draft copy metadata');
+  }
+  return { ...v, project: validateProject(v.project), studio: validateProject(v.studio) };
+}
+
+/** A leftover draft must never roll back a newer, independently saved Studio composition. */
+export function recoveredDraftStash(draft: DraftRecovery, restoredStudio: Project | null): StudioStash {
+  const project = restoredStudio ?? draft.studio;
+  return stashStudio({ project, history: [], future: [], filePath: '', selectedId: project.layers[0]?.id ?? '', phase: 0 });
+}

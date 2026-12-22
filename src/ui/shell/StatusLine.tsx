@@ -18,17 +18,19 @@ export function useFlashGuardStatus(guard: boolean | null | undefined): void {
   }, [guard]);
 }
 
-/** The projector as the top bar sees it, Map's wall or Camera's output window, and Blackout. An open output clears "No projector open". */
+/** The projector as the top bar sees it, Map's wall or Camera's output window, how it keeps up, and Blackout. An open output clears "No projector open". */
 function useProjectorFeed(): void {
   useEffect(() => {
     const feed = () => {
       const map = mapStatus(), live = liveOutputStatus();
       // Blackout stays in the line, in amber, until it is off again: the room is dark on purpose.
       statusStore.warn('blackout', blackoutOn(map, live) ? 'Blackout on' : null);
-      if (!map.wallOpen && !live.open) { statusStore.setProjector(null); return; }
+      if (!map.wallOpen && !live.open) { statusStore.setProjector(null); statusStore.setProjectorDetail(null); statusStore.warn('limiter', null); return; }
       statusStore.warn('projector', null);
-      // No output reports dropped frames yet: the count stays 0, and the line shows it only above zero.
-      statusStore.setProjector({ fps: (map.wallOpen ? map.fps : live.fps) ?? 0, dropped: 0 });
+      const open = map.wallOpen ? map : live;
+      statusStore.setProjector({ fps: open.fps ?? 0, dropped: open.dropped });
+      statusStore.setProjectorDetail(open.quality);
+      statusStore.warn('limiter', open.dimmed ? 'Flash limiter dimming' : null);
     };
     feed();
     const offs = [onMapStatus(feed), onLiveOutputStatus(feed)];
@@ -72,8 +74,8 @@ export function StatusLine({ mode, idle, extra }: { mode: Workspace; idle?: Reac
   return <footer className="status-line" data-workspace={mode}>
     <span className="sl-help">{help ?? idle ?? note}</span>
     <span className="sl-warnings" role="status">{warnings.map(w => <span key={w.id} className="sl-warn">{w.text}</span>)}</span>
-    {flashGuard !== null && <span className={`sl-guard ${flashGuard ? '' : 'off'}`}>{flashGuard ? 'Flash guard on' : 'Flash guard off'}</span>}
+    {flashGuard !== null && <span className={`sl-guard ${flashGuard ? '' : 'off'}`}>Meridian flash guard {flashGuard ? 'on' : 'off'}</span>}
     {extra}
-    {projector && <span className="sl-projector">Projector {projector.fps ? `${projector.fps} fps` : 'open'}{projector.dropped > 0 && ` · ${projector.dropped} dropped`}{projectorDetail && ` · ${projectorDetail}`}</span>}
+    {projector && <span className="sl-projector">Projector {projector.fps ? `${projector.fps} fps` : 'open'}{(projector.dropped > 0 || projectorDetail) && <span className="sl-warn">{projector.dropped > 0 && ` · ${projector.dropped} dropped`}{projectorDetail && ` · ${projectorDetail}`}</span>}</span>}
   </footer>;
 }

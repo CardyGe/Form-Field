@@ -66,7 +66,7 @@ test('L shows and hides the library on every workspace, never while typing or ov
     command?.run(c, true);
   }
   assert.deepEqual(library, ['toggle', 'toggle', 'toggle', 'toggle']);
-  assert.equal(r.resolve(l, { workspace: 'map', typing: true }), null, 'l types in a text field');
+  assert.equal(r.resolve(l, { workspace: 'map', typing: true })?.run({ workspace: 'map', typing: true }, true, { target: { tagName: 'INPUT', type: 'text' } } as unknown as KeyboardEvent), false, 'l types in a text field');
   assert.equal(r.resolve(l, { workspace: 'studio', typing: false, exportOpen: true }), null, 'the export dialog keeps its keys');
   assert.equal(r.all().find(c => c.id === 'view.library')?.title, 'Library');
 });
@@ -77,7 +77,7 @@ test('⌘K opens the search, also from a text field; ? opens the shortcut sheet'
   const typing: Context = { workspace: 'map', typing: true };
   r.resolve(search, typing)?.run(typing, true);
   const question: KeyLike = { key: '?', code: 'Slash', metaKey: false, ctrlKey: false, altKey: false, shiftKey: true };
-  assert.equal(r.resolve(question, typing), null, '? types in a text field');
+  assert.equal(r.resolve(question, typing)?.run(typing, true, { target: { tagName: 'INPUT', type: 'text' } } as unknown as KeyboardEvent), false, '? types in a text field');
   const page: Context = { workspace: 'perform', typing: false };
   r.resolve(question, page)?.run(page, true);
   assert.deepEqual(viewed, ['search', 'shortcuts']);
