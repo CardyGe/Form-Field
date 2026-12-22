@@ -73,7 +73,7 @@ const TOOLS: { tool: MapTool; label: string; key: string; title: string }[] = [
 type Press = { down: { x: number; y: number }; armed: boolean };
 type Drag =
   | { kind: 'draw'; tool: 'rectangle' | 'triangle' | 'ellipse'; start: Point; id: string; hole: string | null }
-  | ({ kind: 'move'; shapeIds: string[]; start: Point; copies: { ids: string[]; sourceIds: string[] } | null } & Press)
+  | ({ kind: 'move'; /** The shape pressed: a click without a drag leaves it alone selected. */ pressed: string; shapeIds: string[]; start: Point; copies: { ids: string[]; sourceIds: string[] } | null } & Press)
   | ({ kind: 'point'; shapeId: string; ring: number; index: number; start: Point; alt: boolean; grab: Point } & Press)
   | ({ kind: 'handle'; shapeId: string; ring: number; index: number; which: 'in' | 'out'; grab: Point } & Press)
   | ({ kind: 'box'; handle: BoxHandle; start: Point; box: Box; shapeIds: string[] } & Press)
@@ -523,10 +523,10 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         const id = picked.shapeId;
         if (e.shiftKey) { map.toggleSelected(id); return; }
         const ids = map.selectedIds.includes(id) ? act.selected() : [id];
+        // A selected shape keeps its chosen point.
         if (!map.selectedIds.includes(id)) map.setSelection(id);
-        else if (map.selectedIndex !== null) map.setSelection(map.selectedId, null, -1);
         // Alt-drag leaves the originals where they are and drags copies.
-        drag.current = { kind: 'move', shapeIds: ids, start: raw, copies: e.altKey ? { ids: ids.map(() => newId()), sourceIds: ids.map(() => newSourceId()) } : null, down: { x: e.clientX, y: e.clientY }, armed: false };
+        drag.current = { kind: 'move', pressed: id, shapeIds: ids, start: raw, copies: e.altKey ? { ids: ids.map(() => newId()), sourceIds: ids.map(() => newSourceId()) } : null, down: { x: e.clientX, y: e.clientY }, armed: false };
       } else {
         if (!e.shiftKey) map.setSelection(null);
         drag.current = { kind: 'marquee', start: raw, now: raw, additive: e.shiftKey };
@@ -609,7 +609,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     if (d.kind === 'marquee') {
       const moved = Math.hypot((raw.x - d.start.x) * STAGE_SIZE.width, (raw.y - d.start.y) * STAGE_SIZE.height) >= MIN_DRAG_PX;
       if (!moved) return;
-      const inside = marqueeSelect(map.show, d.start, raw);
+      const inside = marqueeSelect(map.show, d.start, raw, map.soloed);
       map.selectMany(d.additive ? [...map.selectedIds, ...inside.filter(id => !map.selectedIds.includes(id))] : inside);
       return;
     }
@@ -622,6 +622,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       if (point) map.dispatch({ type: 'setCurve', shapeId: d.shapeId, ring: d.ring, index: d.index, curved: !isCurved(point) });
       return;
     }
+    if (d.kind === 'move' && !moved && map.selectedIds.length > 1) { map.setSelection(d.pressed); return; }
     if ((d.kind === 'point' || d.kind === 'handle' || d.kind === 'move' || d.kind === 'box' || d.kind === 'pin' || d.kind === 'corner') && !moved) return; // a plain click only selects
     const action = editFor(d, raw, e);
     if (!action) return;

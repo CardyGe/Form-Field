@@ -151,8 +151,8 @@ export function transformFor(handle: BoxHandle, start: Point, now: Point, box: B
   return scaleAbout(pivot, sx, sy);
 }
 
-/** The shown shapes wholly inside the box from `a` to `b` (stage fractions), in list order. */
-export function marqueeSelect(show: Shapes, a: Point, b: Point): string[] {
+/** The shapes shown (Solo counts) wholly inside the box from `a` to `b` (stage fractions), in list order. */
+export function marqueeSelect(show: Shapes, a: Point, b: Point, soloed: string[] = []): string[] {
   const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
-  return show.shapes.filter(s => isShapeShown(show, s) && flatten(s.points).every(p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)).map(s => s.id);
+  return show.shapes.filter(s => shownOnWall(show, s, soloed) && flatten(s.points).every(p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)).map(s => s.id);
 }

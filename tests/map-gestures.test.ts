@@ -65,6 +65,7 @@ test('a dragged box selects the shapes wholly inside it', () => {
   const s = show(shape('a', sq(.2, .2, .3, .3)), shape('b', sq(.25, .25, .5, .5)), shape('h', sq(.21, .21, .22, .22), { visible: false }));
   assert.deepEqual(marqueeSelect(s, { x: .1, y: .1 }, { x: .35, y: .35 }), ['a']);
   assert.deepEqual(marqueeSelect(s, { x: .6, y: .6 }, { x: .1, y: .1 }), ['a', 'b']);
+  assert.deepEqual(marqueeSelect(s, { x: .1, y: .1 }, { x: .6, y: .6 }, ['b']), ['b'], 'a shape Solo hides is left out');
 });
 
 test('a pinned shape without four corners offers its four pin handles, before its points and the box', () => {
