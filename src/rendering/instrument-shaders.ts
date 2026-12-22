@@ -142,6 +142,43 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+dotlattice:/* glsl */`
+// Straight columns of round dots. A turning height field slides each dot up its column, so one side of the relief packs
+// dots into bars and the other spreads them; each colour slides by its own amount and takes its own wave of light.
+float relief(vec2 p){
+ float ph=uMotion>0.?uPhase:0.;
+ vec2 q=spin(.35+ph*.25*uDotTurn+.12*uMotion*sin(ph))*(p-uDotWander*uMotion*.32*vec2(sin(ph+.6)*min(uAspect,1.6),sin(2.*ph)*.7));
+ if(uDotRelief<.5)return max(abs(q.x),abs(q.y));
+ if(uDotRelief<1.5)return length(q);
+ if(uDotRelief<2.5)return abs(q.x);
+ return .36+.17*sin(q.x*5.1+sin(q.y*2.3))+.17*sin(q.y*4.3+1.7*sin(q.x*1.9));
+}
+void main(){
+ vec2 p=domain();float ph=uMotion>0.?uPhase:0.;
+ float col=p.x*uDotCount,px=fwidth(p.y)*uDotCount,dx=fract(col)-.5;
+ vec2 at=vec2((floor(col)+.5)/uDotCount,p.y);
+ float h=relief(at),rise=(relief(at+vec2(0.,.002))-relief(at-vec2(0.,.002)))/.004;
+ vec3 lit,bed;
+ for(int i=0;i<3;i++){
+  float c=float(i-1),fold=uDotFold*(1.+.45*uDotSplit*c);
+  float pack=max(abs(1.+rise*fold),.25);
+  float dy=(fract((p.y+h*fold+.01*uDotSplit*c)*uDotCount)-.5)/pack;
+  float wave=.5+.5*cos(TAU*h*uDotBands-ph*uDotPulse+c*uDotLag*1.7);
+  float level=smoothstep(mix(-.35,.45,uDotContrast),mix(1.2,1.,uDotContrast),wave);
+  float size=.56*uDotSize*sqrt(level),soft=.03+.5*uDotSoft*size+px*.6;
+  float r=length(vec2(dx,dy));
+  // Where dots shrink to a pixel or two they give way to their share of the area: no moire.
+  float even=smoothstep(.3,.65,px*max(pack,1.));
+  lit[i]=mix(1.-smoothstep(size-soft,size+soft*.5,r),min(PI*size*size*pack,1.),even)*smoothstep(0.,.1,level);
+  bed[i]=mix(1.-smoothstep(.2-px*.7,.2+px*.7,r),min(.126*pack,1.),even);
+ }
+ vec3 c=min(uPalette[0]*lit.r+uPalette[1]*lit.g+uPalette[2]*lit.b,vec3(1.));
+ c=mix(c,uPalette[3],min(lit.r,min(lit.g,lit.b)));
+ float on=max(lit.r,max(lit.g,lit.b)),bulb=bed.g*uDotBed;
+ c=max(c,uPalette[4]*bulb);
+ float cover=max(on,bulb);
+ outputField(c/max(cover,1e-4),cover);
+}`,
 agate:/* glsl */`
 // Few, thick rings round one or more centres. phi counts rings, so whole turns of Flow close the loop.
 float agateCloud(vec2 q){return .55*smoothNoise(q)+.3*smoothNoise(q*2.13+7.3)+.15*smoothNoise(q*4.31+3.1);}

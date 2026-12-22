@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate','dotlattice'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -104,6 +104,18 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('agateRim','Rim glow',0,1,.01,.6,'Material','Light along every edge.'),
   q('agateMottle','Mottle',0,1,.01,.55,'Material','Cloudy patches inside the colours.'),
   q('agateGrain','Grain',0,1,.01,.45,'Material','Grain, dust and scratches on Film; torn edges on Paper; speckle on Neon.')],
+ dotlattice:[...unitCommon(),
+  q('dotRelief','Relief',0,3,1,0,'Shape','The hidden shape that folds the wall of dots and carries the light.'),
+  q('dotCount','Dots',8,140,.5,40,'Shape','Dots per frame height.'),
+  q('dotSize','Dot size',.3,1.6,.01,1,'Shape','How large a fully lit dot grows; past 1 they merge into solid light.'),
+  q('dotFold','Fold',-1.5,1.5,.01,.7,'Shape','How far the relief drags the dots: one side packs into bars, the other spreads into single dots.'),
+  q('dotSplit','Colour split',0,1,.01,.5,'Material','Pulls red, green and blue dots apart where the wall folds.'),
+  q('dotLag','Colour lag',0,1,.01,.45,'Material','Lets one colour lead the light and one trail it, so its edges run from fire to ice.'),
+  q('dotBands','Light bands',.1,4,.01,.85,'Shape','How many waves of light fit over the relief.'),
+  q('dotPulse','Pulses',-8,8,1,2,'Motion','Waves of light per loop, outward or inward. High values pulse the whole frame.'),
+  q('dotTurn','Quarter turns',-4,4,1,1,'Motion','How far the relief turns each loop.'),
+  q('dotWander','Wander',0,1,.01,.35,'Motion','Lets the peak of the relief drift around the frame.'),
+  q('dotContrast','Contrast',0,1,.01,.7,'Material','Low keeps every dot alight, high opens wide black gaps between waves.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -126,6 +138,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  strands:[a('strandWaveAngle','Light wave angle',-Math.PI,Math.PI,.01,.6,'Motion','Direction the light wave travels.'),a('strandGlint','Glint',0,1,.01,.35,'Material','Pushes the brightest strands toward white.')],
  lantern:[a('lampSoft','Softness',0,1,.01,.25,'Material','Softens the outline of the lamp.'),a('lampStep','Band edge',0,1,.01,.55,'Material','0 blends the colours smoothly, 1 cuts them into bands.')],
  agate:[a('agateSpread','Eye spread',.1,1,.01,.55,'Shape','How far apart the eyes sit when there is more than one.'),a('agateGlow','Rim size',0,1,.01,.35,'Material','How far the rim light reaches.')],
+ dotlattice:[a('dotSoft','Dot softness',0,1,.01,.2,'Material','Softens each dot into a glow.'),a('dotBed','Unlit dots',0,1,.01,.12,'Material','Shows the dark bulbs between waves of light.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -191,6 +204,12 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'agate-paper',name:'Paper Reef',palette:['#fbf7f4','#8fc0f0','#d8323a','#d9c2f0','#ffffff','#f4efe8'],params:{agateStyle:3,agateRings:3.4,agateWidth:.36,agateWobble:.55,agateRim:.7,agateGrain:.5}},
   {id:'agate-lagoon',name:'Lagoon Stone',palette:['#1f6fe0','#9ec8ff','#17f0c0','#0a2c86','#f0fbff','#02081a'],params:{agateRings:2.4,agateEyes:2,agateWidth:.42,agateMottle:.9,agateRim:.45,agateLobes:1.3}},
   {id:'agate-many-eyes',name:'Many Eyes',palette:['#e8101c','#ff1f8a','#ffb01f','#5c0010','#ffd9a0','#140003'],params:{agateEyes:5,agateRings:6,agateWidth:.4,agateSpread:1,agateFlow:-2,agateRim:.7,agateGrain:.25}}]},
+ {kind:'dotlattice',name:'Dot Lattice',description:'A folding wall of dots, lit by waves of heat',palette:['#ff0000','#00ff00','#0000ff','#ffffff','#3a1c14','#000000'],looks:[{id:'dot-blackbody',name:'Blackbody',params:{}},
+  {id:'dot-marquee',name:'Marquee',palette:['#ff2a00','#ff9500','#ffd97a','#fff6dc','#4a1a05','#050100'],params:{dotCount:22,dotSize:.95,dotFold:.35,dotBands:1.4,dotLag:.35,dotSplit:.2,dotSoft:.55,dotBed:.8,dotContrast:.55}},
+  {id:'dot-ultra',name:'Ultra Cone',palette:['#ff00c8','#5a2bff','#00e5ff','#f4eaff','#1a0a3c','#04000c'],params:{dotRelief:1,dotCount:54,dotFold:.66,dotBands:1.5,dotSplit:.6,dotLag:.6,dotPulse:3}},
+  {id:'dot-ridge',name:'Fold Line',palette:['#c6ff00','#00ffa2','#0066ff','#f8ffe8','#06281c','#000603'],params:{dotRelief:2,dotCount:46,dotFold:-.7,dotBands:1.2,dotSplit:.6,dotWander:.6}},
+  {id:'dot-dunes',name:'Dunes',palette:['#ff3b6b','#ffb14a','#6b4bff','#fff2ea','#2a0c22','#08020a'],params:{dotRelief:3,dotCount:64,dotFold:.5,dotBands:1.1,dotSplit:.5,dotLag:.55}},
+  {id:'dot-mono',name:'White Noise Wall',palette:['#ffffff','#ffffff','#ffffff','#ffffff','#16181d','#000000'],params:{dotCount:64,dotFold:.7,dotBands:1.6,dotSplit:0,dotLag:0,dotTurn:-1,dotPulse:3,dotContrast:.8}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 
