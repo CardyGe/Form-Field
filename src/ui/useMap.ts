@@ -119,7 +119,7 @@ interface Session {
    * A composition being edited in Studio: the wall stays open and follows the edits. A draft (begun during a show)
    * holds its changes in `latest` instead, and neither the show nor the wall hears of them until Apply.
    */
-  studioEdit: { sourceId: string; shapeId: string; first: boolean; draft: boolean; latest: Project | null; name: string; sourceProjectId?: string; copy?: PendingCopy } | null;
+  studioEdit: { sourceId: string; shapeId: string; /** The show as this edit last left it: after any other change to it, the next edit is an undo step of its own. */ show?: ShowDocument; draft: boolean; latest: Project | null; name: string; sourceProjectId?: string; copy?: PendingCopy } | null;
   /** A draft applied to each source and not yet answered by the wall: at most one per source, so a rollback is always to the look on the wall. */
   applied: Map<string, { revision: number; before: { project: Project; revision: number }; pushed: ShowDocument; show: ShowDocument; project: Project; name: string }>;
   /** Drafts the wall could not start, waiting to be opened again so their work is not lost. */
@@ -427,7 +427,7 @@ export function beginStudioEdit(sourceId: string, shapeId: string, clipName?: st
   // A Perform clip may play on no shape yet: it is named by the clip instead.
   const shapeName = shape?.name ?? clipName;
   if (!source || shapeName === undefined) return null;
-  s.studioEdit = { sourceId, shapeId, first: true, draft, latest: null, name: shapeName, sourceProjectId: source.project.id };
+  s.studioEdit = { sourceId, shapeId, draft, latest: null, name: shapeName, sourceProjectId: source.project.id };
   // The Map screen's crosshair and flash belong to Map: they leave the wall while Studio has it.
   if (s.outputOpen) { window.studio?.map.send({ type: 'crosshair', point: null, shapeId: null }); window.studio?.map.send({ type: 'identify', shapeId: null }); }
   return { project: source.project, shapeName };
@@ -463,7 +463,7 @@ export function lookOnWall(sourceId: string): boolean {
 export function beginClipCopyDraft(copy: ClipCopy): { project: Project; shapeName: string } | null {
   const s = mapSession(), show = s.state.show, source = show.sources.find(x => x.id === copy.fromSourceId), scene = show.performance.scenes[copy.row];
   if (!source || !scene) return null;
-  s.studioEdit = { sourceId: copy.sourceId, shapeId: '', first: true, draft: true, latest: null, name: copy.clip.name, sourceProjectId: source.project.id, copy: { ...copy, sceneId: scene.id, replaces: scene.cells[copy.zone] } };
+  s.studioEdit = { sourceId: copy.sourceId, shapeId: '', draft: true, latest: null, name: copy.clip.name, sourceProjectId: source.project.id, copy: { ...copy, sceneId: scene.id, replaces: scene.cells[copy.zone] } };
   if (s.outputOpen) { window.studio?.map.send({ type: 'crosshair', point: null, shapeId: null }); window.studio?.map.send({ type: 'identify', shapeId: null }); }
   return { project: source.project, shapeName: copy.clip.name };
 }
@@ -547,7 +547,7 @@ export function reopenFailedDraft(): { sourceId: string; project: Project; shape
     const { sourceId, project, name } = next;
     const source = s.state.show.sources.find(x => x.id === sourceId);
     if (!source) continue;
-    s.studioEdit = { sourceId, shapeId: '', first: true, draft: true, latest: project, name, sourceProjectId: source.project.id };
+    s.studioEdit = { sourceId, shapeId: '', draft: true, latest: project, name, sourceProjectId: source.project.id };
     return { sourceId, project, shapeName: name, from: s.state.show.performance.clips.some(c => c.sourceId === sourceId) ? 'perform' : 'map' };
   }
   return null;
@@ -637,9 +637,9 @@ export function studioEdit(project: Project): string | null {
   if (!edit) return null;
   if (edit.draft) { edit.latest = project; return null; }
   const before = s.state;
-  setSessionState(s, applyStudioEdit(before, edit.sourceId, project, edit.first));
+  setSessionState(s, applyStudioEdit(before, edit.sourceId, project, edit.show !== before.show));
   if (s.state.show === before.show) return STUDIO_REFUSALS[s.state.refusal ?? ''] ?? s.state.refusal;
-  edit.first = false;
+  edit.show = s.state.show;
   s.saver.save(s.state.show);
   // At most once a frame: the latest change goes, earlier ones in the same frame are skipped.
   if (s.wallFrame === null) s.wallFrame = requestAnimationFrame(() => {
@@ -1129,7 +1129,7 @@ export function useMap(onError: (message: string) => void) {
 /** Recovery installs only a private edit. Missing sources remain editable, and Apply refuses them. */
 export function restorePrivateDraft(value: import('./studio-edit').DraftRecovery): void {
   const s = mapSession();
-  s.studioEdit = { sourceId: value.sourceId, shapeId: '', first: true, draft: true, latest: value.project, name: value.shapeName, copy: value.copy, sourceProjectId: value.sourceProjectId };
+  s.studioEdit = { sourceId: value.sourceId, shapeId: '', draft: true, latest: value.project, name: value.shapeName, copy: value.copy, sourceProjectId: value.sourceProjectId };
 }
 export function privateDraftMetadata(): { sourceProjectId: string; copy?: PendingCopy } | null {
   const s = mapSession(), edit = s.studioEdit;

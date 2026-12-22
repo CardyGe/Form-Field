@@ -46,6 +46,19 @@ test('a look opened from the library is named by its composition, and each chang
   assert.equal(beginLookEdit('ghost', false), null, 'a look not in the show cannot be opened');
 });
 
+test('a look change after the show was undone under it is an undo step of its own', () => {
+  fresh();
+  const begun = beginLookEdit('s1', false)!, at = (opacity: number) => { const p = structuredClone(begun.project); p.layers[0].opacity = opacity; return p; };
+  const past = () => mapSessionForTest.state().past.length, start = past();
+  studioEdit(at(.5)); studioEdit(at(.6));
+  assert.equal(past(), start + 1, 'one look session is one step');
+  mapSessionForTest.step({ type: 'undo' });
+  assert.equal(past(), start);
+  studioEdit(at(.7));
+  assert.equal(past(), start + 1);
+  endStudioEdit();
+});
+
 test('a look opened as a draft changes nothing until Apply', () => {
   fresh();
   const begun = beginLookEdit('s1', true)!;
