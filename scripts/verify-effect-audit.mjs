@@ -6,7 +6,7 @@ import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/pro-audit');
 await fs.mkdir(out,{recursive:true});
-await build({stdin:{contents:`export {StudioRenderer} from './src/rendering/StudioRenderer';export {PRESETS,createLayer,createProject,applyPreset,parameterDefinitions,validateProject} from './src/core/project';export {FINISH_PARAMETERS} from './src/core/finishing';export {INSTRUMENT_KINDS,INSTRUMENT_UPGRADE_KEYS} from './src/core/instruments';export {EXRLoader} from 'three/addons/loaders/EXRLoader.js';export {FloatType} from 'three';`,resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile:path.join(out,'renderer.js'),logLevel:'silent'});
+await build({stdin:{contents:`export {StudioRenderer} from './src/rendering/StudioRenderer';export {PRESETS,createLayer,createProject,applyPreset,parameterDefinitions,validateProject} from './src/core/project';export {FINISH_PARAMETERS} from './src/core/finishing';export {FINISH_EFFECTS} from './src/ui/finish-rack';export {INSTRUMENT_KINDS,INSTRUMENT_UPGRADE_KEYS} from './src/core/instruments';export {EXRLoader} from 'three/addons/loaders/EXRLoader.js';export {FloatType} from 'three';`,resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile:path.join(out,'renderer.js'),logLevel:'silent'});
 await fs.writeFile(path.join(out,'index.html'),'<!doctype html><canvas id="new" width="480" height="270"></canvas><canvas id="old" width="480" height="270"></canvas>');
 await fs.writeFile(path.join(out,'main.cjs'),`const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out,'audit-profile'))});app.whenReady().then(()=>{const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}});w.loadFile(${JSON.stringify(path.join(out,'index.html'))});});`);
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const errors=[];
@@ -42,7 +42,9 @@ try{
     const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d'),g=ctx.createLinearGradient(0,0,128,128);g.addColorStop(0,'rgba(210,55,95,.2)');g.addColorStop(1,'rgba(20,190,200,1)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);layer.image={name:'Grade fixture',dataUrl:c.toDataURL(),width:128,height:128,fit:'cover'};
    }
    if('backgroundOpacity' in layer.params)layer.params.backgroundOpacity=0;
-   for(const d of m.FINISH_PARAMETERS){
+   // The always-on finishes. An effect with a switch has its own check (colour-time, warp, tiles, signal-path, sort, print, glow), and so has Colour balance (colour-time).
+   const plain=m.FINISH_EFFECTS.filter(e=>['colour','tone'].includes(e.id)).flatMap(e=>e.keys);
+   for(const d of m.FINISH_PARAMETERS.filter(d=>plain.includes(d.key))){
     const a=structuredClone(p),b=structuredClone(p);if(d.key==='tonePivot')for(const q of [a,b])q.layers[0].params.toneContrast=1.5;
     a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=d.max;
     const x=await exr(r,a),y=await exr(r,b);alpha(x,y,kind+' '+d.key);const difference=delta(x,y);check(difference>1e-7,kind+' inactive finish '+d.key);
