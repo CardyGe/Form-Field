@@ -210,6 +210,12 @@ Six Strata looks sit with the other finishes. Every frame is worked out from scr
 
 Eight looks: Pillar, Torch, Face to Face, Violet Dunes, Blue Fall, Gold Knot, Halo and Acid Wire. The Figure is a plain made-up head, not a scan of anyone.
 
+### Strata in Live
+
+**Live → Look → Strata** draws the people in front of the camera as lines that stream away from them. Start from Pillar, Torch, Halo, Sideways or Glitter. **Movement** brightens whatever moves, so an arm pulls the lines in; **Push** shoves them all outward and is what *Movement on the bass* drives. Flow and Colour flow are per second here, held by **Safety** (Gentle 3, Show 8 lines a second); Safety does not limit Push or quick movement.
+
+Under **Camera**: *Remove background* keeps the room out; *Steady* averages the picture over time, less where someone moves, so raise it if far lines tremble; *Body* fills people in when the light is too poor to show detail. Brightness levels itself, so a dim room still makes lines. The test pattern shows three people swaying. Check with `node scripts/verify-live.mjs --only=Strata`.
+
 ## Time displacement
 
 Finish → Time displacement makes parts of the frame show the layer as it was some frames ago. This is the slit-scan look: stepped terraces, tears and block-shuffled time. It's available for every layer except Graphic Patterns and Ink *Evolving*.

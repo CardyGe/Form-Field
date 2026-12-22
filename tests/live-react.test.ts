@@ -35,8 +35,9 @@ test('links change a copy of the settings for drawing; the settings stay as set;
 });
 
 test('ready-made Live reactions make ordinary links for the look on screen', () => {
-  const s = defaultLiveSettings(); s.look = 'smoke';
-  for (const r of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) {
+  const s = defaultLiveSettings();
+  for (const look of ['smoke', 'strata'] as const) for (const r of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) {
+    s.look = look;
     const links = liveReactionLinks(s, r, ['x']);
     assert.ok(Array.isArray(links) && links.every(l => liveTargetRange(l.target)), r);
   }
@@ -49,4 +50,10 @@ test('Live links stop at a byte budget, so the settings always fit the 16 KB mes
   assert.ok(s.links.length > 10 && s.links.length < 64, `${s.links.length} links kept`);
   assert.ok(JSON.stringify(s.links).length <= LINKS_BUDGET);
   assert.ok(JSON.stringify(s).length < 16 * 1024);
+});
+
+test('a Strata link moves its slider for the frame only', () => {
+  const s = defaultLiveSettings(); s.links = [link({ target: 'live.strata.push', amount: 1 })];
+  const out = new LiveModulator().apply(s, { 'audio.bass': 1 }, 1 / 60);
+  assert.ok(out.strata.push > .5); assert.equal(s.strata.push, 0);
 });

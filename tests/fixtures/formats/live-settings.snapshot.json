@@ -232,5 +232,37 @@
     "deviceId": null,
     "kind": "camera"
   },
+  "strata": {
+    "angle": 90,
+    "black": 0.05,
+    "body": 0.15,
+    "carry": 0.05,
+    "centreX": 0,
+    "centreY": -0.6,
+    "colourFlow": 0.08,
+    "density": 0.48,
+    "dots": 0,
+    "fill": 0.45,
+    "flow": 2,
+    "glow": 0.55,
+    "movement": 0.5,
+    "palette": [
+      "#00e5ff",
+      "#2f6bff",
+      "#8a2cff",
+      "#ff2e93",
+      "#e8ff00",
+      "#04030f"
+    ],
+    "pivot": 0.1,
+    "push": 0,
+    "removeBackground": true,
+    "safety": 1,
+    "shade": 0.6,
+    "shape": 0,
+    "spread": 0.8,
+    "steady": 0.12,
+    "width": 1.5
+  },
   "version": 1
 }

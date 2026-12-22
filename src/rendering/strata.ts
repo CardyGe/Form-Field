@@ -15,7 +15,7 @@ export const STRATA_SHAPES = ['Across', 'Rays'];
 export const STRATA_COLOURS = [...GRADIENT_PALETTES.map(p => p.name), 'Spectrum'];
 const SPECTRUM = ['#ff2a2a', '#ffd21e', '#16e08a', '#1ec8ff', '#5a35ff', '#ff35c8'];
 /** Whole turns of the colours a second, by Safety: a turn sweeps large areas from light to dark and back. */
-const COLOUR_HZ = [.5, 1, Infinity];
+export const STRATA_COLOUR_HZ = [.5, 1, Infinity];
 /** ringLoopSeconds' answer for a source that is not moving. */
 const STOPPED = 3600;
 const TAU = Math.PI * 2;
@@ -49,7 +49,7 @@ export function strataFlow(p: Params, loopSeconds: number): { lines: number; col
   const tier = clamp(Math.round(num(p, 'strataSafety', 1)), 0, 2), loop = loopSeconds > 0 && Number.isFinite(loopSeconds) ? loopSeconds : 10;
   const cap = (want: number, hz: number) => Math.sign(want) * Math.min(Math.abs(want), Math.floor(hz * loop + 1e-9)) + 0;
   const wantLines = Math.round(num(p, 'strataFlow', 20)), wantColour = Math.round(num(p, 'strataColourFlow', 1));
-  const lines = cap(wantLines, RING_TIERS[tier].edgeHz), colour = cap(wantColour, COLOUR_HZ[tier]);
+  const lines = cap(wantLines, RING_TIERS[tier].edgeHz), colour = cap(wantColour, STRATA_COLOUR_HZ[tier]);
   return { lines, colour, limited: lines !== wantLines || colour !== wantColour };
 }
 
@@ -263,8 +263,10 @@ void main() {
     line = mix(line, spark, uDots * smoothstep(.25, .5, slope * uPixel));
   }
   vec3 c = colourAt(f.x * uSpread - uTurns);
-  float cover = met * min(1., line + halo + uFill);
-  vec3 light = met * (c * (uFill + halo) + mix(c, vec3(1.), .12) * 1.25 * line);
+  // Past the subject, fill grows with the light the ray has crossed: one that only grazed an edge would leave a flat wedge.
+  float fill = uFill * max(clamp(here, 0., 1.), smoothstep(0., 6., f.y * uDensity));
+  float cover = met * min(1., line + halo + fill);
+  vec3 light = met * (c * (fill + halo) + mix(c, vec3(1.), .12) * 1.25 * line);
   // Shade follows the subject's own light, and leaves the lines beyond it alone.
   if (uShade > 0.) { float y = seen(plain); light *= mix(1., .1 + 2.1 * y * y, uShade * clamp(here, 0., 1.)); }
   float ground = uGround * plain.a;

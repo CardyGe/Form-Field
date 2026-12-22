@@ -74,7 +74,8 @@ export class Stage {
     pattern.figure = settings.look === 'signal' || settings.look === 'smoke';
     pattern.signalDemo = settings.look === 'signal';
     // Meridian rehearses with a crowd: people walking in, standing still, crossing and moving together.
-    if (settings.look === 'meridian') pattern.crowd ??= 'demo'; else pattern.crowd = null;
+    if (settings.look === 'meridian') { if (!pattern.crowd || pattern.crowd === 'three') pattern.crowd = 'demo'; }
+    else pattern.crowd = settings.look === 'strata' ? 'three' : null; // Strata: three people swaying
   }
 
   /** Opens the current source again, for example after a camera was reconnected. */
