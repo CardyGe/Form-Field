@@ -1112,7 +1112,7 @@ export class StudioRenderer {
     const cycles = Math.max(1, Math.round(number(layer, 'cycles', 1)));
     const localPhase = phase * cycles;
     if (isInstrument(layer.kind)) {
-      this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration,orbitalClock,this.previewPlaying,plain);
+      this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration,orbitalClock,this.previewPlaying,plain,this.liveLoop);
     } else if (layer.kind === 'orbital') {
       this.orbital ??= new OrbitalRenderer();
       this.orbital.draw(this.renderer, this.source, layer, phase, duration, this.width, this.height, orbitalClock, this.previewPlaying);
