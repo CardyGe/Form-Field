@@ -138,6 +138,41 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+moire:/* glsl */`
+// Two rulings from one family: the second is turned, detuned, swollen and slid against the first. Their beat is the fringe.
+// Rulings finer than the pixels are replaced by their exact average overlap, which keeps the fringes and drops the shimmer.
+float prof(float f,float d,float aa){return 1.-smoothstep(d*.5-aa,d*.5+aa,abs(fract(f)-.5));}
+float beat(float s,float d){s=abs(fract(s+.5)-.5);return max(d-s,max(2.*d-1.,0.));}
+vec3 tint5(float t){float q=fract(t)*5.,i=min(floor(q),4.);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(0.,1.,q-i));}
+void main(){
+ vec2 p=domain();float ph=uMotion>0.?uPhase:0.;
+ float N=uMoireLines,spokes=max(3.,floor(N*.5+.5)),spokesB=spokes+max(1.,floor(uMoireDetune*spokes+.5));
+ bool dots=uMoireForm>2.5,fan=uMoireForm>1.5&&!dots;
+ float ang=uMoireAngle+uMoireSweep*.5*uMotion*sin(ph);
+ vec2 off=vec2(uMoireOffset*.35,0.)+.35*uMoireOrbit*uMotion*vec2(cos(ph),sin(ph));
+ vec2 qa=p,qb=spin(ang)*(p-off)*(1.+uMoireSwell*dot(p,p));
+ if(!fan)qb*=1.+uMoireDetune;
+ vec2 fa,fb;float ga=N,gb=N;
+ if(uMoireForm<.5){fa=vec2(qa.x*N,0.);fb=vec2(qb.x*N,0.);}
+ else if(uMoireForm<1.5){fa=vec2(length(qa)*N,0.);fb=vec2(length(qb)*N,0.);}
+ else if(fan){fa=vec2(atan(qa.y,qa.x)/TAU*spokes,0.);fb=vec2(atan(qb.y,qb.x)/TAU*spokesB,0.);ga=spokes/(TAU*max(length(qa),1e-3));gb=spokesB/(TAU*max(length(qb),1e-3));}
+ else{fa=qa*N;fb=qb*N;}
+ fb+=uMoireSlide*ph/TAU;
+ float pa=length(fwidth(qa))*ga,pb=length(fwidth(qb))*gb,d=uMoireWeight;
+ float aaA=max(pa*.7,.001)+uMoireSoft*.25*d,aaB=max(pb*.7,.001)+uMoireSoft*.25*d;
+ float A=prof(fa.x,d,aaA),B=prof(fb.x,d,aaB),area=d,O=beat(fa.x-fb.x,d),t=fa.x-fb.x;
+ if(dots){A*=prof(fa.y,d,aaA);B*=prof(fb.y,d,aaB);area=d*d;O*=beat(fa.y-fb.y,d);t+=fa.y-fb.y;}
+ float cr=max(smoothstep(.25,.6,max(pa,pb)),1.-uMoireCrisp);
+ float a=mix(A,area,cr),b=mix(B,area,cr),ab=mix(A*B,O,cr);
+ // A slide of n rulings moves the colours n fringes, so the colour run must repeat every 1/n of a fringe run or the loop would jump.
+ float sl=abs(uMoireSlide),k=sl<.5?uMoireBands:max(1.,floor(uMoireBands*sl+.5))/sl;
+ vec3 ca=mix(uPalette[0],tint5(t*k),uMoireTint*.3),cb=mix(uPalette[1],tint5(t*k+.5),uMoireTint*.3),cm=mix(uPalette[2],tint5(t*k+.25),uMoireTint);
+ // Filtered, the fringe is where the rulings coincide: bright there, with the ground showing where they interleave.
+ float cover=a+b-ab,whole=cover;cover=mix(cover,mix(pow(ab/area,1.7),whole,.12),cr);
+ // Averaged, pink and cyan rulings would grey out: the fringe carries its own colour instead.
+ float AB=A*B;
+ outputField(mix((ca*(A-AB)+cb*(B-AB)+cm*AB)/max(A+B-AB,1e-4),cm,cr),cover);
+}`,
 fluted:/* glsl */`
 // Slow phases come from the CPU (src/core/flutes.ts), frozen at Motion 0, so this body never reads uPhase; uGlassAngle is used only through sin and cos.
 uniform float uGlassWindow,uGlassPitch,uGlassFlowA,uGlassFlowB,uGlassFlowMix,uGlassFlowDist,uGlassOrbit,uGlassSwayAmp,uGlassAngle,uGlassDrift,uGlassContrast,uGlassSoft,uGlassFloor;

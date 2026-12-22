@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','moire'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -13,6 +13,8 @@ const common=()=>[p('scale','Pattern scale',.3,8,.01,2.4),p('rotation','Directio
 const q=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section'],description:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),description});
 const ringTiers=RING_TIERS.map(t=>`${t.name} ${Number.isFinite(t.edgeHz)?t.edgeHz+' Hz':'no limit'}${Number.isFinite(t.edgeHz)?`, contrast ${t.contrast.toFixed(1)}`:''}, ${t.pixelFloor} px`).join('; ');
 const glassTiers=FLUTE_TIERS.map(t=>`${t.name} ${t.contrast<1?'contrast '+t.contrast.toFixed(2):'no contrast cap'}, ${Number.isFinite(t.flowHz)?'flow '+t.flowHz+' cycles per second':'no flow cap'}, ${Number.isFinite(t.edgeHz)?'rib edges '+t.edgeHz+' Hz':'rib edges uncapped'}, ribs under ${t.pixelFloor} px fade into the average tint, ${Number.isFinite(t.driftRate)?'drift '+t.driftRate+' turns/s':'no drift cap'}, ${t.breathFloor>0?'breath swing shrinks so no edge moves faster than this allows':'full breath swing'}`).join('; ');
+// Kinds drawn at the frame's own size with full motion, like Prism Rings.
+const unitCommon=()=>common().map(d=>d.key==='scale'||d.key==='motion'?{...d,default:1}:d);
 export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>={
  livingink:[...common(),p('pattern','Growth family',0,3,1,0),{...p('branching','Branching',0,1,.01,.5),preparation:true},p('relief','Pigment relief',0,1,.01,.7,'Material'),p('pigment','Pigment amount',.15,.85,.01,.48,'Material'),p('flow','Flow distortion',0,1,.01,.25),...lighting()],
  relief:[...common(),p('columns','Piece density',3,20,1,8),p('opening','Hinge opening',0,1,.01,.65),p('depth','Relief depth',.05,1,.01,.5),p('bevel','Piece bevel',.02,.35,.01,.12),p('waveCount','Travelling bands',1,6,1,2,'Motion'),p('axis','Hinge axis',0,2,1,0),p('shadow','Shadow strength',0,1,.01,.6,'Material'),...lighting()],
@@ -50,6 +52,20 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('paneBreath','Breath',0,1,.01,.8,'Motion','How far the window and flutes widen and narrow each cycle.'),
   q('paneSplit','Pane split',0,1,.01,.6,'Shape','How different the three panes are in rib position and colour.'),
   q('paneJag','Seam jag',0,1,.01,.5,'Shape','How ragged the seams between panes are.')],
+ moire:[...unitCommon(),
+  q('moireForm','Grating',0,3,1,1,'Shape','What the two gratings are ruled with: parallel lines, concentric rings, spokes round a centre, or a grid of dots.'),
+  q('moireLines','Density',12,160,.5,48,'Shape','Rulings per frame height (Spokes: half as many spokes). Fine rulings are filtered, so they never shimmer.'),
+  q('moireWeight','Line weight',.1,.9,.01,.5,'Shape','Share of each ruling that is drawn.'),
+  q('moireCrisp','Rulings',0,1,.01,.4,'Shape','How much of the lines themselves you see. 0 shows only the smooth fringes they make; 1 shows every ruling.'),
+  q('moireDetune','Detune',0,.3,.001,.015,'Shape','How much finer the second grating is. The beat between them is the fringe: a small detune gives broad fringes, a large one gives many.'),
+  q('moireAngle','Angle',0,.6,.005,.08,'Shape','Turns the second grating against the first; small angles give the widest fringes.'),
+  q('moireOffset','Offset',0,1,.01,.12,'Shape','Moves the second grating off the first one\'s centre, which bends Rings and Spokes into sweeping curves.'),
+  q('moireSwell','Swell',0,2,.01,0,'Shape','Stretches the second grating toward the edges, so straight lines beat into circles.'),
+  q('moireSlide','Slide',-6,6,1,1,'Motion','Whole rulings the second grating slides per loop. The fringes move far faster than the lines do.'),
+  q('moireSweep','Sweep',0,1,.01,.3,'Motion','Swings the angle back and forth once a loop.'),
+  q('moireOrbit','Orbit',0,1,.01,.35,'Motion','Circles the second grating round the first once a loop.'),
+  q('moireTint','Fringe colour',0,1,.01,.7,'Material','Colours the picture by the fringe it sits in, so each fringe carries its own colour and they travel together.'),
+  q('moireBands','Colour bands',.1,3,.01,.5,'Material','Runs round the palette once per this many fringes. With Slide on it snaps to a value that closes the loop.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -67,6 +83,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  texturecuts:[],
  glitchtunnel:[],
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
+ moire:[a('moireSoft','Softness',0,1,.01,.15,'Material','Softens the edge of every ruling.')],
  fluted:[a('paneSeamA','Seam A',.2,.7,.005,.5,'Shape','Where the first seam sits, measured from the top of the frame.'),a('paneSeamB','Seam B',.6,.95,.005,.86,'Shape','Where the second seam sits, measured from the top of the frame; held at least 0.1 below seam A.'),a('fluteSway','Sway',0,1,.01,.3,'Motion','Slides the glimpse of field inside each flute; rib edges stay still.'),a('fluteStagger','Stagger',0,1,.01,.4,'Shape','A fixed random offset of each flute\'s glimpse.'),a('fluteHighlight','Highlight',0,1,.01,.3,'Material','Brightness of the pale edge on each rib.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
@@ -109,6 +126,13 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ffe600','#00e5ff','#7a2cff','#39ff14','#050008'],params:{fluteWidth:.2,fluteRib:.4,fluteTint:1,fluteHighlight:.6,marbleDetail:.6,marbleDrift:.9,marbleFlow:.8}},
   {id:'moss-gold',name:'Moss and Gold',palette:['#c9a227','#7a8f2a','#3f6b2a','#e0b84a','#a8541e','#0b0d04'],params:{fluteWidth:.302,fluteRib:.4,fluteHighlight:.4,fluteLens:.8,marbleSwirl:.4,paneJag:.9,paneOpen:.5}},
   {id:'pastel-calm',name:'Pastel Calm',palette:['#f4b6a3','#e8a7c3','#b9a6e0','#a6c3e8','#c5e0b0','#1a1620'],params:{fluteWidth:.066,fluteRib:.35,fluteTint:.5,fluteHighlight:.1,marbleSpread:.8,marbleShadow:.12,marbleFlow:.25,marbleDrift:.3,fluteSoft:.4,paneBreath:.5}}]},
+ {kind:'moire',name:'Moiré',description:'Two fine gratings beating against each other into slow, huge fringes',palette:['#ff2a6d','#05d9e8','#ffb300','#7a2cff','#39ff14','#050008'],looks:[{id:'moire-rings',name:'Beat Rings',params:{}},
+  {id:'moire-fan',name:'Fan',palette:['#ffffff','#ffffff','#ffd23d','#ff3d7f','#2ee6d6','#06060c'],params:{moireForm:0,moireLines:70,moireDetune:.02,moireAngle:.05,moireOffset:0,moireSlide:2,moireSweep:.6,moireOrbit:0,moireTint:.7,moireBands:.4}},
+  {id:'moire-lens',name:'Lens',palette:['#00e5ff','#ff2d95','#ffffff','#7a2cff','#ffe600','#02020a'],params:{moireForm:0,moireLines:46,moireDetune:.004,moireAngle:0,moireOffset:0,moireSwell:.9,moireSlide:1,moireSweep:0,moireOrbit:0,moireTint:1,moireBands:.3,moireWeight:.5}},
+  {id:'moire-turbine',name:'Turbine',palette:['#ff5a00','#ffd23d','#fff3c4','#c4002f','#7a2cff','#070002'],params:{moireForm:2,moireLines:44,moireDetune:.05,moireOffset:.3,moireSlide:-1,moireOrbit:.6,moireSweep:.2,moireTint:.8,moireBands:.7}},
+  {id:'moire-mesh',name:'Mesh',palette:['#c6ff00','#00ffa2','#ffffff','#0066ff','#ff4fd8','#010603'],params:{moireForm:3,moireLines:22,moireWeight:.45,moireDetune:.03,moireAngle:.12,moireOffset:0,moireSlide:1,moireSweep:.5,moireOrbit:.2,moireTint:.9,moireBands:.5}},
+  {id:'moire-newsprint',name:'Newsprint',palette:['#101014','#101014','#e3262f','#2a46d6','#f2c230','#f4efe6'],params:{moireForm:1,moireLines:48,moireWeight:.42,moireDetune:.04,moireOffset:.35,moireSlide:1,moireOrbit:.5,moireSweep:0,moireTint:.55,moireBands:.5}},
+  {id:'moire-hush',name:'Hush',palette:['#9fb6ff','#f2c6ff','#ffffff','#7a8cff','#c9f0ff','#05060f'],params:{moireForm:1,moireLines:80,moireWeight:.35,moireDetune:.008,moireOffset:.12,moireSlide:1,moireOrbit:.2,moireSweep:0,moireTint:.6,moireBands:.25,moireSoft:.3}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

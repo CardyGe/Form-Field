@@ -2,6 +2,12 @@
 
 A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha; the One Shell look below is the next build.
 
+## Moiré
+
+A new instrument with seven looks. Two fine rulings (*Lines*, *Rings*, *Spokes* or *Dots*) are laid over each other, the second one turned, detuned, swollen and slid, and the slow fringes where they beat against each other are the picture. *Detune*, *Angle* and *Offset* set the fringes; *Slide*, *Sweep* and *Orbit* move them (the fringes travel far faster than the rulings do); *Fringe colour* paints each fringe from the palette. *Rulings* mixes between the smooth fringes alone and every line. Rulings finer than the pixels are replaced by their average, so it does not shimmer on a wall. It closes exactly with the loop and holds still at Motion 0.
+
+A high *Slide* on a short loop, or a fast Perform speed, moves the fringes quickly and can make them flash.
+
 ## MIDI follow (MIDImix)
 
 Select a shape in **Map**, or a clip in **Perform**, and the MIDImix's 24 knobs map themselves to that instrument's most useful settings. The top row is the instrument's pins (the ones you set in Create); the two rows below are the next most useful settings, with the finish amount first on row 3. A knob only takes over once it reaches the setting's current value, so nothing jumps. A setting that a link or animation is driving leaves its knob empty; nothing slides to another knob.
