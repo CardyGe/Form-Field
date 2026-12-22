@@ -54,7 +54,7 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   glitchtunnel: ['boxSize', 'tunnelZoom'], rings: ['ringsHigh', 'ringBreath'], fluted: ['fluteWidth', 'paneBreath'],
   louvre: ['totemSize', 'slatLens'], strands: ['strandBend', 'strandSpark'],
   lantern: ['lampHeat', 'rodPower'], agate: ['agateWobble', 'agateRings'],
-  dotlattice: ['dotFold', 'dotSize'],
+  dotlattice: ['dotFold', 'dotSize'], strata: ['strataDensity', 'strataPush'],
 };
 const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure', 'hue', 'saturation', 'colourHueDrift',
   'lightBloomAmount', 'glowMix', 'bloom', 'bendAmount', 'warpIn', 'toneContrast', 'lightAfterglow', 'afterglow', 'echo', 'printMix'];

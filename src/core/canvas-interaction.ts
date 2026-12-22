@@ -27,6 +27,7 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   lantern: ['lampHeat', 'rodPower'],
   agate: ['agateWobble', 'agateWidth'],
   dotlattice: ['dotSize', 'dotFold'],
+  strata: ['formTurn', 'formNod', 'formBulk', 'formSpread', 'formFold'],
   kaleidoscope: ['twist', 'lens'],
 };
 

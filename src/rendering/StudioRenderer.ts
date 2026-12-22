@@ -41,6 +41,8 @@ import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive }
 import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
 import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
+import { StrataHold, ownsStrata, strataActive, strataSettings } from './strata';
+import { StrataPass } from './StrataPass';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
 import { packDroplets, liquidPackKey, LIQUID_BINS, LIQUID_SLOTS } from './liquid-pack';
@@ -301,6 +303,11 @@ export class StudioRenderer {
   });
   /** Warp finish: one target shared by all layers, built on first use. */
   private warpTarget: THREE.WebGLRenderTarget | null = null;
+  /** Strata's programs and targets, while a visible layer uses it. */
+  private strata: StrataPass | null = null;
+  /** Set by a live show only: how long the phase really takes to go round. */
+  private liveLoop: number | undefined;
+  private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
     uBendAmount: { value: 0 }, uBendField: { value: 0 }, uBendScale: { value: 3 }, uBendDirection: { value: new THREE.Vector2(1, 0) },
@@ -825,6 +832,7 @@ export class StudioRenderer {
     this.assertUsable();
     if (revision === this.prepareRevision) await this.compileKaleidoscope(project);
     if (revision === this.prepareRevision) await this.compileSort(project);
+    if (revision === this.prepareRevision) await this.compileStrata(project);
     this.assertUsable();
     const morphogens = project.layers.filter(layer => layer.visible && layer.kind === 'morphogen');
     if (morphogens.length && revision === this.prepareRevision) {
@@ -888,10 +896,20 @@ export class StudioRenderer {
    */
   private async compileSort(project: Project): Promise<void> {
     if (!project.layers.some(layer => layer.visible && sortActive(layer))) return;
+    await this.compileAhead([...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]);
+  }
+
+  private async compileStrata(project: Project): Promise<void> {
+    if (!project.layers.some(layer => layer.visible && strataActive(layer))) return;
+    await this.compileAhead((this.strata ??= new StrataPass()).programs);
+  }
+
+  /** Links programs before they are first drawn. The wait is capped. */
+  private async compileAhead(programs: THREE.ShaderMaterial[]): Promise<void> {
     const shown = this.quad.material, bound = this.renderer.getRenderTarget(), ready: Promise<unknown>[] = [];
     this.renderer.setRenderTarget(this.source);
     try {
-      for (const program of [...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]) {
+      for (const program of programs) {
         this.quad.material = program;
         ready.push(this.renderer.compileAsync(this.quadScene, this.quadCamera));
       }
@@ -1349,7 +1367,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
         : slitActive(original) ? this.slitSource(original, wrapped, total, duration)
         : this.drawSource(layer, drawPhase, original, duration, smokeAudio, signals, orbitalClock);
       const warped = warpActive(original) ? this.warpSource(original, layer, sourceTexture, below.texture, wrapped, width, height) : sourceTexture;
-      const lensed = lensActive(original) ? this.lensSource(original, layer, warped, wrapped, width, height) : warped;
+      const strata = strataActive(original) ? this.strataSource(layer, warped, wrapped, width, height) : warped;
+      const lensed = lensActive(original) ? this.lensSource(original, layer, strata, wrapped, width, height) : strata;
       const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
       const finished = tilesActive(original) ? this.tileSource(original, layer, sorted, wrapped, width, height) : sorted;
       const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
@@ -1599,6 +1618,21 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uKeyInvert.value = Math.round(number(layer, 'keyInvert', 0));
     this.draw(this.lens, output);
     return output.texture;
+  }
+
+  /**
+   * Strata, after Warp and before Colour and Lens, so Warp bends the picture the lines are read from and Colour and Lens
+   * recolours the lines. Stateless: the flow is a function of the wrapped phase, capped by the loop's real length.
+   */
+  private strataSource(layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    const loop = this.liveLoop ?? this.loopSeconds;
+    let hold: StrataHold | undefined;
+    if (this.liveLoop !== undefined && !(hold = this.strataHolds.get(layer.id))) this.strataHolds.set(layer.id, hold = new StrataHold());
+    const settings = strataSettings(layer.params, layer.palette, phase, loop, hold?.at(layer.params, phase, loop));
+    if (ownsStrata(layer)) settings.amount = 1;
+    // An animated amount can rest at zero, where there is nothing to do.
+    if (settings.amount <= 0) return source;
+    return (this.strata ??= new StrataPass()).render(source, settings, width, height, this.maxTargetSize, (m, t) => this.draw(m, t));
   }
 
   /**
@@ -2383,6 +2417,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
       this.releaseJpeg();
     }
+    if (this.strata && !project.layers.some(layer => layer.visible && strataActive(layer))) this.strata.rest();
     if (this.sortTargets && !project.layers.some(layer => layer.visible && sortActive(layer))) this.releaseSort();
   }
 
@@ -2427,7 +2462,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.performanceSet = true;
   }
 
-  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean }, playing = true, orbitalClock?: OrbitalClock): void {
+  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
     this.previewPlaying = playing;
     const audio = sound?.tempoOnly ? undefined : sound;
@@ -2451,7 +2486,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
       this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
+      this.liveLoop = sound?.loop === undefined ? undefined : sound.loop;
       this.renderFrame(project, phase, w, h, smoke, tileSignals, orbitalClock);
+      this.liveLoop = undefined;
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.
       const canvasSize = this.renderer.getSize(this.canvasSize);
@@ -2553,6 +2590,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.tiledSurface?.dispose(); this.tiledSurface = null;
     this.lensTarget?.dispose(); this.lensTarget = null; this.lens.dispose();
     this.releaseWarp(); for (const program of [this.warp, this.current, this.driver, this.driverBlur]) program.dispose();
+    this.strata?.dispose(); this.strata = null;
     this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs(); this.tile.dispose(); this.cellColour.dispose();
     for (const output of this.signalTargets ?? []) output.dispose();
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();

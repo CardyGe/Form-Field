@@ -211,7 +211,8 @@ test('Still poses participate in Signal without changing Smoke still-object sett
 });
 
 import * as THREE from 'three';
-import { KALEIDOSCOPE_LIVE, usesPeople } from '../src/live/settings';
+import { KALEIDOSCOPE_LIVE, STRATA_LIVE_STARTS, usesPeople } from '../src/live/settings';
+import { advanceStrata, liveStrataSettings } from '../src/live/Strata';
 import { Kaleidoscope, advancePhase, liveKaleidoscopeUniforms } from '../src/live/Kaleidoscope';
 import type { Passes } from '../src/live/passes';
 import type { TrackingFeed } from '../src/live/look';
@@ -359,4 +360,32 @@ test('a camera texture of a new size is followed without losing the look', () =>
   look.step(.016, 0, feed(true, other), settings);
   assert.ok(draws.at(-2)!.read.includes(other)); assert.equal(draws.at(-1)!.empty, 0);
   look.dispose();
+});
+
+test('Strata settings default, clamp, repair and survive sanitising', () => {
+  const { strata: _gone, ...old } = { ...defaultLiveSettings(), look: 'strata' as const };
+  const s = validateLiveSettings(old);
+  assert.equal(s.look, 'strata');
+  assert.deepEqual(s.strata, defaultLiveSettings().strata);
+  const wild = validateLiveSettings({ strata: { density: 9, flow: -99, shape: 7, safety: 1.6, steady: NaN, palette: ['red'], removeBackground: false } }).strata;
+  assert.deepEqual([wild.density, wild.flow, wild.shape, wild.safety, wild.steady, wild.removeBackground], [1, -12, 1, 2, .12, false]);
+  assert.deepEqual(wild.palette, defaultLiveSettings().strata.palette);
+  for (const start of STRATA_LIVE_STARTS) {
+    const strata = { ...defaultLiveSettings().strata, ...start.values, shape: start.shape };
+    assert.deepEqual(validateLiveSettings({ strata }).strata, strata, start.label);
+  }
+});
+test('Strata looks for people only while it removes the background, and never drops someone standing still', () => {
+  const d = { ...defaultLiveSettings(), look: 'strata' as const };
+  assert.equal(usesPeople(d), true);
+  assert.equal(usesPeople({ ...d, strata: { ...d.strata, removeBackground: false } }), false);
+  assert.equal(personStillTimeout(d), null);
+});
+test('Strata flow is the same at any frame rate and held to the Safety cap', () => {
+  const run = (rate: number, cap: number, fps: number) => { let p = 0; for (let i = 0; i < fps; i++) p = advanceStrata(p, rate, cap, 1 / fps); return p; };
+  assert.ok(Math.abs(run(2.25, 8, 30) - .25) < 1e-9); assert.ok(Math.abs(run(2.25, 8, 144) - .25) < 1e-9);
+  // 12 lines a second held to 8.25 ends a quarter in; backwards runs the other way.
+  assert.ok(Math.abs(run(12, 8.25, 60) - .25) < 1e-9); assert.ok(Math.abs(run(-12, 8.25, 60) - .75) < 1e-9);
+  const p = defaultLiveSettings().strata;
+  assert.ok(Math.abs(liveStrataSettings({ ...p, push: .5 }, .75, 0).lines - .25) < 1e-9);
 });

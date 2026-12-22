@@ -16,6 +16,7 @@ import { KnobPinContext, type KnobPinApi } from './KnobPinMenu';
 import { knobPinsFor } from '../map/knob-pins';
 import { mapActions, newItemId } from './mapActions';
 import { reactable } from '../map/targets';
+import { phaseLoopSeconds } from '../map/playout';
 import type { Shape } from '../map/show';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
@@ -77,6 +78,7 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       onAdd: input => { const id = target(); if (id) map.dispatch({ type: 'addLink', link: linkFor(newItemId('link'), input, `source.${id}.param.${index}.${d.key}`, '') }); },
       onClear: () => map.dispatch({ type: 'removeLinks', target: t }) };
   };
+  const loopSeconds = phaseLoopSeconds(source.project, source.speed, source.tempoSync, 1, [map.engine?.signals['tempo.bpm']]);
   const picture = layer.kind === 'image' ? layer.image : undefined;
   const pinApi: KnobPinApi = { kind: layer.kind, pins: knobPinsFor(map.show, layer.kind), set: (knob, key) => { map.dispatch({ type: 'setKnobPin', kind: layer.kind, knob, key }); } };
   return <KnobPinContext.Provider value={pinApi}><ParamLinks.Provider value={rowLink}><div className="map-effect-settings">
@@ -91,9 +93,9 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       <button key={t} aria-pressed={part === t} className={part === t ? 'active' : ''} onClick={() => setPart(t)}>{t === 'settings' ? 'Settings' : 'Finish'}</button>)}</div>
     {part === 'settings'
       ? <LayerShapeControls locked={locked} layer={layer} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
-          seed={source.project.seed} duration={source.project.duration} width={source.project.width} height={source.project.height} notify={text => setNote(text)}
+          seed={source.project.seed} duration={source.project.duration} loopSeconds={loopSeconds} width={source.project.width} height={source.project.height} notify={text => setNote(text)}
           oilFine={oilFine} setOilFine={change => setOilFine(change)} paramExtra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />
-      : <FinishSections hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={visibleParameterDefinitions(layer)} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
+      : <FinishSections loopSeconds={loopSeconds} hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={visibleParameterDefinitions(layer)} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           extra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />}
   </div></ParamLinks.Provider></KnobPinContext.Provider>;
 }
