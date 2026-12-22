@@ -947,7 +947,7 @@ export function useMap(onError: (message: string) => void) {
   const liveRef = useRef<LiveSettings | null>(live);
   liveRef.current = live;
   const showUsesLive = usesLive(show);
-  const reacts = showReacts(show) || (showUsesLive && (!!live?.links.some(l => l.on) || live?.look === 'morphogen'));
+  const reacts = showReacts(show) || (showUsesLive && (!!live?.links.some(l => l.on) || live?.look === 'morphogen' || (live?.look === 'meridian' && live.meridian.liveMusic >= .5)));
   const [panelOpen, setPanelOpen] = useState(false);
   useEffect(() => { if (live) kept.live = live; if (outputOpen) sendLive(); }, [live, showUsesLive, outputOpen]);
   /** This screen's own compositor hears Live's Clear and Capture empty room here, as the wall does through messages. */
@@ -1046,9 +1046,9 @@ export function useMap(onError: (message: string) => void) {
   const crossX = crossPoint?.x ?? null, crossY = crossPoint?.y ?? null;
   useEffect(() => {
     if (!outputOpen || !bridge) return;
-    const message: MapMessage & { type: 'crosshair' } = crossX === null || crossY === null ? { type: 'crosshair', point: null, shapeId: null } : { type: 'crosshair', point: { x: crossX, y: crossY }, shapeId: selectedId };
+    const message: MapMessage & { type: 'crosshair' } = performing || kept.studioEdit || crossX === null || crossY === null ? { type: 'crosshair', point: null, shapeId: null } : { type: 'crosshair', point: { x: crossX, y: crossY }, shapeId: selectedId };
     if (dragging) sendNextFrame(message); else sendNow(message);
-  }, [crossX, crossY, selectedId, outputOpen]);
+  }, [crossX, crossY, selectedId, outputOpen, performing, kept.studioEdit]);
 
   // The selected shape's corners on the wall, when asked for. Not during a show, nor while Studio has the wall (as the crosshair).
   const marksOn = marksOnWall && !performing && !kept.studioEdit;
@@ -1060,7 +1060,7 @@ export function useMap(onError: (message: string) => void) {
   // Leaving Map or closing the wall clears the marks; a selection change does not, so the wall never blinks between two sets.
   useEffect(() => {
     if (!outputOpen || !bridge) return;
-    return () => { bridge.send({ type: 'marks', ids: [], ring: -1, index: null }); };
+    return () => { bridge.send({ type: 'marks', ids: [], ring: -1, index: null }); bridge.send({ type: 'crosshair', point: null, shapeId: null }); };
   }, [outputOpen]);
 
   // Open replaces the held show and its undo history through the normal load path. A cancel does nothing and says nothing.

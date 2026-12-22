@@ -250,3 +250,13 @@ test('a launch reaches the wall at the same moment after the Mac slept, whicheve
   assert.equal(shiftLaunch(other, 5), other);
   assert.equal(shiftLaunch(null, 5), null);
 });
+
+test('starting a show clears the editing crosshair and outline and refuses new crosshairs', () => {
+  const crosshair = { type: 'crosshair', point: { x: .2, y: .4 }, shapeId: 'a' };
+  const editing = applyMapMessage(initialWall(), crosshair);
+  assert.equal(editing.options.selectedId, 'a');
+  const running = applyMapMessage(editing, { type: 'performStart', zones: black() });
+  assert.equal(running.options.crosshair, null);
+  assert.equal(running.options.selectedId, null);
+  assert.equal(applyMapMessage(running, crosshair), running);
+});
