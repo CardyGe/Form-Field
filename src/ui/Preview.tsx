@@ -13,20 +13,20 @@ const TAU = Math.PI * 2;
 const CONTEXT_RESTORE_WARNING_MS = 5000;
 const actualDuration = (p: Project) => frameCount(p) * p.fps.den / p.fps.num;
 
-export function Preview({ tiled, project, playing, phase, rendererRef, smokeSound, onError, onEnded, checker, layer, locks, blocked, onChange, onVary, onNotice }: {
-  tiled: boolean; project: Project; playing: boolean; phase: RefObject<number>; rendererRef: RefObject<StudioRenderer | null>; onError: (s: string) => void; onEnded?:()=>void; checker: boolean; smokeSound?: ReactivityEngine | null;
+export function Preview({ active = true, tiled, project, playing, phase, rendererRef, smokeSound, onError, onEnded, checker, layer, locks, blocked, onChange, onVary, onNotice }: {
+  active?: boolean; tiled: boolean; project: Project; playing: boolean; phase: RefObject<number>; rendererRef: RefObject<StudioRenderer | null>; onError: (s: string) => void; onEnded?:()=>void; checker: boolean; smokeSound?: ReactivityEngine | null;
   layer: Layer | undefined; locks: VariationLocks; blocked: boolean;
   onChange: (layer: Layer, record: boolean) => void; onVary: (id: string) => void; onNotice: (message: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null), tileCanvas = useRef<HTMLCanvasElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const helpId = useId();
-  const { control, feedback, axes } = useCanvasInteraction({ canvas, layer, locks, blocked, onChange, onVary, onNotice });
-  const enabled = !blocked && !tiled && layer?.visible;
-  const current = useRef({ project, playing,onEnded,tiled,smokeSound,onNotice }), invalidate = useRef(true);
+  const { control, feedback, axes } = useCanvasInteraction({ canvas, layer, locks, blocked: blocked || !active, onChange, onVary, onNotice });
+  const enabled = active && !blocked && !tiled && layer?.visible;
+  const current = useRef({ active, project, playing,onEnded,tiled,smokeSound,onNotice }), invalidate = useRef(true);
   const prepared = useRef<Project | null>(null);
   // Meridian's quality governor gave something up to keep the preview smooth.
   const [qualityReduced, setQualityReduced] = useState(false);
-  current.current = { project, playing,onEnded,tiled,smokeSound,onNotice };
+  current.current = { active, project, playing,onEnded,tiled,smokeSound,onNotice };
   useEffect(() => { invalidate.current = true; }, [tiled]);
   useEffect(() => {
     if (!canvas.current || !host.current) return;
@@ -54,9 +54,10 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
     const onContextRestored = () => {
       window.clearTimeout(lostTimer);
       if (reportedLost) { reportedLost = false; onError(''); }
+      if (!current.current.active) return;
       const project = current.current.project;
       void engine.prepare(project).then(() => {
-        if (!alive || current.current.project !== project) return;
+        if (!alive || !current.current.active || current.current.project !== project) return;
         prepared.current = project; invalidate.current = true;
         current.current.onNotice('Picture restored');
       }).catch(error => { if (alive && !engine.isContextLost()) onError(String(error)); });
@@ -66,6 +67,13 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
     const loop = (now: number) => {
       if (!alive) return;
       const state = current.current;
+      // The Create workspace remains mounted beneath Map/Perform. Its shared
+      // phase can still move there, but it must do no hidden rendering work.
+      if (!state.active) {
+        previous = now; lastDrawn = -1;
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       if(density!==window.devicePixelRatio){density=window.devicePixelRatio;invalidate.current=true;}
       const duration = actualDuration(state.project), elapsed = (now - previous) / 1000, step = Math.min(elapsed, .1);
       const orbital = hasOrbital(state.project), clocked = needsClock(state.project);
@@ -117,10 +125,11 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
   }, [onError, phase, rendererRef]);
   useEffect(() => {
     invalidate.current = true; prepared.current = null;
+    if (!active) return;
     let alive = true;
     void rendererRef.current?.prepare(project).then(() => { if (alive) { prepared.current = project; invalidate.current = true; } }).catch(error => { if (alive && !rendererRef.current?.isContextLost()) onError(String(error)); });
     return () => { alive = false; };
-  }, [project, onError, rendererRef]);
+  }, [active, project, onError, rendererRef]);
   return <>
     <div className={`preview-host ${checker ? 'checker' : ''} ${enabled ? 'interactive' : ''} ${control ? 'pan-ready' : ''} ${feedback.mode === 'pan' ? 'is-panning' : ''}`} ref={host} data-interaction={feedback.mode ?? 'idle'}>
       <canvas ref={canvas} style={tiled ? { visibility: 'hidden' } : undefined} aria-label="Composition preview" role="button" tabIndex={0} aria-disabled={!enabled} aria-describedby={helpId} title="Click to vary · Drag to shape · Ctrl-drag to pan · Ctrl-scroll to zoom · Shift for fine control" />

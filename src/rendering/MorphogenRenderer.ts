@@ -86,8 +86,9 @@ export class MorphogenRenderer {
   }
 
   private step(field: Field, layer: Layer, width: number, height: number, seconds: number, frameMs: number): void {
-    field.time += seconds;
-    field.engine.step(seconds, field.time, played(layer), NO_INPUT, frameMs);
+    const time = field.time + seconds;
+    field.engine.step(seconds, time, played(layer), NO_INPUT, frameMs);
+    field.time = time;
     field.drawn = settings(layer, width, height);
   }
 
