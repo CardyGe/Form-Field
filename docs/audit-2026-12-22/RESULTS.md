@@ -40,3 +40,15 @@ All three corrected 25-second captures completed with no errors or stopped reaso
 ## Scene 5 overload fix
 
 The governor now adds up excess frame time, so expensive frames between cheap ones lower quality, and Smoke Cloud does less simulation work while quality is lowered. Same 25-second capture, run one after the other on the same Mac: 27.8 to 52.8 frames a second, p95 135.9 to 58.2 ms, p99 153.2 to 75.0 ms. One run each. Under load smoke moves more slowly; exports and unloaded shows are unchanged.
+
+## Final gate before merging to main
+
+Passed: 2,313 unit tests; the real-app Map, Perform, shell, layout and MIDI-follow checks on the merged code; graphics recovery for every instrument just before the last recovery fix. Most other app checks passed earlier in the day on slightly older builds.
+
+- Oil's ink grows in small steps before the look plays. Longest wall gap when Acid Slide is added: about 3 s before, about 50 ms after. The shape shows its plain colour for about 5 s the first time, longer on a busy Mac. Finished ink is kept, so a graphics reset brings the look back in about 0.65 s.
+- Looks added in Map wait for their shaders without stopping the output, as in a show.
+- A graphics reset while a look is getting ready no longer leaves it failed for good.
+- The studio window's red button asks before it closes the projector window.
+- Camera sliders and Perform's scenes stay usable in smaller windows.
+
+Still open: the first ever use of Chroma Blocks on a Mac can stop the wall for about 4 s while macOS builds its shader. Strata misses its 8 ms 1080p limit (12 to 13 ms). Ember Smoke misses its 4K limit. The Perform soak has not been repeated since its memory-growth failure. The packaged app, projector, camera, MIDImix and room sound have not been tested on this build.
