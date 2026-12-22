@@ -3,7 +3,7 @@ import { keyOf } from '../commands/registry';
 import { Stage } from '../live/Stage';
 import { validateLiveSettings } from '../live/settings';
 import { FrameTally } from '../map/playout';
-import { acceptSignals } from '../react/signals';
+import { acceptSignals, STALE_SIGNALS_MS } from '../react/signals';
 import { applyMaster, clampMaster, isMasterLevel } from '../shared/master';
 import { setInstallation } from '../meridian/installation-state';
 
@@ -19,7 +19,7 @@ export default function LiveOutput() {
     if (!canvas.current || !bridge) return;
     let stage: Stage;
     try { stage = new Stage(canvas.current, { limitFlashes: true }); } catch (error) { setFailure((error as Error).message); return; }
-    let latest = validateLiveSettings(null);
+    let latest = validateLiveSettings(null), heard = 0;
     // The camera and person finding, reported to the operator: on every camera change and once a second.
     let source: import('../live/source').SourceState = { status: 'idle' };
     const tally = new FrameTally();
@@ -33,7 +33,7 @@ export default function LiveOutput() {
       else if (message.type === 'flashGuard') stage.renderer.flashGuard = message.on === true;
       else if (message.type === 'clear') stage.renderer.clear();
       else if (message.type === 'retry') stage.retry(latest);
-      else if (message.type === 'signals') { if (acceptSignals(message.signals)) stage.renderer.signals = message.signals; }
+      else if (message.type === 'signals') { if (acceptSignals(message.signals)) { stage.renderer.signals = message.signals; heard = performance.now(); } }
       else if (message.type === 'captureRoom') { stage.renderer.captureRoom(); setTimeout(report, 200); }
       else if (message.type === 'installation') setInstallation(message);
     });
@@ -42,6 +42,7 @@ export default function LiveOutput() {
     let raf = 0, sent = 0, busy = false, fps = 0, counted = performance.now();
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      if (heard && now - heard > STALE_SIGNALS_MS) { heard = 0; stage.renderer.signals = {}; }
       tally.push(now, true, stage.renderer.limiterLight);
       if (now - counted >= 1000) { fps = stage.renderer.stats().fps; counted = now; }
       if (busy || now - sent < PREVIEW_EVERY_MS) return;

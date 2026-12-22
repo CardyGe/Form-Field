@@ -6,6 +6,7 @@ import { isShapeShown, LIVE_SOURCE_ID, STAGE_SIZE } from '../map/show';
 import { applyMapMessage, fitWallReport, initialWall, swapOutcome } from '../map/wall';
 import { overlayShow, type ZonePicture } from '../perform/resolve';
 import { isPerformMessage, shiftLaunch, stepWallPerform, toSystemMs, type WallPerform } from '../perform/wall-perform';
+import { STALE_SIGNALS_MS } from '../react/signals';
 import { applyMaster } from '../shared/master';
 import { setInstallation } from '../meridian/installation-state';
 import PreviewWorker from '../map/preview-worker?worker&inline';
@@ -20,7 +21,6 @@ const HANDOVER_FADE_MS = 400;
 const HANDOVER_WAIT_MS = 2000;
 
 /** The wall window: nothing but the picture. It is told what to show by the studio window, and plays the instruments itself. */
-const STALE_SIGNALS_MS = 500;
 export default function MapOutput() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failure, setFailure] = useState('');
