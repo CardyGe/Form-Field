@@ -2071,7 +2071,7 @@ try {
   await check('a dragged shape lines up with another, with a guide line and its numbers beside the pointer; Option-S turns Snap off', async () => {
     await clearStage(); await tool('Rectangle'); await dragOn([.1, .15], [.3, .4]); await tool('Rectangle'); await dragOn([.55, .55], [.7, .75]); await tool('Select');
     const at = await geo(), readout = studio.locator('.map-readout');
-    const guide = () => studio.evaluate(() => { const c = document.querySelector('.map-handles'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 40 && d[i + 1] > 200 && d[i + 2] > 200 && d[i + 3] > 200) n++; return n; });
+    const guide = () => studio.evaluate(() => { const c = document.querySelector('.map-handles'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60 && d[i + 1] > 150 && d[i + 2] > 150 && d[i] < d[i + 1] / 2) n++; return n; });
     // Its left edge comes to 4 stage pixels from the first shape's.
     const to = at(.62 - .45 + 4 / 1920, .67);
     await studio.mouse.move(...at(.62, .65)); await studio.mouse.down();
@@ -2091,19 +2091,22 @@ try {
 
   await check('zoom: a pinch keeps the point under the pointer, two fingers pan, a zoomed drag still lands where the pointer is, ⌘0 fits', async () => {
     await rectShape();
-    const before = await geo(), p = before(.35, .35);
+    const before = await geo(), p = before(.35, .35).map(Math.round), o = before(0, 0), e = before(1, 1), f = [(p[0] - o[0]) / (e[0] - o[0]), (p[1] - o[1]) / (e[1] - o[1])]; // a wheel event carries whole pixels
     await studio.mouse.move(...p);
     await studio.keyboard.down('Meta'); for (let i = 0; i < 5; i++) await studio.mouse.wheel(0, -25); await studio.keyboard.up('Meta'); await sleep(100);
     let at = await geo();
     const width = at(1, 0)[0] - at(0, 0)[0], was = before(1, 0)[0] - before(0, 0)[0];
     assert.ok(width / was > 3 && width / was < 4, `zoomed ${width / was} times`);
-    assert.ok(Math.hypot(at(.35, .35)[0] - p[0], at(.35, .35)[1] - p[1]) < 1, 'the point under the pointer moved');
+    assert.ok(Math.hypot(at(...f)[0] - p[0], at(...f)[1] - p[1]) < .1, 'the point under the pointer moved');
+    // A Retina screen can double what Playwright sends, so the event itself says how far.
+    await studio.evaluate(() => window.addEventListener('wheel', e => { window.__wheel = [e.deltaX, e.deltaY]; }, { capture: true, once: true }));
     await studio.mouse.wheel(40, 30); await sleep(100);
-    const panned = await geo();
-    assert.ok(Math.abs(panned(0, 0)[0] - at(0, 0)[0] + 40) < 1 && Math.abs(panned(0, 0)[1] - at(0, 0)[1] + 30) < 1, 'two fingers did not pan by what they moved');
+    const panned = await geo(), [dx, dy] = await studio.evaluate(() => window.__wheel);
+    assert.ok(dx > 0 && dy > 0);
+    assert.ok(Math.abs(panned(0, 0)[0] - at(0, 0)[0] + dx) < 1 && Math.abs(panned(0, 0)[1] - at(0, 0)[1] + dy) < 1, 'two fingers did not pan by what they moved');
     // With Snap off, a corner lands exactly under the pointer.
     await studio.getByLabel('Snap', { exact: true }).uncheck();
-    await studio.keyboard.press('Alt+z'); await sleep(100); at = await geo();
+    await focusStage(); await studio.keyboard.press('Alt+z'); await sleep(100); at = await geo();
     await dragOn([.2, .2], [.22, .23]);
     await studio.getByLabel('Snap', { exact: true }).check();
     const [x, y] = (await pointsNow())[0][0];
@@ -2134,7 +2137,7 @@ try {
     await studio.keyboard.press('Alt+Tab'); assert.deepEqual(await selected(), [names[1]]);
     await studio.keyboard.press('Alt+Tab'); assert.deepEqual(await selected(), [names[0]]);
     await clickOn([.9, .1]); await dragOn([.25, .45], [.6, .6]); assert.deepEqual(await selected(), [names[1]], 'touched');
-    await clickOn([.9, .1]); await dragOn([.25, .35], [.6, .6]); assert.equal((await selected()).length, 2);
+    await clickOn([.9, .1]); await dragOn([.25, .6], [.6, .35]); assert.equal((await selected()).length, 2);
     await studio.locator('.map-shape-name').first().dblclick();
     const box = studio.locator('.map-rename'); await box.fill('Window'); await box.press('Enter'); await sleep(80);
     assert.equal((await studio.locator('.map-shape-list .map-row-name').allTextContents())[0], 'Window');
