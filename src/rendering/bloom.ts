@@ -82,7 +82,7 @@ export class BloomPyramid {
   private readonly levels = BLOOM_HEIGHTS.map(() => [lightTarget(), lightTarget()] as const);
   private readonly result: THREE.Texture[] = [];
   // One direction of a Gaussian blur; run across, then down.
-  private readonly blur = new THREE.ShaderMaterial({
+  readonly blur = new THREE.ShaderMaterial({
     vertexShader: fullscreenVertex,
     fragmentShader: /* glsl */`
       precision highp float; varying vec2 vUv; uniform sampler2D uSource; uniform vec2 uStep;
@@ -166,6 +166,9 @@ export class StreakBlur {
     uniforms: { uSource: { value: null }, uOther: { value: null } },
     depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
   });
+
+  /** For compiling before the first streak. */
+  readonly programs = [this.material, this.add];
 
   /** Streaks the source along angle (degrees from horizontal). Targets are made on first use. */
   render(source: THREE.Texture, width: number, height: number, angle: number, cross: boolean, draw: Draw, wrap = false): THREE.Texture {

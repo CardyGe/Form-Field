@@ -28,7 +28,7 @@ test('hidden Preview neither prepares nor draws, and resumes with the newest pro
   class Renderer {
     prepare() { prepared++; return Promise.resolve(); }
     render() { drawn++; }
-    needsRefresh() { return refresh; }
+    needsRefresh() { return refresh; } warmFinishes() {}
     isContextLost() { return false; }
     dispose() {}
   }
