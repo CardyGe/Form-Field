@@ -26,7 +26,7 @@ Two fine gratings laid over each other. Light appears only where their rulings c
 
 ## MIDI follow (MIDImix)
 
-Select a shape in **Map**, or a clip in **Perform**, and the MIDImix's 24 knobs map themselves to that instrument's most useful settings. The top row is the instrument's pins (the ones you set in Create); the two rows below are the next most useful settings, with the finish amount first on row 3. A knob only takes over once it reaches the setting's current value, so nothing jumps. A setting that a link or animation is driving leaves its knob empty; nothing slides to another knob.
+Select a shape in **Map**, or a clip in **Perform**, and the MIDImix's 24 knobs map themselves to that instrument's most useful settings. The top row is the instrument's pins (the ones you set in Create); the two rows below are the next most useful settings, with the finish amount first on row 3. A knob only takes over once it reaches the setting's current value, so nothing jumps. A setting that a link or animation is driving, or that the current mode hides, leaves its knob empty; nothing slides to another knob. Motion amount gets a knob on Louvre Totem, Dot Lattice, Moiré, Chroma Blocks, Agate, Lens Lantern and Prism Rings only when you pin it, because its last step to 0 jumps the picture.
 
 - **See it:** **⇧⌘M** (or search "MIDI map" with ⌘K) shows the 24 knobs with their setting and value, the faders, and which are pinned. **Esc** closes it.
 - **Pin by hand:** right-click a setting in Map's panel or Perform's Live dials, choose **Map MIDI**, then move a knob. Right-click again for **Clear MIDI**. Pins are saved with the project and apply to that kind of instrument.
@@ -471,7 +471,7 @@ Any layer can use the **Colour from below** blending mode. The layer keeps its s
 
 ## Resonant Sand and Sculpture
 
-Resonant Sand has a **Mode score**: the plate holds one figure, then the sand snaps into the next mode, stepping through up to three changes and back to the first each loop. **Snap speed** sets how fast the sand reorganises, and **Plate fill** colours the plate between the sand lines with two palette colours.
+Resonant Sand has a **Mode score**: the plate holds one figure, then the sand snaps into the next mode, stepping through up to three changes and back to the first each loop. **Snap time** sets how long the sand takes to reorganise, from an instant cut at 0, and **Plate fill** colours the plate between the sand lines with two palette colours.
 
 Sculpture has **Turns per loop**, which turns the form whole times each loop on a tilted axis so its silhouette keeps changing. All Sculpture presets are now framed close, in flat colour with outlines.
 

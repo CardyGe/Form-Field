@@ -18,7 +18,7 @@ import { MERIDIAN_FIXED, MERIDIAN_GROUPS, MERIDIAN_PARAMETERS } from '../meridia
 import { SCORE_STYLE_DENSE } from '../meridian/pulse';
 import { MORPH_LOOKS } from '../morphogen/looks';
 import { MORPH_DESCRIPTION, MORPH_PARAMETERS, morphSwatch } from '../morphogen/studio';
-import { INSTRUMENTS, INSTRUMENT_KINDS, INSTRUMENT_PARAMETERS, INSTRUMENT_UPGRADE_KEYS, isInstrument } from './instruments';
+import { INSTRUMENTS, INSTRUMENT_KINDS, INSTRUMENT_PARAMETERS, INSTRUMENT_UPGRADE_KEYS, idleControls, isInstrument } from './instruments';
 import type { Layer, LayerKind, LayerMacros, MeridianLayerState, ParameterDefinition, Preset, Project } from '../shared/types';
 import { SMOKE_CLOUD_SCHEMES } from '../rendering/smoke-cloud-model';
 import { ORBIT_ADDED_KEYS, ORBIT_LOOKS, ORBIT_PALETTES, ORBIT_PARAMETERS, orbitVisibleParameter } from './orbital';
@@ -606,6 +606,24 @@ const ADDED_FIELDS: Partial<Record<LayerKind, string[]>> = {
   image: ['mirror', 'repeat', ...GRADING_FIELDS],
 };
 
+/** Controls added while an instrument was still on its branch, at the value that keeps the picture of a file saved before them (not always the default). */
+const BRANCH_FIELDS: Partial<Record<LayerKind, Record<string, number>>> = {
+  louvre: { slatBow: 0 }, strands: { strandShade: 0, strandEdge: 0 }, lantern: { lampStagger: 0, rodBack: 0 }, agate: { agateView: 0, agatePetals: 6, agateTravel: 1 }, dotlattice: { dotGlow: 0 },
+  soundtunnel: { soundJourney: 0, soundFocus: 0 }, moire: { moireSafety: 2, moireCycle: 0, moireGhost: 1, moireEdge: 0, moireShine: 0 },
+  chromablocks: { barFloor: 0, barFade: 0, barStand: .4, barLoose: 0, barOpen: 1, barFlow: 0, barTravel: 0, barPulse: 0, barHits: 8, barSwell: 0 },
+};
+function fillBranchFields(kind: LayerKind, params: Record<string, unknown>): void {
+  // Tunnel took Morph's place in the first Chroma Blocks, and the widest block became a whole row in the last.
+  if (kind === 'chromablocks' && !own(params, 'barTravel') && params.barShape === 4) params.barShape = 5;
+  if (kind === 'chromablocks' && !own(params, 'barFloor') && params.barWidth === 2.5) params.barWidth = 2.49;
+  // The first Moiré ran its colours along with Slide.
+  if (kind === 'moire' && !own(params, 'moireCycle')) {
+    const slide = Number(params.moireSlide) || 0;
+    params.moireCycle = Math.sign(slide) * Math.min(6, Math.max(1, Math.round(Number(params.moireBands) * Math.abs(slide)) || 1));
+  }
+  for (const [key, value] of Object.entries(BRANCH_FIELDS[kind] ?? {})) if (!own(params, key)) params[key] = value;
+}
+
 // Saved parameters and routes stay complete when switching family. The inspector
 // shows only controls consumed by that family, while validation and evaluation
 // continue to use the complete instrument definition.
@@ -627,8 +645,9 @@ export function surfaceParameterVisible(params: Layer['params'], key: string): b
   return FOLD_KEYS.includes(key) || FOLD_SHARED_KEYS.includes(key) || FINISH_KEYS.includes(key);
 }
 
-export function visibleParameterDefinitions(layer: Layer): ParameterDefinition[] {
-  const visible = familyParameterDefinitions(layer);
+/** `idle` adds the controls hidden only because they do nothing right now. */
+export function visibleParameterDefinitions(layer: Layer, idle = false): ParameterDefinition[] {
+  const still = idle ? null : idleControls(layer), visible = familyParameterDefinitions(layer).filter(d => !still?.has(d.key));
   const glow = supportsGlow(layer), print = supportsPrint(layer), lens = supportsLens(layer), warp = supportsWarp(layer), tiles = supportsTiles(layer), signal = supportsSignal(layer), sort = supportsSort(layer), strata = supportsStrata(layer);
   // Meridian has its own bloom and afterglow, so the shared glow and echo would fight them.
   const meridian = layer.kind === 'meridian' || layer.kind === 'morphogen';
@@ -686,8 +705,7 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   }
   if(layer.kind in OWN_KEYS){
     const own=OWN_KEYS[layer.kind]!,keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]);
-    // Sweep needs a figure to change to, Eye spread a second eye.
-    return definitions.filter(d=>(own.test(d.key)||keys.has(d.key))&&!(d.key==='totemSweep'&&layer.params.totemFigure>0)&&!(d.key==='agateSpread'&&layer.params.agateEyes<2)&&!(['agateEyes','agateSpread','agateLobes'].includes(d.key)&&layer.params.agateView>0)&&!(d.key==='lampStagger'&&layer.params.lampCopies<2)&&!(['agateTravel','agatePetals'].includes(d.key)&&!(layer.params.agateView>0)));
+    return definitions.filter(d=>own.test(d.key)||keys.has(d.key));
   }
   if(layer.kind==='texturecuts'){
     const keys=new Set(['cuts','textureSet','scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
@@ -1362,6 +1380,7 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   if (kind === 'meridian' && !own(params, 'scoreStyle')) params.scoreStyle = SCORE_STYLE_DENSE;
   // Characters saved before they had Brightness keep their look.
   if (!own(params, 'charBrightness') && (Number(params.charAmount) > 0 || own((layer.modulations ?? {}) as object, 'charAmount'))) params.charBrightness = 1;
+  fillBranchFields(kind, params);
   // These additive schema-1 controls postdate the original instrument formats.
   // Normalize only absent fields; explicit invalid values and unknown keys still fail.
   for (const key of [...(ADDED_FIELDS[kind] ?? []),...FINISH_KEYS,...(isInstrument(kind)?INSTRUMENT_UPGRADE_KEYS[kind]:[])]) {

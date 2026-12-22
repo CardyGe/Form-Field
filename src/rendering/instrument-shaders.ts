@@ -333,9 +333,10 @@ vec2 barPlace(vec2 p){
  if(uBarShape<4.5||uBarShape>5.5)return barLayout(uBarShape,p);
  float at=barTime*5.,k=mod(floor(at),5.),to=smoothstep(.55,1.,fract(at));
  if(to<=0.)return barLayout(k,p);
- vec2 a=barLayout(k,p),b=barLayout(mod(k+1.,5.),p);
- // Fog belongs to the tunnel alone, so it comes and goes with it.
- barFog=mix(1.,barFog,k>3.5?1.-to:k>2.5?to:0.);
+ // Each layout sets its own pixel size, crowding and fog, so they come and go with it like its shape.
+ vec2 a=barLayout(k,p);vec3 own=vec3(barPx,barAlong,barFog);
+ barAlong=barFog=1.;barPx=barPixel;vec2 b=barLayout(mod(k+1.,5.),p);
+ own=mix(own,vec3(barPx,barAlong,barFog),to);barPx=own.x;barAlong=own.y;barFog=own.z;
  return mix(a,b,to);
 }
 // Dark gloss: pale light sinks toward the cool colour instead of going grey.

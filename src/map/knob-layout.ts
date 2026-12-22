@@ -3,7 +3,7 @@
  * Pure. Knob n is strip n % 8, row floor(n / 8). A setting that is only temporarily unavailable leaves its knob empty,
  * so a knob never changes job while you play.
  */
-import { KALEIDOSCOPE_INPUT, visibleParameterDefinitions } from '../core/project';
+import { KALEIDOSCOPE_INPUT, readParameterDefinitions, visibleParameterDefinitions } from '../core/project';
 import { pinsOf } from '../core/macros';
 import { MERIDIAN_SAFETY } from '../meridian/parameters';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
@@ -59,12 +59,17 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
 const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure', 'hue', 'saturation', 'colourHueDrift',
   'lightBloomAmount', 'glowMix', 'bloom', 'bendAmount', 'warpIn', 'toneContrast', 'lightAfterglow', 'afterglow', 'echo', 'printMix'];
 
+/** Settings whose last step jumps the picture: they reach a knob only when pinned by hand. */
+export const KNOB_JUMPS: Partial<Record<LayerKind, readonly string[]>> = { louvre: ['motion'], dotlattice: ['motion'], moire: ['motion'], chromablocks: ['motion', 'barWidth'],
+  agate: ['motion'], lantern: ['motion'], rings: ['motion'] };
+
 /** Whether a setting can sit on a knob at all: a range, nothing that restarts the effect, nothing structural or momentary. */
 export const canKnob = (d: ParameterDefinition): boolean => d.max > d.min && reactable(d).ok && !d.structural && !d.momentary;
 
 export function knobLayout(layer: Layer, options: KnobLayoutOptions): (KnobSlot | null)[] {
-  const adjustable = new Map<string, ParameterDefinition>(visibleParameterDefinitions(layer)
-    .filter(canKnob).map(d => [d.key, d]));
+  // Settings the current mode hides are placed too and emptied at the end, so every other knob keeps its job.
+  const byKey = (defs: readonly ParameterDefinition[]) => new Map(defs.filter(canKnob).map(d => [d.key, d]));
+  const shown = byKey(visibleParameterDefinitions(layer)), adjustable = byKey(readParameterDefinitions(layer.kind)), idle = byKey(visibleParameterDefinitions(layer, true));
   const safe = (key: string) => !(options.perform && MERIDIAN_SAFETY.includes(key));
   const auto = (key: string) => adjustable.has(key) && safe(key);
   const slots: (ParameterDefinition | null)[] = Array(KNOB_COUNT).fill(null);
@@ -74,7 +79,7 @@ export function knobLayout(layer: Layer, options: KnobLayoutOptions): (KnobSlot 
   const pins = pinsOf(layer).filter((key, i, all) => auto(key) && all.indexOf(key) === i).slice(0, STRIPS);
   pins.forEach((key, i) => place(i, key));
   if (options.finish && auto(options.finish) && !used.has(options.finish)) place(FINISH_KNOB, options.finish);
-  const rest = [...CHARACTER[layer.kind], ...SHARED, ...adjustable.keys()].filter((key, i, all) => auto(key) && all.indexOf(key) === i && !used.has(key));
+  const rest = [...CHARACTER[layer.kind], ...SHARED, ...idle.keys()].filter((key, i, all) => idle.has(key) && auto(key) && !KNOB_JUMPS[layer.kind]?.includes(key) && all.indexOf(key) === i && !used.has(key));
   let next = 0;
   for (let knob = PIN_ROW; knob < KNOB_COUNT && next < rest.length; knob++) if (!slots[knob]) place(knob, rest[next++]);
 
@@ -93,7 +98,8 @@ export function knobLayout(layer: Layer, options: KnobLayoutOptions): (KnobSlot 
   }
 
   const noEcho = !supportsFeedback(layer) || (layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) >= KALEIDOSCOPE_INPUT.below);
-  return slots.map((d, knob) => {
+  return slots.map((slot, knob) => {
+    const d = slot && shown.get(slot.key);
     if (!d || !safe(d.key) || options.unavailable?.has(d.key) || !activeParameterLink(layer, d.key) || (d.key === 'echo' && noEcho)) return null;
     return { knob, cc: knobCc(knob), control: `Knob ${knob % STRIPS + 1} · ${ROWS[Math.floor(knob / STRIPS)]}`, layer: options.layerIndex,
       key: d.key, label: d.label, min: d.min, max: d.max, step: d.step };

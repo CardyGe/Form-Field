@@ -1,8 +1,8 @@
 import {FINISH_KEYS} from '../src/core/finishing';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INSTRUMENTS, INSTRUMENT_KINDS, INSTRUMENT_UPGRADE_KEYS } from '../src/core/instruments';
-import { createLayer, createProject, parameterDefinitions, PRESETS, applyPreset, validateProject, varyLayer, RETIRED_KINDS } from '../src/core/project';
+import { INSTRUMENTS, INSTRUMENT_KINDS, INSTRUMENT_UPGRADE_KEYS, idleControls, paletteIdle } from '../src/core/instruments';
+import { createLayer, createProject, parameterDefinitions, PRESETS, applyPreset, snapParameter, validateProject, varyLayer, visibleParameterDefinitions, RETIRED_KINDS } from '../src/core/project';
 import { evaluateLayer } from '../src/core/timeline';
 
 const route={kind:'sine' as const,cycles:3,amount:.3,phase:.2,points:[]};
@@ -78,7 +78,7 @@ test('0.9 instruments migrate only absent new controls and keep original require
   for(const key of INSTRUMENT_UPGRADE_KEYS[kind])delete p.layers[0].params[key];
   for(const key of FINISH_KEYS)delete p.layers[0].params[key];
   const migrated=validateProject(p);
-  for(const key of [...INSTRUMENT_UPGRADE_KEYS[kind],...FINISH_KEYS])assert.equal(migrated.layers[0].params[key],parameterDefinitions(kind).find(d=>d.key===key)!.default);
+  for(const key of [...INSTRUMENT_UPGRADE_KEYS[kind],...FINISH_KEYS])assert.equal(migrated.layers[0].params[key],key==='soundFocus'?0:parameterDefinitions(kind).find(d=>d.key===key)!.default); // no lens blur before it existed
   for(const key of Object.keys(p.layers[0].params))assert.equal(migrated.layers[0].params[key],original.layers[0].params[key]);
   delete p.layers[0].params.scale;assert.throws(()=>validateProject(p),/params.scale/);
  }
@@ -112,4 +112,51 @@ test('layers from retired effect families are dropped when an older project open
  assert.deepEqual(opened.layers.map(l=>l.kind),['surface']);
  assert.throws(()=>validateProject({...createProject(),layers:[retired('caustic')]}),/retired/);
  assert.deepEqual([...RETIRED_KINDS].sort(),['caustic','currents','loom','magnetic','prism','reef','veils']);
+});
+const without=(kind:Parameters<typeof createLayer>[0],keys:string[],params:Record<string,number>={})=>{
+ const layer=createLayer(kind);Object.assign(layer.params,params);for(const key of keys)delete layer.params[key];
+ return validateProject({...createProject(),layers:[layer]}).layers[0].params;
+};
+for(const [kind,old] of Object.entries<Record<string,number>>({
+ louvre:{slatBow:0},strands:{strandShade:0,strandEdge:0},lantern:{lampStagger:0,rodBack:0},agate:{agateView:0,agatePetals:6,agateTravel:1},dotlattice:{dotGlow:0},
+ soundtunnel:{soundJourney:0,soundFocus:0},moire:{moireSafety:2,moireCycle:1,moireEdge:0,moireShine:0,moireGhost:1},
+ chromablocks:{barFloor:0,barFade:0,barStand:.4,barLoose:0,barOpen:1,barFlow:0,barTravel:0,barPulse:0,barHits:8,barSwell:0},
+}))test(`a ${kind} file saved before its last controls opens with its old picture`,()=>{
+ const params=without(kind as typeof INSTRUMENT_KINDS[number],Object.keys(old));for(const [key,value] of Object.entries(old))assert.equal(params[key],value,key);
+});
+test('settings that changed meaning on the branch are translated once',()=>{
+ assert.equal(without('chromablocks',['barFloor','barTravel'],{barShape:4,barWidth:2.5}).barShape,5,'Morph, not the later Tunnel');
+ assert.equal(without('chromablocks',['barFloor'],{barShape:4,barWidth:2.5}).barWidth,2.49,'a wide block, not a whole row');
+ const now=without('chromablocks',[],{barShape:4,barWidth:2.5});assert.equal(now.barShape,4);assert.equal(now.barWidth,2.5);
+ assert.equal(without('moire',['moireCycle'],{moireSlide:-4,moireBands:.5}).moireCycle,-2);
+ assert.equal(without('moire',['moireCycle'],{moireSlide:0}).moireCycle,0);
+});
+test('controls that do nothing in a mode are hidden, and come back with it',()=>{
+ const look=(id:string,params:Record<string,number>={})=>{const kind=PRESETS.find(p=>p.id===id)!.kind,layer=applyPreset(createLayer(kind),id);Object.assign(layer.params,params);return layer;};
+ const shows=(layer:ReturnType<typeof createLayer>,key:string)=>visibleParameterDefinitions(layer).some(d=>d.key===key);
+ const dead=['barUneven','barGlow','barStripe','barLine','barGap','barFine','barStand','barLoose','barFringe','barFlow','barSlide','barHits','barCycle'];
+ for(const id of ['chroma-hall','chroma-ramp','chroma-room']){
+  assert.deepEqual([...idleControls(look(id))].sort(),[...dead].sort(),id);
+  for(const key of dead)assert.ok(!shows(look(id),key));
+ }
+ assert.ok(shows(look('chroma-hall',{barFade:0}),'barGlow'),'with Light off the next fill can be raised');
+ assert.ok(shows(look('chroma-hall',{seed:4242}),'barGlow'),'another seed deals the block another fill');
+ assert.ok(!shows(look('chroma-score'),'barSwell')&&shows(look('chroma-score',{barFade:.1}),'barSwell'));
+ const pulsed=look('chroma-score');assert.ok(!shows(pulsed,'barHits'));pulsed.modulations.barPulse=route;assert.ok(shows(pulsed,'barHits'),'an animated Pulse counts as on');
+ for(const [id,on,off,key] of [['moire-rings',{moireForm:0},{moireForm:2},'moireSwell'],['moire-rings',{moireForm:0},{moireForm:1},'moireAngle'],['agate-film',{},{agateStyle:2},'agateGrain'],['dot-blackbody',{},{dotRelief:1},'dotTurn'],['louvre-totem',{totemFigure:2},{totemFigure:3},'totemTurns']] as [string,Record<string,number>,Record<string,number>,string][]){
+  assert.ok(shows(look(id,on),key),key);assert.ok(!shows(look(id,off),key),key);
+ }
+ // A slider must never vanish under the hand that moves it.
+ for(const p of PRESETS.filter(p=>['louvre','lantern','agate','dotlattice','moire','chromablocks'].includes(p.kind)))for(const d of parameterDefinitions(p.kind)){
+  const at=(value:number)=>idleControls(look(p.id,{[d.key]:value})).has(d.key);assert.equal(at(d.min),at(d.max),`${p.id}.${d.key}`);assert.equal(at(d.min),at(d.default),`${p.id}.${d.key}`);
+ }
+});
+test('the palette hides only while all six swatches do nothing',()=>{
+ const look=(id:string)=>applyPreset(createLayer(PRESETS.find(p=>p.id===id)!.kind),id);
+ for(const id of ['prism-breath','static-fan','stone-cuts'])assert.ok(paletteIdle(look(id)),id);
+ for(const id of ['pulse-rings','facet-halo','rapid-cuts','pixel-cuts','chroma-hall'])assert.ok(!paletteIdle(look(id)),id);
+ const graded=look('prism-breath');graded.params.gradMix=.5;assert.ok(!paletteIdle(graded),'Gradient map paints with the layer palette');
+});
+test('angles come back to exactly 0',()=>{
+ for(const key of ['rotation','hue'])for(const step of [.01,.001])assert.equal(snapParameter(parameterDefinitions('louvre').find(d=>d.key===key)!,-.0004,step),0,key);
 });

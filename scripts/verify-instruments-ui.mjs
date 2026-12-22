@@ -11,7 +11,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const bundle=process.argv[2]?path.resolve(process.argv[2]):null;
 const out=path.join(root,'work/instruments/ui-'+(bundle?'packaged-':'')+Date.now()),profile=path.join(out,'profile'),fixture=path.join(out,'fixture.formfield'),destination=path.join(out,'exports');
 await fs.mkdir(destination,{recursive:true});await fs.mkdir(profile,{recursive:true});
-await build({stdin:{contents:`export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions} from './src/core/project';export {INSTRUMENTS} from './src/core/instruments';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
+await build({stdin:{contents:`export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions,visibleParameterDefinitions} from './src/core/project';export {INSTRUMENTS} from './src/core/instruments';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
 const m=createRequire(import.meta.url)(path.join(out,'model.cjs'));
 await fs.writeFile(path.join(out,'main.cjs'),`const {app}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});require(${JSON.stringify(path.join(root,'electron/main.cjs'))});`);
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.STUDIO_DEV_URL;
@@ -52,10 +52,11 @@ try{
   if(info.kind==='relief')await page.getByLabel('Relief construction',{exact:true}).selectOption('0');
   if(info.kind==='livingink')await page.getByLabel('Pigment motion',{exact:true}).selectOption('0');
   await page.getByRole('button',{name:'Shape',exact:true}).click();
-  await page.getByLabel('Pattern scale value',{exact:true}).fill('2.1');await page.getByLabel('Pattern scale value',{exact:true}).press('Tab');
+  const layer=added.layers[1],shown=m.visibleParameterDefinitions({...layer,params:{...layer.params,reliefMode:0,inkMode:0}}),scaleLabel=shown.find(d=>d.key==='scale').label; // Sound Tunnel calls it Wide view
+  const scale=page.getByLabel(scaleLabel+' value',{exact:true});await scale.fill('2.1');await scale.press('Tab');
   await saved(p=>p.layers[1].params.scale===2.1);
-  // Texture Cuts and Feedback Glitch keep a short, own control set: no field warp, so no advanced disclosure.
-  if(['texturecuts','glitchtunnel'].includes(info.kind))assert.equal(await page.locator('.advanced-controls summary',{hasText:/^Advanced shape/}).count(),0,info.kind+' has no advanced shape controls');else{
+  // Texture Cuts, Feedback Glitch and Sound Tunnel have no field warp, so no advanced disclosure.
+  if(!shown.some(d=>d.key==='warp'))assert.equal(await page.locator('.advanced-controls summary',{hasText:/^Advanced shape/}).count(),0,info.kind+' has no advanced shape controls');else{
   const advanced=page.locator('.advanced-controls').filter({has:page.locator('summary',{hasText:/^Advanced shape/})});
   if(await advanced.getAttribute('open')!==null)await advanced.locator('summary').click();
   const disclosure=advanced.locator('summary');await disclosure.focus();await disclosure.press('Space');
@@ -68,7 +69,7 @@ try{
    await page.getByLabel('Ink growth family',{exact:true}).selectOption('3');await saved(p=>p.layers[1].params.pattern===3);
   }
   if(info.kind==='relief'){await page.getByLabel('Relief hinge axis',{exact:true}).selectOption('2');await saved(p=>p.layers[1].params.axis===2);}
-  await page.getByTitle('Animate Pattern scale',{exact:true}).click();await page.getByLabel('Motion source',{exact:true}).selectOption('sine');
+  await page.getByTitle('Animate '+scaleLabel,{exact:true}).click();await page.getByLabel('Motion source',{exact:true}).selectOption('sine');
   await saved(p=>p.layers[1].modulations.scale?.kind==='sine');
   assert.equal(await page.getByLabel('Motion parameter',{exact:true}).locator('option[value="branching"]').count(),0);
   await createChip(page, 'Layers');await page.getByLabel('Preset library filter',{exact:true}).selectOption(info.kind);
@@ -79,7 +80,7 @@ try{
    const expected=m.PRESETS.find(x=>x.id===look.id),p=await saved(p=>p.layers[1].name===look.name&&JSON.stringify({...p.layers[1].params,seed:0},Object.keys(expected.params).sort().concat('seed'))===JSON.stringify({...expected.params,seed:0},Object.keys(expected.params).sort().concat('seed')));
    assert.deepEqual({...p.layers[1].params,seed:undefined},{...expected.params,seed:undefined});assert.deepEqual(p.layers[1].palette,expected.palette);assert.deepEqual(p.layers[1].modulations,{});
   }
-  const source={...base,layers:[m.applyPreset(m.createLayer(info.kind),(info.looks[3]??info.looks.at(-1)).id)]};Object.assign(source.layers[0].params,{backgroundOpacity:0,toneContrast:1.15,toneGamma:1.08,vibrance:.18});
+  const source={...base,layers:[m.applyPreset(m.createLayer(info.kind),(info.looks[3]??info.looks.at(-1)).id)]};Object.assign(source.layers[0].params,{backgroundOpacity:0,...(info.kind==='strata'?{strataGround:0}:{}),toneContrast:1.15,toneGamma:1.08,vibrance:.18});
   await fs.writeFile(fixture,JSON.stringify(source));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===source.id&&p.layers.length===1);
   const savedPath=path.join(out,info.kind+'.formfield'),stillPath=path.join(out,info.kind+'.png');
   await app.evaluate(({dialog},p)=>{dialog.showSaveDialog=async(_w,o)=>({canceled:false,filePath:o.title.includes('PNG')?p.still:p.saved});},{still:stillPath,saved:savedPath});
