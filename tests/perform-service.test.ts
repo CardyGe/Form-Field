@@ -6,6 +6,7 @@ import { clockSnapshot, PerformService, type ClockLink, type WallLink } from '..
 import type { ClockSnapshot } from '../src/perform/timing';
 import { applyPerformMessage, initialWallPerform, stepWallPerform } from '../src/perform/wall-perform';
 import type { Clip, Scene } from '../src/perform/types';
+import { changeRow } from '../src/perform/grid-edit';
 import { TempoClock } from '../src/react/tempo';
 import type { AudioStatus, MidiStatus } from '../src/react/engine';
 import type { Signals } from '../src/react/signals';
@@ -963,4 +964,42 @@ test('the Perform screen reports when it is open', () => {
   assert.equal(r.service.screenOpen, true);
   release();
   assert.equal(r.service.screenOpen, false);
+});
+
+/** One scene playing at 120 BPM, landed on beat 4, with the wall reporting every landing. */
+function playing() {
+  const r = rig();
+  r.service.startShow(); r.ready();
+  const run = (toMs: number) => { for (let ms = r.now(); ms <= toMs; ms += 20) { r.at(ms); r.frame(); const l = r.service.view().launcher.queue[0]; if (l && l.atMs <= ms) r.service.wallState({ landed: [{ launchId: l.id, zones: l.changes.map(c => c.zone) }] }); } };
+  const rule = (row: number, follow: Scene['follow']) => { r.show.performance = changeRow(r.show.performance, row, { follow }); };
+  r.service.action({ type: 'bankNext' });
+  return { ...r, run, rule, scene: () => r.service.view().launcher.sceneIndex };
+}
+
+test('a rule given to the scene already playing counts from the next bar, and switching it off keeps the scene', () => {
+  const p = playing();
+  p.run(21_100);
+  assert.equal(p.scene(), 0);
+  p.rule(0, { afterBars: 4, to: 'next' });
+  p.run(29_000);
+  assert.equal(p.scene(), 0, 'it never moves on for bars already played');
+  p.run(30_100);
+  assert.equal(p.scene(), 1, 'four bars from the next bar');
+
+  const q = playing();
+  q.rule(0, { afterBars: 4, to: 'next' });
+  q.run(6000);
+  q.rule(0, null);
+  q.run(20_000);
+  assert.equal(q.scene(), 0);
+});
+
+test('a rule given while its scene is queued counts from where the scene lands', () => {
+  const p = playing();
+  p.frame();
+  p.rule(0, { afterBars: 4, to: 'next' });
+  p.run(9900);
+  assert.equal(p.scene(), 0);
+  p.run(10_100);
+  assert.equal(p.scene(), 1);
 });

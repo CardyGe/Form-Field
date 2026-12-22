@@ -4,7 +4,7 @@
  */
 import type { useMap } from './useMap';
 import { ReactTo, linkFor } from './ReactControls';
-import { newItemId } from './mapActions';
+import { findVideo, newItemId } from './mapActions';
 import { SPEED_RANGE, TEMPO_SYNC_BEATS, type Shape } from '../map/show';
 
 type Map = ReturnType<typeof useMap>;
@@ -20,10 +20,6 @@ export default function MapVideoPanel({ map, shape, locked, status }: { map: Map
   if (!video) return null;
   const target = `source.${video.id}.speed`, links = map.show.links.filter(l => l.target === target);
   const synced = video.tempoSync !== null;
-  const find = async () => {
-    const file = await window.studio?.map?.findVideo(video.name);
-    if (file) map.dispatch({ type: 'relinkVideo', path: video.path, to: file.path, name: file.name });
-  };
   const bad = status?.state === 'missing' || status?.state === 'unplayable';
   return <div className="map-video-panel">
     <p className="map-video-name" title={video.path}><strong>{video.name}</strong></p>
@@ -43,7 +39,7 @@ export default function MapVideoPanel({ map, shape, locked, status }: { map: Map
       <option value="">Off</option>{TEMPO_SYNC_BEATS.map(n => <option key={n} value={n}>Every {n} {n === 1 ? 'beat' : 'beats'}</option>)}</select></label>
     {synced && status?.playsAs && status.playsAs !== video.tempoSync && <p className="react-status warn">Plays as {status.playsAs} beats: the clip is too {status.playsAs > video.tempoSync! ? 'long' : 'short'} for {video.tempoSync}</p>}
     <div className="map-toggles">
-      <button className="text-button" disabled={locked} title="Point at the file in its new place: every shape and scene playing it follows" onClick={() => void find()}>Find…</button>
+      <button className="text-button" disabled={locked} title="Point at the file in its new place: every shape and scene playing it follows" onClick={() => void findVideo(video, map.dispatch)}>Find…</button>
       {bad && <button className="text-button" onClick={map.retryVideos}>Try again</button>}
     </div>
   </div>;

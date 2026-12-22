@@ -2,7 +2,7 @@
 import { inShow, type ShowDocument } from '../map/show';
 import type { EditAction } from '../map/editor';
 import type { LauncherState } from './launcher';
-import { MAX_PERFORM_SCENES, ZONE_COUNT, type Clip, type PerformanceSet, type Zone } from './types';
+import { MAX_PERFORM_SCENES, ZONE_COUNT, type Clip, type PerformanceSet, type Scene, type Zone } from './types';
 
 /**
  * The show as a file must hold it: without clips kept only because a running show was still playing them, or their
@@ -74,7 +74,7 @@ export function removeRow(set: PerformanceSet, row: number, keep: readonly strin
   return dropUnusedClips({ ...set, scenes }, keep);
 }
 
-export function changeRow(set: PerformanceSet, row: number, change: { name?: string; includeProtected?: boolean }): PerformanceSet {
+export function changeRow(set: PerformanceSet, row: number, change: Partial<Pick<Scene, 'name' | 'includeProtected' | 'follow'>>): PerformanceSet {
   return { ...set, scenes: set.scenes.map((s, i) => i === row ? { ...s, ...change } : s) };
 }
 

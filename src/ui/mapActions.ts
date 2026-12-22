@@ -4,6 +4,7 @@ import { selectionBox } from '../map/gestures';
 import { scaleAbout } from '../map/outline';
 import { linksLeftBehind } from '../map/targets';
 import type { EditAction } from '../map/editor';
+import type { VideoSource } from '../map/show';
 import { parseLook } from '../looks/drag';
 
 type Map = ReturnType<typeof useMap>;
@@ -120,4 +121,10 @@ export function mapActions(map: Map) {
       map.setSolo({ ...s, shapes: s.shapes.includes(shapeId) ? s.shapes.filter(id => id !== shapeId) : [...s.shapes, shapeId] });
     },
   };
+}
+
+/** Find…: asks for the file a moved video plays, and points every shape, scene and clip playing it there. */
+export async function findVideo(video: VideoSource, dispatch: (action: EditAction) => unknown): Promise<void> {
+  const file = await window.studio?.map?.findVideo(video.name);
+  if (file) dispatch({ type: 'relinkVideo', path: video.path, to: file.path, name: file.name });
 }

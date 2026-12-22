@@ -12,6 +12,8 @@ export const BPM_RANGE = { min: 40, max: 240 };
 const TAP_RESET = 2;
 /** Seconds without a MIDI clock tick before a show stops waiting for it and follows the music. */
 export const MIDI_SILENT_S = 2;
+/** Following the beat: how far from it an onset may land and still move it, the beats without one before any onset may, and how much stronger the onsets elsewhere must be to be the beat. */
+const DETECTED = { window: 0.2, lostBeats: 4, margin: 1.2 };
 const FOLLOW = {
   min: 85, max: 175,
   /** How far from the expected beat an onset may land, in beats. Onsets outside it never move the beat or the tempo. */
@@ -90,7 +92,7 @@ export class TempoClock {
   /** Beats are counted from an anchor: at time t, `beats` had passed. */
   private anchor: { t: number; beats: number } | null = null;
   private taps: number[] = [];
-  private midi = { running: false, ticks: 0, last: 0, gaps: [] as number[] };
+  private midi = { running: false, ticks: 0, base: 0, last: 0, gaps: [] as number[] };
 
   /** A new source carries the beat count on from where it was, so beat triggers and synced loops do not jump. */
   setSource(source: TempoSource): void {
@@ -98,10 +100,18 @@ export class TempoClock {
     const beats = this.currentBeats(this.lastT);
     this.source = source;
     this.anchor = { t: this.lastT, beats };
-    if (source === 'midi') this.midi.ticks = Math.round(beats * 24);
+    if (source === 'midi') this.countMidiFrom(beats);
+    if (source === 'beat') this.grid = { on: 0, off: 0, last: -Infinity };
     if (source === 'follow') { this.follow = newFollow(); this.bpm = foldBpm(this.bpm); }
   }
-  private currentBeats(t: number): number { return this.source === 'midi' ? this.midi.ticks / 24 : this.beatsAt(t); }
+  private currentBeats(t: number): number { return this.source === 'midi' ? this.midi.base + this.midiPosition(t) : this.beatsAt(t); }
+  /** Beats since MIDI Start, moving on between ticks. Just short of the next tick, so a beat never starts before its own tick. */
+  private midiPosition(t: number): number {
+    const { running, ticks, last } = this.midi;
+    return (ticks + (running ? Math.min(0.999, Math.max(0, (t - last) * this.bpm * 24 / 60)) : 0)) / 24;
+  }
+  /** Carries the whole count on. The place within the beat stays MIDI clock's own. */
+  private countMidiFrom(beats: number): void { this.midi.base = Math.round(beats - this.midi.ticks / 24); }
   /** A new tempo from the last moment the clock was read, so the beat count carries on without a jump. */
   setBpm(bpm: number): void {
     if (!Number.isFinite(bpm)) return;
@@ -127,10 +137,20 @@ export class TempoClock {
     } else this.downbeat(t);
   }
 
-  /** The detected beat (from BeatDetector): an onset starts a beat, and a trusted tempo is taken. */
-  detected(t: number, bpm: number | null): void {
+  private grid = { on: 0, off: 0, last: -Infinity };
+  /**
+   * The detected beat (from BeatDetector): an onset starts a beat, and a trusted tempo is taken. With a trusted tempo an
+   * onset between beats, such as an off-beat bass, starts none, unless those are the stronger ones or no other has come.
+   */
+  detected(t: number, bpm: number | null, strength = 1): void {
     if (this.source !== 'beat') return;
-    this.downbeat(t);
+    const g = this.grid, beats = this.beatsAt(t), side = Math.abs(beats - Math.round(beats)) > DETECTED.window ? 'off' : 'on';
+    g[side] += (strength - g[side]) * 0.25;
+    if (side === 'on' || !bpm || (t - g.last) * this.bpm / 60 >= DETECTED.lostBeats || g.off > DETECTED.margin * g.on) {
+      if (side === 'off') [g.on, g.off] = [g.off, g.on];
+      g.last = t;
+      this.downbeat(t);
+    }
     if (bpm) this.setBpm(bpm);
   }
 
@@ -346,14 +366,30 @@ export class TempoClock {
     const beat = Math.round(this.currentBeats(t));
     this.bars = ((beat % 4) + 4) % 4;
   }
+  /** Outside a show: the count starts again from 0 on this beat, and every loop and trigger that follows it with it. MIDI clock keeps its place within the beat. */
+  resync(t: number): void {
+    this.bars = 0;
+    if (this.source === 'midi') { this.midi.base -= Math.round(this.currentBeats(t)); return; }
+    // The press is a beat like any other, so an off-beat right after it cannot take the beat back.
+    const g = this.grid, beats = this.beatsAt(t);
+    if (Math.abs(beats - Math.round(beats)) > DETECTED.window) [g.on, g.off] = [g.off, g.on];
+    g.last = t;
+    this.anchor = { t, beats: 0 };
+    this.lastT = t;
+  }
   /** A new show starts with no correction from the last one. */
   clearBarStart(): void { this.bars = 0; }
   snapshot(t: number): { beats: number; bpm: number; state: FollowState; barOffset: number } {
     return { beats: this.currentBeats(t), bpm: this.bpm, state: this.followState, barOffset: this.bars };
   }
 
-  /** While following, MIDI Start from other gear must not move the show's beat count. */
-  midiStart(t: number): void { this.midi = { running: true, ticks: 0, last: t, gaps: [] }; if (this.source !== 'follow') this.anchor = { t, beats: 0 }; }
+  /** During a show MIDI Start starts a beat and keeps the count, which scenes that move on by themselves wait for. Outside one it starts from 0. */
+  midiStart(t: number): void {
+    const beats = this.currentBeats(t);
+    this.midi = { running: true, ticks: 0, base: 0, last: t, gaps: [] };
+    if (this.midiShow) this.countMidiFrom(beats);
+    if (this.source !== 'follow') this.anchor = { t, beats: 0 };
+  }
   /** Continue: carries on from where Stop left it. */
   midiContinue(t: number): void { this.midi.running = true; this.midi.last = t; }
   midiStop(): void { this.midi.running = false; }
@@ -374,7 +410,7 @@ export class TempoClock {
   advance(t: number): TempoState {
     if (!this.anchor) this.anchor = { t, beats: 0 };
     this.lastT = t;
-    const beats = this.source === 'midi' ? this.midi.ticks / 24 : this.beatsAt(t);
+    const beats = this.currentBeats(t);
     const beat = Math.floor(beats + 1e-9);
     return { bpm: this.bpm, phase: beats - beat, beat, bar: beats / 4 };
   }

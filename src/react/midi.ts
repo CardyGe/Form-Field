@@ -4,6 +4,7 @@
  */
 import type { Signals } from './signals';
 import { isMidimix } from './midimix';
+import { MIDI_SILENT_S } from './tempo';
 
 export type MidiStatus = { state: 'off' } | { state: 'on'; devices: string[] } | { state: 'unavailable'; reason: string };
 export interface MidiClockSink { midiTick(t: number): void; midiStart(t: number): void; midiContinue(t: number): void; midiStop(): void }
@@ -25,6 +26,10 @@ export class MidiInput {
   private users = 0;
   /** Users that play looks from the MIDImix, so its messages become signals even with the MIDI preference off. */
   private feeders = 0;
+  /** The port whose clock is used, when it last sent one (seconds), and whether it is started. */
+  private clockPort: { input: MIDIInput | undefined; at: number; running: boolean } | null = null;
+  /** The notes each port holds down. */
+  private readonly heldNotes = new Map<MIDIInput | undefined, Set<string>>();
 
   constructor(private readonly clock: MidiClockSink) {}
 
@@ -80,6 +85,8 @@ export class MidiInput {
         for (const input of this.wired) {
           if (connected.has(input)) continue;
           this.wired.delete(input);
+          this.releaseNotes(input);
+          if (this.clockPort?.input === input) this.clockPort = null;
           input.onmidimessage = null;
         }
         for (const input of connected) {
@@ -88,7 +95,8 @@ export class MidiInput {
           input.onmidimessage = e => {
             if (!e.data) return;
             // Fed alone, only the MIDImix plays: another controller (or its clock) stays out until MIDI is switched on.
-            if (this.enabled || (this.feeders && isMidimix(input))) this.receive(e.data, performance.now() / 1000);
+            // Timed as it reached the Mac: a busy moment here hands over late what came on time.
+            if (this.enabled || (this.feeders && isMidimix(input))) this.receive(e.data, Math.min(performance.now(), e.timeStamp || Infinity) / 1000, input);
             for (const listen of this.messages) listen(e.data, input);
           };
         }
@@ -103,11 +111,20 @@ export class MidiInput {
 
   stop(): void {
     this.enabled = false;
+    this.clockPort = null;
+    for (const input of [...this.heldNotes.keys()]) this.releaseNotes(input);
     this.closeIfUnused();
+  }
+
+  /** A note still down as its port goes will never send its note off. */
+  private releaseNotes(input: MIDIInput | undefined): void {
+    for (const name of this.heldNotes.get(input) ?? []) this.values[name] = 0;
+    this.heldNotes.delete(input);
   }
 
   private closeIfUnused(): void {
     if (this.enabled || this.users) return;
+    for (const input of [...this.heldNotes.keys()]) this.releaseNotes(input);
     if (this.access) this.access.onstatechange = null;
     for (const input of this.wired) input.onmidimessage = null;
     this.wired.clear();
@@ -127,9 +144,21 @@ export class MidiInput {
   /** For checks: as if these bytes had arrived. */
   inject(bytes: number[]): void { this.receive(Uint8Array.from(bytes), performance.now() / 1000); }
 
-  private receive(data: Uint8Array, t: number): void {
+  /**
+   * One port's clock at a time: gear that sends it on two ports would double the tempo. The first to send keeps it until it
+   * is silent, or until another port is started while this one is stopped.
+   */
+  private leadsClock(status: number, t: number, input: MIDIInput | undefined): boolean {
+    const port = this.clockPort, start = status === 0xfa || status === 0xfb;
+    if (port && port.input !== input && t - port.at < MIDI_SILENT_S && (port.running || !start)) return false;
+    this.clockPort = { input, at: t, running: start || (status !== 0xfc && port !== null && port.input === input && port.running) };
+    return true;
+  }
+
+  private receive(data: Uint8Array, t: number, input?: MIDIInput): void {
     const [status, a = 0, b = 0] = data;
     this.lastMessage = performance.now();
+    if ([0xf8, 0xfa, 0xfb, 0xfc].includes(status) && !this.leadsClock(status, t, input)) return;
     if (status === 0xf8) { this.clock.midiTick(t); return; }
     if (status === 0xfa) { this.clock.midiStart(t); return; }
     if (status === 0xfb) { this.clock.midiContinue(t); return; }
@@ -141,6 +170,11 @@ export class MidiInput {
     else if (kind === 0x80) { name = `midi.note.${channel}.${a}`; value = 0; }
     if (!name) return;
     this.values[name] = value;
+    if (kind !== 0xb0) {
+      const held = this.heldNotes.get(input) ?? new Set<string>();
+      if (value > 0) held.add(name); else held.delete(name);
+      this.heldNotes.set(input, held);
+    }
     // Learning takes a control as soon as it moves, a note only when it goes on.
     if (this.learning && (kind === 0xb0 || (kind === 0x90 && b > 0))) { const take = this.learning; this.learning = null; take(name); }
   }

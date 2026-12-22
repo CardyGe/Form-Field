@@ -58,12 +58,12 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
       return b && f ? { knob, cc: b.cc, control: b.control, layer: f.index, key: b.key, label: b.label, min: b.min, max: b.max, step: b.step } : null;
     });
     publishFollow({
-      surface: 'map', title: f?.shape.name ?? '', note: idle ?? (f ? null : 'Select a shape'), slots,
+      surface: 'map', title: f?.shape.name ?? '', note: idle ?? (f ? null : 'Select a shape'), slots, kinds: slots.map(slot => slot && f?.layer?.kind || null),
       values: slots.map(slot => slot && f?.layer ? f.layer.params[slot.key] ?? null : null),
       turn: slots.map(slot => slot && f?.layer ? pickupRef.current.direction(slot, f.layer.params[slot.key]) ?? null : null),
       waiting: slots.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: slots.map(slot => !!slot && !!f?.layer && knobPinsFor(latest.current.map.currentShow(), f.layer.kind)[slot.knob] === slot.key),
       faders: bindings.filter(item => item.kind === 'shape').map(item => ({ label: `${item.control} · ${item.label}` })),
-    });
+    }, (kind, knob, key) => { latest.current.map.dispatch({ type: 'setKnobPin', kind, knob, key }); });
   };
   useEffect(() => { publishRef.current(); });
   useEffect(() => () => publishFollow(null), []);

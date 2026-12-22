@@ -47,7 +47,7 @@ function rig() {
     },
     show: () => show, now: () => now, id: () => `L${++next}`, random: () => 0,
   });
-  let wall = initialWallPerform(), seen = 0;
+  let wall = initialWallPerform(), seen = 0, nextTick = 0, ticked = 0;
   /** One frame: the engine reads the clock, the service ticks, the wall lands what is due and reports it. */
   const step = () => {
     engine.read(now);
@@ -60,7 +60,18 @@ function rig() {
   /** MIDI clock at 120 BPM: 24 ticks a beat, a tick every 1/48 s. */
   const ticks = (count: number) => { for (let i = 0; i < count; i++) { now += 1000 / 48; engine.tempo.midiTick(now / 1000); step(); } };
   const run = (ms: number) => { const end = now + ms; while (now < end) { now += 1000 / 60; step(); } };
-  return { engine, saved, service, ticks, run, step, at: () => now, wall: () => wall };
+  /** Real time: 60 frames a second, with MIDI clock's ticks arriving between them, each up to `jitter` ms off. */
+  const live = (ms: number, jitter = 0) => {
+    const end = now + ms, tick = 1000 / 48;
+    if (!nextTick) nextTick = now + tick;
+    for (let i = 0; now < end; i++) {
+      now += 1000 / 60;
+      while (nextTick <= now) { engine.tempo.midiTick((nextTick + jitter * Math.sin(ticked++ * 12.9898)) / 1000); nextTick += tick; }
+      step();
+    }
+  };
+  const start = () => { engine.tempo.midiStart(now / 1000); nextTick = 0; };
+  return { engine, saved, service, show, sent, ticks, run, live, start, step, at: () => now, wall: () => wall };
 }
 
 test('a stopped MIDI clock never leaves a launch queued: the show follows the music and the launch lands', () => {
@@ -223,4 +234,72 @@ test('without a MIDI show nothing changes: MIDI clock as a plain source still wa
   c.advance(10);
   assert.equal(c.source, 'midi');
   assert.equal(c.snapshot(10).beats, 0);
+});
+
+test('MIDI Start in the middle of a show puts the beat on MIDI clock and keeps the count', () => {
+  const r = rig();
+  r.service.startShow();
+  r.run(10_370);
+  const before = r.engine.tempo.snapshot(r.at() / 1000).beats;
+  const started = r.at();
+  r.start();
+  r.live(4000);
+  let { beats } = r.engine.tempo.snapshot(r.at() / 1000);
+  const off = (position: number) => Math.abs(position - Math.round(position));
+  assert.equal(r.engine.tempo.source, 'midi');
+  assert.ok(off(beats - (r.at() - started) / 500) < 0.03, `the app beats with MIDI clock: ${beats}`);
+  assert.ok(Math.abs(beats - before - (r.at() - started) / 500) <= 0.53, 'the count carries on');
+
+  // Stop, a moment off the beat, and Start again.
+  r.engine.tempo.midiStop();
+  r.run(3210);
+  const again = r.at();
+  r.start();
+  r.live(4000);
+  ({ beats } = r.engine.tempo.snapshot(r.at() / 1000));
+  assert.ok(off(beats - (r.at() - again) / 500) < 0.03, `and again after a Stop: ${beats}`);
+});
+
+test('a second MIDI Start keeps the count, so a scene that moves on by itself still does', () => {
+  const r = rig();
+  r.show.performance.scenes[0].follow = { afterBars: 4, to: 'next' };
+  r.start();
+  r.service.startShow();
+  r.service.control({ kind: 'sendAllStart' }); r.service.control({ kind: 'sendAllEnd' });
+  r.live(500);
+  r.service.action({ type: 'bankNext' });
+  r.live(4000);
+  assert.equal(r.service.view().launcher.sceneIndex, 0);
+  const before = r.engine.tempo.snapshot(r.at() / 1000).beats;
+  r.engine.tempo.midiStop();
+  r.start();
+  assert.ok(Math.abs(r.engine.tempo.snapshot(r.at() / 1000).beats - before) <= 0.5, 'Start does not drop the count');
+  r.live(8000);
+  assert.equal(r.service.view().launcher.sceneIndex, 1);
+});
+
+for (const jitter of [0, 2]) test(`one press under MIDI clock is sent to the wall once or twice, not at every tick (ticks up to ${jitter} ms off)`, () => {
+  const r = rig();
+  r.show.performance.launchQuantize = '4bar';
+  r.start();
+  r.service.startShow();
+  r.service.control({ kind: 'sendAllStart' }); r.service.control({ kind: 'sendAllEnd' });
+  r.live(1300, jitter);
+  r.service.action({ type: 'bankNext' });
+  r.live(7000, jitter);
+  assert.equal(r.service.view().launcher.playing[0], 'ca');
+  const launches = r.sent.filter(m => m.type === 'performLaunch').length;
+  assert.ok(launches <= 3, `${launches} sends`);
+});
+
+test('between MIDI ticks the beat moves on, and never starts a beat before its tick', () => {
+  const c = new TempoClock();
+  c.setSource('midi');
+  c.midiStart(0);
+  const tick = 0.5 / 24;
+  for (let i = 1; i <= 23; i++) c.midiTick(i * tick);
+  assert.ok(Math.abs(c.advance(23.5 * tick).phase - 23.5 / 24) < 0.001);
+  assert.equal(c.advance(30 * tick).beat, 0, 'a late tick holds the beat');
+  c.midiTick(30 * tick);
+  assert.deepEqual([c.advance(30 * tick).beat, c.advance(30 * tick).phase], [1, 0]);
 });

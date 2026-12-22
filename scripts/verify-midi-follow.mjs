@@ -58,6 +58,41 @@ try {
     assert.ok(await studio.getByText('MIDI map', { exact: false }).first().isVisible());
     await studio.keyboard.press('Escape');
   });
+  await check('right-click a knob in the MIDI map pins a setting to it, and clears a pin that is not on a dial', async () => {
+    // A MIDImix that is not there: this page's own fake port.
+    await studio.keyboard.press('Meta+1');
+    await studio.waitForTimeout(500);
+    await studio.evaluate(() => {
+      const port = window.__port = { name: 'MIDI Mix', state: 'connected', onmidimessage: null };
+      navigator.requestMIDIAccess = async () => ({ inputs: new Map([['p', port]]), outputs: new Map(), onstatechange: null, sysexEnabled: false });
+    });
+    await studio.keyboard.press('Meta+4');
+    await studio.getByRole('button', { name: 'Add scene' }).first().click();
+    await studio.locator('[data-cell="0-0"]').click();
+    await studio.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click();
+    await studio.locator('[data-cell="0-0"][data-filled="true"]').waitFor({ timeout: 5000 });
+    await toggle();
+    await overlay.waitFor({ timeout: 3000 });
+    const dials = (await studio.getByRole('group', { name: 'Live dials' }).innerText()).toLowerCase();
+    const labels = await overlay.locator('.mm-cell').evaluateAll(list => list.map(c => c.querySelector('.mm-label').textContent));
+    const from = labels.findIndex((label, i) => i >= 8 && label && !dials.includes(label.toLowerCase()));
+    assert.ok(from >= 0, `every knob is a dial: ${labels.join(', ')}`);
+    const to = 23, cell = i => overlay.locator('.mm-cell').nth(i);
+    const cc = [16, 20, 24, 28, 46, 50, 54, 58][to % 8] + Math.floor(to / 8);
+    await cell(from).click({ button: 'right' });
+    const map = studio.getByRole('menuitem', { name: 'Map MIDI' });
+    await map.waitFor({ timeout: 3000 });
+    await studio.screenshot({ path: path.join(out, 'overlay-pin-menu.png') });
+    await map.click();
+    await studio.evaluate(cc => window.__port.onmidimessage({ data: Uint8Array.from([0xb0, cc, 60]), timeStamp: performance.now() }), cc);
+    await studio.waitForTimeout(300);
+    assert.match(await cell(to).getAttribute('class'), /pinned|waiting/);
+    assert.equal(await cell(to).locator('.mm-label').textContent(), labels[from]);
+    await cell(to).click({ button: 'right' });
+    await studio.getByRole('menuitem', { name: /^Clear MIDI · knob 8, row 3/ }).click();
+    await studio.waitForTimeout(300);
+    assert.notEqual(await cell(to).locator('.mm-label').textContent(), labels[from]);
+  });
 } finally {
   await app.close();
 }

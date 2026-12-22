@@ -29,12 +29,12 @@ export function usePerformKnobs(map: ReturnType<typeof useMap>, shown: ReturnTyp
     const layers = t ? m.currentShow().sources.find(source => source.id === t.sourceId)?.project.layers : undefined;
     const live = s.map(slot => slot && routeKnob(true, slot.cc, s, morphogenModeOn()) ? slot : null);
     publishFollow({
-      surface: 'perform', title: t?.clip.name ?? '', note: t ? null : b ? 'Look is open for editing' : 'Select a clip', slots: live,
+      surface: 'perform', title: t?.clip.name ?? '', note: t ? null : b ? 'Look is open for editing' : 'Select a clip', slots: live, kinds: live.map(slot => slot && layers?.[slot.layer]?.kind || null),
       values: live.map(slot => slot ? layers?.[slot.layer]?.params[slot.key] ?? null : null),
       turn: live.map((slot, i) => slot ? pickupRef.current.direction(slot, layers?.[slot.layer]?.params[slot.key] ?? 0) ?? null : null),
       waiting: live.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: live.map(slot => !!slot && !!layers?.[slot.layer] && knobPinsFor(m.currentShow(), layers[slot.layer].kind)[slot.knob] === slot.key),
       faders: Array.from({ length: 8 }, (_, i) => ({ label: `Zone ${i + 1}` })),
-    });
+    }, (kind, knob, key) => { latest.current.map.dispatch({ type: 'setKnobPin', kind, knob, key }); });
   };
   useEffect(() => { publishRef.current(); });
   useEffect(() => () => publishFollow(null), []);

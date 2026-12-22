@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MapMidiPickup } from '../src/map/midimix';
-import { getFollow, getOverlayOpen, publishFollow, setOverlayOpen, subscribeFollow, toggleOverlay, type FollowState } from '../src/ui/midi-follow-store';
+import { getFollow, pinFollowed, getOverlayOpen, publishFollow, setOverlayOpen, subscribeFollow, toggleOverlay, type FollowState } from '../src/ui/midi-follow-store';
 
 const state = (values: (number | null)[] = Array(24).fill(null)): FollowState => ({
-  surface: 'map', title: 'Shape', note: null, slots: Array(24).fill(null), values, waiting: Array(24).fill(false), turn: Array(24).fill(null), pinned: Array(24).fill(false), faders: [],
+  surface: 'map', title: 'Shape', note: null, slots: Array(24).fill(null), kinds: Array(24).fill(null), values, waiting: Array(24).fill(false), turn: Array(24).fill(null), pinned: Array(24).fill(false), faders: [],
 });
 
 test('publishing replaces the state and clearing empties it', () => {
@@ -48,4 +48,15 @@ test('pickup says whether a knob has caught its setting', () => {
   assert.equal(pickup.caught(16), false);
   pickup.move(binding, 0.5, 0.5);
   assert.equal(pickup.caught(16), true);
+});
+
+test('a pin made or cleared in the overlay reaches the screen the knobs follow now', () => {
+  const seen: unknown[] = [];
+  publishFollow(state(), () => seen.push('old'));
+  publishFollow(state(), (kind, knob, key) => seen.push([kind, knob, key]));
+  pinFollowed('moire', 3, null);
+  assert.deepEqual(seen, [['moire', 3, null]], 'the same content still hands over the latest way to change it');
+  publishFollow(null);
+  pinFollowed('moire', 3, null);
+  assert.equal(seen.length, 1, 'with no screen there is nothing to change');
 });

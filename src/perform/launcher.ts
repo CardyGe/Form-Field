@@ -182,6 +182,15 @@ export function retime(s: LauncherState, clock: ClockSnapshot, set: PerformanceS
   return { ...s, queue, followAtBeat };
 }
 
+/** A scene's follow rule was edited: one still queued counts from where it lands, the one playing from the next bar, never from its past. */
+export function refollow(s: LauncherState, set: PerformanceSet, rows: ReadonlySet<number>, clock: ClockSnapshot, nowMs: number, random: () => number = Math.random): LauncherState {
+  const queue = s.queue.map(l => l.sceneIndex !== null && rows.has(l.sceneIndex)
+    ? { ...l, followAtBeat: followBeat(set.scenes[l.sceneIndex], l.beat), followChoices: followChoices(set.scenes[l.sceneIndex], l.sceneIndex, set.scenes) } : l);
+  const scene = rows.has(s.sceneIndex) ? set.scenes[s.sceneIndex] : undefined;
+  if (!scene) return { ...s, queue };
+  return { ...s, queue, followAtBeat: followBeat(scene, nextBoundary(clock, nowMs, '1bar', 0).beat), followTarget: pickFollow(followChoices(scene, s.sceneIndex, set.scenes), random) };
+}
+
 /** Records which zones of a launch reached the wall. Any other zone stays queued, and retime moves it to the next bar. */
 export function landed(s: LauncherState, launchId: string, zones: readonly number[], nowMs: number, random: () => number = Math.random): LauncherState {
   const launch = s.queue.find(l => l.id === launchId);

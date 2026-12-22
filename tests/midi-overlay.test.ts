@@ -5,7 +5,7 @@ import { overlayCells } from '../src/ui/MidiOverlay';
 import type { FollowState } from '../src/ui/midi-follow-store';
 
 const slot = (knob: number, over: Partial<KnobSlot> = {}): KnobSlot => ({ knob, cc: knobCc(knob), control: 'Knob', layer: 0, key: `k${knob}`, label: `Label ${knob}`, min: 0, max: 2, step: .01, ...over });
-const base = (): FollowState => ({ surface: 'map', title: 'T', note: null, slots: Array(24).fill(null), values: Array(24).fill(null), waiting: Array(24).fill(false), turn: Array(24).fill(null), pinned: Array(24).fill(false), faders: [] });
+const base = (): FollowState => ({ surface: 'map', title: 'T', note: null, slots: Array(24).fill(null), kinds: Array(24).fill(null), values: Array(24).fill(null), waiting: Array(24).fill(false), turn: Array(24).fill(null), pinned: Array(24).fill(false), faders: [] });
 
 test('24 cells, row by row, empty where no setting is mapped', () => {
   const cells = overlayCells(base());

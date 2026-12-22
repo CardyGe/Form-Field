@@ -258,6 +258,8 @@
   .pf-zone b { grid-row: 1; }
   .pf-scene { min-height: 32px; }
   .pf-rows > .pf-row { min-height: 32px; }
+  /* All 16 scenes fit at 1512 x 982. */
+  .pf-rows[data-density="compact"] > .pf-row, .pf-rows[data-density="compact"] .pf-scene { min-height: 26px; }
   .pf-projector:not(.on):not(:disabled) { background: var(--ff-accent); border-color: var(--ff-accent); color: var(--ff-accent-ink); }
 }
 

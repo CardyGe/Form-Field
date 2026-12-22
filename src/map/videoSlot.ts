@@ -8,7 +8,7 @@ import type { Signals } from '../react/signals';
 import type { Gpu, Texture } from './gpu';
 import type { VideoSource } from './show';
 import { videoClock, videoLoop, videoRate } from './videoRate';
-import { videoUrl } from './videoUrl';
+import { videoMissing, videoUrl } from './videoUrl';
 
 export type VideoState = 'loading' | 'playing' | 'missing' | 'unplayable';
 
@@ -131,9 +131,7 @@ export class VideoSlot {
   /** Missing (the file is gone or not allowed) or unplayable (a format the player cannot decode). */
   private async failed(): Promise<void> {
     const url = this.video.currentSrc || videoUrl(this.source.path), generation = this.generation;
-    let state: VideoState;
-    try { const res = await fetch(url, { method: 'HEAD' }); state = res.status === 404 || res.status === 403 ? 'missing' : 'unplayable'; }
-    catch { state = 'missing'; }
+    const state: VideoState = await videoMissing(url) ? 'missing' : 'unplayable';
     if (generation === this.generation) this.state = state;
   }
 }

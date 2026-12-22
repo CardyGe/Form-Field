@@ -10,6 +10,8 @@ export interface CheckStats {
   prepareMs?: Record<string, number>;
   /** Control signals the MIDImix layout uses (as links name them, e.g. midi.cc.1.19). Left out, the clash check is skipped. */
   midiInputs?: readonly string[];
+  /** Videos (by id) whose file is gone. */
+  missing?: ReadonlySet<string>;
   /** The tempo that sets how long a bar is; 128 BPM when left out. */
   bpm?: number;
 }
@@ -60,6 +62,11 @@ export function checkSet(show: ShowDocument, stats: CheckStats = {}): CheckResul
   for (const sc of set.scenes) {
     const n = new Set(sc.cells.map(id => clipById.get(id ?? '')?.sourceId).filter((id): id is string => !!id)).size;
     if (n > MAX_RENDERERS) out.push({ level: 'error', zone: null, message: `Scene "${sc.name}" needs ${n} looks at once, and the projector can only draw ${MAX_RENDERERS}. Remove some clips from it.` });
+  }
+
+  for (const c of set.clips) if (stats.missing?.has(c.sourceId)) {
+    const zone = set.zones.findIndex((_, z) => clipsIn(z).includes(c));
+    out.push({ level: 'error', zone: zone >= 0 ? zone : null, message: `${c.name} is missing its file. Right-click the clip and choose Find….` });
   }
 
   const barMs = BEATS_PER_BAR * 60000 / (stats.bpm && stats.bpm > 0 ? stats.bpm : DEFAULT_BPM);

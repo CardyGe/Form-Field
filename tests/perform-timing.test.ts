@@ -502,3 +502,28 @@ test('follow in saved preferences is refused', () => {
     assert.equal(new ReactivityEngine().prefs.tempo, 'beat');
   });
 });
+
+test('Resync outside a show starts the beat count again, so loops and triggers start with the bar; during a show it moves only the bar', t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const engine = new ReactivityEngine();
+  engine.setPrefs({ tempo: 'fixed', bpm: 120 });
+  engine.tempo.advance(0);
+  now = 3200;
+  engine.setBarStart();
+  assert.deepEqual([engine.tempo.snapshot(3.2).beats, engine.tempo.snapshot(3.2).barOffset], [0, 0]);
+  assert.ok(Math.abs(engine.tempo.advance(5.2).bar - 1) < 1e-9);
+
+  engine.beginShowClock();
+  now = 6200;
+  engine.setBarStart();
+  assert.ok(Math.abs(engine.tempo.snapshot(6.2).beats - 6) < 1e-9, 'the count carries on during a show');
+  assert.equal(engine.tempo.barOffset, 2);
+
+  const midi = new TempoClock();
+  midi.setSource('midi');
+  midi.midiStart(0);
+  for (let i = 1; i <= 24 * 5 + 3; i++) midi.midiTick(i * 0.5 / 24);
+  midi.resync((24 * 5 + 3) * 0.5 / 24);
+  assert.ok(Math.abs(midi.snapshot((24 * 5 + 3) * 0.5 / 24).beats - 3 / 24) < 1e-6, 'MIDI clock keeps its place within the beat');
+});

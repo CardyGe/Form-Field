@@ -11,13 +11,13 @@ import type { MidiInput } from '../react/midi';
 import type { Signals } from '../react/signals';
 import type { TempoClock } from '../react/tempo';
 import { applyControl, holdForReconnect, initialControls, knobOffset, speedFactor, type ControlEvent, type ControlValues, type PerformAction } from './controls';
-import { armList, bankBack, bankNext, initialLauncher, landed, launchNow, queueCell, queueScene, queueZone, retime, returnZone, stopZone, type Launch, type LauncherState } from './launcher';
+import { armList, bankBack, bankNext, initialLauncher, landed, launchNow, queueCell, queueScene, queueZone, refollow, retime, returnZone, stopZone, type Launch, type LauncherState } from './launcher';
 import { PerformMidimix } from './midimix';
 import { linkedZones, zoneShapes, type ZonePicture } from './resolve';
 import { bandSignal, breathValue, BURST_TIMES, reactionSpeed, stepReaction, unit, zoneBrightness, type ReactionState } from './reaction';
 import { dueFollow } from './sequence';
 import { beatAt, LATE_GRACE_MS, launchPhaseOffset, msAtBeat, nextBoundary, type ClockSnapshot } from './timing';
-import { BEATS_PER_BAR, STUCK_AFTER_BARS, ZONE_COUNT, type Clip } from './types';
+import { BEATS_PER_BAR, STUCK_AFTER_BARS, ZONE_COUNT, type Clip, type Scene } from './types';
 import { MAX_WALL_LAUNCHES, shiftLaunch, toSystemMs, type PerformValues, type WallLaunch } from './wall-perform';
 
 export interface PerformView {
@@ -56,6 +56,8 @@ const IN_FLIGHT_MS = 250;
 const CANCEL_RACE_MS = 50;
 /** How far the clock may drift from a queued launch before it is sent again, and how near the bar it is left alone. */
 const DRIFT_MS = 10, DRIFT_SETTLED_MS = 50;
+/** A launch far off may drift by this share of its wait first: a tempo reading wobbles, and that wobble grows with the distance. */
+const DRIFT_SHARE = 0.01;
 const HUE_RANGE = 180;
 const CEILING = ZONE_COUNT - 1;
 /** The launcher names the waiting ceiling part of a launch with this suffix. */
@@ -105,6 +107,8 @@ export class PerformService {
   private hardwareBursts = Array.from({ length: ZONE_COUNT }, () => false);
   private reaction = calm();
   private signals: Signals = {};
+  /** The scenes as last seen, to notice a follow rule edited (or undone) while the show runs. */
+  private scenes: readonly Scene[] | null = null;
   private lastFrame: number | null = null;
   private valuesAt = -Infinity;
   private valuesKey = '';
@@ -321,6 +325,7 @@ export class PerformService {
     if (this.deps.wall.isOpen()) {
       this.landEmpty(now);
       this.moveWaiting(now);
+      this.takeRules(now);
       this.queueFollow(now);
       this.followDrift(now);
     }
@@ -565,6 +570,14 @@ export class PerformService {
     for (const l of this.launcher.queue) if (l.changes.length === 0 && l.atMs <= now) this.launcher = landed(this.launcher, l.id, [], now, this.deps.random);
   }
 
+  private takeRules(now: number): void {
+    const set = this.deps.show().performance, before = this.scenes;
+    if (before === set.scenes) return;
+    this.scenes = set.scenes;
+    const rows = new Set(set.scenes.flatMap((s, i) => before && JSON.stringify(s.follow) !== JSON.stringify(before[i]?.follow) ? [i] : []));
+    if (rows.size) this.launcher = refollow(this.launcher, set, rows, this.deps.clock.snapshot(now), now, this.deps.random);
+  }
+
   private queueFollow(now: number): void {
     const set = this.deps.show().performance, clock = this.deps.clock.snapshot(now);
     const row = dueFollow(this.launcher, set, beatAt(clock, now + FOLLOW_LOOKAHEAD_MS), this.deps.random);
@@ -576,7 +589,7 @@ export class PerformService {
 
   private followDrift(now: number): void {
     const clock = this.deps.clock.snapshot(now);
-    if (this.launcher.queue.some(l => l.atMs > now + DRIFT_SETTLED_MS && Math.abs(msAtBeat(clock, l.beat) - l.atMs) > DRIFT_MS)) this.retimeQueue(now);
+    if (this.launcher.queue.some(l => l.atMs > now + DRIFT_SETTLED_MS && Math.abs(msAtBeat(clock, l.beat) - l.atMs) > Math.max(DRIFT_MS, DRIFT_SHARE * (l.atMs - now)))) this.retimeQueue(now);
   }
 
   // ---- Values ----
@@ -665,6 +678,7 @@ export class PerformService {
     this.hardwareBursts.fill(false);
     this.reaction = calm();
     this.signals = {};
+    this.scenes = null;
     this.lastFrame = null;
     this.valuesAt = -Infinity;
     this.valuesKey = '';

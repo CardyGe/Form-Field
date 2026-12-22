@@ -22,7 +22,12 @@ const LEARN = 'knob-pin';
 /** The row's onContextMenu: opens the menu for a setting a knob can play, and leaves the browser's menu alone otherwise. */
 export function knobPinMenu(api: KnobPinApi | null, d: ParameterDefinition): ((e: MouseEvent) => void) | undefined {
   if (!api || !canKnob(d)) return undefined;
-  return e => { e.preventDefault(); change({ x: e.clientX, y: e.clientY, label: d.label, key: d.key, api }); };
+  return e => askKnobPin(e, api, d);
+}
+/** Opens the menu for a setting already known to suit a knob. */
+export function askKnobPin(e: MouseEvent, api: KnobPinApi, { key, label }: { key: string; label: string }): void {
+  e.preventDefault();
+  change({ x: e.clientX, y: e.clientY, label, key, api });
 }
 
 export function KnobPinMenu() {
@@ -49,7 +54,7 @@ export function KnobPinMenu() {
   };
   const pinned = open ? pinnedKnobOf(open.api.pins, open.key) : undefined;
   return <>
-    {open && <MapMenu x={open.x} y={open.y} label={`Map ${open.label}`} onClose={() => change(null)} entries={[
+    {open && <MapMenu className="mm-menu" x={open.x} y={open.y} label={`Map ${open.label}`} onClose={() => change(null)} entries={[
       { kind: 'item', label: 'Map MIDI', onSelect: () => learn(open) },
       ...(pinned !== undefined ? [{ kind: 'item' as const, label: `Clear MIDI · knob ${pinned % 8 + 1}, row ${Math.floor(pinned / 8) + 1}`, onSelect: () => open.api.set(pinned, null) }] : []),
     ]} />}

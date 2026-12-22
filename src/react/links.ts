@@ -41,14 +41,14 @@ export function evaluate(base: number, range: Range, links: Link[], signals: Sig
   return Math.min(range.max, Math.max(range.min, value));
 }
 
-/** The actions fired between two frames of signals. */
+/** The actions fired between two frames of signals. A count below 0 is a Resync just ahead of its beat: beat 0 itself fires nothing. */
 export function fire(triggers: Trigger[], prev: Signals, now: Signals): TriggerAction[] {
   const out: TriggerAction[] = [];
   for (const t of triggers) {
     if (!t.on) continue;
     const a = prev[t.input], b = now[t.input];
     if (b === undefined) continue;
-    if (t.when === 'on' ? (a ?? 0) < 0.5 && b >= 0.5 : a !== undefined && t.every >= 1 && Math.floor(b / t.every) > Math.floor(a / t.every)) out.push(t.action);
+    if (t.when === 'on' ? (a ?? 0) < 0.5 && b >= 0.5 : a !== undefined && a >= 0 && t.every >= 1 && Math.floor(b / t.every) > Math.floor(a / t.every)) out.push(t.action);
   }
   return out;
 }
