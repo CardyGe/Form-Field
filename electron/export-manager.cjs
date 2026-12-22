@@ -246,6 +246,7 @@ class ExportManager {
     this.onProgress = onProgress;
     this.records = new Map();
     this.registry = {};
+    this.registryRecoveryError = null;
     this.admissionQueue = Promise.resolve();
     this.initializing = this.initialize();
   }
@@ -261,7 +262,10 @@ class ExportManager {
       // A damaged list never stops the app: it is kept aside, and the next export starts a new one.
       if (error.code !== 'ENOENT') {
         console.error(`Export queue set aside: ${error.message}`);
-        await fs.rename(index, `${index}.damaged-${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`).catch(problem => console.error(problem));
+        await fs.rename(index, `${index}.damaged-${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`).catch(problem => {
+          this.registryRecoveryError = problem;
+          console.error(problem);
+        });
       }
     }
     for (const [id, directory] of Object.entries(this.registry)) {
@@ -372,6 +376,7 @@ class ExportManager {
 
   async admitExport(request) {
     await this.initializing;
+    if (this.registryRecoveryError) throw new Error('The damaged export list could not be preserved. Restart the app after resolving the file access problem before starting an export.');
     if ([...this.records.values()].some(isActive)) throw new Error('Finish or cancel the current export before starting another.');
     const validated = validateRequest(request, this.defaultExportDir);
     const capability = await this.capabilities();

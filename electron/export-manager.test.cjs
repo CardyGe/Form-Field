@@ -434,6 +434,32 @@ test('a damaged export list is kept aside and the app starts with an empty one',
   }
 });
 
+test('failed quarantine keeps the damaged export list intact and refuses replacement', async () => {
+  const { manager, options, job, request } = await createContext('quarantine-failed-');
+  await manager.cancelExport(job.id);
+  const index = path.join(options.jobsDirectory, 'index.json'), damaged = '{"recoverable';
+  await fs.writeFile(index, damaged);
+  const rename = fs.rename;
+  let restarted;
+  try {
+    fs.rename = async (from, to) => {
+      if (from === index) throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+      return rename(from, to);
+    };
+    restarted = new ExportManager(options);
+    assert.deepEqual(await restarted.listJobs(), []);
+  } finally { fs.rename = rename; }
+  await assert.rejects(restarted.beginExport(request), /could not be preserved/);
+  assert.equal(await fs.readFile(index, 'utf8'), damaged);
+  assert.equal((await fs.readdir(options.jobsDirectory)).some(name => name.startsWith('index.json.damaged-')), false);
+  const recovered = new ExportManager(options);
+  await recovered.listJobs();
+  const kept = (await fs.readdir(options.jobsDirectory)).find(name => name.startsWith('index.json.damaged-'));
+  assert.equal(await fs.readFile(path.join(options.jobsDirectory, kept), 'utf8'), damaged);
+  const next = await recovered.beginExport(request);
+  await recovered.cancelExport(next.id);
+});
+
 test('an export that could not be listed does not block the ones after it', async () => {
   const { manager, options, job, request } = await createContext('unlisted-');
   await manager.cancelExport(job.id);

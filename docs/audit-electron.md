@@ -37,3 +37,7 @@ The source report already refuted layer-kind list mismatch, Live settings size o
 - `git diff --check`: passed.
 
 - Optional broad `npm test` run was stopped after about two minutes while the unrelated `meridian-evolve.test.ts` CPU simulation was still running. No failure had been reported; the broad suite is not claimed as passed. The focused checks above completed.
+
+## Independent review follow-up
+
+A failed quarantine rename previously allowed the next export to replace the damaged index. The app now still starts, but refuses new export admission for that session when preservation failed. Resolve file access and restart to retry preservation. A regression injects EBUSY, verifies the original bytes survive a refused export, then restarts and verifies successful quarantine and export admission. All 33 export-manager tests pass after this fix.
