@@ -56,6 +56,8 @@ const IN_FLIGHT_MS = 250;
 const CANCEL_RACE_MS = 50;
 /** How far the clock may drift from a queued launch before it is sent again, and how near the bar it is left alone. */
 const DRIFT_MS = 10, DRIFT_SETTLED_MS = 50;
+/** A launch far off may drift by this share of its wait first: a tempo reading wobbles, and that wobble grows with the distance. */
+const DRIFT_SHARE = 0.01;
 const HUE_RANGE = 180;
 const CEILING = ZONE_COUNT - 1;
 /** The launcher names the waiting ceiling part of a launch with this suffix. */
@@ -576,7 +578,7 @@ export class PerformService {
 
   private followDrift(now: number): void {
     const clock = this.deps.clock.snapshot(now);
-    if (this.launcher.queue.some(l => l.atMs > now + DRIFT_SETTLED_MS && Math.abs(msAtBeat(clock, l.beat) - l.atMs) > DRIFT_MS)) this.retimeQueue(now);
+    if (this.launcher.queue.some(l => l.atMs > now + DRIFT_SETTLED_MS && Math.abs(msAtBeat(clock, l.beat) - l.atMs) > Math.max(DRIFT_MS, DRIFT_SHARE * (l.atMs - now)))) this.retimeQueue(now);
   }
 
   // ---- Values ----
