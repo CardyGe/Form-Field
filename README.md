@@ -335,13 +335,17 @@ For sharing, `npm run build:signal` creates the static site in `work/signal-melt
 
 1. Put the camera at the wall you are projecting on, facing out at the people. Keep the projected picture out of the camera's view, or the artwork reacts to itself.
 2. Open **Live**. The first time, macOS asks for camera access. If it was refused, allow Form & Field in System Settings › Privacy & Security › Camera and reopen the app.
-3. Choose the camera under **Source**. **Test pattern** gives moving shapes to try a look without a camera, and **Use a video file** plays a clip in the preview.
+3. Choose the camera under **Source**. **Test pattern** gives moving shapes to try a look without a camera, and **Use a video file** plays a clip in the preview. A camera that is disconnected starts again by itself when it is plugged back in.
 4. Tick **Show tracking** to see the camera with the movement it has found drawn over it. Use the four **Area** sliders to leave out screens, curtains and bystanders. Raise **Camera noise floor** if a still room lights up; raise **Sensitivity** if gestures barely register. This view only ever appears on your screen.
 5. Choose the projector under **Display** and press **Open output**. The artwork fills that display. **Close output** takes it down; Esc never closes a projector.
 
 **Blackout** (or **B**, on any screen) makes the output black at once while everything keeps running. **Clear** wipes the artwork.
 
 **Paint** is the first look. Moving lays down opaque, bristly strokes of colour; standing still lets them fade. Movement response sets how readily paint appears, Stroke length and Spread shape each throw, Bristle goes from broad strokes to fine hairs, Fade time is how long paint lasts, and Colour change is how quickly the colour moves through the palette.
+
+Every slider takes a typed number: click its value. Double-click the slider or its label to reset it.
+
+**Kaleidoscope** folds the camera or a video into a turning pattern. **Symmetry** and **Mirrors** or **Repeat size** set the fold, and **Spin** turns it. **Spiral** wraps the picture inward instead, at the speed of **Zoom**.
 
 **Smoke** is the second look. Choose it under **Look**. People are made of smoke: their shape fills with churning smoke in the palette's colours, and moving tears smoke off them. Their camera picture never appears on the wall.
 

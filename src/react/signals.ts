@@ -4,6 +4,8 @@
  * tempo.bpm; midi.cc.<channel>.<number> (0..1); midi.note.<channel>.<number> (velocity 0..1, 0 when off).
  */
 export type Signals = Record<string, number>;
+/** An output that has heard nothing for this long lets go of the last signals: the operator page may have crashed mid-beat. */
+export const STALE_SIGNALS_MS = 500;
 export const MAX_SIGNALS = 600;
 const NAME = /^[a-z]+(\.[a-z0-9]+){1,3}$/;
 

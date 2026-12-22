@@ -19,7 +19,7 @@ export function MorphogenPanel({ s, update, reactFor, midimix }: { s: LiveSettin
     const choices = MORPH_CHOICES[c.key];
     if (choices) return <label key={c.key} className="stacked-label" title={c.description}>{c.label}<select aria-label={c.label} value={s.morphogen[c.key]} onChange={e => set(c.key, Number(e.target.value))}>
       {choices.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>;
-    return <Slider key={c.key} label={c.label} value={s.morphogen[c.key]} min={c.min} max={c.max} step={c.step} onChange={value => set(c.key, value)}
+    return <Slider key={c.key} label={c.label} value={s.morphogen[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} onChange={value => set(c.key, value)}
       react={c.step < 1 ? reactFor(`live.morphogen.${c.key}`) : undefined} />;
   };
   return <>
@@ -27,7 +27,7 @@ export function MorphogenPanel({ s, update, reactFor, midimix }: { s: LiveSettin
     {midimix !== undefined && <p className="react-status" role="status">{midimixStatusText(midimix)}</p>}
     <label className="stacked-label">Morph to look<select aria-label="Morph to look" value={cue.look} onChange={e => chooseLook(Number(e.target.value))}>
       {MORPH_LOOKS.map((look, i) => <option key={look.id} value={i}>{look.name}</option>)}</select></label>
-    <Slider label="Morph time" value={cue.seconds} min={0} max={32} step={.5} unit=" s" onChange={seconds => move({ seconds })} />
+    <Slider label="Morph time" value={cue.seconds} min={0} max={32} step={.5} reset={4} unit=" s" onChange={seconds => move({ seconds })} />
     <div className="live-starts" role="group" aria-label="Performance moves">
       <button className={`text-button ${cue.hold ? 'on' : ''}`} aria-pressed={cue.hold} title="Stops growth while light and colour keep moving" onClick={() => move({ hold: !cue.hold })}>Hold</button>
       <button className="text-button" title="A nearby variation of this look" onClick={() => move({ mutate: cue.mutate + 1 })}>Mutate</button>

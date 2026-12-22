@@ -106,6 +106,9 @@
 
   /* Camera, Map and Perform draw over Create, between the top bar and the status line. */
   .live-shell { top: 48px; bottom: 26px; }
+  /* A workspace that failed: one line and one button, in its place. */
+  .panel-failed { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ff-text); font-size: 12px; }
+  .panel-failed > p { margin: 0; }
   /* Create's focus mode gives the picture everything but the status line, which every workspace keeps. */
   .focus-preview[data-workspace="studio"] > .top-bar, .focus-preview[data-workspace="studio"] > .studio-toolbar { display: none; }
 }
@@ -118,7 +121,9 @@
   .live-control > span { display: contents; }
   .live-control input[type="range"] { order: 2; appearance: none; height: 28px; margin: 0; border: 0; background: linear-gradient(var(--ff-line2), var(--ff-line2)) center / 100% 2px no-repeat; accent-color: auto; cursor: pointer; }
   .live-control input[type="range"]::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--ff-text); }
-  .live-control output { order: 3; text-align: right; }
+  .live-control :is(output, .live-value) { order: 3; text-align: right; }
+  .live-control .live-value { width: 100%; min-width: 0; height: 20px; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--ff-text); font: inherit; font-variant-numeric: tabular-nums; cursor: text; }
+  .live-control .live-value:disabled { opacity: .45; }
   .live-check input, input[type="checkbox"], input[type="radio"] { accent-color: var(--ff-accent); }
   .map-status { min-height: 26px; padding: 0 12px; }
   .map-sound-strip { padding: 4px 12px; gap: 4px 16px; }

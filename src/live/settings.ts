@@ -126,6 +126,12 @@ export const KALEIDOSCOPE_LIVE = {
   spin: { min: -1, max: 1, default: .1 },
   zoom: { min: -4, max: 4, default: 1 },
 };
+export const KALEIDOSCOPE_CONTROLS: LiveControl<'sectors' | 'cell' | 'spin' | 'zoom'>[] = [
+  { key: 'sectors', label: 'Mirrors', ...KALEIDOSCOPE_LIVE.sectors, step: 1 },
+  { key: 'cell', label: 'Repeat size', ...KALEIDOSCOPE_LIVE.cell, step: .01 },
+  { key: 'spin', label: 'Spin', ...KALEIDOSCOPE_LIVE.spin, step: .01 },
+  { key: 'zoom', label: 'Zoom', ...KALEIDOSCOPE_LIVE.zoom, step: .05 },
+];
 
 export const PAINT_CONTROLS: LiveControl[] = [
   { key: 'response', label: 'Movement response', min: 0, max: 3, step: .01, default: 1 },
@@ -345,6 +351,13 @@ export function validateLiveSettings(value: unknown): LiveSettings {
 }
 
 /** Keep an explicit display choice across disconnection; only choose a default when none was selected. */
+/** Settings as saved on disk, opened again: a Meridian move held when the app last closed is let go. */
+export function readSavedLive(saved: unknown): LiveSettings {
+  const settings = validateLiveSettings(saved);
+  for (const key of MERIDIAN_LIVE_MOVES) settings.meridian[key] = 0;
+  return settings;
+}
+
 export function chooseDisplay(displays: { id: number; primary: boolean }[], current: number | null): number | null {
   if (current !== null) return current;
   return (displays.find(d => !d.primary) ?? displays[0])?.id ?? null;

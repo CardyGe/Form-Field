@@ -5,6 +5,8 @@
  */
 import { useEffect, useState } from 'react';
 import type { useMap } from './useMap';
+import { useCameras } from './useCameras';
+import { CAMERA_FAILED } from '../live/source';
 import { LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
 import { SENSITIVITY, type LiveSettings } from '../live/settings';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
@@ -18,16 +20,13 @@ const FILE_NOTE = 'Video files play on the Live screen only. Choose a camera or 
 /** localStatus: this screen's own Live, while the output is closed (with it open, the wall's is used). */
 export default function MapLiveCard({ map, locked, onError, localStatus = null }: { map: Map; locked: boolean; onError: (message: string) => void; localStatus?: { running: boolean; state: string; midimix?: MidimixStatus | null } | null }) {
   const s = map.live;
-  const [cameras, setCameras] = useState<{ deviceId: string; label: string }[]>([]);
   const [access, setAccess] = useState<'granted' | 'refused' | null>(null);
+  const cameras = useCameras(access);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const granted = await (window.studio?.live?.cameraAccess().catch(() => 'refused' as const) ?? Promise.resolve('granted' as const));
-      const found = await navigator.mediaDevices?.enumerateDevices().catch(() => []) ?? [];
-      if (cancelled) return;
-      setAccess(granted);
-      setCameras(found.filter(d => d.kind === 'videoinput').map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Camera ${i + 1}` })));
+      if (!cancelled) setAccess(granted);
     })();
     return () => { cancelled = true; };
   }, []);
@@ -51,9 +50,9 @@ export default function MapLiveCard({ map, locked, onError, localStatus = null }
     {s.look === 'morphogen' && <p className="react-status" role="status">{midimixStatusText(live?.midimix)}</p>}
     {refused && s.look !== 'morphogen' && <p className="react-status warn" role="status">{CAMERA_OFF}</p>}
     {s.source.kind === 'file' && <p className="react-status warn" role="status">{FILE_NOTE}</p>}
-    {live && !live.running && s.source.kind !== 'file' && <p className="react-status" role="status">{live.state === 'starting' ? 'The camera is starting…' : live.state === 'lost' ? 'The camera was disconnected. Reconnect it, or choose another.' : live.state === 'refused' ? CAMERA_OFF : 'Live is not running yet.'}</p>}
+    {live && !live.running && s.source.kind !== 'file' && <p className="react-status" role="status">{live.state === 'starting' ? 'The camera is starting…' : live.state === 'lost' ? 'The camera was disconnected. Reconnect it, or choose another.' : live.state === 'refused' ? CAMERA_OFF : live.state === 'none' ? 'No camera was found. Connect one, or use the test pattern.' : live.state === 'error' ? CAMERA_FAILED : 'Live is not running yet.'}</p>}
     <label className="map-check"><input type="checkbox" aria-label="Live mirror" checked={s.mirror} disabled={locked} onChange={e => update(v => ({ ...v, mirror: e.target.checked }))} />Mirror<small className="muted-text">on when the camera faces the people</small></label>
-    <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} disabled={locked} onChange={sensitivity => update(v => ({ ...v, sensitivity }))} react={{ ...links.reactFor('live.sensitivity'), disabled: locked }} />
+    <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} reset={SENSITIVITY.default} disabled={locked} onChange={sensitivity => update(v => ({ ...v, sensitivity }))} react={{ ...links.reactFor('live.sensitivity'), disabled: locked }} />
     <LiveLookControls s={s} update={update} reactFor={target => ({ ...links.reactFor(target), disabled: locked })} onClear={map.clearLive} />
     <div className="map-toggles">
       <button className="text-button" disabled={locked} title="Empty the picture and start again" onClick={map.clearLive}>Clear</button>

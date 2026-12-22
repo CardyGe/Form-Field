@@ -83,8 +83,6 @@ export class Stage {
 
   aimDemo(x: number, y: number): void { this.pattern?.aim(x, y); }
 
-  listCameras() { return this.camera.listCameras(); }
-
   /** Person finding as the operator sees it: status and whether the empty room is captured. */
   peopleReport(): { people: PeopleStatus | null; roomCaptured: boolean } {
     const d = this.renderer.peopleDiagnostics();

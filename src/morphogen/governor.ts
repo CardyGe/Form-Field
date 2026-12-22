@@ -1,6 +1,7 @@
 export interface QualityState { steps: number; simHeight: 432 | 576 | 720; bloom: boolean }
 
 const WINDOW = 30, DROP_AT = 12, LATE = 1.25, CALM_MS = 10_000, FAILED_RAISE_MS = 5_000, TRUSTED_RAISE_MS = 60_000, MAX_BACKOFF = 32;
+const STALL_MS = 250, SLOWEST_DISPLAY_MS = 42, LEARN_SLOWER_MS = 20_000;
 
 /** Steps first, because they cost the most and show the least; then simulation size; bloom last. */
 function ladder(base: QualityState['simHeight']): QualityState[] {
@@ -51,18 +52,27 @@ export class QualityGovernor {
   }
 }
 
-/** The display's frame time, from the steady low end of recent frames. Overload can never make it look like a slower display. */
+/**
+ * The display's frame time, from the steady low end of recent frames. Up to 60 Hz it is believed at once. Slower is believed
+ * over about 20 seconds, as Meridian's governor does: quality has long been lowered by then, so frames that are still slow
+ * mean a slow display (30 Hz), not an overload.
+ */
 export class DisplayBudget {
   private readonly samples: number[] = [];
   private budget = 16.7;
   private count = 0;
+  private sinceRead = 0;
 
   estimate(frameMs: number): number {
+    if (frameMs >= STALL_MS) return this.budget;
+    this.sinceRead += frameMs;
     this.samples.push(frameMs);
     if (this.samples.length > 120) this.samples.shift();
     if (this.samples.length >= 30 && ++this.count % 15 === 0) {
       const sorted = [...this.samples].sort((a, b) => a - b);
-      this.budget = Math.min(16.7, Math.max(4, sorted[Math.floor(sorted.length * .1)]));
+      const low = Math.min(SLOWEST_DISPLAY_MS, Math.max(4, sorted[Math.floor(sorted.length * .1)]));
+      this.budget = low <= Math.max(16.7, this.budget) ? low : this.budget + (low - this.budget) * (1 - Math.exp(-this.sinceRead / LEARN_SLOWER_MS));
+      this.sinceRead = 0;
     }
     return this.budget;
   }
