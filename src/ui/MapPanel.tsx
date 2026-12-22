@@ -623,7 +623,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     if (d.kind === 'marquee') {
       const moved = Math.hypot((raw.x - d.start.x) * STAGE_SIZE.width, (raw.y - d.start.y) * STAGE_SIZE.height) >= MIN_DRAG_PX;
       if (!moved) return;
-      const inside = marqueeSelect(map.show, d.start, raw, map.soloed);
+      const inside = marqueeSelect(map.show, d.start, raw, map.soloed, e.altKey);
       map.selectMany(d.additive ? [...map.selectedIds, ...inside.filter(id => !map.selectedIds.includes(id))] : inside);
       return;
     }
@@ -668,6 +668,13 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const mapKeys = useRef({} as MapKeyApi).current;
   /** A held arrow key, or a quick run of presses, is one undo step. */
   const nudges = useRef(new EditGrouper());
+  /** Selects the shape after (or before) the selected one, among those shown; from no selection, the first (or last). */
+  const nextShape = (by: 1 | -1): boolean => {
+    const shown = map.show.shapes.filter(s => shownOnWall(map.show, s, map.soloed)), at = shown.findIndex(s => s.id === map.selectedId);
+    if (!shown.length) return false;
+    map.setSelection(shown[at < 0 ? (by > 0 ? 0 : shown.length - 1) : (at + by + shown.length) % shown.length].id);
+    return true;
+  };
   mapKeys.act = (action, e) => {
     // While a Pen outline is open, Backspace takes back its last point and Escape abandons it.
     if (action === 'delete' && penRef.current) {
@@ -699,7 +706,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       case 'next-corner': case 'previous-corner': {
         // In Stage corners, Tab steps between the four corners for the arrow keys.
         if (cornersMode) { setCornerIndex(i => (i + (action === 'next-corner' ? 1 : 3)) % 4); return true; }
-        if (!shape) return false;
+        if (!shape) return nextShape(action === 'next-corner' ? 1 : -1);
         // Every point of the shape in one sequence: its outline, then each hole.
         const all = [shape.points, ...shape.holes].flatMap((ring, r) => ring.map((_, i) => ({ ring: r - 1, index: i })));
         const at = map.selectedIndex === null ? -1 : all.findIndex(p => p.ring === map.selectedRing && p.index === map.selectedIndex);
@@ -707,6 +714,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         map.setSelection(shape.id, next.index, next.ring);
         return true;
       }
+      case 'next-shape': return nextShape(1);
+      case 'previous-shape': return nextShape(-1);
       case 'arrow': {
         const step = ARROWS[e.key], size = e.shiftKey ? 10 : 1;
         if (cornersMode) {
@@ -762,7 +771,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       { kind: 'item', label: map.show.photo ? 'Change the room photo…' : 'Add a photo of the room…', onSelect: () => photoInput.current?.click() },
       { kind: 'separator' },
       { kind: 'item', label: 'Fit', shortcut: '⌘0', onSelect: () => setView(FIT) },
-      ...(map.selectedIds.length ? [{ kind: 'item', label: 'Zoom to selection', shortcut: '⌥Z', onSelect: () => { mapKeys.act('zoom-selection', new KeyboardEvent('keydown')); } } as const, { kind: 'separator' } as const, { kind: 'item', label: 'Deselect', shortcut: 'Esc', onSelect: () => map.setSelection(null) } as const] : []),
+      ...(map.selectedIds.length ? [{ kind: 'item', label: 'Zoom selection', shortcut: '⌥Z', onSelect: () => { mapKeys.act('zoom-selection', new KeyboardEvent('keydown')); } } as const, { kind: 'separator' } as const, { kind: 'item', label: 'Deselect', shortcut: 'Esc', onSelect: () => map.setSelection(null) } as const] : []),
     ];
     const ids = map.selectedIds.includes(shape.id) ? act.selected() : [shape.id];
     const locked = ids.some(id => { const s = map.show.shapes.find(x => x.id === id); return !!s && isShapeLocked(map.show, s); });

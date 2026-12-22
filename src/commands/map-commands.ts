@@ -58,11 +58,13 @@ export function mapCommands(api: MapKeyApi): Command[] {
     cmd('map.zoomIn', 'Zoom in', 'Map', ['Mod+=', 'Mod++'], 'zoom-in', { repeat: true }),
     cmd('map.zoomOut', 'Zoom out', 'Map', ['Mod+-'], 'zoom-out', { repeat: true }),
     cmd('map.zoomFit', 'Fit', 'Map', ['Mod+Digit0'], 'zoom-fit'),
-    cmd('map.zoomSelection', 'Zoom to selection', 'Map', ['Alt+Z'], 'zoom-selection'),
+    cmd('map.zoomSelection', 'Zoom selection', 'Map', ['Alt+Z'], 'zoom-selection'),
     cmd('map.close', 'Close outline', 'Map', withShift('Enter'), 'close', { when: stage }),
     cmd('map.delete', 'Delete', 'Edit', withShift('Delete', 'Backspace'), 'delete', { when: stage, repeat: true }),
     cmd('map.nextCorner', 'Next corner', 'Map', ['Tab'], 'next-corner', { when: stage, repeat: true }),
     cmd('map.previousCorner', 'Previous corner', 'Map', ['Shift+Tab'], 'previous-corner', { when: stage, repeat: true }),
+    cmd('map.nextShape', 'Next shape', 'Map', ['Alt+Tab'], 'next-shape', { when: stage, repeat: true }),
+    cmd('map.previousShape', 'Previous shape', 'Map', ['Shift+Alt+Tab'], 'previous-shape', { when: stage, repeat: true }),
     cmd('map.nudge', 'Nudge', 'Map', ARROWS, 'arrow', { repeat: true, hidden: true }),
   ];
 }

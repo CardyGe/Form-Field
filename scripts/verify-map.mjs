@@ -2126,6 +2126,21 @@ try {
     assert.deepEqual((await pxNow())[0], [[500, 300], [900, 300], [900, 500], [500, 500]], 'one Undo takes the whole turn back');
   });
 
+  await check('Tab picks a shape when none is selected, Option-Tab goes to the next; a box selects what it touches; a double-click in the dock renames', async () => {
+    await clearStage(); await tool('Rectangle'); await dragOn([.1, .15], [.3, .4]); await tool('Rectangle'); await dragOn([.55, .55], [.7, .75]); await tool('Select');
+    const selected = () => studio.locator('.map-shape-list li.map-row.selected .map-row-name').allTextContents(), names = await studio.locator('.map-shape-list .map-row-name').allTextContents();
+    await clickOn([.9, .1]); assert.deepEqual(await selected(), []);
+    await focusStage(); await studio.keyboard.press('Tab'); assert.deepEqual(await selected(), [names[0]]);
+    await studio.keyboard.press('Alt+Tab'); assert.deepEqual(await selected(), [names[1]]);
+    await studio.keyboard.press('Alt+Tab'); assert.deepEqual(await selected(), [names[0]]);
+    await clickOn([.9, .1]); await dragOn([.25, .45], [.6, .6]); assert.deepEqual(await selected(), [names[1]], 'touched');
+    await clickOn([.9, .1]); await dragOn([.25, .35], [.6, .6]); assert.equal((await selected()).length, 2);
+    await studio.locator('.map-shape-name').first().dblclick();
+    const box = studio.locator('.map-rename'); await box.fill('Window'); await box.press('Enter'); await sleep(80);
+    assert.equal((await studio.locator('.map-shape-list .map-row-name').allTextContents())[0], 'Window');
+    await clearStage();
+  });
+
   // Last, because a show leaves the wall in Perform's hands.
   await check('Marks on wall: ticked in Map, none are drawn once Map is left or while a show runs, and the box is unticked after a show', async () => {
     const marks = studio.getByLabel('Marks on wall', { exact: true });
