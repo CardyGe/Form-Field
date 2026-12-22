@@ -2,13 +2,13 @@
 
 **Recommendation: replace the flat plaid construction with a deforming material surface. Scope: L for cloth; M for an authored procedural surface.**
 
-4 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+4 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The four presets are wavy, fine plaid fields. Thread density and thin-film color distinguish them slightly, but there is little fabric silhouette, drape, overlap or convincing tension. [instrument-shaders.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) adds a small number of sine folds to a 2D domain, combines warp/weft stripe functions, and shades a derived height normal with the common coat model. The over/under option modulates brightness rather than constructing interlaced yarn geometry. Fine thread grids also risk becoming the dominant visual artifact after resampling or projection.
+The four presets are wavy, fine plaid fields. Thread density and thin-film color distinguish them slightly, but there is little fabric silhouette, drape, overlap or convincing tension. [instrument-shaders.ts](<~/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) adds a small number of sine folds to a 2D domain, combines warp/weft stripe functions, and shades a derived height normal with the common coat model. The over/under option modulates brightness rather than constructing interlaced yarn geometry. Fine thread grids also risk becoming the dominant visual artifact after resampling or projection.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/loom-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/loom-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

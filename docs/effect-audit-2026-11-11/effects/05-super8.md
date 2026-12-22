@@ -2,13 +2,13 @@
 
 **Recommendation: retain film transport; redesign marks and temporal composition. Scope: M; original scanned media is an optional addition.**
 
-6 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+6 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-This family already has more character: stepped color, dry edges, collage and a separate projector treatment. The six looks are still built from a narrow set of repeated swathes, staircases and seven procedural paper pieces. [super8.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/super8.ts>) reconstructs six historical paint samples, while [super8-motion.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/super8-motion.ts>) uses a held film clock and deterministic transport. These are bounded echoes rather than an indefinitely evolving video feedback system. The result needs authored marks and phrase structure more than extra dust and gate effects.
+This family already has more character: stepped color, dry edges, collage and a separate projector treatment. The six looks are still built from a narrow set of repeated swathes, staircases and seven procedural paper pieces. [super8.ts](<~/Documents/ChatGPT/three VJ/src/rendering/super8.ts>) reconstructs six historical paint samples, while [super8-motion.ts](<~/Documents/ChatGPT/three VJ/src/rendering/super8-motion.ts>) uses a held film clock and deterministic transport. These are bounded echoes rather than an indefinitely evolving video feedback system. The result needs authored marks and phrase structure more than extra dust and gate effects.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/super8-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/super8-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

@@ -6,9 +6,9 @@ The clips are treated as inspiration for how each effect works. Nothing here is 
 
 Source key: C1 = clip1, C2 = clip2, C3 = clip3. M = measurement taken from the original file with ffmpeg and a short analysis script.
 
-[C1]: </Users/grego/Downloads/SaveClip.App_AQPnlkwR4TchNV_iQgYzrI6g9OoufeJsqyJ4TIWlfIlEHmOHERa8Wf7GQr6nb_h8nK_bXdQiovvBVBUgJDNaqMHokNm4329BuXXCMPM.mp4>
-[C2]: </Users/grego/Documents/Screenshot/Screen Recording 2026-11-12 at 19.32.24.mov>
-[C3]: </Users/grego/Downloads/SaveClip.App_AQNnqFV2nB-1LEQN0BfTPwpjy02fo5jU56v_osQVFTKTRJJUH0IBjRsrY0K9m4Wfc2eXpPt1CBvQmAJIEtqWHYVDu3R1ysLXw_xcXa0.mp4>
+[C1]: <~/Downloads/SaveClip.App_AQPnlkwR4TchNV_iQgYzrI6g9OoufeJsqyJ4TIWlfIlEHmOHERa8Wf7GQr6nb_h8nK_bXdQiovvBVBUgJDNaqMHokNm4329BuXXCMPM.mp4>
+[C2]: <~/Documents/Screenshot/Screen Recording 2026-11-12 at 19.32.24.mov>
+[C3]: <~/Downloads/SaveClip.App_AQNnqFV2nB-1LEQN0BfTPwpjy02fo5jU56v_osQVFTKTRJJUH0IBjRsrY0K9m4Wfc2eXpPt1CBvQmAJIEtqWHYVDu3R1ysLXw_xcXa0.mp4>
 
 ## Which clip demonstrates which effect?
 

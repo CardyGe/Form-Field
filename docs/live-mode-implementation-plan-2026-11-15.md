@@ -195,7 +195,7 @@ export class LiveSource implements FrameSource {
 
 Passes, run only when `source.frameId` changed:
 1. **Mirror/copy** the source to a 1280 × 720 target (flip x when `settings.mirror`). This is `camera`.
-2. **Flow** at 320 × 180 from the current and previous camera targets: 5 × 5 window, taps two source pixels apart, least-squares on luminance gradients with the frame difference soft-thresholded by `noiseFloor`, regulariser 0.002, result clamped to ±0.025 uv. Same method as `/Users/grego/Downloads/PRESENCE_Party/source/party_flow.frag`, rewritten in GLSL ES 1.00 for three's `ShaderMaterial`. Strength (`b`) is `clamp(sum|difference| * 0.4 * sensitivity, 0, 1)`. Multiply all channels by the soft box (0.025 edge).
+2. **Flow** at 320 × 180 from the current and previous camera targets: 5 × 5 window, taps two source pixels apart, least-squares on luminance gradients with the frame difference soft-thresholded by `noiseFloor`, regulariser 0.002, result clamped to ±0.025 uv. Same method as `~/Downloads/PRESENCE_Party/source/party_flow.frag`, rewritten in GLSL ES 1.00 for three's `ShaderMaterial`. Strength (`b`) is `clamp(sum|difference| * 0.4 * sensitivity, 0, 1)`. Multiply all channels by the soft box (0.025 edge).
 3. **Smooth** over time: `mix(previousFlow, newFlow, 0.6)`.
 
 `LiveRenderer` owns a `Tracking`, calls `update` each display frame, and when `view === 'tracking'` draws the camera with flow overlaid (direction as hue, strength as brightness) and the box outlined.

@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- Branch `one-shell`, worktree `/Users/grego/Documents/ChatGPT/three VJ - One Shell`. Nothing merges to main before the party (about 6 December 2026); 0.17 stays the show build.
+- Branch `one-shell`, worktree `~/Documents/ChatGPT/three VJ - One Shell`. Nothing merges to main before the party (about 6 December 2026); 0.17 stays the show build.
 - Every existing `.formfield`, `.formshow` and Live settings file opens exactly as before: `tests/formats.test.ts` snapshots must not change. `ShowDocument.version` stays `9`.
 - The show is never less safe: Blackout, flash guards, the wall limiter and Perform drafts behave as now. No performance action gains a click, a dialog or a confirmation.
 - A running Perform show: nothing in this plan may change what is on the projector without the existing draft and Apply path.

@@ -2,13 +2,13 @@
 
 **Recommendation: replace the line-threshold look with a receiver-based light construction. Scope: M — new caustic source pass.**
 
-4 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+4 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-All four presets render smooth bright closed lines and broad empty cells. The shapes are clean but closer to luminous contours than varied focused water light. In [instrument-shaders.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>), Caustic Atlas sums a small wave Hessian, forms a determinant and thresholds its absolute value to make a ridge. RGB variants perturb this calculation slightly. It is an analytic focusing approximation, but it lacks an explicit ray-to-receiver map, receiver depth variation and a convincing range of focus intensity. The generic traveling domain changes the contours without resolving those missing cues.
+All four presets render smooth bright closed lines and broad empty cells. The shapes are clean but closer to luminous contours than varied focused water light. In [instrument-shaders.ts](<~/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>), Caustic Atlas sums a small wave Hessian, forms a determinant and thresholds its absolute value to make a ridge. RGB variants perturb this calculation slightly. It is an analytic focusing approximation, but it lacks an explicit ray-to-receiver map, receiver depth variation and a convincing range of focus intensity. The generic traveling domain changes the contours without resolving those missing cues.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/caustic-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/caustic-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

@@ -2,13 +2,13 @@
 
 **Recommendation: retain still compositing; extend it into a deliberate source/input workflow. Scope: M for field inputs; L for moving-media ingest.**
 
-Imported image path reviewed with a generated diagnostic fixture. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+Imported image path reviewed with a generated diagnostic fixture. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-This is a static PNG/JPEG layer with fit, mirror, repeat, transform and grading, not a generator. [StudioRenderer.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/StudioRenderer.ts>) loads assets with texture filtering and [shaders.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/shaders.ts>) samples/composites them. It cannot currently supply a selected image as a general displacement, color, emission or height input to other families. The optional imported mask/surface path on the newer instruments is narrower than that. The local fixture verifies what this path looks like; it does not establish support for arbitrary video, HDR image formats or textured 3D assets.
+This is a static PNG/JPEG layer with fit, mirror, repeat, transform and grading, not a generator. [StudioRenderer.ts](<~/Documents/ChatGPT/three VJ/src/rendering/StudioRenderer.ts>) loads assets with texture filtering and [shaders.ts](<~/Documents/ChatGPT/three VJ/src/rendering/shaders.ts>) samples/composites them. It cannot currently supply a selected image as a general displacement, color, emission or height input to other families. The optional imported mask/surface path on the newer instruments is narrower than that. The local fixture verifies what this path looks like; it does not establish support for arbitrary video, HDR image formats or textured 3D assets.
 
-Fresh evidence: [generated image fixture](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/image-fixture.png>) and [fixture project](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/image-fixture.formfield>).
+Fresh evidence: [generated image fixture](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/image-fixture.png>) and [fixture project](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/image-fixture.formfield>).
 
 ## Branch-by-branch plan
 

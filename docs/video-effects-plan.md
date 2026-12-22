@@ -4,11 +4,11 @@ Recording: **Screen Recording 2026-11-07 at 11.30.48.mov**. Analysis date: 7 Nov
 
 **Build five reusable generators, exposing 21 distinct looks and modifiers.** Start with pillar waves and layered circles, then tile packing, spiral glyphs, and grid paths. Most apparent depth comes from overlapping flat shapes. The recording does not call for a new fractal ray marcher, fluid solver, or temporal feedback pipeline.
 
-![The 21 effects in recommended build order](</Users/grego/Documents/ChatGPT/three VJ/docs/video-effects-reference/effect-index.jpg>)
+![The 21 effects in recommended build order](<~/Documents/ChatGPT/three VJ/docs/video-effects-reference/effect-index.jpg>)
 
 ## Evidence and scope
 
-The requested `/mnt/data/…` path was unavailable locally. I found the identically named recording at `/Users/grego/Documents/Screenshot/Screen Recording 2026-11-07 at 11.30.48.mov`. It is 1738 × 1480, 116.928 seconds, with variable frame timing and no audio stream. The container advertises 3,601 frames; decoding and per-frame timestamp enumeration both produced **3,600 frames**. The analysis uses those decoded timestamps, not an assumed 30 or 60 FPS.
+The requested `/mnt/data/…` path was unavailable locally. I found the identically named recording at `~/Documents/Screenshot/Screen Recording 2026-11-07 at 11.30.48.mov`. It is 1738 × 1480, 116.928 seconds, with variable frame timing and no audio stream. The container advertises 3,601 frames; decoding and per-frame timestamp enumeration both produced **3,600 frames**. The analysis uses those decoded timestamps, not an assumed 30 or 60 FPS.
 
 I reviewed every decoded frame in sequential contact sheets, calculated adjacent-frame image differences, and inspected 34 selected frames at larger size. Small thumbnails were used for exhaustive temporal coverage; native-resolution detail crops were used to distinguish strokes, contours, overlaps, and shape types. All times below refer to the **screen recording**, not the embedded Reddit player's timeline. Preset boundaries that interpolate are approximate.
 
@@ -436,13 +436,13 @@ If time is limited, stop after releases 2, 5, or 6. Those are useful complete to
 
 The six detail sheets contain the 34 larger reference frames, with timestamps and decoded frame numbers:
 
-- [01 — Pillars and early nested tiles](</Users/grego/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-01.jpg>)
-- [02 — Tile outlines, contours and morph waves](</Users/grego/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-02.jpg>)
-- [03 — Circuit paths and concentric halo](</Users/grego/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-03.jpg>)
-- [04 — Circle blooms, fans, polygon tunnel and weave](</Users/grego/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-04.jpg>)
-- [05 — Web, line field, ribbon and beaded spirals](</Users/grego/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-05.jpg>)
-- [06 — Particle rays, disc mandala and monochrome spirals](</Users/grego/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-06.jpg>)
-- [Whole-recording overview, approximately one sample per second](</Users/grego/Documents/ChatGPT/three VJ/docs/video-effects-reference/recording-overview.jpg>)
+- [01 — Pillars and early nested tiles](<~/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-01.jpg>)
+- [02 — Tile outlines, contours and morph waves](<~/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-02.jpg>)
+- [03 — Circuit paths and concentric halo](<~/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-03.jpg>)
+- [04 — Circle blooms, fans, polygon tunnel and weave](<~/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-04.jpg>)
+- [05 — Web, line field, ribbon and beaded spirals](<~/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-05.jpg>)
+- [06 — Particle rays, disc mandala and monochrome spirals](<~/Documents/ChatGPT/three VJ/docs/video-effects-reference/details-06.jpg>)
+- [Whole-recording overview, approximately one sample per second](<~/Documents/ChatGPT/three VJ/docs/video-effects-reference/recording-overview.jpg>)
 
 The exhaustive review material remains in `work/video-effects-analysis/`: 3,600 extracted thumbnail frames, 30 sequential sheets of 120 frames each, original timestamp metadata, `frame-audit.csv`, 34 larger crops, and the read-only source snapshot. The CSV measures adjacent-image change; high change can mean fast motion, not necessarily a scene cut.
 

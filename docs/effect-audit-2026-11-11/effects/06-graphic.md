@@ -2,13 +2,13 @@
 
 **Recommendation: retain layout/rendering; replace synchronized motion with designed relationships. Scope: M — high return with limited renderer risk.**
 
-32 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+32 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The 32 presets cover 26 named variants. The layout and SDF glyph system in [graphic-layout.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/graphic-layout.ts>) and [GraphicRenderer.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/GraphicRenderer.ts>) is useful: seeded packing, path generation and real motif repetition are worth preserving. Most motion still derives from a global sine, shared radial index or a single draw-progress value. All circuit paths open and close together; most tile fields use one passing pulse. The color gradients and constant full-frame density make several different families feel like generic screensavers.
+The 32 presets cover 26 named variants. The layout and SDF glyph system in [graphic-layout.ts](<~/Documents/ChatGPT/three VJ/src/rendering/graphic-layout.ts>) and [GraphicRenderer.ts](<~/Documents/ChatGPT/three VJ/src/rendering/GraphicRenderer.ts>) is useful: seeded packing, path generation and real motif repetition are worth preserving. Most motion still derives from a global sine, shared radial index or a single draw-progress value. All circuit paths open and close together; most tile fields use one passing pulse. The color gradients and constant full-frame density make several different families feel like generic screensavers.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/graphic-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/graphic-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

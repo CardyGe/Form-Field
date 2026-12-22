@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, three.js 0.187 `WebGLRenderer`, GLSL through `ShaderMaterial`, React, `node:test` through `tsx`, Electron and Playwright render checks.
 
-**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), steps 1 and 2. Old implementations are in `/Users/grego/Documents/Code/antigravity/artefact/effects-source/`: `gradientMap.js`, `rgbSplit.js`, `chromaShift.js`, `chromaWarp.js`, `edgeChromaAberration.js`, `prismaticGlitch.js`, `channelSwap.js`, `chromaHalo.js`, `bloom.js`, `infrared.js`, `temporalEcho.js`, `temporalMedian.js`, `temporalVortex.js`, `reverseEcho.js`, `timeRemap.js`.
+**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), steps 1 and 2. Old implementations are in `~/Documents/Code/antigravity/artefact/effects-source/`: `gradientMap.js`, `rgbSplit.js`, `chromaShift.js`, `chromaWarp.js`, `edgeChromaAberration.js`, `prismaticGlitch.js`, `channelSwap.js`, `chromaHalo.js`, `bloom.js`, `infrared.js`, `temporalEcho.js`, `temporalMedian.js`, `temporalVortex.js`, `reverseEcho.js`, `timeRemap.js`.
 
 ## What this covers
 
@@ -35,7 +35,7 @@ Color Offset is not in this plan because the catalogue marks it as leave.
 
 ## Global Constraints
 
-- Build on a new branch `colour-time-engines` from `main` at `4a8acdd`, in the worktree `/Users/grego/Documents/ChatGPT/three VJ - Colour Time`. Do not build on `map-stage-1`, which is 89 commits behind `main`.
+- Build on a new branch `colour-time-engines` from `main` at `4a8acdd`, in the worktree `~/Documents/ChatGPT/three VJ - Colour Time`. Do not build on `map-stage-1`, which is 89 commits behind `main`.
 - Test baseline on `4a8acdd`: **503 pass, 0 fail**.
 - Every new control defaults to off or neutral. Existing projects, presets, loops, seeking and exports render pixel-identically.
 - Project schema stays at version 2. New keys migrate through `FINISH_KEYS`.
@@ -108,11 +108,11 @@ New parameters, in this order. All are `section:'Material'` except `splitTravel`
 - [ ] **Step 1: Create the worktree and confirm the baseline**
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add -b colour-time-engines "/Users/grego/Documents/ChatGPT/three VJ - Colour Time" 4a8acdd
+git -C "~/Documents/ChatGPT/three VJ" worktree add -b colour-time-engines "~/Documents/ChatGPT/three VJ - Colour Time" 4a8acdd
 ```
 
 ```bash
-cd "/Users/grego/Documents/ChatGPT/three VJ - Colour Time" && npm ci && npx tsx --test tests/*.test.ts
+cd "~/Documents/ChatGPT/three VJ - Colour Time" && npm ci && npx tsx --test tests/*.test.ts
 ```
 
 Expected: 503 pass, 0 fail.
@@ -218,11 +218,11 @@ git commit -m "Add colour and lens finish controls"
 - [ ] **Step 1: Create the baseline checkout**
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add --detach "/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" 4a8acdd
+git -C "~/Documents/ChatGPT/three VJ" worktree add --detach "~/Documents/ChatGPT/three VJ - Colour Baseline" 4a8acdd
 ```
 
 ```bash
-ln -s "/Users/grego/Documents/ChatGPT/three VJ - Colour Time/node_modules" "/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline/node_modules"
+ln -s "~/Documents/ChatGPT/three VJ - Colour Time/node_modules" "~/Documents/ChatGPT/three VJ - Colour Baseline/node_modules"
 ```
 
 - [ ] **Step 2: Write the failing render checks**
@@ -238,7 +238,7 @@ Build `scripts/verify-colour-time.mjs` on the Electron bundling and `shot`/`diff
 
 - [ ] **Step 3: Run the checks to verify they fail**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=split`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=split`
 Expected: `split-grey` passes trivially, and `split-alpha` or `split-loop` reports that Split has no effect on the render.
 
 - [ ] **Step 4: Implement the pass**
@@ -260,7 +260,7 @@ Shader rules:
 
 - [ ] **Step 5: Run the checks and unit tests**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,split`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,split`
 Expected: all listed checks print PASS.
 
 Run: `npx tsc --noEmit && npx tsx --test tests/*.test.ts`
@@ -291,7 +291,7 @@ git commit -m "Render the Split finish"
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=gradient`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=gradient`
 Expected: `gradient-map` FAIL.
 
 - [ ] **Step 3: Implement the gradient stage**
@@ -302,7 +302,7 @@ Run it after Split on unpremultiplied colour. Tone comes from `gradientTone` mir
 
 - [ ] **Step 4: Run checks**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,gradient`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,gradient`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
@@ -352,7 +352,7 @@ In the composite, change glow to use `uniform vec3 uGlowChannels[5]`, and add `u
 Run: `npx tsx --test tests/glow.test.ts`
 Expected: PASS.
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,glow,streak`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,glow,streak`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
@@ -436,7 +436,7 @@ Run Key last. Coverage comes from brightness, or from a circular hue distance wi
 Run: `npx tsc --noEmit && npx tsx --test tests/*.test.ts`
 Expected: clean and all pass.
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,grade,key`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,grade,key`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
@@ -636,7 +636,7 @@ git commit -m "Add time sampler controls and rules"
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=time`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=time`
 Expected: `time-brightness` FAIL.
 
 - [ ] **Step 3: Implement**
@@ -652,7 +652,7 @@ All neutral values must leave the existing arithmetic unchanged.
 
 - [ ] **Step 4: Run checks**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,time`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,time`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
@@ -682,7 +682,7 @@ git commit -m "Add brightness, bands, vortex and future time"
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=stats`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=stats`
 Expected: `stats-order` FAIL.
 
 - [ ] **Step 3: Implement**
@@ -695,7 +695,7 @@ Expected: `stats-order` FAIL.
 
 - [ ] **Step 4: Run checks**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,time,stats`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline" --only=neutral,time,stats`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
@@ -784,7 +784,7 @@ git commit -m "Add time sampler controls and looks"
 
 - [ ] **Step 2: Run everything**
 
-Run: `node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Colour Baseline"`
+Run: `node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Colour Baseline"`
 Expected: every check PASS, and preview times printed.
 
 Run: `npx tsc --noEmit && npm test && npm run test:workspace && node scripts/verify-glow.mjs && node scripts/verify-print.mjs`

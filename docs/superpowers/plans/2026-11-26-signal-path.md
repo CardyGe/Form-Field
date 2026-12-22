@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, three.js 0.187 `WebGLRenderer`, GLSL 3 through `ShaderMaterial`, React, `node:test` through `tsx`, Electron and Playwright render checks.
 
-**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), Signal path. Old implementations are in `/Users/grego/Documents/Code/antigravity/artefact/effects-source/`: `vhs.js`, `signalDropout.js`, `crtBarrel.js`, `scanlines.js`, `jpegArtefact.js`, `databend.js`.
+**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), Signal path. Old implementations are in `~/Documents/Code/antigravity/artefact/effects-source/`: `vhs.js`, `signalDropout.js`, `crtBarrel.js`, `scanlines.js`, `jpegArtefact.js`, `databend.js`.
 
 ## What this covers
 
@@ -30,8 +30,8 @@
 
 ## Global Constraints
 
-- **Branch:** build on a new branch `signal-path` from `material-tiles` at `6f2bfb7`, in the worktree `/Users/grego/Documents/ChatGPT/three VJ - Signal`. Both branches change the same render stage, so building on Tiles avoids a conflict. If Tiles is dropped, rebase onto main.
-- **Baseline checkout:** keep a detached checkout of `6f2bfb7` at `/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline`.
+- **Branch:** build on a new branch `signal-path` from `material-tiles` at `6f2bfb7`, in the worktree `~/Documents/ChatGPT/three VJ - Signal`. Both branches change the same render stage, so building on Tiles avoids a conflict. If Tiles is dropped, rebase onto main.
+- **Baseline checkout:** keep a detached checkout of `6f2bfb7` at `~/Documents/ChatGPT/three VJ - Signal Baseline`.
 - **Test baseline:** record it on `6f2bfb7` before changing anything. `npx tsx --test tests/*.test.ts` gives 1544 pass, 0 fail.
 - **Byte-identical renders:** every new control defaults to off. Existing projects, presets, loops, seeking and exports render byte-identically.
 - **Project format:** the project schema does not change. New keys migrate through `FINISH_KEYS`.
@@ -124,15 +124,15 @@ All keys use `section:'Material'` unless marked M (`'Motion'`) or S (`'Shape'`).
 - [ ] **Step 1: Create the worktrees and record the baseline**
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add -b signal-path "/Users/grego/Documents/ChatGPT/three VJ - Signal" 6f2bfb7
+git -C "~/Documents/ChatGPT/three VJ" worktree add -b signal-path "~/Documents/ChatGPT/three VJ - Signal" 6f2bfb7
 ```
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add --detach "/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" 6f2bfb7
+git -C "~/Documents/ChatGPT/three VJ" worktree add --detach "~/Documents/ChatGPT/three VJ - Signal Baseline" 6f2bfb7
 ```
 
 ```bash
-cd "/Users/grego/Documents/ChatGPT/three VJ - Signal" && npm ci --no-audit --no-fund && ln -s "$PWD/node_modules" "../three VJ - Signal Baseline/node_modules" && npm test
+cd "~/Documents/ChatGPT/three VJ - Signal" && npm ci --no-audit --no-fund && ln -s "$PWD/node_modules" "../three VJ - Signal Baseline/node_modules" && npm test
 ```
 
 Expected: all pass, with 1544 unit tests and 106 Electron tests.
@@ -288,7 +288,7 @@ Build `scripts/verify-signal.mjs` from `scripts/verify-tiles.mjs`, including its
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-signal.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal`
+Run: `node scripts/verify-signal.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal`
 Expected: FAIL, VHS does not change the render.
 
 - [ ] **Step 3: Implement the pass, VHS and Dropout**
@@ -319,7 +319,7 @@ Dropout picks events from a hash of the event start frame, so a burst of length 
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-signal.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-signal.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -359,7 +359,7 @@ git commit -m "Add the signal pass, VHS and Dropout"
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-signal.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" --only=crt`
+Run: `node scripts/verify-signal.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline" --only=crt`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement CRT**
@@ -376,7 +376,7 @@ Expected: FAIL.
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-signal.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal,crt`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-signal.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal,crt`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -454,7 +454,7 @@ Details:
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-signal.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal,crt,jpeg`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-signal.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal,crt,jpeg`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -516,7 +516,7 @@ The stage treats the frame as one stream along the axis.
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-signal.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal,crt,jpeg,bend`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-signal.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline" --only=neutral,vhs,drop,signal,crt,jpeg,bend`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -587,10 +587,10 @@ git commit -m "Add Signal controls and thumbnails"
 
 - [ ] **Step 2: Run everything**
 
-Run: `node scripts/verify-signal.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline"`
+Run: `node scripts/verify-signal.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline"`
 Expected: every check passes.
 
-Run: `npx tsc --noEmit && npm test && npm run test:workspace && npm run test:map && node scripts/verify-print.mjs && node scripts/verify-tiles.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" && node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline" && node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Signal Baseline"`
+Run: `npx tsc --noEmit && npm test && npm run test:workspace && npm run test:map && node scripts/verify-print.mjs && node scripts/verify-tiles.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline" && node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline" && node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Signal Baseline"`
 Expected: all pass.
 
 - [ ] **Step 3: Review the sheets by eye**

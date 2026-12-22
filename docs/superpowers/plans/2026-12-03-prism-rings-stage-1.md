@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-03-prism-rings-design.md` (read it first; this plan covers Plan stage 1 only). Reference sketch: `/private/tmp/claude-501/-Users-grego-Documents-ChatGPT-three-VJ/b147b6b5-e7d1-421d-9d4a-0fc3652a7d59/scratchpad/proto/demo3.html` (GLSL and CPU maths that were checked) and `.../scratchpad/breath.mjs`.
 
-Work in the worktree `/Users/grego/Documents/ChatGPT/three VJ - Prism Rings` (branch `prism-rings`, based on `prep-fixes-combined`; `node_modules` is a symlink). Do not touch the main checkout. Stages 2 to 4 (Endless and live guard, integration, proof) get their own plans after the stage 1 gate.
+Work in the worktree `~/Documents/ChatGPT/three VJ - Prism Rings` (branch `prism-rings`, based on `prep-fixes-combined`; `node_modules` is a symlink). Do not touch the main checkout. Stages 2 to 4 (Endless and live guard, integration, proof) get their own plans after the stage 1 gate.
 
 ## Global Constraints
 

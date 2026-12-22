@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, three.js 0.187 `WebGLRenderer`, GLSL through `ShaderMaterial`, React, `node:test` through `tsx`, Electron and Playwright render checks.
 
-**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), step 3. Old implementations are in `/Users/grego/Documents/Code/antigravity/artefact/effects-source/`: `warp.js`, `waveDistortion.js`, `rippleDisplace.js`, `magneticWarp.js`, `plasmaWarp.js`, `curlNoiseWarp.js`, `flowField.js`, `fluidWarp.js`, `lumaWarp.js`, `polarWarp.js`, `mirror.js`, and Pixel Melt in `wgslEffects.js`.
+**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), step 3. Old implementations are in `~/Documents/Code/antigravity/artefact/effects-source/`: `warp.js`, `waveDistortion.js`, `rippleDisplace.js`, `magneticWarp.js`, `plasmaWarp.js`, `curlNoiseWarp.js`, `flowField.js`, `fluidWarp.js`, `lumaWarp.js`, `polarWarp.js`, `mirror.js`, and Pixel Melt in `wgslEffects.js`.
 
 ## What this covers
 
@@ -29,7 +29,7 @@
 
 ## Global Constraints
 
-- Build on a new branch `warp-engine` from `main` at `22339a8`, in the worktree `/Users/grego/Documents/ChatGPT/three VJ - Warp`. Keep a detached baseline checkout of `22339a8` at `/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline`.
+- Build on a new branch `warp-engine` from `main` at `22339a8`, in the worktree `~/Documents/ChatGPT/three VJ - Warp`. Keep a detached baseline checkout of `22339a8` at `~/Documents/ChatGPT/three VJ - Warp Baseline`.
 - Test baseline on `22339a8`: **552 unit and 93 Electron tests pass, 0 fail**. The workspace "Focus preview" step has a known intermittent timeout.
 - Every new control defaults to off or neutral. Existing projects, presets, loops, seeking and exports render byte-identically.
 - Project schema does not change. New keys migrate through `FINISH_KEYS`.
@@ -116,15 +116,15 @@ All are `section:'Material'` unless marked M (`'Motion'`) or S (`'Shape'`):
 - [ ] **Step 1: Create the worktrees and confirm the baseline**
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add -b warp-engine "/Users/grego/Documents/ChatGPT/three VJ - Warp" 22339a8
+git -C "~/Documents/ChatGPT/three VJ" worktree add -b warp-engine "~/Documents/ChatGPT/three VJ - Warp" 22339a8
 ```
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add --detach "/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline" 22339a8
+git -C "~/Documents/ChatGPT/three VJ" worktree add --detach "~/Documents/ChatGPT/three VJ - Warp Baseline" 22339a8
 ```
 
 ```bash
-cd "/Users/grego/Documents/ChatGPT/three VJ - Warp" && npm ci --no-audit --no-fund && ln -s "$PWD/node_modules" "../three VJ - Warp Baseline/node_modules" && npm test
+cd "~/Documents/ChatGPT/three VJ - Warp" && npm ci --no-audit --no-fund && ln -s "$PWD/node_modules" "../three VJ - Warp Baseline/node_modules" && npm test
 ```
 
 Expected: 552 and 93 pass, 0 fail.
@@ -253,7 +253,7 @@ Build `scripts/verify-warp.mjs` from the Electron and comparison helpers in `scr
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline" --only=warp`
+Run: `node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline" --only=warp`
 Expected: FAIL, Warp does not change the render.
 
 - [ ] **Step 3: Implement the pass**
@@ -277,7 +277,7 @@ Shader rules:
 
 - [ ] **Step 4: Run checks**
 
-Run: `node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline" --only=neutral,warp`
+Run: `node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline" --only=neutral,warp`
 Expected: all PASS.
 
 Run: `npx tsc --noEmit && npm test`
@@ -308,7 +308,7 @@ git commit -m "Render the shared warp pass and Warp effect"
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline" --only=liquid`
+Run: `node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline" --only=liquid`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement Liquid**
@@ -325,7 +325,7 @@ Integrate `liquidSteps` midpoint steps through a looped velocity field. Each ste
 
 - [ ] **Step 4: Run checks**
 
-Run: `node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline" --only=neutral,warp,liquid`
+Run: `node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline" --only=neutral,warp,liquid`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
@@ -382,7 +382,7 @@ The driver reads `lumaWarpChannel` from the source or the composite below, in pe
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsx --test tests/warp.test.ts && node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline" --only=neutral,warp,liquid,luma`
+Run: `npx tsx --test tests/warp.test.ts && node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline" --only=neutral,warp,liquid,luma`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
@@ -411,7 +411,7 @@ git commit -m "Add Luma Warp and layer-below driving"
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline" --only=polar,mirror`
+Run: `node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline" --only=polar,mirror`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement Polar and Mirror**
@@ -420,7 +420,7 @@ Polar interpolates between plain and polar coordinates by `polarAmount`, with ra
 
 - [ ] **Step 4: Run checks**
 
-Run: `node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline"`
+Run: `node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline"`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
@@ -511,10 +511,10 @@ git commit -m "Add warp controls and picker group filters"
 
 - [ ] **Step 2: Run everything**
 
-Run: `node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline"`
+Run: `node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline"`
 Expected: every check PASS.
 
-Run: `npx tsc --noEmit && npm test && npm run test:workspace && npm run test:map && node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Warp Baseline"`
+Run: `npx tsc --noEmit && npm test && npm run test:workspace && npm run test:map && node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Warp Baseline"`
 Expected: all pass.
 
 - [ ] **Step 3: Review the contact sheets by eye**

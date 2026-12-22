@@ -6,7 +6,7 @@
 
 The issue is not that sine waves, procedural shaders or simple geometry are inherently poor. Excellent work uses all three. Our main gaps are spatial composition, material-specific form, relationships between elements, and directed change over time. A generic Organic control cannot provide those decisions.
 
-Read the [visual review](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/review.html>) alongside the dossiers. The [research register](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>) separates verified source facts from design interpretation and records access limits. The [preset index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>) accounts for every current preset.
+Read the [visual review](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/review.html>) alongside the dossiers. The [research register](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>) separates verified source facts from design interpretation and records access limits. The [preset index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>) accounts for every current preset.
 
 ## What was audited
 
@@ -40,23 +40,23 @@ Each dossier contains current evidence, individual branch/look actions, TouchDes
 
 | Effect | Presets | Proposed decision | Scope |
 | --- | ---: | --- | --- |
-| [Surface](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/01-surface.md>) | 17 | retain the graphic engine; redesign composition and movement | M — focused renderer redesign |
-| [Sculpture](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/02-sculpture.md>) | 11 | retain the 3D foundation; rebuild motion direction and framing | M; optional growth solver is L |
-| [Fractals](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/03-fractal.md>) | 15 | separate 2D ornament from 3D environment; retain the mathematics | M for 2D direction; L for world traversal |
-| [Oil Slides](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/04-oil.md>) | 9 | retain the optical pass; replace the repeated behavioral setup | L for a convincing liquid instrument |
-| [Super 8 Paint](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/05-super8.md>) | 6 | retain film transport; redesign marks and temporal composition | M; original scanned media is an optional addition |
-| [Graphic Patterns](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/06-graphic.md>) | 32 | retain layout/rendering; replace synchronized motion with designed relationships | M — high return with limited renderer risk |
-| [Image / imported media](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/07-image.md>) | Import | retain still compositing; extend it into a deliberate source/input workflow | M for field inputs; L for moving-media ingest |
-| [Caustic Atlas](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/08-caustic.md>) | 4 | replace the line-threshold look with a receiver-based light construction | M — new caustic source pass |
-| [Living Ink](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/09-livingink.md>) | 7 | separate reaction patterns from ink transport; rebuild the evolving treatment | L — simulation and material direction |
-| [Magnetic Skin](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/10-magnetic.md>) | 4 | replace the peak geometry model; retain a legacy cellular-metal mode | L — new 3D surface construction |
-| [Velvet Currents](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/11-currents.md>) | 7 | retain deterministic path reconstruction; rebuild emission, density and ribbon form | M/L — path composition and renderer work |
-| [Kinetic Relief](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/12-relief.md>) | 7 | retain actual solids; replace the square-grid choreography | M — scene, layout and event design |
-| [Holographic Loom](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/13-loom.md>) | 4 | replace the flat plaid construction with a deforming material surface | L for cloth; M for an authored procedural surface |
-| [Crystal Reef](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/14-reef.md>) | 4 | separate the polygon mosaic from an actual clustered growth instrument | L — topology, geometry and growth authoring |
-| [Prism Cathedral](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/15-prism.md>) | 4 | replace nested 2D outlines with a coherent optical space | L — 3D scene and optics; bounded quality first |
-| [Resonant Sand](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/16-resonance.md>) | 4 | retain the nodal field; add actual grain organization and mode events | M/L — particle response and temporal direction |
-| [Volumetric Veils](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/17-veils.md>) | 4 | retain ray integration; rebuild density structure and scene lighting | L for a convincing atmosphere; M for bounded procedural veils |
+| [Surface](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/01-surface.md>) | 17 | retain the graphic engine; redesign composition and movement | M — focused renderer redesign |
+| [Sculpture](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/02-sculpture.md>) | 11 | retain the 3D foundation; rebuild motion direction and framing | M; optional growth solver is L |
+| [Fractals](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/03-fractal.md>) | 15 | separate 2D ornament from 3D environment; retain the mathematics | M for 2D direction; L for world traversal |
+| [Oil Slides](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/04-oil.md>) | 9 | retain the optical pass; replace the repeated behavioral setup | L for a convincing liquid instrument |
+| [Super 8 Paint](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/05-super8.md>) | 6 | retain film transport; redesign marks and temporal composition | M; original scanned media is an optional addition |
+| [Graphic Patterns](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/06-graphic.md>) | 32 | retain layout/rendering; replace synchronized motion with designed relationships | M — high return with limited renderer risk |
+| [Image / imported media](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/07-image.md>) | Import | retain still compositing; extend it into a deliberate source/input workflow | M for field inputs; L for moving-media ingest |
+| [Caustic Atlas](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/08-caustic.md>) | 4 | replace the line-threshold look with a receiver-based light construction | M — new caustic source pass |
+| [Living Ink](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/09-livingink.md>) | 7 | separate reaction patterns from ink transport; rebuild the evolving treatment | L — simulation and material direction |
+| [Magnetic Skin](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/10-magnetic.md>) | 4 | replace the peak geometry model; retain a legacy cellular-metal mode | L — new 3D surface construction |
+| [Velvet Currents](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/11-currents.md>) | 7 | retain deterministic path reconstruction; rebuild emission, density and ribbon form | M/L — path composition and renderer work |
+| [Kinetic Relief](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/12-relief.md>) | 7 | retain actual solids; replace the square-grid choreography | M — scene, layout and event design |
+| [Holographic Loom](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/13-loom.md>) | 4 | replace the flat plaid construction with a deforming material surface | L for cloth; M for an authored procedural surface |
+| [Crystal Reef](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/14-reef.md>) | 4 | separate the polygon mosaic from an actual clustered growth instrument | L — topology, geometry and growth authoring |
+| [Prism Cathedral](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/15-prism.md>) | 4 | replace nested 2D outlines with a coherent optical space | L — 3D scene and optics; bounded quality first |
+| [Resonant Sand](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/16-resonance.md>) | 4 | retain the nodal field; add actual grain organization and mode events | M/L — particle response and temporal direction |
+| [Volumetric Veils](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/effects/17-veils.md>) | 4 | retain ray integration; rebuild density structure and scene lighting | L for a convincing atmosphere; M for bounded procedural veils |
 
 ## How the reference tools change the plan
 

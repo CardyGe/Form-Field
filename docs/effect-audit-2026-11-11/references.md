@@ -128,8 +128,8 @@ Repository license metadata is not a blanket permission for every adapted shader
 
 ## Reproducible local evidence
 
-- [Official repository tree snapshot](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/madmapper-tree.json>)
-- [31 pinned paths, URLs and source hashes](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/madmapper-sources.json>)
-- [139 preset settings, 417 captures and 70 temporal sheet entries](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/capture-report.json>)
-- [Isolated renderer capture harness](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/capture.mjs>)
-- [1080p / portrait capture and readable contact-page harness](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/detail.mjs>)
+- [Official repository tree snapshot](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/madmapper-tree.json>)
+- [31 pinned paths, URLs and source hashes](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/madmapper-sources.json>)
+- [139 preset settings, 417 captures and 70 temporal sheet entries](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/capture-report.json>)
+- [Isolated renderer capture harness](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/capture.mjs>)
+- [1080p / portrait capture and readable contact-page harness](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/detail.mjs>)

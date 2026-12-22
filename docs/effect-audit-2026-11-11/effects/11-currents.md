@@ -2,13 +2,13 @@
 
 **Recommendation: retain deterministic path reconstruction; rebuild emission, density and ribbon form. Scope: M/L — path composition and renderer work.**
 
-7 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+7 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The original four looks are regular woven line fields. The three new transported studies have actual trajectories and more empty space, but often read as sparse hairline fragments with uneven concentration and a few dominant bends. [CurrentRenderer.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/CurrentRenderer.ts>) seeds a world lattice, reconstructs 64-step paths, and draws finite-age screen-plane triangle strips. [flow-field.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/flow-field.ts>) supplies a directed sine stream-function field. This is real transport through a prescribed field, but not a fluid solver, and the fibres have no 3D layering. Directional sheen mainly changes brightness in this renderer, not a physical fibre response.
+The original four looks are regular woven line fields. The three new transported studies have actual trajectories and more empty space, but often read as sparse hairline fragments with uneven concentration and a few dominant bends. [CurrentRenderer.ts](<~/Documents/ChatGPT/three VJ/src/rendering/CurrentRenderer.ts>) seeds a world lattice, reconstructs 64-step paths, and draws finite-age screen-plane triangle strips. [flow-field.ts](<~/Documents/ChatGPT/three VJ/src/rendering/flow-field.ts>) supplies a directed sine stream-function field. This is real transport through a prescribed field, but not a fluid solver, and the fibres have no 3D layering. Directional sheen mainly changes brightness in this renderer, not a physical fibre response.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/currents-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/currents-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

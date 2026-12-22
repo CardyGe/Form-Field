@@ -2,13 +2,13 @@
 
 **Recommendation: separate reaction patterns from ink transport; rebuild the evolving treatment. Scope: L — simulation and material direction.**
 
-7 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+7 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-Seven presets include prepared reaction patterns, a translated loop and evolving chemistry. The prepared/loop images are dense, evenly distributed embossed worms. The evolving studies genuinely change, but start from a few small seeds and spread into broad pale coverage that loses internal contrast. [InstrumentRenderer.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/InstrumentRenderer.ts>) prepares Gray–Scott textures; [InkSimulation.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/InkSimulation.ts>) advances chemistry and an accumulating pigment channel on a 128–384 square grid. The displayed pigment mixes concentration and deposit. Filling a field is not enough to look like ink: injection, dilution, edge concentration and material transport need separate direction. The UI also retains a general help sentence claiming playback occurs without simulation warm-up, which no longer accurately describes the evolving mode.
+Seven presets include prepared reaction patterns, a translated loop and evolving chemistry. The prepared/loop images are dense, evenly distributed embossed worms. The evolving studies genuinely change, but start from a few small seeds and spread into broad pale coverage that loses internal contrast. [InstrumentRenderer.ts](<~/Documents/ChatGPT/three VJ/src/rendering/InstrumentRenderer.ts>) prepares Gray–Scott textures; [InkSimulation.ts](<~/Documents/ChatGPT/three VJ/src/rendering/InkSimulation.ts>) advances chemistry and an accumulating pigment channel on a 128–384 square grid. The displayed pigment mixes concentration and deposit. Filling a field is not enough to look like ink: injection, dilution, edge concentration and material transport need separate direction. The UI also retains a general help sentence claiming playback occurs without simulation warm-up, which no longer accurately describes the evolving mode.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/livingink-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/livingink-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

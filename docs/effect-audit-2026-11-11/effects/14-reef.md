@@ -2,13 +2,13 @@
 
 **Recommendation: separate the polygon mosaic from an actual clustered growth instrument. Scope: L — topology, geometry and growth authoring.**
 
-4 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+4 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The four looks are mostly a full-frame Voronoi mosaic with beveled facets and bright borders. The preset names promise mineral veins, reefs and geodes, but the primary form stays a tiled sheet. [instrument-shaders.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) uses nearest-site data, quantized local angular facets and a height field; growth changes per-cell coverage/height. A traveling front is more spatial than uniform pulsing, but it still reveals pre-existing cells. It does not grow a connected branching skeleton or a 3D crystal cluster.
+The four looks are mostly a full-frame Voronoi mosaic with beveled facets and bright borders. The preset names promise mineral veins, reefs and geodes, but the primary form stays a tiled sheet. [instrument-shaders.ts](<~/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) uses nearest-site data, quantized local angular facets and a height field; growth changes per-cell coverage/height. A traveling front is more spatial than uniform pulsing, but it still reveals pre-existing cells. It does not grow a connected branching skeleton or a 3D crystal cluster.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/reef-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/reef-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

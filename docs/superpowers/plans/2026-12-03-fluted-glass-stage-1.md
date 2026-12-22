@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-03-fluted-glass-design.md` (read it first; this plan covers its Stage 1 only). Prototype shader and comparison images: `docs/superpowers/specs/fluted-glass-proto/` (`prototype-adaptive.frag.glsl` is the reference for the lens, rib band and panes; it is not code to ship).
 
-**Base:** The worktree `/Users/grego/Documents/ChatGPT/three VJ - Fluted Glass`, branch `fluted-glass`, stacked on branch `prism-rings` (tip `336a03e` when this was written), because Prism Rings already added the per-kind CPU-uniform hook and the sixth-kind registrations this kind extends. If `prism-rings` has moved or merged to main, branch from where it is now (or from main once it has landed). Never touch the main checkout or `/Users/grego/Documents/ChatGPT/three VJ - Prism Rings`. `node_modules` is a symlink, as in that worktree. Stages 2 to 4 (readout UI, wall-limiter test, bench, Map checks, Endless, real-surface review) get their own plans after the stage 1 gate.
+**Base:** The worktree `~/Documents/ChatGPT/three VJ - Fluted Glass`, branch `fluted-glass`, stacked on branch `prism-rings` (tip `336a03e` when this was written), because Prism Rings already added the per-kind CPU-uniform hook and the sixth-kind registrations this kind extends. If `prism-rings` has moved or merged to main, branch from where it is now (or from main once it has landed). Never touch the main checkout or `~/Documents/ChatGPT/three VJ - Prism Rings`. `node_modules` is a symlink, as in that worktree. Stages 2 to 4 (readout UI, wall-limiter test, bench, Map checks, Endless, real-surface review) get their own plans after the stage 1 gate.
 
 ## Global Constraints
 
@@ -53,9 +53,9 @@
 
 - [ ] **Step 1: Create the worktree and bring the docs in.**
   ```bash
-  cd "/Users/grego/Documents/ChatGPT/three VJ" && git rev-parse --short prism-rings   # expect 336a03e; if different, use that tip and say so in the first commit message
+  cd "~/Documents/ChatGPT/three VJ" && git rev-parse --short prism-rings   # expect 336a03e; if different, use that tip and say so in the first commit message
   git worktree add "../three VJ - Fluted Glass" -b fluted-glass prism-rings
-  ln -s "/Users/grego/Documents/ChatGPT/three VJ/node_modules" "../three VJ - Fluted Glass/node_modules"
+  ln -s "~/Documents/ChatGPT/three VJ/node_modules" "../three VJ - Fluted Glass/node_modules"
   cp -R docs/superpowers/specs/2026-12-03-fluted-glass-design.md docs/superpowers/specs/fluted-glass-proto "../three VJ - Fluted Glass/docs/superpowers/specs/"
   cp docs/superpowers/plans/2026-12-03-fluted-glass-stage-1.md "../three VJ - Fluted Glass/docs/superpowers/plans/"
   ```

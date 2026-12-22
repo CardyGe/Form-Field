@@ -4,7 +4,7 @@
 
 **Recommendation:** add an **Oil Slides** instrument with a moving paint sheet, persistent-looking black cellular marks, and a separately moving glossy lens. Build it as a deterministic, three-pass 2.5D renderer inside the existing Three.js pipeline. First match the yellow/black/cyan reference; broader psychedelic palettes come afterward.
 
-![Six reference moments](</Users/grego/Documents/ChatGPT/three VJ/docs/oil-paint-reference/keyframes.jpg>)
+![Six reference moments](<~/Documents/ChatGPT/three VJ/docs/oil-paint-reference/keyframes.jpg>)
 
 ## What was inspected
 

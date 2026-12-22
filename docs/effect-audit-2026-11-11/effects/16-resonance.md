@@ -2,13 +2,13 @@
 
 **Recommendation: retain the nodal field; add actual grain organization and mode events. Scope: M/L — particle response and temporal direction.**
 
-4 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+4 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The four looks are smooth pale nodal ribbons with fine static noise. Their identity overlaps Living Ink and Caustic Atlas more than their names imply. [instrument-shaders.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) mixes separable trigonometric modes, optional radial/harmonic terms, thresholds the resulting field, then modulates brightness with a hashed grain value. No grains move or settle. A changing nodal mask is a useful graphic figure, but it cannot show the migration, temporary disorder and accumulation that make sand compelling.
+The four looks are smooth pale nodal ribbons with fine static noise. Their identity overlaps Living Ink and Caustic Atlas more than their names imply. [instrument-shaders.ts](<~/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) mixes separable trigonometric modes, optional radial/harmonic terms, thresholds the resulting field, then modulates brightness with a hashed grain value. No grains move or settle. A changing nodal mask is a useful graphic figure, but it cannot show the migration, temporary disorder and accumulation that make sand compelling.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/resonance-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/resonance-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

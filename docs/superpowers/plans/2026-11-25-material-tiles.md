@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, three.js 0.187 `WebGLRenderer`, GLSL through `ShaderMaterial`, Canvas 2D for the glyph atlas, React, `node:test` through `tsx`, Electron and Playwright render checks.
 
-**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), step 5, Material tiles. Old implementations are in `/Users/grego/Documents/Code/antigravity/artefact/effects-source/`: `ledMatrix.js`, `ascii.js`, `mosaic.js`, `lego.js`, `perler.js`, `bitCrush.js`, `ditherBlueNoise.js`, `ditherTemporal.js`.
+**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), step 5, Material tiles. Old implementations are in `~/Documents/Code/antigravity/artefact/effects-source/`: `ledMatrix.js`, `ascii.js`, `mosaic.js`, `lego.js`, `perler.js`, `bitCrush.js`, `ditherBlueNoise.js`, `ditherTemporal.js`.
 
 ## What this covers
 
@@ -27,7 +27,7 @@
 
 ## Global Constraints
 
-- Build on a new branch `material-tiles` from `main` at `fe20b72`, in the worktree `/Users/grego/Documents/ChatGPT/three VJ - Tiles`. Keep a detached baseline checkout of `fe20b72` at `/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline`.
+- Build on a new branch `material-tiles` from `main` at `fe20b72`, in the worktree `~/Documents/ChatGPT/three VJ - Tiles`. Keep a detached baseline checkout of `fe20b72` at `~/Documents/ChatGPT/three VJ - Tiles Baseline`.
 - Record the test baseline on `fe20b72` before changing anything. `npx tsx --test tests/*.test.ts` gives 1525 pass, 0 fail.
 - Every new control defaults to off. Existing projects, presets, loops, seeking and exports render byte-identically.
 - Project schema does not change. New keys migrate through `FINISH_KEYS`.
@@ -122,15 +122,15 @@ Raise the existing `printType` max to 3 so it adds `Blue noise`, and `printColou
 - [ ] **Step 1: Create the worktrees and record the baseline**
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add -b material-tiles "/Users/grego/Documents/ChatGPT/three VJ - Tiles" fe20b72
+git -C "~/Documents/ChatGPT/three VJ" worktree add -b material-tiles "~/Documents/ChatGPT/three VJ - Tiles" fe20b72
 ```
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add --detach "/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline" fe20b72
+git -C "~/Documents/ChatGPT/three VJ" worktree add --detach "~/Documents/ChatGPT/three VJ - Tiles Baseline" fe20b72
 ```
 
 ```bash
-cd "/Users/grego/Documents/ChatGPT/three VJ - Tiles" && npm ci --no-audit --no-fund && ln -s "$PWD/node_modules" "../three VJ - Tiles Baseline/node_modules" && npm test
+cd "~/Documents/ChatGPT/three VJ - Tiles" && npm ci --no-audit --no-fund && ln -s "$PWD/node_modules" "../three VJ - Tiles Baseline/node_modules" && npm test
 ```
 
 Expected: all pass, with 1525 unit tests. Record the Electron count.
@@ -264,7 +264,7 @@ Build `scripts/verify-tiles.mjs` from the harness in `scripts/verify-warp.mjs`, 
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-tiles.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline" --only=led,cell`
+Run: `node scripts/verify-tiles.mjs --baseline="~/Documents/ChatGPT/three VJ - Tiles Baseline" --only=led,cell`
 Expected: FAIL, LED wall does not change the render.
 
 - [ ] **Step 3: Implement the cell pass and LED wall**
@@ -287,7 +287,7 @@ Use `tiled` for Glow and the composite. Keep the Smoke Cloud fast path correct.
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-tiles.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline" --only=neutral,cell,led`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-tiles.mjs --baseline="~/Documents/ChatGPT/three VJ - Tiles Baseline" --only=neutral,cell,led`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -352,7 +352,7 @@ Expected: FAIL, `glyph-atlas` cannot be resolved.
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-tiles.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline" --only=neutral,cell,led,char`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-tiles.mjs --baseline="~/Documents/ChatGPT/three VJ - Tiles Baseline" --only=neutral,cell,led,char`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -384,7 +384,7 @@ git commit -m "Add Characters"
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-tiles.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline" --only=tile`
+Run: `node scripts/verify-tiles.mjs --baseline="~/Documents/ChatGPT/three VJ - Tiles Baseline" --only=tile`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement Tiles**
@@ -397,7 +397,7 @@ All three styles colour each tile from its cell, shade it with a height profile 
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-tiles.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline" --only=neutral,cell,led,char,tile`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-tiles.mjs --baseline="~/Documents/ChatGPT/three VJ - Tiles Baseline" --only=neutral,cell,led,char,tile`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -529,10 +529,10 @@ git commit -m "Add LED wall, Characters and Tiles controls"
 
 - [ ] **Step 2: Run everything**
 
-Run: `node scripts/verify-tiles.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline"`
+Run: `node scripts/verify-tiles.mjs --baseline="~/Documents/ChatGPT/three VJ - Tiles Baseline"`
 Expected: every check passes.
 
-Run: `npx tsc --noEmit && npm test && npm run test:workspace && npm run test:map && node scripts/verify-print.mjs && node scripts/verify-warp.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline" && node scripts/verify-colour-time.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Tiles Baseline"`
+Run: `npx tsc --noEmit && npm test && npm run test:workspace && npm run test:map && node scripts/verify-print.mjs && node scripts/verify-warp.mjs --baseline="~/Documents/ChatGPT/three VJ - Tiles Baseline" && node scripts/verify-colour-time.mjs --baseline="~/Documents/ChatGPT/three VJ - Tiles Baseline"`
 Expected: all pass.
 
 - [ ] **Step 3: Review the sheets by eye**

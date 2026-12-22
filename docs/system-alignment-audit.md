@@ -8,7 +8,7 @@ Follow-up: the pattern scaling correction has since been installed in the same *
 
 **All implemented effects are in the same Form & Field 0.8.0 application. No functional version split or missing instrument was found. Application source was not changed.**
 
-Audited app: `/Users/grego/Documents/ChatGPT/three VJ/work/release/mac-arm64/Form & Field.app`.
+Audited app: `~/Documents/ChatGPT/three VJ/work/release/mac-arm64/Form & Field.app`.
 
 The user's running application was detected at this exact path. Its process started at 17:34:29 on 7 November, after this package was built at 15:07:10. Audit launches used separate profiles; the open project and running instance were left alone.
 

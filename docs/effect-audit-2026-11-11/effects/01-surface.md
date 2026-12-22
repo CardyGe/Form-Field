@@ -2,13 +2,13 @@
 
 **Recommendation: retain the graphic engine; redesign composition and movement. Scope: M — focused renderer redesign.**
 
-17 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+17 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The 17 looks cover 12 branches, but most read as continuously moving stripes, concentric bands or glossy columns. The saturated defaults amplify the repetition. Tidal Silk is more restrained, yet the forms still share a narrow wave vocabulary. In [surface.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/surface.ts>), palette bands are derived from scalar coordinates, with derivative-based bevel lighting. The domain combines a few noise scales and a closed circular time sample. This is a capable graphic field, but it has no transported pigment, interacting ribbons or independent events. Adding generic organic motion would not change that construction.
+The 17 looks cover 12 branches, but most read as continuously moving stripes, concentric bands or glossy columns. The saturated defaults amplify the repetition. Tidal Silk is more restrained, yet the forms still share a narrow wave vocabulary. In [surface.ts](<~/Documents/ChatGPT/three VJ/src/rendering/surface.ts>), palette bands are derived from scalar coordinates, with derivative-based bevel lighting. The domain combines a few noise scales and a closed circular time sample. This is a capable graphic field, but it has no transported pigment, interacting ribbons or independent events. Adding generic organic motion would not change that construction.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/surface-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/surface-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

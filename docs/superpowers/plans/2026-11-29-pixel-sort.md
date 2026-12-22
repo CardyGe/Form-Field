@@ -15,7 +15,7 @@ Pixels move whole, so premultiplied colour, alpha and over-range light travel in
 
 **Tech Stack:** TypeScript, three.js `WebGLRenderer` (WebGL2 with `EXT_color_buffer_float`, already required at startup), GLSL 3 through `ShaderMaterial`, React, `node:test` through `tsx`, Electron and Playwright render checks.
 
-**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), Pixel Sort. The old implementations are `/Users/grego/Documents/Code/antigravity/artefact/effects-source/pixelSort.js` (CPU) and `wgslSortEffects.js` (WebGPU). Read them for intent only. Their compute and shared-memory approach does not port to WebGL2.
+**Spec:** The [Artefact Effects Catalogue](https://claude.ai/artifact/UbnTLyEawmZVnqiLj5wK7n), Pixel Sort. The old implementations are `~/Documents/Code/antigravity/artefact/effects-source/pixelSort.js` (CPU) and `wgslSortEffects.js` (WebGPU). Read them for intent only. Their compute and shared-memory approach does not port to WebGL2.
 
 ## What this covers
 
@@ -39,8 +39,8 @@ Pixels move whole, so premultiplied colour, alpha and over-range light travel in
 
 ## Global Constraints
 
-- **Branch:** build on a new branch `pixel-sort` from local `main` at `bd6bb1d`, in the worktree `/Users/grego/Documents/ChatGPT/three VJ - Sort`. Local main is 17 commits ahead of `origin/main`, through other sessions' merges, so build on local main.
-- **Baseline checkout:** keep a detached checkout of `bd6bb1d` at `/Users/grego/Documents/ChatGPT/three VJ - Sort Baseline`.
+- **Branch:** build on a new branch `pixel-sort` from local `main` at `bd6bb1d`, in the worktree `~/Documents/ChatGPT/three VJ - Sort`. Local main is 17 commits ahead of `origin/main`, through other sessions' merges, so build on local main.
+- **Baseline checkout:** keep a detached checkout of `bd6bb1d` at `~/Documents/ChatGPT/three VJ - Sort Baseline`.
 - **Test baseline:** record it on `bd6bb1d` before changing anything. `npx tsx --test tests/*.test.ts` gives 1605 pass, 0 fail. `npm test` also gives 106 Electron pass.
 - **Byte-identical renders:** every new control defaults to off. Existing projects, presets, loops, seeking and exports render byte-identically.
 - **Project format:** the project schema does not change. New keys migrate through `FINISH_KEYS`.
@@ -110,15 +110,15 @@ All keys use `section:'Material'` unless marked M (`'Motion'`) or S (`'Shape'`).
 - [ ] **Step 1: Create the worktrees and record the baseline**
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add -b pixel-sort "/Users/grego/Documents/ChatGPT/three VJ - Sort" bd6bb1d
+git -C "~/Documents/ChatGPT/three VJ" worktree add -b pixel-sort "~/Documents/ChatGPT/three VJ - Sort" bd6bb1d
 ```
 
 ```bash
-git -C "/Users/grego/Documents/ChatGPT/three VJ" worktree add --detach "/Users/grego/Documents/ChatGPT/three VJ - Sort Baseline" bd6bb1d
+git -C "~/Documents/ChatGPT/three VJ" worktree add --detach "~/Documents/ChatGPT/three VJ - Sort Baseline" bd6bb1d
 ```
 
 ```bash
-cd "/Users/grego/Documents/ChatGPT/three VJ - Sort" && npm ci --no-audit --no-fund && ln -s "$PWD/node_modules" "../three VJ - Sort Baseline/node_modules" && npm test
+cd "~/Documents/ChatGPT/three VJ - Sort" && npm ci --no-audit --no-fund && ln -s "$PWD/node_modules" "../three VJ - Sort Baseline/node_modules" && npm test
 ```
 
 Expected: all pass, with 1605 unit tests and 106 Electron tests.
@@ -272,7 +272,7 @@ Build `scripts/verify-sort.mjs` from `scripts/verify-signal-path.mjs`, including
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-sort.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Sort Baseline"`
+Run: `node scripts/verify-sort.mjs --baseline="~/Documents/ChatGPT/three VJ - Sort Baseline"`
 Expected: FAIL, Pixel sort does not change the render.
 
 - [ ] **Step 3: Implement the pass**
@@ -304,7 +304,7 @@ All targets are lazy and grow only within a frame, like the JPEG targets. Shrink
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-sort.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Sort Baseline"`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-sort.mjs --baseline="~/Documents/ChatGPT/three VJ - Sort Baseline"`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -335,7 +335,7 @@ git commit -m "Add the pixel sort pass"
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `node scripts/verify-sort.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Sort Baseline" --only=sort-rays,sort-rings,sort-centre,sort-swing,sort-spin,sort-chance,sort-polar-scale`
+Run: `node scripts/verify-sort.mjs --baseline="~/Documents/ChatGPT/three VJ - Sort Baseline" --only=sort-rays,sort-rings,sort-centre,sort-swing,sort-spin,sort-chance,sort-polar-scale`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement**
@@ -350,7 +350,7 @@ Expected: FAIL.
 
 - [ ] **Step 4: Run checks**
 
-Run: `npx tsc --noEmit && npm test && node scripts/verify-sort.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Sort Baseline"`
+Run: `npx tsc --noEmit && npm test && node scripts/verify-sort.mjs --baseline="~/Documents/ChatGPT/three VJ - Sort Baseline"`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
@@ -421,10 +421,10 @@ git commit -m "Add Pixel sort controls and thumbnail"
 
 - [ ] **Step 2: Run everything**
 
-Run: `node scripts/verify-sort.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Sort Baseline"`
+Run: `node scripts/verify-sort.mjs --baseline="~/Documents/ChatGPT/three VJ - Sort Baseline"`
 Expected: every check passes.
 
-Run: `npx tsc --noEmit && npm test && npm run test:workspace && npm run test:map && node scripts/verify-signal-path.mjs --baseline="/Users/grego/Documents/ChatGPT/three VJ - Sort Baseline" --only=neutral,all-presets`
+Run: `npx tsc --noEmit && npm test && npm run test:workspace && npm run test:map && node scripts/verify-signal-path.mjs --baseline="~/Documents/ChatGPT/three VJ - Sort Baseline" --only=neutral,all-presets`
 Expected: all pass.
 
 - [ ] **Step 3: Review the sheets by eye**

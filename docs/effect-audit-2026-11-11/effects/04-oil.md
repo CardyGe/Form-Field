@@ -2,13 +2,13 @@
 
 **Recommendation: retain the optical pass; replace the repeated behavioral setup. Scope: L for a convincing liquid instrument.**
 
-9 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+9 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The nine looks mostly reuse the same pool arrangement and prominent lens, with palette and drag differences. This makes the family feel like one demonstration. [oil.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/oil.ts>) has a worthwhile separation of material fields, paint and optical cap. However, pools are a small fixed arrangement of analytic blobs, and contact reconstructs ten historical footprints. [oil-motion.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/oil-motion.ts>) supplies closed transforms and a short wake. There is no conserved oil volume or evolving immiscible interface. The dark cellular collar often dominates the supposedly liquid image.
+The nine looks mostly reuse the same pool arrangement and prominent lens, with palette and drag differences. This makes the family feel like one demonstration. [oil.ts](<~/Documents/ChatGPT/three VJ/src/rendering/oil.ts>) has a worthwhile separation of material fields, paint and optical cap. However, pools are a small fixed arrangement of analytic blobs, and contact reconstructs ten historical footprints. [oil-motion.ts](<~/Documents/ChatGPT/three VJ/src/rendering/oil-motion.ts>) supplies closed transforms and a short wake. There is no conserved oil volume or evolving immiscible interface. The dark cellular collar often dominates the supposedly liquid image.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/oil-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/oil-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

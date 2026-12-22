@@ -2,13 +2,13 @@
 
 **Recommendation: retain ray integration; rebuild density structure and scene lighting. Scope: L for a convincing atmosphere; M for bounded procedural veils.**
 
-4 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+4 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The four presets are soft broad ribbons with obvious repeating bands, often filling the frame at one scale. They have some depth accumulation but little plume detail, breakup, self-shadow or spatial reference. [instrument-shaders.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) marches 24/40/64 depth samples through a sine-sheet density with 2D noise variation. It applies exponential view extinction and estimates illumination from one neighboring density sample. The scatter direction factor is effectively a global angular weight for the current fixed view/light construction, not a complete lighting integral. More ray steps reduce sampling bands but do not make the underlying density field more interesting.
+The four presets are soft broad ribbons with obvious repeating bands, often filling the frame at one scale. They have some depth accumulation but little plume detail, breakup, self-shadow or spatial reference. [instrument-shaders.ts](<~/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) marches 24/40/64 depth samples through a sine-sheet density with 2D noise variation. It applies exponential view extinction and estimates illumination from one neighboring density sample. The scatter direction factor is effectively a global angular weight for the current fixed view/light construction, not a complete lighting integral. More ray steps reduce sampling bands but do not make the underlying density field more interesting.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/veils-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/veils-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

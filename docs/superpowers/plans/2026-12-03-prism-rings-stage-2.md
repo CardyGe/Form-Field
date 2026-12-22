@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Work in the worktree `/Users/grego/Documents/ChatGPT/three VJ - Prism Rings`, branch `prism-rings`. Never touch `/Users/grego/Documents/ChatGPT/three VJ`.
+- Work in the worktree `~/Documents/ChatGPT/three VJ - Prism Rings`, branch `prism-rings`. Never touch `~/Documents/ChatGPT/three VJ`.
 - **Loop remains the default** (`ringPlayback` 0) and every existing instrument check still passes (`verify-instruments` baseline failures `ivory-coral slitDecay` and `offset-fold iridescence` are known and not ours; use a rings-only temporary copy to check rings, never commit it).
 - **Every motion term counts toward the cap** (Stage 1 rule): any new term must be bounded in `ringGovernor` and the JS and GLSL constants must agree.
 - **No state in the picture for export:** export and seek are pure functions of phase; the live limiter and the clock never run in export.

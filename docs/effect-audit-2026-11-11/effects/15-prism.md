@@ -2,13 +2,13 @@
 
 **Recommendation: replace nested 2D outlines with a coherent optical space. Scope: L — 3D scene and optics; bounded quality first.**
 
-4 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+4 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-All four looks are nested rounded quadrilateral bands. The helical preset changes their relative rotation, but there is little architectural structure or optical room. [instrument-shaders.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) folds a 2D domain, draws repeated analytic arch bands, creates a local bevel normal and applies palette-based highlights. Mirror finish changes a shading coefficient; it does not ray-reflect a rendered room. Glass dispersion changes a color treatment; it does not trace transmitted scene geometry. The inspector sentence saying mirrors contain the rendered room overstates this implementation and should be corrected when the direction is chosen.
+All four looks are nested rounded quadrilateral bands. The helical preset changes their relative rotation, but there is little architectural structure or optical room. [instrument-shaders.ts](<~/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) folds a 2D domain, draws repeated analytic arch bands, creates a local bevel normal and applies palette-based highlights. Mirror finish changes a shading coefficient; it does not ray-reflect a rendered room. Glass dispersion changes a color treatment; it does not trace transmitted scene geometry. The inspector sentence saying mirrors contain the rendered room overstates this implementation and should be corrected when the direction is chosen.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/prism-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/prism-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

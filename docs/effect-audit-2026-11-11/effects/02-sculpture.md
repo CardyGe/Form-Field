@@ -2,13 +2,13 @@
 
 **Recommendation: retain the 3D foundation; rebuild motion direction and framing. Scope: M; optional growth solver is L.**
 
-11 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+11 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The mesh, normals, physical material, environment and shadow setup are a stronger base than most newer instruments. The 11 presets nevertheless share a centered product-shot presentation and restrained breathing, with several near-identical sampled silhouettes. [sculpture.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/sculpture.ts>) constructs shells/blooms from a deformed sphere and ribbons/knots from closed toroidal coordinates. A shared sine controls breathing and part of the opening. In [StudioRenderer.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/StudioRenderer.ts>), the object lives in a fixed scene. Surface detail does not supply new internal articulation.
+The mesh, normals, physical material, environment and shadow setup are a stronger base than most newer instruments. The 11 presets nevertheless share a centered product-shot presentation and restrained breathing, with several near-identical sampled silhouettes. [sculpture.ts](<~/Documents/ChatGPT/three VJ/src/rendering/sculpture.ts>) constructs shells/blooms from a deformed sphere and ribbons/knots from closed toroidal coordinates. A shared sine controls breathing and part of the opening. In [StudioRenderer.ts](<~/Documents/ChatGPT/three VJ/src/rendering/StudioRenderer.ts>), the object lives in a fixed scene. Surface detail does not supply new internal articulation.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/sculpture-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/sculpture-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

@@ -2,13 +2,13 @@
 
 **Recommendation: separate 2D ornament from 3D environment; retain the mathematics. Scope: M for 2D direction; L for world traversal.**
 
-15 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+15 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-Fifteen presets span nine constructions plus color treatments. Kaleidoscopes are centered ornaments; Julia sets are dark islands with much of their intricacy below review scale; Mandelboxes are lit isolated objects, even when labeled worlds. [fractal.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/fractal.ts>), [fractal-julia.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/fractal-julia.ts>) and [fractal-box.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/fractal-box.ts>) contain real recursive folds/iterations and careful filtering. The weakness is framing and movement, not a lack of a legitimate fractal formula. The Mandelbox camera looks toward an enclosure from outside; small periodic yaw/pitch changes do not create a journey through a world.
+Fifteen presets span nine constructions plus color treatments. Kaleidoscopes are centered ornaments; Julia sets are dark islands with much of their intricacy below review scale; Mandelboxes are lit isolated objects, even when labeled worlds. [fractal.ts](<~/Documents/ChatGPT/three VJ/src/rendering/fractal.ts>), [fractal-julia.ts](<~/Documents/ChatGPT/three VJ/src/rendering/fractal-julia.ts>) and [fractal-box.ts](<~/Documents/ChatGPT/three VJ/src/rendering/fractal-box.ts>) contain real recursive folds/iterations and careful filtering. The weakness is framing and movement, not a lack of a legitimate fractal formula. The Mandelbox camera looks toward an enclosure from outside; small periodic yaw/pitch changes do not create a journey through a world.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/fractal-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/fractal-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

@@ -174,5 +174,5 @@
 - [ ] **Step 3: Results and known limits in the design notes;** whole-work review and its fixes.
 - [ ] **Step 4: Commit, then relaunch the app:**
   ```bash
-  open -n -a "/Users/grego/Documents/ChatGPT/three VJ - main/node_modules/electron/dist/Electron.app" --args "/Users/grego/Documents/ChatGPT/three VJ - main"
+  open -n -a "~/Documents/ChatGPT/three VJ - main/node_modules/electron/dist/Electron.app" --args "~/Documents/ChatGPT/three VJ - main"
   ```

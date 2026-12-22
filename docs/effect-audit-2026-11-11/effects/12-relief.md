@@ -2,13 +2,13 @@
 
 **Recommendation: retain actual solids; replace the square-grid choreography. Scope: M — scene, layout and event design.**
 
-7 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+7 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-Seven presets include a shaded-field grid and real hinged solids. The latter is technically a substantial improvement, but all three new studies still look like walls of similar square plates. [ReliefRenderer.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/ReliefRenderer.ts>) uses one BoxGeometry, up to 2048 instances, a fixed perspective camera and a shared key/fill setup. Each opening follows a sinusoidal wave with a coarse group offset. The actual-solids mode correctly hides bevel/rounding controls it does not implement; that is not a no-op-control bug. The underlying visual limitation is that a more physical grid is still the same composition and repeated action.
+Seven presets include a shaded-field grid and real hinged solids. The latter is technically a substantial improvement, but all three new studies still look like walls of similar square plates. [ReliefRenderer.ts](<~/Documents/ChatGPT/three VJ/src/rendering/ReliefRenderer.ts>) uses one BoxGeometry, up to 2048 instances, a fixed perspective camera and a shared key/fill setup. Each opening follows a sinusoidal wave with a coarse group offset. The actual-solids mode correctly hides bevel/rounding controls it does not implement; that is not a no-op-control bug. The underlying visual limitation is that a more physical grid is still the same composition and repeated action.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/relief-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/relief-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 

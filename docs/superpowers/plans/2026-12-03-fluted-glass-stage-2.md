@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Worktree `/Users/grego/Documents/ChatGPT/three VJ - Fluted Glass`, branch `fluted-glass`. Never touch the main checkout or the Prism Rings worktree. Never merge to main, never push. Rebasing `fluted-glass` onto `prism-rings` (Task 1) is the only history rewrite allowed, and only after the backup tag.
+- Worktree `~/Documents/ChatGPT/three VJ - Fluted Glass`, branch `fluted-glass`. Never touch the main checkout or the Prism Rings worktree. Never merge to main, never push. Rebasing `fluted-glass` onto `prism-rings` (Task 1) is the only history rewrite allowed, and only after the backup tag.
 - Tier numbers do not change: Gentle contrast cap .20 / flow 1 cycle/s / edge 3 Hz / floor 3 px / drift .05 turns/s / breath floor 8 s; Show .40 / 2.5 / 3 Hz / 2 px / .12 / 4 s; Open uncapped, floor 2 px. No setting is a compliance claim; the text "No setting is a certified photosensitivity test." stays wherever Safety is described.
 - Safety never changes the loop length or `cycles`. Randomize never moves `glassSafety` (already in `VARIATION_FIXED`).
 - No second Endless clock and no second slew limiter. The live rate guard (links, MIDI, drags, tempo-sync loops) and Endless wait for Prism Rings' stage 2 and are NOT in this plan.
@@ -41,7 +41,7 @@
 
 - [ ] **Step 1: Back up and rebase.**
   ```bash
-  cd "/Users/grego/Documents/ChatGPT/three VJ - Fluted Glass"
+  cd "~/Documents/ChatGPT/three VJ - Fluted Glass"
   git status --short                      # must be clean apart from untracked work/ and .superpowers/
   git tag -f fluted-glass-pre-rebase HEAD
   git rebase prism-rings

@@ -2,13 +2,13 @@
 
 **Recommendation: replace the peak geometry model; retain a legacy cellular-metal mode. Scope: L — new 3D surface construction.**
 
-4 presets reviewed. [All source references](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
+4 presets reviewed. [All source references](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/references.md>). [Audit index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/README.md>).
 
 ## Current result and cause
 
-The four looks read as rounded cells, ringed bumps or beveled polygon skin. They do not show convincing sharp ferrofluid spikes rising from a continuous liquid body. [instrument-shaders.ts](</Users/grego/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) constructs a Voronoi-radius exponential field and a broad moving pull; it estimates a height normal and runs the common coat function. Increasing peakHeight steepens shading but does not create an occluding 3D spike silhouette. Iridescence and metallic color disguise that representation gap rather than fix it.
+The four looks read as rounded cells, ringed bumps or beveled polygon skin. They do not show convincing sharp ferrofluid spikes rising from a continuous liquid body. [instrument-shaders.ts](<~/Documents/ChatGPT/three VJ/src/rendering/instrument-shaders.ts>) constructs a Voronoi-radius exponential field and a broad moving pull; it estimates a height normal and runs the common coat function. Increasing peakHeight steepens shading but does not create an occluding 3D spike silhouette. Iridescence and metallic color disguise that representation gap rather than fix it.
 
-Fresh evidence: [three-phase contact sheet](</Users/grego/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/magnetic-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](</Users/grego/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
+Fresh evidence: [three-phase contact sheet](<~/Documents/ChatGPT/three VJ/work/effect-audit-2026-11-11/magnetic-contact.png>). Twelve-sample branch sheets are linked in the [preset evidence index](<~/Documents/ChatGPT/three VJ/docs/effect-audit-2026-11-11/preset-index.md>).
 
 ## Branch-by-branch plan
 
