@@ -5,7 +5,7 @@ import { BeatDetector } from '../src/react/beat';
 import { TempoClock } from '../src/react/tempo';
 
 interface Hits { from: number; to: number; period: number; level: number }
-function play(seconds: number, hits: Hits[]) {
+function play(seconds: number, hits: Hits[], resyncAt = Infinity) {
   const detector = new BeatDetector(), clock = new TempoClock();
   clock.setSource('beat');
   const frames: { t: number; beats: number }[] = [];
@@ -16,6 +16,7 @@ function play(seconds: number, hits: Hits[]) {
     }));
     const { onset, strength } = detector.update(bass, t);
     if (onset) clock.detected(t, detector.state(t).bpm, strength);
+    if (t >= resyncAt) { clock.resync(t); resyncAt = Infinity; }
     const { beat, phase } = clock.advance(t);
     frames.push({ t, beats: beat + phase });
   }
@@ -39,4 +40,9 @@ test('the beat finds the kick again after a breakdown of off-beats, and in a new
   const end = run.at(49.9);
   assert.ok(Math.abs(run.bpm - 120) < 5, `${run.bpm}`);
   assert.ok(offBeat(end.beats, (end.t - 20.17) / 0.5) < 0.08, 'on the new kick');
+});
+
+test('Resync on the kick holds with an off-beat bass playing: the count starts from 0 there and stays on the kick', () => {
+  const kick = 1 + 20 * 0.6, run = play(40, [{ from: 1, to: 99, period: 0.6, level: 0.55 }, { from: 1.3, to: 99, period: 0.6, level: 0.4 }], kick + 0.05);
+  for (const t of [kick + 0.35, kick + 1, 39.9]) assert.ok(Math.abs(run.at(t).beats - (run.at(t).t - kick) / 0.6) < 0.15, `${t}: ${run.at(t).beats}`);
 });

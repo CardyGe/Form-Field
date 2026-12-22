@@ -370,9 +370,12 @@ export class TempoClock {
   resync(t: number): void {
     this.bars = 0;
     if (this.source === 'midi') { this.midi.base -= Math.round(this.currentBeats(t)); return; }
+    // The press is a beat like any other, so an off-beat right after it cannot take the beat back.
+    const g = this.grid, beats = this.beatsAt(t);
+    if (Math.abs(beats - Math.round(beats)) > DETECTED.window) [g.on, g.off] = [g.off, g.on];
+    g.last = t;
     this.anchor = { t, beats: 0 };
     this.lastT = t;
-    this.grid.last = -Infinity;
   }
   /** A new show starts with no correction from the last one. */
   clearBarStart(): void { this.bars = 0; }

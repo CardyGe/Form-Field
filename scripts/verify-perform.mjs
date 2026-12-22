@@ -336,6 +336,15 @@ try {
       assert.ok(moved[z] < 12, `zone ${z + 1} changed: ${said}`);
     }
   });
+  await check('during a show a scene can be told to move on, and the undo is allowed', async () => {
+    const rule = () => studio.evaluate(() => window.__studioTest.performSet().scenes[0].follow);
+    await studio.locator('[data-row="0"] .pf-scene').click({ button: 'right' });
+    await studio.getByRole('menuitem', { name: 'Move on…' }).click();
+    await studio.getByRole('menuitemcheckbox', { name: 'After 32 bars', exact: true }).click();
+    await until(async () => (await rule())?.afterBars === 32, 3000, 'the rule to be saved');
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until(async () => await rule() === null, 3000, 'the undo');
+  });
   await check('during a show a click plays: a cell, then a scene, and nothing on screen moves', async () => {
     const place = async () => JSON.stringify([await cell(0, 0).boundingBox(), await cell(1, 0).boundingBox(), await studio.getByRole('button', { name: 'Amber 1', exact: true }).boundingBox()]);
     const layout = await place();

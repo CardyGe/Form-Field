@@ -112,6 +112,7 @@ test('triggers fire once on a note going on, a control rising past halfway, and 
   assert.deepEqual(fire(triggers, { 'midi.cc.1.20': 0.4 }, { 'midi.cc.1.20': 0.6 }).map(a => a.kind), ['blackout']);
   assert.deepEqual(fire(triggers, { 'tempo.beat': 7 }, { 'tempo.beat': 8 }).map(a => a.kind), ['next-scene']);
   assert.deepEqual(fire(triggers, { 'tempo.beat': 8 }, { 'tempo.beat': 9 }), []);
+  assert.deepEqual(fire(triggers, { 'tempo.beat': -1 }, { 'tempo.beat': 0 }), [], 'a Resync pressed just ahead of its beat fires nothing');
 });
 
 test('signals messages: numbers only, bounded', () => {
