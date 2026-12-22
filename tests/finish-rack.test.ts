@@ -94,7 +94,7 @@ test('the list never shows an effect the layer cannot take', () => {
 
 test('adding turns a switched effect on, keeps one already on, and restores a stored amount', () => {
   const layer = createLayer('surface');
-  assert.equal(addFinishEffect(layer, effect('glow'), defs(layer)).layer.params.glowMix, .8);
+  assert.equal(addFinishEffect(layer, effect('glow'), defs(layer)).layer.params.glowMix, .4);
   assert.equal(addFinishEffect(layer, effect('glow'), defs(layer), { glowMix: 1.4 }).layer.params.glowMix, 1.4);
   const on = { ...layer, params: { ...layer.params, glowMix: 1.2 } };
   assert.equal(addFinishEffect(on, effect('glow'), defs(layer)).layer, on);

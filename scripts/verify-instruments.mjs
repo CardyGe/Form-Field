@@ -6,7 +6,7 @@ import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),only=process.argv.find(a=>a.startsWith('--kinds='))?.slice(8).split(','),out=path.join(root,'work/instruments'+(only?'-'+only.join('-'):'')); // --kinds=a,b checks those alone, in its own folder, so runs can go side by side
 await fs.mkdir(out,{recursive:true});await fs.mkdir(path.join(root,'src/ui/assets/instruments'),{recursive:true});
-await build({stdin:{contents:`export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions,visibleParameterDefinitions,varyLayer,validateProject} from './src/core/project';export {INSTRUMENTS,INSTRUMENT_KINDS} from './src/core/instruments';export {EXRLoader} from 'three/addons/loaders/EXRLoader.js';export {FloatType} from 'three';`,resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile:path.join(out,'renderer.js'),logLevel:'silent'});
+await build({stdin:{contents:`export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions,visibleParameterDefinitions,varyLayer,validateProject} from './src/core/project';export {INSTRUMENTS,INSTRUMENT_KINDS} from './src/core/instruments';export {FINISH_EFFECTS} from './src/ui/finish-rack';export {EXRLoader} from 'three/addons/loaders/EXRLoader.js';export {FloatType} from 'three';`,resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile:path.join(out,'renderer.js'),logLevel:'silent'});
 await fs.writeFile(path.join(out,'index.html'),'<!doctype html><canvas width="480" height="270"></canvas>');
 await fs.writeFile(path.join(out,'main.cjs'),`const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out,'gpu-profile'))});app.whenReady().then(()=>{const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}});w.loadFile(${JSON.stringify(path.join(out,'index.html'))});});`);
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
@@ -46,7 +46,9 @@ try{
   if(!process.argv.includes('--quick')){
    const result=await page.evaluate(async id=>{
     const {m,project,exr,check,delta,stats}=window.qa,p=project(id),results=[];
-    for(const d of m.visibleParameterDefinitions(p.layers[0])){
+    // Later effects have their own checks (colour-time, warp, tiles, signal-path, sort, print, glow); Feedback, Flat colour, colour and tone are covered here.
+    const elsewhere=m.FINISH_EFFECTS.filter(e=>!['colour','tone','feedback','flat'].includes(e.id)).flatMap(e=>e.keys);
+    for(const d of m.visibleParameterDefinitions(p.layers[0]).filter(d=>!elsewhere.includes(d.key))){
      for(const edge of ['min','max']){const q=structuredClone(p);q.layers[0].params[d.key]=d[edge];results.push({key:d.key,edge,...stats(await exr(q,.7,96,54),id+' '+d.key+' '+edge)});}
      const a=structuredClone(p),b=structuredClone(p);
      for(const q of [a,b]){if(d.key==='warpScale')q.layers[0].params.warp=.65;if(d.key==='sheenAngle')q.layers[0].params.anisotropy=.8;if(d.key==='tonePivot')q.layers[0].params.toneContrast=1.5;if(['flowDirection','travel','eddyScale'].includes(d.key))q.layers[0].params.organic=.8;if(d.key==='surfaceHole'){q.layers[0].params.motion=1;q.layers[0].params.inkMode=2;}if(['simulationQuality','pigmentCarry','loopReturn','ageColour'].includes(d.key))q.layers[0].params.inkMode=2;
@@ -55,8 +57,7 @@ try{
       if(['echoRound','echoSquare','echoEdge'].includes(d.key))q.layers[0].params.echoWindow=.5;
       if(d.key==='echoStreakAxis')q.layers[0].params.echoStreak=.6;
       if(d.key==='streakAxis')q.layers[0].params.streaks=.6;
-      if(d.key.startsWith('slit')&&d.key!=='slitShift')q.layers[0].params.slitShift=1;
-      if(d.key==='slitBlocks')q.layers[0].params.slitShape=4;
+      // Black against the first swatch: the last swatch is the ground, which is black in many looks.
       if(d.key==='toonOutlineColor')q.layers[0].params.toonOutline=3;
       if(d.key.startsWith('toon')&&d.key!=='toonMix')q.layers[0].params.toonMix=1;
       if(d.key==='delayShape')q.layers[0].params.delaySpread=.6;
@@ -66,7 +67,7 @@ try{
       // At 96x54 Show's 3 px floor caps Dense below its minimum; Open's 2 px floor leaves 20 against 27, and a high Sparse reaches the ceiling early in the breath.
       if(d.key==='ringsHigh'){q.layers[0].params.ringSafety=2;q.layers[0].params.ringsLow=18;}
       if(d.key==='keyMix'&&q.layers[0].kind==='rings')q.layers[0].params.keyLow=.5;}
-     a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=['hue','rotation','lightAngle','flowDirection','prismAngle','strandWaveAngle','formLight','strataAngle'].includes(d.key)?0:d.key==='sheenAngle'?.7:d.key==='facetTwist'?.31:['phaseOffset','toonOffset'].includes(d.key)?.37:d.key==='strataPush'?.5:d.max;
+     a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=['hue','rotation','lightAngle','flowDirection','prismAngle','strandWaveAngle','formLight','strataAngle'].includes(d.key)?0:d.key==='sheenAngle'?.7:d.key==='toonOutlineColor'?1:d.key==='facetTwist'?.31:['phaseOffset','toonOffset'].includes(d.key)?.37:d.key==='strataPush'?.5:d.max;
      // Evolving ink only reaches the central obstacle later in the clip.
      const at=['surfaceHole','ageColour'].includes(d.key)?5.5:d.key==='snap'?1.78:.7;const size=['fluted','dotlattice'].includes(a.layers[0].kind)?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
       // Rings Playback acts only on the live clock: an export has none and draws Endless as Loop, so here it is the same picture.
@@ -81,7 +82,8 @@ try{
   for(const kind of ['surface','oil'])for(const preset of m.PRESETS.filter(p=>p.kind===kind)){
    const p={...m.createProject(),transparent:true,layers:[m.applyPreset(m.createLayer(kind),preset.id)]};
    const baseline=await exr(p);
-   for(const key of kind==='oil'?['caustics','iridescence']:['iridescence']){
+   const shown=m.visibleParameterDefinitions(p.layers[0]).map(d=>d.key);
+   for(const key of (kind==='oil'?['caustics','iridescence']:['iridescence']).filter(key=>shown.includes(key))){
     p.layers[0].params[key]=.8;const a=await exr(p),difference=delta(baseline,a);
     check(difference>.0000001,preset.id+' inactive '+key);stats(a,preset.id+' '+key);
     check(delta(a,await exr(p,.7+Math.PI*2))<.00003,preset.id+' optical loop');

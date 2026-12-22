@@ -82,7 +82,9 @@ test('sort lines and samples keep within the GPU limit', () => {
   assert.equal(sortAcross(16384, 64, Math.atan2(16384, 64) * 180 / Math.PI).lines, 16385);
   assert.equal(sortAcross(16384, 64, Math.atan2(16384, 64) * 180 / Math.PI, 16384).lines, 16384);
   const small = sortAcross(3840, 2160, 0, 2048);
-  assert.deepEqual([small.length, small.samples, small.spacing, small.lines], [2048, 2048, 3840 / 2048, 2048]);
+  // A 4K frame moves 2x2 blocks, so it needs half the lines and samples; a frame over 2048 blocks wide sets them further apart.
+  assert.deepEqual(((g) => [g.length, g.samples, g.spacing])(sortAcross(5120, 1440, 0, 2048)), [2048, 2048, 2.5]);
+  assert.deepEqual([small.length, small.samples, small.spacing, small.lines], [2048, 1920, 2, 1080]);
   assert.equal(sortPolar(3840, 2160, 1, 0, 0, 2048).length, 2048);
   assert.equal(sortPolar(3840, 2160, 2, .5, .5, 2048).lines, 2048);
   // Under the limit nothing changes.

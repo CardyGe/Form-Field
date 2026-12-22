@@ -40,7 +40,7 @@ No setting is a certified photosensitivity test.
 ## What the caps do not cover
 
 - They cover the loop's own motion only. Live links, MIDI and canvas drags on Flute width, Window, Breath and Pane split, and tempo-sync loops, can move ribs faster. A rate guard for these waits for Prism Rings stage 2.
-- On a shape drawn tilted in Map (pinned or stage corners), Map draws the picture into a texture first, so Show's 2 px rib-width floor is not guaranteed on the squeezed far side of the shape. For a tilted surface use Gentle, or keep the ribs wider (a higher Flute width) until Map passes the squeeze to the instrument.
+- On a shape drawn tilted in Map (pinned or stage corners), Map draws the picture into a texture first, so Show's 2 px rib-width floor is not guaranteed on the squeezed far side of the shape. Map averages the picture there, so ribs that get too fine soften instead of shimmering. For a tilted surface use Gentle, or keep the ribs wider (a higher Flute width) until Map passes the squeeze to the instrument.
 
 ## Before the doors open
 

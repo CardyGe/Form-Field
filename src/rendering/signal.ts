@@ -206,7 +206,7 @@ export const dropFragment = signalCommon + /* glsl */`
 uniform float uFrames, uChance, uBands, uFill, uBurst;
 bool dropsBand(int start, float band) {
   float s = float(start);
-  return rnd(s, band, 0., 21u) < .5 || band == floor(rnd(s, 0., 0., 22u) * uBands);
+  return rnd(s, band, 0., 21u) < .3 || band == floor(rnd(s, 0., 0., 22u) * uBands);
 }
 bool dropped(float band) {
   int frames = max(1, int(uFrames + .5)), frame = int(uFrame + .5);
@@ -224,7 +224,8 @@ void main() {
   if (!dropped(band)) { gl_FragColor = plain; return; }
   int fill = int(uFill + .5);
   vec4 result = vec4(0., 0., 0., plain.a);
-  if (fill == 1) result.rgb = vec3(rnd(grainColumn(), tapeLine(), floor(uFrame + .5), 23u)) * plain.a;
+  // Squared, so the snow is mostly dark with bright specks and never a flash of light grey.
+  if (fill == 1) { float n = rnd(grainColumn(), tapeLine(), floor(uFrame + .5), 23u); result.rgb = vec3(n * n) * plain.a; }
   else if (fill == 2) {
     float top = band;
     for (int i = 0; i < 20; i++) { if (top <= 0. || !dropped(top - 1.)) break; top -= 1.; }
@@ -307,8 +308,8 @@ void main() {
 
 /**
  * Databend's stream: where a pixel sits when the frame is read as one run of pixels along the axis. Across (0) and
- * Wrap (2) read row by row from the top-left, Down (1) column by column. Across and Down clamp at the frame's edge when
- * a tap reaches past it; Wrap runs off one row's end onto the next row. `databendFragment` runs the same maths in
+ * Wrap (2) read row by row from the top-left, Down (1) column by column. Across and Down reflect at the frame's edge
+ * when a tap reaches past it; Wrap runs off one row's end onto the next row. `databendFragment` runs the same maths in
  * pixels of a 1080-line frame.
  */
 export function streamIndex(x: number, y: number, width: number, height: number, axis: number): number {
@@ -332,8 +333,8 @@ export function streamPixel(index: number, width: number, height: number, axis: 
  *   the red taps nearer and the blue ones farther, so the copies fan apart in colour.
  * - Comb: one delay line with feedback (the same taps, at multiples of one delay) whose delay swings by up to 75% of
  *   Distance times Depth, `uCycles` whole cycles per loop; Split offsets each channel's phase by up to a third of a turn.
- * - Fold: a wavefold of the 0..1 part of the straight colour around its middle, gain 1 + 7 × Depth, the curve moved
- *   per channel by Split.
+ * - Fold: a wavefold of the 0..1 part of the straight colour up from black, gain 1 + 7 × Depth, spread per channel by
+ *   Split. Black stays black.
  * - Stutter: the stream cut into grains of Distance; a hashed share (Depth) of them repeats the grain before or plays
  *   backwards, re-rolled 2 x `uCycles` times per loop on the loop frame (a stutter and its return), the channels read apart by Split.
  * - Corrupt: the 0..1 part of the straight colour as 8-bit sRGB codes, each bit flipped where a hashed mask says, one
@@ -347,9 +348,11 @@ export const databendFragment = signalCommon + /* glsl */`
 uniform float uPhase, uFrames, uMode, uAxis, uDistance, uRepeats, uFeedback, uSplit, uDepth, uCycles;
 const float TAU = 6.28318530718;
 vec2 lines() { return uSize * uLines; }
-// The source at a place in 1080-line pixels from the top-left, filtered, clamped to the edge texels' centres.
+// The source at a place in 1080-line pixels from the top-left, filtered. Past the frame the picture reflects, so a tap
+// off the edge finds picture and not one smeared line.
 vec4 fetch(vec2 p) {
-  vec2 o = clamp(p / uLines, vec2(.5), uSize - .5);
+  vec2 o = p / uLines;
+  o = clamp(uSize - abs(uSize - mod(o, 2. * uSize)), vec2(.5), uSize - .5);
   return texture2D(uSource, vec2(o.x / uSize.x, 1. - o.y / uSize.y));
 }
 // The source 'back' 1080-line pixels earlier along the stream than p (later when negative).
@@ -407,7 +410,7 @@ vec3 tri(vec3 x) { return 1. - abs(1. - mod(x, 2.)); }
 vec4 fold(vec4 c) {
   if (c.a <= 0.) return c;
   vec3 low, over; straight(c, low, over);
-  vec3 bent = tri(.5 + (low - .5) * (1. + 7. * uDepth) + (vec3(-1., 0., 1.) * uSplit * .5));
+  vec3 bent = tri(low * (1. + 7. * uDepth) * (1. + vec3(-1., 0., 1.) * uSplit * .5));
   return vec4((bent + over) * c.a, c.a);
 }
 vec3 encode(vec3 v) { return mix(12.92 * v, 1.055 * pow(v, vec3(1. / 2.4)) - .055, step(.0031308, v)); }
@@ -430,7 +433,10 @@ vec4 corrupt(vec4 c, vec2 p) {
   code.r ^= flips(cell(p, D, 0.), 41u);
   code.g ^= flips(cell(p, D, ahead), 41u);
   code.b ^= flips(cell(p, D, 2. * ahead), 41u);
-  return vec4((decode(vec3(code & 255u) / 255.) + over) * c.a, c.a);
+  // Black stays black: the broken bits fade in over the darkest tones, or they would lay a grey hash on empty picture.
+  vec3 tone = encode(low);
+  vec3 broken = mix(low, decode(vec3(code & 255u) / 255.), smoothstep(.05, .2, max(tone.r, max(tone.g, tone.b))));
+  return vec4((broken + over) * c.a, c.a);
 }
 vec4 stutter(vec4 plain, vec2 p) {
   float D = uDistance;

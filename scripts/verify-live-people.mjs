@@ -21,7 +21,7 @@ const app = await electron.launch({ executablePath: path.join(bundle, 'Contents/
 const page = await app.firstWindow(); page.setDefaultTimeout(20000);
 const requests = [], blocked = [], errors = [];
 page.on('request', r => requests.push(r.url()));
-page.on('console', m => { const t = m.text(); if (/Content Security Policy/.test(t) && /connect/i.test(t)) blocked.push(t.slice(0, 160)); else if (m.type() === 'error') errors.push(t.slice(0, 300)); });
+page.on('console', m => { const t = m.text(); if (/Content Security Policy/.test(t) && /connect/i.test(t)) blocked.push(t.slice(0, 160)); else if (m.type() === 'error' && !t.startsWith('INFO: ')) errors.push(t.slice(0, 300)); });
 page.on('pageerror', e => errors.push(String(e)));
 const checks = [];
 const check = async (name, run) => { await run(); checks.push(name); console.log('PASS ' + name); };

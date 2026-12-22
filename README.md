@@ -274,6 +274,18 @@ A marbled field seen through reeded glass: vertical ribs that bend the picture b
 
 **Safety** has three settings. *Gentle* caps the contrast between ribs and field at 0.20, field flow at 1 cycle per second, rib edge cycling at 3 Hz and colour drift at 0.05 turns a second. *Show* (the default) caps contrast at 0.40, flow at 2.5 cycles per second, rib edge cycling at 3 Hz and drift at 0.12. *Open* has no cap on contrast, flow, edge cycling or drift. Ribs thinner than the pixel floor (3 px in Gentle, 2 px in Show and Open) fade out into the average tint rather than being held at that width. The loop never changes length; if the breath would move a rib edge faster than the setting allows, its swing shrinks instead (Gentle also shrinks it when a breath would be shorter than 8 seconds, Show 4). The caps cover the loop's own motion only: live links, MIDI and canvas drags on *Flute width*, *Window*, *Breath* and *Pane split*, and tempo-sync loops, can move ribs faster until the planned rate guard. No setting is a certified photosensitivity test. For viewing distance, which tier to use and what the caps leave out, see [the installation note](docs/fluted-glass-installation.md).
 
+## Louvre Totem, Wave Strands, Lens Lantern, Agate and Dot Lattice
+
+Five instruments with six looks each, eight for Agate and seven for Dot Lattice. All five close exactly with the loop, hold completely still at Motion 0, take every colour from the layer's palette, and work as an overlay at Field background 0.
+
+- **Louvre Totem:** a glowing 3D figure seen through stacked lens slats. *Figure* holds one shape or changes through them slat by slat (*Sweep*). *Slat lens*, *Slat bow* and *Slat slip* decide how far the slats break the figure up.
+- **Wave Strands:** rows of bending bands with light travelling along them. *Bend*, *Curve* and *Swing* shape the wave; *Twinkle* and *Contrast* decide how much of it falls into the dark, *Shadow* sends slow pools of black through the weave, and *Edge light* draws a thin bright line down every bend.
+- **Lens Lantern:** a lamp of rising colour behind glass rods. *Lens power* bends the lamp in each rod, *Prism* splits its edges into colour, *Back glass* adds a cooler copy behind that bends the other way, and *Rise* sends the colour up through it. With several *Copies*, *Stagger* makes the light chase along the row.
+- **Agate:** thick, wandering rings around one to five *Eyes*. *Finish* switches between Film, Neon, Thermal and Paper. *View* switches from Flat to Tunnel, a dive down a pipe papered with the rings, with *Travel* for its speed and *Petals* for the rings around its wall.
+- **Dot Lattice:** a wall of dots folded by a hidden *Relief* (pyramid, cone, ridge, dunes or twin peaks). *Fold* packs dots into bars on one side and spreads them on the other, *Colour split* pulls the three colours apart there, and *Pulses* sets how many waves of light pass each loop.
+
+Waves of light in Dot Lattice, and in Louvre Totem's *Colour cycles*, cover most of the frame. A high count on a short loop, or a fast Perform speed, can make them flash. Check Set warns when a clip's own settings pass three flashes a second; it does not count live moves or sound links.
+
 ## Live
 
 Live turns a camera into projected artwork as it happens. It is a separate screen: switch between **Studio** and **Live** in the header. Nothing in Live is exported or recorded, and camera video never leaves the computer.

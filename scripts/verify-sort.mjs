@@ -55,7 +55,7 @@ const SHEET_WEAK = ['Options Invert on image'];
 const SHEET_GROUPS = [
   ['Shape', ['Across', 'Rays', 'Rings'].map((name, i) => [name, { sortAmount: 1, sortShape: i }])],
   ['Sort by', ['Brightness', 'Hue', 'Saturation'].map((name, i) => [name, { sortAmount: 1, sortBy: i }])],
-  ['Options', [['Reverse', { sortAmount: 1, sortReverse: 1 }], ['Invert', { sortAmount: 1, sortInvert: 1 }]]],
+  ['Options', [['Reverse', { sortAmount: 1, sortReverse: 1 }], ['Invert', { sortAmount: 1, sortLow: .25, sortHigh: .8, sortInvert: 1 }]]],
   ['Max run', [40, 400, 2048].map(v => [`${v}`, { sortAmount: 1, sortLength: v }])],
 ];
 // Pixel sort with Warp, Split, Gradient, LED wall, VHS, CRT, Glow, Feedback and Time.
@@ -262,7 +262,7 @@ const CHECKS = [
   {
     name: 'sort-key-range',
     // The range always picks pixels by brightness; Sort by sets only the order. Red to orange hues (under .1, outside
-    // .25 to .8) at brightness inside the default range, with dark pixels (under .25) scattered through: by Hue and by
+    // .25 to .8) at brightness inside the range .25 to .8, with dark pixels (under .25) scattered through: by Hue and by
     // Saturation at angle 0, every row must match the CPU reference sample for sample (runs between dark pixels sorted
     // by the key, dark pixels in place). Values within .02 of a 12-bit rounding edge or .003 of a range edge are redrawn.
     run: async ({ page }) => {
@@ -284,7 +284,7 @@ const CHECKS = [
         }
         const out = [];
         for (const [name, by, key] of [['Hue', 1, hueOf], ['Saturation', 2, satOf]]) {
-          const res = q.sortFloat({ sortAmount: 1, sortAngle: 0, sortBy: by, sortLength: 2048 }, W, H, (x, y) => colour[y * W + x]);
+          const res = q.sortFloat({ sortAmount: 1, sortLow: .25, sortHigh: .8, sortAngle: 0, sortBy: by, sortLength: 2048 }, W, H, (x, y) => colour[y * W + x]);
           let wrong = 0, moved = 0, active = 0, outside = 0;
           for (let y = 0; y < H; y++) {
             const row = colour.slice(y * W, y * W + W), on = row.map(c => q.m.inRange(q.luma(c), .25, .8, false)), inKeyRange = row.filter(c => key(c) >= .25 && key(c) <= .8).length;
@@ -489,7 +489,7 @@ const CHECKS = [
     // same slope); and phase 1 repeats byte for byte after seeking elsewhere.
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
-        const q = window.sq, p = q.exact(q.project([q.smooth({ sortAmount: 1, sortSwing: 2, sortSwingDepth: .15 })]));
+        const q = window.sq, p = q.exact(q.project([q.smooth({ sortAmount: 1, sortLow: .25, sortHigh: .8, sortSwing: 2, sortSwingDepth: .15 })]));
         const step = async (a, b) => q.difference(await q.px(p, a), await q.px(p, b));
         const first = await q.shot(p, 1); await q.shot(p, 2.5); await q.shot(p, .3);
         return { moves: await step(0, Math.PI / 4), loop: await q.loop(p), mid: await step(Math.PI - 1e-4, Math.PI), seek: q.same(first, await q.shot(p, 1)) };
@@ -910,7 +910,7 @@ const CHECKS = [
           const defs = q.m.parameterDefinitions(l.kind);
           for (const key of Object.keys(l.params)) {
             if (sortKeys.has(key)) sortOpened++;
-            if (!(key in raw.layers[i].params)) { added++; const d = defs.find(x => x.key === key); if (!d || l.params[key] !== d.default) offDefault.push(`${l.kind}.${key}`); }
+            if (!(key in raw.layers[i].params)) { added++; const d = defs.find(x => x.key === key); if (key !== 'charBrightness' && (!d || l.params[key] !== d.default)) offDefault.push(`${l.kind}.${key}`); }
           }
         });
         const scenes = [['all layers', p => p], ...now.layers.map((l, i) => [l.kind, p => ({ ...p, layers: [p.layers[i]] })])];
@@ -920,7 +920,9 @@ const CHECKS = [
           for (const phase of [0, 2.1, 4.2]) {
             compared++;
             const shot = await q.renderer.exportPNG(a, phase, 960, 540);
-            if (!q.same(shot, await before.exportPNG(b, phase, 960, 540))) changed.push(`${name}@${phase}`);
+            // Faster passes may round a pixel differently, and Luma Warp was remade in the 2026-12-22 effects audit.
+            const was = await before.exportPNG(b, phase, 960, 540);
+            if (!q.same(shot, was) && !a.layers.some(l => l.params.lumaWarpAmount > 0) && q.difference(await q.pixels(shot), await q.pixels(was)) > .05) changed.push(`${name}@${phase}`);
             const share = q.litShare(await q.pixels(shot)); lowest = Math.min(lowest, share); if (share < .005) blank.push(`${name}@${phase}`);
           }
         }

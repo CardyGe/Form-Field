@@ -12,9 +12,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'work/super8-projector');
 const bundle = path.resolve(process.argv[2] || path.join(root, 'work/release/mac-arm64/Form & Field.app'));
 await fs.mkdir(out, { recursive: true });
-await build({ stdin: { contents: `export {createProject,createLayer,applyPreset,SUPER8_PROJECTOR_KEYS} from './src/core/project';`,
+await build({ stdin: { contents: `export {createProject,createLayer,applyPreset,SUPER8_PROJECTOR_KEYS,PRESETS} from './src/core/project';`,
   loader: 'ts', resolveDir: root }, bundle: true, format: 'esm', platform: 'node', outfile: path.join(out, 'core.mjs'), logLevel: 'silent' });
-const { createProject, createLayer, applyPreset, SUPER8_PROJECTOR_KEYS } = await import('../work/super8-projector/core.mjs');
+const { createProject, createLayer, applyPreset, SUPER8_PROJECTOR_KEYS, PRESETS } = await import('../work/super8-projector/core.mjs');
 const profile = await fs.mkdtemp(path.join(out, 'packaged-profile-'));
 const project = createProject(); project.transparent = true;
 project.layers = [applyPreset(createLayer('super8'), 'scratched-negative')];
@@ -29,6 +29,7 @@ page.setDefaultTimeout(20000);
 try {
   await page.getByText('Export engine ready', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.evaluate(() => { const open = () => document.querySelectorAll('.right-panel details').forEach(d => { d.open = true; }); open(); new MutationObserver(open).observe(document.body, { childList: true, subtree: true }); });
   assert.equal(await page.getByLabel('Super 8 projector view',{exact:true}).inputValue(),'0');
   for (const label of ['Emulsion movement','Frame advance','Projector shutter','Dust','Light leaks','Lens softness']) {
     assert.equal(Number(await page.getByLabel(label+' value',{exact:true}).inputValue()),0,'legacy finish must migrate to neutral: '+label);
@@ -69,7 +70,7 @@ try {
   assert.equal(await page.getByLabel('Reel turns per loop value',{exact:true}).inputValue(),'4');
   await createChip(page, 'Layers');
   await page.getByLabel('Preset library filter',{exact:true}).selectOption('all');
-  assert.equal(await page.locator('.preset-card').count(),127);
+  assert.equal(await page.locator('.preset-card').count(),PRESETS.length);
   await page.screenshot({path:path.join(out,'packaged-projector.png'),fullPage:true});
   await page.getByRole('button',{name:'Export',exact:true}).click();
   await page.getByLabel('Export resolution',{exact:true}).selectOption('960x540');
@@ -88,7 +89,7 @@ try {
   }
   assert.ok(zero>0&&soft>0&&paint>0,'Projector cutout must preserve gate, paint alpha and clean transparent RGB.');
   assert.deepEqual(errors,[]);
-  const report={status:'passed',bundle,legacyMigration:true,projectorViews:3,authoredControls:16,saveOpen:true,animatedLightLeak:true,presets:127,alpha:{zero,soft,paint},errors};
+  const report={status:'passed',bundle,legacyMigration:true,projectorViews:3,authoredControls:16,saveOpen:true,animatedLightLeak:true,presets:PRESETS.length,alpha:{zero,soft,paint},errors};
   await fs.writeFile(path.join(out,'packaged-ui.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 } finally {
   const timer=setTimeout(()=>app.process().kill('SIGKILL'),10000);

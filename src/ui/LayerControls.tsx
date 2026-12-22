@@ -36,8 +36,9 @@ export const mirrorModes = ['Original', 'Flip horizontal', 'Flip vertical', 'Fli
 export const gradingKeys = ['saturation', 'hue', 'exposure',...FINISH_KEYS];
 export const graphicChoiceKeys = ['profile', 'fill', 'sweep', 'corners', 'cellAudioSource', 'cellLightLayout', 'cellLightCycles'];
 const RING_CHOICES: Record<string, string[]> = { ringSafety: RING_TIERS.map(t => t.name), ringColour: ['Prism', 'Palette', 'Mono'], ringSpacing: ['Even', 'Tunnel'], ringPlayback: ['Loop', 'Endless'] };
-const STRATA_FORMS = ['Dunes', 'Bodies', 'Figure', 'Face to face', 'Knot'];
-export const choiceKeys = ['formKind',...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),...Object.keys(FLUTE_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
+/** Named choices for the instruments whose whole panel is plain sliders otherwise. */
+const INSTRUMENT_CHOICES: Record<string, string[]> = { totemFigure: ['Cycle', 'Orbs', 'Crystal', 'Drop', 'Halos'], lampShape: ['Disc', 'Capsule', 'Diamond', 'Ring'], agateView: ['Flat', 'Tunnel'], agateStyle: ['Film', 'Neon', 'Thermal', 'Paper'], dotRelief: ['Pyramid', 'Cone', 'Ridge', 'Dunes', 'Twin'], formKind: ['Dunes', 'Bodies', 'Figure', 'Face to face', 'Knot'] };
+export const choiceKeys = [...Object.keys(INSTRUMENT_CHOICES),...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),...Object.keys(FLUTE_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
 export const super8ControlGroups: [string, string[]][] = [
   ['Paint geometry', ['scale', 'steps', 'coverage', 'erosion', 'rotation']],
   ['Paint texture', ['texture', 'textureScale', 'roughness', 'bleed', 'emulsion']],
@@ -96,6 +97,11 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     rings: <><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10"/></>,
     strata: <><path d="M4 21c0-7 3-9 8-9s8 2 8 9M7 21c0-4 2-6 5-6s5 2 5 6"/><circle cx="12" cy="7" r="5"/><path d="M9 7c1-2 5-2 6 0"/></>,
     fluted: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M12 3v18M16 3v18"/></>,
+    louvre: <><path d="M8 3h8M5 7.5h14M4 12h16M5 16.5h14M8 21h8"/><circle cx="12" cy="12" r="2.5"/></>,
+    strands: <><path d="M6 3c5 3 5 6 0 9s-5 6 0 9M12 3c5 3 5 6 0 9s-5 6 0 9M18 3c5 3 5 6 0 9s-5 6 0 9"/></>,
+    lantern: <><path d="M7 4h10M4.5 9h15M4.5 15h15M7 20h10"/><path d="M7 4c-1.5 1-2.5 3-2.5 5M17 4c1.5 1 2.5 3 2.5 5M7 20c-1.5-1-2.5-3-2.5-5M17 20c1.5-1 2.5-3 2.5-5"/></>,
+    agate: <><path d="M12 3c5-1 9 3 9 8s-3 10-9 10-9-4-9-9 4-8 9-9Z"/><path d="M12 8c3-1 5 1 5 4s-2 5-5 5-5-2-5-5 2-3 5-4Z"/><circle cx="12" cy="12.5" r="1"/></>,
+    dotlattice: <><circle cx="5" cy="5" r="1"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="2.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1"/></>,
     texturecuts: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h6V3M15 21v-6h6M9 9l6 6M12 3v4M3 15h4"/></>,
     image: <><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8" cy="8" r="1.5" /><path d="m3 17 6-6 4 4 3-3 5 5" /></>,
     trash: <><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></>,
@@ -293,7 +299,10 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
             {note && <p className="muted-text">{note}</p>}</div>;
         })}</div>}
-        {selected.kind === 'strata' && <ChoiceParameter label="Form" name="Strata form" options={STRATA_FORMS} value={selected.params.formKind} onChange={formKind => edit(l => ({ ...l, params: { ...l.params, formKind } }))} />}
+        {definitions.filter(d => d.key in INSTRUMENT_CHOICES).map(d => (
+          <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={INSTRUMENT_CHOICES[d.key]}
+            value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} /></div>
+        ))}
         {selected.kind === 'kaleidoscope' && <KaleidoscopePanel key={selected.id} layer={selected} isBottom={isBottomLayer}
           onParam={(key, value) => edit(l => ({ ...l, params: { ...l.params, [key]: value, ...(key === 'input' && value === KALEIDOSCOPE_INPUT.feedback && !((l.params.echo ?? 0) > 0) ? { echo: .8 } : {}) } }))}
           onChoose={onChooseKaleidoscopeImage}

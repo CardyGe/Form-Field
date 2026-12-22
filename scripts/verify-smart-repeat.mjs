@@ -86,13 +86,16 @@ try{
    const b=structuredClone(a);b.layers[0].transform.scale=1;b.layers[0].params.scale=3;
    const difference=delta(await exr(a,0),await exr(b,0));check(difference<.001,kind+': view scale must evaluate the wider field ('+difference+')');checks.push({kind,domainEquivalence:difference});
   }
-  for(const preset of m.PRESETS) {
+  // Morphogen and Meridian are living pictures: they never loop or seek. Orbital loops only on its Seamless loop playback.
+  for(const preset of m.PRESETS.filter(p=>!['morphogen','meridian'].includes(p.kind))) {
    const a=project(preset.id),layer=a.layers[0];
    layer.transform={x:.2,y:-.15,scale:.3,rotation:.45};
    if(layer.kind==='graphic')Object.assign(layer.params,{size:.35,stretch:.65});
    if(layer.kind==='super8')layer.params.gateMode=0;
+   if(layer.kind==='orbital')layer.params.orbitPlayback=1;
    const data=await exr(a,.7,192,108),s=stats(data);
-   if(layer.kind==='surface'||layer.kind==='oil'||layer.kind==='super8'||layer.kind==='fractal'&&layer.params.style!==2||layer.kind==='graphic')check(s.one===192*108,preset.id+': opaque field must cover the view');
+   // Feedback's Source frame insets the picture, so those looks have open edges by design.
+   if(!layer.params.echoFrame&&(layer.kind==='surface'||layer.kind==='oil'||layer.kind==='super8'||layer.kind==='fractal'&&layer.params.style!==2&&!layer.params.cutout||layer.kind==='graphic'))check(data.every((v,i)=>i%4!==3||v>.999),preset.id+': opaque field must cover the view');
    check(delta(data,await exr(a,.7+Math.PI*2,192,108))<.00002,preset.id+': transformed loop');
    await exr(a,4.7,192,108);check(delta(data,await exr(a,.7,192,108))===0,preset.id+': seek');
    checks.push({preset:preset.id,kind:layer.kind,...s});

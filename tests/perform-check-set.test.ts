@@ -250,3 +250,17 @@ test('Check Set says how many looks have not been timed', () => {
   assert.equal(checkSet(show, { prepareMs: { c1: 100 } }).filter(r => /1 look has not been timed/.test(r.message)).length, 1);
   assert.equal(checkSet(show, { prepareMs: { c1: 100, c2: 100 } }).some(r => /not been timed/.test(r.message)), false);
 });
+
+test('waves of light over the whole frame are counted against three flashes a second, from the clip speed and its tempo sync', () => {
+  const withWaves = (over: { speed?: number; tempoSync?: number | null; motion?: number }) => {
+    const show = room(), s = source('s1'), layer = createLayer('dotlattice');
+    layer.params.dotPulse = -8; layer.params.motion = over.motion ?? 1;
+    s.project.layers = [layer]; s.project.duration = 4;
+    show.sources[0] = { ...s, speed: over.speed ?? 1, tempoSync: over.tempoSync ?? null };
+    return messages(show, { bpm: 120, midiInputs: [] }).filter(r => /times a second/.test(r.message));
+  };
+  assert.equal(withWaves({}).length, 0, '2 a second');
+  assert.match(withWaves({ speed: 2 })[0].message, /4\.0 times a second: Dot Lattice/);
+  assert.match(withWaves({ tempoSync: 4 })[0].message, /4\.0 times a second/, 'four beats at 120 BPM is a two-second loop');
+  assert.equal(withWaves({ speed: 2, motion: 0 }).length, 0, 'still looks do not flash');
+});

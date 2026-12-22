@@ -635,6 +635,8 @@ export function visibleParameterDefinitions(layer: Layer): ParameterDefinition[]
   return glow && print && lens && warp && tiles && signal && sort && strata && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (print || !PRINT_KEYS.includes(d.key)) &&
     (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (strata || !STRATA_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
 }
+/** Instruments whose own controls share a prefix: the shared lighting and Organic controls do nothing there. */
+const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/ };
 function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const definitions = parameterDefinitions(layer.kind);
   if (layer.kind === 'surface') return definitions.filter(d => surfaceParameterVisible(layer.params, d.key))
@@ -675,6 +677,11 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
     const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]),form=Math.round(layer.params.formKind??2);
     const only:Record<string,number[]>={formCount:[1,4],formBulk:[1,4],formSpread:[1,3],formFold:[0],formTurn:[2,3,4],formNod:[2,3,4]};
     return definitions.filter(d=>(d.key.startsWith('form')||keys.has(d.key))&&d.key!=='strataAmount'&&(!only[d.key]||only[d.key].includes(form)));
+  }
+  if(layer.kind in OWN_KEYS){
+    const own=OWN_KEYS[layer.kind]!,keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]);
+    // Sweep needs a figure to change to, Eye spread a second eye.
+    return definitions.filter(d=>(own.test(d.key)||keys.has(d.key))&&!(d.key==='totemSweep'&&layer.params.totemFigure>0)&&!(d.key==='agateSpread'&&layer.params.agateEyes<2)&&!(['agateEyes','agateSpread','agateLobes'].includes(d.key)&&layer.params.agateView>0)&&!(d.key==='lampStagger'&&layer.params.lampCopies<2)&&!(['agateTravel','agatePetals'].includes(d.key)&&!(layer.params.agateView>0)));
   }
   if(layer.kind==='texturecuts'){
     const keys=new Set(['cuts','textureSet','scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
@@ -1046,7 +1053,7 @@ export function clampParameter(value: number, definition: ParameterDefinition): 
 }
 
 // Identity, coverage and Julia topology are deliberate composition choices.
-const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'formKind', 'formCount']);
+const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount']);
 const VARIATION_OFF_VALUES: Record<string, number> = { slitChroma: 0, slitZoom: 0, slitReach: 1, glowSpread: 0, glowStreak: 0, ringTear: 0 };
 export type VariationLocks = { palette: boolean; structure: boolean; motion: boolean; material: boolean };
 
@@ -1346,6 +1353,8 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const params = structuredClone(object(layer.params, `${path}.params`));
   // A Meridian saved before Pulse existed keeps the look it was made with.
   if (kind === 'meridian' && !own(params, 'scoreStyle')) params.scoreStyle = SCORE_STYLE_DENSE;
+  // Characters saved before they had Brightness keep their look.
+  if (!own(params, 'charBrightness') && (Number(params.charAmount) > 0 || own((layer.modulations ?? {}) as object, 'charAmount'))) params.charBrightness = 1;
   // These additive schema-1 controls postdate the original instrument formats.
   // Normalize only absent fields; explicit invalid values and unknown keys still fail.
   for (const key of [...(ADDED_FIELDS[kind] ?? []),...FINISH_KEYS,...(isInstrument(kind)?INSTRUMENT_UPGRADE_KEYS[kind]:[])]) {

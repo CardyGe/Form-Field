@@ -75,6 +75,10 @@ void outputField(vec3 pigment,float coverage){
   vec3 rgb=max(pigment,vec3(0.))*c+uPalette[5]*(1.-c)*uBackgroundOpacity;
   float surface=uSurfaceEmission>.5?1.:surfaceCoverage(sourceUV(vUv));gl_FragColor=vec4(a>0.?rgb*surface:vec3(0.),a*surface);
 }
+// The six palette colours as one closed ring, so whole turns of t loop.
+vec3 ring6(float t){float q=fract(t)*6.,i=min(floor(q),5.);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,6.))],smoothstep(0.,1.,q-i));}
+// A picture that fills its field: Field background fades everything but the coverage.
+void outputFull(vec3 rgb,float coverage){float alpha=mix(clamp(coverage,0.,1.),1.,uBackgroundOpacity)*surfaceCoverage(sourceUV(vUv));gl_FragColor=vec4(max(rgb,0.)*alpha,alpha);}
 // F1, distance to a connected Voronoi border, stable cell identity.
 vec4 sites(vec2 p,float jitter){
  vec2 b=floor(p),f=fract(p);float first=10.,second=10.,id=0.;vec2 nearest=vec2(0.);
@@ -138,6 +142,333 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+dotlattice:/* glsl */`
+// Straight columns of round dots. A turning height field slides each dot up its column, so one side of the relief packs
+// dots into bars and the other spreads them; each colour slides by its own amount and takes its own wave of light.
+float relief(vec2 p){
+ float ph=uMotion>0.?uPhase:0.;
+ // The turn must bring the relief back onto itself: a quarter turn for pyramid and cone, a half for the ridge, a whole one for dunes; twin peaks trade places in a half.
+ float turn=uDotRelief<1.5?.25:uDotRelief<2.5||uDotRelief>3.5?.5:1.;
+ vec2 q=spin(.35+ph*turn*uDotTurn+.12*uMotion*sin(ph))*(p-uDotWander*uMotion*.32*vec2(sin(ph+.6)*min(uAspect,1.6),sin(2.*ph)*.7));
+ if(uDotRelief<.5)return max(abs(q.x),abs(q.y));
+ if(uDotRelief<1.5)return length(q);
+ if(uDotRelief<2.5)return abs(q.x);
+ // Two pyramids side by side: they fold the wall into a valley where they meet.
+ if(uDotRelief>3.5){vec2 a=abs(vec2(abs(q.x)-.36,q.y));return max(a.x,a.y)*1.1;}
+ return .36+.17*sin(q.x*5.1+sin(q.y*2.3))+.17*sin(q.y*4.3+1.7*sin(q.x*1.9));
+}
+void main(){
+ vec2 p=domain();float ph=uMotion>0.?uPhase:0.;
+ float col=p.x*uDotCount,px=fwidth(p.y)*uDotCount,dx=fract(col)-.5;
+ vec2 at=vec2((floor(col)+.5)/uDotCount,p.y);
+ float h=relief(at),rise=(relief(at+vec2(0.,.002))-relief(at-vec2(0.,.002)))/.004;
+ vec3 lit,bed;
+ for(int i=0;i<3;i++){
+  float c=float(i-1),fold=uDotFold*(1.+.45*uDotSplit*c);
+  float pack=max(abs(1.+rise*fold),.25);
+  float dy=(fract((p.y+h*fold+.01*uDotSplit*c)*uDotCount)-.5)/pack;
+  float wave=.5+.5*cos(TAU*h*uDotBands-ph*uDotPulse+c*uDotLag*1.7);
+  float level=smoothstep(mix(-.35,.45,uDotContrast),mix(1.2,1.,uDotContrast),wave);
+  float size=.56*uDotSize*sqrt(level),soft=.03+.5*uDotSoft*size+px*.6;
+  float r=length(vec2(dx,dy));
+  // Where dots shrink to a pixel or two they give way to their share of the area: no moire.
+  float even=smoothstep(.3,.65,px*max(pack,1.));
+  float glow=uDotGlow*.55*level*exp(-max(r-size*.6,0.)*7.);
+  lit[i]=max(mix(1.-smoothstep(size-soft,size+soft*.5,r),min(PI*size*size*pack,1.),even)*smoothstep(0.,.1,level),glow);
+  bed[i]=mix(1.-smoothstep(.2-px*.7,.2+px*.7,r),min(.126*pack,1.),even);
+ }
+ vec3 c=min(uPalette[0]*lit.r+uPalette[1]*lit.g+uPalette[2]*lit.b,vec3(1.));
+ c=mix(c,uPalette[3],min(lit.r,min(lit.g,lit.b)));
+ float on=max(lit.r,max(lit.g,lit.b)),bulb=bed.g*uDotBed;
+ c=max(c,uPalette[4]*bulb);
+ float cover=max(on,bulb);
+ outputField(c/max(cover,1e-4),cover);
+}`,
+agate:/* glsl */`
+// Few, thick rings round one or more centres. phi counts rings, so whole turns of Flow close the loop.
+float agateCloud(vec2 q){return .55*smoothNoise(q)+.3*smoothNoise(q*2.13+7.3)+.15*smoothNoise(q*4.31+3.1);}
+float agatePhase,agateScale,agateHole;
+// Looking down a pipe papered with rings: six petals round, stretched along the pipe. Travel moves whole pairs of rows, so the loop closes.
+float agatePipe(vec2 p){
+ vec2 q=p-vec2(-.1*min(uAspect,1.3)+.05*uMotion*sin(agatePhase),-.12+.04*uMotion*cos(agatePhase));
+ float R=max(length(q),1e-4),around=uAgatePetals;
+ float deep=around/6.;agateScale=R*2.6/deep;agateHole=smoothstep(.075,.1,R)*mix(.25,1.,smoothstep(.07,.42,R));
+ vec2 g=vec2(atan(q.y,q.x)/TAU*around,-log(R)*.6*deep+agatePhase/TAU*uAgateTravel*2.);
+ float sum=0.;vec2 base=floor(g);
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+  vec2 id=base+vec2(i,j);float odd=mod(id.y,2.);
+  vec2 h=hash22(vec2(mod(id.x,around),odd+11.)),l=(g-id-.5-vec2(odd*.5-.25,0.)-(h-.5)*.22)*vec2(1.,.95);
+  float a=atan(l.y,l.x);
+  float lobe=.12*sin(2.*a+h.x*TAU)+.09*sin(3.*a+h.y*TAU);
+  lobe+=uAgateChurn*uMotion*.06*sin(3.*a+agatePhase+h.y*TAU);
+  sum+=exp(-11.*length(l)*(1.+uAgateWobble*lobe*1.6));
+ }
+ return max(-log(max(sum,1e-30))/11.+.02,0.)*.85;
+}
+float agateRadius(vec2 p){
+ if(uAgateEyes<1.5)return length(p);
+ float sum=0.;
+ for(int i=0;i<5;i++){
+  if(float(i)>=uAgateEyes)break;
+  float n=float(i),turn=TAU*(n/uAgateEyes+.09*hash21(vec2(n,5.)));
+  vec2 at=vec2(cos(turn)*uAspect,sin(turn))*uAgateSpread*.42*(.65+.5*hash21(vec2(n,9.)));
+  at+=.07*uAgateChurn*uMotion*vec2(sin(agatePhase+n*2.1),cos(agatePhase+n*1.3));
+  sum+=exp(-9.*length(p-at));
+ }
+ return max(-log(max(sum,1e-30))/9.+.03,0.);
+}
+// A few hairs and specks of dust, re-dealt like frames of film.
+float agateDust(vec2 q,float deal){
+ vec2 g=q*7.,id=floor(g),f=fract(g)-.5;float h=hash21(id+deal*3.7);if(h>.3)return 0.;
+ vec2 o=(hash22(id+deal*1.9+4.)-.5)*.5;f=spin(h*60.)*(f-o);
+ float w=.005+.012*hash21(id+deal+8.),len=h<.1?.25:.02;f.y+=f.x*f.x*(hash21(id+2.)-.5)*3.;
+ return 1.-smoothstep(w*.5,w*1.6,length(vec2(max(abs(f.x)-len,0.),f.y)));
+}
+void main(){
+ vec2 p=domain();agatePhase=uMotion>0.?uPhase:0.;
+ vec2 drift=uAgateChurn*uMotion*.55*vec2(cos(agatePhase),sin(agatePhase));
+ bool pipe=uAgateView>.5;agateScale=1.;agateHole=1.;
+ // Two turned octaves: a third, or both on one grid, kinks the outline.
+ vec2 at=p*uAgateLobes+drift+3.;
+ float r0=pipe?agatePipe(p):agateRadius(p),wander=pipe?0.:.72*smoothNoise(at)+.28*smoothNoise(spin(.6)*at*1.9+7.3)-.5;
+ float r=r0+wander*uAgateWobble*.75*smoothstep(0.,.35,r0);
+ if(pipe){float R=length(p)+.05;p=p/pow(R,.7)*.8;}
+ if(uAgateStyle>2.5)r+=(agateCloud(p*26.)-.5)*.02*uAgateGrain;
+ float phi=r*uAgateRings-agatePhase/TAU*uAgateFlow+.12,f=fract(phi),px=clamp(fwidth(phi),1e-4,1.);
+ float w=uAgateWidth,edge=min(min(f,1.-f),abs(f-w)),side=f<w?edge:-edge,crowd=smoothstep(.25,.7,px);
+ float band=mix(smoothstep(-px*.6,px*.6,side),w,crowd);
+ float far=edge/uAgateRings*agateScale; // distance to the nearest edge, in frame heights
+ float rim=exp(-far/mix(.004,.045,uAgateGlow*uAgateGlow+.02))*(1.-crowd);
+ float cloud=agateCloud(p*5.5+20.),patches=smoothstep(.42,.62,cloud+(agateCloud(p*21.)-.5)*.35);
+ vec3 a=uPalette[0],b=uPalette[1],c;float cover;
+ if(uAgateStyle<.5){
+  // Brushed paint: long diagonal strokes, darker toward each ring's middle.
+  vec2 s=spin(-.35)*p;float brush=smoothNoise(s*vec2(1.3,7.)+4.),slab=smoothstep(.45,.55,smoothNoise(s*vec2(.5,2.2)+9.));
+  a=mix(a,uPalette[3],clamp(uAgateMottle*(.2+1.1*slab)*(.55+.6*brush),0.,.92))*(.6+.75*brush);
+  b=mix(b,uPalette[4],patches*uAgateMottle*.75)*(.5+cloud);
+  c=mix(a,b,band);
+  c=mix(c,uPalette[2],uAgateRim*rim);c+=uPalette[2]*uAgateRim*.18*exp(-far/.06)*(1.-crowd);
+  cover=max(band,uAgateRim*rim);
+ }else if(uAgateStyle<1.5){
+  // Every edge as a pair of lines, with the clouds inside traced faintly.
+  float line=.003,gap=.013,wide=px/uAgateRings;
+  float d2=abs(far-gap*.5),core=1.-smoothstep(line*.5,line*.5+max(wide,.0012)*1.4,d2);
+  float t=agateCloud(p*9.+drift)*7.,tw=max(fwidth(t),1e-4),trace=(1.-smoothstep(.04,.04+tw*1.5,abs(fract(t)-.5)))*(1.-smoothstep(.3,.9,tw));
+  float t2=smoothNoise(p*70.),spark=smoothstep(.93,.97,t2)*band;
+  float halo=exp(-d2/mix(.003,.03,uAgateGlow))*uAgateRim*.42;
+  c=uPalette[2]*halo+mix(uPalette[2],uPalette[4],.55)*core+uPalette[1]*trace*uAgateMottle*(.25+.5*band)+uPalette[1]*spark*uAgateGrain;
+  c*=1.-crowd*.7;cover=clamp(max(c.r,max(c.g,c.b)),0.,1.);
+  if(pipe){c*=agateHole;outputFull(c,max(cover,1.-agateHole));return;}
+  outputField(c/max(cover,1e-4),cover);return;
+ }else if(uAgateStyle<2.5){
+  // Heat falling away from the ring: bright lip, body colour, dark heart.
+  float cool=smoothstep(0.,mix(.08,.3,uAgateGlow),far);
+  a=mix(uPalette[2],mix(uPalette[0],uPalette[3],smoothstep(.35,1.,cool)),smoothstep(0.,.45,cool));
+  a*=.88+.24*mix(.5,cloud,uAgateMottle);
+  b=mix(b,uPalette[4],patches*uAgateMottle*.4);
+  c=mix(a,b,smoothstep(-.012,.012,side/uAgateRings));
+  c=mix(c,uPalette[4],uAgateRim*rim*.8);
+  cover=max(band,exp(-far/.05)*uAgateRim);
+ }else{
+  b=mix(b,uPalette[3],patches*uAgateMottle);
+  a=mix(a,uPalette[4],cloud);
+  c=mix(a,b,band);
+  // Ink pools where a wash dries.
+  float pool=exp(-far/mix(.003,.03,uAgateGlow))*(.55+.75*agateCloud(p*30.))*(1.-crowd);
+  c=mix(c,uPalette[2],clamp(pool*uAgateRim,0.,1.));
+  cover=max(band,clamp(pool*uAgateRim,0.,1.));
+ }
+ if(uAgateStyle<.5||uAgateStyle>2.5){
+  float deal=floor(agatePhase/TAU*24.),film=1.-step(2.5,uAgateStyle);
+  c*=1.+(hash21(floor(sourceUV(vUv)*vec2(uAspect,1.)*620.)+deal*film)-.5)*.38*uAgateGrain*mix(.35,1.,film);
+  float dust=agateDust(p+hash22(vec2(deal*film,3.))*5.,deal*film)*uAgateGrain;
+  c=mix(c,film>.5?uPalette[4]:uPalette[3]*.4,dust*.7);
+ }
+ c=mix(uPalette[5]*.3,c,agateHole);cover=max(cover,1.-agateHole);
+ outputFull(c,cover);
+}`,
+lantern:/* glsl */`
+// One lamp, sampled per colour through two sheets of glass rods. Only y bends, so its sides stay cut straight where a rod fills.
+// The back sheet curves the other way: its cooler, softer copy flares out exactly where the front one pinches in.
+float lampField(vec2 q,float r){
+ if(uLampShape<.5)return max(length(q)-r,abs(q.x)-r*mix(1.,.86,uRodPower*uRodPower*1.6));
+ if(uLampShape<1.5){float w=r*.42;q.y=abs(q.y)-(r-w);return length(vec2(q.x,max(q.y,0.)))-w;}
+ if(uLampShape<2.5)return (abs(q.x)+abs(q.y)-r)*.7071;
+ return max(abs(length(q)-r*.72)-r*.28,abs(q.x)-r*.93);
+}
+vec3 lampInk(float t){float q=clamp(t,0.,.9999)*4.,i=floor(q);float f=q-i;return mix(uPalette[int(i)],uPalette[int(i)+1],smoothstep(.45*uLampStep,1.-.45*uLampStep,f));}
+void main(){
+ vec2 p=domain();float ph=uMotion>0.?uPhase:0.;
+ float across=uAspect/uLampCopies,lag=0.;
+ if(uLampCopies>1.)lag=TAU*uLampStagger*floor((p.x+(mod(uLampCopies,2.)<.5?0.:across*.5))/across)/uLampCopies;
+ if(uLampCopies>1.)p.x=mod(p.x+(mod(uLampCopies,2.)<.5?0.:across*.5),across)-across*.5;
+ // Rod position; the uneven term never folds because its slope stays under one.
+ float v=p.y*uRodCount+uRodUneven*.75*sin(p.y*4.7+1.1)-ph/TAU*uRodRoll,px=max(fwidth(v),1e-5);
+ float thick=uRodCount+uRodUneven*.75*4.7*cos(p.y*4.7+1.1),f=2.*fract(v)-1.;
+ float soft=.004+.05*uLampSoft*uLampSoft,aa=max(length(vec2(dFdx(p.x),dFdy(p.x))),1e-5);
+ float breath=uLampBreath*uMotion*.75*sin(ph-lag);
+ // The lamp never outgrows its share of the frame's width.
+ float r=min(uLampSize*.5,across*.46/(uLampShape>.5&&uLampShape<1.5?.42:1.));
+ vec3 light=vec3(0.),mask=vec3(0.),spill=vec3(0.),back=vec3(0.),backMask=vec3(0.);
+ for(int i=0;i<3;i++){
+  float power=uRodPower*(1.+uRodPrism*.6*float(i-1));
+  // A round rod bends light harder toward its edge: the offset runs away there, back across the lamp from far rods.
+  float bend=power*(1.1*f+.75*f*(1./sqrt(1.-f*f*.994)-1.));
+  // Upside of that runaway: rods well clear of the lamp still catch a thin line of it.
+  float y=p.y+bend*.5/max(thick,.5);
+  float d=lampField(vec2(p.x,y),r),spread=max(fwidth(y),aa);
+  // Near a rod's edge one pixel sees a tall slice of the lamp; widening the edge keeps those lines from crawling.
+  float blur=soft+.018*uRodPrism*abs(float(i-1));
+  float m=1.-smoothstep(-blur-spread*.5,blur+spread*.5,d);
+  float wave=.5+.5*sin(TAU*y*uLampBands/max(r*2.,.05)*1.2-ph*uLampRise+lag);
+  float heat=clamp((wave-.5)*1.15+uLampHeat+breath,0.,1.);
+  vec3 c=lampInk(smoothstep(0.,1.,heat));
+  light[i]=c[i]*m;mask[i]=m;
+  if(uRodBack>0.){
+   float y2=p.y-bend*.36/max(thick,.5)*(1.+.25*uRodPrism*float(i-1));
+   float d2=lampField(vec2(p.x*1.06,y2),r),wide=max(fwidth(y2),aa)*.5+.012+.05*uRodBack;
+   float m2=1.-smoothstep(-wide,wide,d2),wave2=.5+.5*sin(TAU*y2*uLampBands/max(r*2.,.05)*1.2-ph*uLampRise+lag-1.9);
+   back[i]=lampInk(clamp((wave2-.5)*.9+uLampHeat*.55+breath*.6,0.,1.))[i]*m2;backMask[i]=m2;
+  }
+  spill[i]=c[i]*exp(-max(d,0.)*mix(30.,7.,uLampGlow))*uLampGlow*.55*(1.-m);
+ }
+ // A dark hairline where two rods meet.
+ float joint=smoothstep(0.,max(.035,px*1.5),1.-abs(f));light*=mix(1.,joint,.8*(1.-smoothstep(.3,.8,px)));
+ // The front copy covers most of the back one; the little that adds through warms the overlap.
+ back*=uRodBack*mix(1.,joint,.8);backMask*=uRodBack;
+ light+=back*(1.-.82*mask);mask=max(mask,backMask);
+ vec3 c=light+spill*(1.-backMask);float cover=clamp(max(max(mask.r,max(mask.g,mask.b)),max(c.r,max(c.g,c.b))),0.,1.);
+ outputField(c/max(cover,1e-4),cover);
+}`,
+strands:/* glsl */`
+// Bands of light that bulge left and right by rows. Every strand passes unbroken through every pinch; its light belongs to a row.
+float strandHash(vec2 c,float k){return hash21(c+k*vec2(17.3,41.7));}
+// Brightness and palette place of one knot of a strand.
+vec2 strandKnot(vec2 c,float ph){
+ float a=strandHash(c,1.),b=strandHash(c,2.);
+ // Motion blends still and moving light; scaling the turns themselves would break the loop.
+ float light=.5+.5*mix(sin(TAU*a),sin(TAU*a+uStrandTwinkle*ph+.9*sin(ph+TAU*b)),uMotion);
+ return vec2(light,strandHash(c,3.));
+}
+vec3 strandInk(float t){float q=clamp(t,0.,.9999)*5.,i=floor(q);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(.55,1.,q-i)*.6);}
+vec3 strandLight(float id,float row,float g,float wrap,float ph){
+ float r0=wrap>0.?mod(row,wrap):row,r1=wrap>0.?mod(row+1.,wrap):row+1.;
+ vec2 own=vec2(id,r0*2.+1.);
+ bool from=strandHash(vec2(id,r0),7.)<uStrandCarry,to=strandHash(vec2(id,r1),7.)<uStrandCarry;
+ vec2 a=strandKnot(from?vec2(id,r0*2.):own,ph),b=strandKnot(to?vec2(id,r1*2.):own+vec2(0,.5),ph);
+ float s=smoothstep(0.,1.,g),light=mix(a.x,b.x,s);
+ float near0=.5+.5*sin(id*.21+r0*.7),near1=.5+.5*sin(id*.21+r1*.7);
+ vec3 ink=mix(strandInk(mix(near0,a.y,uStrandMix)),strandInk(mix(near1,b.y,uStrandMix)),s);
+ light=mix(.55+.45*light,pow(light,3.)*1.5+.035,smoothstep(0.,.5,uStrandSpark));
+ light=mix(light,pow(light,1.9),smoothstep(.45,1.,uStrandSpark));
+ return mix(ink,vec3(1.),uStrandGlint*smoothstep(.85,1.7,light)*.8)*light;
+}
+void main(){
+ vec2 p=domain();float ph=uMotion>0.?uPhase:0.;
+ float y=p.y*uStrandRows-ph/TAU*uStrandClimb*2.,row=floor(y),g=y-row,side=mod(row,2.)<.5?1.:-1.,wrap=abs(uStrandClimb)*2.;
+ float e=2.*g-1.,arc=mix(sin(PI*g),sqrt(max(1.-e*e,0.)),uStrandCurve);
+ float swing=1.-uStrandSwing*uMotion*(1.-cos(ph-row*TAU/(wrap>0.?wrap:7.)*(wrap>0.?1.:.8)));
+ float x=(p.x-side*arc*.5*uStrandBend*swing/uStrandRows)*uStrandCount,id=floor(x),f=x-id;
+ float px=clamp(fwidth(x),1e-4,64.);
+ // Neighbours blend over one pixel. In the pinches many strands share a pixel, so the light settles to a plain average there.
+ float w=min(px,1.)*.5;
+ vec3 c=strandLight(id,row,g,wrap,ph);
+ vec3 other=strandLight(f<.5?id-1.:id+1.,row,g,wrap,ph);
+ float edge=min(f,1.-f);
+ c=mix(c,other,.5*(1.-smoothstep(0.,w,edge)));
+ float crowd=smoothstep(.8,3.,px);
+ if(crowd>0.){vec3 sum=c;for(int i=1;i<4;i++)sum+=strandLight(id+float(i)*max(1.,floor(px*.4)),row,g,wrap,ph);c=mix(c,sum*.25,crowd);}
+ float round=mix(1.,(.35+.65*sqrt(max(1.-pow(2.*f-1.,2.),0.))),uStrandRound*(1.-crowd));
+ c*=mix(round,1.,smoothstep(.3,1.,px));
+ float sweep=dot(p,vec2(cos(uStrandWaveAngle),sin(uStrandWaveAngle)));
+ c*=1.+uStrandWave*uMotion*(1.1*cos(TAU*sweep*.8-ph)-.15);
+ // A thin lit edge on each strand's outer side, as light rakes over folded card.
+ float lip=exp(-max(side>0.?1.-f:f,0.)/max(.07,px*.6))*(1.-crowd)*smoothstep(.05,.45,arc);
+ c+=(c*1.6+vec3(.03))*lip*uStrandEdge;
+ // Slow pools of dark drift through the weave; they follow the strands, never cutting one across its width.
+ vec2 pool=vec2(id/uStrandCount*2.1,p.y*1.9)+uMotion*.45*vec2(cos(ph),sin(ph));
+ float dark=smoothstep(.3,.62,.7*smoothNoise(pool+4.)+.3*smoothNoise(pool*2.3+9.));
+ c*=mix(1.,dark*1.25,uStrandShade);
+ c=max(c,0.);float cover=clamp(max(c.r,max(c.g,c.b)),0.,1.);
+ outputField(c/max(cover,1e-4),cover);
+}`,
+louvre:/* glsl */`
+// A small distance scene marched straight on, coloured by distance, and seen through horizontal lens slats.
+float slatPhase;vec3 slatFig; // figure now, figure next, how far between
+float slatMin(float a,float b,float k){k=max(k,.0005);float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float slatCone(vec3 q,float r1,float r2,float h){vec2 s=vec2(length(q.xz),q.y);float b=(r1-r2)/h,c=sqrt(1.-b*b),k=dot(s,vec2(-b,c));return k<0.?length(s)-r1:k>c*h?length(s-vec2(0,h))-r2:dot(s,vec2(c,b))-r1;}
+float slatSeg(vec2 q,vec2 a,vec2 b){vec2 v=b-a,w=q-a;return length(w-v*clamp(dot(w,v)/dot(v,v),0.,1.));}
+float slatRing(vec3 q,float r,float t){return length(vec2(length(q.xz)-r,q.y))-t;}
+float slatShape(float kind,vec3 q){
+ float fuse=.6*uTotemFuse,bob=.16*uTotemBob*uMotion*sin(slatPhase),turn=slatPhase*uTotemTurns;
+ float bead=length(q-vec3(0,.12+bob,.62))-.11;
+ if(kind<.5)return min(slatMin(length(q-vec3(0,.44,-.1))-.45,length(q-vec3(0,-.46,-.1))-.4,fuse),bead);
+ if(kind<1.5){
+  // Four square beams from the crown, out to the shoulder and down to the point.
+  vec3 c=q;c.xz=spin(turn)*c.xz;vec2 g=abs(c.xz);if(g.y>g.x)g=g.yx;
+  float beam=slatMin(slatSeg(vec2(g.x,c.y),vec2(0,.42),vec2(.4,.1)),slatSeg(vec2(g.x,c.y),vec2(.4,.1),vec2(0,-.66)),.12);
+  float d=length(max(vec2(beam,g.y)-.03,0.))+min(max(beam,g.y)-.03,0.)-.03;
+  float ends=min(length(q-vec3(0,1.12,-.5))-.55,length(q-vec3(0,-1.2,-.5))-.55);
+  return min(slatMin(d,ends,fuse*.5),length(q-vec3(0,.6+bob*.5,.35))-.12);
+ }
+ if(kind<2.5)return min(slatMin(slatCone(q-vec3(0,-.3,-.1),.42,.1,.95),length(q-vec3(0,-.95,0))-.22,fuse),bead);
+ float d=length(q-vec3(0,bob,0))-.2;
+ for(int i=0;i<4;i++){float n=float(i)-1.5;vec3 c=q-vec3(0,n*.42,0);c.xy=spin(.35*sin(turn+n*1.3))*c.xy;c.yz=spin(.45)*c.yz;d=slatMin(d,slatRing(c,.52-.09*abs(n),.075),fuse*.4);}
+ return d;
+}
+float slatMap(vec3 q){
+ q/=uTotemSize;
+ float d=slatFig.z<.999?slatShape(slatFig.x,q):1e3;
+ if(slatFig.z>.001)d=slatFig.z<.999?mix(d,slatShape(slatFig.y,q),slatFig.z):slatShape(slatFig.y,q);
+ return d*uTotemSize;
+}
+vec4 slatColour(vec2 p,float px){
+ // Bowed slats: the cuts curve across the frame while the figure behind stays upright.
+ float bow=uSlatBow*.16*p.x*p.x/max(uAspect,.6);
+ float v=(p.y+bow)*uSlatCount,id=floor(v),f=v-id-.5;
+ // Magnified about the slat's own centre, more toward its edges.
+ vec2 s=vec2(p.x,(id+.5+f*(1.+uSlatLens*(1.+4.*f*f)*1.6))/uSlatCount-bow)*2.;
+ s.x+=.5*uSlatSlip*uMotion*sin(slatPhase+id*.55);
+ float across=2.*uAspect/uTotemCopies;
+ if(uTotemCopies>1.)s.x=abs(mod(s.x-(mod(uTotemCopies,2.)<.5?0.:across*.5),across*2.)-across)-across*.5;
+ slatFig=vec3(uTotemFigure-1.,0.,0.);
+ if(uTotemFigure<.5){
+  float c=mod(slatPhase/TAU*4.-uTotemSweep*.75*(.5-id/uSlatCount)+4.,4.),k=floor(c);
+  slatFig=vec3(k,mod(k+1.,4.),smoothstep(.72,1.,c-k));
+ }
+ float z=1.7,near=1e3,edge=1e3,rise=0.,last=1e3,d=1e3;bool hit=false;
+ for(int i=0;i<56;i++){
+  d=slatMap(vec3(s,z));
+  if(d<.0015){hit=true;break;}
+  // Closest approach estimated between two steps (the soft-shadow trick), or far bands would show the step pattern.
+  float y=i==0?0.:d*d/(2.*last);near=min(near,sqrt(max(d*d-y*y,0.)));
+  if(d-near>rise){rise=d-near;edge=near;} // closest pass by a shape in front, and how far the ray then came clear of it
+  last=d;z-=d*.85;if(z<-1.7)break;
+ }
+ float t,shade=1.;
+ if(hit){
+  vec2 e=vec2(.002,0);vec3 q=vec3(s,z);
+  vec3 n=normalize(vec3(slatMap(q+e.xyy)-slatMap(q-e.xyy),slatMap(q+e.yxy)-slatMap(q-e.yxy),slatMap(q+e.yyx)-slatMap(q-e.yyx))+1e-7);
+  float face=clamp(n.z,0.,1.);
+  // Toward its outline the figure runs into the colour of the space beside it, so the edge melts instead of cutting.
+  float inside=smoothstep(0.,.75,face);
+  t=-uTotemBands*(.6*face*face+(.14*n.x+.16*n.y+.12*z+.2*s.y)*inside);
+  shade=1.-uTotemRim*(1.-smoothstep(0.,.55,face)*mix(1.,smoothstep(0.,.08,edge),smoothstep(0.,.06,rise)));
+ }else{t=uTotemBands*.62*near;shade=1.-uTotemRim*(1.-smoothstep(0.,.11,near));}
+ vec3 c=ring6(t+slatPhase/TAU*uTotemCycle-id*uSlatShift);
+ c*=mix(1.,.12,1.-shade);
+ // The slat's lower edge casts a line of shade, its upper edge catches light; both fade as slats near a pixel.
+ float lower=f+.5,seam=exp(-lower/max(.05,px))*uSlatSeam,seen=1.-smoothstep(.25,.6,px);
+ c*=1.-.85*seam*seen;c+=c*.5*uSlatSeam*seen*exp(-(.5-f)/max(.04,px));
+ return vec4(max(c,0.),hit?1.:1.-smoothstep(0.,.06,near));
+}
+void main(){
+ vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);slatPhase=uMotion>0.?uPhase:0.;
+ // Two samples a pixel: the figure's own edges have no analytic width.
+ float px=max(uSlatCount*(abs(dx.y)+abs(dy.y)),1e-5);vec2 o=.25*(dx+dy*.6);
+ vec4 c=.5*(slatColour(p+o,px)+slatColour(p-o,px));
+ outputFull(c.rgb,c.a);
+}`,
 fluted:/* glsl */`
 // Slow phases come from the CPU (src/core/flutes.ts), frozen at Motion 0, so this body never reads uPhase; uGlassAngle is used only through sin and cos.
 uniform float uGlassWindow,uGlassPitch,uGlassFlowA,uGlassFlowB,uGlassFlowMix,uGlassFlowDist,uGlassOrbit,uGlassSwayAmp,uGlassAngle,uGlassDrift,uGlassContrast,uGlassSoft,uGlassFloor;

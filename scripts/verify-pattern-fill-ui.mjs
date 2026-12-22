@@ -30,6 +30,7 @@ page.setDefaultTimeout(20000);
 try {
   await page.getByText('Export engine ready', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.evaluate(() => { const open = () => document.querySelectorAll('.right-panel details').forEach(d => { d.open = true; }); open(); new MutationObserver(open).observe(document.body, { childList: true, subtree: true }); });
   for (const [label, value] of [['Pattern size', '.25'], ['Pattern stretch', '.4'], ['Pattern angle', '.75'], ['Pattern horizontal', '.7'], ['Pattern vertical', '-.6']]) {
     await page.getByLabel(label + ' value', { exact: true }).fill(value);
     await page.getByLabel(label + ' value', { exact: true }).press('Enter');

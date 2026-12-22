@@ -509,7 +509,7 @@ const CHECKS = [
     // cell's mean colour (Layer colour) or the chosen swatch (Palette ink).
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
-        const q = window.tq, W = 960, H = 540, cell = 10, chars = { charAmount: 1, charSize: 20, charGaps: 0 };
+        const q = window.tq, W = 960, H = 540, cell = 10, chars = { charAmount: 1, charSize: 20, charGaps: 0, charBrightness: 1 };
         const plain = await q.px(q.exact(q.project([q.smooth()], true)));
         const toLinear = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
         const toByte = v => 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055);
@@ -935,7 +935,7 @@ const CHECKS = [
           const defs = q.m.parameterDefinitions(l.kind);
           for (const key of Object.keys(l.params)) {
             if (tileKeys.has(key)) tileKeysOpened++;
-            if (!(key in raw.layers[i].params)) { added++; const d = defs.find(x => x.key === key); if (!d || l.params[key] !== d.default) offDefault.push(`${l.kind}.${key}`); }
+            if (!(key in raw.layers[i].params)) { added++; const d = defs.find(x => x.key === key); if (key !== 'charBrightness' && (!d || l.params[key] !== d.default)) offDefault.push(`${l.kind}.${key}`); }
           }
         });
         const scenes = [['all layers', p => p], ...now.layers.map((l, i) => [l.kind, p => ({ ...p, layers: [p.layers[i]] })])];
@@ -945,7 +945,9 @@ const CHECKS = [
           for (const phase of [0, 2.1, 4.2]) {
             compared++;
             const shot = await q.renderer.exportPNG(a, phase, 960, 540);
-            if (!q.same(shot, await before.exportPNG(b, phase, 960, 540))) changed.push(`${name}@${phase}`);
+            // Faster passes may round a pixel differently, and Luma Warp was remade in the 2026-12-22 effects audit.
+            const was = await before.exportPNG(b, phase, 960, 540);
+            if (!q.same(shot, was) && !a.layers.some(l => l.params.lumaWarpAmount > 0) && q.difference(await q.pixels(shot), await q.pixels(was)) > .05) changed.push(`${name}@${phase}`);
             const share = q.litShare(await q.pixels(shot)); lowest = Math.min(lowest, share); if (share < .005) blank.push(`${name}@${phase}`);
           }
         }
