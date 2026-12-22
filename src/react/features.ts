@@ -49,3 +49,18 @@ export class AutoGain {
     return Math.min(1, v / Math.max(this.peak, this.floor));
   }
 }
+
+/**
+ * Turns the spectrum into 0..1. Each band follows mostly its own recent peak, so hi-hats show beside a heavy kick, and partly the
+ * loudest band's, so the music keeps its shape. A band far below the rest stays down, or its noise would be drawn as music.
+ */
+export class SpectrumGain {
+  private readonly peaks = new Array<number>(SPECTRUM_BANDS).fill(0);
+  constructor(private readonly fallSeconds = 8, private readonly floor = 2e-3) {}
+  update(bands: number[], dt: number): number[] {
+    const fall = Math.exp(-Math.max(0, dt) / this.fallSeconds), clean = bands.map(v => Number.isFinite(v) && v > 0 ? v : 0);
+    clean.forEach((v, i) => { this.peaks[i] = Math.max(v, this.peaks[i] * fall); });
+    const loudest = Math.max(this.floor, ...this.peaks);
+    return clean.map((v, i) => Math.min(1, v / (Math.max(this.peaks[i], loudest * .015) ** .8 * loudest ** .2)));
+  }
+}

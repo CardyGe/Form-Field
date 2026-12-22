@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { builtInSound, tunnelFrame, TUNNEL_BANDS } from '../src/core/sound-tunnel';
-import { SPECTRUM_BANDS, spectrumBands } from '../src/react/features';
+import { SPECTRUM_BANDS, SpectrumGain, spectrumBands } from '../src/react/features';
 import { SPECTRUM_INPUTS, TunnelAudio, usesTunnelAudio } from '../src/react/tunnel-audio';
 import { acceptSignals, type Signals } from '../src/react/signals';
 import { applyPreset, createLayer, createProject, PRESETS } from '../src/core/project';
@@ -69,4 +69,19 @@ test('Map and Perform send the wall the spectrum only for a show that plays Soun
   }
   assert.equal(showReacts(show('soundtunnel')), true);
   assert.equal(showReacts(show('rings')), false);
+});
+
+test('hi-hats show beside a kick a hundred times louder in the bass, but faint noise is not drawn as music', () => {
+  const gain = new SpectrumGain(), bands = new Array(SPECTRUM_BANDS).fill(0);
+  bands[1] = 1; bands[14] = .03; bands[8] = .0005;
+  const out = gain.update(bands, 1 / 60);
+  assert.equal(out[1], 1); assert.ok(out[14] > .4 && out[8] < .05);
+  assert.ok(new SpectrumGain().update(new Array(SPECTRUM_BANDS).fill(1e-5), 1 / 60).every(v => v < .15));
+  assert.ok(gain.update(new Array(SPECTRUM_BANDS).fill(NaN), 1 / 60).every(v => v === 0));
+});
+
+test('Journey ends inside the tunnel looking straight down it, and starts and ends outside', () => {
+  const params = { ...createLayer('soundtunnel').params, soundJourney: 1, soundSwing: 0 }, half = tunnelFrame(params, Math.PI), start = tunnelFrame(params, 0);
+  assert.ok(Math.abs(half.yaw) < 1e-9 && Math.abs(half.distance) < 1e-9);
+  assert.ok(start.distance > 2 && start.yaw > .5);
 });

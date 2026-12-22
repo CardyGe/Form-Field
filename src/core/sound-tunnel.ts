@@ -27,13 +27,15 @@ const HALF_TURN = Math.PI / 2;
 /** Where the discs and the camera are at this moment of the loop. Motion 0 holds the opening picture. */
 export function tunnelFrame(p: Layer['params'], localPhase: number): TunnelFrame {
   const phase = p.motion > 0 ? localPhase : 0, flow = Math.round(p.soundFlow), moved = flow * phase / TAU, shift = Math.floor(moved);
+  // Out at both ends of the loop, inside the tunnel and looking straight down it halfway.
+  const inside = p.soundJourney * p.motion * (.5 - .5 * Math.cos(phase)), aside = 1 - inside;
   return {
     discs: Math.max(2, Math.min(TUNNEL_MAX_DISCS, Math.round(p.soundLength))), phase, slide: moved - shift, shift,
     // A disc keeps its own grain as it moves up a slot, and the discs repeat after a loop's worth.
     wrap: Math.abs(flow),
-    yaw: p.soundView * HALF_TURN + p.soundSwing * p.motion * .9 * Math.sin(phase),
-    tilt: p.soundTilt * 1.1 + p.soundSwing * p.motion * .16 * Math.sin(phase + 1.1),
-    distance: 2.9 * (1 - p.soundFly), spin: p.soundSpin * phase,
+    yaw: p.soundView * aside * HALF_TURN + p.soundSwing * p.motion * .9 * Math.sin(phase),
+    tilt: p.soundTilt * aside * 1.1 + p.soundSwing * p.motion * .16 * Math.sin(phase + 1.1),
+    distance: 2.9 * (1 - p.soundFly) * aside, spin: p.soundSpin * phase,
   };
 }
 

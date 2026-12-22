@@ -34,8 +34,8 @@ const heard = async page => {
     return { low: +low.toFixed(2), middle: +middle.toFixed(2) };
   }, BANDS);
 };
-const builtIn = h => assert.ok(h.low > .5 && h.middle > .4, `built-in rhythm: ${JSON.stringify(h)}`);
-const live = h => assert.ok(h.low > .5 && h.middle < .3, `test beat: ${JSON.stringify(h)}`);
+const builtIn = h => assert.ok(h.low > .5 && h.middle > .6, `built-in rhythm: ${JSON.stringify(h)}`);
+const live = h => assert.ok(h.low > .5 && h.middle < .45, `test beat: ${JSON.stringify(h)}`);
 const shot = async (page, name) => fs.writeFile(path.join(out, name), Buffer.from(await page.screenshot()));
 try {
   const ui = await app.firstWindow(); ui.setDefaultTimeout(30000); ui.on('pageerror', e => errors.push(String(e)));

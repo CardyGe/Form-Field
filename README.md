@@ -4,9 +4,9 @@ A local visual instrument studio for Apple Silicon Macs. Create looping liquid f
 
 ## Sound Tunnel
 
-A new instrument with six looks: a row of see-through discs made of glowing dots, with a hole running through them. Sound bends the discs and travels along the row. Low notes sit at the hole and high notes at the rim.
+A new instrument with seven looks: a row of see-through discs made of glowing dots, with a hole running through them. Sound bends the discs and travels along the row. Low notes sit at the hole and high notes at the rim, each pitch range adjusts to its own loudness, and a kick swells the whole disc.
 
-- **Camera:** *View* turns from straight down the hole (0) to side-on (1), *Fly in* moves inside, *Swing* sways the camera once a loop. Drag on the canvas for View and Tilt.
+- **Camera:** *View* turns from straight down the hole (0) to side-on (1), *Fly in* moves inside, *Swing* sways the camera and *Journey* carries it round, into the tunnel and back out, once a loop. Drag on the canvas for View and Tilt.
 - **Sound:** choose a **Sound input** in the Shape tab. In Map and Perform it follows the show's sound by itself. *Sound delay* sets how long a sound takes to pass from disc to disc. When there is no sound it plays a built-in rhythm set by *Beats per loop*.
 - **Exports**, and layers with Feedback or Slit scan on, always use the built-in rhythm, so the loop closes exactly.
 - On a slow machine or a very large wall, lower *Dot density* first.

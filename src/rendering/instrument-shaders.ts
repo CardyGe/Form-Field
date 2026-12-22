@@ -139,9 +139,13 @@ vec4 blocks(vec2 p,vec4 r,float k){
 `;
 const bodies:Record<InstrumentKind,string>={
 soundtunnel:/* glsl */`
-// The dots' summed light (SoundTunnelRenderer). Each channel rolls off towards 1, so piled-up light burns white.
+// The dots' summed light (SoundTunnelRenderer). It keeps its hue as it brightens; only the brightest pile-ups burn towards white.
 void main(){
- vec3 c=1.-exp(-max(texture2D(uPatternTexture,vUv).rgb,0.));float cover=max(c.r,max(c.g,c.b));
+ vec3 l=max(texture2D(uPatternTexture,vUv).rgb,0.);float peak=max(l.r,max(l.g,l.b));
+ vec3 hue=l/max(peak,1e-5);
+ // Overlapping colours add up to grey. Taking out most of the part all three channels share keeps the mix pure; a true white stays white.
+ float grey=.8*min(hue.r,min(hue.g,hue.b));hue=(hue-grey)/(1.-grey);peak*=1.2;
+ vec3 c=mix(hue*(1.-exp(-peak)),1.-exp(-l),.75*smoothstep(2.5,9.,peak));float cover=max(c.r,max(c.g,c.b));
  outputField(c/max(cover,1e-4),cover);
 }`,
 fluted:/* glsl */`

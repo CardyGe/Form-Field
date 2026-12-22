@@ -26,7 +26,7 @@ export class SoundTunnelRenderer {
       precision highp float; precision highp int;
       uniform sampler2D uHeard; uniform mat3 uInverse; uniform vec3 uPalette[6];
       uniform int uDiscs,uRings,uSpokes,uShift,uWrap; uniform vec2 uRoll;
-      uniform float uAspect,uHeight,uSlide,uPhase,uYaw,uTilt,uDistance,uSpin,uSpacing,uHole,uRipple,uFolds,uGrain,uSize,uGain,uHaze,uZoom,uSeed;
+      uniform float uAspect,uHeight,uSlide,uPhase,uYaw,uTilt,uDistance,uSpin,uSpacing,uHole,uRipple,uFolds,uGrain,uSize,uGain,uHaze,uZoom,uSeed,uFocus;
       varying vec3 vLight; varying float vSoft;
       const float TAU=6.28318530718;
       float hash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973)+uSeed*.000017);p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -47,6 +47,8 @@ export class SoundTunnelRenderer {
         float fold=.5*w1+.32*w2+.24*w3;
         float push=uRipple*(h*(.22+fold)+.035*w2);
         float radius=mix(uHole,1.,t)*(1.+uRipple*(.13*h*w1+.02*w3));
+        // Bass swells the whole disc, so a kick runs down the row as a bulge.
+        radius*=1.+uRipple*.16*heard(.08);
         vec3 p=vec3(cos(a+uSpin)*radius,sin(a+uSpin)*radius,along*uSpacing+push*.42);
         // Turn the tunnel in front of a still camera.
         p.xz=mat2(cos(uYaw),-sin(uYaw),sin(uYaw),cos(uYaw))*p.xz;
@@ -55,16 +57,17 @@ export class SoundTunnelRenderer {
         vec2 screen=mat2(uRoll.x,uRoll.y,-uRoll.y,uRoll.x)*p.xy*uZoom/max(depth,1e-3)*2.1/vec2(uAspect,1.);
         gl_Position=vec4((uInverse*vec3(screen*.5+.5,1.)).xy*2.-1.,0.,1.);
         float size=uSize*uHeight*min(1./max(depth,.35),2.2)*uZoom;
+        float blur=uFocus*uHeight*.03*max(1./max(depth,.35)-.55,0.)*uZoom,sharp=size;size=length(vec2(size,blur));
         // Under a pixel and a half a dot keeps its size and gives up light instead, so it cannot sparkle.
         float drawn=clamp(size,1.6,48.);
         gl_PointSize=drawn;
         // The soft edge is about a pixel wide, so it eats more of a small dot. Dividing by the area left keeps a 4K export as bright as the preview.
-        vSoft=1.-2.4*min(1./drawn,.4);
+        vSoft=1.-2.4*min(1./drawn,.4);vSoft*=1.-smoothstep(1.,3.,size/sharp);
         float w=1.-vSoft,area=vSoft*vSoft+vSoft*w+.3*w*w;
         float ends=smoothstep(0.,2.5,slot)*smoothstep(0.,2.5,float(uDiscs)-slot);
         float near=smoothstep(.12,.9,depth),far=exp(-uHaze*max(depth-1.5,0.));
-        float light=uGain*.55/area*min(1.,size*size/(drawn*drawn))*ends*near*far*(.42+1.35*h)*(.75+.5*hash(id+19.));
-        vLight=ramp(t-.12*h)*light;
+        float light=uGain*.55/area*min(1.,size*size/(drawn*drawn))*sharp*sharp/(size*size)*ends*near*far*(.42+1.35*h)*(.75+.5*hash(id+19.));
+        vLight=ramp(t-.12*h+uHaze*.9*(1.-exp(-.22*max(depth-2.,0.))))*light;
         if(light<1e-4)gl_Position=vec4(2.,2.,2.,1.);
       }`,
     fragmentShader: /* glsl */`
@@ -72,7 +75,7 @@ export class SoundTunnelRenderer {
       void main(){float d=length(gl_PointCoord-.5)*2.,a=1.-smoothstep(vSoft,1.,d);if(a<=0.)discard;gl_FragColor=vec4(vLight*a,1.);}`,
     uniforms: {
       uHeard: { value: this.heardTexture }, uInverse: { value: new THREE.Matrix3() }, uPalette: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, uRoll: { value: new THREE.Vector2(1, 0) },
-      ...Object.fromEntries(['uDiscs', 'uRings', 'uSpokes', 'uShift', 'uWrap', 'uAspect', 'uHeight', 'uSlide', 'uPhase', 'uYaw', 'uTilt', 'uDistance', 'uSpin', 'uSpacing', 'uHole', 'uRipple', 'uFolds', 'uGrain', 'uSize', 'uGain', 'uHaze', 'uZoom', 'uSeed'].map(k => [k, { value: 0 }])),
+      ...Object.fromEntries(['uDiscs', 'uRings', 'uSpokes', 'uShift', 'uWrap', 'uAspect', 'uHeight', 'uSlide', 'uPhase', 'uYaw', 'uTilt', 'uDistance', 'uSpin', 'uSpacing', 'uHole', 'uRipple', 'uFolds', 'uGrain', 'uSize', 'uGain', 'uHaze', 'uZoom', 'uSeed', 'uFocus'].map(k => [k, { value: 0 }])),
     },
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     depthTest: false, depthWrite: false, transparent: true, toneMapped: false,
@@ -105,7 +108,7 @@ export class SoundTunnelRenderer {
     const set: Record<string, number> = {
       uDiscs: f.discs, uRings: rings, uSpokes: spokes, uShift: f.shift, uWrap: f.wrap, uAspect: aspect, uHeight: height, uSlide: f.slide, uPhase: f.phase,
       uYaw: f.yaw, uTilt: f.tilt, uDistance: f.distance, uSpin: f.spin, uSpacing: p.soundSpacing, uHole: p.soundHole, uRipple: p.soundRipple, uFolds: Math.round(p.soundFolds),
-      uGrain: p.soundGrain, uSize: .0058 * p.soundDotSize, uHaze: p.soundHaze * .35, uZoom: 1 / p.scale, uSeed: p.seed % 1_000_003,
+      uGrain: p.soundGrain, uSize: .0058 * p.soundDotSize, uHaze: p.soundHaze * .35, uZoom: 1 / p.scale, uSeed: p.seed % 1_000_003, uFocus: p.soundFocus,
       // The same light however many dots share it.
       uGain: 3.4 * p.soundLight * (TUNNEL_DOTS[2][0] * TUNNEL_DOTS[2][1]) / (rings * spokes),
     };
