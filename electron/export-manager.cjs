@@ -175,17 +175,18 @@ function encodingFilter(request) {
   // yuva444p10le. A full-range 16-bit linear handoff preserves coverage and
   // retains substantially more precision than either delivery format needs.
   filters.push('format=gbrap16le');
+  // One thread for zscale: error diffusion split between threads changes the pixels. The other filters use every core.
   if (request.format === 'png') {
-    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=iec61966-2-1:m=gbr:r=full:d=error_diffusion');
+    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=iec61966-2-1:m=gbr:r=full:d=error_diffusion:threads=1');
     filters.push(request.transparent ? 'format=rgba64be' : 'format=rgb48be');
   } else if (isHap(request.format)) {
     // HAP stores 8-bit full-range sRGB RGB(A) as GPU texture blocks. Dither once
     // from the 16-bit linear master, then repack losslessly for the encoder.
-    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=iec61966-2-1:m=gbr:r=full:d=error_diffusion');
+    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=iec61966-2-1:m=gbr:r=full:d=error_diffusion:threads=1');
     filters.push(request.transparent ? 'format=gbrap' : 'format=gbrp');
     filters.push(request.transparent ? 'format=rgba' : 'format=rgb0');
   } else {
-    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=709:m=709:r=limited:d=error_diffusion');
+    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=709:m=709:r=limited:d=error_diffusion:threads=1');
     filters.push(request.transparent ? 'format=yuva444p10le' : request.format === 'prores4444' ? 'format=yuv444p10le' : 'format=yuv422p10le');
   }
   return filters.join(',');
@@ -193,7 +194,7 @@ function encodingFilter(request) {
 
 function buildEncodingArgs(job, output) {
   const request = job.request;
-  const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-filter_threads', '1', '-framerate', `${request.fps.num}/${request.fps.den}`, '-start_number', '0', '-i', path.join(job.directory, 'cache', 'frame-%06d.exr'), '-frames:v', String(request.frameCount), '-an', '-vf', encodingFilter(request), '-threads', '2'];
+  const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-filter_threads', '0', '-framerate', `${request.fps.num}/${request.fps.den}`, '-start_number', '0', '-i', path.join(job.directory, 'cache', 'frame-%06d.exr'), '-frames:v', String(request.frameCount), '-an', '-vf', encodingFilter(request), '-threads', '2'];
   if (request.format === 'png') {
     args.push('-c:v', 'png', '-compression_level', '6', '-start_number', '0');
   } else if (isHap(request.format)) {

@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const { ExportManager, resolveMediaTools, validateEXR, validateRequest, atomicWrite, frameName, srgbToLinear } = require('./export-manager.cjs');
+const { ExportManager, resolveMediaTools, validateEXR, validateRequest, atomicWrite, frameName, srgbToLinear, buildEncodingArgs } = require('./export-manager.cjs');
 
 const tools = resolveMediaTools();
 let root, fixture;
@@ -180,6 +180,20 @@ test('the last column and row of a delivered frame are the last of its master, o
         assert.ok(Math.abs(srgbToLinear(pixels.readUInt16LE(at + channel * 2) / 65535) - expected) < 0.001, `transparent ${transparent}, pixel ${x},${y}, channel ${channel}: ${srgbToLinear(pixels.readUInt16LE(at + channel * 2) / 65535)} for ${expected}`);
       assert.ok(Math.abs(pixels.readUInt16LE(at + 6) / 65535 - (transparent ? alpha : 1)) < 0.0001, `alpha at ${x},${y}`);
     }
+  }
+});
+
+test('encoding on every core delivers the same pixels as on one, in every format', async () => {
+  const directory = await fs.mkdtemp(path.join(root, 'threads-'));
+  await fs.mkdir(path.join(directory, 'cache'));
+  ffmpeg(['-y', '-f', 'lavfi', '-i', "nullsrc=s=640x360,format=gbrapf32le,geq=r='0.5+0.5*sin(X/37+Y/91)*random(1)':g='X/W':b='Y/H*0.05':a='0.5+0.5*sin(X/211)*cos(Y/173)':interpolation=nearest", '-frames:v', '1', '-c:v', 'exr', '-format', 'half', path.join(directory, 'cache', frameName(0))]);
+  for (const [format, transparent] of [['png', false], ['png', true], ['prores422', false], ['prores4444', false], ['prores4444', true], ['hap', false], ['hapq', false], ['hapalpha', true]]) {
+    const output = path.join(directory, format === 'png' ? 'frame-%06d.png' : 'media.mov');
+    const every = buildEncodingArgs({ directory, request: { ...project, width: 640, height: 360, frameCount: 1, format, transparent } }, output);
+    const one = every.with(every.indexOf('-filter_threads') + 1, '1');
+    assert.notDeepEqual(every, one, 'encoding uses more than one thread');
+    const [fast, slow] = [every, one].map(args => { ffmpeg(args); return ffmpeg(['-i', output, '-f', 'framemd5', '-']).toString(); });
+    assert.equal(fast, slow, `${format}${transparent ? ' with alpha' : ''}`);
   }
 });
 
