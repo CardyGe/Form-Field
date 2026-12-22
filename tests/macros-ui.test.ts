@@ -57,4 +57,5 @@ test('a saved hidden macro remains stored without a dead dial in the bar', () =>
   const html = renderToStaticMarkup(createElement(MacroBar, { layer: pinned, edit: noop, onStart: noop, onEnd: noop }));
   assert.deepEqual(pinned.macros?.pins, [hidden.key]);
   assert.ok(!html.includes('role="slider"'));
+  assert.ok(html.includes('1 of 16') && html.includes('Snapshot A'), 'the bar stays the maker\'s own, and the count is of what is pinned');
 });
