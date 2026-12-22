@@ -203,7 +203,7 @@ export class ReactivityEngine {
       this.spectrum.update(sound.spectrum, dt).forEach((v, i) => { out[`audio.band.${i}`] = v; });
       const { onset, followOnset, strength } = this.beat.update(sound.bass, t);
       const beat = this.beat.state(t);
-      if (onset) this.tempo.detected(t, beat.bpm);
+      if (onset) this.tempo.detected(t, beat.bpm, strength);
       if (followOnset) this.tempo.followOnset(t, beat.bpm, strength);
       out['beat.pulse'] = beat.pulse;
       out['beat.count'] = beat.count;

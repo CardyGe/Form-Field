@@ -12,6 +12,8 @@ export const BPM_RANGE = { min: 40, max: 240 };
 const TAP_RESET = 2;
 /** Seconds without a MIDI clock tick before a show stops waiting for it and follows the music. */
 export const MIDI_SILENT_S = 2;
+/** Following the beat: how far from it an onset may land and still move it, the beats without one before any onset may, and how much stronger the onsets elsewhere must be to be the beat. */
+const DETECTED = { window: 0.2, lostBeats: 4, margin: 1.2 };
 const FOLLOW = {
   min: 85, max: 175,
   /** How far from the expected beat an onset may land, in beats. Onsets outside it never move the beat or the tempo. */
@@ -99,6 +101,7 @@ export class TempoClock {
     this.source = source;
     this.anchor = { t: this.lastT, beats };
     if (source === 'midi') this.countMidiFrom(beats);
+    if (source === 'beat') this.grid = { on: 0, off: 0, last: -Infinity };
     if (source === 'follow') { this.follow = newFollow(); this.bpm = foldBpm(this.bpm); }
   }
   private currentBeats(t: number): number { return this.source === 'midi' ? this.midi.base + this.midiPosition(t) : this.beatsAt(t); }
@@ -134,10 +137,20 @@ export class TempoClock {
     } else this.downbeat(t);
   }
 
-  /** The detected beat (from BeatDetector): an onset starts a beat, and a trusted tempo is taken. */
-  detected(t: number, bpm: number | null): void {
+  private grid = { on: 0, off: 0, last: -Infinity };
+  /**
+   * The detected beat (from BeatDetector): an onset starts a beat, and a trusted tempo is taken. With a trusted tempo an
+   * onset between beats, such as an off-beat bass, starts none, unless those are the stronger ones or no other has come.
+   */
+  detected(t: number, bpm: number | null, strength = 1): void {
     if (this.source !== 'beat') return;
-    this.downbeat(t);
+    const g = this.grid, beats = this.beatsAt(t), side = Math.abs(beats - Math.round(beats)) > DETECTED.window ? 'off' : 'on';
+    g[side] += (strength - g[side]) * 0.25;
+    if (side === 'on' || !bpm || (t - g.last) * this.bpm / 60 >= DETECTED.lostBeats || g.off > DETECTED.margin * g.on) {
+      if (side === 'off') [g.on, g.off] = [g.off, g.on];
+      g.last = t;
+      this.downbeat(t);
+    }
     if (bpm) this.setBpm(bpm);
   }
 
