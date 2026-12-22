@@ -169,8 +169,8 @@ function number(layer: Layer, key: string, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
-/** Kinds that draw geometry straight into the source. Every other kind fills it with one shader, which smooths its own edges. */
-const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 'orbital']);
+/** Kinds that draw geometry, or Smoke Cloud's sparks, straight into the source. Every other kind fills it with one shader, which smooths its own edges. */
+const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 'orbital', 'smokecloud']);
 /** An effect's targets are kept this long after its last use: a link can rest an amount at zero between beats. */
 const REST_MS = 5000;
 /** An effect a knob, link or animation can raise on a playing look: the settings that switch it on, the layers that take it, and its passes. */
@@ -2232,7 +2232,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const width = this.width, height = this.height, source = this.source;
     const scale = previewSliceScale(sliceSourceRenders(evaluateLayer(original, phase)));
     // Solid geometry keeps its edge smoothing; shaders smooth their own edges.
-    const solid = SOLID_KINDS.has(original.kind);
+    const solid = SOLID_KINDS.has(original.kind) && original.kind !== 'smokecloud';
     let stand = solid ? this.sliceSourceSmooth : this.sliceSource;
     if (!stand) {
       stand = target(solid);
