@@ -1,0 +1,76 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { MOIRE_TIERS, SPOKE_CORE, moireFrame, moireLimitNote } from '../src/core/moire';
+import { INSTRUMENTS, INSTRUMENT_PARAMETERS } from '../src/core/instruments';
+import { PRESETS, applyPreset, createLayer, varyLayer } from '../src/core/project';
+
+const TAU = Math.PI * 2, ASPECT = 16 / 9;
+const lcg = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+const base = () => createLayer('moire').params;
+const own = INSTRUMENT_PARAMETERS.moire.filter(d => d.key.startsWith('moire') || ['cycles', 'motion', 'scale'].includes(d.key));
+const random = (rnd: () => number) => Object.fromEntries(own.map(d => { const v = d.min + rnd() * (d.max - d.min); return [d.key, d.step >= 1 ? Math.round(v) : v]; }));
+
+/** The second grating's rulings passing a point, written out again from the shader. */
+const count = (p: Record<string, number>, phase: number, loop: number, x: number, y: number): number[] => {
+  const f = moireFrame(p, phase, loop, ASPECT), c = Math.cos(f.angle), s = Math.sin(f.angle), dx = x - f.shift[0], dy = y - f.shift[1];
+  const g = (1 + p.moireSwell * (x * x + y * y)) * (p.moireForm === 2 ? 1 : 1 + p.moireDetune), qx = (c * dx - s * dy) * g, qy = (s * dx + c * dy) * g, n = p.moireLines;
+  return (p.moireForm === 0 ? [qx * n] : p.moireForm === 1 ? [Math.hypot(qx, qy) * n] : p.moireForm === 2 ? [Math.atan2(qy, qx) / TAU * f.spokesB] : [qx * n, qy * n]).map(v => v + f.slide);
+};
+
+test('no fringe passes any point faster than the tier allows', () => {
+  const rnd = lcg(7);
+  for (let i = 0; i < 400; i++) {
+    const tier = i % 2, p = { ...random(rnd), moireSafety: tier } as Record<string, number>, loop = .5 + rnd() * 30, cap = MOIRE_TIERS[tier].fringeHz, e = 1e-5;
+    const f = moireFrame(p, 1, loop, ASPECT);
+    assert.ok(f.fringeHz <= cap + 1e-6 && f.colourHz <= cap + 1e-6, `reported ${f.fringeHz} / ${f.colourHz}`);
+    for (let k = 0; k < 24; k++) {
+      const x = (rnd() - .5) * ASPECT * p.scale, y = (rnd() - .5) * p.scale, phase = rnd() * TAU;
+      const at = moireFrame(p, phase, loop, ASPECT).shift;
+      if (p.moireForm === 2 && Math.hypot(x - at[0], y - at[1]) < SPOKE_CORE) continue;
+      const a = count(p, phase, loop, x, y), b = count(p, phase + e, loop, x, y), wrap = p.moireForm === 2 ? moireFrame(p, 0, loop, ASPECT).spokesB : 0;
+      const hz = a.reduce((sum, v, j) => { let d = Math.abs(b[j] - v); if (wrap) d = Math.min(d, Math.abs(wrap - d)); return sum + d; }, 0) / (e / TAU * loop);
+      assert.ok(hz <= cap * 1.001 + 1e-3, `form ${p.moireForm} tier ${tier} loop ${loop.toFixed(2)}: ${hz.toFixed(3)} > ${cap}`);
+    }
+  }
+});
+
+test('every motion closes the loop, and Motion 0 holds one picture', () => {
+  const rnd = lcg(3), whole = (v: number) => Math.abs(v - Math.round(v)) < 1e-9;
+  for (let i = 0; i < 200; i++) {
+    const p = { ...random(rnd), moireSafety: i % 3, phaseOffset: rnd() } as Record<string, number>, a = moireFrame(p, .4, 10, ASPECT), b = moireFrame(p, .4 + TAU, 10, ASPECT);
+    assert.ok(Math.abs(a.angle - b.angle) < 1e-9 && Math.abs(a.shift[0] - b.shift[0]) < 1e-9 && Math.abs(a.shift[1] - b.shift[1]) < 1e-9);
+    assert.ok(whole(b.slide - a.slide) && whole(b.colour - a.colour));
+    assert.deepEqual(moireFrame({ ...p, motion: 0 }, 1, 10, ASPECT), moireFrame({ ...p, motion: 0 }, 4, 10, ASPECT));
+  }
+});
+
+test('Spokes only take whole colour runs, so their own seam cannot show', () => {
+  for (const moireBands of [.05, .35, 1.4, 2.6]) assert.ok(Number.isInteger(moireFrame({ ...base(), moireForm: 2, moireBands }, 1, 10, ASPECT).bands));
+  assert.equal(moireFrame({ ...base(), moireBands: .35 }, 1, 10, ASPECT).bands, .35);
+});
+
+test('the note names what is held back; Open holds nothing', () => {
+  const wild = { ...base(), moireSlide: 6, moireCycle: 6, moireOrbit: 1, cycles: 8 };
+  assert.equal(moireLimitNote(wild, 2, ASPECT), 'Limited here: slide, colour, orbit and sweep');
+  assert.equal(moireLimitNote({ ...wild, moireSafety: 2 }, 2, ASPECT), '');
+  assert.equal(moireLimitNote({ ...wild, motion: 0 }, 2, ASPECT), '');
+});
+
+test('every look runs unlimited at Show on the default 10 s loop, and Vary leaves Safety alone', () => {
+  for (const look of INSTRUMENTS.find(i => i.kind === 'moire')!.looks) {
+    assert.ok(PRESETS.some(p => p.id === look.id));
+    const layer = applyPreset(createLayer('moire'), look.id);
+    assert.equal(layer.params.moireSafety, 1);
+    assert.equal(moireLimitNote(layer.params, 10, ASPECT), '', look.id);
+  }
+  const layer = createLayer('moire'); layer.params.moireSafety = 0;
+  assert.equal(varyLayer(layer, 1, { palette: false, structure: false, motion: false, material: false }).params.moireSafety, 0);
+});
+
+test('no Rings or Spokes look lets its two centres meet, where the fan would collapse into one flat fringe', () => {
+  for (const look of INSTRUMENTS.find(i => i.kind === 'moire')!.looks) {
+    const p = applyPreset(createLayer('moire'), look.id).params;
+    if (p.moireForm !== 1 && p.moireForm !== 2) continue;
+    for (let i = 0; i < 64; i++) assert.ok(Math.hypot(...moireFrame(p, i / 64 * TAU, 10, ASPECT).shift) * p.moireLines * 2 >= 3, look.id);
+  }
+});

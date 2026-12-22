@@ -10,6 +10,7 @@ import { ReliefRenderer } from './ReliefRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
 import { ringFrame, ringSlew } from '../core/rings';
 import { fluteFrame } from '../core/flutes';
+import { moireFrame } from '../core/moire';
 import type { OrbitalClock } from '../core/orbital';
 
 type Draw=(material:THREE.ShaderMaterial,target:THREE.WebGLRenderTarget)=>void;
@@ -45,6 +46,12 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  lantern:()=>({uOrganic:0}),
  agate:()=>({uOrganic:0}),
  dotlattice:()=>({uOrganic:0}),
+ moire:(layer,phase,width,height,clip)=>{
+  const f=moireFrame(layer.params,phase,clip,width/height,1/layer.transform.scale);
+  return {uMoireTurn:f.angle,uMoireShift:f.shift,uMoireRun:f.slide,uMoireColour:f.colour,uMoireRuns:f.bands,uMoireSpokes:f.spokes,uMoireSpokesB:f.spokesB,
+   // Nothing else may move the rulings past the governor: the shared Domain warp holds still, and no Organic (hidden here, but a saved file can carry it).
+   uMotion:0,uOrganic:0};
+ },
  fluted:(layer,phase,width,height,clip)=>{
   const f=fluteFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
   return {uGlassWindow:f.window,uGlassPitch:f.pitch,uGlassSeam:[f.seamA,f.seamB],uGlassFlowA:f.flowA,uGlassFlowB:f.flowB,uGlassFlowMix:f.flowMix,uGlassFlowDist:f.flowDist,uGlassOrbit:f.orbit,uGlassSwayAmp:f.swayAmp,uGlassAngle:f.angle,uGlassDrift:f.drift,uGlassContrast:f.contrast,uGlassSoft:f.soft,uGlassFloor:f.floorPx,

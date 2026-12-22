@@ -2,6 +2,17 @@
 
 A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha; the One Shell look below is the next build.
 
+## Moiré
+
+Two fine gratings laid over each other. Light appears only where their rulings coincide, so the beat between them draws slow, huge fringes on a black ground. Seven looks: Beat Rings, Lens, Turbine, Mesh, Aurora, Newsprint and Silver.
+
+- **Grating:** Lines, Rings, Spokes or Dots.
+- **Fringes:** *Detune*, *Angle*, *Offset* and *Swell* set how many there are and how they bend. *Weight* sets how much dark is left between them.
+- **Rulings:** 0 shows the smooth fringes alone, 1 the lines that make them. Rulings finer than the pixels fall back to their average instead of shimmering.
+- **Colour:** *Edge colour* turns each fringe into deeper palette colours as it fades; *Shine* lights its crest like a tube. With *Colour bands* at 1 and *Colour cycles* equal to *Slide*, every crest keeps the first colour, as in Turbine.
+- **Motion:** *Slide*, *Orbit* and *Sweep* move the second grating; the fringes travel much further than it does. *Colour cycles* runs the palette through them. Everything closes with the loop and holds still at Motion 0.
+- **Safety:** Gentle and Show cap how fast fringes and colours may pass any point (1 and 2.5 a second); a line under the menu says what is being held back. Open has no cap. For Spokes the cap holds outside the small centre. No setting is a certified photosensitivity test.
+
 ## MIDI follow (MIDImix)
 
 Select a shape in **Map**, or a clip in **Perform**, and the MIDImix's 24 knobs map themselves to that instrument's most useful settings. The top row is the instrument's pins (the ones you set in Create); the two rows below are the next most useful settings, with the finish amount first on row 3. A knob only takes over once it reaches the setting's current value, so nothing jumps. A setting that a link or animation is driving leaves its knob empty; nothing slides to another knob.
