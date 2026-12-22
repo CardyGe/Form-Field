@@ -1,6 +1,7 @@
 /** The Perform screen: status, the clip grid and the on-screen MIDImix. It plays the set; it never changes Map's shapes or scenes. */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import './perform.css';
+import { Icon } from './LayerControls';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
@@ -294,8 +295,8 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
         <div className="pf-group">
           <button type="button" className="pf-head-btn" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
           <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
-          <button type="button" className="pf-head-btn" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}>Undo</button>
-          <button type="button" className="pf-head-btn" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}>Redo</button>
+          <button type="button" className="icon-button" aria-label="Undo" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}><Icon name="undo" /></button>
+          <button type="button" className="icon-button" aria-label="Redo" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}><Icon name="redo" /></button>
         </div>
         {map.outputOpen
           ? <button type="button" className="pf-head-btn pf-projector" onClick={map.closeOutput}>Close output</button>
