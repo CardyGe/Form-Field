@@ -142,6 +142,51 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+strands:/* glsl */`
+// Bands of light that bulge left and right by rows. Every strand passes unbroken through every pinch; its light belongs to a row.
+float strandHash(vec2 c,float k){return hash21(c+k*vec2(17.3,41.7));}
+// Brightness and palette place of one knot of a strand.
+vec2 strandKnot(vec2 c,float ph){
+ float a=strandHash(c,1.),b=strandHash(c,2.);
+ // Motion blends still and moving light; scaling the turns themselves would break the loop.
+ float light=.5+.5*mix(sin(TAU*a),sin(TAU*a+uStrandTwinkle*ph+.9*sin(ph+TAU*b)),uMotion);
+ return vec2(light,strandHash(c,3.));
+}
+vec3 strandInk(float t){float q=clamp(t,0.,.9999)*5.,i=floor(q);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(.55,1.,q-i)*.6);}
+vec3 strandLight(float id,float row,float g,float wrap,float ph){
+ float r0=wrap>0.?mod(row,wrap):row,r1=wrap>0.?mod(row+1.,wrap):row+1.;
+ vec2 own=vec2(id,r0*2.+1.);
+ bool from=strandHash(vec2(id,r0),7.)<uStrandCarry,to=strandHash(vec2(id,r1),7.)<uStrandCarry;
+ vec2 a=strandKnot(from?vec2(id,r0*2.):own,ph),b=strandKnot(to?vec2(id,r1*2.):own+vec2(0,.5),ph);
+ float s=smoothstep(0.,1.,g),light=mix(a.x,b.x,s);
+ float near0=.5+.5*sin(id*.21+r0*.7),near1=.5+.5*sin(id*.21+r1*.7);
+ vec3 ink=mix(strandInk(mix(near0,a.y,uStrandMix)),strandInk(mix(near1,b.y,uStrandMix)),s);
+ light=mix(.55+.45*light,pow(light,3.)*1.5+.035,smoothstep(0.,.5,uStrandSpark));
+ light=mix(light,pow(light,1.9),smoothstep(.45,1.,uStrandSpark));
+ return mix(ink,vec3(1.),uStrandGlint*smoothstep(.85,1.7,light)*.8)*light;
+}
+void main(){
+ vec2 p=domain();float ph=uMotion>0.?uPhase:0.;
+ float y=p.y*uStrandRows-ph/TAU*uStrandClimb*2.,row=floor(y),g=y-row,side=mod(row,2.)<.5?1.:-1.,wrap=abs(uStrandClimb)*2.;
+ float e=2.*g-1.,arc=mix(sin(PI*g),sqrt(max(1.-e*e,0.)),uStrandCurve);
+ float swing=1.-uStrandSwing*uMotion*(1.-cos(ph-row*TAU/(wrap>0.?wrap:7.)*(wrap>0.?1.:.8)));
+ float x=(p.x-side*arc*.5*uStrandBend*swing/uStrandRows)*uStrandCount,id=floor(x),f=x-id;
+ float px=clamp(fwidth(x),1e-4,64.);
+ // Neighbours blend over one pixel. In the pinches many strands share a pixel, so the light settles to a plain average there.
+ float w=min(px,1.)*.5;
+ vec3 c=strandLight(id,row,g,wrap,ph);
+ vec3 other=strandLight(f<.5?id-1.:id+1.,row,g,wrap,ph);
+ float edge=min(f,1.-f);
+ c=mix(c,other,.5*(1.-smoothstep(0.,w,edge)));
+ float crowd=smoothstep(.8,3.,px);
+ if(crowd>0.){vec3 sum=c;for(int i=1;i<4;i++)sum+=strandLight(id+float(i)*max(1.,floor(px*.4)),row,g,wrap,ph);c=mix(c,sum*.25,crowd);}
+ float round=mix(1.,(.35+.65*sqrt(max(1.-pow(2.*f-1.,2.),0.))),uStrandRound*(1.-crowd));
+ c*=mix(round,1.,smoothstep(.3,1.,px));
+ float sweep=dot(p,vec2(cos(uStrandWaveAngle),sin(uStrandWaveAngle)));
+ c*=1.+uStrandWave*uMotion*(1.1*cos(TAU*sweep*.8-ph)-.15);
+ c=max(c,0.);float cover=clamp(max(c.r,max(c.g,c.b)),0.,1.);
+ outputField(c/max(cover,1e-4),cover);
+}`,
 louvre:/* glsl */`
 // A small distance scene marched straight on, coloured by distance, and seen through horizontal lens slats.
 float slatPhase;vec3 slatFig; // figure now, figure next, how far between

@@ -23,6 +23,7 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   rings: ['ringsHigh', 'prismAmount'],
   fluted: ['fluteWidth', 'paneOpen'],
   louvre: ['totemSize', 'slatLens'],
+  strands: ['strandBend', 'strandSpark'],
   kaleidoscope: ['twist', 'lens'],
 };
 

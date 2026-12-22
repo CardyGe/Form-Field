@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -65,6 +65,19 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('totemTurns','Turns',-4,4,1,1,'Motion','Whole turns of the figure per loop.'),
   q('totemSweep','Sweep',0,1,.01,.6,'Motion','Delays each figure change from slat to slat, so it falls through the frame.'),
   q('totemRim','Rim',0,1,.01,.6,'Material','Darkens the outline between shapes.')],
+ strands:[...unitCommon(),
+  q('strandCount','Strands',6,120,.5,40,'Shape','Strands per frame height.'),
+  q('strandRows','Rows',1,24,.25,7.5,'Shape','Bends per frame height.'),
+  q('strandBend','Bend',0,1.5,.01,1,'Shape','How far each row bulges; 1 makes half circles.'),
+  q('strandCurve','Curve',0,1,.01,1,'Shape','0 bends as a soft wave, 1 as round arcs that pinch between rows.'),
+  q('strandSwing','Swing',0,1,.01,.3,'Motion','Rows straighten and bulge again, one after another; past halfway they swing through to the other side.'),
+  q('strandClimb','Climb',-6,6,1,0,'Motion','Whole waves the rows climb per loop. The colours then repeat after that many waves.'),
+  q('strandTwinkle','Twinkle',0,6,1,2,'Motion','How many times each strand brightens and fades per loop.'),
+  q('strandSpark','Contrast',0,1,.01,.68,'Material','Low lights every strand; high leaves a few bright ones on black.'),
+  q('strandCarry','Carry',0,1,.01,.45,'Shape','Share of strands that keep their colour from one row into the next.'),
+  q('strandMix','Colour spread',0,1,.01,1,'Material','0 colours neighbouring strands alike, 1 scatters the palette.'),
+  q('strandRound','Roundness',0,1,.01,.35,'Material','Shades each strand like a rounded band.'),
+  q('strandWave','Light wave',0,1,.01,.45,'Motion','A wave of light that crosses the strands once a loop.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -84,6 +97,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
  fluted:[a('paneSeamA','Seam A',.2,.7,.005,.5,'Shape','Where the first seam sits, measured from the top of the frame.'),a('paneSeamB','Seam B',.6,.95,.005,.86,'Shape','Where the second seam sits, measured from the top of the frame; held at least 0.1 below seam A.'),a('fluteSway','Sway',0,1,.01,.3,'Motion','Slides the glimpse of field inside each flute; rib edges stay still.'),a('fluteStagger','Stagger',0,1,.01,.4,'Shape','A fixed random offset of each flute\'s glimpse.'),a('fluteHighlight','Highlight',0,1,.01,.3,'Material','Brightness of the pale edge on each rib.')],
  louvre:[a('totemFuse','Fuse',0,1,.01,.4,'Shape','How softly neighbouring shapes melt together.'),a('totemBob','Bob',0,1,.01,.5,'Motion','How far the front bead travels up and down.'),a('slatSeam','Slat edge',0,1,.01,.35,'Material','Shade under each slat edge.')],
+ strands:[a('strandWaveAngle','Light wave angle',-Math.PI,Math.PI,.01,.6,'Motion','Direction the light wave travels.'),a('strandGlint','Glint',0,1,.01,.35,'Material','Pushes the brightest strands toward white.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -131,6 +145,12 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'louvre-halo-stack',name:'Halo Stack',palette:['#d4ff00','#00ffa2','#007a5a','#7a2cff','#ff4fd8','#03060a'],params:{totemFigure:4,slatCount:20,slatLens:.12,totemBands:1.1,totemRim:.8,slatShift:.02,totemTurns:2}},
   {id:'louvre-colonnade',name:'Colonnade',palette:['#ff71ce','#b967ff','#01cdfe','#05ffa1','#fffb96','#120a24'],params:{totemFigure:3,totemCopies:4,slatCount:12,slatSlip:.35,totemBands:1.6,slatLens:.25}},
   {id:'louvre-mono',name:'Night Slats',palette:['#ffffff','#8f97a8','#1c2230','#05060a','#5a6272','#000000'],params:{totemFigure:0,slatCount:30,slatLens:.4,slatShift:.03,totemBands:1.3,totemCycle:1}}]},
+ {kind:'strands',name:'Wave Strands',description:'Bending bands of light that twinkle out of the dark',palette:['#e0122e','#1f2bff','#12c9a4','#ff8a1c','#8a2be2','#020104'],looks:[{id:'wave-strands',name:'Night Weave',params:{}},
+  {id:'strands-cascade',name:'Cascade',palette:['#00e5ff','#0057ff','#b8fff0','#00ffa8','#7a5cff','#00040c'],params:{strandCount:26,strandRows:4,strandClimb:2,strandCarry:.9,strandSwing:.2,strandSpark:.5,strandRound:.7,strandMix:.4}},
+  {id:'strands-embers',name:'Ember Threads',palette:['#ff3b00','#ffb000','#c4002f','#ff6a00','#ffe0a3','#060100'],params:{strandCount:80,strandRows:5,strandSpark:.8,strandTwinkle:3,strandCurve:.6,strandGlint:.8}},
+  {id:'strands-op',name:'Op Ripple',palette:['#ffffff','#ffffff','#e8e8f0','#ffffff','#d8d8e8','#000000'],params:{strandCount:34,strandRows:6,strandSpark:.35,strandCarry:1,strandRound:0,strandSwing:1,strandWave:.7,strandGlint:0,strandMix:1}},
+  {id:'strands-candy',name:'Candy Scales',palette:['#ff2e93','#ffe600','#00e5ff','#7a2cff','#39ff14','#12041c'],params:{strandCount:18,strandRows:9,strandSpark:0,strandCarry:0,strandRound:.6,strandSwing:.35,strandWave:.5,strandBend:1.2}},
+  {id:'strands-silk',name:'Silk Fall',palette:['#ffb3c1','#ff174d','#00e0c6','#009e94','#ffef5c','#08090f'],params:{strandCount:52,strandRows:2,strandCurve:0,strandBend:.55,strandCarry:1,strandSwing:.5,strandSpark:.4,strandRound:.8,strandMix:.35,strandWave:.8}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

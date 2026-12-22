@@ -95,6 +95,7 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     rings: <><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10"/></>,
     fluted: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M12 3v18M16 3v18"/></>,
     louvre: <><path d="M8 3h8M5 7.5h14M4 12h16M5 16.5h14M8 21h8"/><circle cx="12" cy="12" r="2.5"/></>,
+    strands: <><path d="M6 3c5 3 5 6 0 9s-5 6 0 9M12 3c5 3 5 6 0 9s-5 6 0 9M18 3c5 3 5 6 0 9s-5 6 0 9"/></>,
     texturecuts: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h6V3M15 21v-6h6M9 9l6 6M12 3v4M3 15h4"/></>,
     image: <><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8" cy="8" r="1.5" /><path d="m3 17 6-6 4 4 3-3 5 5" /></>,
     trash: <><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></>,
