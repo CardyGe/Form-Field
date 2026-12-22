@@ -169,12 +169,6 @@ function number(layer: Layer, key: string, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
-/**
- * One GPU pipeline for preview and export. Sources and composition are associated
- * scene-linear RGBA16F; linearOutput is finished-SDR LINEAR-sRGB, STRAIGHT alpha.
- * Only displayMaterial applies an output transfer function (sRGB) and 8-bit dither.
- * The EXR cache deliberately contains no transfer function or display metadata guess.
- */
 /** Kinds that draw geometry straight into the source. Every other kind fills it with one shader, which smooths its own edges. */
 const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 'orbital']);
 /** An effect's targets are kept this long after its last use: a link can rest an amount at zero between beats. */
@@ -182,6 +176,12 @@ const REST_MS = 5000;
 /** Longest a project's preparation waits for a shader compile. */
 const COMPILE_WAIT_MS = 15000;
 
+/**
+ * One GPU pipeline for preview and export. Sources and composition are associated
+ * scene-linear RGBA16F; linearOutput is finished-SDR LINEAR-sRGB, STRAIGHT alpha.
+ * Only displayMaterial applies an output transfer function (sRGB) and 8-bit dither.
+ * The EXR cache deliberately contains no transfer function or display metadata guess.
+ */
 export class StudioRenderer {
   private tileLightAudio?: TileLightAudio;
   private emberAudio?: EmberSmokeAudio;
@@ -491,6 +491,8 @@ export class StudioRenderer {
   private readonly onContextRestored = () => {
     for (const state of this.feedbackStates.values()) this.disposeFeedback(state);
     this.feedbackStates.clear();
+    for (const timer of this.resting.values()) clearTimeout(timer);
+    this.resting.clear();
     this.releaseOilTargets();
     this.instruments.resetGpuHistory();
     this.scope?.resetGpuHistory();
@@ -947,7 +949,7 @@ export class StudioRenderer {
     }
     if (width === this.width && height === this.height) return;
     this.width = width; this.height = height;
-    for (const rt of [this.flat, this.accumA, this.accumB, this.linearOutput]) rt.setSize(width, height);
+    for (const rt of [this.accumA, this.accumB, this.linearOutput]) rt.setSize(width, height);
   }
 
   private draw(mat: THREE.ShaderMaterial, output: THREE.WebGLRenderTarget | null): void {
@@ -1463,8 +1465,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     if (SOLID_KINDS.has(layer.kind)) {
       if (!this.solid) { this.solid = target(true); this.solid.samples = this.samples; }
       source = this.solid;
-      if (source.width !== this.width || source.height !== this.height) source.setSize(this.width, this.height);
     }
+    if (source.width !== this.width || source.height !== this.height) source.setSize(this.width, this.height);
     // Tiled sources wrap, so Glow and outlines read across the frame edges.
     setWrap(source, this.tiling);
     return source;
@@ -2485,6 +2487,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
       this.releaseJpeg();
     });
+    for (const id of this.strataHolds.keys()) if (!project.layers.some(layer => layer.id === id)) this.strataHolds.delete(id);
     this.rest('strata', !!this.strata && unused(strataActive), () => this.strata?.release());
     this.rest('sort', !!this.sortTargets && unused(sortActive), () => this.releaseSort());
     this.rest('solid', !!this.solid && unused(layer => SOLID_KINDS.has(layer.kind)), () => { this.solid?.dispose(); this.solid = null; });

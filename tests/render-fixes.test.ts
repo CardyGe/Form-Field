@@ -44,7 +44,7 @@ test('Kaleidoscope folds a plain Smoke Cloud below it', () => {
   Object.assign(cloud.params, { flatMix: 0, outline: 0 }); kal.params.input = KALEIDOSCOPE_INPUT.below;
   const any: any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : any, apply: () => any });
   const seen: Record<string, unknown> = {}, stop = new Error('seen');
-  const rig: Rig = Object.assign(Object.create(StudioRenderer.prototype), { width: 1, height: 1, renderer: any, source: any, accumA: { texture: 'a' }, accumB: { texture: 'b' }, plainOver: any,
+  const rig: Rig = Object.assign(Object.create(StudioRenderer.prototype), { width: 1, height: 1, renderer: any, flat: any, resting: new Map(), strataHolds: new Map(), source: any, accumA: { texture: 'a' }, accumB: { texture: 'b' }, plainOver: any,
     meridianRuntime: {}, feedbackStates: new Map(), foldFrames: new Map(), assertUsable() {}, resize() {}, shrinkJpeg() {}, shrinkSort() {}, releaseTimeTargets() {}, draw() {},
     captureBelow: (t: unknown) => t, drawSource(this: Rig, layer: Layer) { seen[layer.kind] = this.belowInput; if (layer.kind === 'kaleidoscope') throw stop; return 'cloud'; } });
   const project: Project = { ...createProject(), layers: [cloud, kal] };
@@ -58,7 +58,7 @@ test('an effect that touches 0 on the beat keeps its targets; five idle seconds 
   const freed: string[] = [], fake = (name: string) => ({ dispose() { freed.push(name); } });
   const any: any = new Proxy({}, { get: () => any, set: () => true });
   const state = { current: fake('trail'), next: fake('trail'), spare: null, frame: 40, settle: null };
-  const rig: Rig = Object.assign(Object.create(StudioRenderer.prototype), { resting: new Map(), feedbackStates: new Map([[layer.id, state]]), warpTarget: fake('warp'), slit: any, timeGather: any });
+  const rig: Rig = Object.assign(Object.create(StudioRenderer.prototype), { resting: new Map(), strataHolds: new Map([[layer.id, {}], ['removed', {}]]), feedbackStates: new Map([[layer.id, state]]), warpTarget: fake('warp'), slit: any, timeGather: any });
   const frame = (warp: number, echo: number) => { rig.releaseFeedback(project(warp, echo)); rig.releaseTimeTargets(project(warp, echo)); };
   for (let beat = 0; beat < 20; beat++) { frame(0, 0); t.mock.timers.tick(400); frame(.3, .5); t.mock.timers.tick(400); }
   assert.deepEqual(freed, []);
@@ -66,6 +66,7 @@ test('an effect that touches 0 on the beat keeps its targets; five idle seconds 
   frame(0, 0); t.mock.timers.tick(4900); assert.deepEqual(freed, []);
   t.mock.timers.tick(200); assert.deepEqual(freed.sort(), ['trail', 'trail', 'warp']);
   assert.equal(rig.warpTarget, null); assert.equal(rig.feedbackStates.size, 0);
+  assert.deepEqual([...rig.strataHolds.keys()], [layer.id], 'a removed layer keeps nothing');
 });
 
 test('a changed setting never turns an embedded picture into text, and a changed picture is still seen', () => {
