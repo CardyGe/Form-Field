@@ -20,8 +20,8 @@ import { ProgramsCompiling } from './program-gate';
 export const OIL_PATTERN_SIZE = 512;
 /** Steps until the patterns settle into stable shapes. */
 export const OIL_PATTERN_STEPS = 5000;
-/** How many of those steps one frame takes while a look is being made ready during a show. */
-const OIL_STEPS_PER_FRAME = 40;
+/** Steps sent to the graphics card at a time. All of them at once held up every window, the wall included, for about three seconds. */
+const OIL_STEPS_PER_TURN = 10;
 /** Concentration that separates ink from paint. */
 export const OIL_INK_LEVEL = .2;
 const MAX_TILES = 4;
@@ -113,7 +113,7 @@ export class OilPatternBaker {
     this.baking = null;
   }
 
-  /** `paced`: whether to spread a bake over frames (a look being made ready during a show) rather than finish it at once. */
+  /** `paced`: whether a draw that finds no tile spreads the bake over frames (a look being made ready during a show) rather than finish it at once. */
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly paced: () => boolean = () => false) {
     const uniforms = { uSize: { value: OIL_PATTERN_SIZE }, uSeed: { value: 0 }, uPair: { value: 0 } };
     const make = (fragmentShader: string, extra: Record<string, THREE.IUniform> = {}) => new THREE.ShaderMaterial({
@@ -128,8 +128,21 @@ export class OilPatternBaker {
     this.scene.add(this.quad);
   }
 
+  /** Grows a tile before it is needed, a few steps at a time, each sent only once the card has finished the last. */
+  async warm(seed: number, pause: () => Promise<void>, wanted: () => boolean): Promise<void> {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    while (wanted() && !this.tiles.has(seed)) {
+      try { this.texture(seed, true); }
+      catch (error) { if (!(error instanceof ProgramsCompiling)) throw error; }
+      const sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      do await pause(); while (sent && wanted() && gl.clientWaitSync(sent, 0, 0) === gl.TIMEOUT_EXPIRED);
+      gl.deleteSync(sent);
+    }
+  }
+
   /** The finished tile for this seed, growing it first if needed. */
-  texture(seed: number): THREE.Texture {
+  texture(seed: number, paced = this.paced()): THREE.Texture {
     const cached = this.tiles.get(seed);
     if (cached) { this.tiles.delete(seed); this.tiles.set(seed, cached); return cached.texture; }
     const started = performance.now();
@@ -146,7 +159,7 @@ export class OilPatternBaker {
     // Each draw is counted only once it has been made, so a bake that is postponed carries on exactly where it stopped.
     try {
       for (; bake.seeded < 2; bake.seeded++) { this.seedMaterial.uniforms.uPair.value = bake.seeded; draw(this.seedMaterial, pairs[bake.seeded][0]); }
-      const stopAt = this.paced() ? Math.min(OIL_PATTERN_STEPS, bake.step + OIL_STEPS_PER_FRAME) : OIL_PATTERN_STEPS;
+      const stopAt = paced ? Math.min(OIL_PATTERN_STEPS, bake.step + OIL_STEPS_PER_TURN) : OIL_PATTERN_STEPS;
       while (bake.step < stopAt) {
         const [from, to] = bake.step % 2 === 0 ? pairs[bake.pair] : [pairs[bake.pair][1], pairs[bake.pair][0]];
         this.stepMaterial.uniforms.uPair.value = bake.pair;

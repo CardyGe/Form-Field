@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { applyPreset, createLayer, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer } from '../src/core/project';
 import { evaluateLayer } from '../src/core/timeline';
 import { oilMotion } from '../src/rendering/oil-motion';
+import { OIL_PATTERN_STEPS, OilPatternBaker } from '../src/rendering/oil-pattern';
 
 const TAU = Math.PI * 2;
 const projectWith = (id = 'acid-slide') => ({ ...createProject(), layers: [applyPreset(createLayer('oil'), id)] });
@@ -94,4 +95,22 @@ test('v0.7 Oil projects gain only absent refinement controls and retain explicit
   const zeroes=projectWith();for(const key of keys)zeroes.layers[0].params[key]=0;
   assert.deepEqual(validateProject(zeroes),zeroes);
   for(const key of keys){const invalid=structuredClone(zeroes);invalid.layers[0].params[key]=2;assert.throws(()=>validateProject(invalid));}
+});
+
+test('Oil grows its ink a little at a time before a look plays, each part only once the card has finished the last', async () => {
+  let draws = 0, turnDraws = 0, most = 0, waits = 0, turns = 0;
+  const gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, fenceSync: () => { waits = 2; return {}; }, flush() {}, deleteSync() {}, clientWaitSync: () => --waits > 0 ? 2 : 3 };
+  const renderer = { getContext: () => gl, getRenderTarget: () => null, setRenderTarget() {}, render() { draws++; turnDraws++; } };
+  const baker = new OilPatternBaker(renderer as never);
+  const pause = async () => { turns++; most = Math.max(most, turnDraws); turnDraws = 0; };
+  await baker.warm(7, pause, () => turns < 3);
+  assert.ok(draws < 100, 'a look no longer wanted stops growing');
+  turns = 0;
+  await baker.warm(7, pause, () => true);
+  assert.equal(draws, OIL_PATTERN_STEPS * 2 + 3, 'it carries on where it stopped, with the same steps as growing it at once');
+  assert.ok(most <= 25, `${most} passes sent together`);
+  assert.ok(turns >= 900, 'it waits for the card between parts');
+  baker.texture(7);
+  assert.equal(draws, OIL_PATTERN_STEPS * 2 + 3, 'playing it then costs nothing');
+  baker.dispose();
 });

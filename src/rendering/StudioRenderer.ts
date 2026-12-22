@@ -168,6 +168,7 @@ function number(layer: Layer, key: string, fallback: number): number {
   const value = layer.params[key];
   return Number.isFinite(value) ? value : fallback;
 }
+const oilPatternSeed = (layer: Layer): number => Math.round(number(layer, 'seed', 0)) % 1000003;
 
 /**
  * One GPU pipeline for preview and export. Sources and composition are associated
@@ -843,6 +844,10 @@ export class StudioRenderer {
     if (revision === this.prepareRevision) await this.compileSort(project);
     if (revision === this.prepareRevision) await this.compileStrata(project);
     this.assertUsable();
+    for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && revision === this.prepareRevision) {
+      await this.oilPattern.warm(oilPatternSeed(layer), () => new Promise(resolve => setTimeout(resolve, 4)),
+        () => { this.assertUsable(); return revision === this.prepareRevision; });
+    }
     const morphogens = project.layers.filter(layer => layer.visible && layer.kind === 'morphogen');
     if (morphogens.length && revision === this.prepareRevision) {
       this.morphogen ??= new MorphogenRenderer();
@@ -1010,7 +1015,7 @@ export class StudioRenderer {
       u[`u${key[0].toUpperCase()}${key.slice(1)}`].value = number(layer, key, fallback);
     }
     u.uSeed.value = number(layer, 'seed', 0) % 1000003;
-    const patternSeed = Math.round(number(layer, 'seed', 0)) % 1000003;
+    const patternSeed = oilPatternSeed(layer);
     u.uPattern.value = this.oilPattern.texture(patternSeed);
     (u.uPatternOffset.value as THREE.Vector2).set((patternSeed * .6180339887) % 1, (patternSeed * .7548776662) % 1);
     u.uAspect.value = this.width / this.height;
