@@ -29,7 +29,7 @@ Two fine gratings laid over each other. Light appears only where their rulings c
 Select a shape in **Map**, or a clip in **Perform**, and the MIDImix's 24 knobs map themselves to that instrument's most useful settings. The top row is the instrument's pins (the ones you set in Create); the two rows below are the next most useful settings, with the finish amount first on row 3. A knob only takes over once it reaches the setting's current value, so nothing jumps. A setting that a link or animation is driving leaves its knob empty; nothing slides to another knob.
 
 - **See it:** **⇧⌘M** (or search "MIDI map" with ⌘K) shows the 24 knobs with their setting and value, the faders, and which are pinned. **Esc** closes it.
-- **Pin by hand:** right-click a setting in Map's panel or Perform's Live dials, choose **Map MIDI**, then move a knob. Right-click again for **Clear MIDI**. Pins are saved with the project and apply to that kind of instrument.
+- **Pin by hand:** right-click a setting in Map's panel or Perform's Live dials, choose **Map MIDI**, then move a knob. Right-click again for **Clear MIDI**. The knobs in the MIDI map (⇧⌘M) have the same menu, for a setting that is not one of the dials. Pins are saved with the project and apply to that kind of instrument.
 - **Perform:** the knobs always follow the selected clip (the front layer of its look). The faders and the amber and red buttons are unchanged. With nothing selected the knobs do nothing. Speed, Colour and Audio stay on the on-screen controller.
 - **Map:** faders 1 and 2 stay Brightness and Soft edge. Morphogen mode (Solo + Bank Right) keeps its own knobs and buttons.
 
