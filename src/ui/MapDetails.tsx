@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import type { useMap } from './useMap';
 import { mapActions, newSourceId, randomSeed } from './mapActions';
 import { kindArt } from './kindArt';
 import { LookPreviews } from './lookPreviews';
 import { parsePixelField } from '../map/geometry';
+import { positionEdit, positionOf, type PositionField } from '../map/position';
 import { isCurved } from '../map/outline';
 import { shouldCommit } from '../map/keys';
 import { EditGrouper } from '../map/undo-group';
@@ -37,7 +38,7 @@ const TINTS: [string, string][] = [['None', '#ffffff'], ['Warm', '#ffe2c4'], ['C
 const paletteName = (palette: string[]) => PALETTES.find(([, colours]) => colours.join() === palette.join())?.[0] ?? '';
 
 /** A text box that keeps its own draft and hands it over on blur or Enter. */
-export function CommitField({ label, value, onCommit, narrow, maxLength, disabled }: { label: string; value: string; onCommit: (text: string) => void; narrow?: boolean; maxLength?: number; disabled?: boolean }) {
+export function CommitField({ label, name = label, scrub, value, onCommit, narrow, maxLength, disabled }: { label: string; /** What the box is called aloud, where the label is only a letter. */ name?: string; /** Makes the label a handle to drag. */ scrub?: HTMLAttributes<HTMLSpanElement>; value: string; onCommit: (text: string) => void; narrow?: boolean; maxLength?: number; disabled?: boolean }) {
   const [draft, setDraft] = useState(value);
   const start = useRef(value); // the text shown when the box was focused
   useEffect(() => { setDraft(value); start.current = value; }, [value]);
@@ -46,8 +47,57 @@ export function CommitField({ label, value, onCommit, narrow, maxLength, disable
     if (changed) onCommit(draft);
     setDraft(value); start.current = value;
   };
-  return <label className="map-field">{label}<input aria-label={label} className={narrow ? 'narrow' : ''} maxLength={maxLength} value={draft} disabled={disabled} onFocus={() => { start.current = value; }} onChange={e => setDraft(e.target.value)} onBlur={commit}
+  return <label className="map-field">{scrub ? <span className="map-scrub" {...scrub}>{label}</span> : label}<input aria-label={name} className={narrow ? 'narrow' : ''} maxLength={maxLength} value={draft} disabled={disabled} onFocus={() => { start.current = value; }} onChange={e => setDraft(e.target.value)} onBlur={commit}
     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} /></label>;
+}
+
+/** Edits from something held (a slider, a dragged label): sent once a frame, and one undo step from begin to end. */
+function useHeldEdit(onCommit: (value: number, merge: string) => void) {
+  const grouper = useRef(new EditGrouper()), frame = useRef(0), waiting = useRef<{ value: number; merge: string } | null>(null), commit = useRef(onCommit);
+  commit.current = onCommit;
+  const flush = () => { cancelAnimationFrame(frame.current); frame.current = 0; const w = waiting.current; waiting.current = null; if (w) commit.current(w.value, w.merge); };
+  useEffect(() => flush, []); // a change still waiting when the shape is left is not lost
+  return { begin: () => grouper.current.begin(), end: () => grouper.current.end(),
+    send: (value: number, sent?: () => void) => { waiting.current = { value, merge: grouper.current.key('held') }; frame.current ||= requestAnimationFrame(() => { flush(); sent?.(); }); } };
+}
+
+/** A whole number: type it, or drag its label (a pixel is one, with Shift ten). */
+function ScrubField({ label, name, value, disabled, onCommit }: { label: string; name: string; value: number; disabled: boolean; onCommit: (value: number, merge: string) => void }) {
+  const [draft, setDraft] = useState<number | null>(null);
+  const drag = useRef<{ x: number; from: number; at: number } | null>(null);
+  const held = useHeldEdit(onCommit);
+  const stop = () => { held.end(); setDraft(null); };
+  const shown = Math.round((draft ?? value) * 10) / 10;
+  return <CommitField label={label} name={name} value={String(shown)} disabled={disabled} onCommit={text => { const n = text.trim() ? Number(text) : NaN; if (Number.isFinite(n)) held.send(n); }}
+    scrub={disabled ? undefined : {
+      title: 'Drag to change · Shift for ten at a time',
+      onPointerDown: e => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, from: shown, at: shown }; held.begin(); },
+      onPointerMove: e => {
+        const d = drag.current;
+        if (!d || !(e.buttons & 1)) return;
+        d.at += (e.clientX - d.x) * (e.shiftKey ? 10 : 1); d.x = e.clientX;
+        if (Math.round(d.at) !== (draft ?? d.from)) { setDraft(Math.round(d.at)); held.send(Math.round(d.at)); }
+      },
+      onPointerUp: stop, onPointerCancel: stop,
+      // A drag ends without choosing the box; a plain click does.
+      onClick: e => { if (drag.current && drag.current.at !== drag.current.from) e.preventDefault(); drag.current = null; },
+    }} />;
+}
+
+/** Where the selection is, how large and how far turned, in stage pixels and degrees. */
+function PositionFields({ map, ids, locked }: { map: Map; ids: string[]; locked: boolean }) {
+  // A shape without an angle of its own reads 0 and turns by what is dragged or typed: `turned` is how much of that is done.
+  const turned = useRef({ merge: '', by: 0 });
+  const at = positionOf(map.show, ids);
+  if (!at) return null;
+  const set = (field: PositionField) => (value: number, merge: string) => {
+    const show = map.currentShow(), free = field === 'turn' && positionOf(show, ids)?.turn === null;
+    if (free && turned.current.merge !== merge) turned.current = { merge, by: 0 };
+    const action = positionEdit(show, ids, field, free ? value - turned.current.by : value);
+    if (action && map.dispatch(action, merge) && free) turned.current.by = value;
+  };
+  const field = (label: string, name: string, key: PositionField) => <ScrubField key={key} label={label} name={name} value={at[key] ?? 0} disabled={locked} onCommit={set(key)} />;
+  return <div className="map-xy map-position">{field('X', 'Position X', 'x')}{field('Y', 'Position Y', 'y')}{field('W', 'Width', 'w')}{field('H', 'Height', 'h')}{field('Rotation', 'Rotation', 'turn')}</div>;
 }
 
 /**
@@ -57,13 +107,10 @@ export function CommitField({ label, value, onCommit, narrow, maxLength, disable
 function SliderField({ label, value, initial, min, max, step, unit, percent, disabled, onCommit, react }: { label: string; value: number; /** Where a reset puts it. */ initial: number; min: number; max: number; step: number; unit?: string; percent?: boolean; disabled?: boolean; onCommit: (value: number, merge: string) => void; react?: { map: Map; target: string } }) {
   const k = percent ? 100 : 1, show = (v: number) => Number((v * k).toFixed(6));
   const [draft, setDraft] = useState<number | null>(null);
-  const grouper = useRef(new EditGrouper()), frame = useRef(0), waiting = useRef<{ value: number; merge: string } | null>(null), commit = useRef(onCommit);
-  commit.current = onCommit;
-  const flush = () => { cancelAnimationFrame(frame.current); frame.current = 0; const w = waiting.current; waiting.current = null; if (w) commit.current(w.value / k, w.merge); };
-  useEffect(() => flush, []); // a change still waiting when the shape is left is not lost
+  const held = useHeldEdit((n, merge) => onCommit(n / k, merge));
   const definition: ParameterDefinition = { key: `map-${label.replace(/ /g, '-')}`, label, min: show(min), max: show(max), step: show(step), default: show(initial), section: 'Shape', description: percent ? 'per cent' : unit };
-  return <Parameter definition={definition} value={draft ?? show(value)} animated={false} readOnly={disabled} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
-    onChange={n => { waiting.current = { value: n, merge: grouper.current.key(label) }; setDraft(n); frame.current ||= requestAnimationFrame(() => { flush(); setDraft(null); }); }}
+  return <Parameter definition={definition} value={draft ?? show(value)} animated={false} readOnly={disabled} onStart={held.begin} onEnd={held.end}
+    onChange={n => { setDraft(n); held.send(n, () => setDraft(null)); }}
     extra={react && <ReactButton map={react.map} target={react.target} label={label} disabled={disabled} />} />;
 }
 
@@ -114,6 +161,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
       <div className="map-toggles"><button className="text-button" disabled={anyLocked} title="Put these shapes in a folder · ⌘G" onClick={() => act.group(ids)}>Group</button>
         <button className="text-button" title="Copy these shapes · ⌘D" onClick={() => act.duplicate(ids)}>Duplicate</button>
         <button className="text-button danger-button" disabled={anyLocked} onClick={() => act.remove(ids)}>Delete shapes</button></div>
+      <PositionFields key={ids.join()} map={map} ids={ids} locked={anyLocked} />
       <ShapeTools act={act} ids={ids} locked={anyLocked} />
       {(() => { const g = first?.groupId ? map.show.groups.find(x => x.id === first.groupId) : undefined; return g && ids.every(id => map.show.shapes.find(s => s.id === id)?.groupId === g.id) ? <GroupCard map={map} group={g} /> : null; })()}
     </>;
@@ -191,6 +239,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
         <button className="text-button" disabled={locked} title="Double-click a point to remove it" onClick={() => { if (map.dispatch({ type: 'removePoint', shapeId: shape.id, ring: map.selectedRing, index: map.selectedIndex! })) map.setSelection(shape.id); }}>Remove point</button>
       </div>
     </div>}
+    <PositionFields key={shape.id} map={map} ids={[shape.id]} locked={locked} />
 
     {!shape.blocker && <Section id="placement" title="Placement" summary={placeLabel}>
       <label className="map-field">Picture<select aria-label="Placement" value={place.kind} disabled={locked} onChange={e => setPlacement({ kind: e.target.value as PlacementKind })}>

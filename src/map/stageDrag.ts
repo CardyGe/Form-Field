@@ -4,8 +4,8 @@
  */
 import type { EditAction } from './editor';
 import { clampToStage, rectangleFromDrag } from './geometry';
-import { dragTo, transformFor, type Box, type BoxHandle } from './gestures';
-import { ellipseRing, squareBox, triangleRing } from './outline';
+import { dragTo, selectionBox, transformFor, type Box, type BoxHandle } from './gestures';
+import { ellipseRing, ringBounds, squareBox, triangleRing } from './outline';
 import { joinedAnchors, snapMove, snapPoint, type Snapped, type SnapReach } from './snap';
 import { STAGE_SIZE, type Point, type ShowDocument } from './show';
 
@@ -24,7 +24,8 @@ export type EditDrag =
   | ({ kind: 'corner'; index: number; start: Point; grab: Point } & Press);
 export type Drag = EditDrag
   | { kind: 'marquee'; start: Point; now: Point; additive: boolean }
-  | { kind: 'pen-handle' };
+  | { kind: 'pen-handle' }
+  | { kind: 'pan'; x: number; y: number };
 
 /** snap: how far it reaches in stage pixels, or null when it is off. unseen: shapes not on the stage (Solo hides them), which nothing snaps to. */
 export interface DragMods { shift: boolean; alt: boolean; snap: SnapReach | null; unseen?: string[] }
@@ -102,4 +103,18 @@ export function dragEdit(show: ShowDocument, d: EditDrag, at: Point, mods: DragM
     }
   })();
   return { action, snapped };
+}
+
+/** The numbers beside the pointer during a drag: where the thing dragged now is, how large, or how far turned. `after` is the show it leaves. */
+export function dragReadout(d: EditDrag, action: EditAction, after: ShowDocument): string {
+  const place = (p: Point) => `X ${Math.round(p.x * STAGE_SIZE.width)}  Y ${Math.round(p.y * STAGE_SIZE.height)}`;
+  const box = (ids: string[]) => selectionBox(after, ids), size = (b: Box) => `W ${Math.round(b.x1 - b.x0)}  H ${Math.round(b.y1 - b.y0)}`;
+  switch (action.type) {
+    case 'movePoint': case 'movePin': case 'moveStageCorner': case 'moveHandle': return place(action.to);
+    case 'addShape': return size(box([action.id])!);
+    case 'addHole': { const b = ringBounds([action.points]); return size({ x0: b.x0 * STAGE_SIZE.width, y0: b.y0 * STAGE_SIZE.height, x1: b.x1 * STAGE_SIZE.width, y1: b.y1 * STAGE_SIZE.height }); }
+    case 'moveShapes': case 'duplicateShapes': { const b = box(action.type === 'moveShapes' ? action.shapeIds : action.ids)!; return place(stageOf({ x: b.x0, y: b.y0 })); }
+    case 'transformShapes': return d.kind === 'box' && d.handle === 'turn' ? `${Math.round(Math.atan2(action.matrix[1], action.matrix[0]) * 1800 / Math.PI) / 10 + 0}°` : size(box(action.shapeIds)!);
+    default: return '';
+  }
 }

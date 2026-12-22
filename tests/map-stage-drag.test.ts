@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dragEdit, type EditDrag } from '../src/map/stageDrag';
+import { applyEdit } from '../src/map/editor';
+import { dragEdit, dragReadout, type EditDrag } from '../src/map/stageDrag';
 import { createShow, shapeExtras, STAGE_SIZE, type CurvePoint, type Shape } from '../src/map/show';
 
 const W = STAGE_SIZE.width, H = STAGE_SIZE.height;
@@ -53,4 +54,15 @@ test('scaling by a box corner: the corner follows the pointer and snaps; Shift k
   assert.deepEqual(corner(r), [800, 380], 'its edge meets b’s'); assert.equal(r.snapped.guides[0].axis, 'x');
   assert.deepEqual(corner(dragEdit(s, d, at(815, 330), { ...snap, shift: true })), [800, 400], 'still two to one');
   assert.deepEqual(corner(dragEdit(s, d, at(815, 400), { ...snap, unseen: ['b'] })), [795, 380], 'a shape Solo hides pulls nothing');
+});
+
+test('the numbers beside the pointer: where, how large, or how far turned', () => {
+  const s = show(shape('a', sq(400 / W, 200 / H, 600 / W, 300 / H)));
+  const read = (d: EditDrag, to: { x: number; y: number }) => { const { action } = dragEdit(s, d, to, free); assert.ok(action); const r = applyEdit(s, action); assert.ok(r.ok); return dragReadout(d, action, r.show); };
+  assert.equal(read(move(), at(530, 310)), 'X 430  Y 210');
+  assert.equal(read({ kind: 'point', shapeId: 'a', ring: -1, index: 0, start: at(400, 200), alt: false, grab: { x: 0, y: 0 }, ...press }, at(390, 190)), 'X 390  Y 190');
+  const box = { x0: 400, y0: 200, x1: 600, y1: 300 };
+  assert.equal(read({ kind: 'box', handle: 'se', start: { x: 600, y: 300 }, box, shapeIds: ['a'], ...press }, at(620, 330)), 'W 220  H 130');
+  assert.equal(read({ kind: 'box', handle: 'turn', start: { x: 500, y: 150 }, box, shapeIds: ['a'], ...press }, at(600, 250)), '90°');
+  assert.equal(read({ kind: 'draw', tool: 'rectangle', start: at(700, 700), id: 'n', hole: null, colour: '#ff0000' }, at(800, 750)), 'W 100  H 50');
 });

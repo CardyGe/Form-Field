@@ -16,7 +16,7 @@ const NAMED: Record<string, string> = {
 const MODS: [string, string][] = [['Ctrl', '⌃'], ['Alt', '⌥'], ['Shift', '⇧'], ['Mod', '⌘'], ['Meta', '⌘']];
 
 function glyph(key: string): string {
-  const parts = key.split('+'), name = parts.pop()!;
+  const parts = key.split(/\+(?=.)/), name = parts.pop()!; // '+' may be the key itself
   const mods = MODS.filter(([m]) => parts.includes(m)).map(([, g]) => g).join('');
   return mods + (NAMED[name] ?? name.replace(/^Digit(\d)$/, '$1'));
 }

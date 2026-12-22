@@ -2067,6 +2067,65 @@ try {
     await clearStage();
   });
 
+  const pxNow = async () => (await pointsNow()).map(s => s.map(([x, y]) => [Math.round(x * 1920), Math.round(y * 1080)]));
+  await check('a dragged shape lines up with another, with a guide line and its numbers beside the pointer; Option-S turns Snap off', async () => {
+    await clearStage(); await tool('Rectangle'); await dragOn([.1, .15], [.3, .4]); await tool('Rectangle'); await dragOn([.55, .55], [.7, .75]); await tool('Select');
+    const at = await geo(), readout = studio.locator('.map-readout');
+    const guide = () => studio.evaluate(() => { const c = document.querySelector('.map-handles'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 40 && d[i + 1] > 200 && d[i + 2] > 200 && d[i + 3] > 200) n++; return n; });
+    // Its left edge comes to 4 stage pixels from the first shape's.
+    const to = at(.62 - .45 + 4 / 1920, .67);
+    await studio.mouse.move(...at(.62, .65)); await studio.mouse.down();
+    try {
+      await studio.mouse.move(...at(.4, .66), { steps: 5 }); await studio.mouse.move(...to, { steps: 5 }); await sleep(100);
+      assert.ok(await guide() > 100, 'no guide line on the stage');
+      assert.match(await readout.textContent(), /^X 192  Y \d+$/);
+    } finally { await studio.mouse.up(); }
+    assert.equal((await pxNow())[1][0][0], 192);
+    await sleep(100);
+    assert.equal(await guide(), 0, 'the guide line stays after the release');
+    assert.equal(await readout.isVisible(), false);
+    const snap = studio.getByLabel('Snap', { exact: true });
+    await studio.keyboard.press('Alt+s'); assert.equal(await snap.isChecked(), false);
+    await studio.keyboard.press('Alt+s'); assert.equal(await snap.isChecked(), true);
+  });
+
+  await check('zoom: a pinch keeps the point under the pointer, two fingers pan, a zoomed drag still lands where the pointer is, ⌘0 fits', async () => {
+    await rectShape();
+    const before = await geo(), p = before(.35, .35);
+    await studio.mouse.move(...p);
+    await studio.keyboard.down('Meta'); for (let i = 0; i < 5; i++) await studio.mouse.wheel(0, -25); await studio.keyboard.up('Meta'); await sleep(100);
+    let at = await geo();
+    const width = at(1, 0)[0] - at(0, 0)[0], was = before(1, 0)[0] - before(0, 0)[0];
+    assert.ok(width / was > 3 && width / was < 4, `zoomed ${width / was} times`);
+    assert.ok(Math.hypot(at(.35, .35)[0] - p[0], at(.35, .35)[1] - p[1]) < 1, 'the point under the pointer moved');
+    await studio.mouse.wheel(40, 30); await sleep(100);
+    const panned = await geo();
+    assert.ok(Math.abs(panned(0, 0)[0] - at(0, 0)[0] + 40) < 1 && Math.abs(panned(0, 0)[1] - at(0, 0)[1] + 30) < 1, 'two fingers did not pan by what they moved');
+    // With Snap off, a corner lands exactly under the pointer.
+    await studio.getByLabel('Snap', { exact: true }).uncheck();
+    await studio.keyboard.press('Alt+z'); await sleep(100); at = await geo();
+    await dragOn([.2, .2], [.22, .23]);
+    await studio.getByLabel('Snap', { exact: true }).check();
+    const [x, y] = (await pointsNow())[0][0];
+    assert.ok(Math.abs(x - .22) < .001 && Math.abs(y - .23) < .001, `the corner is at ${x}, ${y}`);
+    await focusStage(); await studio.keyboard.press('Meta+0'); await sleep(100);
+    const fit = await geo();
+    assert.deepEqual(fit(0, 0), before(0, 0)); assert.deepEqual(fit(1, 1), before(1, 1));
+  });
+
+  await check('position fields: typed, and dragged by the label as one undo step', async () => {
+    await clearStage(); await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]); await tool('Select'); await openSection(studio, 'shape');
+    const set = async (name, value) => { const f = studio.getByLabel(name, { exact: true }); await f.fill(String(value)); await f.press('Enter'); await sleep(80); };
+    await set('Position X', 500); await set('Position Y', 300); await set('Width', 400); await set('Height', 200);
+    assert.deepEqual((await pxNow())[0], [[500, 300], [900, 300], [900, 500], [500, 500]]);
+    const label = await studio.locator('.map-position .map-scrub', { hasText: 'Rotation' }).boundingBox();
+    await studio.mouse.move(label.x + 5, label.y + 5); await studio.mouse.down(); await studio.mouse.move(label.x + 95, label.y + 5, { steps: 12 }); await studio.mouse.up(); await sleep(80);
+    assert.equal(await studio.getByLabel('Rotation', { exact: true }).inputValue(), '90');
+    assert.deepEqual((await pxNow())[0], [[800, 200], [800, 600], [600, 600], [600, 200]]);
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click(); await sleep(80);
+    assert.deepEqual((await pxNow())[0], [[500, 300], [900, 300], [900, 500], [500, 500]], 'one Undo takes the whole turn back');
+  });
+
   // Last, because a show leaves the wall in Perform's hands.
   await check('Marks on wall: ticked in Map, none are drawn once Map is left or while a show runs, and the box is unticked after a show', async () => {
     const marks = studio.getByLabel('Marks on wall', { exact: true });

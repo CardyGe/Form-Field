@@ -52,6 +52,9 @@
   .map-shell .map-tools .map-seg .map-tool:focus-visible { outline-offset: -2px; }
   .map-shell .map-tools .map-tool kbd { min-width: 0; height: auto; padding: 0; border: 0; color: var(--ff-faint); font-size: 11px; }
   .map-shell .map-tools .map-tool[aria-pressed="true"] kbd { color: var(--ff-accent); }
+  .map-zoom { order: 1; margin-left: auto; }
+  .map-zoom .map-tool { justify-content: center; min-width: 28px; font-variant-numeric: tabular-nums; }
+  .map-zoom .map-tool:nth-child(2) { min-width: 56px; }
   .map-sep { flex: none; width: 1px; height: 16px; background: var(--ff-line2); }
   .map-shell .map-tools .map-photo-button { flex: none; margin: 0; height: 28px; padding: 0 10px; border-color: var(--ff-edge); background: var(--ff-raised); font-size: 12px; }
   .map-shell .map-tools .map-photo-button:hover:not(:disabled) { background: var(--ff-hover); }
@@ -60,8 +63,10 @@
   .map-inline-range { gap: 8px; color: var(--ff-muted); font-size: 12px; }
 
   /* ---- stage: centred 16:9 in a quiet ground of dots, a 1 px frame ---- */
-  .map-stage { padding: 32px; background-color: var(--ff-bg); background-image: radial-gradient(circle, color-mix(in oklab, var(--ff-line2) 80%, transparent) 1px, transparent 1.2px); background-size: 24px 24px; background-position: center; }
-  .map-stage canvas:not(.map-handles) { border-color: var(--ff-edge); background: #000; }
+  .map-stage { overflow: hidden; padding: 32px; background-color: var(--ff-bg); background-image: radial-gradient(circle, color-mix(in oklab, var(--ff-line2) 80%, transparent) 1px, transparent 1.2px); background-size: 24px 24px; background-position: center; }
+  .map-stage canvas:not(.map-handles) { border-color: var(--ff-edge); background: #000; transform-origin: 0 0; }
+  .map-readout { position: absolute; left: 0; top: 0; padding: 2px 6px; border-radius: 3px; background: var(--ff-bg); color: var(--ff-text); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: pre; pointer-events: none; }
+  .map-readout[hidden] { display: none; }
 
   /* ---- the strip along the foot: SCENES, Show ... alerts, Output guard ---- */
   .map-sound-strip { flex: none; flex-wrap: wrap; gap: 4px 0; min-height: 40px; padding: 6px 12px; border-top: 1px solid var(--ff-line); background: var(--ff-panel); color: var(--ff-muted); font-size: 11px; }
@@ -135,6 +140,10 @@
   .map-inspector .map-field:has(> input[type="range"]) { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .map-inspector .map-react-field { grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; }
   .map-inspector .map-xy { gap: 8px; }
+  .map-inspector .map-position { padding: 12px 0; }
+  .map-inspector .map-position .map-field:last-child { grid-column: 1 / -1; grid-template-columns: 56px 64px; }
+  .map-scrub { cursor: ew-resize; touch-action: none; user-select: none; }
+  .map-scrub:hover { color: var(--ff-text); }
   .map-inspector .map-xy .map-field { grid-template-columns: 14px minmax(0, 1fr); gap: 4px; }
   .map-inspector .map-grid-fields .map-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .map-inspector .map-field .map-tints, .map-inspector .map-field > .map-tints { margin: 0; }

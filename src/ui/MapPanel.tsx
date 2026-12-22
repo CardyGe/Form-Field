@@ -18,7 +18,8 @@ import { useCommands, useContextKeys } from '../commands/CommandProvider';
 import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-commands';
 import { hitShape, isCurved } from '../map/outline';
 import { RELEASE_PX, SNAP_PX, snapPoint, type Snapped } from '../map/snap';
-import { dragEdit, MIN_DRAG_PX, UNSNAPPED, type Drag } from '../map/stageDrag';
+import { FIT, panBy, zoomAbout, zoomToBox, ZOOM_STEP, type Fitted, type View } from '../map/viewport';
+import { dragEdit, dragReadout, MIN_DRAG_PX, UNSNAPPED, type Drag } from '../map/stageDrag';
 import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, grabOffset, marqueeSelect, pick, pickable, samePick, selectionBox, type Picked } from '../map/gestures';
 import { EditGrouper } from '../map/undo-group';
 import { hoverCursor } from '../map/hover';
@@ -145,6 +146,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const handles = useRef<HTMLCanvasElement>(null);
 
   const drag = useRef<Drag | null>(null);
+  /** Where the pointer last was over the stage, while nothing is dragged. */
+  const lastPointer = useRef<{ clientX: number; clientY: number; shift: boolean; alt: boolean } | null>(null);
   /** The stage area: the pointer's whole field, beside the stage too. */
   const area = useRef<HTMLElement>(null);
   // What moves with the pointer is drawn, never rendered: the stage reads it here at the next frame. While a drag is in
@@ -230,10 +233,51 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const inputs = useRef(drawInputs);
   inputs.current = drawInputs;
   const playedShow = useRef<ShowDocument | null>(null);
+  // This screen's view of the stage: the stage canvas is moved and scaled in place, so everything that asks where it is
+  // (the pointer, the marks, a drop) follows. The projector never moves.
+  const view = useRef<View>(FIT), percent = useRef<HTMLSpanElement>(null);
+  const fitted = (): Fitted => { const c = canvas.current!, a = area.current!; return { left: c.offsetLeft, top: c.offsetTop, width: c.offsetWidth, height: c.offsetHeight, areaWidth: a.clientWidth, areaHeight: a.clientHeight }; };
+  const setView = (next: View) => {
+    if (!canvas.current) return;
+    view.current = next;
+    canvas.current.style.transform = next === FIT ? '' : `translate(${next.x}px, ${next.y}px) scale(${next.scale})`;
+    if (percent.current) percent.current.textContent = `${Math.round(next.scale * 100)} %`;
+    requestDraw();
+    if (lastPointer.current) refreshHover(lastPointer.current);
+  };
+  /** Zoomed about the pointer, or about the middle of the stage area. */
+  const zoomBy = (factor: number, at?: { clientX: number; clientY: number }) => {
+    const f = fitted(), r = area.current!.getBoundingClientRect();
+    setView(zoomAbout(view.current, factor, at ? { x: at.clientX - r.left, y: at.clientY - r.top } : { x: f.areaWidth / 2, y: f.areaHeight / 2 }, f));
+  };
+  map.onOpened.current = () => setView(FIT);
+  // Two fingers (or the wheel) pan; a pinch, or the wheel with ⌘, zooms about the pointer. Not React's onWheel, which cannot keep the page from taking it.
+  const onWheel = useRef((_e: WheelEvent) => {});
+  onWheel.current = e => {
+    e.preventDefault();
+    const by = e.deltaMode === 1 ? 16 : 1;
+    if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-Math.max(-25, Math.min(25, e.deltaY * by)) * .01), e);
+    else setView(panBy(view.current, -e.deltaX * by, -e.deltaY * by, fitted()));
+  };
+  useEffect(() => {
+    const wheel = (e: WheelEvent) => onWheel.current(e), stage = area.current;
+    stage?.addEventListener('wheel', wheel, { passive: false });
+    return () => stage?.removeEventListener('wheel', wheel);
+  }, []);
+  /** The drag's numbers beside the pointer, kept inside the stage area; '' hides them. */
+  const readout = useRef<HTMLOutputElement>(null);
+  const setReadout = (text: string, at?: { clientX: number; clientY: number }) => {
+    const el = readout.current;
+    if (!el) return;
+    el.textContent = text; el.hidden = !text;
+    if (!text || !at || !area.current) return;
+    const r = area.current.getBoundingClientRect(), x = at.clientX - r.left, y = at.clientY - r.top;
+    el.style.transform = `translate(${x + 16 + el.offsetWidth > r.width ? x - 12 - el.offsetWidth : x + 16}px, ${y + 20 + el.offsetHeight > r.height ? y - 12 - el.offsetHeight : y + 20}px)`;
+  };
   const screenScale = () => stagePixelsPerScreenPixel(canvas.current?.getBoundingClientRect().width ?? 0);
 
   const drawStage = useCallback((now: number) => {
-    const ctx = canvas.current?.getContext('2d');
+    let ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
     const { shownNow, ...rest } = inputs.current, shown = shownNow();
     const d = { ...rest, ...live, pen: penRef.current, soloed: soloIds(shown, rest.solo) };
@@ -274,6 +318,20 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         ctx.beginPath(); for (const ring of [s.points, ...s.holes]) traceRing(ctx, ringPx(ring));
         ctx.strokeStyle = s.blocker ? '#808080' : s.colour; ctx.lineWidth = 2 * k; ctx.stroke();
       }
+    }
+    // Marks are drawn on the layer over the whole stage area, in stage pixels: some sit outside the stage, and they stay
+    // sharp, and one size, however far the stage is zoomed.
+    const o = handles.current, area = o?.parentElement, c = canvas.current;
+    ctx = o?.getContext('2d');
+    if (!o || !area || !c || !ctx) return;
+    {
+      const ar = area.getBoundingClientRect(), cr = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      const w = Math.round(ar.width * dpr), h = Math.round(ar.height * dpr);
+      if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const toArea = cr.width > 0 ? cr.width / STAGE_SIZE.width * dpr : 1;
+      ctx.setTransform(toArea, 0, 0, toArea, (cr.left - ar.left) * dpr, (cr.top - ar.top) * dpr);
     }
     // Every selected shape is outlined; the first one's points (holes included) get handles.
     // A refused outline keeps its red: no selection outline is drawn over it.
@@ -343,18 +401,6 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       const a = stagePx(g.axis === 'x' ? { x: g.at, y: g.from } : { x: g.from, y: g.at }), b = stagePx(g.axis === 'x' ? { x: g.at, y: g.to } : { x: g.to, y: g.at });
       ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 1 * k; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
-    // The handles that may sit outside the stage are drawn on the layer over the whole stage area, in stage pixels.
-    const o = handles.current, area = o?.parentElement, c = canvas.current;
-    const octx = o?.getContext('2d');
-    if (o && area && c && octx) {
-      const ar = area.getBoundingClientRect(), cr = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-      const w = Math.round(ar.width * dpr), h = Math.round(ar.height * dpr);
-      if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
-      octx.setTransform(1, 0, 0, 1, 0, 0);
-      octx.clearRect(0, 0, w, h);
-      const toArea = cr.width > 0 ? cr.width / STAGE_SIZE.width * dpr : 1;
-      octx.setTransform(toArea, 0, 0, toArea, (cr.left - ar.left) * dpr, (cr.top - ar.top) * dpr);
-      const ctx = octx;
     // The scale-and-turn box around the selection.
     const editable = d.tool === 'select' && d.selectedIds.length > 0 && picture.shapes.filter(s => d.selectedIds.includes(s.id)).every(s => isShapeShown(picture, s) && !isShapeLocked(picture, s));
     const box = editable ? selectionBox(picture, d.selectedIds) : null;
@@ -379,7 +425,6 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         ctx.fillStyle = i === d.cornerIndex ? '#00e0ff' : 'rgba(0,224,255,0.35)'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * k; ctx.stroke();
         ctx.fillStyle = i === d.cornerIndex ? '#000000' : '#ffffff'; ctx.font = `600 ${14 * k}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), q.x, q.y);
       });
-    }
     }
   }, []);
   drawing.draw = drawStage;
@@ -418,7 +463,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const selection = () => ({ ids: map.selectedIds, ring: map.selectedRing, index: map.selectedIndex });
   const colourFor = () => COLOURS[map.show.shapes.length % COLOURS.length];
 
-  const clearDrag = () => { drag.current = null; map.setPreview(null); setDragNote(null); show({ refused: null, marquee: null, snapped: UNSNAPPED }); };
+  const clearDrag = () => { drag.current = null; setReadout(''); map.setPreview(null); setDragNote(null); show({ refused: null, marquee: null, snapped: UNSNAPPED }); };
 
   /** Closes the Pen outline: a new shape, or a hole in the shape it was started in. A refused outline keeps the Pen open. */
   const closePen = () => {
@@ -439,6 +484,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   };
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    if (e.button === 1) { drag.current = { kind: 'pan', x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); setHovered(null); setCursor('grabbing'); return; }
     if (e.button !== 0 || !map.loaded) return;
     setHovered(null);
     const raw = pointerAt(e);
@@ -502,7 +548,6 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   };
 
   /** What a press at the last pointer position would grab, and its cursor. Not during a drag; no re-render when nothing changed. */
-  const lastPointer = useRef<{ clientX: number; clientY: number; shift: boolean; alt: boolean } | null>(null);
   const refreshHover = (at: { clientX: number; clientY: number; shift: boolean; alt: boolean }) => {
     if (drag.current || !canvas.current) return;
     const p = map.tool === 'select' && !cornersMode && map.loaded ? pick(pointerFree(at), map.show, selection(), reach(), { shift: at.shift, alt: at.alt }, map.soloed) : null;
@@ -526,6 +571,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     const raw = pointerAt(e);
     const d = drag.current;
+    if (d?.kind === 'pan') { setView(panBy(view.current, e.clientX - d.x, e.clientY - d.y, fitted())); d.x = e.clientX; d.y = e.clientY; return; }
     if (map.tool === 'pen' && penRef.current) show({ hover: snapped(raw, e) });
     if (!d) {
       lastPointer.current = { clientX: e.clientX, clientY: e.clientY, shift: e.shiftKey, alt: e.altKey };
@@ -551,12 +597,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     const { action, snapped: target } = dragEdit(map.show, d, pointerFor(d, e), modsOf(e));
     live.snapped = target;
-    if (!action) { map.setPreview(null); setDragNote(null); show({ refused: null }); return; }
+    if (!action) { map.setPreview(null); setDragNote(null); setReadout(''); show({ refused: null }); return; }
     const result = applyEdit(map.show, action);
     // A refused position keeps the last valid picture on the wall, draws the refused outline in red here, and says why.
-    if (result.ok) { map.setPreview(result.show); setDragNote(null); show({ refused: null }); }
+    if (result.ok) { map.setPreview(result.show); setDragNote(null); setReadout(dragReadout(d, action, result.show), e); show({ refused: null }); }
     else {
-      setDragNote(reasonText(result.reason));
+      setDragNote(reasonText(result.reason)); setReadout('');
       const attempt = attemptEdit(map.show, action);
       show({ refused: attempt ? { show: attempt.show, ids: attempt.shapeIds } : null });
     }
@@ -571,7 +617,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       lastPointer.current = { clientX: e.clientX, clientY: e.clientY, shift: e.shiftKey, alt: e.altKey };
       refreshHover(lastPointer.current);
     } else lastPointer.current = null;
-    if (!d || !commit) return;
+    if (!d || !commit || d.kind === 'pan') return;
     const raw = pointerFor(d, e);
     if (d.kind === 'pen-handle') { setPenState(penRef.current); return; }
     if (d.kind === 'marquee') {
@@ -631,7 +677,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     const shape = map.show.shapes.find(s => s.id === map.selectedId) ?? null;
     // In Stage corners only the corner keys, Escape, undo and redo act: the shapes cannot be grabbed in this mode.
-    if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo'].includes(action)) return false;
+    if (cornersMode && !['arrow', 'next-corner', 'previous-corner', 'deselect', 'undo', 'redo', 'zoom-in', 'zoom-out', 'zoom-fit'].includes(action)) return false;
     switch (action) {
       case 'scene': { const n = sceneNumber(e), scene = n === null ? undefined : map.show.scenes[n - 1]; if (!scene) return false; map.switchScene(scene.id); return true; }
       case 'tap': map.startEngine().tap(); return true;
@@ -640,6 +686,10 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); return false;
       case 'close': if (!penRef.current) return false; closePen(); return true;
       case 'deselect': if (drag.current) { clearDrag(); return false; } if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); show({ hover: null, snapped: UNSNAPPED }); } else map.setSelection(null); return false;
+      case 'zoom-in': zoomBy(ZOOM_STEP); return true;
+      case 'zoom-out': zoomBy(1 / ZOOM_STEP); return true;
+      case 'zoom-fit': setView(FIT); return true;
+      case 'zoom-selection': { const box = selectionBox(map.show, map.selectedIds); if (!box) return false; setView(zoomToBox(box, fitted())); return true; }
       case 'snap': map.setSnap(!map.snap); return true;
       case 'select-all': map.selectMany(map.show.shapes.filter(s => isShapeShown(map.show, s)).map(s => s.id)); return true;
       case 'group': act.group(); return true;
@@ -710,7 +760,9 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       { kind: 'item', label: 'Blackout', checked: map.blackout, onSelect: () => map.setBlackout(!map.blackout) },
       { kind: 'item', label: 'Snap', shortcut: '⌥S', checked: map.snap, onSelect: () => map.setSnap(!map.snap) },
       { kind: 'item', label: map.show.photo ? 'Change the room photo…' : 'Add a photo of the room…', onSelect: () => photoInput.current?.click() },
-      ...(map.selectedIds.length ? [{ kind: 'separator' } as const, { kind: 'item', label: 'Deselect', shortcut: 'Esc', onSelect: () => map.setSelection(null) } as const] : []),
+      { kind: 'separator' },
+      { kind: 'item', label: 'Fit', shortcut: '⌘0', onSelect: () => setView(FIT) },
+      ...(map.selectedIds.length ? [{ kind: 'item', label: 'Zoom to selection', shortcut: '⌥Z', onSelect: () => { mapKeys.act('zoom-selection', new KeyboardEvent('keydown')); } } as const, { kind: 'separator' } as const, { kind: 'item', label: 'Deselect', shortcut: 'Esc', onSelect: () => map.setSelection(null) } as const] : []),
     ];
     const ids = map.selectedIds.includes(shape.id) ? act.selected() : [shape.id];
     const locked = ids.some(id => { const s = map.show.shapes.find(x => x.id === id); return !!s && isShapeLocked(map.show, s); });
@@ -889,6 +941,11 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
             <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap<kbd aria-hidden="true">⌥S</kbd></label>
           <label className="map-check" title="Draw the selected shape's corners on the projector, to line up against the real surface. Off during a show.">
             <input type="checkbox" aria-label="Marks on wall" checked={map.marksOnWall} disabled={!map.outputOpen || map.performing} onChange={e => map.setMarksOnWall(e.target.checked)} />Marks on wall</label>
+          <div className="map-seg map-zoom" role="group" aria-label="Zoom">
+            <button className="text-button map-tool" aria-label="Zoom out" title="Zoom out · ⌘−" onClick={() => zoomBy(1 / ZOOM_STEP)}>−</button>
+            <button className="text-button map-tool" aria-label="Fit" title="Fit the stage · ⌘0 · Pinch or ⌘-scroll zooms, two fingers pan, ⌥Z zooms to the selection" onClick={() => setView(FIT)}><span ref={percent}>100 %</span></button>
+            <button className="text-button map-tool" aria-label="Zoom in" title="Zoom in · ⌘+" onClick={() => zoomBy(ZOOM_STEP)}>+</button>
+          </div>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png" hidden aria-label="Photo file" onChange={e => { void choosePhoto(e.target.files?.[0]); e.target.value = ''; }} />
           {map.show.photo && <>
             <label className="map-check"><input type="checkbox" aria-label="Show photo" checked={map.photoShown} onChange={e => map.setPhotoShown(e.target.checked)} />Shown</label>
@@ -902,7 +959,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => { lastPointer.current = null; show({ hover: null, snapped: UNSNAPPED }); setHovered(null); }}
           onDoubleClick={onDoubleClick} onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.hasWallPicture ? 'picture' : 'local'}
           onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
-          <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>
+          <canvas ref={handles} className="map-handles" aria-hidden="true" />
+          <output ref={readout} className="map-readout" aria-hidden="true" hidden /></main>
       <aside className="live-column map-shapes" aria-label="Shapes">
         <div className="map-list-head"><h2>Shapes <span className="map-count">{map.show.shapes.length || ''}</span></h2>
           <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button></div>

@@ -1084,6 +1084,8 @@ export function useMap(onError: (message: string) => void) {
     return () => { bridge.send({ type: 'marks', ids: [], ring: -1, index: null }); bridge.send({ type: 'crosshair', point: null, shapeId: null }); };
   }, [outputOpen]);
 
+  /** Told when a show file has replaced the show, so the stage's view goes back to Fit. */
+  const onOpened = useRef<(() => void) | null>(null);
   // Open replaces the held show and its undo history through the normal load path. A cancel does nothing and says nothing.
   const openShow = async () => {
     if (!bridge || !canEdit(loadedRef.current)) return;
@@ -1101,6 +1103,7 @@ export function useMap(onError: (message: string) => void) {
     onLiveAction.current?.('performanceReset');
     if (listening.current.outputOpen) bridge.send({ type: 'performanceReset' });
     step({ type: 'load', show: next });
+    onOpened.current?.();
     learnShowFile();
     setNotice(openedNotice(opened, read));
   };
@@ -1138,7 +1141,7 @@ export function useMap(onError: (message: string) => void) {
   const setPhotoShown = (on: boolean) => { kept.photoShown = on; setPhotoShownState(on); };
 
   return { performing, currentRefusal: () => stateRef.current.refusal, currentShow: () => stateRef.current.show, live, updateLive: liveSettings.update, clearLive, captureLiveRoom, retryLive, retryVideos, onLiveAction, switchScene, stepScene, pendingFade, engine: engine, startEngine: (): ReactivityEngine => { const e = engine ?? reactivity(); if (!engine) setEngine(e); return e; }, signals: meter, onSignals, reactivityPanel: panelOpen, setReactivityPanel: setPanelOpen,
-    show, shownNow, dragging: () => preview.current !== null, setPreview, wallPicture, onWallPicture, hasWallPicture, openShow, saveShowAs, saveError, notice, loaded, selectedId, selectedIds, selectedIndex, selectedRing, setSelection, selectMany, toggleSelected, identify, setSelectedId: (id: string | null) => setSelection(id), tool, setTool,
+    show, shownNow, dragging: () => preview.current !== null, setPreview, wallPicture, onWallPicture, hasWallPicture, onOpened, openShow, saveShowAs, saveError, notice, loaded, selectedId, selectedIds, selectedIndex, selectedRing, setSelection, selectMany, toggleSelected, identify, setSelectedId: (id: string | null) => setSelection(id), tool, setTool,
     solo, setSolo, soloed, snap, setSnap, photoShown, setPhotoShown, setLastRefusal, dispatch, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0,
     lastRefusal, installationWaiting, sendWarning: sendWarning ?? sourceWarning, blackout, setBlackout, flashGuard, setFlashGuard, testGrid, setTestGrid, marksOnWall, setMarksOnWall, freeze, setFreeze, wallState, displays, display, setDisplay, outputOpen, openOutput, closeOutput, desktop: !!bridge };
 }
