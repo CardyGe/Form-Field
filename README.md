@@ -288,11 +288,12 @@ Waves of light in Dot Lattice, and in Louvre Totem's *Colour cycles*, cover most
 
 ## Chroma Blocks
 
-A wall of sliding blocks, each filled with flat colour, a glowing spectrum, thick bars, fine lines or nothing. Eleven looks: Night Drive, Colour Score, Spectrum Panels, Neon Stack, Meltdown, Sun Disc, Diamond Cut, Shape Shifter, Barcode, Light Speed and Light Organ.
+A wall of sliding blocks, each filled with flat colour, a glowing spectrum, thick bars, fine lines or nothing. Thirteen looks. Glide and Horizon are the calm ones: big soft blocks drifting one way. The others are Night Drive, Colour Score, Spectrum Panels, Neon Stack, Meltdown, Sun Disc, Diamond Cut, Shape Shifter, Barcode, Light Speed and Light Organ.
 
-- **Mix:** *Solid*, *Spectrum*, *Bars*, *Lines* and *Gaps* are faders for how many blocks get each fill. Their balance matters, not their total; all at 0 clears the wall.
+- **Mix:** *Solid*, *Spectrum*, *Fades*, *Bars*, *Lines* and *Gaps* are faders for how many blocks get each fill. Their balance matters, not their total; all at 0 clears the wall.
 - **Shape:** *Layout* bends the rows into a wall, rings, diamonds, chevrons or a tunnel you fly down, and *Morph* melts through all five once a loop. *Rows*, *Block width* and *Uneven* set the grid; one row always fills the frame, for tall panels. Use *Direction* to stand the rows upright.
 - **Blend:** *Melt* takes the wall from hard blocks to continuous bands of light. *Fringe* sets how far colour spills over each edge.
+- **Calm or busy:** *Rows move* sends the rows both ways, one way, or in step at one speed. For the calmest wall use One way or In step with *Recompose* and *Colour trips* at 0; raise either to stir it up. *Height* closes the wall to a thin band across the middle.
 - **Motion:** *Slide* moves the rows past each other, or rushes them at you in the tunnel, *Travel* marches them across the wall or outward from the centre, *Pulse* strikes blocks with light that dies away, *Pulses* times per loop, *Scroll* rolls light through the blocks, *Recompose* deals new layouts block by block, and *Colour trips* sends flat blocks round the palette. Every one closes with the loop, and Motion 0 holds completely still.
 - **Colours:** the first and third palette colours edge every band of light, the fourth is its bright heart, the second and fifth are accents, and the last is the ground.
 

@@ -61,6 +61,7 @@ try{
       if(d.key==='toonOutlineColor')q.layers[0].params.toonOutline=3;
       if(d.key.startsWith('toon')&&d.key!=='toonMix')q.layers[0].params.toonMix=1;
       if(d.key==='delayShape')q.layers[0].params.delaySpread=.6;
+      if(d.key==='barHits')q.layers[0].params.barPulse=.5;
       if(d.key==='snap')q.layers[0].params.sequence=2;
       if(['strataCentreX','strataCentreY'].includes(d.key))q.layers[0].params.strataShape=1;
       if(d.key==='strataSafety')q.layers[0].params.strataFlow=240;

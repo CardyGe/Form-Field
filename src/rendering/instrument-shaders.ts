@@ -181,15 +181,29 @@ float barLines(float x,float duty,float w){w=max(w,1e-4);vec2 q=vec2(x-w*.5,x+w*
 // One block: s and y run 0 to 1 across it, v is its place in rows.
 vec4 barDeal(vec2 id,float deal,float s,float y,float v){
  vec2 key=id+vec2(deal*9.17,deal*3.3);float r=hash21(key+1.9),tint=hash21(key+23.1),odd=hash21(key+47.);
- float total=uBarSolid+uBarGlow+uBarStripe+uBarLine+uBarGap;if(total<=0.)return vec4(0.);
+ float total=uBarSolid+uBarFade+uBarGlow+uBarStripe+uBarLine+uBarGap;if(total<=0.)return vec4(0.);
  r*=total;// A new colour crosses the block as an edge, never as a muddy mix.
  vec3 c=barPick(tint+uBarCycle*barTime+.06*clamp(s,0.,1.));
  if((r-=uBarSolid)<0.){float fall=odd<.35?0.:odd<.7?1.-y:y;float on=1.-uBarFringe*.9*smoothstep(.1,1.15,fall);return vec4(c*on,on);}
+ if((r-=uBarFade)<0.){
+  // One slow blend across the block: pale to cool, colour to dark, two warm colours, or a cool core inside a warm block.
+  float g=.5-.5*cos(TAU*(y*.5+tint+uBarScroll*barTime));
+  if(odd<.3)return vec4(barBlend(vec4(uPalette[3],1.),vec4(uPalette[2],1.),g).rgb,1.);
+  if(odd<.72){float on=mix(1.,.03,g);return vec4(c*on,on);}
+  if(odd<.84)return vec4(barBlend(vec4(uPalette[0],1.),vec4(uPalette[1],1.),g).rgb,1.);
+  return vec4(barBlend(vec4(uPalette[0],1.),vec4(uPalette[2],1.),smoothstep(.72,1.,g)).rgb,1.);
+ }
  if((r-=uBarGlow)<0.)return barLight(v*uBarDetail*.9,barPx*uBarRows*uBarDetail*.9,uBarScroll,uBarFringe,tint,c,0.);
  if((r-=uBarStripe)<0.)return barLight(v*uBarDetail*2.6,barPx*uBarRows*uBarDetail*2.6,uBarScroll,uBarFringe*.12,tint,odd<.5?uPalette[3]:c,1.);
  if((r-=uBarLine)<0.){
   float duty=.12+.5*odd*odd,on;
-  if(tint<.6)on=barLines(v*uBarFine+uBarScroll*4.*barTime,duty,barPx*uBarRows*uBarFine);
+  // Loose lines thin out, drop at random and stand still, so their gaps never have to wrap with the loop.
+  if(tint>=uBarStand){
+   float at=v*uBarFine+(uBarLoose>0.?0.:uBarScroll*4.*barTime),w=barPx*uBarRows*uBarFine;duty=mix(duty,.13,uBarLoose);
+   // Each line sits in the middle of its cell here, so a pixel on its edge never reads the next line's fate.
+   float keep=step(uBarLoose*.55,hash21(vec2(floor(at+.5-duty*.5),key.x+key.y*7.)));
+   on=barLines(at,duty,w)*mix(keep,1.-uBarLoose*.55,smoothstep(.3,.8,w));
+  }
   // Standing lines pack together toward one end, like a barcode.
   else{float n=uBarFine*uBarRows*uBarWidth*.45;on=barLines(n*(s*.5+s*s*.5),duty,barPx*barAlong/uBarWidth*n*(.5+s));}
   return vec4(mix(uPalette[3],c,step(.55,fract(odd*5.3)))*on,on);
@@ -215,8 +229,8 @@ vec4 barStrike(vec4 c,float i,float wrap,float row){
 }
 vec4 barRow(float line,float u,float y,float v){
  float row=barRowId(line);v+=row-line;
- // In the tunnel every row rushes the same way.
- float wrap=5.+floor(hash21(vec2(row,11.))*4.),way=hash21(vec2(row,13.))<.5&&uBarShape!=4.?-1.:1.;
+ // In the tunnel every row rushes the same way. In step, all rows take the same trip, so none passes another.
+ float wrap=uBarFlow>1.5?8.:5.+floor(hash21(vec2(row,11.))*4.),way=hash21(vec2(row,13.))<.5&&uBarShape!=4.&&uBarFlow<.5?-1.:1.;
  float x=u/uBarWidth+hash21(vec2(row,17.))*wrap+way*uBarSlide*wrap*barTime;
  float i=floor(x),lo=barEdge(i,row,wrap),hi=barEdge(i+1.,row,wrap);
  if(x<lo){i-=1.;hi=lo;lo=barEdge(i,row,wrap);}else if(x>=hi){i+=1.;lo=hi;hi=barEdge(i+1.,row,wrap);}
@@ -274,7 +288,9 @@ void main(){
   sum=vec4(0.);
   for(int i=0;i<4;i++){vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(.125,.375):vec2(-.375,.125);sum+=barWall(barPlace(p+dx*o.x+dy*o.y))*barFog;}
   sum*=.25;
- }outputField(sum.rgb/max(sum.a,1e-4),sum.a);
+ }
+ // Height closes the wall to a band along the rows, whatever way Direction turns them.
+ if(uBarOpen<1.){float reach=.5*(abs(dx.y)*uResolution.x+abs(dy.y)*uResolution.y)*uBarOpen;sum*=clamp((reach-abs(p.y))/max(barPixel,1e-6)+.5,0.,1.);}outputField(sum.rgb/max(sum.a,1e-4),sum.a);
 }`,
 dotlattice:/* glsl */`
 // Straight columns of round dots. A turning height field slides each dot up its column, so one side of the relief packs
@@ -838,8 +854,8 @@ vec4 stamp(float m,vec2 p,vec4 r,float k){
 }
 void main(){
  vec2 c=(sourceUV(vUv)-.5)*vec2(uAspect,1.)-vec2(uVanishX,uVanishY);
- float half_=uBoxSize*.5,aa=1.5/uResolution.y;
- float d=roundBox(c,vec2(half_),uBoxRound*half_);
+ float reach=uBoxSize*.5,aa=1.5/uResolution.y;
+ float d=roundBox(c,vec2(reach),uBoxRound*reach);
  // The picture switches on a loop-exact schedule; Source 0 picks at random.
  float n=max(uSwitches,1.),f=fract(uPhase/TAU)*n,k=floor(f+1e-4);
  if(k>=n||uMotion<=0.)k=0.;
