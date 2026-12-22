@@ -41,7 +41,7 @@ import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive }
 import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
 import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
-import { StrataLoop, strataActive, strataSettings } from './strata';
+import { StrataLoop, ownsStrata, strataActive, strataSettings } from './strata';
 import { StrataPass } from './StrataPass';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
@@ -1573,6 +1573,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    */
   private strataSource(layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
     const settings = strataSettings(layer.params, layer.palette, phase, this.liveLoop ?? this.loopSeconds);
+    if (ownsStrata(layer)) settings.amount = 1;
     // An animated amount can rest at zero, where there is nothing to do.
     if (settings.amount <= 0) return source;
     return (this.strata ??= new StrataPass()).render(source, settings, width, height, this.maxTargetSize, (m, t) => this.draw(m, t));

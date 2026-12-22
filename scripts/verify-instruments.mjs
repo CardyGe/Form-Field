@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/instruments');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),only=process.argv.find(a=>a.startsWith('--kinds='))?.slice(8).split(','),out=path.join(root,'work/instruments'+(only?'-'+only.join('-'):'')); // --kinds=a,b checks those alone, in its own folder, so runs can go side by side
 await fs.mkdir(out,{recursive:true});await fs.mkdir(path.join(root,'src/ui/assets/instruments'),{recursive:true});
 await build({stdin:{contents:`export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions,visibleParameterDefinitions,varyLayer,validateProject} from './src/core/project';export {INSTRUMENTS,INSTRUMENT_KINDS} from './src/core/instruments';export {EXRLoader} from 'three/addons/loaders/EXRLoader.js';export {FloatType} from 'three';`,resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile:path.join(out,'renderer.js'),logLevel:'silent'});
 await fs.writeFile(path.join(out,'index.html'),'<!doctype html><canvas width="480" height="270"></canvas>');
@@ -23,7 +23,7 @@ try{
   const stats=(a,label)=>{let energy=0,minAlpha=1,maxAlpha=0;for(let i=0;i<a.length;i+=4){check([a[i],a[i+1],a[i+2],a[i+3]].every(Number.isFinite),label+' nonfinite');const alpha=a[i+3];check(alpha>=0&&alpha<=1,label+' invalid alpha');if(alpha===0)check(a[i]+a[i+1]+a[i+2]===0,label+' RGB at alpha zero');energy+=a[i]+a[i+1]+a[i+2];minAlpha=Math.min(minAlpha,alpha);maxAlpha=Math.max(maxAlpha,alpha);}return {energy:energy/(a.length/4),minAlpha,maxAlpha};};
   window.qa={m,r,project,exr,check,delta,stats};
  });
- const instruments=await page.evaluate(()=>window.qa.m.INSTRUMENTS);
+ const instruments=(await page.evaluate(()=>window.qa.m.INSTRUMENTS)).filter(i=>!only||only.includes(i.kind));
  for(const info of instruments){
   for(const [index,look] of info.looks.entries()){
    const bytes=Buffer.from(await page.evaluate(async id=>Array.from(await window.qa.r.exportPNG(window.qa.project(id),.7,480,270)),look.id));
@@ -35,10 +35,11 @@ try{
     const original=await exr(p),s=stats(original,id);check(s.energy>.0001,id+' empty');if(layer.params.backgroundOpacity===1&&layer.kind!=='glitchtunnel')check(s.minAlpha===1,id+' opaque field coverage');
     if(!(layer.kind==='livingink'&&layer.params.inkMode===2))check(delta(original,await exr(p,.7+Math.PI*2))<.00003,id+' loop');await exr(p,4.7);check(delta(original,await exr(p))===0,id+' seek');
     // Echo blocks and streaks glitch every frame by design, even over a still source.
-    const still=structuredClone(p);still.layers[0].params.motion=0;if(!(layer.kind==='glitchtunnel'||layer.params.echoBlock>0||layer.params.echoStreak>0))check(delta(await exr(still,.2),await exr(still,3.4))===0,id+' stopped motion');
-    layer.params.backgroundOpacity=0;const cutout=stats(await exr(p),id+' overlay');if(layer.kind!=='glitchtunnel')check(cutout.minAlpha<1&&cutout.maxAlpha>0,id+' overlay alpha');checks.push({base:s,overlay:cutout});
+    const still=structuredClone(p);still.layers[0].params.motion=0;if(layer.kind==='strata')still.layers[0].params.strataFlow=still.layers[0].params.strataColourFlow=0; // its lines flow on over a held form
+    if(!(layer.kind==='glitchtunnel'||layer.params.echoBlock>0||layer.params.echoStreak>0))check(delta(await exr(still,.2),await exr(still,3.4))===0,id+' stopped motion');
+    layer.params.backgroundOpacity=0;if(layer.kind==='strata')layer.params.strataGround=0;const cutout=stats(await exr(p),id+' overlay');if(layer.kind!=='glitchtunnel')check(cutout.minAlpha<1&&cutout.maxAlpha>0,id+' overlay alpha');checks.push({base:s,overlay:cutout});
     for(const strength of [.35,.65,1]){const q=structuredClone(p);q.layers[0]=m.varyLayer(layer,strength,{palette:false,structure:false,motion:false,material:false},strength*1e6);checks.push({variation:strength,...stats(await exr(q),id+' variation')});}
-    for(const [w,h] of [[90,160],[120,120],[160,90]]){const q=structuredClone(p);q.layers[0].params.backgroundOpacity=1;q.layers[0].transform={x:.2,y:-.3,scale:.2,rotation:.8};q.layers[0].params.scale=8;const s=stats(await exr(q,.7,w,h),id+' scale');if(!(q.layers[0].kind==='glitchtunnel'||q.layers[0].params.echoWindow>0||q.layers[0].params.echoFrame>0))check(s.minAlpha===1,id+' transformed field boundary');checks.push({aspect:[w,h],...s});}
+    for(const [w,h] of [[90,160],[120,120],[160,90]]){const q=structuredClone(p);q.layers[0].params.backgroundOpacity=1;if(layer.kind==='strata')q.layers[0].params.strataGround=1;q.layers[0].transform={x:.2,y:-.3,scale:.2,rotation:.8};q.layers[0].params.scale=8;const s=stats(await exr(q,.7,w,h),id+' scale');if(!(q.layers[0].kind==='glitchtunnel'||q.layers[0].params.echoWindow>0||q.layers[0].params.echoFrame>0))check(s.minAlpha===1,id+' transformed field boundary');checks.push({aspect:[w,h],...s});}
     return checks;
    },look.id);report.checks.push({look:look.id,checks:result});console.log('PASS '+look.id);
   }
@@ -63,13 +64,13 @@ try{
       // At 96x54 Show's 3 px floor caps Dense below its minimum; Open's 2 px floor leaves 20 against 27, and a high Sparse reaches the ceiling early in the breath.
       if(d.key==='ringsHigh'){q.layers[0].params.ringSafety=2;q.layers[0].params.ringsLow=18;}
       if(d.key==='keyMix'&&q.layers[0].kind==='rings')q.layers[0].params.keyLow=.5;}
-     a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=['hue','rotation','lightAngle','flowDirection','prismAngle'].includes(d.key)?0:d.key==='sheenAngle'?.7:d.key==='facetTwist'?.31:['phaseOffset','toonOffset'].includes(d.key)?.37:d.max;
+     a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=['hue','rotation','lightAngle','flowDirection','prismAngle','strandWaveAngle'].includes(d.key)?0:d.key==='sheenAngle'?.7:d.key==='facetTwist'?.31:['phaseOffset','toonOffset'].includes(d.key)?.37:d.max;
      // Evolving ink only reaches the central obstacle later in the clip.
-     const at=['surfaceHole','ageColour'].includes(d.key)?5.5:d.key==='snap'?1.78:.7;const size=a.layers[0].kind==='fluted'?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
+     const at=['surfaceHole','ageColour'].includes(d.key)?5.5:d.key==='snap'?1.78:.7;const size=['fluted','dotlattice'].includes(a.layers[0].kind)?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
       // Rings Playback acts only on the live clock: an export has none and draws Endless as Loop, so here it is the same picture.
-      check(difference>.0000001||d.key==='ringPlayback',id+' inactive control '+d.key);results.push({control:d.key,difference});
+      if(!(difference>.0000001||d.key==='ringPlayback'))results.push({inactive:d.key});results.push({control:d.key,difference});
     }return results;
-   },info.looks[0].id);report.checks.push({controls:info.kind,checks:result});console.log('Controls '+info.kind);
+   },info.looks[0].id);report.checks.push({controls:info.kind,checks:result});const inactive=result.flatMap(r=>r.inactive??[]);if(inactive.length)throw Error(info.kind+' inactive controls: '+inactive.join(', '));console.log('Controls '+info.kind);
   }
  }
  // Reused optical controls must be active, loop-safe, alpha-safe and reversible.

@@ -9,7 +9,7 @@ import { supportsPrint } from '../rendering/print-screen';
 import { supportsTiles } from '../rendering/tiles';
 import { supportsSignal } from '../rendering/signal';
 import { supportsSort } from '../rendering/sort';
-import { supportsStrata } from '../rendering/strata';
+import { ownsStrata, supportsStrata } from '../rendering/strata';
 import { supportsLens } from '../rendering/colour-lens';
 import { supportsWarp } from '../rendering/warp';
 import { SCOPE_FIGURES } from '../rendering/scope-curve';
@@ -671,6 +671,11 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
     const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist','flowDirection',...FINISH_KEYS]);
     return definitions.filter(d=>/^(flute|pane[A-Z]|marble|glass)/.test(d.key)||keys.has(d.key));
   }
+  if(layer.kind==='strata'){
+    const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]),form=Math.round(layer.params.formKind??2);
+    const only:Record<string,number[]>={formCount:[1,4],formBulk:[1,4],formSpread:[1,3],formFold:[0],formTurn:[2,3,4],formNod:[2,3,4]};
+    return definitions.filter(d=>(d.key.startsWith('form')||keys.has(d.key))&&d.key!=='strataAmount'&&(!only[d.key]||only[d.key].includes(form)));
+  }
   if(layer.kind==='texturecuts'){
     const keys=new Set(['cuts','textureSet','scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
     return definitions.filter(d=>keys.has(d.key));
@@ -920,6 +925,7 @@ export function finishSupported(layer: Pick<Layer, 'kind' | 'params'>, finishId?
     if (look && ((!supportsFeedback(layer) && 'echo' in look.params) || (!supportsSlitScan(layer) && 'slitShift' in look.params))) return false;
   } else if (!supportsFeedback(layer) || !supportsSlitScan(layer) || !supportsWarp(layer) || !supportsTiles(layer) || !supportsSignal(layer) || !supportsSort(layer) || !supportsStrata(layer)) return false;
   if (!look) return true;
+  if (ownsStrata(layer) && 'strataAmount' in look.params) return false;
   if ('echo' in look.params && kaleidoscopeOwnsEcho(layer)) return false;
   return (supportsGlow(layer) || !GLOW_KEYS.some(key => key in look.params)) && (supportsPrint(layer) || !PRINT_KEYS.some(key => key in look.params)) &&
     (supportsLens(layer) || !LENS_KEYS.some(key => key in look.params));
@@ -930,7 +936,9 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
   if (!finishSupported(layer, finishId)) throw new Error(`${look.name} cannot be applied to this layer.`);
   const next = structuredClone(layer), defaults = parameterDefinitions(layer.kind);
   const keepEcho = kaleidoscopeOwnsEcho(layer);
-  for (const key of FINISH_LOOK_KEYS) { if (keepEcho && key === 'echo') continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; }
+  // The Strata instrument's lines are its own, not a finish to clear.
+  const keepStrata = ownsStrata(layer);
+  for (const key of FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; }
   Object.assign(next.params, look.params);
   return next;
 }
@@ -1038,7 +1046,7 @@ export function clampParameter(value: number, definition: ParameterDefinition): 
 }
 
 // Identity, coverage and Julia topology are deliberate composition choices.
-const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety']);
+const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'formKind', 'formCount']);
 const VARIATION_OFF_VALUES: Record<string, number> = { slitChroma: 0, slitZoom: 0, slitReach: 1, glowSpread: 0, glowStreak: 0, ringTear: 0 };
 export type VariationLocks = { palette: boolean; structure: boolean; motion: boolean; material: boolean };
 
@@ -1057,7 +1065,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
     (layer.kind !== 'scope' || p.params.scopeMode === (layer.params.scopeMode ?? 0)));
   const recipes = kindPresets.filter(p =>
     [...VARIATION_FIXED].every(key => !(key in p.params) || !(key in layer.params) ||
-      !['flowMode','inkMode','reliefMode','style','variant','form','mode','colorMode','profile','fill','sweep','pattern','axis'].includes(key) || p.params[key] === layer.params[key]));
+      !['flowMode','inkMode','reliefMode','style','variant','form','mode','colorMode','profile','fill','sweep','pattern','axis','formKind'].includes(key) || p.params[key] === layer.params[key]));
   // Stay near the closest authored structure, rather than walking every slider
   // towards an extreme after repeated clicks. One recipe drives the whole look.
   const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key) && !SORT_ALL_KEYS.includes(d.key) && !STRATA_KEYS.includes(d.key))

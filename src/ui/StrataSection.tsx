@@ -8,7 +8,7 @@ import { signalAnimatable } from './SignalSections';
 const CHOICES: Record<string, string[]> = { strataShape: STRATA_SHAPES, strataColours: STRATA_COLOURS, strataSafety: RING_TIERS.map(t => t.name) };
 const PARTS: [string, string[]][] = [
   ['Lines', ['strataShape', 'strataAngle', 'strataCentreX', 'strataCentreY', 'strataPivot', 'strataDensity', 'strataWidth', 'strataCarry', 'strataBlack']],
-  ['Colour', ['strataColours', 'strataSpread', 'strataFill', 'strataGround', 'strataDots']],
+  ['Colour', ['strataColours', 'strataSpread', 'strataFill', 'strataShade', 'strataGround', 'strataDots']],
   ['Motion', ['strataFlow', 'strataColourFlow', 'strataPush', 'strataSafety']],
 ];
 

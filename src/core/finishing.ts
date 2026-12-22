@@ -353,6 +353,7 @@ export const STRATA_PARAMETERS:ParameterDefinition[]=[
  {key:'strataCarry',label:'Carry',min:0,max:1,step:.01,default:.2,section:'Shape',description:'0 runs lines straight on past the subject; higher repeats them outward.'},
  {key:'strataBlack',label:'Black level',min:0,max:.9,step:.005,default:.03,section:'Material',description:'Anything darker adds nothing. Raise it to clear a grey background.'},
  {key:'strataFill',label:'Fill',min:0,max:1,step:.01,default:.15,section:'Material',description:'Colour between the lines.'},
+ {key:'strataShade',label:'Shade',min:0,max:1,step:.01,default:0,section:'Material',description:'Lets the light and shadow of the layer show through, so a face or a form reads under the lines.'},
  {key:'strataGround',label:'Ground',min:0,max:1,step:.01,default:1,section:'Material',description:'Black behind the lines where the layer was. 0 floats the lines over the layers below.'},
  {key:'strataDots',label:'Dots',min:0,max:1,step:.01,default:0,section:'Material',description:'Breaks the most crowded lines into sparkle.'},
  {key:'strataColours',label:'Colours',min:0,max:10,step:1,default:0,section:'Material',description:'The layer palette, or a ready-made set.'},

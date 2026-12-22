@@ -26,7 +26,7 @@ export class StrataPass {
   private readonly sum = program(strataSumFragment, { uSum: { value: null }, uReach: { value: 1 } });
   private readonly ink = program(strataDrawFragment, {
     ...this.rays, uSource: { value: null }, uSum: { value: null }, uPivot: { value: 0 }, uDensity: { value: 1 }, uLineWidth: { value: 1 }, uFill: { value: 0 },
-    uGround: { value: 1 }, uDots: { value: 0 }, uSpread: { value: 0 }, uLines: { value: 0 }, uTurns: { value: 0 }, uAmount: { value: 1 }, uPixel: { value: 1 },
+    uShade: { value: 0 }, uGround: { value: 1 }, uDots: { value: 0 }, uSpread: { value: 0 }, uLines: { value: 0 }, uTurns: { value: 0 }, uAmount: { value: 1 }, uPixel: { value: 1 },
     uWrap: { value: 0 }, uCount: { value: 1 }, uColours: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
   });
   /** For compiling before the first frame. */
@@ -55,7 +55,7 @@ export class StrataPass {
     for (let reach = 1; reach < g.samples; reach *= 8) { sum.uSum.value = from.texture; sum.uReach.value = reach; draw(this.sum, to); [from, to] = [to, from]; }
     u.uSource.value = source; u.uSum.value = from.texture; u.uPivot.value = g.pivot; u.uWrap.value = Number(g.wrap);
     u.uPixel.value = height / 1080; u.uLineWidth.value = s.width * height / 1080;
-    u.uDensity.value = s.density; u.uFill.value = s.fill; u.uGround.value = s.ground; u.uDots.value = s.dots; u.uSpread.value = s.spread;
+    u.uDensity.value = s.density; u.uFill.value = s.fill; u.uShade.value = s.shade; u.uGround.value = s.ground; u.uDots.value = s.dots; u.uSpread.value = s.spread;
     u.uLines.value = s.lines; u.uTurns.value = s.turns; u.uAmount.value = s.amount;
     const colours = u.uColours.value as THREE.Vector3[];
     u.uCount.value = Math.min(colours.length, s.colours.length);

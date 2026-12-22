@@ -21,20 +21,22 @@ const STOPPED = 3600;
 const TAU = Math.PI * 2;
 
 type Params = Record<string, number>;
-type Shown = Pick<Layer, 'params' | 'modulations'>;
+type Shown = Pick<Layer, 'kind' | 'params' | 'modulations'>;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const num = (p: Params, key: string, fallback: number) => Number.isFinite(p[key]) ? p[key] : fallback;
 
 /** A tiled pattern's source is a tile, not the frame, so rays cannot cross it. */
 export function supportsStrata(layer: Pick<Layer, 'kind'>): boolean { return layer.kind !== 'graphic'; }
+/** The Strata instrument is this pass: always on, with its controls in the instrument's own panel, not in Finish. */
+export function ownsStrata(layer: Pick<Layer, 'kind'>): boolean { return layer.kind === 'strata'; }
 
-const on = (layer: Shown) => (layer.params.strataAmount ?? 0) > 0 || !!layer.modulations.strataAmount;
+const on = (layer: Shown) => ownsStrata(layer) || (layer.params.strataAmount ?? 0) > 0 || !!layer.modulations.strataAmount;
 export function strataActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean { return supportsStrata(layer) && on(layer); }
 
-/** Whether a control applies, given the layer's other choices. Strata itself is always shown; unknown keys are not. */
+/** Whether a control applies, given the layer's other choices. Strata itself is always shown, but not on the Strata instrument; unknown keys are not. */
 export function strataControlVisible(layer: Shown, key: string): boolean {
   if (!STRATA_KEYS.includes(key)) return false;
-  if (key === 'strataAmount') return true;
+  if (key === 'strataAmount') return !ownsStrata(layer);
   if (!on(layer)) return false;
   const rays = Math.round(layer.params.strataShape ?? 0) === 1;
   if (key === 'strataAngle') return !rays;
@@ -128,7 +130,7 @@ export function strataSum(values: ArrayLike<number>): Float64Array {
 /** Everything a frame needs. Studio fills it from a layer; phases are in whole lines and whole colour turns. */
 export interface StrataSettings {
   amount: number; shape: number; angle: number; centreX: number; centreY: number; pivot: number;
-  density: number; width: number; fill: number; ground: number; carry: number; black: number; dots: number;
+  density: number; width: number; fill: number; shade: number; ground: number; carry: number; black: number; dots: number;
   spread: number; lines: number; turns: number; colours: [number, number, number][];
 }
 
@@ -139,7 +141,7 @@ export function strataSettings(p: Params, palette: string[], phase: number, loop
     centreX: num(p, 'strataCentreX', 0), centreY: num(p, 'strataCentreY', -.5), pivot: num(p, 'strataPivot', 0),
     // 20 to 640 lines for one frame height of white, in even steps by ratio.
     density: 20 * 2 ** (5 * unit('strataDensity', .5)), width: clamp(num(p, 'strataWidth', 1.5), .25, 12),
-    fill: unit('strataFill', .15) ** 2, ground: unit('strataGround', 1), carry: .06 * unit('strataCarry', .2), black: Math.min(.98, unit('strataBlack', .03)), dots: unit('strataDots', 0),
+    fill: unit('strataFill', .15) ** 2, shade: unit('strataShade', 0), ground: unit('strataGround', 1), carry: .06 * unit('strataCarry', .2), black: Math.min(.98, unit('strataBlack', .03)), dots: unit('strataDots', 0),
     spread: 4 * Math.max(0, num(p, 'strataSpread', 1)),
     // Kept under one line and one turn, so float precision holds for any count.
     lines: (flow.lines * at + num(p, 'strataPush', 0)) % 1, turns: (flow.colour * at) % 1,
@@ -155,6 +157,13 @@ uniform float uAspect, uBase;
 uniform vec2 uDir, uCentre, uStart, uStep;
 uniform int uShape, uSamples, uRays;
 const float TAU = 6.28318530718;
+// Brightness as people see it (encoded), clamped: one broken pixel would otherwise spoil everything further along its ray.
+float seen(vec4 c) {
+  if (c.a < 1. / 255.) return 0.;
+  float y = dot(c.rgb, vec3(.2126, .7152, .0722)) / c.a;
+  y = isnan(y) ? 0. : clamp(y, 0., 1.);
+  return y <= .0031308 ? 12.92 * y : 1.055 * pow(y, 1. / 2.4) - .055;
+}
 `;
 
 /**
@@ -171,13 +180,7 @@ void main() {
   float lit = 0.;
   if (all(greaterThanEqual(uv, vec2(0.))) && all(lessThanEqual(uv, vec2(1.)))) {
     vec4 c = texture2D(uSource, uv);
-    if (c.a >= 1. / 255.) {
-      float y = dot(c.rgb, vec3(.2126, .7152, .0722)) / c.a;
-      // One broken pixel would otherwise spoil everything further along its ray.
-      y = isnan(y) ? 0. : clamp(y, 0., 1.);
-      y = y <= .0031308 ? 12.92 * y : 1.055 * pow(y, 1. / 2.4) - .055;
-      lit = max(y - uBlack, 0.) / (1. - uBlack) * min(c.a, 1.);
-    }
+    if (c.a >= 1. / 255.) lit = max(seen(c) - uBlack, 0.) / (1. - uBlack) * min(c.a, 1.);
   }
   gl_FragColor = vec4((lit + uCarry) * uStep.x, smoothstep(.04, .12, lit) * uStep.x, 0., 1.);
 }
@@ -208,7 +211,7 @@ void main() {
  */
 export const strataDrawFragment = rayCommon + /* glsl */`
 uniform sampler2D uSource, uSum;
-uniform float uPivot, uDensity, uLineWidth, uFill, uGround, uDots, uSpread, uLines, uTurns, uAmount, uPixel;
+uniform float uPivot, uDensity, uLineWidth, uFill, uShade, uGround, uDots, uSpread, uLines, uTurns, uAmount, uPixel;
 uniform int uWrap, uCount;
 uniform vec3 uColours[6];
 vec2 cell(int i, int j) {
@@ -262,6 +265,8 @@ void main() {
   vec3 c = colourAt(f.x * uSpread - uTurns);
   float cover = met * min(1., line + halo + uFill);
   vec3 light = met * (c * (uFill + halo) + mix(c, vec3(1.), .12) * 1.25 * line);
+  // Shade follows the subject's own light, and leaves the lines beyond it alone.
+  if (uShade > 0.) { float y = seen(plain); light *= mix(1., .1 + 2.1 * y * y, uShade * clamp(here, 0., 1.)); }
   float ground = uGround * plain.a;
   vec4 strata = vec4(light, cover + ground * (1. - cover));
   gl_FragColor = uAmount >= 1. ? strata : mix(plain, strata, uAmount);

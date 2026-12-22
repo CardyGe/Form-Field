@@ -10,7 +10,7 @@ import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import { supportsPrint } from '../rendering/print-screen';
 import { CHAR_SETS, LED_SHAPES, TILE_STYLES, supportsTiles } from '../rendering/tiles';
 import { SORT_SHAPES, supportsSort } from '../rendering/sort';
-import { STRATA_SHAPES, supportsStrata } from '../rendering/strata';
+import { STRATA_SHAPES, ownsStrata, supportsStrata } from '../rendering/strata';
 import { CRT_MASKS, DATABEND_AXES, DATABEND_MODES, DROP_FILLS, supportsSignal } from '../rendering/signal';
 import { SLIT_MODES, supportsSlitScan } from '../rendering/slitscan';
 import { LIQUID_STYLES, LUMA_SOURCES, MIRROR_MODES, POLAR_MODES, WARP_FIELDS, supportsWarp } from '../rendering/warp';
@@ -49,7 +49,7 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'polar', label: 'Polar', group: 'Warp', description: 'Wraps the picture into a circle, or unrolls a circle into a strip.', keys: POLAR_KEYS, power: { polarAmount: 1 }, supported: supportsWarp, summary: p => POLAR_MODES[Math.round(p.polarMode ?? 0)] ?? '' },
   { id: 'mirror', label: 'Mirror', group: 'Warp', description: 'Reflects the picture into symmetrical halves, quarters or wedges.', keys: MIRROR_KEYS, power: { mirrorAmount: 1 }, supported: supportsWarp, summary: p => MIRROR_MODES[Math.round(p.mirrorMode ?? 0)] ?? '' },
   { id: 'sort', label: 'Pixel sort', group: 'Warp', description: 'Sorts runs of pixels by brightness into long streaks, across, out from a centre or around it.', keys: SORT_KEYS, power: { sortAmount: 1 }, supported: supportsSort, summary: p => SORT_SHAPES[Math.round(p.sortShape ?? 0)] ?? '' },
-  { id: 'strata', label: 'Strata', group: 'Warp', description: 'Draws the layer as bright contour lines that pile up over bright areas and flow outward.', keys: STRATA_KEYS, power: { strataAmount: 1 }, supported: supportsStrata, summary: p => STRATA_SHAPES[Math.round(p.strataShape ?? 0)] ?? '' },
+  { id: 'strata', label: 'Strata', group: 'Warp', description: 'Draws the layer as bright contour lines that pile up over bright areas and flow outward.', keys: STRATA_KEYS, power: { strataAmount: 1 }, supported: l => supportsStrata(l) && !ownsStrata(l), summary: p => STRATA_SHAPES[Math.round(p.strataShape ?? 0)] ?? '' },
   { id: 'print', label: 'Print screen', group: 'Surface', description: 'Halftone dots, line screens, ordered dither, blue noise and retro palettes, sized in pixels of a 1080-line frame. Loops close exactly.', keys: PRINT_KEYS, power: { printMix: 1 }, supported: supportsPrint, summary: p => ['Dots', 'Lines', 'Dither', 'Blue noise'][Math.round(p.printType ?? 0)] ?? '' },
   { id: 'led', label: 'LED wall', group: 'Surface', description: 'Rebuilds the picture as a wall of glowing LEDs. Characters and Tiles replace it where stacked.', keys: LED_KEYS, power: { ledAmount: 1 }, supported: supportsTiles, summary: p => LED_SHAPES[Math.round(p.ledShape ?? 0)] ?? '' },
   { id: 'chars', label: 'Characters', group: 'Surface', description: 'Rebuilds the picture from text characters. Stacks over LED wall by replacing it.', keys: CHAR_KEYS, power: { charAmount: 1 }, supported: supportsTiles, summary: p => CHAR_SETS[Math.round(p.charSet ?? 0)]?.name ?? '' },

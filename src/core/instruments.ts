@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','strata'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -50,6 +50,18 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('paneBreath','Breath',0,1,.01,.8,'Motion','How far the window and flutes widen and narrow each cycle.'),
   q('paneSplit','Pane split',0,1,.01,.6,'Shape','How different the three panes are in rib position and colour.'),
   q('paneJag','Seam jag',0,1,.01,.5,'Shape','How ragged the seams between panes are.')],
+ // The kind draws only a lit grey form; the shared Strata pass, always on here, turns it into lines (src/rendering/strata.ts).
+ strata:[...common().map(d=>d.key==='scale'?{...d,default:1}:d.key==='motion'?{...d,default:.6}:d),
+  q('formKind','Form',0,4,1,2,'Shape','What the lines are drawn from: windblown dunes, drifting bodies, a turning figure, two figures face to face, or a knotted rope.'),
+  q('formCount','Count',1,6,1,4,'Shape','How many bodies drift, or how many half twists the knot takes.'),
+  q('formBulk','Bulk',0,1,.01,.5,'Shape','How big the bodies are, or how thick the rope is.'),
+  q('formSpread','Spread',0,1,.01,.5,'Shape','How far apart the bodies or the two figures sit.'),
+  q('formFold','Fold',0,1,.01,.55,'Shape','How far the dunes fold over each other.'),
+  q('formTurn','Turn',-1,1,.005,0,'Shape','Turns the form to the left or right. Motion swings it around this.'),
+  q('formNod','Nod',-1,1,.005,0,'Shape','Tips the form up or down.'),
+  q('formDetail','Detail',0,1,.01,.2,'Shape','Fine relief on the surface, which roughens the lines.'),
+  q('formLight','Light',-180,180,.5,140,'Material','Where the light comes from, in degrees. Lines crowd on the lit side.'),
+  q('formRim','Rim light',0,1,.01,.45,'Material','Light along the outline, so the shadow side still makes lines.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -67,6 +79,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  texturecuts:[],
  glitchtunnel:[],
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
+ strata:[],
  fluted:[a('paneSeamA','Seam A',.2,.7,.005,.5,'Shape','Where the first seam sits, measured from the top of the frame.'),a('paneSeamB','Seam B',.6,.95,.005,.86,'Shape','Where the second seam sits, measured from the top of the frame; held at least 0.1 below seam A.'),a('fluteSway','Sway',0,1,.01,.3,'Motion','Slides the glimpse of field inside each flute; rib edges stay still.'),a('fluteStagger','Stagger',0,1,.01,.4,'Shape','A fixed random offset of each flute\'s glimpse.'),a('fluteHighlight','Highlight',0,1,.01,.3,'Material','Brightness of the pale edge on each rib.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
@@ -95,6 +108,17 @@ const RING_LOOKS=[
  {id:'infinite-tunnel',name:'Infinite Tunnel',palette:['#00e5ff','#ff2d9a','#ffe600','#000000','#ffffff','#04030f'],params:{...RING,ringSpacing:1,ringPlayback:1,ringsLow:14,ringsHigh:70,ringBreath:.35,ringFlow:3,ringWobble:.25,prismAmount:1.4,ringWeight:.5,ringWeightDrift:.5,ringColour:1,ringPaper:.9,prismSpin:1}},
  {id:'static-fan',name:'Static Fan',palette:['#ff0000','#00ff00','#0000ff','#000000','#ffffff','#000000'],params:{...RING,prismAmount:2.4,ringsLow:30,ringsHigh:200,ringWobble:.25,ringFlow:4,prismSpin:2,ringWeight:.4,ringWeightDrift:.8,prismPatches:2,ringTear:.6}},
 ];
+// Strata: every look carries its own lines (the shared strata settings) and glow.
+const STRATA_LOOKS:{id:string;name:string;palette:string[];params:Record<string,number>}[]=[
+ {id:'strata-pillar',name:'Pillar',palette:['#ff2a2a','#ffb01e','#19e38a','#2f7bff','#8a35ff','#000000'],params:{formKind:2,formTurn:.12,strataPivot:.3,strataDensity:.45,strataCarry:0,strataFill:.5,strataShade:.75,strataSpread:1.1,strataFlow:24,glowMix:.55,glowThreshold:.35,glowSize:.4}},
+ {id:'strata-torch',name:'Torch',palette:['#ffb300','#ff5a00','#ffe45c','#d92500','#ff8a1f','#000000'],params:{formKind:2,formTurn:-.45,formNod:.15,formLight:35,strataShape:1,strataCentreY:-.62,strataPivot:-.45,strataDensity:.56,strataCarry:0,strataFill:.5,strataShade:.9,strataSpread:.6,strataFlow:30,glowMix:.65,glowThreshold:.35,glowSize:.45}},
+ {id:'strata-two',name:'Face to Face',palette:['#ff2d9a','#7a2cff','#22d3ff','#3a1bd6','#ff8ad0','#000000'],params:{formKind:3,formSpread:.42,formLight:90,formRim:.7,strataAngle:0,strataPivot:0,strataDensity:.52,strataCarry:0,strataFill:.45,strataShade:.5,strataSpread:.9,strataFlow:24,glowMix:.6,glowThreshold:.35,glowSize:.4}},
+ {id:'strata-violet-dunes',name:'Violet Dunes',palette:['#7b2cff','#ff3fc8','#2b1bd6','#39d8ff','#b06bff','#000000'],params:{formKind:0,scale:1.3,strataShape:1,strataCentreX:-.55,strataCentreY:-.6,strataPivot:-1,strataDensity:.42,strataFill:.55,strataShade:.6,strataSpread:.55,strataFlow:20,glowMix:.45,glowThreshold:.4,glowSize:.4}},
+ {id:'strata-blue-fall',name:'Blue Fall',palette:['#0a6bff','#35d6ff','#e8fbff','#1430c8','#4b8dff','#000000'],params:{formKind:1,formCount:6,formBulk:.6,formSpread:.9,strataAngle:90,strataPivot:-1,strataDensity:.68,strataCarry:.05,strataFill:.45,strataShade:.5,strataSpread:.5,strataFlow:30,glowMix:.65,glowThreshold:.35,glowSize:.45}},
+ {id:'strata-gold-knot',name:'Gold Knot',palette:['#ffc21a','#ff7a00','#fff0a8','#c23b00','#ffd95c','#000000'],params:{formKind:4,formCount:3,formBulk:.5,strataAngle:90,strataPivot:-1,strataDensity:.52,strataCarry:0,strataFill:.45,strataShade:.7,strataSpread:.5,strataFlow:24,glowMix:.55,glowThreshold:.35,glowSize:.4}},
+ {id:'strata-halo',name:'Halo',palette:['#d8f6ff','#38a0ff','#ffffff','#1560d8','#9ec8ff','#000000'],params:{formKind:2,formNod:-.3,strataShape:1,strataCentreY:.22,strataPivot:-1,strataDensity:.62,strataWidth:.8,strataCarry:0,strataFill:.25,strataShade:.8,strataDots:1,strataSpread:.5,strataFlow:40,glowMix:.5,glowThreshold:.45,glowSize:.35}},
+ {id:'strata-acid-wire',name:'Acid Wire',palette:['#c8ff1a','#19ffb0','#fff95c','#00c26e','#8dff3a','#000000'],params:{formKind:0,scale:.8,formFold:.85,strataAngle:35,strataPivot:0,strataDensity:.38,strataWidth:1.2,strataFill:0,strataCarry:0,strataSpread:.3,strataFlow:-16,glowMix:.45,glowThreshold:.35,glowSize:.3}},
+];
 export interface InstrumentInfo {kind:InstrumentKind;name:string;description:string;palette:string[];looks:{id:string;name:string;params:Record<string,number>;palette?:string[]}[]}
 export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'livingink',name:'Living Ink',description:'Seeded cellular pigment · embossed lace',palette:pearl,looks:[{id:'ivory-coral',name:'Lime Coral',params:{}}]},
@@ -109,6 +133,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ffe600','#00e5ff','#7a2cff','#39ff14','#050008'],params:{fluteWidth:.2,fluteRib:.4,fluteTint:1,fluteHighlight:.6,marbleDetail:.6,marbleDrift:.9,marbleFlow:.8}},
   {id:'moss-gold',name:'Moss and Gold',palette:['#c9a227','#7a8f2a','#3f6b2a','#e0b84a','#a8541e','#0b0d04'],params:{fluteWidth:.302,fluteRib:.4,fluteHighlight:.4,fluteLens:.8,marbleSwirl:.4,paneJag:.9,paneOpen:.5}},
   {id:'pastel-calm',name:'Pastel Calm',palette:['#f4b6a3','#e8a7c3','#b9a6e0','#a6c3e8','#c5e0b0','#1a1620'],params:{fluteWidth:.066,fluteRib:.35,fluteTint:.5,fluteHighlight:.1,marbleSpread:.8,marbleShadow:.12,marbleFlow:.25,marbleDrift:.3,fluteSoft:.4,paneBreath:.5}}]},
+ {kind:'strata',name:'Strata',description:'Glowing contour lines that stream off a moving form',palette:STRATA_LOOKS[0].palette!,looks:STRATA_LOOKS},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

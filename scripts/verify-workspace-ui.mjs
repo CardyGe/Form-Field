@@ -421,7 +421,7 @@ try {
  });
  await check('all source inspectors retain valid editable control rows',async()=>{
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
-  for(const kind of ['surface','sculpture','fractal','graphic','oil','liquid','scope','super8','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted']){
+  for(const kind of ['surface','sculpture','fractal','graphic','oil','liquid','scope','super8','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','strata']){
    const layer=model.createLayer(kind),p={...model.createProject(),layers:[layer]};
    await fs.writeFile(fixture,JSON.stringify(p));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===p.id);
    await page.getByRole('button',{name:'Shape',exact:true}).click();
@@ -433,12 +433,12 @@ try {
    const bad=await fields.evaluateAll(fields=>fields.filter(e=>!Number.isFinite(Number(e.value))||e.getBoundingClientRect().width<40).map(e=>e.getAttribute('aria-label')));
    assert.deepEqual(bad,[],kind);
    const field=fields.first(),label=(await field.getAttribute('aria-label')).replace(/ value$/,'');
-   const definition=model.parameterDefinitions(kind).find(d=>d.label===label);
+   const named=model.parameterDefinitions(kind).filter(d=>d.label===label),definition=named[0]; // two effects may share a label, such as Angle
    assert.ok(definition,kind+': '+label);
    const current=Number(await field.inputValue());
    const value=Number((current+(current+definition.step<=definition.max?definition.step:-definition.step)).toFixed(6));
    await field.fill(String(value));await field.press('Enter');
-   await saved(x=>x.layers[0].params[definition.key]===value);
+   await saved(x=>named.some(d=>layer.params[d.key]!==value&&x.layers[0].params[d.key]===value));
    await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(x=>JSON.stringify(x)===JSON.stringify(p));
   }
  });

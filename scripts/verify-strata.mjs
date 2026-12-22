@@ -198,7 +198,7 @@ const CHECKS = [
   },
   {
     name: 'kinds',
-    // Every kind that takes it changes and stays lit; Graphic ignores it.
+    // Every kind that takes it changes and stays lit; Graphic ignores it, and the Strata instrument already is it.
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
         const q = window.sq, rows = [];
@@ -208,7 +208,7 @@ const CHECKS = [
         }
         return rows;
       });
-      const bad = r.filter(x => x.kind === 'graphic' ? x.change > 0 : x.change < .5 || x.lit < .01);
+      const bad = r.filter(x => x.kind === 'graphic' || x.kind === 'strata' ? x.change > 0 : x.change < .5 || x.lit < .01);
       return { ok: !bad.length, detail: r.map(x => `${x.kind} ${x.change.toFixed(1)}/${(x.lit * 100).toFixed(0)}%`).join(', ') + `; failing: ${bad.map(x => x.kind).join(', ') || 'none'}` };
     },
   },
@@ -230,6 +230,70 @@ const CHECKS = [
       });
       const ok = rows.every((r, i) => r.ms.slice(1).every(([, ms]) => ms <= GATE_MS[i]));
       return { ok, detail: rows.map((r, i) => `${r.H}: ${r.ms.map(([n, ms], c) => `${n} ${c ? '+' : ''}${ms.toFixed(2)}`).join(', ')} ms (limit +${GATE_MS[i]})`).join('; ') };
+    },
+  },
+  {
+    name: 'forms',
+    // The instrument: each form closes its loop, comes back the same after a seek, moves, is lit, and stands still at Motion 0.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, rows = [];
+        for (let form = 0; form < 5; form++) {
+          const p = q.project([q.base('strata', { formKind: form, motion: 1, strataFlow: 0, strataColourFlow: 0 })]), still = q.project([q.base('strata', { formKind: form, motion: 0, strataFlow: 0, strataColourFlow: 0 })]);
+          const a = await q.shot(p, 0), end = await q.shot(p, Math.PI * 2 - 1e-5), mid = await q.shot(p, 2), again = await q.shot(p, 0), first = await q.pixels(a);
+          rows.push({ form, repeat: q.same(a, again), seam: q.difference(first, await q.pixels(end)), moves: q.difference(first, await q.pixels(mid)), lit: q.litShare(first), held: q.difference(await q.pixels(await q.shot(still, 0)), await q.pixels(await q.shot(still, 2))) });
+        }
+        return rows;
+      });
+      return { ok: r.every(x => x.repeat && x.seam < .3 && x.moves > 1 && x.lit > .03 && x.held < .01), detail: r.map(x => `${x.form}: ${x.repeat ? '' : 'SEEK DIFFERS, '}seam ${x.seam.toFixed(3)}, moves ${x.moves.toFixed(1)}, lit ${(x.lit * 100).toFixed(0)}%, still ${x.held.toFixed(3)}`).join('; ') };
+    },
+  },
+  {
+    name: 'instrument-cost',
+    // The whole instrument, form and lines, against an empty frame.
+    run: async ({ page }) => {
+      const rows = await page.evaluate(async () => {
+        const q = window.sq, R = q.renderer, gl = R.renderer.getContext(), one = new Uint8Array(4), rows = [];
+        const sync = () => { R.renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); };
+        const cases = [['empty', q.project([])], ...[0, 1, 2, 3, 4].map(form => [String(form), q.project([q.base('strata', { formKind: form, glowMix: 0 })])])];
+        for (const [W, H, frames] of [[1920, 1080, 20], [3840, 2160, 8]]) {
+          const times = cases.map(() => []);
+          for (const [, p] of cases) { await R.prepare(p); for (let i = 0; i < 4; i++) R.render(p, i, W, H); }
+          for (let round = 0; round < 5; round++) cases.forEach(([, p], c) => { for (let i = 0; i < 3; i++) R.render(p, i, W, H); sync(); const t = performance.now(); for (let i = 0; i < frames; i++) R.render(p, i * .3, W, H); sync(); times[c].push((performance.now() - t) / frames); });
+          rows.push({ H, ms: cases.map(([n], c) => [n, times[c].map((t, i) => t - (c ? times[0][i] : 0)).sort((a, b) => a - b)[2]]).slice(1) });
+        }
+        return rows;
+      });
+      return { ok: rows.every((r, i) => r.ms.every(([, ms]) => ms <= [6, 16][i])), detail: rows.map((r, i) => `${r.H}: ${r.ms.map(([n, ms]) => `form ${n} +${ms.toFixed(2)}`).join(', ')} ms (limit +${[6, 16][i]})`).join('; ') };
+    },
+  },
+  {
+    name: 'instrument-sheet',
+    // Every look of the instrument at two moments, and the plain grey forms under them.
+    run: async ({ page }) => {
+      const sheets = await page.evaluate(async () => {
+        const q = window.sq, W = 640, H = 360, looks = q.m.PRESETS.filter(p => p.kind === 'strata'), out = [];
+        const sheet = new OffscreenCanvas(W * 4, H * Math.ceil(looks.length / 2)), x = sheet.getContext('2d');
+        for (const [i, look] of looks.entries()) for (const [n, phase] of [.6, 3.4].entries()) {
+          const l = q.m.applyPreset(q.m.createLayer('strata'), look.id); l.id = 'sheet';
+          const b = await createImageBitmap(new Blob([await q.shot(q.project([l]), phase, 1920, 1080)])), X = ((i % 2) * 2 + n) * W, Y = (i >> 1) * H;
+          x.drawImage(b, X, Y, W, H); q.label(x, look.name, X, Y);
+        }
+        out.push(['instrument.png', await q.b64(await sheet.convertToBlob())]);
+        // Below the lines: the form alone, read through its own source pass.
+        const grey = new OffscreenCanvas(W * 3, H * 5), g = grey.getContext('2d'), R = q.renderer;
+        for (let form = 0; form < 5; form++) for (const [n, phase] of [0, 1.6, 4.7].entries()) {
+          const l = q.base('strata', { formKind: form, scale: 1, formTurn: 0, formNod: 0 }); await R.prepare(q.project([l]));
+          const flat = new q.m.THREE.WebGLRenderTarget(W, H, { type: q.m.THREE.HalfFloatType }); R.instruments.draw(l, phase, W, H, flat, (m, t) => R.draw(m, t), R.renderer);
+          const d = new Float32Array(W * H * 4), gl = R.renderer.getContext(); R.renderer.setRenderTarget(flat); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, d); R.renderer.setRenderTarget(null); flat.dispose();
+          const im = new ImageData(W, H); for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) { const v = 255 * Math.pow(d[((H - 1 - y) * W + X) * 4], 1 / 2.2), k = (y * W + X) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = v; im.data[k + 3] = 255; }
+          g.putImageData(im, n * W, form * H);
+        }
+        out.push(['forms.png', await q.b64(await grey.convertToBlob())]);
+        return out;
+      });
+      for (const [name, data] of sheets) await fs.writeFile(path.join(out, name), Buffer.from(data, 'base64'));
+      return { ok: true, detail: `${sheets.map(([n]) => n).join(', ')} in work/strata (look at them)` };
     },
   },
   {

@@ -242,6 +242,118 @@ void main(){
  float alpha=mix(1.-(b.r+b.g+b.b)/3.,1.,uBackgroundOpacity);
  gl_FragColor=vec4(ringTint(b)*alpha,alpha)*surfaceCoverage(uv);
 }`,
+strata:/* glsl */`
+// The lit grey form Strata reads its lines from. Smooth everywhere: a step in brightness would smear along a whole ray.
+// uPhase turns whole circles, so every form closes the loop.
+float formEl(vec3 p,vec3 r){float k=length(p/r);return k*(k-1.)/max(length(p/(r*r)),1e-4);}
+float formMix(float a,float b,float k){float q=max(k-abs(a-b),0.)/k;return min(a,b)-q*q*k*.25;}
+float formCut(float a,float b,float k){return -formMix(-a,b,k);}
+mat2 formYaw,formNodding;float formGap,formRope,formTwists,formStep=1.;
+float formHead(vec3 p,mat2 yaw,mat2 nod){
+ // The head turns and nods about the top of the neck; the shoulders stay.
+ vec3 q=p-vec3(0.,-.1,-.02);q.xz=yaw*q.xz;q.yz=nod*q.yz;q+=vec3(0.,-.1,-.02);
+ float x=sqrt(q.x*q.x+.0004); // mirrored, without a crease down the middle
+ float d=formEl(q-vec3(0.,.19,-.025),vec3(.205,.225,.26));                    // skull
+ d=formMix(d,formEl(q-vec3(0.,.035,.085),vec3(.155,.215,.165)),.11);          // face
+ d=formMix(d,formEl(q-vec3(0.,-.13,.165),vec3(.062,.048,.06)),.09);           // chin
+ d=formMix(d,formEl(vec3(x-.095,q.y-.035,q.z-.165),vec3(.05,.045,.045)),.08); // cheekbones
+ d=formCut(d,formEl(vec3(x-.077,q.y-.1,q.z-.275),vec3(.052,.034,.05)),.05);   // sockets
+ d=formMix(d,formEl(vec3(x-.075,q.y-.097,q.z-.2),vec3(.035,.026,.032)),.02);  // closed eyes
+ d=formMix(d,formEl(vec3(x-.062,q.y-.152,q.z-.232),vec3(.07,.022,.026)),.075); // brow
+ vec3 n=q-vec3(0.,.045,.262);n.z+=n.y*.42;
+ d=formMix(d,formEl(n,vec3(.023,.085,.036)),.045);                            // bridge
+ d=formMix(d,formEl(q-vec3(0.,-.012,.29),vec3(.032,.021,.034)),.03);          // tip of the nose
+ d=formMix(d,formEl(q-vec3(0.,-.066,.247),vec3(.05,.015,.024)),.036);        // lips
+ d=formMix(d,formEl(q-vec3(0.,-.09,.24),vec3(.042,.017,.024)),.03);
+ d=formMix(d,formEl(vec3(x-.205,q.y-.06,q.z+.02),vec3(.017,.055,.034)),.025); // ears
+ float neck=length(p.xz-vec2(0.,-.035-.05*p.y))-.098-.05*smoothstep(-.16,-.36,p.y);
+ neck=max(neck,p.y);d=formMix(d,neck,.075);
+ return formMix(d,formEl(vec3(p.x,p.y+.59,p.z+.05),vec3(.47,.23,.19)),.13);   // shoulders
+}
+float formMap(vec3 p){
+ if(uFormKind<2.5)return formHead(p,formYaw,formNodding);
+ if(uFormKind<3.5){
+  // Two figures, mirrored, facing each other across the gap.
+  vec3 q=vec3(abs(p.x)-formGap,p.yz);
+  return formHead(q,formYaw,formNodding);
+ }
+ p.yz=formNodding*p.yz;p.xz=formYaw*p.xz;
+ float round_=length(p.xy),a=atan(p.y,p.x)*formTwists*.5,slant=formTwists*.5*.105;
+ vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*vec2(round_-.29,p.z);
+ // Turning round the axis swings the slice past quickly close in, so steps shorten there.
+ float hurry=formTwists*.5*length(q)/max(round_,.02);formStep=.9/sqrt(1.+hurry*hurry);
+ float strand=.29+sign(q.x)*.105*cos(a);q.x=abs(q.x)-.105;
+ // The rope crosses this slice at a slant; undo that, so it stays round.
+ q.y*=strand/sqrt(strand*strand+slant*slant);
+ return length(q)-formRope;
+}
+float formLit(vec3 n,float rim){
+ float angle=radians(uFormLight);
+ float l=max(dot(n,normalize(vec3(cos(angle)*.85,sin(angle)*.85,.5))),0.);
+ return .05+.8*pow(l,1.35)+.62*uFormRim*pow(1.-clamp(n.z,0.,1.),2.4)*rim;
+}
+float formGrain(vec2 q){return ((smoothNoise(q)+.5*smoothNoise(q*2.3+9.))/1.5-.5)*uFormDetail;}
+float formHeight(vec2 q){
+ vec2 wind=vec2(cos(uPhase),sin(uPhase))*uMotion*.34,back=vec2(sin(uPhase+1.3),cos(uPhase+1.3))*uMotion*.24;
+ float a=smoothNoise(q*.9+wind+uSeed*.0001),b=smoothNoise(q*1.1+vec2(5.2,1.3)-back);
+ vec2 w=q+uFormFold*2.3*(vec2(a,b)-.5);
+ float ridge=smoothNoise(w*vec2(1.15,2.3)+back+3.7);
+ return ridge+.32*smoothNoise(w*vec2(2.3,4.1)-wind+17.)+.09*uFormDetail*smoothNoise(w*11.);
+}
+void main(){
+ vec2 uv=sourceUV(vUv),p=domainAt(uv);float v=0.;
+ if(uFormKind<.5){
+  vec2 q=p*1.35,e=vec2(.012,0.);
+  vec2 g=vec2(formHeight(q+e)-formHeight(q-e),formHeight(q+e.yx)-formHeight(q-e.yx))/(2.*e.x);
+  v=formLit(normalize(vec3(-g*.95,1.)),1.);
+ }else if(uFormKind<1.5){
+  float s=0.,size=0.;vec2 g=vec2(0.);
+  for(int i=0;i<6;i++){
+   float k=float(i);if(k>=uFormCount)break;
+   vec2 h=hash22(vec2(k,3.)),at=vec2(cos(uPhase*(mod(k,2.)*2.-1.)+h.x*TAU),sin(uPhase+h.y*TAU))*.3*uMotion;
+   at+=vec2(((k+.5)/uFormCount-.5)*2.,h.y-.5)*vec2(.78,.5)*uFormSpread;
+   float r=mix(.06,.2,uFormBulk)*(.72+.56*h.x);vec2 d=p-at;float dd=max(dot(d,d),1e-6);
+   s+=r*r/dd;size+=r*r*r/dd;g+=d*r*r/(dd*dd);
+  }
+  // One body alone is an exact hemisphere; where two meet they pour into each other without a crease.
+  float edge=clamp(fwidth(s),1e-4,.5);
+  vec2 lean=g/(s*s)*size/s;float z=sqrt(max(1.-dot(lean,lean),0.));vec3 n=normalize(vec3(lean,max(z,.02)));
+  v=smoothstep(1.-edge*.5,1.+edge,s)*(formLit(n,1.)+.25*formGrain(p*22.)*z);
+ }else{
+  float swing=uPhase,turn=uFormTurn*1.75,nod=uFormNod*.75;
+  if(uFormKind>3.5){turn=uFormTurn*PI+uMotion*1.1*sin(swing);nod=uFormNod*PI*.5+uMotion*.75*cos(swing);formTwists=uFormCount;formRope=mix(.028,.1,uFormBulk);}
+  else if(uFormKind>2.5){
+   // The gap is measured between the two noses.
+   turn=-PI*.5+.12-uFormTurn*.9+uMotion*.16*sin(swing);nod+=uMotion*.1*sin(swing+1.2);formGap=.33+.42*uFormSpread+uMotion*.035*cos(swing);
+  }else{turn+=uMotion*.95*sin(swing);nod+=uMotion*.16*sin(2.*swing+.6);}
+  formYaw=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));formNodding=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
+  vec2 c=uFormKind>3.5?p:p*1.06+vec2(0.,-.045);
+  float px=max(length(vec2(length(dFdx(c)),length(dFdy(c))))*.7,1e-5),far=uFormKind>3.5?.52:.45;
+  // Nothing outside these bounds, so most of a wide frame costs nothing.
+  bool near=uFormKind>3.5?length(c)<.29+.105+.1+.02:uFormKind>2.5?abs(c.x)<formGap+.5:abs(c.x)<.5;
+  if(near){
+   vec3 at=vec3(c,far);float t=0.,best=1e3,bestAt=0.;
+   for(int i=0;i<96;i++){
+    if(i>=56&&uFormKind<3.5)break;
+    float d=formMap(at-vec3(0.,0.,t));
+    if(d<best){best=d;bestAt=t;}
+    if(d<.0006||t>far*2.)break;t+=d*formStep;
+   }
+   float cover=1.-smoothstep(px*.25,px*1.25,best);
+   if(cover>0.){
+    vec3 q=at-vec3(0.,0.,bestAt);float e=max(.0016,px);vec2 k=vec2(1.,-1.);
+    vec3 n=normalize(k.xyy*formMap(q+k.xyy*e)+k.yyx*formMap(q+k.yyx*e)+k.yxy*formMap(q+k.yxy*e)+k.xxx*formMap(q+k.xxx*e));
+    // Mirrored figures are lit as mirror images, so both faces catch the light between them.
+    if(uFormKind>2.5&&uFormKind<3.5&&c.x<0.)n.x=-n.x;
+    v=cover*(formLit(n,1.)+.22*formGrain(q.xy*26.+q.z*9.));
+   }
+  }
+ }
+ v=clamp(v,0.,1.);
+ float surface=surfaceCoverage(uv);
+ // Strata reads brightness as the eye does, so the form is shaded in those terms and stored linear.
+ gl_FragColor=vec4(vec3(pow(v,2.2))*surface,surface);
+}`,
 glitchtunnel:/* glsl */`
 ${cutTexturesGLSL}
 // Feedback Glitch: the fresh picture stamped into a box each frame. The

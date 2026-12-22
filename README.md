@@ -199,10 +199,16 @@ Pixels move whole, so bright highlights and transparency travel intact. Every fr
 Strata in Finish → Add effect draws the layer as glowing contour lines. It adds up brightness along lines running outward both ways from a **Pivot** and draws a contour each time the total passes another step, so lines pile up over bright areas and trail on past them. **Across** runs at any angle; **Rays** fans out from a centre, inside or outside the frame. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Warp and before Colour and Lens.
 
 - **Lines:** Density, Line width (in pixels of a 1080-line frame, so a 4K export matches the preview), Carry (repeats lines outward past the subject) and Black level (raise it to clear a grey background).
-- **Colour:** the layer palette, the gradient sets or Spectrum. **Ground** 0 floats the lines over the layers below; **Dots** breaks crowded lines into glitter.
+- **Colour:** the layer palette, the gradient sets or Spectrum. **Ground** 0 floats the lines over the layers below; **Shade** lets the subject's own light and shadow through, so a face still reads; **Dots** breaks crowded lines into glitter.
 - **Motion:** Flow and Colour flow count whole steps per loop, so loops close exactly. **Push** shoves every line outward; link it to sound or a knob. **Safety** caps the two flows by the loop's real length; it is not a certified photosensitivity test, and it does not cover Push or a fast source.
 
 Six Strata looks sit with the other finishes. Every frame is worked out from scratch, so seeking and exporting repeat exactly. Bright subjects on a dark background read best. By size, each renderer that draws it holds about 90 MiB of buffers at 1080 and 320 MiB at 4K. Check with `node scripts/verify-strata.mjs --baseline=<older checkout>`; it also writes picture sheets to `work/strata`.
+
+### Strata instrument
+
+**Add → Strata** makes its own subject and always draws it through the same contour lines, so it needs no picture or effect. **Form** picks Dunes, Bodies, Figure, Face to face or Knot. Only the controls that form uses are shown: Turn and Nod pose a figure or a knot, Spread sets the gap, Fold crumples the dunes, and Light angle moves where the lines crowd. Everything under **Lines** is the effect above. Every form closes its loop, and Motion 0 holds the form still while the lines keep flowing.
+
+Eight looks: Pillar, Torch, Face to Face, Violet Dunes, Blue Fall, Gold Knot, Halo and Acid Wire. The Figure is a plain made-up head, not a scan of anyone.
 
 ## Time displacement
 

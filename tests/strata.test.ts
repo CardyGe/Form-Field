@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FINISH_LOOKS, applyFinish, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
+import { FINISH_LOOKS, applyFinish, applyPreset, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { STRATA_KEYS, STRATA_PARAMETERS } from '../src/core/finishing';
 import { layerTileBlocker } from '../src/core/tile-edges';
 import { canLinkParameter } from '../src/map/targets';
 import { loopSeconds, phaseLoopSeconds } from '../src/map/playout';
-import { STRATA_COLOURS, StrataLoop, strataAcross, strataActive, strataColours, strataControlVisible, strataFlow, strataLimitNote, strataRays, strataSettings, strataSum, type StrataLayout } from '../src/rendering/strata';
+import { STRATA_COLOURS, StrataLoop, strataAcross, strataActive, ownsStrata, strataColours, strataControlVisible, strataFlow, strataLimitNote, strataRays, strataSettings, strataSum, type StrataLayout } from '../src/rendering/strata';
 
 test('strata is off by default and older projects migrate without it', () => {
   const project = createProject();
@@ -118,4 +118,38 @@ test('sound can reach Push and the amount, never the flows or Safety', () => {
   const layer = createLayer('surface');
   for (const key of ['strataFlow', 'strataColourFlow', 'strataSafety']) assert.equal(canLinkParameter(layer, key), false);
   for (const key of ['strataPush', 'strataAmount', 'strataAngle']) assert.equal(canLinkParameter(layer, key), true);
+});
+
+const strataFinish = FINISH_LOOKS.find(look => Number(look.params.strataAmount) > 0)!;
+test('the Strata instrument always draws lines, and hides the amount', () => {
+  const layer = createLayer('strata');
+  assert.ok(ownsStrata(layer) && strataActive(layer));
+  layer.params.strataAmount = 0;
+  assert.ok(strataActive(layer));
+  const keys = visibleParameterDefinitions(layer).map(d => d.key);
+  assert.ok(!keys.includes('strataAmount') && keys.includes('strataDensity') && keys.includes('strataShade'));
+  assert.equal(ownsStrata(createLayer('surface')), false);
+});
+test('each form shows only the controls it uses', () => {
+  const layer = createLayer('strata'), shown = (form: number) => { layer.params.formKind = form; return visibleParameterDefinitions(layer).map(d => d.key).filter(k => /^form/.test(k)); };
+  assert.ok(shown(0).includes('formFold') && !shown(0).includes('formTurn') && !shown(0).includes('formCount'));
+  assert.ok(shown(1).includes('formCount') && !shown(1).includes('formFold') && !shown(1).includes('formTurn'));
+  assert.ok(shown(2).includes('formTurn') && !shown(2).includes('formSpread') && !shown(2).includes('formCount'));
+  assert.ok(shown(3).includes('formSpread') && !shown(3).includes('formCount'));
+  assert.ok(shown(4).includes('formCount') && shown(4).includes('formTurn') && !shown(4).includes('formSpread'));
+});
+test('a finish leaves the instrument its own lines, and a Strata finish is refused', () => {
+  const layer = applyPreset(createLayer('strata'), 'strata-gold-knot'), other = FINISH_LOOKS.find(look => !look.params.strataAmount)!;
+  const after = applyFinish(layer, other.id);
+  for (const key of STRATA_KEYS) assert.equal(after.params[key], layer.params[key], key);
+  assert.throws(() => applyFinish(layer, strataFinish.id));
+});
+test('a varied Strata layer keeps its form and still saves and loads', () => {
+  const layer = applyPreset(createLayer('strata'), 'strata-two');
+  for (let seed = 1; seed < 12; seed++) {
+    const next = varyLayer(layer, 1, { palette: false, structure: false, motion: false, material: false }, seed);
+    assert.equal(next.params.formKind, 3);
+    const project = createProject(); project.layers = [next];
+    assert.deepEqual(validateProject(JSON.parse(JSON.stringify(project))).layers[0].params, next.params);
+  }
 });
