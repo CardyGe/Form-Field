@@ -1925,14 +1925,14 @@ try {
       return { halves, mean: mean.map((m, i) => m / halves[i].length) };
     });
     const differ = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
-    await sleep(2500);
     const moving = async label => {
       const a = await picture(); await sleep(1000); const b = await picture();
       const moved = [differ(a.halves[0], b.halves[0]), differ(a.halves[1], b.halves[1])];
       assert.ok(moved.every(m => m > 1e-4), `${label}: a half is frozen (${moved.map(m => m.toFixed(5)).join(', ')})`);
       return { moved, mean: b.mean };
     };
-    const before = await moving('before');
+    // Oil's shape shows its colour until its ink has grown.
+    let before; for (const until = Date.now() + 20000; !before;) { await sleep(1000); before = await moving('before').catch(error => { if (Date.now() > until) throw error; }); }
     assert.ok(before.mean.every(m => m > .01), `Oil and Liquid are dark before the reset: ${before.mean}`);
     const statsBefore = await output.evaluate(() => window.__mapStats);
     // Each instrument loses its graphics context; the wall's own stays. Their shapes hold the last picture meanwhile.

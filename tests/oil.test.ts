@@ -100,7 +100,7 @@ test('v0.7 Oil projects gain only absent refinement controls and retain explicit
 test('Oil grows its ink a little at a time before a look plays, each part only once the card has finished the last', async () => {
   let draws = 0, turnDraws = 0, most = 0, waits = 0, turns = 0;
   const gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, fenceSync: () => { waits = 2; return {}; }, flush() {}, deleteSync() {}, clientWaitSync: () => --waits > 0 ? 2 : 3 };
-  const renderer = { getContext: () => gl, getRenderTarget: () => null, setRenderTarget() {}, render() { draws++; turnDraws++; } };
+  const renderer = { getContext: () => gl, getRenderTarget: () => null, setRenderTarget() {}, render() { draws++; turnDraws++; }, readRenderTargetPixels: (...a: unknown[]) => (a[5] as Uint16Array).fill(draws) };
   const baker = new OilPatternBaker(renderer as never);
   const pause = async () => { turns++; most = Math.max(most, turnDraws); turnDraws = 0; };
   await baker.warm(7, pause, () => turns < 3);
@@ -112,5 +112,10 @@ test('Oil grows its ink a little at a time before a look plays, each part only o
   assert.ok(turns >= 900, 'it waits for the card between parts');
   baker.texture(7);
   assert.equal(draws, OIL_PATTERN_STEPS * 2 + 3, 'playing it then costs nothing');
-  baker.dispose();
+  // The graphics card resets, and another renderer in the window wants the same look: neither grows it again.
+  baker.release();
+  const other = new OilPatternBaker(renderer as never);
+  for (const again of [baker, other]) { await again.warm(7, pause, () => true); assert.ok((again.texture(7).image as { data: Uint16Array }).data[0] > 0); }
+  assert.equal(draws, OIL_PATTERN_STEPS * 2 + 3);
+  baker.dispose(); other.dispose();
 });

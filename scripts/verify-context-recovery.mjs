@@ -102,8 +102,11 @@ try {
     const layer = model.applyPreset(model.createLayer(kind), id);
     const project = { ...model.createProject(), name: `Recovery ${id}`, layers: [layer] };
     await fs.writeFile(fixture, JSON.stringify(project));
+    const previous = await picture();
     await page.getByRole('button', { name: 'Open', exact: true }).click();
     await page.waitForFunction(id => window.studio.loadAutosave().then(p => p?.id === id), project.id);
+    // The last look stays up until the new one is ready (Oil grows its ink first), so it must not become the reference.
+    for (const until = Date.now() + 20000; difference(await picture(), previous) < .5 && Date.now() < until;) await page.waitForTimeout(100);
     try { await exercise(`${kind} / ${id}`, perInstrument, kind === 'morphogen'); }
     catch (error) { failures.push(error.message); console.error(`FAIL ${error.message}`); await page.locator('.error-toast button').first().click().catch(() => {}); }
   }

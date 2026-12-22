@@ -23,6 +23,8 @@ export const OIL_PATTERN_STEPS = 5000;
 /** Steps sent to the graphics card at a time. All of them at once held up every window, the wall included, for about three seconds. */
 const OIL_STEPS_PER_TURN = 10;
 const MAX_TILES = 4;
+/** Finished tiles as plain numbers, shared by every renderer in this window: a graphics reset or a second renderer never grows one again. */
+const grown = new Map<number, Uint16Array>();
 
 const common = /* glsl */`
 precision highp float;
@@ -99,7 +101,7 @@ export class OilPatternBaker {
   private readonly stepMaterial: THREE.ShaderMaterial;
   private readonly packMaterial: THREE.ShaderMaterial;
   /** Finished tiles by seed, most recently used last. */
-  private readonly tiles = new Map<number, THREE.WebGLRenderTarget>();
+  private readonly tiles = new Map<number, { texture: THREE.Texture; dispose(): void }>();
   /** Milliseconds the last bake took to submit, for diagnostics. */
   lastBakeMs = 0;
   /** A bake under way, kept between frames while it is paced. */
@@ -137,12 +139,23 @@ export class OilPatternBaker {
       do await pause(); while (sent && wanted() && gl.clientWaitSync(sent, 0, 0) === gl.TIMEOUT_EXPIRED);
       gl.deleteSync(sent);
     }
+    const tile = this.tiles.get(seed);
+    if (!wanted() || grown.has(seed) || !(tile instanceof THREE.WebGLRenderTarget)) return;
+    grown.set(seed, this.pixels(tile));
+    if (grown.size > MAX_TILES * 2) grown.delete(grown.keys().next().value!);
   }
 
   /** The finished tile for this seed, growing it first if needed. */
   texture(seed: number, paced = this.paced()): THREE.Texture {
     const cached = this.tiles.get(seed);
     if (cached) { this.tiles.delete(seed); this.tiles.set(seed, cached); return cached.texture; }
+    const kept = grown.get(seed);
+    if (kept) {
+      const texture = new THREE.DataTexture(kept, OIL_PATTERN_SIZE, OIL_PATTERN_SIZE, THREE.RGBAFormat, THREE.HalfFloatType, THREE.UVMapping, THREE.RepeatWrapping, THREE.RepeatWrapping, THREE.LinearFilter, THREE.LinearFilter);
+      texture.needsUpdate = true;
+      this.keep(seed, texture);
+      return texture;
+    }
     const started = performance.now();
     const previous = this.renderer.getRenderTarget();
     if (this.baking && this.baking.seed !== seed) this.dropBake();
@@ -175,22 +188,31 @@ export class OilPatternBaker {
     }
     for (const [a, b] of pairs) { a.dispose(); b.dispose(); }
     this.baking = null;
-    this.tiles.set(seed, result);
-    // A few layers with different seeds can share the cache without regrowing.
-    while (this.tiles.size > MAX_TILES) {
-      const [oldest, tile] = this.tiles.entries().next().value!;
-      tile.dispose(); this.tiles.delete(oldest);
-    }
+    this.keep(seed, result);
     this.lastBakeMs = performance.now() - started;
     return result.texture;
   }
 
+  private keep(seed: number, tile: THREE.WebGLRenderTarget | THREE.DataTexture): void {
+    this.tiles.set(seed, tile instanceof THREE.Texture ? { texture: tile, dispose: () => tile.dispose() } : tile);
+    // A few layers with different seeds can share the cache without regrowing.
+    while (this.tiles.size > MAX_TILES) {
+      const [oldest, old] = this.tiles.entries().next().value!;
+      old.dispose(); this.tiles.delete(oldest);
+    }
+  }
+
+  private pixels(tile: THREE.WebGLRenderTarget): Uint16Array {
+    const values = new Uint16Array(OIL_PATTERN_SIZE * OIL_PATTERN_SIZE * 4);
+    this.renderer.readRenderTargetPixels(tile, 0, 0, OIL_PATTERN_SIZE, OIL_PATTERN_SIZE, values);
+    return values;
+  }
+
   /** Reads the tile back (r, g, b per texel as floats), for tests and tuning. */
   read(seed: number): Float32Array {
-    const tile = this.tiles.get(seed) ?? (this.texture(seed), this.tiles.get(seed)!);
-    const bytes = new Uint16Array(OIL_PATTERN_SIZE * OIL_PATTERN_SIZE * 4);
-    this.renderer.readRenderTargetPixels(tile, 0, 0, OIL_PATTERN_SIZE, OIL_PATTERN_SIZE, bytes);
-    return Float32Array.from(bytes, THREE.DataUtils.fromHalfFloat);
+    this.texture(seed);
+    const tile = this.tiles.get(seed)!;
+    return Float32Array.from(tile instanceof THREE.WebGLRenderTarget ? this.pixels(tile) : grown.get(seed)!, THREE.DataUtils.fromHalfFloat);
   }
 
   release(): void { this.dropBake(); for (const tile of this.tiles.values()) tile.dispose(); this.tiles.clear(); }
