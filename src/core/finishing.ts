@@ -341,6 +341,29 @@ export const SORT_PARAMETERS:ParameterDefinition[]=[
  {key:'sortSwingDepth',label:'Swing depth',min:0,max:0.5,step:.01,default:0.15,section:'Material',description:'How far the range swings.'},
  {key:'sortSpin',label:'Spin per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'Whole turns of the sort lines per loop. Loops close exactly.'},
 ];
+/** Strata: adds up brightness along rays and draws the total as glowing contour lines. Off by default (Strata 0). */
+export const STRATA_PARAMETERS:ParameterDefinition[]=[
+ {key:'strataAmount',label:'Strata',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the lines. 0 is off.'},
+ {key:'strataShape',label:'Shape',min:0,max:1,step:1,default:0,section:'Shape',description:'Lines build up along parallel rays, or along a fan from a centre.'},
+ {key:'strataAngle',label:'Angle',min:-180,max:180,step:.5,default:90,section:'Shape',description:'The direction lines build up in, in degrees.'},
+ {key:'strataCentreX',label:'Centre X',min:-1,max:1,step:.005,default:0,section:'Shape',description:'Where the fan starts, across the frame. Past 0.5 is outside it.'},
+ {key:'strataCentreY',label:'Centre Y',min:-1,max:1,step:.005,default:-.5,section:'Shape',description:'Where the fan starts, up the frame. Past 0.5 is outside it.'},
+ {key:'strataPivot',label:'Pivot',min:-1,max:1,step:.005,default:0,section:'Shape',description:'Slides the calm line that everything flows away from.'},
+ {key:'strataDensity',label:'Density',min:0,max:1,step:.005,default:.5,section:'Shape',description:'How many lines the same brightness makes.'},
+ {key:'strataWidth',label:'Line width',min:.5,max:6,step:.05,default:1.5,section:'Shape',description:'In pixels at 1080 lines.'},
+ {key:'strataCarry',label:'Carry',min:0,max:1,step:.01,default:.2,section:'Shape',description:'0 runs lines straight on past the subject; higher repeats them outward.'},
+ {key:'strataBlack',label:'Black level',min:0,max:.9,step:.005,default:.03,section:'Material',description:'Anything darker adds nothing. Raise it to clear a grey background.'},
+ {key:'strataFill',label:'Fill',min:0,max:1,step:.01,default:.15,section:'Material',description:'Colour between the lines.'},
+ {key:'strataShade',label:'Shade',min:0,max:1,step:.01,default:0,section:'Material',description:'Lets the light and shadow of the layer show through, so a face or a form reads under the lines.'},
+ {key:'strataGround',label:'Ground',min:0,max:1,step:.01,default:1,section:'Material',description:'Black behind the lines where the layer was. 0 floats the lines over the layers below.'},
+ {key:'strataDots',label:'Dots',min:0,max:1,step:.01,default:0,section:'Material',description:'Breaks the most crowded lines into sparkle.'},
+ {key:'strataColours',label:'Colours',min:0,max:10,step:1,default:0,section:'Material',description:'The layer palette, or a ready-made set.'},
+ {key:'strataSpread',label:'Colour spread',min:0,max:4,step:.01,default:1,section:'Material',description:'How quickly the colours change from line to line.'},
+ {key:'strataFlow',label:'Flow',min:-240,max:240,step:1,default:20,section:'Motion',description:'Lines passing any point per loop, away from the pivot or towards it. Loops close exactly.'},
+ {key:'strataColourFlow',label:'Colour flow',min:-16,max:16,step:1,default:1,section:'Motion',description:'Whole turns of the colours per loop. Loops close exactly.'},
+ {key:'strataPush',label:'Push',min:0,max:4,step:.01,default:0,section:'Motion',description:'Shoves every line outward by this many lines. Made for sound and MIDI.'},
+ {key:'strataSafety',label:'Safety',min:0,max:2,step:1,default:1,section:'Motion',description:'Caps the two flows: Gentle 3 lines a second, Show 8, Open no cap. It does not cover Push, animated controls or a fast source, and no setting is a certified photosensitivity test.'},
+];
 export const FINISH_PARAMETERS:ParameterDefinition[]=[
  {key:'toneContrast',label:'Tonal contrast',min:.5,max:2,step:.01,default:1,section:'Material',description:'Luminance contrast around the pivot, preserving colour ratios.'},
  {key:'tonePivot',label:'Contrast pivot',min:.05,max:.75,step:.01,default:.18,section:'Material',description:'Anchor for Tonal contrast. Neutral contrast leaves the pivot inactive.'},
@@ -371,6 +394,7 @@ export const FINISH_PARAMETERS:ParameterDefinition[]=[
  ...POLAR_PARAMETERS,
  ...MIRROR_PARAMETERS,
  ...SORT_PARAMETERS,
+ ...STRATA_PARAMETERS,
 ];
 export const FINISH_KEYS=FINISH_PARAMETERS.map(p=>p.key);
 export const TOON_KEYS=TOON_PARAMETERS.map(p=>p.key);
@@ -386,6 +410,7 @@ export const DROP_KEYS=DROP_PARAMETERS.map(p=>p.key);
 export const CRT_KEYS=CRT_PARAMETERS.map(p=>p.key);
 export const JPEG_KEYS=JPEG_PARAMETERS.map(p=>p.key);
 export const SORT_KEYS=SORT_PARAMETERS.map(p=>p.key);
+export const STRATA_KEYS=STRATA_PARAMETERS.map(p=>p.key);
 export const DATABEND_KEYS=DATABEND_PARAMETERS.map(p=>p.key);
 export const SPLIT_KEYS=SPLIT_PARAMETERS.map(p=>p.key);
 export const GRADIENT_KEYS=GRADIENT_PARAMETERS.map(p=>p.key);

@@ -6,7 +6,7 @@ import { type ComponentProps, type ReactNode } from 'react';
 import { LinkRow, ReactDevices, ReactTo, linkFor } from './ReactControls';
 import { LIVE_REACTIONS, MAX_LIVE_LINKS, liveReactionLinks, liveTargetOptions, liveTargetRange, type LiveReaction } from '../live/modulate';
 import { newItemId } from './mapActions';
-import { LINKS_BUDGET, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, PAINT_CONTROLS, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, type LiveSettings, type SignalKey } from '../live/settings';
+import { LINKS_BUDGET, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, PAINT_CONTROLS, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, STRATA_LIVE_CONTROLS, STRATA_LIVE_STARTS, type LiveSettings, type SignalKey, type StrataLiveKey } from '../live/settings';
 import { RELIEF_PALETTES, validateReliefPalette } from '../live/relief-palettes';
 import { rampHex } from '../live/colour';
 import { MorphogenPanel } from './MorphogenPanel';
@@ -15,6 +15,8 @@ import type { ReactivityEngine } from '../react/engine';
 import type { MeterStore } from '../react/meter';
 import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, SOLAR } from '../core/palettes';
 import { MeridianLiveControls } from './MeridianLiveControls';
+import { STRATA_SHAPES } from '../rendering/strata';
+import { RING_TIERS } from '../core/rings';
 
 const POSE_CONTROLS: SignalKey[] = ['poseEcho', 'poseCount', 'poseSpacing', 'poseFill'];
 const PALETTES: [string, string[]][] = [['Hot Signal', HOT_SIGNAL], ['Neon Strata', NEON_STRATA], ['Acid Drip', ACID_DRIP], ['Pop Portal', POP_PORTAL],
@@ -58,11 +60,16 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   const paletteName = PALETTES.find(([, colours]) => colours.join() === s.palette.join())?.[0] ?? '';
   const signalPaletteName = PALETTES.find(([, colours]) => colours.join() === s.signal.palette.join())?.[0] ?? '';
   const smokePaletteName = PALETTES.find(([, colours]) => colours.join() === s.smoke.palette.join())?.[0] ?? '';
+  const strataPaletteName = PALETTES.find(([, colours]) => colours.join() === s.strata.palette.join())?.[0] ?? '';
   const signal = s.look === 'signal', smoke = s.look === 'smoke';
   const setRelief = (change: Partial<ReliefSettings>) => update(v => ({ ...v, relief: { ...v.relief, ...change } }));
   const reliefPreset = RELIEF_PRESETS.find(p => (Object.keys(p.settings) as (keyof ReliefSettings)[]).every(k => p.settings[k] === s.relief[k]));
   const setSmoke = (change: Partial<LiveSettings['smoke']>) => update(v => ({ ...v, smoke: { ...v.smoke, ...change } }));
   const setSignal = (change: Partial<LiveSettings['signal']>) => update(v => ({ ...v, signal: { ...v.signal, ...change } }));
+  const setStrata = (change: Partial<LiveSettings['strata']>) => update(v => ({ ...v, strata: { ...v.strata, ...change } }));
+  const strataSliders = (group?: string) => STRATA_LIVE_CONTROLS.filter(c => c.group === group && !(s.strata.shape ? ['angle'] : ['centreX', 'centreY']).includes(c.key)).map(c =>
+    <Slider key={c.key} label={c.label} value={s.strata[c.key]} min={c.min} max={c.max} step={c.step} unit={c.key === 'angle' ? '°' : c.key === 'steady' ? ' s' : ''}
+      onChange={value => setStrata({ [c.key]: value })} react={reactFor(`live.strata.${c.key}`)} />);
   return <>
         <label className="stacked-label live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {s.look === 'morphogen' ? <MorphogenPanel s={s} update={update} reactFor={reactFor} midimix={midimix} /> : s.look === 'relief' ? <>
@@ -120,7 +127,22 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <LiveCheck help="Stops new frames and poses from being captured. Movement still bends the frame memory."><input aria-label="Hold frame memory" type="checkbox" checked={s.signal.hold} onChange={e => setSignal({ hold: e.target.checked })} />Hold frame memory</LiveCheck>
           <p className="live-note">Depth relief uses brightness as a depth map. Depth focus chooses the brightness plane that stays in place.</p>
         </> : s.look === 'meridian' ? <MeridianLiveControls s={s} update={update} reactFor={reactFor} />
-        : smoke ? <>
+        : s.look === 'strata' ? <>
+          <p className="live-note">People become lines that stream away from them. Moving pulls the lines in.</p>
+          <div className="live-starts" role="group" aria-label="Start from">{STRATA_LIVE_STARTS.map(start =>
+            <button key={start.label} className={`text-button ${s.strata.shape === start.shape && Object.entries(start.values).every(([k, v]) => s.strata[k as StrataLiveKey] === v) ? 'on' : ''}`} onClick={() => setStrata({ ...start.values, shape: start.shape })}>{start.label}</button>)}</div>
+          <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={strataPaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setStrata({ palette: [...found[1]] }); }}>
+            {!strataPaletteName && <option value="">Custom</option>}{PALETTES.map(([name]) => <option key={name}>{name}</option>)}</select></label>
+          <div className="live-swatches">{s.strata.palette.slice(0, 5).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
+          <label className="stacked-label">Shape<select aria-label="Shape" value={s.strata.shape} onChange={e => setStrata({ shape: Number(e.target.value) })}>{STRATA_SHAPES.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
+          {strataSliders()}
+          <details><summary>Lines and colour</summary>{strataSliders('Lines')}</details>
+          <details><summary>Camera</summary>
+            <LiveCheck help="Only people make lines. The picture stays black while detection loads."><input aria-label="Remove background" type="checkbox" checked={s.strata.removeBackground} onChange={e => setStrata({ removeBackground: e.target.checked })} />Remove background</LiveCheck>
+            {strataSliders('Camera')}
+          </details>
+          <label className="stacked-label" title="Limits how fast Flow and Colour flow may run. Push and quick movement are not limited.">Safety<select aria-label="Safety" value={s.strata.safety} onChange={e => setStrata({ safety: Number(e.target.value) })}>{RING_TIERS.map((t, i) => <option key={t.name} value={i}>{t.name}</option>)}</select></label>
+        </> : smoke ? <>
           <p className="live-note">People are made of smoke. Moving tears it off them.</p>
           <div className="live-starts" role="group" aria-label="Start from">{SMOKE_STARTS.map(start =>
             <button key={start.id} className={`text-button ${Object.entries(start.values).every(([k, v]) => s.smoke[k as keyof typeof start.values] === v) ? 'on' : ''}`} onClick={() => setSmoke({ ...start.values })}>{start.label}</button>)}</div>

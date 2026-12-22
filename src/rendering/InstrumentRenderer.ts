@@ -52,6 +52,7 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
    // Overrides the parameter uniforms: the governed warp, and no Organic (hidden here; the kind's own flow replaces it).
    uWarp:f.warp,uOrganic:0};
  },
+ strata:()=>({uOrganic:0}),
 };
 const rdCommon=/* glsl */`
 precision highp float;varying vec2 vUv;

@@ -26,6 +26,7 @@ const RECIPES = {
   // Almost the whole range sorted down runs as tall as the card, on the source turned a quarter, so its bands and the
   // streaks both run straight down.
   sort: { rotation: 1.5708, sortAmount: 1, sortShape: 0, sortAngle: 90, sortLow: .05, sortHigh: .95, sortLength: 2048, sortChance: 1 },
+  strata: { strataAmount: 1, strataAngle: 90, strataDensity: .42, strataWidth: 4, strataFill: .3, strataColours: 10 },
 };
 // --only=warp,liquid renders just those, so the thumbnails already in the app stay byte for byte.
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',').filter(Boolean);

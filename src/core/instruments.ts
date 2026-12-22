@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate','dotlattice','chromablocks'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate','dotlattice','chromablocks','strata'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -146,6 +146,18 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('barScroll','Scroll',-4,4,1,1,'Motion','Rolls the light through the blocks, up or down. Whole trips per loop.'),
   q('barSteps','Recompose',0,16,1,4,'Motion','How many times per loop the wall deals itself a new layout, block by block. 0 or 1 keeps one.'),
   q('barCycle','Colour trips',-4,4,1,1,'Motion','Whole trips each flat block makes round the palette per loop.')],
+ // The kind draws only a lit grey form; the shared Strata pass, always on here, turns it into lines (src/rendering/strata.ts).
+ strata:[...common().map(d=>d.key==='scale'?{...d,default:1}:d.key==='motion'?{...d,default:.6}:d),
+  q('formKind','Form',0,4,1,2,'Shape','What the lines are drawn from: windblown dunes, drifting bodies, a turning figure, two figures face to face, or a knotted rope.'),
+  q('formCount','Count',1,6,1,4,'Shape','How many bodies drift, or how many half twists the knot takes.'),
+  q('formBulk','Bulk',0,1,.01,.5,'Shape','How big the bodies are, or how thick the rope is.'),
+  q('formSpread','Spread',0,1,.01,.5,'Shape','How far apart the bodies or the two figures sit.'),
+  q('formFold','Fold',0,1,.01,.55,'Shape','How far the dunes fold over each other.'),
+  q('formTurn','Turn',-1,1,.005,0,'Shape','Turns the form to the left or right. Motion swings it around this.'),
+  q('formNod','Nod',-1,1,.005,0,'Shape','Tips the form up or down.'),
+  q('formDetail','Detail',0,1,.01,.2,'Shape','Fine relief on the surface, which roughens the lines.'),
+  q('formLight','Light',-180,180,.5,140,'Material','Where the light comes from, in degrees. Lines crowd on the lit side.'),
+  q('formRim','Rim light',0,1,.01,.45,'Material','Light along the outline, so the shadow side still makes lines.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -163,6 +175,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  texturecuts:[],
  glitchtunnel:[],
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
+ strata:[],
  fluted:[a('paneSeamA','Seam A',.2,.7,.005,.5,'Shape','Where the first seam sits, measured from the top of the frame.'),a('paneSeamB','Seam B',.6,.95,.005,.86,'Shape','Where the second seam sits, measured from the top of the frame; held at least 0.1 below seam A.'),a('fluteSway','Sway',0,1,.01,.3,'Motion','Slides the glimpse of field inside each flute; rib edges stay still.'),a('fluteStagger','Stagger',0,1,.01,.4,'Shape','A fixed random offset of each flute\'s glimpse.'),a('fluteHighlight','Highlight',0,1,.01,.3,'Material','Brightness of the pale edge on each rib.')],
  louvre:[a('totemFuse','Fuse',0,1,.01,.4,'Shape','How softly neighbouring shapes melt together.'),a('totemBob','Bob',0,1,.01,.5,'Motion','How far the front bead travels up and down.'),a('slatSeam','Slat edge',0,1,.01,.35,'Material','Shade under each slat edge.')],
  strands:[a('strandWaveAngle','Light wave angle',-Math.PI,Math.PI,.01,.6,'Motion','Direction the light wave travels.'),a('strandGlint','Glint',0,1,.01,.35,'Material','Pushes the brightest strands toward white.')],
@@ -196,6 +209,17 @@ const RING_LOOKS=[
  {id:'oil-ripple',name:'Oil Ripple',palette:['#ff8a1f','#c4143c','#ffe08a','#000000','#ffffff','#140305'],params:{...RING,ringWobble:1,ringWobbleScale:1,prismPatches:3,ringColour:1,ringEdge:.5,ringsLow:4,ringsHigh:20,prismAmount:1.2,ringFlow:1,ringWeight:.6,ringWeightDrift:.3,ringPaper:.85,warp:.6,warpScale:4}},
  {id:'infinite-tunnel',name:'Infinite Tunnel',palette:['#00e5ff','#ff2d9a','#ffe600','#000000','#ffffff','#04030f'],params:{...RING,ringSpacing:1,ringPlayback:1,ringsLow:14,ringsHigh:70,ringBreath:.35,ringFlow:3,ringWobble:.25,prismAmount:1.4,ringWeight:.5,ringWeightDrift:.5,ringColour:1,ringPaper:.9,prismSpin:1}},
  {id:'static-fan',name:'Static Fan',palette:['#ff0000','#00ff00','#0000ff','#000000','#ffffff','#000000'],params:{...RING,prismAmount:2.4,ringsLow:30,ringsHigh:200,ringWobble:.25,ringFlow:4,prismSpin:2,ringWeight:.4,ringWeightDrift:.8,prismPatches:2,ringTear:.6}},
+];
+// Strata: every look carries its own lines (the shared strata settings) and glow.
+const STRATA_LOOKS:{id:string;name:string;palette:string[];params:Record<string,number>}[]=[
+ {id:'strata-pillar',name:'Pillar',palette:['#ff2a2a','#ffb01e','#19e38a','#2f7bff','#8a35ff','#000000'],params:{formKind:2,formTurn:.12,strataPivot:.3,strataDensity:.45,strataCarry:0,strataFill:.5,strataShade:.75,strataSpread:1.1,strataFlow:24,glowMix:.55,glowThreshold:.35,glowSize:.4}},
+ {id:'strata-torch',name:'Torch',palette:['#ffb300','#ff5a00','#ffe45c','#d92500','#ff8a1f','#000000'],params:{formKind:2,formTurn:-.45,formNod:.15,formLight:35,strataShape:1,strataCentreY:-.62,strataPivot:-.45,strataDensity:.56,strataCarry:0,strataFill:.5,strataShade:.9,strataSpread:.6,strataFlow:30,glowMix:.65,glowThreshold:.35,glowSize:.45}},
+ {id:'strata-two',name:'Face to Face',palette:['#ff2d9a','#7a2cff','#22d3ff','#3a1bd6','#ff8ad0','#000000'],params:{formKind:3,formSpread:.42,formLight:90,formRim:.7,strataAngle:0,strataPivot:0,strataDensity:.52,strataCarry:0,strataFill:.45,strataShade:.5,strataSpread:.9,strataFlow:24,glowMix:.6,glowThreshold:.35,glowSize:.4}},
+ {id:'strata-violet-dunes',name:'Violet Dunes',palette:['#7b2cff','#ff3fc8','#2b1bd6','#39d8ff','#b06bff','#000000'],params:{formKind:0,scale:1.3,strataShape:1,strataCentreX:-.55,strataCentreY:-.6,strataPivot:-1,strataDensity:.42,strataFill:.55,strataShade:.6,strataSpread:.55,strataFlow:20,glowMix:.45,glowThreshold:.4,glowSize:.4}},
+ {id:'strata-blue-fall',name:'Blue Fall',palette:['#0a6bff','#35d6ff','#e8fbff','#1430c8','#4b8dff','#000000'],params:{formKind:1,formCount:6,formBulk:.6,formSpread:.9,strataAngle:90,strataPivot:-1,strataDensity:.68,strataCarry:.05,strataFill:.45,strataShade:.5,strataSpread:.5,strataFlow:30,glowMix:.65,glowThreshold:.35,glowSize:.45}},
+ {id:'strata-gold-knot',name:'Gold Knot',palette:['#ffc21a','#ff7a00','#fff0a8','#c23b00','#ffd95c','#000000'],params:{formKind:4,formCount:3,formBulk:.5,strataAngle:90,strataPivot:-1,strataDensity:.52,strataCarry:0,strataFill:.45,strataShade:.7,strataSpread:.5,strataFlow:24,glowMix:.55,glowThreshold:.35,glowSize:.4}},
+ {id:'strata-halo',name:'Halo',palette:['#d8f6ff','#38a0ff','#ffffff','#1560d8','#9ec8ff','#000000'],params:{formKind:2,formNod:-.3,strataShape:1,strataCentreY:.22,strataPivot:-1,strataDensity:.62,strataWidth:.8,strataCarry:0,strataFill:.25,strataShade:.8,strataDots:1,strataSpread:.5,strataFlow:40,glowMix:.5,glowThreshold:.45,glowSize:.35}},
+ {id:'strata-acid-wire',name:'Acid Wire',palette:['#c8ff1a','#19ffb0','#fff95c','#00c26e','#8dff3a','#000000'],params:{formKind:0,scale:.8,formFold:.85,strataAngle:35,strataPivot:0,strataDensity:.38,strataWidth:1.2,strataFill:0,strataCarry:0,strataSpread:.3,strataFlow:-16,glowMix:.45,glowThreshold:.35,glowSize:.3}},
 ];
 export interface InstrumentInfo {kind:InstrumentKind;name:string;description:string;palette:string[];looks:{id:string;name:string;params:Record<string,number>;palette?:string[]}[]}
 export const INSTRUMENTS:InstrumentInfo[]=[
@@ -256,6 +280,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'chroma-barcode',name:'Barcode',palette:['#ffffff','#c8d4e8','#ffffff','#ffffff','#ffffff','#000000'],params:{barRows:5,barWidth:.9,barUneven:.9,barSolid:.15,barGlow:0,barStripe:.6,barLine:1,barGap:.4,barFine:14,barFringe:0,barDetail:1.4,barSteps:8}},
   {id:'chroma-warp',name:'Light Speed',palette:['#ff00a0','#7a2cff','#0060ff','#ffe0ff','#00f0ff','#010008'],params:{barShape:4,barRows:9,barWidth:1.6,barUneven:.9,barMelt:.9,barSolid:.4,barGlow:1,barStripe:.2,barLine:0,barGap:.8,barFringe:1,barSlide:3,barDetail:1.3,glowMix:.7,glowThreshold:.3,glowSize:.6}},
   {id:'chroma-strike',name:'Light Organ',palette:['#ff1a00','#ff00b8','#2a3cff','#fff4d6','#ff6a00','#030002'],params:{barRows:9,barWidth:.3,barUneven:.3,barSolid:1,barGlow:.5,barStripe:.1,barLine:.1,barGap:.1,barSlide:0,barPulse:1,barHits:12,barSteps:2,glowMix:.8,glowThreshold:.25,glowSize:.45}}]},
+ {kind:'strata',name:'Strata',description:'Glowing contour lines that stream off a moving form',palette:STRATA_LOOKS[0].palette!,looks:STRATA_LOOKS},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

@@ -244,6 +244,32 @@ try {
     await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'paint' && v.source.kind === 'camera', 'the camera and Paint were not restored');
   });
+  await check('Strata can be chosen, starts from a look, saves its controls, takes a reaction and reaches the output', async () => {
+    await page.getByLabel('Look', { exact: true }).selectOption('strata');
+    await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
+    await page.getByLabel('Angle', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Centre X', { exact: true }).count(), 0, 'Across shows a centre');
+    await page.getByRole('button', { name: 'Torch', exact: true }).click();
+    await page.getByLabel('Centre X', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Angle', { exact: true }).count(), 0, 'Rays shows an angle');
+    await page.getByLabel('Glow', { exact: true }).fill('0.9');
+    await page.getByLabel('Palette', { exact: true }).selectOption('Solar');
+    await page.locator('summary', { hasText: /^Camera$/ }).click();
+    await page.getByLabel('Steady', { exact: true }).fill('0.2');
+    await until(() => lit(page, preview(page)), v => v > .03, 'Strata stayed dark', 160);
+    await page.screenshot({ path: path.join(out, 'strata.png') });
+    if (!await page.getByRole('button', { name: 'Movement on the bass', exact: true }).isVisible()) await page.locator('details.live-react > summary').click();
+    await page.getByRole('button', { name: 'Movement on the bass', exact: true }).click();
+    await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'strata' && v.strata.shape === 1 && v.strata.glow === .9 && v.strata.steady === .2 && v.links.some(l => l.target === 'live.strata.push'), 'Strata was not saved');
+    const opened = app.waitForEvent('window');
+    await page.getByRole('button', { name: 'Open output', exact: true }).click();
+    const output = await opened; await output.waitForLoadState();
+    await until(() => lit(output, output.locator('canvas')), v => v > .03, 'Strata did not reach the output', 160);
+    await page.getByRole('button', { name: 'Close output', exact: true }).click();
+    await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
+    await page.getByLabel('Look', { exact: true }).selectOption('paint');
+    await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
+  });
   await check('The MIDImix plays Morphogen: Solo + Bank Right, an amber and a red, each shown on the Live screen', async () => {
     await page.getByLabel('Look', { exact: true }).selectOption('morphogen');
     const line = page.getByRole('status').filter({ hasText: /^MIDImix:/ });
