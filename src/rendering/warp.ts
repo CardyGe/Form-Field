@@ -135,6 +135,148 @@ export function lumaDriver(value: number, threshold: number): number {
   return Math.fround(Math.min(1, (value - threshold) / (1 - threshold)));
 }
 
+const currentGLSL = /* glsl */`
+uniform vec2 uLiquidDrift;
+uniform float uSeed, uLiquidScale, uLiquidTurn;
+uniform int uLiquidStyle, uLiquidDetail;
+const float TAU = 6.28318530718;
+float latticeValue(vec2 cell) {
+  vec3 q = fract(vec3(cell.xyx) * .1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+/** Value noise with its slope: x is the value, yz the gradient. Same lattice as valueNoise. */
+vec3 sloped(vec2 x) {
+  vec2 i = floor(x), f = x - i, u = f * f * (3. - 2. * f), du = 6. * f * (1. - f);
+  float a = latticeValue(i), b = latticeValue(i + vec2(1., 0.)), c = latticeValue(i + vec2(0., 1.)), d = latticeValue(i + vec2(1., 1.));
+  float k = a - b - c + d;
+  return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du.x * (b - a + k * u.y), du.y * (c - a + k * u.x)) * 2. - vec3(1., 0., 0.);
+}
+
+/** Fractal noise on a closed circle, so whole cycles return exactly. The slope is per unit of the noise's own space,
+ * which keeps the current's speed the same at every Liquid scale. */
+vec3 liquidNoise(vec2 p) {
+  vec2 orbit = .5 * vec2(cos(uLiquidTurn), sin(uLiquidTurn)), start = vec2(uSeed * .53, uSeed * .29);
+  vec3 sum = vec3(0.);
+  float amplitude = 1., total = 0., frequency = 1.;
+  for (int i = 0; i < uLiquidDetail; i++) {
+    vec3 n = sloped(p * uLiquidScale * frequency + start + float(i) * 13. + orbit);
+    sum += vec3(amplitude * n.x, amplitude * frequency * n.yz);
+    total += amplitude; amplitude *= .5; frequency *= 2.;
+  }
+  return sum / total;
+}
+
+/** A quarter turn of a slope follows the noise's contour lines, so the current neither gathers nor thins the picture,
+ * except where the speed limit in liquidCurrent engages. */
+vec2 turned(vec2 slope) { return vec2(-slope.y, slope.x) * .5; }
+
+vec2 swirlCurrent(vec2 p) { return turned(liquidNoise(p).yz); }
+
+/** Ridge reshapes the noise as 1 - abs(2n - 1). With n in 0..1, 2n - 1 is the signed noise. The crease is
+ * rounded, because a current that flips instantly would tear the picture along it: slightly for Ridge, more for Chaos,
+ * where two ridges cross. */
+vec2 ridgeFrom(vec3 n, float round) { return turned(-n.x / sqrt(n.x * n.x + round) * n.yz); }
+
+/** Turns about the frame centre, with bands of faster and slower rotation travelling outward. Speed depends only on
+ * the radius, so alone this neither gathers nor thins the picture. Added to another current, the speed limit can. */
+vec2 spiralCurrent(vec2 p) {
+  float r = length(p);
+  return vec2(-p.y, p.x) / sqrt(r * r + .01) * (.5 + .25 * cos(TAU * uLiquidScale * r - uLiquidTurn));
+}
+
+vec2 liquidCurrent(vec2 p) {
+  vec2 v;
+  if (uLiquidStyle == 0) v = swirlCurrent(p);
+  else if (uLiquidStyle == 1) v = swirlCurrent(p) + uLiquidDrift * .6;
+  else if (uLiquidStyle == 2) v = ridgeFrom(liquidNoise(p), .0025);
+  else if (uLiquidStyle == 3) v = swirlCurrent(p) + spiralCurrent(p);
+  else {
+    // Chaos is Ridge plus Vortex. The ridges are read at a position they have already moved, once,
+    // and Swirl shares the first noise read.
+    vec3 n = liquidNoise(p);
+    v = ridgeFrom(liquidNoise(p + ridgeFrom(n, .02) * .2 / uLiquidScale), .02) + turned(n.yz) + spiralCurrent(p);
+  }
+  // Speed is at most 1, so a step never travels further than its share of the amount.
+  float speed = length(v);
+  return speed > 1. ? v / speed : v;
+}
+
+`;
+
+/** Rows of the baked current per frame height, fixed so every render size follows the same current. Fine noise takes more. */
+export function currentRows(scale: number, detail: number): number {
+  return scale * 2 ** (detail - 1) > 32 ? 1080 : 540;
+}
+
+/**
+ * Liquid's current, baked once a frame: each picture pixel follows it through up to 16 double steps, and the noise
+ * behind it costs far more than a texture read. `uCover` is the half extent it spans, in frame heights.
+ */
+export const currentFragment = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform vec2 uCover;
+${currentGLSL}
+void main() { gl_FragColor = vec4(liquidCurrent((vUv * 2. - 1.) * uCover), 0., 1.); }`;
+
+/** How far Luma Warp's softness blurs the driver (one sigma), in frame heights. */
+export const lumaSigma = (soft: number) => soft * .08;
+
+/**
+ * Rows of Luma Warp's driver picture for a frame height: at least four per sigma so the blur stays smooth when it is
+ * enlarged, at least an eighth of the frame so shrinking it skips no pixel, and in doubling steps so animating
+ * Softness rarely resizes it. Softness 0 keeps every pixel.
+ */
+export function driverRows(soft: number, height: number): number {
+  const need = Math.max(4 / Math.max(lumaSigma(soft), 1e-6), height / 8);
+  return Math.min(height, 135 * 2 ** Math.max(0, Math.ceil(Math.log2(need / 135) - 1e-9)));
+}
+
+/**
+ * Luma Warp's driver: the chosen channel in perceptual tone, rescaled above the threshold, then weighted by coverage so
+ * a soft edge fades out, in red, and the coverage itself in green. Colour is premultiplied, so it is made straight
+ * first. Each driver pixel averages the frame pixels under it.
+ */
+export const driverFragment = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform vec2 uPixel;
+uniform float uTaps, uLumaThreshold;
+uniform int uLumaChannel;
+vec2 driver(vec4 s) {
+  if (s.a <= .001) return vec2(0.);
+  vec3 c = clamp(s.rgb / s.a, 0., 1.);
+  float tone;
+  if (uLumaChannel == 0) tone = pow(dot(c, vec3(.2126, .7152, .0722)), 1. / 2.2);
+  else if (uLumaChannel == 4) {
+    vec3 p = pow(c, vec3(1. / 2.2));
+    float high = max(p.r, max(p.g, p.b));
+    tone = high > 0. ? (high - min(p.r, min(p.g, p.b))) / high : 0.;
+  } else tone = pow(uLumaChannel == 1 ? c.r : uLumaChannel == 2 ? c.g : c.b, 1. / 2.2);
+  return vec2(tone <= uLumaThreshold ? 0. : min(1., (tone - uLumaThreshold) / (1. - uLumaThreshold)), 1.) * min(s.a, 1.);
+}
+void main() {
+  vec2 sum = vec2(0.);
+  for (float y = .5; y < uTaps; y++) for (float x = .5; x < uTaps; x++) sum += driver(texture2D(uSource, vUv + (vec2(x, y) / uTaps - .5) * uPixel));
+  gl_FragColor = vec4(sum / (uTaps * uTaps), 0., 1.);
+}`;
+
+/** One direction of the driver's Gaussian blur: 21 reads over 2.5 sigma each way. */
+export const driverBlurFragment = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform vec2 uStep;
+void main() {
+  vec2 sum = vec2(0.);
+  float total = 0.;
+  for (int i = -10; i <= 10; i++) { float x = float(i) * .25, w = exp(-.5 * x * x); sum += w * texture2D(uSource, vUv + x * uStep).rg; total += w; }
+  gl_FragColor = vec4(sum / total, 0., 1.);
+}`;
+
 /**
  * The shared warp pass. Every warp adds to `warpedUv`, the one place a pixel's read position is decided,
  * so filtering, mirrored edges and colour fringes work the same for all of them.
@@ -144,25 +286,26 @@ export function lumaDriver(value: number, threshold: number): number {
 export const warpFragment = /* glsl */`
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D uSource, uBelow;
+uniform sampler2D uSource;
 uniform vec2 uResolution, uBendDirection;
-uniform float uAspect, uSeed, uBendAmount, uBendScale, uBendFalloff, uBendChroma, uBendTurn;
+uniform float uAspect, uBendAmount, uBendScale, uBendFalloff, uBendChroma, uBendTurn;
 uniform int uBendField, uBendDetail, uBendCount;
 uniform vec3 uBendPoints[8];
-uniform vec2 uLiquidDrift;
-uniform float uLiquidAmount, uLiquidScale, uLiquidTurn, uLiquidTrail, uLiquidChroma;
-uniform int uLiquidStyle, uLiquidSteps, uLiquidDetail;
+uniform sampler2D uCurrent, uDriver;
+uniform vec2 uCurrentCover;
+uniform vec4 uCurrentScale;
+uniform float uLiquidAmount, uLiquidTrail, uLiquidChroma;
+uniform int uLiquidSteps;
 uniform vec2 uLumaDirection;
-uniform float uLumaAmount, uLumaThreshold, uLumaSoft, uLumaChroma;
-uniform int uLumaSource, uLumaChannel, uLumaMode;
+uniform float uLumaAmount, uLumaSoft, uLumaChroma;
+uniform int uLumaSource, uLumaMode;
 uniform vec2 uPolarCentre;
 uniform float uPolarAmount, uPolarTwist, uMirrorAmount, uMirrorTurn;
 uniform int uPolarMode, uMirrorMode, uMirrorSegments;
 uniform mat3 uLayerView, uLayerInverse;
 uniform int uLayerMoved, uLayerBounded;
 uniform vec2 uLayerExtent, uPictureInset;
-const float TAU = 6.28318530718;
-const float PI = 3.14159265359;
+${currentGLSL}const float PI = 3.14159265359;
 const int WARP_TAPS = 4;
 const int TRAIL_SAMPLES = 8;
 
@@ -178,12 +321,6 @@ vec2 wavesField(vec2 p) {
   float k = TAU * uBendScale;
   return across * .8 * sin(k * dot(p, uBendDirection) + uBendTurn + uSeed)
     + uBendDirection * .6 * sin(k * .618 * dot(p, across) - uBendTurn + uSeed * 1.7);
-}
-
-float latticeValue(vec2 cell) {
-  vec3 q = fract(vec3(cell.xyx) * .1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
 }
 
 float valueNoise(vec2 x) {
@@ -251,62 +388,10 @@ vec2 bendField(vec2 p) {
   return withinReach(plasmaField(p) * PLASMA_GAIN);
 }
 
-/** Value noise with its slope: x is the value, yz the gradient. Same lattice as valueNoise. */
-vec3 sloped(vec2 x) {
-  vec2 i = floor(x), f = x - i, u = f * f * (3. - 2. * f), du = 6. * f * (1. - f);
-  float a = latticeValue(i), b = latticeValue(i + vec2(1., 0.)), c = latticeValue(i + vec2(0., 1.)), d = latticeValue(i + vec2(1., 1.));
-  float k = a - b - c + d;
-  return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du.x * (b - a + k * u.y), du.y * (c - a + k * u.x)) * 2. - vec3(1., 0., 0.);
-}
-
-/** Fractal noise on a closed circle, so whole cycles return exactly. The slope is per unit of the noise's own space,
- * which keeps the current's speed the same at every Liquid scale. */
-vec3 liquidNoise(vec2 p) {
-  vec2 orbit = .5 * vec2(cos(uLiquidTurn), sin(uLiquidTurn)), start = vec2(uSeed * .53, uSeed * .29);
-  vec3 sum = vec3(0.);
-  float amplitude = 1., total = 0., frequency = 1.;
-  for (int i = 0; i < uLiquidDetail; i++) {
-    vec3 n = sloped(p * uLiquidScale * frequency + start + float(i) * 13. + orbit);
-    sum += vec3(amplitude * n.x, amplitude * frequency * n.yz);
-    total += amplitude; amplitude *= .5; frequency *= 2.;
-  }
-  return sum / total;
-}
-
-/** A quarter turn of a slope follows the noise's contour lines, so the current neither gathers nor thins the picture,
- * except where the speed limit in liquidCurrent engages. */
-vec2 turned(vec2 slope) { return vec2(-slope.y, slope.x) * .5; }
-
-vec2 swirlCurrent(vec2 p) { return turned(liquidNoise(p).yz); }
-
-/** Ridge reshapes the noise as 1 - abs(2n - 1). With n in 0..1, 2n - 1 is the signed noise. The crease is
- * rounded very slightly, because a current that flips instantly would tear the picture along it. */
-vec2 ridgeFrom(vec3 n) { return turned(-n.x / sqrt(n.x * n.x + .0025) * n.yz); }
-
-vec2 ridgeCurrent(vec2 p) { return ridgeFrom(liquidNoise(p)); }
-
-/** Turns about the frame centre, with bands of faster and slower rotation travelling outward. Speed depends only on
- * the radius, so alone this neither gathers nor thins the picture. Added to another current, the speed limit can. */
-vec2 spiralCurrent(vec2 p) {
-  float r = length(p);
-  return vec2(-p.y, p.x) / sqrt(r * r + .01) * (.5 + .25 * cos(TAU * uLiquidScale * r - uLiquidTurn));
-}
-
-vec2 liquidCurrent(vec2 p) {
-  vec2 v;
-  if (uLiquidStyle == 0) v = swirlCurrent(p);
-  else if (uLiquidStyle == 1) v = swirlCurrent(p) + uLiquidDrift * .6;
-  else if (uLiquidStyle == 2) v = ridgeCurrent(p);
-  else if (uLiquidStyle == 3) v = swirlCurrent(p) + spiralCurrent(p);
-  else {
-    // Chaos is Ridge plus Vortex. The ridges are read at a position they have already moved, once,
-    // and Swirl shares the first noise read.
-    vec3 n = liquidNoise(p);
-    v = ridgeCurrent(p + ridgeFrom(n) * .2 / uLiquidScale) + turned(n.yz) + spiralCurrent(p);
-  }
-  // Speed is at most 1, so a step never travels further than its share of the amount.
-  float speed = length(v);
-  return speed > 1. ? v / speed : v;
+/** The current at a position: the baked field, or worked out in full for a read that strays past what it covers. */
+vec2 currentAt(vec2 p) {
+  if (abs(p.x) >= uCurrentCover.x || abs(p.y) >= uCurrentCover.y) return liquidCurrent(p);
+  return texture2D(uCurrent, p * uCurrentScale.xy + uCurrentScale.zw).xy;
 }
 
 /** Trail samples behind the final position, as offsets so later warps carry them along. Slot 0 is the head. */
@@ -328,7 +413,7 @@ vec2 liquidUv(vec2 uv) {
   float stride = float(uLiquidSteps) / max(1., float(count - 1));
   for (int s = 0; s < uLiquidSteps; s++) {
     if (next < count - 1 && s == int(floor(float(next) * stride + .5))) { path[next] = p; next++; }
-    p += liquidCurrent(p + liquidCurrent(p) * h * .5) * h;
+    p += currentAt(p + currentAt(p) * h * .5) * h;
   }
   trailCount = count;
   if (count > 1) {
@@ -345,39 +430,26 @@ vec2 liquidUv(vec2 uv) {
 vec2 mirrored(vec2 uv);
 vec2 heldUv(vec2 at);
 
-/** The driver at one position: the chosen channel in perceptual tone, rescaled above the threshold, then weighted by
- * coverage so a soft edge fades out. Colour is premultiplied, so it is made straight first. Uncovered pixels give 0. */
+/** The driver at one position, from the softened driver picture. The layer below melts the picture past its own soft
+ * edge. This layer's driver is its picture, so it is read where the picture is read and divided by the softened
+ * coverage: near its edge it keeps its level instead of fading toward the empty frame. */
 float lumaRead(vec2 at) {
-  // This layer's driver is its picture, so under the picture rule it is read where the picture is read.
-  vec4 s = uLumaSource == 1 ? texture2D(uBelow, mirrored(at)) : texture2D(uSource, mirrored(heldUv(at)));
-  if (s.a <= .001) return 0.;
-  vec3 c = clamp(s.rgb / s.a, 0., 1.);
-  float tone;
-  if (uLumaChannel == 0) tone = pow(dot(c, vec3(.2126, .7152, .0722)), 1. / 2.2);
-  else if (uLumaChannel == 4) {
-    vec3 p = pow(c, vec3(1. / 2.2));
-    float high = max(p.r, max(p.g, p.b));
-    tone = high > 0. ? (high - min(p.r, min(p.g, p.b))) / high : 0.;
-  } else tone = pow(uLumaChannel == 1 ? c.r : uLumaChannel == 2 ? c.g : c.b, 1. / 2.2);
-  float driven = tone <= uLumaThreshold ? 0. : min(1., (tone - uLumaThreshold) / (1. - uLumaThreshold));
-  return driven * min(s.a, 1.);
+  if (uLumaSource == 1) return texture2D(uDriver, mirrored(at)).r;
+  vec2 d = texture2D(uDriver, mirrored(heldUv(at))).rg;
+  return d.r / max(d.g, .001);
 }
 
-/** The blurred driver in x and its slope per frame height in yz, from one symmetric nine-read kernel.
- * The slope needs some reach even at softness 0, and the value eases onto the centre read below that reach. */
+/** The driver in x and its slope per frame height in yz, from one symmetric eight-read kernel. */
 vec3 lumaField(vec2 at) {
-  float blur = uLumaSoft * .03, reach = max(blur, .002), centre = lumaRead(at);
-  if (uLumaMode == 0 && blur <= 0.) return vec3(centre, 0., 0.);
-  vec2 unit = reach / vec2(uAspect, 1.);
-  float sum = centre * 4.;
-  vec2 slope = vec2(0.);
+  if (uLumaMode == 0) return vec3(lumaRead(at), 0., 0.);
+  float reach = max(uLumaSoft * .03, .002);
+  vec2 unit = reach / vec2(uAspect, 1.), slope = vec2(0.);
   for (int i = 0; i < 8; i++) {
     vec2 p = i == 0 ? vec2(1., 0.) : i == 1 ? vec2(-1., 0.) : i == 2 ? vec2(0., 1.) : i == 3 ? vec2(0., -1.)
       : i == 4 ? vec2(.5, .5) : i == 5 ? vec2(-.5, .5) : i == 6 ? vec2(.5, -.5) : vec2(-.5, -.5);
-    float weight = i < 4 ? 1. : 2., d = lumaRead(at + p * unit) * weight;
-    sum += d; slope += d * p;
+    slope += lumaRead(at + p * unit) * (i < 4 ? 1. : 2.) * p;
   }
-  return vec3(mix(centre, sum / 16., clamp(blur / .002, 0., 1.)), slope / (4. * reach));
+  return vec3(0., slope / (4. * reach));
 }
 
 /** Luma moves the read position by the driver. This layer's driver is read where earlier warps already put the pixel;
@@ -385,6 +457,8 @@ vec3 lumaField(vec2 at) {
 vec2 lumaUv(vec2 uv) {
   vec2 frame = vec2(uAspect, 1.);
   vec3 field = lumaField(uLumaSource == 1 ? vUv : uv);
+  // Empty pixels have no driver, so nothing outside this layer's picture moves.
+  if (uLumaSource == 0) field *= min(texture2D(uSource, mirrored(heldUv(uv))).a, 1.);
   vec2 along = uLumaDirection * field.x;
   if (uLumaMode != 0) {
     // A full-tone change across a tenth of the frame nears full strength. The length stays under 1 and eases through 0.

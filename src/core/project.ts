@@ -1338,6 +1338,8 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const params = structuredClone(object(layer.params, `${path}.params`));
   // A Meridian saved before Pulse existed keeps the look it was made with.
   if (kind === 'meridian' && !own(params, 'scoreStyle')) params.scoreStyle = SCORE_STYLE_DENSE;
+  // Characters saved before they had Brightness keep their look.
+  if (!own(params, 'charBrightness') && (Number(params.charAmount) > 0 || own((layer.modulations ?? {}) as object, 'charAmount'))) params.charBrightness = 1;
   // These additive schema-1 controls postdate the original instrument formats.
   // Normalize only absent fields; explicit invalid values and unknown keys still fail.
   for (const key of [...(ADDED_FIELDS[kind] ?? []),...FINISH_KEYS,...(isInstrument(kind)?INSTRUMENT_UPGRADE_KEYS[kind]:[])]) {
