@@ -17,8 +17,8 @@ import { stageFromPointer, stagePixelsPerScreenPixel } from '../map/geometry';
 import { useCommands, useContextKeys } from '../commands/CommandProvider';
 import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-commands';
 import { hitShape, isCurved } from '../map/outline';
-import { snapPoint, type SnapTarget } from '../map/snap';
-import { dragEdit, MIN_DRAG_PX, type Drag, type EditDrag } from '../map/stageDrag';
+import { RELEASE_PX, SNAP_PX, snapPoint, type Snapped } from '../map/snap';
+import { dragEdit, MIN_DRAG_PX, UNSNAPPED, type Drag } from '../map/stageDrag';
 import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, grabOffset, marqueeSelect, pick, pickable, samePick, selectionBox, type Picked } from '../map/gestures';
 import { EditGrouper } from '../map/undo-group';
 import { hoverCursor } from '../map/hover';
@@ -58,7 +58,7 @@ const REASONS: Record<string, string> = {
   'too-many-layers': 'A shape\'s composition can have at most four layers', 'bad-composition': 'That composition could not be read',
 };
 const COLOURS = ['#ff3b30', '#34c759', '#0a84ff', '#ffcc00', '#bf5af2', '#ff9f0a'];
-const REACH_PX = 10;         // snapping reach and the Pen's close-on-first-point radius (pixels on screen); GRAB_PX is the grab radius
+const REACH_PX = 10;         // the Pen's close-on-first-point radius (pixels on screen); GRAB_PX is the grab radius, SNAP_PX the snapping reach
 const HANDLE_SIZE_PX = 12;   // point handle size (pixels on screen)
 const PHOTO_SIZE = { width: STAGE_SIZE.width, height: STAGE_SIZE.height };
 const TOOLS: { tool: MapTool; label: string; key: string; title: string }[] = [
@@ -151,8 +151,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // progress the stage and the wall show its preview (map.shownNow); the real show changes only on release.
   // refused: a drag position that would be refused, red on this screen only, while the wall keeps the last valid picture.
   // hovered: what a press would grab (Select tool only), lit before the press.
-  const live = useRef<{ refused: { show: ShowDocument; ids: string[] } | null; hover: Point | null; hovered: Picked | null; marquee: { a: Point; b: Point } | null; snapped: SnapTarget | null }>(
-    { refused: null, hover: null, hovered: null, marquee: null, snapped: null }).current;
+  const live = useRef<{ refused: { show: ShowDocument; ids: string[] } | null; hover: Point | null; hovered: Picked | null; marquee: { a: Point; b: Point } | null; snapped: Snapped }>(
+    { refused: null, hover: null, hovered: null, marquee: null, snapped: UNSNAPPED }).current;
   const drawing = useRef<{ playing: boolean; frame: number; draw: (now: number) => void }>({ playing: false, frame: 0, draw: () => {} }).current;
   /** Draws the stage at the next frame, unless it is being drawn every frame already. */
   const requestDraw = () => { if (!drawing.playing) drawing.frame ||= requestAnimationFrame(now => { drawing.frame = 0; drawing.draw(now); }); };
@@ -334,9 +334,14 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       ctx.save(); ctx.setLineDash([6 * k, 4 * k]); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1 * k; ctx.fillStyle = 'rgba(255,255,255,0.08)';
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.restore();
     }
-    if (d.snapped) {
-      const c = stagePx(d.snapped.at);
+    // What a drag snapped to: a ring on a corner or side, a line through whatever lined up.
+    if (d.snapped.target && (d.snapped.target.kind === 'point' || d.snapped.target.kind === 'side')) {
+      const c = stagePx(d.snapped.target.at);
       ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.arc(c.x, c.y, 7 * k, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (const g of d.snapped.guides) {
+      const a = stagePx(g.axis === 'x' ? { x: g.at, y: g.from } : { x: g.from, y: g.at }), b = stagePx(g.axis === 'x' ? { x: g.at, y: g.to } : { x: g.to, y: g.at });
+      ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 1 * k; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
     // The handles that may sit outside the stage are drawn on the layer over the whole stage area, in stage pixels.
     const o = handles.current, area = o?.parentElement, c = canvas.current;
@@ -401,16 +406,19 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const reasonText = (reason: string) => REASONS[reason] ?? reason;
   const reach = () => ({ reachPx: GRAB_PX * screenScale(), outsetPx: BOX_OUTSET_PX * screenScale(), turnPx: TURN_PX * screenScale() });
   /** What a drag is held to: the keys down, and how far snapping reaches (off when switched off, or while Ctrl or ⌘ is held). */
-  const modsOf = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }) => ({ shift: e.shiftKey, alt: e.altKey, snap: map.snap && !e.ctrlKey && !e.metaKey ? REACH_PX * screenScale() : null });
+  const modsOf = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }) => ({ shift: e.shiftKey, alt: e.altKey, snap: map.snap && !e.ctrlKey && !e.metaKey ? { pull: SNAP_PX * screenScale(), release: RELEASE_PX * screenScale(), held: live.snapped.held } : null,
+    unseen: map.soloed.length ? map.show.shapes.filter(s => !map.soloed.includes(s.id)).map(s => s.id) : [] });
   const snapped = (at: Point, e: Parameters<typeof modsOf>[0]): Point => {
-    const reach = modsOf(e).snap, r = reach === null ? { at, target: null } : snapPoint(at, map.show, { shapeIds: [] }, reach);
-    show({ snapped: r.target });
-    return r.at;
+    const { snap, unseen } = modsOf(e);
+    if (snap === null) { show({ snapped: UNSNAPPED }); return at; }
+    const { at: to, ...snapped } = snapPoint(at, map.show, { shapeIds: unseen }, snap);
+    show({ snapped });
+    return to;
   };
   const selection = () => ({ ids: map.selectedIds, ring: map.selectedRing, index: map.selectedIndex });
   const colourFor = () => COLOURS[map.show.shapes.length % COLOURS.length];
 
-  const clearDrag = () => { drag.current = null; map.setPreview(null); setDragNote(null); show({ refused: null, marquee: null, snapped: null }); };
+  const clearDrag = () => { drag.current = null; map.setPreview(null); setDragNote(null); show({ refused: null, marquee: null, snapped: UNSNAPPED }); };
 
   /** Closes the Pen outline: a new shape, or a hole in the shape it was started in. A refused outline keeps the Pen open. */
   const closePen = () => {
@@ -461,6 +469,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       drag.current = { kind: 'pen-handle' };
     } else if (tool !== 'select') {
       drag.current = { kind: 'draw', tool, start: snapped(raw, e), id: newId(), hole: holeTarget(raw, e.altKey), colour: colourFor() };
+      live.snapped = { ...live.snapped, held: [] }; // the start's snap has no hold on the other corner
     } else {
       const free = pointerFree(e);
       const picked = pick(free, map.show, selection(), reach(), { shift: e.shiftKey, alt: e.altKey }, map.soloed);
@@ -554,7 +563,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   };
 
   const finishDrag = (e: PointerEvent<HTMLElement>, commit: boolean) => {
-    const d = drag.current;
+    const d = drag.current, mods = modsOf(e); // read before the drag is cleared, so a release snaps as the last move did
     clearDrag();
     // Still over the stage: look again from here, so the light and cursor follow the click (or the cancelled drag) without a move.
     const r = e.currentTarget.getBoundingClientRect();
@@ -583,7 +592,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     }
     if (d.kind === 'move' && !moved && map.selectedIds.length > 1) { map.setSelection(d.pressed); return; }
     if ((d.kind === 'point' || d.kind === 'handle' || d.kind === 'move' || d.kind === 'box' || d.kind === 'pin' || d.kind === 'corner') && !moved) return; // a plain click only selects
-    const { action } = dragEdit(map.show, d, raw, modsOf(e));
+    const { action } = dragEdit(map.show, d, raw, mods);
     if (!action) return;
     if (!map.dispatch(action)) return;
     if (action.type === 'addShape') map.setSelection(action.id);
@@ -603,7 +612,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   };
 
   /** Changing tool abandons an open Pen outline; choosing the Pen again keeps it. */
-  const chooseTool = (tool: MapTool) => { if (tool === 'pen' && penRef.current) return; setPen(null); show({ hover: null, snapped: null }); map.setTool(tool); };
+  const chooseTool = (tool: MapTool) => { if (tool === 'pen' && penRef.current) return; setPen(null); show({ hover: null, snapped: UNSNAPPED }); map.setTool(tool); };
 
   // The Details panel or the Sound & MIDI panel; the meters run only while the second is open.
 
@@ -630,7 +639,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       case 'redo': map.redo(); return true;
       case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); return false;
       case 'close': if (!penRef.current) return false; closePen(); return true;
-      case 'deselect': if (drag.current) { clearDrag(); return false; } if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); show({ hover: null, snapped: null }); } else map.setSelection(null); return false;
+      case 'deselect': if (drag.current) { clearDrag(); return false; } if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); show({ hover: null, snapped: UNSNAPPED }); } else map.setSelection(null); return false;
+      case 'snap': map.setSnap(!map.snap); return true;
       case 'select-all': map.selectMany(map.show.shapes.filter(s => isShapeShown(map.show, s)).map(s => s.id)); return true;
       case 'group': act.group(); return true;
       case 'ungroup': act.ungroup(shape?.groupId ?? null); return true;
@@ -698,7 +708,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       { kind: 'separator' },
       { kind: 'item', label: 'Test grid', checked: map.testGrid, onSelect: () => map.setTestGrid(!map.testGrid) },
       { kind: 'item', label: 'Blackout', checked: map.blackout, onSelect: () => map.setBlackout(!map.blackout) },
-      { kind: 'item', label: 'Snap', checked: map.snap, onSelect: () => map.setSnap(!map.snap) },
+      { kind: 'item', label: 'Snap', shortcut: '⌥S', checked: map.snap, onSelect: () => map.setSnap(!map.snap) },
       { kind: 'item', label: map.show.photo ? 'Change the room photo…' : 'Add a photo of the room…', onSelect: () => photoInput.current?.click() },
       ...(map.selectedIds.length ? [{ kind: 'separator' } as const, { kind: 'item', label: 'Deselect', shortcut: 'Esc', onSelect: () => map.setSelection(null) } as const] : []),
     ];
@@ -875,8 +885,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           })()}
           <span className="map-sep" aria-hidden="true" />
           <button className="text-button map-photo-button" disabled={!map.loaded} title="A photograph of the room or object you are mapping, to trace over. Only on this screen: it never reaches the projector. You can also drop a picture on the stage." onClick={() => photoInput.current?.click()}>{map.show.photo ? 'Room photo ✓' : 'Room photo…'}</button>
-          <label className="map-check" title="Points join other shapes' points and sides, and the stage's edges and centre. Corners on the same spot move together. Hold Ctrl to switch it off for a moment.">
-            <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap</label>
+          <label className="map-check" title="Points join other shapes' points and sides, and line up with their edges and centres and the stage's. Corners on the same spot move together. Hold Ctrl or ⌘ while dragging to switch it off for a moment · ⌥S">
+            <input type="checkbox" aria-label="Snap" checked={map.snap} onChange={e => map.setSnap(e.target.checked)} />Snap<kbd aria-hidden="true">⌥S</kbd></label>
           <label className="map-check" title="Draw the selected shape's corners on the projector, to line up against the real surface. Off during a show.">
             <input type="checkbox" aria-label="Marks on wall" checked={map.marksOnWall} disabled={!map.outputOpen || map.performing} onChange={e => map.setMarksOnWall(e.target.checked)} />Marks on wall</label>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png" hidden aria-label="Photo file" onChange={e => { void choosePhoto(e.target.files?.[0]); e.target.value = ''; }} />
@@ -889,7 +899,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         </div>
         <MapStageFocus />
         <main className={`map-stage ${lookDrag ? `drop-ok ${dropShape ? 'drop-over' : ''}` : ''}`} tabIndex={0} aria-label="Stage area" ref={area} style={{ touchAction: 'none' }}
-          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => { lastPointer.current = null; show({ hover: null, snapped: null }); setHovered(null); }}
+          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => { lastPointer.current = null; show({ hover: null, snapped: UNSNAPPED }); setHovered(null); }}
           onDoubleClick={onDoubleClick} onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.hasWallPicture ? 'picture' : 'local'}
           onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
           <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>

@@ -6,7 +6,7 @@ import type { EditAction } from './editor';
 import { clampToStage, rectangleFromDrag } from './geometry';
 import { dragTo, transformFor, type Box, type BoxHandle } from './gestures';
 import { ellipseRing, squareBox, triangleRing } from './outline';
-import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from './snap';
+import { joinedAnchors, snapMove, snapPoint, type Snapped, type SnapReach } from './snap';
 import { STAGE_SIZE, type Point, type ShowDocument } from './show';
 
 /** A drawn box smaller than this (projector pixels) creates nothing. */
@@ -26,20 +26,23 @@ export type Drag = EditDrag
   | { kind: 'marquee'; start: Point; now: Point; additive: boolean }
   | { kind: 'pen-handle' };
 
-/** snap: how far it reaches in stage pixels, or null when it is off. */
-export interface DragMods { shift: boolean; alt: boolean; snap: number | null }
-export interface DragEdit { action: EditAction | null; snapped: SnapTarget | null }
+/** snap: how far it reaches in stage pixels, or null when it is off. unseen: shapes not on the stage (Solo hides them), which nothing snaps to. */
+export interface DragMods { shift: boolean; alt: boolean; snap: SnapReach | null; unseen?: string[] }
+export interface DragEdit { action: EditAction | null; snapped: Snapped }
+export const UNSNAPPED: Snapped = { target: null, guides: [], held: [] };
 
 const stagePx = (p: Point) => ({ x: p.x * STAGE_SIZE.width, y: p.y * STAGE_SIZE.height });
+const stageOf = (p: Point) => ({ x: p.x / STAGE_SIZE.width, y: p.y / STAGE_SIZE.height });
 
 /** The edit a drag asks for with the pointer at `at` (stage fractions), or null when it asks for none; and what it snapped to. */
 export function dragEdit(show: ShowDocument, d: EditDrag, at: Point, mods: DragMods): DragEdit {
-  let snapped: SnapTarget | null = null;
+  let snapped = UNSNAPPED;
+  const unseen = mods.unseen ?? [];
   const snap = (p: Point, exclude: string[]): Point => {
     if (mods.snap === null) return p;
-    const r = snapPoint(p, show, { shapeIds: exclude }, mods.snap);
-    snapped = r.target;
-    return r.at;
+    const { at, ...rest } = snapPoint(p, show, { shapeIds: [...exclude, ...unseen] }, mods.snap);
+    snapped = rest;
+    return at;
   };
   const action = ((): EditAction | null => {
     switch (d.kind) {
@@ -59,7 +62,29 @@ export function dragEdit(show: ShowDocument, d: EditDrag, at: Point, mods: DragM
       case 'pin': return { type: 'movePin', shapeId: d.shapeId, index: d.index, to: snap(dragTo(at, d.grab), [d.shapeId]) };
       case 'corner': return { type: 'moveStageCorner', index: d.index, to: dragTo(at, d.grab) };
       case 'handle': return { type: 'moveHandle', shapeId: d.shapeId, ring: d.ring, index: d.index, which: d.which, to: dragTo(at, d.grab), mirror: !mods.alt };
-      case 'box': return { type: 'transformShapes', shapeIds: d.shapeIds, matrix: transformFor(d.handle, d.start, stagePx(at), d.box, mods.shift, mods.alt) };
+      case 'box': {
+        const now = stagePx(at), { box } = d;
+        if (d.handle === 'turn') return { type: 'transformShapes', shapeIds: d.shapeIds, matrix: transformFor('turn', d.start, now, box, mods.shift) };
+        // The box's own corner follows the pointer, not the handle drawn outside it, so it is the corner that snaps.
+        const west = d.handle === 'nw' || d.handle === 'sw', north = d.handle === 'nw' || d.handle === 'ne';
+        const corner = { x: west ? box.x0 : box.x1, y: north ? box.y0 : box.y1 };
+        let to = { x: corner.x + now.x - d.start.x, y: corner.y + now.y - d.start.y };
+        const scaled = () => transformFor(d.handle, corner, to, box, mods.shift, mods.alt);
+        if (mods.snap !== null) {
+          // Keeping proportions, the corner runs along its diagonal: it stops where that meets a line.
+          const m = scaled(), on = mods.shift ? { x: corner.x * m[0] + m[4], y: corner.y * m[3] + m[5] } : to;
+          const { at: q, ...rest } = snapPoint(stageOf(on), show, { shapeIds: [...d.shapeIds, ...unseen] }, mods.snap, mods.shift);
+          snapped = rest;
+          if (!mods.shift) to = stagePx(q);
+          else if (rest.guides.length) {
+            const { axis } = rest.guides[0], size = stagePx(q)[axis], pivot = { x: mods.alt ? (box.x0 + box.x1) / 2 : west ? box.x1 : box.x0, y: mods.alt ? (box.y0 + box.y1) / 2 : north ? box.y1 : box.y0 };
+            const by = Math.abs((size - pivot[axis]) / (corner[axis] - pivot[axis]));
+            to = { x: pivot.x + (corner.x - pivot.x) * Math.sign(m[0]) * by, y: pivot.y + (corner.y - pivot.y) * Math.sign(m[3]) * by };
+            snapped = { ...rest, guides: rest.guides.slice(0, 1) };
+          }
+        }
+        return { type: 'transformShapes', shapeIds: d.shapeIds, matrix: scaled() };
+      }
       case 'move': {
         let dx = at.x - d.start.x, dy = at.y - d.start.y;
         // Shift keeps to one direction: the one moved further on the wall.
@@ -67,10 +92,10 @@ export function dragEdit(show: ShowDocument, d: EditDrag, at: Point, mods: DragM
         if (mods.shift) { if (across) dy = 0; else dx = 0; }
         if (mods.snap !== null) {
           const shapes = show.shapes.filter(s => d.shapeIds.includes(s.id));
-          const r = snapMove(shapes.flatMap(s => [...s.points, ...s.holes.flat()]), dx, dy, show, { shapeIds: d.shapeIds }, mods.snap);
-          dx = r.dx; dy = r.dy; snapped = r.target;
+          const r = snapMove(shapes.flatMap(s => [...s.points, ...s.holes.flat()]), dx, dy, show, { shapeIds: [...d.shapeIds, ...unseen] }, mods.snap);
+          ({ dx, dy } = r); snapped = { target: r.target, guides: r.guides, held: r.held };
         }
-        if (mods.shift) { if (across) dy = 0; else dx = 0; }
+        if (mods.shift) { if (across) dy = 0; else dx = 0; snapped = { ...snapped, guides: snapped.guides.filter(g => g.axis === (across ? 'x' : 'y')) }; }
         if (d.copies) return { type: 'duplicateShapes', shapeIds: d.shapeIds, ids: d.copies.ids, sourceIds: d.copies.sourceIds, offset: { dx, dy } };
         return { type: 'moveShapes', shapeIds: d.shapeIds, dx, dy };
       }

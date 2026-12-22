@@ -65,3 +65,36 @@ test('joined corners are the other shapes’ corners on the same spot, holes inc
   // Within half a projector pixel counts as the same spot.
   assert.deepEqual(joinedAnchors(s, 'a', { x: .3, y: .3 }).map(j => j.shapeId).sort(), ['b', 'c']);
 });
+
+test('a snap takes hold within its pull and lets go only past its release', () => {
+  const s = show(shape('a', sq(.2, .2, .4, .4)));
+  // Along the stage's centre line, from 11 px away in to 7, out to 11, and off at 13.
+  let held: string[] = [];
+  const on = [11, 7, 11, 13, 11].map(off => { const r = snapPoint(px(960 + off, 900), s, { shapeIds: [] }, { pull: 8, release: 12, held }); held = r.held; return r.target !== null; });
+  assert.deepEqual(on, [false, true, true, false, false]);
+  // A moved shape holds the corner it caught the same way.
+  held = [];
+  const moving = sq(.5, .2, .6, .4), at = (gap: number) => { const r = snapMove(moving, (.4 * W + gap - .5 * W) / W, 0, s, { shapeIds: ['b'] }, { pull: 8, release: 12, held }); held = r.held; return Math.abs((.5 + r.dx) * W - .4 * W) < 1e-6; };
+  assert.deepEqual([10, 6, 11, 13].map(at), [false, true, true, false]);
+  // Held by one line, a nearer one in its pull still wins.
+  assert.equal(snapPoint(px(960 + 11, 540 + 3), show(), { shapeIds: [] }, { pull: 8, release: 12, held: [] }).at.x * W, 971);
+});
+
+test('shapes line up by edges and centres, and the guide runs past both', () => {
+  // b is lower and to the right; its left edge comes within 5 px of a's left edge.
+  const s = show(shape('a', sq(.2, .1, .4, .2)), shape('b', sq(.5, .52, .55, .72)));
+  const r = snapMove(sq(.5, .52, .55, .72), (.2 * W + 5 - .5 * W) / W, 0, s, { shapeIds: ['b'] }, 8);
+  assert.ok(Math.abs((.5 + r.dx) * W - .2 * W) < 1e-6 && r.dy === 0);
+  assert.equal(r.guides.length, 1);
+  const g = r.guides[0];
+  assert.equal(g.axis, 'x');
+  assert.ok(Math.abs(g.at - .2) < 1e-9 && Math.abs(g.from - .1) < 1e-9 && Math.abs(g.to - .72) < 1e-9, JSON.stringify(g));
+  // Centre to centre: b's middle (.525) under a's (.3).
+  const c = snapMove(sq(.5, .52, .55, .72), .3 - .525 + 4 / W, 0, s, { shapeIds: ['b'] }, 8);
+  assert.ok(Math.abs(.525 + c.dx - .3) < 1e-9); assert.equal(c.target?.kind, 'centre');
+  // Against an upright side the shape still lines up along it.
+  const beside = snapMove(sq(.6, .5, .7, .56), .4 - .6 + 3 / W, .1 - .5 + .02 + 3 / H, s, { shapeIds: ['b'] }, 8);
+  assert.equal(beside.target?.kind, 'side');
+  assert.ok(Math.abs(.6 + beside.dx - .4) < 1e-9 && Math.abs(.53 + beside.dy - .15) < 1e-9, 'its centre on a’s centre');
+  assert.deepEqual(beside.guides.map(x => x.axis), ['y']);
+});

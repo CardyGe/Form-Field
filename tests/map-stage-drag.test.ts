@@ -41,3 +41,16 @@ test('a tiny drawn box makes nothing; Alt scales a box about its centre', () => 
   const [a, , , , e] = r.matrix;
   assert.ok(Math.abs(a * 500 + e - 500) < 1e-9, 'the centre stays'); assert.ok(Math.abs(a - 1.5) < 1e-9);
 });
+
+test('scaling by a box corner: the corner follows the pointer and snaps; Shift keeps the proportions and stops at the line', () => {
+  const s = show(shape('a', sq(400 / W, 200 / H, 600 / W, 300 / H)), shape('b', sq(800 / W, 700 / H, 1000 / W, 900 / H)));
+  // The handle sits 20 px outside the corner.
+  const d: EditDrag = { kind: 'box', handle: 'se', start: { x: 620, y: 320 }, box: { x0: 400, y0: 200, x1: 600, y1: 300 }, shapeIds: ['a'], ...press };
+  const corner = (r: ReturnType<typeof dragEdit>) => { assert.ok(r.action?.type === 'transformShapes'); const m = r.action.matrix; return [600 * m[0] + m[4], 300 * m[3] + m[5]].map(n => Math.round(n * 1e6) / 1e6); };
+  assert.deepEqual(corner(dragEdit(s, d, at(720, 350), free)), [700, 330], 'one to one');
+  const snap = { ...free, snap: 8 };
+  const r = dragEdit(s, d, at(815, 400), snap);
+  assert.deepEqual(corner(r), [800, 380], 'its edge meets b’s'); assert.equal(r.snapped.guides[0].axis, 'x');
+  assert.deepEqual(corner(dragEdit(s, d, at(815, 330), { ...snap, shift: true })), [800, 400], 'still two to one');
+  assert.deepEqual(corner(dragEdit(s, d, at(815, 400), { ...snap, unseen: ['b'] })), [795, 380], 'a shape Solo hides pulls nothing');
+});

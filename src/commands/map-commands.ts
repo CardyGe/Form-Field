@@ -54,6 +54,7 @@ export function mapCommands(api: MapKeyApi): Command[] {
     cmd('map.group', 'Group', 'Map', ['Mod+G'], 'group'),
     cmd('map.ungroup', 'Ungroup', 'Map', ['Shift+Mod+G'], 'ungroup'),
     cmd('map.deselect', 'Deselect', 'Map', withShift('Escape'), 'deselect'),
+    cmd('map.snap', 'Snap', 'Map', ['Alt+S'], 'snap'),
     cmd('map.close', 'Close outline', 'Map', withShift('Enter'), 'close', { when: stage }),
     cmd('map.delete', 'Delete', 'Edit', withShift('Delete', 'Backspace'), 'delete', { when: stage, repeat: true }),
     cmd('map.nextCorner', 'Next corner', 'Map', ['Tab'], 'next-corner', { when: stage, repeat: true }),

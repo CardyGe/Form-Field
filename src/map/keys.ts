@@ -22,7 +22,7 @@ export function shouldCommit(startText: string, draft: string): boolean {
 }
 
 export type Shortcut = 'undo' | 'redo' | 'delete' | 'duplicate' | 'select' | 'rectangle' | 'triangle' | 'ellipse' | 'pen' | 'close'
-  | 'select-all' | 'group' | 'ungroup' | 'deselect' | 'arrow' | 'next-corner' | 'previous-corner' | 'scene' | 'tap';
+  | 'select-all' | 'group' | 'ungroup' | 'deselect' | 'arrow' | 'next-corner' | 'previous-corner' | 'scene' | 'tap' | 'snap';
 
 /**
  * What a key press asks the Map screen to do, or null when it asks nothing or belongs to a text box.
