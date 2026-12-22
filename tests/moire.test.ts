@@ -66,3 +66,11 @@ test('every look runs unlimited at Show on the default 10 s loop, and Vary leave
   const layer = createLayer('moire'); layer.params.moireSafety = 0;
   assert.equal(varyLayer(layer, 1, { palette: false, structure: false, motion: false, material: false }).params.moireSafety, 0);
 });
+
+test('no Rings or Spokes look lets its two centres meet, where the fan would collapse into one flat fringe', () => {
+  for (const look of INSTRUMENTS.find(i => i.kind === 'moire')!.looks) {
+    const p = applyPreset(createLayer('moire'), look.id).params;
+    if (p.moireForm !== 1 && p.moireForm !== 2) continue;
+    for (let i = 0; i < 64; i++) assert.ok(Math.hypot(...moireFrame(p, i / 64 * TAU, 10, ASPECT).shift) * p.moireLines * 2 >= 3, look.id);
+  }
+});

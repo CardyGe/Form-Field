@@ -9,6 +9,7 @@ Two fine gratings laid over each other. Light appears only where their rulings c
 - **Grating:** Lines, Rings, Spokes or Dots.
 - **Fringes:** *Detune*, *Angle*, *Offset* and *Swell* set how many there are and how they bend. *Weight* sets how much dark is left between them.
 - **Rulings:** 0 shows the smooth fringes alone, 1 the lines that make them. Rulings finer than the pixels fall back to their average instead of shimmering.
+- **Colour:** *Edge colour* turns each fringe into deeper palette colours as it fades; *Shine* lights its crest like a tube. With *Colour bands* at 1 and *Colour cycles* equal to *Slide*, every crest keeps the first colour, as in Turbine.
 - **Motion:** *Slide*, *Orbit* and *Sweep* move the second grating; the fringes travel much further than it does. *Colour cycles* runs the palette through them. Everything closes with the loop and holds still at Motion 0.
 - **Safety:** Gentle and Show cap how fast fringes and colours may pass any point (1 and 2.5 a second); a line under the menu says what is being held back. Open has no cap. For Spokes the cap holds outside the small centre. No setting is a certified photosensitivity test.
 

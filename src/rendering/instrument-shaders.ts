@@ -171,7 +171,9 @@ void main(){
  glow*=glow*(3.-2.*glow);float light=mix(glow,line,uMoireCrisp);
  // The runs of colour ride the same fringes, on their own whole count of cycles.
  vec3 every=(uPalette[0]+uPalette[1]+uPalette[2]+uPalette[3]+uPalette[4])*.2;
- vec3 tint=mix(uPalette[2],mix(run5((s.x+s.y)*uMoireRuns-uMoireColour),every,smoothstep(.25,.7,ws*uMoireRuns)),uMoireTint);
+ vec3 tint=mix(uPalette[2],mix(run5((s.x+s.y)*uMoireRuns-uMoireColour+uMoireEdge*.4*mix(1.-glow,.5,smoothstep(.06,.2,ws))),every,smoothstep(.25,.7,length((ga-gb).xy+(ga-gb).zw)*uMoireRuns)),uMoireTint);
+ // The crest is a seventh of a fringe wide and the colour turns within one, so both settle to their averages well before the fringe does.
+ float crest=mix(pow(glow,18.),dots?.016:.125,smoothstep(.04,.14,ws));tint=mix(tint,vec3(1.),uMoireShine*crest);
  // Lone rulings never meet a lit one, so only the smooth glow covers them; that stays true of their averages.
  vec2 ghost=uMoireGhost*vec2(loneA,loneB)*(1.-(1.-uMoireCrisp)*glow);
  float cover=light+ghost.x+ghost.y;

@@ -24,14 +24,14 @@ try{
   }
   // Fine rulings must keep the local brightness of a 12x12 supersampled picture (5 px means: a box average itself still beats at this pitch)
   // and add no pixel-to-pixel roughness the true picture lacks.
-  // The limits allow for edge softening, which lowers fringe contrast by up to a quarter while rulings are still a few pixels wide.
+  // The limits allow for edge softening, which lowers fringe contrast by up to a quarter while rulings are still a few pixels wide (on each of Dots' two axes).
   const blur=(v,W,H)=>{const o=new Float32Array(v.length);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let t=0,n=0;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(x+i>=0&&x+i<W&&y+j>=0&&y+j<H){t+=v[(y+j)*W+x+i];n++;}o[y*W+x]=t/n;}return o;};
   const mean=(a,b)=>a.reduce((t,v,i)=>t+Math.abs(v-b[i]),0)/a.length;
   for(const moireForm of [0,1,2,3])for(const scale of [1,3]){
    const W=320,H=180,S=12,p=project({moireForm,scale,moireLines:120,moireCrisp:1,moireGhost:.5}),a=await luma(p,.9,W,H),b=await luma(p,.9,W*S,H*S),t=new Float32Array(W*H);
    for(let y=0;y<H*S;y++)for(let x=0;x<W*S;x++)t[Math.floor(y/S)*W+Math.floor(x/S)]+=b[y*W*S+x]/S/S;
    const soft=blur(a,W,H),truth=blur(t,W,H),error=mean(soft,truth),rough=mean(a,soft),real=mean(t,truth),level=t.reduce((x,v)=>x+v,0)/t.length;
-   rows.push({check:'fine rulings',moireForm,scale,level:+level.toFixed(3),error:+error.toFixed(4),rough:+rough.toFixed(4),real:+real.toFixed(4),ok:error<level*.2&&rough<=real*1.4+level*.01});
+   rows.push({check:'fine rulings',moireForm,scale,level:+level.toFixed(3),error:+error.toFixed(4),rough:+rough.toFixed(4),real:+real.toFixed(4),ok:error<level*.2&&rough<=real*(moireForm===3?1.4**2:1.4)+level*.01});
   }
   // Full motion at Show: bright-to-dark swings a second at every pixel over one loop.
   for(const moireForm of [0,1,2,3]){
