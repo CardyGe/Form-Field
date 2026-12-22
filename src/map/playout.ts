@@ -49,6 +49,11 @@ export function sourceLoopSeconds(project: Project, speed: number, tempoSync: nu
     { loop: rings.some(l => l.params.ringPlayback !== 1), endless: rings.some(l => l.params.ringPlayback === 1) });
 }
 
+/** Real seconds for a source's phase to go round once, whatever its layers: Strata's Safety cap counts lines against this. */
+export function phaseLoopSeconds(project: Project, speed: number, tempoSync: number | null | undefined, pace: number, bpms: (number | undefined)[]): number {
+  return realLoopSeconds(loopSeconds(project), speed, tempoSync ? { beats: tempoSync, pace, bpm: bpms.find(b => b !== undefined) } : undefined);
+}
+
 /** The composition's phase after `seconds` at `speed`. Uses Studio's own rule, so evolving compositions stop at their end. */
 export function advancePhase(phase: number, seconds: number, project: Project, speed: number): number {
   const step = Math.min(Math.max(seconds, 0), MAX_STEP_SECONDS);

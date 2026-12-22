@@ -113,6 +113,34 @@ const CHECKS = [
     },
   },
   {
+    name: 'noise',
+    // An opaque dark background with compression noise stays empty at the defaults, both shapes.
+    run: async ({ page }) => {
+      const r = await page.evaluate(() => {
+        const q = window.sq, rows = [];
+        for (const top of [.03, .05, .06]) for (const shape of [0, 1]) {
+          let h = 7; const noise = Array.from({ length: 640 * 360 }, () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; const v = (h >>> 8) / 16777216 * top; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+          const o = q.pass({ strataShape: shape }, 640, 360, (x, y) => { const v = noise[y * 640 + x]; return [v, v, v, 1]; }).output;
+          let lit = 0; for (let i = 0; i < o.length; i += 4) if (Math.max(o[i], o[i + 1], o[i + 2]) > .01) lit++;
+          rows.push([top, shape, lit / (o.length / 4)]);
+        }
+        return rows;
+      });
+      return { ok: r.every(x => x[2] < .01), detail: r.map(x => `noise to ${x[0]} ${x[1] ? 'Rays' : 'Across'} ${(x[2] * 100).toFixed(1)}% lit`).join(', ') };
+    },
+  },
+  {
+    name: 'edge',
+    // The centre of Rays crosses the frame's edge without a jump, though the layout changes there.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, at = async y => q.thumb(await q.shot(q.project([q.head({ strataAmount: 1, strataShape: 1, strataCentreY: y })])));
+        return { crossing: q.difference(await at(-.499), await at(-.501)), inside: q.difference(await at(-.495), await at(-.497)) };
+      });
+      return { ok: r.crossing < r.inside * 2 + .5, detail: `crossing ${r.crossing.toFixed(2)}, the same step inside ${r.inside.toFixed(2)} of 255` };
+    },
+  },
+  {
     name: 'ground',
     // Ground 1 keeps the layer's own cover; Ground 0 leaves the empty side of the frame clear for the layer below.
     run: async ({ page }) => {
@@ -141,16 +169,18 @@ const CHECKS = [
   },
   {
     name: 'turning',
-    // Turning, dragging the centre and changing shape never reallocate; switching off frees the targets.
+    // Turning, dragging the centre and changing shape never reallocate; a moment at zero keeps the buffers, a long rest frees them, and the shaders stay.
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
         const q = window.sq, R = q.renderer, p = q.project([q.head({ strataAmount: 1 })]), l = p.layers[0];
-        await R.prepare(p); R.render(p, 0, 960, 540); const start = R.strata.reallocations;
+        await R.prepare(p); R.render(p, 0, 960, 540); const start = R.strata.reallocations, first = R.strata;
         for (let i = 0; i < 40; i++) { Object.assign(l.params, { strataShape: i % 2, strataAngle: i * 9 - 180, strataCentreX: i / 20 - 1, strataCentreY: Math.sin(i) }); R.render(p, i * .1, 960, 540); }
         const grown = R.strata.reallocations - start; l.params.strataAmount = 0; await R.prepare(p); R.render(p, 0, 960, 540);
-        return { grown, freed: R.strata === null };
+        const between = first.output.width; for (let i = 0; i < 300; i++) R.render(p, 0, 960, 540);
+        const after = first.output.width; l.params.strataAmount = 1; R.render(p, 0, 960, 540);
+        return { grown, freed: between === 960 && after === 1, kept: R.strata === first };
       });
-      return { ok: r.grown === 0 && r.freed, detail: `${r.grown} reallocations over 40 moves; freed when off: ${r.freed}` };
+      return { ok: r.grown === 0 && r.freed && r.kept, detail: `${r.grown} reallocations over 40 moves; buffers kept between hits and freed after 300 idle frames: ${r.freed}; shaders kept: ${r.kept}` };
     },
   },
   {

@@ -17,6 +17,7 @@ function sums(): THREE.WebGLRenderTarget {
 export class StrataPass {
   /** How many times the sum targets changed size, for the checks. */
   reallocations = 0;
+  private resting = 0;
   private readonly rays = {
     uAspect: { value: 1 }, uBase: { value: 0 }, uDir: { value: new THREE.Vector2(1, 0) }, uCentre: { value: new THREE.Vector2() },
     uStart: { value: new THREE.Vector2() }, uStep: { value: new THREE.Vector2(1, 1) }, uShape: { value: 0 }, uSamples: { value: 1 }, uRays: { value: 1 },
@@ -37,6 +38,7 @@ export class StrataPass {
 
   /** `source` is premultiplied and linear; so is the result. `most` is the GPU's largest target side. */
   render(source: THREE.Texture, s: StrataSettings, width: number, height: number, most: number, draw: Draw): THREE.Texture {
+    this.resting = 0;
     // Large enough for any angle or centre at this frame size, so turning or dragging never reallocates.
     const side = Math.min(MOST, most, Math.ceil(Math.hypot(width, height)));
     if (this.pair[0].width !== side) { for (const rt of this.pair) rt.setSize(side, side); this.reallocations++; }
@@ -64,5 +66,10 @@ export class StrataPass {
     return this.output.texture;
   }
 
-  dispose(): void { for (const item of [...this.pair, this.output, ...this.programs]) item.dispose(); }
+  /** Frees the targets once nothing has drawn for a while: a kick can rest the amount at zero between hits. Keeps the programs. */
+  rest(): void { if (++this.resting === 300) this.release(); }
+
+  private release(): void { for (const rt of [...this.pair, this.output]) { rt.dispose(); rt.setSize(1, 1); } }
+
+  dispose(): void { this.release(); for (const item of this.programs) item.dispose(); }
 }

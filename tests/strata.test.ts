@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { FINISH_LOOKS, applyFinish, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { STRATA_KEYS, STRATA_PARAMETERS } from '../src/core/finishing';
 import { layerTileBlocker } from '../src/core/tile-edges';
-import { STRATA_COLOURS, strataAcross, strataActive, strataColours, strataControlVisible, strataFlow, strataLimitNote, strataRays, strataSettings, strataSum, type StrataLayout } from '../src/rendering/strata';
+import { canLinkParameter } from '../src/map/targets';
+import { loopSeconds, phaseLoopSeconds } from '../src/map/playout';
+import { STRATA_COLOURS, StrataLoop, strataAcross, strataActive, strataColours, strataControlVisible, strataFlow, strataLimitNote, strataRays, strataSettings, strataSum, type StrataLayout } from '../src/rendering/strata';
 
 test('strata is off by default and older projects migrate without it', () => {
   const project = createProject();
@@ -94,4 +96,24 @@ test('strata looks turn it on in range, and No finish turns it off', () => {
     assert.equal(strataFlow(layer.params, 10).limited, false, `${look.id} flows as written in a 10 s loop`);
     assert.equal(strataActive(applyFinish(layer, 'finish-none')), false);
   }
+});
+test('in a show the cap counts real seconds: the source speed, or its tempo sync', () => {
+  const project = { ...createProject(), layers: [createLayer('surface')] }, base = loopSeconds(project), flow = { strataFlow: 240, strataColourFlow: 16 };
+  const fast = phaseLoopSeconds(project, 4, null, 1, []), synced = phaseLoopSeconds(project, 1, 4, 1, [undefined, 128]);
+  assert.equal(fast, base / 4); assert.equal(synced, 1.875);
+  assert.equal(strataFlow(flow, synced).lines, 15);
+  assert.ok(strataFlow(flow, fast).lines / fast <= 8);
+});
+test('a drifting tempo moves the cap only as the loop comes round, a big change at once, a stop never', () => {
+  const loop = new StrataLoop();
+  assert.equal(loop.at(0, 1.875), 1.875);
+  assert.equal(loop.at(1, 1.86), 1.875);
+  assert.equal(loop.at(.1, 1.86), 1.86);
+  assert.equal(loop.at(.5, 3600), 1.86);
+  assert.equal(loop.at(.6, .5), .5);
+});
+test('sound can reach Push and the amount, never the flows or Safety', () => {
+  const layer = createLayer('surface');
+  for (const key of ['strataFlow', 'strataColourFlow', 'strataSafety']) assert.equal(canLinkParameter(layer, key), false);
+  for (const key of ['strataPush', 'strataAmount', 'strataAngle']) assert.equal(canLinkParameter(layer, key), true);
 });

@@ -12,7 +12,7 @@ import { ProgramsCompiling } from '../rendering/program-gate';
 import type { Project } from '../shared/types';
 import { drawCommands, ringPx, shownOnWall, stageCommands, type DrawOptions } from './draw';
 import { borderColour, fadeKey } from './edge';
-import { advancePhase, blendAlphas, sourceLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
+import { advancePhase, blendAlphas, phaseLoopSeconds, sourceLoopSeconds, drawsThisFrame, fadeAlpha, frameCost, freezeLeaving, governorStep, initialGovernor, GOVERNOR_SCALES, inStartOrder, meridianFirst, meridianQuality, meridianReduction, needsPrepare, RANK, rendererToEvict, shouldFade, type Governor, type Playing } from './playout';
 import { isEvolving } from '../core/playback';
 import { LIVE_SOURCE_ID, SPEED_RANGE, STAGE_SIZE, usesLive, type FollowOutline, type Group, type Point, type Shape } from './show';
 import type { BlendKind } from '../perform/types';
@@ -762,7 +762,8 @@ export class MapCompositor {
       }
       // Rings' Safety cap sees the loop as it really plays: Perform's speed, or the tempo sync (set even while frozen, after a reset).
       // A beat can outlive its bpm (End show hands over): the carried or show tempo stands in, as for videos below.
-      if (clocked) slot.orbitalClock.loop = sourceLoopSeconds(slot.project, speed, source.tempoSync, pace, [this.signals['tempo.bpm'], this.carriedTempo.get(source.id), this.perform ? this.showBpm : undefined]);
+      const bpms = [this.signals['tempo.bpm'], this.carriedTempo.get(source.id), this.perform ? this.showBpm : undefined];
+      if (clocked) slot.orbitalClock.loop = sourceLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms);
       if (hasMeridian(slot.project)) slot.renderer.paceMeridian(paceMs);
       if (!draw) continue;
       // Drawn once, at the size of the largest place it lands on the stage.
@@ -774,7 +775,7 @@ export class MapCompositor {
       const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), meridian ? 1 : scale);
       try {
         if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt);
-        slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now }, true, clocked ? slot.orbitalClock : undefined);
+        slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now, loop: phaseLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms) }, true, clocked ? slot.orbitalClock : undefined);
         // Only a drawn frame uses up the Conductor's time: a draw the program gate refuses hands it on to the next one.
         slot.performanceDt = 0;
         if (swapAfterDraw) { this.settleSwap(source.id, 'started'); if (slot.texture) this.startSwap(source.id, slot.texture); }

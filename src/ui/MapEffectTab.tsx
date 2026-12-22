@@ -16,6 +16,7 @@ import { KnobPinContext, type KnobPinApi } from './KnobPinMenu';
 import { knobPinsFor } from '../map/knob-pins';
 import { mapActions, newItemId } from './mapActions';
 import { reactable } from '../map/targets';
+import { phaseLoopSeconds } from '../map/playout';
 import type { Shape } from '../map/show';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
@@ -93,7 +94,7 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       ? <LayerShapeControls locked={locked} layer={layer} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           seed={source.project.seed} duration={source.project.duration} width={source.project.width} height={source.project.height} notify={text => setNote(text)}
           oilFine={oilFine} setOilFine={change => setOilFine(change)} paramExtra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />
-      : <FinishSections loopSeconds={source.project.duration} hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={visibleParameterDefinitions(layer)} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
+      : <FinishSections loopSeconds={phaseLoopSeconds(source.project, source.speed, source.tempoSync, 1, [map.engine?.signals['tempo.bpm']])} hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={visibleParameterDefinitions(layer)} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           extra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />}
   </div></ParamLinks.Provider></KnobPinContext.Provider>;
 }

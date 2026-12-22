@@ -202,7 +202,7 @@ Strata in Finish → Add effect draws the layer as glowing contour lines. It add
 - **Colour:** the layer palette, the gradient sets or Spectrum. **Ground** 0 floats the lines over the layers below; **Dots** breaks crowded lines into glitter.
 - **Motion:** Flow and Colour flow count whole steps per loop, so loops close exactly. **Push** shoves every line outward; link it to sound or a knob. **Safety** caps the two flows by the loop's real length; it is not a certified photosensitivity test, and it does not cover Push or a fast source.
 
-Six Strata looks sit with the other finishes. Every frame is worked out from scratch, so seeking and exporting repeat exactly. Bright subjects on a dark background read best. Check with `node scripts/verify-strata.mjs --baseline=<older checkout>`; it also writes picture sheets to `work/strata`.
+Six Strata looks sit with the other finishes. Every frame is worked out from scratch, so seeking and exporting repeat exactly. Bright subjects on a dark background read best. By size, each renderer that draws it holds about 90 MiB of buffers at 1080 and 320 MiB at 4K. Check with `node scripts/verify-strata.mjs --baseline=<older checkout>`; it also writes picture sheets to `work/strata`.
 
 ## Time displacement
 

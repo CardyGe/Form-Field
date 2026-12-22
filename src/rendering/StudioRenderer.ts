@@ -41,7 +41,7 @@ import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive }
 import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
 import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
-import { strataActive, strataSettings } from './strata';
+import { StrataLoop, strataActive, strataSettings } from './strata';
 import { StrataPass } from './StrataPass';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
@@ -305,6 +305,9 @@ export class StudioRenderer {
   private warpTarget: THREE.WebGLRenderTarget | null = null;
   /** Strata's programs and targets, while a visible layer uses it. */
   private strata: StrataPass | null = null;
+  /** Set by a live show only: how long the phase really takes to go round. */
+  private liveLoop: number | undefined;
+  private readonly strataLoop = new StrataLoop();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
     uBendAmount: { value: 0 }, uBendField: { value: 0 }, uBendScale: { value: 3 }, uBendDirection: { value: new THREE.Vector2(1, 0) },
@@ -1569,7 +1572,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    * recolours the lines. Stateless: the flow is a function of the wrapped phase, capped by the loop's real length.
    */
   private strataSource(layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
-    const settings = strataSettings(layer.params, layer.palette, phase, this.frameLoop ?? this.loopSeconds);
+    const settings = strataSettings(layer.params, layer.palette, phase, this.liveLoop ?? this.loopSeconds);
     // An animated amount can rest at zero, where there is nothing to do.
     if (settings.amount <= 0) return source;
     return (this.strata ??= new StrataPass()).render(source, settings, width, height, this.maxTargetSize, (m, t) => this.draw(m, t));
@@ -2356,7 +2359,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
       this.releaseJpeg();
     }
-    if (this.strata && !project.layers.some(layer => layer.visible && strataActive(layer))) { this.strata.dispose(); this.strata = null; }
+    if (this.strata && !project.layers.some(layer => layer.visible && strataActive(layer))) this.strata.rest();
     if (this.sortTargets && !project.layers.some(layer => layer.visible && sortActive(layer))) this.releaseSort();
   }
 
@@ -2401,7 +2404,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.performanceSet = true;
   }
 
-  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean }, playing = true, orbitalClock?: OrbitalClock): void {
+  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
     this.previewPlaying = playing;
     const audio = sound?.tempoOnly ? undefined : sound;
@@ -2425,7 +2428,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
       this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
+      this.liveLoop = sound?.loop === undefined ? undefined : this.strataLoop.at(phase, sound.loop);
       this.renderFrame(project, phase, w, h, smoke, tileSignals, orbitalClock);
+      this.liveLoop = undefined;
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.
       const canvasSize = this.renderer.getSize(this.canvasSize);

@@ -16,6 +16,8 @@ export const STRATA_COLOURS = [...GRADIENT_PALETTES.map(p => p.name), 'Spectrum'
 const SPECTRUM = ['#ff2a2a', '#ffd21e', '#16e08a', '#1ec8ff', '#5a35ff', '#ff35c8'];
 /** Whole turns of the colours a second, by Safety: a turn sweeps large areas from light to dark and back. */
 const COLOUR_HZ = [.5, 1, Infinity];
+/** ringLoopSeconds' answer for a source that is not moving. */
+const STOPPED = 3600;
 const TAU = Math.PI * 2;
 
 type Params = Record<string, number>;
@@ -47,6 +49,22 @@ export function strataFlow(p: Params, loopSeconds: number): { lines: number; col
   const wantLines = Math.round(num(p, 'strataFlow', 20)), wantColour = Math.round(num(p, 'strataColourFlow', 1));
   const lines = cap(wantLines, RING_TIERS[tier].edgeHz), colour = cap(wantColour, COLOUR_HZ[tier]);
   return { lines, colour, limited: lines !== wantLines || colour !== wantColour };
+}
+
+/**
+ * The loop the cap divides, in a live show. A drifting tempo would flip the whole-number cap back and forth and jump
+ * every line, so a new length waits for the loop to come round unless it is over a tenth out. A stopped source keeps
+ * its last one, or its lines would jump as it stops.
+ */
+export class StrataLoop {
+  private held = 0;
+  private phase = 0;
+  at(phase: number, seconds: number): number {
+    const wrapped = phase < this.phase;
+    this.phase = phase;
+    if (!this.held || (seconds < STOPPED && (wrapped || Math.abs(seconds / this.held - 1) > .1))) this.held = seconds;
+    return this.held;
+  }
 }
 
 /** One line for the panel when Safety holds a flow back; empty otherwise. */
@@ -140,7 +158,7 @@ const float TAU = 6.28318530718;
 
 /**
  * Lay out: row j is a ray, texel i a sample on it. R is the brightness above Black level plus the carry, G is where the
- * sample is lit at all; both times the step. Brightness is as people see it (encoded), clamped, and scaled by alpha.
+ * sample is clearly lit, past the noise of a compressed picture; both times the step. Brightness is as people see it (encoded), clamped, and scaled by alpha.
  */
 export const strataLayFragment = rayCommon + /* glsl */`
 uniform sampler2D uSource;
@@ -160,7 +178,7 @@ void main() {
       lit = max(y - uBlack, 0.) / (1. - uBlack) * min(c.a, 1.);
     }
   }
-  gl_FragColor = vec4((lit + uCarry) * uStep.x, smoothstep(0., .02, lit) * uStep.x, 0., 1.);
+  gl_FragColor = vec4((lit + uCarry) * uStep.x, smoothstep(.04, .12, lit) * uStep.x, 0., 1.);
 }
 `;
 
