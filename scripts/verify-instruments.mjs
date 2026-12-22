@@ -65,6 +65,7 @@ try{
       if(['barFine','barLoose','barStand'].includes(d.key))q.layers[0].params.barLine=1;
       if(d.key==='barFringe')q.layers[0].params.barGlow=1;
       if(d.key==='barCycle')q.layers[0].params.barSolid=1;
+      if(d.key==='barFlow')q.layers[0].params.barSlide=1;
       if(d.key==='barHits')q.layers[0].params.barPulse=.5;
       if(d.key==='snap')q.layers[0].params.sequence=2;
       if(['strataCentreX','strataCentreY'].includes(d.key))q.layers[0].params.strataShape=1;

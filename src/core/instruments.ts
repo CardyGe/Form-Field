@@ -143,7 +143,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('barLoose','Loose lines',0,1,.01,0,'Shape','Thins the flat lines and drops some at random.'),
   q('barFringe','Fringe',0,1,.01,.8,'Material','How far the colour spills over each edge of light, and how deep flat blocks fall into the dark.'),
   q('barOpen','Height',.05,1,.01,1,'Shape','How much of the frame is lit, opening from a thin band across the middle.'),
-  q('barFlow','Rows move',0,2,1,0,'Motion','Both ways slides rows against each other. One way sends them all along together, some faster. In step keeps them at one speed.'),
+  q('barFlow','Rows move',0,2,1,0,'Motion','Which way Slide takes the rows. Both ways slides them against each other. One way sends them all along together, some faster. In step keeps them at one speed.'),
   q('barSlide','Slide',-3,3,1,1,'Motion','Slides the rows past each other, each at its own speed; in the tunnel they rush at you. Whole trips per loop.'),
   q('barTravel','Travel',-3,3,1,0,'Motion','Marches the rows across the wall: outward in rings and diamonds, inward when negative. Whole trips per loop.'),
   q('barPulse','Pulse',0,1,.01,0,'Motion','Strikes the blocks with light one after another; each flares and dies away.'),
