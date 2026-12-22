@@ -1,5 +1,5 @@
 /** Camera's output window as the whole app sees it, Live screen or not. */
-import { MERIDIAN_LIVE_MOVES, validateLiveSettings } from '../live/settings';
+import { readSavedLive } from '../live/settings';
 import { HEALTHY, type OutputHealth } from './shell/status-store';
 
 /** The artwork window as the top bar and the status line show it: open or not, the frame rate its previews report, and how it keeps up. */
@@ -51,9 +51,7 @@ export function followLiveOutput(): void {
       bridge.send({ type: 'flashGuard', on: liveKept.flashGuard });
       void bridge.loadSettings().then(saved => {
         if (!liveKept.open) return;
-        const settings = validateLiveSettings(saved);
-        for (const key of MERIDIAN_LIVE_MOVES) settings.meridian[key] = 0;
-        bridge.send({ type: 'settings', settings });
+        bridge.send({ type: 'settings', settings: readSavedLive(saved) });
       }).catch(() => {});
       return;
     }

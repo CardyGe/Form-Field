@@ -10,10 +10,18 @@ export type SourceState =
   | { status: 'refused' } | { status: 'none' } | { status: 'lost' }
   | { status: 'error'; message: string };
 
+export const CAMERA_FAILED = 'The camera could not start. Close other apps that use it, or reconnect it.';
+
 export function stateFromError(name: string): SourceState {
   if (name === 'NotAllowedError' || name === 'SecurityError') return { status: 'refused' };
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return { status: 'none' };
-  return { status: 'error', message: name };
+  return { status: 'error', message: CAMERA_FAILED };
+}
+
+export async function listCameras(): Promise<{ deviceId: string; label: string }[]> {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  // Without camera access every id is empty: nothing to choose from yet.
+  return devices.filter(d => d.kind === 'videoinput' && d.deviceId).map((d, index) => ({ deviceId: d.deviceId, label: d.label || `Camera ${index + 1}` }));
 }
 
 export class LiveSource implements FrameSource {
@@ -24,11 +32,8 @@ export class LiveSource implements FrameSource {
   private url: string | null = null;
   /** Rises on every open or close, so a slow open that was overtaken is dropped. */
   private generation = 0;
-
-  async listCameras(): Promise<{ deviceId: string; label: string }[]> {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    return devices.filter(d => d.kind === 'videoinput').map((d, index) => ({ deviceId: d.deviceId, label: d.label || `Camera ${index + 1}` }));
-  }
+  /** The camera to open again once it is connected; null while one plays and after a close. `lost`: only that camera will do. */
+  private awaited: { deviceId: string | null; lost: boolean } | null = null;
 
   async openCamera(deviceId: string | null): Promise<void> {
     this.close();
@@ -44,13 +49,16 @@ export class LiveSource implements FrameSource {
         stream = await navigator.mediaDevices.getUserMedia({ audio: false, video });
       }
     } catch (error) {
-      if (generation === this.generation) this.onState(stateFromError((error as DOMException)?.name ?? String(error)));
+      if (generation !== this.generation) return;
+      const state = stateFromError((error as DOMException)?.name ?? String(error));
+      if (state.status !== 'refused') this.await(deviceId, false);
+      this.onState(state);
       return;
     }
     if (generation !== this.generation) { for (const track of stream.getTracks()) track.stop(); return; }
     this.stream = stream;
     const track = stream.getVideoTracks()[0];
-    track.addEventListener('ended', () => { if (this.stream === stream) { this.release(); this.onState({ status: 'lost' }); } });
+    track.addEventListener('ended', () => { if (this.stream === stream) { const id = track.getSettings().deviceId ?? deviceId; this.release(); this.await(id, true); this.onState({ status: 'lost' }); } });
     await this.play(el => { el.srcObject = stream; }, track.label || 'Camera', generation);
   }
 
@@ -67,8 +75,20 @@ export class LiveSource implements FrameSource {
     this.onState({ status: 'idle' });
   }
 
+  private await(deviceId: string | null, lost: boolean): void {
+    this.awaited = { deviceId, lost };
+    navigator.mediaDevices.addEventListener('devicechange', this.devicesChanged);
+  }
+
+  private readonly devicesChanged = async (): Promise<void> => {
+    const awaited = this.awaited, cameras = await listCameras().catch(() => []);
+    // Another camera never takes the place of a lost one by itself: it may be facing the operator.
+    if (awaited && awaited === this.awaited && cameras.some(c => !awaited.lost || c.deviceId === awaited.deviceId)) await this.openCamera(awaited.deviceId);
+  };
+
   private release(): void {
     this.generation++;
+    if (this.awaited) { this.awaited = null; navigator.mediaDevices.removeEventListener('devicechange', this.devicesChanged); }
     for (const track of this.stream?.getTracks() ?? []) track.stop();
     this.stream = null;
     if (this.element) { this.element.pause(); this.element.srcObject = null; this.element.removeAttribute('src'); this.element.load(); }
@@ -83,7 +103,7 @@ export class LiveSource implements FrameSource {
     attach(element);
     try { await element.play(); }
     catch (error) {
-      if (generation === this.generation) { this.release(); this.onState({ status: 'error', message: (error as Error)?.message || 'This video could not be played.' }); }
+      if (generation === this.generation) { const message = this.stream ? CAMERA_FAILED : (error as Error)?.message || 'This video could not be played.'; this.release(); this.onState({ status: 'error', message }); }
       return;
     }
     if (generation !== this.generation) return;

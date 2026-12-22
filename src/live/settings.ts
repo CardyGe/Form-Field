@@ -351,6 +351,13 @@ export function validateLiveSettings(value: unknown): LiveSettings {
 }
 
 /** Keep an explicit display choice across disconnection; only choose a default when none was selected. */
+/** Settings as saved on disk, opened again: a Meridian move held when the app last closed is let go. */
+export function readSavedLive(saved: unknown): LiveSettings {
+  const settings = validateLiveSettings(saved);
+  for (const key of MERIDIAN_LIVE_MOVES) settings.meridian[key] = 0;
+  return settings;
+}
+
 export function chooseDisplay(displays: { id: number; primary: boolean }[], current: number | null): number | null {
   if (current !== null) return current;
   return (displays.find(d => !d.primary) ?? displays[0])?.id ?? null;

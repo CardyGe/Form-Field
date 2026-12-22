@@ -2,7 +2,7 @@
  * Live's look controls, shared by the Live screen and Map's Live card: the look, each look's sliders (each with ∿),
  * palettes and starts; and the Sound & MIDI part (devices, reactions, links). Both screens edit the same settings.
  */
-import { type ComponentProps, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { LinkRow, ReactDevices, ReactTo, linkFor } from './ReactControls';
 import { LIVE_REACTIONS, MAX_LIVE_LINKS, liveReactionLinks, liveTargetOptions, liveTargetRange, type LiveReaction } from '../live/modulate';
 import { newItemId } from './mapActions';
@@ -26,9 +26,24 @@ const PALETTES: [string, string[]][] = [['Hot Signal', HOT_SIGNAL], ['Neon Strat
 type Update = (change: (value: LiveSettings) => LiveSettings) => void;
 export type ReactFor = (target: string) => Omit<ComponentProps<typeof ReactTo>, 'label'>;
 
-export function Slider({ label, value, min, max, step, unit = '', shown, disabled = false, onChange, react }: { label: string; value: number; min: number; max: number; step: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
-  const field = <label className="live-control"><span>{label}<output>{shown ?? `${step >= 1 ? value : value.toFixed(2)}${unit}`}</output></span>
-    <input aria-label={label} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={e => onChange(Number(e.target.value))} /></label>;
+/** A slider's number: click to type one. Enter or leaving keeps it, Escape does not. */
+function SliderValue({ label, value, min, max, step, text, disabled, onChange }: { label: string; value: number; min: number; max: number; step: number; text: string; disabled: boolean; onChange: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null), cancelled = useRef(false);
+  const commit = () => {
+    const typed = !cancelled.current && draft?.trim() ? Number(draft.replace(',', '.')) : NaN;
+    cancelled.current = false; setDraft(null);
+    if (Number.isFinite(typed)) onChange(Math.min(max, Math.max(min, step >= 1 ? Math.round(typed) : typed)));
+  };
+  return <input className="live-value" aria-label={`${label} value`} inputMode="decimal" disabled={disabled} value={draft ?? text} onFocus={e => e.currentTarget.select()} onChange={e => setDraft(e.target.value)} onBlur={commit}
+    onKeyDown={e => { if (e.key === 'Escape') cancelled.current = true; if (e.key === 'Escape' || e.key === 'Enter') e.currentTarget.blur(); }} />;
+}
+
+/** reset: what a double-click goes back to. */
+export function Slider({ label, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
+  const toReset = () => { if (!disabled && value !== reset) onChange(reset); };
+  const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{label}</span>{shown ? <output>{shown}</output>
+    : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
+    <input aria-label={label} title="Double-click to reset" type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))} /></div>;
   return react ? <div className="live-react-field">{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
 }
 
@@ -72,7 +87,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   // Only the sliders that change the picture: a spiral has no mirrors, a rosette no repeat, and only a spiral zooms.
   const kaleidoscopeKeys = ['spin', ...(s.kaleidoscope.spiral ? ['zoom'] : [s.kaleidoscope.group === 0 ? 'sectors' : 'cell'])];
   const strataSliders = (group?: string) => STRATA_LIVE_CONTROLS.filter(c => c.group === group && !(s.strata.shape ? ['angle'] : ['centreX', 'centreY']).includes(c.key)).map(c =>
-    <Slider key={c.key} label={c.label} value={s.strata[c.key]} min={c.min} max={c.max} step={c.step} unit={c.key === 'angle' ? '°' : c.key === 'steady' ? ' s' : ''}
+    <Slider key={c.key} label={c.label} value={s.strata[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} unit={c.key === 'angle' ? '°' : c.key === 'steady' ? ' s' : ''}
       onChange={value => setStrata({ [c.key]: value })} react={reactFor(`live.strata.${c.key}`)} />);
   return <>
         <label className="stacked-label live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
@@ -105,7 +120,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           {s.reliefPalette !== 'material' && <div className="live-swatches" aria-hidden="true">
             {RELIEF_PALETTES[s.reliefPalette].colours.map((colour, i) => <i key={i} style={{ background: colour }} />)}
           </div>}</div>
-          {RELIEF_CONTROLS.map(c => <Slider key={c.key} label={c.label} value={s.relief[c.key]} min={c.min} max={c.max} step={c.step}
+          {RELIEF_CONTROLS.map(c => <Slider key={c.key} label={c.label} value={s.relief[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default}
             unit={c.key === 'settle' ? ' s' : c.key === 'lightAngle' ? '°' : ''} onChange={value => setRelief({ [c.key]: value })} react={reactFor(`live.relief.${c.key}`)} />)}
         </> : signal ? <>
           <p className="live-note">Sweep an arm to leave coloured outlines of earlier poses. Hold still to build light, then move to release it.</p>
@@ -118,16 +133,16 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <div className="live-swatches">{rampHex(s.signal.palette).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
           <div role="group" aria-label="Pose history">
             {SIGNAL_CONTROLS.filter(c => POSE_CONTROLS.includes(c.key)).map(c => <Slider key={c.key}
-              label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step}
+              label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default}
               unit={c.key === 'poseSpacing' ? ' s' : ''}
               disabled={!s.signal.removeBackground || (c.key !== 'poseEcho' && s.signal.poseEcho === 0)}
               onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}
           </div>
           {SIGNAL_CONTROLS.filter(c => !POSE_CONTROLS.includes(c.key) && !['maskThreshold', 'maskSoftness', 'focus', 'blockSize', 'mix'].includes(c.key)).map(c => <Slider key={c.key}
-            label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step}
+            label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default}
             unit={['memorySeconds', 'chargeSeconds'].includes(c.key) ? ' s' : ''}
             onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}
-          <details><summary>Cutout and detail</summary>{SIGNAL_CONTROLS.filter(c => ['maskThreshold','maskSoftness','focus','blockSize','mix'].includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}</details>
+          <details><summary>Cutout and detail</summary>{SIGNAL_CONTROLS.filter(c => ['maskThreshold','maskSoftness','focus','blockSize','mix'].includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}</details>
           <LiveCheck help="Stops new frames and poses from being captured. Movement still bends the frame memory."><input aria-label="Hold frame memory" type="checkbox" checked={s.signal.hold} onChange={e => setSignal({ hold: e.target.checked })} />Hold frame memory</LiveCheck>
           <p className="live-note">Depth relief uses brightness as a depth map. Depth focus chooses the brightness plane that stays in place.</p>
         </> : s.look === 'meridian' ? <MeridianLiveControls s={s} update={update} reactFor={reactFor} />
@@ -151,22 +166,22 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <LiveCheck help="Wraps the picture into an endless spiral instead of folding it."><input aria-label="Spiral" type="checkbox" checked={s.kaleidoscope.spiral} onChange={e => setKaleidoscope({ spiral: e.target.checked })} />Spiral</LiveCheck>
           {!s.kaleidoscope.spiral && <label className="stacked-label">Symmetry<select aria-label="Symmetry" value={s.kaleidoscope.group} onChange={e => setKaleidoscope({ group: Number(e.target.value) })}>
             {KALEIDOSCOPE_SYMMETRIES.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>}
-          {KALEIDOSCOPE_CONTROLS.filter(c => kaleidoscopeKeys.includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.kaleidoscope[c.key]} min={c.min} max={c.max} step={c.step}
+          {KALEIDOSCOPE_CONTROLS.filter(c => kaleidoscopeKeys.includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.kaleidoscope[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default}
             onChange={value => setKaleidoscope({ [c.key]: value })} react={reactFor(`live.kaleidoscope.${c.key}`)} />)}
         </> : smoke ? <>
           <p className="live-note">People are made of smoke. Moving tears it off them.</p>
           <div className="live-starts" role="group" aria-label="Start from">{SMOKE_STARTS.map(start =>
             <button key={start.id} className={`text-button ${Object.entries(start.values).every(([k, v]) => s.smoke[k as keyof typeof start.values] === v) ? 'on' : ''}`} onClick={() => setSmoke({ ...start.values })}>{start.label}</button>)}</div>
           {SMOKE_CONTROLS.map(c => c.key === 'lifeSeconds' ? <div key={c.key}>
-            <Slider label={c.label} value={s.smoke.lifeSeconds} min={c.min} max={c.max} step={c.step} unit=" s" shown={s.smoke.forever ? 'Forever' : undefined} disabled={s.smoke.forever} onChange={value => setSmoke({ lifeSeconds: value })} />
+            <Slider label={c.label} value={s.smoke.lifeSeconds} min={c.min} max={c.max} step={c.step} reset={c.default} unit=" s" shown={s.smoke.forever ? 'Forever' : undefined} disabled={s.smoke.forever} onChange={value => setSmoke({ lifeSeconds: value })} />
             <LiveCheck help="Smoke never fades and stays in the picture: people move it around. Turn Emit down once it is full; Clear empties it."><input aria-label="Forever" type="checkbox" checked={s.smoke.forever} onChange={e => setSmoke({ forever: e.target.checked })} />Forever</LiveCheck>
-          </div> : <Slider key={c.key} label={c.label} value={s.smoke[c.key]} min={c.min} max={c.max} step={c.step} onChange={value => setSmoke({ [c.key]: value })} react={reactFor(`live.smoke.${c.key}`)} />)}
+          </div> : <Slider key={c.key} label={c.label} value={s.smoke[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} onChange={value => setSmoke({ [c.key]: value })} react={reactFor(`live.smoke.${c.key}`)} />)}
           <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={smokePaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setSmoke({ palette: [...found[1]] }); }}>
             {!smokePaletteName && <option value="">Custom</option>}{PALETTES.map(([name]) => <option key={name}>{name}</option>)}</select></label>
           <div className="live-swatches" title="Darkest to brightest, as people are coloured">{rampHex(s.smoke.palette).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
         </> : <>
           <p className="live-note">Movement lays down paint. Standing still lets it fade.</p>
-          {PAINT_CONTROLS.filter(c => c.key !== 'ground').map(c => <Slider key={c.key} label={c.label} value={s.paint[c.key]} min={c.min} max={c.max} step={c.step} unit={c.key === 'fadeSeconds' ? ' s' : ''}
+          {PAINT_CONTROLS.filter(c => c.key !== 'ground').map(c => <Slider key={c.key} label={c.label} value={s.paint[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} unit={c.key === 'fadeSeconds' ? ' s' : ''}
             onChange={value => update(v => ({ ...v, paint: { ...v.paint, [c.key]: value } }))} react={reactFor(`live.paint.${c.key}`)} />)}
           <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={paletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) set({ palette: [...found[1]] }); }}>
             {!paletteName && <option value="">Custom</option>}{PALETTES.map(([name]) => <option key={name}>{name}</option>)}</select></label>

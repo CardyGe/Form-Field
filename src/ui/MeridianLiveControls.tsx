@@ -19,7 +19,7 @@ export function MeridianLiveControls({ s, update, reactFor }: { s: LiveSettings;
   const set = (change: Partial<LiveSettings['meridian']>) => update(v => ({ ...v, meridian: { ...v.meridian, ...change } }));
   const slider = (key: MeridianLiveKey) => {
     const c = MERIDIAN_LIVE_CONTROLS.find(x => x.key === key)!;
-    return <Slider key={c.key} label={c.label} value={m[c.key]} min={c.min} max={c.max} step={c.step} unit={['liveChargeSeconds', 'liveWake'].includes(c.key) ? ' s' : ''}
+    return <Slider key={c.key} label={c.label} value={m[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} unit={['liveChargeSeconds', 'liveWake'].includes(c.key) ? ' s' : ''}
       onChange={value => set({ [c.key]: value })} react={reactFor(`live.meridian.${c.key}`)} />;
   };
   const look = MERIDIAN_LIVE_LOOKS.find(l => l.id === m.preset);

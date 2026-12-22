@@ -90,27 +90,27 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
           <p className="live-status cam-status" data-tone={statusTone} data-help={status} role="status">{status}</p>
           <div className="cam-buttons">
             <button className="secondary-button live-wide" disabled={live.outputOpen} onClick={() => fileInput.current?.click()}>Use a video file</button>
-            {(state.status === 'lost' || state.status === 'none') && <button className="secondary-button live-wide" onClick={live.retry}>Try the camera again</button>}
+            {s.source.kind === 'camera' && ['lost', 'none', 'error'].includes(state.status) && <button className="secondary-button live-wide" onClick={live.retry}>Try the camera again</button>}
           </div>
           <LiveCheck help="On when the camera faces the people"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror</LiveCheck>
         </section>
         <section className="cam-sec"><h3>Tracking</h3>
-          <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} onChange={sensitivity => set({ sensitivity })} react={reactFor('live.sensitivity')} />
-          <Slider label="Camera noise floor" value={s.noiseFloor} min={NOISE_FLOOR.min} max={NOISE_FLOOR.max} step={.005} onChange={noiseFloor => set({ noiseFloor })} />
+          <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} reset={SENSITIVITY.default} onChange={sensitivity => set({ sensitivity })} react={reactFor('live.sensitivity')} />
+          <Slider label="Camera noise floor" value={s.noiseFloor} min={NOISE_FLOOR.min} max={NOISE_FLOOR.max} step={.005} reset={NOISE_FLOOR.default} onChange={noiseFloor => set({ noiseFloor })} />
           <LiveCheck help={live.outputOpen ? 'Close the output to adjust tracking.' : 'Camera with movement drawn over it. Only ever shown here.'}><input aria-label="Show tracking" type="checkbox" disabled={live.outputOpen} checked={live.view === 'tracking'} onChange={e => live.setView(e.target.checked ? 'tracking' : 'art')} />Show tracking</LiveCheck>
           <div className="cam-area" role="group" aria-label="Interaction area">
             <h4>Interaction area</h4>
             <div className="cam-area-box" aria-hidden="true"><i style={boxStyle} /></div>
-            <Slider label="Area left" value={s.box.left} min={0} max={1} step={.01} onChange={v => setBox('left', v)} />
-            <Slider label="Area right" value={s.box.right} min={0} max={1} step={.01} onChange={v => setBox('right', v)} />
-            <Slider label="Area bottom" value={s.box.bottom} min={0} max={1} step={.01} onChange={v => setBox('bottom', v)} />
-            <Slider label="Area top" value={s.box.top} min={0} max={1} step={.01} onChange={v => setBox('top', v)} />
+            <Slider label="Area left" value={s.box.left} min={0} max={1} step={.01} reset={0} onChange={v => setBox('left', v)} />
+            <Slider label="Area right" value={s.box.right} min={0} max={1} step={.01} reset={1} onChange={v => setBox('right', v)} />
+            <Slider label="Area bottom" value={s.box.bottom} min={0} max={1} step={.01} reset={0} onChange={v => setBox('bottom', v)} />
+            <Slider label="Area top" value={s.box.top} min={0} max={1} step={.01} reset={1} onChange={v => setBox('top', v)} />
           </div>
         </section>
         {findingPeople && <section className="cam-sec live-people" aria-label="Finding people">
           <h3>Finding people</h3>
           <LiveCheck help={live.outputOpen ? 'Close the output to adjust tracking.' : 'Blue is a person; pink is their outline. Only ever shown here.'}><input aria-label="Show people" type="checkbox" disabled={live.outputOpen} checked={live.view === 'people'} onChange={e => live.setView(e.target.checked ? 'people' : 'art')} />Show people</LiveCheck>
-          {(smoke || (signal && !s.signal.keepStill)) && s.people.ignoreStillSeconds !== null && <Slider label="Ignore still objects" value={s.people.ignoreStillSeconds} min={IGNORE_STILL.min} max={IGNORE_STILL.max} step={1} unit=" s" onChange={v => setPeople({ ignoreStillSeconds: v })} />}
+          {(smoke || (signal && !s.signal.keepStill)) && s.people.ignoreStillSeconds !== null && <Slider label="Ignore still objects" value={s.people.ignoreStillSeconds} min={IGNORE_STILL.min} max={IGNORE_STILL.max} step={1} reset={IGNORE_STILL.default} unit=" s" onChange={v => setPeople({ ignoreStillSeconds: v })} />}
           {(smoke || (signal && !s.signal.keepStill)) && <LiveCheck help="Off: anything the camera thinks is a person counts, even a poster."><input aria-label="Ignore still objects off" type="checkbox" checked={s.people.ignoreStillSeconds === null} onChange={e => setPeople({ ignoreStillSeconds: e.target.checked ? null : IGNORE_STILL.default })} />Count still objects too</LiveCheck>}
           <LiveCheck help="Only counts what differs from the empty room. Needs a fixed camera and steady light."><input aria-label="Use empty room" type="checkbox" checked={s.people.useEmptyRoom} onChange={e => setPeople({ useEmptyRoom: e.target.checked })} />Use empty room</LiveCheck>
           {s.people.useEmptyRoom && <button className="secondary-button live-wide" onClick={live.captureRoom}>Capture empty room</button>}

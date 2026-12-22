@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Stage } from '../live/Stage';
-import { chooseDisplay, defaultLiveSettings, MERIDIAN_LIVE_MOVES, validateLiveSettings, type LiveSettings } from '../live/settings';
+import { chooseDisplay, defaultLiveSettings, readSavedLive, validateLiveSettings, type LiveSettings } from '../live/settings';
 import type { SourceState } from '../live/source';
 import type { PeopleStatus } from '../live/MaskProvider';
 import { reactivity, type ReactivityEngine } from '../react/engine';
@@ -14,6 +14,7 @@ import { installationDisplay } from './installation-display';
 import { HEALTHY, outputHealth, type OutputHealth } from './shell/status-store';
 import { keptToggle, liveKept, liveOutputControl, setLiveOutput } from './live-output';
 import { panelFailed } from './PanelBoundary';
+import { useCameras } from './useCameras';
 
 export interface Display { id: number; label: string; primary: boolean }
 /** What Meridian Live tells the operator: words and counts, never a picture. */
@@ -35,7 +36,7 @@ export function useLive(onError: (message: string) => void) {
   const [settings, setSettings] = useState<LiveSettings | null>(null);
   const [access, setAccess] = useState<'granted' | 'refused' | null>(null);
   const [sourceState, setSourceState] = useState<SourceState>({ status: 'idle' });
-  const [cameras, setCameras] = useState<{ deviceId: string; label: string }[]>([]);
+  const cameras = useCameras(access !== null && sourceState.status === 'running');
   const [displays, setDisplays] = useState<Display[]>([]);
   // Open already only when this page reloaded under an open output: then it has what the app said the output has.
   const [outputOpen, setOutputOpen] = useState(liveKept.open);
@@ -71,10 +72,8 @@ export function useLive(onError: (message: string) => void) {
         bridge?.displays().catch(() => []) ?? [],
       ]);
       if (cancelled) return;
-      const next = validateLiveSettings(saved);
+      const next = readSavedLive(saved);
       next.display = chooseDisplay(found, next.display);
-      // A move held when the app last closed is let go.
-      for (const key of MERIDIAN_LIVE_MOVES) next.meridian[key] = 0;
       setAccess(granted); setDisplays(found); setSettings(next);
     })();
     return () => { cancelled = true; };
@@ -151,10 +150,7 @@ export function useLive(onError: (message: string) => void) {
     let made: Stage;
     try { made = new Stage(canvas); } catch (error) { onError((error as Error).message); return; }
     stage.current = made;
-    made.onState = state => {
-      setSourceState(state);
-      if (state.status === 'running') void made.listCameras().then(setCameras).catch(() => {});
-    };
+    made.onState = setSourceState;
     const now = latest.current;
     made.renderer.blackout = now.blackout;
     made.renderer.flashGuard = now.flashGuard;

@@ -20,7 +20,7 @@ import { linkPerformToMap, performService, type PerformService } from '../perfor
 import { clipsInUse, historyBlock, placeClip, savedShow, zonesSharingSource, type HistoryBlock } from '../perform/grid-edit';
 import type { Clip } from '../perform/types';
 import type { SwapResult } from '../map/compositor';
-import { validateLiveSettings } from '../live/settings';
+import { readSavedLive } from '../live/settings';
 import { panelFailed } from './PanelBoundary';
 import { HEALTHY, outputHealth, type OutputHealth } from './shell/status-store';
 
@@ -349,7 +349,7 @@ function sendWholeShow(s: Session): void {
 /** The Map session for the Perform service, with Live's settings read, so a show can run before Map has been opened. */
 export function performSession(): PerformService {
   const s = mapSession();
-  if (!s.live) void window.studio?.live?.loadSettings().then(saved => { s.live ??= validateLiveSettings(saved); }).catch(() => {});
+  if (!s.live) void window.studio?.live?.loadSettings().then(saved => { s.live ??= readSavedLive(saved); }).catch(() => {});
   return performService();
 }
 

@@ -3,7 +3,7 @@
  * share one Live look. Only one of the two screens is ever open, so they never write at once.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { validateLiveSettings, type LiveSettings } from '../live/settings';
+import { readSavedLive, validateLiveSettings, type LiveSettings } from '../live/settings';
 
 const SAVE_AFTER_MS = 500;
 
@@ -23,7 +23,7 @@ export function useLiveSettings(): { settings: LiveSettings | null; update: (cha
     let cancelled = false;
     void (async () => {
       const saved = await (bridge?.loadSettings().catch(() => null) ?? Promise.resolve(null));
-      if (!cancelled) { loaded.current = true; setSettings(validateLiveSettings(saved)); }
+      if (!cancelled) { loaded.current = true; setSettings(readSavedLive(saved)); }
     })();
     return () => { cancelled = true; };
   }, []);

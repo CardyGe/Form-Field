@@ -34,7 +34,7 @@
   .cam-shell .cam-col .live-control { grid-template-columns: var(--cam-label) minmax(0, 1fr) 32px; gap: 8px; min-height: 24px; margin: 0 28px 8px 0; color: var(--ff-muted); font-size: 12px; }
   .cam-shell .cam-col .live-control > span { white-space: nowrap; }
   .cam-shell .cam-col .live-control input[type="range"] { height: 24px; }
-  .cam-shell .cam-col .live-control output { color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cam-shell .cam-col .live-control :is(output, .live-value) { color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; }
   .cam-shell .cam-col .live-react-field { grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; margin: 0 0 8px; }
   .cam-shell .cam-col .live-react-field > .live-control { margin: 0; }
   .cam-shell .cam-col .live-react-field > .react-to { display: flex; margin: 0; }
@@ -67,7 +67,7 @@
   .cam-shell .cam-area-box > i { position: absolute; border: 1px solid var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 12%, transparent); }
   .cam-shell .cam-area .live-react-field { display: contents; }
   .cam-shell .cam-col .cam-area .live-control { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; min-height: 0; margin: 0 0 4px; }
-  .cam-shell .cam-area .live-control output { grid-column: 2; grid-row: 1; order: 0; }
+  .cam-shell .cam-area .live-control .live-value { grid-column: 2; grid-row: 1; order: 0; width: 32px; }
   .cam-shell .cam-area .live-control input[type="range"] { grid-column: 1 / -1; grid-row: 2; order: 0; height: 16px; }
 
   /* sound and midi */

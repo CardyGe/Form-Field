@@ -46,7 +46,7 @@ export class LiveModulator {
   }
 }
 
-/** Ready-made reactions for the look on screen. Each adds an ordinary link. */
+/** Ready-made reactions for the look on screen. Each adds an ordinary link. Kaleidoscope's both turn it: Zoom and Repeat size only show in some of its modes. */
 export const LIVE_REACTIONS = {
   'movement-bass': { label: 'Movement on the bass', input: 'audio.bass', amount: 0.35, attackMs: 20, releaseMs: 250, keys: { paint: 'response', smoke: 'response', relief: 'reach', signal: 'response', morphogen: 'drive', meridian: 'macroTension', kaleidoscope: 'spin', strata: 'push' } },
   'glow-beat': { label: 'Glow on the beat', input: 'beat.pulse', amount: 0.4, attackMs: 0, releaseMs: 160, keys: { paint: 'spread', smoke: 'emit', relief: 'edgeLight', signal: 'halo', morphogen: 'bloom', meridian: 'macroHeat', kaleidoscope: 'spin', strata: 'glow' } },

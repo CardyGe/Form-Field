@@ -44,7 +44,7 @@ async function lit(page, locator, floor = 24) {
     return count / (data.length / 4);
   }, [png, floor]);
 }
-async function until(read, accept, what, tries = 60) { let value; for (let i = 0; i < tries; i++) { value = await read(); if (accept(value)) return value; await new Promise(r => setTimeout(r, 250)); } throw new Error(`${what}: last value ${value}`); }
+async function until(read, accept, what, tries = 60, every = 250) { let value; for (let i = 0; i < tries; i++) { value = await read(); if (accept(value)) return value; await new Promise(r => setTimeout(r, every)); } throw new Error(`${what}: last value ${value}`); }
 const live = page => page.getByRole('region', { name: 'Live', exact: true });
 const preview = page => page.getByLabel('Live preview', { exact: true });
 
@@ -96,6 +96,11 @@ try {
     await until(() => blackout.getAttribute('aria-pressed'), v => v === 'true', 'B on the artwork window did not black out');
     await output.keyboard.press('b');
     await until(() => blackout.getAttribute('aria-pressed'), v => v === 'false', 'B on the artwork window did not bring the picture back');
+    // A studio that stops sending (it crashed) does not leave the output on its last sound.
+    const heard = () => output.evaluate(() => window.__studioTest.liveSignals());
+    await page.evaluate(() => window.studio.live.send({ type: 'signals', signals: { 'audio.bass': 1 } }));
+    await until(heard, v => v.length === 1, 'the output did not hear the studio', 100, 10);
+    await until(heard, v => v.length === 0, 'the output kept its last sound');
     await output.keyboard.press('Escape');
     await new Promise(r => setTimeout(r, 800));
     assert.equal(output.isClosed(), false, 'Escape closed the artwork window');
@@ -124,6 +129,48 @@ try {
     await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await page.getByText(/^Camera running/).waitFor();
     assert.equal(await page.getByLabel('Fade time', { exact: true }).inputValue(), '30');
+  });
+  await check('A slider takes a typed value, Escape leaves it, and a double-click resets it', async () => {
+    const slider = page.getByLabel('Fade time', { exact: true }), value = page.getByLabel('Fade time value', { exact: true });
+    await value.fill('45'); await value.press('Enter');
+    assert.equal(await slider.inputValue(), '45'); assert.equal(await value.inputValue(), '45 s');
+    await value.fill('60'); await value.press('Escape');
+    assert.equal(await slider.inputValue(), '45');
+    await value.fill('999'); await value.press('Enter');
+    assert.equal(await slider.inputValue(), '120');
+    await page.screenshot({ path: path.join(out, 'sliders.png') });
+    await slider.dblclick();
+    assert.equal(await slider.inputValue(), '30');
+  });
+  await check('Kaleidoscope has its own controls, and they are saved', async () => {
+    await page.getByLabel('Look', { exact: true }).selectOption('kaleidoscope');
+    assert.equal(await page.getByLabel('Movement response', { exact: true }).count(), 0, 'Paint controls under Kaleidoscope');
+    await page.getByLabel('Mirrors', { exact: true }).fill('9');
+    await page.getByLabel('Symmetry', { exact: true }).selectOption({ label: 'Hexagon' });
+    await page.getByLabel('Repeat size', { exact: true }).fill('0.8');
+    await until(() => lit(page, preview(page)), v => v > .3, 'Kaleidoscope stayed dark');
+    await page.screenshot({ path: path.join(out, 'kaleidoscope.png') });
+    await page.getByLabel('Spiral', { exact: true }).check();
+    await page.getByLabel('Zoom', { exact: true }).fill('2');
+    await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.kaleidoscope?.sectors === 9 && v.kaleidoscope.group === 4 && v.kaleidoscope.cell === .8 && v.kaleidoscope.spiral && v.kaleidoscope.zoom === 2, 'Kaleidoscope was not saved');
+    await page.getByLabel('Look', { exact: true }).selectOption('paint');
+  });
+  await check('A camera connected while the screen is open is listed, and one that fails can be tried again', async () => {
+    const options = () => page.getByLabel('Source', { exact: true }).locator('option').allTextContents();
+    await page.evaluate(() => {
+      const media = navigator.mediaDevices, list = media.enumerateDevices.bind(media);
+      media.enumerateDevices = async () => [...await list(), { kind: 'videoinput', deviceId: 'stage', label: 'Stage camera' }];
+      media.dispatchEvent(new Event('devicechange'));
+    });
+    await until(options, v => v.includes('Stage camera'), 'the new camera was not listed');
+    await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('busy', 'NotReadableError'); }; });
+    await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Stage camera' });
+    await page.getByText('The camera could not start. Close other apps that use it, or reconnect it.', { exact: true }).waitFor();
+    await page.evaluate(() => { delete navigator.mediaDevices.getUserMedia; delete navigator.mediaDevices.enumerateDevices; });
+    await page.getByRole('button', { name: 'Try the camera again', exact: true }).click();
+    await page.getByText(/^Camera running/).waitFor();
+    await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
+    await page.getByText(/^Camera running/).waitFor();
   });
   await check('Relief controls persist and its artwork reaches the output', async () => {
     const look = page.getByLabel('Look', { exact: true });
