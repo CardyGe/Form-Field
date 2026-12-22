@@ -236,7 +236,11 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // This screen's view of the stage: the stage canvas is moved and scaled in place, so everything that asks where it is
   // (the pointer, the marks, a drop) follows. The projector never moves.
   const view = useRef<View>(FIT), percent = useRef<HTMLSpanElement>(null);
-  const fitted = (): Fitted => { const c = canvas.current!, a = area.current!; return { left: c.offsetLeft, top: c.offsetTop, width: c.offsetWidth, height: c.offsetHeight, areaWidth: a.clientWidth, areaHeight: a.clientHeight }; };
+  // From the drawn rectangles, less the view: offsetLeft and the like are whole pixels, and the point under the pointer would drift.
+  const fitted = (): Fitted => {
+    const c = canvas.current!.getBoundingClientRect(), a = area.current!.getBoundingClientRect(), v = view.current;
+    return { left: c.left - a.left - v.x, top: c.top - a.top - v.y, width: c.width / v.scale, height: c.height / v.scale, areaWidth: a.width, areaHeight: a.height };
+  };
   const setView = (next: View) => {
     if (!canvas.current) return;
     view.current = next;
