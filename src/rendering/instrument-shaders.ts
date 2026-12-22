@@ -147,7 +147,9 @@ dotlattice:/* glsl */`
 // dots into bars and the other spreads them; each colour slides by its own amount and takes its own wave of light.
 float relief(vec2 p){
  float ph=uMotion>0.?uPhase:0.;
- vec2 q=spin(.35+ph*.25*uDotTurn+.12*uMotion*sin(ph))*(p-uDotWander*uMotion*.32*vec2(sin(ph+.6)*min(uAspect,1.6),sin(2.*ph)*.7));
+ // The turn must bring the relief back onto itself: a quarter turn for pyramid and cone, a half for the ridge, a whole one for dunes.
+ float turn=uDotRelief<1.5?.25:uDotRelief<2.5?.5:1.;
+ vec2 q=spin(.35+ph*turn*uDotTurn+.12*uMotion*sin(ph))*(p-uDotWander*uMotion*.32*vec2(sin(ph+.6)*min(uAspect,1.6),sin(2.*ph)*.7));
  if(uDotRelief<.5)return max(abs(q.x),abs(q.y));
  if(uDotRelief<1.5)return length(q);
  if(uDotRelief<2.5)return abs(q.x);

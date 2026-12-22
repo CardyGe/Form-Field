@@ -113,7 +113,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('dotLag','Colour lag',0,1,.01,.45,'Material','Lets one colour lead the light and one trail it, so its edges run from fire to ice.'),
   q('dotBands','Light bands',.1,4,.01,.85,'Shape','How many waves of light fit over the relief.'),
   q('dotPulse','Pulses',-8,8,1,2,'Motion','Waves of light per loop, outward or inward. High values pulse the whole frame.'),
-  q('dotTurn','Quarter turns',-4,4,1,1,'Motion','How far the relief turns each loop.'),
+  q('dotTurn','Turn',-4,4,1,1,'Motion','Turns the relief each loop, in steps that bring its shape back onto itself.'),
   q('dotWander','Wander',0,1,.01,.35,'Motion','Lets the peak of the relief drift around the frame.'),
   q('dotContrast','Contrast',0,1,.01,.7,'Material','Low keeps every dot alight, high opens wide black gaps between waves.')],
 };
@@ -208,7 +208,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'dot-marquee',name:'Marquee',palette:['#ff2a00','#ff9500','#ffd97a','#fff6dc','#4a1a05','#050100'],params:{dotCount:22,dotSize:.95,dotFold:.35,dotBands:1.4,dotLag:.35,dotSplit:.2,dotSoft:.55,dotBed:.8,dotContrast:.55}},
   {id:'dot-ultra',name:'Ultra Cone',palette:['#ff00c8','#5a2bff','#00e5ff','#f4eaff','#1a0a3c','#04000c'],params:{dotRelief:1,dotCount:54,dotFold:.66,dotBands:1.5,dotSplit:.6,dotLag:.6,dotPulse:3}},
   {id:'dot-ridge',name:'Fold Line',palette:['#c6ff00','#00ffa2','#0066ff','#f8ffe8','#06281c','#000603'],params:{dotRelief:2,dotCount:46,dotFold:-.7,dotBands:1.2,dotSplit:.6,dotWander:.6}},
-  {id:'dot-dunes',name:'Dunes',palette:['#ff3b6b','#ffb14a','#6b4bff','#fff2ea','#2a0c22','#08020a'],params:{dotRelief:3,dotCount:64,dotFold:.5,dotBands:1.1,dotSplit:.5,dotLag:.55}},
+  {id:'dot-dunes',name:'Dunes',palette:['#ff3b6b','#ffb14a','#6b4bff','#fff2ea','#2a0c22','#08020a'],params:{dotRelief:3,dotCount:64,dotFold:.5,dotTurn:0,dotWander:.7,dotBands:1.1,dotSplit:.5,dotLag:.55}},
   {id:'dot-mono',name:'White Noise Wall',palette:['#ffffff','#ffffff','#ffffff','#ffffff','#16181d','#000000'],params:{dotCount:64,dotFold:.7,dotBands:1.6,dotSplit:0,dotLag:0,dotTurn:-1,dotPulse:3,dotContrast:.8}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
