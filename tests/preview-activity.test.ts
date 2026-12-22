@@ -8,7 +8,7 @@ import { createProject } from '../src/core/project';
 // This covers lifecycle transitions without opening a browser or GPU context.
 test('hidden Preview neither prepares nor draws, and resumes with the newest project', async () => {
   const slots: any[] = [], effects: (() => void)[] = [];
-  let cursor = 0, frame: ((now: number) => void) | undefined, prepared = 0, drawn = 0;
+  let cursor = 0, frame: ((now: number) => void) | undefined, prepared = 0, drawn = 0, refresh = true;
   const listeners = new Map<string, () => void>();
   const canvas = { style: {}, addEventListener: (k: string, f: () => void) => listeners.set(k, f), removeEventListener() {} };
   const react = {
@@ -28,7 +28,7 @@ test('hidden Preview neither prepares nor draws, and resumes with the newest pro
   class Renderer {
     prepare() { prepared++; return Promise.resolve(); }
     render() { drawn++; }
-    needsRefresh() { return true; }
+    needsRefresh() { return refresh; }
     isContextLost() { return false; }
     dispose() {}
   }
@@ -63,4 +63,8 @@ test('hidden Preview neither prepares nor draws, and resumes with the newest pro
   assert.equal(prepared, 1); assert.equal(drawn, 1); assert.equal(props.phase.current, 3);
   props.active = true; await update(); tick();
   assert.equal(prepared, 2); assert.equal(drawn, 2);
+  refresh = false;
+  props.playing = false; await update(); tick();
+  assert.equal(drawn, 3, 'pausing requests a draw even when phase and refresh do not change');
+  tick(); assert.equal(drawn, 3, 'an idle pause does not draw continuously');
 });

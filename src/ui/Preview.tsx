@@ -27,7 +27,7 @@ export function Preview({ active = true, tiled, project, playing, phase, rendere
   // Meridian's quality governor gave something up to keep the preview smooth.
   const [qualityReduced, setQualityReduced] = useState(false);
   current.current = { active, project, playing,onEnded,tiled,smokeSound,onNotice };
-  useEffect(() => { invalidate.current = true; }, [tiled]);
+  useEffect(() => { invalidate.current = true; }, [tiled, playing]);
   useEffect(() => {
     if (!canvas.current || !host.current) return;
     let engine: StudioRenderer;

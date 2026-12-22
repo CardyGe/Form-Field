@@ -2313,8 +2313,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       if (!changed && state.exact && distance === 1) this.feedbackRun(original, state, frame, frame, total, duration);
       else warmUp(full);
     } else if (distance === 0 && !changed) {
-      // Nothing new: only continue a background settle, or start one for a trail still short when the picture came to rest.
-      if ((paused || this.phaseHeld) && state.depth < full && !state.settle) this.startSettle(state, key, frame, full);
+      // Pausing rebuilds any inexact history, even a long edited trail. A held live source keeps its long trail.
+      if (!state.exact && (paused || (this.phaseHeld && state.depth < full)) && !state.settle) this.startSettle(state, key, frame, full);
     } else if (distance === 0) {
       if (state.previousValid) {
         this.feedbackStep(original, phaseAtFrame(frame, total), total, duration, state.next, state.current);
