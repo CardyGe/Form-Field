@@ -75,6 +75,10 @@ void outputField(vec3 pigment,float coverage){
   vec3 rgb=max(pigment,vec3(0.))*c+uPalette[5]*(1.-c)*uBackgroundOpacity;
   float surface=uSurfaceEmission>.5?1.:surfaceCoverage(sourceUV(vUv));gl_FragColor=vec4(a>0.?rgb*surface:vec3(0.),a*surface);
 }
+// The six palette colours as one closed ring, so whole turns of t loop.
+vec3 ring6(float t){float q=fract(t)*6.,i=min(floor(q),5.);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,6.))],smoothstep(0.,1.,q-i));}
+// A picture that fills its field: Field background fades everything but the coverage.
+void outputFull(vec3 rgb,float coverage){float alpha=mix(clamp(coverage,0.,1.),1.,uBackgroundOpacity)*surfaceCoverage(sourceUV(vUv));gl_FragColor=vec4(max(rgb,0.)*alpha,alpha);}
 // F1, distance to a connected Voronoi border, stable cell identity.
 vec4 sites(vec2 p,float jitter){
  vec2 b=floor(p),f=fract(p);float first=10.,second=10.,id=0.;vec2 nearest=vec2(0.);
@@ -138,6 +142,78 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+louvre:/* glsl */`
+// A small distance scene marched straight on, coloured by distance, and seen through horizontal lens slats.
+float slatPhase;vec3 slatFig; // figure now, figure next, how far between
+float slatMin(float a,float b,float k){k=max(k,.0005);float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float slatCone(vec3 q,float r1,float r2,float h){vec2 s=vec2(length(q.xz),q.y);float b=(r1-r2)/h,c=sqrt(1.-b*b),k=dot(s,vec2(-b,c));return k<0.?length(s)-r1:k>c*h?length(s-vec2(0,h))-r2:dot(s,vec2(c,b))-r1;}
+float slatSeg(vec2 q,vec2 a,vec2 b){vec2 v=b-a,w=q-a;return length(w-v*clamp(dot(w,v)/dot(v,v),0.,1.));}
+float slatRing(vec3 q,float r,float t){return length(vec2(length(q.xz)-r,q.y))-t;}
+float slatShape(float kind,vec3 q){
+ float fuse=.6*uTotemFuse,bob=.16*uTotemBob*uMotion*sin(slatPhase),turn=slatPhase*uTotemTurns;
+ float bead=length(q-vec3(0,.12+bob,.62))-.11;
+ if(kind<.5)return min(slatMin(length(q-vec3(0,.44,-.1))-.45,length(q-vec3(0,-.46,-.1))-.4,fuse),bead);
+ if(kind<1.5){
+  // Four square beams from the crown, out to the shoulder and down to the point.
+  vec3 c=q;c.xz=spin(turn)*c.xz;vec2 g=abs(c.xz);if(g.y>g.x)g=g.yx;
+  float beam=min(slatSeg(vec2(g.x,c.y),vec2(0,.42),vec2(.4,.1)),slatSeg(vec2(g.x,c.y),vec2(.4,.1),vec2(0,-.66)));
+  float d=max(beam-.055,g.y-.055);
+  float ends=min(length(q-vec3(0,1.12,-.5))-.55,length(q-vec3(0,-1.2,-.5))-.55);
+  return min(slatMin(d,ends,fuse*.5),length(q-vec3(0,.6+bob*.5,.35))-.12);
+ }
+ if(kind<2.5)return min(slatMin(slatCone(q-vec3(0,-.3,-.1),.42,.1,.95),length(q-vec3(0,-.95,0))-.22,fuse),bead);
+ float d=length(q-vec3(0,bob,0))-.2;
+ for(int i=0;i<4;i++){float n=float(i)-1.5;vec3 c=q-vec3(0,n*.42,0);c.xy=spin(.35*sin(turn+n*1.3))*c.xy;c.yz=spin(.45)*c.yz;d=slatMin(d,slatRing(c,.52-.09*abs(n),.075),fuse*.4);}
+ return d;
+}
+float slatMap(vec3 q){
+ q/=uTotemSize;
+ float d=slatFig.z<.999?slatShape(slatFig.x,q):1e3;
+ if(slatFig.z>.001)d=slatFig.z<.999?mix(d,slatShape(slatFig.y,q),slatFig.z):slatShape(slatFig.y,q);
+ return d*uTotemSize;
+}
+vec4 slatColour(vec2 p,float px){
+ float v=p.y*uSlatCount,id=floor(v),f=v-id-.5;
+ // Magnified about the slat's own centre, more toward its edges.
+ vec2 s=vec2(p.x,(id+.5+f*(1.+uSlatLens*(1.+4.*f*f)*1.6))/uSlatCount)*2.;
+ s.x+=.5*uSlatSlip*uMotion*sin(slatPhase+id*.55);
+ float across=2.*uAspect/uTotemCopies;
+ if(uTotemCopies>1.)s.x=abs(mod(s.x-(mod(uTotemCopies,2.)<.5?0.:across*.5),across*2.)-across)-across*.5;
+ slatFig=vec3(uTotemFigure-1.,0.,0.);
+ if(uTotemFigure<.5){
+  float c=mod(slatPhase/TAU*4.-uTotemSweep*.75*(.5-id/uSlatCount)+4.,4.),k=floor(c);
+  slatFig=vec3(k,mod(k+1.,4.),smoothstep(.72,1.,c-k));
+ }
+ float z=1.7,near=1e3,edge=1e3,last=1e3,d=1e3;bool hit=false;
+ for(int i=0;i<56;i++){
+  d=slatMap(vec3(s,z));
+  if(d<.0015){hit=true;break;}
+  if(d>last)edge=min(edge,last); // closest pass by a shape in front
+  // Closest approach estimated between two steps (the soft-shadow trick), or far bands would show the step pattern.
+  float y=i==0?0.:d*d/(2.*last);near=min(near,sqrt(max(d*d-y*y,0.)));last=d;z-=d*.85;if(z<-1.7)break;
+ }
+ float t,shade=1.;
+ if(hit){
+  vec2 e=vec2(.002,0);vec3 q=vec3(s,z);
+  vec3 n=normalize(vec3(slatMap(q+e.xyy)-slatMap(q-e.xyy),slatMap(q+e.yxy)-slatMap(q-e.yxy),slatMap(q+e.yyx)-slatMap(q-e.yyx))+1e-7);
+  float face=clamp(n.z,0.,1.);
+  t=-uTotemBands*(.55*face+.12*n.x+.1*z)-.08;
+  shade=1.-uTotemRim*(1.-smoothstep(0.,.45,face)*smoothstep(0.,.05,edge));
+ }else{t=uTotemBands*.62*near;shade=1.-uTotemRim*(1.-smoothstep(0.,.07,near));}
+ vec3 c=ring6(t+slatPhase/TAU*uTotemCycle-id*uSlatShift);
+ c*=mix(1.,.12,1.-shade);
+ // The slat's lower edge casts a line of shade, its upper edge catches light; both fade as slats near a pixel.
+ float lower=f+.5,seam=exp(-lower/max(.05,px))*uSlatSeam,seen=1.-smoothstep(.25,.6,px);
+ c*=1.-.85*seam*seen;c+=c*.5*uSlatSeam*seen*exp(-(.5-f)/max(.04,px));
+ return vec4(max(c,0.),hit?1.:1.-smoothstep(0.,.06,near));
+}
+void main(){
+ vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);slatPhase=uMotion>0.?uPhase:0.;
+ // Two samples a pixel: the figure's own edges have no analytic width.
+ float px=max(uSlatCount*(abs(dx.y)+abs(dy.y)),1e-5);vec2 o=.25*(dx+dy*.6);
+ vec4 c=.5*(slatColour(p+o,px)+slatColour(p-o,px));
+ outputFull(c.rgb,c.a);
+}`,
 fluted:/* glsl */`
 // Slow phases come from the CPU (src/core/flutes.ts), frozen at Motion 0, so this body never reads uPhase; uGlassAngle is used only through sin and cos.
 uniform float uGlassWindow,uGlassPitch,uGlassFlowA,uGlassFlowB,uGlassFlowMix,uGlassFlowDist,uGlassOrbit,uGlassSwayAmp,uGlassAngle,uGlassDrift,uGlassContrast,uGlassSoft,uGlassFloor;

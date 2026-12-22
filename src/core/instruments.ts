@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -13,6 +13,8 @@ const common=()=>[p('scale','Pattern scale',.3,8,.01,2.4),p('rotation','Directio
 const q=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section'],description:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),description});
 const ringTiers=RING_TIERS.map(t=>`${t.name} ${Number.isFinite(t.edgeHz)?t.edgeHz+' Hz':'no limit'}${Number.isFinite(t.edgeHz)?`, contrast ${t.contrast.toFixed(1)}`:''}, ${t.pixelFloor} px`).join('; ');
 const glassTiers=FLUTE_TIERS.map(t=>`${t.name} ${t.contrast<1?'contrast '+t.contrast.toFixed(2):'no contrast cap'}, ${Number.isFinite(t.flowHz)?'flow '+t.flowHz+' cycles per second':'no flow cap'}, ${Number.isFinite(t.edgeHz)?'rib edges '+t.edgeHz+' Hz':'rib edges uncapped'}, ribs under ${t.pixelFloor} px fade into the average tint, ${Number.isFinite(t.driftRate)?'drift '+t.driftRate+' turns/s':'no drift cap'}, ${t.breathFloor>0?'breath swing shrinks so no edge moves faster than this allows':'full breath swing'}`).join('; ');
+// Kinds drawn at the frame's own size with full motion, like Prism Rings.
+const unitCommon=()=>common().map(d=>d.key==='scale'||d.key==='motion'?{...d,default:1}:d);
 export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>={
  livingink:[...common(),p('pattern','Growth family',0,3,1,0),{...p('branching','Branching',0,1,.01,.5),preparation:true},p('relief','Pigment relief',0,1,.01,.7,'Material'),p('pigment','Pigment amount',.15,.85,.01,.48,'Material'),p('flow','Flow distortion',0,1,.01,.25),...lighting()],
  relief:[...common(),p('columns','Piece density',3,20,1,8),p('opening','Hinge opening',0,1,.01,.65),p('depth','Relief depth',.05,1,.01,.5),p('bevel','Piece bevel',.02,.35,.01,.12),p('waveCount','Travelling bands',1,6,1,2,'Motion'),p('axis','Hinge axis',0,2,1,0),p('shadow','Shadow strength',0,1,.01,.6,'Material'),...lighting()],
@@ -50,6 +52,19 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('paneBreath','Breath',0,1,.01,.8,'Motion','How far the window and flutes widen and narrow each cycle.'),
   q('paneSplit','Pane split',0,1,.01,.6,'Shape','How different the three panes are in rib position and colour.'),
   q('paneJag','Seam jag',0,1,.01,.5,'Shape','How ragged the seams between panes are.')],
+ louvre:[...unitCommon(),
+  q('totemFigure','Figure',0,4,1,0,'Shape','Cycle melts through all four figures once a loop; the others hold one.'),
+  q('totemSize','Figure size',.4,2,.01,1,'Shape','Size of the figure inside the frame; the slats keep their own size.'),
+  q('totemCopies','Copies',1,7,1,1,'Shape','Mirrored copies side by side, for wide walls.'),
+  q('slatCount','Slats',3,40,.5,15,'Shape','Slats per frame height.'),
+  q('slatLens','Slat lens',0,1,.01,.22,'Shape','How far each slat magnifies the figure, so its outline steps from slat to slat.'),
+  q('slatSlip','Slat slip',0,1,.01,0,'Motion','Slides the slats sideways and back, one after another.'),
+  q('slatShift','Slat colour step',0,.5,.005,.05,'Material','Moves each slat a little further round the colours than the one above.'),
+  q('totemBands','Colour bands',.2,5,.01,.85,'Material','How many times the colours repeat over the figure and the space around it.'),
+  q('totemCycle','Colour cycles',-8,8,1,2,'Motion','Whole trips round the colours per loop. High values pulse the whole frame.'),
+  q('totemTurns','Turns',-4,4,1,1,'Motion','Whole turns of the figure per loop.'),
+  q('totemSweep','Sweep',0,1,.01,.6,'Motion','Delays each figure change from slat to slat, so it falls through the frame.'),
+  q('totemRim','Rim',0,1,.01,.6,'Material','Darkens the outline between shapes.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -68,6 +83,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  glitchtunnel:[],
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
  fluted:[a('paneSeamA','Seam A',.2,.7,.005,.5,'Shape','Where the first seam sits, measured from the top of the frame.'),a('paneSeamB','Seam B',.6,.95,.005,.86,'Shape','Where the second seam sits, measured from the top of the frame; held at least 0.1 below seam A.'),a('fluteSway','Sway',0,1,.01,.3,'Motion','Slides the glimpse of field inside each flute; rib edges stay still.'),a('fluteStagger','Stagger',0,1,.01,.4,'Shape','A fixed random offset of each flute\'s glimpse.'),a('fluteHighlight','Highlight',0,1,.01,.3,'Material','Brightness of the pale edge on each rib.')],
+ louvre:[a('totemFuse','Fuse',0,1,.01,.4,'Shape','How softly neighbouring shapes melt together.'),a('totemBob','Bob',0,1,.01,.5,'Motion','How far the front bead travels up and down.'),a('slatSeam','Slat edge',0,1,.01,.35,'Material','Shade under each slat edge.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -109,6 +125,12 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ffe600','#00e5ff','#7a2cff','#39ff14','#050008'],params:{fluteWidth:.2,fluteRib:.4,fluteTint:1,fluteHighlight:.6,marbleDetail:.6,marbleDrift:.9,marbleFlow:.8}},
   {id:'moss-gold',name:'Moss and Gold',palette:['#c9a227','#7a8f2a','#3f6b2a','#e0b84a','#a8541e','#0b0d04'],params:{fluteWidth:.302,fluteRib:.4,fluteHighlight:.4,fluteLens:.8,marbleSwirl:.4,paneJag:.9,paneOpen:.5}},
   {id:'pastel-calm',name:'Pastel Calm',palette:['#f4b6a3','#e8a7c3','#b9a6e0','#a6c3e8','#c5e0b0','#1a1620'],params:{fluteWidth:.066,fluteRib:.35,fluteTint:.5,fluteHighlight:.1,marbleSpread:.8,marbleShadow:.12,marbleFlow:.25,marbleDrift:.3,fluteSoft:.4,paneBreath:.5}}]},
+ {kind:'louvre',name:'Louvre Totem',description:'A glowing figure seen through stacked lens slats',palette:['#ff2fe0','#ff3208','#8fc8ff','#22ff48','#5200ff','#07041c'],looks:[{id:'louvre-totem',name:'Totem',params:{}},
+  {id:'louvre-crystal',name:'Crystal Idol',palette:['#00e5ff','#1238ff','#0a0030','#ff2a6d','#ffb300','#03020f'],params:{totemFigure:2,totemSize:1.25,slatCount:19,slatLens:.15,totemBands:1.2,totemTurns:1}},
+  {id:'louvre-eclipse',name:'Eclipse',palette:['#ff5a00','#ffd23d','#fff3c4','#c4002f','#2a0010','#050003'],params:{totemFigure:1,slatCount:9,slatLens:.8,totemBands:.7,totemCycle:1,slatShift:0,totemRim:.9}},
+  {id:'louvre-halo-stack',name:'Halo Stack',palette:['#d4ff00','#00ffa2','#007a5a','#7a2cff','#ff4fd8','#03060a'],params:{totemFigure:4,slatCount:20,slatLens:.12,totemBands:1.1,totemRim:.8,slatShift:.02,totemTurns:2}},
+  {id:'louvre-colonnade',name:'Colonnade',palette:['#ff71ce','#b967ff','#01cdfe','#05ffa1','#fffb96','#120a24'],params:{totemFigure:3,totemCopies:4,slatCount:12,slatSlip:.35,totemBands:1.6,slatLens:.25}},
+  {id:'louvre-mono',name:'Night Slats',palette:['#ffffff','#8f97a8','#1c2230','#05060a','#5a6272','#000000'],params:{totemFigure:0,slatCount:30,slatLens:.4,slatShift:.03,totemBands:1.3,totemCycle:1}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 
