@@ -31,4 +31,5 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   fluted:       ['marbleFlow', 'paneBreath', 'fluteWidth', 'marbleDrift', 'fluteLens', 'paneOpen', 'fluteTint', 'hue'],
   louvre:       ['totemSize', 'slatCount', 'slatLens', 'totemBands', 'slatShift', 'slatSlip', 'totemRim', 'hue'],
   strands:      ['strandBend', 'strandSpark', 'strandCount', 'strandRows', 'strandSwing', 'strandWave', 'strandRound', 'hue'],
+  lantern:      ['lampSize', 'lampHeat', 'rodPower', 'rodCount', 'rodPrism', 'lampBands', 'lampGlow', 'hue'],
 };

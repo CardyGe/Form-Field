@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -78,6 +78,20 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('strandMix','Colour spread',0,1,.01,1,'Material','0 colours neighbouring strands alike, 1 scatters the palette.'),
   q('strandRound','Roundness',0,1,.01,.35,'Material','Shades each strand like a rounded band.'),
   q('strandWave','Light wave',0,1,.01,.45,'Motion','A wave of light that crosses the strands once a loop.')],
+ lantern:[...unitCommon(),
+  q('lampShape','Shape',0,3,1,0,'Shape','The glowing shape behind the glass.'),
+  q('lampSize','Size',.2,1.6,.01,.74,'Shape','Height of the shape, as a share of the frame.'),
+  q('lampCopies','Copies',1,7,1,1,'Shape','Lanterns side by side, for wide walls.'),
+  q('rodCount','Lenses',2,24,.25,6.5,'Shape','Glass rods per frame height.'),
+  q('rodPower','Lens power',0,1,.01,.6,'Shape','How hard each rod bends the light near its edges; high throws thin copies of the lamp far above and below.'),
+  q('rodPrism','Prism',0,1,.01,.7,'Material','How far the glass splits red, green and blue.'),
+  q('rodUneven','Uneven glass',0,1,.01,.35,'Shape','Makes some rods thick and some thin.'),
+  q('rodRoll','Roll',-6,6,1,1,'Motion','Rods that roll past per loop, up or down.'),
+  q('lampBands','Light bands',.1,3,.01,.75,'Shape','How many bands of hot light fit in the lamp.'),
+  q('lampRise','Rise',-6,6,1,2,'Motion','Bands of light that climb through the lamp per loop.'),
+  q('lampBreath','Breath',0,1,.01,.5,'Motion','Swells the lamp from mostly cool to mostly hot and back each loop.'),
+  q('lampHeat','Heat',0,1,.01,.5,'Material','Balance between the cool and hot ends of the palette.'),
+  q('lampGlow','Glow',0,1,.01,.25,'Material','Light that spills into the glass around the lamp.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -98,6 +112,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  fluted:[a('paneSeamA','Seam A',.2,.7,.005,.5,'Shape','Where the first seam sits, measured from the top of the frame.'),a('paneSeamB','Seam B',.6,.95,.005,.86,'Shape','Where the second seam sits, measured from the top of the frame; held at least 0.1 below seam A.'),a('fluteSway','Sway',0,1,.01,.3,'Motion','Slides the glimpse of field inside each flute; rib edges stay still.'),a('fluteStagger','Stagger',0,1,.01,.4,'Shape','A fixed random offset of each flute\'s glimpse.'),a('fluteHighlight','Highlight',0,1,.01,.3,'Material','Brightness of the pale edge on each rib.')],
  louvre:[a('totemFuse','Fuse',0,1,.01,.4,'Shape','How softly neighbouring shapes melt together.'),a('totemBob','Bob',0,1,.01,.5,'Motion','How far the front bead travels up and down.'),a('slatSeam','Slat edge',0,1,.01,.35,'Material','Shade under each slat edge.')],
  strands:[a('strandWaveAngle','Light wave angle',-Math.PI,Math.PI,.01,.6,'Motion','Direction the light wave travels.'),a('strandGlint','Glint',0,1,.01,.35,'Material','Pushes the brightest strands toward white.')],
+ lantern:[a('lampSoft','Softness',0,1,.01,.25,'Material','Softens the outline of the lamp.'),a('lampStep','Band edge',0,1,.01,.55,'Material','0 blends the colours smoothly, 1 cuts them into bands.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -151,6 +166,12 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'strands-op',name:'Op Ripple',palette:['#ffffff','#ffffff','#e8e8f0','#ffffff','#d8d8e8','#000000'],params:{strandCount:34,strandRows:6,strandSpark:.35,strandCarry:1,strandRound:0,strandSwing:1,strandWave:.7,strandGlint:0,strandMix:1}},
   {id:'strands-candy',name:'Candy Scales',palette:['#ff2e93','#ffe600','#00e5ff','#7a2cff','#39ff14','#12041c'],params:{strandCount:18,strandRows:9,strandSpark:0,strandCarry:0,strandRound:.6,strandSwing:.35,strandWave:.5,strandBend:1.2}},
   {id:'strands-silk',name:'Silk Fall',palette:['#ffb3c1','#ff174d','#00e0c6','#009e94','#ffef5c','#08090f'],params:{strandCount:52,strandRows:2,strandCurve:0,strandBend:.55,strandCarry:1,strandSwing:.5,strandSpark:.4,strandRound:.8,strandMix:.35,strandWave:.8}}]},
+ {kind:'lantern',name:'Lens Lantern',description:'A lamp of rising colour behind stacked glass rods',palette:['#0b3bb8','#1a2cff','#e312e0','#ff3a3a','#ffc928','#000000'],looks:[{id:'lens-lantern',name:'Lantern',params:{}},
+  {id:'lantern-sunset',name:'Slit Sunset',palette:['#2a0a5e','#a1125e','#ff2e63','#ff8a1f','#ffe680','#080212'],params:{lampSize:.9,rodCount:11,rodPower:.3,rodPrism:.25,lampBands:.4,lampRise:1,lampBreath:.3,rodUneven:0}},
+  {id:'lantern-reactor',name:'Reactor',palette:['#003b2e','#00a86b','#00ffb2','#c6ff00','#ffffff','#000503'],params:{lampShape:3,lampSize:.95,rodCount:9,rodPower:.75,rodPrism:.7,lampBands:1.4,lampRise:3,lampGlow:.5}},
+  {id:'lantern-shrine',name:'Shrine Row',palette:['#5a0014','#c4001f','#ff3b00','#ffae00','#fff0b8','#070001'],params:{lampShape:1,lampCopies:5,lampSize:.85,rodCount:8,rodPower:.45,lampBands:.6,lampRise:2,rodPrism:.3}},
+  {id:'lantern-ice',name:'Ice Prism',palette:['#04122e','#0f4bd8','#48c8ff','#c9f4ff','#ffffff','#00020a'],params:{lampShape:2,lampSize:1.1,rodCount:14,rodPower:.6,rodPrism:1,lampBands:1,lampStep:.2,rodUneven:.7}},
+  {id:'lantern-pop',name:'Pop Barrel',palette:['#7b00ff','#ff00a8','#ff5e00','#fff200','#00f0ff','#0a0014'],params:{lampSize:1.2,rodCount:4.5,rodPower:.85,rodPrism:.9,lampBands:1.2,lampRise:3,lampStep:.9}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

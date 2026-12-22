@@ -53,6 +53,7 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   livingink: ['relief', 'flow'], relief: ['opening', 'motion'], resonance: ['bandWidth', 'modalBlend'], texturecuts: ['scale', 'motion'],
   glitchtunnel: ['boxSize', 'tunnelZoom'], rings: ['ringsHigh', 'ringBreath'], fluted: ['fluteWidth', 'paneBreath'],
   louvre: ['totemSize', 'slatLens'], strands: ['strandBend', 'strandSpark'],
+  lantern: ['lampHeat', 'rodPower'],
 };
 const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure', 'hue', 'saturation', 'colourHueDrift',
   'lightBloomAmount', 'glowMix', 'bloom', 'bendAmount', 'warpIn', 'toneContrast', 'lightAfterglow', 'afterglow', 'echo', 'printMix'];

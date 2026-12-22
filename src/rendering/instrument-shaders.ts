@@ -142,6 +142,47 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+lantern:/* glsl */`
+// One lamp, sampled three times through a stack of glass rods. Only y bends, so its sides stay cut straight where a rod fills.
+float lampField(vec2 q,float r){
+ if(uLampShape<.5)return length(q)-r;
+ if(uLampShape<1.5){float w=r*.42;q.y=abs(q.y)-(r-w);return length(vec2(q.x,max(q.y,0.)))-w;}
+ if(uLampShape<2.5)return (abs(q.x)+abs(q.y)-r)*.7071;
+ return abs(length(q)-r*.72)-r*.28;
+}
+vec3 lampInk(float t){float q=clamp(t,0.,.9999)*4.,i=floor(q);float f=q-i;return mix(uPalette[int(i)],uPalette[int(i)+1],smoothstep(.45*uLampStep,1.-.45*uLampStep,f));}
+void main(){
+ vec2 p=domain();float ph=uMotion>0.?uPhase:0.;
+ float across=uAspect/uLampCopies;
+ if(uLampCopies>1.)p.x=mod(p.x+(mod(uLampCopies,2.)<.5?0.:across*.5),across)-across*.5;
+ // Rod position; the uneven term never folds because its slope stays under one.
+ float v=p.y*uRodCount+uRodUneven*.75*sin(p.y*4.7+1.1)-ph/TAU*uRodRoll,px=max(fwidth(v),1e-5);
+ float thick=uRodCount+uRodUneven*.75*4.7*cos(p.y*4.7+1.1),f=2.*fract(v)-1.;
+ float soft=.004+.05*uLampSoft*uLampSoft,aa=max(length(vec2(dFdx(p.x),dFdy(p.x))),1e-5);
+ float breath=uLampBreath*uMotion*.75*sin(ph);
+ // The lamp never outgrows its share of the frame's width.
+ float r=min(uLampSize*.5,across*.46/(uLampShape>.5&&uLampShape<1.5?.42:1.));
+ vec3 light=vec3(0.),mask=vec3(0.),spill=vec3(0.);
+ for(int i=0;i<3;i++){
+  float power=uRodPower*(1.+uRodPrism*.35*float(i-1));
+  // A round rod bends light harder toward its edge: the offset runs away there, back across the lamp from far rods.
+  float bend=power*(1.1*f+.75*f*(1./sqrt(1.-f*f*.994)-1.));
+  // Upside of that runaway: rods well clear of the lamp still catch a thin line of it.
+  float y=p.y+bend*.5/max(thick,.5);
+  float d=lampField(vec2(p.x,y),r),spread=max(fwidth(y),aa);
+  // Near a rod's edge one pixel sees a tall slice of the lamp; widening the edge keeps those lines from crawling.
+  float m=1.-smoothstep(-soft-spread*.5,soft+spread*.5,d);
+  float wave=.5+.5*sin(TAU*y*uLampBands/max(r*2.,.05)*1.2-ph*uLampRise);
+  float heat=clamp((wave-.5)*1.15+uLampHeat+breath,0.,1.);
+  vec3 c=lampInk(smoothstep(0.,1.,heat));
+  light[i]=c[i]*m;mask[i]=m;
+  spill[i]=c[i]*exp(-max(d,0.)*mix(30.,7.,uLampGlow))*uLampGlow*.55*(1.-m);
+ }
+ // A dark hairline where two rods meet.
+ float joint=smoothstep(0.,max(.035,px*1.5),1.-abs(f));light*=mix(1.,joint,.8*(1.-smoothstep(.3,.8,px)));
+ vec3 c=light+spill;float cover=clamp(max(max(mask.r,max(mask.g,mask.b)),max(c.r,max(c.g,c.b))),0.,1.);
+ outputField(c/max(cover,1e-4),cover);
+}`,
 strands:/* glsl */`
 // Bands of light that bulge left and right by rows. Every strand passes unbroken through every pinch; its light belongs to a row.
 float strandHash(vec2 c,float k){return hash21(c+k*vec2(17.3,41.7));}
