@@ -236,8 +236,8 @@ export function driverRows(soft: number, height: number): number {
 
 /**
  * Luma Warp's driver: the chosen channel in perceptual tone, rescaled above the threshold, then weighted by coverage so
- * a soft edge fades out. Colour is premultiplied, so it is made straight first. Each driver pixel averages the frame
- * pixels under it.
+ * a soft edge fades out, in red, and the coverage itself in green. Colour is premultiplied, so it is made straight
+ * first. Each driver pixel averages the frame pixels under it.
  */
 export const driverFragment = /* glsl */`
 precision highp float;
@@ -246,8 +246,8 @@ uniform sampler2D uSource;
 uniform vec2 uPixel;
 uniform float uTaps, uLumaThreshold;
 uniform int uLumaChannel;
-float driver(vec4 s) {
-  if (s.a <= .001) return 0.;
+vec2 driver(vec4 s) {
+  if (s.a <= .001) return vec2(0.);
   vec3 c = clamp(s.rgb / s.a, 0., 1.);
   float tone;
   if (uLumaChannel == 0) tone = pow(dot(c, vec3(.2126, .7152, .0722)), 1. / 2.2);
@@ -256,12 +256,12 @@ float driver(vec4 s) {
     float high = max(p.r, max(p.g, p.b));
     tone = high > 0. ? (high - min(p.r, min(p.g, p.b))) / high : 0.;
   } else tone = pow(uLumaChannel == 1 ? c.r : uLumaChannel == 2 ? c.g : c.b, 1. / 2.2);
-  return (tone <= uLumaThreshold ? 0. : min(1., (tone - uLumaThreshold) / (1. - uLumaThreshold))) * min(s.a, 1.);
+  return vec2(tone <= uLumaThreshold ? 0. : min(1., (tone - uLumaThreshold) / (1. - uLumaThreshold)), 1.) * min(s.a, 1.);
 }
 void main() {
-  float sum = 0.;
+  vec2 sum = vec2(0.);
   for (float y = .5; y < uTaps; y++) for (float x = .5; x < uTaps; x++) sum += driver(texture2D(uSource, vUv + (vec2(x, y) / uTaps - .5) * uPixel));
-  gl_FragColor = vec4(sum / (uTaps * uTaps), 0., 0., 1.);
+  gl_FragColor = vec4(sum / (uTaps * uTaps), 0., 1.);
 }`;
 
 /** One direction of the driver's Gaussian blur: 21 reads over 2.5 sigma each way. */
@@ -271,9 +271,10 @@ varying vec2 vUv;
 uniform sampler2D uSource;
 uniform vec2 uStep;
 void main() {
-  float sum = 0., total = 0.;
-  for (int i = -10; i <= 10; i++) { float x = float(i) * .25, w = exp(-.5 * x * x); sum += w * texture2D(uSource, vUv + x * uStep).r; total += w; }
-  gl_FragColor = vec4(sum / total, 0., 0., 1.);
+  vec2 sum = vec2(0.);
+  float total = 0.;
+  for (int i = -10; i <= 10; i++) { float x = float(i) * .25, w = exp(-.5 * x * x); sum += w * texture2D(uSource, vUv + x * uStep).rg; total += w; }
+  gl_FragColor = vec4(sum / total, 0., 1.);
 }`;
 
 /**
@@ -429,9 +430,14 @@ vec2 liquidUv(vec2 uv) {
 vec2 mirrored(vec2 uv);
 vec2 heldUv(vec2 at);
 
-/** The driver at one position, from the softened driver picture. This layer's is its picture, so under the picture rule
- * it is read where the picture is read. */
-float lumaRead(vec2 at) { return texture2D(uDriver, mirrored(uLumaSource == 1 ? at : heldUv(at))).r; }
+/** The driver at one position, from the softened driver picture. The layer below melts the picture past its own soft
+ * edge. This layer's driver is its picture, so it is read where the picture is read and divided by the softened
+ * coverage: near its edge it keeps its level instead of fading toward the empty frame. */
+float lumaRead(vec2 at) {
+  if (uLumaSource == 1) return texture2D(uDriver, mirrored(at)).r;
+  vec2 d = texture2D(uDriver, mirrored(heldUv(at))).rg;
+  return d.r / max(d.g, .001);
+}
 
 /** The driver in x and its slope per frame height in yz, from one symmetric eight-read kernel. */
 vec3 lumaField(vec2 at) {
@@ -451,6 +457,8 @@ vec3 lumaField(vec2 at) {
 vec2 lumaUv(vec2 uv) {
   vec2 frame = vec2(uAspect, 1.);
   vec3 field = lumaField(uLumaSource == 1 ? vUv : uv);
+  // Empty pixels have no driver, so nothing outside this layer's picture moves.
+  if (uLumaSource == 0) field *= min(texture2D(uSource, mirrored(heldUv(uv))).a, 1.);
   vec2 along = uLumaDirection * field.x;
   if (uLumaMode != 0) {
     // A full-tone change across a tenth of the frame nears full strength. The length stays under 1 and eases through 0.

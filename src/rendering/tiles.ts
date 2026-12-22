@@ -224,9 +224,9 @@ Led led(vec2 cell, vec2 p) {
     light *= 1. - .6 * uLedFlicker * wave;
   }
   float lit = min(inside, shape == 2 ? cover.r + cover.g + cover.b : cover.x);
-  // Stripes put each channel in a third of the cell, so its light triples to keep the cell's total, but only as far as
-  // its brightest channel has room: past that the weaker channels would catch up and turn the colour grey.
-  float gain = shape == 2 ? clamp(1. / max(light * max(max(c.r, c.g), c.b), 1e-4), 1., 3.) : 1.;
+  // Stripes put each channel in a third of the cell, so its light triples to keep the cell's total, but only to about
+  // three times full for its brightest channel: past that the weaker channels catch up and the colour turns grey.
+  float gain = shape == 2 ? clamp(2.7 / max(light * max(max(c.r, c.g), c.b), 1e-4), 1., 3.) : 1.;
   result.rgb = c.rgb * light * gain * cover;
   result.a = c.a * lit;
   result.gap = c.a * (inside - lit);
