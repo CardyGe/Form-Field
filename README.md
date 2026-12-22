@@ -386,7 +386,7 @@ People are found on this computer by Google's MediaPipe Multiclass model, which 
 
 ## Workspace
 
-The canvas takes priority. The slim left rail selects layers; expand **Layers** for visibility, order and per-layer variation actions. **Library** shows the library panel, a searchable list of instruments and looks that is also on the other workspaces; press **L** to show or hide it. The inspector uses single-row controls and expandable sections: the main shape controls start open, with secondary geometry under **Advanced shape**. Values, reset buttons and animation controls remain beside each slider.
+The canvas takes priority. The slim left rail selects layers; expand **Layers** for visibility, order and per-layer variation actions. ⌥-click a layer's eye to see it alone; ⌥-click again to bring the others back. **Library** shows the library panel, a searchable list of instruments and looks that is also on the other workspaces; press **L** to show or hide it. The inspector uses single-row controls and expandable sections: the main shape controls start open, with secondary geometry under **Advanced shape**. Values, reset buttons and animation controls remain beside each slider.
 
 Playback, timeline, duration and **Vary** share one compact bottom dock. The settings button beside Vary opens variation amount and **Keep** locks. Panel layout is remembered separately from the composition.
 
