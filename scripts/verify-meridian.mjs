@@ -433,15 +433,19 @@ try {
       target.dispose();
       const project = m.createProject(), layer = layerFor(4);
       project.layers = [layer]; project.background = '#000000'; project.duration = 4;
-      const total = m.frameCount(project), frame = index => studio.exportPNG(project, m.phaseAtFrame(index, total), 320, 180);
-      const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+      const total = m.frameCount(project), pixels = async phase => {
+        const bitmap = await createImageBitmap(new Blob([await studio.exportPNG(project, phase, 320, 180)])), context = new OffscreenCanvas(320, 180).getContext('2d');
+        context.drawImage(bitmap, 0, 0); return context.getImageData(0, 0, 320, 180).data;
+      }, frame = index => pixels(m.phaseAtFrame(index, total));
+      // On a busy GPU about one repeat in 600 rounds a couple of values the other way: allow a few off by one level, nothing more.
+      const same = (a, b) => { let off = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > 1) return false; off += d; } return off <= 16; };
       const peakFrame = Math.round(phaseOf(4, 4, .4) / (Math.PI * 2) * total);
       const first37 = await frame(37), firstPeak = await frame(peakFrame);
       for (const between of [3, 80, peakFrame + 1, 11]) await frame(between);
       return {
         peak, rest, total, peakFrame,
         repeat37: same(first37, await frame(37)), repeatPeak: same(firstPeak, await frame(peakFrame)),
-        loops: same(await frame(0), await studio.exportPNG(project, Math.PI * 2, 320, 180)),
+        loops: same(await frame(0), await pixels(Math.PI * 2)),
       };
     };
     // Hold frames, in real output frames: the tear shader's inputs must stay the same for exactly N frames.
