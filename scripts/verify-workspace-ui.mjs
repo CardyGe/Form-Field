@@ -106,9 +106,28 @@ try {
   await page.waitForFunction(name=>document.querySelector('[aria-label="Layer name"]')?.value===name,original.layers[0].name);
   await page.getByRole('button',{name:'Toggle layer list',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'Toggle layer list',exact:true}).getAttribute('aria-expanded'),'true');
-  assert.equal(await page.getByTitle('Hide layer',{exact:true}).count(),2);
+  assert.equal(await page.getByLabel('Hide layer',{exact:true}).count(),2);
   await snapshot('layers');
   await page.getByRole('button',{name:'Toggle layer list',exact:true}).click();
+ });
+ await check('a colour drag and a typed duration are one undo step each; an eye solos, a duplicate lands above its original',async()=>{
+  const before=await state(),undo=page.getByTitle('Undo · ⌘Z',{exact:true}),back=()=>saved(p=>JSON.stringify(p)===JSON.stringify(before));
+  const swatch=page.locator('#inspector-panel input[type="color"]').first();
+  for(const [type,value] of [['input','#112233'],['input','#223344'],['input','#334455'],['change','#334455']])await swatch.evaluate((e,[type,value])=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,value);e.dispatchEvent(new Event(type,{bubbles:true}));},[type,value]);
+  await saved(p=>p.layers[0].palette[0]==='#334455');await undo.click();await back();
+  const duration=page.getByLabel('Loop duration',{exact:true});
+  await duration.fill('');assert.equal(await duration.inputValue(),'');await duration.pressSequentially('25');await duration.press('Enter');
+  await saved(p=>p.duration===25);await undo.click();await back();
+  await duration.fill('44');await duration.press('Escape');assert.equal(await duration.inputValue(),String(before.duration));
+  await page.getByRole('button',{name:'Toggle layer list',exact:true}).click();
+  const eyes=page.locator('.layer-visibility');
+  await eyes.last().click({modifiers:['Alt']});await saved(p=>p.layers[0].visible&&!p.layers[1].visible);
+  await eyes.last().click({modifiers:['Alt']});await back();
+  await page.getByRole('button',{name:'Toggle layer list',exact:true}).click();
+  await page.getByTitle('Duplicate layer',{exact:true}).click();
+  await saved(p=>p.layers.length===3&&p.layers[0].id===before.layers[0].id&&p.layers[1].name===before.layers[0].name+' copy');
+  await undo.click();await back();
+  await page.getByRole('button',{name:'Select '+before.layers[0].name,exact:true}).click();
  });
  await check('compact parameter edits, resets and disclosure preserve exact undo',async()=>{
   const before=await state();
@@ -443,6 +462,17 @@ try {
    await saved(x=>named.some(d=>layer.params[d.key]!==value&&x.layers[0].params[d.key]===value));
    await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(x=>JSON.stringify(x)===JSON.stringify(p));
   }
+ });
+ await check('saving takes a number still being typed, and asks for a file once, also after an undo',async()=>{
+  const file=path.join(out,'saved.formfield'),read=async()=>JSON.parse(await fs.readFile(file,'utf8'));
+  await app.evaluate(({dialog},file)=>{globalThis.saveDialogs=0;dialog.showSaveDialog=async()=>{globalThis.saveDialogs++;return {canceled:false,filePath:file};};},file);
+  await page.getByRole('button',{name:'New',exact:true}).click();await saved(p=>p.duration===10);
+  const duration=page.getByLabel('Loop duration',{exact:true});
+  await duration.fill('11');await duration.press('Enter');await duration.fill('12');await page.keyboard.press('ControlOrMeta+s');
+  await page.locator('.project-file').waitFor();assert.equal((await read()).duration,12);
+  await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>p.duration===11);await page.keyboard.press('ControlOrMeta+s');
+  for(let i=0;i<100&&(await read()).duration!==11;i++)await page.waitForTimeout(50);
+  assert.equal((await read()).duration,11);assert.equal(await app.evaluate(()=>globalThis.saveDialogs),1);
  });
  await check('export dialog traps focus and restores the compact header action',async()=>{
   const before=await state();

@@ -236,3 +236,19 @@ test('angle controls snap exactly to their default around zero at normal and fin
     assert.equal(snapParameter(d, d.default + step * .49, step), d.default);
   }
 });
+
+test('a snapshot that brings a mode back brings that mode\'s own settings with it, and so does undoing a randomise', () => {
+  // A mode, and a setting only one of its values shows.
+  const layer = createLayer('surface'), shows = (params: Record<string, number>) => new Set(visibleParameterDefinitions({ ...layer, params }).map(d => d.key));
+  const here = shows(layer.params);
+  const found = macroDefinitions('surface').filter(d => d.step === 1).flatMap(mode => Array.from({ length: mode.max - mode.min + 1 }, (_, i) => mode.min + i).flatMap(value => {
+    const there = shows({ ...layer.params, [mode.key]: value });
+    return [...here].filter(k => !there.has(k) && k !== mode.key && there.has(mode.key) && macroDefinitions('surface').some(d => d.key === k)).map(key => ({ mode: mode.key, value, key }));
+  }))[0];
+  assert.ok(found);
+  const stored = storeSnapshot({ ...layer, macros: { pins: [found.mode, found.key] } }, 'A'), was = layer.params[found.key];
+  const d = macroDefinitions('surface').find(x => x.key === found.key)!, other = was === d.max ? d.min : d.max;
+  const away = { ...stored, params: { ...stored.params, [found.mode]: found.value, [found.key]: other } };
+  assert.equal(recallSnapshot(away, 'A').params[found.key], was);
+  assert.equal(undoRandomise(away, { [found.mode]: layer.params[found.mode], [found.key]: was }).params[found.key], was);
+});

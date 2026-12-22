@@ -588,8 +588,8 @@ try {
       for (const kind of ['surface', 'sculpture', 'fractal', 'image']) {
         for (const layer of original.layers) {
           const row = page.locator('.layer-row').filter({ has: page.locator('strong', { hasText: new RegExp(`^${layer.name}$`) }) });
-          const visible = row.getByTitle('Hide layer', { exact: true });
-          if (layer.kind === kind && !(await visible.count())) await row.getByTitle('Show layer', { exact: true }).click();
+          const visible = row.getByLabel('Hide layer', { exact: true });
+          if (layer.kind === kind && !(await visible.count())) await row.getByLabel('Show layer', { exact: true }).click();
           else if (layer.kind !== kind && await visible.count()) await visible.click();
         }
         const layer = original.layers.find(layer => layer.kind === kind);
@@ -724,7 +724,7 @@ try {
       await saved(project => project.layers.length === 4 && project.layers.some(layer => layer.kind === 'oil'));
       for (const layer of original.layers.slice(1)) {
         const row = page.locator('.layer-row').filter({ has: page.locator('strong', { hasText: new RegExp(`^${layer.name}$`) }) });
-        await row.getByTitle('Hide layer', { exact: true }).click();
+        await row.getByLabel('Hide layer', { exact: true }).click();
       }
       const before = await canvasDigest();
       await page.getByLabel('Refraction value', { exact: true }).fill('0');

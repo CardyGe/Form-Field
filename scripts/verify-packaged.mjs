@@ -57,7 +57,7 @@ try {
   await page.waitForTimeout(300);
   assert.notEqual(await digest(), before);
   await page.getByRole('button', { name: 'Add sculpture', exact: true }).click();
-  await page.locator('.layer-row').filter({ hasText: 'Acid Tide' }).getByTitle('Hide layer', { exact: true }).click();
+  await page.locator('.layer-row').filter({ hasText: 'Acid Tide' }).getByLabel('Hide layer', { exact: true }).click();
   await page.getByLabel('Sculpture form', { exact: true }).selectOption('3');
   for (const [label, value] of [['Thickness', '0.65'], ['Metal finish', '0.45'], ['Shadow strength', '0.45'], ['Shadow softness', '0.6']]) {
     await page.getByLabel(`${label} value`, { exact: true }).fill(value);
@@ -91,9 +91,9 @@ try {
   console.log(`PASS packaged Sculpture: actual GPU preview and ${width}×${height} native PNG with genuine alpha.`);
 
   await page.getByRole('button', { name: 'Close export', exact: true }).click();
-  await page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' }).getByTitle('Hide layer', { exact: true }).click();
+  await page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' }).getByLabel('Hide layer', { exact: true }).click();
   const surfaceLayer = page.locator('.layer-row').filter({ hasText: 'Acid Tide' });
-  await surfaceLayer.getByTitle('Show layer', { exact: true }).click();
+  await surfaceLayer.getByLabel('Show layer', { exact: true }).click();
   await surfaceLayer.click();
   await page.getByRole('button', { name: 'Shape', exact: true }).click();
   await page.getByLabel('Surface variant', { exact: true }).selectOption('2');
@@ -148,7 +148,7 @@ try {
   console.log(`PASS packaged Surface: actual GPU preview and ${width}×${height} opaque native sRGB PNG.`);
   await page.getByRole('button', { name: 'Close export', exact: true }).click();
 
-  await surfaceLayer.getByTitle('Hide layer', { exact: true }).click();
+  await surfaceLayer.getByLabel('Hide layer', { exact: true }).click();
   await page.getByRole('button', { name: 'Add oil slides', exact: true }).click();
   await page.getByLabel('Oil substrate', { exact: true }).selectOption('0');
   const oilBefore = await digest();
@@ -267,7 +267,7 @@ try {
   for (let index = 0; index < alpha.stdout.length; index += 2) { const value = alpha.stdout.readUInt16LE(index); alphaMin = Math.min(alphaMin, value); alphaMax = Math.max(alphaMax, value); }
   assert.ok(alphaMin < alphaMax && alphaMax > 60000, `Expected real masked Fractal coverage, got ${alphaMin}…${alphaMax}`);
   await page.getByRole('button', { name: 'Close export', exact: true }).click();
-  await page.locator('.layer-row').filter({ hasText: 'Chromatic Lattice' }).getByTitle('Hide layer', { exact: true }).click();
+  await page.locator('.layer-row').filter({ hasText: 'Chromatic Lattice' }).getByLabel('Hide layer', { exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: /Import image/ }).click();
   await (await chooser).setFiles(stillPath);

@@ -520,7 +520,7 @@ try {
   // The layer list starts collapsed, which hides its eye buttons.
   const toggleLayer = async () => {
     // The look is edited in Perform's own sidebar, with its layers listed there.
-    await studio.locator('.pf-side').getByTitle(/^(Hide|Show) layer$/).first().click();
+    await studio.locator('.pf-side').getByTitle(/^(Hide|Show) layer/).first().click();
   };
   const openDraft = async (zone = 2) => {
     const row = await studio.evaluate(z => { const v = window.__studioTest.perform(), s = window.__studioTest.performSet(); return s.scenes.findIndex(r => r.cells[z] === v.launcher.playing[z]); }, zone);
