@@ -13,7 +13,7 @@ Changes are committed on main. This corrective pass does not establish that ever
 
 ## Validation
 
-Integrated layout: all 16 Electron combinations passed. Integrated shell: all 63 checks passed. Full suite before final recovery corrections: 2,062 TypeScript and 168 Electron tests passed. Final recovery/Signal corrections: 37 focused tests and type checking passed. Final all-code gate passed: 2,068 TypeScript tests and 168 Electron tests, zero failures. Final rebuilt shell passed all 63 checks; production build and type checking passed. A short isolated Perform soak is running separately.
+Integrated layout: all 16 Electron combinations passed. Integrated shell: all 63 checks passed. Full suite before final recovery corrections: 2,062 TypeScript and 168 Electron tests passed. Final recovery/Signal corrections: 37 focused tests and type checking passed. Final all-code gate passed: 2,068 TypeScript tests and 168 Electron tests, zero failures. Final rebuilt shell passed all 63 checks; production build and type checking passed. The two-minute isolated Perform soak exited 1 solely because its mandatory first pass did not finish before the scripted restart. It recorded no errors or lost contexts, but scene 5 had repeated frames over 100 ms. A six-minute run and focused source investigation are in progress; performance acceptance is not claimed. Full short-run results are preserved in perform-soak-two-minute.json.
 
 Initial concurrent GPU measurements are not clean benchmarks. CPU/stub tests establish control flow, not GPU pixels, thermal headroom or hardware latency. No sustained 4K frame-rate claim is made.
 
