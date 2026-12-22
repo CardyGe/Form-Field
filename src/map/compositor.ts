@@ -769,14 +769,16 @@ export class MapCompositor {
       const bpms = [this.signals['tempo.bpm'], this.carriedTempo.get(source.id), this.perform ? this.showBpm : undefined];
       if (clocked) slot.orbitalClock.loop = sourceLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms);
       if (hasMeridian(slot.project)) slot.renderer.paceMeridian(paceMs);
+      slot.renderer.liveSimulationLevel = this.governor.level;
       if (!draw) continue;
       // Drawn once, at the size of the largest place it lands on the stage.
       // Sized from the shapes as set, not as links move them: a zoom on the bass would otherwise resize the instrument many times a second.
       // A source kept ready is not on a shape yet: it is sized for the largest shape there is, so it never has to grow when it lands.
       const places = waiting ? this.show.shapes.filter(s => !s.blocker) : [...users, ...(fading?.shapes ?? []).filter(s => !users.includes(s))];
-      // Meridian keeps its full size: smaller would soften its lines. Its own governor gives up bloom, tearing and small marks instead.
+      // Meridian keeps sharp lines. Clouds keep a stable aspect and history: rounded scaled sizes can recreate their fixed simulation.
+      // Their own live fallback reduces simulation work instead.
       const meridian = hasMeridian(slot.project);
-      const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), meridian ? 1 : scale);
+      const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), (meridian || slot.project.layers.some(layer => layer.kind === 'smokecloud')) ? 1 : scale);
       try {
         if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt);
         slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now, loop: phaseLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms) }, true, clocked ? slot.orbitalClock : undefined);

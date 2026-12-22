@@ -36,3 +36,7 @@ The isolated six-minute run exited 1: memory stability failed (post-warmup fitte
 ## Scene 5 isolation
 
 All three corrected 25-second captures completed with no errors or stopped reason. Removing one and then both Smoke Clouds reduced the slow-frame tail while other scene geometry/controls remained unchanged. Full two-cloud run: RAF p95 141.9ms; one-cloud run: 92.5ms; no-cloud run: 33.5ms. Existing smoothed compositor CPU medians were 32.07, 22.12 and 13.16ms respectively. Governor stayed level zero in all three. This establishes a substantial Smoke Cloud workload contribution and ineffective recovery for this alternating-cost workload; it does not establish every slow frame is caused by Smoke Cloud. Serial order, thermal/cache effects and one sample per variant limit the comparison. Profiling intentionally exits 1 for insufficient all-scene soak coverage, not capture failure. Summary statistics are in scene5-isolation-summary.json; full captures remain under work/audit-scene5-0 through -2. A focused live-overload fix is in progress. Exact export and saved parameters must remain unchanged.
+
+## Scene 5 overload fix
+
+The governor now adds up excess frame time, so expensive frames between cheap ones lower quality, and Smoke Cloud does less simulation work while quality is lowered. Same 25-second capture, run one after the other on the same Mac: 27.8 to 52.8 frames a second, p95 135.9 to 58.2 ms, p99 153.2 to 75.0 ms. One run each. Under load smoke moves more slowly; exports and unloaded shows are unchanged.

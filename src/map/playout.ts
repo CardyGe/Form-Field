@@ -63,9 +63,9 @@ export function advancePhase(phase: number, seconds: number, project: Project, s
 
 /**
  * The frame-rate governor. level 0 draws instruments at full size; each step lowers their drawing size
- * (GOVERNOR_SCALES), and the last also draws them every other frame. slow and fast count consecutive frames.
+ * (GOVERNOR_SCALES), and the last also draws them every other frame. slow and fast count consecutive frames; debt catches repeated expensive frames between cheap callbacks.
  */
-export interface Governor { level: 0 | 1 | 2 | 3; slow: number; fast: number }
+export interface Governor { level: 0 | 1 | 2 | 3; slow: number; fast: number; debt?: number }
 export const GOVERNOR_SCALES = [1, 0.75, 0.5, 0.5] as const;
 /** A frame slower than this is late (the 16.7 ms budget at 60 fps, less a margin). */
 const LATE_MS = 15;
@@ -119,18 +119,23 @@ export class FrameTally {
 }
 
 export function governorStep(g: Governor, frameMs: number): Governor {
+  if (!Number.isFinite(frameMs) || frameMs < 0) return g;
+  // Bound single spikes, but retain sustained excess work across cheap callbacks.
+  // 900 ms of accumulated excess cannot be supplied by one compilation or dialog.
+  const debt = Math.min(900, Math.max(0, (g.debt ?? 0) + Math.min(100, frameMs) - LATE_MS));
+  if (debt >= 900 && g.level < 3) return { level: (g.level + 1) as Governor['level'], slow: 0, fast: 0, debt: 0 };
   if (frameMs > LATE_MS) {
     const slow = g.slow + 1;
-    if (slow >= STEP_DOWN_AFTER && g.level < 3) return { level: (g.level + 1) as Governor['level'], slow: 0, fast: 0 };
-    return { level: g.level, slow, fast: 0 };
+    if (slow >= STEP_DOWN_AFTER && g.level < 3) return { level: (g.level + 1) as Governor['level'], slow: 0, fast: 0, debt: 0 };
+    return { level: g.level, slow, fast: 0, debt };
   }
   if (frameMs < EASY_MS) {
     const fast = g.fast + 1;
-    if (fast >= STEP_UP_AFTER && g.level > 0) return { level: (g.level - 1) as Governor['level'], slow: 0, fast: 0 };
-    return { level: g.level, slow: 0, fast };
+    if (fast >= STEP_UP_AFTER && g.level > 0) return { level: (g.level - 1) as Governor['level'], slow: 0, fast: 0, debt: 0 };
+    return { level: g.level, slow: 0, fast, debt };
   }
   // Inside budget but without room to spare: hold, and start counting again.
-  return { level: g.level, slow: 0, fast: 0 };
+  return { level: g.level, slow: 0, fast: 0, debt };
 }
 
 /** At the last level instruments are drawn every other frame; the shapes keep their last picture in between. */

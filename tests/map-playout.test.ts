@@ -164,3 +164,13 @@ test('a limiter that dimmed the picture for part of a second is reported for tha
   play(tally, now, 1.1, 1000 / 60, undefined, .97);
   assert.equal(tally.dimmed, false);
 });
+
+test('repeated GPU stalls between cheap callbacks reduce quality; isolated spikes recover', () => {
+  let g = initialGovernor();
+  for (let i = 0; i < 600; i++) g = governorStep(g, i % 5 === 0 ? 142 : 5);
+  assert.equal(g.level, 3);
+  g = initialGovernor();
+  for (let i = 0; i < 600; i++) g = governorStep(g, i % 60 === 0 ? 142 : 5);
+  assert.equal(g.level, 0);
+  assert.equal(governorStep(g, NaN), g);
+});

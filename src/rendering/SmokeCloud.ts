@@ -130,7 +130,7 @@ function randomField(seed: number): Float32Array {
 const fieldTexture = (array: Float32Array) => { const t = new THREE.DataTexture(array, SIDE, SIDE, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; };
 
 interface Shared { random: THREE.DataTexture; start: THREE.DataTexture; geometry: THREE.BufferGeometry }
-export interface CloudInput { layer: Layer; simulation: Record<string, number>; seconds: number; loopSeconds: number; exact: boolean; playing: boolean; audio?: SmokeAudioFrame; width: number; height: number }
+export interface CloudInput { layer: Layer; simulation: Record<string, number>; seconds: number; loopSeconds: number; exact: boolean; playing: boolean; liveLevel?: number; audio?: SmokeAudioFrame; width: number; height: number }
 interface Checkpoint { fluid: FluidState; points: THREE.WebGLRenderTarget }
 
 class Cloud {
@@ -156,6 +156,7 @@ class Cloud {
   private lastSeconds = -1;
   private remainder = 0;
   private lastAudioBeat = -1;
+  private pendingAudioExtra = 0;
   pending = false;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, readonly aspect: number, private readonly shared: Shared) {
@@ -267,8 +268,15 @@ void main(){
     if (elapsed <= 0) return;
     let extra = 0;
     for (const beat of input.audio?.beats ?? []) if (beat.id > this.lastAudioBeat) { this.lastAudioBeat = beat.id; extra = Math.max(extra, beat.strength * (input.simulation.cloudResponse ?? 0)); }
-    const owed = elapsed + this.remainder, steps = Math.max(cloudSteps(owed), extra ? 1 : 0);
-    this.remainder = Math.min(STEP, Math.max(0, owed - steps * STEP));
+    extra = Math.max(extra, this.pendingAudioExtra);
+    const owed = elapsed + this.remainder;
+    // Live wall pressure only: retain all targets and drop debt rather than catch up.
+    // Level 1 caps work per draw; level 2 also limits solver cadence to 30 Hz.
+    // Solver dt stays fixed, so overload deliberately slows evolution instead of destabilising the fluid.
+    const level = input.liveLevel ?? 0, interval = level >= 2 ? 2 * STEP : STEP;
+    const steps = level > 0 ? (owed + 1e-8 >= interval ? 1 : 0) : Math.max(cloudSteps(owed), extra ? 1 : 0);
+    this.pendingAudioExtra = steps ? 0 : extra;
+    this.remainder = Math.min(interval, Math.max(0, owed - steps * interval));
     for (let i = 0; i < steps; i++) { this.stepOnce(this.clock, s, input.loopSeconds, beats, seedTime, i === 0 ? extra : 0); this.clock += STEP; }
     if (steps) this.onTimeline = false;
   }
@@ -368,13 +376,13 @@ export class SmokeCloudRenderer {
     return this.shared = { random: fieldTexture(randomField(1729)), start: fieldTexture(start), geometry };
   }
 
-  draw(renderer: THREE.WebGLRenderer, layer: Layer, original: Layer, phase: number, width: number, height: number, target: THREE.WebGLRenderTarget, audio: SmokeAudioFrame | undefined, timing: { exact: boolean; playing: boolean; duration: number }): void {
+  draw(renderer: THREE.WebGLRenderer, layer: Layer, original: Layer, phase: number, width: number, height: number, target: THREE.WebGLRenderTarget, audio: SmokeAudioFrame | undefined, timing: { exact: boolean; playing: boolean; duration: number; liveLevel?: number }): void {
     const aspect = width / height;
     let cloud = this.clouds.get(layer.id);
     if (cloud && Math.abs(cloud.aspect - aspect) > .001) { cloud.dispose(); this.clouds.delete(layer.id); cloud = undefined; }
     if (!cloud) { cloud = new Cloud(renderer, aspect, this.resources()); this.clouds.set(layer.id, cloud); }
     const clock = ((phase % TAU) + TAU) % TAU;
-    cloud.sample({ layer, simulation: original.params, seconds: clock / TAU * timing.duration, loopSeconds: timing.duration, exact: timing.exact, playing: timing.playing, audio, width, height }, target);
+    cloud.sample({ layer, simulation: original.params, seconds: clock / TAU * timing.duration, loopSeconds: timing.duration, exact: timing.exact, playing: timing.playing, liveLevel: timing.liveLevel, audio, width, height }, target);
   }
 
   needsRefresh(): boolean { for (const cloud of this.clouds.values()) if (cloud.pending) return true; return false; }
