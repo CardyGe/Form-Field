@@ -366,6 +366,14 @@ export class TempoClock {
     const beat = Math.round(this.currentBeats(t));
     this.bars = ((beat % 4) + 4) % 4;
   }
+  /** Outside a show: the count starts again from 0 on this beat, and every loop and trigger that follows it with it. MIDI clock keeps its place within the beat. */
+  resync(t: number): void {
+    this.bars = 0;
+    if (this.source === 'midi') { this.midi.base -= Math.round(this.currentBeats(t)); return; }
+    this.anchor = { t, beats: 0 };
+    this.lastT = t;
+    this.grid.last = -Infinity;
+  }
   /** A new show starts with no correction from the last one. */
   clearBarStart(): void { this.bars = 0; }
   snapshot(t: number): { beats: number; bpm: number; state: FollowState; barOffset: number } {

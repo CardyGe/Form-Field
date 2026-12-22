@@ -176,7 +176,8 @@ export class ReactivityEngine {
   }
   showTap(): void { this.tempo.manualTap(performance.now() / 1000); }
   followAgain(): void { this.tempo.resumeFollow(performance.now() / 1000); }
-  setBarStart(): void { this.tempo.setBarStart(performance.now() / 1000); }
+  /** The bar starts on this beat. A running show moves only its bar line, so its launches move and what plays never jumps. */
+  setBarStart(): void { const t = performance.now() / 1000; if (this.show) this.tempo.setBarStart(t); else this.tempo.resync(t); }
   /** During a MIDI clock show: whether MIDI clock leads, is silent, or Tap or Follow took over. Null otherwise. */
   showMidiClock(): 'leading' | 'silent' | 'operator' | null { return this.tempo.midiShowState(this.last); }
 
