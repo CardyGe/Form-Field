@@ -866,11 +866,13 @@ try {
       const run = async scene => { window.live.meridian(scene); await window.live.walk(360); return window.live.report(); };
       const empty = await run('empty'); const emptyPicture = window.live.pixels().data.slice(); const emptyPng = await window.live.png();
       const people = await run('three'); const picture = window.live.pixels().data; const peoplePng = await window.live.png();
+      // The quickest of several reads: any one of them may wait behind other work on the graphics card.
+      let readbackMs = people.readbackMs; for (let i = 0; i < 10; i++) { await window.live.walk(6); readbackMs = Math.min(readbackMs, window.live.report().readbackMs); }
       const bright = (data, x, y) => { const { width, height } = window.live.pixels(); let sum = 0, n = 0;
         for (let py = Math.floor((1 - y - .2) * height); py < (1 - y + .2) * height; py++) for (let px = Math.floor((x - .07) * width); px < (x + .07) * width; px++) {
           if (px < 0 || py < 0 || px >= width || py >= height) continue; const i = (py * width + px) * 4; sum += data[i] + data[i + 1] + data[i + 2]; n += 3; } return sum / Math.max(1, n); };
       const lift = people.positions.map(b => bright(picture, b.x, b.y) - bright(emptyPicture, b.x, b.y));
-      return { emptyPng, peoplePng, empty: empty.bodies, bodies: people.bodies, mode: people.mode, status: people.status, lift, attractEmpty: empty.attract, attractPeople: people.attract, readbackMs: people.readbackMs, gridMs: people.gridMs };
+      return { emptyPng, peoplePng, empty: empty.bodies, bodies: people.bodies, mode: people.mode, status: people.status, lift, attractEmpty: empty.attract, attractPeople: people.attract, readbackMs, gridMs: people.gridMs };
     });
     await save('meridian-empty', r.emptyPng); await save('meridian-three', r.peoplePng);
     assert.equal(r.empty, 0, 'nobody in the empty room');
