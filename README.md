@@ -194,6 +194,16 @@ Pixel sort in Finish → Add effect sorts the layer's pixels into streaks along 
 
 Pixels move whole, so bright highlights and transparency travel intact. Every frame sorts from scratch, so seeking and exporting repeat exactly. It is costly: on an Apple Silicon Mac the defaults add about 4 to 23 ms per 1080 frame, depending on other GPU work, and 19 to 50 ms at 4K, with 63 to 127 MiB of buffers at 1080 and up to 476 MiB at 4K for each renderer (each Map slot, export and look preview holds its own). Until it is timed on the party machine, sort one layer at a time; see the party set rule in the proof. Results are in [the pixel sort proof](docs/sort-proof.md); check with `node scripts/verify-sort.mjs --baseline=<older checkout>`.
 
+## Strata
+
+Strata in Finish → Add effect draws the layer as glowing contour lines. It adds up brightness along lines running outward both ways from a **Pivot** and draws a contour each time the total passes another step, so lines pile up over bright areas and trail on past them. **Across** runs at any angle; **Rays** fans out from a centre, inside or outside the frame. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Warp and before Colour and Lens.
+
+- **Lines:** Density, Line width (in pixels of a 1080-line frame, so a 4K export matches the preview), Carry (repeats lines outward past the subject) and Black level (raise it to clear a grey background).
+- **Colour:** the layer palette, the gradient sets or Spectrum. **Ground** 0 floats the lines over the layers below; **Dots** breaks crowded lines into glitter.
+- **Motion:** Flow and Colour flow count whole steps per loop, so loops close exactly. **Push** shoves every line outward; link it to sound or a knob. **Safety** caps the two flows by the loop's real length; it is not a certified photosensitivity test, and it does not cover Push or a fast source.
+
+Six Strata looks sit with the other finishes. Every frame is worked out from scratch, so seeking and exporting repeat exactly. Bright subjects on a dark background read best. Check with `node scripts/verify-strata.mjs --baseline=<older checkout>`; it also writes picture sheets to `work/strata`.
+
 ## Time displacement
 
 Finish → Time displacement makes parts of the frame show the layer as it was some frames ago. This is the slit-scan look: stepped terraces, tears and block-shuffled time. It's available for every layer except Graphic Patterns and Ink *Evolving*.

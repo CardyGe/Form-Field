@@ -1,4 +1,4 @@
-import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
+import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { isSimplePolygon } from './surface-layout';
 import { TIMING_PARAMETERS, TIMING_KEYS } from './timing';
 import { NEON_STRATA, ACID_DRIP, POP_PORTAL, POUR, HOT_SIGNAL, LIME_VIOLET, ELECTRIC, CANDY, SOLAR, CYAN_YELLOW, LASER_GARDEN, ULTRAVIOLET, VAPOR, SUNSET_RAVE, DEEP_REEF, MOLTEN, PRISM, TOXIC, AURORA, BUBBLEGUM, ICE_FIRE, PSYCH_70S, ELECTRIC_LIME, BLOOD_ORANGE, MINT_MAGENTA, CRIMSON_TEAL, FOLD_PALETTES } from './palettes';
@@ -9,6 +9,7 @@ import { supportsPrint } from '../rendering/print-screen';
 import { supportsTiles } from '../rendering/tiles';
 import { supportsSignal } from '../rendering/signal';
 import { supportsSort } from '../rendering/sort';
+import { supportsStrata } from '../rendering/strata';
 import { supportsLens } from '../rendering/colour-lens';
 import { supportsWarp } from '../rendering/warp';
 import { SCOPE_FIGURES } from '../rendering/scope-curve';
@@ -628,11 +629,11 @@ export function surfaceParameterVisible(params: Layer['params'], key: string): b
 
 export function visibleParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const visible = familyParameterDefinitions(layer);
-  const glow = supportsGlow(layer), print = supportsPrint(layer), lens = supportsLens(layer), warp = supportsWarp(layer), tiles = supportsTiles(layer), signal = supportsSignal(layer), sort = supportsSort(layer);
+  const glow = supportsGlow(layer), print = supportsPrint(layer), lens = supportsLens(layer), warp = supportsWarp(layer), tiles = supportsTiles(layer), signal = supportsSignal(layer), sort = supportsSort(layer), strata = supportsStrata(layer);
   // Meridian has its own bloom and afterglow, so the shared glow and echo would fight them.
   const meridian = layer.kind === 'meridian' || layer.kind === 'morphogen';
-  return glow && print && lens && warp && tiles && signal && sort && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (print || !PRINT_KEYS.includes(d.key)) &&
-    (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
+  return glow && print && lens && warp && tiles && signal && sort && strata && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (print || !PRINT_KEYS.includes(d.key)) &&
+    (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (strata || !STRATA_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
 }
 function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const definitions = parameterDefinitions(layer.kind);
@@ -876,7 +877,7 @@ PRESETS.push(
  */
 export interface FinishLook { id: string; name: string; description: string; params: Record<string, number> }
 export const FINISH_LOOKS: FinishLook[] = [
-  { id: 'finish-none', name: 'No finish', description: 'Turns feedback, time displacement, glow, print screen, colour split and gradient off. Colour balance and Key stay.', params: {} },
+  { id: 'finish-none', name: 'No finish', description: 'Turns feedback, time displacement, glow, print screen, colour split, gradient and strata off. Colour balance and Key stay.', params: {} },
   { id: 'finish-tunnel', name: 'Tunnel', description: 'The layer becomes a frame that nests inside itself and turns into the distance. Best on full-frame sources.', params: { echo: 0.95, echoZoom: 0.9, echoRotate: 1.5, echoHue: 6, echoFrame: 0.62, echoBlend: 1 } },
   { id: 'finish-bloom-echo', name: 'Bloom Echo', description: 'A centre window streams outward, leaving colour-shifted echoes.', params: { echo: 0.85, echoZoom: 1.035, echoRotate: -1, echoHue: 9, echoBlend: 2, echoWindow: 0.35 } },
   { id: 'finish-glitch-tunnel', name: 'Glitch Tunnel', description: 'A centre window streams outward in stepped rings that streak, break into blocks and crunch into primary colour.', params: { echo: 1, echoBlend: 1, echoEdge: 0.6, echoWindow: 0.5, echoSquare: 0.7, echoRound: 0.25, echoZoom: 1.05, echoLens: 0.15, echoStreak: 0.4, echoStreakAxis: 1, echoBlock: 8, echoCrush: 0.7, echoHue: 12, echoSlip: 0.25 } },
@@ -899,19 +900,25 @@ export const FINISH_LOOKS: FinishLook[] = [
   { id: 'finish-fine-halftone', name: 'Fine Halftone', description: 'Small classic dots that join into a checkerboard in the midtones.', params: { printMix: 1, printDot: 1, printSize: 4, printAngle: 45 } },
   { id: 'finish-engraving', name: 'Engraving', description: 'Parallel lines that swell in the light and thin in the dark.', params: { printMix: 1, printType: 1, printSize: 6, printAngle: 30 } },
   { id: 'finish-comic-process', name: 'Comic Process', description: 'Four ink screens overprinted at their classic angles.', params: { printMix: 1, printSize: 7, printColour: 3 } },
+  { id: 'finish-strata', name: 'Strata', description: 'Glowing contour lines in the layer\'s own colours pile up over the bright areas and flow up and down from the middle.', params: { strataAmount: 1, glowMix: .55, glowThreshold: .35, glowSize: .35 } },
+  { id: 'finish-strata-fountain', name: 'Strata Fountain', description: 'Neon lines fan up out of the bottom edge and stream past the top.', params: { strataAmount: 1, strataShape: 1, strataCentreY: -.7, strataPivot: -.6, strataDensity: .55, strataColours: 1, strataSpread: .8, strataFlow: 40, glowMix: .6, glowThreshold: .35, glowSize: .4 } },
+  { id: 'finish-strata-spectrum', name: 'Strata Spectrum', description: 'Broad ribbons of the whole spectrum sweep sideways off the shape.', params: { strataAmount: 1, strataAngle: 0, strataDensity: .32, strataWidth: 3, strataFill: .45, strataColours: 10, strataSpread: 1.6, glowMix: .4, glowThreshold: .4, glowSize: .4 } },
+  { id: 'finish-strata-wire', name: 'Strata Wire', description: 'Hair-thin lines on black with no fill, like a contour map.', params: { strataAmount: 1, strataAngle: 60, strataDensity: .5, strataWidth: 1, strataFill: 0, strataCarry: 0, strataSpread: .4, glowMix: .3, glowThreshold: .4, glowSize: .2 } },
+  { id: 'finish-strata-sparkle', name: 'Strata Sparkle', description: 'So many lines that the brightest areas break into glitter.', params: { strataAmount: 1, strataShape: 1, strataDensity: 1, strataWidth: .7, strataFill: .3, strataDots: 1, strataColours: 3, strataFlow: 60, glowMix: .5, glowThreshold: .5, glowSize: .3 } },
+  { id: 'finish-strata-halo', name: 'Strata Halo', description: 'Rings of light grow out of the middle and repeat to the edges.', params: { strataAmount: 1, strataShape: 1, strataCentreY: 0, strataPivot: -1, strataDensity: .4, strataWidth: 2.5, strataCarry: .7, strataSpread: .7, glowMix: .6, glowThreshold: .35, glowSize: .5 } },
   { id: 'finish-rgb-raster', name: 'RGB Raster', description: 'Red, green and blue dot screens that add up to the layer\'s colour.', params: { printMix: 1, printSize: 9, printColour: 2 } },
   { id: 'finish-bitmap-dither', name: 'Bitmap Dither', description: 'Hard square cells in an 8×8 ordered dither.', params: { printMix: 1, printType: 2, printSize: 3, printMatrix: 2, printAngle: 0 } },
   { id: 'finish-halftone-edges', name: 'Halftone Edges', description: 'Dots only along the layer\'s edges; the rest stays smooth.', params: { printMix: 1, printSize: 8, printAngle: 45, printArea: 1, printEdgeWidth: 16 } },
 ];
 // Colour balance and Key are the artist's own grade and cut-out, so looks leave them and their routes alone.
-const FINISH_LOOK_KEYS = [...FEEDBACK_KEYS, ...SLIT_KEYS, ...GLOW_KEYS, ...PRINT_KEYS, ...SPLIT_KEYS, ...GRADIENT_KEYS];
+const FINISH_LOOK_KEYS = [...FEEDBACK_KEYS, ...SLIT_KEYS, ...GLOW_KEYS, ...PRINT_KEYS, ...SPLIT_KEYS, ...GRADIENT_KEYS, ...STRATA_KEYS];
 /** Whether the layer takes finishes at all or, with an id, that finish: glow
  * and print looks need a layer that supports them. */
 export function finishSupported(layer: Pick<Layer, 'kind' | 'params'>, finishId?: string): boolean {
   const look = FINISH_LOOKS.find(item => item.id === finishId);
   if (layer.kind === 'orbital') {
     if (look && ((!supportsFeedback(layer) && 'echo' in look.params) || (!supportsSlitScan(layer) && 'slitShift' in look.params))) return false;
-  } else if (!supportsFeedback(layer) || !supportsSlitScan(layer) || !supportsWarp(layer) || !supportsTiles(layer) || !supportsSignal(layer) || !supportsSort(layer)) return false;
+  } else if (!supportsFeedback(layer) || !supportsSlitScan(layer) || !supportsWarp(layer) || !supportsTiles(layer) || !supportsSignal(layer) || !supportsSort(layer) || !supportsStrata(layer)) return false;
   if (!look) return true;
   if ('echo' in look.params && kaleidoscopeOwnsEcho(layer)) return false;
   return (supportsGlow(layer) || !GLOW_KEYS.some(key => key in look.params)) && (supportsPrint(layer) || !PRINT_KEYS.some(key => key in look.params)) &&
@@ -1053,7 +1060,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
       !['flowMode','inkMode','reliefMode','style','variant','form','mode','colorMode','profile','fill','sweep','pattern','axis'].includes(key) || p.params[key] === layer.params[key]));
   // Stay near the closest authored structure, rather than walking every slider
   // towards an extreme after repeated clicks. One recipe drives the whole look.
-  const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key) && !SORT_ALL_KEYS.includes(d.key))
+  const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key) && !SORT_ALL_KEYS.includes(d.key) && !STRATA_KEYS.includes(d.key))
     .reduce((n,d) => n + ((layer.params[d.key] - p.params[d.key]) / (d.max-d.min)) ** 2, 0);
   const anchor = recipes.sort((a,b) => distance(a)-distance(b))[0];
   const inactive = layer.kind === 'kaleidoscope' ? kaleidoscopeHidden(layer.params) : null;
@@ -1077,7 +1084,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
     const glow = GLOW_KEYS.includes(key);
     // Colour and Lens are explicit choices too: never varied. Glow's streak
     // shape is a stepped choice, so it is fixed even when glow is on.
-    if (WARP_ALL_KEYS.includes(key) || TILE_ALL_KEYS.includes(key) || SIGNAL_ALL_KEYS.includes(key) || SORT_ALL_KEYS.includes(key) || LENS_KEYS.includes(key) || key === 'glowStreakShape' || key === 'glowStreakAngle') continue;
+    if (WARP_ALL_KEYS.includes(key) || TILE_ALL_KEYS.includes(key) || SIGNAL_ALL_KEYS.includes(key) || SORT_ALL_KEYS.includes(key) || STRATA_KEYS.includes(key) || LENS_KEYS.includes(key) || key === 'glowStreakShape' || key === 'glowStreakAngle') continue;
     // These extras are off at their stored value, so a variation must not switch them on.
     if (key in VARIATION_OFF_VALUES && original === VARIATION_OFF_VALUES[key]) continue;
     if (glow && (key === 'glowMix' || key === 'glowTint' || !((layer.params.glowMix ?? 0) > 0))) continue;

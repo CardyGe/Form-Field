@@ -1,0 +1,250 @@
+/**
+ * Strata finish: adds up the layer's brightness along rays, outward both ways from a pivot, and draws a glowing contour
+ * line each time the total passes another step. Black adds almost nothing, so lines carry on past a bright subject.
+ *
+ * This file holds the rules (when it runs, which controls apply, where the rays lie, how fast lines may flow) and the
+ * shaders. StrataPass.ts owns the targets and runs them. Lengths are in frame heights and y points up, so every output
+ * size gives the same lines.
+ */
+import type { Layer } from '../shared/types';
+import { STRATA_KEYS } from '../core/finishing';
+import { RING_TIERS } from '../core/rings';
+import { GRADIENT_PALETTES } from './colour-lens';
+
+export const STRATA_SHAPES = ['Across', 'Rays'];
+export const STRATA_COLOURS = [...GRADIENT_PALETTES.map(p => p.name), 'Spectrum'];
+const SPECTRUM = ['#ff2a2a', '#ffd21e', '#16e08a', '#1ec8ff', '#5a35ff', '#ff35c8'];
+/** Whole turns of the colours a second, by Safety: a turn sweeps large areas from light to dark and back. */
+const COLOUR_HZ = [.5, 1, Infinity];
+const TAU = Math.PI * 2;
+
+type Params = Record<string, number>;
+type Shown = Pick<Layer, 'params' | 'modulations'>;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const num = (p: Params, key: string, fallback: number) => Number.isFinite(p[key]) ? p[key] : fallback;
+
+/** A tiled pattern's source is a tile, not the frame, so rays cannot cross it. */
+export function supportsStrata(layer: Pick<Layer, 'kind'>): boolean { return layer.kind !== 'graphic'; }
+
+const on = (layer: Shown) => (layer.params.strataAmount ?? 0) > 0 || !!layer.modulations.strataAmount;
+export function strataActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean { return supportsStrata(layer) && on(layer); }
+
+/** Whether a control applies, given the layer's other choices. Strata itself is always shown; unknown keys are not. */
+export function strataControlVisible(layer: Shown, key: string): boolean {
+  if (!STRATA_KEYS.includes(key)) return false;
+  if (key === 'strataAmount') return true;
+  if (!on(layer)) return false;
+  const rays = Math.round(layer.params.strataShape ?? 0) === 1;
+  if (key === 'strataAngle') return !rays;
+  if (key === 'strataCentreX' || key === 'strataCentreY') return rays;
+  return true;
+}
+
+/** Lines and colour turns per loop after the Safety cap. Both stay whole, so the loop closes at every setting. */
+export function strataFlow(p: Params, loopSeconds: number): { lines: number; colour: number; limited: boolean } {
+  const tier = clamp(Math.round(num(p, 'strataSafety', 1)), 0, 2), loop = loopSeconds > 0 && Number.isFinite(loopSeconds) ? loopSeconds : 10;
+  const cap = (want: number, hz: number) => Math.sign(want) * Math.min(Math.abs(want), Math.floor(hz * loop + 1e-9)) + 0;
+  const wantLines = Math.round(num(p, 'strataFlow', 20)), wantColour = Math.round(num(p, 'strataColourFlow', 1));
+  const lines = cap(wantLines, RING_TIERS[tier].edgeHz), colour = cap(wantColour, COLOUR_HZ[tier]);
+  return { lines, colour, limited: lines !== wantLines || colour !== wantColour };
+}
+
+/** One line for the panel when Safety holds a flow back; empty otherwise. */
+export function strataLimitNote(p: Params, loopSeconds: number): string {
+  const f = strataFlow(p, loopSeconds);
+  return f.limited ? `Safety holds Flow at ${f.lines} and Colour flow at ${f.colour} for this loop length.` : '';
+}
+
+/** The line colours, linear: the palette's own hues, each lifted so its strongest channel can glow. Black becomes grey. */
+export function strataColours(index: number, palette: string[]): [number, number, number][] {
+  const i = Math.round(index), stops = i === GRADIENT_PALETTES.length ? SPECTRUM : i > 0 ? (GRADIENT_PALETTES[i] ?? GRADIENT_PALETTES[1]).stops : palette.slice(0, 5);
+  const linear = (c: number) => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  const colours = stops.map(hex => {
+    const c = [1, 3, 5].map(at => linear((parseInt(hex.slice(at, at + 2), 16) || 0) / 255)), peak = Math.max(...c);
+    return (peak < .001 ? [.5, .5, .5] : c.map(v => v * Math.max(1, .5 / peak))) as [number, number, number];
+  });
+  return colours.length ? colours : [[1, 1, 1]];
+}
+
+/**
+ * Where the rays lie. A ray sample is (s, t): along the ray and across the rays. Across: s along `dir`, t beside it.
+ * Rays: s is the distance from `centre`, t the angle past `base`. `side` caps samples and rays.
+ */
+export interface StrataLayout {
+  shape: 0 | 1; dir: [number, number]; centre: [number, number]; base: number;
+  start: [number, number]; step: [number, number]; samples: number; rays: number; pivot: number; wrap: boolean;
+}
+
+export function strataAcross(aspect: number, height: number, angle: number, pivot: number, side: number): StrataLayout {
+  const turn = angle * Math.PI / 180, snap = (v: number) => Math.abs(v) < 1e-9 ? 0 : v;
+  const dir: [number, number] = [snap(Math.cos(turn)), snap(-Math.sin(turn))];
+  const span = aspect * Math.abs(dir[0]) + Math.abs(dir[1]), across = aspect * Math.abs(dir[1]) + Math.abs(dir[0]);
+  const samples = clamp(Math.ceil(span * height - 1e-6), 1, side), rays = clamp(Math.ceil(across * height - 1e-6), 1, side);
+  return { shape: 0, dir, centre: [0, 0], base: 0, start: [-span / 2, -across / 2], step: [span / samples, across / rays], samples, rays, pivot: clamp(pivot, -1, 1) * span / 2, wrap: false };
+}
+
+/** `centreX`, `centreY` in frame units from the middle, y up. Outside the frame only the slice that crosses it gets rays. */
+export function strataRays(aspect: number, height: number, centreX: number, centreY: number, pivot: number, side: number): StrataLayout {
+  const cx = centreX * aspect, cy = centreY, x = aspect / 2, y = .5;
+  const near = Math.hypot(Math.max(Math.abs(cx) - x, 0), Math.max(Math.abs(cy) - y, 0));
+  const corners = [[-x, -y], [x, -y], [-x, y], [x, y]].map(([a, b]) => [a - cx, b - cy]);
+  const far = Math.max(...corners.map(([a, b]) => Math.hypot(a, b)));
+  const outside = near > 0, base = outside ? Math.atan2(-cy, -cx) : 0;
+  let lo = -Math.PI, hi = Math.PI;
+  if (outside) {
+    const turns = corners.map(([a, b]) => { const d = Math.atan2(b, a) - base; return d - TAU * Math.round(d / TAU); });
+    lo = Math.min(...turns); hi = Math.max(...turns);
+  }
+  const samples = clamp(Math.ceil((far - near) * height - 1e-6), 1, side), rays = clamp(Math.ceil((hi - lo) * far * height - 1e-6), 1, side);
+  return { shape: 1, dir: [1, 0], centre: [cx, cy], base, start: [near, lo], step: [(far - near) / samples, (hi - lo) / rays], samples, rays, pivot: near + (far - near) * (clamp(pivot, -1, 1) + 1) / 2, wrap: !outside };
+}
+
+/** CPU reference for one ray: the running total up to and including each sample. */
+export function strataSum(values: ArrayLike<number>): Float64Array {
+  const out = new Float64Array(values.length);
+  for (let i = 0, total = 0; i < values.length; i++) out[i] = total += values[i];
+  return out;
+}
+
+/** Everything a frame needs. Studio fills it from a layer; phases are in whole lines and whole colour turns. */
+export interface StrataSettings {
+  amount: number; shape: number; angle: number; centreX: number; centreY: number; pivot: number;
+  density: number; width: number; fill: number; ground: number; carry: number; black: number; dots: number;
+  spread: number; lines: number; turns: number; colours: [number, number, number][];
+}
+
+export function strataSettings(p: Params, palette: string[], phase: number, loopSeconds: number): StrataSettings {
+  const flow = strataFlow(p, loopSeconds), at = phase / TAU, unit = (key: string, fallback: number) => clamp(num(p, key, fallback), 0, 1);
+  return {
+    amount: unit('strataAmount', 0), shape: Math.round(num(p, 'strataShape', 0)), angle: num(p, 'strataAngle', 90),
+    centreX: num(p, 'strataCentreX', 0), centreY: num(p, 'strataCentreY', -.5), pivot: num(p, 'strataPivot', 0),
+    // 20 to 640 lines for one frame height of white, in even steps by ratio.
+    density: 20 * 2 ** (5 * unit('strataDensity', .5)), width: clamp(num(p, 'strataWidth', 1.5), .25, 12),
+    fill: unit('strataFill', .15) ** 2, ground: unit('strataGround', 1), carry: .06 * unit('strataCarry', .2), black: Math.min(.98, unit('strataBlack', .03)), dots: unit('strataDots', 0),
+    spread: 4 * Math.max(0, num(p, 'strataSpread', 1)),
+    // Kept under one line and one turn, so float precision holds for any count.
+    lines: (flow.lines * at + num(p, 'strataPush', 0)) % 1, turns: (flow.colour * at) % 1,
+    colours: strataColours(num(p, 'strataColours', 0), palette),
+  };
+}
+
+const rayCommon = /* glsl */`
+precision highp float;
+precision highp int;
+varying vec2 vUv;
+uniform float uAspect, uBase;
+uniform vec2 uDir, uCentre, uStart, uStep;
+uniform int uShape, uSamples, uRays;
+const float TAU = 6.28318530718;
+`;
+
+/**
+ * Lay out: row j is a ray, texel i a sample on it. R is the brightness above Black level plus the carry, G is where the
+ * sample is lit at all; both times the step. Brightness is as people see it (encoded), clamped, and scaled by alpha.
+ */
+export const strataLayFragment = rayCommon + /* glsl */`
+uniform sampler2D uSource;
+uniform float uBlack, uCarry;
+void main() {
+  vec2 st = uStart + gl_FragCoord.xy * uStep;
+  vec2 p = uShape == 1 ? uCentre + st.x * vec2(cos(uBase + st.y), sin(uBase + st.y)) : uDir * st.x + vec2(-uDir.y, uDir.x) * st.y;
+  vec2 uv = p / vec2(uAspect, 1.) + .5;
+  float lit = 0.;
+  if (all(greaterThanEqual(uv, vec2(0.))) && all(lessThanEqual(uv, vec2(1.)))) {
+    vec4 c = texture2D(uSource, uv);
+    if (c.a >= 1. / 255.) {
+      float y = dot(c.rgb, vec3(.2126, .7152, .0722)) / c.a;
+      // One broken pixel would otherwise spoil everything further along its ray.
+      y = isnan(y) ? 0. : clamp(y, 0., 1.);
+      y = y <= .0031308 ? 12.92 * y : 1.055 * pow(y, 1. / 2.4) - .055;
+      lit = max(y - uBlack, 0.) / (1. - uBlack) * min(c.a, 1.);
+    }
+  }
+  gl_FragColor = vec4((lit + uCarry) * uStep.x, smoothstep(0., .02, lit) * uStep.x, 0., 1.);
+}
+`;
+
+/** Sum: each pass adds eight stretches, each uReach samples long, so four passes reach 4096 samples. */
+export const strataSumFragment = /* glsl */`
+precision highp float;
+precision highp int;
+uniform sampler2D uSum;
+uniform int uReach;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  vec2 total = vec2(0.);
+  for (int k = 0; k < 8; k++) {
+    int x = at.x - k * uReach;
+    if (x < 0) break;
+    total += texelFetch(uSum, ivec2(x, at.y), 0).rg;
+  }
+  gl_FragColor = vec4(total, 0., 1.);
+}
+`;
+
+/**
+ * Draw. Slopes come from the unwrapped total, a line is never drawn under a pixel wide (it dims instead), and where
+ * lines crowd past two pixels they settle to their average, so nothing crawls. Dots swaps that average for sparkle on a
+ * 1080-line grid.
+ */
+export const strataDrawFragment = rayCommon + /* glsl */`
+uniform sampler2D uSource, uSum;
+uniform float uPivot, uDensity, uLineWidth, uFill, uGround, uDots, uSpread, uLines, uTurns, uAmount, uPixel;
+uniform int uWrap, uCount;
+uniform vec3 uColours[6];
+vec2 cell(int i, int j) {
+  if (i < 0) return vec2(0.);
+  j = uWrap == 1 ? (j + uRays) % uRays : clamp(j, 0, uRays - 1);
+  return texelFetch(uSum, ivec2(min(i, uSamples - 1), j), 0).rg;
+}
+// The total from the start of the ray to s. Texel i holds the total at the end of sample i. 32-bit targets may not filter, so blend here.
+vec2 totalAt(float s, float t) {
+  float x = clamp((s - uStart.x) / uStep.x, 0., float(uSamples)), y = (t - uStart.y) / uStep.y - .5;
+  int i = int(floor(x)), j = int(floor(y));
+  return mix(mix(cell(i - 1, j), cell(i, j), fract(x)), mix(cell(i - 1, j + 1), cell(i, j + 1), fract(x)), fract(y));
+}
+vec2 rayAt(vec2 p) {
+  if (uShape == 0) return vec2(dot(p, uDir), dot(p, vec2(-uDir.y, uDir.x)));
+  vec2 r = p - uCentre;
+  float s = length(r), t = s < 1e-6 ? 0. : atan(r.y, r.x) - uBase;
+  return vec2(s, t - TAU * floor(t / TAU + .5));
+}
+// x: total since the pivot, negative before it. y: how much of the way was lit.
+vec2 since(vec2 ray) { return totalAt(ray.x, ray.y) - totalAt(uPivot, ray.y); }
+vec3 colourAt(float turn) {
+  float x = fract(turn) * float(uCount);
+  int i = min(int(x), uCount - 1);
+  return mix(uColours[i], uColours[(i + 1) % uCount], smoothstep(0., 1., x - float(i)));
+}
+// Distance to the nearest line, in lines.
+float fromLine(float total, float shift) { return abs(fract(abs(total) * uDensity - uLines + shift + .5) - .5); }
+void main() {
+  vec4 plain = texture2D(uSource, vUv);
+  vec2 ray = rayAt((vUv - .5) * vec2(uAspect, 1.)), way = since(ray), f = abs(way);
+  // Lines show past the first lit thing, and on anything lit, so the pivot leaves no gap. The slope softens the outline.
+  float here = (totalAt(ray.x + uStep.x, ray.y).y - totalAt(ray.x - uStep.x, ray.y).y) / (2. * uStep.x);
+  float met = max(smoothstep(.003, .003 + max(.007, fwidth(f.y)), f.y), smoothstep(0., 1., here));
+  // Lines per output pixel here (from the signed total, which has no fold at the pivot), and this pixel's distance to the nearest line in lines.
+  float slope = max(length(vec2(dFdx(way.x), dFdy(way.x))) * uDensity, 1e-6), off = fromLine(f.x, 0.);
+  float want = .5 * uLineWidth * slope, drawn = max(want, .5 * slope);
+  float line = (1. - smoothstep(drawn - .75 * slope, drawn + .75 * slope, off)) * min(1., want / drawn);
+  float crowded = clamp(slope * 2. - 1., 0., 1.);
+  float halo = .3 * exp(-off / slope / (2.5 * uPixel)) * (1. - crowded);
+  line = mix(line, min(.6, 2. * want), crowded);
+  if (uDots > 0.) {
+    float grid = max(uPixel, 1.);
+    vec2 size = vec2(uAspect, 1.) * uPixel * 1080., speck = floor(vUv * size / grid), at = (speck + .5) * grid / size;
+    // Each dot sits a little off its line, which breaks the grid's moire into glitter.
+    uvec2 h = uvec2(speck) * uvec2(1597334673u, 3812015801u);
+    float shift = float(((h.x ^ h.y) * 1597334673u) >> 8) / 16777216. * .4;
+    float spark = step(fromLine(since(rayAt((at - .5) * vec2(uAspect, 1.))).x, shift), .07) * 1.6;
+    line = mix(line, spark, uDots * smoothstep(.25, .5, slope * uPixel));
+  }
+  vec3 c = colourAt(f.x * uSpread - uTurns);
+  float cover = met * min(1., line + halo + uFill);
+  vec3 light = met * (c * (uFill + halo) + mix(c, vec3(1.), .12) * 1.25 * line);
+  float ground = uGround * plain.a;
+  vec4 strata = vec4(light, cover + ground * (1. - cover));
+  gl_FragColor = uAmount >= 1. ? strata : mix(plain, strata, uAmount);
+}
+`;

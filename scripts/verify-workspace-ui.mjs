@@ -204,7 +204,7 @@ try {
     for(const group of ['Colour','Light','Warp','Surface','Time','Signal']){
      await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:group,exact:true}).click();
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'The '+group+' group of Add effect fits one screen.');
-     if(group==='Warp')assert.equal(await page.locator('.finish-picker-group button').count(),6,'The Warp filter shows six cards.');
+     if(group==='Warp')assert.equal(await page.locator('.finish-picker-group button').count(),7,'The Warp filter shows seven cards.');
     }
     const groupRow=page.getByRole('group',{name:'Effect groups',exact:true});
     assert.equal(await groupRow.getByRole('button').count(),7,'The picker has All and six groups.');
@@ -214,7 +214,7 @@ try {
     assert.equal(await page.locator('.finish-picker-group button').count(),5,'The Signal filter shows five cards.');
     assert.ok(await page.locator('.finish-picker-group img').evaluateAll(all=>all.length===5&&all.every(i=>i.complete&&i.naturalWidth>0)),'The Signal cards have thumbnails.');
     await groupRow.getByRole('button',{name:'All',exact:true}).click();
-    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===25&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
+    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===26&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
     await snapshot('add-effect');
     const search=page.getByLabel('Search effects',{exact:true});await search.fill('halftone');
     assert.equal(await page.locator('.finish-picker-group button').count(),1);await search.fill('');await page.keyboard.press('Escape');
@@ -222,7 +222,7 @@ try {
     await page.getByRole('button',{name:'Add effect',exact:true}).click();
     assert.equal(await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:'All',exact:true}).getAttribute('aria-pressed'),'true','The group filter starts at All again.');
     await openFinish(page);
-    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount']]){
+    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount'],['Strata','strataAmount']]){
      await openFinish(page,title);await saved(x=>x.layers[0].params[key]>0);
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),title+' fits one screen.');
      if(title==='Luma Warp'){
@@ -249,6 +249,21 @@ try {
        assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Pixel sort '+label+' with Range swing fits one screen.');
       }
       assert.ok(!/bitonic|segment|\bkey\b|luma|composite/i.test(await panel.innerText()),'Pixel sort uses plain words.');
+     }
+     if(title==='Strata'){
+      const part=name=>page.getByRole('group',{name:'Strata settings',exact:true}).getByRole('button',{name,exact:true}).click();
+      assert.equal(await page.getByLabel('Angle value',{exact:true}).count(),1,'Across shows Angle.');
+      await page.getByLabel('Shape',{exact:true}).selectOption('1');await saved(x=>x.layers[0].params.strataShape===1);
+      assert.equal(await page.getByLabel('Centre X value',{exact:true}).count(),1,'Rays shows its centre.');
+      assert.equal(await page.getByLabel('Angle value',{exact:true}).count(),0,'Rays has no angle.');
+      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Rays fits one screen.');await snapshot('strata-lines');
+      await part('Colour');assert.equal(await page.getByLabel('Colours',{exact:true}).locator('option').count(),11);
+      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Colour fits one screen.');await snapshot('strata-colour');
+      await part('Motion');assert.equal(await page.getByTitle('Animate Push',{exact:true}).count(),1,'Push can animate.');
+      assert.equal(await page.getByTitle('Animate Flow per loop',{exact:true}).count(),0,'Flow cannot animate.');
+      const flow=page.getByLabel('Flow per loop value',{exact:true});await flow.fill('240');await flow.press('Enter');await saved(x=>x.layers[0].params.strataFlow===240);
+      assert.equal(await page.getByText(/^Safety holds Flow at/).count(),1,'The panel says when Safety holds Flow.');
+      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Motion fits one screen.');await snapshot('strata-motion');
      }
      await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params[key]===0);
     }
@@ -342,7 +357,7 @@ try {
   await openFinish(page);await page.getByRole('button',{name:'Add effect',exact:true}).click();
   const groups=page.getByRole('group',{name:'Effect groups',exact:true});
   await groups.getByRole('button',{name:'Warp',exact:true}).click();
-  assert.equal(await page.locator('.finish-picker-group button').count(),6,'The Warp filter shows six cards.');
+  assert.equal(await page.locator('.finish-picker-group button').count(),7,'The Warp filter shows seven cards.');
   await page.getByRole('button',{name:'Select Flat',exact:true}).click();
   await groups.getByRole('button',{name:'All',exact:true}).waitFor();
   assert.equal(await page.getByText('No effects match that search.',{exact:true}).count(),0,'A filter the new layer lacks shows no false empty state.');
