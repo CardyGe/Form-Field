@@ -1,3 +1,4 @@
+import { sameProjectData } from '../core/project-equality';
 import {FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS} from '../core/finishing';
 import { SLIT_SHAPES, supportsSlitScan } from '../rendering/slitscan';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
@@ -293,7 +294,8 @@ export default function App() {
   const libraryQuery = librarySearch.trim().toLowerCase();
   const [project, setProject] = useState<Project>(createProject);
   const startupTask = useRef<Promise<void>>(Promise.resolve()), autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const projectRef = useRef(project), history = useRef<Project[]>([]), future = useRef<Project[]>([]), gesture = useRef(false);
+  const projectRef = useRef(project), history = useRef<Project[]>([]), future = useRef<Project[]>([]), gesture = useRef(false), gestureChanged = useRef(false);
+  const projectFiles = useRef(new WeakMap<Project, string>()), projectPath = useRef('');
   const [tiledView, setTiledView] = useState(false), [historyRevision, setHistoryRevision] = useState(0), [selectedId, setSelectedId] = useState(project.layers[0]?.id ?? '');
   const [finishOpen, setFinishOpen] = useState<string | null>(null);
   const [tab, setTab] = useState<'Shape' | 'Motion' | 'Finish'>('Shape');
@@ -383,7 +385,10 @@ export default function App() {
   const replace = useCallback((requested: Project, record = true) => {
     const { project: next, message } = reconcileTile(requested);
     if (message) notify(message);
-    if (record && !gesture.current) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; }
+    if (sameProjectData(next, projectRef.current)) return;
+    if (record) { projectFiles.current.set(projectRef.current, projectPath.current); projectFiles.current.set(next, projectPath.current); }
+    if (record && (!gesture.current || !gestureChanged.current)) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; }
+    if (gesture.current) gestureChanged.current = true;
     projectRef.current = next; setProject(next); setHistoryRevision(n => n + 1);
     // Editing a Map shape: every change goes to the shape (and the wall) at once.
     if (shapeEditRef.current) { const refused = studioEdit(next); if (refused) notify(`Map could not take that change: ${refused}.`); }
@@ -391,19 +396,20 @@ export default function App() {
   const edit = (fn: (p: Project) => Project) => replace(fn(projectRef.current));
   const editLayer = (fn: (l: Layer) => Layer, id = selected?.id) => { if (id) edit(p => { const layers=p.layers.map(l=>{if(l.id!==id)return l;const next=fn(l);if(next.surface?.source==='mask'&&next.mask.kind!=='image')delete next.surface;return next;}); return {...p,schemaVersion:layers.some(l=>l.surface||Object.values(l.modulations).some(m=>m.range))?2:p.schemaVersion,layers}; }); };
   const meridianPerformance = useMeridianPerformance({ layer: selected, enabled: mode === 'studio' && !exportOpen, edit: (change, id) => editLayer(change, id), notify });
-  const beginGesture = () => { if (!gesture.current) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; gesture.current = true; } };
-  const endGesture = () => { gesture.current = false; setHistoryRevision(n => n + 1); };
+  const beginGesture = () => { if (!gesture.current) { gesture.current = true; gestureChanged.current = false; } };
+  const endGesture = () => { if (!gesture.current) return; gesture.current = false; if (gestureChanged.current) setHistoryRevision(n => n + 1); gestureChanged.current = false; };
   // The file a composition came from, noted when Open, New, Undo or Redo leaves it, so stepping back across an Open shows
   // (and ⌘S saves to) that composition's own file, never the one opened after it.
-  const fileOf = useRef(new WeakMap<Project, string>()).current;
+  const fileOf = projectFiles.current;
   const step = (to: Project) => { fileOf.set(projectRef.current, filePath); replace(to, false); const file = fileOf.get(to); if (file !== undefined) setFilePath(file); };
-  const undo = () => { const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); step(prev); } };
-  const redo = () => { const next = future.current.pop(); if (next) { history.current.push(projectRef.current); step(next); } };
+  const undo = () => { endGesture(); const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); step(prev); } };
+  const redo = () => { endGesture(); const next = future.current.pop(); if (next) { history.current.push(projectRef.current); step(next); } };
   const [filePath, setFilePath] = useState('');
+  projectPath.current = filePath;
   const fileName = filePath.split('/').pop() ?? '';
   const save = async (saveAs = false) => { try {
     const snapshot = validateProject(projectRef.current);
-    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs, filePath); if (!result.canceled) { setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
+    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs, filePath); if (!result.canceled) { for (const entry of [...history.current, ...future.current]) { if (entry.id === snapshot.id && fileOf.get(entry) === filePath) fileOf.set(entry, result.path ?? ''); } setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
     else { download(new TextEncoder().encode(JSON.stringify(projectRef.current, null, 2)), `${projectRef.current.name}.formfield`, 'application/json'); notify('Project downloaded.'); }
   } catch (e) { reportError(String(e)); } };
   // Recorded like any edit, so Undo brings the previous composition back.
@@ -877,7 +883,7 @@ export default function App() {
     </div>
     {mode === 'live' && <LivePanel onError={reportError} />}
     {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} onShowLibrary={showLibrary} />}
-    {mode === 'perform' && <PerformPanel onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} sidebar={sideMode ? inspector : undefined} onShowLibrary={showLibrary} />}
+    {mode === 'perform' && <PerformPanel lookHistory={sideMode ? { undo, redo } : undefined} onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} sidebar={sideMode ? inspector : undefined} onShowLibrary={showLibrary} />}
 
     <StatusLine mode={mode}
       idle={mode !== 'studio' ? undefined : <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span>}

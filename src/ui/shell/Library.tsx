@@ -39,6 +39,8 @@ const idOf = (entry: LibraryEntry) => entry.value.slice(entry.value.indexOf(':')
 /** A new name for a show look. True when the field may close: the name was taken, unchanged, or the look is gone. */
 function renameEntry(entry: LibraryEntry, name: string): boolean {
   if (name.trim() === entry.name) return true;
+  const open = openLookRefusal(idOf(entry));
+  if (open) { say(open); return true; }
   const refused = editShow({ type: 'renameLook', sourceId: idOf(entry), name });
   if (refused === 'bad-name') { say('A name needs 1 to 80 characters.'); return false; }
   say(refused && refused !== 'not-found' ? 'That look could not be renamed.' : null);

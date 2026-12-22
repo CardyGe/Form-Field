@@ -54,7 +54,7 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
 }
 
 
-export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, sidebar }: { onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
+export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, sidebar, lookHistory }: { onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; lookHistory?: { undo(): void; redo(): void }; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
   const map = useMap(onError);
   const perform = usePerform();
   const { view, service } = perform;
@@ -121,7 +121,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const performKeys = useRef({} as PerformKeyApi).current;
   Object.assign(performKeys, {
     running: () => service.running, press: perform.press, release: perform.release, drop: perform.drop,
-    tap: () => { if (service.running) service.action({ type: 'tap' }); else reactivity().tap(); }, follow: () => service.action({ type: 'follow' }), undo: map.undo, redo: map.redo,
+    tap: () => { if (service.running) service.action({ type: 'tap' }); else reactivity().tap(); }, follow: () => service.action({ type: 'follow' }), undo: lookHistory?.undo ?? map.undo, redo: lookHistory?.redo ?? map.redo,
   } satisfies PerformKeyApi);
   useCommands(performCommands(performKeys), [performKeys]);
 

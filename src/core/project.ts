@@ -597,7 +597,7 @@ const ADDED_FIELDS: Partial<Record<LayerKind, string[]>> = {
   fractal: [...FRACTAL_ADDED_FIELDS, 'colorMode', 'colorSteps', 'colorMix', 'saturation', 'hue', 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon'],
   super8: [...SUPER8_PROJECTOR_KEYS, ...SUPER8_ROLL_KEYS],
   oil: ['layout','dome','anisotropy','sheenAngle','caustics', 'iridescence', 'deformation', 'lensDepth', 'cellComplexity', 'dispersion'],
-  scope: [SCOPE_MODE.key, ...EMBER_KEYS],
+  scope: [SCOPE_MODE.key, ...EMBER_KEYS, 'overtones', 'figureB', 'sway', 'wiggle', 'wiggleFrequency', 'dash', 'dashCount', 'dashLength', 'drift', 'morph', 'hold', 'wiggleBursts', 'float', 'dashSpeed', 'afterglow'],
   graphic: [...TIMING_KEYS, ...CELL_WAVE_KEYS],
   orbital: ORBIT_ADDED_KEYS,
   rings: ['ringPlayback'], // added after Stage 1 saves; the other rings keys exist in every one
@@ -1018,6 +1018,7 @@ export function seededRandom(seed: number): () => number {
 export function fineStep(d: ParameterDefinition): number { return d.step === 1 ? 1 : d.step / 10; }
 /** Snaps to the grid of `step` from the control's minimum, then clamps. The one rule the sliders, the macro dials and the file check share. */
 export function snapParameter(d: ParameterDefinition, n: number, step = d.step): number {
+  if (Math.abs(n - d.default) <= step / 2) return d.default;
   return Math.min(d.max, Math.max(d.min, Number((d.min + Math.round((n - d.min) / step) * step).toFixed(7))));
 }
 export const MACRO_PINS_MAX = 16;
@@ -1366,6 +1367,8 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   for (const key of [...(ADDED_FIELDS[kind] ?? []),...FINISH_KEYS,...(isInstrument(kind)?INSTRUMENT_UPGRADE_KEYS[kind]:[])]) {
     if (!own(params, key)) params[key] = DEFINITIONS[kind].find((definition) => definition.key === key)!.default;
   }
+  // Missing pre-X/Y motion controls must not add movement to an old trace.
+  if (kind === 'scope') for (const key of ['sway', 'drift', 'float']) { if (!own(object(layer.params, `${path}.params`), key)) params[key] = 0; }
   if (kind === 'meridian') { repairMeridianParams(params); for (const d of MERIDIAN_PARAMETERS) if (d.momentary && own(params, d.key)) params[d.key] = 0; } // A move is a press, never a saved state.
   keys(params, ['seed', ...DEFINITIONS[kind].map((definition) => definition.key)], `${path}.params`);
   number(params.seed, `${path}.params.seed`, 0, 0xffffffff, true);
