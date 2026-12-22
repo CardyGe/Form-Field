@@ -9,7 +9,7 @@ import { MIDIMIX_STRIP_CCS } from '../src/react/midimix';
 import type { LayerKind } from '../src/shared/types';
 
 const KINDS: LayerKind[] = ['surface', 'sculpture', 'fractal', 'oil', 'liquid', 'scope', 'super8', 'graphic', 'orbital', 'image', 'smokecloud',
-  'meridian', 'morphogen', 'kaleidoscope', 'livingink', 'relief', 'resonance', 'texturecuts', 'glitchtunnel', 'rings', 'fluted', 'louvre', 'strands', 'lantern', 'agate', 'dotlattice', 'strata', 'moire'];
+  'meridian', 'morphogen', 'kaleidoscope', 'livingink', 'relief', 'resonance', 'texturecuts', 'glitchtunnel', 'rings', 'fluted', 'soundtunnel', 'louvre', 'strands', 'lantern', 'agate', 'dotlattice', 'strata', 'moire'];
 const keysOf = (slots: ReturnType<typeof knobLayout>) => slots.map(slot => slot?.key ?? null);
 
 test('knob numbers and MIDImix CCs map both ways', () => {

@@ -673,6 +673,10 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
     const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist','flowDirection',...FINISH_KEYS]);
     return definitions.filter(d=>/^(flute|pane[A-Z]|marble|glass)/.test(d.key)||keys.has(d.key));
   }
+  if(layer.kind==='soundtunnel'){
+    const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
+    return definitions.filter(d=>d.key.startsWith('sound')||keys.has(d.key));
+  }
   if(layer.kind==='strata'){
     const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]),form=Math.round(layer.params.formKind??2);
     const only:Record<string,number[]>={formCount:[1,4],formBulk:[1,4],formSpread:[1,3],formFold:[0],formTurn:[2,3,4],formNod:[2,3,4]};
@@ -1055,7 +1059,7 @@ export function clampParameter(value: number, definition: ParameterDefinition): 
 }
 
 // Identity, coverage and Julia topology are deliberate composition choices.
-const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'moireForm','moireSafety','input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount']);
+const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'moireForm','moireSafety','input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'soundStart', 'soundReact', 'soundDelay', 'soundDots', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount']);
 const VARIATION_OFF_VALUES: Record<string, number> = { slitChroma: 0, slitZoom: 0, slitReach: 1, glowSpread: 0, glowStreak: 0, ringTear: 0 };
 export type VariationLocks = { palette: boolean; structure: boolean; motion: boolean; material: boolean };
 

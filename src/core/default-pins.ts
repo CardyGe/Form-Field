@@ -28,6 +28,7 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   texturecuts:  ['motion', 'rotation', 'scale', 'hue', 'exposure', 'saturation'],
   glitchtunnel: ['boxSize', 'tunnelZoom', 'punch', 'vanishX', 'tiltX', 'hue', 'streaks', 'lens'],
   rings:        ['ringWeight', 'prismAmount', 'motion', 'scale', 'ringsLow', 'ringsHigh', 'ringBreath', 'ringWobble'],
+  soundtunnel:  ['soundView', 'soundRipple', 'soundFly', 'soundHole', 'soundSpacing', 'soundSwing', 'soundLight', 'hue'],
   moire:        ['moireDetune', 'moireOffset', 'moireWeight', 'moireCrisp', 'moireSwell', 'moireOrbit', 'moireBands', 'hue'],
   fluted:       ['marbleFlow', 'paneBreath', 'fluteWidth', 'marbleDrift', 'fluteLens', 'paneOpen', 'fluteTint', 'hue'],
   louvre:       ['totemSize', 'slatCount', 'slatLens', 'totemBands', 'slatShift', 'slatSlip', 'totemRim', 'hue'],

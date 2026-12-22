@@ -51,7 +51,7 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   scope: ['radius', 'sway'], super8: ['erosion', 'travel'], graphic: ['size', 'amplitude'], orbital: ['orbitTwist', 'orbitRate'], image: ['saturation', 'exposure'],
   smokecloud: ['cloudCore', 'cloudTurbulence'], meridian: ['macroDensity', 'macroSpeed'], morphogen: ['growth', 'chaos'], kaleidoscope: ['cell', 'twist'],
   livingink: ['relief', 'flow'], relief: ['opening', 'motion'], resonance: ['bandWidth', 'modalBlend'], texturecuts: ['scale', 'motion'],
-  glitchtunnel: ['boxSize', 'tunnelZoom'], rings: ['ringsHigh', 'ringBreath'], fluted: ['fluteWidth', 'paneBreath'],
+  glitchtunnel: ['boxSize', 'tunnelZoom'], rings: ['ringsHigh', 'ringBreath'], fluted: ['fluteWidth', 'paneBreath'], soundtunnel: ['soundRipple', 'soundView'],
   louvre: ['totemSize', 'slatLens'], strands: ['strandBend', 'strandSpark'],
   lantern: ['lampHeat', 'rodPower'], agate: ['agateWobble', 'agateRings'],
   dotlattice: ['dotFold', 'dotSize'], strata: ['strataDensity', 'strataPush'], moire: ['moireDetune', 'moireOffset'],

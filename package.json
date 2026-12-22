@@ -28,6 +28,7 @@
     "test:shell": "npm run build && node scripts/verify-shell.mjs",
     "test:map": "npm run build && node scripts/verify-map.mjs",
     "test:midi-follow": "npm run build && node scripts/verify-midi-follow.mjs",
+    "test:tunnel": "npm run build && node scripts/verify-sound-tunnel.mjs",
     "test:perform": "npm run build && node scripts/verify-perform.mjs",
     "test:perform:soak": "npm run build && node scripts/verify-perform-soak.mjs",
     "test:live": "npm run build && node scripts/verify-live.mjs && node scripts/verify-live-ui.mjs",
