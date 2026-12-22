@@ -209,6 +209,11 @@ export function freezeLeaving<T>(fades: Iterable<{ from: T | string; fromSource?
   }
 }
 
+type Media = { dataUrl?: string } | undefined;
+/** Equal pictures, without turning megabytes of embedded image into text to find out. */
+const sameMedia = (a: Media, b: Media): boolean => a === b || a?.dataUrl === b?.dataUrl
+  && JSON.stringify({ ...a, dataUrl: undefined }) === JSON.stringify({ ...b, dataUrl: undefined });
+
 const ORBIT_LIVE_KEYS = new Set(ORBIT_PARAMETERS.map(definition => definition.key));
 
 /**
@@ -222,9 +227,10 @@ export function needsPrepare(before: Project, after: Project): boolean {
   if (JSON.stringify(restA) !== JSON.stringify(restB) || a.length !== b.length) return true;
   for (let i = 0; i < a.length; i++) {
     // Opacity is read each frame when the effect is drawn, as its settings are.
-    const { params: pa, opacity: _oa, palette: paletteA, ...la } = a[i];
-    const { params: pb, opacity: _ob, palette: paletteB, ...lb } = b[i];
-    if (JSON.stringify(la) !== JSON.stringify(lb)) return true;
+    const { params: pa, opacity: _oa, palette: paletteA, image: imageA, mask: maskA, meridian: meridianA, ...la } = a[i];
+    const { params: pb, opacity: _ob, palette: paletteB, image: imageB, mask: maskB, meridian: meridianB, ...lb } = b[i];
+    if (!sameMedia(imageA, imageB) || !sameMedia(maskA, maskB) || !sameMedia(meridianA?.mark, meridianB?.mark)) return true;
+    if (JSON.stringify([la, { ...meridianA, mark: 0 }]) !== JSON.stringify([lb, { ...meridianB, mark: 0 }])) return true;
     const orbital = lb.kind === 'orbital';
     if (!orbital && JSON.stringify(paletteA) !== JSON.stringify(paletteB)) return true;
     const visible = visibleParameterDefinitions(b[i]);

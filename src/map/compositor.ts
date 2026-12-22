@@ -1061,6 +1061,9 @@ export class MapCompositor {
         this.restartAt.set(id, performance.now() + RESTART_AFTER_MS);
       }, RESTORE_WAIT_MS);
     });
+    try { slot.renderer = new StudioRenderer(canvas); }
+    catch (error) { slot.failed = `This computer could not start an instrument: ${String((error as Error)?.message ?? error)}`; }
+    // Listens after the renderer does: a pattern warmed up before the renderer clears its old state would be thrown away.
     canvas.addEventListener('webglcontextrestored', () => {
       if (this.slots.get(id) !== slot || !slot.lost) return;
       window.clearTimeout(slot.lostTimer);
@@ -1071,8 +1074,6 @@ export class MapCompositor {
       slot.renderer.prepare(project).then(() => { if (this.slots.get(id) === slot) { slot.restoring = false; this.dirty = true; } })
         .catch(error => { if (this.slots.get(id) !== slot) return; slot.restoring = false; this.restarts++; this.release(id, slot); this.restartAt.set(id, performance.now() + RESTART_AFTER_MS); slot.failed = String((error as Error)?.message ?? error); });
     });
-    try { slot.renderer = new StudioRenderer(canvas); }
-    catch (error) { slot.failed = `This computer could not start an instrument: ${String((error as Error)?.message ?? error)}`; }
     this.slots.set(id, slot);
     return slot;
   }
