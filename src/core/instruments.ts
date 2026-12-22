@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -92,6 +92,18 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('lampBreath','Breath',0,1,.01,.5,'Motion','Swells the lamp from mostly cool to mostly hot and back each loop.'),
   q('lampHeat','Heat',0,1,.01,.5,'Material','Balance between the cool and hot ends of the palette.'),
   q('lampGlow','Glow',0,1,.01,.25,'Material','Light that spills into the glass around the lamp.')],
+ agate:[...unitCommon(),
+  q('agateStyle','Finish',0,3,1,0,'Material','Film is painted stone on scratched stock, Neon draws only the outlines, Thermal glows from the edges in, Paper is ink on a pale sheet.'),
+  q('agateRings','Rings',.8,12,.05,3,'Shape','Rings per frame height.'),
+  q('agateWidth','Ring width',.08,.92,.01,.34,'Shape','Share of each ring taken by the second colour.'),
+  q('agateEyes','Eyes',1,5,1,1,'Shape','Centres the rings grow from; their rings merge where they meet.'),
+  q('agateWobble','Wobble',0,1,.01,.5,'Shape','How far the rings stray from round.'),
+  q('agateLobes','Lobes',.5,5,.01,1.7,'Shape','Low makes a few broad bulges, high makes many small ones.'),
+  q('agateFlow','Flow',-6,6,1,1,'Motion','Rings born at the centre per loop, or swallowed by it when negative.'),
+  q('agateChurn','Churn',0,1,.01,.5,'Motion','How much the outline keeps changing shape.'),
+  q('agateRim','Rim glow',0,1,.01,.6,'Material','Light along every edge.'),
+  q('agateMottle','Mottle',0,1,.01,.55,'Material','Cloudy patches inside the colours.'),
+  q('agateGrain','Grain',0,1,.01,.45,'Material','Grain, dust and scratches on Film; torn edges on Paper; speckle on Neon.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -113,6 +125,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  louvre:[a('totemFuse','Fuse',0,1,.01,.4,'Shape','How softly neighbouring shapes melt together.'),a('totemBob','Bob',0,1,.01,.5,'Motion','How far the front bead travels up and down.'),a('slatSeam','Slat edge',0,1,.01,.35,'Material','Shade under each slat edge.')],
  strands:[a('strandWaveAngle','Light wave angle',-Math.PI,Math.PI,.01,.6,'Motion','Direction the light wave travels.'),a('strandGlint','Glint',0,1,.01,.35,'Material','Pushes the brightest strands toward white.')],
  lantern:[a('lampSoft','Softness',0,1,.01,.25,'Material','Softens the outline of the lamp.'),a('lampStep','Band edge',0,1,.01,.55,'Material','0 blends the colours smoothly, 1 cuts them into bands.')],
+ agate:[a('agateSpread','Eye spread',.1,1,.01,.55,'Shape','How far apart the eyes sit when there is more than one.'),a('agateGlow','Rim size',0,1,.01,.35,'Material','How far the rim light reaches.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -172,6 +185,12 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'lantern-shrine',name:'Shrine Row',palette:['#5a0014','#c4001f','#ff3b00','#ffae00','#fff0b8','#070001'],params:{lampShape:1,lampCopies:5,lampSize:.85,rodCount:8,rodPower:.45,lampBands:.6,lampRise:2,rodPrism:.3}},
   {id:'lantern-ice',name:'Ice Prism',palette:['#04122e','#0f4bd8','#48c8ff','#c9f4ff','#ffffff','#00020a'],params:{lampShape:2,lampSize:1.1,rodCount:14,rodPower:.6,rodPrism:1,lampBands:1,lampStep:.2,rodUneven:.7}},
   {id:'lantern-pop',name:'Pop Barrel',palette:['#7b00ff','#ff00a8','#ff5e00','#fff200','#00f0ff','#0a0014'],params:{lampSize:1.2,rodCount:4.5,rodPower:.85,rodPrism:.9,lampBands:1.2,lampRise:3,lampStep:.9}}]},
+ {kind:'agate',name:'Agate',description:'Thick wandering rings with glowing rims',palette:['#c2500c','#d3123f','#58ff1f','#5b1410','#a9b0cf','#170402'],looks:[{id:'agate-film',name:'Film Agate',params:{}},
+  {id:'agate-neon',name:'Neon Contour',palette:['#0a2a66','#1560d8','#38a0ff','#0b3f9c','#d8f6ff','#000000'],params:{agateStyle:1,agateEyes:5,agateRings:4.5,agateWobble:.7,agateLobes:2.2,agateSpread:.9,agateRim:.8}},
+  {id:'agate-thermal',name:'Thermal Ring',palette:['#c25e00','#2aa3ff','#ffc21a','#360900','#fff0a8','#120300'],params:{agateStyle:2,agateRings:1.6,agateWidth:.24,agateWobble:.45,agateLobes:1.2,agateRim:.7,agateGlow:.6}},
+  {id:'agate-paper',name:'Paper Reef',palette:['#fbf7f4','#8fc0f0','#d8323a','#d9c2f0','#ffffff','#f4efe8'],params:{agateStyle:3,agateRings:3.4,agateWidth:.36,agateWobble:.55,agateRim:.7,agateGrain:.5}},
+  {id:'agate-lagoon',name:'Lagoon Stone',palette:['#1f6fe0','#9ec8ff','#17f0c0','#0a2c86','#f0fbff','#02081a'],params:{agateRings:2.4,agateEyes:2,agateWidth:.42,agateMottle:.9,agateRim:.45,agateLobes:1.3}},
+  {id:'agate-many-eyes',name:'Many Eyes',palette:['#e8101c','#ff1f8a','#ffb01f','#5c0010','#ffd9a0','#140003'],params:{agateEyes:5,agateRings:6,agateWidth:.4,agateSpread:1,agateFlow:-2,agateRim:.7,agateGrain:.25}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

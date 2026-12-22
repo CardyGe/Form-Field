@@ -25,6 +25,7 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   louvre: ['totemSize', 'slatLens'],
   strands: ['strandBend', 'strandSpark'],
   lantern: ['lampHeat', 'rodPower'],
+  agate: ['agateWobble', 'agateWidth'],
   kaleidoscope: ['twist', 'lens'],
 };
 

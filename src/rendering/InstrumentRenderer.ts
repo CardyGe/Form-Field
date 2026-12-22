@@ -43,6 +43,7 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  louvre:()=>({uOrganic:0}),
  strands:()=>({uOrganic:0}),
  lantern:()=>({uOrganic:0}),
+ agate:()=>({uOrganic:0}),
  fluted:(layer,phase,width,height,clip)=>{
   const f=fluteFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
   return {uGlassWindow:f.window,uGlassPitch:f.pitch,uGlassSeam:[f.seamA,f.seamB],uGlassFlowA:f.flowA,uGlassFlowB:f.flowB,uGlassFlowMix:f.flowMix,uGlassFlowDist:f.flowDist,uGlassOrbit:f.orbit,uGlassSwayAmp:f.swayAmp,uGlassAngle:f.angle,uGlassDrift:f.drift,uGlassContrast:f.contrast,uGlassSoft:f.soft,uGlassFloor:f.floorPx,

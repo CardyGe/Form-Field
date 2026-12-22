@@ -142,6 +142,86 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+agate:/* glsl */`
+// Few, thick rings round one or more centres. phi counts rings, so whole turns of Flow close the loop.
+float agateCloud(vec2 q){return .55*smoothNoise(q)+.3*smoothNoise(q*2.13+7.3)+.15*smoothNoise(q*4.31+3.1);}
+float agatePhase;
+float agateRadius(vec2 p){
+ if(uAgateEyes<1.5)return length(p);
+ float sum=0.;
+ for(int i=0;i<5;i++){
+  if(float(i)>=uAgateEyes)break;
+  float n=float(i),turn=TAU*(n/uAgateEyes+.09*hash21(vec2(n,5.)));
+  vec2 at=vec2(cos(turn)*uAspect,sin(turn))*uAgateSpread*.42*(.65+.5*hash21(vec2(n,9.)));
+  at+=.07*uAgateChurn*uMotion*vec2(sin(agatePhase+n*2.1),cos(agatePhase+n*1.3));
+  sum+=exp(-9.*length(p-at));
+ }
+ return max(-log(max(sum,1e-30))/9.+.03,0.);
+}
+// A few hairs and specks of dust, re-dealt like frames of film.
+float agateDust(vec2 q,float deal){
+ vec2 g=q*7.,id=floor(g),f=fract(g)-.5;float h=hash21(id+deal*3.7);if(h>.3)return 0.;
+ vec2 o=(hash22(id+deal*1.9+4.)-.5)*.5;f=spin(h*60.)*(f-o);
+ float w=.005+.012*hash21(id+deal+8.),len=h<.1?.25:.02;f.y+=f.x*f.x*(hash21(id+2.)-.5)*3.;
+ return 1.-smoothstep(w*.5,w*1.6,length(vec2(max(abs(f.x)-len,0.),f.y)));
+}
+void main(){
+ vec2 p=domain();agatePhase=uMotion>0.?uPhase:0.;
+ vec2 drift=uAgateChurn*uMotion*.55*vec2(cos(agatePhase),sin(agatePhase));
+ float r0=agateRadius(p),wander=agateCloud(p*uAgateLobes+drift+3.)-.5;
+ float r=r0+wander*uAgateWobble*.75*smoothstep(0.,.35,r0);
+ if(uAgateStyle>2.5)r+=(agateCloud(p*26.)-.5)*.02*uAgateGrain;
+ float phi=r*uAgateRings-agatePhase/TAU*uAgateFlow+.12,f=fract(phi),px=clamp(fwidth(phi),1e-4,1.);
+ float w=uAgateWidth,edge=min(min(f,1.-f),abs(f-w)),side=f<w?edge:-edge,crowd=smoothstep(.25,.7,px);
+ float band=mix(smoothstep(-px*.6,px*.6,side),w,crowd);
+ float far=edge/uAgateRings; // distance to the nearest edge, in frame heights
+ float rim=exp(-far/mix(.004,.045,uAgateGlow*uAgateGlow+.02))*(1.-crowd);
+ float cloud=agateCloud(p*5.5+20.),patches=smoothstep(.42,.62,cloud+(agateCloud(p*21.)-.5)*.35);
+ vec3 a=uPalette[0],b=uPalette[1],c;float cover;
+ if(uAgateStyle<.5){
+  // Brushed paint: long diagonal strokes, darker toward each ring's middle.
+  vec2 s=spin(-.35)*p;float brush=smoothNoise(s*vec2(1.3,7.)+4.),slab=smoothstep(.45,.55,smoothNoise(s*vec2(.5,2.2)+9.));
+  a=mix(a,uPalette[3],clamp(uAgateMottle*(.2+1.1*slab)*(.55+.6*brush),0.,.92))*(.6+.75*brush);
+  b=mix(b,uPalette[4],patches*uAgateMottle*.75)*(.5+cloud);
+  c=mix(a,b,band);
+  c=mix(c,uPalette[2],uAgateRim*rim);c+=uPalette[2]*uAgateRim*.18*exp(-far/.06)*(1.-crowd);
+  cover=max(band,uAgateRim*rim);
+ }else if(uAgateStyle<1.5){
+  // Every edge as a pair of lines, with the clouds inside traced faintly.
+  float line=.003,gap=.013,wide=px/uAgateRings;
+  float d2=abs(far-gap*.5),core=1.-smoothstep(line*.5,line*.5+max(wide,.0012)*1.4,d2);
+  float t=agateCloud(p*9.+drift)*7.,tw=max(fwidth(t),1e-4),trace=(1.-smoothstep(.04,.04+tw*1.5,abs(fract(t)-.5)))*(1.-smoothstep(.3,.9,tw));
+  float t2=smoothNoise(p*70.),spark=smoothstep(.93,.97,t2)*band;
+  float halo=exp(-d2/mix(.003,.03,uAgateGlow))*uAgateRim*.42;
+  c=uPalette[2]*halo+mix(uPalette[2],uPalette[4],.55)*core+uPalette[1]*trace*uAgateMottle*(.25+.5*band)+uPalette[1]*spark*uAgateGrain;
+  c*=1.-crowd*.7;cover=clamp(max(c.r,max(c.g,c.b)),0.,1.);
+  outputField(c/max(cover,1e-4),cover);return;
+ }else if(uAgateStyle<2.5){
+  // Heat falling away from the ring: bright lip, body colour, dark heart.
+  float cool=smoothstep(0.,mix(.08,.3,uAgateGlow),far);
+  a=mix(uPalette[2],mix(uPalette[0],uPalette[3],smoothstep(.35,1.,cool)),smoothstep(0.,.45,cool));
+  a*=.88+.24*mix(.5,cloud,uAgateMottle);
+  b=mix(b,uPalette[4],patches*uAgateMottle*.4);
+  c=mix(a,b,smoothstep(-.012,.012,side/uAgateRings));
+  c=mix(c,uPalette[4],uAgateRim*rim*.8);
+  cover=max(band,exp(-far/.05)*uAgateRim);
+ }else{
+  b=mix(b,uPalette[3],patches*uAgateMottle);
+  a=mix(a,uPalette[4],cloud);
+  c=mix(a,b,band);
+  // Ink pools where a wash dries.
+  float pool=exp(-far/mix(.003,.03,uAgateGlow))*(.55+.75*agateCloud(p*30.))*(1.-crowd);
+  c=mix(c,uPalette[2],clamp(pool*uAgateRim,0.,1.));
+  cover=max(band,clamp(pool*uAgateRim,0.,1.));
+ }
+ if(uAgateStyle<.5||uAgateStyle>2.5){
+  float deal=floor(agatePhase/TAU*24.),film=1.-step(2.5,uAgateStyle);
+  c*=1.+(hash21(floor(sourceUV(vUv)*vec2(uAspect,1.)*620.)+deal*film)-.5)*.38*uAgateGrain*mix(.35,1.,film);
+  float dust=agateDust(p+hash22(vec2(deal*film,3.))*5.,deal*film)*uAgateGrain;
+  c=mix(c,film>.5?uPalette[4]:uPalette[3]*.4,dust*.7);
+ }
+ outputFull(c,cover);
+}`,
 lantern:/* glsl */`
 // One lamp, sampled three times through a stack of glass rods. Only y bends, so its sides stay cut straight where a rod fills.
 float lampField(vec2 q,float r){
