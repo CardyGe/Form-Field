@@ -143,8 +143,9 @@ soundtunnel:/* glsl */`
 void main(){
  vec3 l=max(texture2D(uPatternTexture,vUv).rgb,0.);float peak=max(l.r,max(l.g,l.b));
  vec3 hue=l/max(peak,1e-5);
- // Overlapping colours add up to grey. Taking out most of the part all three channels share keeps the mix pure; a true white stays white.
- float grey=.8*min(hue.r,min(hue.g,hue.b));hue=(hue-grey)/(1.-grey);peak*=1.2;
+ // Overlapping colours add up to grey. Taking out most of the grey that no palette colour has itself keeps the mix pure and leaves a soft palette soft.
+ float own=1.;for(int i=0;i<5;i++){vec3 q=uPalette[i];own=min(own,min(q.r,min(q.g,q.b))/max(max(q.r,max(q.g,q.b)),1e-4));}
+ float grey=.8*max(min(hue.r,min(hue.g,hue.b))-own,0.);hue=(hue-grey)/(1.-grey);peak*=1.2;
  vec3 c=mix(hue*(1.-exp(-peak)),1.-exp(-l),.75*smoothstep(2.5,9.,peak));float cover=max(c.r,max(c.g,c.b));
  outputField(c/max(cover,1e-4),cover);
 }`,

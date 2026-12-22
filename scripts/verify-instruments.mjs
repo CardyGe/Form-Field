@@ -92,6 +92,14 @@ try{
   }
   return results;
  });report.checks.push({opticalReuse:optics});console.log('Existing Surface and Oil optical controls passed');
+ // Sound Tunnel takes mixed grey out of its light. A soft colour somebody picks must still come out as that colour.
+ const soft=await page.evaluate(async()=>{
+  const {m,exr,check}=window.qa,p={...m.createProject(),transparent:true,layers:[m.applyPreset(m.createLayer('soundtunnel'),'tunnel-afterglow')]};
+  p.layers[0].palette=['#ffd6c9','#ffd6c9','#ffd6c9','#ffd6c9','#ffd6c9','#000000'];
+  const pixels=await exr(p,.7,480,270),sum=[0,0,0];for(let i=0;i<pixels.length;i++)if(i%4<3)sum[i%4]+=pixels[i];
+  const green=sum[1]/sum[0],blue=sum[2]/sum[0];
+  check(Math.abs(green-.672)<.08&&Math.abs(blue-.584)<.08,`Sound Tunnel shifts a soft palette: ${green}, ${blue}`);return {green,blue};
+ });report.checks.push({softPalette:soft});console.log('Sound Tunnel keeps a soft palette',JSON.stringify(soft));
  const resources=await page.evaluate(async()=>{
   const {m,r,project,exr,check,delta}=window.qa,p=project('ivory-coral');
   const a=await exr(p);const counts=[];
