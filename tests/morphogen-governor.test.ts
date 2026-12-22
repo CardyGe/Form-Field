@@ -50,11 +50,22 @@ test('the budget follows a 120 Hz display', () => {
   assert.ok(Math.abs(budget - 8.33) < .2);
 });
 
-test('overload cannot talk the budget into a slower display', () => {
-  const b = new DisplayBudget();
+test('overload lowers quality before the budget can take it for a slower display', () => {
+  const b = new DisplayBudget(), g = new QualityGovernor(576);
   let budget = 0;
-  for (let i = 0; i < 600; i++) budget = b.estimate(33.3);
-  assert.equal(budget, 16.7);
+  for (let i = 0; i < 240; i++) g.update(33.3, budget = b.estimate(33.3));
+  assert.equal(key(g.state), '5/432/false');
+  assert.ok(budget < 23, `${budget}`);
+  for (let i = 0; i < 240; i++) budget = b.estimate(16.7);
+  assert.equal(budget, 16.7, 'a faster reading is believed at once');
+});
+
+test('a steady 30 Hz display gets full quality back, and keeps it', () => {
+  const b = new DisplayBudget(), g = new QualityGovernor(576);
+  let i = 0;
+  for (; i < 90 * 30; i++) g.update(33.3, b.estimate(33.3));
+  assert.equal(key(g.state), '12/576/true');
+  for (; i < 300 * 30; i++) assert.equal(key(g.update(33.3, b.estimate(33.3))), '12/576/true');
 });
 
 test('one unusually short frame does not move the budget', () => {
