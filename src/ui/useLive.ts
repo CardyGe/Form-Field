@@ -49,6 +49,12 @@ export function useLive(onError: (message: string) => void) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const stage = useRef<Stage | null>(null);
   const unsaved = useRef<LiveSettings | null>(null);
+  const closeSettings = useRef(settings);
+  closeSettings.current = settings;
+  // Native close waits for the main process's serialized settings write, including a pending debounce.
+  useEffect(() => window.studio?.onBeforeClose(async () => {
+    if (closeSettings.current && bridge) await bridge.saveSettings(closeSettings.current);
+  }), []);
   const latest = useRef({ settings, blackout, file, flashGuard });
   latest.current = { settings, blackout, file, flashGuard };
 
@@ -71,7 +77,7 @@ export function useLive(onError: (message: string) => void) {
     return () => { cancelled = true; };
   }, []);
 
-  // A projector can be plugged in or pulled out at any time; a display that has gone is replaced in the settings.
+  // Refresh available displays without replacing the saved projector choice.
   const refreshDisplays = async () => {
     const found = await bridge?.displays().catch(() => []) ?? [];
     setDisplays(found);

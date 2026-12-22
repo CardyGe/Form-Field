@@ -717,7 +717,7 @@ export function useMap(onError: (message: string) => void) {
   const refreshDisplays = useCallback(async () => {
     const found = await bridge?.displays().catch(() => []) ?? [];
     setDisplays(found);
-    setDisplay(current => found.some(d => d.id === current) ? current : (found.find(d => !d.primary) ?? found[0])?.id ?? null);
+    setDisplay(current => current !== null ? current : (found.find(d => !d.primary) ?? found[0])?.id ?? null);
   }, []);
   useEffect(() => {
     void refreshDisplays();

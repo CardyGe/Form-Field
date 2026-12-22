@@ -698,3 +698,16 @@ test('map: an output that reloaded itself starts with neither Blackout nor guard
   await h.handlers.get('studio:map:loadAutosave')(h.fromStudio);
   assert.deepEqual(h.sent.filter(([channel, open]) => channel === 'studio:map:output' && open === true).at(-1)[2], { blackout: false, flashGuard: false });
 });
+
+test('Save As starts with the current show filename', async () => {
+  await inTempDir(async dir => {
+    const chosen = path.join(dir, 'My show.formshow'), defaults = [];
+    const h = harness({ dialog: { showSaveDialog: async (_window, options) => {
+      defaults.push(options.defaultPath); return { canceled: false, filePath: chosen };
+    } } });
+    const save = h.handlers.get('studio:map:saveShow');
+    await save(h.fromStudio, '{"a":1}', true);
+    await save(h.fromStudio, '{"a":2}', true);
+    assert.deepEqual(defaults, ['Untitled.formshow', chosen]);
+  });
+});

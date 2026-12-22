@@ -151,7 +151,9 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
     // The scripted checks open the artwork as an ordinary window so they do not take over the screen.
     // Never in a packaged app: the check window carries the scripted checks' hooks.
     const windowed = allowChecks && process.env.STUDIO_LIVE_TEST_WINDOW === '1';
-    const { window, release } = createOutputWindow({ BrowserWindow, powerSaveBlocker, display, preload, title: 'Form & Field Live', windowed });
+    const controls = studio();
+    const framed = !windowed && alive(controls) && typeof controls.getBounds === 'function' && typeof screen.getDisplayMatching === 'function' && screen.getDisplayMatching(controls.getBounds())?.id === display.id;
+    const { window, release } = createOutputWindow({ BrowserWindow, powerSaveBlocker, display, preload, title: 'Form & Field Live', windowed, framed });
     output = window;
     held = { blackout: false, flashGuard: false };
     window.on('closed', () => {
