@@ -11,14 +11,14 @@ import { SoundTunnelRenderer, type TunnelSound } from './SoundTunnelRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
 import { ringFrame, ringSlew } from '../core/rings';
 import { fluteFrame } from '../core/flutes';
-import { moireFrame } from '../core/moire';
+import { MoireHold, moireFrame } from '../core/moire';
 import type { OrbitalClock } from '../core/orbital';
 
 type Draw=(material:THREE.ShaderMaterial,target:THREE.WebGLRenderTarget)=>void;
 const SIZE=384,ITERATIONS=1100,TAU=Math.PI*2,fract=(v:number)=>v-Math.floor(v);
 /** Per-kind values computed on the CPU each frame (in doubles), set after the parameter uniforms. A 2-number array becomes a vec2. */
-/** clock: the live non-looping clock (none in export); live: the picture is playing; plain: drawn at many phases a frame (feedback, slit) with the clock's real loop; state: the live limiter's last count, flow phase and spin per layer. */
-export type CpuContext={clock?:OrbitalClock;live?:boolean;plain?:{loop?:number};state:Map<string,{n:number;t:number;m?:number;flow?:number;spin?:number}>};
+/** clock: the live non-looping clock (none in export); live: the picture is playing; plain: drawn at many phases a frame (feedback, slit) with the clock's real loop; state: the live limiter's last count, flow phase and spin per layer; loop: the loop's real length in Map and Perform, none in Create and export; holds: Moiré's live hold per layer. */
+export type CpuContext={clock?:OrbitalClock;live?:boolean;plain?:{loop?:number};state:Map<string,{n:number;t:number;m?:number;flow?:number;spin?:number}>;loop?:number;holds?:Map<string,MoireHold>};
 export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:number,width:number,height:number,clip:number,ctx:CpuContext)=>Record<string,number|number[]>>>={
  rings:(layer,phase,width,height,clip,{clock,live,plain,state})=>{
   // The clock's real loop feeds the cap; Endless runs unwrapped on the clock's motion. Export (no clock), feedback and slit (plain)
@@ -48,14 +48,15 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  agate:()=>({uOrganic:0}),
  dotlattice:()=>({uOrganic:0}),
  chromablocks:()=>({uOrganic:0}),
- moire:(layer,phase,width,height,clip)=>{
-  const f=moireFrame(layer.params,phase,clip,width/height,1/layer.transform.scale);
+ moire:(layer,phase,width,height,clip,{loop,holds,plain})=>{
+  let hold=loop===undefined?undefined:holds?.get(layer.id);if(!hold&&loop!==undefined)holds?.set(layer.id,hold=new MoireHold());
+  const aspect=width/height,view=1/layer.transform.scale,f=hold?hold.frame(layer.params,phase,loop!,aspect,view,!!plain):moireFrame(layer.params,phase,loop??clip,aspect,view);
   return {uMoireTurn:f.angle,uMoireShift:f.shift,uMoireRun:f.slide,uMoireColour:f.colour,uMoireRuns:f.bands,uMoireSpokes:f.spokes,uMoireSpokesB:f.spokesB,
    // Nothing else may move the rulings past the governor: the shared Domain warp holds still, and no Organic (hidden here, but a saved file can carry it).
    uMotion:0,uOrganic:0};
  },
- fluted:(layer,phase,width,height,clip)=>{
-  const f=fluteFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
+ fluted:(layer,phase,width,height,clip,{loop})=>{
+  const f=fluteFrame(layer.params,phase,loop??clip,width/height,height,1/layer.transform.scale);
   return {uGlassWindow:f.window,uGlassPitch:f.pitch,uGlassSeam:[f.seamA,f.seamB],uGlassFlowA:f.flowA,uGlassFlowB:f.flowB,uGlassFlowMix:f.flowMix,uGlassFlowDist:f.flowDist,uGlassOrbit:f.orbit,uGlassSwayAmp:f.swayAmp,uGlassAngle:f.angle,uGlassDrift:f.drift,uGlassContrast:f.contrast,uGlassSoft:f.soft,uGlassFloor:f.floorPx,
    // Overrides the parameter uniforms: the governed warp, and no Organic (hidden here; the kind's own flow replaces it).
    uWarp:f.warp,uOrganic:0};
@@ -97,6 +98,7 @@ export class InstrumentRenderer {
  private readonly materials=new Map<InstrumentKind,THREE.ShaderMaterial>();
  private readonly patterns=new Map<string,THREE.WebGLRenderTarget>();
  private readonly ringState:CpuContext['state']=new Map();
+ private readonly moireHolds=new Map<string,MoireHold>();
  private readonly init=shader(initFragment,{uSeed:{value:0},uSeedCoverage:{value:.62}});
  private readonly step=shader(stepFragment,{uSeed:{value:0},uState:{value:null},uFeed:{value:.055},uKill:{value:.062}});
  private readonly fallback=new THREE.DataTexture(new Uint8Array([255,0,0,255]),1,1);
@@ -122,7 +124,7 @@ export class InstrumentRenderer {
   }catch(error){a.dispose();throw error;}finally{b.dispose();this.step.uniforms.uState.value=null;}
  }
  prepare(project:Project,draw:Draw,maskImage?:(layer:Layer)=>CanvasImageSource|undefined):void{
-  for(const id of this.ringState.keys())if(!project.layers.some(l=>l.id===id))this.ringState.delete(id);
+  for(const kept of [this.ringState,this.moireHolds])for(const id of kept.keys())if(!project.layers.some(l=>l.id===id))kept.delete(id);
   const active=new Set(project.layers.filter(l=>l.visible&&l.surface).map(l=>l.id));
   for(const [id,s] of this.surfaces)if(!active.has(id)){s.texture.dispose();this.surfaces.delete(id);}
   for(const layer of project.layers)if(layer.visible&&layer.surface){const old=this.surfaces.get(layer.id);if(old?.key===surfaceKey(layer))continue;const next=prepareSurface(layer,maskImage?.(layer));old?.texture.dispose();this.surfaces.delete(layer.id);if(next)this.surfaces.set(layer.id,next);}
@@ -131,7 +133,7 @@ export class InstrumentRenderer {
   const ids=new Set(project.layers.filter(l=>l.visible&&l.kind==='livingink'&&l.params.inkMode===2).map(l=>l.id));
   for(const [id,sim] of this.simulations)if(!ids.has(id.split('#')[0])){sim.dispose();this.simulations.delete(id);}
  }
- draw(layer:Layer,phase:number,width:number,height:number,target:THREE.WebGLRenderTarget,draw:Draw,renderer:THREE.WebGLRenderer,seconds=0,clip=0,clock?:OrbitalClock,live=false,plain?:CpuContext['plain']):void{
+ draw(layer:Layer,phase:number,width:number,height:number,target:THREE.WebGLRenderTarget,draw:Draw,renderer:THREE.WebGLRenderer,seconds=0,clip=0,clock?:OrbitalClock,live=false,plain?:CpuContext['plain'],loop?:number):void{
   if(!isInstrument(layer.kind))throw new Error('Unsupported projection instrument');
   let m=this.materials.get(layer.kind);
   if(!m){
@@ -149,7 +151,7 @@ export class InstrumentRenderer {
   (u.uResolution.value as THREE.Vector2).set(width,height);
   for(const d of INSTRUMENT_PARAMETERS[layer.kind])u['u'+d.key[0].toUpperCase()+d.key.slice(1)].value=layer.params[d.key];
   (u.uPalette.value as THREE.Color[]).forEach((c,i)=>c.set(layer.palette[i]));
-  for(const [k,v] of Object.entries(CPU_UNIFORMS[layer.kind]?.(layer,phase,width,height,clip,{clock,live,plain,state:this.ringState})??{})){
+  for(const [k,v] of Object.entries(CPU_UNIFORMS[layer.kind]?.(layer,phase,width,height,clip,{clock,live,plain,state:this.ringState,loop,holds:this.moireHolds})??{})){
    if(Array.isArray(v))((u[k]??={value:new THREE.Vector2()}).value as THREE.Vector2).set(v[0],v[1]);else (u[k]??={value:0}).value=v;
   }
   if(layer.kind==='livingink'&&layer.params.inkMode===2){
@@ -173,6 +175,6 @@ export class InstrumentRenderer {
  }
  getStats(){return {materials:this.materials.size,patterns:this.patterns.size};}
  /** After a lost GPU context: grown patterns and simulation state are gone and must be made again. */
- resetGpuHistory(){this.ringState.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
+ resetGpuHistory(){this.ringState.clear();this.moireHolds.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
  dispose(){this.relief?.dispose();this.tunnel?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
 }

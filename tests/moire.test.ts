@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { MOIRE_TIERS, SPOKE_CORE, moireFrame, moireLimitNote } from '../src/core/moire';
+import { MOIRE_TIERS, MoireHold, SPOKE_CORE, moireFrame, moireLimitNote } from '../src/core/moire';
+import { fluteFrame } from '../src/core/flutes';
+import { CPU_UNIFORMS } from '../src/rendering/InstrumentRenderer';
 import { INSTRUMENTS, INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { PRESETS, applyPreset, createLayer, varyLayer } from '../src/core/project';
 
@@ -73,4 +75,33 @@ test('no Rings or Spokes look lets its two centres meet, where the fan would col
     if (p.moireForm !== 1 && p.moireForm !== 2) continue;
     for (let i = 0; i < 64; i++) assert.ok(Math.hypot(...moireFrame(p, i / 64 * TAU, 10, ASPECT).shift) * p.moireLines * 2 >= 3, look.id);
   }
+});
+
+test('in a live show Safety follows the real loop, and a new loop length changes the speed, never the place', () => {
+  const layer = { ...createLayer('moire'), id: 'live' }, holds = new Map<string, MoireHold>(), state = new Map(), at = (phase: number, loop?: number) => CPU_UNIFORMS.moire!(layer, phase, 1920, 1080, 10, { state, holds, loop });
+  Object.assign(layer.params, { moireSafety: 1, moireSlide: 6, moireCycle: 4, moireOrbit: 1 });
+  assert.equal(at(1).uMoireRun, moireFrame(layer.params, 1, 10, ASPECT).slide, 'Create and export keep the authored loop');
+  assert.equal(holds.size, 0);
+  assert.ok(Math.abs(at(5, 10).uMoireRun as number - moireFrame(layer.params, 5, 10, ASPECT).slide) < 1e-9, 'the first live frame too');
+  // Four times faster, late in the loop: six fringes a loop become five, and nothing steps.
+  const step = .002, gap = (a: unknown, b: unknown) => { const d = Math.abs((a as number) - (b as number)) % 1; return Math.min(d, 1 - d); };
+  let last = at(5.2, 10), phase = 5.2;
+  for (const loop of [2, 2.01, 1.99, 2.7, 1.2, 10]) for (let i = 0; i < 40; i++) {
+    const next = at((phase += step) % TAU, loop);
+    assert.ok(gap(next.uMoireRun, last.uMoireRun) < .01 && gap(next.uMoireColour, last.uMoireColour) < .01, `loop ${loop}`);
+    last = next;
+  }
+  assert.equal(moireFrame(layer.params, 1, 2, ASPECT).counts[0], 5);
+  assert.ok(moireFrame(layer.params, 1, 1, ASPECT).fringeHz <= 2.5 + 1e-9);
+  // Room given back to Orbit fills slowly.
+  const hold = new MoireHold(), p = { ...layer.params, moireSlide: 5, moireCycle: 0 };
+  assert.ok(hold.frame(p, 1, 2, ASPECT, 1).gain < 1e-6);
+  assert.ok(hold.frame(p, 1 + TAU / 100, 1.9, ASPECT, 1).gain < .011, 'one hundredth of a loop later');
+});
+
+test('Fluted Glass Safety follows the real loop too', () => {
+  const layer = createLayer('fluted'), state = new Map(), at = (loop?: number) => CPU_UNIFORMS.fluted!(layer, 2, 1920, 1080, 20, { state, loop }).uGlassFlowDist;
+  assert.equal(at(), fluteFrame(layer.params, 2, 20, ASPECT, 1080).flowDist);
+  assert.equal(at(1), fluteFrame(layer.params, 2, 1, ASPECT, 1080).flowDist);
+  assert.notEqual(at(), at(1));
 });
