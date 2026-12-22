@@ -144,9 +144,10 @@ vec4 blocks(vec2 p,vec4 r,float k){
 const bodies:Record<InstrumentKind,string>={
 chromablocks:/* glsl */`
 // Uneven rows, each cut into uneven blocks; every block is flat colour, a band of light, bars, fine lines or nothing.
-// Rows slide by whole trips of their own 5 to 8 blocks, and every layout is one of Recompose hashed states, so the loop closes.
+// Rows slide by whole trips of their own 5 to 8 blocks and travel by whole trips of 16 rows, and every layout is one of Recompose hashed states, so the loop closes.
 // barNear: this pixel touches a hard edge, so it needs more samples. barAcross: a pixel's width as a share of its block.
-float barTime,barPx,barAlong,barAcross;bool barNear;
+// barFog: how much light is left at the far end of the tunnel.
+float barTime,barPixel,barPx,barAlong,barAcross,barFog;bool barNear;
 // Mixing two far-apart colours passes through grey; put the colour back in the middle of the blend.
 vec4 barBlend(vec4 a,vec4 b,float w){vec4 m=mix(a,b,w);float l=dot(m.rgb,vec3(.2126,.7152,.0722));m.rgb=clamp(mix(vec3(l),m.rgb,1.+4.*w*(1.-w)),0.,m.a);return m;}
 // A hashed value that holds, then eases to the next state; each id moves at its own moment.
@@ -158,7 +159,8 @@ float barDrift(vec2 id){
 }
 // Edge i never strays half a cell, so edges keep their order and only the next cell can hold a point.
 // One row always fills the frame exactly.
-float barRowEdge(float i){return i+(barDrift(vec2(i,3.1))-.5)*.88*uBarUneven*min(uBarRows-1.,1.);}
+float barRowId(float i){return mod(i,uBarTravel==0.?48.:16.);}
+float barRowEdge(float i){return i+(barDrift(vec2(barRowId(i),3.1))-.5)*.88*uBarUneven*min(uBarRows-1.,1.);}
 float barEdge(float i,float row,float wrap){return i+(barDrift(vec2(mod(i,wrap)+61.,row))-.5)*.88*uBarUneven;}
 // Flat blocks take the four strong colours; the heart colour is kept for light and lines.
 vec3 barTone(float i){int k=int(mod(i,4.));return uPalette[k==3?4:k];}
@@ -202,22 +204,33 @@ vec4 barFill(vec2 id,float s,float y,float v){
  vec4 c=in1<1.?barDeal(id,mod(k,uBarSteps),s,y,v):vec4(0.);
  return in1>0.?barBlend(c,barDeal(id,mod(k+1.,uBarSteps),s,y,v),in1):c;
 }
-vec4 barRow(float row,float u,float y,float v){
- float wrap=5.+floor(hash21(vec2(row,11.))*4.),way=hash21(vec2(row,13.))<.5?-1.:1.;
+// A block is struck, flares toward the heart colour and dies away; the blow runs along its row.
+vec4 barStrike(vec4 c,float i,float wrap,float row){
+ if(uBarPulse<=0.)return c;
+ float f=fract(barTime*uBarHits+mod(i,wrap)/wrap+row*.137),env=mix(exp(-3.4*f),1.,smoothstep(.96,1.,f));
+ // It cools like an ember, not to grey or brown: pale light sinks into the third colour and the rest deepens in hue.
+ float top=max(max(c.r,c.g),max(c.b,1e-4)),low=min(min(c.r,c.g),c.b)/top,cool=uBarPulse*(1.-env);
+ c.rgb=mix(c.rgb*pow(max(c.rgb/top,1e-4),vec3(1.5*cool)),uPalette[2]*c.a,cool*smoothstep(.3,.8,low));
+ return vec4(mix(c.rgb,uPalette[3]*c.a,uBarPulse*.55*env*env*env),c.a)*mix(1.,.1+.9*env,uBarPulse);
+}
+vec4 barRow(float line,float u,float y,float v){
+ float row=barRowId(line);v+=row-line;
+ // In the tunnel every row rushes the same way.
+ float wrap=5.+floor(hash21(vec2(row,11.))*4.),way=hash21(vec2(row,13.))<.5&&uBarShape!=4.?-1.:1.;
  float x=u/uBarWidth+hash21(vec2(row,17.))*wrap+way*uBarSlide*wrap*barTime;
  float i=floor(x),lo=barEdge(i,row,wrap),hi=barEdge(i+1.,row,wrap);
  if(x<lo){i-=1.;hi=lo;lo=barEdge(i,row,wrap);}else if(x>=hi){i+=1.;lo=hi;hi=barEdge(i+1.,row,wrap);}
  barAcross=barPx*barAlong/(uBarWidth*(hi-lo));if(min(x-lo,hi-x)<barAcross*(hi-lo))barNear=true;
- vec4 c=barFill(vec2(mod(i,wrap),row),(x-lo)/(hi-lo),y,v);
+ vec4 c=barStrike(barFill(vec2(mod(i,wrap),row),(x-lo)/(hi-lo),y,v),i,wrap,row);
  if(uBarMelt<=0.)return c;
  float side=x-lo<hi-x?-1.:1.,edge=side<0.?lo:hi,far=barEdge(side<0.?i-1.:i+2.,row,wrap);
  float reach=uBarMelt*.5*min(hi-lo,abs(far-edge)),d=abs(x-edge);
  if(d>=reach)return c;
  float a=min(edge,far),b=max(edge,far);
- return barBlend(barFill(vec2(mod(i+side,wrap),row),(x-a)/(b-a),y,v),c,smoothstep(-reach,reach,d));
+ return barBlend(barStrike(barFill(vec2(mod(i+side,wrap),row),(x-a)/(b-a),y,v),i+side,wrap,row),c,smoothstep(-reach,reach,d));
 }
 vec4 barWall(vec2 q){
- float v=q.y*uBarRows+.5,i=floor(v),lo=barRowEdge(i),hi=barRowEdge(i+1.);
+ float v=q.y*uBarRows+.5-uBarTravel*16.*barTime,i=floor(v),lo=barRowEdge(i),hi=barRowEdge(i+1.);
  if(v<lo){i-=1.;hi=lo;lo=barRowEdge(i);}else if(v>=hi){i+=1.;lo=hi;hi=barRowEdge(i+1.);}
  if(min(v-lo,hi-v)<barPx*uBarRows*1.2)barNear=true;
  vec4 c=barRow(i,q.x,(v-lo)/(hi-lo),v);
@@ -235,21 +248,31 @@ vec2 barLayout(float kind,vec2 p){
  if(kind<1.5){barAlong=max(1.,.55/max(length(p),1e-3));return vec2(abs(atan(p.x,p.y+1e-6))*.55,length(p));}
  vec2 a=abs(p);
  if(kind<2.5)return vec2(a.x-a.y,a.x+a.y)*.72;
- return vec2(p.x,p.y+a.x*.6);
+ if(kind<3.5)return vec2(p.x,p.y+a.x*.6);
+ // A corridor: rows run along its walls, floor and ceiling toward a vanishing point that sways.
+ p-=uMotion*vec2(.16*uAspect*sin(TAU*barTime),.1*sin(TAU*2.*barTime));
+ vec2 e=p/(vec2(uAspect,1.)*.5);a=abs(e);
+ float z=1./max(max(a.x,a.y),.03);barPx=barPixel*max(1.,z);barAlong=max(1.,z);barFog=exp(-.2*max(z-1.,0.));
+ float across=a.x>a.y?e.y*z*.5:(e.y<0.?-1.:1.)*(.5+.5*uAspect*(1.-a.x*z));
+ return vec2(z*.55,across);
 }
 vec2 barPlace(vec2 p){
- barAlong=1.;
- if(uBarShape<3.5)return barLayout(uBarShape,p);
- float at=barTime*4.,k=mod(floor(at),4.);
- return mix(barLayout(k,p),barLayout(mod(k+1.,4.),p),smoothstep(.55,1.,fract(at)));
+ barAlong=barFog=1.;barPx=barPixel;
+ if(uBarShape<4.5)return barLayout(uBarShape,p);
+ float at=barTime*5.,k=mod(floor(at),5.),to=smoothstep(.55,1.,fract(at));
+ if(to<=0.)return barLayout(k,p);
+ vec2 a=barLayout(k,p),b=barLayout(mod(k+1.,5.),p);
+ // Fog belongs to the tunnel alone, so it comes and goes with it.
+ barFog=mix(1.,barFog,k>3.5?1.-to:k>2.5?to:0.);
+ return mix(a,b,to);
 }
 void main(){
- vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);barTime=uMotion>0.?uPhase/TAU:0.;barPx=max(length(dx),length(dy));
+ vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);barTime=uMotion>0.?uPhase/TAU:0.;barPixel=max(length(dx),length(dy));
  // Fills smooth their own edges; only pixels on the edge of a block take four samples, and a melted wall has no such edges.
- barNear=false;vec4 sum=barWall(barPlace(p));
+ barNear=false;vec4 sum=barWall(barPlace(p))*barFog;
  if(barNear&&uBarMelt<.03){
   sum=vec4(0.);
-  for(int i=0;i<4;i++){vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(.125,.375):vec2(-.375,.125);sum+=barWall(barPlace(p+dx*o.x+dy*o.y));}
+  for(int i=0;i<4;i++){vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(.125,.375):vec2(-.375,.125);sum+=barWall(barPlace(p+dx*o.x+dy*o.y))*barFog;}
   sum*=.25;
  }outputField(sum.rgb/max(sum.a,1e-4),sum.a);
 }`,

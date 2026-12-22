@@ -18,8 +18,8 @@ const DEFAULT_BPM = 128;
 /** Looks that cut or flicker fast inside themselves: the only ones the code can name. */
 const FAST_KINDS = ['texturecuts', 'glitchtunnel'] as const;
 const KIND_NAMES: Record<string, string> = { texturecuts: 'Texture Cuts', glitchtunnel: 'Feedback Glitch' };
-/** Waves of light over most of the frame, counted per cycle. Chroma Blocks: a trip of Scroll carries up to six bands past, a trip of Slide up to eight blocks. */
-const WAVES: Partial<Record<string, (p: Record<string, number>) => number>> = { dotlattice: p => Math.abs(p.dotPulse), louvre: p => Math.abs(p.totemCycle), chromablocks: p => Math.max(6 * Math.abs(p.barScroll), 8 * Math.abs(p.barSlide), p.barSteps) };
+/** Waves of light over most of the frame, counted per cycle. Chroma Blocks: a trip of Scroll carries up to six bands past, a trip of Slide up to eight blocks, a trip of Travel sixteen rows. */
+const WAVES: Partial<Record<string, (p: Record<string, number>) => number>> = { dotlattice: p => Math.abs(p.dotPulse), louvre: p => Math.abs(p.totemCycle), chromablocks: p => Math.max(6 * Math.abs(p.barScroll), 8 * Math.abs(p.barSlide), 16 * Math.abs(p.barTravel), p.barSteps, p.barPulse > 0 ? p.barHits : 0) };
 const KIND_LABEL: Record<string, string> = { dotlattice: 'Dot Lattice', louvre: 'Louvre Totem', chromablocks: 'Chroma Blocks' };
 /** WCAG 2.3.1: no more than three flashes in any second. */
 const MAX_FLASHES = 3;
