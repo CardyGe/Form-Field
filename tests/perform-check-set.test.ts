@@ -282,3 +282,14 @@ test('Chroma Blocks counts its busiest motion, and its own looks stay under the 
   assert.match(flashes({ barHits: 16, barPulse: 1 })[0].message, /4\.0 times a second: Chroma Blocks/);
   assert.match(flashes({ barSteps: 16 })[0].message, /4\.0 times a second: Chroma Blocks/);
 });
+
+test('Moiré is counted by its fastest fringe at the clip speed, after its own Safety', () => {
+  const flashes = (params: Record<string, number>, speed = 1) => {
+    const show = room(), s = source('s1'), layer = createLayer('moire');
+    Object.assign(layer.params, params); s.project.layers = [layer]; s.project.duration = 4; show.sources[0] = { ...s, speed };
+    return messages(show, { bpm: 120, midiInputs: [] }).filter(r => /times a second/.test(r.message));
+  };
+  assert.equal(flashes({ moireSafety: 1, moireSlide: 6 }, 4).length, 0, 'Show holds it at 2.5');
+  assert.match(flashes({ moireSafety: 2, moireSlide: 6, moireOrbit: 0, moireSweep: 0, moireCycle: 0 }, 4)[0].message, /6\.0 times a second: Moiré/);
+  assert.equal(flashes({ moireSafety: 2, moireSlide: 6, moireOrbit: 0, moireSweep: 0, moireCycle: 0, motion: 0 }, 4).length, 0);
+});

@@ -30,6 +30,8 @@ ipcRenderer.on('studio:before-close', async (_event, token) => {
 
 contextBridge.exposeInMainWorld('studio', Object.freeze({
   getStatus: () => invoke('getStatus'),
+  loadDraftRecovery: () => invoke('loadDraftRecovery'),
+  saveDraftRecovery: value => invoke('saveDraftRecovery', value),
   loadAutosave: () => invoke('loadAutosave'),
   saveAutosave: project => invoke('saveAutosave', project),
   saveProject: (project, saveAs, filePath) => invoke('saveProject', project, saveAs === true, typeof filePath === 'string' ? filePath : ''),

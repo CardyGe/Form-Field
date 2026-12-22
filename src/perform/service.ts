@@ -368,7 +368,7 @@ export class PerformService {
     const stuck = waiting.filter(id => now - (this.requestedAt.get(id) ?? now) >= STUCK_AFTER_BARS * barMs);
     const notices: string[] = [], midiClock = this.isRunning ? this.deps.clock.midiClock?.() ?? null : null;
     if (this.isRunning) {
-      if (['lost', 'missing', 'failed'].includes(this.audio.state)) notices.push('Audio lost. The show keeps running on the held tempo.');
+      if (['lost', 'missing', 'failed', 'refused'].includes(this.audio.state)) notices.push('Audio lost. The show keeps running on the held tempo.');
       if (this.midi === 'lost') notices.push('MIDImix lost. The picture keeps its values until it reconnects.');
       if (midiClock === 'silent') notices.push(clock.state === 'manual' ? 'MIDI clock stopped. The show keeps the tapped tempo until it runs again.' : 'MIDI clock stopped. The show follows the music until it runs again.');
       if (midiClock === 'operator') notices.push('MIDI clock running. Press Follow to go back to it.');

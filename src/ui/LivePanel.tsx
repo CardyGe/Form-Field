@@ -63,9 +63,10 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
   return <section className="live-shell cam-shell" role="region" aria-label="Live">
     <div className="ws-toolbar"><div className="live-actions cam-bar">
       <label className="live-inline">Display<select aria-label="Display" value={s.display ?? ''} disabled={live.outputOpen || !live.displays.length} onChange={e => set({ display: Number(e.target.value) })}>
+        {s.display !== null && !live.displays.some(d => d.id === s.display) && <option value={s.display}>Disconnected display</option>}
         {live.displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
       {live.outputOpen ? <button className="primary-button" onClick={live.closeOutput}>Close output</button>
-        : <button className="primary-button" disabled={!live.desktop || s.display === null || s.source.kind === 'file'} title={s.source.kind === 'file' ? 'Video files play in this preview only. Choose a camera or the test pattern to open the output.' : 'Show the artwork full screen on the chosen display · Close output takes it down'} onClick={() => void live.openOutput()}>Open output</button>}
+        : <button className="primary-button" disabled={!live.desktop || !live.displays.some(d => d.id === s.display) || s.source.kind === 'file'} title={s.source.kind === 'file' ? 'Video files play in this preview only. Choose a camera or the test pattern to open the output.' : 'Show the artwork full screen on the chosen display · Close output takes it down'} onClick={() => void live.openOutput()}>Open output</button>}
       <button className="text-button" onClick={live.clear}>Clear</button>
       <i className="cam-sep" aria-hidden="true" />
       <FlashGuardButton on={live.flashGuard} onChange={live.setFlashGuard} />

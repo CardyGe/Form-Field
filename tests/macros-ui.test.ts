@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MacroBar } from '../src/ui/MacroBar';
 import { MacroPins, Parameter } from '../src/ui/LayerControls';
-import { createLayer, macroDefinitions } from '../src/core/project';
+import { createLayer, macroDefinitions, visibleParameterDefinitions } from '../src/core/project';
 import { pinMacro, storeSnapshot } from '../src/core/macros';
 import { DEFAULT_PINS } from '../src/core/default-pins';
 
@@ -37,7 +37,8 @@ test('the macro bar shows one line when nothing is pinned, the defaults on a new
   assert.ok(folded.startsWith('<details') && !/<details[^>]*\sopen/.test(folded), 'in Create the default dials sit in a closed fold');
   assert.ok(/<details[^>]*\sopen/.test(defaults), 'unfolded elsewhere (the Perform side panel)');
   let layer: ReturnType<typeof createLayer> = { ...createLayer('surface'), macros: { pins: [] } };
-  for (const x of macroDefinitions('surface').slice(0, 9)) layer = pinMacro(layer, x.key);
+  const visible = new Set(visibleParameterDefinitions(layer).map(x => x.key));
+  for (const x of macroDefinitions('surface').filter(x => visible.has(x.key)).slice(0, 9)) layer = pinMacro(layer, x.key);
   layer = storeSnapshot(layer, 'B');
   const html = bar(layer);
   assert.equal(html.match(/role="slider"/g)?.length, 9);
@@ -46,4 +47,14 @@ test('the macro bar shows one line when nothing is pinned, the defaults on a new
   assert.ok(html.includes('aria-label="Snapshot B" aria-description="Stored"') || /Snapshot B"[^>]*aria-description="Stored"/.test(html));
   assert.ok(/Snapshot A"[^>]*aria-description="Empty"/.test(html));
   assert.ok(html.includes('Randomise') && html.includes('Undo random') && /disabled=""[^>]*>Undo random/.test(html));
+});
+
+test('a saved hidden macro remains stored without a dead dial in the bar', () => {
+  const layer = createLayer('surface');
+  const visible = new Set(visibleParameterDefinitions(layer).map(x => x.key));
+  const hidden = macroDefinitions('surface').find(x => !visible.has(x.key))!;
+  const pinned = pinMacro({ ...layer, macros: { pins: [] } }, hidden.key);
+  const html = renderToStaticMarkup(createElement(MacroBar, { layer: pinned, edit: noop, onStart: noop, onEnd: noop }));
+  assert.deepEqual(pinned.macros?.pins, [hidden.key]);
+  assert.ok(!html.includes('role="slider"'));
 });

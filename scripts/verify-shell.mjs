@@ -143,7 +143,7 @@ try {
     }
     await go('Studio'); await shown('Create');
     // Create has no Meridian yet: the line leaves the flash guard out.
-    assert.equal(await statusLine().getByText(/^Flash guard/).count(), 0, 'a flash guard is shown with no Meridian');
+    assert.equal(await statusLine().getByText(/flash guard/i).count(), 0, 'a flash guard is shown with no Meridian');
   });
 
   // ---- the library panel ----
@@ -362,7 +362,7 @@ try {
     assert.equal(await pressed(hold), 'false', 'only the matching move is pressed');
     await snapshot('studio-meridian-move');
     // A composition with Meridian: the status line shows its flash guard, off by default.
-    await statusLine().getByText('Flash guard off', { exact: true }).waitFor({ timeout: 3000 });
+    await statusLine().getByText('Meridian flash guard off', { exact: true }).waitFor({ timeout: 3000 });
     await page.keyboard.up('n');
     await waitFor(async () => (await pressed(next)) === 'false', 'Next to be released');
   });
@@ -1244,7 +1244,7 @@ try {
       assert.equal((await show()).sources.find(x => x.id === copyId).project.name, 'Night glass');
     });
 
-    await run('Rename: with the look open in Create, the edit bar takes the new name at once; Show where used there only reports', async () => {
+    await run('Rename: an open Create look is protected; after Done it can be renamed', async () => {
       await keys('ControlOrMeta+1');
       await win.getByLabel('Project name', { exact: true }).waitFor();
       await tile(`look:${copyId}`).dblclick();
@@ -1253,11 +1253,18 @@ try {
       await choose(`look:${copyId}`, 'Rename');
       await field.fill('Night glass two');
       await win.keyboard.press('Enter');
-      await until(async () => (await lookBar.locator('.look-edit-name').textContent()).trim() === 'Night glass two · Not used', 'the bar to take the new name', 3000);
+      await said('Close the look in Create first.');
+      assert.equal((await show()).sources.find(x => x.id === copyId).project.name, 'Night glass');
+      assert.equal((await lookBar.locator('.look-edit-name').textContent()).trim(), 'Night glass · Not used');
+      await win.keyboard.press('Escape');
       await choose(`look:${copyId}`, 'Show where used');
       await said('Not used.');
       await win.getByLabel('Project name', { exact: true }).waitFor();
       await lookBar.getByRole('button', { name: 'Done', exact: true }).click();
+      await choose(`look:${copyId}`, 'Rename');
+      await field.fill('Night glass two');
+      await win.keyboard.press('Enter');
+      await until(async () => (await show()).sources.find(x => x.id === copyId).project.name === 'Night glass two', 'the closed look to be renamed');
     });
 
     await run('Delete: a look open in Create stays, its edit stays open, and the status line says to close it; after Done it can go', async () => {

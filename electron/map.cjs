@@ -244,7 +244,7 @@ function setupMap({ BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, au
     checkText(text);
     let target = showPath;
     if (saveAs || !target) {
-      const result = await dialog.showSaveDialog(studio(), { defaultPath: 'Untitled.formshow', filters: FILTERS });
+      const result = await dialog.showSaveDialog(studio(), { defaultPath: showPath || 'Untitled.formshow', filters: FILTERS });
       if (result.canceled || !result.filePath) return null;
       target = result.filePath;
     }
