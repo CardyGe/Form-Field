@@ -27,7 +27,7 @@ export class VideoSlot {
   private pace = 1;
   private offset = 0;
   private held = false;
-  /** Perform changed its speed or bar: the next join counts the part of a beat already played. Never set by Map. */
+  /** Perform changed its speed or bar, or it was held off the wall: the next join counts the part of a beat already played. */
   private rejoin = false;
   /** Bumped on every load, so a late answer about an older load is ignored. */
   private generation = 0;
@@ -61,7 +61,7 @@ export class VideoSlot {
     if (!this.held && (this.state === 'playing' || this.state === 'loading')) void this.video.play().catch(() => {});
   }
 
-  /** Perform: kept ready on its first picture. When it lands it joins exactly where the beat is. Map's Freeze never comes here. */
+  /** Held on its picture while no shape on the wall shows it. When one does, it joins exactly where the beat is. Map's Freeze never comes here. */
   holdArmed(): void { this.setFrozen(true); this.rejoin = true; }
 
   /**
