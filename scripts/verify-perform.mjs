@@ -696,6 +696,7 @@ try {
     const four = await rowsFit(4);
     await studio.screenshot({ path: path.join(shots, 'perform-4-scenes.png') });
     while (await studio.locator('[data-row]').count() < 16) await add.click();
+    await studio.screenshot({ path: path.join(shots, 'perform-16-scenes.png') });
     const sixteen = await rowsFit(16);
     await studio.screenshot({ path: path.join(shots, 'perform-16-scenes.png') });
     assert.ok(four > sixteen, 'rows do not compact as scenes are added');

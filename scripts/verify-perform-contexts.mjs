@@ -186,7 +186,7 @@ try {
     const small = new OffscreenCanvas(48, 27), sx = small.getContext('2d', { willReadFrequently: true });
     const thumbs = zones.map(() => new OffscreenCanvas(16, 12).getContext('2d', { willReadFrequently: true }));
     window.__frames = []; window.__sampling = false;
-    const tick = () => {
+    const tick = frameAt => {
       requestAnimationFrame(tick);
       if (!window.__sampling) return;
       sx.drawImage(c, 0, 0, 48, 27);
@@ -198,7 +198,7 @@ try {
         for (let k = 0; k < t.length; k += 4) out.push(t[k], t[k + 1], t[k + 2]);
         return out;
       });
-      window.__frames.push({ at: performance.timeOrigin + performance.now(), lit, mean: sum / (48 * 27 * 3), z });
+      window.__frames.push({ frameAt, at: performance.timeOrigin + performance.now(), lit, mean: sum / (48 * 27 * 3), z });
     };
     requestAnimationFrame(tick);
   }, [inset(box), inset(cell(1)), inset(cell(2)), inset(cell(3)), BORDER_STRIP, inset(cell(12))]);
@@ -484,12 +484,17 @@ try {
     const list = await frames();
     const dark = list.filter(f => f.at < ended), after = list.filter(f => f.at >= ended);
     const final = mean(after.slice(-20).map(f => f.mean));
-    const rise = Math.max(...after.slice(1).map((f, i) => f.mean - after[i].mean));
+    // From one picture to the next: at a low quality level the wall draws every other frame, and is sampled twice.
+    const drawn = after.filter((f, i) => !i || f.mean !== after[i - 1].mean);
+    const steps = drawn.slice(1).map((f, i) => ({ rise: (f.mean - drawn[i].mean) / final, ms: f.frameAt - drawn[i].frameAt })).sort((a, b) => b.rise - a.rise);
+    // The looks and the master ease together over 400 ms, so the steepest part climbs about 0.3 in 50 ms. The wall counts a slow
+    // frame as 50 ms at most: a busy Mac's long frame may climb that much, a short one may not, and no frame ever the whole way.
+    const sudden = steps.find(s => s.rise > Math.min(.4, Math.max(.2, .3 * s.ms / 50)));
     const first = after.findIndex(f => f.lit > 0), full = after.findIndex(f => f.mean > final * .9);
-    record.perform.endDark = { litBefore: Math.max(...dark.map(f => f.lit)), final: +final.toFixed(1), biggestStep: +(rise / final).toFixed(2), riseMs: Math.round(after[full].at - after[first].at) };
+    record.perform.endDark = { litBefore: Math.max(...dark.map(f => f.lit)), final: +final.toFixed(1), biggestStep: +steps[0].rise.toFixed(2), biggestStepMs: Math.round(steps[0].ms), riseMs: Math.round(after[full].at - after[first].at) };
     assert.equal(Math.max(...dark.map(f => f.lit)), 0, 'the wall was lit with the master at 0');
     assert.ok(final > 10, `the Map show came back at only ${final.toFixed(1)}`);
-    assert.ok(rise / final < .2, `the wall rose by ${(rise / final).toFixed(2)} of its full level in one frame`);
+    assert.ok(!sudden, `the wall rose by ${sudden?.rise.toFixed(2)} of its full level in one ${sudden?.ms.toFixed(0)} ms frame`);
     assert.ok(after[full].at - after[first].at > 150, `the wall went from dark to full in ${Math.round(after[full].at - after[first].at)} ms`);
     const flat = Math.max(...[1, 2, 3, 5].map(zone => Math.max(...after.map(f => green(f, zone)))));
     assert.ok(flat < 40, `a shape showed its flat fill on the way back (green ${flat.toFixed(0)} of 255)`);

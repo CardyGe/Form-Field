@@ -39,11 +39,11 @@ const showWith = (project: Project): ShowDocument => ({ ...createShow(), sources
 
 test('every instrument kind and preset gets on the wall all the sound it reads', () => {
   const listening = new Set<string>();
-  const projects = [
-    ...(Object.keys(DEFAULT_PINS) as LayerKind[]).map(kind => [kind, { ...createProject(), layers: [createLayer(kind)] }] as const),
+  const projects: [string, Project][] = [
+    ...(Object.keys(DEFAULT_PINS) as LayerKind[]).map(kind => [kind, { ...createProject(), layers: [createLayer(kind)] }] as [string, Project]),
     // Packed Tiles listens only once its Audio highlight is turned up, which no preset does.
-    ...[4, 5, 6].map(variant => { const layer = createLayer('graphic'); layer.params = { ...layer.params, style: 2, variant, cellAudioAmount: 1 }; return [`tiles ${variant}`, { ...createProject(), layers: [layer] }] as const; }),
-    ...PRESETS.flatMap(p => { const project = presetComposition(p.id, 7); return project ? [[p.id, project] as const] : []; }),
+    ...[4, 5, 6].map(variant => { const layer = createLayer('graphic'); layer.params = { ...layer.params, style: 2, variant, cellAudioAmount: 1 }; return [`tiles ${variant}`, { ...createProject(), layers: [layer] }] as [string, Project]; }),
+    ...PRESETS.flatMap(p => { const project = presetComposition(p.id, 7); return project ? [[p.id, project as Project] as [string, Project]] : []; }),
   ];
   assert.ok(projects.length > 100, `${projects.length} looks`);
   for (const [name, project] of projects) {
