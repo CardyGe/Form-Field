@@ -19,7 +19,7 @@ const { currentShow, editShow, mapSessionForTest, showLoaded } = await import('.
 
 test('a saved show that throws while it is read is kept as .damaged first, then loads as an empty show, says so, and can be edited', async () => {
   assert.equal(showLoaded(), false);
-  await new Promise(resolve => setTimeout(resolve, 20));
+  for (let i = 0; i < 400 && !showLoaded(); i++) await new Promise(resolve => setTimeout(resolve, 5));
   assert.deepEqual(asked, ['keepDamaged'], 'the old file is kept before anything can be saved');
   assert.equal(loadedWhenAsked, false, 'the copy is asked for before the session is loaded');
   assert.equal(showLoaded(), true);
