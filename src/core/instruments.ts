@@ -4,7 +4,7 @@ import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -50,6 +50,22 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('paneBreath','Breath',0,1,.01,.8,'Motion','How far the window and flutes widen and narrow each cycle.'),
   q('paneSplit','Pane split',0,1,.01,.6,'Shape','How different the three panes are in rib position and colour.'),
   q('paneJag','Seam jag',0,1,.01,.5,'Shape','How ragged the seams between panes are.')],
+ soundtunnel:[...common().map(d=>d.key==='scale'?{...d,label:'Wide view',default:1,description:'Higher values show more of the tunnel, smaller.'}:d.key==='rotation'?{...d,label:'Roll'}:d.key==='motion'?{...d,default:1}:d),
+  q('soundView','View',0,1,.005,.62,'Shape','Where you stand: 0 looks straight down the hole, 1 sees the discs side-on as a row of blades.'),
+  q('soundFly','Fly in',0,1,.005,0,'Shape','Moves the camera from outside the discs to the middle of the tunnel.'),
+  q('soundTilt','Tilt',-1,1,.01,.12,'Shape','Raises or lowers the camera.'),
+  q('soundRipple','Ripple',0,2,.01,1,'Shape','How far the sound bends the discs.'),
+  q('soundFolds','Folds',1,9,1,3,'Shape','How many ripples go round each disc.'),
+  q('soundHole','Hole',.05,.8,.005,.4,'Shape','Size of the hole, as a share of the disc.'),
+  q('soundSpacing','Spacing',.08,.7,.005,.3,'Shape','Distance between discs.'),
+  q('soundLength','Discs',6,48,1,40,'Shape','How many discs stand in the row. A short row shows its two ends.'),
+  q('soundFlow','Travel',-24,24,1,5,'Motion','Discs that pass by each loop; negative values run backwards.'),
+  q('soundSwing','Swing',0,1,.01,.35,'Motion','Swings the camera round the tunnel and back once a loop.'),
+  q('soundBeats','Beats per loop',1,32,1,8,'Motion','Speed of the built-in rhythm, which plays when there is no sound and in every export.'),
+  q('soundReact','Sound response',0,1,.01,1,'Motion','How much live sound takes over from the built-in rhythm. Low notes sit at the hole, high notes at the rim.'),
+  q('soundDots','Dot density',1,5,1,3,'Material','How many dots make up each disc. Lower it if a big wall runs slowly.'),
+  q('soundDotSize','Dot size',.4,3,.01,1,'Material','Size of the dots, as a share of the picture.'),
+  q('soundLight','Light',.1,3,.01,1,'Material','Brightness of each dot; where dots pile up they burn towards white.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -67,6 +83,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  texturecuts:[],
  glitchtunnel:[],
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
+ soundtunnel:[a('soundSpin','Spin',-3,3,1,0,'Motion','Whole turns of the discs per loop.'),a('soundStart','Sound starts',0,1,1,1,'Motion','Where new sound enters the tunnel.'),a('soundDelay','Sound delay',.01,.25,.005,.06,'Motion','Seconds live sound takes to pass from one disc to the next.'),a('soundGrain','Grain',0,1,.01,.45,'Material','Scatters the dots; 0 sets them in exact rings.'),a('soundHaze','Haze',0,1,.01,.3,'Material','Dims the far discs, for more depth.')],
  fluted:[a('paneSeamA','Seam A',.2,.7,.005,.5,'Shape','Where the first seam sits, measured from the top of the frame.'),a('paneSeamB','Seam B',.6,.95,.005,.86,'Shape','Where the second seam sits, measured from the top of the frame; held at least 0.1 below seam A.'),a('fluteSway','Sway',0,1,.01,.3,'Motion','Slides the glimpse of field inside each flute; rib edges stay still.'),a('fluteStagger','Stagger',0,1,.01,.4,'Shape','A fixed random offset of each flute\'s glimpse.'),a('fluteHighlight','Highlight',0,1,.01,.3,'Material','Brightness of the pale edge on each rib.')],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
@@ -109,6 +126,14 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ffe600','#00e5ff','#7a2cff','#39ff14','#050008'],params:{fluteWidth:.2,fluteRib:.4,fluteTint:1,fluteHighlight:.6,marbleDetail:.6,marbleDrift:.9,marbleFlow:.8}},
   {id:'moss-gold',name:'Moss and Gold',palette:['#c9a227','#7a8f2a','#3f6b2a','#e0b84a','#a8541e','#0b0d04'],params:{fluteWidth:.302,fluteRib:.4,fluteHighlight:.4,fluteLens:.8,marbleSwirl:.4,paneJag:.9,paneOpen:.5}},
   {id:'pastel-calm',name:'Pastel Calm',palette:['#f4b6a3','#e8a7c3','#b9a6e0','#a6c3e8','#c5e0b0','#1a1620'],params:{fluteWidth:.066,fluteRib:.35,fluteTint:.5,fluteHighlight:.1,marbleSpread:.8,marbleShadow:.12,marbleFlow:.25,marbleDrift:.3,fluteSoft:.4,paneBreath:.5}}]},
+ {kind:'soundtunnel',name:'Sound Tunnel',description:'A tunnel of glowing dust that ripples with the music',palette:['#ffe9c2','#ff9a3d','#ff2f6e','#8a2bff','#2a3bff','#020106'],looks:[
+  {id:'tunnel-afterglow',name:'Afterglow',params:{glowMix:.45}},
+  {id:'tunnel-aurora',name:'Aurora',palette:['#f4ffd6','#4dffb0','#12c9d6','#3f6bff','#a03bff','#000208'],params:{soundView:.42,soundFolds:2,soundRipple:1.3,soundHole:.3,soundSpacing:.24,soundLength:48,soundSwing:.5,glowMix:.4}},
+  {id:'tunnel-blades',name:'Blades',palette:['#ffffff','#c9f3ff','#58c4ff','#1f6bff','#2b2bd6','#00030a'],params:{scale:.78,soundView:1,soundTilt:0,soundFolds:1,soundRipple:1.5,soundHole:.46,soundSpacing:.42,soundSwing:.12,soundFlow:-4,soundLength:24,soundGrain:.2,glowMix:.35}},
+  {id:'tunnel-throat',name:'Throat',palette:['#ff6adf','#ff2f6e','#ff7a1f','#ffd23d','#7a1fff','#050003'],params:{soundView:.06,soundFly:.3,soundTilt:.05,soundFolds:4,soundRipple:1.5,soundHole:.42,soundSpacing:.5,soundLength:36,soundSwing:.2,soundFlow:8,soundStart:0,soundHaze:.55,soundDotSize:.75,soundLight:2.4,soundGrain:.25,glowMix:.5}},
+  {id:'tunnel-reactor',name:'Reactor',palette:['#f2ff5c','#39ff8a','#19c8ff','#ff3dbb','#ff2f6e','#030006'],params:{scale:.68,soundView:.4,soundLength:9,soundSpacing:.26,soundFolds:4,soundRipple:.9,soundHole:.36,soundSpin:1,soundFlow:3,soundSwing:.7,soundTilt:.35,soundBeats:12,glowMix:.4}},
+  {id:'tunnel-hush',name:'Hush',palette:['#fff4ee','#f3c9e4','#b8b4ff','#7fa6ff','#6f8fd8','#06060e'],params:{soundView:.7,soundRipple:.45,soundFolds:2,soundSpacing:.22,soundLength:48,soundFlow:3,soundBeats:4,soundSwing:.25,soundDots:4,soundDotSize:.8,soundLight:.7,glowMix:.3}},
+ ]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

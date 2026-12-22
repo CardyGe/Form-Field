@@ -3,7 +3,7 @@
  * Nothing is recorded or sent anywhere. A live input is only measured; a rehearsal file is also played to the speakers,
  * read from disk as it plays, with the live input closed so the speakers cannot feed back into it.
  */
-import { bandEnergies, rms, type Bands } from './features';
+import { bandEnergies, rms, SPECTRUM_BANDS, spectrumBands, type Bands } from './features';
 
 export const TEST_TONE = 'test-tone';
 export const REHEARSAL = 'Rehearsal', REHEARSAL_PAUSED = 'Rehearsal paused';
@@ -201,14 +201,14 @@ export class AudioInput {
   }
 
   /** This frame's raw bands and level, or null when not listening. */
-  read(): (Bands & { level: number }) | null {
+  read(): (Bands & { level: number; spectrum: number[] }) | null {
     const a = this.analyser, ctx = this.ctx;
     if (!a || !ctx) return null;
     // Exactly silent while paused, whatever the analyser still holds, so the reaction always eases out.
-    if (this.fileSilent) return { bass: 0, mids: 0, highs: 0, level: 0 };
+    if (this.fileSilent) return { bass: 0, mids: 0, highs: 0, level: 0, spectrum: new Array(SPECTRUM_BANDS).fill(0) };
     if (this.freq.length !== a.frequencyBinCount) this.freq = new Float32Array(a.frequencyBinCount);
     a.getFloatFrequencyData(this.freq);
     a.getFloatTimeDomainData(this.wave);
-    return { ...bandEnergies(this.freq, ctx.sampleRate, a.fftSize), level: rms(this.wave) };
+    return { ...bandEnergies(this.freq, ctx.sampleRate, a.fftSize), level: rms(this.wave), spectrum: spectrumBands(this.freq, ctx.sampleRate, a.fftSize) };
   }
 }

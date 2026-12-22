@@ -138,6 +138,12 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+soundtunnel:/* glsl */`
+// The dots' summed light (SoundTunnelRenderer). Each channel rolls off towards 1, so piled-up light burns white.
+void main(){
+ vec3 c=1.-exp(-max(texture2D(uPatternTexture,vUv).rgb,0.));float cover=max(c.r,max(c.g,c.b));
+ outputField(c/max(cover,1e-4),cover);
+}`,
 fluted:/* glsl */`
 // Slow phases come from the CPU (src/core/flutes.ts), frozen at Motion 0, so this body never reads uPhase; uGlassAngle is used only through sin and cos.
 uniform float uGlassWindow,uGlassPitch,uGlassFlowA,uGlassFlowB,uGlassFlowMix,uGlassFlowDist,uGlassOrbit,uGlassSwayAmp,uGlassAngle,uGlassDrift,uGlassContrast,uGlassSoft,uGlassFloor;

@@ -17,6 +17,21 @@ export function bandEnergies(db: Float32Array, sampleRate: number, fftSize: numb
   return { bass: band(BANDS.bass), mids: band(BANDS.mids), highs: band(BANDS.highs) };
 }
 
+/** The finer spectrum Sound Tunnel draws: this many bands, evenly spaced by pitch from 40 Hz to 12 kHz. */
+export const SPECTRUM_BANDS = 16;
+const SPECTRUM_LOW = 40, SPECTRUM_HIGH = 12000;
+
+/** RMS amplitude in each spectrum band. Music is far weaker higher up, so higher bands are lifted to be seen at all. */
+export function spectrumBands(db: Float32Array, sampleRate: number, fftSize: number): number[] {
+  const width = sampleRate / fftSize, edge = (i: number) => SPECTRUM_LOW * (SPECTRUM_HIGH / SPECTRUM_LOW) ** (i / SPECTRUM_BANDS);
+  return Array.from({ length: SPECTRUM_BANDS }, (_, i) => {
+    const a = Math.max(1, Math.floor(edge(i) / width)), b = Math.min(db.length, Math.max(a + 1, Math.floor(edge(i + 1) / width)));
+    let sum = 0;
+    for (let k = a; k < b; k++) { const amp = Math.pow(10, db[k] / 20); if (Number.isFinite(amp)) sum += amp * amp; }
+    return b > a ? Math.sqrt(sum / (b - a)) * (edge(i + .5) / 1000) ** .6 : 0;
+  });
+}
+
 /** RMS of a frame of samples. */
 export function rms(samples: Float32Array): number {
   let sum = 0;

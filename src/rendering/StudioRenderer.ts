@@ -1,4 +1,5 @@
 import type { OrbitalClock } from '../core/orbital';
+import { TunnelAudio, usesTunnelAudio } from '../react/tunnel-audio';
 import { EmberSmokeAudio, usesEmberSmokeAudio, type SmokeAudioFrame } from '../react/ember-smoke';
 import { TileLightAudio, usesTileLightAudio } from '../react/tile-light';
 import type { Signals } from '../react/signals';
@@ -176,6 +177,7 @@ const COMPILE_WAIT_MS = 15000;
 export class StudioRenderer {
   private tileLightAudio?: TileLightAudio;
   private emberAudio?: EmberSmokeAudio;
+  private tunnelAudio?: TunnelAudio;
   /** Reused by render() to read the canvas size without allocating. */
   private readonly canvasSize = new THREE.Vector2();
   private readonly renderer: THREE.WebGLRenderer;
@@ -2388,6 +2390,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const h = height ?? Math.max(1, Math.round(this.canvas.clientHeight || this.canvas.height || 540));
     if (audio && project.layers.some(usesEmberSmokeAudio)) this.emberAudio ??= new EmberSmokeAudio();
     else this.emberAudio = undefined;
+    // Kept while paused, so the picture holds instead of falling back to the built-in rhythm.
+    if (sound && project.layers.some(usesTunnelAudio)) this.tunnelAudio ??= new TunnelAudio();
+    else this.tunnelAudio = undefined;
     const tileSound = playing && audio && project.layers.some(usesTileLightAudio) ? audio : undefined;
     if (tileSound) this.tileLightAudio ??= new TileLightAudio();
     else this.tileLightAudio = undefined;
@@ -2397,6 +2402,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
       this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
+      this.instruments.tunnelSound = audio ? this.tunnelAudio?.advance(audio.signals, audio.now) : this.tunnelAudio;
       this.renderFrame(project, phase, w, h, smoke, tileSignals, orbitalClock);
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.
@@ -2410,6 +2416,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       if (state && error instanceof ProgramsCompiling) this.abandon(state);
       throw error;
     } finally {
+      this.instruments.tunnelSound = undefined;
       this.foldFrames.clear();
     }
   }

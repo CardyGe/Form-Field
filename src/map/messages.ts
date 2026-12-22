@@ -3,6 +3,7 @@ import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
 import { MAX_ID_LENGTH, MAX_SHAPES, usesLive, playedBy, type CurvePoint, type Point, type ShowDocument, type WireShow } from './show';
 import { shapeValidity } from './outline';
 import { EMBER_SMOKE_INPUTS } from '../react/ember-smoke';
+import { SPECTRUM_INPUTS, usesTunnelAudio } from '../react/tunnel-audio';
 import { acceptSignals, type Signals } from '../react/signals';
 import { wallGuardPolicy, type WallGuardPolicy } from '../meridian/wall-guard';
 import { ownCornersPinnable } from './placement';
@@ -215,6 +216,7 @@ export function wallInputs(show: ShowDocument, live: LiveSettings | null, perfor
   if (live && usesLive(show)) for (const l of live.links) inputs.add(l.input);
   if (live?.look === 'morphogen' && usesLive(show)) for (const input of midimixInputs(MIDIMIX_MAP)) inputs.add(input);
   if (show.sources.some(s => s.project.layers.some(l => l.visible && l.kind === 'scope' && l.params.scopeMode === 1))) for (const input of EMBER_SMOKE_INPUTS) inputs.add(input);
+  if (show.sources.some(s => s.project.layers.some(usesTunnelAudio))) for (const input of SPECTRUM_INPUTS) inputs.add(input);
   // Meridian follows the music on the wall as it does in Studio, so it needs the sound and the tempo's source.
   if (show.sources.some(s => s.project.layers.some(l => l.visible && l.kind === 'meridian'))) for (const input of MERIDIAN_INPUTS) inputs.add(input);
   return inputs;

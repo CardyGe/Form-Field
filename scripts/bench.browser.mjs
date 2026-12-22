@@ -21,11 +21,11 @@ function buildCases({ createProject, createLayer, applyPreset, PRESETS }) {
       return project;
     } });
   }
-  for (const preset of PRESETS.filter(item => item.kind === 'fluted')) {
-    cases.push({ id: `fluted-${preset.id}`, title: `Fluted Glass: ${preset.name}`, project() {
+  for (const [kind, name] of [['fluted', 'Fluted Glass'], ['soundtunnel', 'Sound Tunnel']]) for (const preset of PRESETS.filter(item => item.kind === kind)) {
+    cases.push({ id: `${kind}-${preset.id}`, title: `${name}: ${preset.name}`, project() {
       const project = createProject();
       Object.assign(project, { id: 'bench-project', name: preset.id, seed: 1729, transparent: false, background: '#070912', duration: 10 });
-      const layer = applyPreset(createLayer('fluted'), preset.id);
+      const layer = applyPreset(createLayer(kind), preset.id);
       layer.id = 'bench-layer'; layer.params.seed = 1729;
       project.layers = [layer];
       return project;

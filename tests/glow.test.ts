@@ -77,6 +77,8 @@ test('variations never switch glow on, and keep an authored glow near where it w
   const unlocked = { palette: false, structure: false, motion: false, material: false };
   for (const preset of PRESETS) {
     const layer = applyPreset(createLayer(preset.kind), preset.id);
+    // Sound Tunnel's looks are made with glow; the authored case is below.
+    if (layer.params.glowMix > 0) continue;
     for (let i = 0; i < 6; i++) {
       const varied = varyLayer(layer, 1, unlocked, 2000 + i);
       for (const key of GLOW_KEYS) assert.equal(varied.params[key], layer.params[key], `${preset.id} ${key}`);

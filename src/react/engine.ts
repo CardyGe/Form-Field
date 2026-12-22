@@ -35,7 +35,7 @@ export class ReactivityEngine {
   signals: Signals = {};
   /** A rehearsal ended because its file could not be read. Kept until the Perform screen has said so. */
   rehearsalFault = false;
-  private readonly gains = { bass: new AutoGain(), mids: new AutoGain(), highs: new AutoGain(), level: new AutoGain() };
+  private readonly gains = { bass: new AutoGain(), mids: new AutoGain(), highs: new AutoGain(), level: new AutoGain(), spectrum: new AutoGain() };
   private beat = new BeatDetector();
   private listeners = new Set<(signals: Signals) => void>();
   private changes = new Set<() => void>();
@@ -181,6 +181,9 @@ export class ReactivityEngine {
       out['audio.mids'] = this.gains.mids.update(sound.mids, dt);
       out['audio.highs'] = this.gains.highs.update(sound.highs, dt);
       out['audio.level'] = this.gains.level.update(sound.level, dt);
+      // One gain for the whole spectrum, so its shape survives.
+      const peak = Math.max(...sound.spectrum), gain = peak > 0 ? this.gains.spectrum.update(peak, dt) / peak : 0;
+      sound.spectrum.forEach((v, i) => { out[`audio.band.${i}`] = v * gain; });
       const { onset, followOnset, strength } = this.beat.update(sound.bass, t);
       const beat = this.beat.state(t);
       if (onset) this.tempo.detected(t, beat.bpm);

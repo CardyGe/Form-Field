@@ -1,0 +1,34 @@
+// Does every look of the named instruments close its loop? The step across the seam must be no bigger than the largest equal step elsewhere
+// (a quarter and half way round are among them because Agate re-deals its film grain there, as it does at the seam).
+// Run: node scripts/verify-loop-seam.mjs <kind,...>
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+import {_electron as electron} from 'playwright';
+const kinds=(process.argv[2]??'').split(',').filter(Boolean);if(!kinds.length)throw Error('Name instrument kinds');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/loop-seam');await fs.mkdir(out,{recursive:true});
+await build({stdin:{contents:`export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset} from './src/core/project';export {INSTRUMENTS} from './src/core/instruments';`,resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile:path.join(out,'renderer.js'),logLevel:'silent'});
+await fs.writeFile(path.join(out,'index.html'),'<!doctype html><canvas width="480" height="270"></canvas>');
+await fs.writeFile(path.join(out,'main.cjs'),`const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out,'gpu-profile'))});app.whenReady().then(()=>{const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}});w.loadFile(${JSON.stringify(path.join(out,'index.html'))});});`);
+const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+const app=await electron.launch({args:[path.join(out,'main.cjs')],env}),page=await app.firstWindow();page.setDefaultTimeout(180000);
+try{
+ const rows=await page.evaluate(async kinds=>{
+  const m=await import('./renderer.js'),r=new m.StudioRenderer(document.querySelector('canvas')),W=480,H=270,TAU=Math.PI*2,e=.004,rows=[];
+  const frame=async(p,t)=>{r.render(p,t,W,H);const b=new Uint16Array(W*H*4);await r.renderer.readRenderTargetPixelsAsync(r.linearOutput,0,0,W,H,b);return b;};
+  // Half floats: the raw bits rise with the value, so their difference is a fair measure of change.
+  const step=async(p,a,b)=>{const x=await frame(p,a),y=await frame(p,b);let n=0;for(let i=0;i<x.length;i++)n+=Math.abs(x[i]-y[i]);return n/x.length;};
+  for(const info of m.INSTRUMENTS.filter(i=>kinds.includes(i.kind))){
+   const cases=info.looks.map(l=>[l.id,{}]);
+   for(const [id,params] of cases){
+    const p={...m.createProject(),layers:[m.applyPreset(m.createLayer(info.kind),id)]};Object.assign(p.layers[0].params,params);await r.prepare(p);
+    const seam=await step(p,TAU-e,e);let inside=0;for(const t of [TAU/4,TAU/2,.4,1.1,1.9,2.7,3.5,4.3,5.1,5.9])inside=Math.max(inside,await step(p,t-e,t+e));
+    rows.push({look:id,...params,seam:+seam.toFixed(1),inside:+inside.toFixed(1),closes:seam<=inside*1.5});
+   }
+  }
+  r.dispose();return rows;
+ },kinds);
+ for(const r of rows)console.log(JSON.stringify(r));
+ const bad=rows.filter(r=>!r.closes);if(bad.length)throw Error(bad.length+' of '+rows.length+' do not close');console.log('All '+rows.length+' close');
+}finally{await app.close();}
