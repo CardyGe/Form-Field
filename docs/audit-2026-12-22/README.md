@@ -19,3 +19,11 @@ The initial benchmark report links official MadMapper, Resolume and TouchDesigne
 ## Release limits
 
 Keep 0.17 as the show build until the changed build passes a real rehearsal with the projector, camera, DJ audio and MIDImix. Automated checks cannot establish physical display reconnection, audio latency, camera recovery, controller takeover or sustained thermal performance on show hardware.
+
+## Integration progress
+
+Implemented work is recorded in `../audit-rendering.md`, `../audit-electron.md`, `../audit-show.md`, `../audit-core.md` and `../audit-dependencies.md`; these reports explicitly retain deferred findings. Current integration checks: 92 rendering tests, 166 Electron tests, 58 Live tests and 173 combined show/editor tests passed. The later failed-quarantine guard passed all 33 export-manager tests. Type checking and production build passed after integration. The complete suite is running; no full-suite pass is claimed yet.
+
+Both critical npm dependency findings were patched. The integrated audit retains 5 high and 5 moderate affected build-tool packages; see the dependency report for upstream version constraints and reachability limits. Zero critical advisories does not mean zero security risk.
+
+Independent rendering review found unsafe Moiré gain recovery after loop-duration changes and missing paused feedback settlement after long live edits; corrections are in progress. Independent Electron review found failed quarantine could permit damaged-index replacement; the implemented guard now preserves the bytes and refuses new exports until file access is resolved and the app restarts. Perform draft restart recovery and workspace layout fixes remain in progress.
