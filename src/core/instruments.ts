@@ -141,7 +141,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('barFringe','Fringe',0,1,.01,.8,'Material','How far the colour spills over each edge of light, and how deep flat blocks fall into the dark.'),
   q('barSlide','Slide',-3,3,1,1,'Motion','Slides the rows past each other, each at its own speed. Whole trips per loop.'),
   q('barScroll','Scroll',-4,4,1,1,'Motion','Rolls the light through the blocks, up or down. Whole trips per loop.'),
-  q('barSteps','Recompose',0,16,1,4,'Motion','How many times per loop the wall deals itself a new layout, block by block. 0 keeps one.'),
+  q('barSteps','Recompose',0,16,1,4,'Motion','How many times per loop the wall deals itself a new layout, block by block. 0 or 1 keeps one.'),
   q('barCycle','Colour trips',-4,4,1,1,'Motion','Whole trips each flat block makes round the palette per loop.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
