@@ -792,7 +792,8 @@ export class MapCompositor {
         if (!waiting) rendered = true;
         if (slot.failedProject === null) slot.failed = null;
       } catch (error) {
-        if (!(error instanceof ProgramsCompiling)) {
+        // Graphics lost just before its event arrives: the look comes back by itself, so it has not failed.
+        if (!(error instanceof ProgramsCompiling) && !slot.renderer.isContextLost()) {
           slot.failed = String((error as Error)?.message ?? error);
           // A held new look whose draw really fails would otherwise never answer its Apply.
           if (swapAfterDraw) this.settleSwap(source.id, 'failed');
@@ -1087,7 +1088,8 @@ export class MapCompositor {
 
   /** Prepares a composition in the background. Until it is ready the shape keeps its last picture. */
   private prepare(slot: Slot, project: Project, follows = false): void {
-    if (!slot.renderer) return;
+    // Without graphics there is nothing to prepare with: asked again each frame, it starts once they are back.
+    if (!slot.renderer || slot.renderer.isContextLost()) return;
     slot.pending = project;
     slot.prepares++;
     // Always, not only during a show: the output can be open while Map is being edited, and a slow shader would stop every shape.
@@ -1102,6 +1104,8 @@ export class MapCompositor {
     }).catch(error => {
       if (slot.pending !== project) return;
       slot.pending = null;
+      // Interrupted by a graphics reset: not a fault of the look, so it is prepared again when they return.
+      if (slot.lost || slot.renderer?.isContextLost()) { this.dirty = true; return; }
       slot.failedProject = project;
       slot.failed = String((error as Error)?.message ?? error);
       this.dirty = true;

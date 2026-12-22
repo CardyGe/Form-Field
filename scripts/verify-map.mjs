@@ -1931,6 +1931,8 @@ try {
       assert.ok(moved.every(m => m > 1e-4), `${label}: a half is frozen (${moved.map(m => m.toFixed(5)).join(', ')})`);
       return { moved, mean: b.mean };
     };
+    // A reset while Oil is still growing its ink must not leave it failed for good.
+    await output.evaluate(() => window.__mapLoseAll(400, true));
     // Oil's shape shows its colour until its ink has grown.
     let before; for (const until = Date.now() + 20000; !before;) { await sleep(1000); before = await moving('before').catch(error => { if (Date.now() > until) throw error; }); }
     assert.ok(before.mean.every(m => m > .01), `Oil and Liquid are dark before the reset: ${before.mean}`);
