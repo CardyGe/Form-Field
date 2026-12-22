@@ -11,6 +11,7 @@
 // by picture is how many frames after the ideal one the zone first shows the new picture for two frames running.
 // Every zone of every launch ends as landed, deferred, called off, ended by End show, or unresolved.
 import fs from 'node:fs/promises';
+import { createCoverage, stallAssessment } from './perform-soak-coverage.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -20,7 +21,11 @@ import { writeLongWav } from './make-perform-fixture.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const option = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : fallback; };
-const MINUTES = Number(option('--minutes', 30));
+const PROFILE = process.argv.includes('--profile-scene5');
+const HOLD_SECONDS = Number(option('--hold-seconds', 25));
+const REMOVE_SMOKE = Number(option('--remove-smoke', 0));
+if (PROFILE && (!(HOLD_SECONDS >= 20 && HOLD_SECONDS <= 30) || ![0, 1, 2].includes(REMOVE_SMOKE))) throw new Error('profile requires hold-seconds 20–30 and remove-smoke 0, 1 or 2');
+const MINUTES = Number(option('--minutes', PROFILE ? 1 : 30));
 const out = path.resolve(option('--out', path.join(root, 'work/perform-soak')));
 const work = path.join(root, 'work/perform-soak');
 const userData = path.join(work, 'user-data');
@@ -53,11 +58,13 @@ await fs.writeFile(logFile, '');
 const say = async line => { const text = `${new Date().toISOString()} ${line}`; console.log(text); await fs.appendFile(logFile, `${text}\n`); };
 
 /** Runs in the wall page: frame times, the governor, every launch from the wall's own messages and reports, and lost contexts. */
-function installProbe({ boxes, rowOf }) {
+function installProbe({ boxes, rowOf, dwellMs, pixelProbes }) {
   const W = 96, H = 54, CAPTURE_BEFORE = 250, CAPTURE_AFTER = 750, MIN_FRAMES_AFTER = 4;
   const small = new OffscreenCanvas(W, H), reader = small.getContext('2d', { willReadFrequently: true });
   const stage = document.querySelector('canvas');
-  const soak = window.__soak = { intervals: new Float32Array(600000), probing: new Uint8Array(600000), over100: [], over50: 0, over50NearLaunch: 0, row: null, zoneLog: [], stalls: [], count: 0, minutes: [], levels: [], levelMs: [0, 0, 0, 0], lost: [], failing: {}, landings: [], outcomes: { landed: 0, deferred: 0, cancelled: 0, endedByShow: 0, unresolved: 0 }, deferred: [], unresolved: [], launches: 0, offsets: {}, made: 0, released: 0, reports: 0, showOn: false, firstPassEndsAt: null, sceneLandings: 0 };
+  const soak = window.__soak = { intervals: new Float32Array(600000), probing: new Uint8Array(600000), over100: [], over50: 0, over50NearLaunch: 0, row: null, zoneLog: [], stalls: [], count: 0, minutes: [], levels: [], levelMs: [0, 0, 0, 0], lost: [], failing: {}, landings: [], outcomes: { landed: 0, deferred: 0, cancelled: 0, endedByShow: 0, unresolved: 0 }, deferred: [], unresolved: [], launches: 0, offsets: {}, made: 0, released: 0, reports: 0, showOn: false };
+  const coverage = window.__coverage = window.createCoverage(8, dwellMs);
+  soak.lifecycle = 'beforeStart'; soak.epoch = 0; soak.profileSamples = []; soak.profileIntervals = []; soak.rafCosts = [];
   // A context given back on purpose (a look leaving the wall) is told apart from one the system took away.
   const given = new WeakSet(), wrapped = new WeakSet();
   const hook = proto => {
@@ -86,7 +93,8 @@ function installProbe({ boxes, rowOf }) {
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = callback => raf(ts => {
     if (ts !== frameTs) { frameTs = ts; frame++; starts.push({ n: frame, at: clock() }); if (starts.length > 2400) starts.splice(0, 600); }
-    callback(ts);
+    const began = performance.now();
+    try { callback(ts); } finally { if (!pixelProbes) soak.rafCosts.push({ atMs: ts, costMs: performance.now() - began }); }
   });
 
   // How much of a stall the page's own thread was busy for: little means the wait was outside the page.
@@ -98,6 +106,7 @@ function installProbe({ boxes, rowOf }) {
   Object.defineProperty(window, '__mapStats', { configurable: true, get: () => stats, set: s => {
     stats = s;
     soak.reports++;
+    if (!pixelProbes && s) soak.profileSamples.push({ atMs: performance.now(), cpuMs: s.cpuMs ?? null, level: s.level ?? null, meridianQuality: s.meridianQuality ?? null });
     if (!s) return;
     if (s.level !== level) { level = s.level; soak.levels.push({ atS: Math.round(performance.now() / 1000), level }); }
     for (const f of s.failing ?? []) soak.failing[`${f.id}: ${f.reason}`] = (soak.failing[`${f.id}: ${f.reason}`] ?? 0) + 1;
@@ -108,14 +117,15 @@ function installProbe({ boxes, rowOf }) {
       for (const z of l.zones) if (!r.landed.has(z)) r.landed.set(z, { at: drawnAt, frame, atMs: r.atMs });
       // Which scene is on the wall, so a slow frame can be put down to it.
       const row = r.changes.map(c => rowOf[c.sourceId]).find(v => v !== undefined);
-      if (r.scene && l.zones.length && row !== undefined) soak.row = row;
-      if (r.scene && !r.counted) { r.counted = true; if (++soak.sceneLandings === soak.firstPassScenes + 1) soak.firstPassEndsAt = performance.now(); }
+      if (r.scene && l.zones.length && row !== undefined) { if (row !== soak.row) coverage.land(null, performance.now()); soak.row = row; soak.lifecycle = 'scene'; }
+      if (r.scene && row !== undefined && r.changes.every(c => r.landed.has(c.zone))) coverage.land(row, performance.now());
     }
   } });
 
   let frames = [], last = null, minuteStart = 0, minuteFrames = 0, wasCapturing = false;
   window.studio.map.onMessage(m => {
-    if (m?.type === 'performEnd') { for (const r of [...pending.values()]) settle(r, true); return; }
+    if (m?.type === 'performStart') { coverage.start(performance.now()); soak.epoch++; soak.row = null; soak.showOn = true; soak.lifecycle = 'start'; return; }
+    if (m?.type === 'performEnd') { coverage.end(performance.now()); soak.showOn = false; soak.lifecycle = 'end'; soak.row = null; for (const r of [...pending.values()]) settle(r, true); return; }
     // The service also cancels a launch once it has landed, to clear it from the wall. Whatever has not landed by the time it is settled was called off.
     if (m?.type === 'performCancel') { const r = pending.get(m.launchId); if (r) r.cancelled = true; return; }
     if (m?.type !== 'performLaunch') return;
@@ -161,7 +171,7 @@ function installProbe({ boxes, rowOf }) {
       soak.outcomes.landed++;
       if (c.kind !== 'cut' || c.sourceId === null) continue;
       // The time it was due when it landed: what is left of a launch can be moved on afterwards.
-      const ideal = starts.find(s => s.at >= landing.atMs)?.n ?? landing.frame, seen = firstNewPicture({ atMs: landing.atMs }, c, landing, ideal);
+      const ideal = starts.find(s => s.at >= landing.atMs)?.n ?? landing.frame, seen = pixelProbes ? firstNewPicture({ atMs: landing.atMs }, c, landing, ideal) : { why: 'disabled for profiling' };
       soak.landings.push({ zone: c.zone, landingFrames: landing.frame - ideal, drawnMs: Math.round(landing.at - landing.atMs), pixelFrames: seen.frames ?? null, why: seen.why ?? null });
     }
   }
@@ -170,11 +180,12 @@ function installProbe({ boxes, rowOf }) {
     const t = clock();
     if (last !== null) {
       const d = ts - last;
+      if (!pixelProbes) soak.profileIntervals.push({ atMs: ts, intervalMs: d });
       if (soak.count < soak.intervals.length) { soak.probing[soak.count] = wasCapturing ? 1 : 0; soak.intervals[soak.count++] = d; }
       if (level >= 0) soak.levelMs[level] += d;
       if (d > 50) { soak.over50++; if (wasCapturing) soak.over50NearLaunch++; }
       if (d > 100) soak.over100.push({ atS: Math.round(ts / 1000), ms: Math.round(d), scene: soak.row, nearLaunch: wasCapturing });
-      if (d >= 250 && soak.showOn) soak.stalls.push({ atMs: ts, atS: Math.round(ts / 1000), ms: Math.round(d), scene: soak.row, firstPass: soak.firstPassEndsAt === null || ts < soak.firstPassEndsAt, from: ts - d });
+      if (d >= 250) soak.stalls.push({ lifecycle: soak.lifecycle, epoch: soak.epoch, atMs: ts, atS: Math.round(ts / 1000), ms: Math.round(d), scene: soak.row, firstPass: !coverage.snapshot(ts).at(-1)?.firstPassEndsAt || ts - d < coverage.snapshot(ts).at(-1).firstPassEndsAt, from: ts - d });
     }
     last = ts;
     if (!minuteStart) minuteStart = ts;
@@ -186,6 +197,7 @@ function installProbe({ boxes, rowOf }) {
       const lastIn = Math.max(0, ...[...r.landed.values()].map(l => l.frame));
       if (t >= r.atMs - CAPTURE_BEFORE && (t <= r.atMs + CAPTURE_AFTER || !r.changes.every(c => r.landed.has(c.zone)) || frame < lastIn + MIN_FRAMES_AFTER)) capture = true;
     }
+    capture = pixelProbes && capture;
     wasCapturing = capture;
     // Taken without waiting: a synchronous read-back would itself hold the wall up behind the graphics process.
     if (capture) {
@@ -310,7 +322,13 @@ try {
   await chooseIn(0, VIDEO_ZONE, '4 beats');
   for (let r = 1; r < SCENES; r++) { await cell(0, VIDEO_ZONE).dragTo(cell(r, VIDEO_ZONE)); await studio.locator(`[data-cell="${r}-${VIDEO_ZONE}"][data-filled="true"]`).waitFor({ timeout: 3000 }); }
   const built = await studio.evaluate(() => { const s = window.__studioTest.performSet(); return { clips: s.clips.length, live: s.clips.filter(c => c.name === 'Live').length, videoId: s.clips.find(c => c.sourceId.startsWith('video-'))?.sourceId, videos: s.clips.filter(c => c.sourceId.startsWith('video-')).length, ceilingRows: s.scenes.filter(x => x.includeProtected).length, dissolves: s.clips.filter(c => c.blend?.kind === 'dissolve').length }; });
-  record.material = { ...built, instrumentKinds: new Set(used.map(l => l.split(':')[1])).size };
+  record.material = { ...built, presets: new Set(used).size, ...await studio.evaluate(() => { const show = window.__studioTest.show(), used = new Set(show.performance.clips.map(c => c.sourceId)); const kinds = [...new Set(show.sources.filter(s => used.has(s.id)).flatMap(s => s.project.layers.map(l => l.kind)))].sort(); return { instrumentKinds: kinds.length, kinds }; }) };
+  if (PROFILE) {
+    const smokeZones = await studio.evaluate(() => { const show = window.__studioTest.show(), set = window.__studioTest.performSet(); return set.scenes[4].cells.flatMap((id, zone) => { const clip = set.clips.find(c => c.id === id), source = show.sources.find(s => s.id === clip?.sourceId); return source?.project.layers.some(l => l.kind === 'smokecloud') ? [zone] : []; }); });
+    if (smokeZones.length !== 2) throw new Error(`scene 5 expected two smokecloud sources, found ${smokeZones.length}`);
+    record.profile = { scene: 5, holdSeconds: HOLD_SECONDS, removeSmoke: REMOVE_SMOKE, smokeZones, pixelProbes: false };
+    for (const zone of smokeZones.slice(0, REMOVE_SMOKE)) for (const row of [0, 4]) { await cell(row, zone).click({ button: 'right' }); await studio.getByRole('menuitem', { name: 'Clear', exact: true }).click(); }
+  }
   await say(`set built: ${JSON.stringify(record.material)}`);
   if (built.live !== 0 || built.videos !== 1 || built.ceilingRows !== 4 || built.dissolves !== 4) throw new Error(`the set is not the one intended: ${JSON.stringify(built)}`);
 
@@ -326,7 +344,8 @@ try {
   wall.on('close', () => { if (!closing) note('wall', 'the wall window closed'); });
   await studio.getByRole('button', { name: 'Close output' }).waitFor({ timeout: 10000 });
   const rowOf = await studio.evaluate(() => { const set = window.__studioTest.performSet(), out = {}; set.scenes.forEach((scene, row) => scene.cells.forEach(id => { const source = set.clips.find(c => c.id === id)?.sourceId; if (source && !source.startsWith('video-')) out[source] = row; })); return out; });
-  await wall.evaluate(installProbe, { boxes: BOXES, rowOf });
+  await wall.addScriptTag({ content: `window.createCoverage = ${createCoverage.toString()}` });
+  await wall.evaluate(installProbe, { boxes: BOXES, rowOf, dwellMs: BARS_PER_SCENE * 4 * 60000 / 128, pixelProbes: !PROFILE });
   await studio.evaluate(installScheduler, { scenes: SCENES, barsPerScene: BARS_PER_SCENE });
 
   const mix = path.join(mixDir, 'soak-mix.wav');
@@ -345,10 +364,18 @@ try {
     await control({ kind: 'master', value: 1 });
     await studio.evaluate(() => { const s = window.__schedule; s.row = 0; s.last = null; s.on = true; });
   };
-  await wall.evaluate(n => { window.__soak.showOn = true; window.__soak.firstPassScenes = n; }, SCENES);
+  // Show epochs begin at the wall's performStart message.
   await startShow();
   await until(async () => (await view()).launcher.sceneIndex === 0, 40000, 'the first scene to land');
   await say('first scene landed');
+  if (PROFILE) {
+    await studio.evaluate(() => { window.__schedule.on = false; document.querySelector('[data-row="4"] .pf-scene').click(); });
+    await until(async () => (await view()).launcher.sceneIndex === 4, 40000, 'scene 5');
+    await until(() => wall.evaluate(() => window.__soak.row === 4 && window.__soak.pending === 0), 45000, 'scene 5 wall launches to settle');
+    await wall.evaluate(() => { window.__soak.rafCosts = []; window.__soak.profileSamples = []; window.__soak.profileIntervals = []; });
+    await sleep(HOLD_SECONDS * 1000);
+    record.profile.capture = await wall.evaluate(() => ({ frameIntervals: window.__soak.profileIntervals, rafCallbackCosts: window.__soak.rafCosts, compositorSamples: window.__soak.profileSamples }));
+  }
 
   // ---- The run ----
   const t0 = Date.now(), minutesIn = () => (Date.now() - t0) / 60000;
@@ -385,7 +412,7 @@ try {
   };
   const SPEEDS = [{ knob: 1, pace: 2 }, { knob: .5, pace: 1 }, { knob: 0, pace: .5 }, { knob: .5, pace: 1 }];
   let step = 0, nextStep = .5, nextMemory = 0, nextLog = 0, restarted = false, nextJump = JUMP_EVERY_MIN;
-  while (minutesIn() < MINUTES) {
+  while (!PROFILE && minutesIn() < MINUTES) {
     const m = minutesIn();
     if (m >= nextMemory) { await sampleMemory(); nextMemory += 1 / 3; }
     if (!restarted && m >= nextStep && m < RESTART_AT_MIN - .25) {
@@ -430,7 +457,7 @@ try {
   await until(() => wall.evaluate(() => window.__soak.pending === 0), 45000, 'the last launches to settle');
 
   // ---- The results ----
-  const raw = await wall.evaluate(() => { const s = window.__soak; return { intervals: Array.from(s.intervals.subarray(0, s.count)), probing: Array.from(s.probing.subarray(0, s.count)), over100: s.over100, over50: s.over50, over50NearLaunch: s.over50NearLaunch, zoneLog: s.zoneLog, stalls: s.stalls, minutes: s.minutes, levels: s.levels, levelMs: s.levelMs, lost: s.lost, failing: s.failing, landings: s.landings, outcomes: s.outcomes, deferred: s.deferred, unresolved: s.unresolved, launches: s.launches, made: s.made, released: s.released, reports: s.reports, firstPassEndsAt: s.firstPassEndsAt }; });
+  const raw = await wall.evaluate(() => { const s = window.__soak; return { intervals: Array.from(s.intervals.subarray(0, s.count)), probing: Array.from(s.probing.subarray(0, s.count)), over100: s.over100, over50: s.over50, over50NearLaunch: s.over50NearLaunch, zoneLog: s.zoneLog, stalls: s.stalls, minutes: s.minutes, levels: s.levels, levelMs: s.levelMs, lost: s.lost, failing: s.failing, landings: s.landings, outcomes: s.outcomes, deferred: s.deferred, unresolved: s.unresolved, launches: s.launches, made: s.made, released: s.released, reports: s.reports, coverage: window.__coverage.snapshot(performance.now()) }; });
   const presses = await studio.evaluate(() => window.__schedule.presses);
   const sorted = Float64Array.from(raw.intervals).sort();
   const worst1 = sorted.subarray(Math.floor(sorted.length * .99));
@@ -442,8 +469,11 @@ try {
   const count = list => { const out = {}; for (const v of list) out[v] = (out[v] ?? 0) + 1; return out; };
   const abs = list => list.map(Math.abs).sort((a, b) => a - b), landed = raw.landings, frameErrors = abs(landed.map(l => l.pixelFrames ?? l.landingFrames)), drawn = landed.map(l => l.drawnMs).sort((a, b) => a - b), byPicture = landed.filter(l => l.pixelFrames !== null);
   record.launchError = { howMeasured: 'every landing: frame of the wall report minus the first frame begun at or after atMs, confirmed from wall pixels where the two pictures differ; time is the end of the landing frame minus atMs', cutLandings: landed.length, confirmedByPixels: byPicture.length, notConfirmedByPixels: count(landed.filter(l => l.pixelFrames === null).map(l => l.why)), medianAbsFrames: quantile(frameErrors, .5), p95AbsFrames: quantile(frameErrors, .95), maxAbsFrames: frameErrors.at(-1) ?? null, framesHistogram: count(landed.map(l => l.pixelFrames ?? l.landingFrames)), landingFramesHistogram: count(landed.map(l => l.landingFrames)), medianDrawnMs: quantile(drawn, .5), p95DrawnMs: quantile(drawn, .95), maxDrawnMs: drawn.at(-1) ?? null };
-  const firstPass = raw.stalls.filter(s => s.firstPass), later = raw.stalls.filter(s => !s.firstPass);
-  record.stalls = { limitAfterFirstPassMs: STALL_MS, firstPassLimitMs: FIRST_PASS_LIMIT_MS, firstPassEnded: raw.firstPassEndsAt !== null, firstPass: { count: firstPass.length, maxMs: firstPass.length ? Math.max(...firstPass.map(s => s.ms)) : 0, list: firstPass.map(s => ({ atS: s.atS, ms: s.ms, scene: s.scene === null ? null : s.scene + 1, pageBusyMs: s.pageBusyMs ?? 0 })) }, afterFirstPass: { count: later.length, maxMs: later.length ? Math.max(...later.map(s => s.ms)) : 0, list: later.map(s => ({ atS: s.atS, ms: s.ms, scene: s.scene === null ? null : s.scene + 1, pageBusyMs: s.pageBusyMs ?? 0 })) } };
+  const firstPass = raw.stalls.filter(s => s.epoch > 0 && s.firstPass), later = raw.stalls.filter(s => s.epoch > 0 && !s.firstPass);
+  const assessment = stallAssessment(raw.coverage, raw.stalls, FIRST_PASS_LIMIT_MS);
+  record.coverage = { dwellMs: BARS_PER_SCENE * 4 * 60000 / 128, epochs: raw.coverage, ...assessment };
+  record.lifecycleStalls = raw.stalls.filter(s => s.lifecycle !== 'scene');
+  record.stalls = { limitAfterFirstPassMs: STALL_MS, firstPassLimitMs: FIRST_PASS_LIMIT_MS, firstPassEnded: raw.coverage.some(e => e.firstPassEndsAt !== null), firstPass: { count: firstPass.length, maxMs: firstPass.length ? Math.max(...firstPass.map(s => s.ms)) : 0, list: firstPass.map(s => ({ epoch: s.epoch, lifecycle: s.lifecycle, atS: s.atS, ms: s.ms, scene: s.scene === null ? null : s.scene + 1, pageBusyMs: s.pageBusyMs ?? 0 })) }, afterFirstPass: { count: later.length, maxMs: later.length ? Math.max(...later.map(s => s.ms)) : 0, list: later.map(s => ({ epoch: s.epoch, lifecycle: s.lifecycle, atS: s.atS, ms: s.ms, scene: s.scene === null ? null : s.scene + 1, pageBusyMs: s.pageBusyMs ?? 0 })) } };
   const warm = memory.filter(p => p.min >= WARM_UP_MIN), trend = key => round(slope(warm.filter(p => p[key] !== null).map(p => [p.min, p[key]])));
   const first = warm[0], last = memory.at(-1);
   record.governor = { changes: raw.levels, secondsAtLevel: raw.levelMs.map(v => Math.round(v / 1000)) };
@@ -463,8 +493,8 @@ try {
     medianLaunchErrorAtMostOneFrame: landed.length > 0 && quantile(frameErrors, .5) <= MAX_MEDIAN_ERROR_FRAMES,
     memoryStable: ['studio', 'wall', 'gpu'].every(k => t[k] <= MAX_TREND_MB_PER_MIN),
     everyLaunchAccountedFor: raw.outcomes.unresolved === 0,
-    firstPassStallsWithinLimit: raw.firstPassEndsAt !== null && record.stalls.firstPass.maxMs <= FIRST_PASS_LIMIT_MS,
-    noStallsAfterFirstPass: record.stalls.afterFirstPass.count === 0,
+    firstPassStallsWithinLimit: assessment.firstPassStallsWithinLimit,
+    noStallsAfterFirstPass: assessment.noStallsAfterFirstPass,
   };
   failed = Object.values(record.pass).some(v => !v);
 } catch (error) {
