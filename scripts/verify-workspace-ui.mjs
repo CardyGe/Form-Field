@@ -260,8 +260,8 @@ try {
       await part('Colour');assert.equal(await page.getByLabel('Colours',{exact:true}).locator('option').count(),11);
       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Colour fits one screen.');await snapshot('strata-colour');
       await part('Motion');assert.equal(await page.getByTitle('Animate Push',{exact:true}).count(),1,'Push can animate.');
-      assert.equal(await page.getByTitle('Animate Flow per loop',{exact:true}).count(),0,'Flow cannot animate.');
-      const flow=page.getByLabel('Flow per loop value',{exact:true});await flow.fill('240');await flow.press('Enter');await saved(x=>x.layers[0].params.strataFlow===240);
+      assert.equal(await page.getByTitle('Animate Flow',{exact:true}).count(),0,'Flow cannot animate.');
+      const flow=page.getByLabel('Flow value',{exact:true});await flow.fill('240');await flow.press('Enter');await saved(x=>x.layers[0].params.strataFlow===240);
       assert.equal(await page.getByText(/^Safety holds Flow at/).count(),1,'The panel says when Safety holds Flow.');
       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Motion fits one screen.');await snapshot('strata-motion');
      }
@@ -372,7 +372,7 @@ try {
   const filter=page.getByLabel('Preset library filter',{exact:true});
   assert.equal(Math.round((await filter.boundingBox()).height),28,'the preset filter is a 28 px select');
   await filter.selectOption('finish');
-  assert.equal(await library.locator('.finish-card').count(),26);
+  assert.equal(await library.locator('.finish-card').count(),32);
   await snapshot('finish-library');
   await search.fill('tunnel');
   assert.ok(await library.locator('.preset-card').count()>0);

@@ -357,8 +357,8 @@ export const STRATA_PARAMETERS:ParameterDefinition[]=[
  {key:'strataDots',label:'Dots',min:0,max:1,step:.01,default:0,section:'Material',description:'Breaks the most crowded lines into sparkle.'},
  {key:'strataColours',label:'Colours',min:0,max:10,step:1,default:0,section:'Material',description:'The layer palette, or a ready-made set.'},
  {key:'strataSpread',label:'Colour spread',min:0,max:4,step:.01,default:1,section:'Material',description:'How quickly the colours change from line to line.'},
- {key:'strataFlow',label:'Flow per loop',min:-240,max:240,step:1,default:20,section:'Motion',description:'Lines passing any point per loop, away from the pivot or towards it. Loops close exactly.'},
- {key:'strataColourFlow',label:'Colour flow per loop',min:-16,max:16,step:1,default:1,section:'Motion',description:'Whole turns of the colours per loop. Loops close exactly.'},
+ {key:'strataFlow',label:'Flow',min:-240,max:240,step:1,default:20,section:'Motion',description:'Lines passing any point per loop, away from the pivot or towards it. Loops close exactly.'},
+ {key:'strataColourFlow',label:'Colour flow',min:-16,max:16,step:1,default:1,section:'Motion',description:'Whole turns of the colours per loop. Loops close exactly.'},
  {key:'strataPush',label:'Push',min:0,max:4,step:.01,default:0,section:'Motion',description:'Shoves every line outward by this many lines. Made for sound and MIDI.'},
  {key:'strataSafety',label:'Safety',min:0,max:2,step:1,default:1,section:'Motion',description:'Caps the two flows: Gentle 3 lines a second, Show 8, Open no cap. It does not cover Push, animated controls or a fast source, and no setting is a certified photosensitivity test.'},
 ];
