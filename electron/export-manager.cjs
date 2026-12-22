@@ -168,7 +168,8 @@ function encodingFilter(request) {
   const filters = ['format=gbrapf32le'];
   if (!request.transparent) {
     const components = [1, 3, 5].map(index => srgbToLinear(parseInt(request.background.slice(index, index + 2), 16) / 255));
-    filters.push(`geq=r='r(X,Y)*alpha(X,Y)+${components[0]}*(1-alpha(X,Y))':g='g(X,Y)*alpha(X,Y)+${components[1]}*(1-alpha(X,Y))':b='b(X,Y)*alpha(X,Y)+${components[2]}*(1-alpha(X,Y))':a=1`);
+    // Nearest sampling: geq's default bilinear lookup repeats the second-to-last column and row in place of the last.
+    filters.push(`geq=r='r(X,Y)*alpha(X,Y)+${components[0]}*(1-alpha(X,Y))':g='g(X,Y)*alpha(X,Y)+${components[1]}*(1-alpha(X,Y))':b='b(X,Y)*alpha(X,Y)+${components[2]}*(1-alpha(X,Y))':a=1:interpolation=nearest`);
   }
   // The bundled zscale path changes float alpha when directly negotiating
   // yuva444p10le. A full-range 16-bit linear handoff preserves coverage and

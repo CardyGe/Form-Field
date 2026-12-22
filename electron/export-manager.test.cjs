@@ -164,6 +164,25 @@ test('opaque background is composited in linear light before the output transfer
   }
 });
 
+test('the last column and row of a delivered frame are the last of its master, opaque and transparent', async () => {
+  const filename = path.join(root, 'ramp.exr');
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'nullsrc=s=16x16,format=gbrapf32le,geq=r=(X+1)/16:g=(Y+1)/16:b=0:a=(X+Y+2)/32:interpolation=nearest', '-frames:v', '1', '-c:v', 'exr', '-format', 'float', filename]);
+  const ramp = await fs.readFile(filename), background = [0x33, 0x66].map(value => srgbToLinear(value / 255));
+  for (const transparent of [false, true]) {
+    const { manager, job } = await createContext('ramp-', 'png', transparent, 1);
+    await manager.writeFrame(job.id, 0, ramp);
+    const completed = await manager.finishExport(job.id);
+    const pixels = ffmpeg(['-i', path.join(completed.outputPath, 'frame-000000.png'), '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba64le', 'pipe:1']);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const alpha = (x + y + 2) / 32, at = (y * 16 + x) * 8;
+      const over = (value, matte) => transparent ? value : value * alpha + matte * (1 - alpha);
+      for (const [channel, expected] of [over((x + 1) / 16, background[0]), over((y + 1) / 16, background[1])].entries())
+        assert.ok(Math.abs(srgbToLinear(pixels.readUInt16LE(at + channel * 2) / 65535) - expected) < 0.001, `transparent ${transparent}, pixel ${x},${y}, channel ${channel}: ${srgbToLinear(pixels.readUInt16LE(at + channel * 2) / 65535)} for ${expected}`);
+      assert.ok(Math.abs(pixels.readUInt16LE(at + 6) / 65535 - (transparent ? alpha : 1)) < 0.0001, `alpha at ${x},${y}`);
+    }
+  }
+});
+
 for (const [format, transparent, tag] of [['hap', false, 'Hap1'], ['hapq', false, 'HapY'], ['hapalpha', true, 'Hap5']]) {
   test(`${format} round-trip verifies codec variant, rational FPS, sRGB colour and alpha`, async () => {
     const { manager, job } = await createContext(`${format}-`, format, transparent);
