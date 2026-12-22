@@ -406,7 +406,7 @@ test('a draft whose clip has left the set is refused plainly and stays open', ()
   studioEdit(changed(begun.project, .3));
   mapSessionForTest.replace({ ...state, show: { ...state.show, sources: state.show.sources.filter(s => s.id !== 'src-a') } });
   sent.length = 0;
-  assert.match(applyClipDraft() ?? '', /no longer in the set/);
+  assert.match(applyClipDraft() ?? '', /original look is no longer in this show/);
   assert.equal(clipDraftOpen(), true);
   assert.deepEqual(sent, []);
   discardClipDraft();
@@ -479,4 +479,20 @@ test('restart preserves pending-copy destination and stale-cell refusal', async 
   assert.match(applyClipDraft()!, /cell has changed/);
   assert.equal(clipDraftOpen(), true);
   discardClipDraft();
+});
+
+test('new drafts retain their original project identity when a source ID is reused', async () => {
+  const { privateDraftMetadata } = await import('../src/ui/useMap');
+  for (const copy of [false, true]) {
+    const state = open(), original = state.show.sources.find(x => x.id === 'src-a')!;
+    const identity = original.project.id;
+    if (copy) beginClipCopyDraft(copyOf()); else openDraft('src-a');
+    studioEdit(changed(original.project));
+    original.project = { ...original.project, id: 'replacement-project' };
+    assert.equal(privateDraftMetadata()?.sourceProjectId, identity);
+    assert.match(applyClipDraft()!, /original look/);
+    assert.equal(clipDraftOpen(), true);
+    assert.equal(original.project.id, 'replacement-project');
+    discardClipDraft();
+  }
 });

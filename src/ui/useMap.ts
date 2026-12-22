@@ -427,7 +427,7 @@ export function beginStudioEdit(sourceId: string, shapeId: string, clipName?: st
   // A Perform clip may play on no shape yet: it is named by the clip instead.
   const shapeName = shape?.name ?? clipName;
   if (!source || shapeName === undefined) return null;
-  s.studioEdit = { sourceId, shapeId, first: true, draft, latest: null, name: shapeName };
+  s.studioEdit = { sourceId, shapeId, first: true, draft, latest: null, name: shapeName, sourceProjectId: source.project.id };
   // The Map screen's crosshair and flash belong to Map: they leave the wall while Studio has it.
   if (s.outputOpen) { window.studio?.map.send({ type: 'crosshair', point: null, shapeId: null }); window.studio?.map.send({ type: 'identify', shapeId: null }); }
   return { project: source.project, shapeName };
@@ -463,7 +463,7 @@ export function lookOnWall(sourceId: string): boolean {
 export function beginClipCopyDraft(copy: ClipCopy): { project: Project; shapeName: string } | null {
   const s = mapSession(), show = s.state.show, source = show.sources.find(x => x.id === copy.fromSourceId), scene = show.performance.scenes[copy.row];
   if (!source || !scene) return null;
-  s.studioEdit = { sourceId: copy.sourceId, shapeId: '', first: true, draft: true, latest: null, name: copy.clip.name, copy: { ...copy, sceneId: scene.id, replaces: scene.cells[copy.zone] } };
+  s.studioEdit = { sourceId: copy.sourceId, shapeId: '', first: true, draft: true, latest: null, name: copy.clip.name, sourceProjectId: source.project.id, copy: { ...copy, sceneId: scene.id, replaces: scene.cells[copy.zone] } };
   if (s.outputOpen) { window.studio?.map.send({ type: 'crosshair', point: null, shapeId: null }); window.studio?.map.send({ type: 'identify', shapeId: null }); }
   return { project: source.project, shapeName: copy.clip.name };
 }
@@ -545,8 +545,9 @@ export function reopenFailedDraft(): { sourceId: string; project: Project; shape
   if (s.studioEdit) return null;
   for (let next = s.failedDrafts.shift(); next; next = s.failedDrafts.shift()) {
     const { sourceId, project, name } = next;
-    if (!s.state.show.sources.some(x => x.id === sourceId)) continue;
-    s.studioEdit = { sourceId, shapeId: '', first: true, draft: true, latest: project, name };
+    const source = s.state.show.sources.find(x => x.id === sourceId);
+    if (!source) continue;
+    s.studioEdit = { sourceId, shapeId: '', first: true, draft: true, latest: project, name, sourceProjectId: source.project.id };
     return { sourceId, project, shapeName: name, from: s.state.show.performance.clips.some(c => c.sourceId === sourceId) ? 'perform' : 'map' };
   }
   return null;

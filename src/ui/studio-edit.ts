@@ -51,3 +51,9 @@ export function readDraftRecovery(raw: unknown): DraftRecovery | null {
   }
   return { ...v, project: validateProject(v.project), studio: validateProject(v.studio) };
 }
+
+/** A leftover draft must never roll back a newer, independently saved Studio composition. */
+export function recoveredDraftStash(draft: DraftRecovery, restoredStudio: Project | null): StudioStash {
+  const project = restoredStudio ?? draft.studio;
+  return stashStudio({ project, history: [], future: [], filePath: '', selectedId: project.layers[0]?.id ?? '', phase: 0 });
+}

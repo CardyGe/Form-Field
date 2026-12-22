@@ -26,3 +26,14 @@ test('validated embedded image draft roundtrips through atomic disk recovery wit
     assert.equal(readDraftRecovery(null), null);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test('a stale draft cannot replace a newer Studio autosave on discard or close', async () => {
+  const { recoveredDraftStash, projectForStudioSave } = await import('../src/ui/studio-edit');
+  const old = createProject(), latest = createProject(), draft = createProject();
+  latest.name = 'Newer independent work';
+  const recovery = readDraftRecovery({ version: 1, sourceId: 'src', sourceProjectId: 'original', shapeName: 'Draft', from: 'perform', project: draft, studio: old })!;
+  const stash = recoveredDraftStash(recovery, latest);
+  assert.equal(stash.project, latest);
+  assert.equal(projectForStudioSave(draft, { sourceId: 'src', shapeName: 'Draft', draft: true, stash }), latest);
+  assert.equal(recoveredDraftStash(recovery, null).project, recovery.studio, 'fallback only when Studio recovery is absent');
+});

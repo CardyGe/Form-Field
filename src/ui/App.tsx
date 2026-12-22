@@ -44,7 +44,7 @@ import { KIND_LABELS } from '../core/library';
 import { flushDraftShow, restorePrivateDraft, privateDraftMetadata, currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
 import { performService } from '../perform/service';
 import { LookPreviews, useBrowserPreviews } from './lookPreviews';
-import { readDraftRecovery, type DraftRecovery, addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
+import { recoveredDraftStash, readDraftRecovery, type DraftRecovery, addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
 import { carriesLook, LOOK_DRAG, parseLook, useLookDrag } from '../looks/drag';
 import { presetComposition } from '../map/editor';
 import { newSourceId, randomSeed } from './mapActions';
@@ -440,12 +440,13 @@ export default function App() {
         const [info, restored, existing] = await Promise.allSettled([window.studio.getStatus(), window.studio.loadAutosave(), window.studio.listJobs()]);
         if (!alive) return;
         const issues: string[] = [];
+        let restoredStudio: Project | null = null;
         if (info.status === 'fulfilled') { setStatus(info.value); setOutputDir(info.value.defaultExportDir); } else issues.push(`Export engine: ${String(info.reason)}`);
         if (existing.status === 'fulfilled') setJobs(existing.value); else issues.push(`Export recovery: ${String(existing.reason)}`);
         if (restored.status === 'fulfilled') {
           // Not while a Map shape is being edited: the restored project is Studio's own, not the shape's.
           if (restored.value && history.current.length === 0 && !shapeEditRef.current) {
-            try { const next = validateProject(restored.value); rendererRef.current?.resetMeridianPerformance(); replace(next, false); setSelectedId(next.layers[0]?.id ?? ''); }
+            try { const next = validateProject(restored.value); restoredStudio = next; rendererRef.current?.resetMeridianPerformance(); replace(next, false); setSelectedId(next.layers[0]?.id ?? ''); }
             catch (error) { issues.push(`Project recovery: ${String(error)}. The previous autosave is retained in the application recovery folder.`); }
           }
         } else issues.push(`Project recovery: ${String(restored.reason)}. The previous autosave is retained in the application recovery folder.`);
@@ -454,8 +455,8 @@ export default function App() {
           if (!alive) return;
           if (draft && !shapeEditRef.current) {
             restorePrivateDraft(draft);
-            setAsideStudio(draft.studio, { sourceId: draft.sourceId, shapeName: draft.shapeName, from: draft.from, draft: true }, draft.project,
-              stashStudio({ project: draft.studio, history: [], future: [], filePath: '', selectedId: draft.studio.layers[0]?.id ?? '', phase: 0 }));
+            const stash = recoveredDraftStash(draft, restoredStudio);
+            setAsideStudio(stash.project, { sourceId: draft.sourceId, shapeName: draft.shapeName, from: draft.from, draft: true }, draft.project, stash);
             notify('Recovered private draft. Apply or discard when ready.');
           }
         } catch (error) { recoveryBlocked.current = true; issues.push(`Draft recovery: ${String(error)}. Recovery file retained; draft recovery saving is disabled this session.`); }
