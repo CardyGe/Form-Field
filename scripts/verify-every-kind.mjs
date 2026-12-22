@@ -9,13 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'work/every-kind'), require = createRequire(import.meta.url);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), only = process.argv.slice(2), out = path.join(root, 'work/every-kind', only.join('+') || 'all'), require = createRequire(import.meta.url);
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(path.join(out, 'exports'), { recursive: true });
 await build({ stdin: { contents: `export {createProject,createLayer,applyPreset,PRESETS} from './src/core/project';export {KIND_LABELS} from './src/core/library';`, resolveDir: root, loader: 'ts' }, bundle: true, format: 'cjs', platform: 'node', outfile: path.join(out, 'model.cjs'), logLevel: 'silent' });
 const model = require(path.join(out, 'model.cjs'));
 const { ffmpegPath } = require(path.join(root, 'electron/export-manager.cjs')).resolveMediaTools({ allowSystemFallback: true });
-const only = process.argv.slice(2), kinds = Object.keys(model.KIND_LABELS).filter(kind => !only.length || only.includes(kind));
+const kinds = Object.keys(model.KIND_LABELS).filter(kind => !only.length || only.includes(kind));
+assert.deepEqual(only.filter(kind => !kinds.includes(kind)), [], 'no such kind');
 
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
 const app = await electron.launch({ args: [root, `--user-data-dir=${path.join(out, 'profile')}`, '--mute-audio'], env });
