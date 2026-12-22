@@ -178,6 +178,14 @@ export function fadeAlpha(startedMs: number, nowMs: number, durationMs = 400): n
   return Math.min(1, Math.max(0, (nowMs - startedMs) / durationMs));
 }
 
+/** A scene switch's glide of a shape's brightness and visibility, from where they were. */
+export interface Glide { brightness: number; alpha: number; start: number; duration: number }
+/** Where a glide to this brightness and visibility has got to; with none, it is there. */
+export function glideNow(glide: Glide | undefined, nowMs: number, brightness: number, shown: boolean): { brightness: number; alpha: number } {
+  const t = glide ? fadeAlpha(glide.start, nowMs, glide.duration) : 1, alpha = shown ? 1 : 0;
+  return glide && t < 1 ? { brightness: glide.brightness + (brightness - glide.brightness) * t, alpha: glide.alpha + (alpha - glide.alpha) * t } : { brightness, alpha };
+}
+
 /** How much of the outgoing and incoming picture to show, t from 0 to 1. A cut is done at once; a dip goes through black at the halfway point. */
 export function blendAlphas(kind: BlendKind, t: number): { from: number; to: number } {
   if (kind === 'cut') return { from: 0, to: 1 };
