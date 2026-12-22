@@ -52,7 +52,7 @@ try{
   if(info.kind==='relief')await page.getByLabel('Relief construction',{exact:true}).selectOption('0');
   if(info.kind==='livingink')await page.getByLabel('Pigment motion',{exact:true}).selectOption('0');
   await page.getByRole('button',{name:'Shape',exact:true}).click();
-  const shown=m.visibleParameterDefinitions(added.layers[1]),scaleLabel=shown.find(d=>d.key==='scale').label; // Sound Tunnel calls it Wide view
+  const layer=added.layers[1],shown=m.visibleParameterDefinitions({...layer,params:{...layer.params,reliefMode:0,inkMode:0}}),scaleLabel=shown.find(d=>d.key==='scale').label; // Sound Tunnel calls it Wide view
   const scale=page.getByLabel(scaleLabel+' value',{exact:true});await scale.fill('2.1');await scale.press('Tab');
   await saved(p=>p.layers[1].params.scale===2.1);
   // Texture Cuts, Feedback Glitch and Sound Tunnel have no field warp, so no advanced disclosure.
@@ -80,7 +80,7 @@ try{
    const expected=m.PRESETS.find(x=>x.id===look.id),p=await saved(p=>p.layers[1].name===look.name&&JSON.stringify({...p.layers[1].params,seed:0},Object.keys(expected.params).sort().concat('seed'))===JSON.stringify({...expected.params,seed:0},Object.keys(expected.params).sort().concat('seed')));
    assert.deepEqual({...p.layers[1].params,seed:undefined},{...expected.params,seed:undefined});assert.deepEqual(p.layers[1].palette,expected.palette);assert.deepEqual(p.layers[1].modulations,{});
   }
-  const source={...base,layers:[m.applyPreset(m.createLayer(info.kind),(info.looks[3]??info.looks.at(-1)).id)]};Object.assign(source.layers[0].params,{backgroundOpacity:0,toneContrast:1.15,toneGamma:1.08,vibrance:.18});
+  const source={...base,layers:[m.applyPreset(m.createLayer(info.kind),(info.looks[3]??info.looks.at(-1)).id)]};Object.assign(source.layers[0].params,{backgroundOpacity:0,...(info.kind==='strata'?{strataGround:0}:{}),toneContrast:1.15,toneGamma:1.08,vibrance:.18});
   await fs.writeFile(fixture,JSON.stringify(source));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===source.id&&p.layers.length===1);
   const savedPath=path.join(out,info.kind+'.formfield'),stillPath=path.join(out,info.kind+'.png');
   await app.evaluate(({dialog},p)=>{dialog.showSaveDialog=async(_w,o)=>({canceled:false,filePath:o.title.includes('PNG')?p.still:p.saved});},{still:stillPath,saved:savedPath});
