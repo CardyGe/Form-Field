@@ -13,7 +13,8 @@ const TAU = Math.PI * 2;
 const CONTEXT_RESTORE_WARNING_MS = 5000;
 const actualDuration = (p: Project) => frameCount(p) * p.fps.den / p.fps.num;
 
-export function Preview({ tiled, project, playing, phase, rendererRef, smokeSound, onError, onEnded, checker, layer, locks, blocked, onChange, onVary, onNotice }: {
+export function Preview({ active = true, tiled, project, playing, phase, rendererRef, smokeSound, onError, onEnded, checker, layer, locks, blocked, onChange, onVary, onNotice }: {
+  /** On screen. Off it nothing is drawn; the project is still prepared, so the picture is right at once when it comes back. */ active?: boolean;
   tiled: boolean; project: Project; playing: boolean; phase: RefObject<number>; rendererRef: RefObject<StudioRenderer | null>; onError: (s: string) => void; onEnded?:()=>void; checker: boolean; smokeSound?: ReactivityEngine | null;
   layer: Layer | undefined; locks: VariationLocks; blocked: boolean;
   onChange: (layer: Layer, record: boolean) => void; onVary: (id: string) => void; onNotice: (message: string) => void;
@@ -22,12 +23,12 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
   const helpId = useId();
   const { control, feedback, axes } = useCanvasInteraction({ canvas, layer, locks, blocked, onChange, onVary, onNotice });
   const enabled = !blocked && !tiled && layer?.visible;
-  const current = useRef({ project, playing,onEnded,tiled,smokeSound,onNotice }), invalidate = useRef(true);
+  const current = useRef({ active, project, playing,onEnded,tiled,smokeSound,onNotice }), invalidate = useRef(true);
   const prepared = useRef<Project | null>(null);
   // Meridian's quality governor gave something up to keep the preview smooth.
   const [qualityReduced, setQualityReduced] = useState(false);
-  current.current = { project, playing,onEnded,tiled,smokeSound,onNotice };
-  useEffect(() => { invalidate.current = true; }, [tiled]);
+  current.current = { active, project, playing,onEnded,tiled,smokeSound,onNotice };
+  useEffect(() => { invalidate.current = true; }, [tiled, active]);
   useEffect(() => {
     if (!canvas.current || !host.current) return;
     let engine: StudioRenderer;
@@ -66,6 +67,7 @@ export function Preview({ tiled, project, playing, phase, rendererRef, smokeSoun
     const loop = (now: number) => {
       if (!alive) return;
       const state = current.current;
+      if (!state.active) { previous = now; lastDrawn = -1; raf = requestAnimationFrame(loop); return; }
       if(density!==window.devicePixelRatio){density=window.devicePixelRatio;invalidate.current=true;}
       const duration = actualDuration(state.project), elapsed = (now - previous) / 1000, step = Math.min(elapsed, .1);
       const orbital = hasOrbital(state.project), clocked = needsClock(state.project);

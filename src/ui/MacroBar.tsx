@@ -5,8 +5,8 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Layer, MacroSlot, ParameterDefinition } from '../shared/types';
-import { MACRO_PINS_MAX, MACRO_SLOTS, fineStep, macroDefinitions } from '../core/project';
-import { pinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../core/macros';
+import { MACRO_PINS_MAX, MACRO_SLOTS, fineStep } from '../core/project';
+import { activePins, pinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../core/macros';
 
 const SIZE = 30, RADIUS = 12, SWEEP = 270;
 const ARC = 2 * Math.PI * RADIUS * SWEEP / 360, FULL = 2 * Math.PI * RADIUS;
@@ -59,16 +59,16 @@ export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, onContextMenu, 
  * keeps its height; snapshots and randomise appear once the bar is the maker's own (a pin, an unpin or a store).
  */
 export function MacroBar({ layer, edit, onStart, onEnd, fold = false }: { layer: Layer; edit: (change: (l: Layer) => Layer) => void; onStart: () => void; onEnd: () => void; fold?: boolean }) {
-  const pins = pinsOf(layer), defs = macroDefinitions(layer.kind);
+  const pins = pinsOf(layer), active = activePins(layer);
   const [flash, setFlash] = useState<{ slot: MacroSlot; stored: boolean } | null>(null), [storing, setStoring] = useState(false);
   // What the last randomise replaced, for the layer it was done on.
   const [before, setBefore] = useState<{ id: string; values: Record<string, number> } | null>(null);
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 700); return () => clearTimeout(t); }, [flash]);
   if (!pins.length) return <section className="macro-bar" aria-label="Macros"><h3 title="The pin shows when you hover a control.">Macros<em className="macro-empty">Pin a control to play it here.</em><span>0 of {MACRO_PINS_MAX}</span></h3></section>;
-  const dials = <div className="macro-dials">{pins.map(key => { const d = defs.find(x => x.key === key); return d && <Dial key={key} d={d} value={layer.params[key] ?? d.default} onStart={onStart} onEnd={onEnd}
-    onSet={(value, step) => edit(l => setPinned(l, key, value, step))} onUnpin={() => edit(l => unpinMacro(l, key))} />; })}</div>;
+  const dials = <div className="macro-dials">{active.map(d => <Dial key={d.key} d={d} value={layer.params[d.key] ?? d.default} onStart={onStart} onEnd={onEnd}
+    onSet={(value, step) => edit(l => setPinned(l, d.key, value, step))} onUnpin={() => edit(l => unpinMacro(l, d.key))} />)}</div>;
   if (!layer.macros) return <details className="macro-bar macro-defaults" aria-label="Macros" open={!fold}>
-    <summary title="This kind's default dials. Pin, unpin or store a snapshot to make the bar your own.">Macros<span>{pins.length} default</span></summary>{dials}</details>;
+    <summary title="This kind's default dials. Pin, unpin or store a snapshot to make the bar your own.">Macros<span>{active.length} default</span></summary>{dials}</details>;
   const canUndo = before?.id === layer.id;
   const slot = (s: MacroSlot, shift: boolean) => {
     const filled = snapshotFilled(layer, s);

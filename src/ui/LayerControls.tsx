@@ -130,6 +130,16 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] ?? paths.info}</svg>;
 }
 
+/** A colour swatch. Its picker sends a change for every tick of a drag: all of them until it closes are one gesture. */
+export function ColourInput({ label, value, onChange, onStart, onEnd }: { label: string; value: string; onChange: (colour: string) => void; onStart: () => void; onEnd: () => void }) {
+  const input = useRef<HTMLInputElement>(null), open = useRef(false), end = useRef(onEnd);
+  end.current = onEnd;
+  // React's onChange is the native `input` event; the native `change`, which it does not offer, comes once, as the picker closes.
+  const done = () => { if (open.current) { open.current = false; end.current(); } };
+  useEffect(() => { const el = input.current!; el.addEventListener('change', done); return () => el.removeEventListener('change', done); }, []);
+  return <input ref={input} aria-label={label} type="color" value={value} onBlur={done} onChange={e => { open.current = true; onStart(); onChange(e.target.value); }} />;
+}
+
 /** The palette of the layer whose controls are showing, so a control that picks a palette swatch (1 to 6) can draw them. */
 export const SwatchPalette = createContext<string[] | null>(null);
 /** The macro pins of the layer whose controls are showing. Rows outside a provider (Map, Motion, transform) show no pin. */
@@ -418,8 +428,8 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
               : isOrbital ? ORBIT_SWATCHES[i]
               : cellWave && i === 5 ? 'Palette background' : undefined;
             return <label key={i} style={{ background: color }} title={label ?? `Color ${i + 1}`}>
-              <input aria-label={label ?? `Palette color ${i + 1}`} type="color" value={color}
-                onChange={e => edit(l => ({ ...l, palette: l.palette.map((c, j) => i === j ? e.target.value : c) }))} />
+              <ColourInput label={label ?? `Palette color ${i + 1}`} value={color} onStart={onStart} onEnd={onEnd}
+                onChange={colour => edit(l => ({ ...l, palette: l.palette.map((c, j) => i === j ? colour : c) }))} />
             </label>;
           })}</div>
           <label className="stacked-label palette-choice">Palette preset<select aria-label="Palette preset" value={paletteName}

@@ -7,12 +7,17 @@
  */
 import type { Layer, LayerMacros, MacroSlot, ParameterDefinition } from '../shared/types';
 import { DEFAULT_PINS } from './default-pins';
-import { MACRO_PINS_MAX, fineStep, macroDefinitions, seededRandom, snapParameter } from './project';
+import { MACRO_PINS_MAX, fineStep, kaleidoscopeHidden, macroDefinitions, seededRandom, snapParameter, visibleParameterDefinitions } from './project';
 
 /** Randomise moves a setting by at most this share of its full range, either way, and never past its ends. */
 export const RANDOMISE_REACH = 0.3;
 
 export const pinsOf = (layer: Layer): string[] => layer.macros?.pins ?? DEFAULT_PINS[layer.kind] ?? [];
+/** The pinned settings that do something on the layer as it is now: a pin whose control is hidden waits, and nothing moves it. */
+export function activePins(layer: Layer): ParameterDefinition[] {
+  const visible = visibleParameterDefinitions(layer), hidden = layer.kind === 'kaleidoscope' ? kaleidoscopeHidden(layer.params) : null;
+  return pinsOf(layer).map(key => visible.find(d => d.key === key)).filter((d): d is ParameterDefinition => !!d && !d.momentary && !hidden?.has(d.key));
+}
 const definitionOf = (layer: Layer, key: string): ParameterDefinition | undefined => macroDefinitions(layer.kind).find(d => d.key === key);
 const valueOf = (layer: Layer, d: ParameterDefinition) => layer.params[d.key] ?? d.default;
 
@@ -59,15 +64,14 @@ export function storeSnapshot(layer: Layer, slot: MacroSlot): Layer {
 
 export const snapshotFilled = (layer: Layer, slot: MacroSlot): boolean => !!layer.macros?.snapshots?.[slot];
 
-/** Puts a slot's values back. A setting pinned after the slot was stored keeps its value. */
+/** Puts a slot's values back. A setting pinned after the slot was stored keeps its value, and so does one with no effect on the look the slot brings back. */
 export function recallSnapshot(layer: Layer, slot: MacroSlot): Layer {
   const stored = layer.macros?.snapshots?.[slot];
   if (!stored) return layer;
+  // Judged on the look the slot brings back: a mode it restores brings that mode's own settings with it.
+  const recalled = Object.fromEntries(pinsOf(layer).filter(key => Number.isFinite(stored[key])).map(key => [key, stored[key]]));
   const params = { ...layer.params };
-  for (const key of pinsOf(layer)) {
-    const d = definitionOf(layer, key);
-    if (d && key in stored && Number.isFinite(stored[key])) params[key] = snapParameter(d, stored[key], fineStep(d));
-  }
+  for (const d of activePins({ ...layer, params: { ...params, ...recalled } })) if (d.key in recalled) params[d.key] = snapParameter(d, recalled[d.key], fineStep(d));
   return { ...layer, params };
 }
 
@@ -79,10 +83,8 @@ export function recallSnapshot(layer: Layer, slot: MacroSlot): Layer {
  */
 export function randomisePinned(layer: Layer, seed: number): { layer: Layer; before: Record<string, number> } {
   const random = seededRandom(seed), before: Record<string, number> = {}, params = { ...layer.params };
-  for (const key of pinsOf(layer)) {
-    const d = definitionOf(layer, key);
-    if (!d) continue;
-    const now = valueOf(layer, d), reach = (d.max - d.min) * RANDOMISE_REACH;
+  for (const d of activePins(layer)) {
+    const { key } = d, now = valueOf(layer, d), reach = (d.max - d.min) * RANDOMISE_REACH;
     const lo = Math.max(d.min, now - reach), hi = Math.min(d.max, now + reach);
     before[key] = now;
     params[key] = snapParameter(d, lo + random() * (hi - lo));

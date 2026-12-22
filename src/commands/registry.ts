@@ -1,3 +1,5 @@
+import { keepsLetters } from '../map/keys';
+
 export type Workspace = 'studio' | 'live' | 'map' | 'perform';
 export interface Context { workspace: Workspace; typing: boolean; [key: string]: string | number | boolean | null }
 export type KeyLike = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>;
@@ -16,6 +18,12 @@ export interface Command {
   menu?: false;                     // left out of the application menu only, where a native item already does it (⌘A); search and the sheet keep it
   run: (c: Context, down: boolean, e?: KeyboardEvent) => void | boolean; // false = not handled, let the key through
 }
+
+/**
+ * For a plain-key command that is `inText`, so it works with a slider or a checkbox focused: a text entry and a dropdown
+ * still keep their letters. The key goes through to them.
+ */
+export const unlessTyping = (act: () => void): Command['run'] => (_c, _down, e) => { if (e && keepsLetters(e.target as HTMLElement | null)) return false; act(); };
 
 export interface Registry {
   register(commands: Command[]): () => void;   // throws on duplicate id

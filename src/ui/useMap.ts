@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { EditAction } from '../map/editor';
+import { applyEdit, type EditAction } from '../map/editor';
 import { applyStudioEdit, initialMapState, mapReducer, type MapState } from '../map/state';
 import type { Project } from '../shared/types';
+import { validateProject } from '../core/project';
 import { autosaveSchedule, canEdit } from '../map/autosave';
 import { acceptMapMessage, holdsPictures, sourcesToSend, toWire, wallInputs, type MapMessage } from '../map/messages';
 import { installationMessage, logFault, saveInstallation, useInstallation } from './installation';
@@ -118,11 +119,11 @@ interface Session {
    * A composition being edited in Studio: the wall stays open and follows the edits. A draft (begun during a show)
    * holds its changes in `latest` instead, and neither the show nor the wall hears of them until Apply.
    */
-  studioEdit: { sourceId: string; shapeId: string; first: boolean; draft: boolean; latest: Project | null; name: string; copy?: PendingCopy } | null;
+  studioEdit: { sourceId: string; shapeId: string; /** The show as this edit last left it: a change to any other show is an undo step of its own. */ show?: ShowDocument; draft: boolean; latest: Project | null; name: string; copy?: PendingCopy } | null;
   /** A draft applied to each source and not yet answered by the wall: at most one per source, so a rollback is always to the look on the wall. */
   applied: Map<string, { revision: number; before: { project: Project; revision: number }; pushed: ShowDocument; show: ShowDocument; project: Project; name: string }>;
-  /** Drafts the wall could not start, waiting to be opened again so their work is not lost. */
-  failedDrafts: { sourceId: string; project: Project; name: string }[];
+  /** Drafts the wall could not start, or still open when the app last closed, waiting to be opened again so their work is not lost. */
+  failedDrafts: KeptDraft[];
   onDraftFailed: (() => void) | null;
   /** Told when an Apply stops waiting on the wall, with a note when the operator needs one. */
   onApplySettled: ((note: string | null) => void) | null;
@@ -147,6 +148,7 @@ interface Session {
 /** Duplicate and edit during a show: the copy to make at Apply, so a Discard leaves the show exactly as it was. */
 export interface ClipCopy { fromSourceId: string; sourceId: string; clip: Clip; row: number; zone: number }
 type PendingCopy = ClipCopy & { sceneId: string; replaces: string | null };
+interface KeptDraft { sourceId: string; project: Project; name: string; copy?: PendingCopy }
 let session: Session | null = null;
 
 /**
@@ -177,16 +179,13 @@ function mapSession(): Session {
     saver: autosaveSchedule<ShowDocument>(async show => {
       if (!bridge) return;
       // A failed write is reported, never swallowed: the operator keeps working and can Save As.
-      try { await bridge.saveAutosave(JSON.stringify(savedShow(show))); created.saveFailed = false; setMapStatus({ saveFailed: false }); created.onSaveResult?.(false); }
+      try { const drafts = unappliedDrafts(created); await bridge.saveAutosave(JSON.stringify(drafts.length ? { ...savedShow(show), drafts } : savedShow(show))); created.saveFailed = false; setMapStatus({ saveFailed: false }); created.onSaveResult?.(false); }
       catch (error) { created.saveFailed = true; setMapStatus({ saveFailed: true }); created.onSaveResult?.(true); throw error; }
     }, 500),
   };
   // Registered once for the window's life: closing must not lose an edit made in the last half second,
   // and a save that fails refuses the close, with a message, even when Map is not on screen.
-  if (bridge) window.studio?.onBeforeClose(async () => {
-    try { await created.saver.flush(); }
-    catch { created.saveFailed = true; setMapStatus({ saveFailed: true }); created.onSaveResult?.(true); throw new Error('The Map show could not be saved. Open Map and use Save as to keep it.'); }
-  });
+  if (bridge) window.studio?.onBeforeClose(() => flushSession(created));
   // Followed for the window's life, so the session knows whether the wall is open even while Map is not shown.
   // A wall that opens or reloads during a show is told the show again from here, whichever section is on screen.
   // After this page reloads, the app says what the wall still has (`held`): taken before anything is sent, so it is never lit or unguarded.
@@ -227,6 +226,33 @@ function mapSession(): Session {
   return created;
 }
 
+async function flushSession(s: Session): Promise<void> {
+  try { await s.saver.flush(); }
+  catch { s.saveFailed = true; setMapStatus({ saveFailed: true }); s.onSaveResult?.(true); throw new Error('The Map show could not be saved. Open Map and use Save as to keep it.'); }
+}
+/** Writes the show, and any draft, now: a value still being typed in Create lands as the app closes, maybe after the session's own flush. */
+export const flushShow = (): Promise<void> => flushSession(mapSession());
+
+/** The work of every draft not in the show yet. The autosave keeps it beside the show, under a key older builds skip, so a quit or a crash never loses it. */
+function unappliedDrafts(s: Session): KeptDraft[] {
+  const e = s.studioEdit;
+  return [...(e?.draft && e.latest ? [{ sourceId: e.sourceId, project: e.latest, name: e.name, ...(e.copy ? { copy: e.copy } : {}) }] : []), ...s.failedDrafts];
+}
+/** The drafts an autosave kept that can open again. One whose look or clip has left the show joins the library instead, so its work is still there. */
+function keptDrafts(saved: unknown, show: ShowDocument): { show: ShowDocument; drafts: KeptDraft[] } {
+  const raw = (saved as { drafts?: unknown } | null)?.drafts, drafts: KeptDraft[] = [];
+  for (const d of Array.isArray(raw) ? raw as Partial<KeptDraft>[] : []) {
+    let project: Project;
+    try { project = validateProject(d.project); } catch { continue; }
+    if (typeof d.sourceId !== 'string') continue;
+    const copy = d.copy && typeof d.copy === 'object' && d.copy.clip ? d.copy : undefined, from = copy ? copy.fromSourceId : d.sourceId;
+    if (show.sources.some(x => x.id === from)) { drafts.push({ sourceId: d.sourceId, project, name: String(d.name ?? project.name), ...(copy ? { copy } : {}) }); continue; }
+    const added = applyEdit(show, { type: 'addLook', sourceId: d.sourceId, project });
+    if (added.ok) show = added.show;
+  }
+  return { show, drafts };
+}
+
 /**
  * The saved working show, once per window, as the app starts. A file the app could not parse (with no readable .previous)
  * arrives as { damaged: true, kept }: the app has already copied it aside, and Map starts empty and says so.
@@ -263,9 +289,11 @@ async function loadSaved(s: Session): Promise<void> {
     notice = kept === null ? UNREADABLE_LOST : kept ? UNREADABLE_KEPT : UNREADABLE_SAVED;
     if (s.loaded) return;
   }
+  const kept = keptDrafts(previous ?? saved, show);
+  s.failedDrafts.push(...kept.drafts);
   s.loaded = true;
   s.loadNotice = notice;
-  setSessionState(s, mapReducer(s.state, { type: 'load', show }));
+  setSessionState(s, mapReducer(s.state, { type: 'load', show: kept.show }));
 }
 
 /** Told after every change to the show or its undo history: an edit, undo, redo, load or Studio edit, from any screen. */
@@ -426,7 +454,7 @@ export function beginStudioEdit(sourceId: string, shapeId: string, clipName?: st
   // A Perform clip may play on no shape yet: it is named by the clip instead.
   const shapeName = shape?.name ?? clipName;
   if (!source || shapeName === undefined) return null;
-  s.studioEdit = { sourceId, shapeId, first: true, draft, latest: null, name: shapeName };
+  s.studioEdit = { sourceId, shapeId, draft, latest: null, name: shapeName };
   // The Map screen's crosshair and flash belong to Map: they leave the wall while Studio has it.
   if (s.outputOpen) { window.studio?.map.send({ type: 'crosshair', point: null, shapeId: null }); window.studio?.map.send({ type: 'identify', shapeId: null }); }
   return { project: source.project, shapeName };
@@ -462,7 +490,7 @@ export function lookOnWall(sourceId: string): boolean {
 export function beginClipCopyDraft(copy: ClipCopy): { project: Project; shapeName: string } | null {
   const s = mapSession(), show = s.state.show, source = show.sources.find(x => x.id === copy.fromSourceId), scene = show.performance.scenes[copy.row];
   if (!source || !scene) return null;
-  s.studioEdit = { sourceId: copy.sourceId, shapeId: '', first: true, draft: true, latest: null, name: copy.clip.name, copy: { ...copy, sceneId: scene.id, replaces: scene.cells[copy.zone] } };
+  s.studioEdit = { sourceId: copy.sourceId, shapeId: '', draft: true, latest: null, name: copy.clip.name, copy: { ...copy, sceneId: scene.id, replaces: scene.cells[copy.zone] } };
   if (s.outputOpen) { window.studio?.map.send({ type: 'crosshair', point: null, shapeId: null }); window.studio?.map.send({ type: 'identify', shapeId: null }); }
   return { project: source.project, shapeName: copy.clip.name };
 }
@@ -538,15 +566,15 @@ function draftFailedOnWall(s: Session, failed: { id: string; revision: number })
   s.onDraftFailed?.();
 }
 
-/** Opens the next draft the wall could not start, with its work in it. Null while another edit is open, or when none is waiting. */
-export function reopenFailedDraft(): { sourceId: string; project: Project; shapeName: string; from: 'map' | 'perform' } | null {
+/** Opens the next draft waiting (one the wall could not start, or one the app closed on), with its work in it. Null while another edit is open, or when none is waiting. */
+export function reopenFailedDraft(): { sourceId: string; project: Project; shapeName: string; from: 'map' | 'perform' | 'library' } | null {
   const s = mapSession();
   if (s.studioEdit) return null;
   for (let next = s.failedDrafts.shift(); next; next = s.failedDrafts.shift()) {
-    const { sourceId, project, name } = next;
-    if (!s.state.show.sources.some(x => x.id === sourceId)) continue;
-    s.studioEdit = { sourceId, shapeId: '', first: true, draft: true, latest: project, name };
-    return { sourceId, project, shapeName: name, from: s.state.show.performance.clips.some(c => c.sourceId === sourceId) ? 'perform' : 'map' };
+    const { sourceId, project, name, copy } = next, { show } = s.state;
+    if (!show.sources.some(x => x.id === (copy ? copy.fromSourceId : sourceId))) continue;
+    s.studioEdit = { sourceId, shapeId: '', draft: true, latest: project, name, ...(copy ? { copy } : {}) };
+    return { sourceId, project, shapeName: name, from: copy || show.performance.clips.some(c => c.sourceId === sourceId) ? 'perform' : show.shapes.some(x => x.sourceId === sourceId) ? 'map' : 'library' };
   }
   return null;
 }
@@ -575,7 +603,8 @@ export function applyClipDraft(): string | null {
   const s = mapSession(), edit = s.studioEdit;
   if (!edit?.draft) return null;
   if (edit.copy) return applyCopyDraft(s, edit, edit.copy);
-  const close = () => { s.studioEdit = null; return null; };
+  // Saved again, so the autosave lets go of the draft.
+  const close = () => { s.studioEdit = null; s.saver.save(s.state.show); return null; };
   if (edit.latest === null) return close();
   const before = s.state, was = before.show.sources.find(x => x.id === edit.sourceId);
   if (!was) return 'that clip is no longer in the set';
@@ -601,7 +630,9 @@ export function applyClipDraft(): string | null {
 /** Drops the open draft. The show was never touched, so there is nothing to put back. */
 export function discardClipDraft(): void {
   const s = mapSession();
-  if (s.studioEdit?.draft) s.studioEdit = null;
+  if (!s.studioEdit?.draft) return;
+  s.studioEdit = null;
+  s.saver.save(s.state.show);
 }
 
 /** For tests: puts a show into the session, as if it had been loaded. */
@@ -631,11 +662,11 @@ const STUDIO_REFUSALS: Record<string, string> = {
 export function studioEdit(project: Project): string | null {
   const s = mapSession(), edit = s.studioEdit;
   if (!edit) return null;
-  if (edit.draft) { edit.latest = project; return null; }
+  if (edit.draft) { edit.latest = project; s.saver.save(s.state.show); return null; }
   const before = s.state;
-  setSessionState(s, applyStudioEdit(before, edit.sourceId, project, edit.first));
+  setSessionState(s, applyStudioEdit(before, edit.sourceId, project, edit.show !== before.show));
   if (s.state.show === before.show) return STUDIO_REFUSALS[s.state.refusal ?? ''] ?? s.state.refusal;
-  edit.first = false;
+  edit.show = s.state.show;
   s.saver.save(s.state.show);
   // At most once a frame: the latest change goes, earlier ones in the same frame are skipped.
   if (s.wallFrame === null) s.wallFrame = requestAnimationFrame(() => {
