@@ -145,7 +145,7 @@ export interface CompositorStats {
   /** Governor level: 0 full size; 1 and 2 drawn smaller; 3 also every other frame. */
   level: number;
   /** Sources whose composition could not be prepared, with the reason. */
-  failing: { id: string; reason: string }[];
+  failing: { id: string; reason: string; /** The composition itself failed, not a limit or a restart. */ failed?: boolean }[];
   /** How many times each source has been prepared (for checks: editing one shape must not re-prepare another). */
   prepares: Record<string, number>;
   /** How many coverage pictures have been made (for checks: they are made when a shape changes, not every frame). */
@@ -886,7 +886,7 @@ export class MapCompositor {
       fps: Math.round(this.tally.fps), dropped: this.tally.dropped, dimmed: this.tally.dimmed, level: this.governor.level,
       failing: [
         // Capped, so one long error cannot push the whole report (and Perform's landings with it) over its size limit.
-        ...[...this.slots].filter(([, s]) => s.failed).map(([id, s]) => ({ id, reason: s.failed!.length > 200 ? `${s.failed!.slice(0, 199)}…` : s.failed! })),
+        ...[...this.slots].filter(([, s]) => s.failed).map(([id, s]) => ({ id, failed: true, reason: s.failed!.length > 200 ? `${s.failed!.slice(0, 199)}…` : s.failed! })),
         ...[...this.overLimit].map(id => ({ id, reason: `more than ${MAX_LIVE_INSTRUMENTS} instruments are playing at once` })),
         ...[...this.restartAt.keys()].filter(id => !this.slots.has(id)).map(id => ({ id, reason: 'the graphics card stopped this instrument; it will start again' })),
         ...(this.lost ? [{ id: 'stage', reason: 'the graphics card reset the projector picture; it will come back by itself' }] : []),

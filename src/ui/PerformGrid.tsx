@@ -21,6 +21,8 @@ export interface GridActions {
   duplicate: (row: number, zone: number) => void;
   /** Gives the clip its own copy of a look it shares, without opening Create. */
   makeUnique: (row: number, zone: number) => void;
+  /** Points a video whose file has moved at its new place. */
+  findFile: (videoId: string) => void;
   /** Opens the clip's look in Studio: a draft during a show. */
   editClip: (row: number, zone: number) => void;
   setBlend: (clipId: string, blend: Blend | null) => void;
@@ -89,6 +91,7 @@ function CellMenu({ x, y, clip, zone, set, show, actions, row, running, onClose 
     onKeyDown={e => { if (MENU_KEYS.has(e.key)) e.stopPropagation(); if (e.key === 'Escape') onClose(); }}>
     <strong>{clip.name}</strong>
     {!isLive && !isVideoId(clip.sourceId) && <button type="button" role="menuitem" onClick={() => act(() => actions.editClip(row, zone))}>Edit</button>}
+    {isVideoId(clip.sourceId) && <button type="button" role="menuitem" onClick={() => act(() => actions.findFile(clip.sourceId))}>Find…</button>}
     {!isLive && <button type="button" role="menuitem" onClick={() => act(() => actions.duplicate(row, zone))}>{isVideoId(clip.sourceId) ? 'Duplicate' : 'Duplicate and edit'}</button>}
     {unique && <button type="button" role="menuitem" disabled={running} title={running ? 'End the show to make this unique.' : 'Give this clip its own copy of the look'} onClick={() => act(() => actions.makeUnique(row, zone))}>Make unique</button>}
     <h4>Blend</h4><div className="pf-opts">{BLENDS.filter(b => !b.ceiling || zone === ZONE_COUNT - 1).map(b => chip(b.label, sameBlend(clip.blend, b.blend), () => actions.setBlend(clip.id, b.blend)))}</div>
@@ -99,7 +102,7 @@ function CellMenu({ x, y, clip, zone, set, show, actions, row, running, onClose 
   </div>;
 }
 
-export default function PerformGrid({ set, show, view, selected, actions }: { set: PerformanceSet; show: ShowDocument; view: PerformView; selected: { row: number; zone: number } | null; actions: GridActions }) {
+export default function PerformGrid({ set, show, view, faults, selected, actions }: { set: PerformanceSet; show: ShowDocument; view: PerformView; /** Why the wall cannot play a source, by id. */ faults: ReadonlyMap<string, string>; selected: { row: number; zone: number } | null; actions: GridActions }) {
   const [menu, setMenu] = useState<{ x: number; y: number; row: number; zone: number } | null>(null);
   const [sceneMenu, setSceneMenu] = useState<{ x: number; y: number; row: number } | null>(null);
   const [moveMenu, setMoveMenu] = useState<{ x: number; y: number; row: number } | null>(null);
@@ -137,6 +140,8 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
     return 'idle';
   };
   const readiness = (clip: Clip, state: CellState) => {
+    const fault = faults.get(clip.sourceId);
+    if (fault) return { tone: 'red', text: fault };
     if (!running || state === 'playing') return null;
     if (view.stuck.includes(clip.sourceId)) return { tone: 'red', text: 'Too heavy' };
     if (view.waiting.includes(clip.sourceId)) return { tone: 'amber', text: 'Loading' };
@@ -200,7 +205,7 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
         {scene.cells.map((clipId, zone) => {
           const clip = clipOf(clipId), state = stateOf(row, zone, clipId), ready = clip ? readiness(clip, state) : null, key = `${row}-${zone}`;
           return <button key={zone} type="button" data-cell={key} data-filled={clip ? 'true' : 'false'} data-state={state} draggable={!!clip && !running}
-            aria-label={`${scene.name}, ${set.zones[zone].name}: ${clip ? `${clip.name}${state === 'playing' ? ', playing' : state === 'queued' ? ', queued' : ''}` : 'empty'}`}
+            aria-label={`${scene.name}, ${set.zones[zone].name}: ${clip ? `${clip.name}${state === 'playing' ? ', playing' : state === 'queued' ? ', queued' : ''}${faults.has(clip.sourceId) ? `, ${faults.get(clip.sourceId)}` : ''}` : 'empty'}`}
             className={`pf-cell ${state} ${selected?.row === row && selected.zone === zone ? 'selected' : ''} ${lookDrag ? `drop-ok ${over === key ? 'drop-over' : ''}` : over === key ? 'over' : ''}`}
             onPointerDown={e => { if (running && e.button === 0 && !e.ctrlKey) actions.clickCell(row, zone); }}
             onClick={e => { if (!running || e.detail === 0) actions.clickCell(row, zone); }}

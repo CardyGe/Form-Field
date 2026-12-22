@@ -1,6 +1,7 @@
 // Perform stage 6: Check Set (read-only warnings) and Import Map scenes (a one-time copy).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { wallFaults } from '../src/perform/faults';
 import { checkSet } from '../src/perform/check-set';
 import { importMapScenes } from '../src/perform/import-scenes';
 import { createShow, LIVE_SOURCE_ID, MAX_SOURCES, type Shape, type ShowDocument } from '../src/map/show';
@@ -292,4 +293,21 @@ test('Moiré is counted by its fastest fringe at the clip speed, after its own S
   assert.equal(flashes({ moireSafety: 1, moireSlide: 6 }, 4).length, 0, 'Show holds it at 2.5');
   assert.match(flashes({ moireSafety: 2, moireSlide: 6, moireOrbit: 0, moireSweep: 0, moireCycle: 0 }, 4)[0].message, /6\.0 times a second: Moiré/);
   assert.equal(flashes({ moireSafety: 2, moireSlide: 6, moireOrbit: 0, moireSweep: 0, moireCycle: 0, motion: 0 }, 4).length, 0);
+});
+
+test('a clip whose video file is gone is a problem naming the clip, and the wall says which looks it cannot play', () => {
+  const show = createShow();
+  show.videos = [{ id: 'video-1', path: '/gone.mp4', name: 'gone.mp4', speed: 1, tempoSync: null }];
+  show.performance.clips = [{ id: 'c', name: 'Gone', sourceId: 'video-1', hueOffset: 0, blend: null, audioBand: 'level' }];
+  show.performance.scenes = [{ id: 's', name: 'S', cells: ['c', ...Array(7).fill(null)], includeProtected: false, follow: null }];
+  const found = (missing?: ReadonlySet<string>) => checkSet(show, { missing }).filter(r => /missing its file/.test(r.message));
+  assert.deepEqual(found(new Set(['video-1'])).map(r => [r.level, r.zone]), [['error', 0]]);
+  assert.deepEqual(found(), []);
+
+  const faults = wallFaults({
+    failing: [{ id: 'broken', failed: true, reason: 'x' }, { id: 'ninth', reason: 'more than 8 instruments are playing at once' }],
+    videos: { 'video-1': { state: 'missing', playsAs: null }, 'video-2': { state: 'unplayable', playsAs: null }, 'video-3': { state: 'loading', playsAs: null } },
+  });
+  assert.deepEqual([...faults], [['broken', 'Can’t play'], ['video-1', 'File missing'], ['video-2', 'Can’t play']]);
+  assert.equal(wallFaults(null).size, 0);
 });

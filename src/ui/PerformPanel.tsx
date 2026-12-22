@@ -11,6 +11,8 @@ import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { presetComposition, type EditAction } from '../map/editor';
 import { checkSet } from '../perform/check-set';
+import { videoMissing, videoUrl } from '../map/videoUrl';
+import { wallFaults } from '../perform/faults';
 import { importMapScenes } from '../perform/import-scenes';
 import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, uniqueCopy, zonesFromGroups, zonesSharingSource } from '../perform/grid-edit';
 import { liveTarget } from '../perform/live-dials';
@@ -22,7 +24,7 @@ import { MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } fro
 import ControllerSurface from './ControllerSurface';
 import LiveDials from './LiveDials';
 import MapMenu, { type MenuEntry } from './MapMenu';
-import { newSourceId, randomSeed } from './mapActions';
+import { findVideo, newSourceId, randomSeed } from './mapActions';
 import PerformGrid, { type GridActions } from './PerformGrid';
 import { dropRefusal, parseLook, sayDrop } from '../looks/drag';
 import { onLibraryPick, setLibraryTarget } from '../looks/target';
@@ -227,6 +229,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     linkClip: (row, zone, clipId) => { edit(setCell(current(), row, zone, clipId, inUse())); },
     clear: (row, zone) => { edit(setCell(current(), row, zone, null, inUse())); },
     duplicate,
+    findFile: videoId => { const video = map.currentShow().videos.find(v => v.id === videoId); if (video) void findVideo(video, action => apply(action)); },
     editClip,
     setBlend: (clipId, blend) => { edit(changeClip(current(), clipId, { blend })); },
     setBand: (clipId, audioBand) => { edit(changeClip(current(), clipId, { audioBand })); },
@@ -290,6 +293,17 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   };
   const timed = useMemo(() => Object.fromEntries(set.clips.filter(c => view.prepareMs[c.sourceId] !== undefined).map(c => [c.id, view.prepareMs[c.sourceId]])), [set.clips, view.prepareMs]);
   const canStart = map.loaded && set.scenes.some(s => s.cells.some(c => c !== null));
+  const faults = useMemo(() => wallFaults(map.wallState), [map.wallState]);
+  // Check Set looks for the files itself, so it can say so before the projector is open.
+  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
+  const videoFiles = map.show.videos.map(v => `${v.id} ${v.path}`).join('\n');
+  useEffect(() => {
+    if (!checkOpen || !map.desktop) return;
+    let current = true;
+    void Promise.all(map.currentShow().videos.map(async v => await videoMissing(videoUrl(v.path)) ? [v.id] : [])).then(ids => { if (current) setMissing(new Set(ids.flat())); });
+    return () => { current = false; };
+  }, [checkOpen, videoFiles, map.desktop]);
+  const heavy = view.stuck.filter(id => !faults.has(id));
   const line = nextLine(view, set, canStart);
 
   const stateKey = rehearsal ? 'rehearsing' : view.running ? 'running' : 'stopped';
@@ -326,7 +340,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
         <div className="pf-notices" role="status" title={[note, ...view.notices].filter(Boolean).join('\n')}>
           {draftName !== null && <span>Draft of {draftName} is open <button type="button" className="pf-head-btn" onClick={onOpenDraft}>Back to draft</button></span>}
           {note && <span>{note}</span>}
-          {view.stuck.length > 0 && <span className="bad"><i className="pf-dot-red" />{view.stuck.length === 1 ? 'A look is' : `${view.stuck.length} looks are`} too heavy to get ready. The zone keeps its current look.</span>}
+          {heavy.length > 0 && <span className="bad"><i className="pf-dot-red" />{heavy.length === 1 ? 'A look is' : `${heavy.length} looks are`} too heavy to get ready. The zone keeps its current look.</span>}
           {view.notices.map(n => <span key={n} className="bad">{n}</span>)}
         </div>
       </div>
@@ -350,7 +364,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     </div>
     <div className="pf-main">
       <div className="pf-grid-area">
-        <PerformGrid set={set} show={map.show} view={view} selected={selected} actions={actions} />
+        <PerformGrid set={set} show={map.show} view={view} faults={faults} selected={selected} actions={actions} />
       </div>
       <LiveDials knobPins={map.show.knobPins} target={dialTarget} running={view.running} shared={dialTarget ? zonesSharingSource(set, dialTarget.sourceId) : []} busy={!!dialTarget && sourceBusy(dialTarget.sourceId)}
         dispatch={(action, merge) => { const ok = map.dispatch(action, merge); if (!ok) sayRefusal(map.currentRefusal() ?? ''); return ok; }} />
@@ -359,7 +373,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     {launchMenu && <MapMenu x={launchMenu.x} y={launchMenu.y} label="Launch timing" onClose={closeLaunchMenu} entries={QUANTIZE.map((q): MenuEntry => ({ kind: 'item', label: q.label, checked: set.launchQuantize === q.value, onSelect: () => { edit({ ...current(), launchQuantize: q.value }); } }))} />}
     {checkOpen && <aside className="pf-sound pf-check" aria-label="Check Set" data-controller-keys>
       <div className="pf-aside-head"><strong>Check Set</strong><button type="button" className="pf-head-btn" aria-label="Close Check Set" onClick={() => setCheckOpen(false)}>Close</button></div>
-      <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed, midiInputs: MIDIMIX_PERFORM_INPUTS }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
+      <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed, missing, midiInputs: MIDIMIX_PERFORM_INPUTS }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
     </aside>}
     {zoneMenu && <MapMenu x={zoneMenu.x} y={zoneMenu.y} label={`Place for zone ${zoneMenu.zone + 1}`} entries={zoneEntries(zoneMenu.zone)} onClose={() => setZoneMenu(null)} />}
     {confirming && <div className="pf-confirm" role="dialog" aria-modal="true" aria-label="End the show?" onKeyDown={e => { if (e.key === 'Escape') setConfirming(false); }}>
