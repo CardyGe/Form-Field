@@ -6,6 +6,7 @@ import { LookPreviews } from './lookPreviews';
 import { parsePixelField } from '../map/geometry';
 import { isCurved } from '../map/outline';
 import { shouldCommit } from '../map/keys';
+import { EditGrouper } from '../map/undo-group';
 import type { Shape } from '../map/show';
 import { BORDER_MAX, BRIGHTNESS_MAX, GLOW_MAX, MAX_NAME_LENGTH, SOFT_EDGE_MAX, SPEED_RANGE, STAGE_SIZE, ZOOM_RANGE, isShapeLocked, type Placement, type PlacementKind } from '../map/show';
 import { ownCornersPinnable } from '../map/placement';
@@ -72,6 +73,8 @@ let lastTab: 'shape' | 'effect' | 'sound' = 'shape';
 /** The Details panel: the selected shape's name, colour, what it plays, its edge, shape tools and its chosen point. */
 export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, linked, setLinked, liveStatus = null, videoStatus = {} }: { videoStatus?: Record<string, { state: string; playsAs: number | null }>; liveStatus?: { running: boolean; state: string; midimix?: import('../morphogen/midimix-mode').MidimixStatus | null } | null; map: Map; onEditInStudio?: (sourceId: string, shapeId: string) => void; setNote: (text: string | null) => void; onOpenLooks: () => void; linked: boolean; setLinked: (on: boolean) => void }) {
   const act = mapActions(map);
+  /** A colour picker sends every colour it passes: one drag through it is one undo step. */
+  const colours = useRef(new EditGrouper());
   const [tab, setTab] = useState<'shape' | 'effect' | 'sound'>(lastTab);
   const chooseTab = (t: 'shape' | 'effect' | 'sound') => { lastTab = t; setTab(t); };
   const [grid, setGrid] = useState({ rows: '2', cols: '2', gap: '0', spread: true });
@@ -120,7 +123,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
     const colour = text.trim();
     if (!/^#[0-9a-f]{6}$/i.test(colour)) { setNote('Colour must look like #rrggbb'); return; }
     setNote(null);
-    if (colour !== shape.colour) map.dispatch({ type: 'setColour', shapeId: shape.id, colour });
+    if (colour !== shape.colour) map.dispatch({ type: 'setColour', shapeId: shape.id, colour }, colours.current.burst(`colour-${shape.id}`));
   };
   const commitPosition = (axis: 'x' | 'y', text: string) => {
     if (!point || map.selectedIndex === null) return;
@@ -132,7 +135,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
   };
   const border = shape.border;
   const borderMode = border.colour === 'shape' || border.colour === 'palette' ? border.colour : 'fixed';
-  const setBorder = (changes: Partial<typeof border>) => map.dispatch({ type: 'setBorder', shapeId: shape.id, border: { ...border, ...changes } });
+  const setBorder = (changes: Partial<typeof border>, merge?: string) => map.dispatch({ type: 'setBorder', shapeId: shape.id, border: { ...border, ...changes } }, merge);
   const gridReady = shape.points.length === 4 && !shape.points.some(isCurved) && shape.holes.length === 0;
   const makeGrid = () => {
     const rows = Number(grid.rows), cols = Number(grid.cols), gap = Number(grid.gap);
@@ -207,7 +210,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
       <div className="map-field">Tint<div className="map-tints" role="group" aria-label="Tint">{TINTS.map(([name, colour]) =>
         <button key={colour} type="button" className="map-tint" aria-pressed={shape.tint === colour} aria-label={`Tint ${name}`} title={name} disabled={locked} style={{ background: colour }}
           onClick={() => map.dispatch({ type: 'setLook', shapeId: shape.id, tint: colour })} />)}
-        <label className="map-tint custom" title="Any tint"><input type="color" aria-label="Tint colour" value={shape.tint} disabled={locked} onChange={e => map.dispatch({ type: 'setLook', shapeId: shape.id, tint: e.target.value.toLowerCase() })} /></label></div></div>
+        <label className="map-tint custom" title="Any tint"><input type="color" aria-label="Tint colour" value={shape.tint} disabled={locked} onChange={e => map.dispatch({ type: 'setLook', shapeId: shape.id, tint: e.target.value.toLowerCase() }, colours.current.burst(`tint-${shape.id}`))} /></label></div></div>
     </Section>}
 
     {group && <GroupCard map={map} group={group} />}
@@ -223,7 +226,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
             <option value="palette">Instrument palette</option>
             <option value="fixed">Fixed colour</option>
           </select></label>
-          {borderMode === 'fixed' && <label className="map-field">Border fixed colour<input type="color" aria-label="Border hex" value={border.colour} disabled={locked} onChange={e => setBorder({ colour: e.target.value.toLowerCase() })} /></label>}
+          {borderMode === 'fixed' && <label className="map-field">Border fixed colour<input type="color" aria-label="Border hex" value={border.colour} disabled={locked} onChange={e => setBorder({ colour: e.target.value.toLowerCase() }, colours.current.burst(`border-${shape.id}`))} /></label>}
           <SliderField key={`glow-${shape.id}`} label="Glow" value={border.glow} min={0} max={GLOW_MAX} step={1} unit=" px" disabled={locked} onCommit={glow => setBorder({ glow })} />
           <BorderRunFields map={map} shape={shape} locked={locked} />
         </>}
