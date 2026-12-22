@@ -155,7 +155,8 @@ const CHECKS = [
       const rows = await page.evaluate(async () => {
         const q = window.ct, rows = [];
         const kinds = [...new Set(q.m.PRESETS.map(p => p.kind)), 'image'];
-        const make = (kind, params) => kind === 'image' ? q.soft(params) : q.layer(kind, q.m.PRESETS.find(p => p.kind === kind).id, params);
+        // Its own id each time: a living pattern (Morphogen) then grows afresh from its seed instead of moving on between the two draws.
+        const make = (kind, params) => ({ ...(kind === 'image' ? q.soft(params) : q.layer(kind, q.m.PRESETS.find(p => p.kind === kind).id, params)), id: crypto.randomUUID() });
         // The two kinds with the most over-range light are also held at other phases.
         const jobs = kinds.flatMap(kind => (['sculpture', 'livingink'].includes(kind) ? [0, .9, 2.5, 5] : [.9]).map(phase => ({ kind, phase })));
         for (const { kind, phase } of jobs) for (const transparent of [false, true]) {
