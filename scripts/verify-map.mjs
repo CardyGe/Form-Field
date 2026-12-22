@@ -1430,10 +1430,15 @@ try {
     await settings.getByRole('button', { name: 'Add Pixel sort', exact: true }).click();
     await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
     names.push('Pixel sort');
+    await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
+    await settings.getByRole('group', { name: 'Effect groups', exact: true }).getByRole('button', { name: 'Warp', exact: true }).click();
+    await settings.getByRole('button', { name: 'Add Strata', exact: true }).click();
+    await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
+    names.push('Strata');
     await studio.getByRole('button', { name: 'Lock Shape 1' }).click();
     // Every control each effect shows at its defaults once added: sliders (each with its number box) and choices.
     // The counts keep the check from passing on an empty panel, for effects with no choices too.
-    const least = { VHS: [7, 0], Dropout: [4, 1], CRT: [7, 2], 'JPEG damage': [5, 0], Databend: [5, 2], 'Pixel sort': [6, 2] };
+    const least = { VHS: [7, 0], Dropout: [4, 1], CRT: [7, 2], 'JPEG damage': [5, 0], Databend: [5, 2], 'Pixel sort': [6, 2], Strata: [7, 1] };
     for (const name of names) {
       await settings.getByRole('button', { name: `${name} settings`, exact: true }).click();
       const [sliders, choices] = least[name];

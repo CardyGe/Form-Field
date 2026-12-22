@@ -1,11 +1,13 @@
 // Look sheets for one instrument: every look at four phases (16:9 and 9:16), and eight close frames of the first look for judging motion.
-// Run: node scripts/render-instrument-looks.mjs <kind> [look-id]
+// Run: node scripts/render-instrument-looks.mjs <kind> [look-id] [--video]   (--video adds one 10 s loop per look; needs ffmpeg)
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
-const kind=process.argv[2],one=process.argv[3];if(!kind)throw Error('Name an instrument kind');
+const kind=process.argv[2],one=process.argv.slice(3).find(a=>!a.startsWith('--'));if(!kind)throw Error('Name an instrument kind');
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/looks',kind);
 await fs.mkdir(out,{recursive:true});
 await build({stdin:{contents:`export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset} from './src/core/project';export {INSTRUMENTS} from './src/core/instruments';`,resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile:path.join(out,'renderer.js'),logLevel:'silent'});
@@ -24,10 +26,19 @@ try{
   result.wide=await sheet(4*480,looks.length*270,async c=>{for(const [j,id] of looks.entries())for(let k=0;k<4;k++)await cell(c,id,k*TAU/4+.3,960,540,k*480,j*270,480,270);});
   result.tall=await sheet(looks.length*2*200,356,async c=>{for(const [j,id] of looks.entries())for(let k=0;k<2;k++)await cell(c,id,k*TAU/2+.3,720,1280,(j*2+k)*200,0,200,356);});
   result.motion=await sheet(4*480,2*270,async c=>{for(let k=0;k<8;k++)await cell(c,looks[0],.3+k*TAU/60,960,540,(k%4)*480,Math.floor(k/4)*270,480,270);});
-  result.full=await sheet(1920,1080,async c=>cell(c,looks[0],1.9,1920,1080,0,0,1920,1080));
+  for(const id of looks)result[id]=await sheet(1920,1080,async c=>cell(c,id,1.9,1920,1080,0,0,1920,1080));
   r.dispose();return result;
  },{kind,one});
  for(const [name,data] of Object.entries(sheets))await fs.writeFile(path.join(out,name+'.png'),Buffer.from(data,'base64'));
  if(errors.length)throw Error(errors.join('\n').slice(0,4000));
+ if(process.argv.includes('--video')){
+  const looks=await page.evaluate(({kind,one})=>import('./renderer.js').then(m=>{window.video={m,r:new m.StudioRenderer(document.querySelector('canvas'))};return m.INSTRUMENTS.find(i=>i.kind===kind).looks.map(l=>l.id).filter(id=>!one||id===one);}),{kind,one});
+  for(const id of looks){
+   const ff=spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-framerate','30','-i','-','-c:v','libx264','-crf','18','-pix_fmt','yuv420p',path.join(out,id+'.mp4')],{stdio:['pipe','inherit','inherit']}),done=once(ff,'close');
+   for(let i=0;i<300;i+=10)for(const f of await page.evaluate(async({kind,id,i})=>{const {m,r}=window.video,p={...m.createProject(),layers:[m.applyPreset(m.createLayer(kind),id)]},list=[];
+    for(let k=i;k<i+10;k++){r.render(p,k/300*Math.PI*2,1280,720);const b=new Uint8Array(await (await new Promise(done=>document.querySelector('canvas').toBlob(done,'image/jpeg',.95))).arrayBuffer());let s='';for(let o=0;o<b.length;o+=32768)s+=String.fromCharCode(...b.subarray(o,o+32768));list.push(btoa(s));}return list;},{kind,id,i}))if(!ff.stdin.write(Buffer.from(f,'base64')))await once(ff.stdin,'drain');
+   ff.stdin.end();const [code]=await done;if(code)throw Error('ffmpeg failed for '+id);
+  }
+ }
  console.log('Sheets in '+out);
 }finally{await app.close();}

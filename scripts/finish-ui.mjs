@@ -6,5 +6,5 @@ export async function openFinish(page, name) {
   const row = page.getByRole('button', { name: `${name} settings`, exact: true });
   if (await row.count()) return row.click();
   await page.getByRole('button', { name: 'Add effect', exact: true }).click();
-  await page.getByRole('button', { name: `Add ${name}`, exact: true }).click();
+  await page.locator('.finish-picker').getByRole('button', { name: `Add ${name}`, exact: true }).click(); // the Library may offer an instrument by the same name
 }

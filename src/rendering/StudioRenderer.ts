@@ -37,11 +37,13 @@ import { MeridianGovernor, type MeridianQuality } from '../meridian/governor';
 import { BLUE_NOISE_SIZE, blueNoise, printActive, printShimmerShift, printUniforms, retroColours } from './print-screen';
 import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap } from './bloom';
 import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, whiteBalance } from './colour-lens';
-import { layerWarpView, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
+import { currentFragment, currentRows, driverBlurFragment, driverFragment, driverRows, layerWarpView, lumaSigma, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
 import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive } from './tiles';
 import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
-import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
+import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
+import { StrataHold, ownsStrata, strataActive, strataSettings } from './strata';
+import { StrataPass } from './StrataPass';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
 import { packDroplets, liquidPackKey, LIQUID_BINS, LIQUID_SLOTS } from './liquid-pack';
@@ -94,8 +96,8 @@ interface FeedbackState {
   settle: { key: string; frame: number; step: number; a: THREE.WebGLRenderTarget; b: THREE.WebGLRenderTarget } | null;
   spare: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null;
 }
-/** Seeks in the preview warm up with at most this many source renders at once. */
-const PREVIEW_WARMUP = 60;
+/** A seek in the preview draws at most this many earlier frames at once; playing or the paused settle fills in the rest. */
+const PREVIEW_WARMUP = 6;
 /** The preview steps through short forward jumps instead of warming up again. */
 const PREVIEW_STEP_LIMIT = 8;
 /** Background settle source renders per preview frame while paused. */
@@ -303,6 +305,11 @@ export class StudioRenderer {
   });
   /** Warp finish: one target shared by all layers, built on first use. */
   private warpTarget: THREE.WebGLRenderTarget | null = null;
+  /** Strata's programs and targets, while a visible layer uses it. */
+  private strata: StrataPass | null = null;
+  /** Set by a live show only: how long the phase really takes to go round. */
+  private liveLoop: number | undefined;
+  private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
     uBendAmount: { value: 0 }, uBendField: { value: 0 }, uBendScale: { value: 3 }, uBendDirection: { value: new THREE.Vector2(1, 0) },
@@ -310,12 +317,22 @@ export class StudioRenderer {
     uBendPoints: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
     uLiquidAmount: { value: 0 }, uLiquidStyle: { value: 0 }, uLiquidScale: { value: 2 }, uLiquidSteps: { value: 6 }, uLiquidDetail: { value: 3 },
     uLiquidTurn: { value: 0 }, uLiquidTrail: { value: 0 }, uLiquidChroma: { value: 0 }, uLiquidDrift: { value: new THREE.Vector2(1, 0) },
-    uBelow: { value: null }, uLumaAmount: { value: 0 }, uLumaSource: { value: 0 }, uLumaChannel: { value: 0 }, uLumaMode: { value: 0 },
-    uLumaDirection: { value: new THREE.Vector2(0, 1) }, uLumaThreshold: { value: 0 }, uLumaSoft: { value: .2 }, uLumaChroma: { value: 0 },
+    uCurrent: { value: null }, uCurrentCover: { value: new THREE.Vector2(1, 1) }, uCurrentScale: { value: new THREE.Vector4() },
+    uDriver: { value: null }, uLumaAmount: { value: 0 }, uLumaSource: { value: 0 }, uLumaMode: { value: 0 },
+    uLumaDirection: { value: new THREE.Vector2(0, 1) }, uLumaSoft: { value: .2 }, uLumaChroma: { value: 0 },
     uPolarAmount: { value: 0 }, uPolarMode: { value: 0 }, uPolarCentre: { value: new THREE.Vector2() }, uPolarTwist: { value: 0 },
     uMirrorAmount: { value: 0 }, uMirrorMode: { value: 0 }, uMirrorSegments: { value: 6 }, uMirrorTurn: { value: 0 },
     uLayerView: { value: new THREE.Matrix3() }, uLayerInverse: { value: new THREE.Matrix3() }, uLayerMoved: { value: 0 }, uLayerBounded: { value: 0 }, uLayerExtent: { value: new THREE.Vector2(1, 1) }, uPictureInset: { value: new THREE.Vector2(0, 0) },
   });
+  /** Liquid's current and Luma Warp's softened driver, each drawn just before the warp that reads it. */
+  private currentTarget: THREE.WebGLRenderTarget | null = null;
+  private driverTargets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null = null;
+  private readonly current = material(currentFragment, {
+    uCover: { value: new THREE.Vector2(1, 1) },
+    ...Object.fromEntries(['uSeed', 'uLiquidDrift', 'uLiquidScale', 'uLiquidTurn', 'uLiquidStyle', 'uLiquidDetail'].map(key => [key, this.warp.uniforms[key]])),
+  });
+  private readonly driver = material(driverFragment, { uSource: { value: null }, uPixel: { value: new THREE.Vector2() }, uTaps: { value: 1 }, uLumaThreshold: { value: 0 }, uLumaChannel: { value: 0 } });
+  private readonly driverBlur = material(driverBlurFragment, { uSource: { value: null }, uStep: { value: new THREE.Vector2() } });
   /** Material tiles: the cell colours and the rebuilt layer, shared by all layers and built on first use. */
   private tileCells: THREE.WebGLRenderTarget | null = null;
   private tileTarget: THREE.WebGLRenderTarget | null = null;
@@ -332,7 +349,7 @@ export class StudioRenderer {
     uLedScan: { value: 0 }, uLedFlicker: { value: 0 }, uLedCycles: { value: 10 }, uLedGapOn: { value: 1 }, uLedGap: { value: new THREE.Color() },
     uGlyphs: { value: null }, uCharGrid: { value: new THREE.Vector2(1, 1) }, uCharCellUv: { value: new THREE.Vector2(1, 1) }, uCharCellPx: { value: new THREE.Vector2(1, 1) },
     uCharOrigin: { value: 0 }, uCharAmount: { value: 0 }, uCharCount: { value: 2 }, uCharColumns: { value: 2 }, uCharGlyphPx: { value: GLYPH_PX }, uCharSpread: { value: GLYPH_SPREAD },
-    uCharContrast: { value: 1 }, uCharInkOn: { value: 0 }, uCharGapOn: { value: 1 }, uCharSwaps: { value: 0 }, uCharSwapChance: { value: 0 },
+    uCharContrast: { value: 1 }, uCharBrightness: { value: 1 }, uCharInkOn: { value: 0 }, uCharGapOn: { value: 1 }, uCharSwaps: { value: 0 }, uCharSwapChance: { value: 0 },
     uCharInk: { value: new THREE.Color() }, uCharGap: { value: new THREE.Color() },
     uTileGrid: { value: new THREE.Vector2(1, 1) }, uTileCellUv: { value: new THREE.Vector2(1, 1) }, uTileCellPx: { value: new THREE.Vector2(1, 1) }, uTileLight: { value: new THREE.Vector2(-1, 0) },
     uTileOrigin: { value: 0 }, uTileAmount: { value: 0 }, uTileStyle: { value: 0 }, uTileGrout: { value: .12 }, uTileRelief: { value: .5 }, uTileJitter: { value: .3 },
@@ -817,6 +834,7 @@ export class StudioRenderer {
     this.assertUsable();
     if (revision === this.prepareRevision) await this.compileKaleidoscope(project);
     if (revision === this.prepareRevision) await this.compileSort(project);
+    if (revision === this.prepareRevision) await this.compileStrata(project);
     this.assertUsable();
     const morphogens = project.layers.filter(layer => layer.visible && layer.kind === 'morphogen');
     if (morphogens.length && revision === this.prepareRevision) {
@@ -880,10 +898,20 @@ export class StudioRenderer {
    */
   private async compileSort(project: Project): Promise<void> {
     if (!project.layers.some(layer => layer.visible && sortActive(layer))) return;
+    await this.compileAhead([...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]);
+  }
+
+  private async compileStrata(project: Project): Promise<void> {
+    if (!project.layers.some(layer => layer.visible && strataActive(layer))) return;
+    await this.compileAhead((this.strata ??= new StrataPass()).programs);
+  }
+
+  /** Links programs before they are first drawn. The wait is capped. */
+  private async compileAhead(programs: THREE.ShaderMaterial[]): Promise<void> {
     const shown = this.quad.material, bound = this.renderer.getRenderTarget(), ready: Promise<unknown>[] = [];
     this.renderer.setRenderTarget(this.source);
     try {
-      for (const program of [...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]) {
+      for (const program of programs) {
         this.quad.material = program;
         ready.push(this.renderer.compileAsync(this.quadScene, this.quadCamera));
       }
@@ -1341,7 +1369,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
         : slitActive(original) ? this.slitSource(original, wrapped, total, duration)
         : this.drawSource(layer, drawPhase, original, duration, smokeAudio, signals, orbitalClock);
       const warped = warpActive(original) ? this.warpSource(original, layer, sourceTexture, below.texture, wrapped, width, height) : sourceTexture;
-      const lensed = lensActive(original) ? this.lensSource(original, layer, warped, wrapped, width, height) : warped;
+      const strata = strataActive(original) ? this.strataSource(layer, warped, wrapped, width, height) : warped;
+      const lensed = lensActive(original) ? this.lensSource(original, layer, strata, wrapped, width, height) : strata;
       const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
       const finished = tilesActive(original) ? this.tileSource(original, layer, sorted, wrapped, width, height) : sorted;
       const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
@@ -1468,11 +1497,11 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uLiquidChroma.value = number(layer, 'liquidChroma', 0);
     (u.uLiquidDrift.value as THREE.Vector2).set(Math.cos(drift), Math.sin(drift));
     const lumaAngle = number(layer, 'lumaWarpAngle', 90) * Math.PI / 180;
-    u.uBelow.value = below; u.uLumaAmount.value = luma;
-    u.uLumaSource.value = Math.round(number(layer, 'lumaWarpSource', 0)); u.uLumaChannel.value = Math.round(number(layer, 'lumaWarpChannel', 0));
+    u.uLumaAmount.value = luma;
+    u.uLumaSource.value = Math.round(number(layer, 'lumaWarpSource', 0));
     u.uLumaMode.value = Math.round(number(layer, 'lumaWarpMode', 0));
     (u.uLumaDirection.value as THREE.Vector2).set(Math.cos(lumaAngle), Math.sin(lumaAngle));
-    u.uLumaThreshold.value = number(layer, 'lumaWarpThreshold', 0); u.uLumaSoft.value = number(layer, 'lumaWarpSoft', .2);
+    u.uLumaSoft.value = number(layer, 'lumaWarpSoft', .35);
     u.uLumaChroma.value = number(layer, 'lumaWarpChroma', 0);
     // Positive Y is down the screen, the same as a layer's position.
     u.uPolarAmount.value = polar; u.uPolarMode.value = Math.round(number(layer, 'polarMode', 0));
@@ -1490,8 +1519,51 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uLayerBounded.value = Number(picture.bounded);
     (u.uLayerExtent.value as THREE.Vector2).set(picture.extent[0], picture.extent[1]);
     (u.uPictureInset.value as THREE.Vector2).set(picture.inset[0], picture.inset[1]);
+    // A read strays past the frame by Warp's push and Liquid's own travel, half a frame height each at most.
+    if (liquid > 0) this.bakeCurrent(width / height, Math.min(1, (amount + liquid) * .5) + .02);
+    if (luma > 0) this.softenDriver(layer, Math.round(number(layer, 'lumaWarpSource', 0)) === 1 ? below : source, width, height);
     this.draw(this.warp, output);
     return output.texture;
+  }
+
+  private releaseWarp(): void {
+    for (const rt of [this.warpTarget, this.currentTarget, ...(this.driverTargets ?? [])]) rt?.dispose();
+    this.warpTarget = this.currentTarget = this.driverTargets = null;
+  }
+
+  /** Draws Liquid's current over the frame and `margin` frame heights past it, from the warp's own settings. */
+  private bakeCurrent(aspect: number, margin: number): void {
+    const u = this.warp.uniforms, rows = currentRows(u.uLiquidScale.value, u.uLiquidDetail.value);
+    // The target holds the widest margin, so animating the amounts only moves the part of it in use.
+    const field = this.currentTarget ??= target(), size = (margins: number) => [aspect + 2 * margins, 1 + 2 * margins].map(v => Math.min(this.maxTargetSize, Math.ceil(v * rows)));
+    const [fullW, fullH] = size(1.02), [w, h] = size(margin), cover = [aspect / 2 + margin, .5 + margin];
+    if (field.width !== fullW || field.height !== fullH) field.setSize(fullW, fullH);
+    field.viewport.set(0, 0, w, h);
+    (this.current.uniforms.uCover.value as THREE.Vector2).set(cover[0], cover[1]);
+    this.draw(this.current, field);
+    u.uCurrent.value = field.texture;
+    // Reads stop a texel short of the edge, where the filter would reach past what was drawn.
+    (u.uCurrentCover.value as THREE.Vector2).set(cover[0] * (1 - 2 / w), cover[1] * (1 - 2 / h));
+    (u.uCurrentScale.value as THREE.Vector4).set(w / fullW / (2 * cover[0]), h / fullH / (2 * cover[1]), w / fullW / 2, h / fullH / 2);
+  }
+
+  /** Draws the tones that drive Luma Warp, softened over an area, so grain and fine lines push together and never shred. */
+  private softenDriver(layer: Layer, from: THREE.Texture, width: number, height: number): void {
+    const soft = Math.max(0, number(layer, 'lumaWarpSoft', .35)), rows = driverRows(soft, height), cols = Math.max(1, Math.round(width * rows / height));
+    const wide = () => { const rt = target(); rt.texture.wrapS = rt.texture.wrapT = THREE.MirroredRepeatWrapping; return rt; };
+    const [a, b] = this.driverTargets ??= [wide(), wide()];
+    for (const rt of [a, b]) if (rt.width !== cols || rt.height !== rows) rt.setSize(cols, rows);
+    const d = this.driver.uniforms, blur = this.driverBlur.uniforms, step = blur.uStep.value as THREE.Vector2;
+    d.uSource.value = from; (d.uPixel.value as THREE.Vector2).set(1 / cols, 1 / rows); d.uTaps.value = Math.min(4, Math.ceil(height / rows / 2 - 1e-6));
+    if (rows === height) d.uTaps.value = 1;
+    d.uLumaThreshold.value = number(layer, 'lumaWarpThreshold', 0); d.uLumaChannel.value = Math.round(number(layer, 'lumaWarpChannel', 0));
+    this.draw(this.driver, a);
+    if (soft > 0) {
+      const sigma = lumaSigma(soft);
+      blur.uSource.value = a.texture; step.set(sigma * height / width, 0); this.draw(this.driverBlur, b);
+      blur.uSource.value = b.texture; step.set(0, sigma); this.draw(this.driverBlur, a);
+    }
+    this.warp.uniforms.uDriver.value = a.texture;
   }
 
   /**
@@ -1551,6 +1623,21 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   }
 
   /**
+   * Strata, after Warp and before Colour and Lens, so Warp bends the picture the lines are read from and Colour and Lens
+   * recolours the lines. Stateless: the flow is a function of the wrapped phase, capped by the loop's real length.
+   */
+  private strataSource(layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    const loop = this.liveLoop ?? this.loopSeconds;
+    let hold: StrataHold | undefined;
+    if (this.liveLoop !== undefined && !(hold = this.strataHolds.get(layer.id))) this.strataHolds.set(layer.id, hold = new StrataHold());
+    const settings = strataSettings(layer.params, layer.palette, phase, loop, hold?.at(layer.params, phase, loop));
+    if (ownsStrata(layer)) settings.amount = 1;
+    // An animated amount can rest at zero, where there is nothing to do.
+    if (settings.amount <= 0) return source;
+    return (this.strata ??= new StrataPass()).render(source, settings, width, height, this.maxTargetSize, (m, t) => this.draw(m, t));
+  }
+
+  /**
    * Pixel sort, after Colour and Lens and before the tile pass: maps the layer into a buffer of sort lines, finds runs,
    * sorts each line with a bitonic network on (run start, value, index) keys in RG32F, then maps each frame pixel back
    * to the nearest sample's gathered colour. Pixels move whole, so over-range light and alpha travel intact. Stateless:
@@ -1572,7 +1659,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // diagonal), Rays and Rings from a corner (the largest radius). Turning Across (Spin or a modulated angle) holds it
     // from the start; otherwise any growth past the first allocation jumps straight to it, so a live Angle or Centre
     // drag reallocates at most once.
-    const diagonal = Math.min(most, Math.ceil(Math.hypot(width, height) - 1e-6)), turning = !polar && (spin !== 0 || !!original.modulations.sortAngle);
+    const diagonal = Math.min(most, Math.ceil(Math.hypot(width, height) / sortPixel(width, height) - 1e-6)), turning = !polar && (spin !== 0 || !!original.modulations.sortAngle);
     const corner = polar && sortPolar(width, height, shape, .5, .5, most);
     const [holdW, holdH] = corner ? [corner.samples, corner.lines] : [Math.min(4096, 2 ** Math.floor(Math.log2(most)), diagonal), diagonal];
     const [needW, needH] = turning ? [holdW, holdH] : [w, h];
@@ -1615,7 +1702,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     run.uColour.value = colour.texture; geo.uBy.value = Math.min(2, Math.max(0, Math.round(number(layer, 'sortBy', 0))));
     // Not clamped after the swing: a range swung past 0 or 1 still holds what lies inside it.
     // A reversed pair still sorts the range between them.
-    const low = number(layer, 'sortLow', .25), high = number(layer, 'sortHigh', .8);
+    const low = number(layer, 'sortLow', .08), high = number(layer, 'sortHigh', 1);
     [geo.uLow.value, geo.uHigh.value] = swingRange(Math.min(low, high), Math.max(low, high), number(layer, 'sortSwingDepth', .15), Math.round(number(layer, 'sortSwing', 0)), phase);
     geo.uInvert.value = Math.round(number(layer, 'sortInvert', 0)); run.uReverse.value = Math.round(number(layer, 'sortReverse', 0));
     const runLength = Math.min(2048, Math.max(2, number(layer, 'sortLength', 400)));
@@ -1736,7 +1823,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       (u.uCharGrid.value as THREE.Vector2).set(charGrid.cols, charGrid.rows); u.uCharOrigin.value = ledCols;
       (u.uCharCellUv.value as THREE.Vector2).set(charGrid.cellUv[0], charGrid.cellUv[1]);
       (u.uCharCellPx.value as THREE.Vector2).set(charGrid.cellUv[0] * width, charGrid.cellUv[1] * height);
-      u.uCharContrast.value = number(layer, 'charContrast', 1);
+      u.uCharContrast.value = number(layer, 'charContrast', 1); u.uCharBrightness.value = Math.max(1, number(layer, 'charBrightness', 2.5));
       // 0 Layer colour, 1 Palette ink: swatch 1..6 of the layer's palette.
       const inkOn = Math.round(number(layer, 'charColour', 0)) === 1, ink = Math.min(6, Math.max(1, Math.round(number(layer, 'charInk', 1)))) - 1;
       u.uCharInkOn.value = Number(inkOn); (u.uCharInk.value as THREE.Color).set(layer.palette[ink] ?? DEFAULT_PALETTE[ink]);
@@ -1813,9 +1900,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
         u.uBright.value = within('crtBrightness', .5, 3, 1.3);
       } else {
         u.uFrames.value = frames; u.uChance.value = amount('dropChance');
-        u.uBands.value = Math.min(20, Math.max(1, Math.round(number(layer, 'dropBands', 4))));
+        u.uBands.value = Math.min(20, Math.max(1, Math.round(number(layer, 'dropBands', 8))));
         u.uFill.value = Math.min(2, Math.max(0, Math.round(number(layer, 'dropFill', 0))));
-        u.uBurst.value = Math.min(8, Math.max(1, Math.round(number(layer, 'dropBurst', 1))));
+        u.uBurst.value = Math.min(8, Math.max(1, Math.round(number(layer, 'dropBurst', 3))));
       }
       this.draw(program, output);
       input = output.texture; next = 1 - next;
@@ -1833,7 +1920,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const { width, height } = at;
     const within = (key: string, low: number, high: number, fallback: number) => Math.min(high, Math.max(low, number(layer, key, fallback)));
     // Changes come in pairs: a closing loop cannot change exactly once.
-    const block = within('jpegBlock', 4, 64, 8), chroma = within('jpegChroma', 0, 1, .5), swaps = 2 * Math.round(within('jpegGlitchSwaps', 0, 32, 4) / 2);
+    const block = within('jpegBlock', 4, 64, 24), chroma = within('jpegChroma', 0, 1, .8), swaps = 2 * Math.round(within('jpegGlitchSwaps', 0, 32, 4) / 2);
     const { cols, rows } = blockGrid(width, height, block), { n, nc } = jpegSamples(block, height);
     // Brightness blocks n x n texels each from the left, then colour blocks (2x2 brightness blocks each) nc x nc each.
     const chromaX = cols * n, gridW = chromaX + Math.ceil(cols / 2) * nc, gridH = Math.max(rows * n, Math.ceil(rows / 2) * nc);
@@ -1857,13 +1944,13 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     }
     this.draw(this.jpegRows, rowTerms);
     this.jpegColumns.uniforms.uGrid.value = rowTerms.texture;
-    jpegSteps(within('jpegQuality', 0, 1, .2), chroma, this.jpegStepTable);
+    jpegSteps(within('jpegQuality', 0, 1, .05), chroma, this.jpegStepTable);
     this.draw(this.jpegColumns, terms);
     this.jpegColumnsInverse.uniforms.uTerms.value = terms.texture;
     this.draw(this.jpegColumnsInverse, columns);
     const u = this.jpegRowsInverse.uniforms;
     u.uTerms.value = terms.texture; u.uColumns.value = columns.texture; (u.uBlocks.value as THREE.Vector2).set(cols, rows);
-    u.uChroma.value = chroma; u.uGlitch.value = within('jpegGlitch', 0, 1, 0);
+    u.uChroma.value = chroma; u.uGlitch.value = within('jpegGlitch', 0, 1, .12);
     u.uSlot.value = swaps > 0 ? Math.floor(at.frame * swaps / at.frames) : 0;
     this.draw(this.jpegRowsInverse, output);
   }
@@ -2204,9 +2291,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // Animated feedback needs the longest memory it reaches during the loop.
     let full = 0;
     for (let k = 0; k < 16; k++) full = Math.max(full, historyFrames(echoSettings(evaluateLayer(original, k * TAU / 16), k * TAU / 16)));
-    // Preview budgets count source renders, so time-sliced sources warm up and
-    // settle in fewer, costlier steps at a steady frame rate.
-    const cost = stepCost(original), previewWarmup = Math.min(full, Math.max(6, Math.floor(PREVIEW_WARMUP / cost)));
+    const previewWarmup = Math.min(full, PREVIEW_WARMUP);
+    let warmed = false;
     const changed = key !== state.key;
     const distance = state.frame < 0 ? Infinity : (frame - state.frame + total) % total;
     const warmUp = (frames: number) => {
@@ -2235,9 +2321,11 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     } else {
       warmUp(previewWarmup);
       if (!state.exact) this.startSettle(state, key, frame, full);
+      warmed = true;
     }
     state.key = key; state.frame = frame;
-    this.advanceSettle(original, state, key, frame, total, duration);
+    // The frame that warmed up has done enough: the settle starts on the next, so a jump never costs both at once.
+    if (!warmed) this.advanceSettle(original, state, key, frame, total, duration);
     return state.current.texture;
   }
 
@@ -2321,7 +2409,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     }
     if (!needs.driver && this.slitDriverTarget) { this.slitDriverTarget.dispose(); this.slitDriverTarget = null; slit.uDriver.value = this.fallback; }
     if (this.lensTarget && !project.layers.some(layer => layer.visible && lensActive(layer))) { this.lensTarget.dispose(); this.lensTarget = null; }
-    if (this.warpTarget && !project.layers.some(layer => layer.visible && warpActive(layer))) { this.warpTarget.dispose(); this.warpTarget = null; }
+    if (this.warpTarget && !project.layers.some(layer => layer.visible && warpActive(layer))) this.releaseWarp();
     if ((this.tileTarget || this.tileCells) && !project.layers.some(layer => layer.visible && tilesActive(layer))) {
       this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs();
       this.tile.uniforms.uSource.value = this.tile.uniforms.uCells.value = this.cellColour.uniforms.uSource.value = null;
@@ -2331,6 +2419,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
       this.releaseJpeg();
     }
+    if (this.strata && !project.layers.some(layer => layer.visible && strataActive(layer))) this.strata.rest();
     if (this.sortTargets && !project.layers.some(layer => layer.visible && sortActive(layer))) this.releaseSort();
   }
 
@@ -2375,7 +2464,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.performanceSet = true;
   }
 
-  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean }, playing = true, orbitalClock?: OrbitalClock): void {
+  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
     this.previewPlaying = playing;
     const audio = sound?.tempoOnly ? undefined : sound;
@@ -2403,7 +2492,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
       this.instruments.tunnelSound = audio ? this.tunnelAudio?.advance(audio.signals, audio.now) : this.tunnelAudio;
+      this.liveLoop = sound?.loop === undefined ? undefined : sound.loop;
       this.renderFrame(project, phase, w, h, smoke, tileSignals, orbitalClock);
+      this.liveLoop = undefined;
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.
       const canvasSize = this.renderer.getSize(this.canvasSize);
@@ -2505,7 +2596,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.glow?.bright.dispose(); this.glow?.pyramid.dispose(); this.glow?.streak.dispose(); this.glow = null; this.glowBright.dispose();
     this.tiledSurface?.dispose(); this.tiledSurface = null;
     this.lensTarget?.dispose(); this.lensTarget = null; this.lens.dispose();
-    this.warpTarget?.dispose(); this.warpTarget = null; this.warp.dispose();
+    this.releaseWarp(); for (const program of [this.warp, this.current, this.driver, this.driverBlur]) program.dispose();
+    this.strata?.dispose(); this.strata = null;
     this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs(); this.tile.dispose(); this.cellColour.dispose();
     for (const output of this.signalTargets ?? []) output.dispose();
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();

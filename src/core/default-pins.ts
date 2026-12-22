@@ -29,5 +29,12 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   glitchtunnel: ['boxSize', 'tunnelZoom', 'punch', 'vanishX', 'tiltX', 'hue', 'streaks', 'lens'],
   rings:        ['ringWeight', 'prismAmount', 'motion', 'scale', 'ringsLow', 'ringsHigh', 'ringBreath', 'ringWobble'],
   soundtunnel:  ['soundView', 'soundRipple', 'soundFly', 'soundHole', 'soundSpacing', 'soundSwing', 'soundLight', 'hue'],
+  moire:        ['moireDetune', 'moireOffset', 'moireWeight', 'moireCrisp', 'moireSwell', 'moireOrbit', 'moireBands', 'hue'],
   fluted:       ['marbleFlow', 'paneBreath', 'fluteWidth', 'marbleDrift', 'fluteLens', 'paneOpen', 'fluteTint', 'hue'],
+  louvre:       ['totemSize', 'slatCount', 'slatLens', 'totemBands', 'slatShift', 'slatSlip', 'totemRim', 'hue'],
+  strands:      ['strandBend', 'strandSpark', 'strandCount', 'strandRows', 'strandSwing', 'strandWave', 'strandRound', 'hue'],
+  lantern:      ['lampSize', 'lampHeat', 'rodPower', 'rodCount', 'rodPrism', 'lampBands', 'lampGlow', 'hue'],
+  agate:        ['agateWobble', 'agateRings', 'agateWidth', 'agateRim', 'agateMottle', 'agateLobes', 'agateGrain', 'hue'],
+  dotlattice:   ['dotFold', 'dotSize', 'dotBands', 'dotLag', 'dotSplit', 'dotContrast', 'dotCount', 'hue'],
+  strata:       ['strataDensity', 'strataPush', 'strataPivot', 'formTurn', 'strataWidth', 'strataFill', 'strataShade', 'formLight'],
 };

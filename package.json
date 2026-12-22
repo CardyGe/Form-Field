@@ -35,6 +35,7 @@
     "test:projection": "npm run build && node scripts/verify-projection-media.mjs --performance --native && node scripts/verify-projection-media-ui.mjs",
     "measure:morphogen": "npm run build && node scripts/measure-morphogen-controls.mjs",
     "measure:pins": "npm run build && node scripts/measure-default-pins.mjs",
+    "test:kinds": "npm run build && node scripts/verify-every-kind.mjs",
     "test:morphogen": "npm run build && node scripts/verify-morphogen.mjs",
     "test:morphogen:show": "npm run build && node scripts/verify-morphogen-show.mjs"
   },

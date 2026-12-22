@@ -14,6 +14,7 @@ import { ChoiceParameter, Parameter, SwatchPalette } from './LayerControls';
 import { LiquidSection, LumaWarpSection, MirrorSection, PolarSection, WarpSection } from './WarpSections';
 import { CharactersSection, LedSection, TilesSection } from './TileSections';
 import { SortSection } from './SortSection';
+import { StrataSection } from './StrataSection';
 import { CrtSection, DatabendSection, DropoutSection, JpegSection, VhsSection } from './SignalSections';
 import { ColourSplitSection, GradientMapSection, ColourBalanceSection, KeySection } from './ColourSections';
 
@@ -61,6 +62,8 @@ export interface FinishProps {
   onEnd: () => void;
   extra?: (d: ParameterDefinition) => ReactNode;
   readOnly?: (d: ParameterDefinition) => boolean;
+  /** The loop's length, for settings counted per loop. */
+  loopSeconds: number;
   /** Whether a visible layer sits under this one; Luma Warp says so when it is driven by a layer that is not there. */
   hasLayerBelow?: boolean;
   /** Studio's layer settings (Transform, Mask, Output, Background), listed under the effects. */
@@ -87,7 +90,7 @@ const ADD_VIEW = 'add-effect';
 
 const Chevron = ({ back = false }: { back?: boolean }) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg>;
 
-function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, layerPanels = [], open: openProp, onOpen }: FinishProps) {
+function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds, layerPanels = [], open: openProp, onOpen }: FinishProps) {
   const p = layer.params, mod = layer.modulations;
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const requested = openProp === undefined ? ownOpen : openProp;
@@ -120,7 +123,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   const choice = (label: string, options: string[], key: string) => <ChoiceParameter label={label} name={label} options={options} value={p[key] ?? 0} onChange={n => set(key, n)} />;
   const opacity: ParameterDefinition = { key: 'opacity', label: 'Opacity', min: 0, max: 1, step: .01, default: 1, section: 'Material' };
   const echoOn = (p.echo ?? 0) > 0 || !!mod.echo;
-  const sectionProps = { layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow };
+  const sectionProps = { layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds };
   const slitChoice = (key: string, label: string, options: string[]) => slitControlVisible(layer, key) && <ChoiceParameter key={key} label={label} name={label} options={options} value={p[key] ?? 0} onChange={n => set(key, n)} />;
   const slitRows = (keys: string[]) => definitions.filter(d => keys.includes(d.key) && slitControlVisible(layer, d.key)).map(d => row(d, true));
   const slitMode = Math.round(p.slitMode ?? 0);
@@ -168,6 +171,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       case 'tiles': return <TilesSection {...sectionProps} />;
       case 'print': return <PrintScreenSection {...sectionProps} />;
       case 'sort': return <SortSection {...sectionProps} />;
+      case 'strata': return <StrataSection {...sectionProps} />;
       case 'vhs': return <VhsSection {...sectionProps} />;
       case 'drop': return <DropoutSection {...sectionProps} />;
       case 'crt': return <CrtSection {...sectionProps} />;

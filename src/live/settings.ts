@@ -3,7 +3,7 @@
  * never in a project. validateLiveSettings repairs a damaged or outdated file
  * field by field, so Live always starts.
  */
-import { HOT_SIGNAL, NEON_STRATA } from '../core/palettes';
+import { ELECTRIC, HOT_SIGNAL, NEON_STRATA } from '../core/palettes';
 import type { Link } from '../react/links';
 import { readLiveLink, MAX_LIVE_LINKS } from './modulate';
 import { validateReliefPalette, type ReliefPaletteName } from './relief-palettes';
@@ -18,7 +18,7 @@ import { SEED_SCHEME } from '../meridian/schemes';
 export interface Box { left: number; right: number; bottom: number; top: number }
 export type PaintKey = 'response' | 'strokeLength' | 'bristle' | 'spread' | 'fadeSeconds' | 'colourChange' | 'ground';
 export interface LiveControl<K extends string = PaintKey> { key: K; label: string; min: number; max: number; step: number; default: number; group?: string; description?: string }
-export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope' } as const;
+export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope', strata: 'Strata' } as const;
 export type LookKind = keyof typeof LOOK_LABELS;
 export type ReliefKey = 'depth' | 'reach' | 'settle' | 'lightAngle' | 'edgeLight';
 export const RELIEF_CONTROLS: LiveControl<ReliefKey>[] = [
@@ -50,6 +50,7 @@ export const RELIEF_PRESETS: { name: string; settings: ReliefSettings }[] = [
 ];
 
 export type SignalKey = 'poseCount' | 'poseFill' | 'poseEcho' | 'poseSpacing' | 'chargeSeconds' | 'release' | 'halo' | 'vividness' | 'contours' | 'echoSpread' | 'colourChange' | 'maskThreshold' | 'maskSoftness' | 'shift' | 'relief' | 'focus' | 'chroma' | 'memorySeconds' | 'blockSize' | 'tear' | 'response' | 'mix';
+export type StrataLiveKey = 'density' | 'width' | 'fill' | 'shade' | 'glow' | 'spread' | 'flow' | 'colourFlow' | 'push' | 'movement' | 'pivot' | 'angle' | 'centreX' | 'centreY' | 'carry' | 'body' | 'steady' | 'black' | 'dots';
 export type SmokeKey = 'density' | 'emit' | 'smoulder' | 'response' | 'rise' | 'swirl' | 'lifeSeconds' | 'colourChange' | 'vividness';
 /** Meridian Live: the Studio's macros it shares, the moves, the interaction mix and how people are read. */
 export const MERIDIAN_LIVE_MACROS = ['macroDensity', 'macroTension', 'macroOrder', 'macroSpeed', 'macroWeight', 'macroHeat', 'macroScale', 'scoreEvolution'] as const;
@@ -106,6 +107,8 @@ export interface LiveSettings {
   /** forever: smoke never fades, and stays in the picture. */
   smoke: Record<SmokeKey, number> & { palette: string[]; forever: boolean };
   signal: Record<SignalKey, number> & { hold: boolean; removeBackground: boolean; keepStill: boolean; palette: string[] };
+  /** shape: 0 Across, 1 Rays. safety indexes RING_TIERS. */
+  strata: Record<StrataLiveKey, number> & { shape: number; safety: number; removeBackground: boolean; palette: string[] };
   morphogen: MorphParams;
   /** Performance moves. Each counter fires its move once when it rises, so a move reaches whichever window draws the look. */
   morphogenCue: MorphogenCue;
@@ -150,6 +153,37 @@ export const SMOKE_STARTS: { id: 'wispy' | 'smouldering' | 'solid'; label: strin
   { id: 'wispy', label: 'Wispy', values: { density: .25, smoulder: .9, rise: .8, swirl: .45, lifeSeconds: 4, response: 1.5 } },
   { id: 'smouldering', label: 'Smouldering', values: { density: .6, smoulder: .5, rise: .4, swirl: .35, lifeSeconds: 6, response: 1 } },
   { id: 'solid', label: 'Solid', values: { density: 1, smoulder: .1, rise: .15, swirl: .2, lifeSeconds: 10, response: .7 } },
+];
+/** Strata: the first group is always in view, the rest under Lines and Camera. Flow is lines and turns a second. */
+export const STRATA_LIVE_CONTROLS: LiveControl<StrataLiveKey>[] = [
+  { key: 'density', label: 'Density', min: 0, max: 1, step: .01, default: .48 },
+  { key: 'pivot', label: 'Pivot', min: -1, max: 1, step: .01, default: .1 },
+  { key: 'angle', label: 'Angle', min: -180, max: 180, step: 1, default: 90 },
+  { key: 'centreX', label: 'Centre X', min: -1, max: 1, step: .01, default: 0 },
+  { key: 'centreY', label: 'Centre Y', min: -1, max: 1, step: .01, default: -.6 },
+  { key: 'push', label: 'Push', min: 0, max: 1, step: .005, default: 0 },
+  { key: 'movement', label: 'Movement', min: 0, max: 1, step: .01, default: .5 },
+  { key: 'flow', label: 'Flow', min: -12, max: 12, step: .1, default: 2 },
+  { key: 'glow', label: 'Glow', min: 0, max: 1.5, step: .01, default: .55 },
+  { key: 'spread', label: 'Colour spread', min: 0, max: 3, step: .01, default: .8, group: 'Lines' },
+  { key: 'colourFlow', label: 'Colour flow', min: -1, max: 1, step: .01, default: .08, group: 'Lines' },
+  { key: 'width', label: 'Line width', min: .25, max: 12, step: .05, default: 1.5, group: 'Lines' },
+  { key: 'fill', label: 'Fill', min: 0, max: 1, step: .01, default: .45, group: 'Lines' },
+  { key: 'shade', label: 'Shade', min: 0, max: 1, step: .01, default: .6, group: 'Lines' },
+  { key: 'carry', label: 'Carry', min: 0, max: 1, step: .01, default: .05, group: 'Lines' },
+  { key: 'dots', label: 'Dots', min: 0, max: 1, step: .01, default: 0, group: 'Lines' },
+  { key: 'body', label: 'Body', min: 0, max: 1, step: .01, default: .15, group: 'Camera' },
+  { key: 'steady', label: 'Steady', min: 0, max: .6, step: .01, default: .12, group: 'Camera' },
+  { key: 'black', label: 'Black level', min: 0, max: .9, step: .01, default: .05, group: 'Camera' },
+];
+export type StrataStart = { label: string; shape: number; values: Partial<Record<StrataLiveKey, number>> };
+/** Starting points: where the lines run and how they are drawn. Palette and the camera controls stay as they are. */
+export const STRATA_LIVE_STARTS: StrataStart[] = [
+  { label: 'Pillar', shape: 0, values: { angle: 90, pivot: .1, density: .48, width: 1.5, fill: .45, shade: .6, carry: .05, spread: .8, flow: 2, dots: 0 } },
+  { label: 'Torch', shape: 1, values: { centreX: 0, centreY: -.6, pivot: -.5, density: .52, width: 1.5, fill: .5, shade: .8, carry: 0, spread: .6, flow: 3, dots: 0 } },
+  { label: 'Halo', shape: 1, values: { centreX: 0, centreY: .1, pivot: -1, density: .55, width: 1.2, fill: .25, shade: .7, carry: 0, spread: .6, flow: 4, dots: 0 } },
+  { label: 'Sideways', shape: 0, values: { angle: 0, pivot: 0, density: .5, width: 1.5, fill: .45, shade: .5, carry: 0, spread: .9, flow: 2.5, dots: 0 } },
+  { label: 'Glitter', shape: 0, values: { angle: 90, pivot: -1, density: .9, width: .8, fill: .3, shade: .7, carry: 0, spread: .5, flow: 5, dots: 1 } },
 ];
 export const SIGNAL_MAX_POSES = 16;
 
@@ -206,6 +240,7 @@ export function defaultLiveSettings(): LiveSettings {
     reliefPalette: 'material',
     signal: { ...Object.fromEntries(SIGNAL_CONTROLS.map(c => [c.key, c.default])) as Record<SignalKey, number>, hold: false, removeBackground: true, keepStill: true, palette: [...NEON_STRATA] },
     smoke: { ...Object.fromEntries(SMOKE_CONTROLS.map(c => [c.key, c.default])) as Record<SmokeKey, number>, palette: [...HOT_SIGNAL], forever: false },
+    strata: { ...Object.fromEntries(STRATA_LIVE_CONTROLS.map(c => [c.key, c.default])) as Record<StrataLiveKey, number>, shape: 0, safety: 1, removeBackground: true, palette: [...ELECTRIC] },
     morphogen: defaultMorphParams(),
     morphogenCue: defaultMorphogenCue(),
     meridian: defaultMeridian(),
@@ -270,7 +305,7 @@ export function validateLiveSettings(value: unknown): LiveSettings {
   const b: Box = { left: ranged(box.left, 0, 1, 0), right: ranged(box.right, 0, 1, 1), bottom: ranged(box.bottom, 0, 1, 0), top: ranged(box.top, 0, 1, 1) };
   const isPalette = (p: unknown): p is string[] => Array.isArray(p) && p.length === 6 && p.every(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
   const palette = isPalette(v.palette) ? v.palette : d.palette;
-  const relief = record(v.relief), signal = record(v.signal), smoke = record(v.smoke), people = record(v.people), kaleidoscope = record(v.kaleidoscope);
+  const relief = record(v.relief), signal = record(v.signal), smoke = record(v.smoke), people = record(v.people), strata = record(v.strata), kaleidoscope = record(v.kaleidoscope);
   const fold = (key: keyof typeof KALEIDOSCOPE_LIVE) => ranged(kaleidoscope[key], KALEIDOSCOPE_LIVE[key].min, KALEIDOSCOPE_LIVE[key].max, KALEIDOSCOPE_LIVE[key].default);
   const still = people.ignoreStillSeconds === null ? null : ranged(people.ignoreStillSeconds, IGNORE_STILL.min, IGNORE_STILL.max, IGNORE_STILL.default);
   return {
@@ -284,7 +319,7 @@ export function validateLiveSettings(value: unknown): LiveSettings {
     quality: v.quality === 720 ? 720 : 1080,
     paint: Object.fromEntries(PAINT_CONTROLS.map(c => [c.key, ranged(paint[c.key], c.min, c.max, c.default)])) as Record<PaintKey, number>,
     palette: [...palette],
-    look: v.look === 'smoke' || v.look === 'relief' || v.look === 'signal' || v.look === 'morphogen' || v.look === 'meridian' || v.look === 'kaleidoscope' ? v.look : 'paint',
+    look: v.look === 'smoke' || v.look === 'relief' || v.look === 'signal' || v.look === 'morphogen' || v.look === 'meridian' || v.look === 'kaleidoscope' || v.look === 'strata' ? v.look : 'paint',
     reliefPresence: v.reliefPresence === true,
     reliefPalette: validateReliefPalette(v.reliefPalette),
     relief: {
@@ -297,6 +332,9 @@ export function validateLiveSettings(value: unknown): LiveSettings {
     signal: { ...Object.fromEntries(SIGNAL_CONTROLS.map(c => [c.key, c.key === 'poseCount' ? Math.round(ranged(signal[c.key], c.min, c.max, c.default)) : ranged(signal[c.key], c.min, c.max, c.default)])) as Record<SignalKey, number>, hold: signal.hold === true, removeBackground: signal.removeBackground !== false, keepStill: signal.keepStill !== false, palette: [...(isPalette(signal.palette) ? signal.palette : d.signal.palette)] },
     smoke: { ...Object.fromEntries(SMOKE_CONTROLS.map(c => [c.key, ranged(smoke[c.key], c.min, c.max, c.default)])) as Record<SmokeKey, number>,
       palette: [...(isPalette(smoke.palette) ? smoke.palette : d.smoke.palette)], forever: smoke.forever === true },
+    strata: { ...Object.fromEntries(STRATA_LIVE_CONTROLS.map(c => [c.key, ranged(strata[c.key], c.min, c.max, c.default)])) as Record<StrataLiveKey, number>,
+      shape: Math.round(ranged(strata.shape, 0, 1, d.strata.shape)), safety: Math.round(ranged(strata.safety, 0, 2, d.strata.safety)), removeBackground: strata.removeBackground !== false,
+      palette: [...(isPalette(strata.palette) ? strata.palette : d.strata.palette)] },
     morphogen: validateMorphParams(v.morphogen),
     morphogenCue: validateMorphogenCue(v.morphogenCue),
     meridian: validateMeridian(v.meridian, isPalette),
@@ -312,15 +350,15 @@ export function chooseDisplay(displays: { id: number; primary: boolean }[], curr
   return (displays.find(d => !d.primary) ?? displays[0])?.id ?? null;
 }
 
-/** Paint, Kaleidoscope and motion-only Relief run with optical flow alone; Signal finds people when it removes the background; Meridian always looks for people. */
+/** Paint, Kaleidoscope and motion-only Relief run with optical flow alone; Signal and Strata find people when they remove the background; Meridian always looks for people. */
 export function usesPeople(settings: LiveSettings): boolean {
-  return settings.look === 'smoke' || settings.look === 'meridian' || (settings.look === 'relief' && settings.reliefPresence) || (settings.look === 'signal' && settings.signal.removeBackground);
+  return settings.look === 'smoke' || settings.look === 'meridian' || (settings.look === 'relief' && settings.reliefPresence) || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
 
 /** Morphogen makes its own picture: a camera can disturb it, but it plays without one. */
 export function usesCamera(settings: LiveSettings): boolean { return settings.look !== 'morphogen'; }
 
-/** Signal treats stillness as participation unless the operator explicitly opts out. Meridian always does: standing still is Charge. */
+/** Signal treats stillness as participation unless the operator explicitly opts out. Meridian always does: standing still is Charge. Strata too: a still figure is its subject. */
 export function personStillTimeout(settings: LiveSettings): number | null {
-  return settings.look === 'meridian' || (settings.look === 'signal' && settings.signal.keepStill) ? null : settings.people.ignoreStillSeconds;
+  return settings.look === 'meridian' || settings.look === 'strata' || (settings.look === 'signal' && settings.signal.keepStill) ? null : settings.people.ignoreStillSeconds;
 }

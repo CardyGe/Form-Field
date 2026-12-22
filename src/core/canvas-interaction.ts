@@ -23,6 +23,13 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   rings: ['ringsHigh', 'prismAmount'],
   fluted: ['fluteWidth', 'paneOpen'],
   soundtunnel: ['soundView', 'soundTilt'],
+  louvre: ['totemSize', 'slatLens'],
+  strands: ['strandBend', 'strandSpark'],
+  lantern: ['lampHeat', 'rodPower'],
+  agate: ['agateWobble', 'agateWidth'],
+  dotlattice: ['dotSize', 'dotFold'],
+  strata: ['formTurn', 'formNod', 'formBulk', 'formSpread', 'formFold'],
+  moire: ['moireDetune', 'moireOffset'],
   kaleidoscope: ['twist', 'lens'],
 };
 

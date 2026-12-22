@@ -21,6 +21,7 @@ try{
   const step=async(p,a,b)=>{const x=await frame(p,a),y=await frame(p,b);let n=0;for(let i=0;i<x.length;i++)n+=Math.abs(x[i]-y[i]);return n/x.length;};
   for(const info of m.INSTRUMENTS.filter(i=>kinds.includes(i.kind))){
    const cases=info.looks.map(l=>[l.id,{}]);
+   if(info.kind==='dotlattice')for(const dotRelief of [0,1,2,3,4])for(const dotTurn of [1,2,-1])cases.push(['dot-blackbody',{dotRelief,dotTurn}]);
    for(const [id,params] of cases){
     const p={...m.createProject(),layers:[m.applyPreset(m.createLayer(info.kind),id)]};Object.assign(p.layers[0].params,params);await r.prepare(p);
     const seam=await step(p,TAU-e,e);let inside=0;for(const t of [TAU/4,TAU/2,.4,1.1,1.9,2.7,3.5,4.3,5.1,5.9])inside=Math.max(inside,await step(p,t-e,t+e));

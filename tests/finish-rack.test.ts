@@ -94,7 +94,7 @@ test('the list never shows an effect the layer cannot take', () => {
 
 test('adding turns a switched effect on, keeps one already on, and restores a stored amount', () => {
   const layer = createLayer('surface');
-  assert.equal(addFinishEffect(layer, effect('glow'), defs(layer)).layer.params.glowMix, .8);
+  assert.equal(addFinishEffect(layer, effect('glow'), defs(layer)).layer.params.glowMix, .4);
   assert.equal(addFinishEffect(layer, effect('glow'), defs(layer), { glowMix: 1.4 }).layer.params.glowMix, 1.4);
   const on = { ...layer, params: { ...layer.params, glowMix: 1.2 } };
   assert.equal(addFinishEffect(on, effect('glow'), defs(layer)).layer, on);
@@ -112,7 +112,7 @@ test('search matches names, groups and descriptions, with every word required', 
 
 test('the picker filters by group and search together', () => {
   assert.equal(pickerEffects(FINISH_EFFECTS, 'All', '').length, FINISH_EFFECTS.length);
-  assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Warp', '').map(item => item.id), ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror', 'sort']);
+  assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Warp', '').map(item => item.id), ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror', 'sort', 'strata']);
   assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Warp', 'circle').map(item => item.id), ['polar']);
   assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Time', 'circle'), []);
 });
@@ -156,7 +156,7 @@ test('a layer below means a visible layer under this one', () => {
 
 test('warp labels and descriptions avoid the technical words', () => {
   const banned = /displacement|domain|curl|divergence|gradient|advection/i;
-  for (const id of ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror', 'sort']) {
+  for (const id of ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror', 'sort', 'strata']) {
     const item = effect(id), defs = visibleParameterDefinitions(createLayer('surface')).filter(d => item.keys.includes(d.key));
     for (const text of [item.label, item.description, ...defs.flatMap(d => [d.label, d.description ?? ''])]) assert.doesNotMatch(text, banned, `${id}: ${text}`);
   }

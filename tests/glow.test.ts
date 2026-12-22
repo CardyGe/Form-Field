@@ -81,7 +81,9 @@ test('variations never switch glow on, and keep an authored glow near where it w
     if (layer.params.glowMix > 0) continue;
     for (let i = 0; i < 6; i++) {
       const varied = varyLayer(layer, 1, unlocked, 2000 + i);
-      for (const key of GLOW_KEYS) assert.equal(varied.params[key], layer.params[key], `${preset.id} ${key}`);
+      // A look authored with glow may move its threshold and size a little; the rest never see glow change.
+      const near = layer.params.glowMix > 0 ? ['glowThreshold', 'glowSize'] : [];
+      for (const key of GLOW_KEYS) assert.ok(Math.abs(varied.params[key] - layer.params[key]) <= (near.includes(key) ? .1201 : 0), `${preset.id} ${key}`);
     }
   }
   const glowing = applyFinish(createLayer('liquid'), 'finish-hot-highlights');
