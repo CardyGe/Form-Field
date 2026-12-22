@@ -39,3 +39,7 @@ Scope: PRODUCT.md and supplied map.md, perform.md and live.md reports. No GPU/ap
 - Optional full `npm test`: interrupted after more than two minutes while the unchanged `meridian-evolve.test.ts` worker remained CPU-bound. No failures reported before interruption; no complete full-suite result claimed.
 - `git diff --check`: passed.
 - Dependencies installed locally with `npm ci --ignore-scripts`; lockfile unchanged and no Electron download or GPU launch.
+
+## Signal Melt follow-up
+
+The appearance reset key included continuously linked Cutout strength and Edge softness values. Those values now update the cutout uniforms without clearing feedback or gesture memory on every frame. Discrete background-mode, palette and person-tracking changes still reset. A CPU test runs the actual Signal step with stubbed GPU passes for 120 threshold/softness changes, checks unchanged clear count and updated uniforms, and verifies a background-mode change still clears. Rendered camera appearance remains unverified.
