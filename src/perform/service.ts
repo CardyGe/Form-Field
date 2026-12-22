@@ -18,7 +18,7 @@ import { bandSignal, breathValue, BURST_TIMES, reactionSpeed, stepReaction, unit
 import { dueFollow } from './sequence';
 import { beatAt, LATE_GRACE_MS, launchPhaseOffset, msAtBeat, nextBoundary, type ClockSnapshot } from './timing';
 import { BEATS_PER_BAR, STUCK_AFTER_BARS, ZONE_COUNT, type Clip } from './types';
-import { MAX_WALL_LAUNCHES, type PerformValues, type WallLaunch } from './wall-perform';
+import { MAX_WALL_LAUNCHES, shiftLaunch, toSystemMs, type PerformValues, type WallLaunch } from './wall-perform';
 
 export interface PerformView {
   running: boolean; clock: ClockSnapshot; launcher: LauncherState; controls: ControlValues; shift: boolean; audio: AudioStatus; midi: 'none' | 'connected' | 'lost';
@@ -67,7 +67,7 @@ const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 const zeros = () => Array.from({ length: ZONE_COUNT }, () => 0);
 const calm = (): ReactionState[] => Array.from({ length: ZONE_COUNT }, () => ({ envelope: 0, burst: 0 }));
 
-/** The tempo clock as a snapshot in the time base both windows share. `timeOrigin` turns it into the clock's own seconds. */
+/** The tempo clock as a snapshot in this page's own time. `timeOrigin` turns it into the clock's own seconds. */
 export function clockSnapshot(tempo: Pick<TempoClock, 'snapshot'>, nowMs: number, timeOrigin: number): ClockSnapshot {
   const { beats, bpm, state, barOffset } = tempo.snapshot((nowMs - timeOrigin) / 1000);
   return { anchorMs: nowMs, anchorBeat: beats, bpm, state, barOffset };
@@ -368,7 +368,7 @@ export class PerformService {
     const stuck = waiting.filter(id => now - (this.requestedAt.get(id) ?? now) >= STUCK_AFTER_BARS * barMs);
     const notices: string[] = [], midiClock = this.isRunning ? this.deps.clock.midiClock?.() ?? null : null;
     if (this.isRunning) {
-      if (['lost', 'missing', 'failed'].includes(this.audio.state)) notices.push('Audio lost. The show keeps running on the held tempo.');
+      if (['lost', 'missing', 'failed', 'refused'].includes(this.audio.state)) notices.push('Audio lost. The show keeps running on the held tempo.');
       if (this.midi === 'lost') notices.push('MIDImix lost. The picture keeps its values until it reconnects.');
       if (midiClock === 'silent') notices.push(clock.state === 'manual' ? 'MIDI clock stopped. The show keeps the tapped tempo until it runs again.' : 'MIDI clock stopped. The show follows the music until it runs again.');
       if (midiClock === 'operator') notices.push('MIDI clock running. Press Follow to go back to it.');
@@ -684,7 +684,7 @@ export function performService(): PerformService {
   const origin = () => performance.timeOrigin;
   service = new PerformService({
     wall: {
-      send: m => { if (acceptMapMessage(m as unknown)) mapLink?.send(m); },
+      send: m => { const out = shiftLaunch(m, toSystemMs()); if (acceptMapMessage(out)) mapLink?.send(out); },
       isOpen: () => mapLink?.isOpen() ?? false,
       sendWholeShow: () => mapLink?.sendWholeShow(),
     },

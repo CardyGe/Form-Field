@@ -179,7 +179,8 @@ export class Signal implements Look {
 
   step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings): void {
     const p = settings.signal;
-    const appearance = `${p.removeBackground}:${p.palette.join()}:${p.maskThreshold}:${p.maskSoftness}:${p.keepStill}:${settings.people.useEmptyRoom}:${personStillTimeout(settings)}`;
+    // Continuous cutout controls can be linked; moving them must not erase the feedback on every frame.
+    const appearance = `${p.removeBackground}:${p.palette.join()}:${p.keepStill}:${settings.people.useEmptyRoom}:${personStillTimeout(settings)}`;
     if (appearance !== this.appearance) { this.clear(); this.appearance = appearance; }
     // Reset before drawing any pass with the new orientation.
     if (this.mirror !== settings.mirror) this.clear();

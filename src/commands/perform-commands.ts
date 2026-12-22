@@ -20,8 +20,8 @@ export interface PerformKeyApi {
 }
 
 const perform = (c: Context) => c.workspace === 'perform';
-/** Space (Tap) and ⌘Z work on a focused button, slider or dropdown too; only a text entry, or an open menu or dialog (where Space picks), keeps them. */
-function keptByTextOrDialog(target: EventTarget | null): boolean {
+/** Space is Tap on a focused button, slider or dropdown too; only a text entry, or an open menu or dialog (where Space picks), keeps it. */
+function spaceBelongsElsewhere(target: EventTarget | null): boolean {
   const el = target as (HTMLElement & { type?: string }) | null;
   if (!el || typeof el.tagName !== 'string') return false;
   return isTextEntry(el) || !!el.closest?.('[role="menu"], [role="dialog"], dialog');
@@ -63,14 +63,14 @@ export function performCommands(api: PerformKeyApi): Command[] {
   const action = (id: string, title: string, key: string, act: () => void, always = false): Command => ({
     id, title, group: 'Tempo', keys: withShift(key), when: perform, inText: true, hold: true,
     run: (_c, down, e) => {
-      if ((!always && !api.running()) || (e && (always ? keptByTextOrDialog(e.target) : keysBelongElsewhere(e.target)))) return false;
+      if ((!always && !api.running()) || (e && (always ? spaceBelongsElsewhere(e.target) : keysBelongElsewhere(e.target)))) return false;
       if (down) { if (!e?.repeat) act(); } else e?.preventDefault();
     },
   });
   // Not run from a text field, a menu or a dialog: there the field's own undo wins.
   const edit = (id: string, title: string, key: string, act: () => void): Command => ({
     id, title, group: 'Edit', keys: [key], when: perform, inText: true, repeat: true,
-    run: (_c, _down, e) => { if (e && keptByTextOrDialog(e.target)) return false; act(); },
+    run: (_c, _down, e) => { if (e && keysBelongElsewhere(e.target)) return false; act(); },
   });
   return [
     ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => control(`perform.amber.${n}`, `Amber ${n}`, `Digit${n}`, { kind: 'amber', strip: n - 1, down: true })),

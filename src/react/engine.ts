@@ -20,7 +20,7 @@ export function loadPrefs(): ReactPrefs {
     if (!raw || typeof raw !== 'object') return { ...DEFAULT_PREFS };
     return {
       audioDevice: typeof raw.audioDevice === 'string' ? raw.audioDevice : null,
-      midi: raw.midi === true,
+      midi: raw.midi === true || raw.tempo === 'midi',
       tempo: (['beat', 'tap', 'midi', 'fixed'] as const).includes(raw.tempo as SavedTempoSource) ? raw.tempo as SavedTempoSource : 'beat',
       bpm: typeof raw.bpm === 'number' && Number.isFinite(raw.bpm) ? raw.bpm : 120,
     };
@@ -57,12 +57,19 @@ export class ReactivityEngine {
   subscribe(listener: (signals: Signals) => void): () => void {
     this.listeners.add(listener);
     clearTimeout(this.stopping);
-    if (this.listeners.size === 1) { cancelAnimationFrame(this.raf); this.run(); if (this.audio.status.state === 'off') void this.applyAudio(); }
+    if (this.listeners.size === 1) {
+      navigator.mediaDevices?.addEventListener('devicechange', this.retryAudio);
+      void this.retryAudio();
+      cancelAnimationFrame(this.raf);
+      this.run();
+      if (this.audio.status.state === 'off') void this.applyAudio();
+    }
     // With nothing listening the device is let go, so the Mac's microphone light goes out: a second later, so a screen
     // that re-subscribes (a panel opening, a new link) keeps the device and its smoothing.
     return () => {
       if (!this.listeners.delete(listener) || this.listeners.size) return;
       cancelAnimationFrame(this.raf);
+      navigator.mediaDevices?.removeEventListener('devicechange', this.retryAudio);
       // A rehearsal is playing to the speakers, so it carries on between sections.
       this.stopping = setTimeout(() => { if (!this.listeners.size && !this.audio.rehearsal) this.audio.stop(); }, 1000);
     };
@@ -74,6 +81,7 @@ export class ReactivityEngine {
   private changed(): void { for (const c of this.changes) c(); }
 
   setPrefs(change: Partial<ReactPrefs>): void {
+    if (change.tempo === 'midi') change = { ...change, midi: true };
     this.prefs = { ...this.prefs, ...change };
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(this.prefs)); } catch { /* kept for this session */ }
     // During a show the clock stays with the show; a saved change takes effect when it ends.
@@ -93,6 +101,16 @@ export class ReactivityEngine {
     if (this.listeners.size) await this.applyAudio();
     if (this.prefs.midi) await this.midi.start();
   }
+  /** Retry only a disconnected saved input, while someone needs sound. Never retry a permission refusal. */
+  private retryAudio = async (): Promise<void> => {
+    const id = this.prefs.audioDevice;
+    if (!this.listeners.size || id === null || !['lost', 'missing'].includes(this.audio.status.state)) return;
+    try {
+      const devices = await navigator.mediaDevices?.enumerateDevices();
+      if (this.listeners.size && this.prefs.audioDevice === id && ['lost', 'missing'].includes(this.audio.status.state)
+        && devices?.some(d => d.kind === 'audioinput' && (!id || d.deviceId === id))) await this.applyAudio();
+    } catch { /* Keep the existing status until the device becomes available. */ }
+  };
   private allow: () => Promise<'granted' | 'refused'> = async () => 'refused';
   private async applyAudio(): Promise<void> {
     // A device chosen during a rehearsal is saved as usual and takes over when the rehearsal stops.

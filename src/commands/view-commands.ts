@@ -1,5 +1,6 @@
+import { viewKeyBlocked } from './view-key-target';
 import { toggleOverlay } from '../ui/midi-follow-store';
-import { unlessTyping, type Command, type Context, type Workspace } from './registry';
+import type { Command, Context, Workspace } from './registry';
 
 /** What the view keys ask the command views (search and the shortcut sheet) to do. */
 export interface ViewApi {
@@ -24,7 +25,7 @@ export function viewCommands(api: ViewApi): Command[] {
     // inText: ⌘K opens the search from a text field too, and closes it from its own field.
     { id: 'view.search', title: 'Search', group: 'View', keys: ['Mod+K'], when: notExporting, inText: true, aliases: ['Commands'], run: () => api.search() },
     { id: 'view.midimap', title: 'MIDI map', group: 'View', keys: ['Shift+Mod+M'], when: notExporting, aliases: ['MIDI', 'Controller', 'Knobs'], run: () => toggleOverlay() },
-    { id: 'view.shortcuts', title: 'Shortcuts', group: 'View', keys: ['?'], when: notExporting, aliases: ['Keys', 'Help'], inText: true, run: unlessTyping(() => api.shortcuts()) },
+    { id: 'view.shortcuts', title: 'Shortcuts', group: 'View', keys: ['?'], when: notExporting, aliases: ['Keys', 'Help'], inText: true, run: (_c, _down, e) => { if (e && viewKeyBlocked(e.target)) return false; api.shortcuts(); } },
   ];
 }
 
@@ -40,8 +41,6 @@ export function workspaceCommands(api: WorkspaceApi): Command[] {
     go('live', 'Camera', 2, ['Live']),
     go('map', 'Map', 3, ['Mapping']),
     go('perform', 'Perform', 4, ['Show']),
-    { id: 'view.library', title: 'Library', group: 'View', keys: ['L'], aliases: ['Looks'], inText: true,
-      // Focus mode in Create has no library to show.
-      when: c => notExporting(c) && !(c.workspace === 'studio' && c.focusMode), run: unlessTyping(() => api.toggleLibrary()) },
+    { id: 'view.library', title: 'Library', group: 'View', keys: ['L'], when: c => notExporting(c) && !c.focusMode, aliases: ['Looks'], inText: true, run: (_c, _down, e) => { if (e && viewKeyBlocked(e.target)) return false; api.toggleLibrary(); } },
   ];
 }

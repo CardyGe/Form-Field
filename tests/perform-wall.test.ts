@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPerformMessage, initialWallPerform, MAX_WALL_LAUNCHES, stepWallPerform, type WallChange, type WallLaunch, type WallPerform } from '../src/perform/wall-perform';
+import { applyPerformMessage, initialWallPerform, MAX_WALL_LAUNCHES, shiftLaunch, stepWallPerform, type WallChange, type WallLaunch, type WallPerform } from '../src/perform/wall-perform';
 import { applyMapMessage, initialWall } from '../src/map/wall';
 import type { ZonePicture } from '../src/perform/resolve';
 
@@ -234,4 +234,29 @@ test('marks are set by the message, refused while a show runs, and cleared when 
   const running = applyMapMessage(marked, { type: 'performStart', zones: black() });
   assert.equal(running.options.marks, null);
   assert.equal(applyMapMessage(running, marks), running);
+});
+
+test('a launch reaches the wall at the same moment after the Mac slept, whichever window is older, and a clock set later moves nothing', () => {
+  // System time, and each window's own clock: they part by the sleep, and the system clock is set back after the launch arrived.
+  const system = 5_000_000, message = (atMs: number) => ({ type: 'performLaunch', launch: launch('a', atMs, [change(0, 'x')]) });
+  for (const slept of [0, 3_600_000, -3_600_000]) {
+    const studio = system - 700_000, wall = studio + slept;
+    const sent = shiftLaunch(message(studio + 1200), system - studio);
+    const state = applyMapMessage(applyMapMessage(initialWall(), { type: 'performStart', zones: black() }), shiftLaunch(sent, wall - system));
+    assert.equal(stepWallPerform(state.perform, wall + 1199, allReady).landed.length, 0, 'not early');
+    assert.equal(stepWallPerform(state.perform, wall + 1200, allReady).landed.length, 1, 'on its time');
+  }
+  const other = { type: 'performCancel', launchId: 'a' };
+  assert.equal(shiftLaunch(other, 5), other);
+  assert.equal(shiftLaunch(null, 5), null);
+});
+
+test('starting a show clears the editing crosshair and outline and refuses new crosshairs', () => {
+  const crosshair = { type: 'crosshair', point: { x: .2, y: .4 }, shapeId: 'a' };
+  const editing = applyMapMessage(initialWall(), crosshair);
+  assert.equal(editing.options.selectedId, 'a');
+  const running = applyMapMessage(editing, { type: 'performStart', zones: black() });
+  assert.equal(running.options.crosshair, null);
+  assert.equal(running.options.selectedId, null);
+  assert.equal(applyMapMessage(running, crosshair), running);
 });

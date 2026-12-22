@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createRegistry, keyOf, type Command, type Context, type Registry, type Workspace } from './registry';
-import { isTypingTarget, keepsLetters } from '../map/keys';
+import { isTypingTarget } from '../map/keys';
 
 type ContextValue = string | number | boolean | null;
 type BaseContext = { workspace: Workspace; [key: string]: ContextValue };
-type Target = { tagName?: string; type?: string; isContentEditable?: boolean } | null;
+type Target = { tagName?: string; isContentEditable?: boolean } | null;
 
 /** The window's key handling: one keydown, one keyup and one blur, all through the registry. */
 export function createDispatcher(registry: Registry, base: () => BaseContext) {
@@ -30,8 +30,7 @@ export function createDispatcher(registry: Registry, base: () => BaseContext) {
       const command = registry.resolve(e, c);
       if (!command) return;
       // A repeat of a key whose command does not repeat is still that command's key: keep the default away.
-      // Not from a field being typed in: a plain key held there is the field's.
-      if (e.repeat && !command.hold && !command.repeat) { if (keyOf(e).includes('Mod+') || !keepsLetters(e.target as Target)) e.preventDefault(); return; }
+      if (e.repeat && !command.hold && !command.repeat) { e.preventDefault(); return; }
       if (command.run(c, true, e) === false) return;
       e.preventDefault();
       if (command.hold) held.set(e.code, command);

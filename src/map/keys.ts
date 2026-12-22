@@ -16,9 +16,6 @@ export function isTextEntry(target: { tagName?: string; type?: string; isContent
   return tag === 'INPUT' && !NOT_TYPING.has(target.type ?? 'text');
 }
 
-/** Whether a focused field keeps plain letters for itself: typing in a text entry, or picking in a dropdown. */
-export const keepsLetters = (target: Parameters<typeof isTextEntry>[0]): boolean => isTextEntry(target) || (target?.tagName ?? '').toUpperCase() === 'SELECT';
-
 /** A field commits only when its text differs from what it showed when the user began editing. */
 export function shouldCommit(startText: string, draft: string): boolean {
   return draft !== startText;

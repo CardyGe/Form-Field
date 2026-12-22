@@ -294,3 +294,18 @@
   .map-inspector .swatch:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
   .map-inspector .finish-hop .finish-hop-add { margin-left: auto; padding: 0 8px; color: var(--ff-muted); font-size: 15px; line-height: 1; }
 }
+
+@layer shell {
+  .map-seg { flex-wrap: wrap; flex-shrink: 1; height: auto; min-width: 0; max-width: 100%; }
+  .map-shell .map-tools .map-seg .map-tool { flex: none; min-height: 28px; }
+  .map-sound-strip { column-gap: 8px; }
+  .map-sound-strip > .text-button small { font-size: 11px; }
+  .map-sound-strip .map-scenes > .muted-text { width: auto; font-size: 11px; }
+  .map-sound-strip .flash-guard { min-height: 28px; }
+  .map-sound-strip .flash-guard:not(.on)::before { background: var(--ff-line2); }
+  .map-sound-strip .flash-guard.on::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ff-bg); }
+  .map-icon, .map-list-head .map-icon { min-width: 28px; width: 28px; min-height: 28px; height: 28px; }
+  .map-shape-list li.map-row { height: 30px; padding-right: 8px; }
+  .map-shape-name { min-height: 28px; }
+  .map-row-reacts { padding-right: 2px; }
+}
