@@ -245,3 +245,26 @@
     .pf-next.urgent { flex: 0 1 auto; max-width: 96px; }
   }
 }
+
+@layer shell {
+  /* The hardware has eight strips. Scroll the grid and strips together when their controls no longer fit. */
+  .pf-main { overflow: auto; }
+  .pf-grid-area, .pf-controller { min-width: 1120px; }
+  .pf-live-dials { min-width: 1104px; }
+  .pf-controller { flex-basis: 200px; min-height: 200px; }
+  button.pf-strip-head { height: 28px; min-height: 28px; }
+  .pf-zone { grid-template-columns: auto minmax(0, 1fr); }
+  .pf-zone em { grid-column: 1; grid-row: 2; font-size: 11px; }
+  .pf-zone b { grid-row: 1; }
+  .pf-scene { min-height: 32px; }
+  .pf-rows > .pf-row { min-height: 32px; }
+  .pf-projector:not(.on):not(:disabled) { background: var(--ff-accent); border-color: var(--ff-accent); color: var(--ff-accent-ink); }
+}
+
+@layer shell {
+  .pf-strip { container-type: inline-size; }
+  @container (max-width: 120px) {
+    .pf-knob span { font-size: 0; }
+    .pf-knob span::after { content: attr(data-short); font-size: 11px; }
+  }
+}

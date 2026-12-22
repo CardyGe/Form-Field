@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLayer, createProject, fineStep, macroDefinitions, parameterDefinitions, snapParameter, validateProject, MACRO_PINS_MAX } from '../src/core/project';
-import { RANDOMISE_REACH, pinMacro, pinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../src/core/macros';
+import { createLayer, createProject, fineStep, visibleParameterDefinitions, macroDefinitions, parameterDefinitions, snapParameter, validateProject, MACRO_PINS_MAX } from '../src/core/project';
+import { RANDOMISE_REACH, pinMacro, pinsOf, visiblePinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../src/core/macros';
 import type { Layer } from '../src/shared/types';
 
 const defs = (layer: Layer) => macroDefinitions(layer.kind);
 /** Continuous settings (not whole-number choices) of a layer, with room to move. */
-const continuous = (layer: Layer) => defs(layer).filter(d => d.step < 1 && d.max - d.min > 0 && !['seed'].includes(d.key));
+const continuous = (layer: Layer) => defs(layer).filter(d => visibleParameterDefinitions(layer).some(v => v.key === d.key)).filter(d => d.step < 1 && d.max - d.min > 0 && !['seed'].includes(d.key));
 const pinned = (layer: Layer, count: number) => continuous(layer).slice(0, count).reduce((l, d) => pinMacro(l, d.key), layer);
 /** A layer whose maker emptied its bar: no default pins. */
 const fresh = (kind: Layer['kind']): Layer => ({ ...createLayer(kind), macros: { pins: [] } });
@@ -205,4 +205,34 @@ test('a layer with no bar of its own plays its kind\'s default pins, and the fir
   assert.notEqual(setPinned(layer, defaults[0], continuous(layer).find(d => d.key === defaults[0])!.max), layer, 'a default pin plays');
   assert.deepEqual(Object.keys(randomisePinned(layer, 9).before), defaults);
   assert.deepEqual(pinsOf(reopen(layer)), defaults, 'an old file opens with the defaults');
+});
+
+test('hidden pins stay saved but dials, snapshot recall and randomise leave them alone', () => {
+  const layer = createLayer('surface');
+  const hidden = macroDefinitions(layer.kind).find(d => !visibleParameterDefinitions(layer).some(v => v.key === d.key))!;
+  assert.ok(hidden);
+  const pinnedLayer = { ...layer, macros: { pins: [hidden.key], snapshots: { A: { [hidden.key]: hidden.max } } } };
+  assert.deepEqual(visiblePinsOf(pinnedLayer), []);
+  assert.deepEqual(pinsOf(pinnedLayer), [hidden.key]);
+  assert.deepEqual(randomisePinned(pinnedLayer, 123).layer, pinnedLayer);
+  assert.deepEqual(recallSnapshot(pinnedLayer, 'A').params, pinnedLayer.params);
+  assert.deepEqual(reopen(pinnedLayer).macros, pinnedLayer.macros);
+});
+
+test('pre-X/Y scope fields open without adding new motion and explicit values survive', () => {
+  const project = createProject(), layer = createLayer('scope');
+  const added = ['overtones', 'figureB', 'sway', 'wiggle', 'wiggleFrequency', 'dash', 'dashCount', 'dashLength', 'drift', 'morph', 'hold', 'wiggleBursts', 'float', 'dashSpeed', 'afterglow'];
+  for (const key of added) delete layer.params[key];
+  const recovered = validateProject({ ...project, layers: [layer] }).layers[0];
+  for (const key of ['sway', 'drift', 'float']) assert.equal(recovered.params[key], 0);
+  const complete = createLayer('scope');
+  assert.deepEqual(validateProject({ ...project, layers: [complete] }).layers[0].params, complete.params);
+});
+
+test('angle controls snap exactly to their default around zero at normal and fine resolution', () => {
+  const d = parameterDefinitions('surface').find(d => d.key === 'hue')!;
+  for (const step of [d.step, fineStep(d)]) {
+    assert.equal(snapParameter(d, d.default, step), d.default);
+    assert.equal(snapParameter(d, d.default + step * .49, step), d.default);
+  }
 });

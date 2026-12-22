@@ -11,6 +11,7 @@ import { performService } from '../perform/service';
 import { heardSignals, onlySignals } from '../live/heard';
 import { installationMessage, logFault, saveInstallation, useInstallation } from './installation';
 import { installationDisplay } from './installation-display';
+import { HEALTHY, outputHealth, type OutputHealth } from './shell/status-store';
 import { keptToggle, liveKept, liveOutputControl, setLiveOutput } from './live-output';
 
 export interface Display { id: number; label: string; primary: boolean }
@@ -45,10 +46,17 @@ export function useLive(onError: (message: string) => void) {
   const [meridian, setMeridian] = useState<MeridianReadout | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fps, setFps] = useState(0);
+  const [health, setHealth] = useState<OutputHealth>(HEALTHY);
   const [preview, setPreview] = useState<string | null>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const stage = useRef<Stage | null>(null);
   const unsaved = useRef<LiveSettings | null>(null);
+  const closeSettings = useRef(settings);
+  closeSettings.current = settings;
+  // Native close waits for the main process's serialized settings write, including a pending debounce.
+  useEffect(() => window.studio?.onBeforeClose(async () => {
+    if (closeSettings.current && bridge) await bridge.saveSettings(closeSettings.current);
+  }), []);
   const latest = useRef({ settings, blackout, file, flashGuard });
   latest.current = { settings, blackout, file, flashGuard };
 
@@ -71,7 +79,7 @@ export function useLive(onError: (message: string) => void) {
     return () => { cancelled = true; };
   }, []);
 
-  // A projector can be plugged in or pulled out at any time; a display that has gone is replaced in the settings.
+  // Refresh available displays without replacing the saved projector choice.
   const refreshDisplays = async () => {
     const found = await bridge?.displays().catch(() => []) ?? [];
     setDisplays(found);
@@ -92,7 +100,7 @@ export function useLive(onError: (message: string) => void) {
         bridge.send({ type: 'flashGuard', on: now.flashGuard });
       }
     });
-    const offState = bridge.onState(({ people: status, roomCaptured, meridian: readout, ...state }) => { setSourceState(state as SourceState); setPeople({ status: status ?? null, roomCaptured: roomCaptured === true }); setMeridian(readMeridian(readout)); });
+    const offState = bridge.onState(({ people: status, roomCaptured, meridian: readout, dropped, dimmed, ...state }) => { setHealth(outputHealth({ dropped, dimmed, meridianReduced: readout?.qualityReduced })); setSourceState(state as SourceState); setPeople({ status: status ?? null, roomCaptured: roomCaptured === true }); setMeridian(readMeridian(readout)); });
     const offDisplays = bridge.onDisplaysChanged(() => void refreshDisplays());
     let url: string | null = null;
     const offPreview = bridge.onPreview((jpeg, rate) => {
@@ -103,7 +111,7 @@ export function useLive(onError: (message: string) => void) {
     });
     return () => { offOutput(); offState(); offDisplays(); offPreview(); if (url) URL.revokeObjectURL(url); void bridge.closeOutput().catch(() => {}); };
   }, []);
-  useEffect(() => { if (!outputOpen) setPreview(null); }, [outputOpen]);
+  useEffect(() => { if (!outputOpen) { setPreview(null); setHealth(HEALTHY); } }, [outputOpen]);
 
   // Installation mode: on launch the saved Live settings go straight to the output, and Meridian's autopilot runs there.
   // Only on the saved projector (or, with none saved, a display that is not the main screen), trying again whenever the displays
@@ -203,10 +211,10 @@ export function useLive(onError: (message: string) => void) {
   // Refreshed every render, so B always toggles from the latest state; withdrawn when the Live screen goes.
   useEffect(() => { liveOutputControl.toggleBlackout = arm => { if (!outputOpen && !arm) return false; setBlackout(!latest.current.blackout); return true; }; });
   useEffect(() => () => { liveOutputControl.toggleBlackout = keptToggle; }, []);
-  // Whether the artwork window is open, and its frame rate, for the top bar; closed once the Live screen goes.
+  // Whether the artwork window is open, its frame rate and how it keeps up, for the top bar and the status line; closed once the Live screen goes.
   const shownFps = outputOpen ? Math.round(fps) : 0;
-  useEffect(() => setLiveOutput({ open: outputOpen, fps: shownFps, blackout }), [outputOpen, shownFps, blackout]);
-  useEffect(() => () => setLiveOutput({ open: false, fps: 0, blackout: false }), []);
+  useEffect(() => setLiveOutput({ open: outputOpen, fps: shownFps, blackout, ...health }), [outputOpen, shownFps, blackout, health]);
+  useEffect(() => () => setLiveOutput({ open: false, fps: 0, blackout: false, ...HEALTHY }), []);
   const setFlashGuard = (on: boolean) => { setFlashGuardState(on); if (stage.current) stage.current.renderer.flashGuard = on; if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const clear = () => { stage.current?.renderer.clear(); if (outputOpen) bridge?.send({ type: 'clear' }); };
   const openOutput = async () => {

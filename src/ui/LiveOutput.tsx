@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { keyOf } from '../commands/registry';
 import { Stage } from '../live/Stage';
 import { validateLiveSettings } from '../live/settings';
+import { FrameTally } from '../map/playout';
 import { acceptSignals } from '../react/signals';
 import { applyMaster, clampMaster, isMasterLevel } from '../shared/master';
 import { setInstallation } from '../meridian/installation-state';
@@ -21,7 +22,8 @@ export default function LiveOutput() {
     let latest = validateLiveSettings(null);
     // The camera and person finding, reported to the operator: on every camera change and once a second.
     let source: import('../live/source').SourceState = { status: 'idle' };
-    const report = () => { const { people, roomCaptured } = stage.peopleReport(), meridian = stage.meridianReadout(); bridge.sendState({ ...source, ...(people ? { people } : {}), ...(meridian ? { meridian } : {}), roomCaptured }); };
+    const tally = new FrameTally();
+    const report = () => { const { people, roomCaptured } = stage.peopleReport(), meridian = stage.meridianReadout(); bridge.sendState({ ...source, ...(people ? { people } : {}), ...(meridian ? { meridian } : {}), roomCaptured, dropped: tally.dropped, dimmed: tally.dimmed }); };
     stage.onState = state => { source = state; report(); };
     const reporting = setInterval(report, 1000);
     const off = bridge.onMessage(message => {
@@ -40,6 +42,7 @@ export default function LiveOutput() {
     let raf = 0, sent = 0, busy = false, fps = 0, counted = performance.now();
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      tally.push(now, true, stage.renderer.limiterLight);
       if (now - counted >= 1000) { fps = stage.renderer.stats().fps; counted = now; }
       if (busy || now - sent < PREVIEW_EVERY_MS) return;
       sent = now; busy = true;

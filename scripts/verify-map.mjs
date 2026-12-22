@@ -1700,7 +1700,7 @@ try {
     assert.ok(off.flashes >= 4, `the check is not strobing without any limiter: ${JSON.stringify(off)}`);
     // Off is the default and no warning: the footer stays quiet and the status line says so plainly.
     assert.equal(await studio.locator('.map-flash-guard').count(), 0, 'a guard that is simply off warns in the footer');
-    assert.equal((await studio.locator('.status-line .sl-guard').textContent()).trim(), 'Flash guard off');
+    assert.equal((await studio.locator('.status-line .sl-guard').textContent()).trim(), 'Meridian flash guard off');
     // Counted from before the strobe starts, so the guard's first second, when it has no rhythm to go on, is included.
     await clearStage(); await sleep(700);
     const counting = captureFlashes(10000);

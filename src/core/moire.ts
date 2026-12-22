@@ -20,7 +20,7 @@ export type MoireLimit = 'slide' | 'colour' | 'orbit and sweep';
 export interface MoireFrame { gain: number; counts: [number, number]; angle: number; shift: [number, number]; slide: number; colour: number; bands: number; spokes: number; spokesB: number; fringeHz: number; colourHz: number; limits: MoireLimit[] }
 
 /** Everything the shader needs for one instant. `phase` is the loop phase in radians; every motion closes over it. `most` keeps Orbit and Sweep from swelling back at once in a live show. */
-export function moireFrame(p: Params, phase: number, loopSeconds: number, aspectIn: number, viewScale = 1, most = 1): MoireFrame {
+export function moireFrame(p: Params, phase: number, loopSeconds: number, aspectIn: number, viewScale = 1, most = 1, recoverySeconds?: number): MoireFrame {
   const loop = positive(loopSeconds, 10), aspect = positive(aspectIn, 16 / 9), cycles = Math.max(1, Math.round(num(p, 'cycles', 1)));
   const cap = MOIRE_TIERS[Math.round(clamp(num(p, 'moireSafety', 1), 0, 2))].fringeHz;
   const form = Math.round(clamp(num(p, 'moireForm', 1), 0, 3)), lines = num(p, 'moireLines', 48), detune = num(p, 'moireDetune', .015), motion = clamp(num(p, 'motion', 1), 0, 1);
@@ -47,19 +47,33 @@ export function moireFrame(p: Params, phase: number, loopSeconds: number, aspect
   if (colour !== askColour) limits.push('colour');
   if (gain < 1) limits.push('orbit and sweep');
 
-  const local = live ? phase * cycles + num(p, 'phaseOffset', 0) * TAU : 0, swing = live ? Math.min(gain, most) : 0;
+  // A changing gain moves the grating too: B * (omega * gain + |gain'|).
+  // Use the end gain in this implicit bound, so the entire recovery interval
+  // fits the remaining fringe AND colour budget, even at phase zero.
+  const omega = TAU * perSecond, amplitude = moving / omega;
+  let ceiling = most;
+  if (recoverySeconds !== undefined) {
+    const dt = Math.max(0, recoverySeconds);
+    ceiling = most + dt / 2;
+    if (amplitude > 0 && Number.isFinite(cap)) {
+      const budget = Math.min(cap - slideHz, bands > 0 ? (cap - cycleHz) / bands : Infinity);
+      ceiling = Math.min(ceiling, (most + dt * budget / amplitude) / (1 + dt * omega));
+    }
+  }
+  const local = live ? phase * cycles + num(p, 'phaseOffset', 0) * TAU : 0, swing = live ? Math.min(gain, ceiling) : 0;
+  const recoveryHz = recoverySeconds && recoverySeconds > 0 ? amplitude * Math.max(0, swing - most) / recoverySeconds : 0;
   return {
-    gain: Math.min(gain, most), counts: [slide, colour],
+    gain: Math.min(gain, ceiling), counts: [slide, colour],
     angle: num(p, 'moireAngle', 0) + SWING * sweep * swing * Math.sin(local),
     shift: [SHIFT * (num(p, 'moireOffset', 0) + orbit * swing * Math.cos(local)), SHIFT * orbit * swing * Math.sin(local)],
     slide: slide * local / TAU, colour: colour * local / TAU, bands, spokes, spokesB,
-    fringeHz: live ? slideHz + moving * gain : 0, colourHz: live ? cycleHz + moving * gain * bands : 0, limits,
+    fringeHz: live ? slideHz + moving * swing + recoveryHz : 0, colourHz: live ? cycleHz + (moving * swing + recoveryHz) * bands : 0, limits,
   };
 }
 
 /**
  * Keeps one layer's fringes in place in a live show while its loop changes length, as StrataHold does for its lines: a new
- * whole count of Slide or Colour cycles would leap, so the leap is taken off. The room it leaves Orbit and Sweep fills over two seconds.
+ * whole count of Slide or Colour cycles would leap, so the leap is taken off. Orbit and Sweep recover at at most half gain per second, within the remaining fringe/colour rate budget.
  */
 export class MoireHold {
   private last: { counts: [number, number]; local: number; phase: number; gain: number } | null = null;
@@ -67,7 +81,7 @@ export class MoireHold {
   /** `echo`: a feedback or slit draw at another phase, which follows the hold but never moves it. */
   frame(p: Params, phase: number, loopSeconds: number, aspect: number, viewScale: number, echo = false): MoireFrame {
     const last = this.last, step = last ? (((phase - last.phase) / TAU) % 1 + 1) % 1 : 0;
-    const f = moireFrame(p, phase, loopSeconds, aspect, viewScale, last ? last.gain + (echo ? 0 : step * positive(loopSeconds, 10) / 2) : 1);
+    const f = moireFrame(p, phase, loopSeconds, aspect, viewScale, last ? last.gain : 1, last ? (echo ? 0 : step * positive(loopSeconds, 10)) : undefined);
     if (!echo) {
       if (last) this.off = this.off.map((v, i) => (v + (last.counts[i] - f.counts[i]) * last.local) % 1);
       this.last = { counts: f.counts, local: phase / TAU * Math.max(1, Math.round(num(p, 'cycles', 1))) + num(p, 'phaseOffset', 0), phase, gain: f.gain };

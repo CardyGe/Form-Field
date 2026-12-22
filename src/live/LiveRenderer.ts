@@ -185,6 +185,9 @@ export class LiveRenderer {
     }).catch(() => {}).finally(() => { this.flashPending--; });
   }
 
+  /** How much light the always-on limiter lets through now: 1 while it holds nothing back. */
+  get limiterLight(): number { return Math.min(this.final.uniforms.uGain.value, this.final.uniforms.uRedScale.value); }
+
   private readonly restartLook = () => { this.look?.dispose(); this.look = null; this.lookKind = null; };
 
   /** False while the look is still forming its first picture. */

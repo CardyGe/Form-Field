@@ -1,6 +1,7 @@
 /** The Perform screen: status, the clip grid and the on-screen MIDImix. It plays the set; it never changes Map's shapes or scenes. */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import './perform.css';
+import { Icon } from './LayerControls';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { PRESETS } from '../core/project';
 import { LIVE_SOURCE_ID, isVideoId, usesLive, type ShowDocument } from '../map/show';
@@ -54,7 +55,7 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
 }
 
 
-export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, sidebar }: { onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
+export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, sidebar, lookHistory }: { onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; lookHistory?: { undo(): void; redo(): void }; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
   const map = useMap(onError);
   const perform = usePerform();
   const { view, service } = perform;
@@ -121,7 +122,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const performKeys = useRef({} as PerformKeyApi).current;
   Object.assign(performKeys, {
     running: () => service.running, press: perform.press, release: perform.release, drop: perform.drop,
-    tap: () => { if (service.running) service.action({ type: 'tap' }); else reactivity().tap(); }, follow: () => service.action({ type: 'follow' }), undo: map.undo, redo: map.redo,
+    tap: () => { if (service.running) service.action({ type: 'tap' }); else reactivity().tap(); }, follow: () => service.action({ type: 'follow' }), undo: lookHistory?.undo ?? map.undo, redo: lookHistory?.redo ?? map.redo,
   } satisfies PerformKeyApi);
   useCommands(performCommands(performKeys), [performKeys]);
 
@@ -228,7 +229,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     setBand: (clipId, audioBand) => { edit(changeClip(current(), clipId, { audioBand })); },
     setTiming: (sourceId, beats) => { apply({ type: 'setTempoSync', sourceId, beats }); },
     addScene: () => { if (service.running) say('End the show to add a scene.'); else edit(addRow(current(), `pscene-${stamp()}`)); },
-    removeScene: row => { if (service.running) say('End the show before deleting a scene.'); else edit(removeRow(current(), row)); },
+    removeScene: row => { if (service.running) say('End the show before deleting a scene.'); else { edit(removeRow(current(), row)); setSelected(cell => !cell || cell.row === row ? null : cell.row > row ? { ...cell, row: cell.row - 1 } : cell); } },
     renameScene: (row, name) => { edit(changeRow(current(), row, { name })); },
     setIncludeCeiling: (row, includeProtected) => { edit(changeRow(current(), row, { includeProtected })); },
     chooseZone: (zone, x, y) => { if (service.running) say('Zones stay as they are during a show. End the show to change them.'); else setZoneMenu({ x, y, zone }); },
@@ -294,8 +295,8 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
         <div className="pf-group">
           <button type="button" className="pf-head-btn" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
           <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
-          <button type="button" className="pf-head-btn" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}>Undo</button>
-          <button type="button" className="pf-head-btn" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}>Redo</button>
+          <button type="button" className="icon-button" aria-label="Undo" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}><Icon name="undo" /></button>
+          <button type="button" className="icon-button" aria-label="Redo" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}><Icon name="redo" /></button>
         </div>
         {map.outputOpen
           ? <button type="button" className="pf-head-btn pf-projector" onClick={map.closeOutput}>Close output</button>
