@@ -171,6 +171,8 @@ function number(layer: Layer, key: string, fallback: number): number {
 
 /** Kinds that draw geometry, or Smoke Cloud's sparks, straight into the source. Every other kind fills it with one shader, which smooths its own edges. */
 const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 'orbital', 'smokecloud']);
+/** Whether a layer draws into the smoothed target. Fold looks change along the frame's diagonal without it. */
+const drawsSolid = (layer: Layer) => SOLID_KINDS.has(layer.kind) || layer.kind === 'surface' && layer.params.style === SURFACE_FOLD;
 /** An effect's targets are kept this long after its last use: a link can rest an amount at zero between beats. */
 const REST_MS = 5000;
 /** An effect a knob, link or animation can raise on a playing look: the settings that switch it on, the layers that take it, and its passes. */
@@ -984,6 +986,8 @@ export class StudioRenderer {
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && ![0, TIME_MEDIAN].includes(timeMode(layer.params.slitMode)), passes: () => colour(this.timeGather) },
     { keys: ['slitChroma'], takes: supportsSlitScan, passes: () => colour(this.slitBound, this.slitLag) },
     { keys: ['slitReach'], takes: supportsSlitScan, passes: () => colour(this.timeBound, this.timeLight) },
+    // Never held back: these are for choosing another Time mode, which restarts the look.
+    { keys: [], takes: supportsSlitScan, passes: () => colour(this.slit, this.timeGather, this.copy, this.timeMedian) },
     { keys: ['sortAmount'], takes: supportsSort, passes: () => [...colour(...this.sortMap, ...this.sortBack), ...[...this.sortRun, ...this.sortSteps].map(program => ({ program, into: 'floats' as const }))] },
     // Last: by far the slowest to build.
     { keys: ['lumaWarpAmount'], takes: supportsWarp, passes: () => colour(this.driver, this.driverBlur, this.warp) },
@@ -1590,7 +1594,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
 
   private sourceFor(layer: Layer): THREE.WebGLRenderTarget {
     let source = this.flat;
-    if (SOLID_KINDS.has(layer.kind)) {
+    if (drawsSolid(layer)) {
       if (!this.solid) { this.solid = target(true); this.solid.samples = this.samples; }
       source = this.solid;
     }
@@ -2232,10 +2236,10 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const width = this.width, height = this.height, source = this.source;
     const scale = previewSliceScale(sliceSourceRenders(evaluateLayer(original, phase)));
     // Solid geometry keeps its edge smoothing; shaders smooth their own edges.
-    const solid = SOLID_KINDS.has(original.kind) && original.kind !== 'smokecloud';
+    const solid = original.kind === 'sculpture' || original.kind === 'relief', depth = SOLID_KINDS.has(original.kind);
     let stand = solid ? this.sliceSourceSmooth : this.sliceSource;
-    if (!stand) {
-      stand = target(solid);
+    if (!stand || depth && !stand.depthBuffer) {
+      stand?.dispose(); stand = target(depth);
       if (solid) { stand.samples = this.samples; this.sliceSourceSmooth = stand; } else this.sliceSource = stand;
     }
     this.width = Math.max(1, Math.round(width * scale)); this.height = Math.max(1, Math.round(height * scale));
@@ -2619,7 +2623,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     for (const id of this.strataHolds.keys()) if (!project.layers.some(layer => layer.id === id)) this.strataHolds.delete(id);
     this.rest('strata', !!this.strata && unused(strataActive), () => this.strata?.release());
     this.rest('sort', !!this.sortTargets && unused(sortActive), () => this.releaseSort());
-    this.rest('solid', !!this.solid && unused(layer => SOLID_KINDS.has(layer.kind)), () => { this.solid?.dispose(); this.solid = null; });
+    this.rest('solid', !!this.solid && unused(drawsSolid), () => { this.solid?.dispose(); this.solid = null; });
   }
 
   /**
