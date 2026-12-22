@@ -267,7 +267,7 @@ const defaultMod = (kind: Modulation['kind']): Modulation => ({ kind, cycles: 1,
 
 const instrumentThumbnails = import.meta.glob<string>('./assets/instruments/*.png', { eager: true, query: '?url', import: 'default' });
 const projectionThumbnails = import.meta.glob<string>('./assets/projection/*.png', { eager: true, query: '?url', import: 'default' });
-const startingLooks:Partial<Record<LayerKind,string>>={livingink:'tidal-pigment',relief:'breathing-facade',kaleidoscope:'kaleido-neon-bloom',orbital:'orbital-wall-blueprint'};
+const startingLooks:Partial<Record<LayerKind,string>>={livingink:'tidal-pigment',relief:'breathing-facade',kaleidoscope:'kaleido-neon-bloom',orbital:'orbital-wall-blueprint',louvre:'louvre-totem',strands:'wave-strands',lantern:'lens-lantern',agate:'agate-film',dotlattice:'dot-blackbody'};
 const instrumentCatalogue = [
   { kind: 'surface', name: 'Surface', caption: '4 patterns · 12 variants', image: surfaceThumb, label: 'Add surface' },
   { kind: 'sculpture', name: 'Sculpture', caption: 'Shell · bloom · ribbon · knot · foil', image: sculptureThumb, label: 'Add sculpture' },

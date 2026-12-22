@@ -22,6 +22,11 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   glitchtunnel: ['tunnelZoom', 'glitch'],
   rings: ['ringsHigh', 'prismAmount'],
   fluted: ['fluteWidth', 'paneOpen'],
+  louvre: ['totemSize', 'slatLens'],
+  strands: ['strandBend', 'strandSpark'],
+  lantern: ['lampHeat', 'rodPower'],
+  agate: ['agateWobble', 'agateWidth'],
+  dotlattice: ['dotSize', 'dotFold'],
   kaleidoscope: ['twist', 'lens'],
 };
 
