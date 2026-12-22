@@ -61,6 +61,14 @@ try{
       if(d.key==='toonOutlineColor')q.layers[0].params.toonOutline=3;
       if(d.key.startsWith('toon')&&d.key!=='toonMix')q.layers[0].params.toonMix=1;
       if(d.key==='delayShape')q.layers[0].params.delaySpread=.6;
+      // A fill's own controls only act while blocks use that fill.
+      if(['barFine','barLoose','barStand'].includes(d.key))q.layers[0].params.barLine=1;
+      if(d.key==='barFringe')q.layers[0].params.barGlow=1;
+      if(d.key==='barCycle')q.layers[0].params.barSolid=1;
+      // The first look is one full-width block, so controls that choose or move blocks are tried on a wall of several.
+      if(['barUneven','barGlow','barStripe','barLine','barGap','barFine','barStand','barLoose','barFringe','barFlow','barSlide','barCycle'].includes(d.key))Object.assign(q.layers[0].params,{barShape:0,barWidth:.46,barRows:6});
+      if(d.key==='barFlow')q.layers[0].params.barSlide=1;
+      if(d.key==='barHits')q.layers[0].params.barPulse=.5;
       if(d.key==='snap')q.layers[0].params.sequence=2;
       if(['strataCentreX','strataCentreY'].includes(d.key))q.layers[0].params.strataShape=1;
       if(d.key==='strataSafety')q.layers[0].params.strataFlow=240;
@@ -69,7 +77,7 @@ try{
       if(d.key==='keyMix'&&q.layers[0].kind==='rings')q.layers[0].params.keyLow=.5;}
      a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=['hue','rotation','lightAngle','flowDirection','prismAngle','strandWaveAngle','formLight','strataAngle'].includes(d.key)?0:d.key==='sheenAngle'?.7:d.key==='toonOutlineColor'?1:d.key==='facetTwist'?.31:['phaseOffset','toonOffset'].includes(d.key)?.37:d.key==='strataPush'?.5:d.max;
      // Evolving ink only reaches the central obstacle later in the clip.
-     const at=['surfaceHole','ageColour'].includes(d.key)?5.5:d.key==='snap'?1.78:.7;const size=['fluted','dotlattice','moire','soundtunnel'].includes(a.layers[0].kind)?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
+     const at=['surfaceHole','ageColour'].includes(d.key)?5.5:['snap','barShape'].includes(d.key)?1.78:.7;const size=['fluted','dotlattice','chromablocks','moire','soundtunnel'].includes(a.layers[0].kind)?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
       // Rings Playback acts only on the live clock: an export has none and draws Endless as Loop, so here it is the same picture.
       // Sound response and Sound delay act only on live sound, which an export never has.
       if(!(difference>.0000001||['ringPlayback','soundReact','soundDelay'].includes(d.key)))results.push({inactive:d.key});results.push({control:d.key,difference});

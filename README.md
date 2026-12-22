@@ -308,6 +308,19 @@ Five instruments with six looks each, eight for Agate and seven for Dot Lattice.
 
 Waves of light in Dot Lattice, and in Louvre Totem's *Colour cycles*, cover most of the frame. A high count on a short loop, or a fast Perform speed, can make them flash. Check Set warns when a clip's own settings pass three flashes a second; it does not count live moves or sound links.
 
+## Chroma Blocks
+
+A wall of sliding blocks, each filled with flat colour, a glowing spectrum, thick bars, fine lines or nothing. Eighteen looks. Hall of Light and Corner are rooms: wide bands of light run along the walls and shine on a polished floor. Afterglow, Aurora and Colour Room are flat walls of the same light, with long blends of colour rolling through. Glide and Horizon are calm blocks drifting one way. The others are Night Drive, Colour Score, Spectrum Panels, Neon Stack, Meltdown, Sun Disc, Diamond Cut, Shape Shifter, Barcode, Light Speed and Light Organ.
+
+- **Mix:** *Solid*, *Spectrum*, *Light*, *Bars*, *Lines* and *Gaps* are faders for how many blocks get each fill. Their balance matters, not their total; all at 0 clears the wall. Hall of Light, Afterglow and Colour Room are single full-width blocks, so lower *Block width* and raise *Rows* there before mixing fills or using *Slide*.
+- **Shape:** *Layout* bends the rows into a wall, rings, diamonds, chevrons, a tunnel you fly down, a *Hall* or a *Corner*. *Morph* melts through the first five once a loop. *Floor* adds the polished floor. *Rows*, *Block width* and *Uneven* set the grid; one row always fills the frame, for tall panels. Use *Direction* to stand the rows upright.
+- **Blend:** *Light* fills blocks with broad glowing bands and razor lines, parted by black. *Detail* sets how many fit, *Scroll* rolls them and *Swell* makes each one breathe. A *Block width* of 2.5 or more runs them the full width. *Melt* takes the wall from hard blocks to continuous bands of light. *Fringe* sets how far colour spills over each edge.
+- **Calm or busy:** *Rows move* sends the rows both ways, one way, or in step at one speed. For the calmest wall use One way or In step with *Recompose* and *Colour trips* at 0; raise either to stir it up. *Height* closes the wall to a thin band across the middle.
+- **Motion:** *Slide* moves the rows past each other, or rushes them at you in the tunnel, *Travel* marches them across the wall or outward from the centre, *Pulse* strikes blocks with light that dies away, *Pulses* times per loop, *Scroll* rolls light through the blocks, *Recompose* deals new layouts block by block, and *Colour trips* sends flat blocks round the palette. Every one closes with the loop, and Motion 0 holds completely still.
+- **Colours:** the first and third palette colours edge every band of light, the fourth is its bright heart, the second and fifth are accents, and the last is the ground.
+
+Fast settings on a short loop can flash. Check Set counts the busiest of *Scroll*, *Slide*, *Travel*, *Pulse* and *Recompose*, but not live moves or sound links.
+
 ## Live
 
 Live turns a camera into projected artwork as it happens. It is a separate screen: switch between **Studio** and **Live** in the header. Nothing in Live is exported or recorded, and camera video never leaves the computer.

@@ -18,9 +18,9 @@ const DEFAULT_BPM = 128;
 /** Looks that cut or flicker fast inside themselves: the only ones the code can name. */
 const FAST_KINDS = ['texturecuts', 'glitchtunnel'] as const;
 const KIND_NAMES: Record<string, string> = { texturecuts: 'Texture Cuts', glitchtunnel: 'Feedback Glitch' };
-/** Controls that send waves of light over most of the frame, counted per loop. */
-const WAVES: Partial<Record<string, string>> = { dotlattice: 'dotPulse', louvre: 'totemCycle' };
-const KIND_LABEL: Record<string, string> = { dotlattice: 'Dot Lattice', louvre: 'Louvre Totem' };
+/** Waves of light over most of the frame, counted per cycle. Chroma Blocks: a trip of Scroll carries up to six bands past, a trip of Slide up to eight blocks, a trip of Travel sixteen rows. */
+const WAVES: Partial<Record<string, (p: Record<string, number>) => number>> = { dotlattice: p => Math.abs(p.dotPulse), louvre: p => Math.abs(p.totemCycle), chromablocks: p => Math.max(8 * Math.abs(p.barScroll) + (p.barFade > 0 && p.barSwell > 0 ? 3 : 0), 8 * Math.abs(p.barSlide), 16 * Math.abs(p.barTravel), p.barSteps, p.barPulse > 0 ? p.barHits : 0) };
+const KIND_LABEL: Record<string, string> = { dotlattice: 'Dot Lattice', louvre: 'Louvre Totem', chromablocks: 'Chroma Blocks' };
 /** WCAG 2.3.1: no more than three flashes in any second. */
 const MAX_FLASHES = 3;
 const REMINDER = 'The wall dims fast flashing, but this lowers risk and is not a certified test. Check every look by eye before a public show.';
@@ -77,8 +77,8 @@ export function checkSet(show: ShowDocument, stats: CheckStats = {}): CheckResul
       if (source) {
         const loopsPerSecond = source.tempoSync === null ? source.speed / source.project.duration : (stats.bpm && stats.bpm > 0 ? stats.bpm : DEFAULT_BPM) / 60 / source.tempoSync;
         for (const l of layers) {
-          const key = WAVES[l.kind], flashes = key ? Math.abs(l.params[key] ?? 0) * loopsPerSecond : 0;
-          if (key && (l.params.motion ?? 0) > 0 && flashes > MAX_FLASHES) out.push({ level: 'warning', zone: i, message: `${clip.name} in ${zoneName(i)} flashes ${flashes.toFixed(1)} times a second: ${KIND_LABEL[l.kind]} sends light across the whole frame. Slow it to 3 or fewer.` });
+          const waves = WAVES[l.kind], flashes = waves ? waves(l.params) * Math.round(l.params.cycles ?? 1) * loopsPerSecond : 0;
+          if ((l.params.motion ?? 0) > 0 && flashes > MAX_FLASHES) out.push({ level: 'warning', zone: i, message: `${clip.name} in ${zoneName(i)} flashes ${flashes.toFixed(1)} times a second: ${KIND_LABEL[l.kind]} sends light across the whole frame. Slow it to 3 or fewer.` });
         }
       }
       const kind = FAST_KINDS.find(k => layers.some(l => l.kind === k));

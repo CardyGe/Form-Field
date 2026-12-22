@@ -22,6 +22,7 @@ try{
   for(const info of m.INSTRUMENTS.filter(i=>kinds.includes(i.kind))){
    const cases=info.looks.map(l=>[l.id,{}]);
    if(info.kind==='dotlattice')for(const dotRelief of [0,1,2,3,4])for(const dotTurn of [1,2,-1])cases.push(['dot-blackbody',{dotRelief,dotTurn}]);
+   if(info.kind==='chromablocks')for(const barShape of [0,1,2,3,4,5,6,7])for(const [barSlide,barScroll,barSteps,barCycle,barMelt,barTravel,barHits,barFlow,barLoose] of [[3,4,16,4,0,3,16,1,1],[-3,-4,1,-4,1,-2,1,2,.5],[2,-3,7,3,.5,0,7,0,0]])cases.push(['chroma-score',{barShape,barSlide,barScroll,barSteps,barCycle,barMelt,barTravel,barHits,barFlow,barLoose,barPulse:1,barFade:.6,barSwell:1,barFloor:1}]);
    for(const [id,params] of cases){
     const p={...m.createProject(),layers:[m.applyPreset(m.createLayer(info.kind),id)]};Object.assign(p.layers[0].params,params);await r.prepare(p);
     const seam=await step(p,TAU-e,e);let inside=0;for(const t of [TAU/4,TAU/2,.4,1.1,1.9,2.7,3.5,4.3,5.1,5.9])inside=Math.max(inside,await step(p,t-e,t+e));

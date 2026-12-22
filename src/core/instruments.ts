@@ -5,7 +5,7 @@ import { FLUTE_TIERS } from './flutes';
 import { MOIRE_TIERS } from './moire';
 import type { ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','strata','moire'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -143,6 +143,34 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('dotTurn','Turn',-4,4,1,1,'Motion','Turns the relief each loop, in steps that bring its shape back onto itself.'),
   q('dotWander','Wander',0,1,.01,.35,'Motion','Lets the peak of the relief drift around the frame.'),
   q('dotContrast','Contrast',0,1,.01,.7,'Material','Low keeps every dot alight, high opens wide black gaps between waves.')],
+ chromablocks:[...unitCommon(),
+  q('barShape','Layout',0,7,1,0,'Shape','Bends the wall: flat, rings, diamonds, chevrons or a tunnel you fly down. Morph melts through those five once a loop. Hall runs one wall away from you, and Corner meets two.'),
+  q('barFloor','Floor',0,1,.01,0,'Shape','A polished floor that mirrors the wall in ripples.'),
+  q('barRows','Rows',1,24,.25,6,'Shape','Rows of blocks per frame height.'),
+  q('barWidth','Block width',.1,2.5,.01,.46,'Shape','Average width of a block, as a share of the frame height. At the top, one block fills the row.'),
+  q('barUneven','Uneven',0,1,.01,.45,'Shape','How far row heights and block widths stray from an even grid.'),
+  q('barMelt','Melt',0,1,.01,0,'Shape','0 cuts blocks hard; higher values melt neighbours into one another until the wall is bands of light.'),
+  q('barSolid','Solid',0,1,.01,.55,'Material','Share of blocks in one flat colour.'),
+  q('barFade','Light',0,1,.01,0,'Material','Share of blocks filled with bands of light, from broad glowing fields to razor lines.'),
+  q('barGlow','Spectrum',0,1,.01,.6,'Material','Share of blocks that glow from one palette colour through white-hot to another.'),
+  q('barStripe','Bars',0,1,.01,.35,'Material','Share of blocks cut into thick bars.'),
+  q('barLine','Lines',0,1,.01,.4,'Material','Share of blocks drawn as fine lines, lying flat or standing as a barcode.'),
+  q('barGap','Gaps',0,1,.01,.2,'Material','Share of blocks left empty.'),
+  q('barDetail','Detail',.2,6,.01,1,'Shape','How many bands of light and bars fit in a block.'),
+  q('barFine','Line count',3,40,.5,11,'Shape','Fine lines per row.'),
+  q('barStand','Standing lines',0,1,.01,.4,'Shape','Share of line blocks whose lines stand up like a barcode.'),
+  q('barLoose','Loose lines',0,1,.01,0,'Shape','Thins the flat lines and drops some at random.'),
+  q('barFringe','Fringe',0,1,.01,.8,'Material','How far the colour spills over each edge of light, and how deep flat blocks fall into the dark.'),
+  q('barOpen','Height',.05,1,.01,1,'Shape','How much of the frame is lit, opening from a thin band across the middle.'),
+  q('barFlow','Rows move',0,2,1,0,'Motion','Which way Slide takes the rows. Both ways slides them against each other. One way sends them all along together, some faster. In step keeps them at one speed.'),
+  q('barSlide','Slide',-3,3,1,1,'Motion','Slides the rows past each other, each at its own speed; in the tunnel they rush at you. Whole trips per loop.'),
+  q('barTravel','Travel',-3,3,1,0,'Motion','Marches the rows across the wall: outward in rings and diamonds, inward when negative. Whole trips per loop.'),
+  q('barPulse','Pulse',0,1,.01,0,'Motion','Strikes the blocks with light one after another; each flares and dies away.'),
+  q('barHits','Pulses',1,16,1,8,'Motion','How many times Pulse strikes each block per loop.'),
+  q('barScroll','Scroll',-4,4,1,1,'Motion','Rolls the light through the blocks, up or down. Whole trips per loop.'),
+  q('barSwell','Swell',0,1,.01,0,'Motion','Bands of light breathe wider and thinner, each in its own time.'),
+  q('barSteps','Recompose',0,16,1,4,'Motion','How many times per loop the wall deals itself a new layout, block by block. 0 or 1 keeps one.'),
+  q('barCycle','Colour trips',-4,4,1,1,'Motion','Whole trips each flat block makes round the palette per loop.')],
  // The kind draws only a lit grey form; the shared Strata pass, always on here, turns it into lines (src/rendering/strata.ts).
  strata:[...common().map(d=>d.key==='scale'?{...d,default:1}:d.key==='motion'?{...d,default:.6}:d),
   q('formKind','Form',0,4,1,2,'Shape','What the lines are drawn from: windblown dunes, drifting bodies, a turning figure, two figures face to face, or a knotted rope.'),
@@ -200,6 +228,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  lantern:[a('lampSoft','Softness',0,1,.01,.25,'Material','Softens the outline of the lamp.'),a('lampStep','Band edge',0,1,.01,.3,'Material','0 blends the colours smoothly, 1 cuts them into bands.')],
  agate:[a('agateSpread','Eye spread',.1,1,.01,.55,'Shape','How far apart the eyes sit when there is more than one.'),a('agateGlow','Rim size',0,1,.01,.35,'Material','How far the rim light reaches.')],
  dotlattice:[a('dotSoft','Dot softness',0,1,.01,.2,'Material','Softens each dot into a glow.'),a('dotBed','Unlit dots',0,1,.01,.12,'Material','Shows the dark bulbs between waves of light.')],
+ chromablocks:[],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -294,6 +323,25 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'dot-dunes',name:'Dunes',palette:['#ff3b6b','#ffb14a','#6b4bff','#fff2ea','#2a0c22','#08020a'],params:{dotRelief:3,dotCount:64,dotFold:.5,dotTurn:0,dotWander:.7,dotBands:1.1,dotSplit:.5,dotLag:.55}},
   {id:'dot-mono',name:'White Noise Wall',palette:['#ffffff','#ffffff','#ffffff','#ffffff','#16181d','#000000'],params:{dotCount:64,dotFold:.7,dotBands:1.6,dotSplit:0,dotLag:0,dotTurn:-1,dotPulse:3,dotContrast:.8,dotGlow:0}},
   {id:'dot-twin',name:'Twin Peaks',palette:['#ff1f5a','#19e6c8','#4b2bff','#fff4e6','#1c0a2e','#050008'],params:{dotRelief:4,dotCount:46,dotFold:.62,dotBands:1.25,dotSplit:.6,dotLag:.6,dotWander:.15}}]},
+ // Palette: [0] and [2] are the two edges of every band of light, [3] its heart; [1] and [4] are accents, [5] the ground.
+ {kind:'chromablocks',name:'Chroma Blocks',description:'Sliding blocks of pure colour, light and line',palette:['#ff1200','#ff5a1a','#0a4dff','#fff2fb','#00b8b0','#000000'],looks:[{id:'chroma-hall',name:'Hall of Light',palette:['#ff1400','#ff5a2a','#0022ff','#fff2f2','#1f86ff','#000002'],params:{barShape:6,barFloor:.9,barDetail:1.35,barSwell:.7,barScroll:1,barFlow:2,barRows:1,barWidth:2.5,barUneven:0,barSolid:0,barFade:1,barGlow:0,barStripe:0,barLine:0,barGap:0,barSteps:0,barCycle:0,barSlide:0}},
+  {id:'chroma-ramp',name:'Afterglow',palette:['#ff0c00','#ff4a1e','#0040ff','#ffd2f6','#2f9bff','#000002'],params:{barFloor:.8,barDetail:1.4,barSwell:.7,barScroll:1,barFlow:2,barRows:1,barWidth:2.5,barUneven:0,barSolid:0,barFade:1,barGlow:0,barStripe:0,barLine:0,barGap:0,barSteps:0,barCycle:0,barSlide:0}},
+  {id:'chroma-corner',name:'Corner',palette:['#ff0c00','#ff5a28','#0068ff','#ffc0ec','#7f8aff','#010004'],params:{barShape:7,barFloor:.8,barDetail:1.5,barSwell:.5,barScroll:1,barFlow:2,barRows:1,barWidth:.9,barUneven:.5,barSolid:0,barFade:1,barGlow:0,barStripe:0,barLine:0,barGap:0,barSteps:0,barCycle:0,barSlide:0}},
+  {id:'chroma-aurora',name:'Aurora',palette:['#7a1cff','#ff2fb4','#00a88a','#d6fff2','#1fb6ff','#00030a'],params:{barFlow:1,barRows:1.6,barWidth:1.6,barUneven:.7,barMelt:.7,barSolid:0,barFade:1,barGlow:0,barStripe:0,barLine:0,barGap:0,barDetail:.75,barSlide:1,barSwell:.6,barScroll:1,barSteps:0,barCycle:0}},
+  {id:'chroma-room',name:'Colour Room',palette:['#ff0a1e','#ff5a8c','#3a1cff','#ffe2ee','#00e650','#020003'],params:{rotation:1.57,barFlow:2,barRows:1,barWidth:2.5,barUneven:0,barMelt:.4,barSwell:.6,barSolid:0,barFade:1,barGlow:0,barStripe:0,barLine:0,barGap:0,barDetail:1.2,barSlide:0,barScroll:1,barSteps:0,barCycle:0}},
+  {id:'chroma-glide',name:'Glide',palette:['#ff0c00','#ff4a1a','#0064ff','#ffd0f0','#7a86ff','#000000'],params:{barFlow:1,barRows:4.5,barWidth:.62,barUneven:.12,barSolid:.08,barFade:1,barGlow:0,barStripe:.12,barLine:.22,barGap:.22,barFine:12,barStand:0,barLoose:.8,barFringe:.6,barDetail:.85,barSlide:2,barScroll:1,barSteps:0,barCycle:0}},
+  {id:'chroma-horizon',name:'Horizon',palette:['#ff0a00','#ff5a00','#0040ff','#e4f0ff','#00a0c8','#000000'],params:{barOpen:.3,barFlow:2,barRows:9,barWidth:.7,barUneven:.3,barSolid:.2,barFade:1,barGlow:0,barStripe:.1,barLine:.35,barGap:.25,barFine:8,barStand:0,barLoose:.7,barFringe:.6,barDetail:.6,barSlide:2,barScroll:1,barSteps:0,barCycle:0,glowMix:.3,glowThreshold:.6,glowSize:.5}},
+  {id:'chroma-tunnel',name:'Night Drive',palette:['#ff1030','#ff7a00','#0a4dff','#fff0fa','#00e0d0','#000003'],params:{barShape:4,barRows:5,barWidth:.8,barUneven:.7,barSolid:.6,barGlow:.7,barStripe:.2,barLine:.35,barGap:.6,barSlide:2,barPulse:.5,barHits:10,glowMix:.6,glowThreshold:.3,glowSize:.5}},
+  {id:'chroma-score',name:'Colour Score',params:{}},
+  {id:'chroma-spectrum',name:'Spectrum Panels',palette:['#ff1a00','#ff7ad0','#005bff','#ffd9f2','#a98bff','#000004'],params:{barRows:1,barWidth:.62,barUneven:.5,barSolid:0,barGlow:1,barStripe:0,barLine:0,barGap:0,barDetail:3.4,barFringe:1,barSlide:0,barSteps:0,barScroll:1}},
+  {id:'chroma-neon',name:'Neon Stack',palette:['#ff0a2a','#00ff3c','#7a1cff','#ff2bf0','#ff8a00','#050006'],params:{barRows:13,barWidth:1.1,barUneven:.95,barSolid:1,barGlow:.15,barStripe:.15,barLine:.15,barGap:.45,barFringe:.12,barSteps:8}},
+  {id:'chroma-melt',name:'Meltdown',palette:['#ff2400','#ff0088','#0a3cff','#ffc2f4','#00c8ff','#02000a'],params:{barRows:4.5,barWidth:1.8,barUneven:.8,barMelt:1,barSolid:.5,barGlow:1,barStripe:0,barLine:0,barGap:.1,barDetail:1.1,barFringe:1,barSteps:3}},
+  {id:'chroma-arch',name:'Sun Disc',palette:['#ff2e00','#ffd000','#ff008c','#fff3c0','#7a1cff','#0a0010'],params:{barShape:1,barRows:11,barWidth:.5,barUneven:.6,barSolid:.8,barGlow:.6,barStripe:.2,barLine:.25,barGap:.3,barFringe:.5,barTravel:1}},
+  {id:'chroma-diamond',name:'Diamond Cut',palette:['#00e5ff','#7a2cff','#ff1f8f','#f4ffff','#c6ff00','#03000c'],params:{barShape:2,barRows:9,barWidth:.4,barUneven:.7,barMelt:.12,barSolid:.6,barGlow:.8,barLine:.35,barGap:.25,barFringe:.6,barTravel:1}},
+  {id:'chroma-shift',name:'Shape Shifter',palette:['#ff0055','#00f0a0','#2b3cff','#fff8e0','#ffb000','#04000a'],params:{barShape:5,barRows:8,barWidth:.5,barUneven:.6,barSolid:.7,barGlow:.7,barStripe:.25,barLine:.2,barGap:.25}},
+  {id:'chroma-barcode',name:'Barcode',palette:['#ffffff','#c8d4e8','#ffffff','#ffffff','#ffffff','#000000'],params:{barRows:5,barWidth:.9,barUneven:.9,barSolid:.15,barGlow:0,barStripe:.6,barLine:1,barGap:.4,barFine:14,barFringe:0,barDetail:1.4,barSteps:8}},
+  {id:'chroma-warp',name:'Light Speed',palette:['#ff00a0','#7a2cff','#0060ff','#ffe0ff','#00f0ff','#010008'],params:{barShape:4,barRows:9,barWidth:1.6,barUneven:.9,barMelt:.9,barSolid:.4,barGlow:1,barStripe:.2,barLine:0,barGap:.8,barFringe:1,barSlide:3,barDetail:1.3,glowMix:.7,glowThreshold:.3,glowSize:.6}},
+  {id:'chroma-strike',name:'Light Organ',palette:['#ff1a00','#ff00b8','#2a3cff','#fff4d6','#ff6a00','#030002'],params:{barRows:9,barWidth:.3,barUneven:.3,barSolid:1,barGlow:.5,barStripe:.1,barLine:.1,barGap:.1,barSlide:0,barPulse:1,barHits:12,barSteps:2,glowMix:.8,glowThreshold:.25,glowSize:.45}}]},
  {kind:'strata',name:'Strata',description:'Glowing contour lines that stream off a moving form',palette:STRATA_LOOKS[0].palette!,looks:STRATA_LOOKS},
  {kind:'moire',name:'Moiré',description:'Two fine gratings that beat into slow, huge fringes',palette:['#ff8a00','#ff2a3d','#ff1f9e','#5b2bff','#1257ff','#030208'],looks:[{id:'moire-rings',name:'Beat Rings',params:{}},
   {id:'moire-lens',name:'Lens',palette:['#00e5ff','#1a4bff','#7a2cff','#ff1f8f','#8a1fff','#02020a'],params:{moireForm:0,moireLines:40,moireDetune:0,moireAngle:0,moireOffset:0,moireSwell:.35,moireOrbit:0,moireBands:.2,moireCrisp:.45}},

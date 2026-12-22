@@ -47,6 +47,7 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  lantern:()=>({uOrganic:0}),
  agate:()=>({uOrganic:0}),
  dotlattice:()=>({uOrganic:0}),
+ chromablocks:()=>({uOrganic:0}),
  moire:(layer,phase,width,height,clip)=>{
   const f=moireFrame(layer.params,phase,clip,width/height,1/layer.transform.scale);
   return {uMoireTurn:f.angle,uMoireShift:f.shift,uMoireRun:f.slide,uMoireColour:f.colour,uMoireRuns:f.bands,uMoireSpokes:f.spokes,uMoireSpokesB:f.spokesB,
