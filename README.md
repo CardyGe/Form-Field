@@ -4,9 +4,13 @@ A local visual instrument studio for Apple Silicon Macs. Create looping liquid f
 
 ## Moiré
 
-A new instrument with seven looks. Two fine rulings (*Lines*, *Rings*, *Spokes* or *Dots*) are laid over each other, the second one turned, detuned, swollen and slid, and the slow fringes where they beat against each other are the picture. *Detune*, *Angle* and *Offset* set the fringes; *Slide*, *Sweep* and *Orbit* move them (the fringes travel far faster than the rulings do); *Fringe colour* paints each fringe from the palette. *Rulings* mixes between the smooth fringes alone and every line. Rulings finer than the pixels are replaced by their average, so it does not shimmer on a wall. It closes exactly with the loop and holds still at Motion 0.
+Two fine gratings laid over each other. Light appears only where their rulings coincide, so the beat between them draws slow, huge fringes on a black ground. Seven looks: Beat Rings, Lens, Turbine, Mesh, Aurora, Newsprint and Silver.
 
-A high *Slide* on a short loop, or a fast Perform speed, moves the fringes quickly and can make them flash.
+- **Grating:** Lines, Rings, Spokes or Dots.
+- **Fringes:** *Detune*, *Angle*, *Offset* and *Swell* set how many there are and how they bend. *Weight* sets how much dark is left between them.
+- **Rulings:** 0 shows the smooth fringes alone, 1 the lines that make them. Rulings finer than the pixels fall back to their average instead of shimmering.
+- **Motion:** *Slide*, *Orbit* and *Sweep* move the second grating; the fringes travel much further than it does. *Colour cycles* runs the palette through them. Everything closes with the loop and holds still at Motion 0.
+- **Safety:** Gentle and Show cap how fast fringes and colours may pass any point (1 and 2.5 a second); a line under the menu says what is being held back. Open has no cap. For Spokes the cap holds outside the small centre. No setting is a certified photosensitivity test.
 
 ## MIDI follow (MIDImix)
 

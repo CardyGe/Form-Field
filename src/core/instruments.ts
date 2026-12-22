@@ -2,6 +2,7 @@ import { ELECTRIC, HOT_SIGNAL, LIME_VIOLET, SOLAR, CANDY, CYAN_YELLOW, FLAT_FINI
 import { TIMING_PARAMETERS } from './timing';
 import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
+import { MOIRE_TIERS } from './moire';
 import type { ParameterDefinition } from '../shared/types';
 
 export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','moire'] as const;
@@ -53,19 +54,22 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('paneSplit','Pane split',0,1,.01,.6,'Shape','How different the three panes are in rib position and colour.'),
   q('paneJag','Seam jag',0,1,.01,.5,'Shape','How ragged the seams between panes are.')],
  moire:[...unitCommon(),
-  q('moireForm','Grating',0,3,1,1,'Shape','What the two gratings are ruled with: parallel lines, concentric rings, spokes round a centre, or a grid of dots.'),
-  q('moireLines','Density',12,160,.5,48,'Shape','Rulings per frame height (Spokes: half as many spokes). Fine rulings are filtered, so they never shimmer.'),
-  q('moireWeight','Line weight',.1,.9,.01,.5,'Shape','Share of each ruling that is drawn.'),
-  q('moireCrisp','Rulings',0,1,.01,.4,'Shape','How much of the lines themselves you see. 0 shows only the smooth fringes they make; 1 shows every ruling.'),
-  q('moireDetune','Detune',0,.3,.001,.015,'Shape','How much finer the second grating is. The beat between them is the fringe: a small detune gives broad fringes, a large one gives many.'),
-  q('moireAngle','Angle',0,.6,.005,.08,'Shape','Turns the second grating against the first; small angles give the widest fringes.'),
-  q('moireOffset','Offset',0,1,.01,.12,'Shape','Moves the second grating off the first one\'s centre, which bends Rings and Spokes into sweeping curves.'),
-  q('moireSwell','Swell',0,2,.01,0,'Shape','Stretches the second grating toward the edges, so straight lines beat into circles.'),
-  q('moireSlide','Slide',-6,6,1,1,'Motion','Whole rulings the second grating slides per loop. The fringes move far faster than the lines do.'),
-  q('moireSweep','Sweep',0,1,.01,.3,'Motion','Swings the angle back and forth once a loop.'),
-  q('moireOrbit','Orbit',0,1,.01,.35,'Motion','Circles the second grating round the first once a loop.'),
-  q('moireTint','Fringe colour',0,1,.01,.7,'Material','Colours the picture by the fringe it sits in, so each fringe carries its own colour and they travel together.'),
-  q('moireBands','Colour bands',.1,3,.01,.5,'Material','Runs round the palette once per this many fringes. With Slide on it snaps to a value that closes the loop.')],
+  q('moireForm','Grating',0,3,1,1,'Shape','What both gratings are ruled with.'),
+  q('moireSafety','Safety',0,2,1,1,'Shape','Caps how fast fringes and colours may pass any point: '+MOIRE_TIERS.map(t=>`${t.name} ${Number.isFinite(t.fringeHz)?t.fringeHz+' per second':'no limit'}`).join('; ')+'. Not a certified photosensitivity test.'),
+  q('moireLines','Density',12,160,.5,48,'Shape','Rulings per frame height. Spokes use half as many.'),
+  q('moireWeight','Weight',.1,.9,.01,.5,'Shape','Thickness of the rulings. Thin ones leave dark between the fringes, thick ones fill it.'),
+  q('moireDetune','Detune',0,.3,.001,.015,'Shape','How much finer the second grating is. More detune, more fringes. Spokes gain whole spokes.'),
+  q('moireAngle','Angle',0,.6,.005,.08,'Shape','Turns the second grating against the first. Rings look the same turned.'),
+  q('moireOffset','Offset',0,1,.01,.12,'Shape','Moves the second grating off centre, which fans Rings and Spokes into curves.'),
+  q('moireSwell','Swell',0,2,.01,0,'Shape','Tightens the second grating toward the edges, so straight rulings beat into curves.'),
+  q('moireCrisp','Rulings',0,1,.01,.35,'Shape','0 shows the smooth fringes alone, 1 the rulings that make them.'),
+  q('moireSlide','Slide',-6,6,1,1,'Motion','Fringes that pass per loop, either way.'),
+  q('moireOrbit','Orbit',0,1,.01,.2,'Motion','Circles the second grating round the first once a cycle.'),
+  q('moireSweep','Sweep',0,1,.01,0,'Motion','Swings the second grating\'s angle once a cycle. Does nothing to Rings.'),
+  q('moireCycle','Colour cycles',-6,6,1,1,'Motion','Trips round the palette per loop, either way.'),
+  q('moireTint','Fringe colour',0,1,.01,1,'Material','0 keeps every fringe in the third colour, 1 runs them through the palette.'),
+  q('moireBands','Colour bands',.05,3,.01,.35,'Material','Trips round the palette per fringe. Low gives broad sweeps of colour. Spokes use whole numbers.'),
+  q('moireGhost','Ghost lines',0,1,.01,.03,'Material','Shows the rulings between the fringes, in the first two colours.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -126,13 +130,13 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ffe600','#00e5ff','#7a2cff','#39ff14','#050008'],params:{fluteWidth:.2,fluteRib:.4,fluteTint:1,fluteHighlight:.6,marbleDetail:.6,marbleDrift:.9,marbleFlow:.8}},
   {id:'moss-gold',name:'Moss and Gold',palette:['#c9a227','#7a8f2a','#3f6b2a','#e0b84a','#a8541e','#0b0d04'],params:{fluteWidth:.302,fluteRib:.4,fluteHighlight:.4,fluteLens:.8,marbleSwirl:.4,paneJag:.9,paneOpen:.5}},
   {id:'pastel-calm',name:'Pastel Calm',palette:['#f4b6a3','#e8a7c3','#b9a6e0','#a6c3e8','#c5e0b0','#1a1620'],params:{fluteWidth:.066,fluteRib:.35,fluteTint:.5,fluteHighlight:.1,marbleSpread:.8,marbleShadow:.12,marbleFlow:.25,marbleDrift:.3,fluteSoft:.4,paneBreath:.5}}]},
- {kind:'moire',name:'Moiré',description:'Two fine gratings beating against each other into slow, huge fringes',palette:['#ff2a6d','#05d9e8','#ffb300','#7a2cff','#39ff14','#050008'],looks:[{id:'moire-rings',name:'Beat Rings',params:{}},
-  {id:'moire-fan',name:'Fan',palette:['#ffffff','#ffffff','#ffd23d','#ff3d7f','#2ee6d6','#06060c'],params:{moireForm:0,moireLines:70,moireDetune:.02,moireAngle:.05,moireOffset:0,moireSlide:2,moireSweep:.6,moireOrbit:0,moireTint:.7,moireBands:.4}},
-  {id:'moire-lens',name:'Lens',palette:['#00e5ff','#ff2d95','#ffffff','#7a2cff','#ffe600','#02020a'],params:{moireForm:0,moireLines:46,moireDetune:.004,moireAngle:0,moireOffset:0,moireSwell:.9,moireSlide:1,moireSweep:0,moireOrbit:0,moireTint:1,moireBands:.3,moireWeight:.5}},
-  {id:'moire-turbine',name:'Turbine',palette:['#ff5a00','#ffd23d','#fff3c4','#c4002f','#7a2cff','#070002'],params:{moireForm:2,moireLines:44,moireDetune:.05,moireOffset:.3,moireSlide:-1,moireOrbit:.6,moireSweep:.2,moireTint:.8,moireBands:.7}},
-  {id:'moire-mesh',name:'Mesh',palette:['#c6ff00','#00ffa2','#ffffff','#0066ff','#ff4fd8','#010603'],params:{moireForm:3,moireLines:22,moireWeight:.45,moireDetune:.03,moireAngle:.12,moireOffset:0,moireSlide:1,moireSweep:.5,moireOrbit:.2,moireTint:.9,moireBands:.5}},
-  {id:'moire-newsprint',name:'Newsprint',palette:['#101014','#101014','#e3262f','#2a46d6','#f2c230','#f4efe6'],params:{moireForm:1,moireLines:48,moireWeight:.42,moireDetune:.04,moireOffset:.35,moireSlide:1,moireOrbit:.5,moireSweep:0,moireTint:.55,moireBands:.5}},
-  {id:'moire-hush',name:'Hush',palette:['#9fb6ff','#f2c6ff','#ffffff','#7a8cff','#c9f0ff','#05060f'],params:{moireForm:1,moireLines:80,moireWeight:.35,moireDetune:.008,moireOffset:.12,moireSlide:1,moireOrbit:.2,moireSweep:0,moireTint:.6,moireBands:.25,moireSoft:.3}}]},
+ {kind:'moire',name:'Moiré',description:'Two fine gratings that beat into slow, huge fringes',palette:['#ff1f5a','#ff7a00','#ffe14a','#00d5ff','#5b2bff','#030208'],looks:[{id:'moire-rings',name:'Beat Rings',params:{}},
+  {id:'moire-lens',name:'Lens',palette:['#00e5ff','#1a4bff','#ff2d95','#ffb3e0','#7a2cff','#02020a'],params:{moireForm:0,moireLines:40,moireDetune:0,moireAngle:0,moireOffset:0,moireSwell:.35,moireOrbit:0,moireBands:.2,moireCrisp:.45}},
+  {id:'moire-turbine',name:'Turbine',palette:['#ff4a00','#ffb300','#fff0b0','#ff0048','#5a18ff','#050008'],params:{moireForm:2,moireLines:44,moireDetune:.05,moireOffset:.5,moireSlide:-1,moireOrbit:.5,moireBands:1,moireCrisp:.3,moireGhost:0}},
+  {id:'moire-mesh',name:'Mesh',palette:['#c6ff00','#00ffa2','#00b3ff','#7a2cff','#ff4fd8','#010603'],params:{moireForm:3,moireLines:30,moireWeight:.55,moireDetune:.02,moireAngle:.06,moireOffset:0,moireOrbit:.15,moireBands:.25,moireCrisp:.5,moireGhost:0}},
+  {id:'moire-aurora',name:'Aurora',palette:['#00ffa8','#00c2ff','#3d4bff','#b14bff','#00ffd5','#01040a'],params:{moireForm:0,moireLines:60,moireWeight:.42,moireDetune:.004,moireAngle:.02,moireOffset:0,moireSwell:.05,moireOrbit:.1,moireSweep:.03,moireBands:.3,moireCrisp:.25,moireGhost:0}},
+  {id:'moire-newsprint',name:'Newsprint',palette:['#101014','#101014','#e3262f','#e3262f','#17337a','#f4efe6'],params:{moireLines:44,moireDetune:.03,moireOffset:.35,moireOrbit:.2,moireBands:.25,moireCrisp:1,moireGhost:0}},
+  {id:'moire-silver',name:'Silver',palette:['#ffffff','#aab4c8','#ffffff','#e8edf5','#7f8ba3','#000000'],params:{moireLines:96,moireWeight:.4,moireDetune:.006,moireOffset:.1,moireOrbit:.1,moireTint:0,moireCrisp:.7,moireGhost:.05}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 
