@@ -16,6 +16,7 @@ import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, remov
 import { liveTarget } from '../perform/live-dials';
 import { MIDIMIX_PERFORM_INPUTS } from '../perform/midimix';
 import type { PerformView } from '../perform/service';
+import { plannedFollow } from '../perform/sequence';
 import { beatAt } from '../perform/timing';
 import { MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
 import ControllerSurface from './ControllerSurface';
@@ -50,6 +51,8 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
   if (queue[0]) return { text: `NEXT: ${set.zones[queue[0].changes[0]?.zone]?.name ?? 'Zone'} in ${beatsTo(queue[0].beat)}`, urgent: false };
   if (sceneIndex < 0) return { text: 'Press BANK ▶ to launch the first scene', urgent: true };
   if (view.controls.master === 0) return { text: 'Master is down: the room is black', urgent: true };
+  const { followAtBeat } = view.launcher, on = followAtBeat === null ? null : set.scenes[plannedFollow(view.launcher, set) ?? -1];
+  if (on) return { text: `Up next: ${on.name} in ${beatsTo(followAtBeat!)}`, urgent: false };
   const up = set.scenes[sceneIndex + 1];
   return { text: up ? `Up next: ${up.name}` : 'Last scene', urgent: false };
 }
@@ -232,6 +235,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     removeScene: row => { if (service.running) say('End the show before deleting a scene.'); else { edit(removeRow(current(), row)); setSelected(cell => !cell || cell.row === row ? null : cell.row > row ? { ...cell, row: cell.row - 1 } : cell); } },
     renameScene: (row, name) => { edit(changeRow(current(), row, { name })); },
     setIncludeCeiling: (row, includeProtected) => { edit(changeRow(current(), row, { includeProtected })); },
+    setMoveOn: (row, follow) => { edit(changeRow(current(), row, { follow })); },
     chooseZone: (zone, x, y) => { if (service.running) say('Zones stay as they are during a show. End the show to change them.'); else setZoneMenu({ x, y, zone }); },
     clickCell: (row, zone) => {
       if (!service.running) { chooseCell(row, zone); return; }

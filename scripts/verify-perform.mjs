@@ -181,6 +181,25 @@ try {
     // Back to Free: a fast locked loop would make this zone too restless for the per-zone pixel comparison.
     await studio.getByRole('menuitemradio', { name: 'Free', exact: true }).click();
   });
+  await check('a scene is told to move on by itself, marked on its row, and undone', async () => {
+    const row = studio.locator('[data-row="0"] .pf-scene'), rule = () => studio.evaluate(() => window.__studioTest.performSet().scenes[0].follow);
+    const choose = async name => {
+      await row.click({ button: 'right' });
+      await studio.getByRole('menuitem', { name: 'Move on…' }).click();
+      await studio.getByRole('menu', { name: 'Move on', exact: true }).getByRole('menuitemcheckbox', { name, exact: true }).click();
+    };
+    await choose('After 16 bars');
+    assert.deepEqual(await rule(), { afterBars: 16, to: 'next' });
+    await choose('Random scene');
+    assert.deepEqual(await rule(), { afterBars: 16, to: 'random' });
+    await row.getByRole('img', { name: 'After 16 bars: Random scene' }).waitFor({ timeout: 3000 });
+    await studio.screenshot({ path: path.join(shots, 'perform-move-on.png') });
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until(async () => (await rule())?.to === 'next', 3000, 'undo to bring the last rule back');
+    await choose('Off');
+    assert.equal(await rule(), null);
+    assert.equal(await row.getByRole('img').count(), 0, 'the mark stayed on the row');
+  });
   await check('Duplicate and edit opens an independent copy in Studio, and comes back', async () => {
     const before = await studio.evaluate(() => { const s = window.__studioTest.performSet(); return s.clips.find(c => c.id === s.scenes[0].cells[1]); });
     await cell(0, 1).click({ button: 'right' });

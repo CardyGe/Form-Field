@@ -30,6 +30,8 @@ export interface GridActions {
   removeScene: (row: number) => void;
   renameScene: (row: number, name: string) => void;
   setIncludeCeiling: (row: number, on: boolean) => void;
+  /** When the scene moves on by itself, and where to. Null: it stays. */
+  setMoveOn: (row: number, rule: Scene['follow']) => void;
   chooseZone: (zone: number, x: number, y: number) => void;
   /** During a show a click plays; with no show it selects the cell to fill. */
   clickCell: (row: number, zone: number) => void;
@@ -45,6 +47,8 @@ const BLENDS: { label: string; blend: Blend | null; ceiling?: boolean }[] = [
   ...[8, 16, 32].map(bars => ({ label: `Dissolve ${bars}`, blend: { kind: 'dissolve' as const, bars }, ceiling: true })),
 ];
 const BANDS: { label: string; band: Clip['audioBand'] }[] = [{ label: 'Bass', band: 'bass' }, { label: 'Mids', band: 'mid' }, { label: 'Highs', band: 'high' }, { label: 'Level', band: 'level' }];
+const MOVE_BARS = [4, 8, 16, 32] as const;
+const MOVE_TO = [{ to: 'next', label: 'Next scene' }, { to: 'previous', label: 'Previous scene' }, { to: 'first', label: 'First scene' }, { to: 'random', label: 'Random scene' }];
 const sameBlend = (a: Blend | null, b: Blend | null) => a?.kind === b?.kind && a?.bars === b?.bars;
 
 /**
@@ -98,12 +102,13 @@ function CellMenu({ x, y, clip, zone, set, show, actions, row, running, onClose 
 export default function PerformGrid({ set, show, view, selected, actions }: { set: PerformanceSet; show: ShowDocument; view: PerformView; selected: { row: number; zone: number } | null; actions: GridActions }) {
   const [menu, setMenu] = useState<{ x: number; y: number; row: number; zone: number } | null>(null);
   const [sceneMenu, setSceneMenu] = useState<{ x: number; y: number; row: number } | null>(null);
+  const [moveMenu, setMoveMenu] = useState<{ x: number; y: number; row: number } | null>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [over, setOver] = useState<string | null>(null);
   // A look on its way from the library lights every cell it can land on (none during a show: cells refuse drops then).
   const lookDrag = useLookDrag() && !view.running;
   useEffect(() => { if (!lookDrag) setOver(null); }, [lookDrag]);
-  const closeMenu = useCallback(() => setMenu(null), []), closeSceneMenu = useCallback(() => setSceneMenu(null), []);
+  const closeMenu = useCallback(() => setMenu(null), []), closeSceneMenu = useCallback(() => setSceneMenu(null), []), closeMoveMenu = useCallback(() => setMoveMenu(null), []);
   const rowsBox = useRef<HTMLDivElement>(null), wheeled = useRef(-Infinity);
   // The row about to land, or else the one playing, stays in view. A deliberate scroll is left alone for a moment.
   const pinned = view.running ? view.launcher.queue.find(l => l.sceneIndex !== null)?.sceneIndex ?? (view.launcher.sceneIndex >= 0 ? view.launcher.sceneIndex : null) : null;
@@ -145,12 +150,29 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
     const clipId = e.dataTransfer.getData(CLIP_DRAG), look = e.dataTransfer.getData(LOOK_DRAG);
     if (clipId) actions.linkClip(row, zone, clipId); else if (look && lookDrag) actions.dropLook(row, zone, look);
   };
+  /** The rule can also name one scene, which only a set made elsewhere does: it is shown and kept. */
+  const moveTargets = (rule: Scene['follow']) => {
+    const named = MOVE_TO.some(m => m.to === rule?.to) ? undefined : set.scenes.find(s => s.id === rule?.to);
+    return named ? [...MOVE_TO, { to: named.id, label: named.name }] : MOVE_TO;
+  };
+  const moveOnEntries = (row: number): MenuEntry[] => {
+    const rule = set.scenes[row]?.follow ?? null;
+    return [
+      { kind: 'item', label: 'Off', checked: !rule, onSelect: () => actions.setMoveOn(row, null) },
+      { kind: 'separator' },
+      ...MOVE_BARS.map((afterBars): MenuEntry => ({ kind: 'item', label: `After ${afterBars} bars`, checked: rule?.afterBars === afterBars, onSelect: () => actions.setMoveOn(row, { to: 'next', ...rule, afterBars }) })),
+      { kind: 'separator' },
+      ...moveTargets(rule).map(({ to, label }): MenuEntry => ({ kind: 'item', label, checked: rule?.to === to, onSelect: () => actions.setMoveOn(row, { afterBars: 8, ...rule, to }) })),
+    ];
+  };
+  const moveOnText = (rule: NonNullable<Scene['follow']>) => `After ${rule.afterBars} bars: ${moveTargets(rule).find(m => m.to === rule.to)?.label ?? 'nowhere'}`;
   const sceneEntries = (row: number): MenuEntry[] => {
     const scene: Scene | undefined = set.scenes[row];
     if (!scene) return [];
     return [
       { kind: 'item', label: 'Rename', onSelect: () => setRenaming(row) },
       { kind: 'item', label: 'Include ceiling', checked: scene.includeProtected, onSelect: () => actions.setIncludeCeiling(row, !scene.includeProtected) },
+      { kind: 'item', label: 'Move on…', onSelect: () => setMoveMenu(sceneMenu) },
       { kind: 'separator' },
       { kind: 'item', label: running ? 'Delete (after End show)' : 'Delete scene', danger: true, disabled: running, onSelect: () => actions.removeScene(row) },
     ];
@@ -201,7 +223,7 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
               onPointerDown={e => { if (running && e.button === 0 && !e.ctrlKey) actions.clickScene(row); }}
               onClick={e => { if (e.detail === 0) actions.clickScene(row); }}
               onContextMenu={e => { e.preventDefault(); setSceneMenu({ x: e.clientX, y: e.clientY, row }); }} onDoubleClick={() => { if (!running) setRenaming(row); }}>
-              <span className="pf-tri" aria-hidden /><span className="pf-sname"><span className="pf-n" aria-hidden>{row + 1}</span>{scene.name}{scene.includeProtected && <small> +ceiling</small>}</span>
+              <span className="pf-tri" aria-hidden /><span className="pf-sname"><span className="pf-n" aria-hidden>{row + 1}</span>{scene.name}{scene.includeProtected && <small> +ceiling</small>}{scene.follow && <small className="pf-moves" role="img" aria-label={moveOnText(scene.follow)} title={moveOnText(scene.follow)}> →{scene.follow.afterBars}</small>}</span>
               <span className="pf-mark" aria-hidden>{queuedRow === row ? 'NEXT' : launcher.sceneIndex === row ? 'ON' : ''}</span>
             </button>}
       </div>)}
@@ -209,5 +231,6 @@ export default function PerformGrid({ set, show, view, selected, actions }: { se
     </div>
     {menu && clipOf(set.scenes[menu.row]?.cells[menu.zone] ?? null) && <CellMenu {...menu} clip={clipOf(set.scenes[menu.row].cells[menu.zone])!} set={set} show={show} actions={actions} running={running} onClose={closeMenu} />}
     {sceneMenu && <MapMenu x={sceneMenu.x} y={sceneMenu.y} label="Scene" entries={sceneEntries(sceneMenu.row)} onClose={closeSceneMenu} />}
+    {moveMenu && <MapMenu x={moveMenu.x} y={moveMenu.y} label="Move on" entries={moveOnEntries(moveMenu.row)} onClose={closeMoveMenu} />}
   </div>;
 }
