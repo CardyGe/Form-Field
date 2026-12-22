@@ -100,6 +100,7 @@ export function Preview({ active = true, tiled, project, playing, phase, rendere
         if (meridian && lastDrawn >= 0) engine.paceMeridian(now - lastDrawn);
         try { engine.render(state.project, phase.current, size.width, size.height,
           state.smokeSound ? { signals: state.smokeSound.signals, now, externalTempo: state.smokeSound.prefs.tempo !== 'beat', tempoOnly: !state.playing } : undefined, state.playing, clocked ? orbitalClock : undefined);
+          engine.warmFinishes(state.project);
           const overlay = tileCanvas.current;
           if (state.tiled && overlay) {
             // Drawn in the same frame as the render, while the WebGL buffer is still valid.

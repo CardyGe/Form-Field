@@ -3,7 +3,7 @@ import { TunnelAudio, usesTunnelAudio } from '../react/tunnel-audio';
 import { EmberSmokeAudio, usesEmberSmokeAudio, type SmokeAudioFrame } from '../react/ember-smoke';
 import { TileLightAudio, usesTileLightAudio } from '../react/tile-light';
 import type { Signals } from '../react/signals';
-import {FINISH_PARAMETERS} from '../core/finishing';
+import {FINISH_KEYS, FINISH_PARAMETERS} from '../core/finishing';
 import { InstrumentRenderer } from './InstrumentRenderer';
 import { ProgramGate, ProgramsCompiling, retryWhenLinked, type LinkingProgram } from './program-gate';
 import { isInstrument } from '../core/instruments';
@@ -15,8 +15,8 @@ import { graphicRenderPlan } from './graphic-view';
 import { imageFit, sourceViewMatrix } from './source-view';
 import { EXRExporter, ZIP_COMPRESSION } from 'three/addons/exporters/EXRExporter.js';
 import { evaluateLayer, frameCount, phaseAtFrame } from '../core/timeline';
-import { echoAppliedInSource, echoFade, echoSettings, feedbackActive, feedbackFragment, frameAtPhase, historyFrames, kaleidoscopeInput } from './feedback';
-import { channelSliceCounts, echoWeights, previewSliceScale, slicePhase, sliceWarpScale, slitActive, slitFragment, sliceDelays, sliceSourceRenders } from './slitscan';
+import { echoAppliedInSource, echoFade, echoSettings, feedbackActive, feedbackFragment, frameAtPhase, historyFrames, kaleidoscopeInput, supportsFeedback } from './feedback';
+import { channelSliceCounts, echoWeights, previewSliceScale, slicePhase, sliceWarpScale, slitActive, slitFragment, sliceDelays, sliceSourceRenders, supportsSlitScan } from './slitscan';
 import { TIME_ECHO, TIME_MEDIAN, medianFramePlan, type MedianPlan, timeGatherFragment, timeMedianFragment, timeMode, timeTargetNeeds } from './time-stats';
 import { KALEIDOSCOPE_INPUT, parameterDefinitions, SURFACE_FOLD } from '../core/project';
 import { FOLDED_FOIL_FORM } from '../core/foil';
@@ -35,14 +35,14 @@ import { MeridianRenderer, type MeridianRuntime } from './MeridianRenderer';
 import { MorphogenRenderer, morphogenKey } from './MorphogenRenderer';
 import { MeridianGovernor, type MeridianQuality } from '../meridian/governor';
 import { BLUE_NOISE_SIZE, blueNoise, printActive, printShimmerShift, printUniforms, retroColours } from './print-screen';
-import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap } from './bloom';
-import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, whiteBalance } from './colour-lens';
-import { currentFragment, currentRows, driverBlurFragment, driverFragment, driverRows, layerWarpView, lumaSigma, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
-import { CHAR_SETS, cellColourFragment, fitCellGrid, tileFragment, tilesActive } from './tiles';
-import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
+import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap, supportsGlow } from './bloom';
+import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, supportsLens, whiteBalance } from './colour-lens';
+import { currentFragment, currentRows, driverBlurFragment, driverFragment, driverRows, layerWarpView, lumaSigma, supportsWarp, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
+import { CHAR_SETS, cellColourFragment, fitCellGrid, supportsTiles, tileFragment, tilesActive } from './tiles';
+import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, supportsSignal, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
-import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
-import { StrataHold, ownsStrata, strataActive, strataSettings } from './strata';
+import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, supportsSort, swingRange } from './sort';
+import { StrataHold, ownsStrata, strataActive, strataSettings, supportsStrata } from './strata';
 import { StrataPass } from './StrataPass';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
@@ -173,6 +173,17 @@ function number(layer: Layer, key: string, fallback: number): number {
 const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 'orbital']);
 /** An effect's targets are kept this long after its last use: a link can rest an amount at zero between beats. */
 const REST_MS = 5000;
+/** An effect a knob, link or animation can raise on a playing look: the settings that switch it on, the layers that take it, and its passes. */
+interface Finish { keys: readonly string[]; takes(layer: Layer): boolean; passes(): readonly Pass[] }
+/** A program and the format it draws into: the driver builds it for good only on its first draw into that format. */
+interface Pass { program: THREE.ShaderMaterial; into: 'colour' | 'floats' | 'pair' }
+const colour = (...programs: THREE.ShaderMaterial[]): Pass[] => programs.map(program => ({ program, into: 'colour' }));
+const FINISH_DEFAULTS: Record<string, number> = { saturation: 1, exposure: 1, ...Object.fromEntries(FINISH_PARAMETERS.map(d => [d.key, d.default])) };
+/** The settings a Smoke Cloud needs the full compositor for (see compositesPlainly). */
+const COMPOSITE_KEYS = [...FINISH_KEYS, 'saturation', 'hue', 'exposure', 'glow'];
+/** Settles when the last renderer's pass is built: building one holds up every picture on the graphics card, so they go one at a time. */
+let building: Promise<void> = Promise.resolve();
+const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
 /** Longest a project's preparation waits for a shader compile. */
 const COMPILE_WAIT_MS = 15000;
 
@@ -328,6 +339,15 @@ export class StudioRenderer {
   private liveLoop: number | undefined;
   /** Effects idle now, with the timer that frees what they hold (see rest). */
   private readonly resting = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Programs that have drawn on this context, so drawing them again builds nothing. */
+  private built = new WeakSet<THREE.Material>();
+  /** The look whose effects are being built ahead of need (see warmFinishes), and whether that is still going on. */
+  private warmFor: Project | null = null;
+  private warming = false;
+  /** Effects raised before they were built: next in line. */
+  private readonly wanted = new Set<Finish>();
+  /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
+  private readonly shownFinishes = new Map<string, readonly Finish[]>();
   private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
@@ -502,6 +522,7 @@ export class StudioRenderer {
     this.environment?.dispose(); this.environment = null; this.sculptureScene.environment = null;
     // Every program links again on the new context, so none counts as linked, and a wait on the old one is over.
     this.gate.forget();
+    this.built = new WeakSet(); this.warmFor = null; this.wanted.clear(); this.shownFinishes.clear();
   };
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -825,7 +846,7 @@ export class StudioRenderer {
     this.assertUsable();
     const revision = ++this.prepareRevision;
     try { await this.prepareRevisionOf(project, revision); }
-    finally { if (revision === this.prepareRevision) this.preparedRevision = revision; }
+    finally { if (revision === this.prepareRevision) { this.preparedRevision = revision; this.shownFinishes.clear(); } }
   }
 
   private async prepareRevisionOf(project: Project, revision: number): Promise<void> {
@@ -942,6 +963,112 @@ export class StudioRenderer {
     clearTimeout(timer);
   }
 
+  private readonly finishes: readonly Finish[] = [
+    { keys: COMPOSITE_KEYS, takes: layer => layer.kind === 'smokecloud' && layer.opacity === 1, passes: () => colour(this.composite) },
+    { keys: ['glowMix'], takes: supportsGlow, passes: () => colour(this.glowBright, this.glowPasses().pyramid.blur) },
+    { keys: ['glowStreak'], takes: supportsGlow, passes: () => colour(...this.glowPasses().streak.programs) },
+    { keys: ['echo'], takes: supportsFeedback, passes: () => colour(this.feedback) },
+    { keys: ['splitAmount', 'splitOrder', 'gradMix', 'gradeTemperature', 'gradeTint', 'gradeShadowTint', 'gradeHighlightTint', 'keyMix'], takes: supportsLens, passes: () => colour(this.lens) },
+    { keys: ['ledAmount', 'charAmount', 'tileAmount'], takes: supportsTiles, passes: () => colour(this.cellColour, this.tile) },
+    { keys: ['crtAmount'], takes: supportsSignal, passes: () => colour(this.crt) },
+    { keys: ['vhsAmount'], takes: supportsSignal, passes: () => colour(this.vhs) },
+    { keys: ['dropAmount'], takes: supportsSignal, passes: () => colour(this.drop) },
+    { keys: ['databendAmount'], takes: supportsSignal, passes: () => colour(this.databend) },
+    { keys: ['jpegAmount'], takes: supportsSignal, passes: () => [...[this.jpegRows, this.jpegColumns, this.jpegColumnsInverse].map(program => ({ program, into: 'pair' as const })), ...colour(this.jpegRowsInverse)] },
+    { keys: ['strataAmount'], takes: supportsStrata, passes: () => {
+      const [lay, sum, ink] = (this.strata ??= new StrataPass()).programs;
+      return [{ program: lay, into: 'floats' }, { program: sum, into: 'floats' }, ...colour(ink)];
+    } },
+    { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === 0, passes: () => colour(this.slit) },
+    { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === TIME_MEDIAN, passes: () => colour(this.copy, this.timeMedian) },
+    { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && ![0, TIME_MEDIAN].includes(timeMode(layer.params.slitMode)), passes: () => colour(this.timeGather) },
+    { keys: ['slitChroma'], takes: supportsSlitScan, passes: () => colour(this.slitBound, this.slitLag) },
+    { keys: ['slitReach'], takes: supportsSlitScan, passes: () => colour(this.timeBound, this.timeLight) },
+    { keys: ['sortAmount'], takes: supportsSort, passes: () => [...colour(...this.sortMap, ...this.sortBack), ...[...this.sortRun, ...this.sortSteps].map(program => ({ program, into: 'floats' as const }))] },
+    // Last: by far the slowest to build.
+    { keys: ['lumaWarpAmount'], takes: supportsWarp, passes: () => colour(this.driver, this.driverBlur, this.warp) },
+    { keys: ['liquidAmount'], takes: supportsWarp, passes: () => colour(this.current, this.warp) },
+    { keys: ['bendAmount', 'polarAmount', 'mirrorAmount'], takes: supportsWarp, passes: () => colour(this.warp) },
+  ];
+
+  /**
+   * Builds, in the background and one pass at a time, the effects that can be raised on this look while it plays, so
+   * raising one never stops the picture. Call after drawing it. Draws into single pixels: no effect at rest gets its real targets.
+   */
+  warmFinishes(project: Project): void {
+    if (this.warmFor === project) return;
+    this.warmFor = project;
+    if (!this.warming && this.nextUnbuilt()) void this.warm();
+  }
+
+  private nextUnbuilt(): Pass | undefined {
+    let later: Pass | undefined;
+    for (const finish of this.finishes) {
+      if (!this.warmFor?.layers.some(layer => layer.visible && finish.takes(layer))) continue;
+      const pass = finish.passes().find(item => !this.built.has(item.program));
+      if (pass && this.wanted.has(finish)) return pass;
+      later ??= pass;
+    }
+    return later;
+  }
+
+  private async warm(): Promise<void> {
+    this.warming = true;
+    const pixel = (type: THREE.TextureDataType, format: THREE.PixelFormat) => new THREE.WebGLRenderTarget(1, 1, { type, format, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const pixels = { colour: target(), floats: pixel(THREE.FloatType, THREE.RGFormat), pair: pixel(THREE.HalfFloatType, THREE.RGFormat) };
+    const usable = () => !this.disposed && !this.isContextLost();
+    try {
+      while (usable() && this.nextUnbuilt()) {
+        // A look being got ready for the wall goes first.
+        if (this.gate.on || ProgramGate.linking()) { await pause(16); continue; }
+        const before = building;
+        let done!: () => void;
+        building = new Promise(resolve => { done = resolve; });
+        try {
+          await before;
+          const pass = usable() ? this.nextUnbuilt() : undefined;
+          if (!pass) continue;
+          await this.compileAhead([pass.program]);
+          if (!usable() || this.gate.on) continue;
+          const bound = this.renderer.getRenderTarget();
+          this.draw(pass.program, pixels[pass.into]);
+          this.renderer.setRenderTarget(bound);
+          this.renderer.getContext().flush();
+          // Leaves the frames in between to the pictures playing.
+          await pause(16);
+        } finally { done(); }
+      }
+    } catch (error) {
+      // Drawn when first needed instead.
+      console.warn('Effects could not be prepared ahead.', error);
+    } finally {
+      this.warming = false;
+      for (const rt of Object.values(pixels)) rt.dispose();
+    }
+  }
+
+  /** The look as it can be drawn without stopping: an effect raised before it is built stays at rest until it is, a moment later. */
+  private holdUnbuilt(project: Project, phase: number): Project {
+    if (this.warmFor && !this.warming) return project;
+    let held = false;
+    const layers = project.layers.map(layer => {
+      if (!layer.visible) return layer;
+      const now = evaluateLayer(layer, phase).params, rest = (key: string) => FINISH_DEFAULTS[key] ?? 0, before = this.shownFinishes.get(layer.id);
+      const raised = this.finishes.filter(finish => finish.takes(layer) && finish.keys.some(key => (now[key] ?? rest(key)) !== rest(key)));
+      const cold = this.warming && before ? raised.filter(finish => !before.includes(finish) && finish.passes().some(item => !this.built.has(item.program))) : [];
+      this.shownFinishes.set(layer.id, raised.filter(finish => !cold.includes(finish)));
+      if (!cold.length) return layer;
+      held = true;
+      const params = { ...layer.params }, modulations = { ...layer.modulations };
+      for (const finish of cold) {
+        this.wanted.add(finish);
+        for (const key of finish.keys) { params[key] = rest(key); delete modulations[key]; }
+      }
+      return { ...layer, params, modulations };
+    });
+    return held ? { ...project, layers } : project;
+  }
+
   private resize(width: number, height: number): void {
     const limit = this.maxTargetSize;
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > limit || height > limit) {
@@ -956,12 +1083,13 @@ export class StudioRenderer {
     this.quad.material = mat;
     this.renderer.setRenderTarget(output);
     const timer = this.passTimer;
-    if (timer === null) { this.renderer.render(this.quadScene, this.quadCamera); return; }
+    if (timer === null) { this.renderer.render(this.quadScene, this.quadCamera); this.built.add(mat); return; }
     // A material made after setPassTimer: look for it again once, then label it for good.
     if (mat.name === '') { this.nameMaterials(); if (mat.name === '') mat.name = 'unnamed'; }
     timer.begin(mat.name);
     this.renderer.render(this.quadScene, this.quadCamera);
     timer.end();
+    this.built.add(mat);
   }
 
   /**
@@ -2028,6 +2156,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.glyphTextures.clear(); this.tile.uniforms.uGlyphs.value = null;
   }
 
+  private glowPasses() { return this.glow ??= { bright: lightTarget(true), pyramid: new BloomPyramid(), streak: new StreakBlur() }; }
+
   /**
    * Glow finish: blurs the bright light of the layer's finished source for the
    * composite pass. It reads the source after Feedback and Time displacement
@@ -2038,8 +2168,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const on = glowActive(original) && amount > 0;
     u.uGlowOn.value = Number(on);
     if (!on) { BLOOM_HEIGHTS.forEach((_, i) => { u[`uGlowLevel${i}`].value = this.fallback; }); u.uGlowStreakMap.value = this.fallback; return; }
-    this.glow ??= { bright: lightTarget(true), pyramid: new BloomPyramid(), streak: new StreakBlur() };
-    const { bright, pyramid, streak } = this.glow, w = Math.ceil(width / 2), h = Math.ceil(height / 2);
+    const { bright, pyramid, streak } = this.glowPasses(), w = Math.ceil(width / 2), h = Math.ceil(height / 2);
     if (bright.width !== w || bright.height !== h) bright.setSize(w, h);
     setWrap(bright, this.tiling);
     this.glowBright.uniforms.uSource.value = source;
@@ -2103,10 +2232,10 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const width = this.width, height = this.height, source = this.source;
     const scale = previewSliceScale(sliceSourceRenders(evaluateLayer(original, phase)));
     // Solid geometry keeps its edge smoothing; shaders smooth their own edges.
-    const solid = original.kind === 'sculpture' || original.kind === 'relief';
+    const solid = SOLID_KINDS.has(original.kind);
     let stand = solid ? this.sliceSourceSmooth : this.sliceSource;
     if (!stand) {
-      stand = target(true);
+      stand = target(solid);
       if (solid) { stand.samples = this.samples; this.sliceSourceSmooth = stand; } else this.sliceSource = stand;
     }
     this.width = Math.max(1, Math.round(width * scale)); this.height = Math.max(1, Math.round(height * scale));
@@ -2564,7 +2693,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
       this.instruments.tunnelSound = audio ? this.tunnelAudio?.advance(audio.signals, audio.now) : this.tunnelAudio;
       this.liveLoop = sound?.loop === undefined ? undefined : sound.loop;
-      this.renderFrame(project, phase, w, h, smoke, tileSignals, orbitalClock);
+      this.renderFrame(this.holdUnbuilt(project, phase), phase, w, h, smoke, tileSignals, orbitalClock);
       this.liveLoop = undefined;
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.

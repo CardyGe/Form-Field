@@ -787,6 +787,7 @@ export class MapCompositor {
         if (swapAfterDraw) { this.settleSwap(source.id, 'started'); if (slot.texture) this.startSwap(source.id, slot.texture); }
         slot.texture = this.gpu.upload(slot.canvas, slot.texture);
         slot.shown = slot.project;
+        slot.renderer.warmFinishes(slot.project);
         // A source drawn only to be ready changes nothing on the stage.
         if (!waiting) rendered = true;
         if (slot.failedProject === null) slot.failed = null;

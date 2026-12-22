@@ -34,6 +34,8 @@ export class ProgramGate {
     if (this.waiting.isReady()) { this.waiting = null; this.endTurn(); return false; }
     return true;
   }
+  /** Whether any renderer's gated program is still linking. */
+  static linking(): boolean { return turn?.gate.linking ?? false; }
   private endTurn(): void { if (turn?.gate === this) turn = null; }
   private otherHoldsTurn(): boolean {
     if (!turn || turn.gate === this) return false;

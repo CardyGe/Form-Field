@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createLayer, createProject, KALEIDOSCOPE_INPUT } from '../src/core/project';
+import { FINISH_PARAMETERS } from '../src/core/finishing';
 import { needsPrepare } from '../src/map/playout';
 import { MorphogenRenderer, morphogenKey } from '../src/rendering/MorphogenRenderer';
 import { StudioRenderer } from '../src/rendering/StudioRenderer';
@@ -67,6 +68,24 @@ test('an effect that touches 0 on the beat keeps its targets; five idle seconds 
   t.mock.timers.tick(200); assert.deepEqual(freed.sort(), ['trail', 'trail', 'warp']);
   assert.equal(rig.warpTarget, null); assert.equal(rig.feedbackStates.size, 0);
   assert.deepEqual([...rig.strataHolds.keys()], [layer.id], 'a removed layer keeps nothing');
+});
+
+test('an effect raised in place before it is built stays at rest until it is; a new look is always drawn whole', () => {
+  const rig = new Map(), layer = createLayer('surface'); layer.params.glowMix = 0; layer.params.bendAmount = .2;
+  const project = (params: Record<string, number>): Project => ({ ...createProject(), layers: [{ ...layer, params: { ...layer.params, ...params } }] });
+  const warp = {}, vhs = {}, finish = (key: string, program: object) => ({ keys: [key], takes: () => true, passes: () => [{ program }] });
+  const r: Rig = Object.assign(Object.create(StudioRenderer.prototype), { gate: { on: false }, warming: true, warmFor: {}, built: new WeakSet([warp]), wanted: new Set(), shownFinishes: rig, finishes: [finish('bendAmount', warp), finish('vhsAmount', vhs)] });
+  const drawn = (params: Record<string, number>) => r.holdUnbuilt(project(params), 0).layers[0].params;
+  assert.equal(drawn({ vhsAmount: .5 }).vhsAmount, .5, 'the first frame is whole');
+  rig.clear(); drawn({});
+  const held = drawn({ vhsAmount: .5 });
+  assert.equal(held.vhsAmount, 0); assert.equal(held.bendAmount, .2, 'what already shows stays'); assert.equal(r.wanted.size, 1);
+  r.built.add(vhs); assert.equal(drawn({ vhsAmount: .5 }).vhsAmount, .5);
+});
+
+test('every amount an effect is built ahead for is off at its default', () => {
+  const off = new Set(FINISH_PARAMETERS.filter(d => d.default === 0).map(d => d.key));
+  for (const key of ['echo', 'slitShift', 'glowMix', 'glowStreak', 'splitAmount', 'gradMix', 'keyMix', 'ledAmount', 'charAmount', 'tileAmount', 'crtAmount', 'vhsAmount', 'dropAmount', 'databendAmount', 'jpegAmount', 'strataAmount', 'sortAmount', 'bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount']) assert.ok(off.has(key), key);
 });
 
 test('a changed setting never turns an embedded picture into text, and a changed picture is still seen', () => {
