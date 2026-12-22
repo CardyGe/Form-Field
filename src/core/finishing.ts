@@ -213,7 +213,7 @@ export const LUMA_WARP_PARAMETERS:ParameterDefinition[]=[
  {key:'lumaWarpMode',label:'Luma direction',min:0,max:2,step:1,default:0,section:'Shape',description:'Push along an angle, along edges or along contours.'},
  {key:'lumaWarpAngle',label:'Luma angle',min:-180,max:180,step:1,default:90,section:'Shape',description:'Direction of the push, in degrees.'},
  {key:'lumaWarpThreshold',label:'Luma threshold',min:0,max:1,step:0.01,default:0,section:'Material',description:'Tones below this are left alone.'},
- {key:'lumaWarpSoft',label:'Luma softness',min:0,max:1,step:0.01,default:0.2,section:'Material',description:'Softens the start of the push.'},
+ {key:'lumaWarpSoft',label:'Luma softness',min:0,max:1,step:0.01,default:0.35,section:'Material',description:'Softens the start of the push.'},
  {key:'lumaWarpChroma',label:'Luma colour fringe',min:0,max:1,step:0.01,default:0,section:'Material',description:'Pushes red and blue by different amounts, so edges grow colour fringes.'},
 ];
 /**
@@ -256,6 +256,7 @@ export const CHAR_PARAMETERS:ParameterDefinition[]=[
  {key:'charColour',label:'Character colour',min:0,max:1,step:1,default:0,section:'Material',description:'Layer colour or one palette ink.'},
  {key:'charInk',label:'Character ink',min:1,max:6,step:1,default:1,section:'Material',description:'Palette swatch used by Palette ink.'},
  {key:'charGaps',label:'Character background',min:0,max:7,step:1,default:1,section:'Material',description:'What shows behind the characters: transparent, black or a palette swatch.'},
+ {key:'charBrightness',label:'Brightness',min:1,max:8,step:.01,default:3,section:'Material',description:'Lifts dark characters, up to this many times. Colours never wash out.'},
  {key:'charContrast',label:'Character contrast',min:.5,max:3,step:.01,default:1,section:'Material',description:'Stretches the tone that picks each character.'},
  {key:'charSwaps',label:'Character swaps per loop',min:0,max:32,step:1,default:0,section:'Motion',description:'How often characters change to a different one, per loop. Loops close exactly.'},
  {key:'charSwapChance',label:'Swap chance',min:0,max:1,step:.01,default:.05,section:'Material',description:'The share of cells that swap each time.'},
@@ -285,9 +286,9 @@ export const VHS_PARAMETERS:ParameterDefinition[]=[
 export const DROP_PARAMETERS:ParameterDefinition[]=[
  {key:'dropAmount',label:'Dropout',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to dropouts. 0 is off.'},
  {key:'dropChance',label:'Dropout chance',min:0,max:1,step:0.01,default:0.15,section:'Material',description:'The chance, each frame, that a dropout starts.'},
- {key:'dropBands',label:'Dropout bands',min:1,max:20,step:1,default:4,section:'Shape',description:'How many bands the picture is cut into.'},
+ {key:'dropBands',label:'Dropout bands',min:1,max:20,step:1,default:8,section:'Shape',description:'How many bands the picture is cut into.'},
  {key:'dropFill',label:'Dropout fill',min:0,max:2,step:1,default:0,section:'Material',description:'What a dropout shows: black, noise or a held line.'},
- {key:'dropBurst',label:'Burst length',min:1,max:8,step:1,default:1,section:'Motion',description:'How many frames a dropout lasts. Loops close exactly.'},
+ {key:'dropBurst',label:'Burst length',min:1,max:8,step:1,default:3,section:'Motion',description:'How many frames a dropout lasts. Loops close exactly.'},
 ];
 /** CRT: an old tube screen with curved glass, scan lines, a colour mask and dark corners. Off by default (CRT 0). */
 export const CRT_PARAMETERS:ParameterDefinition[]=[
@@ -304,10 +305,10 @@ export const CRT_PARAMETERS:ParameterDefinition[]=[
 /** JPEG damage: heavy picture compression with blocky detail, smeared colour and broken blocks. Off by default (JPEG damage 0). */
 export const JPEG_PARAMETERS:ParameterDefinition[]=[
  {key:'jpegAmount',label:'JPEG damage',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to compression damage. 0 is off.'},
- {key:'jpegQuality',label:'Quality',min:0,max:1,step:0.01,default:0.2,section:'Material',description:'How much detail survives. Low is blockier.'},
- {key:'jpegBlock',label:'Block size',min:4,max:64,step:0.25,default:8,section:'Shape',description:'Size of one block, in pixels at 1080 lines.'},
- {key:'jpegChroma',label:'Colour damage',min:0,max:1,step:0.01,default:0.5,section:'Material',description:'How much colour is smeared and lost.'},
- {key:'jpegGlitch',label:'Broken blocks',min:0,max:1,step:0.01,default:0,section:'Material',description:'The share of blocks replaced with other blocks.'},
+ {key:'jpegQuality',label:'Quality',min:0,max:1,step:0.01,default:0.05,section:'Material',description:'How much detail survives. Low is blockier.'},
+ {key:'jpegBlock',label:'Block size',min:4,max:64,step:0.25,default:24,section:'Shape',description:'Size of one block, in pixels at 1080 lines.'},
+ {key:'jpegChroma',label:'Colour damage',min:0,max:1,step:0.01,default:0.8,section:'Material',description:'How much colour is smeared and lost.'},
+ {key:'jpegGlitch',label:'Broken blocks',min:0,max:1,step:0.01,default:0.12,section:'Material',description:'The share of blocks replaced with other blocks.'},
  {key:'jpegGlitchSwaps',label:'Block changes per loop',min:0,max:32,step:2,default:4,section:'Motion',description:'How often broken blocks change, per loop, in steps of 2 so loops close exactly.'},
 ];
 /** Databend: treats the picture as sound, with echoes, combs, folds, stutters and corruption. Off by default (Databend 0). */
@@ -330,8 +331,8 @@ export const SORT_PARAMETERS:ParameterDefinition[]=[
  {key:'sortCentreX',label:'Centre X',min:-0.5,max:0.5,step:.01,default:0,section:'Shape',description:'Where rays leave or rings circle, across the frame.'},
  {key:'sortCentreY',label:'Centre Y',min:-0.5,max:0.5,step:.01,default:0,section:'Shape',description:'Where rays leave or rings circle, up the frame.'},
  {key:'sortBy',label:'Sort by',min:0,max:2,step:1,default:0,section:'Material',description:'The order within each run: by Brightness, Hue or Saturation. The range always picks pixels by brightness.'},
- {key:'sortLow',label:'Low',min:0,max:1,step:.01,default:0.25,section:'Material',description:'The darkest pixels that get sorted, by brightness.'},
- {key:'sortHigh',label:'High',min:0,max:1,step:.01,default:0.8,section:'Material',description:'The brightest pixels that get sorted, by brightness.'},
+ {key:'sortLow',label:'Low',min:0,max:1,step:.01,default:0.08,section:'Material',description:'The darkest pixels that get sorted, by brightness.'},
+ {key:'sortHigh',label:'High',min:0,max:1,step:.01,default:1,section:'Material',description:'The brightest pixels that get sorted, by brightness.'},
  {key:'sortInvert',label:'Invert range',min:0,max:1,step:1,default:0,section:'Material',description:'Sorts the pixels whose brightness is outside the range instead.'},
  {key:'sortReverse',label:'Reverse',min:0,max:1,step:1,default:0,section:'Material',description:'Sorts from high to low instead of low to high.'},
  {key:'sortLength',label:'Max run',min:2,max:2048,step:1,default:400,section:'Shape',description:'The longest streak, in pixels at 1080 lines.'},
@@ -339,6 +340,29 @@ export const SORT_PARAMETERS:ParameterDefinition[]=[
  {key:'sortSwing',label:'Range swing per loop',min:0,max:8,step:1,default:0,section:'Motion',description:'How many times the range swings up and down per loop. Loops close exactly.'},
  {key:'sortSwingDepth',label:'Swing depth',min:0,max:0.5,step:.01,default:0.15,section:'Material',description:'How far the range swings.'},
  {key:'sortSpin',label:'Spin per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'Whole turns of the sort lines per loop. Loops close exactly.'},
+];
+/** Strata: adds up brightness along rays and draws the total as glowing contour lines. Off by default (Strata 0). */
+export const STRATA_PARAMETERS:ParameterDefinition[]=[
+ {key:'strataAmount',label:'Strata',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the lines. 0 is off.'},
+ {key:'strataShape',label:'Shape',min:0,max:1,step:1,default:0,section:'Shape',description:'Lines build up along parallel rays, or along a fan from a centre.'},
+ {key:'strataAngle',label:'Angle',min:-180,max:180,step:.5,default:90,section:'Shape',description:'The direction lines build up in, in degrees.'},
+ {key:'strataCentreX',label:'Centre X',min:-1,max:1,step:.005,default:0,section:'Shape',description:'Where the fan starts, across the frame. Past 0.5 is outside it.'},
+ {key:'strataCentreY',label:'Centre Y',min:-1,max:1,step:.005,default:-.5,section:'Shape',description:'Where the fan starts, up the frame. Past 0.5 is outside it.'},
+ {key:'strataPivot',label:'Pivot',min:-1,max:1,step:.005,default:0,section:'Shape',description:'Slides the calm line that everything flows away from.'},
+ {key:'strataDensity',label:'Density',min:0,max:1,step:.005,default:.5,section:'Shape',description:'How many lines the same brightness makes.'},
+ {key:'strataWidth',label:'Line width',min:.5,max:6,step:.05,default:1.5,section:'Shape',description:'In pixels at 1080 lines.'},
+ {key:'strataCarry',label:'Carry',min:0,max:1,step:.01,default:.2,section:'Shape',description:'0 runs lines straight on past the subject; higher repeats them outward.'},
+ {key:'strataBlack',label:'Black level',min:0,max:.9,step:.005,default:.03,section:'Material',description:'Anything darker adds nothing. Raise it to clear a grey background.'},
+ {key:'strataFill',label:'Fill',min:0,max:1,step:.01,default:.15,section:'Material',description:'Colour between the lines.'},
+ {key:'strataShade',label:'Shade',min:0,max:1,step:.01,default:0,section:'Material',description:'Lets the light and shadow of the layer show through, so a face or a form reads under the lines.'},
+ {key:'strataGround',label:'Ground',min:0,max:1,step:.01,default:1,section:'Material',description:'Black behind the lines where the layer was. 0 floats the lines over the layers below.'},
+ {key:'strataDots',label:'Dots',min:0,max:1,step:.01,default:0,section:'Material',description:'Breaks the most crowded lines into sparkle.'},
+ {key:'strataColours',label:'Colours',min:0,max:10,step:1,default:0,section:'Material',description:'The layer palette, or a ready-made set.'},
+ {key:'strataSpread',label:'Colour spread',min:0,max:4,step:.01,default:1,section:'Material',description:'How quickly the colours change from line to line.'},
+ {key:'strataFlow',label:'Flow',min:-240,max:240,step:1,default:20,section:'Motion',description:'Lines passing any point per loop, away from the pivot or towards it. Loops close exactly.'},
+ {key:'strataColourFlow',label:'Colour flow',min:-16,max:16,step:1,default:1,section:'Motion',description:'Whole turns of the colours per loop. Loops close exactly.'},
+ {key:'strataPush',label:'Push',min:0,max:4,step:.01,default:0,section:'Motion',description:'Shoves every line outward by this many lines. Made for sound and MIDI.'},
+ {key:'strataSafety',label:'Safety',min:0,max:2,step:1,default:1,section:'Motion',description:'Caps the two flows: Gentle 3 lines a second, Show 8, Open no cap. It does not cover Push, animated controls or a fast source, and no setting is a certified photosensitivity test.'},
 ];
 export const FINISH_PARAMETERS:ParameterDefinition[]=[
  {key:'toneContrast',label:'Tonal contrast',min:.5,max:2,step:.01,default:1,section:'Material',description:'Luminance contrast around the pivot, preserving colour ratios.'},
@@ -370,6 +394,7 @@ export const FINISH_PARAMETERS:ParameterDefinition[]=[
  ...POLAR_PARAMETERS,
  ...MIRROR_PARAMETERS,
  ...SORT_PARAMETERS,
+ ...STRATA_PARAMETERS,
 ];
 export const FINISH_KEYS=FINISH_PARAMETERS.map(p=>p.key);
 export const TOON_KEYS=TOON_PARAMETERS.map(p=>p.key);
@@ -385,6 +410,7 @@ export const DROP_KEYS=DROP_PARAMETERS.map(p=>p.key);
 export const CRT_KEYS=CRT_PARAMETERS.map(p=>p.key);
 export const JPEG_KEYS=JPEG_PARAMETERS.map(p=>p.key);
 export const SORT_KEYS=SORT_PARAMETERS.map(p=>p.key);
+export const STRATA_KEYS=STRATA_PARAMETERS.map(p=>p.key);
 export const DATABEND_KEYS=DATABEND_PARAMETERS.map(p=>p.key);
 export const SPLIT_KEYS=SPLIT_PARAMETERS.map(p=>p.key);
 export const GRADIENT_KEYS=GRADIENT_PARAMETERS.map(p=>p.key);

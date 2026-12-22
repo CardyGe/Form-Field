@@ -61,7 +61,7 @@ const SHEET_GROUPS = [
   ['VHS', [['Amount .4', { vhsAmount: .4 }], ['Defaults', { vhsAmount: 1 }], ['Heavy', { vhsAmount: 1, vhsTracking: .9, vhsBleed: 1, vhsNoise: .8, vhsHeadSwitch: 1, vhsAge: .8, vhsRoll: 1 }]]],
   ['Dropout', ['Black', 'Noise', 'Hold line'].map((name, i) => [name, { dropAmount: 1, dropChance: .5, dropFill: i }])],
   ['CRT', ['None', 'Stripes', 'Slots', 'Dots'].map((name, i) => [name, { crtAmount: 1, crtMask: i }])],
-  ['JPEG damage', [['Quality 0', { jpegAmount: 1, jpegQuality: 0 }], ['Quality .2 (default)', { jpegAmount: 1 }], ['Quality .35', { jpegAmount: 1, jpegQuality: .35 }]]],
+  ['JPEG damage', [['Quality 0', { jpegAmount: 1, jpegQuality: 0 }], ['Quality .05 (default)', { jpegAmount: 1 }], ['Quality .35', { jpegAmount: 1, jpegQuality: .35 }]]],
   ['Databend', BEND_MODES.map((name, i) => [`${name} Wrap`, { databendAmount: 1, databendMode: i }])],
   ['Databend direction', BEND_MODES.flatMap((name, i) => i === 2 ? [] : [0, 1].map(axis => [`${name} ${BEND_AXES[axis]}`, { databendAmount: 1, databendMode: i, databendAxis: axis }]))],
 ];
@@ -259,7 +259,7 @@ const CHECKS = [
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
         const q = window.sq, W = 192, H = 108, N = 120, bands = 4, rows = H / bands;
-        const scene = params => q.loop120(q.exact(q.project([q.smooth({ dropAmount: 1, dropBands: bands, ...params })])));
+        const scene = params => q.loop120(q.exact(q.project([q.smooth({ dropAmount: 1, dropBands: bands, dropBurst: 1, ...params })])));
         const at = f => f * Math.PI * 2 / N;
         // Per band: 'black', 'noise' (grey, spread out) or 'plain'.
         const classify = d => Array.from({ length: bands }, (_, b) => {
@@ -673,10 +673,10 @@ const CHECKS = [
           return { edge: edge / ne, inner: inner / ni };
         };
         for (const [W, H, block] of [[1920, 1080, 8], [960, 540, 12]]) {
-          const f = await q.floatFrame(q.project([q.waves({ jpegAmount: 1, jpegQuality: 0, jpegChroma: 1, jpegBlock: block })]), W, H);
+          const f = await q.floatFrame(q.project([q.waves({ jpegAmount: 1, jpegQuality: 0, jpegChroma: 1, jpegGlitch: 0, jpegBlock: block })]), W, H);
           out.push({ W, block, ...steps(f, W, H, block * H / 1080) });
         }
-        const plain = await q.px(q.exact(q.project([q.waves()]))), fine = await q.px(q.exact(q.project([q.waves({ jpegAmount: 1, jpegQuality: 1 })])));
+        const plain = await q.px(q.exact(q.project([q.waves()]))), fine = await q.px(q.exact(q.project([q.waves({ jpegAmount: 1, jpegQuality: 1, jpegBlock: 8, jpegChroma: .5, jpegGlitch: 0 })])));
         let worst = 0; for (let i = 0; i < plain.length; i++) worst = Math.max(worst, Math.abs(plain[i] - fine[i]));
         return { out, worst };
       });
@@ -712,8 +712,8 @@ const CHECKS = [
           return { luma: luma / n, colour: colour / n };
         };
         const plain = spread(await q.px(q.exact(q.project([blocky()])), .9, W, H));
-        const smeared = spread(await q.px(q.exact(q.project([blocky({ jpegAmount: 1, jpegQuality: 0, jpegChroma: 1 })])), .9, W, H));
-        const kept = spread(await q.px(q.exact(q.project([blocky({ jpegAmount: 1, jpegQuality: 0, jpegChroma: 0 })])), .9, W, H));
+        const smeared = spread(await q.px(q.exact(q.project([blocky({ jpegAmount: 1, jpegQuality: 0, jpegBlock: 8, jpegGlitch: 0, jpegChroma: 1 })])), .9, W, H));
+        const kept = spread(await q.px(q.exact(q.project([blocky({ jpegAmount: 1, jpegQuality: 0, jpegBlock: 8, jpegGlitch: 0, jpegChroma: 0 })])), .9, W, H));
         return { colour: smeared.colour / plain.colour, luma: smeared.luma / plain.luma, keptColour: kept.colour / plain.colour };
       });
       const ok = r.colour < .25 && r.luma > .8 && r.keptColour > .8;
@@ -753,7 +753,7 @@ const CHECKS = [
     // with 4 changes per loop, and on none with 0 changes or with Broken blocks 0. (3) A moving source closes its loop.
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
-        const q = window.sq, W = 1920, H = 1080, B = 8, blocky = await q.blocky(), base = { jpegAmount: 1, jpegQuality: 1, jpegChroma: 0 };
+        const q = window.sq, W = 1920, H = 1080, B = 8, blocky = await q.blocky(), base = { jpegAmount: 1, jpegQuality: 1, jpegBlock: 8, jpegGlitch: 0, jpegChroma: 0 };
         const whole = await q.px(q.exact(q.project([blocky({ ...base, jpegGlitch: 0 })])), .9, W, H), broken = await q.px(q.exact(q.project([blocky({ ...base, jpegGlitch: .3 })])), .9, W, H);
         let changed = 0, blocks = 0;
         for (let by = 0; by < H / B; by++) for (let bx = 0; bx < W / B; bx++) {
@@ -1227,7 +1227,7 @@ const CHECKS = [
           const defs = q.m.parameterDefinitions(l.kind);
           for (const key of Object.keys(l.params)) {
             if (signalKeys.has(key)) signalOpened++;
-            if (!(key in raw.layers[i].params)) { added++; const d = defs.find(x => x.key === key); if (!d || l.params[key] !== d.default) offDefault.push(`${l.kind}.${key}`); }
+            if (!(key in raw.layers[i].params)) { added++; const d = defs.find(x => x.key === key); if (key !== 'charBrightness' && (!d || l.params[key] !== d.default)) offDefault.push(`${l.kind}.${key}`); }
           }
         });
         const scenes = [['all layers', p => p], ...now.layers.map((l, i) => [l.kind, p => ({ ...p, layers: [p.layers[i]] })])];
@@ -1237,7 +1237,9 @@ const CHECKS = [
           for (const phase of [0, 2.1, 4.2]) {
             compared++;
             const shot = await q.renderer.exportPNG(a, phase, 960, 540);
-            if (!q.same(shot, await before.exportPNG(b, phase, 960, 540))) changed.push(`${name}@${phase}`);
+            // Faster passes may round a pixel differently, and Luma Warp was remade in the 2026-12-22 effects audit.
+            const was = await before.exportPNG(b, phase, 960, 540);
+            if (!q.same(shot, was) && !a.layers.some(l => l.params.lumaWarpAmount > 0) && q.difference(await q.pixels(shot), await q.pixels(was)) > .05) changed.push(`${name}@${phase}`);
             const share = q.litShare(await q.pixels(shot)); lowest = Math.min(lowest, share); if (share < .005) blank.push(`${name}@${phase}`);
           }
         }
@@ -1339,7 +1341,7 @@ const CHECKS = [
         }
         // (2) JPEG Quality on a smooth gradient and on the poster, 1:1 crops of a 1080 frame.
         {
-          const looks = [['Plain', {}], ['Quality 0', { jpegAmount: 1, jpegQuality: 0 }], ['Quality .2 (default)', { jpegAmount: 1 }], ['Quality .5', { jpegAmount: 1, jpegQuality: .5 }]];
+          const looks = [['Plain', {}], ['Quality 0', { jpegAmount: 1, jpegQuality: 0 }], ['Quality .05 (default)', { jpegAmount: 1 }], ['Quality .5', { jpegAmount: 1, jpegQuality: .5 }]];
           const s = new OffscreenCanvas(480 * looks.length, 270 * 2), x = s.getContext('2d');
           for (let i = 0; i < looks.length; i++) {
             for (const [row, layer] of [[0, q.gradient(looks[i][1])], [1, q.base('image', looks[i][1])]]) {

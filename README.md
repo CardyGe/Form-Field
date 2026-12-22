@@ -205,6 +205,28 @@ Pixel sort in Finish → Add effect sorts the layer's pixels into streaks along 
 
 Pixels move whole, so bright highlights and transparency travel intact. Every frame sorts from scratch, so seeking and exporting repeat exactly. It is costly: on an Apple Silicon Mac the defaults add about 4 to 23 ms per 1080 frame, depending on other GPU work, and 19 to 50 ms at 4K, with 63 to 127 MiB of buffers at 1080 and up to 476 MiB at 4K for each renderer (each Map slot, export and look preview holds its own). Until it is timed on the party machine, sort one layer at a time; see the party set rule in the proof. Results are in [the pixel sort proof](docs/sort-proof.md); check with `node scripts/verify-sort.mjs --baseline=<older checkout>`.
 
+## Strata
+
+Strata in Finish → Add effect draws the layer as glowing contour lines. It adds up brightness along lines running outward both ways from a **Pivot** and draws a contour each time the total passes another step, so lines pile up over bright areas and trail on past them. **Across** runs at any angle; **Rays** fans out from a centre, inside or outside the frame. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Warp and before Colour and Lens.
+
+- **Lines:** Density, Line width (in pixels of a 1080-line frame, so a 4K export matches the preview), Carry (repeats lines outward past the subject) and Black level (raise it to clear a grey background).
+- **Colour:** the layer palette, the gradient sets or Spectrum. **Ground** 0 floats the lines over the layers below; **Shade** lets the subject's own light and shadow through, so a face still reads; **Dots** breaks crowded lines into glitter.
+- **Motion:** Flow and Colour flow count whole steps per loop, so loops close exactly. **Push** shoves every line outward; link it to sound or a knob. **Safety** caps the two flows by the loop's real length; it is not a certified photosensitivity test, and it does not cover Push or a fast source.
+
+Six Strata looks sit with the other finishes. Every frame is worked out from scratch, so seeking and exporting repeat exactly. Bright subjects on a dark background read best. By size, each renderer that draws it holds about 90 MiB of buffers at 1080 and 320 MiB at 4K. Check with `node scripts/verify-strata.mjs --baseline=<older checkout>`; it also writes picture sheets to `work/strata`.
+
+### Strata instrument
+
+**Add → Strata** makes its own subject and always draws it through the same contour lines, so it needs no picture or effect. **Form** picks Dunes, Bodies, Figure, Face to face or Knot. Only the controls that form uses are shown: Turn and Nod pose a figure or a knot, Spread sets the gap, Fold crumples the dunes, and Light moves where the lines crowd. Everything under **Lines** is the effect above. Every form closes its loop, and Motion 0 holds the form still while the lines keep flowing.
+
+Eight looks: Pillar, Torch, Face to Face, Violet Dunes, Blue Fall, Gold Knot, Halo and Acid Wire. The Figure is a plain made-up head, not a scan of anyone.
+
+### Strata in Live
+
+**Live → Look → Strata** draws the people in front of the camera as lines that stream away from them. Start from Pillar, Torch, Halo, Sideways or Glitter. **Movement** brightens whatever moves, so an arm pulls the lines in; **Push** shoves them all outward and is what *Movement on the bass* drives. Flow and Colour flow are per second here, held by **Safety** (Gentle 3, Show 8 lines a second); Safety does not limit Push or quick movement.
+
+Under **Camera**: *Remove background* keeps the room out; *Steady* averages the picture over time, less where someone moves, so raise it if far lines tremble; *Body* fills people in when the light is too poor to show detail. Brightness levels itself, so a dim room still makes lines. The test pattern shows three people swaying. Check with `node scripts/verify-live.mjs --only=Strata`.
+
 ## Time displacement
 
 Finish → Time displacement makes parts of the frame show the layer as it was some frames ago. This is the slit-scan look: stepped terraces, tears and block-shuffled time. It's available for every layer except Graphic Patterns and Ink *Evolving*.
@@ -262,6 +284,18 @@ Five looks: Feedback Glitch, Neon Collapse, Glitch Staircase, Static Bloom and M
 A marbled field seen through reeded glass: vertical ribs that bend the picture behind them, in three panes that differ in rib position and colour but never in time. Six looks: Marble Glass, Glacier, Indigo Ink, Neon Ribs, Moss and Gold and Pastel Calm. *Flute width* slides from the finest ribs (60 across the window at its narrowest) to the widest (12 across the window at its widest), the same at every screen shape. *Breath* widens and narrows the window and the ribs, *Flow* moves the marble, *Colour drift* slides the colours round, and *Pane split*, *Seam A* and *Seam B* set how the three panes differ and where they meet. The breath, flow and drift always close with the loop.
 
 **Safety** has three settings. *Gentle* caps the contrast between ribs and field at 0.20, field flow at 1 cycle per second, rib edge cycling at 3 Hz and colour drift at 0.05 turns a second. *Show* (the default) caps contrast at 0.40, flow at 2.5 cycles per second, rib edge cycling at 3 Hz and drift at 0.12. *Open* has no cap on contrast, flow, edge cycling or drift. Ribs thinner than the pixel floor (3 px in Gentle, 2 px in Show and Open) fade out into the average tint rather than being held at that width. The loop never changes length; if the breath would move a rib edge faster than the setting allows, its swing shrinks instead (Gentle also shrinks it when a breath would be shorter than 8 seconds, Show 4). The caps cover the loop's own motion only: live links, MIDI and canvas drags on *Flute width*, *Window*, *Breath* and *Pane split*, and tempo-sync loops, can move ribs faster until the planned rate guard. No setting is a certified photosensitivity test. For viewing distance, which tier to use and what the caps leave out, see [the installation note](docs/fluted-glass-installation.md).
+
+## Louvre Totem, Wave Strands, Lens Lantern, Agate and Dot Lattice
+
+Five instruments with six looks each, eight for Agate and seven for Dot Lattice. All five close exactly with the loop, hold completely still at Motion 0, take every colour from the layer's palette, and work as an overlay at Field background 0.
+
+- **Louvre Totem:** a glowing 3D figure seen through stacked lens slats. *Figure* holds one shape or changes through them slat by slat (*Sweep*). *Slat lens*, *Slat bow* and *Slat slip* decide how far the slats break the figure up.
+- **Wave Strands:** rows of bending bands with light travelling along them. *Bend*, *Curve* and *Swing* shape the wave; *Twinkle* and *Contrast* decide how much of it falls into the dark, *Shadow* sends slow pools of black through the weave, and *Edge light* draws a thin bright line down every bend.
+- **Lens Lantern:** a lamp of rising colour behind glass rods. *Lens power* bends the lamp in each rod, *Prism* splits its edges into colour, *Back glass* adds a cooler copy behind that bends the other way, and *Rise* sends the colour up through it. With several *Copies*, *Stagger* makes the light chase along the row.
+- **Agate:** thick, wandering rings around one to five *Eyes*. *Finish* switches between Film, Neon, Thermal and Paper. *View* switches from Flat to Tunnel, a dive down a pipe papered with the rings, with *Travel* for its speed and *Petals* for the rings around its wall.
+- **Dot Lattice:** a wall of dots folded by a hidden *Relief* (pyramid, cone, ridge, dunes or twin peaks). *Fold* packs dots into bars on one side and spreads them on the other, *Colour split* pulls the three colours apart there, and *Pulses* sets how many waves of light pass each loop.
+
+Waves of light in Dot Lattice, and in Louvre Totem's *Colour cycles*, cover most of the frame. A high count on a short loop, or a fast Perform speed, can make them flash. Check Set warns when a clip's own settings pass three flashes a second; it does not count live moves or sound links.
 
 ## Live
 

@@ -204,7 +204,7 @@ try {
     for(const group of ['Colour','Light','Warp','Surface','Time','Signal']){
      await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:group,exact:true}).click();
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'The '+group+' group of Add effect fits one screen.');
-     if(group==='Warp')assert.equal(await page.locator('.finish-picker-group button').count(),6,'The Warp filter shows six cards.');
+     if(group==='Warp')assert.equal(await page.locator('.finish-picker-group button').count(),7,'The Warp filter shows seven cards.');
     }
     const groupRow=page.getByRole('group',{name:'Effect groups',exact:true});
     assert.equal(await groupRow.getByRole('button').count(),7,'The picker has All and six groups.');
@@ -214,7 +214,7 @@ try {
     assert.equal(await page.locator('.finish-picker-group button').count(),5,'The Signal filter shows five cards.');
     assert.ok(await page.locator('.finish-picker-group img').evaluateAll(all=>all.length===5&&all.every(i=>i.complete&&i.naturalWidth>0)),'The Signal cards have thumbnails.');
     await groupRow.getByRole('button',{name:'All',exact:true}).click();
-    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===25&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
+    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===26&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
     await snapshot('add-effect');
     const search=page.getByLabel('Search effects',{exact:true});await search.fill('halftone');
     assert.equal(await page.locator('.finish-picker-group button').count(),1);await search.fill('');await page.keyboard.press('Escape');
@@ -222,7 +222,7 @@ try {
     await page.getByRole('button',{name:'Add effect',exact:true}).click();
     assert.equal(await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:'All',exact:true}).getAttribute('aria-pressed'),'true','The group filter starts at All again.');
     await openFinish(page);
-    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount']]){
+    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount'],['Strata','strataAmount']]){
      await openFinish(page,title);await saved(x=>x.layers[0].params[key]>0);
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),title+' fits one screen.');
      if(title==='Luma Warp'){
@@ -250,6 +250,21 @@ try {
       }
       assert.ok(!/bitonic|segment|\bkey\b|luma|composite/i.test(await panel.innerText()),'Pixel sort uses plain words.');
      }
+     if(title==='Strata'){
+      const part=name=>page.getByRole('group',{name:'Strata settings',exact:true}).getByRole('button',{name,exact:true}).click();
+      assert.equal(await page.getByLabel('Angle value',{exact:true}).count(),1,'Across shows Angle.');
+      await page.getByLabel('Shape',{exact:true}).selectOption('1');await saved(x=>x.layers[0].params.strataShape===1);
+      assert.equal(await page.getByLabel('Centre X value',{exact:true}).count(),1,'Rays shows its centre.');
+      assert.equal(await page.getByLabel('Angle value',{exact:true}).count(),0,'Rays has no angle.');
+      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Rays fits one screen.');await snapshot('strata-lines');
+      await part('Colour');assert.equal(await page.getByLabel('Colours',{exact:true}).locator('option').count(),11);
+      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Colour fits one screen.');await snapshot('strata-colour');
+      await part('Motion');assert.equal(await page.getByTitle('Animate Push',{exact:true}).count(),1,'Push can animate.');
+      assert.equal(await page.getByTitle('Animate Flow',{exact:true}).count(),0,'Flow cannot animate.');
+      const flow=page.getByLabel('Flow value',{exact:true});await flow.fill('240');await flow.press('Enter');await saved(x=>x.layers[0].params.strataFlow===240);
+      assert.equal(await page.getByText(/^Safety holds Flow at/).count(),1,'The panel says when Safety holds Flow.');
+      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Motion fits one screen.');await snapshot('strata-motion');
+     }
      await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params[key]===0);
     }
     await page.getByRole('button',{name:'Add effect',exact:true}).click();
@@ -265,7 +280,7 @@ try {
      await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params[key]===0);
     }
     const banned=/YUV|DCT|coefficient|quantis|luma|XOR|serpentine/i;
-    for(const [title,key,shown,absent] of [['VHS','vhsAmount',['Tracking wobble value','Rolling bar per loop value'],[]],['Dropout','dropAmount',['Dropout chance value','Dropout bands value'],['Dropout fill value']],['CRT','crtAmount',['Screen curve value','Scan lines value','Mask size value'],['Screen mask value','Outside the screen value']],['JPEG damage','jpegAmount',['Quality value','Block size value'],['Block changes per loop value']],['Databend','databendAmount',['Distance value','Repeats value','Feedback value'],['Databend mode value','Direction value']]]){
+    for(const [title,key,shown,absent] of [['VHS','vhsAmount',['Tracking wobble value','Rolling bar per loop value'],[]],['Dropout','dropAmount',['Dropout chance value','Dropout bands value'],['Dropout fill value']],['CRT','crtAmount',['Screen curve value','Scan lines value','Mask size value'],['Screen mask value','Outside the screen value']],['JPEG damage','jpegAmount',['Quality value','Block size value','Block changes per loop value'],[]],['Databend','databendAmount',['Distance value','Repeats value','Feedback value'],['Databend mode value','Direction value']]]){
      await openFinish(page,title);await saved(x=>x.layers[0].params[key]>0);
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),title+' fits one screen.');
      for(const label of shown)assert.equal(await page.getByLabel(label,{exact:true}).count(),1,title+' shows '+label);
@@ -284,7 +299,9 @@ try {
       assert.equal(await page.getByLabel('Mask size value',{exact:true}).count(),0,'No mask hides Mask size.');
      }
      if(title==='JPEG damage'){
-      const g=page.getByLabel('Broken blocks value',{exact:true});await g.fill('.5');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===.5);
+      const g=page.getByLabel('Broken blocks value',{exact:true});await g.fill('0');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===0);
+      assert.equal(await page.getByLabel('Block changes per loop value',{exact:true}).count(),0,'No broken blocks hides their change rate.');
+      await g.fill('.5');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===.5);
       assert.equal(await page.getByLabel('Block changes per loop value',{exact:true}).count(),1,'Broken blocks shows its change rate.');
       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'JPEG damage with broken blocks fits one screen.');
      }
@@ -308,14 +325,14 @@ try {
     assert.ok((await page.getByLabel('Screen type',{exact:true}).locator('option').allTextContents()).includes('Blue noise'),'Print offers Blue noise.');
     assert.ok((await page.getByLabel('Screen colour',{exact:true}).locator('option').allTextContents()).includes('Retro palette'),'Print offers Retro palette.');
     await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params.printMix===0);
-    await openFinish(page,'Colour split');await saved(x=>x.layers[0].params.splitAmount===8);
+    await openFinish(page,'Colour split');await saved(x=>x.layers[0].params.splitAmount===24);
     assert.equal(await page.getByLabel('Split shape',{exact:true}).count(),1);
     assert.equal(await page.getByLabel('Channel order',{exact:true}).count(),1);
     await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params.splitAmount===0);
     assert.equal(await page.getByRole('button',{name:'Colour split settings',exact:true}).count(),0);
     await openFinish(page,'Gradient map');assert.equal(await page.getByLabel('Gradient colours',{exact:true}).count(),1);
     await openFinish(page,'Key');assert.equal(await page.getByLabel('Key by',{exact:true}).count(),1);
-    await openFinish(page,'Glow');await saved(x=>x.layers[0].params.glowMix===.8);
+    await openFinish(page,'Glow');await saved(x=>x.layers[0].params.glowMix===.4);
     const glow=page.getByRole('switch',{name:'Glow on',exact:true}),amount=page.getByLabel('Glow amount value',{exact:true});await amount.fill('1.37');await amount.press('Enter');await saved(x=>x.layers[0].params.glowMix===1.37);
     await glow.click();await saved(x=>x.layers[0].params.glowMix===0);
     await page.getByRole('button',{name:'Shape',exact:true}).click();await page.getByRole('button',{name:'Finish',exact:true}).click();
@@ -342,7 +359,7 @@ try {
   await openFinish(page);await page.getByRole('button',{name:'Add effect',exact:true}).click();
   const groups=page.getByRole('group',{name:'Effect groups',exact:true});
   await groups.getByRole('button',{name:'Warp',exact:true}).click();
-  assert.equal(await page.locator('.finish-picker-group button').count(),6,'The Warp filter shows six cards.');
+  assert.equal(await page.locator('.finish-picker-group button').count(),7,'The Warp filter shows seven cards.');
   await page.getByRole('button',{name:'Select Flat',exact:true}).click();
   await groups.getByRole('button',{name:'All',exact:true}).waitFor();
   assert.equal(await page.getByText('No effects match that search.',{exact:true}).count(),0,'A filter the new layer lacks shows no false empty state.');
@@ -357,7 +374,7 @@ try {
   const filter=page.getByLabel('Preset library filter',{exact:true});
   assert.equal(Math.round((await filter.boundingBox()).height),28,'the preset filter is a 28 px select');
   await filter.selectOption('finish');
-  assert.equal(await library.locator('.finish-card').count(),26);
+  assert.equal(await library.locator('.finish-card').count(),32);
   await snapshot('finish-library');
   await search.fill('tunnel');
   assert.ok(await library.locator('.preset-card').count()>0);
@@ -406,7 +423,7 @@ try {
  });
  await check('all source inspectors retain valid editable control rows',async()=>{
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
-  for(const kind of ['surface','sculpture','fractal','graphic','oil','liquid','scope','super8','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','moire']){
+  for(const kind of ['surface','sculpture','fractal','graphic','oil','liquid','scope','super8','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate','dotlattice','strata','moire']){
    const layer=model.createLayer(kind),p={...model.createProject(),layers:[layer]};
    await fs.writeFile(fixture,JSON.stringify(p));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===p.id);
    await page.getByRole('button',{name:'Shape',exact:true}).click();
@@ -418,12 +435,12 @@ try {
    const bad=await fields.evaluateAll(fields=>fields.filter(e=>!Number.isFinite(Number(e.value))||e.getBoundingClientRect().width<40).map(e=>e.getAttribute('aria-label')));
    assert.deepEqual(bad,[],kind);
    const field=fields.first(),label=(await field.getAttribute('aria-label')).replace(/ value$/,'');
-   const definition=model.parameterDefinitions(kind).find(d=>d.label===label);
+   const named=model.parameterDefinitions(kind).filter(d=>d.label===label),definition=named[0]; // two effects may share a label, such as Angle
    assert.ok(definition,kind+': '+label);
    const current=Number(await field.inputValue());
    const value=Number((current+(current+definition.step<=definition.max?definition.step:-definition.step)).toFixed(6));
    await field.fill(String(value));await field.press('Enter');
-   await saved(x=>x.layers[0].params[definition.key]===value);
+   await saved(x=>named.some(d=>layer.params[d.key]!==value&&x.layers[0].params[d.key]===value));
    await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(x=>JSON.stringify(x)===JSON.stringify(p));
   }
  });

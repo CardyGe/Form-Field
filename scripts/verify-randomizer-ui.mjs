@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
 import { createChip } from './library-ui.mjs';
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/quality-pass/randomizer-ui');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),only=process.argv.find(a=>a.startsWith('--kinds='))?.slice(8).split(',')??null,out=path.join(root,'work/quality-pass/randomizer-ui'+(only?'-'+only[0]:''));
 await fs.mkdir(out,{recursive:true});
 await build({stdin:{contents:`export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions} from './src/core/project';export {PROJECTION_LOOK_IDS} from './src/core/instruments';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
 const m=createRequire(import.meta.url)(path.join(out,'model.cjs'));
@@ -24,7 +24,7 @@ try {
  await page.getByText('Export engine ready',{exact:true}).waitFor();
  const status=await page.evaluate(()=>window.studio.getStatus());
  assert.equal(status.version,JSON.parse(await fs.readFile(path.join(root,'package.json'),'utf8')).version);
- for(const kind of ['surface','sculpture','fractal','oil','super8','graphic','image','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','moire']) {
+ for(const kind of ['surface','sculpture','fractal','oil','super8','graphic','image','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','louvre','strands','lantern','agate','dotlattice','strata','moire'].filter(k=>!only||only.includes(k))) {
   const layer=m.createLayer(kind);layer.name='Randomizer '+kind;
   layer.transform={x:.2,y:-.1,scale:.7,rotation:.2};layer.opacity=.8;
   layer.modulations[kind==='image'?'hue':'exposure']={kind:'noise',cycles:2,amount:.15,phase:.2,points:[]};

@@ -30,4 +30,10 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   rings:        ['ringWeight', 'prismAmount', 'motion', 'scale', 'ringsLow', 'ringsHigh', 'ringBreath', 'ringWobble'],
   moire:        ['moireDetune', 'moireOffset', 'moireWeight', 'moireCrisp', 'moireSwell', 'moireOrbit', 'moireBands', 'hue'],
   fluted:       ['marbleFlow', 'paneBreath', 'fluteWidth', 'marbleDrift', 'fluteLens', 'paneOpen', 'fluteTint', 'hue'],
+  louvre:       ['totemSize', 'slatCount', 'slatLens', 'totemBands', 'slatShift', 'slatSlip', 'totemRim', 'hue'],
+  strands:      ['strandBend', 'strandSpark', 'strandCount', 'strandRows', 'strandSwing', 'strandWave', 'strandRound', 'hue'],
+  lantern:      ['lampSize', 'lampHeat', 'rodPower', 'rodCount', 'rodPrism', 'lampBands', 'lampGlow', 'hue'],
+  agate:        ['agateWobble', 'agateRings', 'agateWidth', 'agateRim', 'agateMottle', 'agateLobes', 'agateGrain', 'hue'],
+  dotlattice:   ['dotFold', 'dotSize', 'dotBands', 'dotLag', 'dotSplit', 'dotContrast', 'dotCount', 'hue'],
+  strata:       ['strataDensity', 'strataPush', 'strataPivot', 'formTurn', 'strataWidth', 'strataFill', 'strataShade', 'formLight'],
 };

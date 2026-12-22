@@ -20,7 +20,7 @@ await build({ stdin: { contents: `export {LiveRenderer} from './src/live/LiveRen
 export {installLiveChecks} from './src/live/live-checks';
 export {MeridianGovernor} from './src/meridian/governor';
 export {TestSource, TestMaskProvider, CROWD_SCENES} from './src/live/test-source';
-export {defaultLiveSettings, RELIEF_PRESETS} from './src/live/settings';
+export {defaultLiveSettings, RELIEF_PRESETS, STRATA_LIVE_STARTS} from './src/live/settings';
 export {recolourGLSL, setRamp} from './src/live/recolour';
 export {Passes} from './src/live/passes';
 export {audienceFragment, ricochetFragment} from './src/live/relief-shaders';
@@ -124,6 +124,99 @@ try {
     await app.close();
     process.exit(0);
   }
+  // Strata: a line far from the body sits on the sum of everything before it, so camera flicker is measured in lines there.
+  const strataShake = (change, trouble, seconds = 3) => page.evaluate(async ([change, trouble, seconds]) => {
+    const { source, renderer, made } = window.live.make(s => { s.look = 'strata'; Object.assign(s.strata, change); }, { figure: true });
+    source.moving = false; source.signalDemo = true;
+    const c = source.element.getContext('2d'), w = source.element.width, h = source.element.height, tiles = [];
+    let random = 7; const rand = () => (random = (random * 16807) % 2147483647) / 2147483647;
+    for (let n = 0; n < 6; n++) { const t = new OffscreenCanvas(w, h), x = t.getContext('2d'), d = x.createImageData(w, h);
+      for (let i = 0; i < d.data.length; i += 4) { const v = rand() < .5 ? 0 : 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = rand() * trouble.noise * 510; } x.putImageData(d, 0, 0); tiles.push(t); }
+    let frame = -1, patched = false;
+    const tops = [], STEP = 1 / 60, W = 1280, H = 720, density = 20 * 2 ** (5 * renderer.settings.strata.density);
+    for (let i = 0; i < (1 + seconds) * 60; i++) {
+      source.brightness = trouble.light && i > 60 ? (Math.floor((i - 60) / 45) % 2) * trouble.light : 0;
+      source.advance(STEP);
+      if (source.frameId !== frame) { frame = source.frameId; if (trouble.noise) c.drawImage(tiles[frame % 6], 0, 0); }
+      renderer.frame(STEP);
+      if (made.provider && !patched && trouble.edge) { patched = true; const submit = made.provider.submit.bind(made.provider), latest = made.provider.latest.bind(made.provider);
+        made.provider.submit = (f, id) => { submit(f, id); const m = latest(); if (!m) return; const dx = Math.round(rand() * 2 - 1), dy = Math.round(rand() * 2 - 1), old = m.data.slice();
+          for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) m.data[y * m.width + x] = old[Math.min(m.height - 1, Math.max(0, y + dy)) * m.width + Math.min(m.width - 1, Math.max(0, x + dx))]; }; }
+      if (i < 60 || i % 3) continue;
+      const half = new Uint16Array(W * H * 4); renderer.renderer.readRenderTargetPixels(renderer.look.subject.read, 0, 0, W, H, half);
+      const row = [];
+      for (let x = 480; x < 800; x += 4) { let sum = 0; for (let y = Math.round(H * .55); y < H; y++) { const v = window.live.m.fromHalf(half[(y * W + x) * 4]); sum += v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055; } row.push(sum / H * density); }
+      tops.push(row);
+    }
+    // Per column, how far the outermost line wanders from its own middle, and how far it moves between readings (50 ms).
+    const wander = [], jumps = [];
+    for (let x = 0; x < tops[0].length; x++) { const v = tops.map(r => r[x]), sorted = [...v].sort((a, b) => a - b), mid = sorted[v.length >> 1]; if (mid < 2) continue;
+      wander.push(Math.max(...v.map(n => Math.abs(n - mid)))); for (let i = 1; i < v.length; i++) jumps.push(Math.abs(v[i] - v[i - 1])); }
+    const at = (list, q) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * q)];
+    return { columns: wander.length, lines: Math.max(...tops[0]), wander: at(wander, .9), jump: at(jumps, .95) };
+  }, [change, trouble, seconds]);
+  await check('Strata holds its lines still over a noisy, flickering, badly cut-out camera', async () => {
+    const rows = [];
+    for (const [name, trouble] of [['noise', { noise: .04 }], ['edge', { edge: 1 }], ['light', { light: .08 }], ['all', { noise: .04, edge: 1, light: .08 }]])
+      for (const steady of [0, .12, .3]) rows.push({ name, steady, ...await strataShake({ steady }, trouble) });
+    console.log(rows.map(r => `      ${r.name} steady ${r.steady}: ${r.columns} columns, ${r.lines.toFixed(0)} lines, wander ${r.wander.toFixed(2)}, jump ${r.jump.toFixed(2)}`).join('\n'));
+    const at = (name, steady) => rows.find(r => r.name === name && r.steady === steady);
+    assert.ok(at('all', .12).columns > 10, 'no body found');
+    assert.ok(at('all', .12).jump < .25, `lines jump ${at('all', .12).jump.toFixed(2)} of a line in 50 ms`);
+  });
+  await check('Strata keeps a still person, forgets a swapped source, mirrors, and is dark with nobody there', async () => {
+    const r = await page.evaluate(() => {
+      const lit = () => window.live.painted(0, 24), set = (change, figure = true) => { const c = window.live.make(s => { s.look = 'strata'; s.strata.angle = 90; s.strata.pivot = 0; change?.(s); }, { figure }); c.source.signalDemo = figure; return c; };
+      const c = set(); c.source.moving = false; window.live.run(90); const start = lit();
+      for (let i = 0; i < 45 * 60; i += 6) { c.source.advance(.1); c.renderer.frame(.1); } const late = lit();
+      // A dancer off to one side, mirrored and not.
+      const side = mirror => { const d = set(s => { s.mirror = mirror; }); d.source.moving = false; d.source.aim(.95, .5); window.live.run(120); return lit().x; };
+      const right = side(false), left = side(true);
+      const swapped = set(); swapped.source.moving = false; window.live.run(90);
+      const next = swapped.swap(); next.figure = true; next.crowd = 'empty'; window.live.run(3); const gone = lit();
+      const nobody = set(); nobody.source.crowd = 'empty'; window.live.run(90); const empty = lit();
+      const room = set(s => { s.strata.removeBackground = false; }, false); window.live.run(90); const whole = lit(); const asked = room.made.providers;
+      return { start, late, left, right, gone, empty, whole, asked };
+    });
+    console.log(`      still ${r.start.fraction.toFixed(3)} then ${r.late.fraction.toFixed(3)}; mirrored ${r.left.toFixed(2)} / ${r.right.toFixed(2)}; swapped ${r.gone.fraction}; nobody ${r.empty.fraction}; whole picture ${r.whole.fraction.toFixed(3)}`);
+    assert.ok(r.start.fraction > .04 && Math.abs(r.late.fraction / r.start.fraction - 1) < .15, 'a still person changed');
+    assert.ok(r.right > .55 && Math.abs(r.left + r.right - 1) < .06, 'mirror');
+    assert.equal(r.gone.fraction, 0, 'the old source is still showing'); assert.equal(r.empty.fraction, 0);
+    assert.ok(r.whole.fraction > .02 && r.asked === 0, 'without background removal');
+  });
+  await check('Strata draws a 1080 frame in time', async () => {
+    const cost = await page.evaluate(() => {
+      const time = look => { const { source, renderer } = window.live.make(s => { s.look = look; s.quality = 1080; }, { figure: true }), gl = renderer.renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), runs = [];
+        for (let i = 0; i < 140; i++) { source.advance(1 / 60); const at = performance.now(); renderer.frame(1 / 60); sync(); if (i > 40) runs.push(performance.now() - at); }
+        return runs.sort((a, b) => a - b)[runs.length >> 1]; };
+      return { paint: time('paint'), signal: time('signal'), strata: time('strata') };
+    });
+    console.log(`      whole Live frame: Paint ${cost.paint.toFixed(2)}, Signal Melt ${cost.signal.toFixed(2)}, Strata ${cost.strata.toFixed(2)} ms`);
+    assert.ok(cost.strata < 8, `${cost.strata.toFixed(1)} ms`);
+  });
+  await check('Strata sheet: every start over a dancer, a crowd and a head', async () => {
+    const head = await fs.readFile(process.env.STRATA_HEAD ?? path.join(root, 'work/live/head.png')).then(b => b.toString('base64'), () => null);
+    const data = await page.evaluate(async head => {
+      const m = window.live.m, starts = m.STRATA_LIVE_STARTS, W = 640, H = 360, sheet = new OffscreenCanvas(W * 3, H * starts.length), x = sheet.getContext('2d');
+      const face = head && await createImageBitmap(await (await fetch('data:image/png;base64,' + head)).blob());
+      for (const [row, start] of starts.entries()) for (let col = 0; col < 3; col++) {
+        const { source, renderer, made, canvas } = window.live.make(s => { s.look = 'strata'; s.mirror = false; s.quality = 1080; Object.assign(s.strata, start.values); s.strata.shape = start.shape; }, { figure: true });
+        source.signalDemo = col !== 1; if (col === 1) source.crowd = 'three';
+        const c = source.element.getContext('2d');
+        for (let i = 0; i < 100; i++) {
+          source.advance(1 / 60);
+          if (col === 2 && face) { c.drawImage(face, 0, 0, source.element.width, source.element.height);
+            if (made.provider && !made.patched) { made.patched = true; const small = new OffscreenCanvas(256, 144), g = small.getContext('2d', { willReadFrequently: true }); g.filter = 'blur(1px)'; g.drawImage(face, 0, 0, 256, 144);
+              const px = g.getImageData(0, 0, 256, 144).data, mask = new Uint8Array(256 * 144); for (let k = 0; k < mask.length; k++) mask[k] = px[k * 4] > 5 ? 255 : 0;
+              const latest = made.provider.latest.bind(made.provider); made.provider.latest = () => { const v = latest(); if (v) v.data.set(mask); return v; }; } }
+          renderer.frame(1 / 60);
+        }
+        x.imageSmoothingQuality = 'high'; x.drawImage(canvas, col * W, row * H, W, H); x.fillStyle = '#fff'; x.font = 'bold 15px sans-serif'; x.fillText(start.label, col * W + 6, row * H + 18);
+      }
+      const bytes = new Uint8Array(await (await sheet.convertToBlob()).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s);
+    }, head);
+    await save('strata-sheet', data);
+  });
   await check('Relief responds at both tracked positions, mirrors, settles and clears', async () => {
     for (const mirror of [true, false]) {
       const result = await page.evaluate(async mirror => {

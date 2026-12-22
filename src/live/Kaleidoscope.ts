@@ -16,7 +16,7 @@ import type { LiveSettings } from './settings';
 
 const TAU = Math.PI * 2;
 /** Spin and Zoom are measured per this many seconds. */
-const RATE_SECONDS = 8;
+export const RATE_SECONDS = 8;
 
 const linearFragment = /* glsl */`
 uniform sampler2D uImage;

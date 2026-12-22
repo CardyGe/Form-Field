@@ -51,7 +51,10 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   scope: ['radius', 'sway'], super8: ['erosion', 'travel'], graphic: ['size', 'amplitude'], orbital: ['orbitTwist', 'orbitRate'], image: ['saturation', 'exposure'],
   smokecloud: ['cloudCore', 'cloudTurbulence'], meridian: ['macroDensity', 'macroSpeed'], morphogen: ['growth', 'chaos'], kaleidoscope: ['cell', 'twist'],
   livingink: ['relief', 'flow'], relief: ['opening', 'motion'], resonance: ['bandWidth', 'modalBlend'], texturecuts: ['scale', 'motion'],
-  glitchtunnel: ['boxSize', 'tunnelZoom'], rings: ['ringsHigh', 'ringBreath'], fluted: ['fluteWidth', 'paneBreath'], moire: ['moireDetune', 'moireOffset'],
+  glitchtunnel: ['boxSize', 'tunnelZoom'], rings: ['ringsHigh', 'ringBreath'], fluted: ['fluteWidth', 'paneBreath'],
+  louvre: ['totemSize', 'slatLens'], strands: ['strandBend', 'strandSpark'],
+  lantern: ['lampHeat', 'rodPower'], agate: ['agateWobble', 'agateRings'],
+  dotlattice: ['dotFold', 'dotSize'], strata: ['strataDensity', 'strataPush'], moire: ['moireDetune', 'moireOffset'],
 };
 const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure', 'hue', 'saturation', 'colourHueDrift',
   'lightBloomAmount', 'glowMix', 'bloom', 'bendAmount', 'warpIn', 'toneContrast', 'lightAfterglow', 'afterglow', 'echo', 'printMix'];

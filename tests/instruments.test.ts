@@ -6,7 +6,7 @@ import { createLayer, createProject, parameterDefinitions, PRESETS, applyPreset,
 import { evaluateLayer } from '../src/core/timeline';
 
 const route={kind:'sine' as const,cycles:3,amount:.3,phase:.2,points:[]};
-test('seven instruments have complete original and motion-study looks and round-trip through the document schema',()=>{
+test('every instrument kind has complete original and motion-study looks and round-trip through the document schema',()=>{
  assert.equal(new Set(INSTRUMENT_KINDS).size,INSTRUMENT_KINDS.length);
  assert.deepEqual(INSTRUMENTS.map(i=>i.kind),[...INSTRUMENT_KINDS]);
  for(const info of INSTRUMENTS){

@@ -40,6 +40,12 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
    // domain()'s warp orbit is the only other uPhase/uMotion reader: give it the governed phase and amount, and no Organic or Phrase (hidden here, but a saved file can carry them).
    uPhase:f.drift,uMotion:f.motion,uOrganic:0};
  },
+ // These draw their own motion, so the shared Organic drift (hidden there, but a saved file can carry it) stays out.
+ louvre:()=>({uOrganic:0}),
+ strands:()=>({uOrganic:0}),
+ lantern:()=>({uOrganic:0}),
+ agate:()=>({uOrganic:0}),
+ dotlattice:()=>({uOrganic:0}),
  moire:(layer,phase,width,height,clip)=>{
   const f=moireFrame(layer.params,phase,clip,width/height,1/layer.transform.scale);
   return {uMoireTurn:f.angle,uMoireShift:f.shift,uMoireRun:f.slide,uMoireColour:f.colour,uMoireRuns:f.bands,uMoireSpokes:f.spokes,uMoireSpokesB:f.spokesB,
@@ -52,6 +58,7 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
    // Overrides the parameter uniforms: the governed warp, and no Organic (hidden here; the kind's own flow replaces it).
    uWarp:f.warp,uOrganic:0};
  },
+ strata:()=>({uOrganic:0}),
 };
 const rdCommon=/* glsl */`
 precision highp float;varying vec2 vUv;

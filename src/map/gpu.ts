@@ -13,6 +13,22 @@ import { IDENTITY, type H3 } from './homography';
 import { VERTEX, WallLimiterGl } from './wall-limiter-gl';
 import { GUARD_COLUMNS, GUARD_MAX_STEP, GUARD_ROWS, flashGuardApplyGLSL, flashGuardGateGLSL, flashGuardStepGLSL } from '../rendering/flash-guard';
 
+/**
+ * A picture read over the whole area one output pixel covers. A plain read takes one point, so fine lines on a squeezed or
+ * shrunk shape shimmer. `q` is where the pixel lands (before the divide), `dx` and `dy` how it moves one pixel across and down.
+ * Where a pixel covers a texel or less this is the plain read, exactly.
+ */
+const AREA = `
+vec4 area(sampler2D t, vec3 q, vec3 dx, vec3 dy, vec2 scale, vec2 offset) {
+  vec2 uv = q.xy / q.z, size = abs(scale) * vec2(textureSize(t, 0));
+  vec2 ax = (dx.xy - uv * dx.z) / q.z, ay = (dy.xy - uv * dy.z) / q.z;
+  ivec2 n = ivec2(clamp(ceil(vec2(length(ax * size), length(ay * size)) - .25), 1., 8.));
+  if (n.x * n.y == 1) return texture(t, uv * scale + offset);
+  vec4 sum = vec4(0.);
+  for (int j = 0; j < n.y; j++) for (int i = 0; i < n.x; i++)
+    sum += texture(t, (uv + ax * ((float(i) + .5) / float(n.x) - .5) + ay * ((float(j) + .5) / float(n.y) - .5)) * scale + offset);
+  return sum / float(n.x * n.y);
+}`;
 
 const SHAPE = `#version 300 es
 precision highp float;
@@ -39,12 +55,13 @@ uniform sampler2D uDecorTex;
 uniform int uRun;           // border runs: the border shows only the run's lit part
 uniform sampler2D uRunTex;  // each border pixel's place round the outline, as an angle
 uniform vec2 uRunAt;        // the head (0..1) and the length (0..1)
+${AREA}
 vec4 picture(sampler2D t, mat3 inv) {
   vec3 q = inv * vec3(vStage, 1.);
   if (q.z <= 0.) return vec4(0.);
   vec2 uv = q.xy / q.z;
   if (uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) return vec4(0.);
-  return texture(t, uv);
+  return area(t, q, inv[0], inv[1], vec2(1.), vec2(0.));
 }
 void main() {
   vec2 cu = (vStage - uRect.xy) / uRect.zw;
@@ -94,12 +111,14 @@ uniform mat3 uInv;          // target pixels (origin top-left) to stage pixels
 uniform sampler2D uTex;
 uniform float uMaster;      // Perform's master level over the whole stage; 1 for none
 uniform float uGain, uRedScale;  // the flash limiter: 1 and 1 leave the picture exactly as it is
+${AREA}
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uOut.y - gl_FragCoord.y) * (uStage / uOut);
   vec3 q = uInv * vec3(p, 1.);
   vec2 s = q.xy / q.z;
   if (q.z <= 0. || s.x < 0. || s.y < 0. || s.x > uStage.x || s.y > uStage.y) { o = vec4(0., 0., 0., 1.); return; }
-  vec4 c = texture(uTex, vec2(s.x / uStage.x, 1. - s.y / uStage.y));
+  vec2 step = uStage / uOut;
+  vec4 c = area(uTex, q, uInv[0] * step.x, uInv[1] * step.y, vec2(1., -1.) / uStage, vec2(0., 1.));
   // Master first: the flash limiter measures and corrects what the wall really shows.
   vec3 v = c.rgb * uMaster;
   if (uGain < 1. || uRedScale < 1.) {
