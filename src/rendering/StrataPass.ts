@@ -17,7 +17,6 @@ function sums(): THREE.WebGLRenderTarget {
 export class StrataPass {
   /** How many times the sum targets changed size, for the checks. */
   reallocations = 0;
-  private resting: ReturnType<typeof setTimeout> | undefined;
   private readonly rays = {
     uAspect: { value: 1 }, uBase: { value: 0 }, uDir: { value: new THREE.Vector2(1, 0) }, uCentre: { value: new THREE.Vector2() },
     uStart: { value: new THREE.Vector2() }, uStep: { value: new THREE.Vector2(1, 1) }, uShape: { value: 0 }, uSamples: { value: 1 }, uRays: { value: 1 },
@@ -38,7 +37,6 @@ export class StrataPass {
 
   /** `source` is premultiplied and linear; so is the result. `most` is the GPU's largest target side. */
   render(source: THREE.Texture, s: StrataSettings, width: number, height: number, most: number, draw: Draw): THREE.Texture {
-    clearTimeout(this.resting); this.resting = undefined;
     // Large enough for any angle or centre at this frame size, so turning or dragging never reallocates.
     const side = Math.min(MOST, most, Math.ceil(Math.hypot(width, height) / 256) * 256); // in steps, so a shape being resized rarely reallocates
     if (this.pair[0].width !== side) { for (const rt of this.pair) rt.setSize(side, side); this.reallocations++; }
@@ -66,10 +64,8 @@ export class StrataPass {
     return this.output.texture;
   }
 
-  /** Frees the targets after five seconds undrawn: a kick can rest the amount at zero between hits. By the clock, as a paused preview draws no more frames. Keeps the programs. */
-  rest(): void { this.resting ??= setTimeout(() => this.release(), 5000); }
+  /** Frees the targets and keeps the programs. */
+  release(): void { for (const rt of [...this.pair, this.output]) rt.setSize(1, 1); }
 
-  private release(): void { for (const rt of [...this.pair, this.output]) { rt.dispose(); rt.setSize(1, 1); } }
-
-  dispose(): void { clearTimeout(this.resting); this.release(); for (const item of this.programs) item.dispose(); }
+  dispose(): void { for (const item of [...this.pair, this.output, ...this.programs]) item.dispose(); }
 }

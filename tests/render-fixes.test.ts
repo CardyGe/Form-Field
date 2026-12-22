@@ -52,6 +52,22 @@ test('Kaleidoscope folds a plain Smoke Cloud below it', () => {
   assert.equal(seen.kaleidoscope, 'b');
 });
 
+test('an effect that touches 0 on the beat keeps its targets; five idle seconds free them', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const layer = createLayer('surface'), project = (warp: number, echo: number): Project => ({ ...createProject(), layers: [{ ...layer, params: { ...layer.params, bendAmount: warp, echo } }] });
+  const freed: string[] = [], fake = (name: string) => ({ dispose() { freed.push(name); } });
+  const any: any = new Proxy({}, { get: () => any, set: () => true });
+  const state = { current: fake('trail'), next: fake('trail'), spare: null, frame: 40, settle: null };
+  const rig: Rig = Object.assign(Object.create(StudioRenderer.prototype), { resting: new Map(), feedbackStates: new Map([[layer.id, state]]), warpTarget: fake('warp'), slit: any, timeGather: any });
+  const frame = (warp: number, echo: number) => { rig.releaseFeedback(project(warp, echo)); rig.releaseTimeTargets(project(warp, echo)); };
+  for (let beat = 0; beat < 20; beat++) { frame(0, 0); t.mock.timers.tick(400); frame(.3, .5); t.mock.timers.tick(400); }
+  assert.deepEqual(freed, []);
+  assert.equal(state.frame, -1, 'the trail itself starts again');
+  frame(0, 0); t.mock.timers.tick(4900); assert.deepEqual(freed, []);
+  t.mock.timers.tick(200); assert.deepEqual(freed.sort(), ['trail', 'trail', 'warp']);
+  assert.equal(rig.warpTarget, null); assert.equal(rig.feedbackStates.size, 0);
+});
+
 test('a changed setting never turns an embedded picture into text, and a changed picture is still seen', () => {
   const image = createLayer('image'); image.image = { name: 'p', dataUrl: 'data:' + 'x'.repeat(100_000), width: 10, height: 10, fit: 'cover' };
   image.mask = { ...image.mask, kind: 'image', dataUrl: 'data:' + 'm'.repeat(100_000) };
