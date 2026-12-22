@@ -31,3 +31,7 @@ Independent rendering review found unsafe Moiré gain recovery after loop-durati
 ### Later integration checks
 
 Workspace layout/status fixes are integrated. All 16 actual Electron layout combinations passed, including 960 × 640; 18 status/playout/held-state tests passed. Both rendering review corrections are integrated, with 17 focused tests passing on main. The first full run completed 2,055 TypeScript tests: 2,054 passed and one stale macro UI assertion failed because it expected hidden controls as dials. That fixture now chooses visible controls and a new test verifies hidden pins remain stored without dead dials; the focused macro UI tests pass. A final full run is still required after draft recovery integration.
+
+## Final functional gate
+
+All integrated code passed 2,068 TypeScript tests and 168 Electron tests, zero failures. The final production build and all 63 rebuilt Electron shell checks passed. Private draft recovery and its independent-review corrections are integrated; Signal Melt linked cutout history is fixed. The isolated short Perform soak is pending. Detailed delivered and remaining work is in RESULTS.md.
