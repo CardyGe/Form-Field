@@ -19,6 +19,7 @@ import { mapCommands, sceneNumber, type MapKeyApi } from '../commands/map-comman
 import { ellipseRing, hitShape, isCurved, squareBox, triangleRing } from '../map/outline';
 import { joinedAnchors, snapMove, snapPoint, type SnapTarget } from '../map/snap';
 import { BOX_OUTSET_PX, GRAB_PX, TURN_PX, boxHandles, crossedThreshold, dragTo, grabOffset, marqueeSelect, pick, pickable, samePick, selectionBox, transformFor, type Box, type BoxHandle, type Picked } from '../map/gestures';
+import { EditGrouper } from '../map/undo-group';
 import { hoverCursor } from '../map/hover';
 import { drawHover } from './mapHover';
 import { onHighlight } from './mapHighlight';
@@ -651,6 +652,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // (src/commands/map-commands.ts) decides which keys reach `act`. `act` is replaced every render so it never goes stale.
   // It returns true where the key's default is kept away; the tool letters and Escape keep theirs, as they always have.
   const mapKeys = useRef({} as MapKeyApi).current;
+  /** A held arrow key, or a quick run of presses, is one undo step. */
+  const nudges = useRef(new EditGrouper());
   mapKeys.act = (action, e) => {
     // While a Pen outline is open, Backspace takes back its last point and Escape abandons it.
     if (action === 'delete' && penRef.current) {
@@ -690,12 +693,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         if (cornersMode) {
           const q = stageCornerPoints(map.show)[cornerIndex];
           if (!step) return false;
-          map.dispatch({ type: 'moveStageCorner', index: cornerIndex, to: { x: q.x + step[0] * size / STAGE_SIZE.width, y: q.y + step[1] * size / STAGE_SIZE.height } });
+          map.dispatch({ type: 'moveStageCorner', index: cornerIndex, to: { x: q.x + step[0] * size / STAGE_SIZE.width, y: q.y + step[1] * size / STAGE_SIZE.height } }, nudges.current.burst(`corner-${cornerIndex}`));
           return true;
         }
         if (!step || !map.selectedIds.length) return false;
-        if (shape && map.selectedIndex !== null && map.selectedIds.length === 1) map.dispatch({ type: 'nudgePoint', shapeId: shape.id, ring: map.selectedRing, index: map.selectedIndex, dxPx: step[0] * size, dyPx: step[1] * size, joined: map.snap });
-        else map.dispatch({ type: 'moveShapes', shapeIds: act.selected(), dx: step[0] * size / STAGE_SIZE.width, dy: step[1] * size / STAGE_SIZE.height });
+        if (shape && map.selectedIndex !== null && map.selectedIds.length === 1) map.dispatch({ type: 'nudgePoint', shapeId: shape.id, ring: map.selectedRing, index: map.selectedIndex, dxPx: step[0] * size, dyPx: step[1] * size, joined: map.snap }, nudges.current.burst(`nudge-${shape.id}-${map.selectedRing}-${map.selectedIndex}`));
+        else map.dispatch({ type: 'moveShapes', shapeIds: act.selected(), dx: step[0] * size / STAGE_SIZE.width, dy: step[1] * size / STAGE_SIZE.height }, nudges.current.burst(`nudge-${act.selected().join()}`));
         return true;
       }
     }

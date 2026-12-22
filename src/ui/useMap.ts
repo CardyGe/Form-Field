@@ -15,6 +15,7 @@ import type { Signals } from '../react/signals';
 import { MeterStore } from '../react/meter';
 import { heardSignals, onlySignals } from '../live/heard';
 import { showReacts } from './show-reacts';
+import { reactionsLeftBehind } from '../map/targets';
 import { autoAdvanceDue, nextAutoScene } from '../map/wild';
 import { linkPerformToMap, performService, type PerformService } from '../perform/service';
 import { clipsInUse, historyBlock, placeClip, savedShow, zonesSharingSource, type HistoryBlock } from '../perform/grid-edit';
@@ -887,7 +888,9 @@ export function useMap(onError: (message: string) => void) {
     if (!canEdit(loadedRef.current)) { setLastRefusal('Loading the show…'); return false; }
     const paused = runningRefusal(action.type);
     if (paused) { setLastRefusal(paused); return false; }
-    const after = step({ type: 'edit', action, merge });
+    const before = kept.state.show, after = step({ type: 'edit', action, merge });
+    const left = reactionsLeftBehind(before, after.show, action);
+    if (left && after.refusal === null) setNotice(`${left} ${left === 1 ? 'reaction was' : 'reactions were'} not copied: the show has as many reactions as it can hold`);
     // What triggers and auto-advance do never clears a note the operator may be reading.
     if (merge !== 'trigger' || after.refusal !== null) setLastRefusal(after.refusal);
     return after.refusal === null;
@@ -1057,10 +1060,10 @@ export function useMap(onError: (message: string) => void) {
     if (!outputOpen || !bridge) return;
     sendNow(marksMessage.current);
   }, [marksOn, outputOpen, selectedIds.join(), selectedRing, selectedIndex]);
-  // Leaving Map or closing the wall clears the marks; a selection change does not, so the wall never blinks between two sets.
+  // Leaving Map or closing the wall clears the marks and the crosshair; a selection change does not, so the wall never blinks between two sets.
   useEffect(() => {
     if (!outputOpen || !bridge) return;
-    return () => { bridge.send({ type: 'marks', ids: [], ring: -1, index: null }); };
+    return () => { bridge.send({ type: 'crosshair', point: null, shapeId: null }); bridge.send({ type: 'marks', ids: [], ring: -1, index: null }); };
   }, [outputOpen]);
 
   // Open replaces the held show and its undo history through the normal load path. A cancel does nothing and says nothing.

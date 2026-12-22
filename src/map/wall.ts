@@ -80,7 +80,7 @@ export function applyMapMessage(state: WallState, value: unknown): WallState {
     case 'flashGuard': return { ...state, options: { ...state.options, flashGuard: message.on } };
     case 'testGrid': return { ...state, options: { ...state.options, testGrid: message.on } };
     case 'identify': return { ...state, options: { ...state.options, identifyId: message.shapeId } };
-    case 'crosshair': return { ...state, options: { ...state.options, crosshair: message.point, selectedId: message.shapeId } };
+    case 'crosshair': return state.perform.active ? state : { ...state, options: { ...state.options, crosshair: message.point, selectedId: message.shapeId } };
     case 'marks': return state.perform.active ? state : { ...state, options: { ...state.options, marks: message.ids.length ? { ids: message.ids, ring: message.ring, index: message.index } : null } };
     case 'solo': return { ...state, options: { ...state.options, solo: message.ids } };
     case 'signals': return { ...state, signals: message.signals };
@@ -89,8 +89,9 @@ export function applyMapMessage(state: WallState, value: unknown): WallState {
     case 'liveClear': case 'liveCaptureRoom': case 'liveRetry': case 'videoRetry': case 'performanceReset': case 'installation': return state;
     case 'performStart': case 'performEnd': case 'performArm': case 'performLaunch': case 'performCancel': case 'performValues': {
       const perform = applyPerformMessage(state.perform, message);
-      // A show starting leaves editing behind: the marks go.
-      const options = message.type === 'performStart' && state.options.marks ? { ...state.options, marks: null } : state.options;
+      // A show starting leaves editing behind: the marks and the chosen corner's crosshair go.
+      const { marks, crosshair, selectedId } = state.options;
+      const options = message.type === 'performStart' && (marks || crosshair || selectedId !== null) ? { ...state.options, marks: null, crosshair: null, selectedId: null } : state.options;
       return perform === state.perform && options === state.options ? state : { ...state, perform, options };
     }
   }
