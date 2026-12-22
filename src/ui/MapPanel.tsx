@@ -631,10 +631,10 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     else if (action.type === 'duplicateShapes') map.selectMany(action.ids);
   };
 
-  /** Double-click: on a point removes it, on a side adds one there. */
-  const onDoubleClick = (e: MouseEvent<HTMLCanvasElement>) => {
+  /** Double-click: on a point removes it, on a side adds one there. Heard on the stage area: a press there captures the pointer, so the canvas never gets it. */
+  const onDoubleClick = (e: MouseEvent<HTMLElement>) => {
     if (map.tool !== 'select' || !map.loaded || cornersMode) return;
-    const picked = pick(pointerAt(e), map.show, selection(), reach(), {}, map.soloed);
+    const picked = pick(pointerFree(e), map.show, selection(), reach(), {}, map.soloed);
     if (picked.kind === 'point') {
       if (map.dispatch({ type: 'removePoint', shapeId: picked.shapeId, ring: picked.ring, index: picked.index })) map.setSelection(picked.shapeId);
     } else if (picked.kind === 'side') {
@@ -930,8 +930,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         <MapStageFocus />
         <main className={`map-stage ${lookDrag ? `drop-ok ${dropShape ? 'drop-over' : ''}` : ''}`} tabIndex={0} aria-label="Stage area" style={{ cursor, touchAction: 'none' }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={e => finishDrag(e, true)} onPointerCancel={e => finishDrag(e, false)} onLostPointerCapture={e => { if (drag.current) finishDrag(e, false); }} onPointerLeave={() => { lastPointer.current = null; setHover(null); setHovered(null); }}
-          onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
-          onDoubleClick={onDoubleClick} onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
+          onDoubleClick={onDoubleClick} onDragEnter={stageDragOver} onDragOver={stageDragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null); }} onDrop={stageDrop}><canvas ref={canvas} aria-label="Stage" data-wall={map.outputOpen && map.wallPicture ? 'picture' : 'local'}
+          onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
           <canvas ref={handles} className="map-handles" aria-hidden="true" /></main>
       <aside className="live-column map-shapes" aria-label="Shapes">
         <div className="map-list-head"><h2>Shapes <span className="map-count">{map.show.shapes.length || ''}</span></h2>
