@@ -64,3 +64,13 @@ Installed the locked dependencies locally with `npm ci --ignore-scripts --no-aud
 - `git diff --check`: passed.
 
 The Preview regression runs the actual component with a minimal hook/effect harness and esbuild TSX transformation, using the existing transitive esbuild dependency from tsx. It does not establish React concurrent scheduling behavior. An already-running prepare is not forcibly cancelled when a preview hides; its completion is invalidated and subsequent preparation/rendering is skipped. The lightweight RAF callback and existing GPU context remain allocated while hidden so export/renderer references and activation lifecycle stay compatible.
+
+## Independent review follow-up
+
+### P1: Moiré gain recovery rate
+
+Reproduced before editing with Lines, 48 lines, Slide 5, Orbit 1, Show safety and a live loop change from 2 s to 10 s near phase zero: finite differences of the actual second-grating coordinate reached **8.026 Hz** while `fringeHz` reported **2.5 Hz**. The previous half-gain-per-second recovery added unbudgeted translation.
+
+Recovery now shares the remaining fringe and colour budgets with ordinary motion. With motion amplitude bound B, angular speed omega, previous gain g0, interval dt and remaining budget R, the next gain obeys `g1 <= (g0 + dt * R / B) / (1 + dt * omega)`. Thus `B * (omega * g1 + (g1 - g0) / dt) <= R` during recovery. The half-gain-per-second ceiling also remains. Reported rates include the recovery derivative. Zero elapsed phase permits no recovery; feedback/slit echoes cannot advance the held clock. Existing Slide/Colour phase compensation remains.
+
+CPU regressions measure actual shader coordinates through 2→10→20→30 s loop changes, starting at zero, near the seam and other phases; check unchanged position at the loop-change instant; and cover all four forms, both finite safety tiers, Orbit plus Sweep, colour bands, 1 ms and 60 fps steps, recovery progress and echo isolation. These establish the recovery bound, not an unconditional bound for arbitrary instantaneous parameter edits or tighter-cap changes. Spokes retain the documented core exclusion. No GPU measurements were made.
