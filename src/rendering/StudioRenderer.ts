@@ -82,14 +82,16 @@ interface Asset { texture: THREE.Texture; promise: Promise<THREE.Texture> }
  * when `previousValid`, `next` holds the output at frame - 1.
  */
 interface FeedbackState {
-  /** Frame count and size. A change discards the history. */
-  structure: string;
+  /** The loop's frame count. A change discards the history. */
+  total: number;
   /** The layer settings of the latest step. */
   key: string;
   frame: number;
   current: THREE.WebGLRenderTarget;
   next: THREE.WebGLRenderTarget;
   previousValid: boolean;
+  /** Frames run since the history was last black. */
+  depth: number;
   /** The history covers the full warm-up with the current settings. */
   exact: boolean;
   /** Preview only: an exact history being rebuilt in the background. */
@@ -98,7 +100,7 @@ interface FeedbackState {
 }
 /** A seek in the preview draws at most this many earlier frames at once; playing or the paused settle fills in the rest. */
 const PREVIEW_WARMUP = 6;
-/** The preview steps through short forward jumps instead of warming up again. */
+/** The preview steps through short forward jumps instead of warming up again. A wall locked to a fast tempo takes longer strides than this. */
 const PREVIEW_STEP_LIMIT = 8;
 /** Background settle source renders per preview frame while paused. */
 const SETTLE_CHUNK = 6;
@@ -221,6 +223,8 @@ export class StudioRenderer {
   private readonly liquid: THREE.ShaderMaterial;
   private readonly liquidLayouts = new Map<string, THREE.DataTexture>();
   private scope: ScopeRenderer | null = null;
+  /** Wall-only overload fallback. Exact sampling bypasses live stepping entirely. */
+  liveSimulationLevel = 0;
   private smokeClouds: SmokeCloudRenderer | null = null;
   private plainOver: THREE.ShaderMaterial | null = null;
   /** For checks: draws every layer through the full compositor. */
@@ -229,6 +233,9 @@ export class StudioRenderer {
   private readonly foldFrames = new Map<string, FoldTransitionFrame>();
   private foldProject: string | null = null;
   private previewPlaying = true;
+  /** The phase of the last live frame, and whether this one stands at the same place (a source held at speed 0). */
+  private lastPhase = NaN;
+  private phaseHeld = false;
   /** The live clock's real loop this frame (none in export), for sources drawn at many phases (feedback, slit). */
   private frameLoop: number | undefined;
   private meridian: MeridianRenderer | null = null;
@@ -1107,7 +1114,7 @@ export class StudioRenderer {
     const cycles = Math.max(1, Math.round(number(layer, 'cycles', 1)));
     const localPhase = phase * cycles;
     if (isInstrument(layer.kind)) {
-      this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration,orbitalClock,this.previewPlaying,plain);
+      this.instruments.draw(layer,phase,this.width,this.height,this.source,(m,t)=>this.draw(m,t),this.renderer,Math.max(0,Math.min(1,phase/TAU))*duration,duration,orbitalClock,this.previewPlaying,plain,this.liveLoop);
     } else if (layer.kind === 'orbital') {
       this.orbital ??= new OrbitalRenderer();
       this.orbital.draw(this.renderer, this.source, layer, phase, duration, this.width, this.height, orbitalClock, this.previewPlaying);
@@ -1132,7 +1139,7 @@ export class StudioRenderer {
       this.scope.draw(this.renderer, layer, localPhase, this.width, this.height, this.source, (m, t) => this.draw(m, t), smokeAudio, { exact: this.exactFeedback, playing: this.previewPlaying, duration });
     } else if (layer.kind === 'smokecloud') {
       this.smokeClouds ??= new SmokeCloudRenderer();
-      this.smokeClouds.draw(this.renderer, layer, original, localPhase, this.width, this.height, this.source, smokeAudio, { exact: this.exactFeedback, playing: this.previewPlaying, duration });
+      this.smokeClouds.draw(this.renderer, layer, original, localPhase, this.width, this.height, this.source, smokeAudio, { exact: this.exactFeedback, playing: this.previewPlaying, duration, liveLevel: this.liveSimulationLevel });
     } else if (layer.kind === 'liquid') {
       const u = this.liquid.uniforms;
       u.uAspect.value = aspect; u.uPhase.value = localPhase;
@@ -1383,6 +1390,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
         this.plainOver.uniforms.uBelow.value = below.texture; this.plainOver.uniforms.uSource.value = signalled;
         this.draw(this.plainOver, next);
         [below, next] = [next, below];
+        hasBelow = true;
         continue;
       }
       const u = this.composite.uniforms;
@@ -2257,7 +2265,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     for (let k = first; k <= last; k++) {
       this.feedbackStep(original, phaseAtFrame(((k % total) + total) % total, total), total, duration, state.current, state.next);
       [state.current, state.next] = [state.next, state.current];
-      state.previousValid = true;
+      state.previousValid = true; state.depth++;
     }
   }
 
@@ -2270,24 +2278,24 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    *
    * Preview: edits work like a live feedback rig. They apply from the next
    * step and older echoes age out, so a slider drag costs one step per frame.
+   * A new size while playing keeps the trail, resampled.
    * While paused, the current frame is recomputed in one step from the stored
    * previous frame, and the exact history is rebuilt a few steps per frame in
    * the background (see needsRefresh), then swapped in.
    */
   private feedbackSource(original: Layer, phase: number, total: number, duration: number): THREE.Texture {
     const frame = frameAtPhase(phase, total);
-    const structure = `${total}:${this.width}x${this.height}`;
     const key = layerKey(original);
     let state = this.feedbackStates.get(original.id);
     if (!state) {
-      // An empty structure makes the check below size the new targets.
-      state = { structure: '', key, frame: -1, current: target(), next: target(), previousValid: false, exact: false, settle: null, spare: null };
+      state = { total, key, frame: -1, current: target(), next: target(), previousValid: false, depth: 0, exact: false, settle: null, spare: null };
       this.feedbackStates.set(original.id, state);
     }
-    if (state.structure !== structure) {
-      state.structure = structure; state.frame = -1; state.previousValid = false; state.exact = false; state.settle = null;
-      for (const rt of [state.current, state.next, ...(state.spare ?? [])]) rt.setSize(this.width, this.height);
-    }
+    const paused = !this.previewPlaying, resized = state.current.width !== this.width || state.current.height !== this.height;
+    if (state.total !== total || resized && (paused || this.exactFeedback || state.frame < 0)) {
+      state.total = total; state.frame = -1; state.previousValid = false; state.exact = false; state.settle = null;
+      for (const rt of [state.current, state.next]) rt.setSize(this.width, this.height);
+    } else if (resized) this.carryFeedback(state);
     // Animated feedback needs the longest memory it reaches during the loop.
     let full = 0;
     for (let k = 0; k < 16; k++) full = Math.max(full, historyFrames(echoSettings(evaluateLayer(original, k * TAU / 16), k * TAU / 16)));
@@ -2296,7 +2304,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const changed = key !== state.key;
     const distance = state.frame < 0 ? Infinity : (frame - state.frame + total) % total;
     const warmUp = (frames: number) => {
-      this.clearTarget(state.current);
+      this.clearTarget(state.current); state.depth = 0;
       this.feedbackRun(original, state, frame - frames, frame, total, duration);
       state.exact = frames >= full;
     };
@@ -2307,26 +2315,49 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       if (!changed && state.exact && distance === 1) this.feedbackRun(original, state, frame, frame, total, duration);
       else warmUp(full);
     } else if (distance === 0 && !changed) {
-      // Nothing new: only continue a background settle.
+      // Pausing rebuilds any inexact history, even a long edited trail. A held live source keeps its long trail.
+      if (!state.exact && (paused || (this.phaseHeld && state.depth < full)) && !state.settle) this.startSettle(state, key, frame, full);
     } else if (distance === 0) {
       if (state.previousValid) {
         this.feedbackStep(original, phaseAtFrame(frame, total), total, duration, state.next, state.current);
         state.exact = false;
       } else warmUp(previewWarmup);
-      this.startSettle(state, key, frame, full);
+      state.settle = null;
+      if (paused) this.startSettle(state, key, frame, full);
     } else if (distance <= PREVIEW_STEP_LIMIT) {
       this.feedbackRun(original, state, frame - distance + 1, frame, total, duration);
       if (changed) state.exact = false;
       state.settle = null;
+    } else if (!paused && this.liveLoop !== undefined && state.frame >= 0) {
+      // On the wall the clock itself takes long strides (a loop locked to one beat) or steps back a little (a detected beat):
+      // the trail goes on, with the newest frames of a stride or the one frame stepped back to. A restart says so (restartFeedback).
+      this.feedbackRun(original, state, distance > total / 2 ? frame : frame - previewWarmup + 1, frame, total, duration);
+      state.exact = false; state.settle = null;
     } else {
       warmUp(previewWarmup);
-      if (!state.exact) this.startSettle(state, key, frame, full);
+      if (paused && !state.exact) this.startSettle(state, key, frame, full);
       warmed = true;
     }
     state.key = key; state.frame = frame;
     // The frame that warmed up has done enough: the settle starts on the next, so a jump never costs both at once.
     if (!warmed) this.advanceSettle(original, state, key, frame, total, duration);
     return state.current.texture;
+  }
+
+  /** The composition starts again from the top: its next frame does not continue the trail it had. */
+  restartFeedback(): void { for (const state of this.feedbackStates.values()) state.frame = -1; }
+
+  /** Moves the history to targets of the new size. */
+  private carryFeedback(state: FeedbackState): void {
+    for (const which of ['current', 'next'] as const) {
+      const old = state[which], moved = state[which] = target();
+      moved.setSize(this.width, this.height);
+      this.copy.uniforms.uImage.value = old.texture;
+      this.draw(this.copy, moved);
+      old.dispose();
+    }
+    this.copy.uniforms.uImage.value = null;
+    state.exact = false; state.settle = null;
   }
 
   private startSettle(state: FeedbackState, key: string, frame: number, full: number): void {
@@ -2351,7 +2382,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // keep the old history's targets for the next settle.
     state.spare = [state.current, state.next];
     state.current = settle.a; state.next = settle.b;
-    state.previousValid = true; state.exact = true; state.settle = null;
+    state.previousValid = true; state.depth = Infinity; state.exact = true; state.settle = null;
   }
 
   private beginFoldFrame(project: Project, now: number, signals?: Signals): void {
@@ -2467,6 +2498,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
     this.previewPlaying = playing;
+    this.phaseHeld = phase === this.lastPhase; this.lastPhase = phase;
     const audio = sound?.tempoOnly ? undefined : sound;
     // With the tempo source on the detected beat and no sound, the tempo clock is only a default: Meridian stays on its own.
     if (this.performanceSet) this.performanceSet = false;

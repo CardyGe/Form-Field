@@ -109,3 +109,16 @@
 .mm-cell i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ff-text); opacity: .6; }
 .mm-faders { margin: 8px 0 0; color: var(--ff-muted, #8b8d96); }
 .mm-prompt { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 70; padding: 6px 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; }
+
+@layer shell {
+  .tb-lead { flex-shrink: 0; overflow: visible; }
+  .tb-doc input { min-height: 28px; }
+  .tb-out:not(.on) .tb-screen { display: none; }
+  @media (max-width: 1180px) {
+    .tb-tabs button { padding-inline: 8px; }
+    .tb-doc { flex-shrink: 1; }
+    .tb-lead { flex-shrink: 1; }
+    .tb-tabs { flex-shrink: 0; }
+    .tb-beats { display: none; }
+  }
+}

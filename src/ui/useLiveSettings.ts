@@ -11,6 +11,12 @@ export function useLiveSettings(): { settings: LiveSettings | null; update: (cha
   const bridge = window.studio?.live;
   const [settings, setSettings] = useState<LiveSettings | null>(null);
   const unsaved = useRef<LiveSettings | null>(null);
+  const closeSettings = useRef(settings);
+  closeSettings.current = settings;
+  // Native close waits for the main process's serialized settings write, including a pending debounce.
+  useEffect(() => window.studio?.onBeforeClose(async () => {
+    if (closeSettings.current && bridge) await bridge.saveSettings(closeSettings.current);
+  }), []);
   const loaded = useRef(false);
 
   useEffect(() => {

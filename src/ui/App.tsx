@@ -1,3 +1,4 @@
+import { sameProjectData } from '../core/project-equality';
 import {FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS} from '../core/finishing';
 import { SLIT_SHAPES, supportsSlitScan } from '../rendering/slitscan';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
@@ -40,10 +41,10 @@ import { reconcileTile, tileBlockers } from '../core/tile-edges';
 import { useWorkspace } from './useWorkspace';
 import LivePanel from './LivePanel';
 import { KIND_LABELS } from '../core/library';
-import { currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
+import { flushDraftShow, restorePrivateDraft, privateDraftMetadata, currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
 import { performService } from '../perform/service';
 import { LookPreviews, useBrowserPreviews } from './lookPreviews';
-import { addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
+import { recoveredDraftStash, readDraftRecovery, type DraftRecovery, addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
 import { carriesLook, LOOK_DRAG, parseLook, useLookDrag } from '../looks/drag';
 import { presetComposition } from '../map/editor';
 import { newSourceId, randomSeed } from './mapActions';
@@ -294,7 +295,8 @@ export default function App() {
   const libraryQuery = librarySearch.trim().toLowerCase();
   const [project, setProject] = useState<Project>(createProject);
   const startupTask = useRef<Promise<void>>(Promise.resolve()), autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const projectRef = useRef(project), history = useRef<Project[]>([]), future = useRef<Project[]>([]), gesture = useRef(false);
+  const projectRef = useRef(project), history = useRef<Project[]>([]), future = useRef<Project[]>([]), gesture = useRef(false), gestureChanged = useRef(false);
+  const projectFiles = useRef(new WeakMap<Project, string>()), projectPath = useRef('');
   const [tiledView, setTiledView] = useState(false), [historyRevision, setHistoryRevision] = useState(0), [selectedId, setSelectedId] = useState(project.layers[0]?.id ?? '');
   const [finishOpen, setFinishOpen] = useState<string | null>(null);
   const [tab, setTab] = useState<'Shape' | 'Motion' | 'Finish'>('Shape');
@@ -338,6 +340,15 @@ export default function App() {
   /** A Map shape's composition being edited here. Studio's own project is set aside meanwhile, and saved, not this one. */
   const [shapeEdit, setShapeEdit] = useState<ShapeEdit | null>(null);
   const shapeEditRef = useRef<ShapeEdit | null>(null);
+  const recoveryBlocked = useRef(false);
+  const recoveryCleanup = useRef<Promise<void>>(Promise.resolve());
+  const recoverySnapshot = (): DraftRecovery | null => {
+    const edit = shapeEditRef.current, metadata = privateDraftMetadata();
+    return edit?.draft && metadata ? { version: 1, sourceId: edit.sourceId, shapeName: edit.shapeName, from: edit.from ?? 'perform', ...metadata, project: validateProject(projectRef.current), studio: validateProject(edit.stash.project) } : null;
+  };
+  const persistDraft = async () => {
+    if (!recoveryBlocked.current) await window.studio?.saveDraftRecovery(recoverySnapshot());
+  };
   const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready'), [savedAt, setSavedAt] = useState<Date | null>(null);
   const [ready, setReady] = useState(false), [status, setStatus] = useState<StudioStatus | null>(null), [locks, setLocks] = useState({ palette: true, structure: false, motion: true, material: false });
   const [modKey, setModKey] = useState('warp'), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
@@ -384,7 +395,10 @@ export default function App() {
   const replace = useCallback((requested: Project, record = true) => {
     const { project: next, message } = reconcileTile(requested);
     if (message) notify(message);
-    if (record && !gesture.current) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; }
+    if (sameProjectData(next, projectRef.current)) return;
+    if (record) { projectFiles.current.set(projectRef.current, projectPath.current); projectFiles.current.set(next, projectPath.current); }
+    if (record && (!gesture.current || !gestureChanged.current)) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; }
+    if (gesture.current) gestureChanged.current = true;
     projectRef.current = next; setProject(next); setHistoryRevision(n => n + 1);
     // Editing a Map shape: every change goes to the shape (and the wall) at once.
     if (shapeEditRef.current) { const refused = studioEdit(next); if (refused) notify(`Map could not take that change: ${refused}.`); }
@@ -392,19 +406,20 @@ export default function App() {
   const edit = (fn: (p: Project) => Project) => replace(fn(projectRef.current));
   const editLayer = (fn: (l: Layer) => Layer, id = selected?.id) => { if (id) edit(p => { const layers=p.layers.map(l=>{if(l.id!==id)return l;const next=fn(l);if(next.surface?.source==='mask'&&next.mask.kind!=='image')delete next.surface;return next;}); return {...p,schemaVersion:layers.some(l=>l.surface||Object.values(l.modulations).some(m=>m.range))?2:p.schemaVersion,layers}; }); };
   const meridianPerformance = useMeridianPerformance({ layer: selected, enabled: mode === 'studio' && !exportOpen, edit: (change, id) => editLayer(change, id), notify });
-  const beginGesture = () => { if (!gesture.current) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; gesture.current = true; } };
-  const endGesture = () => { gesture.current = false; setHistoryRevision(n => n + 1); };
+  const beginGesture = () => { if (!gesture.current) { gesture.current = true; gestureChanged.current = false; } };
+  const endGesture = () => { if (!gesture.current) return; gesture.current = false; if (gestureChanged.current) setHistoryRevision(n => n + 1); gestureChanged.current = false; };
   // The file a composition came from, noted when Open, New, Undo or Redo leaves it, so stepping back across an Open shows
   // (and ⌘S saves to) that composition's own file, never the one opened after it.
-  const fileOf = useRef(new WeakMap<Project, string>()).current;
+  const fileOf = projectFiles.current;
   const step = (to: Project) => { fileOf.set(projectRef.current, filePath); replace(to, false); const file = fileOf.get(to); if (file !== undefined) setFilePath(file); };
-  const undo = () => { const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); step(prev); } };
-  const redo = () => { const next = future.current.pop(); if (next) { history.current.push(projectRef.current); step(next); } };
+  const undo = () => { endGesture(); const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); step(prev); } };
+  const redo = () => { endGesture(); const next = future.current.pop(); if (next) { history.current.push(projectRef.current); step(next); } };
   const [filePath, setFilePath] = useState('');
+  projectPath.current = filePath;
   const fileName = filePath.split('/').pop() ?? '';
   const save = async (saveAs = false) => { try {
     const snapshot = validateProject(projectRef.current);
-    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs, filePath); if (!result.canceled) { setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
+    if (window.studio) { const result = await window.studio.saveProject(snapshot, saveAs, filePath); if (!result.canceled) { for (const entry of [...history.current, ...future.current]) { if (entry.id === snapshot.id && fileOf.get(entry) === filePath) fileOf.set(entry, result.path ?? ''); } setFilePath(result.path ?? ''); setSavedAt(new Date()); setSaved('Saved'); } }
     else { download(new TextEncoder().encode(JSON.stringify(projectRef.current, null, 2)), `${projectRef.current.name}.formfield`, 'application/json'); notify('Project downloaded.'); }
   } catch (e) { reportError(String(e)); } };
   // Recorded like any edit, so Undo brings the previous composition back.
@@ -426,15 +441,26 @@ export default function App() {
         const [info, restored, existing] = await Promise.allSettled([window.studio.getStatus(), window.studio.loadAutosave(), window.studio.listJobs()]);
         if (!alive) return;
         const issues: string[] = [];
+        let restoredStudio: Project | null = null;
         if (info.status === 'fulfilled') { setStatus(info.value); setOutputDir(info.value.defaultExportDir); } else issues.push(`Export engine: ${String(info.reason)}`);
         if (existing.status === 'fulfilled') setJobs(existing.value); else issues.push(`Export recovery: ${String(existing.reason)}`);
         if (restored.status === 'fulfilled') {
           // Not while a Map shape is being edited: the restored project is Studio's own, not the shape's.
           if (restored.value && history.current.length === 0 && !shapeEditRef.current) {
-            try { const next = validateProject(restored.value); rendererRef.current?.resetMeridianPerformance(); replace(next, false); setSelectedId(next.layers[0]?.id ?? ''); }
+            try { const next = validateProject(restored.value); restoredStudio = next; rendererRef.current?.resetMeridianPerformance(); replace(next, false); setSelectedId(next.layers[0]?.id ?? ''); }
             catch (error) { issues.push(`Project recovery: ${String(error)}. The previous autosave is retained in the application recovery folder.`); }
           }
         } else issues.push(`Project recovery: ${String(restored.reason)}. The previous autosave is retained in the application recovery folder.`);
+        try {
+          const draft = readDraftRecovery(await window.studio.loadDraftRecovery());
+          if (!alive) return;
+          if (draft && !shapeEditRef.current) {
+            restorePrivateDraft(draft);
+            const stash = recoveredDraftStash(draft, restoredStudio);
+            setAsideStudio(stash.project, { sourceId: draft.sourceId, shapeName: draft.shapeName, from: draft.from, draft: true }, draft.project, stash);
+            notify('Recovered private draft. Apply or discard when ready.');
+          }
+        } catch (error) { recoveryBlocked.current = true; issues.push(`Draft recovery: ${String(error)}. Recovery file retained; draft recovery saving is disabled this session.`); }
         if (issues.length) reportError(issues.join('\n'));
       } else {
         const text = localStorage.getItem('formfield-autosave');
@@ -443,6 +469,11 @@ export default function App() {
     } catch (e) { if (alive) reportError(`Recovery: ${String(e)}`); }
     finally { if (alive) setReady(true); }
   })(); return () => { alive = false; }; }, [replace, reportError]);
+  useEffect(() => {
+    if (!ready || !shapeEditRef.current?.draft) return;
+    const timer = setTimeout(() => { void persistDraft().catch(error => reportError(`Draft recovery save failed: ${String(error)}`)); }, 700);
+    return () => clearTimeout(timer);
+  }, [project, ready, shapeEdit]);
   useEffect(() => {
     // While a Map shape is edited, Studio's own project is set aside and unchanged: nothing to autosave.
     if (!ready || shapeEditRef.current) return; setSaved('Saving…');
@@ -507,6 +538,8 @@ export default function App() {
     await startupTask.current;
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     (document.activeElement as HTMLElement | null)?.blur();
+    await recoveryCleanup.current.catch(() => flushDraftShow());
+    await persistDraft();
     await window.studio!.saveAutosave(validateProject(projectForStudioSave(projectRef.current, shapeEditRef.current)));
   }), []);
 
@@ -574,7 +607,7 @@ export default function App() {
   };
   // The look being edited went from the show (an undo in Map, Delete in the library): the edit closes, and Create's own composition returns.
   useEffect(() => {
-    if (shapeEdit?.from !== 'library') return;
+    if (shapeEdit?.from !== 'library' || shapeEdit.draft) return;
     const { sourceId } = shapeEdit;
     const gone = () => {
       if (shapeEditRef.current?.sourceId !== sourceId || currentShow().sources.some(x => x.id === sourceId)) return;
@@ -609,7 +642,7 @@ export default function App() {
     if (!edit) return;
     const refused = applyClipDraft();
     if (refused) { notify(`That draft could not be applied: ${refused}. It is still open.`); return; }
-    closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
+    closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform', true);
   };
   const discardDraft = () => {
     const edit = shapeEditRef.current;
@@ -617,11 +650,15 @@ export default function App() {
     discardClipDraft();
     closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
   };
-  const closeShapeEdit = (to: 'studio' | 'live' | 'map' | 'perform') => {
+  const closeShapeEdit = (to: 'studio' | 'live' | 'map' | 'perform', applied = false) => {
     const edit = shapeEditRef.current;
     if (!edit) { setMode(to); return; }
     endStudioEdit();
     shapeEditRef.current = null; setShapeEdit(null); setOpenLook(null);
+    if (edit.draft) {
+      recoveryCleanup.current = (applied ? flushDraftShow() : Promise.resolve()).then(() => persistDraft());
+      void recoveryCleanup.current.catch(error => reportError(`Draft recovery cleanup failed: ${String(error)}`));
+    }
     history.current = edit.stash.history; future.current = edit.stash.future;
     projectRef.current = edit.stash.project; setProject(edit.stash.project); setHistoryRevision(n => n + 1);
     setSelectedId(edit.stash.selectedId); phase.current = edit.stash.phase; setFilePath(edit.stash.filePath);
@@ -853,7 +890,7 @@ export default function App() {
       <div className={`preview-stage${lookDragging ? ' drop-ok' : ''}${lookDragging && viewerOver ? ' drop-over' : ''}`}
         onDragEnter={lookOver} onDragOver={lookOver}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setViewerOver(false); }}
-        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}><Preview tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
+        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}><Preview active={mode === 'studio'} tiled={tiledView && !!project.tileEdges} project={project} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
         const current = projectRef.current;
         const before = current.layers.find(l => l.id === layer.id);
         if (before && !sameCanvasValues(before, layer)) replace({ ...current, layers: current.layers.map(l => l.id === layer.id ? layer : l) }, record);
@@ -879,7 +916,7 @@ export default function App() {
     <PanelBoundary overlay key={mode}>
     {mode === 'live' && <LivePanel onError={reportError} />}
     {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} onShowLibrary={showLibrary} />}
-    {mode === 'perform' && <PerformPanel onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} sidebar={sideMode ? inspector : undefined} onShowLibrary={showLibrary} />}
+    {mode === 'perform' && <PerformPanel lookHistory={sideMode ? { undo, redo } : undefined} onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} sidebar={sideMode ? inspector : undefined} onShowLibrary={showLibrary} />}
     </PanelBoundary>
 
     <StatusLine mode={mode}

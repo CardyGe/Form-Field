@@ -16,6 +16,7 @@ const HAP_FORMATS = { hap: 'hap', hapq: 'hap_q', hapalpha: 'hap_alpha' };
 const HAP_TAGS = { hap: 'Hap1', hapq: 'HapY', hapalpha: 'Hap5' };
 const FORMATS = ['png', 'prores422', 'prores4444', ...Object.keys(HAP_FORMATS)];
 const isHap = format => Object.hasOwn(HAP_FORMATS, format);
+const isActive = record => ['rendering', 'encoding', 'verifying'].includes(record.job.status);
 const slug = name => String(name || 'Untitled').normalize('NFKD').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'Untitled';
 
 async function atomicWrite(filename, bytes) {
@@ -168,23 +169,25 @@ function encodingFilter(request) {
   const filters = ['format=gbrapf32le'];
   if (!request.transparent) {
     const components = [1, 3, 5].map(index => srgbToLinear(parseInt(request.background.slice(index, index + 2), 16) / 255));
-    filters.push(`geq=r='r(X,Y)*alpha(X,Y)+${components[0]}*(1-alpha(X,Y))':g='g(X,Y)*alpha(X,Y)+${components[1]}*(1-alpha(X,Y))':b='b(X,Y)*alpha(X,Y)+${components[2]}*(1-alpha(X,Y))':a=1`);
+    // Nearest sampling: geq's default bilinear lookup repeats the second-to-last column and row in place of the last.
+    filters.push(`geq=r='r(X,Y)*alpha(X,Y)+${components[0]}*(1-alpha(X,Y))':g='g(X,Y)*alpha(X,Y)+${components[1]}*(1-alpha(X,Y))':b='b(X,Y)*alpha(X,Y)+${components[2]}*(1-alpha(X,Y))':a=1:interpolation=nearest`);
   }
   // The bundled zscale path changes float alpha when directly negotiating
   // yuva444p10le. A full-range 16-bit linear handoff preserves coverage and
   // retains substantially more precision than either delivery format needs.
   filters.push('format=gbrap16le');
+  // One thread for zscale: error diffusion split between threads changes the pixels. The other filters use every core.
   if (request.format === 'png') {
-    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=iec61966-2-1:m=gbr:r=full:d=error_diffusion');
+    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=iec61966-2-1:m=gbr:r=full:d=error_diffusion:threads=1');
     filters.push(request.transparent ? 'format=rgba64be' : 'format=rgb48be');
   } else if (isHap(request.format)) {
     // HAP stores 8-bit full-range sRGB RGB(A) as GPU texture blocks. Dither once
     // from the 16-bit linear master, then repack losslessly for the encoder.
-    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=iec61966-2-1:m=gbr:r=full:d=error_diffusion');
+    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=iec61966-2-1:m=gbr:r=full:d=error_diffusion:threads=1');
     filters.push(request.transparent ? 'format=gbrap' : 'format=gbrp');
     filters.push(request.transparent ? 'format=rgba' : 'format=rgb0');
   } else {
-    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=709:m=709:r=limited:d=error_diffusion');
+    filters.push('zscale=pin=709:tin=linear:min=gbr:rin=full:p=709:t=709:m=709:r=limited:d=error_diffusion:threads=1');
     filters.push(request.transparent ? 'format=yuva444p10le' : request.format === 'prores4444' ? 'format=yuv444p10le' : 'format=yuv422p10le');
   }
   return filters.join(',');
@@ -192,7 +195,7 @@ function encodingFilter(request) {
 
 function buildEncodingArgs(job, output) {
   const request = job.request;
-  const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-filter_threads', '1', '-framerate', `${request.fps.num}/${request.fps.den}`, '-start_number', '0', '-i', path.join(job.directory, 'cache', 'frame-%06d.exr'), '-frames:v', String(request.frameCount), '-an', '-vf', encodingFilter(request), '-threads', '2'];
+  const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-filter_threads', '0', '-framerate', `${request.fps.num}/${request.fps.den}`, '-start_number', '0', '-i', path.join(job.directory, 'cache', 'frame-%06d.exr'), '-frames:v', String(request.frameCount), '-an', '-vf', encodingFilter(request), '-threads', '2'];
   if (request.format === 'png') {
     args.push('-c:v', 'png', '-compression_level', '6', '-start_number', '0');
   } else if (isHap(request.format)) {
@@ -232,26 +235,39 @@ function resolveMediaTools({ allowSystemFallback = false } = {}) {
 }
 
 class ExportManager {
-  constructor({ jobsDirectory, defaultExportDir, ffmpegPath, ffprobePath, rendererFingerprint = CONTRACT, onProgress = () => {} }) {
+  constructor({ jobsDirectory, defaultExportDir, ffmpegPath, ffprobePath, rendererFingerprint = CONTRACT, powerSaveBlocker, onProgress = () => {} }) {
     this.jobsDirectory = path.resolve(jobsDirectory);
     this.defaultExportDir = path.resolve(defaultExportDir);
     this.ffmpegPath = ffmpegPath;
     this.ffprobePath = ffprobePath;
     this.rendererFingerprint = rendererFingerprint;
+    this.powerSaveBlocker = powerSaveBlocker;
+    this.awake = null;
     this.onProgress = onProgress;
     this.records = new Map();
     this.registry = {};
-    this.registryQueue = Promise.resolve();
+    this.registryRecoveryError = null;
     this.admissionQueue = Promise.resolve();
     this.initializing = this.initialize();
   }
 
   async initialize() {
     await fs.mkdir(this.jobsDirectory, { recursive: true });
+    const index = path.join(this.jobsDirectory, 'index.json');
     try {
-      const registry = JSON.parse(await fs.readFile(path.join(this.jobsDirectory, 'index.json'), 'utf8'));
-      if (registry && typeof registry === 'object' && !Array.isArray(registry)) this.registry = registry;
-    } catch (error) { if (error.code !== 'ENOENT') throw new Error(`Cannot read the export queue: ${error.message}`); }
+      const registry = JSON.parse(await fs.readFile(index, 'utf8'));
+      if (!registry || typeof registry !== 'object' || Array.isArray(registry)) throw new Error('not a list of jobs');
+      this.registry = registry;
+    } catch (error) {
+      // A damaged list never stops the app: it is kept aside, and the next export starts a new one.
+      if (error.code !== 'ENOENT') {
+        console.error(`Export queue set aside: ${error.message}`);
+        await fs.rename(index, `${index}.damaged-${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`).catch(problem => {
+          this.registryRecoveryError = problem;
+          console.error(problem);
+        });
+      }
+    }
     for (const [id, directory] of Object.entries(this.registry)) {
       if (!/^[a-f0-9-]{36}$/.test(id) || typeof directory !== 'string') continue;
       try {
@@ -259,9 +275,9 @@ class ExportManager {
         if (manifest.version !== 1 || manifest.contract !== CONTRACT || manifest.job.id !== id || path.resolve(manifest.job.directory) !== path.resolve(directory)) throw new Error('Incompatible export manifest.');
         const record = { ...manifest, queue: Promise.resolve(), process: null, stopped: false, operation: null, pendingWrites: 0 };
         this.records.set(id, record);
-        const snapshot = await fs.readFile(path.join(directory, 'snapshot.json'));
-        if (hash(snapshot) !== manifest.snapshotHash || hash(Buffer.from(JSON.stringify(manifest.job.request))) !== manifest.snapshotHash) {
-          record.invalid = true; record.job.status = 'failed'; record.job.error = 'The saved project snapshot has changed. Start a new export.';
+        const snapshot = await fs.readFile(path.join(directory, 'snapshot.json')).catch(() => null);
+        if (!snapshot || hash(snapshot) !== manifest.snapshotHash || hash(Buffer.from(JSON.stringify(manifest.job.request))) !== manifest.snapshotHash) {
+          record.invalid = true; record.job.status = 'failed'; record.job.error = 'The saved project snapshot is missing or has changed. Start a new export.';
           await this.persist(record); continue;
         }
         if (manifest.rendererFingerprint !== this.rendererFingerprint) {
@@ -269,7 +285,7 @@ class ExportManager {
           if (record.job.status !== 'complete') { record.job.status = 'failed'; record.job.error = 'The rendering software has changed. Start a new export from the saved project instead of mixing renderer versions.'; await this.persist(record); }
           continue;
         }
-        if (['rendering', 'encoding', 'verifying'].includes(record.job.status)) {
+        if (isActive(record)) {
           record.job.status = 'interrupted';
           record.job.error = 'The app closed before this job finished. Resume to continue.';
           await this.persist(record);
@@ -285,7 +301,16 @@ class ExportManager {
     this.onProgress({ jobId: record.job.id, status: record.job.status, rendered: record.job.completedFrames.length, total: record.job.totalFrames, outputPath: record.job.outputPath, error: record.job.error, ...extra });
   }
 
+  /** Keeps the Mac from sleeping while a job runs; its display may still dim. */
+  keepAwake() {
+    const active = [...this.records.values()].some(isActive);
+    if (active && this.awake === null) this.awake = this.powerSaveBlocker?.start('prevent-app-suspension') ?? null;
+    if (!active && this.awake !== null) { this.powerSaveBlocker.stop(this.awake); this.awake = null; }
+  }
+
   async persist(record) {
+    // Every change of status comes here; before the write, so a full disk cannot keep the Mac awake.
+    this.keepAwake();
     const { version, contract, rendererFingerprint, snapshotHash, frameHashes, job } = record;
     await atomicWrite(path.join(job.directory, 'manifest.json'), JSON.stringify({ version, contract, rendererFingerprint, snapshotHash, frameHashes, job }, null, 2));
   }
@@ -351,7 +376,8 @@ class ExportManager {
 
   async admitExport(request) {
     await this.initializing;
-    if ([...this.records.values()].some(record => ['rendering', 'encoding', 'verifying'].includes(record.job.status))) throw new Error('Finish or cancel the current export before starting another.');
+    if (this.registryRecoveryError) throw new Error('The damaged export list could not be preserved. Restart the app after resolving the file access problem before starting an export.');
+    if ([...this.records.values()].some(isActive)) throw new Error('Finish or cancel the current export before starting another.');
     const validated = validateRequest(request, this.defaultExportDir);
     const capability = await this.capabilities();
     if (!capability.ffmpeg || !capability.ffprobe) throw new Error('Export requires bundled FFmpeg with zscale/ProRes/PNG and ffprobe. The installed media tools are incomplete.');
@@ -366,10 +392,12 @@ class ExportManager {
     const record = { version: 1, contract: CONTRACT, rendererFingerprint: this.rendererFingerprint, snapshotHash: hash(snapshot), frameHashes: {}, job: { id, status: 'rendering', request: validated, completedFrames: [], totalFrames: validated.frameCount, directory, createdAt: new Date().toISOString() }, queue: Promise.resolve(), process: null, stopped: false, operation: null, pendingWrites: 0 };
     await atomicWrite(path.join(directory, 'snapshot.json'), snapshot);
     await this.persist(record);
+    // Admitted only once it is in the list on disk: the page never hears of a job that fails here, so it could not cancel it.
+    const registry = { ...this.registry, [id]: directory };
+    await atomicWrite(path.join(this.jobsDirectory, 'index.json'), JSON.stringify(registry, null, 2));
+    this.registry = registry;
     this.records.set(id, record);
-    this.registry[id] = directory;
-    this.registryQueue = this.registryQueue.then(() => atomicWrite(path.join(this.jobsDirectory, 'index.json'), JSON.stringify(this.registry, null, 2)));
-    await this.registryQueue;
+    this.keepAwake();
     this.emit(record);
     return clone(record.job);
   }
@@ -426,7 +454,7 @@ class ExportManager {
     const record = await this.record(id);
     if (record.job.status === 'complete') return clone(record.job);
     if (record.invalid || record.rendererFingerprint !== this.rendererFingerprint) throw new Error(record.job.error || 'This job was created by different rendering software. Start a new export.');
-    if ([...this.records.values()].some(other => other !== record && ['rendering', 'encoding', 'verifying'].includes(other.job.status))) throw new Error('Another export is active.');
+    if ([...this.records.values()].some(other => other !== record && isActive(other))) throw new Error('Another export is active.');
     if (record.operation) throw new Error('Wait for the current operation to stop.');
     return this.locked(record, async () => {
       const snapshot = await fs.readFile(path.join(record.job.directory, 'snapshot.json'));
@@ -435,7 +463,9 @@ class ExportManager {
       await this.reconcile(record, true);
       if (record.stopped) throw new Error('Export stopped.');
       record.job.status = 'rendering'; delete record.job.error;
-      await this.persist(record); this.emit(record);
+      try { await this.persist(record); }
+      catch (error) { record.job.status = 'interrupted'; this.keepAwake(); throw error; }
+      this.emit(record);
       return clone(record.job);
     });
   }
@@ -557,11 +587,12 @@ class ExportManager {
   async cancelExport(id) { return this.stop(id, 'cancelled'); }
   async interruptAll() {
     await this.initializing;
-    await Promise.all([...this.records.values()].filter(record => ['rendering', 'encoding', 'verifying'].includes(record.job.status)).map(record => this.stop(record.job.id, 'interrupted')));
+    await Promise.all([...this.records.values()].filter(isActive).map(record => this.stop(record.job.id, 'interrupted')));
   }
+  /** The jobs the export panel may offer; one that can never resume (another build, a changed snapshot) stays on disk, unlisted. */
   async listJobs() {
     await this.initializing;
-    return [...this.records.values()].map(record => clone(record.job)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return [...this.records.values()].filter(record => !record.invalid).map(record => clone(record.job)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 }
 

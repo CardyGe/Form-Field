@@ -73,3 +73,21 @@ test('every Live look has its sliders, its own ready-made reactions and a sectio
     }
   }
 });
+
+test('every Live look offers valid reactions and targets without crashing; Kaleidoscope links preserve saved settings', async () => {
+  const { liveTargetOptions } = await import('../src/live/modulate');
+  const s = defaultLiveSettings();
+  for (const look of ['paint', 'smoke', 'relief', 'signal', 'morphogen', 'meridian', 'strata', 'kaleidoscope'] as const) {
+    s.look = look;
+    assert.ok(liveTargetOptions(look).every(t => liveTargetRange(t.target)));
+    for (const reaction of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) {
+      assert.ok(liveReactionLinks(s, reaction, ['r']).every(l => liveTargetRange(l.target)));
+    }
+  }
+  s.links = [link({ target: 'live.kaleidoscope.zoom', amount: 1 })];
+  const original = s.kaleidoscope.zoom;
+  const out = new LiveModulator().apply(s, { 'audio.bass': 1 }, 1);
+  assert.notEqual(out.kaleidoscope.zoom, original);
+  assert.equal(s.kaleidoscope.zoom, original);
+  assert.deepEqual(validateLiveSettings(s).links, s.links);
+});
