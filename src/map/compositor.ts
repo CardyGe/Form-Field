@@ -722,7 +722,7 @@ export class MapCompositor {
       // Fading or gliding out does not make it the show's: that is how Map's looks leave the wall as a show starts.
       if (!this.perform) slot.showLook = false; else if (waiting || users.some(s => shownOnWall(show, s, this.options.solo))) slot.showLook = true;
       // Back from being kept: it starts again from the top, as a newly made renderer would.
-      if (slot.keptWarm) { slot.keptWarm = false; slot.phase = 0; slot.orbitalClock = { motion: 0, transition: 0 }; slot.shown = null; }
+      if (slot.keptWarm) { slot.keptWarm = false; slot.phase = 0; slot.orbitalClock = { motion: 0, transition: 0 }; slot.shown = null; slot.renderer?.restartFeedback(); }
       // A setting that can follow sound changed (Map's Effect tab): the playing effect is adjusted in place, never restarted.
       // The old look sent back after a draft could not start: it never stopped playing, so it is not started again.
       if (slot.keptOver && project !== slot.keptOver && slot.project && !slot.pending && !needsPrepare(slot.project, project)) { slot.project = project; slot.keptOver = null; slot.failedProject = null; slot.failed = null; }
@@ -1088,7 +1088,7 @@ export class MapCompositor {
       if (slot.pending !== project) return; // a newer composition arrived meanwhile
       // An evolving composition plays from its start; a looping one carries on where it was.
       // Not when only the outline it follows moved: dragging a shape never sends its effect back to the start.
-      if (isEvolving(project) && !(follows && slot.project && onlySurfaceDiffers(slot.project, project))) slot.phase = 0;
+      if (isEvolving(project) && !(follows && slot.project && onlySurfaceDiffers(slot.project, project))) { slot.phase = 0; slot.renderer?.restartFeedback(); }
       slot.project = slot.latest && !needsPrepare(project, slot.latest) ? slot.latest : project; slot.latest = null; slot.pending = null; slot.failed = null; slot.failedProject = null; slot.keptOver = null;
       this.dirty = true;
     }).catch(error => {
