@@ -7,6 +7,8 @@ import { parsePixelField } from '../map/geometry';
 import { isCurved } from '../map/outline';
 import { shouldCommit } from '../map/keys';
 import { EditGrouper } from '../map/undo-group';
+import { Parameter } from './LayerControls';
+import type { ParameterDefinition } from '../shared/types';
 import type { Shape } from '../map/show';
 import { BORDER_MAX, BRIGHTNESS_MAX, GLOW_MAX, MAX_NAME_LENGTH, SOFT_EDGE_MAX, SPEED_RANGE, STAGE_SIZE, ZOOM_RANGE, isShapeLocked, type Placement, type PlacementKind } from '../map/show';
 import { ownCornersPinnable } from '../map/placement';
@@ -48,15 +50,21 @@ export function CommitField({ label, value, onCommit, narrow, maxLength, disable
     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} /></label>;
 }
 
-/** A slider that shows its value while it moves and commits once, when let go: one undo step per change. */
-function SliderField({ label, value, min, max, step, unit, disabled, onCommit, format, react }: { label: string; value: number; min: number; max: number; step: number; unit?: string; disabled?: boolean; onCommit: (value: number) => void; format?: (v: number) => string; react?: { map: Map; target: string } }) {
+/**
+ * A slider with Create's typed value and double-click reset. The wall follows once a frame while it moves, and one drag
+ * (or one held key) is one undo step. percent: a fraction shown, and typed, as 0 to 100.
+ */
+function SliderField({ label, value, initial, min, max, step, unit, percent, disabled, onCommit, react }: { label: string; value: number; /** Where a reset puts it. */ initial: number; min: number; max: number; step: number; unit?: string; percent?: boolean; disabled?: boolean; onCommit: (value: number, merge: string) => void; react?: { map: Map; target: string } }) {
+  const k = percent ? 100 : 1, show = (v: number) => Number((v * k).toFixed(6));
   const [draft, setDraft] = useState<number | null>(null);
-  const commit = () => { if (draft !== null && draft !== value) onCommit(draft); setDraft(null); };
-  const shown = draft ?? value;
-  const field = <label className="map-field map-slider"><span className="map-slider-label">{label}</span>
-    <input aria-label={label} type="range" min={min} max={max} step={step} value={shown} disabled={disabled} style={{ ['--fill' as string]: `${max > min ? Math.round((shown - min) / (max - min) * 100) : 0}%` }}
-      onChange={e => setDraft(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} /><span className="map-slider-value">{format ? format(shown) : `${Math.round(shown)}${unit ?? ''}`}</span></label>;
-  return react ? <div className="map-react-field">{field}<ReactButton map={react.map} target={react.target} label={label} disabled={disabled} /></div> : field;
+  const grouper = useRef(new EditGrouper()), frame = useRef(0), waiting = useRef<{ value: number; merge: string } | null>(null), commit = useRef(onCommit);
+  commit.current = onCommit;
+  const flush = () => { cancelAnimationFrame(frame.current); frame.current = 0; const w = waiting.current; waiting.current = null; if (w) commit.current(w.value / k, w.merge); };
+  useEffect(() => flush, []); // a change still waiting when the shape is left is not lost
+  const definition: ParameterDefinition = { key: `map-${label.replace(/ /g, '-')}`, label, min: show(min), max: show(max), step: show(step), default: show(initial), section: 'Shape', description: percent ? 'per cent' : unit };
+  return <Parameter definition={definition} value={draft ?? show(value)} animated={false} readOnly={disabled} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
+    onChange={n => { waiting.current = { value: n, merge: grouper.current.key(label) }; setDraft(n); frame.current ||= requestAnimationFrame(() => { flush(); setDraft(null); }); }}
+    extra={react && <ReactButton map={react.map} target={react.target} label={label} disabled={disabled} />} />;
 }
 
 /** ∿ beside a slider: make that setting react to sound or MIDI, or stop it reacting. */
@@ -91,7 +99,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
   const ring = shape && map.selectedIndex !== null ? (map.selectedRing < 0 ? shape.points : shape.holes[map.selectedRing]) : null;
   const point = ring && map.selectedIndex !== null ? ring[map.selectedIndex] ?? null : null;
   const place = shape?.placement ?? { kind: 'fit' as PlacementKind, zoom: 1, offset: { x: 0, y: 0 }, turn: 0, pin: null };
-  const setPlacement = (change: Partial<Placement>) => { if (shape) map.dispatch({ type: 'setPlacement', shapeId: shape.id, placement: change }); };
+  const setPlacement = (change: Partial<Placement>, merge?: string) => { if (shape) map.dispatch({ type: 'setPlacement', shapeId: shape.id, placement: change }, merge); };
 
   if (many) {
     const ids = act.selected();
@@ -194,10 +202,10 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
       {place.kind === 'pin' && <p className="muted-text">{shape.placement.pin && !ownCornersPinnable(shape) ? 'Drag the four diamond handles on the stage onto the surface’s corners.' : 'The picture is laid on this shape’s four corners in perspective: drag the corners onto the surface’s corners.'}</p>}
       {place.kind === 'across-group' && !group && <p className="muted-text">This shape is in no group, so its picture spreads over the whole stage.</p>}
       {place.kind !== 'pin' && <>
-        <SliderField key={`zoom-${shape.id}`} label="Zoom" value={place.zoom} min={ZOOM_RANGE.min} max={ZOOM_RANGE.max} step={0.01} disabled={locked} format={pct} onCommit={zoom => setPlacement({ zoom })} react={{ map, target: `shape.${shape.id}.zoom` }} />
-        <SliderField key={`movex-${shape.id}`} label="Move across" value={place.offset.x * STAGE_SIZE.width} min={-STAGE_SIZE.width / 2} max={STAGE_SIZE.width / 2} step={1} unit=" px" disabled={locked} onCommit={x => setPlacement({ offset: { x: x / STAGE_SIZE.width, y: place.offset.y } })} react={{ map, target: `shape.${shape.id}.movex` }} />
-        <SliderField key={`movey-${shape.id}`} label="Move up and down" value={place.offset.y * STAGE_SIZE.height} min={-STAGE_SIZE.height / 2} max={STAGE_SIZE.height / 2} step={1} unit=" px" disabled={locked} onCommit={y => setPlacement({ offset: { x: place.offset.x, y: y / STAGE_SIZE.height } })} react={{ map, target: `shape.${shape.id}.movey` }} />
-        <SliderField key={`turn-${shape.id}`} label="Turn" value={place.turn} min={-180} max={180} step={1} unit="°" disabled={locked} onCommit={turn => setPlacement({ turn })} react={{ map, target: `shape.${shape.id}.turn` }} />
+        <SliderField key={`zoom-${shape.id}`} label="Zoom" percent initial={1} value={place.zoom} min={ZOOM_RANGE.min} max={ZOOM_RANGE.max} step={0.01} disabled={locked} onCommit={(zoom, merge) => setPlacement({ zoom }, merge)} react={{ map, target: `shape.${shape.id}.zoom` }} />
+        <SliderField key={`movex-${shape.id}`} label="Move across" initial={0} value={place.offset.x * STAGE_SIZE.width} min={-STAGE_SIZE.width / 2} max={STAGE_SIZE.width / 2} step={1} unit="pixels" disabled={locked} onCommit={(x, merge) => setPlacement({ offset: { x: x / STAGE_SIZE.width, y: place.offset.y } }, merge)} react={{ map, target: `shape.${shape.id}.movex` }} />
+        <SliderField key={`movey-${shape.id}`} label="Move up and down" initial={0} value={place.offset.y * STAGE_SIZE.height} min={-STAGE_SIZE.height / 2} max={STAGE_SIZE.height / 2} step={1} unit="pixels" disabled={locked} onCommit={(y, merge) => setPlacement({ offset: { x: place.offset.x, y: y / STAGE_SIZE.height } }, merge)} react={{ map, target: `shape.${shape.id}.movey` }} />
+        <SliderField key={`turn-${shape.id}`} label="Turn" initial={0} value={place.turn} min={-180} max={180} step={1} unit="degrees" disabled={locked} onCommit={(turn, merge) => setPlacement({ turn }, merge)} react={{ map, target: `shape.${shape.id}.turn` }} />
       </>}
       <div className="map-toggles">
         {place.kind !== 'pin' && <button className="text-button" disabled={locked || (place.zoom === 1 && place.turn === 0 && place.offset.x === 0 && place.offset.y === 0)} onClick={() => setPlacement({ zoom: 1, turn: 0, offset: { x: 0, y: 0 } })}>Reset picture</button>}
@@ -206,7 +214,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
     </Section>}
 
     {!shape.blocker && <Section id="look" title="Look" summary={<>{pct(shape.brightness)} {shape.tint !== '#ffffff' && <i className="map-dot" style={{ background: shape.tint }} />}</>}>
-      <SliderField key={`bright-${shape.id}`} label="Brightness" value={shape.brightness} min={0} max={BRIGHTNESS_MAX} step={0.01} disabled={locked} format={pct} onCommit={brightness => map.dispatch({ type: 'setLook', shapeId: shape.id, brightness })} react={{ map, target: `shape.${shape.id}.brightness` }} />
+      <SliderField key={`bright-${shape.id}`} label="Brightness" percent initial={1} value={shape.brightness} min={0} max={BRIGHTNESS_MAX} step={0.01} disabled={locked} onCommit={(brightness, merge) => map.dispatch({ type: 'setLook', shapeId: shape.id, brightness }, merge)} react={{ map, target: `shape.${shape.id}.brightness` }} />
       <div className="map-field">Tint<div className="map-tints" role="group" aria-label="Tint">{TINTS.map(([name, colour]) =>
         <button key={colour} type="button" className="map-tint" aria-pressed={shape.tint === colour} aria-label={`Tint ${name}`} title={name} disabled={locked} style={{ background: colour }}
           onClick={() => map.dispatch({ type: 'setLook', shapeId: shape.id, tint: colour })} />)}
@@ -216,9 +224,9 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
     {group && <GroupCard map={map} group={group} />}
 
     <Section id="edge" title="Edge" summary={edgeSummary}>
-      <SliderField key={`soft-${shape.id}`} label="Soft edge" value={shape.softEdge} min={0} max={SOFT_EDGE_MAX} step={1} unit=" px" disabled={locked} onCommit={px => map.dispatch({ type: 'setSoftEdge', shapeId: shape.id, px })} />
+      <SliderField key={`soft-${shape.id}`} label="Soft edge" initial={0} value={shape.softEdge} min={0} max={SOFT_EDGE_MAX} step={1} unit="pixels" disabled={locked} onCommit={(px, merge) => map.dispatch({ type: 'setSoftEdge', shapeId: shape.id, px }, merge)} />
       {!shape.blocker && <>
-        <SliderField key={`border-${shape.id}`} label="Border" value={border.width} min={0} max={BORDER_MAX} step={1} unit=" px" disabled={locked} onCommit={width => setBorder({ width })} />
+        <SliderField key={`border-${shape.id}`} label="Border" initial={0} value={border.width} min={0} max={BORDER_MAX} step={1} unit="pixels" disabled={locked} onCommit={(width, merge) => setBorder({ width }, merge)} />
         {border.width > 0 && <>
           <label className="map-field">Border colour<select aria-label="Border colour" value={borderMode} disabled={locked}
             onChange={e => setBorder({ colour: e.target.value === 'fixed' ? shape.colour : e.target.value })}>
@@ -227,7 +235,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
             <option value="fixed">Fixed colour</option>
           </select></label>
           {borderMode === 'fixed' && <label className="map-field">Border fixed colour<input type="color" aria-label="Border hex" value={border.colour} disabled={locked} onChange={e => setBorder({ colour: e.target.value.toLowerCase() }, colours.current.burst(`border-${shape.id}`))} /></label>}
-          <SliderField key={`glow-${shape.id}`} label="Glow" value={border.glow} min={0} max={GLOW_MAX} step={1} unit=" px" disabled={locked} onCommit={glow => setBorder({ glow })} />
+          <SliderField key={`glow-${shape.id}`} label="Glow" initial={0} value={border.glow} min={0} max={GLOW_MAX} step={1} unit="pixels" disabled={locked} onCommit={(glow, merge) => setBorder({ glow }, merge)} />
           <BorderRunFields map={map} shape={shape} locked={locked} />
         </>}
       </>}
@@ -313,8 +321,8 @@ function ContentCard({ map, shape, locked, onOpenLooks, onEditInStudio, linked, 
           <option value="" disabled>As made</option>
           {PALETTES.map(([name]) => <option key={name} value={name}>{name}</option>)}
         </select></label>
-        <SliderField key={`speed-${source.id}`} label="Speed" value={source.speed} min={SPEED_RANGE.min} max={SPEED_RANGE.max} step={0.05} disabled={locked || source.tempoSync !== null} format={v => `${v.toFixed(2)}×`}
-          onCommit={speed => map.dispatch({ type: 'setSourceSpeed', sourceId: source.id, speed })} react={{ map, target: `source.${source.id}.speed` }} />
+        <SliderField key={`speed-${source.id}`} label="Speed" initial={1} value={source.speed} min={SPEED_RANGE.min} max={SPEED_RANGE.max} step={0.05} disabled={locked || source.tempoSync !== null}
+          onCommit={(speed, merge) => map.dispatch({ type: 'setSourceSpeed', sourceId: source.id, speed }, merge)} react={{ map, target: `source.${source.id}.speed` }} />
         <label className="map-field">Loop with the tempo<select aria-label="Loop with the tempo" value={source.tempoSync ?? ''} disabled={locked} title="Off: the instrument runs at its own speed. A number: one loop of it every that many beats of the tempo."
           onChange={e => { map.startEngine(); map.dispatch({ type: 'setTempoSync', sourceId: source.id, beats: e.target.value ? Number(e.target.value) : null }); }}>
           <option value="">Off</option>{TEMPO_SYNC_BEATS.map(n => <option key={n} value={n}>Every {n} {n === 1 ? 'beat' : 'beats'}</option>)}</select></label>
@@ -368,7 +376,7 @@ function ShapeTools({ act, ids, locked }: { act: ReturnType<typeof mapActions>; 
 /** Border run: a light travelling round the outline, by laps a minute or with the tempo; the border shows only its lit part. */
 function BorderRunFields({ map, shape, locked }: { map: Map; shape: Shape; locked: boolean }) {
   const run = shape.border.run ?? null;
-  const set = (next: typeof run) => map.dispatch({ type: 'setBorderRun', shapeId: shape.id, run: next });
+  const set = (next: typeof run, merge?: string) => map.dispatch({ type: 'setBorderRun', shapeId: shape.id, run: next }, merge);
   const mode = !run ? '' : run.beats ? 'tempo' : 'laps';
   return <>
     <label className="map-field">Border run<select aria-label="Border run" value={mode} disabled={locked} title="A light travelling round the outline; the border shows only its lit part"
@@ -378,10 +386,10 @@ function BorderRunFields({ map, shape, locked }: { map: Map; shape: Shape; locke
         set(v === '' ? null : { ...base, beats: v === 'tempo' ? base.beats ?? 4 : null });
       }}>
       <option value="">Off</option><option value="laps">Laps a minute</option><option value="tempo">With the tempo</option></select></label>
-    {run && !run.beats && <SliderField key={`laps-${shape.id}`} label="Run speed" value={run.lapsPerMinute} min={RUN_LAPS.min} max={RUN_LAPS.max} step={1} unit=" a minute" disabled={locked} onCommit={lapsPerMinute => set({ ...run, lapsPerMinute })} />}
+    {run && !run.beats && <SliderField key={`laps-${shape.id}`} label="Run speed" initial={20} value={run.lapsPerMinute} min={RUN_LAPS.min} max={RUN_LAPS.max} step={1} unit="laps a minute" disabled={locked} onCommit={(lapsPerMinute, merge) => set({ ...run, lapsPerMinute }, merge)} />}
     {run?.beats && <label className="map-field">Run lap<select aria-label="Run lap" value={run.beats} disabled={locked} onChange={e => set({ ...run, beats: Number(e.target.value) })}>
       {TEMPO_SYNC_BEATS.map(n => <option key={n} value={n}>Every {n} {n === 1 ? 'beat' : 'beats'}</option>)}</select></label>}
-    {run && <SliderField key={`runlen-${shape.id}`} label="Run length" value={run.length} min={RUN_LENGTH.min} max={RUN_LENGTH.max} step={0.01} disabled={locked} format={v => `${Math.round(v * 100)} %`} onCommit={length => set({ ...run, length })} />}
+    {run && <SliderField key={`runlen-${shape.id}`} label="Run length" percent initial={0.2} value={run.length} min={RUN_LENGTH.min} max={RUN_LENGTH.max} step={0.01} disabled={locked} onCommit={(length, merge) => set({ ...run, length }, merge)} />}
   </>;
 }
 
@@ -394,8 +402,8 @@ function GroupCard({ map, group }: { map: Map; group: Group }) {
   const locked = group.locked || members.some(s => isShapeLocked(map.show, s));
   const summary = [group.stagger ? `stagger ${group.stagger.toFixed(2)} s` : '', group.chase ? 'chase' : ''].filter(Boolean).join(' · ') || `${members.length} shapes`;
   return <Section id="group" title={`Group · ${group.name}`} summary={summary}>
-    <SliderField key={`stagger-${group.id}`} label="Stagger" value={group.stagger ?? 0} min={0} max={STAGGER_MAX} step={0.05} disabled={locked} format={v => v ? `${v.toFixed(2)} s` : 'Off'}
-      onCommit={seconds => map.dispatch({ type: 'setGroupStagger', groupId: group.id, seconds })} />
+    <SliderField key={`stagger-${group.id}`} label="Stagger" initial={0} value={group.stagger ?? 0} min={0} max={STAGGER_MAX} step={0.05} disabled={locked} unit="seconds"
+      onCommit={(seconds, merge) => map.dispatch({ type: 'setGroupStagger', groupId: group.id, seconds }, merge)} />
     <p className="muted-text">Each shape, in list order, shows what it plays a little later than the one before; the last is this far behind.</p>
     <label className="map-check" title={runs ? 'Each shape\'s border run starts a step further round, so the light chases from shape to shape' : 'Give the shapes a border run (Edge) to chase'}>
       <input type="checkbox" aria-label="Chase" checked={!!group.chase} disabled={locked} onChange={e => map.dispatch({ type: 'setGroupChase', groupId: group.id, on: e.target.checked })} />Chase<small className="muted-text">border runs follow on from shape to shape</small></label>

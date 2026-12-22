@@ -784,7 +784,7 @@ try {
     await tool('Select'); await asColour();
     const [full] = await wallUntil([[.35, .35]], c => coloured(c[0]), 'full');
     await openSection(studio, 'look');
-    const b = studio.getByLabel('Brightness', { exact: true }); await b.fill('0.5'); await b.dispatchEvent('pointerup');
+    const b = studio.getByLabel('Brightness', { exact: true }); await b.fill('50');
     const [half] = await wallUntil([[.35, .35]], c => Math.abs(c[0][0] - full[0] / 2) <= 12, 'half brightness');
     assert.ok(Math.abs(half[0] - full[0] / 2) <= 12, `${half} against ${full}`);
   });
@@ -918,7 +918,7 @@ try {
     assert.equal(await sceneButtons().count(), 2);
     assert.match(await currentScene(), /Scene 2/);
     await openSection(studio, 'look');
-    const b = studio.getByLabel('Brightness', { exact: true }); await b.fill('0.5'); await b.dispatchEvent('pointerup');
+    const b = studio.getByLabel('Brightness', { exact: true }); await b.fill('50');
     const [half] = await wallUntil([[.35, .35]], c => Math.abs(c[0][0] - 128) <= 14, 'half brightness in scene 2');
     await focusStage(); await studio.keyboard.press('1');
     // A two-second fade: sampled through it, the shape is never black and ends at full colour.
@@ -2025,6 +2025,47 @@ try {
   });
   await fs.writeFile(path.join(out, 'meridian-wall-report.json'), JSON.stringify(meridianReport, null, 2));
   console.log('meridian wall', JSON.stringify(meridianReport));
+
+  // ---- The feel of the stage ----
+  await check('double-click on a side adds a point there, and on a point removes it', async () => {
+    await rectShape();
+    const at = await geo(), count = async () => (await pointsNow())[0].length;
+    await studio.mouse.dblclick(...at(.35, .2)); await sleep(150);
+    assert.equal(await count(), 5);
+    await studio.mouse.dblclick(...at(.35, .2)); await sleep(150);
+    assert.equal(await count(), 4);
+  });
+
+  await check('a Shape-tab slider moves the wall while it is held, is one undo step, takes a typed value and resets on a double-click', async () => {
+    await rectShape();
+    const brightness = () => studio.evaluate(() => window.__studioTest.show().shapes[0].brightness);
+    await openSection(studio, 'look');
+    const slider = studio.getByLabel('Brightness', { exact: true });
+    await slider.scrollIntoViewIfNeeded();
+    const box = await slider.boundingBox(), y = box.y + box.height / 2;
+    await studio.mouse.move(box.x + box.width / 2, y); await studio.mouse.down();
+    await studio.mouse.move(box.x + box.width * .2, y, { steps: 8 });
+    try { await wallUntil([[.35, .35]], c => c[0][0] > 10 && c[0][0] < 140, 'dimmer while the slider is held'); } finally { await studio.mouse.up(); }
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click(); await sleep(100);
+    assert.equal(await brightness(), 1, 'one Undo takes the whole drag back');
+    const typed = studio.getByLabel('Brightness value', { exact: true });
+    await typed.fill('75'); await typed.press('Enter');
+    await sleep(100); assert.equal(await brightness(), .75);
+    await slider.dblclick(); await sleep(100); assert.equal(await brightness(), 1);
+  });
+
+  await check('a click on one of several selected shapes narrows to it; a click on a shape keeps its chosen point', async () => {
+    await rectShape(); await tool('Rectangle'); await dragOn([.6, .2], [.8, .5]); await tool('Select');
+    await focusStage(); await studio.keyboard.press('Meta+a');
+    assert.equal(await selectedRows(), 2);
+    await clickOn([.7, .4]);
+    assert.equal(await selectedRows(), 1);
+    await openSection(studio, 'shape');
+    await clickOn([.6, .2]); await studio.locator('.map-point').waitFor({ timeout: 4000 });
+    await clickOn([.7, .4]); await sleep(100);
+    assert.equal(await studio.locator('.map-point').count(), 1);
+    await clearStage();
+  });
 
   // Last, because a show leaves the wall in Perform's hands.
   await check('Marks on wall: ticked in Map, none are drawn once Map is left or while a show runs, and the box is unticked after a show', async () => {

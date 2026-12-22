@@ -127,8 +127,8 @@
 .map-section { border-top: 1px solid var(--line); }
 .map-section summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; cursor: pointer; font-size: 12px; font-weight: 600; list-style: none; }
 .map-section summary::-webkit-details-marker { display: none; }
-.map-section summary::before { content: '\25B8'; color: var(--muted); font-size: 10px; margin-right: 4px; }
-.map-section[open] summary::before { content: '\25BE'; }
+.map-section summary:not(.react-to > summary)::before { content: '\25B8'; color: var(--muted); font-size: 10px; margin-right: 4px; }
+.map-section[open] summary:not(.react-to > summary)::before { content: '\25BE'; }
 .map-section summary > span:first-child { flex: 1; }
 .map-section-summary { color: var(--muted); font-weight: 400; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
 .map-section-body { display: grid; gap: 6px; padding-bottom: 8px; }

@@ -131,11 +131,7 @@
   /* rows: 24 px, label column then the control */
   .map-inspector .map-field { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 24px; color: var(--ff-muted); font-size: 12px; }
   .map-inspector .map-field > :is(select, input:not([type="range"], [type="color"], [type="checkbox"])) { width: 100%; min-width: 0; }
-  .map-inspector .map-field:has(> input[type="range"]):not(.map-slider) { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .map-inspector .map-slider { grid-template-columns: 96px minmax(0, 1fr) 52px; }
-  .map-slider-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.2; }
-  .map-slider-value { color: var(--ff-text); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .map-inspector .map-slider input[type="range"] { width: 100%; min-width: 0; }
+  .map-inspector .map-field:has(> input[type="range"]) { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .map-inspector .map-react-field { grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; }
   .map-inspector .map-xy { gap: 8px; }
   .map-inspector .map-xy .map-field { grid-template-columns: 14px minmax(0, 1fr); gap: 4px; }
@@ -188,6 +184,10 @@
   .map-inspector .parameter { grid-template-columns: 84px minmax(36px, 1fr) 84px; gap: 8px; min-height: 24px; margin: 0 0 8px; }
   .map-inspector .parameter.precise-parameter { grid-template-columns: 84px minmax(32px, 1fr) 106px; }
   .map-inspector .parameter:last-child { margin-bottom: 0; }
+  /* the shape's own settings: the section spaces its rows, and long names take two lines */
+  .map-section-body > .parameter, .map-content-card > .parameter { margin: 0; }
+  .map-section-body > .parameter > .parameter-label > label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.2; }
+  .map-inspector .parameter .react-to summary { min-width: 20px; height: 24px; }
   .map-inspector .parameter-label { color: var(--ff-muted); font-size: 12px; }
   .map-inspector .parameter input[type=range], .map-inspector .parameter-label input { height: 24px; }
   .map-inspector .stacked-label { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 24px; margin: 0 0 8px; color: var(--ff-muted); font-size: 12px; }
