@@ -27,3 +27,7 @@ Implemented work is recorded in `../audit-rendering.md`, `../audit-electron.md`,
 Both critical npm dependency findings were patched. The integrated audit retains 5 high and 5 moderate affected build-tool packages; see the dependency report for upstream version constraints and reachability limits. Zero critical advisories does not mean zero security risk.
 
 Independent rendering review found unsafe Moiré gain recovery after loop-duration changes and missing paused feedback settlement after long live edits; corrections are in progress. Independent Electron review found failed quarantine could permit damaged-index replacement; the implemented guard now preserves the bytes and refuses new exports until file access is resolved and the app restarts. Perform draft restart recovery and workspace layout fixes remain in progress.
+
+### Later integration checks
+
+Workspace layout/status fixes are integrated. All 16 actual Electron layout combinations passed, including 960 × 640; 18 status/playout/held-state tests passed. Both rendering review corrections are integrated, with 17 focused tests passing on main. The first full run completed 2,055 TypeScript tests: 2,054 passed and one stale macro UI assertion failed because it expected hidden controls as dials. That fixture now chooses visible controls and a new test verifies hidden pins remain stored without dead dials; the focused macro UI tests pass. A final full run is still required after draft recovery integration.
