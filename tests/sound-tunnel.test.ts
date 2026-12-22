@@ -4,7 +4,10 @@ import { builtInSound, tunnelFrame, TUNNEL_BANDS } from '../src/core/sound-tunne
 import { SPECTRUM_BANDS, spectrumBands } from '../src/react/features';
 import { SPECTRUM_INPUTS, TunnelAudio, usesTunnelAudio } from '../src/react/tunnel-audio';
 import { acceptSignals, type Signals } from '../src/react/signals';
-import { applyPreset, createLayer, PRESETS } from '../src/core/project';
+import { applyPreset, createLayer, createProject, PRESETS } from '../src/core/project';
+import { createShow, validateShow } from '../src/map/show';
+import { wallInputs } from '../src/map/messages';
+import { showReacts } from '../src/ui/show-reacts';
 
 const TAU = Math.PI * 2;
 
@@ -55,4 +58,15 @@ test('only a visible layer that responds to sound asks for it', () => {
   assert.equal(usesTunnelAudio({ ...layer, visible: false }), false);
   assert.equal(usesTunnelAudio({ ...layer, params: { ...layer.params, soundReact: 0 } }), false);
   assert.equal(usesTunnelAudio(createLayer('rings')), false);
+});
+
+test('Map and Perform send the wall the spectrum only for a show that plays Sound Tunnel', () => {
+  const show = (kind: 'soundtunnel' | 'rings') => validateShow(JSON.parse(JSON.stringify({ ...createShow(), sources: [{ id: 's', kind: 'instrument', speed: 1, revision: 0, project: { ...createProject(), layers: [createLayer(kind)] } }],
+    shapes: [{ id: 'a', name: 'a', points: [{ x: .1, y: .1 }, { x: .3, y: .1 }, { x: .3, y: .3 }, { x: .1, y: .3 }], colour: '#ff0000', visible: true, locked: false, sourceId: 's' }] }))).show;
+  for (const perform of [false, true]) {
+    assert.ok(SPECTRUM_INPUTS.every(k => wallInputs(show('soundtunnel'), null, perform).has(k)));
+    assert.ok(!SPECTRUM_INPUTS.some(k => wallInputs(show('rings'), null, perform).has(k)));
+  }
+  assert.equal(showReacts(show('soundtunnel')), true);
+  assert.equal(showReacts(show('rings')), false);
 });

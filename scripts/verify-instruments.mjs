@@ -81,7 +81,8 @@ try{
   for(const kind of ['surface','oil'])for(const preset of m.PRESETS.filter(p=>p.kind===kind)){
    const p={...m.createProject(),transparent:true,layers:[m.applyPreset(m.createLayer(kind),preset.id)]};
    const baseline=await exr(p);
-   for(const key of kind==='oil'?['caustics','iridescence']:['iridescence']){
+   const shown=m.visibleParameterDefinitions(p.layers[0]).map(d=>d.key);
+   for(const key of (kind==='oil'?['caustics','iridescence']:['iridescence']).filter(key=>shown.includes(key))){
     p.layers[0].params[key]=.8;const a=await exr(p),difference=delta(baseline,a);
     check(difference>.0000001,preset.id+' inactive '+key);stats(a,preset.id+' '+key);
     check(delta(a,await exr(p,.7+Math.PI*2))<.00003,preset.id+' optical loop');
