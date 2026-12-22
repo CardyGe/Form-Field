@@ -1090,7 +1090,8 @@ export class MapCompositor {
     if (!slot.renderer) return;
     slot.pending = project;
     slot.prepares++;
-    if (this.gentle) slot.renderer.holdFirstDraw();
+    // Always, not only during a show: the output can be open while Map is being edited, and a slow shader would stop every shape.
+    slot.renderer.holdFirstDraw();
     slot.renderer.prepare(project).then(() => {
       if (slot.pending !== project) return; // a newer composition arrived meanwhile
       // An evolving composition plays from its start; a looping one carries on where it was.
