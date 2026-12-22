@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLayer, createProject, macroDefinitions, snapParameter, visibleParameterDefinitions } from '../src/core/project';
+import { applyPreset, createLayer, createProject, macroDefinitions, PRESETS, snapParameter, visibleParameterDefinitions } from '../src/core/project';
 import { needsPrepare } from '../src/map/playout';
 import { DEFAULT_PINS } from '../src/core/default-pins';
-import { INSTRUMENT_KINDS } from '../src/core/instruments';
+import { INSTRUMENT_KINDS, idleControls } from '../src/core/instruments';
 import { reactable } from '../src/map/targets';
 import { MERIDIAN_SAFETY } from '../src/meridian/parameters';
 import type { LayerKind } from '../src/shared/types';
@@ -43,4 +43,17 @@ test('turning any default pin is adjusted in place on the wall, never prepared a
       assert.equal(needsPrepare(before, after), false, `${kind}.${d.key} would restart the clip`);
     }
   }
+});
+
+test('default pins do something in the looks of their kind', () => {
+  // Lobes shape only the flat view, which six of the eight Agate looks use.
+  for (const kind of INSTRUMENT_KINDS) for (const p of PRESETS.filter(p => p.kind === kind)) {
+    const idle = idleControls(applyPreset(createLayer(kind), p.id));
+    for (const key of DEFAULT_PINS[kind]) assert.ok(!idle.has(key) || key === 'agateLobes', `${p.id}.${key}`);
+  }
+});
+
+test('a control hidden only because it does nothing now never restarts the clip', () => {
+  const layer = createLayer('chromablocks'), before = { ...createProject(), layers: [{ ...layer, params: { ...layer.params, barFade: 0 } }] };
+  assert.equal(needsPrepare(before, { ...before, layers: [{ ...layer, params: { ...before.layers[0].params, barSwell: .9 } }] }), false);
 });

@@ -3,7 +3,7 @@ import { TIMING_PARAMETERS } from './timing';
 import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import { MOIRE_TIERS } from './moire';
-import type { ParameterDefinition } from '../shared/types';
+import type { Layer, ParameterDefinition } from '../shared/types';
 
 export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
@@ -215,7 +215,7 @@ const material=[a('lightHeight','Light elevation',.2,2,.01,1,'Material'),a('fill
 const specific:Record<InstrumentKind,ParameterDefinition[]>={
  livingink:[...TIMING_PARAMETERS.map(d=>({...d})),{...p('ageColour','Colour by age',0,1,.01,0,'Material'),description:'Evolving only: colours ink by how long it has been there, so new growth stands out from old. 0 keeps one colour.'},p('pigmentCarry','Pigment carry',0,1,.01,.6,'Material'),a('edgeSoftness','Pigment softness',0,1,.01,0,'Material'),a('edgeInk','Edge pigment',0,1,.01,.24,'Material'),{...a('seedCoverage','Seed coverage',.3,.85,.01,.62,'Shape','Re-prepares the chemical texture; does not change during playback.'),preparation:true},{...a('development','Development',.65,1.4,.01,1,'Shape','Duration of deterministic chemical preparation, not playback speed.'),preparation:true}],
  relief:[...TIMING_PARAMETERS.map(d=>({...d})),{...p('panelMix','Panel sizes',0,1,.01,0),description:'Mixes large, medium and small panels instead of one uniform grid. Solid relief only.'},a('gap','Joint spacing',.01,.24,.005,.08),a('stagger','Row stagger',0,1,.01,0),a('hingeBias','Hinge position',-1,1,.01,0),a('roundness','Plate rounding',0,1,.01,0),a('phaseSpread','Opening variation',0,1,.01,0,'Motion')],
- resonance:[{...p('sequence','Mode score',0,3,1,0,'Motion'),description:'Holds one figure, then snaps to the next mode, stepping through this many changes and back to the first each loop. 0 keeps one figure.'},{...p('snap','Snap speed',0,1,.01,.5,'Motion'),description:'How quickly the sand reorganises between figures in a mode score.'},{...p('fill','Plate fill',0,1,.01,0,'Material'),description:'Fills the plate between the sand lines with two palette colours instead of leaving it clear.'},a('radialMix','Circular modes',0,1,.01,0),a('harmonic','Harmonic detail',0,1,.01,0),a('grainSize','Grain density',40,260,1,130,'Material'),a('nodalSoftness','Nodal softness',0,1,.01,0,'Material')],
+ resonance:[{...p('sequence','Mode score',0,3,1,0,'Motion'),description:'Holds one figure, then snaps to the next mode, stepping through this many changes and back to the first each loop. 0 keeps one figure.'},{...p('snap','Snap time',0,1,.01,.5,'Motion'),description:'How long the sand takes to reorganise between figures in a mode score. 0 cuts at once.'},{...p('fill','Plate fill',0,1,.01,0,'Material'),description:'Fills the plate between the sand lines with two palette colours instead of leaving it clear.'},a('radialMix','Circular modes',0,1,.01,0),a('harmonic','Harmonic detail',0,1,.01,0),a('grainSize','Grain density',40,260,1,130,'Material'),a('nodalSoftness','Nodal softness',0,1,.01,0,'Material')],
  texturecuts:[],
  glitchtunnel:[],
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
@@ -237,6 +237,39 @@ export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.from
  INSTRUMENT_PARAMETERS[kind].push(...added.map(d=>({...d})));
  return [kind,added.map(d=>d.key)];
 })) as Record<InstrumentKind,string[]>;
+const BAR_FILLS=['barSolid','barFade','barGlow','barStripe','barLine','barGap'],fract=(n:number)=>n-Math.floor(n);
+/** The fill barDeal (instrument-shaders.ts) gives the one block of the middle row and the rows beside it. */
+function barFills(v:Record<string,number>):string{
+ return [47,0,1].map(row=>{
+  const q=[1.9,row+1.9,1.9].map(n=>fract(n*.1031+v.seed%1_000_003*.000017)),d=q[0]*(q[1]+33.33)+q[1]*(q[2]+33.33)+q[2]*(q[0]+33.33);
+  let r=fract((q[0]+q[1]+2*d)*(q[2]+d))*BAR_FILLS.reduce((sum,key)=>sum+v[key],0);
+  return BAR_FILLS.findIndex(key=>(r-=v[key])<0);
+ }).join();
+}
+/** Controls that do nothing with the layer's settings as they are: hidden, but a MIDI knob keeps their place. No rule reads the control it hides, so a slider never vanishes under the hand. */
+export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'params'|'modulations'>):Set<string>{
+ const on=(...keys:string[])=>keys.some(key=>v[key]>0||m[key]),idle=new Set<string>(),hide=(when:boolean,...keys:string[])=>{if(when)for(const key of keys)idle.add(key);};
+ if(kind==='louvre'){hide(v.totemFigure>0,'totemSweep');hide(v.totemFigure===1||v.totemFigure===3,'totemTurns');}
+ if(kind==='lantern')hide(v.lampCopies<2,'lampStagger');
+ if(kind==='agate'){const pipe=v.agateView>0;hide(pipe,'agateEyes','agateSpread','agateLobes');hide(!pipe,'agateTravel','agatePetals');hide(v.agateEyes<2,'agateSpread');hide(v.agateStyle===2,'agateGrain');}
+ if(kind==='dotlattice')hide(v.dotRelief===1,'dotTurn');
+ if(kind==='moire'){hide(v.moireForm===1,'moireAngle','moireSweep');hide(v.moireForm===2,'moireSwell');hide(!on('moireTint'),'moireCycle','moireEdge');hide(!on('moireCrisp','moireGhost'),'moireSoft');}
+ if(kind==='chromablocks'){
+  const whole=v.barWidth>=2.5&&!m.barWidth,single=whole&&v.barRows<=1&&!m.barRows;
+  hide(whole,'barSlide','barFlow');hide(single,'barUneven');
+  // One still block a row has one fill, so a share matters only if it can change which fill the seed deals it.
+  if(single&&v.barSteps<1&&!BAR_FILLS.some(key=>m[key]))for(const key of BAR_FILLS)hide(barFills({...v,[key]:0})===barFills({...v,[key]:1}),key);
+  hide(!on('barPulse'),'barHits');hide(!on('barFade'),'barSwell');hide(!on('barLine'),'barFine','barStand','barLoose');
+  hide(!on('barSolid','barGlow','barStripe'),'barFringe');hide(!on('barSolid','barStripe','barLine'),'barCycle');
+ }
+ return idle;
+}
+const PALETTE_FINISHES=['toonMix','gradMix','gradeShadowTint','gradeHighlightTint','strataAmount','glowMix','printMix','ledAmount','charAmount','tileAmount'];
+/** Prism-coloured rings and bare stone bring their own colours, so all six swatches do nothing until a finish takes them up. */
+export function paletteIdle({kind,params:v,modulations:m}:Pick<Layer,'kind'|'params'|'modulations'>):boolean{
+ // A half-clear stone lets the background swatch through its cracks.
+ return (kind==='rings'&&v.ringColour===0||kind==='texturecuts'&&v.textureSet===1&&v.backgroundOpacity===1&&!m.backgroundOpacity)&&!PALETTE_FINISHES.some(key=>v[key]>0||m[key]);
+}
 const cool=ELECTRIC,warm=HOT_SIGNAL,pearl=LIME_VIOLET;
 // Glitch tunnels: hard cuts streamed outward through the glitch echo controls.
 const GLITCH_ECHO={backgroundOpacity:0,echo:1,echoBlend:1,echoEdge:.6,echoWindow:.5,echoSquare:.7,echoRound:.25,motion:.35};

@@ -276,7 +276,7 @@ export function needsPrepare(before: Project, after: Project): boolean {
     if (JSON.stringify([la, { ...meridianA, mark: 0 }]) !== JSON.stringify([lb, { ...meridianB, mark: 0 }])) return true;
     const orbital = lb.kind === 'orbital';
     if (!orbital && JSON.stringify(paletteA) !== JSON.stringify(paletteB)) return true;
-    const visible = visibleParameterDefinitions(b[i]);
+    const visible = visibleParameterDefinitions(b[i], true);
     for (const key of new Set([...Object.keys(pa), ...Object.keys(pb)])) {
       if (pa[key] === pb[key] || orbital && ORBIT_LIVE_KEYS.has(key) && Number.isFinite(pb[key])) continue;
       // The definition as shown for this layer: some settings restart the effect only in some modes.

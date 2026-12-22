@@ -13,6 +13,7 @@
 // and framing (centre, focal, vanish, press, camera, tilt) controls are probed at default -/+ a quarter of the range.
 // Candidates: the kind's own controls the live-dial filter allows (tests/default-pins.test.ts); the colour grade (GRADE)
 // only fills a kind with under six of its own (it moves every pixel, so it would top every kind like the effects below).
+// Controls whose last step jumps the picture (KNOB_JUMPS) are left out: a dial must be safe to turn to its end.
 // The finishing effects every kind shares are left out (each would top every kind with the same eight); on surface
 // their amount knobs are measured for the record only.
 // Picks: strongest first, at most 8, score >= floor = max(40% of the kind's best, 3x the repeat noise, 1.5/255);
@@ -36,7 +37,7 @@ const FLOOR_SHARE = .4, NOISE_TIMES = 3, FLOOR_MIN = 1.5 / 255, SAME = .95, MOST
 await fs.mkdir(out, { recursive: true });
 await build({ stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';
 export {createLayer,createProject,macroDefinitions,visibleParameterDefinitions,snapParameter} from './src/core/project';
-export {reactable} from './src/map/targets';export {needsPrepare} from './src/map/playout';
+export {reactable} from './src/map/targets';export {KNOB_JUMPS} from './src/map/knob-layout';export {needsPrepare} from './src/map/playout';
 export {MERIDIAN_SAFETY} from './src/meridian/parameters';export {FINISH_PARAMETERS} from './src/core/finishing';export {DEFAULT_PINS} from './src/core/default-pins';`,
 resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', outfile: path.join(out, 'renderer.js'), logLevel: 'silent' });
 await fs.writeFile(path.join(out, 'index.html'), `<!doctype html><canvas id="c" width="${W}" height="${H}"></canvas>`);
@@ -85,7 +86,7 @@ try {
         const shared = new Set(m.FINISH_PARAMETERS.map(d => d.key));
         const before = { ...m.createProject(), layers: [layer] };
         const live = d => {
-          if (d.momentary || !m.reactable(d).ok || !visible.includes(d.key) || m.MERIDIAN_SAFETY.includes(d.key)) return false;
+          if (d.momentary || m.KNOB_JUMPS[kind]?.includes(d.key) || !m.reactable(d).ok || !visible.includes(d.key) || m.MERIDIAN_SAFETY.includes(d.key)) return false;
           const now = layer.params[d.key] ?? d.default, next = m.snapParameter(d, now + (now + d.step <= d.max ? d.step : -d.step));
           return !m.needsPrepare(before, { ...before, layers: [{ ...layer, params: { ...layer.params, [d.key]: next } }] });
         };

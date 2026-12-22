@@ -471,7 +471,7 @@ Any layer can use the **Colour from below** blending mode. The layer keeps its s
 
 ## Resonant Sand and Sculpture
 
-Resonant Sand has a **Mode score**: the plate holds one figure, then the sand snaps into the next mode, stepping through up to three changes and back to the first each loop. **Snap speed** sets how fast the sand reorganises, and **Plate fill** colours the plate between the sand lines with two palette colours.
+Resonant Sand has a **Mode score**: the plate holds one figure, then the sand snaps into the next mode, stepping through up to three changes and back to the first each loop. **Snap time** sets how long the sand takes to reorganise, from an instant cut at 0, and **Plate fill** colours the plate between the sand lines with two palette colours.
 
 Sculpture has **Turns per loop**, which turns the form whole times each loop on a tilted axis so its silhouette keeps changing. All Sculpture presets are now framed close, in flat colour with outlines.
 

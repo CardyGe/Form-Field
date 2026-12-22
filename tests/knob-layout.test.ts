@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLayer, visibleParameterDefinitions } from '../src/core/project';
 import { pinsOf } from '../src/core/macros';
-import { KNOB_COUNT, knobCc, knobLayout, knobOfCc } from '../src/map/knob-layout';
+import { KNOB_COUNT, KNOB_JUMPS, knobCc, knobLayout, knobOfCc } from '../src/map/knob-layout';
 import { reactable } from '../src/map/targets';
 import { MERIDIAN_SAFETY } from '../src/meridian/parameters';
 import { MIDIMIX_STRIP_CCS } from '../src/react/midimix';
@@ -97,4 +97,27 @@ test('the active finish amount takes the first knob of row 3', () => {
   const layer = createLayer('fractal');
   const slots = knobLayout(layer, { layerIndex: 0, finish: 'printMix' });
   assert.equal(slots[16]?.key, 'printMix');
+});
+
+test('changing mode empties the knobs it hides and moves no other', () => {
+  const changes: [LayerKind, Record<string, number>, Record<string, number>][] = [['agate', { agateView: 0 }, { agateView: 1 }], ['strata', { formKind: 2 }, { formKind: 0 }],
+    ['chromablocks', { barLine: .4, barPulse: .5 }, { barLine: 0, barPulse: 0 }], ['moire', { moireForm: 0 }, { moireForm: 2 }]];
+  for (const [kind, from, to] of changes) {
+    const layer = createLayer(kind), slots = (params: Record<string, number>, pins?: Record<string, string>) => keysOf(knobLayout({ ...layer, params: { ...layer.params, ...params } }, { layerIndex: 0, pins }));
+    const a = slots(from), b = slots(to);
+    a.slice(0, 8).forEach((key, knob) => assert.ok(b[knob] === key || b[knob] === null, `${kind} knob ${knob + 1}: ${key} became ${b[knob]}`));
+    if (kind !== 'strata') a.forEach((key, knob) => assert.ok(key === null || b[knob] === null || b[knob] === key, `${kind} knob ${knob + 1}: ${key} became ${b[knob]}`));
+  }
+  const layer = createLayer('agate'), pins = { '20': 'agateLobes' };
+  assert.equal(knobLayout(layer, { layerIndex: 0, pins })[20]!.key, 'agateLobes');
+  assert.equal(knobLayout({ ...layer, params: { ...layer.params, agateView: 1 } }, { layerIndex: 0, pins })[20], null, 'a hidden hand pin keeps its knob too');
+});
+
+test('settings that jump at the end of their range reach a knob only when pinned by hand', () => {
+  for (const [kind, jumps] of Object.entries(KNOB_JUMPS) as [LayerKind, string[]][]) for (const key of jumps) {
+    const layer = createLayer(kind);
+    assert.ok(!keysOf(knobLayout(layer, { layerIndex: 0 })).includes(key), `${kind}.${key}`);
+    assert.equal(knobLayout(layer, { layerIndex: 0, pins: { '9': key } })[9]?.key, key, `${kind}.${key} on a hand-pinned knob`);
+    assert.equal(knobLayout({ ...layer, macros: { pins: [key] } }, { layerIndex: 0 })[0]?.key, key, `${kind}.${key} on the maker's own bar`);
+  }
 });
