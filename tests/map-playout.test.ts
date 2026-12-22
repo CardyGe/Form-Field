@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advancePhase, blendAlphas, drawsThisFrame, fadeAlpha, frameCost, governorStep, initialGovernor, GOVERNOR_SCALES, shouldFade, sourceSize } from '../src/map/playout';
+import { advancePhase, blendAlphas, drawsThisFrame, fadeAlpha, frameCost, FrameTally, governorStep, initialGovernor, GOVERNOR_SCALES, shouldFade, sourceSize } from '../src/map/playout';
 import { applyPreset, createLayer, createProject } from '../src/core/project';
 
 const TAU = Math.PI * 2;
@@ -129,4 +129,38 @@ test('Meridian quality counts only the renderers on the stage, never looks kept 
   assert.equal(meridianReduction([source(RANK.playing, 3), source(RANK.dissolving, 1)]), 'reducing');
   assert.equal(meridianReduction([source(RANK.leaving, 0)]), 'reducing');
   assert.deepEqual(meridianQuality([source(RANK.playing, 0), source(RANK.leaving, 2)]), { reduced: true, level: 2 });
+});
+
+/** Plays `seconds` of frames `ms` apart into a tally. */
+function play(tally: FrameTally, start: number, seconds: number, ms: number, drew: (i: number) => boolean = () => true, light = 1): number {
+  let now = start;
+  for (let i = 0; now < start + seconds * 1000; i++) { now += ms; tally.push(now, drew(i), light); }
+  return now;
+}
+
+test('the wall reports the pictures it really showed and the refreshes it missed, against its own display', () => {
+  const tally = new FrameTally();
+  tally.push(0, true, 1);
+  let now = play(tally, 0, 2.1, 1000 / 60);
+  assert.equal(Math.round(tally.fps), 60); assert.equal(tally.dropped, 0);
+  // Every other frame drawn (the governor's last level): the display keeps its rate, the picture does not.
+  now = play(tally, now, 2.1, 1000 / 60, i => drawsThisFrame(3, i));
+  assert.equal(Math.round(tally.fps), 30); assert.equal(tally.dropped, 0);
+  // The same 30 frames a second because the wall is late: half the refreshes are missed.
+  play(tally, now, 2.1, 1000 / 30);
+  assert.equal(Math.round(tally.fps), 30); assert.ok(tally.dropped >= 28, `${tally.dropped} dropped`);
+  // A 30 Hz projector shows 30 and misses none.
+  const slow = new FrameTally();
+  slow.push(0, true, 1); play(slow, 0, 2.1, 1000 / 30);
+  assert.equal(Math.round(slow.fps), 30); assert.equal(slow.dropped, 0);
+});
+
+test('a limiter that dimmed the picture for part of a second is reported for that second, and not the end of its release', () => {
+  const tally = new FrameTally();
+  tally.push(0, true, 1);
+  let now = play(tally, 0, .3, 1000 / 60, undefined, .09);
+  now = play(tally, now, .75, 1000 / 60);
+  assert.equal(tally.dimmed, true);
+  play(tally, now, 1.1, 1000 / 60, undefined, .97);
+  assert.equal(tally.dimmed, false);
 });

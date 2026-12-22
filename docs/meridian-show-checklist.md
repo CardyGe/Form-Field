@@ -17,7 +17,7 @@ Print this on one page. Meridian is alpha until party feedback is in.
 - [ ] Press **Blackout**, then press it again to bring the picture back.
 - [ ] Live (if used): aim the camera away from the projection and the lighting rig. Read the Live status line: "Movement only" means people are found from movement alone, so keep the beam and moving lights out of its view. Step in front and check shapes follow you.
 - [ ] MIDI controller plugged in and learned (if used). Press each control once.
-- [ ] Frame rate: close other apps. With your show on the wall and music playing for a few minutes, watch the Map footer: **Quality reduced** means Meridian is cutting glow and detail to keep up. Watch the wall too: motion should be smooth, with no stutter. There is no fps readout in the app.
+- [ ] Frame rate: close other apps. With your show on the wall and music playing for a few minutes, watch the status line: **Meridian detail reduced** after the projector's frame rate means Meridian is cutting glow and detail to keep up, and **dropped** counts late frames. Watch the wall too: motion should be smooth, with no stutter.
 - [ ] Optional: turn on Installation mode so autopilot can run the show.
 
 ## During the set

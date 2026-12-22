@@ -21,6 +21,7 @@ import { clipsInUse, historyBlock, placeClip, savedShow, zonesSharingSource, typ
 import type { Clip } from '../perform/types';
 import type { SwapResult } from '../map/compositor';
 import { validateLiveSettings } from '../live/settings';
+import { HEALTHY, outputHealth, type OutputHealth } from './shell/status-store';
 
 export { showReacts };
 
@@ -151,10 +152,10 @@ let session: Session | null = null;
 
 /**
  * What the top bar shows of Map, followed for the window's life: the show's file, whether its autosave failed,
- * and whether the wall is open with the frame rate it last reported. One object per change, for useSyncExternalStore.
+ * and whether the wall is open with the frame rate it last reported and how it keeps up. One object per change, for useSyncExternalStore.
  */
-export interface MapStatus { file: string | null; saveFailed: boolean; wallOpen: boolean; fps: number | null; /** Map's Blackout, kept while the wall is closed: it opens dark. */ blackout: boolean }
-let mapStatusNow: MapStatus = { file: null, saveFailed: false, wallOpen: false, fps: null, blackout: false };
+export interface MapStatus extends OutputHealth { file: string | null; saveFailed: boolean; wallOpen: boolean; fps: number | null; /** Map's Blackout, kept while the wall is closed: it opens dark. */ blackout: boolean }
+let mapStatusNow: MapStatus = { file: null, saveFailed: false, wallOpen: false, fps: null, blackout: false, ...HEALTHY };
 const mapStatusListeners = new Set<() => void>();
 export const mapStatus = (): MapStatus => mapStatusNow;
 export function onMapStatus(listener: () => void): () => void { mapStatusListeners.add(listener); return () => { mapStatusListeners.delete(listener); }; }
@@ -199,7 +200,7 @@ function mapSession(): Session {
       // Held, since nothing is running on this new page: a look at Map or Perform and back does not close it.
       created.wallHeld = true; sayWallKept(created);
     }
-    created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null }); wallChanged(created, open);
+    created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null, ...HEALTHY }); wallChanged(created, open);
     if (!open) { created.wallHeld = false; sayWallKept(created); return; }
     created.sentSources = new Map(); performService().wallReopened();
     // A wall that reloads or comes back with no Map or Perform screen on show and no show running (held after End show, or a
@@ -210,7 +211,7 @@ function mapSession(): Session {
       sendWholeShow(created);
     }
   });
-  bridge?.onState(state => { if (created.outputOpen) setMapStatus({ fps: state.fps }); performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
+  bridge?.onState(state => { if (created.outputOpen) setMapStatus({ fps: state.fps, ...outputHealth({ ...state, meridianReduced: state.meridianQuality?.reduced }) }); performService().wallState(state); for (const result of state.swapResults ?? []) swapAnswered(created, result); });
   linkPerformToMap({
     send: message => bridge?.send(message),
     isOpen: () => created.outputOpen,

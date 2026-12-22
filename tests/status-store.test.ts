@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStatusStore, helpFor, type HelpSource } from '../src/ui/shell/status-store';
+import { createStatusStore, HEALTHY, helpFor, outputHealth, type HelpSource } from '../src/ui/shell/status-store';
 
 /** A fake element chain: each entry is one element's tag and attributes, the first the hovered one, the last the outermost. */
 function chain(...elements: { tag: string; attrs?: Record<string, string> }[]): HelpSource {
@@ -53,4 +53,15 @@ test('help falls back from data-help to title to aria-label', () => {
   assert.equal(helpFor(chain({ tag: 'button', attrs: { title: 'Save · ⌘S\nShift-click to save as a new file' } })), 'Save · ⌘S · Shift-click to save as a new file');
   assert.equal(helpFor(chain({ tag: 'button', attrs: { title: '  ' } })), null);
   assert.equal(helpFor(null), null);
+});
+
+test('an output that keeps up says nothing; one that does not says what it gave up', () => {
+  assert.deepEqual(outputHealth({ level: 0, dropped: 0, dimmed: false, meridianReduced: false }), HEALTHY);
+  // An output that has not reported yet, and a hitch of two frames, are not problems.
+  assert.deepEqual(outputHealth({}), HEALTHY);
+  assert.deepEqual(outputHealth({ dropped: 2 }), HEALTHY);
+  assert.deepEqual(outputHealth({ level: 1, dropped: 12, dimmed: true }), { dropped: 12, dimmed: true, quality: 'instruments at 75 %' });
+  assert.equal(outputHealth({ level: 3, meridianReduced: true }).quality, 'instruments at 50 %, every other frame');
+  // Meridian gives way before Map does, so Map's level alone would say all is well.
+  assert.equal(outputHealth({ level: 0, meridianReduced: true }).quality, 'Meridian detail reduced');
 });

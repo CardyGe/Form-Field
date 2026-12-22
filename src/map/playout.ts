@@ -88,6 +88,36 @@ export function frameCost(workMs: number, intervalMs: number): number {
   return intervalMs > MISSED_REFRESH_MS && intervalMs < STALL_MS ? Math.max(workMs, intervalMs) : workMs;
 }
 
+/** An interval this share over the display's own means a refresh was missed; the display's own is this low share of a second's intervals. */
+const MISSED_SHARE = 1.5, REFRESH_PERCENTILE = .25;
+/** A display that reads slower is believed slowly (2 % a second), so a slow show is not taken for a slow display. */
+const REFRESH_DRIFT = 1.02;
+/** Below this the limiter is really dimming the picture, not finishing its release. */
+const DIMMED_BELOW = .95;
+
+/**
+ * An output's last second, for the operator: the frames that showed a new picture, the refreshes missed (counted against
+ * the display's own rate, so a 30 Hz projector misses none), and whether the always-on flash limiter dimmed the picture.
+ */
+export class FrameTally {
+  fps = 0; dropped = 0; dimmed = false;
+  private readonly intervals: number[] = [];
+  private refresh = Infinity; private drawn = 0; private lowest = 1; private since: number | null = null; private last = 0;
+
+  push(now: number, drew: boolean, light: number): void {
+    if (this.since === null) { this.since = this.last = now; return; }
+    this.intervals.push(now - this.last); this.last = now;
+    if (drew) this.drawn++;
+    this.lowest = Math.min(this.lowest, light);
+    if (now - this.since < 1000) return;
+    const usual = [...this.intervals].sort((a, b) => a - b)[Math.floor(this.intervals.length * REFRESH_PERCENTILE)];
+    this.refresh = Math.min(usual, this.refresh * REFRESH_DRIFT);
+    this.dropped = this.intervals.reduce((n, ms) => n + (ms > this.refresh * MISSED_SHARE ? Math.round(ms / this.refresh) - 1 : 0), 0);
+    this.fps = this.drawn * 1000 / (now - this.since); this.dimmed = this.lowest < DIMMED_BELOW;
+    this.intervals.length = 0; this.drawn = 0; this.lowest = 1; this.since = now;
+  }
+}
+
 export function governorStep(g: Governor, frameMs: number): Governor {
   if (frameMs > LATE_MS) {
     const slow = g.slow + 1;

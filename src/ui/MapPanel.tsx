@@ -27,7 +27,6 @@ import { LIVE_SOURCE_ID, playedBy, usesLive, MAX_NAME_LENGTH, STAGE_SIZE, isShap
 import { MapCompositor } from '../map/compositor';
 import { useMorphogenMidimix } from './useMorphogenMidimix';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
-import { GOVERNOR_SCALES } from '../map/playout';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { carriesLook, dropRefusal, LOOK_DRAG, sayDrop, shapeForDrop, shapesTakingDrop, useLookDrag } from '../looks/drag';
@@ -823,9 +822,6 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const reason = dragNote ?? (map.lastRefusal ? (map.lastRefusal.endsWith('…') ? map.lastRefusal : `Not applied: ${reasonText(map.lastRefusal)}`) : null);
   // How the wall is keeping up, from its report once a second.
   const wall = map.wallState;
-  // The wall's frame rate is in the status line; Map adds how its governor is keeping up.
-  const governorText = map.outputOpen && wall?.level ? `instruments drawn at ${Math.round(GOVERNOR_SCALES[wall.level] * 100)} %${wall.level === 3 ? ', every other frame' : ''}` : null;
-  useEffect(() => { statusStore.setProjectorDetail(governorText); return () => statusStore.setProjectorDetail(null); }, [governorText]);
   const failing = wall?.failing[0] ? `An instrument could not start, so its shape plays its colour: ${wall.failing[0].reason}` : null;
   const penHint = pen ? `Pen: ${pen.points.length} point${pen.points.length === 1 ? '' : 's'}${pen.hole ? ' (a hole)' : ''} · click the first point or press Enter to close · Backspace takes back a point · Esc abandons` : null;
   const cornersHint = cornersMode ? `Stage corners: drag a numbered corner, or use the arrow keys on corner ${cornerIndex + 1} (Shift for 10 pixels, Tab for the next corner). This screen stays flat; the projector bends.` : null;
@@ -848,7 +844,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     map.outputOpen ? wall?.live?.limiter ?? null : localLiveLimiter);
   // The status line's flash guard: on while a guard runs; off, quietly, when none does or the footer warns it cannot.
   useFlashGuardStatus(guardPolicy.present || liveMeridian ? guardOn : null);
-  const qualityReduced = map.outputOpen ? !!wall?.meridianQuality?.reduced : localReduced;
+  // The open wall's own quality is in the status line, on every workspace.
+  const qualityReduced = !map.outputOpen && localReduced;
   const soloOn = map.solo.shapes.length + map.solo.groups.length > 0;
   // Looks on the Details card makes the selection what a click in the library fills, until the selection changes.
   const selectionKey = map.selectedIds.join(' ');
@@ -945,7 +942,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       </aside>
     </div>
     <MapSoundStrip map={map}>
-          <footer className="map-status" role="status"><span className="map-status-alert" title={alert ?? undefined}>{alert}</span><FlashGuardButton on={map.flashGuard} onChange={map.setFlashGuard} />{guardWarning && <strong className="map-flash-guard is-off" role="alert">{guardWarning}</strong>}{guardLimiting && <strong className="map-flash-guard" role="alert">Meridian flash guard: limiting</strong>}{map.installationWaiting && <strong className="map-quality" role="status">{map.installationWaiting}</strong>}{qualityReduced && <strong className="map-quality" role="status" title="Meridian is drawing less bloom, tearing or small detail to keep the wall smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</strong>}</footer>
+          <footer className="map-status" role="status"><span className="map-status-alert" title={alert ?? undefined}>{alert}</span><FlashGuardButton on={map.flashGuard} onChange={map.setFlashGuard} />{guardWarning && <strong className="map-flash-guard is-off" role="alert">{guardWarning}</strong>}{guardLimiting && <strong className="map-flash-guard" role="alert">Meridian flash guard: limiting</strong>}{map.installationWaiting && <strong className="map-quality" role="status">{map.installationWaiting}</strong>}{qualityReduced && <strong className="map-quality" role="status" title="Meridian is drawing less bloom, tearing or small detail to keep the preview smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</strong>}</footer>
     </MapSoundStrip>
     {menu && <MapMenu x={menu.x} y={menu.y} label={menu.shapeId ? 'Shape' : 'Stage'} entries={menuEntries(menu.shapeId)} onClose={() => setMenu(null)} />}
   </section>;

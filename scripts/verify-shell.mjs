@@ -143,7 +143,7 @@ try {
     }
     await go('Studio'); await shown('Create');
     // Create has no Meridian yet: the line leaves the flash guard out.
-    assert.equal(await statusLine().getByText(/^Flash guard/).count(), 0, 'a flash guard is shown with no Meridian');
+    assert.equal(await statusLine().getByText(/flash guard/i).count(), 0, 'a flash guard is shown with no Meridian');
   });
 
   // ---- the library panel ----
@@ -362,7 +362,7 @@ try {
     assert.equal(await pressed(hold), 'false', 'only the matching move is pressed');
     await snapshot('studio-meridian-move');
     // A composition with Meridian: the status line shows its flash guard, off by default.
-    await statusLine().getByText('Flash guard off', { exact: true }).waitFor({ timeout: 3000 });
+    await statusLine().getByText('Meridian flash guard off', { exact: true }).waitFor({ timeout: 3000 });
     await page.keyboard.up('n');
     await waitFor(async () => (await pressed(next)) === 'false', 'Next to be released');
   });
