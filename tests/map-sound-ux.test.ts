@@ -58,7 +58,7 @@ test('a link on a setting hidden after a Style change is not in use, and is kept
   // A preset whose kind shows a setting for one style and hides it for another.
   let found: { presetId: string; key: string; hideWith: number } | null = null;
   for (const p of PRESETS) {
-    const layer = { kind: p.kind, params: {} } as never;
+    const layer = { kind: p.kind, params: {}, modulations: {} } as never;
     for (const style of [0, 1, 2, 3]) {
       const shown = visibleParameterDefinitions({ ...(layer as object), kind: p.kind, params: { style } } as never).map(d => d.key);
       const other = visibleParameterDefinitions({ ...(layer as object), kind: p.kind, params: { style: style === 0 ? 1 : 0 } } as never).map(d => d.key);
