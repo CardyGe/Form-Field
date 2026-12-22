@@ -35,10 +35,13 @@ const NATIVE = { 'CmdOrCtrl+Z': 'undo', 'Shift+CmdOrCtrl+Z': 'redo', 'CmdOrCtrl+
 const QUIT_WHILE_PLAYING = Object.freeze({ type: 'warning', message: 'Quit while the projector is showing?', detail: 'The room will see the desktop.',
   buttons: ['Keep playing', 'Quit'], defaultId: 0, cancelId: 0, noLink: true });
 
-/** Whether Quit may go ahead: at once with no projector window open; otherwise only when `ask(QUIT_WHILE_PLAYING)` answers Quit. */
-async function quitAllowed(outputOpen, ask) {
+// The studio window's red button: closing it closes the projector window too, and the app stays open.
+const CLOSE_WHILE_PLAYING = Object.freeze({ ...QUIT_WHILE_PLAYING, message: 'Close while the projector is showing?', buttons: ['Keep playing', 'Close'] });
+
+/** Whether Quit (or Close) may go ahead: at once with no projector window open; otherwise only when `ask(question)` answers so. */
+async function quitAllowed(outputOpen, ask, question = QUIT_WHILE_PLAYING) {
   if (!outputOpen) return true;
-  return (await ask(QUIT_WHILE_PLAYING)).response === 1;
+  return (await ask(question)).response === 1;
 }
 
 /**
@@ -73,4 +76,4 @@ function menuTemplate(model, { appName, devTools, send, quit, hide }) {
   ];
 }
 
-module.exports = { validateMenuModel, menuTemplate, quitAllowed, QUIT_WHILE_PLAYING };
+module.exports = { validateMenuModel, menuTemplate, quitAllowed, QUIT_WHILE_PLAYING, CLOSE_WHILE_PLAYING };

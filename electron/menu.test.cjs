@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { validateMenuModel, menuTemplate, quitAllowed, QUIT_WHILE_PLAYING } = require('./menu.cjs');
+const { validateMenuModel, menuTemplate, quitAllowed, QUIT_WHILE_PLAYING, CLOSE_WHILE_PLAYING } = require('./menu.cjs');
 
 const model = [
   { label: 'File', items: [{ id: 'file.save', title: 'Save', accelerator: 'CmdOrCtrl+S' }] },
@@ -117,4 +117,7 @@ test('Quit asks first only while a projector window is open, and Cancel is the d
   assert.deepEqual(QUIT_WHILE_PLAYING.buttons, ['Keep playing', 'Quit']);
   assert.equal(QUIT_WHILE_PLAYING.defaultId, 0);
   assert.equal(QUIT_WHILE_PLAYING.cancelId, 0);
+  assert.equal(await quitAllowed(true, ask(0), CLOSE_WHILE_PLAYING), false, 'the red button asks too');
+  assert.equal(asked.at(-1), CLOSE_WHILE_PLAYING);
+  assert.deepEqual([CLOSE_WHILE_PLAYING.buttons, CLOSE_WHILE_PLAYING.defaultId, CLOSE_WHILE_PLAYING.cancelId], [['Keep playing', 'Close'], 0, 0]);
 });

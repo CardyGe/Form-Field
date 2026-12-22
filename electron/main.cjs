@@ -15,7 +15,7 @@ const live = require('./live.cjs');
 const map = require('./map.cjs');
 const userData = require('./user-data.cjs');
 const installation = require('./installation.cjs');
-const { validateMenuModel, menuTemplate, quitAllowed } = require('./menu.cjs');
+const { validateMenuModel, menuTemplate, quitAllowed, CLOSE_WHILE_PLAYING } = require('./menu.cjs');
 const { watchStudioCrash } = require('./output-window.cjs');
 const { ExportManager, atomicWrite, asBuffer, validateProject, resolveMediaTools } = require('./export-manager.cjs');
 const { createProjectFile } = require('./project-files.cjs');
@@ -234,15 +234,16 @@ function setupIPC() {
 const outputOpen = () => !!(liveControl?.isOpen() || mapControl?.isOpen());
 let askingToQuit = false;
 /**
- * The menu's Quit (⌘Q). With a projector window open it asks first, as a sheet on the studio window (never on the projector).
- * The asynchronous dialog keeps the main process relaying between studio and wall (B, Blackout, signals) while it is up.
+ * The menu's Quit (⌘Q) and the studio window's red button. With a projector window open it asks first, as a sheet on the studio
+ * window (never on the projector). The asynchronous dialog keeps the main process relaying between studio and wall (B, Blackout,
+ * signals) while it is up.
  */
-async function quitFromMenu() {
+async function leave(go, question) {
   if (askingToQuit) return;
   askingToQuit = true;
   try {
     const parent = window && !window.isDestroyed() ? window : null;
-    if (await quitAllowed(outputOpen(), options => (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)))) app.quit();
+    if (await quitAllowed(outputOpen(), options => (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)), question)) go();
   } catch (error) { console.error(error); }
   finally { askingToQuit = false; }
 }
@@ -251,7 +252,7 @@ async function quitFromMenu() {
 function setMenu(model) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(model, { appName: 'Form & Field', devTools: !app.isPackaged,
     send: id => { if (window && !window.isDestroyed()) window.webContents.send('studio:menu:command', id); },
-    quit: () => void quitFromMenu(),
+    quit: () => void leave(() => app.quit()),
     // ⌘H would hide the projector window with the rest of the app: with one open it does nothing.
     hide: () => { if (!outputOpen()) app.hide(); } })));
 }
@@ -296,7 +297,7 @@ function createWindow() {
     giveUp: () => void dialog.showMessageBox({ type: 'error', title: 'Form & Field must be restarted', message: 'Form & Field must be restarted', detail: 'The editor window stopped working three times in a minute and is not reloaded again. Quit Form & Field and open it again. The projector windows stay open until then.' }).catch(error => console.error(error)) });
   window.webContents.on('did-fail-load', (_event, code, description) => { if (code !== -3) console.error(`Studio could not load: ${description}`); });
   window.once('ready-to-show', () => window?.show());
-  window.on('close', event => { if (!quitting && !approvedClosures.has(window)) { event.preventDefault(); void requestClose(); } });
+  window.on('close', event => { if (!quitting && !approvedClosures.has(window)) { event.preventDefault(); void leave(requestClose, CLOSE_WHILE_PLAYING); } });
   window.on('closed', () => { window = undefined; liveControl?.closeOutput(); mapControl?.closeOutput(); manager.interruptAll().catch(error => console.error(error)); });
   if (devURL) window.loadURL(devURL);
   else window.loadFile(studioFile);
