@@ -107,7 +107,9 @@ test('in a show the cap counts real seconds: the source speed, or its tempo sync
 test('a drifting tempo moves the cap only as the loop comes round, a big change at once, a stop never', () => {
   const loop = new StrataLoop();
   assert.equal(loop.at(0, 1.875), 1.875);
-  assert.equal(loop.at(1, 1.86), 1.875);
+  assert.equal(loop.at(6, 1.86), 1.875);
+  assert.equal(loop.at(5.9, 1.86), 1.875); // a tap nudged the beat back
+  assert.equal(loop.at(6.2, 1.86), 1.875);
   assert.equal(loop.at(.1, 1.86), 1.86);
   assert.equal(loop.at(.5, 3600), 1.86);
   assert.equal(loop.at(.6, .5), .5);

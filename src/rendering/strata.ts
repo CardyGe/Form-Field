@@ -60,7 +60,8 @@ export class StrataLoop {
   private held = 0;
   private phase = 0;
   at(phase: number, seconds: number): number {
-    const wrapped = phase < this.phase;
+    // A tap or resync can step the beat back a little; only a big drop is the loop coming round.
+    const wrapped = this.phase - phase > Math.PI;
     this.phase = phase;
     if (!this.held || (seconds < STOPPED && (wrapped || Math.abs(seconds / this.held - 1) > .1))) this.held = seconds;
     return this.held;
@@ -254,7 +255,7 @@ void main() {
     vec2 size = vec2(uAspect, 1.) * uPixel * 1080., speck = floor(vUv * size / grid), at = (speck + .5) * grid / size;
     // Each dot sits a little off its line, which breaks the grid's moire into glitter.
     uvec2 h = uvec2(speck) * uvec2(1597334673u, 3812015801u);
-    float shift = float(((h.x ^ h.y) * 1597334673u) >> 8) / 16777216. * .4;
+    float shift = float(((h.x ^ h.y) * 1597334673u) >> 8) / 16777216. * .8;
     float spark = step(fromLine(since(rayAt((at - .5) * vec2(uAspect, 1.))).x, shift), .07) * 1.6;
     line = mix(line, spark, uDots * smoothstep(.25, .5, slope * uPixel));
   }

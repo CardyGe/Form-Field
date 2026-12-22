@@ -130,6 +130,19 @@ const CHECKS = [
     },
   },
   {
+    name: 'safety',
+    // The cap reaches the picture: in a 1.875 s live loop, Flow 240 on Show draws what Flow 15 does.
+    run: async ({ page }) => {
+      const r = await page.evaluate(async () => {
+        const q = window.sq, R = q.renderer;
+        const draw = async (flow, sound) => { const p = q.project([q.head({ strataAmount: 1, strataFlow: flow, strataColourFlow: 0 })]); await R.prepare(p); R.render(p, 2, 640, 360, sound); const d = new Float32Array(640 * 360 * 4), gl = R.renderer.getContext(); R.renderer.setRenderTarget(R.strata.output); gl.readPixels(0, 0, 640, 360, gl.RGBA, gl.FLOAT, d); R.renderer.setRenderTarget(null); return d; };
+        const live = await draw(240, { signals: {}, now: 0, loop: 1.875 }), fifteen = await draw(15), loose = await draw(240);
+        return { same: q.difference(live, fifteen), differs: q.difference(live, loose) };
+      });
+      return { ok: r.same < 1e-4 && r.differs > .001, detail: `live 240 against 15: ${r.same.toExponential(1)}; against the project's own 10 s loop: ${r.differs.toFixed(4)}` };
+    },
+  },
+  {
     name: 'edge',
     // The centre of Rays crosses the frame's edge without a jump, though the layout changes there.
     run: async ({ page }) => {
@@ -232,7 +245,9 @@ const CHECKS = [
           x.drawImage(b, col * W, row * H, W, H); q.label(x, `${name}: ${look?.name ?? 'plain'}`, col * W, row * H);
         }
         for (let i = 0; i < looks.length; i++) { const b = await createImageBitmap(new Blob([await q.shot(q.project([q.head(looks[i].params)]), 2.2, 1920, 1080)])); c.drawImage(b, 480, 200, 960, 540, (i % 2) * 960, (i >> 1) * 540, 960, 540); q.label(c, looks[i].name, (i % 2) * 960, (i >> 1) * 540); }
-        return [['sheet.png', await q.b64(await sheet.convertToBlob())], ['crops.png', await q.b64(await crop.convertToBlob())]];
+        const near = new OffscreenCanvas(1920, 540), n = near.getContext('2d');
+        for (const [i, kind] of ['sculpture', 'surface'].entries()) { const b = await createImageBitmap(new Blob([await q.shot(q.project([q.base(kind, looks.find(l => l.params.strataDots).params)]), 2.2, 1920, 1080)])); n.drawImage(b, 480, 400, 960, 540, i * 960, 0, 960, 540); }
+        return [['sparkle.png', await q.b64(await near.convertToBlob())], ['sheet.png', await q.b64(await sheet.convertToBlob())], ['crops.png', await q.b64(await crop.convertToBlob())]];
       });
       for (const [name, data] of sheets) await fs.writeFile(path.join(out, name), Buffer.from(data, 'base64'));
       return { ok: true, detail: `${sheets.map(([n]) => n).join(', ')} in work/strata (look at them)` };
