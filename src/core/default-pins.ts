@@ -34,6 +34,6 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   lantern:      ['lampSize', 'lampHeat', 'rodPower', 'rodCount', 'rodPrism', 'lampBands', 'lampGlow', 'hue'],
   agate:        ['agateWobble', 'agateRings', 'agateWidth', 'agateRim', 'agateMottle', 'agateLobes', 'agateGrain', 'hue'],
   dotlattice:   ['dotFold', 'dotSize', 'dotBands', 'dotLag', 'dotSplit', 'dotContrast', 'dotCount', 'hue'],
-  chromablocks: ['barMelt', 'barRows', 'barWidth', 'barSolid', 'barFade', 'barPulse', 'barOpen', 'hue'],
+  chromablocks: ['barDetail', 'barMelt', 'barSwell', 'barFloor', 'barRows', 'barWidth', 'barPulse', 'hue'],
   strata:       ['strataDensity', 'strataPush', 'strataPivot', 'formTurn', 'strataWidth', 'strataFill', 'strataShade', 'formLight'],
 };

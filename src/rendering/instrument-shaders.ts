@@ -185,29 +185,53 @@ vec3 barToLab(vec3 c){vec3 m=pow(max(mat3(.4122214708,.2119034982,.0883024619,.5
  return mat3(.2104542553,1.9779984951,.0259040371,.793617785,-2.428592205,.7827717662,-.0040720468,.4505937099,-.808675766)*m;}
 vec3 barFromLab(vec3 c){vec3 m=mat3(1.,1.,1.,.3963377774,-.1055613458,-.0894841775,.2158037573,-.0638541728,-1.291485548)*c;
  return max(mat3(4.0767416621,-1.2684380046,-.0041960863,-3.3077115913,2.6097574011,-.7034186147,.2309699292,-.3413193965,1.7076147010)*(m*m*m),0.);}
-// Ramp k of the strip, s running 0 to 1 along it: cool out of the dark, warm all through, or hot out of the dark. All end pale. Premultiplied.
-vec4 barRampAt(float k,float s){
- k=mod(k,6.);if(k==4.)s=1.-s;
- int kind=int(mod(k,3.));vec3 lab=vec3(0.);float sum=0.,strong=0.;
+// A long blend through four palette colours, s running 0 to 1.
+vec3 barLab[5];float barHue[5];
+vec3 barChain(ivec4 stops,float s){
+ vec3 lab=vec3(0.);float sum=0.,strong=0.;
  for(int i=0;i<4;i++){
-  int stop=i==3?3:kind==0?(i==2?4:2):kind==1?(i==0?0:i==1?1:4):(i==2?1:0);
   // Every colour fades in and out of the next as a bell, so there is no point where the blend changes pace.
-  float d=s*3.-float(i),w=exp(-2.7*d*d);vec3 c=barToLab(uPalette[stop]);lab+=c*w;strong+=length(c.yz)*w;sum+=w;
+  float d=s*3.-float(i),w=exp(-2.7*d*d);lab+=barLab[stops[i]]*w;strong+=barHue[stops[i]]*w;sum+=w;
  }
- lab/=sum;lab.yz*=clamp(mix(1.,strong/sum/max(length(lab.yz),1e-3),.9),1.,2.);
- float on=kind==1?1.:smoothstep(0.,.58,s);on*=mix(1.,on,.5);
- return vec4(barFromLab(lab)*on,on);
+ lab/=sum;lab.yz*=clamp(mix(1.,strong/sum/max(length(lab.yz),1e-3),.9),1.,2.);return barFromLab(lab);
 }
-// A strip of six long colour ramps of uneven length, each cut clean where the next begins; blocks show the same strip from different places.
-float barRampEdge(float i){return i+(hash21(vec2(mod(i,6.)+3.,5.7))-.5)*.8;}
+// The score of light: 16 bands, from broad glowing fields to razor lines, most of them parted by black.
+// x: size. y: 0 black, 1 cool rising out of the dark, 2 white-hot, 3 hot, 4 pale field, 5 cool line, 6 warm rising out of the dark, 7 a hot foot turning cool.
+const int BANDS=16;
+const vec2 barScore[BANDS]=vec2[](vec2(1.5,1.),vec2(.12,0.),vec2(.07,3.),vec2(.1,0.),vec2(.8,2.),vec2(.45,0.),vec2(.04,5.),vec2(.12,0.),vec2(2.6,4.),vec2(.12,0.),vec2(.16,3.),vec2(.8,0.),vec2(.7,6.),vec2(.1,0.),vec2(.05,5.),vec2(1.,7.));
+float barSize[BANDS],barTotal;
+// Swell: every band breathes in and out on its own whole number of trips.
+// The palette is converted once here, since every band blends it.
+void barTune(){for(int i=0;i<5;i++){barLab[i]=barToLab(uPalette[i]);barHue[i]=length(barLab[i].yz);}barTotal=0.;for(int i=0;i<BANDS;i++){float h=hash21(vec2(float(i)+3.,8.1));barSize[i]=barScore[i].x*(1.+.8*uBarSwell*uMotion*sin(TAU*(barTime*(1.+floor(h*2.99))+h*7.)));barTotal+=barSize[i];}}
+float barSoftBox(float s,float e){return smoothstep(0.,e,s)*smoothstep(0.,e,1.-s);}
+vec4 barBand(int k,float s){
+ int kind=int(barScore[k].y);vec3 c;float on=1.;
+ if(kind==0)return vec4(0.);
+ if(kind==1){on=smoothstep(0.,.7,s);c=barChain(ivec4(2,2,4,3),s*.8);}
+ else if(kind==6){on=smoothstep(0.,.6,s);c=barChain(ivec4(0,0,1,3),s);}
+ else if(kind==7){on=smoothstep(1.,.45,s);c=barChain(ivec4(0,4,2,2),s);}
+ else if(kind==4){on=smoothstep(-.12,.3,s)*smoothstep(1.,.84,s);c=mix(barChain(ivec4(2,4,3,3),s*1.1),uPalette[1],.9*smoothstep(.66,1.,s)*smoothstep(.66,1.,s));}
+ else if(kind==3)c=mix(uPalette[0],uPalette[1],.2*barSoftBox(s,.5));
+ else if(kind==5)c=uPalette[4];
+ else{
+  // White light splits at its edges: the warm side of the spectrum above, the cool side below.
+  float core=barSoftBox(s,.42),warm=max(barSoftBox(clamp(s+.16,0.,1.),.42)-core,0.),cool=max(barSoftBox(clamp(s-.16,0.,1.),.42)-core,0.);
+  c=uPalette[3]*core+uPalette[1]*warm*1.3+uPalette[4]*cool*1.3;on=clamp(max(c.r,max(c.g,c.b)),0.,1.);return vec4(c,on);
+ }
+ return vec4(c*on,on);
+}
 vec4 barRamp(float w,float px,float id){
- w+=6.*(id+uBarScroll*barTime);
- float i=floor(w),lo=barRampEdge(i),hi=barRampEdge(i+1.);
- if(w<lo){i-=1.;hi=lo;lo=barRampEdge(i);}else if(w>=hi){i+=1.;lo=hi;hi=barRampEdge(i+1.);}
- vec4 c=barRampAt(i,(w-lo)/(hi-lo));
- // The cut is one pixel wide; Melt softens it.
- float side=w-lo<hi-w?-1.:1.,soft=max(px*.5,.22*uBarMelt),d=min(w-lo,hi-w);
- return d<soft?mix(c,barRampAt(i+side,side<0.?1.:0.),.5-.5*smoothstep(0.,soft,d)):c;
+ float x=fract(id+uBarScroll*barTime+w*3./8.69)*barTotal,soft=max(px*1.5,.3*uBarMelt),at=0.,side=0.;vec4 c=vec4(0.);
+ // Each band's exact share of a soft window: one pixel wide, or wider with Melt. Lines finer than the window keep their light.
+ for(int k=0;k<BANDS;k++){
+  float size=barSize[k],d=x-at-size*.5;at+=size;d-=barTotal*floor(d/barTotal+.5);
+  float share=smoothstep(-soft,soft,d+size*.5)-smoothstep(-soft,soft,d-size*.5);if(share<=0.)continue;
+  vec4 band=barBand(k,clamp(d/size+.5,0.,1.))*share;c+=band;side+=band.a*d/size;
+ }
+ // Where pale light dies away it splits into colour, warm above and cool below, instead of going grey.
+ float pale=smoothstep(.2,.8,min(c.r,min(c.g,c.b))/max(max(c.r,max(c.g,c.b)),1e-4));
+ c.rgb=mix(c.rgb,mix(uPalette[4],uPalette[1],smoothstep(-.3,.3,side/max(c.a,1e-4)))*c.a,pale*smoothstep(.95,.35,c.a));
+ return c;
 }
 // Share of a line grid inside a pixel: exact, so lines finer than a pixel turn into an even tint instead of moire.
 float barLines(float x,float duty,float w){w=max(w,1e-4);vec2 q=vec2(x-w*.5,x+w*.5),area=floor(q)*duty+min(fract(q),vec2(duty));return clamp((area.y-area.x)/w,0.,1.);}
@@ -259,10 +283,12 @@ vec4 barRow(float line,float u,float y,float v){
  float wrap=uBarFlow>1.5?8.:5.+floor(hash21(vec2(row,11.))*4.),way=hash21(vec2(row,13.))<.5&&uBarShape!=4.&&uBarFlow<.5?-1.:1.;
  float x=u/uBarWidth+hash21(vec2(row,17.))*wrap+way*uBarSlide*wrap*barTime;
  float i=floor(x),lo=barEdge(i,row,wrap),hi=barEdge(i+1.,row,wrap);
+ // At full width one block is the whole row.
+ bool whole=uBarWidth>=2.5;if(whole){x=.5+clamp(u*.12,-.49,.49);i=lo=0.;hi=1.;}
  if(x<lo){i-=1.;hi=lo;lo=barEdge(i,row,wrap);}else if(x>=hi){i+=1.;lo=hi;hi=barEdge(i+1.,row,wrap);}
  barAcross=barPx*barAlong/(uBarWidth*(hi-lo));if(min(x-lo,hi-x)<barAcross*(hi-lo))barNear=true;
  vec4 c=barStrike(barFill(vec2(mod(i,wrap),row),(x-lo)/(hi-lo),y,v),i,wrap,row);
- if(uBarMelt<=0.)return c;
+ if(uBarMelt<=0.||whole)return c;
  float side=x-lo<hi-x?-1.:1.,edge=side<0.?lo:hi,far=barEdge(side<0.?i-1.:i+2.,row,wrap);
  float reach=uBarMelt*.5*min(hi-lo,abs(far-edge)),d=abs(x-edge);
  if(d>=reach)return c;
@@ -290,6 +316,11 @@ vec2 barLayout(float kind,vec2 p){
  vec2 a=abs(p);
  if(kind<2.5)return vec2(a.x-a.y,a.x+a.y)*.72;
  if(kind<3.5)return vec2(p.x,p.y+a.x*.6);
+ if(kind>5.5){
+  // Hall: one wall running away to the left. Corner: two walls running away to where they meet. The wall is one unit tall.
+  float t=kind<6.5?p.x/uAspect+.5:abs(p.x-uMotion*.05*uAspect*sin(TAU*barTime))/uAspect*2.,tall=kind<6.5?mix(.24,.8,t):mix(.36,.92,t);
+  tall=max(tall,.06);barPx=barPixel/tall;barAlong=1./tall;return vec2(kind<6.5?.62/tall:sign(p.x)*(.7/tall-3.),(p.y-.06)/tall);
+ }
  // A corridor: rows run along its walls, floor and ceiling toward a vanishing point that sways.
  p-=uMotion*vec2(.16*uAspect*sin(TAU*barTime),.1*sin(TAU*2.*barTime));
  vec2 e=p/(vec2(uAspect,1.)*.5);a=abs(e);
@@ -299,7 +330,7 @@ vec2 barLayout(float kind,vec2 p){
 }
 vec2 barPlace(vec2 p){
  barAlong=barFog=1.;barPx=barPixel;
- if(uBarShape<4.5)return barLayout(uBarShape,p);
+ if(uBarShape<4.5||uBarShape>5.5)return barLayout(uBarShape,p);
  float at=barTime*5.,k=mod(floor(at),5.),to=smoothstep(.55,1.,fract(at));
  if(to<=0.)return barLayout(k,p);
  vec2 a=barLayout(k,p),b=barLayout(mod(k+1.,5.),p);
@@ -307,17 +338,35 @@ vec2 barPlace(vec2 p){
  barFog=mix(1.,barFog,k>3.5?1.-to:k>2.5?to:0.);
  return mix(a,b,to);
 }
+// Dark gloss: pale light sinks toward the cool colour instead of going grey.
+vec4 barGloss(vec4 c){float grey=min(c.r,min(c.g,c.b));c.rgb=c.rgb-grey*.6+uPalette[2]*grey*.45;return c;}
+// The wall, the polished floor in front of it, and in a Hall or Corner the ceiling that catches its light.
+vec4 barScene(vec2 p){
+ vec2 q=barPlace(p);bool room=uBarShape>5.5;float ground=room?-.5:-.22,below=ground-q.y,top=room?.5:mix(.5,.34,uBarFloor),above=room||uBarFloor>0.?q.y-top:-1.;
+ // Where wall meets floor or ceiling the picture turns a corner, so that line is smoothed too.
+ if((room||uBarFloor>0.)&&min(abs(below),abs(above))<barPx)barNear=true;
+ if(below>0.&&(room||uBarFloor>0.)){
+  // Ripples widen toward the viewer.
+  float wave=sin(q.x*9.+2.*sin(q.x*3.1+TAU*barTime)+below*14.)+.5*sin(q.x*31.-below*23.-TAU*barTime);
+  q.y=ground+max(below+wave*.009*min(below*5.,1.),0.);barPx*=2.;
+  return barGloss(barWall(q)*barFog*uBarFloor*.7*exp(-1.9*below));
+ }
+ // The ceiling catches a wide blur of the top of the wall, so it drifts in colour and never flashes.
+ if(above>0.){bool near=barNear;q.y=top-.1;barPx=.09;vec4 c=barGloss(barWall(q)*(room?.14*exp(-5.*above):.1*exp(-14.*above)));barNear=near;return c;}
+ return barWall(q)*barFog;
+}
 void main(){
  vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);barTime=uMotion>0.?uPhase/TAU:0.;barPixel=max(length(dx),length(dy));
  // Fills smooth their own edges; only pixels on the edge of a block take four samples, and a melted wall has no such edges.
- barNear=false;vec4 sum=barWall(barPlace(p))*barFog;
+ barTune();barNear=false;vec4 sum=barScene(p);
  if(barNear&&uBarMelt<.03){
   sum=vec4(0.);
-  for(int i=0;i<4;i++){vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(.125,.375):vec2(-.375,.125);sum+=barWall(barPlace(p+dx*o.x+dy*o.y))*barFog;}
+  for(int i=0;i<4;i++){vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(.125,.375):vec2(-.375,.125);sum+=barScene(p+dx*o.x+dy*o.y);}
   sum*=.25;
  }
  // Height closes the wall to a band along the rows, whatever way Direction turns them.
- if(uBarOpen<1.){float reach=.5*(abs(dx.y)*uResolution.x+abs(dy.y)*uResolution.y)*uBarOpen;sum*=clamp((reach-abs(p.y))/max(barPixel,1e-6)+.5,0.,1.);}outputField(sum.rgb/max(sum.a,1e-4),sum.a);
+ if(uBarOpen<1.){float reach=.5*(abs(dx.y)*uResolution.x+abs(dy.y)*uResolution.y)*uBarOpen;sum*=clamp((reach-abs(p.y))/max(barPixel,1e-6)+.5,0.,1.);}
+ outputField(sum.rgb/max(sum.a,1e-4),sum.a);
 }`,
 dotlattice:/* glsl */`
 // Straight columns of round dots. A turning height field slides each dot up its column, so one side of the relief packs
