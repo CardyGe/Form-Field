@@ -254,15 +254,15 @@ A marbled field seen through reeded glass: vertical ribs that bend the picture b
 
 ## Louvre Totem, Wave Strands, Lens Lantern, Agate and Dot Lattice
 
-Five instruments with six looks each. All five close exactly with the loop, hold completely still at Motion 0, take every colour from the layer's palette, and work as an overlay at Field background 0.
+Five instruments with six looks each, eight for Agate. All five close exactly with the loop, hold completely still at Motion 0, take every colour from the layer's palette, and work as an overlay at Field background 0.
 
 - **Louvre Totem:** a glowing 3D figure seen through stacked lens slats. *Figure* holds one shape or changes through them slat by slat (*Sweep*). *Slat lens* and *Slat slip* decide how far the slats break the figure up.
 - **Wave Strands:** rows of bending bands with light travelling along them. *Bend*, *Curve* and *Swing* shape the wave; *Twinkle* and *Contrast* decide how much of it falls into the dark.
-- **Lens Lantern:** a lamp of rising colour behind glass rods. *Lens power* bends the lamp in each rod, *Prism* splits its edges into colour, and *Rise* sends the colour up through it.
-- **Agate:** thick, wandering rings around one to five *Eyes*. *Finish* switches between Film, Neon, Thermal and Paper.
+- **Lens Lantern:** a lamp of rising colour behind glass rods. *Lens power* bends the lamp in each rod, *Prism* splits its edges into colour, *Back glass* adds a cooler copy behind that bends the other way, and *Rise* sends the colour up through it.
+- **Agate:** thick, wandering rings around one to five *Eyes*. *Finish* switches between Film, Neon, Thermal and Paper. *View* switches from Flat to Tunnel, a dive down a pipe papered with the rings, with *Travel* for its speed.
 - **Dot Lattice:** a wall of dots folded by a hidden *Relief* (pyramid, cone, ridge or dunes). *Fold* packs dots into bars on one side and spreads them on the other, *Colour split* pulls the three colours apart there, and *Pulses* sets how many waves of light pass each loop.
 
-Waves of light in Dot Lattice, and in Louvre Totem's *Colour cycles*, cover most of the frame. A high count on a short loop, or a fast Perform speed, can make them flash.
+Waves of light in Dot Lattice, and in Louvre Totem's *Colour cycles*, cover most of the frame. A high count on a short loop, or a fast Perform speed, can make them flash. Check Set warns when a clip's own settings pass three flashes a second; it does not count live moves or sound links.
 
 ## Live
 
