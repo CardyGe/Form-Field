@@ -25,17 +25,18 @@ app.setName('Form & Field');
 // the stage itself. Perform plays up to 24 instruments beside the stage (scripts/verify-perform-contexts.mjs).
 app.commandLine.appendSwitch('max-active-webgl-contexts', '32');
 const explicitUserData = app.commandLine.getSwitchValue('user-data-dir');
-if (explicitUserData) {
-  if (!path.isAbsolute(explicitUserData)) throw new Error('--user-data-dir must be an absolute path.');
-  mkdirSync(explicitUserData, { recursive: true });
-  app.setPath('userData', explicitUserData);
-} else {
-  // Never the show build's folder: see user-data.cjs.
-  const showBuildData = app.getPath('userData'), own = userData.userDataFor(app.getPath('appData'));
-  mkdirSync(own, { recursive: true });
-  app.setPath('userData', own);
-  userData.seedUserData(showBuildData, own);
+if (explicitUserData && !path.isAbsolute(explicitUserData)) throw new Error('--user-data-dir must be an absolute path.');
+// Without the switch, never the show build's folder: see user-data.cjs.
+const showBuildData = app.getPath('userData'), ownData = explicitUserData || userData.userDataFor(app.getPath('appData'));
+mkdirSync(ownData, { recursive: true });
+app.setPath('userData', ownData);
+// One copy per data folder, asked before anything in it is read or written: two would overwrite each other's autosave, show and export jobs.
+if (!app.requestSingleInstanceLock()) {
+  dialog.showErrorBox('Form & Field is already open', 'Another copy of Form & Field is open. Quit it first, then open this one.');
+  app.exit();
+  return;
 }
+if (!explicitUserData) userData.seedUserData(showBuildData, ownData);
 let window;
 let manager;
 let liveControl;
@@ -317,6 +318,12 @@ app.whenReady().then(async () => {
   setMenu([]);
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  // Another copy was opened on this data folder, and is told to wait: the studio window comes forward.
+  app.on('second-instance', () => {
+    if (!window || window.isDestroyed()) { createWindow(); return; }
+    if (window.isMinimized()) window.restore();
+    window.show(); window.focus();
+  });
 }).catch(error => { console.error(error); dialog.showErrorBox('Form & Field could not start', error.message); app.quit(); });
 
 app.on('window-all-closed', () => {
