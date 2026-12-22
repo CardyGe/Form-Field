@@ -68,6 +68,7 @@ test('L shows and hides the library on every workspace, never while typing or ov
   assert.deepEqual(library, ['toggle', 'toggle', 'toggle', 'toggle']);
   assert.equal(r.resolve(l, { workspace: 'map', typing: true })?.run({ workspace: 'map', typing: true }, true, { target: { tagName: 'INPUT', type: 'text' } } as unknown as KeyboardEvent), false, 'l types in a text field');
   assert.equal(r.resolve(l, { workspace: 'studio', typing: false, exportOpen: true }), null, 'the export dialog keeps its keys');
+  for (const workspace of WORKSPACES) assert.equal(r.resolve(l, { workspace, typing: false, focusMode: true })?.id, workspace === 'studio' ? undefined : 'view.library', `focus mode in Create hides the library there only: ${workspace}`);
   assert.equal(r.all().find(c => c.id === 'view.library')?.title, 'Library');
 });
 

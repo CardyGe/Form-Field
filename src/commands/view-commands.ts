@@ -41,6 +41,8 @@ export function workspaceCommands(api: WorkspaceApi): Command[] {
     go('live', 'Camera', 2, ['Live']),
     go('map', 'Map', 3, ['Mapping']),
     go('perform', 'Perform', 4, ['Show']),
-    { id: 'view.library', title: 'Library', group: 'View', keys: ['L'], when: c => notExporting(c) && !c.focusMode, aliases: ['Looks'], inText: true, run: (_c, _down, e) => { if (e && viewKeyBlocked(e.target)) return false; api.toggleLibrary(); } },
+    { id: 'view.library', title: 'Library', group: 'View', keys: ['L'], aliases: ['Looks'],
+      // Only Create's focus mode hides the library.
+      when: c => notExporting(c) && !(c.workspace === 'studio' && c.focusMode), inText: true, run: (_c, _down, e) => { if (e && viewKeyBlocked(e.target)) return false; api.toggleLibrary(); } },
   ];
 }
