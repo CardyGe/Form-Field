@@ -1383,6 +1383,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
         this.plainOver.uniforms.uBelow.value = below.texture; this.plainOver.uniforms.uSource.value = signalled;
         this.draw(this.plainOver, next);
         [below, next] = [next, below];
+        hasBelow = true;
         continue;
       }
       const u = this.composite.uniforms;

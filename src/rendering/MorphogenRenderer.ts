@@ -17,12 +17,14 @@ const WARM_LIMIT = 240;
 const WARM_MS = 10_000;
 const NO_INPUT = { flow: null, people: null, impulse: 0, seedBurst: 0 };
 
-interface Field { engine: MorphEngine; time: number; at: number | null; phase: number | null; frame: number }
+/** `drawn`: the size and settings of the last step; null before the first, which seeds the engine. */
+interface Field { engine: MorphEngine; drawn: string | null; time: number; at: number | null; phase: number | null; frame: number }
 
 const played = (layer: Layer): MorphParams => {
   const own = validateMorphParams({ ...layer.params, seed: Math.round(layer.params.seed ?? 1) % 10000 });
   return applyMacros(own, macrosFrom(own));
 };
+const settings = (layer: Layer, width: number, height: number): string => `${width}x${height}:${JSON.stringify(layer.params)}`;
 /** A new seed is a new pattern: it forms on its own engine while the old one stays on the wall. */
 export const morphogenKey = (layer: Layer): string => `${layer.id}:${Math.round(layer.params.seed ?? 1) % 10000}`;
 
@@ -43,7 +45,7 @@ export class MorphogenRenderer {
     this.passes ??= new Passes(renderer);
     const key = morphogenKey(layer);
     let field = this.fields.get(key);
-    if (!field) { field = { engine: new MorphEngine(this.passes, width, height), time: 0, at: null, phase: null, frame: -1 }; this.fields.set(key, field); }
+    if (!field) { field = { engine: new MorphEngine(this.passes, width, height), drawn: null, time: 0, at: null, phase: null, frame: -1 }; this.fields.set(key, field); }
     else field.engine.resize(width, height);
     return field;
   }
@@ -52,9 +54,10 @@ export class MorphogenRenderer {
   async warm(renderer: THREE.WebGLRenderer, layers: readonly Layer[], width: number, height: number, pause: () => Promise<void>, wanted: () => boolean): Promise<void> {
     for (const layer of layers) {
       const field = this.field(renderer, layer, width, height), until = performance.now() + WARM_MS;
-      // A fresh engine reads as ready until its first step seeds it, so it always takes at least one. Steps refused while shaders link do not count.
-      for (let steps = 0; steps < WARM_LIMIT && (steps === 0 || !field.engine.ready) && wanted() && performance.now() < until;) {
-        try { field.time += 1 / 60; field.engine.step(1 / 60, field.time, played(layer), NO_INPUT, ON_TIME_MS); steps++; }
+      // A fresh engine reads as ready until its first step seeds it, so it always takes one. A formed pattern takes none: an export
+      // prepares every frame, and a step here would run it fast. Steps refused while shaders link do not count.
+      for (let steps = 0; steps < WARM_LIMIT && (field.drawn === null || !field.engine.ready) && wanted() && performance.now() < until;) {
+        try { this.step(field, layer, width, height, 1 / 60, ON_TIME_MS); steps++; }
         catch (error) { if (!(error instanceof ProgramsCompiling)) throw error; }
         await pause();
       }
@@ -73,10 +76,19 @@ export class MorphogenRenderer {
       seconds = Math.min(MAX_STEP, step);
     } else seconds = field.at === null ? 1 / 60 : Math.min(MAX_STEP, Math.max(0, (now - field.at) / 1000));
     field.at = now; field.phase = timing.phase;
-    if (!timing.playing && !timing.exporting) return field.engine.output;
-    field.time += seconds;
-    field.engine.step(seconds, field.time, played(layer), NO_INPUT, timing.exporting ? ON_TIME_MS : seconds * 1000);
+    if (!timing.playing && !timing.exporting) {
+      // A paused picture still answers an edit or a new size, one step for each.
+      if (field.drawn !== settings(layer, width, height)) this.step(field, layer, width, height, 1 / 60, ON_TIME_MS);
+      return field.engine.output;
+    }
+    this.step(field, layer, width, height, seconds, timing.exporting ? ON_TIME_MS : seconds * 1000);
     return field.engine.output;
+  }
+
+  private step(field: Field, layer: Layer, width: number, height: number, seconds: number, frameMs: number): void {
+    field.time += seconds;
+    field.engine.step(seconds, field.time, played(layer), NO_INPUT, frameMs);
+    field.drawn = settings(layer, width, height);
   }
 
   keep(keys: ReadonlySet<string>): void { for (const [key, field] of this.fields) if (!keys.has(key)) { field.engine.dispose(); this.fields.delete(key); } }
