@@ -137,7 +137,7 @@ describe('rehearsal start', () => {
     const detector = beatOf(engine);
     engine.audio.pauseFile(false);
     assert.equal(beatOf(engine), detector);
-    assert.deepEqual(engine.audio.read(), { bass: 0, mids: 0, highs: 0, level: 0 }, 'sound was read before playback resumed');
+    assert.deepEqual(engine.audio.read(), { bass: 0, mids: 0, highs: 0, level: 0, spectrum: new Array(16).fill(0) }, 'sound was read before playback resumed');
     FakeElement.made[0].dispatchEvent(new Event('playing'));
     assert.notEqual(beatOf(engine), detector);
   });

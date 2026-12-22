@@ -77,9 +77,10 @@ try{
       if(d.key==='keyMix'&&q.layers[0].kind==='rings')q.layers[0].params.keyLow=.5;}
      a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=['hue','rotation','lightAngle','flowDirection','prismAngle','strandWaveAngle','formLight','strataAngle'].includes(d.key)?0:d.key==='sheenAngle'?.7:d.key==='toonOutlineColor'?1:d.key==='facetTwist'?.31:['phaseOffset','toonOffset'].includes(d.key)?.37:d.key==='strataPush'?.5:d.max;
      // Evolving ink only reaches the central obstacle later in the clip.
-     const at=['surfaceHole','ageColour'].includes(d.key)?5.5:['snap','barShape'].includes(d.key)?1.78:.7;const size=['fluted','dotlattice','chromablocks'].includes(a.layers[0].kind)?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
+     const at=['surfaceHole','ageColour'].includes(d.key)?5.5:['snap','barShape'].includes(d.key)?1.78:.7;const size=['fluted','dotlattice','chromablocks','moire','soundtunnel'].includes(a.layers[0].kind)?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
       // Rings Playback acts only on the live clock: an export has none and draws Endless as Loop, so here it is the same picture.
-      if(!(difference>.0000001||d.key==='ringPlayback'))results.push({inactive:d.key});results.push({control:d.key,difference});
+      // Sound response and Sound delay act only on live sound, which an export never has.
+      if(!(difference>.0000001||['ringPlayback','soundReact','soundDelay'].includes(d.key)))results.push({inactive:d.key});results.push({control:d.key,difference});
     }return results;
    },info.looks[0].id);report.checks.push({controls:info.kind,checks:result});const inactive=result.flatMap(r=>r.inactive??[]);if(inactive.length)throw Error(info.kind+' inactive controls: '+inactive.join(', '));console.log('Controls '+info.kind);
   }
@@ -101,6 +102,14 @@ try{
   }
   return results;
  });report.checks.push({opticalReuse:optics});console.log('Existing Surface and Oil optical controls passed');
+ // Sound Tunnel takes mixed grey out of its light. A soft colour somebody picks must still come out as that colour.
+ const soft=await page.evaluate(async()=>{
+  const {m,exr,check}=window.qa,p={...m.createProject(),transparent:true,layers:[m.applyPreset(m.createLayer('soundtunnel'),'tunnel-afterglow')]};
+  p.layers[0].palette=['#ffd6c9','#ffd6c9','#ffd6c9','#ffd6c9','#ffd6c9','#000000'];
+  const pixels=await exr(p,.7,480,270),sum=[0,0,0];for(let i=0;i<pixels.length;i++)if(i%4<3)sum[i%4]+=pixels[i];
+  const green=sum[1]/sum[0],blue=sum[2]/sum[0];
+  check(Math.abs(green-.672)<.08&&Math.abs(blue-.584)<.08,`Sound Tunnel shifts a soft palette: ${green}, ${blue}`);return {green,blue};
+ });report.checks.push({softPalette:soft});console.log('Sound Tunnel keeps a soft palette',JSON.stringify(soft));
  const resources=await page.evaluate(async()=>{
   const {m,r,project,exr,check,delta}=window.qa,p=project('ivory-coral');
   const a=await exr(p);const counts=[];

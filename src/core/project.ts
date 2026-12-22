@@ -636,7 +636,7 @@ export function visibleParameterDefinitions(layer: Layer): ParameterDefinition[]
     (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (strata || !STRATA_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
 }
 /** Instruments whose own controls share a prefix: the shared lighting and Organic controls do nothing there. */
-const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/, chromablocks: /^bar[A-Z]/ };
+const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/, chromablocks: /^bar[A-Z]/, moire: /^moire/ };
 function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const definitions = parameterDefinitions(layer.kind);
   if (layer.kind === 'surface') return definitions.filter(d => surfaceParameterVisible(layer.params, d.key))
@@ -672,6 +672,10 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   if(layer.kind==='fluted'){
     const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure','stretch','warp','warpScale','twist','flowDirection',...FINISH_KEYS]);
     return definitions.filter(d=>/^(flute|pane[A-Z]|marble|glass)/.test(d.key)||keys.has(d.key));
+  }
+  if(layer.kind==='soundtunnel'){
+    const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
+    return definitions.filter(d=>d.key.startsWith('sound')||keys.has(d.key));
   }
   if(layer.kind==='strata'){
     const keys=new Set(['scale','rotation','motion','cycles','phaseOffset','saturation','hue','exposure','stretch','warp','warpScale','twist',...FINISH_KEYS]),form=Math.round(layer.params.formKind??2);
@@ -1055,7 +1059,7 @@ export function clampParameter(value: number, definition: ParameterDefinition): 
 }
 
 // Identity, coverage and Julia topology are deliberate composition choices.
-const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'barShape', 'barSlide', 'barScroll', 'barSteps', 'barCycle', 'barTravel', 'barHits', 'barFlow', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount']);
+const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'moireForm','moireSafety','input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'soundStart', 'soundReact', 'soundDelay', 'soundDots', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'barShape', 'barSlide', 'barScroll', 'barSteps', 'barCycle', 'barTravel', 'barHits', 'barFlow', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount']);
 const VARIATION_OFF_VALUES: Record<string, number> = { slitChroma: 0, slitZoom: 0, slitReach: 1, glowSpread: 0, glowStreak: 0, ringTear: 0 };
 export type VariationLocks = { palette: boolean; structure: boolean; motion: boolean; material: boolean };
 

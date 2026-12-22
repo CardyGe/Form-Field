@@ -22,6 +22,7 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   glitchtunnel: ['tunnelZoom', 'glitch'],
   rings: ['ringsHigh', 'prismAmount'],
   fluted: ['fluteWidth', 'paneOpen'],
+  soundtunnel: ['soundView', 'soundTilt'],
   louvre: ['totemSize', 'slatLens'],
   strands: ['strandBend', 'strandSpark'],
   lantern: ['lampHeat', 'rodPower'],
@@ -29,6 +30,7 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   dotlattice: ['dotSize', 'dotFold'],
   chromablocks: ['barWidth', 'barRows'],
   strata: ['formTurn', 'formNod', 'formBulk', 'formSpread', 'formFold'],
+  moire: ['moireDetune', 'moireOffset'],
   kaleidoscope: ['twist', 'lens'],
 };
 

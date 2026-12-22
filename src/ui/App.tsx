@@ -33,6 +33,7 @@ import { StudioRenderer } from '../rendering/StudioRenderer';
 import { Preview } from './Preview';
 import { ReactDevices } from './ReactControls';
 import { reactivity, type ReactivityEngine } from '../react/engine';
+import { usesTunnelAudio } from '../react/tunnel-audio';
 import { usesTileLightAudio } from '../react/tile-light';
 import { MeterStore } from '../react/meter';
 import { reconcileTile, tileBlockers } from '../core/tile-edges';
@@ -267,7 +268,7 @@ const defaultMod = (kind: Modulation['kind']): Modulation => ({ kind, cycles: 1,
 
 const instrumentThumbnails = import.meta.glob<string>('./assets/instruments/*.png', { eager: true, query: '?url', import: 'default' });
 const projectionThumbnails = import.meta.glob<string>('./assets/projection/*.png', { eager: true, query: '?url', import: 'default' });
-const startingLooks:Partial<Record<LayerKind,string>>={livingink:'tidal-pigment',relief:'breathing-facade',kaleidoscope:'kaleido-neon-bloom',orbital:'orbital-wall-blueprint',louvre:'louvre-totem',strands:'wave-strands',lantern:'lens-lantern',agate:'agate-film',dotlattice:'dot-blackbody',chromablocks:'chroma-hall',strata:'strata-pillar'};
+const startingLooks:Partial<Record<LayerKind,string>>={livingink:'tidal-pigment',relief:'breathing-facade',kaleidoscope:'kaleido-neon-bloom',orbital:'orbital-wall-blueprint',louvre:'louvre-totem',strands:'wave-strands',lantern:'lens-lantern',agate:'agate-film',dotlattice:'dot-blackbody',chromablocks:'chroma-hall',strata:'strata-pillar',moire:'moire-rings',soundtunnel:'tunnel-afterglow'};
 const instrumentCatalogue = [
   { kind: 'surface', name: 'Surface', caption: '4 patterns · 12 variants', image: surfaceThumb, label: 'Add surface' },
   { kind: 'sculpture', name: 'Sculpture', caption: 'Shell · bloom · ribbon · knot · foil', image: sculptureThumb, label: 'Add sculpture' },
@@ -321,17 +322,18 @@ export default function App() {
   const hasEmber = project.layers.some(l => l.visible && l.kind === 'scope' && l.params.scopeMode === 1);
   const hasMeridian = project.layers.some(listensToMusic);
   const hasTileAudio = project.layers.some(usesTileLightAudio);
+  const hasTunnel = project.layers.some(usesTunnelAudio);
   const flashGuardOn = project.layers.some(l => l.visible && l.kind === 'meridian' && (l.params.safetyFlashGuard ?? MERIDIAN_DEFAULTS.safetyFlashGuard) >= .5);
   // The status line's flash guard while Create shows; Camera, Map and Perform set their own.
   useFlashGuardStatus(mode !== 'studio' ? undefined : project.layers.some(l => l.visible && l.kind === 'meridian') ? flashGuardOn : null);
   useEffect(() => {
-    if (!emberSound || mode !== 'studio' || !(hasEmber || hasMeridian || hasTileAudio)) return;
+    if (!emberSound || mode !== 'studio' || !(hasEmber || hasMeridian || hasTileAudio || hasTunnel)) return;
     let shown = 0;
     return emberSound.subscribe(signals => {
       const now = performance.now();
       if (now - shown > 100) { shown = now; emberMeters.set(signals); }
     });
-  }, [emberSound, emberMeters, mode, hasEmber, hasMeridian, hasTileAudio]);
+  }, [emberSound, emberMeters, mode, hasEmber, hasMeridian, hasTileAudio, hasTunnel]);
   /** A Map shape's composition being edited here. Studio's own project is set aside meanwhile, and saved, not this one. */
   const [shapeEdit, setShapeEdit] = useState<ShapeEdit | null>(null);
   const shapeEditRef = useRef<ShapeEdit | null>(null);
@@ -799,6 +801,10 @@ export default function App() {
             <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
             <p className="muted-text">Sound lifts highlights in playback; export keeps loop timing.</p>
           </>}
+          tunnelAudioSlot={<details className="control-section" open><summary>Sound input</summary>
+            <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
+            <p className="muted-text">Drives playback; exports use the built-in rhythm.</p>
+          </details>}
           scopeAudioSlot={<details className="control-section"><summary>Smoke audio input</summary>
             <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
             <p className="muted-text">Drives playback; exports use the looping phrase.</p>

@@ -14,8 +14,10 @@ import { INSTRUMENTS, isInstrument } from '../core/instruments';
 import { MORPH_CHOICES } from '../morphogen/studio';
 import { RING_TIERS } from '../core/rings';
 import { FLUTE_CHOICES, fluteLimitNote } from '../core/flutes';
+import { TUNNEL_CHOICES } from '../core/sound-tunnel';
 import { StrataSection } from './StrataSection';
 import { ownsStrata } from '../rendering/strata';
+import { MOIRE_CHOICES, moireLimitNote } from '../core/moire';
 import { ORBIT_CHOICES, ORBIT_LOOKS, ORBIT_PALETTES, ORBIT_SWATCHES, recallOrbitalLook, type OrbitalLookLocks } from '../core/orbital';
 import { GRAPHIC_FAMILIES, GRAPHIC_VARIANTS, GRAPHIC_LOOKS, CELL_WAVE_PALETTES, CELL_AUDIO_SOURCES, CELL_LIGHT_LAYOUTS, CELL_LIGHT_CYCLES, isCellWave } from '../core/graphics';
 import { ParamLinks, ParamLinkButton } from './ParamLink';
@@ -38,7 +40,7 @@ export const graphicChoiceKeys = ['profile', 'fill', 'sweep', 'corners', 'cellAu
 const RING_CHOICES: Record<string, string[]> = { ringSafety: RING_TIERS.map(t => t.name), ringColour: ['Prism', 'Palette', 'Mono'], ringSpacing: ['Even', 'Tunnel'], ringPlayback: ['Loop', 'Endless'] };
 /** Named choices for the instruments whose whole panel is plain sliders otherwise. */
 const INSTRUMENT_CHOICES: Record<string, string[]> = { totemFigure: ['Cycle', 'Orbs', 'Crystal', 'Drop', 'Halos'], lampShape: ['Disc', 'Capsule', 'Diamond', 'Ring'], agateView: ['Flat', 'Tunnel'], agateStyle: ['Film', 'Neon', 'Thermal', 'Paper'], dotRelief: ['Pyramid', 'Cone', 'Ridge', 'Dunes', 'Twin'], barShape: ['Wall', 'Rings', 'Diamond', 'Chevron', 'Tunnel', 'Morph', 'Hall', 'Corner'], barFlow: ['Both ways', 'One way', 'In step'], formKind: ['Dunes', 'Bodies', 'Figure', 'Face to face', 'Knot'] };
-export const choiceKeys = [...Object.keys(INSTRUMENT_CHOICES),...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),...Object.keys(FLUTE_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
+export const choiceKeys = [...Object.keys(MOIRE_CHOICES),...Object.keys(INSTRUMENT_CHOICES),...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),...Object.keys(FLUTE_CHOICES),...Object.keys(TUNNEL_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
 export const super8ControlGroups: [string, string[]][] = [
   ['Paint geometry', ['scale', 'steps', 'coverage', 'erosion', 'rotation']],
   ['Paint texture', ['texture', 'textureScale', 'roughness', 'bleed', 'emulsion']],
@@ -95,7 +97,9 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     resonance: <><circle cx="12" cy="12" r="9"/><path d="M5 5c14 0 0 14 14 14M19 5C5 5 19 19 5 19"/></>,
     glitchtunnel: <><rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10.5 10.5h3v3h-3zM3 12h4M17 12h4"/></>,
     rings: <><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10"/></>,
+    soundtunnel: <><ellipse cx="6" cy="12" rx="3" ry="9"/><ellipse cx="12" cy="12" rx="3" ry="9"/><ellipse cx="18" cy="12" rx="3" ry="9"/></>,
     strata: <><path d="M4 21c0-7 3-9 8-9s8 2 8 9M7 21c0-4 2-6 5-6s5 2 5 6"/><circle cx="12" cy="7" r="5"/><path d="M9 7c1-2 5-2 6 0"/></>,
+    moire: <><circle cx="9" cy="12" r="3"/><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="3"/><circle cx="15" cy="12" r="6"/></>,
     fluted: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M12 3v18M16 3v18"/></>,
     louvre: <><path d="M8 3h8M5 7.5h14M4 12h16M5 16.5h14M8 21h8"/><circle cx="12" cy="12" r="2.5"/></>,
     strands: <><path d="M6 3c5 3 5 6 0 9s-5 6 0 9M12 3c5 3 5 6 0 9s-5 6 0 9M18 3c5 3 5 6 0 9s-5 6 0 9"/></>,
@@ -243,10 +247,10 @@ function OrbitalLookControls({ onRecall }: { onRecall: (id: string, locks: Orbit
   </details>;
 }
 
-export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscopeImage, locked = false, layer: selected, edit, onAnimateKey, onStart, onEnd, seed, duration, loopSeconds, width, height, notify, oilFine, setOilFine, imageSlot, surfaceSlot, scopeAudioSlot, graphicAudioSlot, parametersSlot, paramExtra, readOnly }: {
+export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscopeImage, locked = false, layer: selected, edit, onAnimateKey, onStart, onEnd, seed, duration, loopSeconds, width, height, notify, oilFine, setOilFine, imageSlot, surfaceSlot, scopeAudioSlot, tunnelAudioSlot, graphicAudioSlot, parametersSlot, paramExtra, readOnly }: {
   layer: Layer; edit: (change: (l: Layer) => Layer) => void; onAnimateKey?: (key: string) => void; onStart: () => void; onEnd: () => void;
   seed: number; duration: number; /** Map: how long the loop really takes at the show's speed, for Strata's Safety note. */ loopSeconds?: number; /** The project's output size: the Fluted Glass note reads limits at the shape the layer is drawn in. */ width: number; height: number; notify: (message: string) => void; oilFine: boolean; setOilFine: (change: (on: boolean) => boolean) => void;
-  imageSlot?: ReactNode; surfaceSlot?: ReactNode; scopeAudioSlot?: ReactNode; graphicAudioSlot?: ReactNode;
+  imageSlot?: ReactNode; surfaceSlot?: ReactNode; scopeAudioSlot?: ReactNode; tunnelAudioSlot?: ReactNode; graphicAudioSlot?: ReactNode;
   /** Replaces the setting groups and the seed row with an instrument's own surface. */
   parametersSlot?: ReactNode;
   paramExtra?: (d: ParameterDefinition) => ReactNode; readOnly?: (d: ParameterDefinition) => boolean;
@@ -294,6 +298,16 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
           <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={RING_CHOICES[d.key]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} /></div>
         ))}</div>}
+        {selected.kind === 'soundtunnel' && <div>{definitions.filter(d => d.key in TUNNEL_CHOICES).map(d => (
+          <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={TUNNEL_CHOICES[d.key]}
+            value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} /></div>
+        ))}</div>}
+        {selected.kind === 'moire' && <div>{definitions.filter(d => d.key in MOIRE_CHOICES).map(d => {
+          const note = d.key === 'moireSafety' && moireLimitNote(selected.params, duration, width / height, 1 / selected.transform.scale);
+          return <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={MOIRE_CHOICES[d.key]}
+            value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
+            {note && <p className="muted-text">{note}</p>}</div>;
+        })}</div>}
         {selected.kind === 'fluted' && <div>{definitions.filter(d => d.key in FLUTE_CHOICES).map(d => {
           const note = fluteLimitNote(selected.params, duration, width / height, height, 1 / selected.transform.scale);
           return <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={FLUTE_CHOICES[d.key]}
@@ -363,6 +377,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             onChange={cellLightCycles => edit(l => ({...l, params:{...l.params, cellLightCycles}}))} />
         </details>}
         {isEmber && scopeAudioSlot}
+        {selected.kind === 'soundtunnel' && tunnelAudioSlot}
         {cellWave && (selected.params.cellAudioAmount > 0 || selected.modulations.cellAudioAmount) &&
           <details className="control-section" open>
             <summary>Tile highlight audio</summary>
@@ -372,7 +387,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             {graphicAudioSlot}
           </details>}
         {selected.kind === 'super8' && <div className="super8-options"><ChoiceParameter label="Mode" name="Super 8 mode" options={SUPER8_MODES} value={selected.params.mode} onChange={mode => edit(l => ({ ...l, params: { ...l.params, mode } }))} /><ChoiceParameter label="Substrate" name="Super 8 substrate" options={['Transparent cutout', 'Painted paper']} value={selected.params.substrate} onChange={substrate => edit(l => ({ ...l, params: { ...l.params, substrate } }))} /><ChoiceParameter label="Projector view" name="Super 8 projector view" options={['Full canvas', 'Rounded gate', 'Film strip']} value={selected.params.gateMode} onChange={gateMode => edit(l => ({ ...l, params: { ...l.params, gateMode } }))} /><p>Paint holds at the film frame rate. Frame advance and shutter move between exposures. Reel turns scroll the strip; Full canvas fills the output without a border.</p></div>}
-        {isInstrument(selected.kind) && selected.params.reliefMode !== 2 && <ChoiceParameter label="Motion phrase" name="Motion phrase" options={['Steady travel','Gather and release','Drift and settle']} value={selected.params.phrase} onChange={phrase=>edit(l=>({...l,params:{...l.params,phrase}}))}/>}
+        {isInstrument(selected.kind) && selected.kind !== 'soundtunnel' && selected.params.reliefMode !== 2 && <ChoiceParameter label="Motion phrase" name="Motion phrase" options={['Steady travel','Gather and release','Drift and settle']} value={selected.params.phrase} onChange={phrase=>edit(l=>({...l,params:{...l.params,phrase}}))}/>}
         {selected.kind === 'livingink' && <>{selected.params.inkMode===2&&<ChoiceParameter label="Chemical resolution" name="Chemical resolution" options={['128 × 128','256 × 256','384 × 384']} value={selected.params.simulationQuality} onChange={simulationQuality=>edit(l=>({...l,params:{...l.params,simulationQuality}}))}/>}<ChoiceParameter label="Pigment motion" name="Pigment motion" options={['Prepared growth','Flowing pigment loop','Evolving chemistry']} value={selected.params.inkMode} onChange={inkMode=>{if(inkMode===2&&duration>60){notify('Shorten the clip to 60 seconds before enabling evolving chemistry.');return;}if(inkMode===2&&selected.modulations.scale){notify('Remove Pattern scale animation before enabling evolving chemistry.');return;}edit(l=>({...l,params:{...l.params,inkMode}}));}}/>{selected.params.inkMode===2&&<p className="motion-help">{(selected.params.loopReturn??0)>0?'Evolving chemistry grows through the loop, then recedes back to its seeds over the Loop return share, so it loops seamlessly.':'Evolving chemistry develops through this clip and stops at the end. Raise Loop return to make it loop.'} Growth and transport settings re-prepare its fixed simulation.</p>}</>}
         {selected.kind === 'relief' && <ChoiceParameter label="Relief construction" name="Relief construction" options={['Shaded field','Hinged solids','Concertina sheet']} value={selected.params.reliefMode} onChange={reliefMode=>edit(l=>({...l,params:{...l.params,reliefMode}}))}/>}
         {selected.kind === 'livingink' && <ChoiceParameter label="Growth family" name="Ink growth family" options={['Seeded cells','Fingerprints','Coral labyrinth','Cellular lace']} value={selected.params.pattern} onChange={pattern=>edit(l=>({...l,params:{...l.params,pattern}}))}/>}

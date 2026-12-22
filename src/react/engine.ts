@@ -3,7 +3,7 @@
  * into signals for Map and Live. It runs only while something listens. Device choices belong to this Mac and are kept
  * in the window's own storage.
  */
-import { AutoGain } from './features';
+import { AutoGain, SpectrumGain } from './features';
 import { BeatDetector } from './beat';
 import { TempoClock, type SavedTempoSource } from './tempo';
 import { AudioInput, TEST_TONE, type AudioStatus } from './audio';
@@ -36,6 +36,7 @@ export class ReactivityEngine {
   /** A rehearsal ended because its file could not be read. Kept until the Perform screen has said so. */
   rehearsalFault = false;
   private readonly gains = { bass: new AutoGain(), mids: new AutoGain(), highs: new AutoGain(), level: new AutoGain() };
+  private readonly spectrum = new SpectrumGain();
   private beat = new BeatDetector();
   private listeners = new Set<(signals: Signals) => void>();
   private changes = new Set<() => void>();
@@ -181,6 +182,7 @@ export class ReactivityEngine {
       out['audio.mids'] = this.gains.mids.update(sound.mids, dt);
       out['audio.highs'] = this.gains.highs.update(sound.highs, dt);
       out['audio.level'] = this.gains.level.update(sound.level, dt);
+      this.spectrum.update(sound.spectrum, dt).forEach((v, i) => { out[`audio.band.${i}`] = v; });
       const { onset, followOnset, strength } = this.beat.update(sound.bass, t);
       const beat = this.beat.state(t);
       if (onset) this.tempo.detected(t, beat.bpm);

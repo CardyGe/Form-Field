@@ -2,6 +2,28 @@
 
 A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha; the One Shell look below is the next build.
 
+## Sound Tunnel
+
+A new instrument with seven looks: a row of see-through discs made of glowing dots, with a hole running through them. Sound bends the discs and travels along the row. Low notes sit at the hole and high notes at the rim, each pitch range adjusts to its own loudness, and a kick swells the whole disc.
+
+- **Camera:** *View* turns from straight down the hole (0) to side-on (1), *Fly in* moves inside, *Swing* sways the camera and *Journey* carries it round, into the tunnel and back out, once a loop. Drag on the canvas for View and Tilt.
+- **Sound:** choose a **Sound input** in the Shape tab. In Map and Perform it follows the show's sound by itself. *Sound delay* sets how long a sound takes to pass from disc to disc. When there is no sound it plays a built-in rhythm set by *Beats per loop*.
+- **Exports**, and layers with Feedback or Slit scan on, always use the built-in rhythm, so the loop closes exactly.
+- On a slow machine or a very large wall, lower *Dot density* first.
+
+Check: `npm run test:tunnel` opens the real app and checks Create and the Map wall against a test beat.
+
+## Moiré
+
+Two fine gratings laid over each other. Light appears only where their rulings coincide, so the beat between them draws slow, huge fringes on a black ground. Seven looks: Beat Rings, Lens, Turbine, Mesh, Aurora, Newsprint and Silver.
+
+- **Grating:** Lines, Rings, Spokes or Dots.
+- **Fringes:** *Detune*, *Angle*, *Offset* and *Swell* set how many there are and how they bend. *Weight* sets how much dark is left between them.
+- **Rulings:** 0 shows the smooth fringes alone, 1 the lines that make them. Rulings finer than the pixels fall back to their average instead of shimmering.
+- **Colour:** *Edge colour* turns each fringe into deeper palette colours as it fades; *Shine* lights its crest like a tube. With *Colour bands* at 1 and *Colour cycles* equal to *Slide*, every crest keeps the first colour, as in Turbine.
+- **Motion:** *Slide*, *Orbit* and *Sweep* move the second grating; the fringes travel much further than it does. *Colour cycles* runs the palette through them. Everything closes with the loop and holds still at Motion 0.
+- **Safety:** Gentle and Show cap how fast fringes and colours may pass any point (1 and 2.5 a second); a line under the menu says what is being held back. Open has no cap. For Spokes the cap holds outside the small centre. No setting is a certified photosensitivity test.
+
 ## MIDI follow (MIDImix)
 
 Select a shape in **Map**, or a clip in **Perform**, and the MIDImix's 24 knobs map themselves to that instrument's most useful settings. The top row is the instrument's pins (the ones you set in Create); the two rows below are the next most useful settings, with the finish amount first on row 3. A knob only takes over once it reaches the setting's current value, so nothing jumps. A setting that a link or animation is driving leaves its knob empty; nothing slides to another knob.

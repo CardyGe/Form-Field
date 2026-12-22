@@ -368,6 +368,58 @@ void main(){
  if(uBarOpen<1.){float reach=.5*(abs(dx.y)*uResolution.x+abs(dy.y)*uResolution.y)*uBarOpen;sum*=clamp((reach-abs(p.y))/max(barPixel,1e-6)+.5,0.,1.);}
  outputField(sum.rgb/max(sum.a,1e-4),sum.a);
 }`,
+soundtunnel:/* glsl */`
+// The dots' summed light (SoundTunnelRenderer). It keeps its hue as it brightens; only the brightest pile-ups burn towards white.
+void main(){
+ vec3 l=max(texture2D(uPatternTexture,vUv).rgb,0.);float peak=max(l.r,max(l.g,l.b));
+ vec3 hue=l/max(peak,1e-5);
+ // Overlapping colours add up to grey. Taking out most of the grey that no palette colour has itself keeps the mix pure and leaves a soft palette soft.
+ float own=1.;for(int i=0;i<5;i++){vec3 q=uPalette[i];own=min(own,min(q.r,min(q.g,q.b))/max(max(q.r,max(q.g,q.b)),1e-4));}
+ float grey=.8*max(min(hue.r,min(hue.g,hue.b))-own,0.);hue=(hue-grey)/(1.-grey);peak*=1.2;
+ vec3 c=mix(hue*(1.-exp(-peak)),1.-exp(-l),.75*smoothstep(2.5,9.,peak));float cover=max(c.r,max(c.g,c.b));
+ outputField(c/max(cover,1e-4),cover);
+}`,
+moire:/* glsl */`
+// Two rulings of one family; the second is turned, detuned, swollen and moved. Only where they coincide is there light, so the beat
+// between them draws the picture on a bare ground. Each stage has an exact average to fall back on once it is finer than the pixels.
+uniform vec2 uMoireShift;
+uniform float uMoireTurn,uMoireRun,uMoireColour,uMoireRuns,uMoireSpokes,uMoireSpokesB;
+float ruled(float f,float d,float w){return 1.-smoothstep(d*.5-w,d*.5+w,abs(fract(f)-.5));}
+float beat(float s,float d){return max(d-abs(fract(s+.5)-.5),max(2.*d-1.,0.));}
+vec3 run5(float t){float q=fract(t)*5.,i=min(floor(q),4.);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(.15,.85,q-i));}
+// Ruling count at q on two axes, with its screen gradient taken from q itself: atan's own seam never reaches a derivative.
+vec2 count(vec2 q,float spokes,out vec4 g){
+ vec2 x=dFdx(q),y=dFdy(q);float n=uMoireLines,r=max(length(q),1e-4);g=vec4(0.);
+ if(uMoireForm<.5){g.xy=n*vec2(x.x,y.x);return vec2(q.x*n,0.);}
+ if(uMoireForm<1.5){g.xy=n*vec2(dot(q,x),dot(q,y))/r;return vec2(r*n,0.);}
+ if(uMoireForm<2.5){g.xy=spokes/TAU*vec2(q.x*x.y-q.y*x.x,q.x*y.y-q.y*y.x)/(r*r);return vec2(atan(q.y,q.x+(q.x==0.&&q.y==0.?1e-6:0.))/TAU*spokes,0.);}
+ g=n*vec4(x.x,y.x,x.y,y.y);return q*n;
+}
+float widest(vec4 g){return max(length(g.xy),length(g.zw));}
+void main(){
+ vec2 p=domain(),q=spin(uMoireTurn)*(p-uMoireShift)*(1.+uMoireSwell*dot(p,p));
+ if(uMoireForm<1.5||uMoireForm>2.5)q*=1.+uMoireDetune;
+ bool dots=uMoireForm>2.5;float d=uMoireWeight,low=max(2.*d-1.,0.);
+ vec4 ga,gb;vec2 a=count(p,uMoireSpokes,ga),b=count(q,uMoireSpokesB,gb),s=a-b,sb=s-uMoireRun;b+=uMoireRun;
+ float wa=widest(ga),wb=widest(gb),ws=widest(ga-gb),fine=smoothstep(.3,.65,max(wa,wb)),lost=smoothstep(.3,.7,ws);
+ float ea=max(wa*.7,.001)+uMoireSoft*.25*d,eb=max(wb*.7,.001)+uMoireSoft*.25*d;
+ float A=ruled(a.x,d,ea),B=ruled(b.x,d,eb),both=mix(beat(sb.x,d),d*d,lost),glow=(both-low)/(d-low),area=d;
+ if(dots){
+  A*=ruled(a.y,d,ea);B*=ruled(b.y,d,eb);float o=mix(beat(sb.y,d),d*d,lost);
+  both*=o;glow*=(o-low)/(d-low);area*=d;
+ }
+ float line=mix(A*B,both,fine),loneA=mix(A*(1.-B),area-both,fine),loneB=mix(B*(1.-A),area-both,fine);
+ glow*=glow*(3.-2.*glow);float light=mix(glow,line,uMoireCrisp);
+ // The runs of colour ride the same fringes, on their own whole count of cycles.
+ vec3 every=(uPalette[0]+uPalette[1]+uPalette[2]+uPalette[3]+uPalette[4])*.2;
+ vec3 tint=mix(uPalette[2],mix(run5((s.x+s.y)*uMoireRuns-uMoireColour+uMoireEdge*.4*mix(1.-glow,.5,smoothstep(.06,.2,ws))),every,smoothstep(.25,.7,length((ga-gb).xy+(ga-gb).zw)*uMoireRuns)),uMoireTint);
+ // The crest is a seventh of a fringe wide and the colour turns within one, so both settle to their averages well before the fringe does.
+ float crest=mix(pow(glow,18.),dots?.016:.125,smoothstep(.04,.14,ws));tint=mix(tint,vec3(1.),uMoireShine*crest);
+ // Lone rulings never meet a lit one, so only the smooth glow covers them; that stays true of their averages.
+ vec2 ghost=uMoireGhost*vec2(loneA,loneB)*(1.-(1.-uMoireCrisp)*glow);
+ float cover=light+ghost.x+ghost.y;
+ outputField((tint*light+uPalette[0]*ghost.x+uPalette[1]*ghost.y)/max(cover,1e-4),cover);
+}`,
 dotlattice:/* glsl */`
 // Straight columns of round dots. A turning height field slides each dot up its column, so one side of the relief packs
 // dots into bars and the other spreads them; each colour slides by its own amount and takes its own wave of light.

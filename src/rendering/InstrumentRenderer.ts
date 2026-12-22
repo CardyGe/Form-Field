@@ -7,9 +7,11 @@ import { fullscreenVertex } from './shaders';
 import { phraseTime } from './flow-field';
 import { InkSimulation } from './InkSimulation';
 import { ReliefRenderer } from './ReliefRenderer';
+import { SoundTunnelRenderer, type TunnelSound } from './SoundTunnelRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
 import { ringFrame, ringSlew } from '../core/rings';
 import { fluteFrame } from '../core/flutes';
+import { moireFrame } from '../core/moire';
 import type { OrbitalClock } from '../core/orbital';
 
 type Draw=(material:THREE.ShaderMaterial,target:THREE.WebGLRenderTarget)=>void;
@@ -46,6 +48,12 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  agate:()=>({uOrganic:0}),
  dotlattice:()=>({uOrganic:0}),
  chromablocks:()=>({uOrganic:0}),
+ moire:(layer,phase,width,height,clip)=>{
+  const f=moireFrame(layer.params,phase,clip,width/height,1/layer.transform.scale);
+  return {uMoireTurn:f.angle,uMoireShift:f.shift,uMoireRun:f.slide,uMoireColour:f.colour,uMoireRuns:f.bands,uMoireSpokes:f.spokes,uMoireSpokesB:f.spokesB,
+   // Nothing else may move the rulings past the governor: the shared Domain warp holds still, and no Organic (hidden here, but a saved file can carry it).
+   uMotion:0,uOrganic:0};
+ },
  fluted:(layer,phase,width,height,clip)=>{
   const f=fluteFrame(layer.params,phase,clip,width/height,height,1/layer.transform.scale);
   return {uGlassWindow:f.window,uGlassPitch:f.pitch,uGlassSeam:[f.seamA,f.seamB],uGlassFlowA:f.flowA,uGlassFlowB:f.flowB,uGlassFlowMix:f.flowMix,uGlassFlowDist:f.flowDist,uGlassOrbit:f.orbit,uGlassSwayAmp:f.swayAmp,uGlassAngle:f.angle,uGlassDrift:f.drift,uGlassContrast:f.contrast,uGlassSoft:f.soft,uGlassFloor:f.floorPx,
@@ -81,6 +89,9 @@ function fieldTarget():THREE.WebGLRenderTarget{
 /** Source passes only. StudioRenderer owns the renderer, clock, composition and export. */
 export class InstrumentRenderer {
  private relief:ReliefRenderer|null=null;
+ private tunnel:SoundTunnelRenderer|null=null;
+ /** Live sound for Sound Tunnel, set for each preview frame; exports have none. */
+ tunnelSound:TunnelSound|undefined;
  private readonly simulations=new Map<string,InkSimulation>();
  private readonly surfaces=new Map<string,PreparedSurface>();
  private readonly materials=new Map<InstrumentKind,THREE.ShaderMaterial>();
@@ -156,12 +167,12 @@ export class InstrumentRenderer {
     const early=sim.sample(layer,time,draw,surface,width/height);
     u.uPatternTexture.value=sim.blend(grown,early,weight,draw);
    }else u.uPatternTexture.value=sim.sample(layer,time,draw,surface,width/height);
-  }else u.uPatternTexture.value=layer.kind==='livingink'?this.pattern(layer,draw):this.fallback;
+  }else u.uPatternTexture.value=layer.kind==='livingink'?this.pattern(layer,draw):layer.kind==='soundtunnel'?(this.tunnel??=new SoundTunnelRenderer()).draw(renderer,layer,local,width,height,plain?undefined:this.tunnelSound):this.fallback;
   draw(m,target);
   if(layer.kind==='relief'&&layer.params.reliefMode>=1){this.relief??=new ReliefRenderer();this.relief.draw(renderer,layer,phase,width,height,target,surface);}
  }
  getStats(){return {materials:this.materials.size,patterns:this.patterns.size};}
  /** After a lost GPU context: grown patterns and simulation state are gone and must be made again. */
  resetGpuHistory(){this.ringState.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
- dispose(){this.relief?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
+ dispose(){this.relief?.dispose();this.tunnel?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
 }
