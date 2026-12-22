@@ -1,14 +1,8 @@
 import { sameProjectData } from '../core/project-equality';
-import {FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS} from '../core/finishing';
-import { SLIT_SHAPES, supportsSlitScan } from '../rendering/slitscan';
-import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
-import { supportsGlow } from '../rendering/bloom';
-import { supportsPrint } from '../rendering/print-screen';
-import { PALETTE_LIBRARY } from '../core/palettes';
-import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEIDOSCOPE_SOURCES, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeDrawsMotif, kaleidoscopeHidden, kaleidoscopeRouteHidden } from './kaleidoscope-controls';
+import { KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeRouteHidden } from './kaleidoscope-controls';
 import { INSTRUMENTS, isInstrument, PROJECTION_LOOK_IDS } from '../core/instruments';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent as ReactDragEvent, type RefObject, type ReactNode } from 'react';
-import type { ExportFormat, Supersample, ExportJob, ExportProgress, Layer, LayerKind, Modulation, ParameterDefinition, Project, StudioStatus } from '../shared/types';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type RefObject, type ReactNode } from 'react';
+import type { ExportFormat, Supersample, ExportJob, ExportProgress, Layer, LayerKind, Modulation, Project, StudioStatus } from '../shared/types';
 import { KALEIDOSCOPE_INPUT, MACRO_PINS_MAX, macroDefinitions, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, hashSeed, SURFACE_VARIANTS } from '../core/project';
 import { frameCount, phaseAtFrame, sampleModulation } from '../core/timeline';
 import { isEvolving } from '../core/playback';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MidimixMode } from '../src/morphogen/midimix-mode';
-import { MIDIMIX_MAP, midimixInputs, type MidimixMap } from '../src/morphogen/midimix-map';
+import { midimixInputs, type MidimixMap } from '../src/morphogen/midimix-map';
 import { acceptSignals } from '../src/react/signals';
 import { MACROS, neutralMacros } from '../src/morphogen/macros';
 import { MorphPerformer } from '../src/morphogen/performer';

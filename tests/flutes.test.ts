@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { FLUTE_CHOICES, FLUTE_TIERS, LOBE, fluteLimitNote, capContrast, lobeAt, fluteFrame, type FluteFrame } from '../src/core/flutes';
+import { FLUTE_CHOICES, FLUTE_TIERS, fluteLimitNote, capContrast, lobeAt, fluteFrame, type FluteFrame } from '../src/core/flutes';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { PRESETS, applyPreset, createLayer, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { instrumentFragment } from '../src/rendering/instrument-shaders';

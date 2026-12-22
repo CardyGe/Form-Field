@@ -2,7 +2,6 @@
  * docs/projection-media-direction-2026-11-10.md (Bridson et al.; teamLab).
  * This analytic field is not a Navier–Stokes fluid solver.
  */
-export const FLOW_STEPS = 64;
 export const TAU = Math.PI * 2;
 export const wrapUnit = (x: number) => ((x % 1) + 1) % 1;
 export const smooth = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };

@@ -13,7 +13,6 @@ export const TIMING_PARAMETERS: ParameterDefinition[] = [
   { key: 'pause', label: 'Pause', min: 0, max: 1, step: .01, default: 0, section: 'Motion', description: 'Each element holds still for part of every cycle, then moves. 0 moves continuously.' },
 ];
 export const TIMING_KEYS = TIMING_PARAMETERS.map(p => p.key);
-export const DELAY_SHAPES = ['Left side', 'Centre', 'Corner'];
 const TAU = Math.PI * 2;
 
 /** Position of an element in the delay order, 0 (first) to 1 (last). x and y

@@ -260,7 +260,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .layer-randomize { flex-shrink: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
-.instrument-section-label { margin: 20px 0 8px; color: var(--muted); font-size: 12px; }
 .projection-help p { color: var(--muted); font-size: 12px; line-height: 1.6; }
 .projection-instrument .instrument-info small { white-space: normal; }
 

@@ -22,8 +22,6 @@ export const OIL_PATTERN_SIZE = 512;
 export const OIL_PATTERN_STEPS = 5000;
 /** Steps sent to the graphics card at a time. All of them at once held up every window, the wall included, for about three seconds. */
 const OIL_STEPS_PER_TURN = 10;
-/** Concentration that separates ink from paint. */
-export const OIL_INK_LEVEL = .2;
 const MAX_TILES = 4;
 
 const common = /* glsl */`

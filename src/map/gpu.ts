@@ -225,7 +225,6 @@ export class Gpu {
   private quad!: WebGLVertexArrayObject;
   private stageTex!: WebGLTexture;
   private stageFb!: WebGLFramebuffer;
-  private previewTex!: WebGLTexture;
   private previewFb!: WebGLFramebuffer;
   private copyFb!: WebGLFramebuffer;
   private drawFb!: WebGLFramebuffer;
@@ -292,7 +291,7 @@ export class Gpu {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const target = (w: number, h: number) => this.target(w, h);
     ({ tex: this.stageTex, fb: this.stageFb } = target(STAGE_SIZE.width, STAGE_SIZE.height));
-    ({ tex: this.previewTex, fb: this.previewFb } = target(PREVIEW.width, PREVIEW.height));
+    ({ fb: this.previewFb } = target(PREVIEW.width, PREVIEW.height));
     this.flashFb = target(FLASH_PROBE.width, FLASH_PROBE.height).fb;
     // The wall guard's passes are built the first time a show with Meridian needs them.
     this.limiter = new WallLimiterGl(gl, STAGE_SIZE.width, STAGE_SIZE.height, this.quad);

@@ -89,7 +89,7 @@ button.primary[data-active] { background: #242d18; color: var(--accent); }
 .controls { margin-top: .75rem; }
 .information { margin-top: .75rem; }
 .information p { margin: .3rem 0; line-height: 1.45; }
-.privacy, #status { font-size: .85rem; color: var(--muted); }
+#status { font-size: .85rem; color: var(--muted); }
 #status:empty { display: none; }
 #status[data-error] { color: #ffb4ce; }
 

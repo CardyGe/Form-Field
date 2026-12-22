@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createLayer, createProject, validateProject } from '../src/core/project';
 import { DisplayList, STRIDE } from '../src/meridian/display-list';
 import { MERIDIAN_DEFAULTS } from '../src/meridian/parameters';
-import { advanceTransport, createTransport, evaluatePulse, exactClock, pulseHeroFires, pulseRate, pulseTickSeconds, SCORE_STYLE_DENSE, SCORE_STYLE_PULSE, type PulseClock } from '../src/meridian/pulse';
+import { advanceTransport, createTransport, evaluatePulse, exactClock, pulseHeroFires, pulseRate, pulseTickSeconds, SCORE_STYLE_DENSE, type PulseClock } from '../src/meridian/pulse';
 import { PRIMITIVE } from '../src/meridian/types';
 
 const clock = (): PulseClock => ({ phrase: 0, tick: 0, frac: 0, ticks: 128, tickSeconds: 0.06 });

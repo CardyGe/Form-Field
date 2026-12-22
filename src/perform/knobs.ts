@@ -1,6 +1,6 @@
 /** Perform's knobs: which settings they play for the selected clip, and which incoming CC may move one. Pure. */
 import { knobLayout, KNOB_COUNT, type KnobSlot } from '../map/knob-layout';
-import { knobPinsFor, type KnobPins } from '../map/knob-pins';
+import { knobPinsFor } from '../map/knob-pins';
 import { ccListenedTo, drivenSettings, mapMidiLayer, withoutMorphogen, type MapMidiBinding } from '../map/midimix';
 import type { ShowDocument } from '../map/show';
 import type { liveTarget } from './live-dials';

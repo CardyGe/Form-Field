@@ -1,15 +1,12 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef } from 'react';
 import { LiveCheck, LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
 import { useLive } from './useLive';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { InstallationControls } from './InstallationControls';
-import { LINKS_BUDGET, IGNORE_STILL, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, NOISE_FLOOR, PAINT_CONTROLS, SENSITIVITY, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, usesPeople, type Box, type LiveSettings, type SignalKey } from '../live/settings';
-import { RELIEF_PALETTES, validateReliefPalette } from '../live/relief-palettes';
-import { rampHex } from '../live/colour';
+import { IGNORE_STILL, LOOK_LABELS, type LookKind, NOISE_FLOOR, SENSITIVITY, usesPeople, type Box, type LiveSettings } from '../live/settings';
 import type { PeopleStatus } from '../live/MaskProvider';
-import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, SOLAR } from '../core/palettes';
 
 const TEST = '__test', FILE = '__file';
 function peopleLine(status: PeopleStatus | null): string {

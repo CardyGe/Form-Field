@@ -118,9 +118,7 @@ export interface GraphicLook { id: string; name: string; description: string; pa
 const purple = ['#c844ed','#9a2fe1','#7a25c8','#502099','#341079','#05040b'];
 const aqua = ['#9f5cfe','#816cf4','#548de9','#30b7e5','#17ffef','#03040a'];
 const green = ['#abff91','#83d781','#54a296','#40528b','#291766','#050809'];
-const mono = ['#ffffff','#dddddd','#aaaaaa','#666666','#292929','#000000'];
 const warm = ['#fff394','#ffd078','#ffa659','#ff6a63','#ed365d','#080305'];
-const red = ['#f42d39','#e31928','#ae1322','#761020','#471019','#030205'];
 // Each family's elements start at their own time (Delay spread) and hold still
 // for part of the cycle (Pause), so the field moves as a wave rather than in unison.
 const FAMILY_TIMING: Record<number, Record<string, number>> = {

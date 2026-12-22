@@ -45,8 +45,6 @@
 .map-centre .map-stage { flex: 1; }
 .map-tools { display: flex; align-items: center; gap: 4px; padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .map-tools .text-button[aria-pressed="true"] { background: var(--raised); color: var(--accent); }
-.map-tool-hint { margin-left: 8px; font-size: 11px; }
-.map-bar-gap { flex: 1; }
 .map-check { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink); }
 .map-inline-range { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .map-inline-range input { width: 90px; }
@@ -271,8 +269,6 @@ fieldset.layer-controls:disabled { opacity: .55; }
 /* One row: the hint shortens with an ellipsis before anything else moves. */
 .map-tools { flex-wrap: nowrap; }
 .map-tools > button, .map-tools > label { flex-shrink: 0; }
-.map-tools .map-tool-hint { flex: 1 1 0; min-width: 0; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map-tools .map-bar-gap { flex: 0 0 4px; }
 /* With a room photo loaded there are more controls than fit on one row, so the strip may wrap. */
 .map-tools:has(.map-inline-range) { flex-wrap: wrap; }
 /* The effect card's actions look like buttons, as Live's do. */

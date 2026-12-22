@@ -24,7 +24,6 @@
 .pf-launch button { min-height: 28px; padding: 2px 10px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ink); font-size: 13px; font-weight: 500; }
 .pf-next { flex: 1; min-width: 120px; font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-next.urgent { color: var(--pf-amber); }
-.pf-clock-keys, .pf-show-keys { display: flex; gap: 7px; flex-shrink: 0; }
 .pf-key { min-height: 32px; padding: 4px 14px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .pf-key:hover:not(:disabled) { background: var(--ff-hover); }
 .pf-key:active:not(:disabled) { background: var(--ff-line2); }
@@ -34,7 +33,6 @@
 .pf-key.start { color: var(--ff-bg); background: var(--accent); border-color: var(--accent); }
 .pf-key.end { color: var(--ff-live); border-color: var(--pf-red); }
 
-.pf-notice-row { position: relative; flex-shrink: 0; }
 .pf-rehearse { position: absolute; top: 3px; right: 16px; display: flex; gap: 6px; }
 .pf-rehearse .pf-head-btn { min-height: 25px; padding: 1px 11px; font-size: 12px; white-space: nowrap; }
 .pf-notices { flex-shrink: 0; display: flex; height: 28px; box-sizing: border-box; align-items: center; overflow: hidden; white-space: nowrap; gap: 20px; padding: 0 240px 0 12px; border-bottom: 1px solid var(--pf-edge); font-size: 12px; font-weight: 500; color: var(--ff-muted); }

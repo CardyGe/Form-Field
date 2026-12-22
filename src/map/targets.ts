@@ -5,7 +5,7 @@
  *   source.<id>.param.<layer>.<setting>
  * A target's range comes from the shape's own rules, or from the instrument's parameter definitions.
  */
-import { ORBIT_CHOICES, orbitVisibleParameter } from '../core/orbital';
+import { ORBIT_CHOICES } from '../core/orbital';
 import { MERIDIAN_UNLINKED } from '../meridian/parameters';
 import { MORPH_CHOICES } from '../morphogen/studio';
 import { readParameterDefinitions, scopeParameterVisible, surfaceParameterVisible, visibleParameterDefinitions } from '../core/project';

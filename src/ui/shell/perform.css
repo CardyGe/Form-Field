@@ -206,7 +206,7 @@
   @media (prefers-reduced-motion: reduce) { .pf-cell, .pf-scene, .pf-btn { animation: none; transition: none; } }
 
   /* A clip's look edited beside the grid: the Create inspector under the toolbar, the grid and strips narrowed to make room. */
-  .pf-shell[data-side] > .pf-status, .pf-shell[data-side] > .pf-notice-row, .pf-shell[data-side] > .pf-main { margin-right: var(--inspector-width); }
+  .pf-shell[data-side] > .pf-status, .pf-shell[data-side] > .pf-main { margin-right: var(--inspector-width); }
   .pf-shell > .pf-side { position: absolute; z-index: 5; top: 36px; right: 0; bottom: 0; width: var(--inspector-width); display: flex; flex-direction: column; overflow-y: auto; border-left: 1px solid var(--ff-line); background: var(--ff-panel); }
   .pf-side .side-head { flex: none; display: grid; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ff-line); }
   .pf-side .side-title { display: grid; gap: 2px; min-width: 0; }
