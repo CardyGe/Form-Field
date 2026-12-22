@@ -6,7 +6,7 @@ import { type ComponentProps, type ReactNode } from 'react';
 import { LinkRow, ReactDevices, ReactTo, linkFor } from './ReactControls';
 import { LIVE_REACTIONS, MAX_LIVE_LINKS, liveReactionLinks, liveTargetOptions, liveTargetRange, type LiveReaction } from '../live/modulate';
 import { newItemId } from './mapActions';
-import { LINKS_BUDGET, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, PAINT_CONTROLS, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, STRATA_LIVE_CONTROLS, STRATA_LIVE_STARTS, type LiveSettings, type SignalKey, type StrataLiveKey } from '../live/settings';
+import { KALEIDOSCOPE_CONTROLS, LINKS_BUDGET, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, PAINT_CONTROLS, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, STRATA_LIVE_CONTROLS, STRATA_LIVE_STARTS, type LiveSettings, type SignalKey, type StrataLiveKey } from '../live/settings';
 import { RELIEF_PALETTES, validateReliefPalette } from '../live/relief-palettes';
 import { rampHex } from '../live/colour';
 import { MorphogenPanel } from './MorphogenPanel';
@@ -17,6 +17,7 @@ import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_
 import { MeridianLiveControls } from './MeridianLiveControls';
 import { STRATA_SHAPES } from '../rendering/strata';
 import { RING_TIERS } from '../core/rings';
+import { KALEIDOSCOPE_SYMMETRIES } from './kaleidoscope-controls';
 
 const POSE_CONTROLS: SignalKey[] = ['poseEcho', 'poseCount', 'poseSpacing', 'poseFill'];
 const PALETTES: [string, string[]][] = [['Hot Signal', HOT_SIGNAL], ['Neon Strata', NEON_STRATA], ['Acid Drip', ACID_DRIP], ['Pop Portal', POP_PORTAL],
@@ -67,6 +68,9 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   const setSmoke = (change: Partial<LiveSettings['smoke']>) => update(v => ({ ...v, smoke: { ...v.smoke, ...change } }));
   const setSignal = (change: Partial<LiveSettings['signal']>) => update(v => ({ ...v, signal: { ...v.signal, ...change } }));
   const setStrata = (change: Partial<LiveSettings['strata']>) => update(v => ({ ...v, strata: { ...v.strata, ...change } }));
+  const setKaleidoscope = (change: Partial<LiveSettings['kaleidoscope']>) => update(v => ({ ...v, kaleidoscope: { ...v.kaleidoscope, ...change } }));
+  // Only the sliders that change the picture: a spiral has no mirrors, a rosette no repeat, and only a spiral zooms.
+  const kaleidoscopeKeys = ['spin', ...(s.kaleidoscope.spiral ? ['zoom'] : [s.kaleidoscope.group === 0 ? 'sectors' : 'cell'])];
   const strataSliders = (group?: string) => STRATA_LIVE_CONTROLS.filter(c => c.group === group && !(s.strata.shape ? ['angle'] : ['centreX', 'centreY']).includes(c.key)).map(c =>
     <Slider key={c.key} label={c.label} value={s.strata[c.key]} min={c.min} max={c.max} step={c.step} unit={c.key === 'angle' ? '°' : c.key === 'steady' ? ' s' : ''}
       onChange={value => setStrata({ [c.key]: value })} react={reactFor(`live.strata.${c.key}`)} />);
@@ -142,6 +146,13 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
             {strataSliders('Camera')}
           </details>
           <label className="stacked-label" title="Limits how fast Flow and Colour flow may run. Push and quick movement are not limited.">Safety<select aria-label="Safety" value={s.strata.safety} onChange={e => setStrata({ safety: Number(e.target.value) })}>{RING_TIERS.map((t, i) => <option key={t.name} value={i}>{t.name}</option>)}</select></label>
+        </> : s.look === 'kaleidoscope' ? <>
+          <p className="live-note">Folds the camera or video into a turning pattern. If the source stops, the last picture holds.</p>
+          <LiveCheck help="Wraps the picture into an endless spiral instead of folding it."><input aria-label="Spiral" type="checkbox" checked={s.kaleidoscope.spiral} onChange={e => setKaleidoscope({ spiral: e.target.checked })} />Spiral</LiveCheck>
+          {!s.kaleidoscope.spiral && <label className="stacked-label">Symmetry<select aria-label="Symmetry" value={s.kaleidoscope.group} onChange={e => setKaleidoscope({ group: Number(e.target.value) })}>
+            {KALEIDOSCOPE_SYMMETRIES.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>}
+          {KALEIDOSCOPE_CONTROLS.filter(c => kaleidoscopeKeys.includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.kaleidoscope[c.key]} min={c.min} max={c.max} step={c.step}
+            onChange={value => setKaleidoscope({ [c.key]: value })} react={reactFor(`live.kaleidoscope.${c.key}`)} />)}
         </> : smoke ? <>
           <p className="live-note">People are made of smoke. Moving tears it off them.</p>
           <div className="live-starts" role="group" aria-label="Start from">{SMOKE_STARTS.map(start =>

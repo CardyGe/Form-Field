@@ -57,3 +57,19 @@ test('a Strata link moves its slider for the frame only', () => {
   const out = new LiveModulator().apply(s, { 'audio.bass': 1 }, 1 / 60);
   assert.ok(out.strata.push > .5); assert.equal(s.strata.push, 0);
 });
+
+test('every Live look has its sliders, its own ready-made reactions and a section that links move', async () => {
+  const { LOOK_LABELS } = await import('../src/live/settings');
+  const { liveTargetOptions } = await import('../src/live/modulate');
+  for (const look of Object.keys(LOOK_LABELS) as (keyof typeof LOOK_LABELS)[]) {
+    const s = { ...defaultLiveSettings(), look }, keys = liveTargetOptions(look).map(o => o.target).filter(t => t !== 'live.sensitivity');
+    assert.ok(keys.length > 0, look);
+    for (const r of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) assert.equal(liveReactionLinks(s, r, ['x'])[0].target, `live.${look}.${LIVE_REACTIONS[r].keys[look]}`, `${look}: ${r}`);
+    for (const target of keys) {
+      const range = liveTargetRange(target)!, key = target.split('.')[2], before = JSON.stringify(s[look]);
+      const out = new LiveModulator().apply({ ...s, links: [link({ target, mode: 'control' })] }, { 'audio.bass': 1 }, 1 / 60);
+      assert.equal((out[look] as unknown as Record<string, number>)[key], range.max, target);
+      assert.equal(JSON.stringify(s[look]), before, `${target} changed the settings themselves`);
+    }
+  }
+});

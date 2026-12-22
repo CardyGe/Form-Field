@@ -49,6 +49,7 @@ import { presetComposition } from '../map/editor';
 import { newSourceId, randomSeed } from './mapActions';
 import MapPanel from './MapPanel';
 import PerformPanel from './PerformPanel';
+import { PanelBoundary } from './PanelBoundary';
 import { MeridianControls, useMeridianPerformance, type MeridianPerformance } from './MeridianControls';
 import { listensToMusic, motionParameters } from '../meridian/panel';
 import { MERIDIAN_DEFAULTS, motionIgnored } from '../meridian/parameters';
@@ -839,7 +840,7 @@ export default function App() {
       <div className="header-actions"><button className="icon-button" title="Undo · ⌘Z" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button><button className="icon-button" title="Redo · ⇧⌘Z" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button><span className="divider" /><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button>{!shapeEdit && <button className="text-button" title="Put this composition in the show as a look" onClick={addToShow}>Add to show</button>}<button className="primary-button" disabled={!!shapeEdit} title={shapeEdit ? shapeEdit.from === 'library' ? 'Choose Done to export your own composition' : 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></div>
     </div>
 
-    <div className="shell-body">
+    <PanelBoundary><div className="shell-body">
     <Library mode={mode} shown={workspace.libraryShown} hidden={libraryHidden} width={workspace.libraryWidth} chip={mode === 'studio' ? workspace.libraryChipCreate : workspace.libraryChip}
       onToggle={workspace.toggleLibrary} onWidth={workspace.setLibraryWidth} onChip={chip => workspace.setLibraryChip(chip, mode === 'studio')} onOpen={mode === 'studio' ? openFromLibrary : undefined}
       create={mode === 'studio' ? { instruments: libraryInstruments, presets: libraryPresets, search: librarySearch, onSearch: setLibrarySearch } : undefined} />
@@ -874,10 +875,12 @@ export default function App() {
 
     {!sideMode && inspector}
     </main>
-    </div>
+    </div></PanelBoundary>
+    <PanelBoundary overlay key={mode}>
     {mode === 'live' && <LivePanel onError={reportError} />}
     {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} onShowLibrary={showLibrary} />}
     {mode === 'perform' && <PerformPanel onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} sidebar={sideMode ? inspector : undefined} onShowLibrary={showLibrary} />}
+    </PanelBoundary>
 
     <StatusLine mode={mode}
       idle={mode !== 'studio' ? undefined : <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> inspector <kbd>B</kbd> blackout</span>}

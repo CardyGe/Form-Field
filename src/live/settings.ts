@@ -126,6 +126,12 @@ export const KALEIDOSCOPE_LIVE = {
   spin: { min: -1, max: 1, default: .1 },
   zoom: { min: -4, max: 4, default: 1 },
 };
+export const KALEIDOSCOPE_CONTROLS: LiveControl<'sectors' | 'cell' | 'spin' | 'zoom'>[] = [
+  { key: 'sectors', label: 'Mirrors', ...KALEIDOSCOPE_LIVE.sectors, step: 1 },
+  { key: 'cell', label: 'Repeat size', ...KALEIDOSCOPE_LIVE.cell, step: .01 },
+  { key: 'spin', label: 'Spin', ...KALEIDOSCOPE_LIVE.spin, step: .01 },
+  { key: 'zoom', label: 'Zoom', ...KALEIDOSCOPE_LIVE.zoom, step: .05 },
+];
 
 export const PAINT_CONTROLS: LiveControl[] = [
   { key: 'response', label: 'Movement response', min: 0, max: 3, step: .01, default: 1 },

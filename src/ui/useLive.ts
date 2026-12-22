@@ -12,6 +12,7 @@ import { heardSignals, onlySignals } from '../live/heard';
 import { installationMessage, logFault, saveInstallation, useInstallation } from './installation';
 import { installationDisplay } from './installation-display';
 import { keptToggle, liveKept, liveOutputControl, setLiveOutput } from './live-output';
+import { panelFailed } from './PanelBoundary';
 
 export interface Display { id: number; label: string; primary: boolean }
 /** What Meridian Live tells the operator: words and counts, never a picture. */
@@ -101,7 +102,10 @@ export function useLive(onError: (message: string) => void) {
       if (url) URL.revokeObjectURL(url);
       url = next;
     });
-    return () => { offOutput(); offState(); offDisplays(); offPreview(); if (url) URL.revokeObjectURL(url); void bridge.closeOutput().catch(() => {}); };
+    return () => { offOutput(); offState(); offDisplays(); offPreview(); if (url) URL.revokeObjectURL(url);
+      // A screen that failed leaves the output playing, and hands over what it has, as a page that reloads does.
+      if (panelFailed.now && liveKept.open) { liveKept.blackout = latest.current.blackout; liveKept.flashGuard = latest.current.flashGuard; }
+      else void bridge.closeOutput().catch(() => {}); };
   }, []);
   useEffect(() => { if (!outputOpen) setPreview(null); }, [outputOpen]);
 
@@ -206,7 +210,7 @@ export function useLive(onError: (message: string) => void) {
   // Whether the artwork window is open, and its frame rate, for the top bar; closed once the Live screen goes.
   const shownFps = outputOpen ? Math.round(fps) : 0;
   useEffect(() => setLiveOutput({ open: outputOpen, fps: shownFps, blackout }), [outputOpen, shownFps, blackout]);
-  useEffect(() => () => setLiveOutput({ open: false, fps: 0, blackout: false }), []);
+  useEffect(() => () => setLiveOutput(panelFailed.now && liveKept.open ? { open: true, fps: 0, blackout: liveKept.blackout } : { open: false, fps: 0, blackout: false }), []);
   const setFlashGuard = (on: boolean) => { setFlashGuardState(on); if (stage.current) stage.current.renderer.flashGuard = on; if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const clear = () => { stage.current?.renderer.clear(); if (outputOpen) bridge?.send({ type: 'clear' }); };
   const openOutput = async () => {

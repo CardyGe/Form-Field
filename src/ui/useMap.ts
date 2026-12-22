@@ -21,6 +21,7 @@ import { clipsInUse, historyBlock, placeClip, savedShow, zonesSharingSource, typ
 import type { Clip } from '../perform/types';
 import type { SwapResult } from '../map/compositor';
 import { validateLiveSettings } from '../live/settings';
+import { panelFailed } from './PanelBoundary';
 
 export { showReacts };
 
@@ -738,6 +739,8 @@ export function useMap(onError: (message: string) => void) {
     return () => {
       offOutput(); offDisplays(); offPreview(); offState(); kept.onSaveResult = null; saver.flush().catch(() => {});
       kept.mounted--;
+      // A screen that failed leaves the wall playing: held, as after End show.
+      if (panelFailed.now && kept.outputOpen) { kept.wallHeld = true; sayWallKept(kept); }
       setTimeout(() => { if (kept.mounted === 0 && !kept.studioEdit && !wallStaysOpen()) void bridge.closeOutput().catch(() => {}); }, 0);
     };
   }, []);
