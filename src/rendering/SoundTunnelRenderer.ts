@@ -57,16 +57,19 @@ export class SoundTunnelRenderer {
         float size=uSize*uHeight*min(1./max(depth,.35),2.2)*uZoom;
         // Under a pixel and a half a dot keeps its size and gives up light instead, so it cannot sparkle.
         float drawn=clamp(size,1.6,48.);
-        gl_PointSize=drawn;vSoft=1./drawn;
+        gl_PointSize=drawn;
+        // The soft edge is about a pixel wide, so it eats more of a small dot. Dividing by the area left keeps a 4K export as bright as the preview.
+        vSoft=1.-2.4*min(1./drawn,.4);
+        float w=1.-vSoft,area=vSoft*vSoft+vSoft*w+.3*w*w;
         float ends=smoothstep(0.,2.5,slot)*smoothstep(0.,2.5,float(uDiscs)-slot);
         float near=smoothstep(.12,.9,depth),far=exp(-uHaze*max(depth-1.5,0.));
-        float light=uGain*size*size/(drawn*drawn)*ends*near*far*(.42+1.35*h)*(.75+.5*hash(id+19.));
+        float light=uGain*.55/area*min(1.,size*size/(drawn*drawn))*ends*near*far*(.42+1.35*h)*(.75+.5*hash(id+19.));
         vLight=ramp(t-.12*h)*light;
         if(light<1e-4)gl_Position=vec4(2.,2.,2.,1.);
       }`,
     fragmentShader: /* glsl */`
       precision highp float; varying vec3 vLight; varying float vSoft;
-      void main(){float d=length(gl_PointCoord-.5)*2.,a=1.-smoothstep(1.-2.4*min(vSoft,.4),1.,d);if(a<=0.)discard;gl_FragColor=vec4(vLight*a,1.);}`,
+      void main(){float d=length(gl_PointCoord-.5)*2.,a=1.-smoothstep(vSoft,1.,d);if(a<=0.)discard;gl_FragColor=vec4(vLight*a,1.);}`,
     uniforms: {
       uHeard: { value: this.heardTexture }, uInverse: { value: new THREE.Matrix3() }, uPalette: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, uRoll: { value: new THREE.Vector2(1, 0) },
       ...Object.fromEntries(['uDiscs', 'uRings', 'uSpokes', 'uShift', 'uWrap', 'uAspect', 'uHeight', 'uSlide', 'uPhase', 'uYaw', 'uTilt', 'uDistance', 'uSpin', 'uSpacing', 'uHole', 'uRipple', 'uFolds', 'uGrain', 'uSize', 'uGain', 'uHaze', 'uZoom', 'uSeed'].map(k => [k, { value: 0 }])),
