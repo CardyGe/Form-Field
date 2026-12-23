@@ -81,7 +81,7 @@ try {
   const studio = await app.firstWindow();
   studio.on('pageerror', e => fault(`studio page error: ${String(e).slice(0, 200)}`));
   studio.on('crash', () => fault('the studio window crashed'));
-  await studio.getByText('Export engine ready', { exact: true }).waitFor({ timeout: 60000 });
+  await studio.getByRole('region', { name: 'Map' }).waitFor({ timeout: 60000 });
   log('studio ready; waiting for Installation to open the wall');
   const isWall = w => /#map-output/.test(w.url());
   const wall = app.windows().find(isWall) ?? await app.waitForEvent('window', { predicate: isWall, timeout: 30000 }).catch(async error => {
