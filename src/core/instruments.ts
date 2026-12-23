@@ -270,6 +270,11 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='lantern')hide(v.lampCopies<2,'lampStagger');
  if(kind==='agate'){const pipe=v.agateView>0;hide(pipe,'agateEyes','agateSpread','agateLobes');hide(!pipe,'agateTravel','agatePetals');hide(v.agateEyes<2,'agateSpread');hide(v.agateStyle===2,'agateGrain');}
  if(kind==='dotlattice')hide(v.dotRelief===1,'dotTurn');
+ if(kind==='relief')hide(!on('panelLight','panelGlow'),'panelBands','panelCycle');
+ if(kind==='resonance')hide(!on('sandGlow'),'sandScatter','plateGlow','plateRipple','sandCycle');
+ if(kind==='fluted')hide(!on('fluteGlass'),'fluteBend','fluteRainbow','glassScene');
+ if(kind==='scope')hide(v.traces<1&&!m.traces,'traceSpread','traceNest');
+ if(kind==='sculpture'){hide(!on('sculptLines'),'sculptLineCount','sculptLineWidth','sculptLineTwist','sculptLineRun');hide(v.sculptCopies<2&&!m.sculptCopies,'sculptGap','sculptLag');}
  if(kind==='moire'){hide(v.moireForm===1,'moireAngle','moireSweep');hide(v.moireForm===2,'moireSwell');hide(!on('moireTint'),'moireCycle','moireEdge');hide(!on('moireCrisp','moireGhost'),'moireSoft');}
  if(kind==='chromablocks'){
   const whole=v.barWidth>=2.5&&!m.barWidth,single=whole&&v.barRows<=1&&!m.barRows;
@@ -341,8 +346,8 @@ export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'rings',name:'Prism Rings',description:'Breathing rings that split into colour',palette:RING_LOOKS[0].palette!,looks:RING_LOOKS},
  {kind:'fluted',name:'Fluted Glass',description:'Marbled colour seen through ribbed glass',palette:['#f2661a','#e0607f','#8d8aa6','#98a02c','#d4470f','#0a0c05'],looks:[
   {id:'marble-glass',name:'Marble Glass',palette:['#ff2a1f','#ff8a00','#ff2f92','#7a2cff','#3a1fff','#05010c'],params:{...CLEAR_GLASS,fluteWidth:.6,marbleSpread:2,marbleShadow:.4,marbleFlow:.7}},
-  {id:'lamp-glass',name:'Lamp Glass',palette:['#ff3d00','#ffa000','#ff2a4d','#e01fb0','#7a1cff','#07010a'],params:{...CLEAR_GLASS,glassScene:1,scale:.85,fluteWidth:.45,marbleDetail:.8,marbleFlow:.9}},
-  {id:'night-beams',name:'Night Beams',palette:['#00d5ff','#2f7bff','#5a1fff','#ff2f92','#8a1fff','#010208'],params:{...CLEAR_GLASS,glassScene:2,scale:.9,fluteWidth:.8,marbleDetail:.7,fluteBend:.8,marbleFlow:.8}},
+  {id:'lamp-glass',name:'Lamp Glass',palette:['#ff3d00','#ffa000','#ff2a4d','#e01fb0','#7a1cff','#07010a'],params:{...CLEAR_GLASS,glassScene:1,fluteWidth:.45,marbleDetail:.8,marbleFlow:.9}},
+  {id:'night-beams',name:'Night Beams',palette:['#00d5ff','#2f7bff','#5a1fff','#ff2f92','#8a1fff','#010208'],params:{...CLEAR_GLASS,glassScene:2,fluteWidth:.8,marbleDetail:.7,fluteBend:.8,marbleFlow:.8}},
   {id:'glacier',name:'Glacier',palette:['#1f6fff','#38c8ff','#9ff4ff','#2fa0ff','#4a3cff','#010714'],params:{...CLEAR_GLASS,fluteWidth:.95,marbleSpread:1.5,marbleShadow:.55,fluteBend:.85,fluteRainbow:.6,marbleFlow:.5}},
   {id:'indigo-ink',name:'Indigo Ink',palette:['#3a3cff','#7a5cff','#1f1fd0','#b04cff','#2a6bff','#04030f'],params:{...CLEAR_GLASS,glassScene:1,scale:.75,fluteWidth:.25,marbleDetail:.35,fluteBend:.9,fluteHighlight:.5,marbleFlow:.7}},
   {id:'neon-ribs',name:'Neon Ribs',palette:['#ff2d95','#ff6a00','#ffd000','#ff2d95','#7a2cff','#050008'],params:{...CLEAR_GLASS,glassScene:2,scale:.75,fluteWidth:.3,marbleDetail:.95,fluteBend:1,fluteHighlight:.9,marbleFlow:.8,marbleDrift:.7}},

@@ -6,9 +6,10 @@ import { evaluateLayer } from '../src/core/timeline';
 
 const TAU = Math.PI * 2;
 
-test('five Super 8 modes roundtrip with presets, animation, masks and existing sources', () => {
+test('six Super 8 modes roundtrip with presets, animation, masks and existing sources', () => {
   const presets = PRESETS.filter(p => p.kind === 'super8');
-  assert.deepEqual(presets.map(p => p.name), SUPER8_MODES);
+  assert.deepEqual(presets.map(p => p.name).sort(), [...SUPER8_MODES].sort());
+  for (const p of presets) assert.equal(SUPER8_MODES[p.params.mode ?? 0], p.name);
   for (const preset of presets) {
     const p = createProject();
     const layer = applyPreset(createLayer('super8'), preset.id);
@@ -62,7 +63,7 @@ test('feedback reconstructs past animated settings and wraps before the first fr
 test('Super 8 rejects corrupt controls and discrete Motion routes; variation respects locks', () => {
   const layer = createLayer('super8');
   const project = createProject(); project.layers = [layer];
-  for (const [key, value] of [['mode', 5], ['mode', .5], ['filmFps', 0], ['filmFps', 49], ['steps', 2], ['feedback', 1], ['texture', NaN]] as const) {
+  for (const [key, value] of [['mode', 6], ['mode', .5], ['filmFps', 0], ['filmFps', 49], ['steps', 2], ['feedback', 1], ['texture', NaN]] as const) {
     const bad = structuredClone(project); bad.layers[0].params[key] = value;
     assert.throws(() => validateProject(bad), new RegExp(key));
   }

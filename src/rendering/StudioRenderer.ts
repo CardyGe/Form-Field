@@ -1441,7 +1441,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       // Spin turns the form a whole number of times per loop about a tilted
       // axis, so its silhouette keeps changing and the loop still closes.
       const spin = Math.round(number(layer, 'spin', 0)) * localPhase;
-      this.sculpture.rotation.set(breath * .12 * Math.sin(localPhase) + spin * .35, breath * .3 * Math.sin(localPhase) + spin, -.1 + breath * .08 * Math.sin(localPhase + .6));
+      this.sculpture.rotation.set(breath * .12 * Math.sin(localPhase) + .35 * Math.sin(spin), breath * .3 * Math.sin(localPhase) + spin, -.1 + breath * .08 * Math.sin(localPhase + .6));
       // Rolling after every other turn keeps the form facing the camera.
       if (number(layer, 'sculptRoll', 0)) this.sculpture.quaternion.premultiply(this.copyRoll.setFromAxisAngle(this.copyAxis, Math.round(number(layer, 'sculptRoll', 0)) * localPhase));
       const yaw = number(layer, 'cameraYaw', 0);

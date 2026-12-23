@@ -89,6 +89,7 @@ vec3 juliaSample(vec2 pixelOffset) {
     pixel*=.5*(sqrt(4.+shear*shear)+shear);
   }
   vec2 c=juliaConstant();
+  vec2 facing=vec2(1.,0.); // which way the outside slopes, carried back to the picture; a dive turns it too
   // shift: inverse steps the view has dived; ratio: local zoom of the dive.
   float shift=0.,ratio=1.;
   if(juliaCanDive()) {
@@ -114,10 +115,10 @@ vec3 juliaSample(vec2 pixelOffset) {
     shift=n*f;
     ratio=max(1.e-6,length(fwidth(z))/max(length(fwidth(domain)),1e-12));
     pixel*=ratio;
+    if(uDepthLight>0.)facing=normalize(cDiv(dFdx(z),dFdx(domain))+vec2(1e-20,0.));
   }
 
   float logDerivative=0.,count=0.,r2=dot(z,z);
-  vec2 facing=vec2(1.,0.); // which way the outside slopes, carried back to the picture
   float trap=8.,orbitSum=0.,orbitWeight=0.,weight=pow(.87,-shift);
   vec3 filigree=vec3(0.);
   float trapRadius=.28+.58*uFold;

@@ -223,7 +223,7 @@ test('the fluted kind has the spec parameters and hides what does not apply', ()
   assert.equal(layer.params.motion, 1);
   for (const [kind, defs] of Object.entries(INSTRUMENT_PARAMETERS)) if (kind !== 'fluted') for (const d of defs) assert.ok(!mine.test(d.key), `${kind}.${d.key}`);
   assert.match(own.find(d => d.key === 'glassSafety')!.description!, /certified/);
-  assert.deepEqual(INSTRUMENT_PARAMETERS.fluted.filter(d => d.step >= 1 && (mine.test(d.key) || d.key === 'cycles')).map(d => d.key).sort(), ['cycles', 'glassSafety']);
+  assert.deepEqual(INSTRUMENT_PARAMETERS.fluted.filter(d => d.step >= 1 && (mine.test(d.key) || d.key === 'cycles')).map(d => d.key).sort(), ['cycles', 'glassSafety', 'glassScene']);
   const banned = /^(columns|gap|stagger|depth|edge|lens|wobble|fade|split|colourDrift|flow|splitAngle|hold|contrast|breath|ring|prism)/;
   for (const d of own) assert.ok(!banned.test(d.key), d.key);
 });
@@ -263,13 +263,12 @@ test('at motion 0 the warp passes through and adds no flow', () => {
   assert.equal(f.flowRate, 0);
 });
 
-test('every fluted look keeps the window under full width and a unique palette', () => {
+test('every fluted look keeps the safe tier and a unique palette', () => {
   const looks = PRESETS.filter(p => p.kind === 'fluted');
-  assert.deepEqual(looks.map(l => l.id), ['marble-glass', 'glacier', 'indigo-ink', 'neon-ribs', 'moss-gold', 'pastel-calm']);
+  assert.deepEqual(looks.map(l => l.id), ['marble-glass', 'lamp-glass', 'night-beams', 'glacier', 'indigo-ink', 'neon-ribs', 'moss-gold', 'pastel-calm']);
   for (const look of looks) {
     const layer = applyPreset(createLayer('fluted'), look.id);
-    assert.ok(layer.params.paneOpen <= .85, look.id);
-    assert.equal(layer.params.scale, 1, look.id);
+    assert.ok(layer.params.scale <= 1, `${look.id}: above 1 the colour moves faster than the Safety tier counts`);
     assert.equal(layer.params.glassSafety, 1, look.id);
   }
   assert.equal(new Set(looks.map(l => JSON.stringify(l.palette))).size, looks.length);

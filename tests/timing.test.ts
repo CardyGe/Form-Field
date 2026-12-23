@@ -47,6 +47,8 @@ test('Surface, Graphic and Relief presets with staged motion have it enabled', (
       assert.equal(layer.params.pause, 0, preset.id);
       continue;
     }
+    // Lit panels stage their own wave across the wall.
+    if (layer.params.panelLight > 0) continue;
     assert.ok(layer.params.delaySpread > 0 || layer.params.pause > 0, preset.id);
   }
 });

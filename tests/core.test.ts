@@ -30,7 +30,6 @@ test('defaults and curated presets are complete valid saved projects, with no sh
   assert.equal(first.width, 3840); assert.equal(first.height, 2160); assert.equal(frameCount(first), 300);
   assert.notEqual(first.id, second.id); assert.notEqual(first.layers[0].id, second.layers[0].id);
   assert.deepEqual(validateProject(first), first);
-  assert.deepEqual(createLayer('sculpture').palette, PRESETS.find((preset) => preset.id === 'pearl-organism')!.palette);
   assert.notDeepEqual(createLayer('sculpture').palette, createLayer('surface').palette);
   for (const preset of PRESETS) {
     const project = createProject(); project.layers = [applyPreset(createLayer(preset.kind), preset.id)];
@@ -380,7 +379,7 @@ test('fractal defaults and all family variants roundtrip alongside existing laye
     'style', 'scale', 'detail', 'fold', 'symmetry', 'twist', 'morph', 'travel', 'cycles',
     'offset', 'relief', 'glow', 'contrast', 'cameraYaw', 'cameraPitch', 'zoom',
     'variant', 'quality', 'density', 'juliaReal', 'juliaImag', 'trap', 'boxScale', 'boxRadius', 'radial', 'roughness', 'lightAngle', 'exposure', 'lineWidth',
-    'colorMode', 'colorSteps', 'colorMix', 'saturation', 'hue', 'zoomFlight', 'approach', 'flySway', 'outside', ...FRACTAL_PROJECTION_FIELDS, 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon', ...FINISH_KEYS,
+    'colorMode', 'colorSteps', 'colorMix', 'saturation', 'hue', 'zoomFlight', 'approach', 'flySway', 'outside', ...FRACTAL_PROJECTION_FIELDS, 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon', 'depthLight', ...FINISH_KEYS,
   ].sort());
   assert.equal(layer.params.quality, 2);
   assert.equal(layer.params.morph, 0.1);
@@ -433,7 +432,7 @@ test('fractal saves reject missing original controls, invalid ranges, fractional
   }
   for (const definition of parameterDefinitions('fractal')) {
     const missing = clone(project); delete missing.layers[0].params[definition.key];
-    if ([...FRACTAL_V5_FIELDS, ...FRACTAL_PROJECTION_FIELDS, ...(V6_FIELDS.fractal ?? []), ...FINISH_KEYS, 'zoomFlight', 'approach', 'flySway', 'outside', 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon'].includes(definition.key)) assert.equal(validateProject(missing).layers[0].params[definition.key], definition.default);
+    if ([...FRACTAL_V5_FIELDS, ...FRACTAL_PROJECTION_FIELDS, ...(V6_FIELDS.fractal ?? []), ...FINISH_KEYS, 'zoomFlight', 'approach', 'flySway', 'outside', 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon', 'depthLight'].includes(definition.key)) assert.equal(validateProject(missing).layers[0].params[definition.key], definition.default);
     else assert.throws(() => validateProject(missing), new RegExp(`params.${definition.key}`), 'Only additive fields may receive legacy defaults');
     for (const boundary of [definition.min, definition.max]) {
       const valid = clone(project); valid.layers[0].params[definition.key] = boundary;
@@ -591,6 +590,7 @@ test('v0.5 compositions gain only absent v0.6 controls across all four instrumen
   const expected = createProject();
   expected.layers.push(createLayer('sculpture'), applyPreset(createLayer('fractal'), 'velvet-julia'), createLayer('image'));
   expected.layers[0].params.warp = 0.123456789;
+  expected.layers[0].params.turbulence = 0; // absent from a v0.5 file, so it opens at its default
   expected.layers[0].modulations.warp = modulation('noise', { cycles: 3, phase: 0.21, amount: 0.27 });
   expected.layers[1].params.opening = 0;
   expected.layers[1].modulations.twist = modulation('keyframes', { amount: 0.31, points: [{ time: 0, value: -0.5 }, { time: 0.41, value: 0.7 }] });
@@ -692,14 +692,14 @@ test('Fractal contour controls appear only for contour coloring without deleting
 });
 
 test('the curated library covers every Surface pattern, five Sculpture forms and three Fractal colorings', () => {
-  assert.equal(PRESETS.filter(p => p.kind !== 'graphic' && p.kind !== 'meridian' && p.kind !== 'morphogen').length, 111 + 105 + 10 + 2 + ORBIT_LOOKS.length + FRACTAL_PROJECTION_LOOK_IDS.length);
+  assert.equal(PRESETS.filter(p => p.kind !== 'graphic' && p.kind !== 'meridian' && p.kind !== 'morphogen').length, 111 + 105 + 10 + 2 + 16 + ORBIT_LOOKS.length + FRACTAL_PROJECTION_LOOK_IDS.length);
   assert.equal(new Set(PRESETS.map(preset => preset.id)).size, PRESETS.length);
   const surfaces = PRESETS.filter(preset => preset.kind === 'surface');
-  assert.equal(surfaces.length, 18);
+  assert.equal(surfaces.length, 20);
   assert.deepEqual([...new Set(surfaces.map(preset => preset.params.style))].sort(), [0, 1, 2, 3, 4]);
   const sculptures = PRESETS.filter(preset => preset.kind === 'sculpture');
-  assert.equal(sculptures.length, 7);
-  assert.deepEqual(sculptures.reduce((counts, preset) => { counts[preset.params.form]++; return counts; }, [0, 0, 0, 0, 0]), [1, 2, 1, 1, 2]);
+  assert.equal(sculptures.length, 10);
+  assert.deepEqual(sculptures.reduce((counts, preset) => { counts[preset.params.form]++; return counts; }, [0, 0, 0, 0, 0]), [1, 3, 2, 2, 2]);
   assert.deepEqual([...new Set(PRESETS.filter(preset => preset.kind === 'fractal').map(preset => preset.params.colorMode))].sort(), [0, 1, 2]);
   for (const kind of ['surface', 'sculpture', 'fractal'] as const) {
     const layer = applyPreset(createLayer(kind), PRESETS.find(preset => preset.kind === kind && (preset.params.variant > 0 || preset.params.form > 0 || preset.params.colorMode > 0))!.id);

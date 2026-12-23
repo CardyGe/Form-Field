@@ -75,7 +75,7 @@ export class ReliefRenderer {
       shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`if(surfaceCoverage(vSurfaceProjection.xy/vSurfaceProjection.w*.5+.5)<.5)discard;\n#include <alphatest_fragment>`);
     };
     this.board.position.z=-.12;this.board.receiveShadow=true;this.board.frustumCulled=false;
-    this.key.castShadow=true;this.key.shadow.mapSize.set(2048,2048);this.key.shadow.camera.left=-4;this.key.shadow.camera.right=4;this.key.shadow.camera.top=4;this.key.shadow.camera.bottom=-4;
+    this.key.castShadow=true;this.key.shadow.mapSize.set(1024,1024);this.key.shadow.camera.left=-4;this.key.shadow.camera.right=4;this.key.shadow.camera.top=4;this.key.shadow.camera.bottom=-4;
     this.key.shadow.bias=-.0003;this.key.shadow.normalBias=.015;
     for(const mat of [this.material,this.boardMaterial,this.copper]){
       mat.toneMapped=false;mat.transparent=true;mat.premultipliedAlpha=true;mat.onBeforeCompile=shader=>{
@@ -160,7 +160,9 @@ export class ReliefRenderer {
     l.uPanelLight.value=p.panelLight??0;l.uPanelBands.value=p.panelBands??.6;l.uPanelGlow.value=p.panelGlow??0;l.uPanelBevel.value=p.bevel;l.uPanelClock.value=phase;l.uPanelTurn.value=phase/TAU*(p.panelCycle??1);
     // A panel that turns over needs room behind it.
     this.board.position.z=moving?-.12-.75*spacing:-.12;
-    const reach=Math.max(1.4,Math.hypot(aspect,1)*scale*.5/Math.min(1,layer.transform.scale)+.4),sun=this.key.shadow.camera;
+    // Lit walls get a sharper shadow fitted to the view; older ones keep the shadow they were made with.
+    const lit=moving||p.panelLight>0||p.panelWave>0,reach=lit?Math.max(1.4,Math.hypot(aspect,1)*scale*.5/Math.min(1,layer.transform.scale)+.4):4,sun=this.key.shadow.camera,texels=lit?2048:1024;
+    if(this.key.shadow.mapSize.x!==texels){this.key.shadow.mapSize.set(texels,texels);this.key.shadow.map?.dispose();this.key.shadow.map=null;}
     if(sun.right!==reach){Object.assign(sun,{left:-reach,right:reach,top:reach,bottom:-reach});sun.updateProjectionMatrix();}
     this.material.roughness=p.roughness;this.material.clearcoat=p.clearcoat;
     this.board.visible=p.backgroundOpacity>0;this.boardMaterial.opacity=p.backgroundOpacity;this.boardMaterial.color.copy(colors[5]);this.board.scale.set(100,100,1);
