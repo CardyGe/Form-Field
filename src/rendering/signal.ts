@@ -4,6 +4,7 @@
  * Each damages the finished layer like a worn broadcast or a broken file. This file holds the rules for when the
  * pass runs, which stages it runs and the choices, so they can be tested apart from the shader.
  */
+import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 
 export const CRT_MASKS = ['None', 'Stripes', 'Slots', 'Dots'];
@@ -28,14 +29,14 @@ export function supportsSignal(layer: Pick<Layer, 'kind'>): boolean {
   return layer.kind !== 'graphic';
 }
 
-const amountOn = (layer: Pick<Layer, 'params' | 'modulations'>, key: string) => (layer.params[key] ?? 0) > 0 || !!layer.modulations[key];
+const amountOn = (layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string) => (layer.params[key] ?? 0) > 0 || moves(layer, key);
 
-export function signalActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
+export function signalActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
   return supportsSignal(layer) && AMOUNTS.some(key => amountOn(layer, key));
 }
 
 /** The stages that run for this layer, in pass order. */
-export function signalStages(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): SignalStage[] {
+export function signalStages(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): SignalStage[] {
   if (!supportsSignal(layer)) return [];
   return STAGES.filter(item => amountOn(layer, item.amount)).map(item => item.stage);
 }
@@ -64,7 +65,7 @@ const JPEG_OWN = ['jpegQuality', 'jpegBlock', 'jpegChroma', 'jpegGlitch', 'jpegG
 const DATABEND_OWN = ['databendMode', 'databendAxis', 'databendDistance', 'databendRepeats', 'databendFeedback', 'databendSplit', 'databendDepth', 'databendCycles'];
 
 /** Whether a signal control applies, given the layer's other choices. The amounts are always shown; unknown keys are not. */
-export function signalControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function signalControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   const p = layer.params;
   if (AMOUNTS.includes(key)) return true;
   if (VHS_OWN.includes(key)) return amountOn(layer, 'vhsAmount');

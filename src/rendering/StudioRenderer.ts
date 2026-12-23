@@ -14,6 +14,7 @@ import { KaleidoscopeRenderer, kaleidoscopeInputMode } from './KaleidoscopeRende
 import { graphicRenderPlan } from './graphic-view';
 import { imageFit, sourceViewMatrix } from './source-view';
 import { EXRExporter, ZIP_COMPRESSION } from 'three/addons/exporters/EXRExporter.js';
+import { LayerLinks, withoutLayerLinks } from '../core/layer-links';
 import { evaluateLayer, frameCount, phaseAtFrame } from '../core/timeline';
 import { echoAppliedInSource, echoFade, echoSettings, feedbackActive, feedbackFragment, frameAtPhase, historyFrames, kaleidoscopeInput, supportsFeedback } from './feedback';
 import { channelSliceCounts, echoWeights, previewSliceScale, slicePhase, sliceWarpScale, slitActive, slitFragment, sliceDelays, sliceSourceRenders, supportsSlitScan } from './slitscan';
@@ -351,6 +352,7 @@ export class StudioRenderer {
   private readonly wanted = new Set<Finish>();
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
+  private readonly layerLinks = new LayerLinks();
   private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
@@ -2695,6 +2697,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.performanceSet = true;
   }
 
+  /** Where a layer's own link has moved this setting on the last frame drawn; undefined when none does. */
+  linkedValue(layerId: string, key: string): number | undefined { return this.layerLinks.value(layerId, key); }
+
   render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
     this.previewPlaying = playing;
@@ -2721,11 +2726,12 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const state = this.gate.on ? this.drawState() : null;
     try {
       const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
-      this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
+      const driven = this.layerLinks.apply(project, sound?.signals, sound?.now ?? performance.now(), phase, !playing);
+      this.beginFoldFrame(driven, sound?.now ?? performance.now(), sound?.signals);
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
       this.instruments.tunnelSound = audio ? this.tunnelAudio?.advance(audio.signals, audio.now) : this.tunnelAudio;
       this.liveLoop = sound?.loop === undefined ? undefined : sound.loop;
-      this.renderFrame(this.holdUnbuilt(project, phase), phase, w, h, smoke, tileSignals, orbitalClock);
+      this.renderFrame(this.holdUnbuilt(driven, phase), phase, w, h, smoke, tileSignals, orbitalClock);
       this.liveLoop = undefined;
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.
@@ -2752,6 +2758,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    */
   private renderOutput(project: Project, phase: number, width: number, height: number, supersample = 1): THREE.WebGLRenderTarget {
     if (![1, 2, 3].includes(supersample)) throw new Error('Supersampling must be 1×, 2× or 3×.');
+    // There is no sound to follow here: linked settings are drawn as they are set.
+    project = withoutLayerLinks(project);
     if (supersample === 1) { this.renderFrame(project, phase, width, height); return this.linearOutput; }
     const sourceWidth = width * supersample, sourceHeight = height * supersample;
     if (sourceWidth > this.maxTargetSize || sourceHeight > this.maxTargetSize) {

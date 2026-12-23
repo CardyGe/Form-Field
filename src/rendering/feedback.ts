@@ -12,6 +12,7 @@
  * reaches the periodic steady state to within 1/4096, and the last frame of
  * the loop flows into the first like any other pair of frames.
  */
+import { moves } from '../react/links';
 import type { KALEIDOSCOPE_INPUT } from '../core/project';
 import type { Layer } from '../shared/types';
 
@@ -104,10 +105,10 @@ export function supportsFeedback(layer: Pick<Layer, 'kind' | 'params'>): boolean
   return (layer.kind !== 'orbital' || layer.params.orbitPlayback === 1) && layer.kind !== 'graphic' && layer.kind !== 'glitchtunnel' && layer.kind !== 'meridian' && layer.kind !== 'morphogen' && !(layer.kind === 'livingink' && layer.params.inkMode === 2);
 }
 
-export function feedbackActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
+export function feedbackActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
   // The picture below exists only for the current frame, so a warm-up could not replay it exactly.
   if (layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) === INPUT_BELOW) return false;
-  return layer.kind === 'glitchtunnel' || supportsFeedback(layer) && ((layer.params.echo ?? 0) > 0 || !!layer.modulations.echo);
+  return layer.kind === 'glitchtunnel' || supportsFeedback(layer) && ((layer.params.echo ?? 0) > 0 || moves(layer, 'echo'));
 }
 
 export const feedbackFragment = /* glsl */`

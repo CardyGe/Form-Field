@@ -1,5 +1,6 @@
 import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { isSimplePolygon } from './surface-layout';
+import { readLinkWith, type Link } from '../react/links';
 import { TIMING_PARAMETERS, TIMING_KEYS } from './timing';
 import { NEON_STRATA, ACID_DRIP, POP_PORTAL, POUR, HOT_SIGNAL, ELECTRIC, CANDY, SOLAR, CYAN_YELLOW, LASER_GARDEN, ULTRAVIOLET, VAPOR, SUNSET_RAVE, DEEP_REEF, MOLTEN, PRISM, TOXIC, AURORA, BUBBLEGUM, ICE_FIRE, PSYCH_70S, ELECTRIC_LIME, BLOOD_ORANGE, MINT_MAGENTA, CRIMSON_TEAL, FOLD_PALETTES } from './palettes';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
@@ -1023,8 +1024,9 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
   const keepEcho = kaleidoscopeOwnsEcho(layer);
   // The Strata instrument's lines are its own, not a finish to clear.
   const keepStrata = ownsStrata(layer);
-  for (const key of FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; }
+  for (const key of FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; next.links = next.links?.filter(l => l.target !== key); }
   Object.assign(next.params, look.params);
+  if (!next.links?.length) delete next.links;
   return next;
 }
 
@@ -1098,6 +1100,20 @@ export const MACRO_PINS_MAX = 16;
 export const MACRO_SLOTS = ['A', 'B', 'C', 'D'] as const;
 /** The controls of a kind that can sit on a macro bar: every setting except buttons that act on a press. */
 export function macroDefinitions(kind: LayerKind): ParameterDefinition[] { return DEFINITIONS[kind].filter(d => !d.momentary).map(d => ({ ...d })); }
+
+/** The most links one layer keeps. */
+const LAYER_LINKS_MAX = 32;
+/** Links that cannot be read, or that name a setting this layer does not have, are left out: the look still opens. */
+function linksState(input: unknown, targets: readonly string[]): Link[] {
+  if (!Array.isArray(input)) return [];
+  const ids = new Set<string>();
+  return input.slice(0, LAYER_LINKS_MAX).flatMap(raw => {
+    const link = readLinkWith(raw, target => targets.includes(target));
+    if (!link || ids.has(link.id)) return [];
+    ids.add(link.id);
+    return [link];
+  });
+}
 
 /**
  * A layer's macro bar as read from a file: unknown, repeated or excess pins and stray snapshot values are dropped.
@@ -1407,7 +1423,7 @@ function meridianState(input: unknown): MeridianLayerState | undefined {
 
 function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const path = `layers[${index}]`; const layer = object(input, path);
-  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros'], path);
+  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links'], path);
   if(own(layer,'surface')){
     if(version!==2)fail(`${path}.surface`,'requires document version 2.');
     const surface=object(layer.surface,`${path}.surface`);keys(surface,['source','role','influence','points','clipMask'],`${path}.surface`);if(own(surface,'clipMask'))boolean(surface.clipMask,`${path}.surface.clipMask`);
@@ -1496,6 +1512,9 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   delete result.macros;
   const macros = own(layer, 'macros') ? macrosState(layer.macros, kind) : undefined;
   if (macros) result.macros = macros;
+  delete result.links;
+  const links = own(layer, 'links') ? linksState(layer.links, routeKeys) : [];
+  if (links.length) result.links = links;
   return result;
 }
 

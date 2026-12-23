@@ -2,6 +2,8 @@
  * The Finish list: which effects a layer can take, whether each is doing anything, what its row says, and how its
  * switch turns it off and back on without losing the settings. Pure, so the rules are tested apart from the panel.
  */
+import { dropLayerLinks } from '../core/layer-links';
+import { moves } from '../react/links';
 import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
 import { supportsGlow } from '../rendering/bloom';
 import { GRADIENT_PALETTES, supportsLens } from '../rendering/colour-lens';
@@ -82,13 +84,13 @@ export function changedSettings(layer: Pick<Layer, 'params'>, effect: FinishEffe
 }
 
 /** Whether the effect is changing the picture. */
-export function finishEffectOn(layer: Pick<Layer, 'params' | 'modulations'>, effect: FinishEffect, definitions: readonly ParameterDefinition[]): boolean {
-  if (hasPower(effect)) return Object.keys(effect.power).some(key => (layer.params[key] ?? 0) !== 0 || !!layer.modulations[key]);
-  return effect.keys.some(key => !!layer.modulations[key]) || changedSettings(layer, effect, definitions) > 0;
+export function finishEffectOn(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, effect: FinishEffect, definitions: readonly ParameterDefinition[]): boolean {
+  if (hasPower(effect)) return Object.keys(effect.power).some(key => (layer.params[key] ?? 0) !== 0 || moves(layer, key));
+  return effect.keys.some(key => moves(layer, key)) || changedSettings(layer, effect, definitions) > 0;
 }
 
 /** The short text on the effect's row. Empty while it is off. */
-export function finishSummary(layer: Pick<Layer, 'params' | 'modulations'>, effect: FinishEffect, definitions: readonly ParameterDefinition[]): string {
+export function finishSummary(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, effect: FinishEffect, definitions: readonly ParameterDefinition[]): string {
   if (!finishEffectOn(layer, effect, definitions)) return '';
   if (effect.summary) return effect.summary(layer.params);
   const changed = changedSettings(layer, effect, definitions);
@@ -107,20 +109,22 @@ export function powerLocked(layer: Pick<Layer, 'modulations'>, effect: FinishEff
 export function toggleFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[], stored?: Record<string, number>): { layer: Layer; stored?: Record<string, number> } {
   if (!hasPower(effect) || powerLocked(layer, effect)) return { layer, stored };
   const params = { ...layer.params };
+  // A linked amount goes quiet with the effect, and comes back with it.
+  const linked = (on: boolean) => layer.links && { links: layer.links.map(l => l.target in effect.power ? { ...l, on } : l) };
   if (finishEffectOn(layer, effect, definitions)) {
     const kept: Record<string, number> = {};
     for (const key of Object.keys(effect.power)) { kept[key] = params[key] ?? 0; params[key] = 0; }
-    return { layer: { ...layer, params }, stored: kept };
+    return { layer: { ...layer, params, ...linked(false) }, stored: kept };
   }
   Object.assign(params, stored ?? effect.power);
-  return { layer: { ...layer, params }, stored: undefined };
+  return { layer: { ...layer, params, ...linked(true) }, stored: undefined };
 }
 
-/** Returns every setting of the effect to its default and removes its animation. */
+/** Returns every setting of the effect to its default and removes its animation and links. */
 export function resetFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
   const params = { ...layer.params }, modulations = { ...layer.modulations };
   for (const d of definitions) if (effect.keys.includes(d.key)) { params[d.key] = d.default; delete modulations[d.key]; }
-  return { ...layer, params, modulations };
+  return dropLayerLinks({ ...layer, params, modulations }, effect.keys);
 }
 
 /**
@@ -149,10 +153,10 @@ export function pickerEffects(effects: readonly FinishEffect[], group: FinishGro
 }
 
 /** Whether a Print screen control applies, given the layer's other print choices. */
-export function printControlShown(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function printControlShown(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   const p = layer.params, type = Math.round(p.printType ?? 0), colour = Math.round(p.printColour ?? 0), retro = colour === 4;
   if (key === 'printMix') return true;
-  if (!((p.printMix ?? 0) > 0 || !!layer.modulations.printMix)) return false;
+  if (!((p.printMix ?? 0) > 0 || moves(layer, 'printMix'))) return false;
   if (key === 'printDot') return type === 0;
   if (key === 'printMatrix') return type === 2;
   if (key === 'printInk') return colour === 1;
