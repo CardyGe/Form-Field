@@ -14,7 +14,7 @@ import { checkSet } from '../perform/check-set';
 import { videoMissing, videoUrl } from '../map/videoUrl';
 import { wallFaults } from '../perform/faults';
 import { importMapScenes } from '../perform/import-scenes';
-import { addRow, assignZone, changeClip, changeRow, clipsInUse, placeClip, removeRow, setCell, uniqueCopy, zonesFromGroups, zonesSharingSource } from '../perform/grid-edit';
+import { addRow, assignZone, changeClip, changeRow, clipsInUse, nextEmptyCell, placeClip, removeRow, setCell, uniqueCopy, zonesInOrder, zonesSharingSource } from '../perform/grid-edit';
 import { liveTarget } from '../perform/live-dials';
 import { MIDIMIX_PERFORM_INPUTS } from '../perform/midimix';
 import type { PerformView } from '../perform/service';
@@ -170,7 +170,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     return apply({ type: 'addClipSource', sourceId, project, performance: placeClip(base, row, zone, newClip(preset.name, sourceId), inUse()) }, tell);
   };
   /** A look dragged onto a cell, or clicked in the library for the selected one: a refusal goes to the status line, and a look that lands clears it. */
-  const dropLook = (row: number, zone: number, look: string) => { if (fillCell(row, zone, look, reason => sayDrop(dropRefusal(reason)))) sayDrop(null); };
+  const dropLook = (row: number, zone: number, look: string) => { const took = fillCell(row, zone, look, reason => sayDrop(dropRefusal(reason))); if (took) sayDrop(null); return took; };
   // The selected cell is what a click in the library fills, and the library's header names it. Its Video button sends 'video', which asks for a file.
   // During a show only an empty cell can be filled from the library, so a stray click never replaces what a scene plays.
   const targetName = selected && set.scenes[selected.row] && !(view.running && set.scenes[selected.row].cells[selected.zone])
@@ -181,7 +181,9 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   pickedRef.current = value => {
     if (!selected || targetName === null) return;
     if (service.running && current().scenes[selected.row]?.cells[selected.zone]) { sayDrop('Pick an empty cell during a show.'); return; }
-    dropLook(selected.row, selected.zone, value);
+    const { row, zone } = selected, wasEmpty = !current().scenes[row]?.cells[zone];
+    // Filling an empty cell moves on to the next one, so a set is filled by clicking looks. A look clicked over another stays, to try more.
+    if (dropLook(row, zone, value) && wasEmpty && !service.running) setSelected(nextEmptyCell(current(), row, zone) ?? selected);
   };
   useEffect(() => { onLibraryPick(value => pickedRef.current(value)); return () => onLibraryPick(null); }, []);
   /** A cell chosen to fill: the library shows, if it was collapsed, when the cell is empty. */
@@ -236,7 +238,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     setBlend: (clipId, blend) => { edit(changeClip(current(), clipId, { blend })); },
     setBand: (clipId, audioBand) => { edit(changeClip(current(), clipId, { audioBand })); },
     setTiming: (sourceId, beats) => { apply({ type: 'setTempoSync', sourceId, beats }); },
-    addScene: () => { if (service.running) say('End the show to add a scene.'); else edit(addRow(current(), `pscene-${stamp()}`)); },
+    addScene: () => { if (service.running) say('End the show to add a scene.'); else if (edit(addRow(current(), `pscene-${stamp()}`))) setSelected({ row: current().scenes.length - 1, zone: Math.max(0, current().zones.findIndex(z => z.target)) }); },
     removeScene: row => { if (service.running) say('End the show before deleting a scene.'); else { edit(removeRow(current(), row)); setSelected(cell => !cell || cell.row === row ? null : cell.row > row ? { ...cell, row: cell.row - 1 } : cell); } },
     renameScene: (row, name) => { edit(changeRow(current(), row, { name })); },
     setIncludeCeiling: (row, includeProtected) => { edit(changeRow(current(), row, { includeProtected })); },
@@ -245,7 +247,10 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     clickCell: (row, zone) => {
       if (!service.running) { chooseCell(row, zone); return; }
       if (!current().scenes[row]?.cells[zone]) return;
-      if (service.view().controls.ready) service.action({ type: 'launchCell', row, zone }); else say('Press Send All first.');
+      if (!service.view().controls.ready) { say('Press Send All first.'); return; }
+      service.action({ type: 'launchCell', row, zone });
+      // The dials follow the look just launched.
+      setFocusZone(zone);
     },
     clickScene: row => {
       if (!service.running) return;
@@ -259,12 +264,14 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     const takenBy = (kind: 'group' | 'shape', id: string) => set.zones.findIndex((z, i) => i !== zone && z.target?.kind === kind && z.target.id === id);
     const named = (name: string, other: number) => other >= 0 ? `${name} (zone ${other + 1})` : name;
     const groups = show.groups.map((g): MenuEntry => ({ kind: 'item', label: named(g.name, takenBy('group', g.id)), disabled: takenBy('group', g.id) >= 0, checked: target?.kind === 'group' && target.id === g.id, onSelect: () => { edit(assignZone(current(), zone, { kind: 'group', id: g.id }, g.name)); } }));
-    const shapes = show.shapes.filter(s => !s.blocker && s.groupId === null).map((s): MenuEntry => ({ kind: 'item', label: named(s.name, takenBy('shape', s.id)), disabled: takenBy('shape', s.id) >= 0, onSelect: () => { edit(assignZone(current(), zone, { kind: 'shape', id: s.id }, s.name)); } }));
+    const loose = show.shapes.filter(s => !s.blocker && s.groupId === null);
+    const shapes = loose.map((s): MenuEntry => ({ kind: 'item', label: named(s.name, takenBy('shape', s.id)), disabled: takenBy('shape', s.id) >= 0, onSelect: () => { edit(assignZone(current(), zone, { kind: 'shape', id: s.id }, s.name)); } }));
     return [
       ...groups, ...(groups.length && shapes.length ? [{ kind: 'separator' } as MenuEntry] : []), ...shapes,
       ...(groups.length + shapes.length === 0 ? [{ kind: 'item', label: 'Draw shapes in Map first', disabled: true, onSelect: () => {} } as MenuEntry] : []),
       { kind: 'separator' },
-      { kind: 'item', label: 'Use Map groups in order', disabled: !show.groups.length, onSelect: () => { edit(zonesFromGroups(current(), show.groups)); } },
+      { kind: 'item', label: 'Use Map groups in order', disabled: !show.groups.length, onSelect: () => { edit(zonesInOrder(current(), 'group', show.groups)); } },
+      { kind: 'item', label: 'Use Map shapes in order', disabled: !loose.length, onSelect: () => { edit(zonesInOrder(current(), 'shape', loose)); } },
       { kind: 'item', label: 'No place', disabled: !target, onSelect: () => { edit(assignZone(current(), zone, null)); } },
     ];
   };

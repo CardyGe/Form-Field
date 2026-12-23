@@ -1,6 +1,6 @@
 /**
- * Create's instruments and layer presets live in the library panel as its two first chips: shows the panel from its
- * strip if it is collapsed, then chooses the chip ('Instruments' or 'Layers'). Returns the panel.
+ * Create's instruments and layer presets live in the library panel: shows the panel from its
+ * strip if it is collapsed, then chooses the chip ('Instruments', 'Presets' or 'Show'). Returns the panel.
  */
 export async function createChip(page, chip = 'Instruments') {
   const lib = page.locator('aside.lib');

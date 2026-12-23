@@ -176,8 +176,11 @@ try {
   await check('library: This show on an empty show says how to add a look, and a search with no result says Nothing matches.', async () => {
     await panel().getByRole('button', { name: 'Show', exact: true }).click();
     assert.equal(await panel().getByRole('button', { name: 'Show', exact: true }).getAttribute('aria-pressed'), 'true');
-    await panel().getByText('No looks yet. Drag a preset onto a shape or a cell.', { exact: true }).waitFor({ timeout: 3000 });
+    await panel().getByText('No looks yet. Press Add to show.', { exact: true }).waitFor({ timeout: 3000 });
     assert.equal(await panel().locator('.lib-item').count(), 0);
+    await go('Map'); await shown('Map');
+    await panel().getByRole('button', { name: 'Show', exact: true }).click();
+    await panel().getByText('No looks yet. Drag a preset onto a shape or a cell.', { exact: true }).waitFor({ timeout: 3000 });
     await panel().getByRole('button', { name: 'All', exact: true }).click();
     assert.ok(await panel().locator('.lib-item').count() > 2, 'All lists the camera and the presets');
     const search = panel().getByPlaceholder('Search', { exact: true });
@@ -188,13 +191,16 @@ try {
     await snapshot('library');
   });
 
-  await check('library: hovering a tile puts its name and group in the status line, and in Create how to edit it', async () => {
+  await check('library: hovering a tile puts its name and group in the status line, and how to use it', async () => {
     const tile = panel().locator('.lib-item[data-look^="preset:"]').first();
-    const want = `${(await tile.locator('.lib-name').textContent()).trim()} · ${(await tile.locator('.lib-note').textContent()).trim()} · Drag onto the picture to edit it as a new look in the show.`;
+    // The tiles stand under a heading per kind: the first preset's is the one after Camera.
+    const kind = (await panel().locator('.preset-group').nth(1).evaluate(h => h.firstChild.textContent)).trim();
+    const want = `${(await tile.locator('.lib-name').textContent()).trim()} · ${kind} · Click to fill the selected shapes, or drag onto any shape.`;
     await tile.hover();
     await waitFor(async () => (await statusLine().locator('.sl-help').textContent()) === want, `"${want}" in the status line`, 3000)
       .catch(async e => { throw new Error(`${e.message}: reads "${await statusLine().locator('.sl-help').textContent()}"`); });
     await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+    await go('Studio'); await shown('Create');
   });
 
   await check('hovering a top-bar control shows its help in the status line, and it clears when the pointer leaves', async () => {
@@ -889,7 +895,7 @@ try {
 
     await run('library drag: Map help says a drop changes the shape it lands on, or every selected shape', async () => {
       await tile(`look:${lookId}`).hover();
-      await until(async () => (await line.locator('.sl-help').textContent()).endsWith('Drag onto a shape, or press Looks on a shape and click. With several selected, all take it.'), 'the drop help in the status line', 3000)
+      await until(async () => (await line.locator('.sl-help').textContent()).endsWith('Click to fill the selected shapes, or drag onto any shape.'), 'the drop help in the status line', 3000)
         .catch(async e => { throw new Error(`${e.message}: reads "${await line.locator('.sl-help').textContent()}"`); });
     });
 
@@ -1009,7 +1015,7 @@ try {
       await win.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: 'Effect', exact: true }).click();
       await win.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
       await win.getByRole('button', { name: 'Back to Map', exact: true }).waitFor();
-      await tile(`look:${lookId}`).dblclick();
+      await tile(`look:${lookId}`).click();
       await lookBar.waitFor();
       assert.equal((await lookBar.locator('.look-edit-name').textContent()).trim(), 'Glass study · 1 use');
       await lookBar.getByText('On projector', { exact: true }).waitFor();
@@ -1029,25 +1035,7 @@ try {
       await closed;
     });
 
-    await run('Create: a preset dropped on the picture becomes a look in the show and opens; the camera dropped there says where it plays', async () => {
-      await keys('ControlOrMeta+1');
-      await win.getByLabel('Project name', { exact: true }).waitFor();
-      await lib.getByRole('button', { name: 'All', exact: true }).click();
-      await tile('preset:salt-mandala').scrollIntoViewIfNeeded();
-      await tile('preset:salt-mandala').dragTo(win.locator('.preview-stage'));
-      await until(async () => (await show()).sources.length === 2, 'the preset to join the show');
-      await lookBar.waitFor();
-      assert.match((await lookBar.locator('.look-edit-name').textContent()).trim(), / · Not used$/);
-      assert.equal(await win.locator('.drop-ok, .drop-over').count(), 0, 'the picture stayed lit');
-      await tile('live').scrollIntoViewIfNeeded();
-      await tile('live').dragTo(win.locator('.preview-stage'));
-      await line.locator('.sl-warn').filter({ hasText: /^Open Camera or Map to play that\.$/ }).waitFor({ timeout: 3000 });
-      assert.equal((await show()).sources.length, 2);
-      await lookBar.getByRole('button', { name: 'Done', exact: true }).click();
-      await addToShow.waitFor();
-    });
-
-    await run('Create: during a Perform show a double-clicked look opens as a draft; the show\'s look changes only at Apply', async () => {
+    await run('Create: during a Perform show a clicked look opens as a draft; the show\'s look changes only at Apply', async () => {
       await keys('ControlOrMeta+4');
       await win.getByRole('region', { name: 'Perform', exact: true }).waitFor();
       await win.getByRole('button', { name: 'Choose the place for zone 1' }).click();
@@ -1068,7 +1056,7 @@ try {
       await win.getByRole('button', { name: 'End show' }).waitFor();
       await keys('ControlOrMeta+1');
       await win.getByLabel('Project name', { exact: true }).waitFor();
-      await tile(`look:${lookId}`).dblclick();
+      await tile(`look:${lookId}`).click();
       const draftBar = win.locator('.shape-edit-bar');
       await draftBar.getByRole('button', { name: 'Apply to show', exact: true }).waitFor();
       await draftBar.getByRole('button', { name: 'Discard', exact: true }).waitFor();
@@ -1247,7 +1235,8 @@ try {
     await run('Rename: an open Create look is protected; after Done it can be renamed', async () => {
       await keys('ControlOrMeta+1');
       await win.getByLabel('Project name', { exact: true }).waitFor();
-      await tile(`look:${copyId}`).dblclick();
+      await lib.getByRole('button', { name: 'Show', exact: true }).click();
+      await tile(`look:${copyId}`).click();
       await lookBar.waitFor();
       assert.equal((await lookBar.locator('.look-edit-name').textContent()).trim(), 'Night glass · Not used');
       await choose(`look:${copyId}`, 'Rename');
@@ -1270,7 +1259,8 @@ try {
     await run('Delete: a look open in Create stays, its edit stays open, and the status line says to close it; after Done it can go', async () => {
       await keys('ControlOrMeta+1');
       await win.getByLabel('Project name', { exact: true }).waitFor();
-      await tile(`look:${copyId}`).dblclick();
+      await lib.getByRole('button', { name: 'Show', exact: true }).click();
+      await tile(`look:${copyId}`).click();
       await lookBar.waitFor();
       await choose(`look:${copyId}`, 'Delete');
       await said('Close the look in Create first.');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { Workspace } from '../../commands/registry';
 import { deleteRefusal, entryNote, filterEntries, libraryEntries, usedByText, whereUsed, type LibraryChip, type LibraryEntry } from '../../looks/looks';
 import { requestReveal } from '../../looks/reveal';
@@ -16,16 +16,14 @@ import { LIBRARY_WIDTH } from '../useWorkspace';
 import { Icon } from '../LayerControls';
 import type { Project } from '../../shared/types';
 
-/** Create's two chips, shown before the looks' own: instruments to add as layers, and presets for the selected layer. */
-export type CreateChip = 'instruments' | 'layer-presets';
-/** A chip of the panel: one of the looks', or in Create one of its own two. */
+/** Create's chips: instruments and presets to make a look with, and the looks already in the show. */
+export type CreateChip = 'instruments' | 'layer-presets' | 'show';
 export type PanelChip = LibraryChip | CreateChip;
 const CHIPS: { id: LibraryChip; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'show', label: 'Show' }, { id: 'presets', label: 'Presets' },
   { id: 'media', label: 'Media' }, { id: 'camera', label: 'Camera' },
 ];
-const CREATE_CHIPS: { id: CreateChip; label: string }[] = [{ id: 'instruments', label: 'Instruments' }, { id: 'layer-presets', label: 'Layers' }];
-const isCreateChip = (chip: PanelChip): chip is CreateChip => chip === 'instruments' || chip === 'layer-presets';
+const CREATE_CHIPS: { id: CreateChip; label: string }[] = [{ id: 'instruments', label: 'Instruments' }, { id: 'layer-presets', label: 'Presets' }, { id: 'show', label: 'Show' }];
 /** How long the pointer rests on a tile before its preview plays. */
 const REST_MS = 250;
 const WIDTH_STEP = 8;
@@ -81,21 +79,17 @@ function renderOf(entry: LibraryEntry): { preset: string } | { project: Project 
   return null;
 }
 
-/** A tile or Video clicked: it fills the cell or shape the screen on show chose, or the status line says to choose one. Create picks nothing by click. */
-function pick(mode: Workspace, value: string): void {
-  if (mode === 'studio') return;
+/** A tile or Video clicked: it fills the cell or shape the screen on show chose, or the status line says to choose one. */
+function pick(value: string): void {
   const refused = pickFromLibrary(value);
   if (refused) say(refused);
 }
 
-/** What hovering a tile adds to its help, where the workspace has somewhere to drop it. In Create the show's own looks also open on a double-click. */
+/** What hovering a tile adds to its help, where the workspace has somewhere to put it. */
 function dropHelp(mode: Workspace, entry: LibraryEntry): string | undefined {
-  if (mode === 'map') return 'Drag onto a shape, or press Looks on a shape and click. With several selected, all take it.';
+  if (mode === 'map') return 'Click to fill the selected shapes, or drag onto any shape.';
   if (mode === 'perform') return 'Click to fill the chosen cell, or drag onto any cell.';
-  if (mode !== 'studio') return undefined;
-  if (entry.value.startsWith('look:')) return 'Double-click or drag onto the picture to edit it.';
-  if (entry.value.startsWith('preset:')) return 'Drag onto the picture to edit it as a new look in the show.';
-  return undefined;
+  return mode === 'studio' && entry.value.startsWith('look:') ? 'Click to edit it.' : undefined;
 }
 
 /**
@@ -161,8 +155,8 @@ function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
     {still?.key === key && <img src={still.url} alt="" draggable={false} />}
     {hasRender && <canvas ref={live} width={192} height={108} className={playing ? 'playing' : ''} />}
   </span>;
-  // The camera's group is its own name: said once.
-  const noteLine = <span className="lib-note">{note === entry.name ? '' : note}</span>;
+  // A preset's kind is the heading it stands under.
+  const noteLine = own && <span className="lib-note">{note}</span>;
   if (renaming) return <div ref={tile as RefObject<HTMLDivElement>} className="lib-item renaming" data-look={entry.value}>
     {art}<RenameField name={entry.name} onDone={name => onRenamed(name)} onKeysDone={() => requestAnimationFrame(() => tile.current?.focus())} />{noteLine}
   </div>;
@@ -174,9 +168,8 @@ function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
   };
   return <button ref={tile as RefObject<HTMLButtonElement>} type="button" className="lib-item" draggable data-look={entry.value}
     data-help={help ? `${named} · ${help}` : named}
-    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag} onKeyDown={menuKey} onClick={e => { if (e.detail <= 1) pick(mode, entry.value); }}
-    onContextMenu={own ? e => { e.preventDefault(); leave(); onMenu(entry, e.clientX, e.clientY, null); } : undefined}
-    onDoubleClick={onOpen && own ? () => { leave(); onOpen(entry.value); } : undefined}>
+    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag} onKeyDown={menuKey} onClick={e => { if (e.detail > 1) return; if (onOpen) { leave(); onOpen(entry.value); } else pick(entry.value); }}
+    onContextMenu={own ? e => { e.preventDefault(); leave(); onMenu(entry, e.clientX, e.clientY, null); } : undefined}>
     {art}
     <span className="lib-name">{entry.name}</span>
     {noteLine}
@@ -212,10 +205,10 @@ export interface LibraryProps {
   onToggle(): void;
   onWidth(width: number): void;
   onChip(chip: PanelChip): void;
-  /** Create: a tile of the show's own, double-clicked, opens there. */
+  /** Create: a click on a tile opens it there. */
   onOpen?: (value: string) => void;
   /**
-   * Create only: the content of its two chips, Instruments and Layer presets, and the search they share with the panel.
+   * Create only: the content of its Instruments and Presets chips, and the search they share with the panel.
    * While one of them is chosen the panel's search field drives `search`; the same text filters the looks on the others.
    */
   create?: { instruments: ReactNode; presets: ReactNode; search: string; onSearch(query: string): void };
@@ -231,13 +224,12 @@ export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, on
   const target = useSyncExternalStore(onLibraryTarget, libraryTarget);
   const loaded = showLoaded();
   const [ownQuery, setOwnQuery] = useState('');
-  // Create's chips are Create's alone: elsewhere one of them reads as All.
-  const chip = create || !isCreateChip(chosen) ? chosen : 'all';
+  const chip = chosen;
   // The chip row scrolls when the panel is narrower than it; a fade on the right edge says there is more.
   const chipRow = useRef<HTMLDivElement>(null);
   const markMore = () => { const r = chipRow.current; if (r) r.dataset.more = String(r.scrollLeft + r.clientWidth < r.scrollWidth - 1); };
   useEffect(markMore);
-  const lookChip = isCreateChip(chip) ? null : chip;
+  const lookChip = chip === 'instruments' || chip === 'layer-presets' ? null : chip;
   // In Create the one search is Create's, so the typed text stays as the chip changes and through focus mode.
   const query = create ? create.search : ownQuery, setQuery = create ? create.onSearch : setOwnQuery;
   const [previews, setPreviews] = useState<LookPreviews | null>(null);
@@ -257,6 +249,8 @@ export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, on
     if (statusStore.get().warnings.some(w => w.id === 'library' && w.text === gone.text)) say(null);
   }, [show]);
   const listed = lookChip ? filterEntries(entries, lookChip, query) : [];
+  // One heading per group, as Create's presets have; a list that is all one group needs none.
+  const groups = [...listed.reduce((map, e) => map.set(e.group, [...map.get(e.group) ?? [], e]), new Map<string, LibraryEntry[]>())];
   const aside = useRef<HTMLElement>(null);
 
   // The tile menu (the show's own looks and videos) and the one name being edited in place.
@@ -312,25 +306,26 @@ export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, on
 
   const empty = listed.length || !lookChip ? null
     : query.trim() ? 'Nothing matches.'
-    : chip === 'show' ? (loaded ? 'No looks yet. Drag a preset onto a shape or a cell.' : null)
+    : chip === 'show' ? (loaded ? create ? 'No looks yet. Press Add to show.' : 'No looks yet. Drag a preset onto a shape or a cell.' : null)
     : chip === 'media' ? 'No media yet.'
     : 'Nothing matches.';
 
   return <aside ref={aside} className="lib" aria-label="Library" data-shown={shown} data-workspace={mode} hidden={hidden}>
     {!shown ? <button type="button" className="lib-strip" title="Show library · L" onClick={onToggle}>Library</button> : <>
-      {target && <div className="lib-target" title={target.name}>{target.name}</div>}
+      {(mode === 'map' || mode === 'perform') && <div className="lib-target" data-empty={!target} title={target?.name}>{target?.name ?? (mode === 'map' ? 'No shape selected' : 'No cell selected')}</div>}
       <div className="lib-head">
         <label className="lib-search"><Icon name="search" size={14} /><input type="search" aria-label="Search the library" placeholder="Search" value={query}
           onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} /></label>
         <button type="button" className="lib-hide" aria-label="Hide library" title="Hide library · L" onClick={onToggle}><Icon name="close" size={14} /></button>
       </div>
       <div className="lib-chips" ref={chipRow} onScroll={markMore} role="group" aria-label="Kinds">
-        {[...(create ? CREATE_CHIPS : []), ...CHIPS].map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} ref={el => { if (chip === c.id) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
+        {(create ? CREATE_CHIPS : CHIPS).map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} ref={el => { if (chip === c.id) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
-      {create && isCreateChip(chip) ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
-        {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick(mode, 'video'); }}>Video</button>}
-        {listed.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen}
-          onMenu={openMenu} renaming={renaming === entry.value} onRenamed={renamed(entry)} />)}
+      {create && !lookChip ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
+        {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick('video'); }}>Video</button>}
+        {groups.map(([group, items]) => <Fragment key={group}>{groups.length > 1 && <h3 className="preset-group">{group}<span>{items.length}</span></h3>}
+          {items.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen}
+            onMenu={openMenu} renaming={renaming === entry.value} onRenamed={renamed(entry)} />)}</Fragment>)}
         {empty && <p className="lib-empty">{empty}</p>}
       </div>}
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}

@@ -60,20 +60,20 @@ try {
   }
  });
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
- await check('Create\'s instruments are the library panel\'s first chip: its search finds them, Escape clears it, and Create alone has the two chips on its one row',async()=>{
+ await check('Create\'s instruments are the library panel\'s first chip: its search finds them, Escape clears it, and its three chips fit one row',async()=>{
   assert.equal(await page.locator('.workspace-tools').getByRole('button',{name:/library/i}).count(),0,'the viewer tools have no library button of their own');
   assert.equal(await page.locator('aside[popover]').count(),0,'Create has no library popover of its own');
   const rows=await chipRows();
-  assert.deepEqual(rows.labels,['Instruments','Layers','All','Show','Presets','Media','Camera']);
-  assert.equal(rows.tops.length,1,'Create\'s seven chips are one row, which scrolls when the panel is narrower');
+  assert.deepEqual(rows.labels,['Instruments','Presets','Show']);
+  assert.equal(rows.tops.length,1);assert.equal(rows.scroll,false,'every chip of Create is in view');
   await libraryShow('Instruments');
   await search.fill('resonant');
   assert.equal(await library.locator('.instrument-card').count(),1);
   const card=await library.locator('.instrument-card').first().boundingBox(),grid=await library.locator('.lib-grid').boundingBox();
   assert.ok(card.width>grid.width-40,'an instrument card takes the panel\'s row');
   await snapshot('search');
-  // The search's text stays when the chip changes: All finds no look called resonant.
-  await library.getByRole('button',{name:'All',exact:true}).click();
+  // The search's text stays when the chip changes.
+  await library.getByRole('button',{name:'Show',exact:true}).click();
   assert.equal(await search.inputValue(),'resonant');
   await library.getByRole('button',{name:'Instruments',exact:true}).click();
   await search.press('Escape');assert.equal(await search.inputValue(),'');
@@ -87,7 +87,7 @@ try {
   await page.keyboard.press('ControlOrMeta+1');await page.getByLabel('Project name',{exact:true}).waitFor();
   assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');
   // The layer rail's + shows the panel on Instruments, from its strip or another chip.
-  await library.getByRole('button',{name:'Layers',exact:true}).click();
+  await library.getByRole('button',{name:'Presets',exact:true}).click();
   await page.getByRole('button',{name:'Hide library',exact:true}).click();await library.locator('.lib-strip').waitFor();
   await page.getByRole('button',{name:'Add instrument',exact:true}).click();
   await page.locator('aside.lib[data-shown="true"]').waitFor();
@@ -388,8 +388,22 @@ try {
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   await fs.writeFile(fixture,JSON.stringify(original));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===original.id);
  });
+ await check('trying instruments and presets swaps the layer just tried; + stacks; a changed layer is kept',async()=>{
+  await page.getByRole('button',{name:'New',exact:true}).click();await saved(p=>p.layers.length===1&&p.id!==original.id);
+  await libraryShow('Instruments');await search.fill('');
+  for(const [name,kind] of [['Sculpture','sculpture'],['Oil Slides','oil'],['Kinetic Relief','relief']]){await page.getByRole('button',{name:'Try '+name,exact:true}).click();await saved(p=>p.layers.length===1&&p.layers[0].kind===kind);}
+  await libraryShow('Presets');const filter=page.getByLabel('Preset library filter',{exact:true});
+  for(const kind of ['surface','sculpture']){await filter.selectOption(kind);await library.locator('.preset-card').first().click();await saved(p=>p.layers.length===1&&p.layers[0].kind===kind);}
+  await filter.selectOption('selected');
+  await libraryShow('Instruments');await page.getByRole('button',{name:'Add oil slides',exact:true}).click();await saved(p=>p.layers.length===2);
+  // Changed, the layer is yours: the next one tried goes on top.
+  await page.getByRole('button',{name:'Randomize effect',exact:true}).click();await page.waitForTimeout(300);
+  await page.getByRole('button',{name:'Try Sculpture',exact:true}).click();await saved(p=>p.layers.length===3&&p.layers[1].kind==='oil');
+  await snapshot('trying');
+  await fs.writeFile(fixture,JSON.stringify(original));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===original.id);
+ });
  await check('preset browsing preserves the family filter and applies normal saved looks',async()=>{
-  await libraryShow('Layers');await search.fill('');
+  await libraryShow('Presets');await search.fill('');
   const filter=page.getByLabel('Preset library filter',{exact:true});
   assert.equal(Math.round((await filter.boundingBox()).height),28,'the preset filter is a 28 px select');
   await filter.selectOption('finish');
@@ -420,7 +434,7 @@ try {
   assert.equal(await page.getByRole('button',{name:'Toggle inspector',exact:true}).getAttribute('aria-expanded'),'false');
   assert.equal(Math.round((await lib.boundingBox()).width),widthBefore+40,'the library width was not remembered');
   assert.equal(await lib.getByRole('button',{name:'Presets',exact:true}).getAttribute('aria-pressed'),'true','the library chip was not remembered');
-  await lib.getByRole('button',{name:'All',exact:true}).click();
+  await lib.getByRole('button',{name:'Instruments',exact:true}).click();
   await lib.locator('.lib-edge').focus();for(let i=0;i<5;i++)await page.keyboard.press('ArrowLeft');
   assert.equal(Math.round((await lib.boundingBox()).width),widthBefore);
   assert.deepEqual(await state(),before);

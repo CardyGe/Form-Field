@@ -1,5 +1,5 @@
 // Picking a look by click: the library sits outside every workspace, so the screen on show says which cell or shape a
-// click on a tile fills (Perform its selected cell, Map the shape its Looks button was pressed for), and takes the
+// click on a tile fills (Perform its selected cell, Map its selected shapes), and takes the
 // clicked value back through its own hand, the same path a drop takes. The library never edits the show for a pick.
 
 export type LibraryTarget = { kind: 'cell'; row: number; zone: number; name: string } | { kind: 'shape'; id: string; name: string } | null;

@@ -34,6 +34,9 @@ test('a flat preset sets the look and Exact colour together, and changes nothing
   assert.deepEqual(added.project.layers.map(l => l.id), ['b', 'c', 'd', added.layerId]);
   const own = { ...createLayer(flat.kind), id: 'own' }, applied = pickPreset({ ...full, layers: [...other.slice(1), own] }, own, flat.id)!;
   assert.deepEqual([applied.layerId, applied.project.layers.at(-1)], ['own', applyPreset(own, flat.id)]);
+  // A layer only being tried gives its place up, also in a full composition.
+  const swapped = pickPreset(full, other[1], flat.id, true)!;
+  assert.deepEqual(swapped.project.layers.map(l => l.id), ['a', swapped.layerId, 'c', 'd']);
   assert.equal(pickPreset({ ...full, layers: [] }, undefined, 'acid-slide')!.project.highlights, full.highlights, 'other looks leave the highlights alone');
 });
 

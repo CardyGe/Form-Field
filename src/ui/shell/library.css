@@ -17,8 +17,9 @@
   .lib-strip:hover { background: var(--ff-hover); color: var(--ff-text); }
 
   .lib-head { display: flex; gap: 4px; padding: 12px 12px 8px; }
-  /* What a click on a tile fills: one line, the chosen cell's or shape's name. */
+  /* What a click on a tile fills: one line, the chosen cell's or shape's name. Always there in Map and Perform, so the list never moves. */
   .lib-target { flex: 0 0 auto; padding: 12px 12px 0; overflow: hidden; color: var(--ff-text); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-target[data-empty="true"] { color: var(--ff-faint); }
   .lib-target + .lib-head { padding-top: 8px; }
   /* Media's Video: a video file of your own, for the chosen cell or shape. */
   .lib-video { grid-column: 1 / -1; justify-self: start; height: 28px; padding: 0 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background: none; color: var(--ff-text); font-size: 12px; }
@@ -39,18 +40,21 @@
   .lib-chips button { height: 28px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; white-space: nowrap; flex: none; }
   .lib-chips button:hover { color: var(--ff-text); }
   .lib-chips button[aria-pressed="true"] { border-bottom-color: var(--ff-accent); color: var(--ff-accent); }
-  /* One row everywhere; Create puts Instruments and Layers first. Narrowed past what fits, the row scrolls. */
+  /* One row everywhere. Narrowed past what fits, the row scrolls. */
 
-  /* ---- Create's Instruments and Layer presets: the drawer's own cards, fitted to the panel ---- */
+  /* ---- Create's Instruments and Presets: the drawer's own cards, fitted to the panel ---- */
   .lib-grid.lib-create { display: flex; flex-direction: column; gap: 8px; }
   .lib .instrument-list { gap: 0; }
-  .lib .instrument-card { gap: 8px; padding: 4px; border: 0; border-radius: 4px; color: var(--ff-text); }
+  /* The row tries the instrument; its + adds one as a layer. */
+  .lib .instrument-card { gap: 0; padding: 0; border: 0; border-radius: 4px; color: var(--ff-text); }
+  .lib .instrument-try { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px; border: 0; background: none; color: inherit; text-align: left; }
+  .lib .instrument-add { flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ff-faint); }
+  .lib .instrument-add:hover { background: var(--ff-raised); color: var(--ff-text); }
   .lib .instrument-card:hover { border-color: transparent; background: var(--ff-hover); }
   .lib .instrument-art { width: 56px; height: 32px; border-radius: 2px; background: var(--ff-raised); }
-  .lib .instrument-info { gap: 4px; }
-  .lib .instrument-info strong { font-size: 12px; font-weight: 400; }
+  .lib .instrument-info { display: block; }
+  .lib .instrument-info strong { overflow: hidden; font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   .lib .instrument-info small { margin-top: 0; font-size: 11px; line-height: 16px; color: var(--ff-faint); }
-  .lib .instrument-info > svg { color: var(--ff-faint); }
   .lib .import-button { height: 28px; min-height: 28px; margin-top: 8px; padding: 0 8px; border: 1px solid var(--ff-edge); border-radius: 4px; color: var(--ff-text); }
   .lib .import-button:hover { background: var(--ff-hover); }
   .lib .import-button > svg { display: none; }
@@ -64,6 +68,8 @@
   .lib .preset-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
   .lib .preset-group { grid-column: 1 / -1; display: flex; justify-content: space-between; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--ff-line); color: var(--ff-faint); font-size: 11px; font-weight: 500; letter-spacing: .06em; line-height: 16px; text-transform: uppercase; }
   .lib .preset-group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  /* A heading stays while its own tiles scroll under it. */
+  .lib-grid:not(.lib-create) > .preset-group { position: sticky; top: 0; z-index: 1; margin-top: 0; padding-bottom: 4px; background: var(--ff-panel); }
   .lib .preset-group span { font-variant-numeric: tabular-nums; letter-spacing: 0; }
   .lib .preset-card { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: var(--ff-text); text-align: left; cursor: pointer; }
   .lib .preset-card:hover { background: none; }

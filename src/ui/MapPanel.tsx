@@ -885,15 +885,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // The open wall's own quality is in the status line, on every workspace.
   const qualityReduced = !map.outputOpen && localReduced;
   const soloOn = map.solo.shapes.length + map.solo.groups.length > 0;
-  // Looks on the Details card makes the selection what a click in the library fills, until the selection changes.
-  const selectionKey = map.selectedIds.join(' ');
-  const [looksFor, setLooksFor] = useState<string | null>(null);
-  useEffect(() => setLooksFor(k => k === selectionKey ? k : null), [selectionKey]);
-  const targetShape = looksFor === selectionKey && map.selectedId ? map.show.shapes.find(s => s.id === map.selectedId) ?? null : null;
+  // The selection is what a click in the library fills.
+  const targetShape = map.selectedId ? map.show.shapes.find(s => s.id === map.selectedId) ?? null : null;
   const targetName = targetShape ? (map.selectedIds.length > 1 ? `${map.selectedIds.length} shapes` : targetShape.name) : null;
   useEffect(() => { setLibraryTarget(targetShape && targetName !== null ? { kind: 'shape', id: targetShape.id, name: targetName } : null); }, [targetShape?.id, targetName]);
   useEffect(() => () => setLibraryTarget(null), []);
-  const openLooks = () => { if (!map.selectedId) return; setLooksFor(selectionKey); onShowLibrary?.(); };
+  const openLooks = () => onShowLibrary?.();
   /**
    * A tile clicked in the library for the chosen shape, refused as a drop is. Several selected: exactly a drop on the
    * selection, each shape on its own. One selected: with "Change all" on, every shape sharing its instrument changes too.
