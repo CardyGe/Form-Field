@@ -25,15 +25,18 @@ vec2 foldOpening() {
   return centre*vec2(uAspect, 1.);
 }
 
-float foldRimProfile(float edge, float width) {
+float foldRim(float edge, float width, float pixel) {
   // Integrate a thin highlight across the pixel instead of pinning it to a sample.
-  float pixel = .5*fwidth(edge);
   float span = max(width, pixel);
   return exp(-pow(min(abs(edge)/span, 10.), 2.))*min(1., width/span);
 }
 
-// Phase displacement, rim highlight, and a soft interior mask.
-vec3 foldEllipse(vec2 p) {
+float foldRimProfile(float edge, float width) { return foldRim(edge, width, .5*fwidth(edge)); }
+
+// Phase displacement, rim highlight, and a soft interior mask. dx and dy are the
+// pixel steps of p: fwidth inside foldField's branch left a dotted line along the
+// join of the frame's two triangles, so the rim's footprint is worked out directly.
+vec3 foldEllipse(vec2 p, vec2 dx, vec2 dy) {
   float radius = sqrt(dot(p,p) + .000001);
   vec2 bulge = p + vec2(.7, -.2);
   float rise = .682*exp(-.48*dot(bulge*bulge, vec2(.75, 1.)));
@@ -41,21 +44,21 @@ vec3 foldEllipse(vec2 p) {
   float insideCurve = .155*exp(-1.3*dot(interior*interior, vec2(.8, 1.4)));
   float nearSide = .5 + .5*tanh(clamp((p.x + .08)*2.1, -8., 8.));
   float looseSide = 1. - smoothstep(.05, .88, nearSide);
-  float distanceToRim = radius - 1.;
+  float distanceToRim = radius - 1., pixel = (abs(dot(p, dx)) + abs(dot(p, dy)))/radius;
   // Soften the upper and lower tips where the opening turns away from the light.
   float width = .013 + .29*looseSide + .03*abs(p.y) + .095*uSoftness*uSoftness;
-  float edge = distanceToRim/max(width, .6*fwidth(radius));
+  float edge = distanceToRim/max(width, .6*pixel);
   float rim = .5 - .5*tanh(clamp(edge, -8., 8.));
-  float highlight = nearSide*foldRimProfile(distanceToRim, .015 + .055*uSoftness);
+  float highlight = nearSide*foldRim(distanceToRim, .015 + .055*uSoftness, .5*pixel);
   return vec3(rise + insideCurve + uFoldPinch*nearSide*rim, highlight, 1. - smoothstep(.36, .98, radius));
 }
 
-vec3 foldField(vec2 p, float shape) {
-  if (shape < .5) return foldEllipse(p);
+vec3 foldField(vec2 p, float shape, vec2 dx, vec2 dy) {
+  if (shape < .5) return foldEllipse(p, dx, dy);
   if (shape < 1.5) {
     vec2 shift = vec2(uFoldSeparation, .32);
-    vec3 first = foldEllipse((p + shift)*vec2(1.12, 1.1));
-    vec3 second = foldEllipse((p - shift)*vec2(-1.22, 1.2));
+    vec3 first = foldEllipse((p + shift)*vec2(1.12, 1.1), dx*vec2(1.12, 1.1), dy*vec2(1.12, 1.1));
+    vec3 second = foldEllipse((p - shift)*vec2(-1.22, 1.2), dx*vec2(-1.22, 1.2), dy*vec2(-1.22, 1.2));
     return vec3(first.x + second.x*.88, max(first.y, second.y), max(first.z, second.z));
   }
   if (shape < 2.5) {
@@ -112,12 +115,13 @@ vec3 liquidFold(vec2 world) {
   float stretch = sqrt(uFoldStretch);
   vec2 radii = vec2(.081/stretch, .242*stretch)*uFoldSize;
   vec2 p = mat2(c, s, -s, c)*(world - foldOpening())/radii;
-  vec3 field = foldField(p, uFoldShape);
+  vec2 dx = dFdx(p), dy = dFdy(p);
+  vec3 field = foldField(p, uFoldShape, dx, dy);
   if (uFoldMorphMix < 1.) {
     vec2 axis = vec2(cos(uFoldMorphDirection), sin(uFoldMorphDirection));
     float scan = dot(vUv - .5, axis)/(abs(axis.x) + abs(axis.y)) + .5;
     float mixAmount = smoothstep(0., 1., clamp((uFoldMorphMix - .4*scan)/.6, 0., 1.));
-    field = mix(foldField(p, uFoldMorphFrom), field, mixAmount);
+    field = mix(foldField(p, uFoldMorphFrom, dx, dy), field, mixAmount);
   }
   float direction = uFoldDirection < .5 ? 1. : -1.;
   float phase = (foldCarrier(world) + field.x)/uFoldSpacing + uFoldPhase + direction*uPhase/TAU;

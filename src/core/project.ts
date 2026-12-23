@@ -78,6 +78,10 @@ const SCOPE_PALETTE = ['#ff2a8a', '#ff1e6e', '#c81050', '#ffffff', '#ff7ad0', '#
 const LIQUID_PALETTE = ['#7a0006', '#ff1414', '#ff7a00', '#ffe81a', '#1a1aff', '#050002'];
 // Meridian: 0 base line, 1 primary accent, 2 secondary accent, 3 hero core, 4 halo, 5 ground.
 const MERIDIAN_PALETTE = ['#ffffff', '#ff3fd0', '#35d0ff', '#ffffff', '#ffffff', '#08070b'];
+// Surface looks with Lit bands: six neighbouring hues, so blends stay pure.
+const SILK = ['#0a4bff', '#38c8ff', '#00e0c0', '#7a3cff', '#ff3fc8', '#2a10b0'];
+const NIGHT_FIRE = ['#ff1f6b', '#ff7a00', '#ffb000', '#ff2f92', '#5a16ff', '#d400ff'];
+const HOT_GLASS = ['#ff2a1a', '#ff7a00', '#ffb81a', '#ff3f7a', '#c0109a', '#8a0ad0'];
 const OIL_PALETTE = ['#eeff00', '#a7de12', '#060710', '#25b8ed', '#071275', '#e2a51c'];
 
 /** Where a Kaleidoscope layer takes the picture it folds. */
@@ -279,6 +283,8 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('detail', 'Detail', 0, 1, 0.01, 0.4, 'Shape'),
     parameter('roundness', 'Roundness', 0, 1, 0.01, 0.6, 'Shape'),
     parameter('relief', 'Relief', 0, 1, 0.01, 0.55, 'Material'),
+    { ...parameter('bandLight', 'Lit bands', 0, 1, 0.01, 0, 'Material'), description: 'Lights every band like a sheet of silk: bright at its edge, sinking into the shadow of the next.' },
+    { ...parameter('threads', 'Threads', 0, 1, 0.01, 0, 'Material'), description: 'Combs fine lines along the bands.' },
     parameter('iridescence', 'Optical sheen', 0, 1, 0.01, 0, 'Material'),
     {...parameter('anisotropy','Directional sheen',0,1,.01,0,'Material'),advanced:true},
     {...parameter('sheenAngle','Sheen direction',-Math.PI,Math.PI,.01,0,'Material'),advanced:true,description:'Highlight direction when Directional sheen is above zero.'},
@@ -614,7 +620,7 @@ const FRACTAL_ADDED_FIELDS = [
 const GRADING_FIELDS = ['saturation', 'hue', 'exposure'];
 const ADDED_FIELDS: Partial<Record<LayerKind, string[]>> = {
   kaleidoscope: ['twist', 'lens', 'melt', 'morphTo', 'morphs'],
-  surface: [...FOLD_KEYS, ...TIMING_KEYS,'anisotropy','sheenAngle','iridescence', 'roundness', 'relief', 'variant', 'density', 'stretch', 'turbulence', 'centerX', 'centerY', 'lightAngle', 'roughness', ...GRADING_FIELDS],
+  surface: ['bandLight', 'threads', ...FOLD_KEYS, ...TIMING_KEYS,'anisotropy','sheenAngle','iridescence', 'roundness', 'relief', 'variant', 'density', 'stretch', 'turbulence', 'centerX', 'centerY', 'lightAngle', 'roughness', ...GRADING_FIELDS],
   sculpture: ['spin', 'opening', 'twist', 'form', 'lobes', 'thickness', 'stretch', 'curl', 'foldFrequency', 'asymmetry', 'ridgeScale', 'metallic', 'clearcoat', 'sheen', 'filmScale', 'lightPower', 'shadowStrength', 'shadowSoftness', ...GRADING_FIELDS, ...FOIL_KEYS, ...SCULPT_KEYS],
   fractal: [...FRACTAL_ADDED_FIELDS, 'colorMode', 'colorSteps', 'colorMix', 'saturation', 'hue', 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon'],
   super8: ['lampLight', 'fullFrame', ...SUPER8_PROJECTOR_KEYS, ...SUPER8_ROLL_KEYS],
@@ -845,13 +851,14 @@ export const PRESETS: Preset[] = [
   preset('hot-marble', 'Hot Marble', 'Tight molten bands of pink, orange and violet, folding slowly.', 'oil', ['#ff1f6b', '#ff7a00', '#0a0106', '#ff3d00', '#3a0010', '#8a1cff'], { layout: 3, dome: 0, filaments: 1, poolSize: 1, deformation: 0.8, thickness: 0.8, travel: 0.25, relativeRotation: 0.1 }),
   preset('acrylic-pour', 'Acrylic Pour', 'Yellow paint poured over cyan, opening into laced cells that swell and close.', 'oil', ['#ffe600', '#ff9a00', '#0a0a12', '#00b8ff', '#00508f', '#ffffff'], { layout: 1, dome: 0, coverage: 0.55, cellSize: 2, ink: 0.85, thickness: 1, travel: 0.18, relativeRotation: 0.1, wetness: 1 }),
   preset('lace-ribbons', 'Lace Ribbons', 'Hot pink ribbons run edge to edge over deep violet, laced with dark threads.', 'oil', ['#ff2e93', '#ff8a3c', '#14020c', '#4a10d8', '#12023a', '#ffffff'], { layout: 2, dome: 0, coverage: 0.72, poolSize: 0.8, cellSize: 1.2, filaments: 0.9, ink: 0.8, thickness: 1, travel: 0.22, relativeRotation: 0.05, wetness: 1 }),
-  preset('acid-tide', 'Acid Tide', 'Luminous cyan, lime and orchid flowing through broad liquid bands.', 'surface', DEFAULT_PALETTE, { style: 0, scale: 4, warp: 0.45, detail: 0.4, roundness: 0.65, relief: 0.62, softness: 0.25, contrast: 0.55, offset: 0.2, reveal: 0.1, delayShape: 0, delaySpread: 0.6, pause: 0.5 }),
-  preset('solar-melt', 'Solar Melt', 'Hot amber, scarlet and magenta gathered into slow molten drips.', 'surface', SOLAR, { style: 2, scale: 3.4, warp: 0.6, detail: 0.28, roundness: 0.85, relief: 0.64, softness: 0.34, contrast: 0.57, rotation: -0.18, offset: 0.08, reveal: 0.14, delayShape: 0, delaySpread: 0.5, pause: 0.4 }),
-  preset('citrine-braids', 'Citrine Braids', 'Interwoven liquid bands in luminous citrus, cyan and orchid.', 'surface', DEFAULT_PALETTE, { style: 0, variant: 1, scale: 5.4, warp: 0.28, roundness: 0.6, relief: 0.8, density: 0.8, stretch: 0.8, roughness: 0.24, delayShape: 0, delaySpread: 0.5, pause: 0.4 }),
-  preset('ripple-glass', 'Ripple Glass', 'Concentric ripples in cyan, magenta and yellow.', 'surface', POP_PORTAL, { style: 1, variant: 1, scale: 4.5, warp: 0.2, roundness: 0.85, relief: 0.62, density: 0.85, roughness: 0.28, delayShape: 1, delaySpread: 0.8, pause: 0.6 }),
-  preset('vortex-pool', 'Vortex Pool', 'A curling pool of contour lines in candy pink, cyan and yellow.', 'surface', CANDY, { style: 1, variant: 2, scale: 4, warp: 0.15, roundness: 0.8, relief: 0.8, density: 1.15, stretch: 0.8, roughness: 0.28, delayShape: 1, delaySpread: 0.5, pause: 0.3 }),
-  preset('coral-beads', 'Coral Beads', 'Rounded molten beads in hot pink, orange and yellow.', 'surface', HOT_SIGNAL, { style: 2, variant: 1, scale: 4.2, warp: 0.5, roundness: 1, relief: 0.8, density: 0.85, roughness: 0.2, delayShape: 0, delaySpread: 0.6, pause: 0.3 }),
-  preset('satin-strands', 'Satin Strands', 'Long glossy strands in amber, scarlet and magenta.', 'surface', SOLAR, { style: 2, variant: 2, scale: 4.5, warp: 0.25, roundness: 0.85, relief: 0.82, density: 0.8, stretch: 1.1, roughness: 0.2, delayShape: 0, delaySpread: 0.5, pause: 0.3 }),
+  preset('acid-tide', 'Acid Tide', 'Blue, turquoise and orchid silk rolling through the frame in deep folds.', 'surface', SILK, { style: 0, scale: 3.4, warp: 0.65, detail: 0.3, roundness: 0.7, relief: 0.2, bandLight: 1, turbulence: .3, softness: 0.25, contrast: 0.6, offset: 0.2, reveal: 0, delayShape: 0, delaySpread: 0.6, pause: 0.5 }),
+  preset('combed-silk', 'Combed Silk', 'Thousands of fine threads combed around slow bends.', 'surface', NIGHT_FIRE, { style: 0, scale: 2.8, warp: 0.9, detail: 0.25, roundness: 0.8, relief: 0.2, bandLight: 1, threads: .85, turbulence: .5, contrast: 0.62, reveal: 0, delayShape: 3, delaySpread: 0.4, pause: 0.3 }),
+  preset('solar-melt', 'Solar Melt', 'Hot glass in amber, scarlet and magenta, running and pooling.', 'surface', HOT_GLASS, { style: 2, scale: 3, warp: 0.6, detail: 0.28, roundness: 0.9, relief: 0.7, bandLight: 1, density: 1.3, softness: 0.3, contrast: 0.6, rotation: -0.18, offset: 0.08, reveal: 0, delayShape: 0, delaySpread: 0.5, pause: 0.4 }),
+  preset('citrine-braids', 'Citrine Braids', 'Glowing ribbons that twist over and under each other.', 'surface', NIGHT_FIRE, { style: 0, variant: 1, scale: 4, warp: 0.28, roundness: 0.7, relief: 0.35, bandLight: 1, threads: .35, density: 0.9, stretch: 0.8, reveal: 0, delayShape: 0, delaySpread: 0.5, pause: 0.4 }),
+  preset('ripple-glass', 'Ripple Glass', 'Rings of lit glass spreading from the centre.', 'surface', SILK, { style: 1, variant: 1, scale: 4, warp: 0.35, roundness: 0.85, relief: 0.35, bandLight: 1, density: 0.8, reveal: 0, delayShape: 1, delaySpread: 0.8, pause: 0.6 }),
+  preset('vortex-pool', 'Vortex Pool', 'A curling pool of glowing contours that pulls you in.', 'surface', HOT_GLASS, { style: 1, variant: 2, scale: 4, warp: 0.25, roundness: 0.8, relief: 0.2, bandLight: 1, threads: .5, density: 1.15, stretch: 0.8, reveal: 0, delayShape: 1, delaySpread: 0.5, pause: 0.3 }),
+  preset('coral-beads', 'Coral Beads', 'Fat molten beads, lit from inside, sliding past each other.', 'surface', HOT_GLASS, { style: 2, variant: 1, scale: 2.2, warp: 0.6, roundness: 1, relief: 0.9, bandLight: 1, density: 0.9, reveal: 0, delayShape: 0, delaySpread: 0.6, pause: 0.3 }),
+  preset('satin-strands', 'Satin Strands', 'Long cables of light in amber, scarlet and magenta.', 'surface', HOT_GLASS, { style: 2, variant: 2, scale: 4, warp: 0.35, roundness: 0.95, relief: 0.9, bandLight: 1, density: 1.1, stretch: 1.1, reveal: 0, delayShape: 0, delaySpread: 0.5, pause: 0.3 }),
   preset('neon-knot', 'Neon Knot', 'A dark glass knot wrapped in racing neon hoops.', 'sculpture', NEON_ROOM, { form: 3, fold: 0.1, ridges: 0, opening: 0.55, twist: 0.4, thickness: 0.82, cameraPitch: 0.3, roughness: 0.2, metallic: 0.6, spin: 1, zoom: 2.05, sculptLight: 1, sculptLines: 1, sculptLineCount: 42, sculptLineTwist: 2, sculptLineRun: 6, sculptLineWidth: 0.17, sculptSwell: 0.35 }),
   preset('pearl-organism', 'Candy Organism', 'A curled form with tucked folds that catch every colour in the room.', 'sculpture', CANDY_ROOM, { fold: 0.72, ridges: 0.12, opening: 0.62, twist: -0.25, breath: 0.8, roughness: 0.1, metallic: 0.4, cameraPitch: 0.24, lightAngle: 0.5, zoom: 1.7, sculptLight: 1, sculptBands: 1.3, sculptSwell: 0.7, sculptRoll: 1, sculptCopies: 3, sculptGap: 0.7, sculptLag: 0.25 }),
   preset('pearl-bloom', 'Hot Bloom', 'Seven molten petals turning like a wheel.', 'sculpture', MOLTEN_ROOM, { form: 1, fold: 0.5, ridges: 0.1, opening: 0.7, lobes: 7, thickness: 0.45, curl: 0.7, twist: 0.45, breath: 0.7, cameraPitch: 0.26, roughness: 0.22, metallic: 0.4, shadowStrength: 0.6, shadowSoftness: 0.6, zoom: 1.85, sculptLight: 1, sculptBands: 0.7, sculptRoll: -1, sculptSwell: 0.5, sculptCopies: 2, sculptGap: 0.75, sculptLag: 0.25 }),
@@ -925,11 +932,11 @@ PRESETS.push(...MERIDIAN_LOOKS.map(look => preset(look.id, look.name, look.descr
 /** Two Surface showcases for the feedback and time-displacement finishes. */
 export const FINISH_SHOWCASE_IDS = ['recursion-tunnel', 'time-terraces'];
 PRESETS.push(
-  preset('recursion-tunnel', 'Recursion Tunnel', 'Flat neon frames nest inside each other and turn into the distance.', 'surface', NEON_STRATA, { style: 0, variant: 0, scale: 3.2, warp: 0.55, detail: 0.35, roundness: 0.7, relief: 0, softness: 0, contrast: 0.7, offset: 0.2, reveal: 0, toonMix: 1, toonBands: 6, toonOutline: 3, echo: 0.95, echoZoom: 0.9, echoRotate: 1.5, echoHue: 6, echoFrame: 0.62, echoBlend: 1 }),
-  preset('time-terraces', 'Time Terraces', 'Neon strata cut into horizontal terraces, each a moment further in the past.', 'surface', NEON_STRATA, { style: 0, variant: 0, scale: 3.2, warp: 0.55, detail: 0.35, roundness: 0.7, relief: 0, softness: 0, contrast: 0.7, offset: 0.2, reveal: 0, toonMix: 1, toonBands: 6, toonOutline: 3, cycles: 4, slitShift: 1, slitSpan: 60, slitShape: 0, slitSlices: 9 }),
+  preset('recursion-tunnel', 'Recursion Tunnel', 'Lit frames nest inside each other and turn into the distance.', 'surface', NIGHT_FIRE, { style: 0, variant: 0, scale: 2.4, warp: 0.55, detail: 0.2, roundness: 0.8, relief: 0.2, bandLight: 1, contrast: 0.62, offset: 0.2, reveal: 0, echo: 0.95, echoZoom: 0.9, echoRotate: 1.5, echoHue: 0, echoFrame: 0.72, echoBlend: 1 }),
+  preset('time-terraces', 'Time Terraces', 'Silk cut into terraces, each a moment further in the past.', 'surface', SILK, { style: 0, variant: 0, scale: 3, warp: 0.75, detail: 0.25, roundness: 0.7, relief: 0.2, bandLight: 1, contrast: 0.6, offset: 0.2, reveal: 0, cycles: 4, rotation: 1.2, slitShift: 1, slitSpan: 60, slitShape: 0, slitSlices: 12 }),
   preset('offset-fold', 'Offset Fold', 'Coral and magenta bands fold around a tilted opening.', 'surface',
-    FOLD_PALETTES[0].colors,
-    { style: SURFACE_FOLD, cycles: 4, softness: .1, contrast: .35 }),
+    ['#ff5a3c', '#ff2f92', '#d81fff', '#5a12d8', '#12032e', '#ff8a5c'],
+    { style: SURFACE_FOLD, cycles: 4, softness: .1, contrast: .45, foldSize: 1.3, foldSpacing: .7, foldSatin: .5, foldInnerFlow: .5, foldPath: 2, foldPathAmount: .14, foldRollOff: .5, foldBrightness: .3 }),
   preset('fold-wall-sweep', 'Fold Wall Sweep', 'A bright S-curve sweeps horizontally across a wide wall.', 'surface',
     FOLD_PALETTES[4].colors, { style: SURFACE_FOLD, foldShape: 2, foldTilt: 1.36, foldSize: 1.85,
       foldPath: 1, foldPathAmount: .18, foldInnerFlow: .55, foldInnerStretch: .5, foldSatin: .4, foldRollOff: .5, foldBrightness: .48, cycles: 2 }),

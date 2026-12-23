@@ -16,7 +16,7 @@ uniform vec2 uResolution;
 uniform float uAspect, uPhase, uSeed, uStyle, uScale, uWarp, uDetail;
 uniform float uSoftness, uContrast, uOffset, uReveal, uRotation, uRoundness, uRelief;
 uniform float uVariant, uDensity, uStretch, uTurbulence, uCenterX, uCenterY, uLightAngle, uRoughness;
-uniform float uIridescence,uAnisotropy,uSheenAngle;
+uniform float uIridescence,uAnisotropy,uSheenAngle,uBandLight,uThreads;
 uniform float uDelaySpread,uDelayShape,uPause;
 ${projectionOpticsGLSL}
 const float TAU = 6.28318530718;
@@ -55,6 +55,8 @@ float gloss(float legacyExponent) {
   return clamp(legacyExponent*pow(.3/max(uRoughness,.05),1.35),4.,240.);
 }
 float glossStrength() { return uRoughness==.3?1.:clamp(sqrt(.3/max(uRoughness,.05)),.45,1.5); }
+// Shade by deepening the hue, so dim yellow turns amber rather than olive.
+vec3 deepen(vec3 c,float v){return pow(max(c,vec3(1e-4)),vec3(1.+1.5*max(1.-v,0.)))*mix(v,1.,.08);}
 vec3 paint(float t, bool relief) {
   float coordinate=t*6.;
   // Take derivatives before wrapping so palette boundaries cannot create seams.
@@ -67,6 +69,22 @@ vec3 paint(float t, bool relief) {
   float softness=.025+uSoftness*.21;
   float blend=smoothstep(-softness-aa,softness+aa,s);
   vec3 color=mix(uPalette[a],uPalette[b],blend);
+  if(relief && (uBandLight>0. || uThreads>0.)) {
+    // Each band is a lit sheet: bright at the lip that lies on top, sinking into
+    // the shadow of the next. Too fine to resolve, it settles to an even tone.
+    float along=fract(coordinate), far_=smoothstep(.35,1.1,aa);
+    float seam=smoothstep(0.,.02+aa*1.5,along)*(1.-smoothstep(1.-.012-aa*1.5,1.,along));
+    float level=mix(.06,1.12,pow(along,1.35))*mix(.55,1.,seam);
+    vec3 sheet=mix(uPalette[a],uPalette[b],.55*along*along);
+    vec3 lit=deepen(sheet,mix(level,.62,far_))+mix(sheet,vec3(1.),.35)*smoothstep(.86,.97,along)*seam*.38*(1.-far_);
+    color=mix(color,lit,uBandLight);
+    if(uThreads>0.) {
+      float fine=coordinate*14.,w=aa*14.,line=abs(fract(fine)-.5)*2.;
+      float own=.55+.45*hash(vec3(mod(floor(fine),84.),5.,9.));
+      float strand=mix(mix(.12,1.25*own,smoothstep(.95,.25-w*.5,line)),.62,smoothstep(.5,1.6,w));
+      color=mix(color,deepen(color,strand)+color*max(strand-1.,0.),uThreads);
+    }
+  }
   if(relief) {
     float bevelWidth=.07+uSoftness*.15;
     float width2=bevelWidth*bevelWidth;
@@ -270,11 +288,11 @@ vec3 dripPaint(vec2 p) {
   if(uVariant>.5 && uVariant<1.5) {
     // Beads are separated closed droplets rather than a clipped liquid column.
 #ifdef TILE
-    y=(fract(q.y*max(tRate(2.15*uDensity*.7,uTile.y),1./uTile.y)+seed*.65+.3*sin(columnPhase+seed*TAU))-.5)*1.12;
-    width*=.82+.15*sin(q.y*tWave(.7,uTile.y)+seed*6.);
+    y=(fract(q.y*max(tRate(2.15*uDensity*mix(.7,.98,uBandLight),uTile.y),1./uTile.y)+seed*.65+.3*sin(columnPhase+seed*TAU))-.5)*1.12;
+    width*=(.82+.15*sin(q.y*tWave(.7,uTile.y)+seed*6.))*(1.+.22*uBandLight);
 #else
-    y=(fract(q.y*density*.7+seed*.65+.3*sin(columnPhase+seed*TAU))-.5)*1.12;
-    width*=.82+.15*sin(q.y*.7+seed*6.);
+    y=(fract(q.y*density*mix(.7,.98,uBandLight)+seed*.65+.3*sin(columnPhase+seed*TAU))-.5)*1.12;
+    width*=(.82+.15*sin(q.y*.7+seed*6.))*(1.+.22*uBandLight);
 #endif
   } else if(uVariant>1.5) {
     // A full-length strand has no moving end cap. Its cross-section gently
@@ -307,6 +325,15 @@ vec3 dripPaint(vec2 p) {
   color*=mix(1.,diffuse,uRelief);
   if(uIridescence>0.)color=mix(color,color*optFilm(normal.z,1.35)*1.65,uIridescence);
   color+=mix(color,vec3(1.),.65)*shine*uRelief*.38*glossStrength();
+  if(uBandLight>0.) {
+    // Lit from inside, like hot glass: the core burns, the sides sink, and the
+    // light spills a little into the dark around it.
+    float core=clamp(1.-dot(profile,profile),0.,1.);
+    vec3 tube=deepen(color*1.05,.08+.98*core)+mix(color,vec3(1.),.35)*pow(core,6.)*.18+color*shine*.4;
+    color=mix(color,tube,uBandLight);
+    float spill=exp(-max(distance,0.)*9.)*uBandLight*.30;
+    return mix(vec3(.0007)+deepen(color,.75)*spill,color,coverage);
+  }
   return mix(vec3(.0007),color,coverage);
 }
 void main() {
