@@ -25,7 +25,9 @@ vec4 holeDisc(vec3 at,vec3 go){
  vec3 way=normalize(vec3(-at.z,0.,at.x))*(uHoleSpin<0.?-1.:1.);float speed=.62*sqrt(1./max(r,1.2)),toward=1./(1.+speed*1.3*dot(way,go));
  float beam=mix(1.,pow(toward,3.6),uHoleBeam);
  float tone=x*.78*uHoleHues-(beam-1.)*.05*uHoleBeam+(cloud-.6)*.1-uHoleCycle*holeTime;
- float cover=clamp(edge*(.25+cloud)*fine*1.3,0.,1.);
+ float full=(.25+cloud)*fine*1.3,cover=clamp(edge*full,0.,1.);
+ // Thin places are cooler, not greyer.
+ tone+=.16*(1.-clamp(full,0.,1.))*min(1.,uHoleHues*2.);
  return vec4(hue5(clamp(tone,-.02,1e3)+(uHoleCycle==0.?max(0.,-tone):0.))*heat*beam*cover*uHolePower*1.6,cover*.92);
 }
 vec3 holeSky(vec3 d,float px){
@@ -50,27 +52,32 @@ void main(){
  v*=sign(v.y+1e-6)*1.;vec3 go=normalize(f+(p.x*s+p.y*v)*1.45),at=eye;
  // Far from the hole light runs straight: start where the bending and the disc begin.
  float reach=max(uHoleOuter,8.)+1.5,b=dot(at,go),c=dot(at,at)-reach*reach,D=b*b-c;
- vec3 light=vec3(0.);float through=1.,low=1e3,jet=0.,edge=.98*min(1.,uHoleBend);bool lost=false,near=D>0.;
+ vec3 light=vec3(0.);float through=1.,jet=0.,edge=.98*min(1.,uHoleBend);bool lost=false,near=D>0.;
  if(near&&c>0.){float t=-b-sqrt(D);if(t<0.)near=false;else at+=go*t;}
+ // How far the aim misses the narrowest path round the hole, 2.6 radii out.
+ float aim=length(cross(eye,go)),miss=aim/sqrt(max(1.-uHoleBend*aim*aim/(far*far*far),.05))-2.598*uHoleBend,wide=max(.02,fwidth(miss)*.9),weight=clamp(uHoleBend,.2,1.);int met=0;
  if(near){
   vec3 turn=cross(at,go);float h2=dot(turn,turn);
   for(int i=0;i<HOLE_STEPS;i++){
-   float r=length(at);low=min(low,r);if(r<edge){lost=true;break;}if(r>reach+.1&&dot(at,go)>0.)break;
-   float d=clamp(.13*(r-.55),.045,.9);
+   float r=length(at);if(r<edge){lost=true;break;}if(r>reach+.1&&dot(at,go)>0.)break;
+   float d=clamp(.13*(r-.55*weight),.045*weight,.9);
    if(abs(at.y)<.6&&r<uHoleOuter+1.)d=min(d,.55);
    go-=1.5*uHoleBend*h2*at/(r*r*r*r*r)*d;vec3 next=at+go*d;
-   if(at.y*next.y<0.&&through>.02){vec3 hit=mix(at,next,at.y/(at.y-next.y));vec4 disc=holeDisc(hit,normalize(go));light+=through*disc.rgb;through*=1.-disc.a;}
+   if(at.y*next.y<0.&&through>.02){vec3 hit=mix(at,next,at.y/(at.y-next.y));vec4 disc=holeDisc(hit,normalize(go));
+    // Close to that path light meets the disc again and again, finer than any pixel: let it fade there.
+    light+=through*disc.rgb*(met>0&&uHoleBend>.05?smoothstep(wide*.5,wide*4.,miss):1.);through*=1.-disc.a;met++;}
    if(uHoleJets>0.){float y=abs(next.y),w=.1+.1*y,q=dot(next.xz,next.xz)/(w*w);
-    jet+=through*exp(-q)*smoothstep(.7,2.,y)*exp(-y*.16)*d*(.35+1.3*wrapNoise(vec2(y*1.6-16.*holeTime*uMotion*2.,sign(next.y)*3.+4.),vec2(16.,4096.)));}
+    jet+=through*exp(-q)*smoothstep(.7,2.,y)*exp(-y*.16)*smoothstep(reach,reach*.45,y)*d*(.35+1.3*wrapNoise(vec2(y*1.6-16.*holeTime*uMotion*2.,sign(next.y)*3.+4.),vec2(16.,4096.)));}
    at=next;
   }
  }
  if(!lost){
   vec3 d=normalize(go);
-  light+=through*holeSky(d,length(fwidth(d))*.7);
-  // Light that nearly fell in circles the hole and leaves as a hair-thin ring.
-  if(uHoleBend>.05){float ring=max(low/min(1.,uHoleBend)-1.5,0.);light+=through*mix(vec3(1.),hue5(.02-uHoleCycle*holeTime),.55)*uHoleHalo*(1.8*exp(-ring*34.)+.16*exp(-ring*3.2));}
+  light+=through*through*through*holeSky(d,length(fwidth(d))*.7);
  }
+ // Light that only just escapes circles the hole and leaves as a hair-thin ring.
+ if(uHoleBend>.05){float off=miss/wide;vec3 warm=hue5(.2-uHoleCycle*holeTime);
+  light+=through*uHoleHalo*(mix(vec3(1.),warm,.45)*3.*exp(-off*off)*.02/wide+(lost?vec3(0.):warm*.16*exp(-max(miss,0.)*3.)));}
  light+=uPalette[4]*jet*uHoleJets*1.6+vec3(1.)*jet*jet*uHoleJets*.25;
  outputLight(light);
 }`;

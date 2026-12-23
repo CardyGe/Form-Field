@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Layer } from '../shared/types';
 import { shatter, type Shard } from '../core/fracture';
 import { sourceViewMatrix } from './source-view';
-import { lightOutGLSL } from './light-out';
+import { hueGLSL, lightOutGLSL } from './light-out';
 
 const TAU = Math.PI * 2;
 /** How far the eye stands from the wall, in frame heights. */
@@ -38,14 +38,14 @@ export class FractureRenderer {
         }else if(uMove<1.5){
           // Blown out in a moment, hung in the air, then drawn home.
           float f=fract(beat-late*.35),a=(1.-pow(1.-min(f/.32,1.),3.))*(1.-smoothstep(.5,.96,f));open=a*uAmount*(1.+.25*f);
-          shift=vec3(out_*(.12+.75*r1)*open,(.15+1.05*r2)*open);turn=uTumble*open*(1.2+3.2*r1);
+          shift=vec3(out_*(.10+.55*r1)*open,(.1+.8*r2)*open);turn=uTumble*open*(1.2+3.2*r1);
         }else if(uMove<2.5){
           // This wall falls away while the next one comes up behind it.
           float f=fract(beat);
           if(uWall<.5){float t=max(0.,f*(1.+.8*uStagger)-late*.8)/(1.);t=clamp(t,0.,1.);open=smoothstep(0.,.05,t)*uAmount;
             float drop=t*t;shift=vec3((r1-.5)*.35*t,-3.4*drop*(.6+.4*r2),.65*t*r1)*step(1e-4,uAmount)*max(uAmount,.4);turn=uTumble*t*(1.5+4.*r1);if(f>.97)shift.y-=9.;
             shift*=step(1e-5,uAmount);}
-          else shift.z=-1.3*(1.-smoothstep(.15,1.,f));
+          else{float back=-1.3*(1.-smoothstep(.15,1.,f)),grow=1.-back/(${EYE}*uZoom)*.94;shift=vec3(home*(grow-1.),back);local.xy*=grow;}
         }else{
           float f=fract(beat-late*.4),a=.5-.5*cos(TAU*f);a*=a*(3.-2.*a);open=a*uAmount;float swing=a*uAmount*(1.1+.8*(1.-min(away/uReach,1.)))*1.3;
           mat2 s=mat2(cos(swing),sin(swing),-sin(swing),cos(swing));shift=vec3(s*(home-uStrike)*(1.+.25*open*(r1-.3))+uStrike-home,(.1+.8*r2)*open);turn=uTumble*open*(1.+3.*r1);
@@ -62,11 +62,11 @@ export class FractureRenderer {
       }`,
     fragmentShader: /* glsl */`
       precision highp float;
-      uniform vec3 uPalette[6];uniform vec2 uStrike;uniform float uFace,uShine,uRim,uLight,uHues,uCycle,uTime,uBeats,uZoom,uSeed,uReach,uMove;
+      uniform vec3 uPalette[6];uniform vec2 uStrike;uniform float uSize,uFace,uShine,uRim,uLight,uHues,uCycle,uTime,uBeats,uZoom,uSeed,uReach,uMove;
       varying vec3 vAt,vNormal,vLocal,vHome;varying vec2 vEdge;varying float vOpen,vRand;
       float hash21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031+uSeed*.000017);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
       float grain(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+1.),f.x),f.y);}
-      vec3 hue5(float t){float q=fract(t)*5.,i=min(floor(q),4.);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(0.,1.,q-i));}
+      ${hueGLSL}
       void main(){
         vec3 n=normalize(vNormal)*(gl_FrontFacing?1.:-1.),eye=normalize(vec3(0.,0.,${EYE}*uZoom)-vAt);if(dot(n,eye)<0.)n=-n;
         // In Fall each wall has its own place in the palette.
@@ -79,20 +79,22 @@ export class FractureRenderer {
           vec3 bump=normalize(n+(1.-uShine)*.9*vec3(grain(vLocal.xy*46.)-.5,grain(vLocal.xy*46.+31.)-.5,0.));
           vec3 key=normalize(vec3(-.55,.75,.62));float lit=max(dot(bump,key),0.);
           vec3 r=reflect(-eye,n);float band=.5+.5*sin(5.*r.y+3.5*r.x+1.6*sin(2.4*r.x)+vRand*1.2),strip=exp(-pow((r.y-.32+.45*r.x)/.16,2.));
-          vec3 stone=hue5(tone+.05)*(.05+.5*lit*lit)*(.35+1.3*rough),glass=hue5(tone+.12*r.x)*(.03+.75*band*band*band)+mix(hue5(tone+.18),vec3(1.),.6)*strip*1.1;
+          vec3 stone=hue5(tone+.05)*(.05+.5*lit*lit)*(.35+1.3*rough),glass=hue5(tone+.12*r.x)*(.015+.6*band*band*band*band)+mix(hue5(tone+.12),vec3(1.),.22)*strip*1.3;
           c=mix(stone,glass,uShine)*uFace;
+          // Each face is brightest at the lip nearest the strike and falls into shadow across the piece.
+          vec2 in_=uStrike-vHome.xy;float lip=clamp(.5+dot(vLocal.xy-vHome.xy,in_/max(length(in_),1e-3))/uSize*.75,0.,1.);c*=.12+1.9*lip*lip;
           c+=hue5(tone+.3)*pow(1.-max(dot(n,eye),0.),3.)*.8*uFace;
           float rim=exp(-(1.-vEdge.x)*26.);c+=mix(hue5(tone+.12),vec3(1.),.25)*rim*uRim*(.22+1.1*min(vOpen,1.2))*(.5+.5*uLight);
         }else{
           // Broken sides, lit from behind: hot at the back, dying away towards the front.
-          float deep=clamp(-vLocal.z,0.,1.);c=mix(hue5(tone+.1),mix(hue5(-uCycle*uTime+wall),vec3(1.),.25),deep*deep)*uLight*(.03+1.25*deep*deep*deep)*(.45+1.1*rough)*(.35+.65*min(1.,vOpen*2.+.3));
+          float deep=clamp(-vLocal.z,0.,1.);c=mix(hue5(tone+.1),hue5(-uCycle*uTime+wall),deep*deep)*uLight*(.03+1.25*deep*deep*deep)*(.45+1.1*rough)*(.35+.65*min(1.,vOpen*2.+.3));
           c+=hue5(tone+.12)*uRim*.25*exp(-deep*7.);
         }
-        c*=1./(1.+.0*near);gl_FragColor=vec4(c,0.);
+        gl_FragColor=vec4(c,0.);
       }`,
     uniforms: {
       uInverse: { value: new THREE.Matrix3() }, uStrike: { value: new THREE.Vector2() }, uRoll: { value: new THREE.Vector2(1, 0) }, uPalette: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
-      ...Object.fromEntries(['uAspect', 'uZoom', 'uTime', 'uMove', 'uAmount', 'uTumble', 'uStagger', 'uBeats', 'uGap', 'uThick', 'uWall', 'uReach', 'uFace', 'uShine', 'uRim', 'uLight', 'uHues', 'uCycle', 'uSeed'].map(k => [k, { value: 0 }])),
+      ...Object.fromEntries(['uAspect', 'uZoom', 'uTime', 'uMove', 'uAmount', 'uTumble', 'uStagger', 'uBeats', 'uGap', 'uThick', 'uWall', 'uReach', 'uFace', 'uShine', 'uSize', 'uRim', 'uLight', 'uHues', 'uCycle', 'uSeed'].map(k => [k, { value: 0 }])),
     },
   });
 
@@ -128,7 +130,7 @@ export class FractureRenderer {
     (u.uPalette.value as THREE.Color[]).forEach((color, i) => color.set(layer.palette[i]));
     const set: Record<string, number> = {
       uAspect: aspect, uZoom: p.scale, uTime: p.motion > 0 ? localPhase / TAU : 0, uMove: p.shardMove, uAmount: p.shardAmount * p.motion, uTumble: p.shardTumble, uStagger: p.shardStagger, uBeats: Math.round(p.shardBeats),
-      uGap: p.shardGap, uThick: p.shardThick, uReach: Math.hypot(aspect * .5 + Math.abs(strikeX), .5 + Math.abs(strikeY)), uFace: p.shardFace, uShine: p.shardShine, uRim: p.shardRim, uLight: p.shardLight, uHues: p.shardHues, uCycle: Math.round(p.shardCycle), uSeed: p.seed % 1_000_003,
+      uGap: p.shardGap, uThick: p.shardThick, uReach: Math.hypot(aspect * .5 + Math.abs(strikeX), .5 + Math.abs(strikeY)), uFace: p.shardFace, uShine: p.shardShine, uSize: 1 / Math.max(1, p.shardCount), uRim: p.shardRim, uLight: p.shardLight, uHues: p.shardHues, uCycle: Math.round(p.shardCycle), uSeed: p.seed % 1_000_003,
     };
     for (const [k, v] of Object.entries(set)) u[k].value = v;
     if (this.target.width !== width || this.target.height !== height) this.target.setSize(width, height);
@@ -167,14 +169,15 @@ export const fractureGLSL = lightOutGLSL + /* glsl */`
 void main(){
  vec2 uv=sourceUV(vUv),strike=vec2(uShardX,uShardY)*.5,q=(uv-.5)*vec2(uAspect,1.)*uScale;float time=uMotion>0.?uPhase/TAU:0.;
  vec2 at=spin(uRotation)*q-vec2(strike.x*uAspect,strike.y);float r=length(at)/length(vec2(uAspect*.5,.5));
- vec4 wall=texture2D(uPatternTexture,vUv);vec3 behind=mix(hue5(-uShardCycle*time),vec3(1.),.35*exp(-r*5.))*(.25+1.5*exp(-r*2.3))*uShardLight;
- behind=mix(behind,hue5(.16-uShardCycle*time)*(.2+exp(-r*1.8))*uShardLight,smoothstep(.1,.9,r));
+ vec4 wall=texture2D(uPatternTexture,vUv);
+ // A wall that only cracks needs strong light everywhere; one that flies open shows a small hot core in the dark.
+ float wide=uShardMove>.5&&uShardMove!=2.?1.:0.;vec3 behind=hue5(smoothstep(.05,1.,r)*.2-uShardCycle*time)*mix(.3+2.2*exp(-r*2.6),.006+7.*exp(-r*11.)+.45*exp(-r*4.5),wide)*uShardLight;
  vec3 light=wall.rgb+behind*wall.a;
  if(uShardRays>0.){
   vec2 to=sourceScreenUV((transpose(spin(uRotation))*vec2(strike.x*uAspect,strike.y))/uScale/vec2(uAspect,1.)+.5);
   float shake=hash21(gl_FragCoord.xy),sum=0.,all=0.;
   for(int i=0;i<28;i++){float t=(float(i)+shake)/28.,w=pow(1.-t,1.4);sum+=texture2D(uPatternTexture,mix(vUv,to,t*.85)).a*w;all+=w;}
-  light+=hue5(.04-uShardCycle*time)*pow(sum/all,1.3)*uShardLight*uShardRays*(.25+1.5*exp(-r*1.6))*1.3;
+  light+=hue5(.04-uShardCycle*time)*pow(sum/all,1.3)*uShardLight*uShardRays*mix(.33+2.*exp(-r*1.6),1.3*exp(-r*3.5),wide);
  }
  outputLight(light);
 }`;

@@ -28,6 +28,8 @@ float naveGrain(vec2 q,float z){
 }
 // Lamps stand on the floor: the light climbs the walls and dies away towards the roof.
 float naveUp(float y){return mix(1.,.10+1.75*exp(-max(y-naveLow(),0.)*2.6),uNaveUp);}
+// Lit air swallows the far end, so the hall closes in a glow and not in a knot of lines.
+vec3 naveAir(vec3 c,float z){float clear=exp(-z*(.012+.09*uNaveMist*uNaveMist))*(1.-smoothstep(.45,.97,z/(uNaveGap*float(NAVE_BAYS-1))));return c*clear+naveHue(z)*(1.-clear)*uNaveMist*uNaveLight*(.6+.9*min(z/12.,1.));}
 vec2 naveCentre(float z){return vec2(uNaveBend,uNaveRise)*z*z*.045;}
 vec3 nave(vec2 p){
  float run=uNaveTravel*naveTime*uMotion,gap=uNaveGap,rib=gap*uNaveRib,open=naveLow(),ph=TAU*naveTime;
@@ -38,6 +40,8 @@ vec3 nave(vec2 p){
  for(int i=0;i<3;i++){float d=naveArch(at)+.05;if(d>0.)at*=.8;}
  at.y=max(at.y,open+.06);
  vec3 light=vec3(0.);float through=1.;bool wet=false;
+ // A ring with no floor is a whole tunnel, walls all the way round.
+ if(uNaveFloor<=0.&&uNaveForm>2.5&&uNaveForm<3.5)wet=true;
  for(int k=-1;k<NAVE_BAYS;k++){
   float front=first+float(k)*gap,back=front+rib,next=front+gap;if(next<=z)continue;
   vec2 c=naveCentre(max(back,0.));float a=uNaveTwist*max(back,0.)*.22;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));
@@ -47,10 +51,10 @@ vec3 nave(vec2 p){
    vec2 there=q;float d=naveArch(there);
    if(d>0.){
     // Lit from the bay in front of it: dark at its own edge, brightest where the arch before it cuts across.
-    float seen=min(uNaveStep,max(.012,min(uNaveWide*.5,.6)*(gap-rib)/max(front-gap+rib,.05))),v=clamp(d/seen,0.,1.25);
-    vec3 face=hueBefore*before*(.012+1.15*pow(v,mix(4.5,1.2,uNaveWash)))*naveUp(there.y)*naveGrain(there+vec2(3.,1.),front);
+    float past=naveArch(q-s*min(gap-rib,front)),v=clamp(d/max(d-min(past,0.),1e-4),0.,1.)*smoothstep(0.,.012,d);
+    vec3 face=hueBefore*before*(.01+.62*pow(v,mix(4.5,1.2,uNaveWash))+3.4*pow(v,14.))*naveUp(there.y)*naveGrain(there+vec2(3.,1.),front);
     face+=hue*uNaveNeon*(3.2*exp(-d*d*9000.)+.35*exp(-d*22.))*(.35+.65*min(lit,1.6));
-    return light+through*face*exp(-z*.02);
+    return light+through*naveAir(face,z);
    }
   }
   for(int part=0;part<2;part++){
@@ -69,12 +73,12 @@ vec3 nave(vec2 p){
       wall*=naveGrain(vec2(hitZ+run*gap,hit.y),hitZ);
      }else{
       float from=hitZ-back,w=uNaveWash*gap,near=w/(w+from),other=w/(w+gap-rib-(hitZ-back));
-      wall=hue*lit*near*near*2.6+naveHue(next+rib)*naveLit(next+rib)*other*other*.12;
+      wall=hue*lit*(near*near*near*1.25+4.5*pow(near,14.))+naveHue(next+rib)*naveLit(next+rib)*other*other*.12;
       // Corners gather shade.
       wall*=naveUp(hit.y);
       wall*=naveGrain(vec2(hitZ+run*gap,abs(hit.x)>uNaveWide*.45?hit.y:hit.x),hitZ);
      }
-     return light+through*wall*exp(-hitZ*.02);
+     return light+through*naveAir(wall,hitZ);
     }
     if(floor_<=1.){
      // The wet floor turns the ray back up, a little bent by the ripples.
@@ -92,7 +96,7 @@ vec3 nave(vec2 p){
   light+=through*hue*lit*uNaveMist*.10*(.05+.95*close*close*close)*naveUp(q.y)*min(gap,1.6);
   mat2 b=mat2(cos(a),sin(a),-sin(a),cos(a));at=b*q+c;m=b*s;
  }
- return light+through*naveHue(z)*uNaveMist*uNaveLight*.45;
+ return light+through*naveAir(vec3(0.),z);
 }
 void main(){
  vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);naveTime=uMotion>0.?uPhase/TAU:0.;
