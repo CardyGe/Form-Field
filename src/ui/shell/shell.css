@@ -18,7 +18,7 @@
   .tb-tabs kbd { font: 11px var(--ff-font); color: var(--ff-faint); }
 
   .tb-doc { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; flex: 0 1 auto; line-height: 1.2; }
-  .tb-doc b, .tb-doc input { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+  .tb-doc b, .tb-doc input { max-width: min(240px, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
   .tb-doc input { width: 240px; min-width: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--ff-text); }
   .tb-doc input:hover { box-shadow: 0 1px 0 var(--ff-line2); }
   .tb-doc > span, .tb-doc-line { display: flex; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 11px; color: var(--ff-faint); }
@@ -61,20 +61,20 @@
   .tb-blackout[aria-pressed="true"], .tb-blackout[aria-pressed="true"]:hover { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); }
 
   /* Narrower windows: words that repeat what is plain go first, then the meter; every control stays. */
-  @media (max-width: 1360px) {
-    .tb-brand-name, .tb-tabs kbd { display: none; }
+  @media (max-width: 1480px) {
+    .tb-tabs kbd { display: none; }
   }
-  @media (max-width: 1180px) {
+  @media (max-width: 1400px) {
     .tb-midi-name { display: none; }
     .tb-midi-short { display: inline; }
-    .tb-doc b, .tb-doc input { max-width: 160px; }
+    .tb-doc b, .tb-doc input { max-width: min(160px, 100%); }
     .tb-doc-line .project-file { display: none; }
   }
   @media (max-width: 1040px) {
     .top-bar { gap: 8px; }
     .tb-meter, .tb-word, .tb-out span { display: none; }
     .tb-tabs button { padding: 0 8px; }
-    .tb-doc b, .tb-doc input { max-width: 120px; }
+    .tb-doc b, .tb-doc input { max-width: min(120px, 100%); }
   }
 
   /* ---- each workspace's own toolbar, under the top bar ---- */

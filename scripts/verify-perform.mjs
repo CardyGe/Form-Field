@@ -252,7 +252,13 @@ try {
   await go('Map');
   await studio.locator('.live-shell').getByRole('button', { name: 'Test grid' }).click();
   await studio.locator('.live-shell').getByRole('button', { name: 'Freeze' }).click();
+  // A MIDImix that is not there: this page's own fake port. With a controller the room waits for Send All.
+  await studio.evaluate(() => {
+    const port = { name: 'MIDI Mix', state: 'connected', onmidimessage: null };
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([['p', port]]), outputs: new Map(), onstatechange: null, sysexEnabled: false });
+  });
   await go('Perform');
+  await until(async () => (await view(studio)).midi === 'connected', 3000, 'the MIDImix to connect');
   await studio.getByRole('button', { name: 'Start show' }).click();
   await studio.getByRole('button', { name: 'End show' }).waitFor({ timeout: 5000 });
   await check('Start show clears Test grid and Freeze, and says so', async () => {
@@ -516,7 +522,7 @@ try {
     const solo = studio.getByRole('button', { name: 'Solo', exact: true });
     await solo.click();
     await until(async () => (await view(studio)).shift, 1000, 'Solo on');
-    await studio.getByRole('button', { name: 'Bank back' }).getByText('This is the 1').waitFor({ timeout: 1000 });
+    await studio.getByRole('button', { name: 'Bank back' }).getByText('Resync').waitFor({ timeout: 1000 });
     await solo.click();
     await until(async () => !(await view(studio)).shift, 1000, 'Solo off');
   });

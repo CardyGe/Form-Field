@@ -48,6 +48,12 @@ export const initialControls = (): ControlValues => ({
   held: Array.from({ length: CONTROLS }, () => false),
 });
 
+/**
+ * A show started with no MIDImix: the screen's own controls are the only ones, so there is no Send All to wait for and
+ * everything is up. The room is still black until a scene is launched.
+ */
+export const screenControls = (): ControlValues => ({ ...initialControls(), faders: Array.from({ length: STRIPS }, () => 1), master: 1, ready: true });
+
 const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : Number.isFinite(n) ? n : 0);
 const validStrip = (s: number) => Number.isInteger(s) && s >= 0 && s < STRIPS;
 

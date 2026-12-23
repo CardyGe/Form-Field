@@ -21,7 +21,7 @@
   .center-panel > .left-panel .layers-heading { display: contents; }
   .center-panel > .left-panel .layers-heading > div { display: flex; align-items: baseline; gap: 8px; order: 0; min-width: 0; padding: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   .center-panel > .left-panel .layers-heading > div > span { color: var(--ff-faint); font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  .center-panel > .left-panel .layers-heading > button, .layer-panel-toggle { width: 24px; height: 24px; min-height: 24px; margin: 0; padding: 0; flex: none; }
+  .center-panel > .left-panel .layers-heading > button, .layer-panel-toggle { width: 28px; height: 28px; min-height: 28px; margin: 0; padding: 0; flex: none; }
   .center-panel > .left-panel .layers-heading > button { order: 2; }
   .layer-panel-toggle { order: 3; border: 0; background: none; }
   .layer-list { min-height: 0; padding: 0; overflow: visible; }
@@ -29,17 +29,17 @@
   .layer-row { height: 28px; min-width: 0; margin: 0; padding: 0 4px 0 0; gap: 2px; border: 0; border-radius: 4px; background: none; }
   .layer-row:hover { background: var(--ff-hover); }
   .layer-row.selected { background: color-mix(in oklab, var(--ff-accent) 12%, var(--ff-raised)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ff-accent) 50%, var(--ff-bg)); }
-  .layer-visibility { width: 24px; height: 24px; margin-left: 2px; color: var(--ff-muted); }
+  .layer-visibility { width: 28px; height: 28px; margin-left: 2px; color: var(--ff-muted); }
   .layer-select { min-height: 28px; padding: 0; gap: 6px; flex: 1; }
-  .layer-glyph { width: 18px; height: 24px; color: var(--ff-muted); }
+  .layer-glyph { width: 18px; height: 28px; color: var(--ff-muted); }
   .layer-row.selected .layer-glyph { color: var(--ff-text); }
   .layer-name { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .layer-name strong { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; }
   .layer-name small { display: flex; align-items: center; gap: 8px; flex: none; color: var(--ff-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
   .layer-name small i { display: inline-block; width: 48px; height: 2px; background: linear-gradient(to right, var(--ff-muted) calc(var(--op, 1) * 100%), var(--ff-line2) 0); }
-  .layer-list .layer-randomize { width: 24px; height: 24px; }
+  .layer-list .layer-randomize { width: 28px; height: 28px; }
   .layer-order { flex-direction: row; }
-  .layer-order button { width: 20px; height: 24px; }
+  .layer-order button { width: 20px; height: 28px; }
   .layer-is-hidden .layer-glyph, .layer-is-hidden .layer-name { opacity: .45; }
 
   .layers-expanded .center-panel > .left-panel { padding-bottom: 6px; }
@@ -82,7 +82,7 @@
   .inspector-title > div { gap: 4px; margin: 0; }
   .inspector-title input { height: 28px; margin-left: -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-text); font-size: 15px; font-weight: 600; }
   .inspector-title input:hover:not(:focus) { border-color: var(--ff-line2); }
-  .inspector-title .icon-button { width: 24px; height: 24px; min-height: 24px; flex: none; }
+  .inspector-title .icon-button { width: 28px; height: 28px; min-height: 28px; flex: none; }
   .inspector-tabs { position: sticky; top: 0; z-index: 2; flex: none; gap: 0; margin: 0; padding: 0 12px; background: var(--ff-panel); border-bottom: 1px solid var(--ff-line); }
   .inspector-tabs button { min-height: 32px; padding: 0; font-size: 12px; font-weight: 500; color: var(--ff-muted); }
   .inspector-tabs button:hover { color: var(--ff-text); }
@@ -104,23 +104,23 @@
   .right-panel details.control-section[open], .right-panel section.control-section { padding-bottom: 12px; }
 
   /* rows: 24 px, 8 px apart; one label column for sliders, selects and the pattern picker */
-  .right-panel .parameter { grid-template-columns: 84px minmax(36px, 1fr) 84px; gap: 8px; min-height: 24px; margin: 0 0 8px; }
+  .right-panel .parameter { grid-template-columns: 84px minmax(36px, 1fr) 84px; gap: 8px; min-height: 28px; margin: 0 0 4px; }
   .right-panel .parameter.precise-parameter { grid-template-columns: 84px minmax(32px, 1fr) 106px; }
   .right-panel .parameter:last-child { margin-bottom: 0; }
   .right-panel .parameter-label { color: var(--ff-muted); font-size: 12px; }
-  .right-panel .parameter input[type=range], .right-panel .parameter-label input { height: 24px; }
-  .right-panel .stacked-label { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 24px; margin: 0 0 8px; color: var(--ff-muted); font-size: 12px; }
-  .right-panel .stacked-label select { min-height: 24px; padding-block: 2px; }
+  .right-panel .parameter input[type=range], .right-panel .parameter-label input { height: 28px; }
+  .right-panel .stacked-label { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-muted); font-size: 12px; }
+  .right-panel .stacked-label select { min-height: 28px; padding-block: 2px; }
   .right-panel .field-group { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; margin: 12px 0 12px; }
-  .right-panel .field-group > label { margin: 0; line-height: 24px; color: var(--ff-muted); font-size: 12px; }
+  .right-panel .field-group > label { margin: 0; line-height: 28px; color: var(--ff-muted); font-size: 12px; }
   .right-panel .pattern-picker { gap: 4px; margin: 0; }
-  .right-panel .pattern-picker button { min-height: 24px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .right-panel .pattern-picker button { min-height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .right-panel .muted-text, .right-panel .projection-help, .right-panel .motion-help { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
   .right-panel .projection-help { margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* advanced: quieter than the group it hangs from */
   .right-panel .advanced-controls { margin: 8px 0 0; padding: 0; border-top: 0; }
-  .right-panel .advanced-controls > summary { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; letter-spacing: 0; list-style: none; }
+  .right-panel .advanced-controls > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-faint); font-size: 11px; letter-spacing: 0; list-style: none; }
   .right-panel .advanced-controls > summary::-webkit-details-marker { display: none; }
   .right-panel .advanced-controls > summary::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border-right: 1.5px solid var(--ff-faint); border-bottom: 1.5px solid var(--ff-faint); transform: rotate(-45deg); }
   .right-panel .advanced-controls[open] > summary::before { transform: rotate(45deg); }
@@ -129,14 +129,14 @@
   .right-panel .advanced-controls > summary:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; border-radius: 2px; }
 
   /* palette: a real swatch row, then the preset, then the seed */
-  .right-panel .palette-editor { height: 24px; gap: 4px; margin: 0 0 8px; }
+  .right-panel .palette-editor { height: 28px; gap: 4px; margin: 0 0 4px; }
   .right-panel .palette-editor > label { border: 1px solid var(--ff-edge); border-radius: 3px; }
   .right-panel .palette-editor > label:focus-within { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
   .right-panel .palette-choice { margin: 0 0 8px; }
   .right-panel .seed-row { display: flex; gap: 8px; margin: 0; }
   .right-panel .seed-row label { display: grid; flex: 1; min-width: 0; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--ff-muted); font-size: 12px; }
-  .right-panel .seed-row input { width: 100%; height: 24px; min-width: 0; font-size: 12px; }
-  .right-panel .seed-row .icon-button { width: 24px; height: 24px; min-height: 24px; flex: none; }
+  .right-panel .seed-row input { width: 100%; height: 28px; min-width: 0; font-size: 12px; }
+  .right-panel .seed-row .icon-button { width: 28px; height: 28px; min-height: 28px; flex: none; }
 
   .right-panel .fractal-options .stacked-label, .right-panel .oil-options .stacked-label { margin-bottom: 8px; }
   .right-panel .graphic-options > p, .right-panel .fractal-options > p, .right-panel .oil-options > p, .right-panel .super8-options > p { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
@@ -226,6 +226,7 @@
 
   /* A bit more room for the inspector, so a label and its slider both fit. */
   .studio-shell:not(.inspector-hidden) { --inspector-width: 312px; }
+  @media (min-width: 1361px) { .studio-shell:not(.inspector-hidden, .focus-preview) { --inspector-width: 344px; } }
   /* Controls that choose one of the layer's six palette colours. */
   .right-panel .swatch-row { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
   .right-panel .swatch { flex: none; width: 16px; height: 16px; padding: 0; border: 1px solid var(--ff-edge); border-radius: 4px; }

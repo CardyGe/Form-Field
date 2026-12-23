@@ -81,7 +81,7 @@ export default function ControllerSurface({ view, set, focus, onFocus, held, pre
       <div className="pf-strip-head"><b>Master</b></div>
       <div className="pf-strip-lower">
       <div className="pf-master-keys">
-        <Hold label="Bank back" text={shift ? 'This is the 1' : 'Bank ◀'} className="pf-btn bank" event={{ kind: 'bankBack', down: true }} id="bankBack" press={press} release={release} />
+        <Hold label="Bank back" text={shift ? 'Resync' : 'Bank ◀'} className="pf-btn bank" event={{ kind: 'bankBack', down: true }} id="bankBack" press={press} release={release} />
         <Hold label="Bank next" text={shift ? 'Launch now' : 'Bank ▶'} className="pf-btn bank" event={{ kind: 'bankNext', down: true }} id="bankNext" press={press} release={release} />
         {/* One mouse cannot hold Solo and press another control, so on screen Solo stays on until it is clicked again. */}
         <button type="button" aria-label="Solo" aria-pressed={shift} className={`pf-btn solo ${shift ? 'on' : ''}`} title="Click to latch · or hold Shift" onClick={() => { if (held.has('solo')) release('solo'); else press({ kind: 'solo', down: true }); }}>{shift ? 'Solo on' : 'Solo · Shift'}</button>

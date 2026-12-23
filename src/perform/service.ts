@@ -10,7 +10,7 @@ import { reactivity, studioMidi, type AudioStatus } from '../react/engine';
 import type { MidiInput } from '../react/midi';
 import type { Signals } from '../react/signals';
 import type { TempoClock } from '../react/tempo';
-import { applyControl, holdForReconnect, initialControls, knobOffset, speedFactor, type ControlEvent, type ControlValues, type PerformAction } from './controls';
+import { applyControl, holdForReconnect, initialControls, knobOffset, screenControls, speedFactor, type ControlEvent, type ControlValues, type PerformAction } from './controls';
 import { armList, bankBack, bankNext, initialLauncher, landed, launchNow, queueCell, queueScene, queueZone, refollow, retime, returnZone, stopZone, type Launch, type LauncherState } from './launcher';
 import { PerformMidimix } from './midimix';
 import { linkedZones, zoneShapes, type ZonePicture } from './resolve';
@@ -138,6 +138,8 @@ export class PerformService {
     if (!this.midimix && this.deps.midi) {
       this.midimix = new PerformMidimix(this.deps.midi(), connected => {
         if (!connected && this.isRunning) { this.controllerLost(); return; }
+        // Plugged in during a show that started without it: its controls earn their way in, as after a lost one.
+        if (connected && this.isRunning && this.midi === 'none' && this.controls.ready) this.controls = holdForReconnect(this.controls);
         this.midi = connected ? 'connected' : 'none';
         this.publish(true);
       }, events => this.applyControls(events, true));
@@ -151,6 +153,7 @@ export class PerformService {
     this.isRunning = true;
     this.deps.clock.begin();
     this.updateMidimix();
+    if (!this.midimix?.connected) this.controls = screenControls();
     this.sendStart();
     this.pushValues(this.deps.now(), true);
     this.sendArm();

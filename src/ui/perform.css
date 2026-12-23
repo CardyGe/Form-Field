@@ -27,9 +27,7 @@
 .pf-key { min-height: 32px; padding: 4px 14px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .pf-key:hover:not(:disabled) { background: var(--ff-hover); }
 .pf-key:active:not(:disabled) { background: var(--ff-line2); }
-.pf-key.one { color: var(--pf-amber); border-color: color-mix(in oklab, var(--ff-accent) 45%, var(--ff-bg)); }
 .pf-key.attention { color: var(--ff-bg); background: var(--pf-green); border-color: var(--pf-green); }
-.pf-key.black.on { color: var(--ff-text); background: var(--pf-red); border-color: var(--pf-red); }
 .pf-key.start { color: var(--ff-bg); background: var(--accent); border-color: var(--accent); }
 .pf-key.end { color: var(--ff-live); border-color: var(--pf-red); }
 

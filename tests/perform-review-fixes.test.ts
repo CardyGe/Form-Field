@@ -7,6 +7,7 @@ import { createShow, validateShow, type CurvePoint, type ShowDocument } from '..
 import { PerformService } from '../src/perform/service';
 import type { Clip } from '../src/perform/types';
 import type { MapMessage } from '../src/map/messages';
+import type { MidiInput } from '../src/react/midi';
 
 const edit = grid as unknown as {
   historyBlock(now: ShowDocument, target: ShowDocument, inUse: readonly string[]): string | null;
@@ -67,7 +68,7 @@ test('a show with nothing to prune is saved as it is', () => {
   assert.equal(edit.savedShow(show), show);
 });
 
-function rig(open: boolean) {
+function rig(open: boolean, midimix = false) {
   let now = 1000, next = 0;
   const state = { open };
   const show = played();
@@ -78,6 +79,7 @@ function rig(open: boolean) {
     wall: { send: m => { sent.push(m); }, isOpen: () => state.open, sendWholeShow: () => {} },
     clock: { snapshot: () => ({ anchorMs: 0, anchorBeat: 0, bpm: 120, state: 'locked', barOffset: 0 }), begin() {}, end() {}, tap() {}, follow() {}, setBarStart() {}, subscribe: () => () => {} },
     show: () => show, now: () => now, id: () => `L${++next}`, random: () => 0,
+    ...(midimix ? { midi: () => ({ inputs: [{ name: 'MIDI Mix' }], outputs: [], retain: () => () => {}, listen: () => () => {}, watchPorts: (fn: () => void) => { fn(); return () => {}; } }) as unknown as MidiInput } : {}),
   });
   return { service, state, sent, at: (ms: number) => { now = ms; }, ready: () => { service.control({ kind: 'sendAllStart' }); service.control({ kind: 'sendAllEnd' }); } };
 }
@@ -116,8 +118,8 @@ test('a clicked scene queues that row', () => {
   assert.equal(r.service.view().launcher.queue[0].sceneIndex, 0);
 });
 
-test('nothing launches from the grid before Send All', () => {
-  const r = rig(true);
+test('with a MIDImix, nothing launches from the grid before Send All', () => {
+  const r = rig(true, true);
   r.service.startShow();
   r.service.action({ type: 'launchCell', row: 0, zone: 0 });
   r.service.action({ type: 'launchScene', row: 0 });

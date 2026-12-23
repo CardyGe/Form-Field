@@ -82,7 +82,7 @@ export function Clock() {
       onClick={() => setEditing(true)}><span ref={bpm}>---</span><small>BPM</small></button>
     <span className="tb-beats" ref={beats} aria-hidden="true"><i /><i /><i /><i /></span>
     <button type="button" className="tb-chip" title="Tap on the beat" onClick={tap}>Tap</button>
-    <button type="button" className="tb-chip" title="The bar starts on this beat" onClick={resync}>Resync</button>
+    <button type="button" className="tb-chip" title={running ? 'Press exactly on the real downbeat · Solo + Bank ◀' : 'The bar starts on this beat'} onClick={resync}>Resync</button>
     <span className="tb-word" ref={word} title={running ? 'How the show clock is keeping time: locked to the music, holding, or set by hand' : 'Where the tempo comes from'} />
   </div>;
 }

@@ -51,8 +51,10 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
   const scene = queue.find(l => l.sceneIndex !== null);
   if (scene) return { text: `NEXT: ${set.scenes[scene.sceneIndex!]?.name ?? 'Scene'} in ${beatsTo(scene.beat)}`, urgent: false };
   if (queue[0]) return { text: `NEXT: ${set.zones[queue[0].changes[0]?.zone]?.name ?? 'Zone'} in ${beatsTo(queue[0].beat)}`, urgent: false };
-  if (sceneIndex < 0) return { text: 'Press BANK ▶ to launch the first scene', urgent: true };
-  if (view.controls.master === 0) return { text: 'Master is down: the room is black', urgent: true };
+  if (sceneIndex < 0) return { text: 'Click a scene, or press BANK ▶', urgent: true };
+  if (view.controls.master === 0) return { text: 'Raise Master: the room is black', urgent: true };
+  const lit = view.launcher.playing.flatMap((clip, zone) => clip === null ? [] : [view.controls.faders[zone]]);
+  if (lit.length && lit.every(level => level === 0)) return { text: 'Raise a fader: the room is black', urgent: true };
   const { followAtBeat } = view.launcher, on = followAtBeat === null ? null : set.scenes[plannedFollow(view.launcher, set) ?? -1];
   if (on) return { text: `Up next: ${on.name} in ${beatsTo(followAtBeat!)}`, urgent: false };
   const up = set.scenes[sceneIndex + 1];
@@ -317,7 +319,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
           <button type="button" className="icon-button" aria-label="Redo" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}><Icon name="redo" /></button>
         </div>
         {map.outputOpen
-          ? <button type="button" className="pf-head-btn pf-projector" onClick={map.closeOutput}>Close output</button>
+          ? <button type="button" className="pf-head-btn pf-projector on" onClick={map.closeOutput}>Close output</button>
           : <button type="button" className="pf-head-btn pf-projector" disabled={!map.desktop || map.display === null} onClick={() => void map.openOutput()}>Open output</button>}
       </div>
     </div>
@@ -326,7 +328,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
         <span className={`pf-state ${stateKey}`} title="Whether the show is running"><i />{stateKey === 'rehearsing' ? 'Rehearsing' : stateKey === 'running' ? 'Running' : 'Stopped'}</span>
         {view.running
           ? <button type="button" className="pf-key end" onClick={() => setConfirming(true)}>End show</button>
-          : <button type="button" className="pf-key start" disabled={!canStart} title={canStart ? 'Start the show. The room stays black until Send All and Bank ▶.' : 'Add a scene with a clip first'} onClick={startShow}>Start show</button>}
+          : <button type="button" className="pf-key start" disabled={!canStart} title={canStart ? view.midi === 'connected' ? 'Start the show. The room stays black until Send All and the first scene.' : 'Start the show. The room stays black until the first scene.' : 'Add a scene with a clip first'} onClick={startShow}>Start show</button>}
       </div>
       <div className="pf-mid">
         {/* Not a native select: one would keep the keyboard after closing, and the controller keys would silently stop. */}
@@ -345,10 +347,8 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
         </div>
       </div>
       <div className="pf-right">
-        {/* Tap and Resync live in the top bar: the same clock, so not a second pair here. */}
+        {/* Tap, Resync and Blackout live in the top bar, on every screen: not a second set here. */}
         <button type="button" className={`pf-key ${view.running && view.clock.state === 'manual' ? 'attention' : ''}`} disabled={!view.running} title="F · go back to following the music" onClick={() => service.action({ type: 'follow' })}>Follow</button>
-        <button type="button" className="pf-key one" disabled={!view.running} title="Press exactly on the real downbeat · Solo + Bank ◀" onClick={() => service.action({ type: 'downbeat' })}>This is the 1</button>
-        <button type="button" className={`pf-key black ${map.blackout ? 'on' : ''}`} aria-pressed={map.blackout} onClick={() => map.setBlackout(!map.blackout)}>Black</button>
         <div className="pf-rehearse" role="group" aria-label="Rehearsal">
           <input ref={mixPicker} type="file" hidden accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" aria-label="Rehearsal file"
             onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) playMix(file); }} />

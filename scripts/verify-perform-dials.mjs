@@ -104,10 +104,8 @@ try {
   wall.on('pageerror', e => errors.push(`wall: ${e}`));
   await studio.getByRole('button', { name: 'Start show' }).click();
   await studio.getByRole('button', { name: 'End show' }).waitFor({ timeout: 5000 });
-  await studio.getByRole('slider', { name: 'Master', exact: true }).fill('1');
-  await studio.getByRole('slider', { name: 'Fader 1', exact: true }).fill('1');
-  await studio.getByRole('button', { name: 'Send All' }).click();
-  await until(async () => (await view()).controls.ready, 3000, 'Send All');
+  // No MIDImix here: the screen is the controller, so nothing has to be raised or read first.
+  assert.equal((await view()).controls.ready, true, 'a show with no controller waits for a Send All');
   await until(async () => (await view()).armed.length >= 1, 15000, 'the scene to arm');
   await studio.getByRole('button', { name: 'Bank next' }).click();
   await until(async () => (await view()).launcher.playing[0] !== null, 12000, 'the clip to land');

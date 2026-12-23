@@ -925,7 +925,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         <label className="live-inline">Projector<select aria-label="Projector" value={map.display ?? ''} disabled={map.outputOpen || !map.displays.length} onChange={e => map.setDisplay(Number(e.target.value))}>
           {map.display !== null && !map.displays.some(d => d.id === map.display) && <option value={map.display}>Disconnected projector</option>}
           {map.displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
-        {map.outputOpen ? <button className="primary-button" onClick={map.closeOutput}>Close output</button>
+        {map.outputOpen ? <button className="secondary-button" onClick={map.closeOutput}>Close output</button>
           : <button className="primary-button" disabled={!map.desktop || !map.displays.some(d => d.id === map.display)} title="Show the stage on the chosen projector, full screen · On this screen it opens as a window you can move · Close output takes it down" onClick={() => void map.openOutput()}>Open output</button>}
         <span className="divider" />
         <button className={`text-button live-toggle ${map.freeze ? 'on' : ''}`} aria-pressed={map.freeze} title="Hold the picture: the instruments stop where they are" onClick={() => map.setFreeze(!map.freeze)}><Icon name="pause" size={16} /><span>Freeze</span></button>

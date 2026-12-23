@@ -10,6 +10,7 @@ import { changeRow } from '../src/perform/grid-edit';
 import { TempoClock } from '../src/react/tempo';
 import type { AudioStatus, MidiStatus } from '../src/react/engine';
 import type { Signals } from '../src/react/signals';
+import type { MidiInput } from '../src/react/midi';
 
 const BAR_MS = 2000; // 120 BPM
 
@@ -26,7 +27,15 @@ function makeShow(): ShowDocument {
   return show;
 }
 
-function rig(show = makeShow(), open = true) {
+/** A MIDImix that can be plugged in and pulled out. */
+function fakeMidi(plugged: boolean) {
+  const port = { name: 'MIDI Mix', state: 'connected' } as unknown as MIDIInput;
+  let ports = () => {}, hear: (bytes: Uint8Array, input: MIDIInput) => void = () => {};
+  const midi = { inputs: plugged ? [port] : [] as MIDIInput[], outputs: [] as MIDIOutput[], retain: () => () => {}, listen: (fn: typeof hear) => { hear = fn; return () => {}; }, watchPorts: (fn: () => void) => { ports = fn; fn(); return () => {}; } };
+  return { midi: midi as unknown as MidiInput, plug: (on: boolean) => { midi.inputs = on ? [port] : []; ports(); }, move: (cc: number, value: number) => hear(Uint8Array.from([0xb0, cc, value]), port) };
+}
+
+function rig(show = makeShow(), open = true, midi?: MidiInput) {
   const sent: MapMessage[] = [];
   const log: string[] = [];
   let now = 1000, barOffset = 0, next = 0, frame: ((s: Signals) => void) | null = null;
@@ -47,7 +56,7 @@ function rig(show = makeShow(), open = true) {
     audio: () => state.audio,
     midi: () => state.midi,
   };
-  const service = new PerformService({ wall, clock, show: () => show, now: () => now, id: () => `L${++next}`, random: () => 0 });
+  const service = new PerformService({ wall, clock, show: () => show, now: () => now, id: () => `L${++next}`, random: () => 0, ...(midi ? { midi: () => midi } : {}) });
   const ofType = <T extends MapMessage['type']>(type: T) => sent.filter((m): m is Extract<MapMessage, { type: T }> => m.type === type);
   const ready = () => { service.control({ kind: 'sendAllStart' }); service.control({ kind: 'sendAllEnd' }); };
   return { service, sent, log, show, state, ofType, ready, now: () => now, at: (ms: number) => { now = ms; }, frame: (s: Signals = {}) => frame?.(s), hasFrame: () => frame !== null };
@@ -56,8 +65,8 @@ type Rig = ReturnType<typeof rig>;
 const lastLaunch = (r: Rig) => r.ofType('performLaunch').at(-1)!.launch;
 const lastValues = (r: Rig) => r.ofType('performValues').at(-1)!.values;
 
-test('startShow sends a black start; no launch until Bank ▶', () => {
-  const r = rig();
+test('with a MIDImix, startShow sends a black start; no launch until Bank ▶', () => {
+  const r = rig(undefined, undefined, fakeMidi(true).midi);
   r.service.startShow();
   assert.equal(r.service.view().running, true);
   assert.equal(r.log[0], 'clock.begin');
@@ -709,7 +718,7 @@ test('after a controller loss the on-screen controls still answer at once', () =
   assert.equal(r.service.view().controls.knobs[1][0], .1);
   // The hardware's own fader still has to cross its held value.
   r.service.control({ kind: 'fader', strip: 2, value: .3, hardware: true });
-  assert.equal(r.service.view().controls.faders[2], 0);
+  assert.equal(r.service.view().controls.faders[2], 1);
 });
 
 test('a lost controller clears shift and bursts and holds every value', () => {
@@ -724,6 +733,31 @@ test('a lost controller clears shift and bursts and holds every value', () => {
   assert.equal(view.running, true);
   assert.equal(view.controls.faders[0], .6);
   assert.ok(view.controls.held.every(Boolean));
+});
+
+test('with no MIDImix the screen is the controller: up and ready at once, black until a scene is launched', () => {
+  const r = rig();
+  r.service.startShow();
+  const { controls } = r.service.view();
+  assert.equal(controls.ready, true);
+  assert.equal(controls.master, 1);
+  assert.ok(controls.faders.every(v => v === 1));
+  assert.ok(r.ofType('performStart')[0].zones.every(z => !z.launched && z.sourceId === null), 'nothing is lit by starting');
+  assert.equal(r.ofType('performLaunch').length, 0);
+  r.service.action({ type: 'launchScene', row: 0 });
+  assert.equal(r.service.view().launcher.queue[0].sceneIndex, 0);
+});
+
+test('a MIDImix plugged in during a show that started without one moves nothing until it reaches the value on screen', () => {
+  const hardware = fakeMidi(false), r = rig(undefined, undefined, hardware.midi);
+  r.service.startShow();
+  r.service.control({ kind: 'master', value: .5 });
+  hardware.plug(true);
+  assert.equal(r.service.view().midi, 'connected');
+  hardware.move(62, 13); // the Master fader, resting near the bottom
+  assert.equal(r.service.view().controls.master, .5, 'the room did not drop to black');
+  hardware.move(62, 100);
+  assert.ok(r.service.view().controls.master > .7, 'crossing the value picks it up');
 });
 
 test('the signals sent during a show carry the tempo and only what the show uses', () => {
