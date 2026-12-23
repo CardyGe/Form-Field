@@ -15,7 +15,7 @@ uniform vec4 uPaint[${SUPER8_HISTORY * 2}]; // texture, texture scale, dry brush
 uniform vec4 uMotion[${SUPER8_HISTORY * 2}]; // travel, rotation, cycles, phase
 uniform vec2 uEmulsion[${SUPER8_HISTORY * 2}]; // movement, film frame
 uniform vec2 uTransport; // intermittent pull-down, continuous reel travel
-uniform float uDust;
+uniform float uDust, uLamp, uFull;
 uniform vec4 uRoll; // rolling shutter amount, bands, from centre, smear
 uniform vec4 uFilm; // scratches, grain, flicker, weave
 uniform vec4 uFeedback; // decay, zoom, rotation, current film frame
@@ -42,6 +42,8 @@ vec3 pigment(float index) {
   if (i < 2.5) return uPalette[2];
   return uPalette[3];
 }
+// Shade by deepening the hue, so dim yellow turns amber rather than olive.
+vec3 deepen(vec3 c, float v) { return pow(max(c,vec3(1e-4)),vec3(1.+1.6*max(1.-v,0.)))*mix(v,1.,.1); }
 float box(vec2 p, vec2 b) {
   vec2 d = abs(p)-b;
   return length(max(d,0.)) + min(max(d.x,d.y),0.);
@@ -68,6 +70,7 @@ vec4 painted(vec2 uv, vec4 shape, vec4 paint, vec4 motion, vec2 emulsion) {
   float pixel = max(shape.x*uViewScale/uResolution.y, .00001);
   float edge = pixel*1.2 + paint.w*.004;
   float alpha = 0.;
+  float centre = .7; // 1 in the middle of a stroke, 0 at its rim: where the lamp shines through most
   vec3 color = uPalette[0];
 
   if (uMode < .5 || (uMode > 1.5 && uMode < 2.5)) {
@@ -80,9 +83,10 @@ vec4 painted(vec2 uv, vec4 shape, vec4 paint, vec4 motion, vec2 emulsion) {
     float line = abs(fract(y*shape.y)-.5);
     float gap = (1.-shape.z)*.48;
     alpha = 1.-smoothstep(.5-gap-edge*shape.y,.5-gap+edge*shape.y,line);
-    color = pigment(band+floor(x*2.)+floor(mod(uSeed,4.)));
+    color = pigment(band+floor((uFull>.5?terrace:x)*2.)+floor(mod(uSeed,4.)));
     float stairCut = abs(warped.y - floor((warped.x+.8)*shape.y)/shape.y*.55);
-    alpha *= 1.-smoothstep(.54,.54+edge,stairCut);
+    alpha *= mix(1.-smoothstep(.54,.54+edge,stairCut),1.,uFull);
+    centre = (1.-pow(line*2.,2.))*(1.-pow(abs(fract(x*shape.y)-.5)*2.,4.));
   } else if (uMode < 1.5) {
     // Broad irregular brush swathes with a jagged, stepped crest and wet islands.
     vec2 q = warped*vec2(1.05,2.3);
@@ -92,6 +96,29 @@ vec4 painted(vec2 uv, vec4 shape, vec4 paint, vec4 motion, vec2 emulsion) {
     d += crest*.4 + (coarse-.5)*.18;
     alpha = 1.-smoothstep(-edge,edge,d);
     color = pigment(lane+floor(q.x*1.5+2.)+floor(mod(uSeed,4.)));
+    centre = clamp(-d*2.4,0.,1.)*(1.-pow(abs(fract(q.x*1.5)-.5)*2.,4.)*.7);
+  } else if (uMode > 4.5) {
+    // Hand-painted film: wet dyes laid straight on clear stock, veined with ink
+    // and cracked where they dried. Every blot has its own centre and its own dye.
+    vec2 q = p*shape.y*.34 + orbit*.5;
+    q += (vec2(noise(q*.9+seed+orbit*2.),noise(q*.9+seed+31.-orbit.yx*2.))-.5)*2.2;
+    q += (vec2(noise(q*2.6+seed+7.),noise(q*2.6+seed+47.))-.5)*(.35+.5*paint.w) + emulsion.x*boil*.8;
+    vec2 cell = floor(q), at = fract(q); float first = 9., second = 9.; vec2 key = cell;
+    for (int y=-1; y<=1; y++) for (int x=-1; x<=1; x++) {
+      vec2 g = vec2(float(x),float(y)), h = cell+g+seed;
+      vec2 r = g+.5+.42*sin(vec2(hash(h),hash(h+9.))*TAU+t)-at; float d = dot(r,r);
+      if (d<first) { second=first; first=d; key=cell+g; } else second=min(second,d);
+    }
+    float rim = sqrt(second)-sqrt(first), id = hash(key+seed+3.);
+    float width = (1.-shape.z)*.7+.02, e = pixel*shape.y*.5+.02+paint.w*.05;
+    alpha = smoothstep(width-e,width+e,rim+(medium-.5)*.12*paint.x);
+    centre = smoothstep(width,.75,rim)*(.75+.5*coarse);
+    color = pigment(floor(id*4.));
+    // A second, thinner coat pooled over the first.
+    float coat = noise(q*1.6+seed+60.-orbit*3.);
+    color = mix(color, pigment(floor(id*4.)+1.+floor(hash(key+5.)*2.)), smoothstep(.52,.6,coat)*.85);
+    float crack = 1.-smoothstep(.0,.03+pixel*30.,abs(noise(q*3.4+seed+80.)-.5));
+    color = mix(color, uPalette[5], crack*paint.x*smoothstep(.45,.7,noise(q*.8+seed+12.))*.8);
   } else if (uMode > 3.5) {
     // Painted tunnel: nested arches of flat paint rush outward past a column of
     // stepping stones, mirrored about the horizon. Rings move in log-radius, so
@@ -116,6 +143,7 @@ vec4 painted(vec2 uv, vec4 shape, vec4 paint, vec4 motion, vec2 emulsion) {
     // Fade unresolvable rings near the vanishing point into an even tone.
     alpha = mix(alpha, 1., smoothstep(.1, .35, zPixel));
     color = pigment(key + floor(mod(uSeed,4.)));
+    centre = pow(ring,1.6);
     // Stepping stones: rounded tiles on a ground plane, receding to the horizon.
     float v = .35/max(q.y,1e-4), u = q.x/max(q.y,1e-4);
     float s = v*.9 - flow;
@@ -154,6 +182,7 @@ vec4 painted(vec2 uv, vec4 shape, vec4 paint, vec4 motion, vec2 emulsion) {
       float d = box(q+vec2(stepEdge,0),vec2(.10+shape.z*.17,.12+shape.z*.17))+torn;
       float a = (1.-smoothstep(-edge,edge,d))*step(.001,shape.z);
       color = mix(color,pigment(id+floor(mod(uSeed,4.))),a);
+      centre = mix(centre,clamp(-d*7.,0.,1.),a);
       alpha = a+alpha*(1.-a);
     }
   }
@@ -172,6 +201,7 @@ vec4 painted(vec2 uv, vec4 shape, vec4 paint, vec4 motion, vec2 emulsion) {
   color = mix(color, mix(pigment(floor(pool*4.)+1.),color,.45),
     emulsion.x*smoothstep(.35,.8,pool)*.48);
   color *= 1.-emulsion.x*.2*pow(1.-coarse,2.);
+  if (uLamp > 0.) color = mix(color, deepen(color*1.2, .12+1.05*centre), uLamp);
   if (uMode > 1.5 && uMode < 2.5) color = mix(vec3(1.)-color,uPalette[2],.13);
   return vec4(max(color,0.)*alpha,alpha);
 }
@@ -226,7 +256,7 @@ void main() {
     src *= weight;
     result = src+result*(1.-src.a);
   }
-  vec3 paper = uMode > 1.5 && uMode < 2.5 ? uPalette[4] : uPalette[5];
+  vec3 paper = mix(uMode > 1.5 && uMode < 2.5 ? uPalette[4] : uPalette[5], uPalette[4]*.6, uLamp);
   if (uSubstrate > .5) result = vec4(result.rgb+paper*(1.-result.a),1.);
   result.rgb = mix(result.rgb, uPalette[5]*result.a, tear*.85);
 

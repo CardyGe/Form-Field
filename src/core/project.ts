@@ -500,7 +500,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('exposure', 'Exposure', 0.25, 2, 0.01, 1, 'Material'),
   ],
   super8: [
-    parameter('mode', 'Mode', 0, 4, 1, 0, 'Shape'),
+    parameter('mode', 'Mode', 0, 5, 1, 0, 'Shape'),
     parameter('scale', 'Geometry scale', 0.5, 3, 0.01, 1, 'Shape'),
     parameter('steps', 'Geometry steps', 3, 32, 1, 12, 'Shape'),
     parameter('coverage', 'Paint coverage', 0, 1, 0.01, 0.78, 'Shape'),
@@ -522,6 +522,8 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('flicker', 'Flicker', 0, 1, 0.01, 0.18, 'Motion'),
     parameter('weave', 'Gate weave', 0, 1, 0.01, 0.2, 'Motion'),
     parameter('emulsion', 'Emulsion movement', 0, 1, 0.01, 0, 'Material'),
+    { ...parameter('lampLight', 'Lamp through paint', 0, 1, .01, 0, 'Material'), description: 'Shines the projector lamp through the paint: strokes glow in the middle, deepen at the rim, and bare film goes dark.' },
+    { ...parameter('fullFrame', 'Fill the frame', 0, 1, .01, 0, 'Shape'), description: 'Carries the staircase right across the frame instead of leaving part of it bare.' },
     parameter('gateMode', 'Projector view', 0, 2, 1, 0, 'Shape'),
     parameter('gateInset', 'Gate inset', 0, .25, .005, .035, 'Shape'),
     parameter('gateRoundness', 'Gate corners', 0, 1, .01, .35, 'Shape'),
@@ -615,7 +617,7 @@ const ADDED_FIELDS: Partial<Record<LayerKind, string[]>> = {
   surface: [...FOLD_KEYS, ...TIMING_KEYS,'anisotropy','sheenAngle','iridescence', 'roundness', 'relief', 'variant', 'density', 'stretch', 'turbulence', 'centerX', 'centerY', 'lightAngle', 'roughness', ...GRADING_FIELDS],
   sculpture: ['spin', 'opening', 'twist', 'form', 'lobes', 'thickness', 'stretch', 'curl', 'foldFrequency', 'asymmetry', 'ridgeScale', 'metallic', 'clearcoat', 'sheen', 'filmScale', 'lightPower', 'shadowStrength', 'shadowSoftness', ...GRADING_FIELDS, ...FOIL_KEYS, ...SCULPT_KEYS],
   fractal: [...FRACTAL_ADDED_FIELDS, 'colorMode', 'colorSteps', 'colorMix', 'saturation', 'hue', 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon'],
-  super8: [...SUPER8_PROJECTOR_KEYS, ...SUPER8_ROLL_KEYS],
+  super8: ['lampLight', 'fullFrame', ...SUPER8_PROJECTOR_KEYS, ...SUPER8_ROLL_KEYS],
   oil: ['layout','dome','anisotropy','sheenAngle','caustics', 'iridescence', 'deformation', 'lensDepth', 'cellComplexity', 'dispersion'],
   scope: [SCOPE_MODE.key, ...EMBER_KEYS, 'overtones', 'figureB', 'sway', 'wiggle', 'wiggleFrequency', 'dash', 'dashCount', 'dashLength', 'drift', 'morph', 'hold', 'wiggleBursts', 'float', 'dashSpeed', 'afterglow'],
   graphic: [...TIMING_KEYS, ...CELL_WAVE_KEYS],
@@ -771,7 +773,7 @@ function preset(id: string, name: string, description: string, kind: Preset['kin
   return { id, name, description, kind, palette, params: { ...defaultParams(kind), ...(kind === 'super8' ? SUPER8_PROJECTOR_LOOK : kind === 'fractal' ? { evolution: FRACTAL_EVOLUTION } : {}), ...params } };
 }
 
-export const SUPER8_MODES = ['Chromatic Staircase', 'Paint Destruction', 'Scratched Negative', 'Cut-out Collage', 'Painted Tunnel'];
+export const SUPER8_MODES = ['Chromatic Staircase', 'Paint Destruction', 'Scratched Negative', 'Cut-out Collage', 'Painted Tunnel', 'Hand-painted Film'];
 
 // Sculpture's own rooms: neighbours in the list melt into each other on the form, so each runs round without a muddy step.
 const NEON_ROOM = ['#ff1f6b', '#ff7a00', '#ffd400', '#19e3ff', '#5a16ff', '#ff2bd6'];
@@ -816,10 +818,11 @@ export const PRESETS: Preset[] = [
   preset('kaleido-shapeshifter', 'Shapeshifter', 'Neon lines wash outward into woven ribbons and back.', 'kaleidoscope', POP_PORTAL, { motif: 3, morphTo: 5, morphs: 2, sectors: 8, motifScale: 2, lineWidth: 1.8, twist: .35, lens: .4 }),
   preset('kaleido-portal-morph', 'Portal Morph', 'A dot tunnel that keeps turning into light.', 'kaleidoscope', CRIMSON_TEAL, { motif: 5, morphTo: 4, morphs: 3, spiral: 1, spiralA: 1, spiralB: 4, spiralScale: 256, zoomCycles: -2, motifScale: 1, lineWidth: 2.2, twist: .25 }),
   preset('kaleido-feedback-inferno', 'Feedback Inferno', 'Molten neon folding into its own burning trails.', 'kaleidoscope', SOLAR, { input: 3, echo: .9, motif: 3, sectors: 5, motifScale: 1.5, lineWidth: 1.1, twist: .6, lens: .6, melt: .7 }),
-  preset('chromatic-staircase', 'Chromatic Staircase', 'Hand-painted terraces through a warm, softly flickering projector.', 'super8', SUPER8_PALETTE, { coverage: 1, scale: 0.5, steps: 10 }),
-  preset('paint-destruction', 'Paint Destruction', 'Eroding pigment, dry brush strokes and decaying paint echoes.', 'super8', ['#e95a24', '#e8af25', '#245ba1', '#c22d53', '#17131d', '#e4cda8'], { mode: 1, texture: 0.95, roughness: 0.85, feedback: 0.65, travel: 0.65, scratches: 0.15, emulsion: .85, lightLeak: .4, halation: .5, dust: .4, frameLines: .3, colorFade: 0, bleed: 0.2, erosion: 0.45, coverage: 0.95 }),
-  preset('scratched-negative', 'Scratched Negative', 'Inverted stepped forms scored by shifting film scratches.', 'super8', ['#f0b458', '#cc5262', '#528f8d', '#7864a6', '#10151c', '#e2dcc4'], { mode: 2, scratches: 0.85, grain: 0.45, flicker: 0.35, weave: 0.4, filmFps: 12, feedback: 0.24, erosion: 0.38, gateMode: 2, sprockets: .85, frameLines: .85, pullDown: .9, dust: .65, hair: .6, lightLeak: .12, vignette: .5, coverage: 1, scale: 0.5, rotation: -1.2, steps: 7 }),
-  preset('cut-out-collage', 'Cut-out Collage', 'Layered painted paper fragments with torn edges and offset impressions.', 'super8', SUPER8_PALETTE, { mode: 3, steps: 8, erosion: 0.35, texture: 0.8, roughness: 0.7, feedback: 0.4, feedbackRotation: -0.06, filmFps: 12, travel: 0.55, gateMode: 1, gateInset: .025, frameLines: .35, emulsion: .35, lensSoftness: .3, colorFade: .3 }),
+  preset('hand-painted-film', 'Hand-painted Film', 'Wet dyes on clear film, veined with ink and lit from behind.', 'super8', ['#ff1f5a', '#ff9a00', '#0aa2ff', '#7a1cff', '#07030c', '#fff1c4'], { mode: 5, lampLight: 1, steps: 10, coverage: .93, texture: .7, roughness: .35, bleed: .5, erosion: .06, travel: .5, filmFps: 24, feedback: 0, emulsion: .3, scratches: .25, grain: .25, flicker: .08, weave: .15, halation: .5, vignette: .45, dust: .2 }),
+  preset('chromatic-staircase', 'Chromatic Staircase', 'Glowing hand-painted terraces climbing right across the frame.', 'super8', ['#ff3d1f', '#ffb000', '#0a9bff', '#e0187a', '#0a0612', '#ffe9c0'], { lampLight: 1, fullFrame: 1, coverage: .96, scale: .7, steps: 9, texture: .7, erosion: .1, emulsion: .3, travel: .7, filmFps: 24, feedback: .2, halation: .45, vignette: .4, flicker: .08 }),
+  preset('paint-destruction', 'Paint Destruction', 'Eroding pigment, dry brush strokes and decaying paint echoes over a lamp.', 'super8', ['#ff4a1a', '#ffae00', '#1a4dff', '#e01060', '#0c0714', '#ffe2b0'], { mode: 1, lampLight: 1, texture: 0.95, roughness: 0.85, feedback: 0.6, travel: 0.65, scratches: 0.15, emulsion: .85, lightLeak: .4, halation: .6, dust: .4, frameLines: .2, bleed: 0.2, erosion: 0.4, coverage: 0.98, scale: 1.3, filmFps: 24 }),
+  preset('scratched-negative', 'Scratched Negative', 'Inverted stepped forms scored by shifting film scratches, running through the gate.', 'super8', ['#ff2a00', '#00d05f', '#0a30ff', '#85c300', '#05070c', '#ffe9c4'], { mode: 2, fullFrame: 1, scratches: 0.85, grain: 0.45, flicker: 0.15, weave: 0.4, filmFps: 12, feedback: 0.35, erosion: 0.5, texture: .9, gateMode: 2, sprockets: .85, frameLines: .85, pullDown: .9, dust: .65, hair: .6, lightLeak: .35, halation: .5, vignette: .6, coverage: .9, scale: 0.7, rotation: -1.2, steps: 7, travel: .7 }),
+  preset('cut-out-collage', 'Cut-out Collage', 'Torn, glowing paper crowding the frame with offset echoes.', 'super8', ['#ff3d1f', '#ffb000', '#0a8cff', '#e0187a', '#0a0612', '#ffe9c0'], { mode: 3, lampLight: 1, steps: 8, coverage: 1, scale: .72, erosion: 0.2, texture: 0.8, roughness: 0.7, feedback: 0.7, feedbackZoom: .06, feedbackRotation: -0.08, filmFps: 12, travel: 0.7, gateMode: 1, gateInset: .025, emulsion: .35, halation: .4, vignette: .3 }),
   preset('painted-tunnel', 'Painted Tunnel', 'Scanned paint arches rush through a rolling shutter and break into stepped terraces.', 'super8', ['#f6b21c', '#1e4fd6', '#f0521c', '#ec8fb0', '#1b1726', '#f2efe8'], { mode: 4, steps: 10, coverage: 0.9, erosion: 0.12, texture: 0.8, textureScale: 1.1, roughness: 0.45, bleed: 0.15, travel: 0.6, cycles: 2, filmFps: 24, feedback: 0, rotation: 0, scratches: 0.12, grain: 0.15, flicker: 0.08, weave: 0.08, rollAmount: 0.7, rollBands: 30, rollOrigin: 1, rollSmear: 0.55, emulsion: 0.12, pullDown: 0, shutter: 0, lightLeak: 0, halation: 0.12, vignette: 0.08, lensSoftness: 0.05, colorFade: 0, dust: 0.12, hair: 0 }),
   preset('ember-cells', 'Ember Cells', 'Red, orange and yellow oil droplets of every size drifting on black.', 'liquid', LIQUID_PALETTE, {}),
   preset('blue-hour', 'Blue Hour', 'Small red droplets and bright yellow floaters over deep blue.', 'liquid', ['#5a0018', '#ff1230', '#ff5a1e', '#ffee1a', '#1a1aff', '#0a0a8c'], { scale: 0.6, density: 0.12, crowding: 0, dimple: 0, floaters: 0.5, thickness: 0.6, farLayer: 0.3, farBlur: 1, rim: 0.2, drift: 0.5 }),
@@ -1010,7 +1013,7 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
 /** Retired effect families; their layers are dropped when an older project is opened. */
 export const RETIRED_KINDS: readonly string[] = ['caustic', 'magnetic', 'loom', 'reef', 'prism', 'veils', 'currents'];
 /** Kinds whose control defaults must stay neutral for old files open on this look instead. */
-const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot', relief: 'porcelain-shutters', resonance: 'salt-mandala', oil: 'petrol-slick' };
+const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot', relief: 'porcelain-shutters', resonance: 'salt-mandala', oil: 'petrol-slick', super8: 'hand-painted-film' };
 export function createLayer(kind: LayerKind): Layer {
   if (!(kind in DEFINITIONS)) throw new Error(`Unknown layer kind: ${String(kind)}`);
   const start = PRESETS.find(p => p.id === START_LOOKS[kind]);
