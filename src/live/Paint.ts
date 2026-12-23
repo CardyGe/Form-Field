@@ -136,7 +136,7 @@ export class Paint implements Look {
   }
 
   private wipe(): void {
-    this.passes.draw(this.fill, this.canvas.read); this.passes.draw(this.fill, this.canvas.write);
+    this.passes.draw(this.fill, this.canvas.read); this.passes.draw(this.fill, this.canvas.write); this.passes.draw(this.fill, this.target);
   }
 
   private readPalette(palette: string[]): void {

@@ -22,7 +22,7 @@ const FOREVER_THIN = .02, FOREVER_RATE = .3;
 const DETAIL = .09;
 
 export class Smoke implements Look {
-  /** For checks. Figures are part of the smoke, so both draw the same picture. */
+  /** For checks: 'smoke' leaves out the light the smoke scatters around itself. */
   show: 'all' | 'smoke' = 'all';
   private readonly fluid: Fluid;
   private readonly velocity: THREE.ShaderMaterial;
@@ -50,9 +50,9 @@ export class Smoke implements Look {
     this.measureFull = passes.material(fullnessFragment, { uDye: { value: null } });
     this.drifting = passes.material(driftFragment, { uPrevious: { value: null }, uFlow: { value: null }, uPeople: { value: null }, uReady: { value: 0 }, uStep: { value: 0 } });
     this.dye = passes.material(dyeFragment, { uDrift: { value: null }, uVelocity: { value: null }, uFullness: { value: null }, uBody: { value: null }, uReverse: { value: 0 }, uCapFull: { value: 0 }, uClear: { value: new THREE.Vector4() }, uCurrent: { value: null }, uFlow: { value: null }, uPeople: { value: null },
-      uReady: { value: 0 }, uDensity: { value: .6 }, uEmit: { value: .6 }, uSwirl: { value: .35 }, uOpen: { value: 1 }, uSmoulder: { value: .5 }, uStep: { value: 0 }, uTime: { value: 0 },
+      uReady: { value: 0 }, uDensity: { value: .6 }, uEmit: { value: .6 }, uSwirl: { value: .35 }, uSmoulder: { value: .5 }, uStep: { value: 0 }, uTime: { value: 0 },
       uPeopleTexel: { value: new THREE.Vector2(1 / PEOPLE_SIZE[0], 1 / PEOPLE_SIZE[1]) }, ...ramp() });
-    this.composite = passes.material(compositeFragment, { uDye: { value: null }, uGlow: { value: null }, uVividness: { value: .8 }, uSoft: { value: null }, uBody: { value: null }, uThick: { value: .34 }, uReverse: { value: 0 } });
+    this.composite = passes.material(compositeFragment, { uDye: { value: null }, uGlow: { value: null }, uVividness: { value: .8 }, uSoft: { value: null }, uBody: { value: null }, uThick: { value: .34 }, uDensity: { value: .6 }, uHalo: { value: .3 }, uReverse: { value: 0 } });
   }
 
   get output(): THREE.Texture { return this.target.texture; }
@@ -77,7 +77,7 @@ export class Smoke implements Look {
       // Forever: only the faintest smoke fades, slowly, so dense smoke stays but stirring cannot spread a haze over everything.
       (d.uClear.value as THREE.Vector4).set(CLEAR.slowFrom, CLEAR.slowTo, s.forever ? FOREVER_THIN : CLEAR.thin, s.forever ? FOREVER_RATE : CLEAR.rate);
       this.fluid.walls = s.forever;
-      d.uReady.value = ready; d.uDensity.value = s.density; d.uEmit.value = s.emit; d.uSwirl.value = s.swirl; d.uOpen.value = s.forever ? .25 : 1; d.uSmoulder.value = s.smoulder; d.uStep.value = seconds; d.uTime.value = time;
+      d.uReady.value = ready; d.uDensity.value = s.density; d.uEmit.value = s.emit; d.uSwirl.value = s.swirl; d.uSmoulder.value = s.smoulder; d.uStep.value = seconds; d.uTime.value = time;
       this.fluid.inject('dye', this.dye);
       // Rise is applied in the velocity pass above, where a held figure can switch it off.
       const h = this.hold.uniforms;
@@ -85,7 +85,7 @@ export class Smoke implements Look {
       this.fluid.step(seconds, s.swirl * 60, VELOCITY_LIFE, s.forever ? Infinity : s.lifeSeconds, 0, feed.reverse ? undefined : () => this.fluid.inject('velocity', this.hold));
     }
     const c = this.composite.uniforms;
-    c.uDye.value = this.fluid.dye; c.uVividness.value = s.vividness;
+    c.uDye.value = this.fluid.dye; c.uVividness.value = s.vividness; c.uDensity.value = s.density; c.uHalo.value = this.show === 'smoke' ? 0 : .3;
     const blurred = this.bloom.render(this.fluid.dye, this.width, this.height, (m, t) => this.passes.draw(m, t));
     c.uSoft.value = blurred[1]; c.uGlow.value = blurred[3]; c.uBody.value = feed.body; c.uReverse.value = feed.reverse ? 1 : 0;
     this.passes.draw(this.composite, this.target);

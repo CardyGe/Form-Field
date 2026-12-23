@@ -55,7 +55,7 @@ void main() {
   // Light falls away from people into the room, so lines ring them like hills on a map instead of stopping at a hard edge.
   // In Reverse that slope is the whole subject: nothing inside the person is seen.
   float around = field.a * exp(-max(field.r, 0.) * mix(4.2, 2.4, uReverse));
-  float hill = around * mix(.42, .85 + .12 * sin(field.r * 21.), uReverse) + moving * uMovement * around * .5;
+  float hill = around * mix(.42, .85 + .12 * sin(field.r * 21.), uReverse) + moving * uMovement * around * .5 * uReverse;
   y = min(1., max(min(1., y + moving * uMovement) * person(vUv) * (1. - uReverse), hill * max(uRemove, uReverse)));
   float now = y <= .04045 ? y / 12.92 : pow((y + .055) / 1.055, 2.4);
   float take = uSeed > .5 || uSteady <= 0. ? 1. : 1. - exp(-uStep / (uSteady * (1. - .85 * moving)));

@@ -138,7 +138,7 @@ vec3 smokeColour(vec2 uv) {
 }
 vec2 figureUv(vec2 uv) { return uv - texture2D(uDrift, vec2(.5)).xy; }
 vec3 figureColour(vec2 uv) {
-  float c = cloud(figureUv(uv), uTime, 0.), coverage = mix(.34, .64, uDensity);
+  float c = cloud(figureUv(uv), uTime, 0.), coverage = mix(.22, .64, uDensity);
   // A wide ramp: thin smoke is see-through, not a hole with an edge.
   float wisp = smoothstep(.8 - coverage, 1.28 - coverage, c);
   return smokeColour(uv) * (.75 + .75 * uDensity) * wisp;
@@ -160,7 +160,7 @@ void main() {
 export const dyeFragment = /* glsl */`
 uniform sampler2D uCurrent, uFlow, uPeople;
 uniform sampler2D uDrift, uVelocity, uFullness, uBody; uniform float uReverse; uniform vec4 uClear; // slow from, slow to (cells/s), thin, rate
-uniform float uReady, uDensity, uEmit, uSmoulder, uSwirl, uStep, uTime, uOpen, uCapFull; uniform vec2 uPeopleTexel;
+uniform float uReady, uDensity, uEmit, uSmoulder, uSwirl, uStep, uTime, uCapFull; uniform vec2 uPeopleTexel;
 // A person counts only where the reading is solid: a real camera gives faint readings across the whole room.
 float solid(vec2 uv) { return smoothstep(.3, .7, texture2D(uPeople, uv).r); }
 const float CAP = 1.5;
@@ -182,15 +182,15 @@ void main() {
   vec4 stored = texture2D(uCurrent, vUv);
   vec3 current = stored.rgb;
   vec2 moved = figureUv(vUv);
-  // On Forever, adding eases off once the picture is mostly full, and what is there thins just enough to make room for it.
-  float crowded = uCapFull * smoothstep(.25, .5, texture2D(uFullness, vec2(.5)).r), room = 1. - .65 * crowded;
+  // On Forever, adding eases off once the picture is mostly full (stops, if it is not known where people are), and what is there thins just enough to make room for it.
+  float crowded = uCapFull * min(1., uEmit * 4.) * smoothstep(.25, .5, texture2D(uFullness, vec2(.5)).r), room = 1. - mix(1., .65, uReady) * crowded;
   float emitting = min(1., uEmit / .6) * room;
   // The figure is poured into the smoke, settling towards its wisps so the gaps stay dark. Alpha marks how much
   // of the smoke here is figure, so what a moving figure leaves behind can fade quickly at low Emit.
   // Only the figure's own part settles: smoke already in the room passes through a figure and is pushed, not erased.
   float settle = clamp(person * uStep * 4.5, 0., 1.);
   vec3 figurePart = mix(current * stored.a, figureColour(vUv), settle);
-  vec3 next = current * (1. - stored.a) * max(0., 1. - uStep * .1 * crowded) + figurePart;
+  vec3 next = current * (1. - stored.a) * max(0., 1. - uStep * .2 * crowded) + figurePart;
   float figureShare = max(figurePart.r, max(figurePart.g, figurePart.b)) / max(max(next.r, max(next.g, next.b)), 1e-4);
   // Movement and Smoulder pour more on top, in broken wisps rather than a fog or a bright outline;
   // pouring eases off near the cap.
@@ -221,8 +221,10 @@ void main() {
   next *= max(0., 1. - uStep * uClear.w * thin);
   // Near the frame edges smoke thins away, so it leaves the picture instead of piling up there.
   float border = min(min(vUv.x, 1. - vUv.x), min(vUv.y, 1. - vUv.y));
-  next *= mix(max(0., 1. - uStep * 3. * uOpen), 1., smoothstep(0., .06, border));
-  float m = max(next.r, max(next.g, next.b));
+  // On Forever only what piles up there goes.
+  float m = max(next.r, max(next.g, next.b)), leaving = 3. * mix(1., smoothstep(.25, .9, m), uCapFull);
+  next *= mix(max(0., 1. - uStep * leaving), 1., smoothstep(0., .06, border));
+  m = max(next.r, max(next.g, next.b));
   gl_FragColor = vec4(next * min(1., CAP / max(m, 1e-6)), figureShare);
 }`;
 
@@ -231,7 +233,7 @@ void main() {
  * smoke, blurred wide) is the light scattering inside it. Bright colour rolls off instead of clipping.
  */
 export const compositeFragment = /* glsl */`
-uniform sampler2D uDye, uSoft, uGlow, uBody; uniform float uVividness, uThick, uReverse;
+uniform sampler2D uDye, uSoft, uGlow, uBody; uniform float uVividness, uThick, uReverse, uDensity, uHalo;
 vec3 rolloff(vec3 c) {
   float m = max(c.r, max(c.g, c.b)), k = .7;
   if (m <= k) return c;
@@ -243,7 +245,7 @@ vec3 vivid(vec3 c) {
   if (m < 1e-4) return c;
   float saturation = (m - min(c.r, min(c.g, c.b))) / m;
   float l = dot(c, vec3(.2126, .7152, .0722));
-  vec3 lifted = max(mix(vec3(l), c, 1. + uVividness * 1.8 * (1. - saturation)), vec3(0.));
+  vec3 lifted = max(mix(vec3(l), c, 1. + uVividness * 2.6 * (1. - saturation)), vec3(0.));
   return lifted * m / max(max(lifted.r, max(lifted.g, lifted.b)), 1e-4);
 }
 float thick(vec2 p) { vec3 d = texture2D(uDye, p).rgb; return max(d.r, max(d.g, d.b)); }
@@ -254,7 +256,7 @@ void main() {
   float here = max(dye.r, max(dye.g, dye.b));
   vec4 body = texture2D(uBody, vUv);
   // The light is in the people: it falls away with distance from them, and the smoke in between holds some of it back.
-  float lamp = uReverse > .5 ? .2 + .95 * exp(-max(body.r, 0.) * 3.4) : .26 + 1.05 * smoothstep(.05, -.045, body.r) + .45 * exp(-max(body.r, 0.) * 5.);
+  float lamp = uReverse > .5 ? .2 + .95 * exp(-max(body.r, 0.) * 3.4) : .34 + .97 * smoothstep(.05, -.045, body.r) + .45 * exp(-max(body.r, 0.) * 5.);
   lamp = mix(uReverse > .5 ? .2 : .5, lamp, body.a);
   vec2 aspect = vec2(9. / 16., 1.), toLight = normalize(mix(vec2(-.5, 1.), -body.gb + vec2(-.25, .5), .5 * body.a * smoothstep(0., .1, body.r)));
   float between = 0., start = grain(gl_FragCoord.xy);
@@ -265,10 +267,11 @@ void main() {
   vec2 slope = vec2(soft(vUv + vec2(e.x, 0.)) - soft(vUv - vec2(e.x, 0.)), soft(vUv + vec2(0., e.y)) - soft(vUv - vec2(0., e.y)));
   float facing = clamp(.5 - dot(slope, toLight) * 1.5, 0., 1.);
   // Thin smoke is nearly clear and only gathers into a veil where strands overlap.
-  float veil = 1. - exp(-pow(here, 1.35) * 1.9);
+  float veil = 1. - exp(-pow(here, 1.35) * mix(1.1, 3., uDensity));
   float strand = clamp(.62 + (here - soft(vUv)) * 1.5, .2, 1.5);
   vec3 hue = vivid(dye) / max(here, 1e-4);
   vec3 lit = hue * veil * strand * lamp * (.22 + light * (.4 + 1.2 * facing));
-  lit += texture2D(uGlow, vUv).rgb * .3 * lamp;
+  lit += vivid(texture2D(uGlow, vUv).rgb) * uHalo * lamp;
+  lit *= mix(.62, 1.12, uDensity);
   gl_FragColor = vec4(rolloff(lit), 1.);
 }`;
