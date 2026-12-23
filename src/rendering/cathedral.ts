@@ -1,0 +1,100 @@
+import { lightOutGLSL } from './light-out';
+
+/** Cathedral: a hall of arches walked plane by plane. Each arch hides a light that washes the wall behind it. */
+export const cathedralGLSL = lightOutGLSL + /* glsl */`
+const int NAVE_BAYS=22;
+float naveTime;
+// Every opening is convex, so a straight ray that is inside at both ends of a stretch never left it in between.
+float naveArch(vec2 q){
+ float w=uNaveWide*.5,x=abs(q.x);
+ if(uNaveForm<.5){float r=min(w,.72),y=q.y-(.5-r);return y>0.?length(vec2(max(x-w+r,0.),y))-r:x-w;}
+ if(uNaveForm<1.5){float r=w*1.32,top=sqrt(max(2.*r*w-w*w,1e-4)),k=min(1.,1.1/top),y=max(q.y-(.62-top*k),0.)/k;return (length(vec2(x+r-w,y))-r)*mix(1.,k,step(1e-4,y));}
+ if(uNaveForm<2.5){vec2 d=vec2(x-w+.05,q.y-.45);return length(max(d,0.))+min(max(d.x,d.y),0.)-.05;}
+ if(uNaveForm<3.5)return (length(vec2(q.x/w,q.y/.56))-1.)*min(w,.56);
+ return dot(vec2(x,q.y)-vec2(w,-.5),normalize(vec2(1.12,w)));
+}
+float naveLow(){return uNaveForm>2.5&&uNaveForm<3.5?-.4:-.5;}
+vec3 naveHue(float z){return hue5(z*.11*uNaveHues-uNaveCycle*naveTime+.02);}
+float naveLit(float z){
+ float w=.5+.5*cos(TAU*(z*uNaveWaves+uNaveRuns*naveTime));return uNaveLight*mix(1.,.05+1.9*w*w*w,uNavePulse);
+}
+float naveGrain(vec2 q){
+ if(uNaveStone<=0.)return 1.;
+ float n=.5*wrapNoise(q*vec2(9.,11.),vec2(4096.))+.3*wrapNoise(q*vec2(23.,19.)+7.,vec2(4096.))+.2*wrapNoise(q*61.,vec2(4096.));
+ vec2 cut=vec2(q.x*2.,q.y*4.);cut.x+=.5*mod(floor(cut.y),2.);vec2 e=abs(fract(cut)-.5);
+ float joint=smoothstep(.5,.485,e.x)*smoothstep(.5,.47,e.y);
+ return mix(1.,(.35+1.15*n)*mix(.35,1.,joint),uNaveStone);
+}
+vec2 naveCentre(float z){return vec2(uNaveBend,uNaveRise)*z*z*.045;}
+vec3 nave(vec2 p){
+ float run=uNaveTravel*naveTime*uMotion,gap=uNaveGap,rib=gap*uNaveRib,open=naveLow(),ph=TAU*naveTime;
+ float first=gap*(1.-fract(run)),z=0.;if(uNaveTravel==0.)first=gap*.55;
+ vec2 m=p*1.55/uNaveZoom,at=vec2((uNaveSide*.75+uNaveSway*uMotion*.32*sin(ph))*uNaveWide*.42,uNaveHigh*.4);
+ m.x-=uNaveSway*uMotion*.09*cos(ph);
+ // Keep the eye inside the smallest arch.
+ for(int i=0;i<3;i++){float d=naveArch(at)+.05;if(d>0.)at*=.8;}
+ at.y=max(at.y,open+.06);
+ vec3 light=vec3(0.);float through=1.;bool wet=false;
+ for(int k=-1;k<NAVE_BAYS;k++){
+  float front=first+float(k)*gap,back=front+rib,next=front+gap;if(next<=z)continue;
+  vec2 c=naveCentre(max(back,0.));float a=uNaveTwist*max(back,0.)*.22;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));
+  vec2 q=r*(at-c),s=r*m;
+  float lit=naveLit(back),before=naveLit(back-gap);vec3 hue=naveHue(back),hueBefore=naveHue(back-gap);
+  if(front>z){// Reached the face of this arch.
+   vec2 there=q;float d=naveArch(there);
+   if(d>0.){
+    float fall=uNaveWash*gap/(uNaveWash*gap+gap-rib);
+    vec3 face=hueBefore*before*fall*fall*(.25+1.2*smoothstep(0.,uNaveStep,d))*naveGrain(there+vec2(3.,1.));
+    face+=hue*uNaveNeon*(3.2*exp(-d*d*9000.)+.35*exp(-d*22.))*(.35+.65*min(lit,1.6));
+    return light+through*face*exp(-z*.02);
+   }
+  }
+  for(int part=0;part<2;part++){
+   float end=part==0?back:next,wide=part==0?0.:uNaveStep;if(end<=z)continue;
+   for(int leg=0;leg<2;leg++){
+    float span=end-z,floor_=2.;vec2 far=q+s*span;
+    if(!wet&&far.y<open&&s.y<0.)floor_=clamp((open-q.y)/s.y/span,0.,1.);
+    float stop_=min(floor_,1.);vec2 last=q+s*span*stop_;
+    if(naveArch(last)-wide>0.){
+     // Home in on the wall between here and there.
+     float lo=0.,hi=stop_;for(int i=0;i<9;i++){float mid=.5*(lo+hi);if(naveArch(q+s*span*mid)-wide>0.)hi=mid;else lo=mid;}
+     float hitZ=z+span*hi;vec2 hit=q+s*span*hi;vec3 wall;
+     if(part==0){
+      // The underside of the arch: dark, with a sheen that runs to its back edge.
+      float edge=(back-hitZ)/rib;wall=hue*lit*.28*exp(-edge*4.)+hueBefore*before*.05*exp(-(1.-edge)*3.);wall+=hue*uNaveNeon*(.9*exp(-(1.-edge)*rib*26.))*(.35+.65*min(lit,1.6));
+      wall*=naveGrain(vec2(hitZ+run*gap,hit.y));
+     }else{
+      float from=hitZ-back,w=uNaveWash*gap,near=w/(w+from),other=w/(w+gap-rib-(hitZ-back));
+      wall=hue*lit*near*near*2.6+naveHue(next+rib)*naveLit(next+rib)*other*other*.12;
+      // Corners gather shade.
+      wall*=.55+.45*smoothstep(0.,.3,hit.y-open);
+      wall*=naveGrain(vec2(hitZ+run*gap,abs(hit.x)>uNaveWide*.45?hit.y:hit.x));
+     }
+     return light+through*wall*exp(-hitZ*.02);
+    }
+    if(floor_<=1.){
+     // The wet floor turns the ray back up, a little bent by the ripples.
+     if(uNaveFloor<=0.)return light;
+     z+=span*floor_;q=last;float world=(z/gap+run)*TAU,side=q.x*9.;
+     vec2 wave=vec2(sin(side*1.7+world*2.+2.*ph)+.6*sin(side*3.1-world*3.+3.*ph),sin(world*3.+side*.8-2.*ph)+.6*sin(world*5.-side*1.3+3.*ph));
+     float steep=clamp(-s.y/sqrt(1.+dot(s,s)),0.,1.),fres=mix(.12,1.,pow(1.-steep,4.));
+     s.y=-s.y;s+=wave*uNaveRipple*vec2(.045,.03)*min(1.,abs(s.y)*4.+.15);s.y=max(s.y,.0005);
+     through*=uNaveFloor*(.25+.75*fres);wet=true;continue;
+    }
+    q=last;z=end;break;
+   }
+  }
+  float close=smoothstep(-.6,.05,naveArch(q)-uNaveStep*.4);
+  light+=through*hue*lit*uNaveMist*.11*(.12+.88*close*close)*min(gap,1.6);
+  mat2 b=mat2(cos(a),sin(a),-sin(a),cos(a));at=b*q+c;m=b*s;
+ }
+ return light+through*naveHue(z)*uNaveMist*uNaveLight*.45;
+}
+void main(){
+ vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);naveTime=uMotion>0.?uPhase/TAU:0.;
+ // Four rays a pixel: the arches are nothing but edges.
+ vec3 sum=vec3(0.);
+ for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,mod(float(i),2.)<.5?-1.:1.)*vec2(.125,.375);if(i==1||i==2)o=o.yx;
+  vec3 c=nave(p+dx*o.x+dy*o.y);sum+=c/(1.+.35*light3(c));}
+ sum*=.25;outputLight(sum/max(1.-.35*light3(sum),.05));
+}`;

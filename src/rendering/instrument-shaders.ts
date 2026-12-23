@@ -4,6 +4,11 @@ import { INSTRUMENT_PARAMETERS, type InstrumentKind } from '../core/instruments'
 import { surfaceFieldGLSL } from './surface-fields';
 import { timingGLSL } from '../core/timing';
 import { LOBE } from '../core/flutes';
+import { solidLightGLSL } from './solid-light';
+import { cathedralGLSL } from './cathedral';
+import { fractureGLSL } from './FractureRenderer';
+import { irisGLSL } from './iris';
+import { eventHorizonGLSL } from './event-horizon';
 
 const common=/* glsl */`
 precision highp float;
@@ -142,6 +147,7 @@ vec4 blocks(vec2 p,vec4 r,float k){
 }
 `;
 const bodies:Record<InstrumentKind,string>={
+solidlight:solidLightGLSL,cathedral:cathedralGLSL,fracture:fractureGLSL,iris:irisGLSL,eventhorizon:eventHorizonGLSL,
 chromablocks:/* glsl */`
 // Uneven rows, each cut into uneven blocks; every block is flat colour, a band of light, bars, fine lines or nothing.
 // Rows slide by whole trips of their own 5 to 8 blocks and travel by whole trips of 16 rows, and every layout is one of Recompose hashed states, so the loop closes.

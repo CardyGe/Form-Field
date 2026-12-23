@@ -40,4 +40,9 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   dotlattice:   ['dotFold', 'dotSize', 'dotBands', 'dotLag', 'dotSplit', 'dotContrast', 'dotCount', 'hue'],
   chromablocks: ['barDetail', 'barMelt', 'barOpen', 'barFloor', 'barRows', 'scale', 'barPulse', 'hue'],
   strata:       ['strataDensity', 'strataPush', 'strataPivot', 'formTurn', 'strataWidth', 'strataFill', 'strataShade', 'formLight'],
+  solidlight:   ['raySpread', 'rayOpen', 'rayTurn', 'rayTilt', 'rayThick', 'raySmoke', 'rayPower', 'hue'],
+  cathedral:    ['naveBend', 'naveHigh', 'naveZoom', 'naveLight', 'navePulse', 'naveNeon', 'naveMist', 'hue'],
+  fracture:     ['shardAmount', 'shardTumble', 'shardLight', 'shardRays', 'shardFace', 'shardStagger', 'shardX', 'hue'],
+  iris:         ['eyePupil', 'eyeSlit', 'eyeCurl', 'eyeGlow', 'eyeLid', 'eyeRelief', 'eyeRows', 'hue'],
+  eventhorizon: ['holeTilt', 'holeNear', 'holeBend', 'holePower', 'holeRoll', 'holeStorm', 'holeOuter', 'hue'],
 };

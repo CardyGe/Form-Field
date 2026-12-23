@@ -4,7 +4,7 @@ import { applyPreset, createLayer, PRESETS } from '../core/project';
 import { isInstrument } from '../core/instruments';
 
 /** The look an instrument starts with when Create adds it, where that is not its first one. */
-export const startingLooks: Partial<Record<LayerKind, string>> = { surface: 'combed-silk', sculpture: 'neon-knot', fractal: 'prismatic-fold', oil: 'petrol-slick', liquid: 'ember-cells', scope: 'twin-orbit', super8: 'hand-painted-film', fluted: 'lamp-glass', livingink: 'tidal-pigment', relief: 'breathing-facade', kaleidoscope: 'kaleido-neon-bloom', orbital: 'orbital-wall-blueprint', louvre: 'louvre-totem', strands: 'wave-strands', lantern: 'lens-lantern', agate: 'agate-film', dotlattice: 'dot-blackbody', chromablocks: 'chroma-hall', strata: 'strata-pillar', moire: 'moire-rings', soundtunnel: 'tunnel-afterglow' };
+export const startingLooks: Partial<Record<LayerKind, string>> = { surface: 'combed-silk', sculpture: 'neon-knot', fractal: 'prismatic-fold', oil: 'petrol-slick', liquid: 'ember-cells', scope: 'twin-orbit', super8: 'hand-painted-film', fluted: 'lamp-glass', livingink: 'tidal-pigment', relief: 'breathing-facade', kaleidoscope: 'kaleido-neon-bloom', orbital: 'orbital-wall-blueprint', louvre: 'louvre-totem', strands: 'wave-strands', lantern: 'lens-lantern', agate: 'agate-film', dotlattice: 'dot-blackbody', chromablocks: 'chroma-hall', strata: 'strata-pillar', moire: 'moire-rings', solidlight: 'light-fan', cathedral: 'nave-vesper', fracture: 'shard-strike', iris: 'eye-amber', eventhorizon: 'hole-gargantua', soundtunnel: 'tunnel-afterglow' };
 
 /** A new layer of this kind, exactly as its look was authored. */
 export function startingLayer(kind: LayerKind): Layer {

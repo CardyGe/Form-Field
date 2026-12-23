@@ -690,7 +690,7 @@ export function visibleParameterDefinitions(layer: Layer, idle = false): Paramet
     (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (strata || !STRATA_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
 }
 /** Instruments whose own controls share a prefix: the shared lighting and Organic controls do nothing there. */
-const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/, chromablocks: /^bar[A-Z]/, moire: /^moire/ };
+const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/, chromablocks: /^bar[A-Z]/, moire: /^moire/, solidlight: /^ray[A-Z]/, cathedral: /^nave[A-Z]/, fracture: /^shard[A-Z]/, iris: /^eye[A-Z]/, eventhorizon: /^hole[A-Z]/ };
 function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const definitions = parameterDefinitions(layer.kind);
   if (layer.kind === 'surface') return definitions.filter(d => surfaceParameterVisible(layer.params, d.key))
