@@ -732,12 +732,12 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
     return definitions.filter(d=>keys.has(d.key));
   }
   if (layer.kind === 'relief' && layer.params.reliefMode === 2) {
-    const keys = new Set(['reliefMode','scale','columns','opening','motion','cycles','phaseOffset','delaySpread','pause',
+    const keys = new Set(['panelLight','panelBands','panelCycle','panelGlow','reliefMode','scale','columns','opening','motion','cycles','phaseOffset','delaySpread','pause',
       'lightAngle','lightHeight','fillLight','shadow','roughness','clearcoat','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
     return definitions.filter(d => keys.has(d.key)).map(d => d.key === 'columns' ? {...d, label:'Pleats'} : d);
   }
   if(layer.kind==='relief'&&layer.params.reliefMode===1){
-    const keys=new Set([...TIMING_KEYS,'panelMix','concertina','reliefMode','scale','columns','gap','stagger','hingeBias','opening','depth','axis','phaseSpread','organic','motion','cycles','phrase','phaseOffset','lightAngle','lightHeight','fillLight','shadow','roughness','clearcoat','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
+    const keys=new Set([...TIMING_KEYS,'panelMove','panelWave','panelLight','panelBands','panelCycle','panelGlow','panelView','waveCount','bevel','panelMix','concertina','reliefMode','scale','columns','gap','stagger','hingeBias','opening','depth','axis','phaseSpread','organic','motion','cycles','phrase','phaseOffset','lightAngle','lightHeight','fillLight','shadow','roughness','clearcoat','backgroundOpacity','saturation','hue','exposure',...FINISH_KEYS]);
     return definitions.filter(d=>keys.has(d.key));
   }
   if (layer.kind === 'scope') {
@@ -1007,7 +1007,7 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
 /** Retired effect families; their layers are dropped when an older project is opened. */
 export const RETIRED_KINDS: readonly string[] = ['caustic', 'magnetic', 'loom', 'reef', 'prism', 'veils', 'currents'];
 /** Kinds whose control defaults must stay neutral for old files open on this look instead. */
-const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot' };
+const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot', relief: 'porcelain-shutters', resonance: 'salt-mandala' };
 export function createLayer(kind: LayerKind): Layer {
   if (!(kind in DEFINITIONS)) throw new Error(`Unknown layer kind: ${String(kind)}`);
   const start = PRESETS.find(p => p.id === START_LOOKS[kind]);
@@ -1111,7 +1111,7 @@ export function clampParameter(value: number, definition: ParameterDefinition): 
 }
 
 // Identity, coverage and Julia topology are deliberate composition choices.
-const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'moireForm','moireSafety','input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'soundStart', 'soundReact', 'soundDelay', 'soundDots', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'barShape', 'barSlide', 'barScroll', 'barSteps', 'barCycle', 'barTravel', 'barHits', 'barFlow', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount']);
+const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'sandCycle','figureSym','plateRipple','moireForm','moireSafety','input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'soundStart', 'soundReact', 'soundDelay', 'soundDots', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'barShape', 'barSlide', 'barScroll', 'barSteps', 'barCycle', 'barTravel', 'barHits', 'barFlow', 'panelMove', 'panelWave', 'panelCycle', 'sculptCycle', 'sculptLineRun', 'sculptLineTwist', 'sculptRoll', 'sculptCopies', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount']);
 const VARIATION_OFF_VALUES: Record<string, number> = { slitChroma: 0, slitZoom: 0, slitReach: 1, glowSpread: 0, glowStreak: 0, ringTear: 0 };
 export type VariationLocks = { palette: boolean; structure: boolean; motion: boolean; material: boolean };
 

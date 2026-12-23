@@ -1072,29 +1072,66 @@ void main(){
  outputField(color,cover);
 }`,
 resonance:/* glsl */`
+// The first five palette colours as a closed ring; the sixth stays the background.
+vec3 ring5(float t){float q=fract(t)*5.,i=min(floor(q),4.);return mix(uPalette[int(i)],uPalette[int(mod(i+1.,5.))],smoothstep(0.,1.,q-i));}
 float chladni(vec2 q,float modeA,float modeB0,float blend){
  float x=q.x*PI,y=q.y*PI;
  float modeB=modeB0+(abs(modeA-modeB0)<.5?1.:0.);
- float a=cos(modeA*x)*cos(modeB*y)-cos(modeB*x)*cos(modeA*y);
+ float even=uFigureSym>.5?1.:-1.;
+ float a=cos(modeA*x)*cos(modeB*y)+even*cos(modeB*x)*cos(modeA*y);
  float other=modeB+1.;if(abs(other-modeA)<.5)other+=1.;
- float b=sin(modeA*x)*sin(other*y)-sin(other*x)*sin(modeA*y);
+ float b=sin(modeA*x)*sin(other*y)+even*sin(other*x)*sin(modeA*y);
  float field=mix(a,b,blend);
  if(uRadialMix>0.){float angle=atan(q.y,q.x+1e-10),radius=length(q);float radial=cos(modeA*angle)*sin(modeB*radius*PI);field=mix(field,radial,uRadialMix);}
  if(uHarmonic>0.)field+=uHarmonic*.35*sin((modeA+modeB)*x*.5)*sin((modeB+2.)*y);
  return field;
 }
-void main(){
- vec2 p=domain(),q=p*.75+orbit()*.035;
- float blend=clamp(uModalBlend+sin(uPhase)*uMotion*.2,0.,1.);
- float field;
+float chladniScore(vec2 q){
  if(uSequence>.5&&uMotion>0.){
   // Mode score: the plate holds one figure, then the sand snaps into the next
   // mode, and so on, returning to the first figure as the loop closes.
   float n=uSequence+1.,f=fract(uPhase/TAU)*n,k=floor(f);
   float snap=smoothstep(1.-.45*uSnap,1.,fract(f));
   float kNext=mod(k+1.,n);
-  field=mix(chladni(q,uModeA+k,uModeB+k,uModalBlend),chladni(q,uModeA+kNext,uModeB+kNext,uModalBlend),snap);
- } else field=chladni(q,uModeA,uModeB,blend);
+  return mix(chladni(q,uModeA+k,uModeB+k,uModalBlend),chladni(q,uModeA+kNext,uModeB+kNext,uModalBlend),snap);
+ }
+ return chladni(q,uModeA,uModeB,clamp(uModalBlend+sin(uPhase)*uMotion*.2,0.,1.));
+}
+// How much sand rests where the plate moves this much.
+float sandAt(float level){float w=level/max(uBandWidth*1.6,.004);return exp(-w*w)+uSandScatter*.3*exp(-level*(9.-6.*uSandScatter));}
+vec3 litSand(vec2 q,float field){
+ float level=abs(field),r=length(q);
+ vec3 light=vec3(0.);
+ float travel=uSandCycle*uPhase/TAU;
+ vec3 near=ring5(r*.42-travel),far=ring5(r*.42-travel+.4);
+ // The vibrating plate: each side of the wave glows in its own colour.
+ float swell=smoothstep(.05,1.25,level);
+ light+=mix(near,far,step(0.,field))*swell*swell*swell*uPlateGlow*.95;
+ if(uPlateRipple>0.){
+  float turns=level*uPlateRipple*1.5-2.*uMotion*uPhase/TAU,w=fwidth(level)*uPlateRipple*1.5;
+  float line=1.-smoothstep(.05+w*.5,.05+w*1.5,abs(fract(turns)-.5));
+  light+=ring5(level*.6+travel)*line*swell*(.25+.6*uPlateGlow)*(1.-smoothstep(.3,.9,w));
+ }
+ // Three sizes of grain, each on its own turned grid so no grid shows; a grain stays inside its cell and jumps with the plate.
+ float rest=sandAt(level);
+ for(int i=0;i<3;i++){
+  float k=float(i),size=uGrainSize*(.7+.45*k);
+  vec2 g=spin(.5+k*1.1)*q*size+k*17.3,cell=floor(g),h=hash22(cell);
+  float hop=hash21(cell+3.7),jump=min(level*1.4,1.)*uMotion;
+  vec2 at=.5+(h-.5)*.36+.1*jump*vec2(sin(uPhase*(6.+floor(hop*7.))+h.x*TAU),cos(uPhase*(5.+floor(h.y*8.))+hop*TAU));
+  float radius=.13+.09*h.y,d=length(g-cell-at),w=fwidth(g.x)+fwidth(g.y);
+  float dotCover=(1.-smoothstep(radius-w*.6,radius+w*.6,d));
+  float there=smoothstep(hop-.06,hop+.06,rest*1.15);
+  float fine=smoothstep(.45,1.3,w);
+  float amount=mix(dotCover*there*(.55+.9*h.x),rest*.3,fine);
+  light+=mix(near,mix(far,vec3(1.),.75),clamp(rest*rest*.8*(.4+h.x),0.,1.))*amount*1.15;
+ }
+ // A soft bloom under the heaps, so lines read from the back of a room.
+ return light+near*exp(-level*level/(uBandWidth*uBandWidth*8.+.003))*.34;
+}
+void main(){
+ vec2 p=domain(),q=p*.75+orbit()*.035;
+ float field=chladniScore(q);
  float aa=max(fwidth(field),.0005)+uNodalSoftness*.12;
  float cover=1.-smoothstep(uBandWidth-aa,uBandWidth+aa,abs(field));
  vec2 grainUV=q*uGrainSize;float grain=hash21(floor(grainUV));
@@ -1109,6 +1146,10 @@ void main(){
   float side=smoothstep(-aa,aa,field);
   vec3 plate=mix(uPalette[1],uPalette[3],side);
   color=mix(plate,color,cover);cover=mix(cover,1.,uFill*uBackgroundOpacity);
+ }
+ if(uSandGlow>0.){
+  vec3 light=litSand(q,field);float lit=clamp(max(light.r,max(light.g,light.b)),0.,1.);
+  color=mix(color,light/max(lit,1e-3),uSandGlow);cover=mix(cover,lit,uSandGlow);
  }
  outputField(color,cover);
 }`,

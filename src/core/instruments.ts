@@ -214,8 +214,21 @@ const directed=[
 const material=[a('lightHeight','Light elevation',.2,2,.01,1,'Material'),a('fillLight','Fill light',0,1,.01,.26,'Material'),a('anisotropy','Directional sheen',0,1,.01,0,'Material'),a('sheenAngle','Sheen direction',-Math.PI,Math.PI,.01,0,'Material','Direction of the stretched highlight when Directional sheen is above zero.'),a('clearcoat','Clear coat',0,1,.01,0,'Material')];
 const specific:Record<InstrumentKind,ParameterDefinition[]>={
  livingink:[...TIMING_PARAMETERS.map(d=>({...d})),{...p('ageColour','Colour by age',0,1,.01,0,'Material'),description:'Evolving only: colours ink by how long it has been there, so new growth stands out from old. 0 keeps one colour.'},p('pigmentCarry','Pigment carry',0,1,.01,.6,'Material'),a('edgeSoftness','Pigment softness',0,1,.01,0,'Material'),a('edgeInk','Edge pigment',0,1,.01,.24,'Material'),{...a('seedCoverage','Seed coverage',.3,.85,.01,.62,'Shape','Re-prepares the chemical texture; does not change during playback.'),preparation:true},{...a('development','Development',.65,1.4,.01,1,'Shape','Duration of deterministic chemical preparation, not playback speed.'),preparation:true}],
- relief:[...TIMING_PARAMETERS.map(d=>({...d})),{...p('panelMix','Panel sizes',0,1,.01,0),description:'Mixes large, medium and small panels instead of one uniform grid. Solid relief only.'},a('gap','Joint spacing',.01,.24,.005,.08),a('stagger','Row stagger',0,1,.01,0),a('hingeBias','Hinge position',-1,1,.01,0),a('roundness','Plate rounding',0,1,.01,0),a('phaseSpread','Opening variation',0,1,.01,0,'Motion')],
- resonance:[{...p('sequence','Mode score',0,3,1,0,'Motion'),description:'Holds one figure, then snaps to the next mode, stepping through this many changes and back to the first each loop. 0 keeps one figure.'},{...p('snap','Snap time',0,1,.01,.5,'Motion'),description:'How long the sand takes to reorganise between figures in a mode score. 0 cuts at once.'},{...p('fill','Plate fill',0,1,.01,0,'Material'),description:'Fills the plate between the sand lines with two palette colours instead of leaving it clear.'},a('radialMix','Circular modes',0,1,.01,0),a('harmonic','Harmonic detail',0,1,.01,0),a('grainSize','Grain density',40,260,1,130,'Material'),a('nodalSoftness','Nodal softness',0,1,.01,0,'Material')],
+ relief:[...TIMING_PARAMETERS.map(d=>({...d})),{...p('panelMix','Panel sizes',0,1,.01,0),description:'Mixes large, medium and small panels instead of one uniform grid. Solid relief only.'},a('gap','Joint spacing',.01,.24,.005,.08),a('stagger','Row stagger',0,1,.01,0),a('hingeBias','Hinge position',-1,1,.01,0),a('roundness','Plate rounding',0,1,.01,0),a('phaseSpread','Opening variation',0,1,.01,0,'Motion'),
+  q('panelMove','Panel move',0,2,1,0,'Motion','Hinge swings each panel open, Flip turns it over to its other colour, Rise pushes it out of the wall like a piston.'),
+  q('panelWave','Wave pattern',0,4,1,0,'Motion','The order the panels move in.'),
+  q('panelLight','Palette light',0,1,.01,0,'Material','Lights the panels with the palette, like polished tiles in a coloured room.'),
+  q('panelBands','Colour spread',0,3,.01,.6,'Material','How many times the palette runs across the wall.'),
+  q('panelCycle','Colour cycles',-4,4,1,1,'Motion','Whole trips round the palette per loop.'),
+  q('panelGlow','Light behind',0,1,.01,0,'Material','Moving light behind the wall, which pours out where panels open.'),
+  q('panelView','Perspective',0,1,.01,0,'Shape','Stands you close to the wall, so depth shows.')],
+ resonance:[{...p('sequence','Mode score',0,3,1,0,'Motion'),description:'Holds one figure, then snaps to the next mode, stepping through this many changes and back to the first each loop. 0 keeps one figure.'},{...p('snap','Snap time',0,1,.01,.5,'Motion'),description:'How long the sand takes to reorganise between figures in a mode score. 0 cuts at once.'},{...p('fill','Plate fill',0,1,.01,0,'Material'),description:'Fills the plate between the sand lines with two palette colours instead of leaving it clear.'},a('radialMix','Circular modes',0,1,.01,0),a('harmonic','Harmonic detail',0,1,.01,0),a('grainSize','Grain density',40,260,1,130,'Material'),a('nodalSoftness','Nodal softness',0,1,.01,0,'Material'),
+  a('sandGlow','Lit sand',0,1,.01,0,'Material','Turns the lines into thousands of glowing grains that pile up where the plate is still.'),
+  a('sandScatter','Scatter',0,1,.01,.4,'Material','How far grains jump off the lines. Needs Lit sand.'),
+  a('plateGlow','Plate light',0,1,.01,.5,'Material','Coloured light in the parts of the plate that vibrate. Needs Lit sand.'),
+  a('plateRipple','Ripples',0,12,1,0,'Material','Fine lines of light running through the vibrating parts. Needs Lit sand.'),
+  a('sandCycle','Colour travel',-3,3,1,1,'Motion','Whole trips of the palette outward per loop. Needs Lit sand.'),
+  a('figureSym','Even figure',0,1,1,0,'Shape','Makes the figure match on all sides, like a rose window.')],
  texturecuts:[],
  glitchtunnel:[],
  rings:[a('prismAngle','Prism angle',-Math.PI,Math.PI,.01,-.55,'Shape','Direction the colour channels are offset along.'),a('prismSpin','Prism spin',-3,3,1,0,'Motion','Whole turns of the colour offset per loop; this changes the colours over time.'),a('prismPatches','Prism patches',0,3,.01,1,'Shape','Patchy noise added to the colour offsets, so fringes vary across the picture.'),a('prismSpread','Prism spread',0,2,.01,1,'Shape','How much ring spacing differs between the three colours, so fringes grow toward the edges.'),a('ringWobbleScale','Wobble size',.5,6,.01,2.2,'Shape','Size of the wobble features; low values make broad swells, high values fine ripples.'),a('ringWobbleSpeed','Wobble speed',0,2,.01,1,'Motion','How fast the wobble evolves over the loop.'),a('ringCentreX','Centre X',-.5,.5,.005,0,'Shape','Horizontal position of the ring centre.'),a('ringCentreY','Centre Y',-.5,.5,.005,0,'Shape','Vertical position of the ring centre.'),a('ringWander','Centre wander',0,1,.01,.4,'Motion','How far the centre drifts over each breath.'),a('ringHold','Breath reach',1,1.35,.01,1.35,'Motion','How far each breath climbs toward Dense: 1.35 reaches the full peak; lower values scale the whole climb down, to about three quarters at 1.'),a('ringFacets','Facets',0,12,1,0,'Shape','0 to 2 keep the rings round; 3 to 12 turn them into polygons with that many sides.'),a('ringEdge','Edge softness',0,1,.01,0,'Shape','Softens the edge of each ring.'),a('ringPaper','Paper level',.3,1,.01,.733,'Material','Brightness of the paper between rings.'),a('ringTear','Tear',0,1,.01,0,'Material','Streak glitch that tears the rings sideways. Off by default.')],
@@ -270,7 +283,11 @@ export function paletteIdle({kind,params:v,modulations:m}:Pick<Layer,'kind'|'par
  // A half-clear stone lets the background swatch through its cracks.
  return (kind==='rings'&&v.ringColour===0||kind==='texturecuts'&&v.textureSet===1&&v.backgroundOpacity===1&&!m.backgroundOpacity)&&!PALETTE_FINISHES.some(key=>v[key]>0||m[key]);
 }
-const cool=ELECTRIC,warm=HOT_SIGNAL,pearl=LIME_VIOLET;
+// Kinetic Relief as lit solids: the shared start of every wall look.
+const WALL={reliefMode:1,scale:1,motion:1,panelLight:1,backgroundOpacity:1,shadow:.75};
+// Resonant Sand as glowing grains: the shared start of every look.
+const LIT_SAND={sandGlow:1,motion:1,backgroundOpacity:1,grainSize:130,bandWidth:.08};
+const cool=ELECTRIC,pearl=LIME_VIOLET;
 // Glitch tunnels: hard cuts streamed outward through the glitch echo controls.
 const GLITCH_ECHO={backgroundOpacity:0,echo:1,echoBlend:1,echoEdge:.6,echoWindow:.5,echoSquare:.7,echoRound:.25,motion:.35};
 const GLITCH_TUNNELS=[
@@ -303,8 +320,16 @@ const STRATA_LOOKS:{id:string;name:string;palette:string[];params:Record<string,
 export interface InstrumentInfo {kind:InstrumentKind;name:string;description:string;palette:string[];looks:{id:string;name:string;params:Record<string,number>;palette?:string[]}[]}
 export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'livingink',name:'Living Ink',description:'Seeded cellular pigment · embossed lace',palette:pearl,looks:[{id:'ivory-coral',name:'Lime Coral',params:{}}]},
- {kind:'relief',name:'Kinetic Relief',description:'Hinged ceramic shutters · architectural depth',palette:pearl,looks:[{id:'porcelain-shutters',name:'Neon Shutters',params:{scale:1,columns:7}},{id:'basalt-scales',name:'Basalt Scales',palette:cool,params:{scale:1.3,columns:6,axis:2,opening:.45,depth:.8,roughness:.65}}]},
- {kind:'resonance',name:'Resonant Sand',description:'Standing-wave figures · granular membranes',palette:pearl,looks:[{id:'salt-mandala',name:'Hot Mandala',palette:HOT_SIGNAL,params:{sequence:3,snap:.5,fill:1,motion:1,toonMix:0,scale:1.4,bandWidth:.12}},{id:'midnight-membrane',name:'Midnight Membrane',palette:cool,params:{modeA:2,modeB:5,grains:.3,relief:.8,bandWidth:.18,sequence:2,snap:.3,fill:1,toonMix:0,scale:1.4}}]},
+ {kind:'relief',name:'Kinetic Relief',description:'Hinged ceramic shutters · architectural depth',palette:pearl,looks:[
+  {id:'porcelain-shutters',name:'Neon Shutters',palette:['#ff1f6b','#ff7a00','#ffd400','#19e3ff','#5a16ff','#05030c'],params:{...WALL,panelWave:1,columns:7,opening:.95,panelGlow:1,panelView:.6,waveCount:2}},
+  {id:'basalt-scales',name:'Basalt Scales',palette:['#c6ff00','#19ffa3','#00c8ff','#4a2bff','#d42bff','#020208'],params:{...WALL,panelMove:1,panelWave:1,columns:9,opening:.8,panelView:.5,waveCount:2}},
+  {id:'piston-swell',name:'Piston Swell',palette:['#eaf6ff','#38c8ff','#0a4bff','#1a0a8c','#7a3cff','#010208'],params:{...WALL,panelMove:2,panelWave:1,columns:14,opening:1,panelView:1,panelGlow:.6,waveCount:3,roughness:.25}},
+  {id:'city-block',name:'City Block',palette:['#ffd23f','#ff8a00','#ff2a1a','#e0006a','#6a00d8','#080106'],params:{...WALL,panelMove:2,panelWave:3,columns:9,opening:1,depth:1,panelView:1,waveCount:2}}]},
+ {kind:'resonance',name:'Resonant Sand',description:'Standing-wave figures · granular membranes',palette:pearl,looks:[
+  {id:'salt-mandala',name:'Hot Mandala',palette:['#ff1f6b','#ff7a00','#ffd400','#19e3ff','#5a16ff','#05030c'],params:{...LIT_SAND,figureSym:1,modeA:4,modeB:7,modalBlend:0,harmonic:.4,plateGlow:.9,sequence:3,snap:.6,scale:1.4}},
+  {id:'midnight-membrane',name:'Midnight Membrane',palette:['#eaf6ff','#38c8ff','#0a4bff','#1a0a8c','#7a3cff','#010208'],params:{...LIT_SAND,figureSym:1,modeA:2,modeB:5,modalBlend:0,plateRipple:4,sandScatter:.8,sequence:2,snap:.5,scale:1.2}},
+  {id:'rose-window',name:'Rose Window',palette:['#ffb000','#ff5a00','#ff1a3c','#d4008f','#5b12ff','#050008'],params:{...LIT_SAND,radialMix:1,modeA:8,modeB:3,plateGlow:1,plateRipple:3,sequence:3,snap:.8,scale:1.5}},
+  {id:'deep-bloom',name:'Deep Bloom',palette:['#c6ff00','#19ffa3','#00c8ff','#4a2bff','#d42bff','#020208'],params:{...LIT_SAND,figureSym:1,radialMix:.7,modeA:6,modeB:3,plateRipple:6,plateGlow:.7,sandScatter:.6,sequence:2,snap:.7,scale:1.5}}]},
  {kind:'texturecuts',name:'Texture Cuts',description:'Hard cuts between stone, gravel and pixel textures',palette:ELECTRIC,looks:[{id:'rapid-cuts',name:'Rapid Cuts',params:{cuts:40,motion:.35}},{id:'stone-cuts',name:'Stone Cuts',palette:SOLAR,params:{cuts:24,textureSet:1,motion:.5,scale:1.6}},{id:'pixel-cuts',name:'Pixel Cuts',palette:HOT_SIGNAL,params:{cuts:48,textureSet:2,motion:.25,scale:2}},...GLITCH_TUNNELS]},
  {kind:'glitchtunnel',name:'Feedback Glitch',description:'A box of fresh pictures streams outward through corrupting echoes',palette:ELECTRIC,looks:[{id:'feedback-glitch',name:'Feedback Glitch',params:{}},{id:'neon-collapse',name:'Neon Collapse',palette:CANDY,params:{glitch:1.3,colourDrift:.02,crush:.3,hueShift:4,switches:20,pixelSize:6}},{id:'glitch-staircase',name:'Glitch Staircase',palette:HOT_SIGNAL,params:{tiltX:.1,tiltY:.03,vanishX:-.22,streaks:.4,lens:.08,glitch:1.4,boxSize:.32}},{id:'static-bloom',name:'Static Bloom',palette:CYAN_YELLOW,params:{lens:.2,punch:.06,pixelSize:4,edge:.6,tunnelZoom:1.05,boxRound:.5,glitch:.7}},{id:'melted-signal',name:'Melted Signal',palette:LIME_VIOLET,params:{melt:.6,streaks:.3,streakAxis:1,colourDrift:.02,glitch:.6,tunnelZoom:1.025}}]},
  {kind:'rings',name:'Prism Rings',description:'Breathing rings that split into colour',palette:RING_LOOKS[0].palette!,looks:RING_LOOKS},
@@ -387,7 +412,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 
 const explorations:Partial<Record<InstrumentKind,InstrumentInfo['looks'][number]>>={
- resonance:{id:'orbital-cymatics',name:'Orbital Cymatics',palette:SOLAR,params:{radialMix:.8,harmonic:.3,grainSize:180,nodalSoftness:.12,warp:.05,scale:2,bandWidth:.13,sequence:3,snap:.7}},
+ resonance:{id:'orbital-cymatics',name:'Orbital Cymatics',palette:['#ffe9a8','#ff9d2e','#ff3d2e','#ff2fa0','#2f7bff','#030108'],params:{...LIT_SAND,figureSym:1,radialMix:.35,modeA:3,modeB:8,harmonic:.3,grainSize:180,plateRipple:5,plateGlow:.6,scale:1.8,sequence:3,snap:.7}},
 };
 for(const info of INSTRUMENTS){const look=explorations[info.kind];if(look)info.looks.push(look);}
 
@@ -400,33 +425,20 @@ const studies:Partial<Record<InstrumentKind,InstrumentInfo['looks']>>={
   {id:'tidal-pigment',name:'Tidal Pigment · Loop',palette:SOLAR,params:{inkMode:1,organic:.55,scale:1.8,pattern:1,motion:1,flow:.5,relief:.35,edgeInk:.5,flowDirection:.35,backgroundOpacity:0}},
  ],
  relief:[
-  {id:'breathing-facade',name:'Breathing Facade',params:{reliefMode:1,scale:1,columns:7,motion:1,opening:.85,phaseSpread:.8,organic:.6,phrase:1,shadow:.7,backgroundOpacity:0}},
+  {id:'breathing-facade',name:'Breathing Facade',palette:['#ff2e93','#ff8a5c','#21e6d5','#2f6bff','#c03bff','#04030a'],params:{...WALL,panelMove:1,panelWave:2,columns:8,axis:2,opening:1,panelMix:.55,panelView:.7,waveCount:1,phaseSpread:.25}},
   {id:'copper-concertina',name:'Copper Concertina',
    palette:['#c46738','#781d27','#ffbf80','#d97849','#ffcf97','#241523'],
    params:{reliefMode:2,scale:1.52,columns:6,motion:1,opening:1,delaySpread:.94,pause:.7,
      lightAngle:2.6,lightHeight:.24,fillLight:.42,roughness:.38,clearcoat:.34,shadow:.85,
-     backgroundOpacity:1,toonMix:0}},
-  {id:'folding-copper',name:'Folding Copper',palette:warm,params:{reliefMode:1,scale:1,columns:5,axis:1,motion:1,opening:.95,phaseSpread:1,organic:.8,phrase:2,shadow:.85,depth:.8,lightAngle:-.9,backgroundOpacity:0}},
-  {id:'quiet-monument',name:'Quiet Monument',palette:cool,params:{reliefMode:1,scale:1.2,columns:9,axis:2,motion:.6,opening:.8,phaseSpread:.45,organic:.3,phrase:1,shadow:.9,roughness:.6,gap:.12,backgroundOpacity:0}},
+     backgroundOpacity:1,panelLight:.55,panelBands:.9,panelGlow:.12}},
+  {id:'folding-copper',name:'Folding Copper',palette:['#ffcf97','#ff8a3c','#c43a14','#ff5a5a','#7a1c2e','#0a0204'],params:{...WALL,columns:6,axis:1,panelWave:0,opening:1,depth:.4,panelGlow:.9,panelBands:.35,panelView:.75,waveCount:2,lightAngle:-.9}},
+  {id:'quiet-monument',name:'Quiet Monument',palette:['#2a3cff','#7a2bff','#00b4ff','#ff3fc8','#1430c8','#020106'],params:{...WALL,panelMove:2,panelWave:4,columns:8,panelMix:.9,opening:.8,panelBands:.3,panelView:.9,panelGlow:.8,waveCount:1,roughness:.5,gap:.1}},
  ],
 };
 for(const info of INSTRUMENTS)info.looks.push(...(studies[info.kind]??[]));
-// Relief and Resonance start from flat colour with outlines; shading stays one control away.
-for(const info of INSTRUMENTS)if(info.kind==='relief'||info.kind==='resonance')for(const look of info.looks)look.params={...FLAT_FINISH,...look.params};
-// Relief panels open outward from an origin, holding between moves; solid looks mix panel sizes.
-const RELIEF_TIMING:Record<string,Record<string,number>>={
- 'porcelain-shutters':{reliefMode:1,panelMix:.5,motion:1,delayShape:1,delaySpread:.6,pause:.4},
- 'basalt-scales':{reliefMode:1,panelMix:.35,motion:1,delayShape:2,delaySpread:.5,pause:.4},
- 'breathing-facade':{panelMix:.7,delayShape:1,delaySpread:.6,pause:.35},
- 'folding-copper':{panelMix:.5,delayShape:0,delaySpread:.5,pause:.3},
- 'quiet-monument':{panelMix:.9,delayShape:2,delaySpread:.4,pause:.5},
-};
-for(const look of INSTRUMENTS.find(i=>i.kind==='relief')!.looks)Object.assign(look.params,RELIEF_TIMING[look.id]??{});
 // Loop ink travels one pattern period per loop in staggered pulses instead of breathing in place.
 const INK_TRAVEL:Record<string,Record<string,number>>={
  'ivory-coral':{inkMode:1,motion:1,flowDirection:.3,delayShape:0,delaySpread:.2,pause:.15},
  'tidal-pigment':{delayShape:2,delaySpread:.2,pause:.15},
 };
 for(const look of INSTRUMENTS.find(i=>i.kind==='livingink')!.looks)look.params={...FLAT_FINISH,...look.params,...INK_TRAVEL[look.id]};
-const RELIEF_PALETTES:Record<string,string[]>={'porcelain-shutters':CANDY,'basalt-scales':CYAN_YELLOW};
-for(const look of INSTRUMENTS.find(i=>i.kind==='relief')!.looks)if(RELIEF_PALETTES[look.id])look.palette=RELIEF_PALETTES[look.id];
