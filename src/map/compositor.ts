@@ -33,7 +33,7 @@ import { Modulator, tempoPhase, withParams, type Modulated } from './modulate';
 import type { Link } from '../react/links';
 import type { Signals } from '../react/signals';
 import { StructureHold } from '../meridian/structure-hold';
-import { guardBeforeCompositions, wallGuardPolicy, type WallGuardPolicy } from '../meridian/wall-guard';
+import { guardBeforeCompositions, underOutputGuard, wallGuardPolicy, type WallGuardPolicy } from '../meridian/wall-guard';
 import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limiter';
 import { borderPicture, borderRunPicture, coveragePicture, flatPatternPicture, outlinePath, patternPicture, type Box } from './coverage';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
@@ -139,7 +139,7 @@ export interface SwapResult { id: string; revision: number; result: 'started' | 
 export interface CompositorStats {
   /** New pictures a second: at the last governor level that is every other frame. */
   fps: number;
-  /** Refreshes the display missed in the last second, and whether the always-on flash limiter dimmed the picture in it. */
+  /** Refreshes the display missed in the last second, and whether the wall flash limiter dimmed the picture in it. */
   dropped: number;
   dimmed: boolean;
   /** Governor level: 0 full size; 1 and 2 drawn smaller; 3 also every other frame. */
@@ -173,7 +173,7 @@ export interface CompositorStats {
   /** Wall Flash Guard, for a show with Meridian: what it is doing and what it costs. */
   /** For the scripted checks: each Meridian source's Conductor and moves. */
   meridian?: Record<string, { status: string; beats: number; wave: number; frames: number; drops: number; holds: number; linkedSeed: boolean; phase: number }>;
-  /** The always-on wall flash limiter (every show): whether it runs, its correction now, and the lowest since a check last set it. */
+  /** The basic wall flash limiter (any show, while the Output guard is on): whether it runs, its correction now, and the lowest since a check last set it. */
   wallLimiter?: { on: boolean; gain: number; redScale: number; lowestGain: number; lowestRedScale: number };
   flashGuard?: { failed: string | null; on: boolean; warn: boolean; limiting: boolean; area: number; cpuMs: number } | null;
   /** Meridian's quality governor on this wall: whether it is giving up bloom, tearing or small marks, and how far (0 to 3). */
@@ -217,9 +217,9 @@ export class MapCompositor {
   private signals: Signals = {};
   /** What is drawn this frame: the show with its links applied. */
   private flashLimiter = new FlashLimiter();
-  /** Scripted checks only: false switches off the always-on wall flash limiter, to film an unlimited baseline. */
+  /** Scripted checks only: false switches off the basic wall flash limiter, to film an unlimited baseline. */
   private wallLimiterOn = true;
-  /** The lowest output gain and red scale the always-on limiter has applied since a check last set it, for the scripted checks. */
+  /** The lowest output gain and red scale the basic limiter has applied since a check last set it, for the scripted checks. */
   private wallLowest: FlashCorrection = { gain: 1, redScale: 1 };
   private flashCorrection: FlashCorrection = { gain: 1, redScale: 1 };
   private drawn: Modulated<PlayShow> = { show: this.show, opacity: new Map(), speed: new Map(), params: new Map() };
@@ -269,7 +269,9 @@ export class MapCompositor {
    */
   private settling = false;
   private readonly structureHold = new StructureHold();
-  private guardPolicy: WallGuardPolicy = wallGuardPolicy([]);
+  /** What the show's Meridian layers ask for, and what the wall does about it: nothing while the Output guard is off. */
+  private guardAsked: WallGuardPolicy = wallGuardPolicy([]);
+  private guardPolicy: WallGuardPolicy = this.guardAsked;
   private guardCost = 0;
   private limiterAt: number | null = null;
   /** The guard was switched off while limiting: how far the limit has eased away, 0 to 1. Null when it is not easing. */
@@ -330,17 +332,10 @@ export class MapCompositor {
     this.show = show;
     this.projects = this.played(show, projects);
     this.dirty = true;
-    const guardWasOn = this.guardPolicy.on;
-    this.guardPolicy = wallGuardPolicy(this.projects.values());
+    this.guardAsked = wallGuardPolicy(this.projects.values());
     // The wall hears the show before its compositions: a guarded show is limited from its very first frame.
-    if (show.guardWall) this.guardPolicy = guardBeforeCompositions(this.guardPolicy);
-    this.limiterHolds = limiterScales(this.guardPolicy.settings);
-    // Turned off, or the last Meridian source left: the wall is exactly as drawn from the next frame.
-    if (guardWasOn && !this.guardPolicy.on) this.limiterFade ??= 0;
-    else if (this.guardPolicy.on && !guardWasOn) {
-      // Back on while the limit is still easing away: it carries on from where it is. Otherwise it starts from what the wall shows.
-      if (this.limiterFade === null) this.primeLimiter();
-    }
+    if (show.guardWall) this.guardAsked = guardBeforeCompositions(this.guardAsked);
+    this.applyGuard();
     // Fades start when a shape changes source, or its source changes instrument. The old picture is copied before
     // the old source is let go, so the shape holds it while the new one starts.
     for (const shape of show.shapes) {
@@ -594,7 +589,22 @@ export class MapCompositor {
   setOptions(options: DrawOptions): void {
     const key = JSON.stringify(options);
     if (key === this.optionsKey) return;
+    const guardWas = this.options.flashGuard === true;
     this.options = options; this.optionsKey = key; this.dirty = true;
+    if (guardWas === (options.flashGuard === true)) return;
+    this.applyGuard();
+    this.live?.setGuard(this.guardPolicy.on);
+    this.resetBasicLimiter();
+  }
+  /** The guard the wall runs now, after the show or the Output guard changed. */
+  private applyGuard(): void {
+    const wasOn = this.guardPolicy.on;
+    this.guardPolicy = underOutputGuard(this.guardAsked, this.options.flashGuard === true);
+    this.limiterHolds = limiterScales(this.guardPolicy.settings);
+    // Turned off, or the last Meridian source left: the limit eases away.
+    if (wasOn && !this.guardPolicy.on) this.limiterFade ??= 0;
+    // Back on while the limit is still easing away: it carries on from where it is. Otherwise it starts from what the wall shows.
+    else if (this.guardPolicy.on && !wasOn && this.limiterFade === null) this.primeLimiter();
   }
   /** The latest signals. A show that reacts is drawn again with them. */
   setSignals(signals: Signals): void {
@@ -780,7 +790,7 @@ export class MapCompositor {
       const meridian = hasMeridian(slot.project);
       const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), (meridian || slot.project.layers.some(layer => layer.kind === 'smokecloud')) ? 1 : scale);
       try {
-        if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt);
+        if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt, this.options.flashGuard === true);
         slot.renderer.render(withParams(slot.project, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now, loop: phaseLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms) }, true, clocked ? slot.orbitalClock : undefined);
         // Only a drawn frame uses up the Conductor's time: a draw the program gate refuses hands it on to the next one.
         slot.performanceDt = 0;
@@ -852,7 +862,7 @@ export class MapCompositor {
 
   /** Reads the finished wall without waiting and corrects later frames. A correction that changes redraws the stage. */
   private limitFlashes(now: number, drawn: boolean): void {
-    if (!this.wallLimiterOn) return;
+    if (!this.basicLimiting) return;
     for (let probe = this.gpu.collectFlashProbe(); probe; probe = this.gpu.collectFlashProbe()) {
       const next = this.flashLimiter.push(probe.pixels, FLASH_PROBE.width, FLASH_PROBE.height, probe.time);
       if (next.gain !== this.flashCorrection.gain || next.redScale !== this.flashCorrection.redScale) {
@@ -864,12 +874,22 @@ export class MapCompositor {
     if (drawn || this.flashCorrection.gain < 1 || this.flashCorrection.redScale < 1) this.gpu.requestFlashProbe(now / 1000);
   }
 
+  private get basicLimiting(): boolean { return this.wallLimiterOn && this.options.flashGuard === true; }
+
+  /** Drops any correction at once and starts from a fresh history. */
+  private resetBasicLimiter(): void {
+    this.flashLimiter = new FlashLimiter();
+    this.flashCorrection = { gain: 1, redScale: 1 }; this.wallLowest = { gain: 1, redScale: 1 };
+    this.gpu.setOutputCorrection(1, 1);
+    this.dirty = true;
+  }
+
   private wallLimiterReport(): NonNullable<CompositorStats['wallLimiter']> {
-    return { on: this.wallLimiterOn, ...this.flashCorrection, lowestGain: this.wallLowest.gain, lowestRedScale: this.wallLowest.redScale };
+    return { on: this.basicLimiting, ...this.flashCorrection, lowestGain: this.wallLowest.gain, lowestRedScale: this.wallLowest.redScale };
   }
 
   /**
-   * For the scripted checks only (never reachable on a real wall): switches the always-on wall flash limiter off, so a check can
+   * For the scripted checks only (never reachable on a real wall): switches the basic wall flash limiter off, so a check can
    * film what a show does with no limiter at all, and back on. Off drops any correction at once; on starts from a fresh history.
    * Every call starts the lowest-correction record again from the correction now.
    */
@@ -877,10 +897,7 @@ export class MapCompositor {
     this.wallLowest = { ...this.flashCorrection };
     if (on === this.wallLimiterOn) return;
     this.wallLimiterOn = on;
-    this.flashLimiter = new FlashLimiter();
-    this.flashCorrection = { gain: 1, redScale: 1 }; this.wallLowest = { gain: 1, redScale: 1 };
-    this.gpu.setOutputCorrection(1, 1);
-    this.dirty = true;
+    this.resetBasicLimiter();
   }
 
   stats(): CompositorStats {

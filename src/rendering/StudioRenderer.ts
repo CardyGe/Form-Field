@@ -2728,13 +2728,14 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
 
   /**
    * What Meridian hears on the next drawn frame, from Map: the same signals and rule as the Studio preview, with the time since
-   * this source last drew, which stands still under Freeze. Allocates nothing, and is not part of the composition.
+   * this source last drew, which stands still under Freeze, and the wall's Output guard. Allocates nothing, and is not part of the composition.
    */
-  setPerformanceSignals(signals: Readonly<Record<string, number>>, dt: number): void {
+  setPerformanceSignals(signals: Readonly<Record<string, number>>, dt: number, guard: boolean): void {
     const external = signals['tempo.external'] === 1;
     this.meridianRuntime.signals = external || signals['audio.level'] !== undefined ? signals : undefined;
     this.meridianRuntime.externalTempo = external;
     this.meridianRuntime.dt = dt;
+    this.meridianRuntime.guard = guard;
     this.performanceSet = true;
   }
 
@@ -2752,6 +2753,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.meridianRuntime.signals = audio && (audio.externalTempo || audio.signals['audio.level'] !== undefined) ? audio.signals : undefined;
       this.meridianRuntime.externalTempo = audio?.externalTempo === true;
       this.meridianRuntime.dt = undefined;
+      this.meridianRuntime.guard = undefined;
     }
     const w = width ?? Math.max(1, Math.round(this.canvas.clientWidth || this.canvas.width || 960));
     const h = height ?? Math.max(1, Math.round(this.canvas.clientHeight || this.canvas.height || 540));

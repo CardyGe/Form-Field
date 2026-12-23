@@ -337,7 +337,7 @@ try {
     const r = await page.evaluate(async () => {
       const { m } = window.t, canvas = document.createElement('canvas'), live = new m.LiveRenderer(canvas, { element: null, frameId: 0 }, undefined, { limitFlashes: true });
       const firstReady = live.lookReady, base = { ...m.defaultLiveSettings(), look: 'morphogen' };
-      live.settings = base;
+      live.settings = base; live.flashGuard = true;
       for (let i = 0; i < 130; i++) live.frame(1 / 60);
       const readyAfter = live.lookReady, play = live.morphogenPlay, gl = canvas.getContext('webgl2'), means = [];
       // Flash limits are defined in linear light, so the picture is measured there.
@@ -348,14 +348,22 @@ try {
         live.frame(1 / 60); means.push(mean()); await new Promise(done => setTimeout(done));
       }
       const late = means.slice(90), swing = Math.max(...late) - Math.min(...late), early = means.slice(0, 12), earlySwing = Math.max(...early) - Math.min(...early);
+      // The Output guard off: the same flashing leaves as drawn, with no dimming left behind.
+      live.flashGuard = false; const free = [];
+      for (let n = 0; n < 60; n++) {
+        live.settings = { ...base, morphogen: { ...base.morphogen, exposure: Math.floor(n / 3) % 2 ? .25 : 2 } };
+        live.frame(1 / 60); if (n >= 12) free.push(mean()); await new Promise(done => setTimeout(done));
+      }
+      const freeSwing = Math.max(...free) - Math.min(...free), light = live.limiterLight;
       const lose = gl.getExtension('WEBGL_lose_context'); lose.loseContext(); await new Promise(done => setTimeout(done, 60)); live.frame(1 / 60); lose.restoreContext(); await new Promise(done => setTimeout(done, 60));
       live.settings = base; live.frame(1 / 60);
       const kept = live.morphogenPlay === play; live.dispose();
-      return { firstReady, readyAfter, earlySwing, swing, kept };
+      return { firstReady, readyAfter, earlySwing, swing, freeSwing, light, kept };
     });
     console.log('live output', JSON.stringify(r));
     assert.equal(r.firstReady, false, 'reported ready before any look existed'); assert.equal(r.readyAfter, true);
     assert.ok(r.earlySwing > .2, `test did not flash: ${r.earlySwing}`); assert.ok(r.swing < .1, `not limited: ${r.earlySwing} to ${r.swing}`);
+    assert.ok(r.freeSwing > .2 && r.light === 1, `limited with the Output guard off: ${r.freeSwing}, light ${r.light}`);
     assert.equal(r.kept, true, 'recovery lost the performance');
   });
   await check('camera movement pushes the stripes', async () => {

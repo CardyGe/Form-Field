@@ -80,10 +80,10 @@ function judge(series: readonly Float32Array[]) {
   return { flashes: Math.ceil(worst / 2), changes: worst, step };
 }
 
-function play(mode: Mode, specs: Spec[], guard = 1, laps = 3) {
+function play(mode: Mode, specs: Spec[], guard = 1, laps = 3, runtime: MeridianRuntime = {}) {
   const layers = specs.map((s, i) => layerOf(s, i, guard));
   const project: Project = { ...createProject(), layers, duration: 2, fps: { num: 60, den: 1 }, background: '#000000' };
-  const r = rig(specs), runtime: MeridianRuntime = {}, series: Float32Array[] = [], gains: number[] = [], clock = performance.now;
+  const r = rig(specs), series: Float32Array[] = [], gains: number[] = [], clock = performance.now;
   let now = 1000; performance.now = () => now;
   try {
     for (let f = 0; f < FRAMES * laps; f++) {
@@ -215,4 +215,11 @@ test('every strobe rate from 3.3 to 15 Hz is limited at 30, 60 and 144 fps, and 
     for (const hz of [3.3, 4, 5, 6, 8, 10, 12, 15]) if (hz <= fps / 2.5) assert.ok(run(hz, fps).worst <= 6, `${hz} Hz at ${fps} fps: ${run(hz, fps).worst} changes`);
     for (const hz of [0.5, 1, 2, 2.5, 2.75]) assert.equal(run(hz, fps).low, 1, `${hz} Hz at ${fps} fps`);
   }
+});
+
+test("a wall whose Output guard is off shows a guarded layer at full light; with it on, or in Create, the layer's own guard acts", () => {
+  const strobe: Spec[] = [{ rect: [0, 0, 1, 1], cycles: 10 }];
+  assert.equal(play('live', strobe, 1, 3, { guard: false }).low, 1);
+  for (const runtime of [{}, { guard: true }]) assert.ok(play('live', strobe, 1, 3, runtime).low < 1, 'the strobe is one the guard dims');
+  assert.equal(play('live', strobe, 0, 3, { guard: true }).low, 1, "the layer's own switch still decides under the Output guard");
 });

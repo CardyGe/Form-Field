@@ -158,3 +158,12 @@ test('a wall told to guard before its compositions arrive starts from the defaul
   const { readFileSync } = await import('node:fs');
   assert.ok(/guardBeforeCompositions\(/.test(readFileSync(new URL('../src/map/compositor.ts', import.meta.url), 'utf8')));
 });
+
+test('the Output guard is the one switch: off, a look saved with its guard on never guards the wall', async () => {
+  const { guardBeforeCompositions, underOutputGuard } = await import('../src/meridian/wall-guard');
+  for (const asked of [policy(meridian()), guardBeforeCompositions(policy())]) {
+    const off = underOutputGuard(asked, false);
+    assert.deepEqual([off.present, off.on, off.settings.safetyFlashGuard], [true, false, 0]);
+    assert.equal(underOutputGuard(asked, true), asked);
+  }
+});
