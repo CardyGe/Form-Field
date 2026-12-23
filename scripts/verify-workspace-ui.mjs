@@ -272,6 +272,8 @@ try {
       assert.equal(await page.getByLabel('Swing depth value',{exact:true}).count(),0,'No swing hides its depth.');
       for(const label of ['Invert range','Reverse'])assert.equal(await page.getByRole('switch',{name:label,exact:true}).getAttribute('aria-checked'),'false',label+' starts off.');
       assert.equal(await page.getByTitle('Animate Angle',{exact:true}).count(),1,'Angle can animate.');
+      await page.getByTitle('Animate Angle',{exact:true}).click();await saved(x=>x.layers[0].modulations.sortAngle?.kind==='sine');
+      await page.getByRole('group',{name:'Angle motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(x=>!x.layers[0].modulations.sortAngle);
       for(const label of ['Shape','Sort by','Max run','Range swing per loop','Spin per loop'])assert.equal(await page.getByTitle('Animate '+label,{exact:true}).count(),0,label+' cannot animate.');
       await page.getByRole('switch',{name:'Reverse',exact:true}).click();await saved(x=>x.layers[0].params.sortReverse===1);
       await page.getByRole('switch',{name:'Reverse',exact:true}).click();await saved(x=>x.layers[0].params.sortReverse===0);
