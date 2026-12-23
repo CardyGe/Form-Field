@@ -730,6 +730,8 @@ try {
       await page.getByLabel('Refraction value', { exact: true }).fill('0');
       await page.getByLabel('Refraction value', { exact: true }).press('Tab');
       await saved(project => project.layers.find(layer => layer.kind === 'oil').params.refraction === 0);
+      // The first change to an effect builds its shader in the background, which takes about a second.
+      for (const end = Date.now() + 4000; Date.now() < end && await canvasDigest() === before;) await page.waitForTimeout(100);
       assert.notEqual(await canvasDigest(), before, 'Oil refraction must change the actual preview.');
       await page.getByRole('button', { name: 'Show fine tuning', exact: true }).click();
       await page.getByLabel('Lens lift value', { exact: true }).fill('1');
