@@ -16,7 +16,7 @@ uniform float uMorph,uTravel,uOffset,uRelief,uGlow,uContrast,uCameraYaw,uCameraP
 uniform float uVariant,uQuality,uDensity,uJuliaReal,uJuliaImag,uTrap,uLineWidth;
 uniform float uBoxScale,uBoxRadius,uRadial,uRoughness,uLightAngle,uExposure;
 uniform float uZoomFlight,uApproach,uFlySway,uOutside;
-uniform float uSwirl,uLens,uMelt,uDance,uNeon;
+uniform float uSwirl,uLens,uMelt,uDance,uNeon,uDepthLight;
 uniform float uFocalX,uFocalY,uCutout,uReveal,uPassage,uDepth,uBank,uPosition,uAutoTravel,uAfterglow,uEvolution;
 // Extra magnification for Zoom flight; 1 leaves the plane unchanged.
 float gZoom=1.;
@@ -52,6 +52,13 @@ vec3 pigment(float t,float aa) {
   vec3 color=mix(uPalette[a],uPalette[b],f*f*(3.-2.*f));
   return mix(color,meanPalette(),smoothstep(.4,1.2,aa*6.));
 }
+// The five inks as a closed ring, without the dark ground of the sixth swatch.
+vec3 ink5(float t) {
+  float q=fract(t)*5.,f=fract(q);int a=int(min(floor(q),4.)),b=a==4?0:a+1;
+  return mix(uPalette[a],uPalette[b],f*f*(3.-2.*f));
+}
+// Shade by deepening the hue, so dim yellow turns amber rather than olive.
+vec3 deepen(vec3 c,float v) {return pow(max(c,vec3(1e-4)),vec3(1.+1.5*max(1.-v,0.)))*v;}
 vec2 wedge(vec2 p) {
   float r=length(p);if(r<.0000001)return vec2(0.);
   float sector=TAU/max(uSymmetry,3.);

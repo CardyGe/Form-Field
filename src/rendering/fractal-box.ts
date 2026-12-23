@@ -162,6 +162,27 @@ vec4 traceBox(vec2 offset) {
   vec3 rimLight=normalize(vec3(.8,.3,-.7));
   color+=pigment(coordinate+.18,.002)*max(dot(n,rimLight),0.)*ao*materialWeight*.15;
   color+=pigment(coordinate+.2,.002)*rim*uGlow*.32;
+  if(uDepthLight>0.) {
+    // Two coloured lamps on the outside and a third burning in the hollows,
+    // with light running outward along the folds.
+    float hollow=1.-ao,cool=max(dot(n,normalize(vec3(-.75,.25,.6))),0.);
+    // Hue turns with depth and with the way a face points, and the main lamp
+    // falls away from the viewer, so broad walls are never one flat colour.
+    float away=max(0.,t-max(0.,framing-radius))*size;
+    float wash=field.y*.34+length(domain)*.30+away*.28+dot(n,vec3(.55,.35,.2))*.17;
+    float lamp=.22+.95/(1.+away*away*1.6);
+    vec3 warm=ink5(uOffset+wash),back=ink5(uOffset+wash*.6+.42),core=ink5(uOffset+wash*.5+.2);
+    float run=fract(length(domain)*1.6+field.y*.7-uPhase/TAU*2.),pulse=pow(run,6.)*(1.-smoothstep(.94,1.,run));
+    vec3 lit=deepen(warm,clamp(diffuse*diffuse*shadow*lamp*(.3+.7*ao*ao)+.012,0.,1.05))
+      +deepen(back,clamp(cool*cool*(.25+.75*ao)*.6,0.,1.))*(1.-diffuse*shadow)
+      +deepen(core,clamp(smoothstep(.7,.88,hollow)*(.12+.42*uGlow)*(.35+.65*facing),0.,1.))
+      +mix(core,vec3(1.),.35)*pulse*(.1+.6*hollow)*uGlow*.6
+      +mix(warm,vec3(1.),.75)*shine*shadow*mix(.6,.18,uRoughness)
+      +back*rim*(.08+.25*uGlow);
+    float haze=1.-exp(-max(0.,t-framing+radius*.4)*.55*size);
+    lit=mix(lit,deepen(back,.10),haze*.7);
+    color=mix(color,lit,uDepthLight);
+  }
   if(uDepth>0.){
     float separation=exp(-max(0.,t-framing+radius*.56)*.86*size);
     float stripe=length(domain.xy)*7.+domain.z*.62+field.y*1.6;
@@ -189,7 +210,8 @@ vec4 traceBox(vec2 offset) {
     float exposure=.31+.69*max(facing,.44*rim);
     vec3 signal=pigment(coordinate+surface*.105-phase,aa*.16);
     vec3 edge=mix(signal,vec3(1.,.97,.92),.25+.27*shine);
-    vec3 polished=base*(.035+.38*diffuse*shadow)*ao
+    float polish=(.035+.38*diffuse*shadow)*ao;
+    vec3 polished=mix(base*polish,deepen(base,polish),uDepthLight)
       +(ledge*.43*signal+crest*.68*edge)*exposure*(.55+.45*shutter)
       +edge*(.11*rim+.66*shine*shadow);
     color=mix(color,polished,uEvolution*.87);

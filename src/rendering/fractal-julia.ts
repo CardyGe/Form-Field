@@ -117,6 +117,7 @@ vec3 juliaSample(vec2 pixelOffset) {
   }
 
   float logDerivative=0.,count=0.,r2=dot(z,z);
+  vec2 facing=vec2(1.,0.); // which way the outside slopes, carried back to the picture
   float trap=8.,orbitSum=0.,orbitWeight=0.,weight=pow(.87,-shift);
   vec3 filigree=vec3(0.);
   float trapRadius=.28+.58*uFold;
@@ -148,6 +149,7 @@ vec3 juliaSample(vec2 pixelOffset) {
       filigree=mix(filigree,ink,thread);
     }
     logDerivative+=log(max(2.*radius,.000001));
+    if(uDepthLight>0.)facing=normalize(cMul(facing,z)+vec2(1e-20,0.));
     z=juliaSquare(z)+c;r2=dot(z,z);count+=1.;
   }
 
@@ -217,6 +219,26 @@ vec3 juliaSample(vec2 pixelOffset) {
     vec3 inside=(inlay*(.034+.25*basin)+filigree*.42*uTrap);
     vec3 outside=plated*(.025+uOutside*.12)+field*(plated*(.095+.63*filament)+lip*bevel*.43);
     color=mix(color,mix(inside,outside,escaped),uEvolution*.83);
+  }
+
+  if(uDepthLight>0.) {
+    // Colour follows depth slowly, so fine branches keep one clear hue instead
+    // of averaging to grey; the slope of the escape field lights them like relief.
+    vec2 slope=normalize(cMul(z,vec2(facing.x,-facing.y))+vec2(1e-20,0.));
+    float level=log2(1.+max(smoothCount,0.)),levelAA=clamp(fwidth(smoothCount)*.6,0.,1.);
+    float tint=uOffset+level*(.10+.10*density)+orbit*.06;
+    float key=(dot(slope,vec2(-.62,.78))+.55)/1.55;
+    float rings=mix(.72+.28*cos(TAU*smoothCount*.5),.72,levelAA);
+    // Broad light gathers toward the set; a hot line runs along its very edge.
+    float near=1./(1.+distance*9.),edge=exp(-distance/(.0022*uLineWidth+pixel/ratio*.6));
+    vec3 outside=deepen(ink5(tint),clamp((.03+uOutside*.14+.80*pow(near,1.6))*(.10+1.05*max(key,0.))*rings,0.,1.));
+    vec3 hot=mix(ink5(tint+.12),vec3(1.),.22);
+    outside+=hot*pow(max(key,0.),14.)*near*.45*uRelief;
+    outside=mix(outside,hot,edge*(.12+.33*uGlow)*(.35+.65*max(key,0.)));
+    // Inside, light pools where the orbit passes its traps.
+    float pool=exp(-trap*(5.+7.*uDetail));
+    vec3 inside=deepen(ink5(tint+orbit*.5+.3),.05+.55*pool+.25*smoothstep(.2,.9,orbit))+filigree*.5*uTrap;
+    color=mix(color,mix(inside,outside,escaped),uDepthLight);
   }
 
   // This unfiltered height contains no derivative calls. Filtered colour and
