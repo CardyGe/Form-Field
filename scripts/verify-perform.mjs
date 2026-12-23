@@ -124,18 +124,24 @@ try {
       await studio.getByRole('button', { name: `Choose the place for zone ${z + 1}` }).click();
       await studio.getByRole('menuitem', { name: `Shape ${z + 1}`, exact: true }).click();
     }
-    await studio.getByRole('button', { name: 'Add scene' }).click();
     // No cell chosen yet: a click on a tile only selects it, and the status line says what to do.
     await library.getByRole('button', { name: 'All', exact: true }).click();
-    assert.equal(await libraryHead().count(), 0, 'the library names a target before any cell was chosen');
+    assert.equal((await libraryHead().textContent()).trim(), 'No cell selected');
     await tile('preset:salt-mandala').click();
     await until(async () => (await statusLine().textContent()).includes('Pick a cell or a shape first, or drag.'), 3000, 'the status line to say what to do');
     assert.equal(await tile('preset:salt-mandala').evaluate(el => el === document.activeElement), true, 'the clicked tile did not take focus');
     assert.equal(await studio.locator('[data-cell][data-filled="true"]').count(), 0, 'a click with no cell chosen filled one');
-    // With a cell selected, a click on a preset tile fills it, and the library's header names the cell.
-    await cell(0, 0).click();
-    assert.equal((await libraryHead().textContent()).trim(), 'Scene 1 · Shape 1', 'the library header does not name the chosen cell');
+    // A new scene is ready to fill: its first cell is chosen, the header names it, and each look clicked moves on to the next cell.
+    const headTop = (await library.locator('.lib-head').boundingBox()).y;
+    await studio.getByRole('button', { name: 'Add scene' }).click();
+    await until(async () => (await libraryHead().textContent()).trim() === 'Scene 1 · Shape 1', 3000, 'the header to name the new scene\'s first cell');
+    assert.equal((await library.locator('.lib-head').boundingBox()).y, headTop, 'the library moved when a cell was chosen');
+    await tile('preset:salt-mandala').click();
+    await studio.locator('[data-cell="0-0"][data-filled="true"]').waitFor({ timeout: 4000 });
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 1 · Shape 2', 'the next empty cell was not chosen');
+    // A look clicked over a filled cell replaces it and stays there.
     await place(0, 0, 'preset:salt-mandala');
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 1 · Shape 1');
     await studio.screenshot({ path: path.join(shots, 'perform-1-scene.png') });
     const big = await cell(0, 0).boundingBox();
     assert.ok(big.height >= 100, `one scene's row is only ${big.height}px tall`);
@@ -145,7 +151,7 @@ try {
     await place(0, 2, 'preset:salt-mandala');
     await place(1, 0, 'preset:porcelain-shutters');
     await studio.screenshot({ path: path.join(shots, 'perform-looks.png') });
-    assert.equal((await libraryHead().textContent()).trim(), 'Scene 2 · Shape 1', 'the header does not follow the selected cell');
+    assert.equal((await libraryHead().textContent()).trim(), 'Scene 2 · Shape 2', 'the header does not follow the selected cell');
     const master = await studio.getByRole('slider', { name: 'Master', exact: true }).boundingBox(), lib = await library.boundingBox();
     assert.ok(lib.x + lib.width <= master.x, 'the library covers the controller');
   });
@@ -252,7 +258,13 @@ try {
   await go('Map');
   await studio.locator('.live-shell').getByRole('button', { name: 'Test grid' }).click();
   await studio.locator('.live-shell').getByRole('button', { name: 'Freeze' }).click();
+  // A MIDImix that is not there: this page's own fake port. With a controller the room waits for Send All.
+  await studio.evaluate(() => {
+    const port = { name: 'MIDI Mix', state: 'connected', onmidimessage: null };
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([['p', port]]), outputs: new Map(), onstatechange: null, sysexEnabled: false });
+  });
   await go('Perform');
+  await until(async () => (await view(studio)).midi === 'connected', 3000, 'the MIDImix to connect');
   await studio.getByRole('button', { name: 'Start show' }).click();
   await studio.getByRole('button', { name: 'End show' }).waitFor({ timeout: 5000 });
   await check('Start show clears Test grid and Freeze, and says so', async () => {
@@ -260,7 +272,7 @@ try {
     assert.equal(await studio.getByRole('button', { name: /turn off$/ }).count(), 0);
   });
   await check('Start show lets go of the chosen cell: the library names no target', async () => {
-    assert.equal(await libraryHead().count(), 0, 'the library still names a cell after Start show');
+    assert.equal((await libraryHead().textContent()).trim(), 'No cell selected', 'the library still names a cell after Start show');
   });
   await studio.evaluate(() => window.__studioTest.react.testBeat(true));
   const setRange = async (label, value) => studio.getByRole('slider', { name: label, exact: true }).fill(String(value));
@@ -352,7 +364,7 @@ try {
     assert.ok(Math.abs(a.x - amber.x) < 8, `the grid is out of line with the strips: ${a.x} against ${amber.x}`);
     const clipA = await studio.evaluate(() => window.__studioTest.performSet().scenes[0].cells[0]);
     await cell(0, 0).click();
-    assert.equal(await libraryHead().count(), 0, 'a click on a filled cell during a show made it the library\'s target');
+    assert.equal((await libraryHead().textContent()).trim(), 'No cell selected', 'a click on a filled cell during a show made it the library\'s target');
     await until(async () => (await view(studio)).launcher.playing[0] === clipA, 12000, 'the clicked cell to land');
     assert.equal(await place(), layout, 'the layout moved');
     await studio.locator('.pf-scene', { hasText: 'Scene 2' }).click();
@@ -366,14 +378,14 @@ try {
     await tile('preset:porcelain-shutters').click();
     await sleep(300);
     assert.equal(await scenes(), before, 'a library click during a show changed the set');
-    assert.equal(await libraryHead().count(), 0, 'the library names a target during a show');
+    assert.equal((await libraryHead().textContent()).trim(), 'No cell selected', 'the library names a target during a show');
     // An empty cell chosen (right-click) is the target, and a click fills it.
     await cell(1, 1).click({ button: 'right' });
     assert.equal((await libraryHead().textContent()).trim(), 'Scene 2 · Shape 2', 'the chosen empty cell is not the target');
     await tile('preset:porcelain-shutters').click();
     await studio.locator('[data-cell="1-1"][data-filled="true"]').waitFor({ timeout: 4000 });
     // Now filled, it is no longer the target: a second click changes nothing.
-    await until(async () => (await libraryHead().count()) === 0, 2000, 'the filled cell to stop being the target');
+    await until(async () => (await libraryHead().textContent()).trim() === 'No cell selected', 2000, 'the filled cell to stop being the target');
     const filled = await scenes();
     await tile('preset:salt-mandala').click();
     await sleep(300);
@@ -516,7 +528,7 @@ try {
     const solo = studio.getByRole('button', { name: 'Solo', exact: true });
     await solo.click();
     await until(async () => (await view(studio)).shift, 1000, 'Solo on');
-    await studio.getByRole('button', { name: 'Bank back' }).getByText('This is the 1').waitFor({ timeout: 1000 });
+    await studio.getByRole('button', { name: 'Bank back' }).getByText('Resync').waitFor({ timeout: 1000 });
     await solo.click();
     await until(async () => !(await view(studio)).shift, 1000, 'Solo off');
   });

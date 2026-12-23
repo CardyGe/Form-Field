@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { keyboardControl, keysBelongElsewhere } from '../src/ui/usePerform';
-import { addRow, placeClip, setCell, zonesFromGroups } from '../src/perform/grid-edit';
+import { addRow, nextEmptyCell, placeClip, setCell, zonesInOrder } from '../src/perform/grid-edit';
 import { createPerformanceSet } from '../src/perform/set';
 import { applyEdit, presetComposition, type EditAction } from '../src/map/editor';
 import { createShow, MAX_SOURCES, validateShow, type ShowDocument } from '../src/map/show';
@@ -86,9 +86,26 @@ test('setPerformance changing nothing is not an undo step', () => {
 });
 
 test('zones come from Map groups in order, with Ceiling on the last strip', () => {
-  const zones = zonesFromGroups(createPerformanceSet(), [{ id: 'g1', name: 'Speakers' }, { id: 'g2', name: 'Ceiling' }, { id: 'g3', name: 'Sofa' }]).zones;
+  const zones = zonesInOrder(createPerformanceSet(), 'group', [{ id: 'g1', name: 'Speakers' }, { id: 'g2', name: 'Ceiling' }, { id: 'g3', name: 'Sofa' }]).zones;
   assert.deepEqual(zones[0].target, { kind: 'group', id: 'g1' });
   assert.deepEqual(zones[1].target, { kind: 'group', id: 'g3' });
   assert.deepEqual(zones[7].target, { kind: 'group', id: 'g2' });
   assert.equal(zones[2].target, null);
+});
+
+test('Map shapes in order: one place each, so a zone that held one of them lets it go', () => {
+  const before = createPerformanceSet();
+  before.zones[5] = { ...before.zones[5], target: { kind: 'shape', id: 's1' } };
+  const zones = zonesInOrder(before, 'shape', [{ id: 's1', name: 'Shape 1' }, { id: 's2', name: 'Shape 2' }]).zones;
+  assert.deepEqual(zones.map(z => z.target?.id ?? null), ['s1', 's2', null, null, null, null, null, null]);
+});
+
+test('filling by clicks goes to the next empty cell with a place, then down a row, and stops at the end', () => {
+  let set = addRow(addRow(createPerformanceSet(), 'a'), 'b');
+  assert.deepEqual(nextEmptyCell(set, 0, 0), { row: 0, zone: 1 }, 'no zone has a place yet: every cell counts');
+  set = zonesInOrder(set, 'shape', [{ id: 's1', name: 'Shape 1' }, { id: 's2', name: 'Shape 2' }, { id: 's3', name: 'Shape 3' }]);
+  set = setCell(set, 0, 1, 'taken');
+  assert.deepEqual(nextEmptyCell(set, 0, 0), { row: 0, zone: 2 }, 'a filled cell is passed over');
+  assert.deepEqual(nextEmptyCell(set, 0, 2), { row: 1, zone: 0 }, 'zones 4 to 8 have no place');
+  assert.equal(nextEmptyCell(set, 1, 2), null);
 });

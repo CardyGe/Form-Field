@@ -95,6 +95,12 @@ try {
     await until(async () => JSON.stringify((await source()).params) === JSON.stringify(before.params), 2000, 'one Undo to put the drag back');
   });
 
+  // A second scene with a look in zone 2 alone, to launch by its cell.
+  await studio.getByRole('button', { name: 'Add scene' }).click();
+  await studio.locator('[data-cell="1-1"]').click();
+  await library.locator('.lib-item[data-look="preset:porcelain-shutters"]').click();
+  await studio.locator('[data-cell="1-1"][data-filled="true"]').waitFor({ timeout: 4000 });
+
   // The wall, then the show.
   const opened = app.waitForEvent('window', { timeout: 15000 });
   await studio.getByRole('button', { name: 'Open output' }).click();
@@ -104,10 +110,8 @@ try {
   wall.on('pageerror', e => errors.push(`wall: ${e}`));
   await studio.getByRole('button', { name: 'Start show' }).click();
   await studio.getByRole('button', { name: 'End show' }).waitFor({ timeout: 5000 });
-  await studio.getByRole('slider', { name: 'Master', exact: true }).fill('1');
-  await studio.getByRole('slider', { name: 'Fader 1', exact: true }).fill('1');
-  await studio.getByRole('button', { name: 'Send All' }).click();
-  await until(async () => (await view()).controls.ready, 3000, 'Send All');
+  // No MIDImix here: the screen is the controller, so nothing has to be raised or read first.
+  assert.equal((await view()).controls.ready, true, 'a show with no controller waits for a Send All');
   await until(async () => (await view()).armed.length >= 1, 15000, 'the scene to arm');
   await studio.getByRole('button', { name: 'Bank next' }).click();
   await until(async () => (await view()).launcher.playing[0] !== null, 12000, 'the clip to land');
@@ -137,6 +141,15 @@ try {
     await studio.getByRole('button', { name: 'Dial zone 1', exact: true }).click();
     await until(async () => await dials.getByRole('slider').count() >= 6, 2000, 'zone 1\'s dials');
     assert.equal(await studio.getByRole('button', { name: 'Dial zone 1', exact: true }).getAttribute('aria-pressed'), 'true');
+  });
+
+  await check('launching a cell brings its zone\'s dials up, on the new look once it lands', async () => {
+    const zoneOne = JSON.stringify((await source()).params);
+    await studio.locator('[data-cell="1-1"]').click();
+    await until(async () => await studio.getByRole('button', { name: 'Dial zone 2', exact: true }).getAttribute('aria-pressed') === 'true', 2000, 'the dials to move to zone 2');
+    await until(async () => (await view()).launcher.playing[1] !== null, 12000, 'the cell to land');
+    await until(async () => await dials.getAttribute('data-zone') === '1' && await dials.getByRole('slider').count() > 0, 2000, 'zone 2\'s dials');
+    assert.equal(JSON.stringify((await source()).params), zoneOne, 'launching changed a setting');
   });
 } catch (error) {
   results.push(`FAIL  setup\n      ${String(error.message).split('\n')[0]}`);

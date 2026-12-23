@@ -15,14 +15,23 @@ export function startingLayer(kind: LayerKind): Layer {
 /** The kinds with presets that the preset filter lists one by one: the rest have a group of their own. */
 export const SINGLE_PRESET_KINDS = [...new Set(PRESETS.map(p => p.kind))].filter(kind => !isInstrument(kind) && !['surface', 'sculpture', 'fractal', 'graphic'].includes(kind));
 
-/** A preset on the selected layer when it is of that kind, else on a new layer. Null when there is no room for one. */
-export function pickPreset(project: Project, selected: Layer | undefined, presetId: string): { project: Project; layerId: string } | null {
+/**
+ * A preset on the selected layer when it is of that kind, else on a new layer. Null when there is no room for one.
+ * `trying`: the selected layer was only being tried, so a preset of another kind takes its place.
+ */
+export function pickPreset(project: Project, selected: Layer | undefined, presetId: string, trying = false): { project: Project; layerId: string } | null {
   const preset = PRESETS.find(p => p.id === presetId)!, matches = selected?.kind === preset.kind;
-  if (!matches && project.layers.length >= 4) return null;
   const layer = applyPreset(matches ? selected : createLayer(preset.kind), presetId);
-  return { layerId: layer.id, project: { ...project, layers: matches ? project.layers.map(l => l.id === layer.id ? layer : l) : [...project.layers, layer],
+  const layers = placeLayer(project.layers, matches || trying ? selected : undefined, layer);
+  return layers && { layerId: layer.id, project: { ...project, layers,
     // Flat looks are authored as exact palette colour; soft highlight roll-off would dull them.
     ...((preset.params.toonMix ?? 0) > 0 ? { highlights: 'exact' as const } : {}) } };
+}
+
+/** The layer in the place of another, or on top. Null when a composition already has its four. */
+export function placeLayer(layers: Layer[], over: Layer | undefined, layer: Layer): Layer[] | null {
+  if (over) return layers.map(l => l.id === over.id ? layer : l);
+  return layers.length < 4 ? [...layers, layer] : null;
 }
 
 /** A copy directly above its original. */

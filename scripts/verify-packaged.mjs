@@ -154,7 +154,8 @@ try {
   const oilBefore = await digest();
   await page.getByLabel('Refraction value', { exact: true }).fill('0');
   await page.getByLabel('Refraction value', { exact: true }).press('Tab');
-  await page.waitForTimeout(300);
+  // The first change to an effect builds its shader in the background, which takes about a second.
+  for (const end = Date.now() + 4000; Date.now() < end && await digest() === oilBefore;) await page.waitForTimeout(100);
   assert.notEqual(await digest(), oilBefore, 'Packaged Oil refraction must change its paused GPU image.');
   await page.getByLabel('Refraction value', { exact: true }).fill('0.65');
   await page.getByLabel('Refraction value', { exact: true }).press('Tab');
@@ -187,7 +188,7 @@ try {
     familyImages.add(await digest());
   }
   assert.equal(familyImages.size, 3, 'The packaged Fractal families must render three distinct GPU images.');
-  await createChip(page, 'Layers');
+  await createChip(page, 'Presets');
   await page.locator('.preset-card').filter({ has: page.locator('strong', { hasText: /^Chromatic Lattice$/ }) }).click();
   await createChip(page, 'Instruments');
   await page.getByLabel('Fractal variant', { exact: true }).selectOption('2');

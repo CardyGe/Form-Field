@@ -78,9 +78,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .instrument-card:hover, .preset-card:hover { border-color: var(--ff-faint); }
 .instrument-art { display: block; width: 54px; height: 40px; flex-shrink: 0; border-radius: 4px; object-fit: cover; background: var(--ff-bg); }
 .instrument-info { display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; padding: 0; }
-.instrument-info > svg { color: var(--muted); }
-.instrument-info > svg:last-child { margin-left: auto; }
-.instrument-info > div { min-width: 0; }
 .instrument-info strong { display: block; font-size: 12px; font-weight: 500; }
 .instrument-info small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .import-button { width: 100%; display: flex; align-items: center; gap: 8px; border: 1px solid var(--ff-line2); border-radius: 5px; min-height: 34px; padding: 6px 10px; margin-top: 8px; font-size: 12px; }
@@ -166,7 +163,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .parameter-label > div { display: grid; grid-template-columns: 46px 18px 20px; grid-column: 3; grid-row: 1; align-items: center; }
 .parameter-label input { grid-column: 1; grid-row: 1; width: 46px; height: 26px; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-raised); color: var(--ink); padding: 3px 4px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
 .precise-parameter .parameter-label input { width: 68px; }
-.mod-button { grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: center; width: 20px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 4px; color: var(--ff-faint); }
+.mod-button { grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: center; width: 20px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 4px; color: var(--ff-faint); }
 .mod-button:hover, .mod-button.active { color: var(--ink); border-color: var(--ff-faint); background: var(--ff-hover); }
 .parameter input[type=range] { grid-column: 2; grid-row: 1; display: block; width: 100%; height: 28px; margin: 0; border: 0; appearance: none; cursor: pointer; background: linear-gradient(to right,var(--ff-muted) 0%,var(--ff-muted) var(--fill,40%),var(--ff-line2) var(--fill,40%),var(--ff-line2) 100%) center / 100% 2px no-repeat; }
 .parameter input[type=range]::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border-radius: 50%; border: 0; background: var(--ink); }
@@ -266,7 +263,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .advanced-controls { margin-top: 12px; border-top: 1px solid var(--border, var(--ff-hover)); padding-top: 10px; }
 .advanced-controls summary { display: flex; justify-content: space-between; cursor: pointer; color: var(--ff-muted); font-size: 11px; letter-spacing: .02em; margin-bottom: 10px; }
 .advanced-controls summary span { color: var(--ff-faint); }
-.parameter-reset { grid-column: 2; grid-row: 1; width: 18px; height: 26px; border: 0; background: transparent; color: var(--ff-muted); padding: 0; cursor: pointer; font-size: 14px; line-height: 18px; }
+.parameter-reset { grid-column: 2; grid-row: 1; width: 18px; height: 28px; border: 0; background: transparent; color: var(--ff-muted); padding: 0; cursor: pointer; font-size: 14px; line-height: 18px; }
 .parameter-reset:disabled { opacity: .24; cursor: default; }
 .parameter-reset:focus-visible,.advanced-controls summary:focus-visible { outline: 1px solid #8bd3c0; outline-offset: 2px; }
 
@@ -339,7 +336,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 5px 10px 5px 14px; }
 .drawer-heading > strong { font-size: 12px; font-weight: 600; }
 .instrument-list { display: flex; flex-direction: column; gap: 3px; }
-.instrument-info > div { flex: 1; }
 .instrument-card:hover, .preset-card:hover { background: #ffffff08; border-color: color-mix(in oklab, var(--ff-accent) 35%, var(--ff-bg)); }
 .signature-thumbnail + .preset-swatches { display: none; }
 .library-empty { padding: 0 16px 16px; font-size: 12px; color: var(--muted); }

@@ -110,13 +110,25 @@ export function assignZone(set: PerformanceSet, zone: number, target: Zone['targ
   return { ...set, zones: set.zones.map((z, i) => i === zone ? { ...z, target, name: name ?? z.name } : z) };
 }
 
-/** Zones offered from Map's groups in order. A group called Ceiling goes to the last strip. */
-export function zonesFromGroups(set: PerformanceSet, groups: readonly { id: string; name: string }[]): PerformanceSet {
+/** Where filling a set by clicks goes after this cell: the next empty one along its row, then down. Zones with no place are passed over once any has one. Null at the end. */
+export function nextEmptyCell(set: PerformanceSet, row: number, zone: number): { row: number; zone: number } | null {
+  const placed = set.zones.some(z => z.target);
+  for (let at = row * ZONE_COUNT + zone + 1; at < set.scenes.length * ZONE_COUNT; at++) {
+    const r = Math.floor(at / ZONE_COUNT), z = at % ZONE_COUNT;
+    if (set.scenes[r].cells[z] === null && (!placed || set.zones[z].target)) return { row: r, zone: z };
+  }
+  return null;
+}
+
+/** Zones offered from Map's groups or shapes in order, one each. One called Ceiling goes to the last strip. */
+export function zonesInOrder(set: PerformanceSet, kind: 'group' | 'shape', groups: readonly { id: string; name: string }[]): PerformanceSet {
   const isCeiling = (g: { name: string }) => g.name.trim().toLowerCase() === 'ceiling';
   const ceiling = groups.find(isCeiling), room = groups.filter(g => !isCeiling(g)).slice(0, ZONE_COUNT - 1);
   const zones = set.zones.map((z, i) => {
     const g = i === ZONE_COUNT - 1 ? ceiling : room[i];
-    return g ? { ...z, name: g.name, target: { kind: 'group' as const, id: g.id } } : z;
+    if (g) return { ...z, name: g.name, target: { kind, id: g.id } };
+    // A place belongs to one zone.
+    return z.target?.kind === kind && (z.target.id === ceiling?.id || room.some(r => r.id === z.target!.id)) ? { ...z, target: null } : z;
   });
   return { ...set, zones };
 }

@@ -1,16 +1,15 @@
 /* The control kit: every button, field, slider, tick box, tab and section header in the four workspaces.
-   Flat, 1 px edges, 4 px radius, 24 px high in panels and 28 px in bars (--ctl-h). Rest / hover / pressed / focus / disabled / on.
+   Flat, 1 px edges, 4 px radius, 28 px high everywhere (--ctl-h): PRODUCT.md's smallest hit area. Rest / hover / pressed / focus / disabled / on.
    This layer beats the legacy one, so a rule here replaces a legacy rule for the same property whatever its specificity:
    families that legacy styles per screen only get the properties they share, and their screen variants are restated below. */
 @layer shell {
   :root {
-    --ctl-h: 24px;
+    --ctl-h: 28px;
     --ctl-r: 4px;
     /* "Chosen": a tint of the accent with an accent edge. One look for every segmented choice and toggle. */
     --ctl-on-bg: color-mix(in oklab, var(--ff-accent) 16%, var(--ff-bg));
     --ctl-on-edge: color-mix(in oklab, var(--ff-accent) 55%, var(--ff-bg));
   }
-  .ws-toolbar, .top-bar, .app-header, .header-actions, .live-actions, .map-tools, .shape-edit-bar, .transport, .viewer-toolbar, .export-modal, .command-panel { --ctl-h: 28px; }
 
   /* ---- focus: one ring for everything, 2 px accent, 1 px off ---- */
   :where(button, input, select, textarea, summary, a, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
@@ -85,14 +84,14 @@
   input[type="radio"]::after { inset: 3px; border-radius: 50%; }
   input[type="checkbox"]:checked::after, input[type="radio"]:checked::after { opacity: 1; }
 
-  /* ---- sliders: a 2 px track (filled to --fill where the control gives one), a 10 px thumb ---- */
+  /* ---- sliders: a 3 px track (filled to --fill where the control gives one), a 12 px thumb ---- */
   input[type="range"]:not(.pf-fader, .timeline-scrub) {
     -webkit-appearance: none; appearance: none; display: block; height: var(--ctl-h); margin: 0; padding: 0; border: 0; border-radius: 0; cursor: pointer; accent-color: auto;
-    background: linear-gradient(to right, var(--ctl-fill, var(--ff-muted)) var(--fill, 0%), var(--ff-line2) var(--fill, 0%)) center / 100% 2px no-repeat;
+    background: linear-gradient(to right, var(--ctl-fill, var(--ff-muted)) var(--fill, 0%), var(--ff-line2) var(--fill, 0%)) center / 100% 3px no-repeat;
   }
   input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: var(--ff-text); }
-  input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--ff-text); }
-  input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 12px; height: 12px; }
+  input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--ff-text); }
+  input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 14px; height: 14px; }
   input[type="range"]:not(.pf-fader, .timeline-scrub):focus-visible { outline: none; }
   input[type="range"]:not(.pf-fader, .timeline-scrub):focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
   .m-morph { --ctl-fill: var(--m-hot, var(--ff-muted)); }
@@ -203,6 +202,13 @@
   .finish-switch:hover:not(:disabled) { border-color: var(--ff-muted); }
   .finish-switch[aria-checked="true"]:hover:not(:disabled) { border-color: var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 88%, white); }
   @media (prefers-reduced-motion: reduce) { .finish-switch span, :where(details) > summary::before { transition: none; } }
+
+  /* The Output guard is a switch, not a status light: a track with a knob, at the left of its words. */
+  .text-button.flash-guard::before {
+    content: ""; flex: none; box-sizing: border-box; width: 24px; height: 14px; border: 1px solid var(--ff-muted); border-radius: 7px;
+    background: radial-gradient(circle, var(--ff-muted) 4px, transparent 4.5px) -5px 50% / 22px 12px no-repeat;
+  }
+  .text-button.flash-guard.on::before { border-color: var(--ff-bg); background: radial-gradient(circle, var(--ff-bg) 4px, transparent 4.5px) 5px 50% / 22px 12px no-repeat; }
 
   /* ---- key chips ---- */
   .map-tool kbd, .canvas-interaction-bar kbd {

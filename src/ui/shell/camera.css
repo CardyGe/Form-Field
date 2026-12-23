@@ -12,15 +12,13 @@
   .cam-shell .cam-bar .text-button.live-toggle:not(.on, .flash-guard) { border-color: color-mix(in oklab, var(--ff-live) 45%, var(--ff-bg)); color: var(--ff-live); }
   .cam-shell .cam-bar .text-button.live-toggle:not(.on, .flash-guard):hover:not(:disabled) { background: color-mix(in oklab, var(--ff-live) 14%, var(--ff-bg)); }
   .cam-shell .cam-bar .text-button.live-toggle.on { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); }
-  /* The guard is a status chip; its off dot stays neutral. */
+  /* The guard: its switch is drawn in controls.css. */
   .cam-shell .cam-bar .text-button.flash-guard { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; border-color: var(--ff-line2); color: var(--ff-muted); }
-  .cam-shell .cam-bar .text-button.flash-guard::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ff-next); }
   .cam-shell .cam-bar .text-button.flash-guard.on { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); font-weight: 600; }
-  .cam-shell .cam-bar .text-button.flash-guard.on::before { background: var(--ff-bg); }
   .cam-shell .live-fps { margin-left: auto; min-width: 56px; color: var(--ff-faint); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
   /* ---- the three columns ---- */
-  .cam-shell .live-body { grid-template-columns: 280px minmax(0, 1fr) 320px; }
+  .cam-shell .live-body { grid-template-columns: 280px minmax(0, 1fr) 336px; }
   .cam-shell .cam-col { --cam-label: 108px; padding: 0 12px 12px; background: var(--ff-panel); }
   .cam-shell .cam-look { --cam-label: 116px; }
   .cam-shell .cam-col > h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -31,28 +29,29 @@
   .cam-shell .cam-sec.live-people { margin: 0; }
 
   /* rows */
-  .cam-shell .cam-col .live-control { grid-template-columns: var(--cam-label) minmax(0, 1fr) 32px; gap: 8px; min-height: 24px; margin: 0 28px 8px 0; color: var(--ff-muted); font-size: 12px; }
+  .cam-shell .cam-col .live-control { grid-template-columns: var(--cam-label) minmax(0, 1fr) 32px; gap: 8px; min-height: 28px; margin: 0 28px 4px 0; color: var(--ff-muted); font-size: 12px; }
   .cam-shell .cam-col .live-control > span { white-space: nowrap; }
-  .cam-shell .cam-col .live-control input[type="range"] { height: 24px; }
+  .cam-shell .cam-col .live-control input[type="range"] { height: 28px; }
   .cam-shell .cam-col .live-control :is(output, .live-value) { color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .cam-shell .cam-col .live-react-field { grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; margin: 0 0 8px; }
+  .cam-shell .cam-col .live-control .live-value { height: 28px; }
+  .cam-shell .cam-col .live-react-field { grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; margin: 0 0 4px; }
   .cam-shell .cam-col .live-react-field > .live-control { margin: 0; }
   .cam-shell .cam-col .live-react-field > .react-to { display: flex; margin: 0; }
-  .cam-shell .cam-col .react-to summary { min-width: 24px; height: 24px; min-height: 0; font-size: 12px; }
+  .cam-shell .cam-col .react-to summary { min-width: 24px; height: 28px; min-height: 0; font-size: 12px; }
   .cam-shell .cam-col .live-control input[type="range"]:disabled { opacity: .45; }
-  .cam-shell .cam-col .stacked-label, .cam-shell .cam-field, .cam-shell .cam-row { display: grid; grid-template-columns: var(--cam-label) minmax(0, 1fr); align-items: center; gap: 8px; min-height: 24px; margin: 0 0 8px; color: var(--ff-muted); font-size: 12px; }
+  .cam-shell .cam-col .stacked-label, .cam-shell .cam-field, .cam-shell .cam-row { display: grid; grid-template-columns: var(--cam-label) minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-muted); font-size: 12px; }
   .cam-shell .cam-row { grid-template-columns: minmax(0, 1fr); }
-  .cam-shell .cam-col select { min-width: 0; height: 24px; font-size: 12px; }
-  .cam-shell .cam-col .live-check { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0 0 8px; color: var(--ff-text); font-size: 12px; }
+  .cam-shell .cam-col select { min-width: 0; height: 28px; font-size: 12px; }
+  .cam-shell .cam-col .live-check { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-text); font-size: 12px; }
   .cam-shell .cam-col .live-check small { display: none; }
-  .cam-shell .cam-col .live-wide { width: 100%; min-height: 24px; height: 24px; margin: 0; padding: 0 8px; font-size: 12px; }
+  .cam-shell .cam-col .live-wide { width: 100%; min-height: 28px; height: 28px; margin: 0; padding: 0 8px; font-size: 12px; }
   .cam-shell .cam-buttons { display: grid; gap: 4px; margin: 0 0 8px; }
   .cam-shell .cam-col .live-note { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
   .cam-shell .cam-col .live-starts:not(.meridian-moves) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0 0 8px; }
-  .cam-shell .cam-col .live-starts .text-button { height: 24px; min-height: 0; padding: 0 8px; font-size: 11px; justify-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cam-shell .cam-col .live-starts .text-button { height: 28px; min-height: 0; padding: 0 8px; font-size: 11px; justify-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* camera status: one line, a dot and a word; the full sentence is the hover help */
-  .cam-shell .cam-status { min-height: 24px; margin: 0 0 8px; overflow: hidden; color: var(--ff-text); font-size: 12px; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+  .cam-shell .cam-status { min-height: 28px; margin: 0 0 4px; overflow: hidden; color: var(--ff-text); font-size: 12px; line-height: 28px; text-overflow: ellipsis; white-space: nowrap; }
   .cam-shell .cam-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--ff-faint); }
   .cam-shell .cam-status[data-tone="ok"]::before { background: var(--ff-next); }
   .cam-shell .cam-status[data-tone="warn"]::before { background: var(--ff-warn); }
@@ -83,7 +82,7 @@
   .cam-shell .cam-look > .live-look + .live-note, .cam-shell .cam-look > .live-look + .live-note + .live-note { order: -2; }
   .cam-shell .cam-look > .live-colour { order: 3; }
   .cam-shell .cam-look .live-look { display: block; flex: none; min-height: 0; margin: 0 0 4px; font-size: 0; }
-  .cam-shell .cam-look .live-look select { width: 100%; height: 24px; padding-left: 8px; font-size: 12px; font-weight: 500; }
+  .cam-shell .cam-look .live-look select { width: 100%; height: 28px; padding-left: 8px; font-size: 12px; font-weight: 500; }
   .cam-shell .cam-look > * { flex: none; }
   .cam-shell .live-colour { margin: 4px 0 0; padding: 0 0 4px; border-top: 1px solid var(--ff-line); }
   .cam-shell .live-colour::before { content: "Colour"; }
@@ -99,14 +98,13 @@
   .cam-shell .cam-frame canvas, .cam-shell .cam-frame img { width: min(100cqw, calc(100cqh * 16 / 9)); height: auto; max-width: none; max-height: none; aspect-ratio: 16 / 9; border: 1px solid var(--ff-line2); }
   .cam-shell .cam-frame > p { margin: 0; color: var(--ff-faint); font-size: 12px; }
   .cam-shell .cam-looks { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 36px; padding: 0 12px; border-top: 1px solid var(--ff-line); box-sizing: border-box; }
-  .cam-shell .cam-looks .text-button { height: 24px; min-height: 0; padding: 0 12px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; }
+  .cam-shell .cam-looks .text-button { height: 28px; min-height: 0; padding: 0 12px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; }
   .cam-shell .cam-looks .text-button:hover { background: var(--ff-hover); color: var(--ff-text); }
   .cam-shell .cam-looks .text-button:active { background: var(--ff-line2); }
   .cam-shell .cam-looks .text-button[aria-pressed="true"] { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }
 }
 
 @layer shell {
-  .cam-shell .cam-bar .text-button.flash-guard:not(.on)::before { background: var(--ff-line2); }
   @media (max-width: 1180px) {
     /* Keep a useful stage with the library open; labels stack inside the side columns. */
     .cam-shell .live-body { grid-template-columns: 228px minmax(220px, 1fr) 256px; }

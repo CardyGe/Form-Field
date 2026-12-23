@@ -885,15 +885,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // The open wall's own quality is in the status line, on every workspace.
   const qualityReduced = !map.outputOpen && localReduced;
   const soloOn = map.solo.shapes.length + map.solo.groups.length > 0;
-  // Looks on the Details card makes the selection what a click in the library fills, until the selection changes.
-  const selectionKey = map.selectedIds.join(' ');
-  const [looksFor, setLooksFor] = useState<string | null>(null);
-  useEffect(() => setLooksFor(k => k === selectionKey ? k : null), [selectionKey]);
-  const targetShape = looksFor === selectionKey && map.selectedId ? map.show.shapes.find(s => s.id === map.selectedId) ?? null : null;
+  // The selection is what a click in the library fills.
+  const targetShape = map.selectedId ? map.show.shapes.find(s => s.id === map.selectedId) ?? null : null;
   const targetName = targetShape ? (map.selectedIds.length > 1 ? `${map.selectedIds.length} shapes` : targetShape.name) : null;
   useEffect(() => { setLibraryTarget(targetShape && targetName !== null ? { kind: 'shape', id: targetShape.id, name: targetName } : null); }, [targetShape?.id, targetName]);
   useEffect(() => () => setLibraryTarget(null), []);
-  const openLooks = () => { if (!map.selectedId) return; setLooksFor(selectionKey); onShowLibrary?.(); };
+  const openLooks = () => onShowLibrary?.();
   /**
    * A tile clicked in the library for the chosen shape, refused as a drop is. Several selected: exactly a drop on the
    * selection, each shape on its own. One selected: with "Change all" on, every shape sharing its instrument changes too.
@@ -925,7 +922,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         <label className="live-inline">Projector<select aria-label="Projector" value={map.display ?? ''} disabled={map.outputOpen || !map.displays.length} onChange={e => map.setDisplay(Number(e.target.value))}>
           {map.display !== null && !map.displays.some(d => d.id === map.display) && <option value={map.display}>Disconnected projector</option>}
           {map.displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
-        {map.outputOpen ? <button className="primary-button" onClick={map.closeOutput}>Close output</button>
+        {map.outputOpen ? <button className="secondary-button" onClick={map.closeOutput}>Close output</button>
           : <button className="primary-button" disabled={!map.desktop || !map.displays.some(d => d.id === map.display)} title="Show the stage on the chosen projector, full screen · On this screen it opens as a window you can move · Close output takes it down" onClick={() => void map.openOutput()}>Open output</button>}
         <span className="divider" />
         <button className={`text-button live-toggle ${map.freeze ? 'on' : ''}`} aria-pressed={map.freeze} title="Hold the picture: the instruments stop where they are" onClick={() => map.setFreeze(!map.freeze)}><Icon name="pause" size={16} /><span>Freeze</span></button>

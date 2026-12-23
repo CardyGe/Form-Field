@@ -10,7 +10,7 @@ import { reactivity, studioMidi, type AudioStatus } from '../react/engine';
 import type { MidiInput } from '../react/midi';
 import type { Signals } from '../react/signals';
 import type { TempoClock } from '../react/tempo';
-import { applyControl, holdForReconnect, initialControls, knobOffset, speedFactor, type ControlEvent, type ControlValues, type PerformAction } from './controls';
+import { applyControl, fadersHeld, holdForReconnect, initialControls, knobOffset, screenControls, speedFactor, type ControlEvent, type ControlValues, type PerformAction } from './controls';
 import { armList, bankBack, bankNext, initialLauncher, landed, launchNow, queueCell, queueScene, queueZone, refollow, retime, returnZone, stopZone, type Launch, type LauncherState } from './launcher';
 import { PerformMidimix } from './midimix';
 import { linkedZones, zoneShapes, type ZonePicture } from './resolve';
@@ -138,6 +138,8 @@ export class PerformService {
     if (!this.midimix && this.deps.midi) {
       this.midimix = new PerformMidimix(this.deps.midi(), connected => {
         if (!connected && this.isRunning) { this.controllerLost(); return; }
+        // Plugged in during a show that started without it: its controls earn their way in, as after a lost one.
+        if (connected && this.isRunning && this.midi === 'none' && this.controls.ready) this.controls = holdForReconnect(this.controls);
         this.midi = connected ? 'connected' : 'none';
         this.publish(true);
       }, events => this.applyControls(events, true));
@@ -151,6 +153,7 @@ export class PerformService {
     this.isRunning = true;
     this.deps.clock.begin();
     this.updateMidimix();
+    if (!this.midimix?.connected) this.controls = screenControls();
     this.sendStart();
     this.pushValues(this.deps.now(), true);
     this.sendArm();
@@ -375,6 +378,8 @@ export class PerformService {
     if (this.isRunning) {
       if (['lost', 'missing', 'failed', 'refused'].includes(this.audio.state)) notices.push('Audio lost. The show keeps running on the held tempo.');
       if (this.midi === 'lost') notices.push('MIDImix lost. The picture keeps its values until it reconnects.');
+      // A fader at the top can never be moved through its value, so say what does hand the picture over.
+      if (this.midi === 'connected' && fadersHeld(this.controls)) notices.push('MIDImix connected. Press Send All on it so its faders take over.');
       if (midiClock === 'silent') notices.push(clock.state === 'manual' ? 'MIDI clock stopped. The show keeps the tapped tempo until it runs again.' : 'MIDI clock stopped. The show follows the music until it runs again.');
       if (midiClock === 'operator') notices.push('MIDI clock running. Press Follow to go back to it.');
       if (!this.deps.wall.isOpen()) notices.push('The projector window is closed. The show carries on and resumes when it opens.');

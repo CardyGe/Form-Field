@@ -48,6 +48,12 @@ export const initialControls = (): ControlValues => ({
   held: Array.from({ length: CONTROLS }, () => false),
 });
 
+/**
+ * A show started with no MIDImix: the screen's own controls are the only ones, so there is no Send All to wait for and
+ * everything is up. The room is still black until a scene is launched.
+ */
+export const screenControls = (): ControlValues => ({ ...initialControls(), faders: Array.from({ length: STRIPS }, () => 1), master: 1, ready: true });
+
 const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : Number.isFinite(n) ? n : 0);
 const validStrip = (s: number) => Number.isInteger(s) && s >= 0 && s < STRIPS;
 
@@ -141,6 +147,9 @@ export function holdForReconnect(v: ControlValues): ControlValues {
   delete out.seen;
   return out;
 }
+
+/** Whether a fader or Master still waits to be picked up. The knobs are left out: the hardware's play the selected clip. */
+export const fadersHeld = (v: ControlValues): boolean => v.held[MASTER_AT] || v.held.slice(FADER_AT, FADER_AT + STRIPS).some(Boolean);
 
 /** Knob position 0..1 as an offset from centre, -1..1, with a dead zone of ±0.04 around the middle. */
 export function knobOffset(value: number): number {

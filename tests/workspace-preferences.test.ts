@@ -28,22 +28,19 @@ test('the inspector and layer list are read as before', () => {
   assert.equal(preferencesFrom({ inspectorOpen: false, layersExpanded: true }, 1440).layersExpanded, true);
 });
 
-test('Create remembers its own chip, Instruments with nothing saved; its two chips never reach the other workspaces', () => {
+test('Create remembers its own chip, Instruments with nothing saved; a chip saved before December 2026 opens on the nearest one', () => {
+  const create = (chip: unknown) => preferencesFrom({ libraryChipCreate: chip }, 1440).libraryChipCreate;
   assert.equal(preferencesFrom(null, 1440).libraryChipCreate, 'instruments');
-  assert.equal(preferencesFrom({ libraryChipCreate: 'layer-presets' }, 1440).libraryChipCreate, 'layer-presets');
-  assert.equal(preferencesFrom({ libraryChipCreate: 'show' }, 1440).libraryChipCreate, 'show');
-  assert.equal(preferencesFrom({ libraryChipCreate: 'mine' }, 1440).libraryChipCreate, 'instruments');
+  assert.deepEqual(['layer-presets', 'show', 'presets', 'all', 'media', 'camera', 'mine'].map(create),
+    ['layer-presets', 'show', 'layer-presets', 'instruments', 'instruments', 'instruments', 'instruments']);
   assert.equal(preferencesFrom({ libraryChip: 'instruments' }, 1440).libraryChip, 'all');
-  assert.equal(preferencesFrom({ libraryChip: 'layer-presets', libraryChipCreate: 'show' }, 1440).libraryChip, 'all');
 });
 
-test('a chip of the looks chosen anywhere is the chip everywhere; a chip of Create\'s is Create\'s alone', () => {
+test('Camera, Map and Perform share a chip and Create keeps its own', () => {
   const start = preferencesFrom(null, 1440);
-  const show = chooseChip(start, 'show', false);
-  assert.deepEqual([show.libraryChip, show.libraryChipCreate], ['show', 'show']);
-  const presets = chooseChip(start, 'presets', true);
-  assert.deepEqual([presets.libraryChip, presets.libraryChipCreate], ['presets', 'presets']);
-  const instruments = chooseChip(show, 'instruments', true);
-  assert.deepEqual([instruments.libraryChip, instruments.libraryChipCreate], ['show', 'instruments']);
-  assert.equal(chooseChip(show, 'layer-presets', false), show, 'Create\'s chips are not chosen elsewhere');
+  const map = chooseChip(start, 'show', false), create = chooseChip(map, 'layer-presets', true);
+  assert.deepEqual([map.libraryChip, map.libraryChipCreate], ['show', 'instruments']);
+  assert.deepEqual([create.libraryChip, create.libraryChipCreate], ['show', 'layer-presets']);
+  assert.equal(chooseChip(map, 'layer-presets', false), map);
+  assert.equal(chooseChip(map, 'media', true), map);
 });

@@ -195,7 +195,7 @@ export default function PerformGrid({ set, show, view, faults, selected, actions
         const shared = linkedWith(i);
         return <button key={z.id} type="button" className={`pf-zone ${z.target ? '' : 'unset'} ${launcher.playing[i] ? 'live' : ''}`} aria-label={`Choose the place for zone ${i + 1}`}
           title={z.target ? `${z.name}: click to choose another place` : 'Click to choose a Map group or shape'} onClick={e => actions.chooseZone(i, e.clientX, e.clientY)}>
-          <b>{i + 1}</b><span className="pf-zone-name">{z.name}</span><small>{placeOf(z)}</small>{shared.length > 0 && <em title={`Shares one picture with zone ${shared.map(n => n + 1).join(', ')}`}>⇄ {shared.map(n => n + 1).join(' ')}</em>}
+          <b>{i + 1}</b><span className="pf-zone-name">{z.name}</span><small>{placeOf(z) === z.name ? '' : placeOf(z)}</small>{shared.length > 0 && <em title={`Shares one picture with zone ${shared.map(n => n + 1).join(', ')}`}>⇄ {shared.map(n => n + 1).join(' ')}</em>}
         </button>;
       })}
       <div className="pf-zone pf-scenes-head">Scenes{set.scenes.length > 0 && <button type="button" className="pf-add" aria-label="Add scene" title={running ? 'End the show to add a scene' : 'Add a scene'} aria-disabled={running} disabled={set.scenes.length >= 16} onClick={actions.addScene}>+ Scene</button>}</div>

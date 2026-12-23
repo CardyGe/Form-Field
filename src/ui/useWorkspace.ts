@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
 import type { LibraryChip } from '../looks/looks';
-import type { PanelChip } from './shell/Library';
+import type { CreateChip, PanelChip } from './shell/Library';
 
 const KEY = 'formfield-workspace-v1';
 export const LIBRARY_WIDTH = { default: 232, min: 184, max: 360 } as const;
 const CHIPS: LibraryChip[] = ['all', 'show', 'presets', 'media', 'camera'];
-const PANEL_CHIPS: PanelChip[] = ['instruments', 'layer-presets', ...CHIPS];
+const CREATE_CHIPS: CreateChip[] = ['instruments', 'layer-presets', 'show'];
 const isLookChip = (chip: unknown): chip is LibraryChip => CHIPS.includes(chip as LibraryChip);
-/** `libraryChip` is the library's chip on Camera, Map and Perform; `libraryChipCreate` Create's, which may be one of its own two. */
-interface Preferences { layersExpanded: boolean; inspectorOpen: boolean; libraryShown: boolean; libraryWidth: number; libraryChip: LibraryChip; libraryChipCreate: PanelChip }
+const isCreateChip = (chip: unknown): chip is CreateChip => CREATE_CHIPS.includes(chip as CreateChip);
+/** `libraryChip` is the library's chip on Camera, Map and Perform; `libraryChipCreate` Create's. */
+interface Preferences { layersExpanded: boolean; inspectorOpen: boolean; libraryShown: boolean; libraryWidth: number; libraryChip: LibraryChip; libraryChipCreate: CreateChip }
 const defaults: Preferences = { layersExpanded: false, inspectorOpen: true, libraryShown: true, libraryWidth: LIBRARY_WIDTH.default, libraryChip: 'all', libraryChipCreate: 'instruments' };
 const clampWidth = (n: number) => Math.round(Math.min(LIBRARY_WIDTH.max, Math.max(LIBRARY_WIDTH.min, n)));
 
@@ -23,16 +24,14 @@ export function preferencesFrom(stored: unknown, windowWidth: number): Preferenc
     libraryShown: flag('libraryShown', windowWidth > 1100),
     libraryWidth: typeof value.libraryWidth === 'number' && Number.isFinite(value.libraryWidth) ? clampWidth(value.libraryWidth) : defaults.libraryWidth,
     libraryChip: isLookChip(value.libraryChip) ? value.libraryChip : defaults.libraryChip,
-    libraryChipCreate: PANEL_CHIPS.includes(value.libraryChipCreate as PanelChip) ? value.libraryChipCreate as PanelChip : defaults.libraryChipCreate,
+    // Before December 2026 Create also had the other workspaces' chips: its Presets is now the one list of them.
+    libraryChipCreate: value.libraryChipCreate === 'presets' ? 'layer-presets' : isCreateChip(value.libraryChipCreate) ? value.libraryChipCreate : defaults.libraryChipCreate,
   };
 }
-/**
- * One chip is remembered, as before: a chip of the looks chosen anywhere is the chip on every workspace, Create included.
- * Create's own two chips are remembered for Create alone and leave the chip of the other workspaces as it was.
- */
+/** Camera, Map and Perform share one chip; Create has its own. */
 export function chooseChip(value: Preferences, chip: PanelChip, inCreate: boolean): Preferences {
-  if (isLookChip(chip)) return { ...value, libraryChip: chip, libraryChipCreate: chip };
-  return inCreate ? { ...value, libraryChipCreate: chip } : value;
+  if (inCreate) return isCreateChip(chip) ? { ...value, libraryChipCreate: chip } : value;
+  return isLookChip(chip) ? { ...value, libraryChip: chip } : value;
 }
 function readPreferences(): Preferences {
   try { return preferencesFrom(JSON.parse(localStorage.getItem(KEY) ?? 'null'), window.innerWidth); } catch { return defaults; }

@@ -296,7 +296,7 @@ try {
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
     await page.getByLabel('Angle', { exact: true }).waitFor();
     assert.equal(await page.getByLabel('Centre X', { exact: true }).count(), 0, 'Across shows a centre');
-    await page.getByRole('button', { name: 'Torch', exact: true }).click();
+    await page.getByRole('group', { name: 'Start from' }).getByRole('button', { name: 'Torch', exact: true }).click();
     await page.getByLabel('Centre X', { exact: true }).waitFor();
     assert.equal(await page.getByLabel('Angle', { exact: true }).count(), 0, 'Rays shows an angle');
     await page.getByLabel('Glow', { exact: true }).fill('0.9');
