@@ -2,11 +2,13 @@
  * The Finish tab of a layer: a short list of the effects in use, a browser to add more, and one effect's controls at
  * a time. Studio's Finish tab and Map's Finish part both draw it.
  */
+import { moves } from '../react/links';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS } from '../core/finishing';
+import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, RAY_KEYS } from '../core/finishing';
 import { SLIT_MODES, SLIT_SHAPES, slitControlVisible } from '../rendering/slitscan';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
+import { moshActive } from '../rendering/datamosh';
 import { FINISH_GROUPS, pickerEffects, addFinishEffect, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, hasPower, powerLocked, printControlShown, printDisabledOptions, resetFinishEffect, toggleFinishEffect, type FinishEffect, type FinishGroup } from './finish-rack';
 import { FINISH_THUMBS } from './finish-thumbs';
 import type { Layer, ParameterDefinition } from '../shared/types';
@@ -14,6 +16,7 @@ import { ChoiceParameter, Parameter, SwatchPalette } from './LayerControls';
 import { LiquidSection, LumaWarpSection, MirrorSection, PolarSection, WarpSection } from './WarpSections';
 import { CharactersSection, LedSection, TilesSection } from './TileSections';
 import { SortSection } from './SortSection';
+import { DepthSection } from './DepthSection';
 import { StrataSection } from './StrataSection';
 import { CrtSection, DatabendSection, DropoutSection, JpegSection, VhsSection } from './SignalSections';
 import { ColourSplitSection, GradientMapSection, ColourBalanceSection, KeySection } from './ColourSections';
@@ -36,7 +39,7 @@ const PRINT_GROUPS: [string, string[]][] = [
 ];
 function PrintScreenBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: FinishProps) {
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
-  const on = (layer.params.printMix ?? 0) > 0 || !!layer.modulations.printMix;
+  const on = (layer.params.printMix ?? 0) > 0 || moves(layer, 'printMix');
   return <>
     {PRINT_GROUPS.map(([group, keys]) => {
       const shown = keys.filter(key => printControlShown(layer, key));
@@ -122,7 +125,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
     onChange={n => set(d.key, n)} onAnimate={animate && !(steps && d.step === 1) ? () => animate(d.key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
   const choice = (label: string, options: string[], key: string) => <ChoiceParameter label={label} name={label} options={options} value={p[key] ?? 0} onChange={n => set(key, n)} />;
   const opacity: ParameterDefinition = { key: 'opacity', label: 'Opacity', min: 0, max: 1, step: .01, default: 1, section: 'Material' };
-  const echoOn = (p.echo ?? 0) > 0 || !!mod.echo;
+  const echoOn = (p.echo ?? 0) > 0 || moves(layer, 'echo');
   const sectionProps = { layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds };
   const slitChoice = (key: string, label: string, options: string[]) => slitControlVisible(layer, key) && <ChoiceParameter key={key} label={label} name={label} options={options} value={p[key] ?? 0} onChange={n => set(key, n)} />;
   const slitRows = (keys: string[]) => definitions.filter(d => keys.includes(d.key) && slitControlVisible(layer, d.key)).map(d => row(d, true));
@@ -172,13 +175,17 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       case 'print': return <PrintScreenSection {...sectionProps} />;
       case 'sort': return <SortSection {...sectionProps} />;
       case 'strata': return <StrataSection {...sectionProps} />;
+      case 'pop': return <DepthSection {...sectionProps} keys={POP_KEYS} />;
+      case 'raster': return <DepthSection {...sectionProps} keys={RASTER_KEYS} />;
+      case 'rays': return <DepthSection {...sectionProps} keys={RAY_KEYS} />;
+      case 'mosh': return definitions.filter(d => MOSH_KEYS.includes(d.key) && (d.key === 'moshAmount' || moshActive(layer))).map(d => row(d, true));
       case 'vhs': return <VhsSection {...sectionProps} />;
       case 'drop': return <DropoutSection {...sectionProps} />;
       case 'crt': return <CrtSection {...sectionProps} />;
       case 'jpeg': return <JpegSection {...sectionProps} />;
       case 'databend': return <DatabendSection {...sectionProps} />;
-      case 'glow': return <>{definitions.filter(d => GLOW_KEYS.includes(d.key) && (d.key === 'glowMix' || (p.glowMix ?? 0) > 0 || !!mod.glowMix) && ((d.key !== 'glowStreakAngle' && d.key !== 'glowStreakShape') || (p.glowStreak ?? 0) > 0 || !!mod.glowStreak) && d.key !== 'glowStreakShape').map(d => row(d, true))}
-        {((p.glowMix ?? 0) > 0 || !!mod.glowMix) && ((p.glowStreak ?? 0) > 0 || !!mod.glowStreak) && choice('Streak shape', ['Line', 'Cross'], 'glowStreakShape')}</>;
+      case 'glow': return <>{definitions.filter(d => GLOW_KEYS.includes(d.key) && (d.key === 'glowMix' || (p.glowMix ?? 0) > 0 || moves(layer, 'glowMix')) && ((d.key !== 'glowStreakAngle' && d.key !== 'glowStreakShape') || (p.glowStreak ?? 0) > 0 || moves(layer, 'glowStreak')) && d.key !== 'glowStreakShape').map(d => row(d, true))}
+        {((p.glowMix ?? 0) > 0 || moves(layer, 'glowMix')) && ((p.glowStreak ?? 0) > 0 || moves(layer, 'glowStreak')) && choice('Streak shape', ['Line', 'Cross'], 'glowStreakShape')}</>;
       case 'flat': return definitions.filter(d => TOON_KEYS.includes(d.key) && (d.key === 'toonMix' || (p.toonMix ?? 0) > 0) && (d.key !== 'toonOutlineColor' || (p.toonOutline ?? 0) > 0)).map(d => row(d, true));
       case 'time': return <>{slitRows(['slitShift', 'slitSpan'])}
         {slitChoice('slitMode', 'Time mode', SLIT_MODES)}

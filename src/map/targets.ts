@@ -5,11 +5,8 @@
  *   source.<id>.param.<layer>.<setting>
  * A target's range comes from the shape's own rules, or from the instrument's parameter definitions.
  */
-import { ORBIT_CHOICES } from '../core/orbital';
-import { MERIDIAN_UNLINKED } from '../meridian/parameters';
-import { MORPH_CHOICES } from '../morphogen/studio';
-import { readParameterDefinitions, scopeParameterVisible, surfaceParameterVisible, visibleParameterDefinitions } from '../core/project';
-import type { Layer, ParameterDefinition } from '../shared/types';
+import { activeParameterLink, canLinkParameter, reactable } from '../core/linkable';
+import { readParameterDefinitions, visibleParameterDefinitions } from '../core/project';
 import { BRIGHTNESS_MAX, LIVE_SOURCE_ID, SPEED_RANGE, ZOOM_RANGE, isVideoId, type ShowDocument } from './show';
 import type { Link } from '../react/links';
 import type { EditAction } from './editor';
@@ -36,22 +33,7 @@ export function parseTarget(target: string): Target | null {
   return null;
 }
 
-export function canLinkParameter(layer: Layer, key: string): boolean {
-  // A link would jump the lines, or lift the cap that Safety sets.
-  if (key === 'strataFlow' || key === 'strataColourFlow' || key === 'strataSafety') return false;
-  if (layer.kind === 'orbital') return !(key in ORBIT_CHOICES) && !['orbitRecall', 'orbitCount', 'orbitArms', 'orbitTurns', 'orbitCycles', 'orbitBackgroundCycles', 'orbitColourCycles'].includes(key);
-  if (layer.kind === 'surface' && ['foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'foldMorphTime', 'foldMorphHold', 'foldMorphAngle'].includes(key)) return false;
-  if (layer.kind === 'meridian') return !MERIDIAN_UNLINKED.includes(key);
-  // A sound link on a choice would jump between flow types, forms or palettes, and Quality restarts the solver ladder.
-  if (layer.kind === 'morphogen') return !(key in MORPH_CHOICES);
-  return layer.kind !== 'scope' || key !== 'scopeMode' && key !== 'emberPhrases';
-}
-
-/** A link for an inactive family stays in the show until that family is used again. */
-export function activeParameterLink(layer: Layer, key: string): boolean {
-  return canLinkParameter(layer, key) && (layer.kind !== 'scope' || scopeParameterVisible(layer.params, key))
-    && (layer.kind !== 'surface' || surfaceParameterVisible(layer.params, key));
-}
+export { activeParameterLink, canLinkParameter, reactable };
 
 /** The target's range, or null when what it names is not in the show. */
 export function targetRange(show: Pick<ShowDocument, 'shapes' | 'sources'> & { videos?: ShowDocument['videos'] }, target: string): { min: number; max: number; label: string } | null {
@@ -130,12 +112,6 @@ export function targetOptions(show: Pick<ShowDocument, 'shapes' | 'sources'>): {
     });
   }
   return out;
-}
-
-/** Whether a setting can follow sound: preparation settings, the seed and whole-number choices only change by restarting. */
-export function reactable(d: Pick<ParameterDefinition, 'key' | 'step' | 'preparation'>): { ok: true } | { ok: false; why: 'restarts' } {
-  if (d.key === 'moveRecall') return { ok: true }; // A pad choosing a slot: it never restarts anything.
-  return d.preparation || d.key === 'seed' || d.step >= 1 ? { ok: false, why: 'restarts' } : { ok: true };
 }
 
 /** The links a shape's Sound tab lists: on the shape itself, and on the effect it plays (Live's live in Live's settings). */

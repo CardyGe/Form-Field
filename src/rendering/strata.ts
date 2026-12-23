@@ -6,6 +6,7 @@
  * shaders. StrataPass.ts owns the targets and runs them. Lengths are in frame heights and y points up, so every output
  * size gives the same lines.
  */
+import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 import { STRATA_KEYS } from '../core/finishing';
 import { RING_TIERS } from '../core/rings';
@@ -19,7 +20,7 @@ export const STRATA_COLOUR_HZ = [.5, 1, Infinity];
 const TAU = Math.PI * 2;
 
 type Params = Record<string, number>;
-type Shown = Pick<Layer, 'kind' | 'params' | 'modulations'>;
+type Shown = Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const num = (p: Params, key: string, fallback: number) => Number.isFinite(p[key]) ? p[key] : fallback;
 
@@ -28,8 +29,8 @@ export function supportsStrata(layer: Pick<Layer, 'kind'>): boolean { return lay
 /** The Strata instrument is this pass: always on, with its controls in the instrument's own panel, not in Finish. */
 export function ownsStrata(layer: Pick<Layer, 'kind'>): boolean { return layer.kind === 'strata'; }
 
-const on = (layer: Shown) => ownsStrata(layer) || (layer.params.strataAmount ?? 0) > 0 || !!layer.modulations.strataAmount;
-export function strataActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean { return supportsStrata(layer) && on(layer); }
+const on = (layer: Shown) => ownsStrata(layer) || (layer.params.strataAmount ?? 0) > 0 || moves(layer, 'strataAmount');
+export function strataActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean { return supportsStrata(layer) && on(layer); }
 
 /** Whether a control applies, given the layer's other choices. Strata itself is always shown, but not on the Strata instrument; unknown keys are not. */
 export function strataControlVisible(layer: Shown, key: string): boolean {

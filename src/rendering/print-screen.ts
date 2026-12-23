@@ -5,6 +5,7 @@
  * rules for when it runs and the maths that decides how big each mark is, so
  * they can be tested; the shader mirrors these functions line for line.
  */
+import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 import { BLUE_NOISE_BASE64 } from './blue-noise-data';
 import { RETRO_PALETTES } from './tiles';
@@ -18,8 +19,8 @@ export function supportsPrint(layer: Pick<Layer, 'kind'>): boolean {
   return layer.kind !== 'graphic';
 }
 
-export function printActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
-  return supportsPrint(layer) && ((layer.params.printMix ?? 0) > 0 || !!layer.modulations.printMix);
+export function printActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
+  return supportsPrint(layer) && ((layer.params.printMix ?? 0) > 0 || moves(layer, 'printMix'));
 }
 
 /** Screen geometry in frame units, independent of the render size: `cells` per

@@ -22,7 +22,7 @@ function midiShown(engine: ReactivityEngine): MidiShown {
 }
 
 /** Sound in, as four small bars drawn on a canvas, and the MIDI controller. Click for the sound input, MIDI and tempo source. */
-export function SoundMidi() {
+export function SoundMidi({ linked }: { /** The composition open in Create has a link that listens to sound. */ linked: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const meter = useMemo(() => new MeterStore(), []);
   const [midi, setMidi] = useState<MidiShown>(NO_MIDI);
@@ -30,7 +30,7 @@ export function SoundMidi() {
   // The top bar clips what overflows it, so the menu is placed on the window from the button.
   const [at, setAt] = useState({ top: 0, right: 0 });
   const [engine, setEngine] = useState<ReactivityEngine | null>(null);
-  const wantsSound = useSyncExternalStore(onShowChange, () => linksNeedSound(currentShow().links));
+  const wantsSound = useSyncExternalStore(onShowChange, () => { const show = currentShow(); return linksNeedSound([...show.links, ...show.sources.flatMap(s => s.project.layers.flatMap(l => l.links ?? []))]); }) || linked;
   const [noInput, setNoInput] = useState(() => loadPrefs().audioDevice === null);
   const box = useRef<HTMLDivElement>(null);
   // Open: the engine runs so the meters move; closed, nothing here keeps it (or the microphone) going.

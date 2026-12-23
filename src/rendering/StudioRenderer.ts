@@ -14,6 +14,7 @@ import { KaleidoscopeRenderer, kaleidoscopeInputMode } from './KaleidoscopeRende
 import { graphicRenderPlan } from './graphic-view';
 import { imageFit, sourceViewMatrix } from './source-view';
 import { EXRExporter, ZIP_COMPRESSION } from 'three/addons/exporters/EXRExporter.js';
+import { LayerLinks, withoutLayerLinks } from '../core/layer-links';
 import { evaluateLayer, frameCount, phaseAtFrame } from '../core/timeline';
 import { echoAppliedInSource, echoFade, echoSettings, feedbackActive, feedbackFragment, frameAtPhase, historyFrames, kaleidoscopeInput, supportsFeedback } from './feedback';
 import { channelSliceCounts, echoWeights, previewSliceScale, slicePhase, sliceWarpScale, slitActive, slitFragment, sliceDelays, sliceSourceRenders, supportsSlitScan } from './slitscan';
@@ -44,6 +45,10 @@ import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks'
 import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, supportsSort, swingRange } from './sort';
 import { StrataHold, ownsStrata, strataActive, strataSettings, supportsStrata } from './strata';
 import { StrataPass } from './StrataPass';
+import { DatamoshPass } from './DatamoshPass';
+import { DepthPass } from './DepthPass';
+import { popActive, rasterActive, raysActive, supportsDepth } from './depth';
+import { moshActive, moshKey, supportsMosh } from './datamosh';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
 import { packDroplets, liquidPackKey, LIQUID_BINS, LIQUID_SLOTS } from './liquid-pack';
@@ -351,6 +356,9 @@ export class StudioRenderer {
   private readonly wanted = new Set<Finish>();
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
+  private readonly layerLinks = new LayerLinks();
+  private mosh: DatamoshPass | null = null;
+  private depth: DepthPass | null = null;
   private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
@@ -887,6 +895,10 @@ export class StudioRenderer {
     if (revision === this.prepareRevision) await this.compileKaleidoscope(project);
     if (revision === this.prepareRevision) await this.compileSort(project);
     if (revision === this.prepareRevision) await this.compileStrata(project);
+    if (revision === this.prepareRevision && project.layers.some(layer => layer.visible && moshActive(layer))) await this.compileAhead([this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs]);
+    const shown = (active: (layer: Layer) => boolean) => project.layers.some(layer => layer.visible && active(layer)), depth = () => this.depth ??= new DepthPass();
+    if (revision === this.prepareRevision && (shown(popActive) || shown(rasterActive) || shown(raysActive))) await this.compileAhead([
+      ...(shown(popActive) ? depth().popPrograms : []), ...(shown(rasterActive) ? depth().rasterPrograms : []), ...(shown(raysActive) ? depth().rayPrograms : [])]);
     this.assertUsable();
     for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && number(layer, 'layout', 0) < 2.5 && revision === this.prepareRevision) {
       await this.oilPattern.warm(oilPatternSeed(layer), () => new Promise(resolve => setTimeout(resolve, 4)),
@@ -993,6 +1005,10 @@ export class StudioRenderer {
       const [lay, sum, ink] = (this.strata ??= new StrataPass()).programs;
       return [{ program: lay, into: 'floats' }, { program: sum, into: 'floats' }, ...colour(ink)];
     } },
+    { keys: ['moshAmount'], takes: supportsMosh, passes: () => colour(this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs) },
+    { keys: ['popAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).popPrograms) },
+    { keys: ['rasterAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rasterPrograms) },
+    { keys: ['rayAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rayPrograms) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === 0, passes: () => colour(this.slit) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === TIME_MEDIAN, passes: () => colour(this.copy, this.timeMedian) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && ![0, TIME_MEDIAN].includes(timeMode(layer.params.slitMode)), passes: () => colour(this.timeGather) },
@@ -1552,7 +1568,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const strata = strataActive(original) ? this.strataSource(layer, warped, wrapped, width, height) : warped;
       const lensed = lensActive(original) ? this.lensSource(original, layer, strata, wrapped, width, height) : strata;
       const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
-      const finished = tilesActive(original) ? this.tileSource(original, layer, sorted, wrapped, width, height) : sorted;
+      const deep = popActive(original) || rasterActive(original) || raysActive(original) ? this.depthSource(original, layer, sorted, wrapped, width, height) : sorted;
+      const finished = tilesActive(original) ? this.tileSource(original, layer, deep, wrapped, width, height) : deep;
       const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
       // Exports always use the full compositor; a live untouched Smoke Cloud does not need its cost at 4K.
       // A layer with a tile amount above zero is not untouched, so only the plain source reaches this path.
@@ -1828,6 +1845,14 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // An animated amount can rest at zero, where there is nothing to do.
     if (settings.amount <= 0) return source;
     return (this.strata ??= new StrataPass()).render(source, settings, width, height, this.maxTargetSize, (m, t) => this.draw(m, t));
+  }
+
+  /** Depth, Raster lines, then Light rays: on the layer's own colours, before anything rebuilds it from cells or damages its signal. */
+  private depthSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    const pass = this.depth ??= new DepthPass(), draw = (m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget) => this.draw(m, t);
+    if (popActive(original)) source = pass.renderPop(source, layer.params, phase, width, height, draw);
+    if (rasterActive(original)) source = pass.renderRaster(source, layer.params, layer.palette, phase, width, height, this.renderer, draw);
+    return raysActive(original) ? pass.renderRays(source, layer.params, phase, width, height, draw) : source;
   }
 
   /**
@@ -2440,9 +2465,21 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // Hashes key on the loop frame, so warm-ups replay identical glitches.
     u.uFrame.value = frameAtPhase(phase, total);
     this.draw(this.feedback, to);
+    if (!moshActive(original)) return;
+    const frame = frameAtPhase(phase, total), at = { frame, total, ...moshKey(frame, total, number(layer, 'moshKeys', 4)) }, jump = number(layer, 'moshJump', 0) % 1;
+    // A run can start from another moment of the loop: that moment's plain picture, drawn once here.
+    (this.mosh ??= new DatamoshPass()).step(from, to, layer.params, at, (mat, out) => this.draw(mat, out), this.copyInto,
+      () => jump ? this.plainSource(original, phaseAtFrame(Math.round(frame + jump * total) % total, total), duration) : to.texture);
   }
 
+  private readonly copyInto = (source: THREE.Texture, to: THREE.WebGLRenderTarget): void => {
+    this.copy.uniforms.uImage.value = source;
+    this.draw(this.copy, to);
+    this.copy.uniforms.uImage.value = null;
+  };
+
   private clearTarget(rt: THREE.WebGLRenderTarget): void {
+    this.mosh?.forget(rt);
     this.renderer.setRenderTarget(rt); this.renderer.setClearColor(0, 0); this.renderer.clear();
   }
 
@@ -2485,7 +2522,11 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // Animated feedback needs the longest memory it reaches during the loop.
     let full = 0;
     for (let k = 0; k < 16; k++) full = Math.max(full, historyFrames(echoSettings(evaluateLayer(original, k * TAU / 16), k * TAU / 16)));
-    const previewWarmup = Math.min(full, PREVIEW_WARMUP);
+    // Playing, a mosh simply starts from the picture it finds: only a trail needs a run-up.
+    const previewWarmup = Math.min(full, PREVIEW_WARMUP), moshed = moshActive(original);
+    // A moshed frame is all that has happened since its whole picture, which itself needs the echo behind it.
+    if (moshed) full += moshKey(frame, total, number(original, 'moshKeys', 4)).since;
+    const shown = () => moshed ? this.mosh!.texture(state.current) : state.current.texture;
     let warmed = false;
     const changed = key !== state.key;
     const distance = state.frame < 0 ? Infinity : (frame - state.frame + total) % total;
@@ -2497,7 +2538,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
 
     if (this.exactFeedback) {
       state.settle = null;
-      if (!changed && state.exact && distance === 0) return state.current.texture;
+      if (!changed && state.exact && distance === 0) return shown();
       if (!changed && state.exact && distance === 1) this.feedbackRun(original, state, frame, frame, total, duration);
       else warmUp(full);
     } else if (distance === 0 && !changed) {
@@ -2517,7 +2558,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     } else if (!paused && this.liveLoop !== undefined && state.frame >= 0) {
       // On the wall the clock itself takes long strides (a loop locked to one beat) or steps back a little (a detected beat):
       // the trail goes on, with the newest frames of a stride or the one frame stepped back to. A restart says so (restartFeedback).
-      this.feedbackRun(original, state, distance > total / 2 ? frame : frame - previewWarmup + 1, frame, total, duration);
+      this.feedbackRun(original, state, distance > total / 2 ? frame : frame - Math.max(1, previewWarmup) + 1, frame, total, duration);
       state.exact = false; state.settle = null;
     } else {
       warmUp(previewWarmup);
@@ -2527,7 +2568,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     state.key = key; state.frame = frame;
     // The frame that warmed up has done enough: the settle starts on the next, so a jump never costs both at once.
     if (!warmed) this.advanceSettle(original, state, key, frame, total, duration);
-    return state.current.texture;
+    return shown();
   }
 
   /** The composition starts again from the top: its next frame does not continue the trail it had. */
@@ -2540,6 +2581,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       moved.setSize(this.width, this.height);
       this.copy.uniforms.uImage.value = old.texture;
       this.draw(this.copy, moved);
+      this.mosh?.carry(old, moved, this.copyInto);
       old.dispose();
     }
     this.copy.uniforms.uImage.value = null;
@@ -2602,7 +2644,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   }
 
   private disposeFeedback(state: FeedbackState): void {
-    for (const rt of [state.current, state.next, ...(state.spare ?? [])]) rt.dispose();
+    for (const rt of [state.current, state.next, ...(state.spare ?? [])]) { this.mosh?.free(rt); rt.dispose(); }
   }
 
   /**
@@ -2649,6 +2691,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.releaseJpeg();
     });
     for (const id of this.strataHolds.keys()) if (!project.layers.some(layer => layer.id === id)) this.strataHolds.delete(id);
+    this.rest('depth', !!this.depth && unused(popActive) && unused(rasterActive) && unused(raysActive), () => this.depth?.release());
     this.rest('strata', !!this.strata && unused(strataActive), () => this.strata?.release());
     this.rest('sort', !!this.sortTargets && unused(sortActive), () => this.releaseSort());
     this.rest('solid', !!this.solid && unused(drawsSolid), () => { this.solid?.dispose(); this.solid = null; });
@@ -2685,15 +2728,19 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
 
   /**
    * What Meridian hears on the next drawn frame, from Map: the same signals and rule as the Studio preview, with the time since
-   * this source last drew, which stands still under Freeze. Allocates nothing, and is not part of the composition.
+   * this source last drew, which stands still under Freeze, and the wall's Output guard. Allocates nothing, and is not part of the composition.
    */
-  setPerformanceSignals(signals: Readonly<Record<string, number>>, dt: number): void {
+  setPerformanceSignals(signals: Readonly<Record<string, number>>, dt: number, guard: boolean): void {
     const external = signals['tempo.external'] === 1;
     this.meridianRuntime.signals = external || signals['audio.level'] !== undefined ? signals : undefined;
     this.meridianRuntime.externalTempo = external;
     this.meridianRuntime.dt = dt;
+    this.meridianRuntime.guard = guard;
     this.performanceSet = true;
   }
+
+  /** Where a layer's own link has moved this setting on the last frame drawn; undefined when none does. */
+  linkedValue(layerId: string, key: string): number | undefined { return this.layerLinks.value(layerId, key); }
 
   render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
@@ -2706,6 +2753,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.meridianRuntime.signals = audio && (audio.externalTempo || audio.signals['audio.level'] !== undefined) ? audio.signals : undefined;
       this.meridianRuntime.externalTempo = audio?.externalTempo === true;
       this.meridianRuntime.dt = undefined;
+      this.meridianRuntime.guard = undefined;
     }
     const w = width ?? Math.max(1, Math.round(this.canvas.clientWidth || this.canvas.width || 960));
     const h = height ?? Math.max(1, Math.round(this.canvas.clientHeight || this.canvas.height || 540));
@@ -2721,11 +2769,12 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const state = this.gate.on ? this.drawState() : null;
     try {
       const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
-      this.beginFoldFrame(project, sound?.now ?? performance.now(), sound?.signals);
+      const driven = this.layerLinks.apply(project, sound?.signals, sound?.now ?? performance.now(), phase, !playing);
+      this.beginFoldFrame(driven, sound?.now ?? performance.now(), sound?.signals);
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
       this.instruments.tunnelSound = audio ? this.tunnelAudio?.advance(audio.signals, audio.now) : this.tunnelAudio;
       this.liveLoop = sound?.loop === undefined ? undefined : sound.loop;
-      this.renderFrame(this.holdUnbuilt(project, phase), phase, w, h, smoke, tileSignals, orbitalClock);
+      this.renderFrame(this.holdUnbuilt(driven, phase), phase, w, h, smoke, tileSignals, orbitalClock);
       this.liveLoop = undefined;
       // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
       // only when the size changes.
@@ -2752,6 +2801,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    */
   private renderOutput(project: Project, phase: number, width: number, height: number, supersample = 1): THREE.WebGLRenderTarget {
     if (![1, 2, 3].includes(supersample)) throw new Error('Supersampling must be 1×, 2× or 3×.');
+    // There is no sound to follow here: linked settings are drawn as they are set.
+    project = withoutLayerLinks(project);
     if (supersample === 1) { this.renderFrame(project, phase, width, height); return this.linearOutput; }
     const sourceWidth = width * supersample, sourceHeight = height * supersample;
     if (sourceWidth > this.maxTargetSize || sourceHeight > this.maxTargetSize) {
@@ -2833,6 +2884,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.lensTarget?.dispose(); this.lensTarget = null; this.lens.dispose();
     this.releaseWarp(); for (const program of [this.warp, this.current, this.driver, this.driverBlur]) program.dispose();
     this.strata?.dispose(); this.strata = null;
+    this.mosh?.dispose(); this.mosh = null;
+    this.depth?.dispose(); this.depth = null;
     this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs(); this.tile.dispose(); this.cellColour.dispose();
     for (const output of this.signalTargets ?? []) output.dispose();
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();

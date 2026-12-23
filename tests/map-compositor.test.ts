@@ -65,3 +65,21 @@ test('a video no shape on the wall shows is held, and plays again when one does'
   assert.deepEqual(tick(show({ sourceId: 'video-v' }), ['another']), { held: 1, played: 0 }, 'soloed away');
   assert.deepEqual(tick(show({ sourceId: 'video-v' })), { held: 0, played: 1 });
 });
+
+test('the Output guard switches every wall limiter, mid-show too, and off drops the dimming at once', async () => {
+  const { c } = await stage(), limited: string[] = [], corrections: number[][] = [];
+  c.gpu.limitStage = (_dt: number, _fade: number, prime: boolean) => { limited.push(prime ? 'prime' : 'limit'); return true; };
+  c.gpu.setOutputCorrection = (gain: number, red: number) => { corrections.push([gain, red]); };
+  c.gpu.collectFlashProbe = () => null; let probes = 0; c.gpu.requestFlashProbe = () => { probes++; return true; };
+  const guards: boolean[] = []; c.live = { setGuard: (on: boolean) => { guards.push(on); } };
+  // A guarded Meridian look somewhere in the show, as a saved clip asks for.
+  c.setShow({ ...show({ sourceId: 'A' }), guardWall: true }, projects);
+  c.limitFlashes(0, true);
+  assert.deepEqual([c.guardPolicy.on, limited.length, probes, c.wallLimiterReport().on], [false, 0, 0, false]);
+  c.setOptions({ ...c.options, flashGuard: true });
+  c.limitFlashes(16, true);
+  assert.deepEqual([c.guardPolicy.on, limited, probes, c.wallLimiterReport().on, guards], [true, ['prime'], 1, true, [true]]);
+  c.flashCorrection = { gain: .2, redScale: .5 };
+  c.setOptions({ ...c.options, flashGuard: false });
+  assert.deepEqual([c.guardPolicy.on, c.limiterFade, corrections.at(-1), c.flashCorrection, guards], [false, 0, [1, 1], { gain: 1, redScale: 1 }, [true, false]]);
+});

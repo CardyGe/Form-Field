@@ -44,6 +44,8 @@ export interface MeridianRuntime {
   duration?: number;
   /** The tempo comes from MIDI, tap or a fixed number rather than from the sound. */
   externalTempo?: boolean;
+  /** False on a wall whose Output guard is off: the layers' own Flash Guard then does nothing. Otherwise each layer's switch decides. */
+  guard?: boolean;
   /**
    * Meridian Live: called in the live preview once Evolve has drawn its list and before it is shown, with the Conductor's frame,
    * so people can move the structure on the same clock. `capacity` is the list's room for the marks it adds.
@@ -328,6 +330,7 @@ export class MeridianRenderer {
    */
   beginComposition(project: Project, phase: number, width: number, height: number, duration: number, exporting: boolean, runtime: MeridianRuntime): void {
     this.compositionStamp++;
+    const isGuarded = (params: Readonly<Record<string, number>>): boolean => runtime.guard !== false && read(params, 'safetyFlashGuard') >= .5;
     this.evaluated.clear();
     const settings = this.guardSettings;
     settings.safetyFlashGuard = 0; settings.safetyMaxFlashes = 3; settings.safetyRedLimit = 1; settings.safetyFullField = 1;
@@ -338,7 +341,7 @@ export class MeridianRenderer {
       this.evaluated.set(original.id, evaluateLayer(original, phase));
       count++;
       const p = original.params;
-      if (read(p, 'safetyFlashGuard') >= .5) {
+      if (isGuarded(p)) {
         settings.safetyFlashGuard = 1;
         settings.safetyMaxFlashes = Math.min(settings.safetyMaxFlashes, read(p, 'safetyMaxFlashes'));
         settings.safetyRedLimit = Math.min(settings.safetyRedLimit, read(p, 'safetyRedLimit'));
@@ -359,7 +362,7 @@ export class MeridianRenderer {
         this.loadLive(layer, original.params);
         this.prepareEvolve(layer, phase, width, height, runtime, entry);
         entry.stamp = this.compositionStamp; entry.phase = phase;
-        this.measureEntry(layer, entry, width, height, read(original.params, 'safetyFlashGuard') >= .5, original.params);
+        this.measureEntry(layer, entry, width, height, isGuarded(original.params), original.params);
       }
       this.lightGrid.finish();
       const now = performance.now(), dt = runtime.dt ?? (this.lastComposition === null ? 1 / 60 : Math.min(.25, Math.max(0, (now - this.lastComposition) / 1000)));
@@ -369,7 +372,7 @@ export class MeridianRenderer {
     }
     for (let i = 0; i < project.layers.length; i++) {
       const original = project.layers[i];
-      if (isEvolveLayer(original)) { const entry = this.entryFor(original.id); const guarded = read(original.params, 'safetyFlashGuard') >= .5; entry.gain = guarded ? gain : 1; entry.saturation = guarded ? this.guardSaturation : Infinity; if (exporting) entry.stamp = this.compositionStamp; }
+      if (isEvolveLayer(original)) { const entry = this.entryFor(original.id); const guarded = isGuarded(original.params); entry.gain = guarded ? gain : 1; entry.saturation = guarded ? this.guardSaturation : Infinity; if (exporting) entry.stamp = this.compositionStamp; }
     }
   }
 

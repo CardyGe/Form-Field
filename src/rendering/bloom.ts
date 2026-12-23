@@ -5,6 +5,7 @@
  * size, so the glow is the same share of the frame in the preview and in a 4K
  * export. Each level is half the one before and so blurs twice as wide.
  */
+import { moves } from '../react/links';
 import * as THREE from 'three';
 import type { Layer } from '../shared/types';
 import { fullscreenVertex } from './shaders';
@@ -33,8 +34,8 @@ export function supportsGlow(layer: Pick<Layer, 'kind'>): boolean {
   return layer.kind !== 'graphic' && layer.kind !== 'scope' && layer.kind !== 'smokecloud' && layer.kind !== 'meridian' && layer.kind !== 'morphogen';
 }
 
-export function glowActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
-  return supportsGlow(layer) && ((layer.params.glowMix ?? 0) > 0 || !!layer.modulations.glowMix);
+export function glowActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
+  return supportsGlow(layer) && ((layer.params.glowMix ?? 0) > 0 || moves(layer, 'glowMix'));
 }
 
 /** Size of a blur level. A small render has fewer lines than the level calls

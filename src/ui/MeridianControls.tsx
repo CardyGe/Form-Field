@@ -238,7 +238,7 @@ function PulseStrip({ layer, setParam, onStart, onEnd }: { layer: Layer; setPara
     </> : <>
       {number('scorePulseBars', 'Bars', style === 0)}
       <button className={`m-pulse-loop ${looping ? 'is-on' : ''}`} aria-pressed={looping} disabled={style !== 0} title={definition('scoreLoopPhrase').description} onClick={() => setParam('scoreLoopPhrase', looping ? 0 : 1)}>Loop phrase</button>
-      <p className="m-style-note" role="note">{style === 0 ? 'Pulse' : 'Dense'} is not checked for flashing in this preview or in exports. On a Map wall or the Live output, the wall's flash limiter covers it.</p>
+      <p className="m-style-note" role="note">{style === 0 ? 'Pulse' : 'Dense'} is not checked for flashing in this preview or in exports. On a Map wall or the Live output, the Output guard covers it while it is on.</p>
     </>}
   </section>;
 }
@@ -263,7 +263,7 @@ function MusicBlock({ slot }: { slot: ReactNode }) {
 function FlashGuardControl({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const [asking, setAsking] = useState(false), on = value >= .5;
   if (!on) return <div className="m-guard is-off"><strong>Meridian flash guard off</strong><button className="m-capture" onClick={() => onChange(1)}>Turn on</button></div>;
-  if (asking) return <div className="m-guard" role="alertdialog" aria-label="Turn off Meridian flash guard?"><span>Meridian will no longer limit large bright flashes. Exports and the Studio preview have no other limiter; a Map wall and the Live output keep only a basic whole-picture limiter. This can harm people with photosensitive epilepsy.</span>
+  if (asking) return <div className="m-guard" role="alertdialog" aria-label="Turn off Meridian flash guard?"><span>Meridian will no longer limit large bright flashes. Exports and the Studio preview have no other limiter; a Map wall and the Live output are limited only while the Output guard is on. This can harm people with photosensitive epilepsy.</span>
     <button className="m-capture" onClick={() => setAsking(false)}>Keep on</button><button className="m-capture" onClick={() => { setAsking(false); onChange(0); }}>Turn off</button></div>;
   return <div className="m-guard"><span>Meridian flash guard on</span><button className="m-capture" onClick={() => setAsking(true)}>Turn off…</button></div>;
 }

@@ -1,10 +1,11 @@
+import { moves } from './links';
 import type { Layer } from '../shared/types';
 import type { Signals } from './signals';
 import { SPECTRUM_BANDS } from './features';
 
 /** The spectrum's signals, low to high. */
 export const SPECTRUM_INPUTS = Array.from({ length: SPECTRUM_BANDS }, (_, i) => `audio.band.${i}`);
-export const usesTunnelAudio = (layer: Layer): boolean => layer.visible && layer.kind === 'soundtunnel' && (layer.params.soundReact > 0 || !!layer.modulations.soundReact);
+export const usesTunnelAudio = (layer: Layer): boolean => layer.visible && layer.kind === 'soundtunnel' && (layer.params.soundReact > 0 || moves(layer, 'soundReact'));
 
 /** 12 s of history: the longest tunnel at the longest Sound delay. */
 const RATE = 60, ROWS = RATE * 12, HEARD = .08, HOLD = 2;
