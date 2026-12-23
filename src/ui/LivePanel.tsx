@@ -98,7 +98,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
             {s.source.kind === 'camera' && ['lost', 'none', 'error'].includes(state.status) && <button className="secondary-button live-wide" onClick={live.retry}>Try the camera again</button>}
           </div>
           {!s.reverse.on && <LiveCheck help="On when the camera faces the people"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror</LiveCheck>}
-          <LiveCheck help="For a camera and projector behind people, facing the wall. The picture grows out of them and never lands on them."><input aria-label="Reverse" type="checkbox" checked={s.reverse.on} onChange={e => { if (live.view === 'wall') live.setView('art'); setReverse({ on: e.target.checked }); }} />Reverse</LiveCheck>
+          <LiveCheck help="For a camera and projector behind people, facing the wall. The picture grows out of them and never lands on them. Opening the output takes the wall dark, then white, for a moment to line up."><input aria-label="Reverse" type="checkbox" checked={s.reverse.on} onChange={e => { if (live.view === 'wall') live.setView('art'); setReverse({ on: e.target.checked }); }} />Reverse</LiveCheck>
           {s.reverse.on && <>
             <Slider label="Gap" value={s.reverse.gap} min={REVERSE_GAP.min} max={REVERSE_GAP.max} step={.005} reset={REVERSE_GAP.default} onChange={gap => setReverse({ gap })} />
             <p className="live-status cam-status" data-tone={live.wallSearch && live.wallSearch !== 'searching' ? 'warn' : s.reverse.wall && !live.wallSearch ? 'ok' : 'wait'} role="status">{wallLine}</p>
@@ -125,12 +125,12 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
         {findingPeople && <section className="cam-sec live-people" aria-label="Finding people">
           <h3>Finding people</h3>
           <LiveCheck help={live.outputOpen ? 'Close the output to adjust tracking.' : 'Blue is a person; pink is their outline. Only ever shown here.'}><input aria-label="Show people" type="checkbox" disabled={live.outputOpen} checked={live.view === 'people'} onChange={e => live.setView(e.target.checked ? 'people' : 'art')} />Show people</LiveCheck>
-          {(smoke || (signal && !s.signal.keepStill)) && s.people.ignoreStillSeconds !== null && <Slider label="Ignore still objects" value={s.people.ignoreStillSeconds} min={IGNORE_STILL.min} max={IGNORE_STILL.max} step={1} reset={IGNORE_STILL.default} unit=" s" onChange={v => setPeople({ ignoreStillSeconds: v })} />}
-          {(smoke || (signal && !s.signal.keepStill)) && <LiveCheck help="Off: anything the camera thinks is a person counts, even a poster."><input aria-label="Ignore still objects off" type="checkbox" checked={s.people.ignoreStillSeconds === null} onChange={e => setPeople({ ignoreStillSeconds: e.target.checked ? null : IGNORE_STILL.default })} />Count still objects too</LiveCheck>}
-          <LiveCheck help="Only counts what differs from the empty room. Needs a fixed camera and steady light."><input aria-label="Use empty room" type="checkbox" checked={s.people.useEmptyRoom} onChange={e => setPeople({ useEmptyRoom: e.target.checked })} />Use empty room</LiveCheck>
-          {s.people.useEmptyRoom && <button className="secondary-button live-wide" onClick={live.captureRoom}>Capture empty room</button>}
+          {!s.reverse.on && (smoke || (signal && !s.signal.keepStill)) && s.people.ignoreStillSeconds !== null && <Slider label="Ignore still objects" value={s.people.ignoreStillSeconds} min={IGNORE_STILL.min} max={IGNORE_STILL.max} step={1} reset={IGNORE_STILL.default} unit=" s" onChange={v => setPeople({ ignoreStillSeconds: v })} />}
+          {!s.reverse.on && (smoke || (signal && !s.signal.keepStill)) && <LiveCheck help="Off: anything the camera thinks is a person counts, even a poster."><input aria-label="Ignore still objects off" type="checkbox" checked={s.people.ignoreStillSeconds === null} onChange={e => setPeople({ ignoreStillSeconds: e.target.checked ? null : IGNORE_STILL.default })} />Count still objects too</LiveCheck>}
+          {!s.reverse.on && <><LiveCheck help="Only counts what differs from the empty room. Needs a fixed camera and steady light."><input aria-label="Use empty room" type="checkbox" checked={s.people.useEmptyRoom} onChange={e => setPeople({ useEmptyRoom: e.target.checked })} />Use empty room</LiveCheck>
+          {s.people.useEmptyRoom && <button className="secondary-button live-wide" onClick={live.captureRoom}>Capture empty room</button>}</>}
           {peopleStatus && <p className="live-status cam-status" data-tone={peopleTone} data-help={peopleStatus} role="status">{peopleStatus}</p>}
-          {roomMissing && <p className="live-status cam-status" data-tone="warn">Capture the empty room again</p>}
+          {roomMissing && !s.reverse.on && <p className="live-status cam-status" data-tone="warn">Capture the empty room again</p>}
         </section>}
         <section className="cam-sec"><h3>Output</h3>
           <label className="cam-field">Quality<select aria-label="Output quality" value={s.quality} onChange={e => set({ quality: Number(e.target.value) === 720 ? 720 : 1080 })}><option value={1080}>1920 × 1080</option><option value={720}>1280 × 720 · lighter</option></select></label>
