@@ -58,6 +58,10 @@ import { workspaceCommands, type WorkspaceApi } from '../commands/view-commands'
 import { CommandViews } from './shell/CommandViews';
 import { TopBar } from './shell/TopBar';
 import { MotionEditor, MotionStrip, defaultMod } from './MotionEditor';
+import { Bars, SoundRows, SoundStrip, newLayerLink, type SoundRowsApi } from './SoundLink';
+import { hasLayerLinks, layerLink, layerLinkRange, linkBlocked, setLayerLink } from '../core/layer-links';
+import { linksNeedSound, type Link } from '../react/links';
+import { signalLabel } from '../react/signals';
 import { StatusLine, useFlashGuardStatus } from './shell/StatusLine';
 import { Library } from './shell/Library';
 import { setOpenLook } from '../looks/open-look';
@@ -295,17 +299,20 @@ export default function App() {
   const hasMeridian = project.layers.some(listensToMusic);
   const hasTileAudio = project.layers.some(usesTileLightAudio);
   const hasTunnel = project.layers.some(usesTunnelAudio);
+  const hasLinks = hasLayerLinks(project);
+  // A linked setting listens from the moment its composition opens.
+  useEffect(() => { if (hasLinks) setEmberSound(engine => engine ?? reactivity()); }, [hasLinks]);
   const flashGuardOn = project.layers.some(l => l.visible && l.kind === 'meridian' && (l.params.safetyFlashGuard ?? MERIDIAN_DEFAULTS.safetyFlashGuard) >= .5);
   // The status line's flash guard while Create shows; Camera, Map and Perform set their own.
   useFlashGuardStatus(mode !== 'studio' ? undefined : project.layers.some(l => l.visible && l.kind === 'meridian') ? flashGuardOn : null);
   useEffect(() => {
-    if (!emberSound || mode !== 'studio' || !(hasEmber || hasMeridian || hasTileAudio || hasTunnel)) return;
+    if (!emberSound || mode !== 'studio' || !(hasEmber || hasMeridian || hasTileAudio || hasTunnel || hasLinks)) return;
     let shown = 0;
     return emberSound.subscribe(signals => {
       const now = performance.now();
       if (now - shown > 100) { shown = now; emberMeters.set(signals); }
     });
-  }, [emberSound, emberMeters, mode, hasEmber, hasMeridian, hasTileAudio, hasTunnel]);
+  }, [emberSound, emberMeters, mode, hasEmber, hasMeridian, hasTileAudio, hasTunnel, hasLinks]);
   /** A Map shape's composition being edited here. Studio's own project is set aside meanwhile, and saved, not this one. */
   const [shapeEdit, setShapeEdit] = useState<ShapeEdit | null>(null);
   const shapeEditRef = useRef<ShapeEdit | null>(null);
@@ -320,7 +327,7 @@ export default function App() {
   };
   const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready'), [savedAt, setSavedAt] = useState<Date | null>(null);
   const [ready, setReady] = useState(false), [status, setStatus] = useState<StudioStatus | null>(null), [locks, setLocks] = useState({ palette: true, structure: false, motion: true, material: false });
-  const [modKey, setModKey] = useState('warp'), [openMotion, setOpenMotion] = useState<{ layer: string; key: string } | null>(null), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
+  const [modKey, setModKey] = useState('warp'), [openMotion, setOpenMotion] = useState<{ layer: string; key: string } | null>(null), [openSound, setOpenSound] = useState<{ layer: string; key: string } | null>(null), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
   const [format, setFormat] = useState<ExportFormat>('prores4444'), [outputDir, setOutputDir] = useState(''), [resolution, setResolution] = useState('3840x2160'), [exportRate, setExportRate] = useState('30/1'), [exportAlpha, setExportAlpha] = useState(true), [supersample, setSupersample] = useState<Supersample>(1);
   const [progress, setProgress] = useState<ExportProgress | null>(null), [exporting, setExporting] = useState(false), [stillBusy, setStillBusy] = useState(false);
   const cancel = useRef(false), activeJob = useRef<string | null>(null), imageInput = useRef<HTMLInputElement>(null), kaleidoscopeInputRef = useRef<HTMLInputElement>(null), maskInput = useRef<HTMLInputElement>(null);
@@ -709,7 +716,18 @@ export default function App() {
   const animate = (key: string) => {
     if (!selected) return;
     if (!selected.modulations[key]) changeMod(key, defaultMod('sine'));
-    setModKey(key); setOpenMotion(stripKey === key ? null : { layer: selected.id, key });
+    setModKey(key); setOpenMotion(stripKey === key ? null : { layer: selected.id, key }); setOpenSound(null);
+  };
+  /** The setting whose sound link is open under its row, while it has one. */
+  const soundKey = selected && openSound?.layer === selected.id && layerLink(selected, openSound.key) ? openSound.key : null;
+  const makeLink = (key: string, input: string) => newLayerLink(uid(), input, key, key === 'opacity' ? selected!.opacity : selected!.params[key] ?? 0, layerLinkRange(selected!, key)!);
+  const changeLink = (key: string, link: Link | null) => editLayer(l => setLayerLink(l, key, link));
+  /** A setting's level bars: follows the bass at once and opens the link under the row; on a linked setting it only opens or closes it. */
+  const linkSound = (key: string) => {
+    if (!selected) return;
+    setEmberSound(engine => engine ?? reactivity());
+    if (!layerLink(selected, key)) changeLink(key, makeLink(key, 'audio.bass'));
+    setOpenSound(soundKey === key ? null : { layer: selected.id, key }); setOpenMotion(null);
   };
   const still = async () => {
     setStillBusy(true);
@@ -818,6 +836,17 @@ export default function App() {
     toggle: (key: string) => editLayer(l => pinsOf(l).includes(key) ? unpinMacro(l, key) : pinMacro(l, key)) } : null;
   const stripDefinition = allDefinitions.find(d => d.key === stripKey), stripMod = stripKey ? selected?.modulations[stripKey] : undefined;
   const motionLabel = (key: string) => allDefinitions.find(d => d.key === key)?.label ?? { opacity: 'Opacity', 'transform.x': 'Horizontal', 'transform.y': 'Vertical', 'transform.scale': 'Size', 'transform.rotation': 'Rotation' }[key] ?? key;
+  const openLink = soundKey ? layerLink(selected!, soundKey) : undefined;
+  const soundRows: SoundRowsApi | null = selected ? {
+    open: soundKey, can: key => layerLinkRange(selected, key) !== null, blocked: key => linkBlocked(selected, key), link: key => layerLink(selected, key), toggle: linkSound,
+    value: key => (sideMode ? sideRendererRef : rendererRef).current?.linkedValue(selected.id, key),
+    strip: soundKey && openLink && <SoundStrip key={`${selected.id} ${soundKey}`} label={motionLabel(soundKey)} link={openLink} engine={emberSound} meter={emberMeters}
+      onEngine={() => { const engine = reactivity(); setEmberSound(engine); return engine; }} make={input => ({ ...makeLink(soundKey, input), id: openLink.id })} onStart={beginGesture} onEnd={endGesture} onChange={link => {
+        // Off takes the strip away, so the keyboard goes back to the setting's level bars.
+        if (!link) document.querySelector<HTMLElement>('#inspector-panel .sound-button[aria-expanded="true"]')?.focus();
+        changeLink(soundKey, link);
+      }} />,
+  } : null;
   const motionRows = {
     open: stripKey,
     // A route for anything else would make the project unreadable; one already saved can still be opened and removed.
@@ -834,7 +863,7 @@ export default function App() {
       <div className="inspector-title"><span className="eyebrow">{kindLabels[selected.kind] ?? selected.kind}</span><div><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><button className="icon-button" title="Duplicate layer" disabled={project.layers.length >= 4} onClick={() => { const copy = uid(); edit(p => ({ ...p, layers: duplicateLayer(p.layers, selected.id, copy) })); setSelectedId(copy); }}><Icon name="copy" size={15} /></button><button className="icon-button" title="Delete layer" disabled={project.layers.length <= 1} onClick={() => { const layers = project.layers.filter(l => l.id !== selected.id); edit(p => ({ ...p, layers })); setSelectedId(layers.at(-1)?.id ?? ''); }}><Icon name="trash" size={15} /></button></div></div>
       <MacroBar layer={selected} edit={editLayer} onStart={beginGesture} onEnd={endGesture} fold={!sideMode} />
       <div className="tab-switch inspector-tabs">{(['Shape', 'Motion', 'Finish'] as const).map(t => <button key={t} aria-pressed={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
-      <MotionRows.Provider value={motionRows}><MacroPins.Provider value={macroPins}><div className="inspector-content">{tab === 'Shape' ? <>
+      <SoundRows.Provider value={soundRows}><MotionRows.Provider value={motionRows}><MacroPins.Provider value={macroPins}><div className="inspector-content">{tab === 'Shape' ? <>
         {coveredBy && <p className="muted-text" role="status" title="Select that layer, hide it, or set its Source to Layer below.">Covered by {coveredBy.name}; changes here won't show.</p>}
         <LayerShapeControls layer={selected} isBottomLayer={project.layers[0]?.id === selected.id} onChooseKaleidoscopeImage={() => kaleidoscopeInputRef.current?.click()} edit={editLayer} onAnimateKey={animate} onStart={beginGesture} onEnd={endGesture} seed={project.seed} duration={project.duration} width={project.width} height={project.height} notify={notify} oilFine={oilFine} setOilFine={setOilFine}
           graphicAudioSlot={<>
@@ -855,6 +884,7 @@ export default function App() {
         <label className="stacked-label">Parameter<select aria-label="Motion parameter" value={selectedModKey} onChange={e => setModKey(e.target.value)}>{routeDefinitions.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}{!motionParameters(definitions).some(d => d.key === selectedModKey) && allDefinitions.some(d => d.key === selectedModKey) && <option value={selectedModKey}>{allDefinitions.find(d => d.key === selectedModKey)!.label} · other family</option>}<option value="opacity">Layer opacity</option><optgroup label="Layer transform"><option value="transform.x">Horizontal</option><option value="transform.y">Vertical</option><option value="transform.scale">Size</option><option value="transform.rotation">Rotation</option></optgroup></select></label>
         <MotionEditor motionKey={selectedModKey} definition={allDefinitions.find(d => d.key === selectedModKey)} mod={modulation} onChange={mod => changeMod(selectedModKey, mod)} onStart={beginGesture} onEnd={endGesture} />
         <section className="control-section"><h3>Active routes</h3>{Object.entries(selected.modulations).length ? Object.entries(selected.modulations).map(([key, mod]) => routeHidden?.has(key) ? <p className="muted-text" key={key}>{allDefinitions.find(d => d.key === key)?.label ?? key}: waits until this control is in use again.</p> : <button className="route-row" key={key} onClick={() => setModKey(key)}><Icon name="wave" size={15} /><span>{motionLabel(key)}</span><small>{motionIgnored(selected, key) ? 'Not used on Evolve' : `${mod.kind} · ${mod.cycles}×`}</small></button>) : <p className="muted-text">No parameter animations.</p>}</section>
+        {!!selected.links?.length && <section className="control-section"><h3>Sound links</h3>{selected.links.map(link => <div className="route-row sound-route" key={link.id}><Bars /><span>{motionLabel(link.target)}</span><small>{link.on ? signalLabel(link.input) : 'Off'}</small><button type="button" className="icon-button" aria-label={`Remove the link on ${motionLabel(link.target)}`} title="Remove" onClick={() => changeLink(link.target, null)}><Icon name="close" size={12} /></button></div>)}</section>}
       </MacroPins.Provider> : <>
         <FinishSections loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} layer={selected} definitions={definitions} edit={editLayer} animate={animate} onStart={beginGesture} onEnd={endGesture} open={finishOpen} onOpen={setFinishOpen} layerPanels={[
           { id: 'transform', label: 'Transform', summary: selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1 ? 'Moved' : '', on: !!(selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1), content: <MacroPins.Provider value={null}>{([{ key: 'x', label: 'Horizontal', min: -2, max: 2, step: .01, default: 0 }, { key: 'y', label: 'Vertical', min: -2, max: 2, step: .01, default: 0 }, { key: 'scale', label: 'Size', min: .05, max: 8, step: .01, default: 1 }, { key: 'rotation', label: 'Rotation', min: -Math.PI, max: Math.PI, step: .01, default: 0 }] as const).map(d => <Parameter key={d.key} definition={{ ...d, section: 'Shape' }} value={selected.transform[d.key]} animated={!!selected.modulations[`transform.${d.key}`]} onChange={n => editLayer(l => ({ ...l, transform: { ...l.transform, [d.key]: n } }))} motionKey={`transform.${d.key}`} onAnimate={() => animate(`transform.${d.key}`)} onStart={beginGesture} onEnd={endGesture} />)}</MacroPins.Provider> },
@@ -862,14 +892,14 @@ export default function App() {
           { id: 'output', label: 'Output', summary: project.highlights === 'exact' ? 'Exact colour' : '', content: <><label className="checkbox-row"><input type="checkbox" aria-label="Exact colour" checked={project.highlights === 'exact'} onChange={e => edit(p => ({ ...p, highlights: e.target.checked ? 'exact' : 'soft' }))} />Exact colour (no highlight roll-off)</label><p className="muted-text">Off for lit 3D and glowing sources.</p>{(() => { const blockers = tileBlockers(project); return <><label className="checkbox-row"><input type="checkbox" aria-label="Tile edges" checked={!!project.tileEdges} disabled={blockers.length > 0} onChange={e => edit(p => { const { tileEdges: _off, ...rest } = p; return e.target.checked ? { ...rest, tileEdges: true } : rest; })} />Tile edges</label><p className="muted-text">Export repeats seamlessly in both directions.</p>{blockers.map((b, i) => <p key={i} className="muted-text">{b}</p>)}</>; })()}</> },
           { id: 'background', label: 'Background', summary: project.transparent ? 'Transparent' : project.background, content: <><label className="checkbox-row"><input type="checkbox" checked={project.transparent} onChange={e => edit(p => ({ ...p, transparent: e.target.checked }))} />Transparent background</label><label className="background-color">Background color<ColourInput label="Background color" value={project.background} onStart={beginGesture} onEnd={endGesture} onChange={background => edit(p => ({ ...p, background }))} /></label></> },
         ]} />
-      </>}</div></MacroPins.Provider></MotionRows.Provider>
+      </>}</div></MacroPins.Provider></MotionRows.Provider></SoundRows.Provider>
     </> : <div className="empty-inspector"><Icon name="layers" size={32} /><h2>No layers</h2><p>Add an instrument or image to begin.</p><button className="secondary-button" onClick={() => addLayer('surface')}>Add surface</button></div>}</aside>
   );
   return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews menuContext={`${mode} ${exporting} ${exportOpen}`} /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`} style={{ ['--lib-w' as string]: `${libraryHidden ? 0 : workspace.libraryShown ? workspace.libraryWidth : 28}px` }}>
     <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
     <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
     <input ref={maskInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], true); e.target.value = ''; }} />
-    <TopBar mode={mode} exporting={exporting} studio={studioDoc} onSwitch={to => workspaceApi.go(to)} />
+    <TopBar mode={mode} exporting={exporting} studio={studioDoc} linked={mode === 'studio' && linksNeedSound(project.layers.flatMap(l => l.links ?? []))} onSwitch={to => workspaceApi.go(to)} />
     <div className="ws-toolbar studio-toolbar" inert={mode !== 'studio'}>
       {!sideMode && shapeEdit?.draft && <div className="shape-edit-bar" role="status"><span>Draft of <strong>{shapeEdit.shapeName}</strong> · {draftStatus}{draftZones.length > 1 && ` · Apply changes zones ${draftZones.map(z => z + 1).join(', ')}: they share this look`}</span><button className="primary-button" disabled={draftStarting} title={draftStarting ? 'The last change to this look is still starting. Your draft is kept.' : undefined} onClick={applyDraft}>{draftStarting ? 'Starting…' : draftShowRunning ? 'Apply to show' : 'Apply to clip'}</button><button className="secondary-button" onClick={discardDraft}>Discard</button></div>}
       {!sideMode && shapeEdit && !shapeEdit.draft && shapeEdit.from === 'library' && <LookEditBar sourceId={shapeEdit.sourceId} onDone={() => closeShapeEdit('studio')} />}
@@ -931,7 +961,7 @@ export default function App() {
       <div className="export-alpha"><label className="checkbox-row"><input type="checkbox" disabled={exporting || !alphaOptional} checked={exportTransparent} onChange={e => setExportAlpha(e.target.checked)} />Transparent output</label><span>{exportSeconds.toFixed(3).replace(/\.?0+$/, '')}s · {exportFrames} frames · {project.layers.length} {project.layers.length === 1 ? 'layer' : 'layers'}</span></div>
       <label className="stacked-label">Destination<div className="destination"><input aria-label="Export destination" value={outputDir} disabled={exporting} onChange={e => setOutputDir(e.target.value)} placeholder="Choose a local folder" /><button className="icon-button" disabled={exporting || !window.studio} onClick={async () => { const dir = await window.studio?.chooseExportDirectory(); if (dir) setOutputDir(dir); }} title="Choose export folder"><Icon name="folder" size={18} /></button></div></label>
       {(!window.studio || (status && (!status.ffmpeg || !status.ffprobe))) && <p className="export-unavailable">{window.studio ? 'Export engine unavailable. Restart the app and try again.' : 'Open the desktop app to export movies and sequences. You can save a PNG here.'}</p>}
-      <div className="export-note"><Icon name="info" size={17} /><p>Completed frames stay on disk so you can resume a stopped export.</p></div>
+      <div className="export-note"><Icon name="info" size={17} /><p>Completed frames stay on disk so you can resume a stopped export.{hasLinks && ' Sound links play live only: linked settings export as set.'}</p></div>
       {progress && <div className="export-progress"><div><strong>{progress.status === 'complete' ? 'Export complete' : ['failed', 'cancelled', 'interrupted'].includes(progress.status) ? 'Export stopped' : progress.status === 'rendering' ? 'Rendering frames' : progress.status === 'verifying' ? 'Verifying output' : 'Encoding movie'}</strong><span>{progress.rendered} / {progress.total}</span></div><progress aria-label="Export progress" max={progress.total} value={progress.rendered} /><p>{progress.message ?? progress.error}</p>{progress.seam && <p className={`seam-report ${progress.seam.status}`} role={progress.seam.status === 'seam' ? 'alert' : undefined}>{progress.seam.summary}</p>}{progress.edges && <p className={`seam-report ${progress.edges.status}`} role={progress.edges.status === 'seam' ? 'alert' : undefined}>{progress.edges.summary}</p>}{progress.outputPath && <button className="wide-button" onClick={() => void window.studio?.revealPath(progress.outputPath!)}>Show exported media <span>↗</span></button>}</div>}
       <div className="export-actions"><button className="secondary-button" disabled={exporting || stillBusy} onClick={() => void still()}><Icon name="image" size={16} />{stillBusy ? 'Rendering still…' : 'Save PNG still'}</button>{exporting ? <button className="secondary-button danger" onClick={async () => { cancel.current = true; try { if (activeJob.current) await window.studio?.cancelExport(activeJob.current); } catch (e) { reportError(String(e)); } }}>Stop safely</button> : <button className="primary-button" onClick={() => void startExport()} disabled={stillBusy || !window.studio || !status || !status.ffmpeg || !status.ffprobe}><Icon name="download" size={16} />{isEvolving(project)?'Render clip':'Render loop'}</button>}</div>
       {jobs.some(j => ['interrupted', 'cancelled', 'failed'].includes(j.status)) && <div className="recoverable-jobs"><h3>Recoverable jobs</h3>{jobs.filter(j => ['interrupted', 'cancelled', 'failed'].includes(j.status)).slice(0, 3).map(job => <div key={job.id}><span>{job.request.project.name}<small>{job.completedFrames.length}/{job.totalFrames} frames · {job.status}</small></span><button disabled={exporting} onClick={async () => { try { const resumed = await window.studio!.resumeExport(job.id); await runJob(resumed); } catch (e) { reportError(String(e)); } }}>Resume <Icon name="arrow" size={13} /></button></div>)}</div>}

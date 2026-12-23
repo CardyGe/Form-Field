@@ -1,10 +1,11 @@
+import { moves } from './links';
 import { CELL_AUDIO_SOURCES, isCellWave } from '../core/graphics';
 import type { Layer } from '../shared/types';
 import type { Signals } from './signals';
 
 export function usesTileLightAudio(layer: Layer): boolean {
   return layer.visible && layer.kind === 'graphic' && isCellWave(layer.params.style, layer.params.variant)
-    && (layer.params.cellAudioAmount > 0 || !!layer.modulations.cellAudioAmount);
+    && (layer.params.cellAudioAmount > 0 || moves(layer, 'cellAudioAmount'));
 }
 
 /** Slow the input into a swell so individual beats colour the reflections without sharp changes. */

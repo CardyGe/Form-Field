@@ -1,6 +1,6 @@
 import { FlashGuardButton } from './FlashGuardButton';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
-import { mapGuardStatus } from '../meridian/wall-guard';
+import { mapGuardStatus, underOutputGuard } from '../meridian/wall-guard';
 import { showGuardPolicy } from '../map/messages';
 import { soloIds, useMap, showReacts, type MapTool } from './useMap';
 import { onReveal } from '../looks/reveal';
@@ -229,7 +229,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     return () => { compositor.current?.dispose(); compositor.current = null; };
   }, []);
   const drawInputs = { cornersMode, cornerIndex, shownNow: map.shownNow, selectedId: map.selectedId, selectedIds: map.selectedIds, selectedIndex: map.selectedIndex, selectedRing: map.selectedRing, outputOpen: map.outputOpen, wallPicture: map.wallPicture,
-    freeze: map.freeze, liveSettings: map.live, solo: map.solo, rowHighlight, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
+    freeze: map.freeze, flashGuard: map.flashGuard, liveSettings: map.live, solo: map.solo, rowHighlight, photo: map.photoShown && map.show.photo && photo?.complete ? { image: photo, opacity: map.show.photo.opacity } : null, tool: map.tool, dropShape };
   const inputs = useRef(drawInputs);
   inputs.current = drawInputs;
   const playedShow = useRef<ShowDocument | null>(null);
@@ -290,7 +290,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
     const background = d.outputOpen ? d.wallPicture.current ?? undefined : undefined;
     const picture = d.refused?.show ?? shown;
     const options = { blackout: false, testGrid: false, identifyId: null, crosshair: null, selectedId: d.selectedId, selectedIndex: null,
-      outlinesOnly: !!background, invalidIds: d.refused ? d.refused.ids : [], solo: d.soloed, operator: true };
+      outlinesOnly: !!background, invalidIds: d.refused ? d.refused.ids : [], solo: d.soloed, operator: true, flashGuard: d.flashGuard };
     // With the output closed this screen draws the stage as the wall would (placement, pins, look), instruments or not.
     const local = compositor.current && !d.outputOpen && !compositor.current.stats().contextLost ? compositor.current : null;
     if (local) {
@@ -873,7 +873,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   const note = cornersHint ?? penHint ?? (map.loaded ? 'Ready' : 'Loading…');
   useEffect(() => { statusStore.setNote(note); return () => statusStore.setNote(null); }, [note]);
   // Safety stays on screen whatever else the status line is saying.
-  const guardPolicy = useMemo(() => showGuardPolicy(map.show), [map.show]);
+  const guardPolicy = useMemo(() => underOutputGuard(showGuardPolicy(map.show), map.flashGuard), [map.show, map.flashGuard]);
   // A Live playing Meridian runs its own flash limiter; its state and any error show here too.
   const liveMeridian = usesLive(map.show) && map.live?.look === 'meridian';
   useMorphogenMidimix(usesLive(map.show) && map.live?.look === 'morphogen', () => map.outputOpen ? map.wallState?.live?.midimix : compositor.current?.stats().live?.midimix);

@@ -20,7 +20,7 @@ Electron 45, React 19, TypeScript, three.js with WebGL2, Vite, Apple Silicon onl
 
 ## Capabilities and Constraints
 - Every existing project, show and Live settings file must keep opening.
-- Flash guards, the wall flash limiter, Blackout, crash recovery and installation mode must work at least as well as today.
+- Blackout, crash recovery and installation mode must work at least as well as today. The Output guard is the one switch for flash limiting on an output: off (the default) leaves the picture exactly as drawn, on works at least as well as today.
 - No performance action may gain a click, a dialog or a confirmation.
 - Version 0.17 stays the show build until the new build has passed a show-Mac rehearsal.
 - Terms used the same everywhere: show, look, layer, library, clip, scene, zone, wall.

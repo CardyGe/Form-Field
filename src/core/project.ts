@@ -1,11 +1,14 @@
-import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
+import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, DEPTH_ALL_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { isSimplePolygon } from './surface-layout';
+import { readLinkWith, type Link } from '../react/links';
 import { TIMING_PARAMETERS, TIMING_KEYS } from './timing';
 import { NEON_STRATA, ACID_DRIP, POP_PORTAL, POUR, HOT_SIGNAL, ELECTRIC, CANDY, SOLAR, CYAN_YELLOW, LASER_GARDEN, ULTRAVIOLET, VAPOR, SUNSET_RAVE, DEEP_REEF, MOLTEN, PRISM, TOXIC, AURORA, BUBBLEGUM, ICE_FIRE, PSYCH_70S, ELECTRIC_LIME, BLOOD_ORANGE, MINT_MAGENTA, CRIMSON_TEAL, FOLD_PALETTES } from './palettes';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import { supportsSlitScan } from '../rendering/slitscan';
 import { supportsGlow } from '../rendering/bloom';
 import { supportsPrint } from '../rendering/print-screen';
+import { supportsMosh } from '../rendering/datamosh';
+import { supportsDepth } from '../rendering/depth';
 import { supportsTiles } from '../rendering/tiles';
 import { supportsSignal } from '../rendering/signal';
 import { supportsSort } from '../rendering/sort';
@@ -683,11 +686,11 @@ export function surfaceParameterVisible(params: Layer['params'], key: string): b
 /** `idle` adds the controls hidden only because they do nothing right now. */
 export function visibleParameterDefinitions(layer: Layer, idle = false): ParameterDefinition[] {
   const still = idle ? null : idleControls(layer), visible = familyParameterDefinitions(layer).filter(d => !still?.has(d.key));
-  const glow = supportsGlow(layer), print = supportsPrint(layer), lens = supportsLens(layer), warp = supportsWarp(layer), tiles = supportsTiles(layer), signal = supportsSignal(layer), sort = supportsSort(layer), strata = supportsStrata(layer);
+  const glow = supportsGlow(layer), print = supportsPrint(layer), lens = supportsLens(layer), warp = supportsWarp(layer), tiles = supportsTiles(layer), signal = supportsSignal(layer), sort = supportsSort(layer), strata = supportsStrata(layer), mosh = supportsMosh(layer), depth = supportsDepth(layer);
   // Meridian has its own bloom and afterglow, so the shared glow and echo would fight them.
   const meridian = layer.kind === 'meridian' || layer.kind === 'morphogen';
-  return glow && print && lens && warp && tiles && signal && sort && strata && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (print || !PRINT_KEYS.includes(d.key)) &&
-    (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (strata || !STRATA_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
+  return glow && print && lens && warp && tiles && signal && sort && strata && mosh && depth && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (print || !PRINT_KEYS.includes(d.key)) &&
+    (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (strata || !STRATA_KEYS.includes(d.key)) && (mosh || !MOSH_KEYS.includes(d.key)) && (depth || !DEPTH_ALL_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
 }
 /** Instruments whose own controls share a prefix: the shared lighting and Organic controls do nothing there. */
 const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/, chromablocks: /^bar[A-Z]/, moire: /^moire/, solidlight: /^ray[A-Z]/, cathedral: /^nave[A-Z]/, fracture: /^shard[A-Z]/, iris: /^eye[A-Z]/, eventhorizon: /^hole[A-Z]/ };
@@ -1023,8 +1026,9 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
   const keepEcho = kaleidoscopeOwnsEcho(layer);
   // The Strata instrument's lines are its own, not a finish to clear.
   const keepStrata = ownsStrata(layer);
-  for (const key of FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; }
+  for (const key of FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; next.links = next.links?.filter(l => l.target !== key); }
   Object.assign(next.params, look.params);
+  if (!next.links?.length) delete next.links;
   return next;
 }
 
@@ -1099,6 +1103,20 @@ export const MACRO_SLOTS = ['A', 'B', 'C', 'D'] as const;
 /** The controls of a kind that can sit on a macro bar: every setting except buttons that act on a press. */
 export function macroDefinitions(kind: LayerKind): ParameterDefinition[] { return DEFINITIONS[kind].filter(d => !d.momentary).map(d => ({ ...d })); }
 
+/** The most links one layer keeps. */
+const LAYER_LINKS_MAX = 32;
+/** Links that cannot be read, or that name a setting this layer does not have, are left out: the look still opens. */
+function linksState(input: unknown, targets: readonly string[]): Link[] {
+  if (!Array.isArray(input)) return [];
+  const ids = new Set<string>();
+  return input.slice(0, LAYER_LINKS_MAX).flatMap(raw => {
+    const link = readLinkWith(raw, target => targets.includes(target));
+    if (!link || ids.has(link.id)) return [];
+    ids.add(link.id);
+    return [link];
+  });
+}
+
 /**
  * A layer's macro bar as read from a file: unknown, repeated or excess pins and stray snapshot values are dropped.
  * An empty list is the maker's own empty bar and is kept; undefined (the kind's default pins) when the field is
@@ -1157,7 +1175,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
       !['flowMode','inkMode','reliefMode','style','variant','form','mode','colorMode','profile','fill','sweep','pattern','axis','formKind','layout','glassScene'].includes(key) || p.params[key] === layer.params[key]));
   // Stay near the closest authored structure, rather than walking every slider
   // towards an extreme after repeated clicks. One recipe drives the whole look.
-  const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key) && !SORT_ALL_KEYS.includes(d.key) && !STRATA_KEYS.includes(d.key))
+  const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key) && !SORT_ALL_KEYS.includes(d.key) && !STRATA_KEYS.includes(d.key) && !MOSH_KEYS.includes(d.key) && !DEPTH_ALL_KEYS.includes(d.key))
     .reduce((n,d) => n + ((layer.params[d.key] - p.params[d.key]) / (d.max-d.min)) ** 2, 0);
   const anchor = recipes.sort((a,b) => distance(a)-distance(b))[0];
   const inactive = layer.kind === 'kaleidoscope' ? kaleidoscopeHidden(layer.params) : null;
@@ -1181,7 +1199,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
     const glow = GLOW_KEYS.includes(key);
     // Colour and Lens are explicit choices too: never varied. Glow's streak
     // shape is a stepped choice, so it is fixed even when glow is on.
-    if (WARP_ALL_KEYS.includes(key) || TILE_ALL_KEYS.includes(key) || SIGNAL_ALL_KEYS.includes(key) || SORT_ALL_KEYS.includes(key) || STRATA_KEYS.includes(key) || LENS_KEYS.includes(key) || key === 'glowStreakShape' || key === 'glowStreakAngle') continue;
+    if (WARP_ALL_KEYS.includes(key) || TILE_ALL_KEYS.includes(key) || SIGNAL_ALL_KEYS.includes(key) || SORT_ALL_KEYS.includes(key) || STRATA_KEYS.includes(key) || MOSH_KEYS.includes(key) || DEPTH_ALL_KEYS.includes(key) || LENS_KEYS.includes(key) || key === 'glowStreakShape' || key === 'glowStreakAngle') continue;
     // These extras are off at their stored value, so a variation must not switch them on.
     if (key in VARIATION_OFF_VALUES && original === VARIATION_OFF_VALUES[key]) continue;
     if (glow && (key === 'glowMix' || key === 'glowTint' || !((layer.params.glowMix ?? 0) > 0))) continue;
@@ -1408,7 +1426,7 @@ function meridianState(input: unknown): MeridianLayerState | undefined {
 
 function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const path = `layers[${index}]`; const layer = object(input, path);
-  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros'], path);
+  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links'], path);
   if(own(layer,'surface')){
     if(version!==2)fail(`${path}.surface`,'requires document version 2.');
     const surface=object(layer.surface,`${path}.surface`);keys(surface,['source','role','influence','points','clipMask'],`${path}.surface`);if(own(surface,'clipMask'))boolean(surface.clipMask,`${path}.surface.clipMask`);
@@ -1497,6 +1515,9 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   delete result.macros;
   const macros = own(layer, 'macros') ? macrosState(layer.macros, kind) : undefined;
   if (macros) result.macros = macros;
+  delete result.links;
+  const links = own(layer, 'links') ? linksState(layer.links, routeKeys) : [];
+  if (links.length) result.links = links;
   return result;
 }
 

@@ -5,6 +5,7 @@
  * frame. This file holds the rules for when the pass runs, the grid maths and
  * the choices, so they can be tested apart from the shader.
  */
+import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 
 export const LED_SHAPES = ['Round', 'Square', 'Stripes'];
@@ -30,8 +31,8 @@ export function supportsTiles(layer: Pick<Layer, 'kind'>): boolean {
   return layer.kind !== 'graphic';
 }
 
-export function tilesActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
-  return supportsTiles(layer) && AMOUNTS.some(key => (layer.params[key] ?? 0) > 0 || !!layer.modulations[key]);
+export function tilesActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
+  return supportsTiles(layer) && AMOUNTS.some(key => (layer.params[key] ?? 0) > 0 || moves(layer, key));
 }
 
 /** Cells for a frame. `cellPx` is in 1080-line pixels, so the grid matches at any render size. */
@@ -62,8 +63,8 @@ const CHAR_OWN = ['charSize', 'charSet', 'charColour', 'charInk', 'charGaps', 'c
 const TILE_OWN = ['tileStyle', 'tileSize', 'tileGrout', 'tileGaps', 'tileRelief', 'tileLight', 'tileJitter'];
 
 /** Whether a tile control applies, given the layer's other choices. The amounts are always shown. */
-export function tileControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
-  const p = layer.params, on = (amount: string) => (p[amount] ?? 0) > 0 || !!layer.modulations[amount];
+export function tileControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
+  const p = layer.params, on = (amount: string) => (p[amount] ?? 0) > 0 || moves(layer, amount);
   if (AMOUNTS.includes(key)) return true;
   if (LED_OWN.includes(key)) return on('ledAmount');
   if (CHAR_OWN.includes(key)) {

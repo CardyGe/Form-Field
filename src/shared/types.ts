@@ -1,4 +1,5 @@
 import type { InstrumentKind } from '../core/instruments';
+import type { Link } from '../react/links';
 import type { LiveSettings } from '../live/settings';
 import type { SourceState } from '../live/source';
 import type { PeopleStatus } from '../live/MaskProvider';
@@ -40,6 +41,8 @@ export interface Layer {
   meridian?: MeridianLayerState;
   /** Parameters pinned to the macro bar, and the four snapshots of their values. Absent when nothing is pinned. */
   macros?: LayerMacros;
+  /** Sound, the beat or MIDI moving this layer's settings: `target` is a setting's key, or `opacity`, `transform.x` and so on. Absent when nothing is linked. */
+  links?: Link[];
 }
 export type MacroSlot = 'A' | 'B' | 'C' | 'D';
 export interface LayerMacros {

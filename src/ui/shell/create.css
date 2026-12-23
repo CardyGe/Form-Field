@@ -125,6 +125,24 @@
   .right-panel .motion-strip .keyframe-editor { padding: 0; border: 0; }
   .right-panel .motion-strip > .stacked-label:last-child { margin-bottom: 0; }
 
+  /* a setting's sound link: level bars on the row, a tick on the slider where the picture has it now */
+  .right-panel .parameter.has-sound { grid-template-columns: 84px minmax(36px, 1fr) 104px; }
+  .right-panel .parameter.precise-parameter.has-sound { grid-template-columns: 84px minmax(32px, 1fr) 126px; }
+  .right-panel .has-sound .parameter-label > div { grid-template-columns: 46px 18px 20px 20px; }
+  .right-panel .precise-parameter.has-sound .parameter-label > div { grid-template-columns: 68px 18px 20px 20px; }
+  .right-panel .sound-button { grid-column: 4; grid-row: 1; display: flex; align-items: center; justify-content: center; width: 20px; height: 28px; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-faint); }
+  .right-panel .sound-button:hover:not(:disabled), .right-panel .sound-button[aria-expanded="true"] { color: var(--ff-text); border-color: var(--ff-faint); background: var(--ff-hover); }
+  .right-panel .sound-button.active { color: var(--ff-sound); }
+  .right-panel .sound-button:disabled { opacity: .3; cursor: default; }
+  .right-panel .sound-mark { position: relative; grid-column: 2; grid-row: 1; height: 14px; margin: 0 5px; pointer-events: none; }
+  .right-panel .sound-mark i { position: absolute; top: 0; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--ff-sound); visibility: hidden; }
+  .right-panel .sound-sources { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0 0 8px; }
+  .right-panel .sound-sources button { min-width: 0; padding: 0; }
+  .right-panel .sound-strip .react-devices { margin: 0 0 8px; padding-bottom: 0; border-bottom: 0; }
+  .right-panel .sound-strip .react-meters { display: none; }
+  .right-panel .sound-route { min-height: 32px; padding: 0; }
+  .right-panel .sound-route > svg { color: var(--ff-sound); }
+
   /* advanced: quieter than the group it hangs from */
   .right-panel .advanced-controls { margin: 8px 0 0; padding: 0; border-top: 0; }
   .right-panel .advanced-controls > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-faint); font-size: 11px; letter-spacing: 0; list-style: none; }
@@ -198,8 +216,10 @@
   /* detail parameters: a label column that wraps to two lines instead of cutting the word */
   .right-panel .finish-detail-body .parameter { grid-template-columns: 100px minmax(0, 1fr) 78px; gap: 6px; min-height: 28px; margin: 0 0 6px; }
   .right-panel .finish-detail-body .parameter.precise-parameter { grid-template-columns: 100px minmax(0, 1fr) 78px; }
+  .right-panel .finish-detail-body .parameter.has-sound, .right-panel .finish-detail-body .parameter.precise-parameter.has-sound { grid-template-columns: 100px minmax(0, 1fr) 98px; }
   .right-panel .finish-detail-body .parameter-label > label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; align-self: center; overflow: hidden; line-height: 1.2; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
   .right-panel .finish-detail-body .parameter-label > div, .right-panel .finish-detail-body .precise-parameter .parameter-label > div { grid-template-columns: 40px 16px 20px; }
+  .right-panel .finish-detail-body .has-sound .parameter-label > div, .right-panel .finish-detail-body .precise-parameter.has-sound .parameter-label > div { grid-template-columns: 40px 16px 20px 20px; }
   .right-panel .finish-detail-body .parameter-label input, .right-panel .finish-detail-body .precise-parameter .parameter-label input { width: 40px; }
   .right-panel .finish-detail-body .stacked-label { grid-template-columns: 100px minmax(0, 1fr); gap: 6px; margin: 0 0 6px; line-height: 1.2; }
 

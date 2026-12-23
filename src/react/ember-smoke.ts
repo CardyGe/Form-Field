@@ -1,3 +1,4 @@
+import { moves } from './links';
 import type { Layer } from '../shared/types';
 import type { Signals } from './signals';
 
@@ -13,10 +14,10 @@ export interface SmokeAudioFrame {
 }
 
 export function usesEmberSmokeAudio(layer: Layer): boolean {
-  if (layer.visible && layer.kind === 'smokecloud') return layer.params.cloudResponse > 0 || !!layer.modulations.cloudResponse;
+  if (layer.visible && layer.kind === 'smokecloud') return layer.params.cloudResponse > 0 || moves(layer, 'cloudResponse');
   return layer.visible && layer.kind === 'scope' && layer.params.scopeMode === 1 &&
-    (layer.params.emberSmoke > 0 || !!layer.modulations.emberSmoke) &&
-    (layer.params.emberSmokeResponse > 0 || !!layer.modulations.emberSmokeResponse);
+    (layer.params.emberSmoke > 0 || moves(layer, 'emberSmoke')) &&
+    (layer.params.emberSmokeResponse > 0 || moves(layer, 'emberSmokeResponse'));
 }
 
 const level = (v: number) => Math.max(0, Math.min(1, v || 0));

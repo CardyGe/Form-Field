@@ -6,6 +6,7 @@
  * can be tested directly, and its shader. The renderer owns the target and binds
  * the uniforms (see StudioRenderer.lensSource).
  */
+import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 
 export const SPLIT_SHAPES = ['Straight', 'Lens', 'Edges', 'Wave'];
@@ -33,16 +34,16 @@ export function supportsLens(layer: Pick<Layer, 'kind'>): boolean {
 /** Amounts that switch grading on; temperature and tint work in both directions. */
 const GRADE_AMOUNTS = ['gradeTemperature', 'gradeTint', 'gradeShadowTint', 'gradeHighlightTint'];
 
-export function lensActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
-  const p = layer.params, m = layer.modulations;
-  return supportsLens(layer) && ((p.splitAmount ?? 0) > 0 || (p.splitOrder ?? 0) > 0 || (p.gradMix ?? 0) > 0 || !!m.splitAmount || !!m.gradMix ||
-    GRADE_AMOUNTS.some(key => (p[key] ?? 0) !== 0 || !!m[key]) || (p.keyMix ?? 0) > 0 || !!m.keyMix);
+export function lensActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
+  const p = layer.params;
+  return supportsLens(layer) && ((p.splitAmount ?? 0) > 0 || (p.splitOrder ?? 0) > 0 || (p.gradMix ?? 0) > 0 || moves(layer, 'splitAmount') || moves(layer, 'gradMix') ||
+    GRADE_AMOUNTS.some(key => (p[key] ?? 0) !== 0 || moves(layer, key)) || (p.keyMix ?? 0) > 0 || moves(layer, 'keyMix'));
 }
 
-const live = (layer: Pick<Layer, 'params' | 'modulations'>, key: string) => (layer.params[key] ?? 0) > 0 || !!layer.modulations[key];
+const live = (layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string) => (layer.params[key] ?? 0) > 0 || moves(layer, key);
 
 /** Whether a Split control applies, given the layer's other Split choices. */
-export function splitControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function splitControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   if (key === 'splitAmount' || key === 'splitOrder') return true;
   const p = layer.params, shape = Math.round(p.splitShape ?? 0);
   if (key === 'splitBlocks' || key === 'splitChance') return Math.round(p.splitOrder ?? 0) > 0;
@@ -54,19 +55,19 @@ export function splitControlVisible(layer: Pick<Layer, 'params' | 'modulations'>
 }
 
 /** Everything but the amount waits until the gradient map is on. */
-export function gradientControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function gradientControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   return key === 'gradMix' || live(layer, 'gradMix');
 }
 
 /** The shadow and highlight swatches wait for their tint. */
-export function balanceControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function balanceControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   if (key === 'gradeShadowColour') return live(layer, 'gradeShadowTint');
   if (key === 'gradeHighlightColour') return live(layer, 'gradeHighlightTint');
   return true;
 }
 
 /** Every Key control waits for the key; the range controls follow its mode. */
-export function keyControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function keyControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   if (key === 'keyMix') return true;
   if (!live(layer, 'keyMix')) return false;
   const hue = Math.round(layer.params.keyMode ?? 0) === 1;
