@@ -179,7 +179,7 @@ try {
     await page.getByLabel('Relief preset').selectOption('Gold brocade');
     await page.getByLabel('Motion', { exact: true }).selectOption('ripple');
     await page.getByLabel('Settle', { exact: true }).fill('1.5');
-    const imprint = page.getByRole('checkbox', { name: /Body imprint/ });
+    const imprint = page.getByRole('checkbox', { name: /Meet in the middle/ });
     await imprint.check();
     await page.getByText(/^People finding running/).waitFor();
     assert.equal(await page.getByLabel('Relief preset').inputValue(), '');

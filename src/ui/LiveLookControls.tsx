@@ -92,9 +92,9 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   return <>
         <label className="stacked-label live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {s.look === 'morphogen' ? <MorphogenPanel s={s} update={update} reactFor={reactFor} midimix={midimix} /> : s.look === 'relief' ? <>
-          <LiveCheck help="Stand still to see your shape. Sweep toward someone opposite you to meet in the middle."><input type="checkbox" checked={s.reliefPresence} onChange={e => {
+          <LiveCheck help="Two people sweep toward each other and the wall lights up between them."><input type="checkbox" checked={s.reliefPresence} onChange={e => {
             onView(); set({ reliefPresence: e.target.checked });
-          }} />Body imprint</LiveCheck>
+          }} />Meet in the middle</LiveCheck>
           <label className="stacked-label">Preset<select aria-label="Relief preset" value={reliefPreset?.name ?? ''} onChange={e => {
             const preset = RELIEF_PRESETS.find(p => p.name === e.target.value);
             if (preset) setRelief(preset.settings);

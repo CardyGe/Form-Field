@@ -371,7 +371,7 @@ export function chooseDisplay(displays: { id: number; primary: boolean }[], curr
 
 /** Kaleidoscope and motion-only Relief run with optical flow alone; Signal and Strata find people when they remove the background; Meridian always looks for people. */
 export function usesPeople(settings: LiveSettings): boolean {
-  return settings.reverse.on || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'meridian' || settings.look === 'morphogen' || (settings.look === 'relief' && settings.reliefPresence) || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
+  return settings.reverse.on || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
 
 /** In Reverse the camera is behind the people and faces the wall, so its left is the picture's left. */
