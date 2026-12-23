@@ -79,12 +79,12 @@ export class FractureRenderer {
           vec3 bump=normalize(n+(1.-uShine)*.9*vec3(grain(vLocal.xy*46.)-.5,grain(vLocal.xy*46.+31.)-.5,0.));
           vec3 key=normalize(vec3(-.55,.75,.62));float lit=max(dot(bump,key),0.);
           vec3 r=reflect(-eye,n);float band=.5+.5*sin(5.*r.y+3.5*r.x+1.6*sin(2.4*r.x)+vRand*1.2),strip=exp(-pow((r.y-.32+.45*r.x)/.16,2.));
-          vec3 stone=hue5(tone+.05)*(.05+.5*lit*lit)*(.35+1.3*rough),glass=hue5(tone+.12*r.x)*(.015+.6*band*band*band*band)+mix(hue5(tone+.12),vec3(1.),.22)*strip*1.3;
+          vec3 stone=hue5(tone+.05)*(.05+.5*lit*lit)*(.35+1.3*rough),glass=hue5(tone+.12*r.x)*(.015+.6*band*band*band*band)+mix(hue5(tone+.12),vec3(1.),.05)*strip*1.3;
           c=mix(stone,glass,uShine)*uFace;
           // Each face is brightest at the lip nearest the strike and falls into shadow across the piece.
           vec2 in_=uStrike-vHome.xy;float lip=clamp(.5+dot(vLocal.xy-vHome.xy,in_/max(length(in_),1e-3))/uSize*.75,0.,1.);c*=.12+1.9*lip*lip;
           c+=hue5(tone+.3)*pow(1.-max(dot(n,eye),0.),3.)*.8*uFace;
-          float rim=exp(-(1.-vEdge.x)*26.);c+=mix(hue5(tone+.12),vec3(1.),.25)*rim*uRim*(.22+1.1*min(vOpen,1.2))*(.5+.5*uLight);
+          float rim=exp(-(1.-vEdge.x)*26.);c+=mix(hue5(tone+.12),vec3(1.),.06)*rim*uRim*(.22+1.1*min(vOpen,1.2))*(.5+.5*uLight);
         }else{
           // Broken sides, lit from behind: hot at the back, dying away towards the front.
           float deep=clamp(-vLocal.z,0.,1.);c=mix(hue5(tone+.1),hue5(-uCycle*uTime+wall),deep*deep)*uLight*(.03+1.25*deep*deep*deep)*(.45+1.1*rough)*(.35+.65*min(1.,vOpen*2.+.3));
@@ -179,5 +179,7 @@ void main(){
   for(int i=0;i<28;i++){float t=(float(i)+shake)/28.,w=pow(1.-t,1.4);sum+=texture2D(uPatternTexture,mix(vUv,to,t*.85)).a*w;all+=w;}
   light+=hue5(.04-uShardCycle*time)*pow(sum/all,1.3)*uShardLight*uShardRays*mix(.33+2.*exp(-r*1.6),1.3*exp(-r*3.5),wide);
  }
+ // Shadows deepen in hue, so dim orange falls to ember red and not to brown.
+ float lit=light3(light);light=lit*pow(light/max(lit,1e-5),vec3(1.+.9*exp(-lit*2.5)));
  outputLight(light);
 }`;
