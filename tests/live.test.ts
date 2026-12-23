@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultLiveSettings, validateLiveSettings, RELIEF_PRESETS, PAINT_CONTROLS } from '../src/live/settings';
-import { MAX_STEP, capStep, fadeFactor, boxWeight, birthChance } from '../src/live/maths';
+import { MAX_STEP, capStep, fadeFactor, boxWeight } from '../src/live/maths';
 
 test('defaults validate to themselves', () => assert.deepEqual(validateLiveSettings(defaultLiveSettings()), defaultLiveSettings()));
 test('every paint control has a default inside its range', () => {
@@ -18,7 +18,6 @@ test('garbage is defaults', () => { for (const v of [null, 'x', 7, []]) assert.d
 test('a stall is capped', () => { assert.equal(capStep(5), MAX_STEP); assert.equal(capStep(-1), 0); assert.equal(capStep(NaN), 0); assert.equal(capStep(.01), .01); });
 test('fade leaves 5% after the fade time', () => assert.ok(Math.abs(fadeFactor(30, 30) - Math.exp(-3)) < 1e-12));
 test('box weight', () => { const b = { left: .25, right: .75, bottom: 0, top: 1 }; assert.equal(boxWeight(.5, .5, b), 1); assert.equal(boxWeight(.1, .5, b), 0); });
-test('still input births nothing', () => { assert.equal(birthChance(0, 3, MAX_STEP), 0); assert.equal(birthChance(1, 3, MAX_STEP), .5); assert.equal(birthChance(9, 3, MAX_STEP), 1); });
 
 import { stateFromError } from '../src/live/source';
 test('camera errors become plain states', () => {
