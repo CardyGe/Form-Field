@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findWall } from '../src/live/wall-find';
+import { linear, SHADOW_SIZE, WallShadow } from '../src/live/WallShadow';
 import { isWall, pictureToCamera, type WallCorners } from '../src/live/wall';
 import { defaultLiveSettings, mirrored, personStillTimeout, usesEmptyRoom, usesPeople, validateLiveSettings } from '../src/live/settings';
 
@@ -60,4 +61,26 @@ test('in Reverse every look finds people, and nothing mirrors, forgets a still p
     assert.equal(usesPeople(s), true); assert.equal(mirrored(s), false); assert.equal(personStillTimeout(s), null); assert.equal(usesEmptyRoom(s), false);
   }
   assert.equal(mirrored({ ...d, mirror: true }), true);
+});
+
+test('whoever blocks the projection is found, whatever is on the wall, and the picture never is', () => {
+  const [W, H] = SHADOW_SIZE, N = W * H, px = (fill: (x: number, y: number) => number[]) => { const out = new Uint8Array(N * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out.set(fill(x, y), (y * W + x) * 4); return out; };
+  const light = (v: number) => (v / 255) ** 2.2, code = (v: number) => Math.round(255 * Math.min(1, v) ** (1 / 2.2));
+  // A wall lit unevenly, in a dim room.
+  const wall = (x: number) => .55 + .3 * x / W, room = .02, art = (t: number) => (x: number, y: number) => [0, 1, 2].map(k => Math.round(127 + 127 * Math.sin(x * .13 + y * .07 * (k + 1) + t * 3 + k)));
+  const body = (cx: number) => (x: number, y: number) => ((x - cx) / 16) ** 2 + ((y - 45) / 40) ** 2 < 1;
+  const camera = (shown: ((x: number, y: number) => number[]) | null, who: ((x: number, y: number) => boolean) | null, exposure = 1) =>
+    px((x, y) => [...[0, 1, 2].map(k => { const beam = shown ? light(shown(x, y)[k]) : 0; return code(exposure * (who?.(x, y) ? .04 : wall(x)) * (room + beam)); }), 255]);
+  const levels = { dark: linear(camera(null, null)), white: linear(camera(() => [255, 255, 255], null)), delayMs: 100 };
+  let now = 0; const finder = new WallShadow(levels, () => now);
+  const run = (frames: number, who: ((x: number, y: number) => boolean) | null, exposure = 1) => {
+    for (let i = 0; i < frames; i++) { now += 33; const t = now / 1000; finder.show(px((x, y) => [...art(t)(x, y), 255]), now); finder.see(camera(art(t - .1), who, exposure), i, now); }
+    const mask = finder.latest()!; let hit = 0, on = 0, wrong = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const found = mask.data[(H - 1 - y) * W + x] > 127; if (who?.(x, y)) { on++; if (found) hit++; } else if (found && !(who && [-3, 3].some(o => who(x + o, y) || who(x, y + o)))) wrong++; }
+    return { hit: on ? hit / on : 1, wrong: wrong / N };
+  };
+  assert.equal(run(20, null).wrong, 0, 'an empty wall has nobody in front of it');
+  const found = run(10, body(90)); assert.ok(found.hit > .9, `found ${found.hit}`); assert.ok(found.wrong < .002, `${found.wrong} of the wall mistaken`);
+  assert.ok(run(30, body(60), .8).hit > .9, 'the camera changed its exposure');
+  assert.equal(run(40, null, .8).wrong, 0, 'they left');
 });

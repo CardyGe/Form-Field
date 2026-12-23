@@ -61,12 +61,15 @@ export class WallShadow implements MaskProvider {
 
   /** A camera frame. */
   see(pixels: Uint8Array, frameId: number, at: number): void {
-    if (!this.shown.length) return;
-    const started = this.now(), target = at - this.levels.delayMs, nearest = this.shown.reduce((a, b) => Math.abs(b.at - target) < Math.abs(a.at - target) ? b : a);
+    const started = this.now(), target = at - this.levels.delayMs;
+    // The camera is still seeing something from before this began.
+    if (!this.shown.length || this.shown[0].at > target + SLACK_MS) return;
+    const nearest = this.shown.reduce((a, b) => Math.abs(b.at - target) < Math.abs(a.at - target) ? b : a);
     const band = this.shown.filter(s => s === nearest || Math.abs(s.at - target) <= SLACK_MS), low = band[0].low.slice(), high = band[0].high.slice(), { inside } = nearest;
     for (const s of band.slice(1)) for (let i = 0; i < low.length; i++) { if (s.low[i] < low[i]) low[i] = s.low[i]; if (s.high[i] > high[i]) high[i] = s.high[i]; }
     const camera = linear(pixels);
-    this.fit(camera, low, high, inside, false);
+    // The camera has just settled again after the white wall, so the first frame starts from what it sees now.
+    this.fit(camera, low, high, inside, this.frames === 0);
     let result = this.compare(camera, low, high, inside);
     if (result.share > CHANGED) {
       if (++this.blocked > CHANGED_FRAMES) {
@@ -88,7 +91,7 @@ export class WallShadow implements MaskProvider {
   private fit(camera: Float32Array, low: Float32Array, high: Float32Array, inside: Uint8Array, everywhere: boolean): void {
     const { dark, white } = this.levels, rooms: number[] = [], beams: number[] = [];
     for (let i = 11; i < N; i += 23) {
-      if (!inside[i] || (!everywhere && this.held[i] > .1)) continue;
+      if (!inside[i] || (!everywhere && this.held[i] > .5)) continue;
       let c = 0, d = 0, s = 0;
       for (let k = i * 3; k < i * 3 + 3; k++) { c += camera[k]; d += dark[k]; s += Math.max(0, white[k] - dark[k]) * (low[k] + high[k]) / 2; }
       if (s < d * .2) { if (d > .003) rooms.push(c / (d + s)); } else if (s > d * 2 && s > .02) beams.push((c - d * this.room) / s);

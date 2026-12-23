@@ -226,7 +226,7 @@ export class Tracking implements TrackingFeed {
       }
     }
     if (this.reverse) {
-      this.field.stepShadow(step);
+      this.field.stepShadow(step, this.flow, this.levels ? this.levels.delayMs / 33 + 1 : 0);
       if (this.wanders) this.field.stepWander(this.clock, step);
       if (this.moving && now - this.maskAt > STALE_MS) this.stillFlow();
     }

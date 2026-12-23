@@ -172,6 +172,11 @@
   },
   "reliefPalette": "material",
   "reliefPresence": false,
+  "reverse": {
+    "gap": 0.015,
+    "on": false,
+    "wall": null
+  },
   "sensitivity": 1,
   "signal": {
     "blockSize": 24,

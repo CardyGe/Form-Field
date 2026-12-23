@@ -243,10 +243,11 @@ test('settings with the kaleidoscope stay under the 16 KB message cap', () => {
   const s = validateLiveSettings({ ...defaultLiveSettings(), look: 'kaleidoscope' });
   assert.ok(Buffer.byteLength(JSON.stringify({ type: 'settings', settings: s })) < 16 * 1024);
 });
-test('only smoke and background removal ask for people', () => {
+test('every look the people light asks for them, unless it folds a file or keeps the background', () => {
   const d = defaultLiveSettings();
-  assert.equal(usesPeople({ ...d, look: 'kaleidoscope' }), false);
-  assert.equal(usesPeople({ ...d, look: 'paint' }), false);
+  assert.equal(usesPeople({ ...d, look: 'kaleidoscope' }), true);
+  assert.equal(usesPeople({ ...d, look: 'kaleidoscope', source: { ...d.source, kind: 'file' } }), false);
+  assert.equal(usesPeople({ ...d, look: 'paint' }), true);
   assert.equal(usesPeople({ ...d, look: 'smoke' }), true);
   assert.equal(usesPeople({ ...d, look: 'signal' }), true);
   assert.equal(usesPeople({ ...d, look: 'signal', signal: { ...d.signal, removeBackground: false } }), false);
@@ -275,6 +276,7 @@ test('live uniforms use the shared shader controls with no drift', () => {
 function fakeLook() {
   const draws: { output: THREE.WebGLRenderTarget | null; read: unknown[]; empty: unknown }[] = [];
   const passes = {
+    pair: (w: number, h: number) => { const [read, write] = [new THREE.WebGLRenderTarget(w, h), new THREE.WebGLRenderTarget(w, h)]; return { read, write, swap() { [this.read, this.write] = [this.write, this.read]; }, dispose() { read.dispose(); write.dispose(); } }; },
     target: (w: number, h: number) => new THREE.WebGLRenderTarget(w, h),
     material: (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ fragmentShader, uniforms }),
     draw: (material: THREE.ShaderMaterial, output: THREE.WebGLRenderTarget | null) => {
@@ -285,13 +287,14 @@ function fakeLook() {
   const look = new Kaleidoscope(passes, 1920, 1080);
   const camera = new THREE.WebGLRenderTarget(1280, 720).texture;
   const feed = (newImage: boolean, texture: THREE.Texture = camera, fresh = false, hasImage = newImage) => ({ camera: texture, newImage, fresh, hasImage }) as unknown as TrackingFeed;
-  const settings = { ...defaultLiveSettings(), look: 'kaleidoscope' as const };
+  // A file is folded as it is, frame by frame. A camera is redrawn every frame, around the people in it.
+  const defaults = defaultLiveSettings(), settings = { ...defaults, look: 'kaleidoscope' as const, source: { ...defaults.source, kind: 'file' as const } };
   return { look, draws, feed, settings, camera };
 }
 test('the look is dark until a frame arrives, and copies only on fresh frames', () => {
-  const { look, draws, feed, settings } = fakeLook();
+  const { look, draws, feed, settings, camera } = fakeLook();
   look.step(.016, 0, feed(false), settings);
-  assert.equal(draws.length, 1); assert.equal(draws[0].empty, 1); assert.equal(draws[0].read.length, 0);
+  assert.equal(draws.length, 1); assert.equal(draws[0].empty, 1); assert.ok(!draws[0].read.includes(camera));
   look.step(.016, 0, feed(true), settings);
   assert.equal(draws.length, 3, 'one copy and one picture'); assert.equal(draws[2].empty, 0);
   look.step(.016, 0, feed(false), settings);
@@ -310,11 +313,11 @@ test('no draw samples the target it writes', () => {
   for (const d of draws) assert.ok(!d.read.includes(d.output?.texture), 'feedback loop');
 });
 test('clear drops the held frame until a new one arrives', () => {
-  const { look, draws, feed, settings } = fakeLook();
+  const { look, draws, feed, settings, camera } = fakeLook();
   look.step(.016, 0, feed(true), settings);
   look.clear();
   look.step(.016, 0, feed(false), settings);
-  assert.equal(draws.at(-1)!.empty, 1); assert.equal(draws.at(-1)!.read.length, 0);
+  assert.equal(draws.at(-1)!.empty, 1); assert.ok(!draws.at(-1)!.read.includes(camera));
   look.step(.016, 0, feed(true), settings);
   assert.equal(draws.at(-1)!.empty, 0);
 });
@@ -333,12 +336,19 @@ test('Clear on a frozen source returns to the frame Tracking holds', () => {
   look.step(.016, 0, feed(false, camera, false, true), settings);
   assert.ok(draws.at(-2)!.read.includes(camera)); assert.equal(draws.at(-1)!.empty, 0);
 });
+test('a camera is drawn afresh every frame, so the pattern moves between its images', () => {
+  const { look, draws, feed, settings } = fakeLook(), camera = { ...settings, source: { ...settings.source, kind: 'camera' as const } };
+  look.step(.016, 0, feed(true), camera);
+  look.step(.016, .016, feed(false), camera);
+  assert.equal(draws.length, 6, 'where people are, their colours, and the picture, twice');
+  for (const d of draws) assert.ok(!d.read.includes(d.output?.texture), 'feedback loop');
+});
 test('Clear with no source stays calmly dark and reads no texture', () => {
   const { look, draws, feed, settings, camera } = fakeLook();
   look.step(.016, 0, feed(true), settings);
   look.clear();
   for (let i = 0; i < 3; i++) look.step(.016, 0, feed(false, camera, false, false), settings);
-  assert.equal(draws.at(-1)!.empty, 1); assert.equal(draws.at(-1)!.read.length, 0);
+  assert.equal(draws.at(-1)!.empty, 1); assert.ok(!draws.at(-1)!.read.includes(camera));
 });
 test('a closed source keeps the held picture until Clear, then stays dark', () => {
   const { look, draws, feed, settings, camera } = fakeLook();
@@ -352,7 +362,7 @@ test('a closed source keeps the held picture until Clear, then stays dark', () =
 test('a new look with no source never reads the feed', () => {
   const { look, draws, feed, settings, camera } = fakeLook();
   look.step(.016, 0, feed(false, camera, false, false), settings);
-  assert.equal(draws.length, 1); assert.equal(draws[0].empty, 1); assert.equal(draws[0].read.length, 0);
+  assert.equal(draws.length, 1); assert.equal(draws[0].empty, 1); assert.ok(!draws[0].read.includes(camera));
 });
 test('a camera texture of a new size is followed without losing the look', () => {
   const { look, draws, feed, settings } = fakeLook();

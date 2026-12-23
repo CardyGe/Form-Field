@@ -64,8 +64,17 @@ void main() {
   gl_FragColor = vec4(sum / all, dot(lean, lean) > 1e-10 ? normalize(lean) : vec2(0.), c.a);
 }`;
 const shadowFragment = /* glsl */`
-uniform sampler2D uField, uBefore; uniform float uOpen;
-void main() { gl_FragColor = vec4(min(texture2D(uField, vUv).r, texture2D(uBefore, vUv).r + uOpen), 0., 0., 1.); }`;
+uniform sampler2D uField, uBefore, uFlow; uniform float uOpen, uLead;
+void main() {
+  vec4 field = texture2D(uField, vUv); float r = field.r;
+  // Somebody walking is already further on than the camera has shown: the cut reaches ahead of them by its delay.
+  if (uLead > 0. && r < .3) {
+    vec2 ahead = texture2D(uFlow, vUv - field.gb * vec2(9. / 16., 1.) * (max(r, 0.) + .01)).rg * uLead;
+    ahead *= min(1., .12 / max(length(ahead), 1e-4));
+    for (int i = 1; i <= 3; i++) r = min(r, texture2D(uField, vUv - ahead * float(i) / 3.).r);
+  }
+  gl_FragColor = vec4(min(r, texture2D(uBefore, vUv).r + uOpen), 0., 0., 1.);
+}`;
 /** With nobody there for a moment, one slow point of light wanders the wall in their place, so it is never left empty. */
 const wanderFragment = /* glsl */`
 uniform sampler2D uField, uBefore; uniform float uTime, uStep;
@@ -102,7 +111,7 @@ export class BodyField {
     this.flood = passes.material(floodFragment, { uSeeds: { value: null }, uTexel: texel(), uJump: { value: 1 } });
     this.resolve = passes.material(resolveFragment, { uSeeds: { value: null }, uPeople: { value: null }, uBefore: { value: null }, uFollow: { value: .65 } });
     this.soften = passes.material(softenFragment, { uField: { value: null }, uTexel: texel() });
-    this.hold = passes.material(shadowFragment, { uField: { value: null }, uBefore: { value: null }, uOpen: { value: 0 } });
+    this.hold = passes.material(shadowFragment, { uField: { value: null }, uBefore: { value: null }, uFlow: { value: null }, uOpen: { value: 0 }, uLead: { value: 0 } });
     this.wander = passes.material(wanderFragment, { uField: { value: this.field.texture }, uBefore: { value: null }, uTime: { value: 0 }, uStep: { value: 0 } });
     this.fill = passes.material(`void main() { gl_FragColor = vec4(${FAR.toFixed(1)}, 0., 0., 0.); }`, {});
     this.reset();
@@ -129,9 +138,10 @@ export class BodyField {
     this.soften.uniforms.uField.value = this.rough.read.texture; passes.draw(this.soften, this.field);
   }
 
-  /** Every frame in Reverse: the cut-out follows the field. */
-  stepShadow(seconds: number): void {
+  /** Every frame in Reverse: the cut-out follows the field, `lead` camera frames ahead of people on the move. */
+  stepShadow(seconds: number, flow: THREE.Texture, lead: number): void {
     const u = this.hold.uniforms;
+    u.uFlow.value = flow; u.uLead.value = lead;
     u.uField.value = this.field.texture; u.uBefore.value = this.held.read.texture; u.uOpen.value = seconds * REOPEN;
     this.passes.draw(this.hold, this.held.write); this.held.swap();
   }
