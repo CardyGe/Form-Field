@@ -17,7 +17,9 @@ const SEGMENTS = 4096, RING = 256;
 const POINTS = SEGMENTS + 1 + RING + 1;
 /** Afterglow: fainter copies of the line where it was a moment ago. */
 const GHOSTS = 8, GHOST_SEGMENTS = 1536;
-const ALL_POINTS = POINTS + GHOSTS * (GHOST_SEGMENTS + 1);
+/** Traces: evenly lit copies of the line that weave it into a sheet. */
+const TRACES = 32, TRACE_SEGMENTS = 1024;
+const ALL_POINTS = POINTS + GHOSTS * (GHOST_SEGMENTS + 1) + TRACES * (TRACE_SEGMENTS + 1);
 const TAU = Math.PI * 2;
 const DEFAULT_PALETTE = ['#ff2a8a', '#ff2060', '#ff8a00', '#ffffff', '#20e0ff', '#000000'];
 
@@ -41,6 +43,7 @@ export class ScopeRenderer {
   private readonly sphere = new Float32Array((SEGMENTS + 1) * 3);
   private readonly wave = new Float32Array(SCOPE_WAVE);
   private readonly ghostWave = new Float32Array(SCOPE_WAVE / 2);
+  private readonly traceWave = new Float32Array(SCOPE_WAVE / 4);
   private readonly buffer = new THREE.InstancedInterleavedBuffer(this.points, STRIDE, 1).setUsage(THREE.DynamicDrawUsage);
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly scene = new THREE.Scene();
@@ -101,7 +104,7 @@ export class ScopeRenderer {
       uniform sampler2D uLight, uBloom0, uBloom1, uBloom2, uBloom3, uBloom4, uSmoke;
       uniform vec3 uLine, uSecond, uHaloTint, uBloomTint, uHot, uSmokeTint;
       uniform float uWeights[5];
-      uniform vec2 uCentre; uniform float uAspect, uRadius, uFringe, uEmber, uHeat, uSmokeGain, uSmokeBody, uSmokeLighting;
+      uniform vec2 uCentre; uniform float uAspect, uRadius, uFringe, uRamp, uEmber, uHeat, uSmokeGain, uSmokeBody, uSmokeLighting;
       float glow(sampler2D level) { vec3 b=texture2D(level,vUv).rgb; return b.r+b.g*.6; }
       void main() {
         // Red and blue are read a little apart, more so towards the edge of the sphere.
@@ -109,7 +112,10 @@ export class ScopeRenderer {
         vec2 shift=from/max(uRadius,1e-4)*uFringe*.0045/vec2(uAspect,1.);
         vec3 light=texture2D(uLight,vUv).rgb;
         vec3 core=vec3(texture2D(uLight,vUv-shift).r,light.r,texture2D(uLight,vUv+shift).r);
-        vec3 line=mix(uLine,uSecond,light.r>1e-5?clamp(light.b/light.r,0.,1.):0.);
+        float along=light.r>1e-5?clamp(light.b/light.r,0.,1.):0.;
+        vec3 line=mix(uLine,uSecond,along);
+        // Traces run through the halo colour on the way from the line colour to the second.
+        if (uRamp > .5) line=along<.5?mix(uLine,uHaloTint,along*2.):mix(uHaloTint,uSecond,along*2.-1.);
         float tight=glow(uBloom1), mids=glow(uBloom2), broad=glow(uBloom3);
         float bloom=uWeights[0]*glow(uBloom0)+uWeights[1]*tight+uWeights[2]*mids+uWeights[3]*broad+uWeights[4]*glow(uBloom4);
         vec3 sum=core*(line+uHot*.5)+uHaloTint*light.g+uBloomTint*bloom;
@@ -141,7 +147,7 @@ export class ScopeRenderer {
       uLine: { value: new THREE.Color() }, uSecond: { value: new THREE.Color() }, uHaloTint: { value: new THREE.Color() },
       uBloomTint: { value: new THREE.Color() }, uHot: { value: new THREE.Color() },
       uWeights: { value: [0, 0, 0, 0, 0] }, uCentre: { value: new THREE.Vector2(.5, .5) }, uAspect: { value: 1 }, uRadius: { value: .3 }, uFringe: { value: 0 },
-      uEmber: { value: 0 }, uHeat: { value: 0 }, uSmoke: { value: null }, uSmokeGain: { value: 0 },
+      uRamp: { value: 0 }, uEmber: { value: 0 }, uHeat: { value: 0 }, uSmoke: { value: null }, uSmokeGain: { value: 0 },
       uSmokeTint: { value: new THREE.Color() }, uSmokeBody: { value: 0 }, uSmokeLighting: { value: 0 },
     },
     depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
@@ -160,22 +166,25 @@ export class ScopeRenderer {
     this.scene.add(mesh);
   }
 
-  private writeClassic(p: Layer['params'], phase: number, radius: number): number {
+  private writeClassic(p: Layer['params'], phase: number, radius: number, aspect: number): number {
     const points = this.points;
     const motion: ScopeMotion = { tilt: p.tilt, tumbleX: p.tumbleX, tumbleY: p.tumbleY, float: p.float ?? 0 };
     const shape: ScopeShape = { figure: p.figure, figureB: p.figureB ?? 0, morph: p.morph ?? 0, hold: p.hold ?? 0, drift: p.drift ?? 1, overtones: p.overtones ?? 0, sway: p.sway ?? 0,
       wiggle: p.wiggle ?? 0, wiggleFrequency: p.wiggleFrequency ?? 36, wiggleBursts: p.wiggleBursts ?? 0 };
     const dash = p.dash ?? 0, dashCount = p.dashCount ?? 12, dashLength = p.dashLength ?? .3, dashSpeed = p.dashSpeed ?? 2, afterglow = p.afterglow ?? 0;
+    // Fill frame: the figure reaches the top and bottom, and stretches out to the sides.
+    const fill = p.fillFrame ?? 0, tall = 1 + .3 * fill, wide = tall * (1 + fill * (aspect - 1));
+    const traces = Math.round(p.traces ?? 0), ramp = (j: number) => .05 + .9 * j / Math.max(1, traces);
     // The wave is worked out here, apart from the line, so that sound can be mixed into it later.
     scopeLine(shape, motion, phase, SEGMENTS, this.sphere, scopeWave(shape, phase, this.wave));
     let length = 0;
     for (let i = 0; i <= SEGMENTS; i++) {
       const z = Math.max(-1, Math.min(1, this.sphere[i * 3 + 2])), k = radius * scopePerspective(z), at = i * STRIDE;
-      points[at] = this.sphere[i * 3] * k; points[at + 1] = this.sphere[i * 3 + 1] * k; points[at + 2] = z;
+      points[at] = this.sphere[i * 3] * k * wide; points[at + 1] = this.sphere[i * 3 + 1] * k * tall; points[at + 2] = z;
       // The last point only closes the line; the segment after it would jump to the ring.
       points[at + 3] = i === SEGMENTS ? 0 : scopeDash(i / SEGMENTS, phase, dash, dashCount, dashLength, dashSpeed);
       // The second colour travels once round the line per loop.
-      points[at + 4] = p.hueDrift * (.5 + .5 * Math.sin(TAU * i / SEGMENTS + phase));
+      points[at + 4] = traces > 0 ? ramp(0) : p.hueDrift * (.5 + .5 * Math.sin(TAU * i / SEGMENTS + phase));
       if (i > 0) length += Math.hypot(points[at] - points[at - STRIDE], points[at + 1] - points[at - STRIDE + 1]);
     }
     // The ring is the sphere's outline: a circle facing the viewer.
@@ -196,12 +205,28 @@ export class ScopeRenderer {
       const gain = afterglow * .5 * Math.pow(.74, j) * SEGMENTS / GHOST_SEGMENTS;
       for (let i = 0; i <= GHOST_SEGMENTS; i++) {
         const z = Math.max(-1, Math.min(1, this.sphere[i * 3 + 2])), k = radius * scopePerspective(z), at = (first + i) * STRIDE, s = i / GHOST_SEGMENTS;
-        points[at] = this.sphere[i * 3] * k; points[at + 1] = this.sphere[i * 3 + 1] * k; points[at + 2] = z;
+        points[at] = this.sphere[i * 3] * k * wide; points[at + 1] = this.sphere[i * 3 + 1] * k * tall; points[at + 2] = z;
         points[at + 3] = i === GHOST_SEGMENTS ? 0 : gain * scopeDash(s, then, dash, dashCount, dashLength, dashSpeed);
         points[at + 4] = p.hueDrift * (.5 + .5 * Math.sin(TAU * s + then));
       }
     }
-    this.geometry.instanceCount = (afterglow > 0 ? ALL_POINTS : POINTS) - 1;
+    let used = POINTS + (afterglow > 0 ? GHOSTS * (GHOST_SEGMENTS + 1) : 0);
+    // Traces: whole copies a little earlier in the loop, so every one closes and so does the loop.
+    // Nested traces stream outwards, four places per cycle; the innermost fades in.
+    const nest = p.traceNest ?? 0, step = nest > 0 ? ((phase / TAU * 4) % 1 + 1) % 1 : 0;
+    for (let j = 1; j <= traces; j++, used += TRACE_SEGMENTS + 1) {
+      const far = (j - step) / traces, then = phase - far * (p.traceSpread ?? 0) * TAU * .3, size = radius * (1 - .92 * nest * far);
+      scopeLine(shape, motion, then, TRACE_SEGMENTS, this.sphere, scopeWave(shape, then, this.traceWave));
+      const gain = SEGMENTS / TRACE_SEGMENTS * (.85 - .45 * far) * (nest > 0 ? Math.min(1, (1 - far) * traces) : 1);
+      for (let i = 0; i <= TRACE_SEGMENTS; i++) {
+        const z = Math.max(-1, Math.min(1, this.sphere[i * 3 + 2])), k = size * scopePerspective(z), at = (used + i) * STRIDE;
+        points[at] = this.sphere[i * 3] * k * wide; points[at + 1] = this.sphere[i * 3 + 1] * k * tall; points[at + 2] = z;
+        points[at + 3] = i === TRACE_SEGMENTS ? 0 : gain * scopeDash(i / TRACE_SEGMENTS, then, dash, dashCount, dashLength, dashSpeed);
+        points[at + 4] = ramp(far * traces);
+      }
+    }
+    this.geometry.instanceCount = used - 1;
+    this.buffer.clearUpdateRanges(); this.buffer.addUpdateRange(0, used * STRIDE);
     this.buffer.needsUpdate = true;
 
     return length / SEGMENTS;
@@ -239,10 +264,11 @@ export class ScopeRenderer {
     let gain = p.intensity;
     if (ember) {
       this.geometry.instanceCount = ember.points - 1;
+      this.buffer.clearUpdateRanges();
       this.buffer.needsUpdate = true;
     } else {
       // An average segment peaks at Intensity; slower ones are brighter.
-      gain *= this.writeClassic(p, phase, radius);
+      gain *= this.writeClassic(p, phase, radius, aspect);
     }
 
     const u = this.beam.uniforms, view = sourceViewMatrix(layer.transform, aspect), inverse = u.uInverse.value as THREE.Matrix3;
@@ -270,7 +296,7 @@ export class ScopeRenderer {
     const centre = new THREE.Vector3(.5, .5, 1).applyMatrix3(inverse);
     (r.uCentre.value as THREE.Vector2).set(centre.x, centre.y);
     r.uAspect.value = aspect; r.uRadius.value = radius * layer.transform.scale; r.uFringe.value = ember ? 0 : p.fringe;
-    r.uEmber.value = Number(!!ember); r.uHeat.value = ember?.heat ?? 0;
+    r.uRamp.value = Number(!ember && p.traces > 0); r.uEmber.value = Number(!!ember); r.uHeat.value = ember?.heat ?? 0;
     r.uSmokeGain.value = ember && p.emberSmoke > 0 ? this.drawSmoke(renderer, layer, phase, view, radius, width, height, audio, timing) : 0;
     r.uSmoke.value = r.uSmokeGain.value > 0 ? this.smokeTarget.texture : null;
     if (r.uSmokeGain.value > 0) {
