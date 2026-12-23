@@ -71,6 +71,8 @@ try {
     await studio.locator('[data-cell="0-0"]').click();
     await studio.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click();
     await studio.locator('[data-cell="0-0"][data-filled="true"]').waitFor({ timeout: 5000 });
+    // Filling moved on to the next cell: back to this one, for its dials.
+    await studio.locator('[data-cell="0-0"]').click();
     await toggle();
     await overlay.waitFor({ timeout: 3000 });
     const dials = (await studio.getByRole('group', { name: 'Live dials' }).innerText()).toLowerCase();
