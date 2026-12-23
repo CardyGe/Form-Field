@@ -1,7 +1,7 @@
 import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { isSimplePolygon } from './surface-layout';
 import { TIMING_PARAMETERS, TIMING_KEYS } from './timing';
-import { NEON_STRATA, ACID_DRIP, POP_PORTAL, POUR, HOT_SIGNAL, LIME_VIOLET, ELECTRIC, CANDY, SOLAR, CYAN_YELLOW, LASER_GARDEN, ULTRAVIOLET, VAPOR, SUNSET_RAVE, DEEP_REEF, MOLTEN, PRISM, TOXIC, AURORA, BUBBLEGUM, ICE_FIRE, PSYCH_70S, ELECTRIC_LIME, BLOOD_ORANGE, MINT_MAGENTA, CRIMSON_TEAL, FOLD_PALETTES } from './palettes';
+import { NEON_STRATA, ACID_DRIP, POP_PORTAL, POUR, HOT_SIGNAL, ELECTRIC, CANDY, SOLAR, CYAN_YELLOW, LASER_GARDEN, ULTRAVIOLET, VAPOR, SUNSET_RAVE, DEEP_REEF, MOLTEN, PRISM, TOXIC, AURORA, BUBBLEGUM, ICE_FIRE, PSYCH_70S, ELECTRIC_LIME, BLOOD_ORANGE, MINT_MAGENTA, CRIMSON_TEAL, FOLD_PALETTES } from './palettes';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import { supportsSlitScan } from '../rendering/slitscan';
 import { supportsGlow } from '../rendering/bloom';
@@ -140,6 +140,25 @@ const FOIL_PARAMETERS = [
   parameter('foilGrey', 'Grey proof', 0, 1, 1, 0, 'Material'),
 ];
 const FOIL_KEYS = new Set(FOIL_PARAMETERS.map(d => d.key));
+/** Every one is off at its default, so a Sculpture saved before them keeps its picture. */
+const SCULPT_PARAMETERS = [
+  { ...parameter('sculptLight', 'Palette light', 0, 1, .01, 0, 'Material'), description: 'Lights the form with all six palette colours, like polished metal in a coloured room.' },
+  { ...parameter('sculptBands', 'Colour bands', .2, 4, .01, 1, 'Material'), description: 'How many times the palette wraps round the form.' },
+  { ...parameter('sculptCycle', 'Colour cycles', -4, 4, 1, 1, 'Motion'), description: 'Whole trips round the palette per loop.' },
+  { ...parameter('sculptLines', 'Neon lines', 0, 1, .01, 0, 'Material'), description: 'Wraps glowing lines round the form and darkens the form behind them.' },
+  { ...parameter('sculptLineCount', 'Line count', 1, 60, 1, 16, 'Shape'), description: 'How many lines wrap the form.' },
+  { ...parameter('sculptLineWidth', 'Line width', .02, .6, .01, .16, 'Material'), description: 'Share of each gap that is lit.' },
+  { ...parameter('sculptLineTwist', 'Line spiral', -8, 8, 1, 0, 'Shape'), description: 'Winds the lines round the form as a spiral.' },
+  { ...parameter('sculptLineRun', 'Lines run', -8, 8, 1, 2, 'Motion'), description: 'Lines that pass any point per loop, either way.' },
+  { ...parameter('sculptSwell', 'Swell', 0, 1, .01, 0, 'Motion'), description: 'Sends fat waves rolling along the form.' },
+  { ...parameter('sculptRoll', 'Roll', -4, 4, 1, 0, 'Motion'), description: 'Whole turns per loop like a wheel, so the form always faces you.' },
+  { ...parameter('sculptCopies', 'Copies', 1, 7, 1, 1, 'Shape'), description: 'Nests larger copies of the form round the first.' },
+  { ...parameter('sculptGap', 'Copy spacing', 0, 1, .01, .4, 'Shape'), description: 'How much larger each copy is than the one inside it.' },
+  { ...parameter('sculptLag', 'Copy delay', 0, 1, .01, .3, 'Motion'), description: 'How far each copy trails the one inside it.' },
+  { ...parameter('sculptBackdrop', 'Backdrop', 0, 1, .01, 0, 'Material'), description: 'Drifting palette light behind the form.' },
+];
+const SCULPT_KEYS = SCULPT_PARAMETERS.map(d => d.key);
+const FOIL_SCULPT_KEYS = new Set(['sculptRoll', 'sculptCopies', 'sculptGap', 'sculptLag']);
 const FOIL_HIDDEN = new Set(['opening', 'twist', 'lobes', 'breath', 'sheen']);
 const INFLATED_FOIL_KEYS = new Set(['foilOptics', 'foilDispersion', 'foilFlow', 'foilColourTravel']);
 const FOIL_LABELS: Record<string, string> = {
@@ -313,6 +332,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('saturation', 'Saturation', 0, 2, 0.01, 1, 'Material'),
     parameter('hue', 'Hue shift', -Math.PI, Math.PI, 0.01, 0, 'Material'),
     parameter('exposure', 'Exposure', 0.25, 2, 0.01, 1, 'Material'),
+    ...SCULPT_PARAMETERS,
     ...FOIL_PARAMETERS,
   ],
   fractal: [
@@ -593,7 +613,7 @@ const GRADING_FIELDS = ['saturation', 'hue', 'exposure'];
 const ADDED_FIELDS: Partial<Record<LayerKind, string[]>> = {
   kaleidoscope: ['twist', 'lens', 'melt', 'morphTo', 'morphs'],
   surface: [...FOLD_KEYS, ...TIMING_KEYS,'anisotropy','sheenAngle','iridescence', 'roundness', 'relief', 'variant', 'density', 'stretch', 'turbulence', 'centerX', 'centerY', 'lightAngle', 'roughness', ...GRADING_FIELDS],
-  sculpture: ['spin', 'opening', 'twist', 'form', 'lobes', 'thickness', 'stretch', 'curl', 'foldFrequency', 'asymmetry', 'ridgeScale', 'metallic', 'clearcoat', 'sheen', 'filmScale', 'lightPower', 'shadowStrength', 'shadowSoftness', ...GRADING_FIELDS, ...FOIL_KEYS],
+  sculpture: ['spin', 'opening', 'twist', 'form', 'lobes', 'thickness', 'stretch', 'curl', 'foldFrequency', 'asymmetry', 'ridgeScale', 'metallic', 'clearcoat', 'sheen', 'filmScale', 'lightPower', 'shadowStrength', 'shadowSoftness', ...GRADING_FIELDS, ...FOIL_KEYS, ...SCULPT_KEYS],
   fractal: [...FRACTAL_ADDED_FIELDS, 'colorMode', 'colorSteps', 'colorMix', 'saturation', 'hue', 'swirl', 'lens', 'melt', 'dance', 'colorRun', 'neon'],
   super8: [...SUPER8_PROJECTOR_KEYS, ...SUPER8_ROLL_KEYS],
   oil: ['layout','dome','anisotropy','sheenAngle','caustics', 'iridescence', 'deformation', 'lensDepth', 'cellComplexity', 'dispersion'],
@@ -664,7 +684,7 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   if (layer.kind === 'orbital') return definitions.filter(d => orbitVisibleParameter(layer, d.key));
   if (layer.kind === 'sculpture') {
     if (layer.params.form !== FOLDED_FOIL_FORM) return definitions.filter(d => !FOIL_KEYS.has(d.key));
-    return definitions.filter(d => !FOIL_HIDDEN.has(d.key) &&
+    return definitions.filter(d => !FOIL_HIDDEN.has(d.key) && (!SCULPT_KEYS.includes(d.key) || FOIL_SCULPT_KEYS.has(d.key)) &&
       (layer.params.foilBody === 1 || !INFLATED_FOIL_KEYS.has(d.key))).map(d =>
       FOIL_LABELS[d.key] ? { ...d, label: FOIL_LABELS[d.key] } : d);
   }
@@ -753,6 +773,13 @@ function preset(id: string, name: string, description: string, kind: Preset['kin
 
 export const SUPER8_MODES = ['Chromatic Staircase', 'Paint Destruction', 'Scratched Negative', 'Cut-out Collage', 'Painted Tunnel'];
 
+// Sculpture's own rooms: neighbours in the list melt into each other on the form, so each runs round without a muddy step.
+const NEON_ROOM = ['#ff1f6b', '#ff7a00', '#ffd400', '#19e3ff', '#5a16ff', '#ff2bd6'];
+const CANDY_ROOM = ['#ff2e93', '#ff8a5c', '#ffe14d', '#21e6d5', '#2f6bff', '#c03bff'];
+const MOLTEN_ROOM = ['#ffd23f', '#ff8a00', '#ff2a1a', '#e0006a', '#6a00d8', '#ff4d7a'];
+const CHROME_ROOM = ['#eaf6ff', '#38c8ff', '#0a4bff', '#1a0a8c', '#7a3cff', '#5ce1ff'];
+const AURORA_ROOM = ['#c6ff00', '#19ffa3', '#00c8ff', '#4a2bff', '#d42bff', '#ffe600'];
+
 export const PRESETS: Preset[] = [
   ...INSTRUMENTS.flatMap(info => info.looks.map(look => preset(look.id, look.name, info.description, info.kind, look.palette ?? info.palette, look.params))),
   ...ORBIT_LOOKS.map(look => preset(look.id, look.name, look.description, 'orbital', ORBIT_PALETTES[look.palette].colors, look.params)),
@@ -819,11 +846,14 @@ export const PRESETS: Preset[] = [
   preset('vortex-pool', 'Vortex Pool', 'A curling pool of contour lines in candy pink, cyan and yellow.', 'surface', CANDY, { style: 1, variant: 2, scale: 4, warp: 0.15, roundness: 0.8, relief: 0.8, density: 1.15, stretch: 0.8, roughness: 0.28, delayShape: 1, delaySpread: 0.5, pause: 0.3 }),
   preset('coral-beads', 'Coral Beads', 'Rounded molten beads in hot pink, orange and yellow.', 'surface', HOT_SIGNAL, { style: 2, variant: 1, scale: 4.2, warp: 0.5, roundness: 1, relief: 0.8, density: 0.85, roughness: 0.2, delayShape: 0, delaySpread: 0.6, pause: 0.3 }),
   preset('satin-strands', 'Satin Strands', 'Long glossy strands in amber, scarlet and magenta.', 'surface', SOLAR, { style: 2, variant: 2, scale: 4.5, warp: 0.25, roundness: 0.85, relief: 0.82, density: 0.8, stretch: 1.1, roughness: 0.2, delayShape: 0, delaySpread: 0.5, pause: 0.3 }),
-  preset('pearl-organism', 'Candy Organism', 'A curled form with tucked folds, fine fluting and slow breathing.', 'sculpture', CANDY, { fold: 0.72, ridges: 0.58, opening: 0.62, twist: -0.25, breath: 0.4, roughness: 0.3, iridescence: 0.85, cameraPitch: 0.24, lightAngle: 0.5, spin: 1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
-  preset('pearl-bloom', 'Hot Bloom', 'An open bloom with seven softly fluted petals.', 'sculpture', HOT_SIGNAL, { form: 1, fold: 0.5, ridges: 0.55, opening: 0.8, lobes: 7, thickness: 0.45, curl: 0.6, twist: 0.25, cameraPitch: 0.26, roughness: 0.32, iridescence: 0.75, metallic: 0.1, clearcoat: 0.8, shadowStrength: 0.45, shadowSoftness: 0.6, spin: -1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
-  preset('chrome-dahlia', 'Chrome Dahlia', 'A tightly gathered dahlia with electric highlights and fine folds.', 'sculpture', ELECTRIC, { form: 1, fold: 0.7, ridges: 0.7, opening: 0.3, lobes: 11, thickness: 0.3, curl: 0.8, twist: -0.6, stretch: 0.95, cameraPitch: 0.2, roughness: 0.22, iridescence: 0.5, metallic: 0.65, clearcoat: 0.9, lightAngle: -0.45, shadowStrength: 0.45, shadowSoftness: 0.6, spin: 1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
-  preset('aurora-ribbon', 'Aurora Ribbon', 'A broad asymmetric ribbon in lime and violet light.', 'sculpture', LIME_VIOLET, { form: 2, fold: 0.9, ridges: 0.8, opening: 0.1, twist: -1, lobes: 5, thickness: 0.7, curl: 0.9, asymmetry: 0.35, stretch: 0.75, foldFrequency: 1.4, cameraPitch: 0.6, cameraYaw: 0.4, roughness: 0.24, iridescence: 1, filmScale: 1.45, metallic: 0.45, clearcoat: 0.9, lightAngle: -0.8, saturation: 1.25, shadowStrength: 0.45, shadowSoftness: 0.6, spin: -1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
-  preset('liquid-trefoil', 'Liquid Trefoil', 'A smooth looping knot in cyan, magenta and yellow.', 'sculpture', POP_PORTAL, { form: 3, fold: 0.2, ridges: 0.3, opening: 0.55, twist: 0.4, thickness: 0.65, cameraPitch: 0.3, roughness: 0.23, iridescence: 0.62, metallic: 0.45, clearcoat: 0.9, lightAngle: 0.35, shadowStrength: 0.45, shadowSoftness: 0.6, spin: 1, zoom: 2.2, toonMix: 1, toonBands: 5, toonOutline: 2.5 }),
+  preset('neon-knot', 'Neon Knot', 'A dark glass knot wrapped in racing neon hoops.', 'sculpture', NEON_ROOM, { form: 3, fold: 0.1, ridges: 0, opening: 0.55, twist: 0.4, thickness: 0.82, cameraPitch: 0.3, roughness: 0.2, metallic: 0.6, spin: 1, zoom: 2.05, sculptLight: 1, sculptLines: 1, sculptLineCount: 42, sculptLineTwist: 2, sculptLineRun: 6, sculptLineWidth: 0.17, sculptSwell: 0.35 }),
+  preset('pearl-organism', 'Candy Organism', 'A curled form with tucked folds that catch every colour in the room.', 'sculpture', CANDY_ROOM, { fold: 0.72, ridges: 0.12, opening: 0.62, twist: -0.25, breath: 0.8, roughness: 0.1, metallic: 0.4, cameraPitch: 0.24, lightAngle: 0.5, zoom: 1.7, sculptLight: 1, sculptBands: 1.3, sculptSwell: 0.7, sculptRoll: 1, sculptCopies: 3, sculptGap: 0.7, sculptLag: 0.25 }),
+  preset('pearl-bloom', 'Hot Bloom', 'Seven molten petals turning like a wheel.', 'sculpture', MOLTEN_ROOM, { form: 1, fold: 0.5, ridges: 0.1, opening: 0.7, lobes: 7, thickness: 0.45, curl: 0.7, twist: 0.45, breath: 0.7, cameraPitch: 0.26, roughness: 0.22, metallic: 0.4, shadowStrength: 0.6, shadowSoftness: 0.6, zoom: 1.85, sculptLight: 1, sculptBands: 0.7, sculptRoll: -1, sculptSwell: 0.5, sculptCopies: 2, sculptGap: 0.75, sculptLag: 0.25 }),
+  preset('chrome-dahlia', 'Chrome Dahlia', 'Blue chrome dahlias nested one inside another, each opening late.', 'sculpture', CHROME_ROOM, { form: 1, fold: 0.6, ridges: 0.1, opening: 0.45, lobes: 11, thickness: 0.3, curl: 0.8, twist: -0.6, breath: 0.8, cameraPitch: 0.2, roughness: 0.16, metallic: 0.8, clearcoat: 0.9, lightAngle: -0.45, shadowStrength: 0.7, shadowSoftness: 0.6, zoom: 1.15, sculptLight: 1, sculptBands: 0.8, sculptRoll: 1, sculptCopies: 5, sculptGap: 0.42, sculptLag: 0.35, sculptSwell: 0.3 }),
+  preset('aurora-ribbon', 'Aurora Ribbon', 'A twisted ribbon in lime, cyan and violet light.', 'sculpture', AURORA_ROOM, { form: 2, fold: 0.9, ridges: 0.08, opening: 0.1, twist: -1, lobes: 5, thickness: 0.7, curl: 0.9, asymmetry: 0.35, foldFrequency: 1.4, cameraPitch: 0.6, cameraYaw: 0.4, roughness: 0.2, metallic: 0.45, clearcoat: 0.9, lightAngle: -0.8, spin: -1, zoom: 2.1, sculptLight: 1, sculptSwell: 0.35, sculptBackdrop: 0.3 }),
+  preset('liquid-trefoil', 'Liquid Trefoil', 'A liquid chrome knot with fat waves rolling through it.', 'sculpture', CANDY_ROOM, { form: 3, fold: 0.15, ridges: 0, opening: 0.55, twist: 0.4, thickness: 0.7, cameraPitch: 0.3, roughness: 0.18, metallic: 0.45, clearcoat: 0.9, lightAngle: 0.35, shadowStrength: 0.45, shadowSoftness: 0.6, spin: 1, zoom: 2.1, sculptLight: 1, sculptBands: 0.7, sculptSwell: 0.7, sculptCycle: 2 }),
+  preset('pulse-flower', 'Pulse Flower', 'Rings of light pour out of a dark flower as its petals heave.', 'sculpture', NEON_ROOM, { form: 1, fold: 0.3, ridges: 0, opening: 0.6, lobes: 5, thickness: 0.4, curl: 0.8, twist: 0.8, breath: 0.5, zoom: 2.1, sculptLight: 1, sculptLines: 1, sculptLineCount: 26, sculptLineRun: 5, sculptLineWidth: 0.2, sculptRoll: 1, sculptSwell: 0.85, sculptCopies: 2, sculptGap: 1 }),
+  preset('nested-orbits', 'Nested Orbits', 'Neon hoops inside neon hoops, each swinging a beat behind.', 'sculpture', AURORA_ROOM, { form: 2, fold: 0.35, ridges: 0, opening: 0.7, twist: 0.8, lobes: 4, thickness: 0.35, curl: 0.5, breath: 0.6, cameraPitch: 0.75, zoom: 0.95, sculptRoll: 1, sculptLight: 1, sculptLines: 1, sculptLineCount: 3, sculptLineTwist: 5, sculptLineRun: 3, sculptLineWidth: 0.24, sculptCopies: 5, sculptGap: 0.36, sculptLag: 0.4, sculptSwell: 0.3 }),
   preset('prism-foil', 'Prism Foil', 'An iridescent membrane with inflated lobes and tight travelling creases.', 'sculpture', FOIL_PALETTES[0].colors, {
     ...FOIL_MATERIALS[0].params, form: FOLDED_FOIL_FORM, foilBody: 1, foilMotion: 1, fold: .93, foldFrequency: 1.5,
     ridges: .72, thickness: .46, stretch: 1.13, curl: .58, asymmetry: .63, foilGather: .91, foilWidth: .36,
@@ -976,16 +1006,19 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
 
 /** Retired effect families; their layers are dropped when an older project is opened. */
 export const RETIRED_KINDS: readonly string[] = ['caustic', 'magnetic', 'loom', 'reef', 'prism', 'veils', 'currents'];
+/** Kinds whose control defaults must stay neutral for old files open on this look instead. */
+const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot' };
 export function createLayer(kind: LayerKind): Layer {
   if (!(kind in DEFINITIONS)) throw new Error(`Unknown layer kind: ${String(kind)}`);
+  const start = PRESETS.find(p => p.id === START_LOOKS[kind]);
   return {
     id: crypto.randomUUID(),
     name: INSTRUMENTS.find(i=>i.kind===kind)?.name ?? (kind === 'surface' ? 'Chromatic Field' : kind === 'sculpture' ? 'Pearl Sculpture' : kind === 'fractal' ? 'Prismatic Fractal' : kind === 'oil' ? 'Oil Slides' : kind === 'liquid' ? 'Liquid Light' : kind === 'smokecloud' ? 'Smoke Cloud' : kind === 'scope' ? 'Oscilloscope' : kind === 'meridian' ? 'Meridian' : kind === 'morphogen' ? 'Morphogen' : kind === 'super8' ? 'Super 8 Paint' : kind === 'graphic' ? 'Graphic Patterns' : kind === 'orbital' ? 'Orbital Chroma' : kind === 'kaleidoscope' ? 'Kaleidoscope' : 'Image'),
     kind, visible: true, opacity: 1, blend: 'normal',
     transform: { x: 0, y: 0, scale: 1, rotation: 0 },
     mask: { kind: 'none', softness: 0.15, invert: false, size: 0.8 },
-    params: { ...defaultParams(kind), ...(isInstrument(kind) ? INSTRUMENTS.find(i=>i.kind===kind)!.looks[0].params : kind === 'graphic' ? GRAPHIC_LOOKS[0].params : kind === 'morphogen' ? MORPH_LOOKS[0].params : kind === 'super8' ? SUPER8_PROJECTOR_LOOK : kind === 'fractal' ? { evolution: FRACTAL_EVOLUTION } : {}), seed: 1729 },
-    palette: [...(isInstrument(kind) ? (INSTRUMENTS.find(i=>i.kind===kind)!.looks[0].palette ?? INSTRUMENTS.find(i=>i.kind===kind)!.palette) : kind === 'smokecloud' ? SMOKE_CLOUD_SCHEMES[0].palette : kind === 'sculpture' ? SCULPTURE_PALETTE : kind === 'fractal' ? FRACTAL_PALETTE : kind === 'oil' ? OIL_PALETTE : kind === 'liquid' ? LIQUID_PALETTE : kind === 'scope' ? SCOPE_PALETTE : kind === 'meridian' ? MERIDIAN_PALETTE : kind === 'morphogen' ? morphSwatch(MORPH_LOOKS[0].params.palette) : kind === 'super8' ? SUPER8_PALETTE : kind === 'graphic' ? GRAPHIC_LOOKS[0].palette : kind === 'orbital' ? ORBIT_PALETTES[0].colors : DEFAULT_PALETTE)], modulations: {},
+    params: { ...defaultParams(kind), ...(isInstrument(kind) ? INSTRUMENTS.find(i=>i.kind===kind)!.looks[0].params : kind === 'graphic' ? GRAPHIC_LOOKS[0].params : kind === 'morphogen' ? MORPH_LOOKS[0].params : kind === 'super8' ? SUPER8_PROJECTOR_LOOK : kind === 'fractal' ? { evolution: FRACTAL_EVOLUTION } : {}), ...start?.params, seed: 1729 },
+    palette: [...(start?.palette ?? (isInstrument(kind) ? (INSTRUMENTS.find(i=>i.kind===kind)!.looks[0].palette ?? INSTRUMENTS.find(i=>i.kind===kind)!.palette) : kind === 'smokecloud' ? SMOKE_CLOUD_SCHEMES[0].palette : kind === 'sculpture' ? SCULPTURE_PALETTE : kind === 'fractal' ? FRACTAL_PALETTE : kind === 'oil' ? OIL_PALETTE : kind === 'liquid' ? LIQUID_PALETTE : kind === 'scope' ? SCOPE_PALETTE : kind === 'meridian' ? MERIDIAN_PALETTE : kind === 'morphogen' ? morphSwatch(MORPH_LOOKS[0].params.palette) : kind === 'super8' ? SUPER8_PALETTE : kind === 'graphic' ? GRAPHIC_LOOKS[0].palette : kind === 'orbital' ? ORBIT_PALETTES[0].colors : DEFAULT_PALETTE))], modulations: {},
   };
 }
 

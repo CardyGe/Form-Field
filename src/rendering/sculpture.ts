@@ -41,7 +41,9 @@ export function createSculptureTorusGeometry(): THREE.BufferGeometry {
 }
 
 export const sculptureDeformation = /* glsl */`
-uniform float studioPhase, studioFold, studioRidges, studioBreath, studioSeed;
+uniform float studioClock, studioFold, studioRidges, studioBreath, studioSeed;
+uniform float studioSculptSwell, studioSculptLag;
+float studioPhase;
 uniform float studioOpening, studioTwist;
 uniform float studioForm, studioLobes, studioThickness, studioStretch;
 uniform float studioCurl, studioFoldFrequency, studioAsymmetry, studioRidgeScale;
@@ -67,6 +69,11 @@ float studioCosine(float angle, float frequency, float offset) {
   float base=floor(frequency);
   float blend=smoothstep(0.,1.,fract(frequency));
   return mix(cos(base*angle+offset),cos((base+1.)*angle+offset),blend);
+}
+
+// Fat waves that roll along a tube, a whole number of them round it.
+float studioSwell(float u, float waves) {
+  return 1.+studioSculptSwell*(.72*sin(waves*u-2.*studioPhase)+.2*sin((waves+3.)*u+studioPhase));
 }
 
 vec3 studioShell(vec3 n, float seed, float breathing, float opening) {
@@ -95,6 +102,7 @@ vec3 studioShell(vec3 n, float seed, float breathing, float opening) {
   p.z+=.26*(u*u-v*v)+.14*v;
   p.y+=studioFold*.06*sin(u*4.2+seed)*(1.-uv.y*uv.y);
   p.z+=studioRidges*.005*sin((u*49.+v*12.+1.7*sin(v*4.+seed))*studioRidgeScale);
+  p.z+=studioSculptSwell*.22*sin(v*3.2+u*1.4-2.*studioPhase);
   float twist=studioTwist*(v*.85+.18*sin(u*2.)) + breathing*.18*sin(v*1.6+studioPhase);
   p.xz=mat2(cos(twist),-sin(twist),sin(twist),cos(twist))*p.xz;
   p*=1.+breathing*.07;
@@ -123,7 +131,7 @@ vec3 studioBloom(vec3 n, float seed, float breathing, float opening) {
   float shapedRadius2=dot(p.xy,p.xy)/(spread*spread);
   float twist=(studioTwist*.9+(.5-studioCurl)*.22)*shapedRadius2;
   p.xy=mat2(cos(twist),-sin(twist),sin(twist),cos(twist))*p.xy;
-  p.z+=breathing*.035*r2*(.4+petal);
+  p.z+=breathing*.035*r2*(.4+petal)+studioSculptSwell*.17*r2*sin(r*5.5-2.*studioPhase);
   p*=1.+breathing*.07;
   return p;
 }
@@ -134,12 +142,12 @@ vec3 studioRibbon(vec2 uv, float seed, float breathing, float opening) {
   float ripple=studioWave(u,6.*studioFoldFrequency,seed*.4);
   float broad=studioWave(u,3.,seed*.2);
   float radius=.69+.13*opening+studioFold*.04*lobes;
-  float width=.19+.065*(1.-opening);
+  float width=(.19+.065*(1.-opening))*studioSwell(u,2.);
   // Roll the ribbon across its width, then use a genuinely closed cross-section.
   float roll=studioTwist*.55*studioWave(u,2.,seed*.1)+(studioCurl-.5)*1.5
     +breathing*.11*broad;
   float radial=width*cos(v);
-  float vertical=(.025+.115*studioThickness)*sin(v);
+  float vertical=(.025+.115*studioThickness)*studioSwell(u,2.)*sin(v);
   vec2 section=mat2(cos(roll),-sin(roll),sin(roll),cos(roll))*vec2(radial,vertical);
   float corrugation=studioFold*.065*ripple*(.45+.55*cos(v)*cos(v));
   float radialRidge=studioRidges*.0025*studioWave(u,36.*studioRidgeScale,1.2*sin(v)+seed);
@@ -170,7 +178,7 @@ vec3 studioKnot(vec2 uv, float seed, float breathing, float opening) {
   vec3 across=cross(axis,tangent);
   float roll=studioTwist*studioWave(u,studioLobes,seed*.1)*.65+(studioCurl-.5)*1.4;
   float sectionAngle=v+roll;
-  float radiusTube=(.06+.085*studioThickness)*(1.+studioFold*.16*studioWave(u,6.*studioFoldFrequency,seed*.4));
+  float radiusTube=(.06+.085*studioThickness)*(1.+studioFold*.16*studioWave(u,6.*studioFoldFrequency,seed*.4))*studioSwell(u,3.);
   float ribs=1.+studioRidges*.015*studioWave(u,42.*studioRidgeScale,2.*sin(v)+seed);
   float ellipse=1.15+(studioCurl-.5)*.55;
   // Keep opposite knot strands apart even with maximum thickness, curl and
@@ -183,6 +191,8 @@ vec3 studioKnot(vec2 uv, float seed, float breathing, float opening) {
 }
 
 vec3 studioDeform(vec3 source) {
+  // Each copy runs its own clock; the first keeps the layer's.
+  studioPhase=studioClock-float(gl_InstanceID)*studioSculptLag*1.6;
   float seed=mod(studioSeed,97.)*.17;
   if(studioForm>3.5) return studioFoil(source,seed);
   float breathing=studioBreath*sin(studioPhase);
@@ -237,5 +247,72 @@ vec3 studioDetailNormal(vec3 position, vec3 normal) {
   float det=dot(dx,r1);
   vec3 gradient=(dh.x*r1+dh.y*r2)*sign(det)/max(abs(det),1.e-10);
   return normalize(normal-gradient);
+}
+`;
+
+/** Palette light, running lines and the shading they share. Off at zero, where the material keeps its own light. */
+export const sculptureLight = /* glsl */`
+varying vec3 studioSurf;
+uniform vec3 studioPalette[6];
+uniform float studioClock, studioTurn, studioSculptLight, studioSculptBands, studioSculptCycle;
+uniform float studioSculptLines, studioSculptLineCount, studioSculptLineWidth, studioSculptLineTwist, studioSculptLineRun;
+
+vec3 studioRamp(float t) {
+  t=fract(t)*6.;
+  float f=fract(t); int i=int(t);
+  return mix(studioPalette[i%6],studioPalette[(i+1)%6],f*f*(3.-2.*f));
+}
+
+vec3 studioSculptureLight(vec3 lit, vec3 normal, vec3 view, float roughness) {
+  float turns=studioClock/6.28318530718, echo=studioSurf.z;
+  bool tube=studioForm>1.5;
+  float r=length(studioSource.xy), angle=atan(studioSource.y,studioSource.x+.000001);
+  float round_=tube ? studioSurf.x/6.28318530718 : studioForm>.5 ? r*.5 : .5*studioSource.y;
+  vec3 colour=lit;
+  if(studioSculptLight>0.) {
+    vec3 bounce=reflect(-view,normal);
+    float ndv=clamp(dot(normal,view),0.,1.), rim=pow(1.-ndv,2.6);
+    float sweep=bounce.x*.42+bounce.y*.31+.16*sin(3.1*bounce.y+1.7*bounce.x);
+    float place=sweep*studioSculptBands+studioSculptCycle*turns+echo*.11;
+    // A coloured room: broad glowing walls with black between them, a hot strip light, and light from behind.
+    float wall=.5+.5*sin(5.2*bounce.y+2.3*bounce.x+1.1*sin(2.*bounce.x));
+    vec3 room=studioRamp(place)*(.035+1.25*wall*wall);
+    float strip=exp(-pow((bounce.y-.52+.3*bounce.x)/(.05+.3*roughness),2.));
+    float kick=exp(-pow((bounce.y+.58-.4*bounce.x)/(.08+.3*roughness),2.));
+    room+=mix(studioRamp(place+.12),vec3(1.),.72)*strip*1.15+studioRamp(place+.5)*kick*.8;
+    room+=studioRamp(place+.36)*rim*1.1;
+    // The form's own shadows still fall on it.
+    float shade=clamp(dot(lit,vec3(.2126,.7152,.0722))*3.2,0.,1.);
+    colour=mix(lit,room*mix(.42,1.,shade),studioSculptLight);
+  }
+  if(studioSculptLines>0.) {
+    float across=tube ? studioSurf.y : angle, seam=min(fwidth(across),fwidth(fract(across/6.28318530718+.5)*6.28318530718));
+    float c=studioSculptLineCount*round_+studioSculptLineTwist*across/6.28318530718-studioSculptLineRun*turns;
+    float px=max(1.e-5,studioSculptLineCount*fwidth(round_)+abs(studioSculptLineTwist)*seam/6.28318530718);
+    float d=abs(fract(c)-.5), half_=studioSculptLineWidth*.5;
+    float core=(1.-smoothstep(half_-px,half_+px,d))*mix(1.,studioSculptLineWidth,smoothstep(.5,1.4,px));
+    float halo=exp(-d*d/(.004+studioSculptLineWidth*studioSculptLineWidth*1.7))*(1.-smoothstep(.3,1.,px));
+    vec3 hue=studioRamp(round_*studioSculptBands*(tube?1.:1.6)-studioSculptCycle*turns+echo*.13);
+    vec3 glow=hue*(1.45*core+.42*halo)+vec3(.38)*core*(1.-smoothstep(0.,half_*.8,d));
+    colour=mix(colour,colour*.16+glow,studioSculptLines);
+  }
+  return colour;
+}
+`;
+
+export const sculptureBackdropFragment = /* glsl */`
+varying vec2 vUv;
+uniform vec3 uPalette[6];
+uniform float uAspect, uPhase, uAmount;
+void main() {
+  vec2 p=(vUv-.5)*vec2(uAspect,1.);
+  vec3 light=vec3(0.);
+  for(int i=0;i<4;i++) {
+    float a=float(i)*1.571+.6, w=i%2==0 ? 1. : -1.;
+    vec2 at=vec2(cos(a+.5*sin(uPhase*w+a))*(.42*uAspect),sin(a+.5*cos(uPhase*w+a))*.46);
+    float d=length((p-at)*vec2(.72,1.));
+    light+=uPalette[i+1]*exp(-d*d*5.2)*(.62+.3*sin(uPhase+a*2.));
+  }
+  gl_FragColor=vec4(light*uAmount,uAmount);
 }
 `;
