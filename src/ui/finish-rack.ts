@@ -4,11 +4,12 @@
  */
 import { dropLayerLinks } from '../core/layer-links';
 import { moves } from '../react/links';
-import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
+import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
 import { supportsGlow } from '../rendering/bloom';
 import { GRADIENT_PALETTES, supportsLens } from '../rendering/colour-lens';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
+import { supportsMosh } from '../rendering/datamosh';
 import { supportsPrint } from '../rendering/print-screen';
 import { CHAR_SETS, LED_SHAPES, TILE_STYLES, supportsTiles } from '../rendering/tiles';
 import { SORT_SHAPES, supportsSort } from '../rendering/sort';
@@ -59,6 +60,7 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'flat', label: 'Flat colour & outlines', group: 'Surface', description: "Hard palette bands and contour lines. For the cleanest edges, lower the source's Relief and Softness.", keys: TOON_KEYS, power: { toonMix: 1 }, supported: always, summary: p => `${Math.round(p.toonBands ?? 5)} bands` },
   { id: 'time', label: 'Time displacement', group: 'Time', description: 'Parts of the frame show other moments of the loop. Loops close exactly; each slice renders the source once more.', keys: SLIT_KEYS, power: { slitShift: 1 }, supported: supportsSlitScan, summary: p => SLIT_MODES[Math.round(p.slitMode ?? 0)] ?? '' },
   { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last. Loops close exactly; exports warm up before the first frame.', keys: FEEDBACK_KEYS, power: { echo: .8 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
+  { id: 'mosh', label: 'Datamosh', group: 'Signal', description: 'A broken video stream: the old picture is dragged along by the motion of the new one.', keys: MOSH_KEYS, power: { moshAmount: 1 }, supported: supportsMosh, summary: p => percent(p.moshAmount ?? 0) },
   { id: 'vhs', label: 'VHS', group: 'Signal', description: 'Worn videotape: wobbling lines, bleeding colour, noise and a torn bottom edge.', keys: VHS_KEYS, power: { vhsAmount: 1 }, supported: supportsSignal },
   { id: 'drop', label: 'Dropout', group: 'Signal', description: 'Bands of the picture drop out to black, noise or a held line.', keys: DROP_KEYS, power: { dropAmount: 1 }, supported: supportsSignal, summary: p => DROP_FILLS[Math.round(p.dropFill ?? 0)] ?? '' },
   { id: 'crt', label: 'CRT', group: 'Signal', description: 'An old tube screen: curved glass, scan lines, a colour mask and dark corners.', keys: CRT_KEYS, power: { crtAmount: 1 }, supported: supportsSignal, summary: p => CRT_MASKS[Math.round(p.crtMask ?? 0)] ?? '' },

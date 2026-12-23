@@ -4,10 +4,11 @@
  */
 import { moves } from '../react/links';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS } from '../core/finishing';
+import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS, MOSH_KEYS } from '../core/finishing';
 import { SLIT_MODES, SLIT_SHAPES, slitControlVisible } from '../rendering/slitscan';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
+import { moshActive } from '../rendering/datamosh';
 import { FINISH_GROUPS, pickerEffects, addFinishEffect, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, hasPower, powerLocked, printControlShown, printDisabledOptions, resetFinishEffect, toggleFinishEffect, type FinishEffect, type FinishGroup } from './finish-rack';
 import { FINISH_THUMBS } from './finish-thumbs';
 import type { Layer, ParameterDefinition } from '../shared/types';
@@ -173,6 +174,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       case 'print': return <PrintScreenSection {...sectionProps} />;
       case 'sort': return <SortSection {...sectionProps} />;
       case 'strata': return <StrataSection {...sectionProps} />;
+      case 'mosh': return definitions.filter(d => MOSH_KEYS.includes(d.key) && (d.key === 'moshAmount' || moshActive(layer))).map(d => row(d, true));
       case 'vhs': return <VhsSection {...sectionProps} />;
       case 'drop': return <DropoutSection {...sectionProps} />;
       case 'crt': return <CrtSection {...sectionProps} />;

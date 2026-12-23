@@ -45,6 +45,8 @@ import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks'
 import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, supportsSort, swingRange } from './sort';
 import { StrataHold, ownsStrata, strataActive, strataSettings, supportsStrata } from './strata';
 import { StrataPass } from './StrataPass';
+import { DatamoshPass } from './DatamoshPass';
+import { moshActive, moshKey, supportsMosh } from './datamosh';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
 import { packDroplets, liquidPackKey, LIQUID_BINS, LIQUID_SLOTS } from './liquid-pack';
@@ -353,6 +355,7 @@ export class StudioRenderer {
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
   private readonly layerLinks = new LayerLinks();
+  private mosh: DatamoshPass | null = null;
   private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
@@ -889,6 +892,7 @@ export class StudioRenderer {
     if (revision === this.prepareRevision) await this.compileKaleidoscope(project);
     if (revision === this.prepareRevision) await this.compileSort(project);
     if (revision === this.prepareRevision) await this.compileStrata(project);
+    if (revision === this.prepareRevision && project.layers.some(layer => layer.visible && moshActive(layer))) await this.compileAhead([this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs]);
     this.assertUsable();
     for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && number(layer, 'layout', 0) < 2.5 && revision === this.prepareRevision) {
       await this.oilPattern.warm(oilPatternSeed(layer), () => new Promise(resolve => setTimeout(resolve, 4)),
@@ -995,6 +999,7 @@ export class StudioRenderer {
       const [lay, sum, ink] = (this.strata ??= new StrataPass()).programs;
       return [{ program: lay, into: 'floats' }, { program: sum, into: 'floats' }, ...colour(ink)];
     } },
+    { keys: ['moshAmount'], takes: supportsMosh, passes: () => colour(this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === 0, passes: () => colour(this.slit) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === TIME_MEDIAN, passes: () => colour(this.copy, this.timeMedian) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && ![0, TIME_MEDIAN].includes(timeMode(layer.params.slitMode)), passes: () => colour(this.timeGather) },
@@ -2442,9 +2447,21 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // Hashes key on the loop frame, so warm-ups replay identical glitches.
     u.uFrame.value = frameAtPhase(phase, total);
     this.draw(this.feedback, to);
+    if (!moshActive(original)) return;
+    const frame = frameAtPhase(phase, total), at = { frame, ...moshKey(frame, total, number(layer, 'moshKeys', 4)) }, jump = number(layer, 'moshJump', 0) % 1;
+    // A run can start from another moment of the loop: that moment's plain picture, drawn once here.
+    (this.mosh ??= new DatamoshPass()).step(from, to, layer.params, at, (mat, out) => this.draw(mat, out), this.copyInto,
+      () => jump ? this.plainSource(original, phaseAtFrame(Math.round(frame + jump * total) % total, total), duration) : to.texture);
   }
 
+  private readonly copyInto = (source: THREE.Texture, to: THREE.WebGLRenderTarget): void => {
+    this.copy.uniforms.uImage.value = source;
+    this.draw(this.copy, to);
+    this.copy.uniforms.uImage.value = null;
+  };
+
   private clearTarget(rt: THREE.WebGLRenderTarget): void {
+    this.mosh?.forget(rt);
     this.renderer.setRenderTarget(rt); this.renderer.setClearColor(0, 0); this.renderer.clear();
   }
 
@@ -2487,7 +2504,11 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // Animated feedback needs the longest memory it reaches during the loop.
     let full = 0;
     for (let k = 0; k < 16; k++) full = Math.max(full, historyFrames(echoSettings(evaluateLayer(original, k * TAU / 16), k * TAU / 16)));
-    const previewWarmup = Math.min(full, PREVIEW_WARMUP);
+    // Playing, a mosh simply starts from the picture it finds: only a trail needs a run-up.
+    const previewWarmup = Math.min(full, PREVIEW_WARMUP), moshed = moshActive(original);
+    // A moshed frame is all that has happened since its whole picture, which itself needs the echo behind it.
+    if (moshed) full += moshKey(frame, total, number(original, 'moshKeys', 4)).since;
+    const shown = () => moshed ? this.mosh!.texture(state.current) : state.current.texture;
     let warmed = false;
     const changed = key !== state.key;
     const distance = state.frame < 0 ? Infinity : (frame - state.frame + total) % total;
@@ -2499,7 +2520,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
 
     if (this.exactFeedback) {
       state.settle = null;
-      if (!changed && state.exact && distance === 0) return state.current.texture;
+      if (!changed && state.exact && distance === 0) return shown();
       if (!changed && state.exact && distance === 1) this.feedbackRun(original, state, frame, frame, total, duration);
       else warmUp(full);
     } else if (distance === 0 && !changed) {
@@ -2529,7 +2550,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     state.key = key; state.frame = frame;
     // The frame that warmed up has done enough: the settle starts on the next, so a jump never costs both at once.
     if (!warmed) this.advanceSettle(original, state, key, frame, total, duration);
-    return state.current.texture;
+    return shown();
   }
 
   /** The composition starts again from the top: its next frame does not continue the trail it had. */
@@ -2542,6 +2563,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       moved.setSize(this.width, this.height);
       this.copy.uniforms.uImage.value = old.texture;
       this.draw(this.copy, moved);
+      this.mosh?.carry(old, moved, this.copyInto);
       old.dispose();
     }
     this.copy.uniforms.uImage.value = null;
@@ -2604,7 +2626,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   }
 
   private disposeFeedback(state: FeedbackState): void {
-    for (const rt of [state.current, state.next, ...(state.spare ?? [])]) rt.dispose();
+    for (const rt of [state.current, state.next, ...(state.spare ?? [])]) { this.mosh?.free(rt); rt.dispose(); }
   }
 
   /**
@@ -2841,6 +2863,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.lensTarget?.dispose(); this.lensTarget = null; this.lens.dispose();
     this.releaseWarp(); for (const program of [this.warp, this.current, this.driver, this.driverBlur]) program.dispose();
     this.strata?.dispose(); this.strata = null;
+    this.mosh?.dispose(); this.mosh = null;
     this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs(); this.tile.dispose(); this.cellColour.dispose();
     for (const output of this.signalTargets ?? []) output.dispose();
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();

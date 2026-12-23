@@ -341,6 +341,19 @@ export const SORT_PARAMETERS:ParameterDefinition[]=[
  {key:'sortSwingDepth',label:'Swing depth',min:0,max:0.5,step:.01,default:0.15,section:'Material',description:'How far the range swings.'},
  {key:'sortSpin',label:'Spin per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'Whole turns of the sort lines per loop. Loops close exactly.'},
 ];
+/** Datamosh: the picture dragged along by its own motion, as in a broken video stream. Off by default (Datamosh 0). */
+export const MOSH_PARAMETERS:ParameterDefinition[]=[
+ {key:'moshAmount',label:'Datamosh',min:0,max:1,step:.01,default:0,section:'Material',description:'How much of the picture breaks. Low amounts break patches of it; 0 is off.'},
+ {key:'moshPush',label:'Push',min:0,max:8,step:.05,default:2,section:'Motion',description:'How far motion drags the old picture. 1 follows the movement; more overshoots and smears.'},
+ {key:'moshBlock',label:'Block size',min:8,max:120,step:.5,default:24,section:'Shape',description:'The size of the blocks that move together, in pixels at 1080 lines.'},
+ {key:'moshSmooth',label:'Melt',min:0,max:1,step:.01,default:0,section:'Shape',description:'Blends the motion between blocks, from hard torn squares to a liquid drag.'},
+ {key:'moshWrong',label:'Errors',min:0,max:1,step:.01,default:.06,section:'Material',description:'The share of blocks that follow the wrong motion.'},
+ {key:'moshDetail',label:'Ghost edges',min:0,max:1,step:.01,default:.3,section:'Material',description:'How much of the live picture shows through as edges.'},
+ {key:'moshJump',label:'Cut to',min:0,max:1,step:.01,default:0,section:'Motion',description:'Starts each run from another moment of the loop, so one picture melts under the motion of another. 0 and 1 are this moment.'},
+ {key:'moshHold',label:'Repeat motion',min:1,max:24,step:1,default:1,section:'Motion',description:'Frames each movement is repeated for, so it keeps pushing the same way.'},
+ {key:'moshKeys',label:'Resets per loop',min:1,max:16,step:1,default:4,section:'Motion',description:'How often the whole picture comes back. Loops close exactly.'},
+ {key:'moshHeal',label:'Heal',min:0,max:1,step:.01,default:.2,section:'Motion',description:'The last part of each run, over which blocks return to the live picture one by one.'},
+];
 /** Strata: adds up brightness along rays and draws the total as glowing contour lines. Off by default (Strata 0). */
 export const STRATA_PARAMETERS:ParameterDefinition[]=[
  {key:'strataAmount',label:'Strata',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the lines. 0 is off.'},
@@ -395,6 +408,7 @@ export const FINISH_PARAMETERS:ParameterDefinition[]=[
  ...MIRROR_PARAMETERS,
  ...SORT_PARAMETERS,
  ...STRATA_PARAMETERS,
+ ...MOSH_PARAMETERS,
 ];
 export const FINISH_KEYS=FINISH_PARAMETERS.map(p=>p.key);
 export const TOON_KEYS=TOON_PARAMETERS.map(p=>p.key);
@@ -411,6 +425,7 @@ export const CRT_KEYS=CRT_PARAMETERS.map(p=>p.key);
 export const JPEG_KEYS=JPEG_PARAMETERS.map(p=>p.key);
 export const SORT_KEYS=SORT_PARAMETERS.map(p=>p.key);
 export const STRATA_KEYS=STRATA_PARAMETERS.map(p=>p.key);
+export const MOSH_KEYS=MOSH_PARAMETERS.map(p=>p.key);
 export const DATABEND_KEYS=DATABEND_PARAMETERS.map(p=>p.key);
 export const SPLIT_KEYS=SPLIT_PARAMETERS.map(p=>p.key);
 export const GRADIENT_KEYS=GRADIENT_PARAMETERS.map(p=>p.key);

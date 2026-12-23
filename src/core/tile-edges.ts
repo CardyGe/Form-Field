@@ -1,4 +1,5 @@
 import type { Layer, Project } from '../shared/types';
+import { moshActive } from '../rendering/datamosh';
 import { feedbackActive } from '../rendering/feedback';
 import { printActive } from '../rendering/print-screen';
 import { signalActive } from '../rendering/signal';
@@ -29,6 +30,7 @@ export function layerTileBlocker(layer: Layer): string | null {
   if ((p.delaySpread ?? 0) > 0 || (p.pause ?? 0) > 0) return `${n}: Delay spread and Pause can't tile.`;
   const m = layer.modulations;
   if (m.scale || m.rotation || m.stretch || m.density || m['transform.scale'] || m['transform.rotation']) return `${n}: animated Scale, Direction, Stretch, Density, layer size or layer rotation can't tile.`;
+  if (moshActive(layer)) return `${n}: Datamosh can't use Tile Edges.`;
   if (feedbackActive(layer)) return `${n}: Feedback can't tile.`;
   if (slitActive(layer)) return `${n}: Time displacement can't tile.`;
   if (printActive(layer)) return `${n}: Print screen can't tile.`;

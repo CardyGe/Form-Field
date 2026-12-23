@@ -105,10 +105,11 @@ export function supportsFeedback(layer: Pick<Layer, 'kind' | 'params'>): boolean
   return (layer.kind !== 'orbital' || layer.params.orbitPlayback === 1) && layer.kind !== 'graphic' && layer.kind !== 'glitchtunnel' && layer.kind !== 'meridian' && layer.kind !== 'morphogen' && !(layer.kind === 'livingink' && layer.params.inkMode === 2);
 }
 
+/** The layer keeps a history of its own frames: for Feedback, or for Datamosh. */
 export function feedbackActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
   // The picture below exists only for the current frame, so a warm-up could not replay it exactly.
   if (layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) === INPUT_BELOW) return false;
-  return layer.kind === 'glitchtunnel' || supportsFeedback(layer) && ((layer.params.echo ?? 0) > 0 || moves(layer, 'echo'));
+  return layer.kind === 'glitchtunnel' || supportsFeedback(layer) && ((layer.params.echo ?? 0) > 0 || moves(layer, 'echo') || (layer.params.moshAmount ?? 0) > 0 || moves(layer, 'moshAmount'));
 }
 
 export const feedbackFragment = /* glsl */`
