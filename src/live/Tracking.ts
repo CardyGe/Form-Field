@@ -6,11 +6,13 @@ import * as THREE from 'three';
 import type { Passes, Pair } from './passes';
 import type { FrameSource, TrackingFeed } from './look';
 import { mirrored, usesPeople, type LiveSettings } from './settings';
-import { bodySlopeFragment, cameraFragment, flowFragment, lumaFragment, smoothFragment, standInFragment } from './tracking-shaders';
+import { bodySlopeFragment, cameraFragment, flowFragment, lumaFragment, smoothFragment, standInFragment, wallSeenFragment, wallShownFragment } from './tracking-shaders';
 import type { MaskProvider, PeopleStatus } from './MaskProvider';
 import { People } from './People';
 import { BODY_SIZE, BodyField } from './BodyField';
 import { pictureToCamera } from './wall';
+import { invert } from '../map/homography';
+import { SHADOW_SIZE, WallShadow, linear, type WallLevels } from './WallShadow';
 
 export const CAMERA_SIZE = [1280, 720] as const;
 export const FLOW_SIZE = [320, 180] as const;
@@ -24,6 +26,8 @@ const EPOCH = 1e9;
 const MASK_NOISE = .006;
 /** Dark without anyone in Reverse, so a wandering light stands in for a person. The other looks have a waiting picture of their own. */
 const WANDERS = new Set<LiveSettings['look']>(['smoke', 'paint', 'signal', 'strata']);
+/** What was shown is remembered this often: about once a camera frame. */
+const SHOWN_EVERY_MS = 28;
 const NOT_STARTED: PeopleStatus = { state: 'loading' };
 
 export class Tracking implements TrackingFeed {
@@ -47,6 +51,13 @@ export class Tracking implements TrackingFeed {
   private standInTarget: THREE.WebGLRenderTarget | null = null;
   reverse = false;
   private wanders = false;
+  /** Reverse, on the wall itself: how the bare wall looks dark and lit, once it has been learnt, and the small pictures compared with it. */
+  private levels: WallLevels | null = null;
+  private readonly seen: THREE.WebGLRenderTarget;
+  private readonly shown: THREE.WebGLRenderTarget;
+  private readonly seeing: THREE.ShaderMaterial;
+  private readonly showing: THREE.ShaderMaterial;
+  private shownAt = 0;
   private view = '';
   private fieldMasks = 0;
   private fieldPresence = -1;
@@ -81,6 +92,10 @@ export class Tracking implements TrackingFeed {
     this.slope = passes.material(bodySlopeFragment, { uBody: { value: this.field.texture } });
     this.standIn = passes.material(standInFragment, { uBody: { value: this.field.texture } });
     this.peopleStage = new People(passes, FLOW_SIZE, LUMA_SIZE);
+    const cell = () => ({ value: new THREE.Vector2(1 / SHADOW_SIZE[0], 1 / SHADOW_SIZE[1]) });
+    this.seen = byteTarget(); this.shown = byteTarget();
+    this.seeing = passes.material(wallSeenFragment, { uImage: { value: null }, uCrop: this.copy.uniforms.uCrop, uCell: cell() });
+    this.showing = passes.material(wallShownFragment, { uImage: { value: null }, uToPicture: { value: new THREE.Matrix3() }, uCell: cell() });
     this.reset();
   }
 
@@ -115,6 +130,32 @@ export class Tracking implements TrackingFeed {
     warp.copy(kept); u.uMirror.value = mirror;
   }
 
+  /** Whether the bare wall has been learnt with the camera in use. */
+  get knowsWall(): boolean { return this.levels !== null; }
+  learnWall(levels: WallLevels): void { this.levels = levels; this.providerKind = ''; }
+  /** One look at the camera for learning the wall, as linear RGB. Null before its first frame. Waits for the GPU: for setting up only. */
+  glimpse(): Float32Array | null {
+    if (!this.sourceTexture || !this.hasImage) return null;
+    this.sourceTexture.needsUpdate = true; this.drawSeen();
+    const pixels = new Uint8Array(SHADOW_SIZE[0] * SHADOW_SIZE[1] * 4);
+    this.passes.renderer.readRenderTargetPixels(this.seen, 0, 0, ...SHADOW_SIZE, pixels);
+    return linear(pixels);
+  }
+  private drawSeen(): void { this.seeing.uniforms.uImage.value = this.sourceTexture; this.passes.draw(this.seeing, this.seen); }
+
+  /** After a frame is drawn: remembers what is on the wall now. `picture` gives it, only when it is wanted. */
+  remember(picture: () => THREE.Texture): void {
+    const { provider } = this, now = performance.now();
+    if (!(provider instanceof WallShadow) || now - this.shownAt < SHOWN_EVERY_MS) return;
+    this.shownAt = now;
+    this.showing.uniforms.uImage.value = picture(); this.passes.draw(this.showing, this.shown);
+    this.read(this.shown, pixels => provider.show(pixels, now));
+  }
+  private read(target: THREE.WebGLRenderTarget, use: (pixels: Uint8Array) => void): void {
+    const pixels = new Uint8Array(SHADOW_SIZE[0] * SHADOW_SIZE[1] * 4);
+    this.passes.renderer.readRenderTargetPixelsAsync(target, 0, 0, ...SHADOW_SIZE, pixels).then(() => use(pixels)).catch(() => {});
+  }
+
   /** One display frame: movement from new camera frames, and people when the look wants them. `step` is the capped time step. */
   update(source: FrameSource, settings: LiveSettings, step = 0): void {
     this.reverse = settings.reverse.on;
@@ -125,9 +166,13 @@ export class Tracking implements TrackingFeed {
       this.view = view;
       const h = this.reverse ? pictureToCamera(settings.reverse.wall) : null, warp = this.copy.uniforms.uWarp.value as THREE.Matrix3;
       if (h) warp.set(...h); else warp.identity();
+      const back = h && invert(h);
+      if (back) (this.showing.uniforms.uToPicture.value as THREE.Matrix3).set(...back);
       this.primed = false; this.stillFlow(); this.field.reset();
     }
-    const kind = usesPeople(settings) ? settings.look + ':' + settings.source.kind : '';
+    if (this.levels && this.providerElement !== source.element) this.levels = null;
+    const wall = this.reverse && settings.reverse.wall && settings.source.kind === 'camera' ? this.levels : null;
+    const kind = usesPeople(settings) ? settings.look + ':' + settings.source.kind + (wall ? ':wall' : '') : '';
     // A new look, a new kind of source, or a different source element starts person finding afresh.
     if (kind !== this.providerKind || (this.provider && this.providerElement !== source.element)) {
       this.provider?.dispose();
@@ -135,7 +180,7 @@ export class Tracking implements TrackingFeed {
       this.peopleStage.reset(); this.field.reset();
       this.providerKind = kind;
       if (kind && this.makeProvider) {
-        try { this.provider = this.makeProvider(); }
+        try { this.provider = wall ? new WallShadow(wall) : this.makeProvider(); }
         catch (error) { this.provider = new FailedProvider(error); }
       }
     }
@@ -147,7 +192,11 @@ export class Tracking implements TrackingFeed {
     const newFrame = this.frameId !== before && this.frameId >= 0;
     // Person finding must never stop Live: if it throws, it is marked failed and Live carries on without it.
     try {
-      if (newFrame && this.element) this.provider.submit(this.element, this.epoch * EPOCH + this.frameId);
+      if (newFrame && this.element) {
+        const { provider } = this, id = this.epoch * EPOCH + this.frameId, now = performance.now();
+        if (provider instanceof WallShadow) { this.drawSeen(); this.read(this.seen, pixels => provider.see(pixels, id, now)); }
+        else provider.submit(this.element, id);
+      }
       this.peopleStage.update(step, { camera: this.camera, flow: this.flow, luma: this.lumas.read.texture, crop: this.crop, warp: this.copy.uniforms.uWarp.value as THREE.Matrix3, fresh: newFrame && this.primed,
         seconds: this.clock, restarted: this.restarts !== restartsBefore }, this.provider, this.epoch * EPOCH, settings);
       this.followPeople(settings, step);
@@ -248,7 +297,7 @@ export class Tracking implements TrackingFeed {
     this.sourceTexture?.dispose();
     this.provider?.dispose(); this.provider = null;
     this.peopleStage.dispose(); this.standInTarget?.dispose();
-    for (const item of [this.frames, this.flows, this.lumas, this.average, this.raw, this.copy, this.measure, this.smooth, this.zero, this.field, this.slope, this.standIn]) item.dispose();
+    for (const item of [this.frames, this.flows, this.lumas, this.average, this.raw, this.copy, this.measure, this.smooth, this.zero, this.field, this.slope, this.standIn, this.seen, this.shown, this.seeing, this.showing]) item.dispose();
   }
 
   private stillFlow(): void {
@@ -261,6 +310,12 @@ export class Tracking implements TrackingFeed {
     this.passes.draw(this.zero, this.frames.read); this.passes.draw(this.zero, this.frames.write);
     this.primed = false;
   }
+}
+
+function byteTarget(): THREE.WebGLRenderTarget {
+  const target = new THREE.WebGLRenderTarget(...SHADOW_SIZE, { type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false });
+  target.texture.colorSpace = THREE.NoColorSpace;
+  return target;
 }
 
 /** Stands in for person finding that could not start or broke: says why, and finds nobody. */

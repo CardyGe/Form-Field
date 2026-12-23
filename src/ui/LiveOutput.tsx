@@ -18,12 +18,13 @@ export default function LiveOutput() {
     const bridge = window.studio?.live;
     if (!canvas.current || !bridge) return;
     let stage: Stage;
-    try { stage = new Stage(canvas.current, { limitFlashes: true }); } catch (error) { setFailure((error as Error).message); return; }
+    try { stage = new Stage(canvas.current, { limitFlashes: true, projects: true }); } catch (error) { setFailure((error as Error).message); return; }
     let latest = validateLiveSettings(null), heard = 0;
     // The camera and person finding, reported to the operator: on every camera change and once a second.
     let source: import('../live/source').SourceState = { status: 'idle' };
     const tally = new FrameTally();
     const report = (found: Pick<import('../shared/types').LiveReport, 'wall'> = {}) => { const { people, roomCaptured } = stage.peopleReport(), meridian = stage.meridianReadout(); bridge.sendState({ ...source, ...(people ? { people } : {}), ...(meridian ? { meridian } : {}), roomCaptured, dropped: tally.dropped, dimmed: tally.dimmed, ...found }); };
+    stage.renderer.onWall = wall => report({ wall });
     stage.onState = state => { source = state; report(); };
     const reporting = setInterval(() => report(), 1000);
     const off = bridge.onMessage(message => {

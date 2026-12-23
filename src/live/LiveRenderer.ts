@@ -84,6 +84,11 @@ export class LiveRenderer {
   view: LiveView = 'art';
   /** While the wall is being found the output is one plain level: 0 dark, 1 white. */
   private plain: number | null = null;
+  /** Called with the outcome when the wall was looked for without being asked: Reverse has just started on an output. */
+  onWall: ((result: WallResult) => void) | null = null;
+  private readonly projects: boolean;
+  private wallTried: FrameSource['element'] = null;
+  private shownPicture: THREE.WebGLRenderTarget | null = null;
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly passes: Passes;
@@ -149,7 +154,8 @@ export class LiveRenderer {
   framesDrawn = 0;
 
   /** preserveDrawingBuffer: keep the picture after it is shown, so Map's compositor can copy this canvas (Live in Map). */
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly source: FrameSource, makeProvider?: () => MaskProvider, options: { preserveDrawingBuffer?: boolean; limitFlashes?: boolean } = {}) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly source: FrameSource, makeProvider?: () => MaskProvider, options: { preserveDrawingBuffer?: boolean; limitFlashes?: boolean; projects?: boolean } = {}) {
+    this.projects = options.projects === true;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: options.preserveDrawingBuffer === true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -232,6 +238,7 @@ export class LiveRenderer {
     // The settings as set, with this frame's links applied to a copy. Everything below draws from the copy.
     const settings = this.drawn = this.modulator.apply(this.settings, this.signals, step);
     this.tracking.update(this.source, settings, step);
+    this.learnWallOnce(settings);
     if (this.lookKind !== this.settings.look) {
       // Switching looks starts the new one fresh; each keeps its own settings.
       this.look?.dispose();
@@ -311,6 +318,11 @@ export class LiveRenderer {
     }
     // The artwork window's own flash protection reads the picture before the limiters and dims the whole output on top.
     if (encode === 1) this.limitFlashes();
+    this.tracking.remember(() => {
+      this.shownPicture ??= new THREE.WebGLRenderTarget(640, 360, { type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false });
+      this.passes.draw(this.final, this.shownPicture);
+      return this.shownPicture.texture;
+    });
     this.framesDrawn++;
     this.counted.frames++;
   }
@@ -404,35 +416,61 @@ export class LiveRenderer {
   /** Reverse: shows the wall dark, then white, once each, and finds the picture in the camera's view from the difference. */
   async findWall(): Promise<WallResult> {
     if (this.plain !== null || this.blackout) return { failed: 'dim' };
+    this.wallTried = this.source.element;
     try {
       this.plain = 0; const dark = await this.watch();
       this.plain = 1; const lit = await this.watch();
-      return dark && lit ? findWall(dark, lit, ...FIND_SIZE) : { failed: 'dim' };
+      if (!dark || !lit) return { failed: 'dim' };
+      const result = findWall(dark.brightness, lit.brightness, ...FIND_SIZE);
+      // However the corners are found, by this or by hand, this is how the wall looks dark and lit.
+      if (!('failed' in result && result.failed === 'dim') && dark.colour && lit.colour) this.tracking.learnWall({ dark: dark.colour, white: lit.colour, delayMs: lit.delayMs });
+      return result;
     } finally { this.plain = null; }
   }
 
-  /** The camera's brightness once the wall has settled, averaged over a few frames. Null if the camera sends nothing. */
-  private async watch(): Promise<Float32Array | null> {
-    const [w, h] = FIND_SIZE, wait = (ms: number) => new Promise(done => setTimeout(done, ms)), sum = new Float32Array(w * h);
-    // A projector, a camera and its automatic exposure all lag behind.
-    await wait(900);
-    const context = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!, started = performance.now();
-    let last = -1, count = 0;
-    while (count < 8 && performance.now() - started < 2000 && !this.disposed) {
+  /** Reverse needs to know the wall: with a camera on an output, it is learnt as soon as there is something to see. */
+  private learnWallOnce(settings: LiveSettings): void {
+    const { element } = this.source;
+    if (!this.projects || !settings.reverse.on || settings.source.kind !== 'camera' || this.blackout || !element || element === this.wallTried || !this.tracking.hasImage) return;
+    const saved = settings.reverse.wall;
+    void this.findWall().then(result => {
+      // Corners already saved are kept if they are still about right, or if only their shape could not be made out this time.
+      const kept = saved && ('corners' in result ? result.corners.every(([x, y], i) => Math.hypot(x - saved[i][0], y - saved[i][1]) < .03) : result.failed !== 'dim');
+      if (!kept) this.onWall?.(result);
+    });
+  }
+
+  /** The camera's view once the wall has settled, averaged over a few frames, and how long it took to change. Null if the camera sends nothing. */
+  private async watch(): Promise<{ brightness: Float32Array; colour: Float32Array | null; delayMs: number } | null> {
+    const [w, h] = FIND_SIZE, sum = new Float32Array(w * h), started = performance.now();
+    const context = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!, levels: [number, number][] = [];
+    let last = -1, count = 0, colour: Float32Array | null = null;
+    while (count < 8 && performance.now() - started < 2900 && !this.disposed) {
       const { element, frameId } = this.source;
       if (element && frameId !== last) {
         last = frameId;
         const width = element instanceof HTMLVideoElement ? element.videoWidth : element.width, height = element instanceof HTMLVideoElement ? element.videoHeight : element.height;
         // The same 16:9 crop the tracker takes.
-        const cw = Math.min(width, height * 16 / 9), ch = Math.min(height, width * 9 / 16);
+        const cw = Math.min(width, height * 16 / 9), ch = Math.min(height, width * 9 / 16), now = performance.now() - started;
         context.drawImage(element, (width - cw) / 2, (height - ch) / 2, cw, ch, 0, 0, w, h);
-        const { data } = context.getImageData(0, 0, w, h);
-        for (let i = 0; i < sum.length; i++) sum[i] += data[i * 4] * .2126 + data[i * 4 + 1] * .7152 + data[i * 4 + 2] * .0722;
-        count++;
+        const { data } = context.getImageData(0, 0, w, h), bright = (i: number) => data[i * 4] * .2126 + data[i * 4 + 1] * .7152 + data[i * 4 + 2] * .0722;
+        let level = 0;
+        for (let i = 0; i < sum.length; i += 7) level += bright(i);
+        levels.push([now, level]);
+        // A projector, a camera and its automatic exposure all lag behind.
+        if (now > 900) {
+          for (let i = 0; i < sum.length; i++) sum[i] += bright(i);
+          const seen = this.tracking.glimpse();
+          if (seen) colour = colour ? colour.map((v, i) => v + seen[i]) : seen;
+          count++;
+        }
       }
-      await wait(16);
+      await new Promise(done => setTimeout(done, 8));
     }
-    return count ? sum.map(v => v / count) : null;
+    if (!count) return null;
+    const half = (levels[0][1] + levels[levels.length - 1][1]) / 2, rising = levels[levels.length - 1][1] > half;
+    const crossed = levels.find(([, level]) => level > half === rising)?.[0] ?? 100;
+    return { brightness: sum.map(v => v / count), colour: colour && colour.map(v => v / count), delayMs: Math.min(400, Math.max(20, crossed)) };
   }
 
   /** Wipes the artwork back to its ground. */
@@ -485,6 +523,7 @@ export class LiveRenderer {
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.flashTarget?.dispose();
     for (const item of [this.final, this.trackingView, this.tracking, this.black, this.scratch]) item.dispose();
+    this.shownPicture?.dispose();
     this.limiter?.dispose(); this.limitInput?.dispose(); this.checkImage = null;
     this.peopleView?.dispose();
     this.guard?.step.dispose(); this.guard?.show.dispose(); this.guard?.gate.dispose(); this.guard?.gates.forEach(t => t.dispose()); this.guard?.targets.forEach(t => t.dispose()); this.guard?.frames.forEach(t => t.dispose());

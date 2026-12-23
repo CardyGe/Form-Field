@@ -6,6 +6,30 @@ export const viewGLSL = /* glsl */`
 uniform float uMirror; uniform mat3 uWarp;
 vec2 cameraUv(vec2 uv) { vec3 q = uWarp * vec3(mix(uv.x, 1. - uv.x, uMirror), uv.y, 1.); return q.xy / q.z; }`;
 
+/** For finding who blocks the wall: the camera, small and averaged in light. */
+export const wallSeenFragment = /* glsl */`
+uniform sampler2D uImage; uniform vec2 uCrop, uCell;
+void main() {
+  vec3 sum = vec3(0.);
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+    vec2 uv = vUv + (vec2(float(x), float(y)) - 1.5) * .25 * uCell;
+    sum += pow(texture2D(uImage, (uv - .5) * uCrop + .5).rgb, vec3(2.2));
+  }
+  gl_FragColor = vec4(pow(sum / 16., vec3(1. / 2.2)), 1.);
+}`;
+/** The picture on the wall as the camera frames it, averaged the same way. Alpha: how much of the cell is inside the picture. */
+export const wallShownFragment = /* glsl */`
+uniform sampler2D uImage; uniform mat3 uToPicture; uniform vec2 uCell;
+void main() {
+  vec3 sum = vec3(0.); float inside = 0.;
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+    vec3 q = uToPicture * vec3(vUv + (vec2(float(x), float(y)) - 1.5) * .25 * uCell, 1.);
+    vec2 uv = q.xy / q.z;
+    if (uv == clamp(uv, 0., 1.)) { sum += pow(texture2D(uImage, uv).rgb, vec3(2.2)); inside += 1.; }
+  }
+  gl_FragColor = vec4(pow(sum / max(inside, 1.), vec3(1. / 2.2)), inside / 16.);
+}`;
+
 /** The source fitted to 16:9 by cropping, mirrored when asked. */
 export const cameraFragment = /* glsl */`
 uniform sampler2D uImage; uniform vec2 uCrop;
