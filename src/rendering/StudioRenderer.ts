@@ -46,6 +46,8 @@ import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragme
 import { StrataHold, ownsStrata, strataActive, strataSettings, supportsStrata } from './strata';
 import { StrataPass } from './StrataPass';
 import { DatamoshPass } from './DatamoshPass';
+import { DepthPass } from './DepthPass';
+import { popActive, rasterActive, raysActive, supportsDepth } from './depth';
 import { moshActive, moshKey, supportsMosh } from './datamosh';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
@@ -356,6 +358,7 @@ export class StudioRenderer {
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
   private readonly layerLinks = new LayerLinks();
   private mosh: DatamoshPass | null = null;
+  private depth: DepthPass | null = null;
   private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
@@ -893,6 +896,9 @@ export class StudioRenderer {
     if (revision === this.prepareRevision) await this.compileSort(project);
     if (revision === this.prepareRevision) await this.compileStrata(project);
     if (revision === this.prepareRevision && project.layers.some(layer => layer.visible && moshActive(layer))) await this.compileAhead([this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs]);
+    const shown = (active: (layer: Layer) => boolean) => project.layers.some(layer => layer.visible && active(layer)), depth = () => this.depth ??= new DepthPass();
+    if (revision === this.prepareRevision && (shown(popActive) || shown(rasterActive) || shown(raysActive))) await this.compileAhead([
+      ...(shown(popActive) ? depth().popPrograms : []), ...(shown(rasterActive) ? depth().rasterPrograms : []), ...(shown(raysActive) ? depth().rayPrograms : [])]);
     this.assertUsable();
     for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && number(layer, 'layout', 0) < 2.5 && revision === this.prepareRevision) {
       await this.oilPattern.warm(oilPatternSeed(layer), () => new Promise(resolve => setTimeout(resolve, 4)),
@@ -1000,6 +1006,9 @@ export class StudioRenderer {
       return [{ program: lay, into: 'floats' }, { program: sum, into: 'floats' }, ...colour(ink)];
     } },
     { keys: ['moshAmount'], takes: supportsMosh, passes: () => colour(this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs) },
+    { keys: ['popAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).popPrograms) },
+    { keys: ['rasterAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rasterPrograms) },
+    { keys: ['rayAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rayPrograms) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === 0, passes: () => colour(this.slit) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === TIME_MEDIAN, passes: () => colour(this.copy, this.timeMedian) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && ![0, TIME_MEDIAN].includes(timeMode(layer.params.slitMode)), passes: () => colour(this.timeGather) },
@@ -1559,7 +1568,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const strata = strataActive(original) ? this.strataSource(layer, warped, wrapped, width, height) : warped;
       const lensed = lensActive(original) ? this.lensSource(original, layer, strata, wrapped, width, height) : strata;
       const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
-      const finished = tilesActive(original) ? this.tileSource(original, layer, sorted, wrapped, width, height) : sorted;
+      const deep = popActive(original) || rasterActive(original) || raysActive(original) ? this.depthSource(original, layer, sorted, wrapped, width, height) : sorted;
+      const finished = tilesActive(original) ? this.tileSource(original, layer, deep, wrapped, width, height) : deep;
       const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
       // Exports always use the full compositor; a live untouched Smoke Cloud does not need its cost at 4K.
       // A layer with a tile amount above zero is not untouched, so only the plain source reaches this path.
@@ -1835,6 +1845,14 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // An animated amount can rest at zero, where there is nothing to do.
     if (settings.amount <= 0) return source;
     return (this.strata ??= new StrataPass()).render(source, settings, width, height, this.maxTargetSize, (m, t) => this.draw(m, t));
+  }
+
+  /** Depth, Raster lines, then Light rays: on the layer's own colours, before anything rebuilds it from cells or damages its signal. */
+  private depthSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    const pass = this.depth ??= new DepthPass(), draw = (m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget) => this.draw(m, t);
+    if (popActive(original)) source = pass.renderPop(source, layer.params, phase, width, height, draw);
+    if (rasterActive(original)) source = pass.renderRaster(source, layer.params, layer.palette, phase, width, height, this.renderer, draw);
+    return raysActive(original) ? pass.renderRays(source, layer.params, phase, width, height, draw) : source;
   }
 
   /**
@@ -2673,6 +2691,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.releaseJpeg();
     });
     for (const id of this.strataHolds.keys()) if (!project.layers.some(layer => layer.id === id)) this.strataHolds.delete(id);
+    this.rest('depth', !!this.depth && unused(popActive) && unused(rasterActive) && unused(raysActive), () => this.depth?.release());
     this.rest('strata', !!this.strata && unused(strataActive), () => this.strata?.release());
     this.rest('sort', !!this.sortTargets && unused(sortActive), () => this.releaseSort());
     this.rest('solid', !!this.solid && unused(drawsSolid), () => { this.solid?.dispose(); this.solid = null; });
@@ -2864,6 +2883,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.releaseWarp(); for (const program of [this.warp, this.current, this.driver, this.driverBlur]) program.dispose();
     this.strata?.dispose(); this.strata = null;
     this.mosh?.dispose(); this.mosh = null;
+    this.depth?.dispose(); this.depth = null;
     this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs(); this.tile.dispose(); this.cellColour.dispose();
     for (const output of this.signalTargets ?? []) output.dispose();
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();

@@ -85,7 +85,7 @@ test('an effect raised in place before it is built stays at rest until it is; a 
 
 test('every amount an effect is built ahead for is off at its default', () => {
   const off = new Set(FINISH_PARAMETERS.filter(d => d.default === 0).map(d => d.key));
-  for (const key of ['echo', 'slitShift', 'glowMix', 'glowStreak', 'splitAmount', 'gradMix', 'keyMix', 'ledAmount', 'charAmount', 'tileAmount', 'crtAmount', 'vhsAmount', 'dropAmount', 'databendAmount', 'jpegAmount', 'strataAmount', 'moshAmount', 'sortAmount', 'bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount']) assert.ok(off.has(key), key);
+  for (const key of ['echo', 'slitShift', 'glowMix', 'glowStreak', 'splitAmount', 'gradMix', 'keyMix', 'ledAmount', 'charAmount', 'tileAmount', 'crtAmount', 'vhsAmount', 'dropAmount', 'databendAmount', 'jpegAmount', 'strataAmount', 'moshAmount', 'popAmount', 'rasterAmount', 'rayAmount', 'sortAmount', 'bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount']) assert.ok(off.has(key), key);
 });
 
 test('a changed setting never turns an embedded picture into text, and a changed picture is still seen', () => {

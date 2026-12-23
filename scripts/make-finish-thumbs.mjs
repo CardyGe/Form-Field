@@ -25,6 +25,7 @@ const RECIPES = {
   databend: { databendAmount: 1, databendMode: 4, databendAxis: 0, databendDistance: 140, databendDepth: .12, databendSplit: 1 },
   // Almost the whole range sorted down runs as tall as the card, on the source turned a quarter, so its bands and the
   // streaks both run straight down.
+  pop: { popAmount: 1, popSoft: .45, popTiltY: .8 }, raster: { rasterAmount: 1, rasterLines: 26, rasterWidth: 7, rasterHeight: .5 }, rays: { rayAmount: 1.2, rayDim: .5, rayStreaks: .8 },
   mosh: { moshAmount: 1, moshPush: 3, moshBlock: 44 },
   sort: { rotation: 1.5708, sortAmount: 1, sortShape: 0, sortAngle: 90, sortLow: .05, sortHigh: .95, sortLength: 2048, sortChance: 1 },
   strata: { strataAmount: 1, strataAngle: 90, strataDensity: .42, strataWidth: 4, strataFill: .3, strataColours: 10 },

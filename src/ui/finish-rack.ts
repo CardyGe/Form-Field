@@ -4,7 +4,7 @@
  */
 import { dropLayerLinks } from '../core/layer-links';
 import { moves } from '../react/links';
-import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
+import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
 import { supportsGlow } from '../rendering/bloom';
 import { GRADIENT_PALETTES, supportsLens } from '../rendering/colour-lens';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
@@ -12,6 +12,7 @@ import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import { supportsMosh } from '../rendering/datamosh';
 import { supportsPrint } from '../rendering/print-screen';
 import { CHAR_SETS, LED_SHAPES, TILE_STYLES, supportsTiles } from '../rendering/tiles';
+import { DEPTH_FROM, supportsDepth } from '../rendering/depth';
 import { SORT_SHAPES, supportsSort } from '../rendering/sort';
 import { STRATA_SHAPES, ownsStrata, supportsStrata } from '../rendering/strata';
 import { CRT_MASKS, DATABEND_AXES, DATABEND_MODES, DROP_FILLS, supportsSignal } from '../rendering/signal';
@@ -19,7 +20,7 @@ import { SLIT_MODES, supportsSlitScan } from '../rendering/slitscan';
 import { LIQUID_STYLES, LUMA_SOURCES, MIRROR_MODES, POLAR_MODES, WARP_FIELDS, supportsWarp } from '../rendering/warp';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
-export const FINISH_GROUPS = ['Colour', 'Light', 'Warp', 'Surface', 'Time', 'Signal'] as const;
+export const FINISH_GROUPS = ['Colour', 'Light', 'Depth', 'Warp', 'Surface', 'Time', 'Signal'] as const;
 export type FinishGroup = typeof FINISH_GROUPS[number];
 
 export interface FinishEffect {
@@ -46,6 +47,9 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'key', label: 'Key', group: 'Colour', description: 'Cuts the layer out by brightness or colour.', keys: KEY_KEYS, power: { keyMix: 1 }, supported: supportsLens, summary: p => Math.round(p.keyMode ?? 0) === 1 ? 'Hue' : 'Brightness' },
   { id: 'glow', label: 'Glow', group: 'Light', description: 'Bright areas spill soft light. Loops close exactly; adds a few blur passes per glowing layer.', keys: GLOW_KEYS, power: { glowMix: .4 }, supported: supportsGlow, summary: p => percent(p.glowMix ?? 0) },
   { id: 'split', label: 'Colour split', group: 'Light', description: 'Pulls colour apart along edges, lenses or waves. Loops close exactly.', keys: SPLIT_KEYS, power: { splitAmount: 24, splitOrder: 0 }, supported: supportsLens, summary: p => (p.splitAmount ?? 0) > 0 ? `${Number((p.splitAmount ?? 0).toFixed(1))} px` : 'Channels' },
+  { id: 'rays', label: 'Light rays', group: 'Light', description: 'Shafts of light burst from the bright parts, away from a point you place. Loops close exactly.', keys: RAY_KEYS, power: { rayAmount: 1 }, supported: supportsDepth, summary: p => percent(p.rayAmount ?? 0) },
+  { id: 'pop', label: 'Depth', group: 'Depth', description: 'Turns light and dark into a relief you look at from an angle, with light, shadow and a slow sway.', keys: POP_KEYS, power: { popAmount: .6 }, supported: supportsDepth, summary: p => Math.round(p.popShow ?? 0) ? 'Depth map' : Math.round(p.popSteps ?? 0) ? `${Math.round(p.popSteps)} sheets` : DEPTH_FROM[Math.round(p.popFrom ?? 0)] ?? '' },
+  { id: 'raster', label: 'Raster lines', group: 'Depth', description: 'Redraws the picture as a tilted sheet of scan lines that its light pushes into hills.', keys: RASTER_KEYS, power: { rasterAmount: 1 }, supported: supportsDepth, summary: p => `${Math.round(p.rasterLines ?? 96)} lines` },
   { id: 'warp', label: 'Warp', group: 'Warp', description: 'Bends the picture with waves, noise, ripples, magnets or plasma.', keys: WARP_KEYS, power: { bendAmount: .15 }, supported: supportsWarp, summary: p => WARP_FIELDS[Math.round(p.bendField ?? 0)] ?? '' },
   { id: 'liquid', label: 'Liquid', group: 'Warp', description: 'Swirls and melts the picture along flowing currents.', keys: LIQUID_KEYS, power: { liquidAmount: .25 }, supported: supportsWarp, summary: p => LIQUID_STYLES[Math.round(p.liquidStyle ?? 0)] ?? '' },
   { id: 'lumaWarp', label: 'Luma Warp', group: 'Warp', description: 'Melts the picture along its own light, or along the layer below.', keys: LUMA_WARP_KEYS, power: { lumaWarpAmount: .2 }, supported: supportsWarp, summary: p => LUMA_SOURCES[Math.round(p.lumaWarpSource ?? 0)] ?? '' },

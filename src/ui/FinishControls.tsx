@@ -4,7 +4,7 @@
  */
 import { moves } from '../react/links';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS, MOSH_KEYS } from '../core/finishing';
+import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, RAY_KEYS } from '../core/finishing';
 import { SLIT_MODES, SLIT_SHAPES, slitControlVisible } from '../rendering/slitscan';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
@@ -16,6 +16,7 @@ import { ChoiceParameter, Parameter, SwatchPalette } from './LayerControls';
 import { LiquidSection, LumaWarpSection, MirrorSection, PolarSection, WarpSection } from './WarpSections';
 import { CharactersSection, LedSection, TilesSection } from './TileSections';
 import { SortSection } from './SortSection';
+import { DepthSection } from './DepthSection';
 import { StrataSection } from './StrataSection';
 import { CrtSection, DatabendSection, DropoutSection, JpegSection, VhsSection } from './SignalSections';
 import { ColourSplitSection, GradientMapSection, ColourBalanceSection, KeySection } from './ColourSections';
@@ -174,6 +175,9 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       case 'print': return <PrintScreenSection {...sectionProps} />;
       case 'sort': return <SortSection {...sectionProps} />;
       case 'strata': return <StrataSection {...sectionProps} />;
+      case 'pop': return <DepthSection {...sectionProps} keys={POP_KEYS} />;
+      case 'raster': return <DepthSection {...sectionProps} keys={RASTER_KEYS} />;
+      case 'rays': return <DepthSection {...sectionProps} keys={RAY_KEYS} />;
       case 'mosh': return definitions.filter(d => MOSH_KEYS.includes(d.key) && (d.key === 'moshAmount' || moshActive(layer))).map(d => row(d, true));
       case 'vhs': return <VhsSection {...sectionProps} />;
       case 'drop': return <DropoutSection {...sectionProps} />;
