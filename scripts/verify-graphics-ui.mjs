@@ -33,7 +33,6 @@ try{
   if(await material.getAttribute('open')===null)await material.locator('summary').click();};await openMaterial();
   const input=page.getByRole('spinbutton',{name:'Contour spacing value',exact:true});await input.fill('8');await input.press('Enter');
   await page.getByRole('button',{name:'Animate Contour spacing',exact:true}).click();
-  await page.getByRole('combobox',{name:'Motion source',exact:true}).selectOption('sine');
   await page.getByRole('button',{name:'Finish',exact:true}).click();
   await page.getByRole('slider',{name:'Opacity',exact:true}).fill('.65');
   await page.getByRole('button',{name:'Save',exact:true}).click();

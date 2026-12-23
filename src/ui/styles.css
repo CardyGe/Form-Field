@@ -204,7 +204,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .keyframe-dot { fill: var(--ink); stroke: var(--ff-bg); stroke-width: 2; pointer-events: none; }
 .keyframe-hit:focus-visible { outline: none; stroke: var(--ff-text); stroke-width: 1; }
 .keyframe-hit:focus-visible + .keyframe-dot { fill: var(--ff-muted); }
-.keyframe-editor p { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .empty-inspector { padding: 32px 24px; color: var(--muted); }
 .empty-inspector h2 { margin: 16px 0 8px; color: var(--ink); font-size: 18px; font-weight: 600; }
 .empty-inspector p { margin-bottom: 24px; font-size: 13px; line-height: 1.5; }

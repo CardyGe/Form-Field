@@ -4,10 +4,10 @@ import { INSTRUMENTS, isInstrument, PROJECTION_LOOK_IDS } from '../core/instrume
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type RefObject, type ReactNode } from 'react';
 import type { ExportFormat, Supersample, ExportJob, ExportProgress, Layer, LayerKind, Modulation, Project, StudioStatus } from '../shared/types';
 import { KALEIDOSCOPE_INPUT, MACRO_PINS_MAX, macroDefinitions, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, hashSeed, SURFACE_VARIANTS } from '../core/project';
-import { frameCount, phaseAtFrame, sampleModulation } from '../core/timeline';
+import { frameCount, phaseAtFrame } from '../core/timeline';
 import { isEvolving } from '../core/playback';
 import { SurfaceEditor } from './SurfaceEditor';
-import { ColourInput, NumberBox, LayerShapeControls, Parameter, ChoiceParameter, Icon, MacroPins, patterns, mirrorModes, sculptureForms } from './LayerControls';
+import { ColourInput, NumberBox, LayerShapeControls, Parameter, ChoiceParameter, Icon, MacroPins, MotionRows, patterns, mirrorModes, sculptureForms } from './LayerControls';
 import { MacroBar } from './MacroBar';
 import { pinMacro, pinsOf, unpinMacro } from '../core/macros';
 import { FinishSections } from './FinishControls';
@@ -57,6 +57,7 @@ import { outputCommands, type OutputKeyApi } from '../commands/output-commands';
 import { workspaceCommands, type WorkspaceApi } from '../commands/view-commands';
 import { CommandViews } from './shell/CommandViews';
 import { TopBar } from './shell/TopBar';
+import { MotionEditor, MotionStrip, defaultMod } from './MotionEditor';
 import { StatusLine, useFlashGuardStatus } from './shell/StatusLine';
 import { Library } from './shell/Library';
 import { setOpenLook } from '../looks/open-look';
@@ -68,7 +69,6 @@ import { showEntries } from '../looks/looks';
 import { SINGLE_PRESET_KINDS, duplicateLayer, pickPreset, placeLayer, soloLayer, startingLayer, startingLooks, type Solo } from '../looks/layers';
 
 const TAU = Math.PI * 2;
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const uid = () => crypto.randomUUID();
 const resolutions = ['3840x2160', '4096x2160', '3840x2400', '2160x3840', '2160x2160', '1920x1200', '1920x1080', '960x540'];
 const rates = ['24/1', '25/1', '30/1', '50/1', '60/1', '30000/1001', '60000/1001'];
@@ -238,31 +238,6 @@ function Transport({ project, phase, playing, onPlaying, onDuration, children }:
 }
 
 
-function KeyframeCurve({ mod, onChange, onStart, onEnd }: { mod: Modulation; onChange: (m: Modulation) => void; onStart: () => void; onEnd: () => void }) {
-  const dragging = useRef<number | null>(null);
-  const points = mod.points;
-  const curve = { ...mod, cycles: 1, phase: 0 };
-  const line = Array.from({ length: 129 }, (_, i) => `${i ? 'L' : 'M'} ${i / 128 * 260 + 10} ${66 - sampleModulation(curve, i / 128 * TAU, 0) * 47}`).join(' ');
-  return <div className="keyframe-editor"><svg viewBox="0 0 280 132" role="group" aria-label="Loop keyframe values" onPointerMove={e => {
-    if (dragging.current === null) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const value = clamp((66 - (e.clientY - rect.top) / rect.height * 132) / 47, -1, 1);
-    onChange({ ...mod, points: points.map((p, i) => i === dragging.current ? { ...p, value } : p) });
-  }} onPointerUp={() => { dragging.current = null; onEnd(); }} onPointerCancel={() => { dragging.current = null; onEnd(); }}>
-    <path d="M10 19h260M10 66h260M10 113h260M10 10v112M75 10v112M140 10v112M205 10v112M270 10v112" className="curve-grid" />
-    <path d={line} className="curve-path" />
-    {points.map((p, i) => <g key={i}><circle className="keyframe-hit" cx={p.time * 260 + 10} cy={66 - p.value * 47} r="22" tabIndex={0} role="slider" aria-label={`Keyframe ${i + 1}`} aria-valuemin={-1} aria-valuemax={1} aria-valuenow={p.value} onKeyDown={e => {
-      if (!['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-      e.preventDefault(); onStart();
-      const value = e.key === 'Home' ? -1 : e.key === 'End' ? 1 : clamp(p.value + (['ArrowUp', 'ArrowRight'].includes(e.key) ? .05 : -.05), -1, 1);
-      onChange({ ...mod, points: points.map((point, index) => index === i ? { ...point, value: Number(value.toFixed(2)) } : point) });
-      onEnd();
-    }} onPointerDown={e => { onStart(); dragging.current = i; e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId); }} /><circle className="keyframe-dot" cx={p.time * 260 + 10} cy={66 - p.value * 47} r="5" aria-hidden="true" /></g>)}
-  </svg><p>Drag keys or use arrow keys to adjust their values.</p></div>;
-}
-
-const defaultMod = (kind: Modulation['kind']): Modulation => ({ kind, cycles: 1, phase: 0, amount: .22, points: [{ time: 0, value: 0 }, { time: .25, value: 1 }, { time: .5, value: 0 }, { time: .75, value: -1 }] });
-
 const instrumentThumbnails = import.meta.glob<string>('./assets/instruments/*.png', { eager: true, query: '?url', import: 'default' });
 const projectionThumbnails = import.meta.glob<string>('./assets/projection/*.png', { eager: true, query: '?url', import: 'default' });
 const instrumentCatalogue = [
@@ -345,7 +320,7 @@ export default function App() {
   };
   const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready'), [savedAt, setSavedAt] = useState<Date | null>(null);
   const [ready, setReady] = useState(false), [status, setStatus] = useState<StudioStatus | null>(null), [locks, setLocks] = useState({ palette: true, structure: false, motion: true, material: false });
-  const [modKey, setModKey] = useState('warp'), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
+  const [modKey, setModKey] = useState('warp'), [openMotion, setOpenMotion] = useState<{ layer: string; key: string } | null>(null), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
   const [format, setFormat] = useState<ExportFormat>('prores4444'), [outputDir, setOutputDir] = useState(''), [resolution, setResolution] = useState('3840x2160'), [exportRate, setExportRate] = useState('30/1'), [exportAlpha, setExportAlpha] = useState(true), [supersample, setSupersample] = useState<Supersample>(1);
   const [progress, setProgress] = useState<ExportProgress | null>(null), [exporting, setExporting] = useState(false), [stillBusy, setStillBusy] = useState(false);
   const cancel = useRef(false), activeJob = useRef<string | null>(null), imageInput = useRef<HTMLInputElement>(null), kaleidoscopeInputRef = useRef<HTMLInputElement>(null), maskInput = useRef<HTMLInputElement>(null);
@@ -727,7 +702,15 @@ export default function App() {
       else { if (projectRef.current.layers.length >= 4) throw new Error('Remove a layer before importing another image.'); const layer = createLayer('image'); layer.name = (file.name.replace(/\.[^.]+$/, '') || 'Imported image').slice(0, 60); layer.image = { name: file.name.slice(0, 240), dataUrl, width: image.naturalWidth, height: image.naturalHeight, fit: 'contain' }; replace(validateProject({ ...projectRef.current, layers: [...projectRef.current.layers, layer] })); setSelectedId(layer.id); }
     } catch (e) { reportError(String(e)); }
   };
-  const changeMod = (mod: Modulation | undefined) => editLayer(l => { const modulations = { ...l.modulations }; if (mod) modulations[selectedModKey] = mod; else delete modulations[selectedModKey]; return { ...l, modulations }; });
+  const changeMod = (key: string, mod: Modulation | undefined) => editLayer(l => { const modulations = { ...l.modulations }; if (mod) modulations[key] = mod; else delete modulations[key]; return { ...l, modulations }; });
+  /** The setting whose motion is open under its row, while it has one. */
+  const stripKey = selected && openMotion?.layer === selected.id && selected.modulations[openMotion.key] ? openMotion.key : null;
+  /** A setting's wave: starts its motion and opens it under the row; on a moving setting it only opens or closes it. */
+  const animate = (key: string) => {
+    if (!selected) return;
+    if (!selected.modulations[key]) changeMod(key, defaultMod('sine'));
+    setModKey(key); setOpenMotion(stripKey === key ? null : { layer: selected.id, key });
+  };
   const still = async () => {
     setStillBusy(true);
     let engine: StudioRenderer | undefined;
@@ -833,14 +816,27 @@ export default function App() {
   </div> : null;
   const macroPins = selected ? { pinned: new Set(pinsOf(selected)), pinnable: new Set(macroDefinitions(selected.kind).map(d => d.key)), max: MACRO_PINS_MAX,
     toggle: (key: string) => editLayer(l => pinsOf(l).includes(key) ? unpinMacro(l, key) : pinMacro(l, key)) } : null;
+  const stripDefinition = allDefinitions.find(d => d.key === stripKey), stripMod = stripKey ? selected?.modulations[stripKey] : undefined;
+  const motionLabel = (key: string) => allDefinitions.find(d => d.key === key)?.label ?? { opacity: 'Opacity', 'transform.x': 'Horizontal', 'transform.y': 'Vertical', 'transform.scale': 'Size', 'transform.rotation': 'Rotation' }[key] ?? key;
+  const motionRows = {
+    open: stripKey,
+    // A route for anything else would make the project unreadable; one already saved can still be opened and removed.
+    can: (key: string) => key === 'opacity' || key.startsWith('transform.') || !!selected?.modulations[key] || routeDefinitions.some(d => d.key === key),
+    editor: stripKey && stripMod && <MotionStrip key={`${selected?.id} ${stripKey}`} label={motionLabel(stripKey)} size={`${stripMod.kind} ${!!stripMod.range}`}>
+      <MotionEditor motionKey={stripKey} definition={stripDefinition} mod={stripMod} onStart={beginGesture} onEnd={endGesture} onChange={mod => {
+        // Off takes the strip away, so the keyboard goes back to the setting's wave.
+        if (!mod) document.querySelector<HTMLElement>('#inspector-panel .mod-button[aria-expanded="true"]')?.focus();
+        changeMod(stripKey, mod);
+      }} /></MotionStrip>,
+  };
   const inspector = (
 <aside className={`right-panel${sideMode ? ' pf-side' : ''}`} id="inspector-panel" aria-label="Layer inspector">{sideHead}{selected ? <>
       <div className="inspector-title"><span className="eyebrow">{kindLabels[selected.kind] ?? selected.kind}</span><div><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><button className="icon-button" title="Duplicate layer" disabled={project.layers.length >= 4} onClick={() => { const copy = uid(); edit(p => ({ ...p, layers: duplicateLayer(p.layers, selected.id, copy) })); setSelectedId(copy); }}><Icon name="copy" size={15} /></button><button className="icon-button" title="Delete layer" disabled={project.layers.length <= 1} onClick={() => { const layers = project.layers.filter(l => l.id !== selected.id); edit(p => ({ ...p, layers })); setSelectedId(layers.at(-1)?.id ?? ''); }}><Icon name="trash" size={15} /></button></div></div>
       <MacroBar layer={selected} edit={editLayer} onStart={beginGesture} onEnd={endGesture} fold={!sideMode} />
       <div className="tab-switch inspector-tabs">{(['Shape', 'Motion', 'Finish'] as const).map(t => <button key={t} aria-pressed={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
-      <MacroPins.Provider value={macroPins}><div className="inspector-content">{tab === 'Shape' ? <>
+      <MotionRows.Provider value={motionRows}><MacroPins.Provider value={macroPins}><div className="inspector-content">{tab === 'Shape' ? <>
         {coveredBy && <p className="muted-text" role="status" title="Select that layer, hide it, or set its Source to Layer below.">Covered by {coveredBy.name}; changes here won't show.</p>}
-        <LayerShapeControls layer={selected} isBottomLayer={project.layers[0]?.id === selected.id} onChooseKaleidoscopeImage={() => kaleidoscopeInputRef.current?.click()} edit={editLayer} onAnimateKey={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} seed={project.seed} duration={project.duration} width={project.width} height={project.height} notify={notify} oilFine={oilFine} setOilFine={setOilFine}
+        <LayerShapeControls layer={selected} isBottomLayer={project.layers[0]?.id === selected.id} onChooseKaleidoscopeImage={() => kaleidoscopeInputRef.current?.click()} edit={editLayer} onAnimateKey={animate} onStart={beginGesture} onEnd={endGesture} seed={project.seed} duration={project.duration} width={project.width} height={project.height} notify={notify} oilFine={oilFine} setOilFine={setOilFine}
           graphicAudioSlot={<>
             <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
             <p className="muted-text">Sound lifts highlights in playback; export keeps loop timing.</p>
@@ -853,22 +849,20 @@ export default function App() {
             <ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />
             <p className="muted-text">Drives playback; exports use the looping phrase.</p>
           </details>}
-          parametersSlot={selected.kind === 'meridian' ? <MeridianControls soundSlot={<ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />} layer={selected} edit={editLayer} performance={meridianPerformance} notify={notify} onAnimateKey={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} /> : undefined}
+          parametersSlot={selected.kind === 'meridian' ? <MeridianControls soundSlot={<ReactDevices audioOnly engine={emberSound} meter={emberMeters} onStart={() => setEmberSound(reactivity())} />} layer={selected} edit={editLayer} performance={meridianPerformance} notify={notify} onAnimateKey={animate} onStart={beginGesture} onEnd={endGesture} /> : undefined}
           imageSlot={<>{selected.kind === 'image' && <div className="image-settings">{selected.image ? <img src={selected.image.dataUrl} alt={selected.image.name} /> : <p>Import a PNG or JPEG to begin.</p>}<label>Image fit<select aria-label="Image fit" value={selected.image?.fit ?? 'contain'} onChange={e => editLayer(l => ({ ...l, image: l.image ? { ...l.image, fit: e.target.value as 'contain' | 'cover' } : undefined }))}><option value="contain">Contain</option><option value="cover">Cover</option></select></label><ChoiceParameter label="Mirror" name="Image mirror" options={mirrorModes} value={selected.params.mirror} onChange={mirror => editLayer(l => ({ ...l, params: { ...l.params, mirror } }))} /></div>}</>} surfaceSlot={<>{isInstrument(selected.kind)&&<SurfaceEditor layer={selected} onChange={surface=>editLayer(l=>{const next={...l};if(surface)next.surface=surface;else delete next.surface;return next;})} onStart={beginGesture} onEnd={endGesture}/>}</>} />
       </> : tab === 'Motion' ? <MacroPins.Provider value={null}>
-                <label className="stacked-label">Parameter<select aria-label="Motion parameter" value={selectedModKey} onChange={e => setModKey(e.target.value)}>{routeDefinitions.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}{!motionParameters(definitions).some(d => d.key === selectedModKey) && allDefinitions.some(d => d.key === selectedModKey) && <option value={selectedModKey}>{allDefinitions.find(d => d.key === selectedModKey)!.label} · other family</option>}<option value="opacity">Layer opacity</option><optgroup label="Layer transform"><option value="transform.x">Horizontal</option><option value="transform.y">Vertical</option><option value="transform.scale">Size</option><option value="transform.rotation">Rotation</option></optgroup></select></label>
-        <label className="stacked-label">Motion source<select aria-label="Motion source" value={modulation?.kind ?? 'off'} onChange={e => changeMod(e.target.value === 'off' ? undefined : { ...(modulation ?? defaultMod(e.target.value as Modulation['kind'])), kind: e.target.value as Modulation['kind'] })}><option value="off">Off</option><option value="sine">Sine</option><option value="pulse">Pulse</option><option value="noise">Smooth noise</option><option value="keyframes">Keyframes</option></select></label>
-        {modulation ? <>{!modulation.range&&<Parameter definition={{ key: 'amount', label: 'Depth', min: 0, max: 1, step: .01, default: .2, section: 'Motion' }} value={modulation.amount} animated={false} onChange={n => changeMod({ ...modulation, amount: n })} onStart={beginGesture} onEnd={endGesture} />}<Parameter definition={{ key: 'cycles', label: 'Cycles per loop', min: 1, max: 8, step: 1, default: 1, section: 'Motion' }} value={modulation.cycles} animated={false} onChange={n => changeMod({ ...modulation, cycles: n })} onStart={beginGesture} onEnd={endGesture} /><Parameter definition={{ key: 'phase', label: 'Phase offset', min: 0, max: 1, step: .01, default: 0, section: 'Motion' }} value={modulation.phase} animated={false} onChange={n => changeMod({ ...modulation, phase: n })} onStart={beginGesture} onEnd={endGesture} />{modulation.kind === 'keyframes' && <KeyframeCurve mod={modulation} onChange={changeMod} onStart={beginGesture} onEnd={endGesture} />}<button className="wide-button" onClick={() => changeMod(undefined)}>Remove animation</button></> : <p className="muted-text">Choose a motion source.</p>}
-        {modulation && <section className="control-section"><label className="stacked-label" title="Endpoints define the full movement without clipping at the control limits. Depth applies to offset routes.">Animation range<select aria-label="Animation range" value={modulation.range?'endpoints':'offset'} onChange={e=>{if(e.target.value==='offset'){const {range,...rest}=modulation;changeMod(rest);}else{const d=allDefinitions.find(d=>d.key===selectedModKey),bounds=d?[d.min,d.max]:selectedModKey==='opacity'?[0,1]:selectedModKey==='transform.scale'?[.05,8]:selectedModKey==='transform.rotation'?[-TAU,TAU]:[-2,2];changeMod({...modulation,range:{min:bounds[0],max:bounds[1]}});}}}><option value="offset">Offset from base</option><option value="endpoints">Smooth between endpoints</option></select></label>{modulation.range&&<div className="endpoint-controls">{(['min','max'] as const).map(key=>{const d=allDefinitions.find(d=>d.key===selectedModKey),bounds=d?[d.min,d.max]:selectedModKey==='opacity'?[0,1]:selectedModKey==='transform.scale'?[.05,8]:selectedModKey==='transform.rotation'?[-TAU,TAU]:[-2,2];return <label key={key}>{key==='min'?'Lower endpoint':'Upper endpoint'}<NumberBox label={key==='min'?'Lower endpoint':'Upper endpoint'} min={bounds[0]} max={bounds[1]} step="any" value={modulation.range![key]} onCommit={n=>{if(key==='min'?n<modulation.range!.max:n>modulation.range!.min)changeMod({...modulation,range:{...modulation.range!,[key]:n}});}}/></label>;})}</div>}</section>}
-        <section className="control-section"><h3>Active routes</h3>{Object.entries(selected.modulations).length ? Object.entries(selected.modulations).map(([key, mod]) => routeHidden?.has(key) ? <p className="muted-text" key={key}>{allDefinitions.find(d => d.key === key)?.label ?? key}: waits until this control is in use again.</p> : <button className="route-row" key={key} onClick={() => setModKey(key)}><Icon name="wave" size={15} /><span>{allDefinitions.find(d => d.key === key)?.label ?? key}</span><small>{motionIgnored(selected, key) ? 'Not used on Evolve' : `${mod.kind} · ${mod.cycles}×`}</small></button>) : <p className="muted-text">No parameter animations.</p>}</section>
+        <label className="stacked-label">Parameter<select aria-label="Motion parameter" value={selectedModKey} onChange={e => setModKey(e.target.value)}>{routeDefinitions.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}{!motionParameters(definitions).some(d => d.key === selectedModKey) && allDefinitions.some(d => d.key === selectedModKey) && <option value={selectedModKey}>{allDefinitions.find(d => d.key === selectedModKey)!.label} · other family</option>}<option value="opacity">Layer opacity</option><optgroup label="Layer transform"><option value="transform.x">Horizontal</option><option value="transform.y">Vertical</option><option value="transform.scale">Size</option><option value="transform.rotation">Rotation</option></optgroup></select></label>
+        <MotionEditor motionKey={selectedModKey} definition={allDefinitions.find(d => d.key === selectedModKey)} mod={modulation} onChange={mod => changeMod(selectedModKey, mod)} onStart={beginGesture} onEnd={endGesture} />
+        <section className="control-section"><h3>Active routes</h3>{Object.entries(selected.modulations).length ? Object.entries(selected.modulations).map(([key, mod]) => routeHidden?.has(key) ? <p className="muted-text" key={key}>{allDefinitions.find(d => d.key === key)?.label ?? key}: waits until this control is in use again.</p> : <button className="route-row" key={key} onClick={() => setModKey(key)}><Icon name="wave" size={15} /><span>{motionLabel(key)}</span><small>{motionIgnored(selected, key) ? 'Not used on Evolve' : `${mod.kind} · ${mod.cycles}×`}</small></button>) : <p className="muted-text">No parameter animations.</p>}</section>
       </MacroPins.Provider> : <>
-        <FinishSections loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} layer={selected} definitions={definitions} edit={editLayer} animate={key => { setModKey(key); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} open={finishOpen} onOpen={setFinishOpen} layerPanels={[
-          { id: 'transform', label: 'Transform', summary: selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1 ? 'Moved' : '', on: !!(selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1), content: <MacroPins.Provider value={null}>{([{ key: 'x', label: 'Horizontal', min: -2, max: 2, step: .01, default: 0 }, { key: 'y', label: 'Vertical', min: -2, max: 2, step: .01, default: 0 }, { key: 'scale', label: 'Size', min: .05, max: 8, step: .01, default: 1 }, { key: 'rotation', label: 'Rotation', min: -Math.PI, max: Math.PI, step: .01, default: 0 }] as const).map(d => <Parameter key={d.key} definition={{ ...d, section: 'Shape' }} value={selected.transform[d.key]} animated={!!selected.modulations[`transform.${d.key}`]} onChange={n => editLayer(l => ({ ...l, transform: { ...l.transform, [d.key]: n } }))} onAnimate={() => { setModKey(`transform.${d.key}`); setTab('Motion'); }} onStart={beginGesture} onEnd={endGesture} />)}</MacroPins.Provider> },
+        <FinishSections loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} layer={selected} definitions={definitions} edit={editLayer} animate={animate} onStart={beginGesture} onEnd={endGesture} open={finishOpen} onOpen={setFinishOpen} layerPanels={[
+          { id: 'transform', label: 'Transform', summary: selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1 ? 'Moved' : '', on: !!(selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1), content: <MacroPins.Provider value={null}>{([{ key: 'x', label: 'Horizontal', min: -2, max: 2, step: .01, default: 0 }, { key: 'y', label: 'Vertical', min: -2, max: 2, step: .01, default: 0 }, { key: 'scale', label: 'Size', min: .05, max: 8, step: .01, default: 1 }, { key: 'rotation', label: 'Rotation', min: -Math.PI, max: Math.PI, step: .01, default: 0 }] as const).map(d => <Parameter key={d.key} definition={{ ...d, section: 'Shape' }} value={selected.transform[d.key]} animated={!!selected.modulations[`transform.${d.key}`]} onChange={n => editLayer(l => ({ ...l, transform: { ...l.transform, [d.key]: n } }))} motionKey={`transform.${d.key}`} onAnimate={() => animate(`transform.${d.key}`)} onStart={beginGesture} onEnd={endGesture} />)}</MacroPins.Provider> },
           { id: 'mask', label: 'Mask', summary: selected.mask.kind === 'none' ? '' : selected.mask.kind === 'image' ? 'Image' : selected.mask.kind === 'circle' ? 'Circle' : 'Rectangle', on: selected.mask.kind !== 'none', content: <MacroPins.Provider value={null}><label className="stacked-label">Mask shape<select value={selected.mask.kind} onChange={e => { const kind = e.target.value as Layer['mask']['kind']; if (kind === 'image' && !selected.mask.dataUrl) maskInput.current?.click(); else editLayer(l => ({ ...l, mask: { kind, softness: l.mask.softness, invert: l.mask.invert, size: l.mask.size, ...(kind === 'image' ? { dataUrl: l.mask.dataUrl } : {}) } })); }}><option value="none">None</option><option value="circle">Circle</option><option value="rectangle">Rectangle</option><option value="image">Imported image</option></select></label>{selected.mask.kind !== 'none' && <><Parameter definition={{ key: 'size', label: 'Mask size', min: .05, max: 2, step: .01, default: 1, section: 'Shape' }} value={selected.mask.size} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, size: n } }))} onStart={beginGesture} onEnd={endGesture} /><Parameter definition={{ key: 'softness', label: 'Feather', min: 0, max: 1, step: .01, default: .1, section: 'Shape' }} value={selected.mask.softness} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, softness: n } }))} onStart={beginGesture} onEnd={endGesture} /><label className="checkbox-row"><input type="checkbox" checked={selected.mask.invert} onChange={e => editLayer(l => ({ ...l, mask: { ...l.mask, invert: e.target.checked } }))} />Invert mask</label>{selected.mask.kind === 'image' && <button className="wide-button" onClick={() => maskInput.current?.click()}>Replace mask image</button>}</>}</MacroPins.Provider> },
           { id: 'output', label: 'Output', summary: project.highlights === 'exact' ? 'Exact colour' : '', content: <><label className="checkbox-row"><input type="checkbox" aria-label="Exact colour" checked={project.highlights === 'exact'} onChange={e => edit(p => ({ ...p, highlights: e.target.checked ? 'exact' : 'soft' }))} />Exact colour (no highlight roll-off)</label><p className="muted-text">Off for lit 3D and glowing sources.</p>{(() => { const blockers = tileBlockers(project); return <><label className="checkbox-row"><input type="checkbox" aria-label="Tile edges" checked={!!project.tileEdges} disabled={blockers.length > 0} onChange={e => edit(p => { const { tileEdges: _off, ...rest } = p; return e.target.checked ? { ...rest, tileEdges: true } : rest; })} />Tile edges</label><p className="muted-text">Export repeats seamlessly in both directions.</p>{blockers.map((b, i) => <p key={i} className="muted-text">{b}</p>)}</>; })()}</> },
           { id: 'background', label: 'Background', summary: project.transparent ? 'Transparent' : project.background, content: <><label className="checkbox-row"><input type="checkbox" checked={project.transparent} onChange={e => edit(p => ({ ...p, transparent: e.target.checked }))} />Transparent background</label><label className="background-color">Background color<ColourInput label="Background color" value={project.background} onStart={beginGesture} onEnd={endGesture} onChange={background => edit(p => ({ ...p, background }))} /></label></> },
         ]} />
-      </>}</div></MacroPins.Provider>
+      </>}</div></MacroPins.Provider></MotionRows.Provider>
     </> : <div className="empty-inspector"><Icon name="layers" size={32} /><h2>No layers</h2><p>Add an instrument or image to begin.</p><button className="secondary-button" onClick={() => addLayer('surface')}>Add surface</button></div>}</aside>
   );
   return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews menuContext={`${mode} ${exporting} ${exportOpen}`} /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''}`} style={{ ['--lib-w' as string]: `${libraryHidden ? 0 : workspace.libraryShown ? workspace.libraryWidth : 28}px` }}>
