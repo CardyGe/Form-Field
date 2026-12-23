@@ -215,9 +215,11 @@ test('every output is finite across a 10,000-value fuzz', () => {
 });
 
 test('the fluted kind has the spec parameters and hides what does not apply', () => {
-  const layer = createLayer('fluted'), keys = visibleParameterDefinitions(layer).map(d => d.key), mine = /^(flute|pane[A-Z]|marble|glass)/, own = INSTRUMENT_PARAMETERS.fluted.filter(d => mine.test(d.key));
+  const layer = createLayer('fluted'), shown = (fluteGlass: number) => visibleParameterDefinitions({ ...layer, params: { ...layer.params, fluteGlass } }).map(d => d.key), keys = shown(.5), mine = /^(flute|pane[A-Z]|marble|glass)/, own = INSTRUMENT_PARAMETERS.fluted.filter(d => mine.test(d.key));
   for (const k of [...own.filter(d => !d.advanced).map(d => d.key), 'scale', 'motion', 'cycles', 'hue', 'flowDirection']) assert.ok(keys.includes(k), k);
   for (const k of ['lightHeight', 'fillLight', 'anisotropy', 'sheenAngle', 'clearcoat', 'lightAngle', 'roughness', 'travel', 'eddyScale', 'phrase', 'organic']) assert.ok(!keys.includes(k), k);
+  // Fully clear ribs draw no band of their own and one unbroken sheet, so those dials would do nothing.
+  const clear = shown(1); for (const k of ['fluteLens', 'fluteRib', 'fluteTint', 'paneJag', 'paneSeamA', 'paneSeamB']) assert.ok(!clear.includes(k), k);
   assert.equal(layer.params.glassSafety, 1);
   assert.equal(layer.params.scale, 1);
   assert.equal(layer.params.motion, 1);

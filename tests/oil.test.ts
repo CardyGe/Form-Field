@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPreset, createLayer, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer } from '../src/core/project';
+import { applyPreset, createLayer, visibleParameterDefinitions, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer } from '../src/core/project';
 import { evaluateLayer } from '../src/core/timeline';
 import { oilMotion } from '../src/rendering/oil-motion';
 import { OIL_PATTERN_STEPS, OilPatternBaker } from '../src/rendering/oil-pattern';
@@ -118,4 +118,11 @@ test('Oil grows its ink a little at a time before a look plays, each part only o
   for (const again of [baker, other]) { await again.warm(7, pause, () => true); assert.ok((again.texture(7).image as { data: Uint16Array }).data[0] > 0); }
   assert.equal(draws, OIL_PATTERN_STEPS * 2 + 3);
   baker.dispose(); other.dispose();
+});
+
+test('oil layouts hide the dials that do nothing in them', () => {
+  const shown = (layout: number, dome: number) => { const layer = createLayer('oil'); Object.assign(layer.params, { layout, dome }); return visibleParameterDefinitions(layer).map(d => d.key); };
+  for (const key of ['lensSize', 'refraction', 'drag', 'shadow', 'cellComplexity']) assert.ok(shown(0, 0).includes(key), key);
+  assert.ok(!shown(3, 0).includes('lensSize')); assert.ok(shown(3, 1).includes('lensSize'));
+  assert.ok(!shown(4, 1).includes('drag')); assert.ok(!shown(1, 0).includes('poolSize'));
 });
