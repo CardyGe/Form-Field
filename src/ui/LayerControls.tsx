@@ -307,7 +307,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
     Object.entries(look.params).every(([key, value]) => selected.params[key] === value))?.name ?? '' : '';
   const controlGroups = selected.kind === 'super8'
     ? super8ControlGroups.filter(([title]) => title !== 'Film gate' || selected.params.gateMode > 0)
-      .map(([title, keys]) => ({ title, defs: keys.map(key => definitions.find(d => d.key === key)!).filter(d => d.key !== 'sprockets' || selected.params.gateMode === 2) }))
+      .map(([title, keys]) => ({ title, defs: keys.flatMap(key => definitions.find(d => d.key === key) ?? []).filter(d => d.key !== 'sprockets' || selected.params.gateMode === 2) }))
     : (['Shape', 'Motion', 'Material', 'Camera'] as const).map(title => ({ title, defs: definitions.filter(d => d.section === title) }));
   return <fieldset className="layer-controls" disabled={locked}>
         {patterns[selected.kind] && <div className="field-group"><label>{selected.kind === 'fractal' ? 'Fractal family' : 'Pattern'}</label><div className="pattern-picker">{patterns[selected.kind]!.map((label, i) => <button key={i} aria-pressed={Math.round(selected.params.style ?? 0) === i} className={Math.round(selected.params.style ?? 0) === i ? 'active' : ''} onClick={() => edit(l => ({ ...l, params: { ...l.params, style: i, ...(l.kind === 'surface' && i === SURFACE_FOLD ? { variant: 0 } : {}) } }))}>{label}</button>)}</div></div>}

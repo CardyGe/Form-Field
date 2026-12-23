@@ -91,7 +91,7 @@ try {
   console.log(`PASS packaged Sculpture: actual GPU preview and ${width}×${height} native PNG with genuine alpha.`);
 
   await page.getByRole('button', { name: 'Close export', exact: true }).click();
-  await page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' }).getByLabel('Hide layer', { exact: true }).click();
+  await page.locator('.layer-row').filter({ hasText: 'Neon Knot' }).getByLabel('Hide layer', { exact: true }).click();
   const surfaceLayer = page.locator('.layer-row').filter({ hasText: 'Acid Tide' });
   await surfaceLayer.getByLabel('Show layer', { exact: true }).click();
   await surfaceLayer.click();
@@ -151,6 +151,11 @@ try {
   await surfaceLayer.getByLabel('Hide layer', { exact: true }).click();
   await page.getByRole('button', { name: 'Add oil slides', exact: true }).click();
   await page.getByLabel('Oil substrate', { exact: true }).selectOption('0');
+  // A new Oil layer has no glass lens; Refraction acts, and shows, once Glass dome brings one in.
+  await page.getByLabel('Glass dome value', { exact: true }).fill('1');
+  await page.getByLabel('Glass dome value', { exact: true }).press('Tab');
+  await page.getByLabel('Refraction value', { exact: true }).waitFor();
+  await page.waitForTimeout(1500);
   const oilBefore = await digest();
   await page.getByLabel('Refraction value', { exact: true }).fill('0');
   await page.getByLabel('Refraction value', { exact: true }).press('Tab');

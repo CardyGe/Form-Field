@@ -368,7 +368,7 @@ try {
     await fold.fill('0.1'); await fold.press('Tab');
     await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Layer name"]')?.value === 'Acid Tide');
-    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
+    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fold' }).click();
     await saved(project => project.layers[1].params.fold === 0.84);
     assert.equal(Number(await fold.inputValue()), 0.84);
     assert.equal(await page.getByLabel('Fractal render quality', { exact: true }).inputValue(), '1');
@@ -383,7 +383,7 @@ try {
     await fs.writeFile(projectFile, JSON.stringify(precise, null, 2));
     await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await saved(project => project.name === precise.name);
-    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
+    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fold' }).click();
     const untouched = page.getByLabel('Julia real value', { exact: true });
     // The box shows one decimal finer than the step (six places here); the stored number stays exact.
     assert.equal(await untouched.inputValue(), '-0.744991');
@@ -410,7 +410,7 @@ try {
     await fs.writeFile(projectFile, currentBytes);
     await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await saved(project => project.name === complete.name && project.layers[1].params.quality === 1);
-    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
+    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fold' }).click();
     await createChip(page, 'Presets');
     const family = style => fractalLooks.filter(p => p.params.style === style).map(p => p.name);
     const style = complete.layers[1].params.style;
@@ -471,9 +471,9 @@ try {
     await page.getByText('This composition already has four layers.', { exact: true }).waitFor();
     assert.equal(await page.locator('.layer-row').count(), 4);
     await expandLayers();
-    const sculpture = page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' });
+    const sculpture = page.locator('.layer-row').filter({ hasText: 'Neon Knot' });
     await sculpture.getByTitle('Move layer forward', { exact: true }).click();
-    assert.equal((await page.locator('.layer-name strong').allTextContents())[0], 'Pearl Sculpture');
+    assert.equal((await page.locator('.layer-name strong').allTextContents())[0], 'Neon Knot');
     await sculpture.click();
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await openFinish(page);
@@ -482,7 +482,7 @@ try {
     await saved(project => project.layers.at(-1).kind === 'sculpture' && project.layers.at(-1).blend === 'screen');
     assert.notEqual(await canvasDigest(), before);
     // Keep transparent regions in the complete four-layer movie below.
-    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
+    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fold' }).click();
     await openFinish(page, 'Mask');
     await select('MASK SHAPE').selectOption('circle');
     await openFinish(page, 'Background');
@@ -506,7 +506,7 @@ try {
   });
 
   await check('sculpture Opening and Twist change the GPU form, undo and survive native save/open', async () => {
-    await page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' }).click();
+    await page.locator('.layer-row').filter({ hasText: 'Neon Knot' }).click();
     await page.getByRole('button', { name: 'Shape', exact: true }).click();
     const opening = page.getByLabel('Opening value', { exact: true });
     const twist = page.getByLabel('Twist value', { exact: true });
@@ -537,7 +537,7 @@ try {
     await twist.fill('0.75'); await twist.press('Tab');
     await page.getByTitle('Open · ⌘O', { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Layer name"]')?.value === 'Acid Tide');
-    await page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' }).click();
+    await page.locator('.layer-row').filter({ hasText: 'Neon Knot' }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Opening value"]')?.value === '0.88' && document.querySelector('[aria-label="Twist value"]')?.value === '-0.65');
     await saved(project => {
       const sculpture = project.layers.find(layer => layer.kind === 'sculpture');
@@ -566,7 +566,7 @@ try {
       assert.deepEqual(sculpture.params, { ...legacySculpture.params, opening: 0.55, twist: 0.3 });
       assert.deepEqual(normalized.layers.filter(layer => layer.kind !== 'sculpture'), legacy.layers.filter(layer => layer.kind !== 'sculpture'));
       assert.equal(normalized.layers.length, 4);
-      await page.locator('.layer-row').filter({ hasText: 'Pearl Sculpture' }).click();
+      await page.locator('.layer-row').filter({ hasText: 'Neon Knot' }).click();
       await page.getByRole('button', { name: 'Shape', exact: true }).click();
       assert.equal(Number(await page.getByLabel('Opening value', { exact: true }).inputValue()), 0.55);
       assert.equal(Number(await page.getByLabel('Twist value', { exact: true }).inputValue()), 0.3);
@@ -725,6 +725,11 @@ try {
         const row = page.locator('.layer-row').filter({ has: page.locator('strong', { hasText: new RegExp(`^${layer.name}$`) }) });
         await row.getByLabel('Hide layer', { exact: true }).click();
       }
+      // The look Oil opens on has no lens, and Refraction only shows with one.
+      await page.getByLabel('Glass dome value', { exact: true }).fill('1');
+      await page.getByLabel('Glass dome value', { exact: true }).press('Tab');
+      await page.getByLabel('Refraction value', { exact: true }).waitFor();
+      await page.waitForTimeout(1500);
       const before = await canvasDigest();
       await page.getByLabel('Refraction value', { exact: true }).fill('0');
       await page.getByLabel('Refraction value', { exact: true }).press('Tab');
@@ -744,6 +749,9 @@ try {
         await page.locator('.preset-card').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }).click();
         await saved(project => project.layers.some(layer => layer.kind === 'oil' && layer.name === name));
       }
+      // Every built-in look is full-frame now; the pressed-pool dials belong to the Slide layout.
+      await page.getByLabel('Layout', { exact: true }).selectOption('0');
+      await page.getByLabel('Cell complexity value', { exact: true }).waitFor();
       for (const [label, value] of [['Organic shape', '0.82'], ['Lens depth', '0.76'], ['Cell complexity', '0.91'], ['Color separation', '0.28']]) {
         await page.getByLabel(`${label} value`, { exact: true }).fill(value);
         await page.getByLabel(`${label} value`, { exact: true }).press('Tab');
@@ -958,7 +966,7 @@ try {
   });
   await check('native close commits a pending signed Julia number before serializing artwork', async () => {
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
-    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
+    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fold' }).click();
     await page.getByRole('button', { name: 'Shape', exact: true }).click();
     await page.getByRole('button', { name: 'Julia Bloom', exact: true }).click();
     await saved(project => project.layers.some(layer => layer.kind === 'fractal' && layer.params.style === 1));
@@ -973,7 +981,7 @@ try {
     await app.close(); app = null;
     await launchStudio();
     await saved(project => project.layers.some(layer => layer.kind === 'fractal' && layer.params.juliaReal === -0.74491));
-    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fractal' }).click();
+    await page.locator('.layer-row').filter({ hasText: 'Prismatic Fold' }).click();
     assert.equal(await page.getByLabel('Julia real value', { exact: true }).inputValue(), '-0.74491');
   });
   await check('a malformed prior autosave is preserved byte-for-byte before replacement', async () => {
