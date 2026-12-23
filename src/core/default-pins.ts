@@ -41,8 +41,8 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   chromablocks: ['barDetail', 'barMelt', 'barOpen', 'barFloor', 'barRows', 'scale', 'barPulse', 'hue'],
   strata:       ['strataDensity', 'strataPush', 'strataPivot', 'formTurn', 'strataWidth', 'strataFill', 'strataShade', 'formLight'],
   solidlight:   ['raySpread', 'raySwing', 'rayTurn', 'rayTilt', 'rayThick', 'raySmoke', 'rayPower', 'hue'],
-  cathedral:    ['naveBend', 'naveHigh', 'naveZoom', 'naveLight', 'navePulse', 'naveNeon', 'naveMist', 'hue'],
-  fracture:     ['shardAmount', 'shardTumble', 'shardLight', 'shardRays', 'shardFace', 'shardStagger', 'shardX', 'hue'],
+  cathedral:    ['naveBend', 'naveHigh', 'naveZoom', 'naveLight', 'navePulse', 'naveGlass', 'naveMist', 'hue'],
+  fracture:     ['shardAmount', 'shardTumble', 'shardLight', 'shardSparks', 'shardFace', 'shardStagger', 'shardX', 'hue'],
   iris:         ['eyePupil', 'eyeSlit', 'eyeCurl', 'eyeGlow', 'eyeLook', 'eyeRelief', 'eyeHues', 'hue'],
   eventhorizon: ['holeTilt', 'holeNear', 'holeBend', 'holePower', 'holeRoll', 'holeStorm', 'holeOuter', 'hue'],
 };

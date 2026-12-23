@@ -89,6 +89,10 @@ export class FractureRenderer {
           float deep=clamp(-vLocal.z,0.,1.);c=mix(hue5(tone+.1),hue5(-uCycle*uTime+wall),deep*deep)*uLight*(.03+1.25*deep*deep*deep)*(.45+1.1*rough)*(.35+.65*min(1.,vOpen*2.+.3));
           c+=hue5(tone+.12)*uRim*.25*exp(-deep*7.);
         }
+        // Once a piece is loose, the light behind the wall falls on whichever side faces it.
+        vec3 to=vec3(uStrike,-.35)-vAt;float free=smoothstep(.05,.5,vOpen),near_=dot(to,to),falls=max(dot(n,to)/sqrt(near_),0.)/(.25+2.6*near_);
+        if(front<.5)c*=mix(1.,.22,free);
+        c+=mix(hue5(tone+.1),hue5(-uCycle*uTime+wall),.5)*uLight*free*falls*falls*(.35+1.1*rough)*(front>.5?.8:mix(1.5,.5,clamp(-vLocal.z,0.,1.)));
         gl_FragColor=vec4(c,0.);
       }`,
     uniforms: {
@@ -170,15 +174,23 @@ void main(){
  vec2 at=spin(uRotation)*q-vec2(strike.x*uAspect,strike.y);float r=length(at)/length(vec2(uAspect*.5,.5));
  vec4 wall=texture2D(uPatternTexture,vUv);
  // A wall that only cracks needs strong light everywhere; one that flies open shows a small hot core in the dark.
- float wide=uShardMove>.5&&uShardMove!=2.?1.:0.;vec3 behind=hue5(smoothstep(.05,1.,r)*.2-uShardCycle*time)*mix(.3+2.2*exp(-r*2.6),.006+7.*exp(-r*11.)+.45*exp(-r*4.5),wide)*uShardLight;
+ float wide=uShardMove>.5&&uShardMove!=2.?1.:0.;vec3 behind=hue5(smoothstep(.05,1.,r)*.2-uShardCycle*time)*mix(.3+2.2*exp(-r*2.6),.004+8.*exp(-r*13.)+.30*exp(-r*5.5),wide)*uShardLight;
  vec3 light=wall.rgb+behind*wall.a;
  if(uShardRays>0.){
   vec2 to=sourceScreenUV((transpose(spin(uRotation))*vec2(strike.x*uAspect,strike.y))/uScale/vec2(uAspect,1.)+.5);
   float shake=hash21(gl_FragCoord.xy),sum=0.,all=0.;
   for(int i=0;i<28;i++){float t=(float(i)+shake)/28.,w=pow(1.-t,1.4);sum+=texture2D(uPatternTexture,mix(vUv,to,t*.85)).a*w;all+=w;}
-  light+=hue5(.04-uShardCycle*time)*pow(sum/all,1.3)*uShardLight*uShardRays*mix(.33+2.*exp(-r*1.6),1.3*exp(-r*3.5),wide);
+  light+=hue5(.04-uShardCycle*time)*pow(sum/all,1.3)*uShardLight*uShardRays*mix(.33+2.*exp(-r*1.6),1.*exp(-r*3.5),wide);
  }
- // Shadows deepen in hue, so dim orange falls to ember red and not to brown.
- float lit=light3(light);light=lit*pow(light/max(lit,1e-5),vec3(1.+.9*exp(-lit*2.5)));
+ if(uShardSparks>0.){
+  // Sparks thrown out of the break on every beat. Each keeps to its own thin wedge, so one look per ring finds it.
+  float around=atan(at.y,at.x)/TAU+.5,far=length(at),px=length(fwidth(at));
+  for(int i=0;i<5;i++){
+   float n=17.+9.*float(i),x=around*n,cell=mod(floor(x),n);vec2 h=hash22(vec2(cell,float(i)*7.+3.));float h2=hash21(vec2(cell+31.,float(i)*5.));
+   float f=fract(time*floor(uShardBeats+.5)-h.x*.45*(.3+uShardStagger)-float(i)*.03),reach=(.35+1.1*h2)*(1.-pow(1.-f,2.6)),across=(fract(x)-.25-.5*h.y)/n*TAU*far,w=max(.0016+.0016*h2,px*.7),len=.012+.10*pow(1.-f,3.)*h2,along=(far-reach);
+   along=along>0.?along/(w*1.5):along/len;
+   light+=hue5(.1+.35*f+h.y*.12-uShardCycle*time)*exp(-across*across/(w*w)-along*along)*(.0022/w)*pow(1.-f,1.3)*smoothstep(0.,.04,f)*(.6+.4*sin(TAU*(h.x*5.+f*9.)))*12.*uShardSparks;
+  }
+ }
  outputLight(light);
 }`;

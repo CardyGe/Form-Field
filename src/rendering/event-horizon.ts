@@ -28,8 +28,8 @@ vec4 holeDisc(vec3 at,vec3 go){
  float full=(.25+cloud)*fine*1.3,cover=clamp(edge*full,0.,1.);
  // Thin places are cooler, not greyer.
  tone+=.16*(1.-clamp(full,0.,1.))*min(1.,uHoleHues*2.);
- // Its light hides what lies behind it sooner than it fades, so no stars show through the near side.
- return vec4(hue5(clamp(tone,-.02,1e3)+(uHoleCycle==0.?max(0.,-tone):0.))*heat*beam*cover*uHolePower*1.6,1.-pow(1.-cover*.92,9.));
+ // The gas hides what lies behind it even where its rings are dark, so nothing shows through the near side.
+ return vec4(hue5(clamp(tone,-.02,1e3)+(uHoleCycle==0.?max(0.,-tone):0.))*heat*beam*cover*uHolePower*1.6,1.-pow(1.-clamp(edge*1.15,0.,1.)*.97,9.));
 }
 vec3 holeSky(vec3 d,float px){
  vec3 c=vec3(0.);if(uHoleStars<=0.)return c;
@@ -41,6 +41,9 @@ vec3 holeSky(vec3 d,float px){
   float blink=.7+.3*cos(TAU*(holeTime*uMotion*floor(1.+3.*h)+h*9.));
   c+=mix(vec3(1.),hue5(h*7.),.45)*s*blink*(h-.4)*9.;
  }
+ // Two drifts of gas, thickest along a band across the sky, so the bending has something to bend.
+ float turn=atan(d.z,d.x)/TAU,band=exp(-pow(d.y*1.6+.35*sin(turn*TAU+1.),2.)*3.),veil=wrapNoise(vec2(turn*9.+9.,d.y*6.+20.),vec2(9.,4096.))*.6+wrapNoise(vec2(turn*23.+23.,d.y*15.+3.),vec2(23.,4096.))*.4;
+ c+=mix(uPalette[4],uPalette[3],smoothstep(.4,1.,veil)*.5)*band*pow(veil,3.)*.8;
  float mist=wrapNoise(vec2(atan(d.z,d.x)/TAU*6.+6.,d.y*3.+4.),vec2(6.,4096.))*wrapNoise(vec2(atan(d.z,d.x)/TAU*13.+13.,d.y*7.+4.),vec2(13.,4096.));
  return (c+uPalette[4]*mist*mist*.35)*uHoleStars;
 }

@@ -14,7 +14,9 @@ vec3 hue5(float t){
 export const lightOutGLSL = hueGLSL + /* glsl */`
 // Light keeps its hue as it brightens; the hottest parts burn the way film does, red through orange to white. The ground shows wherever there is none.
 void outputLight(vec3 l){
- l=max(l,0.);float peak=light3(l);vec3 hue=l/max(peak,1e-5);
+ l=max(l,0.);float peak=light3(l);
+ // Shadows deepen in hue, so dim orange falls to ember red and not to brown.
+ vec3 hue=pow(l/max(peak,1e-5),vec3(1.+.9*exp(-peak*2.5)));l=hue*peak;
  vec3 c=mix(hue*(1.-exp(-peak)),1.-exp(-l*.8-peak*.04),smoothstep(1.2,7.,peak));float cover=light3(c);
  outputField(c/max(cover,1e-4),cover);
 }

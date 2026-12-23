@@ -3,7 +3,7 @@ import { lightOutGLSL } from './light-out';
 /** Solid Light: every sheet, cone and beam is met exactly by the view ray, so there is no marching and no noise. */
 export const solidLightGLSL = lightOutGLSL + /* glsl */`
 const int RAY_MOST=40;
-vec3 rayEye,rayDir;float rayPx,rayTime;
+vec3 rayEye,rayDir;float rayPx,rayTime,rayGone;
 // Smoke in the plane of the light itself: two octaves, the second pulled along by the first so it curls.
 float raySmoke(vec2 q,float own){
  if(uRaySmoke<=0.)return 1.;
@@ -17,7 +17,7 @@ float rayFade(float r){return exp(-r*mix(3.2,.12,uRayReach))/(r+.22);}
 // A scanned laser is never even: fine rays fan out from the lamp, and the mirror lingers at the two ends of its swing.
 float rayScan(float at,float own){
  float n=wrapNoise(vec2(at*34.+70.,own*7.+1.),vec2(4096.))*.6+wrapNoise(vec2(at*110.+230.,own*3.+9.),vec2(4096.))*.4,k=mix(1.,.25,uRayThick);
- return mix(1.,.35+1.9*n*n,.85*k)+2.6*k*exp(-abs(abs(at)-uRayOpen*.985)*70.);
+ return mix(1.,.35+1.9*n*n,.5*k)+2.6*k*exp(-abs(abs(at)-uRayOpen*.985)*70.);
 }
 // fine is a pixel's width across the lit part, so an edge seen from the side stays smooth.
 float rayMask(float at,float shift,float fine){
@@ -45,7 +45,13 @@ void main(){
  rayPx=max(length(fwidth(p))*1.1,1e-5);
  float lamps=uRayPlace<2.5?1.:uRayPlace<3.5?2.:4.,n=min(uRayCount,float(RAY_MOST)/lamps),thick=.0015+.05*uRayThick*uRayThick;
  float under=rayDir.y<-1e-4?(-.98-rayEye.y)/rayDir.y:-1.;vec3 ground=rayEye+rayDir*under;
- vec3 light=vec3(0.);
+ // The floor stops the light and mirrors it: the first pass runs down to it, the second back up from it.
+ vec3 light=vec3(0.);float solid=under>0.?min(1.,uRayFloor*3.):0.,share_=1.,stop_=under;rayGone=0.;
+ for(int pass=0;pass<2;pass++){
+ if(pass==1){
+  if(solid<=0.)break;
+  rayGone=under;rayEye=ground;rayDir.y=-rayDir.y;share_=uRayFloor*mix(.2,.85,pow(1.-abs(rayDir.y),3.))*exp(-under*.10);solid=0.;
+ }
  for(int l=0;l<4;l++){
   if(float(l)>=lamps)break;
   vec3 at,aim,up;rayLamp(l,at,aim,up);vec3 side=normalize(cross(up,aim));
@@ -61,10 +67,10 @@ void main(){
     float a=share*uRaySpread*1.35+sway*.3;vec3 mid=aim*cos(a)+up*sin(a),flat_=up*cos(a)-aim*sin(a);
     float facing=dot(rayDir,flat_),t=-dot(w,flat_)/(abs(facing)<1e-5?1e-5:facing);
     if(t>0.){vec3 v=w+rayDir*t;float r=length(v),x=dot(v,side),y=dot(v,mid),turned=atan(x,y);
-     lean=turned*.18;got=rayMask(turned/1.5,rayTime*uRayDrift*uMotion,min(t*rayPx/(max(abs(facing),.01)*max(r,.05)),.4))*rayFade(r)*exp(-t*.12)*smoothstep(0.,.35,t)*.05/sqrt(facing*facing+thick);
+     lean=turned*.18;got=rayMask(turned/1.5,rayTime*uRayDrift*uMotion,min((t+rayGone)*rayPx/(max(abs(facing),.01)*max(r,.05)),.4))*rayFade(r)*exp(-(t+rayGone)*.12)*smoothstep(0.,.35,t+rayGone)*(t>stop_?1.-solid:1.)*.05/sqrt(facing*facing+thick);
      // Smoke is the costly part: none where there is no light to show it.
      if(got*on*uRayPower>2e-4)got*=rayScan(turned/1.5,i+own)*raySmoke(vec2(x,y),i+own);}
-    if(uRayFloor>0.&&under>0.){vec3 v=ground-at;float d=dot(v,flat_),y=dot(v,mid),band=.006+under*rayPx+.03*uRayThick;
+    if(uRayFloor>0.&&under>0.&&pass==0){vec3 v=ground-at;float d=dot(v,flat_),y=dot(v,mid),band=.006+under*rayPx+.03*uRayThick;
      got+=uRayFloor*(exp(-d*d/(band*band))*.9+.05*exp(-abs(d)*7.))*rayMask(atan(dot(v,side),y)/1.5,rayTime*uRayDrift*uMotion,0.)*rayFade(length(v));}
    }else if(uRayForm<1.5){
     // A hollow cone: the ray goes in through one wall and out through the other.
@@ -76,25 +82,26 @@ void main(){
      vec3 v=w+rayDir*t;float along=dot(v,axis);if(along<=0.)continue;
      float r=length(v),facing=abs(dot(rayDir,normalize(axis*along-c2*v))),round_=atan(dot(v,side),dot(v,up))/PI,ring=fract(round_*.5+i*.31+rayTime*uMotion*(mod(i,2.)<.5?1.:-1.))*2.-1.;
      float lit=uRayOpen>=.995&&uRaySlits<.5?1.:rayMask(ring,0.,0.)*rayScan(ring,i+own);
-     got+=lit*rayFade(r)*raySmoke(vec2(dot(v,side),dot(v,up))/sin(open)+9.,i+own)*exp(-t*.12)*smoothstep(0.,.35,t)*.06*facing/(facing*facing+.02+thick);
+     got+=lit*rayFade(r)*raySmoke(vec2(dot(v,side),dot(v,up))/sin(open)+9.,i+own)*exp(-(t+rayGone)*.12)*smoothstep(0.,.35,t+rayGone)*(t>stop_?1.-solid:1.)*.06*facing/(facing*facing+.02+thick);
     }
-    if(uRayFloor>0.&&under>0.){vec3 v=ground-at;float r=length(v),d=(acos(clamp(dot(v,axis)/r,-1.,1.))-open)*r,band=.006+under*rayPx+.03*uRayThick;got+=uRayFloor*exp(-d*d/(band*band))*rayFade(r)*.9;}
+    if(uRayFloor>0.&&under>0.&&pass==0){vec3 v=ground-at;float r=length(v),d=(acos(clamp(dot(v,axis)/r,-1.,1.))-open)*r,band=.006+under*rayPx+.03*uRayThick;got+=uRayFloor*exp(-d*d/(band*band))*rayFade(r)*.9;}
    }else{
     // A single beam: how close the ray passes to its line.
     float g=i*2.39996,a=uRaySpread*1.35*sqrt((i+.5)/max(n,1.))+sway*.16;
     vec3 d=normalize(aim*cos(a)+(side*cos(g)+up*sin(g))*sin(a));
     float b=dot(rayDir,d),wd=dot(w,d),wr=dot(w,rayDir),den=max(1.-b*b,1e-4),s=max((wd-b*wr)/den,0.),t=max(s*b-wr,0.);
-    float gap=length(w+rayDir*t-d*s),real=.0035+.05*uRayThick*(.4+s*.6),wide=max(real,t*rayPx*.8),hand=dot(cross(rayDir,d),w)<0.?-1.:1.;
+    float gap=length(w+rayDir*t-d*s),real=.0035+.05*uRayThick*(.4+s*.6),wide=max(real,(t+rayGone)*rayPx*.8),hand=dot(cross(rayDir,d),w)<0.?-1.:1.;
     // The smoke shows in the beam itself; the haze round it is even.
     float core=exp(-gap*gap/(wide*wide))*real/wide;if(core>2e-4)core*=raySmoke(vec2(s*1.5,gap*hand*1.5+4.),i+own);
-    got=(core+.0004/(gap+.012)*exp(-gap*3.))*rayFade(s)*1.1/sqrt(den+.03)*smoothstep(0.,.35,t)*smoothstep(0.,.3,s);
-    if(uRayFloor>0.&&under>0.&&d.y<-.05){vec3 spot=at+d*((-.98-at.y)/d.y)-ground;got+=uRayFloor*.9*exp(-dot(spot,spot)/(.004+.05*uRayThick));}
+    got=(core+.0004/(gap+.012)*exp(-gap*3.))*rayFade(s)*1.1/sqrt(den+.03)*smoothstep(0.,.35,t+rayGone)*smoothstep(0.,.3,s)*(under>0.?1.-solid*smoothstep(-real,real,(t-stop_)*max(abs(rayDir.y),.02)):1.);
+    if(uRayFloor>0.&&under>0.&&pass==0&&d.y<-.05){vec3 spot=at+d*((-.98-at.y)/d.y)-ground;got+=uRayFloor*.9*exp(-dot(spot,spot)/(.004+.05*uRayThick));}
    }
-   if(got>0.)light+=on*got*(lean!=0.?hue5((i/max(n,1.)+float(l)*.21+lean)*uRayHues-uRayCycle*rayTime):tint);
+   if(got>0.)light+=share_*on*got*(lean!=0.?hue5((i/max(n,1.)+float(l)*.21+lean)*uRayHues-uRayCycle*rayTime):tint);
   }
   // The lamp itself, and the haze lit close round it.
-  float ahead=max(dot(-w,rayDir),0.),off=length(w+rayDir*ahead);vec3 glare=hue5((float(l)*.21+.04)*uRayHues-uRayCycle*rayTime);
-  light+=uRayLamp*step(1e-4,ahead)*(mix(glare,vec3(1.),.6)*.0016/(off*off+.0004)+glare*.0045/(off*off+.02))*(uRayForm<1.5?1.:.8);
+  float ahead=max(dot(-w,rayDir),0.);if(ahead>stop_)ahead=mix(ahead,stop_,solid);float off=length(w+rayDir*ahead);vec3 glare=hue5((float(l)*.21+.04)*uRayHues-uRayCycle*rayTime);
+  light+=share_*uRayLamp*(mix(glare,vec3(1.),.6)*.0016/(off*off+.0004)+glare*.0045/(off*off+.02))*(uRayForm<1.5?1.:.8);
+ }
  }
  outputLight(light*uRayPower*4.);
 }`;
