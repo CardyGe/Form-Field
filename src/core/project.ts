@@ -1013,7 +1013,7 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
 /** Retired effect families; their layers are dropped when an older project is opened. */
 export const RETIRED_KINDS: readonly string[] = ['caustic', 'magnetic', 'loom', 'reef', 'prism', 'veils', 'currents'];
 /** Kinds whose control defaults must stay neutral for old files open on this look instead. */
-const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot', relief: 'porcelain-shutters', resonance: 'salt-mandala', oil: 'petrol-slick', super8: 'hand-painted-film' };
+const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot', relief: 'porcelain-shutters', resonance: 'salt-mandala', oil: 'petrol-slick', super8: 'hand-painted-film', fluted: 'lamp-glass' };
 export function createLayer(kind: LayerKind): Layer {
   if (!(kind in DEFINITIONS)) throw new Error(`Unknown layer kind: ${String(kind)}`);
   const start = PRESETS.find(p => p.id === START_LOOKS[kind]);

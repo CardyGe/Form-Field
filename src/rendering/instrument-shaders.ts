@@ -776,13 +776,51 @@ vec3 glassShade(vec2 uv,float ramp,vec2 sway){
  float t=mix(.15,.5,uMarbleShadow);return mix(c,uPalette[5],1.-smoothstep(t,t+.1,s));
 }
 float glassLum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+// Big soft lamps drifting on whole turns of the breath, so the loop closes.
+vec3 glassLamps(vec2 uv){
+ vec2 p=domainAt(uv);vec3 c=uPalette[5];float crisp=.75-.6*uMarbleDetail;
+ for(int i=0;i<6;i++){
+  float k=float(i),h=hash21(vec2(k,2.3)),g=hash21(vec2(k,8.1)),turn=mod(k,2.)*2.-1.;
+  vec2 at=vec2((k-2.5)*.36+(h-.5)*.3,(g-.5)*.62)+uGlassOrbit*vec2(1.5,1.1)*vec2(cos(turn*uGlassAngle+h*TAU),sin(turn*uGlassAngle+g*TAU));
+  float r=mix(.2,.44,hash21(vec2(k,5.7))),d=length(p-at)/r;
+  vec3 a=glassRamp(k*.2+uGlassDrift),b=glassRamp(k*.2+.2+uGlassDrift);
+  vec3 lamp=mix(a,b,smoothstep(-.8,.8,dot(p-at,vec2(.5,.86))/r))*mix(1.15,.35,smoothstep(.1,1.,d)*(1.-uMarbleDetail*.5));
+  c=mix(c,lamp,1.-smoothstep(1.-crisp,1.,d));
+ }return c;
+}
+vec3 glassBeams(vec2 uv){
+ vec2 p=domainAt(uv);vec3 c=uPalette[5];
+ for(int i=0;i<5;i++){
+  float k=float(i),h=hash21(vec2(k,4.3)),lean=(h-.5)*2.2+.35*sin(uGlassAngle+h*TAU);
+  float x=p.x-lean*p.y-(k-2.)*.42-uGlassOrbit*1.6*sin((mod(k,2.)*2.-1.)*uGlassAngle+k*1.7);
+  float w=mix(.07,.24,hash21(vec2(k,7.9))),d=abs(x)/w,soft=.75-.6*uMarbleDetail;
+  vec3 b=mix(glassRamp(k*.2+uGlassDrift),glassRamp(k*.2+.2+uGlassDrift),smoothstep(-.5,.5,p.y+.3*sin(uGlassAngle+k)));
+  c=mix(c,b*mix(1.2,.5,min(d,1.)),1.-smoothstep(1.-soft,1.,d));
+ }return c;
+}
+vec3 glassBehind(vec2 uv,float ramp,vec2 sway){return uGlassScene<.5?glassShade(uv,ramp,sway):uGlassScene<1.5?glassLamps(uv+sway*.2):glassBeams(uv+sway*.2);}
 // capContrast from src/core/flutes.ts.
 float glassCap(float r,float b,float c){if(c>=1.||!(r+b>0.)||abs(r-b)/(r+b)<=c)return r;return r>b?b*(1.+c)/(1.-c):b*(1.-c)/(1.+c);}
+// One clear rib as a cylinder lens: s runs -1 to 1 across it, and the glass bends the view harder toward its sides.
+vec3 glassRib(float xs,float ys,float f,float ramp,vec2 sway,float pitchX,float seen){
+ float s=f*2.-1.,curve=s*(.35+.65*s*s),reach=uFluteBend*.30*seen;
+ float flat_=xs+(f-.5)*pitchX*(1.-.764*uFluteLens),split=uFluteRainbow*.05*curve*seen;
+ vec3 a=glassBehind(vec2(flat_-curve*reach-split+.5,1.-ys),ramp,sway),b=a;
+ if(split!=0.)b=glassBehind(vec2(flat_-curve*reach+split+.5,1.-ys),ramp,sway);
+ vec3 c=vec3(a.r,mix(a.g,b.g,.5),b.b);
+ // Dark where two ribs meet, a tall glint on the lit side and a thin one opposite. The Safety tier holds the depth of the shade.
+ float low=max((1.-uGlassContrast)/(1.+uGlassContrast),.18),soft=.35+.65*uFluteSoft;
+ c*=mix(1.,mix(low,1.08,pow(max(1.-s*s,0.),soft*.6)),seen);
+ float g1=exp(-pow((s+.52)/(.10+.12*uFluteSoft),2.)),g2=exp(-pow((s-.80)/.06,2.))*.45;
+ float L=max(c.r,max(c.g,c.b));
+ return c+(mix(c,vec3(L),.55)*.9+uPalette[3]*.05)*(g1+g2)*uFluteHighlight*seen;
+}
 void main(){
  vec2 uv=sourceUV(vUv);float y=1.-uv.y,xc=uv.x-.5;
  float aa=max(fwidth(xc),1e-6),coverage=1.-smoothstep(-aa,aa,abs(xc)-uGlassWindow*.5);
  float u0=xc*uAspect/uGlassPitch,gi=floor(u0),jag=.04*uPaneJag;
  float pane=step(uGlassSeam.x+(hash21(vec2(gi,3.7))-.5)*jag,y)+step(uGlassSeam.y+(hash21(vec2(gi,9.1))-.5)*jag,y);
+ if(uFluteGlass>=1.&&uPaneSplit==0.)pane=0.; // one unbroken sheet
  float ph=pane*.37*uPaneSplit,ramp=pane*.11*uPaneSplit,yOff=pane*.31*uPaneSplit;
  // Below the pixel floor the per-flute terms fade out (see the rib band below), stagger and sway included, so thin ribs melt into an even tint.
  float rib=uFluteRib,seen=smoothstep(.5*uGlassFloor,uGlassFloor,rib/max(length(vec2(dFdx(u0),dFdy(u0))),1e-6));
@@ -793,7 +831,8 @@ void main(){
  vec2 sway=d*uGlassSwayAmp*sin(uGlassAngle+hj*TAU)*seen;
  float xs=(i+.5-ph)*pitchX+(f-.5)*pitchX*mag+(hj-.5)*.03*uFluteStagger*seen;
  float ys=y+(hash21(vec2(i,pane+5.))-.5)*.0375*uFluteStagger*seen+yOff;
- vec3 body=glassShade(vec2(xs+.5,1.-ys),ramp,sway);
+ vec3 body=uFluteGlass>=1.?vec3(0.):glassShade(vec2(xs+.5,1.-ys),ramp,sway);
+ if(uFluteGlass>=1.){outputField(glassRib(xs,ys,f,ramp,sway,pitchX,seen),coverage);return;}
  // The rib catches the field a third of a frame away (the prototype's offset), so ribs carry colour of their own.
  vec3 far=glassShade(vec2(xs+.5+.35,1.-ys),ramp+.18,sway);
  // Rib band with soft and analytic edges. Below the tier's pixel floor every per-flute term fades to its mean over a flute (the box-filtered value, as Rings does), so the ribs melt into an even tint, never shimmer and never go black.
@@ -808,7 +847,9 @@ void main(){
  ribc=mix(ribc,vec3(1.),uFluteHighlight*.6*edge);
  float L=glassLum(ribc),bodyL=glassLum(body),capped=glassCap(L,bodyL,uGlassContrast);
  ribc=L>1e-5?ribc*(capped/L):vec3(capped);
- outputField(mix(body,ribc,band),coverage);
+ vec3 painted=mix(body,ribc,band);
+ if(uFluteGlass>0.)painted=mix(painted,glassRib(xs,ys,f,ramp,sway,pitchX,seen),uFluteGlass);
+ outputField(painted,coverage);
 }`,
 rings:/* glsl */`
 // Slow phases come from the CPU (src/core/rings.ts), reduced to one turn and frozen at Motion 0, so this body never reads uPhase.
