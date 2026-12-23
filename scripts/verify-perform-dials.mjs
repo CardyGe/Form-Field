@@ -95,6 +95,12 @@ try {
     await until(async () => JSON.stringify((await source()).params) === JSON.stringify(before.params), 2000, 'one Undo to put the drag back');
   });
 
+  // A second scene with a look in zone 2 alone, to launch by its cell.
+  await studio.getByRole('button', { name: 'Add scene' }).click();
+  await studio.locator('[data-cell="1-1"]').click();
+  await library.locator('.lib-item[data-look="preset:porcelain-shutters"]').click();
+  await studio.locator('[data-cell="1-1"][data-filled="true"]').waitFor({ timeout: 4000 });
+
   // The wall, then the show.
   const opened = app.waitForEvent('window', { timeout: 15000 });
   await studio.getByRole('button', { name: 'Open output' }).click();
@@ -135,6 +141,15 @@ try {
     await studio.getByRole('button', { name: 'Dial zone 1', exact: true }).click();
     await until(async () => await dials.getByRole('slider').count() >= 6, 2000, 'zone 1\'s dials');
     assert.equal(await studio.getByRole('button', { name: 'Dial zone 1', exact: true }).getAttribute('aria-pressed'), 'true');
+  });
+
+  await check('launching a cell brings its zone\'s dials up, on the new look once it lands', async () => {
+    const zoneOne = JSON.stringify((await source()).params);
+    await studio.locator('[data-cell="1-1"]').click();
+    await until(async () => await studio.getByRole('button', { name: 'Dial zone 2', exact: true }).getAttribute('aria-pressed') === 'true', 2000, 'the dials to move to zone 2');
+    await until(async () => (await view()).launcher.playing[1] !== null, 12000, 'the cell to land');
+    await until(async () => await dials.getAttribute('data-zone') === '1' && await dials.getByRole('slider').count() > 0, 2000, 'zone 2\'s dials');
+    assert.equal(JSON.stringify((await source()).params), zoneOne, 'launching changed a setting');
   });
 } catch (error) {
   results.push(`FAIL  setup\n      ${String(error.message).split('\n')[0]}`);

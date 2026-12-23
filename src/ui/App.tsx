@@ -521,11 +521,13 @@ export default function App() {
   workspaceApi.toggleLibrary = workspace.toggleLibrary;
   /** Perform and Map open the library when a cell or a shape is chosen to fill from it. */
   const showLibrary = () => { if (!workspace.libraryShown) workspace.toggleLibrary(); };
-  /** The layer rail's +: the library on Create's Instruments chip, its search ready for a name. */
-  const showInstruments = () => {
-    showLibrary(); workspace.setLibraryChip('instruments', true);
+  /** Map's Looks button: the library, its search ready for a name. */
+  const searchLibrary = () => {
+    showLibrary();
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('aside.lib input[type="search"]')?.focus());
   };
+  /** The layer rail's +: the same on Create's Instruments chip. It asks for another layer, so the next one clicked goes on top. */
+  const showInstruments = () => { tried.current = undefined; workspace.setLibraryChip('instruments', true); searchLibrary(); };
   workspaceApi.go = to => { if (to === 'studio') { setMode('studio'); return; } workspace.closePopovers(); setExportOpen(false); finishShapeEdit(to); };
   useEffect(() => { if (exportOpen) workspace.closePopovers(); }, [exportOpen]);
   useEffect(() => { setResolution(`${project.width}x${project.height}`); setExportRate(`${project.fps.num}/${project.fps.den}`); }, [project.width, project.height, project.fps.num, project.fps.den]);
@@ -919,7 +921,7 @@ export default function App() {
     </div></PanelBoundary>
     <PanelBoundary overlay key={mode}>
     {mode === 'live' && <LivePanel onError={reportError} />}
-    {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} onShowLibrary={showLibrary} />}
+    {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} onShowLibrary={searchLibrary} />}
     {mode === 'perform' && <PerformPanel lookHistory={sideMode ? { undo, redo } : undefined} onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} sidebar={sideMode ? inspector : undefined} onShowLibrary={showLibrary} />}
     </PanelBoundary>
 

@@ -249,7 +249,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       if (!current().scenes[row]?.cells[zone]) return;
       if (!service.view().controls.ready) { say('Press Send All first.'); return; }
       service.action({ type: 'launchCell', row, zone });
-      // The dials follow the look just launched.
+      // The dials move to this zone, and show the new look once it lands.
       setFocusZone(zone);
     },
     clickScene: row => {

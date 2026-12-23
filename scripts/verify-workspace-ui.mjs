@@ -400,6 +400,9 @@ try {
   await page.getByRole('button',{name:'Randomize effect',exact:true}).click();await page.waitForTimeout(300);
   await page.getByRole('button',{name:'Try Sculpture',exact:true}).click();await saved(p=>p.layers.length===3&&p.layers[1].kind==='oil');
   await snapshot('trying');
+  // The layer rail's + asks for another layer, so the next one tried goes on top, also over an unchanged one.
+  await page.getByRole('button',{name:'New',exact:true}).click();await saved(p=>p.layers.length===1);
+  await page.getByRole('button',{name:'Add instrument',exact:true}).click();await page.getByRole('button',{name:'Try Sculpture',exact:true}).click();await saved(p=>p.layers.length===2&&p.layers[1].kind==='sculpture');
   await fs.writeFile(fixture,JSON.stringify(original));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===original.id);
  });
  await check('preset browsing preserves the family filter and applies normal saved looks',async()=>{
