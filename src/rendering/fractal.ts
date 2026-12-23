@@ -179,7 +179,15 @@ vec3 kaleidoscopeSample(vec2 offset) {
         pixel*derivative*.25);
       ink=mix(ink,enamel*brilliance,uEvolution*.88);
     }
-    color=mix(color,ink,coverage*.9);
+    if(uDepthLight>0.) {
+      // Each thread is a lit cord that throws a shadow on the lace beneath it.
+      float across=distance/max(width,1e-6),cord=mix(sqrt(max(1.-across*across,0.)),.7,smoothstep(.4,1.4,pixel/width));
+      vec3 dye=ink5(uOffset+radius*.26+levelIndex*.13+.12*sin(arrival));
+      vec3 lit=deepen(dye,.22+.80*cord)+mix(dye,vec3(1.),.45)*pow(cord,9.)*.30;
+      ink=mix(ink,lit,uDepthLight);
+      color*=1.-uDepthLight*.62*level*exp(-max(distance-width,0.)/max(width*1.3,pixel));
+    }
+    color=mix(color,ink,coverage*mix(.9,.97,uDepthLight));
     float ridge=exp(-pow(distance/max(width*1.85,pixel),2.));
     height+=mix(coverage,ridge*level,uEvolution*.88)/(1.+levelIndex*mix(.35,.45,uEvolution));
     float haloWidth=width*2.8;

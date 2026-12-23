@@ -171,8 +171,8 @@ export const GRAPHIC_LOOKS: GraphicLook[] = [
   look('coiling-ribbon','Coiling Ribbon','Overlapping pentagons form a broad magenta spiral ribbon.',3,5,purple,{profile:4,glyphSize:.5,angularStep:.035,twistDepth:.028,spacing:.0025,stroke:.55,motion:.8,colorDensity:3}),
   look('particle-rays','Particle Rays','Warm hexagonal beads coil into luminous spokes.',3,6,warm,{profile:5,glyphSize:.065,angularStep:.91,twistDepth:.18,spacing:.0035,stroke:.5,motion:.8,turns:1,colorDensity:3}),
   look('disc-mandala','Disc Mandala','Overlapping outlined discs open and close into spiral scales.',3,7,LIME_VIOLET,{profile:0,glyphSize:.09,angularStep:1.134,twistDepth:.12,spacing:.003,stroke:.85,motion:.65,colorDensity:3}),
-  look('circuit-worms','Circuit Worms','Short hollow hot-pink paths grow and retract over a dark field.',4,0,HOT_SIGNAL,{pathResolution:42,pathLength:9,pathWidth:.52,hollow:.55,motion:.85}),
+  look('circuit-worms','Circuit Worms','Short hollow hot-pink paths grow and retract over a dark field.',4,0,HOT_SIGNAL,{pathResolution:42,pathLength:9,pathWidth:.52,hollow:.55,motion:.85,exposure:1.6}),
   look('circuit-channels','Circuit Channels','Long parallel paths gather into blue and pink channels.',4,1,['#ee83f2','#ca58ed','#a144eb','#7453ea','#3c3af0','#040309'],{pathResolution:42,pathLength:120,pathWidth:.7,hollow:.2,direction:0,bias:.95,motion:.85}),
-  look('maze-carpet','Maze Carpet','Mirrored fine paths reveal an acid-coloured ornamental maze.',4,2,ACID_DRIP,{pathResolution:48,pathLength:28,pathWidth:.5,hollow:.6,motion:.8}),
-  look('radial-circuit','Radial Circuit','Attractor-guided paths surround a dark ring and central core.',4,3,NEON_STRATA,{pathResolution:52,pathLength:18,pathWidth:.55,hollow:.55,innerRadius:.2,ringWidth:.16,motion:.85}),
+  look('maze-carpet','Maze Carpet','Mirrored fine paths reveal an acid-coloured ornamental maze.',4,2,ACID_DRIP,{pathResolution:48,pathLength:28,pathWidth:.5,hollow:.6,motion:.8,exposure:1.6}),
+  look('radial-circuit','Radial Circuit','Attractor-guided paths surround a dark ring and central core.',4,3,NEON_STRATA,{pathResolution:52,pathLength:18,pathWidth:.55,hollow:.55,innerRadius:.2,ringWidth:.16,motion:.85,exposure:1.6}),
 ];
