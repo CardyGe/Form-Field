@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { INSTRUMENTS, isInstrument } from '../src/core/instruments';
 import { KIND_LABELS } from '../src/core/library';
 import { applyPreset, createLayer, createProject, PRESETS } from '../src/core/project';
-import { SINGLE_PRESET_KINDS, duplicateLayer, pickPreset, soloLayer, startingLayer, startingLooks } from '../src/looks/layers';
+import { SINGLE_PRESET_KINDS, duplicateLayer, pickPreset, selectionAfter, soloLayer, startingLayer, startingLooks } from '../src/looks/layers';
 import { typedNumber } from '../src/ui/LayerControls';
 import type { Layer } from '../src/shared/types';
 
@@ -28,16 +28,27 @@ const stack = (...names: string[]): Layer[] => names.map(name => ({ ...createLay
 test('a flat preset sets the look and Exact colour together, and changes nothing when there is no room', () => {
   const flat = PRESETS.find(p => p.id === 'neon-strata')!, other = stack('a', 'b', 'c', 'd').map(l => ({ ...createLayer(flat.kind === 'oil' ? 'liquid' : 'oil'), id: l.id }));
   const full = { ...createProject(), layers: other };
-  assert.equal(pickPreset(full, other[0], flat.id), null);
-  const added = pickPreset({ ...full, layers: other.slice(1) }, other[1], flat.id)!;
+  assert.equal(pickPreset(full, other[0], flat.id, true), null);
+  const added = pickPreset({ ...full, layers: other.slice(1) }, other[1], flat.id, true)!;
   assert.equal(added.project.highlights, 'exact');
   assert.deepEqual(added.project.layers.map(l => l.id), ['b', 'c', 'd', added.layerId]);
   const own = { ...createLayer(flat.kind), id: 'own' }, applied = pickPreset({ ...full, layers: [...other.slice(1), own] }, own, flat.id)!;
   assert.deepEqual([applied.layerId, applied.project.layers.at(-1)], ['own', applyPreset(own, flat.id)]);
-  // A layer only being tried gives its place up, also in a full composition.
-  const swapped = pickPreset(full, other[1], flat.id, true)!;
+  // Stacked, a look of the same kind leaves the selected layer alone.
+  const above = pickPreset({ ...full, layers: [own] }, own, flat.id, true)!;
+  assert.deepEqual([above.project.layers.length, above.project.layers[0]], [2, own]);
+  // Any other kind takes the selected layer's place, also in a full composition.
+  const swapped = pickPreset(full, other[1], flat.id)!;
   assert.deepEqual(swapped.project.layers.map(l => l.id), ['a', swapped.layerId, 'c', 'd']);
   assert.equal(pickPreset({ ...full, layers: [] }, undefined, 'acid-slide')!.project.highlights, full.highlights, 'other looks leave the highlights alone');
+});
+
+test('Undo keeps the selected layer, or selects the one that took its place', () => {
+  const from = stack('a', 'b', 'c');
+  assert.equal(selectionAfter(from, stack('a', 'b'), 'b'), 'b');
+  assert.equal(selectionAfter(from, stack('a', 'old', 'c'), 'b'), 'old');
+  assert.equal(selectionAfter(from, stack('a', 'b'), 'c'), 'b');
+  assert.equal(selectionAfter(from, [], 'c'), '');
 });
 
 test('a duplicate lands directly above its original', () => {

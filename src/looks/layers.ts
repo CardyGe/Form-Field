@@ -16,13 +16,13 @@ export function startingLayer(kind: LayerKind): Layer {
 export const SINGLE_PRESET_KINDS = [...new Set(PRESETS.map(p => p.kind))].filter(kind => !isInstrument(kind) && !['surface', 'sculpture', 'fractal', 'graphic'].includes(kind));
 
 /**
- * A preset on the selected layer when it is of that kind, else on a new layer. Null when there is no room for one.
- * `trying`: the selected layer was only being tried, so a preset of another kind takes its place.
+ * A preset on the selected layer: a look of its own kind keeps the layer, any other kind takes its place.
+ * `stack` puts it on a layer of its own instead. Null when there is no room for one.
  */
-export function pickPreset(project: Project, selected: Layer | undefined, presetId: string, trying = false): { project: Project; layerId: string } | null {
-  const preset = PRESETS.find(p => p.id === presetId)!, matches = selected?.kind === preset.kind;
-  const layer = applyPreset(matches ? selected : createLayer(preset.kind), presetId);
-  const layers = placeLayer(project.layers, matches || trying ? selected : undefined, layer);
+export function pickPreset(project: Project, selected: Layer | undefined, presetId: string, stack = false): { project: Project; layerId: string } | null {
+  const preset = PRESETS.find(p => p.id === presetId)!, over = stack ? undefined : selected;
+  const layer = applyPreset(over?.kind === preset.kind ? over : createLayer(preset.kind), presetId);
+  const layers = placeLayer(project.layers, over, layer);
   return layers && { layerId: layer.id, project: { ...project, layers,
     // Flat looks are authored as exact palette colour; soft highlight roll-off would dull them.
     ...((preset.params.toonMix ?? 0) > 0 ? { highlights: 'exact' as const } : {}) } };
@@ -32,6 +32,11 @@ export function pickPreset(project: Project, selected: Layer | undefined, preset
 export function placeLayer(layers: Layer[], over: Layer | undefined, layer: Layer): Layer[] | null {
   if (over) return layers.map(l => l.id === over.id ? layer : l);
   return layers.length < 4 ? [...layers, layer] : null;
+}
+
+/** The layer to select once Undo or Redo changes the stack: the same one, else whichever now holds its place. */
+export function selectionAfter(from: Layer[], to: Layer[], id: string | undefined): string {
+  return (to.find(l => l.id === id) ?? to[Math.min(Math.max(from.findIndex(l => l.id === id), 0), to.length - 1)])?.id ?? '';
 }
 
 /** A copy directly above its original. */

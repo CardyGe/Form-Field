@@ -66,7 +66,7 @@ import type { Workspace } from '../commands/registry';
 import { liveOutputControl } from './useLive';
 import { followLiveOutput } from './live-output';
 import { showEntries } from '../looks/looks';
-import { SINGLE_PRESET_KINDS, duplicateLayer, pickPreset, placeLayer, soloLayer, startingLayer, startingLooks, type Solo } from '../looks/layers';
+import { SINGLE_PRESET_KINDS, duplicateLayer, pickPreset, placeLayer, selectionAfter, soloLayer, startingLayer, startingLooks, type Solo } from '../looks/layers';
 
 const TAU = Math.PI * 2;
 const uid = () => crypto.randomUUID();
@@ -380,7 +380,7 @@ export default function App() {
   // The file a composition came from, noted when Open, New, Undo or Redo leaves it, so stepping back across an Open shows
   // (and ⌘S saves to) that composition's own file, never the one opened after it.
   const fileOf = projectFiles.current;
-  const step = (to: Project) => { fileOf.set(projectRef.current, filePath); replace(to, false); const file = fileOf.get(to); if (file !== undefined) setFilePath(file); };
+  const step = (to: Project) => { fileOf.set(projectRef.current, filePath); setSelectedId(selectionAfter(projectRef.current.layers, to.layers, selected?.id)); replace(to, false); const file = fileOf.get(to); if (file !== undefined) setFilePath(file); };
   const undo = () => { endGesture(); const prev = history.current.pop(); if (prev) { future.current.push(projectRef.current); step(prev); } };
   const redo = () => { endGesture(); const next = future.current.pop(); if (next) { history.current.push(projectRef.current); step(next); } };
   const [filePath, setFilePath] = useState('');
@@ -395,7 +395,7 @@ export default function App() {
   const newProject = async () => { try {
     const next = createProject();
     fileOf.set(projectRef.current, filePath);
-    rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); tried.current = next.layers[0]; phase.current = 0; setFilePath('');
+    rendererRef.current?.resetMeridianPerformance(); replace(next); setSelectedId(next.layers[0]?.id ?? ''); phase.current = 0; setFilePath('');
     await window.studio?.forgetProjectPath();
     notify('New composition. Undo brings the previous one back.');
   } catch (e) { reportError(String(e)); } };
@@ -502,7 +502,7 @@ export default function App() {
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('aside.lib input[type="search"]')?.focus());
   };
   /** The layer rail's +: the same on Create's Instruments chip. It asks for another layer, so the next one clicked goes on top. */
-  const showInstruments = () => { tried.current = undefined; workspace.setLibraryChip('instruments', true); searchLibrary(); };
+  const showInstruments = () => { stackOn.current = selected?.id; workspace.setLibraryChip('instruments', true); searchLibrary(); };
   workspaceApi.go = to => { if (to === 'studio') { setMode('studio'); return; } workspace.closePopovers(); setExportOpen(false); finishShapeEdit(to); };
   useEffect(() => { if (exportOpen) workspace.closePopovers(); }, [exportOpen]);
   useEffect(() => { setResolution(`${project.width}x${project.height}`); setExportRate(`${project.fps.num}/${project.fps.den}`); }, [project.width, project.height, project.fps.num, project.fps.den]);
@@ -667,16 +667,16 @@ export default function App() {
   }, [failedDrafts, shapeEdit, ready]);
   useEffect(() => window.studio?.onExportProgress(p => { if (p.jobId === activeJob.current) setProgress(p); }), []);
 
-  // The layer a click in the library just made, or a new composition's own. Until it is changed, the next look tried takes its place.
-  const tried = useRef<Layer | undefined>(project.layers[0]);
-  const triedLayer = () => { const now = projectRef.current.layers.find(l => l.id === selected?.id); return now && now === tried.current ? now : undefined; };
-  /** An instrument on a new layer; `over`, in the place of the layer being tried. */
-  const addLayer = (kind: LayerKind, over?: Layer) => {
-    const full = !over && projectRef.current.layers.length >= 4;
-    if (full) { notify('This composition already has four layers.'); return; }
+  // The layer that was selected when the layer rail's + was pressed: the next look clicked goes on top, not in its place.
+  const stackOn = useRef<string | undefined>(undefined);
+  const stacking = () => !!stackOn.current && stackOn.current === selected?.id;
+  /** An instrument in the place of the selected layer, or on a layer of its own. */
+  const addLayer = (kind: LayerKind, stack = true) => {
+    const over = stack || stacking() ? undefined : selected;
+    if (!over && projectRef.current.layers.length >= 4) { notify('This composition already has four layers.'); return; }
     if (kind === 'image') { imageInput.current?.click(); return; }
     const layer = startingLayer(kind);
-    edit(p => ({ ...p, layers: placeLayer(p.layers, over, layer) ?? p.layers })); tried.current = layer; setSelectedId(layer.id); setTab('Shape');
+    edit(p => ({ ...p, layers: placeLayer(p.layers, over, layer) ?? p.layers })); stackOn.current = undefined; setSelectedId(layer.id); setTab('Shape');
   };
   const solo = useRef<Solo | null>(null);
   /** A layer's eye. Alt-click shows it alone, and again brings the others back. */
@@ -780,7 +780,7 @@ export default function App() {
   // Focus mode in Create gives the picture the library's room too.
   const libraryHidden = workspace.focusMode && mode === 'studio';
   // Create's two chips of the library panel: instruments added as layers, and presets and finishes for the selected layer.
-  const libraryInstruments = <div className="instrument-list">{searchedInstruments.map(info => <div key={info.kind} className="instrument-card"><button className="instrument-try" aria-label={`Try ${info.name}`} title={`${info.name} · replaces a layer you have not changed yet`} onClick={() => addLayer(info.kind, triedLayer())}><img className="instrument-art" src={info.image} alt="" /><span className="instrument-info"><strong>{info.name}</strong><small>{info.caption}</small></span></button><button className="instrument-add" aria-label={info.label} title={`${info.label} as a new layer`} onClick={() => addLayer(info.kind)}><Icon name="plus" size={14} /></button></div>)}{!searchedInstruments.length && <p className="empty-note">No instruments match “{librarySearch}”.</p>}<button className="import-button" onClick={() => addLayer('image')}><Icon name="image" size={16} /><span>Import image<small>PNG / JPEG</small></span></button></div>;
+  const libraryInstruments = <div className="instrument-list">{searchedInstruments.map(info => <div key={info.kind} className="instrument-card"><button className="instrument-try" aria-label={`Try ${info.name}`} title={`${info.name} · swaps the selected layer`} onClick={() => addLayer(info.kind, false)}><img className="instrument-art" src={info.image} alt="" /><span className="instrument-info"><strong>{info.name}</strong><small>{info.caption}</small></span></button><button className="instrument-add" aria-label={info.label} title={`${info.label} as a new layer`} onClick={() => addLayer(info.kind)}><Icon name="plus" size={14} /></button></div>)}{!searchedInstruments.length && <p className="empty-note">No instruments match “{librarySearch}”.</p>}<button className="import-button" onClick={() => addLayer('image')}><Icon name="image" size={16} /><span>Import image<small>PNG / JPEG</small></span></button></div>;
   const presetCount = presetFilter === 'finish' ? searchedFinishes.length : searchedPresets.length;
   // The All views read as one list under a heading per kind; every other filter is a single list.
   const presetGroups = effectivePresetFilter === 'all' ? [...searchedPresets.reduce((map, p) => map.set(kindLabels[p.kind], [...map.get(kindLabels[p.kind]) ?? [], p]), new Map<string, typeof searchedPresets>())].map(([label, items]) => ({ label, items })) : [{ label: '', items: searchedPresets }];
@@ -789,9 +789,9 @@ export default function App() {
         onClick={() => { if (selected && ok) editLayer(l => applyFinish(l, finish.id)); }}><strong>{finish.name}</strong><span>{finish.description}</span></LookCard>; }) : presetGroups.map(group => <Fragment key={group.label}>{group.label && <h3 className="preset-group">{group.label}<span>{group.items.length}</span></h3>}{group.items.map(preset => <LookCard key={preset.id} previews={previews} stillKey={`preset:${preset.id}`} applied={!!selected && selected.kind === preset.kind && selected.name === preset.name}
         fixed={PROJECTION_LOOK_IDS.includes(preset.id) ? projectionThumbnails[`./assets/projection/${preset.id}.png`] : undefined} make={p => p.still(preset.id)} play={(p, c) => p.play(preset.id, c)} onClick={() => {
         if(preset.params.inkMode===2&&project.duration>60){notify('Shorten the clip to 60 seconds before selecting evolving chemistry.');return;}
-        const over = triedLayer(), picked = pickPreset(projectRef.current, projectRef.current.layers.find(l => l.id === selected?.id), preset.id, !!over);
-        if (!picked) { notify('Select a matching instrument or remove a layer first.'); return; }
-        tried.current = over || picked.layerId !== selected?.id ? picked.project.layers.find(l => l.id === picked.layerId) : undefined;
+        const picked = pickPreset(projectRef.current, projectRef.current.layers.find(l => l.id === selected?.id), preset.id, stacking());
+        if (!picked) { notify('This composition already has four layers.'); return; }
+        stackOn.current = undefined;
         if (picked.project.highlights !== projectRef.current.highlights) notify('Exact colour turned on for flat palette colour. Change it under Finish → Output.');
         replace(picked.project); setSelectedId(picked.layerId);
       }}><strong>{preset.name}</strong><span>{lookCaption(preset)}</span></LookCard>)}</Fragment>)}</div>{presetFilter === 'finish' && (!selected || !finishSupported(selected)) && <p className="library-empty">Finishes apply to the selected layer. Graphic Patterns and evolving Ink cannot take them.</p>}{(presetFilter === 'finish' ? !searchedFinishes.length : !searchedPresets.length) && <p className="library-empty">No looks match.</p>}</>}</PreviewHost>;

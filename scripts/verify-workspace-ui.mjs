@@ -404,7 +404,7 @@ try {
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   await fs.writeFile(fixture,JSON.stringify(original));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===original.id);
  });
- await check('trying instruments and presets swaps the layer just tried; + stacks; a changed layer is kept',async()=>{
+ await check('an instrument or preset swaps the selected layer; + stacks; Undo brings a changed layer back',async()=>{
   await page.getByRole('button',{name:'New',exact:true}).click();await saved(p=>p.layers.length===1&&p.id!==original.id);
   await libraryShow('Instruments');await search.fill('');
   for(const [name,kind] of [['Sculpture','sculpture'],['Oil Slides','oil'],['Kinetic Relief','relief']]){await page.getByRole('button',{name:'Try '+name,exact:true}).click();await saved(p=>p.layers.length===1&&p.layers[0].kind===kind);}
@@ -412,13 +412,16 @@ try {
   for(const kind of ['surface','sculpture']){await filter.selectOption(kind);await library.locator('.preset-card').first().click();await saved(p=>p.layers.length===1&&p.layers[0].kind===kind);}
   await filter.selectOption('selected');
   await libraryShow('Instruments');await page.getByRole('button',{name:'Add oil slides',exact:true}).click();await saved(p=>p.layers.length===2);
-  // Changed, the layer is yours: the next one tried goes on top.
+  // A changed layer is swapped too: only it, and Undo brings it back, selected, so the next click swaps it again.
   await page.getByRole('button',{name:'Randomize effect',exact:true}).click();await page.waitForTimeout(300);
-  await page.getByRole('button',{name:'Try Sculpture',exact:true}).click();await saved(p=>p.layers.length===3&&p.layers[1].kind==='oil');
+  await page.getByRole('button',{name:'Try Sculpture',exact:true}).click();await saved(p=>p.layers.length===2&&p.layers[1].kind==='sculpture');
+  await page.locator('.header-actions button[title="Undo · ⌘Z"]').click();await saved(p=>p.layers.length===2&&p.layers[1].kind==='oil');
+  await page.getByRole('button',{name:'Try Kinetic Relief',exact:true}).click();await saved(p=>p.layers.length===2&&p.layers[0].kind==='sculpture'&&p.layers[1].kind==='relief');
   await snapshot('trying');
-  // The layer rail's + asks for another layer, so the next one tried goes on top, also over an unchanged one.
+  // The layer rail's + asks for another layer, so the next one clicked goes on top, once.
   await page.getByRole('button',{name:'New',exact:true}).click();await saved(p=>p.layers.length===1);
   await page.getByRole('button',{name:'Add instrument',exact:true}).click();await page.getByRole('button',{name:'Try Sculpture',exact:true}).click();await saved(p=>p.layers.length===2&&p.layers[1].kind==='sculpture');
+  await page.getByRole('button',{name:'Try Oil Slides',exact:true}).click();await saved(p=>p.layers.length===2&&p.layers[1].kind==='oil');
   await fs.writeFile(fixture,JSON.stringify(original));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===original.id);
  });
  await check('preset browsing preserves the family filter and applies normal saved looks',async()=>{
