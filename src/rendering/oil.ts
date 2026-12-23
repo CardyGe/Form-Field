@@ -42,6 +42,8 @@ uniform sampler2D uPattern;
 uniform vec2 uPatternOffset;
 // Ink tile channels (see oil-pattern.ts): r maze, g threads along x, b holes.
 float inkEdge(float value,float level){float aa=fwidth(value)*.75+.0015;return smoothstep(level-aa,level+aa,value);}
+// Slick and Backlit keep the slope itself: a stored height is too coarse, and its steps show as ripples in the shine.
+vec2 slope(float height){return vec2(dFdx(height)/(dFdx(vUv.x)*uAspect),dFdy(height)/dFdy(vUv.y));}
 void main(){
   vec2 p=world(vUv),q=sheet(p),base=q/max(uPoolSize,.1);
   if(uLayout>2.5){
@@ -55,7 +57,7 @@ void main(){
     if(uLayout<3.5){
       float film=fbm(fold*.75+drift*.4);
       float ridge=fbm(fold*1.7-drift*.6+9.);
-      gl_FragColor=vec4(film*.11*uThickness+ridge*.02,film,1.,second.x+.5+first.y*.8);
+      vec2 lean=slope(film*.11*uThickness+ridge*.02);gl_FragColor=vec4(lean.x,film,lean.y,second.x+.5+first.y*.8);
       return;
     }
     // Two sheets of dye on their own clocks: each is a signed pool, positive inside.
@@ -63,7 +65,7 @@ void main(){
     float a=fbm(fold*.8+drift)-level;
     float b=fbm(fold.yx*.7-drift.yx*1.4+31.)-level;
     float ha=smoothstep(0.,.16,a),hb=smoothstep(0.,.16,b);
-    gl_FragColor=vec4((ha*(2.-ha)+hb*(2.-hb))*.03*uThickness,a,1.,b);
+    vec2 lean=slope((ha*(2.-ha)+hb*(2.-hb))*.03*uThickness);gl_FragColor=vec4(lean.x,a,lean.y,b);
     return;
   }
   vec2 warp=vec2(fbm(base*4.+uSeed*.03),fbm(base*4.+17.3))-.5;
@@ -209,16 +211,11 @@ vec3 dye(float t){float x=fract(t)*4.;int i=int(floor(x));float k=smoothstep(.15
   vec3 a=i==0?uPalette[0]:i==1?uPalette[1]:i==2?uPalette[3]:uPalette[5],b=i==0?uPalette[1]:i==1?uPalette[3]:i==2?uPalette[5]:uPalette[0];return mix(a,b,k);}
 // Shade by deepening the hue, so a dim yellow turns amber rather than olive.
 vec3 deepen(vec3 c,float v){return pow(max(c,vec3(1e-4)),vec3(1.+1.5*max(1.-v,0.)))*mix(v,1.,.12);}
-vec3 slopeNormal(vec2 texel){
-  float hx=texture2D(uFields,vUv+vec2(texel.x,0)).r-texture2D(uFields,vUv-vec2(texel.x,0)).r;
-  float hy=texture2D(uFields,vUv+vec2(0,texel.y)).r-texture2D(uFields,vUv-vec2(0,texel.y)).r;
-  return normalize(vec3(-vec2(hx,hy)*uResolution.y*.5*2.4,1.));
-}
-// A window and a lamp mirrored in the wet surface.
-vec3 wetLight(vec3 n,vec3 l){
+// A window and a lamp mirrored in the wet surface, tinted by the dye below so the shine never greys it.
+vec3 wetLight(vec3 n,vec3 l,vec3 under){
   float lamp=pow(max(dot(n,normalize(l+vec3(0,0,1))),0.),60.);
   float window=smoothstep(.30,.42,dot(n.xy,normalize(l.xy)))*smoothstep(.62,.45,dot(n.xy,normalize(l.xy)));
-  return vec3(1.)*(lamp*.42*smoothstep(.06,.3,length(n.xy))+window*.20)*uWetness;
+  return (lamp*.42*smoothstep(.06,.3,length(n.xy))+window*.20)*uWetness*mix(under/max(max(under.r,max(under.g,under.b)),.02),vec3(1.),.4);
 }
 vec3 oilSlick(vec4 f,vec2 q,vec3 n,vec3 l){
   // Bands of film follow the thickness; each fades from a bright lip into depth.
@@ -230,7 +227,7 @@ vec3 oilSlick(vec4 f,vec2 q,vec3 n,vec3 l){
   // Dark water shows through where the film has torn.
   float tear=smoothstep(uInk*.30-.02,uInk*.30+.10,f.g-.12*(1.-uCoverage));
   color=mix(uPalette[2],color*mix(.25,1.,edge),tear);
-  return color*(.72+.42*max(dot(n,l),0.))+wetLight(n,l)*tear;
+  return color*(.72+.42*max(dot(n,l),0.))+wetLight(n,l,color)*tear;
 }
 vec3 backlit(vec4 f,vec2 q,vec3 n,vec3 l){
   float wa=fwidth(f.g)*.8+.001+uSoftness*.01,wb=fwidth(f.a)*.8+.001+uSoftness*.01;
@@ -262,13 +259,13 @@ vec3 backlit(vec4 f,vec2 q,vec3 n,vec3 l){
   // Warm hot spot of the projector lamp, wandering a little.
   vec2 lamp=.25*vec2(cos(uLoop*1.+.6),sin(uLoop));
   color=deepen(color,.45+.6*exp(-dot(world(vUv)-lamp,world(vUv)-lamp)*1.3));
-  return color+wetLight(n,l)*.55;
+  return color+wetLight(n,l,color)*.55;
 }
 void main(){
   vec2 p=world(vUv),q=sheet(p),texel=1./uResolution;
   vec4 f=texture2D(uFields,vUv);
   if(uLayout>2.5){
-    vec3 l=light(),n=slopeNormal(texel);
+    vec3 l=light(),n=normalize(vec3(-f.rb*2.4,1.));
     vec3 color=uLayout<3.5?oilSlick(f,q,n,l):backlit(f,q,n,l);
     if(uIridescence>0.)color=mix(color,color*optFilm(n.z,1.35+f.g)*1.9,uIridescence);
     if(uCaustics>0.)color+=uPalette[5]*optCaustic(q*7.,uLoop,.6)*uCaustics*.35;
