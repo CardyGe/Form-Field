@@ -33,7 +33,7 @@ try{
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   const safety=page.getByLabel('Safety',{exact:true}),note=page.locator('p.muted-text',{hasText:/^Limited here:/});
   await safety.waitFor();assert.deepEqual(await safety.locator('option').allTextContents(),['Gentle','Show','Open']);
-  await note.waitFor();assert.equal(await note.textContent(),'Limited here: breath, drift');
+  await note.waitFor();assert.equal(await note.textContent(),'Limited here: drift'); // the first look is one unbroken sheet, so it has no breath to limit
   await safety.selectOption('0');await saved(p=>p.layers[0].params.glassSafety===0);assert.match(await note.textContent(),/^Limited here: /);
   await safety.selectOption('2');await saved(p=>p.layers[0].params.glassSafety===2);await note.waitFor({state:'detached'}); // Open limits nothing
   await safety.selectOption('1');await saved(p=>p.layers[0].params.glassSafety===1);await note.waitFor();
