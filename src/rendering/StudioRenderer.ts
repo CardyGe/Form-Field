@@ -888,7 +888,7 @@ export class StudioRenderer {
     if (revision === this.prepareRevision) await this.compileSort(project);
     if (revision === this.prepareRevision) await this.compileStrata(project);
     this.assertUsable();
-    for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && revision === this.prepareRevision) {
+    for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && number(layer, 'layout', 0) < 2.5 && revision === this.prepareRevision) {
       await this.oilPattern.warm(oilPatternSeed(layer), () => new Promise(resolve => setTimeout(resolve, 4)),
         () => { this.assertUsable(); return revision === this.prepareRevision; });
     }
@@ -1169,7 +1169,8 @@ export class StudioRenderer {
     }
     u.uSeed.value = number(layer, 'seed', 0) % 1000003;
     const patternSeed = oilPatternSeed(layer);
-    u.uPattern.value = this.oilPattern.texture(patternSeed);
+    // Slick and Backlit draw without the ink tile, so they show at once.
+    if (number(layer, 'layout', 0) < 2.5) u.uPattern.value = this.oilPattern.texture(patternSeed);
     (u.uPatternOffset.value as THREE.Vector2).set((patternSeed * .6180339887) % 1, (patternSeed * .7548776662) % 1);
     u.uAspect.value = this.width / this.height;
     (u.uSlide.value as THREE.Vector2).set(motion.slideX, motion.slideY);

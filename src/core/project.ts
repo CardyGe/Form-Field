@@ -482,7 +482,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('drag', 'Drag', 0, 1, 0.01, 0.55, 'Motion'),
     parameter('cycles', 'Cycles per loop', 1, 8, 1, 1, 'Motion'),
     parameter('lift', 'Lens lift', 0, 1, 0.01, 0, 'Motion'),
-    { ...parameter('layout', 'Layout', 0, 2, 1, 0, 'Shape'), description: 'Slide: pools pressed by a moving glass. Pour: one paint mass with cells opening through it. Lacing: ribbons that run edge to edge.' },
+    { ...parameter('layout', 'Layout', 0, 4, 1, 0, 'Shape'), description: 'Slide: pools pressed by a moving glass. Pour: one paint mass with cells opening through it. Lacing: ribbons that run edge to edge. Slick: folded bands of glossy oil. Backlit: glowing dye over a projector lamp.' },
     { ...parameter('dome', 'Glass dome', 0, 1, 0.01, 1, 'Shape'), description: 'How much of the glass dome is shown. 0 leaves only the paint.' },
     parameter('thickness', 'Thickness', 0, 1, 0.01, 0.6, 'Material'),
     parameter('refraction', 'Refraction', 0, 1, 0.01, 0.65, 'Material'),
@@ -835,10 +835,13 @@ export const PRESETS: Preset[] = [
   preset('morse-sphere', 'Morse Weave', 'Bright dashes race round a knot that unfolds into a star and back.', 'scope', ['#7dff5a', '#18c060', '#087048', '#ffffff', '#e8ff40', '#000000'], { figure: 4, figureB: 6, morph: 1, hold: 0.5, ring: 0, radius: 0.36, tilt: 0.5, drift: 1, dash: 1, dashCount: 28, dashLength: 0.35, dashSpeed: 3, afterglow: 0.45, intensity: 1.7, halo: 1, bloom: 1.1, bloomSize: 0.4, fringe: 0.35, hueDrift: 0.4, depthFade: 0.7 }),
   ...SMOKE_CLOUD_SCHEMES.map(look => preset(look.id, look.name, 'Fluid smoke and a million fine points around a dark heart and a torn ring.', 'smokecloud', look.palette, {})),
   ...EMBER_PALETTES.map(look => preset(look.id, look.name, 'Rolling smoke and outward-travelling filaments.', 'scope', look.palette, EMBER_BASE)),
-  preset('acid-slide', 'Acid Slide', 'Fluorescent yellow paint, cellular black ink and a glossy lens over cyan.', 'oil', OIL_PALETTE, {}),
-  preset('cobalt-tide', 'Cobalt Tide', 'Electric blue paint and coral ink flowing over luminous turquoise.', 'oil', ['#234dff', '#05bdf5', '#2b0927', '#42f2b4', '#111044', '#e7b4ff'], { layout: 1, travel: 0.38, relativeRotation: 0.65, drag: 0.78, coverage: 0.64, lensSize: 0.24, deformation: 0.85, cellComplexity: 0.85, dispersion: 0.35 }),
-  preset('acrylic-pour', 'Acrylic Pour', 'Yellow paint poured over cyan, opening into laced cells that swell and close.', 'oil', ['#ffe600', '#ffc400', '#0a0a12', '#00b8ff', '#00508f', '#ffffff'], { layout: 1, dome: 0, coverage: 0.55, cellSize: 1.1, ink: 0.85, thickness: 0.7, travel: 0.18, relativeRotation: 0.1, wetness: 0.9 }),
-  preset('lace-ribbons', 'Lace Ribbons', 'Hot pink ribbons run edge to edge over yellow, laced with dark threads.', 'oil', ['#ff2e93', '#ff5fc0', '#14020c', '#ffe600', '#7a4a00', '#ffffff'], { layout: 2, dome: 0, coverage: 0.5, poolSize: 1, cellSize: 0.8, filaments: 0.9, ink: 0.8, thickness: 0.6, travel: 0.22, relativeRotation: 0.05 }),
+  preset('petrol-slick', 'Petrol Slick', 'Folded bands of glossy oil that curl over each other on black water.', 'oil', ['#0a4bff', '#7a2bff', '#010208', '#00e0c0', '#06103a', '#ff3fc8'], { layout: 3, dome: 0, filaments: 0.9, thickness: 0.9, poolSize: 1.4, travel: 0.3, relativeRotation: 0.1 }),
+  preset('projector-dye', 'Projector Dye', 'Pools of hot dye pressed over a projector lamp, with burning rims and loose droplets.', 'oil', ['#ff1f8f', '#ff6a00', '#050309', '#1b2cff', '#0a0640', '#ffc81a'], { layout: 4, dome: 0, poolSize: 1.2, coverage: 0.5, travel: 0.3, relativeRotation: 0.1 }),
+  preset('acid-slide', 'Acid Slide', 'Fluorescent dye over violet light, with a glass lens pressing through it.', 'oil', ['#d4ff00', '#19ff8c', '#010208', '#5a12ff', '#14063a', '#00d5ff'], { layout: 4, dome: 1, lensSize: 0.27, poolSize: 1.6, coverage: 0.42, filaments: 0.8, cellSize: 1.3, travel: 0.3, relativeRotation: 0.15 }),
+  preset('cobalt-tide', 'Cobalt Tide', 'Blue and turquoise oil sliding in deep folds under a glass lens.', 'oil', ['#234dff', '#05bdf5', '#04020f', '#2ff0b0', '#111044', '#a04bff'], { layout: 3, filaments: 0.35, poolSize: 1.1, deformation: 1, travel: 0.38, relativeRotation: 0.2, thickness: 1, lensSize: 0.26 }),
+  preset('hot-marble', 'Hot Marble', 'Tight molten bands of pink, orange and violet, folding slowly.', 'oil', ['#ff1f6b', '#ff7a00', '#0a0106', '#ff3d00', '#3a0010', '#8a1cff'], { layout: 3, dome: 0, filaments: 1, poolSize: 1, deformation: 0.8, thickness: 0.8, travel: 0.25, relativeRotation: 0.1 }),
+  preset('acrylic-pour', 'Acrylic Pour', 'Yellow paint poured over cyan, opening into laced cells that swell and close.', 'oil', ['#ffe600', '#ff9a00', '#0a0a12', '#00b8ff', '#00508f', '#ffffff'], { layout: 1, dome: 0, coverage: 0.55, cellSize: 2, ink: 0.85, thickness: 1, travel: 0.18, relativeRotation: 0.1, wetness: 1 }),
+  preset('lace-ribbons', 'Lace Ribbons', 'Hot pink ribbons run edge to edge over deep violet, laced with dark threads.', 'oil', ['#ff2e93', '#ff8a3c', '#14020c', '#4a10d8', '#12023a', '#ffffff'], { layout: 2, dome: 0, coverage: 0.72, poolSize: 0.8, cellSize: 1.2, filaments: 0.9, ink: 0.8, thickness: 1, travel: 0.22, relativeRotation: 0.05, wetness: 1 }),
   preset('acid-tide', 'Acid Tide', 'Luminous cyan, lime and orchid flowing through broad liquid bands.', 'surface', DEFAULT_PALETTE, { style: 0, scale: 4, warp: 0.45, detail: 0.4, roundness: 0.65, relief: 0.62, softness: 0.25, contrast: 0.55, offset: 0.2, reveal: 0.1, delayShape: 0, delaySpread: 0.6, pause: 0.5 }),
   preset('solar-melt', 'Solar Melt', 'Hot amber, scarlet and magenta gathered into slow molten drips.', 'surface', SOLAR, { style: 2, scale: 3.4, warp: 0.6, detail: 0.28, roundness: 0.85, relief: 0.64, softness: 0.34, contrast: 0.57, rotation: -0.18, offset: 0.08, reveal: 0.14, delayShape: 0, delaySpread: 0.5, pause: 0.4 }),
   preset('citrine-braids', 'Citrine Braids', 'Interwoven liquid bands in luminous citrus, cyan and orchid.', 'surface', DEFAULT_PALETTE, { style: 0, variant: 1, scale: 5.4, warp: 0.28, roundness: 0.6, relief: 0.8, density: 0.8, stretch: 0.8, roughness: 0.24, delayShape: 0, delaySpread: 0.5, pause: 0.4 }),
@@ -1007,7 +1010,7 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
 /** Retired effect families; their layers are dropped when an older project is opened. */
 export const RETIRED_KINDS: readonly string[] = ['caustic', 'magnetic', 'loom', 'reef', 'prism', 'veils', 'currents'];
 /** Kinds whose control defaults must stay neutral for old files open on this look instead. */
-const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot', relief: 'porcelain-shutters', resonance: 'salt-mandala' };
+const START_LOOKS: Partial<Record<LayerKind, string>> = { sculpture: 'neon-knot', relief: 'porcelain-shutters', resonance: 'salt-mandala', oil: 'petrol-slick' };
 export function createLayer(kind: LayerKind): Layer {
   if (!(kind in DEFINITIONS)) throw new Error(`Unknown layer kind: ${String(kind)}`);
   const start = PRESETS.find(p => p.id === START_LOOKS[kind]);

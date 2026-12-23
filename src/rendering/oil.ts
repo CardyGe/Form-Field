@@ -17,7 +17,7 @@ uniform float uDrag,uThickness,uRefraction,uWetness,uInk,uFilaments;
 uniform float uSoftness,uLightAngle,uShadow,uGrain,uSubstrate,uQuality;
 uniform float uDeformation,uLensDepth,uCellComplexity,uDispersion,uLensShapePhase;
 uniform vec2 uSlide,uLens,uDirection;
-uniform float uSlideAngle,uLensAngle,uPresence,uStrain,uLayout,uLoop;
+uniform float uSlideAngle,uLensAngle,uPresence,uStrain,uLayout,uLoop,uTravel;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 vec2 world(vec2 uv){return (sourceUV(uv)-.5)*vec2(uAspect,1.);}
 vec2 uvFor(vec2 p){return sourceScreenUV(p/vec2(uAspect,1.)+.5);}
@@ -32,6 +32,7 @@ vec2 lensCoord(vec2 p){
   float boundary=1.+uDeformation*(lobes*.055+axis.x*axis.y*.045);
   return v/boundary;
 }
+vec2 fbm2(vec2 p){return vec2(fbm(p),fbm(p+vec2(19.7,7.3)));}
 vec3 light(){return normalize(vec3(cos(uLightAngle)*.55,sin(uLightAngle)*.55,1.));}
 `;
 
@@ -43,6 +44,28 @@ uniform vec2 uPatternOffset;
 float inkEdge(float value,float level){float aa=fwidth(value)*.75+.0015;return smoothstep(level-aa,level+aa,value);}
 void main(){
   vec2 p=world(vUv),q=sheet(p),base=q/max(uPoolSize,.1);
+  if(uLayout>2.5){
+    // Slick and Backlit need no grown ink tile: every shape is folded noise.
+    vec2 s=q*1.35/max(uPoolSize,.1)+uSeed*.013;
+    float reach=.12+uTravel;
+    vec2 drift=reach*.5*vec2(cos(uLoop),sin(uLoop));
+    vec2 first=fbm2(s*.9+drift)-.5;
+    vec2 second=fbm2(s*.8+first*(1.5+3.*uDeformation)-drift.yx*1.3+4.1)-.5;
+    vec2 fold=s+second*(1.+2.4*uDeformation)+first*.6;
+    if(uLayout<3.5){
+      float film=fbm(fold*.75+drift*.4);
+      float ridge=fbm(fold*1.7-drift*.6+9.);
+      gl_FragColor=vec4(film*.11*uThickness+ridge*.02,film,1.,second.x+.5+first.y*.8);
+      return;
+    }
+    // Two sheets of dye on their own clocks: each is a signed pool, positive inside.
+    float level=mix(.62,.36,uCoverage);
+    float a=fbm(fold*.8+drift)-level;
+    float b=fbm(fold.yx*.7-drift.yx*1.4+31.)-level;
+    float ha=smoothstep(0.,.16,a),hb=smoothstep(0.,.16,b);
+    gl_FragColor=vec4((ha*(2.-ha)+hb*(2.-hb))*.03*uThickness,a,1.,b);
+    return;
+  }
   vec2 warp=vec2(fbm(base*4.+uSeed*.03),fbm(base*4.+17.3))-.5;
   // Fine edge ripple: poured paint has a wavy, crisp rim rather than a soft blob.
   vec2 ripple=vec2(noise(base*26.+3.),noise(base*26.+41.))-.5;
@@ -182,9 +205,77 @@ void main(){
 
 export const oilPaintFragment = /* glsl */`${common}
 uniform sampler2D uFields;
+vec3 dye(float t){float x=fract(t)*4.;int i=int(floor(x));float k=smoothstep(.15,.85,fract(x));
+  vec3 a=i==0?uPalette[0]:i==1?uPalette[1]:i==2?uPalette[3]:uPalette[5],b=i==0?uPalette[1]:i==1?uPalette[3]:i==2?uPalette[5]:uPalette[0];return mix(a,b,k);}
+// Shade by deepening the hue, so a dim yellow turns amber rather than olive.
+vec3 deepen(vec3 c,float v){return pow(max(c,vec3(1e-4)),vec3(1.+1.5*max(1.-v,0.)))*mix(v,1.,.12);}
+vec3 slopeNormal(vec2 texel){
+  float hx=texture2D(uFields,vUv+vec2(texel.x,0)).r-texture2D(uFields,vUv-vec2(texel.x,0)).r;
+  float hy=texture2D(uFields,vUv+vec2(0,texel.y)).r-texture2D(uFields,vUv-vec2(0,texel.y)).r;
+  return normalize(vec3(-vec2(hx,hy)*uResolution.y*.5*2.4,1.));
+}
+// A window and a lamp mirrored in the wet surface.
+vec3 wetLight(vec3 n,vec3 l){
+  float lamp=pow(max(dot(n,normalize(l+vec3(0,0,1))),0.),60.);
+  float window=smoothstep(.30,.42,dot(n.xy,normalize(l.xy)))*smoothstep(.62,.45,dot(n.xy,normalize(l.xy)));
+  return vec3(1.)*(lamp*.42*smoothstep(.06,.3,length(n.xy))+window*.20)*uWetness;
+}
+vec3 oilSlick(vec4 f,vec2 q,vec3 n,vec3 l){
+  // Bands of film follow the thickness; each fades from a bright lip into depth.
+  float bands=3.+uFilaments*12.,x=f.g*bands+2.*uLoop/6.2831853,w=fwidth(f.g*bands);
+  float lip=fract(x),edge=smoothstep(0.,max(w*1.5,.02),lip)*(1.-smoothstep(1.-max(w*1.5,.02),1.,lip));
+  float body=mix(.5,mix(.10,1.15,lip*lip),1.-smoothstep(.5,1.4,w));
+  vec3 color=deepen(dye(f.a*1.1+f.g*.9+uLoop/6.2831853),body);
+  color+=dye(f.a*1.1+f.g*.9+uLoop/6.2831853+.25)*smoothstep(.72,1.,lip)*.35*(1.-smoothstep(.5,1.4,w));
+  // Dark water shows through where the film has torn.
+  float tear=smoothstep(uInk*.30-.02,uInk*.30+.10,f.g-.12*(1.-uCoverage));
+  color=mix(uPalette[2],color*mix(.25,1.,edge),tear);
+  return color*(.72+.42*max(dot(n,l),0.))+wetLight(n,l)*tear;
+}
+vec3 backlit(vec4 f,vec2 q,vec3 n,vec3 l){
+  float wa=fwidth(f.g)*.8+.001+uSoftness*.01,wb=fwidth(f.a)*.8+.001+uSoftness*.01;
+  float a=smoothstep(-wa,wa,f.g),b=smoothstep(-wb,wb,f.a);
+  // Each overlap is its own clean dye, so nothing mixes to brown.
+  vec3 none=mix(uPalette[4],uPalette[3],.25+.75*smoothstep(.01,.2,-max(f.g,f.a)));
+  vec3 onlyA=mix(uPalette[0],uPalette[1],smoothstep(.03,.24,f.g));
+  vec3 onlyB=mix(uPalette[1],uPalette[5],smoothstep(0.,.22,f.a));
+  vec3 both=mix(uPalette[5],uPalette[0],smoothstep(0.,.18,min(f.g,f.a)));
+  vec3 color=mix(mix(none,onlyA,a),mix(onlyB,both,a),b);
+  // The rim of each pool bends the lamp: dark outside, burning inside.
+  float da=f.g/max(fwidth(f.g),1e-5)/uResolution.y,db=f.a/max(fwidth(f.a),1e-5)/uResolution.y;
+  float inA=exp(-pow(max(da,0.)/.014,1.2))*a,inB=exp(-pow(max(db,0.)/.014,1.2))*b;
+  float outA=exp(-pow(max(-da,0.)/.020,1.2))*(1.-a),outB=exp(-pow(max(-db,0.)/.020,1.2))*(1.-b);
+  color=deepen(color,1.-.9*uInk*max(outA,outB));
+  color+=(color*1.1+vec3(.16))*max(inA,inB)*(.35+.65*uWetness);
+  // Loose droplets ride in the dye.
+  for(int k=0;k<2;k++){
+    float size=(k==0?5.:12.)/max(uCellSize,.1);
+    vec2 g=q*size+vec2(f.g,f.a)*1.5+float(k)*7.7+uSeed*.01,id=floor(g);
+    float h=hash(id+3.1);
+    if(h>uFilaments*1.5*smoothstep(.46,.68,fbm(q*1.3+uSeed*.02+float(k)*5.)))continue;
+    vec2 c=id+.5+(vec2(hash(id+7.1),hash(id+3.7))-.5)*.4+.08*vec2(sin(uLoop+h*40.),cos(uLoop+h*70.));
+    float r=mix(.09,.40,pow(hash(id+5.9),1.6)),d=length(g-c)/r,aa=size/uResolution.y/r*1.5;
+    float disc=1.-smoothstep(1.-aa,1.+aa,d);
+    vec3 drop=deepen(dye(floor(h*40.)*.25+f.g),.35+.75*d*d)+vec3(1.)*exp(-dot((g-c)/r-l.xy*.8,(g-c)/r-l.xy*.8)*22.)*uWetness;
+    color=mix(color*(1.-.5*exp(-max(d-1.,0.)*7.)*smoothstep(.0,.4,uInk)),drop,disc);
+  }
+  // Warm hot spot of the projector lamp, wandering a little.
+  vec2 lamp=.25*vec2(cos(uLoop*1.+.6),sin(uLoop));
+  color=deepen(color,.45+.6*exp(-dot(world(vUv)-lamp,world(vUv)-lamp)*1.3));
+  return color+wetLight(n,l)*.55;
+}
 void main(){
   vec2 p=world(vUv),q=sheet(p),texel=1./uResolution;
   vec4 f=texture2D(uFields,vUv);
+  if(uLayout>2.5){
+    vec3 l=light(),n=slopeNormal(texel);
+    vec3 color=uLayout<3.5?oilSlick(f,q,n,l):backlit(f,q,n,l);
+    if(uIridescence>0.)color=mix(color,color*optFilm(n.z,1.35+f.g)*1.9,uIridescence);
+    if(uCaustics>0.)color+=uPalette[5]*optCaustic(q*7.,uLoop,.6)*uCaustics*.35;
+    color*=1.+(noise(p*650.)-.5)*uGrain*.25;
+    float alpha=uSubstrate>.5?1.:clamp(max(color.r,max(color.g,color.b))*1.4,0.,1.);
+    gl_FragColor=vec4(uSubstrate>.5?max(color,vec3(0.)):min(max(color,vec3(0.)),vec3(alpha)),alpha);return;
+  }
   float caustic=0.;
   if(uCaustics>0.)caustic=optCaustic(q*7.,uLensShapePhase,.6)*uCaustics;
   if(uSubstrate<.5 && f.b<=0.){gl_FragColor=vec4(0.);return;}
