@@ -24,6 +24,10 @@ const DETAIL = .09;
 export class Smoke implements Look {
   /** For checks: 'smoke' leaves out the light the smoke scatters around itself. */
   show: 'all' | 'smoke' = 'all';
+  /** For a look that draws the smoke itself, from `density`: Smoke's own picture is not made. */
+  plain = false;
+  /** Air Bender's throw: how hard fast limbs drive the air ahead of them. 0 is Smoke as it is. */
+  bend = 0;
   private readonly fluid: Fluid;
   private readonly velocity: THREE.ShaderMaterial;
   private readonly hold: THREE.ShaderMaterial;
@@ -42,20 +46,22 @@ export class Smoke implements Look {
     this.target = passes.target(width, height);
     const ramp = () => ({ uRamp: { value: null }, uRampShift: { value: 0 } });
     this.velocity = passes.material(velocityFragment, { uCurrent: { value: null }, uFlow: { value: null }, uPeople: { value: null }, uReady: { value: 0 },
-      uResponse: { value: 1 }, uSmoulder: { value: .5 }, uSwirl: { value: .5 }, uRise: { value: 0 }, uDye: { value: null }, uBody: { value: null }, uReverse: { value: 0 }, uStep: { value: 0 }, uTime: { value: 0 }, uGrid: { value: new THREE.Vector2(...SMOKE_GRID) } });
+      uResponse: { value: 1 }, uSmoulder: { value: .5 }, uSwirl: { value: .5 }, uRise: { value: 0 }, uDye: { value: null }, uBody: { value: null }, uReverse: { value: 0 }, uBend: { value: 0 }, uStep: { value: 0 }, uTime: { value: 0 }, uGrid: { value: new THREE.Vector2(...SMOKE_GRID) } });
     this.hold = passes.material(holdFragment, { uCurrent: { value: null }, uFlow: { value: null }, uPeople: { value: null }, uDrift: { value: null }, uReady: { value: 0 },
       uSmoulder: { value: .5 }, uSwirl: { value: .5 }, uTime: { value: 0 }, uGrid: { value: new THREE.Vector2(...SMOKE_GRID) } });
     this.drift = passes.pair(1, 1, { float: true, nearest: true });
     this.fullness = passes.target(1, 1, { float: true, nearest: true });
     this.measureFull = passes.material(fullnessFragment, { uDye: { value: null } });
     this.drifting = passes.material(driftFragment, { uPrevious: { value: null }, uFlow: { value: null }, uPeople: { value: null }, uReady: { value: 0 }, uStep: { value: 0 } });
-    this.dye = passes.material(dyeFragment, { uDrift: { value: null }, uVelocity: { value: null }, uFullness: { value: null }, uBody: { value: null }, uReverse: { value: 0 }, uCapFull: { value: 0 }, uClear: { value: new THREE.Vector4() }, uCurrent: { value: null }, uFlow: { value: null }, uPeople: { value: null },
+    this.dye = passes.material(dyeFragment, { uDrift: { value: null }, uVelocity: { value: null }, uFullness: { value: null }, uBody: { value: null }, uReverse: { value: 0 }, uBend: { value: 0 }, uCapFull: { value: 0 }, uClear: { value: new THREE.Vector4() }, uCurrent: { value: null }, uFlow: { value: null }, uPeople: { value: null },
       uReady: { value: 0 }, uDensity: { value: .6 }, uEmit: { value: .6 }, uSwirl: { value: .35 }, uSmoulder: { value: .5 }, uStep: { value: 0 }, uTime: { value: 0 },
       uPeopleTexel: { value: new THREE.Vector2(1 / PEOPLE_SIZE[0], 1 / PEOPLE_SIZE[1]) }, ...ramp() });
     this.composite = passes.material(compositeFragment, { uDye: { value: null }, uGlow: { value: null }, uVividness: { value: .8 }, uSoft: { value: null }, uBody: { value: null }, uThick: { value: .34 }, uDensity: { value: .6 }, uHalo: { value: .3 }, uReverse: { value: 0 } });
   }
 
   get output(): THREE.Texture { return this.target.texture; }
+  /** The smoke as simulated, half size. Alpha: how much of it is the figure rather than smoke that left it. */
+  get density(): THREE.Texture { return this.fluid.dye; }
 
   step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings): void {
     const s = settings.smoke, ready = feed.peopleReady ? 1 : 0;
@@ -67,6 +73,7 @@ export class Smoke implements Look {
       const v = this.velocity.uniforms;
       v.uFlow.value = feed.flow; v.uPeople.value = feed.people; v.uReady.value = ready; v.uResponse.value = s.response; v.uSmoulder.value = s.smoulder; v.uSwirl.value = s.swirl; v.uStep.value = seconds; v.uTime.value = time;
       v.uBody.value = feed.body; v.uReverse.value = this.dye.uniforms.uReverse.value = feed.reverse ? 1 : 0; this.dye.uniforms.uBody.value = feed.body;
+      v.uBend.value = this.dye.uniforms.uBend.value = this.bend;
       v.uDye.value = this.fluid.dye; v.uRise.value = s.rise * RISE * SMOKE_GRID[1];
       this.fluid.inject('velocity', this.velocity);
       const d = this.dye.uniforms;
@@ -84,6 +91,7 @@ export class Smoke implements Look {
       h.uFlow.value = feed.flow; h.uPeople.value = feed.people; h.uDrift.value = this.drift.read.texture; h.uReady.value = ready; h.uSmoulder.value = s.smoulder; h.uSwirl.value = s.swirl; h.uTime.value = time;
       this.fluid.step(seconds, s.swirl * 60, VELOCITY_LIFE, s.forever ? Infinity : s.lifeSeconds, 0, feed.reverse ? undefined : () => this.fluid.inject('velocity', this.hold));
     }
+    if (this.plain) return;
     const c = this.composite.uniforms;
     c.uDye.value = this.fluid.dye; c.uVividness.value = s.vividness; c.uDensity.value = s.density; c.uHalo.value = this.show === 'smoke' ? 0 : .3;
     const blurred = this.bloom.render(this.fluid.dye, this.width, this.height, (m, t) => this.passes.draw(m, t));

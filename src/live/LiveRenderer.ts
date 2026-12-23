@@ -21,6 +21,7 @@ import { Smoke } from './Smoke';
 import { Kaleidoscope } from './Kaleidoscope';
 import { Relief } from './Relief';
 import { Strata } from './Strata';
+import { Bender } from './Bender';
 import { Meridian } from './Meridian';
 import { WallLimiterGl } from '../map/wall-limiter-gl';
 import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limiter';
@@ -34,7 +35,7 @@ import { LiveModulator } from './modulate';
 import type { Signals } from '../react/signals';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 
-const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope, strata: Strata };
+const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope, strata: Strata, bender: Bender };
 const CONTEXT_LOST = 'the graphics card reset; the limiter starts again as soon as it is back';
 /** Meridian on the Live output, with its guard on, keeps to the same flash rule as the wall in Map, at Flash Guard's default strictness. */
 const MERIDIAN_HOLDS = limiterScales({ safetyMaxFlashes: MERIDIAN_DEFAULTS.safetyMaxFlashes, safetyRedLimit: MERIDIAN_DEFAULTS.safetyRedLimit });

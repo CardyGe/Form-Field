@@ -56,7 +56,7 @@ test('Reverse loads off from old settings, keeps a good wall and drops a bad one
 });
 test('in Reverse every look finds people, and nothing mirrors, forgets a still person or trusts an empty room', () => {
   const d = defaultLiveSettings(), on = { ...d.reverse, on: true };
-  for (const look of ['paint', 'smoke', 'relief', 'signal', 'morphogen', 'meridian', 'kaleidoscope', 'strata'] as const) {
+  for (const look of ['paint', 'smoke', 'relief', 'signal', 'morphogen', 'meridian', 'kaleidoscope', 'strata', 'bender'] as const) {
     const s = { ...d, look, reverse: on, mirror: true, people: { ignoreStillSeconds: 30, useEmptyRoom: true } };
     assert.equal(usesPeople(s), true); assert.equal(mirrored(s), false); assert.equal(personStillTimeout(s), null); assert.equal(usesEmptyRoom(s), false);
   }

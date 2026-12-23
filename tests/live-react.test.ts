@@ -36,7 +36,7 @@ test('links change a copy of the settings for drawing; the settings stay as set;
 
 test('ready-made Live reactions make ordinary links for the look on screen', () => {
   const s = defaultLiveSettings();
-  for (const look of ['smoke', 'strata'] as const) for (const r of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) {
+  for (const look of ['smoke', 'strata', 'bender'] as const) for (const r of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) {
     s.look = look;
     const links = liveReactionLinks(s, r, ['x']);
     assert.ok(Array.isArray(links) && links.every(l => liveTargetRange(l.target)), r);
@@ -77,7 +77,7 @@ test('every Live look has its sliders, its own ready-made reactions and a sectio
 test('every Live look offers valid reactions and targets without crashing; Kaleidoscope links preserve saved settings', async () => {
   const { liveTargetOptions } = await import('../src/live/modulate');
   const s = defaultLiveSettings();
-  for (const look of ['paint', 'smoke', 'relief', 'signal', 'morphogen', 'meridian', 'strata', 'kaleidoscope'] as const) {
+  for (const look of ['paint', 'smoke', 'relief', 'signal', 'morphogen', 'meridian', 'strata', 'kaleidoscope', 'bender'] as const) {
     s.look = look;
     assert.ok(liveTargetOptions(look).every(t => liveTargetRange(t.target)));
     for (const reaction of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) {

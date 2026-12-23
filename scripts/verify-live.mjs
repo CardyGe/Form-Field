@@ -20,7 +20,7 @@ await build({ stdin: { contents: `export {LiveRenderer} from './src/live/LiveRen
 export {installLiveChecks} from './src/live/live-checks';
 export {MeridianGovernor} from './src/meridian/governor';
 export {TestSource, TestMaskProvider, CROWD_SCENES} from './src/live/test-source';
-export {defaultLiveSettings, RELIEF_PRESETS, STRATA_LIVE_STARTS} from './src/live/settings';
+export {defaultLiveSettings, RELIEF_PRESETS, STRATA_LIVE_STARTS, BENDER_STARTS, BENDER_COLOURS} from './src/live/settings';
 export {recolourGLSL, setRamp} from './src/live/recolour';
 export {Passes} from './src/live/passes';
 export {audienceFragment, ricochetFragment} from './src/live/relief-shaders';
@@ -216,6 +216,44 @@ try {
       const bytes = new Uint8Array(await (await sheet.convertToBlob()).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s);
     }, head);
     await save('strata-sheet', data);
+  });
+  await check('Bender sheet: every start over a dancer mid-swing, later, and a crowd', async () => {
+    const data = await page.evaluate(async () => {
+      const m = window.live.m, colours = Object.keys(m.BENDER_COLOURS), rows = [...m.BENDER_STARTS.map(s => [s, 'ember']), ...colours.slice(1).map(c => [m.BENDER_STARTS[0], c])];
+      const W = 800, H = 450, sheet = new OffscreenCanvas(W * 3, H * rows.length), x = sheet.getContext('2d'); x.imageSmoothingQuality = 'high';
+      for (const [row, [start, colour]] of rows.entries()) for (let col = 0; col < 3; col++) {
+        const { source, canvas } = window.live.make(s => { s.look = 'bender'; s.quality = 1080; Object.assign(s.bender, start.values, { colours: colour }); }, { figure: true });
+        if (col === 2) source.crowd = 'eight'; else source.signalDemo = true;
+        window.live.run([155, 205, 240][col]);
+        x.drawImage(canvas, col * W, row * H, W, H); x.fillStyle = '#fff'; x.font = 'bold 15px sans-serif'; x.fillText(`${start.label} ${colour}`, col * W + 6, row * H + 18);
+      }
+      const bytes = new Uint8Array(await (await sheet.convertToBlob()).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s);
+    });
+    await save('bender-sheet', data);
+  });
+  await check('Bender: solid body, thrown smoke, a dark empty room, Reverse and a standing person', async () => {
+    const r = await page.evaluate(() => {
+      // How much is lit, and how much of that is outside people (row 0 of the canvas is the top).
+      const read = () => { const { data, width, height } = window.live.pixels(), { people } = window.live.current.renderer.readPeople(); let lit = 0, outside = 0, inside = 0, body = 0;
+        for (let y = 0; y < height; y += 4) for (let x = 0; x < width; x += 4) { const i = (y * width + x) * 4, on = Math.max(data[i], data[i + 1], data[i + 2]) > 60;
+          const p = people.data[(Math.floor((1 - (y + .5) / height) * people.height) * people.width + Math.floor(x / width * people.width)) * 4];
+          if (p > .8) { body++; if (on) inside++; } else if (p < .05 && on) outside++; if (on) lit++; }
+        const n = width * height / 16; return { lit: lit / n, outside: outside / n, inside: body ? inside / body : 0, body: body / n }; };
+      const make = (change, set) => { const c = window.live.make(s => { s.look = 'bender'; change?.(s); }, { figure: true }); set?.(c.source); return c; };
+      const dance = s => { s.signalDemo = true; };
+      make(null, dance); window.live.run(260); const plain = read();
+      make(s => { s.bender.smoke = 0; s.bender.smoulder = 0; }, dance); window.live.run(260); const dry = read();
+      make(null, s => { s.crowd = 'empty'; }); window.live.run(260); const empty = read();
+      const standing = make(); window.live.run(180); standing.source.standing = true; window.live.run(2700); const stood = read();
+      make(s => { s.reverse.on = true; }, dance); window.live.run(260); const reverse = read();
+      const c = make(null, dance); window.live.run(130); const gl = c.renderer.renderer.getContext(), px = new Uint8Array(4), finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      c.renderer.settings.quality = 1080; window.live.run(5); finish(); const t = performance.now(); window.live.run(60); finish();
+      return { plain, dry, empty, stood, reverse, ms: (performance.now() - t) / 60 };
+    });
+    console.log('      ' + JSON.stringify(r));
+    assert.ok(r.plain.inside > .97, 'the body has holes'); assert.ok(r.plain.outside > .02 && r.plain.outside > r.dry.outside * 1.5, 'no smoke was thrown');
+    assert.ok(r.empty.lit < .001, 'an empty room is lit'); assert.ok(r.stood.inside > .97 && r.stood.body > .03, 'a standing person faded');
+    assert.ok(r.reverse.inside < .02 && r.reverse.outside > .02, 'Reverse lights people, or nothing else'); assert.ok(r.ms < 12, `${r.ms.toFixed(1)} ms a frame`);
   });
   // The wall swells on its own and is lit from whoever is there, so what movement does to it is judged against
   // the same moments with the wall's own memory of movement wiped before every frame (`wiped`).

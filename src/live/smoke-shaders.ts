@@ -23,7 +23,7 @@ vec2 churn(vec2 p, float t) {
 
 /** Velocity, in grid cells per second. */
 export const velocityFragment = /* glsl */`
-uniform sampler2D uCurrent, uFlow, uPeople, uDye, uBody; uniform float uReady, uResponse, uSmoulder, uSwirl, uRise, uStep, uTime, uReverse; uniform vec2 uGrid;
+uniform sampler2D uCurrent, uFlow, uPeople, uDye, uBody; uniform float uReady, uResponse, uSmoulder, uSwirl, uRise, uStep, uTime, uReverse, uBend; uniform vec2 uGrid;
 // A person counts only where the reading is solid: a real camera gives faint readings across the whole room.
 float solid(vec2 uv) { return smoothstep(.3, .7, texture2D(uPeople, uv).r); }
 ${travel}
@@ -52,6 +52,13 @@ void main() {
   float fling = length(pushed), most = mix(1e4, 20., calm);
   if (fling > most) pushed *= most / fling;
   v = mix(v, pushed, clamp(region * travel(flow) * uStep * 15., 0., 1.));
+  // Air Bender: a fast limb also drives the air ahead of it, so smoke is thrown clear. The limb is the nearest point of the outline, a little way in.
+  if (uBend > 0. && uReverse < .5 && uReady > .5) {
+    vec2 limb = texture2D(uFlow, vUv - body.gb * (max(body.r, 0.) + .025) * vec2(9. / 16., 1.)).rg;
+    float speed = length(limb), ahead = max(0., dot(limb * vec2(16. / 9., 1.), body.gb)) / max(speed, 1e-5);
+    float push = body.a * step(0., body.r) * smoothstep(.16, .0, body.r) * smoothstep(.004, .016, speed) * smoothstep(.1, .7, ahead);
+    v = mix(v, limb * uGrid * 45. * uBend, clamp(push * uStep * 14., 0., 1.));
+  }
   gl_FragColor = vec4(v, 0., 1.);
 }`;
 
@@ -160,7 +167,7 @@ void main() {
 export const dyeFragment = /* glsl */`
 uniform sampler2D uCurrent, uFlow, uPeople;
 uniform sampler2D uDrift, uVelocity, uFullness, uBody; uniform float uReverse; uniform vec4 uClear; // slow from, slow to (cells/s), thin, rate
-uniform float uReady, uDensity, uEmit, uSmoulder, uSwirl, uStep, uTime, uCapFull; uniform vec2 uPeopleTexel;
+uniform float uReady, uDensity, uEmit, uSmoulder, uSwirl, uStep, uTime, uCapFull, uBend; uniform vec2 uPeopleTexel;
 // A person counts only where the reading is solid: a real camera gives faint readings across the whole room.
 float solid(vec2 uv) { return smoothstep(.3, .7, texture2D(uPeople, uv).r); }
 const float CAP = 1.5;
@@ -199,7 +206,9 @@ void main() {
   float broken = smoothstep(.38, .82, cloud(moved, uTime, 1.));
   float frayed = mix(broken, 1., .75 * (1. - clamp(uSwirl / .5, 0., 1.)));
   // Emit sets how much new smoke comes off people, moving or still; 0.6 is the original amount.
-  float add = (travel(flow) * region * 3. * (.25 + .75 * frayed) + uSmoulder * 3. * broken * (edge + .5 * person)) * uEmit / .6 * room;
+  // Air Bender: only fast movement gives it off, so it comes from arms rather than a swaying body.
+  float moving = uBend > 0. && uReverse < .5 ? 3.2 * smoothstep(.004, .02, length(flow.rg)) : travel(flow);
+  float add = (moving * region * 3. * (.25 + .75 * frayed) + uSmoulder * 3. * broken * (edge + .5 * person)) * uEmit / .6 * room;
   float full = max(next.r, max(next.g, next.b)) / CAP;
   float before = max(next.r, max(next.g, next.b));
   next += colour * add * uStep * max(0., 1. - full);

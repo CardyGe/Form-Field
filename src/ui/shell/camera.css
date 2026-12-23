@@ -104,8 +104,8 @@
   .cam-shell .wall-corners button::before { content: ""; position: absolute; inset: 7px; border: 2px solid var(--ff-next); border-radius: 50%; background: rgb(0 0 0 / .5); }
   .cam-shell .wall-corners button:active { cursor: grabbing; }
   .cam-shell .cam-frame > p { margin: 0; color: var(--ff-faint); font-size: 12px; }
-  .cam-shell .cam-looks { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 36px; padding: 0 12px; border-top: 1px solid var(--ff-line); box-sizing: border-box; }
-  .cam-shell .cam-looks .text-button { height: 28px; min-height: 0; padding: 0 12px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; }
+  .cam-shell .cam-looks { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 36px; padding: 0 12px; border-top: 1px solid var(--ff-line); box-sizing: border-box; }
+  .cam-shell .cam-looks .text-button { height: 28px; min-height: 0; padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; }
   .cam-shell .cam-looks .text-button:hover { background: var(--ff-hover); color: var(--ff-text); }
   .cam-shell .cam-looks .text-button:active { background: var(--ff-line2); }
   .cam-shell .cam-looks .text-button[aria-pressed="true"] { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }

@@ -212,7 +212,7 @@ test('Still poses participate in Signal without changing Smoke still-object sett
 });
 
 import * as THREE from 'three';
-import { KALEIDOSCOPE_LIVE, STRATA_LIVE_STARTS, usesPeople } from '../src/live/settings';
+import { BENDER_STARTS, KALEIDOSCOPE_LIVE, STRATA_LIVE_STARTS, usesPeople } from '../src/live/settings';
 import { advanceStrata, liveStrataSettings } from '../src/live/Strata';
 import { Kaleidoscope, advancePhase, liveKaleidoscopeUniforms } from '../src/live/Kaleidoscope';
 import type { Passes } from '../src/live/passes';
@@ -385,6 +385,15 @@ test('Strata settings default, clamp, repair and survive sanitising', () => {
     const strata = { ...defaultLiveSettings().strata, ...start.values, shape: start.shape };
     assert.deepEqual(validateLiveSettings({ strata }).strata, strata, start.label);
   }
+});
+test('Air Bender settings load from older files, clamp and repair', () => {
+  const { bender: _gone, ...old } = { ...defaultLiveSettings(), look: 'bender' as const };
+  const s = validateLiveSettings(old);
+  assert.equal(s.look, 'bender'); assert.equal(usesPeople(s), true);
+  assert.deepEqual(s.bender, defaultLiveSettings().bender);
+  const wild = validateLiveSettings({ bender: { throw: 99, glow: -1, swirl: NaN, colours: 'toString' } }).bender;
+  assert.deepEqual([wild.throw, wild.glow, wild.swirl, wild.colours], [3, 0, .5, 'ember']);
+  for (const start of BENDER_STARTS) { const bender = { ...s.bender, ...start.values }; assert.deepEqual(validateLiveSettings({ bender }).bender, bender, start.label); }
 });
 test('Strata looks for people only while it removes the background, and never drops someone standing still', () => {
   const d = { ...defaultLiveSettings(), look: 'strata' as const };
