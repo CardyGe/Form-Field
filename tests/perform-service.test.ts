@@ -760,6 +760,22 @@ test('a MIDImix plugged in during a show that started without one moves nothing 
   assert.ok(r.service.view().controls.master > .7, 'crossing the value picks it up');
 });
 
+test('plugged in with everything at the top, the MIDImix is told to Send All, which hands its faders over', () => {
+  const hardware = fakeMidi(false), r = rig(undefined, undefined, hardware.midi);
+  const told = () => r.service.view().notices.some(n => /Press Send All/.test(n));
+  r.service.startShow();
+  assert.equal(told(), false);
+  hardware.plug(true);
+  hardware.move(62, 126); hardware.move(62, 60);
+  assert.equal(r.service.view().controls.master, 1, 'the top can never be moved through');
+  assert.equal(told(), true);
+  r.service.control({ kind: 'sendAllStart' });
+  r.service.control({ kind: 'master', value: .4, hardware: true });
+  r.service.control({ kind: 'sendAllEnd' });
+  assert.equal(r.service.view().controls.master, .4);
+  assert.equal(told(), false);
+});
+
 test('the signals sent during a show carry the tempo and only what the show uses', () => {
   const r = rig();
   r.service.startShow();

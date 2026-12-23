@@ -148,6 +148,9 @@ export function holdForReconnect(v: ControlValues): ControlValues {
   return out;
 }
 
+/** Whether a fader or Master still waits to be picked up. The knobs are left out: the hardware's play the selected clip. */
+export const fadersHeld = (v: ControlValues): boolean => v.held[MASTER_AT] || v.held.slice(FADER_AT, FADER_AT + STRIPS).some(Boolean);
+
 /** Knob position 0..1 as an offset from centre, -1..1, with a dead zone of ±0.04 around the middle. */
 export function knobOffset(value: number): number {
   const d = clamp01(value) - 0.5;

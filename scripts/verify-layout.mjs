@@ -6,7 +6,7 @@ import { _electron as electron } from 'playwright';
 const out = await fs.mkdtemp(path.join(process.cwd(), 'work/layout-'));
 const env = { ...process.env, STUDIO_LIVE_TEST_WINDOW: '1' };
 delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
-const app = await electron.launch({ args: [process.cwd(), `--user-data-dir=${out}/profile`, '--mute-audio'], env });
+const app = await electron.launch({ args: [process.cwd(), `--user-data-dir=${out}/profile`, '--mute-audio', '--use-fake-device-for-media-stream'], env });
 try {
  const page = await app.firstWindow();
  const errors = []; page.on('pageerror', e => errors.push(String(e)));
