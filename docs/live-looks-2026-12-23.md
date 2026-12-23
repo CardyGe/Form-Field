@@ -8,16 +8,13 @@ Branch `live-looks`, from main 46f7386. Greg asked for every camera look to be "
 - Reverse is off by default; old settings files load with it off.
 
 ## Reverse
-- The camera sees the projection, so in reverse nothing may read it: the feed publishes a stand-in `camera`, and movement comes from the people mask only.
-- Mirror is ignored; the still-person timeout and the empty-room comparison are bypassed.
-- A distance field of the mask (nearest body point, distance, outward direction) is on the feed for every look. Updated only on a new mask.
-- The body is cut out last, after glow and recolour, with a gap and hysteresis.
-- Camera to wall: four corners, found automatically or dragged.
-- No filled human shapes in the picture: the person finder could take them for people.
+- For a camera and projector behind people, facing the wall. In Camera only: Map forces it off (`liveSlot.ts`).
+- The AI person finder is no use here: it takes the projected picture for people, cuts holes in an empty wall, and the holes then hold themselves open. `WallShadow.ts` works out what the bare wall must look like now, from what was just shown and the measured dark, white and delay, and takes whatever does not match for somebody in the way. About 1 ms a frame.
+- It needs the four corners and the levels. Both are measured each time the output opens in Reverse: the wall goes dark, then white, for about three seconds. Corners set by hand are kept if they agree, or if the camera saw nothing.
+- No look may read the camera in Reverse: the feed publishes a stand-in, and movement comes from the mask.
+- Mirror, the still-person timeout and the empty-room comparison do not apply, and are hidden.
+- `BodyField.ts`: a distance field of the mask (distance, outward direction) on the feed for every look, made only on a new mask. The body is cut out last, with a gap, and ahead of people who are walking by the camera's delay.
+- Looks that are dark without anyone get a slow wandering light on an empty wall.
 
-## Steps
-- [ ] baseline ms/frame at 1080
-- [ ] Smoke restored, then improved one thing at a time
-- [ ] Reverse groundwork + closed-loop check (camera = last output, warped and delayed, dark figure on top)
-- [ ] Paint / Morphogen / Relief / Kaleidoscope / Signal / Strata / Meridian
-- [ ] UI, tests, checks, Studio pixel comparison, Live in Map with reverse, full-size views
+## Tested
+Simulated light, photos of people and a pretend camera only. Not yet tried with a real camera, projector or person. Expected weak spots: clothes close to the wall's brightness, room lights that move, a camera far from the projector's lens. If a room defeats it, an infrared camera and light is the way out.
