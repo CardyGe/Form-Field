@@ -22,6 +22,8 @@ const STALE_MS = 500;
 const EPOCH = 1e9;
 /** The mask's own jitter, as a share of the slope the tracker reads in Reverse. */
 const MASK_NOISE = .006;
+/** Dark without anyone in Reverse, so a wandering light stands in for a person. The other looks have a waiting picture of their own. */
+const WANDERS = new Set<LiveSettings['look']>(['smoke', 'paint', 'signal', 'strata']);
 const NOT_STARTED: PeopleStatus = { state: 'loading' };
 
 export class Tracking implements TrackingFeed {
@@ -44,6 +46,7 @@ export class Tracking implements TrackingFeed {
   private readonly standIn: THREE.ShaderMaterial;
   private standInTarget: THREE.WebGLRenderTarget | null = null;
   reverse = false;
+  private wanders = false;
   private view = '';
   private fieldMasks = 0;
   private fieldPresence = -1;
@@ -93,7 +96,7 @@ export class Tracking implements TrackingFeed {
   get camera(): THREE.Texture { return this.reverse && this.standInTarget ? this.standInTarget.texture : this.frames.read.texture; }
   /** What the camera really sees, for the operator's setup views. */
   get picture(): THREE.Texture { return this.frames.read.texture; }
-  get body(): THREE.Texture { return this.field.texture; }
+  get body(): THREE.Texture { return this.wanders ? this.field.inhabited : this.field.texture; }
   /** Where the picture is cut away in Reverse. */
   get shadow(): THREE.Texture { return this.field.shadow; }
   get hasImage(): boolean { return this.frameId >= 0; }
@@ -115,6 +118,7 @@ export class Tracking implements TrackingFeed {
   /** One display frame: movement from new camera frames, and people when the look wants them. `step` is the capped time step. */
   update(source: FrameSource, settings: LiveSettings, step = 0): void {
     this.reverse = settings.reverse.on;
+    this.wanders = this.reverse && WANDERS.has(settings.look);
     const view = JSON.stringify([this.reverse, mirrored(settings), this.reverse && settings.reverse.wall]);
     if (view !== this.view) {
       // The camera now lands somewhere else in the picture: nothing found before it lines up with what comes next.
@@ -174,6 +178,7 @@ export class Tracking implements TrackingFeed {
     }
     if (this.reverse) {
       this.field.stepShadow(step);
+      if (this.wanders) this.field.stepWander(this.clock, step);
       if (this.moving && now - this.maskAt > STALE_MS) this.stillFlow();
     }
   }

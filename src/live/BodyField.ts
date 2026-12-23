@@ -66,17 +66,29 @@ void main() {
 const shadowFragment = /* glsl */`
 uniform sampler2D uField, uBefore; uniform float uOpen;
 void main() { gl_FragColor = vec4(min(texture2D(uField, vUv).r, texture2D(uBefore, vUv).r + uOpen), 0., 0., 1.); }`;
+/** With nobody there for a moment, one slow point of light wanders the wall in their place, so it is never left empty. */
+const wanderFragment = /* glsl */`
+uniform sampler2D uField, uBefore; uniform float uTime, uStep;
+void main() {
+  vec4 c = texture2D(uField, vUv);
+  if (c.a > .05) { gl_FragColor = c; return; }
+  vec2 at = vec2(.5 + .27 * sin(uTime * .21) + .08 * sin(uTime * .53 + 1.), .46 + .2 * sin(uTime * .34 + 2.) + .07 * cos(uTime * .71));
+  vec2 d = (vUv - at) * vec2(16. / 9., 1.); float far = length(d);
+  gl_FragColor = vec4(far, d / max(far, .02), min(1., texture2D(uBefore, vUv).a + uStep / 1.5));
+}`;
 
 export class BodyField {
   private readonly seeds: Pair;
   private readonly rough: Pair;
   private readonly field: THREE.WebGLRenderTarget;
   private readonly held: Pair;
+  private readonly wandered: Pair;
   private readonly seed: THREE.ShaderMaterial;
   private readonly flood: THREE.ShaderMaterial;
   private readonly resolve: THREE.ShaderMaterial;
   private readonly soften: THREE.ShaderMaterial;
   private readonly hold: THREE.ShaderMaterial;
+  private readonly wander: THREE.ShaderMaterial;
   private readonly fill: THREE.ShaderMaterial;
 
   constructor(private readonly passes: Passes) {
@@ -85,11 +97,13 @@ export class BodyField {
     this.rough = passes.pair(...BODY_SIZE);
     this.field = passes.target(...BODY_SIZE);
     this.held = passes.pair(...BODY_SIZE);
+    this.wandered = passes.pair(...BODY_SIZE);
     this.seed = passes.material(seedFragment, { uPeople: { value: null }, uTexel: texel() });
     this.flood = passes.material(floodFragment, { uSeeds: { value: null }, uTexel: texel(), uJump: { value: 1 } });
     this.resolve = passes.material(resolveFragment, { uSeeds: { value: null }, uPeople: { value: null }, uBefore: { value: null }, uFollow: { value: .65 } });
     this.soften = passes.material(softenFragment, { uField: { value: null }, uTexel: texel() });
     this.hold = passes.material(shadowFragment, { uField: { value: null }, uBefore: { value: null }, uOpen: { value: 0 } });
+    this.wander = passes.material(wanderFragment, { uField: { value: this.field.texture }, uBefore: { value: null }, uTime: { value: 0 }, uStep: { value: 0 } });
     this.fill = passes.material(`void main() { gl_FragColor = vec4(${FAR.toFixed(1)}, 0., 0., 0.); }`, {});
     this.reset();
   }
@@ -97,6 +111,8 @@ export class BodyField {
   get texture(): THREE.Texture { return this.field.texture; }
   /** r: the distance the cut-out goes by. Never further out than the field, and slow to open again. */
   get shadow(): THREE.Texture { return this.held.read.texture; }
+  /** The field, or the wandering light while nobody is there. */
+  get inhabited(): THREE.Texture { return this.wandered.read.texture; }
   get target(): THREE.WebGLRenderTarget { return this.field; }
 
   /** From a new people mask. */
@@ -120,7 +136,14 @@ export class BodyField {
     this.passes.draw(this.hold, this.held.write); this.held.swap();
   }
 
-  reset(): void { for (const t of [this.rough.read, this.rough.write, this.field, this.held.read, this.held.write]) this.passes.draw(this.fill, t); }
+  /** Every frame in Reverse, for the looks that are dark without anyone. */
+  stepWander(time: number, seconds: number): void {
+    const u = this.wander.uniforms;
+    u.uBefore.value = this.wandered.read.texture; u.uTime.value = time; u.uStep.value = seconds;
+    this.passes.draw(this.wander, this.wandered.write); this.wandered.swap();
+  }
 
-  dispose(): void { for (const item of [this.seeds, this.rough, this.field, this.held, this.seed, this.flood, this.resolve, this.soften, this.hold, this.fill]) item.dispose(); }
+  reset(): void { for (const t of [this.rough.read, this.rough.write, this.field, this.held.read, this.held.write, this.wandered.read, this.wandered.write]) this.passes.draw(this.fill, t); }
+
+  dispose(): void { for (const item of [this.seeds, this.rough, this.field, this.held, this.wandered, this.seed, this.flood, this.resolve, this.soften, this.hold, this.wander, this.fill]) item.dispose(); }
 }
