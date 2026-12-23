@@ -261,7 +261,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('shardAmount','Force',0,2,.01,.8,'Motion','How far the pieces travel.'),
   q('shardTumble','Tumble',0,1,.01,.4,'Motion','How far the pieces turn as they move.'),
   q('shardStagger','Stagger',0,1,.01,.5,'Motion','0 moves the whole wall at once, 1 sends the break travelling across it.'),
-  q('shardBeats','Breaks',1,16,1,2,'Motion','How many times the wall moves per loop.'),
+  q('shardBeats','Repeats',1,16,1,2,'Motion','How many times the wall moves per loop.'),
   q('shardX','Strike across',-1,1,.005,0,'Shape','Where the wall is struck.'),
   q('shardY','Strike height',-1,1,.005,0,'Shape','Where the wall is struck.'),
   q('shardGap','Cracks',0,1,.01,.15,'Shape','Width of the cracks when the wall is at rest.'),

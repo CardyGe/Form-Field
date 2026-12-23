@@ -28,7 +28,8 @@ vec4 holeDisc(vec3 at,vec3 go){
  float full=(.25+cloud)*fine*1.3,cover=clamp(edge*full,0.,1.);
  // Thin places are cooler, not greyer.
  tone+=.16*(1.-clamp(full,0.,1.))*min(1.,uHoleHues*2.);
- return vec4(hue5(clamp(tone,-.02,1e3)+(uHoleCycle==0.?max(0.,-tone):0.))*heat*beam*cover*uHolePower*1.6,cover*.92);
+ // Its light hides what lies behind it sooner than it fades, so no stars show through the near side.
+ return vec4(hue5(clamp(tone,-.02,1e3)+(uHoleCycle==0.?max(0.,-tone):0.))*heat*beam*cover*uHolePower*1.6,1.-pow(1.-cover*.92,9.));
 }
 vec3 holeSky(vec3 d,float px){
  vec3 c=vec3(0.);if(uHoleStars<=0.)return c;

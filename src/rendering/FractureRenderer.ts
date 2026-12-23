@@ -53,12 +53,11 @@ export class FractureRenderer {
         mat3 m=turnAbout(axis,turn);
         vec3 pivot=vec3(0.,0.,-.5*uThick*(.55+.45*r2)),at=m*(local-pivot)+pivot+vec3(home,0.)+shift;
         vAt=at;vNormal=m*normal;vLocal=vec3(home+position.xy,position.z);vHome=vec3(home,uWall);vEdge=aKind.xy;vOpen=open;vRand=r1;
-        float w=max((${EYE}*uZoom-at.z)/(${EYE}*uZoom),-1.);
+        float w=(${EYE}*uZoom-at.z)/(${EYE}*uZoom);
         vec2 screen=mat2(uRoll.x,-uRoll.y,uRoll.y,uRoll.x)*at.xy/uZoom*2./vec2(uAspect,1.);
-        vec2 view=(uInverse*vec3(screen/max(w,1e-3)*.5+.5,1.)).xy*2.-1.;
-        gl_Position=vec4(view*w,(clamp(w/6.,0.,1.)*2.-1.)*w,w);
-        // Pieces that reach the eye go past it.
-        if(w<.06)gl_Position=vec4(0.,0.,2.,1.);
+        // Kept undivided, so a piece that reaches the eye is cut cleanly as it goes past.
+        vec2 view=(uInverse*vec3(screen*.5+.5*w,w)).xy*2.-w;
+        gl_Position=vec4(view,(clamp(w/6.,0.,1.)*2.-1.)*w,w);
       }`,
     fragmentShader: /* glsl */`
       precision highp float;
@@ -84,7 +83,7 @@ export class FractureRenderer {
           // Each face is brightest at the lip nearest the strike and falls into shadow across the piece.
           vec2 in_=uStrike-vHome.xy;float lip=clamp(.5+dot(vLocal.xy-vHome.xy,in_/max(length(in_),1e-3))/uSize*.75,0.,1.);c*=.12+1.9*lip*lip;
           c+=hue5(tone+.3)*pow(1.-max(dot(n,eye),0.),3.)*.8*uFace;
-          float rim=exp(-(1.-vEdge.x)*26.);c+=mix(hue5(tone+.12),vec3(1.),.06)*rim*uRim*(.22+1.1*min(vOpen,1.2))*(.5+.5*uLight);
+          float rim=exp(-(1.-min(vEdge.x,1.))*26.);c+=mix(hue5(tone+.12),vec3(1.),.06)*rim*uRim*(.22+1.1*min(vOpen,1.2))*(.5+.5*uLight);
         }else{
           // Broken sides, lit from behind: hot at the back, dying away towards the front.
           float deep=clamp(-vLocal.z,0.,1.);c=mix(hue5(tone+.1),hue5(-uCycle*uTime+wall),deep*deep)*uLight*(.03+1.25*deep*deep*deep)*(.45+1.1*rough)*(.35+.65*min(1.,vOpen*2.+.3));
