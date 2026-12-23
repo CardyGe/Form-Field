@@ -68,7 +68,7 @@ const SCULPTURE_SHAPE_DEFAULTS = Object.fromEntries(parameterDefinitions('sculpt
   .map(({ key, default: value }) => [key,value]));
 const FRACTAL_DEFAULTS = Object.fromEntries(parameterDefinitions('fractal')
   .filter(({ key }) => !['cycles','saturation','hue','colorMode','colorSteps','colorMix'].includes(key)).map(({ key, default: value }) => [key, value]));
-const LIQUID_UNIFORMS = ['scale','drift','warp','breathing','shimmer','thickness','outline','backgroundOpacity','crowding','dimple','rim','floaters','farLayer','farBlur','refraction','wash','vein','merge','press','pressRadius','pressPulse','pressX','pressY','vignette','focus','fringe','grain'];
+const LIQUID_UNIFORMS = ['dropLight','scale','drift','warp','breathing','shimmer','thickness','outline','backgroundOpacity','crowding','dimple','rim','floaters','farLayer','farBlur','refraction','wash','vein','merge','press','pressRadius','pressPulse','pressX','pressY','vignette','focus','fringe','grain'];
 const LIQUID_DEFAULTS = Object.fromEntries(parameterDefinitions('liquid').filter(({ key }) => LIQUID_UNIFORMS.includes(key)).map(({ key, default: value }) => [key, value]));
 /** Baked droplet layouts kept ready; switching between a few looks does not rebuild them. */
 const LIQUID_LAYOUTS = 4;

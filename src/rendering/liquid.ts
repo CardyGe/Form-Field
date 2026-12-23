@@ -28,7 +28,7 @@ uniform float uAspect, uPhase, uSeed;
 uniform float uScale, uDrift, uWarp, uBreathing, uShimmer, uThickness, uOutline, uBackgroundOpacity;
 uniform float uCrowding, uDimple, uRim, uFloaters, uFarLayer, uFarBlur, uRefraction;
 uniform float uVignette, uFocus, uFringe, uGrain;
-uniform float uWash, uVein, uMerge, uPress, uPressRadius, uPressPulse, uPressX, uPressY;
+uniform float uDropLight, uWash, uVein, uMerge, uPress, uPressRadius, uPressPulse, uPressX, uPressY;
 const float TAU = 6.28318530718;
 const float TILE = ${f(LIQUID_TILE)}, BINS = ${f(LIQUID_BINS)}, SLOTS = ${f(LIQUID_SLOTS)}, RMAX = ${f(LIQUID_MAX_RADIUS)};
 // How far a crowded droplet may grow, and the gap it keeps from a larger neighbour.
@@ -54,6 +54,8 @@ vec3 ramp(float h) {
   c=mix(c,uPalette[2],smoothstep(.34,.70,h));
   return mix(c,uPalette[3],smoothstep(.70,1.,h));
 }
+// Shade by deepening the hue, so dim yellow turns amber rather than olive.
+vec3 deepen(vec3 c, float v) { return pow(max(c,vec3(1e-4)),vec3(1.+1.5*max(1.-v,0.)))*v; }
 float smax(float a, float b, float k) { float h=max(k-abs(a-b),0.)/k; return max(a,b)+h*h*k*.25; }
 float smin(float a, float b, float k) { float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
 
@@ -190,7 +192,33 @@ void main() {
   float focus=uFocus*.005*(.65+.35*sin(uPhase+1.));
   Cell cell=cells(q,px,uCrowding,uMerge,focus);
   float h=clamp(thickness(cell,uDimple,uRim,px+focus)*(1.+1.6*squeeze),0.,1.);
-  vec3 color=shade(ramp(h),cell,px);
+  float separate=1.-cell.merged;
+  if(uDropLight>0.) {
+    // Colour hangs in the oil in slow folds, so no drop is one flat tone.
+    vec2 fold=q*mix(9.,4.5,cell.merged)+3.*flow(q*2.6+cell.id*7.*separate,z+61.);
+    float marble=noise(vec3(fold,z+67.));
+    float deep=h*(.42+.85*smoothstep(.15,.85,marble));
+    // A joined blob runs back down the ramp towards its edge.
+    deep*=mix(1.,.25+.75*smoothstep(0.,.045,cell.inside),cell.merged);
+    h=clamp(mix(h,deep,uDropLight),0.,1.);
+  }
+  vec3 oil=ramp(h);
+  // One separate drop in four is dyed with the wash colour.
+  float dyed=uDropLight*separate*smoothstep(.72,.76,fract(cell.id*17.7));
+  oil=mix(oil,uPalette[4]+(uPalette[4]*(1.-uPalette[4])*1.4+.10)*h*h,dyed);
+  vec3 color=shade(oil,cell,px);
+  if(uDropLight>0.) {
+    // A lamp from the upper left: shadow just inside the near rim, light focused
+    // on the far side as through a lens, and a glint near the lamp.
+    vec2 lamp=vec2(-.56,.83);
+    float across=dot(cell.out2,lamp)*cell.edge*separate;
+    float focused=smoothstep(.15,.95,-across), body=.80-.26*across+.34*focused;
+    vec3 glass=deepen(color,clamp(body,0.,1.1))+mix(uPalette[3],color,dyed*.7)*focused*focused*.30;
+    vec2 at=cell.out2*cell.edge-lamp*.56;
+    float glint=exp(-dot(at,at)*90.)*smoothstep(.008,.03,cell.size)*separate;
+    glass+=mix(uPalette[3],vec3(1.),.5)*glint*.45;
+    color=mix(color,glass,uDropLight);
+  }
   // Colour fringe: the lens splits colour towards the edge of the frame, warm
   // on the outer side of each rim and violet on the inner side.
   float side=dot(cell.out2,normalize(lens+1e-5))*min(length(lens)*1.6,1.);
