@@ -98,6 +98,9 @@ try {
   while (Date.now() < until) { s = await stats(); if (s?.meridian && Object.keys(s.meridian).length >= 3 && Object.values(s.meridian).every(m => m.frames > 10)) break; await sleep(500); }
   if (!s?.meridian || Object.keys(s.meridian).length < 3) throw new Error(`the restored show is not playing on the wall: ${JSON.stringify(s)}`);
   log(`the installation restored the show: ${Object.keys(s.meridian).length} Meridian sources on the wall`);
+  // The limiters are part of the soak: they run only while the Output guard is on.
+  await studio.getByRole('button', { name: 'Output guard off', exact: true }).click({ timeout: 15000 });
+  await wall.waitForFunction(() => window.__mapStats?.flashGuard?.on, null, { timeout: 10000 });
   await studio.waitForFunction(() => !!window.__studioTest?.react, null, { timeout: 15000 });
   await studio.evaluate(() => window.__studioTest.react.testBeat(true));
 

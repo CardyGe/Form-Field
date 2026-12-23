@@ -19,7 +19,7 @@ export interface DrawOptions {
   solo?: string[]; operator?: boolean;
   /** Editing against the real surface: a yellow outline and big black-and-white corner squares for these shapes. ring -1 is the outline; index is the chosen point. */
   marks?: { ids: string[]; ring: number; index: number | null } | null;
-  /** The wall's Output guard. Off unless the operator has turned it on for this session. */
+  /** The wall's Output guard: the one switch for every flash limiter on the wall. Off unless the operator has turned it on for this session. */
   flashGuard?: boolean;
 }
 /**

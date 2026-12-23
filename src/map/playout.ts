@@ -97,7 +97,7 @@ const DIMMED_BELOW = .95;
 
 /**
  * An output's last second, for the operator: the frames that showed a new picture, the refreshes missed (counted against
- * the display's own rate, so a 30 Hz projector misses none), and whether the always-on flash limiter dimmed the picture.
+ * the display's own rate, so a 30 Hz projector misses none), and whether the flash limiter dimmed the picture.
  */
 export class FrameTally {
   fps = 0; dropped = 0; dimmed = false;

@@ -1564,8 +1564,8 @@ try {
     return { changes: worst, flashes: Math.ceil(worst / 2), frames: series.length, fps: Math.round(series.length / ((times.at(-1) - times[0]) / 1000)), step: +biggest.toFixed(3), rise: +rise.toFixed(3), riseArea: +riseArea.toFixed(3), peak: +peak.toFixed(3), swing: +(top - bottom).toFixed(3) };
   }, [ms, step]);
   const meridianReport = {};
-  // The always-on wall flash limiter runs on every show. Only an unlimited baseline is filmed with it off, through a hook
-  // that exists only in the check window; it is always switched back on.
+  // The basic wall flash limiter runs while the Output guard is on. A hook that exists only in the check window leaves it out,
+  // to cost the other limiter alone; it is always switched back on.
   const wallLimiter = on => output.evaluate(on => window.__mapWallLimiter(on), on);
   const unlimited = async run => { await wallLimiter(false); try { return await run(); } finally { await wallLimiter(true); } };
   // An earlier check closed the projector window.
@@ -1578,6 +1578,26 @@ try {
     await studio.getByRole('button', { name: 'Close output' }).waitFor({ timeout: 10000 });
     output.on('pageerror', e => errors.push(String(e)));
   }
+
+  // The Output guard is the one switch for every limiter on the wall: off at launch, on for the guarded checks below.
+  const outputGuard = async on => {
+    const now = await studio.getByRole('button', { name: 'Output guard on', exact: true }).count() > 0;
+    if (now === on) return;
+    if (!on) studio.once('dialog', d => d.accept());
+    await studio.getByRole('button', { name: now ? 'Output guard on' : 'Output guard off', exact: true }).click();
+    await studio.getByRole('button', { name: on ? 'Output guard on' : 'Output guard off', exact: true }).waitFor();
+  };
+  // A baseline is filmed as a performer sees it with the Output guard off: nothing may touch the picture.
+  const unguarded = async run => {
+    await outputGuard(false);
+    try {
+      const seen = await run(), stats = await output.evaluate(() => window.__mapStats);
+      assert.deepEqual(stats.wallLimiter, { on: false, gain: 1, redScale: 1, lowestGain: 1, lowestRedScale: 1 }, 'a limiter ran with the Output guard off');
+      assert.ok(!stats.flashGuard?.on, "a layer's guard reached the wall with the Output guard off");
+      return seen;
+    } finally { await outputGuard(true); }
+  };
+  await outputGuard(true);
 
   await check('Meridian plays on the real wall, reacts to the test beat, and the operator window alone holds the sound input', async () => {
     await openFile('calm');
@@ -1605,6 +1625,16 @@ try {
     meridianReport.proofLit = +lit.toFixed(4);
   });
 
+  await check('a saved look with its own guard on does nothing to the wall until the Output guard is on', async () => {
+    assert.equal((await studio.locator('.status-line .sl-guard').textContent()).trim(), 'Meridian flash guard on');
+    await unguarded(async () => {
+      await meridianStats(s => s.flashGuard && !s.flashGuard.on, "the layer's guard is still on", 4000);
+      assert.equal((await studio.locator('.status-line .sl-guard').textContent()).trim(), 'Meridian flash guard off');
+      assert.equal(await studio.locator('.map-flash-guard').count(), 0, 'the footer warns about a guard that is simply off');
+    });
+    await meridianStats(s => s.flashGuard?.on && s.wallLimiter?.on, 'the guards did not come back with the Output guard', 4000);
+  });
+
   await check('two shapes sharing a source show the same picture', async () => {
     const same = await output.evaluate(() => {
       const c = document.querySelector('canvas'), o = new OffscreenCanvas(c.width, c.height), x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0);
@@ -1627,10 +1657,10 @@ try {
     const untouched = await output.evaluate(() => window.__mapGuardProbe());
     assert.equal(untouched?.changedBytes, 0, `the limiter changed a calm picture: ${JSON.stringify(untouched)}`);
     assert.equal(await studio.locator('.map-flash-guard').count(), 0, 'a calm wall says it is limiting');
-    // The always-on limiter, stacked after Meridian's guard, never corrected the calm wall: its output pass is then exact.
+    // The basic limiter, stacked after Meridian's guard, never corrected the calm wall: its output pass is then exact.
     const wall = await output.evaluate(() => window.__mapStats.wallLimiter);
-    assert.ok(wall?.on && wall.lowestGain === 1 && wall.lowestRedScale === 1, `the always-on limiter dimmed a calm wall: ${JSON.stringify(wall)}`);
-    // A whole 1080p wall frame with both limiters, and with the always-on one off, for the cost of stacking them.
+    assert.ok(wall?.on && wall.lowestGain === 1 && wall.lowestRedScale === 1, `the basic limiter dimmed a calm wall: ${JSON.stringify(wall)}`);
+    // A whole 1080p wall frame with both limiters, and with the basic one off, for the cost of stacking them.
     const both = await output.evaluate(() => window.__mapProbeFrame());
     const guardOnly = await unlimited(() => output.evaluate(() => window.__mapProbeFrame()));
     meridianReport.calm = { changedBytes: untouched.changedBytes, wallLowestGain: wall.lowestGain, wallLowestRedScale: wall.lowestRedScale, gpuMedianMs: untouched.medianMs, gpuWorstMs: untouched.worstMs, cpuMs: seen.at(-1).cpuMs, fps: (await output.evaluate(() => window.__mapStats.fps)), frame1080: { bothLimiters: both, guardOnly } };
@@ -1695,8 +1725,8 @@ try {
   await check('a mixed Dense, Pulse and Evolve strobe is brought within the limit in real wall pixels, inside the stage corners', async () => {
     await openFile('strobe-off');
     await meridianStats(s => s.meridian?.dense && s.meridian?.pulse && s.meridian?.evolve?.frames > 10, 'the strobe show is not playing');
-    // The baseline has no limiter at all: Meridian's guard is off in this show and the always-on limiter is switched off.
-    const off = await unlimited(async () => { await sleep(800); return captureFlashes(4000); });
+    // The baseline has no limiter at all: the Output guard is off.
+    const off = await unguarded(async () => { await sleep(800); return captureFlashes(4000); });
     assert.ok(off.flashes >= 4, `the check is not strobing without any limiter: ${JSON.stringify(off)}`);
     // Off is the default and no warning: the footer stays quiet and the status line says so plainly.
     assert.equal(await studio.locator('.map-flash-guard').count(), 0, 'a guard that is simply off warns in the footer');
@@ -1745,7 +1775,7 @@ try {
     await reactReady();
     await meridianStats(s => s.meridian?.ev?.frames > 10, 'the burst show is not playing');
     // Filmed with no limiter at all, as the strobe baseline is.
-    const raw = await unlimited(async () => { await playBursts(BURSTS[3]); await sleep(500); try { return await captureFlashes(4000); } finally { await stopBursts(); } });
+    const raw = await unguarded(async () => { await playBursts(BURSTS[3]); await sleep(500); try { return await captureFlashes(4000); } finally { await stopBursts(); } });
     assert.ok(raw.changes > 6, `the check is not over the limit without any limiter: ${JSON.stringify(raw)}`);
     meridianReport.bursts = { raw };
     await openFile('burst-on');
@@ -1867,41 +1897,24 @@ try {
     assert.ok(after.meridian.ev.frames > framesBefore, 'the source restarted instead of carrying on');
   });
 
-  await check('a show with no Meridian has no Meridian guard, strobes without a limiter, and the always-on limiter holds it', async () => {
+  await check('a show with no Meridian strobes untouched with the Output guard off, and is held with it on', async () => {
     await openFile('plain');
     await reactReady();
     await meridianStats(s => s.flashGuard === null, 'the guard is present in a show without Meridian');
     const timer = await studio.evaluate(() => { let on = false; window.__plainStrobe = setInterval(() => { on = !on; window.__studioTest.react.midi([0xb0, 20, on ? 127 : 0]); }, 100); return true; });
     assert.ok(timer);
-    let raw, seen, wall, guarded;
-    // The area guard is the first limiter on a show without Meridian; switched off here, the always-on limiter must hold the strobe alone.
-    // The Output guard is off at every launch, so the first call may find it already off.
-    const areaGuard = async on => {
-      const now = await studio.getByRole('button', { name: 'Output guard on', exact: true }).count() > 0;
-      if (now === on) return;
-      if (!on) studio.once('dialog', d => d.accept());
-      await studio.getByRole('button', { name: now ? 'Output guard on' : 'Output guard off', exact: true }).click();
-      await studio.getByRole('button', { name: on ? 'Output guard on' : 'Output guard off', exact: true }).waitFor();
-    };
+    let raw, guarded;
     try {
-      await areaGuard(false);
-      raw = await unlimited(async () => { await sleep(600); return captureFlashes(3000); });
-      await wallLimiter(true);
-      await sleep(1500);
-      seen = await captureFlashes(3000);
-      wall = await output.evaluate(() => window.__mapStats.wallLimiter);
-      await areaGuard(true);
+      raw = await unguarded(async () => { await sleep(600); return captureFlashes(3000); });
       await sleep(1500);
       guarded = await captureFlashes(3000);
     } finally { await studio.evaluate(() => clearInterval(window.__plainStrobe)); }
-    assert.ok(raw.flashes >= 4, `the plain strobe did not run without a limiter: ${JSON.stringify(raw)}`);
-    assert.ok(wall.on && (wall.lowestGain < 1 || wall.lowestRedScale < 1), `the always-on limiter did not act: ${JSON.stringify(wall)}`);
-    assert.ok(seen.flashes <= 3, `the always-on limiter let the plain strobe through: ${JSON.stringify(seen)}`);
-    assert.ok(guarded.flashes <= 3, `with the area guard back on, the plain strobe got through: ${JSON.stringify(guarded)}`);
+    assert.ok(raw.flashes >= 4, `the plain strobe did not run with the Output guard off: ${JSON.stringify(raw)}`);
+    assert.ok(guarded.flashes <= 3, `the plain strobe got through the Output guard: ${JSON.stringify(guarded)}`);
     // A steady full-white shape comes back exactly white once the limiter has let go.
     await react('midi', [0xb0, 20, 127]);
-    await meridianStats(s => s.wallLimiter?.gain === 1 && s.wallLimiter?.redScale === 1, 'the always-on limiter did not let go of a steady picture', 15000);
-    // The area guard lets go of each held cell over its own recovery time, after the always-on limiter has.
+    await meridianStats(s => s.wallLimiter?.gain === 1 && s.wallLimiter?.redScale === 1, 'the basic limiter did not let go of a steady picture', 15000);
+    // The area guard lets go of each held cell over its own recovery time, after the basic limiter has.
     let full;
     for (const until = Date.now() + 15000; ; await sleep(250)) {
       full = await sample(output, [[.5, .5]]);
@@ -1910,7 +1923,7 @@ try {
     assert.deepEqual(full.colours[0], [255, 255, 255], 'a full-brightness white shape is not exactly white');
     assert.equal((await output.evaluate(() => window.__mapStats.flashGuard)), null);
     assert.equal(await studio.locator('.map-flash-guard').count(), 0);
-    meridianReport.plain = { unlimited: raw, limited: seen, wall, areaGuarded: guarded };
+    meridianReport.plain = { unguarded: raw, guarded };
     await react('midi', [0xb0, 20, 0]);
     await clearStage();
   });
