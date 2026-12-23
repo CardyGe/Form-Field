@@ -14,6 +14,11 @@ float raySmoke(vec2 q,float own){
 // Light thins as it spreads and as the haze swallows it.
 float rayFade(float r){return exp(-r*mix(3.2,.12,uRayReach))/(r+.22);}
 // at runs -1 to 1 across the lit part.
+// A scanned laser is never even: fine rays fan out from the lamp, and the mirror lingers at the two ends of its swing.
+float rayScan(float at,float own){
+ float n=wrapNoise(vec2(at*34.+70.,own*7.+1.),vec2(4096.))*.6+wrapNoise(vec2(at*110.+230.,own*3.+9.),vec2(4096.))*.4,k=mix(1.,.25,uRayThick);
+ return mix(1.,.35+1.9*n*n,.85*k)+2.6*k*exp(-abs(abs(at)-uRayOpen*.985)*70.);
+}
 float rayMask(float at,float shift){
  float soft=.02+.25*uRayThick,lit=1.-smoothstep(uRayOpen-soft,uRayOpen+soft*.2,abs(at));
  if(uRaySlits>=.5){float x=at*uRaySlits*.5+shift,duty=.16+.5*uRayThick,w=max(.04+.2*uRayThick,.0);lit*=smoothstep(duty+w,duty-w,abs(fract(x)-.5)*2.);}
@@ -55,7 +60,7 @@ void main(){
     float a=share*uRaySpread*1.35+sway*.3;vec3 mid=aim*cos(a)+up*sin(a),flat_=up*cos(a)-aim*sin(a);
     float facing=dot(rayDir,flat_),t=-dot(w,flat_)/(abs(facing)<1e-5?1e-5:facing);
     if(t>0.){vec3 v=w+rayDir*t;float r=length(v),x=dot(v,side),y=dot(v,mid),turned=atan(x,y);
-     lean=turned*.18;got=rayMask(turned/1.5,rayTime*uRayDrift*uMotion)*rayFade(r)*raySmoke(vec2(x,y),i+own)*exp(-t*.12)*.055/sqrt(facing*facing+thick);}
+     lean=turned*.18;got=rayMask(turned/1.5,rayTime*uRayDrift*uMotion)*rayScan(turned/1.5,i+own)*rayFade(r)*raySmoke(vec2(x,y),i+own)*exp(-t*.12)*smoothstep(0.,.35,t)*.05/sqrt(facing*facing+thick);}
     if(uRayFloor>0.&&under>0.){vec3 v=ground-at;float d=dot(v,flat_),y=dot(v,mid),band=.006+under*rayPx+.03*uRayThick;
      got+=uRayFloor*(exp(-d*d/(band*band))*.9+.05*exp(-abs(d)*7.))*rayMask(atan(dot(v,side),y)/1.5,rayTime*uRayDrift*uMotion)*rayFade(length(v));}
    }else if(uRayForm<1.5){
@@ -67,24 +72,24 @@ void main(){
      float t=(-B+(h==0?-1.:1.)*sqrt(D))/A;if(t<=0.)continue;
      vec3 v=w+rayDir*t;float along=dot(v,axis);if(along<=0.)continue;
      float r=length(v),facing=abs(dot(rayDir,normalize(axis*along-c2*v))),round_=atan(dot(v,side),dot(v,up))/PI,ring=fract(round_*.5+i*.31+rayTime*uMotion*(mod(i,2.)<.5?1.:-1.))*2.-1.;
-     float lit=uRayOpen>=.995&&uRaySlits<.5?1.:rayMask(ring*min(1.,.995),0.);
-     got+=lit*rayFade(r)*raySmoke(vec2(round_*3.+4.,r*1.6),i+own)*exp(-t*.12)*.075*facing/(facing*facing+.02+thick);
+     float lit=uRayOpen>=.995&&uRaySlits<.5?1.:rayMask(ring,0.)*rayScan(ring,i+own);
+     got+=lit*rayFade(r)*raySmoke(vec2(round_*3.+4.,r*1.6),i+own)*exp(-t*.12)*smoothstep(0.,.35,t)*.06*facing/(facing*facing+.02+thick);
     }
     if(uRayFloor>0.&&under>0.){vec3 v=ground-at;float r=length(v),d=(acos(clamp(dot(v,axis)/r,-1.,1.))-open)*r,band=.006+under*rayPx+.03*uRayThick;got+=uRayFloor*exp(-d*d/(band*band))*rayFade(r)*.9;}
    }else{
     // A single beam: how close the ray passes to its line.
-    float g=i*2.39996+TAU*uRaySpin*rayTime*uMotion*.0,a=uRaySpread*1.35*sqrt((i+.5)/max(n,1.))+sway*.16;
+    float g=i*2.39996,a=uRaySpread*1.35*sqrt((i+.5)/max(n,1.))+sway*.16;
     vec3 d=normalize(aim*cos(a)+(side*cos(g)+up*sin(g))*sin(a));
     float b=dot(rayDir,d),wd=dot(w,d),wr=dot(w,rayDir),den=max(1.-b*b,1e-4),s=max((wd-b*wr)/den,0.),t=max(s*b-wr,0.);
     float gap=length(w+rayDir*t-d*s),real=.0035+.05*uRayThick*(.4+s*.6),wide=max(real,t*rayPx*.8);
-    got=(exp(-gap*gap/(wide*wide))*real/wide+.05*real/(gap+real))*rayFade(s)*raySmoke(vec2(s*1.5,gap*3.+.2),i+own)*1.1/sqrt(den+.03);
+    got=(exp(-gap*gap/(wide*wide))*real/wide+.05*real/(gap+real))*rayFade(s)*raySmoke(vec2(s*1.5,gap*3.+.2),i+own)*1.1/sqrt(den+.03)*smoothstep(0.,.35,t)*min(1.,s*9.);
     if(uRayFloor>0.&&under>0.&&d.y<-.05){vec3 spot=at+d*((-.98-at.y)/d.y)-ground;got+=uRayFloor*.9*exp(-dot(spot,spot)/(.004+.05*uRayThick));}
    }
    if(got>0.)light+=on*got*(lean!=0.?hue5((i/max(n,1.)+float(l)*.21+lean)*uRayHues-uRayCycle*rayTime):tint);
   }
   // The lamp itself, and the haze lit close round it.
   float ahead=max(dot(-w,rayDir),0.),off=length(w+rayDir*ahead);vec3 glare=hue5((float(l)*.21+.04)*uRayHues-uRayCycle*rayTime);
-  light+=uRayLamp*step(1e-4,ahead)*(mix(glare,vec3(1.),.6)*.0016/(off*off+.0004)+glare*.035/(off+.06))*(uRayForm<1.5?1.:.8);
+  light+=uRayLamp*step(1e-4,ahead)*(mix(glare,vec3(1.),.6)*.0016/(off*off+.0004)+glare*.0045/(off*off+.02))*(uRayForm<1.5?1.:.8);
  }
- outputLight(light*uRayPower*2.2);
+ outputLight(light*uRayPower*4.);
 }`;

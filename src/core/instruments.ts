@@ -245,6 +245,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('naveRuns','Wave speed',-8,8,1,2,'Motion','Waves that pass you per loop, coming or going.'),
   q('naveLight','Hidden light',0,3,.01,1.2,'Material','Light that hides behind each arch and washes the wall.'),
   q('naveWash','Wash',.05,1,.01,.35,'Material','How far the light spreads along the wall.'),
+  q('naveUp','Uplight',0,1,.01,.7,'Material','Stands the lamps on the floor, so the light climbs the walls and fades towards the roof.'),
   q('naveNeon','Neon edge',0,2,.01,.25,'Material','A line of light round the edge of each arch.'),
   q('naveMist','Mist',0,1,.01,.35,'Material','Glowing air that fills the far end of the hall.'),
   q('naveFloor','Floor',0,1,.01,.75,'Material','How much the wet floor mirrors. 0 leaves it black.'),

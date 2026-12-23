@@ -18,13 +18,16 @@ vec3 naveHue(float z){return hue5(z*.11*uNaveHues-uNaveCycle*naveTime+.02);}
 float naveLit(float z){
  float w=.5+.5*cos(TAU*(z*uNaveWaves+uNaveRuns*naveTime));return uNaveLight*mix(1.,.05+1.9*w*w*w,uNavePulse);
 }
-float naveGrain(vec2 q){
- if(uNaveStone<=0.)return 1.;
+// Grain fades with distance, before it could shimmer.
+float naveGrain(vec2 q,float z){
+ float much=uNaveStone*exp(-z*.28);if(much<=.004)return 1.;
  float n=.5*wrapNoise(q*vec2(9.,11.),vec2(4096.))+.3*wrapNoise(q*vec2(23.,19.)+7.,vec2(4096.))+.2*wrapNoise(q*61.,vec2(4096.));
  vec2 cut=vec2(q.x*2.,q.y*4.);cut.x+=.5*mod(floor(cut.y),2.);vec2 e=abs(fract(cut)-.5);
  float joint=smoothstep(.5,.485,e.x)*smoothstep(.5,.47,e.y);
- return mix(1.,(.35+1.15*n)*mix(.35,1.,joint),uNaveStone);
+ return mix(1.,(.35+1.15*n)*mix(.35,1.,joint),much);
 }
+// Lamps stand on the floor: the light climbs the walls and dies away towards the roof.
+float naveUp(float y){return mix(1.,.10+1.75*exp(-max(y-naveLow(),0.)*2.6),uNaveUp);}
 vec2 naveCentre(float z){return vec2(uNaveBend,uNaveRise)*z*z*.045;}
 vec3 nave(vec2 p){
  float run=uNaveTravel*naveTime*uMotion,gap=uNaveGap,rib=gap*uNaveRib,open=naveLow(),ph=TAU*naveTime;
@@ -40,11 +43,12 @@ vec3 nave(vec2 p){
   vec2 c=naveCentre(max(back,0.));float a=uNaveTwist*max(back,0.)*.22;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));
   vec2 q=r*(at-c),s=r*m;
   float lit=naveLit(back),before=naveLit(back-gap);vec3 hue=naveHue(back),hueBefore=naveHue(back-gap);
-  if(front>z){// Reached the face of this arch.
+  if(k>=0){// Reached the face of this arch.
    vec2 there=q;float d=naveArch(there);
    if(d>0.){
-    float fall=uNaveWash*gap/(uNaveWash*gap+gap-rib);
-    vec3 face=hueBefore*before*fall*fall*(.25+1.2*smoothstep(0.,uNaveStep,d))*naveGrain(there+vec2(3.,1.));
+    // Lit from the bay in front of it: dark at its own edge, brightest where the arch before it cuts across.
+    float seen=min(uNaveStep,max(.012,min(uNaveWide*.5,.6)*(gap-rib)/max(front-gap+rib,.05))),v=clamp(d/seen,0.,1.25);
+    vec3 face=hueBefore*before*(.012+1.15*pow(v,mix(4.5,1.2,uNaveWash)))*naveUp(there.y)*naveGrain(there+vec2(3.,1.),front);
     face+=hue*uNaveNeon*(3.2*exp(-d*d*9000.)+.35*exp(-d*22.))*(.35+.65*min(lit,1.6));
     return light+through*face*exp(-z*.02);
    }
@@ -61,14 +65,14 @@ vec3 nave(vec2 p){
      float hitZ=z+span*hi;vec2 hit=q+s*span*hi;vec3 wall;
      if(part==0){
       // The underside of the arch: dark, with a sheen that runs to its back edge.
-      float edge=(back-hitZ)/rib;wall=hue*lit*.28*exp(-edge*4.)+hueBefore*before*.05*exp(-(1.-edge)*3.);wall+=hue*uNaveNeon*(.9*exp(-(1.-edge)*rib*26.))*(.35+.65*min(lit,1.6));
-      wall*=naveGrain(vec2(hitZ+run*gap,hit.y));
+      float edge=(back-hitZ)/rib;wall=hue*lit*.28*exp(-edge*4.)*naveUp(hit.y)+hueBefore*before*.05*exp(-(1.-edge)*3.);wall+=hue*uNaveNeon*(.9*exp(-(1.-edge)*rib*26.))*(.35+.65*min(lit,1.6));
+      wall*=naveGrain(vec2(hitZ+run*gap,hit.y),hitZ);
      }else{
       float from=hitZ-back,w=uNaveWash*gap,near=w/(w+from),other=w/(w+gap-rib-(hitZ-back));
       wall=hue*lit*near*near*2.6+naveHue(next+rib)*naveLit(next+rib)*other*other*.12;
       // Corners gather shade.
-      wall*=.55+.45*smoothstep(0.,.3,hit.y-open);
-      wall*=naveGrain(vec2(hitZ+run*gap,abs(hit.x)>uNaveWide*.45?hit.y:hit.x));
+      wall*=naveUp(hit.y);
+      wall*=naveGrain(vec2(hitZ+run*gap,abs(hit.x)>uNaveWide*.45?hit.y:hit.x),hitZ);
      }
      return light+through*wall*exp(-hitZ*.02);
     }
@@ -85,7 +89,7 @@ vec3 nave(vec2 p){
    }
   }
   float close=smoothstep(-.6,.05,naveArch(q)-uNaveStep*.4);
-  light+=through*hue*lit*uNaveMist*.11*(.12+.88*close*close)*min(gap,1.6);
+  light+=through*hue*lit*uNaveMist*.10*(.05+.95*close*close*close)*naveUp(q.y)*min(gap,1.6);
   mat2 b=mat2(cos(a),sin(a),-sin(a),cos(a));at=b*q+c;m=b*s;
  }
  return light+through*naveHue(z)*uNaveMist*uNaveLight*.45;
