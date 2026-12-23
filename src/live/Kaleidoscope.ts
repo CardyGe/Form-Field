@@ -1,29 +1,23 @@
 /**
- * Kaleidoscope in Live: folds the camera or a playing video through the Studio's shader.
+ * Kaleidoscope in Live: folds the people, or a playing video, through the Studio's shader.
  *
- * The newest frame is kept, in linear colour with a mip chain, in a target only this look
- * writes. Tracking blanks its own copy when a source goes away, so this one is what holds the
- * picture until frames return.
+ * What is folded is kept in linear colour with a mip chain, in a target only this look writes. Tracking blanks its own
+ * copy of a video when it goes away, so this one is what holds the picture until frames return.
  */
 import * as THREE from 'three';
 import { parameterDefinitions } from '../core/project';
 import { kaleidoscopeImageFit } from '../rendering/KaleidoscopeRenderer';
-import { kaleidoscopeFragment, kaleidoscopeUniforms } from '../rendering/kaleidoscope-glsl';
+import { kaleidoscopeUniforms } from '../rendering/kaleidoscope-glsl';
+import { aimFragment, foldFragment, jewelFragment } from './kaleidoscope-shaders';
+import { setRamp } from './recolour';
 import type { Layer } from '../shared/types';
 import type { Look, TrackingFeed } from './look';
-import type { Passes } from './passes';
+import type { Pair, Passes } from './passes';
 import type { LiveSettings } from './settings';
 
 const TAU = Math.PI * 2;
 /** Spin and Zoom are measured per this many seconds. */
 export const RATE_SECONDS = 8;
-
-const linearFragment = /* glsl */`
-uniform sampler2D uImage;
-void main() {
-  vec3 c = clamp(texture2D(uImage, vUv).rgb, 0., 1.);
-  gl_FragColor = vec4(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), 1.);
-}`;
 
 /**
  * One step of a motion that repeats every 1. Keeping it inside 0..1 holds float precision over
@@ -49,7 +43,9 @@ export function liveKaleidoscopeUniforms(k: LiveSettings['kaleidoscope'], spinPh
 export class Kaleidoscope implements Look {
   private readonly picture: THREE.WebGLRenderTarget;
   private readonly held: THREE.WebGLRenderTarget;
-  private readonly linear: THREE.ShaderMaterial;
+  private readonly aim: Pair;
+  private readonly aiming: THREE.ShaderMaterial;
+  private readonly jewel: THREE.ShaderMaterial;
   private readonly material: THREE.ShaderMaterial;
   private hasFrame = false;
   private spin = 0;
@@ -62,28 +58,32 @@ export class Kaleidoscope implements Look {
       minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true,
     });
     this.held.texture.colorSpace = THREE.NoColorSpace;
-    this.linear = passes.material(linearFragment, { uImage: { value: null } });
+    this.aim = passes.pair(1, 1, { float: true, nearest: true });
+    this.aiming = passes.material(aimFragment, { uPeople: { value: null }, uBefore: { value: null }, uReady: { value: 0 }, uStep: { value: 0 } });
+    this.jewel = passes.material(jewelFragment, { uImage: { value: null }, uBody: { value: null }, uAim: { value: null }, uTime: { value: 0 }, uPlain: { value: 0 }, uRamp: { value: null }, uRampShift: { value: 0 } });
     const uniforms: Record<string, THREE.IUniform> = {
-      uView: { value: new THREE.Matrix3() }, uAspect: { value: width / height },
+      uAim: { value: null }, uBody: { value: null }, uReverse: { value: 0 }, uAspect: { value: width / height },
       uKHasImage: { value: 0 }, uKImage: { value: null }, uKImageFit: { value: new THREE.Vector2(1, 1) },
       uKHistory: { value: null }, uKAssociated: { value: 1 }, uKEmpty: { value: 1 }, uKFeedback: { value: 0 }, uKGain: { value: 0 },
       uKPalette: { value: Array.from({ length: 6 }, () => new THREE.Color(0, 0, 0)) },
     };
     for (const [key, value] of Object.entries(liveKaleidoscopeUniforms({ group: 0, sectors: 6, cell: 1, spiral: false, spin: 0, zoom: 0 }, 0, 0))) uniforms[key] = { value };
-    this.material = passes.material(kaleidoscopeFragment, uniforms);
+    this.material = passes.material(foldFragment, uniforms);
   }
 
   get output(): THREE.Texture { return this.picture.texture; }
 
-  step(seconds: number, _time: number, feed: TrackingFeed, settings: LiveSettings): void {
+  step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings): void {
     const k = settings.kaleidoscope;
     this.spin = advancePhase(this.spin, k.spin, seconds);
     this.zoom = advancePhase(this.zoom, k.zoom, seconds);
     // Not `fresh`: that needs two close frames to compare, so a slow source would never appear.
     // A new or cleared look starts from the frame Tracking holds, so a stopped source is not left dark.
-    if (feed.newImage || (!this.hasFrame && feed.hasImage)) this.capture(feed.camera);
+    const plain = settings.source.kind === 'file' && !feed.reverse;
+    if (plain ? feed.newImage || (!this.hasFrame && feed.hasImage) : this.hasFrame || feed.hasImage) this.capture(seconds, time, feed, settings, plain);
     const u = this.material.uniforms;
     for (const [key, value] of Object.entries(liveKaleidoscopeUniforms(k, this.spin, this.zoom))) u[key].value = value;
+    u.uAim.value = this.aim.read.texture; u.uBody.value = feed.body; u.uReverse.value = feed.reverse ? 1 : 0;
     u.uAspect.value = this.picture.width / this.picture.height;
     u.uKEmpty.value = this.hasFrame ? 0 : 1;
     u.uKHasImage.value = this.hasFrame ? 1 : 0;
@@ -94,11 +94,18 @@ export class Kaleidoscope implements Look {
   }
 
   /** The feed's texture changes every frame and can change size when a source reopens. */
-  private capture(camera: THREE.Texture): void {
-    const { width, height } = camera.image as { width: number; height: number };
+  private capture(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings, plain: boolean): void {
+    const { width, height } = plain ? feed.camera.image as { width: number; height: number } : { width: 1280, height: 720 };
     if (width > 0 && height > 0 && (width !== this.held.width || height !== this.held.height)) this.held.setSize(width, height);
-    this.linear.uniforms.uImage.value = camera;
-    this.passes.draw(this.linear, this.held);
+    if (!plain) {
+      const a = this.aiming.uniforms;
+      a.uPeople.value = feed.people; a.uBefore.value = this.aim.read.texture; a.uReady.value = feed.peopleReady ? 1 : 0; a.uStep.value = seconds;
+      this.passes.draw(this.aiming, this.aim.write); this.aim.swap();
+    }
+    const j = this.jewel.uniforms;
+    j.uImage.value = feed.camera; j.uBody.value = feed.body; j.uAim.value = this.aim.read.texture; j.uTime.value = time; j.uPlain.value = plain ? 1 : 0;
+    setRamp(j, settings.palette, 0);
+    this.passes.draw(this.jewel, this.held);
     this.hasFrame = true;
   }
 
@@ -111,6 +118,6 @@ export class Kaleidoscope implements Look {
   clear(): void { this.hasFrame = false; }
 
   dispose(): void {
-    for (const item of [this.picture, this.held, this.linear, this.material]) item.dispose();
+    for (const item of [this.picture, this.held, this.aim, this.aiming, this.jewel, this.material]) item.dispose();
   }
 }
