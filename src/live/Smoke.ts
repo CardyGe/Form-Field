@@ -19,7 +19,7 @@ const RISE = 2.4;
 const FOREVER_THIN = .02, FOREVER_RATE = .3;
 
 /** Turbulence finer than the simulation grid, as a share of how fast the smoke moves (see Fluid.detail). */
-const DETAIL = .09;
+const DETAIL = .035;
 
 export class Smoke implements Look {
   /** For checks: 'smoke' leaves out the light the smoke scatters around itself. */
@@ -85,7 +85,7 @@ export class Smoke implements Look {
       this.fluid.step(seconds, s.swirl * 60, VELOCITY_LIFE, s.forever ? Infinity : s.lifeSeconds, 0, feed.reverse ? undefined : () => this.fluid.inject('velocity', this.hold));
     }
     const c = this.composite.uniforms;
-    c.uDye.value = this.fluid.dye; c.uVividness.value = s.vividness; c.uDensity.value = s.density; c.uHalo.value = this.show === 'smoke' ? 0 : .3;
+    c.uDye.value = this.fluid.dye; c.uVividness.value = s.vividness; c.uDensity.value = s.density; c.uHalo.value = this.show === 'smoke' ? 0 : .17;
     const blurred = this.bloom.render(this.fluid.dye, this.width, this.height, (m, t) => this.passes.draw(m, t));
     c.uSoft.value = blurred[1]; c.uGlow.value = blurred[3]; c.uBody.value = feed.body; c.uReverse.value = feed.reverse ? 1 : 0;
     this.passes.draw(this.composite, this.target);
