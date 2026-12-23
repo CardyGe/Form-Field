@@ -28,7 +28,7 @@ export class Stage {
     this.renderer = new LiveRenderer(canvas, { get element() { return stage.active?.element ?? null; }, get frameId() { return stage.active?.frameId ?? 0; } }, () => {
       const pattern = stage.pattern;
       // The synthetic people of the rehearsal patterns are found by the stand-in model, which knows their shapes.
-      return pattern?.audience || pattern?.crowd ? new TestMaskProvider(() => pattern) : new WorkerMaskProvider();
+      return pattern ? new TestMaskProvider(() => pattern) : new WorkerMaskProvider();
     }, options);
     this.camera.onState = state => { if (this.active === this.camera || state.status !== 'idle') this.onState(state); };
     const tick = (now: number) => {
@@ -69,13 +69,13 @@ export class Stage {
 
   private setTestPattern(pattern: TestSource, settings: LiveSettings): void {
     const relief = settings.look === 'relief';
-    pattern.volley = relief && settings.relief.motion === 'ricochet' && !settings.reliefPresence;
+    pattern.volley = relief && settings.relief.motion === 'ricochet' && !settings.reliefPresence && !settings.reverse.on;
     pattern.audience = relief && !pattern.volley;
     pattern.figure = settings.look === 'signal' || settings.look === 'smoke';
     pattern.signalDemo = settings.look === 'signal';
     // Meridian rehearses with a crowd: people walking in, standing still, crossing and moving together.
     if (settings.look === 'meridian') { if (!pattern.crowd || pattern.crowd === 'three') pattern.crowd = 'demo'; }
-    else pattern.crowd = settings.look === 'strata' ? 'three' : null; // Strata: three people swaying
+    else pattern.crowd = relief || pattern.figure ? null : 'three'; // three people swaying
   }
 
   /** Opens the current source again, for example after a camera was reconnected. */

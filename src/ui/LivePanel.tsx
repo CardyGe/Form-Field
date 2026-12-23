@@ -5,7 +5,8 @@ import { useLive } from './useLive';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { InstallationControls } from './InstallationControls';
-import { IGNORE_STILL, LOOK_LABELS, type LookKind, NOISE_FLOOR, SENSITIVITY, usesPeople, type Box, type LiveSettings } from '../live/settings';
+import WallCornersOverlay from './WallCornersOverlay';
+import { IGNORE_STILL, LOOK_LABELS, type LookKind, NOISE_FLOOR, REVERSE_GAP, SENSITIVITY, usesPeople, type Box, type LiveSettings } from '../live/settings';
 import type { PeopleStatus } from '../live/MaskProvider';
 
 const TEST = '__test', FILE = '__file';
@@ -55,6 +56,13 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
   const statusTone = refused || ['none', 'lost', 'error'].includes(state.status) ? 'warn' : state.status === 'running' ? 'ok' : 'wait';
   const peopleTone = people.status?.state === 'failed' || people.status?.state === 'behind' ? 'warn' : people.status?.state === 'running' ? 'ok' : 'wait';
   const boxStyle = { left: `${s.box.left * 100}%`, bottom: `${s.box.bottom * 100}%`, width: `${(s.box.right - s.box.left) * 100}%`, height: `${(s.box.top - s.box.bottom) * 100}%` };
+  const setReverse = (change: Partial<LiveSettings['reverse']>) => live.update(v => ({ ...v, reverse: { ...v.reverse, ...change } }));
+  const cornering = live.view === 'wall' && !live.outputOpen && s.reverse.on;
+  const wallLine = live.wallSearch === 'searching' ? 'Finding the wall…'
+    : live.wallSearch === 'dim' ? 'The camera did not see the picture light up. Point it at the wall, or set the corners by hand.'
+    : live.wallSearch === 'cut' ? 'The camera cannot see the whole picture. Move it back, or set the corners by hand.'
+    : live.wallSearch === 'shape' ? 'Something is in the way of the picture. Clear the wall and try again, or set the corners by hand.'
+    : s.reverse.wall ? 'Lined up with the wall' : 'Not lined up with the wall yet';
   const chooseLook = (look: LookKind) => { live.setView('art'); set({ look }); };
 
   return <section className="live-shell cam-shell" role="region" aria-label="Live">
@@ -89,7 +97,17 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
             <button className="secondary-button live-wide" disabled={live.outputOpen} onClick={() => fileInput.current?.click()}>Use a video file</button>
             {s.source.kind === 'camera' && ['lost', 'none', 'error'].includes(state.status) && <button className="secondary-button live-wide" onClick={live.retry}>Try the camera again</button>}
           </div>
-          <LiveCheck help="On when the camera faces the people"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror</LiveCheck>
+          {!s.reverse.on && <LiveCheck help="On when the camera faces the people"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror</LiveCheck>}
+          <LiveCheck help="For a camera and projector behind people, facing the wall. The picture grows out of them and never lands on them."><input aria-label="Reverse" type="checkbox" checked={s.reverse.on} onChange={e => { if (live.view === 'wall') live.setView('art'); setReverse({ on: e.target.checked }); }} />Reverse</LiveCheck>
+          {s.reverse.on && <>
+            <Slider label="Gap" value={s.reverse.gap} min={REVERSE_GAP.min} max={REVERSE_GAP.max} step={.005} reset={REVERSE_GAP.default} onChange={gap => setReverse({ gap })} />
+            <p className="live-status cam-status" data-tone={live.wallSearch && live.wallSearch !== 'searching' ? 'warn' : s.reverse.wall && !live.wallSearch ? 'ok' : 'wait'} role="status">{wallLine}</p>
+            <div className="cam-buttons">
+              <button className="secondary-button live-wide" disabled={!live.outputOpen || live.wallSearch === 'searching' || live.blackout || s.source.kind !== 'camera'} title={live.outputOpen ? 'The wall goes dark, then white, for about three seconds' : 'Open the output first'} onClick={live.findWall}>Find the wall</button>
+              <button className="secondary-button live-wide" aria-pressed={cornering} disabled={live.outputOpen} title={live.outputOpen ? 'Close the output to set the corners by hand' : 'Drag the four corners onto the picture on the wall'} onClick={() => { live.clearWallSearch(); live.setView(cornering ? 'art' : 'wall'); }}>{cornering ? 'Done' : 'Set corners by hand'}</button>
+              {s.reverse.wall && <button className="text-button" onClick={() => { live.clearWallSearch(); setReverse({ wall: null }); }}>Reset corners</button>}
+            </div>
+          </>}
         </section>
         <section className="cam-sec"><h3>Tracking</h3>
           <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} reset={SENSITIVITY.default} onChange={sensitivity => set({ sensitivity })} react={reactFor('live.sensitivity')} />
@@ -126,6 +144,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
         <div className="cam-frame">
           {live.outputOpen ? (live.preview ? <img alt="Output preview" src={live.preview} /> : <p className="live-status">Waiting for the output…</p>)
             : <canvas aria-label="Live preview" ref={live.setCanvas} />}
+          {cornering && <WallCornersOverlay corners={s.reverse.wall} onChange={wall => setReverse({ wall })} />}
         </div>
         <div className="cam-looks" role="group" aria-label="Looks">{Object.entries(LOOK_LABELS).map(([key, label]) =>
           <button key={key} className="text-button" aria-pressed={s.look === key} onClick={() => chooseLook(key as LookKind)}>{label}</button>)}</div>

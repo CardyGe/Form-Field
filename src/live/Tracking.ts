@@ -102,6 +102,16 @@ export class Tracking implements TrackingFeed {
   /** How the source is cropped to 16:9, so a mask made from the raw source lines up with `camera`. */
   get crop(): THREE.Vector2 { return this.copy.uniforms.uCrop.value as THREE.Vector2; }
 
+  /** The camera as it is, neither lined up nor mirrored, for setting the wall's corners by hand. */
+  drawRaw(target: THREE.WebGLRenderTarget): void {
+    const u = this.copy.uniforms;
+    if (!u.uImage.value || !this.hasImage) { this.passes.draw(this.zero, target); return; }
+    const warp = u.uWarp.value as THREE.Matrix3, kept = warp.clone(), mirror = u.uMirror.value;
+    warp.identity(); u.uMirror.value = 0;
+    this.passes.draw(this.copy, target);
+    warp.copy(kept); u.uMirror.value = mirror;
+  }
+
   /** One display frame: movement from new camera frames, and people when the look wants them. `step` is the capped time step. */
   update(source: FrameSource, settings: LiveSettings, step = 0): void {
     this.reverse = settings.reverse.on;

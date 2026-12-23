@@ -51,7 +51,8 @@ export default function MapLiveCard({ map, locked, onError, localStatus = null }
     {refused && s.look !== 'morphogen' && <p className="react-status warn" role="status">{CAMERA_OFF}</p>}
     {s.source.kind === 'file' && <p className="react-status warn" role="status">{FILE_NOTE}</p>}
     {live && !live.running && s.source.kind !== 'file' && <p className="react-status" role="status">{live.state === 'starting' ? 'The camera is starting…' : live.state === 'lost' ? 'The camera was disconnected. Reconnect it, or choose another.' : live.state === 'refused' ? CAMERA_OFF : live.state === 'none' ? 'No camera was found. Connect one, or use the test pattern.' : live.state === 'error' ? CAMERA_FAILED : 'Live is not running yet.'}</p>}
-    <label className="map-check"><input type="checkbox" aria-label="Live mirror" checked={s.mirror} disabled={locked} onChange={e => update(v => ({ ...v, mirror: e.target.checked }))} />Mirror<small className="muted-text">on when the camera faces the people</small></label>
+    {!s.reverse.on && <label className="map-check"><input type="checkbox" aria-label="Live mirror" checked={s.mirror} disabled={locked} onChange={e => update(v => ({ ...v, mirror: e.target.checked }))} />Mirror<small className="muted-text">on when the camera faces the people</small></label>}
+    <label className="map-check"><input type="checkbox" aria-label="Live reverse" checked={s.reverse.on} disabled={locked} onChange={e => update(v => ({ ...v, reverse: { ...v.reverse, on: e.target.checked } }))} />Reverse<small className="muted-text">people stand in front of the picture</small></label>
     <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} reset={SENSITIVITY.default} disabled={locked} onChange={sensitivity => update(v => ({ ...v, sensitivity }))} react={{ ...links.reactFor('live.sensitivity'), disabled: locked }} />
     <LiveLookControls s={s} update={update} reactFor={target => ({ ...links.reactFor(target), disabled: locked })} onClear={map.clearLive} />
     <div className="map-toggles">
@@ -63,6 +64,6 @@ export default function MapLiveCard({ map, locked, onError, localStatus = null }
       <summary>Sound &amp; MIDI for Live{s.links.length ? <small> · {s.links.length} {s.links.length === 1 ? 'link' : 'links'}</small> : null}</summary>
       <LiveReactSection s={s} links={links} engine={map.engine} meter={map.signals} onStart={map.startEngine} />
     </details>
-    <p className="muted-text">The same look as the Live screen. The interaction area and output quality are set there.</p>
+    <p className="muted-text">The same look as the Live screen. The interaction area, Reverse's corners and the output quality are set there.</p>
   </div>;
 }

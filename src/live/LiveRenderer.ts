@@ -27,6 +27,7 @@ import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limite
 import { MERIDIAN_DEFAULTS } from '../meridian/parameters';
 import { MeridianGovernor } from '../meridian/governor';
 import type { Look } from './look';
+import { FIND_SIZE, findWall, type WallResult } from './wall-find';
 import { GUARD_COLUMNS, GUARD_MAX_STEP, GUARD_ROWS, flashGuardApplyGLSL, flashGuardGateGLSL, flashGuardStepGLSL } from '../rendering/flash-guard';
 import { trackingViewFragment } from './tracking-shaders';
 import { LiveModulator } from './modulate';
@@ -54,6 +55,8 @@ void main() {
   gl_FragColor = vec4(c, 1.);
 }`;
 
+export type LiveView = 'art' | 'tracking' | 'people' | 'wall';
+
 const finalFragment = /* glsl */`
 uniform sampler2D uImage, uShadow; uniform float uBlackout, uEncode, uGain, uRedScale, uCut, uGap;
 vec3 encode(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
@@ -77,8 +80,10 @@ export class LiveRenderer {
   private readonly modulator = new LiveModulator();
   /** The settings the last frame was drawn with (links applied), for the scripted checks. */
   drawn: LiveSettings = this.settings;
-  /** 'tracking' and 'people' are the operator's setup views. The artwork window never uses them. */
-  view: 'art' | 'tracking' | 'people' = 'art';
+  /** The others are the operator's setup views. The artwork window never uses them. */
+  view: LiveView = 'art';
+  /** While the wall is being found the output is one plain level: 0 dark, 1 white. */
+  private plain: number | null = null;
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly passes: Passes;
@@ -218,6 +223,12 @@ export class LiveRenderer {
     const step = capStep(seconds);
     this.time += step;
     this.resize();
+    if (this.plain !== null) {
+      const level = this.blackout ? 0 : this.plain;
+      this.renderer.setRenderTarget(null); this.renderer.setClearColor(new THREE.Color(level, level, level), 1); this.renderer.clear();
+      this.limitFresh = true; this.framesDrawn++; this.counted.frames++;
+      return;
+    }
     // The settings as set, with this frame's links applied to a copy. Everything below draws from the copy.
     const settings = this.drawn = this.modulator.apply(this.settings, this.signals, step);
     this.tracking.update(this.source, settings, step);
@@ -245,6 +256,9 @@ export class LiveRenderer {
       u.uCamera.value = this.tracking.picture; u.uFlow.value = this.tracking.flow;
       (u.uBox.value as THREE.Vector4).set(box.left, box.right, box.bottom, box.top);
       this.passes.draw(this.trackingView, this.scratch);
+      image = this.scratch.texture; encode = 0;
+    } else if (this.view === 'wall') {
+      this.tracking.drawRaw(this.scratch);
       image = this.scratch.texture; encode = 0;
     } else if (this.view === 'people') {
       this.peopleView ??= this.passes.material(peopleViewFragment, { uCamera: { value: null }, uPeople: { value: null }, uTexel: { value: new THREE.Vector2(1 / 640, 1 / 360) }, uRoomMissing: { value: 0 } });
@@ -385,6 +399,40 @@ export class LiveRenderer {
     g.frames.reverse(); g.fresh = false;
     u.uGuardState.value = null; u.uGuardLast.value = null; s.uGuardPrevious.value = null; s.uGuardCells.value = null;
     return g.frames[0].texture;
+  }
+
+  /** Reverse: shows the wall dark, then white, once each, and finds the picture in the camera's view from the difference. */
+  async findWall(): Promise<WallResult> {
+    if (this.plain !== null || this.blackout) return { failed: 'dim' };
+    try {
+      this.plain = 0; const dark = await this.watch();
+      this.plain = 1; const lit = await this.watch();
+      return dark && lit ? findWall(dark, lit, ...FIND_SIZE) : { failed: 'dim' };
+    } finally { this.plain = null; }
+  }
+
+  /** The camera's brightness once the wall has settled, averaged over a few frames. Null if the camera sends nothing. */
+  private async watch(): Promise<Float32Array | null> {
+    const [w, h] = FIND_SIZE, wait = (ms: number) => new Promise(done => setTimeout(done, ms)), sum = new Float32Array(w * h);
+    // A projector, a camera and its automatic exposure all lag behind.
+    await wait(900);
+    const context = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!, started = performance.now();
+    let last = -1, count = 0;
+    while (count < 8 && performance.now() - started < 2000 && !this.disposed) {
+      const { element, frameId } = this.source;
+      if (element && frameId !== last) {
+        last = frameId;
+        const width = element instanceof HTMLVideoElement ? element.videoWidth : element.width, height = element instanceof HTMLVideoElement ? element.videoHeight : element.height;
+        // The same 16:9 crop the tracker takes.
+        const cw = Math.min(width, height * 16 / 9), ch = Math.min(height, width * 9 / 16);
+        context.drawImage(element, (width - cw) / 2, (height - ch) / 2, cw, ch, 0, 0, w, h);
+        const { data } = context.getImageData(0, 0, w, h);
+        for (let i = 0; i < sum.length; i++) sum[i] += data[i * 4] * .2126 + data[i * 4 + 1] * .7152 + data[i * 4 + 2] * .0722;
+        count++;
+      }
+      await wait(16);
+    }
+    return count ? sum.map(v => v / count) : null;
   }
 
   /** Wipes the artwork back to its ground. */

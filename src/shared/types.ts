@@ -198,9 +198,9 @@ export type OutputToStudio = { type: 'blackout-toggle' };
 export interface OutputHeld { blackout: boolean; flashGuard: boolean }
 
 /** Sent from the studio window to the artwork window. */
-export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
+export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'findWall' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
 /** What the artwork window reports: its camera, and person finding when the look uses it. */
-export type LiveReport = SourceState & { people?: PeopleStatus; roomCaptured?: boolean; /** Refreshes missed in the last second, and whether the flash limiter dimmed the picture in it. */ dropped?: number; dimmed?: boolean; /** Meridian Live: words and counts, never a picture. */ meridian?: { status: string; bodies: number; limiterOn: boolean; limiterError: string | null; qualityReduced?: boolean } };
+export type LiveReport = SourceState & { people?: PeopleStatus; roomCaptured?: boolean; /** Reverse: what the last search for the wall found, sent once. */ wall?: import('../live/wall-find').WallResult; /** Refreshes missed in the last second, and whether the flash limiter dimmed the picture in it. */ dropped?: number; dimmed?: boolean; /** Meridian Live: words and counts, never a picture. */ meridian?: { status: string; bodies: number; limiterOn: boolean; limiterError: string | null; qualityReduced?: boolean } };
 /** Installation mode's saved settings, as the main process validates them. */
 export interface InstallationSettings { on: boolean; surface: 'map' | 'live'; autopilot: boolean; everyBeats: number; display: number | null }
 export interface InstallationBridge {

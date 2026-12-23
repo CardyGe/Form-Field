@@ -23,9 +23,9 @@ export default function LiveOutput() {
     // The camera and person finding, reported to the operator: on every camera change and once a second.
     let source: import('../live/source').SourceState = { status: 'idle' };
     const tally = new FrameTally();
-    const report = () => { const { people, roomCaptured } = stage.peopleReport(), meridian = stage.meridianReadout(); bridge.sendState({ ...source, ...(people ? { people } : {}), ...(meridian ? { meridian } : {}), roomCaptured, dropped: tally.dropped, dimmed: tally.dimmed }); };
+    const report = (found: Pick<import('../shared/types').LiveReport, 'wall'> = {}) => { const { people, roomCaptured } = stage.peopleReport(), meridian = stage.meridianReadout(); bridge.sendState({ ...source, ...(people ? { people } : {}), ...(meridian ? { meridian } : {}), roomCaptured, dropped: tally.dropped, dimmed: tally.dimmed, ...found }); };
     stage.onState = state => { source = state; report(); };
-    const reporting = setInterval(report, 1000);
+    const reporting = setInterval(() => report(), 1000);
     const off = bridge.onMessage(message => {
       if (message.type === 'settings') stage.apply(latest = validateLiveSettings(message.settings));
       else if (message.type === 'blackout') stage.renderer.blackout = message.on === true;
@@ -34,7 +34,8 @@ export default function LiveOutput() {
       else if (message.type === 'clear') stage.renderer.clear();
       else if (message.type === 'retry') stage.retry(latest);
       else if (message.type === 'signals') { if (acceptSignals(message.signals)) { stage.renderer.signals = message.signals; heard = performance.now(); } }
-      else if (message.type === 'captureRoom') { stage.renderer.captureRoom(); setTimeout(report, 200); }
+      else if (message.type === 'captureRoom') { stage.renderer.captureRoom(); setTimeout(() => report(), 200); }
+      else if (message.type === 'findWall') void stage.renderer.findWall().then(wall => report({ wall }));
       else if (message.type === 'installation') setInstallation(message);
     });
     // A small picture for the operator, taken straight after a frame is drawn, ten times a second.
