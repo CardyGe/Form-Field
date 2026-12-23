@@ -1,5 +1,6 @@
 /** Shaders for people in tracking. GLSL ES 1.00, run through Passes.material. */
 import { BOX_EDGE } from './maths';
+import { viewGLSL } from './tracking-shaders';
 
 /** Above this share of the picture changing at once, it is a lighting change rather than movement. */
 export const LIGHTING_CHANGE = .4;
@@ -16,10 +17,12 @@ float box(vec2 p, vec4 b) {
  * with the last one to calm flicker.
  */
 export const alignFragment = /* glsl */`
-uniform sampler2D uRaw, uPrevious; uniform float uMirror; uniform vec2 uCrop;
+uniform sampler2D uRaw, uPrevious; uniform vec2 uCrop;
+${viewGLSL}
 void main() {
-  vec2 p = (vec2(mix(vUv.x, 1. - vUv.x, uMirror), vUv.y) - .5) * uCrop + .5;
-  float raw = texture2D(uRaw, vec2(p.x, 1. - p.y)).r;
+  vec2 view = cameraUv(vUv), p = (view - .5) * uCrop + .5;
+  // Past the edge of the camera's view there is nobody, rather than its last row stretched.
+  float raw = view == clamp(view, 0., 1.) ? texture2D(uRaw, vec2(p.x, 1. - p.y)).r : 0.;
   gl_FragColor = vec4(mix(texture2D(uPrevious, vUv).r, raw, .5), 0., 0., 1.);
 }`;
 

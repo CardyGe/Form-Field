@@ -13,6 +13,7 @@ import { LIVE_PARAMETERS, type LiveKey } from '../meridian/interactions';
 import { MERIDIAN_DEFAULTS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
 import { MERIDIAN_LOOKS, type MeridianLook } from '../meridian/presets';
 import { SEED_SCHEME } from '../meridian/schemes';
+import { isWall, type WallCorners } from './wall';
 
 /** The part of the camera view that paints. 0..1, origin bottom-left. */
 export interface Box { left: number; right: number; bottom: number; top: number }
@@ -91,6 +92,9 @@ export interface LiveSettings {
   /** What sound, the beat, tempo and MIDI drive here (stage 5). */
   links: Link[];
   mirror: boolean;
+  /** People stand in front of the projection: it grows out of them and stays off them. `gap` is the dark margin round them in picture
+   * heights; `wall` is where the camera sees the projection (null: it fills the view). */
+  reverse: { on: boolean; gap: number; wall: WallCorners | null };
   box: Box;
   sensitivity: number;
   noiseFloor: number;
@@ -231,11 +235,12 @@ export const SIGNAL_STARTS: { label: string; values: Record<SignalKey, number> }
 ];
 export const IGNORE_STILL = { min: 10, max: 120, default: 30 };
 export const SENSITIVITY = { min: .2, max: 4, default: 1 };
+export const REVERSE_GAP = { min: 0, max: .1, default: .015 };
 export const NOISE_FLOOR = { min: 0, max: .1, default: .02 };
 
 export function defaultLiveSettings(): LiveSettings {
   return {
-    version: 1, source: { kind: 'camera', deviceId: null }, mirror: true,
+    version: 1, source: { kind: 'camera', deviceId: null }, mirror: true, reverse: { on: false, gap: REVERSE_GAP.default, wall: null },
     box: { left: 0, right: 1, bottom: 0, top: 1 },
     sensitivity: SENSITIVITY.default, noiseFloor: NOISE_FLOOR.default, display: null, quality: 1080,
     paint: Object.fromEntries(PAINT_CONTROLS.map(c => [c.key, c.default])) as Record<PaintKey, number>,
@@ -311,13 +316,14 @@ export function validateLiveSettings(value: unknown): LiveSettings {
   const b: Box = { left: ranged(box.left, 0, 1, 0), right: ranged(box.right, 0, 1, 1), bottom: ranged(box.bottom, 0, 1, 0), top: ranged(box.top, 0, 1, 1) };
   const isPalette = (p: unknown): p is string[] => Array.isArray(p) && p.length === 6 && p.every(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
   const palette = isPalette(v.palette) ? v.palette : d.palette;
-  const relief = record(v.relief), signal = record(v.signal), smoke = record(v.smoke), people = record(v.people), strata = record(v.strata), kaleidoscope = record(v.kaleidoscope);
+  const relief = record(v.relief), signal = record(v.signal), smoke = record(v.smoke), people = record(v.people), strata = record(v.strata), kaleidoscope = record(v.kaleidoscope), reverse = record(v.reverse);
   const fold = (key: keyof typeof KALEIDOSCOPE_LIVE) => ranged(kaleidoscope[key], KALEIDOSCOPE_LIVE[key].min, KALEIDOSCOPE_LIVE[key].max, KALEIDOSCOPE_LIVE[key].default);
   const still = people.ignoreStillSeconds === null ? null : ranged(people.ignoreStillSeconds, IGNORE_STILL.min, IGNORE_STILL.max, IGNORE_STILL.default);
   return {
     version: 1,
     source: { kind, deviceId: typeof source.deviceId === 'string' ? source.deviceId : null },
     mirror: typeof v.mirror === 'boolean' ? v.mirror : d.mirror,
+    reverse: { on: reverse.on === true, gap: ranged(reverse.gap, REVERSE_GAP.min, REVERSE_GAP.max, REVERSE_GAP.default), wall: isWall(reverse.wall) ? reverse.wall.map(([x, y]) => [x, y] as [number, number]) : null },
     box: b.left < b.right && b.bottom < b.top ? b : d.box,
     sensitivity: ranged(v.sensitivity, SENSITIVITY.min, SENSITIVITY.max, d.sensitivity),
     noiseFloor: ranged(v.noiseFloor, NOISE_FLOOR.min, NOISE_FLOOR.max, d.noiseFloor),
@@ -365,13 +371,19 @@ export function chooseDisplay(displays: { id: number; primary: boolean }[], curr
 
 /** Paint, Kaleidoscope and motion-only Relief run with optical flow alone; Signal and Strata find people when they remove the background; Meridian always looks for people. */
 export function usesPeople(settings: LiveSettings): boolean {
-  return settings.look === 'smoke' || settings.look === 'meridian' || (settings.look === 'relief' && settings.reliefPresence) || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
+  return settings.reverse.on || settings.look === 'smoke' || settings.look === 'meridian' || (settings.look === 'relief' && settings.reliefPresence) || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
+
+/** In Reverse the camera is behind the people and faces the wall, so its left is the picture's left. */
+export const mirrored = (settings: LiveSettings): boolean => settings.mirror && !settings.reverse.on;
+/** In Reverse the picture on the wall changes all the time, so an empty room can never be compared with. */
+export const usesEmptyRoom = (settings: LiveSettings): boolean => settings.people.useEmptyRoom && !settings.reverse.on;
 
 /** Morphogen makes its own picture: a camera can disturb it, but it plays without one. */
 export function usesCamera(settings: LiveSettings): boolean { return settings.look !== 'morphogen'; }
 
 /** Signal treats stillness as participation unless the operator explicitly opts out. Meridian always does: standing still is Charge. Strata too: a still figure is its subject. */
 export function personStillTimeout(settings: LiveSettings): number | null {
-  return settings.look === 'meridian' || settings.look === 'strata' || (settings.look === 'signal' && settings.signal.keepStill) ? null : settings.people.ignoreStillSeconds;
+  // In Reverse a still person is still in the way of the light.
+  return settings.reverse.on || settings.look === 'meridian' || settings.look === 'strata' || (settings.look === 'signal' && settings.signal.keepStill) ? null : settings.people.ignoreStillSeconds;
 }

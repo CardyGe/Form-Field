@@ -13,7 +13,7 @@ import type { MorphogenPlay } from '../morphogen/play';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 export interface TrackingFeed {
-  /** The camera image after mirroring, up to 1280 × 720. Stored as it arrives (sRGB values). */
+  /** The camera image after mirroring, up to 1280 × 720. Stored as it arrives (sRGB values). In Reverse, light falling away from people instead: the camera sees the picture itself. */
   readonly camera: THREE.Texture;
   /** 320 × 180. rg: movement in uv per camera frame. b: strength 0..1. The interaction box is already applied. */
   readonly flow: THREE.Texture;
@@ -27,6 +27,10 @@ export interface TrackingFeed {
   readonly people: THREE.Texture;
   /** Two timers per point in seconds. r: since any movement nearby (sway counts). g: since deliberate movement. */
   readonly still: THREE.Texture;
+  /** The space around people (see BodyField): r distance to the nearest outline in picture heights, negative inside; gb outward; a anybody there. */
+  readonly body: THREE.Texture;
+  /** Reverse: people stand in front of the picture, so it grows out of them and never lands on them. `camera` is then a stand-in. */
+  readonly reverse: boolean;
   /** A mask arrived for this source within the last two seconds. */
   readonly peopleReady: boolean;
   readonly peopleStatus: PeopleStatus;

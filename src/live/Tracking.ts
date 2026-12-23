@@ -5,10 +5,12 @@
 import * as THREE from 'three';
 import type { Passes, Pair } from './passes';
 import type { FrameSource, TrackingFeed } from './look';
-import { usesPeople, type LiveSettings } from './settings';
-import { cameraFragment, flowFragment, lumaFragment, smoothFragment } from './tracking-shaders';
+import { mirrored, usesPeople, type LiveSettings } from './settings';
+import { bodySlopeFragment, cameraFragment, flowFragment, lumaFragment, smoothFragment, standInFragment } from './tracking-shaders';
 import type { MaskProvider, PeopleStatus } from './MaskProvider';
 import { People } from './People';
+import { BODY_SIZE, BodyField } from './BodyField';
+import { pictureToCamera } from './wall';
 
 export const CAMERA_SIZE = [1280, 720] as const;
 export const FLOW_SIZE = [320, 180] as const;
@@ -18,6 +20,8 @@ const LUMA_SIZE = [160, 90] as const;
 const STALE_MS = 500;
 /** Frame ids sent to person finding are offset per source, so a mask from an earlier source is never mistaken for a new one. */
 const EPOCH = 1e9;
+/** The mask's own jitter, as a share of the slope the tracker reads in Reverse. */
+const MASK_NOISE = .006;
 const NOT_STARTED: PeopleStatus = { state: 'loading' };
 
 export class Tracking implements TrackingFeed {
@@ -34,6 +38,17 @@ export class Tracking implements TrackingFeed {
   private readonly measure: THREE.ShaderMaterial;
   private readonly smooth: THREE.ShaderMaterial;
   private readonly zero: THREE.ShaderMaterial;
+  /** The space around people, for every look. */
+  private readonly field: BodyField;
+  private readonly slope: THREE.ShaderMaterial;
+  private readonly standIn: THREE.ShaderMaterial;
+  private standInTarget: THREE.WebGLRenderTarget | null = null;
+  reverse = false;
+  private view = '';
+  private fieldMasks = 0;
+  private fieldPresence = -1;
+  private maskFrame = 0;
+  private maskAt = 0;
   private element: FrameSource['element'] = null;
   private frameId = -1;
   private primed = false;
@@ -55,10 +70,13 @@ export class Tracking implements TrackingFeed {
     this.lumas = passes.pair(...LUMA_SIZE);
     this.average = passes.material(lumaFragment, { uImage: { value: null } });
     this.raw = passes.target(...FLOW_SIZE);
-    this.copy = passes.material(cameraFragment, { uImage: { value: null }, uMirror: { value: 1 }, uCrop: { value: new THREE.Vector2(1, 1) } });
-    this.measure = passes.material(flowFragment, { uNow: { value: null }, uBefore: { value: null }, uNoise: { value: 0 }, uSensitivity: { value: 1 }, uBox: { value: new THREE.Vector4(0, 1, 0, 1) } });
+    this.copy = passes.material(cameraFragment, { uImage: { value: null }, uMirror: { value: 1 }, uWarp: { value: new THREE.Matrix3() }, uCrop: { value: new THREE.Vector2(1, 1) } });
+    this.measure = passes.material(flowFragment, { uNow: { value: null }, uBefore: { value: null }, uNoise: { value: 0 }, uSensitivity: { value: 1 }, uShare: { value: 1 }, uBox: { value: new THREE.Vector4(0, 1, 0, 1) } });
     this.smooth = passes.material(smoothFragment, { uOld: { value: null }, uNew: { value: this.raw.texture } });
     this.zero = passes.material('void main(){gl_FragColor=vec4(0.);}', {});
+    this.field = new BodyField(passes);
+    this.slope = passes.material(bodySlopeFragment, { uBody: { value: this.field.texture } });
+    this.standIn = passes.material(standInFragment, { uBody: { value: this.field.texture } });
     this.peopleStage = new People(passes, FLOW_SIZE, LUMA_SIZE);
     this.reset();
   }
@@ -72,7 +90,12 @@ export class Tracking implements TrackingFeed {
   get peopleTargets() { return { people: this.peopleStage.peopleTarget, still: this.peopleStage.stillTarget, masks: this.peopleStage.masks, provider: this.provider }; }
   captureRoom(): void { this.peopleStage.captureRoom(); }
 
-  get camera(): THREE.Texture { return this.frames.read.texture; }
+  get camera(): THREE.Texture { return this.reverse && this.standInTarget ? this.standInTarget.texture : this.frames.read.texture; }
+  /** What the camera really sees, for the operator's setup views. */
+  get picture(): THREE.Texture { return this.frames.read.texture; }
+  get body(): THREE.Texture { return this.field.texture; }
+  /** Where the picture is cut away in Reverse. */
+  get shadow(): THREE.Texture { return this.field.shadow; }
   get hasImage(): boolean { return this.frameId >= 0; }
   get flow(): THREE.Texture { return this.flows.read.texture; }
   get flowTarget(): THREE.WebGLRenderTarget { return this.flows.read; }
@@ -81,12 +104,21 @@ export class Tracking implements TrackingFeed {
 
   /** One display frame: movement from new camera frames, and people when the look wants them. `step` is the capped time step. */
   update(source: FrameSource, settings: LiveSettings, step = 0): void {
+    this.reverse = settings.reverse.on;
+    const view = JSON.stringify([this.reverse, mirrored(settings), this.reverse && settings.reverse.wall]);
+    if (view !== this.view) {
+      // The camera now lands somewhere else in the picture: nothing found before it lines up with what comes next.
+      this.view = view;
+      const h = this.reverse ? pictureToCamera(settings.reverse.wall) : null, warp = this.copy.uniforms.uWarp.value as THREE.Matrix3;
+      if (h) warp.set(...h); else warp.identity();
+      this.primed = false; this.stillFlow(); this.field.reset();
+    }
     const kind = usesPeople(settings) ? settings.look + ':' + settings.source.kind : '';
     // A new look, a new kind of source, or a different source element starts person finding afresh.
     if (kind !== this.providerKind || (this.provider && this.providerElement !== source.element)) {
       this.provider?.dispose();
       this.provider = null;
-      this.peopleStage.reset();
+      this.peopleStage.reset(); this.field.reset();
       this.providerKind = kind;
       if (kind && this.makeProvider) {
         try { this.provider = this.makeProvider(); }
@@ -102,11 +134,50 @@ export class Tracking implements TrackingFeed {
     // Person finding must never stop Live: if it throws, it is marked failed and Live carries on without it.
     try {
       if (newFrame && this.element) this.provider.submit(this.element, this.epoch * EPOCH + this.frameId);
-      this.peopleStage.update(step, { camera: this.camera, flow: this.flow, luma: this.lumas.read.texture, crop: this.crop, fresh: newFrame && this.primed,
+      this.peopleStage.update(step, { camera: this.camera, flow: this.flow, luma: this.lumas.read.texture, crop: this.crop, warp: this.copy.uniforms.uWarp.value as THREE.Matrix3, fresh: newFrame && this.primed,
         seconds: this.clock, restarted: this.restarts !== restartsBefore }, this.provider, this.epoch * EPOCH, settings);
+      this.followPeople(settings, step);
     } catch (error) {
       this.provider.dispose(); this.provider = new FailedProvider(error);
     }
+  }
+
+  /** After people: the space around them, and in Reverse the movement and the stand-in camera made from it. */
+  private followPeople(settings: LiveSettings, step: number): void {
+    const { masks, presence } = this.peopleStage, now = performance.now();
+    if (masks !== this.fieldMasks || presence !== this.fieldPresence) {
+      const newMask = masks !== this.fieldMasks;
+      this.fieldMasks = masks; this.fieldPresence = presence;
+      this.field.update(this.people);
+      if (this.reverse) {
+        this.standInTarget ??= this.passes.target(BODY_SIZE[0], BODY_SIZE[1]);
+        this.passes.draw(this.standIn, this.standInTarget);
+      }
+      if (this.reverse && newMask) {
+        this.passes.draw(this.slope, this.lumas.write); this.lumas.swap();
+        // Looks read movement per camera frame; masks come less often.
+        const frames = Math.max(1, this.frameId - this.maskFrame), stale = now - this.maskAt > STALE_MS;
+        this.maskFrame = this.frameId; this.maskAt = now;
+        if (stale) this.passes.draw(this.slope, this.lumas.write);
+        this.measureFlow(settings, MASK_NOISE, 1 / Math.min(4, frames));
+      }
+    }
+    if (this.reverse) {
+      this.field.stepShadow(step);
+      if (this.moving && now - this.maskAt > STALE_MS) this.stillFlow();
+    }
+  }
+
+  private measureFlow(settings: LiveSettings, noise: number, share: number): void {
+    const u = this.measure.uniforms, box = settings.box;
+    u.uNow.value = this.lumas.read.texture; u.uBefore.value = this.lumas.write.texture;
+    u.uNoise.value = noise; u.uSensitivity.value = settings.sensitivity; u.uShare.value = share;
+    (u.uBox.value as THREE.Vector4).set(box.left, box.right, box.bottom, box.top);
+    this.passes.draw(this.measure, this.raw);
+    this.smooth.uniforms.uOld.value = this.flows.read.texture;
+    this.passes.draw(this.smooth, this.flows.write);
+    this.flows.swap();
+    this.fresh = true; this.moving = true;
   }
 
   private analyse(source: FrameSource, settings: LiveSettings): void {
@@ -118,7 +189,7 @@ export class Tracking implements TrackingFeed {
       // No camera, or a different one: the last frame and its movement no longer mean anything.
       if (this.primed || this.moving) this.reset();
       // People from the old source never carry over.
-      if ((ready ? element : null) !== this.element) { this.epoch++; this.peopleStage.reset(); }
+      if ((ready ? element : null) !== this.element) { this.epoch++; this.peopleStage.reset(); this.field.reset(); }
       this.element = ready ? element : null;
       this.frameId = -1;
       this.sourceTexture?.dispose();
@@ -130,7 +201,7 @@ export class Tracking implements TrackingFeed {
       this.sourceTexture = texture; this.copy.uniforms.uImage.value = texture;
     }
     if (source.frameId === this.frameId) {
-      if (this.moving && now - this.lastFrameAt > STALE_MS) this.stillFlow();
+      if (this.moving && !this.reverse && now - this.lastFrameAt > STALE_MS) this.stillFlow();
       return;
     }
     // After a gap (sleep, a stalled camera, a dragged window) the last frame is too old to compare with:
@@ -140,11 +211,12 @@ export class Tracking implements TrackingFeed {
     const width = element instanceof HTMLVideoElement ? element.videoWidth : element.width, height = element instanceof HTMLVideoElement ? element.videoHeight : element.height;
     const aspect = width / height, wide = 16 / 9;
     (this.copy.uniforms.uCrop.value as THREE.Vector2).set(Math.min(1, wide / aspect), Math.min(1, aspect / wide));
-    this.copy.uniforms.uMirror.value = settings.mirror ? 1 : 0;
+    this.copy.uniforms.uMirror.value = mirrored(settings) ? 1 : 0;
     this.sourceTexture!.needsUpdate = true;
     this.passes.draw(this.copy, this.frames.write);
     this.frames.swap();
     this.newImage = true;
+    if (this.reverse) { this.primed = true; return; }
     this.average.uniforms.uImage.value = this.frames.read.texture;
     this.passes.draw(this.average, this.lumas.write);
     this.lumas.swap();
@@ -154,22 +226,14 @@ export class Tracking implements TrackingFeed {
       this.primed = true;
       return;
     }
-    const u = this.measure.uniforms, box = settings.box;
-    u.uNow.value = this.lumas.read.texture; u.uBefore.value = this.lumas.write.texture;
-    u.uNoise.value = settings.noiseFloor; u.uSensitivity.value = settings.sensitivity;
-    (u.uBox.value as THREE.Vector4).set(box.left, box.right, box.bottom, box.top);
-    this.passes.draw(this.measure, this.raw);
-    this.smooth.uniforms.uOld.value = this.flows.read.texture;
-    this.passes.draw(this.smooth, this.flows.write);
-    this.flows.swap();
-    this.fresh = true; this.moving = true;
+    this.measureFlow(settings, settings.noiseFloor, 1);
   }
 
   dispose(): void {
     this.sourceTexture?.dispose();
     this.provider?.dispose(); this.provider = null;
-    this.peopleStage.dispose();
-    for (const item of [this.frames, this.flows, this.lumas, this.average, this.raw, this.copy, this.measure, this.smooth, this.zero]) item.dispose();
+    this.peopleStage.dispose(); this.standInTarget?.dispose();
+    for (const item of [this.frames, this.flows, this.lumas, this.average, this.raw, this.copy, this.measure, this.smooth, this.zero, this.field, this.slope, this.standIn]) item.dispose();
   }
 
   private stillFlow(): void {

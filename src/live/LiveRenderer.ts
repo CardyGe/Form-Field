@@ -55,11 +55,13 @@ void main() {
 }`;
 
 const finalFragment = /* glsl */`
-uniform sampler2D uImage; uniform float uBlackout, uEncode, uGain, uRedScale;
+uniform sampler2D uImage, uShadow; uniform float uBlackout, uEncode, uGain, uRedScale, uCut, uGap;
 vec3 encode(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 void main() {
   vec3 c = texture2D(uImage, vUv).rgb;
   if (uEncode > .5 && (uGain < 1. || uRedScale < 1.)) c = (vec3(dot(c, vec3(.2126, .7152, .0722))) * (1. - uRedScale) + c * uRedScale) * uGain;
+  // Reverse: nothing lands on the people in front of the wall.
+  if (uCut > .5) c *= smoothstep(uGap, uGap + .022, texture2D(uShadow, vUv).r);
   gl_FragColor = vec4(mix(c, encode(c), uEncode) * (1. - uBlackout), 1.);
 }`;
 
@@ -150,7 +152,7 @@ export class LiveRenderer {
     this.renderer.autoClear = false;
     try { this.passes = new Passes(this.renderer); } catch (error) { this.renderer.dispose(); throw error; }
     this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true;
-    this.final = this.passes.material(finalFragment, { uImage: { value: this.black }, uBlackout: { value: 0 }, uEncode: { value: 1 }, uGain: { value: 1 }, uRedScale: { value: 1 } });
+    this.final = this.passes.material(finalFragment, { uImage: { value: this.black }, uBlackout: { value: 0 }, uEncode: { value: 1 }, uGain: { value: 1 }, uRedScale: { value: 1 }, uShadow: { value: this.black }, uCut: { value: 0 }, uGap: { value: 0 } });
     if (options.limitFlashes) {
       this.flashLimiter = new FlashLimiter();
       this.flashTarget = new THREE.WebGLRenderTarget(64, 36, { type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false });
@@ -240,14 +242,14 @@ export class LiveRenderer {
     if (this.checkImage) image = this.checkImage(image);
     if (this.view === 'tracking') {
       const u = this.trackingView.uniforms, box = this.settings.box;
-      u.uCamera.value = this.tracking.camera; u.uFlow.value = this.tracking.flow;
+      u.uCamera.value = this.tracking.picture; u.uFlow.value = this.tracking.flow;
       (u.uBox.value as THREE.Vector4).set(box.left, box.right, box.bottom, box.top);
       this.passes.draw(this.trackingView, this.scratch);
       image = this.scratch.texture; encode = 0;
     } else if (this.view === 'people') {
       this.peopleView ??= this.passes.material(peopleViewFragment, { uCamera: { value: null }, uPeople: { value: null }, uTexel: { value: new THREE.Vector2(1 / 640, 1 / 360) }, uRoomMissing: { value: 0 } });
       const u = this.peopleView.uniforms;
-      u.uCamera.value = this.tracking.camera; u.uPeople.value = this.tracking.people;
+      u.uCamera.value = this.tracking.picture; u.uPeople.value = this.tracking.people;
       u.uRoomMissing.value = this.settings.people.useEmptyRoom && !this.tracking.roomCaptured ? 1 : 0;
       this.passes.draw(this.peopleView, this.scratch);
       image = this.scratch.texture; encode = 0;
@@ -259,6 +261,8 @@ export class LiveRenderer {
     this.final.uniforms.uImage.value = image;
     this.final.uniforms.uEncode.value = encode;
     this.final.uniforms.uBlackout.value = this.blackout ? 1 : 0;
+    this.final.uniforms.uCut.value = settings.reverse.on && this.view === 'art' ? 1 : 0;
+    this.final.uniforms.uShadow.value = this.tracking.shadow; this.final.uniforms.uGap.value = settings.reverse.gap;
     // With its guard on, Meridian's artwork goes through the wall's flash limiter. Once it has been used, every other picture goes
     // through it too, unchanged (the limit faded fully away), so it knows what the wall showed and switching the guard or Meridian
     // back on is limited. The setup views are the operator's only, so they never do.

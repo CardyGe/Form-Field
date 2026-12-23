@@ -1,11 +1,17 @@
 /** Shaders for movement tracking. GLSL ES 1.00, run through Passes.material. */
 import { BOX_EDGE } from './maths';
 
+/** From a point in the picture to the same point in the camera's 16:9 view: mirrored when asked, and lined up with the wall in Reverse. */
+export const viewGLSL = /* glsl */`
+uniform float uMirror; uniform mat3 uWarp;
+vec2 cameraUv(vec2 uv) { vec3 q = uWarp * vec3(mix(uv.x, 1. - uv.x, uMirror), uv.y, 1.); return q.xy / q.z; }`;
+
 /** The source fitted to 16:9 by cropping, mirrored when asked. */
 export const cameraFragment = /* glsl */`
-uniform sampler2D uImage; uniform float uMirror; uniform vec2 uCrop;
+uniform sampler2D uImage; uniform vec2 uCrop;
+${viewGLSL}
 void main() {
-  vec2 uv = vec2(mix(vUv.x, 1. - vUv.x, uMirror), vUv.y);
+  vec2 uv = cameraUv(vUv);
   gl_FragColor = vec4(texture2D(uImage, (uv - .5) * uCrop + .5).rgb, 1.);
 }`;
 
@@ -31,7 +37,7 @@ void main() {
  * is multiplied by the soft interaction box, so outside the box is exactly zero.
  */
 export const flowFragment = /* glsl */`
-uniform sampler2D uNow, uBefore; uniform float uNoise, uSensitivity; uniform vec4 uBox;
+uniform sampler2D uNow, uBefore; uniform float uNoise, uSensitivity, uShare; uniform vec4 uBox;
 const vec2 PX = vec2(1. / 160., 1. / 90.);
 float now(vec2 p) { return texture2D(uNow, p).r; }
 float before(vec2 p) { return texture2D(uBefore, p).r; }
@@ -52,8 +58,21 @@ void main() {
   float det = (a + .0005) * (c + .0005) - b * b;
   vec2 flow = vec2(-(c + .0005) * d + b * e, b * d - (a + .0005) * e) / max(det, 1e-7) * PX;
   flow = clamp(flow, vec2(-.04), vec2(.04));
-  gl_FragColor = vec4(flow, clamp(motion * .4 * uSensitivity, 0., 1.), 1.) * box(vUv);
+  gl_FragColor = vec4(flow * uShare, clamp(motion * .4 * uSensitivity, 0., 1.), 1.) * box(vUv);
 }`;
+
+/**
+ * Reverse: the camera sees the picture itself, so nothing may be measured from it. The tracker is given this instead, a soft
+ * slope across each person's outline, and finds the same movement from the people alone.
+ */
+export const bodySlopeFragment = /* glsl */`
+uniform sampler2D uBody;
+void main() { gl_FragColor = vec4(clamp(.5 - texture2D(uBody, vUv).r * 4., 0., 1.), 0., 0., 1.); }`;
+
+/** Reverse: what looks get as the camera. Light falling away from the people, nothing of the room. */
+export const standInFragment = /* glsl */`
+uniform sampler2D uBody;
+void main() { gl_FragColor = vec4(vec3(.92 * exp(-max(texture2D(uBody, vUv).r, 0.) * 2.6)), 1.); }`;
 
 export const smoothFragment = /* glsl */`
 uniform sampler2D uOld, uNew;
