@@ -16,7 +16,7 @@ function made(): THREE.WebGLRenderTarget {
 }
 const fit = (rt: THREE.WebGLRenderTarget, width: number, height: number) => { if (rt.width !== width || rt.height !== height) rt.setSize(width, height); return rt; };
 const vec = () => ({ value: new THREE.Vector2() }), num = (value = 0) => ({ value }), map = () => ({ value: null as THREE.Texture | null });
-const premultipliedOver = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, transparent: true } as const;
+const over = { blending: THREE.CustomBlending, transparent: true } as const;
 
 /** Runs Depth, Raster lines and Light rays (see depth.ts) on any picture, premultiplied and linear. Keeps nothing between frames but its targets. */
 export class DepthPass {
@@ -33,8 +33,8 @@ export class DepthPass {
     uSource: map(), uHeight: map(), uAspect: num(1), uLines: num(1), uShift: num(), uTall: num(), uWidth: num(1), uColumns: num(RASTER_COLUMNS), uTilt: vec(), uTurn: vec(), uPixels: vec(),
     uSurface: num(), uColour: num(), uCount: num(1), uPalette: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
   }, rasterVertex);
-  /** The plain layer over the lines, for a part amount. */
-  private readonly fade = program('precision highp float; varying vec2 vUv; uniform sampler2D uSource; uniform float uShare; void main() { gl_FragColor = vec4(texture2D(uSource, vUv).rgb * uShare, uShare); }', { uSource: map(), uShare: num() });
+  /** The plain layer mixed into the lines, colour and transparency alike, for a part amount. */
+  private readonly fade = program('precision highp float; varying vec2 vUv; uniform sampler2D uSource; void main() { gl_FragColor = texture2D(uSource, vUv); }', { uSource: map() });
   private readonly bright = program(rayBrightFragment, { uSource: map(), uTexel: vec(), uFrom: num(), uWhite: num() });
   private readonly spread = program(raySpreadFragment, { uSource: map(), uCentre: vec(), uReach: num() });
   private readonly mix = program(rayMixFragment, { uSource: map(), uRays: map(), uCentre: vec(), uDrift: vec(), uAspect: num(1), uAmount: num(), uStreaks: num(), uDim: num(), uSeed: num() });
@@ -45,7 +45,10 @@ export class DepthPass {
   private sheet: THREE.Scene | null = null;
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-  constructor() { for (const item of [this.raster, this.fade]) { Object.assign(item, premultipliedOver); item.side = THREE.DoubleSide; } }
+  constructor() {
+    Object.assign(this.raster, { ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide });
+    Object.assign(this.fade, { ...over, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor });
+  }
 
   private heightOf(source: THREE.Texture, from: number, soft: number, aspect: number, draw: Draw): THREE.Texture {
     const [a, b] = this.heights, width = Math.round(HEIGHT_LINES * aspect);
@@ -107,12 +110,12 @@ export class DepthPass {
     this.sheet ??= this.build();
     const mesh = this.sheet.children[0] as THREE.Mesh<THREE.BufferGeometry>, clear = renderer.autoClear;
     mesh.geometry.setDrawRange(0, (lines + 1) * RASTER_COLUMNS * 12);
-    renderer.setRenderTarget(fit(this.lined, width, height)); renderer.setClearColor(0, 1); renderer.clear();
+    renderer.setRenderTarget(fit(this.lined, width, height)); renderer.setClearColor(0, 0); renderer.clear();
     renderer.autoClear = false;
     try {
       renderer.render(this.sheet, this.camera);
-      if (amount < 1) { const f = this.fade.uniforms; f.uSource.value = source; f.uShare.value = 1 - amount; draw(this.fade, this.lined); f.uSource.value = null; }
-    } finally { renderer.autoClear = clear; renderer.setClearColor(0, 0); }
+      if (amount < 1) { this.fade.uniforms.uSource.value = source; this.fade.blendAlpha = 1 - amount; draw(this.fade, this.lined); this.fade.uniforms.uSource.value = null; }
+    } finally { renderer.autoClear = clear; }
     u.uSource.value = u.uHeight.value = null;
     return this.lined.texture;
   }

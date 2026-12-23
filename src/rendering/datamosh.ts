@@ -16,13 +16,17 @@ export const supportsMosh = (layer: Pick<Layer, 'kind' | 'params'>): boolean =>
 export const moshActive = (layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean =>
   supportsMosh(layer) && ((layer.params.moshAmount ?? 0) > 0 || moves(layer, 'moshAmount'));
 
-/** Where a loop frame falls between whole pictures: frames since the last one, and how long it lasts. */
-export function moshKey(frame: number, total: number, perLoop: number): { since: number; span: number } {
+/** Where a loop frame falls between whole pictures: which run it is in, frames since that run's whole picture, and how long it lasts. */
+export function moshKey(frame: number, total: number, perLoop: number): { run: number; since: number; span: number } {
   const n = Math.max(1, Math.min(total, Math.round(perLoop))), at = (j: number) => Math.floor(j * total / n);
   let j = 0;
   while (j + 1 < n && at(j + 1) <= frame) j++;
-  return { since: frame - at(j), span: at(j + 1) - at(j) };
+  return { run: j, since: frame - at(j), span: at(j + 1) - at(j) };
 }
+
+/** Whether a run has begun since the frame before: a wall whose clock takes long strides can pass a whole picture without landing on it. */
+export const moshBegins = (before: { frame: number; run: number }, at: { frame: number; run: number; since: number }, total: number): boolean =>
+  at.since === 0 || at.run !== before.run || at.frame < before.frame - total / 2;
 
 /** The share of blocks already back to the live picture: none until the last `heal` of the span, then all by its end. */
 export function moshHealed(since: number, span: number, heal: number): number {

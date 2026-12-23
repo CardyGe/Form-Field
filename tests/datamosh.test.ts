@@ -4,7 +4,7 @@ import { createLayer, createProject, validateProject, visibleParameterDefinition
 import { MOSH_KEYS } from '../src/core/finishing';
 import { layerTileBlocker } from '../src/core/tile-edges';
 import { feedbackActive } from '../src/rendering/feedback';
-import { moshActive, moshHealed, moshKey, supportsMosh } from '../src/rendering/datamosh';
+import { moshActive, moshBegins, moshHealed, moshKey, supportsMosh } from '../src/rendering/datamosh';
 
 test('datamosh is off by default and older projects migrate without it', () => {
   const project = createProject();
@@ -23,6 +23,12 @@ test('whole pictures split the loop into runs that cover it exactly', () => {
     assert.equal(moshKey(0, total, runs).since, 0, 'the loop starts on a whole picture, so its end never leaks into it');
     assert.equal(starts, Math.min(total, runs));
   }
+});
+test('a clock in long strides still starts each run, and a small step back does not', () => {
+  const at = (frame: number, runs: number) => ({ frame, ...moshKey(frame, 300, runs) });
+  assert.ok(moshBegins(at(70, 4), at(85, 4), 300), 'passed the whole picture at 75');
+  assert.ok(moshBegins(at(290, 1), at(15, 1), 300), 'one run per loop starts again as the loop wraps');
+  assert.ok(!moshBegins(at(85, 4), at(100, 4), 300)); assert.ok(!moshBegins(at(100, 1), at(97, 1), 300));
 });
 test('healing waits, then rises to the end of the run; none leaves the run broken', () => {
   assert.equal(moshHealed(50, 100, .2), 0); assert.equal(moshHealed(90, 100, .2), .5); assert.equal(moshHealed(100, 100, .2), 1);

@@ -2466,7 +2466,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uFrame.value = frameAtPhase(phase, total);
     this.draw(this.feedback, to);
     if (!moshActive(original)) return;
-    const frame = frameAtPhase(phase, total), at = { frame, ...moshKey(frame, total, number(layer, 'moshKeys', 4)) }, jump = number(layer, 'moshJump', 0) % 1;
+    const frame = frameAtPhase(phase, total), at = { frame, total, ...moshKey(frame, total, number(layer, 'moshKeys', 4)) }, jump = number(layer, 'moshJump', 0) % 1;
     // A run can start from another moment of the loop: that moment's plain picture, drawn once here.
     (this.mosh ??= new DatamoshPass()).step(from, to, layer.params, at, (mat, out) => this.draw(mat, out), this.copyInto,
       () => jump ? this.plainSource(original, phaseAtFrame(Math.round(frame + jump * total) % total, total), duration) : to.texture);
@@ -2558,7 +2558,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     } else if (!paused && this.liveLoop !== undefined && state.frame >= 0) {
       // On the wall the clock itself takes long strides (a loop locked to one beat) or steps back a little (a detected beat):
       // the trail goes on, with the newest frames of a stride or the one frame stepped back to. A restart says so (restartFeedback).
-      this.feedbackRun(original, state, distance > total / 2 ? frame : frame - previewWarmup + 1, frame, total, duration);
+      this.feedbackRun(original, state, distance > total / 2 ? frame : frame - Math.max(1, previewWarmup) + 1, frame, total, duration);
       state.exact = false; state.settle = null;
     } else {
       warmUp(previewWarmup);

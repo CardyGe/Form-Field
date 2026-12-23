@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { moshFragment, moshHealed, moshLumaFragment, moshMotionFragment } from './datamosh';
+import { moshBegins, moshFragment, moshHealed, moshLumaFragment, moshMotionFragment } from './datamosh';
 import { fullscreenVertex } from './shaders';
 
 type Draw = (material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget) => void;
 /** One frame of a layer's history: the moshed picture and the motion that dragged it there. */
-interface Twin { picture: THREE.WebGLRenderTarget; motion: THREE.WebGLRenderTarget; started: boolean }
+interface Twin { picture: THREE.WebGLRenderTarget; motion: THREE.WebGLRenderTarget; started: boolean; frame: number; run: number }
 /** The height the motion search reads the picture at. */
 const SEARCH_LINES = 270;
 
@@ -32,7 +32,7 @@ export class DatamoshPass {
 
   private twin(rt: THREE.WebGLRenderTarget): Twin {
     let twin = this.twins.get(rt);
-    if (!twin) this.twins.set(rt, twin = { picture: made(THREE.LinearFilter), motion: made(THREE.NearestFilter), started: false });
+    if (!twin) this.twins.set(rt, twin = { picture: made(THREE.LinearFilter), motion: made(THREE.NearestFilter), started: false, frame: 0, run: 0 });
     return twin;
   }
 
@@ -40,13 +40,14 @@ export class DatamoshPass {
    * One loop frame. `from` and `to` hold the plain layer a frame ago and now; their twins the output then and now. `whole` draws the
    * picture a whole-picture frame starts from. A history that has just begun starts from the live picture, wherever it falls.
    */
-  step(from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, p: Record<string, number>, at: { frame: number; since: number; span: number }, draw: Draw, copy: (source: THREE.Texture, to: THREE.WebGLRenderTarget) => void, whole: () => THREE.Texture): void {
+  step(from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, p: Record<string, number>, at: { frame: number; total: number; run: number; since: number; span: number }, draw: Draw, copy: (source: THREE.Texture, to: THREE.WebGLRenderTarget) => void, whole: () => THREE.Texture): void {
     const before = this.twin(from), now = this.twin(to), { width, height } = to, aspect = width / height;
     const block = Math.min(120, Math.max(8, p.moshBlock ?? 24)) / 1080, columns = Math.ceil(aspect / block - 1e-6), rows = Math.ceil(1 / block - 1e-6);
     if (now.picture.width !== width || now.picture.height !== height) now.picture.setSize(width, height);
     if (now.motion.width !== columns || now.motion.height !== rows) now.motion.setSize(columns, rows);
-    now.started = true;
-    if (at.since === 0 || !before.started) { copy(at.since === 0 ? whole() : to.texture, now.picture); return; }
+    const begins = before.started ? moshBegins(before, at, at.total) : at.since === 0;
+    now.started = true; now.frame = at.frame; now.run = at.run;
+    if (begins || !before.started) { copy(begins ? whole() : to.texture, now.picture); return; }
     const s = this.search.uniforms, u = this.drag.uniforms;
     // Repeating a motion keeps the first push going, long after the picture has stopped or turned.
     const hold = Math.max(1, Math.round(p.moshHold ?? 1)), held = (at.since - 1) % hold !== 0 && before.motion.width === columns && before.motion.height === rows;

@@ -135,9 +135,11 @@ vec2 on(float u, float y) { return vec2(1. - abs(1. - abs(u)), 1. - clamp(y, 0.,
 vec4 place(float u, float y) {
   float h = texture2D(uHeight, on(u, y)).r;
   // The sheet leans back; it is made taller to match, so it still fills the frame.
-  vec3 p = vec3((u - .5) * uAspect * 1.12, (.5 - y) * 1.3 / max(uTilt.x, .42), (h - .3) * uTall);
+  vec3 p = vec3((u - .5) * uAspect * 1.12, (.5 - y) * 1.4 / max(uTilt.x, .42), (h - .3) * uTall);
   p = vec3(p.x, p.y * uTilt.x + p.z * uTilt.y, p.z * uTilt.x - p.y * uTilt.y);
   p = vec3(p.x * uTurn.x + p.z * uTurn.y, p.y, p.z * uTurn.x - p.x * uTurn.y);
+  // The far edge falls short as the sheet leans, so it is raised to meet the top of the frame.
+  p.y += uTilt.y * .11;
   float w = max(EYE - p.z, .2);
   return vec4(p.xy * EYE * 2. / vec2(uAspect, 1.), 0., w);
 }
@@ -166,12 +168,13 @@ varying float vSide, vLine;
 void main() {
   vec4 c = texture2D(uSource, vAt.xy);
   float h = texture2D(uHeight, vAt.xy).r;
-  if (vLine < .5) { gl_FragColor = vec4(c.rgb * uSurface * vAt.z, 1.); return; }
-  vec3 ink = c.rgb * 1.5 + .025;
-  if (uColour > 1.5) { float at = clamp(h, 0., .999) * (uCount - 1.); int i = int(at); ink = mix(uPalette[i], uPalette[i + 1 < int(uCount) ? i + 1 : i], fract(at)) * (.12 + 1.5 * h * h); }
-  else if (uColour > .5) ink = vec3(.05 + 1.25 * h * h);
+  if (vLine < .5) { gl_FragColor = vec4(c.rgb * uSurface * vAt.z, c.a); return; }
+  // Where the layer is see-through, so are its lines and the sheet between them.
+  vec3 ink = c.rgb * 1.5 + .025 * c.a;
+  if (uColour > 1.5) { float at = clamp(h, 0., .999) * (uCount - 1.); int i = int(at); ink = mix(uPalette[i], uPalette[i + 1 < int(uCount) ? i + 1 : i], fract(at)) * (.12 + 1.5 * h * h) * c.a; }
+  else if (uColour > .5) ink = vec3(.05 + 1.25 * h * h) * c.a;
   float cover = clamp(uWidth * .5 + .5 - abs(vSide), 0., 1.) * min(uWidth, 1.) * vAt.z;
-  gl_FragColor = vec4(ink * cover, cover);
+  gl_FragColor = vec4(ink * cover, c.a * cover);
 }`;
 
 /** The bright parts that throw rays, at half size. */
