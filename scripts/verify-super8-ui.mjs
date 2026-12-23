@@ -49,7 +49,7 @@ try {
   await page.getByLabel('Super 8 substrate',{exact:true}).selectOption('0');
   await page.getByRole('button',{name:'Motion',exact:true}).click();
   await page.getByLabel('Motion parameter',{exact:true}).selectOption('lightLeak');
-  await page.getByLabel('Motion source',{exact:true}).selectOption('sine');
+  await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Sine',exact:true}).click();
   const savedFile = path.join(out,'projector-ui.formfield');
   await app.evaluate(({dialog},filePath)=>{
     dialog.showSaveDialog=async()=>({canceled:false,filePath});

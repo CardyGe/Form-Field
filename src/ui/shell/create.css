@@ -118,6 +118,13 @@
   .right-panel .muted-text, .right-panel .projection-help, .right-panel .motion-help { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
   .right-panel .projection-help { margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  /* a setting's motion, open under its row */
+  .right-panel .motion-strip { margin: 0 0 8px; padding: 8px; border-radius: 4px; background: var(--ff-bg); scroll-margin: 40px 0 8px; }
+  .right-panel .motion-sources { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 8px; }
+  .right-panel .keyframe-editor { margin: 0 0 8px; padding: 8px; }
+  .right-panel .motion-strip .keyframe-editor { padding: 0; border: 0; }
+  .right-panel .motion-strip > .stacked-label:last-child { margin-bottom: 0; }
+
   /* advanced: quieter than the group it hangs from */
   .right-panel .advanced-controls { margin: 8px 0 0; padding: 0; border-top: 0; }
   .right-panel .advanced-controls > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-faint); font-size: 11px; letter-spacing: 0; list-style: none; }

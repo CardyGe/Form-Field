@@ -194,12 +194,26 @@ try {
  });
  await check('animation keys and Finish edits remain fully functional in compact rows',async()=>{
   await page.getByTitle('Animate Flow',{exact:true}).click();
-  await page.getByLabel('Motion source',{exact:true}).selectOption('keyframes');
+  await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Keys',exact:true}).click();
   const key=page.getByRole('slider',{name:'Keyframe 1',exact:true});
   await key.focus();await key.press('ArrowUp');
   await saved(p=>p.layers[0].modulations.warp?.points[0].value===.05);
-  await page.getByRole('button',{name:'Remove animation',exact:true}).click();
+  await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Off',exact:true}).click();
   await saved(p=>!p.layers[0].modulations.warp);
+  assert.equal(await page.locator('.motion-strip').count(),0,'Off closes the motion.');
+  const wave=page.getByTitle('Animate Flow',{exact:true}),strip=page.getByRole('group',{name:'Flow motion',exact:true});
+  assert.equal(await wave.evaluate(e=>e===document.activeElement),true,'Off hands the keyboard back to the wave.');
+  await wave.click();await saved(p=>p.layers[0].modulations.warp?.kind==='sine');
+  assert.equal(await strip.count(),1,'One click starts the motion and opens it under its row.');
+  assert.equal(await page.getByRole('button',{name:'Shape',exact:true}).getAttribute('aria-pressed'),'true','The wave stays on its tab.');
+  await wave.click();assert.equal(await strip.count(),0,'A second click closes the motion.');
+  await saved(p=>p.layers[0].modulations.warp?.kind==='sine');await wave.click();assert.equal(await strip.count(),1);
+  await page.getByRole('button',{name:'Undo · ⌘Z',exact:true}).click();await saved(p=>!p.layers[0].modulations.warp);
+  assert.equal(await page.locator('.motion-strip').count(),0,'One undo takes the motion and its strip away.');
+  await page.getByRole('button',{name:'Finish',exact:true}).click();await openFinish(page,'Transform');
+  await page.getByTitle('Animate Size',{exact:true}).click();await saved(p=>p.layers[0].modulations['transform.scale']?.kind==='sine'&&!p.layers[0].modulations.scale);
+  assert.equal(await page.locator('.motion-strip').count(),1);await snapshot('motion-under-size');
+  await page.getByRole('group',{name:'Size motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(p=>!p.layers[0].modulations['transform.scale']);
   await page.getByRole('button',{name:'Finish',exact:true}).click();await openFinish(page,'Tonal finishing');
   const gamma=page.getByLabel('Midtone gamma value',{exact:true});
   const before=await state();await gamma.fill('1.17');await gamma.press('Enter');
@@ -258,6 +272,8 @@ try {
       assert.equal(await page.getByLabel('Swing depth value',{exact:true}).count(),0,'No swing hides its depth.');
       for(const label of ['Invert range','Reverse'])assert.equal(await page.getByRole('switch',{name:label,exact:true}).getAttribute('aria-checked'),'false',label+' starts off.');
       assert.equal(await page.getByTitle('Animate Angle',{exact:true}).count(),1,'Angle can animate.');
+      await page.getByTitle('Animate Angle',{exact:true}).click();await saved(x=>x.layers[0].modulations.sortAngle?.kind==='sine');
+      await page.getByRole('group',{name:'Angle motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(x=>!x.layers[0].modulations.sortAngle);
       for(const label of ['Shape','Sort by','Max run','Range swing per loop','Spin per loop'])assert.equal(await page.getByTitle('Animate '+label,{exact:true}).count(),0,label+' cannot animate.');
       await page.getByRole('switch',{name:'Reverse',exact:true}).click();await saved(x=>x.layers[0].params.sortReverse===1);
       await page.getByRole('switch',{name:'Reverse',exact:true}).click();await saved(x=>x.layers[0].params.sortReverse===0);

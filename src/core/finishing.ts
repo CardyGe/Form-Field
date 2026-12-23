@@ -327,7 +327,7 @@ export const DATABEND_PARAMETERS:ParameterDefinition[]=[
 export const SORT_PARAMETERS:ParameterDefinition[]=[
  {key:'sortAmount',label:'Pixel sort',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the sorted picture. 0 is off.'},
  {key:'sortShape',label:'Shape',min:0,max:2,step:1,default:0,section:'Shape',description:'Sort across, out along rays from a centre or around it in rings.'},
- {key:'sortAngle',label:'Angle',min:-180,max:180,step:1,default:90,section:'Shape',description:'The direction of the sort lines, in degrees.'},
+ {key:'sortAngle',label:'Angle',min:-180,max:180,step:.5,default:90,section:'Shape',description:'The direction of the sort lines, in degrees.'},
  {key:'sortCentreX',label:'Centre X',min:-0.5,max:0.5,step:.01,default:0,section:'Shape',description:'Where rays leave or rings circle, across the frame.'},
  {key:'sortCentreY',label:'Centre Y',min:-0.5,max:0.5,step:.01,default:0,section:'Shape',description:'Where rays leave or rings circle, up the frame.'},
  {key:'sortBy',label:'Sort by',min:0,max:2,step:1,default:0,section:'Material',description:'The order within each run: by Brightness, Hue or Saturation. The range always picks pixels by brightness.'},

@@ -69,8 +69,10 @@ try{
    await page.getByLabel('Ink growth family',{exact:true}).selectOption('3');await saved(p=>p.layers[1].params.pattern===3);
   }
   if(info.kind==='relief'){await page.getByLabel('Relief hinge axis',{exact:true}).selectOption('2');await saved(p=>p.layers[1].params.axis===2);}
-  await page.getByTitle('Animate '+scaleLabel,{exact:true}).click();await page.getByLabel('Motion source',{exact:true}).selectOption('sine');
+  await page.getByTitle('Animate '+scaleLabel,{exact:true}).click();
   await saved(p=>p.layers[1].modulations.scale?.kind==='sine');
+  await page.locator('.inspector-tabs').getByRole('button',{name:'Motion',exact:true}).click();// Strata has a Motion part of its own
+  assert.equal(await page.getByLabel('Motion parameter',{exact:true}).locator('option[value="scale"]').count(),1);
   assert.equal(await page.getByLabel('Motion parameter',{exact:true}).locator('option[value="branching"]').count(),0);
   await createChip(page, 'Presets');await page.getByLabel('Preset library filter',{exact:true}).selectOption(info.kind);
   assert.equal(await page.locator('.preset-card').count(),info.looks.length);

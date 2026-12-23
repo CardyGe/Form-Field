@@ -193,13 +193,13 @@ try {
   await check('keyframe values can be edited with a keyboard and removed without pointer gestures', async () => {
     await page.getByRole('button', { name: 'Motion', exact: true }).click();
     await page.getByLabel('Motion parameter', { exact: true }).selectOption('warp');
-    await page.getByLabel('Motion source', { exact: true }).selectOption('keyframes');
+    await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Keys',exact:true}).click();
     const key = page.getByRole('slider', { name: 'Keyframe 1', exact: true });
     await key.focus();
     await key.press('ArrowUp');
     assert.equal(await key.getAttribute('aria-valuenow'), '0.05');
     await saved(project => project.layers[0].modulations.warp?.points[0].value === .05);
-    await page.getByRole('button', { name: 'Remove animation', exact: true }).click();
+    await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Off',exact:true}).click();
     await saved(project => !project.layers[0].modulations.warp);
     await page.getByRole('button', { name: 'Shape', exact: true }).click();
   });
@@ -433,11 +433,10 @@ try {
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await page.getByLabel('Opacity value', { exact: true }).fill('0.55');
     await page.getByTitle('Animate Opacity', { exact: true }).click();
-    assert.equal(await select('PARAMETER').inputValue(), 'opacity');
-    await select('MOTION SOURCE').selectOption('sine');
-    await page.getByLabel('Cycles per loop value', { exact: true }).fill('2.4');
-    await page.getByLabel('Cycles per loop value', { exact: true }).press('Tab');
-    assert.equal(await page.getByLabel('Cycles per loop value', { exact: true }).inputValue(), '2');
+    assert.equal(await page.getByRole('group', { name: 'Opacity motion', exact: true }).count(), 1);
+    await page.getByLabel('Cycles value', { exact: true }).fill('2.4');
+    await page.getByLabel('Cycles value', { exact: true }).press('Tab');
+    assert.equal(await page.getByLabel('Cycles value', { exact: true }).inputValue(), '2');
     const state = await saved(project => project.layers[0].modulations.opacity?.cycles === 2);
     assert.equal(state.layers[0].opacity, 0.55);
     assert.equal(state.layers[0].modulations.warp, undefined);
@@ -757,7 +756,7 @@ try {
       await page.getByLabel('Oil render quality', { exact: true }).selectOption('2');
       await page.getByRole('button', { name: 'Motion', exact: true }).click();
       await page.getByLabel('Motion parameter', { exact: true }).selectOption('travel');
-      await page.getByLabel('Motion source', { exact: true }).selectOption('noise');
+      await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Noise',exact:true}).click();
       const authored = await saved(project => project.layers.find(layer => layer.kind === 'oil')?.modulations.travel?.kind === 'noise');
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await savedProjectFile(project => JSON.stringify(project) === JSON.stringify(authored));
@@ -870,9 +869,9 @@ try {
       }
       await page.getByRole('button', { name: 'Motion', exact: true }).click();
       await page.getByLabel('Motion parameter', { exact: true }).selectOption('lightLeak');
-      await page.getByLabel('Motion source', { exact: true }).selectOption('noise');
+      await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Noise',exact:true}).click();
       await page.getByLabel('Motion parameter', { exact: true }).selectOption('feedback');
-      await page.getByLabel('Motion source', { exact: true }).selectOption('sine');
+      await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Sine',exact:true}).click();
       const authored = await saved(project => project.layers.find(layer => layer.kind === 'super8').modulations.feedback?.kind === 'sine' && project.layers.find(layer => layer.kind === 'super8').modulations.lightLeak?.kind === 'noise');
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await savedProjectFile(project => JSON.stringify(project) === JSON.stringify(authored));
@@ -881,7 +880,7 @@ try {
       await page.locator('.layer-row').filter({ has: page.locator('strong', { hasText: /^Cut-out Collage$/ }) }).click();
       await page.getByRole('button', { name: 'Motion', exact: true }).click();
       await page.getByLabel('Motion parameter', { exact: true }).selectOption('feedback');
-      assert.equal(await page.getByLabel('Motion source', { exact: true }).inputValue(), 'sine');
+      assert.equal(await page.getByRole('group', { name: 'Motion source', exact: true }).getByRole('button', { name: 'Sine', exact: true }).getAttribute('aria-pressed'), 'true');
       await page.getByRole('button', { name: 'Shape', exact: true }).click();
       assert.equal(await page.getByLabel('Super 8 mode', { exact: true }).inputValue(), '3');
       await page.screenshot({ path: path.join(artifacts, 'super8-paint.png'), fullPage: true });
