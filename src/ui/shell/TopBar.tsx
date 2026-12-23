@@ -54,7 +54,7 @@ export function usePointerClicksKeepKeys(): void {
  * The one top bar, the same on every workspace: the workspaces, what is open, the clock, sound and MIDI, and the projector.
  * `studio` is Create's own document slot (its project name, file and save state). `onSwitch` is the path ⌘1–⌘4 take too.
  */
-export function TopBar({ mode, exporting, studio, onSwitch }: { mode: Workspace; exporting: boolean; studio: ReactNode; onSwitch: (to: Workspace) => void }) {
+export function TopBar({ mode, exporting, studio, linked, onSwitch }: { linked: boolean; mode: Workspace; exporting: boolean; studio: ReactNode; onSwitch: (to: Workspace) => void }) {
   usePointerClicksKeepKeys();
   return <header className="top-bar">
     <div className="tb-group tb-lead">
@@ -70,7 +70,7 @@ export function TopBar({ mode, exporting, studio, onSwitch }: { mode: Workspace;
       {mode === 'studio' ? <div className="tb-doc">{studio}</div> : mode === 'live' ? null : <ShowDoc />}
     </div>
     <span className="tb-gap" />
-    <div className="tb-group tb-time"><Clock /><SoundMidi /><SearchButton /></div>
+    <div className="tb-group tb-time"><Clock /><SoundMidi linked={linked} /><SearchButton /></div>
     <div className="tb-group tb-out-group"><ProjectorStatus /></div>
   </header>;
 }

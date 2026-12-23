@@ -1,4 +1,6 @@
 import type { Layer, Project } from '../shared/types';
+import { moshActive } from '../rendering/datamosh';
+import { popActive, rasterActive, raysActive } from '../rendering/depth';
 import { feedbackActive } from '../rendering/feedback';
 import { printActive } from '../rendering/print-screen';
 import { signalActive } from '../rendering/signal';
@@ -29,6 +31,7 @@ export function layerTileBlocker(layer: Layer): string | null {
   if ((p.delaySpread ?? 0) > 0 || (p.pause ?? 0) > 0) return `${n}: Delay spread and Pause can't tile.`;
   const m = layer.modulations;
   if (m.scale || m.rotation || m.stretch || m.density || m['transform.scale'] || m['transform.rotation']) return `${n}: animated Scale, Direction, Stretch, Density, layer size or layer rotation can't tile.`;
+  if (moshActive(layer)) return `${n}: Datamosh can't use Tile Edges.`;
   if (feedbackActive(layer)) return `${n}: Feedback can't tile.`;
   if (slitActive(layer)) return `${n}: Time displacement can't tile.`;
   if (printActive(layer)) return `${n}: Print screen can't tile.`;
@@ -41,6 +44,9 @@ export function layerTileBlocker(layer: Layer): string | null {
     const name = on('vhsAmount') ? 'VHS' : on('dropAmount') ? 'Dropout' : on('crtAmount') ? 'CRT' : on('jpegAmount') ? 'JPEG damage' : 'Databend';
     return `${n}: ${name} can't use Tile Edges.`;
   }
+  if (popActive(layer)) return `${n}: Depth can't use Tile Edges.`;
+  if (rasterActive(layer)) return `${n}: Raster lines can't use Tile Edges.`;
+  if (raysActive(layer)) return `${n}: Light rays can't use Tile Edges.`;
   if (strataActive(layer)) return `${n}: Strata can't use Tile Edges.`;
   if (sortActive(layer)) return `${n}: Pixel sort can't use Tile Edges.`;
   if (warpActive(layer)) return `${n}: Warp can't tile.`;

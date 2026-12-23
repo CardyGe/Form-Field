@@ -234,20 +234,20 @@ try {
    await page.getByRole('button',{name:'Add effect',exact:true}).click();
    for(const title of titles)assert.equal(await page.getByRole('button',{name:'Add '+title,exact:true}).count(),expected?1:0,kind+': '+title);
    if(expected){
-    for(const group of ['Colour','Light','Warp','Surface','Time','Signal']){
+    for(const group of ['Colour','Light','Depth','Warp','Surface','Time','Signal']){
      await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:group,exact:true}).click();
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'The '+group+' group of Add effect fits one screen.');
      if(group==='Warp')assert.equal(await page.locator('.finish-picker-group button').count(),7,'The Warp filter shows seven cards.');
     }
     const groupRow=page.getByRole('group',{name:'Effect groups',exact:true});
-    assert.equal(await groupRow.getByRole('button').count(),7,'The picker has All and six groups.');
-    assert.equal(await groupRow.getByRole('button').evaluateAll(all=>new Set(all.map(b=>Math.round(b.getBoundingClientRect().top))).size),1,'All six groups sit on one row.');
+    assert.equal(await groupRow.getByRole('button').count(),8,'The picker has All and seven groups.');
+    assert.equal(await groupRow.getByRole('button').evaluateAll(all=>new Set(all.map(b=>Math.round(b.getBoundingClientRect().top))).size),1,'All seven groups sit on one row.');
     await groupRow.getByRole('button',{name:'Signal',exact:true}).click();
-    for(const title of ['VHS','Dropout','CRT','JPEG damage','Databend'])assert.equal(await page.getByRole('button',{name:'Add '+title,exact:true}).count(),1,'Signal lists '+title);
-    assert.equal(await page.locator('.finish-picker-group button').count(),5,'The Signal filter shows five cards.');
-    assert.ok(await page.locator('.finish-picker-group img').evaluateAll(all=>all.length===5&&all.every(i=>i.complete&&i.naturalWidth>0)),'The Signal cards have thumbnails.');
+    for(const title of ['Datamosh','VHS','Dropout','CRT','JPEG damage','Databend'])assert.equal(await page.getByRole('button',{name:'Add '+title,exact:true}).count(),1,'Signal lists '+title);
+    assert.equal(await page.locator('.finish-picker-group button').count(),6,'The Signal filter shows six cards.');
+    assert.ok(await page.locator('.finish-picker-group img').evaluateAll(all=>all.length===6&&all.every(i=>i.complete&&i.naturalWidth>0)),'The Signal cards have thumbnails.');
     await groupRow.getByRole('button',{name:'All',exact:true}).click();
-    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===26&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
+    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===30&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
     await snapshot('add-effect');
     const search=page.getByLabel('Search effects',{exact:true});await search.fill('halftone');
     assert.equal(await page.locator('.finish-picker-group button').count(),1);await search.fill('');await page.keyboard.press('Escape');
@@ -255,7 +255,7 @@ try {
     await page.getByRole('button',{name:'Add effect',exact:true}).click();
     assert.equal(await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:'All',exact:true}).getAttribute('aria-pressed'),'true','The group filter starts at All again.');
     await openFinish(page);
-    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount'],['Strata','strataAmount']]){
+    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount'],['Strata','strataAmount'],['Datamosh','moshAmount'],['Depth','popAmount'],['Raster lines','rasterAmount'],['Light rays','rayAmount']]){
      await openFinish(page,title);await saved(x=>x.layers[0].params[key]>0);
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),title+' fits one screen.');
      if(title==='Luma Warp'){

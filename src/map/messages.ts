@@ -1,4 +1,5 @@
 import { CELL_AUDIO_SOURCES } from '../core/graphics';
+import { layerLinkInputs } from '../core/layer-links';
 import { usesTileLightAudio } from '../react/tile-light';
 import type { Project } from '../shared/types';
 import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
@@ -214,6 +215,8 @@ const MERIDIAN_INPUTS = ['audio.bass', 'audio.mids', 'audio.highs', 'audio.level
  */
 export function wallInputs(show: ShowDocument, live: LiveSettings | null, perform = false): Set<string> {
   const inputs = new Set<string>(['tempo.beat', 'tempo.phase', ...show.links.map(l => l.input)]);
+  // A composition's own links, made in Create, listen on the wall as they do there.
+  for (const s of show.sources) for (const input of layerLinkInputs(s.project)) inputs.add(input);
   if (perform) inputs.add('tempo.bpm');
   if (live && usesLive(show)) for (const l of live.links) inputs.add(l.input);
   if (live?.look === 'morphogen' && usesLive(show)) for (const input of midimixInputs(MIDIMIX_MAP)) inputs.add(input);

@@ -123,7 +123,7 @@ export class LiveRenderer {
   /** The graphics context is lost: the limiter's own pictures and programs went with it and are made again on its return. */
   private contextLost = false;
   private limitCost = 0;
-  /** Why the limiter could not run on the last Meridian frame; null when it ran. The picture is shown without it meanwhile (the artwork window keeps its basic limiter). */
+  /** Why the limiter could not run on the last Meridian frame; null when it ran. The picture is shown without it meanwhile (the artwork window's basic limiter still runs). */
   limiterError: string | null = null;
   /** Whether the last frame went through the limiter. */
   limited = false;
@@ -180,9 +180,15 @@ export class LiveRenderer {
     canvas.addEventListener('webglcontextrestored', this.onContextRestored);
   }
 
-  /** The artwork window's flash protection. In Map, the wall's own limiter does this job instead. */
+  /** The artwork window's basic flash limiter, while the Output guard is on. In Map, the wall's own limiter does this job instead. */
   private limitFlashes(): void {
     if (!this.flashLimiter || !this.flashTarget) return;
+    if (!this.flashGuard) {
+      if (this.flashRead < 0) return;
+      this.flashLimiter = new FlashLimiter(); this.flashRead = -1;
+      this.final.uniforms.uGain.value = 1; this.final.uniforms.uRedScale.value = 1;
+      return;
+    }
     if (this.flashPending >= 6) return;
     const u = this.final.uniforms, gain = u.uGain.value, redScale = u.uRedScale.value, blackout = u.uBlackout.value, taken = this.time, pixels = new Uint8Array(64 * 36 * 4);
     u.uGain.value = 1; u.uRedScale.value = 1; u.uBlackout.value = 0;
@@ -191,14 +197,14 @@ export class LiveRenderer {
     this.renderer.setRenderTarget(null);
     this.flashPending++;
     this.renderer.readRenderTargetPixelsAsync(this.flashTarget, 0, 0, 64, 36, pixels).then(() => {
-      if (this.disposed || !this.flashLimiter || taken < this.flashRead) return;
+      if (this.disposed || !this.flashLimiter || !this.flashGuard || taken < this.flashRead) return;
       this.flashRead = taken;
       const c = this.flashLimiter.push(pixels, 64, 36, taken);
       u.uGain.value = c.gain; u.uRedScale.value = c.redScale;
     }).catch(() => {}).finally(() => { this.flashPending--; });
   }
 
-  /** How much light the always-on limiter lets through now: 1 while it holds nothing back. */
+  /** How much light the basic limiter lets through now: 1 while it holds nothing back. */
   get limiterLight(): number { return Math.min(this.final.uniforms.uGain.value, this.final.uniforms.uRedScale.value); }
 
   private readonly restartLook = () => { this.look?.dispose(); this.look = null; this.lookKind = null; };

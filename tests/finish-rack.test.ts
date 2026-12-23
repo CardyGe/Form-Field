@@ -184,7 +184,7 @@ test('Print controls follow the screen and colour choices', async () => {
   assert.equal(printControlShown(layer({ printMix: 0 }), 'printMix'), true);
 });
 
-test('the Signal group is last and lists the five signal effects in order', () => {
+test('the Signal group is last and lists the six signal effects in order', () => {
   assert.equal(FINISH_GROUPS[FINISH_GROUPS.length - 1], 'Signal');
-  assert.deepEqual(FINISH_EFFECTS.filter(item => item.group === 'Signal').map(item => item.id), ['vhs', 'drop', 'crt', 'jpeg', 'databend']);
+  assert.deepEqual(FINISH_EFFECTS.filter(item => item.group === 'Signal').map(item => item.id), ['mosh', 'vhs', 'drop', 'crt', 'jpeg', 'databend']);
 });

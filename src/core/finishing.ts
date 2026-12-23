@@ -341,6 +341,64 @@ export const SORT_PARAMETERS:ParameterDefinition[]=[
  {key:'sortSwingDepth',label:'Swing depth',min:0,max:0.5,step:.01,default:0.15,section:'Material',description:'How far the range swings.'},
  {key:'sortSpin',label:'Spin per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'Whole turns of the sort lines per loop. Loops close exactly.'},
 ];
+/** Datamosh: the picture dragged along by its own motion, as in a broken video stream. Off by default (Datamosh 0). */
+export const MOSH_PARAMETERS:ParameterDefinition[]=[
+ {key:'moshAmount',label:'Datamosh',min:0,max:1,step:.01,default:0,section:'Material',description:'How much of the picture breaks. Low amounts break patches of it; 0 is off.'},
+ {key:'moshPush',label:'Push',min:0,max:8,step:.05,default:2,section:'Motion',description:'How far motion drags the old picture. 1 follows the movement; more overshoots and smears.'},
+ {key:'moshBlock',label:'Block size',min:8,max:120,step:.5,default:24,section:'Shape',description:'The size of the blocks that move together, in pixels at 1080 lines.'},
+ {key:'moshSmooth',label:'Melt',min:0,max:1,step:.01,default:0,section:'Shape',description:'Blends the motion between blocks, from hard torn squares to a liquid drag.'},
+ {key:'moshWrong',label:'Errors',min:0,max:1,step:.01,default:.06,section:'Material',description:'The share of blocks that follow the wrong motion.'},
+ {key:'moshDetail',label:'Ghost edges',min:0,max:1,step:.01,default:.3,section:'Material',description:'How much of the live picture shows through as edges.'},
+ {key:'moshJump',label:'Cut to',min:0,max:1,step:.01,default:0,section:'Motion',description:'Starts each run from another moment of the loop, so one picture melts under the motion of another. 0 and 1 are this moment.'},
+ {key:'moshHold',label:'Repeat motion',min:1,max:24,step:1,default:1,section:'Motion',description:'Frames each movement is repeated for, so it keeps pushing the same way.'},
+ {key:'moshKeys',label:'Resets per loop',min:1,max:16,step:1,default:4,section:'Motion',description:'How often the whole picture comes back. Loops close exactly.'},
+ {key:'moshHeal',label:'Heal',min:0,max:1,step:.01,default:.2,section:'Motion',description:'The last part of each run, over which blocks return to the live picture one by one.'},
+];
+/** Depth: reads a height out of the picture's own light and looks at it from an angle. Off by default (Depth 0). */
+export const POP_PARAMETERS:ParameterDefinition[]=[
+ {key:'popAmount',label:'Depth',min:0,max:1,step:.01,default:0,section:'Shape',description:'How far the picture stands out of the screen. 0 is off.'},
+ {key:'popFrom',label:'Near',min:0,max:2,step:1,default:0,section:'Shape',description:'What stands nearest: bright parts, dark parts or warm colours.'},
+ {key:'popSoft',label:'Smooth',min:0,max:1,step:.01,default:.35,section:'Shape',description:'Rounds the shapes. Low keeps every fine edge as a ridge.'},
+ {key:'popSteps',label:'Paper layers',min:0,max:16,step:1,default:0,section:'Shape',description:'Cuts the depth into flat stacked sheets. 0 is smooth.'},
+ {key:'popBulge',label:'Perspective',min:0,max:1,step:.01,default:.3,section:'Shape',description:'Near parts swell out from the middle of the frame.'},
+ {key:'popTiltX',label:'Look sideways',min:-1,max:1,step:.01,default:0,section:'Shape',description:'Leans the view left or right.'},
+ {key:'popTiltY',label:'Look up / down',min:-1,max:1,step:.01,default:.15,section:'Shape',description:'Leans the view up or down.'},
+ {key:'popSway',label:'Sway',min:0,max:1,step:.01,default:.3,section:'Motion',description:'The view circles slowly, so the depth shows.'},
+ {key:'popTurns',label:'Sways per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'Whole circles per loop; the loop closes exactly.'},
+ {key:'popLight',label:'Light',min:0,max:1,step:.01,default:.6,section:'Material',description:'Lights the slopes from one side.'},
+ {key:'popShadow',label:'Shadow',min:0,max:1,step:.01,default:.5,section:'Material',description:'Near parts cast shadows on what is behind them.'},
+ {key:'popLightAngle',label:'Light from',min:-180,max:180,step:.5,default:120,section:'Material',description:'Where the light comes from, in degrees. 90 is above.'},
+ {key:'popFog',label:'Fade to black',min:0,max:1,step:.01,default:.2,section:'Material',description:'Far parts sink into the dark.'},
+ {key:'popShow',label:'Show',min:0,max:1,step:1,default:0,section:'Material',description:'The picture, or the depth map itself: white is near.'},
+];
+/** Raster lines: the picture redrawn as a tilted sheet of scan lines that its light pushes up. Off by default (Raster lines 0). */
+export const RASTER_PARAMETERS:ParameterDefinition[]=[
+ {key:'rasterAmount',label:'Raster lines',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the lines. 0 is off.'},
+ {key:'rasterHeight',label:'Height',min:-1,max:1,step:.01,default:.4,section:'Shape',description:'How far bright parts rise. Below 0 they sink.'},
+ {key:'rasterLines',label:'Lines',min:8,max:200,step:1,default:96,section:'Shape',description:'How many lines draw the picture.'},
+ {key:'rasterWidth',label:'Line width',min:.5,max:8,step:.05,default:2,section:'Shape',description:'In pixels at 1080 lines.'},
+ {key:'rasterTilt',label:'Lean back',min:0,max:80,step:.5,default:48,section:'Shape',description:'How far the sheet lies back, in degrees.'},
+ {key:'rasterTurn',label:'Turn',min:-45,max:45,step:.5,default:0,section:'Shape',description:'Turns the sheet sideways, in degrees.'},
+ {key:'rasterSoft',label:'Smooth',min:0,max:1,step:.01,default:.35,section:'Shape',description:'Rounds the hills. Low is jagged.'},
+ {key:'rasterSurface',label:'Surface',min:0,max:1,step:.01,default:.06,section:'Material',description:'The picture between the lines. 0 is black.'},
+ {key:'rasterColour',label:'Line colour',min:0,max:2,step:1,default:0,section:'Material',description:'The picture, white, or the layer palette by height.'},
+ {key:'rasterScroll',label:'Scroll',min:-120,max:120,step:1,default:0,section:'Motion',description:'Lines passing any point per loop, over the still hills. Loops close exactly.'},
+ {key:'rasterSway',label:'Sway',min:0,max:30,step:.5,default:8,section:'Motion',description:'The sheet turns from side to side by this many degrees.'},
+ {key:'rasterTurns',label:'Sways per loop',min:1,max:8,step:1,default:1,section:'Motion',description:'Whole sways per loop; the loop closes exactly.'},
+];
+/** Light rays: shafts of light from the bright parts, away from a point. Off by default (Light rays 0). */
+export const RAY_PARAMETERS:ParameterDefinition[]=[
+ {key:'rayAmount',label:'Light rays',min:0,max:2,step:.01,default:0,section:'Material',description:'How strong the shafts are. 0 is off.'},
+ {key:'rayLength',label:'Length',min:.05,max:1,step:.01,default:.7,section:'Shape',description:'How far the light reaches.'},
+ {key:'rayFrom',label:'Threshold',min:0,max:.95,step:.01,default:.4,section:'Material',description:'Only parts brighter than this throw light.'},
+ {key:'rayStreaks',label:'Shafts',min:0,max:1,step:.01,default:.5,section:'Shape',description:'Splits the light into separate beams.'},
+ {key:'rayX',label:'Centre X',min:-1,max:1,step:.005,default:0,section:'Shape',description:'Where the light comes from, across the frame. Past 0.5 is outside it.'},
+ {key:'rayY',label:'Centre Y',min:-1,max:1,step:.005,default:0,section:'Shape',description:'Where the light comes from, up the frame. Past 0.5 is outside it.'},
+ {key:'rayWhite',label:'White light',min:0,max:1,step:.01,default:0,section:'Material',description:'From the colours of the picture to plain white.'},
+ {key:'rayDim',label:'Dim picture',min:0,max:1,step:.01,default:.2,section:'Material',description:'Darkens the picture, so the light carries it.'},
+ {key:'raySway',label:'Sway',min:0,max:1,step:.01,default:.2,section:'Motion',description:'The light circles round its centre.'},
+ {key:'rayTurns',label:'Turns per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'Whole turns of the light and its shafts per loop; the loop closes exactly.'},
+];
 /** Strata: adds up brightness along rays and draws the total as glowing contour lines. Off by default (Strata 0). */
 export const STRATA_PARAMETERS:ParameterDefinition[]=[
  {key:'strataAmount',label:'Strata',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the lines. 0 is off.'},
@@ -395,6 +453,10 @@ export const FINISH_PARAMETERS:ParameterDefinition[]=[
  ...MIRROR_PARAMETERS,
  ...SORT_PARAMETERS,
  ...STRATA_PARAMETERS,
+ ...MOSH_PARAMETERS,
+ ...POP_PARAMETERS,
+ ...RASTER_PARAMETERS,
+ ...RAY_PARAMETERS,
 ];
 export const FINISH_KEYS=FINISH_PARAMETERS.map(p=>p.key);
 export const TOON_KEYS=TOON_PARAMETERS.map(p=>p.key);
@@ -411,6 +473,12 @@ export const CRT_KEYS=CRT_PARAMETERS.map(p=>p.key);
 export const JPEG_KEYS=JPEG_PARAMETERS.map(p=>p.key);
 export const SORT_KEYS=SORT_PARAMETERS.map(p=>p.key);
 export const STRATA_KEYS=STRATA_PARAMETERS.map(p=>p.key);
+export const POP_KEYS=POP_PARAMETERS.map(p=>p.key);
+export const RASTER_KEYS=RASTER_PARAMETERS.map(p=>p.key);
+export const RAY_KEYS=RAY_PARAMETERS.map(p=>p.key);
+/** Every Depth finish: Depth, Raster lines and Light rays. */
+export const DEPTH_ALL_KEYS=[...POP_KEYS,...RASTER_KEYS,...RAY_KEYS];
+export const MOSH_KEYS=MOSH_PARAMETERS.map(p=>p.key);
 export const DATABEND_KEYS=DATABEND_PARAMETERS.map(p=>p.key);
 export const SPLIT_KEYS=SPLIT_PARAMETERS.map(p=>p.key);
 export const GRADIENT_KEYS=GRADIENT_PARAMETERS.map(p=>p.key);

@@ -57,6 +57,9 @@ try {
   await output.waitForURL(/#map-output/);
   await output.waitForSelector('canvas');
   await output.waitForFunction(() => !!window.__mapWallLimiter, null, { timeout: 10000 });
+  // The limiters run only while the Output guard is on.
+  await studio.getByRole('button', { name: 'Output guard off', exact: true }).click();
+  await output.waitForFunction(() => window.__mapStats?.wallLimiter?.on, null, { timeout: 10000 });
 
   const open = async (kind, n) => {
     await app.evaluate((_e, f) => { globalThis.__nextPick = f; }, path.join(out, `wall-${kind.replaceAll(':', '-')}-${n}.formshow`));

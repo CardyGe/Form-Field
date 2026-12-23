@@ -5,6 +5,7 @@
  * Distances are shares of frame height and motion is in whole cycles per loop, so the look matches at every
  * export size and the loop closes exactly.
  */
+import { moves } from '../react/links';
 import { Matrix3 } from 'three';
 import { LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, WARP_KEYS } from '../core/finishing';
 import { imageFit, sourceViewMatrix } from './source-view';
@@ -26,8 +27,8 @@ export function supportsWarp(layer: Pick<Layer, 'kind'>): boolean {
   return layer.kind !== 'graphic';
 }
 
-export function warpActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
-  return supportsWarp(layer) && AMOUNTS.some(key => (layer.params[key] ?? 0) > 0 || !!layer.modulations[key]);
+export function warpActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
+  return supportsWarp(layer) && AMOUNTS.some(key => (layer.params[key] ?? 0) > 0 || moves(layer, key));
 }
 
 const WARP_AMOUNT_OF: Record<string, string> = {};
@@ -37,11 +38,11 @@ for (const [keys, amount] of [[WARP_KEYS, 'bendAmount'], [LIQUID_KEYS, 'liquidAm
  * Whether a warp control applies. Every effect shows only its amount until the amount is above 0 or animated, and
  * then only the controls its current type uses.
  */
-export function warpControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function warpControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   const amount = WARP_AMOUNT_OF[key];
   if (!amount) return false;
   if (key === amount) return true;
-  if (!((layer.params[amount] ?? 0) > 0 || !!layer.modulations[amount])) return false;
+  if (!((layer.params[amount] ?? 0) > 0 || moves(layer, amount))) return false;
   const p = layer.params;
   switch (key) {
     case 'bendDetail': return Math.round(p.bendField ?? 0) === 1;
@@ -56,9 +57,9 @@ export function warpControlVisible(layer: Pick<Layer, 'params' | 'modulations'>,
 
 /** Whether a layer that can show sits under the layer with this id (the first layer is the bottom). Zero opacity shows
  * nothing unless opacity is animated, when it can rise. */
-export function visibleBelow(layers: readonly Pick<Layer, 'id' | 'visible' | 'opacity' | 'modulations'>[], id: string): boolean {
+export function visibleBelow(layers: readonly Pick<Layer, 'id' | 'visible' | 'opacity' | 'modulations' | 'links'>[], id: string): boolean {
   const index = layers.findIndex(layer => layer.id === id);
-  return index > 0 && layers.slice(0, index).some(layer => layer.visible && (layer.opacity > 0 || !!layer.modulations.opacity));
+  return index > 0 && layers.slice(0, index).some(layer => layer.visible && (layer.opacity > 0 || moves(layer, 'opacity')));
 }
 
 /**

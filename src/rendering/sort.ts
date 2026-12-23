@@ -4,6 +4,7 @@
  * This file holds the rules (when the pass runs, which controls apply) and a CPU reference of the sort the shader
  * must match, so they can be tested apart from the GPU.
  */
+import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 import { SORT_KEYS } from '../core/finishing';
 
@@ -15,14 +16,14 @@ export function supportsSort(layer: Pick<Layer, 'kind'>): boolean {
   return layer.kind !== 'graphic';
 }
 
-const amountOn = (layer: Pick<Layer, 'params' | 'modulations'>, key: string) => (layer.params[key] ?? 0) > 0 || !!layer.modulations[key];
+const amountOn = (layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string) => (layer.params[key] ?? 0) > 0 || moves(layer, key);
 
-export function sortActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
+export function sortActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
   return supportsSort(layer) && amountOn(layer, 'sortAmount');
 }
 
 /** Whether a sort control applies, given the layer's other choices. Pixel sort itself is always shown; unknown keys are not. */
-export function sortControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function sortControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   if (!SORT_KEYS.includes(key)) return false;
   if (key === 'sortAmount') return true;
   if (!amountOn(layer, 'sortAmount')) return false;

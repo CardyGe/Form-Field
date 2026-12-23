@@ -32,6 +32,11 @@ export function wallGuardPolicy(projects: Iterable<{ layers: readonly GuardLayer
   return { present, on, warn, settings };
 }
 
+/** The Output guard is the one switch for an output: while it is off, no layer's own guard reaches the wall. */
+export function underOutputGuard(policy: WallGuardPolicy, outputGuard: boolean): WallGuardPolicy {
+  return outputGuard || !policy.on ? policy : { ...policy, on: false, settings: { ...policy.settings, safetyFlashGuard: 0 } };
+}
+
 /**
  * The wall heard that the show is guarded before its compositions arrived: it limits from its first frame, at the
  * settings a new Meridian layer starts with (a red limit of 0.5, not the unguarded 1).
@@ -45,7 +50,7 @@ export function guardBeforeCompositions(policy: WallGuardPolicy): WallGuardPolic
 }
 
 /** What Map's footer says about flash limiting: the wall's own guard, and the limiter of a Live that plays Meridian, which follows
- * the wall's guard. The basic wall limiter runs on every wall whatever this says, so a warning never claims the wall is unlimited.
+ * the wall's guard. `policy` is the one under the Output guard (underOutputGuard); the basic wall limiter runs whenever that is on, so a warning never claims the wall is unlimited.
  * A guard that is simply off (the default) is no warning: `on` is what the status line shows. Only a guard that is on and cannot run warns. */
 export function mapGuardStatus(policy: WallGuardPolicy, liveMeridian: boolean, wall: { limiting: boolean; failed: boolean },
   live: { limiting: boolean; error: string | null } | null): { warning: string | null; limiting: boolean; on: boolean } {

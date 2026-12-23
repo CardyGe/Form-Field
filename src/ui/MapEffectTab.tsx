@@ -15,6 +15,7 @@ import { ParamLinks, type ParamLinkApi } from './ParamLink';
 import { KnobPinContext, type KnobPinApi } from './KnobPinMenu';
 import { knobPinsFor } from '../map/knob-pins';
 import { mapActions, newItemId } from './mapActions';
+import { layerLink, setLayerLink } from '../core/layer-links';
 import { reactable } from '../map/targets';
 import { phaseLoopSeconds } from '../map/playout';
 import type { Shape } from '../map/show';
@@ -72,11 +73,13 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
   };
   /** The same links as the ∿, offered from the row's ~. Nothing for a setting that restarts the effect or is animated in Studio. */
   const rowLink = (d: ParameterDefinition): ParamLinkApi | null => {
-    if (layer.modulations[d.key] || !reactable(d).ok) return null;
+    const own = layerLink(layer, d.key);
+    if ((layer.modulations[d.key] && !own) || !reactable(d).ok) return null;
     const t = targetOf(d);
-    return { target: t, links: map.show.links.filter(l => l.target === t), engine: map.engine, disabled: locked, onStart: map.startEngine,
+    // A link made in Create belongs to the effect: it shows here, and Clear takes it away too.
+    return { target: t, links: [...map.show.links.filter(l => l.target === t), ...(own ? [own] : [])], engine: map.engine, disabled: locked, onStart: map.startEngine,
       onAdd: input => { const id = target(); if (id) map.dispatch({ type: 'addLink', link: linkFor(newItemId('link'), input, `source.${id}.param.${index}.${d.key}`, '') }); },
-      onClear: () => map.dispatch({ type: 'removeLinks', target: t }) };
+      onClear: () => { map.dispatch({ type: 'removeLinks', target: t }); if (own) edit(l => setLayerLink(l, d.key, null)); } };
   };
   const loopSeconds = phaseLoopSeconds(source.project, source.speed, source.tempoSync, 1, [map.engine?.signals['tempo.bpm']]);
   const picture = layer.kind === 'image' ? layer.image : undefined;

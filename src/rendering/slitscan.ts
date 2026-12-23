@@ -11,6 +11,7 @@
  * phase. The source loops, so the result loops exactly, seeks instantly and
  * exports in any order.
  */
+import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 
 export const SLIT_SHAPES = ['Rows', 'Columns', 'Rings', 'Diagonal', 'Blocks', 'Brightness', 'Bands'];
@@ -20,14 +21,14 @@ export function supportsSlitScan(layer: Pick<Layer, 'kind' | 'params'>): boolean
   return (layer.kind !== 'orbital' || layer.params.orbitPlayback === 1) && layer.kind !== 'graphic' && layer.kind !== 'morphogen' && !(layer.kind === 'livingink' && layer.params.inkMode === 2);
 }
 
-export function slitActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations'>): boolean {
-  return supportsSlitScan(layer) && ((layer.params.slitShift ?? 0) !== 0 || !!layer.modulations.slitShift);
+export function slitActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
+  return supportsSlitScan(layer) && ((layer.params.slitShift ?? 0) !== 0 || moves(layer, 'slitShift'));
 }
 
 /** Whether an inspector control applies to the layer's current Time mode. Shift is always shown; the rest need it on. */
-export function slitControlVisible(layer: Pick<Layer, 'params' | 'modulations'>, key: string): boolean {
+export function slitControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
   if (key === 'slitShift') return true;
-  if (!((layer.params.slitShift ?? 0) !== 0 || !!layer.modulations.slitShift)) return false;
+  if (!((layer.params.slitShift ?? 0) !== 0 || moves(layer, 'slitShift'))) return false;
   const mode = Math.round(layer.params.slitMode ?? 0), delayMap = mode <= 0;
   switch (key) {
     case 'slitShape': case 'slitSmooth': case 'slitScroll': case 'slitTwist': case 'slitZoom': case 'slitChroma': return delayMap;
