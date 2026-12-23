@@ -166,7 +166,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .parameter-label > div { display: grid; grid-template-columns: 46px 18px 20px; grid-column: 3; grid-row: 1; align-items: center; }
 .parameter-label input { grid-column: 1; grid-row: 1; width: 46px; height: 26px; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-raised); color: var(--ink); padding: 3px 4px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
 .precise-parameter .parameter-label input { width: 68px; }
-.mod-button { grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: center; width: 20px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 4px; color: var(--ff-faint); }
+.mod-button { grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: center; width: 20px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 4px; color: var(--ff-faint); }
 .mod-button:hover, .mod-button.active { color: var(--ink); border-color: var(--ff-faint); background: var(--ff-hover); }
 .parameter input[type=range] { grid-column: 2; grid-row: 1; display: block; width: 100%; height: 28px; margin: 0; border: 0; appearance: none; cursor: pointer; background: linear-gradient(to right,var(--ff-muted) 0%,var(--ff-muted) var(--fill,40%),var(--ff-line2) var(--fill,40%),var(--ff-line2) 100%) center / 100% 2px no-repeat; }
 .parameter input[type=range]::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border-radius: 50%; border: 0; background: var(--ink); }
@@ -266,7 +266,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .advanced-controls { margin-top: 12px; border-top: 1px solid var(--border, var(--ff-hover)); padding-top: 10px; }
 .advanced-controls summary { display: flex; justify-content: space-between; cursor: pointer; color: var(--ff-muted); font-size: 11px; letter-spacing: .02em; margin-bottom: 10px; }
 .advanced-controls summary span { color: var(--ff-faint); }
-.parameter-reset { grid-column: 2; grid-row: 1; width: 18px; height: 26px; border: 0; background: transparent; color: var(--ff-muted); padding: 0; cursor: pointer; font-size: 14px; line-height: 18px; }
+.parameter-reset { grid-column: 2; grid-row: 1; width: 18px; height: 28px; border: 0; background: transparent; color: var(--ff-muted); padding: 0; cursor: pointer; font-size: 14px; line-height: 18px; }
 .parameter-reset:disabled { opacity: .24; cursor: default; }
 .parameter-reset:focus-visible,.advanced-controls summary:focus-visible { outline: 1px solid #8bd3c0; outline-offset: 2px; }
 

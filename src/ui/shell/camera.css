@@ -33,6 +33,7 @@
   .cam-shell .cam-col .live-control > span { white-space: nowrap; }
   .cam-shell .cam-col .live-control input[type="range"] { height: 28px; }
   .cam-shell .cam-col .live-control :is(output, .live-value) { color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cam-shell .cam-col .live-control .live-value { height: 28px; }
   .cam-shell .cam-col .live-react-field { grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; margin: 0 0 4px; }
   .cam-shell .cam-col .live-react-field > .live-control { margin: 0; }
   .cam-shell .cam-col .live-react-field > .react-to { display: flex; margin: 0; }

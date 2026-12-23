@@ -62,7 +62,6 @@
   .pf-zone .pf-zone-name { grid-column: 2; font-size: 12px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pf-zone small { grid-column: 2; font-size: 11px; font-weight: 400; color: var(--ff-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pf-zone em { grid-column: 3; grid-row: 1 / 3; margin: 0; font-size: 11px; color: var(--ff-midi); }
-  .pf-zone:has(small:empty) .pf-zone-name { grid-row: 1 / 3; }
   .pf-zone.unset small { color: var(--ff-faint); }
   .pf-zone.live { border-bottom: 2px solid var(--ff-next); margin-bottom: -1px; }
   .pf-zone.live b { color: var(--ff-next); }
