@@ -62,7 +62,8 @@ const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurb
 
 /** Settings whose last step jumps the picture: they reach a knob only when pinned by hand. */
 export const KNOB_JUMPS: Partial<Record<LayerKind, readonly string[]>> = { louvre: ['motion'], dotlattice: ['motion'], moire: ['motion'], chromablocks: ['motion', 'barWidth'],
-  agate: ['motion'], lantern: ['motion'], rings: ['motion'] };
+  agate: ['motion'], lantern: ['motion'], rings: ['motion'],
+  solidlight: ['motion'], cathedral: ['motion'], fracture: ['motion'], iris: ['motion'], eventhorizon: ['motion'] };
 
 /** Whether a setting can sit on a knob at all: a range, nothing that restarts the effect, nothing structural or momentary. */
 export const canKnob = (d: ParameterDefinition): boolean => d.max > d.min && reactable(d).ok && !d.structural && !d.momentary;

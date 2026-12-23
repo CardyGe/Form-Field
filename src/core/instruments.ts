@@ -403,6 +403,12 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='scope')hide(v.traces<1&&!m.traces,'traceSpread','traceNest');
  if(kind==='sculpture'){hide(!on('sculptLines'),'sculptLineCount','sculptLineWidth','sculptLineTwist','sculptLineRun');hide(v.sculptCopies<2&&!m.sculptCopies,'sculptGap','sculptLag');}
  if(kind==='moire'){hide(v.moireForm===1,'moireAngle','moireSweep');hide(v.moireForm===2,'moireSwell');hide(!on('moireTint'),'moireCycle','moireEdge');hide(!on('moireCrisp','moireGhost'),'moireSoft');}
+ if(kind==='solidlight'){hide(v.rayForm===2,'rayOpen','raySlits');hide(!on('rayChase'),'rayChases');hide(!on('raySmoke'),'raySmokeSize');hide(!on('raySmoke')&&!(v.rayForm===0&&on('raySlits')),'rayDrift');}
+ if(kind==='cathedral'){hide(!on('navePulse'),'naveWaves','naveRuns');hide(!on('naveFloor'),'naveRipple');}
+ // The pieces are solids seen in perspective, so the flat bends pass them by.
+ if(kind==='fracture'){hide(true,'stretch','warp','warpScale','twist');hide(!on('shardLight'),'shardRays');hide(!on('shardFace'),'shardShine');}
+ if(kind==='iris'){const dive=v.eyeRows<2&&v.eyeDive!==0;hide(v.eyeRows<2,'eyeTogether');hide(v.eyeRows>1,'eyeDive');hide(dive,'eyeLid','eyeBlinks','eyeShine','eyeWhite','eyeVeins');hide(dive||!on('eyeLook'),'eyeGlances');hide(!on('eyePulse'),'eyePulses');hide(!on('eyeWhite'),'eyeVeins');}
+ if(kind==='eventhorizon'){hide(!on('holePulse'),'holePulses');hide(!on('holeBend'),'holeHalo');}
  if(kind==='chromablocks'){
   const whole=v.barWidth>=2.5&&!m.barWidth,single=whole&&v.barRows<=1&&!m.barRows;
   hide(whole,'barSlide','barFlow');hide(single,'barUneven');
@@ -550,7 +556,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'moire-newsprint',name:'Newsprint',palette:['#101014','#101014','#e3262f','#e3262f','#17337a','#f4efe6'],params:{moireLines:44,moireDetune:.03,moireOffset:.35,moireOrbit:.2,moireBands:.25,moireCrisp:1,moireGhost:0,moireEdge:0,moireShine:0}},
   {id:'moire-silver',name:'Silver',palette:['#ffffff','#aab4c8','#ffffff','#e8edf5','#7f8ba3','#000000'],params:{moireLines:96,moireWeight:.4,moireDetune:.006,moireOffset:.18,moireOrbit:.08,moireTint:0,moireCrisp:.7,moireGhost:.05}}]},
  {kind:'solidlight',name:'Solid Light',description:'Sheets and cones of light hanging in smoke',palette:['#ff1f4b','#ff5a1a','#ff2f8a','#a01fff','#ff3a2a','#010104'],looks:[{id:'light-fan',name:'Fan',params:{rayCount:7,raySpread:.55,raySmoke:.65,rayPower:1.4,rayNear:1.1,rayHues:.7}},
-  {id:'light-funnel',name:'Funnel',palette:['#5ab8ff','#2a6bff','#1a3fff','#7ad8ff','#3a5bff','#010208'],params:{rayForm:1,rayCount:1,raySpread:.34,rayOpen:1,rayTurn:.62,rayTilt:.18,rayNear:2.1,raySmoke:.9,raySmokeSize:.9,rayPower:4.5,rayReach:.85,raySwing:.6,rayHues:.4,rayCycle:0}},
+  {id:'light-funnel',name:'Funnel',palette:['#5ab8ff','#2a6bff','#1a3fff','#7ad8ff','#3a5bff','#010208'],params:{rayForm:1,rayCount:1,raySpread:.34,rayOpen:1,rayTurn:.62,rayTilt:.18,rayNear:2.1,raySmoke:.9,raySmokeSize:.9,rayPower:4,rayReach:.85,raySwing:.6,rayHues:.4,rayCycle:0}},
   {id:'light-rig',name:'Rig',palette:['#00d8ff','#1a7bff','#5a2bff','#00ffc8','#2a4bff','#010106'],params:{rayForm:2,rayPlace:1,rayCount:18,raySpread:.75,rayThick:.3,rayFloor:1,rayTilt:-.15,rayNear:1.9,rayChase:.7,rayChases:2,rayPower:2,raySwing:.8,raySmoke:.5}},
   {id:'light-crossfire',name:'Crossfire',palette:['#ff1fa0','#ff2a4a','#7a1fff','#2a4bff','#c01fff','#020006'],params:{rayPlace:4,rayCount:4,raySpread:.4,rayOpen:.3,rayPower:1.7,rayThick:.08,raySmoke:.55,rayHues:.8,raySwing:.8,rayNear:1.4}},
   {id:'light-duel',name:'Duel',palette:['#ff2a4a','#ff5a1a','#ff1fa0','#7a2bff','#1a7bff','#000002'],params:{rayPlace:3,rayCount:8,raySpread:.55,rayOpen:.6,rayThick:0,raySmoke:.45,rayHues:.8,rayPower:1.2,raySwing:.35,rayNear:1.3,rayLamp:.2,rayTilt:.3}},

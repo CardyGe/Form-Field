@@ -29,7 +29,9 @@ float naveGrain(vec2 q,float z){
 // Lamps stand on the floor: the light climbs the walls and dies away towards the roof.
 float naveUp(float y){return mix(1.,.10+1.75*exp(-max(y-naveLow(),0.)*2.6),uNaveUp);}
 // Lit air swallows the far end, so the hall closes in a glow and not in a knot of lines.
-vec3 naveAir(vec3 c,float z){float clear=exp(-z*(.012+.09*uNaveMist*uNaveMist))*(1.-smoothstep(.45,.97,z/(uNaveGap*float(NAVE_BAYS-1))));return c*clear+naveHue(z)*(1.-clear)*uNaveMist*uNaveLight*(.6+.9*min(z/12.,1.));}
+// Bays leave the far end one at a time, so nothing may still be lit there.
+float naveSeen(float z){return 1.-smoothstep(.45,.97,z/(uNaveGap*float(NAVE_BAYS-1)));}
+vec3 naveAir(vec3 c,float z){float clear=exp(-z*(.012+.09*uNaveMist*uNaveMist))*naveSeen(z);return c*clear+naveHue(min(z,uNaveGap*float(NAVE_BAYS-1)))*(1.-clear)*uNaveMist*uNaveLight*(.6+.9*min(z/12.,1.));}
 vec2 naveCentre(float z){return vec2(uNaveBend,uNaveRise)*z*z*.045;}
 vec3 nave(vec2 p){
  float run=uNaveTravel*naveTime*uMotion,gap=uNaveGap,rib=gap*uNaveRib,open=naveLow(),ph=TAU*naveTime;
@@ -43,9 +45,11 @@ vec3 nave(vec2 p){
  // A ring with no floor is a whole tunnel, walls all the way round.
  if(uNaveFloor<=0.&&uNaveForm>2.5&&uNaveForm<3.5)wet=true;
  for(int k=-1;k<NAVE_BAYS;k++){
-  float front=first+float(k)*gap,back=front+rib,next=front+gap;if(next<=z)continue;
+  float front=first+float(k)*gap,back=front+rib,next=front+gap,from_=z;if(next<=z)continue;
   vec2 c=naveCentre(max(back,0.));float a=uNaveTwist*max(back,0.)*.22;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));
   vec2 q=r*(at-c),s=r*m;
+  // Stone belongs to its bay, and the bays repeat with the journey, so the loop closes.
+  float own=mod(float(k)+floor(run),max(abs(uNaveTravel),1.))*7.3-front;
   float lit=naveLit(back),before=naveLit(back-gap);vec3 hue=naveHue(back),hueBefore=naveHue(back-gap);
   if(k>=0){// Reached the face of this arch.
    vec2 there=q;float d=naveArch(there);
@@ -70,13 +74,13 @@ vec3 nave(vec2 p){
      if(part==0){
       // The underside of the arch: dark, with a sheen that runs to its back edge.
       float edge=(back-hitZ)/rib;wall=hue*lit*.28*exp(-edge*4.)*naveUp(hit.y)+hueBefore*before*.05*exp(-(1.-edge)*3.);wall+=hue*uNaveNeon*(.9*exp(-(1.-edge)*rib*26.))*(.35+.65*min(lit,1.6));
-      wall*=naveGrain(vec2(hitZ+run*gap,hit.y),hitZ);
+      wall*=naveGrain(vec2(hitZ+own,hit.y),hitZ);
      }else{
       float from=hitZ-back,w=uNaveWash*gap,near=w/(w+from),other=w/(w+gap-rib-(hitZ-back));
       wall=hue*lit*(near*near*near*1.25+4.5*pow(near,14.))+naveHue(next+rib)*naveLit(next+rib)*other*other*.12;
       // Corners gather shade.
       wall*=naveUp(hit.y);
-      wall*=naveGrain(vec2(hitZ+run*gap,abs(hit.x)>uNaveWide*.45?hit.y:hit.x),hitZ);
+      wall*=naveGrain(vec2(hitZ+own,abs(hit.x)>uNaveWide*.45?hit.y:hit.x),hitZ);
      }
      return light+through*naveAir(wall,hitZ);
     }
@@ -93,16 +97,17 @@ vec3 nave(vec2 p){
    }
   }
   float close=smoothstep(-.6,.05,naveArch(q)-uNaveStep*.4);
-  light+=through*hue*lit*uNaveMist*.10*(.05+.95*close*close*close)*naveUp(q.y)*min(gap,1.6);
+  light+=through*hue*lit*uNaveMist*.10*(.05+.95*close*close*close)*naveUp(q.y)*min(gap,1.6)*(next-from_)/gap*naveSeen(z);
   mat2 b=mat2(cos(a),sin(a),-sin(a),cos(a));at=b*q+c;m=b*s;
  }
- return light+through*naveAir(vec3(0.),z);
+ return light+through*naveAir(vec3(0.),gap*float(NAVE_BAYS-1));
 }
 void main(){
  vec2 p=domain(),dx=dFdx(p),dy=dFdy(p);naveTime=uMotion>0.?uPhase/TAU:0.;
- // Four rays a pixel: the arches are nothing but edges.
- vec3 sum=vec3(0.);
- for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,mod(float(i),2.)<.5?-1.:1.)*vec2(.125,.375);if(i==1||i==2)o=o.yx;
-  vec3 c=nave(p+dx*o.x+dy*o.y);sum+=c/(1.+.35*light3(c));}
- sum*=.25;outputLight(sum/max(1.-.35*light3(sum),.05));
+ // Four rays a pixel, since the arches are nothing but edges; two are enough where opposite corners agree.
+ vec3 sum=vec3(0.),first=vec3(0.);float rays=0.;
+ for(int i=0;i<4;i++){vec2 o=i==0?vec2(-.125,-.375):i==1?vec2(.125,.375):i==2?vec2(.375,-.125):vec2(-.375,.125);
+  vec3 c=nave(p+dx*o.x+dy*o.y);c/=1.+.35*light3(c);sum+=c;rays++;
+  if(i==0)first=c;else if(i==1&&light3(abs(c-first))<.012+.03*light3(c))break;}
+ sum/=rays;outputLight(sum/max(1.-.35*light3(sum),.05));
 }`;

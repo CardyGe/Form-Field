@@ -61,7 +61,9 @@ void main(){
     float a=share*uRaySpread*1.35+sway*.3;vec3 mid=aim*cos(a)+up*sin(a),flat_=up*cos(a)-aim*sin(a);
     float facing=dot(rayDir,flat_),t=-dot(w,flat_)/(abs(facing)<1e-5?1e-5:facing);
     if(t>0.){vec3 v=w+rayDir*t;float r=length(v),x=dot(v,side),y=dot(v,mid),turned=atan(x,y);
-     lean=turned*.18;got=rayMask(turned/1.5,rayTime*uRayDrift*uMotion,min(t*rayPx/(max(abs(facing),.01)*max(r,.05)),.4))*rayScan(turned/1.5,i+own)*rayFade(r)*raySmoke(vec2(x,y),i+own)*exp(-t*.12)*smoothstep(0.,.35,t)*.05/sqrt(facing*facing+thick);}
+     lean=turned*.18;got=rayMask(turned/1.5,rayTime*uRayDrift*uMotion,min(t*rayPx/(max(abs(facing),.01)*max(r,.05)),.4))*rayFade(r)*exp(-t*.12)*smoothstep(0.,.35,t)*.05/sqrt(facing*facing+thick);
+     // Smoke is the costly part: none where there is no light to show it.
+     if(got*on*uRayPower>2e-4)got*=rayScan(turned/1.5,i+own)*raySmoke(vec2(x,y),i+own);}
     if(uRayFloor>0.&&under>0.){vec3 v=ground-at;float d=dot(v,flat_),y=dot(v,mid),band=.006+under*rayPx+.03*uRayThick;
      got+=uRayFloor*(exp(-d*d/(band*band))*.9+.05*exp(-abs(d)*7.))*rayMask(atan(dot(v,side),y)/1.5,rayTime*uRayDrift*uMotion,0.)*rayFade(length(v));}
    }else if(uRayForm<1.5){
@@ -84,7 +86,8 @@ void main(){
     float b=dot(rayDir,d),wd=dot(w,d),wr=dot(w,rayDir),den=max(1.-b*b,1e-4),s=max((wd-b*wr)/den,0.),t=max(s*b-wr,0.);
     float gap=length(w+rayDir*t-d*s),real=.0035+.05*uRayThick*(.4+s*.6),wide=max(real,t*rayPx*.8),hand=dot(cross(rayDir,d),w)<0.?-1.:1.;
     // The smoke shows in the beam itself; the haze round it is even.
-    got=(exp(-gap*gap/(wide*wide))*real/wide*raySmoke(vec2(s*1.5,gap*hand*1.5+4.),i+own)+.0004/(gap+.012)*exp(-gap*3.))*rayFade(s)*1.1/sqrt(den+.03)*smoothstep(0.,.35,t)*smoothstep(0.,.3,s);
+    float core=exp(-gap*gap/(wide*wide))*real/wide;if(core>2e-4)core*=raySmoke(vec2(s*1.5,gap*hand*1.5+4.),i+own);
+    got=(core+.0004/(gap+.012)*exp(-gap*3.))*rayFade(s)*1.1/sqrt(den+.03)*smoothstep(0.,.35,t)*smoothstep(0.,.3,s);
     if(uRayFloor>0.&&under>0.&&d.y<-.05){vec3 spot=at+d*((-.98-at.y)/d.y)-ground;got+=uRayFloor*.9*exp(-dot(spot,spot)/(.004+.05*uRayThick));}
    }
    if(got>0.)light+=on*got*(lean!=0.?hue5((i/max(n,1.)+float(l)*.21+lean)*uRayHues-uRayCycle*rayTime):tint);
