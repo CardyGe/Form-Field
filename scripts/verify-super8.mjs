@@ -87,7 +87,7 @@ try {
   }
   report.checks = await page.evaluate(async () => {
     const { m, renderer, projectFor, exr, delta, check, stats } = window.super8QA;
-    const p = projectFor('chromatic-staircase'); Object.assign(p.layers[0].params, {pullDown:0, shutter:0, reelLoops:0, lightLeak:0}); const reference = await exr(p, .7);
+    const p = projectFor('chromatic-staircase'); Object.assign(p.layers[0].params, {filmFps:18, pullDown:0, shutter:0, reelLoops:0, lightLeak:0}); const reference = await exr(p, .7);
     const results = [];
     for (const [key, value] of Object.entries({ scale: 2.1, steps: 5, coverage: .3, erosion: .95, rotation: 1.4,
       texture: 0, textureScale: 2.8, roughness: 0, bleed: 1, travel: 1, cycles: 3, filmFps: 5,

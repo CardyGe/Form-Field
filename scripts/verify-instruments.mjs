@@ -114,7 +114,8 @@ try{
   const {m,r,project,exr,check,delta}=window.qa,p=project('ivory-coral');
   const a=await exr(p);const counts=[];
   for(let i=0;i<9;i++){const q=structuredClone(p);q.layers[0].params.seed+=i+1;await exr(q);counts.push(r.getStats().textures);}
-  check(Math.max(...counts.slice(4))-Math.min(...counts.slice(4))===0,'Chemical texture cache grows after its four-entry limit');
+  // Falling is fine: textures of earlier, unused looks are released while this runs.
+  check(Math.max(...counts.slice(4))<=counts[4],'Chemical texture cache grows after its four-entry limit');
   check(delta(a,await exr(p))===0,'Evicted chemical pattern does not reproduce');
   await exr(project('salt-mandala'));const released=r.getStats().textures;
   check(released<counts.at(-1),'Unused chemical textures were not released');

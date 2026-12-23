@@ -85,7 +85,7 @@ vec4 painted(vec2 uv, vec4 shape, vec4 paint, vec4 motion, vec2 emulsion) {
     alpha = 1.-smoothstep(.5-gap-edge*shape.y,.5-gap+edge*shape.y,line);
     color = pigment(band+floor((uFull>.5?terrace:x)*2.)+floor(mod(uSeed,4.)));
     float stairCut = abs(warped.y - floor((warped.x+.8)*shape.y)/shape.y*.55);
-    alpha *= mix(1.-smoothstep(.54,.54+edge,stairCut),1.,uFull);
+    alpha *= mix(1.-smoothstep(.54,.54+edge,stairCut),1.,uFull*step(.5,uSubstrate));
     centre = (1.-pow(line*2.,2.))*(1.-pow(abs(fract(x*shape.y)-.5)*2.,4.));
   } else if (uMode < 1.5) {
     // Broad irregular brush swathes with a jagged, stepped crest and wet islands.

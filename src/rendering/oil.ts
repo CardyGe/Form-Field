@@ -273,8 +273,10 @@ void main(){
     if(uIridescence>0.)color=mix(color,color*optFilm(n.z,1.35+f.g)*1.9,uIridescence);
     if(uCaustics>0.)color+=uPalette[5]*optCaustic(q*7.,uLoop,.6)*uCaustics*.35;
     color*=1.+(noise(p*650.)-.5)*uGrain*.25;
-    float alpha=uSubstrate>.5?1.:clamp(max(color.r,max(color.g,color.b))*1.4,0.,1.);
-    gl_FragColor=vec4(uSubstrate>.5?max(color,vec3(0.)):min(max(color,vec3(0.)),vec3(alpha)),alpha);return;
+    // Without its ground the slick opens in its dark folds and the dye keeps only its pools.
+    float body=uLayout<3.5?smoothstep(.03,.35,max(color.r,max(color.g,color.b))):smoothstep(0.,.02+uSoftness*.02,max(f.g,f.a));
+    float alpha=mix(body,1.,uSubstrate);
+    gl_FragColor=vec4(max(color,vec3(0.))*alpha,alpha);return;
   }
   float caustic=0.;
   if(uCaustics>0.)caustic=optCaustic(q*7.,uLensShapePhase,.6)*uCaustics;

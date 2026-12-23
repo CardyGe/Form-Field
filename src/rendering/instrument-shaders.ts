@@ -1143,13 +1143,13 @@ float sandAt(float level){float w=level/max(uBandWidth*1.6,.004);return exp(-w*w
 vec3 litSand(vec2 q,float field){
  float level=abs(field),r=length(q);
  vec3 light=vec3(0.);
- float travel=uSandCycle*uPhase/TAU;
+ float turn=uMotion>0.?uPhase/TAU:0.,travel=uSandCycle*turn;
  vec3 near=ring5(r*.42-travel),far=ring5(r*.42-travel+.4);
  // The vibrating plate: each side of the wave glows in its own colour.
  float swell=smoothstep(.05,1.25,level);
  light+=mix(near,far,step(0.,field))*swell*swell*swell*uPlateGlow*.95;
  if(uPlateRipple>0.){
-  float turns=level*uPlateRipple*1.5-2.*uMotion*uPhase/TAU,w=fwidth(level)*uPlateRipple*1.5;
+  float turns=level*uPlateRipple*1.5-2.*turn,w=fwidth(level)*uPlateRipple*1.5;
   float line=1.-smoothstep(.05+w*.5,.05+w*1.5,abs(fract(turns)-.5));
   light+=ring5(level*.6+travel)*line*swell*(.25+.6*uPlateGlow)*(1.-smoothstep(.3,.9,w));
  }

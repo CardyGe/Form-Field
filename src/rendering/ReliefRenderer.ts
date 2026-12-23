@@ -145,6 +145,10 @@ export class ReliefRenderer {
     const near=7+(1.15*scale-7)*Math.sqrt(p.panelView??0);this.camera.position.z=near;
     this.camera.aspect=aspect;this.camera.fov=2*Math.atan(scale/(2*near))*180/Math.PI;this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();this.audienceProjection.value.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);
+    // Set before the panels are posed: they read this frame's turn.
+    const colors = layer.palette.map(c => new THREE.Color(c)),l=this.light,moving=(p.panelMove??0)>0;
+    colors.forEach((c,i)=>l.uPanelPalette.value[i].copy(c));
+    l.uPanelLight.value=p.panelLight??0;l.uPanelBands.value=p.panelBands??.6;l.uPanelGlow.value=p.panelGlow??0;l.uPanelBevel.value=p.bevel;l.uPanelClock.value=p.motion>0?phase:0;l.uPanelTurn.value=l.uPanelClock.value/TAU*(p.panelCycle??1);
     this.sheet.visible = p.reliefMode === 2;
     this.pieces.visible = !this.sheet.visible;
     if (this.sheet.visible) {
@@ -155,9 +159,6 @@ export class ReliefRenderer {
     } else {
       this.posePanels(layer, phase, aspect, scale, spacing, view);
     }
-    const colors = layer.palette.map(c => new THREE.Color(c)),l=this.light,moving=(p.panelMove??0)>0;
-    colors.forEach((c,i)=>l.uPanelPalette.value[i].copy(c));
-    l.uPanelLight.value=p.panelLight??0;l.uPanelBands.value=p.panelBands??.6;l.uPanelGlow.value=p.panelGlow??0;l.uPanelBevel.value=p.bevel;l.uPanelClock.value=phase;l.uPanelTurn.value=phase/TAU*(p.panelCycle??1);
     // A panel that turns over needs room behind it.
     this.board.position.z=moving?-.12-.75*spacing:-.12;
     // Lit walls get a sharper shadow fitted to the view; older ones keep the shadow they were made with.
@@ -200,7 +201,7 @@ export class ReliefRenderer {
       const wave=clock-((cx-.5)*.17+(cy-.5)*.11)*p.waveCount+group*p.phaseSpread*2;
       const opening=p.opening*(.08+.92*smooth(.5+.5*Math.sin(wave)))*p.motion;
       if(p.panelMove||p.panelWave||p.panelLight){
-        this.poseMoving(p,count,clock,cx*spacing,cy*spacing,n,id,spacing,scale,opening,matrix,position,rotation,size,axis);
+        this.poseMoving(p,count,clock,(cx+(n===1?(Math.abs(iy)%2)*p.stagger*.5:0))*spacing,cy*spacing,n,id,spacing,scale,opening,matrix,position,rotation,size,axis);
         color.copy(colors[0]).lerp(colors[2],.15+id*.32);this.pieces.setColorAt(count,color);count++;continue;
       }
       const angle=opening*1.55,orientation=p.axis===0?0:p.axis===1?Math.PI/2:Math.PI/4;
@@ -237,7 +238,7 @@ export class ReliefRenderer {
       position.z=Math.abs(at.z);if(at.z<0)rotation.setFromAxisAngle(axis,-lift*1.45),at.set(hinge*c,hinge*s,0).applyQuaternion(rotation),position.set(x+at.x-hinge*c,y+at.y-hinge*s,at.z);
       size.set(side,side,deep);
     }
-    matrix.compose(position,rotation,size);this.pieces.setMatrixAt(index,matrix);
+    size.y*=1-p.organic*.18*id;matrix.compose(position,rotation,size);this.pieces.setMatrixAt(index,matrix);
     this.info.setXYZ(index,(u*.55+v*.4)*(p.panelBands??.6)+id*.09+this.light.uPanelTurn.value,lift,1/n);
   }
   dispose(){this.copper.dispose();this.sheetGeometry.dispose();this.geometry.dispose();this.boardGeometry.dispose();this.material.dispose();this.depthMaterial.dispose();this.boardMaterial.dispose();this.key.shadow.dispose();this.pieces.dispose();}

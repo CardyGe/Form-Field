@@ -76,7 +76,8 @@ try {
         {lensSize:.34,lensAspect:1.8,coverage:1,thickness:1,refraction:1,wetness:1,ink:1,drag:1,travel:.8,relativeRotation:1.2,cellSize:.25,lift:1,quality:2},
       ]){Object.assign(p.layers[0].params,values);const s=stats(await exr(p,1.3));check(!s.nonFinite&&!s.invalidAlpha,'extreme parameters');}
       for(const quality of [0,1,2]){p.layers[0].params.quality=quality;for(const [w,h] of [[240,426],[320,320],[640,360]]){const s=stats(await exr(p,.8,w,h));check(!s.nonFinite&&!s.invalidAlpha,'quality/aspect');}}
-      const controls=projectFor('acid-slide'), reference=await exr(controls,.7);
+      // Cell complexity shapes the pressed ink, so these are tried on the pressed slide.
+      const controls=projectFor('acid-slide');controls.layers[0].params.layout=0;const reference=await exr(controls,.7);
       const opticalControls=[];
       for(const key of ['deformation','lensDepth','cellComplexity','dispersion']){
         const varied=structuredClone(controls);varied.layers[0].params[key]=1;

@@ -270,9 +270,15 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='lantern')hide(v.lampCopies<2,'lampStagger');
  if(kind==='agate'){const pipe=v.agateView>0;hide(pipe,'agateEyes','agateSpread','agateLobes');hide(!pipe,'agateTravel','agatePetals');hide(v.agateEyes<2,'agateSpread');hide(v.agateStyle===2,'agateGrain');}
  if(kind==='dotlattice')hide(v.dotRelief===1,'dotTurn');
- if(kind==='relief')hide(!on('panelLight','panelGlow'),'panelBands','panelCycle');
- if(kind==='resonance')hide(!on('sandGlow'),'sandScatter','plateGlow','plateRipple','sandCycle');
- if(kind==='fluted')hide(!on('fluteGlass'),'fluteBend','fluteRainbow','glassScene');
+ if(kind==='relief'){hide(!on('panelLight','panelGlow'),'panelBands','panelCycle');hide(v.panelMove>0,'hingeBias');hide(v.panelMove===2,'axis');}
+ if(kind==='super8')hide(v.mode!==0&&v.mode!==2,'fullFrame');
+ // The full-frame oil layouts have no pressed pools, and no lens until Dome brings it in.
+ if(kind==='oil'&&v.layout>0){
+  hide(true,'cellComplexity','drag');hide(!on('dome'),'lensSize','lensAspect','lensDepth','dispersion','lift','refraction');
+  hide(v.layout<3&&!on('dome'),'deformation');hide(v.layout===1,'poolSize','filaments');hide(v.layout>2,'shadow');hide(v.layout>2&&!on('dome'),'anisotropy');hide(v.layout===3,'cellSize','softness');
+ }
+ if(kind==='resonance'){hide(!on('sandGlow'),'sandScatter','plateGlow','plateRipple','sandCycle');hide(v.sandGlow>=1&&!m.sandGlow,'grains','nodalSoftness','fill','relief','roughness','clearcoat','anisotropy','sheenAngle','lightAngle','lightHeight','fillLight');}
+ if(kind==='fluted'){const clear=v.fluteGlass>=1&&!m.fluteGlass;hide(!on('fluteGlass'),'fluteBend','fluteRainbow','glassScene');hide(clear,'fluteLens','fluteRib','fluteTint');hide(clear&&!on('paneSplit'),'paneJag','paneSeamA','paneSeamB');hide(clear&&v.glassScene>0&&!m.glassScene,'marbleSwirl','marbleSpread','marbleShadow');}
  if(kind==='scope')hide(v.traces<1&&!m.traces,'traceSpread','traceNest');
  if(kind==='sculpture'){hide(!on('sculptLines'),'sculptLineCount','sculptLineWidth','sculptLineTwist','sculptLineRun');hide(v.sculptCopies<2&&!m.sculptCopies,'sculptGap','sculptLag');}
  if(kind==='moire'){hide(v.moireForm===1,'moireAngle','moireSweep');hide(v.moireForm===2,'moireSwell');hide(!on('moireTint'),'moireCycle','moireEdge');hide(!on('moireCrisp','moireGhost'),'moireSoft');}
@@ -331,12 +337,12 @@ const STRATA_LOOKS:{id:string;name:string;palette:string[];params:Record<string,
 export interface InstrumentInfo {kind:InstrumentKind;name:string;description:string;palette:string[];looks:{id:string;name:string;params:Record<string,number>;palette?:string[]}[]}
 export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'livingink',name:'Living Ink',description:'Seeded cellular pigment · embossed lace',palette:pearl,looks:[{id:'ivory-coral',name:'Lime Coral',params:{}}]},
- {kind:'relief',name:'Kinetic Relief',description:'Hinged ceramic shutters · architectural depth',palette:pearl,looks:[
+ {kind:'relief',name:'Kinetic Relief',description:'Lit panels · pistons · folding walls',palette:pearl,looks:[
   {id:'porcelain-shutters',name:'Neon Shutters',palette:['#ff1f6b','#ff7a00','#ffd400','#19e3ff','#5a16ff','#05030c'],params:{...WALL,panelWave:1,columns:7,opening:.95,panelGlow:1,panelView:.6,waveCount:2}},
   {id:'basalt-scales',name:'Basalt Scales',palette:['#c6ff00','#19ffa3','#00c8ff','#4a2bff','#d42bff','#020208'],params:{...WALL,panelMove:1,panelWave:1,columns:9,opening:.8,panelView:.5,waveCount:2}},
   {id:'piston-swell',name:'Piston Swell',palette:['#eaf6ff','#38c8ff','#0a4bff','#1a0a8c','#7a3cff','#010208'],params:{...WALL,panelMove:2,panelWave:1,columns:14,opening:1,panelView:1,panelGlow:.6,waveCount:3,roughness:.25}},
   {id:'city-block',name:'City Block',palette:['#ffd23f','#ff8a00','#ff2a1a','#e0006a','#6a00d8','#080106'],params:{...WALL,panelMove:2,panelWave:3,columns:9,opening:1,depth:1,panelView:1,waveCount:2}}]},
- {kind:'resonance',name:'Resonant Sand',description:'Standing-wave figures · granular membranes',palette:pearl,looks:[
+ {kind:'resonance',name:'Resonant Sand',description:'Glowing sand · standing waves',palette:pearl,looks:[
   {id:'salt-mandala',name:'Hot Mandala',palette:['#ff1f6b','#ff7a00','#ffd400','#19e3ff','#5a16ff','#05030c'],params:{...LIT_SAND,figureSym:1,modeA:4,modeB:7,modalBlend:0,harmonic:.4,plateGlow:.9,sequence:3,snap:.6,scale:1.4}},
   {id:'midnight-membrane',name:'Midnight Membrane',palette:['#eaf6ff','#38c8ff','#0a4bff','#1a0a8c','#7a3cff','#010208'],params:{...LIT_SAND,figureSym:1,modeA:2,modeB:5,modalBlend:0,plateRipple:4,sandScatter:.8,sequence:2,snap:.5,scale:1.2}},
   {id:'rose-window',name:'Rose Window',palette:['#ffb000','#ff5a00','#ff1a3c','#d4008f','#5b12ff','#050008'],params:{...LIT_SAND,radialMix:1,modeA:8,modeB:3,plateGlow:1,plateRipple:3,sequence:3,snap:.8,scale:1.5}},
@@ -344,7 +350,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'texturecuts',name:'Texture Cuts',description:'Hard cuts between stone, gravel and pixel textures',palette:ELECTRIC,looks:[{id:'rapid-cuts',name:'Rapid Cuts',params:{cuts:40,motion:.35}},{id:'stone-cuts',name:'Stone Cuts',palette:SOLAR,params:{cuts:24,textureSet:1,motion:.5,scale:1.6}},{id:'pixel-cuts',name:'Pixel Cuts',palette:HOT_SIGNAL,params:{cuts:48,textureSet:2,motion:.25,scale:2}},...GLITCH_TUNNELS]},
  {kind:'glitchtunnel',name:'Feedback Glitch',description:'A box of fresh pictures streams outward through corrupting echoes',palette:ELECTRIC,looks:[{id:'feedback-glitch',name:'Feedback Glitch',params:{}},{id:'neon-collapse',name:'Neon Collapse',palette:CANDY,params:{glitch:1.3,colourDrift:.02,crush:.3,hueShift:4,switches:20,pixelSize:6}},{id:'glitch-staircase',name:'Glitch Staircase',palette:HOT_SIGNAL,params:{tiltX:.1,tiltY:.03,vanishX:-.22,streaks:.4,lens:.08,glitch:1.4,boxSize:.32}},{id:'static-bloom',name:'Static Bloom',palette:CYAN_YELLOW,params:{lens:.2,punch:.06,pixelSize:4,edge:.6,tunnelZoom:1.05,boxRound:.5,glitch:.7}},{id:'melted-signal',name:'Melted Signal',palette:LIME_VIOLET,params:{melt:.6,streaks:.3,streakAxis:1,colourDrift:.02,glitch:.6,tunnelZoom:1.025}}]},
  {kind:'rings',name:'Prism Rings',description:'Breathing rings that split into colour',palette:RING_LOOKS[0].palette!,looks:RING_LOOKS},
- {kind:'fluted',name:'Fluted Glass',description:'Marbled colour seen through ribbed glass',palette:['#f2661a','#e0607f','#8d8aa6','#98a02c','#d4470f','#0a0c05'],looks:[
+ {kind:'fluted',name:'Fluted Glass',description:'Colour and lamps through clear ribs',palette:['#f2661a','#e0607f','#8d8aa6','#98a02c','#d4470f','#0a0c05'],looks:[
   {id:'marble-glass',name:'Marble Glass',palette:['#ff2a1f','#ff8a00','#ff2f92','#7a2cff','#3a1fff','#05010c'],params:{...CLEAR_GLASS,fluteWidth:.6,marbleSpread:2,marbleShadow:.4,marbleFlow:.7}},
   {id:'lamp-glass',name:'Lamp Glass',palette:['#ff3d00','#ffa000','#ff2a4d','#e01fb0','#7a1cff','#07010a'],params:{...CLEAR_GLASS,glassScene:1,fluteWidth:.45,marbleDetail:.8,marbleFlow:.9}},
   {id:'night-beams',name:'Night Beams',palette:['#00d5ff','#2f7bff','#5a1fff','#ff2f92','#8a1fff','#010208'],params:{...CLEAR_GLASS,glassScene:2,fluteWidth:.8,marbleDetail:.7,fluteBend:.8,marbleFlow:.8}},

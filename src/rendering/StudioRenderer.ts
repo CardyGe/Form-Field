@@ -1179,7 +1179,8 @@ export class StudioRenderer {
     u.uSlideAngle.value = motion.rotation; u.uLensAngle.value = motion.angle;
     u.uLensShapePhase.value = motion.rotation + motion.slideX * 2. + motion.slideY;
     u.uPresence.value = motion.presence * number(layer, 'dome', 1); u.uStrain.value = motion.strain;
-    u.uLoop.value = phase * Math.max(1, Math.round(number(layer, 'cycles', 1)));
+    // Slick and Backlit stand still when both motion dials are at zero.
+    u.uLoop.value = layer.params.layout > 2 && !layer.params.travel && !layer.params.relativeRotation ? 0 : phase * Math.max(1, Math.round(number(layer, 'cycles', 1)));
     const wakes = u.uWake.value as THREE.Vector4[];
     motion.wake.forEach((sample, index) => wakes[index].set(sample[0], sample[1], sample[2], sample[3]));
     const palette = u.uPalette.value as THREE.Color[];

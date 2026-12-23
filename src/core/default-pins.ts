@@ -32,7 +32,7 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   rings:        ['ringWeight', 'prismAmount', 'hue', 'scale', 'ringsLow', 'ringsHigh', 'ringBreath', 'ringWobble'],
   soundtunnel:  ['soundView', 'soundRipple', 'soundFly', 'soundHole', 'soundSpacing', 'soundSwing', 'soundLight', 'hue'],
   moire:        ['moireDetune', 'moireOffset', 'moireWeight', 'moireCrisp', 'moireLines', 'moireOrbit', 'moireBands', 'hue'],
-  fluted:       ['marbleFlow', 'fluteBend', 'fluteWidth', 'marbleDrift', 'fluteLens', 'paneOpen', 'fluteHighlight', 'hue'],
+  fluted:       ['marbleFlow', 'fluteBend', 'fluteWidth', 'marbleDrift', 'fluteRainbow', 'paneOpen', 'fluteHighlight', 'hue'],
   louvre:       ['totemSize', 'slatCount', 'slatLens', 'totemBands', 'slatShift', 'slatSlip', 'totemRim', 'hue'],
   strands:      ['strandBend', 'strandSpark', 'strandCount', 'strandRows', 'strandSwing', 'strandWave', 'strandRound', 'hue'],
   lantern:      ['lampSize', 'lampHeat', 'rodPower', 'rodCount', 'rodPrism', 'lampBands', 'lampGlow', 'hue'],
