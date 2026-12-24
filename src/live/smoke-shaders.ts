@@ -6,7 +6,7 @@
 import { recolourGLSL } from './recolour';
 
 /** Clear air: thin smoke (below `thin`) in slow air (below `slowTo` cells/s) fades out at up to `rate` per second. */
-export const CLEAR = { slowFrom: 4, slowTo: 20, thin: .4, rate: 1.2 };
+export const CLEAR = { slowFrom: 4, slowTo: 20, thin: .4, rate: 1.6 };
 
 /**
  * Deliberate movement from the flow field: how far things moved per camera frame, so sway does not count.
@@ -277,7 +277,7 @@ void main() {
   float facing = clamp(.5 - dot(slope, toLight) * 1.5, 0., 1.);
   // Thin smoke is nearly clear and only gathers into a veil where strands overlap.
   float veil = 1. - exp(-pow(here, 1.35) * mix(1.1, 3., uDensity));
-  float strand = clamp(.72 + (here - soft(vUv)) * .55, .35, 1.2);
+  float strand = clamp(.72 + (here - soft(vUv)) * .6, .22, 1.2);
   vec3 hue = vivid(dye) / max(here, 1e-4);
   vec3 lit = hue * veil * strand * lamp * (.22 + light * (.3 + 1.45 * facing));
   lit += vivid(texture2D(uGlow, vUv).rgb) * uHalo * lamp;

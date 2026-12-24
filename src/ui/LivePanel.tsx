@@ -58,7 +58,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
   const boxStyle = { left: `${s.box.left * 100}%`, bottom: `${s.box.bottom * 100}%`, width: `${(s.box.right - s.box.left) * 100}%`, height: `${(s.box.top - s.box.bottom) * 100}%` };
   const setReverse = (change: Partial<LiveSettings['reverse']>) => live.update(v => ({ ...v, reverse: { ...v.reverse, ...change } }));
   const cornering = live.view === 'wall' && !live.outputOpen && s.reverse.on;
-  const wallLine = live.wallSearch === 'searching' ? 'Finding the wall…'
+  const wallLine = live.wallSearch === 'searching' ? 'Finding the wall… keep people out of the picture'
     : live.wallSearch === 'dim' ? 'The camera did not see the picture light up. Point it at the wall, or set the corners by hand.'
     : live.wallSearch === 'cut' ? 'The camera cannot see the whole picture. Move it back, or set the corners by hand.'
     : live.wallSearch === 'shape' ? 'Something is in the way of the picture. Clear the wall and try again, or set the corners by hand.'
@@ -98,12 +98,12 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
             {s.source.kind === 'camera' && ['lost', 'none', 'error'].includes(state.status) && <button className="secondary-button live-wide" onClick={live.retry}>Try the camera again</button>}
           </div>
           {!s.reverse.on && <LiveCheck help="On when the camera faces the people"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror</LiveCheck>}
-          <LiveCheck help="For a camera and projector behind people, facing the wall. The picture grows out of them and never lands on them. Opening the output takes the wall dark, then white, for a moment to line up."><input aria-label="Reverse" type="checkbox" checked={s.reverse.on} onChange={e => { if (live.view === 'wall') live.setView('art'); setReverse({ on: e.target.checked }); }} />Reverse</LiveCheck>
+          <LiveCheck help="For a camera and projector behind people, facing the wall. The picture grows out of them and never lands on them. Opening the output takes the wall dark, then white, for a moment to line up: keep people out of the picture until it has."><input aria-label="Reverse" type="checkbox" checked={s.reverse.on} onChange={e => { if (live.view === 'wall') live.setView('art'); setReverse({ on: e.target.checked }); }} />Reverse</LiveCheck>
           {s.reverse.on && <>
             <Slider label="Gap" value={s.reverse.gap} min={REVERSE_GAP.min} max={REVERSE_GAP.max} step={.005} reset={REVERSE_GAP.default} onChange={gap => setReverse({ gap })} />
             <p className="live-status cam-status" data-tone={live.wallSearch && live.wallSearch !== 'searching' ? 'warn' : s.reverse.wall && !live.wallSearch ? 'ok' : 'wait'} role="status">{wallLine}</p>
             <div className="cam-buttons">
-              <button className="secondary-button live-wide" disabled={!live.outputOpen || live.wallSearch === 'searching' || live.blackout || s.source.kind !== 'camera'} title={live.outputOpen ? 'The wall goes dark, then white, for about three seconds' : 'Open the output first'} onClick={live.findWall}>Find the wall</button>
+              <button className="secondary-button live-wide" disabled={!live.outputOpen || live.wallSearch === 'searching' || live.blackout || s.source.kind !== 'camera'} title={live.outputOpen ? 'The wall goes dark, then white, for about three seconds. Keep people out of the picture; if a hole stays in it, find the wall again.' : 'Open the output first'} onClick={live.findWall}>Find the wall</button>
               <button className="secondary-button live-wide" aria-pressed={cornering} disabled={live.outputOpen} title={live.outputOpen ? 'Close the output to set the corners by hand' : 'Drag the four corners onto the picture on the wall'} onClick={() => { live.clearWallSearch(); live.setView(cornering ? 'art' : 'wall'); }}>{cornering ? 'Done' : 'Set corners by hand'}</button>
               {s.reverse.wall && <button className="text-button" onClick={() => { live.clearWallSearch(); setReverse({ wall: null }); }}>Reset corners</button>}
             </div>

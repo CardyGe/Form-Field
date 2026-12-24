@@ -230,6 +230,9 @@ export class LiveRenderer {
 
   stop(): void { this.running = false; cancelAnimationFrame(this.raf); }
 
+  /** The output's Master, which dims the canvas from outside (see shared/master): Reverse has to know how bright the wall really is. */
+  master = 1;
+
   /** One display frame. `seconds` is the time since the last one; it is capped so a stall cannot fling the picture. */
   frame(seconds: number): void {
     if (this.disposed) return;
@@ -329,7 +332,7 @@ export class LiveRenderer {
       this.shownPicture ??= new THREE.WebGLRenderTarget(640, 360, { type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false });
       this.passes.draw(this.final, this.shownPicture);
       return this.shownPicture.texture;
-    });
+    }, this.master);
     this.framesDrawn++;
     this.counted.frames++;
   }
@@ -430,7 +433,7 @@ export class LiveRenderer {
       if (!dark || !lit) return { failed: 'dim' };
       const result = findWall(dark.brightness, lit.brightness, ...FIND_SIZE);
       // However the corners are found, by this or by hand, this is how the wall looks dark and lit.
-      if (!('failed' in result && result.failed === 'dim') && dark.colour && lit.colour) this.tracking.learnWall({ dark: dark.colour, white: lit.colour, delayMs: lit.delayMs });
+      if (!('failed' in result && result.failed === 'dim') && dark.colour && lit.colour) this.tracking.learnWall({ dark: dark.colour, white: lit.colour, delayMs: lit.delayMs, master: Math.max(.01, this.master) });
       return result;
     } finally { this.plain = null; }
   }

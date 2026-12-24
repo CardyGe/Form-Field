@@ -8,8 +8,8 @@ import { READY_MS, type Mask, type MaskProvider, type PeopleStatus } from './Mas
 /** Working size, in the camera's view. Pixels are RGBA bytes, row 0 at the bottom, as the GPU gives them. */
 export const SHADOW_SIZE = [192, 108] as const;
 const [W, H] = SHADOW_SIZE, N = W * H;
-/** The wall with nothing projected and with white projected, as linear RGB, and how long the camera takes to see a change. */
-export interface WallLevels { dark: Float32Array; white: Float32Array; delayMs: number }
+/** The wall with nothing projected and with white projected, as linear RGB, how long the camera takes to see a change, and the Master level it was learnt at. */
+export interface WallLevels { dark: Float32Array; white: Float32Array; delayMs: number; master: number }
 
 const LINEAR = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2);
 const ROOT = Float32Array.from({ length: 4097 }, (_, v) => Math.sqrt(v / 4096));
@@ -49,9 +49,9 @@ export class WallShadow implements MaskProvider {
   latest(): Mask | null { return this.mask; }
   dispose(): void { this.shown.length = 0; }
 
-  /** What the projector showed at a moment, as the camera would frame it. Alpha: inside the picture. */
-  show(pixels: Uint8Array, at: number): void {
-    const values = linear(pixels), low = values.slice(), high = values.slice(), inside = new Uint8Array(N);
+  /** What the projector showed at a moment, as the camera would frame it, under a Master level (which is in linear light). Alpha: inside the picture. */
+  show(pixels: Uint8Array, at: number, master: number): void {
+    const dimmed = master / this.levels.master, values = linear(pixels).map(v => v * dimmed), low = values.slice(), high = values.slice(), inside = new Uint8Array(N);
     for (let i = 0; i < N; i++) inside[i] = pixels[i * 4 + 3] > 250 ? 1 : 0;
     // The camera and the picture never line up to the pixel.
     for (const o of [-3, 3, -3 * W, 3 * W]) for (let i = 3 * W; i < N * 3 - 3 * W; i++) { const v = values[i + o]; if (v < low[i]) low[i] = v; if (v > high[i]) high[i] = v; }
