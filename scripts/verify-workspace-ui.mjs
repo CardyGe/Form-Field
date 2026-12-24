@@ -378,6 +378,11 @@ try {
     await openFinish(page);assert.equal(await page.getByRole('button',{name:'Glow settings',exact:true}).count(),1);
     await openFinish(page,'Feedback');await saved(x=>x.layers[0].params.echo===1);
     assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Feedback fits one screen.');
+    // Reset, then the switch: the opening look again, not the bare amount.
+    await page.getByRole('button',{name:'Reset',exact:true}).click();await saved(x=>x.layers[0].params.echo===0&&x.layers[0].params.echoWindow===0);
+    await page.getByRole('switch',{name:'Feedback on',exact:true}).click();await saved(x=>x.layers[0].params.echo===1&&x.layers[0].params.echoWindow===.7);
+    await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params.echo===0);
+    await openFinish(page,'Feedback');await saved(x=>x.layers[0].params.echo===1&&x.layers[0].params.echoWindow===.7);
     await page.getByRole('button',{name:'Damage',exact:true}).click();assert.equal(await page.getByLabel('Echo melt value',{exact:true}).count(),1);
     await openFinish(page);
    }

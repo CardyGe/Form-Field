@@ -68,7 +68,7 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'tiles', label: 'Tiles', group: 'Surface', description: 'Rebuilds the picture from mosaic, bricks, beads, hexagons, facets, glass or sequins. Stacks over LED wall and Characters by replacing them.', keys: TILE_KEYS, power: { tileAmount: 1 }, start: { tileStyle: 3, tileSize: 36, tileRelief: .7, tileShine: .6 }, supported: supportsTiles, summary: p => TILE_STYLES[Math.round(p.tileStyle ?? 0)] ?? '' },
   { id: 'flat', label: 'Flat colour & outlines', group: 'Surface', description: "Hard palette bands and contour lines. For the cleanest edges, lower the source's Relief and Softness.", keys: TOON_KEYS, power: { toonMix: 1 }, supported: always, summary: p => `${Math.round(p.toonBands ?? 5)} bands` },
   { id: 'time', label: 'Time displacement', group: 'Time', description: 'Parts of the frame show other moments of the loop. Loops close exactly; each slice renders the source once more.', keys: SLIT_KEYS, power: { slitShift: 1 }, supported: supportsSlitScan, summary: p => SLIT_MODES[Math.round(p.slitMode ?? 0)] ?? '' },
-  { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last. Loops close exactly; exports warm up before the first frame.', keys: FEEDBACK_KEYS, power: { echo: 1 }, start: { echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
+  { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last. Loops close exactly; exports warm up before the first frame.', keys: FEEDBACK_KEYS, power: { echo: .8 }, start: { echo: 1, echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
   { id: 'mosh', label: 'Datamosh', group: 'Signal', description: 'A broken video stream: the old picture is dragged along by the motion of the new one.', keys: MOSH_KEYS, power: { moshAmount: 1 }, supported: supportsMosh, summary: p => percent(p.moshAmount ?? 0) },
   { id: 'vhs', label: 'VHS', group: 'Signal', description: 'Worn videotape: wobbling lines, bleeding colour, noise and a torn bottom edge.', keys: VHS_KEYS, power: { vhsAmount: 1 }, start: { vhsTracking: .5, vhsBleed: .6, vhsNoise: .45, vhsAge: .4 }, supported: supportsSignal },
   { id: 'drop', label: 'Dropout', group: 'Signal', description: 'Bands of the picture drop out, slide away or smear.', keys: DROP_KEYS, power: { dropAmount: 1 }, start: { dropFill: 3, dropVary: .8, dropBands: 12, dropChance: .2 }, supported: supportsSignal, summary: p => DROP_FILLS[Math.round(p.dropFill ?? 0)] ?? '' },
@@ -115,7 +115,8 @@ export function powerLocked(layer: Pick<Layer, 'modulations'>, effect: FinishEff
 
 /**
  * Flips the effect. Off stores the switch settings and zeroes them; on restores what was stored, or the effect's
- * starting amount. Everything else on the effect stays as set, so turning it back on returns the same look.
+ * starting amount, with its opening look while none of its settings were ever touched. Everything else on the effect
+ * stays as set, so turning it back on returns the same look.
  */
 export function toggleFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[], stored?: Record<string, number>): { layer: Layer; stored?: Record<string, number> } {
   if (!hasPower(effect) || powerLocked(layer, effect)) return { layer, stored };
@@ -127,7 +128,8 @@ export function toggleFinishEffect(layer: Layer, effect: FinishEffect, definitio
     for (const key of Object.keys(effect.power)) { kept[key] = params[key] ?? 0; params[key] = 0; }
     return { layer: { ...layer, params, ...linked(false) }, stored: kept };
   }
-  Object.assign(params, stored ?? effect.power);
+  const fresh = !stored && !changedSettings(layer, effect, definitions) && !effect.keys.some(key => moves(layer, key));
+  Object.assign(params, stored ?? effect.power, fresh && effect.start);
   return { layer: { ...layer, params, ...linked(true) }, stored: undefined };
 }
 
@@ -149,8 +151,7 @@ export function finishRackEffects(layer: Layer, definitions: readonly ParameterD
 /** Adding an effect makes it visible at once: a switched effect that is off turns on. */
 export function addFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[], stored?: Record<string, number>): { layer: Layer; stored?: Record<string, number> } {
   if (!hasPower(effect) || finishEffectOn(layer, effect, definitions)) return { layer, stored };
-  const fresh = !stored && !changedSettings(layer, effect, definitions) && !effect.keys.some(key => moves(layer, key));
-  return toggleFinishEffect(fresh && effect.start ? { ...layer, params: { ...layer.params, ...effect.start } } : layer, effect, definitions, stored);
+  return toggleFinishEffect(layer, effect, definitions, stored);
 }
 
 /** Effects whose name, group or description contains every word of the search. */

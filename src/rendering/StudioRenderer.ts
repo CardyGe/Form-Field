@@ -684,7 +684,7 @@ export class StudioRenderer {
     });
     this.feedback = material(feedbackFragment, {
       uSource: { value: null }, uPrevious: { value: null }, uAspect: { value: 1 }, uZoom: { value: 1 }, uRotate: { value: 0 },
-      uFade: { value: 0 }, uHue: { value: 0 }, uWarp: { value: 0 }, uMode: { value: 0 }, uHole: { value: 0 }, uWindow: { value: 0 }, uDrift: { value: new THREE.Vector2() },
+      uFade: { value: 0 }, uHue: { value: 0 }, uWarp: { value: 0 }, uMode: { value: 0 }, uHole: { value: 0 }, uWindow: { value: 0 }, uCut: { value: 1 }, uDrift: { value: new THREE.Vector2() },
       uCentre: { value: new THREE.Vector2() }, uTilt: { value: new THREE.Vector2() }, uLens: { value: 0 }, uRound: { value: 0 }, uSquare: { value: 0 },
       uStreak: { value: 0 }, uStreakAxis: { value: 0 }, uBlock: { value: 0 }, uSlip: { value: 0 }, uCrush: { value: 0 }, uFrame: { value: 0 }, uEdge: { value: 0 }, uKeep: { value: 0 }, uEvents: { value: 0 }, uColourDrift: { value: 0 }, uPunch: { value: 0 }, uPixel: { value: 0 }, uTexels: { value: new THREE.Vector2(1, 1) },
     });
@@ -2486,7 +2486,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uWarp.value = p.echoMelt ?? 0;
     u.uMode.value = p.echoBlend ?? 0;
     u.uHole.value = p.echoFrame ?? 0;
-    u.uWindow.value = p.echoWindow ?? 0;
+    u.uWindow.value = p.echoWindow ?? 0; u.uCut.value = Math.min(1, (p.echo ?? 0) * 10);
     (u.uCentre.value as THREE.Vector2).set(p.echoCentreX ?? 0, p.echoCentreY ?? 0);
     (u.uTilt.value as THREE.Vector2).set(p.echoTiltX ?? 0, p.echoTiltY ?? 0);
     u.uLens.value = p.echoLens ?? 0; u.uRound.value = p.echoRound ?? 0; u.uSquare.value = p.echoSquare ?? 0;

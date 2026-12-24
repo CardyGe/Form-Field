@@ -252,7 +252,7 @@ bool dropsBand(int start, float band) {
 float bandTop(float s, float band) {
   if (band <= 0.) return 0.;
   if (band >= uBands) return uSize.y;
-  return floor((band + (rnd(s, band, 0., 26u) - .5) * .9 * uVary) * uSize.y / uBands + .5);
+  return ceil((band + (rnd(s, band, 0., 26u) - .5) * .9 * uVary) * uSize.y / uBands - .5);
 }
 // The dropped band at this height, its event and its top; band is -1 where nothing dropped.
 vec3 droppedAt(float y) {

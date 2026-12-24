@@ -116,7 +116,7 @@ export const feedbackFragment = /* glsl */`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uSource, uPrevious;
-uniform float uAspect, uZoom, uRotate, uFade, uHue, uWarp, uMode, uHole, uWindow;
+uniform float uAspect, uZoom, uRotate, uFade, uHue, uWarp, uMode, uHole, uWindow, uCut;
 uniform vec2 uDrift, uCentre, uTilt, uTexels;
 // Glitch extras, all neutral at 0: lens bulge, rounded and squared frames,
 // outward streaks, macroblock breakup, channel slip and colour crush.
@@ -237,20 +237,21 @@ void main() {
   vec4 source = texture2D(uSource, vUv);
   // Frame-shaped cut-outs: a hole turns the source into a border whose echoes
   // nest inward (zoom below 1); a window keeps only the centre, whose echoes
-  // stream outward (zoom above 1). Both sit at the vanishing point.
+  // stream outward (zoom above 1). Both sit at the vanishing point, and open with the first tenth of the amount,
+  // so a beat that lifts Feedback off zero does not cut the picture at once.
   vec2 h = (vUv - .5) * frame - uCentre;
   float aa = 1.5 / 1080.;
   float line = uEdge * 4. / 1080.;
   if (uHole > 0.) {
     float d = boxEdge(h, uHole * .5);
-    source *= smoothstep(-aa, aa, d);
+    source *= mix(1., smoothstep(-aa, aa, d), uCut);
     // A dark rule just inside the hole: one per frame, so echoes nest as steps.
-    if (uEdge > 0.) source = mix(source, vec4(0., 0., 0., 1.), smoothstep(-line - aa, -line + aa, d) * (1. - smoothstep(-aa, aa, d)));
+    if (uEdge > 0.) source = mix(source, vec4(0., 0., 0., 1.), uCut * smoothstep(-line - aa, -line + aa, d) * (1. - smoothstep(-aa, aa, d)));
   }
   if (uWindow > 0.) {
     float d = boxEdge(h, uWindow * .5);
-    source *= 1. - smoothstep(-aa, aa, d);
-    if (uEdge > 0.) source = mix(source, vec4(0., 0., 0., 1.), smoothstep(-aa, aa, d) * (1. - smoothstep(line - aa, line + aa, d)));
+    source *= mix(1., 1. - smoothstep(-aa, aa, d), uCut);
+    if (uEdge > 0.) source = mix(source, vec4(0., 0., 0., 1.), uCut * smoothstep(-aa, aa, d) * (1. - smoothstep(line - aa, line + aa, d)));
   }
   vec4 over = source + echo * (1. - source.a);
   // Mix: where the source is opaque, blend towards the echo so trails show
