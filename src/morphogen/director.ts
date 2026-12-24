@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MorphParams } from './params';
-import type { GpuPasses } from './solver';
+import { withBodies, type GpuPasses } from './solver';
 import { directorFragment } from './solver-shaders';
 
 const WIDTH = 256, HEIGHT = 144;
@@ -12,9 +12,10 @@ export class MorphDirector {
   private drift = 0;
   private started = false;
 
-  constructor(private readonly passes: GpuPasses) {
+  constructor(private readonly passes: GpuPasses, bodies = false) {
     this.field = passes.pair(WIDTH, HEIGHT, {});
-    this.material = passes.material(directorFragment, {
+    this.material = passes.material(withBodies(directorFragment, bodies), {
+      uBody: { value: null },
       uPrevious: { value: null }, uBlend: { value: 1 }, uType: { value: 0 }, uMix: { value: 0 }, uSpiral: { value: 0 }, uCurlAmount: { value: 0 }, uCurlScale: { value: 1 },
       uTime: { value: 0 }, uAspect: { value: 16 / 9 }, uCentre: { value: new THREE.Vector2() },
     });
@@ -22,9 +23,10 @@ export class MorphDirector {
 
   get texture(): THREE.Texture { return this.field.read.texture; }
 
-  update(seconds: number, params: MorphParams, aspect: number, driftBoost = 0): void {
+  update(seconds: number, params: MorphParams, aspect: number, driftBoost = 0, body: THREE.Texture | null = null): void {
     this.drift += seconds * (params.fieldDrift + driftBoost) * .6;
     const u = this.material.uniforms;
+    u.uBody.value = body;
     u.uType.value = params.fieldType; u.uMix.value = params.fieldMix; u.uSpiral.value = params.spiral;
     u.uCurlAmount.value = params.curlAmount; u.uCurlScale.value = params.curlScale; u.uTime.value = this.drift; u.uAspect.value = aspect;
     (u.uCentre.value as THREE.Vector2).set(params.centreX, params.centreY);

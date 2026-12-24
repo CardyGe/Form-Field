@@ -5,6 +5,7 @@ import type { Pair, Passes } from './passes';
 import { SignalEchoes, echoGLSL } from './signal-echoes';
 import { gestureFragment } from './signal-gestures';
 import { recolourGLSL, setRamp } from './recolour';
+import { BloomPyramid } from '../rendering/bloom';
 
 /** People are cut out BEFORE any feedback, so room pixels can never enter history. */
 const subjectFragment = recolourGLSL + /* glsl */`
@@ -97,11 +98,24 @@ void main() {
 }`;
 
 const displayFragment = common + recolourGLSL + echoGLSL + /* glsl */`
-uniform float uMix, uVividness, uTime, uHalo;
+uniform float uMix, uVividness, uTime, uHalo, uCarrier; uniform sampler2D uBody;
 vec3 saturated(vec3 c) {
   float peak = max(c.r,max(c.g,c.b));
   c -= min(c.r,min(c.g,c.b)) * uVividness * .85;
   return c * peak / max(.0001,max(c.r,max(c.g,c.b)));
+}
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+/** The signal people give off: their outline, sent out over and over in fine lines of light, breaking up when they move hard. */
+vec3 carrier(float energy) {
+  vec4 body = texture2D(uBody, vUv);
+  vec2 cell = floor(vUv * uSize / max(uBlock * 1.5, 6.));
+  float d = max(body.r + (hash(cell) - .5) * uTear * energy * .05 * smoothstep(0., .08, body.r), 0.);
+  float t = d * 17. - uTime * .55, id = floor(t), f = fract(t) - .5, soft = 17. * 1.6 / uSize.y;
+  float line = smoothstep(.035 + soft, .035 - soft * .3, abs(f)), glow = exp(-abs(f) * 9.) * .3;
+  // Bright fronts travel out along the lines, one after another.
+  float front = .16 + .84 * pow(.5 + .5 * sin(d * 6.5 - uTime * 1.7), 3.);
+  vec3 ink = rampAt(abs(fract(id * .11 + .03 * uTime) * 2. - 1.));
+  return ink * (line + glow) * front * exp(-d * 1.9) * smoothstep(-.002, .012, body.r) * body.a;
 }
 void main() {
   vec2 p = reliefUV(vUv);
@@ -126,13 +140,25 @@ void main() {
   vec3 flare=rampAt(fract(angle+uTime*.025))*ring*burst*burst*uHalo*uRelease;
   vec4 direct = texture2D(uCamera, vUv);
   vec3 echoes = poseEchoes(vUv) * (1. - max(now.a, direct.a));
-  effect = saturated(clamp(effect + flare + echoes, 0., 1.));
+  vec3 sent = carrier(clamp(movement.x+gesture.z,0.,1.)) * uCarrier * (1. - max(now.a, direct.a));
+  effect = saturated(clamp(effect + flare + echoes + sent * (1. - .7*luma(echoes)), 0., 1.));
   if (max(effect.r,max(effect.g,effect.b)) < .001) effect = vec3(0.);
   // Effect mix reveals the isolated, recoloured participant, never the original room.
   gl_FragColor = vec4(mix(direct.rgb,effect,uMix),1.);
 }`;
 
+/** Light spills off the figures into the dark around them, so a room of black still glows. */
+const glowFragment = /* glsl */`
+uniform sampler2D uImage, uNear, uFar; uniform float uGlow;
+void main() {
+  vec3 c = texture2D(uImage, vUv).rgb, air = texture2D(uNear, vUv).rgb * .4 + texture2D(uFar, vUv).rgb * .95;
+  gl_FragColor = vec4(c + air * uGlow * (1. - .75 * clamp(max(c.r, max(c.g, c.b)), 0., 1.)), 1.);
+}`;
+
 export class Signal implements Look {
+  private readonly bloom = new BloomPyramid();
+  private readonly lit: THREE.WebGLRenderTarget;
+  private readonly glow: THREE.ShaderMaterial;
   private readonly memory: Pair;
   private readonly echoes: SignalEchoes;
   private readonly gestures: Pair;
@@ -167,15 +193,17 @@ export class Signal implements Look {
     this.depth = passes.target(320, 180);
     this.measureDepth = passes.material(depthFragment, { uCamera: { value: null } });
     this.image = passes.target(width, height);
+    this.lit = passes.target(width, height);
+    this.glow = passes.material(glowFragment, { uImage: { value: null }, uNear: { value: null }, uFar: { value: null }, uGlow: { value: 0 } });
     const uniforms = () => ({
       uGesture: { value: this.gestures.read.texture }, uDepth: { value: this.depth.texture }, uCamera: { value: null }, uMemory: { value: null }, uFlow: { value: null }, uSize: { value: new THREE.Vector2(width, height) },
       uShift: { value: 0 }, uRelief: { value: 0 }, uFocus: { value: 0 }, uChroma: { value: 0 }, uBlock: { value: 24 }, uTear: { value: 0 }, uResponse: { value: 1 }, uEcho: { value: .5 }, uRelease: { value: .65 },
     });
     this.remember = passes.material(memoryFragment, { ...uniforms(), uKeep: { value: 0 }, uFresh: { value: 0 }, uTick: { value: 0 }, uSeed: { value: 1 }, uHold: { value: 0 }, uStamp: { value: 0 }, uStep: { value: 0 } });
-    this.display = passes.material(displayFragment, { ...uniforms(), uMix: { value: 1 }, uVividness: { value: 1 }, uTime: { value: 0 }, uHalo: { value: .55 }, ...this.echoes.uniforms(), uRamp: { value: null }, uRampShift: { value: 0 } });
+    this.display = passes.material(displayFragment, { ...uniforms(), uMix: { value: 1 }, uVividness: { value: 1 }, uTime: { value: 0 }, uHalo: { value: .55 }, uCarrier: { value: 0 }, uBody: { value: null }, ...this.echoes.uniforms(), uRamp: { value: null }, uRampShift: { value: 0 } });
   }
 
-  get output(): THREE.Texture { return this.image.texture; }
+  get output(): THREE.Texture { return this.lit.texture; }
 
   step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings): void {
     const p = settings.signal;
@@ -225,7 +253,12 @@ export class Signal implements Look {
     this.display.uniforms.uMemory.value = this.memory.read.texture;
     this.display.uniforms.uMix.value = p.mix;
     this.display.uniforms.uVividness.value = p.vividness;
+    // In Reverse the figure itself is dark, so what it sends out is the picture.
+    this.display.uniforms.uBody.value = feed.body; this.display.uniforms.uCarrier.value = p.halo * (feed.reverse ? 3.2 : 1.1);
     this.passes.draw(this.display, this.image);
+    const blurred = this.bloom.render(this.image.texture, this.image.width, this.image.height, (m, t) => this.passes.draw(m, t)), g = this.glow.uniforms;
+    g.uImage.value = this.image.texture; g.uNear.value = blurred[1]; g.uFar.value = blurred[3]; g.uGlow.value = p.mix * p.vividness * (.35 + .65 * p.halo);
+    this.passes.draw(this.glow, this.lit);
   }
 
   clear(): void { this.seed = true; this.echoes.clear(); this.resetGestures(); }
@@ -239,9 +272,9 @@ export class Signal implements Look {
     return {energy:values[2],charge:values[3],burst:values[6]};
   }
   resize(width: number, height: number): void {
-    this.subject.setSize(width, height); this.memory.setSize(width, height); this.image.setSize(width, height);
+    this.subject.setSize(width, height); this.memory.setSize(width, height); this.image.setSize(width, height); this.lit.setSize(width, height);
     for (const m of [this.remember, this.display]) (m.uniforms.uSize.value as THREE.Vector2).set(width, height);
     this.clear();
   }
-  dispose(): void { this.echoes.dispose(); this.gestures.dispose();this.recognise.dispose();this.zeroGestures.dispose();this.subject.dispose(); this.isolate.dispose(); this.memory.dispose(); this.depth.dispose(); this.measureDepth.dispose(); this.image.dispose(); this.remember.dispose(); this.display.dispose(); }
+  dispose(): void { this.bloom.dispose(); this.lit.dispose(); this.glow.dispose(); this.echoes.dispose(); this.gestures.dispose();this.recognise.dispose();this.zeroGestures.dispose();this.subject.dispose(); this.isolate.dispose(); this.memory.dispose(); this.depth.dispose(); this.measureDepth.dispose(); this.image.dispose(); this.remember.dispose(); this.display.dispose(); }
 }

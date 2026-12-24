@@ -55,7 +55,7 @@ try {
   await check('Live opens, finds the camera and paints from its movement', async () => {
     await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await live(page).waitFor();
-    await page.getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
     await until(() => lit(page, preview(page)), v => v > .003, 'preview stayed dark');
     await page.screenshot({ path: path.join(out, 'live.png') });
   });
@@ -127,7 +127,7 @@ try {
     await fs.writeFile(path.join(profile, 'live-settings.json'), '{oops');
     ({ app, page } = await launch());
     await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
-    await page.getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
     assert.equal(await page.getByLabel('Fade time', { exact: true }).inputValue(), '30');
   });
   await check('A slider takes a typed value, Escape leaves it, and a double-click resets it', async () => {
@@ -168,9 +168,9 @@ try {
     await page.getByText('The camera could not start. Close other apps that use it, or reconnect it.', { exact: true }).waitFor();
     await page.evaluate(() => { delete navigator.mediaDevices.getUserMedia; delete navigator.mediaDevices.enumerateDevices; });
     await page.getByRole('button', { name: 'Try the camera again', exact: true }).click();
-    await page.getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
     await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
-    await page.getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
   });
   await check('Relief controls persist and its artwork reaches the output', async () => {
     const look = page.getByLabel('Look', { exact: true });
@@ -179,7 +179,7 @@ try {
     await page.getByLabel('Relief preset').selectOption('Gold brocade');
     await page.getByLabel('Motion', { exact: true }).selectOption('ripple');
     await page.getByLabel('Settle', { exact: true }).fill('1.5');
-    const imprint = page.getByRole('checkbox', { name: /Body imprint/ });
+    const imprint = page.getByRole('checkbox', { name: /Meet in the middle/ });
     await imprint.check();
     await page.getByText(/^People finding running/).waitFor();
     assert.equal(await page.getByLabel('Relief preset').inputValue(), '');
@@ -312,6 +312,26 @@ try {
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
     const output = await opened; await output.waitForLoadState();
     await until(() => lit(output, output.locator('canvas')), v => v > .03, 'Strata did not reach the output', 160);
+    await page.getByRole('button', { name: 'Close output', exact: true }).click();
+    await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
+    await page.getByLabel('Look', { exact: true }).selectOption('paint');
+    await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
+  });
+  await check('Air Bender can be chosen, starts from a look, saves its controls, takes a reaction and reaches the output', async () => {
+    await page.getByLabel('Look', { exact: true }).selectOption('bender');
+    await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
+    await page.getByRole('group', { name: 'Start from' }).getByRole('button', { name: 'Water', exact: true }).click();
+    await page.getByLabel('Body glow', { exact: true }).fill('1.1');
+    await page.getByLabel('Colours', { exact: true }).selectOption('ice');
+    await until(() => lit(page, preview(page)), v => v > .02, 'Air Bender stayed dark', 160);
+    await page.screenshot({ path: path.join(out, 'bender.png') });
+    if (!await page.getByRole('button', { name: 'Movement on the bass', exact: true }).isVisible()) await page.locator('details.live-react > summary').click();
+    await page.getByRole('button', { name: 'Movement on the bass', exact: true }).click();
+    await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'bender' && v.bender.throw === 3 && v.bender.glow === 1.1 && v.bender.colours === 'ice' && v.links.some(l => l.target === 'live.bender.throw'), 'Air Bender was not saved');
+    const opened = app.waitForEvent('window');
+    await page.getByRole('button', { name: 'Open output', exact: true }).click();
+    const output = await opened; await output.waitForLoadState();
+    await until(() => lit(output, output.locator('canvas')), v => v > .02, 'Air Bender did not reach the output', 160);
     await page.getByRole('button', { name: 'Close output', exact: true }).click();
     await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
     await page.getByLabel('Look', { exact: true }).selectOption('paint');

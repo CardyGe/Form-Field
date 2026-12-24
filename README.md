@@ -235,6 +235,10 @@ Six Strata looks sit with the other finishes. Every frame is worked out from scr
 
 Eight looks: Pillar, Torch, Face to Face, Violet Dunes, Blue Fall, Gold Knot, Halo and Acid Wire. The Figure is a plain made-up head, not a scan of anyone.
 
+### Air Bender in Live
+
+**Live → Look → Air Bender** turns people into solid, glowing figures, and fast arms throw smoke off them. Start from Air, Fire or Water. **Throw** is how hard a fast limb drives the air ahead of it and is what *Movement on the bass* drives; **Smoulder** lets smoke stream off someone standing still; **Colours** sets body and smoke together. In Reverse only the smoke is drawn, never the body. It needs an ordinary camera, and people appear after the same two-second start as in Smoke. Check with `node scripts/verify-live.mjs --only=Bender`; it also writes `work/live/bender-sheet.png`.
+
 ### Strata in Live
 
 **Live → Look → Strata** draws the people in front of the camera as lines that stream away from them. Start from Pillar, Torch, Halo, Sideways or Glitter. **Movement** brightens whatever moves, so an arm pulls the lines in; **Push** shoves them all outward and is what *Movement on the bass* drives. Flow and Colour flow are per second here, held by **Safety** (Gentle 3, Show 8 lines a second); Safety does not limit Push or quick movement.

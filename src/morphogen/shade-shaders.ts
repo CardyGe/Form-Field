@@ -2,7 +2,7 @@ const header = /* glsl */`precision highp float;precision highp int;precision hi
 
 /** Height to liquid metal: form lens, relief normal, palette, thin film, studio reflections and clear coat. Output is HDR linear. */
 export const shadeFragment = header + /* glsl */`
-uniform sampler2D uState;uniform vec3 uStops[5];uniform vec2 uFormPos,uOut;
+uniform sampler2D uState,uBody;uniform vec3 uStops[5];uniform vec2 uFormPos,uOut;
 uniform float uFormStrength,uAspect,uFormType,uFormSize,uFormSoft,uRefraction,uDepth,uBevel,uSharp,uWavelength,uRough,uMetal,uCoat,uLightAngle,uEnvRotate;
 uniform float uIrid,uFilm,uFilmVary,uFilmIor,uColourShift,uZones,uSaturation,uExposure,uChroma,uTime,uShimmer;
 const float PI=3.14159265;
@@ -41,7 +41,16 @@ void main(){
  if(type==1.||type==3.){mask=1.-smoothstep(R-soft,R+soft,d);float t=clamp(d/R,0.,.985);dome=t/sqrt(1.-t*t);}
  else if(type==2.){float mid=R*.78,half_=R*.24,t=clamp((d-mid)/half_,-.985,.985);mask=1.-smoothstep(half_-soft,half_+soft,abs(d-mid));dome=t/sqrt(1.-t*t);}
  mask*=uFormStrength;dome=min(dome,3.2)*uFormStrength;
- vec2 radial=q/max(d,1e-4);
+ vec2 radial=q/max(d,1e-4);float lift=.72,tint=0.;
+#ifdef BODIES
+ // Whoever is there is the form: their body swells out of the pattern like the lens does, and the lens gives way to them.
+ vec4 person=texture2D(uBody,vUv);float away=person.r*2.,there=person.a;
+ float swell=clamp(1.+away/.15,0.,.93),inside=1.-smoothstep(-px*1.5,.012+px,away);
+ mask=mix(mask,inside,there);dome=mix(dome,swell/sqrt(1.-swell*swell)*inside,there);
+ radial=mix(radial,person.gb,there);lift=mix(.72,.42,there);
+ // Colour leaves them in slow rings, like heat.
+ tint=there*(.3*sqrt(max(away,0.))-uTime*.02);
+#endif
  vec2 uv=clamp(vUv-radial*dome*mask*uRefraction*.055/scale,vec2(0.),vec2(1.));
  vec2 v,dx,dy;field(uv,v,dx,dy);
  float h=mix(v.r,v.g,mask);vec2 grad=mix(vec2(dx.r,dy.r),vec2(dx.g,dy.g),mask);
@@ -50,10 +59,10 @@ void main(){
  float gain=1.+5.*uSharp,span=atan(gain),hn=h/.75,shaped=atan(hn*gain)/span,slopeGain=gain/((1.+hn*hn*gain*gain)*span*.75);
  slopeGain*=mix(1.,1.-pow(min(abs(shaped),1.),6.),uBevel);
  vec2 slope=grad*slopeGain*uDepth*uWavelength*.42;
- vec3 n=normalize(vec3(-slope-radial*dome*mask*.72,1.));
+ vec3 n=normalize(vec3(-slope-radial*dome*mask*lift,1.));
 
  float zone=zones(p);
- vec3 albedo=ramp(uColourShift+uTime*.009*uShimmer+uZones*.3*zone+shaped*.11+.2*mask);
+ vec3 albedo=ramp(uColourShift+uTime*.009*uShimmer+uZones*.3*zone+shaped*.11+.2*mask+tint);
  float metal=uMetal,rough=uRough,lightTurn=uLightAngle+uTime*.41*uShimmer;
  vec3 view=vec3(0.,0.,1.),r=reflect(-view,n),l=normalize(vec3(cos(lightTurn)*.72,sin(lightTurn)*.72,.7));
 
@@ -77,9 +86,18 @@ void main(){
  colour*=mix(.42,1.,smoothstep(-1.,.3,shaped));
  if(type>0.){
   float outside=1.-mask,edge=type==2.?abs(d-R*.78)-R*.24:d-R;
+#ifdef BODIES
+  mask*=1.-there;outside*=1.-there;
+#endif
   colour*=1.-outside*.5*uFormStrength*smoothstep(.2,0.,edge);
   colour+=mask*smoothstep(-.09,0.,edge)*mix(albedo,vec3(1.),.55)*.34;
  }
+#ifdef BODIES
+ // They are the lamp: bright on them and around them, falling into deep colour across the room.
+ float lamp=(.07+.82*exp(-max(away,0.)*1.7))*(1.+(1.-inside)*.42*sin(away*7.5-uTime*1.9))+.12*inside;
+ colour*=mix(1.,lamp*(1.-.6*(1.-inside)*exp(-max(away,0.)*15.)),there);
+ colour+=there*mix(albedo,uStops[1],.5)*exp(-away*away*2600.)*.7;
+#endif
  float grey=dot(colour,vec3(.2126,.7152,.0722));
  gl_FragColor=vec4(max(mix(vec3(grey),colour,uSaturation),0.)*uExposure,1.);
 }`;

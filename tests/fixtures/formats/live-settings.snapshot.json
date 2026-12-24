@@ -1,4 +1,14 @@
 {
+  "bender": {
+    "colours": "ember",
+    "glow": 0.8,
+    "lifeSeconds": 7,
+    "rise": 0.3,
+    "smoke": 0.7,
+    "smoulder": 0.15,
+    "swirl": 0.5,
+    "throw": 2.2
+  },
   "box": {
     "bottom": 0,
     "left": 0,
@@ -172,6 +182,11 @@
   },
   "reliefPalette": "material",
   "reliefPresence": false,
+  "reverse": {
+    "gap": 0.015,
+    "on": false,
+    "wall": null
+  },
   "sensitivity": 1,
   "signal": {
     "blockSize": 24,

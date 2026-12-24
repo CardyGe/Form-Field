@@ -16,6 +16,28 @@ void main() {
   vec2 from = vUv - uStep * texture2D(uVelocity, vUv).xy * uGridTexel;
   gl_FragColor = texture2D(uSource, from) * uKeep;
 }`;
+/**
+ * The dye moved with a correction for what plain advection blurs away (MacCormack): `uGuess` is the plain result, looked
+ * up again where it came to, and half the difference is given back. Held inside the four texels it came from, so it cannot ring.
+ * uDetail adds eddies finer than the velocity grid, stronger where the smoke moves faster.
+ */
+const sharpAdvect = /* glsl */`
+uniform sampler2D uVelocity, uSource, uGuess; uniform vec2 uGridTexel, uSourceTexel; uniform float uStep, uKeep, uDetail, uTime, uCorrect;
+vec2 eddies(vec2 p, float t) {
+  vec2 a = p * 34. + vec2(t * .9, -t * 1.3), b = p.yx * 71. + vec2(-t * 1.7, t * 1.1);
+  return vec2(cos(a.y + 1.7 * sin(a.x * .43)), cos(a.x + 1.7 * sin(a.y * .39))) + .6 * vec2(cos(b.x + 1.3 * sin(b.y * .41)), cos(b.y + 1.3 * sin(b.x * .37)));
+}
+void main() {
+  vec2 v = texture2D(uVelocity, vUv).xy;
+  v += eddies(vUv * vec2(16. / 9., 1.), uTime) * uDetail * min(length(v), 40.);
+  vec2 move = uStep * v * uGridTexel, from = vUv - move;
+  if (uCorrect < .5) { gl_FragColor = texture2D(uSource, from); return; }
+  vec4 guess = texture2D(uGuess, vUv), back = texture2D(uGuess, vUv + move);
+  vec2 corner = (floor(from / uSourceTexel - .5) + .5) * uSourceTexel;
+  vec4 a = texture2D(uSource, corner), b = texture2D(uSource, corner + vec2(uSourceTexel.x, 0.)), c = texture2D(uSource, corner + vec2(0., uSourceTexel.y)), d = texture2D(uSource, corner + uSourceTexel);
+  vec4 sharp = guess + .5 * (texture2D(uSource, vUv) - back);
+  gl_FragColor = clamp(sharp, min(min(a, b), min(c, d)), max(max(a, b), max(c, d))) * uKeep;
+}`;
 const curl = /* glsl */`
 uniform sampler2D uVelocity; uniform vec2 uTexel;
 void main() {
@@ -84,6 +106,8 @@ export class Fluid {
   private readonly divergenceTarget: THREE.WebGLRenderTarget;
   private readonly m: Record<'advect' | 'curl' | 'vorticity' | 'divergence' | 'scale' | 'pressure' | 'gradient' | 'zero', THREE.ShaderMaterial>;
   private readonly gridTexel: THREE.Vector2;
+  private sharp: { material: THREE.ShaderMaterial; guess: THREE.WebGLRenderTarget } | null = null;
+  private clock = 0;
 
   constructor(private readonly passes: Passes, readonly grid: [number, number], dye: [number, number], private readonly pressureIterations = 20) {
     this.velocityPair = passes.pair(...grid);
@@ -108,6 +132,8 @@ export class Fluid {
 
   /** Closed edges: smoke stays in the picture. Open (the default): it can flow out. */
   walls = false;
+  /** Fine detail in the dye: null (the default) is plain advection; a number keeps wisps sharp and adds that much fine turbulence. */
+  detail: number | null = null;
 
   get velocity(): THREE.Texture { return this.velocityPair.read.texture; }
   get dye(): THREE.Texture { return this.dyePair.read.texture; }
@@ -148,8 +174,23 @@ export class Fluid {
     passes.draw(m.advect, this.velocityPair.write); this.velocityPair.swap();
     // A caller may set the velocity one last time, for example to hold smoke in place, before the dye moves.
     beforeDye?.();
+    if (this.detail !== null) { this.sharpDye(seconds, keep(seconds, dyeLife), this.detail); return; }
     a.uVelocity.value = this.velocity; a.uSource.value = this.dye; a.uKeep.value = keep(seconds, dyeLife);
     passes.draw(m.advect, this.dyePair.write); this.dyePair.swap();
+  }
+
+  private sharpDye(seconds: number, kept: number, detail: number): void {
+    const { width, height } = this.dyePair.read;
+    this.sharp ??= { guess: this.passes.target(width, height), material: this.passes.material(sharpAdvect, { uVelocity: { value: null }, uSource: { value: null }, uGuess: { value: null }, uGridTexel: { value: this.gridTexel },
+      uSourceTexel: { value: new THREE.Vector2() }, uStep: { value: 0 }, uKeep: { value: 1 }, uDetail: { value: 0 }, uTime: { value: 0 }, uCorrect: { value: 0 } }) };
+    const { guess, material } = this.sharp, u = material.uniforms;
+    if (guess.width !== width || guess.height !== height) guess.setSize(width, height);
+    this.clock += seconds;
+    u.uVelocity.value = this.velocity; u.uSource.value = this.dye; (u.uSourceTexel.value as THREE.Vector2).set(1 / width, 1 / height);
+    u.uStep.value = seconds; u.uKeep.value = kept; u.uDetail.value = detail; u.uTime.value = this.clock;
+    u.uGuess.value = null; u.uCorrect.value = 0; this.passes.draw(material, guess);
+    u.uGuess.value = guess.texture; u.uCorrect.value = 1; this.passes.draw(material, this.dyePair.write);
+    this.dyePair.swap();
   }
 
   private copy(from: THREE.Texture, to: THREE.WebGLRenderTarget): void {
@@ -184,5 +225,6 @@ export class Fluid {
 
   dispose(): void {
     for (const item of [this.velocityPair, this.dyePair, this.pressurePair, this.curlTarget, this.divergenceTarget, ...Object.values(this.m)]) item.dispose();
+    this.sharp?.guess.dispose(); this.sharp?.material.dispose();
   }
 }

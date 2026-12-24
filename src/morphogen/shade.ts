@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MorphParams } from './params';
-import type { GpuPasses } from './solver';
+import { withBodies, type GpuPasses } from './solver';
 import { formAt } from './forms';
 import { MORPH_PALETTES } from './palettes';
 import { FormFader, StopFader } from './transitions';
@@ -26,12 +26,13 @@ export class MorphShade {
   private stops: StopFader | null = null;
   private formFader: FormFader | null = null;
 
-  constructor(private readonly passes: GpuPasses, private width: number, private height: number) {
+  constructor(private readonly passes: GpuPasses, private width: number, private height: number, bodies = false) {
     this.surface = passes.pair(width, height, {});
     this.glow = passes.pair(width >> 2, height >> 2, {});
     this.result = passes.pair(width, height, {});
     const number = (...keys: string[]) => Object.fromEntries(keys.map(k => [k, { value: 0 }]));
-    this.shade = passes.material(shadeFragment, {
+    this.shade = passes.material(withBodies(shadeFragment, bodies), {
+      uBody: { value: null },
       uState: { value: null }, uStops: { value: Array.from({ length: 5 }, () => new THREE.Vector3()) }, uFormStrength: { value: 1 }, uFormPos: { value: new THREE.Vector2() }, uOut: { value: new THREE.Vector2(width, height) },
       ...number('uAspect', 'uFormType', 'uFormSize', 'uFormSoft', 'uRefraction', 'uDepth', 'uBevel', 'uSharp', 'uWavelength', 'uRough', 'uMetal', 'uCoat', 'uLightAngle', 'uEnvRotate', 'uIrid', 'uFilm', 'uFilmVary', 'uFilmIor', 'uColourShift', 'uZones', 'uSaturation', 'uExposure', 'uChroma', 'uTime', 'uShimmer'),
     });
@@ -42,7 +43,7 @@ export class MorphShade {
 
   get output(): THREE.Texture { return this.result.read.texture; }
 
-  draw(state: THREE.Texture, params: MorphParams, time: number, finish: { widthScale: number; fade: number; bloom: boolean } = { widthScale: 1, fade: 1, bloom: true }): void {
+  draw(state: THREE.Texture, params: MorphParams, time: number, finish: { widthScale: number; fade: number; bloom: boolean; body?: THREE.Texture | null } = { widthScale: 1, fade: 1, bloom: true }): void {
     const u = this.shade.uniforms;
     const seconds = this.lastTime === null ? 0 : Math.max(0, Math.min(.1, time - this.lastTime));
     this.lastTime = time;
@@ -52,6 +53,7 @@ export class MorphShade {
     this.formFader ??= new FormFader(params.formType);
     this.formFader.set(params.formType);
     const shownForm = this.formFader.advance(seconds);
+    u.uBody.value = finish.body ?? null;
     u.uFormStrength.value = shownForm.strength;
     u.uState.value = state; u.uAspect.value = this.width / this.height; (u.uOut.value as THREE.Vector2).set(this.width, this.height);
     const form = formAt(params, time);

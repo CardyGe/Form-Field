@@ -28,7 +28,7 @@ const check = async (name, run) => { await run(); checks.push(name); console.log
 try {
   await page.getByText('Export engine ready', { exact: true }).waitFor();
   await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
-  await page.getByText(/^Camera running/).waitFor();
+  await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
   await check('Multiclass loads in its worker and returns masks', async () => {
     let state;
     for (let i = 0; i < 60; i++) { state = await page.evaluate(() => window.__studioTest?.livePeople?.()); if (state?.masks >= 5 || state?.status?.state === 'failed') break; await page.waitForTimeout(250); }

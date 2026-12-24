@@ -5,16 +5,16 @@
  * Live's links: sound, the beat, tempo and MIDI driving the sliders of Live's looks (and sensitivity), applied to a copy
  * of the settings for one frame. The settings themselves stay as the operator set them.
  *   live.paint.<key> | live.smoke.<key> | live.relief.<key> | live.signal.<key> | live.morphogen.<key> | live.meridian.<key> | live.strata.<key> |
- *   live.kaleidoscope.<key> | live.sensitivity
+ *   live.kaleidoscope.<key> | live.bender.<key> | live.sensitivity
  */
 import { evaluate, readLinkWith, type Link } from '../react/links';
 import type { Signals } from '../react/signals';
 import { MORPH_CONTROLS } from '../morphogen/params';
-import { KALEIDOSCOPE_CONTROLS, LOOK_LABELS, MERIDIAN_LIVE_CONTROLS, PAINT_CONTROLS, RELIEF_CONTROLS, SENSITIVITY, SIGNAL_CONTROLS, SMOKE_CONTROLS, STRATA_LIVE_CONTROLS, type LiveControl, type LiveSettings, type LookKind } from './settings';
+import { BENDER_CONTROLS, KALEIDOSCOPE_CONTROLS, LOOK_LABELS, MERIDIAN_LIVE_CONTROLS, PAINT_CONTROLS, RELIEF_CONTROLS, SENSITIVITY, SIGNAL_CONTROLS, SMOKE_CONTROLS, STRATA_LIVE_CONTROLS, type LiveControl, type LiveSettings, type LookKind } from './settings';
 
 export const MAX_LIVE_LINKS = 64;
 // A function, not a table: settings.ts imports this file, so its controls are only ready once both have loaded.
-const controls = (look: LookKind): readonly LiveControl<string>[] => ({ paint: PAINT_CONTROLS, smoke: SMOKE_CONTROLS, relief: RELIEF_CONTROLS, signal: SIGNAL_CONTROLS, morphogen: MORPH_CONTROLS.filter(c => c.step < 1), meridian: MERIDIAN_LIVE_CONTROLS, kaleidoscope: KALEIDOSCOPE_CONTROLS, strata: STRATA_LIVE_CONTROLS } satisfies Record<LookKind, unknown>)[look];
+const controls = (look: LookKind): readonly LiveControl<string>[] => ({ paint: PAINT_CONTROLS, smoke: SMOKE_CONTROLS, relief: RELIEF_CONTROLS, signal: SIGNAL_CONTROLS, morphogen: MORPH_CONTROLS.filter(c => c.step < 1), meridian: MERIDIAN_LIVE_CONTROLS, kaleidoscope: KALEIDOSCOPE_CONTROLS, strata: STRATA_LIVE_CONTROLS, bender: BENDER_CONTROLS } satisfies Record<LookKind, unknown>)[look];
 
 export function liveTargetRange(target: string): { min: number; max: number; label: string } | null {
   if (target === 'live.sensitivity') return { min: SENSITIVITY.min, max: SENSITIVITY.max, label: 'Sensitivity' };
@@ -31,7 +31,7 @@ export class LiveModulator {
   apply(settings: LiveSettings, signals: Signals, dt: number): LiveSettings {
     const links = settings.links.filter(l => l.on);
     if (!links.length) return settings;
-    const out: LiveSettings = { ...settings, paint: { ...settings.paint }, smoke: { ...settings.smoke }, relief: { ...settings.relief }, signal: { ...settings.signal }, morphogen: { ...settings.morphogen }, meridian: { ...settings.meridian }, kaleidoscope: { ...settings.kaleidoscope }, strata: { ...settings.strata } } satisfies Record<LookKind, unknown>;
+    const out: LiveSettings = { ...settings, paint: { ...settings.paint }, smoke: { ...settings.smoke }, relief: { ...settings.relief }, signal: { ...settings.signal }, morphogen: { ...settings.morphogen }, meridian: { ...settings.meridian }, kaleidoscope: { ...settings.kaleidoscope }, strata: { ...settings.strata }, bender: { ...settings.bender } } satisfies Record<LookKind, unknown>;
     for (const target of new Set(links.map(l => l.target))) {
       const range = liveTargetRange(target);
       if (!range) continue;
@@ -48,8 +48,8 @@ export class LiveModulator {
 
 /** Ready-made reactions for the look on screen. Each adds an ordinary link. Kaleidoscope's both turn it: Zoom and Repeat size only show in some of its modes. */
 export const LIVE_REACTIONS = {
-  'movement-bass': { label: 'Movement on the bass', input: 'audio.bass', amount: 0.35, attackMs: 20, releaseMs: 250, keys: { paint: 'response', smoke: 'response', relief: 'reach', signal: 'response', morphogen: 'drive', meridian: 'macroTension', kaleidoscope: 'spin', strata: 'push' } },
-  'glow-beat': { label: 'Glow on the beat', input: 'beat.pulse', amount: 0.4, attackMs: 0, releaseMs: 160, keys: { paint: 'spread', smoke: 'emit', relief: 'edgeLight', signal: 'halo', morphogen: 'bloom', meridian: 'macroHeat', kaleidoscope: 'spin', strata: 'glow' } },
+  'movement-bass': { label: 'Movement on the bass', input: 'audio.bass', amount: 0.35, attackMs: 20, releaseMs: 250, keys: { paint: 'response', smoke: 'response', relief: 'reach', signal: 'response', morphogen: 'drive', meridian: 'macroTension', kaleidoscope: 'spin', strata: 'push', bender: 'throw' } },
+  'glow-beat': { label: 'Glow on the beat', input: 'beat.pulse', amount: 0.4, attackMs: 0, releaseMs: 160, keys: { paint: 'spread', smoke: 'emit', relief: 'edgeLight', signal: 'halo', morphogen: 'bloom', meridian: 'macroHeat', kaleidoscope: 'spin', strata: 'glow', bender: 'glow' } },
 } as const satisfies Record<string, { keys: Record<LookKind, string>; [k: string]: unknown }>;
 export type LiveReaction = keyof typeof LIVE_REACTIONS;
 

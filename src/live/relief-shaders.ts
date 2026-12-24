@@ -141,9 +141,9 @@ void main() {
 export const reliefVertex = /* glsl */`
 attribute vec3 aInstance;
 attribute float aFinish;
-uniform sampler2D uState, uAudience;
+uniform sampler2D uState, uAudience, uBody;
 uniform bool uBodyImprint;
-uniform float uDepth, uPitch;
+uniform float uDepth, uPitch, uTime;
 uniform int uSurface, uMotion;
 varying vec3 vWorld, vNormal;
 varying float vFinish, vTurn, vEnergy;
@@ -177,9 +177,27 @@ vec3 gesture(vec2 panel) {
 vec4 audience(vec2 panel) {
   return uBodyImprint ? texture2D(uAudience,panel/vec2(16.,9.)+.5) : vec4(0.);
 }
+// How the wall answers whoever stands at it: they press out of it, and rings of leaning plates run away from them.
+// xy: lean across and up. z: rise. w: distance from the outline.
+vec4 body(vec2 panel) {
+  vec4 b = texture2D(uBody,panel/vec2(16.,9.)+.5);
+  float out_ = max(b.r,0.), clear = smoothstep(0.,.05,b.r);
+  float slope = smoothstep(-.09,-.01,b.r)*smoothstep(.05,0.,b.r);
+  float ring = sin(b.r*25.-uTime*3.1), fall = exp(-out_*2.3);
+  float lean = b.a*(.52*slope + clear*fall*(.36*ring+.30*exp(-out_*7.)));
+  float rise = b.a*(.62*smoothstep(.03,-.055,b.r) + .13*clear*fall*(1.+sin(b.r*25.-uTime*3.1+1.4)));
+  // With nobody near, a slow swell keeps the wall alive.
+  vec2 p = panel*.42;
+  vec2 swell = vec2(sin(p.x*1.3+.9*sin(p.y+uTime*.17)-uTime*.38), sin(p.y*1.7-.8*sin(p.x*.8-uTime*.13)+uTime*.31));
+  swell *= .30*(1.-.85*b.a*exp(-out_*1.4));
+  return vec4((vec2(b.y,b.z)*lean+swell)*uDepth, (rise+.10*swell.x*swell.y)*uDepth, b.r);
+}
 vec3 movement(vec2 panel) {
   vec4 a = audience(panel);
-  return gesture(panel) + vec3(.46*a.r+.29*a.a, .36*a.r+.55*a.a, .22*a.a);
+  vec4 b = body(panel);
+  // Gestures ruffle the wall around people, not the figure itself: its plates would turn edge-on and leave holes in it.
+  float calm = 1.-.8*texture2D(uBody,panel/vec2(16.,9.)+.5).a*smoothstep(.09,-.01,b.w);
+  return gesture(panel)*vec3(calm,calm,1.) + vec3(b.x+.29*a.a, b.z+.55*a.a, .22*a.a);
 }
 float restAngle(vec2 p) {
   float spine = p.y - .24*p.x - .8*sin(p.x*.55);
@@ -192,7 +210,7 @@ vec3 ribbon(float along, out float angle, out vec3 motion) {
   vec2 panel = aInstance.xy + orient(vec2(0.,along));
   motion = movement(panel);
   float rest = restAngle(panel);
-  angle = rest + 1.18*motion.x;
+  angle = rest + 1.05*tanh(1.12*motion.x);
   float c=cos(angle), s=sin(angle);
   vec2 face = panel + orient(vec2(position.x*c + position.z*s + .20*motion.x,0.));
   float rise = -position.x*s + position.z*c + .80*motion.y + rest*.5;
@@ -244,7 +262,9 @@ void main() {
     vec2 centre = aInstance.xy;
     motion = movement(centre);
     float yaw = restAngle(centre) + .14*sin(1.2*centre.x+.65*centre.y) + .82*motion.x;
-    float tilt = .16*sin(.53*centre.x-.77*centre.y) - .96*motion.y;
+    // Plates lean up or down by the way out of the person, not by their rise, which would turn them all one way.
+    vec4 b = body(centre);
+    float tilt = .16*sin(.53*centre.x-.77*centre.y) - .96*(motion.y-b.z) - .85*b.y;
     vec3 pin = vec3(0.,.77*aInstance.z,0.);
     vWorld = vec3(centre, .32*motion.y) + pin + hinge(position-pin,tilt,yaw);
     vNormal = hinge(normal,tilt,yaw);
@@ -268,7 +288,8 @@ varying vec2 vAudiencePoint;
 varying float vWeft, vCrimp;
 uniform int uFinish, uSurface, uMotion;
 uniform float uEdgeLight;
-uniform sampler2D uAudience, uState;
+uniform sampler2D uAudience, uState, uBody;
+uniform float uTime;
 uniform bool uBodyImprint, uUsePalette;
 uniform vec3 uPalette[6];
 uniform vec2 uLight;
@@ -356,15 +377,29 @@ vec3 crestLight(vec3 surface, vec3 normal) {
   return surface*(1.-.24*leading) + tint*grazing
     + clash*vec3(.53,.48,.38)*(1.25-.35*abs(normal.z));
 }
+// A dark room lit from the people: warm on them, turning to the finish's far colour as it falls away.
+vec3 room(vec3 surface) {
+  vec4 b = texture2D(uBody,vAudiencePoint/vec2(16.,9.)+.5);
+  float away = max(b.r,0.), near = exp(-away*2.4);
+  vec3 warm = vec3(1.28,.86,.52), far = vec3(.42,.66,1.12);
+  if (uFinish == 1) { warm = vec3(1.25,1.02,.62); far = vec3(1.05,.42,.22); }
+  else if (uFinish == 2) { warm = vec3(1.18,.92,.82); far = vec3(.62,.60,1.12); }
+  else if (uFinish == 3) { warm = vec3(1.2,.86,1.05); far = vec3(.58,.72,1.2); }
+  if (uUsePalette) { warm = vec3(1.); far = vec3(.85); }
+  vec3 idle = mix(far,warm,.5+.5*sin(vWorld.x*.33-vWorld.y*.21+uTime*.11))*.8;
+  vec3 lit = mix(far,warm,near)*(.2+1.3*near)*(1.-.6*smoothstep(-.004,.01,b.r)*exp(-away*30.));
+  // Deeper shadows and hotter highlights than the plain finish: metal in a dark room.
+  surface = surface*surface*1.75/(.24+surface);
+  lit *= mix(.72,1.5,smoothstep(.006,-.006,b.r));
+  surface *= mix(idle,lit,b.a);
+  return surface*(1.+.12*surface)/(1.+.42*surface);
+}
 vec3 audienceLight(vec3 surface, vec3 normal) {
-  surface = crestLight(paletteSurface(surface,normal),normal);
+  surface = room(crestLight(paletteSurface(surface,normal),normal));
   if (!uBodyImprint) return surface;
   vec4 imprint = texture2D(uAudience,vAudiencePoint/vec2(16.,9.)+.5);
-  float body = imprint.r;
-  vec3 inner = mix(surface, .24*surface+vec3(.067,.22,.29), .64*body);
-  inner += body*(.1+.3*abs(normal.x))*vec3(.04,.27,.31);
   vec3 path = vec3(.26,.081,.018)*imprint.g + vec3(.025,.12,.26)*imprint.b;
-  return inner + path*.50 + vec3(.30,.59,.43)*imprint.a;
+  return surface + path*.50 + vec3(.30,.59,.43)*imprint.a;
 }
 void main() {
   vec3 n = normalize(vNormal);
@@ -373,8 +408,9 @@ void main() {
     return;
   }
   vec3 r = reflect(vec3(0.,0.,-1.),n);
-  float card = dot(r.xy + vWorld.xy*vec2(.06,.045),uLight) - .033*vWorld.y;
-  float softbox = exp(-6.*square(card-.28+.22*r.y));
+  float card = dot(r.xy + vWorld.xy*vec2(.06,.045),uLight) - .033*vWorld.y + .12*sin(uTime*.23);
+  // Narrow enough that a plate facing the room stays dark and only the leaning ones flash.
+  float softbox = exp(-13.*square(card-.36+.22*r.y));
   float strip = exp(-110.*square(card+.38-.35*r.y));
   float warm = exp(-18.*square(card+.72+.13*r.y));
   float grain = .008*sin(vWorld.x*185.)*(1.-smoothstep(.5,2.,fwidth(vWorld.x)*185.));

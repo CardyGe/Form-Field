@@ -25,6 +25,23 @@ const DURATION = 600;
 const TAU = Math.PI * 2;
 const NO_SIGNALS: Signals = {};
 
+/** Each person's outline in fine white lines that step outward one place a second and hold still in between, like the rest of Meridian. */
+const outlineFragment = /* glsl */`
+uniform sampler2D uPicture, uBody; uniform float uTime, uHeight, uReverse;
+void main() {
+  vec3 colour = texture2D(uPicture, vUv).rgb;
+  vec4 body = texture2D(uBody, vUv);
+  float moved = smoothstep(0., .22, fract(uTime)), px = 1. / uHeight;
+  if (body.a > .01) for (int i = 0; i < 4; i++) {
+    float place = float(i) + moved - 1., away = .024 + .058 * max(place, 0.);
+    // Measured against the slope, so a line keeps its width where the space between two people is flat.
+    float line = smoothstep(1.5, .5, abs(body.r - away) / max(px, fwidth(body.r) * .8));
+    float life = smoothstep(-1., 0., place) * pow(max(1. - max(place, 0.) / 3., 0.), 1.6);
+    colour += vec3(line * life * mix(.55, .8, uReverse) * body.a);
+  }
+  gl_FragColor = vec4(colour, 1.);
+}`;
+
 export class Meridian implements Look {
   /** This frame's sound, beat, tempo and MIDI, set by LiveRenderer. */
   signals: Signals = NO_SIGNALS;
@@ -34,6 +51,8 @@ export class Meridian implements Look {
   guard = false;
   private readonly picture = new MeridianRenderer();
   private readonly target: THREE.WebGLRenderTarget;
+  private readonly shown: THREE.WebGLRenderTarget;
+  private readonly outline: THREE.ShaderMaterial;
   private readonly presence: PresenceGrid;
   private readonly core = new MeridianLiveCore();
   private readonly layer: Layer;
@@ -48,6 +67,8 @@ export class Meridian implements Look {
   constructor(private readonly passes: Passes, private width: number, private height: number) {
     this.target = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.target.texture.colorSpace = THREE.NoColorSpace;
+    this.shown = passes.target(width, height);
+    this.outline = passes.material(outlineFragment, { uPicture: { value: this.target.texture }, uBody: { value: null }, uTime: { value: 0 }, uHeight: { value: height }, uReverse: { value: 0 } });
     this.presence = new PresenceGrid(passes);
     this.layer = {
       id: 'live-meridian', name: 'Meridian', kind: 'meridian', visible: true, opacity: 1, blend: 'normal', transform: { x: 0, y: 0, scale: 1, rotation: 0 },
@@ -61,7 +82,7 @@ export class Meridian implements Look {
     };
   }
 
-  get output(): THREE.Texture { return this.target.texture; }
+  get output(): THREE.Texture { return this.shown.texture; }
 
   step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings): void {
     const started = performance.now();
@@ -81,10 +102,13 @@ export class Meridian implements Look {
     const phase = ((time % DURATION) / DURATION) * TAU;
     this.picture.setQuality(this.quality);
     this.picture.draw(this.passes.renderer, this.layer, phase, this.width, this.height, this.target, this.draw, this.runtime);
+    const o = this.outline.uniforms;
+    o.uBody.value = feed.body; o.uTime.value = time; o.uHeight.value = this.height; o.uReverse.value = feed.reverse ? 1 : 0;
+    this.passes.draw(this.outline, this.shown);
     this.drawMs = this.drawMs * 0.95 + (performance.now() - started) * 0.05;
   }
 
-  resize(width: number, height: number): void { this.width = width; this.height = height; this.target.setSize(width, height); }
+  resize(width: number, height: number): void { this.width = width; this.height = height; this.target.setSize(width, height); this.shown.setSize(width, height); }
 
   /** Clear forgets the room: bodies, charges and what waits for the beat. Rings and wakes fade out; the structure carries on. */
   clear(): void { this.core.clear(); }
@@ -97,5 +121,5 @@ export class Meridian implements Look {
       positions: this.core.bodies.map(b => ({ id: b.id, x: b.x, y: b.y, energy: b.energy, stillness: b.stillness })) };
   }
 
-  dispose(): void { this.picture.dispose(); this.presence.dispose(); this.target.dispose(); }
+  dispose(): void { this.picture.dispose(); this.presence.dispose(); this.target.dispose(); this.shown.dispose(); this.outline.dispose(); }
 }

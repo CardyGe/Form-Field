@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultLiveSettings, validateLiveSettings, RELIEF_PRESETS, PAINT_CONTROLS } from '../src/live/settings';
-import { MAX_STEP, capStep, fadeFactor, boxWeight, birthChance } from '../src/live/maths';
+import { MAX_STEP, capStep, fadeFactor, boxWeight } from '../src/live/maths';
 
 test('defaults validate to themselves', () => assert.deepEqual(validateLiveSettings(defaultLiveSettings()), defaultLiveSettings()));
 test('every paint control has a default inside its range', () => {
@@ -18,7 +18,6 @@ test('garbage is defaults', () => { for (const v of [null, 'x', 7, []]) assert.d
 test('a stall is capped', () => { assert.equal(capStep(5), MAX_STEP); assert.equal(capStep(-1), 0); assert.equal(capStep(NaN), 0); assert.equal(capStep(.01), .01); });
 test('fade leaves 5% after the fade time', () => assert.ok(Math.abs(fadeFactor(30, 30) - Math.exp(-3)) < 1e-12));
 test('box weight', () => { const b = { left: .25, right: .75, bottom: 0, top: 1 }; assert.equal(boxWeight(.5, .5, b), 1); assert.equal(boxWeight(.1, .5, b), 0); });
-test('still input births nothing', () => { assert.equal(birthChance(0, 3, MAX_STEP), 0); assert.equal(birthChance(1, 3, MAX_STEP), .5); assert.equal(birthChance(9, 3, MAX_STEP), 1); });
 
 import { stateFromError } from '../src/live/source';
 test('camera errors become plain states', () => {
@@ -213,7 +212,7 @@ test('Still poses participate in Signal without changing Smoke still-object sett
 });
 
 import * as THREE from 'three';
-import { KALEIDOSCOPE_LIVE, STRATA_LIVE_STARTS, usesPeople } from '../src/live/settings';
+import { BENDER_STARTS, KALEIDOSCOPE_LIVE, STRATA_LIVE_STARTS, usesPeople } from '../src/live/settings';
 import { advanceStrata, liveStrataSettings } from '../src/live/Strata';
 import { Kaleidoscope, advancePhase, liveKaleidoscopeUniforms } from '../src/live/Kaleidoscope';
 import type { Passes } from '../src/live/passes';
@@ -244,10 +243,11 @@ test('settings with the kaleidoscope stay under the 16 KB message cap', () => {
   const s = validateLiveSettings({ ...defaultLiveSettings(), look: 'kaleidoscope' });
   assert.ok(Buffer.byteLength(JSON.stringify({ type: 'settings', settings: s })) < 16 * 1024);
 });
-test('only smoke and background removal ask for people', () => {
+test('every look the people light asks for them, unless it folds a file or keeps the background', () => {
   const d = defaultLiveSettings();
-  assert.equal(usesPeople({ ...d, look: 'kaleidoscope' }), false);
-  assert.equal(usesPeople({ ...d, look: 'paint' }), false);
+  assert.equal(usesPeople({ ...d, look: 'kaleidoscope' }), true);
+  assert.equal(usesPeople({ ...d, look: 'kaleidoscope', source: { ...d.source, kind: 'file' } }), false);
+  assert.equal(usesPeople({ ...d, look: 'paint' }), true);
   assert.equal(usesPeople({ ...d, look: 'smoke' }), true);
   assert.equal(usesPeople({ ...d, look: 'signal' }), true);
   assert.equal(usesPeople({ ...d, look: 'signal', signal: { ...d.signal, removeBackground: false } }), false);
@@ -276,6 +276,7 @@ test('live uniforms use the shared shader controls with no drift', () => {
 function fakeLook() {
   const draws: { output: THREE.WebGLRenderTarget | null; read: unknown[]; empty: unknown }[] = [];
   const passes = {
+    pair: (w: number, h: number) => { const [read, write] = [new THREE.WebGLRenderTarget(w, h), new THREE.WebGLRenderTarget(w, h)]; return { read, write, swap() { [this.read, this.write] = [this.write, this.read]; }, dispose() { read.dispose(); write.dispose(); } }; },
     target: (w: number, h: number) => new THREE.WebGLRenderTarget(w, h),
     material: (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ fragmentShader, uniforms }),
     draw: (material: THREE.ShaderMaterial, output: THREE.WebGLRenderTarget | null) => {
@@ -286,13 +287,14 @@ function fakeLook() {
   const look = new Kaleidoscope(passes, 1920, 1080);
   const camera = new THREE.WebGLRenderTarget(1280, 720).texture;
   const feed = (newImage: boolean, texture: THREE.Texture = camera, fresh = false, hasImage = newImage) => ({ camera: texture, newImage, fresh, hasImage }) as unknown as TrackingFeed;
-  const settings = { ...defaultLiveSettings(), look: 'kaleidoscope' as const };
+  // A file is folded as it is, frame by frame. A camera is redrawn every frame, around the people in it.
+  const defaults = defaultLiveSettings(), settings = { ...defaults, look: 'kaleidoscope' as const, source: { ...defaults.source, kind: 'file' as const } };
   return { look, draws, feed, settings, camera };
 }
 test('the look is dark until a frame arrives, and copies only on fresh frames', () => {
-  const { look, draws, feed, settings } = fakeLook();
+  const { look, draws, feed, settings, camera } = fakeLook();
   look.step(.016, 0, feed(false), settings);
-  assert.equal(draws.length, 1); assert.equal(draws[0].empty, 1); assert.equal(draws[0].read.length, 0);
+  assert.equal(draws.length, 1); assert.equal(draws[0].empty, 1); assert.ok(!draws[0].read.includes(camera));
   look.step(.016, 0, feed(true), settings);
   assert.equal(draws.length, 3, 'one copy and one picture'); assert.equal(draws[2].empty, 0);
   look.step(.016, 0, feed(false), settings);
@@ -311,11 +313,11 @@ test('no draw samples the target it writes', () => {
   for (const d of draws) assert.ok(!d.read.includes(d.output?.texture), 'feedback loop');
 });
 test('clear drops the held frame until a new one arrives', () => {
-  const { look, draws, feed, settings } = fakeLook();
+  const { look, draws, feed, settings, camera } = fakeLook();
   look.step(.016, 0, feed(true), settings);
   look.clear();
   look.step(.016, 0, feed(false), settings);
-  assert.equal(draws.at(-1)!.empty, 1); assert.equal(draws.at(-1)!.read.length, 0);
+  assert.equal(draws.at(-1)!.empty, 1); assert.ok(!draws.at(-1)!.read.includes(camera));
   look.step(.016, 0, feed(true), settings);
   assert.equal(draws.at(-1)!.empty, 0);
 });
@@ -334,12 +336,19 @@ test('Clear on a frozen source returns to the frame Tracking holds', () => {
   look.step(.016, 0, feed(false, camera, false, true), settings);
   assert.ok(draws.at(-2)!.read.includes(camera)); assert.equal(draws.at(-1)!.empty, 0);
 });
+test('a camera is drawn afresh every frame, so the pattern moves between its images', () => {
+  const { look, draws, feed, settings } = fakeLook(), camera = { ...settings, source: { ...settings.source, kind: 'camera' as const } };
+  look.step(.016, 0, feed(true), camera);
+  look.step(.016, .016, feed(false), camera);
+  assert.equal(draws.length, 6, 'where people are, their colours, and the picture, twice');
+  for (const d of draws) assert.ok(!d.read.includes(d.output?.texture), 'feedback loop');
+});
 test('Clear with no source stays calmly dark and reads no texture', () => {
   const { look, draws, feed, settings, camera } = fakeLook();
   look.step(.016, 0, feed(true), settings);
   look.clear();
   for (let i = 0; i < 3; i++) look.step(.016, 0, feed(false, camera, false, false), settings);
-  assert.equal(draws.at(-1)!.empty, 1); assert.equal(draws.at(-1)!.read.length, 0);
+  assert.equal(draws.at(-1)!.empty, 1); assert.ok(!draws.at(-1)!.read.includes(camera));
 });
 test('a closed source keeps the held picture until Clear, then stays dark', () => {
   const { look, draws, feed, settings, camera } = fakeLook();
@@ -353,7 +362,7 @@ test('a closed source keeps the held picture until Clear, then stays dark', () =
 test('a new look with no source never reads the feed', () => {
   const { look, draws, feed, settings, camera } = fakeLook();
   look.step(.016, 0, feed(false, camera, false, false), settings);
-  assert.equal(draws.length, 1); assert.equal(draws[0].empty, 1); assert.equal(draws[0].read.length, 0);
+  assert.equal(draws.length, 1); assert.equal(draws[0].empty, 1); assert.ok(!draws[0].read.includes(camera));
 });
 test('a camera texture of a new size is followed without losing the look', () => {
   const { look, draws, feed, settings } = fakeLook();
@@ -376,6 +385,15 @@ test('Strata settings default, clamp, repair and survive sanitising', () => {
     const strata = { ...defaultLiveSettings().strata, ...start.values, shape: start.shape };
     assert.deepEqual(validateLiveSettings({ strata }).strata, strata, start.label);
   }
+});
+test('Air Bender settings load from older files, clamp and repair', () => {
+  const { bender: _gone, ...old } = { ...defaultLiveSettings(), look: 'bender' as const };
+  const s = validateLiveSettings(old);
+  assert.equal(s.look, 'bender'); assert.equal(usesPeople(s), true);
+  assert.deepEqual(s.bender, defaultLiveSettings().bender);
+  const wild = validateLiveSettings({ bender: { throw: 99, glow: -1, swirl: NaN, colours: 'toString' } }).bender;
+  assert.deepEqual([wild.throw, wild.glow, wild.swirl, wild.colours], [3, 0, .5, 'ember']);
+  for (const start of BENDER_STARTS) { const bender = { ...s.bender, ...start.values }; assert.deepEqual(validateLiveSettings({ bender }).bender, bender, start.label); }
 });
 test('Strata looks for people only while it removes the background, and never drops someone standing still', () => {
   const d = { ...defaultLiveSettings(), look: 'strata' as const };
