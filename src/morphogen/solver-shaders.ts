@@ -11,7 +11,7 @@ void main(){vec2 c=floor(gl_FragCoord.xy);gl_FragColor=vec4(hash(c,uSeed)-.5,has
  * Types: 0 radial, 1 spiral, 2 swirl, 3 parallel, 4 two opposed poles, 5 organic curl.
  */
 export const directorFragment = header + /* glsl */`
-uniform sampler2D uPrevious;uniform float uBlend,uType,uMix,uSpiral,uCurlAmount,uCurlScale,uTime,uAspect;uniform vec2 uCentre;
+uniform sampler2D uPrevious,uBody;uniform float uBlend,uType,uMix,uSpiral,uCurlAmount,uCurlScale,uTime,uAspect;uniform vec2 uCentre;
 const float PI=3.14159265;
 float potential(vec2 p){float t=uTime;return sin(p.x*1.1+.7*sin(p.y*.9+t*.31)+t*.13)*cos(p.y*1.3-.6*sin(p.x*.8-t*.23))+.5*sin(p.x*2.3-p.y*1.7+1.3*cos(p.y*1.1+t*.19)-t*.17);}
 float curlAngle(vec2 p){const float e=.01;return atan(-(potential(p+vec2(e,0.))-potential(p-vec2(e,0.))),potential(p+vec2(0.,e))-potential(p-vec2(0.,e)));}
@@ -25,7 +25,14 @@ void main(){
  base+=uSpiral*PI*.5+uCurlAmount*potential(p*uCurlScale)*.9;
  vec2 chosen=vec2(cos(2.*base),sin(2.*base)),curl=vec2(cos(2.*organic),sin(2.*organic));
  // Eases toward the new field, so a change of flow type turns the stripes instead of cutting them.
+#ifdef BODIES
+ // Around somebody the stripes run along their outline, ring after ring, and hand over to the look's own flow further out.
+ vec4 body=texture2D(uBody,vUv);float near=body.a*exp(-pow(max(body.r,0.)/.3,2.));vec2 out_=body.gb;
+ vec2 round_=vec2(out_.y*out_.y-out_.x*out_.x,-2.*out_.x*out_.y),wide=mix(chosen,curl,type==5.?0.:uMix*.6);
+ gl_FragColor=vec4(mix(texture2D(uPrevious,vUv).rg,mix(wide,round_*1.35,near),max(uBlend,uBlend*3.*near)),0.,1.);
+#else
  gl_FragColor=vec4(mix(texture2D(uPrevious,vUv).rg,mix(chosen,curl,type==5.?0.:uMix*.6),uBlend),0.,1.);
+#endif
 }`;
 
 /** Catmull-Rom sampling of the state: it keeps stripes crisp when they are moved or resized. */
@@ -49,7 +56,7 @@ void main(){vec2 st=vUv*vec2(textureSize(uState,0));gl_FragColor=vec4(clamp(samp
  * Outside the form the flow streams outward in pulses; inside it the form slowly turns.
  */
 export const advectFragment = header + /* glsl */`
-uniform sampler2D uState,uDirector,uFlow;uniform vec2 uCentre,uForm;uniform float uHasFlow,uAmount,uTime,uAspect,uFormRadius;
+uniform sampler2D uState,uDirector,uFlow,uBody;uniform vec2 uCentre,uForm;uniform float uHasFlow,uAmount,uTime,uAspect,uFormRadius;
 float potential(vec2 p){float t=uTime*.16;return sin(p.x*1.7+1.1*sin(p.y*1.3+t)+t*.7)*cos(p.y*1.9-.9*sin(p.x*1.2-t*.8))+.45*sin(p.x*3.1-p.y*2.3+t*1.3);}
 vec2 eddy(vec2 p){const float e=.01;return vec2(potential(p+vec2(0.,e))-potential(p-vec2(0.,e)),-(potential(p+vec2(e,0.))-potential(p-vec2(e,0.))))/(2.*e);}
 ${cubicField}
@@ -65,8 +72,19 @@ void main(){
  vec2 dir=texture2D(uDirector,vUv).rg;
  ground=mix(ground,.5*(ground+vec2(dir.x*ground.x+dir.y*ground.y,dir.y*ground.x-dir.x*ground.y)),.86);
  body=mix(body,.5*(body+vec2(dir.x*body.x+dir.y*body.y,dir.y*body.x-dir.x*body.y)),.7);
+#ifdef BODIES
+ // People give off rings: near the outline the pattern sets off outward, and inside them it only drifts.
+ vec4 person=texture2D(uBody,vUv);float near=person.a*exp(-max(person.r,0.)/.35);
+ ground=mix(ground,person.gb*(.5+.3*sin(uTime*.9+person.r*9.)),near*.6);
+ body=mix(body,swirl*.35,person.a);
+#endif
  // Movement in the room pushes the pattern directly, across the stripes as well as along them.
+#ifdef BODIES
+ // Gently: the rings around people already move with them, and a hard shove leaves bare ground where they dance most.
+ vec2 push=clamp(texture2D(uFlow,vUv).rg*size*.3,vec2(-3.),vec2(3.));
+#else
  vec2 push=uHasFlow>.5?clamp(texture2D(uFlow,vUv).rg*size*.7,vec2(-10.),vec2(10.)):vec2(0.);
+#endif
  vec2 a=gl_FragCoord.xy-ground*uAmount-push,b=gl_FragCoord.xy-body*uAmount-push;
  gl_FragColor=vec4(clamp(sampleField(clamp(a,vec2(.5),size-.5),0),-1.5,1.5),clamp(sampleField(clamp(b,vec2(.5),size-.5),1),-1.5,1.5),0.,1.);
 }`;
@@ -77,7 +95,7 @@ void main(){
  * ∇² is the isotropic 9-point stencil; (∇²)² is that stencil convolved with itself, a 5×5 kernel.
  */
 export const stepFragment = header + /* glsl */`
-uniform sampler2D uState,uDirector;uniform vec2 uK,uCentre;uniform float uDt,uDrive,uAsym,uAlign,uTravel,uSurge,uTime,uNoise,uFrame,uAspect;
+uniform sampler2D uState,uDirector,uBody;uniform vec2 uK,uCentre;uniform float uDt,uDrive,uAsym,uAlign,uTravel,uSurge,uTime,uNoise,uFrame,uAspect;
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031+uFrame*.0137);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){
  ivec2 c=ivec2(gl_FragCoord.xy),m=textureSize(uState,0)-1;
@@ -90,10 +108,19 @@ void main(){
  float dist=length(q),ring=sin(dist*11.-uTime*2.1+.9*sin(atan(q.y,q.x)*3.+uTime*.37));
  // Surge rings locally change the preferred width, so stripes bunch up, fork and relax as each ring passes.
  vec2 K=uK*(1.+uSurge*.22*ring);
+#ifdef BODIES
+ // Fine lines at the outline, opening out as they leave it.
+ vec4 person=texture2D(uBody,vUv);float leave=smoothstep(0.,.45,person.r);
+ K*=1.+person.a*vec2(mix(.16,-.16,leave),.1);
+#endif
  vec2 op=K*K*o+2.*K*lap+lap2;
  vec2 dir=texture2D(uDirector,vUv).rg,xx=px+nx-2.*o,yy=py+ny-2.*o,xy=(pp+nn-pn-np)*.25;
  vec2 along=.5*(xx+yy)+.5*dir.x*(xx-yy)+dir.y*xy;
  float r=uDrive*(1.+uTravel*.7*sin(p.x*5.3+p.y*3.1-uTime*.9)*sin(p.y*4.1-p.x*2.2+uTime*.53));
+#ifdef BODIES
+ // The pattern grows quickest around people, so it closes up behind them as they move.
+ r=min(.9,r+person.a*.5*exp(-max(person.r,0.)/.5));
+#endif
  // Growth and steering scale with K², so Drive means the same thing at every stripe width and only the chosen width grows.
  vec2 v=o+uDt*(K*K*(r*o+uAsym*o*o-o*o*o)-op+uAlign*min(K,vec2(1.))*along);
  if(uNoise>0.)v+=(vec2(hash(vec2(c)),hash(vec2(c)+37.))-.5)*uNoise;

@@ -6,7 +6,7 @@ import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { LinkRow, ReactDevices, ReactTo, linkFor } from './ReactControls';
 import { LIVE_REACTIONS, MAX_LIVE_LINKS, liveReactionLinks, liveTargetOptions, liveTargetRange, type LiveReaction } from '../live/modulate';
 import { newItemId } from './mapActions';
-import { KALEIDOSCOPE_CONTROLS, LINKS_BUDGET, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, PAINT_CONTROLS, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, STRATA_LIVE_CONTROLS, STRATA_LIVE_STARTS, type LiveSettings, type SignalKey, type StrataLiveKey } from '../live/settings';
+import { BENDER_COLOURS, BENDER_CONTROLS, BENDER_STARTS, type BenderColours, KALEIDOSCOPE_CONTROLS, LINKS_BUDGET, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, PAINT_CONTROLS, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, STRATA_LIVE_CONTROLS, STRATA_LIVE_STARTS, type LiveSettings, type SignalKey, type StrataLiveKey } from '../live/settings';
 import { RELIEF_PALETTES, validateReliefPalette } from '../live/relief-palettes';
 import { rampHex } from '../live/colour';
 import { MorphogenPanel } from './MorphogenPanel';
@@ -84,6 +84,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   const setSignal = (change: Partial<LiveSettings['signal']>) => update(v => ({ ...v, signal: { ...v.signal, ...change } }));
   const setStrata = (change: Partial<LiveSettings['strata']>) => update(v => ({ ...v, strata: { ...v.strata, ...change } }));
   const setKaleidoscope = (change: Partial<LiveSettings['kaleidoscope']>) => update(v => ({ ...v, kaleidoscope: { ...v.kaleidoscope, ...change } }));
+  const setBender = (change: Partial<LiveSettings['bender']>) => update(v => ({ ...v, bender: { ...v.bender, ...change } }));
   // Only the sliders that change the picture: a spiral has no mirrors, a rosette no repeat, and only a spiral zooms.
   const kaleidoscopeKeys = ['spin', ...(s.kaleidoscope.spiral ? ['zoom'] : [s.kaleidoscope.group === 0 ? 'sectors' : 'cell'])];
   const strataSliders = (group?: string) => STRATA_LIVE_CONTROLS.filter(c => c.group === group && !(s.strata.shape ? ['angle'] : ['centreX', 'centreY']).includes(c.key)).map(c =>
@@ -92,9 +93,9 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   return <>
         <label className="stacked-label live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {s.look === 'morphogen' ? <MorphogenPanel s={s} update={update} reactFor={reactFor} midimix={midimix} /> : s.look === 'relief' ? <>
-          <LiveCheck help="Stand still to see your shape. Sweep toward someone opposite you to meet in the middle."><input type="checkbox" checked={s.reliefPresence} onChange={e => {
+          <LiveCheck help="Two people sweep toward each other and the wall lights up between them."><input type="checkbox" checked={s.reliefPresence} onChange={e => {
             onView(); set({ reliefPresence: e.target.checked });
-          }} />Body imprint</LiveCheck>
+          }} />Meet in the middle</LiveCheck>
           <label className="stacked-label">Preset<select aria-label="Relief preset" value={reliefPreset?.name ?? ''} onChange={e => {
             const preset = RELIEF_PRESETS.find(p => p.name === e.target.value);
             if (preset) setRelief(preset.settings);
@@ -161,6 +162,15 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
             {strataSliders('Camera')}
           </details>
           <label className="stacked-label" title="Limits how fast Flow and Colour flow may run. Push and quick movement are not limited.">Safety<select aria-label="Safety" value={s.strata.safety} onChange={e => setStrata({ safety: Number(e.target.value) })}>{RING_TIERS.map((t, i) => <option key={t.name} value={i}>{t.name}</option>)}</select></label>
+        </> : s.look === 'bender' ? <>
+          <p className="live-note">People glow. Fast arms throw smoke.</p>
+          <div className="live-starts" role="group" aria-label="Start from">{BENDER_STARTS.map(start =>
+            <button key={start.label} className={`text-button ${Object.entries(start.values).every(([k, v]) => s.bender[k as keyof typeof start.values] === v) ? 'on' : ''}`} onClick={() => setBender({ ...start.values })}>{start.label}</button>)}</div>
+          <div className="live-colour"><label className="stacked-label">Colours<select aria-label="Colours" value={s.bender.colours} onChange={e => setBender({ colours: e.target.value as BenderColours })}>
+            {Object.entries(BENDER_COLOURS).map(([key, c]) => <option key={key} value={key}>{c.label}</option>)}</select></label>
+          <div className="live-swatches">{[...BENDER_COLOURS[s.bender.colours].body, ...BENDER_COLOURS[s.bender.colours].smoke].map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
+          {BENDER_CONTROLS.map(c => <Slider key={c.key} label={c.label} value={s.bender[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default}
+            onChange={value => setBender({ [c.key]: value })} react={reactFor(`live.bender.${c.key}`)} />)}
         </> : s.look === 'kaleidoscope' ? <>
           <p className="live-note">Folds the camera or video into a turning pattern. If the source stops, the last picture holds.</p>
           <LiveCheck help="Wraps the picture into an endless spiral instead of folding it."><input aria-label="Spiral" type="checkbox" checked={s.kaleidoscope.spiral} onChange={e => setKaleidoscope({ spiral: e.target.checked })} />Spiral</LiveCheck>

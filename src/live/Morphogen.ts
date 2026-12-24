@@ -15,7 +15,7 @@ export class Morphogen implements Look {
   private operator: LiveSettings | null = null;
   private view: MidimixView | null = null;
 
-  constructor(passes: Passes, width: number, height: number) { this.engine = new MorphEngine(passes, width, height); }
+  constructor(passes: Passes, width: number, height: number) { this.engine = new MorphEngine(passes, width, height, true); }
 
   get output(): THREE.Texture { return this.engine.output; }
   get ready(): boolean { return this.engine.ready; }
@@ -36,7 +36,7 @@ export class Morphogen implements Look {
     // A sound link on a macro moves it around wherever the knob or slider has put it.
     const macros = Object.fromEntries(MACROS.map(key => [key, Math.max(0, Math.min(1, this.view!.macros[key] + modulated[key] - operator[key]))])) as Record<MacroKey, number>;
     const played = this.play.performer.frame(seconds, operator, macros, modulated);
-    this.engine.step(seconds, time, played.params, { flow: feed.flow, people: feed.peopleReady ? feed.people : null, ...played.input });
+    this.engine.step(seconds, time, played.params, { flow: feed.flow, people: feed.peopleReady ? feed.people : null, body: feed.body, ...played.input });
   }
 
   /** Fires each move once. Counters already set when the look opens are history, not new moves. */

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Stage } from '../live/Stage';
+import type { LiveView } from '../live/LiveRenderer';
+import { isWall } from '../live/wall';
 import { chooseDisplay, defaultLiveSettings, readSavedLive, validateLiveSettings, type LiveSettings } from '../live/settings';
 import type { SourceState } from '../live/source';
 import type { PeopleStatus } from '../live/MaskProvider';
@@ -43,8 +45,10 @@ export function useLive(onError: (message: string) => void) {
   const [blackout, setBlackoutState] = useState(liveKept.open && liveKept.blackout);
   // Not saved: every launch starts with the guard off.
   const [flashGuard, setFlashGuardState] = useState(liveKept.open && liveKept.flashGuard);
-  const [view, setView] = useState<'art' | 'tracking' | 'people'>('art');
+  const [view, setView] = useState<LiveView>('art');
   const [people, setPeople] = useState<{ status: PeopleStatus | null; roomCaptured: boolean }>({ status: null, roomCaptured: false });
+  /** Reverse: the search for the wall, and why the last one failed. */
+  const [wallSearch, setWallSearch] = useState<'searching' | 'dim' | 'cut' | 'shape' | null>(null);
   const [meridian, setMeridian] = useState<MeridianReadout | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fps, setFps] = useState(0);
@@ -86,6 +90,13 @@ export function useLive(onError: (message: string) => void) {
     setSettings(value => value && value.display !== chooseDisplay(found, value.display) ? { ...value, display: chooseDisplay(found, value.display) } : value);
   };
 
+  /** It crosses a process boundary, so it is checked. A search that fails keeps the wall it had. */
+  const wallFound = (result: unknown) => {
+    const { corners, failed } = result as { corners?: unknown; failed?: unknown };
+    if (isWall(corners)) { setWallSearch(null); setSettings(value => value && { ...value, reverse: { ...value.reverse, wall: corners } }); }
+    else setWallSearch(failed === 'cut' || failed === 'shape' ? failed : 'dim');
+  };
+
   // The artwork window opening and closing, and its preview.
   useEffect(() => {
     if (!bridge) return;
@@ -100,7 +111,7 @@ export function useLive(onError: (message: string) => void) {
         bridge.send({ type: 'flashGuard', on: now.flashGuard });
       }
     });
-    const offState = bridge.onState(({ people: status, roomCaptured, meridian: readout, dropped, dimmed, ...state }) => { setHealth(outputHealth({ dropped, dimmed, meridianReduced: readout?.qualityReduced })); setSourceState(state as SourceState); setPeople({ status: status ?? null, roomCaptured: roomCaptured === true }); setMeridian(readMeridian(readout)); });
+    const offState = bridge.onState(({ people: status, roomCaptured, meridian: readout, dropped, dimmed, wall, ...state }) => { if (wall) wallFound(wall); setHealth(outputHealth({ dropped, dimmed, meridianReduced: readout?.qualityReduced })); setSourceState(state as SourceState); setPeople({ status: status ?? null, roomCaptured: roomCaptured === true }); setMeridian(readMeridian(readout)); });
     const offDisplays = bridge.onDisplaysChanged(() => void refreshDisplays());
     let url: string | null = null;
     const offPreview = bridge.onPreview((jpeg, rate) => {
@@ -114,7 +125,7 @@ export function useLive(onError: (message: string) => void) {
       if (panelFailed.now && liveKept.open) { liveKept.blackout = latest.current.blackout; liveKept.flashGuard = latest.current.flashGuard; }
       else void bridge.closeOutput().catch(() => {}); };
   }, []);
-  useEffect(() => { if (!outputOpen) { setPreview(null); setHealth(HEALTHY); } }, [outputOpen]);
+  useEffect(() => { if (!outputOpen) { setWallSearch(null); setPreview(null); setHealth(HEALTHY); } }, [outputOpen]);
 
   // Installation mode: on launch the saved Live settings go straight to the output, and Meridian's autopilot runs there.
   // Only on the saved projector (or, with none saved, a display that is not the main screen), trying again whenever the displays
@@ -228,6 +239,7 @@ export function useLive(onError: (message: string) => void) {
     catch (error) { onError((error as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); await refreshDisplays(); }
   };
   const closeOutput = () => { void bridge?.closeOutput(); };
+  const findWall = () => { if (!outputOpen) return; setWallSearch('searching'); bridge?.send({ type: 'findWall' }); };
   const captureRoom = () => {
     if (outputOpen) bridge?.send({ type: 'captureRoom' });
     else { stage.current?.renderer.captureRoom(); setTimeout(() => { const r = stage.current?.peopleReport(); if (r) setPeople({ status: r.people, roomCaptured: r.roomCaptured }); }, 200); }
@@ -236,7 +248,7 @@ export function useLive(onError: (message: string) => void) {
   const chooseFile = (chosen: File) => { setFile(chosen); update(s => ({ ...s, source: { kind: 'file', deviceId: s.source.deviceId } })); };
 
   return { settings: settings ?? defaultLiveSettings(), midimix, ready, access, update, sourceState, cameras, displays, outputOpen, blackout, setBlackout, flashGuard, setFlashGuard, clear,
-    openOutput, closeOutput, view, setView, people, meridian, installationWaiting, captureRoom, fps, preview, setCanvas, file, chooseFile, retry, desktop: !!bridge,
+    openOutput, closeOutput, view, setView, people, meridian, installationWaiting, findWall, wallSearch, clearWallSearch: () => setWallSearch(null), captureRoom, fps, preview, setCanvas, file, chooseFile, retry, desktop: !!bridge,
     engine, startEngine: (): ReactivityEngine => { const e = engine ?? reactivity(); if (!engine) setEngine(e); return e; }, signals: meter, reactivityPanel: panelOpen, setReactivityPanel: setPanelOpen };
 }
 

@@ -26,9 +26,9 @@ export class MorphEngine {
   /** The last measured change per second: 0 frozen, 1 completely new. */
   activity = 1;
 
-  constructor(private readonly passes: GpuPasses, width: number, height: number) {
-    this.solver = new MorphSolver(passes, SIM_WIDTH, SIM_HEIGHT);
-    this.shade = new MorphShade(passes, width, height);
+  constructor(private readonly passes: GpuPasses, width: number, height: number, bodies = false) {
+    this.solver = new MorphSolver(passes, SIM_WIDTH, SIM_HEIGHT, bodies);
+    this.shade = new MorphShade(passes, width, height, bodies);
     this.probe = passes.pair(PROBE_WIDTH, PROBE_HEIGHT, { float: true, nearest: true });
     this.probeMaterial = passes.material('uniform sampler2D uState;void main(){gl_FragColor=texture2D(uState,vUv);}', { uState: { value: null } });
   }
@@ -52,7 +52,7 @@ export class MorphEngine {
     this.solver.step(seconds, time, played, { ...input, seedBurst: Math.max(input.seedBurst, seedBurst) }, driftBoost);
     // A fresh pattern fades up as it forms, so noise never reaches the wall.
     const fade = Math.max(0, Math.min(1, (this.solver.formed - .3) / .7));
-    this.shade.draw(this.solver.texture, params, time, { widthScale: this.solver.widthScale, fade, bloom: chosen.bloom });
+    this.shade.draw(this.solver.texture, params, time, { widthScale: this.solver.widthScale, fade, bloom: chosen.bloom, body: input.body });
     this.measure(seconds, params);
   }
 

@@ -18,10 +18,6 @@ export function boxWeight(x: number, y: number, box: Box): number {
   return ramp(box.left, box.left + BOX_EDGE, x) * (1 - ramp(box.right - BOX_EDGE, box.right, x))
     * ramp(box.bottom, box.bottom + BOX_EDGE, y) * (1 - ramp(box.top - BOX_EDGE, box.top, y));
 }
-/** Chance that a resting particle is born this step at a place with this much movement. */
-export function birthChance(motion: number, response: number, step: number): number {
-  return Math.min(1, Math.max(0, motion * response * step * 5));
-}
 
 const ease = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 /** 1 while something moved (sway included) within the last ignoreSeconds, then eases to 0 over 2 s. null is Off. */

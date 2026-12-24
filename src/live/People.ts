@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { Passes, Pair } from './passes';
 import type { Mask, MaskProvider, PeopleStatus } from './MaskProvider';
-import { personStillTimeout, type LiveSettings } from './settings';
+import { mirrored, personStillTimeout, usesEmptyRoom, type LiveSettings } from './settings';
 import { alignFragment, copyFragment, fillFragment, globalFragment, memoryFragment, peopleFragment, stillFragment } from './people-shaders';
 
 export const PEOPLE_SIZE = [640, 360] as const;
@@ -62,7 +62,7 @@ export class People {
     this.remember = passes.material(memoryFragment, { uMemory: { value: null }, uLuma: { value: null }, uGlobal: { value: this.globalTarget.texture }, uRate: { value: 1 } });
     this.output = passes.target(...PEOPLE_SIZE);
     this.room = passes.target(...PEOPLE_SIZE);
-    this.align = passes.material(alignFragment, { uRaw: { value: null }, uPrevious: { value: null }, uMirror: { value: 1 }, uCrop: { value: new THREE.Vector2(1, 1) } });
+    this.align = passes.material(alignFragment, { uRaw: { value: null }, uPrevious: { value: null }, uMirror: { value: 1 }, uWarp: { value: new THREE.Matrix3() }, uCrop: { value: new THREE.Vector2(1, 1) } });
     this.time = passes.material(stillFragment, { uStill: { value: null }, uFlow: { value: null }, uLuma: { value: null }, uMemory: { value: null }, uMask: { value: null }, uGlobal: { value: this.globalTarget.texture }, uStep: { value: 0 }, uStillTexel: { value: new THREE.Vector2(1 / STILL_SIZE[0], 1 / STILL_SIZE[1]) },
       uTexel: { value: new THREE.Vector2(2 / flowSize[0], 2 / flowSize[1]) }, uLumaTexel: { value: new THREE.Vector2(1 / lumaSize[0], 1 / lumaSize[1]) },
       uAny: { value: ANY_MOVEMENT }, uDeliberate: { value: DELIBERATE_MOVEMENT } });
@@ -86,14 +86,14 @@ export class People {
    * One display frame. `firstFrameId` is the lowest frame id that belongs to the current source:
    * a mask from before a source change is never used.
    */
-  update(step: number, inputs: { camera: THREE.Texture; flow: THREE.Texture; luma: THREE.Texture; crop: THREE.Vector2; fresh: boolean; seconds: number; restarted?: boolean }, provider: MaskProvider, firstFrameId: number, settings: LiveSettings): void {
+  update(step: number, inputs: { camera: THREE.Texture; flow: THREE.Texture; luma: THREE.Texture; crop: THREE.Vector2; warp: THREE.Matrix3; fresh: boolean; seconds: number; restarted?: boolean }, provider: MaskProvider, firstFrameId: number, settings: LiveSettings): void {
     const mask = provider.latest();
     if (mask && mask !== this.lastMask && mask.frameId >= firstFrameId) {
       this.lastMask = mask;
       this.upload(mask);
       const u = this.align.uniforms;
       u.uRaw.value = this.raw; u.uPrevious.value = this.smoothed.read.texture;
-      u.uMirror.value = settings.mirror ? 1 : 0; (u.uCrop.value as THREE.Vector2).copy(inputs.crop);
+      u.uMirror.value = mirrored(settings) ? 1 : 0; u.uWarp.value = inputs.warp; (u.uCrop.value as THREE.Vector2).copy(inputs.crop);
       this.passes.draw(this.align, this.smoothed.write);
       this.smoothed.swap();
       this.haveMask = true; this.masks++;
@@ -142,7 +142,7 @@ export class People {
     f.uSmoothed.value = this.smoothed.read.texture; f.uStill.value = this.timers.read.texture; f.uCamera.value = inputs.camera;
     (f.uBox.value as THREE.Vector4).set(box.left, box.right, box.bottom, box.top);
     f.uIgnore.value = relief ? -1 : personStillTimeout(settings) ?? -1;
-    f.uUseRoom.value = settings.people.useEmptyRoom ? 1 : 0; f.uCaptured.value = this.captured ? 1 : 0; f.uReady.value = this.presence;
+    f.uUseRoom.value = usesEmptyRoom(settings) ? 1 : 0; f.uCaptured.value = this.captured ? 1 : 0; f.uReady.value = this.presence;
     this.passes.draw(this.filter, this.output);
   }
 
