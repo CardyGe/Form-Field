@@ -401,17 +401,18 @@ const CHECKS = [
           for (let c = 0; c < cols; c++) { const b = block(ramp, c); let best = 0; for (let i = 1; i < n; i++) if (far(b, refs[i]) < far(b, refs[best])) best = i; order.push(best); }
           const first = block(ramp, 0), last = block(ramp, cols - 1);
           sets.push({
-            moved: q.difference(plain, shots[s]), n, order: [...new Set(order)].join(''),
+            pick: q.m.CHAR_SETS[s].pick, moved: q.difference(plain, shots[s]), n, order: [...new Set(order)].join(''),
             inOrder: order.every((v, i) => i === 0 || v >= order[i - 1]), every: new Set(order).size === n,
             empty: first.every(v => v === 0), full: far(last, refs[n - 1]) / last.length, refsInk: refs.map(b => b.filter(v => v > 128).length),
           });
         }
         let closest = Infinity;
         for (let a = 0; a < shots.length; a++) for (let b = a + 1; b < shots.length; b++) closest = Math.min(closest, q.difference(shots[a], shots[b]));
-        return { sets, closest };
+        return { sets, closest, names: q.m.CHAR_SETS.map(s => s.name) };
       });
-      const names = ['Density', 'Blocks', 'Binary', 'Dots'];
-      const ok = r.closest > 1 && r.sets.every(s => s.moved > 3 && s.inOrder && s.every && s.empty && s.full < 2 && s.order.startsWith('0') && s.order.endsWith(String(s.n - 1)));
+      const names = r.names;
+      // Edges, Arrows and Maze choose by shape, not tone: they only have to show and stay empty on black.
+      const ok = r.closest > 1 && r.sets.every(s => s.moved > 3 && s.empty) && r.sets.filter(s => !s.pick).every(s => s.inOrder && s.every && s.full < 2 && s.order.startsWith('0') && s.order.endsWith(String(s.n - 1)));
       return { ok, detail: `${r.sets.some(s => s.moved <= 3) ? NO_CHAR : ''}${r.sets.map((s, i) => `${names[i]}: against plain ${s.moved.toFixed(2)}, ramp glyphs ${s.order} (${s.inOrder ? 'in order' : 'OUT OF ORDER'}, ${s.every ? 'all used' : 'some missing'}), first cell ${s.empty ? 'empty' : 'not empty'}, last cell off the full glyph by ${s.full.toFixed(2)}/255`).join('; ')}; closest pair of sets ${r.closest.toFixed(2)} (limit 1)` };
     },
   },
@@ -648,14 +649,14 @@ const CHECKS = [
   },
   {
     name: 'tile-brick',
-    // White Brick, 30-pixel bricks, black grout, relief 1, light from the right. Along a line through each row, the dark
+    // Grey Brick, 30-pixel bricks, black grout, relief 1, light from the right. Along a line through each row, the dark
     // grout columns of odd rows must sit half a brick from those of even rows. Around each brick's centre the stud's rim
     // must be lit on its right, shaded on its left diagonals (a square stud of the same size has no rim there), and
     // flat inside.
     run: async ({ page }) => {
       const r = await page.evaluate(async () => {
         const q = window.tq, W = 960, H = 540, cell = 30, rows = H / cell;
-        const px = await q.px(q.exact(q.project([q.white({ tileAmount: 1, tileStyle: 1, tileSize: 60, tileGrout: .2, tileRelief: 1, tileLight: 0, tileGaps: 1 })])));
+        const px = await q.px(q.exact(q.project([await q.grey(.6, { tileAmount: 1, tileStyle: 1, tileSize: 60, tileGrout: .2, tileRelief: 1, tileLight: 0, tileGaps: 1 })])));
         const at = (x, y) => px[(Math.floor(y) * W + Math.floor(x)) * 4];
         const phases = [];
         for (let row = 0; row < rows; row++) {
@@ -814,7 +815,7 @@ const CHECKS = [
     // A layer coloured (200, 120, 60), opaque to x 300, fading to nothing at x 500. 10-pixel tiles (size 20 in 1080-line
     // pixels) and grout wide enough to hold whole pixels. A tile reaches at most half a cell past its cell's coverage
     // (Brick's offset row; a Mosaic corner moves at most a quarter cell), plus one pixel of edge filtering, so nothing may
-    // show from x 506 on. Grout must show inside, and no straight colour may pass 200 by more than 2.
+    // show from x 506 on. Grout must show inside, and an edge facing the light may pass 200 by a tenth.
     run: async ({ page }) => {
       const rows = await page.evaluate(async () => {
         const q = window.tq, W = 960, H = 540, rows = [];
@@ -824,7 +825,7 @@ const CHECKS = [
           for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
             const i = (y * W + x) * 4, a = px[i + 3];
             if (x >= 506 && a > 0) outside++;
-            if (a >= 32) { const m = Math.max(px[i], px[i + 1], px[i + 2]); worst = Math.max(worst, m); if (m > 202) over++; }
+            if (a >= 32) { const m = Math.max(px[i], px[i + 1], px[i + 2]); worst = Math.max(worst, m); if (m > 220) over++; }
             if (x < 280 && (gaps === 0 ? a === 0 : a === 255 && px[i] + px[i + 1] + px[i + 2] === 0)) grout++;
           }
           rows.push({ style, gaps, outside, over, worst, grout });
@@ -832,7 +833,7 @@ const CHECKS = [
         return rows;
       });
       const ok = rows.every(r => r.outside === 0 && r.over === 0 && r.grout > 1000);
-      return { ok, detail: `${rows.every(r => r.grout === 0) ? NO_TILE : ''}${rows.map(r => `${STYLES[r.style]} ${r.gaps ? 'black' : 'clear'}: ${r.outside} pixels past the fade, brightest ${r.worst}, ${r.over} over 202, ${r.grout} grout pixels inside`).join('; ')} (limits 0, 0, over 1000)` };
+      return { ok, detail: `${rows.every(r => r.grout === 0) ? NO_TILE : ''}${rows.map(r => `${STYLES[r.style]} ${r.gaps ? 'black' : 'clear'}: ${r.outside} pixels past the fade, brightest ${r.worst}, ${r.over} over 220, ${r.grout} grout pixels inside`).join('; ')} (limits 0, 0, over 1000)` };
     },
   },
   {

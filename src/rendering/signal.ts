@@ -238,7 +238,7 @@ void main() {
  * Dropout: bands of the picture drop out. A frame starts an event when the hash of that frame is under the chance;
  * an event lasts `uBurst` frames and drops the bands its start frame chose, at least one. So a frame is dropped when
  * any of the last `uBurst` frames, counted around the loop, started an event, and seeks and the loop seam repeat.
- * Black, Noise and Swap colours fill only where the layer has coverage; Hold line repeats the row above the band, Shift
+ * Black, Noise and Swap colours fill only where the layer has coverage; Hold line repeats the last good row above, Shift
  * slides the band sideways and Smear drags one of its pixels right across it, each carrying alpha. `uVary` makes the
  * bands uneven: it moves their edges, afresh for every event, and cuts some down to part of the width.
  */
@@ -254,10 +254,10 @@ float bandTop(float s, float band) {
   if (band >= uBands) return uSize.y;
   return floor((band + (rnd(s, band, 0., 26u) - .5) * .9 * uVary) * uSize.y / uBands + .5);
 }
-// The dropped band here, its event and its top; band is -1 where nothing dropped.
-vec3 droppedAt() {
+// The dropped band at this height, its event and its top; band is -1 where nothing dropped.
+vec3 droppedAt(float y) {
   int frames = max(1, int(uFrames + .5)), frame = int(uFrame + .5);
-  float y = fromTop(), near = floor(y * uBands / uSize.y);
+  float near = floor(y * uBands / uSize.y);
   for (int k = 0; k < 8; k++) {
     if (float(k) >= uBurst) break;
     // Both operands stay non-negative: % of a negative int is undefined in GLSL ES 3.00. frame < frames and k < 8.
@@ -277,14 +277,19 @@ vec3 droppedAt() {
 }
 void main() {
   vec4 plain = texture2D(uSource, vUv);
-  vec3 hit = droppedAt();
+  vec3 hit = droppedAt(fromTop());
   if (hit.x < 0.) { gl_FragColor = plain; return; }
   int fill = int(uFill + .5);
   vec4 result = vec4(0., 0., 0., plain.a);
   float at = rnd(hit.y, hit.x, 0., 30u);
   // Squared, so the snow is mostly dark with bright specks and never a flash of light grey.
   if (fill == 1) { float n = rnd(grainColumn(), tapeLine(), floor(uFrame + .5), 23u); result.rgb = vec3(n * n) * plain.a; }
-  else if (fill == 2) result = texture2D(uSource, vec2(vUv.x, 1. - (max(hit.z - 1., 0.) + .5) / uSize.y));
+  else if (fill == 2) {
+    // The last good row: past any dropped bands directly above.
+    float top = hit.z;
+    for (int k = 0; k < 20 && top > 0.; k++) { vec3 above = droppedAt(top - .5); if (above.x < 0.) break; top = above.z; }
+    result = texture2D(uSource, vec2(vUv.x, 1. - (max(top - 1., 0.) + .5) / uSize.y));
+  }
   else if (fill == 3) {
     float x = vUv.x + (at - .5) * .7, apart = (at - .5) * 28. / (uLines * uSize.x);
     vec4 g = texture2D(uSource, vec2(fract(x), vUv.y)), r = texture2D(uSource, vec2(fract(x + apart), vUv.y)), b = texture2D(uSource, vec2(fract(x - apart), vUv.y));
@@ -460,17 +465,18 @@ vec3 cell(vec2 p, float size, float ahead) {
 vec4 taps(vec2 p, vec3 delay, float turn) {
   int repeats = int(uRepeats + .5);
   vec3 rgb = vec3(0.);
-  float a = 0., w = 1., total = 0., sum = 0.;
+  float a = 0., w = 1., total = 0., sum = 0., peak = 1.;
   bool split = delay.r != delay.g || delay.g != delay.b;
   for (int k = 0; k <= 8; k++) {
     if (k > repeats) break;
     vec3 back = float(k) * delay;
     vec4 g = earlier(p, back.g), r = g, b = g;
     if (split) { r = earlier(p, back.r); b = earlier(p, back.b); }
-    rgb += w * vec3(r.r, g.g, b.b); a += abs(w) * max(g.a, max(r.a, b.a)); total += abs(w); sum += w;
+    rgb += w * vec3(r.r, g.g, b.b); a += abs(w) * max(g.a, max(r.a, b.a)); peak = max(peak, max(r.r, max(g.g, b.b))); total += abs(w); sum += w;
     w *= uFeedback * turn;
   }
-  return turn < 0. ? vec4(min(abs(rgb) / sum, vec3(8.)), a / total) : vec4(rgb, a) / total;
+  // A comb rings, so its light is held to the brightest its coverage could carry.
+  return turn < 0. ? vec4(min(abs(rgb) / sum, vec3(peak * a / total)), a / total) : vec4(rgb, a) / total;
 }
 // The straight colour of premultiplied light, split into its 0..1 part and what lies above.
 void straight(vec4 c, out vec3 low, out vec3 over) {

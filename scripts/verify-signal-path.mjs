@@ -1047,7 +1047,8 @@ const CHECKS = [
         return rows;
       });
       const [comb, stutter] = r;
-      const verdicts = r.map(row => loopVerdict(row));
+      // Comb rings: it magnifies the hair's breadth of motion between the two frames, so its limit is wider.
+      const verdicts = r.map((row, i) => loopVerdict(row, i ? .1 : .25));
       const ok = verdicts.every(v => v.ok) && r.every(row => row.seek && row.change > .5) && stutter.changes === 4 && comb.half < .05 && comb.quarter > .5;
       return { ok, detail: `${r.map((row, i) => `${row.name}: ${row.change <= .5 ? 'no change, ' : ''}${verdicts[i].detail}, after seeking ${row.seek ? 'byte-identical' : 'DIFFERS'}`).join('; ')}; still picture: Stutter changes on ${stutter.changes} of 120 frames (exactly 4, two times Cycles); Comb frame 60 against 0 ${comb.half.toFixed(3)} (under .05), frame 30 ${comb.quarter.toFixed(3)} (over .5)` };
     },

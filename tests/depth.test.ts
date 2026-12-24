@@ -20,6 +20,8 @@ test('only the amounts show while an effect is off, and never on graphic layers'
   assert.deepEqual(DEPTH_ALL_KEYS.filter(key => depthControlVisible(layer, key)), ['popAmount', 'rasterAmount', 'pointsAmount', 'neonAmount', 'rayAmount']);
   layer.params.popAmount = 1; layer.params.popSway = 0;
   assert.ok(depthControlVisible(layer, 'popSoft') && !depthControlVisible(layer, 'popTurns') && !depthControlVisible(layer, 'rasterLines'));
+  // One on shows its own controls: a rule that looks for the wrong name would hide them all.
+  for (const amount of ['popAmount', 'rasterAmount', 'pointsAmount', 'neonAmount', 'rayAmount']) { const on = createLayer('surface'); on.params[amount] = 1; const own = DEPTH_ALL_KEYS.filter(k => depthControlVisible(on, k)); assert.ok(own.length >= 8 && own.filter(k => k.startsWith(amount.replace('Amount', ''))).length >= 4, amount); }
   graphic.params.popAmount = 1;
   assert.ok(!popActive(graphic)); assert.equal(visibleParameterDefinitions(graphic).some(d => DEPTH_ALL_KEYS.includes(d.key)), false);
 });

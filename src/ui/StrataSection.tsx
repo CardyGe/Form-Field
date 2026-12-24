@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { STRATA_COLOURS, STRATA_SHAPES, strataControlVisible, strataLimitNote } from '../rendering/strata';
 import { RING_TIERS } from '../core/rings';
+import { FinishParts } from './FinishParts';
 import { ChoiceParameter, Parameter } from './LayerControls';
 import type { WarpSectionProps } from './WarpSections';
 import { signalAnimatable } from './SignalSections';
@@ -14,7 +14,6 @@ const PARTS: [string, string[]][] = [
 
 /** `loopSeconds` is the loop the Safety cap divides, so the note can say what the flows are held to. */
 export function StrataSection({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, loopSeconds }: WarpSectionProps & { loopSeconds: number }) {
-  const [part, setPart] = useState('Lines');
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
   const row = (key: string) => {
     const d = definitions.find(item => item.key === key);
@@ -23,13 +22,9 @@ export function StrataSection({ layer, definitions, edit, animate, onStart, onEn
     if (CHOICES[key]) return <div key={key} title={d.description}><ChoiceParameter label={d.label} name={d.label} options={CHOICES[key]} value={value} disabled={disabled} onChange={n => set(key, n)} /></div>;
     return <Parameter key={key} definition={d} value={value} animated={!!layer.modulations[key]} readOnly={disabled} onChange={n => set(key, n)} onAnimate={animate && signalAnimatable(d) ? () => animate(key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
   };
-  const note = part === 'Motion' ? strataLimitNote(layer.params, loopSeconds) : '';
+  const note = strataLimitNote(layer.params, loopSeconds);
   return <>
     {row('strataAmount')}
-    {strataControlVisible(layer, 'strataShape') && <>
-      <div className="finish-parts" role="group" aria-label="Strata settings">{PARTS.map(([name]) => <button type="button" key={name} aria-pressed={part === name} onClick={() => setPart(name)}>{name}</button>)}</div>
-      {PARTS.find(([name]) => name === part)![1].map(row)}
-      {note && <p className="muted-text">{note}</p>}
-    </>}
+    {strataControlVisible(layer, 'strataShape') && <FinishParts name="Strata" parts={PARTS} row={row} foot={{ Motion: note && <p className="muted-text">{note}</p> }} />}
   </>;
 }

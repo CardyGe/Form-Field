@@ -21,7 +21,7 @@ export const CHAR_SETS: { name: string; glyphs: string; pick?: string }[] = [
   { name: 'Binary', glyphs: ' 01' },
   { name: 'Dots', glyphs: ' ·•●' },
   { name: 'Katakana', glyphs: ' ･ｰﾉﾆﾘｸﾊﾐｹﾒｴｶｷｱｻﾓｾﾎﾈ' },
-  { name: 'Digits', glyphs: ' 17432590868' },
+  { name: 'Digits', glyphs: ' 1743259068' },
   { name: 'Symbols', glyphs: ' ·+×◇✕◆■' },
   { name: 'Edges', glyphs: ' .:+#-/|\\', pick: 'edges' },
   { name: 'Arrows', glyphs: ' →↗↑↖←↙↓↘', pick: 'arrows' },

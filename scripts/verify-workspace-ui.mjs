@@ -247,7 +247,7 @@ try {
     assert.equal(await page.locator('.finish-picker-group button').count(),6,'The Signal filter shows six cards.');
     assert.ok(await page.locator('.finish-picker-group img').evaluateAll(all=>all.length===6&&all.every(i=>i.complete&&i.naturalWidth>0)),'The Signal cards have thumbnails.');
     await groupRow.getByRole('button',{name:'All',exact:true}).click();
-    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===30&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
+    assert.ok(await page.locator('.finish-picker img').evaluateAll(all=>all.length===32&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
     await snapshot('add-effect');
     const search=page.getByLabel('Search effects',{exact:true});await search.fill('halftone');
     assert.equal(await page.locator('.finish-picker-group button').count(),1);await search.fill('');await page.keyboard.press('Escape');
@@ -255,7 +255,7 @@ try {
     await page.getByRole('button',{name:'Add effect',exact:true}).click();
     assert.equal(await page.getByRole('group',{name:'Effect groups',exact:true}).getByRole('button',{name:'All',exact:true}).getAttribute('aria-pressed'),'true','The group filter starts at All again.');
     await openFinish(page);
-    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount'],['Strata','strataAmount'],['Datamosh','moshAmount'],['Depth','popAmount'],['Raster lines','rasterAmount'],['Light rays','rayAmount']]){
+    for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount'],['Strata','strataAmount'],['Datamosh','moshAmount'],['Depth','popAmount'],['Raster lines','rasterAmount'],['Light rays','rayAmount'],['Neon trails','neonAmount'],['Point cloud','pointsAmount']]){
      await openFinish(page,title);await saved(x=>x.layers[0].params[key]>0);
      assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),title+' fits one screen.');
      if(title==='Luma Warp'){
@@ -281,7 +281,7 @@ try {
       for(const [shape,label] of [['0','Across'],['1','Rays'],['2','Rings']]){
        await page.getByLabel('Shape',{exact:true}).selectOption(shape);await saved(x=>x.layers[0].params.sortShape===Number(shape));
        assert.equal(await page.getByLabel('Swing depth value',{exact:true}).count(),1,label+' with Range swing shows its depth.');
-       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Pixel sort '+label+' with Range swing fits one screen.');
+       assert.equal(await panel.evaluate(e=>Math.max(0,e.scrollHeight-e.clientHeight)),0,'Pixel sort '+label+' with Range swing fits one screen.');
       }
       assert.ok(!/bitonic|segment|\bkey\b|luma|composite/i.test(await panel.innerText()),'Pixel sort uses plain words.');
      }
@@ -292,7 +292,7 @@ try {
       assert.equal(await page.getByLabel('Centre X value',{exact:true}).count(),1,'Rays shows its centre.');
       assert.equal(await page.getByLabel('Angle value',{exact:true}).count(),0,'Rays has no angle.');
       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Rays fits one screen.');await snapshot('strata-lines');
-      await part('Colour');assert.equal(await page.getByLabel('Colours',{exact:true}).locator('option').count(),11);
+      await part('Colour');assert.equal(await page.getByLabel('Colours',{exact:true}).locator('option').count(),20);
       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Strata Colour fits one screen.');await snapshot('strata-colour');
       await part('Motion');assert.equal(await page.getByTitle('Animate Push',{exact:true}).count(),1,'Push can animate.');
       assert.equal(await page.getByTitle('Animate Flow',{exact:true}).count(),0,'Flow cannot animate.');
@@ -334,6 +334,7 @@ try {
       assert.equal(await page.getByLabel('Mask size value',{exact:true}).count(),0,'No mask hides Mask size.');
      }
      if(title==='JPEG damage'){
+      const slips=page.getByLabel('Stream errors value',{exact:true});await slips.fill('0');await slips.press('Enter');await saved(x=>x.layers[0].params.jpegSlips===0);
       const g=page.getByLabel('Broken blocks value',{exact:true});await g.fill('0');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===0);
       assert.equal(await page.getByLabel('Block changes per loop value',{exact:true}).count(),0,'No broken blocks hides their change rate.');
       await g.fill('.5');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===.5);
@@ -341,7 +342,7 @@ try {
       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'JPEG damage with broken blocks fits one screen.');
      }
      if(title==='Databend'){
-      assert.deepEqual(await page.getByLabel('Databend mode',{exact:true}).locator('option').allTextContents(),['Echo','Comb','Fold','Stutter','Corrupt']);
+      assert.deepEqual(await page.getByLabel('Databend mode',{exact:true}).locator('option').allTextContents(),['Echo','Comb','Fold','Stutter','Corrupt','Slip']);
       assert.deepEqual(await page.getByLabel('Direction',{exact:true}).locator('option').allTextContents(),['Across','Down','Wrap']);
       for(const label of ['Repeats value','Feedback value','Distance value','Channel split value'])assert.equal(await page.getByLabel(label,{exact:true}).count(),1,'Echo shows '+label);
       assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Databend Echo with Repeats and Feedback fits one screen.');
@@ -358,9 +359,10 @@ try {
     }
     await openFinish(page,'Print screen');await saved(x=>x.layers[0].params.printMix>0);
     assert.ok((await page.getByLabel('Screen type',{exact:true}).locator('option').allTextContents()).includes('Blue noise'),'Print offers Blue noise.');
+    await page.getByRole('group',{name:'Print screen settings',exact:true}).getByRole('button',{name:'Colour',exact:true}).click();
     assert.ok((await page.getByLabel('Screen colour',{exact:true}).locator('option').allTextContents()).includes('Retro palette'),'Print offers Retro palette.');
     await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params.printMix===0);
-    await openFinish(page,'Colour split');await saved(x=>x.layers[0].params.splitAmount===24);
+    await openFinish(page,'Colour split');await saved(x=>x.layers[0].params.splitAmount===36);
     assert.equal(await page.getByLabel('Split shape',{exact:true}).count(),1);
     assert.equal(await page.getByLabel('Channel order',{exact:true}).count(),1);
     await page.getByRole('button',{name:'Remove',exact:true}).click();await saved(x=>x.layers[0].params.splitAmount===0);

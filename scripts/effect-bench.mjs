@@ -17,7 +17,7 @@ await build({
   stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset,PRESETS} from './src/core/project';
 export {FINISH_EFFECTS} from './src/ui/finish-rack';export {FINISH_PARAMETERS} from './src/core/finishing';
 export {GRADIENT_PALETTES,SPLIT_SHAPES} from './src/rendering/colour-lens';export * from './src/rendering/warp';export * from './src/rendering/signal';
-export {LED_SHAPES,CHAR_SETS,TILE_STYLES} from './src/rendering/tiles';export {SORT_SHAPES,SORT_BY} from './src/rendering/sort';export {SLIT_MODES,SLIT_SHAPES} from './src/rendering/slitscan';`, resolveDir: root, loader: 'ts' },
+export {LED_SHAPES,CHAR_SETS,TILE_STYLES} from './src/rendering/tiles';export {SORT_SHAPES,SORT_BY} from './src/rendering/sort';export {SLIT_MODES,SLIT_SHAPES} from './src/rendering/slitscan';export {POINTS_FORMS} from './src/rendering/depth';export {NEON_FLOWS,NEON_COLOURS} from './src/rendering/neon';`, resolveDir: root, loader: 'ts' },
   bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'renderer.js'), logLevel: 'silent', loader: { '.jpg': 'empty', '.png': 'empty' },
 });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><meta charset="utf-8">');
@@ -37,7 +37,8 @@ try {
       warp: [['bendField', m.WARP_FIELDS]], liquid: [['liquidStyle', m.LIQUID_STYLES]], lumaWarp: [['lumaWarpMode', m.LUMA_MODES]], polar: [['polarMode', m.POLAR_MODES]], mirror: [['mirrorMode', m.MIRROR_MODES]],
       sort: [['sortShape', m.SORT_SHAPES], ['sortBy', m.SORT_BY]], print: [['printType', ['Dots', 'Lines', 'Dither', 'Blue noise']], ['printColour', ['Layer colour', 'One ink', 'RGB light', 'CMYK ink', 'Retro']]],
       led: [['ledShape', m.LED_SHAPES]], chars: [['charSet', names(m.CHAR_SETS)]], tiles: [['tileStyle', m.TILE_STYLES]], time: [['slitMode', m.SLIT_MODES], ['slitShape', m.SLIT_SHAPES]],
-      drop: [['dropFill', m.DROP_FILLS]], crt: [['crtMask', m.CRT_MASKS]], databend: [['databendMode', m.DATABEND_MODES], ['databendAxis', m.DATABEND_AXES]] };
+      drop: [['dropFill', m.DROP_FILLS]], crt: [['crtMask', m.CRT_MASKS]], databend: [['databendMode', m.DATABEND_MODES], ['databendAxis', m.DATABEND_AXES]],
+      cloud: [['pointsForm', m.POINTS_FORMS]], neon: [['neonFlow', m.NEON_FLOWS], ['neonColour', m.NEON_COLOURS]] };
     const cases = [];
     for (const effect of m.FINISH_EFFECTS) {
       if (only && !only.includes(effect.id)) continue;

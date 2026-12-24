@@ -18,6 +18,7 @@ import { CharactersSection, LedSection, TilesSection } from './TileSections';
 import { RETRO_PALETTES } from '../rendering/tiles';
 import { SortSection } from './SortSection';
 import { DepthSection } from './DepthSection';
+import { FinishParts } from './FinishParts';
 import { StrataSection } from './StrataSection';
 import { CrtSection, DatabendSection, DropoutSection, JpegSection, VhsSection } from './SignalSections';
 import { ColourSplitSection, GradientMapSection, ColourBalanceSection, KeySection } from './ColourSections';
@@ -33,27 +34,22 @@ const PRINT_CHOICES: Record<string, string[]> = {
   printArea: ['Everywhere', 'Edges only', 'Away from edges'],
 };
 const PRINT_GROUPS: [string, string[]][] = [
-  ['Screen', ['printMix', 'printType', 'printSize', 'printAngle', 'printWave', 'printDot', 'printMatrix', 'printScroll', 'printShimmer']],
+  ['Screen', ['printType', 'printSize', 'printAngle', 'printWave', 'printDot', 'printMatrix', 'printScroll', 'printShimmer']],
   ['Tone', ['printFloor', 'printCeiling', 'printMax', 'printGain', 'printSoft', 'printInvert']],
   ['Colour', ['printColour', 'printInk', 'printRetro', 'printPaper']],
-  ['Where it prints', ['printArea', 'printEdgeWidth', 'printEdgeSense', 'printEdgeFeather']],
+  ['Area', ['printArea', 'printEdgeWidth', 'printEdgeSense', 'printEdgeFeather']],
 ];
 function PrintScreenBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: FinishProps) {
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
   const on = (layer.params.printMix ?? 0) > 0 || moves(layer, 'printMix');
-  return <>
-    {PRINT_GROUPS.map(([group, keys]) => {
-      const shown = keys.filter(key => printControlShown(layer, key));
-      if (!shown.length) return null;
-      return <div key={group}>{on && <h4 className="control-subheading">{group}</h4>}{shown.map(key => {
-        const d = definitions.find(item => item.key === key);
-        if (!d) return null;
-        // Retro palette draws the Classic dot as Round, so that choice is not offered with it.
-        if (PRINT_CHOICES[key]) return <ChoiceParameter key={key} label={d.label} name={d.label} options={PRINT_CHOICES[key]} value={layer.params[key] ?? d.default} disabled={readOnly?.(d) ?? false} disabledOptions={printDisabledOptions(layer, key)} onChange={n => set(key, n)} />;
-        return <Parameter key={key} definition={d} value={layer.params[key] ?? d.default} animated={!!layer.modulations[key]} readOnly={readOnly?.(d) ?? false} onChange={n => set(key, n)} onAnimate={animate && d.step !== 1 ? () => animate(key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
-      })}</div>;
-    })}
-  </>;
+  const row = (key: string) => {
+    const d = definitions.find(item => item.key === key);
+    if (!d || !printControlShown(layer, key)) return null;
+    // Retro palette draws the Classic dot as Round, so that choice is not offered with it.
+    if (PRINT_CHOICES[key]) return <ChoiceParameter key={key} label={d.label} name={d.label} options={PRINT_CHOICES[key]} value={layer.params[key] ?? d.default} disabled={readOnly?.(d) ?? false} disabledOptions={printDisabledOptions(layer, key)} onChange={n => set(key, n)} />;
+    return <Parameter key={key} definition={d} value={layer.params[key] ?? d.default} animated={!!layer.modulations[key]} readOnly={readOnly?.(d) ?? false} onChange={n => set(key, n)} onAnimate={animate && d.step !== 1 ? () => animate(key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
+  };
+  return <>{row('printMix')}{on && <FinishParts name="Print screen" parts={PRINT_GROUPS} row={row} />}</>;
 }
 
 export interface FinishProps {

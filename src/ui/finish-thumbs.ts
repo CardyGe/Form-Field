@@ -25,9 +25,11 @@ import databend from './assets/finish/databend.jpg';
 import pop from './assets/finish/pop.jpg';
 import raster from './assets/finish/raster.jpg';
 import rays from './assets/finish/rays.jpg';
+import neon from './assets/finish/neon.jpg';
+import cloud from './assets/finish/cloud.jpg';
 import mosh from './assets/finish/mosh.jpg';
 import sort from './assets/finish/sort.jpg';
 import strata from './assets/finish/strata.jpg';
 import tone from './assets/finish/tone.jpg';
 
-export const FINISH_THUMBS: Record<string, string> = { balance, colour, feedback, flat, glow, gradient, key, led, chars, tiles, liquid, lumaWarp, mirror, polar, print, split, time, tone, warp, vhs, drop, crt, jpeg, databend, mosh, pop, raster, rays, sort, strata };
+export const FINISH_THUMBS: Record<string, string> = { balance, colour, feedback, flat, glow, gradient, key, led, chars, tiles, liquid, lumaWarp, mirror, polar, print, split, time, tone, warp, vhs, drop, crt, jpeg, databend, mosh, pop, raster, rays, neon, cloud, sort, strata };

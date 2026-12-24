@@ -34,7 +34,7 @@ export function depthControlVisible(layer: Shown, key: string): boolean {
   const has = (k: string) => (layer.params[k] ?? 0) !== 0 || moves(layer, k);
   if (key.startsWith('pop')) return popActive(layer) && (key !== 'popTurns' || has('popSway')) && (key !== 'popLightAngle' || has('popLight') || has('popShadow'));
   if (key.startsWith('raster')) return rasterActive(layer) && (key !== 'rasterTurns' || has('rasterSway'));
-  if (key.startsWith('cloud')) return pointsActive(layer) && (key !== 'pointsTurns' || has('pointsSway') || has('pointsScatter')) && (key !== 'pointsFocus' || has('pointsBlur')) && (key !== 'pointsTravel' || Math.round(layer.params.pointsForm ?? 0) === 2);
+  if (key.startsWith('points')) return pointsActive(layer) && (key !== 'pointsTurns' || has('pointsSway') || has('pointsScatter')) && (key !== 'pointsFocus' || has('pointsBlur')) && (key !== 'pointsTravel' || Math.round(layer.params.pointsForm ?? 0) === 2);
   if (key.startsWith('neon')) {
     const flow = Math.round(layer.params.neonFlow ?? 0), hairs = has('neonLength') && has('neonTrail');
     return neonActive(layer) && (hairs || !['neonHair', 'neonFlow', 'neonAngle', 'neonCurl', 'neonScale', 'neonCycles', 'neonPulses'].includes(key)) && (key !== 'neonAngle' || flow === 1) && (key !== 'neonCurl' || flow > 0);
