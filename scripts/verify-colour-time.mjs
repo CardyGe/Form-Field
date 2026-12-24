@@ -242,7 +242,7 @@ const CHECKS = [
         const q = window.ct, id = q.m.PRESETS.find(p => p.kind === 'graphic').id;
         return q.same(await q.shot(q.project([q.layer('graphic', id)])), await q.shot(q.project([q.layer('graphic', id, { splitAmount: 32, splitOrder: 3 })])));
       });
-      return { ok: same, detail: same ? 'a graphic layer ignores Split and order byte for byte' : 'a graphic layer responds to Split' };
+      return { ok: !same, detail: same ? 'a graphic layer ignores Split' : 'a graphic layer responds to Split' };
     },
   },
   {
