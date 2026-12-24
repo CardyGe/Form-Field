@@ -22,7 +22,7 @@ const RECIPES = {
   drop: { dropAmount: 1, dropChance: .45, dropBands: 9, dropFill: 1 },
   crt: { crtAmount: 1, crtCurve: .3, crtLines: 120, crtLineDepth: .9, crtMask: 1, crtMaskSize: 10, crtCorners: .7, crtBezel: 1, crtGlow: .6, crtBrightness: 1.65 },
   jpeg: { jpegAmount: 1, jpegQuality: 0, jpegBlock: 28, jpegChroma: 1, jpegGlitch: .3 },
-  databend: { databendAmount: 1, databendMode: 4, databendAxis: 0, databendDistance: 140, databendDepth: .12, databendSplit: 1 },
+  databend: { databendAmount: 1, databendMode: 5, databendSplit: .6, databendRows: 40, databendDistance: 240 },
   // Almost the whole range sorted down runs as tall as the card, on the source turned a quarter, so its bands and the
   // streaks both run straight down.
   pop: { popAmount: 1, popSoft: .45, popTiltY: .8 }, raster: { rasterAmount: 1, rasterLines: 26, rasterWidth: 7, rasterHeight: .5 }, rays: { rayAmount: 1.2, rayDim: .5, rayStreaks: .8 },

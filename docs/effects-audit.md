@@ -18,3 +18,23 @@ All 25 Finish effects, in every mode, on four sources: `node scripts/effect-benc
 
 A project keeps its own saved settings. Projects using Luma Warp, Liquid Chaos, LED Stripes, Databend or Dropout look
 slightly different from before, because the effect itself changed.
+
+# Finish library, 24 December 2026
+
+| Effect | Change |
+| --- | --- |
+| Neon trails | New, in Light: edges as glowing lines with hairs combed along a current. |
+| Point cloud | New, in Depth: the picture as up to 220,000 dots on a sheet, a ball or a tunnel. |
+| VHS | Rebuilt: smooth wobble, tears, ringing and comet dropouts. |
+| Databend | Comb rings; new Slip; row height. |
+| Dropout | Uneven, part-width bands; Shift, Smear and Swap colours fills. |
+| JPEG damage | Rows that lose their place. |
+| CRT, LED wall, Characters | Glow. CRT phosphors; Characters weight, cell light and six more sets. |
+| Tiles | Hexagons, Facets, Glass blocks, Sequins; shine. A quarter of the edge samples above 1440 lines. |
+| Warp, Liquid | Twirl, Lenses, Zigzag, Panels, Ribbed glass; Whirlpools, Melt, Marbled. |
+| Polar, Mirror | Endless tunnel; tiles and triangles. |
+| Colour split, Gradient map | Twist and Bands, Edges keeps its light; nine more palettes and Repeat. |
+| Print screen, Pixel sort | Engraved waves, five more retro palettes; uneven runs. |
+| Starting looks | An added effect opens on its own look unless its settings were already changed. |
+
+Projects using VHS, Databend Comb, Split Edges or Tiles look different from before; the rest draw as they did.

@@ -217,7 +217,7 @@ void main() {
     float y = 1. - 2. * along, ring = sqrt(max(1. - y * y, 0.));
     at = vec2(tri(round_ * 4.), .5 + asin(clamp(y, -1., 1.)) / 3.14159265);
     float h = texture2D(uHeight, at).r;
-    p = vec3(ring * cos(TAU * round_), y, ring * sin(TAU * round_)) * (.4 + (h - .3) * uTall * .45);
+    p = vec3(ring * cos(TAU * round_), y, ring * sin(TAU * round_)) * (.36 + (h - .3) * uTall * .42);
   } else {
     float deep = fract(along + uTravel);
     at = vec2(tri(round_ * 4.), tri(along * 4.));
@@ -238,7 +238,7 @@ void main() {
   float w = EYE - p.z;
   if (w < .12 || c.a < .004) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; vInk = vec3(0.); vPx = 1.; return; }
   gl_Position = vec4(p.xy * EYE * 2. / vec2(uAspect, 1.), 0., w);
-  float sharp = uSize * uLines / 1080. * (.55 + .9 * h) * min(EYE / w, 5.);
+  float sharp = uSize * uLines / 1080. * (.55 + .9 * h) * min(EYE / w, 5.) * (uForm > 1.5 ? 1.5 : 1.);
   float soft = uBlur * abs(1. / w - 1. / max(EYE - uFocus, .3)) * EYE * uLines * .05;
   float px = clamp(sqrt(sharp * sharp + soft * soft), 1., uLines * .06);
   vec3 ink = c.rgb * 1.6 + .012 * c.a;
@@ -247,7 +247,7 @@ void main() {
   // A dot spread wider is dimmer by as much, and so is one crowded by its neighbours, so size and blur never blow the picture out.
   float cell = uLines * uLines * uAspect / uTotal * (uForm > .5 ? .8 : 1.) * pow(EYE / w, 2.);
   ink *= min(sharp * sharp / (px * px), 1.) * min(1., 1.6 * cell / max(sharp * sharp * .785, .01));
-  ink *= mix(1., clamp(uForm > 1.5 ? 1.9 / (w + .7) * smoothstep(7.3, 5., w) : pow(clamp(1.1 + p.z * 1.1, 0., 1.6), 2.), 0., 1.6), uFog);
+  ink *= mix(1., clamp(uForm > 1.5 ? 4.2 / (w + .7) * smoothstep(7.3, 4., w) : pow(clamp(1.1 + p.z * 1.1, 0., 1.6), 2.), 0., uForm > 1.5 ? 2.6 : 1.6), uFog);
   if (uForm > 1.5) ink *= smoothstep(.12, .5, w);
   vInk = ink; vPx = px + 1.;
   gl_PointSize = px + 1.;
