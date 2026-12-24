@@ -7,6 +7,7 @@ import { fullscreenVertex } from './shaders';
 import { phraseTime } from './flow-field';
 import { InkSimulation } from './InkSimulation';
 import { ReliefRenderer } from './ReliefRenderer';
+import { FractureRenderer } from './FractureRenderer';
 import { SoundTunnelRenderer, type TunnelSound } from './SoundTunnelRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
 import { ringFrame, ringSlew } from '../core/rings';
@@ -48,6 +49,11 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  agate:()=>({uOrganic:0}),
  dotlattice:()=>({uOrganic:0}),
  chromablocks:()=>({uOrganic:0}),
+ solidlight:()=>({uOrganic:0}),
+ cathedral:()=>({uOrganic:0}),
+ fracture:()=>({uOrganic:0}),
+ iris:()=>({uOrganic:0}),
+ eventhorizon:()=>({uOrganic:0}),
  moire:(layer,phase,width,height,clip,{loop,holds,plain})=>{
   let hold=loop===undefined?undefined:holds?.get(layer.id);if(!hold&&loop!==undefined)holds?.set(layer.id,hold=new MoireHold());
   const aspect=width/height,view=1/layer.transform.scale,f=hold?hold.frame(layer.params,phase,loop!,aspect,view,!!plain):moireFrame(layer.params,phase,loop??clip,aspect,view);
@@ -91,6 +97,7 @@ function fieldTarget():THREE.WebGLRenderTarget{
 export class InstrumentRenderer {
  private relief:ReliefRenderer|null=null;
  private tunnel:SoundTunnelRenderer|null=null;
+ private fracture:FractureRenderer|null=null;
  /** Live sound for Sound Tunnel, set for each preview frame; exports have none. */
  tunnelSound:TunnelSound|undefined;
  private readonly simulations=new Map<string,InkSimulation>();
@@ -125,6 +132,7 @@ export class InstrumentRenderer {
  }
  prepare(project:Project,draw:Draw,maskImage?:(layer:Layer)=>CanvasImageSource|undefined):void{
   for(const kept of [this.ringState,this.moireHolds])for(const id of kept.keys())if(!project.layers.some(l=>l.id===id))kept.delete(id);
+  this.fracture?.keep(new Set(project.layers.map(l=>l.id)));
   const active=new Set(project.layers.filter(l=>l.visible&&l.surface).map(l=>l.id));
   for(const [id,s] of this.surfaces)if(!active.has(id)){s.texture.dispose();this.surfaces.delete(id);}
   for(const layer of project.layers)if(layer.visible&&layer.surface){const old=this.surfaces.get(layer.id);if(old?.key===surfaceKey(layer))continue;const next=prepareSurface(layer,maskImage?.(layer));old?.texture.dispose();this.surfaces.delete(layer.id);if(next)this.surfaces.set(layer.id,next);}
@@ -169,12 +177,12 @@ export class InstrumentRenderer {
     const early=sim.sample(layer,time,draw,surface,width/height);
     u.uPatternTexture.value=sim.blend(grown,early,weight,draw);
    }else u.uPatternTexture.value=sim.sample(layer,time,draw,surface,width/height);
-  }else u.uPatternTexture.value=layer.kind==='livingink'?this.pattern(layer,draw):layer.kind==='soundtunnel'?(this.tunnel??=new SoundTunnelRenderer()).draw(renderer,layer,local,width,height,plain?undefined:this.tunnelSound):this.fallback;
+  }else u.uPatternTexture.value=layer.kind==='livingink'?this.pattern(layer,draw):layer.kind==='soundtunnel'?(this.tunnel??=new SoundTunnelRenderer()).draw(renderer,layer,local,width,height,plain?undefined:this.tunnelSound):layer.kind==='fracture'?(this.fracture??=new FractureRenderer()).draw(renderer,layer,local,width,height):this.fallback;
   draw(m,target);
   if(layer.kind==='relief'&&layer.params.reliefMode>=1){this.relief??=new ReliefRenderer();this.relief.draw(renderer,layer,phase,width,height,target,surface);}
  }
  getStats(){return {materials:this.materials.size,patterns:this.patterns.size};}
  /** After a lost GPU context: grown patterns and simulation state are gone and must be made again. */
  resetGpuHistory(){this.ringState.clear();this.moireHolds.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
- dispose(){this.relief?.dispose();this.tunnel?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
+ dispose(){this.relief?.dispose();this.tunnel?.dispose();this.fracture?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
 }

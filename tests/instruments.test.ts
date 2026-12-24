@@ -143,11 +143,11 @@ test('controls that do nothing in a mode are hidden, and come back with it',()=>
  assert.ok(shows(look('chroma-hall',{seed:4242}),'barGlow'),'another seed deals the block another fill');
  assert.ok(!shows(look('chroma-score'),'barSwell')&&shows(look('chroma-score',{barFade:.1}),'barSwell'));
  const pulsed=look('chroma-score');assert.ok(!shows(pulsed,'barHits'));pulsed.modulations.barPulse=route;assert.ok(shows(pulsed,'barHits'),'an animated Pulse counts as on');
- for(const [id,on,off,key] of [['moire-rings',{moireForm:0},{moireForm:2},'moireSwell'],['moire-rings',{moireForm:0},{moireForm:1},'moireAngle'],['agate-film',{},{agateStyle:2},'agateGrain'],['dot-blackbody',{},{dotRelief:1},'dotTurn'],['louvre-totem',{totemFigure:2},{totemFigure:3},'totemTurns']] as [string,Record<string,number>,Record<string,number>,string][]){
+ for(const [id,on,off,key] of [['moire-rings',{moireForm:0},{moireForm:2},'moireSwell'],['moire-rings',{moireForm:0},{moireForm:1},'moireAngle'],['agate-film',{},{agateStyle:2},'agateGrain'],['dot-blackbody',{},{dotRelief:1},'dotTurn'],['louvre-totem',{totemFigure:2},{totemFigure:3},'totemTurns'],['light-fan',{},{rayForm:2},'rayOpen'],['light-rig',{},{rayChase:0},'rayChases'],['nave-vesper',{},{naveFloor:0},'naveRipple'],['shard-strike',{},{shardFace:0},'shardShine'],['eye-amber',{},{eyeDive:1},'eyeLid'],['eye-amber',{},{eyeRows:2},'eyeDive'],['hole-pulse',{},{holePulse:0},'holePulses']] as [string,Record<string,number>,Record<string,number>,string][]){
   assert.ok(shows(look(id,on),key),key);assert.ok(!shows(look(id,off),key),key);
  }
  // A slider must never vanish under the hand that moves it.
- for(const p of PRESETS.filter(p=>['louvre','lantern','agate','dotlattice','moire','chromablocks'].includes(p.kind)))for(const d of parameterDefinitions(p.kind)){
+ for(const p of PRESETS.filter(p=>['louvre','lantern','agate','dotlattice','moire','chromablocks','solidlight','cathedral','fracture','iris','eventhorizon'].includes(p.kind)))for(const d of parameterDefinitions(p.kind)){
   const at=(value:number)=>idleControls(look(p.id,{[d.key]:value})).has(d.key);assert.equal(at(d.min),at(d.max),`${p.id}.${d.key}`);assert.equal(at(d.min),at(d.default),`${p.id}.${d.key}`);
  }
 });

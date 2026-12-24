@@ -8,6 +8,7 @@ import { createShow, LIVE_SOURCE_ID, MAX_SOURCES, type Shape, type ShowDocument 
 import { capture } from '../src/map/scenes';
 import { PRESETS, applyPreset, createLayer, createProject } from '../src/core/project';
 import type { Clip, Scene } from '../src/perform/types';
+import type { LayerKind } from '../src/shared/types';
 
 const shape = (id: string, over: Partial<Shape> = {}): Shape => ({
   id, name: id, points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }], colour: '#ff8800', visible: true, locked: false, sourceId: null,
@@ -282,6 +283,19 @@ test('Chroma Blocks counts its busiest motion, and its own looks stay under the 
   assert.equal(flashes({ barHits: 16 }).length, 0, 'Pulses does nothing without Pulse');
   assert.match(flashes({ barHits: 16, barPulse: 1 })[0].message, /4\.0 times a second: Chroma Blocks/);
   assert.match(flashes({ barSteps: 16 })[0].message, /4\.0 times a second: Chroma Blocks/);
+});
+
+test('Solid Light, Cathedral, Fracture, Iris and Event Horizon count their fastest light, and their own looks stay under the limit', () => {
+  const flashes = (kind: LayerKind, params: Record<string, number>, look?: string, duration = 4) => {
+    const show = room(), s = source('s1'), layer = look ? applyPreset(createLayer(kind), look) : createLayer(kind);
+    Object.assign(layer.params, params); s.project.layers = [layer]; s.project.duration = duration; show.sources[0] = s;
+    return messages(show, { bpm: 120, midiInputs: [] }).filter(r => /times a second/.test(r.message));
+  };
+  for (const [kind, busy] of [['solidlight', { rayChase: 1, rayChases: -16 }], ['fracture', { shardBeats: 16 }], ['iris', { eyePulse: 1, eyePulses: 16 }]] as [LayerKind, Record<string, number>][]) assert.match(flashes(kind, busy)[0].message, /4\.0 times a second/, kind);
+  assert.match(flashes('cathedral', { navePulse: 1, naveRuns: 8 }, undefined, 2)[0].message, /4\.0 times a second: Cathedral/);
+  assert.match(flashes('eventhorizon', { holePulse: 1, holePulses: -12 }, undefined, 3)[0].message, /4\.0 times a second: Event Horizon/);
+  assert.equal(flashes('solidlight', { rayChase: 0, rayChases: 16 }).length, 0, 'Chases does nothing without Chase');
+  for (const p of PRESETS.filter(p => ['solidlight', 'cathedral', 'fracture', 'iris', 'eventhorizon'].includes(p.kind))) assert.equal(flashes(p.kind, {}, p.id, createProject().duration).length, 0, p.id);
 });
 
 test('Moiré is counted by its fastest fringe at the clip speed, after its own Safety', () => {

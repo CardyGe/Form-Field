@@ -31,6 +31,11 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   chromablocks: ['barWidth', 'barRows'],
   strata: ['formTurn', 'formNod', 'formBulk', 'formSpread', 'formFold'],
   moire: ['moireDetune', 'moireOffset'],
+  solidlight: ['rayTurn', 'rayTilt'],
+  cathedral: ['naveSide', 'naveHigh'],
+  fracture: ['shardX', 'shardY'],
+  iris: ['eyePupil', 'eyeSlit'],
+  eventhorizon: ['holeRoll', 'holeTilt'],
   kaleidoscope: ['twist', 'lens'],
 };
 

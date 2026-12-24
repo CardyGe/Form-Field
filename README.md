@@ -315,6 +315,18 @@ Five instruments with six looks each, eight for Agate and seven for Dot Lattice.
 
 Waves of light in Dot Lattice, and in Louvre Totem's *Colour cycles*, cover most of the frame. A high count on a short loop, or a fast Perform speed, can make them flash. Check Set warns when a clip's own settings pass three flashes a second; it does not count live moves or sound links.
 
+## Solid Light, Cathedral, Fracture, Iris and Event Horizon
+
+Five instruments with eight looks each. All five close exactly with the loop, hold completely still at Motion 0, take every colour from the layer's palette, and work as an overlay at Field background 0. Their colours mix without passing through grey, and the hottest light burns out the way film does.
+
+- **Solid Light:** light hanging in smoke. *Light* picks sheets, hollow cones you can look down, or single beams. *Lamps* hangs them in front of you, above, below, at the sides or in the corners. *Side view* and *Height view* walk you round the room, and *Floor* is a dark mirror that catches the light where it lands and shows the room again below.
+- **Cathedral:** an endless hall of arches lit from hidden lamps, over a wet floor. *Arch* sets the shape. *Bend*, *Climb* and *Twist* curve the hall. *Light wave* sends light down it. *Stained glass* opens coloured windows in every bay and throws their light on the floor. Ring with *Floor* at 0 is a whole tunnel.
+- **Fracture:** a wall cut into real 3D pieces, with light behind it. *Movement* breathes it, bursts it, drops it to show the next wall, or lifts it into a slow whirl. *Sparks* fly out on every break. *Strike* moves the point of impact, so you can place it on a real feature of a building.
+- **Iris:** living eyes. *Pupil* is made to be linked to the bass, *Slit* turns it into a cat's eye, *Galaxy* turns inside it, *Eyes* fills the frame with a crowd, and *Dive* falls through one pupil into the next for ever.
+- **Event Horizon:** a black hole that bends the light of its own disc. *Tilt*, *Distance* and *Gravity* are the big moves. *Plunge* falls in and climbs out once a loop, and *Jets* fires beams from both poles.
+
+Solid Light's Rig, Crossfire, Duel and Barrel, and Cathedral's Express, are the heaviest at 4K. Check Set warns when chases, light waves, breaks, blinks or pulses pass three a second.
+
 ## Chroma Blocks
 
 A wall of sliding blocks, each filled with flat colour, a glowing spectrum, thick bars, fine lines or nothing. Eighteen looks. Hall of Light and Corner are rooms: wide bands of light run along the walls and shine on a polished floor. Afterglow, Aurora and Colour Room are flat walls of the same light, with long blends of colour rolling through. Glide and Horizon are calm blocks drifting one way. The others are Night Drive, Colour Score, Spectrum Panels, Neon Stack, Meltdown, Sun Disc, Diamond Cut, Shape Shifter, Barcode, Light Speed and Light Organ.
