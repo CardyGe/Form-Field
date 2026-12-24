@@ -40,7 +40,7 @@ import { HaloPass } from './HaloPass';
 import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap, supportsGlow } from './bloom';
 import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, supportsLens, whiteBalance } from './colour-lens';
 import { currentFragment, currentRows, driverBlurFragment, driverFragment, driverRows, layerWarpView, lumaSigma, supportsWarp, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
-import { CHAR_SETS, cellColourFragment, fitCellGrid, supportsTiles, tileFragment, tilesActive } from './tiles';
+import { CHAR_PICKS, CHAR_SETS, TILE_ODD_ROWS, TILE_STYLES, cellColourFragment, fitCellGrid, supportsTiles, tileFragment, tilesActive } from './tiles';
 import { CRT_TINTS, crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, supportsSignal, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
 import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, supportsSort, swingRange } from './sort';
@@ -401,9 +401,10 @@ export class StudioRenderer {
     uGlyphs: { value: null }, uCharGrid: { value: new THREE.Vector2(1, 1) }, uCharCellUv: { value: new THREE.Vector2(1, 1) }, uCharCellPx: { value: new THREE.Vector2(1, 1) },
     uCharOrigin: { value: 0 }, uCharAmount: { value: 0 }, uCharCount: { value: 2 }, uCharColumns: { value: 2 }, uCharGlyphPx: { value: GLYPH_PX }, uCharSpread: { value: GLYPH_SPREAD },
     uCharContrast: { value: 1 }, uCharBrightness: { value: 1 }, uCharInkOn: { value: 0 }, uCharGapOn: { value: 1 }, uCharSwaps: { value: 0 }, uCharSwapChance: { value: 0 },
+    uCharPick: { value: 0 }, uCharWeight: { value: 0 }, uCharFill: { value: 0 },
     uCharInk: { value: new THREE.Color() }, uCharGap: { value: new THREE.Color() },
     uTileGrid: { value: new THREE.Vector2(1, 1) }, uTileCellUv: { value: new THREE.Vector2(1, 1) }, uTileCellPx: { value: new THREE.Vector2(1, 1) }, uTileLight: { value: new THREE.Vector2(-1, 0) },
-    uTileOrigin: { value: 0 }, uTileAmount: { value: 0 }, uTileStyle: { value: 0 }, uTileGrout: { value: .12 }, uTileRelief: { value: .5 }, uTileJitter: { value: .3 },
+    uTileOrigin: { value: 0 }, uTileAmount: { value: 0 }, uTileStyle: { value: 0 }, uTileGrout: { value: .12 }, uTileRelief: { value: .5 }, uTileJitter: { value: .3 }, uTileShine: { value: 0 },
     uTileGapOn: { value: 1 }, uTileGap: { value: new THREE.Color() },
   });
   private readonly halos: { crt?: HaloPass; tiles?: HaloPass } = {};
@@ -997,7 +998,7 @@ export class StudioRenderer {
     { keys: ['glowStreak'], takes: supportsGlow, passes: () => colour(...this.glowPasses().streak.programs) },
     { keys: ['echo'], takes: supportsFeedback, passes: () => colour(this.feedback) },
     { keys: ['splitAmount', 'splitOrder', 'gradMix', 'gradeTemperature', 'gradeTint', 'gradeShadowTint', 'gradeHighlightTint', 'keyMix'], takes: supportsLens, passes: () => colour(this.lens) },
-    { keys: ['ledAmount', 'charAmount', 'tileAmount'], takes: supportsTiles, passes: () => colour(this.cellColour, this.tile) },
+    { keys: ['ledAmount', 'charAmount', 'tileAmount'], takes: supportsTiles, passes: () => colour(this.cellColour, this.tile, ...(this.halos.tiles ??= new HaloPass()).programs) },
     { keys: ['crtAmount'], takes: supportsSignal, passes: () => colour(this.crt, ...(this.halos.crt ??= new HaloPass()).programs) },
     { keys: ['vhsAmount'], takes: supportsSignal, passes: () => colour(this.vhs) },
     { keys: ['dropAmount'], takes: supportsSignal, passes: () => colour(this.drop) },
@@ -1984,7 +1985,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // The grids sit side by side in one target, so each keeps to its share of the widest target the GPU allows.
     const share = Math.floor(this.maxTargetSize / ((led > 0 ? 1 : 0) + (chars > 0 ? 1 : 0) + (tiles > 0 ? 1 : 0))), most = this.maxTargetSize;
     const ledGrid = fitCellGrid(width, height, number(layer, 'ledSize', 10), share, most), charGrid = fitCellGrid(width, height, number(layer, 'charSize', 16), share, most);
-    const tileGrid = fitCellGrid(width, height, number(layer, 'tileSize', 18), share - 1, most), style = Math.min(2, Math.max(0, Math.round(number(layer, 'tileStyle', 0))));
+    const tileGrid = fitCellGrid(width, height, number(layer, 'tileSize', 18), share - 1, most), style = Math.min(TILE_STYLES.length - 1, Math.max(0, Math.round(number(layer, 'tileStyle', 0))));
+    // Hexagon rows sit .866 of a width apart, so its cells are wider than they are tall.
+    if (style === 3) { tileGrid.cellUv[0] *= 2 / Math.sqrt(3); tileGrid.cols = Math.ceil(1 / tileGrid.cellUv[0] - 1e-6); }
     // LED cells sit at the target's left edge, character cells to their right and tile cells after those. Tiles keep
     // a spare column, so Brick's offset rows have a cell for the part brick at each end.
     const ledCols = led > 0 ? ledGrid.cols : 0, charCols = chars > 0 ? charGrid.cols : 0, tileCols = tiles > 0 ? tileGrid.cols + 1 : 0;
@@ -2008,8 +2011,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     };
     if (led > 0) average(ledGrid, 0);
     if (chars > 0) average(charGrid, ledCols);
-    // Brick's odd rows average the half-cell-offset footprint of each brick, so its colour is the brick's own.
-    if (tiles > 0) average(tileGrid, ledCols + charCols, tileCols, style === 1 ? .5 : 0);
+    // Offset rows average the half-cell-offset footprint of each brick, so its colour is the brick's own.
+    if (tiles > 0) average(tileGrid, ledCols + charCols, tileCols, TILE_ODD_ROWS.includes(style) ? .5 : 0);
     this.tileTarget ??= target();
     const output = this.tileTarget;
     if (output.width !== width || output.height !== height) output.setSize(width, height);
@@ -2041,6 +2044,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uCharAmount.value = chars;
     if (chars > 0) {
       const set = CHAR_SETS[Math.min(CHAR_SETS.length - 1, Math.max(0, Math.round(number(layer, 'charSet', 0))))], glyphs = this.glyphTexture(set.glyphs);
+      u.uCharPick.value = Math.max(0, CHAR_PICKS.indexOf(set.pick ?? 'tone')); u.uCharWeight.value = amount('charWeight'); u.uCharFill.value = amount('charFill');
       u.uGlyphs.value = glyphs.texture; u.uCharCount.value = glyphs.count; u.uCharColumns.value = glyphs.columns;
       (u.uCharGrid.value as THREE.Vector2).set(charGrid.cols, charGrid.rows); u.uCharOrigin.value = ledCols;
       (u.uCharCellUv.value as THREE.Vector2).set(charGrid.cellUv[0], charGrid.cellUv[1]);
@@ -2059,14 +2063,16 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       (u.uTileCellPx.value as THREE.Vector2).set(tileGrid.cellUv[0] * width, tileGrid.cellUv[1] * height);
       u.uTileGrout.value = Math.min(1, Math.max(0, number(layer, 'tileGrout', .12)));
       u.uTileRelief.value = Math.min(1, Math.max(0, number(layer, 'tileRelief', .5)));
-      u.uTileJitter.value = Math.min(1, Math.max(0, number(layer, 'tileJitter', .3)));
+      u.uTileJitter.value = Math.min(1, Math.max(0, number(layer, 'tileJitter', .3))); u.uTileShine.value = amount('tileShine');
       // Light angle in degrees on screen: 0 from the right, counter-clockwise, 90 from the top. The shader's y runs down.
       const angle = number(layer, 'tileLight', 135) * Math.PI / 180;
       (u.uTileLight.value as THREE.Vector2).set(Math.cos(angle), -Math.sin(angle));
       fill('tileGaps', u.uTileGapOn, u.uTileGap);
     }
     this.draw(this.tile, output);
-    return output.texture;
+    // Each stage covers the one before as far as it is up, and its glow goes the same way.
+    const glow = (led * amount('ledGlow') * (1 - chars) + chars * amount('charGlow')) * (1 - tiles);
+    return this.spill('tiles', output.texture, glow * .8, .3, width, height);
   }
 
   /**
@@ -2698,6 +2704,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.rest('warp', !!this.warpTarget && unused(warpActive), () => this.releaseWarp());
     this.rest('tiles', !!(this.tileTarget || this.tileCells) && unused(tilesActive), () => {
       this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs();
+      this.halos.tiles?.dispose(); this.halos.tiles = undefined;
       this.tile.uniforms.uSource.value = this.tile.uniforms.uCells.value = this.cellColour.uniforms.uSource.value = null;
     });
     this.rest('signal', !!this.signalTargets && unused(signalActive), () => {

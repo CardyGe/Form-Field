@@ -15,6 +15,7 @@ import type { Layer, ParameterDefinition } from '../shared/types';
 import { ChoiceParameter, Parameter, SwatchPalette } from './LayerControls';
 import { LiquidSection, LumaWarpSection, MirrorSection, PolarSection, WarpSection } from './WarpSections';
 import { CharactersSection, LedSection, TilesSection } from './TileSections';
+import { RETRO_PALETTES } from '../rendering/tiles';
 import { SortSection } from './SortSection';
 import { DepthSection } from './DepthSection';
 import { StrataSection } from './StrataSection';
@@ -28,11 +29,11 @@ const PRINT_CHOICES: Record<string, string[]> = {
   printDot: ['Round', 'Classic', 'Diamond', 'Square'],
   printMatrix: ['2×2', '4×4', '8×8'],
   printColour: ['Layer colour', 'Palette ink', 'RGB light', 'CMYK ink', 'Retro palette'],
-  printRetro: ['Game Boy', 'CGA', 'Teletext', 'Green screen'],
+  printRetro: RETRO_PALETTES.map(p => p.name),
   printArea: ['Everywhere', 'Edges only', 'Away from edges'],
 };
 const PRINT_GROUPS: [string, string[]][] = [
-  ['Screen', ['printMix', 'printType', 'printSize', 'printAngle', 'printDot', 'printMatrix', 'printScroll', 'printShimmer']],
+  ['Screen', ['printMix', 'printType', 'printSize', 'printAngle', 'printWave', 'printDot', 'printMatrix', 'printScroll', 'printShimmer']],
   ['Tone', ['printFloor', 'printCeiling', 'printMax', 'printGain', 'printSoft', 'printInvert']],
   ['Colour', ['printColour', 'printInk', 'printRetro', 'printPaper']],
   ['Where it prints', ['printArea', 'printEdgeWidth', 'printEdgeSense', 'printEdgeFeather']],

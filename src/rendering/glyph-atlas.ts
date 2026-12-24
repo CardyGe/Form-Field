@@ -88,9 +88,9 @@ export function buildGlyphAtlas(glyphs: string, cellPx: number): { width: number
   context.textAlign = 'center'; context.textBaseline = 'middle'; context.fillStyle = '#ffffff';
   list.forEach((glyph, index) => {
     context.clearRect(0, 0, cellPx, cellPx);
-    // Block elements are as tall as the square but only a monospace advance wide: stretched across, so a run of
+    // Block elements and full diagonals are as tall as the square but only a monospace advance wide: stretched across, so a run of
     // full blocks is a solid wall and not bars with gaps between them.
-    const code = glyph.codePointAt(0) ?? 0, width = code >= 0x2580 && code <= 0x259f ? context.measureText(glyph).width : 0;
+    const code = glyph.codePointAt(0) ?? 0, width = (code >= 0x2580 && code <= 0x259f) || (code >= 0x2571 && code <= 0x2573) ? context.measureText(glyph).width : 0;
     context.save();
     context.translate(cellPx / 2, cellPx / 2);
     if (width > 0) context.scale(cellPx / width, 1);

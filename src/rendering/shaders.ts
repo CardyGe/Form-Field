@@ -236,12 +236,18 @@ vec2 layerUv(vec2 frameUv) {
 // maths mirrors src/rendering/print-screen.ts.
 const float PRINT_PI=3.141592653589793;
 mat2 printRotation(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+uniform float uPrintWave;
+// Rows bend by a sine along their length, which leaves the place along the row alone, so it undoes exactly.
+float printBend(float x){return uPrintWave*3.2*sin(x*PRINT_PI/10.);}
 vec2 printTravel(){return vec2(uPrintOffset,uPrintType>.5&&uPrintType<1.5?uPrintOffset:0.);}
 vec2 printToScreen(vec2 frameUv,float a){
-  return printRotation(a)*((frameUv-.5)*vec2(uAspect,1.)*uPrintCells)+printTravel();
+  vec2 s=printRotation(a)*((frameUv-.5)*vec2(uAspect,1.)*uPrintCells);
+  s.y+=printBend(s.x);
+  return s+printTravel();
 }
 vec2 printToFrame(vec2 s,float a){
-  return printRotation(-a)*(s-printTravel())/(uPrintCells*vec2(uAspect,1.))+.5;
+  s-=printTravel();s.y-=printBend(s.x);
+  return printRotation(-a)*s/(uPrintCells*vec2(uAspect,1.))+.5;
 }
 vec4 printSource(vec2 frameUv){return sampleSource(layerUv(frameUv));}
 /** Tone of a pixel for one screen, 0–1, scaled by coverage so marks shrink at
