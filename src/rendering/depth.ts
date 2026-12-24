@@ -1,5 +1,5 @@
 /**
- * The Depth finishes. Depth and Raster lines read a height out of the picture itself (its light, softened; no camera, no model) and
+ * The Depth finishes. Depth, Raster lines and Point cloud read a height out of the picture itself (its light, softened; no camera, no model) and
  * look at it from an angle; Light rays spill its bright parts outward from a point. All are functions of the picture and the loop
  * phase alone, so every frame draws the same however it is reached, and loops close exactly.
  */
@@ -13,6 +13,9 @@ type Shown = Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>;
 export const DEPTH_FROM = ['Bright', 'Dark', 'Warm colours'];
 export const DEPTH_VIEWS = ['Picture', 'Depth map'];
 export const RASTER_COLOURS = ['Picture', 'White', 'Palette'];
+export const CLOUD_FORMS = ['Sheet', 'Ball', 'Tunnel'];
+/** The most dots a cloud can hold; a very wide wall gets fewer rows' worth rather than more dots. */
+export const CLOUD_DOTS = 220_000;
 export const RASTER_ROWS = 200;
 export const RASTER_COLUMNS = 420;
 
@@ -21,13 +24,21 @@ const running = (layer: Shown, key: string) => supportsDepth(layer) && ((layer.p
 export const popActive = (layer: Shown): boolean => running(layer, 'popAmount');
 export const rasterActive = (layer: Shown): boolean => running(layer, 'rasterAmount');
 export const raysActive = (layer: Shown): boolean => running(layer, 'rayAmount');
+export const cloudActive = (layer: Shown): boolean => running(layer, 'cloudAmount');
+export const neonActive = (layer: Shown): boolean => running(layer, 'neonAmount');
+export const depthActive = (layer: Shown): boolean => popActive(layer) || rasterActive(layer) || cloudActive(layer) || neonActive(layer) || raysActive(layer);
 
 /** Whether a control applies, given the layer's other choices: only an effect's amount while it is off. */
 export function depthControlVisible(layer: Shown, key: string): boolean {
-  if (key === 'popAmount' || key === 'rasterAmount' || key === 'rayAmount') return true;
+  if (['popAmount', 'rasterAmount', 'cloudAmount', 'neonAmount', 'rayAmount'].includes(key)) return true;
   const has = (k: string) => (layer.params[k] ?? 0) !== 0 || moves(layer, k);
   if (key.startsWith('pop')) return popActive(layer) && (key !== 'popTurns' || has('popSway')) && (key !== 'popLightAngle' || has('popLight') || has('popShadow'));
   if (key.startsWith('raster')) return rasterActive(layer) && (key !== 'rasterTurns' || has('rasterSway'));
+  if (key.startsWith('cloud')) return cloudActive(layer) && (key !== 'cloudTurns' || has('cloudSway') || has('cloudScatter')) && (key !== 'cloudFocus' || has('cloudBlur')) && (key !== 'cloudTravel' || Math.round(layer.params.cloudForm ?? 0) === 2);
+  if (key.startsWith('neon')) {
+    const flow = Math.round(layer.params.neonFlow ?? 0), hairs = has('neonLength') && has('neonTrail');
+    return neonActive(layer) && (hairs || !['neonHair', 'neonFlow', 'neonAngle', 'neonCurl', 'neonScale', 'neonCycles', 'neonPulses'].includes(key)) && (key !== 'neonAngle' || flow === 1) && (key !== 'neonCurl' || flow > 0);
+  }
   return raysActive(layer) && (key !== 'rayTurns' || has('rayStreaks') || has('raySway'));
 }
 
@@ -175,6 +186,79 @@ void main() {
   else if (uColour > .5) ink = vec3(.05 + 1.25 * h * h) * c.a;
   float cover = clamp(uWidth * .5 + .5 - abs(vSide), 0., 1.) * min(uWidth, 1.) * vAt.z;
   gl_FragColor = vec4(ink * cover, c.a * cover);
+}`;
+
+/** Point cloud: every dot takes its colour and height from the picture and hangs in space on a sheet, a ball or a tunnel wall. */
+export const cloudVertex = /* glsl */`
+uniform sampler2D uSource, uHeight;
+uniform float uAspect, uRows, uColumns, uTotal, uForm, uTall, uScatter, uSize, uLines, uBlur, uFocus, uFog, uDrift, uTravel, uColour, uCount;
+uniform vec2 uTilt, uTurn;
+uniform vec3 uPalette[6];
+varying vec3 vInk;
+varying float vPx;
+const float EYE = 2.4, TAU = 6.28318530718;
+float hash(uint n) { n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) / 16777216.; }
+float tri(float x) { return 1. - abs(1. - mod(x, 2.)); }
+void main() {
+  uint id = uint(gl_VertexID);
+  float i = float(gl_VertexID);
+  vec3 loose = vec3(hash(id * 3u + 1u), hash(id * 3u + 2u), hash(id * 3u + 3u));
+  // Each loose dot circles its own place, one whole turn per sway, so the loop closes.
+  vec3 drift = (loose - .5) * .7 + .3 * vec3(cos(uDrift + TAU * loose.y), sin(uDrift + TAU * loose.z), sin(uDrift + TAU * loose.x)) * loose.z;
+  vec2 at; vec3 p;
+  // Dots a golden angle apart cover a ball or a tube evenly.
+  float round_ = mod(i * .61803398875, 1.), along = (i + .5) / uTotal;
+  if (uForm < .5) {
+    vec2 grid = (vec2(mod(i, uColumns), floor(i / uColumns)) + .5) / vec2(uColumns, uRows) + (loose.xy - .5) * uScatter * 1.5 / vec2(uColumns, uRows);
+    at = clamp(grid, 0., 1.);
+    float h = texture2D(uHeight, at).r;
+    p = vec3((grid.x - .5) * uAspect * 1.04, (grid.y - .5) * 1.04, (h - .35) * uTall);
+  } else if (uForm < 1.5) {
+    float y = 1. - 2. * along, ring = sqrt(max(1. - y * y, 0.));
+    at = vec2(tri(round_ * 4.), .5 + asin(clamp(y, -1., 1.)) / 3.14159265);
+    float h = texture2D(uHeight, at).r;
+    p = vec3(ring * cos(TAU * round_), y, ring * sin(TAU * round_)) * (.4 + (h - .3) * uTall * .45);
+  } else {
+    float deep = fract(along + uTravel);
+    at = vec2(tri(round_ * 4.), tri(along * 4.));
+    float h = texture2D(uHeight, at).r;
+    p = vec3(vec2(cos(TAU * round_), sin(TAU * round_)) * (.75 - h * uTall * .55), EYE - .1 - deep * 7.);
+  }
+  p += drift * uScatter * (uForm > 1.5 ? .5 : .35);
+  vec4 c = texture2D(uSource, at);
+  float h = texture2D(uHeight, at).r;
+  if (uForm < 1.5) {
+    p.xz = vec2(p.x * uTurn.x + p.z * uTurn.y, p.z * uTurn.x - p.x * uTurn.y);
+    p.yz = vec2(p.y * uTilt.x + p.z * uTilt.y, p.z * uTilt.x - p.y * uTilt.y);
+  } else {
+    // Down a tunnel, turning rolls the tube and leaning steers the far end.
+    p.xy = vec2(p.x * uTurn.x - p.y * uTurn.y, p.x * uTurn.y + p.y * uTurn.x);
+    p.y += uTilt.y * (EYE - p.z) * .12;
+  }
+  float w = EYE - p.z;
+  if (w < .12 || c.a < .004) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; vInk = vec3(0.); vPx = 1.; return; }
+  gl_Position = vec4(p.xy * EYE * 2. / vec2(uAspect, 1.), 0., w);
+  float sharp = uSize * uLines / 1080. * (.55 + .9 * h) * min(EYE / w, 5.);
+  float soft = uBlur * abs(1. / w - 1. / max(EYE - uFocus, .3)) * EYE * uLines * .05;
+  float px = clamp(sqrt(sharp * sharp + soft * soft), 1., uLines * .06);
+  vec3 ink = c.rgb * 1.6 + .012 * c.a;
+  if (uColour > 1.5) { float to = clamp(h, 0., .999) * (uCount - 1.); int k = int(to); ink = mix(uPalette[k], uPalette[k + 1 < int(uCount) ? k + 1 : k], fract(to)) * (.08 + 1.8 * h * h) * c.a; }
+  else if (uColour > .5) ink = vec3(.03 + 1.5 * h * h) * c.a;
+  // A dot spread wider is dimmer by as much, and so is one crowded by its neighbours, so size and blur never blow the picture out.
+  float cell = uLines * uLines * uAspect / uTotal * (uForm > .5 ? .8 : 1.) * pow(EYE / w, 2.);
+  ink *= min(sharp * sharp / (px * px), 1.) * min(1., 1.6 * cell / max(sharp * sharp * .785, .01));
+  ink *= mix(1., clamp(uForm > 1.5 ? 1.9 / (w + .7) * smoothstep(7.3, 5., w) : pow(clamp(1.1 + p.z * 1.1, 0., 1.6), 2.), 0., 1.6), uFog);
+  if (uForm > 1.5) ink *= smoothstep(.12, .5, w);
+  vInk = ink; vPx = px + 1.;
+  gl_PointSize = px + 1.;
+}`;
+export const cloudFragment = /* glsl */`
+precision highp float;
+varying vec3 vInk;
+varying float vPx;
+void main() {
+  vec3 light = vInk * clamp((vPx * .5 - length(gl_PointCoord - .5) * vPx), 0., 1.);
+  gl_FragColor = vec4(light, clamp(max(light.r, max(light.g, light.b)), 0., 1.));
 }`;
 
 /** The bright parts that throw rays, at half size. */

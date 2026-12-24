@@ -401,6 +401,46 @@ export const RASTER_PARAMETERS:ParameterDefinition[]=[
  {key:'rasterSway',label:'Sway',min:0,max:30,step:.5,default:8,section:'Motion',description:'The sheet turns from side to side by this many degrees.'},
  {key:'rasterTurns',label:'Sways per loop',min:1,max:8,step:1,default:1,section:'Motion',description:'Whole sways per loop; the loop closes exactly.'},
 ];
+/** Point cloud: the picture as thousands of glowing dots hung in space. Off by default (Point cloud 0). */
+export const CLOUD_PARAMETERS:ParameterDefinition[]=[
+ {key:'cloudAmount',label:'Point cloud',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the dots. 0 is off.'},
+ {key:'cloudForm',label:'Form',min:0,max:2,step:1,default:0,section:'Shape',description:'The dots hang on a flat sheet, a ball or the walls of a tunnel.'},
+ {key:'cloudDots',label:'Dots',min:30,max:330,step:1,default:190,section:'Shape',description:'Rows of dots. More is finer.'},
+ {key:'cloudSize',label:'Dot size',min:.5,max:16,step:.1,default:3,section:'Shape',description:'In pixels at 1080 lines. Bright dots are larger.'},
+ {key:'cloudHeight',label:'Height',min:-1.5,max:1.5,step:.01,default:.6,section:'Shape',description:'How far bright parts come forward. Below 0 they sink.'},
+ {key:'cloudSoft',label:'Smooth',min:0,max:1,step:.01,default:.25,section:'Shape',description:'Rounds the hills. Low follows every fine edge.'},
+ {key:'cloudScatter',label:'Scatter',min:0,max:1.5,step:.01,default:.06,section:'Shape',description:'Loosens the dots into a drifting swarm.'},
+ {key:'cloudTilt',label:'Lean',min:-90,max:90,step:.5,default:-22,section:'Shape',description:'Leans the cloud forward or back, in degrees. Steers the far end of a tunnel.'},
+ {key:'cloudTurn',label:'Turn',min:-90,max:90,step:.5,default:0,section:'Shape',description:'Turns the cloud sideways, in degrees.'},
+ {key:'cloudBlur',label:'Lens blur',min:0,max:1,step:.01,default:.25,section:'Material',description:'Dots out of focus open into soft discs.'},
+ {key:'cloudFocus',label:'Focus',min:-1,max:1,step:.01,default:.1,section:'Material',description:'Which depth is sharp: far, middle or near.'},
+ {key:'cloudFog',label:'Fade to black',min:0,max:1,step:.01,default:.5,section:'Material',description:'Far dots sink into the dark.'},
+ {key:'cloudGlow',label:'Glow',min:0,max:1.5,step:.01,default:.4,section:'Material',description:'Light spills from the dots.'},
+ {key:'cloudColour',label:'Dot colour',min:0,max:2,step:1,default:0,section:'Material',description:'The picture, white, or the layer palette by height.'},
+ {key:'cloudSway',label:'Sway',min:0,max:60,step:.5,default:14,section:'Motion',description:'The cloud turns from side to side by this many degrees.'},
+ {key:'cloudTurns',label:'Sways per loop',min:1,max:8,step:1,default:1,section:'Motion',description:'Whole sways per loop; the loop closes exactly.'},
+ {key:'cloudSpins',label:'Spins per loop',min:-4,max:4,step:1,default:0,section:'Motion',description:'Whole turns per loop; the loop closes exactly.'},
+ {key:'cloudTravel',label:'Tunnel travel per loop',min:-6,max:6,step:1,default:1,section:'Motion',description:'How many tunnel lengths you fly per loop; the loop closes exactly.'},
+];
+/** Neon trails: the picture's edges as glowing lines with hairs of light combed out of them. Off by default (Neon trails 0). */
+export const NEON_PARAMETERS:ParameterDefinition[]=[
+ {key:'neonAmount',label:'Neon trails',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the plain layer to the lines. 0 is off.'},
+ {key:'neonDetail',label:'Detail',min:0,max:1,step:.01,default:.3,section:'Shape',description:'Low draws only the big outlines, high every fine edge.'},
+ {key:'neonWidth',label:'Line width',min:1,max:8,step:.1,default:2.5,section:'Shape',description:'In pixels at 1080 lines.'},
+ {key:'neonLine',label:'Lines',min:0,max:2,step:.01,default:1,section:'Material',description:'How bright the edge lines are.'},
+ {key:'neonTrail',label:'Hairs',min:0,max:2,step:.01,default:.8,section:'Material',description:'How bright the hairs are.'},
+ {key:'neonLength',label:'Hair length',min:0,max:1,step:.01,default:.35,section:'Shape',description:'How far the hairs reach.'},
+ {key:'neonHair',label:'Strands',min:0,max:1,step:.01,default:.8,section:'Shape',description:'From one soft smear to separate hairs.'},
+ {key:'neonFlow',label:'Flow',min:0,max:3,step:1,default:0,section:'Shape',description:'Which way the hairs lie: swirls, a wind, outward or a spiral.'},
+ {key:'neonAngle',label:'Wind direction',min:-180,max:180,step:.5,default:90,section:'Shape',description:'In degrees. 90 is up.'},
+ {key:'neonCurl',label:'Curl',min:0,max:2,step:.01,default:.6,section:'Shape',description:'How much the hairs wander off their way.'},
+ {key:'neonScale',label:'Swirl size',min:.5,max:10,step:.1,default:2.5,section:'Shape',description:'Low is wide sweeps, high is tight curls.'},
+ {key:'neonGlow',label:'Glow',min:0,max:1.5,step:.01,default:.45,section:'Material',description:'Light spills from the lines.'},
+ {key:'neonPicture',label:'Picture',min:0,max:1,step:.01,default:.05,section:'Material',description:'How much of the picture stays behind the lines.'},
+ {key:'neonColour',label:'Line colour',min:0,max:3,step:1,default:0,section:'Material',description:'The picture, white, the layer palette or a moving spectrum.'},
+ {key:'neonCycles',label:'Sways per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'The hairs wave as if under water. Whole sways per loop; the loop closes exactly.'},
+ {key:'neonPulses',label:'Pulses per loop',min:-16,max:16,step:1,default:3,section:'Motion',description:'Pulses of light running out along the hairs. 0 is steady.'},
+];
 /** Light rays: shafts of light from the bright parts, away from a point. Off by default (Light rays 0). */
 export const RAY_PARAMETERS:ParameterDefinition[]=[
  {key:'rayAmount',label:'Light rays',min:0,max:2,step:.01,default:0,section:'Material',description:'How strong the shafts are. 0 is off.'},
@@ -471,6 +511,8 @@ export const FINISH_PARAMETERS:ParameterDefinition[]=[
  ...MOSH_PARAMETERS,
  ...POP_PARAMETERS,
  ...RASTER_PARAMETERS,
+ ...CLOUD_PARAMETERS,
+ ...NEON_PARAMETERS,
  ...RAY_PARAMETERS,
 ];
 export const FINISH_KEYS=FINISH_PARAMETERS.map(p=>p.key);
@@ -490,9 +532,11 @@ export const SORT_KEYS=SORT_PARAMETERS.map(p=>p.key);
 export const STRATA_KEYS=STRATA_PARAMETERS.map(p=>p.key);
 export const POP_KEYS=POP_PARAMETERS.map(p=>p.key);
 export const RASTER_KEYS=RASTER_PARAMETERS.map(p=>p.key);
+export const CLOUD_KEYS=CLOUD_PARAMETERS.map(p=>p.key);
+export const NEON_KEYS=NEON_PARAMETERS.map(p=>p.key);
 export const RAY_KEYS=RAY_PARAMETERS.map(p=>p.key);
-/** Every Depth finish: Depth, Raster lines and Light rays. */
-export const DEPTH_ALL_KEYS=[...POP_KEYS,...RASTER_KEYS,...RAY_KEYS];
+/** Every Depth finish: Depth, Raster lines, Point cloud, Neon trails and Light rays. */
+export const DEPTH_ALL_KEYS=[...POP_KEYS,...RASTER_KEYS,...CLOUD_KEYS,...NEON_KEYS,...RAY_KEYS];
 export const MOSH_KEYS=MOSH_PARAMETERS.map(p=>p.key);
 export const DATABEND_KEYS=DATABEND_PARAMETERS.map(p=>p.key);
 export const SPLIT_KEYS=SPLIT_PARAMETERS.map(p=>p.key);

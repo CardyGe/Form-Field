@@ -48,7 +48,8 @@ import { StrataHold, ownsStrata, strataActive, strataSettings, supportsStrata } 
 import { StrataPass } from './StrataPass';
 import { DatamoshPass } from './DatamoshPass';
 import { DepthPass } from './DepthPass';
-import { popActive, rasterActive, raysActive, supportsDepth } from './depth';
+import { NeonPass } from './NeonPass';
+import { cloudActive, depthActive, neonActive, popActive, rasterActive, raysActive, supportsDepth } from './depth';
 import { moshActive, moshKey, supportsMosh } from './datamosh';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
@@ -360,6 +361,7 @@ export class StudioRenderer {
   private readonly layerLinks = new LayerLinks();
   private mosh: DatamoshPass | null = null;
   private depth: DepthPass | null = null;
+  private neon: NeonPass | null = null;
   private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
@@ -407,7 +409,7 @@ export class StudioRenderer {
     uTileOrigin: { value: 0 }, uTileAmount: { value: 0 }, uTileStyle: { value: 0 }, uTileGrout: { value: .12 }, uTileRelief: { value: .5 }, uTileJitter: { value: .3 }, uTileShine: { value: 0 },
     uTileGapOn: { value: 1 }, uTileGap: { value: new THREE.Color() },
   });
-  private readonly halos: { crt?: HaloPass; tiles?: HaloPass } = {};
+  private readonly halos: { crt?: HaloPass; tiles?: HaloPass; cloud?: HaloPass; neon?: HaloPass } = {};
   /** This frame's loop length in seconds, so LED flicker keeps its pace on long and short loops. */
   private loopSeconds = 10;
   /** Signal path: two targets the stages ping-pong between, shared by all layers and built on first use. */
@@ -900,8 +902,9 @@ export class StudioRenderer {
     if (revision === this.prepareRevision) await this.compileStrata(project);
     if (revision === this.prepareRevision && project.layers.some(layer => layer.visible && moshActive(layer))) await this.compileAhead([this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs]);
     const shown = (active: (layer: Layer) => boolean) => project.layers.some(layer => layer.visible && active(layer)), depth = () => this.depth ??= new DepthPass();
-    if (revision === this.prepareRevision && (shown(popActive) || shown(rasterActive) || shown(raysActive))) await this.compileAhead([
-      ...(shown(popActive) ? depth().popPrograms : []), ...(shown(rasterActive) ? depth().rasterPrograms : []), ...(shown(raysActive) ? depth().rayPrograms : [])]);
+    if (revision === this.prepareRevision && shown(depthActive)) await this.compileAhead([
+      ...(shown(popActive) ? depth().popPrograms : []), ...(shown(rasterActive) ? depth().rasterPrograms : []), ...(shown(raysActive) ? depth().rayPrograms : []),
+      ...(shown(cloudActive) ? [...depth().cloudPrograms, ...(this.halos.cloud ??= new HaloPass()).programs] : []), ...(shown(neonActive) ? [...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs] : [])]);
     this.assertUsable();
     for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && number(layer, 'layout', 0) < 2.5 && revision === this.prepareRevision) {
       await this.oilPattern.warm(oilPatternSeed(layer), () => new Promise(resolve => setTimeout(resolve, 4)),
@@ -1011,6 +1014,8 @@ export class StudioRenderer {
     { keys: ['moshAmount'], takes: supportsMosh, passes: () => colour(this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs) },
     { keys: ['popAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).popPrograms) },
     { keys: ['rasterAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rasterPrograms) },
+    { keys: ['cloudAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).cloudPrograms, ...(this.halos.cloud ??= new HaloPass()).programs) },
+    { keys: ['neonAmount'], takes: supportsDepth, passes: () => colour(...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs) },
     { keys: ['rayAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rayPrograms) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === 0, passes: () => colour(this.slit) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === TIME_MEDIAN, passes: () => colour(this.copy, this.timeMedian) },
@@ -1571,7 +1576,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const strata = strataActive(original) ? this.strataSource(layer, warped, wrapped, width, height) : warped;
       const lensed = lensActive(original) ? this.lensSource(original, layer, strata, wrapped, width, height) : strata;
       const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
-      const deep = popActive(original) || rasterActive(original) || raysActive(original) ? this.depthSource(original, layer, sorted, wrapped, width, height) : sorted;
+      const deep = depthActive(original) ? this.depthSource(original, layer, sorted, wrapped, width, height) : sorted;
       const finished = tilesActive(original) ? this.tileSource(original, layer, deep, wrapped, width, height) : deep;
       const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
       // Exports always use the full compositor; a live untouched Smoke Cloud does not need its cost at 4K.
@@ -1854,11 +1859,13 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     return (this.strata ??= new StrataPass()).render(source, settings, width, height, this.maxTargetSize, (m, t) => this.draw(m, t));
   }
 
-  /** Depth, Raster lines, then Light rays: on the layer's own colours, before anything rebuilds it from cells or damages its signal. */
+  /** Depth, Raster lines, Point cloud, Neon trails, then Light rays: on the layer's own colours, before anything rebuilds it from cells or damages its signal. */
   private depthSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
     const pass = this.depth ??= new DepthPass(), draw = (m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget) => this.draw(m, t);
     if (popActive(original)) source = pass.renderPop(source, layer.params, phase, width, height, draw);
     if (rasterActive(original)) source = pass.renderRaster(source, layer.params, layer.palette, phase, width, height, this.renderer, draw);
+    if (cloudActive(original)) source = this.spill('cloud', pass.renderCloud(source, layer.params, layer.palette, phase, width, height, this.renderer, draw), Math.min(1, layer.params.cloudAmount ?? 0) * (layer.params.cloudGlow ?? .4), .4, width, height);
+    if (neonActive(original)) source = this.spill('neon', (this.neon ??= new NeonPass()).render(source, layer.params, layer.palette, phase, width, height, draw), Math.min(1, layer.params.neonAmount ?? 0) * (layer.params.neonGlow ?? .45), .4, width, height);
     return raysActive(original) ? pass.renderRays(source, layer.params, phase, width, height, draw) : source;
   }
 
@@ -2212,7 +2219,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   }
 
   /** Light spilling off a lit screen, onto a target each screen keeps. */
-  private spill(of: 'crt' | 'tiles', source: THREE.Texture, amount: number, size: number, width: number, height: number): THREE.Texture {
+  private spill(of: 'crt' | 'tiles' | 'cloud' | 'neon', source: THREE.Texture, amount: number, size: number, width: number, height: number): THREE.Texture {
     if (amount <= 0) return source;
     return (this.halos[of] ??= new HaloPass()).render(source, amount, size, width, height, (program, output) => this.draw(program, output), this.tiling);
   }
@@ -2717,7 +2724,10 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.releaseJpeg();
     });
     for (const id of this.strataHolds.keys()) if (!project.layers.some(layer => layer.id === id)) this.strataHolds.delete(id);
-    this.rest('depth', !!this.depth && unused(popActive) && unused(rasterActive) && unused(raysActive), () => this.depth?.release());
+    this.rest('depth', !!(this.depth || this.neon) && unused(depthActive), () => {
+      this.depth?.release(); this.neon?.release();
+      for (const of of ['cloud', 'neon'] as const) { this.halos[of]?.dispose(); this.halos[of] = undefined; }
+    });
     this.rest('strata', !!this.strata && unused(strataActive), () => this.strata?.release());
     this.rest('sort', !!this.sortTargets && unused(sortActive), () => this.releaseSort());
     this.rest('solid', !!this.solid && unused(drawsSolid), () => { this.solid?.dispose(); this.solid = null; });
@@ -2914,7 +2924,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.depth?.dispose(); this.depth = null;
     this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs(); this.tile.dispose(); this.cellColour.dispose();
     for (const output of this.signalTargets ?? []) output.dispose();
-    this.halos.crt?.dispose(); this.halos.tiles?.dispose();
+    for (const halo of Object.values(this.halos)) halo?.dispose();
+    this.neon?.dispose(); this.neon = null;
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();
     this.releaseJpeg();
     for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) program.dispose();

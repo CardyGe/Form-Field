@@ -1,6 +1,6 @@
 import type { Layer, Project } from '../shared/types';
 import { moshActive } from '../rendering/datamosh';
-import { popActive, rasterActive, raysActive } from '../rendering/depth';
+import { cloudActive, neonActive, popActive, rasterActive, raysActive } from '../rendering/depth';
 import { feedbackActive } from '../rendering/feedback';
 import { printActive } from '../rendering/print-screen';
 import { signalActive } from '../rendering/signal';
@@ -46,6 +46,8 @@ export function layerTileBlocker(layer: Layer): string | null {
   }
   if (popActive(layer)) return `${n}: Depth can't use Tile Edges.`;
   if (rasterActive(layer)) return `${n}: Raster lines can't use Tile Edges.`;
+  if (cloudActive(layer)) return `${n}: Point cloud can't use Tile Edges.`;
+  if (neonActive(layer)) return `${n}: Neon trails can't use Tile Edges.`;
   if (raysActive(layer)) return `${n}: Light rays can't use Tile Edges.`;
   if (strataActive(layer)) return `${n}: Strata can't use Tile Edges.`;
   if (sortActive(layer)) return `${n}: Pixel sort can't use Tile Edges.`;
