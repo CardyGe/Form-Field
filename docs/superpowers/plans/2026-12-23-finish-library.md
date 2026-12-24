@@ -35,7 +35,7 @@ Skipped: own words in Characters (layer settings hold numbers only), Paint, the 
 ## Checks (24 Dec)
 - 317 presets, finish looks and Contours colours draw as in main; Greg's saved settings too. Changed on purpose: VHS, Databend Comb, Split Edges, Tiles shading.
 - Every control changes the picture. Every finish and new mode closes its loop exactly and draws the same in any frame order.
-- Added cost at 4K: Neon trails about 4 ms, Point cloud 1 to 2, Tiles 2 to 5 (was 6 to 10: 2 x 2 samples above 1440 lines).
+- Added cost at 4K, timed with another copy of the app running: Neon trails 8 to 9 ms, Point cloud 3 to 6 (earlier, on a quiet machine: 4 and 1 to 2). Tiles 2 to 5 (was 6 to 10: 2 x 2 samples above 1440 lines).
 - Point cloud settings are called `points...`: `cloudSize` belongs to Smoke Cloud. A test now refuses any such clash.
 - Contours' Spectrum stays colour 10; new palettes come after it.
 - Failing in main as well: verify-signal-path jpeg-glitch (seam), verify-colour-time stats-memory.
