@@ -183,13 +183,13 @@ export const KEY_PARAMETERS:ParameterDefinition[]=[
  */
 export const WARP_PARAMETERS:ParameterDefinition[]=[
  {key:'bendAmount',label:'Warp amount',min:0,max:1,step:0.005,default:0,section:'Material',description:'How far the picture is bent, as a share of the frame height. 0 is off.'},
- {key:'bendField',label:'Warp type',min:0,max:4,step:1,default:0,section:'Shape',description:'Waves, Noise, Ripple, Magnetic or Plasma.'},
+ {key:'bendField',label:'Warp type',min:0,max:9,step:1,default:0,section:'Shape',description:'Waves, Noise, Ripple, Magnetic, Plasma, Twirl, Lenses, Zigzag, Panels or Ribbed glass.'},
  {key:'bendScale',label:'Warp scale',min:0.25,max:12,step:0.01,default:3,section:'Shape',description:'How many bends fit across the frame.'},
  {key:'bendAngle',label:'Warp angle',min:-180,max:180,step:1,default:0,section:'Shape',description:'Direction of the bends, in degrees.'},
  {key:'bendCycles',label:'Warp cycles per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'Whole cycles the bends travel per loop; the loop closes exactly.'},
  {key:'bendDetail',label:'Warp detail',min:1,max:5,step:1,default:3,section:'Shape',description:'Layers of finer bends added on top.'},
- {key:'bendPoints',label:'Warp points',min:1,max:8,step:1,default:3,section:'Shape',description:'How many magnets pull and push in Magnetic.'},
- {key:'bendFalloff',label:'Warp falloff',min:0,max:1,step:0.01,default:0.5,section:'Shape',description:'How quickly a magnet fades with distance.'},
+ {key:'bendPoints',label:'Warp points',min:1,max:8,step:1,default:3,section:'Shape',description:'How many magnets, ripples or lenses there are.'},
+ {key:'bendFalloff',label:'Warp falloff',min:0,max:1,step:0.01,default:0.5,section:'Shape',description:'How quickly the bend fades with distance.'},
  {key:'bendChroma',label:'Warp colour fringe',min:0,max:1,step:0.01,default:0,section:'Material',description:'Bends red and blue by different amounts, so edges grow colour fringes.'},
 ];
 /**
@@ -197,7 +197,7 @@ export const WARP_PARAMETERS:ParameterDefinition[]=[
  */
 export const LIQUID_PARAMETERS:ParameterDefinition[]=[
  {key:'liquidAmount',label:'Liquid amount',min:0,max:1,step:0.005,default:0,section:'Material',description:'How far the picture is pushed along the currents. 0 is off.'},
- {key:'liquidStyle',label:'Liquid style',min:0,max:4,step:1,default:0,section:'Shape',description:'Swirl, Flow, Ridge, Vortex or Chaos.'},
+ {key:'liquidStyle',label:'Liquid style',min:0,max:7,step:1,default:0,section:'Shape',description:'Swirl, Flow, Ridge, Vortex, Chaos, Whirlpools, Melt or Marbled.'},
  {key:'liquidScale',label:'Liquid scale',min:0.25,max:8,step:0.01,default:2,section:'Shape',description:'Size of the currents.'},
  {key:'liquidSteps',label:'Flow steps',min:1,max:16,step:1,default:6,section:'Shape',description:'How many steps the picture follows the currents. More is smoother and slower.'},
  {key:'liquidDetail',label:'Liquid detail',min:1,max:5,step:1,default:3,section:'Shape',description:'Layers of finer currents added on top.'},
@@ -223,18 +223,20 @@ export const LUMA_WARP_PARAMETERS:ParameterDefinition[]=[
  */
 export const POLAR_PARAMETERS:ParameterDefinition[]=[
  {key:'polarAmount',label:'Polar amount',min:0,max:1,step:0.005,default:0,section:'Material',description:'How far the picture is wrapped. 0 is off.'},
- {key:'polarMode',label:'Polar type',min:0,max:1,step:1,default:0,section:'Shape',description:'Wraps the picture into a circle, or unrolls a circle into a strip.'},
+ {key:'polarMode',label:'Polar type',min:0,max:2,step:1,default:0,section:'Shape',description:'Wraps the picture into a circle, unrolls a circle into a strip, or lines an endless tunnel with it.'},
+ {key:'polarRepeats',label:'Polar repeats',min:1,max:12,step:1,default:1,section:'Shape',description:'How many times the picture goes round, each beside its mirror image.'},
  {key:'polarCentreX',label:'Polar centre X',min:-0.5,max:0.5,step:0.005,default:0,section:'Shape',description:'Horizontal position of the centre, as a share of the frame height.'},
  {key:'polarCentreY',label:'Polar centre Y',min:-0.5,max:0.5,step:0.005,default:0,section:'Shape',description:'Vertical position of the centre.'},
  {key:'polarTwist',label:'Polar twist',min:-4,max:4,step:0.01,default:0,section:'Shape',description:'Turns the picture further around the centre the further out it is.'},
+ {key:'polarTravel',label:'Tunnel travel per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'How far you fly down the tunnel per loop, in whole pictures and their mirrors. The loop closes exactly.'},
 ];
 /**
  * Mirror: reflects the picture into halves, quarters or wedges. Off by default (Mirror amount 0).
  */
 export const MIRROR_PARAMETERS:ParameterDefinition[]=[
  {key:'mirrorAmount',label:'Mirror amount',min:0,max:1,step:0.01,default:0,section:'Material',description:'How much of the mirrored picture shows. 0 is off.'},
- {key:'mirrorMode',label:'Mirror type',min:0,max:3,step:1,default:0,section:'Shape',description:'Left-right, top-bottom, four-way or kaleidoscope.'},
- {key:'mirrorSegments',label:'Mirror segments',min:2,max:16,step:1,default:6,section:'Shape',description:'Wedges in the kaleidoscope.'},
+ {key:'mirrorMode',label:'Mirror type',min:0,max:5,step:1,default:0,section:'Shape',description:'Left-right, top-bottom, four-way, kaleidoscope, mirrored tiles or triangles.'},
+ {key:'mirrorSegments',label:'Mirror segments',min:2,max:16,step:1,default:6,section:'Shape',description:'Wedges in the kaleidoscope, or how small Tiles and Triangles are.'},
  {key:'mirrorAngle',label:'Mirror angle',min:-180,max:180,step:1,default:0,section:'Shape',description:'Turns the mirror lines, in degrees.'},
  {key:'mirrorTurns',label:'Mirror turns per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'Whole turns the mirror makes per loop; the loop closes exactly.'},
 ];

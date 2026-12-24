@@ -11,13 +11,13 @@ import { LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, WARP_KEYS } from 
 import { imageFit, sourceViewMatrix } from './source-view';
 import type { Layer } from '../shared/types';
 
-export const WARP_FIELDS = ['Waves', 'Noise', 'Ripple', 'Magnetic', 'Plasma'];
-export const LIQUID_STYLES = ['Swirl', 'Flow', 'Ridge', 'Vortex', 'Chaos'];
+export const WARP_FIELDS = ['Waves', 'Noise', 'Ripple', 'Magnetic', 'Plasma', 'Twirl', 'Lenses', 'Zigzag', 'Panels', 'Ribbed glass'];
+export const LIQUID_STYLES = ['Swirl', 'Flow', 'Ridge', 'Vortex', 'Chaos', 'Whirlpools', 'Melt', 'Marbled'];
 export const LUMA_SOURCES = ['This layer', 'Layer below'];
 export const LUMA_CHANNELS = ['Brightness', 'Red', 'Green', 'Blue', 'Saturation'];
 export const LUMA_MODES = ['Push', 'Edges', 'Contours'];
-export const POLAR_MODES = ['To circle', 'Unroll'];
-export const MIRROR_MODES = ['Left-right', 'Top-bottom', 'Four-way', 'Kaleidoscope'];
+export const POLAR_MODES = ['To circle', 'Unroll', 'Tunnel'];
+export const MIRROR_MODES = ['Left-right', 'Top-bottom', 'Four-way', 'Kaleidoscope', 'Tiles', 'Triangles'];
 
 const AMOUNTS = ['bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount'];
 const TAU = Math.PI * 2;
@@ -46,11 +46,16 @@ export function warpControlVisible(layer: Pick<Layer, 'params' | 'modulations' |
   const p = layer.params;
   switch (key) {
     case 'bendDetail': return Math.round(p.bendField ?? 0) === 1;
-    case 'bendPoints': case 'bendFalloff': { const f = Math.round(p.bendField ?? 0); return f === 2 || f === 3; }
-    case 'bendAngle': return Math.round(p.bendField ?? 0) === 0;
+    case 'bendPoints': return [2, 3, 6].includes(Math.round(p.bendField ?? 0));
+    case 'bendFalloff': return [2, 3, 5].includes(Math.round(p.bendField ?? 0));
+    case 'bendScale': return Math.round(p.bendField ?? 0) !== 5;
+    case 'bendAngle': return [0, 7, 8, 9].includes(Math.round(p.bendField ?? 0));
+    case 'liquidDetail': return ![5, 7].includes(Math.round(p.liquidStyle ?? 0));
     case 'liquidTrail': return Math.round(p.liquidStyle ?? 0) === 1;
     case 'lumaWarpAngle': return Math.round(p.lumaWarpMode ?? 0) === 0;
-    case 'mirrorSegments': return Math.round(p.mirrorMode ?? 0) === 3;
+    case 'mirrorSegments': return Math.round(p.mirrorMode ?? 0) >= 3;
+    case 'polarRepeats': return Math.round(p.polarMode ?? 0) !== 1;
+    case 'polarTravel': return Math.round(p.polarMode ?? 0) === 2;
     default: return true;
   }
 }
@@ -187,12 +192,42 @@ vec2 spiralCurrent(vec2 p) {
   return vec2(-p.y, p.x) / sqrt(r * r + .01) * (.5 + .25 * cos(TAU * uLiquidScale * r - uLiquidTurn));
 }
 
+/** Whirlpools: one in every cell of a loose grid, each turning its own way, still at its rim. */
+vec2 whirlpools(vec2 p) {
+  vec2 q = p * uLiquidScale + uSeed * .31, home = floor(q), v = vec2(0.);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 cell = home + vec2(i, j);
+    float a = latticeValue(cell + 5.), b = latticeValue(cell + 51.);
+    vec2 d = q - cell - .5 - .28 * vec2(cos(TAU * a + uLiquidTurn), sin(TAU * b + uLiquidTurn));
+    float r = length(d);
+    v += vec2(-d.y, d.x) / max(r, .02) * smoothstep(0., .12, r) * exp(-r * r * 5.) * (latticeValue(cell + 97.) < .5 ? -1. : 1.) * 1.5;
+  }
+  return v;
+}
+
+/** Melt: the picture runs down in drips, each column at its own pace. Reads climb, so what is above slides down. */
+vec2 meltCurrent(vec2 p) {
+  vec2 orbit = .35 * vec2(cos(uLiquidTurn), sin(uLiquidTurn));
+  float run = 0., amplitude = .6, frequency = uLiquidScale * 2.;
+  for (int i = 0; i < uLiquidDetail; i++) { run += amplitude * (sloped(vec2(p.x * frequency, uSeed * .37 + float(i) * 13.) + orbit).x * .5 + .5); amplitude *= .5; frequency *= 2.1; }
+  return vec2(.08 * sin(p.y * 9. + run * 6.), smoothstep(.34, .72, run) * 1.5);
+}
+
+/** Marbled: a comb drawn one way and then the other through floating ink. */
+vec2 marbledCurrent(vec2 p) {
+  float k = TAU * uLiquidScale * .6;
+  return .8 * vec2(sin(k * p.y + 1.4 * sin(k * .5 * p.x + uLiquidTurn) + uSeed), .75 * sin(k * p.x + 1.4 * sin(k * .5 * p.y - uLiquidTurn) + uSeed * 1.7));
+}
+
 vec2 liquidCurrent(vec2 p) {
   vec2 v;
   if (uLiquidStyle == 0) v = swirlCurrent(p);
   else if (uLiquidStyle == 1) v = swirlCurrent(p) + uLiquidDrift * .6;
   else if (uLiquidStyle == 2) v = ridgeFrom(liquidNoise(p), .0025);
   else if (uLiquidStyle == 3) v = swirlCurrent(p) + spiralCurrent(p);
+  else if (uLiquidStyle == 5) v = whirlpools(p);
+  else if (uLiquidStyle == 6) v = meltCurrent(p);
+  else if (uLiquidStyle == 7) v = marbledCurrent(p);
   else {
     // Chaos is Ridge plus Vortex. The ridges are read at a position they have already moved, once,
     // and Swirl shares the first noise read.
@@ -301,6 +336,7 @@ uniform vec2 uLumaDirection;
 uniform float uLumaAmount, uLumaSoft, uLumaChroma;
 uniform int uLumaSource, uLumaMode;
 uniform vec2 uPolarCentre;
+uniform float uPolarRepeats, uPolarTravel;
 uniform float uPolarAmount, uPolarTwist, uMirrorAmount, uMirrorTurn;
 uniform int uPolarMode, uMirrorMode, uMirrorSegments;
 uniform mat3 uLayerView, uLayerInverse;
@@ -381,11 +417,57 @@ vec2 plasmaField(vec2 p) {
   return vec2(a, b) * .25 * .7071;
 }
 
+/** Twirl: the picture wound about the middle, tightest at the centre, winding and unwinding a little. The one field
+ * worked out as a true turn, so it takes the amount itself. */
+vec2 twirlMove(vec2 p) {
+  float r = length(p), turn = uBendAmount * 9. * (.72 + .28 * cos(uBendTurn)) * exp(-r * r * mix(1.2, 12., uBendFalloff));
+  float c = cos(turn), s = sin(turn);
+  return vec2(c * p.x - s * p.y, s * p.x + c * p.y) - p;
+}
+
+/** Lenses: round glass balls that drift slowly and magnify what lies under them. The nearest one wins. */
+vec2 lensesField(vec2 p) {
+  float size = min(.62 / sqrt(uBendScale), .45), best = 1e9;
+  vec2 to = vec2(0.);
+  for (int i = 0; i < uBendCount; i++) {
+    float turn = uBendTurn + float(i) * 2.4;
+    vec2 d = p - pointAt(i) - .12 * vec2(cos(turn), sin(turn) * .8);
+    float r = length(d) / (size * (.6 + .4 * fract(float(i) * .618 + .3)));
+    if (r < best) { best = r; to = d; }
+  }
+  if (best >= 1.) return vec2(0.);
+  // Magnified in the middle and squeezed up at the rim. Pushed hard it turns the picture over, as a real ball does.
+  return -to * 4.6 * sqrt(1. - best * best);
+}
+
+/** Zigzag: chevrons across the chosen direction, their points a little rounded. */
+vec2 zigzagField(vec2 p) {
+  float x = p.x * uBendDirection.x + p.y * uBendDirection.y, wave = asin(.985 * sin(TAU * uBendScale * x + uBendTurn + uSeed)) / 1.4;
+  return vec2(-uBendDirection.y, uBendDirection.x) * wave * .8;
+}
+
+/** Panels: strips along the chosen direction, each sliding its own way and back. */
+vec2 panelsField(vec2 p) {
+  float strip = floor(dot(p, vec2(-uBendDirection.y, uBendDirection.x)) * uBendScale * 2. + uSeed);
+  float own = latticeValue(vec2(strip, 7.)), pace = 1. + floor(latticeValue(vec2(strip, 23.)) * 2.);
+  return uBendDirection * sin(pace * uBendTurn + TAU * own) * mix(.35, 1., latticeValue(vec2(strip, 41.)));
+}
+
+/** Ribbed glass: upright rods, each a strong lens across itself, sliding past the picture. */
+vec2 ribbedField(vec2 p) {
+  float x = dot(p, uBendDirection) * uBendScale * 2.5 + uBendTurn / TAU, l = fract(x) - .5;
+  return uBendDirection * -l * 1.5 * (.35 + .65 * 4. * l * l);
+}
+
 vec2 bendField(vec2 p) {
   if (uBendField == 0) return wavesField(p) * WAVES_GAIN;
   if (uBendField == 1) return withinReach(noiseField(p) * NOISE_GAIN);
   if (uBendField == 2) return rippleField(p);
   if (uBendField == 3) return magneticField(p);
+  if (uBendField == 6) return lensesField(p);
+  if (uBendField == 7) return zigzagField(p);
+  if (uBendField == 8) return panelsField(p);
+  if (uBendField == 9) return ribbedField(p);
   return withinReach(plasmaField(p) * PLASMA_GAIN);
 }
 
@@ -511,6 +593,24 @@ vec2 mirrorUv(vec2 uv) {
     ax = E * dot(e, ax) + T * dot(t, ax);
     ay = E * dot(e, ay) + T * dot(t, ay);
     p = E * r;
+  } else if (uMirrorMode == 4) {
+    // Tiles: every square of the grid is the middle one, turned over at each line.
+    float side = 2.4 / float(uMirrorSegments);
+    vec2 cell = floor(p / side + .5), flip = 1. - 2. * mod(abs(cell), 2.);
+    p = (p - cell * side) * flip; ax *= flip; ay *= flip;
+  } else if (uMirrorMode == 5) {
+    // Triangles: reflected in the sides of the middle triangle until it lies inside. Every reflection brings it nearer.
+    float inside = .9 / float(uMirrorSegments);
+    for (int i = 0; i < 48; i++) {
+      bool out_ = false;
+      for (int k = 0; k < 3; k++) {
+        float a = TAU * float(k) / 3. + PI * .5;
+        vec2 n = vec2(cos(a), sin(a));
+        float d = dot(p, n) - inside;
+        if (d > 0.) { p -= 2. * d * n; ax -= 2. * dot(ax, n) * n; ay -= 2. * dot(ay, n) * n; out_ = true; }
+      }
+      if (!out_) break;
+    }
   } else {
     vec2 flip = vec2(uMirrorMode != 1 && p.x > 0. ? -1. : 1., uMirrorMode != 0 && p.y < 0. ? -1. : 1.);
     p *= flip; ax *= flip; ay *= flip;
@@ -527,7 +627,19 @@ vec2 mirrorUv(vec2 uv) {
 vec2 polarUv(vec2 uv) {
   vec2 frame = vec2(uAspect, 1.), ax = readDx * frame, ay = readDy * frame, target, tx, ty;
   float reach = length(.5 * frame + abs(uPolarCentre));
-  if (uPolarMode == 0) {
+  if (uPolarMode == 2) {
+    // Tunnel: depth is the log of the radius, so the picture keeps its shape all the way in. It repeats every 2, there
+    // and back, so whole loops of travel close; a twist winds it into a spiral.
+    vec2 p = (uv - .5) * frame - uPolarCentre;
+    float r = length(p), safe = max(r, .012), depth = log(reach / safe) * uPolarRepeats / PI, turn = r > 0. ? atan(p.x, p.y) : 0.;
+    float angle = turn + PI * uPolarTwist * depth / uPolarRepeats, wrapped = mod(angle + PI, TAU) - PI, side = wrapped < 0. ? -1. : 1.;
+    vec2 outward = p / safe, around = vec2(p.y, -p.x) / (safe * safe);
+    vec2 in_ = -vec2(dot(outward, ax), dot(outward, ay)) / safe * uPolarRepeats / PI * step(.012, r);
+    vec2 turns = vec2(dot(around, ax), dot(around, ay)) + PI * uPolarTwist / uPolarRepeats * in_;
+    target = vec2(abs(wrapped) / PI * uPolarRepeats, depth + uPolarTravel);
+    tx = vec2(side * turns.x / PI * uPolarRepeats, in_.x);
+    ty = vec2(side * turns.y / PI * uPolarRepeats, in_.y);
+  } else if (uPolarMode == 0) {
     vec2 p = (uv - .5) * frame - uPolarCentre;
     // The floor keeps the footprint finite at the centre, where every angle meets.
     float r = length(p), safe = max(r, .5 / uResolution.y);
@@ -536,9 +648,9 @@ vec2 polarUv(vec2 uv) {
     vec2 outward = p / safe, around = vec2(p.y, -p.x) / (safe * safe);
     float rx = dot(outward, ax), ry = dot(outward, ay);
     float turnX = dot(around, ax) + TAU * uPolarTwist * rx / reach, turnY = dot(around, ay) + TAU * uPolarTwist * ry / reach;
-    target = vec2(abs(wrapped) / PI, r / reach);
-    tx = vec2(side * turnX / PI, rx / reach);
-    ty = vec2(side * turnY / PI, ry / reach);
+    target = vec2(abs(wrapped) / PI * uPolarRepeats, r / reach);
+    tx = vec2(side * turnX / PI * uPolarRepeats, rx / reach);
+    ty = vec2(side * turnY / PI * uPolarRepeats, ry / reach);
   } else {
     // Unroll: across the frame is the angle and up the frame is the radius.
     float r = uv.y * reach, angle = (uv.x - .5) * TAU + TAU * uPolarTwist * uv.y;
@@ -597,7 +709,7 @@ vec2 laterUv(vec2 uv) {
   vec2 frame = vec2(uAspect, 1.), moved = uv;
   // Warp: amount 1 moves a pixel at most half the frame height.
   if (uBendAmount > 0.) {
-    vec2 move = bendField((moved - .5) * frame) * uBendAmount * .5 / frame;
+    vec2 from = (moved - .5) * frame, move = (uBendField == 5 ? twirlMove(from) : bendField(from) * uBendAmount * .5) / frame;
     moved += move;
     warpFringe += move * uBendChroma * .08;
   }
@@ -723,7 +835,11 @@ void addTail(vec2 uv, vec2 footprint, float weight, inout Gathered sum, inout fl
  * screen derivative. With them, the turn or reflection they apply is taken out first: it moves pixels without
  * squeezing them, so a reflected side filters exactly like the kept side at every mirror angle. */
 vec2 footprintOf(vec2 at) {
-  if (!reshaped) return fwidth(at) * uResolution;
+  if (!reshaped) {
+    vec2 wide = fwidth(at) * uResolution;
+    // Lenses, Panels and Ribbed glass break the picture at their edges. A jump there is a cut, not a squeeze.
+    return uBendAmount > 0. && (uBendField == 6 || uBendField >= 8) && max(wide.x, wide.y) > 12. ? vec2(1.) : wide;
+  }
   vec2 tail = at - readHead;
   vec2 x = (readDx + moveDx + dFdx(tail)) * uResolution, y = (readDy + moveDy + dFdy(tail)) * uResolution;
   vec2 bx = readDx * uResolution, by = readDy * uResolution;

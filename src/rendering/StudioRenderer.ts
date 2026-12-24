@@ -371,7 +371,7 @@ export class StudioRenderer {
     uCurrent: { value: null }, uCurrentCover: { value: new THREE.Vector2(1, 1) }, uCurrentScale: { value: new THREE.Vector4() },
     uDriver: { value: null }, uLumaAmount: { value: 0 }, uLumaSource: { value: 0 }, uLumaMode: { value: 0 },
     uLumaDirection: { value: new THREE.Vector2(0, 1) }, uLumaSoft: { value: .2 }, uLumaChroma: { value: 0 },
-    uPolarAmount: { value: 0 }, uPolarMode: { value: 0 }, uPolarCentre: { value: new THREE.Vector2() }, uPolarTwist: { value: 0 },
+    uPolarAmount: { value: 0 }, uPolarMode: { value: 0 }, uPolarCentre: { value: new THREE.Vector2() }, uPolarTwist: { value: 0 }, uPolarRepeats: { value: 1 }, uPolarTravel: { value: 0 },
     uMirrorAmount: { value: 0 }, uMirrorMode: { value: 0 }, uMirrorSegments: { value: 6 }, uMirrorTurn: { value: 0 },
     uLayerView: { value: new THREE.Matrix3() }, uLayerInverse: { value: new THREE.Matrix3() }, uLayerMoved: { value: 0 }, uLayerBounded: { value: 0 }, uLayerExtent: { value: new THREE.Vector2(1, 1) }, uPictureInset: { value: new THREE.Vector2(0, 0) },
   });
@@ -1720,6 +1720,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uPolarAmount.value = polar; u.uPolarMode.value = Math.round(number(layer, 'polarMode', 0));
     (u.uPolarCentre.value as THREE.Vector2).set(number(layer, 'polarCentreX', 0), -number(layer, 'polarCentreY', 0));
     u.uPolarTwist.value = number(layer, 'polarTwist', 0);
+    u.uPolarRepeats.value = Math.max(1, Math.round(number(layer, 'polarRepeats', 1)));
+    // The tunnel repeats every two pictures, so whole journeys only and the loop closes.
+    u.uPolarTravel.value = Math.round(number(layer, 'polarTravel', 1)) * phase / Math.PI;
     u.uMirrorAmount.value = mirror; u.uMirrorMode.value = Math.round(number(layer, 'mirrorMode', 0));
     u.uMirrorSegments.value = Math.max(2, Math.round(number(layer, 'mirrorSegments', 6)));
     // Whole turns only, so the loop closes.
