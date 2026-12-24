@@ -9,7 +9,7 @@
 import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 
-export const SPLIT_SHAPES = ['Straight', 'Lens', 'Edges', 'Wave'];
+export const SPLIT_SHAPES = ['Straight', 'Lens', 'Edges', 'Wave', 'Twist', 'Bands'];
 export const SPLIT_ORDERS = ['RGB', 'GBR', 'BRG', 'RBG', 'GRB', 'BGR'];
 
 /** Index 0 takes its stops from the layer's own palette. The others run dark to bright. */
@@ -24,6 +24,15 @@ export const GRADIENT_PALETTES: { name: string; stops: string[] }[] = [
   { name: 'Blood', stops: ['#0d0000', '#80000d', '#ff801a'] },
   { name: 'Deep', stops: ['#00051a', '#006699', '#80f2e6'] },
   { name: 'Acid', stops: ['#1a0026', '#99ff00', '#ff4de6'] },
+  { name: 'Thermal', stops: ['#00000f', '#2b0a8a', '#c4127d', '#ff5a1f', '#ffc83d', '#ffffff'] },
+  { name: 'Sunset', stops: ['#0b0726', '#5a1a7b', '#e0365e', '#ff8a3c', '#ffe08a'] },
+  { name: 'Aurora', stops: ['#020814', '#0b3d6c', '#12b67c', '#7dffb0', '#c77dff', '#ffe6ff'] },
+  { name: 'Spectrum', stops: ['#1a0033', '#3b1fff', '#00c2ff', '#1dff8a', '#ffe600', '#ff3b1f'] },
+  { name: 'Oil slick', stops: ['#050409', '#4a0f7e', '#0f9fac', '#f0479e', '#f7b733', '#d9fff5'] },
+  { name: 'Candy', stops: ['#1b0b4b', '#ff2e88', '#ff9ecb', '#7be8ff', '#ffffff'] },
+  { name: 'Furnace', stops: ['#0a0310', '#5a0f3b', '#d8301a', '#ffa52e', '#fff3c4'] },
+  { name: 'Ice', stops: ['#01030f', '#0d2b8b', '#2f8ff0', '#9fe3ff', '#ffffff'] },
+  { name: 'Poison', stops: ['#060010', '#4a0095', '#a000ff', '#39ff14', '#f2ff9e'] },
 ];
 
 /** A tiled pattern's source is a tile, not the frame, so it takes no Split or Gradient Map. */
@@ -48,9 +57,9 @@ export function splitControlVisible(layer: Pick<Layer, 'params' | 'modulations' 
   const p = layer.params, shape = Math.round(p.splitShape ?? 0);
   if (key === 'splitBlocks' || key === 'splitChance') return Math.round(p.splitOrder ?? 0) > 0;
   if (!live(layer, 'splitAmount')) return false;
-  if (key === 'splitAngle') return shape !== 1;
+  if (key === 'splitAngle') return shape !== 1 && shape !== 4;
   if (key === 'splitThreshold') return shape === 2;
-  if (key === 'splitWaves' || key === 'splitTravel') return shape === 3;
+  if (key === 'splitWaves' || key === 'splitTravel') return shape === 3 || shape === 5;
   return true;
 }
 
@@ -105,9 +114,9 @@ uniform vec2 uSplitDirection;
 uniform int uSplitCount;
 uniform float uSplitOffsets[15];
 uniform vec3 uSplitWeights[15];
-uniform float uGradMix, uGradMidpoint, uGradShift, uGradKeep;
+uniform float uGradMix, uGradMidpoint, uGradShift, uGradKeep, uGradRepeat;
 uniform int uGradCount;
-uniform vec3 uGradStops[6];
+uniform vec3 uGradStops[8];
 uniform vec3 uGradeWb, uShadowColour, uHighlightColour;
 uniform float uShadowTint, uHighlightTint;
 uniform float uKeyMix, uKeyMode, uKeyLow, uKeyHigh, uKeySoft, uKeyHue, uKeyHueRange, uKeyInvert;
@@ -127,17 +136,34 @@ float edgeStrength(vec2 uv) {
   return length(vec2(c + 2. * f + i - a - 2. * d - g, a + 2. * b + c - g - 2. * h - i)) / 4.;
 }
 
-/** Split direction and strength here, in height units, at most length 1. */
+float splitHash(vec2 cell) {
+  vec3 p = fract(vec3(cell.xyx) * .1031 + uSeed * .0137);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float edgeGate(vec2 uv) { return smoothstep(uSplitThreshold, uSplitThreshold + .2, edgeStrength(uv)); }
+
+/** Split direction and strength here, in height units. Edges pulls everywhere and is gated per read. */
 vec2 splitField(vec2 uv) {
   if (uSplitShape < .5) return uSplitDirection;
-  if (uSplitShape < 1.5) {
+  bool twist = uSplitShape > 3.5 && uSplitShape < 4.5;
+  if (uSplitShape < 1.5 || twist) {
     // A tiled frame needs the push to meet itself at the edge, so it eases to
     // zero there; near the centre the two forms are the same.
     vec2 q = uv - .5;
     vec2 p = uTile > .5 ? sin(TAU * q) / TAU : q;
-    return p * vec2(uAspect, 1.) / (.5 * length(vec2(uAspect, 1.)));
+    p = p * vec2(uAspect, 1.) / (.5 * length(vec2(uAspect, 1.)));
+    return twist ? 1.8 * vec2(-p.y, p.x) : p;
   }
-  if (uSplitShape < 2.5) return uSplitDirection * smoothstep(uSplitThreshold, uSplitThreshold + .2, edgeStrength(uv));
+  if (uSplitShape < 2.5) return uSplitDirection;
+  if (uSplitShape > 4.5) {
+    // Bands of uneven height, about half of them pulled, each its own way. They jump to new places a whole number of
+    // times per loop.
+    float slots = max(1., 8. * abs(uSplitTravel)), slot = uSplitTravel == 0. ? 0. : mod(floor(uPhase / TAU * slots + .001), slots);
+    float y = uv.y * uSplitWaves * 3., band = floor(y + .8 * splitHash(vec2(floor(y), slot + 17.)));
+    float pull = splitHash(vec2(band, slot + 41.));
+    return pull < .4 ? vec2(0.) : uSplitDirection * (pull < .7 ? -1. : 1.) * mix(.4, 1.8, splitHash(vec2(band, slot + 71.)));
+  }
   return uSplitDirection * sin(TAU * (uSplitWaves * uv.y + uSplitTravel * uPhase / TAU));
 }
 
@@ -145,8 +171,14 @@ vec4 splitStage(vec2 uv) {
   vec2 reach = splitField(uv) * uSplitAmount / 1080. / vec2(uAspect, 1.);
   vec3 covered = vec3(0.), light = vec3(0.);
   float alpha = 0., peak = 0.;
+  // Edges: a read moves when there is an edge here or where it reads, so the light an edge gives up always lands.
+  bool edges = uSplitShape > 1.5 && uSplitShape < 2.5;
+  float here = edges ? edgeGate(uv) : 0.;
+  vec4 still = edges ? tap(uv) : vec4(0.);
   for (int i = 0; i < uSplitCount; i++) {
-    vec4 s = tap(uv + reach * uSplitOffsets[i]);
+    vec2 at = uv + reach * uSplitOffsets[i];
+    vec4 s = tap(at);
+    if (edges) s = mix(still, s, max(here, edgeGate(at)));
     alpha += s.a * uSplitWeights[i].g;
     // Light with no coverage has no straight colour to bound, so it passes as it is.
     if (s.a > .001) { covered += s.rgb * uSplitWeights[i]; peak = max(peak, max(s.r, max(s.g, s.b)) / s.a); }
@@ -156,12 +188,6 @@ vec4 splitStage(vec2 uv) {
   // can outrun coverage. Straight colour stays within the brightest straight
   // colour among the samples, which keeps over-range light and adds no fringe.
   return vec4(min(covered, vec3(alpha * peak)) + light, alpha);
-}
-
-float blockHash(vec2 cell) {
-  vec3 p = fract(vec3(cell.xyx) * .1031 + uSeed * .0137);
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
 }
 
 vec3 permute(vec3 c) {
@@ -177,7 +203,7 @@ vec3 orderStage(vec3 c, vec2 uv) {
   if (uSplitBlocks > .5) {
     // A whole number of near-square blocks, so the grid also fits a tiled frame.
     vec2 grid = vec2(max(1., floor(uSplitBlocks * uAspect + .5)), uSplitBlocks);
-    if (blockHash(floor(fract(uv) * grid)) >= uSplitChance) return c;
+    if (splitHash(floor(fract(uv) * grid)) >= uSplitChance) return c;
   }
   return permute(c);
 }
@@ -194,7 +220,7 @@ float foldTone(float t) {
 vec3 gradientColour(float t) {
   float x = t * float(uGradCount - 1);
   vec3 a = uGradStops[0], b = uGradStops[0];
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 7; i++) {
     if (i + 1 < uGradCount && x >= float(i)) { a = uGradStops[i]; b = uGradStops[i + 1]; }
   }
   float seg = min(floor(x), float(uGradCount - 2));
@@ -208,7 +234,7 @@ vec4 gradientStage(vec4 c) {
   vec3 straight = c.rgb / c.a;
   float l = luma(straight);
   float tone = pow(pow(clamp(l, 0., 1.), 1. / 2.2), log(.5) / log(uGradMidpoint));
-  vec3 mapped = gradientColour(foldTone(tone + uGradShift));
+  vec3 mapped = gradientColour(foldTone(tone * uGradRepeat + uGradShift));
   mapped *= uGradKeep > .5 ? l / max(luma(mapped), .0001) : max(l, 1.);
   return vec4(mix(straight, mapped, uGradMix) * c.a, c.a);
 }

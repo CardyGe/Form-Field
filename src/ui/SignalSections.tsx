@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { CRT_KEYS, DATABEND_KEYS, DROP_KEYS, JPEG_KEYS, VHS_KEYS } from '../core/finishing';
-import { CRT_BEZELS, CRT_MASKS, DATABEND_AXES, DATABEND_MODES, DROP_FILLS, signalControlVisible } from '../rendering/signal';
+import { CRT_BEZELS, CRT_MASKS, CRT_PHOSPHORS, DATABEND_AXES, DATABEND_MODES, DROP_FILLS, signalControlVisible } from '../rendering/signal';
 import { ChoiceParameter, Parameter } from './LayerControls';
 import type { WarpSectionProps } from './WarpSections';
 
@@ -9,6 +9,7 @@ const CHOICES: Record<string, string[]> = {
   dropFill: DROP_FILLS,
   crtMask: CRT_MASKS,
   crtBezel: CRT_BEZELS,
+  crtPhosphor: CRT_PHOSPHORS,
   databendMode: DATABEND_MODES,
   databendAxis: DATABEND_AXES,
 };

@@ -128,12 +128,12 @@ export const PRINT_PARAMETERS:ParameterDefinition[]=[
  */
 export const SPLIT_PARAMETERS:ParameterDefinition[]=[
  {key:'splitAmount',label:'Split amount',min:0,max:64,step:.25,default:0,section:'Material',description:'How far the colour channels are pulled apart, in pixels at 1080 lines. 0 is off.'},
- {key:'splitShape',label:'Split shape',min:0,max:3,step:1,default:0,section:'Material',description:'Straight pulls one way, Lens pulls from the centre, Edges only where tone changes, Wave in rippling bands.'},
- {key:'splitAngle',label:'Split angle',min:-180,max:180,step:1,default:0,section:'Material',description:'Direction of a Straight, Edges or Wave split, in degrees.'},
+ {key:'splitShape',label:'Split shape',min:0,max:5,step:1,default:0,section:'Material',description:'Straight pulls one way, Lens pulls from the centre, Edges only where tone changes, Wave in rippling bands, Twist turns about the centre, Bands jumps in strips.'},
+ {key:'splitAngle',label:'Split angle',min:-180,max:180,step:1,default:0,section:'Material',description:'Direction of a Straight, Edges, Wave or Bands split, in degrees.'},
  {key:'splitSamples',label:'Colour smoothness',min:3,max:15,step:1,default:3,section:'Material',description:'How many steps the split is drawn in. 3 gives pure red, green and blue; more is a smooth rainbow.'},
  {key:'splitThreshold',label:'Edge threshold',min:0,max:1,step:.01,default:.15,section:'Material',description:'How strong an edge must be before Edges splits it.'},
- {key:'splitWaves',label:'Waves',min:1,max:24,step:1,default:4,section:'Material',description:'Number of ripples across the frame for the Wave shape.'},
- {key:'splitTravel',label:'Wave travel per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'Whole ripples the Wave shape slides per loop; the loop closes exactly.'},
+ {key:'splitWaves',label:'Waves',min:1,max:24,step:1,default:4,section:'Material',description:'Ripples across the frame for Wave, or strips for Bands.'},
+ {key:'splitTravel',label:'Wave travel per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'Whole ripples Wave slides per loop, or eight jumps of Bands for each. The loop closes exactly.'},
  {key:'splitOrder',label:'Channel order',min:0,max:5,step:1,default:0,section:'Material',description:'Which colour channel goes where: RGB leaves them alone, the others swap them.'},
  {key:'splitBlocks',label:'Order blocks',min:0,max:64,step:1,default:0,section:'Material',description:'Breaks the frame into blocks, this many per frame height, each of which may swap its channel order. 0 swaps the whole frame.'},
  {key:'splitChance',label:'Block chance',min:0,max:1,step:.01,default:.5,section:'Material',description:'Share of blocks that swap their channel order.'},
@@ -144,8 +144,9 @@ export const SPLIT_PARAMETERS:ParameterDefinition[]=[
  */
 export const GRADIENT_PARAMETERS:ParameterDefinition[]=[
  {key:'gradMix',label:'Gradient map',min:0,max:1,step:.01,default:0,section:'Material',description:'Blends from the layer\'s colour to its brightness mapped onto a gradient. 0 is off.'},
- {key:'gradPalette',label:'Gradient colours',min:0,max:9,step:1,default:0,section:'Material',description:'0 uses the layer palette, sorted dark to bright; the others are ready-made gradients.'},
+ {key:'gradPalette',label:'Gradient colours',min:0,max:18,step:1,default:0,section:'Material',description:'0 uses the layer palette, sorted dark to bright; the others are ready-made gradients.'},
  {key:'gradMidpoint',label:'Gradient midpoint',min:.05,max:.95,step:.01,default:.5,section:'Material',description:'The brightness that lands halfway along the gradient. Lower brightens the result; higher darkens it.'},
+ {key:'gradRepeat',label:'Gradient repeats',min:1,max:8,step:1,default:1,section:'Material',description:'Runs through the gradient this many times from dark to bright, back and forth, for contour bands of colour.'},
  {key:'gradOffset',label:'Gradient offset',min:0,max:1,step:.01,default:0,section:'Material',description:'Slides the gradient round; a full turn returns to the start.'},
  {key:'gradCycles',label:'Gradient cycles per loop',min:-8,max:8,step:1,default:0,section:'Motion',description:'Whole turns the gradient makes per loop; the loop closes exactly.'},
  {key:'gradKeep',label:'Keep brightness',min:0,max:1,step:1,default:0,section:'Material',description:'Off: the gradient sets the brightness. On: the layer keeps its own brightness and takes only the gradient\'s colour.'},
@@ -275,11 +276,11 @@ export const TILE_PARAMETERS:ParameterDefinition[]=[
 /** VHS: worn videotape with wobbling lines, bleeding colour, noise bands and a torn bottom edge. Off by default (VHS 0). */
 export const VHS_PARAMETERS:ParameterDefinition[]=[
  {key:'vhsAmount',label:'VHS',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to worn videotape. 0 is off.'},
- {key:'vhsTracking',label:'Tracking wobble',min:0,max:1,step:0.01,default:0.4,section:'Material',description:'How far lines wobble sideways.'},
+ {key:'vhsTracking',label:'Tracking wobble',min:0,max:1,step:0.01,default:0.4,section:'Material',description:'How far lines wobble, and how often they tear.'},
  {key:'vhsBleed',label:'Colour bleed',min:0,max:1,step:0.01,default:0.5,section:'Material',description:'How far colour smears sideways from edges.'},
- {key:'vhsNoise',label:'Noise bands',min:0,max:1,step:0.01,default:0.3,section:'Material',description:'Strength of the noisy bands drifting through the picture.'},
+ {key:'vhsNoise',label:'Noise bands',min:0,max:1,step:0.01,default:0.3,section:'Material',description:'Grain, noisy bands and white dropouts.'},
  {key:'vhsHeadSwitch',label:'Head switching',min:0,max:1,step:0.01,default:0.4,section:'Material',description:'How torn and shifted the bottom edge of the picture is.'},
- {key:'vhsAge',label:'Tape age',min:0,max:1,step:0.01,default:0.3,section:'Material',description:'Overall wear: fade, grain and drift.'},
+ {key:'vhsAge',label:'Tape age',min:0,max:1,step:0.01,default:0.3,section:'Material',description:'Overall wear: softer, ringing edges and faded, warmer colour.'},
  {key:'vhsRoll',label:'Rolling bar per loop',min:0,max:8,step:1,default:0,section:'Motion',description:'How many times a rolling bar crosses the picture per loop. Loops close exactly.'},
 ];
 /** Dropout: bands of the picture drop out to black, noise or a held line. Off by default (Dropout 0). */
@@ -287,7 +288,8 @@ export const DROP_PARAMETERS:ParameterDefinition[]=[
  {key:'dropAmount',label:'Dropout',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to dropouts. 0 is off.'},
  {key:'dropChance',label:'Dropout chance',min:0,max:1,step:0.01,default:0.15,section:'Material',description:'The chance, each frame, that a dropout starts.'},
  {key:'dropBands',label:'Dropout bands',min:1,max:20,step:1,default:8,section:'Shape',description:'How many bands the picture is cut into.'},
- {key:'dropFill',label:'Dropout fill',min:0,max:2,step:1,default:0,section:'Material',description:'What a dropout shows: black, noise or a held line.'},
+ {key:'dropFill',label:'Dropout fill',min:0,max:5,step:1,default:0,section:'Material',description:'What a dropout shows: black, noise, a held line, the band slid sideways, smeared across, or in the wrong colours.'},
+ {key:'dropVary',label:'Unevenness',min:0,max:1,step:0.01,default:0,section:'Shape',description:'Varies the height of the bands, and cuts some to part of the width.'},
  {key:'dropBurst',label:'Burst length',min:1,max:8,step:1,default:3,section:'Motion',description:'How many frames a dropout lasts. Loops close exactly.'},
 ];
 /** CRT: an old tube screen with curved glass, scan lines, a colour mask and dark corners. Off by default (CRT 0). */
@@ -301,6 +303,8 @@ export const CRT_PARAMETERS:ParameterDefinition[]=[
  {key:'crtCorners',label:'Dark corners',min:0,max:1,step:0.01,default:0.4,section:'Material',description:'How much the corners of the screen darken.'},
  {key:'crtBezel',label:'Outside the screen',min:0,max:1,step:1,default:1,section:'Material',description:'What shows beyond the curved glass: transparent or black.'},
  {key:'crtBrightness',label:'CRT brightness',min:0.5,max:3,step:0.01,default:1.3,section:'Material',description:'Makes up for the light the lines and mask take away.'},
+ {key:'crtGlow',label:'Glass glow',min:0,max:1,step:0.01,default:0,section:'Material',description:'Light spilling through the glass around bright parts.'},
+ {key:'crtPhosphor',label:'Phosphor',min:0,max:4,step:1,default:0,section:'Material',description:'Full colour, or one phosphor: green, amber, white or blue.'},
 ];
 /** JPEG damage: heavy picture compression with blocky detail, smeared colour and broken blocks. Off by default (JPEG damage 0). */
 export const JPEG_PARAMETERS:ParameterDefinition[]=[
@@ -309,19 +313,21 @@ export const JPEG_PARAMETERS:ParameterDefinition[]=[
  {key:'jpegBlock',label:'Block size',min:4,max:64,step:0.25,default:24,section:'Shape',description:'Size of one block, in pixels at 1080 lines.'},
  {key:'jpegChroma',label:'Colour damage',min:0,max:1,step:0.01,default:0.8,section:'Material',description:'How much colour is smeared and lost.'},
  {key:'jpegGlitch',label:'Broken blocks',min:0,max:1,step:0.01,default:0.12,section:'Material',description:'The share of blocks replaced with other blocks.'},
- {key:'jpegGlitchSwaps',label:'Block changes per loop',min:0,max:32,step:2,default:4,section:'Motion',description:'How often broken blocks change, per loop, in steps of 2 so loops close exactly.'},
+ {key:'jpegSlips',label:'Stream errors',min:0,max:1,step:0.01,default:0,section:'Material',description:'Rows of blocks slide out of place in the wrong colours, as when a file is cut short.'},
+ {key:'jpegGlitchSwaps',label:'Block changes per loop',min:0,max:32,step:2,default:4,section:'Motion',description:'How often the damage changes, per loop, in steps of 2 so loops close exactly.'},
 ];
 /** Databend: treats the picture as sound, with echoes, combs, folds, stutters and corruption. Off by default (Databend 0). */
 export const DATABEND_PARAMETERS:ParameterDefinition[]=[
  {key:'databendAmount',label:'Databend',min:0,max:1,step:0.01,default:0,section:'Material',description:'Blends from the plain layer to the bent picture. 0 is off.'},
- {key:'databendMode',label:'Databend mode',min:0,max:4,step:1,default:0,section:'Shape',description:'Echo, Comb, Fold, Stutter or Corrupt.'},
+ {key:'databendMode',label:'Databend mode',min:0,max:5,step:1,default:0,section:'Shape',description:'Echo, Comb, Fold, Stutter, Corrupt or Slip.'},
  {key:'databendAxis',label:'Direction',min:0,max:2,step:1,default:2,section:'Shape',description:'Across, Down or Wrap.'},
  {key:'databendDistance',label:'Distance',min:1,max:960,step:0.5,default:120,section:'Shape',description:'How far each echo or fold reaches, in pixels at 1080 lines.'},
- {key:'databendRepeats',label:'Repeats',min:1,max:8,step:1,default:4,section:'Material',description:'How many echoes are laid down.'},
+ {key:'databendRows',label:'Row height',min:1,max:120,step:1,default:1,section:'Shape',description:'How tall the damaged rows are, in pixels at 1080 lines.'},
+ {key:'databendRepeats',label:'Repeats',min:1,max:8,step:1,default:4,section:'Material',description:'How many echoes, or slips.'},
  {key:'databendFeedback',label:'Feedback',min:0,max:0.95,step:0.01,default:0.55,section:'Material',description:'How much of each echo feeds the next.'},
  {key:'databendSplit',label:'Channel split',min:0,max:1,step:0.01,default:0.33,section:'Material',description:'How far the colour channels are pulled apart.'},
  {key:'databendDepth',label:'Depth',min:0,max:1,step:0.01,default:0.25,section:'Material',description:'How deep the damage cuts into the picture.'},
- {key:'databendCycles',label:'Cycles per loop',min:0,max:16,step:1,default:1,section:'Motion',description:'How many times Comb sweeps, or Stutter jumps and returns, per loop. Loops close exactly.'},
+ {key:'databendCycles',label:'Cycles per loop',min:0,max:16,step:1,default:1,section:'Motion',description:'How many times Comb sweeps, or Stutter and Slip jump, per loop. Loops close exactly.'},
 ];
 /** Pixel sort: sorts runs of pixels by brightness, hue or saturation into long streaks. Off by default (Pixel sort 0). */
 export const SORT_PARAMETERS:ParameterDefinition[]=[
@@ -336,6 +342,7 @@ export const SORT_PARAMETERS:ParameterDefinition[]=[
  {key:'sortInvert',label:'Invert range',min:0,max:1,step:1,default:0,section:'Material',description:'Sorts the pixels whose brightness is outside the range instead.'},
  {key:'sortReverse',label:'Reverse',min:0,max:1,step:1,default:0,section:'Material',description:'Sorts from high to low instead of low to high.'},
  {key:'sortLength',label:'Max run',min:2,max:2048,step:1,default:400,section:'Shape',description:'The longest streak, in pixels at 1080 lines.'},
+ {key:'sortUneven',label:'Uneven runs',min:0,max:1,step:.01,default:0,section:'Shape',description:'Lets streaks end at different places from line to line.'},
  {key:'sortChance',label:'Chance',min:0,max:1,step:.01,default:1,section:'Material',description:'The share of runs that get sorted.'},
  {key:'sortSwing',label:'Range swing per loop',min:0,max:8,step:1,default:0,section:'Motion',description:'How many times the range swings up and down per loop. Loops close exactly.'},
  {key:'sortSwingDepth',label:'Swing depth',min:0,max:0.5,step:.01,default:0.15,section:'Material',description:'How far the range swings.'},

@@ -41,7 +41,7 @@ try {
     const cases = [];
     for (const effect of m.FINISH_EFFECTS) {
       if (only && !only.includes(effect.id)) continue;
-      const start = LOOKS[effect.id] ?? effect.power, modes = MODES[effect.id] ?? [], looks = [];
+      const start = LOOKS[effect.id] ?? { ...effect.power, ...effect.start }, modes = MODES[effect.id] ?? [], looks = [];
       if (!modes.length) looks.push(['As added', {}]);
       modes.forEach(([key, list], group) => list.forEach((name, i) => { if (group && m.FINISH_PARAMETERS.find(p => p.key === key).default === i) return; looks.push([name, { [key]: i }]); }));
       cases.push({ id: effect.id, looks: looks.map(([name, p]) => [name, { ...start, ...p, ...extra }]) });

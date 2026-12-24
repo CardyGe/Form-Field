@@ -8,9 +8,12 @@ import { moves } from '../react/links';
 import type { Layer } from '../shared/types';
 
 export const CRT_MASKS = ['None', 'Stripes', 'Slots', 'Dots'];
+/** Colour, or one phosphor for the whole tube. */
+export const CRT_PHOSPHORS = ['Colour', 'Green', 'Amber', 'White', 'Blue'];
+export const CRT_TINTS: [number, number, number][] = [[1, 1, 1], [.16, 1, .3], [1, .5, .06], [.86, .95, 1], [.22, .5, 1]];
 export const CRT_BEZELS = ['Transparent', 'Black'];
-export const DROP_FILLS = ['Black', 'Noise', 'Hold line'];
-export const DATABEND_MODES = ['Echo', 'Comb', 'Fold', 'Stutter', 'Corrupt'];
+export const DROP_FILLS = ['Black', 'Noise', 'Hold line', 'Shift', 'Smear', 'Swap colours'];
+export const DATABEND_MODES = ['Echo', 'Comb', 'Fold', 'Stutter', 'Corrupt', 'Slip'];
 export const DATABEND_AXES = ['Across', 'Down', 'Wrap'];
 
 type SignalStage = 'databend' | 'jpeg' | 'vhs' | 'drop' | 'crt';
@@ -59,10 +62,10 @@ export function crtCurve(uv: [number, number], curve: number, aspect = 1): [numb
 }
 
 const VHS_OWN = ['vhsTracking', 'vhsBleed', 'vhsNoise', 'vhsHeadSwitch', 'vhsAge', 'vhsRoll'];
-const DROP_OWN = ['dropChance', 'dropBands', 'dropFill', 'dropBurst'];
-const CRT_OWN = ['crtCurve', 'crtLines', 'crtLineDepth', 'crtMask', 'crtMaskSize', 'crtCorners', 'crtBezel', 'crtBrightness'];
-const JPEG_OWN = ['jpegQuality', 'jpegBlock', 'jpegChroma', 'jpegGlitch', 'jpegGlitchSwaps'];
-const DATABEND_OWN = ['databendMode', 'databendAxis', 'databendDistance', 'databendRepeats', 'databendFeedback', 'databendSplit', 'databendDepth', 'databendCycles'];
+const DROP_OWN = ['dropChance', 'dropBands', 'dropFill', 'dropBurst', 'dropVary'];
+const CRT_OWN = ['crtCurve', 'crtLines', 'crtLineDepth', 'crtMask', 'crtMaskSize', 'crtCorners', 'crtBezel', 'crtBrightness', 'crtGlow', 'crtPhosphor'];
+const JPEG_OWN = ['jpegQuality', 'jpegBlock', 'jpegChroma', 'jpegGlitch', 'jpegSlips', 'jpegGlitchSwaps'];
+const DATABEND_OWN = ['databendMode', 'databendAxis', 'databendDistance', 'databendRepeats', 'databendFeedback', 'databendSplit', 'databendDepth', 'databendRows', 'databendCycles'];
 
 /** Whether a signal control applies, given the layer's other choices. The amounts are always shown; unknown keys are not. */
 export function signalControlVisible(layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string): boolean {
@@ -77,14 +80,16 @@ export function signalControlVisible(layer: Pick<Layer, 'params' | 'modulations'
   }
   if (JPEG_OWN.includes(key)) {
     if (!amountOn(layer, 'jpegAmount')) return false;
-    if (key === 'jpegGlitchSwaps') return (p.jpegGlitch ?? 0) > 0;
+    if (key === 'jpegGlitchSwaps') return (p.jpegGlitch ?? 0) > 0 || (p.jpegSlips ?? 0) > 0;
     return true;
   }
   if (DATABEND_OWN.includes(key)) {
     if (!amountOn(layer, 'databendAmount')) return false;
     const mode = Math.round(p.databendMode ?? 0);
-    if (key === 'databendRepeats' || key === 'databendFeedback') return mode === 0 || mode === 1;
-    if (key === 'databendCycles') return mode === 1 || mode === 3;
+    if (key === 'databendRepeats') return mode === 0 || mode === 1 || mode === 5;
+    if (key === 'databendFeedback') return mode === 0 || mode === 1;
+    if (key === 'databendCycles') return mode === 1 || mode === 3 || mode === 5;
+    if (key === 'databendRows') return mode >= 3;
     // Echo has no depth; Fold works on each pixel alone, so it has no direction or distance.
     if (key === 'databendDepth') return mode !== 0;
     if (key === 'databendDistance' || key === 'databendAxis') return mode !== 2;
@@ -124,31 +129,47 @@ float grainColumn() { return floor(gl_FragCoord.x * uLines * .5); }
 `;
 
 /**
- * VHS: worn videotape, in linear light. Rows wobble and now and then tear sideways, the colour part of a broadcast
- * split smears along the row while brightness stays sharp, noisy bands drift through, the bottom edge tears where the
- * heads switch, a rolling bar crosses `uRoll` whole times per loop, and tape age desaturates, warms and fades the picture.
+ * VHS: worn videotape, in linear light. Rows wobble together in slow waves with a little jitter of their own, and now
+ * and then a stretch tears sideways and springs back. The colour part of a broadcast split smears along the row, late
+ * and a line low, while brightness stays sharp; noisy bands and comet-tailed dropouts pass through; the bottom edge
+ * tears where the heads switch; a rolling bar crosses `uRoll` whole times per loop; and tape age softens and rings the
+ * edges, desaturates, warms and fades the picture. Moving noise steps between whole numbers of poses, so loops close.
  * Rows move by whole output pixels, so a moved row is the plain row exactly, with its alpha.
  * Moved rows carry their alpha, and every added light is scaled by coverage, so nothing appears where the layer is
  * empty. Light is never clamped above; only negative values from the colour split are cut.
  */
 export const vhsFragment = signalCommon + /* glsl */`
-uniform float uPhase, uTracking, uBleed, uNoise, uHead, uAge, uRoll;
+uniform float uPhase, uFrames, uTracking, uBleed, uNoise, uHead, uAge, uRoll;
 const float TAU = 6.28318530718;
 // The colour difference parts of BT.601, on premultiplied light.
 vec2 chroma(vec3 c) { float y = dot(c, vec3(.299, .587, .114)); return vec2(.492 * (c.b - y), .877 * (c.r - y)); }
 vec3 fromSplit(float y, vec2 uv) { return vec3(y + 1.140 * uv.y, y - .395 * uv.x - .581 * uv.y, y + 2.032 * uv.x); }
 // A pixel of this row, the edge pixel repeating past the frame's sides.
 vec4 along(float x) { return texture2D(uSource, vec2(clamp(x, .5, uSize.x - .5) / uSize.x, vUv.y)); }
+// Smooth noise down the tape, -1 to 1, in cells this many tape lines tall. It eases to a new pose every five frames.
+float wobble(float line, float size, uint salt) {
+  float poses = max(1., floor(uFrames / 5. + .5)), t = floor(uFrame + .5) / max(uFrames, 1.) * poses, k = floor(t), n = mod(k + 1., poses);
+  float y = line / size, c = floor(y);
+  vec2 f = smoothstep(0., 1., vec2(y - c, t - k));
+  return mix(mix(rnd(c, k, 0., salt), rnd(c + 1., k, 0., salt), f.x), mix(rnd(c, n, 0., salt), rnd(c + 1., n, 0., salt), f.x), f.y) * 2. - 1.;
+}
 void main() {
   vec4 plain = texture2D(uSource, vUv);
   float row = tapeLine(), k = 1. / uLines, frame = floor(uFrame + .5), shift = 0.;
-  if (uTracking > 0.) shift += (rnd(row, frame, 0., 1u) - .5) * 80. * uTracking * k;
-  // Rare rows tear up to 40% of the frame width.
-  if (rnd(row, frame, 0., 2u) < .04 * uTracking * uTracking) shift += (rnd(row, frame, 0., 3u) - .5) * .8 * uSize.x;
+  if (uTracking > 0.) {
+    shift += (24. * wobble(row, 110., 1u) + 7. * wobble(row, 17., 13u) + 2.5 * (rnd(row, frame, 0., 14u) - .5)) * uTracking * k;
+    // Up to three tears, each held for three frames: a hard kick sideways that springs back over the lines below it.
+    float slot = floor(frame / 3.);
+    for (int i = 0; i < 3; i++) {
+      if (rnd(float(i), slot, 0., 2u) >= .4 * uTracking) continue;
+      float below = row - floor(rnd(float(i), slot, 0., 3u) * 540.), tall = 4. + 34. * rnd(float(i), slot, 0., 15u);
+      if (below >= 0.) shift += (rnd(float(i), slot, 0., 16u) - .35) * .3 * uTracking * uSize.x * exp(-below / tall);
+    }
+  }
   // Head switching: the bottom 8% times the amount, pulled further sideways toward the bottom.
   float strip = 540. * .08 * uHead, headTop = 540. - strip;
   bool head = uHead > 0. && row >= headTop;
-  if (head) shift += uSize.x * (.01 + .05 * (row - headTop) / strip + .02 * (rnd(row, frame, 0., 4u) - .5));
+  if (head) { float low = (row - headTop) / strip; shift += uSize.x * (.012 + .09 * low * low + .008 * (rnd(row, frame, 0., 4u) - .5)); }
   // Rolling bar: a soft band, its centre moving down the frame a whole number of times per loop.
   float bar = 0.;
   if (uRoll > 0.) {
@@ -160,6 +181,16 @@ void main() {
   float x = gl_FragCoord.x - floor(shift + .5);
   vec4 c = along(x);
   vec3 rgb = c.rgb;
+  const vec3 LUMA = vec3(.299, .587, .114);
+  // A worn head loses fine detail and overshoots after an edge: a soft picture with a bright then dark ghost beside it.
+  float worn = min(1., uAge * 1.6);
+  if (worn > 0.) {
+    float y = dot(c.rgb, LUMA), step = 1.7 * k * worn, soft = y;
+    for (int i = 1; i <= 2; i++) soft += dot(along(x + float(i) * step).rgb + along(x - float(i) * step).rgb, LUMA);
+    soft *= .2;
+    float late = dot(along(x - 9. * k).rgb + along(x - 9. * k - step).rgb + along(x - 9. * k + step).rgb, LUMA) / 3.;
+    rgb = max(rgb + (soft + .45 * worn * (soft - late) - y) * c.a, 0.);
+  }
   if (uBleed > 0.) {
     // Colour per unit of coverage, blurred along the row, then laid back on this pixel's own coverage. Taps sit at
     // most 2 output pixels apart (at least 32 of them), so a 4K export samples the same triangle as finely as 1080p.
@@ -169,11 +200,12 @@ void main() {
     for (int i = 0; i < 128; i++) {
       if (i >= taps) break;
       float o = (float(i) + .5) / float(taps) * 2. - 1., w = 1. - abs(o);
-      vec4 s = along(x + o * radius);
+      // Colour arrives late along the row, and from a line above.
+      vec4 s = texture2D(uSource, vec2(clamp(x + o * radius - 12. * uBleed * k, .5, uSize.x - .5) / uSize.x, min(vUv.y + 3. * uBleed * k / uSize.y, 1. - .5 / uSize.y)));
       split += w * chroma(s.rgb); cover += w * s.a; total += w;
     }
     vec2 own = cover > 1e-5 ? split / cover * c.a : vec2(0.);
-    rgb = max(fromSplit(dot(c.rgb, vec3(.299, .587, .114)), own), 0.);
+    rgb = max(fromSplit(dot(rgb, LUMA), own), 0.);
   }
   float grain = rnd(grainColumn(), row, frame, 7u) - .5, noise = 0.;
   // Noise bands: up to twelve per frame, each 2 to 12 pixels of a 1080-line frame tall (1 to 6 tape lines).
@@ -184,6 +216,12 @@ void main() {
     if (row >= top && row < top + tall) noise = max(noise, (.3 + .7 * rnd(float(i), frame, 0., 10u)) * uNoise);
   }
   rgb += grain * noise * .8 * c.a;
+  rgb += (rnd(floor(grainColumn() * .5), row, frame, 17u) - .5) * .045 * uNoise * c.a;
+  // Dropouts: where the tape has lost its coating a row flares white and fades out along it.
+  if (rnd(row, frame, 0., 18u) < .022 * uNoise) {
+    float past = (gl_FragCoord.x - (rnd(row, frame, 0., 19u) * 1.1 - .1) * uSize.x) * uLines, reach = 40. + 260. * rnd(row, frame, 0., 24u);
+    if (past > 0. && past < reach) rgb = mix(rgb, vec3(.85 * c.a), (1. - past / reach) * (.55 + .45 * rnd(grainColumn(), row, frame, 25u)));
+  }
   if (head) rgb += (rnd(grainColumn(), row, frame, 11u) - .5) * uHead * .5 * c.a;
   rgb += ((rnd(grainColumn(), row, frame, 12u) - .5) * .5 + .06) * bar * c.a;
   if (uAge > 0.) {
@@ -191,7 +229,7 @@ void main() {
     rgb = mix(vec3(y), rgb, 1. - .45 * uAge);
     rgb *= vec3(1. + .12 * uAge, 1. + .02 * uAge, 1. - .18 * uAge);
     // Faded: the darks lift a little and the lights sink, inside coverage only.
-    rgb = mix(rgb, rgb * .88 + .03 * c.a, uAge);
+    rgb = mix(rgb, rgb * .92 + .012 * c.a, uAge);
   }
   gl_FragColor = mix(plain, vec4(max(rgb, 0.), c.a), uAmount);
 }`;
@@ -200,40 +238,60 @@ void main() {
  * Dropout: bands of the picture drop out. A frame starts an event when the hash of that frame is under the chance;
  * an event lasts `uBurst` frames and drops the bands its start frame chose, at least one. So a frame is dropped when
  * any of the last `uBurst` frames, counted around the loop, started an event, and seeks and the loop seam repeat.
- * Black and Noise fill only where the layer has coverage; Hold line repeats the last row above the dropped run,
- * carrying its alpha.
+ * Black, Noise and Swap colours fill only where the layer has coverage; Hold line repeats the row above the band, Shift
+ * slides the band sideways and Smear drags one of its pixels right across it, each carrying alpha. `uVary` makes the
+ * bands uneven: it moves their edges, afresh for every event, and cuts some down to part of the width.
  */
 export const dropFragment = signalCommon + /* glsl */`
-uniform float uFrames, uChance, uBands, uFill, uBurst;
+uniform float uFrames, uChance, uBands, uFill, uBurst, uVary;
 bool dropsBand(int start, float band) {
   float s = float(start);
   return rnd(s, band, 0., 21u) < .3 || band == floor(rnd(s, 0., 0., 22u) * uBands);
 }
-bool dropped(float band) {
+// The top of a band in output pixels from the frame's top, for the event that began on frame s.
+float bandTop(float s, float band) {
+  if (band <= 0.) return 0.;
+  if (band >= uBands) return uSize.y;
+  return floor((band + (rnd(s, band, 0., 26u) - .5) * .9 * uVary) * uSize.y / uBands + .5);
+}
+// The dropped band here, its event and its top; band is -1 where nothing dropped.
+vec3 droppedAt() {
   int frames = max(1, int(uFrames + .5)), frame = int(uFrame + .5);
+  float y = fromTop(), near = floor(y * uBands / uSize.y);
   for (int k = 0; k < 8; k++) {
     if (float(k) >= uBurst) break;
     // Both operands stay non-negative: % of a negative int is undefined in GLSL ES 3.00. frame < frames and k < 8.
-    int start = (frame - k + 8 * frames) % frames;
-    if (rnd(float(start), 0., 0., 20u) < uChance && dropsBand(start, band)) return true;
+    float s = float((frame - k + 8 * frames) % frames);
+    if (rnd(s, 0., 0., 20u) >= uChance) continue;
+    for (float b = max(near - 1., 0.); b <= min(near + 1., uBands - 1.); b++) {
+      float top = bandTop(s, b);
+      if (y < top || y >= bandTop(s, b + 1.) || !dropsBand(int(s), b)) continue;
+      if (rnd(s, b, 0., 27u) < .65 * uVary) {
+        float wide = mix(.06, .6, rnd(s, b, 0., 28u)), left = rnd(s, b, 0., 29u) * (1. - wide);
+        if (vUv.x < left || vUv.x >= left + wide) continue;
+      }
+      return vec3(b, s, top);
+    }
   }
-  return false;
+  return vec3(-1.);
 }
 void main() {
   vec4 plain = texture2D(uSource, vUv);
-  float band = floor(fromTop() * uBands / uSize.y);
-  if (!dropped(band)) { gl_FragColor = plain; return; }
+  vec3 hit = droppedAt();
+  if (hit.x < 0.) { gl_FragColor = plain; return; }
   int fill = int(uFill + .5);
   vec4 result = vec4(0., 0., 0., plain.a);
+  float at = rnd(hit.y, hit.x, 0., 30u);
   // Squared, so the snow is mostly dark with bright specks and never a flash of light grey.
   if (fill == 1) { float n = rnd(grainColumn(), tapeLine(), floor(uFrame + .5), 23u); result.rgb = vec3(n * n) * plain.a; }
-  else if (fill == 2) {
-    float top = band;
-    for (int i = 0; i < 20; i++) { if (top <= 0. || !dropped(top - 1.)) break; top -= 1.; }
-    // The last output row above the run, or the top row when the run starts at the top.
-    float above = top <= 0. ? 0. : ceil(top * uSize.y / uBands - .5) - 1.;
-    result = texture2D(uSource, vec2(vUv.x, 1. - (above + .5) / uSize.y));
+  else if (fill == 2) result = texture2D(uSource, vec2(vUv.x, 1. - (max(hit.z - 1., 0.) + .5) / uSize.y));
+  else if (fill == 3) {
+    float x = vUv.x + (at - .5) * .7, apart = (at - .5) * 28. / (uLines * uSize.x);
+    vec4 g = texture2D(uSource, vec2(fract(x), vUv.y)), r = texture2D(uSource, vec2(fract(x + apart), vUv.y)), b = texture2D(uSource, vec2(fract(x - apart), vUv.y));
+    result = vec4(r.r, g.g, b.b, max(g.a, max(r.a, b.a)));
   }
+  else if (fill == 4) result = texture2D(uSource, vec2((floor(at * uSize.x) + .5) / uSize.x, vUv.y));
+  else if (fill == 5) result = vec4(at < .5 ? plain.gbr : plain.brg, plain.a);
   gl_FragColor = mix(plain, result, uAmount);
 }`;
 
@@ -247,12 +305,15 @@ void main() {
  *   phosphor is a raised cosine with a mean of 1, so a white field keeps its mean brightness before `uBright`, and
  *   every mask peaks at 2, the same at every light level. Like the scan lines, each cosine is averaged over the
  *   output pixel and fades to its flat mean below 2 output pixels, so a fine mask never beats against the pixel grid.
+ * - One phosphor: the picture's brightness in that phosphor's colour, and the mask loses its colours. Light spilling
+ *   through the glass is added after this pass (see HaloPass).
  * - Outside the screen is transparent, or black where the layer has coverage: the alpha of the unwarped pixel,
  *   so a Black bezel never adds light or cover where the layer is empty. The screen edge is filtered over one output pixel.
  * Light is never clamped.
  */
 export const crtFragment = signalCommon + /* glsl */`
-uniform float uCurve, uScanLines, uDepth, uMask, uMaskSize, uCorners, uBezel, uBright;
+uniform float uCurve, uScanLines, uDepth, uMask, uMaskSize, uCorners, uBezel, uBright, uMono;
+uniform vec3 uTint;
 const float PI = 3.14159265359;
 // crtCurve in signal.ts: d is measured in frame heights from the centre.
 vec2 curved(vec2 uv) {
@@ -302,7 +363,13 @@ void main() {
   // Corners: a smooth falloff from the curved edge, 1 at the centre.
   float inner = pow(clamp(16. * s.x * (1. - s.x) * s.y * (1. - s.y), 0., 1.), .3);
   float shade = lines * (1. - uCorners * (1. - inner)) * uBright;
-  vec4 tube = vec4(c.rgb * shade * screenMask(vec2(gl_FragCoord.x, fromTop())), c.a);
+  vec3 mask = screenMask(vec2(gl_FragCoord.x, fromTop()));
+  if (uMono > .5) {
+    // Half the brightest channel, so a pure blue or red still lights the tube.
+    c.rgb = uTint * mix(dot(c.rgb, vec3(.2126, .7152, .0722)), max(c.r, max(c.g, c.b)), .5);
+    mask = vec3(dot(mask, vec3(1. / 3.)));
+  }
+  vec4 tube = vec4(c.rgb * shade * mask, c.a);
   vec4 outside = vec4(0., 0., 0., uBezel > .5 ? plain.a : 0.);
   gl_FragColor = mix(plain, mix(outside, tube, screen), uAmount);
 }`;
@@ -332,8 +399,9 @@ export function streamPixel(index: number, width: number, height: number, axis: 
  * - Echo: `uRepeats` taps at whole multiples of Distance back along the stream, tap k weighted by `uFeedback` to the
  *   power k, the plain picture being tap 0, divided by the weights' sum so a flat field keeps its level. Split moves
  *   the red taps nearer and the blue ones farther, so the copies fan apart in colour.
- * - Comb: one delay line with feedback (the same taps, at multiples of one delay) whose delay swings by up to 75% of
- *   Distance times Depth, `uCycles` whole cycles per loop; Split offsets each channel's phase by up to a third of a turn.
+ * - Comb: one delay line with feedback whose taps alternate in sign, so copies cancel where the picture repeats and
+ *   ring where it does not: a flat field keeps its level and edges flare. The delay swings by up to 75% of Distance
+ *   times Depth, `uCycles` whole cycles per loop; Split offsets each channel's phase by up to a third of a turn.
  * - Fold: a wavefold of the 0..1 part of the straight colour up from black, gain 1 + 7 × Depth, spread per channel by
  *   Split. Black stays black.
  * - Stutter: the stream cut into grains of Distance; a hashed share (Depth) of them repeats the grain before or plays
@@ -341,12 +409,15 @@ export function streamPixel(index: number, width: number, height: number, axis: 
  * - Corrupt: the 0..1 part of the straight colour as 8-bit sRGB codes, each bit flipped where a hashed mask says, one
  *   mask per run of Distance along the stream, each bit flipped with chance Depth; Split moves each channel's mask
  *   along the stream by up to one run, so the channels break apart.
+ * - Slip: `uRepeats` places where the stream loses data: from there, for a stretch set by Depth, the rows slide by up to
+ *   Distance and, by Split, the channels fall out of step. Re-rolled 2 x `uCycles` times per loop.
+ * Stutter, Corrupt and Slip work on rows `uRows` 1080-line pixels tall.
  * Fold and Corrupt add the over-range part back and keep alpha; Echo, Comb and Stutter carry alpha with the colour (the
  * most of the three channels' reads, so light never leaves its coverage). Stutter and Corrupt place hashed cells, so
  * where an output pixel covers more than one 1080-line pixel they are averaged over the 1080-line pixels it covers.
  */
 export const databendFragment = signalCommon + /* glsl */`
-uniform float uPhase, uFrames, uMode, uAxis, uDistance, uRepeats, uFeedback, uSplit, uDepth, uCycles;
+uniform float uPhase, uFrames, uMode, uAxis, uDistance, uRepeats, uFeedback, uSplit, uDepth, uCycles, uRows;
 const float TAU = 6.28318530718;
 vec2 lines() { return uSize * uLines; }
 // The source at a place in 1080-line pixels from the top-left, filtered. Past the frame the picture reflects, so a tap
@@ -377,29 +448,29 @@ vec4 earlier(vec2 p, float back) {
 vec3 cell(vec2 p, float size, float ahead) {
   int axis = int(uAxis + .5);
   float lane = 0., start = 0., along;
-  if (axis == 0) { lane = floor(p.y); along = p.x; }
-  else if (axis == 1) { lane = floor(p.x); along = p.y; }
+  if (axis == 0) { lane = floor(p.y / uRows); along = p.x; }
+  else if (axis == 1) { lane = floor(p.x / uRows); along = p.y; }
   // Wrap: the row's start along the stream, up to about 2 million. Its whole cells are counted apart from the short
   // remainder plus the place in the row, so a fraction of a 1080-line pixel is never lost in a large float.
-  else { start = floor(p.y) * lines().x; along = p.x; }
+  else { start = floor(p.y / uRows) * lines().x; along = p.x; }
   float whole = floor(start / size), local = start - whole * size + ahead, inside = floor((local + floor(along) + .5) / size);
   return vec3(lane, max(0., whole + inside), clamp(local + along - inside * size, 0., size));
 }
 // Echo and Comb: taps at whole multiples of each channel's delay, weighted by the feedback to the power of the tap.
-vec4 taps(vec2 p, vec3 delay) {
+vec4 taps(vec2 p, vec3 delay, float turn) {
   int repeats = int(uRepeats + .5);
   vec3 rgb = vec3(0.);
-  float a = 0., w = 1., total = 0.;
+  float a = 0., w = 1., total = 0., sum = 0.;
   bool split = delay.r != delay.g || delay.g != delay.b;
   for (int k = 0; k <= 8; k++) {
     if (k > repeats) break;
     vec3 back = float(k) * delay;
     vec4 g = earlier(p, back.g), r = g, b = g;
     if (split) { r = earlier(p, back.r); b = earlier(p, back.b); }
-    rgb += w * vec3(r.r, g.g, b.b); a += w * max(g.a, max(r.a, b.a)); total += w;
-    w *= uFeedback;
+    rgb += w * vec3(r.r, g.g, b.b); a += abs(w) * max(g.a, max(r.a, b.a)); total += abs(w); sum += w;
+    w *= uFeedback * turn;
   }
-  return vec4(rgb, a) / total;
+  return turn < 0. ? vec4(min(abs(rgb) / sum, vec3(8.)), a / total) : vec4(rgb, a) / total;
 }
 // The straight colour of premultiplied light, split into its 0..1 part and what lies above.
 void straight(vec4 c, out vec3 low, out vec3 over) {
@@ -439,11 +510,26 @@ vec4 corrupt(vec4 c, vec2 p) {
   vec3 broken = mix(low, decode(vec3(code & 255u) / 255.), smoothstep(.05, .2, max(tone.r, max(tone.g, tone.b))));
   return vec4((broken + over) * c.a, c.a);
 }
+float epochNow() { int frames = max(1, int(uFrames + .5)); return float(int(uFrame + .5) * 2 * int(uCycles + .5) / frames); }
+vec4 slip(vec2 p) {
+  vec2 F = lines();
+  bool down = int(uAxis + .5) == 1;
+  float epoch = epochNow(), lane = down ? p.x : p.y, all = down ? F.x : F.y, slid = 0., step = 0.;
+  for (int k = 0; k < 8; k++) {
+    if (float(k) >= uRepeats) break;
+    float from = floor(rnd(float(k), epoch, 0., 51u) * all / uRows) * uRows, reach = max(uRows, all * (.05 + .6 * uDepth) * rnd(float(k), epoch, 0., 52u));
+    if (floor(lane) < from || floor(lane) >= from + reach) continue;
+    slid += (rnd(float(k), epoch, 0., 53u) * 2. - 1.) * uDistance;
+    if (rnd(float(k), epoch, 0., 54u) < uSplit) step += 1. + floor(rnd(float(k), epoch, 0., 55u) * 2.);
+  }
+  vec4 c = fetch(down ? vec2(p.x, mod(p.y - slid, F.y)) : vec2(mod(p.x - slid, F.x), p.y));
+  step = mod(step, 3.);
+  return step < .5 ? c : step < 1.5 ? c.gbra : c.brga;
+}
 vec4 stutter(vec4 plain, vec2 p) {
   float D = uDistance;
   vec3 at = cell(p, D, 0.);
-  int frames = max(1, int(uFrames + .5));
-  float epoch = float(int(uFrame + .5) * 2 * int(uCycles + .5) / frames);
+  float epoch = epochNow();
   if (rnd(at.x, at.y, epoch, 31u) >= uDepth) return plain;
   // Repeat the grain before, or play this one backwards.
   float back = rnd(at.x, at.y, epoch, 32u) < .5 ? D : 2. * at.z - D, spread = uSplit * D * .25;
@@ -454,10 +540,10 @@ void main() {
   vec4 plain = texture2D(uSource, vUv), bent;
   vec2 p = vec2(gl_FragCoord.x, fromTop()) * uLines;
   int mode = int(uMode + .5);
-  if (mode == 0) bent = taps(p, uDistance * (1. + vec3(-1., 0., 1.) * uSplit * .25));
+  if (mode == 0) bent = taps(p, uDistance * (1. + vec3(-1., 0., 1.) * uSplit * .25), 1.);
   else if (mode == 1) {
     vec3 turn = uCycles * uPhase + vec3(0., 1., 2.) * uSplit * TAU / 3.;
-    bent = taps(p, uDistance * (1. + .75 * uDepth * sin(turn)));
+    bent = taps(p, uDistance * (1. + .75 * uDepth * sin(turn)), -1.);
   }
   else if (mode == 2) bent = fold(plain);
   else {
@@ -467,7 +553,7 @@ void main() {
     for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
       if (i >= n || j >= n) continue;
       vec2 q = p + ((vec2(float(i), float(j)) + .5) / float(n) - .5) * uLines;
-      bent += mode == 3 ? stutter(plain, q) : corrupt(plain, q);
+      bent += mode == 3 ? stutter(plain, q) : mode == 4 ? corrupt(plain, q) : slip(q);
     }
     bent /= float(n * n);
   }

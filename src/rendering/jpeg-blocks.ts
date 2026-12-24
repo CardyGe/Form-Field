@@ -206,13 +206,15 @@ void main() {
  * Pass 4, rows inverse, to the frame, with broken blocks and the mix with plain. A block is broken for one slot of
  * the loop when a hash of the block, the seed and the slot is under `uGlitch`: it then takes a neighbour's first term
  * (its mean brightness, and the mean colour of the neighbour's colour block) or shows the neighbour one block over.
+ * A stream error (`uSlips` is the chance of each of six) loses the place in the file: every block after it, for some
+ * rows, sits blocks out of place and carries a wrong brightness and colour, until the stream finds its feet.
  * The colour difference is mixed from the pixel's own toward the damaged one by Colour damage. The pixel keeps its own
  * coverage, so nothing appears where the layer is empty, and the light over 1 is added back.
  */
 const rowsInverse = jpegCommon + /* glsl */`
 uniform sampler2D uTerms, uColumns;
 uniform vec2 uBlocks;
-uniform float uChroma, uGlitch, uSlot;
+uniform float uChroma, uGlitch, uSlot, uSlips;
 // A block's first term, scaled to its mean (the first weight squared is 1 / n).
 float term(vec2 block) { return texelFetch(uTerms, ivec2(block * uN), 0).r / uN; }
 vec2 colourTerm(vec2 block) { return texelFetch(uTerms, ivec2(floor(block * .5) * uNc) + ivec2(int(uChromaX), 0), 0).rg / uNc; }
@@ -235,17 +237,29 @@ void main() {
   vec4 plain = texture2D(uSource, vUv);
   vec2 p = vec2(gl_FragCoord.x, fromTop());
   float block = uBlock / uLines;
-  vec2 b = floor(p / block), from = p;
+  vec2 home = p, b = floor(p / block);
   vec3 first = vec3(0.);
+  float slid = 0.;
+  for (int i = 0; i < 6; i++) {
+    float n = float(i);
+    if (rnd(n, uSlot, 0., 41u) >= uSlips) continue;
+    float start = floor(rnd(n, uSlot, 0., 42u) * uBlocks.y) * uBlocks.x + floor(rnd(n, uSlot, 0., 43u) * uBlocks.x), run = rnd(n, uSlot, 0., 44u);
+    float past = b.y * uBlocks.x + b.x - start;
+    if (past < 0. || past >= (.6 + run * run * uBlocks.y * .3) * uBlocks.x) continue;
+    slid += floor(rnd(n, uSlot, 0., 45u) * 17.) - 8.;
+    first += vec3(.3, .8, .8) * (vec3(rnd(n, uSlot, 0., 46u), rnd(n, uSlot, 0., 47u), rnd(n, uSlot, 0., 48u)) - .5);
+  }
+  if (slid != 0.) { p.x = mod(p.x + slid * block, uSize.x); b = floor(p / block); }
+  vec2 from = p;
   if (uGlitch > 0. && rnd(b.x, b.y, uSlot, 31u) < uGlitch) {
     int side = int(rnd(b.x, b.y, uSlot, 33u) * 4.);
     vec2 d = side == 0 ? vec2(1., 0.) : side == 1 ? vec2(-1., 0.) : side == 2 ? vec2(0., 1.) : vec2(0., -1.);
     vec2 n = b + d;
     if (n.x < 0. || n.y < 0. || n.x >= uBlocks.x || n.y >= uBlocks.y) { d = -d; n = b + d; }
-    if (rnd(b.x, b.y, uSlot, 32u) < .5) first = vec3(term(n) - term(b), colourTerm(n) - colourTerm(b));
+    if (rnd(b.x, b.y, uSlot, 32u) < .5) first += vec3(term(n) - term(b), colourTerm(n) - colourTerm(b));
     else from = clamp(p + d * block, vec2(.5), uSize - .5);
   }
-  vec4 own = from == p ? plain : texture2D(uSource, vec2(from.x / uSize.x, 1. - from.y / uSize.y));
+  vec4 own = from == home ? plain : texture2D(uSource, vec2(from.x / uSize.x, 1. - from.y / uSize.y));
   vec3 straight = own.a > 1e-5 ? own.rgb / own.a : vec3(0.), low = clamp(straight, 0., 1.);
   vec3 damaged = rebuild(from) + first;
   vec3 e = join(damaged.x, mix(split(encode(low)), damaged.yz, uChroma));

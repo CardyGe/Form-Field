@@ -36,11 +36,12 @@ import { MeridianRenderer, type MeridianRuntime } from './MeridianRenderer';
 import { MorphogenRenderer, morphogenKey } from './MorphogenRenderer';
 import { MeridianGovernor, type MeridianQuality } from '../meridian/governor';
 import { BLUE_NOISE_SIZE, blueNoise, printActive, printShimmerShift, printUniforms, retroColours } from './print-screen';
+import { HaloPass } from './HaloPass';
 import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap, supportsGlow } from './bloom';
 import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, supportsLens, whiteBalance } from './colour-lens';
 import { currentFragment, currentRows, driverBlurFragment, driverFragment, driverRows, layerWarpView, lumaSigma, supportsWarp, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
 import { CHAR_SETS, cellColourFragment, fitCellGrid, supportsTiles, tileFragment, tilesActive } from './tiles';
-import { crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, supportsSignal, vhsFragment } from './signal';
+import { CRT_TINTS, crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, supportsSignal, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
 import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, supportsSort, swingRange } from './sort';
 import { StrataHold, ownsStrata, strataActive, strataSettings, supportsStrata } from './strata';
@@ -332,8 +333,8 @@ export class StudioRenderer {
     uSplitDirection: { value: new THREE.Vector2(1, 0) }, uSplitCount: { value: 3 },
     uSplitOffsets: { value: new Array<number>(15).fill(0) },
     uSplitWeights: { value: Array.from({ length: 15 }, () => new THREE.Vector3()) },
-    uGradMix: { value: 0 }, uGradMidpoint: { value: .5 }, uGradShift: { value: 0 }, uGradKeep: { value: 0 }, uGradCount: { value: 0 },
-    uGradStops: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
+    uGradMix: { value: 0 }, uGradMidpoint: { value: .5 }, uGradShift: { value: 0 }, uGradRepeat: { value: 1 }, uGradKeep: { value: 0 }, uGradCount: { value: 0 },
+    uGradStops: { value: Array.from({ length: 8 }, () => new THREE.Color()) },
     uGradeWb: { value: new THREE.Vector3(1, 1, 1) }, uShadowColour: { value: new THREE.Color() }, uHighlightColour: { value: new THREE.Color() },
     uShadowTint: { value: 0 }, uHighlightTint: { value: 0 },
     uKeyMix: { value: 0 }, uKeyMode: { value: 0 }, uKeyLow: { value: .25 }, uKeyHigh: { value: 1 }, uKeySoft: { value: .1 },
@@ -405,26 +406,27 @@ export class StudioRenderer {
     uTileOrigin: { value: 0 }, uTileAmount: { value: 0 }, uTileStyle: { value: 0 }, uTileGrout: { value: .12 }, uTileRelief: { value: .5 }, uTileJitter: { value: .3 },
     uTileGapOn: { value: 1 }, uTileGap: { value: new THREE.Color() },
   });
+  private readonly halos: { crt?: HaloPass; tiles?: HaloPass } = {};
   /** This frame's loop length in seconds, so LED flicker keeps its pace on long and short loops. */
   private loopSeconds = 10;
   /** Signal path: two targets the stages ping-pong between, shared by all layers and built on first use. */
   private signalTargets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null = null;
   private readonly vhs = material(vhsFragment, {
     uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 },
-    uPhase: { value: 0 }, uTracking: { value: .4 }, uBleed: { value: .5 }, uNoise: { value: .3 }, uHead: { value: .4 }, uAge: { value: .3 }, uRoll: { value: 0 },
+    uPhase: { value: 0 }, uFrames: { value: 1 }, uTracking: { value: .4 }, uBleed: { value: .5 }, uNoise: { value: .3 }, uHead: { value: .4 }, uAge: { value: .3 }, uRoll: { value: 0 },
   });
   private readonly drop = material(dropFragment, {
     uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 },
-    uFrames: { value: 1 }, uChance: { value: .15 }, uBands: { value: 4 }, uFill: { value: 0 }, uBurst: { value: 1 },
+    uFrames: { value: 1 }, uChance: { value: .15 }, uBands: { value: 4 }, uFill: { value: 0 }, uBurst: { value: 1 }, uVary: { value: 0 },
   });
   private readonly crt = material(crtFragment, {
     uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 },
-    uCurve: { value: .15 }, uScanLines: { value: 480 }, uDepth: { value: .5 }, uMask: { value: 1 }, uMaskSize: { value: 5 }, uCorners: { value: .4 }, uBezel: { value: 1 }, uBright: { value: 1.3 },
+    uCurve: { value: .15 }, uScanLines: { value: 480 }, uDepth: { value: .5 }, uMask: { value: 1 }, uMaskSize: { value: 5 }, uCorners: { value: .4 }, uBezel: { value: 1 }, uBright: { value: 1.3 }, uMono: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
   });
   private readonly databend = material(databendFragment, {
     uSource: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uLines: { value: 1 }, uSeed: { value: 0 }, uFrame: { value: 0 }, uAmount: { value: 0 },
     uPhase: { value: 0 }, uFrames: { value: 1 }, uMode: { value: 0 }, uAxis: { value: 2 }, uDistance: { value: 120 }, uRepeats: { value: 4 }, uFeedback: { value: .55 },
-    uSplit: { value: .33 }, uDepth: { value: .5 }, uCycles: { value: 1 },
+    uSplit: { value: .33 }, uDepth: { value: .5 }, uCycles: { value: 1 }, uRows: { value: 1 },
   });
   /**
    * JPEG damage: two grid targets (one texel per sample of every block) and one as wide as the grid and as tall as the
@@ -441,7 +443,7 @@ export class StudioRenderer {
   private readonly jpegColumns = material(jpegFragments.columnsForward, { ...jpegUniforms(), uGrid: { value: null }, uSteps: { value: this.jpegStepTable } });
   private readonly jpegColumnsInverse = material(jpegFragments.columnsInverse, { ...jpegUniforms(), uTerms: { value: null } });
   private readonly jpegRowsInverse = material(jpegFragments.rowsInverse, {
-    ...jpegUniforms(), uTerms: { value: null }, uColumns: { value: null }, uBlocks: { value: new THREE.Vector2(1, 1) }, uChroma: { value: .5 }, uGlitch: { value: 0 }, uSlot: { value: 0 },
+    ...jpegUniforms(), uTerms: { value: null }, uColumns: { value: null }, uBlocks: { value: new THREE.Vector2(1, 1) }, uChroma: { value: .5 }, uGlitch: { value: 0 }, uSlot: { value: 0 }, uSlips: { value: 0 },
   });
   /**
    * Pixel sort: the sort buffer's colour and two key targets it ping-pongs between (one texel per sample, one row per
@@ -457,7 +459,7 @@ export class StudioRenderer {
   private sortHold: [number, number] = [0, 0];
   /** Geometry every sort pass shares (see sort.ts). */
   private readonly sortGeometry: Uniforms = { uSize: { value: new THREE.Vector2(1, 1) }, uDir: { value: new THREE.Vector2(1, 0) }, uSpan: { value: new THREE.Vector2(1, 1) }, uStep: { value: new THREE.Vector2(1, 1) }, uSamples: { value: 1 }, uRange: { value: null },
-    uCentre: { value: new THREE.Vector2() }, uTurn: { value: 0 }, uBy: { value: 0 }, uLow: { value: 0 }, uHigh: { value: 1 }, uInvert: { value: 0 } };
+    uCentre: { value: new THREE.Vector2() }, uTurn: { value: 0 }, uBy: { value: 0 }, uLow: { value: 0 }, uHigh: { value: 1 }, uInvert: { value: 0 }, uUneven: { value: 0 } };
   /** Map, Runs and Back come one program per shape (Across, Rays, Rings), each set sharing its uniforms. */
   private readonly sortMap = sortShapes(sortMapFragment, { ...this.sortGeometry, uSource: { value: null } });
   private readonly sortRun = sortShapes(sortRunFragment, {
@@ -996,7 +998,7 @@ export class StudioRenderer {
     { keys: ['echo'], takes: supportsFeedback, passes: () => colour(this.feedback) },
     { keys: ['splitAmount', 'splitOrder', 'gradMix', 'gradeTemperature', 'gradeTint', 'gradeShadowTint', 'gradeHighlightTint', 'keyMix'], takes: supportsLens, passes: () => colour(this.lens) },
     { keys: ['ledAmount', 'charAmount', 'tileAmount'], takes: supportsTiles, passes: () => colour(this.cellColour, this.tile) },
-    { keys: ['crtAmount'], takes: supportsSignal, passes: () => colour(this.crt) },
+    { keys: ['crtAmount'], takes: supportsSignal, passes: () => colour(this.crt, ...(this.halos.crt ??= new HaloPass()).programs) },
     { keys: ['vhsAmount'], takes: supportsSignal, passes: () => colour(this.vhs) },
     { keys: ['dropAmount'], takes: supportsSignal, passes: () => colour(this.drop) },
     { keys: ['databendAmount'], takes: supportsSignal, passes: () => colour(this.databend) },
@@ -1816,8 +1818,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uGradShift.value = 2 * (number(layer, 'gradOffset', 0) + Math.round(number(layer, 'gradCycles', 0)) * phase / TAU);
     u.uGradKeep.value = number(layer, 'gradKeep', 0);
     const stops = gradientStops(Math.round(number(layer, 'gradPalette', 0)), layer.palette), colours = u.uGradStops.value as THREE.Color[];
-    u.uGradCount.value = Math.min(6, stops.length);
-    for (let i = 0; i < 6; i++) colours[i].set(stops[Math.min(i, stops.length - 1)] ?? '#000000');
+    u.uGradRepeat.value = Math.max(1, Math.round(number(layer, 'gradRepeat', 1)));
+    u.uGradCount.value = Math.min(8, stops.length);
+    for (let i = 0; i < 8; i++) colours[i].set(stops[Math.min(i, stops.length - 1)] ?? '#000000');
     // Grading and Key: neutral values leave the pixel exactly as it was.
     (u.uGradeWb.value as THREE.Vector3).fromArray(whiteBalance(temperature, tint));
     u.uShadowTint.value = shadow; u.uHighlightTint.value = highlight;
@@ -1922,6 +1925,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // A reversed pair still sorts the range between them.
     const low = number(layer, 'sortLow', .08), high = number(layer, 'sortHigh', 1);
     [geo.uLow.value, geo.uHigh.value] = swingRange(Math.min(low, high), Math.max(low, high), number(layer, 'sortSwingDepth', .15), Math.round(number(layer, 'sortSwing', 0)), phase);
+    geo.uUneven.value = Math.min(1, Math.max(0, number(layer, 'sortUneven', 0)));
     geo.uInvert.value = Math.round(number(layer, 'sortInvert', 0)); run.uReverse.value = Math.round(number(layer, 'sortReverse', 0));
     const runLength = Math.min(2048, Math.max(2, number(layer, 'sortLength', 400)));
     run.uMaxRun.value = sortMaxRun(runLength, height, g.spacing); run.uRunPixels.value = runLength * height / 1080;
@@ -2098,13 +2102,14 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const within = (key: string, low: number, high: number, fallback: number) => Math.min(high, Math.max(low, number(layer, key, fallback)));
       if (stage === 'databend') {
         u.uPhase.value = phase; u.uFrames.value = frames;
-        u.uMode.value = Math.round(within('databendMode', 0, 4, 0)); u.uAxis.value = Math.round(within('databendAxis', 0, 2, 2));
+        u.uMode.value = Math.round(within('databendMode', 0, 5, 0)); u.uAxis.value = Math.round(within('databendAxis', 0, 2, 2));
         u.uDistance.value = within('databendDistance', 1, 960, 120); u.uRepeats.value = Math.round(within('databendRepeats', 1, 8, 4));
         u.uFeedback.value = within('databendFeedback', 0, .95, .55); u.uSplit.value = amount('databendSplit'); u.uDepth.value = amount('databendDepth');
+        u.uRows.value = Math.round(within('databendRows', 1, 120, 1));
         // Whole cycles only, so the loop closes.
         u.uCycles.value = Math.round(within('databendCycles', 0, 16, 1));
       } else if (stage === 'vhs') {
-        u.uPhase.value = phase;
+        u.uPhase.value = phase; u.uFrames.value = frames;
         u.uTracking.value = amount('vhsTracking'); u.uBleed.value = amount('vhsBleed'); u.uNoise.value = amount('vhsNoise');
         u.uHead.value = amount('vhsHeadSwitch'); u.uAge.value = amount('vhsAge');
         // Whole passes only, so the loop closes.
@@ -2116,14 +2121,18 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
         u.uMaskSize.value = within('crtMaskSize', 1, 12, 5);
         u.uBezel.value = Math.min(1, Math.max(0, Math.round(number(layer, 'crtBezel', 1))));
         u.uBright.value = within('crtBrightness', .5, 3, 1.3);
+        const phosphor = Math.round(within('crtPhosphor', 0, CRT_TINTS.length - 1, 0));
+        u.uMono.value = Number(phosphor > 0); (u.uTint.value as THREE.Vector3).fromArray(CRT_TINTS[phosphor]);
       } else {
         u.uFrames.value = frames; u.uChance.value = amount('dropChance');
         u.uBands.value = Math.min(20, Math.max(1, Math.round(number(layer, 'dropBands', 8))));
-        u.uFill.value = Math.min(2, Math.max(0, Math.round(number(layer, 'dropFill', 0))));
+        u.uFill.value = Math.round(within('dropFill', 0, 5, 0)); u.uVary.value = amount('dropVary');
         u.uBurst.value = Math.min(8, Math.max(1, Math.round(number(layer, 'dropBurst', 3))));
       }
       this.draw(program, output);
       input = output.texture; next = 1 - next;
+      // The CRT is the last stage, so its light may land in the halo's own target.
+      if (stage === 'crt') input = this.spill('crt', input, mix * amount('crtGlow') * .6, .35, width, height);
     }
     return input;
   }
@@ -2168,7 +2177,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.draw(this.jpegColumnsInverse, columns);
     const u = this.jpegRowsInverse.uniforms;
     u.uTerms.value = terms.texture; u.uColumns.value = columns.texture; (u.uBlocks.value as THREE.Vector2).set(cols, rows);
-    u.uChroma.value = chroma; u.uGlitch.value = within('jpegGlitch', 0, 1, .12);
+    u.uChroma.value = chroma; u.uGlitch.value = within('jpegGlitch', 0, 1, .12); u.uSlips.value = within('jpegSlips', 0, 1, 0);
     u.uSlot.value = swaps > 0 ? Math.floor(at.frame * swaps / at.frames) : 0;
     this.draw(this.jpegRowsInverse, output);
   }
@@ -2191,6 +2200,12 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) {
       for (const key of ['uSource', 'uGrid', 'uTerms', 'uColumns']) if (program.uniforms[key]) program.uniforms[key].value = null;
     }
+  }
+
+  /** Light spilling off a lit screen, onto a target each screen keeps. */
+  private spill(of: 'crt' | 'tiles', source: THREE.Texture, amount: number, size: number, width: number, height: number): THREE.Texture {
+    if (amount <= 0) return source;
+    return (this.halos[of] ??= new HaloPass()).render(source, amount, size, width, height, (program, output) => this.draw(program, output), this.tiling);
   }
 
   /** A character set's glyphs as edge distances, one channel, built once and kept until the tile targets go. */
@@ -2687,6 +2702,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     });
     this.rest('signal', !!this.signalTargets && unused(signalActive), () => {
       for (const output of this.signalTargets ?? []) output.dispose();
+      this.halos.crt?.dispose(); this.halos.crt = undefined;
       this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
       this.releaseJpeg();
     });
@@ -2888,6 +2904,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.depth?.dispose(); this.depth = null;
     this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs(); this.tile.dispose(); this.cellColour.dispose();
     for (const output of this.signalTargets ?? []) output.dispose();
+    this.halos.crt?.dispose(); this.halos.tiles?.dispose();
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();
     this.releaseJpeg();
     for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) program.dispose();

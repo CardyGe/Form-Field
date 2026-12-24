@@ -212,20 +212,24 @@ precision highp int;
 #endif
 uniform vec2 uSize, uDir, uSpan, uStep, uCentre;
 uniform int uSamples;
-uniform float uTurn;
+uniform float uTurn, uUneven;
 const float TAU = 6.28318530718;
+// 0..1 for a line, so lines can differ.
+float lineHash(int j) { uint h = uint(j) * 747796405u + 2891336453u; h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u; return float((h >> 22u) ^ h) / 4294967296.; }
 // The samples of line j that can matter (see sortLineRanges); empty when x > y.
 uniform sampler2D uRange;
 ivec2 lineRange(int j) { return ivec2(texelFetch(uRange, ivec2(0, j), 0).rg); }
 bool outside(ivec2 b, ivec2 range) { return b.x < range.x || b.x > range.y; }
 // Rings: ring j's sample count (its range is all of them).
 float ringSamples(int j) { return float(lineRange(j).y + 1); }
+// Rings: where ring j starts, so with uneven runs the ends of the rings never line up.
+float ringTurn(int j) { return uUneven * TAU * lineHash(j); }
 vec2 polarPoint(float r, float a) { return uCentre + r * vec2(cos(a), sin(a)); }
 vec2 framePoint(ivec2 b) {
 #if SHAPE == 1
   return polarPoint((float(b.x) + .5) * uStep.x, (float(b.y) + .5) * uStep.y + uTurn);
 #elif SHAPE == 2
-  return polarPoint((float(b.y) + .5) * uStep.y, (float(b.x) + .5) * TAU / ringSamples(b.y) + uTurn);
+  return polarPoint((float(b.y) + .5) * uStep.y, (float(b.x) + .5) * TAU / ringSamples(b.y) + uTurn + ringTurn(b.y));
 #else
   vec2 t = (vec2(b) + .5) * uStep - .5 * uSpan;
   return .5 * uSize + t.x * uDir + t.y * vec2(-uDir.y, uDir.x);
@@ -249,7 +253,7 @@ ivec2 bufferAt(vec2 point) {
 #else
   int j = min(int(floor(p.x / uStep.y)), lines - 1);
   float n = ringSamples(j);
-  return ivec2(min(int(floor(p.y * n)), int(n) - 1), j);
+  return ivec2(min(int(floor(fract(p.y - ringTurn(j) / TAU) * n)), int(n) - 1), j);
 #endif
 #endif
 }
@@ -306,10 +310,12 @@ uniform float uReverse, uChance, uSeed, uRunPixels;
 // Max run in samples: uMaxRun, or for a ring, uRunPixels over that ring's pixels per sample.
 int maxRun(int j, ivec2 range) {
 #if SHAPE != 2
-  return uMaxRun;
+  float most = float(uMaxRun);
 #else
-  return max(1, int(floor(uRunPixels * float(range.y + 1) / (TAU * (float(j) + .5) * uStep.y) + 1e-6)));
+  float most = max(1., floor(uRunPixels * float(range.y + 1) / (TAU * (float(j) + .5) * uStep.y) + 1e-6));
 #endif
+  // Uneven: each line's longest run is its own share of the whole, so long streaks never all restart in a row.
+  return max(1, int(most * (1. - .85 * uUneven * lineHash(j + 4099))));
 }
 uvec3 pcg(uvec3 v) {
   v = v * 1664525u + 1013904223u;
