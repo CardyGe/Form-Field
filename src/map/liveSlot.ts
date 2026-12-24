@@ -54,7 +54,13 @@ export class LiveSlot {
     this.stage.renderer.flashGuard = false;
     // A video file plays on the Live screen only. Here Live waits on the test pattern, unseen; its shapes play their fill.
     this.fileChosen = settings.source.kind === 'file';
-    this.stage.apply(this.fileChosen ? { ...settings, source: { kind: 'test', deviceId: settings.source.deviceId } } : settings);
+    this.stage.apply(this.forMap(settings));
+  }
+
+  /** Map lays Live on shapes, so Camera's Reverse, which needs Live to be the whole wall, stays off here. */
+  private forMap(settings: LiveSettings): LiveSettings {
+    return { ...settings, reverse: { ...settings.reverse, on: false },
+      source: settings.source.kind === 'file' ? { kind: 'test', deviceId: settings.source.deviceId } : settings.source };
   }
 
   /** Meridian's flash limiter follows the wall's guard: on while the show's played Meridian looks have theirs on. */
@@ -68,7 +74,7 @@ export class LiveSlot {
   }
   clear(): void { this.stage.renderer.clear(); }
   captureRoom(): void { this.stage.renderer.captureRoom(); }
-  retry(settings: LiveSettings): void { this.stage.retry(settings.source.kind === 'file' ? { ...settings, source: { kind: 'test', deviceId: settings.source.deviceId } } : settings); }
+  retry(settings: LiveSettings): void { this.stage.retry(this.forMap(settings)); }
 
   /** What is being performed, carried across a rebuilt Live. */
   get morphogenPlay(): MorphogenPlay { return this.stage.renderer.morphogenPlay; }

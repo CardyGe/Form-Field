@@ -13,12 +13,13 @@ import { LIVE_PARAMETERS, type LiveKey } from '../meridian/interactions';
 import { MERIDIAN_DEFAULTS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
 import { MERIDIAN_LOOKS, type MeridianLook } from '../meridian/presets';
 import { SEED_SCHEME } from '../meridian/schemes';
+import { isWall, type WallCorners } from './wall';
 
 /** The part of the camera view that paints. 0..1, origin bottom-left. */
 export interface Box { left: number; right: number; bottom: number; top: number }
 export type PaintKey = 'response' | 'strokeLength' | 'bristle' | 'spread' | 'fadeSeconds' | 'colourChange' | 'ground';
 export interface LiveControl<K extends string = PaintKey> { key: K; label: string; min: number; max: number; step: number; default: number; group?: string; description?: string }
-export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope', strata: 'Strata' } as const;
+export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope', strata: 'Strata', bender: 'Air Bender' } as const;
 export type LookKind = keyof typeof LOOK_LABELS;
 export type ReliefKey = 'depth' | 'reach' | 'settle' | 'lightAngle' | 'edgeLight';
 export const RELIEF_CONTROLS: LiveControl<ReliefKey>[] = [
@@ -52,6 +53,7 @@ export const RELIEF_PRESETS: { name: string; settings: ReliefSettings }[] = [
 export type SignalKey = 'poseCount' | 'poseFill' | 'poseEcho' | 'poseSpacing' | 'chargeSeconds' | 'release' | 'halo' | 'vividness' | 'contours' | 'echoSpread' | 'colourChange' | 'maskThreshold' | 'maskSoftness' | 'shift' | 'relief' | 'focus' | 'chroma' | 'memorySeconds' | 'blockSize' | 'tear' | 'response' | 'mix';
 export type StrataLiveKey = 'density' | 'width' | 'fill' | 'shade' | 'glow' | 'spread' | 'flow' | 'colourFlow' | 'push' | 'movement' | 'pivot' | 'angle' | 'centreX' | 'centreY' | 'carry' | 'body' | 'steady' | 'black' | 'dots';
 export type SmokeKey = 'density' | 'emit' | 'smoulder' | 'response' | 'rise' | 'swirl' | 'lifeSeconds' | 'colourChange' | 'vividness';
+export type BenderKey = 'glow' | 'smoke' | 'throw' | 'smoulder' | 'rise' | 'swirl' | 'lifeSeconds';
 /** Meridian Live: the Studio's macros it shares, the moves, the interaction mix and how people are read. */
 export const MERIDIAN_LIVE_MACROS = ['macroDensity', 'macroTension', 'macroOrder', 'macroSpeed', 'macroWeight', 'macroHeat', 'macroScale', 'scoreEvolution'] as const;
 export const MERIDIAN_LIVE_MOVES = ['moveNext', 'moveHold', 'moveDrop', 'moveCollapse', 'moveBurst'] as const;
@@ -91,6 +93,9 @@ export interface LiveSettings {
   /** What sound, the beat, tempo and MIDI drive here (stage 5). */
   links: Link[];
   mirror: boolean;
+  /** People stand in front of the projection: it grows out of them and stays off them. `gap` is the dark margin round them in picture
+   * heights; `wall` is where the camera sees the projection (null: it fills the view). */
+  reverse: { on: boolean; gap: number; wall: WallCorners | null };
   box: Box;
   sensitivity: number;
   noiseFloor: number;
@@ -109,6 +114,7 @@ export interface LiveSettings {
   signal: Record<SignalKey, number> & { hold: boolean; removeBackground: boolean; keepStill: boolean; palette: string[] };
   /** shape: 0 Across, 1 Rays. safety indexes RING_TIERS. */
   strata: Record<StrataLiveKey, number> & { shape: number; safety: number; removeBackground: boolean; palette: string[] };
+  bender: Record<BenderKey, number> & { colours: BenderColours };
   morphogen: MorphParams;
   /** Performance moves. Each counter fires its move once when it rises, so a move reaches whichever window draws the look. */
   morphogenCue: MorphogenCue;
@@ -153,6 +159,30 @@ export const SMOKE_CONTROLS: LiveControl<SmokeKey>[] = [
   { key: 'lifeSeconds', label: 'Smoke life', min: 1, max: 12, step: .5, default: 6 },
   { key: 'colourChange', label: 'Colour change', min: 0, max: 1, step: .01, default: .3 },
   { key: 'vividness', label: 'Vividness', min: 0, max: 1, step: .01, default: .8 },
+];
+export const BENDER_CONTROLS: LiveControl<BenderKey>[] = [
+  { key: 'glow', label: 'Body glow', min: 0, max: 1.5, step: .01, default: .8 },
+  { key: 'smoke', label: 'Smoke', min: 0, max: 1, step: .01, default: .7 },
+  { key: 'throw', label: 'Throw', min: 0, max: 3, step: .01, default: 2.2 },
+  { key: 'smoulder', label: 'Smoulder', min: 0, max: 1, step: .01, default: .15 },
+  { key: 'rise', label: 'Rise', min: 0, max: 1, step: .01, default: .3 },
+  { key: 'swirl', label: 'Calm ↔ Wild', min: 0, max: 1, step: .01, default: .5 },
+  { key: 'lifeSeconds', label: 'Smoke life', min: 1, max: 12, step: .5, default: 7 },
+];
+/** body: feet to head. smoke: thin to dense. */
+export const BENDER_COLOURS = {
+  ember: { label: 'Ember & violet', body: ['#ff1f4b', '#ff7a14', '#ffe22e'], smoke: ['#2a10d8', '#8a1cff', '#ff4df0'] },
+  ice: { label: 'Ice & blue', body: ['#1450ff', '#22c8ff', '#e6fbff'], smoke: ['#0a1fae', '#1477ff', '#7df0ff'] },
+  jade: { label: 'Jade & gold', body: ['#00a86b', '#7dff3a', '#fff6a0'], smoke: ['#8a3500', '#ff8a00', '#ffe066'] },
+  rose: { label: 'Rose & teal', body: ['#b0105f', '#ff3d8b', '#ffc4d6'], smoke: ['#00508a', '#00c2b8', '#a0ffe6'] },
+  white: { label: 'White & red', body: ['#c9d4e6', '#eef3ff', '#ffffff'], smoke: ['#6a0010', '#ff1a2e', '#ff8a5c'] },
+} as const satisfies Record<string, { label: string; body: [string, string, string]; smoke: [string, string, string] }>;
+export type BenderColours = keyof typeof BENDER_COLOURS;
+/** Starting points: every control except Body glow and the colours. */
+export const BENDER_STARTS: { label: string; values: Record<Exclude<BenderKey, 'glow'>, number> }[] = [
+  { label: 'Air', values: { smoke: .7, throw: 2.2, smoulder: .15, rise: .3, swirl: .5, lifeSeconds: 7 } },
+  { label: 'Fire', values: { smoke: .9, throw: 1.4, smoulder: .7, rise: 1, swirl: .7, lifeSeconds: 3 } },
+  { label: 'Water', values: { smoke: .8, throw: 3, smoulder: 0, rise: 0, swirl: .2, lifeSeconds: 9 } },
 ];
 /** Starting points: each sets every smoke control except colour, Vividness and Emit, so they look clearly different. Smouldering is the default. */
 export const SMOKE_STARTS: { id: 'wispy' | 'smouldering' | 'solid'; label: string; values: Record<Exclude<SmokeKey, 'colourChange' | 'emit' | 'vividness'>, number> }[] = [
@@ -231,11 +261,12 @@ export const SIGNAL_STARTS: { label: string; values: Record<SignalKey, number> }
 ];
 export const IGNORE_STILL = { min: 10, max: 120, default: 30 };
 export const SENSITIVITY = { min: .2, max: 4, default: 1 };
+export const REVERSE_GAP = { min: 0, max: .1, default: .015 };
 export const NOISE_FLOOR = { min: 0, max: .1, default: .02 };
 
 export function defaultLiveSettings(): LiveSettings {
   return {
-    version: 1, source: { kind: 'camera', deviceId: null }, mirror: true,
+    version: 1, source: { kind: 'camera', deviceId: null }, mirror: true, reverse: { on: false, gap: REVERSE_GAP.default, wall: null },
     box: { left: 0, right: 1, bottom: 0, top: 1 },
     sensitivity: SENSITIVITY.default, noiseFloor: NOISE_FLOOR.default, display: null, quality: 1080,
     paint: Object.fromEntries(PAINT_CONTROLS.map(c => [c.key, c.default])) as Record<PaintKey, number>,
@@ -247,6 +278,7 @@ export function defaultLiveSettings(): LiveSettings {
     signal: { ...Object.fromEntries(SIGNAL_CONTROLS.map(c => [c.key, c.default])) as Record<SignalKey, number>, hold: false, removeBackground: true, keepStill: true, palette: [...NEON_STRATA] },
     smoke: { ...Object.fromEntries(SMOKE_CONTROLS.map(c => [c.key, c.default])) as Record<SmokeKey, number>, palette: [...HOT_SIGNAL], forever: false },
     strata: { ...Object.fromEntries(STRATA_LIVE_CONTROLS.map(c => [c.key, c.default])) as Record<StrataLiveKey, number>, shape: 0, safety: 1, removeBackground: true, palette: [...ELECTRIC] },
+    bender: { ...Object.fromEntries(BENDER_CONTROLS.map(c => [c.key, c.default])) as Record<BenderKey, number>, colours: 'ember' },
     morphogen: defaultMorphParams(),
     morphogenCue: defaultMorphogenCue(),
     meridian: defaultMeridian(),
@@ -285,7 +317,7 @@ export function meridianFromStudioLook(settings: LiveSettings, id: string): Live
 }
 
 const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
-function choice<K extends string>(value: unknown, labels: Record<K, string>, fallback: K): K {
+function choice<K extends string>(value: unknown, labels: Record<K, unknown>, fallback: K): K {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(labels, value) ? value as K : fallback;
 }
 const ranged = (v: unknown, min: number, max: number, fallback: number) =>
@@ -311,13 +343,14 @@ export function validateLiveSettings(value: unknown): LiveSettings {
   const b: Box = { left: ranged(box.left, 0, 1, 0), right: ranged(box.right, 0, 1, 1), bottom: ranged(box.bottom, 0, 1, 0), top: ranged(box.top, 0, 1, 1) };
   const isPalette = (p: unknown): p is string[] => Array.isArray(p) && p.length === 6 && p.every(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
   const palette = isPalette(v.palette) ? v.palette : d.palette;
-  const relief = record(v.relief), signal = record(v.signal), smoke = record(v.smoke), people = record(v.people), strata = record(v.strata), kaleidoscope = record(v.kaleidoscope);
+  const relief = record(v.relief), signal = record(v.signal), smoke = record(v.smoke), people = record(v.people), strata = record(v.strata), bender = record(v.bender), kaleidoscope = record(v.kaleidoscope), reverse = record(v.reverse);
   const fold = (key: keyof typeof KALEIDOSCOPE_LIVE) => ranged(kaleidoscope[key], KALEIDOSCOPE_LIVE[key].min, KALEIDOSCOPE_LIVE[key].max, KALEIDOSCOPE_LIVE[key].default);
   const still = people.ignoreStillSeconds === null ? null : ranged(people.ignoreStillSeconds, IGNORE_STILL.min, IGNORE_STILL.max, IGNORE_STILL.default);
   return {
     version: 1,
     source: { kind, deviceId: typeof source.deviceId === 'string' ? source.deviceId : null },
     mirror: typeof v.mirror === 'boolean' ? v.mirror : d.mirror,
+    reverse: { on: reverse.on === true, gap: ranged(reverse.gap, REVERSE_GAP.min, REVERSE_GAP.max, REVERSE_GAP.default), wall: isWall(reverse.wall) ? reverse.wall.map(([x, y]) => [x, y] as [number, number]) : null },
     box: b.left < b.right && b.bottom < b.top ? b : d.box,
     sensitivity: ranged(v.sensitivity, SENSITIVITY.min, SENSITIVITY.max, d.sensitivity),
     noiseFloor: ranged(v.noiseFloor, NOISE_FLOOR.min, NOISE_FLOOR.max, d.noiseFloor),
@@ -325,7 +358,7 @@ export function validateLiveSettings(value: unknown): LiveSettings {
     quality: v.quality === 720 ? 720 : 1080,
     paint: Object.fromEntries(PAINT_CONTROLS.map(c => [c.key, ranged(paint[c.key], c.min, c.max, c.default)])) as Record<PaintKey, number>,
     palette: [...palette],
-    look: v.look === 'smoke' || v.look === 'relief' || v.look === 'signal' || v.look === 'morphogen' || v.look === 'meridian' || v.look === 'kaleidoscope' || v.look === 'strata' ? v.look : 'paint',
+    look: v.look === 'smoke' || v.look === 'relief' || v.look === 'signal' || v.look === 'morphogen' || v.look === 'meridian' || v.look === 'kaleidoscope' || v.look === 'strata' || v.look === 'bender' ? v.look : 'paint',
     reliefPresence: v.reliefPresence === true,
     reliefPalette: validateReliefPalette(v.reliefPalette),
     relief: {
@@ -341,6 +374,8 @@ export function validateLiveSettings(value: unknown): LiveSettings {
     strata: { ...Object.fromEntries(STRATA_LIVE_CONTROLS.map(c => [c.key, ranged(strata[c.key], c.min, c.max, c.default)])) as Record<StrataLiveKey, number>,
       shape: Math.round(ranged(strata.shape, 0, 1, d.strata.shape)), safety: Math.round(ranged(strata.safety, 0, 2, d.strata.safety)), removeBackground: strata.removeBackground !== false,
       palette: [...(isPalette(strata.palette) ? strata.palette : d.strata.palette)] },
+    bender: { ...Object.fromEntries(BENDER_CONTROLS.map(c => [c.key, ranged(bender[c.key], c.min, c.max, c.default)])) as Record<BenderKey, number>,
+      colours: choice(bender.colours, BENDER_COLOURS, d.bender.colours) },
     morphogen: validateMorphParams(v.morphogen),
     morphogenCue: validateMorphogenCue(v.morphogenCue),
     meridian: validateMeridian(v.meridian, isPalette),
@@ -363,15 +398,21 @@ export function chooseDisplay(displays: { id: number; primary: boolean }[], curr
   return (displays.find(d => !d.primary) ?? displays[0])?.id ?? null;
 }
 
-/** Paint, Kaleidoscope and motion-only Relief run with optical flow alone; Signal and Strata find people when they remove the background; Meridian always looks for people. */
+/** Kaleidoscope folds a video file as it is; Signal and Strata find people when they remove the background; Meridian always looks for people. */
 export function usesPeople(settings: LiveSettings): boolean {
-  return settings.look === 'smoke' || settings.look === 'meridian' || (settings.look === 'relief' && settings.reliefPresence) || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
+  return settings.reverse.on || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
+
+/** In Reverse the camera is behind the people and faces the wall, so its left is the picture's left. */
+export const mirrored = (settings: LiveSettings): boolean => settings.mirror && !settings.reverse.on;
+/** In Reverse the picture on the wall changes all the time, so an empty room can never be compared with. */
+export const usesEmptyRoom = (settings: LiveSettings): boolean => settings.people.useEmptyRoom && !settings.reverse.on;
 
 /** Morphogen makes its own picture: a camera can disturb it, but it plays without one. */
 export function usesCamera(settings: LiveSettings): boolean { return settings.look !== 'morphogen'; }
 
 /** Signal treats stillness as participation unless the operator explicitly opts out. Meridian always does: standing still is Charge. Strata too: a still figure is its subject. */
 export function personStillTimeout(settings: LiveSettings): number | null {
-  return settings.look === 'meridian' || settings.look === 'strata' || (settings.look === 'signal' && settings.signal.keepStill) ? null : settings.people.ignoreStillSeconds;
+  // In Reverse a still person is still in the way of the light.
+  return settings.reverse.on || settings.look === 'meridian' || settings.look === 'strata' || (settings.look === 'signal' && settings.signal.keepStill) ? null : settings.people.ignoreStillSeconds;
 }

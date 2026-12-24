@@ -59,10 +59,10 @@ test('ready-made reactions have Morphogen targets', () => {
   for (const reaction of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) assert.ok(liveTargetRange(liveReactionLinks(s, reaction, ['x'])[0].target));
 });
 
-test('Morphogen needs neither a camera nor person-finding', () => {
+test('Morphogen needs no camera, and grows around people when there is one', () => {
   const s = { ...defaultLiveSettings(), look: 'morphogen' as const };
   assert.equal(usesCamera(s), false);
-  assert.equal(usesPeople(s), false);
+  assert.equal(usesPeople(s), true);
   assert.equal(usesCamera(defaultLiveSettings()), true);
 });
 

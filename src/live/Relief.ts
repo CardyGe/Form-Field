@@ -25,7 +25,7 @@ export class Relief implements Look {
   private readonly material = new THREE.ShaderMaterial({
     vertexShader: reliefVertex, fragmentShader: reliefFragment,
     uniforms: {
-      uState: { value: null }, uAudience: { value: null }, uBodyImprint: { value: false }, uDepth: { value: 1 }, uMotion: { value: 0 }, uSurface: { value: 0 },
+      uState: { value: null }, uAudience: { value: null }, uBody: { value: null }, uTime: { value: 0 }, uBodyImprint: { value: false }, uDepth: { value: 1 }, uMotion: { value: 0 }, uSurface: { value: 0 },
       uUsePalette: { value: false }, uPalette: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
       uPitch: { value: .5 }, uFinish: { value: 0 }, uEdgeLight: { value: 0 }, uLight: { value: new THREE.Vector2(1,0) },
     },
@@ -54,7 +54,7 @@ export class Relief implements Look {
     this.target = passes.target(width, height);
     this.target.depthBuffer = true;
     this.target.samples = Math.min(4, passes.renderer.capabilities.maxSamples);
-    this.scene.background = new THREE.Color(0x15202c);
+    this.scene.background = new THREE.Color(0x05080c);
     this.camera.position.z = 10;
     this.setWall(this.surface, this.size);
     this.clear();
@@ -62,7 +62,7 @@ export class Relief implements Look {
 
   get output() { return this.target.texture; }
 
-  step(seconds: number, _time: number, feed: TrackingFeed, settings: LiveSettings) {
+  step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings) {
     const style = settings.relief;
     if (this.surface !== style.surface || this.size !== style.size) {
       this.setWall(style.surface, style.size);
@@ -106,6 +106,7 @@ export class Relief implements Look {
       art.uUsePalette.value = this.palette !== 'material';
       RELIEF_PALETTES[this.palette].colours.forEach((swatch, index) => art.uPalette.value[index].set(swatch));
     }
+    art.uBody.value = feed.body; art.uTime.value = time;
     art.uBodyImprint.value = this.imprint;
     art.uAudience.value = this.audience.read.texture;
     art.uState.value = this.field.read.texture;
