@@ -55,7 +55,7 @@ try {
   await check('Live opens, finds the camera and paints from its movement', async () => {
     await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await live(page).waitFor();
-    await page.getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
     await until(() => lit(page, preview(page)), v => v > .003, 'preview stayed dark');
     await page.screenshot({ path: path.join(out, 'live.png') });
   });
@@ -127,7 +127,7 @@ try {
     await fs.writeFile(path.join(profile, 'live-settings.json'), '{oops');
     ({ app, page } = await launch());
     await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
-    await page.getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
     assert.equal(await page.getByLabel('Fade time', { exact: true }).inputValue(), '30');
   });
   await check('A slider takes a typed value, Escape leaves it, and a double-click resets it', async () => {
@@ -168,9 +168,9 @@ try {
     await page.getByText('The camera could not start. Close other apps that use it, or reconnect it.', { exact: true }).waitFor();
     await page.evaluate(() => { delete navigator.mediaDevices.getUserMedia; delete navigator.mediaDevices.enumerateDevices; });
     await page.getByRole('button', { name: 'Try the camera again', exact: true }).click();
-    await page.getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
     await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
-    await page.getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
   });
   await check('Relief controls persist and its artwork reaches the output', async () => {
     const look = page.getByLabel('Look', { exact: true });
