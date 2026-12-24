@@ -47,9 +47,9 @@ test('glyphs run from empty to full with tone', () => {
   assert.equal(glyphForTone(8, 4), 3);
 });
 test('character sets and retro palettes keep their order', () => {
-  assert.deepEqual(CHAR_SETS.map(s => s.name), ['Density', 'Blocks', 'Binary', 'Dots']);
+  assert.deepEqual(CHAR_SETS.map(s => s.name), ['Density', 'Blocks', 'Binary', 'Dots', 'Katakana', 'Digits', 'Symbols', 'Edges', 'Arrows', 'Maze']);
   assert.ok(CHAR_SETS.every(s => s.glyphs[0] === ' '));
-  assert.deepEqual(RETRO_PALETTES.map(p => p.name), ['Game Boy', 'CGA', 'Teletext', 'Green screen']);
+  assert.deepEqual(RETRO_PALETTES.map(p => p.name), ['Game Boy', 'CGA', 'Teletext', 'Green screen', 'Amber screen', 'C64', 'Vapor', 'Ember', 'Riso']);
 });
 test('variations never switch tile effects on or change their choices', () => {
   for (const preset of PRESETS) {

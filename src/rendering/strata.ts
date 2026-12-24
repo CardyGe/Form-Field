@@ -13,7 +13,9 @@ import { RING_TIERS } from '../core/rings';
 import { GRADIENT_PALETTES } from './colour-lens';
 
 export const STRATA_SHAPES = ['Across', 'Rays'];
-export const STRATA_COLOURS = [...GRADIENT_PALETTES.map(p => p.name), 'Spectrum'];
+/** Spectrum keeps the place it was saved under; palettes added since come after it. */
+const SPECTRUM_AT = 10;
+export const STRATA_COLOURS = [...GRADIENT_PALETTES.slice(0, SPECTRUM_AT).map(p => p.name), 'Spectrum', ...GRADIENT_PALETTES.slice(SPECTRUM_AT).map(p => p.name)];
 const SPECTRUM = ['#ff2a2a', '#ffd21e', '#16e08a', '#1ec8ff', '#5a35ff', '#ff35c8'];
 /** Whole turns of the colours a second, by Safety: a turn sweeps large areas from light to dark and back. */
 export const STRATA_COLOUR_HZ = [.5, 1, Infinity];
@@ -80,7 +82,7 @@ export function strataLimitNote(p: Params, loopSeconds: number): string {
 
 /** The line colours, linear: the palette's own hues, each lifted so its strongest channel can glow. Black becomes grey. */
 export function strataColours(index: number, palette: string[]): [number, number, number][] {
-  const i = Math.round(index), stops = i === GRADIENT_PALETTES.length ? SPECTRUM : i > 0 ? (GRADIENT_PALETTES[i] ?? GRADIENT_PALETTES[1]).stops : palette.slice(0, 5);
+  const i = Math.round(index), stops = i === SPECTRUM_AT ? SPECTRUM : i > 0 ? (GRADIENT_PALETTES[i > SPECTRUM_AT ? i - 1 : i] ?? GRADIENT_PALETTES[1]).stops : palette.slice(0, 5);
   const linear = (c: number) => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
   const colours = stops.map(hex => {
     const c = [1, 3, 5].map(at => linear((parseInt(hex.slice(at, at + 2), 16) || 0) / 255)), peak = Math.max(...c);

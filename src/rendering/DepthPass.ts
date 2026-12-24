@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CLOUD_DOTS, cloudFragment, cloudVertex, RASTER_COLUMNS, RASTER_ROWS, heightBlurFragment, heightFragment, popFragment, popView, rasterFragment, rasterShift, rasterVertex, rayBrightFragment, rayMixFragment, raySpreadFragment } from './depth';
+import { POINTS_DOTS, pointsFragment, pointsVertex, RASTER_COLUMNS, RASTER_ROWS, heightBlurFragment, heightFragment, popFragment, popView, rasterFragment, rasterShift, rasterVertex, rayBrightFragment, rayMixFragment, raySpreadFragment } from './depth';
 import { fullscreenVertex } from './shaders';
 
 type Draw = (material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget) => void;
@@ -33,10 +33,10 @@ export class DepthPass {
     uSource: map(), uHeight: map(), uAspect: num(1), uLines: num(1), uShift: num(), uTall: num(), uWidth: num(1), uColumns: num(RASTER_COLUMNS), uTilt: vec(), uTurn: vec(), uPixels: vec(),
     uSurface: num(), uColour: num(), uCount: num(1), uPalette: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
   }, rasterVertex);
-  private readonly dot = program(cloudFragment, {
+  private readonly dot = program(pointsFragment, {
     uSource: map(), uHeight: map(), uAspect: num(1), uRows: num(1), uColumns: num(1), uTotal: num(1), uForm: num(), uTall: num(), uScatter: num(), uSize: num(1), uLines: num(1080), uBlur: num(), uFocus: num(), uFog: num(), uDrift: num(), uTravel: num(),
     uTilt: vec(), uTurn: vec(), uColour: num(), uCount: num(1), uPalette: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
-  }, cloudVertex);
+  }, pointsVertex);
   private readonly clouded = made();
   private dots: THREE.Scene | null = null;
   /** The plain layer mixed into the lines, colour and transparency alike, for a part amount. */
@@ -47,7 +47,7 @@ export class DepthPass {
   /** For compiling before the first frame. */
   readonly popPrograms = [this.height, this.blur, this.pop];
   readonly rasterPrograms = [this.height, this.blur, this.raster, this.fade];
-  readonly cloudPrograms = [this.height, this.blur, this.dot, this.fade];
+  readonly pointsPrograms = [this.height, this.blur, this.dot, this.fade];
   readonly rayPrograms = [this.bright, this.spread, this.mix];
   private sheet: THREE.Scene | null = null;
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -136,21 +136,21 @@ export class DepthPass {
   }
 
   renderCloud(source: THREE.Texture, p: Params, palette: string[], phase: number, width: number, height: number, renderer: THREE.WebGLRenderer, draw: Draw): THREE.Texture {
-    const amount = Math.min(1, p.cloudAmount ?? 0);
+    const amount = Math.min(1, p.pointsAmount ?? 0);
     if (amount <= 0) return source;
-    const u = this.dot.uniforms, aspect = width / height, tau = Math.PI * 2, turns = Math.round(p.cloudTurns ?? 1) * phase, form = Math.round(p.cloudForm ?? 0);
-    const rows = Math.max(1, Math.round(p.cloudDots ?? 180)), columns = Math.max(1, Math.min(Math.round(rows * aspect), Math.floor(CLOUD_DOTS / rows)));
-    const tilt = (p.cloudTilt ?? 0) * RADIANS, turn = ((p.cloudTurn ?? 0) + (p.cloudSway ?? 0) * Math.sin(turns)) * RADIANS + Math.round(p.cloudSpins ?? 0) * phase;
-    u.uHeight.value = this.heightOf(source, 0, p.cloudSoft ?? .25, aspect, draw);
-    u.uSource.value = source; u.uAspect.value = aspect; u.uRows.value = rows; u.uColumns.value = columns; u.uTotal.value = rows * columns; u.uForm.value = form; u.uTall.value = p.cloudHeight ?? .5;
-    u.uScatter.value = p.cloudScatter ?? 0; u.uSize.value = p.cloudSize ?? 3; u.uLines.value = height; u.uBlur.value = p.cloudBlur ?? 0; u.uFocus.value = p.cloudFocus ?? 0; u.uFog.value = p.cloudFog ?? 0;
-    u.uDrift.value = turns; u.uTravel.value = Math.round(p.cloudTravel ?? 1) * phase / tau; u.uColour.value = Math.round(p.cloudColour ?? 0);
+    const u = this.dot.uniforms, aspect = width / height, tau = Math.PI * 2, turns = Math.round(p.pointsTurns ?? 1) * phase, form = Math.round(p.pointsForm ?? 0);
+    const rows = Math.max(1, Math.round(p.pointsDots ?? 180)), columns = Math.max(1, Math.min(Math.round(rows * aspect), Math.floor(POINTS_DOTS / rows)));
+    const tilt = (p.pointsTilt ?? 0) * RADIANS, turn = ((p.pointsTurn ?? 0) + (p.pointsSway ?? 0) * Math.sin(turns)) * RADIANS + Math.round(p.pointsSpins ?? 0) * phase;
+    u.uHeight.value = this.heightOf(source, 0, p.pointsSoft ?? .25, aspect, draw);
+    u.uSource.value = source; u.uAspect.value = aspect; u.uRows.value = rows; u.uColumns.value = columns; u.uTotal.value = rows * columns; u.uForm.value = form; u.uTall.value = p.pointsHeight ?? .5;
+    u.uScatter.value = p.pointsScatter ?? 0; u.uSize.value = p.pointsSize ?? 3; u.uLines.value = height; u.uBlur.value = p.pointsBlur ?? 0; u.uFocus.value = p.pointsFocus ?? 0; u.uFog.value = p.pointsFog ?? 0;
+    u.uDrift.value = turns; u.uTravel.value = Math.round(p.pointsTravel ?? 1) * phase / tau; u.uColour.value = Math.round(p.pointsColour ?? 0);
     u.uTilt.value.set(Math.cos(tilt), Math.sin(tilt)); u.uTurn.value.set(Math.cos(turn), Math.sin(turn));
     const colours = u.uPalette.value as THREE.Color[]; u.uCount.value = Math.max(1, Math.min(colours.length, palette.length));
     palette.slice(0, colours.length).forEach((c, i) => colours[i].set(c));
     if (!this.dots) {
       // The shader places every dot from its number alone, so the geometry only has to be long enough.
-      const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(CLOUD_DOTS), 1));
+      const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(POINTS_DOTS), 1));
       geometry.boundingSphere = new THREE.Sphere();
       const points = new THREE.Points(geometry, this.dot); points.frustumCulled = false; this.dots = new THREE.Scene(); this.dots.add(points);
     }

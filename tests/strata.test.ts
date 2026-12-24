@@ -80,6 +80,7 @@ test('every palette, black included, gives lines that can glow, and hue survives
 });
 test('the choice controls match the names on offer', () => {
   assert.equal(STRATA_PARAMETERS.find(d => d.key === 'strataColours')!.max, STRATA_COLOURS.length - 1);
+  assert.equal(STRATA_COLOURS[10], 'Spectrum', 'saved under this number');
 });
 test('the CPU sum is a running total', () => { assert.deepEqual([...strataSum([1, 0, 2, 3])], [1, 1, 3, 6]); });
 test('randomise never touches strata', () => {

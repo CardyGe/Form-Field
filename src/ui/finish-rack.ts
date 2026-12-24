@@ -4,7 +4,7 @@
  */
 import { dropLayerLinks } from '../core/layer-links';
 import { moves } from '../react/links';
-import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, CLOUD_KEYS, NEON_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
+import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
 import { supportsGlow } from '../rendering/bloom';
 import { GRADIENT_PALETTES, supportsLens } from '../rendering/colour-lens';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
@@ -13,7 +13,7 @@ import { supportsMosh } from '../rendering/datamosh';
 import { supportsPrint } from '../rendering/print-screen';
 import { CHAR_SETS, LED_SHAPES, TILE_STYLES, supportsTiles } from '../rendering/tiles';
 import { NEON_FLOWS } from '../rendering/neon';
-import { CLOUD_FORMS, DEPTH_FROM, supportsDepth } from '../rendering/depth';
+import { POINTS_FORMS, DEPTH_FROM, supportsDepth } from '../rendering/depth';
 import { SORT_SHAPES, supportsSort } from '../rendering/sort';
 import { STRATA_SHAPES, ownsStrata, supportsStrata } from '../rendering/strata';
 import { CRT_MASKS, DATABEND_AXES, DATABEND_MODES, DROP_FILLS, supportsSignal } from '../rendering/signal';
@@ -53,7 +53,7 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'neon', label: 'Neon trails', group: 'Light', description: 'Lights up the edges as thin lines and combs glowing hairs out of them.', keys: NEON_KEYS, power: { neonAmount: 1 }, supported: supportsDepth, summary: p => NEON_FLOWS[Math.round(p.neonFlow ?? 0)] ?? '' },
   { id: 'rays', label: 'Light rays', group: 'Light', description: 'Shafts of light burst from the bright parts, away from a point you place. Loops close exactly.', keys: RAY_KEYS, power: { rayAmount: 1 }, supported: supportsDepth, summary: p => percent(p.rayAmount ?? 0) },
   { id: 'pop', label: 'Depth', group: 'Depth', description: 'Light and dark become a relief, seen from an angle.', keys: POP_KEYS, power: { popAmount: .6 }, supported: supportsDepth, summary: p => Math.round(p.popShow ?? 0) ? 'Depth map' : Math.round(p.popSteps ?? 0) ? `${Math.round(p.popSteps)} sheets` : DEPTH_FROM[Math.round(p.popFrom ?? 0)] ?? '' },
-  { id: 'cloud', label: 'Point cloud', group: 'Depth', description: 'Thousands of glowing dots hung in space: a sheet, a ball or a tunnel.', keys: CLOUD_KEYS, power: { cloudAmount: 1 }, supported: supportsDepth, summary: p => CLOUD_FORMS[Math.round(p.cloudForm ?? 0)] ?? '' },
+  { id: 'cloud', label: 'Point cloud', group: 'Depth', description: 'Thousands of glowing dots hung in space: a sheet, a ball or a tunnel.', keys: POINTS_KEYS, power: { pointsAmount: 1 }, supported: supportsDepth, summary: p => POINTS_FORMS[Math.round(p.pointsForm ?? 0)] ?? '' },
   { id: 'raster', label: 'Raster lines', group: 'Depth', description: 'Redraws the picture as a tilted sheet of scan lines that its light pushes into hills.', keys: RASTER_KEYS, power: { rasterAmount: 1 }, supported: supportsDepth, summary: p => `${Math.round(p.rasterLines ?? 96)} lines` },
   { id: 'warp', label: 'Warp', group: 'Warp', description: 'Bends the picture with waves, ripples, magnets, a twirl, lenses, panels or ribbed glass.', keys: WARP_KEYS, power: { bendAmount: .15 }, supported: supportsWarp, summary: p => WARP_FIELDS[Math.round(p.bendField ?? 0)] ?? '' },
   { id: 'liquid', label: 'Liquid', group: 'Warp', description: 'Swirls and melts the picture along flowing currents.', keys: LIQUID_KEYS, power: { liquidAmount: .25 }, supported: supportsWarp, summary: p => LIQUID_STYLES[Math.round(p.liquidStyle ?? 0)] ?? '' },
@@ -68,7 +68,7 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'tiles', label: 'Tiles', group: 'Surface', description: 'Rebuilds the picture from mosaic, bricks, beads, hexagons, facets, glass or sequins. Stacks over LED wall and Characters by replacing them.', keys: TILE_KEYS, power: { tileAmount: 1 }, start: { tileStyle: 3, tileSize: 36, tileRelief: .7, tileShine: .6 }, supported: supportsTiles, summary: p => TILE_STYLES[Math.round(p.tileStyle ?? 0)] ?? '' },
   { id: 'flat', label: 'Flat colour & outlines', group: 'Surface', description: "Hard palette bands and contour lines. For the cleanest edges, lower the source's Relief and Softness.", keys: TOON_KEYS, power: { toonMix: 1 }, supported: always, summary: p => `${Math.round(p.toonBands ?? 5)} bands` },
   { id: 'time', label: 'Time displacement', group: 'Time', description: 'Parts of the frame show other moments of the loop. Loops close exactly; each slice renders the source once more.', keys: SLIT_KEYS, power: { slitShift: 1 }, supported: supportsSlitScan, summary: p => SLIT_MODES[Math.round(p.slitMode ?? 0)] ?? '' },
-  { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last. Loops close exactly; exports warm up before the first frame.', keys: FEEDBACK_KEYS, power: { echo: .8 }, start: { echo: 1, echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
+  { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last. Loops close exactly; exports warm up before the first frame.', keys: FEEDBACK_KEYS, power: { echo: 1 }, start: { echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
   { id: 'mosh', label: 'Datamosh', group: 'Signal', description: 'A broken video stream: the old picture is dragged along by the motion of the new one.', keys: MOSH_KEYS, power: { moshAmount: 1 }, supported: supportsMosh, summary: p => percent(p.moshAmount ?? 0) },
   { id: 'vhs', label: 'VHS', group: 'Signal', description: 'Worn videotape: wobbling lines, bleeding colour, noise and a torn bottom edge.', keys: VHS_KEYS, power: { vhsAmount: 1 }, start: { vhsTracking: .5, vhsBleed: .6, vhsNoise: .45, vhsAge: .4 }, supported: supportsSignal },
   { id: 'drop', label: 'Dropout', group: 'Signal', description: 'Bands of the picture drop out, slide away or smear.', keys: DROP_KEYS, power: { dropAmount: 1 }, start: { dropFill: 3, dropVary: .8, dropBands: 12, dropChance: .2 }, supported: supportsSignal, summary: p => DROP_FILLS[Math.round(p.dropFill ?? 0)] ?? '' },

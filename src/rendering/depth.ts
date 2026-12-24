@@ -13,9 +13,9 @@ type Shown = Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>;
 export const DEPTH_FROM = ['Bright', 'Dark', 'Warm colours'];
 export const DEPTH_VIEWS = ['Picture', 'Depth map'];
 export const RASTER_COLOURS = ['Picture', 'White', 'Palette'];
-export const CLOUD_FORMS = ['Sheet', 'Ball', 'Tunnel'];
+export const POINTS_FORMS = ['Sheet', 'Ball', 'Tunnel'];
 /** The most dots a cloud can hold; a very wide wall gets fewer rows' worth rather than more dots. */
-export const CLOUD_DOTS = 220_000;
+export const POINTS_DOTS = 220_000;
 export const RASTER_ROWS = 200;
 export const RASTER_COLUMNS = 420;
 
@@ -24,17 +24,17 @@ const running = (layer: Shown, key: string) => supportsDepth(layer) && ((layer.p
 export const popActive = (layer: Shown): boolean => running(layer, 'popAmount');
 export const rasterActive = (layer: Shown): boolean => running(layer, 'rasterAmount');
 export const raysActive = (layer: Shown): boolean => running(layer, 'rayAmount');
-export const cloudActive = (layer: Shown): boolean => running(layer, 'cloudAmount');
+export const pointsActive = (layer: Shown): boolean => running(layer, 'pointsAmount');
 export const neonActive = (layer: Shown): boolean => running(layer, 'neonAmount');
-export const depthActive = (layer: Shown): boolean => popActive(layer) || rasterActive(layer) || cloudActive(layer) || neonActive(layer) || raysActive(layer);
+export const depthActive = (layer: Shown): boolean => popActive(layer) || rasterActive(layer) || pointsActive(layer) || neonActive(layer) || raysActive(layer);
 
 /** Whether a control applies, given the layer's other choices: only an effect's amount while it is off. */
 export function depthControlVisible(layer: Shown, key: string): boolean {
-  if (['popAmount', 'rasterAmount', 'cloudAmount', 'neonAmount', 'rayAmount'].includes(key)) return true;
+  if (['popAmount', 'rasterAmount', 'pointsAmount', 'neonAmount', 'rayAmount'].includes(key)) return true;
   const has = (k: string) => (layer.params[k] ?? 0) !== 0 || moves(layer, k);
   if (key.startsWith('pop')) return popActive(layer) && (key !== 'popTurns' || has('popSway')) && (key !== 'popLightAngle' || has('popLight') || has('popShadow'));
   if (key.startsWith('raster')) return rasterActive(layer) && (key !== 'rasterTurns' || has('rasterSway'));
-  if (key.startsWith('cloud')) return cloudActive(layer) && (key !== 'cloudTurns' || has('cloudSway') || has('cloudScatter')) && (key !== 'cloudFocus' || has('cloudBlur')) && (key !== 'cloudTravel' || Math.round(layer.params.cloudForm ?? 0) === 2);
+  if (key.startsWith('cloud')) return pointsActive(layer) && (key !== 'pointsTurns' || has('pointsSway') || has('pointsScatter')) && (key !== 'pointsFocus' || has('pointsBlur')) && (key !== 'pointsTravel' || Math.round(layer.params.pointsForm ?? 0) === 2);
   if (key.startsWith('neon')) {
     const flow = Math.round(layer.params.neonFlow ?? 0), hairs = has('neonLength') && has('neonTrail');
     return neonActive(layer) && (hairs || !['neonHair', 'neonFlow', 'neonAngle', 'neonCurl', 'neonScale', 'neonCycles', 'neonPulses'].includes(key)) && (key !== 'neonAngle' || flow === 1) && (key !== 'neonCurl' || flow > 0);
@@ -189,7 +189,7 @@ void main() {
 }`;
 
 /** Point cloud: every dot takes its colour and height from the picture and hangs in space on a sheet, a ball or a tunnel wall. */
-export const cloudVertex = /* glsl */`
+export const pointsVertex = /* glsl */`
 uniform sampler2D uSource, uHeight;
 uniform float uAspect, uRows, uColumns, uTotal, uForm, uTall, uScatter, uSize, uLines, uBlur, uFocus, uFog, uDrift, uTravel, uColour, uCount;
 uniform vec2 uTilt, uTurn;
@@ -252,7 +252,7 @@ void main() {
   vInk = ink; vPx = px + 1.;
   gl_PointSize = px + 1.;
 }`;
-export const cloudFragment = /* glsl */`
+export const pointsFragment = /* glsl */`
 precision highp float;
 varying vec3 vInk;
 varying float vPx;

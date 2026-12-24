@@ -1,10 +1,10 @@
 import { NEON_COLOURS, NEON_FLOWS } from '../rendering/neon';
-import { CLOUD_FORMS, DEPTH_FROM, DEPTH_VIEWS, RASTER_COLOURS, depthControlVisible } from '../rendering/depth';
+import { POINTS_FORMS, DEPTH_FROM, DEPTH_VIEWS, RASTER_COLOURS, depthControlVisible } from '../rendering/depth';
 import { ChoiceParameter, Parameter } from './LayerControls';
 import { signalAnimatable } from './SignalSections';
 import type { WarpSectionProps } from './WarpSections';
 
-const CHOICES: Record<string, string[]> = { popFrom: DEPTH_FROM, popShow: DEPTH_VIEWS, rasterColour: RASTER_COLOURS, cloudForm: CLOUD_FORMS, cloudColour: RASTER_COLOURS, neonFlow: NEON_FLOWS, neonColour: NEON_COLOURS };
+const CHOICES: Record<string, string[]> = { popFrom: DEPTH_FROM, popShow: DEPTH_VIEWS, rasterColour: RASTER_COLOURS, pointsForm: POINTS_FORMS, pointsColour: RASTER_COLOURS, neonFlow: NEON_FLOWS, neonColour: NEON_COLOURS };
 
 /** The controls of Depth, Raster lines, Point cloud, Neon trails or Light rays. */
 export function DepthSection({ keys, layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: WarpSectionProps & { keys: string[] }) {

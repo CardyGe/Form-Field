@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FINISH_KEYS } from '../src/core/finishing';
+import { FINISH_KEYS, FINISH_PARAMETERS } from '../src/core/finishing';
+import { KIND_LABELS } from '../src/core/library';
+import type { LayerKind } from '../src/shared/types';
 import { warpControlVisible, visibleBelow } from '../src/rendering/warp';
-import { createLayer, visibleParameterDefinitions } from '../src/core/project';
+import { createLayer, readParameterDefinitions, visibleParameterDefinitions } from '../src/core/project';
 import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, pickerEffects, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, powerLocked, resetFinishEffect, searchFinishEffects, toggleFinishEffect } from '../src/ui/finish-rack';
 
 const effect = (id: string) => FINISH_EFFECTS.find(item => item.id === id)!;
@@ -44,6 +46,23 @@ test('a first switch-on uses a visible starting amount', () => {
   for (const id of ['gradient', 'key', 'glow', 'split', 'print', 'flat', 'time', 'feedback']) {
     const next = toggleFinishEffect(layer, effect(id), defs(layer)).layer;
     assert.equal(finishEffectOn(next, effect(id), defs(layer)), true, id);
+  }
+});
+
+test('an added effect opens on its own look, but never over settings already made', () => {
+  for (const item of FINISH_EFFECTS.filter(e => e.start)) {
+    const layer = createLayer('surface');
+    if (!item.supported(layer)) continue;
+    const added = addFinishEffect(layer, item, defs(layer)).layer;
+    assert.ok(finishEffectOn(added, item, defs(added)), item.id);
+    for (const [key, value] of Object.entries(item.start!)) {
+      const d = FINISH_PARAMETERS.find(p => p.key === key)!;
+      assert.ok(item.keys.includes(key) && value >= d.min && value <= d.max, key);
+      assert.equal(added.params[key], value, key);
+    }
+    const [key] = Object.keys(item.start!).filter(k => !(k in item.power)), d = FINISH_PARAMETERS.find(p => p.key === key)!;
+    const touched = { ...layer, params: { ...layer.params, [key]: d.min === d.default ? d.max : d.min } };
+    assert.equal(addFinishEffect(touched, item, defs(layer)).layer.params[key], touched.params[key], `${item.id} keeps ${key}`);
   }
 });
 
@@ -103,7 +122,7 @@ test('adding turns a switched effect on, keeps one already on, and restores a st
 
 test('search matches names, groups and descriptions, with every word required', () => {
   const ids = (query: string) => searchFinishEffects(FINISH_EFFECTS, query).map(item => item.id);
-  assert.deepEqual(ids('glow'), ['glow', 'led']); // LED wall's description says "glowing"
+  assert.deepEqual(ids('glow'), ['glow', 'neon', 'cloud', 'led']); // the last three say "glowing"
   assert.ok(ids('time').includes('feedback'));
   assert.ok(ids('halftone').includes('print'));
   assert.deepEqual(ids('halftone glow'), []);
@@ -187,4 +206,8 @@ test('Print controls follow the screen and colour choices', async () => {
 test('the Signal group is last and lists the six signal effects in order', () => {
   assert.equal(FINISH_GROUPS[FINISH_GROUPS.length - 1], 'Signal');
   assert.deepEqual(FINISH_EFFECTS.filter(item => item.group === 'Signal').map(item => item.id), ['mosh', 'vhs', 'drop', 'crt', 'jpeg', 'databend']);
+});
+
+test('no finish shares a setting name with an instrument', () => {
+  for (const kind of Object.keys(KIND_LABELS) as LayerKind[]) { const keys = readParameterDefinitions(kind).map(d => d.key); assert.equal(new Set(keys).size, keys.length, `${kind}: ${keys.filter((k, i) => keys.indexOf(k) !== i)}`); }
 });

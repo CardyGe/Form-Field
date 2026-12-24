@@ -14,11 +14,11 @@ test('print screen is off by default and older projects migrate without it', () 
   }
   const migrated = validateProject(JSON.parse(JSON.stringify(project)));
   assert.deepEqual(PRINT_KEYS.map(k => migrated.layers[0].params[k]),
-    [0, 0, 8, 45, 0, 2, 0, 0, 1, .8, 0, 0, 0, 0, 1, 0, 0, 12, .5, .25, 0, 0]);
+    [0, 0, 8, 45, 0, 0, 2, 0, 0, 1, .8, 0, 0, 0, 0, 1, 0, 0, 12, .5, .25, 0, 0]);
 });
 
 test('print keys are finish keys in the spec order', () => {
-  assert.deepEqual(PRINT_KEYS, ['printMix','printType','printSize','printAngle','printDot','printMatrix','printScroll',
+  assert.deepEqual(PRINT_KEYS, ['printMix','printType','printSize','printAngle','printWave','printDot','printMatrix','printScroll',
     'printFloor','printCeiling','printMax','printGain','printSoft','printInvert','printColour','printInk','printPaper',
     'printArea','printEdgeWidth','printEdgeSense','printEdgeFeather','printRetro','printShimmer']);
   assert.equal(PRINT_KEYS.every(k => FINISH_KEYS.includes(k)), true);

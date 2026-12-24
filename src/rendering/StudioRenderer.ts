@@ -49,7 +49,7 @@ import { StrataPass } from './StrataPass';
 import { DatamoshPass } from './DatamoshPass';
 import { DepthPass } from './DepthPass';
 import { NeonPass } from './NeonPass';
-import { cloudActive, depthActive, neonActive, popActive, rasterActive, raysActive, supportsDepth } from './depth';
+import { pointsActive, depthActive, neonActive, popActive, rasterActive, raysActive, supportsDepth } from './depth';
 import { moshActive, moshKey, supportsMosh } from './datamosh';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
@@ -904,7 +904,7 @@ export class StudioRenderer {
     const shown = (active: (layer: Layer) => boolean) => project.layers.some(layer => layer.visible && active(layer)), depth = () => this.depth ??= new DepthPass();
     if (revision === this.prepareRevision && shown(depthActive)) await this.compileAhead([
       ...(shown(popActive) ? depth().popPrograms : []), ...(shown(rasterActive) ? depth().rasterPrograms : []), ...(shown(raysActive) ? depth().rayPrograms : []),
-      ...(shown(cloudActive) ? [...depth().cloudPrograms, ...(this.halos.cloud ??= new HaloPass()).programs] : []), ...(shown(neonActive) ? [...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs] : [])]);
+      ...(shown(pointsActive) ? [...depth().pointsPrograms, ...(this.halos.cloud ??= new HaloPass()).programs] : []), ...(shown(neonActive) ? [...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs] : [])]);
     this.assertUsable();
     for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && number(layer, 'layout', 0) < 2.5 && revision === this.prepareRevision) {
       await this.oilPattern.warm(oilPatternSeed(layer), () => new Promise(resolve => setTimeout(resolve, 4)),
@@ -1014,7 +1014,7 @@ export class StudioRenderer {
     { keys: ['moshAmount'], takes: supportsMosh, passes: () => colour(this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs) },
     { keys: ['popAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).popPrograms) },
     { keys: ['rasterAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rasterPrograms) },
-    { keys: ['cloudAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).cloudPrograms, ...(this.halos.cloud ??= new HaloPass()).programs) },
+    { keys: ['pointsAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).pointsPrograms, ...(this.halos.cloud ??= new HaloPass()).programs) },
     { keys: ['neonAmount'], takes: supportsDepth, passes: () => colour(...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs) },
     { keys: ['rayAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rayPrograms) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === 0, passes: () => colour(this.slit) },
@@ -1864,7 +1864,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const pass = this.depth ??= new DepthPass(), draw = (m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget) => this.draw(m, t);
     if (popActive(original)) source = pass.renderPop(source, layer.params, phase, width, height, draw);
     if (rasterActive(original)) source = pass.renderRaster(source, layer.params, layer.palette, phase, width, height, this.renderer, draw);
-    if (cloudActive(original)) source = this.spill('cloud', pass.renderCloud(source, layer.params, layer.palette, phase, width, height, this.renderer, draw), Math.min(1, layer.params.cloudAmount ?? 0) * (layer.params.cloudGlow ?? .4), .4, width, height);
+    if (pointsActive(original)) source = this.spill('cloud', pass.renderCloud(source, layer.params, layer.palette, phase, width, height, this.renderer, draw), Math.min(1, layer.params.pointsAmount ?? 0) * (layer.params.pointsGlow ?? .4), .4, width, height);
     if (neonActive(original)) source = this.spill('neon', (this.neon ??= new NeonPass()).render(source, layer.params, layer.palette, phase, width, height, draw), Math.min(1, layer.params.neonAmount ?? 0) * (layer.params.neonGlow ?? .45), .4, width, height);
     return raysActive(original) ? pass.renderRays(source, layer.params, phase, width, height, draw) : source;
   }
