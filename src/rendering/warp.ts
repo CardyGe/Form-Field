@@ -425,19 +425,18 @@ vec2 twirlMove(vec2 p) {
   return vec2(c * p.x - s * p.y, s * p.x + c * p.y) - p;
 }
 
-/** Lenses: round glass balls that drift slowly and magnify what lies under them. The nearest one wins. */
+/** Lenses: round glass balls that drift slowly and magnify what lies under them. Where two meet, one is in front. */
 vec2 lensesField(vec2 p) {
-  float size = min(.62 / sqrt(uBendScale), .45), best = 1e9;
+  float size = min(.62 / sqrt(uBendScale), .45), inside = 1.;
   vec2 to = vec2(0.);
   for (int i = 0; i < uBendCount; i++) {
     float turn = uBendTurn + float(i) * 2.4;
     vec2 d = p - pointAt(i) - .12 * vec2(cos(turn), sin(turn) * .8);
     float r = length(d) / (size * (.6 + .4 * fract(float(i) * .618 + .3)));
-    if (r < best) { best = r; to = d; }
+    if (r < 1.) { inside = r; to = d; }
   }
-  if (best >= 1.) return vec2(0.);
   // Magnified in the middle and squeezed up at the rim. Pushed hard it turns the picture over, as a real ball does.
-  return -to * 4.6 * sqrt(1. - best * best);
+  return -to * 4.6 * sqrt(1. - inside * inside);
 }
 
 /** Zigzag: chevrons across the chosen direction, their points a little rounded. */
