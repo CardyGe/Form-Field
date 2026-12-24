@@ -184,7 +184,7 @@ uniform vec3 uCharInk, uCharGap;
 // Tiles: a third grid, to the right of the character cells. Brick's grid has a spare column for its offset rows.
 // uTileLight points toward the light in pixel axes, y down.
 uniform vec2 uTileGrid, uTileCellUv, uTileCellPx, uTileLight;
-uniform float uTileOrigin, uTileAmount, uTileStyle, uTileGrout, uTileRelief, uTileJitter, uTileShine, uTileGapOn;
+uniform float uTileOrigin, uTileAmount, uTileStyle, uTileGrout, uTileRelief, uTileJitter, uTileShine, uTileGapOn, uTileTaps;
 uniform vec3 uTileGap;
 const float TAU = 6.28318530718;
 
@@ -386,7 +386,7 @@ Tile mosaic(vec2 s) {
   }
   // Grout is a band centred on each edge; a sample is a quarter-pixel box, so its share is the box's overlap.
   float half_ = .5 * uTileGrout * dot(abs(inward), uTileCellPx), bevel = best - half_ - BEVEL * min(uTileCellPx.x, uTileCellPx.y);
-  Tile t = Tile(owner, span(4. * best, 4. * half_), vec2(0.), 0., 0.);
+  Tile t = Tile(owner, span(uTileTaps * best, uTileTaps * half_), vec2(0.), 0., 0.);
   if (bevel < 0.) t.lean = -inward * TILT;
   mosaicSteady = best > .75 && abs(best - half_) > .75 && abs(bevel) > .75 && next - best > 1.5;
   return t;
@@ -399,7 +399,7 @@ Tile brick(vec2 s) {
   vec2 l = (vec2(fract(x), fract(s.y)) - .5) * uTileCellPx, edge = .5 * uTileCellPx - abs(l);
   bool side = edge.x < edge.y;
   float inside = side ? edge.x : edge.y, half_ = .5 * uTileGrout * (side ? uTileCellPx.x : uTileCellPx.y), m = min(uTileCellPx.x, uTileCellPx.y);
-  Tile t = Tile(vec2(floor(x), row), span(4. * inside, 4. * half_), vec2(0.), 0., 0.);
+  Tile t = Tile(vec2(floor(x), row), span(uTileTaps * inside, uTileTaps * half_), vec2(0.), 0., 0.);
   float r = length(l), stud = .3 * m;
   if (inside - half_ < BEVEL * m) t.lean = (side ? vec2(sign(l.x), 0.) : vec2(0., sign(l.y))) * TILT;
   else if (r < stud && r > stud - .07 * m) t.lean = l / r * TILT;
@@ -411,7 +411,7 @@ Tile brick(vec2 s) {
 Tile beads(vec2 s) {
   vec2 l = (fract(s) - .5) * uTileCellPx;
   float m = min(uTileCellPx.x, uTileCellPx.y), r = length(l), outer = .46 * m, inner = .16 * m;
-  float ring = clamp((outer - r) * 4. + .5, 0., 1.) * clamp((r - inner) * 4. + .5, 0., 1.);
+  float ring = clamp((outer - r) * uTileTaps + .5, 0., 1.) * clamp((r - inner) * uTileTaps + .5, 0., 1.);
   float u = clamp((r - .31 * m) / (.15 * m), -1., 1.);
   Tile t = Tile(floor(s), 1. - ring, l / max(r, 1e-4) * u, 0., 0.);
   vec3 n = tileNormal(t.lean);
@@ -435,7 +435,7 @@ Tile hexagon(vec2 s, out float steady) {
   }
   vec2 across = at - other;
   float inside = .5 * (next - best) / max(length(across), 1e-4), m = min(uTileCellPx.x, uTileCellPx.y), half_ = .5 * uTileGrout * m, bevel = inside - half_ - BEVEL * m;
-  Tile t = Tile(owner, span(4. * inside, 4. * half_), vec2(0.), 0., 0.);
+  Tile t = Tile(owner, span(uTileTaps * inside, uTileTaps * half_), vec2(0.), 0., 0.);
   if (bevel < 0.) t.lean = across / max(length(across), 1e-4) * TILT;
   steady = min(min(abs(inside - half_), abs(bevel)), inside);
   return t;
@@ -449,7 +449,7 @@ Tile facet(vec2 s) {
   vec2 to = rising ? vec2(sign(l.x - l.y), -sign(l.x - l.y)) : vec2(sign(l.x + l.y));
   if (l.x == (rising ? l.y : -l.y)) to = rising ? vec2(1., -1.) : vec2(1.);
   float cut = abs(rising ? l.x - l.y : l.x + l.y) * .7071, side = .5 - max(abs(l.x), abs(l.y)), m = min(uTileCellPx.x, uTileCellPx.y), half_ = .5 * uTileGrout * m;
-  Tile t = Tile(cell, span(4. * min(cut, side) * m, 4. * half_ * .6), to * .7071 * (.12 + .5 * cellRandom(cell + max(to, vec2(0.)) * 4096., 9u)), 0., 0.);
+  Tile t = Tile(cell, span(uTileTaps * min(cut, side) * m, uTileTaps * half_ * .6), to * .7071 * (.12 + .5 * cellRandom(cell + max(to, vec2(0.)) * 4096., 9u)), 0., 0.);
   t.shadow = to.x > 0. ? (to.y > 0. ? 1. : 2.) : (to.y > 0. ? 3. : 4.);
   return t;
 }
@@ -460,7 +460,7 @@ vec4 glass(vec2 s) {
   float m = min(uTileCellPx.x, uTileCellPx.y), half_ = .5 * uTileGrout * m;
   // Rounded corners: how far inside the block, in pixels.
   vec2 q = abs(l) * .5 * uTileCellPx - .5 * uTileCellPx + half_ + .18 * m;
-  float inside = .18 * m - length(max(q, 0.)) - min(max(q.x, q.y), 0.), cover = clamp(inside * 4. + .5, 0., 1.);
+  float inside = .18 * m - length(max(q, 0.)) - min(max(q.x, q.y), 0.), cover = clamp(inside * uTileTaps + .5, 0., 1.);
   float rim = 1. - smoothstep(0., .3 * m, inside);
   vec2 lean = l * rim * TILT, at = cell + .5 + .5 * l * (1.25 - 1.1 * uTileRelief * dot(l, l) * .5);
   vec2 uv = clamp(at * uTileCellUv, 0., 1.);
@@ -516,9 +516,10 @@ vec4 tileStage(vec2 uv) {
     float steady; Tile t = hexagon(f, steady);
     if (steady > 1.5) return tileColour(t, 3);
   }
-  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+  int taps = int(uTileTaps + .5);
+  for (int j = 0; j < taps; j++) for (int i = 0; i < taps; i++) {
     // Samples spread evenly over the pixel, so edges are filtered to one output pixel at any tile size.
-    vec2 s = f + (vec2(i, j) - 1.5) * .25 / uTileCellPx;
+    vec2 s = f + ((vec2(i, j) + .5) / uTileTaps - .5) / uTileCellPx;
     Tile t;
     float steady;
     if (style == 5) { sum += glass(s); continue; }
@@ -526,7 +527,7 @@ vec4 tileStage(vec2 uv) {
     else if (style == 3) t = hexagon(s, steady); else if (style == 4) t = facet(s); else t = sequin(s);
     sum += tileColour(t, style);
   }
-  return sum / 16.;
+  return sum / (uTileTaps * uTileTaps);
 }
 
 void main() {

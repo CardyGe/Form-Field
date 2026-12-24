@@ -406,7 +406,7 @@ export class StudioRenderer {
     uCharPick: { value: 0 }, uCharWeight: { value: 0 }, uCharFill: { value: 0 },
     uCharInk: { value: new THREE.Color() }, uCharGap: { value: new THREE.Color() },
     uTileGrid: { value: new THREE.Vector2(1, 1) }, uTileCellUv: { value: new THREE.Vector2(1, 1) }, uTileCellPx: { value: new THREE.Vector2(1, 1) }, uTileLight: { value: new THREE.Vector2(-1, 0) },
-    uTileOrigin: { value: 0 }, uTileAmount: { value: 0 }, uTileStyle: { value: 0 }, uTileGrout: { value: .12 }, uTileRelief: { value: .5 }, uTileJitter: { value: .3 }, uTileShine: { value: 0 },
+    uTileOrigin: { value: 0 }, uTileAmount: { value: 0 }, uTileStyle: { value: 0 }, uTileGrout: { value: .12 }, uTileRelief: { value: .5 }, uTileJitter: { value: .3 }, uTileShine: { value: 0 }, uTileTaps: { value: 4 },
     uTileGapOn: { value: 1 }, uTileGap: { value: new THREE.Color() },
   });
   private readonly halos: { crt?: HaloPass; tiles?: HaloPass; cloud?: HaloPass; neon?: HaloPass } = {};
@@ -2072,6 +2072,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       (u.uTileCellUv.value as THREE.Vector2).set(tileGrid.cellUv[0], tileGrid.cellUv[1]);
       (u.uTileCellPx.value as THREE.Vector2).set(tileGrid.cellUv[0] * width, tileGrid.cellUv[1] * height);
       u.uTileGrout.value = Math.min(1, Math.max(0, number(layer, 'tileGrout', .12)));
+      // A 4K pixel is a quarter of a 1080-line one, so it needs a quarter of the samples.
+      u.uTileTaps.value = height > 1440 ? 2 : 4;
       u.uTileRelief.value = Math.min(1, Math.max(0, number(layer, 'tileRelief', .5)));
       u.uTileJitter.value = Math.min(1, Math.max(0, number(layer, 'tileJitter', .3))); u.uTileShine.value = amount('tileShine');
       // Light angle in degrees on screen: 0 from the right, counter-clockwise, 90 from the top. The shader's y runs down.
