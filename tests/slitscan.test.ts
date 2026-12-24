@@ -29,8 +29,7 @@ test('the delay map choices match the control range', () => {
   assert.equal(definition.max, SLIT_SHAPES.length - 1);
 });
 
-test('patterns and evolving ink cannot take time displacement', () => {
-  assert.equal(supportsSlitScan(createLayer('graphic')), false);
+test('evolving ink cannot take time displacement', () => {
   assert.equal(supportsSlitScan(applyPreset(createLayer('livingink'), 'ink-estuary')), false);
   assert.equal(supportsSlitScan(createLayer('surface')), true);
 });

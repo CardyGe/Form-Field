@@ -43,8 +43,7 @@ test('every export frame maps back to its own loop frame, including the wrap', (
   }
 });
 
-test('patterns and evolving ink cannot take feedback', () => {
-  assert.equal(supportsFeedback(createLayer('graphic')), false);
+test('evolving ink cannot take feedback', () => {
   assert.equal(supportsFeedback(applyPreset(createLayer('livingink'), 'ink-estuary')), false);
   assert.equal(supportsFeedback(createLayer('surface')), true);
 });
@@ -52,7 +51,7 @@ test('patterns and evolving ink cannot take feedback', () => {
 test('feedback finishes apply to any supporting layer, replace each other and save as ordinary layers', () => {
   const echoes = FINISH_LOOKS.filter(f => (f.params.echo ?? 0) > 0);
   assert.equal(echoes.length, 5);
-  for (const kind of ['surface', 'sculpture', 'fractal', 'oil', 'super8', 'livingink', 'relief', 'resonance', 'texturecuts', 'image'] as const) {
+  for (const kind of ['surface', 'sculpture', 'fractal', 'oil', 'super8', 'livingink', 'relief', 'resonance', 'texturecuts', 'image', 'graphic'] as const) {
     for (const finish of echoes) {
       const source = createLayer(kind); source.modulations.echoHue = { kind: 'sine', cycles: 1, phase: 0, amount: .2, points: [] };
       const layer = applyFinish(source, finish.id);
@@ -66,8 +65,13 @@ test('feedback finishes apply to any supporting layer, replace each other and sa
       assert.deepEqual(validateProject(JSON.parse(JSON.stringify(project))), project);
     }
   }
-  assert.equal(finishSupported(createLayer('graphic')), false);
-  assert.throws(() => applyFinish(createLayer('graphic'), 'finish-tunnel'), /cannot be applied/);
+  // An instrument with its own afterglow refuses echoes and glow, not every look.
+  for (const kind of ['meridian', 'morphogen', 'glitchtunnel'] as const) {
+    const layer = createLayer(kind);
+    assert.throws(() => applyFinish(layer, 'finish-tunnel'), /cannot be applied/, kind);
+    for (const id of ['finish-halftone', 'finish-neon-map']) assert.ok(finishSupported(layer, id), `${kind} ${id}`);
+  }
+  assert.ok(finishSupported(createLayer('meridian'), 'finish-terraces') && !finishSupported(createLayer('meridian'), 'finish-soft-glow') && !finishSupported(createLayer('morphogen'), 'finish-terraces'));
   assert.throws(() => applyFinish(createLayer('surface'), 'missing'), /Unknown finish/);
   assert.ok(feedbackActive(applyPreset(createLayer('surface'), FINISH_SHOWCASE_IDS[0])));
 });

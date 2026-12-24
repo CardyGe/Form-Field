@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, applyPreset, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
+import { PRESETS, applyPreset, createLayer, createProject, validateProject, varyLayer } from '../src/core/project';
 import { SORT_KEYS } from '../src/core/finishing';
 import { layerTileBlocker } from '../src/core/tile-edges';
 import { inRange, runStarts, sortAcross, sortActive, sortControlVisible, sortLine, sortLineLength, sortPolar, sortPolarRanges, swingRange } from '../src/rendering/sort';
@@ -10,13 +10,10 @@ test('pixel sort is off by default and older projects migrate without it', () =>
   for (const layer of project.layers) { assert.equal(sortActive(layer), false); for (const key of SORT_KEYS) delete layer.params[key]; }
   assert.equal(validateProject(JSON.parse(JSON.stringify(project))).layers[0].params.sortAmount, 0);
 });
-test('any amount or an animated amount runs the sort, never on graphic layers', () => {
+test('any amount or an animated amount runs the sort', () => {
   const layer = createLayer('surface');
   assert.equal(sortActive({ ...layer, params: { ...layer.params, sortAmount: .3 } }), true);
   assert.equal(sortActive({ ...layer, modulations: { sortAmount: {} as never } }), true);
-  const graphic = createLayer('graphic');
-  assert.equal(sortActive({ ...graphic, params: { ...graphic.params, sortAmount: 1 } }), false);
-  assert.equal(visibleParameterDefinitions(graphic).some(d => SORT_KEYS.includes(d.key)), false);
 });
 test('a sorted layer cannot use Tile Edges, naming the effect', () => {
   const layer = createLayer('surface'); layer.params.sortAmount = .5;

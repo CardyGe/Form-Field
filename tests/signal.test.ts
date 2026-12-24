@@ -14,15 +14,12 @@ test('signal effects are off by default and older projects migrate without them'
   const migrated = validateProject(JSON.parse(JSON.stringify(project))).layers[0].params;
   for (const key of amounts) assert.equal(migrated[key], 0);
 });
-test('any amount or an animated amount runs the signal pass, never on graphic layers', () => {
+test('any amount or an animated amount runs the signal pass', () => {
   const layer = createLayer('surface');
   for (const key of amounts) {
     assert.equal(signalActive({ ...layer, params: { ...layer.params, [key]: .3 } }), true, key);
     assert.equal(signalActive({ ...layer, modulations: { [key]: {} as never } }), true, key);
   }
-  const graphic = createLayer('graphic');
-  assert.equal(signalActive({ ...graphic, params: { ...graphic.params, crtAmount: 1 } }), false);
-  assert.equal(visibleParameterDefinitions(graphic).some(d => allKeys.includes(d.key)), false);
 });
 test('stages run in signal order and only when on', () => {
   const layer = createLayer('surface');

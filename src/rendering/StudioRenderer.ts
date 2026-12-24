@@ -38,18 +38,18 @@ import { MeridianGovernor, type MeridianQuality } from '../meridian/governor';
 import { BLUE_NOISE_SIZE, blueNoise, printActive, printShimmerShift, printUniforms, retroColours } from './print-screen';
 import { HaloPass } from './HaloPass';
 import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap, supportsGlow } from './bloom';
-import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, supportsLens, whiteBalance } from './colour-lens';
-import { currentFragment, currentRows, driverBlurFragment, driverFragment, driverRows, layerWarpView, lumaSigma, supportsWarp, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
-import { CHAR_PICKS, CHAR_SETS, TILE_ODD_ROWS, TILE_STYLES, cellColourFragment, fitCellGrid, supportsTiles, tileFragment, tilesActive } from './tiles';
-import { CRT_TINTS, crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, supportsSignal, vhsFragment } from './signal';
+import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, whiteBalance } from './colour-lens';
+import { currentFragment, currentRows, driverBlurFragment, driverFragment, driverRows, layerWarpView, lumaSigma, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
+import { CHAR_PICKS, CHAR_SETS, TILE_ODD_ROWS, TILE_STYLES, cellColourFragment, fitCellGrid, tileFragment, tilesActive } from './tiles';
+import { CRT_TINTS, crtFragment, databendFragment, dropFragment, loopFrame, signalActive, signalStages, vhsFragment } from './signal';
 import { blockGrid, jpegFragments, jpegSamples, jpegSteps } from './jpeg-blocks';
-import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, supportsSort, swingRange } from './sort';
-import { StrataHold, ownsStrata, strataActive, strataSettings, supportsStrata } from './strata';
+import { sortAcross, sortActive, sortBackFragment, sortLineRanges, sortMapFragment, sortMaxRun, sortPasses, sortPixel, sortPolar, sortPolarRanges, sortRunFragment, sortStepFragment, swingRange } from './sort';
+import { StrataHold, ownsStrata, strataActive, strataSettings } from './strata';
 import { StrataPass } from './StrataPass';
 import { DatamoshPass } from './DatamoshPass';
 import { DepthPass } from './DepthPass';
 import { NeonPass } from './NeonPass';
-import { pointsActive, depthActive, neonActive, popActive, rasterActive, raysActive, supportsDepth } from './depth';
+import { pointsActive, depthActive, neonActive, popActive, rasterActive, raysActive } from './depth';
 import { moshActive, moshKey, supportsMosh } from './datamosh';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
 import { SURFACE_DEFAULTS, snapQuarterTurn, tileBlockers, tilePeriod } from '../core/tile-edges';
@@ -65,6 +65,7 @@ import {
   fullscreenVertex, surfaceFragment, imageFragment, compositeFragment,
   finishFragment, displayFragment,
   downsampleFragment,
+  patternFrameFragment,
 } from './shaders';
 
 const TAU = Math.PI * 2;
@@ -180,6 +181,9 @@ const oilPatternSeed = (layer: Layer): number => Math.round(number(layer, 'seed'
 /** Kinds that draw geometry, or Smoke Cloud's sparks, straight into the source. Every other kind fills it with one shader, which smooths its own edges. */
 const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 'orbital', 'smokecloud']);
 /** Whether a layer draws into the smoothed target. Fold looks change along the frame's diagonal without it. */
+/** Finishes that read the frame around a pixel: a Graphic Pattern, kept as one repeating tile, must be laid into the frame for them. */
+const framesPattern = (l: Layer): boolean => feedbackActive(l) || slitActive(l) || warpActive(l) || strataActive(l) || lensActive(l) || sortActive(l) ||
+  depthActive(l) || tilesActive(l) || signalActive(l) || glowActive(l) || printActive(l);
 const drawsSolid = (layer: Layer) => SOLID_KINDS.has(layer.kind) || layer.kind === 'surface' && layer.params.style === SURFACE_FOLD;
 /** An effect's targets are kept this long after its last use: a link can rest an amount at zero between beats. */
 const REST_MS = 5000;
@@ -322,6 +326,8 @@ export class StudioRenderer {
   private medianTarget: THREE.WebGLArrayRenderTarget | null = null;
   /** This frame's size for the Median array, the same for every layer. */
   private medianPlan: MedianPlan | null = null;
+  private frameSignals: Signals | undefined;
+  private patternFrame: THREE.ShaderMaterial | null = null;
   private readonly glowBright: THREE.ShaderMaterial;
   /** Glow finish: one bright-pass target and blur pyramid, shared by all layers. */
   private glow: { bright: THREE.WebGLRenderTarget; pyramid: BloomPyramid; streak: StreakBlur } | null = null;
@@ -1000,23 +1006,23 @@ export class StudioRenderer {
     { keys: ['glowMix'], takes: supportsGlow, passes: () => colour(this.glowBright, this.glowPasses().pyramid.blur) },
     { keys: ['glowStreak'], takes: supportsGlow, passes: () => colour(...this.glowPasses().streak.programs) },
     { keys: ['echo'], takes: supportsFeedback, passes: () => colour(this.feedback) },
-    { keys: ['splitAmount', 'splitOrder', 'gradMix', 'gradeTemperature', 'gradeTint', 'gradeShadowTint', 'gradeHighlightTint', 'keyMix'], takes: supportsLens, passes: () => colour(this.lens) },
-    { keys: ['ledAmount', 'charAmount', 'tileAmount'], takes: supportsTiles, passes: () => colour(this.cellColour, this.tile, ...(this.halos.tiles ??= new HaloPass()).programs) },
-    { keys: ['crtAmount'], takes: supportsSignal, passes: () => colour(this.crt, ...(this.halos.crt ??= new HaloPass()).programs) },
-    { keys: ['vhsAmount'], takes: supportsSignal, passes: () => colour(this.vhs) },
-    { keys: ['dropAmount'], takes: supportsSignal, passes: () => colour(this.drop) },
-    { keys: ['databendAmount'], takes: supportsSignal, passes: () => colour(this.databend) },
-    { keys: ['jpegAmount'], takes: supportsSignal, passes: () => [...[this.jpegRows, this.jpegColumns, this.jpegColumnsInverse].map(program => ({ program, into: 'pair' as const })), ...colour(this.jpegRowsInverse)] },
-    { keys: ['strataAmount'], takes: supportsStrata, passes: () => {
+    { keys: ['splitAmount', 'splitOrder', 'gradMix', 'gradeTemperature', 'gradeTint', 'gradeShadowTint', 'gradeHighlightTint', 'keyMix'], takes: () => true, passes: () => colour(this.lens) },
+    { keys: ['ledAmount', 'charAmount', 'tileAmount'], takes: () => true, passes: () => colour(this.cellColour, this.tile, ...(this.halos.tiles ??= new HaloPass()).programs) },
+    { keys: ['crtAmount'], takes: () => true, passes: () => colour(this.crt, ...(this.halos.crt ??= new HaloPass()).programs) },
+    { keys: ['vhsAmount'], takes: () => true, passes: () => colour(this.vhs) },
+    { keys: ['dropAmount'], takes: () => true, passes: () => colour(this.drop) },
+    { keys: ['databendAmount'], takes: () => true, passes: () => colour(this.databend) },
+    { keys: ['jpegAmount'], takes: () => true, passes: () => [...[this.jpegRows, this.jpegColumns, this.jpegColumnsInverse].map(program => ({ program, into: 'pair' as const })), ...colour(this.jpegRowsInverse)] },
+    { keys: ['strataAmount'], takes: () => true, passes: () => {
       const [lay, sum, ink] = (this.strata ??= new StrataPass()).programs;
       return [{ program: lay, into: 'floats' }, { program: sum, into: 'floats' }, ...colour(ink)];
     } },
     { keys: ['moshAmount'], takes: supportsMosh, passes: () => colour(this.feedback, this.copy, ...(this.mosh ??= new DatamoshPass()).programs) },
-    { keys: ['popAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).popPrograms) },
-    { keys: ['rasterAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rasterPrograms) },
-    { keys: ['pointsAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).pointsPrograms, ...(this.halos.cloud ??= new HaloPass()).programs) },
-    { keys: ['neonAmount'], takes: supportsDepth, passes: () => colour(...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs) },
-    { keys: ['rayAmount'], takes: supportsDepth, passes: () => colour(...(this.depth ??= new DepthPass()).rayPrograms) },
+    { keys: ['popAmount'], takes: () => true, passes: () => colour(...(this.depth ??= new DepthPass()).popPrograms) },
+    { keys: ['rasterAmount'], takes: () => true, passes: () => colour(...(this.depth ??= new DepthPass()).rasterPrograms) },
+    { keys: ['pointsAmount'], takes: () => true, passes: () => colour(...(this.depth ??= new DepthPass()).pointsPrograms, ...(this.halos.cloud ??= new HaloPass()).programs) },
+    { keys: ['neonAmount'], takes: () => true, passes: () => colour(...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs) },
+    { keys: ['rayAmount'], takes: () => true, passes: () => colour(...(this.depth ??= new DepthPass()).rayPrograms) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === 0, passes: () => colour(this.slit) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === TIME_MEDIAN, passes: () => colour(this.copy, this.timeMedian) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && ![0, TIME_MEDIAN].includes(timeMode(layer.params.slitMode)), passes: () => colour(this.timeGather) },
@@ -1024,11 +1030,11 @@ export class StudioRenderer {
     { keys: ['slitReach'], takes: supportsSlitScan, passes: () => colour(this.timeBound, this.timeLight) },
     // Never held back: these are for choosing another Time mode, which restarts the look.
     { keys: [], takes: supportsSlitScan, passes: () => colour(this.slit, this.timeGather, this.copy, this.timeMedian) },
-    { keys: ['sortAmount'], takes: supportsSort, passes: () => [...colour(...this.sortMap, ...this.sortBack), ...[...this.sortRun, ...this.sortSteps].map(program => ({ program, into: 'floats' as const }))] },
+    { keys: ['sortAmount'], takes: () => true, passes: () => [...colour(...this.sortMap, ...this.sortBack), ...[...this.sortRun, ...this.sortSteps].map(program => ({ program, into: 'floats' as const }))] },
     // Last: by far the slowest to build.
-    { keys: ['lumaWarpAmount'], takes: supportsWarp, passes: () => colour(this.driver, this.driverBlur, this.warp) },
-    { keys: ['liquidAmount'], takes: supportsWarp, passes: () => colour(this.current, this.warp) },
-    { keys: ['bendAmount', 'polarAmount', 'mirrorAmount'], takes: supportsWarp, passes: () => colour(this.warp) },
+    { keys: ['lumaWarpAmount'], takes: () => true, passes: () => colour(this.driver, this.driverBlur, this.warp) },
+    { keys: ['liquidAmount'], takes: () => true, passes: () => colour(this.current, this.warp) },
+    { keys: ['bendAmount', 'polarAmount', 'mirrorAmount'], takes: () => true, passes: () => colour(this.warp) },
   ];
 
   /**
@@ -1286,6 +1292,17 @@ export class StudioRenderer {
     return texture;
   }
 
+  /** How a Graphic Pattern's tile lies on the layer at this phase. */
+  private setPattern(u: Record<string, THREE.IUniform>, layer: Layer, phase: number): void {
+    const p = layer.params;
+    u.uPatternRepeat.value = graphicRenderPlan(layer, phase, this.width, this.height, this.maxTargetSize).inView ? 2 : 1;
+    (u.uPatternRing.value as THREE.Vector4).set(p.innerRadius ?? 0, p.ringWidth ?? 0, p.backgroundOpacity ?? 0, Number(p.style === 4 && p.variant === 3));
+    (u.uPatternBackground.value as THREE.Color).set(layer.palette[5]);
+    (u.uPatternScale.value as THREE.Vector2).set(p.size * p.stretch, p.size);
+    (u.uPatternTranslation.value as THREE.Vector2).set(p.centerX * .5, p.centerY * .5);
+    u.uPatternRotation.value = p.orientation + (p.style === 4 ? 0 : p.turns * phase);
+  }
+
   private drawSource(layer: Layer, phase: number, original: Layer = layer, duration = 10, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock, plain?: { loop?: number }): THREE.Texture {
     const aspect = this.width / this.height;
     const surface = this.tiling ? this.tiledSurface ??= tiledSurfaceMaterial() : this.surface;
@@ -1313,7 +1330,17 @@ export class StudioRenderer {
       const plan=graphicRenderPlan(layer,phase,this.width,this.height,this.maxTargetSize);
       if (this.graphicSource.width !== plan.width || this.graphicSource.height !== plan.height) this.graphicSource.setSize(plan.width,plan.height);
       this.graphics.draw(this.renderer,this.graphicSource,layer,phase,plan.width,plan.height,plan.inView,signals);
-      return this.graphicSource.texture;
+      if (!framesPattern(original)) return this.graphicSource.texture;
+      const frame = this.patternFrame ??= material(patternFrameFragment, {
+        uSource: { value: null }, uTranslation: { value: new THREE.Vector2() }, uScale: { value: 1 }, uRotation: { value: 0 }, uAspect: { value: 1 },
+        uPatternScale: { value: new THREE.Vector2() }, uPatternTranslation: { value: new THREE.Vector2() }, uPatternRotation: { value: 0 }, uPatternRepeat: { value: 1 },
+        uPatternRing: { value: new THREE.Vector4() }, uPatternBackground: { value: new THREE.Color() },
+      }), f = frame.uniforms;
+      f.uSource.value = this.graphicSource.texture;
+      (f.uTranslation.value as THREE.Vector2).set(layer.transform.x, -layer.transform.y);
+      f.uScale.value = layer.transform.scale; f.uRotation.value = layer.transform.rotation; f.uAspect.value = aspect;
+      this.setPattern(f, layer, phase);
+      this.draw(frame, this.source);
     } else if (layer.kind === 'super8') {
       this.drawSuper8(layer, original, phase, duration);
     } else if (layer.kind === 'oil') {
@@ -1543,6 +1570,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const total = frameCount(project);
     this.loopSeconds = duration;
     this.loopFrames = total;
+    this.frameSignals = signals;
     this.meridianRuntime.loopFrames = total;
     this.releaseFeedback(project);
     this.releaseTimeTargets(project);
@@ -1597,16 +1625,11 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       (u.uTexel.value as THREE.Vector2).set(1 / width, 1 / height);
       u.uAspect.value = width / height; u.uScale.value = layer.transform.scale;
       u.uRotation.value = layer.transform.rotation; u.uOpacity.value = layer.opacity * (original.kind === 'meridian' ? this.meridian?.layerGain(original) ?? 1 : 1);
-      u.uPatternRepeat.value = layer.kind === 'graphic' ? (graphicRenderPlan(layer,sourcePhase,width,height,this.maxTargetSize).inView ? 2 : 1) : 0;
-      u.uSourceInView.value=Number(layer.kind!=='graphic');
+      // A pattern with a finish that reads the frame is already laid into it.
+      const tiled = layer.kind === 'graphic' && !framesPattern(original);
+      if (tiled) this.setPattern(u, layer, wrapped); else u.uPatternRepeat.value = 0;
+      u.uSourceInView.value = Number(!tiled);
       (u.uSourceViewInverse.value as THREE.Matrix3).copy(sourceViewMatrix(layer.transform,width/height)).invert();
-      (u.uPatternRing.value as THREE.Vector4).set(layer.params.innerRadius ?? 0,layer.params.ringWidth ?? 0,layer.params.backgroundOpacity ?? 0,Number(layer.kind==='graphic'&&layer.params.style===4&&layer.params.variant===3));
-      (u.uPatternBackground.value as THREE.Color).set(layer.palette[5]);
-      if (layer.kind === 'graphic') {
-        (u.uPatternScale.value as THREE.Vector2).set(layer.params.size * layer.params.stretch, layer.params.size);
-        (u.uPatternTranslation.value as THREE.Vector2).set(layer.params.centerX * .5, layer.params.centerY * .5);
-        u.uPatternRotation.value = layer.params.orientation + (layer.params.style === 4 ? 0 : layer.params.turns * wrapped);
-      }
       u.uBlend.value = { normal: 0, screen: 1, multiply: 2, add: 3, source: 4 }[layer.blend];
       // Average palette brightness: Colour from below maps this to the colour underneath.
       const mean = new THREE.Color(); for (let i = 0; i < 5; i++) mean.add(new THREE.Color(layer.palette[i] ?? '#808080')); (u.uTopMean.value as THREE.Vector3).set(mean.r / 5, mean.g / 5, mean.b / 5);
@@ -2303,7 +2326,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   private plainSource(original: Layer, phase: number, duration: number): THREE.Texture {
     const sourcePhase = this.sourcePhase(original, phase, duration);
     // Drawn at many phases a frame, so not on the clock's one instant: the clock's real loop only (Rings' cap).
-    return this.drawSource(evaluateLayer(original, sourcePhase), original.kind === 'super8' ? phase : sourcePhase, original, duration, undefined, undefined, undefined, { loop: this.frameLoop });
+    return this.drawSource(evaluateLayer(original, sourcePhase), original.kind === 'super8' ? phase : sourcePhase, original, duration, undefined, this.frameSignals, undefined, { loop: this.frameLoop });
   }
 
   /**
@@ -2906,6 +2929,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.environment?.dispose();
     this.releaseOilTargets();
     this.graphicSource?.dispose(); this.graphicSource = null;
+    this.patternFrame?.dispose(); this.patternFrame = null;
     this.super8Source?.dispose(); this.super8Source = null;
     this.belowCapture?.dispose(); this.belowCapture = null;
     for (const state of this.feedbackStates.values()) this.disposeFeedback(state);

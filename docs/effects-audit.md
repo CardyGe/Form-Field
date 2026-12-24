@@ -38,3 +38,10 @@ slightly different from before, because the effect itself changed.
 | Starting looks | An added effect opens on its own look unless its settings were already changed. |
 
 Projects using VHS, Databend Comb, Split Edges or Tiles look different from before; the rest draw as they did.
+
+## Graphic Patterns, 24 December 2026
+
+- Graphic Patterns took 3 of the 32 finishes: its source is one repeating tile, not the frame. With a finish on, `patternFrameFragment` now lays the tile into the frame first, so it takes all 32. With none on, nothing changes.
+- Laid out against plain, eight patterns differ by at most 1/255. The seven finishes tried close the loop exactly in any frame order. It costs 0.1 ms at 1080 lines and 0.8 ms at 4K.
+- The ready-made Finish looks are now judged by what each uses. Meridian, Morphogen and Feedback Glitch used to refuse all of them; now they refuse only echoes, glow or time they cannot take.
+- Known: a look with glow in it (all the Strata looks) is still refused by an instrument with its own glow. Add the Strata effect instead.

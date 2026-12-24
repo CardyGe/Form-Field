@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, applyFinish, applyPreset, createLayer, createProject, finishSupported, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
+import { PRESETS, applyFinish, applyPreset, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
 import { PRINT_KEYS, FINISH_KEYS } from '../src/core/finishing';
-import { bayerThreshold, classicLevel, printActive, printCoverage, printInkScale, printMarkSize, printShimmerShift, printUniforms, relativeLuminance, retroColour, retroColours, shimmerOffset, supportsPrint } from '../src/rendering/print-screen';
+import { bayerThreshold, classicLevel, printActive, printCoverage, printInkScale, printMarkSize, printShimmerShift, printUniforms, relativeLuminance, retroColour, retroColours, shimmerOffset } from '../src/rendering/print-screen';
 import { RETRO_PALETTES } from '../src/rendering/tiles';
 
 test('print screen is off by default and older projects migrate without it', () => {
@@ -30,12 +30,8 @@ test('print screen runs when the amount is animated from zero', () => {
   assert.equal(printActive({ ...layer, params: { ...layer.params, printMix: .4 } }), true);
 });
 
-test('graphic patterns take no print screen; the oscilloscope does', () => {
-  const graphic = createLayer('graphic');
-  assert.equal(supportsPrint(graphic), false);
-  assert.equal(printActive({ ...graphic, params: { ...graphic.params, printMix: 1 } }), false);
-  assert.equal(visibleParameterDefinitions(graphic).some(d => PRINT_KEYS.includes(d.key)), false);
-  assert.equal(PRINT_KEYS.every(k => visibleParameterDefinitions(createLayer('scope')).some(d => d.key === k)), true);
+test('the oscilloscope and graphic patterns take the print screen', () => {
+  for (const kind of ['scope', 'graphic'] as const) assert.equal(PRINT_KEYS.every(k => visibleParameterDefinitions(createLayer(kind)).some(d => d.key === k)), true, kind);
 });
 
 test('the screen is sized in 1080-line pixels and travels whole cells per loop', () => {
@@ -124,11 +120,6 @@ test('print looks apply, replace other finishes and clear', () => {
   assert.deepEqual([applyFinish(layer, 'finish-fine-halftone').params.printDot, applyFinish(layer, 'finish-engraving').params.printType, applyFinish(layer, 'finish-rgb-raster').params.printColour], [1, 1, 2]);
   assert.equal(applyFinish(halftone, 'finish-none').params.printMix, 0);
   assert.equal(applyFinish(halftone, 'finish-tunnel').params.printMix, 0);
-});
-
-test('print looks are unavailable on graphic patterns', () => {
-  const graphic = createLayer('graphic');
-  assert.equal(finishSupported(graphic, 'finish-halftone'), false);
 });
 
 test('vary never switches the screen or its stepped choices, and keeps it near where it was set', () => {

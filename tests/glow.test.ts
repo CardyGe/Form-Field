@@ -26,8 +26,8 @@ test('glow runs when the amount is animated from zero', () => {
   assert.equal(glowActive({ ...layer, params: { ...layer.params, glowMix: .4 } }), true);
 });
 
-test('graphic patterns and the oscilloscope take no glow', () => {
-  for (const kind of ['graphic', 'scope'] as const) {
+test('meridian and the oscilloscope take no glow', () => {
+  for (const kind of ['meridian', 'scope'] as const) {
     const layer = createLayer(kind);
     assert.equal(supportsGlow(layer), false);
     assert.equal(glowActive({ ...layer, params: { ...layer.params, glowMix: 1 } }), false);

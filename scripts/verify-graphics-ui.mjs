@@ -4,6 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {_electron as electron} from 'playwright';
 import { createChip } from './library-ui.mjs';
+import { openFinish } from './finish-ui.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/graphics-build/ui');
 await fs.mkdir(out,{recursive:true});
 await fs.rm(path.join(out,'user-data'),{recursive:true,force:true});
@@ -49,5 +50,18 @@ try{
   await createChip(page, 'Presets');
   const cards=await page.locator('.preset-card').count();assert.equal(cards,5,'selected graphics family preset filter');
   await page.screenshot({path:path.join(out,'integrated-graphics.png')});
+  // Every finish is offered on a pattern, and a ready-made look works on Meridian, which refuses only echoes and glow.
+  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  for(const name of ['Neon trails','Mirror','Glow'])await openFinish(page,name);
+  await openFinish(page);await page.getByRole('button',{name:'Add effect',exact:true}).click();
+  assert.equal(await page.locator('.finish-picker').getByRole('button',{name:/^(Add|Open) /}).count(),32,'the whole finish list on a pattern');
+  await page.screenshot({path:path.join(out,'graphics-finishes.png')});
+  await createChip(page,'Instruments');await page.getByRole('button',{name:'Add Meridian',exact:true}).click();
+  await createChip(page,'Presets');await page.getByRole('combobox',{name:'Preset library filter',exact:true}).selectOption('finish');
+  await page.locator('.preset-card').filter({hasText:'Halftone'}).first().click();
+  await page.getByRole('button',{name:'Finish',exact:true}).click();await openFinish(page);
+  await page.locator('.finish-row.on').filter({hasText:'Print screen'}).waitFor();
+  assert.equal(await page.locator('.preset-card').filter({hasText:'Soft Glow'}).first().isDisabled(),true);
+  await page.screenshot({path:path.join(out,'meridian-look.png')});
   assert.deepEqual(errors,[]);await fs.writeFile(path.join(out,'report.json'),JSON.stringify({status:'passed',counts,persistence:true,modulation:true,opacity:true,presetFilter:true,errors},null,2));console.log('Graphics UI verified',counts);
 }finally{await app.close();}

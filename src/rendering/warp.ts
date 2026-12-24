@@ -22,13 +22,8 @@ export const MIRROR_MODES = ['Left-right', 'Top-bottom', 'Four-way', 'Kaleidosco
 const AMOUNTS = ['bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount'];
 const TAU = Math.PI * 2;
 
-/** A tiled pattern's source is a tile, not the frame, and graphic layers are drawn from shapes: neither takes a warp. */
-export function supportsWarp(layer: Pick<Layer, 'kind'>): boolean {
-  return layer.kind !== 'graphic';
-}
-
 export function warpActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
-  return supportsWarp(layer) && AMOUNTS.some(key => (layer.params[key] ?? 0) > 0 || moves(layer, key));
+  return AMOUNTS.some(key => (layer.params[key] ?? 0) > 0 || moves(layer, key));
 }
 
 const WARP_AMOUNT_OF: Record<string, string> = {};

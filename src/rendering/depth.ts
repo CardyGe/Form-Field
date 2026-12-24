@@ -19,8 +19,7 @@ export const POINTS_DOTS = 220_000;
 export const RASTER_ROWS = 200;
 export const RASTER_COLUMNS = 420;
 
-export const supportsDepth = (layer: Pick<Layer, 'kind'>): boolean => layer.kind !== 'graphic';
-const running = (layer: Shown, key: string) => supportsDepth(layer) && ((layer.params[key] ?? 0) > 0 || moves(layer, key));
+const running = (layer: Shown, key: string) => (layer.params[key] ?? 0) > 0 || moves(layer, key);
 export const popActive = (layer: Shown): boolean => running(layer, 'popAmount');
 export const rasterActive = (layer: Shown): boolean => running(layer, 'rasterAmount');
 export const raysActive = (layer: Shown): boolean => running(layer, 'rayAmount');

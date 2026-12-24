@@ -45,13 +45,8 @@ export const RETRO_PALETTES: { name: string; colours: string[] }[] = [
 
 const AMOUNTS = ['ledAmount', 'charAmount', 'tileAmount'];
 
-/** A tiled pattern's source is a tile, not the frame, so it cannot be rebuilt into cells. */
-export function supportsTiles(layer: Pick<Layer, 'kind'>): boolean {
-  return layer.kind !== 'graphic';
-}
-
 export function tilesActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
-  return supportsTiles(layer) && AMOUNTS.some(key => (layer.params[key] ?? 0) > 0 || moves(layer, key));
+  return AMOUNTS.some(key => (layer.params[key] ?? 0) > 0 || moves(layer, key));
 }
 
 /** Cells for a frame. `cellPx` is in 1080-line pixels, so the grid matches at any render size. */

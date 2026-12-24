@@ -12,12 +12,10 @@ test('strata is off by default and older projects migrate without it', () => {
   for (const layer of project.layers) { assert.equal(strataActive(layer), false); for (const key of STRATA_KEYS) delete layer.params[key]; }
   assert.equal(validateProject(JSON.parse(JSON.stringify(project))).layers[0].params.strataAmount, 0);
 });
-test('any amount or an animated amount runs it, never on graphic layers', () => {
-  const layer = createLayer('surface'), graphic = createLayer('graphic');
+test('any amount or an animated amount runs it', () => {
+  const layer = createLayer('surface');
   assert.equal(strataActive({ ...layer, params: { ...layer.params, strataAmount: .3 } }), true);
   assert.equal(strataActive({ ...layer, modulations: { strataAmount: {} as never } }), true);
-  assert.equal(strataActive({ ...graphic, params: { ...graphic.params, strataAmount: 1 } }), false);
-  assert.equal(visibleParameterDefinitions(graphic).some(d => STRATA_KEYS.includes(d.key)), false);
 });
 test('a layer with strata cannot use Tile Edges, naming the effect', () => {
   const layer = createLayer('surface'); layer.params.strataAmount = .5;

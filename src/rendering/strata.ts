@@ -26,13 +26,11 @@ type Shown = Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const num = (p: Params, key: string, fallback: number) => Number.isFinite(p[key]) ? p[key] : fallback;
 
-/** A tiled pattern's source is a tile, not the frame, so rays cannot cross it. */
-export function supportsStrata(layer: Pick<Layer, 'kind'>): boolean { return layer.kind !== 'graphic'; }
 /** The Strata instrument is this pass: always on, with its controls in the instrument's own panel, not in Finish. */
 export function ownsStrata(layer: Pick<Layer, 'kind'>): boolean { return layer.kind === 'strata'; }
 
 const on = (layer: Shown) => ownsStrata(layer) || (layer.params.strataAmount ?? 0) > 0 || moves(layer, 'strataAmount');
-export function strataActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean { return supportsStrata(layer) && on(layer); }
+export const strataActive = on;
 
 /** Whether a control applies, given the layer's other choices. Strata itself is always shown, but not on the Strata instrument; unknown keys are not. */
 export function strataControlVisible(layer: Shown, key: string): boolean {

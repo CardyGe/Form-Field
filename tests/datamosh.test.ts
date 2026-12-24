@@ -35,10 +35,10 @@ test('healing waits, then rises to the end of the run; none leaves the run broke
   assert.equal(moshHealed(99, 100, 0), 0);
 });
 test('it takes the layers Feedback takes, keeps their history, and says why it cannot tile', () => {
-  const layer = createLayer('surface'), graphic = createLayer('graphic');
-  layer.params.moshAmount = graphic.params.moshAmount = 1;
+  const layer = createLayer('surface'), meridian = createLayer('meridian');
+  layer.params.moshAmount = meridian.params.moshAmount = 1;
   assert.ok(moshActive(layer) && feedbackActive(layer));
-  assert.ok(!supportsMosh(graphic) && !feedbackActive(graphic));
-  assert.equal(visibleParameterDefinitions(graphic).some(d => MOSH_KEYS.includes(d.key)), false);
+  assert.ok(!supportsMosh(meridian) && !feedbackActive(meridian));
+  assert.equal(visibleParameterDefinitions(meridian).some(d => MOSH_KEYS.includes(d.key)), false);
   assert.match(layerTileBlocker(layer) ?? '', /Datamosh can't use Tile Edges/);
 });

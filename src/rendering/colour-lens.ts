@@ -35,17 +35,12 @@ export const GRADIENT_PALETTES: { name: string; stops: string[] }[] = [
   { name: 'Poison', stops: ['#060010', '#4a0095', '#a000ff', '#39ff14', '#f2ff9e'] },
 ];
 
-/** A tiled pattern's source is a tile, not the frame, so it takes no Split or Gradient Map. */
-export function supportsLens(layer: Pick<Layer, 'kind'>): boolean {
-  return layer.kind !== 'graphic';
-}
-
 /** Amounts that switch grading on; temperature and tint work in both directions. */
 const GRADE_AMOUNTS = ['gradeTemperature', 'gradeTint', 'gradeShadowTint', 'gradeHighlightTint'];
 
 export function lensActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
   const p = layer.params;
-  return supportsLens(layer) && ((p.splitAmount ?? 0) > 0 || (p.splitOrder ?? 0) > 0 || (p.gradMix ?? 0) > 0 || moves(layer, 'splitAmount') || moves(layer, 'gradMix') ||
+  return ((p.splitAmount ?? 0) > 0 || (p.splitOrder ?? 0) > 0 || (p.gradMix ?? 0) > 0 || moves(layer, 'splitAmount') || moves(layer, 'gradMix') ||
     GRADE_AMOUNTS.some(key => (p[key] ?? 0) !== 0 || moves(layer, key)) || (p.keyMix ?? 0) > 0 || moves(layer, 'keyMix'));
 }
 

@@ -25,9 +25,10 @@ test('a new layer shows every effect switched off', () => {
   }
 });
 
-test('graphic layers list only the effects they can take', () => {
-  const layer = createLayer('graphic'), ids = finishEffectsFor(layer, defs(layer)).map(item => item.id);
-  for (const id of ['balance', 'gradient', 'key', 'glow', 'split', 'print', 'time']) assert.equal(ids.includes(id), false, id);
+test('graphic patterns take every effect; Meridian all but its own glow and echoes', () => {
+  const missing = (kind: 'graphic' | 'meridian') => { const layer = createLayer(kind), got = finishEffectsFor(layer, defs(layer)); return FINISH_EFFECTS.filter(item => !got.includes(item)).map(item => item.id); };
+  assert.deepEqual(missing('graphic'), []);
+  assert.deepEqual(missing('meridian'), ['colour', 'glow', 'feedback', 'mosh']);
 });
 
 test('the switch restores the exact amount and leaves the other settings alone', () => {
@@ -107,7 +108,7 @@ test('the list keeps effects that are on or have changed settings', () => {
 });
 
 test('the list never shows an effect the layer cannot take', () => {
-  const layer = createLayer('graphic');
+  const layer = createLayer('meridian');
   assert.deepEqual(finishRackEffects(layer, defs(layer), new Set(['glow'])), []);
 });
 

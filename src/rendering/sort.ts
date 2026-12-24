@@ -11,15 +11,10 @@ import { SORT_KEYS } from '../core/finishing';
 export const SORT_SHAPES = ['Across', 'Rays', 'Rings'];
 export const SORT_BY = ['Brightness', 'Hue', 'Saturation'];
 
-/** A tiled pattern's source is a tile, not the frame, so it cannot be sorted frame-wide. */
-export function supportsSort(layer: Pick<Layer, 'kind'>): boolean {
-  return layer.kind !== 'graphic';
-}
-
 const amountOn = (layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string) => (layer.params[key] ?? 0) > 0 || moves(layer, key);
 
 export function sortActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
-  return supportsSort(layer) && amountOn(layer, 'sortAmount');
+  return amountOn(layer, 'sortAmount');
 }
 
 /** Whether a sort control applies, given the layer's other choices. Pixel sort itself is always shown; unknown keys are not. */

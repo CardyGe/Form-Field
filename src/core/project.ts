@@ -6,15 +6,8 @@ import { NEON_STRATA, ACID_DRIP, POP_PORTAL, POUR, HOT_SIGNAL, ELECTRIC, CANDY, 
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import { supportsSlitScan } from '../rendering/slitscan';
 import { supportsGlow } from '../rendering/bloom';
-import { supportsPrint } from '../rendering/print-screen';
 import { supportsMosh } from '../rendering/datamosh';
-import { supportsDepth } from '../rendering/depth';
-import { supportsTiles } from '../rendering/tiles';
-import { supportsSignal } from '../rendering/signal';
-import { supportsSort } from '../rendering/sort';
-import { ownsStrata, supportsStrata } from '../rendering/strata';
-import { supportsLens } from '../rendering/colour-lens';
-import { supportsWarp } from '../rendering/warp';
+import { ownsStrata } from '../rendering/strata';
 import { SCOPE_FIGURES } from '../rendering/scope-curve';
 import { MERIDIAN_LOOKS } from '../meridian/presets';
 import { MERIDIAN_FIXED, MERIDIAN_GROUPS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
@@ -665,15 +658,11 @@ function fillBranchFields(kind: LayerKind, params: Record<string, unknown>): voi
 // Saved parameters and routes stay complete when switching family. The inspector
 // shows only controls consumed by that family, while validation and evaluation
 // continue to use the complete instrument definition.
-/** Every control of the per-layer lens pass: hidden on layers that take no lens. */
+/** Every control of the lens, tile, signal, sort and warp passes. */
 const LENS_KEYS = [...SPLIT_KEYS, ...GRADIENT_KEYS, ...GRADE_KEYS, ...KEY_KEYS];
-/** Every control of the tile pass: hidden on layers that take no tiles. */
 const TILE_ALL_KEYS = [...LED_KEYS, ...CHAR_KEYS, ...TILE_KEYS];
-/** Every control of the signal pass: hidden on layers that take no signal damage. */
 const SIGNAL_ALL_KEYS = [...VHS_KEYS, ...DROP_KEYS, ...CRT_KEYS, ...JPEG_KEYS, ...DATABEND_KEYS];
-/** Every control of the pixel sort pass: hidden on layers that cannot be sorted. */
 const SORT_ALL_KEYS = [...SORT_KEYS];
-/** Every control of the warp pass: hidden on layers that take no warp. */
 const WARP_ALL_KEYS = [...WARP_KEYS, ...LIQUID_KEYS, ...LUMA_WARP_KEYS, ...POLAR_KEYS, ...MIRROR_KEYS];
 export function surfaceParameterVisible(params: Layer['params'], key: string): boolean {
   if (params.style !== SURFACE_FOLD) return !FOLD_KEYS.includes(key);
@@ -686,11 +675,11 @@ export function surfaceParameterVisible(params: Layer['params'], key: string): b
 /** `idle` adds the controls hidden only because they do nothing right now. */
 export function visibleParameterDefinitions(layer: Layer, idle = false): ParameterDefinition[] {
   const still = idle ? null : idleControls(layer), visible = familyParameterDefinitions(layer).filter(d => !still?.has(d.key));
-  const glow = supportsGlow(layer), print = supportsPrint(layer), lens = supportsLens(layer), warp = supportsWarp(layer), tiles = supportsTiles(layer), signal = supportsSignal(layer), sort = supportsSort(layer), strata = supportsStrata(layer), mosh = supportsMosh(layer), depth = supportsDepth(layer);
+  const glow = supportsGlow(layer), mosh = supportsMosh(layer);
   // Meridian has its own bloom and afterglow, so the shared glow and echo would fight them.
   const meridian = layer.kind === 'meridian' || layer.kind === 'morphogen';
-  return glow && print && lens && warp && tiles && signal && sort && strata && mosh && depth && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (print || !PRINT_KEYS.includes(d.key)) &&
-    (lens || !LENS_KEYS.includes(d.key)) && (warp || !WARP_ALL_KEYS.includes(d.key)) && (tiles || !TILE_ALL_KEYS.includes(d.key)) && (signal || !SIGNAL_ALL_KEYS.includes(d.key)) && (sort || !SORT_ALL_KEYS.includes(d.key)) && (strata || !STRATA_KEYS.includes(d.key)) && (mosh || !MOSH_KEYS.includes(d.key)) && (depth || !DEPTH_ALL_KEYS.includes(d.key)) && (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
+  return glow && mosh && !meridian ? visible : visible.filter(d => (glow || !GLOW_KEYS.includes(d.key)) && (mosh || !MOSH_KEYS.includes(d.key)) &&
+    (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
 }
 /** Instruments whose own controls share a prefix: the shared lighting and Organic controls do nothing there. */
 const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/, chromablocks: /^bar[A-Z]/, moire: /^moire/, solidlight: /^ray[A-Z]/, cathedral: /^nave[A-Z]/, fracture: /^shard[A-Z]/, iris: /^eye[A-Z]/, eventhorizon: /^hole[A-Z]/ };
@@ -1005,18 +994,14 @@ export const FINISH_LOOKS: FinishLook[] = [
 ];
 // Colour balance and Key are the artist's own grade and cut-out, so looks leave them and their routes alone.
 const FINISH_LOOK_KEYS = [...FEEDBACK_KEYS, ...SLIT_KEYS, ...GLOW_KEYS, ...PRINT_KEYS, ...SPLIT_KEYS, ...GRADIENT_KEYS, ...STRATA_KEYS];
-/** Whether the layer takes finishes at all or, with an id, that finish: glow
- * and print looks need a layer that supports them. */
+/** Whether the layer takes finishes at all or, with an id, that finish: echo,
+ * time and glow looks need a layer that supports them. */
 export function finishSupported(layer: Pick<Layer, 'kind' | 'params'>, finishId?: string): boolean {
   const look = FINISH_LOOKS.find(item => item.id === finishId);
-  if (layer.kind === 'orbital') {
-    if (look && ((!supportsFeedback(layer) && 'echo' in look.params) || (!supportsSlitScan(layer) && 'slitShift' in look.params))) return false;
-  } else if (!supportsFeedback(layer) || !supportsSlitScan(layer) || !supportsWarp(layer) || !supportsTiles(layer) || !supportsSignal(layer) || !supportsSort(layer) || !supportsStrata(layer)) return false;
   if (!look) return true;
   if (ownsStrata(layer) && 'strataAmount' in look.params) return false;
-  if ('echo' in look.params && kaleidoscopeOwnsEcho(layer)) return false;
-  return (supportsGlow(layer) || !GLOW_KEYS.some(key => key in look.params)) && (supportsPrint(layer) || !PRINT_KEYS.some(key => key in look.params)) &&
-    (supportsLens(layer) || !LENS_KEYS.some(key => key in look.params));
+  if ('echo' in look.params && (kaleidoscopeOwnsEcho(layer) || !supportsFeedback(layer))) return false;
+  return (supportsSlitScan(layer) || !('slitShift' in look.params)) && (supportsGlow(layer) || !GLOW_KEYS.some(key => key in look.params));
 }
 export function applyFinish(layer: Layer, finishId: string): Layer {
   const look = FINISH_LOOKS.find(item => item.id === finishId);

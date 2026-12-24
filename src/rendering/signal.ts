@@ -27,20 +27,14 @@ const STAGES: { stage: SignalStage; amount: string }[] = [
 ];
 const AMOUNTS = STAGES.map(item => item.amount);
 
-/** A tiled pattern's source is a tile, not the frame, so it cannot take frame-wide damage. */
-export function supportsSignal(layer: Pick<Layer, 'kind'>): boolean {
-  return layer.kind !== 'graphic';
-}
-
 const amountOn = (layer: Pick<Layer, 'params' | 'modulations' | 'links'>, key: string) => (layer.params[key] ?? 0) > 0 || moves(layer, key);
 
 export function signalActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
-  return supportsSignal(layer) && AMOUNTS.some(key => amountOn(layer, key));
+  return AMOUNTS.some(key => amountOn(layer, key));
 }
 
 /** The stages that run for this layer, in pass order. */
 export function signalStages(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): SignalStage[] {
-  if (!supportsSignal(layer)) return [];
   return STAGES.filter(item => amountOn(layer, item.amount)).map(item => item.stage);
 }
 

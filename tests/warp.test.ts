@@ -24,10 +24,7 @@ test('any warp amount, or an animated amount, makes the pass run', () => {
     assert.equal(warpActive({ ...layer, modulations: { [key]: {} as never } }), true, key);
   }
 });
-test('graphic layers take no warp, and a warped layer cannot tile', () => {
-  const graphic = createLayer('graphic');
-  assert.equal(warpActive({ ...graphic, params: { ...graphic.params, bendAmount: 1 } }), false);
-  assert.equal(visibleParameterDefinitions(graphic).some(d => allKeys.includes(d.key)), false);
+test('a warped layer cannot tile', () => {
   const layer = createLayer('surface'); layer.params.liquidAmount = .3;
   assert.match(layerTileBlocker(layer) ?? '', /Warp can't tile/);
 });

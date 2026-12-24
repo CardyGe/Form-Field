@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, applyFinish, applyPreset, createLayer, finishSupported, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
+import { PRESETS, applyFinish, applyPreset, createLayer, finishSupported, createProject, validateProject, varyLayer } from '../src/core/project';
 import { SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, GRADE_PARAMETERS, KEY_PARAMETERS, FINISH_KEYS } from '../src/core/finishing';
 import { balanceControlVisible, gradientControlVisible, keyControlVisible, splitControlVisible, gradientStops, gradientTone, keyCoverage, lensActive, spectralWeights, whiteBalance } from '../src/rendering/colour-lens';
 
@@ -14,14 +14,11 @@ test('colour and lens are off by default and older projects migrate without them
   assert.equal(migrated.layers[0].params.splitAmount, 0);
   assert.equal(migrated.layers[0].params.gradMix, 0);
 });
-test('lens runs when animated from zero and never on graphic patterns', () => {
+test('lens runs when animated from zero', () => {
   const layer = createLayer('surface');
   assert.equal(lensActive({ ...layer, modulations: { splitAmount: {} as never } }), true);
   assert.equal(lensActive({ ...layer, params: { ...layer.params, gradMix: .4 } }), true);
   assert.equal(lensActive({ ...layer, params: { ...layer.params, splitOrder: 2 } }), true);
-  const graphic = createLayer('graphic');
-  assert.equal(lensActive({ ...graphic, params: { ...graphic.params, splitAmount: 8 } }), false);
-  assert.equal(visibleParameterDefinitions(graphic).some(d => [...SPLIT_KEYS, ...GRADIENT_KEYS].includes(d.key)), false);
 });
 test('three spectral samples are pure red, green and blue', () => {
   assert.deepEqual(spectralWeights(3).map(s => s.weight), [[1,0,0],[0,1,0],[0,0,1]]);
@@ -83,16 +80,13 @@ test('grading and key turn the lens pass on, and variations never switch them on
   const varied = varyLayer(layer, 1, { palette:false, structure:false, motion:false, material:false }, 2);
   for (const key of [...GRADE_KEYS, ...KEY_KEYS]) assert.equal(varied.params[key], layer.params[key]);
 });
-test('grade and key controls follow the brief, migrate and stay hidden on graphic layers', () => {
+test('grade and key controls follow the brief and migrate', () => {
   const find = (key: string) => [...GRADE_PARAMETERS, ...KEY_PARAMETERS].find(d => d.key === key)!;
   assert.equal(GRADE_KEYS.length, 6); assert.equal(KEY_KEYS.length, 8);
   assert.deepEqual([find('gradeShadowColour').min, find('gradeShadowColour').max, find('gradeShadowColour').default], [1, 6, 1]);
   assert.equal(find('gradeHighlightColour').default, 2);
   assert.deepEqual([find('keyLow').default, find('keyHigh').default, find('keySoftness').default, find('keyHue').default, find('keyHueRange').default], [.25, 1, .1, 120, 40]);
   for (const key of [...GRADE_KEYS, ...KEY_KEYS]) { assert.ok(FINISH_KEYS.includes(key), key); assert.equal(find(key).section, 'Material'); }
-  const graphic = createLayer('graphic');
-  assert.equal(visibleParameterDefinitions(graphic).some(d => [...GRADE_KEYS, ...KEY_KEYS].includes(d.key)), false);
-  assert.equal(lensActive({ ...graphic, params: { ...graphic.params, keyMix: 1, gradeTemperature: 1 } }), false);
   const project = createProject();
   for (const layer of project.layers) for (const key of [...GRADE_KEYS, ...KEY_KEYS]) delete layer.params[key];
   const migrated = validateProject(JSON.parse(JSON.stringify(project)));

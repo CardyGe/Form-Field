@@ -14,13 +14,8 @@ import { RETRO_PALETTES } from './tiles';
  * CMYK all four (cyan, magenta, yellow, black). */
 export const PRINT_CHANNEL_ANGLES = [15, 75, 0, 45];
 
-/** A tiled pattern's source is a tile, not the frame, so it cannot be screened. */
-export function supportsPrint(layer: Pick<Layer, 'kind'>): boolean {
-  return layer.kind !== 'graphic';
-}
-
 export function printActive(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>): boolean {
-  return supportsPrint(layer) && ((layer.params.printMix ?? 0) > 0 || moves(layer, 'printMix'));
+  return ((layer.params.printMix ?? 0) > 0 || moves(layer, 'printMix'));
 }
 
 /** Screen geometry in frame units, independent of the render size: `cells` per

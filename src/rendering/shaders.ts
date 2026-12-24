@@ -30,20 +30,58 @@ void main() {
 }
 `;
 
+/** Where a frame pixel falls on the layer, and a Graphic Pattern's repeating tile (or its in-view drawing) laid over it. */
+const patternGLSL = /* glsl */`
+uniform vec2 uTranslation;
+uniform float uScale, uRotation, uAspect;
+uniform vec2 uPatternScale, uPatternTranslation;
+uniform float uPatternRotation, uPatternRepeat;
+uniform vec4 uPatternRing;
+uniform vec3 uPatternBackground;
+/** Frame coordinate to the layer's own coordinate. */
+vec2 layerUv(vec2 frameUv) {
+  vec2 p=(frameUv-.5-uTranslation)*vec2(uAspect,1.);
+  float c=cos(uRotation), s=sin(uRotation);
+  p=mat2(c,s,-s,c)*p/max(uScale,.001);
+  return p/vec2(uAspect,1.)+.5;
+}
+vec4 patternAt(vec2 uv) {
+  vec2 p=(uv-.5-uPatternTranslation)*vec2(uAspect,1.);
+  float c=cos(uPatternRotation),s=sin(uPatternRotation);
+  p=mat2(c,-s,s,c)*p/uPatternScale;
+  vec2 coordinate=p/vec2(uAspect,1.)+.5;
+  // Derivatives precede wrapping. Otherwise tile seams select a false giant
+  // mip footprint, turning fine patterns into blurred rectangular borders.
+  vec4 pattern=uPatternRepeat>1.5?texture2D(uSource,vUv):textureGrad(uSource,fract(coordinate),dFdx(coordinate),dFdy(coordinate));
+  if(uPatternRing.w>.5) {
+    float radius=length(p),aa=max(fwidth(radius),.00001);
+    float ring=smoothstep(uPatternRing.x-aa,uPatternRing.x+aa,radius)
+      *(1.-smoothstep(uPatternRing.x+uPatternRing.y-aa,uPatternRing.x+uPatternRing.y+aa,radius));
+    pattern=mix(pattern,vec4(uPatternBackground*uPatternRing.z,uPatternRing.z),ring);
+  }
+  return pattern;
+}`;
+
+/** A Graphic Pattern as one frame-sized picture, for the finishes that need the whole frame. */
+export const patternFrameFragment = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+${patternGLSL}
+void main() { gl_FragColor=patternAt(layerUv(vUv)); }
+`;
+
 export const compositeFragment = /* glsl */`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uBelow, uSource, uMask;
-uniform vec2 uTranslation, uTexel;
+uniform vec2 uTexel;
+${patternGLSL}
 uniform vec3 uTopMean;
 vec3 blendPaletteMean(){return uTopMean;}
-uniform float uScale, uRotation, uOpacity, uBlend, uAspect;
-uniform vec2 uPatternScale, uPatternTranslation;
-uniform float uPatternRotation, uPatternRepeat;
+uniform float uOpacity, uBlend;
 uniform float uSourceInView;
 uniform mat3 uSourceViewInverse;
-uniform vec4 uPatternRing;
-uniform vec3 uPatternBackground;
 uniform float uMaskKind, uMaskSize, uMaskSoftness, uMaskInvert, uGlow;
 uniform float uSaturation,uHue,uExposure;
 uniform float uToneContrast,uTonePivot,uToneGamma,uShadowLift,uHighlightRoll,uVibrance;
@@ -201,32 +239,10 @@ float sampleMask(vec2 uv) {
 vec4 sampleSource(vec2 uv) {
   // Magnified grids and radial geometry render directly in the current view.
   // Masks and the single radial-circuit cutout retain their layer coordinates.
-  if(uPatternRepeat>.5) {
-    vec2 p=(uv-.5-uPatternTranslation)*vec2(uAspect,1.);
-    float c=cos(uPatternRotation),s=sin(uPatternRotation);
-    p=mat2(c,-s,s,c)*p/uPatternScale;
-    vec2 coordinate=p/vec2(uAspect,1.)+.5;
-    // Derivatives precede wrapping. Otherwise tile seams select a false giant
-    // mip footprint, turning fine patterns into blurred rectangular borders.
-    vec4 pattern=uPatternRepeat>1.5?texture2D(uSource,vUv):textureGrad(uSource,fract(coordinate),dFdx(coordinate),dFdy(coordinate));
-    if(uPatternRing.w>.5) {
-      float radius=length(p),aa=max(fwidth(radius),.00001);
-      float ring=smoothstep(uPatternRing.x-aa,uPatternRing.x+aa,radius)
-        *(1.-smoothstep(uPatternRing.x+uPatternRing.y-aa,uPatternRing.x+uPatternRing.y+aa,radius));
-      pattern=mix(pattern,vec4(uPatternBackground*uPatternRing.z,uPatternRing.z),ring);
-    }
-    return pattern;
-  }
+  if(uPatternRepeat>.5) return patternAt(uv);
   if(uSourceInView>.5) return texture2D(uSource,(uSourceViewInverse*vec3(uv,1.)).xy);
   if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) return vec4(0.);
   return texture2D(uSource,uv);
-}
-/** Frame coordinate to the layer's own coordinate. */
-vec2 layerUv(vec2 frameUv) {
-  vec2 p=(frameUv-.5-uTranslation)*vec2(uAspect,1.);
-  float c=cos(uRotation), s=sin(uRotation);
-  p=mat2(c,s,-s,c)*p/max(uScale,.001);
-  return p/vec2(uAspect,1.)+.5;
 }
 // ---- Print screen finish ---------------------------------------------------
 // Halftone dots, line screens, ordered dither and blue noise, drawn analytically. The grid

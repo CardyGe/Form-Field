@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, applyPreset, createLayer, createProject, validateProject, varyLayer, visibleParameterDefinitions } from '../src/core/project';
+import { PRESETS, applyPreset, createLayer, createProject, validateProject, varyLayer } from '../src/core/project';
 import { CHAR_KEYS, LED_KEYS, TILE_KEYS } from '../src/core/finishing';
 import { layerTileBlocker } from '../src/core/tile-edges';
 import { CHAR_SETS, RETRO_PALETTES, cellGrid, fitCellGrid, glyphForTone, tileControlVisible, tilesActive } from '../src/rendering/tiles';
@@ -12,15 +12,12 @@ test('tile effects are off by default and older projects migrate without them', 
   const migrated = validateProject(JSON.parse(JSON.stringify(project))).layers[0].params;
   for (const key of ['ledAmount', 'charAmount', 'tileAmount', 'printShimmer']) assert.equal(migrated[key], 0);
 });
-test('any amount or an animated amount runs the tile pass, never on graphic layers', () => {
+test('any amount or an animated amount runs the tile pass', () => {
   const layer = createLayer('surface');
   for (const key of ['ledAmount', 'charAmount', 'tileAmount']) {
     assert.equal(tilesActive({ ...layer, params: { ...layer.params, [key]: .3 } }), true, key);
     assert.equal(tilesActive({ ...layer, modulations: { [key]: {} as never } }), true, key);
   }
-  const graphic = createLayer('graphic');
-  assert.equal(tilesActive({ ...graphic, params: { ...graphic.params, ledAmount: 1 } }), false);
-  assert.equal(visibleParameterDefinitions(graphic).some(d => allKeys.includes(d.key)), false);
 });
 test('a tiled layer cannot use Tile Edges', () => {
   // The message names the effect in use.
