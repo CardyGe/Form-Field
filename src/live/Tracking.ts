@@ -143,13 +143,13 @@ export class Tracking implements TrackingFeed {
   }
   private drawSeen(): void { this.seeing.uniforms.uImage.value = this.sourceTexture; this.passes.draw(this.seeing, this.seen); }
 
-  /** After a frame is drawn: remembers what is on the wall now. `picture` gives it, only when it is wanted. */
-  remember(picture: () => THREE.Texture): void {
+  /** After a frame is drawn: remembers what is on the wall now, under this Master level. `picture` gives it, only when it is wanted. */
+  remember(picture: () => THREE.Texture, master: number): void {
     const { provider } = this, now = performance.now();
     if (!(provider instanceof WallShadow) || now - this.shownAt < SHOWN_EVERY_MS) return;
     this.shownAt = now;
     this.showing.uniforms.uImage.value = picture(); this.passes.draw(this.showing, this.shown);
-    this.read(this.shown, pixels => provider.show(pixels, now));
+    this.read(this.shown, pixels => provider.show(pixels, now, master));
   }
   private read(target: THREE.WebGLRenderTarget, use: (pixels: Uint8Array) => void): void {
     const pixels = new Uint8Array(SHADOW_SIZE[0] * SHADOW_SIZE[1] * 4);

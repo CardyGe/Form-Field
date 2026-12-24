@@ -30,7 +30,7 @@ export default function LiveOutput() {
     const off = bridge.onMessage(message => {
       if (message.type === 'settings') stage.apply(latest = validateLiveSettings(message.settings));
       else if (message.type === 'blackout') stage.renderer.blackout = message.on === true;
-      else if (message.type === 'master') { if (isMasterLevel(message.level)) applyMaster(canvas.current, clampMaster(message.level)); }
+      else if (message.type === 'master') { if (isMasterLevel(message.level)) applyMaster(canvas.current, stage.renderer.master = clampMaster(message.level)); }
       else if (message.type === 'flashGuard') stage.renderer.flashGuard = message.on === true;
       else if (message.type === 'clear') stage.renderer.clear();
       else if (message.type === 'retry') stage.retry(latest);
