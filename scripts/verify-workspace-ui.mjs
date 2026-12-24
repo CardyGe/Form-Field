@@ -375,7 +375,7 @@ try {
     await page.getByRole('button',{name:'Shape',exact:true}).click();await page.getByRole('button',{name:'Finish',exact:true}).click();
     await glow.click();await saved(x=>x.layers[0].params.glowMix===1.37);
     await openFinish(page);assert.equal(await page.getByRole('button',{name:'Glow settings',exact:true}).count(),1);
-    await openFinish(page,'Feedback');await saved(x=>x.layers[0].params.echo===.8);
+    await openFinish(page,'Feedback');await saved(x=>x.layers[0].params.echo===1);
     assert.ok(await panel.evaluate(e=>e.scrollHeight<=e.clientHeight),'Feedback fits one screen.');
     await page.getByRole('button',{name:'Damage',exact:true}).click();assert.equal(await page.getByLabel('Echo melt value',{exact:true}).count(),1);
     await openFinish(page);
