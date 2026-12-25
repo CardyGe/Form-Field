@@ -24,9 +24,10 @@ void main() {
   gl_FragColor = vec4(clamp(r / 9., 0., 1.), 0., 1.);
 }`;
 
-export interface Pose { area: number; x: number; top: number; width: number; height: number; motion: number }
+/** `reach` and `width` are against the size of the person, so coming closer or another person leading does not change them. */
+export interface Pose { area: number; x: number; reach: number; width: number; motion: number }
 
-/** The biggest person in a small picture of the outline (red) and movement (green), bottom row first. In shares of the picture's height, x of its width. */
+/** The biggest person in a small picture of the outline (red) and movement (green), bottom row first. */
 export function readPose(pixels: Uint8Array, w = W, h = H): Pose | null {
   const columns = new Float32Array(w);
   for (let i = 0; i < w * h; i++) if (pixels[i * 4] > 127) columns[i % w]++;
@@ -38,20 +39,21 @@ export function readPose(pixels: Uint8Array, w = W, h = H): Pose | null {
     if (sum > most) { most = sum; from = start; to = x; }
   }
   if (most < w * h * .004) return null;
-  let sumX = 0, motion = 0, low = h, high = 0;
+  let sumX = 0, sumY = 0, motion = 0, high = 0;
   for (let y = 0; y < h; y++) for (let x = from; x < to; x++) {
     const i = (y * w + x) * 4;
     if (pixels[i] <= 127) continue;
-    sumX += x + .5; motion += pixels[i + 1] / 255; low = Math.min(low, y); high = Math.max(high, y + 1);
+    sumX += x + .5; motion += pixels[i + 1] / 255; sumY += y + .5; high = Math.max(high, y + 1);
   }
-  return { area: most / (w * h), x: sumX / most / w, top: high / h, width: (to - from) / h, height: (high - low) / h, motion: motion / most };
+  const size = Math.sqrt(most);
+  return { area: most / (w * h), x: sumX / most / w, reach: (high - sumY / most) / size, width: (to - from) / size, motion: motion / most };
 }
 
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Poses into signals. Reach and width are measured from how the person stands, so they work near or far, whole or cut off at the waist. */
+/** Poses into signals. Reach and width are measured from how the person stands. */
 export class PoseSignals {
-  private top = 0;
+  private reach = 0;
   private width = 0;
   private there = false;
   private since = 0;
@@ -60,13 +62,14 @@ export class PoseSignals {
     const s = this.signals;
     // Nobody there: everything rests, and Side to side stays where it was.
     if (!pose) { this.there = false; s['body.move'] = s['body.up'] = s['body.wide'] = s['body.near'] = 0; return; }
-    if (!this.there) { this.there = true; this.since = 0; this.top = pose.top; this.width = pose.width; }
+    if (!this.there) { this.there = true; this.since = 0; this.reach = pose.reach; this.width = pose.width; }
     this.since += seconds;
     const settles = this.since < ARRIVES ? .3 : SETTLES, follow = (rest: number, now: number) => rest + (now - rest) * (1 - Math.exp(-seconds / (now > rest ? settles : RETURNS)));
-    this.top = follow(this.top, pose.top); this.width = follow(this.width, pose.width);
+    this.reach = follow(this.reach, pose.reach); this.width = follow(this.width, pose.width);
     s['body.move'] = unit(pose.motion * 1.6);
-    s['body.up'] = unit((pose.top - this.top) / (.25 * pose.height));
-    s['body.wide'] = unit((pose.width - this.width) / (.45 * pose.height));
+    // The first few hundredths are the outline's own trembling.
+    s['body.up'] = unit((pose.reach - this.reach - .04) / .36);
+    s['body.wide'] = unit((pose.width - this.width - .08) / .82);
     s['body.side'] = unit(pose.x);
     s['body.near'] = unit(Math.sqrt(pose.area / .4));
   }

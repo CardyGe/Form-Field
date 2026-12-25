@@ -346,7 +346,7 @@ try {
     await page.getByLabel('Look', { exact: true }).selectOption('paint');
   });
   await check('Effects go on a plain feed from the library, fade in, follow people, reach the output, stay over another look and are saved', async () => {
-    const saved = () => page.evaluate(() => window.studio.live.loadSettings().then(v => v?.effects)), rack = page.getByRole('complementary', { name: 'Live feed', exact: true });
+    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight })), saved = () => page.evaluate(() => window.studio.live.loadSettings().then(v => v?.effects)), rack = page.getByRole('complementary', { name: 'Live feed', exact: true });
     await page.getByLabel('Look', { exact: true }).selectOption('feed');
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
     await until(() => lit(page, preview(page)), v => v > .3, 'the feed stayed dark', 160);
@@ -363,21 +363,36 @@ try {
     await page.screenshot({ path: path.join(out, 'effects.png') });
     await rack.getByRole('button', { name: 'Link LED wall', exact: true }).click();
     await page.screenshot({ path: path.join(out, 'effects-link.png') });
-    await page.getByRole('menuitem', { name: 'Reach up', exact: true }).click();
-    await until(saved, v => v?.links?.[0]?.input === 'body.up' && v.links[0].target === 'ledAmount', 'the link was not kept');
+    await page.getByRole('menuitem', { name: 'Closeness', exact: true }).click();
+    await until(saved, v => v?.links?.[0]?.input === 'body.near' && v.links[0].target === 'ledAmount', 'the link was not kept');
+    // From here only the people hold the effect up.
+    await rack.getByRole('slider', { name: 'LED wall', exact: true }).fill('0');
+    await until(saved, v => !(v?.params?.ledAmount > 0), 'the slider did not go back');
+    await rack.getByRole('button', { name: 'Look', exact: true }).click();
+    await page.getByLabel('React to… Tint', { exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Movement', exact: true }).click();
     const opened = app.waitForEvent('window');
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
     const output = await opened; await output.waitForLoadState();
     // The bare camera is lit all over; behind the LEDs there are gaps.
     await until(() => lit(output, output.locator('canvas'), 60), v => v > .02 && Math.abs(v - before) > .05, `the effect did not reach the output, from ${before}`, 160);
     await output.screenshot({ path: path.join(out, 'effects-output.png') });
+    const tints = []; for (let i = 0; i < 30; i++) { tints.push(await output.evaluate(() => window.__studioTest.liveDrawn().feed.tint)); await page.waitForTimeout(100); }
+    assert.ok(Math.max(...tints) > .05 && Math.max(...tints) - Math.min(...tints) > .02, `people do not move a slider in the output: ${tints.map(v => v.toFixed(2)).join(' ')}`);
     await page.getByRole('button', { name: 'Close output', exact: true }).click();
     await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
+    await rack.getByRole('button', { name: /^Effects/ }).click();
     await rack.getByLabel('Effects on', { exact: true }).selectOption('people');
+    await rack.getByRole('slider', { name: 'LED wall', exact: true }).fill('1');
     await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Statue' }).click();
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(out, 'effects-statue.png') });
     await until(saved, v => v?.on === 'people' && v.params.ledAmount === 1, 'the effects did not stay as the look changed');
     await page.setViewportSize({ width: 1100, height: 700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'effects-narrow.png') });
+    await page.setViewportSize(size);
+    await page.getByRole('button', { name: 'Remove the LED wall effect', exact: true }).click();
+    await until(saved, v => !v?.rack && !v?.links?.length, 'the effect was not taken off');
+    await page.getByRole('group', { name: 'Look and effects' }).getByRole('button', { name: 'Look', exact: true }).click();
+    await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Paint' }).click();
   });
   await check('Air Bender can be chosen, starts from a look, saves its controls, takes a reaction and reaches the output', async () => {
     await page.getByLabel('Look', { exact: true }).selectOption('bender');

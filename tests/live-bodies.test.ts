@@ -18,7 +18,7 @@ test('the biggest person leads, and nobody is nobody', () => {
   assert.equal(readPose(picture([])), null);
   assert.equal(readPose(picture([[3, 3, 5, 6]])), null, 'a speck is not a person');
   const pose = readPose(picture([standing, [2, 0, 6, 12]]))!;
-  assert.equal(pose.x, .5); assert.equal(pose.top, 26 / H);
+  assert.equal(pose.x, .5); assert.equal(pose.area, 8 * 26 / (W * H));
 });
 test('reaching up, arms out, moving, stepping aside and coming close each move their own signal', () => {
   const run = (then: number[][], motion = 0) => { const p = new PoseSignals(); for (let i = 0; i < 90; i++) p.step(readPose(picture([standing])), 1 / 30); p.step(readPose(picture(then, motion)), 1 / 30); return p.signals; };
@@ -29,6 +29,13 @@ test('reaching up, arms out, moving, stepping aside and coming close each move t
   assert.ok(run([standing], 150)['body.move'] > .9);
   assert.ok(run([[8, 0, 16, 26]])['body.side'] < .25);
   assert.ok(run([[16, 0, 48, 36]])['body.near'] > rest['body.near'] + .3);
+});
+test('coming closer, or somebody bigger leading, is not reaching up', () => {
+  const p = new PoseSignals(), small = [[30, 4, 34, 17]];
+  for (let i = 0; i < 90; i++) p.step(readPose(picture(small)), 1 / 30);
+  for (let k = 1; k <= 2.7; k += .05) { p.step(readPose(picture([[Math.round(32 - 2 * k), 0, Math.round(32 + 2 * k), Math.round(13 * k)]])), 1 / 30); assert.ok(p.signals['body.up'] < .2 && p.signals['body.wide'] < .2, `${k}: ${JSON.stringify(p.signals)}`); }
+  p.step(readPose(picture([small[0], [46, 0, 56, 33]])), 1 / 30);
+  assert.ok(p.signals['body.up'] < .2 && p.signals['body.wide'] < .2 && p.signals['body.side'] > .7);
 });
 test('a pose held for long becomes the new rest, and everything rests when they leave', () => {
   const p = new PoseSignals();

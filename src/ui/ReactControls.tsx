@@ -169,9 +169,9 @@ export function ReactTo({ label, target, linked, engine, disabled = false, bodie
   </details>;
 }
 
-/** Defaults for a link added from a slider: modulate for sound, control (follow the knob) for MIDI. */
+/** Defaults for a link added from a slider: modulate for sound, control (follow the knob) for MIDI and for where somebody stands. */
 export function linkFor(id: string, input: string, target: string, name: string): Link {
   const midi = input.startsWith('midi.'), body = isBodySignal(input);
-  return { id, input, target, mode: midi ? 'control' : 'modulate', amount: input === 'beat.pulse' ? 0.35 : body ? 0.6 : 0.3, low: 0, high: 1,
+  return { id, input, target, mode: midi || input === 'body.side' ? 'control' : 'modulate', amount: input === 'beat.pulse' ? 0.35 : body ? 0.6 : 0.3, low: 0, high: 1,
     attackMs: input === 'beat.pulse' ? 0 : body ? 80 : 20, releaseMs: input === 'beat.pulse' ? 150 : body ? 350 : 200, on: true, name };
 }

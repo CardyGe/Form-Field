@@ -50,7 +50,7 @@ try {
       const wait = ms => new Promise(r => setTimeout(r, ms)), begun = performance.now(), out = [];
       for (let i = 0; i < 300 && !(stage.renderer.peopleDiagnostics().ready && stage.renderer.depthDiagnostics().presence >= 1); i++) await wait(20);
       const ready = performance.now() - begun, from = performance.now(), before = stage.renderer.depthDiagnostics().found, masks = stage.renderer.peopleDiagnostics().masks; window.__studioTest.liveFrames.mark();
-      const body = [], watch = setInterval(() => { const b = stage.renderer.bodies?.signals; if (b) body.push(Object.values(b).map(v => +v.toFixed(2)).join('/')); }, 500);
+      const body = [], watch = setInterval(() => { const b = stage.renderer.bodies?.signals; if (b) body.push(`${stage.source?.element?.currentTime?.toFixed(1) ?? ''}s ${stage.renderer.peopleDiagnostics().ready ? '' : 'nobody found yet '}` + Object.values(b).map(v => +v.toFixed(2)).join('/')); }, 500);
       for (const t of at) {
         await wait(Math.max(0, from + t * 1000 - performance.now()));
         const copy = new OffscreenCanvas(960, 540), g = copy.getContext('2d'); g.drawImage(canvas, 0, 0, 960, 540);
