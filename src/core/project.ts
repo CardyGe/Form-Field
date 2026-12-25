@@ -1,5 +1,6 @@
 import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, DEPTH_ALL_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { EXTRA_KEYS } from './extra-finishing';
+import { keptOrder } from './effect-order';
 import { isSimplePolygon } from './surface-layout';
 import { readLinkWith, type Link } from '../react/links';
 import { TIMING_PARAMETERS, TIMING_KEYS } from './timing';
@@ -1016,7 +1017,7 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
   Object.assign(next.params, look.params);
   if (!next.links?.length) delete next.links;
   // What a switch would put back belonged to the finish this one replaces.
-  delete next.rack;
+  delete next.rack; delete next.order;
   return next;
 }
 
@@ -1461,7 +1462,7 @@ function rackState(input: unknown, kind: LayerKind, routes: readonly string[], v
 
 function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const path = `layers[${index}]`; const layer = object(input, path);
-  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links','rack'], path);
+  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links','rack','order'], path);
   if(own(layer,'surface')){
     if(version!==2)fail(`${path}.surface`,'requires document version 2.');
     const surface=object(layer.surface,`${path}.surface`);keys(surface,['source','role','influence','points','clipMask'],`${path}.surface`);if(own(surface,'clipMask'))boolean(surface.clipMask,`${path}.surface.clipMask`);
@@ -1535,6 +1536,10 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   delete result.rack;
   const rack = own(layer, 'rack') ? rackState(layer.rack, kind, routeKeys, version) : undefined;
   if (rack) result.rack = rack;
+  delete result.order;
+  // Damaged or unknown entries are left out: the look still opens.
+  const order = own(layer, 'order') && Array.isArray(layer.order) ? keptOrder(layer.order.slice(0, 64).filter(id => typeof id === 'string')) : undefined;
+  if (order) result.order = order;
   return result;
 }
 

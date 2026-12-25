@@ -13,7 +13,13 @@ paste of a whole set. Resolve: resting on an effect shows it in the viewer befor
 - *Library.* An Effects chip beside Instruments and Presets, for Create and Map: thumbnails, search, favourites. Click adds, dragging right fades in. In Create, resting on a tile shows the effect in the viewer; it never reaches the wall, undo or the file.
 - *Saved.* `layer.rack` names the effects added, and what each switch puts back (amount and motion). An effect parked at 0% is still there after a restart. The renderer never reads it, and changing it does not restart a playing clip.
 
-**Not done.** Reordering and duplicating effects: the renderer runs them in one fixed order, once each, so a drag handle would lie.
+**Order (25 Dec).** The rack lists effects in the order they work, and a row is dragged by its name to move it. `layer.order` holds the
+sequence only when it is not the usual one, so a layer nobody rearranged draws exactly as before. The renderer cuts a chosen order into
+runs that each keep the usual order, and draws each run with the passes it already had, the other effects at rest (`rendering/effect-chain.ts`).
+Each extra run costs one more full-frame pass. Time displacement, Feedback and Datamosh replay the layer's source, so they stay first.
+Moving an effect never restarts a playing clip. `scripts/verify-effect-order.mjs` compares rearranged pictures with one effect put on a file of the other.
+
+**Not done.** Using one effect twice on a layer: each has one set of settings.
 
 **Approaches.** (a) Restyle the drill-in pages: keeps the extra clicks. (b) Picker as a pop-over: hides the picture being judged.
 (c) Library beside the rack: chosen; both stay on screen, and it is the one library every workspace already has.

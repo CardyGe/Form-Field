@@ -264,7 +264,7 @@ const ORBIT_LIVE_KEYS = new Set(ORBIT_PARAMETERS.map(definition => definition.ke
 /**
  * Whether a changed composition must be prepared again before it plays. Not when only settings that can follow sound
  * changed (the same as links change them for drawing), or Orbital's live numeric settings and look cues: the effect is
- * adjusted in place, never restarted. Nor when only its name changed: a name is not part of the picture.
+ * adjusted in place, never restarted. Nor when only its name or the order of its effects changed.
  */
 export function needsPrepare(before: Project, after: Project): boolean {
   if (before === after) return false;
@@ -272,8 +272,8 @@ export function needsPrepare(before: Project, after: Project): boolean {
   if (JSON.stringify(restA) !== JSON.stringify(restB) || a.length !== b.length) return true;
   for (let i = 0; i < a.length; i++) {
     // Opacity is read each frame when the effect is drawn, as its settings are.
-    const { params: pa, opacity: _oa, palette: paletteA, image: imageA, mask: maskA, meridian: meridianA, rack: _ra, ...la } = a[i];
-    const { params: pb, opacity: _ob, palette: paletteB, image: imageB, mask: maskB, meridian: meridianB, rack: _rb, ...lb } = b[i];
+    const { params: pa, opacity: _oa, palette: paletteA, image: imageA, mask: maskA, meridian: meridianA, rack: _ra, order: _da, ...la } = a[i];
+    const { params: pb, opacity: _ob, palette: paletteB, image: imageB, mask: maskB, meridian: meridianB, rack: _rb, order: _db, ...lb } = b[i];
     if (!sameMedia(imageA, imageB) || !sameMedia(maskA, maskB) || !sameMedia(meridianA?.mark, meridianB?.mark)) return true;
     if (JSON.stringify([la, { ...meridianA, mark: 0 }]) !== JSON.stringify([lb, { ...meridianB, mark: 0 }])) return true;
     const orbital = lb.kind === 'orbital';

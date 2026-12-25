@@ -3,6 +3,7 @@
  * switch turns it off and back on without losing the settings. Pure, so the rules are tested apart from the panel.
  */
 import { dropLayerLinks, setLayerLink } from '../core/layer-links';
+import { FIRST_EFFECTS, chainOrder, withOrder } from '../core/effect-order';
 import { wander } from '../core/macros';
 import { moves, type Link } from '../react/links';
 import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
@@ -177,6 +178,11 @@ export function setFinishEffectsOn(layer: Layer, effects: readonly FinishEffect[
 
 /** Returns every setting of the effect to its default, with its animation and links gone, and takes it off the rack. */
 export function removeFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
+  const next = clearFinishEffect(layer, effect, definitions);
+  // Added again later, it starts in its usual place.
+  return next.order ? withOrder(next, next.order.filter(id => id !== effect.id)) : next;
+}
+function clearFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
   const params = { ...layer.params }, modulations = { ...layer.modulations };
   for (const d of definitions) if (effect.keys.includes(d.key)) { params[d.key] = d.default; delete modulations[d.key]; }
   return withRack(dropLayerLinks({ ...layer, params, modulations }, effect.keys), effect.id, null);
@@ -184,7 +190,7 @@ export function removeFinishEffect(layer: Layer, effect: FinishEffect, definitio
 
 /** Back to the look it was added with, at the amount it has now, so the picture does not lose the effect. */
 export function resetFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
-  const amount = finishAmount(effect)?.key, fresh = addFinishEffect(removeFinishEffect(layer, effect, definitions), effect, definitions);
+  const amount = finishAmount(effect)?.key, fresh = addFinishEffect(clearFinishEffect(layer, effect, definitions), effect, definitions);
   if (!amount) return fresh;
   const links = layer.links?.filter(l => l.target === amount) ?? [], entry = layer.rack?.[effect.id];
   const next = withRack({ ...fresh, params: { ...fresh.params, [amount]: layer.params[amount] ?? 0 },
@@ -192,9 +198,21 @@ export function resetFinishEffect(layer: Layer, effect: FinishEffect, definition
   return links.length ? { ...next, links: [...next.links ?? [], ...links] } : next;
 }
 
-/** The effects on a layer's rack: those added, and any that are on or have changed settings without having been added here. */
+/** The effects on a layer's rack, in the order they work: those added, and any that are on or have changed settings without having been added here. */
 export function finishRackEffects(layer: Layer, definitions: readonly ParameterDefinition[]): FinishEffect[] {
-  return finishEffectsFor(layer, definitions).filter(effect => !!layer.rack?.[effect.id] || finishEffectOn(layer, effect, definitions) || changedSettings(layer, effect, definitions) > 0);
+  const order = [...FIRST_EFFECTS, ...chainOrder(layer)];
+  return finishEffectsFor(layer, definitions).filter(effect => !!layer.rack?.[effect.id] || finishEffectOn(layer, effect, definitions) || changedSettings(layer, effect, definitions) > 0)
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
+
+/** Time displacement, Feedback and Datamosh replay the layer itself, so they always come first. */
+export const canMove = (effect: FinishEffect): boolean => !FIRST_EFFECTS.includes(effect.id);
+/** Gives the effect the place another one on the rack has; that one moves over. */
+export function moveFinishEffect(layer: Layer, id: string, to: string, definitions: readonly ParameterDefinition[]): Layer {
+  const ids = finishRackEffects(layer, definitions).filter(canMove).map(effect => effect.id), at = ids.indexOf(to);
+  if (at < 0 || !ids.includes(id) || id === to) return layer;
+  ids.splice(ids.indexOf(id), 1); ids.splice(at, 0, id);
+  return withOrder(layer, ids);
 }
 
 /**
@@ -226,17 +244,20 @@ export function copyFinishEffects(layer: Layer, effects: readonly FinishEffect[]
   return structuredClone(effects.map(({ id, keys }) => ({ id, params: own(layer.params, keys), modulations: own(layer.modulations, keys),
     links: layer.links?.filter(l => keys.includes(l.target)) ?? [], entry: layer.rack?.[id] ?? {} })));
 }
-/** Puts copied effects on a layer, each in place of its own; those the layer cannot take are left out. */
+/** Puts copied effects on a layer, each in place of its own and in the order they were copied in; those the layer cannot take are left out. */
 export function pasteFinishEffects(layer: Layer, copied: readonly CopiedEffect[], definitions: readonly ParameterDefinition[]): Layer {
   const available = finishEffectsFor(layer, definitions);
-  return copied.reduce((l, item) => {
+  const pasted = copied.reduce((l, item) => {
     const effect = available.find(e => e.id === item.id);
     if (!effect) return l;
-    const { params, modulations, links, entry } = structuredClone(item), clean = removeFinishEffect(l, effect, definitions);
+    const { params, modulations, links, entry } = structuredClone(item), clean = clearFinishEffect(l, effect, definitions);
     const next = withRack({ ...clean, params: { ...clean.params, ...params }, modulations: { ...clean.modulations, ...modulations } }, effect.id, entry);
     // A layer's links need names of their own.
     return links.reduce((to, link) => setLayerLink(to, link.target, { ...link, id: crypto.randomUUID() }), next);
   }, layer);
+  const ids = finishRackEffects(pasted, definitions).filter(canMove).map(e => e.id), moved = copied.map(item => item.id).filter(id => ids.includes(id));
+  let next = 0;
+  return withOrder(pasted, ids.map(id => moved.includes(id) ? moved[next++] : id));
 }
 
 /** Effects whose name, group or description contains every word of the search. */

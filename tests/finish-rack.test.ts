@@ -172,7 +172,7 @@ test('a new layer lists no effects until one is added', () => {
 
 test('the list keeps effects that are on or have changed settings', () => {
   const layer = createLayer('surface'); layer.params.glowMix = .5; layer.params.printSize = 12;
-  assert.deepEqual(finishRackEffects(layer, defs(layer)).map(item => item.id), ['glow', 'print']);
+  assert.deepEqual(finishRackEffects(layer, defs(layer)).map(item => item.id), ['print', 'glow']);
 });
 
 test('the list never shows an effect the layer cannot take', () => {

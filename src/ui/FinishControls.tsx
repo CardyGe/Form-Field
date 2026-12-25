@@ -8,7 +8,8 @@ import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, 
 import { SLIT_MODES, SLIT_SHAPES, slitControlVisible } from '../rendering/slitscan';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
-import { canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, pasteFinishEffects, printControlShown, printDisabledOptions, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect, type FinishEffect } from './finish-rack';
+import { withOrder } from '../core/effect-order';
+import { canMove, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, moveFinishEffect, pasteFinishEffects, printControlShown, printDisabledOptions, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect, type FinishEffect } from './finish-rack';
 import { browseEffects, copiedEffects, setCopiedEffects } from './effects-store';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { Bars } from './SoundLink';
@@ -86,6 +87,7 @@ const FEEDBACK_PARTS: [string, string[]][] = [
 /** The effects that were on before one switch turned them all off, or Alt left one alone, by layer. It outlives the panel. */
 const wasOn = new Map<string, ReadonlySet<string>>();
 
+const Grip = () => <svg className="finish-grip" width="8" height="12" viewBox="0 0 8 12" fill="currentColor" aria-hidden="true"><path d="M1 1h2v2H1zM5 1h2v2H5zM1 5h2v2H1zM5 5h2v2H5zM1 9h2v2H1zM5 9h2v2H5z" /></svg>;
 const Chevron = () => <svg className="finish-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>;
 const Switch = ({ on, label, title, disabled, onClick }: { on: boolean; label: string; title: string; disabled?: boolean; onClick: (alt: boolean) => void }) =>
   <button type="button" role="switch" aria-checked={on} aria-label={label} className="finish-switch" disabled={disabled} title={title} onClick={e => onClick(e.altKey)}><span /></button>;
@@ -131,10 +133,54 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   const remove = (item: FinishEffect) => { act(l => removeFinishEffect(l, item, definitions)); if (open === item.id) setOpen(null); };
   const copy = (items: FinishEffect[]) => setCopiedEffects(copyFinishEffects(layer, items));
   const paste: MenuEntry = { kind: 'item', label: 'Paste effects', disabled: locked || !copiedEffects().length, onSelect: () => act(l => pasteFinishEffects(l, copiedEffects(), definitions)) };
+  /** One place up or down among the effects that can move. Undefined at either end, and for one that always comes first. */
+  const beside = (item: FinishEffect, by: -1 | 1) => { const list = effects.filter(canMove), i = list.indexOf(item); return i < 0 ? undefined : list[i + by]; };
+  const nudge = (item: FinishEffect, by: -1 | 1) => { const to = beside(item, by); if (to) act(l => moveFinishEffect(l, item.id, to.id, definitions)); };
+  const [dragged, setDragged] = useState<string | null>(null);
+  /** The rows as last drawn: a drag outlives the render it began in. */
+  const drawn = useRef({ effects, edit, definitions, onStart, onEnd }); drawn.current = { effects, edit, definitions, onStart, onEnd };
+  const rows = useRef(new Map<string, HTMLElement>());
+  const stopDrag = useRef<() => void>(undefined);
+  useEffect(() => () => stopDrag.current?.(), [layer.id]);
+  /** Dragging a row by its name carries it past the others; the picture follows as it goes, and the whole drag is one undo step. */
+  const grab = (e: React.PointerEvent, item: FinishEffect) => {
+    if (e.button !== 0 || locked || !beside(item, -1) && !beside(item, 1)) return;
+    const from = e.clientY;
+    let moving = false, asked: FinishEffect[] | null = null;
+    const move = (at: PointerEvent) => {
+      if (!moving) {
+        if (Math.abs(at.clientY - from) < 5) return;
+        moving = true; setDragged(item.id); drawn.current.onStart();
+      }
+      // One step at a time: the last one has to be drawn before the pointer is compared again.
+      if (asked === drawn.current.effects) return;
+      const list = drawn.current.effects.filter(canMove), i = list.findIndex(x => x.id === item.id);
+      const middle = (x?: FinishEffect) => { const head = x && rows.current.get(x.id)?.firstElementChild?.getBoundingClientRect(); return head ? head.top + head.height / 2 : null; };
+      const up = middle(list[i - 1]), down = middle(list[i + 1]), to = up !== null && at.clientY < up ? list[i - 1] : down !== null && at.clientY > down ? list[i + 1] : null;
+      if (!to) return;
+      asked = drawn.current.effects; drawn.current.edit(l => moveFinishEffect(l, item.id, to.id, drawn.current.definitions));
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop);
+      stopDrag.current = undefined;
+      if (!moving) return;
+      // The click that ends a drag does not also open the row.
+      window.addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', swallow, { capture: true }));
+      setDragged(null); drawn.current.onEnd();
+    };
+    const swallow = (click: MouseEvent) => { click.preventDefault(); click.stopPropagation(); };
+    stopDrag.current = stop;
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
+  };
+  // A row carried past the edge of the panel brings the panel along.
+  useEffect(() => { if (dragged) rows.current.get(dragged)?.scrollIntoView({ block: 'nearest' }); });
   const rowMenu = (item: FinishEffect): MenuEntry[] => [
     { kind: 'item', label: 'Solo', shortcut: '⌥ switch', disabled: locked || !canToggle(layer, item, definitions), onSelect: () => solo(item) },
     { kind: 'item', label: 'Vary', disabled: locked, onSelect: () => vary(item) },
     { kind: 'item', label: 'Reset', disabled: locked, onSelect: () => reset(item) },
+    { kind: 'separator' },
+    { kind: 'item', label: 'Move up', shortcut: '⌥↑', disabled: locked || !beside(item, -1), onSelect: () => nudge(item, -1) },
+    { kind: 'item', label: 'Move down', shortcut: '⌥↓', disabled: locked || !beside(item, 1), onSelect: () => nudge(item, 1) },
     { kind: 'separator' },
     { kind: 'item', label: 'Copy', onSelect: () => copy([item]) }, paste,
     { kind: 'separator' },
@@ -142,6 +188,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   ];
   const rackMenu = (): MenuEntry[] => [
     { kind: 'item', label: 'Copy all', disabled: !effects.length, onSelect: () => copy(effects) }, paste,
+    { kind: 'item', label: 'Usual order', disabled: locked || !layer.order, onSelect: () => act(l => withOrder(l, [])) },
     { kind: 'separator' },
     { kind: 'item', label: 'Remove all', danger: true, disabled: locked || !effects.length, onSelect: () => { act(l => effects.reduce((to, item) => removeFinishEffect(to, item, definitions), l)); if (effects.some(e => e.id === open)) setOpen(null); } },
   ];
@@ -217,10 +264,16 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
     const amount = finishAmount(item), d = amount && definitions.find(x => x.key === amount.key), value = d ? layer.params[d.key] ?? d.default : 0;
     const animated = !!d && !!layer.modulations[d.key], linked = !!d && !animated && moves(layer, d.key);
     const tool = (icon: string, label: string, run: () => void) => <button type="button" className="icon-button" aria-label={`${label} the ${item.label} effect`} title={label} disabled={locked} onClick={run}><Icon name={icon} size={13} /></button>;
-    return <div key={item.id} ref={opened ? openRow : undefined} className={`finish-row${on ? ' on' : ''}${opened ? ' open' : ''}`}>
+    return <div key={item.id} ref={node => { if (opened) openRow.current = node; if (node) rows.current.set(item.id, node); else rows.current.delete(item.id); }} className={`finish-row${on ? ' on' : ''}${opened ? ' open' : ''}${dragged === item.id ? ' dragged' : ''}`}>
       <div className="finish-row-head" onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, label: item.label, entries: rowMenu(item) }); }}>
-        <button type="button" className="finish-row-open" aria-label={item.label + ' settings'} aria-expanded={opened} title={[item.label, summary, item.description].filter(Boolean).join(' · ')} onClick={() => setOpen(opened ? null : item.id)}
-          onKeyDown={e => { if ((e.key === 'Delete' || e.key === 'Backspace') && !locked) { e.preventDefault(); e.stopPropagation(); remove(item); } }}><Chevron /><span>{item.label}</span></button>
+        <button type="button" className="finish-row-open" aria-label={item.label + ' settings'} aria-expanded={opened} title={[item.label, summary, item.description, canMove(item) ? 'Drag to change the order' : 'Always works first'].filter(Boolean).join(' · ')} aria-keyshortcuts={canMove(item) ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+          onPointerDown={e => grab(e, item)} onClick={() => setOpen(opened ? null : item.id)}
+          onKeyDown={e => {
+            const by = e.altKey && !e.metaKey && !e.ctrlKey ? e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : null : null;
+            if (locked || by === null && e.key !== 'Delete' && e.key !== 'Backspace') return;
+            e.preventDefault(); e.stopPropagation();
+            if (by) nudge(item, by); else remove(item);
+          }}>{canMove(item) ? <Grip /> : <span className="finish-grip" />}<Chevron /><span>{item.label}</span></button>
         {opened ? <span className="finish-tools">{tool('shuffle', 'Vary', () => vary(item))}{tool('reset', 'Reset', () => reset(item))}{tool('trash', 'Remove', () => remove(item))}</span>
           : amount && d ? <span className="finish-amount" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={d} value={value} label={`${item.label} amount`} disabled={readOnly?.(d) ?? false} title="Double-click for its usual amount, or for 0" onChange={n => set(d.key, n)} onDoubleClick={() => act(l => ({ ...l, params: { ...l.params, [d.key]: pressed.current ? 0 : amount.usual } }))} onStart={onStart} onEnd={onEnd} />
             <output title={animated ? 'Animated' : linked ? 'Follows sound' : undefined}>{animated ? <Icon name="wave" size={13} /> : linked ? <Bars /> : `${Math.round(value / d.max * 100)}%`}</output></span>
@@ -241,7 +294,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       <label className="finish-blend">Blending<select aria-label="Blending" value={layer.blend} disabled={locked} onChange={e => edit(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}><option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="add">Light add</option><option value="source">Colour from below</option></select></label></section>
     <div className="finish-effects-head"><h3>Effects{onNow.length > 0 && <small>{onNow.length} on</small>}</h3>
       <button type="button" className="finish-add" onClick={browseEffects}><span aria-hidden="true">+</span>Add effect</button>
-      <button type="button" className="icon-button" aria-label="Effects menu" title="Copy, paste, remove all" aria-haspopup="menu" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom + 2, label: 'Effects', entries: rackMenu() }); }}><Icon name="more" size={14} /></button>
+      <button type="button" className="icon-button" aria-label="Effects menu" title="Copy, paste, usual order, remove all" aria-haspopup="menu" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom + 2, label: 'Effects', entries: rackMenu() }); }}><Icon name="more" size={14} /></button>
       <Switch on={onNow.length > 0} label="All effects on" disabled={locked || (!onNow.length && !canRestore)} title={onNow.length ? 'Turn every effect off, to compare' : 'Bring the effects back'} onClick={switchAll} /></div>
     {layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) >= KALEIDOSCOPE_INPUT.below && <p className="muted-text">{kaleidoscopeInput(layer.params) === KALEIDOSCOPE_INPUT.feedback ? 'This layer folds its own echo. Set Echo amount in the Shape tab.' : 'Echo does not apply to the layer below.'}</p>}
     {effects.length ? <section className="finish-group">{effects.map(effectRow)}</section> : <p className="finish-empty">No effects</p>}

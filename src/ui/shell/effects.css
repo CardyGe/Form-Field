@@ -21,12 +21,17 @@
   /* Tall enough for a short rack to come up under the tabs too: the panel's height, less the tabs and its foot. */
   .map-effect-settings { scroll-margin-top: 32px; }
   .map-effect-settings:has(> .finish-list) { min-height: calc(100vh - 199px); align-content: start; }
-  .finish-row-head { display: grid; grid-template-columns: 124px minmax(0, 1fr) 36px; align-items: center; min-height: 32px; border-radius: 4px; }
+  .finish-row-head { display: grid; grid-template-columns: 138px minmax(0, 1fr) 36px; align-items: center; min-height: 32px; border-radius: 4px; }
   .finish-row:not(.open) > .finish-row-head:hover { background: var(--ff-hover); }
   .finish-row-open { display: flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 4px 0 2px; border: 0; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 12px; text-align: left; }
-  .finish-row-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .finish-row-open > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .finish-row-open:hover, .finish-row.on .finish-row-open, .finish-row.open .finish-row-open { color: var(--ff-text); }
   .finish-row-open:focus-visible { outline-offset: -2px; }
+  /* Rows are listed in the order they work, and dragged by their names to change it. */
+  .finish-row-open:has(> svg.finish-grip) { touch-action: none; user-select: none; }
+  .finish-grip { flex: none; width: 8px; color: var(--ff-muted); cursor: grab; }
+  .finish-row.dragged > .finish-row-head { background: var(--ff-hover); box-shadow: inset 2px 0 var(--ff-accent); }
+  .finish-list:has(.finish-row.dragged), .finish-list:has(.finish-row.dragged) * { cursor: grabbing !important; }
   .finish-chevron { flex: none; color: var(--ff-faint); transition: transform .12s ease; }
   .finish-row.open .finish-chevron { transform: rotate(90deg); }
   .finish-row-head > small { overflow: hidden; color: var(--ff-muted); font-size: 11px; text-align: right; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }

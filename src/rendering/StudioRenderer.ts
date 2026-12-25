@@ -37,6 +37,7 @@ import { MorphogenRenderer, morphogenKey } from './MorphogenRenderer';
 import { MeridianGovernor, type MeridianQuality } from '../meridian/governor';
 import { BLUE_NOISE_SIZE, blueNoise, printActive, printShimmerShift, printUniforms, retroColours } from './print-screen';
 import { HaloPass } from './HaloPass';
+import { effectRuns } from './effect-chain';
 import { BLOOM_HEIGHTS, BloomPyramid, StreakBlur, bloomChannelWeights, glowActive, glowBrightFragment, lightTarget, setWrap, supportsGlow } from './bloom';
 import { gradientStops, lensActive, lensFragment, safeMidpoint, spectralWeights, whiteBalance } from './colour-lens';
 import { currentFragment, currentRows, driverBlurFragment, driverFragment, driverRows, layerWarpView, lumaSigma, warpActive, warpFragment, warpPicture, warpPoints } from './warp';
@@ -185,7 +186,7 @@ const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 
 /** Whether a layer draws into the smoothed target. Fold looks change along the frame's diagonal without it. */
 /** Finishes that read the frame around a pixel: a Graphic Pattern, kept as one repeating tile, must be laid into the frame for them. */
 const framesPattern = (l: Layer): boolean => feedbackActive(l) || slitActive(l) || warpActive(l) || strataActive(l) || lensActive(l) || sortActive(l) ||
-  depthActive(l) || tilesActive(l) || signalActive(l) || glowActive(l) || printActive(l) || extrasActive(l);
+  depthActive(l) || tilesActive(l) || signalActive(l) || glowActive(l) || printActive(l) || extrasActive(l) || !!effectRuns(l);
 const drawsSolid = (layer: Layer) => SOLID_KINDS.has(layer.kind) || layer.kind === 'surface' && layer.params.style === SURFACE_FOLD;
 /** An effect's targets are kept this long after its last use: a link can rest an amount at zero between beats. */
 const REST_MS = 5000;
@@ -351,6 +352,9 @@ export class StudioRenderer {
   });
   /** Warp finish: one target shared by all layers, built on first use. */
   private warpTarget: THREE.WebGLRenderTarget | null = null;
+  /** Holds the picture between the runs of a rearranged layer. */
+  private chainTargets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null = null;
+  private readonly nothing = new THREE.DataTexture(new Uint8Array(4), 1, 1);
   /** Strata's programs and targets, while a visible layer uses it. */
   private strata: StrataPass | null = null;
   /** Set by a live show only: how long the phase really takes to go round. */
@@ -577,7 +581,7 @@ export class StudioRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    this.fallback.needsUpdate = true;
+    this.fallback.needsUpdate = this.nothing.needsUpdate = true;
     this.printNoise = new THREE.DataTexture(blueNoise(), BLUE_NOISE_SIZE, BLUE_NOISE_SIZE, THREE.RedFormat, THREE.UnsignedByteType);
     this.printNoise.magFilter = this.printNoise.minFilter = THREE.NearestFilter;
     this.printNoise.wrapS = this.printNoise.wrapT = THREE.RepeatWrapping;
@@ -1606,65 +1610,21 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const sourceTexture = feedback ? this.feedbackSource(original, framePhase, total, duration)
         : slitActive(original) ? this.slitSource(original, wrapped, total, duration)
         : this.drawSource(layer, drawPhase, original, duration, smokeAudio, signals, orbitalClock);
-      const warped = warpActive(original) ? this.warpSource(original, layer, sourceTexture, below.texture, wrapped, width, height) : sourceTexture;
-      const strata = strataActive(original) ? this.strataSource(layer, warped, wrapped, width, height) : warped;
-      const lensed = lensActive(original) ? this.lensSource(original, layer, strata, wrapped, width, height) : strata;
-      const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
-      const deep = depthActive(original) ? this.depthSource(original, layer, sorted, wrapped, width, height) : sorted;
-      const extras = activeExtras(original), made = this.extraSource(extras.filter(e => !e.late), layer, deep, wrapped, width, height);
-      const celled = tilesActive(original) ? this.tileSource(original, layer, made, wrapped, width, height) : made;
-      const finished = this.extraSource(extras.filter(e => e.late), layer, celled, wrapped, width, height);
-      const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
+      const { picture, own, shown, base } = this.arranged(original, layer, sourceTexture, below.texture, wrapped, total, width, height);
       // Exports always use the full compositor; a live untouched Smoke Cloud does not need its cost at 4K.
       // A layer with a tile amount above zero is not untouched, so only the plain source reaches this path.
       if (!this.exporting && !this.fullCompositorOnly && compositesPlainly(layer, this.tiling)) {
         // Alone in the frame, it is already the finished composite: drawing it over nothing changes no pixel.
-        if (project.layers.filter(item => item.visible).length === 1) { soleSource = signalled; continue; }
+        if (project.layers.filter(item => item.visible).length === 1) { soleSource = picture; continue; }
         this.plainOver ??= new THREE.ShaderMaterial({ vertexShader: fullscreenVertex, fragmentShader: plainOverFragment, uniforms: { uBelow: { value: null }, uSource: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
-        this.plainOver.uniforms.uBelow.value = below.texture; this.plainOver.uniforms.uSource.value = signalled;
+        this.plainOver.uniforms.uBelow.value = below.texture; this.plainOver.uniforms.uSource.value = picture;
         this.draw(this.plainOver, next);
         [below, next] = [next, below];
         hasBelow = true;
         continue;
       }
-      const u = this.composite.uniforms;
-      u.uBelow.value = below.texture; u.uSource.value = signalled;
-      (u.uTranslation.value as THREE.Vector2).set(layer.transform.x, -layer.transform.y);
-      (u.uTexel.value as THREE.Vector2).set(1 / width, 1 / height);
-      u.uAspect.value = width / height; u.uScale.value = layer.transform.scale;
-      u.uRotation.value = layer.transform.rotation; u.uOpacity.value = layer.opacity * (original.kind === 'meridian' ? this.meridian?.layerGain(original) ?? 1 : 1);
-      // A pattern with a finish that reads the frame is already laid into it.
-      const tiled = layer.kind === 'graphic' && !framesPattern(original);
-      if (tiled) this.setPattern(u, layer, wrapped); else u.uPatternRepeat.value = 0;
-      u.uSourceInView.value = Number(!tiled);
-      (u.uSourceViewInverse.value as THREE.Matrix3).copy(sourceViewMatrix(layer.transform,width/height)).invert();
-      u.uBlend.value = { normal: 0, screen: 1, multiply: 2, add: 3, source: 4 }[layer.blend];
-      // Average palette brightness: Colour from below maps this to the colour underneath.
-      const mean = new THREE.Color(); for (let i = 0; i < 5; i++) mean.add(new THREE.Color(layer.palette[i] ?? '#808080')); (u.uTopMean.value as THREE.Vector3).set(mean.r / 5, mean.g / 5, mean.b / 5);
-      u.uMaskKind.value = layer.surface?.source==='mask'&&!layer.surface.clipMask?0:{ none: 0, circle: 1, rectangle: 2, image: 3 }[layer.mask.kind];
-      u.uMaskSize.value = layer.mask.size; u.uMaskSoftness.value = layer.mask.softness;
-      u.uMaskInvert.value = Number(layer.mask.invert);
-      u.uGlow.value = number(layer, 'glow', layer.kind === 'sculpture' ? .12 : 0);
-      this.bindGlow(original, layer, signalled, width, height);
-      this.bindPrint(original, layer, wrapped, total);
-      for(const d of FINISH_PARAMETERS)u['u'+d.key[0].toUpperCase()+d.key.slice(1)].value=number(layer,d.key,d.default);
-      u.uSaturation.value=number(layer,'saturation',1);u.uHue.value=number(layer,'hue',0);
-      // Original Fractal exposure stays in its original source pass; new colour
-      // modes expose the recoloured result once, here with the shared grading.
-      u.uExposure.value=layer.kind==='fractal'&&(number(layer,'colorMode',0)===0||number(layer,'colorMix',1)===0)?1:number(layer,'exposure',1);
-      u.uColorMode.value=layer.kind==='fractal'&&number(layer,'colorMix',1)>0?number(layer,'colorMode',0):0;
-      u.uColorSteps.value=number(layer,'colorSteps',6);u.uColorMix.value=number(layer,'colorMix',1);
-      u.uColorOffset.value=number(layer,'offset',0)+(layer.kind==='fractal'?Math.round(number(layer,'colorRun',0))*Math.max(1,Math.round(number(layer,'cycles',1)))*wrapped/TAU:0);
-      u.uLoopPhase.value=wrapped;
-      const gradeColors=u.uGradePalette.value as THREE.Color[];
-      for(let i=0;i<6;i++)gradeColors[i].set(layer.palette[i]??DEFAULT_PALETTE[i]);
-      u.uMask.value = this.fallback;
-      if (layer.mask.kind === 'image' && layer.mask.dataUrl) {
-        const asset = this.assets.get(this.assetKey(layer.mask.dataUrl, true));
-        if (!asset?.texture.image) throw new Error('The mask is still loading.');
-        u.uMask.value = asset.texture;
-      }
-      this.draw(this.composite, next);
+      const gain = original.kind === 'meridian' ? this.meridian?.layerGain(original) ?? 1 : 1;
+      this.compose(own, gain === 1 ? shown : { ...shown, opacity: shown.opacity * gain }, picture, below.texture, next, { framed: framesPattern(original), base, wrapped, total, width, height });
       [below, next] = [next, below];
       hasBelow = true;
     }
@@ -1674,6 +1634,88 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.finish.uniforms.uOpaque.value = project.transparent ? 0 : 1;
     this.finish.uniforms.uExactHighlights.value = project.highlights === 'exact' ? 1 : 0;
     this.draw(this.finish, this.linearOutput);
+  }
+
+  /** Every effect that draws a pass of its own, in the usual order. */
+  private effectPasses(original: Layer, layer: Layer, source: THREE.Texture, below: THREE.Texture, wrapped: number, width: number, height: number, contours = strataActive(original)): THREE.Texture {
+    const warped = warpActive(original) ? this.warpSource(original, layer, source, below, wrapped, width, height) : source;
+    const strata = contours ? this.strataSource(layer, warped, wrapped, width, height) : warped;
+    const lensed = lensActive(original) ? this.lensSource(original, layer, strata, wrapped, width, height) : strata;
+    const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
+    const deep = depthActive(original) ? this.depthSource(original, layer, sorted, wrapped, width, height) : sorted;
+    const extras = activeExtras(original), made = this.extraSource(extras.filter(e => !e.late), layer, deep, wrapped, width, height);
+    const celled = tilesActive(original) ? this.tileSource(original, layer, made, wrapped, width, height) : made;
+    const finished = this.extraSource(extras.filter(e => e.late), layer, celled, wrapped, width, height);
+    return signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
+  }
+
+  /**
+   * The layer's effects in its own order. Usually that is one trip through the passes, and the compositor draws the rest;
+   * a rearranged layer takes a trip for each run of its order (see effect-chain), each working on the picture the last one
+   * left. Returns that picture, and what is still for the compositor to draw on it.
+   */
+  private arranged(original: Layer, layer: Layer, source: THREE.Texture, below: THREE.Texture, wrapped: number, total: number, width: number, height: number): { picture: THREE.Texture; own: Layer; shown: Layer; base: boolean } {
+    const runs = effectRuns(original);
+    if (!runs) return { picture: this.effectPasses(original, layer, source, below, wrapped, width, height), own: original, shown: layer, base: true };
+    const [a, b] = this.chainTargets ??= [target(), target()];
+    for (const rt of [a, b]) { if (rt.width !== width || rt.height !== height) rt.setSize(width, height); setWrap(rt, this.tiling); }
+    let picture = source, base = true;
+    for (let i = 0; ; i++) {
+      const own = runs[i].only(original), shown = runs[i].only(layer);
+      picture = this.effectPasses(own, shown, picture, below, wrapped, width, height, runs[i].strata);
+      if (i === runs.length - 1) return { picture, own, shown, base };
+      // The passes draw into targets the next run uses again, so what this one made moves to a target of the chain.
+      const into = picture === a.texture ? b : a;
+      if (runs[i].composited) {
+        this.compose(own, { ...shown, opacity: 1, blend: 'normal', mask: { ...shown.mask, kind: 'none' } }, picture, this.nothing, into, { framed: true, base, wrapped, total, width, height });
+        base = false;
+      } else if (picture !== b.texture && picture !== a.texture) this.copyInto(picture, into);
+      else continue;
+      picture = into.texture;
+    }
+  }
+
+  /** Draws one layer over what is below it, with the effects the compositor holds itself. `base`: with the look's own halo and recolouring, which a layer gets once. */
+  private compose(original: Layer, layer: Layer, picture: THREE.Texture, below: THREE.Texture, into: THREE.WebGLRenderTarget,
+    { framed, base, wrapped, total, width, height }: { framed: boolean; base: boolean; wrapped: number; total: number; width: number; height: number }): void {
+    const u = this.composite.uniforms;
+    u.uBelow.value = below; u.uSource.value = picture;
+    (u.uTranslation.value as THREE.Vector2).set(layer.transform.x, -layer.transform.y);
+    (u.uTexel.value as THREE.Vector2).set(1 / width, 1 / height);
+    u.uAspect.value = width / height; u.uScale.value = layer.transform.scale;
+    u.uRotation.value = layer.transform.rotation; u.uOpacity.value = layer.opacity;
+    // A pattern with a finish that reads the frame is already laid into it.
+    const tiled = layer.kind === 'graphic' && !framed;
+    if (tiled) this.setPattern(u, layer, wrapped); else u.uPatternRepeat.value = 0;
+    u.uSourceInView.value = Number(!tiled);
+    (u.uSourceViewInverse.value as THREE.Matrix3).copy(sourceViewMatrix(layer.transform,width/height)).invert();
+    u.uBlend.value = { normal: 0, screen: 1, multiply: 2, add: 3, source: 4 }[layer.blend];
+    // Average palette brightness: Colour from below maps this to the colour underneath.
+    const mean = new THREE.Color(); for (let i = 0; i < 5; i++) mean.add(new THREE.Color(layer.palette[i] ?? '#808080')); (u.uTopMean.value as THREE.Vector3).set(mean.r / 5, mean.g / 5, mean.b / 5);
+    u.uMaskKind.value = layer.surface?.source==='mask'&&!layer.surface.clipMask?0:{ none: 0, circle: 1, rectangle: 2, image: 3 }[layer.mask.kind];
+    u.uMaskSize.value = layer.mask.size; u.uMaskSoftness.value = layer.mask.softness;
+    u.uMaskInvert.value = Number(layer.mask.invert);
+    u.uGlow.value = base ? number(layer, 'glow', layer.kind === 'sculpture' ? .12 : 0) : 0;
+    this.bindGlow(original, layer, picture, width, height);
+    this.bindPrint(original, layer, wrapped, total);
+    for(const d of FINISH_PARAMETERS)u['u'+d.key[0].toUpperCase()+d.key.slice(1)].value=number(layer,d.key,d.default);
+    u.uSaturation.value=number(layer,'saturation',1);u.uHue.value=number(layer,'hue',0);
+    // Original Fractal exposure stays in its original source pass; new colour
+    // modes expose the recoloured result once, here with the shared grading.
+    u.uExposure.value=layer.kind==='fractal'&&(number(layer,'colorMode',0)===0||number(layer,'colorMix',1)===0)?1:number(layer,'exposure',1);
+    u.uColorMode.value=base&&layer.kind==='fractal'&&number(layer,'colorMix',1)>0?number(layer,'colorMode',0):0;
+    u.uColorSteps.value=number(layer,'colorSteps',6);u.uColorMix.value=number(layer,'colorMix',1);
+    u.uColorOffset.value=number(layer,'offset',0)+(layer.kind==='fractal'?Math.round(number(layer,'colorRun',0))*Math.max(1,Math.round(number(layer,'cycles',1)))*wrapped/TAU:0);
+    u.uLoopPhase.value=wrapped;
+    const gradeColors=u.uGradePalette.value as THREE.Color[];
+    for(let i=0;i<6;i++)gradeColors[i].set(layer.palette[i]??DEFAULT_PALETTE[i]);
+    u.uMask.value = this.fallback;
+    if (layer.mask.kind === 'image' && layer.mask.dataUrl) {
+      const asset = this.assets.get(this.assetKey(layer.mask.dataUrl, true));
+      if (!asset?.texture.image) throw new Error('The mask is still loading.');
+      u.uMask.value = asset.texture;
+    }
+    this.draw(this.composite, into);
   }
 
   private sourceFor(layer: Layer): THREE.WebGLRenderTarget {
@@ -1777,6 +1819,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.draw(this.warp, output);
     return output.texture;
   }
+
+  private releaseChain(): void { this.chainTargets?.forEach(rt => rt.dispose()); this.chainTargets = null; }
 
   private releaseWarp(): void {
     for (const rt of [this.warpTarget, this.currentTarget, ...(this.driverTargets ?? [])]) rt?.dispose();
@@ -2752,6 +2796,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.rest('driver', !needs.driver && !!this.slitDriverTarget, () => { this.slitDriverTarget?.dispose(); this.slitDriverTarget = null; slit.uDriver.value = this.fallback; });
     this.rest('lens', !!this.lensTarget && unused(lensActive), () => { this.lensTarget?.dispose(); this.lensTarget = null; });
     this.rest('warp', !!this.warpTarget && unused(warpActive), () => this.releaseWarp());
+    this.rest('chain', !!this.chainTargets && unused(layer => !!effectRuns(layer)), () => this.releaseChain());
     this.rest('tiles', !!(this.tileTarget || this.tileCells) && unused(tilesActive), () => {
       this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs();
       this.halos.tiles?.dispose(); this.halos.tiles = undefined;
@@ -2960,7 +3005,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.glow?.bright.dispose(); this.glow?.pyramid.dispose(); this.glow?.streak.dispose(); this.glow = null; this.glowBright.dispose();
     this.tiledSurface?.dispose(); this.tiledSurface = null;
     this.lensTarget?.dispose(); this.lensTarget = null; this.lens.dispose();
-    this.releaseWarp(); for (const program of [this.warp, this.current, this.driver, this.driverBlur]) program.dispose();
+    this.releaseChain(); this.nothing.dispose(); this.releaseWarp(); for (const program of [this.warp, this.current, this.driver, this.driverBlur]) program.dispose();
     this.strata?.dispose(); this.strata = null;
     this.mosh?.dispose(); this.mosh = null;
     this.depth?.dispose(); this.depth = null;

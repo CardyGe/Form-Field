@@ -53,7 +53,9 @@ const app = await electron.launch({ args: [root, `--user-data-dir=${userData}`],
 await app.evaluate(({ dialog }) => { globalThis.__nextPick = null; dialog.showOpenDialog = async () => globalThis.__nextPick ? { canceled: false, filePaths: [globalThis.__nextPick] } : { canceled: true, filePaths: [] }; });
 const nextPick = file => app.evaluate((_e, f) => { globalThis.__nextPick = f; }, file);
 const results = [];
+// ONLY="start of a name" runs just those checks, and the one that opens the wall.
 const check = async (name, run) => {
+  if (process.env.ONLY && !name.startsWith(process.env.ONLY) && !name.startsWith('Open output')) return;
   try { await run(); results.push(`ok    ${name}`); }
   catch (error) { results.push(`FAIL  ${name}\n      ${String(error.message).split('\n').slice(0, 3).join(' | ')}`); process.exitCode = 1; }
   console.log(results[results.length - 1]); // as it goes, so a crash later still shows what ran
@@ -1354,7 +1356,7 @@ try {
     const followed = await prepared();
     await dragOn([.6, .6], [.66, .64]);
     await output.waitForFunction(n => Object.values(window.__mapStats.prepares).reduce((a, b) => a + b, 0) > n, followed, { timeout: 10000 });
-    for (let i = 0; i < 6; i++) { const { colours } = await sample(output, [[.4, .4]]); assert.ok(coloured(colours[0]), 'black while following a moved corner'); await sleep(100); }
+    for (let i = 0; i < 6; i++) { const { colours } = await sample(output, grid), lit = colours.filter(coloured).length; assert.ok(lit >= 4, `black while following a moved corner: ${lit} of ${grid.length} places lit`); await sleep(100); } // the look is dark in places of its own
     await openSection(studio, 'effect');
     await studio.getByLabel("Follow the shape's outline", { exact: true }).selectOption('');
   });
@@ -1402,6 +1404,44 @@ try {
     await sleep(1500);
     const after = await brightness();
     assert.ok(after < before * 0.7, `Opacity 0.2 left the wall at ${after} of ${before}`);
+    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Settings', exact: true }).click();
+  });
+
+  await check('Effects in the Look tab: dragging one to another place never restarts the look, and the drag is one undo step', async () => {
+    await clearStage();
+    await tool('Rectangle'); await dragOn([.2, .2], [.6, .6]);
+    await tool('Select');
+    await playLook(studio, 'preset:porcelain-shutters');
+    await openSection(studio, 'effect');
+    const settings = studio.locator('.map-effect-settings'), row = name => settings.getByRole('button', { name: `${name} settings`, exact: true });
+    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Effects', exact: true }).click();
+    await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
+    for (const name of ['Mirror', 'LED wall', 'Pixel sort']) await studio.locator('.fx-add').and(studio.getByRole('button', { name: `Add ${name}`, exact: true })).click();
+    await settings.locator('.finish-row-open[aria-expanded="true"]').click();
+    for (const name of ['Mirror', 'LED wall', 'Pixel sort']) await settings.getByRole('switch', { name: `${name} on`, exact: true }).click();
+    const order = () => settings.locator('.finish-row-open').allTextContents(), usual = ['Mirror', 'Pixel sort', 'LED wall'], moved = ['Pixel sort', 'LED wall', 'Mirror'];
+    assert.deepEqual(await order(), usual);
+    await sleep(2500);
+    const prepares = () => output.evaluate(() => JSON.stringify(window.__mapStats.prepares));
+    const before = await prepares(), from = await row('Mirror').boundingBox(), to = await row('LED wall').boundingBox();
+    const film = output.evaluate(() => new Promise(done => {
+      const c = document.querySelector('canvas'), x = new OffscreenCanvas(64, 36).getContext('2d', { willReadFrequently: true }), t0 = performance.now(), light = [];
+      const go = () => { x.drawImage(c, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let n = 0; for (let i = 0; i < d.length; i++) if (i % 4 < 3) n += d[i]; light.push(n / d.length); if (performance.now() - t0 < 3000) requestAnimationFrame(go); else done(light); };
+      go();
+    }));
+    await sleep(500);
+    await studio.mouse.move(from.x + 60, from.y + 16); await studio.mouse.down();
+    await studio.mouse.move(to.x + 60, to.y + to.height - 4, { steps: 10 }); await studio.mouse.up();
+    await sleep(200);
+    assert.deepEqual(await order(), moved);
+    assert.equal(await settings.locator('.finish-row-open[aria-expanded="true"]').count(), 0, 'The end of a drag opens nothing');
+    const light = await film;
+    assert.ok(Math.min(...light) > light[0] * .5, `The wall fell from ${light[0]} to ${Math.min(...light)} during the move`);
+    assert.equal(await prepares(), before, 'The look was prepared again');
+    await studio.keyboard.press('Meta+z'); await sleep(200);
+    assert.deepEqual(await order(), usual, 'One undo takes the whole drag back');
+    await row('Mirror').focus(); await studio.keyboard.press('Alt+ArrowDown'); await sleep(200);
+    assert.deepEqual(await order(), ['Pixel sort', 'Mirror', 'LED wall']);
     await studio.locator('.map-effect-parts').getByRole('button', { name: 'Settings', exact: true }).click();
   });
 

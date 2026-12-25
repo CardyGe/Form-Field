@@ -211,7 +211,9 @@ try {
   const delta = (a, b, zone) => mean(a.z[zone].map((v, i) => Math.abs(v - b.z[zone][i])));
   // How much of a region is the border's blue, and how much the flat green fill (0 to 255).
   const tone = (f, zone, hi, lo) => { const t = f.z[zone]; let sum = 0; for (let i = 0; i < t.length; i += 3) sum += Math.max(0, t[i + hi] - t[i + lo]); return sum / (t.length / 3); };
-  const border = f => tone(f, 4, 2, 0), green = (f, zone) => tone(f, zone, 1, 0);
+  const border = f => tone(f, 4, 2, 0);
+  // Over red and blue both: the looks have yellows and teals of their own, only the fill is pure green.
+  const green = (f, zone) => { const t = f.z[zone]; let sum = 0; for (let i = 0; i < t.length; i += 3) sum += Math.max(0, t[i + 1] - Math.max(t[i], t[i + 2])); return sum / (t.length / 3); };
   const borderBetween = (list, from, to) => mean(list.filter(f => f.at >= from && f.at <= to).map(border));
   const channels = (list, zone) => [0, 1, 2].map(c => mean(list.map(f => mean(f.z[zone].filter((_, i) => i % 3 === c)))));
   const picture = async name => { const png = await wall.evaluate(async () => { const c = document.querySelector('canvas'), copy = new OffscreenCanvas(960, 540); copy.getContext('2d').drawImage(c, 0, 0, 960, 540); const bytes = new Uint8Array(await (await copy.convertToBlob({ type: 'image/png' })).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); }); await fs.writeFile(path.join(out, name), Buffer.from(png, 'base64')); };
