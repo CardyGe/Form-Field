@@ -69,6 +69,8 @@ export interface FinishProps {
   hasLayerBelow?: boolean;
   /** Create's layer settings (Transform, Mask, Output, Background), listed under the effects. */
   layerPanels?: FinishPanel[];
+  /** In place of the layer's mix, for a rack that is not on a layer (Camera's). */
+  head?: ReactNode;
   /** The open row, when the parent keeps it across tab changes. */
   open?: string | null;
   onOpen?: (id: string | null) => void;
@@ -92,7 +94,7 @@ const Chevron = () => <svg className="finish-chevron" width="12" height="12" vie
 const Switch = ({ on, label, title, disabled, onClick }: { on: boolean; label: string; title: string; disabled?: boolean; onClick: (alt: boolean) => void }) =>
   <button type="button" role="switch" aria-checked={on} aria-label={label} className="finish-switch" disabled={disabled} title={title} onClick={e => onClick(e.altKey)}><span /></button>;
 
-function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds, layerPanels = [], open: openProp, onOpen }: FinishProps) {
+function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds, layerPanels = [], head, open: openProp, onOpen }: FinishProps) {
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const open = openProp === undefined ? ownOpen : openProp;
   const setOpen = (id: string | null) => { setOwnOpen(id); onOpen?.(id); };
@@ -292,9 +294,9 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   const opacity: ParameterDefinition = { key: 'opacity', label: 'Opacity', min: 0, max: 1, step: .01, default: 1, section: 'Material' };
 
   return <div className="finish-list" onKeyDown={e => { if (e.key === 'Escape' && open && !menu && !(e.target instanceof HTMLInputElement && e.target.type !== 'range')) { e.stopPropagation(); setOpen(null); } }}>
-    <section className="control-section finish-mix"><h3>Layer mix</h3>
+    {head ?? <section className="control-section finish-mix"><h3>Layer mix</h3>
       <Parameter definition={opacity} value={layer.opacity} animated={!!layer.modulations.opacity} readOnly={readOnly?.(opacity) ?? false} onChange={n => edit(l => ({ ...l, opacity: n }))} onAnimate={animate ? () => animate('opacity') : undefined} onStart={onStart} onEnd={onEnd} />
-      <label className="finish-blend">Blending<select aria-label="Blending" value={layer.blend} disabled={locked} onChange={e => edit(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}><option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="add">Light add</option><option value="source">Colour from below</option></select></label></section>
+      <label className="finish-blend">Blending<select aria-label="Blending" value={layer.blend} disabled={locked} onChange={e => edit(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}><option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="add">Light add</option><option value="source">Colour from below</option></select></label></section>}
     <div className="finish-effects-head"><h3>Effects{onNow.length > 0 && <small>{onNow.length} on</small>}</h3>
       <button type="button" className="finish-add" onClick={browseEffects}><span aria-hidden="true">+</span>Add effect</button>
       <button type="button" className="icon-button" aria-label="Effects menu" title="Copy, paste, usual order, remove all" aria-haspopup="menu" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom + 2, label: 'Effects', entries: rackMenu() }); }}><Icon name="more" size={14} /></button>

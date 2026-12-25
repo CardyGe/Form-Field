@@ -232,7 +232,7 @@ const PARITY: [string, unknown, boolean][] = [
   ['live settings', { type: 'liveSettings', settings: { look: 'smoke' } }, true],
   ['live settings off', { type: 'liveSettings', settings: null }, true],
   ['live settings not a record', { type: 'liveSettings', settings: 'smoke' }, false],
-  ['live settings over 16 KB', { type: 'liveSettings', settings: { padding: 'x'.repeat(16 * 1024) } }, false],
+  ['live settings over 48 KB', { type: 'liveSettings', settings: { padding: 'x'.repeat(48 * 1024) } }, false],
   ['live clear', { type: 'liveClear' }, true],
   ['live capture room', { type: 'liveCaptureRoom' }, true],
   ['live retry', { type: 'liveRetry' }, true],

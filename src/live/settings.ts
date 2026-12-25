@@ -339,7 +339,7 @@ function readLiveLinks(raw: unknown): Link[] {
   for (const item of raw.slice(0, MAX_LIVE_LINKS)) {
     const link = readLiveLink(item);
     if (!link || ids.has(link.id)) continue;
-    // Settings travel to the artwork window and to disk under 16 KB: links get at most half of that.
+    // Settings travel to the artwork window and to disk under LIVE_SETTINGS_LIMIT (map/messages): links, effects and the rest each have their share. Tested.
     if (JSON.stringify([...out, link]).length > LINKS_BUDGET) break;
     ids.add(link.id); out.push(link);
   }

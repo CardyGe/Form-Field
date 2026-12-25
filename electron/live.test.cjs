@@ -66,13 +66,13 @@ test('a damaged settings file loads as nothing', async () => {
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
 test('settings that are not a small plain object are not saved', async () => {
-  for (const bad of [null, 'x', [1], { blob: 'x'.repeat(20000) }]) await assert.rejects(live.saveSettings('/nonexistent/never-written.json', bad), /settings/i);
+  for (const bad of [null, 'x', [1], { blob: 'x'.repeat(60000) }]) await assert.rejects(live.saveSettings('/nonexistent/never-written.json', bad), /settings/i);
 });
 test('only the three known messages pass to the artwork window', () => {
   assert.equal(live.acceptMessage({ type: 'settings', settings: { version: 1 } }), true);
   assert.equal(live.acceptMessage({ type: 'blackout', on: true }), true);
   assert.equal(live.acceptMessage({ type: 'clear' }), true);
-  for (const bad of [null, 'clear', [], { type: 'eval' }, {}, { type: 'settings', settings: { blob: 'x'.repeat(20000) } }]) assert.equal(live.acceptMessage(bad), false);
+  for (const bad of [null, 'clear', [], { type: 'eval' }, {}, { type: 'settings', settings: { blob: 'x'.repeat(60000) } }]) assert.equal(live.acceptMessage(bad), false);
 });
 test('Master reaches the artwork window only as a finite number', () => {
   for (const level of [0, 0.4, 1, 7, -3]) assert.equal(live.acceptMessage({ type: 'master', level }), true, `${level}`);
@@ -100,7 +100,7 @@ test('a retry message passes to the artwork window', () => assert.equal(live.acc
 test('camera states from the artwork window are small plain objects with a known status', () => {
   assert.equal(live.acceptState({ status: 'running', label: 'FaceTime HD', width: 1280, height: 720 }), true);
   assert.equal(live.acceptState({ status: 'lost' }), true);
-  for (const bad of [null, 'lost', { status: 'hacked' }, { status: 'error', message: 'x'.repeat(20000) }]) assert.equal(live.acceptState(bad), false);
+  for (const bad of [null, 'lost', { status: 'hacked' }, { status: 'error', message: 'x'.repeat(60000) }]) assert.equal(live.acceptState(bad), false);
 });
 
 // A stand-in main process: enough of Electron to open the artwork window and unplug its display.

@@ -19,13 +19,13 @@ export interface EffectsTarget {
   /** Create only: draws the layer as changed, in the viewer alone. Null goes back. Map has none, because its picture is the wall. */
   audition?: (change: ((layer: Layer) => Layer) | null) => void;
 }
-type Place = 'create' | 'map';
+export type Place = 'create' | 'map' | 'camera';
 
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach(tell => tell());
 const subscribe = (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; };
 
-const targets: Record<Place, EffectsTarget | null> = { create: null, map: null };
+const targets: Record<Place, EffectsTarget | null> = { create: null, map: null, camera: null };
 export function setEffectsTarget(place: Place, target: EffectsTarget | null): void { if (targets[place] !== target) { targets[place] = target; changed(); } }
 export const useEffectsTarget = (place: Place) => useSyncExternalStore(subscribe, () => targets[place]);
 

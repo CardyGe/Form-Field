@@ -39,6 +39,27 @@
     "swirl": 0.4,
     "trails": 0.35
   },
+  "effects": {
+    "on": "all",
+    "params": {}
+  },
+  "feed": {
+    "bright": 1,
+    "colour": 1,
+    "contrast": 1,
+    "palette": [
+      "#00e5ff",
+      "#2f6bff",
+      "#8a2cff",
+      "#ff2e93",
+      "#e8ff00",
+      "#04030f"
+    ],
+    "people": 1,
+    "room": 1,
+    "soft": 0.2,
+    "tint": 0
+  },
   "garden": {
     "glow": 0.2,
     "growth": 0.75,

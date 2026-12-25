@@ -216,7 +216,7 @@ export interface LibraryProps {
    */
   create?: { instruments: ReactNode; presets: ReactNode; search: string; onSearch(query: string): void };
   /** Whose rack is on screen for the Effects chip to fill. None: no chip. */
-  effects?: 'create' | 'map';
+  effects?: 'create' | 'map' | 'camera';
 }
 
 /**

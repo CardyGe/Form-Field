@@ -56,7 +56,7 @@ const fs = require('node:fs/promises');
 const { createOutputWindow, sameDisplay } = require('./output-window.cjs');
 const path = require('node:path');
 
-const MESSAGE_LIMIT = 16 * 1024;
+const MESSAGE_LIMIT = 48 * 1024; // LIVE_SETTINGS_LIMIT
 const PREVIEW_LIMIT = 512 * 1024;
 const MESSAGE_TYPES = new Set(['settings', 'blackout', 'master', 'flashGuard', 'clear', 'retry', 'captureRoom', 'findWall', 'signals', 'installation']);
 const PEOPLE_STATES = new Set(['loading', 'running', 'failed', 'behind']);

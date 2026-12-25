@@ -8,7 +8,7 @@ import { libraryTarget, onLibraryTarget } from '../looks/target';
 import { performService } from '../perform/service';
 import { FINISH_GROUPS, addFinishEffect, auditionFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, searchFinishEffects, type FinishEffect } from './finish-rack';
 import { FINISH_THUMBS } from './finish-thumbs';
-import { effectsShown, toggleFavourite, useEffectsTarget, useFavourites, type EffectsTarget } from './effects-store';
+import { effectsShown, toggleFavourite, useEffectsTarget, useFavourites, type EffectsTarget, type Place } from './effects-store';
 import { Icon } from './LayerControls';
 
 const REST_MS = 250, DRAG_FROM = 5;
@@ -59,10 +59,10 @@ function EffectTile({ effect, target, inUse, favourite }: { effect: FinishEffect
   </div>;
 }
 
-export function EffectLibrary({ place, query }: { place: 'create' | 'map'; query: string }) {
+export function EffectLibrary({ place, query }: { place: Place; query: string }) {
   const target = useEffectsTarget(place), favourites = useFavourites();
   const shape = useSyncExternalStore(onLibraryTarget, libraryTarget);
-  if (!target) return place === 'create' ? <p className="lib-empty">Add a layer first.</p>
+  if (!target) return place !== 'map' ? <p className="lib-empty">Add a layer first.</p>
     : !shape ? <p className="lib-empty">Select a shape first.</p>
     : <><p className="lib-empty">Effects go on the instrument in the shape’s Look tab.</p><button type="button" className="lib-video" onClick={effectsShown}>Open Look</button></>;
   const { layer, definitions } = target, listed = searchFinishEffects(finishEffectsFor(layer, definitions), query);

@@ -63,10 +63,10 @@ export type MapMessage =
   | { type: 'installation'; autopilot: boolean; everyBeats: number };
 
 /** Live's settings travel under the same limit as on Live's own output. */
-export const LIVE_SETTINGS_LIMIT = 16 * 1024;
+export const LIVE_SETTINGS_LIMIT = 48 * 1024;
 
 /**
- * Map's own limit, larger than Live's 16 KB settings cap: the largest valid show (64 shapes of 32 curve points with
+ * Map's own limit, larger than Live's settings cap: the largest valid show (64 shapes of 32 curve points with
  * both handles, names, ids and groups at their limits) is about 360 KB at full precision, so a valid show is never
  * refused. Tested.
  */

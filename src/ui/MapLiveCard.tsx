@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import type { useMap } from './useMap';
 import { useCameras } from './useCameras';
+import { LiveEffectsRack, useLiveRack } from './LiveEffects';
 import { CAMERA_FAILED } from '../live/source';
 import { LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
 import { SENSITIVITY, type LiveSettings } from '../live/settings';
@@ -18,8 +19,11 @@ const CAMERA_OFF = 'Camera access is off. Allow Form & Field in System Settings 
 const FILE_NOTE = 'Video files play on the Live screen only. Choose a camera or the test pattern to show Live here.';
 
 /** localStatus: this screen's own Live, while the output is closed (with it open, the wall's is used). */
-export default function MapLiveCard({ map, locked, onError, localStatus = null }: { map: Map; locked: boolean; onError: (message: string) => void; localStatus?: { running: boolean; state: string; midimix?: MidimixStatus | null } | null }) {
-  const s = map.live;
+interface CardProps { map: Map; locked: boolean; part: 'settings' | 'effects'; setPart: (part: 'settings' | 'effects') => void; onError: (message: string) => void; localStatus?: { running: boolean; state: string; midimix?: MidimixStatus | null } | null }
+export default function MapLiveCard(props: CardProps) {
+  return props.map.live ? <Card {...props} s={props.map.live} /> : <p className="muted-text">Loading Live…</p>;
+}
+function Card({ map, locked, onError, part, setPart, localStatus = null, s }: CardProps & { s: LiveSettings }) {
   const [access, setAccess] = useState<'granted' | 'refused' | null>(null);
   const cameras = useCameras(access);
   useEffect(() => {
@@ -30,13 +34,17 @@ export default function MapLiveCard({ map, locked, onError, localStatus = null }
     })();
     return () => { cancelled = true; };
   }, []);
-  if (!s) return <p className="muted-text">Loading Live…</p>;
   const update = (change: (value: LiveSettings) => LiveSettings) => { if (!locked) map.updateLive(change); };
   const links = liveLinks(s, update, map.engine, map.startEngine, onError);
+  const rack = useLiveRack('map', { s, update, locked, engine: map.engine, onStart: map.startEngine, onError }, () => setPart('effects'));
   const sourceValue = s.source.kind === 'test' ? TEST : s.source.kind === 'file' ? '__file' : s.source.deviceId ?? '';
   const live = map.outputOpen ? map.wallState?.live : localStatus;
   const refused = s.source.kind === 'camera' && access === 'refused';
+  const parts = <div className="tab-switch map-effect-parts" role="group" aria-label="Look and effects">{(['settings', 'effects'] as const).map(p =>
+    <button key={p} aria-pressed={part === p} className={part === p ? 'active' : ''} onClick={() => setPart(p)}>{p === 'settings' ? 'Settings' : 'Effects'}</button>)}</div>;
+  if (part === 'effects') return <div className="map-live-card">{parts}<LiveEffectsRack rack={rack} /></div>;
   return <div className="map-live-card">
+    {parts}
     <label className="map-field">Camera<select aria-label="Live camera" value={sourceValue} disabled={locked} onChange={e => {
       const value = e.target.value;
       update(v => ({ ...v, source: value === TEST ? { kind: 'test', deviceId: v.source.deviceId } : { kind: 'camera', deviceId: value || null } }));

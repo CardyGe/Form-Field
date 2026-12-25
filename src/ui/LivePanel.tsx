@@ -1,6 +1,8 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LiveCheck, LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
+import { LiveEffectsRack, useLiveRack } from './LiveEffects';
+import { onEffectsShown } from './effects-store';
 import { useLive } from './useLive';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
@@ -48,6 +50,9 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
   // Sound and MIDI: links live in the settings, so they are saved with them and reach the artwork window.
   const links = liveLinks(s, live.update, live.engine, live.startEngine, onError);
   const { reactFor } = links;
+  const [part, setPart] = useState<'look' | 'effects'>('look');
+  useEffect(() => onEffectsShown(() => setPart('effects')), []);
+  const rack = useLiveRack('camera', { s, update: live.update, engine: live.engine, onStart: live.startEngine, onError, audition: live.outputOpen ? undefined : live.audition }, () => setPart('effects'));
   // Meridian's flash limiter follows the Output guard; the status line says off while the guard is off or the limiter cannot run.
   useFlashGuardStatus(s.look === 'meridian' ? live.flashGuard && !live.meridian?.limiterError : null);
   // Camera's everyday status in the status line: the source, and whether the output shows it.
@@ -151,6 +156,8 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
           <button key={key} className="cam-tile" aria-pressed={s.look === key} onClick={() => chooseLook(key as LookKind)}><img src={LOOK_THUMBS[key as LookKind]} alt="" draggable={false} /><span>{label}</span></button>)}</div>
       </div>
       <aside className="live-column cam-col cam-look" aria-label={LOOK_LABELS[s.look]}>
+        <div className="tab-switch cam-parts" role="group" aria-label="Look and effects">{(['look', 'effects'] as const).map(p =>
+          <button key={p} aria-pressed={part === p} className={part === p ? 'active' : ''} onClick={() => setPart(p)}>{p === 'look' ? 'Look' : 'Effects'}{p === 'effects' && rack.on > 0 && <small>{rack.on}</small>}</button>)}</div>
         {s.look === 'meridian' && live.meridian && <section className="live-people" aria-label="Meridian status">
           <p className={`live-status ${live.meridian.status.startsWith('Camera lost') || live.meridian.status.startsWith('Movement only') ? 'warn' : ''}`} role="status">{live.meridian.status}</p>
           {live.meridian.status.startsWith('Movement only') && <p className="live-status warn">People are being found from movement alone. Keep the projection and moving lights out of the camera's view; Throw and Release wait until people are found.</p>}
@@ -160,7 +167,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
           {live.installationWaiting && <p className="live-status warn" role="status">{live.installationWaiting}</p>}
           {live.meridian.qualityReduced && <p className="live-status" role="status" title="Less bloom, tearing or small detail, to keep the output smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</p>}
         </section>}
-        <LiveLookControls s={s} update={live.update} reactFor={reactFor} onView={() => live.setView('art')} onClear={live.clear} midimix={live.midimix} />
+        {part === 'effects' ? <LiveEffectsRack rack={rack} /> : <LiveLookControls s={s} update={live.update} reactFor={reactFor} onView={() => live.setView('art')} onClear={live.clear} midimix={live.midimix} />}
       </aside>
     </div>
   </section>;

@@ -78,6 +78,9 @@
   /* ---- look column ---- */
   .cam-shell .cam-look { display: flex; flex-direction: column; padding-top: 12px; border-left: 1px solid var(--ff-line); border-right: 0; }
   /* The look is the column's header whatever follows it (Meridian's status comes first in the markup); Colour goes last. */
+  .cam-shell .cam-parts { order: -4; position: sticky; top: -12px; z-index: 5; margin: -12px -12px 8px; padding: 12px 12px 0; background: var(--ff-panel); }
+  .cam-shell .cam-parts small { margin-left: 6px; color: var(--ff-muted); font-size: 11px; font-weight: 400; }
+  .cam-shell .cam-look { --rack-top: 28px; }
   .cam-shell .cam-look > .live-look { order: -3; }
   .cam-shell .cam-look > .live-look + .live-note, .cam-shell .cam-look > .live-look + .live-note + .live-note { order: -2; }
   .cam-shell .cam-look > .live-colour { order: 3; }

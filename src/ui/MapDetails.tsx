@@ -324,7 +324,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
     {tab === 'effect' && <>
       <ContentCard setNote={setNote} map={map} shape={shape} locked={locked} onOpenLooks={onOpenLooks} onEditInStudio={onEditInStudio} linked={linked} setLinked={setLinked} />
       {!shape.blocker && !shape.sourceId && <p className="muted-text">Pick a look to see its settings here, and what can react to sound.</p>}
-      {!shape.blocker && shape.sourceId === LIVE_SOURCE_ID && <MapLiveCard map={map} locked={locked} onError={text => setNote(text)} localStatus={liveStatus} />}
+      {!shape.blocker && shape.sourceId === LIVE_SOURCE_ID && <MapLiveCard map={map} locked={locked} part={part} setPart={choosePart} onError={text => setNote(text)} localStatus={liveStatus} />}
       {!shape.blocker && isVideoId(shape.sourceId) && <MapVideoPanel map={map} shape={shape} locked={locked} status={videoStatus[shape.sourceId] ?? null} />}
       {!shape.blocker && source && <MapEffectTab key={shape.id} map={map} shape={shape} locked={locked} linked={linked} setNote={setNote} part={part} setPart={choosePart}
         layerIndex={layerIndex} selectLayer={layerId => setEffectLayer({ shapeId: shape.id, layerId })} />}

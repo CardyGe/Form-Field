@@ -511,7 +511,7 @@ export default function App() {
   const [effectsChip, setEffectsChip] = useState(false);
   useEffect(() => setEffectsChip(false), [mode]);
   /** The library's effects beside the rack they go to. */
-  const showEffects = () => { setEffectsChip(true); if (mode !== 'map') setTab('Effects'); effectsShown(); };
+  const showEffects = () => { setEffectsChip(true); if (mode !== 'map' && mode !== 'live') setTab('Effects'); effectsShown(); };
   /** Map's Looks button: the library, its search ready for a name. */
   const searchLibrary = () => {
     showLibrary();
@@ -826,7 +826,7 @@ export default function App() {
   // Perform edits a clip's look in a sidebar of its own screen: the same inspector as Create's, with the picture above it.
   const sideMode = mode === 'perform' && shapeEdit?.from === 'perform';
   const sideRendererRef = useRef<StudioRenderer | null>(null);
-  const effectsPlace = mode === 'studio' || sideMode ? 'create' : mode === 'map' ? 'map' : undefined;
+  const effectsPlace = mode === 'studio' || sideMode ? 'create' : mode === 'map' ? 'map' : mode === 'live' ? 'camera' : undefined;
   const effectsOn = selected ? finishRackEffects(selected, definitions).filter(e => finishEffectOn(selected, e, definitions)).length : 0;
   // What the library's Effects chip adds to: the selected layer, as it is now.
   useEffect(() => { setEffectsTarget('create', selected ? { layer: selected, definitions, locked: false, edit: editLayer, onStart: beginGesture, onEnd: endGesture,

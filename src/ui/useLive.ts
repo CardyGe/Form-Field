@@ -241,6 +241,8 @@ export function useLive(onError: (message: string) => void) {
   };
   const closeOutput = () => { void bridge?.closeOutput(); };
   const findWall = () => { if (!outputOpen) return; setWallSearch('searching'); bridge?.send({ type: 'findWall' }); };
+  /** Effects shown on this screen's picture alone, until null. */
+  const audition = (effects: LiveSettings['effects'] | null) => { if (settings) stage.current?.apply(effects ? { ...settings, effects } : settings, file); };
   const captureRoom = () => {
     if (outputOpen) bridge?.send({ type: 'captureRoom' });
     else { stage.current?.renderer.captureRoom(); setTimeout(() => { const r = stage.current?.peopleReport(); if (r) setPeople({ status: r.people, roomCaptured: r.roomCaptured }); }, 200); }
@@ -249,7 +251,7 @@ export function useLive(onError: (message: string) => void) {
   const chooseFile = (chosen: File) => { setFile(chosen); update(s => ({ ...s, source: { kind: 'file', deviceId: s.source.deviceId } })); };
 
   return { settings: settings ?? defaultLiveSettings(), midimix, ready, access, update, sourceState, cameras, displays, outputOpen, blackout, setBlackout, flashGuard, setFlashGuard, clear,
-    openOutput, closeOutput, view, setView, people, meridian, installationWaiting, findWall, wallSearch, clearWallSearch: () => setWallSearch(null), captureRoom, fps, preview, setCanvas, file, chooseFile, retry, desktop: !!bridge,
+    openOutput, closeOutput, view, setView, people, meridian, installationWaiting, findWall, wallSearch, clearWallSearch: () => setWallSearch(null), captureRoom, audition, fps, preview, setCanvas, file, chooseFile, retry, desktop: !!bridge,
     engine, startEngine: (): ReactivityEngine => { const e = engine ?? reactivity(); if (!engine) setEngine(e); return e; }, signals: meter, reactivityPanel: panelOpen, setReactivityPanel: setPanelOpen };
 }
 
