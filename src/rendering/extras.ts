@@ -78,7 +78,7 @@ export function punchMove(p: Record<string, number>, phase: number): { now: Came
   const amount = p.punchAmount ?? 0, hits = Math.round(p.punchHits ?? 8), { hit, at } = beatAt(hits, phase);
   const force = amount * (hits > 0 ? hitForce(at, p.punchHold ?? .4) : 1), wobble = hits > 0 ? at * 9 : phase * 6, way = hit * 2.4;
   const place = (k: number): CameraMove => ({
-    zoom: Math.exp((p.punchZoom ?? .5) * .75 * k), turn: (p.punchRoll ?? 0) * .3 * k * Math.cos(wobble * 1.7 + hit * Math.PI),
+    zoom: Math.exp((p.punchZoom ?? .5) * .75 * k), turn: (p.punchRoll ?? 0) * .3 * k * Math.cos(wobble * (hits > 0 ? 1.7 : 1) + hit * Math.PI),
     x: (p.punchShake ?? 0) * .12 * k * Math.sin(wobble * 2 + way + 1), y: (p.punchShake ?? 0) * .12 * k * Math.cos(wobble * 3 + way * 1.7),
   });
   return { now: place(force), from: place(force * (1 - (p.punchBlur ?? .5) * .7)) };

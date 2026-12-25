@@ -80,7 +80,7 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   extra('chrome', 'Surface', 'Liquid metal: chrome, gold, an oil film, holographic foil or black glass.', 'chromeFinish'),
   extra('maze', 'Surface', 'Grows a living labyrinth out of the picture, like coral or a fingerprint.', 'mazeColour'),
   extra('rain', 'Surface', 'A wet window: drops that hold the picture upside down, run, and wipe the mist.'),
-  extra('cutup', 'Surface', 'Cuts the frame into panels of close-ups, miniatures and negatives that change on the beat.', 'cutupInside'),
+  extra('cutup', 'Surface', 'Cuts the frame into panels of close-ups, miniatures and flipped colours that change on the beat.', 'cutupInside'),
   extra('track', 'Surface', 'Marks the brightest places with boxes, numbers and lines, like a tracking camera.', 'trackMark'),
   { id: 'time', label: 'Time displacement', group: 'Time', description: 'Parts of the frame show other moments of the loop.', keys: SLIT_KEYS, power: { slitShift: 1 }, supported: supportsSlitScan, summary: p => SLIT_MODES[Math.round(p.slitMode ?? 0)] ?? '' },
   { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last.', keys: FEEDBACK_KEYS, power: { echo: .8 }, start: { echo: 1, echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },

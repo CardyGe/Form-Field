@@ -5,6 +5,7 @@ import { createLayer, createProject, KALEIDOSCOPE_INPUT } from '../src/core/proj
 import { FINISH_PARAMETERS } from '../src/core/finishing';
 import { needsPrepare } from '../src/map/playout';
 import { MorphogenRenderer, morphogenKey } from '../src/rendering/MorphogenRenderer';
+import { EXTRAS } from '../src/rendering/extras';
 import { StudioRenderer } from '../src/rendering/StudioRenderer';
 import type { Layer, Project } from '../src/shared/types';
 
@@ -59,7 +60,7 @@ test('an effect that touches 0 on the beat keeps its targets; five idle seconds 
   const freed: string[] = [], fake = (name: string) => ({ dispose() { freed.push(name); } });
   const any: any = new Proxy({}, { get: () => any, set: () => true });
   const state = { current: fake('trail'), next: fake('trail'), spare: null, frame: 40, settle: null };
-  const rig: Rig = Object.assign(Object.create(StudioRenderer.prototype), { resting: new Map(), strataHolds: new Map([[layer.id, {}], ['removed', {}]]), feedbackStates: new Map([[layer.id, state]]), warpTarget: fake('warp'), slit: any, timeGather: any });
+  const rig: Rig = Object.assign(Object.create(StudioRenderer.prototype), { resting: new Map(), extras: {}, strataHolds: new Map([[layer.id, {}], ['removed', {}]]), feedbackStates: new Map([[layer.id, state]]), warpTarget: fake('warp'), slit: any, timeGather: any });
   const frame = (warp: number, echo: number) => { rig.releaseFeedback(project(warp, echo)); rig.releaseTimeTargets(project(warp, echo)); };
   for (let beat = 0; beat < 20; beat++) { frame(0, 0); t.mock.timers.tick(400); frame(.3, .5); t.mock.timers.tick(400); }
   assert.deepEqual(freed, []);
@@ -85,7 +86,7 @@ test('an effect raised in place before it is built stays at rest until it is; a 
 
 test('every amount an effect is built ahead for is off at its default', () => {
   const off = new Set(FINISH_PARAMETERS.filter(d => d.default === 0).map(d => d.key));
-  for (const key of ['echo', 'slitShift', 'glowMix', 'glowStreak', 'splitAmount', 'gradMix', 'keyMix', 'ledAmount', 'charAmount', 'tileAmount', 'crtAmount', 'vhsAmount', 'dropAmount', 'databendAmount', 'jpegAmount', 'strataAmount', 'moshAmount', 'popAmount', 'rasterAmount', 'rayAmount', 'pointsAmount', 'neonAmount', 'sortAmount', 'bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount']) assert.ok(off.has(key), key);
+  for (const key of ['echo', 'slitShift', 'glowMix', 'glowStreak', 'splitAmount', 'gradMix', 'keyMix', 'ledAmount', 'charAmount', 'tileAmount', 'crtAmount', 'vhsAmount', 'dropAmount', 'databendAmount', 'jpegAmount', 'strataAmount', 'moshAmount', 'popAmount', 'rasterAmount', 'rayAmount', 'pointsAmount', 'neonAmount', 'sortAmount', 'bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount', ...EXTRAS.map(e => e.keys[0])]) assert.ok(off.has(key), key);
 });
 
 test('a changed setting never turns an embedded picture into text, and a changed picture is still seen', () => {
