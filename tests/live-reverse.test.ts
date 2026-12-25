@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { findWall } from '../src/live/wall-find';
 import { linear, SHADOW_SIZE, WallShadow } from '../src/live/WallShadow';
 import { isWall, pictureToCamera, type WallCorners } from '../src/live/wall';
-import { defaultLiveSettings, mirrored, personStillTimeout, usesEmptyRoom, usesPeople, validateLiveSettings } from '../src/live/settings';
+import { LOOK_LABELS, defaultLiveSettings, mirrored, personStillTimeout, usesEmptyRoom, usesPeople, validateLiveSettings } from '../src/live/settings';
 
 const W = 320, H = 180;
 const apply = (h: readonly number[], x: number, y: number) => { const w = h[6] * x + h[7] * y + h[8]; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
@@ -56,7 +56,7 @@ test('Reverse loads off from old settings, keeps a good wall and drops a bad one
 });
 test('in Reverse every look finds people, and nothing mirrors, forgets a still person or trusts an empty room', () => {
   const d = defaultLiveSettings(), on = { ...d.reverse, on: true };
-  for (const look of ['paint', 'smoke', 'relief', 'signal', 'morphogen', 'meridian', 'kaleidoscope', 'strata', 'bender'] as const) {
+  for (const look of Object.keys(LOOK_LABELS) as (keyof typeof LOOK_LABELS)[]) {
     const s = { ...d, look, reverse: on, mirror: true, people: { ignoreStillSeconds: 30, useEmptyRoom: true } };
     assert.equal(usesPeople(s), true); assert.equal(mirrored(s), false); assert.equal(personStillTimeout(s), null); assert.equal(usesEmptyRoom(s), false);
   }

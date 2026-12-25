@@ -14,12 +14,14 @@ import { MERIDIAN_DEFAULTS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
 import { MERIDIAN_LOOKS, type MeridianLook } from '../meridian/presets';
 import { SEED_SCHEME } from '../meridian/schemes';
 import { isWall, type WallCorners } from './wall';
+import { defaultLibrary, isLibrary, readLibrary, type AllLibrarySettings } from './library';
 
 /** The part of the camera view that paints. 0..1, origin bottom-left. */
 export interface Box { left: number; right: number; bottom: number; top: number }
 export type PaintKey = 'response' | 'strokeLength' | 'bristle' | 'spread' | 'fadeSeconds' | 'colourChange' | 'ground';
 export interface LiveControl<K extends string = PaintKey> { key: K; label: string; min: number; max: number; step: number; default: number; group?: string; description?: string }
-export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope', strata: 'Strata', bender: 'Air Bender' } as const;
+export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope', strata: 'Strata', bender: 'Air Bender',
+  shadows: 'Shadows', dust: 'Dust', slices: 'Time Slice', garden: 'Garden', strings: 'Strings', pool: 'Pool' } as const;
 export type LookKind = keyof typeof LOOK_LABELS;
 export type ReliefKey = 'depth' | 'reach' | 'settle' | 'lightAngle' | 'edgeLight';
 export const RELIEF_CONTROLS: LiveControl<ReliefKey>[] = [
@@ -87,7 +89,7 @@ function validateMorphogenCue(value: unknown): MorphogenCue {
     seconds: typeof v.seconds === 'number' && Number.isFinite(v.seconds) && v.seconds >= 0 && v.seconds <= 64 ? v.seconds : d.seconds, hold: v.hold === true, mutate: count(v.mutate), undo: count(v.undo), scramble: count(v.scramble) };
 }
 
-export interface LiveSettings {
+export interface LiveSettings extends AllLibrarySettings {
   version: 1;
   source: { kind: 'camera' | 'file' | 'test'; deviceId: string | null };
   /** What sound, the beat, tempo and MIDI drive here (stage 5). */
@@ -283,6 +285,7 @@ export function defaultLiveSettings(): LiveSettings {
     morphogenCue: defaultMorphogenCue(),
     meridian: defaultMeridian(),
     kaleidoscope: { group: KALEIDOSCOPE_LIVE.group.default, sectors: KALEIDOSCOPE_LIVE.sectors.default, cell: KALEIDOSCOPE_LIVE.cell.default, spiral: false, spin: KALEIDOSCOPE_LIVE.spin.default, zoom: KALEIDOSCOPE_LIVE.zoom.default },
+    ...defaultLibrary(),
     people: { ignoreStillSeconds: IGNORE_STILL.default, useEmptyRoom: false },
     links: [],
   };
@@ -358,7 +361,7 @@ export function validateLiveSettings(value: unknown): LiveSettings {
     quality: v.quality === 720 ? 720 : 1080,
     paint: Object.fromEntries(PAINT_CONTROLS.map(c => [c.key, ranged(paint[c.key], c.min, c.max, c.default)])) as Record<PaintKey, number>,
     palette: [...palette],
-    look: v.look === 'smoke' || v.look === 'relief' || v.look === 'signal' || v.look === 'morphogen' || v.look === 'meridian' || v.look === 'kaleidoscope' || v.look === 'strata' || v.look === 'bender' ? v.look : 'paint',
+    look: choice(v.look, LOOK_LABELS, 'paint'),
     reliefPresence: v.reliefPresence === true,
     reliefPalette: validateReliefPalette(v.reliefPalette),
     relief: {
@@ -380,6 +383,7 @@ export function validateLiveSettings(value: unknown): LiveSettings {
     morphogenCue: validateMorphogenCue(v.morphogenCue),
     meridian: validateMeridian(v.meridian, isPalette),
     kaleidoscope: { group: Math.round(fold('group')), sectors: Math.round(fold('sectors')), cell: fold('cell'), spiral: kaleidoscope.spiral === true, spin: fold('spin'), zoom: fold('zoom') },
+    ...readLibrary(v, isPalette),
     people: { ignoreStillSeconds: still, useEmptyRoom: typeof people.useEmptyRoom === 'boolean' ? people.useEmptyRoom : false },
     links: readLiveLinks(v.links),
   };
@@ -400,7 +404,7 @@ export function chooseDisplay(displays: { id: number; primary: boolean }[], curr
 
 /** Kaleidoscope folds a video file as it is; Signal and Strata find people when they remove the background; Meridian always looks for people. */
 export function usesPeople(settings: LiveSettings): boolean {
-  return settings.reverse.on || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
+  return settings.reverse.on || isLibrary(settings.look) || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
 
 /** In Reverse the camera is behind the people and faces the wall, so its left is the picture's left. */

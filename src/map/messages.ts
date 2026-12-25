@@ -11,6 +11,7 @@ import { acceptSignals, type Signals } from '../react/signals';
 import { wallGuardPolicy, type WallGuardPolicy } from '../meridian/wall-guard';
 import { ownCornersPinnable } from './placement';
 import type { LiveSettings } from '../live/settings';
+import { libraryHears } from '../live/library';
 import { clipSourceIds } from '../perform/set';
 import type { ZonePicture } from '../perform/resolve';
 import { ZONE_COUNT } from '../perform/types';
@@ -219,6 +220,7 @@ export function wallInputs(show: ShowDocument, live: LiveSettings | null, perfor
   for (const s of show.sources) for (const input of layerLinkInputs(s.project)) inputs.add(input);
   if (perform) inputs.add('tempo.bpm');
   if (live && usesLive(show)) for (const l of live.links) inputs.add(l.input);
+  if (usesLive(show)) for (const input of libraryHears(live)) inputs.add(input);
   if (live?.look === 'morphogen' && usesLive(show)) for (const input of midimixInputs(MIDIMIX_MAP)) inputs.add(input);
   if (show.sources.some(s => s.project.layers.some(usesEmberSmokeAudio))) for (const input of EMBER_SMOKE_INPUTS) inputs.add(input);
   if (show.sources.some(s => s.project.layers.some(usesTileLightAudio))) for (const { signal } of CELL_AUDIO_SOURCES) inputs.add(signal);

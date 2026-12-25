@@ -30,9 +30,10 @@ export class Passes {
     });
   }
 
-  draw(material: THREE.ShaderMaterial, output: THREE.WebGLRenderTarget | null): void {
+  /** `layer`: which picture of an array target. */
+  draw(material: THREE.ShaderMaterial, output: THREE.WebGLRenderTarget | null, layer = 0): void {
     this.quad.material = material;
-    this.renderer.setRenderTarget(output);
+    this.renderer.setRenderTarget(output, layer);
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -16,6 +16,7 @@ import type { MeterStore } from '../react/meter';
 import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, SOLAR } from '../core/palettes';
 import { MeridianLiveControls } from './MeridianLiveControls';
 import { STRATA_SHAPES } from '../rendering/strata';
+import { isLibrary, libraryLook, startValues, type LibraryControl, type LibraryKind, type LibrarySettings } from '../live/library';
 import { RING_TIERS } from '../core/rings';
 import { KALEIDOSCOPE_SYMMETRIES } from './kaleidoscope-controls';
 
@@ -42,7 +43,7 @@ function SliderValue({ label, value, min, max, step, text, disabled, onChange }:
 export function Slider({ label, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
   const toReset = () => { if (!disabled && value !== reset) onChange(reset); };
   const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{label}</span>{shown ? <output>{shown}</output>
-    : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
+    : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(step >= .1 ? 1 : 2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
     <input aria-label={label} title="Double-click to reset" type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))} /></div>;
   return react ? <div className="live-react-field">{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
 }
@@ -68,6 +69,30 @@ export function liveLinks(s: LiveSettings, update: Update, engine: ReactivityEng
   };
   const addReaction = (reaction: LiveReaction) => { onStart(); setLinks(links => [...links, ...liveReactionLinks(s, reaction, [newItemId('link')])]); };
   return { setLinks, reactFor, addReaction };
+}
+
+/** Any library look: its starts, palette, choices and sliders, made from its entry in LIBRARY. */
+function LibraryControls({ kind, s, update, reactFor }: { kind: LibraryKind; s: LiveSettings; update: Update; reactFor: ReactFor }) {
+  const { note, controls, starts } = libraryLook(kind), v = s[kind] as LibrarySettings, colours = v.palette.join();
+  const set = (change: Record<string, number | string[]>) => update(now => ({ ...now, [kind]: { ...now[kind], ...change } }));
+  // A look's own colours have no name of their own, so they take their start's.
+  const palettes = [...starts.flatMap(p => p.palette && !PALETTES.some(([, c]) => c.join() === p.palette!.join()) ? [[p.label, p.palette] as const] : []), ...PALETTES];
+  const paletteName = palettes.find(([, c]) => c.join() === colours)?.[0] ?? '';
+  const row = (c: LibraryControl) => c.options
+    ? <label key={c.key} className="stacked-label">{c.label}<select aria-label={c.label} value={v[c.key]} onChange={e => set({ [c.key]: Number(e.target.value) })}>{c.options.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
+    : <Slider key={c.key} label={c.label} value={v[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} unit={c.unit} onChange={value => set({ [c.key]: value })} react={reactFor(`live.${kind}.${c.key}`)} />;
+  return <>
+    <p className="live-note">{note}</p>
+    <div className="live-starts" role="group" aria-label="Start from">{starts.map(start => {
+      const values = startValues(kind, start), palette = start.palette ?? libraryLook(kind).palette;
+      return <button key={start.label} className={`text-button ${palette.join() === colours && Object.entries(values).every(([k, n]) => v[k] === n) ? 'on' : ''}`} onClick={() => set({ ...values, palette: [...palette] })}>{start.label}</button>;
+    })}</div>
+    <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={paletteName} onChange={e => { const found = palettes.find(([name]) => name === e.target.value); if (found) set({ palette: [...found[1]] }); }}>
+      {!paletteName && <option value="">Custom</option>}{palettes.map(([name]) => <option key={name}>{name}</option>)}</select></label>
+    <div className="live-swatches">{v.palette.slice(0, 5).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
+    {controls.filter(c => !c.more).map(row)}
+    <details><summary>More</summary>{controls.filter(c => c.more).map(row)}</details>
+  </>;
 }
 
 /** The look and its controls. onView: the look changed (the Live screen goes back to the artwork view). */
@@ -147,6 +172,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <LiveCheck help="Stops new frames and poses from being captured. Movement still bends the frame memory."><input aria-label="Hold frame memory" type="checkbox" checked={s.signal.hold} onChange={e => setSignal({ hold: e.target.checked })} />Hold frame memory</LiveCheck>
           <p className="live-note">Depth relief uses brightness as a depth map. Depth focus chooses the brightness plane that stays in place.</p>
         </> : s.look === 'meridian' ? <MeridianLiveControls s={s} update={update} reactFor={reactFor} />
+        : isLibrary(s.look) ? <LibraryControls key={s.look} kind={s.look} s={s} update={update} reactFor={reactFor} />
         : s.look === 'strata' ? <>
           <p className="live-note">People become lines that stream away from them. Moving pulls the lines in.</p>
           <div className="live-starts" role="group" aria-label="Start from">{STRATA_LIVE_STARTS.map(start =>

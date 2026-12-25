@@ -6,6 +6,7 @@ import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { InstallationControls } from './InstallationControls';
 import WallCornersOverlay from './WallCornersOverlay';
+import { LOOK_THUMBS } from './look-thumbs';
 import { IGNORE_STILL, LOOK_LABELS, type LookKind, NOISE_FLOOR, REVERSE_GAP, SENSITIVITY, usesPeople, type Box, type LiveSettings } from '../live/settings';
 import type { PeopleStatus } from '../live/MaskProvider';
 
@@ -147,7 +148,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
           {cornering && <WallCornersOverlay corners={s.reverse.wall} onChange={wall => setReverse({ wall })} />}
         </div>
         <div className="cam-looks" role="group" aria-label="Looks">{Object.entries(LOOK_LABELS).map(([key, label]) =>
-          <button key={key} className="text-button" aria-pressed={s.look === key} onClick={() => chooseLook(key as LookKind)}>{label}</button>)}</div>
+          <button key={key} className="cam-tile" aria-pressed={s.look === key} onClick={() => chooseLook(key as LookKind)}><img src={LOOK_THUMBS[key as LookKind]} alt="" draggable={false} /><span>{label}</span></button>)}</div>
       </div>
       <aside className="live-column cam-col cam-look" aria-label={LOOK_LABELS[s.look]}>
         {s.look === 'meridian' && live.meridian && <section className="live-people" aria-label="Meridian status">

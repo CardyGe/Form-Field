@@ -55,7 +55,7 @@ test('smoke settings repair field by field and keep their own palette', () => {
   assert.equal(s.look, 'smoke'); assert.equal(s.smoke.smoulder, 1); assert.equal(s.smoke.rise, .2);
   assert.deepEqual(s.smoke.palette, HOT_SIGNAL); assert.equal(s.people.ignoreStillSeconds, 10); assert.equal(s.people.useEmptyRoom, false);
   assert.equal(validateLiveSettings({ people: { ignoreStillSeconds: null } }).people.ignoreStillSeconds, null);
-  assert.equal(validateLiveSettings({ look: 'dust' }).look, 'paint');
+  assert.equal(validateLiveSettings({ look: 'nothing' }).look, 'paint');
 });
 test('the three starting points set every smoke control, and differ', () => {
   assert.deepEqual(SMOKE_STARTS.map(s => s.label), ['Wispy', 'Smouldering', 'Solid']);

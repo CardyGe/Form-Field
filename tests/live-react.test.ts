@@ -60,11 +60,11 @@ test('a Strata link moves its slider for the frame only', () => {
 
 test('every Live look has its sliders, its own ready-made reactions and a section that links move', async () => {
   const { LOOK_LABELS } = await import('../src/live/settings');
-  const { liveTargetOptions } = await import('../src/live/modulate');
+  const { liveTargetOptions, reactionKey } = await import('../src/live/modulate');
   for (const look of Object.keys(LOOK_LABELS) as (keyof typeof LOOK_LABELS)[]) {
     const s = { ...defaultLiveSettings(), look }, keys = liveTargetOptions(look).map(o => o.target).filter(t => t !== 'live.sensitivity');
     assert.ok(keys.length > 0, look);
-    for (const r of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) assert.equal(liveReactionLinks(s, r, ['x'])[0].target, `live.${look}.${LIVE_REACTIONS[r].keys[look]}`, `${look}: ${r}`);
+    for (const r of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) assert.equal(liveReactionLinks(s, r, ['x'])[0].target, `live.${look}.${reactionKey(look, r)}`, `${look}: ${r}`);
     for (const target of keys) {
       const range = liveTargetRange(target)!, key = target.split('.')[2], before = JSON.stringify(s[look]);
       const out = new LiveModulator().apply({ ...s, links: [link({ target, mode: 'control' })] }, { 'audio.bass': 1 }, 1 / 60);
@@ -75,9 +75,10 @@ test('every Live look has its sliders, its own ready-made reactions and a sectio
 });
 
 test('every Live look offers valid reactions and targets without crashing; Kaleidoscope links preserve saved settings', async () => {
+  const { LOOK_LABELS } = await import('../src/live/settings');
   const { liveTargetOptions } = await import('../src/live/modulate');
   const s = defaultLiveSettings();
-  for (const look of ['paint', 'smoke', 'relief', 'signal', 'morphogen', 'meridian', 'strata', 'kaleidoscope', 'bender'] as const) {
+  for (const look of Object.keys(LOOK_LABELS) as (keyof typeof LOOK_LABELS)[]) {
     s.look = look;
     assert.ok(liveTargetOptions(look).every(t => liveTargetRange(t.target)));
     for (const reaction of Object.keys(LIVE_REACTIONS) as (keyof typeof LIVE_REACTIONS)[]) {

@@ -104,11 +104,16 @@
   .cam-shell .wall-corners button::before { content: ""; position: absolute; inset: 7px; border: 2px solid var(--ff-next); border-radius: 50%; background: rgb(0 0 0 / .5); }
   .cam-shell .wall-corners button:active { cursor: grabbing; }
   .cam-shell .cam-frame > p { margin: 0; color: var(--ff-faint); font-size: 12px; }
-  .cam-shell .cam-looks { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 36px; padding: 0 12px; border-top: 1px solid var(--ff-line); box-sizing: border-box; }
-  .cam-shell .cam-looks .text-button { height: 28px; min-height: 0; padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; }
-  .cam-shell .cam-looks .text-button:hover { background: var(--ff-hover); color: var(--ff-text); }
-  .cam-shell .cam-looks .text-button:active { background: var(--ff-line2); }
-  .cam-shell .cam-looks .text-button[aria-pressed="true"] { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }
+  .cam-shell .cam-looks { flex: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; width: 100%; max-height: 40%; padding: 8px 12px; border-top: 1px solid var(--ff-line); box-sizing: border-box; overflow-y: auto; }
+  .cam-shell .cam-tile { display: grid; gap: 3px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; line-height: 14px; text-align: left; cursor: pointer; }
+  .cam-shell .cam-tile img { width: 100%; aspect-ratio: 2; border: 1px solid var(--ff-line); border-radius: 4px; background: var(--ff-raised); object-fit: cover; box-sizing: border-box; }
+  .cam-shell .cam-tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cam-shell .cam-tile:hover { color: var(--ff-text); }
+  .cam-shell .cam-tile:hover img { border-color: var(--ff-line2); }
+  .cam-shell .cam-tile[aria-pressed="true"] { color: var(--ff-text); }
+  .cam-shell .cam-tile[aria-pressed="true"] img { border-color: var(--ff-accent); outline: 1px solid var(--ff-accent); }
+  .cam-shell .cam-tile:focus-visible { outline: none; }
+  .cam-shell .cam-tile:focus-visible img { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
 }
 
 @layer shell {
@@ -123,8 +128,7 @@
     .cam-shell .cam-col .live-control :is(output, .live-value) { grid-column: 2; grid-row: 2; }
     .cam-shell .cam-area > h4 { white-space: nowrap; }
     .cam-shell .cam-area-box { width: 84px; height: 48px; }
-    .cam-shell .cam-looks { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
-    .cam-shell .cam-looks .text-button { flex: none; min-height: 28px; }
+    .cam-shell .cam-looks { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 84px; overflow: auto hidden; }
   }
   @media (max-width: 1040px) {
     .cam-shell .live-body { grid-template-columns: 180px minmax(220px, 1fr) 220px; }

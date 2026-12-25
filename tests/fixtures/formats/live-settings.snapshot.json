@@ -16,6 +16,49 @@
     "top": 1
   },
   "display": null,
+  "dust": {
+    "amount": 0.75,
+    "detail": 0.65,
+    "emit": 0.1,
+    "glow": 0.45,
+    "life": 3,
+    "palette": [
+      "#00e5ff",
+      "#2f6bff",
+      "#8a2cff",
+      "#ff2e93",
+      "#e8ff00",
+      "#04030f"
+    ],
+    "response": 1,
+    "return": 1,
+    "rise": 0.1,
+    "size": 0.3,
+    "speck": 0,
+    "swirl": 0.4,
+    "trails": 0.35
+  },
+  "garden": {
+    "glow": 0.2,
+    "growth": 0.75,
+    "leaves": 0.4,
+    "linger": 3,
+    "meadow": 0.5,
+    "mix": 0.25,
+    "palette": [
+      "#ff5fa2",
+      "#ffb43c",
+      "#ff4b3e",
+      "#f7f1e6",
+      "#b45cff",
+      "#04100c"
+    ],
+    "petal": 0,
+    "scatter": 0.8,
+    "size": 0.35,
+    "spread": 0.3,
+    "wind": 0.5
+  },
   "kaleidoscope": {
     "cell": 1,
     "group": 0,
@@ -168,6 +211,26 @@
     "ignoreStillSeconds": 30,
     "useEmptyRoom": false
   },
+  "pool": {
+    "calm": 0.5,
+    "depth": 0.45,
+    "glint": 0.5,
+    "glow": 0.35,
+    "palette": [
+      "#0077d9",
+      "#00c2e0",
+      "#7df9ff",
+      "#00a896",
+      "#3d6bff",
+      "#00081a"
+    ],
+    "rain": 0.3,
+    "rainbow": 0.4,
+    "reflection": 0.8,
+    "response": 1,
+    "speed": 0.4,
+    "swell": 0.5
+  },
   "quality": 1080,
   "relief": {
     "depth": 1,
@@ -188,6 +251,25 @@
     "wall": null
   },
   "sensitivity": 1,
+  "shadows": {
+    "beams": 0.15,
+    "drift": 0.3,
+    "glow": 0.4,
+    "lag": 0.5,
+    "lamps": 5,
+    "lit": 0,
+    "palette": [
+      "#ff2e93",
+      "#ffe600",
+      "#00e5ff",
+      "#7a2cff",
+      "#39ff14",
+      "#0b0614"
+    ],
+    "size": 0.45,
+    "soft": 0.35,
+    "spread": 0.5
+  },
   "signal": {
     "blockSize": 24,
     "chargeSeconds": 2.5,
@@ -222,6 +304,25 @@
     "shift": 0.45,
     "tear": 0.45,
     "vividness": 1
+  },
+  "slices": {
+    "bands": 0,
+    "colour": 0.75,
+    "contrast": 0.5,
+    "echo": 0.4,
+    "edge": 0.45,
+    "flow": 0.2,
+    "glow": 0.4,
+    "palette": [
+      "#ff1f6b",
+      "#ff8a00",
+      "#ffd400",
+      "#ff4fd8",
+      "#00e5ff",
+      "#14020c"
+    ],
+    "shape": 0,
+    "time": 1.4
   },
   "smoke": {
     "colourChange": 0.3,
@@ -278,6 +379,26 @@
     "spread": 0.8,
     "steady": 0.12,
     "width": 1.5
+  },
+  "strings": {
+    "count": 72,
+    "glow": 0.6,
+    "layout": 0,
+    "light": 0.5,
+    "palette": [
+      "#00e5ff",
+      "#2f6bff",
+      "#8a2cff",
+      "#ff2e93",
+      "#e8ff00",
+      "#04030f"
+    ],
+    "push": 0.65,
+    "ring": 0.55,
+    "sound": 0.5,
+    "tension": 0.35,
+    "width": 0.3,
+    "wind": 0.4
   },
   "version": 1
 }

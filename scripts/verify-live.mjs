@@ -14,13 +14,15 @@ const reliefPerf = process.argv.includes('--relief');
 const performanceRun = process.argv.includes('--performance');
 // --only=meridian runs just the checks whose names start with that word, for working on one look.
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7) ?? null;
-const out = path.join(root, 'work/live');
+// Each --only run has its own folder, so several can go side by side.
+const out = path.join(root, 'work/live', only ? 'only-' + only.replace(/\W+/g, '-') : '');
 await fs.mkdir(out, { recursive: true });
 await build({ stdin: { contents: `export {LiveRenderer} from './src/live/LiveRenderer';
 export {installLiveChecks} from './src/live/live-checks';
 export {MeridianGovernor} from './src/meridian/governor';
 export {TestSource, TestMaskProvider, CROWD_SCENES} from './src/live/test-source';
 export {defaultLiveSettings, RELIEF_PRESETS, STRATA_LIVE_STARTS, BENDER_STARTS, BENDER_COLOURS} from './src/live/settings';
+export {LIBRARY_KINDS} from './src/live/library';
 export {recolourGLSL, setRamp} from './src/live/recolour';
 export {Passes} from './src/live/passes';
 export {audienceFragment, ricochetFragment} from './src/live/relief-shaders';
@@ -254,6 +256,56 @@ try {
     assert.ok(r.plain.inside > .97, 'the body has holes'); assert.ok(r.plain.outside > .02 && r.plain.outside > r.dry.outside * 1.5, 'no smoke was thrown');
     assert.ok(r.empty.lit < .001, 'an empty room is lit'); assert.ok(r.stood.inside > .97 && r.stood.body > .03, 'a standing person faded');
     assert.ok(r.reverse.inside < .02 && r.reverse.outside > .02, 'Reverse lights people, or nothing else'); assert.ok(r.ms < 12, `${r.ms.toFixed(1)} ms a frame`);
+  });
+  // The library looks (src/live/library.ts). Every one of them answers people, is worth looking at with nobody there, keeps its light
+  // off people in Reverse and leaves room in the frame.
+  const LIBRARY = await page.evaluate(() => window.live.m.LIBRARY_KINDS);
+  for (const look of LIBRARY) await check(`library: ${look} answers people, is alive when empty, keeps off them in Reverse and is quick`, async () => {
+    const r = await page.evaluate(async look => {
+      const pause = () => new Promise(done => setTimeout(done)), run = async n => { for (let i = 0; i < n; i += 20) { window.live.run(Math.min(20, n - i)); await pause(); } window.live.run(1); };
+      const small = () => { const { data, width, height } = window.live.pixels(), out = []; for (let y = 4; y < height; y += 8) for (let x = 4; x < width; x += 8) { const i = (y * width + x) * 4; out.push(Math.max(data[i], data[i + 1], data[i + 2]), Math.min(data[i], data[i + 1], data[i + 2])); } return out; };
+      const lit = a => a.filter((v, i) => i % 2 === 0 && v > 24).length / (a.length / 2), white = a => a.filter((v, i) => i % 2 && v > 250).length / (a.length / 2), apart = (a, b) => a.reduce((sum, v, i) => sum + (i % 2 ? 0 : Math.abs(v - b[i])), 0) / (a.length / 2);
+      const make = async (set, frames, change) => { const c = window.live.make(s => { s.look = look; s.mirror = false; change?.(s); }, { figure: true }); set(c.source); await run(frames); return small(); };
+      const empty = await make(s => { s.crowd = 'empty'; }, 200), later = (await run(60), small()), one = await make(s => { s.signalDemo = true; }, 250), crowd = await make(s => { s.crowd = 'eight'; }, 250);
+      await make(s => { s.signalDemo = true; }, 250, s => { s.reverse.on = true; });
+      const { data, width, height } = window.live.pixels(), { people } = window.live.current.renderer.readPeople(); let body = 0, inside = 0, outside = 0;
+      for (let y = 0; y < height; y += 4) for (let x = 0; x < width; x += 4) { const i = (y * width + x) * 4, on = Math.max(data[i], data[i + 1], data[i + 2]) > 40, q = people.data[(Math.floor((1 - (y + .5) / height) * people.height) * people.width + Math.floor(x / width * people.width)) * 4]; if (q > .8) { body++; if (on) inside++; } else if (q < .05 && on) outside++; }
+      const c = window.live.make(s => { s.look = look; s.quality = 1080; }, { figure: true }); c.source.crowd = 'eight'; await run(150);
+      const gl = c.renderer.renderer.getContext(), px = new Uint8Array(4), finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); finish();
+      const runs = []; for (let k = 0; k < 4; k++) { const t = performance.now(); window.live.run(15); finish(); runs.push((performance.now() - t) / 15); }
+      return { empty: lit(empty), drift: apart(empty, later), person: apart(empty, one), crowd: apart(one, crowd), white: Math.max(white(one), white(crowd)), inside: inside / body, outside: outside / (width * height / 16), ms: Math.min(...runs), gl: gl.getError() };
+    }, look);
+    console.log(`      ${look}: ` + JSON.stringify(r, (k, v) => typeof v === 'number' ? Number(v.toFixed(3)) : v));
+    assert.ok(r.empty > .002, 'an empty room is black'); assert.ok(r.drift > .05, 'an empty room is a still picture'); assert.ok(r.person > 2, 'somebody dancing changes little');
+    assert.ok(r.crowd > 2, 'eight people look like one'); assert.ok(r.white < .05, 'a full room is a white sheet');
+    assert.ok(r.inside < .03 && r.outside > .02, 'Reverse lights people, or nothing else'); assert.ok(r.ms < 12, `${r.ms.toFixed(1)} ms a frame`); assert.equal(r.gl, 0);
+  });
+  await check('library: Strings and Pool answer the sound with no links', async () => {
+    for (const [look, change] of [['strings', { wind: 0 }], ['pool', { swell: 0, rain: .01 }]]) {
+      const [quiet, loud] = await page.evaluate(([look, change]) => { const random = Math.random; Math.random = () => .5; try { return [false, true].map(loud => {
+        const { source, renderer } = window.live.make(s => { s.look = look; Object.assign(s[look], change); }, { figure: true }); source.crowd = 'empty';
+        const shot = () => { const { data } = window.live.pixels(), out = []; for (let i = 0; i < data.length; i += 4 * 37) out.push(data[i] + data[i + 1] + data[i + 2]); return out; };
+        window.live.run(30); const before = shot();
+        for (let i = 0; i < 50; i++) { renderer.signals = loud ? { 'audio.bass': .9, 'audio.mids': .9, 'audio.highs': .9, 'beat.pulse': Math.max(0, 1 - i % 25 / 6) } : {}; window.live.run(1); }
+        return shot().reduce((sum, v, i) => sum + Math.abs(v - before[i]), 0) / before.length;
+      }); } finally { Math.random = random; } }, [look, change]);
+      assert.ok(loud > quiet * 1.3 + .3, `${look}: ${quiet.toFixed(2)} quiet, ${loud.toFixed(2)} loud`);
+    }
+  });
+  await check('library: choosing another look fades from the picture on screen, into Meridian too', async () => {
+    const r = await page.evaluate(() => {
+      const mean = () => { const { data } = window.live.pixels(); let sum = 0, n = 0; for (let i = 0; i < data.length; i += 4 * 41) { sum += Math.max(data[i], data[i + 1], data[i + 2]); n++; } return sum / n; };
+      const go = (to, guard) => { const { source, renderer } = window.live.make(s => { s.look = 'shadows'; s.shadows.lit = 1; }, { figure: true }); renderer.flashGuard = guard; source.crowd = 'empty'; window.live.run(40); const before = mean();
+        renderer.settings.look = to; window.live.run(1); const first = mean(); window.live.run(20); const half = mean(); window.live.run(60); return { before, first, half, after: mean() }; };
+      const dust = go('dust', false), guarded = go('dust', true), meridian = go('meridian', true), c = window.live.current, again = (() => { const x = window.live.make(s => { s.look = 'shadows'; s.shadows.lit = 1; }, { figure: true }); x.source.crowd = 'empty'; window.live.run(40); x.renderer.settings.look = 'dust'; window.live.run(15); const was = mean(); x.renderer.settings.look = 'strings'; window.live.run(1); return { was, now: mean() }; })();
+      return { dust, guarded, meridian, again };
+    });
+    console.log('      ' + JSON.stringify(r, (k, v) => typeof v === 'number' ? Number(v.toFixed(1)) : v));
+    for (const [name, f] of Object.entries({ dust: r.dust, guarded: r.guarded, meridian: r.meridian })) {
+      assert.ok(f.first > f.before * .85, `${name}: dropped from ${f.before.toFixed(0)} to ${f.first.toFixed(0)}`); assert.ok(f.after < f.before * .5, `${name}: the old look stayed`);
+    }
+    assert.ok(r.dust.half < r.dust.first * .9 && r.dust.half > r.dust.after, 'no fade between them');
+    assert.ok(r.again.now > r.again.was * .85, 'a second choice half-way jumped');
   });
   // The wall swells on its own and is lit from whoever is there, so what movement does to it is judged against
   // the same moments with the wall's own memory of movement wiped before every frame (`wiped`).

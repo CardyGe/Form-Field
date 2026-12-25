@@ -1,0 +1,19 @@
+/** Pictures for Camera's look buttons, rendered by the real looks with scripts/make-look-thumbs.mjs. */
+import type { LookKind } from '../live/settings';
+import paint from './assets/looks/paint.jpg';
+import smoke from './assets/looks/smoke.jpg';
+import relief from './assets/looks/relief.jpg';
+import signal from './assets/looks/signal.jpg';
+import morphogen from './assets/looks/morphogen.jpg';
+import meridian from './assets/looks/meridian.jpg';
+import kaleidoscope from './assets/looks/kaleidoscope.jpg';
+import strata from './assets/looks/strata.jpg';
+import bender from './assets/looks/bender.jpg';
+import shadows from './assets/looks/shadows.jpg';
+import dust from './assets/looks/dust.jpg';
+import slices from './assets/looks/slices.jpg';
+import garden from './assets/looks/garden.jpg';
+import strings from './assets/looks/strings.jpg';
+import pool from './assets/looks/pool.jpg';
+
+export const LOOK_THUMBS: Record<LookKind, string> = { paint, smoke, relief, signal, morphogen, meridian, kaleidoscope, strata, bender, shadows, dust, slices, garden, strings, pool };

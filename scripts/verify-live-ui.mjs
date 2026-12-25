@@ -317,6 +317,27 @@ try {
     await page.getByLabel('Look', { exact: true }).selectOption('paint');
     await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
   });
+  await check('a library look is chosen by its picture, starts from a look, saves its choice, sliders and colours, and takes a reaction', async () => {
+    await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
+    const tiles = page.getByRole('group', { name: 'Looks' }).getByRole('button');
+    assert.equal(await tiles.count(), await page.getByLabel('Look', { exact: true }).locator('option').count());
+    assert.ok(await tiles.locator('img').evaluateAll(list => list.every(i => i.complete && i.naturalWidth === 240)), 'a look has no picture');
+    for (const [name, look] of [['Shadows', 'shadows'], ['Dust', 'dust'], ['Time Slice', 'slices'], ['Strings', 'strings'], ['Pool', 'pool'], ['Garden', 'garden']]) {
+      await tiles.filter({ hasText: name }).click();
+      assert.equal(await page.getByLabel('Look', { exact: true }).inputValue(), look);
+      await until(() => lit(page, preview(page)), v => v > .02, `${name} stayed dark`, 160);
+      await page.waitForTimeout(1500); await page.screenshot({ path: path.join(out, `library-${look}.png`) });
+    }
+    await page.getByRole('group', { name: 'Start from' }).getByRole('button', { name: 'Cherry blossom', exact: true }).click();
+    assert.equal(await page.getByLabel('Palette', { exact: true }).inputValue(), 'Cherry blossom');
+    await page.getByLabel('Petal', { exact: true }).selectOption({ label: 'Daisy' });
+    await page.getByText('More', { exact: true }).click();
+    await page.getByLabel('Wind', { exact: true }).fill('0.9');
+    if (!await page.getByRole('button', { name: 'Movement on the bass', exact: true }).isVisible()) await page.locator('details.live-react > summary').click();
+    await page.getByRole('button', { name: 'Movement on the bass', exact: true }).click();
+    await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'garden' && v.garden.petal === 3 && v.garden.wind === .9 && v.garden.palette[0] === '#ffb7cf' && v.links.some(l => l.target === 'live.garden.scatter'), 'Garden was not saved');
+    await page.getByLabel('Look', { exact: true }).selectOption('paint');
+  });
   await check('Air Bender can be chosen, starts from a look, saves its controls, takes a reaction and reaches the output', async () => {
     await page.getByLabel('Look', { exact: true }).selectOption('bender');
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });

@@ -23,6 +23,12 @@ import { Relief } from './Relief';
 import { Strata } from './Strata';
 import { Bender } from './Bender';
 import { Meridian } from './Meridian';
+import { Shadows } from './Shadows';
+import { Dust } from './Dust';
+import { Slices } from './Slices';
+import { Garden } from './Garden';
+import { Strings } from './Strings';
+import { Pool } from './Pool';
 import { WallLimiterGl } from '../map/wall-limiter-gl';
 import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limiter';
 import { MERIDIAN_DEFAULTS } from '../meridian/parameters';
@@ -35,7 +41,8 @@ import { LiveModulator } from './modulate';
 import type { Signals } from '../react/signals';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 
-const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope, strata: Strata, bender: Bender };
+const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope, strata: Strata, bender: Bender,
+  shadows: Shadows, dust: Dust, slices: Slices, garden: Garden, strings: Strings, pool: Pool };
 const CONTEXT_LOST = 'the graphics card reset; the limiter starts again as soon as it is back';
 /** Meridian on the Live output, with its guard on, keeps to the same flash rule as the wall in Map, at Flash Guard's default strictness. */
 const MERIDIAN_HOLDS = limiterScales({ safetyMaxFlashes: MERIDIAN_DEFAULTS.safetyMaxFlashes, safetyRedLimit: MERIDIAN_DEFAULTS.safetyRedLimit });
@@ -55,6 +62,10 @@ void main() {
   if (uRoomMissing > .5 && vUv.x > .94 && vUv.y > .9) c = vec3(.95, .7, .2);
   gl_FragColor = vec4(c, 1.);
 }`;
+
+/** Seconds one look takes to become the next. */
+const FADE = .7;
+const fadeFragment = 'uniform sampler2D uFrom, uTo; uniform float uPart; void main() { gl_FragColor = mix(texture2D(uFrom, vUv), texture2D(uTo, vUv), smoothstep(0., 1., uPart)); }';
 
 export type LiveView = 'art' | 'tracking' | 'people' | 'wall';
 
@@ -99,6 +110,10 @@ export class LiveRenderer {
   private readonly tracking: Tracking;
   private look: Look | null = null;
   private signalSource: FrameSource['element'] = null;
+  /** The artwork as last shown, before the guards. */
+  private art: THREE.Texture | null = null;
+  /** Another look was chosen: its first pictures come up out of the last one of the look before, which is held still. */
+  private fade: { from: THREE.WebGLRenderTarget; mixed: THREE.WebGLRenderTarget; material: THREE.ShaderMaterial; part: number } | null = null;
   private lookKind: LiveSettings['look'] | null = null;
   /** What is being performed on Morphogen. It outlives the GPU look. */
   morphogenPlay = new MorphogenPlay();
@@ -208,7 +223,24 @@ export class LiveRenderer {
   /** How much light the basic limiter lets through now: 1 while it holds nothing back. */
   get limiterLight(): number { return Math.min(this.final.uniforms.uGain.value, this.final.uniforms.uRedScale.value); }
 
-  private readonly restartLook = () => { this.look?.dispose(); this.look = null; this.lookKind = null; };
+  private readonly restartLook = () => { this.look?.dispose(); this.look = null; this.lookKind = null; this.art = null; this.endFade(); };
+
+  private startFade(shown: THREE.Texture): void {
+    const from = this.passes.target(this.width, this.height), mixed = this.passes.target(this.width, this.height);
+    const material = this.passes.material(fadeFragment, { uFrom: { value: shown }, uTo: { value: shown }, uPart: { value: 0 } });
+    this.passes.draw(material, from); material.uniforms.uFrom.value = from.texture;
+    // Chosen again half-way: it carries on from the mixture on screen.
+    this.endFade(); this.fade = { from, mixed, material, part: 0 };
+  }
+  private stepFade(image: THREE.Texture, seconds: number): THREE.Texture {
+    const fade = this.fade!;
+    if (this.look?.ready ?? true) fade.part += seconds / FADE;
+    if (fade.part >= 1) { this.endFade(); return image; }
+    fade.material.uniforms.uTo.value = image; fade.material.uniforms.uPart.value = fade.part;
+    this.passes.draw(fade.material, fade.mixed);
+    return fade.mixed.texture;
+  }
+  private endFade(): void { this.fade?.from.dispose(); this.fade?.mixed.dispose(); this.fade?.material.dispose(); this.fade = null; }
 
   /** False while the look is still forming its first picture. */
   get lookReady(): boolean { return !!this.look && this.lookKind === this.settings.look && (this.look.ready ?? true); }
@@ -251,6 +283,7 @@ export class LiveRenderer {
     this.learnWallOnce(settings);
     if (this.lookKind !== this.settings.look) {
       // Switching looks starts the new one fresh; each keeps its own settings.
+      if (this.look && this.art && !this.contextLost) this.startFade(this.art);
       this.look?.dispose();
       // Choosing another look ends the performance; a graphics recovery (no previous kind) carries it across.
       if (this.lookKind !== null) this.morphogenPlay = new MorphogenPlay();
@@ -268,6 +301,8 @@ export class LiveRenderer {
     this.look.step(step, this.time, this.tracking, settings);
     let image: THREE.Texture = this.look.output, encode = 1;
     if (this.checkImage) image = this.checkImage(image);
+    if (this.fade) image = this.stepFade(image, step);
+    this.art = image;
     if (this.view === 'tracking') {
       const u = this.trackingView.uniforms, box = this.settings.box;
       u.uCamera.value = this.tracking.picture; u.uFlow.value = this.tracking.flow;
@@ -304,6 +339,8 @@ export class LiveRenderer {
       if (!guardOn) { if (this.limited) this.limiterFade ??= 0; }
       else if (this.limiterFade === null) this.primeFromPicture = this.limitFresh;
     }
+    // Meridian fading in over another look: its limiter starts from that picture too.
+    if (meridianArt && !this.meridianWas && this.fade) this.primeFromPicture = this.limitFresh;
     if (!meridianArt) { this.limiterFade = null; this.primeFromPicture = false; }
     this.guardWas = guardOn; this.meridianWas = meridianArt;
     const guarded = meridianArt && (guardOn || this.limiterFade !== null);
@@ -537,7 +574,7 @@ export class LiveRenderer {
     this.limiter?.dispose(); this.limitInput?.dispose(); this.checkImage = null;
     this.peopleView?.dispose();
     this.guard?.step.dispose(); this.guard?.show.dispose(); this.guard?.gate.dispose(); this.guard?.gates.forEach(t => t.dispose()); this.guard?.targets.forEach(t => t.dispose()); this.guard?.frames.forEach(t => t.dispose());
-    this.look?.dispose();
+    this.look?.dispose(); this.endFade();
     this.passes.dispose(); this.renderer.dispose();
   }
 
