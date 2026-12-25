@@ -249,6 +249,18 @@ Six looks that share one panel: a line on what it does, ready-made starts, a pal
 
 All six work in Reverse, and none needs more than an ordinary camera. Check with `node scripts/verify-live.mjs --only=library`; the button pictures come from `node scripts/make-look-thumbs.mjs`. How to add another: `docs/live-library-2026-12-25.md`.
 
+#### Looks made from real depth
+
+A small model on this Mac's Neural Engine finds how near everything in the camera's picture is, about 30 times a second. Pictures stay in memory on this Mac. Five looks are made from it:
+
+- **Statue:** people and the room as plaster, wax or metal, lit only by coloured lamps that circle in front of and behind them, with real shadows. *Jump on beat* throws the lamps round.
+- **Sheets:** a stack of glass sheets, each lit where it cuts through a body. *Dots* turns them into LED walls.
+- **Pins:** a wall of solid rods pushed out into the shape of whoever stands there: square, round or hexagonal.
+- **Orbit:** ribbons of light that pass in front of people and behind them, and light them on the way.
+- **Scan:** a laser scan of the room as points, with sheets of light running through its depth. The beat sends one more.
+
+**Air Bender** has *Room*, which draws the room behind in contour lines of its depth, and **Signal Melt** uses depth for its relief. Depth is relative, not measured in metres. Without it (the first seconds after the very first start, a helper that failed, or Reverse with the camera lined up with the wall) people stand rounded in front of a plain room, so every look still works.
+
 ### Air Bender in Live
 
 **Live → Look → Air Bender** turns people into solid, glowing figures, and fast arms throw smoke off them. Start from Air, Fire or Water. **Throw** is how hard a fast limb drives the air ahead of it and is what *Movement on the bass* drives; **Smoulder** lets smoke stream off someone standing still; **Colours** sets body and smoke together. In Reverse only the smoke is drawn, never the body. It needs an ordinary camera, and people appear after the same two-second start as in Smoke. Check with `node scripts/verify-live.mjs --only=Bender`; it also writes `work/live/bender-sheet.png`.

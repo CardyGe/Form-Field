@@ -12,8 +12,16 @@ Branch `live-library`, from main 153c4b4. Greg asked for a library of live effec
 - Settings with a full set of links must fit one 16 KB message (`tests/live-library.test.ts`).
 - `hears` matters: without it the sound never reaches the artwork window or the Map wall.
 
+## Real depth
+- `native/depth-helper.swift` runs Depth Anything V2 Small (Apache-2.0, 364 x 210) on the CPU and Neural Engine only: on the graphics card it slowed drawing. `electron/depth.cjs` starts one helper for all windows, restarts it up to three times and stops it with the app. `npm run build:depth` builds it from pinned files into `build/depth`, which is not in git (49 MB); packaging does that by itself when it is missing.
+- A look says `depth: true` in `library.ts` and reads `feed.depth`: r 0 far to 1 near, g how near the person is as a whole, b their own shape around 0, a the person. `depthGLSL` in `Depth.ts` has `depthAt` and `depthNormal`.
+- The scale follows somebody coming nearer at once and forgets them over 20 s, so the picture does not pump.
+- A texture may not even be bound while it is drawn into: WebGL drops the draw without a word on screen. The library checks look for that (`gl`).
+- `node scripts/play-depth-looks.mjs <film> --looks=statue` plays a film through the real thing and saves pictures. `node scripts/verify-depth-packaged.mjs <people.mjpeg>` does it in the packaged app.
+- Cost on an M5 Pro at 1080: a depth picture 6 to 8 ms on the Neural Engine, all five looks above 100 frames a second in the packaged app with people being found alongside. In `verify-live` they show 6 to 9 ms a frame, 6 of which is the check drawing its own pretend depth.
+
 ## Changing look
-The last picture is held and the new look comes up over it in 0.7 s, once it is ready. Two looks never run at once. Meridian's flash limiter starts from the held picture, not from black.
+The last picture is held and the new look comes up over it in 0.7 s, once it is ready. Two looks never run at once. People carry over: person finding restarts only with another source. Meridian's flash limiter starts from the held picture, not from black.
 
 ## Where the ideas come from
 - Shadows: Olafur Eliasson, Your uncertain shadow (colour), 2010
