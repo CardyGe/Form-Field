@@ -280,6 +280,18 @@ try {
     assert.ok(r.crowd > 2, 'eight people look like one'); assert.ok(r.white < .05, 'a full room is a white sheet');
     assert.ok(r.inside < .03 && r.outside > .02, 'Reverse lights people, or nothing else'); assert.ok(r.ms < 12, `${r.ms.toFixed(1)} ms a frame`); assert.equal(r.gl, 0);
   });
+  await check('Reverse mirrors a camera that faces the people, and the hole in the picture goes with them', async () => {
+    const at = await page.evaluate(() => [true, false].map(mirror => {
+      const c = window.live.make(s => { s.look = 'signal'; s.mirror = mirror; s.reverse.on = true; }, { figure: true }); c.source.moving = false; c.source.aim(.8, .5); window.live.run(150);
+      const { data, width, height } = window.live.pixels(), { people } = c.renderer.readPeople(); let n = 0, x = 0, lit = 0, body = 0;
+      for (let v = 0; v < people.height; v++) for (let u = 0; u < people.width; u++) { const q = people.data[(v * people.width + u) * 4]; if (q <= .8) continue; n++; x += (u + .5) / people.width;
+        const i = (Math.floor((1 - (v + .5) / people.height) * height) * width + Math.floor((u + .5) / people.width * width)) * 4; body++; if (Math.max(data[i], data[i + 1], data[i + 2]) > 40) lit++; }
+      return { n, x: x / n, lit: lit / body };
+    }));
+    console.log('      ' + JSON.stringify(at)); const [on, off] = at;
+    assert.ok(on.n > 50 && off.n > 50, 'nobody found'); assert.ok(Math.abs(off.x - .5) > .1 && Math.abs(on.x + off.x - 1) < .03, 'the figure did not swap sides');
+    assert.ok(on.lit < .05 && off.lit < .05, 'the picture lands on the person');
+  });
   await check('library: Strings and Pool answer the sound with no links', async () => {
     for (const [look, change] of [['strings', { wind: 0 }], ['pool', { swell: 0, rain: .01 }]]) {
       const [quiet, loud] = await page.evaluate(([look, change]) => { const random = Math.random; Math.random = () => .5; try { return [false, true].map(loud => {
