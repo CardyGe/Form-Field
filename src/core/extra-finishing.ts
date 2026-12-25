@@ -125,8 +125,8 @@ export const TRACK_PARAMETERS = [
   look('trackPicture', 'Picture', 0, 1, .01, 1, 'How much of the picture stays behind.'),
 ];
 export const PUNCH_PARAMETERS = [
-  motion('punchAmount', 'Punch', 0, 1, .01, 0, 'Kicks the camera on every hit. Link it to the kick drum for a beat you can see. 0 is still.'),
-  motion('punchHits', 'Hits per loop', 0, 64, 1, 8, 'At 0 it follows the amount alone: made for a sound link.'),
+  motion('punchAmount', 'Punch', 0, 1, .01, 0, 'Kicks the camera on every hit. To follow the kick drum, link this to sound and set Hits per loop to 0. 0 is still.'),
+  motion('punchHits', 'Hits per loop', 0, 64, 1, 8, 'At 0 only Punch itself moves it, so a sound link kicks on the beat.'),
   motion('punchZoom', 'Zoom', -1, 1, .01, .5, 'Jumps in, or out below 0.'),
   motion('punchShake', 'Shake', 0, 1, .01, .3, 'Throws the picture about.'),
   motion('punchRoll', 'Roll', 0, 1, .01, .25, 'Tips it, one way then the other.'),

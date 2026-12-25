@@ -53,10 +53,10 @@ Projects using VHS, Databend Comb, Split Edges or Tiles look different from befo
 | Labyrinth | In Surface: grows a living maze out of the picture, like coral or a fingerprint. |
 | Chrome | In Surface: chrome, gold, oil film, holographic foil or black glass, reflecting a room that turns. |
 | Rain on glass | In Surface: drops that hold the picture upside down, run, and wipe the mist. |
-| Cut-up | In Surface: panels of close-ups, miniatures and flipped colours that change on the beat. |
+| Cut-up | In Surface: panels of close-ups, miniatures and flipped colours that change a whole number of times per loop. |
 | Tracker | In Surface: boxes, numbers and lines on the brightest places. |
 | Blocks | In Depth: the picture as a field of towers, pins or balls under a swinging camera. |
-| Electric | In Light: lightning that bends round the shapes in the picture and strikes on the beat. |
+| Electric | In Light: lightning that bends round the shapes in the picture and strikes a whole number of times per loop. |
 | Bokeh | In Light: bright places open into discs, hexagons, triangles, stars or hearts. |
 | Shatter | In Warp: glass that breaks on every hit and pulls back together. |
 | Punch | In Warp: zoom, shake, roll and motion blur on every hit. At 0 hits it follows a sound link alone. |
