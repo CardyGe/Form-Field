@@ -104,7 +104,7 @@
   .cam-shell .wall-corners button::before { content: ""; position: absolute; inset: 7px; border: 2px solid var(--ff-next); border-radius: 50%; background: rgb(0 0 0 / .5); }
   .cam-shell .wall-corners button:active { cursor: grabbing; }
   .cam-shell .cam-frame > p { margin: 0; color: var(--ff-faint); font-size: 12px; }
-  .cam-shell .cam-looks { flex: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; width: 100%; max-height: 40%; padding: 8px 12px; border-top: 1px solid var(--ff-line); box-sizing: border-box; overflow-y: auto; }
+  .cam-shell .cam-looks { flex: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; width: 100%; max-height: 40%; padding: 8px 12px; border-top: 1px solid var(--ff-line); box-sizing: border-box; overflow-y: auto; }
   .cam-shell .cam-tile { display: grid; gap: 3px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; line-height: 14px; text-align: left; cursor: pointer; }
   .cam-shell .cam-tile img { width: 100%; aspect-ratio: 2; border: 1px solid var(--ff-line); border-radius: 4px; background: var(--ff-raised); object-fit: cover; box-sizing: border-box; }
   .cam-shell .cam-tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

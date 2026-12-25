@@ -90,6 +90,7 @@ export class Slices extends Lit {
   private newest = 0;
   private held = 0;
   private since = 0;
+  private fresh = false;
 
   constructor(passes: Passes, width: number, height: number) {
     super(passes, width, height);
@@ -103,16 +104,18 @@ export class Slices extends Lit {
   step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings): void {
     const p = settings.slices, k = this.keep.uniforms, u = this.show.uniforms;
     this.since += seconds;
-    if (this.since >= EVERY || !this.held) {
-      this.since = Math.min(EVERY, Math.max(0, this.since - EVERY));
+    this.fresh ||= feed.newPeople;
+    // One picture per finding of people, or a moving edge comes out in steps; without any, at a steady rate all the same.
+    if ((this.fresh && this.since >= EVERY * .7) || this.since >= EVERY * 2 || !this.held) {
+      this.fresh = false; this.since = 0;
       this.newest = (this.newest + 1) % KEPT; this.held = Math.min(KEPT, this.held + 1);
       k.uPeople.value = feed.people; k.uReady.value = feed.peopleReady ? 1 : 0; k.uCamera.value = feed.camera; k.uBody.value = feed.body; k.uFlow.value = feed.flow;
       k.uReverse.value = feed.reverse ? 1 : 0; k.uContrast.value = p.contrast;
       this.passes.draw(this.keep, this.kept, this.newest);
     }
     this.readInks(p.palette);
-    u.uBody.value = feed.body; u.uNewest.value = this.newest; u.uHeld.value = this.held; u.uPart.value = this.since / EVERY; u.uDepth.value = Math.min(p.time / EVERY, KEPT - 3);
-    u.uShape.value = p.shape; u.uBands.value = p.bands; u.uColour.value = p.colour; u.uEcho.value = p.echo; u.uEdge.value = p.edge; u.uTime.value = time; u.uFlow.value = p.flow;
+    u.uBody.value = feed.body; u.uNewest.value = this.newest; u.uHeld.value = this.held; u.uPart.value = Math.min(1, this.since / EVERY); u.uDepth.value = Math.min(p.time / EVERY, KEPT - 3);
+    u.uShape.value = p.shape; u.uBands.value = p.bands; u.uColour.value = 1 - (1 - p.colour) ** 3; u.uEcho.value = p.echo; u.uEdge.value = p.edge; u.uTime.value = time; u.uFlow.value = p.flow;
     this.draw(this.show, this.scene);
     this.finish(p.glow);
   }

@@ -19,8 +19,9 @@ const lampGLSL = /* glsl */`
 uniform float uLamps, uSpread, uSize, uSoft, uDrift, uTime;
 uniform sampler2D ${Array.from({ length: MOST }, (_, i) => `uSeen${i}`).join(', ')};
 float seen(int i, vec2 p) {
-  p = clamp(p, vec2(.002), vec2(.998));
-  ${Array.from({ length: MOST }, (_, i) => `if (i == ${i}) return texture2D(uSeen${i}, p).r;`).join('\n  ')}
+  vec2 q = clamp(p, vec2(.002), vec2(.998)); float past = 6. * max(abs(p.x - q.x) * 1.7778, p.y - q.y);
+  // Off the camera's sides somebody ends; below it they go on down to their feet.
+  ${Array.from({ length: MOST }, (_, i) => `if (i == ${i}) return texture2D(uSeen${i}, q).r + max(past, 0.);`).join('\n  ')}
   return 4.;
 }
 /** -1 to 1 along the row. */
@@ -65,11 +66,12 @@ void main() {
     if (float(i) >= uLamps) break;
     float k = place(i), order = fract(float(i) * .618034 + .3);
     // The lamp on the floor. A shadow spreads out from it.
-    vec2 lamp = vec2(.5 + k * .42 * uSpread + .05 * wander(i), -.16);
-    float grow = 1. + (.03 + .85 * uSize) * (.12 + .88 * order) + .06 * uDrift * sin(uTime * .31 + float(i) * 4.);
+    vec2 lamp = vec2(.5 + k * .42 * uSpread + .05 * wander(i), .05);
+    // Some smaller than life and some larger, so heads stay in the picture.
+    float grow = 1. + .95 * uSize * (order - .38) + .06 * uDrift * sin(uTime * .31 + float(i) * 4.);
     vec2 slide = vec2(-k * .2 * uSpread, 0.);
     vec2 p = lamp + (vUv - slide - lamp) / grow;
-    float d = seen(i, p) * grow, soft = .0025 + uSoft * (grow - 1.) * (.03 + .13 * max(vUv.y, 0.));
+    float d = seen(i, p) * grow, soft = .0025 + uSoft * abs(grow - 1.) * (.03 + .13 * max(vUv.y, 0.));
     float dark = 1. - smoothstep(-soft, soft, d);
     vec3 colour = ink(float(i) / 5.) * (i > 4 ? .6 : 1.);
     // A pool of light, brightest near the floor on the lamp's own side.
@@ -77,7 +79,7 @@ void main() {
     float pool = .4 + .75 * exp(-dot(off, off) * 2.4);
     all += colour; lit += colour * (1. - dark) * pool;
     // On a dark wall the shadow is the light: strongest at its edge, thinning towards the head, more so for the big ones behind.
-    float inner = exp(min(d, 0.) * 26.) * .6, body = mix(1., .5, clamp(vUv.y * 1.1, 0., 1.)) / (1. + .9 * (grow - 1.));
+    float inner = exp(min(d, 0.) * 26.) * .6, body = mix(1., .5, clamp(vUv.y * 1.1, 0., 1.)) / (1. + .9 * max(grow - 1., 0.));
     glow += colour * dark * body * (.34 + inner) + colour * exp(-max(d, 0.) * (16. - 9. * uSoft)) * .055 * step(d, 3.);
     shown += step(d, 3.);
   }

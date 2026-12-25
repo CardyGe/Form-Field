@@ -45,7 +45,7 @@ export const LIBRARY = {
     starts: [
       { label: 'Neon', values: {}, palette: NEON_STRATA },
       { label: 'White wall', values: { lit: 1, lamps: 5, spread: .55, size: .5, lag: .2, beams: 0, soft: .3, glow: .1 }, palette: PRISM },
-      { label: 'Giants', values: { lamps: 3, spread: .85, size: .5, lag: .7, beams: .2, soft: .7 }, palette: SUNSET_RAVE },
+      { label: 'Giants', values: { lamps: 3, spread: .85, size: .85, lag: .7, beams: .2, soft: .7 }, palette: SUNSET_RAVE },
       { label: 'Haze', values: { lamps: 3, spread: .3, size: .12, lag: 0, beams: .8, soft: .2, drift: .7, glow: .5 }, palette: AURORA },
     ],
     palette: NEON_STRATA, bass: 'size', beat: 'glow',

@@ -129,9 +129,9 @@ export class Strings extends Lit {
     if (p.layout !== this.layout) { this.layout = p.layout; this.clear(); }
     m.uLayout.value = p.layout; m.uCount.value = Math.round(p.count);
     const speed = 1.6 + 4 * p.tension, pulse = signals['beat.pulse'] ?? 0;
-    // Small enough steps that a wave never crosses a whole point in one.
+    // Small enough steps that a wave never crosses a whole point in one; when that takes too many, the wave slows.
     const steps = Math.min(40, Math.ceil(seconds * speed * 1.2 * POINTS / .8));
-    m.uBody.value = feed.body; m.uSpeed.value = speed; m.uRing.value = .12 + 2.6 * p.ring * p.ring; m.uPush.value = p.push; m.uWind.value = p.wind; m.uSound.value = p.sound;
+    m.uBody.value = feed.body; m.uSpeed.value = steps ? Math.min(speed, .8 * steps / (seconds * 1.2 * POINTS)) : speed; m.uRing.value = .12 + 2.6 * p.ring * p.ring; m.uPush.value = p.push; m.uWind.value = p.wind; m.uSound.value = p.sound;
     m.uHeard.value.set(signals['audio.bass'] ?? 0, signals['audio.mids'] ?? 0, signals['audio.highs'] ?? 0); m.uStep.value = seconds / Math.max(1, steps);
     if (pulse > this.before + .3) { this.beat = (this.beat + 1) % 997; m.uPluck.value = 1; } else m.uPluck.value = 0;
     this.before = pulse; m.uBeat.value = this.beat;

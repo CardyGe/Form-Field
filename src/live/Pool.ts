@@ -120,7 +120,8 @@ export class Pool extends Lit {
   step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings): void {
     const p = settings.pool, r = this.ripple.uniforms, s = this.sheet.uniforms, u = this.show.uniforms, { renderer } = this.passes;
     if (seconds > 0) {
-      const c = .12 + .5 * p.speed, steps = Math.min(6, Math.max(1, Math.ceil(seconds * c * WATER[1] / .62))), each = seconds / steps, across = c * each * WATER[1];
+      // Below about 30 frames a second the waves slow down instead: past .75 of a point a step the water would blow up.
+      const c = .12 + .5 * p.speed, steps = Math.min(6, Math.max(1, Math.ceil(seconds * c * WATER[1] / .62))), each = seconds / steps, across = Math.min(.75, c * each * WATER[1]);
       r.uBody.value = feed.body; r.uFlow.value = feed.flow; r.uStep.value = each; r.uSpeed.value = 2 * across * across; r.uCalm.value = .4 + 5 * p.calm * p.calm; r.uMove.value = p.response;
       // A drop now and then, and one on every beat.
       this.wait -= seconds;

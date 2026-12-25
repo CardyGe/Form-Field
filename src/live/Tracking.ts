@@ -25,7 +25,7 @@ const EPOCH = 1e9;
 /** The mask's own jitter, as a share of the slope the tracker reads in Reverse. */
 const MASK_NOISE = .006;
 /** Dark without anyone in Reverse, so a wandering light stands in for a person. The other looks have a waiting picture of their own. */
-const WANDERS = new Set<LiveSettings['look']>(['smoke', 'paint', 'signal', 'strata']);
+const WANDERS = new Set<LiveSettings['look']>(['smoke', 'paint', 'signal', 'strata', 'dust']);
 /** What was shown is remembered this often: about once a camera frame. */
 const SHOWN_EVERY_MS = 28;
 const NOT_STARTED: PeopleStatus = { state: 'loading' };
@@ -33,6 +33,7 @@ const NOT_STARTED: PeopleStatus = { state: 'loading' };
 export class Tracking implements TrackingFeed {
   fresh = false;
   newImage = false;
+  newPeople = false;
   /** One texture per source element: three sizes a texture once, and a camera and a file differ. */
   private sourceTexture: THREE.Texture | null = null;
   private readonly frames: Pair;
@@ -158,7 +159,7 @@ export class Tracking implements TrackingFeed {
 
   /** One display frame: movement from new camera frames, and people when the look wants them. `step` is the capped time step. */
   update(source: FrameSource, settings: LiveSettings, step = 0): void {
-    this.reverse = settings.reverse.on;
+    this.reverse = settings.reverse.on; this.newPeople = false;
     this.wanders = this.reverse && WANDERS.has(settings.look);
     const view = JSON.stringify([this.reverse, mirrored(settings), this.reverse && settings.reverse.wall]);
     if (view !== this.view) {
@@ -211,7 +212,7 @@ export class Tracking implements TrackingFeed {
     if (masks !== this.fieldMasks || presence !== this.fieldPresence) {
       const newMask = masks !== this.fieldMasks;
       this.fieldMasks = masks; this.fieldPresence = presence;
-      this.field.update(this.people);
+      this.field.update(this.people); this.newPeople = newMask;
       if (this.reverse) {
         this.standInTarget ??= this.passes.target(BODY_SIZE[0], BODY_SIZE[1]);
         this.passes.draw(this.standIn, this.standInTarget);

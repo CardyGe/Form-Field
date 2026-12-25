@@ -43,7 +43,7 @@ function SliderValue({ label, value, min, max, step, text, disabled, onChange }:
 export function Slider({ label, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
   const toReset = () => { if (!disabled && value !== reset) onChange(reset); };
   const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{label}</span>{shown ? <output>{shown}</output>
-    : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(step >= .1 ? 1 : 2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
+    : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(step >= .1 && Math.abs(value * 10 - Math.round(value * 10)) < 1e-6 ? 1 : 2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
     <input aria-label={label} title="Double-click to reset" type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))} /></div>;
   return react ? <div className="live-react-field">{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
 }

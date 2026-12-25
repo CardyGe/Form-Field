@@ -31,6 +31,8 @@ export interface TrackingFeed {
   readonly body: THREE.Texture;
   /** Reverse: people stand in front of the picture, so it grows out of them and never lands on them. `camera` is then a stand-in. */
   readonly reverse: boolean;
+  /** True on display frames where people were found anew. */
+  readonly newPeople: boolean;
   /** A mask arrived for this source within the last two seconds. */
   readonly peopleReady: boolean;
   readonly peopleStatus: PeopleStatus;
