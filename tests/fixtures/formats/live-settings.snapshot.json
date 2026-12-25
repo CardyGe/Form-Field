@@ -4,6 +4,7 @@
     "glow": 0.8,
     "lifeSeconds": 7,
     "rise": 0.3,
+    "room": 0,
     "smoke": 0.7,
     "smoulder": 0.15,
     "swirl": 0.5,
@@ -190,6 +191,27 @@
     "undo": 0
   },
   "noiseFloor": 0.02,
+  "orbit": {
+    "body": 0.7,
+    "follow": 0.7,
+    "glow": 0.7,
+    "palette": [
+      "#ff1f6b",
+      "#ff8a00",
+      "#ffd400",
+      "#ff4fd8",
+      "#00e5ff",
+      "#14020c"
+    ],
+    "radius": 0.55,
+    "rings": 5,
+    "room": 0.4,
+    "speed": 0.4,
+    "tail": 0.6,
+    "tilt": 0.4,
+    "wave": 0.35,
+    "width": 0.5
+  },
   "paint": {
     "bristle": 0.6,
     "colourChange": 0.3,
@@ -210,6 +232,26 @@
   "people": {
     "ignoreStillSeconds": 30,
     "useEmptyRoom": false
+  },
+  "pins": {
+    "colour": 0.1,
+    "count": 72,
+    "gap": 0.15,
+    "glow": 0.2,
+    "light": 0.3,
+    "palette": [
+      "#fff4e2",
+      "#ffb27a",
+      "#7fb8ff",
+      "#ffe9cc",
+      "#ff7a5c",
+      "#0a0a0c"
+    ],
+    "push": 0.6,
+    "shape": 0,
+    "spring": 0.45,
+    "turn": 0.3,
+    "wave": 0.3
   },
   "pool": {
     "calm": 0.5,
@@ -250,6 +292,27 @@
     "on": false,
     "wall": null
   },
+  "scan": {
+    "beat": 0.6,
+    "glow": 0.6,
+    "palette": [
+      "#ff2a3d",
+      "#ff7a1a",
+      "#ffe14d",
+      "#26e07f",
+      "#2f7bff",
+      "#020204"
+    ],
+    "points": 0.6,
+    "room": 0.7,
+    "scatter": 0.15,
+    "size": 0.4,
+    "speed": 0.4,
+    "sweeps": 2,
+    "trail": 0.55,
+    "turn": 0.4,
+    "width": 0.3
+  },
   "sensitivity": 1,
   "shadows": {
     "beams": 0.15,
@@ -269,6 +332,26 @@
     "size": 0.45,
     "soft": 0.35,
     "spread": 0.5
+  },
+  "sheets": {
+    "count": 10,
+    "dots": 0,
+    "edge": 0.7,
+    "fill": 0.45,
+    "flow": 0.12,
+    "gap": 0.45,
+    "glow": 0.5,
+    "palette": [
+      "#5fe9ff",
+      "#0a6bff",
+      "#7a35ff",
+      "#ff2a7a",
+      "#ff6a1a",
+      "#02040c"
+    ],
+    "room": 0.3,
+    "sway": 0.4,
+    "turn": 0.3
   },
   "signal": {
     "blockSize": 24,
@@ -347,6 +430,27 @@
   "source": {
     "deviceId": null,
     "kind": "camera"
+  },
+  "statue": {
+    "detail": 0.5,
+    "glow": 0.35,
+    "height": 0.25,
+    "jump": 0.5,
+    "lamps": 3,
+    "material": 0,
+    "orbit": 0.35,
+    "palette": [
+      "#ff8a2a",
+      "#1fb6ff",
+      "#ff2f6d",
+      "#ffd9a0",
+      "#5a4bff",
+      "#050507"
+    ],
+    "reach": 0.5,
+    "relief": 0.5,
+    "room": 0.3,
+    "shadow": 0.85
   },
   "strata": {
     "angle": 90,

@@ -69,15 +69,17 @@ test('Live Meridian gets on the wall all the sound it reads, while Live is in th
 test('a library look that listens gets its sound on the wall, and only while it uses it', () => {
   const show = createShow(), live = defaultLiveSettings();
   show.performance.clips = [{ id: 'c', name: 'Live', sourceId: LIVE_SOURCE_ID, hueOffset: 0, blend: null, audioBand: 'level' }];
-  for (const [look, file] of [['strings', 'Strings'], ['pool', 'Pool']] as const) {
-    const read = [...readFileSync(`src/live/${file}.ts`, 'utf8').matchAll(/signals\['([a-z.]+)'\]/g)].map(m => m[1]), sent = wallInputs(show, { ...live, look });
+  for (const [look, file] of [['strings', 'Strings'], ['pool', 'Pool'], ['statue', 'Statue'], ['scan', 'Scan'], ['bender', 'Bender']] as const) {
+    const read = [...readFileSync(`src/live/${file}.ts`, 'utf8').matchAll(/signals\['([a-z.]+)'\]/g)].map(m => m[1]), sent = wallInputs(show, { ...live, look, bender: { ...live.bender, room: 1 } });
     assert.ok(read.length); assert.deepEqual(read.filter(k => !sent.has(k)), [], look);
   }
   assert.ok(!wallInputs(show, { ...live, look: 'strings', strings: { ...live.strings, sound: 0 } }).has('audio.bass'));
+  for (const off of [{ look: 'statue', statue: { ...live.statue, jump: 0 } }, { look: 'scan', scan: { ...live.scan, beat: 0 } }, { look: 'bender', bender: { ...live.bender, room: 0 } }] as const)
+    assert.ok(!wallInputs(show, { ...live, ...off }).has('beat.pulse'), off.look);
 });
 
 test('no other drawing code reads the sound itself, so the list above is whole', () => {
   const readers = ['rendering', 'meridian', 'live', 'core', 'map'].flatMap(dir => readdirSync(`src/${dir}`).filter(f => f.endsWith('.ts')).map(f => `src/${dir}/${f}`))
     .filter(f => /signals\??\.?\[['"](audio|beat)\./.test(readFileSync(f, 'utf8')));
-  assert.deepEqual(readers.sort(), ['src/live/Meridian.ts', 'src/live/Pool.ts', 'src/live/Strings.ts', 'src/meridian/conductor.ts', 'src/rendering/StudioRenderer.ts']);
+  assert.deepEqual(readers.sort(), ['src/live/Bender.ts', 'src/live/Meridian.ts', 'src/live/Pool.ts', 'src/live/Scan.ts', 'src/live/Statue.ts', 'src/live/Strings.ts', 'src/meridian/conductor.ts', 'src/rendering/StudioRenderer.ts']);
 });
