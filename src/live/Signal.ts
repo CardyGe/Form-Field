@@ -56,14 +56,15 @@ vec3 toYCC(vec3 c) { float y = luma(c); return vec3(y, (c.b-y)/1.8556, (c.r-y)/1
 vec3 fromYCC(vec3 c) { return vec3(c.x+1.5748*c.z, c.x-.1873*c.y-.4681*c.z, c.x+1.8556*c.y); }
 `;
 
-/** A small, filtered relief map avoids repeating camera neighbourhood reads at full resolution. */
+/** A small, filtered relief map avoids repeating camera neighbourhood reads at full resolution. Real depth where there is any, with a little of the picture's own light and dark for faces; that alone where there is none. */
 const depthFragment = /* glsl */`
-uniform sampler2D uCamera;
+uniform sampler2D uCamera, uDistance; uniform float uReal;
 void main() {
   vec3 colour = vec3(0.);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
     colour += texture2D(uCamera, clamp(vUv + vec2(float(x), float(y)) / vec2(320.,180.), 0., 1.)).rgb;
-  gl_FragColor = vec4(vec3(dot(colour / 9., vec3(.2126,.7152,.0722))), 1.);
+  float light = dot(colour / 9., vec3(.2126,.7152,.0722)); vec4 d = texture2D(uDistance, vUv);
+  gl_FragColor = vec4(vec3(mix(light, clamp(d.r + d.b * 2.5, 0., 1.) * .8 + light * .2, uReal)), 1.);
 }`;
 
 /** Artistic codec simulation: motion vectors transport remembered pixels, with staggered block refresh. */
@@ -191,7 +192,7 @@ export class Signal implements Look {
       uContours: { value: .65 }, uTime: { value: 0 }, uResponse: { value: 1 }, uRamp: { value: null }, uRampShift: { value: 0 },
     });
     this.depth = passes.target(320, 180);
-    this.measureDepth = passes.material(depthFragment, { uCamera: { value: null } });
+    this.measureDepth = passes.material(depthFragment, { uCamera: { value: null }, uDistance: { value: null }, uReal: { value: 0 } });
     this.image = passes.target(width, height);
     this.lit = passes.target(width, height);
     this.glow = passes.material(glowFragment, { uImage: { value: null }, uNear: { value: null }, uFar: { value: null }, uGlow: { value: 0 } });
@@ -227,7 +228,7 @@ export class Signal implements Look {
     isolate.uVividness.value = p.vividness; isolate.uContours.value = p.contours; isolate.uTime.value = time; isolate.uResponse.value = p.response;
     this.passes.draw(this.isolate,this.subject);
     if (feed.fresh || this.seed) {
-      this.measureDepth.uniforms.uCamera.value = feed.camera;
+      this.measureDepth.uniforms.uCamera.value = feed.camera; this.measureDepth.uniforms.uDistance.value = feed.depth; this.measureDepth.uniforms.uReal.value = feed.depthPresence;
       this.passes.draw(this.measureDepth, this.depth);
     }
     for (const material of [this.remember, this.display]) {

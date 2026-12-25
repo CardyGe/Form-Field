@@ -48,17 +48,20 @@ const sceneFragment = /* glsl */`
 ${depthGLSL}
 ${spaceGLSL}
 ${hashGLSL}
-uniform sampler2D uShade, uCamera; uniform vec3 uInk[5]; uniform vec2 uHalf;
+uniform sampler2D uShade, uCamera, uBody; uniform vec3 uInk[5]; uniform vec2 uHalf;
 uniform float uReach, uRoom, uShadow, uDetail, uMaterial, uReverse, uTime;
 float luma(vec2 p) { return dot(texture2D(uCamera, p).rgb, vec3(.299, .587, .114)); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
 void main() {
-  vec4 d = depthAt(vUv); vec3 at = placeOf(vUv);
-  float person = d.a;
+  // At an outline depth runs from one surface to the other in a few points: each side is read from just inside itself.
+  vec4 body = texture2D(uBody, vUv); vec2 out2 = body.gb * vec2(9. / 16., 1.);
+  float person = smoothstep(.4, .6, texture2D(uDepth, vUv).a), away = max(0., .014 - abs(body.r)) * (person > .5 ? -1. : 1.);
+  vec2 me = clamp(vUv + out2 * away, vec2(.002), vec2(.998));
+  vec4 d = depthAt(me); vec3 at = vec3(vUv.x * 16. / 9., vUv.y, surface(d));
   // The room's own small edges would look embossed, so it is read wider and plainer than people are.
   vec2 w = vec2(9. / 16., 1.) * .022;
-  vec3 plain = normalize(vec3(-vec2(slopeOf(d, depthAt(vUv - vec2(w.x, 0.)), depthAt(vUv + vec2(w.x, 0.))), slopeOf(d, depthAt(vUv - vec2(0., w.y)), depthAt(vUv + vec2(0., w.y)))) / .022 * DEEP * .7, 1.));
-  vec3 n = normalize(mix(plain, depthNormal(vUv, DEEP * (1.4 + 3.4 * uRelief)), person));
+  vec3 plain = normalize(vec3(-vec2(slopeOf(d, depthAt(me - vec2(w.x, 0.)), depthAt(me + vec2(w.x, 0.))), slopeOf(d, depthAt(me - vec2(0., w.y)), depthAt(me + vec2(0., w.y)))) / .022 * DEEP * .7, 1.));
+  vec3 n = normalize(mix(plain, depthNormal(me, DEEP * (2.4 + 6.5 * uRelief)), person));
   // Depth is soft, so faces and folds come from the camera: its light and dark, taken as small bumps.
   float around = 0., here = luma(vUv);
   for (int i = 0; i < 8; i++) { float a = float(i) * .7853982; around += luma(vUv + vec2(cos(a) * 9. / 16., sin(a)) * .014) * .125; }
@@ -78,21 +81,27 @@ void main() {
   }
   open = mix(vec4(1.), open / all, uShadow);
   float mine = mix(uRoom * mix(1., 1.5, uReverse), 1., person);
+  float brink = exp(min(body.r, 0.) * 85.) * person;
   vec3 c = vec3(0.), eye = normalize(vec3((.5 - vUv) * vec2(16. / 9., 1.) * .5, 1.));
   for (int i = 0; i < ${MOST}; i++) {
     if (float(i) >= uLamps) break;
     vec3 to = uLamp[i].xyz - at; float far = max(length(to), 1e-3); vec3 l = to / far, colour = uInk[i] * uLamp[i].w;
-    float wrap = .12 + .5 * wax, lit = max((dot(n, l) + wrap) / (1. + wrap), 0.);
-    float fall = 1. / (1. + far * far * mix(mix(22., 3., uReach), mix(9., 1., uReach), person)) * mix(1.5, 2.8, person);
+    float wrap = .04 + .5 * wax, lit = max((dot(n, l) + wrap) / (1. + wrap), 0.);
+    float fall = 1. / (1. + far * far * mix(mix(34., 5., uReach), mix(9., 1., uReach), person)) * mix(2.6, 2.8, person);
     vec3 h = normalize(l + eye);
     float shine = pow(max(dot(n, h), 0.), mix(mix(18., 46., wax), 26., metal)) * (.12 * plaster + .5 * wax + 2.4 * metal);
     float rim = pow(clamp(1. - dot(n, eye), 0., 1.), 2.5) * max(dot(n, l), 0.) * (.5 + 1.6 * metal + wax);
     vec3 skin = colour * lit * lit * albedo * mix(1., .28, metal);
+    // A lamp behind somebody catches the edge of them on its own side.
+    float behind = smoothstep(.0, .25, -l.z) * smoothstep(-.1, .6, dot(body.gb, l.xy)) * brink * 9.;
     // Light gets a little way into wax and comes out warmer and further round.
     skin += wax * colour * colour * .35 * max(dot(n, l) * .5 + .5, 0.) * (1. - lit);
-    c += (skin + mix(colour, vec3(max(colour.r, max(colour.g, colour.b))), .35) * (shine + rim * person)) * fall * open[i];
+    c += (skin + mix(colour, vec3(max(colour.r, max(colour.g, colour.b))), .35) * (shine + rim * person)) * fall * open[i] + colour * behind * fall;
   }
   // Corners fall away, and the room gives way to people.
+  // Lamps overlapping on a grey wall would only make more grey: each point leans to its own strongest colour.
+  float peak = max(c.r, max(c.g, c.b)), low = min(c.r, min(c.g, c.b));
+  c = mix(c, (c - low * .8) * peak / max(peak - low * .8, 1e-4), .75 * (1. - person));
   c *= mine * mix(1. - .55 * smoothstep(.35, 1.05, length((vUv - vec2(.5, .45)) * vec2(1.5, 1.2))), 1., person);
   // The lamps themselves, hidden by whatever is in front of them.
   for (int i = 0; i < ${MOST}; i++) {
@@ -120,7 +129,7 @@ export class Statue extends Lit {
     this.shade = this.own(passes.target(width >> 1, height >> 1));
     const shared = { uDepth: { value: null }, uLamp: { value: this.lamps }, uLamps: { value: 3 }, uRelief: { value: 0 } };
     this.shadows = this.own(passes.material(shadowFragment, { ...shared, uFrame: { value: 0 } }));
-    this.show = this.own(passes.material(sceneFragment, { ...shared, uShade: { value: this.shade.texture }, uCamera: { value: null }, uInk: this.inks, uHalf: { value: new THREE.Vector2(2 / width, 2 / height) },
+    this.show = this.own(passes.material(sceneFragment, { ...shared, uShade: { value: this.shade.texture }, uCamera: { value: null }, uBody: { value: null }, uInk: this.inks, uHalf: { value: new THREE.Vector2(2 / width, 2 / height) },
       ...Object.fromEntries(['uReach', 'uRoom', 'uShadow', 'uDetail', 'uMaterial', 'uReverse', 'uTime'].map(k => [k, { value: 0 }])) }));
   }
 
@@ -138,13 +147,13 @@ export class Statue extends Lit {
     this.lamps.forEach((lamp, i) => {
       const a = this.turn * (i % 2 ? -.83 : 1) + i * Math.PI * 2 / Math.max(1, Math.round(p.lamps)) + i * .4;
       // An ellipse that leans on the room: nearest the camera on one side, behind people on the other.
-      lamp.set(16 / 18 + Math.cos(a) * (.78 - .08 * i), .52 + p.height * .42 + Math.sin(a * .7 + i * 2 + time * .11) * .2, .72 + Math.sin(a) * .5, 1 + this.flare * 1.2);
+      lamp.set(16 / 18 + Math.cos(a) * (.78 - .08 * i), .52 + p.height * .42 + Math.sin(a * .7 + i * 2 + time * .11) * .2, .86 + Math.sin(a) * .5, 1 + this.flare * 1.2);
     });
     this.readInks(p.palette);
     for (const m of [u, s]) { m.uDepth.value = feed.depth; m.uLamps.value = Math.round(p.lamps); m.uRelief.value = p.relief; }
     s.uFrame.value = this.frameCount = (this.frameCount + 1) % 8;
     this.draw(this.shadows, this.shade);
-    u.uCamera.value = feed.camera; u.uReach.value = p.reach; u.uRoom.value = p.room; u.uShadow.value = p.shadow; u.uDetail.value = p.detail; u.uMaterial.value = p.material; u.uReverse.value = feed.reverse ? 1 : 0; u.uTime.value = time;
+    u.uCamera.value = feed.camera; u.uBody.value = feed.body; u.uReach.value = p.reach; u.uRoom.value = p.room; u.uShadow.value = p.shadow; u.uDetail.value = p.detail; u.uMaterial.value = p.material; u.uReverse.value = feed.reverse ? 1 : 0; u.uTime.value = time;
     this.draw(this.show, this.scene);
     this.finish(p.glow);
   }

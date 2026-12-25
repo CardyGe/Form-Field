@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LIBRARY_KINDS, libraryLook, startValues, type LibrarySettings } from '../src/live/library';
+import { DepthRange } from '../src/live/DepthProvider';
 import { defaultLiveSettings, LINKS_BUDGET, LOOK_LABELS, usesPeople, validateLiveSettings } from '../src/live/settings';
 
 test('every library look loads from older files, clamps, repairs and keeps its starts', () => {
@@ -32,4 +33,13 @@ test('all the looks and as many links as Live may hold still fit one settings me
     : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, long(v)])) : value;
   const settings = JSON.stringify(long({ ...defaultLiveSettings(), links: [] })).length;
   assert.ok(settings + LINKS_BUDGET + 200 < 16 * 1024, `${settings} + ${LINKS_BUDGET}`);
+});
+
+test('depth: the scale follows somebody coming nearer at once, forgets them slowly, and leaves a bare wall flat', { skip: typeof Float16Array === 'undefined' && 'this Node has no Float16Array' }, () => {
+  const picture = (near: number) => { const f = new Float16Array(1700).fill(1); f.fill(near, 0, 850); return new Uint16Array(f.buffer); };
+  const range = new DepthRange(), run = (near: number, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) range.update(picture(near), 1 / 30); };
+  run(1.05, 1); assert.ok(range.high - range.low > 1, 'noise on a wall fills the scale');
+  range.reset(); run(4, 1); run(8, .6); assert.ok(range.high > 7.7, 'somebody near is cut off');
+  run(4, 1); assert.ok(range.high > 7.5, 'the scale pumps when they leave'); run(4, 80); assert.ok(range.high < 4.2, 'they are never forgotten');
+  const before = range.high; range.update(picture(NaN), 1 / 30); assert.ok(Number.isFinite(range.high) && Math.abs(range.high - before) < 1);
 });

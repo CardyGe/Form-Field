@@ -290,7 +290,9 @@ export const isLibrary = (kind: string): kind is LibraryKind => Object.hasOwn(LI
 export const libraryLook = (kind: LibraryKind): LibraryLook => LIBRARY[kind] as unknown as LibraryLook;
 
 /** What the look on screen listens to by itself, for the screens that pass sound on. */
-export function libraryHears(live: ({ look: string } & AllLibrarySettings) | null | undefined): readonly string[] {
+export function libraryHears(live: ({ look: string; bender?: { room: number } } & AllLibrarySettings) | null | undefined): readonly string[] {
+  // Air Bender's room is lit by the beat.
+  if (live?.look === 'bender') return live.bender!.room > 0 ? ['beat.pulse'] : [];
   if (!live || !isLibrary(live.look)) return [];
   const { hears } = libraryLook(live.look);
   return hears && (live[live.look] as LibrarySettings)[hears.while] as number > 0 ? hears.signals : [];

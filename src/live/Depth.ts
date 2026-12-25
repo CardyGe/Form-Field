@@ -123,7 +123,7 @@ export class Depth {
     this.raw = new THREE.DataTexture(new Uint16Array(DEPTH_SIZE[0] * DEPTH_SIZE[1]), ...DEPTH_SIZE, THREE.RedFormat, THREE.HalfFloatType);
     this.raw.minFilter = this.raw.magFilter = THREE.LinearFilter; this.raw.needsUpdate = true;
     this.align = passes.material(alignFragment, { uRaw: { value: this.raw }, uBefore: { value: null }, uLow: { value: 0 }, uHigh: { value: 1 }, uFirst: { value: 1 }, uMirror: { value: 0 }, uWarp: { value: new THREE.Matrix3() } });
-    this.divide = passes.material(splitFragment, { uNear: { value: null }, uPeople: { value: null }, uBody: { value: null }, uHalf: { value: this.half.texture }, uStep: { value: new THREE.Vector2() }, uReady: { value: 0 }, uAcross: { value: 1 } });
+    this.divide = passes.material(splitFragment, { uNear: { value: null }, uPeople: { value: null }, uBody: { value: null }, uHalf: { value: null }, uStep: { value: new THREE.Vector2() }, uReady: { value: 0 }, uAcross: { value: 1 } });
     this.average = passes.material(placeFragment, { uSplit: { value: null }, uBefore: { value: null }, uStep: { value: new THREE.Vector2() }, uAcross: { value: 1 }, uFollow: { value: .3 } });
     this.resolve = passes.material(resolveFragment, { uNear: { value: null }, uSplit: { value: this.split.texture }, uPlace: { value: null }, uBody: { value: null }, uPeople: { value: null }, uReady: { value: 1 }, uPresence: { value: 0 }, uTime: { value: 0 } });
   }
@@ -151,8 +151,9 @@ export class Depth {
     if (this.presence > 0) {
       const d = this.divide.uniforms, p = this.average.uniforms;
       d.uNear.value = this.near.read.texture; d.uPeople.value = feed.people; d.uBody.value = feed.body; d.uReady.value = 1;
-      d.uAcross.value = 1; d.uStep.value.set(1 / SPLIT_SIZE[0], 0); passes.draw(this.divide, this.half);
-      d.uAcross.value = 0; d.uStep.value.set(0, 1 / SPLIT_SIZE[1]); passes.draw(this.divide, this.split);
+      // Not even bound while it is drawn into: WebGL then refuses the whole draw.
+      d.uHalf.value = null; d.uAcross.value = 1; d.uStep.value.set(1 / SPLIT_SIZE[0], 0); passes.draw(this.divide, this.half);
+      d.uHalf.value = this.half.texture; d.uAcross.value = 0; d.uStep.value.set(0, 1 / SPLIT_SIZE[1]); passes.draw(this.divide, this.split);
       p.uSplit.value = this.split.texture; p.uAcross.value = 1; p.uStep.value.set(1 / PLACE_SIZE[0], 0); passes.draw(this.average, this.placeHalf);
       p.uSplit.value = this.placeHalf.texture; p.uBefore.value = this.place.read.texture; p.uAcross.value = 0; p.uStep.value.set(0, 1 / PLACE_SIZE[1]);
       passes.draw(this.average, this.place.write); this.place.swap();

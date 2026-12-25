@@ -227,7 +227,7 @@ export const STRATA_LIVE_STARTS: StrataStart[] = [
 ];
 export const SIGNAL_MAX_POSES = 16;
 
-/** Signal Melt: luma relief is an artistic depth proxy, never measured distance. */
+/** Signal Melt: relief is real relative depth where the depth helper runs, and the picture's brightness where it does not. */
 export const SIGNAL_CONTROLS: LiveControl<SignalKey>[] = [
   { key: 'poseEcho', label: 'Pose echoes', min: 0, max: 1, step: .01, default: .65 },
   { key: 'poseCount', label: 'Number of poses', min: 1, max: SIGNAL_MAX_POSES, step: 1, default: 8 },

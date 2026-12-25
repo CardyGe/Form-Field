@@ -2,10 +2,13 @@
  * Air Bender: people are solid and glowing, and moving throws smoke off them.
  *
  * The smoke is Smoke's own simulation, run without colour so its brightness is how much smoke there is; that is coloured
- * here, thin to dense. The body is drawn over it from the people mask, lit from head to foot.
+ * here, thin to dense. The body is drawn over it from the people mask, lit from head to foot. With Room lines up, the room
+ * behind stands in contour lines of its real depth, and each beat sends light through it from the back wall forward.
  */
 import * as THREE from 'three';
 import { BloomPyramid } from '../rendering/bloom';
+import type { Signals } from '../react/signals';
+import { depthGLSL } from './Depth';
 import type { Look, TrackingFeed } from './look';
 import type { Pair, Passes } from './passes';
 import { BENDER_COLOURS, type LiveSettings } from './settings';
@@ -29,6 +32,8 @@ void main() {
 }`;
 
 const sceneFragment = /* glsl */`
+${depthGLSL}
+uniform float uRoom, uTime, uSweep;
 uniform sampler2D uDye, uPeople, uBody, uCamera, uFlow, uReach; uniform float uReady, uReverse, uGlow; uniform vec3 uSkin[3], uSmoke[3];
 const vec2 MASK_PX = vec2(1. / 320., 1. / 180.);
 // The mask is coarse: averaged over a ring so a solid body has a clean outline.
@@ -42,6 +47,19 @@ float person(vec2 p) {
 }
 float luma(vec2 p) { return dot(texture2D(uCamera, p).rgb, vec3(.299, .587, .114)); }
 vec3 blend(vec3 a, vec3 b, vec3 c, float t) { return t < .5 ? mix(a, b, smoothstep(0., 1., t * 2.)) : mix(b, c, smoothstep(0., 1., t * 2. - 1.)); }
+/** Lines of equal distance. They keep one width on screen however steep the room is, and thin out where they would crowd. */
+vec3 roomLines(vec2 p, vec4 body, float smoke) {
+  vec4 d = depthAt(p); vec2 e = vec2(9. / 16., 1.) / 540., w = e * 2.6;
+  // Averaged a little wider than the depth picture's own points, or a line across a flat wall wobbles.
+  d.r = d.r * .28 + .18 * (depthAt(p + w).r + depthAt(p - w).r + depthAt(p + vec2(w.x, -w.y)).r + depthAt(p + vec2(-w.x, w.y)).r);
+  float level = d.r * 26. - uTime * .12, steep = length(vec2(depthAt(p + vec2(e.x, 0.)).r - depthAt(p - vec2(e.x, 0.)).r, depthAt(p + vec2(0., e.y)).r - depthAt(p - vec2(0., e.y)).r)) * 13.;
+  float off = abs(fract(level) - .5) , wide = max(steep, .012), line = smoothstep(wide * 1.5, wide * .3, off) * (1. - smoothstep(.16, .4, steep)) * smoothstep(.002, .02, steep);
+  // Light runs from the back wall to the camera on the beat, and a slower one always does.
+  float front = exp(-pow(abs(d.r - uSweep) * 9., 2.)) * step(uSweep, 1.4), drift = exp(-pow(abs(d.r - fract(uTime * .07) * 1.5 + .25) * 7., 2.));
+  vec3 colour = mix(uSmoke[1], uSmoke[2], clamp(front + drift * .5, 0., 1.));
+  float near = exp(-max(body.r, 0.) * 4.) * body.a;
+  return colour * line * (.12 + .5 * near + 1.9 * front + .55 * drift) * (1. - .75 * smoke) * (1. - d.a) + colour * front * .035 * (1. - d.a);
+}
 void main() {
   float m = person(vUv), inside = smoothstep(.36, .64, m) * (1. - uReverse);
   vec4 dye = texture2D(uDye, vUv), body = texture2D(uBody, vUv);
@@ -68,6 +86,7 @@ void main() {
   float heat = smoothstep(.003, .014, length(texture2D(uFlow, vUv).rg));
   vec3 lit = skin * (.62 + .38 * deep) * (1. + .75 * fold) * (1. + .5 * heat);
   lit += mix(skin, vec3(1., .92, .8), .5) * heat * .2 * deep;
+  if (uRoom > 0.) smoke += roomLines(vUv, body, veil) * uRoom * 1.6;
   gl_FragColor = vec4(mix(smoke, lit * (.55 + .6 * uGlow) + smoke * .3, inside), inside);
 }`;
 
@@ -92,6 +111,9 @@ export class Bender implements Look {
   private readonly drawn: THREE.WebGLRenderTarget;
   private readonly target: THREE.WebGLRenderTarget;
   private readonly bloom = new BloomPyramid();
+  /** How near the beat's light has come: past 1 it is gone. */
+  private sweep = 9;
+  private beat = 0;
 
   constructor(private readonly passes: Passes, private width: number, private height: number) {
     this.smoke = new Smoke(passes, width, height);
@@ -102,11 +124,17 @@ export class Bender implements Look {
     const colours = () => ({ value: [0, 1, 2].map(() => new THREE.Color()) });
     this.measure = passes.material(reachFragment, { uPrevious: { value: null }, uPeople: { value: null }, uStep: { value: 0 } });
     this.scene = passes.material(sceneFragment, { uDye: { value: null }, uPeople: { value: null }, uBody: { value: null }, uCamera: { value: null }, uFlow: { value: null }, uReach: { value: null },
-      uReady: { value: 0 }, uReverse: { value: 0 }, uGlow: { value: 1 }, uSkin: colours(), uSmoke: colours() });
+      uReady: { value: 0 }, uReverse: { value: 0 }, uGlow: { value: 1 }, uSkin: colours(), uSmoke: colours(), uDepth: { value: null }, uRoom: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 } });
     this.final = passes.material(finalFragment, { uScene: { value: this.drawn.texture }, uTight: { value: null }, uMid: { value: null }, uWide: { value: null }, uGlow: { value: 1 } });
   }
 
   get output(): THREE.Texture { return this.target.texture; }
+
+  setSignals(signals: Signals): void {
+    const pulse = signals['beat.pulse'] ?? 0;
+    if (pulse > .5 && this.beat <= .5) this.sweep = -.25;
+    this.beat = pulse;
+  }
 
   step(seconds: number, time: number, feed: TrackingFeed, settings: LiveSettings): void {
     const b = settings.bender, ready = feed.peopleReady ? 1 : 0;
@@ -121,6 +149,8 @@ export class Bender implements Look {
     }
     const s = this.scene.uniforms, colours = BENDER_COLOURS[b.colours];
     s.uDye.value = this.smoke.density; s.uPeople.value = feed.people; s.uBody.value = feed.body; s.uCamera.value = feed.camera; s.uFlow.value = feed.flow; s.uReach.value = this.reach.read.texture;
+    this.sweep = Math.min(9, this.sweep + seconds * 2.2);
+    s.uDepth.value = feed.depth; s.uRoom.value = b.room; s.uTime.value = time; s.uSweep.value = this.sweep;
     s.uReady.value = ready; s.uReverse.value = feed.reverse ? 1 : 0; s.uGlow.value = b.glow;
     // Hex colours become linear light here (three's colour management).
     (s.uSkin.value as THREE.Color[]).forEach((c, i) => c.set(colours.body[i])); (s.uSmoke.value as THREE.Color[]).forEach((c, i) => c.set(colours.smoke[i]));
