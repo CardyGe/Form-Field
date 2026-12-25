@@ -88,8 +88,9 @@ export class Soften {
   }
   draw(name: string, sigma: number, lines: number, now: THREE.Texture, aspect: number, target: Target, run: Run): THREE.Texture {
     const a = target(name + 'A', lines * aspect, lines), b = target(name + 'B', lines * aspect, lines);
-    // A quarter of the blur first, so the wide one's far-apart reads never comb a sharp edge.
-    for (const wide of [sigma * .25, sigma]) { now = run(this.blur, { uSource: now, uStep: [wide / aspect, 0] }, b); now = run(this.blur, { uSource: now, uStep: [0, wide] }, a); }
+    // A part of the blur first, so the wide one's far-apart reads never comb a sharp edge. That part must itself read less than
+    // a pixel apart, so a wide blur takes one more step to the same width.
+    for (const wide of (sigma * lines > 8 ? [.1, .23, 1] : [.25, 1]).map(k => k * sigma)) { now = run(this.blur, { uSource: now, uStep: [wide / aspect, 0] }, b); now = run(this.blur, { uSource: now, uStep: [0, wide] }, a); }
     return now;
   }
 }
