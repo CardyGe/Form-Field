@@ -311,27 +311,31 @@ try {
     assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
   });
 
+  /** Presses a slider far from its knob, drags a fifth of the line and comes back, leaving it as it was. */
+  const pressSlider = async (slider, where, { upright = false, keeps = true } = {}) => {
+    await slider.scrollIntoViewIfNeeded();
+    const min = Number(await slider.getAttribute('min')), max = Number(await slider.getAttribute('max')), at = async () => (Number(await slider.inputValue()) - min) / (max - min);
+    const box = await slider.boundingBox(), from = await at(), way = from > .5 ? -1 : 1;
+    // Along the line as a fraction of it, and how far off it. The press is far from the knob, with room to drag.
+    const to = (along, off, steps = 5) => page.mouse.move(...(upright ? [box.x + box.width / 2 + off, box.y + box.height * (1 - along)] : [box.x + box.width * along, box.y + box.height / 2 + off]), { steps });
+    const start = way > 0 ? .7 : .3;
+    await to(start, 0, 1); await page.mouse.down(); await sleep(60);
+    assert.equal(await at(), from, `${where}: the press moved it`);
+    await to(start + way * .2, 0);
+    const moved = (await at() - from) * way;
+    await to(start, 120); // well off the line: still held
+    const back = await at();
+    await page.mouse.up(); await sleep(60);
+    assert.ok(moved > .15 && moved < .3, `${where}: a fifth of the line moved it ${moved.toFixed(2)}`);
+    assert.ok(Math.abs(back - from) < .03, `${where}: back at the start it is ${back.toFixed(2)}, not ${from.toFixed(2)}`);
+    if (keeps) assert.ok(await slider.evaluate(el => el === document.activeElement), `${where}: the arrow keys do not have it`);
+  };
   await check('a press anywhere on a slider changes nothing, and the drag moves it from where it is', async () => {
-    const press = async (slider, where) => {
-      await slider.scrollIntoViewIfNeeded();
-      const min = Number(await slider.getAttribute('min')), max = Number(await slider.getAttribute('max')), at = async () => (Number(await slider.inputValue()) - min) / (max - min);
-      const box = await slider.boundingBox(), y = box.y + box.height / 2, from = await at(), way = from > .5 ? -1 : 1;
-      const x = box.x + box.width * (way > 0 ? .7 : .3); // the far side of the line from the knob, with room to drag
-      await page.mouse.move(x, y); await page.mouse.down(); await sleep(60);
-      assert.equal(await at(), from, `${where}: the press moved it`);
-      await page.mouse.move(x + way * box.width * .2, y, { steps: 5 });
-      const moved = (await at() - from) * way;
-      await page.mouse.move(x, y + 120, { steps: 5 }); // well off the line: still held
-      const back = await at();
-      await page.mouse.up(); await sleep(60);
-      assert.ok(moved > .15 && moved < .3, `${where}: a fifth of the line moved it ${moved.toFixed(2)}`);
-      assert.ok(Math.abs(back - from) < .03, `${where}: back at the start it is ${back.toFixed(2)}, not ${from.toFixed(2)}`);
-      assert.ok(await slider.evaluate(el => el === document.activeElement), `${where}: the arrow keys do not have it`);
-    };
     await page.locator('.inspector-tabs').getByRole('button', { name: 'Effects', exact: true }).click();
-    await press(page.getByRole('slider', { name: 'Opacity', exact: true }), 'Create');
+    await pressSlider(page.getByRole('slider', { name: 'Opacity', exact: true }), 'Create');
     await go('Live');
-    await press(page.locator('.live-control input[type="range"]:enabled:visible').first(), 'Camera');
+    await pressSlider(page.locator('.live-control input[type="range"]:enabled:visible').first(), 'Camera');
+    await pressSlider(page.getByRole('slider', { name: 'Projector master', exact: true }), 'Output', { keeps: false });
     await go('Studio');
   });
 
@@ -629,6 +633,11 @@ try {
     await page.keyboard.up('Digit1');
     await waitFor(async () => (await view()).launcher.playing[0] !== first, 'the next clip to land in zone 1', 20000);
     await waitFor(async () => !(await flashing()), 'amber strip 1 to clear');
+  });
+
+  await check('Perform: during a show a press on a fader changes nothing, and the drag moves it from where it is', async () => {
+    await pressSlider(page.getByRole('slider', { name: 'Fader 1', exact: true }), 'Fader 1', { upright: true });
+    await pressSlider(page.getByRole('slider', { name: 'Master', exact: true }), 'Master', { upright: true });
   });
 
   await check('Perform: B blacks out with a clip menu open, and the menu stays open', async () => {
