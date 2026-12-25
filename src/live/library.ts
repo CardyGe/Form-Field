@@ -19,6 +19,8 @@ export interface LibraryLook<K extends string = string> {
   bass: K; beat: K;
   /** Signals it listens to with no link set up, while this control is above 0. */
   hears?: { while: K; signals: readonly string[] };
+  /** It reads feed.depth. */
+  depth?: true;
 }
 export type LibrarySettings<K extends string = string> = Record<K, number> & { palette: string[] };
 
@@ -162,6 +164,119 @@ export const LIBRARY = {
       { label: 'Still water', values: { swell: .12, rain: .12, calm: .85, reflection: 1, response: 1.6, rainbow: .25 }, palette: ICE_FIRE },
     ],
     palette: DEEP_REEF, bass: 'swell', beat: 'glint', hears: { while: 'rain', signals: ['beat.pulse'] },
+  }),
+  statue: look({
+    note: 'People turn to stone, lit by lamps that circle them.',
+    controls: [
+      choose('material', 'Material', ['Plaster', 'Wax', 'Metal']),
+      slide('lamps', 'Lamps', 3, { min: 1, max: 4, step: 1 }),
+      slide('orbit', 'Orbit speed', .35),
+      slide('jump', 'Jump on the beat', .5),
+      slide('reach', 'Light reach', .5),
+      slide('room', 'Room', .3),
+      slide('height', 'Low ↔ High', .25, { min: -1, more: true }),
+      slide('shadow', 'Shadows', .85, { more: true }),
+      slide('relief', 'Relief', .5, { more: true }),
+      slide('detail', 'Faces and folds', .5, { more: true }),
+      slide('glow', 'Glow', .35, { max: 1.5, more: true }),
+    ],
+    starts: [
+      { label: 'Gallery', values: {}, palette: ['#ff8a2a', '#1fb6ff', '#ff2f6d', '#ffd9a0', '#5a4bff', '#050507'] },
+      { label: 'One lamp', values: { lamps: 1, orbit: .25, reach: .7, room: .55, jump: .8, height: .1 }, palette: ['#ffe2bd', '#ffb36b', '#ff8a4a', '#fff1dc', '#ffcf9a', '#060403'] },
+      { label: 'Candle wax', values: { material: 1, lamps: 2, orbit: .2, reach: .55, room: .25, height: -.35, glow: .5 }, palette: ['#ff5a1f', '#ff2a4f', '#ffb03b', '#ff7a5c', '#c41f7a', '#080304'] },
+      { label: 'Liquid metal', values: { material: 2, lamps: 4, orbit: .5, reach: .6, room: .2, relief: .7, glow: .5 }, palette: ELECTRIC },
+    ],
+    palette: ELECTRIC, bass: 'reach', beat: 'glow', hears: { while: 'jump', signals: ['beat.pulse'] }, depth: true,
+  }),
+  sheets: look({
+    note: 'A stack of glass sheets. Each shows whatever is at its own distance.',
+    controls: [
+      slide('count', 'Sheets', 10, { min: 3, max: 16, step: 1 }),
+      slide('gap', 'Gap', .45),
+      slide('turn', 'Turn', .35, { min: -1 }),
+      slide('flow', 'Flow', .2, { min: -1 }),
+      slide('edge', 'Edge light', .7),
+      slide('fill', 'Fill', .35),
+      slide('dots', 'Dots', .45, { more: true }),
+      slide('sway', 'Sway', .4, { more: true }),
+      slide('room', 'Room', .3, { more: true }),
+      slide('glow', 'Glow', .5, { max: 1.5, more: true }),
+    ],
+    starts: [
+      { label: 'Glass', values: {}, palette: ICE_FIRE },
+      { label: 'LED wall', values: { count: 6, gap: .7, dots: 1, fill: .8, edge: .4 }, palette: HOT_SIGNAL },
+      { label: 'Contour', values: { count: 16, gap: .25, dots: 0, fill: .05, edge: 1, room: .6 }, palette: AURORA },
+      { label: 'Tunnel', values: { count: 14, gap: .8, turn: 0, flow: .5, fill: .15, edge: .9, sway: .7 }, palette: SUNSET_RAVE },
+    ],
+    palette: ICE_FIRE, bass: 'gap', beat: 'edge', depth: true,
+  }),
+  pins: look({
+    note: 'A wall of pins, pushed out by whoever stands there.',
+    controls: [
+      choose('shape', 'Pin', ['Square', 'Round', 'Hex']),
+      slide('count', 'Pins', 72, { min: 24, max: 120, step: 1 }),
+      slide('push', 'Push', .6),
+      slide('spring', 'Bounce', .45),
+      slide('wave', 'Waves', .3),
+      slide('turn', 'Turn', .3, { min: -1 }),
+      slide('colour', 'Colour', .6, { more: true }),
+      slide('light', 'Light angle', .3, { more: true }),
+      slide('gap', 'Space between', .15, { more: true }),
+      slide('glow', 'Glow', .2, { max: 1.5, more: true }),
+    ],
+    starts: [
+      { label: 'Bone', values: { colour: .15 }, palette: ['#fff4e2', '#ffb27a', '#7fb8ff', '#ffe9cc', '#ff7a5c', '#0a0a0c'] },
+      { label: 'Keys', values: { count: 48, shape: 0, gap: .3, colour: 1, push: .8, spring: .7 }, palette: CANDY },
+      { label: 'Honeycomb', values: { shape: 2, count: 60, colour: .8, wave: .5, glow: .5 }, palette: ['#ff9d1c', '#ff5e1a', '#ffd23f', '#c23a00', '#ffe9a8', '#0a0502'] },
+      { label: 'Needles', values: { shape: 1, count: 120, gap: .4, push: .9, spring: .25, colour: .9, glow: .6 }, palette: ELECTRIC },
+    ],
+    palette: CANDY, bass: 'wave', beat: 'glow', depth: true,
+  }),
+  orbit: look({
+    note: 'Ribbons of light circle the room, in front of people and behind them.',
+    controls: [
+      slide('rings', 'Ribbons', 5, { min: 1, max: 12, step: 1 }),
+      slide('radius', 'Radius', .55),
+      slide('tilt', 'Tilt', .4),
+      slide('speed', 'Speed', .4, { min: -1 }),
+      slide('width', 'Width', .35),
+      slide('body', 'Light on people', .7),
+      slide('wave', 'Wave', .35, { more: true }),
+      slide('tail', 'Tail', .6, { more: true }),
+      slide('follow', 'Follow people', .7, { more: true }),
+      slide('room', 'Light on the room', .4, { more: true }),
+      slide('glow', 'Glow', .7, { max: 1.5, more: true }),
+    ],
+    starts: [
+      { label: 'Comets', values: {}, palette: HOT_SIGNAL },
+      { label: 'Halo', values: { rings: 3, radius: .4, tilt: .15, speed: .25, tail: 1, wave: .1, width: .25, follow: 1 }, palette: ['#fff0d0', '#ffcf7a', '#ffffff', '#ffb347', '#ffe9c4', '#050302'] },
+      { label: 'Atom', values: { rings: 9, radius: .5, tilt: 1, speed: .7, tail: .5, width: .2 }, palette: ELECTRIC },
+      { label: 'Ribbon dance', values: { rings: 4, radius: .8, tilt: .5, speed: .3, tail: .9, wave: .9, width: .8 }, palette: VAPOR },
+    ],
+    palette: HOT_SIGNAL, bass: 'radius', beat: 'glow', depth: true,
+  }),
+  scan: look({
+    note: 'The room as points of light, drawn by a laser that sweeps through it.',
+    controls: [
+      slide('points', 'Points', .6),
+      slide('sweeps', 'Sweeps', 2, { min: 1, max: 4, step: 1 }),
+      slide('speed', 'Speed', .4, { min: -1 }),
+      slide('beat', 'Sweep on the beat', .6),
+      slide('trail', 'Afterglow', .55),
+      slide('turn', 'Camera', .4),
+      slide('width', 'Width', .3, { more: true }),
+      slide('size', 'Point size', .35, { more: true }),
+      slide('room', 'Room', .6, { more: true }),
+      slide('scatter', 'Scatter', .15, { more: true }),
+      slide('glow', 'Glow', .6, { max: 1.5, more: true }),
+    ],
+    starts: [
+      { label: 'Lidar', values: {}, palette: ['#ff2a3d', '#ff7a1a', '#ffe14d', '#26e07f', '#2f7bff', '#020204'] },
+      { label: 'Green laser', values: { points: .85, sweeps: 1, width: .15, trail: .7, room: 1 }, palette: ['#19ff6a', '#7dff5a', '#d6ffb0', '#00c26b', '#00ffb3', '#010402'] },
+      { label: 'Ghost', values: { points: .9, sweeps: 1, trail: 1, room: .15, turn: .8, size: .2, scatter: .3 }, palette: ICE_FIRE },
+      { label: 'Storm', values: { points: .5, sweeps: 4, speed: .8, trail: .3, scatter: .8, size: .6, glow: 1 }, palette: ELECTRIC },
+    ],
+    palette: NEON_STRATA, bass: 'scatter', beat: 'glow', hears: { while: 'beat', signals: ['beat.pulse'] }, depth: true,
   }),
 } as const;
 

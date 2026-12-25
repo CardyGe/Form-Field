@@ -9,6 +9,8 @@ import { buildInfo } from './build-info.mjs';
 const info = buildInfo();
 const run = (command, args) => execFileSync(command, args, { stdio: 'inherit' });
 console.log(`Packaging Form & Field ${info.version} build ${info.build} (${info.commit}${info.modified ? ', with uncommitted changes' : ''})`);
+// Not in git: the model is 49 MB.
+if (!fs.existsSync(path.resolve('build/depth/depth-helper'))) run('node', ['scripts/build-depth.mjs']);
 run('npm', ['run', 'build']);
 const localElectron = path.resolve('node_modules/electron/dist');
 const distribution = fs.existsSync(path.join(localElectron, 'Electron.app')) ? [`-c.electronDist=${localElectron}`] : [];

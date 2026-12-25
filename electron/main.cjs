@@ -13,6 +13,7 @@ const { pathToFileURL } = require('node:url');
 const crypto = require('node:crypto');
 const live = require('./live.cjs');
 const map = require('./map.cjs');
+const { setupDepth } = require('./depth.cjs');
 const userData = require('./user-data.cjs');
 const installation = require('./installation.cjs');
 const { validateMenuModel, menuTemplate, quitAllowed, CLOSE_WHILE_PLAYING } = require('./menu.cjs');
@@ -41,6 +42,9 @@ let window;
 let manager;
 let liveControl;
 let mapControl;
+let depthControl;
+/** The app's own windows that may use the camera, and ask how near things in its picture are. */
+const cameraWindow = contents => live.isCameraWindow(contents, { studio: () => window, isLiveOutput: c => !!liveControl?.isOutput(c), isMapOutput: c => !!mapControl?.isOutput(c) });
 let installationControl;
 let quitting = false;
 let quitRequested = false;
@@ -269,7 +273,7 @@ function createWindow() {
   const studioURL = devURL ? new URL(devURL).href : pathToFileURL(studioFile).href;
   const session = window.webContents.session;
   // Everything is refused except camera video for this app's own windows: the studio, Live's output, and Map's output (Live in Map).
-  const ours = contents => live.isCameraWindow(contents, { studio: () => window, isLiveOutput: c => !!liveControl?.isOutput(c), isMapOutput: c => !!mapControl?.isOutput(c) });
+  const ours = cameraWindow;
   // The studio window may also listen to sound and MIDI for reactivity; output windows never do.
   const studioWindow = contents => !!contents && !!window && !window.isDestroyed() && contents === window.webContents;
   const studioPermission = (contents, permission, details) => studioWindow(contents) &&
@@ -317,6 +321,7 @@ app.whenReady().then(async () => {
   // Installation mode: on launch with it on, the display is kept awake at once; the studio window then restores the last show.
   installationControl = installation.setupInstallation({ ipcMain, powerSaveBlocker, fs, studio: () => window,
     settingsFile: path.join(app.getPath('userData'), 'installation.json'), logFile: path.join(app.getPath('userData'), 'installation-faults.log') });
+  depthControl = setupDepth({ ipcMain, isOurs: cameraWindow });
   mapControl = map.setupMap({ allowChecks: !app.isPackaged, videoFiles, BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, autosavePath: path.join(app.getPath('userData'), 'map-autosave.formshow'),
     preload: path.join(__dirname, 'preload.cjs'), studio: () => window, open: pageOpener('map-output'), closeLiveOutput: () => liveControl?.closeOutput() });
   setMenu([]);
@@ -333,7 +338,7 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin' || process.env.STUDIO_DEV_URL) { quitRequested = true; if (!closingPromise) void requestClose(); }
 });
-app.on('will-quit', () => installationControl?.stop());
+app.on('will-quit', () => { installationControl?.stop(); depthControl?.stop(); });
 app.on('before-quit', event => {
   if (quitting || !manager) return;
   event.preventDefault(); quitRequested = true; void requestClose();

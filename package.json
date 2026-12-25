@@ -20,6 +20,7 @@
     "package": "node scripts/package.mjs",
     "bench": "env -u ELECTRON_RUN_AS_NODE electron scripts/bench.cjs",
     "build:media": "node scripts/build-media-tools.mjs",
+    "build:depth": "node scripts/build-depth.mjs",
     "test:ui": "npm run build && node scripts/verify-ui.mjs",
     "test:workspace": "npm run build && node scripts/verify-workspace-ui.mjs",
     "test:wall": "npm run build && node scripts/verify-wall-brightness.mjs",
@@ -81,6 +82,13 @@
       {
         "from": "build/media",
         "to": "media",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build/depth",
+        "to": "depth",
         "filter": [
           "**/*"
         ]

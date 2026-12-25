@@ -115,6 +115,18 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
       return () => ipcRenderer.removeListener('studio:live:preview', listener);
     },
   }),
+  // Small camera pictures out, how near everything in them is back. For the camera's own windows; main refuses the rest.
+  depth: Object.freeze({
+    warm: () => ipcRenderer.send('studio:depth:warm'),
+    send: (id, rgba) => ipcRenderer.send('studio:depth:frame', id, rgba),
+    onFound: callback => {
+      if (typeof callback !== 'function') throw new TypeError('Expected a callback.');
+      const listener = (_event, id, depth, ms) => callback(id, depth, ms);
+      ipcRenderer.on('studio:depth:found', listener);
+      return () => ipcRenderer.removeListener('studio:depth:found', listener);
+    },
+    onLost: callback => subscribe('studio:depth:lost', callback),
+  }),
   onExportProgress: callback => {
     if (typeof callback !== 'function') throw new TypeError('Expected a progress callback.');
     const listener = (_event, progress) => callback(progress);

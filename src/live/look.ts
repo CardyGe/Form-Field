@@ -29,6 +29,10 @@ export interface TrackingFeed {
   readonly still: THREE.Texture;
   /** The space around people (see BodyField): r distance to the nearest outline in picture heights, negative inside; gb outward; a anybody there. */
   readonly body: THREE.Texture;
+  /** How near things are, lined up with `camera`; read it with depthGLSL (Depth.ts). Only for looks that ask for it (usesDepth). Without real depth, people stand rounded in front of a plain room. */
+  readonly depth: THREE.Texture;
+  /** 0 to 1: how much of `depth` is real. */
+  readonly depthPresence: number;
   /** Reverse: people stand in front of the picture, so it grows out of them and never lands on them. `camera` is then a stand-in. */
   readonly reverse: boolean;
   /** True on display frames where people were found anew. */

@@ -5,11 +5,13 @@
  */
 import { LiveRenderer } from './LiveRenderer';
 import { LiveSource, type SourceState } from './source';
-import { TestSource, TestMaskProvider } from './test-source';
+import { TestSource, TestDepthProvider, TestMaskProvider } from './test-source';
 import type { FrameSource } from './look';
 import { usesPeople, type LiveSettings } from './settings';
 import type { PeopleStatus } from './MaskProvider';
+import type { DepthProvider } from './DepthProvider';
 import { WorkerMaskProvider } from './WorkerMaskProvider';
+import { HelperDepthProvider } from './HelperDepthProvider';
 
 export class Stage {
   readonly renderer: LiveRenderer;
@@ -29,7 +31,7 @@ export class Stage {
       const pattern = stage.pattern;
       // The synthetic people of the rehearsal patterns are found by the stand-in model, which knows their shapes.
       return pattern ? new TestMaskProvider(() => pattern) : new WorkerMaskProvider();
-    }, options);
+    }, { ...options, makeDepth: () => new SourceDepth(() => stage.pattern) });
     this.camera.onState = state => { if (this.active === this.camera || state.status !== 'idle') this.onState(state); };
     const tick = (now: number) => {
       if (this.gaps.length < 100000) this.gaps.push(now - this.last);
@@ -38,10 +40,12 @@ export class Stage {
       this.raf = requestAnimationFrame(tick);
     };
     // Read-only status for the scripted checks and for support: never any picture.
-    window.__studioTest = { ...window.__studioTest, livePeople: () => this.renderer.peopleDiagnostics(), liveDrawn: () => this.renderer.drawn, liveMeridian: () => this.renderer.meridianReport(),
+    window.__studioTest = { ...window.__studioTest, livePeople: () => this.renderer.peopleDiagnostics(), liveDepth: () => this.renderer.depthDiagnostics(), liveDrawn: () => this.renderer.drawn, liveMeridian: () => this.renderer.meridianReport(),
       liveMidimix: () => this.renderer.midimix, liveSignals: () => Object.keys(this.renderer.signals),
       liveFrames: { mark: () => { this.gaps = []; }, read: () => frameStats(this.gaps) } };
     this.raf = requestAnimationFrame(tick);
+    // The first start on a Mac takes seconds, so it is not left until a look with depth is chosen.
+    window.studio?.depth?.warm();
     this.renderer.start();
   }
 
@@ -101,6 +105,19 @@ export class Stage {
     this.camera.close();
     this.renderer.dispose();
   }
+}
+
+/** The rehearsal pattern's own depth while it plays, and the helper's for a camera or a file. The helper starts with the first of those. */
+class SourceDepth implements DepthProvider {
+  private helper: HelperDepthProvider | null = null;
+  private readonly drawn: TestDepthProvider;
+  constructor(private readonly pattern: () => TestSource | null) { this.drawn = new TestDepthProvider(() => pattern()!); }
+  private get now(): DepthProvider { return this.pattern() ? this.drawn : this.helper ??= new HelperDepthProvider(); }
+  get status() { return this.now.status; }
+  get ready() { return this.now.ready; }
+  latest() { return this.now.latest(); }
+  submit(frame: HTMLVideoElement | HTMLCanvasElement, frameId: number) { this.now.submit(frame, frameId); }
+  dispose() { this.helper?.dispose(); }
 }
 
 /** Frame-rate summary of display-frame gaps in milliseconds. */

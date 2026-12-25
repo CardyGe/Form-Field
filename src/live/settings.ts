@@ -14,14 +14,15 @@ import { MERIDIAN_DEFAULTS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
 import { MERIDIAN_LOOKS, type MeridianLook } from '../meridian/presets';
 import { SEED_SCHEME } from '../meridian/schemes';
 import { isWall, type WallCorners } from './wall';
-import { defaultLibrary, isLibrary, readLibrary, type AllLibrarySettings } from './library';
+import { defaultLibrary, isLibrary, libraryLook, readLibrary, type AllLibrarySettings } from './library';
 
 /** The part of the camera view that paints. 0..1, origin bottom-left. */
 export interface Box { left: number; right: number; bottom: number; top: number }
 export type PaintKey = 'response' | 'strokeLength' | 'bristle' | 'spread' | 'fadeSeconds' | 'colourChange' | 'ground';
 export interface LiveControl<K extends string = PaintKey> { key: K; label: string; min: number; max: number; step: number; default: number; group?: string; description?: string }
 export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope', strata: 'Strata', bender: 'Air Bender',
-  shadows: 'Shadows', dust: 'Dust', slices: 'Time Slice', garden: 'Garden', strings: 'Strings', pool: 'Pool' } as const;
+  shadows: 'Shadows', dust: 'Dust', slices: 'Time Slice', garden: 'Garden', strings: 'Strings', pool: 'Pool',
+  statue: 'Statue', sheets: 'Sheets', pins: 'Pins', orbit: 'Orbit', scan: 'Scan' } as const;
 export type LookKind = keyof typeof LOOK_LABELS;
 export type ReliefKey = 'depth' | 'reach' | 'settle' | 'lightAngle' | 'edgeLight';
 export const RELIEF_CONTROLS: LiveControl<ReliefKey>[] = [
@@ -55,7 +56,7 @@ export const RELIEF_PRESETS: { name: string; settings: ReliefSettings }[] = [
 export type SignalKey = 'poseCount' | 'poseFill' | 'poseEcho' | 'poseSpacing' | 'chargeSeconds' | 'release' | 'halo' | 'vividness' | 'contours' | 'echoSpread' | 'colourChange' | 'maskThreshold' | 'maskSoftness' | 'shift' | 'relief' | 'focus' | 'chroma' | 'memorySeconds' | 'blockSize' | 'tear' | 'response' | 'mix';
 export type StrataLiveKey = 'density' | 'width' | 'fill' | 'shade' | 'glow' | 'spread' | 'flow' | 'colourFlow' | 'push' | 'movement' | 'pivot' | 'angle' | 'centreX' | 'centreY' | 'carry' | 'body' | 'steady' | 'black' | 'dots';
 export type SmokeKey = 'density' | 'emit' | 'smoulder' | 'response' | 'rise' | 'swirl' | 'lifeSeconds' | 'colourChange' | 'vividness';
-export type BenderKey = 'glow' | 'smoke' | 'throw' | 'smoulder' | 'rise' | 'swirl' | 'lifeSeconds';
+export type BenderKey = 'glow' | 'smoke' | 'throw' | 'smoulder' | 'rise' | 'swirl' | 'lifeSeconds' | 'room';
 /** Meridian Live: the Studio's macros it shares, the moves, the interaction mix and how people are read. */
 export const MERIDIAN_LIVE_MACROS = ['macroDensity', 'macroTension', 'macroOrder', 'macroSpeed', 'macroWeight', 'macroHeat', 'macroScale', 'scoreEvolution'] as const;
 export const MERIDIAN_LIVE_MOVES = ['moveNext', 'moveHold', 'moveDrop', 'moveCollapse', 'moveBurst'] as const;
@@ -170,6 +171,7 @@ export const BENDER_CONTROLS: LiveControl<BenderKey>[] = [
   { key: 'rise', label: 'Rise', min: 0, max: 1, step: .01, default: .3 },
   { key: 'swirl', label: 'Calm ↔ Wild', min: 0, max: 1, step: .01, default: .5 },
   { key: 'lifeSeconds', label: 'Smoke life', min: 1, max: 12, step: .5, default: 7 },
+  { key: 'room', label: 'Room lines', min: 0, max: 1, step: .01, default: 0 },
 ];
 /** body: feet to head. smoke: thin to dense. */
 export const BENDER_COLOURS = {
@@ -180,8 +182,8 @@ export const BENDER_COLOURS = {
   white: { label: 'White & red', body: ['#c9d4e6', '#eef3ff', '#ffffff'], smoke: ['#6a0010', '#ff1a2e', '#ff8a5c'] },
 } as const satisfies Record<string, { label: string; body: [string, string, string]; smoke: [string, string, string] }>;
 export type BenderColours = keyof typeof BENDER_COLOURS;
-/** Starting points: every control except Body glow and the colours. */
-export const BENDER_STARTS: { label: string; values: Record<Exclude<BenderKey, 'glow'>, number> }[] = [
+/** Starting points: every control except Body glow, Room lines and the colours. */
+export const BENDER_STARTS: { label: string; values: Record<Exclude<BenderKey, 'glow' | 'room'>, number> }[] = [
   { label: 'Air', values: { smoke: .7, throw: 2.2, smoulder: .15, rise: .3, swirl: .5, lifeSeconds: 7 } },
   { label: 'Fire', values: { smoke: .9, throw: 1.4, smoulder: .7, rise: 1, swirl: .7, lifeSeconds: 3 } },
   { label: 'Water', values: { smoke: .8, throw: 3, smoulder: 0, rise: 0, swirl: .2, lifeSeconds: 9 } },
@@ -406,6 +408,9 @@ export function chooseDisplay(displays: { id: number; primary: boolean }[], curr
 export function usesPeople(settings: LiveSettings): boolean {
   return settings.reverse.on || isLibrary(settings.look) || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
+
+/** Looks that want to know how near things are. */
+export const usesDepth = (settings: LiveSettings): boolean => settings.look === 'signal' || (settings.look === 'bender' && settings.bender.room > 0) || (isLibrary(settings.look) && libraryLook(settings.look).depth === true);
 
 /** In Reverse a camera lined up with the wall sees the picture itself, so its left is the picture's left. One that is not may face the people. */
 export const mirrored = (settings: LiveSettings): boolean => settings.mirror && !(settings.reverse.on && settings.reverse.wall);

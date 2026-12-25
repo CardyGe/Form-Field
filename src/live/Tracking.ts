@@ -5,9 +5,11 @@
 import * as THREE from 'three';
 import type { Passes, Pair } from './passes';
 import type { FrameSource, TrackingFeed } from './look';
-import { mirrored, usesPeople, type LiveSettings } from './settings';
+import { mirrored, usesDepth, usesPeople, type LiveSettings } from './settings';
 import { bodySlopeFragment, cameraFragment, flowFragment, lumaFragment, smoothFragment, standInFragment, wallSeenFragment, wallShownFragment } from './tracking-shaders';
 import type { MaskProvider, PeopleStatus } from './MaskProvider';
+import type { DepthProvider } from './DepthProvider';
+import { Depth } from './Depth';
 import { People } from './People';
 import { BODY_SIZE, BodyField } from './BodyField';
 import { pictureToCamera } from './wall';
@@ -79,7 +81,13 @@ export class Tracking implements TrackingFeed {
   /** Seconds of capped display time, for the slow memory. */
   private clock = 0;
 
-  constructor(private readonly passes: Passes, private readonly makeProvider?: () => MaskProvider) {
+  /** Made when a look first wants depth, and kept: looks come and go, the helper does not. */
+  private depthStage: Depth | null = null;
+  private depthProvider: DepthProvider | null = null;
+  private depthFrame = -1;
+  private depthMasks = -1;
+
+  constructor(private readonly passes: Passes, private readonly makeProvider?: () => MaskProvider, private readonly makeDepth?: () => DepthProvider) {
     this.frames = passes.pair(...CAMERA_SIZE);
     this.flows = passes.pair(...FLOW_SIZE);
     this.lumas = passes.pair(...LUMA_SIZE);
@@ -101,6 +109,10 @@ export class Tracking implements TrackingFeed {
   }
 
   get people(): THREE.Texture { return this.peopleStage.people; }
+  get depth(): THREE.Texture { return this.depthStage?.texture ?? this.field.texture; }
+  get depthPresence(): number { return this.depthStage?.presence ?? 0; }
+  /** For the scripted checks and diagnostics. */
+  get depthReport() { return { status: this.depthProvider?.status ?? null, found: this.depthStage?.found ?? 0, target: this.depthStage?.target ?? null }; }
   get still(): THREE.Texture { return this.peopleStage.still; }
   get peopleReady(): boolean { return this.provider !== null && this.peopleStage.ready; }
   get peopleStatus(): PeopleStatus { return this.provider?.status ?? NOT_STARTED; }
@@ -169,7 +181,7 @@ export class Tracking implements TrackingFeed {
       if (h) warp.set(...h); else warp.identity();
       const back = h && invert(h);
       if (back) (this.showing.uniforms.uToPicture.value as THREE.Matrix3).set(...back);
-      this.primed = false; this.stillFlow(); this.field.reset();
+      this.primed = false; this.stillFlow(); this.field.reset(); this.depthStage?.reset();
     }
     if (this.levels && this.providerElement !== source.element) this.levels = null;
     const wall = this.reverse && settings.reverse.wall && settings.source.kind === 'camera' ? this.levels : null;
@@ -188,6 +200,22 @@ export class Tracking implements TrackingFeed {
     this.providerElement = source.element;
     const before = this.frameId, restartsBefore = this.restarts;
     this.analyse(source, settings);
+    this.followPeopleFrame(settings, step, before, restartsBefore);
+    this.stepDepth(settings, step);
+  }
+
+  /** How near things are, after people: their outline keeps its edges. Its own provider, so trouble with either leaves the other alone. */
+  private stepDepth(settings: LiveSettings, step: number): void {
+    if (!usesDepth(settings)) return;
+    if (!this.depthStage) { this.depthStage = new Depth(this.passes); try { this.depthProvider = this.makeDepth?.() ?? null; } catch { this.depthProvider = null; } }
+    // Lined up with the wall, the camera sees the picture itself, and depth would be read out of the artwork.
+    const provider = this.reverse && settings.reverse.wall ? null : this.depthProvider, { masks } = this.peopleStage;
+    if (provider && this.element && this.frameId >= 0 && this.frameId !== this.depthFrame) { this.depthFrame = this.frameId; provider.submit(this.element, this.epoch * EPOCH + this.frameId); }
+    this.depthStage.update(step, provider, this.epoch * EPOCH, { people: this.people, body: this.field.texture, mirror: mirrored(settings), warp: this.copy.uniforms.uWarp.value as THREE.Matrix3, changed: masks !== this.depthMasks || this.peopleStage.presence < 1 });
+    this.depthMasks = masks;
+  }
+
+  private followPeopleFrame(settings: LiveSettings, step: number, before: number, restartsBefore: number): void {
     if (!this.provider) return;
     this.clock += step;
     const newFrame = this.frameId !== before && this.frameId >= 0;
@@ -254,7 +282,7 @@ export class Tracking implements TrackingFeed {
       // No camera, or a different one: the last frame and its movement no longer mean anything.
       if (this.primed || this.moving) this.reset();
       // People from the old source never carry over.
-      if ((ready ? element : null) !== this.element) { this.epoch++; this.peopleStage.reset(); this.field.reset(); }
+      if ((ready ? element : null) !== this.element) { this.epoch++; this.peopleStage.reset(); this.field.reset(); this.depthStage?.reset(); }
       this.element = ready ? element : null;
       this.frameId = -1;
       this.sourceTexture?.dispose();
@@ -297,6 +325,7 @@ export class Tracking implements TrackingFeed {
   dispose(): void {
     this.sourceTexture?.dispose();
     this.provider?.dispose(); this.provider = null;
+    this.depthProvider?.dispose(); this.depthStage?.dispose();
     this.peopleStage.dispose(); this.standInTarget?.dispose();
     for (const item of [this.frames, this.flows, this.lumas, this.average, this.raw, this.copy, this.measure, this.smooth, this.zero, this.field, this.slope, this.standIn, this.seen, this.shown, this.seeing, this.showing]) item.dispose();
   }

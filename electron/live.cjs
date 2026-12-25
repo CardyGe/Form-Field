@@ -2,7 +2,8 @@
 
 // Live mode in the main process: camera permission, the artwork window, and
 // the relay between it and the studio window. Camera video never passes
-// through here; only settings and a small preview picture do.
+// through here; only settings and a small preview picture do. (Looks with
+// depth send small camera pictures to depth.cjs, which never keeps them.)
 
 /** A permission request: only camera video, only from this app's own windows. */
 function allowPermission(permission, details, isOurWindow, isStudioWindow = false) {

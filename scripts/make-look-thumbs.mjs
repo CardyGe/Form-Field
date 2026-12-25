@@ -13,12 +13,13 @@ const RECIPES = {
   paint: { at: 4 }, smoke: { at: 4.4 }, relief: { at: 4 }, signal: { at: 4.4 }, morphogen: { at: 8, scene: 'three' }, meridian: { at: 7, scene: 'three' },
   kaleidoscope: { at: 4 }, strata: { at: 4.4 }, bender: { at: 4.4 },
   shadows: { at: 4.4 }, dust: { at: 4.2, set: { size: .5 } }, slices: { at: 4.7 }, garden: { at: 4.4, set: { size: .6 } }, strings: { at: 4.4, set: { count: 40, width: .5 } }, pool: { at: 4.4 },
+  statue: { at: 4.4 }, sheets: { at: 4.4 }, pins: { at: 4.4, set: { count: 48 } }, orbit: { at: 4.4 }, scan: { at: 4.4, set: { size: .6 } },
 };
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',').filter(Boolean);
 for (const id of only ?? []) if (!(id in RECIPES)) throw new Error('No recipe for ' + id);
 const chosen = Object.fromEntries(Object.entries(RECIPES).filter(([id]) => !only || only.includes(id)));
 await fs.mkdir(out, { recursive: true }); await fs.mkdir(assets, { recursive: true });
-await build({ stdin: { contents: "export {LiveRenderer} from './src/live/LiveRenderer';export {TestSource,TestMaskProvider} from './src/live/test-source';export {defaultLiveSettings} from './src/live/settings';", resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'live.js'), logLevel: 'error' });
+await build({ stdin: { contents: "export {LiveRenderer} from './src/live/LiveRenderer';export {TestSource,TestMaskProvider,TestDepthProvider} from './src/live/test-source';export {defaultLiveSettings} from './src/live/settings';", resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'live.js'), logLevel: 'error' });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><meta charset="utf-8">');
 await fs.writeFile(path.join(out, 'main.cjs'), `const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'profile'))});app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:640,height:400,webPreferences:{backgroundThrottling:false,contextIsolation:true}});w.loadFile(${JSON.stringify(path.join(out, 'index.html'))});});`);
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
@@ -33,7 +34,7 @@ try {
     for (const [look, recipe] of Object.entries(recipes)) {
       const canvas = document.createElement('canvas'), source = new m.TestSource(); source.figure = true;
       if (recipe.scene) source.crowd = recipe.scene; else source.signalDemo = true;
-      const renderer = new m.LiveRenderer(canvas, source, () => new m.TestMaskProvider(() => source), { preserveDrawingBuffer: true }), settings = m.defaultLiveSettings();
+      const renderer = new m.LiveRenderer(canvas, source, () => new m.TestMaskProvider(() => source), { preserveDrawingBuffer: true, makeDepth: () => new m.TestDepthProvider(() => source) }), settings = m.defaultLiveSettings();
       settings.look = look; settings.mirror = false; Object.assign(settings[look] ?? {}, recipe.set); renderer.settings = settings;
       for (let i = 0; i < recipe.at * 60; i++) { clock += 1000 / 60; source.advance(1 / 60); renderer.frame(1 / 60); if (i % 20 === 0) await new Promise(r => setTimeout(r)); }
       const small = new OffscreenCanvas(240, 120), g = small.getContext('2d'); g.imageSmoothingQuality = 'high';

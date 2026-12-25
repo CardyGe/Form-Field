@@ -2,6 +2,7 @@
  * A synthetic camera for development, scripted checks, and the Signal demo.
  */
 import type { FrameSource } from './look';
+import { DEPTH_SIZE, type DepthMap, type DepthProvider } from './DepthProvider';
 import { READY_MS, type Mask, type MaskProvider, type PeopleStatus } from './MaskProvider';
 
 export const TEST_FPS = 30;
@@ -287,6 +288,37 @@ export class TestMaskProvider implements MaskProvider {
   }
   latest(): Mask | null { return this.mask; }
   dispose(): void { this.disposed = true; }
+}
+
+/** A stand-in for the depth helper: a floor that comes nearer, a wall, and each drawn person as near as they are tall, rounded. */
+export class TestDepthProvider implements DepthProvider {
+  readonly status = { state: 'running', ms: 1 } as const;
+  private map: DepthMap | null = null;
+  private context: OffscreenCanvasRenderingContext2D | null = null;
+  /** For checks: the helper stops answering. */
+  paused = false;
+  constructor(private readonly source: () => TestSource) {}
+  get ready(): boolean { return this.map !== null && !this.paused; }
+  submit(_frame: HTMLVideoElement | HTMLCanvasElement, frameId: number): void {
+    if (this.paused) return;
+    const [w, h] = DEPTH_SIZE, c = this.context ??= new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!, source = this.source();
+    const grey = (v: number) => { const n = Math.round(Math.min(1, Math.max(0, v)) * 255); return `rgb(${n},${n},${n})`; };
+    const room = c.createLinearGradient(0, 0, 0, h); room.addColorStop(0, grey(.12)); room.addColorStop(.6, grey(.14)); room.addColorStop(1, grey(.5));
+    c.filter = 'none'; c.fillStyle = room; c.fillRect(0, 0, w, h);
+    c.filter = 'blur(1.5px)';
+    const rounded = (x: number, y: number, height: number, near: number) => {
+      const across = c.createRadialGradient(x * w, (1 - y) * h - height * h * .1, 0, x * w, (1 - y) * h - height * h * .1, height * h * .5);
+      across.addColorStop(0, grey(near + .07)); across.addColorStop(.35, grey(near)); across.addColorStop(1, grey(near + .05)); c.fillStyle = across;
+    };
+    if (source.crowd) for (const f of [...source.crowdFigures()].sort((a, b) => a.height - b.height)) { rounded(f.x, f.y, f.height, .3 + f.height * .75); drawFigure(c, f, w, h); }
+    else if (source.figure) { const f = source.figurePlace(); rounded(f.x, f.y, f.height, .72); source.drawPeople(c, w, h, false); }
+    else { c.fillStyle = grey(.7); source.drawPeople(c, w, h, false); }
+    const { data } = c.getImageData(0, 0, w, h), near = new Float16Array(w * h);
+    for (let i = 0; i < near.length; i++) near[i] = data[i * 4] / 255 * 5;
+    this.map = { data: new Uint16Array(near.buffer), frameId };
+  }
+  latest(): DepthMap | null { return this.map; }
+  dispose(): void {}
 }
 
 /** A person-shaped silhouette in the current fill style. */

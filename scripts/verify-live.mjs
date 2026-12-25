@@ -20,7 +20,7 @@ await fs.mkdir(out, { recursive: true });
 await build({ stdin: { contents: `export {LiveRenderer} from './src/live/LiveRenderer';
 export {installLiveChecks} from './src/live/live-checks';
 export {MeridianGovernor} from './src/meridian/governor';
-export {TestSource, TestMaskProvider, CROWD_SCENES} from './src/live/test-source';
+export {TestSource, TestMaskProvider, TestDepthProvider, CROWD_SCENES} from './src/live/test-source';
 export {defaultLiveSettings, RELIEF_PRESETS, STRATA_LIVE_STARTS, BENDER_STARTS, BENDER_COLOURS} from './src/live/settings';
 export {LIBRARY_KINDS} from './src/live/library';
 export {recolourGLSL, setRamp} from './src/live/recolour';
@@ -67,7 +67,7 @@ try {
         const first = new m.TestSource(); first.figure = !!options.figure;
         const holder = { source: first }, made = { providers: 0 };
         const frames = { get element() { return holder.source.element; }, get frameId() { return holder.source.frameId; } };
-        const renderer = m.installLiveChecks(new m.LiveRenderer(canvas, frames, () => { made.providers++; return made.provider = new m.TestMaskProvider(() => holder.source); }));
+        const renderer = m.installLiveChecks(new m.LiveRenderer(canvas, frames, () => { made.providers++; return made.provider = new m.TestMaskProvider(() => holder.source); }, { makeDepth: () => made.depth = new m.TestDepthProvider(() => holder.source) }));
         const settings = m.defaultLiveSettings(); settings.quality = 720; change?.(settings); renderer.settings = settings;
         const current = { get source() { return holder.source; }, renderer, canvas, made,
           swap() { const next = new m.TestSource(); next.figure = holder.source.figure; holder.source = next; return next; } };

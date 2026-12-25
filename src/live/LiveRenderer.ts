@@ -11,6 +11,7 @@ import { capStep } from './maths';
 import { defaultLiveSettings, type LiveSettings } from './settings';
 import type { FrameSource } from './look';
 import type { MaskProvider } from './MaskProvider';
+import type { DepthProvider } from './DepthProvider';
 import { Tracking, FLOW_SIZE } from './Tracking';
 import { Paint } from './Paint';
 import { Signal } from './Signal';
@@ -29,6 +30,11 @@ import { Slices } from './Slices';
 import { Garden } from './Garden';
 import { Strings } from './Strings';
 import { Pool } from './Pool';
+import { Statue } from './Statue';
+import { Sheets } from './Sheets';
+import { Pins } from './Pins';
+import { Orbit } from './Orbit';
+import { Scan } from './Scan';
 import { WallLimiterGl } from '../map/wall-limiter-gl';
 import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limiter';
 import { MERIDIAN_DEFAULTS } from '../meridian/parameters';
@@ -42,7 +48,8 @@ import type { Signals } from '../react/signals';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope, strata: Strata, bender: Bender,
-  shadows: Shadows, dust: Dust, slices: Slices, garden: Garden, strings: Strings, pool: Pool };
+  shadows: Shadows, dust: Dust, slices: Slices, garden: Garden, strings: Strings, pool: Pool,
+  statue: Statue, sheets: Sheets, pins: Pins, orbit: Orbit, scan: Scan };
 const CONTEXT_LOST = 'the graphics card reset; the limiter starts again as soon as it is back';
 /** Meridian on the Live output, with its guard on, keeps to the same flash rule as the wall in Map, at Flash Guard's default strictness. */
 const MERIDIAN_HOLDS = limiterScales({ safetyMaxFlashes: MERIDIAN_DEFAULTS.safetyMaxFlashes, safetyRedLimit: MERIDIAN_DEFAULTS.safetyRedLimit });
@@ -170,7 +177,7 @@ export class LiveRenderer {
   framesDrawn = 0;
 
   /** preserveDrawingBuffer: keep the picture after it is shown, so Map's compositor can copy this canvas (Live in Map). */
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly source: FrameSource, makeProvider?: () => MaskProvider, options: { preserveDrawingBuffer?: boolean; limitFlashes?: boolean; projects?: boolean } = {}) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly source: FrameSource, makeProvider?: () => MaskProvider, options: { preserveDrawingBuffer?: boolean; limitFlashes?: boolean; projects?: boolean; makeDepth?: () => DepthProvider } = {}) {
     this.projects = options.projects === true;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: options.preserveDrawingBuffer === true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
@@ -185,7 +192,7 @@ export class LiveRenderer {
       this.flashTarget = new THREE.WebGLRenderTarget(64, 36, { type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false });
       this.flashTarget.texture.colorSpace = THREE.NoColorSpace;
     }
-    this.tracking = new Tracking(this.passes, makeProvider);
+    this.tracking = new Tracking(this.passes, makeProvider, options.makeDepth);
     this.trackingView = this.passes.material(trackingViewFragment, { uCamera: { value: null }, uFlow: { value: null }, uBox: { value: new THREE.Vector4(0, 1, 0, 1) } });
     this.scratch = this.passes.target(1, 1);
     this.counted.since = performance.now();
@@ -550,6 +557,9 @@ export class LiveRenderer {
     const t = this.tracking.peopleTargets;
     return { status: this.tracking.peopleStatus, ready: this.tracking.peopleReady, masks: t.masks, delegate: (t.provider as { delegate?: string } | null)?.delegate ?? '', roomCaptured: this.tracking.roomCaptured };
   }
+
+  /** Read-only depth state: never any picture. */
+  depthDiagnostics(): { status: unknown; found: number; presence: number } { const { status, found } = this.tracking.depthReport; return { status, found, presence: this.tracking.depthPresence }; }
 
   signalInteraction(): {energy:number;charge:number;burst:number} | null { return this.look instanceof Signal ? this.look.readGesture() : null; }
 

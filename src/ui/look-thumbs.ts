@@ -15,5 +15,10 @@ import slices from './assets/looks/slices.jpg';
 import garden from './assets/looks/garden.jpg';
 import strings from './assets/looks/strings.jpg';
 import pool from './assets/looks/pool.jpg';
+import statue from './assets/looks/statue.jpg';
+import sheets from './assets/looks/sheets.jpg';
+import pins from './assets/looks/pins.jpg';
+import orbit from './assets/looks/orbit.jpg';
+import scan from './assets/looks/scan.jpg';
 
-export const LOOK_THUMBS: Record<LookKind, string> = { paint, smoke, relief, signal, morphogen, meridian, kaleidoscope, strata, bender, shadows, dust, slices, garden, strings, pool };
+export const LOOK_THUMBS: Record<LookKind, string> = { paint, smoke, relief, signal, morphogen, meridian, kaleidoscope, strata, bender, shadows, dust, slices, garden, strings, pool, statue, sheets, pins, orbit, scan };

@@ -193,6 +193,7 @@ export interface StudioBridge {
   onBeforeClose(callback: () => Promise<void>): () => void;
   onExportProgress(callback: (progress: ExportProgress) => void): () => void;
   live: LiveBridge;
+  depth: DepthBridge;
   map: MapBridge;
   /** Installation mode: absent in older builds. */
   installation?: InstallationBridge;
@@ -220,6 +221,17 @@ export interface InstallationBridge {
   set(settings: InstallationSettings): Promise<{ settings: InstallationSettings; running: boolean }>;
   /** Records one fault string. Resolves false if it was not plain text. */
   log(text: string): Promise<boolean>;
+}
+/** How near everything in the camera's picture is: see electron/depth.cjs. */
+export interface DepthBridge {
+  /** Gets the helper ready before the first picture. */
+  warm(): void;
+  /** 364 × 210 RGBA. */
+  send(id: number, rgba: Uint8Array): void;
+  /** Float16 values, row 0 at the top. Bigger is nearer. */
+  onFound(callback: (id: number, depth: Uint8Array, ms: number) => void): () => void;
+  /** The picture sent will not be answered. `final`: nor will any other. */
+  onLost(callback: (final: boolean) => void): () => void;
 }
 export interface LiveBridge {
   /** The saved settings as stored, or null. Pass the result through validateLiveSettings. */

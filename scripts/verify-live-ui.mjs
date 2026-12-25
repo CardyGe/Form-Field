@@ -324,7 +324,7 @@ try {
     const tiles = page.getByRole('group', { name: 'Looks' }).getByRole('button');
     assert.equal(await tiles.count(), await page.getByLabel('Look', { exact: true }).locator('option').count());
     assert.ok(await tiles.locator('img').evaluateAll(list => list.every(i => i.complete && i.naturalWidth === 240)), 'a look has no picture');
-    for (const [name, look] of [['Shadows', 'shadows'], ['Dust', 'dust'], ['Time Slice', 'slices'], ['Strings', 'strings'], ['Pool', 'pool'], ['Garden', 'garden']]) {
+    for (const [name, look] of [['Shadows', 'shadows'], ['Dust', 'dust'], ['Time Slice', 'slices'], ['Strings', 'strings'], ['Pool', 'pool'], ['Statue', 'statue'], ['Sheets', 'sheets'], ['Pins', 'pins'], ['Orbit', 'orbit'], ['Scan', 'scan'], ['Garden', 'garden']]) {
       await tiles.filter({ hasText: name }).click();
       assert.equal(await page.getByLabel('Look', { exact: true }).inputValue(), look);
       await until(() => lit(page, preview(page)), v => v > .02, `${name} stayed dark`, 160);
