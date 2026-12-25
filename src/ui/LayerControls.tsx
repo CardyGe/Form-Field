@@ -174,23 +174,13 @@ export const MotionRows = createContext<{ open: string | null; /** Whether a set
 /** A whole-number control over the six palette swatches (0 may mean "none"), as its description says. */
 const isSwatchControl = (d: ParameterDefinition) => d.step === 1 && d.max === 6 && d.min <= 1 && /palette swatch|1–6/i.test(d.description ?? '');
 
-/** One setting's slider: ordinary drags and keys land on its step, and holding Shift moves it at a tenth of the speed. */
+/** One setting's slider: ordinary drags and keys land on its step, and holding Shift moves it at a tenth of the speed (drags: slider-grab.ts). */
 export function Slider({ definition: d, value, label, id, title, disabled, onChange, onDoubleClick, onStart, onEnd }: { definition: ParameterDefinition; value: number; label: string; id?: string; title: string; disabled?: boolean; onChange: (n: number) => void; onDoubleClick: () => void; onStart: () => void; onEnd: () => void }) {
   const fineBy = fineStep(d), percent = (value - d.min) / (d.max - d.min) * 100;
   // The slider itself steps in the fine step so fine values are representable; ordinary drags and keys still land on d.step.
   const snapFine = (n: number) => snapParameter(d, n, fineBy);
-  const fine = useRef<{ x: number; value: number } | null>(null), latest = useRef(value);
-  latest.current = value;
   return <input id={id} aria-label={label} disabled={disabled} type="range" min={d.min} max={d.max} step={fineBy} value={value} style={{ '--fill': `${percent}%` } as CSSProperties} title={title}
-    onPointerDown={() => { fine.current = null; onStart(); }}
-    onPointerMove={e => {
-      // Holding Shift during a drag moves the value at a tenth of the pointer's speed, from where Shift went down.
-      if (!(e.buttons & 1) || !e.shiftKey) { fine.current = null; return; }
-      if (!fine.current) { fine.current = { x: e.clientX, value: latest.current }; return; }
-      const next = snapFine(fine.current.value + (e.clientX - fine.current.x) / e.currentTarget.getBoundingClientRect().width * (d.max - d.min) * .1);
-      if (next !== latest.current) onChange(next);
-    }}
-    onPointerUp={() => { fine.current = null; onEnd(); }} onPointerCancel={() => { fine.current = null; onEnd(); }}
+    onPointerDown={onStart} onPointerUp={onEnd} onPointerCancel={onEnd}
     onDoubleClick={onDoubleClick}
     onKeyDown={e => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -198,7 +188,7 @@ export function Slider({ definition: d, value, label, id, title, disabled, onCha
       const by = e.shiftKey ? fineBy : d.step;
       onChange(snapFine(value + (['ArrowRight', 'ArrowUp'].includes(e.key) ? by : -by)));
     }}
-    onKeyUp={onEnd} onChange={e => { if (!fine.current) onChange(snapParameter(d, Number(e.target.value))); }} />;
+    onKeyUp={onEnd} onChange={e => onChange(snapParameter(d, Number(e.target.value), (e.nativeEvent as MouseEvent).shiftKey ? fineBy : d.step))} />;
 }
 
 export function Parameter({ definition: d, value, animated, onChange, onAnimate, onStart, onEnd, extra, readOnly = false, motionKey = d.key }: { /** The setting's name in the layer's motion, where that is not its key. */ motionKey?: string; definition: ParameterDefinition; value: number; animated: boolean; onChange: (n: number) => void; onAnimate?: () => void; onStart: () => void; onEnd: () => void; extra?: ReactNode; readOnly?: boolean }) {

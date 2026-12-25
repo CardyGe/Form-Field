@@ -311,6 +311,30 @@ try {
     assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
   });
 
+  await check('a press anywhere on a slider changes nothing, and the drag moves it from where it is', async () => {
+    const press = async (slider, where) => {
+      await slider.scrollIntoViewIfNeeded();
+      const min = Number(await slider.getAttribute('min')), max = Number(await slider.getAttribute('max')), at = async () => (Number(await slider.inputValue()) - min) / (max - min);
+      const box = await slider.boundingBox(), y = box.y + box.height / 2, from = await at(), way = from > .5 ? -1 : 1;
+      const x = box.x + box.width * (way > 0 ? .7 : .3); // the far side of the line from the knob, with room to drag
+      await page.mouse.move(x, y); await page.mouse.down(); await sleep(60);
+      assert.equal(await at(), from, `${where}: the press moved it`);
+      await page.mouse.move(x + way * box.width * .2, y, { steps: 5 });
+      const moved = (await at() - from) * way;
+      await page.mouse.move(x, y + 120, { steps: 5 }); // well off the line: still held
+      const back = await at();
+      await page.mouse.up(); await sleep(60);
+      assert.ok(moved > .15 && moved < .3, `${where}: a fifth of the line moved it ${moved.toFixed(2)}`);
+      assert.ok(Math.abs(back - from) < .03, `${where}: back at the start it is ${back.toFixed(2)}, not ${from.toFixed(2)}`);
+      assert.ok(await slider.evaluate(el => el === document.activeElement), `${where}: the arrow keys do not have it`);
+    };
+    await page.locator('.inspector-tabs').getByRole('button', { name: 'Effects', exact: true }).click();
+    await press(page.getByRole('slider', { name: 'Opacity', exact: true }), 'Create');
+    await go('Live');
+    await press(page.locator('.live-control input[type="range"]:enabled:visible').first(), 'Camera');
+    await go('Studio');
+  });
+
   await check('⌘S writes the named file, and the top bar reads Saved until the next edit', async () => {
     const file = path.join(out, 'saved.formfield');
     await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, file);

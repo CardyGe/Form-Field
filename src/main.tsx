@@ -13,8 +13,10 @@ import './ui/shell/map.css';
 import './ui/shell/effects.css';
 import './ui/shell/camera.css';
 import './ui/styles.css';
+import { installSliderGrab } from './ui/slider-grab';
 import { applyTheme, makeTheme } from './ui/theme';
 
 applyTheme(makeTheme({ base: '#121110', accent: '#ff6a2b', contrast: 0.5 }));
+installSliderGrab();
 
 createRoot(document.getElementById('root')!).render(location.hash === '#live-output' ? <LiveOutput /> : location.hash === '#map-output' ? <MapOutput /> : <React.StrictMode><App /></React.StrictMode>);
