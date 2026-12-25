@@ -98,7 +98,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
             <button className="secondary-button live-wide" disabled={live.outputOpen} onClick={() => fileInput.current?.click()}>Use a video file</button>
             {s.source.kind === 'camera' && ['lost', 'none', 'error'].includes(state.status) && <button className="secondary-button live-wide" onClick={live.retry}>Try the camera again</button>}
           </div>
-          {!s.reverse.on && <LiveCheck help="On when the camera faces the people"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror</LiveCheck>}
+          {!(s.reverse.on && s.reverse.wall) && <LiveCheck help="On when the camera faces the people"><input aria-label="Mirror" type="checkbox" checked={s.mirror} onChange={e => set({ mirror: e.target.checked })} />Mirror</LiveCheck>}
           <LiveCheck help="For a camera and projector behind people, facing the wall. The picture grows out of them and never lands on them. Opening the output takes the wall dark, then white, for a moment to line up: keep people out of the picture until it has."><input aria-label="Reverse" type="checkbox" checked={s.reverse.on} onChange={e => { if (live.view === 'wall') live.setView('art'); setReverse({ on: e.target.checked }); }} />Reverse</LiveCheck>
           {s.reverse.on && <>
             <Slider label="Gap" value={s.reverse.gap} min={REVERSE_GAP.min} max={REVERSE_GAP.max} step={.005} reset={REVERSE_GAP.default} onChange={gap => setReverse({ gap })} />

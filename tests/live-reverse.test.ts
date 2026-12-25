@@ -54,13 +54,18 @@ test('Reverse loads off from old settings, keeps a good wall and drops a bad one
   assert.equal(validateLiveSettings({ reverse: { on: 'yes', wall: [[0, 0]] } }).reverse.on, false);
   assert.equal(validateLiveSettings({ reverse: { on: true, wall: [[0, 0], [0, 0], [0, 0], [0, 0]] } }).reverse.wall, null);
 });
-test('in Reverse every look finds people, and nothing mirrors, forgets a still person or trusts an empty room', () => {
+test('in Reverse every look finds people, and nothing forgets a still person or trusts an empty room', () => {
   const d = defaultLiveSettings(), on = { ...d.reverse, on: true };
   for (const look of Object.keys(LOOK_LABELS) as (keyof typeof LOOK_LABELS)[]) {
     const s = { ...d, look, reverse: on, mirror: true, people: { ignoreStillSeconds: 30, useEmptyRoom: true } };
-    assert.equal(usesPeople(s), true); assert.equal(mirrored(s), false); assert.equal(personStillTimeout(s), null); assert.equal(usesEmptyRoom(s), false);
+    assert.equal(usesPeople(s), true); assert.equal(personStillTimeout(s), null); assert.equal(usesEmptyRoom(s), false);
   }
-  assert.equal(mirrored({ ...d, mirror: true }), true);
+});
+test('Mirror works in Reverse too, until the camera is lined up with the wall', () => {
+  const d = defaultLiveSettings(), at = (mirror: boolean, on: boolean, wall: typeof WALL | null) => mirrored({ ...d, mirror, reverse: { ...d.reverse, on, wall } });
+  assert.equal(at(true, true, null), true); assert.equal(at(false, true, null), false);
+  assert.equal(at(true, true, WALL), false);
+  assert.equal(at(true, false, WALL), true); assert.equal(at(true, false, null), true);
 });
 
 test('whoever blocks the projection is found, whatever is on the wall, and the picture never is', () => {

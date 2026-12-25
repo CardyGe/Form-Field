@@ -111,7 +111,9 @@ try {
   });
   await check('Settings persist and the studio project is untouched', async () => {
     await page.getByLabel('Fade time', { exact: true }).fill('12');
+    await page.getByLabel('Reverse', { exact: true }).check();
     await page.getByLabel('Mirror', { exact: true }).uncheck();
+    await page.getByLabel('Reverse', { exact: true }).uncheck();
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.paint?.fadeSeconds === 12 && v.mirror === false, 'settings were not saved');
     await page.locator('header.top-bar').getByRole('button', { name: 'Create', exact: true }).click();
     await live(page).waitFor({ state: 'hidden' });

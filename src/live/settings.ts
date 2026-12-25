@@ -407,8 +407,8 @@ export function usesPeople(settings: LiveSettings): boolean {
   return settings.reverse.on || isLibrary(settings.look) || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
 
-/** In Reverse the camera is behind the people and faces the wall, so its left is the picture's left. */
-export const mirrored = (settings: LiveSettings): boolean => settings.mirror && !settings.reverse.on;
+/** In Reverse a camera lined up with the wall sees the picture itself, so its left is the picture's left. One that is not may face the people. */
+export const mirrored = (settings: LiveSettings): boolean => settings.mirror && !(settings.reverse.on && settings.reverse.wall);
 /** In Reverse the picture on the wall changes all the time, so an empty room can never be compared with. */
 export const usesEmptyRoom = (settings: LiveSettings): boolean => settings.people.useEmptyRoom && !settings.reverse.on;
 
