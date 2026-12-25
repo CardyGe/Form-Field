@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {_electron as electron} from 'playwright';
 import { createChip } from './library-ui.mjs';
-import { openFinish } from './finish-ui.mjs';
+import { effectsTab, openFinish } from './finish-ui.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'work/graphics-build/ui');
 await fs.mkdir(out,{recursive:true});
 await fs.rm(path.join(out,'user-data'),{recursive:true,force:true});
@@ -34,7 +34,7 @@ try{
   if(await material.getAttribute('open')===null)await material.locator('summary').click();};await openMaterial();
   const input=page.getByRole('spinbutton',{name:'Contour spacing value',exact:true});await input.fill('8');await input.press('Enter');
   await page.getByRole('button',{name:'Animate Contour spacing',exact:true}).click();
-  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  await effectsTab(page).click();
   await page.getByRole('slider',{name:'Opacity',exact:true}).fill('.65');
   await page.getByRole('button',{name:'Save',exact:true}).click();
   let saved;
@@ -51,15 +51,15 @@ try{
   const cards=await page.locator('.preset-card').count();assert.equal(cards,5,'selected graphics family preset filter');
   await page.screenshot({path:path.join(out,'integrated-graphics.png')});
   // Every finish is offered on a pattern, and a ready-made look works on Meridian, which refuses only echoes and glow.
-  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  await effectsTab(page).click();
   for(const name of ['Neon trails','Mirror','Glow'])await openFinish(page,name);
   await openFinish(page);await page.getByRole('button',{name:'Add effect',exact:true}).click();
-  assert.equal(await page.locator('.finish-picker').getByRole('button',{name:/^(Add|Open) /}).count(),32,'the whole finish list on a pattern');
+  assert.equal(await page.locator('.fx-add').count(),32,'the whole finish list on a pattern');
   await page.screenshot({path:path.join(out,'graphics-finishes.png')});
   await createChip(page,'Instruments');await page.getByRole('button',{name:'Add Meridian',exact:true}).click();
   await createChip(page,'Presets');await page.getByRole('combobox',{name:'Preset library filter',exact:true}).selectOption('finish');
   await page.locator('.preset-card').filter({hasText:'Halftone'}).first().click();
-  await page.getByRole('button',{name:'Finish',exact:true}).click();await openFinish(page);
+  await effectsTab(page).click();await openFinish(page);
   await page.locator('.finish-row.on').filter({hasText:'Print screen'}).waitFor();
   assert.equal(await page.locator('.preset-card').filter({hasText:'Soft Glow'}).first().isDisabled(),true);
   await page.screenshot({path:path.join(out,'meridian-look.png')});

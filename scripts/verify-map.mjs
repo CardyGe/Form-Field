@@ -22,9 +22,9 @@ const playLook = async (page, value) => {
   await lib.getByRole('button', { name: 'All', exact: true }).click();
   await lib.locator(`.lib-item[data-look="${value}"]`).click();
 };
-// Details has Shape, Effect and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
+// Details has Shape, Look and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
 const openSection = async (page, id) => {
-  const tab = { reacts: /^Sound/, effect: /^Effect$/, live: /^Effect$/ }[id] ?? /^Shape$/;
+  const tab = { reacts: /^Sound/, effect: /^Look$/, live: /^Look$/ }[id] ?? /^Shape$/;
   const button = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: tab });
   if (await button.count()) await button.click();
   await page.evaluate(id => { const d = document.querySelector(`details[data-section="${id}"]`); if (d && !d.open) d.open = true; }, id);
@@ -1084,9 +1084,9 @@ try {
       .catch(async () => { throw new Error(`Live still runs: ${JSON.stringify(await liveStats())}`); });
   });
 
-  // Map sound pass: the Effect tab's own settings, its ∿, the Show popover and the strip.
+  // Map sound pass: the Look tab's own settings, its ∿, the Show popover and the strip.
   const effectSlider = () => studio.locator('.map-effect-settings .parameter:has(.param-link-button) input[type="range"]').first();
-  await check('an Effect-tab slider moved with the output open changes the effect without preparing it again, as one undo step', async () => {
+  await check('a Look-tab slider moved with the output open changes the effect without preparing it again, as one undo step', async () => {
     await clearStage();
     await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]);
     await tool('Select');
@@ -1381,20 +1381,20 @@ try {
     await react('testBeat', false);
   });
 
-  await check('Finish in the Effect tab shows Studio’s groups, and Opacity there dims the effect on the wall', async () => {
+  await check('Effects in the Look tab lists Studio’s effects, and Opacity there dims the effect on the wall', async () => {
     await clearStage();
     await tool('Rectangle'); await dragOn([.2, .2], [.6, .6]);
     await tool('Select');
     await playLook(studio, 'preset:porcelain-shutters');
     await openSection(studio, 'effect');
     const settings = studio.locator('.map-effect-settings');
-    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Finish', exact: true }).click();
+    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Effects', exact: true }).click();
+    const tile = name => studio.locator('.fx-add').and(studio.getByRole('button', { name: `Add ${name}`, exact: true }));
     await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
-    for (const name of ['Color finish', 'Tonal finishing', 'Glow', 'Feedback']) assert.equal(await settings.getByRole('button', { name: `Add ${name}`, exact: true }).count() + await settings.getByRole('button', { name: `Open ${name}`, exact: true }).count(), 1, `Add effect has no "${name}"`);
-    await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
-    assert.equal(await settings.getByRole('slider', { name: 'Opacity', exact: true }).count(), 1, 'Finish keeps Opacity on its list');
+    for (const name of ['Colour', 'Tone', 'Glow', 'Feedback']) { await tile(name).waitFor(); }
+    assert.equal(await settings.getByRole('slider', { name: 'Opacity', exact: true }).count(), 1, 'Effects keeps Opacity on its list');
     // One effect opens at a time, so the list never shows every setting.
-    assert.ok(await settings.locator('.parameter').count() < 3, 'Finish lists every setting at once');
+    assert.ok(await settings.locator('.parameter').count() < 3, 'Effects lists every setting at once');
     const brightness = async () => (await sample(output, [[.25, .25], [.4, .4], [.55, .55], [.3, .5], [.5, .3]])).colours.flat().reduce((a, b) => a + b, 0);
     await sleep(1500);
     const before = await brightness();
@@ -1405,37 +1405,20 @@ try {
     await studio.locator('.map-effect-parts').getByRole('button', { name: 'Settings', exact: true }).click();
   });
 
-  await check('Signal finishes in the Effect tab: every choice, slider and number box is disabled while the shape is locked', async () => {
+  await check('Effects in the Look tab: every choice, slider and number box is disabled while the shape is locked', async () => {
     await clearStage();
     await tool('Rectangle'); await dragOn([.2, .2], [.6, .6]);
     await tool('Select');
     await playLook(studio, 'preset:porcelain-shutters');
     await openSection(studio, 'effect');
     const settings = studio.locator('.map-effect-settings');
-    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Finish', exact: true }).click();
+    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Effects', exact: true }).click();
     await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
-    await settings.getByRole('group', { name: 'Effect groups', exact: true }).getByRole('button', { name: 'Signal', exact: true }).click();
-    const names = ['VHS', 'Dropout', 'CRT', 'JPEG damage', 'Databend'];
-    for (const name of names) assert.equal(await settings.getByRole('button', { name: `Add ${name}`, exact: true }).count() + await settings.getByRole('button', { name: `Open ${name}`, exact: true }).count(), 1, `Add effect has no "${name}"`);
-    // Added once each; the list keeps them while the shape is locked.
-    for (const name of names) {
-      const add = settings.getByRole('button', { name: `Add ${name}`, exact: true });
-      if (!await add.count()) await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
-      if (await settings.getByRole('button', { name: `Add ${name}`, exact: true }).count()) await settings.getByRole('button', { name: `Add ${name}`, exact: true }).click();
-      await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
-    }
-    // Pixel sort lives in the Warp group.
-    await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
-    await settings.getByRole('group', { name: 'Effect groups', exact: true }).getByRole('button', { name: 'Warp', exact: true }).click();
-    await settings.getByRole('button', { name: 'Add Pixel sort', exact: true }).click();
-    await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
-    names.push('Pixel sort');
-    await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
-    await settings.getByRole('group', { name: 'Effect groups', exact: true }).getByRole('button', { name: 'Warp', exact: true }).click();
-    await settings.getByRole('button', { name: 'Add Strata', exact: true }).click();
-    await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
-    names.push('Strata');
+    const names = ['VHS', 'Dropout', 'CRT', 'JPEG damage', 'Databend', 'Pixel sort', 'Strata'];
+    for (const name of names) await studio.locator('.fx-add').and(studio.getByRole('button', { name: `Add ${name}`, exact: true })).click();
+    await settings.locator('.finish-row-open[aria-expanded="true"]').click();
     await studio.getByRole('button', { name: 'Lock Shape 1' }).click();
+    assert.ok(await studio.locator('.fx-add').evaluateAll(all => all.length > 0 && all.every(e => e.disabled)), 'The library adds nothing to a locked shape');
     // Every control each effect shows at its defaults once added: sliders (each with its number box) and choices.
     // The counts keep the check from passing on an empty panel, for effects with no choices too.
     const least = { VHS: [7, 0], Dropout: [4, 1], CRT: [7, 2], 'JPEG damage': [5, 0], Databend: [5, 2], 'Pixel sort': [6, 2], Strata: [7, 1] };
@@ -1451,7 +1434,7 @@ try {
         const open = await list.evaluateAll(all => all.filter(e => !(e.disabled || !!e.closest('fieldset:disabled'))).map(e => e.getAttribute('aria-label') || e.tagName));
         assert.deepEqual(open, [], `${name} has a ${what} that is not disabled while locked: ${open.join(', ')}`);
       }
-      await settings.getByRole('button', { name: 'All finishes', exact: true }).click();
+      await settings.getByRole('button', { name: `${name} settings`, exact: true }).click();
     }
     await studio.getByRole('button', { name: 'Unlock Shape 1' }).click();
     await studio.locator('.map-effect-parts').getByRole('button', { name: 'Settings', exact: true }).click();

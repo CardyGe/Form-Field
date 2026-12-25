@@ -1,4 +1,4 @@
-import { openFinish } from './finish-ui.mjs';
+import { effectsTab, openFinish } from './finish-ui.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -216,7 +216,7 @@ try {
   await page.getByLabel('Fold value', { exact: true }).press('Tab');
   await page.waitForTimeout(400);
   assert.notEqual(await digest(), beforeFold, 'The packaged Fold control must alter the actual GPU image while paused.');
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await effectsTab(page).click();
   await openFinish(page, 'Mask');
   await page.locator('label.stacked-label').filter({ hasText: /^Mask shape/ }).locator('select').selectOption('circle');
   await page.getByLabel('Mask size value', { exact: true }).fill('0.9');
@@ -283,8 +283,8 @@ try {
   await page.getByLabel('Image mirror', { exact: true }).selectOption('3');
   await page.getByLabel('Repeat value', { exact: true }).fill('2');
   await page.getByLabel('Repeat value', { exact: true }).press('Tab');
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await openFinish(page, 'Color finish');
+  await effectsTab(page).click();
+  await openFinish(page, 'Colour');
   for (const [label, value] of [['Saturation', '0.7'], ['Hue shift', '0.35'], ['Exposure', '0.85']]) {
     await page.getByLabel(`${label} value`, { exact: true }).fill(value);
     await page.getByLabel(`${label} value`, { exact: true }).press('Tab');

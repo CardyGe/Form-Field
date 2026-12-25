@@ -97,7 +97,7 @@ export type EditAction =
   | { type: 'setKnobPin'; kind: LayerKind; knob: number; key: string | null }
   | { type: 'varyEach'; groupId: string; sourceIds: string[]; entropy: number }
   | { type: 'paletteShift'; groupId: string; sourceIds: string[] }
-  /** Map's Effect tab: some of one layer's settings, each kept inside its own range. */
+  /** Map's Look tab: some of one layer's settings, each kept inside its own range. */
   | { type: 'setSourceLayer'; sourceId: string; layer: number; params: Record<string, number> }
   | { type: 'setLook'; shapeId: string; brightness?: number; tint?: string }
   | { type: 'setStageCorners'; corners: Point[] | null }

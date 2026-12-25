@@ -737,7 +737,7 @@ export class MapCompositor {
       if (!this.perform) slot.showLook = false; else if (waiting || users.some(s => shownOnWall(show, s, this.options.solo))) slot.showLook = true;
       // Back from being kept: it starts again from the top, as a newly made renderer would.
       if (slot.keptWarm) { slot.keptWarm = false; slot.phase = 0; slot.orbitalClock = { motion: 0, transition: 0 }; slot.shown = null; slot.renderer?.restartFeedback(); }
-      // A setting that can follow sound changed (Map's Effect tab): the playing effect is adjusted in place, never restarted.
+      // A setting that can follow sound changed (Map's Look tab): the playing effect is adjusted in place, never restarted.
       // The old look sent back after a draft could not start: it never stopped playing, so it is not started again.
       if (slot.keptOver && project !== slot.keptOver && slot.project && !slot.pending && !needsPrepare(slot.project, project)) { slot.project = project; slot.keptOver = null; slot.failedProject = null; slot.failed = null; }
       else if (project !== slot.project && slot.project && !slot.pending && slot.failedProject === null && !needsPrepare(slot.project, project)) { slot.project = project; this.adjusted++; }

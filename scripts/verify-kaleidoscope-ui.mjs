@@ -8,6 +8,7 @@ import zlib from 'node:zlib';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
+import { effectsTab } from './finish-ui.mjs';
 import { createChip } from './library-ui.mjs';
 
 const root = process.cwd(), out = path.join(root, 'work/kaleidoscope-ui', new Date().toISOString().replace(/[:.]/g, '-'));
@@ -124,16 +125,16 @@ try {
     await field('Source').selectOption({label: 'Feedback'});
     await field('Echo amount value').fill('0.5'); await field('Echo amount value').press('Enter');
     await saved(p => p.layers[1].params.echo === 0.5);
-    await page.getByRole('button', {name: 'Finish', exact: true}).click();
+    await effectsTab(page).click();
     assert.equal(await count('Echo zoom value'), 0, 'Feedback source: Echo zoom hidden');
     await page.getByRole('button', {name: 'Shape', exact: true}).click();
     await field('Source').selectOption({label: 'Layer below'});
-    await page.getByRole('button', {name: 'Finish', exact: true}).click();
+    await effectsTab(page).click();
     assert.equal(await count('Echo zoom value'), 0, 'Layer below: Echo zoom hidden');
     assert.ok(await page.getByText('Echo does not apply to the layer below.').count() > 0);
     await page.getByRole('button', {name: 'Shape', exact: true}).click();
     await field('Source').selectOption({label: 'Motif'});
-    await page.getByRole('button', {name: 'Finish', exact: true}).click();
+    await effectsTab(page).click();
     // Finish is now a list: open the Feedback effect to reach its controls.
     if (!await count('Echo zoom value')) await page.locator('.finish-row-open', {hasText: 'Feedback'}).click();
     assert.equal(await count('Echo zoom value'), 1, 'Motif with echo: generic Feedback finish works as for any layer');

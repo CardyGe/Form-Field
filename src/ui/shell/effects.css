@@ -1,0 +1,80 @@
+/* The effects rack (Create's Effects tab, Map's Effects part) and the library's Effects chip that fills it. */
+@layer shell {
+  .finish-mix { padding-bottom: 8px; }
+  .finish-blend { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 28px; color: var(--ff-muted); font-size: 12px; }
+  .finish-effects-head { display: flex; align-items: center; gap: 4px; min-height: 36px; border-top: 1px solid var(--ff-line); }
+  .finish-effects-head h3, .finish-list .finish-group h3 { display: flex; align-items: center; margin: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .finish-effects-head h3 { flex: 1; }
+  .finish-effects-head small, .inspector-tabs small { margin-left: 6px; color: var(--ff-muted); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+  .finish-list .finish-group h3 { min-height: 32px; margin-top: 8px; border-top: 1px solid var(--ff-line); }
+  .finish-list .finish-group { margin: 0; padding: 0; }
+  .finish-add { display: inline-flex; align-items: center; gap: 4px; height: var(--ctl-h); padding: 0 8px 0 6px; border: 1px solid var(--ff-edge); border-radius: 4px; background: none; color: var(--ff-text); font-size: 12px; }
+  .finish-add span { color: var(--ff-accent); font-size: 14px; line-height: 1; }
+  .finish-add:hover { background: var(--ff-hover); }
+  .finish-effects-head .icon-button, .finish-tools .icon-button { flex: none; width: 28px; height: 28px; min-height: 28px; }
+  .finish-empty { margin: 0; padding: 4px 0 12px; color: var(--ff-muted); font-size: 12px; }
+
+  /* One row: name, amount, switch. The name opens the settings under it. */
+  .finish-row { border-radius: 4px; scroll-margin-top: var(--rack-top, 0px); }
+  /* What stays at the top of the panel as the rack scrolls: Map's two rows of tabs, and Create's one beside Perform. */
+  .map-inspector { --rack-top: 64px; }
+  /* Tall enough for a short rack to come up under the tabs too: the panel's height, less the tabs and its foot. */
+  .map-effect-settings { scroll-margin-top: 32px; }
+  .map-effect-settings:has(> .finish-list) { min-height: calc(100vh - 199px); align-content: start; }
+  .finish-row-head { display: grid; grid-template-columns: 124px minmax(0, 1fr) 36px; align-items: center; min-height: 32px; border-radius: 4px; }
+  .finish-row:not(.open) > .finish-row-head:hover { background: var(--ff-hover); }
+  .finish-row-open { display: flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 4px 0 2px; border: 0; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 12px; text-align: left; }
+  .finish-row-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .finish-row-open:hover, .finish-row.on .finish-row-open, .finish-row.open .finish-row-open { color: var(--ff-text); }
+  .finish-row-open:focus-visible { outline-offset: -2px; }
+  .finish-chevron { flex: none; color: var(--ff-faint); transition: transform .12s ease; }
+  .finish-row.open .finish-chevron { transform: rotate(90deg); }
+  .finish-row-head > small { overflow: hidden; color: var(--ff-muted); font-size: 11px; text-align: right; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .finish-row-head > small:last-child { grid-column: 2 / -1; padding-right: 4px; }
+  .finish-amount { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; gap: 6px; }
+  .finish-amount input[type="range"] { width: 100%; height: 28px; }
+  .finish-amount output { display: flex; justify-content: flex-end; color: var(--ff-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .finish-row.on .finish-amount output { color: var(--ff-text); }
+  .finish-row:not(.on) .finish-amount input[type="range"]:not(:hover, :focus-visible) { opacity: .6; }
+  .finish-tools { display: flex; justify-content: flex-end; }
+
+  /* The switch: 28 px to hit, drawn smaller. */
+  .finish-switch { position: relative; justify-self: end; flex: none; width: 28px; height: 16px; margin-right: 2px; padding: 0; border: 1px solid var(--ff-edge); border-radius: 9px; background: var(--ff-raised); cursor: pointer; }
+  .finish-switch::before { content: ''; position: absolute; inset: -8px -4px; }
+  .finish-switch span { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ff-muted); transition: transform .12s ease; }
+  .finish-switch[aria-checked="true"] { border-color: var(--ff-accent); background: var(--ff-accent); }
+  .finish-switch[aria-checked="true"] span { background: var(--ff-accent-ink); transform: translateX(12px); }
+
+  /* The open effect. Its head stays in view while its settings scroll. */
+  .finish-row.open { margin: 4px 0; background: var(--ff-raised); }
+  .finish-row.open > .finish-row-head { position: sticky; top: var(--rack-top, 0px); z-index: 2; background: var(--ff-raised); }
+  .finish-row-body { padding: 4px 8px 10px; }
+  .finish-row-body .parameter, .finish-row-body .parameter.precise-parameter { grid-template-columns: 96px minmax(0, 1fr) 78px; gap: 6px; min-height: 28px; margin: 0 0 4px; }
+  .finish-row-body .parameter.has-sound, .finish-row-body .parameter.precise-parameter.has-sound { grid-template-columns: 96px minmax(0, 1fr) 98px; }
+  .finish-row-body .parameter-label > label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; align-self: center; overflow: hidden; line-height: 1.2; white-space: normal; text-overflow: clip; }
+  .finish-row-body .parameter-label > div, .finish-row-body .precise-parameter .parameter-label > div { grid-template-columns: 40px 16px 20px; }
+  .finish-row-body .has-sound .parameter-label > div, .finish-row-body .precise-parameter.has-sound .parameter-label > div { grid-template-columns: 40px 16px 20px 20px; }
+  .finish-row-body .parameter-label input, .finish-row-body .precise-parameter .parameter-label input { width: 40px; }
+  /* A row of palette colours says it all: it takes the number's place. */
+  .finish-row-body .swatch-row { grid-column: 2 / 4; }
+  .finish-row-body .parameter:has(.swatch-row) .parameter-label > div { display: none; }
+  .finish-row-body .stacked-label { grid-template-columns: 96px minmax(0, 1fr); gap: 6px; margin: 0 0 4px; line-height: 1.2; }
+  .finish-row-body .control-subheading { margin-top: 8px; }
+  .finish-row-body .muted-text { margin: 4px 0; font-size: 11px; line-height: 1.4; }
+  .finish-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 4px; margin: 4px 0 8px; }
+
+  /* ---- the library: a click adds, a drag to the right fades in ---- */
+  .lib-effects { gap: 6px 8px; }
+  .fx-tile { position: relative; min-width: 0; }
+  .fx-add { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; touch-action: pan-y; }
+  .fx-add .lib-art { aspect-ratio: 2; }
+  .fx-add:hover:not(:disabled) .lib-art { border-color: var(--ff-muted); }
+  .fx-tile[data-in-use] .lib-art { border-color: var(--ff-text); }
+  .fx-tile[data-on] .lib-art { border-color: var(--ff-accent); }
+  /* How far it is faded in, along the foot of its picture. */
+  .fx-add .lib-art i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--ff-accent); }
+  .fx-star { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #fff; opacity: 0; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
+  .fx-tile:hover .fx-star, .fx-star:focus-visible, .fx-star[aria-pressed="true"] { opacity: 1; }
+  .fx-star[aria-pressed="true"] svg { fill: currentColor; }
+  @media (prefers-reduced-motion: reduce) { .finish-chevron, .finish-switch span { transition: none; } }
+}

@@ -76,6 +76,16 @@ export function recallSnapshot(layer: Layer, slot: MacroSlot): Layer {
   return { ...layer, params };
 }
 
+/** New values for these settings, each within RANDOMISE_REACH of where it is now. */
+export function wander(params: Record<string, number>, definitions: readonly ParameterDefinition[], seed: number): Record<string, number> {
+  const random = seededRandom(seed);
+  return Object.fromEntries(definitions.map(d => {
+    const now = params[d.key] ?? d.default, reach = (d.max - d.min) * RANDOMISE_REACH;
+    const lo = Math.max(d.min, now - reach), hi = Math.min(d.max, now + reach);
+    return [d.key, snapParameter(d, lo + random() * (hi - lo))];
+  }));
+}
+
 /**
  * Randomises the pinned settings and nothing else. Each one is drawn uniformly from the window of RANDOMISE_REACH of
  * its range either side of where it is now, cut off at the setting's own limits (so a value at an end moves inward
@@ -83,16 +93,9 @@ export function recallSnapshot(layer: Layer, slot: MacroSlot): Layer {
  * result. `before` holds the old values, for undoRandomise.
  */
 export function randomisePinned(layer: Layer, seed: number): { layer: Layer; before: Record<string, number> } {
-  const random = seededRandom(seed), before: Record<string, number> = {}, params = { ...layer.params };
-  for (const key of visiblePinsOf(layer)) {
-    const d = definitionOf(layer, key);
-    if (!d) continue;
-    const now = valueOf(layer, d), reach = (d.max - d.min) * RANDOMISE_REACH;
-    const lo = Math.max(d.min, now - reach), hi = Math.min(d.max, now + reach);
-    before[key] = now;
-    params[key] = snapParameter(d, lo + random() * (hi - lo));
-  }
-  return { layer: Object.keys(before).length ? { ...layer, params } : layer, before };
+  const defs = visiblePinsOf(layer).map(key => definitionOf(layer, key)).filter((d): d is ParameterDefinition => !!d);
+  const before = Object.fromEntries(defs.map(d => [d.key, valueOf(layer, d)]));
+  return { layer: defs.length ? { ...layer, params: { ...layer.params, ...wander(layer.params, defs, seed) } } : layer, before };
 }
 
 /** Restores the values randomisePinned replaced, for the settings that are still pinned. */

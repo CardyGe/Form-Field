@@ -26,12 +26,12 @@ export default function MapSoundTab({ map, shape, locked, setNote }: { map: Map;
     map.dispatch({ type: 'addReaction', reaction, shapeId: shape.id, ids: made.map(l => l.id) });
   };
   return <div className="map-sound-tab">
-    {shape.sourceId === LIVE_SOURCE_ID && <p className="muted-text">Live’s own reactions are in the Effect tab, with Live’s sliders.</p>}
+    {shape.sourceId === LIVE_SOURCE_ID && <p className="muted-text">Live’s own reactions are in the Look tab, with Live’s sliders.</p>}
     <label className="map-field">Add a reaction<select aria-label="Add a reaction" value="" disabled={locked || shape.blocker} onChange={e => { if (e.target.value) add(e.target.value as Reaction); }}>
       <option value="">Choose…</option>
       {(Object.keys(REACTIONS) as Reaction[]).map(r => <option key={r} value={r} disabled={r === 'instrument-bass' && (!shape.sourceId || shape.sourceId === LIVE_SOURCE_ID)}>{REACTIONS[r].label}</option>)}
     </select></label>
-    {!links.length && <p className="muted-text">Nothing on this shape reacts yet. Use ∿ beside a setting in the Shape or Effect tab, or a reaction above.</p>}
+    {!links.length && <p className="muted-text">Nothing on this shape reacts yet. Use ∿ beside a setting in the Shape or Look tab, or a reaction above.</p>}
     {links.map(link => {
       const note = !linkInUse(map.show, link) ? 'Not in use: this setting is hidden for this pattern'
         : noInput && SOUND_INPUTS.some(p => link.input.startsWith(p)) ? 'Choose a sound input in the strip below' : undefined;

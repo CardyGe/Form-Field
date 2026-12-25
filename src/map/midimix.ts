@@ -16,10 +16,14 @@ interface Binding {
 }
 export type MapMidiBinding = Binding & ({ kind: 'shape'; key: 'brightness' | 'softEdge' } | { kind: 'param'; key: string });
 
-const FINISH_AMOUNTS = ['printMix', 'tileAmount', 'charAmount', 'ledAmount', 'toonMix', 'crtAmount', 'vhsAmount', 'echo'];
+/** The amounts that take row 3's first knob, in order of choice, with the effect each belongs to. */
+const FINISH_AMOUNTS: [key: string, effect: string][] = [['printMix', 'print'], ['tileAmount', 'tiles'], ['charAmount', 'chars'], ['ledAmount', 'led'], ['toonMix', 'flat'], ['crtAmount', 'crt'], ['vhsAmount', 'vhs'], ['echo', 'feedback']];
 
 export function activeMapMidiFinish(layer: Layer | undefined): string | undefined {
-  return layer && FINISH_AMOUNTS.find(key => layer.params[key] > 0 && !layer.modulations[key]);
+  if (!layer) return undefined;
+  const free = FINISH_AMOUNTS.filter(([key]) => !layer.modulations[key]);
+  // An effect waiting at 0% has its knob ready to fade it in.
+  return (free.find(([key]) => layer.params[key] > 0) ?? free.find(([, effect]) => layer.rack?.[effect]))?.[0];
 }
 
 export function mapMidiLayer(layers: readonly Layer[], requested: string | undefined): number {

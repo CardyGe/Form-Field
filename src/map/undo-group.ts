@@ -1,5 +1,5 @@
 /**
- * Undo grouping for Map's Effect tab: every change during one drag (or one held key) is one undo step; every change
+ * Undo grouping for Map's Look tab: every change during one drag (or one held key) is one undo step; every change
  * outside a drag (a reset, a typed value, a choice) is a step of its own. Keys never repeat, even across panels.
  */
 let next = 0;

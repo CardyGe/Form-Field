@@ -1,5 +1,5 @@
 /**
- * Stage 6: what a shape playing a video shows in its Effect tab: the file and whether it is playing, Speed (with ∿,
+ * Stage 6: what a shape playing a video shows in its Look tab: the file and whether it is playing, Speed (with ∿,
  * greyed while the loop follows the tempo), Loop with the tempo and what it plays as, Find… and Try again.
  */
 import type { useMap } from './useMap';

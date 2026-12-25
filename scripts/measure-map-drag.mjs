@@ -34,7 +34,7 @@ try {
   await page.keyboard.press('r');
   await page.mouse.move(...at(.1, .3)); await page.mouse.down(); await page.mouse.move(...at(.25, .6), { steps: 4 }); await page.mouse.up();
   await page.keyboard.press('v');
-  await page.getByRole('tab', { name: 'Effect', exact: true }).click();
+  await page.getByRole('tab', { name: 'Look', exact: true }).click();
   await page.getByRole('button', { name: 'Its colour', exact: true }).click();
   await page.locator('label:has(input[aria-label="Snap"]) input').uncheck();
   await sleep(1000);

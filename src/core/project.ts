@@ -15,7 +15,7 @@ import { SCORE_STYLE_DENSE } from '../meridian/pulse';
 import { MORPH_LOOKS } from '../morphogen/looks';
 import { MORPH_DESCRIPTION, MORPH_PARAMETERS, morphSwatch } from '../morphogen/studio';
 import { INSTRUMENTS, INSTRUMENT_KINDS, INSTRUMENT_PARAMETERS, INSTRUMENT_UPGRADE_KEYS, idleControls, isInstrument } from './instruments';
-import type { Layer, LayerKind, LayerMacros, MeridianLayerState, ParameterDefinition, Preset, Project } from '../shared/types';
+import type { Layer, LayerKind, LayerMacros, MeridianLayerState, Modulation, ParameterDefinition, Preset, Project, RackEntry } from '../shared/types';
 import { SMOKE_CLOUD_SCHEMES } from '../rendering/smoke-cloud-model';
 import { ORBIT_ADDED_KEYS, ORBIT_LOOKS, ORBIT_PALETTES, ORBIT_PARAMETERS, orbitVisibleParameter } from './orbital';
 import { CELL_WAVE_KEYS, GRAPHIC_LOOKS, GRAPHIC_PARAMETERS, GRAPHIC_VARIANTS, graphicVisibleKeys } from './graphics';
@@ -1014,6 +1014,8 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
   for (const key of FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; next.links = next.links?.filter(l => l.target !== key); }
   Object.assign(next.params, look.params);
   if (!next.links?.length) delete next.links;
+  // What a switch would put back belonged to the finish this one replaces.
+  delete next.rack;
   return next;
 }
 
@@ -1409,9 +1411,56 @@ function meridianState(input: unknown): MeridianLayerState | undefined {
   return state;
 }
 
+function checkModulation(kind: LayerKind, key: string, value: unknown, routePath: string, version: 1 | 2): void {
+  const modulation = object(value, routePath);
+  keys(modulation, ['kind', 'cycles', 'phase', 'amount', 'points','range'], routePath);
+  if(own(modulation,'range')){
+    if(version!==2)fail(`${routePath}.range`,'requires document version 2.');
+    const range=object(modulation.range,`${routePath}.range`);keys(range,['min','max'],`${routePath}.range`);
+    const definition=DEFINITIONS[kind].find(d=>d.key===key),bounds=definition?[definition.min,definition.max]:key==='opacity'?[0,1]:key==='transform.scale'?[.05,8]:key==='transform.rotation'?[-TAU,TAU]:[-2,2];
+    number(range.min,`${routePath}.range.min`,bounds[0],bounds[1]);number(range.max,`${routePath}.range.max`,bounds[0],bounds[1]);if((range.min as number)>=(range.max as number))fail(`${routePath}.range`,'needs minimum below maximum.');
+  }
+  choice(modulation.kind, ['sine', 'pulse', 'noise', 'keyframes'] as const, `${routePath}.kind`);
+  number(modulation.cycles, `${routePath}.cycles`, 1, 16, true);
+  number(modulation.phase, `${routePath}.phase`, 0, 1); number(modulation.amount, `${routePath}.amount`, 0, 1);
+  if (!Array.isArray(modulation.points) || modulation.points.length > 64) fail(`${routePath}.points`, 'must be an array of at most 64 key points.');
+  if (modulation.kind === 'keyframes' && modulation.points.length < 2) fail(`${routePath}.points`, 'needs at least two key points.');
+  let previous = -1;
+  modulation.points.forEach((value, i) => {
+    const pointPath = `${routePath}.points[${i}]`; const point = object(value, pointPath);
+    keys(point, ['time', 'value'], pointPath);
+    const time = number(point.time, `${pointPath}.time`, 0, 1);
+    number(point.value, `${pointPath}.value`, -1, 1);
+    if (time >= 1 || time <= previous) fail(`${pointPath}.time`, 'must increase strictly in [0, 1); the loop endpoint is implicit.');
+    previous = time;
+  });
+}
+
+/** The effects a layer lists and what their switches put back. What cannot be read is left out: the look still opens. */
+function rackState(input: unknown, kind: LayerKind, routes: readonly string[], version: 1 | 2): Record<string, RackEntry> | undefined {
+  const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (!isRecord(input)) return undefined;
+  const rack: Record<string, RackEntry> = {};
+  for (const [id, raw] of Object.entries(input).slice(0, 64)) {
+    if (!/^[a-zA-Z]{1,24}$/.test(id) || !isRecord(raw)) continue;
+    const entry: RackEntry = {};
+    for (const [key, value] of Object.entries(isRecord(raw.amounts) ? raw.amounts : {})) {
+      const d = DEFINITIONS[kind].find(item => item.key === key);
+      if (d && typeof value === 'number' && Number.isFinite(value)) (entry.amounts ??= {})[key] = clampParameter(value, d);
+    }
+    for (const [key, value] of Object.entries(isRecord(raw.motion) ? raw.motion : {})) {
+      if (!routes.includes(key)) continue;
+      try { checkModulation(kind, key, value, key, version); } catch { continue; }
+      (entry.motion ??= {})[key] = structuredClone(value as Modulation);
+    }
+    rack[id] = entry;
+  }
+  return Object.keys(rack).length ? rack : undefined;
+}
+
 function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const path = `layers[${index}]`; const layer = object(input, path);
-  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links'], path);
+  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links','rack'], path);
   if(own(layer,'surface')){
     if(version!==2)fail(`${path}.surface`,'requires document version 2.');
     const surface=object(layer.surface,`${path}.surface`);keys(surface,['source','role','influence','points','clipMask'],`${path}.surface`);if(own(surface,'clipMask'))boolean(surface.clipMask,`${path}.surface.clipMask`);
@@ -1470,28 +1519,7 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const routeKeys = [...DEFINITIONS[kind].filter((definition) => definition.step !== 1 && !definition.preparation&&!(kind==='livingink'&&params.inkMode===2&&definition.key==='scale')).map((definition) => definition.key), 'opacity', 'transform.x', 'transform.y', 'transform.scale', 'transform.rotation'];
   keys(modulations, routeKeys, `${path}.modulations`);
   for (const [key, value] of Object.entries(modulations)) {
-    const routePath = `${path}.modulations.${key}`; const modulation = object(value, routePath);
-    keys(modulation, ['kind', 'cycles', 'phase', 'amount', 'points','range'], routePath);
-    if(own(modulation,'range')){
-      if(version!==2)fail(`${routePath}.range`,'requires document version 2.');
-      const range=object(modulation.range,`${routePath}.range`);keys(range,['min','max'],`${routePath}.range`);
-      const definition=DEFINITIONS[kind].find(d=>d.key===key),bounds=definition?[definition.min,definition.max]:key==='opacity'?[0,1]:key==='transform.scale'?[.05,8]:key==='transform.rotation'?[-TAU,TAU]:[-2,2];
-      number(range.min,`${routePath}.range.min`,bounds[0],bounds[1]);number(range.max,`${routePath}.range.max`,bounds[0],bounds[1]);if((range.min as number)>=(range.max as number))fail(`${routePath}.range`,'needs minimum below maximum.');
-    }
-    choice(modulation.kind, ['sine', 'pulse', 'noise', 'keyframes'] as const, `${routePath}.kind`);
-    number(modulation.cycles, `${routePath}.cycles`, 1, 16, true);
-    number(modulation.phase, `${routePath}.phase`, 0, 1); number(modulation.amount, `${routePath}.amount`, 0, 1);
-    if (!Array.isArray(modulation.points) || modulation.points.length > 64) fail(`${routePath}.points`, 'must be an array of at most 64 key points.');
-    if (modulation.kind === 'keyframes' && modulation.points.length < 2) fail(`${routePath}.points`, 'needs at least two key points.');
-    let previous = -1;
-    modulation.points.forEach((value, i) => {
-      const pointPath = `${routePath}.points[${i}]`; const point = object(value, pointPath);
-      keys(point, ['time', 'value'], pointPath);
-      const time = number(point.time, `${pointPath}.time`, 0, 1);
-      number(point.value, `${pointPath}.value`, -1, 1);
-      if (time >= 1 || time <= previous) fail(`${pointPath}.time`, 'must increase strictly in [0, 1); the loop endpoint is implicit.');
-      previous = time;
-    });
+    checkModulation(kind, key, value, `${path}.modulations.${key}`, version);
   }
   const result: Layer = { ...structuredClone(input as Layer), params: params as Record<string, number> };
   delete result.meridian;
@@ -1503,6 +1531,9 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   delete result.links;
   const links = own(layer, 'links') ? linksState(layer.links, routeKeys) : [];
   if (links.length) result.links = links;
+  delete result.rack;
+  const rack = own(layer, 'rack') ? rackState(layer.rack, kind, routeKeys, version) : undefined;
+  if (rack) result.rack = rack;
   return result;
 }
 

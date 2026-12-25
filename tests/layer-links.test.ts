@@ -7,7 +7,7 @@ import { wallInputs } from '../src/map/messages';
 import { createShow, type ShowDocument } from '../src/map/show';
 import type { Layer, Project } from '../src/shared/types';
 import { newLayerLink } from '../src/ui/SoundLink';
-import { FINISH_EFFECTS, finishEffectOn, resetFinishEffect, toggleFinishEffect } from '../src/ui/finish-rack';
+import { FINISH_EFFECTS, finishEffectOn, removeFinishEffect, toggleFinishEffect } from '../src/ui/finish-rack';
 import { showReacts } from '../src/ui/show-reacts';
 
 const linked = (key: string, input = 'audio.bass', base = 0): Layer => { const layer = createLayer('surface'); return setLayerLink(layer, key, newLayerLink('l', input, key, base, layerLinkRange(layer, key)!)); };
@@ -68,9 +68,9 @@ test('an effect resting at zero under a link is on; off silences the link, and r
   const glow = FINISH_EFFECTS.find(e => e.id === 'glow')!, layer = linked('glowMix'), defs = visibleParameterDefinitions(layer);
   assert.ok(finishEffectOn(layer, glow, defs));
   const off = toggleFinishEffect(layer, glow, defs);
-  assert.equal(finishEffectOn(off.layer, glow, defs), false);
-  assert.ok(toggleFinishEffect(off.layer, glow, defs, off.stored).layer.links![0].on);
-  assert.equal(resetFinishEffect(layer, glow, defs).links, undefined);
+  assert.equal(finishEffectOn(off, glow, defs), false);
+  assert.ok(toggleFinishEffect(off, glow, defs).links![0].on);
+  assert.equal(removeFinishEffect(layer, glow, defs).links, undefined);
   assert.equal(applyFinish(layer, FINISH_LOOKS[0].id).links, undefined);
   assert.equal(dropLayerLinks(layer, ['glowMix']).links, undefined);
 });

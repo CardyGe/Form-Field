@@ -152,7 +152,7 @@ try {
       await go(TAB_OF[tab]); await shown(tab);
       assert.equal(await page.locator('aside.lib:visible').count(), 1, `${tab} shows one library panel`);
       assert.equal(await panelCollapsed(), false, `${tab}: the library starts shown at this size`);
-      assert.equal(await panelWidth(), 232, `${tab}: the library is not at its default width`);
+      assert.equal(await panelWidth(), 252, `${tab}: the library is not at its default width`);
       // It sits between the toolbar row and the status line, at the window's left edge.
       const lib = await panel().boundingBox(), line = await statusLine().boundingBox(), toolbar = await page.locator('.ws-toolbar:visible').first().boundingBox();
       assert.ok(lib.x <= 0 && Math.abs(lib.y - (toolbar.y + toolbar.height)) <= 1 && Math.abs(lib.y + lib.height - line.y) <= 1, `${tab}: the library is not docked under the toolbar: ${JSON.stringify({ lib, toolbar, line })}`);
@@ -162,7 +162,7 @@ try {
       assert.equal(await panel().getByRole('button', { name: 'Library', exact: true }).isVisible(), true, `${tab}: the strip has no Library button`);
       await pageFocus(); await page.keyboard.press('l');
       await waitFor(async () => !(await panelCollapsed()), `${tab}: L to show the library again`, 3000);
-      assert.equal(await panelWidth(), 232, `${tab}: the library did not come back at its width`);
+      assert.equal(await panelWidth(), 252, `${tab}: the library did not come back at its width`);
     }
     await go('Studio'); await shown('Create');
     const name = page.getByLabel('Project name', { exact: true }), before = await name.inputValue();
@@ -309,6 +309,34 @@ try {
     await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'brief', 'the project to be named brief');
     assert.equal(await panelCollapsed(), false, 'the library panel stays as it was');
     assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
+  });
+
+  /** Presses a slider far from its knob, drags a fifth of the line and comes back, leaving it as it was. */
+  const pressSlider = async (slider, where, { upright = false, keeps = true } = {}) => {
+    await slider.scrollIntoViewIfNeeded();
+    const min = Number(await slider.getAttribute('min')), max = Number(await slider.getAttribute('max')), at = async () => (Number(await slider.inputValue()) - min) / (max - min);
+    const box = await slider.boundingBox(), from = await at(), way = from > .5 ? -1 : 1;
+    // Along the line as a fraction of it, and how far off it. The press is far from the knob, with room to drag.
+    const to = (along, off, steps = 5) => page.mouse.move(...(upright ? [box.x + box.width / 2 + off, box.y + box.height * (1 - along)] : [box.x + box.width * along, box.y + box.height / 2 + off]), { steps });
+    const start = way > 0 ? .7 : .3;
+    await to(start, 0, 1); await page.mouse.down(); await sleep(60);
+    assert.equal(await at(), from, `${where}: the press moved it`);
+    await to(start + way * .2, 0);
+    const moved = (await at() - from) * way;
+    await to(start, 120); // well off the line: still held
+    const back = await at();
+    await page.mouse.up(); await sleep(60);
+    assert.ok(moved > .15 && moved < .3, `${where}: a fifth of the line moved it ${moved.toFixed(2)}`);
+    assert.ok(Math.abs(back - from) < .03, `${where}: back at the start it is ${back.toFixed(2)}, not ${from.toFixed(2)}`);
+    if (keeps) assert.ok(await slider.evaluate(el => el === document.activeElement), `${where}: the arrow keys do not have it`);
+  };
+  await check('a press anywhere on a slider changes nothing, and the drag moves it from where it is', async () => {
+    await page.locator('.inspector-tabs').getByRole('button', { name: 'Effects', exact: true }).click();
+    await pressSlider(page.getByRole('slider', { name: 'Opacity', exact: true }), 'Create');
+    await go('Live');
+    await pressSlider(page.locator('.live-control input[type="range"]:enabled:visible').first(), 'Camera');
+    await pressSlider(page.getByRole('slider', { name: 'Projector master', exact: true }), 'Output', { keeps: false });
+    await go('Studio');
   });
 
   await check('⌘S writes the named file, and the top bar reads Saved until the next edit', async () => {
@@ -535,7 +563,7 @@ try {
     await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
     const before = await view();
     assert.equal(before.running, false);
-    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 4 } });
+    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 44 } }); // the bar's bare edge, below the toolbar
     const bpmBefore = await topBpm();
     await tapSpace(500);
     await sleep(300);
@@ -598,13 +626,18 @@ try {
     const first = (await view()).launcher.playing[0];
     assert.notEqual(first, null);
     assert.equal(await flashing(), false, 'amber strip 1 is steady once its clip plays');
-    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 4 } });
+    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 44 } }); // the bar's bare edge, below the toolbar
     await page.keyboard.down('Digit1');
     await waitFor(flashing, 'amber strip 1 to light');
     await snapshot('perform-amber');
     await page.keyboard.up('Digit1');
     await waitFor(async () => (await view()).launcher.playing[0] !== first, 'the next clip to land in zone 1', 20000);
     await waitFor(async () => !(await flashing()), 'amber strip 1 to clear');
+  });
+
+  await check('Perform: during a show a press on a fader changes nothing, and the drag moves it from where it is', async () => {
+    await pressSlider(page.getByRole('slider', { name: 'Fader 1', exact: true }), 'Fader 1', { upright: true });
+    await pressSlider(page.getByRole('slider', { name: 'Master', exact: true }), 'Master', { upright: true });
   });
 
   await check('Perform: B blacks out with a clip menu open, and the menu stays open', async () => {
@@ -730,7 +763,7 @@ try {
     await waitFor(async () => !(await view()).running, 'the show to end');
     await go('Map'); await shown('Map');
     await page.getByRole('region', { name: 'Map', exact: true }).getByRole('button', { name: 'Shape 1', exact: true }).click();
-    const panels = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ });
+    const panels = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ });
     if (await panels.count()) await panels.click();
     await page.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
     // Looks on the Details card makes the shape the library's target: the header names it, and a click on a tile fills it.
@@ -1012,7 +1045,7 @@ try {
       wall.on('pageerror', e => createErrors.push(`output: ${e}`));
       await win.getByRole('button', { name: 'Close output', exact: true }).waitFor();
       await win.locator('.map-row').first().click();
-      await win.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: 'Effect', exact: true }).click();
+      await win.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: 'Look', exact: true }).click();
       await win.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
       await win.getByRole('button', { name: 'Back to Map', exact: true }).waitFor();
       await tile(`look:${lookId}`).click();

@@ -85,7 +85,7 @@ try {
   await studio.mouse.move(...at(.4, .4), { steps: 6 }); await studio.mouse.move(...at(BOX.x1, BOX.y1), { steps: 6 }); await studio.mouse.up();
   await studio.getByRole('button', { name: 'Select', exact: true }).click();
   // The layer below the Kaleidoscope: an ordinary instrument.
-  await studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ }).click();
+  await studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ }).click();
   await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
   // Picked from the library: Looks makes the shape the target of a click on a tile.
   await studio.getByRole('button', { name: 'Looks', exact: true }).click();
