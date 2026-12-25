@@ -4,8 +4,8 @@ import { FINISH_KEYS, FINISH_PARAMETERS } from '../src/core/finishing';
 import { KIND_LABELS } from '../src/core/library';
 import type { LayerKind } from '../src/shared/types';
 import { warpControlVisible, visibleBelow } from '../src/rendering/warp';
-import { createLayer, readParameterDefinitions, visibleParameterDefinitions } from '../src/core/project';
-import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, pickerEffects, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, powerLocked, resetFinishEffect, searchFinishEffects, toggleFinishEffect } from '../src/ui/finish-rack';
+import { createLayer, createProject, readParameterDefinitions, validateProject, visibleParameterDefinitions } from '../src/core/project';
+import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, auditionFinishEffect, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, pasteFinishEffects, removeFinishEffect, resetFinishEffect, searchFinishEffects, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect } from '../src/ui/finish-rack';
 
 const effect = (id: string) => FINISH_EFFECTS.find(item => item.id === id)!;
 const defs = (layer = createLayer('surface')) => visibleParameterDefinitions(layer);
@@ -31,39 +31,51 @@ test('graphic patterns take every effect; Meridian all but its own glow and echo
   assert.deepEqual(missing('meridian'), ['colour', 'glow', 'feedback', 'mosh']);
 });
 
+const sine = () => ({ kind: 'sine' as const, cycles: 1, phase: 0, amount: .5, points: [] });
+
 test('the switch restores the exact amount and leaves the other settings alone', () => {
   const layer = createLayer('surface');
   layer.params.glowMix = 1.37; layer.params.glowSize = .22;
   const off = toggleFinishEffect(layer, effect('glow'), defs(layer));
-  assert.equal(off.layer.params.glowMix, 0);
-  assert.equal(off.layer.params.glowSize, .22);
-  const on = toggleFinishEffect(off.layer, effect('glow'), defs(layer), off.stored);
-  assert.equal(on.layer.params.glowMix, 1.37);
+  assert.equal(off.params.glowMix, 0);
+  assert.equal(off.params.glowSize, .22);
+  assert.equal(toggleFinishEffect(off, effect('glow'), defs(layer)).params.glowMix, 1.37);
   assert.equal(layer.params.glowMix, 1.37, 'The original layer is not mutated.');
 });
 
-test('a first switch-on uses a visible starting amount', () => {
-  const layer = createLayer('surface');
-  for (const id of ['gradient', 'key', 'glow', 'split', 'print', 'flat', 'time', 'feedback']) {
-    const next = toggleFinishEffect(layer, effect(id), defs(layer)).layer;
-    assert.equal(finishEffectOn(next, effect(id), defs(layer)), true, id);
+test('an effect is added at 0%, with its opening look ready and nothing switched on', () => {
+  for (const item of FINISH_EFFECTS) {
+    const layer = createLayer('surface');
+    if (!item.supported(layer)) continue;
+    const added = addFinishEffect(layer, item, defs(layer));
+    // Colour, Tone and Colour balance have no amount: they are added at rest.
+    assert.equal(finishEffectOn(added, item, defs(added)), false, item.id);
+    assert.deepEqual(finishRackEffects(added, defs(added)).map(e => e.id), [item.id]);
+    for (const [key, value] of Object.entries(item.start ?? {})) {
+      const d = FINISH_PARAMETERS.find(p => p.key === key)!;
+      assert.ok(item.keys.includes(key) && value >= d.min && value <= d.max, key);
+      assert.equal(added.params[key], key in item.power ? 0 : value, key);
+    }
   }
 });
 
-test('an added effect opens on its own look, but never over settings already made', () => {
+test('the switch takes an added effect to the look it was made for', () => {
+  for (const item of FINISH_EFFECTS.filter(e => finishAmount(e))) {
+    const layer = createLayer('surface'), on = toggleFinishEffect(addFinishEffect(layer, item, defs(layer)), item, defs(layer));
+    assert.equal(finishEffectOn(on, item, defs(layer)), true, item.id);
+    for (const [key, value] of Object.entries({ ...item.power, ...item.start })) assert.equal(on.params[key], value, `${item.id} ${key}`);
+    assert.deepEqual(auditionFinishEffect(layer, item, defs(layer)).params, on.params);
+  }
+});
+
+test('adding never writes over settings already made, and adding twice changes nothing', () => {
   for (const item of FINISH_EFFECTS.filter(e => e.start)) {
     const layer = createLayer('surface');
-    if (!item.supported(layer)) continue;
-    const added = addFinishEffect(layer, item, defs(layer)).layer;
-    assert.ok(finishEffectOn(added, item, defs(added)), item.id);
-    for (const [key, value] of Object.entries(item.start!)) {
-      const d = FINISH_PARAMETERS.find(p => p.key === key)!;
-      assert.ok(item.keys.includes(key) && value >= d.min && value <= d.max, key);
-      assert.equal(added.params[key], value, key);
-    }
     const [key] = Object.keys(item.start!).filter(k => !(k in item.power)), d = FINISH_PARAMETERS.find(p => p.key === key)!;
-    const touched = { ...layer, params: { ...layer.params, [key]: d.min === d.default ? d.max : d.min } };
-    assert.equal(addFinishEffect(touched, item, defs(layer)).layer.params[key], touched.params[key], `${item.id} keeps ${key}`);
+    layer.params[key] = d.min === d.default ? d.max : d.min;
+    const added = addFinishEffect(layer, item, defs(layer));
+    assert.equal(added.params[key], layer.params[key], `${item.id} keeps ${key}`);
+    assert.equal(addFinishEffect(added, item, defs(layer)), added);
   }
 });
 
@@ -71,15 +83,69 @@ test('Colour split counts channel order as on, and its switch clears both', () =
   const layer = createLayer('surface'); layer.params.splitOrder = 2;
   assert.equal(finishSummary(layer, effect('split'), defs(layer)), 'Channels');
   const off = toggleFinishEffect(layer, effect('split'), defs(layer));
-  assert.equal(finishEffectOn(off.layer, effect('split'), defs(layer)), false);
-  assert.equal(toggleFinishEffect(off.layer, effect('split'), defs(layer), off.stored).layer.params.splitOrder, 2);
+  assert.equal(finishEffectOn(off, effect('split'), defs(layer)), false);
+  assert.equal(toggleFinishEffect(off, effect('split'), defs(layer)).params.splitOrder, 2);
 });
 
-test('an animated amount stays on and its switch does not fight the animation', () => {
-  const layer = createLayer('surface'); layer.modulations.glowMix = { kind: 'sine', cycles: 1, phase: 0, amount: .5, points: [] };
-  assert.equal(finishEffectOn(layer, effect('glow'), defs(layer)), true);
-  assert.equal(powerLocked(layer, effect('glow')), true);
-  assert.equal(toggleFinishEffect(layer, effect('glow'), defs(layer)).layer, layer);
+test('an animated amount can be switched off, and its motion comes back with it', () => {
+  const layer = createLayer('surface'); layer.modulations.glowMix = sine();
+  const off = toggleFinishEffect(layer, effect('glow'), defs(layer));
+  assert.equal(finishEffectOn(off, effect('glow'), defs(layer)), false);
+  assert.deepEqual(toggleFinishEffect(off, effect('glow'), defs(layer)).modulations.glowMix, sine());
+});
+
+test('an effect without an amount is bypassed by its switch, once it does something', () => {
+  const layer = createLayer('surface'), tone = effect('tone');
+  assert.equal(canToggle(addFinishEffect(layer, tone, defs(layer)), tone, defs(layer)), false);
+  layer.params.toneContrast = 1.2;
+  const off = toggleFinishEffect(layer, tone, defs(layer));
+  assert.equal(off.params.toneContrast, 1);
+  assert.equal(canToggle(off, tone, defs(layer)), true);
+  assert.equal(toggleFinishEffect(off, tone, defs(layer)).params.toneContrast, 1.2);
+});
+
+test('one switch turns every effect off and back as it was, and one can stand alone', () => {
+  const layer = createLayer('surface'), all = FINISH_EFFECTS;
+  layer.params.glowMix = .7; layer.params.crtAmount = .5;
+  const off = setFinishEffectsOn(layer, all, defs(layer), new Set());
+  assert.equal(all.some(e => finishEffectOn(off, e, defs(layer))), false);
+  assert.deepEqual(setFinishEffectsOn(off, all, defs(layer), new Set(['glow', 'crt'])).params, layer.params);
+  const solo = setFinishEffectsOn(layer, all, defs(layer), new Set(['crt']));
+  assert.deepEqual([solo.params.glowMix, solo.params.crtAmount], [0, .5]);
+});
+
+test('the rack is saved with the project, and damage in it never stops the project opening', () => {
+  const project = createProject(), [layer] = project.layers, glow = effect('glow');
+  layer.params.glowMix = 1.1; layer.modulations.glowMix = sine();
+  project.layers = [addFinishEffect(toggleFinishEffect(layer, glow, defs(layer)), effect('crt'), defs(layer))];
+  const read = validateProject(JSON.parse(JSON.stringify(project))).layers[0];
+  assert.deepEqual(read.rack, project.layers[0].rack);
+  assert.ok(finishRackEffects(read, defs(read)).some(e => e.id === 'crt'), 'An effect waiting at 0% is still listed.');
+  assert.equal(toggleFinishEffect(read, glow, defs(read)).params.glowMix, 1.1);
+  const damaged = { ...project, layers: [{ ...project.layers[0], rack: { glow: { amounts: { glowMix: 99, nope: 1, glowSize: 'x' }, motion: { glowMix: { kind: 'wrong' } } }, 'a b': {}, crt: 4 } }] };
+  assert.deepEqual(validateProject(damaged).layers[0].rack, { glow: { amounts: { glowMix: 2 } } });
+  assert.equal(validateProject({ ...project, layers: [{ ...project.layers[0], rack: 'x' }] }).layers[0].rack, undefined);
+});
+
+test('copied effects land on another layer with their settings, motion, links and switch', () => {
+  const from = createLayer('surface'), crt = effect('crt'), glow = effect('glow');
+  Object.assign(from.params, { crtAmount: .6, crtLines: 420, glowMix: .9 }); from.modulations.crtCurve = sine();
+  from.links = [{ id: 'a', target: 'crtAmount', input: 'audio.bass', on: true } as never];
+  const copied = copyFinishEffects(toggleFinishEffect(from, glow, defs(from)), [crt, glow]);
+  const to = createLayer('meridian'), pasted = pasteFinishEffects(to, copied, defs(to));
+  assert.deepEqual([pasted.params.crtAmount, pasted.params.crtLines], [.6, 420]);
+  assert.deepEqual(pasted.modulations.crtCurve, sine());
+  assert.equal(pasted.links!.length, 1); assert.notEqual(pasted.links![0].id, 'a');
+  assert.equal(pasted.rack!.glow, undefined, 'Meridian takes no glow.');
+  const again = createLayer('fractal'), both = pasteFinishEffects(again, copied, defs(again));
+  assert.equal(toggleFinishEffect(both, glow, defs(both)).params.glowMix, .9);
+});
+
+test('Vary moves the settings but not the amount, anything animated or anything held', () => {
+  const layer = toggleFinishEffect(createLayer('surface'), effect('crt'), defs()); layer.modulations.crtCurve = sine();
+  const next = varyFinishEffect(layer, effect('crt'), defs(layer), 7, d => d.key === 'crtLines');
+  assert.notDeepEqual(next.params, layer.params);
+  for (const key of ['crtAmount', 'crtCurve', 'crtLines', 'glowMix', 'scale']) assert.equal(next.params[key], layer.params[key], key);
 });
 
 test('effects without a switch report how many settings changed', () => {
@@ -87,19 +153,20 @@ test('effects without a switch report how many settings changed', () => {
   assert.equal(finishSummary(layer, effect('tone'), defs(layer)), '2 changed');
 });
 
-test('reset returns only that effect to defaults and removes its animation', () => {
-  const layer = createLayer('surface');
-  layer.params.glowMix = 1; layer.params.printMix = 1; layer.modulations.glowSize = { kind: 'sine', cycles: 1, phase: 0, amount: .2, points: [] };
-  const next = resetFinishEffect(layer, effect('glow'), defs(layer));
-  assert.equal(next.params.glowMix, 0);
-  assert.equal(next.modulations.glowSize, undefined);
-  assert.equal(next.params.printMix, 1);
+test('remove clears only that effect; reset goes back to its opening look and keeps the amount', () => {
+  const layer = toggleFinishEffect(addFinishEffect(createLayer('surface'), effect('crt'), defs()), effect('crt'), defs());
+  Object.assign(layer.params, { crtAmount: .4, crtLines: 900, printMix: 1 }); layer.modulations.crtCurve = sine(); layer.modulations.crtAmount = sine();
+  const gone = removeFinishEffect(layer, effect('crt'), defs(layer));
+  assert.deepEqual([gone.params.crtAmount, gone.modulations.crtCurve, gone.rack, gone.params.printMix], [0, undefined, undefined, 1]);
+  const reset = resetFinishEffect(layer, effect('crt'), defs(layer));
+  assert.deepEqual([reset.params.crtAmount, reset.params.crtLines, reset.modulations.crtCurve], [.4, effect('crt').start!.crtLines, undefined]);
+  assert.deepEqual(reset.modulations.crtAmount, sine());
 });
 
 test('a new layer lists no effects until one is added', () => {
   const layer = createLayer('surface');
   assert.deepEqual(finishRackEffects(layer, defs(layer)), []);
-  assert.deepEqual(finishRackEffects(layer, defs(layer), new Set(['tone'])).map(item => item.id), ['tone']);
+  assert.deepEqual(finishRackEffects(addFinishEffect(layer, effect('tone'), defs(layer)), defs(layer)).map(item => item.id), ['tone']);
 });
 
 test('the list keeps effects that are on or have changed settings', () => {
@@ -109,16 +176,8 @@ test('the list keeps effects that are on or have changed settings', () => {
 
 test('the list never shows an effect the layer cannot take', () => {
   const layer = createLayer('meridian');
-  assert.deepEqual(finishRackEffects(layer, defs(layer), new Set(['glow'])), []);
-});
-
-test('adding turns a switched effect on, keeps one already on, and restores a stored amount', () => {
-  const layer = createLayer('surface');
-  assert.equal(addFinishEffect(layer, effect('glow'), defs(layer)).layer.params.glowMix, .4);
-  assert.equal(addFinishEffect(layer, effect('glow'), defs(layer), { glowMix: 1.4 }).layer.params.glowMix, 1.4);
-  const on = { ...layer, params: { ...layer.params, glowMix: 1.2 } };
-  assert.equal(addFinishEffect(on, effect('glow'), defs(layer)).layer, on);
-  assert.equal(addFinishEffect(layer, effect('tone'), defs(layer)).layer, layer);
+  layer.rack = { glow: {} };
+  assert.deepEqual(finishRackEffects(layer, defs(layer)), []);
 });
 
 test('search matches names, groups and descriptions, with every word required', () => {
@@ -128,13 +187,6 @@ test('search matches names, groups and descriptions, with every word required', 
   assert.ok(ids('halftone').includes('print'));
   assert.deepEqual(ids('halftone glow'), []);
   assert.equal(ids('  ').length, FINISH_EFFECTS.length);
-});
-
-test('the picker filters by group and search together', () => {
-  assert.equal(pickerEffects(FINISH_EFFECTS, 'All', '').length, FINISH_EFFECTS.length);
-  assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Warp', '').map(item => item.id), ['warp', 'liquid', 'lumaWarp', 'polar', 'mirror', 'sort', 'strata']);
-  assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Warp', 'circle').map(item => item.id), ['polar']);
-  assert.deepEqual(pickerEffects(FINISH_EFFECTS, 'Time', 'circle'), []);
 });
 
 test('warp controls appear only for the type that uses them', () => {

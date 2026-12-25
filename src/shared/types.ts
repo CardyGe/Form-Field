@@ -43,6 +43,13 @@ export interface Layer {
   macros?: LayerMacros;
   /** Sound, the beat or MIDI moving this layer's settings: `target` is a setting's key, or `opacity`, `transform.x` and so on. Absent when nothing is linked. */
   links?: Link[];
+  /** The effects added to this layer, by id, and what each one's switch puts back. The picture never depends on it. Absent when none were added. */
+  rack?: Record<string, RackEntry>;
+}
+export interface RackEntry {
+  /** The amounts and the motion the switch took away, for it to put back. Absent until it is first switched off. */
+  amounts?: Record<string, number>;
+  motion?: Record<string, Modulation>;
 }
 export type MacroSlot = 'A' | 'B' | 'C' | 'D';
 export interface LayerMacros {

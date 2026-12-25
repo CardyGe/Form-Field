@@ -64,7 +64,8 @@ The whole app now shares one design and one set of screens. The look is a warm n
 
 - **Output fader.** The top bar's **Output** slider dims the projector output from 100% down to black. It acts after the flash guards, only ever dims, is never saved in a file, and returns to 100% every launch. Blackout is unchanged.
 - **Macros and snapshots.** Hover any control in the inspector and pin it (up to 16 per look). The pinned dials appear in the **macro bar** under the viewer. Four snapshots, A to D, store the pinned values; **Randomise** moves each pinned setting by at most 30% of its range and never past its ends. Macros belong to the look, so they follow it into Perform clips and Map shapes. Every look starts with 6 to 8 default pins for its kind (Meridian and Morphogen: their 8 macros). In Create they sit in a closed **Macros** fold; snapshots and Randomise appear once you pin, unpin or store something. A bar you empty stays empty and shows one line: "Pin a control to play it here."
-- **One link gesture.** Map's effect controls carry a small **~** button. Click it to link that control to **Sound**, the **Beat** or a **MIDI** controller. This is Map only, because only Map and Live store those links. It replaces the old React-to section on the Effect tab.
+- **Effects rack.** The inspector's **Effects** tab (Map: **Look → Effects**) lists a layer's effects, each with its amount and a switch; its name opens the settings under it. **Add effect** shows the library's **Effects** chip. A click adds an effect at 0%, so the picture stays as it is until you raise the slider or use the switch, which goes straight to the effect's usual amount. Dragging right on a tile adds it and fades it in at once, and in Create resting on a tile shows it on the picture. ⌥-click a switch to see that effect alone, and again to bring the others back; the switch at the top turns every effect off and on. Right-click a row to vary, reset, copy, paste or remove it. Effects always run in the same order, and each can be used once per layer.
+- **One link gesture.** Map's effect controls carry a small **~** button. Click it to link that control to **Sound**, the **Beat** or a **MIDI** controller. This is Map only, because only Map and Live store those links. It replaces the old React-to section on the Look tab.
 - **Perform side panel.** A selected clip's settings open in a panel beside the grid, so editing never switches tabs. Between the grid and the controller, the **live dials** show the pinned settings of the clip playing in the focused zone (click a strip's number to pick it; with no show, the selected cell's clip). A turn is a saved edit to the look and changes the playing clip without restarting it; settings that would restart it and Meridian's safety settings stay in Create, and a look shared by several zones says so and moves in all of them. The controller strips show short labels (Spd, Col, Aud, Drf, Brt) and shrink at narrow widths.
 - **Scenes that move on by themselves.** Right-click a scene, **Move on…**, and choose how many bars it plays (4, 8, 16 or 32) and where it goes: the next, previous, first or a random scene. A small arrow with the number of bars marks the row. It can be set or switched off while the show runs: a playing scene counts from the next bar.
 - **New instruments.** **Morphogen** (a growing reaction-diffusion field, a Studio instrument, Perform clip and Map shape, playable from a MIDImix; the main surface is its 8 macros and a palette menu, with everything else under **More**), **Orbital**, and the **Pixel sort** pass (see [Pixel sort](#pixel-sort)). A project holding Morphogen saves, autosaves and exports like any other.
@@ -113,8 +114,8 @@ Files saved with pinned macros open in this build. The 0.17 show build does not 
 ## What's new in 0.14
 
 - **Four new instruments:** Texture Cuts, Feedback Glitch, Liquid Light and Oscilloscope, with 21 looks between them. The library now has 88 presets.
-- **Print screen finish:** any layer except Graphic Patterns can be redrawn as halftone dots, a line screen or an ordered dither (Finish → Print screen), limited by tone or to its edges, with seven new finishes.
-- **Glow finish:** any layer except Graphic Patterns and Oscilloscope can bloom its bright areas (Finish → Glow), with four new finishes: Soft Glow, Dream Haze, Hot Highlights and Glowing Trails.
+- **Print screen finish:** any layer except Graphic Patterns can be redrawn as halftone dots, a line screen or an ordered dither (Effects → Print screen), limited by tone or to its edges, with seven new finishes.
+- **Glow finish:** any layer except Graphic Patterns and Oscilloscope can bloom its bright areas (Effects → Glow), with four new finishes: Soft Glow, Dream Haze, Hot Highlights and Glowing Trails.
 - **Glitch for any feedback:** Glitch echo and the corruption controls from Feedback Glitch work in any layer's Feedback finish.
 - **Files:** **New** (⌘N) starts a fresh composition and Undo brings the previous one back. **Save** (⌘S) writes to the file you last opened or saved, while that file's composition is the one open and its name is the one in the header (after a refused Open, an Open you undid, or a crash, it asks where to save; Undo past an Open shows the earlier file's name again); ⇧⌘S or Shift-click saves as a new file. The file name shows in the header.
 - **Finer control:** double-click a slider or its label to reset it. Hold Shift while dragging a slider, or with the arrow keys, to move it a tenth as far.
@@ -134,7 +135,7 @@ Open **Form & Field.app**. The packaged application includes its rendering and e
 
 1. Start with the current surface, or choose a look in **Presets**. A preset replaces the selected instrument of the same kind. Selecting a different kind adds a layer when there is room.
 2. Choose **Bands**, **Contours**, **Drips**, or **Fusion**, then explore its three **Variant** options. **Folded Sculpture** offers Shell, Bloom, Ribbon and Knot forms. **Fractals** offers Kaleidoscope, Julia Bloom, Mandelbox and Portal.
-3. Select a layer in the composition list. The top row is the foreground. **Finish** contains blending, transforms and masks. Imported PNGs retain transparency; PNG/JPEG artwork is embedded in the project.
+3. Select a layer in the composition list. The top row is the foreground. **Effects** contains the effects, blending, transforms and masks. Imported PNGs retain transparency; PNG/JPEG artwork is embedded in the project.
 4. Click a wave button beside a parameter to animate it: it starts moving at once and its motion opens under the row. Click the wave again to close it; **Off** stops the motion. **Off, Sine, Pulse, Noise** (smooth, periodic) and **Keys** (cyclic keyframes) are one click each. The **Motion** tab lists everything that moves. Depth offsets the base value; the result stays inside the parameter's bounds. Keyframes drag vertically and interpolate smoothly through the loop boundary.
 5. **Randomize effect** makes coherent variations of the selected effect. Choose Subtle, Balanced or Bold, or use the shuffle button beside any layer. **Keep** locks retain palette, structure, motion and material independently. The source seed stays fixed when structure or motion is locked; repeated clicks still produce fresh variations. Effect modes, quality, coverage, transforms, masks and authored animation routes stay intact. Imported images receive colour grading variations.
 6. Set the duration, preview the loop, then open **Export**. Use a small draft to check a composition before committing to 4K.
@@ -157,15 +158,15 @@ The [implementation and source register](docs/projection-media-0.11.md) document
 
 ## Flat colour & outlines
 
-Every layer has **Finish → Flat colour & outlines**. It replaces shading with hard bands of the layer palette and draws contour lines between them, for cartoon-style mapping work. **Colour bands** sets how many tone bands there are; the palette repeats beyond six. **Outline width** is measured in pixels of a 1080-line frame, so lines keep their proportions at 4K and with supersampling. **Outline colour** uses black or any palette swatch. Edges from the source are snapped to one side, so soft source edges never leave slivers of in-between colours. For the cleanest result, lower the source's Relief and Softness.
+Every layer has **Effects → Flat colour**. It replaces shading with hard bands of the layer palette and draws contour lines between them, for cartoon-style mapping work. **Colour bands** sets how many tone bands there are; the palette repeats beyond six. **Outline width** is measured in pixels of a 1080-line frame, so lines keep their proportions at 4K and with supersampling. **Outline colour** uses black or any palette swatch. Edges from the source are snapped to one side, so soft source edges never leave slivers of in-between colours. For the cleanest result, lower the source's Relief and Softness.
 
 **Palette cycles per loop** rotates the bands through the palette in whole turns, so the loop still closes exactly. On smooth gradients the bands flow; on flat areas whole regions change colour at once, which can read as strobing.
 
-**Library → Presets → Flat colour & outlines** has five looks: Neon Strata, Acid Drip, Pop Portal, Contour Pop and Pour Lace. Applying one turns on **Finish → Output → Exact colour**, which shows palette colours at their exact values instead of rolling off bright highlights. Leave Exact colour off for lit 3D and glowing sources.
+**Library → Presets → Flat colour & outlines** has five looks: Neon Strata, Acid Drip, Pop Portal, Contour Pop and Pour Lace. Applying one turns on **Effects → Output → Exact colour**, which shows palette colours at their exact values instead of rolling off bright highlights. Leave Exact colour off for lit 3D and glowing sources.
 
 ## Glow
 
-Finish → Glow makes the bright parts of a layer spill soft light around themselves, like projected light blooming on a wall. It's available for every layer except Graphic Patterns and Oscilloscope, which has its own bloom.
+Effects → Glow makes the bright parts of a layer spill soft light around themselves, like projected light blooming on a wall. It's available for every layer except Graphic Patterns and Oscilloscope, which has its own bloom.
 
 - **Glow amount** is the strength. At 0 the glow is off and costs nothing.
 - **Glow threshold** is the brightness above which light glows. At 0 the whole layer glows; raise it so only the highlights do.
@@ -176,7 +177,7 @@ The glow is taken after Feedback and Time displacement, so echoes and delayed sl
 
 ## Print screen
 
-Finish → Print screen redraws a layer's tone as a printed screen. Every size is in pixels of a 1080-line frame, like the outline width, so a 4K or supersampled export has the same pattern as the preview. The screen is fixed to the frame: the layer moves under it. It is available for every layer except Graphic Patterns.
+Effects → Print screen redraws a layer's tone as a printed screen. Every size is in pixels of a 1080-line frame, like the outline width, so a 4K or supersampled export has the same pattern as the preview. The screen is fixed to the frame: the layer moves under it. It is available for every layer except Graphic Patterns.
 
 - **Screen:** *Screen type* picks Dots, Lines, Dither or Blue noise. *Screen size* is the dot or line pitch, or the size of one dither cell. *Screen angle* turns the screen. *Dot shape* is Round, Classic (dots that join into a checkerboard at mid tone, then become round holes), Diamond or Square. *Dither pattern* is 2×2, 4×4 or 8×8. *Screen travel per loop* slides the screen whole cells, so the loop still closes.
 - **Tone:** below *Tone floor* nothing prints; above *Tone ceiling* marks reach *Largest mark*, the most of a cell any mark covers. At its default of 0.8 even full-bright colours print as dots with the background between them; at 1 they print solid. *Dot gain* fattens or thins every mark. *Mark softness* blurs mark edges. *Invert* makes dark areas the big marks, like ink on paper.
@@ -189,7 +190,7 @@ Print screen also has **Blue noise**, a screen with no visible grid, a **Shimmer
 
 ## LED wall, Characters and Tiles
 
-Three effects in Finish → Add effect rebuild a layer from a grid of cells, each cell taking the layer's average colour there. They work on every layer except Graphic Patterns, start off, and leave existing projects exactly as they were. Sizes are in pixels of a 1080-line frame, so a 4K export matches the preview.
+Three effects under Effects → Add effect rebuild a layer from a grid of cells, each cell taking the layer's average colour there. They work on every layer except Graphic Patterns, start off, and leave existing projects exactly as they were. Sizes are in pixels of a 1080-line frame, so a 4K export matches the preview.
 
 - **LED wall** turns the picture into glowing LEDs: Round, Square or Stripes (a red, green and blue bar per LED), with pitch, LED size, brightness (above 1 feeds Glow), background, dead LEDs, scan lines and a slow per-LED flicker.
 - **Characters** draws it in text: Density (` .:-=+*#%@`), Blocks, Binary or Dots, in the layer's colour or one palette ink, with contrast and seeded character swaps.
@@ -199,7 +200,7 @@ All three can be stacked, and loops close exactly. Mosaic is the costly one: abo
 
 ## Signal: VHS, Dropout, CRT, JPEG damage and Databend
 
-Five effects in Finish → Add effect → Signal damage a layer like a worn broadcast or a broken file. They work on every layer except Graphic Patterns, start off, and leave existing projects exactly as they were. They run after LED wall, Characters and Tiles and before Glow, always in this order: Databend, JPEG damage, VHS, Dropout, then CRT, so a CRT's highlights can glow. Sizes are in pixels of a 1080-line frame, so a 4K export matches the preview, and every flicker, tear and stutter repeats exactly across the loop and after a seek.
+Five effects under Effects → Add effect → Signal damage a layer like a worn broadcast or a broken file. They work on every layer except Graphic Patterns, start off, and leave existing projects exactly as they were. They run after LED wall, Characters and Tiles and before Glow, always in this order: Databend, JPEG damage, VHS, Dropout, then CRT, so a CRT's highlights can glow. Sizes are in pixels of a 1080-line frame, so a 4K export matches the preview, and every flicker, tear and stutter repeats exactly across the loop and after a seek.
 
 - **VHS:** tracking wobble with rare torn rows, colour bleed, noise bands, head switching at the bottom edge, tape age (fade, warmth, grain) and a rolling bar a whole number of times per loop.
 - **Dropout:** bands of the picture drop to black, noise or a held line, with a chance per frame and a burst length.
@@ -211,7 +212,7 @@ All five together at their defaults add about 8 ms per frame at 1080 on an Apple
 
 ## Pixel sort
 
-Pixel sort in Finish → Add effect sorts the layer's pixels into streaks along lines: **Across** at any angle, out along **Rays** from a centre, or around it in **Rings**. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Colour and Lens and before LED wall, Characters and Tiles.
+Pixel sort, under Effects → Add effect, sorts the layer's pixels into streaks along lines: **Across** at any angle, out along **Rays** from a centre, or around it in **Rings**. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Colour and Lens and before LED wall, Characters and Tiles.
 
 - **Low** and **High** pick the pixels that sort by their brightness (or those outside it with **Invert range**); **Sort by** Brightness, Hue or Saturation sets their order, low to high or **Reverse**.
 - **Max run** caps a streak's length in pixels of a 1080-line frame, so a 4K export matches the preview; **Chance** leaves some runs unsorted.
@@ -221,7 +222,7 @@ Pixels move whole, so bright highlights and transparency travel intact. Every fr
 
 ## Strata
 
-Strata in Finish → Add effect draws the layer as glowing contour lines. It adds up brightness along lines running outward both ways from a **Pivot** and draws a contour each time the total passes another step, so lines pile up over bright areas and trail on past them. **Across** runs at any angle; **Rays** fans out from a centre, inside or outside the frame. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Warp and before Colour and Lens.
+Strata, under Effects → Add effect, draws the layer as glowing contour lines. It adds up brightness along lines running outward both ways from a **Pivot** and draws a contour each time the total passes another step, so lines pile up over bright areas and trail on past them. **Across** runs at any angle; **Rays** fans out from a centre, inside or outside the frame. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It runs after Warp and before Colour and Lens.
 
 - **Lines:** Density, Line width (in pixels of a 1080-line frame, so a 4K export matches the preview), Carry (repeats lines outward past the subject) and Black level (raise it to clear a grey background).
 - **Colour:** the layer palette, the gradient sets or Spectrum. **Ground** 0 floats the lines over the layers below; **Shade** lets the subject's own light and shadow through, so a face still reads; **Dots** breaks crowded lines into glitter.
@@ -247,7 +248,7 @@ Under **Camera**: *Remove background* keeps the room out; *Steady* averages the 
 
 ## Time displacement
 
-Finish → Time displacement makes parts of the frame show the layer as it was some frames ago. This is the slit-scan look: stepped terraces, tears and block-shuffled time. It's available for every layer except Graphic Patterns and Ink *Evolving*.
+Effects → Time displacement makes parts of the frame show the layer as it was some frames ago. This is the slit-scan look: stepped terraces, tears and block-shuffled time. It's available for every layer except Graphic Patterns and Ink *Evolving*.
 
 - **Delay map** picks which parts lag: rows, columns, rings, a diagonal or random blocks.
 - **Time shift** sets how far back the map reaches, as a share of **Time span** (in frames). Negative values flip the map.
@@ -258,7 +259,7 @@ Each slice is the looping source rendered again at an earlier moment, so no hist
 
 ## Warp
 
-Five effects in Finish → Add effect bend any layer except Graphic Patterns. Each is off until you raise its amount, and layers using one cannot use Tile Edges.
+Five effects under Effects → Add effect bend any layer except Graphic Patterns. Each is off until you raise its amount, and layers using one cannot use Tile Edges.
 
 - **Warp** bends the picture with Waves, Noise, Ripple, Magnetic or Plasma.
 - **Liquid** pushes it along currents: Swirl, Flow, Ridge, Vortex or Chaos.
@@ -270,7 +271,7 @@ Distances are shares of the frame height, so a look matches at every export size
 
 ## Feedback
 
-Any layer except Graphic Patterns and Ink *Evolving* can feed back into itself (Finish → Feedback). Each frame keeps a faded echo of the last one, zoomed, turned, moved and hue-shifted, and the new source is drawn with it. Flat colour and outlines then apply to the result, so echoes are re-banded into flat poster colour.
+Any layer except Graphic Patterns and Ink *Evolving* can feed back into itself (Effects → Feedback). Each frame keeps a faded echo of the last one, zoomed, turned, moved and hue-shifted, and the new source is drawn with it. Flat colour and outlines then apply to the result, so echoes are re-banded into flat poster colour.
 
 - **Echo blend:** *Mix* blends the echoes across the whole source. *Behind source* shows them only through transparent areas and frames. *Brighter* keeps whichever is brighter, for glowing trails.
 - **Source frame** cuts a centred hole so the source becomes a border. With Echo zoom below 1, the borders nest inward into a tunnel.
@@ -454,7 +455,7 @@ Run `npm run test:zoom` to compare 2×, 4× and 8× graphics against native-reso
 
 ## Deeper effect controls and finishing
 
-Every layer now has **Finish → Tonal finishing**: Tonal contrast, Contrast pivot, Midtone gamma, Shadow lift, Highlight compression and Vibrance. These work on luminance and colour before layer blending, preserving alpha. Contrast pivot takes effect when Tonal contrast differs from 1. Reset any numeric parameter with its ↺ button; this is a normal undoable edit.
+Every layer now has **Effects → Tone**: Tonal contrast, Contrast pivot, Midtone gamma, Shadow lift, Highlight compression and Vibrance. These work on luminance and colour before layer blending, preserving alpha. Contrast pivot takes effect when Tonal contrast differs from 1. Reset any numeric parameter with its ↺ button; this is a normal undoable edit.
 
 The four material instruments expose **Advanced shape**, **Advanced motion** and **Advanced material** sections. Field stretch, Domain warp, Warp scale, Field twist and Motion phase are shared. Warp scale needs a nonzero Domain warp. Lit materials add Light elevation, Fill light, Directional sheen, Sheen direction and Clear coat; Sheen direction takes effect when Directional sheen is enabled. The new directional highlight is also available on Surface and Oil Slides.
 
@@ -462,7 +463,7 @@ Family-specific controls add ink seed coverage, development and edge pigment; st
 
 Each new instrument has a fourth exploration look that demonstrates these controls. Neutral migration defaults preserve existing artwork.
 
-**Finish** also has **Colour split**, **Gradient map**, **Colour balance** and **Key**, and Glow gains **Glow colour spread** and **Glow streak**. **Time displacement** gains **Time mode** (Delay map, Echo, Median, Darkest, Brightest), **Direction**, **Twist**, **Time zoom**, **Colour reach** and **Colour lag**. All of them start off, so existing projects look the same. Seven new finish looks use them: Neon Map, Anamorphic, Time Vortex, Ghosts, Long Exposure, Premonition and Brightness Time. Results are in [the colour and time proof](docs/colour-and-time-proof.md).
+**Effects** also has **Colour split**, **Gradient map**, **Colour balance** and **Key**, and Glow gains **Glow colour spread** and **Glow streak**. **Time displacement** gains **Time mode** (Delay map, Echo, Median, Darkest, Brightest), **Direction**, **Twist**, **Time zoom**, **Colour reach** and **Colour lag**. All of them start off, so existing projects look the same. Seven new finish looks use them: Neon Map, Anamorphic, Time Vortex, Ghosts, Long Exposure, Premonition and Brightness Time. Results are in [the colour and time proof](docs/colour-and-time-proof.md).
 
 Volume Banding suppression uses deterministic sampling dither; High quality reduces the resulting sampling texture. Directional highlights are filtered against rapid normal changes to reduce sparkle. All render and grading changes use the shared compositor and native output pipeline. The detailed audit and research are in [the professional effect audit](docs/professional-effect-audit-0.10.md).
 
@@ -519,7 +520,7 @@ Version 0.6 has twelve pattern variants:
 
 **Pattern density** changes the frequency of the pattern, independently of loop timing. **Stretch** changes its proportions; **Center horizontal/vertical** position the focal point. **Flow** controls the smooth original distortion, and **Turbulence** adds stronger domain curls. **Detail** changes finer flow. **Roundness** softens edges, corners and liquid bodies.
 
-**Relief** changes shading and depth. **Light angle** moves the light around the surface and **Roughness** changes the width of highlights. **Softness** widens colour transitions. **Negative space** cuts dark channels into the artwork; use a mask for transparent cutouts. Exposure, Saturation and Hue shift are together under **Finish → Color finish**.
+**Relief** changes shading and depth. **Light angle** moves the light around the surface and **Roughness** changes the width of highlights. **Softness** widens colour transitions. **Negative space** cuts dark channels into the artwork; use a mask for transparent cutouts. Exposure, Saturation and Hue shift are together under **Effects → Colour**.
 
 Very small rings and thin patterns filter toward their average at the pixel limit. Preview and 4K export use the same math, with filtering for the actual target resolution. New fields are added only when absent in earlier saved projects; old settings and embedded assets remain intact. Neutral new settings retain the earlier appearance within GPU rounding tolerances.
 
@@ -557,7 +558,7 @@ Add **Graphic Patterns** from Instruments. It is a normal composition layer with
 - **Spiral forms:** beaded spiral, polygon tunnel, woven vortex, web rosette, line interference, coiling ribbon, particle rays, disc mandala and scalloped vortex. Spiral detail, Shape profile, Spiral spacing, Spiral angle, Shape size, Size falloff, Shape angle, Spiral coiling and Outline width are independent. Circle, line and polygons from triangle through decagon are available.
 - **Circuit paths:** circuit worms, circuit channels, maze carpet and radial circuit. Path density, Path length, Path thickness, Path hollowness, Path corners, Draw amount and Hold open control the cached grid paths. Channels expose direction and direction strength; the radial core exposes its ring radii.
 
-Every family also offers Pattern size/stretch/position/angle, palette position/repeats/balance/motion, edge softness, motion depth, cycles and phase. Full turns per loop independently controls whole-pattern rotation for pillars, circles, tiles and spirals. Set both Motion depth and Full turns per loop to zero for a still pattern. Saturation, Hue shift and Exposure live under **Finish → Color finish**.
+Every family also offers Pattern size/stretch/position/angle, palette position/repeats/balance/motion, edge softness, motion depth, cycles and phase. Full turns per loop independently controls whole-pattern rotation for pillars, circles, tiles and spirals. Set both Motion depth and Full turns per loop to zero for a still pattern. Saturation, Hue shift and Exposure live under **Effects → Colour**.
 
 **Pattern size** changes the pattern's scale across the canvas, rather than shrinking a rectangular drawing. Pillars, tiles and paths continue through a filtered repeating field. Circle blooms and spirals add outer geometry to retain one continuous centre. Stretch, position, angle and the Graphic layer's Finish transforms also keep the field covering the frame. Explicit masks, gaps and transparent Pattern background remain available. Preview and export use the same behavior. `node scripts/verify-pattern-fill.mjs` checks frame coverage, minification, transformed/animated size, masks, portrait/square output and 4K rendering.
 
@@ -663,7 +664,7 @@ Version 0.6 adds four distinct forms:
 
 **Breath** creates periodic movement and returns to its starting position. At zero, the form is still unless you add Motion routes. **Orbit**, **Elevation** and **Framing** move the camera.
 
-**Roughness**, **Metal finish**, **Clear coat** and **Sheen** range from soft satin to polished metal. **Iridescence** sets the spectral effect and **Film thickness** changes its colours. The palette presents the two colours this material actually uses: **Base color** and **Sheen color**. **Light angle**, **Light power**, **Shadow strength** and **Shadow softness** shape the studio lighting. Shared Exposure, Saturation and Hue shift are in **Finish → Color finish**.
+**Roughness**, **Metal finish**, **Clear coat** and **Sheen** range from soft satin to polished metal. **Iridescence** sets the spectral effect and **Film thickness** changes its colours. The palette presents the two colours this material actually uses: **Base color** and **Sheen color**. **Light angle**, **Light power**, **Shadow strength** and **Shadow softness** shape the studio lighting. Shared Exposure, Saturation and Hue shift are in **Effects → Colour**.
 
 Sphere-based and periodic-grid forms use matching colour and shadow deformation. The older Shell presets retain their authored shape and material at the neutral new settings; extra tube controls avoid degenerate thickness and the Knot limits extreme strand overlap.
 
@@ -678,7 +679,7 @@ Fractals has four families, each with three variants, plus Palette, Duotone and 
 
 Use **Focal point X/Y** to place the centre of the effect. With Portal selected, dragging on the canvas moves that point directly. **Dark-space cutout** clears the gaps for layering or transparent export. **Reveal** stages Kaleidoscope and Julia Bloom, and shapes the pacing of the Portal variants. **Camera passage** on Mandelbox holds a wide view, approaches the folded surface, then pulls back.
 
-**Coloring** selects the original **Palette** treatment, **Duotone** using the first and last palette colours, or **Contours** with stepped colours and fine contour lines. The new treatments retain the source lighting and fine detail. **Coloring amount** blends back to the original treatment and can be animated. **Contour colors** changes the number of steps. **Finish → Color finish** has Exposure, Saturation and Hue shift.
+**Coloring** selects the original **Palette** treatment, **Duotone** using the first and last palette colours, or **Contours** with stepped colours and fine contour lines. The new treatments retain the source lighting and fine detail. **Coloring amount** blends back to the original treatment and can be animated. **Contour colors** changes the number of steps. **Effects → Colour** has Exposure, Saturation and Hue shift.
 
 **Render quality** chooses Draft, Standard or High export sampling. High gives the cleanest fine edges and takes longer. Preview uses lighter sampling. **Randomize effect** preserves the quality choice. **Scale**, **Orbit**, **Elevation** and **Framing** change the view.
 
@@ -694,7 +695,7 @@ The Mandelbox uses an original implementation of the folding definition describe
 
 ## Image controls
 
-Imported PNG/JPEG artwork stays embedded in the project. **Image fit** selects Contain or Cover. **Mirror** flips horizontally, vertically or both; **Repeat** tiles the image within its fitted area. **Finish → Color finish** provides Exposure, Saturation and Hue shift without changing the embedded file. Transform, blending, masks and opacity remain available for every layer.
+Imported PNG/JPEG artwork stays embedded in the project. **Image fit** selects Contain or Cover. **Mirror** flips horizontally, vertically or both; **Repeat** tiles the image within its fitted area. **Effects → Colour** provides Exposure, Saturation and Hue shift without changing the embedded file. Transform, blending, masks and opacity remain available for every layer.
 
 ## Delivery formats
 

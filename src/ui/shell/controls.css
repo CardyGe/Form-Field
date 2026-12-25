@@ -163,7 +163,6 @@
   .mode-switch button[aria-pressed="true"], .mode-switch button[aria-pressed="true"]:hover { border-color: var(--ff-edge); }
   .finish-parts { gap: 4px; padding: 0; background: none; border-radius: 0; }
   .finish-parts button { min-height: 0; height: var(--ctl-h); }
-  .finish-picker-group button:focus-visible { outline-offset: -2px; }
 
   /* ---- tabs: plain words, the chosen one in the accent over a 2 px line (the Library's chips are the same) ---- */
   .tab-switch { border-bottom-color: var(--ff-line); }

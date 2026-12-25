@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseChip, preferencesFrom } from '../src/ui/useWorkspace';
 
-test('with nothing saved the library is shown at 232 px on All, and starts collapsed at the minimum window', () => {
+test('with nothing saved the library is shown at 252 px on All, and starts collapsed at the minimum window', () => {
   const wide = preferencesFrom(null, 1440);
   assert.equal(wide.libraryShown, true);
-  assert.equal(wide.libraryWidth, 232);
+  assert.equal(wide.libraryWidth, 252);
   assert.equal(wide.libraryChip, 'all');
   assert.equal(preferencesFrom(null, 960).libraryShown, false);
 });
@@ -17,7 +17,9 @@ test('a saved choice wins over the window size; widths stay within 184–360 and
   assert.equal(preferencesFrom({ libraryWidth: 300 }, 1440).libraryWidth, 300);
   assert.equal(preferencesFrom({ libraryWidth: 20 }, 1440).libraryWidth, 184);
   assert.equal(preferencesFrom({ libraryWidth: 900 }, 1440).libraryWidth, 360);
-  assert.equal(preferencesFrom({ libraryWidth: 'wide' }, 1440).libraryWidth, 232);
+  assert.equal(preferencesFrom({ libraryWidth: 'wide' }, 1440).libraryWidth, 252);
+  assert.equal(preferencesFrom({ libraryWidth: 232 }, 1440).libraryWidth, 252, 'the old default grows; a chosen width stays');
+  assert.equal(preferencesFrom({ libraryWidth: 240 }, 1440).libraryWidth, 240);
   assert.equal(preferencesFrom({ libraryChip: 'show' }, 1440).libraryChip, 'show');
   assert.equal(preferencesFrom({ libraryChip: 'mine' }, 1440).libraryChip, 'all');
 });

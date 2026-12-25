@@ -33,5 +33,5 @@ export function DepthSection({ keys, layer, definitions, edit, animate, onStart,
   };
   const [amount, ...rest] = keys, parts = PARTS[amount];
   if (!parts) return <>{keys.map(row)}</>;
-  return <>{row(amount)}{depthControlVisible(layer, rest[0]) && <FinishParts key={amount} name={definitions.find(d => d.key === amount)?.label ?? ''} parts={parts} row={row} />}</>;
+  return <>{row(amount)}{depthControlVisible(layer, rest[0]) && <FinishParts key={amount} name={amount === 'pointsAmount' ? 'Point cloud' : 'Neon trails'} parts={parts} row={row} />}</>;
 }

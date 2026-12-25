@@ -10,6 +10,7 @@ import './ui/shell/topbar.css';
 import './ui/shell/create.css';
 import './ui/shell/perform.css';
 import './ui/shell/map.css';
+import './ui/shell/effects.css';
 import './ui/shell/camera.css';
 import './ui/styles.css';
 import { applyTheme, makeTheme } from './ui/theme';

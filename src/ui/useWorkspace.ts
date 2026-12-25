@@ -3,7 +3,7 @@ import type { LibraryChip } from '../looks/looks';
 import type { CreateChip, PanelChip } from './shell/Library';
 
 const KEY = 'formfield-workspace-v1';
-export const LIBRARY_WIDTH = { default: 232, min: 184, max: 360 } as const;
+export const LIBRARY_WIDTH = { default: 252, min: 184, max: 360 } as const;
 const CHIPS: LibraryChip[] = ['all', 'show', 'presets', 'media', 'camera'];
 const CREATE_CHIPS: CreateChip[] = ['instruments', 'layer-presets', 'show'];
 const isLookChip = (chip: unknown): chip is LibraryChip => CHIPS.includes(chip as LibraryChip);
@@ -17,12 +17,14 @@ const clampWidth = (n: number) => Math.round(Math.min(LIBRARY_WIDTH.max, Math.ma
 export function preferencesFrom(stored: unknown, windowWidth: number): Preferences {
   const value = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>;
   const flag = (key: string, fallback: boolean) => typeof value[key] === 'boolean' ? value[key] as boolean : fallback;
+  // 232 was the default before the Effects chip, which needs the room; a width dragged by hand stays.
+  const width = value.libraryWidth === 232 ? LIBRARY_WIDTH.default : value.libraryWidth;
   return {
     layersExpanded: flag('layersExpanded', defaults.layersExpanded),
     inspectorOpen: flag('inspectorOpen', windowWidth > 900),
     // Near the minimum window an open library would squeeze the centre, so it starts as its strip there.
     libraryShown: flag('libraryShown', windowWidth > 1100),
-    libraryWidth: typeof value.libraryWidth === 'number' && Number.isFinite(value.libraryWidth) ? clampWidth(value.libraryWidth) : defaults.libraryWidth,
+    libraryWidth: typeof width === 'number' && Number.isFinite(width) ? clampWidth(width) : defaults.libraryWidth,
     libraryChip: isLookChip(value.libraryChip) ? value.libraryChip : defaults.libraryChip,
     // Before December 2026 Create also had the other workspaces' chips: its Presets is now the one list of them.
     libraryChipCreate: value.libraryChipCreate === 'presets' ? 'layer-presets' : isCreateChip(value.libraryChipCreate) ? value.libraryChipCreate : defaults.libraryChipCreate,

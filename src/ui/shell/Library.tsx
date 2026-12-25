@@ -14,11 +14,13 @@ import { statusStore } from './status-store';
 import { performService } from '../../perform/service';
 import { LIBRARY_WIDTH } from '../useWorkspace';
 import { Icon } from '../LayerControls';
+import { EffectLibrary } from '../EffectLibrary';
 import type { Project } from '../../shared/types';
 
 /** Create's chips: instruments and presets to make a look with, and the looks already in the show. */
 export type CreateChip = 'instruments' | 'layer-presets' | 'show';
-export type PanelChip = LibraryChip | CreateChip;
+/** Effects shows where a rack is on screen; it is never the chip a workspace opens on. */
+export type PanelChip = LibraryChip | CreateChip | 'effects';
 const CHIPS: { id: LibraryChip; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'show', label: 'Show' }, { id: 'presets', label: 'Presets' },
   { id: 'media', label: 'Media' }, { id: 'camera', label: 'Camera' },
@@ -212,6 +214,8 @@ export interface LibraryProps {
    * While one of them is chosen the panel's search field drives `search`; the same text filters the looks on the others.
    */
   create?: { instruments: ReactNode; presets: ReactNode; search: string; onSearch(query: string): void };
+  /** Whose rack is on screen for the Effects chip to fill. None: no chip. */
+  effects?: 'create' | 'map';
 }
 
 /**
@@ -219,19 +223,21 @@ export interface LibraryProps {
  * search, a chip per kind and tiles with previews. Collapsed it is a 28 px strip with one Library button. Its right edge
  * drags its width. One preview renderer is held while the panel is shown and given back when it collapses.
  */
-export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, onWidth, onChip, onOpen, create }: LibraryProps) {
+export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, onWidth, onChip, onOpen, create, effects }: LibraryProps) {
   const show = useSyncExternalStore(onShowChange, currentShow);
   const target = useSyncExternalStore(onLibraryTarget, libraryTarget);
   const loaded = showLoaded();
-  const [ownQuery, setOwnQuery] = useState('');
+  const [ownQuery, setOwnQuery] = useState(''), [effectQuery, setEffectQuery] = useState('');
   const chip = chosen;
   // The chip row scrolls when the panel is narrower than it; a fade on the right edge says there is more.
   const chipRow = useRef<HTMLDivElement>(null);
   const markMore = () => { const r = chipRow.current; if (r) r.dataset.more = String(r.scrollLeft + r.clientWidth < r.scrollWidth - 1); };
   useEffect(markMore);
-  const lookChip = chip === 'instruments' || chip === 'layer-presets' ? null : chip;
+  const lookChip = chip === 'instruments' || chip === 'layer-presets' || chip === 'effects' ? null : chip;
   // In Create the one search is Create's, so the typed text stays as the chip changes and through focus mode.
-  const query = create ? create.search : ownQuery, setQuery = create ? create.onSearch : setOwnQuery;
+  // Effects have a search of their own: a name typed to find a look finds no effect.
+  const [query, setQuery] = chip === 'effects' ? [effectQuery, setEffectQuery] : create ? [create.search, create.onSearch] : [ownQuery, setOwnQuery];
+  useEffect(() => { if (chip !== 'effects') setEffectQuery(''); }, [chip]);
   const [previews, setPreviews] = useState<LookPreviews | null>(null);
   const open = shown && !hidden;
   useEffect(() => {
@@ -314,14 +320,15 @@ export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, on
     {!shown ? <button type="button" className="lib-strip" title="Show library · L" onClick={onToggle}>Library</button> : <>
       {(mode === 'map' || mode === 'perform') && <div className="lib-target" data-empty={!target} title={target?.name}>{target?.name ?? (mode === 'map' ? 'No shape selected' : 'No cell selected')}</div>}
       <div className="lib-head">
-        <label className="lib-search"><Icon name="search" size={14} /><input type="search" aria-label="Search the library" placeholder="Search" value={query}
-          onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} /></label>
+        <label className="lib-search"><Icon name="search" size={14} /><input type="search" aria-label="Search the library" placeholder={chip === 'effects' ? 'Search effects' : 'Search'} value={query}
+          onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); }
+            else if (e.key === 'Enter' && chip === 'effects' && query.trim()) { e.preventDefault(); aside.current?.querySelector<HTMLButtonElement>('.fx-add')?.click(); } }} /></label>
         <button type="button" className="lib-hide" aria-label="Hide library" title="Hide library · L" onClick={onToggle}><Icon name="close" size={14} /></button>
       </div>
       <div className="lib-chips" ref={chipRow} onScroll={markMore} role="group" aria-label="Kinds">
-        {(create ? CREATE_CHIPS : CHIPS).map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} ref={el => { if (chip === c.id) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
+        {[...(create ? CREATE_CHIPS : CHIPS), ...(effects ? [{ id: 'effects' as const, label: 'Effects' }] : [])].map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} ref={el => { if (chip === c.id) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
-      {create && !lookChip ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
+      {chip === 'effects' && effects ? <div className="lib-grid lib-effects"><EffectLibrary place={effects} query={query} /></div> : create && !lookChip ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
         {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick('video'); }}>Video</button>}
         {groups.map(([group, items]) => <Fragment key={group}>{groups.length > 1 && <h3 className="preset-group">{group}<span>{items.length}</span></h3>}
           {items.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen}

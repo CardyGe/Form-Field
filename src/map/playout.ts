@@ -270,8 +270,8 @@ export function needsPrepare(before: Project, after: Project): boolean {
   if (JSON.stringify(restA) !== JSON.stringify(restB) || a.length !== b.length) return true;
   for (let i = 0; i < a.length; i++) {
     // Opacity is read each frame when the effect is drawn, as its settings are.
-    const { params: pa, opacity: _oa, palette: paletteA, image: imageA, mask: maskA, meridian: meridianA, ...la } = a[i];
-    const { params: pb, opacity: _ob, palette: paletteB, image: imageB, mask: maskB, meridian: meridianB, ...lb } = b[i];
+    const { params: pa, opacity: _oa, palette: paletteA, image: imageA, mask: maskA, meridian: meridianA, rack: _ra, ...la } = a[i];
+    const { params: pb, opacity: _ob, palette: paletteB, image: imageB, mask: maskB, meridian: meridianB, rack: _rb, ...lb } = b[i];
     if (!sameMedia(imageA, imageB) || !sameMedia(maskA, maskB) || !sameMedia(meridianA?.mark, meridianB?.mark)) return true;
     if (JSON.stringify([la, { ...meridianA, mark: 0 }]) !== JSON.stringify([lb, { ...meridianB, mark: 0 }])) return true;
     const orbital = lb.kind === 'orbital';

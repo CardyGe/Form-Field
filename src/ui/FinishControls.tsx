@@ -1,18 +1,19 @@
 /**
- * The Finish tab of a layer: a short list of the effects in use, a browser to add more, and one effect's controls at
- * a time. Studio's Finish tab and Map's Finish part both draw it.
+ * A layer's effects rack: one row per effect with its amount and switch, opening in place to its settings. Create's Effects
+ * tab and Map's Effects part both draw it; effects are added from the library's Effects chip (EffectLibrary).
  */
 import { moves } from '../react/links';
-import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS } from '../core/finishing';
 import { SLIT_MODES, SLIT_SHAPES, slitControlVisible } from '../rendering/slitscan';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
-import { moshActive } from '../rendering/datamosh';
-import { FINISH_GROUPS, pickerEffects, addFinishEffect, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, hasPower, powerLocked, printControlShown, printDisabledOptions, resetFinishEffect, toggleFinishEffect, type FinishEffect, type FinishGroup } from './finish-rack';
-import { FINISH_THUMBS } from './finish-thumbs';
+import { canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, pasteFinishEffects, printControlShown, printDisabledOptions, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect, type FinishEffect } from './finish-rack';
+import { browseEffects, copiedEffects, setCopiedEffects } from './effects-store';
+import MapMenu, { type MenuEntry } from './MapMenu';
+import { Bars } from './SoundLink';
 import type { Layer, ParameterDefinition } from '../shared/types';
-import { ChoiceParameter, Parameter, SwatchPalette } from './LayerControls';
+import { ChoiceParameter, Icon, Parameter, Slider, SwatchPalette } from './LayerControls';
 import { LiquidSection, LumaWarpSection, MirrorSection, PolarSection, WarpSection } from './WarpSections';
 import { CharactersSection, LedSection, TilesSection } from './TileSections';
 import { RETRO_PALETTES } from '../rendering/tiles';
@@ -39,9 +40,8 @@ const PRINT_GROUPS: [string, string[]][] = [
   ['Colour', ['printColour', 'printInk', 'printRetro', 'printPaper']],
   ['Area', ['printArea', 'printEdgeWidth', 'printEdgeSense', 'printEdgeFeather']],
 ];
-function PrintScreenBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: FinishProps) {
+function PrintScreenSection({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: FinishProps) {
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
-  const on = (layer.params.printMix ?? 0) > 0 || moves(layer, 'printMix');
   const row = (key: string) => {
     const d = definitions.find(item => item.key === key);
     if (!d || !printControlShown(layer, key)) return null;
@@ -49,7 +49,7 @@ function PrintScreenBody({ layer, definitions, edit, animate, onStart, onEnd, ex
     if (PRINT_CHOICES[key]) return <ChoiceParameter key={key} label={d.label} name={d.label} options={PRINT_CHOICES[key]} value={layer.params[key] ?? d.default} disabled={readOnly?.(d) ?? false} disabledOptions={printDisabledOptions(layer, key)} onChange={n => set(key, n)} />;
     return <Parameter key={key} definition={d} value={layer.params[key] ?? d.default} animated={!!layer.modulations[key]} readOnly={readOnly?.(d) ?? false} onChange={n => set(key, n)} onAnimate={animate && d.step !== 1 ? () => animate(key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
   };
-  return <>{row('printMix')}{on && <FinishParts name="Print screen" parts={PRINT_GROUPS} row={row} />}</>;
+  return <FinishParts name="Print screen" parts={PRINT_GROUPS} row={row} />;
 }
 
 export interface FinishProps {
@@ -66,7 +66,7 @@ export interface FinishProps {
   loopSeconds: number;
   /** Whether a visible layer sits under this one; Luma Warp says so when it is driven by a layer that is not there. */
   hasLayerBelow?: boolean;
-  /** Studio's layer settings (Transform, Mask, Output, Background), listed under the effects. */
+  /** Create's layer settings (Transform, Mask, Output, Background), listed under the effects. */
   layerPanels?: FinishPanel[];
   /** The open row, when the parent keeps it across tab changes. */
   open?: string | null;
@@ -83,80 +83,83 @@ const FEEDBACK_PARTS: [string, string[]][] = [
   ['Damage', ['echoMelt', 'echoStreak', 'echoStreakAxis', 'echoBlock', 'echoSlip', 'echoEvents', 'echoPixel']],
 ];
 
-/** Per-layer list state for this session. It outlives the panel, which unmounts on every tab change. */
-const addedEffects = new Map<string, Set<string>>();
-const storedAmounts = new Map<string, Record<string, number>>();
-const ADD_VIEW = 'add-effect';
+/** The effects that were on before one switch turned them all off, or Alt left one alone, by layer. It outlives the panel. */
+const wasOn = new Map<string, ReadonlySet<string>>();
 
-const Chevron = ({ back = false }: { back?: boolean }) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg>;
+const Chevron = () => <svg className="finish-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>;
+const Switch = ({ on, label, title, disabled, onClick }: { on: boolean; label: string; title: string; disabled?: boolean; onClick: (alt: boolean) => void }) =>
+  <button type="button" role="switch" aria-checked={on} aria-label={label} className="finish-switch" disabled={disabled} title={title} onClick={e => onClick(e.altKey)}><span /></button>;
 
 function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds, layerPanels = [], open: openProp, onOpen }: FinishProps) {
-  const p = layer.params, mod = layer.modulations;
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
-  const requested = openProp === undefined ? ownOpen : openProp;
+  const open = openProp === undefined ? ownOpen : openProp;
   const setOpen = (id: string | null) => { setOwnOpen(id); onOpen?.(id); };
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
-  const [search, setSearch] = useState('');
-  const [group, setGroup] = useState<FinishGroup | 'All'>('All');
-  const root = useRef<HTMLDivElement>(null);
-  const strip = useRef<HTMLDivElement>(null);
   const [feedbackPart, setFeedbackPart] = useState('Move');
-  const available = finishEffectsFor(layer, definitions);
-  const added = addedEffects.get(layer.id) ?? new Set<string>();
-  const effects = finishRackEffects(layer, definitions, added);
-  const picking = requested === ADD_VIEW;
-  // The group filter starts at All each time the picker opens.
-  useEffect(() => { if (!picking) setGroup('All'); }, [picking]);
-  const effect = effects.find(item => item.id === requested);
-  const panel = layerPanels.find(item => item.id === requested);
-  const openId = effect?.id ?? panel?.id ?? null;
-  const order = [...effects.map(item => item.id), ...layerPanels.map(item => item.id)];
-  const labelOf = (id: string) => effects.find(item => item.id === id)?.label ?? layerPanels.find(item => item.id === id)?.label ?? '';
-  // A newly opened effect starts at its first control.
+  const [menu, setMenu] = useState<{ x: number; y: number; label: string; entries: MenuEntry[] } | null>(null);
+  const openRow = useRef<HTMLDivElement>(null);
+  /** A row's amount as a double-click began: its first press has already moved the slider to the pointer. */
+  const pressed = useRef(0);
+  const effects = finishRackEffects(layer, definitions), isOn = (item: FinishEffect) => finishEffectOn(layer, item, definitions);
+  const onNow = effects.filter(isOn);
+  // An opened row that runs past the bottom comes up to the top; one that fits stays where it is.
   useEffect(() => {
-    for (let node = root.current?.parentElement; node; node = node.parentElement) if (/auto|scroll/.test(getComputedStyle(node).overflowY)) { node.scrollTop = 0; break; }
-  }, [openId, picking]);
+    const row = openRow.current, panel = row?.closest<HTMLElement>('.map-inspector, .pf-side, .inspector-content') ?? row?.parentElement;
+    if (row && panel && row.getBoundingClientRect().bottom > Math.min(panel.getBoundingClientRect().bottom, window.innerHeight)) row.scrollIntoView({ block: 'start' });
+  }, [open, layer.id]);
+
+  const locked = !!readOnly?.({ key: 'opacity', label: '', min: 0, max: 1, step: .01, default: 1, section: 'Material' });
+  const act = (change: (l: Layer) => Layer) => { onStart(); edit(change); onEnd(); };
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
-  /** One slider. Settings that choose among whole steps (step 1) have no wave. */
-  const row = (d: ParameterDefinition, steps = false) => <Parameter key={d.key} definition={d} value={p[d.key] ?? d.default} animated={!!mod[d.key]} readOnly={readOnly?.(d) ?? false}
-    onChange={n => set(d.key, n)} onAnimate={animate && !(steps && d.step === 1) ? () => animate(d.key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
-  const choice = (label: string, options: string[], key: string) => <ChoiceParameter label={label} name={label} options={options} value={p[key] ?? 0} onChange={n => set(key, n)} />;
-  const opacity: ParameterDefinition = { key: 'opacity', label: 'Opacity', min: 0, max: 1, step: .01, default: 1, section: 'Material' };
-  const echoOn = (p.echo ?? 0) > 0 || moves(layer, 'echo');
-  const sectionProps = { layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds };
-  const slitChoice = (key: string, label: string, options: string[]) => slitControlVisible(layer, key) && <ChoiceParameter key={key} label={label} name={label} options={options} value={p[key] ?? 0} onChange={n => set(key, n)} />;
-  const slitRows = (keys: string[]) => definitions.filter(d => keys.includes(d.key) && slitControlVisible(layer, d.key)).map(d => row(d, true));
-  const slitMode = Math.round(p.slitMode ?? 0);
-  const blocked = (item: FinishEffect, keys: string[]) => keys.some(key => { const d = definitions.find(x => x.key === key); return !!d && (readOnly?.(d) ?? false); }) || (keys === item.keys ? false : powerLocked(layer, item));
-  const toggle = (item: FinishEffect) => {
-    const id = layer.id + ':' + item.id, result = toggleFinishEffect(layer, item, definitions, storedAmounts.get(id));
-    if (result.stored) storedAmounts.set(id, result.stored); else storedAmounts.delete(id);
-    keep(item.id);
-    onStart(); edit(() => result.layer); onEnd();
+  const switchTo = (ids: ReadonlySet<string>) => act(l => setFinishEffectsOn(l, effects, definitions, ids));
+  const switchAll = () => {
+    if (onNow.length) { wasOn.set(layer.id, new Set(onNow.map(e => e.id))); switchTo(new Set()); return; }
+    // After a restart nothing remembers which were on: every effect the switches turned off comes back.
+    switchTo(wasOn.get(layer.id) ?? new Set(effects.filter(e => layer.rack?.[e.id]?.amounts).map(e => e.id)));
+    wasOn.delete(layer.id);
   };
-  const keep = (id: string) => { const next = addedEffects.get(layer.id) ?? new Set<string>(); next.add(id); addedEffects.set(layer.id, next); };
-  const pick = (item: FinishEffect) => {
-    if (!effects.includes(item)) {
-      const id = layer.id + ':' + item.id, result = addFinishEffect(layer, item, definitions, storedAmounts.get(id));
-      storedAmounts.delete(id); keep(item.id);
-      if (result.layer !== layer) { onStart(); edit(() => result.layer); onEnd(); }
-    }
-    setSearch(''); setOpen(item.id);
+  const canRestore = wasOn.has(layer.id) || effects.some(e => layer.rack?.[e.id]?.amounts);
+  /** Alt on a switch leaves that effect alone, and a second time brings the others back, as Alt on a layer's eye does. */
+  const solo = (item: FinishEffect) => {
+    const before = wasOn.get(layer.id), alone = onNow.length === 1 && onNow[0] === item;
+    if (alone && before) { switchTo(before); wasOn.delete(layer.id); return; }
+    if (!alone) wasOn.set(layer.id, new Set(onNow.map(e => e.id)));
+    switchTo(new Set([item.id]));
   };
-  const remove = (item: FinishEffect) => {
-    addedEffects.get(layer.id)?.delete(item.id); storedAmounts.delete(layer.id + ':' + item.id);
-    onStart(); edit(l => resetFinishEffect(l, item, definitions)); onEnd();
-    setOpen(null); refresh();
-  };
-  const powerSwitch = (item: FinishEffect) => {
-    if (!hasPower(item)) return <span className="finish-switch-space" />;
-    const on = finishEffectOn(layer, item, definitions), locked = blocked(item, Object.keys(item.power));
-    return <button type="button" role="switch" aria-checked={on} aria-label={item.label + ' on'} className="finish-switch" disabled={locked} title={powerLocked(layer, item) ? 'Animated. Change it in Motion.' : on ? 'Turn off and keep the settings' : 'Turn on'} onClick={() => toggle(item)}><span /></button>;
-  };
-  const body = (id: string) => {
-    switch (id) {
-      case 'colour': return definitions.filter(d => ['saturation', 'hue', 'exposure'].includes(d.key)).map(d => row(d));
-      case 'tone': return definitions.filter(d => effects.find(item => item.id === 'tone')!.keys.includes(d.key)).map(d => row(d));
+  const toggle = (item: FinishEffect) => { wasOn.delete(layer.id); act(l => toggleFinishEffect(l, item, definitions)); };
+  const vary = (item: FinishEffect) => { const [seed] = crypto.getRandomValues(new Uint32Array(1)); act(l => varyFinishEffect(l, item, definitions, seed, d => readOnly?.(d) ?? false)); };
+  const reset = (item: FinishEffect) => act(l => resetFinishEffect(l, item, definitions));
+  const remove = (item: FinishEffect) => { act(l => removeFinishEffect(l, item, definitions)); if (open === item.id) setOpen(null); };
+  const copy = (items: FinishEffect[]) => setCopiedEffects(copyFinishEffects(layer, items));
+  const paste: MenuEntry = { kind: 'item', label: 'Paste effects', disabled: locked || !copiedEffects().length, onSelect: () => act(l => pasteFinishEffects(l, copiedEffects(), definitions)) };
+  const rowMenu = (item: FinishEffect): MenuEntry[] => [
+    { kind: 'item', label: 'Solo', shortcut: '⌥ switch', disabled: locked || !canToggle(layer, item, definitions), onSelect: () => solo(item) },
+    { kind: 'item', label: 'Vary', disabled: locked, onSelect: () => vary(item) },
+    { kind: 'item', label: 'Reset', disabled: locked, onSelect: () => reset(item) },
+    { kind: 'separator' },
+    { kind: 'item', label: 'Copy', onSelect: () => copy([item]) }, paste,
+    { kind: 'separator' },
+    { kind: 'item', label: 'Remove', shortcut: '⌫', danger: true, disabled: locked, onSelect: () => remove(item) },
+  ];
+  const rackMenu = (): MenuEntry[] => [
+    { kind: 'item', label: 'Copy all', disabled: !effects.length, onSelect: () => copy(effects) }, paste,
+    { kind: 'separator' },
+    { kind: 'item', label: 'Remove all', danger: true, disabled: locked || !effects.length, onSelect: () => { act(l => effects.reduce((to, item) => removeFinishEffect(to, item, definitions), l)); if (effects.some(e => e.id === open)) setOpen(null); } },
+  ];
+
+  /** Every setting of the effect except its amount, which has a row of its own above them. */
+  const settings = (item: FinishEffect): ReactNode => {
+    const amount = finishAmount(item);
+    // Settings that wait for the amount show at 0% too, so a look can be made ready before it is faded in.
+    const shown = amount && !(layer.params[amount.key] ?? 0) && !moves(layer, amount.key) ? { ...layer, params: { ...layer.params, [amount.key]: amount.usual } } : layer;
+    const defs = definitions.filter(d => d.key !== amount?.key), p = shown.params;
+    /** One slider. Settings that choose among whole steps (step 1) have no wave. */
+    const row = (d: ParameterDefinition, steps = false) => <Parameter key={d.key} definition={d} value={p[d.key] ?? d.default} animated={!!layer.modulations[d.key]} readOnly={readOnly?.(d) ?? false}
+      onChange={n => set(d.key, n)} onAnimate={animate && !(steps && d.step === 1) ? () => animate(d.key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
+    const choice = (label: string, options: string[], key: string) => { const d = defs.find(x => x.key === key); return <ChoiceParameter key={key} label={label} name={label} options={options} value={p[key] ?? 0} disabled={!!d && (readOnly?.(d) ?? false)} onChange={n => set(key, n)} />; };
+    const own = (keys: string[], steps = false) => defs.filter(d => keys.includes(d.key)).map(d => row(d, steps));
+    const sectionProps = { layer: shown, definitions: defs, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds };
+    switch (item.id) {
+      case 'colour': case 'tone': return own(item.keys);
       case 'balance': return <ColourBalanceSection {...sectionProps} />;
       case 'gradient': return <GradientMapSection {...sectionProps} />;
       case 'key': return <KeySection {...sectionProps} />;
@@ -177,102 +180,77 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       case 'cloud': return <DepthSection {...sectionProps} keys={POINTS_KEYS} />;
       case 'neon': return <DepthSection {...sectionProps} keys={NEON_KEYS} />;
       case 'rays': return <DepthSection {...sectionProps} keys={RAY_KEYS} />;
-      case 'mosh': return definitions.filter(d => MOSH_KEYS.includes(d.key) && (d.key === 'moshAmount' || moshActive(layer))).map(d => row(d, true));
+      case 'mosh': return own(MOSH_KEYS, true);
       case 'vhs': return <VhsSection {...sectionProps} />;
       case 'drop': return <DropoutSection {...sectionProps} />;
       case 'crt': return <CrtSection {...sectionProps} />;
       case 'jpeg': return <JpegSection {...sectionProps} />;
       case 'databend': return <DatabendSection {...sectionProps} />;
-      case 'glow': return <>{definitions.filter(d => GLOW_KEYS.includes(d.key) && (d.key === 'glowMix' || (p.glowMix ?? 0) > 0 || moves(layer, 'glowMix')) && ((d.key !== 'glowStreakAngle' && d.key !== 'glowStreakShape') || (p.glowStreak ?? 0) > 0 || moves(layer, 'glowStreak')) && d.key !== 'glowStreakShape').map(d => row(d, true))}
-        {((p.glowMix ?? 0) > 0 || moves(layer, 'glowMix')) && ((p.glowStreak ?? 0) > 0 || moves(layer, 'glowStreak')) && choice('Streak shape', ['Line', 'Cross'], 'glowStreakShape')}</>;
-      case 'flat': return definitions.filter(d => TOON_KEYS.includes(d.key) && (d.key === 'toonMix' || (p.toonMix ?? 0) > 0) && (d.key !== 'toonOutlineColor' || (p.toonOutline ?? 0) > 0)).map(d => row(d, true));
-      case 'time': return <>{slitRows(['slitShift', 'slitSpan'])}
-        {slitChoice('slitMode', 'Time mode', SLIT_MODES)}
-        {slitControlVisible(layer, 'slitMode') && <p className="muted-text">{SLIT_MODE_HELP[slitMode] ?? SLIT_MODE_HELP[0]}</p>}
-        {slitChoice('slitDirection', 'Direction', ['Past', 'Future'])}
-        {slitChoice('slitShape', 'Delay map', SLIT_SHAPES)}
-        {slitRows(['slitSlices'])}
-        {slitControlVisible(layer, 'slitSlices') && slitMode === 2 && <p className="muted-text">Median uses at most nine slices and always an odd number, so a Time slices setting above nine is capped at nine.</p>}
-        {slitRows(['slitSmooth', 'slitBlocks', 'slitScroll', 'slitTwist', 'slitZoom', 'slitChroma', 'slitDecay', 'slitReach'])}</>;
+      case 'glow': { const streak = (p.glowStreak ?? 0) > 0 || moves(layer, 'glowStreak'); return <>{own(GLOW_KEYS.filter(key => key !== 'glowStreakShape' && (key !== 'glowStreakAngle' || streak)), true)}{streak && choice('Streak shape', ['Line', 'Cross'], 'glowStreakShape')}</>; }
+      case 'flat': return own(TOON_KEYS.filter(key => key !== 'toonOutlineColor' || (p.toonOutline ?? 0) > 0), true);
+      case 'time': {
+        const slitChoice = (key: string, label: string, options: string[]) => slitControlVisible(shown, key) && choice(label, options, key);
+        const slitRows = (keys: string[]) => own(keys.filter(key => slitControlVisible(shown, key)), true), mode = Math.round(p.slitMode ?? 0);
+        return <>{slitRows(['slitSpan'])}
+          {slitChoice('slitMode', 'Time mode', SLIT_MODES)}
+          <p className="muted-text">{SLIT_MODE_HELP[mode] ?? SLIT_MODE_HELP[0]}</p>
+          {slitChoice('slitDirection', 'Direction', ['Past', 'Future'])}
+          {slitChoice('slitShape', 'Delay map', SLIT_SHAPES)}
+          {slitRows(['slitSlices'])}
+          {mode === 2 && <p className="muted-text">Median uses at most nine slices.</p>}
+          {slitRows(['slitSmooth', 'slitBlocks', 'slitScroll', 'slitTwist', 'slitZoom', 'slitChroma', 'slitDecay', 'slitReach'])}</>;
+      }
       case 'feedback': {
-        const shown = (d: ParameterDefinition) => FEEDBACK_KEYS.includes(d.key) && d.key !== 'echoBlend' && d.key !== 'echoStreakAxis' && (!['echoRound', 'echoSquare', 'echoEdge'].includes(d.key) || (p.echoFrame ?? 0) > 0 || (p.echoWindow ?? 0) > 0);
-        const keys = FEEDBACK_PARTS.find(([name]) => name === feedbackPart)![1];
-        return <>{definitions.filter(d => d.key === 'echo').map(d => row(d))}
-          {echoOn && <><div className="finish-parts" role="group" aria-label="Feedback settings">{FEEDBACK_PARTS.map(([name]) => <button type="button" key={name} aria-pressed={feedbackPart === name} onClick={() => setFeedbackPart(name)}>{name}</button>)}</div>
-            {definitions.filter(d => shown(d) && keys.includes(d.key)).map(d => row(d))}
-            {keys.includes('echoBlend') && choice('Echo blend', ['Mix', 'Behind source', 'Brighter'], 'echoBlend')}
-            {keys.includes('echoStreakAxis') && (p.echoStreak ?? 0) > 0 && choice('Streak direction', ['Radial', 'Box'], 'echoStreakAxis')}</>}</>;
+        const framed = (p.echoFrame ?? 0) > 0 || (p.echoWindow ?? 0) > 0, keys = FEEDBACK_PARTS.find(([name]) => name === feedbackPart)![1];
+        const plain = keys.filter(key => FEEDBACK_KEYS.includes(key) && key !== 'echoBlend' && key !== 'echoStreakAxis' && (framed || !['echoRound', 'echoSquare', 'echoEdge'].includes(key)));
+        return <><div className="finish-parts" role="group" aria-label="Feedback settings">{FEEDBACK_PARTS.map(([name]) => <button type="button" key={name} aria-pressed={feedbackPart === name} onClick={() => setFeedbackPart(name)}>{name}</button>)}</div>
+          {own(plain)}
+          {keys.includes('echoBlend') && choice('Echo blend', ['Mix', 'Behind source', 'Brighter'], 'echoBlend')}
+          {keys.includes('echoStreakAxis') && (p.echoStreak ?? 0) > 0 && choice('Streak direction', ['Radial', 'Box'], 'echoStreakAxis')}</>;
       }
       default: return null;
     }
   };
-  const rowFor = (id: string, label: string, summary: string, on: boolean, control: ReactNode) => <div key={id} className={'finish-row' + (on ? ' on' : '')}>
-    <button type="button" className="finish-row-open" aria-label={label + ' settings'} onClick={() => setOpen(id)}><i aria-hidden="true" /><span>{label}</span><small>{summary}</small><Chevron /></button>{control}</div>;
 
-  if (picking) {
-    const groups = FINISH_GROUPS.filter(name => available.some(item => item.group === name));
-    // A group this layer does not have falls back to All, so a layer switch never shows a false empty state.
-    const effectiveGroup = group !== 'All' && groups.includes(group) ? group : 'All';
-    const found = pickerEffects(available, effectiveGroup, search);
-    const closePicker = () => { setSearch(''); setOpen(null); };
-    const cannotAdd = (item: FinishEffect) => !effects.includes(item) && hasPower(item) && blocked(item, Object.keys(item.power));
-    return <div ref={root} className="finish-picker" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } }}>
-      <div className="finish-detail-head finish-picker-head">
-        <div className="finish-head-row"><button type="button" className="finish-back" aria-label="All finishes" onClick={closePicker}><Chevron back />Effects</button><h3>Add effect</h3></div>
-        <input className="finish-search" type="search" aria-label="Search effects" placeholder="Search effects" autoFocus value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && found[0] && !cannotAdd(found[0])) { e.preventDefault(); pick(found[0]); } }} />
-        <div className="finish-groups" role="group" aria-label="Effect groups">{['All', ...groups].map(name => <button type="button" key={name} aria-pressed={effectiveGroup === name} onMouseDown={e => e.preventDefault()} onClick={() => setGroup(name as FinishGroup | 'All')}>{name}</button>)}</div>
+  const effectRow = (item: FinishEffect) => {
+    const on = isOn(item), opened = open === item.id, summary = finishSummary(layer, item, definitions);
+    const amount = finishAmount(item), d = amount && definitions.find(x => x.key === amount.key), value = d ? layer.params[d.key] ?? d.default : 0;
+    const animated = !!d && !!layer.modulations[d.key], linked = !!d && !animated && moves(layer, d.key);
+    const tool = (icon: string, label: string, run: () => void) => <button type="button" className="icon-button" aria-label={`${label} the ${item.label} effect`} title={label} disabled={locked} onClick={run}><Icon name={icon} size={13} /></button>;
+    return <div key={item.id} ref={opened ? openRow : undefined} className={`finish-row${on ? ' on' : ''}${opened ? ' open' : ''}`}>
+      <div className="finish-row-head" onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, label: item.label, entries: rowMenu(item) }); }}>
+        <button type="button" className="finish-row-open" aria-label={item.label + ' settings'} aria-expanded={opened} title={[item.label, summary, item.description].filter(Boolean).join(' · ')} onClick={() => setOpen(opened ? null : item.id)}
+          onKeyDown={e => { if ((e.key === 'Delete' || e.key === 'Backspace') && !locked) { e.preventDefault(); e.stopPropagation(); remove(item); } }}><Chevron /><span>{item.label}</span></button>
+        {opened ? <span className="finish-tools">{tool('shuffle', 'Vary', () => vary(item))}{tool('reset', 'Reset', () => reset(item))}{tool('trash', 'Remove', () => remove(item))}</span>
+          : amount && d ? <span className="finish-amount" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={d} value={value} label={`${item.label} amount`} disabled={readOnly?.(d) ?? false} title="Double-click for its usual amount, or for 0" onChange={n => set(d.key, n)} onDoubleClick={() => act(l => ({ ...l, params: { ...l.params, [d.key]: pressed.current ? 0 : amount.usual } }))} onStart={onStart} onEnd={onEnd} />
+            <output title={animated ? 'Animated' : linked ? 'Follows sound' : undefined}>{animated ? <Icon name="wave" size={13} /> : linked ? <Bars /> : `${Math.round(value / d.max * 100)}%`}</output></span>
+          : <small>{summary}</small>}
+        <Switch on={on} label={item.label + ' on'} disabled={locked || !canToggle(layer, item, definitions)} title={(on ? 'Turn off, keeping the settings' : 'Turn on') + ' · ⌥ solo'} onClick={alt => alt ? solo(item) : toggle(item)} />
       </div>
-      {FINISH_GROUPS.map(name => { const items = found.filter(item => item.group === name); return items.length > 0 && <section key={name} className="finish-picker-group"><h3>{name}</h3><div>
-        {items.map(item => { const inUse = effects.includes(item); return <button type="button" key={item.id} className={inUse ? 'in-use' : ''} aria-label={(inUse ? 'Open ' : 'Add ') + item.label} title={item.description} disabled={cannotAdd(item)} onClick={() => pick(item)}><img src={FINISH_THUMBS[item.id]} alt="" /><span><b>{item.label}</b><em>{item.description}</em></span>{inUse && <small><i aria-hidden="true" />On</small>}</button>; })}
-      </div></section>; })}
-      {found.length === 0 && <p className="finish-none">No effects match</p>}
+      {opened && <div className="finish-row-body">
+        {d && <Parameter definition={d} value={value} animated={animated} readOnly={readOnly?.(d) ?? false} onChange={n => set(d.key, n)} onAnimate={animate ? () => animate(d.key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />}
+        {settings(item)}
+      </div>}
     </div>;
-  }
-  if (openId) {
-    // The strip keeps every effect that is on in one fixed order, this one included, so a tab never moves under the pointer; the arrows step along it.
-    const chain = effects.filter(item => item.id === openId || finishEffectOn(layer, item, definitions));
-    const steps = effect ? chain.map(item => item.id) : order, index = steps.indexOf(openId);
-    const previous = steps[(index - 1 + steps.length) % steps.length], next = steps[(index + 1) % steps.length];
-    return <div ref={root} className="finish-detail" onKeyDown={e => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.type !== 'range')) { e.stopPropagation(); setOpen(null); } }}>
-      <div className="finish-detail-head">
-        <div className="finish-head-row">
-          <button type="button" className="finish-back" aria-label="All finishes" onClick={() => setOpen(null)}><Chevron back />Effects</button>
-          <h3>{effect?.label ?? panel!.label}</h3>
-          {!effect && <>
-          <button type="button" className="finish-step" aria-label={'Previous: ' + labelOf(previous)} title={labelOf(previous)} onClick={() => setOpen(previous)}><Chevron back /></button>
-          <button type="button" className="finish-step" aria-label={'Next: ' + labelOf(next)} title={labelOf(next)} onClick={() => setOpen(next)}><Chevron /></button>
-          </>}
-          {effect && hasPower(effect) && powerSwitch(effect)}
-        </div>
-        {effect && <div className="finish-actions">
-          <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => { keep(effect.id); onStart(); edit(l => resetFinishEffect(l, effect, definitions)); onEnd(); storedAmounts.delete(layer.id + ':' + effect.id); }}>Reset</button>
-          <button type="button" className="finish-reset" disabled={blocked(effect, effect.keys)} onClick={() => remove(effect)}>Remove</button>
-        </div>}
-        {effect && <div className="finish-hop" role="group" aria-label="Effects that are on" ref={strip} onKeyDown={e => {
-          if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || chain.length < 2) return;
-          e.preventDefault();
-          const to = chain[(chain.findIndex(item => item.id === openId) + (e.key === 'ArrowRight' ? 1 : chain.length - 1)) % chain.length];
-          setOpen(to.id);
-          requestAnimationFrame(() => strip.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus());
-        }}>{chain.map(item => <button type="button" key={item.id} aria-pressed={item.id === openId} onClick={() => setOpen(item.id)}>{item.label}</button>)}<button type="button" className="finish-hop-add" aria-label="Add effect" title="Add effect" onClick={() => setOpen(ADD_VIEW)}>+</button></div>}
-      </div>
-      {effect && <p className="muted-text finish-copy" title={effect.description}>{effect.description}</p>}
-      <div className="finish-detail-body">{effect ? body(effect.id) : panel!.content}</div>
-    </div>;
-  }
-  const activeCount = effects.filter(item => finishEffectOn(layer, item, definitions)).length;
-  return <div ref={root} className="finish-list">
+  };
+  const opacity: ParameterDefinition = { key: 'opacity', label: 'Opacity', min: 0, max: 1, step: .01, default: 1, section: 'Material' };
+
+  return <div className="finish-list" onKeyDown={e => { if (e.key === 'Escape' && open && !menu && !(e.target instanceof HTMLInputElement && e.target.type !== 'range')) { e.stopPropagation(); setOpen(null); } }}>
     <section className="control-section finish-mix"><h3>Layer mix</h3>
-      <Parameter definition={opacity} value={layer.opacity} animated={!!mod.opacity} readOnly={readOnly?.(opacity) ?? false} onChange={n => edit(l => ({ ...l, opacity: n }))} onAnimate={animate ? () => animate('opacity') : undefined} onStart={onStart} onEnd={onEnd} />
-      <label className="finish-blend">Blending<select aria-label="Blending" value={layer.blend} onChange={e => edit(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}><option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="add">Light add</option><option value="source">Colour from below</option></select></label></section>
-    <div className="finish-effects-head"><h3>Effects{activeCount > 0 && <small>{activeCount} on</small>}</h3><button type="button" className="finish-add" onClick={() => setOpen(ADD_VIEW)}><span aria-hidden="true">+</span>Add effect</button></div>
+      <Parameter definition={opacity} value={layer.opacity} animated={!!layer.modulations.opacity} readOnly={readOnly?.(opacity) ?? false} onChange={n => edit(l => ({ ...l, opacity: n }))} onAnimate={animate ? () => animate('opacity') : undefined} onStart={onStart} onEnd={onEnd} />
+      <label className="finish-blend">Blending<select aria-label="Blending" value={layer.blend} disabled={locked} onChange={e => edit(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}><option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="add">Light add</option><option value="source">Colour from below</option></select></label></section>
+    <div className="finish-effects-head"><h3>Effects{onNow.length > 0 && <small>{onNow.length} on</small>}</h3>
+      <button type="button" className="finish-add" onClick={browseEffects}><span aria-hidden="true">+</span>Add effect</button>
+      <button type="button" className="icon-button" aria-label="Effects menu" title="Copy, paste, remove all" aria-haspopup="menu" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom + 2, label: 'Effects', entries: rackMenu() }); }}><Icon name="more" size={14} /></button>
+      <Switch on={onNow.length > 0} label="All effects on" disabled={locked || (!onNow.length && !canRestore)} title={onNow.length ? 'Turn every effect off, to compare' : 'Bring the effects back'} onClick={switchAll} /></div>
     {layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) >= KALEIDOSCOPE_INPUT.below && <p className="muted-text">{kaleidoscopeInput(layer.params) === KALEIDOSCOPE_INPUT.feedback ? 'This layer folds its own echo. Set Echo amount in the Shape tab.' : 'Echo does not apply to the layer below.'}</p>}
-    {effects.length ? <section className="finish-group">{effects.map(item => rowFor(item.id, item.label, finishSummary(layer, item, definitions), finishEffectOn(layer, item, definitions), powerSwitch(item)))}</section>
-      : <p className="finish-empty">No effects yet. Add one to start building a look.</p>}
-    {layerPanels.length > 0 && <section className="finish-group"><h3>Layer</h3>{layerPanels.map(item => rowFor(item.id, item.label, item.summary ?? '', !!item.on, <span className="finish-switch-space" />))}</section>}
+    {effects.length ? <section className="finish-group">{effects.map(effectRow)}</section> : <p className="finish-empty">No effects</p>}
+    {layerPanels.length > 0 && <section className="finish-group"><h3>Layer</h3>{layerPanels.map(item => <div key={item.id} ref={open === item.id ? openRow : undefined} className={`finish-row${item.on ? ' on' : ''}${open === item.id ? ' open' : ''}`}>
+      <div className="finish-row-head"><button type="button" className="finish-row-open" aria-label={item.label + ' settings'} aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? null : item.id)}><Chevron /><span>{item.label}</span></button><small>{item.summary}</small></div>
+      {open === item.id && <div className="finish-row-body">{item.content}</div>}</div>)}</section>}
+    {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.label} entries={menu.entries} onClose={() => setMenu(null)} />}
   </div>;
 }
 
-/** Both entry points give the palette to the controls under them, which draw palette-swatch choices as swatches. */
+/** The palette goes to the controls under it, which draw palette-swatch choices as swatches. */
 export function FinishSections(props: FinishProps) { return <SwatchPalette.Provider value={props.layer.palette}><FinishSectionsBody {...props} /></SwatchPalette.Provider>; }
-export function PrintScreenSection(props: FinishProps) { return <SwatchPalette.Provider value={props.layer.palette}><PrintScreenBody {...props} /></SwatchPalette.Provider>; }

@@ -19,6 +19,7 @@ import { isInstrument } from '../core/instruments';
 import MapLiveCard from './MapLiveCard';
 import MapVideoPanel from './MapVideoPanel';
 import MapEffectTab from './MapEffectTab';
+import { onEffectsShown } from './effects-store';
 import MapSoundTab from './MapSoundTab';
 import { ReactTo, linkFor } from './ReactControls';
 import { newItemId } from './mapActions';
@@ -123,7 +124,7 @@ function ReactButton({ map, target, label, disabled }: { map: Map; target: strin
 }
 
 /** The Details tab last chosen, kept while the app is open. */
-let lastTab: 'shape' | 'effect' | 'sound' = 'shape';
+let lastTab: 'shape' | 'effect' | 'sound' = 'shape', lastPart: 'settings' | 'effects' = 'settings';
 
 /** The Details panel: the selected shape's name, colour, what it plays, its edge, shape tools and its chosen point. */
 export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, linked, setLinked, liveStatus = null, videoStatus = {} }: { videoStatus?: Record<string, { state: string; playsAs: number | null }>; liveStatus?: { running: boolean; state: string; midimix?: import('../morphogen/midimix-mode').MidimixStatus | null } | null; map: Map; onEditInStudio?: (sourceId: string, shapeId: string) => void; setNote: (text: string | null) => void; onOpenLooks: () => void; linked: boolean; setLinked: (on: boolean) => void }) {
@@ -132,6 +133,11 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
   const colours = useRef(new EditGrouper());
   const [tab, setTab] = useState<'shape' | 'effect' | 'sound'>(lastTab);
   const chooseTab = (t: 'shape' | 'effect' | 'sound') => { lastTab = t; setTab(t); };
+  // The part stays as another shape is chosen, so one effect can be set across several.
+  const [part, setPart] = useState(lastPart), choosePart = (p: typeof lastPart) => { lastPart = p; setPart(p); };
+  useEffect(() => onEffectsShown(() => { chooseTab('effect'); choosePart('effects');
+    // Past the look's own card, to the effects.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.map-effect-settings')?.scrollIntoView({ block: 'start' }))); }), []);
   const [grid, setGrid] = useState({ rows: '2', cols: '2', gap: '0', spread: true });
   const many = map.selectedIds.length > 1;
   const shape = map.show.shapes.find(s => s.id === map.selectedId) ?? null;
@@ -225,7 +231,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
 
     <div className="map-inspector-tabs" role="tablist" aria-label="Shape panels">
       {(['shape', 'effect', 'sound'] as const).map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={() => chooseTab(t)}>
-        {t === 'shape' ? 'Shape' : t === 'effect' ? 'Effect' : <>Sound{reacts ? <small> {reacts}</small> : null}</>}</button>)}
+        {t === 'shape' ? 'Shape' : t === 'effect' ? 'Look' : <>Sound{reacts ? <small> {reacts}</small> : null}</>}</button>)}
     </div>
     {tab === 'shape' && <>
     {point && map.selectedIndex !== null && <div className="map-point">
@@ -317,10 +323,10 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
     </>}
     {tab === 'effect' && <>
       <ContentCard setNote={setNote} map={map} shape={shape} locked={locked} onOpenLooks={onOpenLooks} onEditInStudio={onEditInStudio} linked={linked} setLinked={setLinked} />
-      {!shape.blocker && !shape.sourceId && <p className="muted-text">Pick an effect to see its settings here, and what can react to sound.</p>}
+      {!shape.blocker && !shape.sourceId && <p className="muted-text">Pick a look to see its settings here, and what can react to sound.</p>}
       {!shape.blocker && shape.sourceId === LIVE_SOURCE_ID && <MapLiveCard map={map} locked={locked} onError={text => setNote(text)} localStatus={liveStatus} />}
       {!shape.blocker && isVideoId(shape.sourceId) && <MapVideoPanel map={map} shape={shape} locked={locked} status={videoStatus[shape.sourceId] ?? null} />}
-      {!shape.blocker && source && <MapEffectTab key={shape.id} map={map} shape={shape} locked={locked} linked={linked} setNote={setNote}
+      {!shape.blocker && source && <MapEffectTab key={shape.id} map={map} shape={shape} locked={locked} linked={linked} setNote={setNote} part={part} setPart={choosePart}
         layerIndex={layerIndex} selectLayer={layerId => setEffectLayer({ shapeId: shape.id, layerId })} />}
     </>}
     {tab === 'sound' && <MapSoundTab map={map} shape={shape} locked={locked} setNote={setNote} />}

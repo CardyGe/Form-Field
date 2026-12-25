@@ -1,12 +1,13 @@
 /**
- * Map's Effect tab, below the instrument card: the effect's own settings, the ones Studio shows, with the same ranges,
+ * Map's Look tab, below the instrument card: the effect's own settings, the ones Studio shows, with the same ranges,
  * groups and folding (Studio's own controls). Each can react to sound or MIDI where that can work.
  * A setting that only changes by restarting is greyed for ∿; one animated in Studio is shown, not moved here.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { useMap } from './useMap';
 import { LayerShapeControls } from './LayerControls';
 import { FinishSections } from './FinishControls';
+import { setEffectsTarget, type EffectsTarget } from './effects-store';
 import { visibleBelow } from '../rendering/warp';
 import { EditGrouper } from '../map/undo-group';
 import { visibleParameterDefinitions } from '../core/project';
@@ -24,14 +25,19 @@ import type { Layer, ParameterDefinition } from '../shared/types';
 type Map = ReturnType<typeof useMap>;
 const RESTARTS = 'Changing this restarts the effect, so it can’t follow sound';
 
-export default function MapEffectTab({ map, shape, locked, linked, setNote, layerIndex, selectLayer }: {
+export default function MapEffectTab({ map, shape, locked, linked, setNote, layerIndex, selectLayer, part, setPart }: {
   map: Map; shape: Shape; locked: boolean; linked: boolean; setNote: (text: string | null) => void;
   layerIndex: number; selectLayer: (id: string) => void;
+  /** The two parts, as Studio splits them: the look's own settings, and the effects on it. */
+  part: 'settings' | 'effects'; setPart: (part: 'settings' | 'effects') => void;
 }) {
   const source = shape.sourceId ? map.show.sources.find(s => s.id === shape.sourceId) ?? null : null;
   const [oilFine, setOilFine] = useState(false);
-  /** The two parts of an effect's settings, as Studio splits them: its look and shape, and its finish. */
-  const [part, setPart] = useState<'settings' | 'finish'>('settings');
+  const [open, setOpen] = useState<string | null>(null);
+  // The library's Effects chip adds to the layer shown here.
+  const rack = useRef<EffectsTarget | null>(null);
+  useEffect(() => setEffectsTarget('map', rack.current));
+  useEffect(() => () => setEffectsTarget('map', null), []);
   /** One drag is one undo step; a reset, a typed value or a choice is a step of its own. */
   const grouper = useRef(new EditGrouper());
   if (!source) return null;
@@ -55,7 +61,7 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
     const onlyNumbers = JSON.stringify(restBefore) === JSON.stringify(restAfter) && changed.every(k => typeof next.params[k] === 'number');
     if (onlyNumbers && changed.length === 0) return;
     // One key for the whole change: the copy (if any) and the change are one undo step.
-    const merge = grouper.current.key(onlyNumbers ? `param-${source.id}-${index}-${changed.join(',')}` : `project-${source.id}-${index}`);
+    const merge = grouper.current.key(`effect-${source.id}-${index}`);
     const id = target(merge);
     if (!id) return;
     if (onlyNumbers) {
@@ -65,6 +71,8 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       map.dispatch({ type: 'setSourceProject', sourceId: id, project: { ...project, layers: project.layers.map((l, n) => n === index ? next : l) } }, merge);
     }
   };
+  const definitions = visibleParameterDefinitions(layer);
+  rack.current = { layer, definitions, locked, edit, onStart: () => grouper.current.begin(), onEnd: () => grouper.current.end(), open: id => { setPart('effects'); setOpen(id); } };
   const targetOf = (d: ParameterDefinition) => `source.${source.id}.param.${index}.${d.key}`;
   const extra = (d: ParameterDefinition) => {
     if (layer.modulations[d.key]) return <span className="map-animated" title="This setting is animated in Studio: Studio’s animation moves it">animated in Studio</span>;
@@ -92,13 +100,13 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
     </div>}
     {layers.length > 1 && <div className="map-layer-chips" role="group" aria-label="Layer">{layers.map((l, i) =>
       <button key={l.id} className={`look-chip ${i === index ? 'on' : ''}`} aria-pressed={i === index} onClick={() => selectLayer(l.id)}>{i + 1} · {l.name}</button>)}</div>}
-    <div className="tab-switch map-effect-parts" role="group" aria-label="Effect settings">{(['settings', 'finish'] as const).map(t =>
-      <button key={t} aria-pressed={part === t} className={part === t ? 'active' : ''} onClick={() => setPart(t)}>{t === 'settings' ? 'Settings' : 'Finish'}</button>)}</div>
+    <div className="tab-switch map-effect-parts" role="group" aria-label="Effect settings">{(['settings', 'effects'] as const).map(t =>
+      <button key={t} aria-pressed={part === t} className={part === t ? 'active' : ''} onClick={() => setPart(t)}>{t === 'settings' ? 'Settings' : 'Effects'}</button>)}</div>
     {part === 'settings'
       ? <LayerShapeControls locked={locked} layer={layer} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           seed={source.project.seed} duration={source.project.duration} loopSeconds={loopSeconds} width={source.project.width} height={source.project.height} notify={text => setNote(text)}
           oilFine={oilFine} setOilFine={change => setOilFine(change)} paramExtra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />
-      : <FinishSections loopSeconds={loopSeconds} hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={visibleParameterDefinitions(layer)} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
+      : <FinishSections open={open} onOpen={setOpen} loopSeconds={loopSeconds} hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={definitions} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           extra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />}
   </div></ParamLinks.Provider></KnobPinContext.Provider>;
 }

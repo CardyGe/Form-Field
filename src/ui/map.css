@@ -193,7 +193,7 @@
 .map-live-card { display: grid; gap: 6px; }
 .map-live-card .stacked-label { display: grid; gap: 2px; font-size: 11px; color: var(--muted); }
 
-/* Map sound pass: the Effect tab's settings (Studio's own controls), layer chips, reacting shapes */
+/* Map sound pass: the Look tab's settings (Studio's own controls), layer chips, reacting shapes */
 .map-effect-settings { display: grid; gap: 6px; margin-top: 8px; }
 .map-effect-settings .control-section { border-top: 1px solid var(--line); }
 .map-layer-chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -275,7 +275,7 @@ fieldset.layer-controls:disabled { opacity: .55; }
 .map-content-card .map-toggles { flex-wrap: wrap; }
 .map-content-card .map-toggles .text-button { border: 1px solid var(--ff-line2); white-space: nowrap; }
 .map-content-card .map-toggles .text-button:hover:not(:disabled) { border-color: var(--ff-line2); }
-/* Settings | Finish inside the Effect tab, in Studio's tab style. Both rows of tabs stay in view while the settings scroll. */
+/* Settings | Effects inside the Look tab, in Studio's tab style. Both rows of tabs stay in view while the settings scroll. */
 .map-inspector-tabs { position: sticky; top: -14px; z-index: 6; margin: 0; padding-top: 14px; background: var(--panel); }
 .map-inspector-tabs + * { margin-top: 8px; }
 .map-effect-parts { position: sticky; top: 34px; z-index: 5; margin: 4px 0 8px; background: var(--panel); }

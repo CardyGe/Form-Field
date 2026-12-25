@@ -15,6 +15,8 @@ export interface WorkspaceApi {
   go(to: Workspace): void;
   /** Shows the library panel, or collapses it to its strip. */
   toggleLibrary(): void;
+  /** Shows the library's effects, for the layer or shape whose rack is up. */
+  addEffect(): void;
 }
 
 // Not over the export dialog: it is modal, and its keys are its own.
@@ -41,6 +43,8 @@ export function workspaceCommands(api: WorkspaceApi): Command[] {
     go('live', 'Camera', 2, ['Live']),
     go('map', 'Map', 3, ['Mapping']),
     go('perform', 'Perform', 4, ['Show']),
+    { id: 'view.effects', title: 'Add effect', group: 'View', keys: [], aliases: ['Effects', 'Finish', 'FX'],
+      when: c => notExporting(c) && (c.workspace === 'studio' ? !c.focusMode : c.workspace === 'map'), run: () => api.addEffect() },
     { id: 'view.library', title: 'Library', group: 'View', keys: ['L'], aliases: ['Looks'],
       // Only Create's focus mode hides the library.
       when: c => notExporting(c) && !(c.workspace === 'studio' && c.focusMode), inText: true, run: (_c, _down, e) => { if (e && viewKeyBlocked(e.target)) return false; api.toggleLibrary(); } },

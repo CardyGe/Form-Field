@@ -152,7 +152,7 @@ try {
       await go(TAB_OF[tab]); await shown(tab);
       assert.equal(await page.locator('aside.lib:visible').count(), 1, `${tab} shows one library panel`);
       assert.equal(await panelCollapsed(), false, `${tab}: the library starts shown at this size`);
-      assert.equal(await panelWidth(), 232, `${tab}: the library is not at its default width`);
+      assert.equal(await panelWidth(), 252, `${tab}: the library is not at its default width`);
       // It sits between the toolbar row and the status line, at the window's left edge.
       const lib = await panel().boundingBox(), line = await statusLine().boundingBox(), toolbar = await page.locator('.ws-toolbar:visible').first().boundingBox();
       assert.ok(lib.x <= 0 && Math.abs(lib.y - (toolbar.y + toolbar.height)) <= 1 && Math.abs(lib.y + lib.height - line.y) <= 1, `${tab}: the library is not docked under the toolbar: ${JSON.stringify({ lib, toolbar, line })}`);
@@ -162,7 +162,7 @@ try {
       assert.equal(await panel().getByRole('button', { name: 'Library', exact: true }).isVisible(), true, `${tab}: the strip has no Library button`);
       await pageFocus(); await page.keyboard.press('l');
       await waitFor(async () => !(await panelCollapsed()), `${tab}: L to show the library again`, 3000);
-      assert.equal(await panelWidth(), 232, `${tab}: the library did not come back at its width`);
+      assert.equal(await panelWidth(), 252, `${tab}: the library did not come back at its width`);
     }
     await go('Studio'); await shown('Create');
     const name = page.getByLabel('Project name', { exact: true }), before = await name.inputValue();
@@ -1012,7 +1012,7 @@ try {
       wall.on('pageerror', e => createErrors.push(`output: ${e}`));
       await win.getByRole('button', { name: 'Close output', exact: true }).waitFor();
       await win.locator('.map-row').first().click();
-      await win.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: 'Effect', exact: true }).click();
+      await win.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: 'Look', exact: true }).click();
       await win.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
       await win.getByRole('button', { name: 'Back to Map', exact: true }).waitFor();
       await tile(`look:${lookId}`).click();

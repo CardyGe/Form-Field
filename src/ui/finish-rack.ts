@@ -2,8 +2,9 @@
  * The Finish list: which effects a layer can take, whether each is doing anything, what its row says, and how its
  * switch turns it off and back on without losing the settings. Pure, so the rules are tested apart from the panel.
  */
-import { dropLayerLinks } from '../core/layer-links';
-import { moves } from '../react/links';
+import { dropLayerLinks, layerLink, setLayerLink } from '../core/layer-links';
+import { wander } from '../core/macros';
+import { moves, type Link } from '../react/links';
 import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
 import { supportsGlow } from '../rendering/bloom';
 import { GRADIENT_PALETTES } from '../rendering/colour-lens';
@@ -18,7 +19,7 @@ import { STRATA_SHAPES, ownsStrata } from '../rendering/strata';
 import { CRT_MASKS, DATABEND_AXES, DATABEND_MODES, DROP_FILLS } from '../rendering/signal';
 import { SLIT_MODES, supportsSlitScan } from '../rendering/slitscan';
 import { LIQUID_STYLES, LUMA_SOURCES, MIRROR_MODES, POLAR_MODES, WARP_FIELDS } from '../rendering/warp';
-import type { Layer, ParameterDefinition } from '../shared/types';
+import type { Layer, Modulation, ParameterDefinition, RackEntry } from '../shared/types';
 
 export const FINISH_GROUPS = ['Colour', 'Light', 'Depth', 'Warp', 'Surface', 'Time', 'Signal'] as const;
 export type FinishGroup = typeof FINISH_GROUPS[number];
@@ -29,9 +30,9 @@ export interface FinishEffect {
   group: FinishGroup;
   description: string;
   keys: string[];
-  /** The settings the switch turns off, and the value each takes when first switched on. Empty: no switch. */
+  /** The amount (first) and anything else the switch turns off, and the value each takes when first switched on. Empty: no amount. */
   power: Record<string, number>;
-  /** The opening look: more settings, applied only when the effect is added with everything of its own still at rest. */
+  /** The opening look: the settings an effect is added with, unless it already has its own. */
   start?: Record<string, number>;
   supported: (layer: Layer) => boolean;
   summary?: (params: Record<string, number>) => string;
@@ -42,15 +43,15 @@ const always = () => true;
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 
 export const FINISH_EFFECTS: FinishEffect[] = [
-  { id: 'colour', label: 'Color finish', group: 'Colour', description: 'Saturation, hue and exposure.', keys: ['saturation', 'hue', 'exposure'], power: {}, supported: always },
-  { id: 'tone', label: 'Tonal finishing', group: 'Colour', description: 'Shape luminance and colour while preserving transparency.', keys: TONE_KEYS, power: {}, supported: always },
+  { id: 'colour', label: 'Colour', group: 'Colour', description: 'Saturation, hue and exposure.', keys: ['saturation', 'hue', 'exposure'], power: {}, supported: always },
+  { id: 'tone', label: 'Tone', group: 'Colour', description: 'Contrast, gamma, shadows, highlights and vibrance.', keys: TONE_KEYS, power: {}, supported: always },
   { id: 'balance', label: 'Colour balance', group: 'Colour', description: 'Warms, cools and tints the layer, with separate shadow and highlight colour.', keys: GRADE_KEYS, power: {}, supported: always },
   { id: 'gradient', label: 'Gradient map', group: 'Colour', description: 'Recolours the layer by brightness using a palette.', keys: GRADIENT_KEYS, power: { gradMix: 1 }, start: { gradPalette: 10 }, supported: always, summary: p => GRADIENT_PALETTES[Math.round(p.gradPalette ?? 0)]?.name ?? '' },
   { id: 'key', label: 'Key', group: 'Colour', description: 'Cuts the layer out by brightness or colour.', keys: KEY_KEYS, power: { keyMix: 1 }, supported: always, summary: p => Math.round(p.keyMode ?? 0) === 1 ? 'Hue' : 'Brightness' },
-  { id: 'glow', label: 'Glow', group: 'Light', description: 'Bright areas spill soft light. Loops close exactly; adds a few blur passes per glowing layer.', keys: GLOW_KEYS, power: { glowMix: .4 }, supported: supportsGlow, summary: p => percent(p.glowMix ?? 0) },
-  { id: 'split', label: 'Colour split', group: 'Light', description: 'Pulls colour apart along edges, lenses or waves. Loops close exactly.', keys: SPLIT_KEYS, power: { splitAmount: 36, splitOrder: 0 }, start: { splitSamples: 9 }, supported: always, summary: p => (p.splitAmount ?? 0) > 0 ? `${Number((p.splitAmount ?? 0).toFixed(1))} px` : 'Channels' },
+  { id: 'glow', label: 'Glow', group: 'Light', description: 'Bright areas spill soft light.', keys: GLOW_KEYS, power: { glowMix: .4 }, supported: supportsGlow, summary: p => percent(p.glowMix ?? 0) },
+  { id: 'split', label: 'Colour split', group: 'Light', description: 'Pulls colour apart along edges, lenses or waves.', keys: SPLIT_KEYS, power: { splitAmount: 36, splitOrder: 0 }, start: { splitSamples: 9 }, supported: always, summary: p => (p.splitAmount ?? 0) > 0 ? `${Number((p.splitAmount ?? 0).toFixed(1))} px` : 'Channels' },
   { id: 'neon', label: 'Neon trails', group: 'Light', description: 'Lights up the edges as thin lines and combs glowing hairs out of them.', keys: NEON_KEYS, power: { neonAmount: 1 }, supported: always, summary: p => NEON_FLOWS[Math.round(p.neonFlow ?? 0)] ?? '' },
-  { id: 'rays', label: 'Light rays', group: 'Light', description: 'Shafts of light burst from the bright parts, away from a point you place. Loops close exactly.', keys: RAY_KEYS, power: { rayAmount: 1 }, supported: always, summary: p => percent(p.rayAmount ?? 0) },
+  { id: 'rays', label: 'Light rays', group: 'Light', description: 'Shafts of light burst from the bright parts, away from a point you place.', keys: RAY_KEYS, power: { rayAmount: 1 }, supported: always, summary: p => percent(p.rayAmount ?? 0) },
   { id: 'pop', label: 'Depth', group: 'Depth', description: 'Light and dark become a relief, seen from an angle.', keys: POP_KEYS, power: { popAmount: .6 }, supported: always, summary: p => Math.round(p.popShow ?? 0) ? 'Depth map' : Math.round(p.popSteps ?? 0) ? `${Math.round(p.popSteps)} sheets` : DEPTH_FROM[Math.round(p.popFrom ?? 0)] ?? '' },
   { id: 'cloud', label: 'Point cloud', group: 'Depth', description: 'Thousands of glowing dots hung in space: a sheet, a ball or a tunnel.', keys: POINTS_KEYS, power: { pointsAmount: 1 }, supported: always, summary: p => POINTS_FORMS[Math.round(p.pointsForm ?? 0)] ?? '' },
   { id: 'raster', label: 'Raster lines', group: 'Depth', description: 'Redraws the picture as a tilted sheet of scan lines that its light pushes into hills.', keys: RASTER_KEYS, power: { rasterAmount: 1 }, supported: always, summary: p => `${Math.round(p.rasterLines ?? 96)} lines` },
@@ -61,13 +62,13 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'mirror', label: 'Mirror', group: 'Warp', description: 'Reflects the picture into halves, quarters, wedges, tiles or triangles.', keys: MIRROR_KEYS, power: { mirrorAmount: 1 }, start: { mirrorMode: 3 }, supported: always, summary: p => MIRROR_MODES[Math.round(p.mirrorMode ?? 0)] ?? '' },
   { id: 'sort', label: 'Pixel sort', group: 'Warp', description: 'Sorts runs of pixels by brightness into long streaks, across, out from a centre or around it.', keys: SORT_KEYS, power: { sortAmount: 1 }, start: { sortUneven: .8 }, supported: always, summary: p => SORT_SHAPES[Math.round(p.sortShape ?? 0)] ?? '' },
   { id: 'strata', label: 'Strata', group: 'Warp', description: 'Draws the layer as bright contour lines that pile up over bright areas and flow outward.', keys: STRATA_KEYS, power: { strataAmount: 1 }, supported: l => !ownsStrata(l), summary: p => STRATA_SHAPES[Math.round(p.strataShape ?? 0)] ?? '' },
-  { id: 'print', label: 'Print screen', group: 'Surface', description: 'Halftone dots, line screens, ordered dither, blue noise and retro palettes, sized in pixels of a 1080-line frame. Loops close exactly.', keys: PRINT_KEYS, power: { printMix: 1 }, supported: always, summary: p => ['Dots', 'Lines', 'Dither', 'Blue noise'][Math.round(p.printType ?? 0)] ?? '' },
+  { id: 'print', label: 'Print screen', group: 'Surface', description: 'Halftone dots, line screens, ordered dither, blue noise and retro palettes.', keys: PRINT_KEYS, power: { printMix: 1 }, supported: always, summary: p => ['Dots', 'Lines', 'Dither', 'Blue noise'][Math.round(p.printType ?? 0)] ?? '' },
   { id: 'led', label: 'LED wall', group: 'Surface', description: 'Rebuilds the picture as a wall of glowing LEDs. Characters and Tiles replace it where stacked.', keys: LED_KEYS, power: { ledAmount: 1 }, start: { ledSize: 14, ledDot: .8, ledBrightness: 2, ledGlow: .6 }, supported: always, summary: p => LED_SHAPES[Math.round(p.ledShape ?? 0)] ?? '' },
   { id: 'chars', label: 'Characters', group: 'Surface', description: 'Rebuilds the picture from text characters. Stacks over LED wall by replacing it.', keys: CHAR_KEYS, power: { charAmount: 1 }, start: { charSet: 4, charSize: 24, charWeight: .4, charFill: .06, charGlow: .4, charSwaps: 8 }, supported: always, summary: p => CHAR_SETS[Math.round(p.charSet ?? 0)]?.name ?? '' },
   { id: 'tiles', label: 'Tiles', group: 'Surface', description: 'Rebuilds the picture from mosaic, bricks, beads, hexagons, facets, glass or sequins. Stacks over LED wall and Characters by replacing them.', keys: TILE_KEYS, power: { tileAmount: 1 }, start: { tileStyle: 3, tileSize: 36, tileRelief: .7, tileShine: .6 }, supported: always, summary: p => TILE_STYLES[Math.round(p.tileStyle ?? 0)] ?? '' },
-  { id: 'flat', label: 'Flat colour & outlines', group: 'Surface', description: "Hard palette bands and contour lines. For the cleanest edges, lower the source's Relief and Softness.", keys: TOON_KEYS, power: { toonMix: 1 }, supported: always, summary: p => `${Math.round(p.toonBands ?? 5)} bands` },
-  { id: 'time', label: 'Time displacement', group: 'Time', description: 'Parts of the frame show other moments of the loop. Loops close exactly; each slice renders the source once more.', keys: SLIT_KEYS, power: { slitShift: 1 }, supported: supportsSlitScan, summary: p => SLIT_MODES[Math.round(p.slitMode ?? 0)] ?? '' },
-  { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last. Loops close exactly; exports warm up before the first frame.', keys: FEEDBACK_KEYS, power: { echo: .8 }, start: { echo: 1, echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
+  { id: 'flat', label: 'Flat colour', group: 'Surface', description: 'Hard palette bands and contour outlines.', keys: TOON_KEYS, power: { toonMix: 1 }, supported: always, summary: p => `${Math.round(p.toonBands ?? 5)} bands` },
+  { id: 'time', label: 'Time displacement', group: 'Time', description: 'Parts of the frame show other moments of the loop.', keys: SLIT_KEYS, power: { slitShift: 1 }, supported: supportsSlitScan, summary: p => SLIT_MODES[Math.round(p.slitMode ?? 0)] ?? '' },
+  { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last.', keys: FEEDBACK_KEYS, power: { echo: .8 }, start: { echo: 1, echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
   { id: 'mosh', label: 'Datamosh', group: 'Signal', description: 'A broken video stream: the old picture is dragged along by the motion of the new one.', keys: MOSH_KEYS, power: { moshAmount: 1 }, supported: supportsMosh, summary: p => percent(p.moshAmount ?? 0) },
   { id: 'vhs', label: 'VHS', group: 'Signal', description: 'Worn videotape: wobbling lines, bleeding colour, noise and a torn bottom edge.', keys: VHS_KEYS, power: { vhsAmount: 1 }, start: { vhsTracking: .5, vhsBleed: .6, vhsNoise: .45, vhsAge: .4 }, supported: always },
   { id: 'drop', label: 'Dropout', group: 'Signal', description: 'Bands of the picture drop out, slide away or smear.', keys: DROP_KEYS, power: { dropAmount: 1 }, start: { dropFill: 3, dropVary: .8, dropBands: 12, dropChance: .2 }, supported: always, summary: p => DROP_FILLS[Math.round(p.dropFill ?? 0)] ?? '' },
@@ -107,61 +108,126 @@ export function finishSummary(layer: Pick<Layer, 'params' | 'modulations' | 'lin
   return changed ? `${changed} changed` : 'Animated';
 }
 
-/** An animated switch setting belongs to the Motion tab, so the switch leaves it alone. */
-export function powerLocked(layer: Pick<Layer, 'modulations'>, effect: FinishEffect): boolean {
-  return Object.keys(effect.power).some(key => !!layer.modulations[key]);
+/** The settings a switch turns off: the amounts, or everything for an effect that has no amount. */
+const switchKeys = (effect: FinishEffect): string[] => hasPower(effect) ? Object.keys(effect.power) : effect.keys;
+
+/** What the switch gives an effect it has nothing to put back for: its usual amount, at its opening look's strength where that differs. */
+const usualAmounts = (effect: FinishEffect): Record<string, number> =>
+  Object.fromEntries(Object.entries(effect.power).map(([key, value]) => [key, effect.start?.[key] ?? value]));
+
+/** The setting that fades the effect in, and the amount it was made to sit at. Null for the three colour effects that have none. */
+export function finishAmount(effect: FinishEffect): { key: string; usual: number } | null {
+  const [key] = Object.keys(effect.power);
+  return key ? { key, usual: usualAmounts(effect)[key] } : null;
+}
+
+const withRack = (layer: Layer, id: string, entry: RackEntry | null): Layer => {
+  const { rack, ...rest } = layer, { [id]: _old, ...others } = rack ?? {};
+  const next = entry ? { ...others, [id]: entry } : others;
+  return Object.keys(next).length ? { ...rest, rack: next } : rest;
+};
+
+/** Whether the switch would do anything: it is on, or there is something for it to turn on. */
+export function canToggle(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): boolean {
+  return hasPower(effect) || finishEffectOn(layer, effect, definitions) || !!layer.rack?.[effect.id]?.amounts;
 }
 
 /**
- * Flips the effect. Off stores the switch settings and zeroes them; on restores what was stored, or the effect's
- * starting amount, with its opening look while none of its settings were ever touched. Everything else on the effect
- * stays as set, so turning it back on returns the same look.
+ * Flips the effect. Off keeps its amounts and their motion in the layer's rack and returns them to rest; on puts them
+ * back, or gives the effect its usual amount. Every other setting stays, so turning it back on returns the same look.
  */
-export function toggleFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[], stored?: Record<string, number>): { layer: Layer; stored?: Record<string, number> } {
-  if (!hasPower(effect) || powerLocked(layer, effect)) return { layer, stored };
-  const params = { ...layer.params };
-  // A linked amount goes quiet with the effect, and comes back with it.
-  const linked = (on: boolean) => layer.links && { links: layer.links.map(l => l.target in effect.power ? { ...l, on } : l) };
-  if (finishEffectOn(layer, effect, definitions)) {
-    const kept: Record<string, number> = {};
-    for (const key of Object.keys(effect.power)) { kept[key] = params[key] ?? 0; params[key] = 0; }
-    return { layer: { ...layer, params, ...linked(false) }, stored: kept };
+export function toggleFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
+  if (!canToggle(layer, effect, definitions)) return layer;
+  const on = !finishEffectOn(layer, effect, definitions), keys = switchKeys(effect);
+  const params = { ...layer.params }, modulations = { ...layer.modulations }, stored = layer.rack?.[effect.id];
+  // A linked setting goes quiet with the effect, and comes back with it.
+  const links = layer.links && { links: layer.links.map(l => keys.includes(l.target) ? { ...l, on } : l) };
+  if (on) {
+    Object.assign(params, stored?.amounts ?? usualAmounts(effect));
+    Object.assign(modulations, stored?.motion);
+    return withRack({ ...layer, params, modulations, ...links }, effect.id, {});
   }
-  const fresh = !stored && !changedSettings(layer, effect, definitions) && !effect.keys.some(key => moves(layer, key));
-  Object.assign(params, stored ?? effect.power, fresh && effect.start);
-  return { layer: { ...layer, params, ...linked(true) }, stored: undefined };
+  const amounts: Record<string, number> = {}, motion: Record<string, Modulation> = {};
+  for (const d of definitions) if (keys.includes(d.key)) {
+    amounts[d.key] = params[d.key] ?? d.default; params[d.key] = d.default;
+    if (modulations[d.key]) { motion[d.key] = modulations[d.key]; delete modulations[d.key]; }
+  }
+  return withRack({ ...layer, params, modulations, ...links }, effect.id, { amounts, ...(Object.keys(motion).length ? { motion } : {}) });
 }
 
-/** Returns every setting of the effect to its default and removes its animation and links. */
-export function resetFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
+/** Turns effects on and off so that exactly these are on: every effect at once, or one alone. */
+export function setFinishEffectsOn(layer: Layer, effects: readonly FinishEffect[], definitions: readonly ParameterDefinition[], ids: ReadonlySet<string>): Layer {
+  return effects.reduce((l, effect) => finishEffectOn(l, effect, definitions) === ids.has(effect.id) ? l : toggleFinishEffect(l, effect, definitions), layer);
+}
+
+/** Returns every setting of the effect to its default, with its animation and links gone, and takes it off the rack. */
+export function removeFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
   const params = { ...layer.params }, modulations = { ...layer.modulations };
   for (const d of definitions) if (effect.keys.includes(d.key)) { params[d.key] = d.default; delete modulations[d.key]; }
-  return dropLayerLinks({ ...layer, params, modulations }, effect.keys);
+  return withRack(dropLayerLinks({ ...layer, params, modulations }, effect.keys), effect.id, null);
+}
+
+/** Back to the look it was added with, at the amount it has now, so the picture does not lose the effect. */
+export function resetFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
+  const amount = finishAmount(effect)?.key, fresh = addFinishEffect(removeFinishEffect(layer, effect, definitions), effect, definitions);
+  if (!amount) return fresh;
+  const link = layerLink(layer, amount), entry = layer.rack?.[effect.id];
+  const next = withRack({ ...fresh, params: { ...fresh.params, [amount]: layer.params[amount] ?? 0 },
+    modulations: layer.modulations[amount] ? { ...fresh.modulations, [amount]: layer.modulations[amount] } : fresh.modulations }, effect.id, entry ?? {});
+  return link ? setLayerLink(next, amount, link) : next;
+}
+
+/** The effects on a layer's rack: those added, and any that are on or have changed settings without having been added here. */
+export function finishRackEffects(layer: Layer, definitions: readonly ParameterDefinition[]): FinishEffect[] {
+  return finishEffectsFor(layer, definitions).filter(effect => !!layer.rack?.[effect.id] || finishEffectOn(layer, effect, definitions) || changedSettings(layer, effect, definitions) > 0);
 }
 
 /**
- * The effects shown on a layer's Finish list: anything on, anything with changed settings, and anything added or
- * switched off during this session, so a switch never makes its row disappear.
+ * Adds an effect at 0%: its opening look is ready, its amount is not raised, so the picture stays as it is until the
+ * slider or the switch brings it in. An effect with settings of its own keeps them.
  */
-export function finishRackEffects(layer: Layer, definitions: readonly ParameterDefinition[], added: ReadonlySet<string> = new Set()): FinishEffect[] {
-  return finishEffectsFor(layer, definitions).filter(effect => added.has(effect.id) || finishEffectOn(layer, effect, definitions) || changedSettings(layer, effect, definitions) > 0);
+export function addFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
+  if (layer.rack?.[effect.id] || finishEffectOn(layer, effect, definitions)) return layer;
+  const fresh = !changedSettings(layer, effect, definitions);
+  const look = Object.entries(effect.start ?? {}).filter(([key]) => !(key in effect.power));
+  return withRack(fresh && look.length ? { ...layer, params: { ...layer.params, ...Object.fromEntries(look) } } : layer, effect.id, {});
 }
 
-/** Adding an effect makes it visible at once: a switched effect that is off turns on. */
-export function addFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[], stored?: Record<string, number>): { layer: Layer; stored?: Record<string, number> } {
-  if (!hasPower(effect) || finishEffectOn(layer, effect, definitions)) return { layer, stored };
-  return toggleFinishEffect(layer, effect, definitions, stored);
+/** The layer with this effect at its usual amount: what resting on it in the library shows. */
+export function auditionFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
+  return finishEffectOn(layer, effect, definitions) ? layer : toggleFinishEffect(addFinishEffect(layer, effect, definitions), effect, definitions);
+}
+
+/** Varies the effect's settings around where they are. Its amount, anything animated and any `held` setting stay. */
+export function varyFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[], seed: number, held: (d: ParameterDefinition) => boolean = () => false): Layer {
+  const free = definitions.filter(d => effect.keys.includes(d.key) && !(d.key in effect.power) && !moves(layer, d.key) && !held(d));
+  return free.length ? { ...layer, params: { ...layer.params, ...wander(layer.params, free, seed) } } : layer;
+}
+
+export interface CopiedEffect { id: string; params: Record<string, number>; modulations: Record<string, Modulation>; links: Link[]; entry: RackEntry }
+/** The effects with all their settings, motion, links and switch positions, ready to go onto another layer. */
+export function copyFinishEffects(layer: Layer, effects: readonly FinishEffect[]): CopiedEffect[] {
+  const own = <T,>(values: Record<string, T>, keys: string[]) => Object.fromEntries(Object.entries(values).filter(([key]) => keys.includes(key)));
+  return structuredClone(effects.map(({ id, keys }) => ({ id, params: own(layer.params, keys), modulations: own(layer.modulations, keys),
+    links: layer.links?.filter(l => keys.includes(l.target)) ?? [], entry: layer.rack?.[id] ?? {} })));
+}
+/** Puts copied effects on a layer, each in place of its own; those the layer cannot take are left out. */
+export function pasteFinishEffects(layer: Layer, copied: readonly CopiedEffect[], definitions: readonly ParameterDefinition[]): Layer {
+  const available = finishEffectsFor(layer, definitions);
+  return copied.reduce((l, item) => {
+    const effect = available.find(e => e.id === item.id);
+    if (!effect) return l;
+    const { params, modulations, links, entry } = structuredClone(item), clean = removeFinishEffect(l, effect, definitions);
+    const next = withRack({ ...clean, params: { ...clean.params, ...params }, modulations: { ...clean.modulations, ...modulations } }, effect.id, entry);
+    // A layer's links need names of their own.
+    return links.reduce((to, link) => setLayerLink(to, link.target, { ...link, id: crypto.randomUUID() }), next);
+  }, layer);
 }
 
 /** Effects whose name, group or description contains every word of the search. */
 export function searchFinishEffects(effects: readonly FinishEffect[], query: string): FinishEffect[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return effects.filter(effect => { const text = `${effect.label} ${effect.group} ${effect.description}`.toLowerCase(); return words.every(word => text.includes(word)); });
-}
-
-/** The picker's cards: the chosen group (or all), narrowed by the search words. */
-export function pickerEffects(effects: readonly FinishEffect[], group: FinishGroup | 'All', query: string): FinishEffect[] {
-  return searchFinishEffects(group === 'All' ? effects : effects.filter(effect => effect.group === group), query);
 }
 
 /** Whether a Print screen control applies, given the layer's other print choices. */
