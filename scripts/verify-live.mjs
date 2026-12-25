@@ -296,7 +296,8 @@ try {
     for (const [look, change] of [['pool', { speed: 1, response: 3, calm: 1, rain: 0 }], ['strings', { tension: 1, ring: 1, push: 1 }]]) {
       const [well, slow] = await page.evaluate(([look, change]) => [1 / 60, .1].map(step => {
         const { source, renderer } = window.live.make(s => { s.look = look; Object.assign(s[look], change); }, { figure: true }); source.crowd = 'eight';
-        for (let t = 0; t < 5; t += step) { source.advance(step); renderer.frame(step); }
+        // A long step counts as the longest the app allows, so both runs see about the same five seconds.
+        for (let t = 0; t < 5; t += Math.min(step, .05)) { source.advance(step); renderer.frame(step); }
         const { data } = window.live.pixels(); let sum = 0, n = 0, edges = 0; for (let i = 0; i < data.length - 8; i += 4 * 13) { sum += data[i] + data[i + 1] + data[i + 2]; edges += Math.abs(data[i + 1] - data[i + 5]); n++; }
         return { light: sum / n / 3, rough: edges / n };
       }), [look, change]);
