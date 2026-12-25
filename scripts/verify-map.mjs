@@ -55,7 +55,7 @@ const nextPick = file => app.evaluate((_e, f) => { globalThis.__nextPick = f; },
 const results = [];
 // ONLY="start of a name" runs just those checks, and the one that opens the wall.
 const check = async (name, run) => {
-  if (process.env.ONLY && !name.startsWith(process.env.ONLY) && !name.startsWith('Open output')) return;
+  if (process.env.ONLY && !process.env.ONLY.split('|').some(part => name.startsWith(part)) && !name.startsWith('Open output')) return;
   try { await run(); results.push(`ok    ${name}`); }
   catch (error) { results.push(`FAIL  ${name}\n      ${String(error.message).split('\n').slice(0, 3).join(' | ')}`); process.exitCode = 1; }
   console.log(results[results.length - 1]); // as it goes, so a crash later still shows what ran
@@ -1077,6 +1077,24 @@ try {
     assert.ok(during.every(c => !near(c, RED, 30)), `the shape fell back to its colour while Smoke started: ${during.map(c => `rgb(${c})`).join(' ')}`);
     assert.equal((await liveStats())?.running, true);
     await studio.getByLabel('Look', { exact: true }).selectOption('paint');
+  });
+
+  await check('an effect added in the Live card reaches the wall, and goes when it is taken off', async () => {
+    const light = async () => { let sum = 0; for (const c of (await sample(output, [[.24, .24], [.46, .24], [.24, .46], [.46, .46]])).colours) sum += c[0] + c[1] + c[2]; return sum; };
+    await openSection(studio, 'live');
+    await sleep(500); const before = await light();
+    await studio.getByRole('group', { name: 'Look and effects' }).getByRole('button', { name: 'Effects', exact: true }).click();
+    await studio.screenshot({ path: path.join(out, 'live-card-effects.png') });
+    await studio.getByRole('button', { name: 'Add effect', exact: true }).click();
+    await studio.getByRole('menuitem', { name: /^Colour/ }).or(studio.getByRole('button', { name: 'Add Colour', exact: true })).first().click();
+    await studio.getByRole('slider', { name: 'Exposure', exact: true }).fill('0.25');
+    let during = before; for (let i = 0; i < 80 && during > before * .75; i++) { await sleep(100); during = await light(); }
+    await studio.screenshot({ path: path.join(out, 'live-card-effect-on.png') });
+    assert.ok(during < before * .75, `the wall did not darken: ${before} to ${during}`);
+    await studio.getByRole('button', { name: 'Remove the Colour effect', exact: true }).click();
+    let after = during; for (let i = 0; i < 50 && after < before * .85; i++) { await sleep(100); after = await light(); }
+    assert.ok(after > before * .85, `the wall did not come back: ${before}, ${during}, ${after}`);
+    await studio.getByRole('group', { name: 'Look and effects' }).getByRole('button', { name: /^(Look|Settings)$/ }).click();
   });
 
   await check('with nothing using Live, the wall lets Live (and its camera) go', async () => {

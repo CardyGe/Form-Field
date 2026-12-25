@@ -249,6 +249,14 @@ Six looks that share one panel: a line on what it does, ready-made starts, a pal
 
 All six work in Reverse, and none needs more than an ordinary camera. Check with `node scripts/verify-live.mjs --only=library`; the button pictures come from `node scripts/make-look-thumbs.mjs`. How to add another: `docs/live-library-2026-12-25.md`.
 
+#### Effects on the camera
+
+**Live feed** is the camera as it is, people and room faded apart, for effects to work on. Every effect Create has, apart from Time displacement, goes over it or over any other look: open **Effects** beside the look, then add one with **+** or from the library's **Effects** chip. It comes in at 0. The effects stay as you change look, and Map's Live card shows the same ones.
+
+- **On** keeps them to *People*, *Background*, *Near* or *Far*.
+- **People as controls:** the **~** beside a slider also lists *Movement*, *Reach up*, *Arms out*, *Side to side* and *Closeness*, on effects and looks alike. The biggest person leads. Reach and arms count from how they stand; a pose held for about 20 seconds becomes the new rest.
+- Reverse still keeps light off people, and the Output guard still has the last word.
+
 #### Looks made from real depth
 
 A small model on this Mac's Neural Engine finds how near everything in the camera's picture is, about 30 times a second. Pictures stay in memory on this Mac. Five looks are made from it:

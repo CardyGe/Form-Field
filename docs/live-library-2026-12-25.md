@@ -20,6 +20,11 @@ Branch `live-library`, from main 153c4b4. Greg asked for a library of live effec
 - `node scripts/play-depth-looks.mjs <film> --looks=statue` plays a film through the real thing and saves pictures. `node scripts/verify-depth-packaged.mjs <people.mjpeg>` does it in the packaged app.
 - Cost on an M5 Pro at 1080: a depth picture 6 to 8 ms on the Neural Engine, all five looks above 100 frames a second in the packaged app with people being found alongside. In `verify-live` they show 6 to 9 ms a frame, 6 of which is the check drawing its own pretend depth.
 
+## Effects and people as controls
+- `src/live/effects.ts` keeps the rack in `LiveSettings.effects`; `LiveRenderer.withEffects` hands the finished picture to Create's `StudioRenderer.treat`, in the same graphics context. A new effect in Create appears here by itself.
+- `src/live/Bodies.ts` reads the people's outline and movement off a 64 x 36 copy and makes the `body.*` signals. They exist only where Camera is drawn, so they never travel between windows.
+- Checks: `node scripts/verify-live.mjs --only=effects:`, `--only=people:` and `node scripts/verify-live-ui.mjs --only=effects`. On a film: `node scripts/play-depth-looks.mjs <film> --looks=feed --effects='{"on":"people","params":{"chromeAmount":1}}'`.
+
 ## Changing look
 The last picture is held and the new look comes up over it in 0.7 s, once it is ready. Two looks never run at once. People carry over: person finding restarts only with another source. Meridian's flash limiter starts from the held picture, not from black.
 
