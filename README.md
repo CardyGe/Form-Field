@@ -77,6 +77,14 @@ The whole app now shares one design and one set of screens. The look is a warm n
 
 Files saved with pinned macros open in this build. The 0.17 show build does not read the `macros` key; a patch for it is on the branch `patch/0.17-ignore-macros` (not yet packaged). 0.17 stays the show build until it has been rehearsed on the show Mac.
 
+## What's new: Camera with effects and depth (25 December 2026, build 1062)
+
+- **Effects on the camera:** Create's effects go over any Camera look, or over **Live feed**, the camera as it is. Keep them to people, the background, near or far. They reach the projector, and Map too. See [Effects on the camera](#effects-on-the-camera).
+- **People as controls:** moving, reaching up, arms out, stepping aside and coming closer can each drive a slider, as sound and MIDI do.
+- **Five looks made from real depth:** Statue, Sheets, Pins, Orbit and Scan. See [Looks made from real depth](#looks-made-from-real-depth).
+- **Not yet tested:** a real crowd in front of a camera, a projector, or live music. It has been played with films of dancers. People standing close together count as one.
+- **Going back:** an older build does not know the new looks and effects, so it may drop them from Camera's settings. Keep a copy of the settings folder first.
+
 ## What's new: Meridian (alpha)
 
 - **Meridian (alpha):** a generative artwork and live instrument. Its default style, **Evolve**, is one calm, continuous structure of mostly white rings, arcs and spokes that slowly morphs through 15 forms and never resets. **Pulse** and **Dense** remain selectable. Pulse phrases join with no gap and never collapse to a bar or dot; the Mark (a PNG shown at a phrase's rest) appears only in Dense. Treat it as alpha until feedback from its first party is in. Its flash guard is off by default; see Flash guard below.
@@ -376,7 +384,7 @@ Fast settings on a short loop can flash. Check Set counts the busiest of *Scroll
 
 ## Live
 
-Live turns a camera into projected artwork as it happens. It is a separate screen: switch between **Studio** and **Live** in the header. Nothing in Live is exported or recorded, and camera video never leaves the computer.
+Live turns a camera into projected artwork as it happens. It is the **Camera** workspace (⌘2), called Live in older notes and on a Map shape. Nothing in Live is exported or recorded, and camera video never leaves the computer.
 
 ### Signal Melt in a browser
 
@@ -387,7 +395,7 @@ For sharing, `npm run build:signal` creates the static site in `work/signal-melt
 **Setting up**
 
 1. Put the camera at the wall you are projecting on, facing out at the people. Keep the projected picture out of the camera's view, or the artwork reacts to itself.
-2. Open **Live**. The first time, macOS asks for camera access. If it was refused, allow Form & Field in System Settings › Privacy & Security › Camera and reopen the app.
+2. Open **Camera**. The first time, macOS asks for camera access. If it was refused, allow Form & Field in System Settings › Privacy & Security › Camera and reopen the app.
 3. Choose the camera under **Source**. **Test pattern** gives moving shapes to try a look without a camera, and **Use a video file** plays a clip in the preview. A camera that is disconnected starts again by itself when it is plugged back in.
 4. Tick **Show tracking** to see the camera with the movement it has found drawn over it. Use the four **Area** sliders to leave out screens, curtains and bystanders. Raise **Camera noise floor** if a still room lights up; raise **Sensitivity** if gestures barely register. This view only ever appears on your screen.
 5. Choose the projector under **Display** and press **Open output**. The artwork fills that display. **Close output** takes it down; Esc never closes a projector.
@@ -757,10 +765,10 @@ The default destination is `~/Documents/Form & Field Exports`. Each job has its 
 
 ## Current limits
 
-Not yet done: a packaged One Shell build for rehearsal (so the packaged-app checks, including Super 8, have not been run against it), wider Map and Camera stages, and a link store so the **~** gesture works outside Map.
+No Ableton Link, Syphon or node graph. Reading hands and joints is not built: Camera works from people's outlines. What was weighed up and why is in `docs/superpowers/specs/2026-12-25-camera-effects-design.md`.
 
 
-The first instruments focus on liquid/contour fields, folded forms, fractal families, graphic patterns and painted film, with curated presets including five Super 8 Paint looks. Four composition layers, PNG/JPEG imports, SDR output, and 1–60 second loops are supported in the interface. There is no projection warping, node graph, imported video, audio analysis or fluid simulation in this version. Super 8 Paint reconstructs a bounded six-impression feedback trail. Still export uses 8-bit PNG; use the PNG sequence path for 16-bit output. Signing/notarization and broader hardware qualification remain release work.
+The first instruments focus on liquid/contour fields, folded forms, fractal families, graphic patterns and painted film, with curated presets including five Super 8 Paint looks. Four composition layers, PNG/JPEG imports, SDR output, and 1–60 second loops are supported in the interface. Super 8 Paint reconstructs a bounded six-impression feedback trail. Still export uses 8-bit PNG; use the PNG sequence path for 16-bit output. Signing/notarization and broader hardware qualification remain release work.
 
 The baseline machine is an Apple M5 Pro with 24 GB unified memory. Rendering complex 4K loops takes time and retains a disk cache. Performance measurements in `work/` are specific to this machine and test composition.
 

@@ -1,6 +1,6 @@
 # The Camera library
 
-Branch `live-library`, from main 153c4b4. Greg asked for a library of live effects that is professional, artistic, runs well, and is easy but deep.
+In main since 25 December 2026, with depth, effects and people as controls. Greg asked for a library of live effects that is professional, artistic, runs well, and is easy but deep.
 
 ## Adding a look
 1. An entry in `src/live/library.ts`: note, controls, starts, palette, what the bass and the beat move, and `hears` if it listens to sound by itself. Its panel, saved settings, repair and links come from that.
