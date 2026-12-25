@@ -511,7 +511,7 @@ export default function App() {
   const [effectsChip, setEffectsChip] = useState(false);
   useEffect(() => setEffectsChip(false), [mode]);
   /** The library's effects beside the rack they go to. */
-  const showEffects = () => { setEffectsChip(true); setTab('Effects'); effectsShown(); };
+  const showEffects = () => { setEffectsChip(true); if (mode !== 'map') setTab('Effects'); effectsShown(); };
   /** Map's Looks button: the library, its search ready for a name. */
   const searchLibrary = () => {
     showLibrary();
