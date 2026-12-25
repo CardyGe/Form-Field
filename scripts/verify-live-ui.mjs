@@ -1,5 +1,5 @@
 // The Live section in the real desktop app, with Chromium's fake camera.
-// Run after a build: node scripts/verify-live-ui.mjs
+// Run after a build: node scripts/verify-live-ui.mjs [--only=effects] (the first check always runs)
 // The artwork window opens as an ordinary window here (STUDIO_LIVE_TEST_WINDOW) so the run does not take over the screen.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -30,7 +30,12 @@ async function launch(access = 'granted') {
   await page.getByText('Export engine ready', { exact: true }).waitFor();
   return { app, page };
 }
-async function check(name, run) { await run(); checks.push(name); console.log('PASS ' + name); }
+const only = process.argv.find(a => a.startsWith('--only='))?.slice(7);
+async function check(name, run) {
+  if (only && checks.length && !name.toLowerCase().includes(only)) return;
+  page.setDefaultTimeout(only ? 5000 : 15000);
+  try { await run(); } catch (error) { await page.screenshot({ path: path.join(out, 'failed.png') }).catch(() => {}); console.error('FAIL ' + name + ', see ' + path.join(out, 'failed.png')); throw error; }
+  checks.push(name); console.log('PASS ' + name); }
 // Share of pixels in a screenshot of `locator` brighter than `floor` (0..255) in any channel.
 async function lit(page, locator, floor = 24) {
   // Inset by a few pixels so the frame around the picture is not counted.
@@ -339,6 +344,40 @@ try {
     await page.getByRole('button', { name: 'Movement on the bass', exact: true }).click();
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'garden' && v.garden.petal === 3 && v.garden.wind === .9 && v.garden.palette[0] === '#ffb7cf' && v.links.some(l => l.target === 'live.garden.scatter'), 'Garden was not saved');
     await page.getByLabel('Look', { exact: true }).selectOption('paint');
+  });
+  await check('Effects go on a plain feed from the library, fade in, follow people, reach the output, stay over another look and are saved', async () => {
+    const saved = () => page.evaluate(() => window.studio.live.loadSettings().then(v => v?.effects)), rack = page.getByRole('complementary', { name: 'Live feed', exact: true });
+    await page.getByLabel('Look', { exact: true }).selectOption('feed');
+    await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
+    await until(() => lit(page, preview(page)), v => v > .3, 'the feed stayed dark', 160);
+    await rack.getByRole('button', { name: 'Effects', exact: true }).click();
+    await page.screenshot({ path: path.join(out, 'effects-empty.png') });
+    await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Effects', exact: true }).click();
+    const before = await lit(page, preview(page), 60);
+    await page.getByRole('button', { name: 'Add LED wall', exact: true }).click();
+    await until(saved, v => !!v?.rack && JSON.stringify(v.rack).includes('led') && !(v.params.ledAmount > 0), 'the effect was not added at rest');
+    await rack.getByRole('slider', { name: 'LED wall', exact: true }).fill('1');
+    await rack.getByRole('slider', { name: 'LED pitch', exact: true }).fill('40');
+    await until(saved, v => v?.params?.ledAmount === 1, 'the effect was not kept');
+    const during = await until(() => lit(page, preview(page), 60), v => Math.abs(v - before) > .05, `the picture did not change from ${before}`, 80);
+    await page.screenshot({ path: path.join(out, 'effects.png') });
+    await rack.getByRole('button', { name: 'Link LED wall', exact: true }).click();
+    await page.screenshot({ path: path.join(out, 'effects-link.png') });
+    await page.getByRole('menuitem', { name: 'Reach up', exact: true }).click();
+    await until(saved, v => v?.links?.[0]?.input === 'body.up' && v.links[0].target === 'ledAmount', 'the link was not kept');
+    const opened = app.waitForEvent('window');
+    await page.getByRole('button', { name: 'Open output', exact: true }).click();
+    const output = await opened; await output.waitForLoadState();
+    // The bare camera is lit all over; behind the LEDs there are gaps.
+    await until(() => lit(output, output.locator('canvas'), 60), v => v > .02 && Math.abs(v - before) > .05, `the effect did not reach the output, from ${before}`, 160);
+    await output.screenshot({ path: path.join(out, 'effects-output.png') });
+    await page.getByRole('button', { name: 'Close output', exact: true }).click();
+    await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
+    await rack.getByLabel('Effects on', { exact: true }).selectOption('people');
+    await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Statue' }).click();
+    await page.waitForTimeout(1500); await page.screenshot({ path: path.join(out, 'effects-statue.png') });
+    await until(saved, v => v?.on === 'people' && v.params.ledAmount === 1, 'the effects did not stay as the look changed');
+    await page.setViewportSize({ width: 1100, height: 700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'effects-narrow.png') });
   });
   await check('Air Bender can be chosen, starts from a look, saves its controls, takes a reaction and reaches the output', async () => {
     await page.getByLabel('Look', { exact: true }).selectOption('bender');
