@@ -69,7 +69,8 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
     const onlyNumbers = JSON.stringify(restBefore) === JSON.stringify(restAfter) && changed.every(k => typeof next.params[k] === 'number');
     if (onlyNumbers && !changed.length && !relinked.length) return;
     // One key for the whole change: the copy (if any) and the change are one undo step.
-    const merge = grouper.current.key(`effect-${source.id}-${index}`);
+    // By the shape, as the copy has an id of its own.
+    const merge = grouper.current.key(`effect-${shape.id}-${index}`);
     const id = target(merge);
     if (!id) return;
     // Found by what they are rather than by name: a copy of the effect has copies of its links.

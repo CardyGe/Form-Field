@@ -61,6 +61,12 @@ test('only an effect that is doing something splits the chain', () => {
   assert.deepEqual([second.composited, second.only(graded).params.saturation, second.only(graded).params.sortAmount], [false, 1, 1]);
 });
 
+test('fading an effect in never changes how the others are cut', () => {
+  const layer = { ...withOn(['flat', 'glow']), order: ['flat', 'mirror', 'glow'] }, on = toggleFinishEffect(layer, effect('mirror'), defs(layer));
+  assert.deepEqual(drawn(layer), [['flat'], ['glow']]);
+  assert.deepEqual(drawn(on), [['flat'], ['mirror', 'glow']]);
+});
+
 test('the Strata instrument draws its own lines before anything but a warp', () => {
   const layer = withOn(['mirror', 'sort', 'crt'], 'strata'), lines = (order: string[]) => effectRuns({ ...layer, order })!.map(run => run.strata);
   assert.deepEqual(lines(['sort', 'mirror', 'crt']), [true, false]);

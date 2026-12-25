@@ -3,7 +3,7 @@
  * tab and Map's Effects part both draw it; effects are added from the library's Effects chip (EffectLibrary).
  */
 import { moves } from '../react/links';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS } from '../core/finishing';
 import { SLIT_MODES, SLIT_SHAPES, slitControlVisible } from '../rendering/slitscan';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
@@ -137,8 +137,9 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   const beside = (item: FinishEffect, by: -1 | 1) => { const list = effects.filter(canMove), i = list.indexOf(item); return i < 0 ? undefined : list[i + by]; };
   const nudge = (item: FinishEffect, by: -1 | 1) => { const to = beside(item, by); if (to) act(l => moveFinishEffect(l, item.id, to.id, definitions)); };
   const [dragged, setDragged] = useState<string | null>(null);
-  /** The rows as last drawn: a drag outlives the render it began in. */
-  const drawn = useRef({ effects, edit, definitions, onStart, onEnd }); drawn.current = { effects, edit, definitions, onStart, onEnd };
+  /** The rows as they stand on screen: a drag outlives the render it began in. */
+  const drawn = useRef({ effects, edit, onStart, onEnd });
+  useLayoutEffect(() => { drawn.current = { effects, edit, onStart, onEnd }; });
   const rows = useRef(new Map<string, HTMLElement>());
   const stopDrag = useRef<() => void>(undefined);
   useEffect(() => () => stopDrag.current?.(), [layer.id]);
@@ -146,19 +147,21 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   const grab = (e: React.PointerEvent, item: FinishEffect) => {
     if (e.button !== 0 || locked || !beside(item, -1) && !beside(item, 1)) return;
     const from = e.clientY;
-    let moving = false, asked: FinishEffect[] | null = null;
+    let moving = false, moved = false;
     const move = (at: PointerEvent) => {
       if (!moving) {
         if (Math.abs(at.clientY - from) < 5) return;
-        moving = true; setDragged(item.id); drawn.current.onStart();
+        moving = true; setDragged(item.id);
       }
-      // One step at a time: the last one has to be drawn before the pointer is compared again.
-      if (asked === drawn.current.effects) return;
       const list = drawn.current.effects.filter(canMove), i = list.findIndex(x => x.id === item.id);
-      const middle = (x?: FinishEffect) => { const head = x && rows.current.get(x.id)?.firstElementChild?.getBoundingClientRect(); return head ? head.top + head.height / 2 : null; };
-      const up = middle(list[i - 1]), down = middle(list[i + 1]), to = up !== null && at.clientY < up ? list[i - 1] : down !== null && at.clientY > down ? list[i + 1] : null;
+      const above = (x: FinishEffect) => { const head = rows.current.get(x.id)?.firstElementChild?.getBoundingClientRect(); return !!head && at.clientY > head.top + head.height / 2; };
+      // As far as the pointer has gone: a quick flick passes several rows in one move.
+      const to = list.slice(0, i).find(x => !above(x)) ?? list.slice(i + 1).filter(above).at(-1);
       if (!to) return;
-      asked = drawn.current.effects; drawn.current.edit(l => moveFinishEffect(l, item.id, to.id, drawn.current.definitions));
+      if (!moved) { moved = true; drawn.current.onStart(); }
+      // The whole sequence, so a second pointer move before the rows are drawn again asks for the same thing.
+      const ids = list.map(x => x.id); ids.splice(i, 1); ids.splice(list.indexOf(to), 0, item.id);
+      drawn.current.edit(l => withOrder(l, ids));
     };
     const stop = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop);
@@ -166,7 +169,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       if (!moving) return;
       // The click that ends a drag does not also open the row.
       window.addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', swallow, { capture: true }));
-      setDragged(null); drawn.current.onEnd();
+      setDragged(null); if (moved) drawn.current.onEnd();
     };
     const swallow = (click: MouseEvent) => { click.preventDefault(); click.stopPropagation(); };
     stopDrag.current = stop;

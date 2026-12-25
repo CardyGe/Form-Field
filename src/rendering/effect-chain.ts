@@ -26,8 +26,9 @@ export interface EffectRun { composited: boolean; strata: boolean; only: (layer:
 /** Null while one trip through the usual chain draws the layer: always so for a layer nobody rearranged. */
 export function effectRuns(layer: Layer): EffectRun[] | null {
   if (!layer.order) return null;
-  const runs: string[][] = [];
-  let chain = chainOrder(layer).filter(id => running(layer, id));
+  // Cut by the effects listed, not by those doing something now: one faded in from 0 must not change how its neighbours are drawn.
+  const listed = new Set(layer.order), cuts: string[][] = [];
+  let chain = chainOrder(layer).filter(id => listed.has(id) || running(layer, id));
   // The Strata instrument's lines are the look itself and not on its rack: only a warp in its usual place works before them.
   if (ownsStrata(layer)) {
     chain = chain.filter(id => id !== 'strata');
@@ -35,9 +36,10 @@ export function effectRuns(layer: Layer): EffectRun[] | null {
     chain.splice(at < 0 ? chain.length : at, 0, 'strata');
   }
   for (const id of chain) {
-    const run = runs.at(-1);
-    if (run && chainPlace(run.at(-1)!) < chainPlace(id)) run.push(id); else runs.push([id]);
+    const last = cuts.at(-1);
+    if (last && chainPlace(last.at(-1)!) < chainPlace(id)) last.push(id); else cuts.push([id]);
   }
+  const runs = cuts.map(cut => cut.filter(id => running(layer, id) || id === 'strata' && ownsStrata(layer))).filter(cut => cut.length > 0);
   if (runs.length < 2) return null;
   return runs.map(run => {
     const rest = new Map(CHAIN.filter(id => !run.includes(id)).flatMap(id => switches(EFFECTS.get(id)!)));

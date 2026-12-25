@@ -1,6 +1,6 @@
 // The movable effect order, drawn for real: a rearranged layer gives the picture its order promises, keeps its place, mask and
 // blending, closes its loop, and every effect works from either end of the chain on every instrument.
-// Run: node scripts/verify-effect-order.mjs [--part=moves|truth|ends|ends-graphic|ends-scope|ends-sculpture]
+// Run: node scripts/verify-effect-order.mjs [--part=moves|truth|truth-1|truth-2|ends|ends-graphic|ends-scope|ends-sculpture]
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -11,7 +11,7 @@ import { _electron as electron } from 'playwright';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), part = process.argv.find(a => a.startsWith('--part='))?.slice(7) ?? 'all';
 const out = path.join(root, 'work/verify-effect-order', part);
 await fs.mkdir(out, { recursive: true });
-await build({ stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions} from './src/core/project';export {CHAIN} from './src/core/effect-order';export {FINISH_EFFECTS,toggleFinishEffect,finishEffectsFor} from './src/ui/finish-rack';export {effectRuns} from './src/rendering/effect-chain';`, resolveDir: root, loader: 'ts' },
+await build({ stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions} from './src/core/project';export {CHAIN} from './src/core/effect-order';export {FINISH_EFFECTS,toggleFinishEffect,addFinishEffect,finishEffectsFor} from './src/ui/finish-rack';export {effectRuns} from './src/rendering/effect-chain';`, resolveDir: root, loader: 'ts' },
   bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'renderer.js'), logLevel: 'silent', loader: { '.jpg': 'empty', '.png': 'empty' } });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><meta charset="utf-8">');
 await fs.writeFile(path.join(out, 'main.cjs'), `const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(out, 'profile'))});app.commandLine.appendSwitch('allow-file-access-from-files');
@@ -32,7 +32,10 @@ try {
       if (id === 'balance') return { ...layer, params: { ...layer.params, gradeTemperature: .8 } };
       // Dropouts come and go: here there are always some.
       if (id === 'drop') layer = { ...layer, params: { ...layer.params, dropChance: .5 } };
-      return m.toggleFinishEffect(layer, e, m.parameterDefinitions(layer.kind)); };
+      // Rolled once: repeated, the usual chain bends the endless picture, and a file of the bent one repeats the bend.
+      if (id === 'polar') return { ...layer, params: { ...layer.params, polarAmount: 1, polarMode: 0, polarRepeats: 1 } };
+      // With its opening look, as the library adds it.
+      const defs = m.parameterDefinitions(layer.kind); return m.toggleFinishEffect(m.addFinishEffect(layer, e, defs), e, defs); };
     const png = async (p, phase = 1.3) => { await R.prepare(p); return new Blob([await R.exportPNG(p, phase, W, H, 1)], { type: 'image/png' }); };
     const read = async blob => { const b = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(W, H).getContext('2d'); c.drawImage(b, 0, 0); return c.getImageData(0, 0, W, H).data; };
     const px = async (p, phase) => read(await png(p, phase));
@@ -57,18 +60,32 @@ try {
     }
 
     // The truth: draw one effect, keep that picture as a file, and put the other effect on the file.
-    const pair = ['warp', 'mirror', 'split', 'gradient', 'sort', 'maze', 'tiles', 'shatter', 'crt', 'flat', 'print', 'colour', 'tone', 'glow'];
+    const pair = ['lumaWarp', 'liquid', 'warp', 'polar', 'mirror', 'split', 'gradient', 'balance', 'key', 'sort', 'maze', 'led', 'chars', 'tiles', 'shatter', 'crt', 'flat', 'print', 'colour', 'tone', 'glow'];
     const flat = async layer => { const file = await png({ ...project(layer), transparent: true }), dataUrl = await new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file); });
       return { ...m.createLayer('image'), id: 'flat', image: { name: 'x', dataUrl, width: W, height: H, fit: 'cover' }, palette: layer.palette }; };
     // From a file too, and dimmed: a file holds nothing brighter than white, as the picture between two effects may.
     const base = await flat(preset('surface', { exposure: .45 }));
-    if (part === 'all' || part === 'truth') for (let i = 0; i < pair.length; i++) for (let j = i + 1; j < pair.length; j++) {
+    // Drawn together while they keep their usual order: Characters and Tiles replace the cells before them, Print screen reads
+    // Flat colour at its own dots, and Glow takes its light from before the compositor's own effects.
+    const together = ['led chars', 'led tiles', 'chars tiles', 'flat print', 'flat glow', 'print glow', 'colour glow', 'tone glow'];
+    const half = part === 'truth-1' ? 0 : part === 'truth-2' ? 1 : null;
+    if (part === 'all' || part.startsWith('truth')) for (let i = 0; i < pair.length; i++) for (let j = i + 1; j < pair.length; j++) {
+      if (half !== null && (i + j) % 2 !== half) continue;
       const [early, late] = [pair[i], pair[j]], plain = base, both = on(on(plain, early), late);
-      const image = await flat(on(plain, late));
+      const image = await flat(on(plain, late)), other = await flat(on(plain, early));
       const truth = await px(project(on(image, early))), usual = await px(project(both)), moved = await px(project({ ...both, order: [late, early] }));
-      const to = apart(moved, truth).mean, from = apart(usual, truth).mean;
+      const before = await px(project(on(other, late)));
+      const to = apart(moved, truth).mean, from = apart(usual, truth).mean, listed = apart(usual, before).mean, not = apart(moved, before).mean;
       // Where the order hardly shows there is nothing to tell apart; elsewhere the moved one has to be the closer by far.
-      rows.push({ part: 'truth', name: `${late} before ${early}`, to, from, bad: to > 4 && to > from * .4 ? 'not the picture of the first with the second on it' : '' });
+      rows.push({ part: 'truth', name: `${early} before ${late}, as listed`, to: listed, from: not, bad: !together.includes(`${early} ${late}`) && listed > 1 && listed > not * .4 ? 'the usual picture is not in the order the rack lists' : '' });
+      rows.push({ part: 'truth', name: `${late} before ${early}`, to, from, bad: to > 1 && to > from * .4 ? 'not the picture of the first with the second on it' : '' });
+    }
+
+    // An effect faded in between two others must not make the picture jump: it cuts the chain in two as it leaves 0.
+    if (part === 'all' || part === 'moves') for (const [a, mid, b] of [['print', 'mirror', 'glow'], ['flat', 'mirror', 'glow'], ['led', 'mirror', 'tiles'], ['led', 'warp', 'chars'], ['chars', 'polar', 'tiles'], ['print', 'crt', 'glow'], ['mirror', 'split', 'warp'], ['tone', 'sort', 'flat']]) {
+      const layer = [a, b].reduce(on, preset('surface', { exposure: .7 })), key = Object.keys(m.FINISH_EFFECTS.find(e => e.id === mid).power)[0], at = async n => px(project({ ...layer, params: { ...layer.params, [key]: n }, order: [a, mid, b] }));
+      const jump = apart(await at(0), await at(.001)).mean;
+      rows.push({ part: 'moves', name: `${mid} fades in between ${a} and ${b}`, jump, bad: jump > 4 ? 'the picture jumps' : '' });
     }
 
     // From either end of the chain, on every instrument: it draws, does something, and closes its loop.
