@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FINISH_KEYS, FINISH_PARAMETERS } from '../src/core/finishing';
+import { needsPrepare } from '../src/map/playout';
 import { KIND_LABELS } from '../src/core/library';
 import type { LayerKind } from '../src/shared/types';
 import { warpControlVisible, visibleBelow } from '../src/rendering/warp';
@@ -263,4 +264,19 @@ test('the Signal group is last and lists the six signal effects in order', () =>
 
 test('no finish shares a setting name with an instrument', () => {
   for (const kind of Object.keys(KIND_LABELS) as LayerKind[]) { const keys = readParameterDefinitions(kind).map(d => d.key); assert.equal(new Set(keys).size, keys.length, `${kind}: ${keys.filter((k, i) => keys.indexOf(k) !== i)}`); }
+});
+
+test('adding an effect never restarts a clip that is playing, and its whole-step settings still do once it shows', () => {
+  for (const kind of ['surface', 'morphogen', 'graphic'] as LayerKind[]) {
+    const layer = createLayer(kind), project = { ...createProject(), layers: [layer] }, with_ = (l: typeof layer) => ({ ...project, layers: [l] });
+    for (const item of finishEffectsFor(layer, defs(layer))) {
+      const added = addFinishEffect(layer, item, defs(layer));
+      assert.equal(needsPrepare(project, with_(added)), false, `${kind} ${item.id} added`);
+      assert.equal(needsPrepare(with_(added), with_(removeFinishEffect(added, item, defs(layer)))), false, `${kind} ${item.id} removed at 0%`);
+      const key = finishAmount(item)?.key;
+      if (key && !(key in (item.start ?? {}))) assert.equal(needsPrepare(with_(added), with_({ ...added, params: { ...added.params, [key]: .5 } })), false, `${kind} ${item.id} raised`);
+    }
+    const mirror = toggleFinishEffect(addFinishEffect(layer, effect('mirror'), defs(layer)), effect('mirror'), defs(layer));
+    assert.equal(needsPrepare(with_(mirror), with_({ ...mirror, params: { ...mirror.params, mirrorMode: 1 } })), true);
+  }
 });

@@ -2,7 +2,7 @@
  * The Finish list: which effects a layer can take, whether each is doing anything, what its row says, and how its
  * switch turns it off and back on without losing the settings. Pure, so the rules are tested apart from the panel.
  */
-import { dropLayerLinks, layerLink, setLayerLink } from '../core/layer-links';
+import { dropLayerLinks, setLayerLink } from '../core/layer-links';
 import { wander } from '../core/macros';
 import { moves, type Link } from '../react/links';
 import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
@@ -171,10 +171,10 @@ export function removeFinishEffect(layer: Layer, effect: FinishEffect, definitio
 export function resetFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
   const amount = finishAmount(effect)?.key, fresh = addFinishEffect(removeFinishEffect(layer, effect, definitions), effect, definitions);
   if (!amount) return fresh;
-  const link = layerLink(layer, amount), entry = layer.rack?.[effect.id];
+  const links = layer.links?.filter(l => l.target === amount) ?? [], entry = layer.rack?.[effect.id];
   const next = withRack({ ...fresh, params: { ...fresh.params, [amount]: layer.params[amount] ?? 0 },
     modulations: layer.modulations[amount] ? { ...fresh.modulations, [amount]: layer.modulations[amount] } : fresh.modulations }, effect.id, entry ?? {});
-  return link ? setLayerLink(next, amount, link) : next;
+  return links.length ? { ...next, links: [...next.links ?? [], ...links] } : next;
 }
 
 /** The effects on a layer's rack: those added, and any that are on or have changed settings without having been added here. */

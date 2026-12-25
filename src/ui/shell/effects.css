@@ -18,7 +18,9 @@
   .finish-row { border-radius: 4px; scroll-margin-top: var(--rack-top, 0px); }
   /* What stays at the top of the panel as the rack scrolls: Map's two rows of tabs, and Create's one beside Perform. */
   .map-inspector { --rack-top: 64px; }
+  /* Tall enough for a short rack to come up under the tabs too: the panel's height, less the tabs and its foot. */
   .map-effect-settings { scroll-margin-top: 32px; }
+  .map-effect-settings:has(> .finish-list) { min-height: calc(100vh - 199px); align-content: start; }
   .finish-row-head { display: grid; grid-template-columns: 124px minmax(0, 1fr) 36px; align-items: center; min-height: 32px; border-radius: 4px; }
   .finish-row:not(.open) > .finish-row-head:hover { background: var(--ff-hover); }
   .finish-row-open { display: flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 4px 0 2px; border: 0; border-radius: 4px; background: none; color: var(--ff-muted); font-size: 12px; text-align: left; }

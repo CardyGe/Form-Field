@@ -8,6 +8,8 @@ import { ringLoopSeconds } from '../core/rings';
 import { frameCount } from '../core/timeline';
 import type { Project } from '../shared/types';
 import { visibleParameterDefinitions } from '../core/project';
+import { FINISH_EFFECTS, finishAmount } from '../ui/finish-rack';
+import { moves } from '../react/links';
 import { reactable } from './targets';
 import { STAGE_SIZE, type Point } from './show';
 import type { BlendKind } from '../perform/types';
@@ -277,8 +279,10 @@ export function needsPrepare(before: Project, after: Project): boolean {
     const orbital = lb.kind === 'orbital';
     if (!orbital && JSON.stringify(paletteA) !== JSON.stringify(paletteB)) return true;
     const visible = visibleParameterDefinitions(b[i], true);
+    // An effect resting at 0% draws nothing, so its settings can be made ready while the clip plays on.
+    const resting = (key: string) => { const effect = FINISH_EFFECTS.find(e => e.keys.includes(key)), amount = effect && finishAmount(effect)?.key; return !!amount && [a[i], b[i]].every(l => !l.params[amount] && !moves(l, amount)); };
     for (const key of new Set([...Object.keys(pa), ...Object.keys(pb)])) {
-      if (pa[key] === pb[key] || orbital && ORBIT_LIVE_KEYS.has(key) && Number.isFinite(pb[key])) continue;
+      if (pa[key] === pb[key] || orbital && ORBIT_LIVE_KEYS.has(key) && Number.isFinite(pb[key]) || typeof pb[key] === 'number' && resting(key)) continue;
       // The definition as shown for this layer: some settings restart the effect only in some modes.
       const d = visible.find(x => x.key === key);
       if (!d || typeof pb[key] !== 'number' || !reactable(d).ok) return true;

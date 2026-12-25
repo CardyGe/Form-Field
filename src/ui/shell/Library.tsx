@@ -15,6 +15,7 @@ import { performService } from '../../perform/service';
 import { LIBRARY_WIDTH } from '../useWorkspace';
 import { Icon } from '../LayerControls';
 import { EffectLibrary } from '../EffectLibrary';
+import { useEffectsTarget } from '../effects-store';
 import type { Project } from '../../shared/types';
 
 /** Create's chips: instruments and presets to make a look with, and the looks already in the show. */
@@ -225,7 +226,9 @@ export interface LibraryProps {
  */
 export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, onWidth, onChip, onOpen, create, effects }: LibraryProps) {
   const show = useSyncExternalStore(onShowChange, currentShow);
-  const target = useSyncExternalStore(onLibraryTarget, libraryTarget);
+  const place = useSyncExternalStore(onLibraryTarget, libraryTarget), edited = useEffectsTarget('create');
+  // Beside Perform, effects go to the look being edited, whichever cell is chosen.
+  const target = mode === 'perform' && chosen === 'effects' && edited ? { name: edited.layer.name } : place;
   const loaded = showLoaded();
   const [ownQuery, setOwnQuery] = useState(''), [effectQuery, setEffectQuery] = useState('');
   const chip = chosen;

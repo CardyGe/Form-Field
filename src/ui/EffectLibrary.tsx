@@ -2,12 +2,13 @@
  * The library's Effects chip: every effect the layer can take, as pictures. A click adds one at 0%, ready to fade in, and
  * dragging right on a tile adds it and fades it in at once. In Create, resting on a tile shows it on the picture.
  */
-import { Fragment, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { Fragment, useEffect, useRef, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
 import { snapParameter } from '../core/project';
+import { libraryTarget, onLibraryTarget } from '../looks/target';
 import { performService } from '../perform/service';
 import { FINISH_GROUPS, addFinishEffect, auditionFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, searchFinishEffects, type FinishEffect } from './finish-rack';
 import { FINISH_THUMBS } from './finish-thumbs';
-import { toggleFavourite, useEffectsTarget, useFavourites, type EffectsTarget } from './effects-store';
+import { effectsShown, toggleFavourite, useEffectsTarget, useFavourites, type EffectsTarget } from './effects-store';
 import { Icon } from './LayerControls';
 
 const REST_MS = 250, DRAG_FROM = 5;
@@ -60,7 +61,10 @@ function EffectTile({ effect, target, inUse, favourite }: { effect: FinishEffect
 
 export function EffectLibrary({ place, query }: { place: 'create' | 'map'; query: string }) {
   const target = useEffectsTarget(place), favourites = useFavourites();
-  if (!target) return <p className="lib-empty">{place === 'map' ? 'Select a shape that plays an instrument to add effects to it.' : 'Add a layer first.'}</p>;
+  const shape = useSyncExternalStore(onLibraryTarget, libraryTarget);
+  if (!target) return place === 'create' ? <p className="lib-empty">Add a layer first.</p>
+    : !shape ? <p className="lib-empty">Select a shape first.</p>
+    : <><p className="lib-empty">Effects go on the instrument in the shape’s Look tab.</p><button type="button" className="lib-video" onClick={effectsShown}>Open Look</button></>;
   const { layer, definitions } = target, listed = searchFinishEffects(finishEffectsFor(layer, definitions), query);
   const used = new Set(finishRackEffects(layer, definitions).map(e => e.id));
   const groups: [string, FinishEffect[]][] = [['Favourites', listed.filter(e => favourites.has(e.id))],

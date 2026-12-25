@@ -53,17 +53,29 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
     }
     return source.id;
   };
+  // Links made here live in the show, not on the layer. The rack sees them as the layer's own, so an effect whose amount
+  // follows the beat reads as on, and its switch and Remove reach the link too.
+  const prefix = `source.${source.id}.param.${index}.`;
+  const wallLinks = map.show.links.filter(l => l.target.startsWith(prefix)).map(l => ({ ...l, target: l.target.slice(prefix.length) }));
+  const racked: Layer = wallLinks.length ? { ...layer, links: [...layer.links ?? [], ...wallLinks] } : layer;
   const edit = (change: (l: Layer) => Layer) => {
     if (locked) return;
-    const next = change(layer);
+    const { links: all = [], ...rest } = change(racked), own = all.filter(l => !wallLinks.some(w => w.id === l.id));
+    const next: Layer = own.length ? { ...rest, links: own } : rest;
+    /** The show's links the change took away (null) or switched. */
+    const relinked = wallLinks.map(w => ({ w, on: all.find(l => l.id === w.id)?.on ?? null })).filter(({ w, on }) => on !== w.on);
     const changed = Object.keys({ ...layer.params, ...next.params }).filter(k => layer.params[k] !== next.params[k]);
     const { params: _a, ...restBefore } = layer, { params: _b, ...restAfter } = next;
     const onlyNumbers = JSON.stringify(restBefore) === JSON.stringify(restAfter) && changed.every(k => typeof next.params[k] === 'number');
-    if (onlyNumbers && changed.length === 0) return;
+    if (onlyNumbers && !changed.length && !relinked.length) return;
     // One key for the whole change: the copy (if any) and the change are one undo step.
     const merge = grouper.current.key(`effect-${source.id}-${index}`);
     const id = target(merge);
     if (!id) return;
+    // Found by what they are rather than by name: a copy of the effect has copies of its links.
+    for (const { w, on } of relinked) for (const l of map.currentShow().links.filter(l => l.target === `source.${id}.param.${index}.${w.target}` && l.input === w.input))
+      map.dispatch(on === null ? { type: 'removeLink', linkId: l.id } : { type: 'updateLink', linkId: l.id, change: { on } }, merge);
+    if (onlyNumbers && !changed.length) return;
     if (onlyNumbers) {
       map.dispatch({ type: 'setSourceLayer', sourceId: id, layer: index, params: Object.fromEntries(changed.map(k => [k, next.params[k]])) }, merge);
     } else {
@@ -71,8 +83,8 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       map.dispatch({ type: 'setSourceProject', sourceId: id, project: { ...project, layers: project.layers.map((l, n) => n === index ? next : l) } }, merge);
     }
   };
-  const definitions = visibleParameterDefinitions(layer);
-  rack.current = { layer, definitions, locked, edit, onStart: () => grouper.current.begin(), onEnd: () => grouper.current.end(), open: id => { setPart('effects'); setOpen(id); } };
+  const definitions = visibleParameterDefinitions(racked);
+  rack.current = { layer: racked, definitions, locked, edit, onStart: () => grouper.current.begin(), onEnd: () => grouper.current.end(), open: id => { setPart('effects'); setOpen(id); } };
   const targetOf = (d: ParameterDefinition) => `source.${source.id}.param.${index}.${d.key}`;
   const extra = (d: ParameterDefinition) => {
     if (layer.modulations[d.key]) return <span className="map-animated" title="This setting is animated in Studio: Studio’s animation moves it">animated in Studio</span>;
@@ -106,7 +118,7 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
       ? <LayerShapeControls locked={locked} layer={layer} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           seed={source.project.seed} duration={source.project.duration} loopSeconds={loopSeconds} width={source.project.width} height={source.project.height} notify={text => setNote(text)}
           oilFine={oilFine} setOilFine={change => setOilFine(change)} paramExtra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />
-      : <FinishSections open={open} onOpen={setOpen} loopSeconds={loopSeconds} hasLayerBelow={visibleBelow(layers, layer.id)} layer={layer} definitions={definitions} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
+      : <FinishSections open={open} onOpen={setOpen} loopSeconds={loopSeconds} hasLayerBelow={visibleBelow(layers, layer.id)} layer={racked} definitions={definitions} edit={edit} onStart={() => grouper.current.begin()} onEnd={() => grouper.current.end()}
           extra={extra} readOnly={d => locked || !!layer.modulations[d.key]} />}
   </div></ParamLinks.Provider></KnobPinContext.Provider>;
 }
