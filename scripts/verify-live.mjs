@@ -317,6 +317,15 @@ try {
       assert.ok(slow.light > well.light * .5 && slow.light < well.light * 1.6 && slow.rough < well.rough * 1.7 + 1, `${look} blew up`);
     }
   });
+  await check('library: people are still there the moment another look is chosen', async () => {
+    const r = await page.evaluate(() => {
+      const { source, renderer } = window.live.make(s => { s.look = 'shadows'; }, { figure: true }); source.crowd = 'eight'; window.live.run(300);
+      const found = () => { const { people } = renderer.readPeople(); let n = 0; for (let i = 0; i < people.data.length; i += 4) if (people.data[i] > .5) n++; return n; };
+      const before = found(), after = ['statue', 'pool', 'orbit'].map(look => { renderer.settings.look = look; window.live.run(3); return found(); });
+      return { before, after, providers: window.live.current.made.providers };
+    });
+    console.log('      ' + JSON.stringify(r)); assert.ok(r.before > 100 && r.after.every(n => n > r.before * .6), 'they vanished'); assert.equal(r.providers, 1);
+  });
   await check('library: choosing another look fades from the picture on screen, into Meridian too', async () => {
     const r = await page.evaluate(() => {
       const mean = () => { const { data } = window.live.pixels(); let sum = 0, n = 0; for (let i = 0; i < data.length; i += 4 * 41) { sum += Math.max(data[i], data[i + 1], data[i + 2]); n++; } return sum / n; };

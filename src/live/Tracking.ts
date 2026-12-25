@@ -185,8 +185,8 @@ export class Tracking implements TrackingFeed {
     }
     if (this.levels && this.providerElement !== source.element) this.levels = null;
     const wall = this.reverse && settings.reverse.wall && settings.source.kind === 'camera' ? this.levels : null;
-    const kind = usesPeople(settings) ? settings.look + ':' + settings.source.kind + (wall ? ':wall' : '') : '';
-    // A new look, a new kind of source, or a different source element starts person finding afresh.
+    const kind = usesPeople(settings) ? settings.source.kind + (wall ? ':wall' : '') : '';
+    // A new kind of source or a different source element starts person finding afresh. Another look does not: the people are still there.
     if (kind !== this.providerKind || (this.provider && this.providerElement !== source.element)) {
       this.provider?.dispose();
       this.provider = null;
