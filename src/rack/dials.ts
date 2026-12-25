@@ -7,7 +7,7 @@ import { storeSnapshot, wander } from '../core/macros';
 import { MACRO_PINS_MAX, clampParameter, fineStep, readParameterDefinitions, snapParameter, visibleParameterDefinitions } from '../core/project';
 import { moves } from '../react/links';
 import type { Layer, LayerKind, MacroSlot, ParameterDefinition } from '../shared/types';
-import { FINISH_EFFECTS, finishAmount, finishRackEffects, hasPower, isMuted, type FinishEffect } from '../ui/finish-rack';
+import { FINISH_EFFECTS, finishAmount, hasPower, isMuted, type FinishEffect } from '../ui/finish-rack';
 
 export const DIAL_COUNT = 8;
 /** `src` is the instrument, `layer` the layer itself; anything else is an effect's id. */
@@ -171,14 +171,4 @@ export function randomDials(layer: Layer, device: DeviceId, sets: DialSets, seed
   const targets = dialKeys(layer, device, sets).filter(t => t.d.key !== amount && t.d.key !== 'opacity' && !moves(layer, t.d.key));
   const values = wander(Object.fromEntries(targets.map(t => [t.d.key, readSetting(layer, t.device, t.d.key)])), targets.map(t => t.d), seed);
   return targets.reduce((l, t) => writeSetting(l, t.device, t.d.key, values[t.d.key]), layer);
-}
-
-/**
- * The effects in the rack. Colour stays out while only the instrument's own dials have changed it, so turning an
- * instrument's Hue does not push a new device in beside the hand that turns it.
- */
-export function rackEffects(layer: Layer, definitions: readonly ParameterDefinition[], sets: DialSets): FinishEffect[] {
-  const own = new Set(dialsOf(layer, 'src', sets).flat().map(t => t.key));
-  const changed = (key: string) => moves(layer, key) || (layer.params[key] ?? NaN) !== (definitions.find(d => d.key === key)?.default ?? layer.params[key]);
-  return finishRackEffects(layer, definitions).filter(e => e.id !== 'colour' || !!layer.rack?.colour || e.keys.some(key => changed(key) && !own.has(key)));
 }

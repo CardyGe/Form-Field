@@ -4,54 +4,16 @@
  */
 import { moves } from '../react/links';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { TOON_KEYS, FEEDBACK_KEYS, GLOW_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS } from '../core/finishing';
-import { SLIT_MODES, SLIT_SHAPES, slitControlVisible } from '../rendering/slitscan';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
 import { withOrder } from '../core/effect-order';
-import { canMove, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, moveFinishEffect, pasteFinishEffects, printControlShown, printDisabledOptions, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect, type FinishEffect } from './finish-rack';
+import { canMove, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, moveFinishEffect, pasteFinishEffects, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect, type FinishEffect } from './finish-rack';
 import { browseEffects, copiedEffects, setCopiedEffects } from './effects-store';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { Bars } from './SoundLink';
 import type { Layer, ParameterDefinition } from '../shared/types';
-import { ChoiceParameter, Icon, Parameter, Slider, SwatchPalette } from './LayerControls';
-import { LiquidSection, LumaWarpSection, MirrorSection, PolarSection, WarpSection } from './WarpSections';
-import { CharactersSection, LedSection, TilesSection } from './TileSections';
-import { RETRO_PALETTES } from '../rendering/tiles';
-import { SortSection } from './SortSection';
-import { DepthSection } from './DepthSection';
-import { FinishParts } from './FinishParts';
-import { StrataSection } from './StrataSection';
-import { CrtSection, DatabendSection, DropoutSection, JpegSection, VhsSection } from './SignalSections';
-import { ColourSplitSection, GradientMapSection, ColourBalanceSection, KeySection } from './ColourSections';
-
-const SLIT_MODE_HELP = ['Each part of the frame lags by its own delay, set by the delay map.', 'Every slice is layered on top, the newest strongest, so motion leaves fading echoes.', 'Median keeps the middle value of the slices, so moving things drop out and still things stay.', 'Keeps the darkest value of the slices, so dark shapes leave trails.', 'Keeps the brightest value of the slices, so bright shapes leave trails.'];
-
-const PRINT_CHOICES: Record<string, string[]> = {
-  printType: ['Dots', 'Lines', 'Dither', 'Blue noise'],
-  printDot: ['Round', 'Classic', 'Diamond', 'Square'],
-  printMatrix: ['2×2', '4×4', '8×8'],
-  printColour: ['Layer colour', 'Palette ink', 'RGB light', 'CMYK ink', 'Retro palette'],
-  printRetro: RETRO_PALETTES.map(p => p.name),
-  printArea: ['Everywhere', 'Edges only', 'Away from edges'],
-};
-const PRINT_GROUPS: [string, string[]][] = [
-  ['Screen', ['printType', 'printSize', 'printAngle', 'printWave', 'printDot', 'printMatrix', 'printScroll', 'printShimmer']],
-  ['Tone', ['printFloor', 'printCeiling', 'printMax', 'printGain', 'printSoft', 'printInvert']],
-  ['Colour', ['printColour', 'printInk', 'printRetro', 'printPaper']],
-  ['Area', ['printArea', 'printEdgeWidth', 'printEdgeSense', 'printEdgeFeather']],
-];
-function PrintScreenSection({ layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: FinishProps) {
-  const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
-  const row = (key: string) => {
-    const d = definitions.find(item => item.key === key);
-    if (!d || !printControlShown(layer, key)) return null;
-    // Retro palette draws the Classic dot as Round, so that choice is not offered with it.
-    if (PRINT_CHOICES[key]) return <ChoiceParameter key={key} label={d.label} name={d.label} options={PRINT_CHOICES[key]} value={layer.params[key] ?? d.default} disabled={readOnly?.(d) ?? false} disabledOptions={printDisabledOptions(layer, key)} onChange={n => set(key, n)} />;
-    return <Parameter key={key} definition={d} value={layer.params[key] ?? d.default} animated={!!layer.modulations[key]} readOnly={readOnly?.(d) ?? false} onChange={n => set(key, n)} onAnimate={animate && d.step !== 1 ? () => animate(key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
-  };
-  return <FinishParts name="Print screen" parts={PRINT_GROUPS} row={row} />;
-}
+import { Icon, Parameter, Slider, SwatchPalette } from './LayerControls';
+import { EffectSettings } from './EffectSettings';
 
 export interface FinishProps {
   layer: Layer;
@@ -78,14 +40,6 @@ export interface FinishProps {
 
 export interface FinishPanel { id: string; label: string; summary?: string; on?: boolean; content: ReactNode }
 
-/** Feedback has the most settings, so they sit in four short parts under its amount. */
-const FEEDBACK_PARTS: [string, string[]][] = [
-  ['Move', ['echoZoom', 'echoRotate', 'echoDriftX', 'echoDriftY', 'echoCentreX', 'echoCentreY', 'echoTiltX', 'echoTiltY', 'echoLens']],
-  ['Frame', ['echoFrame', 'echoWindow', 'echoRound', 'echoSquare', 'echoEdge']],
-  ['Colour', ['echoHue', 'echoColourDrift', 'echoPunch', 'echoCrush', 'echoKeep', 'echoBlend']],
-  ['Damage', ['echoMelt', 'echoStreak', 'echoStreakAxis', 'echoBlock', 'echoSlip', 'echoEvents', 'echoPixel']],
-];
-
 /** The effects that were on before one switch turned them all off, or Alt left one alone, by layer. It outlives the panel. */
 const wasOn = new Map<string, ReadonlySet<string>>();
 
@@ -98,7 +52,6 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const open = openProp === undefined ? ownOpen : openProp;
   const setOpen = (id: string | null) => { setOwnOpen(id); onOpen?.(id); };
-  const [feedbackPart, setFeedbackPart] = useState('Move');
   const [menu, setMenu] = useState<{ x: number; y: number; label: string; entries: MenuEntry[] } | null>(null);
   const openRow = useRef<HTMLDivElement>(null);
   /** A row's amount as a double-click began: its first press has already moved the slider to the pointer. */
@@ -198,72 +151,6 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
     { kind: 'item', label: 'Remove all', danger: true, disabled: locked || !effects.length, onSelect: () => { act(l => effects.reduce((to, item) => removeFinishEffect(to, item, definitions), l)); if (effects.some(e => e.id === open)) setOpen(null); } },
   ];
 
-  /** Every setting of the effect except its amount, which has a row of its own above them. */
-  const settings = (item: FinishEffect): ReactNode => {
-    const amount = finishAmount(item);
-    // Settings that wait for the amount show at 0% too, so a look can be made ready before it is faded in.
-    const shown = amount && !(layer.params[amount.key] ?? 0) && !moves(layer, amount.key) ? { ...layer, params: { ...layer.params, [amount.key]: amount.usual } } : layer;
-    const defs = definitions.filter(d => d.key !== amount?.key), p = shown.params;
-    /** One slider. Settings that choose among whole steps (step 1) have no wave. */
-    const row = (d: ParameterDefinition, steps = false) => <Parameter key={d.key} definition={d} value={p[d.key] ?? d.default} animated={!!layer.modulations[d.key]} readOnly={readOnly?.(d) ?? false}
-      onChange={n => set(d.key, n)} onAnimate={animate && !(steps && d.step === 1) ? () => animate(d.key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />;
-    const choice = (label: string, options: string[], key: string) => { const d = defs.find(x => x.key === key); return <ChoiceParameter key={key} label={label} name={label} options={options} value={p[key] ?? 0} disabled={!!d && (readOnly?.(d) ?? false)} onChange={n => set(key, n)} />; };
-    const own = (keys: string[], steps = false) => defs.filter(d => keys.includes(d.key)).map(d => row(d, steps));
-    const sectionProps = { layer: shown, definitions: defs, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds };
-    switch (item.id) {
-      case 'colour': case 'tone': return own(item.keys);
-      case 'balance': return <ColourBalanceSection {...sectionProps} />;
-      case 'gradient': return <GradientMapSection {...sectionProps} />;
-      case 'key': return <KeySection {...sectionProps} />;
-      case 'split': return <ColourSplitSection {...sectionProps} />;
-      case 'warp': return <WarpSection {...sectionProps} />;
-      case 'liquid': return <LiquidSection {...sectionProps} />;
-      case 'lumaWarp': return <LumaWarpSection {...sectionProps} />;
-      case 'polar': return <PolarSection {...sectionProps} />;
-      case 'mirror': return <MirrorSection {...sectionProps} />;
-      case 'led': return <LedSection {...sectionProps} />;
-      case 'chars': return <CharactersSection {...sectionProps} />;
-      case 'tiles': return <TilesSection {...sectionProps} />;
-      case 'print': return <PrintScreenSection {...sectionProps} />;
-      case 'sort': return <SortSection {...sectionProps} />;
-      case 'strata': return <StrataSection {...sectionProps} />;
-      case 'pop': return <DepthSection {...sectionProps} keys={POP_KEYS} />;
-      case 'raster': return <DepthSection {...sectionProps} keys={RASTER_KEYS} />;
-      case 'cloud': return <DepthSection {...sectionProps} keys={POINTS_KEYS} />;
-      case 'neon': return <DepthSection {...sectionProps} keys={NEON_KEYS} />;
-      case 'rays': return <DepthSection {...sectionProps} keys={RAY_KEYS} />;
-      case 'mosh': return own(MOSH_KEYS, true);
-      case 'vhs': return <VhsSection {...sectionProps} />;
-      case 'drop': return <DropoutSection {...sectionProps} />;
-      case 'crt': return <CrtSection {...sectionProps} />;
-      case 'jpeg': return <JpegSection {...sectionProps} />;
-      case 'databend': return <DatabendSection {...sectionProps} />;
-      case 'glow': { const streak = (p.glowStreak ?? 0) > 0 || moves(layer, 'glowStreak'); return <>{own(GLOW_KEYS.filter(key => key !== 'glowStreakShape' && (key !== 'glowStreakAngle' || streak)), true)}{streak && choice('Streak shape', ['Line', 'Cross'], 'glowStreakShape')}</>; }
-      case 'flat': return own(TOON_KEYS.filter(key => key !== 'toonOutlineColor' || (p.toonOutline ?? 0) > 0), true);
-      case 'time': {
-        const slitChoice = (key: string, label: string, options: string[]) => slitControlVisible(shown, key) && choice(label, options, key);
-        const slitRows = (keys: string[]) => own(keys.filter(key => slitControlVisible(shown, key)), true), mode = Math.round(p.slitMode ?? 0);
-        return <>{slitRows(['slitSpan'])}
-          {slitChoice('slitMode', 'Time mode', SLIT_MODES)}
-          <p className="muted-text">{SLIT_MODE_HELP[mode] ?? SLIT_MODE_HELP[0]}</p>
-          {slitChoice('slitDirection', 'Direction', ['Past', 'Future'])}
-          {slitChoice('slitShape', 'Delay map', SLIT_SHAPES)}
-          {slitRows(['slitSlices'])}
-          {mode === 2 && <p className="muted-text">Median uses at most nine slices.</p>}
-          {slitRows(['slitSmooth', 'slitBlocks', 'slitScroll', 'slitTwist', 'slitZoom', 'slitChroma', 'slitDecay', 'slitReach'])}</>;
-      }
-      case 'feedback': {
-        const framed = (p.echoFrame ?? 0) > 0 || (p.echoWindow ?? 0) > 0, keys = FEEDBACK_PARTS.find(([name]) => name === feedbackPart)![1];
-        const plain = keys.filter(key => FEEDBACK_KEYS.includes(key) && key !== 'echoBlend' && key !== 'echoStreakAxis' && (framed || !['echoRound', 'echoSquare', 'echoEdge'].includes(key)));
-        return <><div className="finish-parts" role="group" aria-label="Feedback settings">{FEEDBACK_PARTS.map(([name]) => <button type="button" key={name} aria-pressed={feedbackPart === name} onClick={() => setFeedbackPart(name)}>{name}</button>)}</div>
-          {own(plain)}
-          {keys.includes('echoBlend') && choice('Echo blend', ['Mix', 'Behind source', 'Brighter'], 'echoBlend')}
-          {keys.includes('echoStreakAxis') && (p.echoStreak ?? 0) > 0 && choice('Streak direction', ['Radial', 'Box'], 'echoStreakAxis')}</>;
-      }
-      default: return <DepthSection {...sectionProps} keys={item.keys} />;
-    }
-  };
-
   const effectRow = (item: FinishEffect) => {
     const on = isOn(item), opened = open === item.id, summary = finishSummary(layer, item, definitions);
     const amount = finishAmount(item), d = amount && definitions.find(x => x.key === amount.key), value = d ? layer.params[d.key] ?? d.default : 0;
@@ -287,7 +174,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       </div>
       {opened && <div className="finish-row-body">
         {d && <Parameter definition={d} value={value} animated={animated} readOnly={readOnly?.(d) ?? false} onChange={n => set(d.key, n)} onAnimate={animate ? () => animate(d.key) : undefined} extra={extra?.(d)} onStart={onStart} onEnd={onEnd} />}
-        {settings(item)}
+        <EffectSettings key={item.id} {...{ item, layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, hasLayerBelow, loopSeconds }} />
       </div>}
     </div>;
   };

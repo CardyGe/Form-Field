@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_PINS } from '../src/core/default-pins';
 import { createLayer, createProject, validateProject, visibleParameterDefinitions } from '../src/core/project';
-import { EFFECT_DIALS, canDial, dialState, dialsOf, rackEffects, randomDials, readSetting, readyDials, recallDeviceSnapshot, snapshotOf, storeDeviceSnapshot, turnDial, writeSetting } from '../src/rack/dials';
+import { EFFECT_DIALS, canDial, dialState, dialsOf, randomDials, readSetting, readyDials, recallDeviceSnapshot, snapshotOf, storeDeviceSnapshot, turnDial, writeSetting } from '../src/rack/dials';
+import { rackEffects } from '../src/rack/knobs';
 import { FINISH_EFFECTS, addFinishEffect, auditionFinishEffect, finishAmount, finishEffectOn, isMuted, muteFinishEffect, removeFinishEffect, toggleFinishEffect } from '../src/ui/finish-rack';
 import type { Layer, LayerKind } from '../src/shared/types';
 
@@ -79,7 +80,7 @@ test('an effect faded to 0 stays in the rack, also in an old look that never lis
 test('turning the instrument’s own Hue does not push a Colour device in; saturation from elsewhere does show it', () => {
   const layer = createLayer('agate'), hue = writeSetting(layer, 'src', 'hue', 1);
   assert.equal(hue.params.hue, 1); assert.deepEqual(rackEffects(hue, defs(hue), {}), []);
-  const other = writeSetting(hue, 'src', 'saturation', .3);
+  const other = writeSetting({ ...hue, macros: { pins: [] } }, 'colour', 'saturation', .3);
   assert.deepEqual(rackEffects(other, defs(other), {}).map(e => e.id), ['colour']);
 });
 

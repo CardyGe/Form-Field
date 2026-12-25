@@ -3,8 +3,9 @@
  * next settings. Bottom row: the amounts of the first eight effects, whatever is selected. Pure.
  */
 import { CHARACTER, KNOB_JUMPS, SHARED, knobCc } from '../map/knob-layout';
-import { finishAmount, type FinishEffect } from '../ui/finish-rack';
-import type { Layer } from '../shared/types';
+import { moves } from '../react/links';
+import { finishAmount, finishEffectOn, finishRackEffects, isMuted, toggleFinishEffect, type FinishEffect } from '../ui/finish-rack';
+import type { Layer, ParameterDefinition } from '../shared/types';
 import { DIAL_COUNT, canDial, deviceDefinitions, dialState, dialsOf, type DeviceId, type Dial, type DialSets, type DialState } from './dials';
 
 export interface RackKnob { knob: number; cc: number; device: DeviceId; /** Names what the knob plays, so a change of job is noticed. */ id: string; dial: Dial; state: DialState }
@@ -35,3 +36,25 @@ export function rackKnobs(layer: Layer, device: DeviceId, effects: readonly Fini
     return amount ? put(knob, effect.id, [{ key: amount.key }]) : null;
   });
 }
+
+/**
+ * The effects in the rack. Colour stays out while only the instrument's own knobs have changed it, so turning an
+ * instrument's Hue does not push a new device in beside the hand that turns it.
+ */
+export function rackEffects(layer: Layer, definitions: readonly ParameterDefinition[], sets: DialSets): FinishEffect[] {
+  const listed = finishRackEffects(layer, definitions);
+  if (layer.rack?.colour || !listed.some(e => e.id === 'colour')) return listed;
+  const own = new Set([...dialsOf(layer, 'src', sets), ...nextDials(layer, 'src', sets)].flat().map(t => t.key));
+  const changed = (key: string) => moves(layer, key) || (layer.params[key] ?? NaN) !== (definitions.find(d => d.key === key)?.default ?? layer.params[key]);
+  return listed.filter(e => e.id !== 'colour' || e.keys.some(key => changed(key) && !own.has(key)));
+}
+
+/** The look with one effect alone, for this screen: a muted one is heard at the level it was muted at. */
+export function soloView(layer: Layer, effect: string, definitions: readonly ParameterDefinition[]): Layer {
+  return finishRackEffects(layer, definitions).reduce((l, e) => {
+    const wanted = e.id === effect;
+    return (wanted ? isMuted(l, e) : finishEffectOn(l, e, definitions)) ? toggleFinishEffect(l, e, definitions) : l;
+  }, layer);
+}
+/** The look with no effects, for this screen. */
+export const bareView = (layer: Layer, definitions: readonly ParameterDefinition[]): Layer => soloView(layer, '', definitions);

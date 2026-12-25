@@ -4,7 +4,9 @@ import type { KnobSlot } from '../map/knob-layout';
 import type { LayerKind } from '../shared/types';
 
 export interface FollowState {
-  surface: 'map' | 'perform';
+  surface: 'map' | 'perform' | 'create';
+  /** Names for the three rows of knobs, where they have jobs of their own. */
+  rows?: string[];
   /** The shape or clip the knobs follow. */
   title: string;
   /** Why the knobs are idle ('Select a clip'), or null. */

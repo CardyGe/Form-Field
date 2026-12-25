@@ -1,0 +1,21 @@
+/**
+ * The settings that wait behind All when an instrument is opened wide. Picked by measuring what changes the picture, what the
+ * built-in looks vary and what saved files use; Meridian's by hand. Nothing is deleted: All shows every one of them, and one
+ * that has been changed, moves or sits on a dial comes back to Main by itself.
+ */
+import type { LayerKind } from '../shared/types';
+
+const MORE: Partial<Record<LayerKind, string>> = {
+  livingink: 'ageColour branching lightHeight lightAngle fillLight roughness clearcoat edgeSoftness anisotropy sheenAngle',
+  relief: 'lightHeight stagger organic shadow fillLight hingeBias clearcoat delayShape',
+  rings: 'prismAngle ringWander ringTear prismSpread ringPlayback',
+  sculpture: 'foldFrequency asymmetry lightPower clearcoat shadowSoftness sculptLineRun sculptBands sculptLineWidth sculptLineCount hue sculptCycle sculptLineTwist sculptLines filmScale sheen ridgeScale',
+  fractal: 'dance relief lens hue outside melt focalY focalX neon colorRun trap cutout quality',
+  liquid: 'grain refraction focus pressPulse backgroundOpacity breathing shimmer',
+  scope: 'bloomSize beamWidth fringe afterglow wiggleFrequency hueDrift wiggleBursts hold dashSpeed dashLength dashCount',
+  super8: 'flicker rollBands weave lightLeak reelLoops rollSmear colorFade rollOrigin frameLines textureScale hair lensSoftness feedbackRotation feedbackZoom sprockets shutterBlades feedbackSpacing gateRoundness pullDown',
+  orbital: 'orbitDepth orbitCamera orbitBackgroundRate orbitAspect orbitAccent orbitCleanDetail orbitColourRate orbitTwist orbitOpening orbitHeading orbitLight orbitPatternFocus orbitPatternLink orbitOrder orbitShadowModel orbitEase orbitSoftness orbitCap orbitRoll orbitScatter orbitPatternAngle orbitRim orbitPaletteLink orbitColourBlend orbitColourOffset orbitPlayback orbitPaletteTime orbitMorphStagger orbitMorph orbitFadeTarget',
+  morphogen: 'formY bloom orbit shimmer colourZones formSoft filmVary grain lightAngle bevel filmIor clearcoat quality chroma drive asymmetry alignment travel surge freezeFloor formWavelength forkRate flowSpeed fieldMix fieldDrift curlScale curlAmount colourShift centreY centreX breathing',
+  meridian: 'lightExposure ringCount structureRotation ringOpacity spokeCount lightLineGlow heroRadius lightBloomAmount outputAntiAlias spokeOpacity spokeOuterReach spokeInnerReach scoreBpm heroWeight heroHaloStrength heroSplit colourByRadius lightBloomSize ringCounterRotation outputTransparent lightVignette lightCore colourAccent colourPalette ringRotationSpeed outputMono heroHaloSize colourSaturation symmetry structureNegativeSpace scorePulseBars ringTicks nodeSize nodeGlow nodeDensity nodeChaseSpeed glitchRadialTear glitchAmount heroPulse zones structureSquareMix structureRadialRatio spokeWeight spokeTwinShare spokeTwinGap spokeSweepSpeed spokeRetractStyle spokeOffsetAngle spokeLengthJitter spokeEndNodes seedSlot7 seedSlot6 seedSlot5 seedSlot4 seedSlot3 seedSlot2 seedSlot1 seedSlot0 scoreVariation scoreRest scoreRepeat scoreQuantise scorePeak scoreLoopPhrase scoreDraw scoreCollapse scoreCharge scoreBuild scoreBars scoreAutopilot safetyRedLimit safetyMaxFlashes safetyFullField safetyFlashGuard ringWobble ringWeight ringTickLength ringThinWeight ringSpacingJitter ringMediumWeight ringDrawOnStyle ringDashGap ringDashCount ringArcShare rhythmSwing rhythmSubdivisionRamp rhythmSpokeSteps rhythmSpokeHits rhythmRotation rhythmRingSteps rhythmRingHits rhythmPolyrhythm rhythmPeakRate rhythmNodeSteps rhythmNodeHits rhythmHumanise rhythmAccent reactionTempoMultiplier reactionRelease reactionMids reactionHighs reactionBeatSnap reactionBeat reactionBass reactionAttack nodeTwinkle nodeShape nodeRingSnap nodeOpacity nodeJitter nodeColourAccent nodeChasePattern moveReseed moveRecall moveNext moveMutate moveHold moveDrop moveCollapse moveBurst lightTrailLength lightAfterglow latticeType heroOvershoot heroInnerFill heroIgnition heroContraction glitchSpread glitchSlipV glitchSlipH glitchSeed glitchScanBands glitchRgbSplit glitchRecovery glitchPosterise glitchHoldFrames glitchColourShred glitchBlockSize glitchBlockAspect colourPeakPalette colourHueDrift colourFringe colourByAge colourAccentFrequency',
+};
+export const tuckedAway = (kind: LayerKind): ReadonlySet<string> => new Set((MORE[kind] ?? '').split(' ').filter(Boolean));
