@@ -30,8 +30,8 @@ try {
       if (id === 'colour') return { ...layer, params: { ...layer.params, hue: 1.6 } };
       if (id === 'tone') return { ...layer, params: { ...layer.params, toneGamma: 1.6 } };
       if (id === 'balance') return { ...layer, params: { ...layer.params, gradeTemperature: .8 } };
-      // Dropouts come and go: here there are always some.
-      if (id === 'drop') layer = { ...layer, params: { ...layer.params, dropChance: .5 } };
+      // Dropouts come and go: here there are always some, shifted, as black ones can cover all of the part Mirror keeps.
+      if (id === 'drop') layer = { ...layer, params: { ...layer.params, dropChance: .5, dropFill: 3 } };
       // Rolled once: repeated, the usual chain bends the endless picture, and a file of the bent one repeats the bend.
       if (id === 'polar') return { ...layer, params: { ...layer.params, polarAmount: 1, polarMode: 0, polarRepeats: 1 } };
       // With its opening look, as the library adds it.
