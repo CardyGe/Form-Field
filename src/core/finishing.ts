@@ -1,3 +1,4 @@
+import { EXTRA_PARAMETERS } from './extra-finishing';
 import type {ParameterDefinition} from '../shared/types';
 /** Neutral, linear-light per-layer finishing. Coverage is never modified. */
 /**
@@ -223,12 +224,12 @@ export const LUMA_WARP_PARAMETERS:ParameterDefinition[]=[
  */
 export const POLAR_PARAMETERS:ParameterDefinition[]=[
  {key:'polarAmount',label:'Polar amount',min:0,max:1,step:0.005,default:0,section:'Material',description:'How far the picture is wrapped. 0 is off.'},
- {key:'polarMode',label:'Polar type',min:0,max:2,step:1,default:0,section:'Shape',description:'Wraps the picture into a circle, unrolls a circle into a strip, or lines an endless tunnel with it.'},
+ {key:'polarMode',label:'Polar type',min:0,max:3,step:1,default:0,section:'Shape',description:'Wraps the picture into a circle, unrolls a circle into a strip, lines an endless tunnel with it, or winds it into a spiral of itself without end.'},
  {key:'polarRepeats',label:'Polar repeats',min:1,max:12,step:1,default:1,section:'Shape',description:'How many times the picture goes round, each beside its mirror image.'},
  {key:'polarCentreX',label:'Polar centre X',min:-0.5,max:0.5,step:0.005,default:0,section:'Shape',description:'Horizontal position of the centre, as a share of the frame height.'},
  {key:'polarCentreY',label:'Polar centre Y',min:-0.5,max:0.5,step:0.005,default:0,section:'Shape',description:'Vertical position of the centre.'},
  {key:'polarTwist',label:'Polar twist',min:-4,max:4,step:0.01,default:0,section:'Shape',description:'Turns the picture further around the centre the further out it is.'},
- {key:'polarTravel',label:'Tunnel travel per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'How far you fly down the tunnel per loop, in whole pictures and their mirrors. The loop closes exactly.'},
+ {key:'polarTravel',label:'Tunnel travel per loop',min:-8,max:8,step:1,default:1,section:'Motion',description:'How far you fly in per loop, in whole pictures. The loop closes exactly.'},
 ];
 /**
  * Mirror: reflects the picture into halves, quarters or wedges. Off by default (Mirror amount 0).
@@ -514,6 +515,7 @@ export const FINISH_PARAMETERS:ParameterDefinition[]=[
  ...POINTS_PARAMETERS,
  ...NEON_PARAMETERS,
  ...RAY_PARAMETERS,
+ ...EXTRA_PARAMETERS,
 ];
 export const FINISH_KEYS=FINISH_PARAMETERS.map(p=>p.key);
 export const TOON_KEYS=TOON_PARAMETERS.map(p=>p.key);

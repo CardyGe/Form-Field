@@ -208,7 +208,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
           {keys.includes('echoBlend') && choice('Echo blend', ['Mix', 'Behind source', 'Brighter'], 'echoBlend')}
           {keys.includes('echoStreakAxis') && (p.echoStreak ?? 0) > 0 && choice('Streak direction', ['Radial', 'Box'], 'echoStreakAxis')}</>;
       }
-      default: return null;
+      default: return <DepthSection {...sectionProps} keys={item.keys} />;
     }
   };
 

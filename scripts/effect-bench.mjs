@@ -1,5 +1,6 @@
 // Every Finish effect in every mode, as it looks and costs when added: contact sheets to judge by eye, and GPU times.
-// Run: node scripts/effect-bench.mjs [--only=warp,jpeg] [--sheets | --times] [--out=<folder>] [--set=jpegQuality:.1,...]
+// Run: node scripts/effect-bench.mjs [--only=warp,jpeg] [--sheets | --times] [--out=<folder>] [--set=jpegQuality:.1,...] [--fade]
+// --fade adds each effect at 5% and at 30%, as a slider brings it in.
 // Times are the added milliseconds over the plain layer. Close every other app that draws before trusting them.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -11,13 +12,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const option = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const out = path.resolve(option('out') ?? path.join(root, 'work/effect-bench')), only = option('only')?.split(',');
 const extra = Object.fromEntries((option('set') ?? '').split(',').filter(Boolean).map(s => s.split(':')).map(([k, v]) => [k, +v]));
-const sheets = !process.argv.includes('--times'), times = !process.argv.includes('--sheets');
+const sheets = !process.argv.includes('--times'), times = !process.argv.includes('--sheets'), fade = process.argv.includes('--fade');
 await fs.mkdir(out, { recursive: true });
 await build({
   stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset,PRESETS} from './src/core/project';
 export {FINISH_EFFECTS} from './src/ui/finish-rack';export {FINISH_PARAMETERS} from './src/core/finishing';
 export {GRADIENT_PALETTES,SPLIT_SHAPES} from './src/rendering/colour-lens';export * from './src/rendering/warp';export * from './src/rendering/signal';
-export {LED_SHAPES,CHAR_SETS,TILE_STYLES} from './src/rendering/tiles';export {SORT_SHAPES,SORT_BY} from './src/rendering/sort';export {SLIT_MODES,SLIT_SHAPES} from './src/rendering/slitscan';export {POINTS_FORMS} from './src/rendering/depth';export {NEON_FLOWS,NEON_COLOURS} from './src/rendering/neon';`, resolveDir: root, loader: 'ts' },
+export {LED_SHAPES,CHAR_SETS,TILE_STYLES} from './src/rendering/tiles';export {SORT_SHAPES,SORT_BY} from './src/rendering/sort';export {SLIT_MODES,SLIT_SHAPES} from './src/rendering/slitscan';export {EXTRA_CHOICES,EXTRAS} from './src/rendering/extras';export {POINTS_FORMS} from './src/rendering/depth';export {NEON_FLOWS,NEON_COLOURS} from './src/rendering/neon';`, resolveDir: root, loader: 'ts' },
   bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'renderer.js'), logLevel: 'silent', loader: { '.jpg': 'empty', '.png': 'empty' },
 });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><meta charset="utf-8">');
@@ -29,7 +30,7 @@ try {
   const page = await app.firstWindow(), errors = [];
   page.setDefaultTimeout(0);
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  const ids = await page.evaluate(async ({ only, extra }) => {
+  const ids = await page.evaluate(async ({ only, extra, fade }) => {
     const m = await import('./renderer.js'), names = list => list.map(v => v.name ?? v);
     // The effects without a switch, at a setting someone would use.
     const LOOKS = { colour: { saturation: 1.5, hue: .6 }, tone: { toneContrast: 1.5, toneGamma: .85 }, balance: { gradeTemperature: .5, gradeShadowTint: .5, gradeShadowColour: 4 } };
@@ -38,21 +39,25 @@ try {
       sort: [['sortShape', m.SORT_SHAPES], ['sortBy', m.SORT_BY]], print: [['printType', ['Dots', 'Lines', 'Dither', 'Blue noise']], ['printColour', ['Layer colour', 'One ink', 'RGB light', 'CMYK ink', 'Retro']]],
       led: [['ledShape', m.LED_SHAPES]], chars: [['charSet', names(m.CHAR_SETS)]], tiles: [['tileStyle', m.TILE_STYLES]], time: [['slitMode', m.SLIT_MODES], ['slitShape', m.SLIT_SHAPES]],
       drop: [['dropFill', m.DROP_FILLS]], crt: [['crtMask', m.CRT_MASKS]], databend: [['databendMode', m.DATABEND_MODES], ['databendAxis', m.DATABEND_AXES]],
-      cloud: [['pointsForm', m.POINTS_FORMS]], neon: [['neonFlow', m.NEON_FLOWS], ['neonColour', m.NEON_COLOURS]] };
+      cloud: [['pointsForm', m.POINTS_FORMS]], neon: [['neonFlow', m.NEON_FLOWS], ['neonColour', m.NEON_COLOURS]],
+      ...Object.fromEntries(m.EXTRAS.map(e => [e.id, e.keys.filter(key => m.EXTRA_CHOICES[key]).map(key => [key, m.EXTRA_CHOICES[key]])])) };
     const cases = [];
     for (const effect of m.FINISH_EFFECTS) {
       if (only && !only.includes(effect.id)) continue;
       const start = LOOKS[effect.id] ?? { ...effect.power, ...effect.start }, modes = MODES[effect.id] ?? [], looks = [];
       if (!modes.length) looks.push(['As added', {}]);
       modes.forEach(([key, list], group) => list.forEach((name, i) => { if (group && m.FINISH_PARAMETERS.find(p => p.key === key).default === i) return; looks.push([name, { [key]: i }]); }));
+      const amount = Object.keys(effect.power)[0];
+      if (fade && amount) looks.push(['At 5%', { [amount]: .05 }], ['At 30%', { [amount]: .3 }]);
       cases.push({ id: effect.id, looks: looks.map(([name, p]) => [name, { ...start, ...p, ...extra }]) });
     }
-    const kinds = ['surface', 'fractal', 'liquid', 'meridian'];
+    // A pattern is one repeating tile, and a scope is thin light on black: where effects fail first.
+    const kinds = ['surface', 'fractal', 'liquid', 'meridian', 'graphic', 'scope'];
     const layer = (kind, params) => { const l = m.applyPreset(m.createLayer(kind), m.PRESETS.find(p => p.kind === kind).id); l.id = kind; Object.assign(l.params, params); return l; };
     const project = (kind, params) => ({ ...m.createProject(), background: '#000000', transparent: false, layers: [layer(kind, params)] });
     window.bench = { m, cases, kinds, project };
     return cases.map(c => c.id);
-  }, { only, extra });
+  }, { only, extra, fade });
   if (sheets) for (const id of ids) {
     const data = await page.evaluate(async id => {
       const { m, cases, kinds, project } = window.bench, W = 480, H = 270, looks = [['Plain', {}], ...cases.find(c => c.id === id).looks], R = window.bench.sheet ??= new m.StudioRenderer(document.createElement('canvas'));
