@@ -1,0 +1,85 @@
+/**
+ * The rules of the effects in ./extras: which are on, which of their settings apply and what the choices are called. Every one is
+ * a function of the picture and the loop phase alone, so any frame draws the same however it is reached, and loops close exactly.
+ */
+import { ARC_PARAMETERS, BLOCKS_PARAMETERS, BOKEH_PARAMETERS, CHROME_PARAMETERS, CUTUP_PARAMETERS, MAZE_PARAMETERS, PUNCH_PARAMETERS, RAIN_PARAMETERS, SHATTER_PARAMETERS, TRACK_PARAMETERS } from '../core/extra-finishing';
+import { moves } from '../react/links';
+import type { Layer, ParameterDefinition } from '../shared/types';
+
+type Shown = Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>;
+export type ExtraId = 'maze' | 'chrome' | 'blocks' | 'arc' | 'bokeh' | 'cutup' | 'shatter' | 'rain' | 'track' | 'punch';
+export interface Extra {
+  id: ExtraId; label: string; keys: string[];
+  /** Early ones remake the layer's picture; late ones move or cover the finished picture, still behind a VHS or CRT. */
+  late?: boolean;
+  /** Settings that apply only while another is not at rest, or at one of these values. */
+  needs?: Record<string, [key: string, ...values: number[]]>;
+}
+const effect = (id: ExtraId, label: string, parameters: ParameterDefinition[], rest: Partial<Extra> = {}): Extra => ({ id, label, keys: parameters.map(d => d.key), ...rest });
+
+/** In the order they are drawn. The first key of each is its amount. */
+export const EXTRAS: readonly Extra[] = [
+  effect('maze', 'Labyrinth', MAZE_PARAMETERS),
+  effect('chrome', 'Chrome', CHROME_PARAMETERS, { needs: { chromeScale: ['chromeMelt'], chromeCycles: ['chromeMelt'] } }),
+  effect('blocks', 'Blocks', BLOCKS_PARAMETERS, { needs: { blocksTurns: ['blocksSway'], blocksWaves: ['blocksWave'] } }),
+  effect('arc', 'Electric', ARC_PARAMETERS),
+  effect('bokeh', 'Bokeh', BOKEH_PARAMETERS, { needs: { bokehTurn: ['bokehShape', 1, 2, 3, 4] } }),
+  effect('cutup', 'Cut-up', CUTUP_PARAMETERS, { late: true, needs: { cutupZoom: ['cutupInside', 0, 4], cutupLight: ['cutupLine'] } }),
+  effect('shatter', 'Shatter', SHATTER_PARAMETERS, { late: true, needs: { shatterReturn: ['shatterHits'] } }),
+  effect('rain', 'Rain on glass', RAIN_PARAMETERS, { late: true, needs: { rainFalls: ['rainRun'] } }),
+  effect('track', 'Tracker', TRACK_PARAMETERS, { late: true }),
+  effect('punch', 'Punch', PUNCH_PARAMETERS, { late: true, needs: { punchHold: ['punchHits'] } }),
+];
+export const EXTRA_OF = Object.fromEntries(EXTRAS.map(e => [e.id, e])) as Record<ExtraId, Extra>;
+
+/** The names of every stepped setting's values, by its key. */
+export const EXTRA_CHOICES: Record<string, string[]> = {
+  chromeFinish: ['Chrome', 'Gold', 'Oil film', 'Holographic', 'Black glass'],
+  mazeColour: ['Picture', 'White', 'Palette', 'Two-tone'],
+  blocksForm: ['Blocks', 'Pins', 'Balls'],
+  arcColour: ['Picture', 'Ice', 'Violet', 'Palette'],
+  bokehShape: ['Disc', 'Hexagon', 'Triangle', 'Star', 'Heart'],
+  cutupInside: ['Close-ups', 'Miniatures', 'Mirrored', 'Flat colour', 'Mixed'],
+  shatterForm: ['Shards', 'Impact', 'Slivers'],
+  trackMark: ['Boxes', 'Corners', 'Crosses', 'Rings'],
+  trackInside: ['Nothing', 'Flipped colours', 'Close-up', 'Big pixels', 'Cut-out'],
+  trackColour: ['White', 'Picture', 'Palette'],
+};
+
+const running = (layer: Shown, key: string) => (layer.params[key] ?? 0) !== 0 || moves(layer, key);
+export const extraActive = (layer: Shown, id: ExtraId): boolean => running(layer, EXTRA_OF[id].keys[0]);
+export const activeExtras = (layer: Shown): Extra[] => EXTRAS.filter(e => running(layer, e.keys[0]));
+export const extrasActive = (layer: Shown): boolean => EXTRAS.some(e => running(layer, e.keys[0]));
+
+/** Whether a control applies, given the layer's other choices: only the amount while its effect is off. */
+export function extraControlVisible(layer: Shown, key: string): boolean {
+  const e = EXTRAS.find(item => item.keys.includes(key));
+  if (!e || key === e.keys[0]) return !!e;
+  if (!running(layer, e.keys[0])) return false;
+  const need = e.needs?.[key];
+  if (!need) return true;
+  const [other, ...values] = need;
+  return values.length ? values.includes(Math.round(layer.params[other] ?? 0)) || moves(layer, other) : running(layer, other);
+}
+
+const TAU = Math.PI * 2;
+/** Which of the loop's hits this is, and how far into it: whole hits per loop, so the last meets the first. */
+export function beatAt(perLoop: number, phase: number): { hit: number; at: number } {
+  const n = Math.max(1, Math.round(perLoop)), t = ((phase / TAU % 1) + 1) % 1 * n, hit = Math.floor(t);
+  return { hit: hit % n, at: t - hit };
+}
+/** How hard a hit pushes, from 0 through 1 and back to 0: it is up at once and always spent before the next. */
+export function hitForce(at: number, hold: number): number {
+  return (1 - Math.exp(-at * 40)) * (1 - at) ** (1.2 + (1 - hold) * 9);
+}
+export interface CameraMove { zoom: number; turn: number; x: number; y: number }
+/** Punch: where the camera stands at this moment, and where the smear behind it starts. */
+export function punchMove(p: Record<string, number>, phase: number): { now: CameraMove; from: CameraMove } {
+  const amount = p.punchAmount ?? 0, hits = Math.round(p.punchHits ?? 8), { hit, at } = beatAt(hits, phase);
+  const force = amount * (hits > 0 ? hitForce(at, p.punchHold ?? .4) : 1), wobble = hits > 0 ? at * 9 : phase * 6, way = hit * 2.4;
+  const place = (k: number): CameraMove => ({
+    zoom: Math.exp((p.punchZoom ?? .5) * .75 * k), turn: (p.punchRoll ?? 0) * .3 * k * Math.cos(wobble * (hits > 0 ? 1.7 : 1) + hit * Math.PI),
+    x: (p.punchShake ?? 0) * .12 * k * Math.sin(wobble * 2 + way + 1), y: (p.punchShake ?? 0) * .12 * k * Math.cos(wobble * 3 + way * 1.7),
+  });
+  return { now: place(force), from: place(force * (1 - (p.punchBlur ?? .5) * .7)) };
+}

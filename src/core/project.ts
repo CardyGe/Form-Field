@@ -1,4 +1,5 @@
 import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, DEPTH_ALL_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
+import { EXTRA_KEYS } from './extra-finishing';
 import { isSimplePolygon } from './surface-layout';
 import { readLinkWith, type Link } from '../react/links';
 import { TIMING_PARAMETERS, TIMING_KEYS } from './timing';
@@ -1162,7 +1163,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
       !['flowMode','inkMode','reliefMode','style','variant','form','mode','colorMode','profile','fill','sweep','pattern','axis','formKind','layout','glassScene'].includes(key) || p.params[key] === layer.params[key]));
   // Stay near the closest authored structure, rather than walking every slider
   // towards an extreme after repeated clicks. One recipe drives the whole look.
-  const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key) && !SORT_ALL_KEYS.includes(d.key) && !STRATA_KEYS.includes(d.key) && !MOSH_KEYS.includes(d.key) && !DEPTH_ALL_KEYS.includes(d.key))
+  const distance = (p: Preset) => definitions.filter(d => d.section === 'Shape' && !VARIATION_FIXED.has(d.key) && !SIGNAL_ALL_KEYS.includes(d.key) && !SORT_ALL_KEYS.includes(d.key) && !STRATA_KEYS.includes(d.key) && !MOSH_KEYS.includes(d.key) && !DEPTH_ALL_KEYS.includes(d.key) && !EXTRA_KEYS.includes(d.key))
     .reduce((n,d) => n + ((layer.params[d.key] - p.params[d.key]) / (d.max-d.min)) ** 2, 0);
   const anchor = recipes.sort((a,b) => distance(a)-distance(b))[0];
   const inactive = layer.kind === 'kaleidoscope' ? kaleidoscopeHidden(layer.params) : null;
@@ -1186,7 +1187,7 @@ export function varyLayer(layer: Layer, strength: number, locks: VariationLocks,
     const glow = GLOW_KEYS.includes(key);
     // Colour and Lens are explicit choices too: never varied. Glow's streak
     // shape is a stepped choice, so it is fixed even when glow is on.
-    if (WARP_ALL_KEYS.includes(key) || TILE_ALL_KEYS.includes(key) || SIGNAL_ALL_KEYS.includes(key) || SORT_ALL_KEYS.includes(key) || STRATA_KEYS.includes(key) || MOSH_KEYS.includes(key) || DEPTH_ALL_KEYS.includes(key) || LENS_KEYS.includes(key) || key === 'glowStreakShape' || key === 'glowStreakAngle') continue;
+    if (WARP_ALL_KEYS.includes(key) || TILE_ALL_KEYS.includes(key) || SIGNAL_ALL_KEYS.includes(key) || SORT_ALL_KEYS.includes(key) || STRATA_KEYS.includes(key) || MOSH_KEYS.includes(key) || DEPTH_ALL_KEYS.includes(key) || EXTRA_KEYS.includes(key) || LENS_KEYS.includes(key) || key === 'glowStreakShape' || key === 'glowStreakAngle') continue;
     // These extras are off at their stored value, so a variation must not switch them on.
     if (key in VARIATION_OFF_VALUES && original === VARIATION_OFF_VALUES[key]) continue;
     if (glow && (key === 'glowMix' || key === 'glowTint' || !((layer.params.glowMix ?? 0) > 0))) continue;

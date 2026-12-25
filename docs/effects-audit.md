@@ -45,3 +45,24 @@ Projects using VHS, Databend Comb, Split Edges or Tiles look different from befo
 - Laid out against plain, eight patterns differ by at most 1/255. The seven finishes tried close the loop exactly in any frame order. It costs 0.1 ms at 1080 lines and 0.8 ms at 4K.
 - The ready-made Finish looks are now judged by what each uses. Meridian, Morphogen and Feedback Glitch used to refuse all of them; now they refuse only echoes, glow or time they cannot take.
 - Known: a look with glow in it (all the Strata looks) is still refused by an instrument with its own glow. Add the Strata effect instead.
+
+# Ten more effects, 25 December 2026
+
+| Effect | What it does |
+| --- | --- |
+| Labyrinth | In Surface: grows a living maze out of the picture, like coral or a fingerprint. |
+| Chrome | In Surface: chrome, gold, oil film, holographic foil or black glass, reflecting a room that turns. |
+| Rain on glass | In Surface: drops that hold the picture upside down, run, and wipe the mist. |
+| Cut-up | In Surface: panels of close-ups, miniatures and flipped colours that change a whole number of times per loop. |
+| Tracker | In Surface: boxes, numbers and lines on the brightest places. |
+| Blocks | In Depth: the picture as a field of towers, pins or balls under a swinging camera. |
+| Electric | In Light: lightning that bends round the shapes in the picture and strikes a whole number of times per loop. |
+| Bokeh | In Light: bright places open into discs, hexagons, triangles, stars or hearts. |
+| Shatter | In Warp: glass that breaks on every hit and pulls back together. |
+| Punch | In Warp: zoom, shake, roll and motion blur on every hit. At 0 hits it follows a sound link alone. |
+| Polar | New mode, Endless picture: the picture inside itself for ever, straight or in a spiral. |
+
+- Rules and names: `src/rendering/extras.ts`. Settings: `src/core/extra-finishing.ts`. One file each in `src/rendering/extras/`.
+- Each draws from the picture and the loop phase alone, so loops close and any frame can be drawn first.
+- `node scripts/verify-extras.mjs` draws every look of every one on three instruments.
+- Known: none can use Tile Edges. Text by Tracker is numbers only.

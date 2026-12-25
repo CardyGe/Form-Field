@@ -10,6 +10,7 @@ import { supportsGlow } from '../rendering/bloom';
 import { GRADIENT_PALETTES } from '../rendering/colour-lens';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
+import { EXTRA_CHOICES, EXTRA_OF, type ExtraId } from '../rendering/extras';
 import { supportsMosh } from '../rendering/datamosh';
 import { CHAR_SETS, LED_SHAPES, TILE_STYLES } from '../rendering/tiles';
 import { NEON_FLOWS } from '../rendering/neon';
@@ -42,6 +43,10 @@ const TONE_KEYS = ['toneContrast', 'tonePivot', 'toneGamma', 'shadowLift', 'high
 const always = () => true;
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 
+/** One of the effects of rendering/extras: its settings and name come from there, and its row names one choice. */
+const extra = (id: ExtraId, group: FinishGroup, description: string, choice?: string, start?: Record<string, number>, power = 1): FinishEffect => ({ id, label: EXTRA_OF[id].label, group, description, keys: EXTRA_OF[id].keys,
+  power: { [EXTRA_OF[id].keys[0]]: power }, ...(start ? { start } : {}), supported: always, summary: p => choice ? EXTRA_CHOICES[choice][Math.round(p[choice] ?? 0)] ?? '' : percent(p[EXTRA_OF[id].keys[0]] ?? 0) });
+
 export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'colour', label: 'Colour', group: 'Colour', description: 'Saturation, hue and exposure.', keys: ['saturation', 'hue', 'exposure'], power: {}, supported: always },
   { id: 'tone', label: 'Tone', group: 'Colour', description: 'Contrast, gamma, shadows, highlights and vibrance.', keys: TONE_KEYS, power: {}, supported: always },
@@ -52,21 +57,31 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'split', label: 'Colour split', group: 'Light', description: 'Pulls colour apart along edges, lenses or waves.', keys: SPLIT_KEYS, power: { splitAmount: 36, splitOrder: 0 }, start: { splitSamples: 9 }, supported: always, summary: p => (p.splitAmount ?? 0) > 0 ? `${Number((p.splitAmount ?? 0).toFixed(1))} px` : 'Channels' },
   { id: 'neon', label: 'Neon trails', group: 'Light', description: 'Lights up the edges as thin lines and combs glowing hairs out of them.', keys: NEON_KEYS, power: { neonAmount: 1 }, supported: always, summary: p => NEON_FLOWS[Math.round(p.neonFlow ?? 0)] ?? '' },
   { id: 'rays', label: 'Light rays', group: 'Light', description: 'Shafts of light burst from the bright parts, away from a point you place.', keys: RAY_KEYS, power: { rayAmount: 1 }, supported: always, summary: p => percent(p.rayAmount ?? 0) },
+  extra('arc', 'Light', 'Lightning that crawls over the picture, bends round its shapes and strikes again and again.', 'arcColour'),
+  extra('bokeh', 'Light', 'Lights open into soft discs, hexagons, stars or hearts, as through a lens out of focus.', 'bokehShape'),
   { id: 'pop', label: 'Depth', group: 'Depth', description: 'Light and dark become a relief, seen from an angle.', keys: POP_KEYS, power: { popAmount: .6 }, supported: always, summary: p => Math.round(p.popShow ?? 0) ? 'Depth map' : Math.round(p.popSteps ?? 0) ? `${Math.round(p.popSteps)} sheets` : DEPTH_FROM[Math.round(p.popFrom ?? 0)] ?? '' },
   { id: 'cloud', label: 'Point cloud', group: 'Depth', description: 'Thousands of glowing dots hung in space: a sheet, a ball or a tunnel.', keys: POINTS_KEYS, power: { pointsAmount: 1 }, supported: always, summary: p => POINTS_FORMS[Math.round(p.pointsForm ?? 0)] ?? '' },
   { id: 'raster', label: 'Raster lines', group: 'Depth', description: 'Redraws the picture as a tilted sheet of scan lines that its light pushes into hills.', keys: RASTER_KEYS, power: { rasterAmount: 1 }, supported: always, summary: p => `${Math.round(p.rasterLines ?? 96)} lines` },
+  extra('blocks', 'Depth', 'Raises the picture into a field of 3D towers, pins or balls, with a camera that swings round it.', 'blocksForm'),
   { id: 'warp', label: 'Warp', group: 'Warp', description: 'Bends the picture with waves, ripples, magnets, a twirl, lenses, panels or ribbed glass.', keys: WARP_KEYS, power: { bendAmount: .15 }, supported: always, summary: p => WARP_FIELDS[Math.round(p.bendField ?? 0)] ?? '' },
   { id: 'liquid', label: 'Liquid', group: 'Warp', description: 'Swirls and melts the picture along flowing currents.', keys: LIQUID_KEYS, power: { liquidAmount: .25 }, supported: always, summary: p => LIQUID_STYLES[Math.round(p.liquidStyle ?? 0)] ?? '' },
   { id: 'lumaWarp', label: 'Luma Warp', group: 'Warp', description: 'Melts the picture along its own light, or along the layer below.', keys: LUMA_WARP_KEYS, power: { lumaWarpAmount: .2 }, supported: always, summary: p => LUMA_SOURCES[Math.round(p.lumaWarpSource ?? 0)] ?? '' },
-  { id: 'polar', label: 'Polar', group: 'Warp', description: 'Wraps the picture into a circle, an unrolled strip or an endless tunnel.', keys: POLAR_KEYS, power: { polarAmount: 1 }, start: { polarMode: 2, polarRepeats: 3 }, supported: always, summary: p => POLAR_MODES[Math.round(p.polarMode ?? 0)] ?? '' },
+  { id: 'polar', label: 'Polar', group: 'Warp', description: 'Wraps the picture into a circle, an unrolled strip, an endless tunnel or a spiral of itself.', keys: POLAR_KEYS, power: { polarAmount: 1 }, start: { polarMode: 2, polarRepeats: 3 }, supported: always, summary: p => POLAR_MODES[Math.round(p.polarMode ?? 0)] ?? '' },
   { id: 'mirror', label: 'Mirror', group: 'Warp', description: 'Reflects the picture into halves, quarters, wedges, tiles or triangles.', keys: MIRROR_KEYS, power: { mirrorAmount: 1 }, start: { mirrorMode: 3 }, supported: always, summary: p => MIRROR_MODES[Math.round(p.mirrorMode ?? 0)] ?? '' },
   { id: 'sort', label: 'Pixel sort', group: 'Warp', description: 'Sorts runs of pixels by brightness into long streaks, across, out from a centre or around it.', keys: SORT_KEYS, power: { sortAmount: 1 }, start: { sortUneven: .8 }, supported: always, summary: p => SORT_SHAPES[Math.round(p.sortShape ?? 0)] ?? '' },
   { id: 'strata', label: 'Strata', group: 'Warp', description: 'Draws the layer as bright contour lines that pile up over bright areas and flow outward.', keys: STRATA_KEYS, power: { strataAmount: 1 }, supported: l => !ownsStrata(l), summary: p => STRATA_SHAPES[Math.round(p.strataShape ?? 0)] ?? '' },
+  extra('shatter', 'Warp', 'Breaks the picture like glass: shards fly, tumble, flash and pull back together.', 'shatterForm'),
+  extra('punch', 'Warp', 'Kicks the camera on every hit: zoom, shake, roll and motion blur.'),
   { id: 'print', label: 'Print screen', group: 'Surface', description: 'Halftone dots, line screens, ordered dither, blue noise and retro palettes.', keys: PRINT_KEYS, power: { printMix: 1 }, supported: always, summary: p => ['Dots', 'Lines', 'Dither', 'Blue noise'][Math.round(p.printType ?? 0)] ?? '' },
   { id: 'led', label: 'LED wall', group: 'Surface', description: 'Rebuilds the picture as a wall of glowing LEDs. Characters and Tiles replace it where stacked.', keys: LED_KEYS, power: { ledAmount: 1 }, start: { ledSize: 14, ledDot: .8, ledBrightness: 2, ledGlow: .6 }, supported: always, summary: p => LED_SHAPES[Math.round(p.ledShape ?? 0)] ?? '' },
   { id: 'chars', label: 'Characters', group: 'Surface', description: 'Rebuilds the picture from text characters. Stacks over LED wall by replacing it.', keys: CHAR_KEYS, power: { charAmount: 1 }, start: { charSet: 4, charSize: 24, charWeight: .4, charFill: .06, charGlow: .4, charSwaps: 8 }, supported: always, summary: p => CHAR_SETS[Math.round(p.charSet ?? 0)]?.name ?? '' },
   { id: 'tiles', label: 'Tiles', group: 'Surface', description: 'Rebuilds the picture from mosaic, bricks, beads, hexagons, facets, glass or sequins. Stacks over LED wall and Characters by replacing them.', keys: TILE_KEYS, power: { tileAmount: 1 }, start: { tileStyle: 3, tileSize: 36, tileRelief: .7, tileShine: .6 }, supported: always, summary: p => TILE_STYLES[Math.round(p.tileStyle ?? 0)] ?? '' },
   { id: 'flat', label: 'Flat colour', group: 'Surface', description: 'Hard palette bands and contour outlines.', keys: TOON_KEYS, power: { toonMix: 1 }, supported: always, summary: p => `${Math.round(p.toonBands ?? 5)} bands` },
+  extra('chrome', 'Surface', 'Liquid metal: chrome, gold, an oil film, holographic foil or black glass.', 'chromeFinish'),
+  extra('maze', 'Surface', 'Grows a living labyrinth out of the picture, like coral or a fingerprint.', 'mazeColour'),
+  extra('rain', 'Surface', 'A wet window: drops that hold the picture upside down, run, and wipe the mist.'),
+  extra('cutup', 'Surface', 'Cuts the frame into panels of close-ups, miniatures and flipped colours that keep changing.', 'cutupInside'),
+  extra('track', 'Surface', 'Marks the brightest places with boxes, numbers and lines, like a tracking camera.', 'trackMark'),
   { id: 'time', label: 'Time displacement', group: 'Time', description: 'Parts of the frame show other moments of the loop.', keys: SLIT_KEYS, power: { slitShift: 1 }, supported: supportsSlitScan, summary: p => SLIT_MODES[Math.round(p.slitMode ?? 0)] ?? '' },
   { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last.', keys: FEEDBACK_KEYS, power: { echo: .8 }, start: { echo: 1, echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
   { id: 'mosh', label: 'Datamosh', group: 'Signal', description: 'A broken video stream: the old picture is dragged along by the motion of the new one.', keys: MOSH_KEYS, power: { moshAmount: 1 }, supported: supportsMosh, summary: p => percent(p.moshAmount ?? 0) },

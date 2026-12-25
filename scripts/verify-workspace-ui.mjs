@@ -236,13 +236,13 @@ try {
    await page.getByRole('button',{name:'Add effect',exact:true}).click();
    const tiles=page.locator('.fx-add'),search=page.getByLabel('Search the library',{exact:true});
    await tiles.first().waitFor();
-   for(const title of [...titles,'Datamosh','VHS','Dropout','CRT','JPEG damage','Databend','LED wall','Characters','Tiles'])assert.equal(await tiles.and(page.getByRole('button',{name:'Add '+title,exact:true})).count(),1,kind+': '+title);
+   for(const title of [...titles,'Datamosh','VHS','Dropout','CRT','JPEG damage','Databend','LED wall','Characters','Tiles','Chrome','Labyrinth','Blocks','Electric','Bokeh','Cut-up','Shatter','Rain on glass','Tracker','Punch'])assert.equal(await tiles.and(page.getByRole('button',{name:'Add '+title,exact:true})).count(),1,kind+': '+title);
    assert.deepEqual(await page.locator('.lib-effects h3').allTextContents(),['Colour','Light','Depth','Warp','Surface','Time','Signal']);
-   assert.ok(await tiles.locator('img').evaluateAll(all=>all.length===32&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
+   assert.ok(await tiles.locator('img').evaluateAll(all=>all.length===42&&all.every(i=>i.complete&&i.naturalWidth>0)),'Every effect has a thumbnail.');
    assert.equal(await page.locator('.lib-chips').evaluate(e=>e.scrollWidth<=e.clientWidth),true,'All the chips fit.');
    await snapshot('add-effect');
-   await search.fill('halftone');assert.equal(await tiles.count(),1);await search.press('Escape');assert.equal(await tiles.count(),32);
-   for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount'],['Strata','strataAmount'],['Datamosh','moshAmount'],['Depth','popAmount'],['Raster lines','rasterAmount'],['Light rays','rayAmount'],['Neon trails','neonAmount'],['Point cloud','pointsAmount']]){
+   await search.fill('halftone');assert.equal(await tiles.count(),1);await search.press('Escape');assert.equal(await tiles.count(),42);
+   for(const [title,key] of [['Warp','bendAmount'],['Liquid','liquidAmount'],['Luma Warp','lumaWarpAmount'],['Polar','polarAmount'],['Mirror','mirrorAmount'],['Pixel sort','sortAmount'],['Strata','strataAmount'],['Datamosh','moshAmount'],['Depth','popAmount'],['Raster lines','rasterAmount'],['Light rays','rayAmount'],['Neon trails','neonAmount'],['Point cloud','pointsAmount'],['Chrome','chromeAmount'],['Labyrinth','mazeAmount'],['Blocks','blocksAmount'],['Electric','arcAmount'],['Bokeh','bokehAmount'],['Cut-up','cutupAmount'],['Shatter','shatterAmount'],['Rain on glass','rainAmount'],['Tracker','trackAmount'],['Punch','punchAmount']]){
     await openFinish(page,title,{on:true});await saved(x=>x.layers[0].params[key]>0);
     assert.ok(await fits(),title+' fits one screen.');
     if(title==='Luma Warp'){

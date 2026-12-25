@@ -16,7 +16,7 @@ export const LIQUID_STYLES = ['Swirl', 'Flow', 'Ridge', 'Vortex', 'Chaos', 'Whir
 export const LUMA_SOURCES = ['This layer', 'Layer below'];
 export const LUMA_CHANNELS = ['Brightness', 'Red', 'Green', 'Blue', 'Saturation'];
 export const LUMA_MODES = ['Push', 'Edges', 'Contours'];
-export const POLAR_MODES = ['To circle', 'Unroll', 'Tunnel'];
+export const POLAR_MODES = ['To circle', 'Unroll', 'Tunnel', 'Endless picture'];
 export const MIRROR_MODES = ['Left-right', 'Top-bottom', 'Four-way', 'Kaleidoscope', 'Tiles', 'Triangles'];
 
 const AMOUNTS = ['bendAmount', 'liquidAmount', 'lumaWarpAmount', 'polarAmount', 'mirrorAmount'];
@@ -50,7 +50,7 @@ export function warpControlVisible(layer: Pick<Layer, 'params' | 'modulations' |
     case 'lumaWarpAngle': return Math.round(p.lumaWarpMode ?? 0) === 0;
     case 'mirrorSegments': return Math.round(p.mirrorMode ?? 0) >= 3;
     case 'polarRepeats': return Math.round(p.polarMode ?? 0) !== 1;
-    case 'polarTravel': return Math.round(p.polarMode ?? 0) === 2;
+    case 'polarTravel': return Math.round(p.polarMode ?? 0) >= 2;
     default: return true;
   }
 }
@@ -633,6 +633,20 @@ vec2 polarUv(vec2 uv) {
     target = vec2(abs(wrapped) / PI * uPolarRepeats, depth + uPolarTravel);
     tx = vec2(side * turns.x / PI * uPolarRepeats, in_.x);
     ty = vec2(side * turns.y / PI * uPolarRepeats, in_.y);
+  } else if (uPolarMode == 3) {
+    // Endless picture: the picture holds a smaller copy of itself, and so on inwards. Seen through a logarithm the copies
+    // are a grid; turning that grid until a whole number of copies is lost each time round joins them into one spiral.
+    vec2 p = (uv - .5) * frame - uPolarCentre;
+    float r = max(length(p), .002), ratio = log(1. + 3. / uPolarRepeats), lost = (1. + floor(uPolarTwist + .5)) * ratio / TAU;
+    vec2 at = vec2(log(r), atan(p.y, p.x)), w = vec2(at.x + at.y * lost - uPolarTravel * ratio * .5, at.y - at.x * lost);
+    vec2 out_ = exp(w.x) * vec2(cos(w.y), sin(w.y));
+    float copy = exp(-ratio * ceil(log(max(max(abs(out_.x) / frame.x, abs(out_.y)) * 2., 1e-6)) / ratio));
+    // How far and which way a small step moves: the same in every direction, as the whole map only turns and grows.
+    vec2 k = vec2(out_.x * p.x + out_.y * p.y, out_.y * p.x - out_.x * p.y) / (r * r) * copy;
+    k = vec2(k.x + k.y * lost, k.y - k.x * lost);
+    target = out_ * copy / frame + .5;
+    tx = vec2(k.x * ax.x - k.y * ax.y, k.x * ax.y + k.y * ax.x) / frame;
+    ty = vec2(k.x * ay.x - k.y * ay.y, k.x * ay.y + k.y * ay.x) / frame;
   } else if (uPolarMode == 0) {
     vec2 p = (uv - .5) * frame - uPolarCentre;
     // The floor keeps the footprint finite at the centre, where every angle meets.

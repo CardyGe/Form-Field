@@ -29,6 +29,11 @@ const RECIPES = {
   neon: { neonAmount: 1, neonDetail: .2, neonWidth: 7, neonGlow: .6 }, cloud: { pointsAmount: 1, pointsForm: 1, pointsSize: 5, pointsGlow: .15 },
   mosh: { moshAmount: 1, moshPush: 3, moshBlock: 44 },
   sort: { rotation: 1.5708, sortAmount: 1, sortShape: 0, sortAngle: 90, sortLow: .05, sortHigh: .95, sortLength: 2048, sortChance: 1 },
+  maze: { mazeAmount: 1, mazeSize: 62, mazeRelief: .8 }, chrome: { chromeAmount: 1, chromeSoft: .7, chromeRelief: .7, chromeCover: .8 },
+  blocks: { blocksAmount: 1, blocksCount: 14, blocksHeight: .75, blocksGap: .16 }, arc: { arcAmount: 1, arcCount: 4, arcSize: 1.6, arcWidth: 6, arcGlow: 1.2, arcPicture: .1 },
+  bokeh: { bokehAmount: 1, bokehSize: 1, bokehMany: 5, bokehBlur: .9, bokehLight: 1.2 }, cutup: { cutupAmount: 1, cutupLevels: 3, cutupLine: 9 },
+  shatter: { shatterAmount: 1, shatterCount: 4, shatterHits: 0, shatterGap: .5, shatterEdge: .9 }, rain: { rainAmount: 1, rainSize: 3, rainDrops: .8, rainFog: .3, rainShine: .8 },
+  track: { trackAmount: 1, trackCount: 3, trackSize: .8, trackWidth: 5, trackText: 0, trackLinks: 1 }, punch: { punchAmount: 1, punchHits: 0, punchZoom: .8, punchShake: .5, punchBlur: 1, punchSplit: 1 },
   strata: { strataAmount: 1, strataAngle: 90, strataDensity: .42, strataWidth: 4, strataFill: .3, strataColours: 10 },
 };
 // --only=warp,liquid renders just those, so the thumbnails already in the app stay byte for byte.

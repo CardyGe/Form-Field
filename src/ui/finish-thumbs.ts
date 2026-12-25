@@ -30,6 +30,16 @@ import cloud from './assets/finish/cloud.jpg';
 import mosh from './assets/finish/mosh.jpg';
 import sort from './assets/finish/sort.jpg';
 import strata from './assets/finish/strata.jpg';
+import maze from './assets/finish/maze.jpg';
+import chrome from './assets/finish/chrome.jpg';
+import blocks from './assets/finish/blocks.jpg';
+import arc from './assets/finish/arc.jpg';
+import bokeh from './assets/finish/bokeh.jpg';
+import cutup from './assets/finish/cutup.jpg';
+import shatter from './assets/finish/shatter.jpg';
+import rain from './assets/finish/rain.jpg';
+import track from './assets/finish/track.jpg';
+import punch from './assets/finish/punch.jpg';
 import tone from './assets/finish/tone.jpg';
 
-export const FINISH_THUMBS: Record<string, string> = { balance, colour, feedback, flat, glow, gradient, key, led, chars, tiles, liquid, lumaWarp, mirror, polar, print, split, time, tone, warp, vhs, drop, crt, jpeg, databend, mosh, pop, raster, rays, neon, cloud, sort, strata };
+export const FINISH_THUMBS: Record<string, string> = { balance, colour, feedback, flat, glow, gradient, key, led, chars, tiles, liquid, lumaWarp, mirror, polar, print, split, time, tone, warp, vhs, drop, crt, jpeg, databend, mosh, pop, raster, rays, neon, cloud, sort, strata, maze, chrome, blocks, arc, bokeh, cutup, shatter, rain, track, punch };

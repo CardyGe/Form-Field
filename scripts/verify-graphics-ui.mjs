@@ -54,7 +54,7 @@ try{
   await effectsTab(page).click();
   for(const name of ['Neon trails','Mirror','Glow'])await openFinish(page,name);
   await openFinish(page);await page.getByRole('button',{name:'Add effect',exact:true}).click();
-  assert.equal(await page.locator('.fx-add').count(),32,'the whole finish list on a pattern');
+  assert.equal(await page.locator('.fx-add').count(),42,'the whole finish list on a pattern');
   await page.screenshot({path:path.join(out,'graphics-finishes.png')});
   await createChip(page,'Instruments');await page.getByRole('button',{name:'Add Meridian',exact:true}).click();
   await createChip(page,'Presets');await page.getByRole('combobox',{name:'Preset library filter',exact:true}).selectOption('finish');

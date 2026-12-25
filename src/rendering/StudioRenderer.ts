@@ -49,6 +49,8 @@ import { StrataPass } from './StrataPass';
 import { DatamoshPass } from './DatamoshPass';
 import { DepthPass } from './DepthPass';
 import { NeonPass } from './NeonPass';
+import { EXTRAS, activeExtras, extraActive, extrasActive, type ExtraId } from './extras';
+import { EXTRA_PASSES, type ExtraPass } from './extras/index';
 import { pointsActive, depthActive, neonActive, popActive, rasterActive, raysActive } from './depth';
 import { moshActive, moshKey, supportsMosh } from './datamosh';
 import { GLYPH_PX, GLYPH_SPREAD, buildGlyphAtlas } from './glyph-atlas';
@@ -183,7 +185,7 @@ const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 
 /** Whether a layer draws into the smoothed target. Fold looks change along the frame's diagonal without it. */
 /** Finishes that read the frame around a pixel: a Graphic Pattern, kept as one repeating tile, must be laid into the frame for them. */
 const framesPattern = (l: Layer): boolean => feedbackActive(l) || slitActive(l) || warpActive(l) || strataActive(l) || lensActive(l) || sortActive(l) ||
-  depthActive(l) || tilesActive(l) || signalActive(l) || glowActive(l) || printActive(l);
+  depthActive(l) || tilesActive(l) || signalActive(l) || glowActive(l) || printActive(l) || extrasActive(l);
 const drawsSolid = (layer: Layer) => SOLID_KINDS.has(layer.kind) || layer.kind === 'surface' && layer.params.style === SURFACE_FOLD;
 /** An effect's targets are kept this long after its last use: a link can rest an amount at zero between beats. */
 const REST_MS = 5000;
@@ -368,6 +370,8 @@ export class StudioRenderer {
   private mosh: DatamoshPass | null = null;
   private depth: DepthPass | null = null;
   private neon: NeonPass | null = null;
+  private readonly extras: Partial<Record<ExtraId, ExtraPass>> = {};
+  private readonly extra = (id: ExtraId): ExtraPass => this.extras[id] ??= EXTRA_PASSES[id]();
   private readonly strataHolds = new Map<string, StrataHold>();
   private readonly warp = material(warpFragment, {
     uSource: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uAspect: { value: 1 }, uSeed: { value: 0 },
@@ -911,6 +915,7 @@ export class StudioRenderer {
     if (revision === this.prepareRevision && shown(depthActive)) await this.compileAhead([
       ...(shown(popActive) ? depth().popPrograms : []), ...(shown(rasterActive) ? depth().rasterPrograms : []), ...(shown(raysActive) ? depth().rayPrograms : []),
       ...(shown(pointsActive) ? [...depth().pointsPrograms, ...(this.halos.cloud ??= new HaloPass()).programs] : []), ...(shown(neonActive) ? [...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs] : [])]);
+    if (revision === this.prepareRevision && shown(extrasActive)) await this.compileAhead(EXTRAS.filter(e => shown(layer => extraActive(layer, e.id))).flatMap(e => this.extra(e.id).programs));
     this.assertUsable();
     for (const layer of project.layers) if (layer.visible && layer.kind === 'oil' && number(layer, 'layout', 0) < 2.5 && revision === this.prepareRevision) {
       await this.oilPattern.warm(oilPatternSeed(layer), () => new Promise(resolve => setTimeout(resolve, 4)),
@@ -1023,6 +1028,7 @@ export class StudioRenderer {
     { keys: ['pointsAmount'], takes: () => true, passes: () => colour(...(this.depth ??= new DepthPass()).pointsPrograms, ...(this.halos.cloud ??= new HaloPass()).programs) },
     { keys: ['neonAmount'], takes: () => true, passes: () => colour(...(this.neon ??= new NeonPass()).programs, ...(this.halos.neon ??= new HaloPass()).programs) },
     { keys: ['rayAmount'], takes: () => true, passes: () => colour(...(this.depth ??= new DepthPass()).rayPrograms) },
+    ...EXTRAS.map((e): Finish => ({ keys: [e.keys[0]], takes: () => true, passes: () => colour(...this.extra(e.id).programs) })),
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === 0, passes: () => colour(this.slit) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && timeMode(layer.params.slitMode) === TIME_MEDIAN, passes: () => colour(this.copy, this.timeMedian) },
     { keys: ['slitShift'], takes: layer => supportsSlitScan(layer) && ![0, TIME_MEDIAN].includes(timeMode(layer.params.slitMode)), passes: () => colour(this.timeGather) },
@@ -1605,7 +1611,9 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       const lensed = lensActive(original) ? this.lensSource(original, layer, strata, wrapped, width, height) : strata;
       const sorted = sortActive(original) ? this.sortSource(original, layer, lensed, wrapped, width, height) : lensed;
       const deep = depthActive(original) ? this.depthSource(original, layer, sorted, wrapped, width, height) : sorted;
-      const finished = tilesActive(original) ? this.tileSource(original, layer, deep, wrapped, width, height) : deep;
+      const extras = activeExtras(original), made = this.extraSource(extras.filter(e => !e.late), layer, deep, wrapped, width, height);
+      const celled = tilesActive(original) ? this.tileSource(original, layer, made, wrapped, width, height) : made;
+      const finished = this.extraSource(extras.filter(e => e.late), layer, celled, wrapped, width, height);
       const signalled = signalActive(original) ? this.signalSource(original, layer, finished, wrapped, width, height) : finished;
       // Exports always use the full compositor; a live untouched Smoke Cloud does not need its cost at 4K.
       // A layer with a tile amount above zero is not untouched, so only the plain source reaches this path.
@@ -1880,6 +1888,13 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // An animated amount can rest at zero, where there is nothing to do.
     if (settings.amount <= 0) return source;
     return (this.strata ??= new StrataPass()).render(source, settings, width, height, this.maxTargetSize, (m, t) => this.draw(m, t));
+  }
+
+  /** The effects of ./extras, in their own order. An animated amount can rest at zero, where there is nothing to do. */
+  private extraSource(extras: ReturnType<typeof activeExtras>, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    for (const e of extras) if ((layer.params[e.keys[0]] ?? 0) > 0)
+      source = this.extra(e.id).render({ source, p: layer.params, palette: layer.palette, phase, width, height, draw: (m, t) => this.draw(m, t) });
+    return source;
   }
 
   /** Depth, Raster lines, Point cloud, Neon trails, then Light rays: on the layer's own colours, before anything rebuilds it from cells or damages its signal. */
@@ -2753,6 +2768,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.depth?.release(); this.neon?.release();
       for (const of of ['cloud', 'neon'] as const) { this.halos[of]?.dispose(); this.halos[of] = undefined; }
     });
+    for (const e of EXTRAS) this.rest(`extra:${e.id}`, !!this.extras[e.id] && unused(layer => extraActive(layer, e.id)), () => this.extras[e.id]?.release());
     this.rest('strata', !!this.strata && unused(strataActive), () => this.strata?.release());
     this.rest('sort', !!this.sortTargets && unused(sortActive), () => this.releaseSort());
     this.rest('solid', !!this.solid && unused(drawsSolid), () => { this.solid?.dispose(); this.solid = null; });
@@ -2952,6 +2968,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     for (const output of this.signalTargets ?? []) output.dispose();
     for (const halo of Object.values(this.halos)) halo?.dispose();
     this.neon?.dispose(); this.neon = null;
+    for (const e of EXTRAS) { this.extras[e.id]?.dispose(); delete this.extras[e.id]; }
     this.signalTargets = null; this.vhs.dispose(); this.drop.dispose(); this.crt.dispose(); this.databend.dispose();
     this.releaseJpeg();
     for (const program of [this.jpegRows, this.jpegColumns, this.jpegColumnsInverse, this.jpegRowsInverse]) program.dispose();
