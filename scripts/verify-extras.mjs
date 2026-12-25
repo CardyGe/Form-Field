@@ -45,7 +45,7 @@ try {
       // The settings that count whole things per loop, at none: what is left has to close as well.
       const none = Object.fromEntries(m.EXTRA_PARAMETERS.filter(d => e.keys.includes(d.key) && d.section === 'Motion' && d.step === 1 && d.min <= 0).map(d => [d.key, 0]));
       const still = make('scope', { ...Object.fromEntries(m.EXTRA_PARAMETERS.filter(d => e.keys.includes(d.key) && d.section !== 'Shape' && d.max === 1 && !(d.key in none)).map(d => [d.key, 1])), ...none, ...(e.id === 'punch' ? { punchShake: 1, punchRoll: 1 } : {}), [amount]: 1 });
-      rows.push({ id: e.id, name: 'none per loop', kind: 'scope', loop: apart(await px(still, 0), await px(still, TAU)).most, near: apart(await px(still, TAU - .002), await px(still, .002)).mean });
+      rows.push({ id: e.id, name: 'none per loop', kind: 'scope', loop: apart(await px(still, 0), await px(still, TAU)).most, near: apart(await px(still, TAU - .002), await px(still, .002)).mean, step: apart(await px(still, 1.298), await px(still, 1.302)).mean });
       // A see-through layer: where there was nothing, an effect that draws no light of its own adds nothing.
       const clear = make('scope', { [amount]: 1, backgroundOpacity: 0 }, true), a = await px(clear, 1.3), before = await px(make('scope', { backgroundOpacity: 0 }, true), 1.3);
       const covered = d => { let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i]; return n / (d.length / 4) / 255; };
@@ -54,8 +54,8 @@ try {
     return rows;
   }, only);
   assert.deepEqual(errors, []);
-  for (const r of rows) console.log(`${r.id} ${r.name}`.padEnd(26), r.kind.padEnd(8), 'full' in r ? `off ${r.off}  at 1% ${r.hint.toFixed(2)}  full ${r.full.toFixed(1)}  loop ${r.loop}  order ${r.order}  4K ${r.big.toFixed(2)}` : 'near' in r ? `loop ${r.loop}  across the seam ${r.near.toFixed(2)}` : `covers ${r.before.toFixed(3)} -> ${r.after.toFixed(3)}`);
-  const bad = rows.filter(r => 'full' in r && (r.off > 0 || r.loop > 1 || r.order > 0 || r.big > 6 || r.hint > 4) || 'near' in r && (r.loop > 1 || r.near > 3));
+  for (const r of rows) console.log(`${r.id} ${r.name}`.padEnd(26), r.kind.padEnd(8), 'full' in r ? `off ${r.off}  at 1% ${r.hint.toFixed(2)}  full ${r.full.toFixed(1)}  loop ${r.loop}  order ${r.order}  4K ${r.big.toFixed(2)}` : 'near' in r ? `loop ${r.loop}  across the seam ${r.near.toFixed(2)}, elsewhere ${r.step.toFixed(2)}` : `covers ${r.before.toFixed(3)} -> ${r.after.toFixed(3)}`);
+  const bad = rows.filter(r => 'full' in r && (r.off > 0 || r.loop > 1 || r.order > 0 || r.big > 6 || r.hint > 4) || 'near' in r && (r.loop > 1 || r.near > r.step * 2 + 1));
   assert.deepEqual(bad, [], 'Each is still when off, gentle at first, closes its loop and keeps its look at 4K.');
   console.log(`${rows.length} cases passed`);
 } finally { await app.close(); }

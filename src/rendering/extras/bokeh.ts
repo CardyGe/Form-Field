@@ -20,13 +20,16 @@ void main() {
   for (int n = 0; n < 3; n++) {
     float k = float(n), grid = uMany * (n == 0 ? .55 : n == 1 ? .85 : 1.4); mat2 way = spin(k * 1.1 + .3);
     vec2 g = way * p * grid, cell = floor(g);
+    // No light on this sheet opens wider, so most are passed over before the picture is read.
+    float reach = uSize * .95 * sqrt(uAmount) * .84 + uPixel * grid * 1.5;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       vec2 i = cell + vec2(float(x), float(y)), a = hash2(i + k * 57.), b = hash2(i + k * 57. + 500.);
       vec2 mid = i + .5 + (a - .5) * .5 + uDrift * .22 * vec2(cos(uPhase + b.x * TAU), sin(uPhase * (b.y > .5 ? 1. : -1.) + a.x * TAU));
       vec2 at = mid / grid * way / vec2(uAspect, 1.) + .5;
+      vec2 d = g - mid; if (dot(d, d) > reach * reach) continue;
       if (at.x < 0. || at.y < 0. || at.x > 1. || at.y > 1.) continue;
       vec4 c = texture2D(uNear, at); float v = value(c.rgb), on = smoothstep(uFrom, uFrom + .25, v); if (on <= 0.) continue;
-      float r = uSize * (.45 + .5 * b.y) * (.55 + .45 * v) * sqrt(uAmount) * .84; vec2 d = g - mid;
+      float r = uSize * (.45 + .5 * b.y) * (.55 + .45 * v) * sqrt(uAmount) * .84;
       float turn = uTurn - k * 1.1 - .3, l = length(d) / max(r * opening(atan(d.y, d.x) + turn), 1e-4), soft = uPixel * grid / max(r, 1e-3) * 1.5;
       float body = smoothstep(1. + soft, 1. - soft, l) * mix(1., .3 + 1.5 * smoothstep(.72, .97, l), uRing);
       float blink = 1. - uTwinkle * (.5 + .5 * sin(uPhase * floor(2. + b.x * 5.) + a.y * TAU));
