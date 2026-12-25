@@ -45,7 +45,7 @@ export function LiveEffectsRack({ rack: { layer, definitions, edit, open, setOpe
   const link = (d: ParameterDefinition): ParamLinkApi | null => {
     const own = layerLink(layer, d.key);
     if ((still(d) && !own) || !reactable(d).ok) return null;
-    return { target: `camera.effect.${d.key}`, links: own ? [own] : [], engine, disabled: locked, onStart,
+    return { target: `camera.effect.${d.key}`, links: own ? [own] : [], engine, disabled: locked, bodies: true, onStart,
       onAdd: input => edit(l => setLayerLink(l, d.key, linkFor(newItemId('link'), input, d.key, ''))), onClear: () => edit(l => setLayerLink(l, d.key, null)) };
   };
   return <ParamLinks.Provider value={link}><div className="map-effect-settings">

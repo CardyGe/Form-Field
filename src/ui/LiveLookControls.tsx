@@ -63,7 +63,7 @@ export function liveLinks(s: LiveSettings, update: Update, engine: ReactivityEng
   };
   const reactFor: ReactFor = (target: string) => {
     const linked = s.links.filter(l => l.target === target);
-    return { target, linked: linked.length, engine, onStart,
+    return { target, linked: linked.length, engine, bodies: true, onStart,
       onAdd: (input: string) => setLinks(links => [...links, linkFor(newItemId('link'), input, target, '')]),
       onStop: () => setLinks(links => links.filter(l => l.target !== target)) };
   };
@@ -234,7 +234,7 @@ export function LiveReactSection({ s, links, engine, meter, onStart }: { s: Live
           <ReactDevices engine={engine} meter={meter} onStart={onStart} />
           <div className="live-starts" role="group" aria-label="Reactions">{(Object.keys(LIVE_REACTIONS) as LiveReaction[]).map(r =>
             <button key={r} className="text-button" title={`Adds a link for ${LOOK_LABELS[s.look]}; adjust it below`} onClick={() => addReaction(r)}>{LIVE_REACTIONS[r].label}</button>)}</div>
-          {s.links.map(link => <LinkRow key={link.id} link={link} engine={engine} targets={liveTargetOptions(s.look)} targetLabel={liveTargetRange(link.target)?.label ?? 'Missing'}
+          {s.links.map(link => <LinkRow key={link.id} bodies link={link} engine={engine} targets={liveTargetOptions(s.look)} targetLabel={liveTargetRange(link.target)?.label ?? 'Missing'}
             onChange={change => setLinks(links => links.map(l => l.id === link.id ? { ...l, ...change } : l))} onRemove={() => setLinks(links => links.filter(l => l.id !== link.id))} />)}
           {!s.links.length && <p className="live-note">Nothing reacts yet. Use ∿ beside a slider, or a reaction above.</p>}
   </>;

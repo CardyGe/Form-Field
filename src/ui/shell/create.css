@@ -228,6 +228,7 @@
   .param-link-button:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
   .param-link-button[aria-expanded="true"] { background: var(--ff-raised); color: var(--ff-text); }
   .param-link-button.on.sound { color: var(--ff-sound); }
+  .param-link-button.on.body { color: var(--ff-accent); }
   .param-link-button.on.midi { color: var(--ff-midi); }
   .param-link-button.on.beat { color: var(--ff-text); }
   .param-link-button:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 0; }
@@ -238,6 +239,7 @@
   .param-link-menu button:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
   .param-link-menu button:active { background: var(--ff-line2); }
   .param-link-menu button.on { color: var(--ff-midi); }
+  .param-link-menu button.first { border-top: 1px solid var(--ff-line2); border-radius: 0 0 3px 3px; }
   .param-link-menu button.clear { color: var(--ff-muted); border-top: 1px solid var(--ff-line2); border-radius: 0 0 3px 3px; }
 }
 

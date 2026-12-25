@@ -1,5 +1,5 @@
 // Plays a video through Camera as a show would: the real person finder, the real depth helper and the real looks, at full speed.
-// Run: node scripts/play-depth-looks.mjs <video> --looks=statue,scan [--at=2,4] [--set='{"lamps":1}'] [--start=2] [--reverse] [--empty-depth] [--name=x] [--load=1080]
+// Run: node scripts/play-depth-looks.mjs <video> --looks=statue,scan [--at=2,4] [--set='{"lamps":1}'] [--start=2] [--effects='{"params":{"glowMix":0.6}}'] [--links='[["body.up","live.feed.tint",1]]'] [--reverse] [--empty-depth] [--name=x] [--load=1080]
 // Writes work/depth/<name>/<look>-<seconds>.png and prints how fast it ran.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -41,22 +41,25 @@ try {
     window.play = { m, canvas, stage, settings, file: document.querySelector('input').files[0] };
   }, Number(option('load', '1080')));
   for (const look of looks) {
-    const shots = await page.evaluate(async ({ look, at, set, start, reverse }) => {
+    const shots = await page.evaluate(async ({ look, at, set, start, reverse, effects, links }) => {
       const { m, canvas, stage, settings, file } = window.play;
       settings.look = look; settings.reverse.on = reverse;
       if (m.isLibrary(look)) { const s = m.libraryLook(look).starts[start]; Object.assign(settings[look], m.startValues(look, s), { palette: [...s.palette ?? m.libraryLook(look).palette] }); }
-      Object.assign(settings[look], set); stage.apply({ ...settings }, file);
+      Object.assign(settings[look], set); settings.effects = { params: {}, on: 'all', ...effects };
+      settings.links = links.map(([input, target, amount], i) => ({ id: `l${i}`, input, target, mode: 'modulate', amount, low: 0, high: 1, attackMs: 80, releaseMs: 350, on: true, name: '' })); stage.apply({ ...settings }, file);
       const wait = ms => new Promise(r => setTimeout(r, ms)), begun = performance.now(), out = [];
       for (let i = 0; i < 300 && !(stage.renderer.peopleDiagnostics().ready && stage.renderer.depthDiagnostics().presence >= 1); i++) await wait(20);
       const ready = performance.now() - begun, from = performance.now(), before = stage.renderer.depthDiagnostics().found, masks = stage.renderer.peopleDiagnostics().masks; window.__studioTest.liveFrames.mark();
+      const body = [], watch = setInterval(() => { const b = stage.renderer.bodies?.signals; if (b) body.push(Object.values(b).map(v => +v.toFixed(2)).join('/')); }, 500);
       for (const t of at) {
         await wait(Math.max(0, from + t * 1000 - performance.now()));
         const copy = new OffscreenCanvas(960, 540), g = copy.getContext('2d'); g.drawImage(canvas, 0, 0, 960, 540);
         const bytes = new Uint8Array(await (await copy.convertToBlob({ type: 'image/png' })).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); out.push(btoa(s));
       }
+      clearInterval(watch);
       const seconds = (performance.now() - from) / 1000, d = stage.renderer.depthDiagnostics(), f = window.__studioTest.liveFrames.read();
-      return { out, report: { ready: Math.round(ready), fps: Math.round(f.fps), p99: +f.p99Ms.toFixed(1), depthPerSecond: Math.round((d.found - before) / seconds), masksPerSecond: Math.round((stage.renderer.peopleDiagnostics().masks - masks) / seconds), depth: d } };
-    }, { look, at, set: JSON.parse(option('set', '{}')), start: Number(option('start', '0')), reverse: has('reverse') });
+      return { out, report: { ready: Math.round(ready), fps: Math.round(f.fps), p99: +f.p99Ms.toFixed(1), depthPerSecond: Math.round((d.found - before) / seconds), masksPerSecond: Math.round((stage.renderer.peopleDiagnostics().masks - masks) / seconds), depth: d, ...(body.length ? { body } : {}) } };
+    }, { look, at, set: JSON.parse(option('set', '{}')), start: Number(option('start', '0')), reverse: has('reverse'), effects: JSON.parse(option('effects', '{}')), links: JSON.parse(option('links', '[]')) });
     for (const [i, png] of shots.out.entries()) await fs.writeFile(path.join(out, `${look}-${at[i]}.png`), Buffer.from(png, 'base64'));
     console.log(look, JSON.stringify(shots.report));
   }

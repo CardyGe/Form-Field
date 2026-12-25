@@ -157,6 +157,7 @@
 .react-to summary:hover { color: var(--ink); background: rgba(255,255,255,0.06); }
 .react-to.on summary { color: var(--accent); }
 .react-to-menu { position: absolute; right: 0; top: 24px; z-index: 30; display: grid; min-width: 150px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+.react-to-menu .first { border-top: 1px solid var(--line); }
 .react-to-menu .text-button { justify-content: flex-start; text-align: left; }
 .react-panel { display: grid; gap: 8px; }
 .react-devices { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }

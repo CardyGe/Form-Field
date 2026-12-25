@@ -5,6 +5,7 @@
  */
 import { ELECTRIC, HOT_SIGNAL, NEON_STRATA } from '../core/palettes';
 import type { Link } from '../react/links';
+import { isBodySignal } from '../react/signals';
 import { readLiveLink, MAX_LIVE_LINKS } from './modulate';
 import { validateReliefPalette, type ReliefPaletteName } from './relief-palettes';
 import { defaultMorphParams, validateMorphParams, type MorphParams } from '../morphogen/params';
@@ -409,9 +410,12 @@ export function chooseDisplay(displays: { id: number; primary: boolean }[], curr
   return (displays.find(d => !d.primary) ?? displays[0])?.id ?? null;
 }
 
+/** A link listens to the people in front of the camera. */
+export const followsBodies = (settings: LiveSettings): boolean => [...settings.links, ...settings.effects.links ?? []].some(l => l.on && isBodySignal(l.input));
+
 /** Kaleidoscope folds a video file as it is; Signal and Strata find people when they remove the background; Meridian always looks for people. */
 export function usesPeople(settings: LiveSettings): boolean {
-  return settings.reverse.on || settings.effects.on !== 'all' || isLibrary(settings.look) || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
+  return settings.reverse.on || followsBodies(settings) || settings.effects.on !== 'all' || isLibrary(settings.look) || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
 
 /** Looks that want to know how near things are. */

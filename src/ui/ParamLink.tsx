@@ -6,12 +6,15 @@
 import { createContext, useEffect, useRef, useState } from 'react';
 import type { ReactivityEngine } from '../react/engine';
 import type { Link } from '../react/links';
+import { BODY_SIGNALS, isBodySignal } from '../react/signals';
 import type { ParameterDefinition } from '../shared/types';
 import { startLearning, stopLearning, stopLearningFor, useLearning } from './react-learn';
 import { LINK_KIND_LETTER, LINK_KIND_NAME, linkState } from './param-link';
 
 export interface ParamLinkApi {
   target: string; links: readonly Link[]; engine: ReactivityEngine | null; disabled?: boolean;
+  /** Camera: people in front of it can move this too. */
+  bodies?: boolean;
   onStart: () => ReactivityEngine | void; onAdd: (input: string) => void; onClear: () => void;
 }
 /** Gives each row its link, or null where the setting cannot be linked. Rows outside a provider show no ~. */
@@ -32,7 +35,7 @@ export function ParamLinkButton({ label, api }: { label: string; api: ParamLinkA
     window.addEventListener('pointerdown', away);
     return () => window.removeEventListener('pointerdown', away);
   }, [open]);
-  const pick = (input: string) => { api.onStart(); api.onAdd(input); close(true); };
+  const pick = (input: string) => { if (!isBodySignal(input)) api.onStart(); api.onAdd(input); close(true); };
   const move = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.stopPropagation(); close(true); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -49,6 +52,7 @@ export function ParamLinkButton({ label, api }: { label: string; api: ParamLinkA
       <button type="button" role="menuitem" onClick={() => pick('beat.pulse')}>Beat</button>
       <button type="button" role="menuitem" className={learning ? 'on' : ''}
         onClick={() => { const e = api.onStart() ?? api.engine; if (!e) return; if (learning) stopLearning(); else startLearning(e, learnKey, input => { api.onAdd(input); close(true); }); }}>{learning ? 'Move a control…' : 'MIDI (learn)'}</button>
+      {api.bodies && BODY_SIGNALS.map(([input, name], i) => <button key={input} type="button" role="menuitem" className={i ? undefined : 'first'} onClick={() => pick(input)}>{name}</button>)}
       {count > 0 && <button type="button" role="menuitem" className="clear" onClick={() => { api.onClear(); close(true); }}>Clear</button>}
     </div>}
   </span>;

@@ -9,6 +9,7 @@ import { reactivity, type ReactivityEngine } from '../react/engine';
 import { MIDIMIX_MAP, midimixInputs } from '../morphogen/midimix-map';
 import { useMorphogenMidimix } from './useMorphogenMidimix';
 import { MeterStore } from '../react/meter';
+import { isBodySignal } from '../react/signals';
 import { performService } from '../perform/service';
 import { heardSignals, onlySignals } from '../live/heard';
 import { libraryHears } from '../live/library';
@@ -191,7 +192,7 @@ export function useLive(onError: (message: string) => void) {
   const morphogen = settings?.look === 'morphogen';
   const midimix = useMorphogenMidimix(morphogen, () => stage.current?.renderer.midimix);
   const music = followsMusic(settings), hears = libraryHears(settings);
-  const reacts = links.some(l => l.on) || morphogen || music || hears.length > 0;
+  const reacts = links.some(l => l.on && !isBodySignal(l.input)) || morphogen || music || hears.length > 0;
   const [panelOpen, setPanelOpen] = useState(false);
   const [engine, setEngine] = useState<ReactivityEngine | null>(null);
   const meter = useMemo(() => new MeterStore(), []);

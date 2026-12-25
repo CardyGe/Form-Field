@@ -4,6 +4,7 @@
  */
 import { createLayer, readLayerEffects, visibleParameterDefinitions, type LayerEffects } from '../core/project';
 import { SLIT_KEYS } from '../core/finishing';
+import { isBodySignal } from '../react/signals';
 import type { LiveSettings } from './settings';
 import type { Layer, ParameterDefinition, Project } from '../shared/types';
 
@@ -23,8 +24,8 @@ const REST = Object.fromEntries(visibleParameterDefinitions(BASE).map(d => [d.ke
 
 export const defaultEffects = (): LiveEffects => ({ params: {}, on: 'all' });
 export const hasEffects = (effects: LiveEffects): boolean => !!effects.rack || Object.keys(effects.params).length > 0;
-/** What the effects' own links listen to. */
-export const effectInputs = (effects: LiveEffects | undefined): string[] => effects?.links?.filter(l => l.on).map(l => l.input) ?? [];
+/** What the effects' own links listen to, apart from the people, who are read where Camera is drawn. */
+export const effectInputs = (effects: LiveEffects | undefined): string[] => effects?.links?.filter(l => l.on && !isBodySignal(l.input)).map(l => l.input) ?? [];
 
 /** The colours effects that recolour take: the look's own. */
 export function effectsPalette(settings: LiveSettings): readonly string[] {

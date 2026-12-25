@@ -1,7 +1,7 @@
 /**
  * Signals: what the sound, the beat, the tempo clock and MIDI are doing this frame, as numbers by name:
  * audio.level, audio.bass, audio.mids, audio.highs (0..1); audio.band.0 to audio.band.15, low to high (0..1); beat.pulse (0..1), beat.count (detected onsets); tempo.phase (0..1), tempo.beat (count),
- * tempo.bpm; midi.cc.<channel>.<number> (0..1); midi.note.<channel>.<number> (velocity 0..1, 0 when off).
+ * tempo.bpm; body.<name> (0..1), what people in front of Camera do, made where Camera is drawn; midi.cc.<channel>.<number> (0..1); midi.note.<channel>.<number> (velocity 0..1, 0 when off).
  */
 export type Signals = Record<string, number>;
 /** An output that has heard nothing for this long lets go of the last signals: the operator page may have crashed mid-beat. */
@@ -22,8 +22,13 @@ export const SOUND_SIGNALS = [
   ['audio.bass', 'Bass'], ['audio.mids', 'Mids'], ['audio.highs', 'Highs'], ['audio.level', 'Level'],
   ['beat.pulse', 'Beat'], ['tempo.phase', 'Tempo (each beat)'],
 ] as const;
+/** What people in front of the camera do. Only Camera has these. */
+export const BODY_SIGNALS = [
+  ['body.move', 'Movement'], ['body.up', 'Reach up'], ['body.wide', 'Arms out'], ['body.side', 'Side to side'], ['body.near', 'Closeness'],
+] as const;
+export const isBodySignal = (id: string): boolean => id.startsWith('body.');
 export function signalLabel(id: string): string {
-  const sound = SOUND_SIGNALS.find(([k]) => k === id);
+  const sound = [...SOUND_SIGNALS, ...BODY_SIGNALS].find(([k]) => k === id);
   if (sound) return sound[1];
   const m = id.match(/^midi\.(cc|note)\.(\d+)\.(\d+)$/);
   if (m) return m[1] === 'cc' ? `MIDI control ${m[3]} (ch ${m[2]})` : `MIDI note ${m[3]} (ch ${m[2]})`;

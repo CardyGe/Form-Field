@@ -388,6 +388,23 @@ try {
     });
     console.log('      ' + JSON.stringify(r)); assert.ok(r.before < r.plain * .8 && Math.abs(r.after - r.before) < r.before * .15 + 2 && !r.failed && !r.gl);
   });
+  await check('people: reaching, moving and stepping aside drive a slider and an effect, and nobody lets them rest', async () => {
+    const r = await page.evaluate(async () => {
+      const link = (id, input, target, amount) => ({ id, input, target, mode: 'modulate', amount, low: 0, high: 1, attackMs: 0, releaseMs: 0, on: true, name: '' });
+      const { source, renderer } = window.live.make(s => { s.look = 'feed'; s.mirror = false; s.links = [link('a', 'body.near', 'live.feed.tint', 1)]; }, { figure: true });
+      // Real time passes between frames, so the small picture of the people comes back.
+      const run = async (n, each = () => {}) => { for (let i = 0; i < n; i++) { window.live.run(1); await new Promise(done => setTimeout(done, 4)); each({ ...renderer.bodies.signals }); } };
+      await run(90); source.standing = true; await run(240); const still = { ...renderer.bodies.signals }, tint = renderer.drawn.feed.tint, set = renderer.settings.feed.tint;
+      source.standing = false; source.signalDemo = true; const seen = []; await run(420, s => seen.push([s, source.figurePlace().x]));
+      const most = key => Math.max(...seen.map(([s]) => s[key])), side = Math.max(...seen.slice(60).map(([s, x]) => Math.abs(s['body.side'] - x)));
+      window.fx.set({ params: { tonePivot: .3 }, links: [link('b', 'body.near', 'exposure', -1)] }); await window.fx.built(); await run(20); const linked = window.fx.shot(); window.fx.set({ params: { tonePivot: .3 } }); const moved = window.fx.apart(linked, window.fx.shot()).mean;
+      source.drawPeople = () => {}; await run(120); const nobody = { ...renderer.bodies.signals }, back = renderer.drawn.feed.tint;
+      renderer.settings = { ...renderer.settings, links: [] }; window.live.run(2);
+      return { still, tint, set, move: most('body.move'), up: most('body.up'), wide: most('body.wide'), side, moved, nobody, back, stopped: renderer.bodies === null, gl: renderer.renderer.getContext().getError() };
+    });
+    console.log('      ' + JSON.stringify(r)); assert.ok(r.still['body.up'] < .15 && r.still['body.wide'] < .15 && r.still['body.near'] > .2);
+    assert.ok(r.tint > r.set + .2 && r.move > .3 && r.up > .3 && r.wide > .3 && r.side < .15 && r.moved > 2 && Math.abs(r.back - r.set) < .01 && r.nobody['body.near'] === 0 && r.stopped && !r.gl);
+  });
   await check('effects: four heavy ones over a depth look draw a 1080 frame in time', async () => {
     const r = await page.evaluate(async () => {
       const c = window.live.make(s => { s.look = 'statue'; s.quality = 1080; }, { figure: true }); c.source.crowd = 'eight'; window.live.run(60);

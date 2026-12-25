@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { Passes } from './passes';
 import { capStep } from './maths';
-import { defaultLiveSettings, type LiveSettings } from './settings';
+import { defaultLiveSettings, followsBodies, type LiveSettings } from './settings';
 import type { FrameSource } from './look';
 import type { MaskProvider } from './MaskProvider';
 import type { DepthProvider } from './DepthProvider';
@@ -51,6 +51,7 @@ import { personGLSL } from './Lit';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
 import type { Signals } from '../react/signals';
+import { Bodies } from './Bodies';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope, strata: Strata, bender: Bender,
@@ -114,6 +115,9 @@ export class LiveRenderer {
   /** This frame's sound, beat, tempo and MIDI; the settings' links read them. */
   signals: Signals = {};
   private readonly modulator = new LiveModulator();
+  /** What the people are doing, while a link listens to them. */
+  private bodies: Bodies | null = null;
+  private heard: Signals = {};
   /** The settings the last frame was drawn with (links applied), for the scripted checks. */
   drawn: LiveSettings = this.settings;
   /** The others are the operator's setup views. The artwork window never uses them. */
@@ -260,7 +264,7 @@ export class LiveRenderer {
       const colours = effectsPalette(this.settings), palette = colours.join();
       const e = this.effects ??= { studio: new StudioRenderer(this.canvas, this.renderer), from: null, palette: '', project: null, part: null, mixed: null };
       if (e.from !== from || e.palette !== palette) { e.from = from; e.palette = palette; e.project = effectsProject(from, colours); }
-      const treated = e.studio.treat(e.project!, image, this.time % EFFECTS_LOOP / EFFECTS_LOOP * Math.PI * 2, this.width, this.height, { signals: this.signals, now: performance.now() });
+      const treated = e.studio.treat(e.project!, image, this.time % EFFECTS_LOOP / EFFECTS_LOOP * Math.PI * 2, this.width, this.height, { signals: this.heard, now: performance.now() });
       if (!treated || from.on === 'all') return treated ?? image;
       e.part ??= this.passes.material(partFragment, { uPlain: { value: null }, uTreated: { value: null }, uPeople: { value: null }, uDepth: { value: null }, uReady: { value: 1 }, uOn: { value: 1 } });
       e.mixed ??= this.passes.target(this.width, this.height);
@@ -333,8 +337,12 @@ export class LiveRenderer {
       return;
     }
     // The settings as set, with this frame's links applied to a copy. Everything below draws from the copy.
-    const settings = this.drawn = this.modulator.apply(this.settings, this.signals, step);
+    const follows = followsBodies(this.settings);
+    this.heard = follows && this.bodies ? { ...this.signals, ...this.bodies.signals } : this.signals;
+    const settings = this.drawn = this.modulator.apply(this.settings, this.heard, step);
     this.tracking.update(this.source, settings, step);
+    if (follows && !this.contextLost) (this.bodies ??= new Bodies(this.passes)).update(this.tracking, step);
+    else if (this.bodies) { this.bodies.dispose(); this.bodies = null; }
     this.learnWallOnce(settings);
     if (this.lookKind !== this.settings.look) {
       // Switching looks starts the new one fresh; each keeps its own settings.
@@ -627,7 +635,7 @@ export class LiveRenderer {
     this.stop(); this.disposed = true;
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
-    this.flashTarget?.dispose();
+    this.flashTarget?.dispose(); this.bodies?.dispose();
     for (const item of [this.final, this.trackingView, this.tracking, this.black, this.scratch]) item.dispose();
     this.shownPicture?.dispose();
     this.limiter?.dispose(); this.limitInput?.dispose(); this.checkImage = null;

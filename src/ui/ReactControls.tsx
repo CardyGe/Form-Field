@@ -7,7 +7,7 @@ import type { MeterStore } from '../react/meter';
 import type { ReactivityEngine } from '../react/engine';
 import { listAudioInputs, TEST_TONE } from '../react/audio';
 import { BPM_RANGE, type SavedTempoSource } from '../react/tempo';
-import { SOUND_SIGNALS, signalLabel, type Signals } from '../react/signals';
+import { BODY_SIGNALS, SOUND_SIGNALS, isBodySignal, signalLabel, type Signals } from '../react/signals';
 import type { Link } from '../react/links';
 import { startLearning, stopLearning, stopLearningFor, useLearning } from './react-learn';
 
@@ -114,7 +114,7 @@ function Range({ label, value, min, max, step, shown, onCommit }: { label: strin
 }
 
 /** One link: what it listens to, what it moves, how much and how smoothly. */
-export function LinkRow({ link, targetLabel, targets, engine, onChange, onRemove, note }: { link: Link; targetLabel: string; targets?: { target: string; label: string }[]; engine: ReactivityEngine | null; onChange: (change: Partial<Omit<Link, 'id'>>) => void; onRemove: () => void; note?: string }) {
+export function LinkRow({ link, targetLabel, targets, engine, onChange, onRemove, note, bodies = false }: { bodies?: boolean; link: Link; targetLabel: string; targets?: { target: string; label: string }[]; engine: ReactivityEngine | null; onChange: (change: Partial<Omit<Link, 'id'>>) => void; onRemove: () => void; note?: string }) {
   const pct = (v: number) => `${Math.round(v * 100)} %`, ms = (v: number) => `${Math.round(v)} ms`;
   return <details className="react-link" data-link={link.id}>
     <summary>
@@ -124,7 +124,7 @@ export function LinkRow({ link, targetLabel, targets, engine, onChange, onRemove
     </summary>
     {note && <p className="react-status warn">{note}</p>}
     <div className="react-link-body">
-      <InputSelect value={link.input} engine={engine} learnKey={`link:${link.id}`} onChange={input => onChange({ input })} />
+      <InputSelect value={link.input} engine={engine} learnKey={`link:${link.id}`} onChange={input => onChange({ input })} extra={bodies ? BODY_SIGNALS.map(([k, l]) => [k, l]) : undefined} />
       {targets && <label className="map-field">Moves<select aria-label="Moves" value={link.target} onChange={e => onChange({ target: e.target.value })}>
         {!targets.some(t => t.target === link.target) && <option value={link.target}>{targetLabel}</option>}
         {targets.map(t => <option key={t.target} value={t.target}>{t.label}</option>)}</select></label>}
@@ -144,7 +144,7 @@ export function LinkRow({ link, targetLabel, targets, engine, onChange, onRemove
  * The small button beside a slider: React to the bass, mids, highs, level, the beat, or a MIDI control (Learn).
  * Lit when something already drives the setting; then it also offers to stop.
  */
-export function ReactTo({ label, target, linked, engine, disabled = false, onStart, onAdd, onStop }: { label: string; target: string; linked: number; engine: ReactivityEngine | null; disabled?: boolean; onStart: () => ReactivityEngine | void; onAdd: (input: string) => void; onStop: () => void }) {
+export function ReactTo({ label, target, linked, engine, disabled = false, bodies = false, onStart, onAdd, onStop }: { bodies?: boolean; label: string; target: string; linked: number; engine: ReactivityEngine | null; disabled?: boolean; onStart: () => ReactivityEngine | void; onAdd: (input: string) => void; onStop: () => void }) {
   const box = useRef<HTMLDetailsElement>(null);
   const learnKey = `react-to:${target}`;
   const learning = useLearning() === learnKey;
@@ -158,11 +158,12 @@ export function ReactTo({ label, target, linked, engine, disabled = false, onSta
   }, []);
   if (disabled) return <span className={`react-to disabled ${linked ? 'on' : ''}`} title={`${label} is locked`} aria-hidden="true"><span className="react-to-icon">∿</span></span>;
   return <details ref={box} className={`react-to ${linked ? 'on' : ''}`} onToggle={e => { if (!e.currentTarget.open) stopLearningFor(learnKey); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
-    <summary aria-label={`React to… ${label}`} title={linked ? `${label}: driven by sound or MIDI` : `Make ${label} react to sound or MIDI`}>∿{linked > 1 ? linked : ''}</summary>
+    <summary aria-label={`React to… ${label}`} title={linked ? `${label}: driven by ${bodies ? 'people, ' : ''}sound or MIDI` : `Make ${label} react to ${bodies ? 'people, ' : ''}sound or MIDI`}>∿{linked > 1 ? linked : ''}</summary>
     <div className="react-to-menu" role="menu">
       {SOUND_SIGNALS.filter(([k]) => k !== 'tempo.phase').map(([k, l]) => <button key={k} role="menuitem" className="text-button" onClick={() => { onStart(); onAdd(k); close(); }}>{l}</button>)}
       <button role="menuitem" className={`text-button ${learning ? 'live-toggle on' : ''}`}
         onClick={() => { const e = onStart() ?? engine; if (!e) return; if (learning) stopLearning(); else startLearning(e, learnKey, input => { onAdd(input); close(); }); }}>{learning ? 'Move a control…' : 'MIDI: Learn'}</button>
+      {bodies && BODY_SIGNALS.map(([k, l], i) => <button key={k} role="menuitem" className={`text-button ${i ? '' : 'first'}`} onClick={() => { onAdd(k); close(); }}>{l}</button>)}
       {linked > 0 && <button role="menuitem" className="text-button danger-button" onClick={() => { onStop(); close(); }}>Stop reacting</button>}
     </div>
   </details>;
@@ -170,7 +171,7 @@ export function ReactTo({ label, target, linked, engine, disabled = false, onSta
 
 /** Defaults for a link added from a slider: modulate for sound, control (follow the knob) for MIDI. */
 export function linkFor(id: string, input: string, target: string, name: string): Link {
-  const midi = input.startsWith('midi.');
-  return { id, input, target, mode: midi ? 'control' : 'modulate', amount: input === 'beat.pulse' ? 0.35 : 0.3, low: 0, high: 1,
-    attackMs: input === 'beat.pulse' ? 0 : 20, releaseMs: input === 'beat.pulse' ? 150 : 200, on: true, name };
+  const midi = input.startsWith('midi.'), body = isBodySignal(input);
+  return { id, input, target, mode: midi ? 'control' : 'modulate', amount: input === 'beat.pulse' ? 0.35 : body ? 0.6 : 0.3, low: 0, high: 1,
+    attackMs: input === 'beat.pulse' ? 0 : body ? 80 : 20, releaseMs: input === 'beat.pulse' ? 150 : body ? 350 : 200, on: true, name };
 }
