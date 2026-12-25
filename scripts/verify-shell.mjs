@@ -535,7 +535,7 @@ try {
     await page.getByRole('region', { name: 'Perform', exact: true }).waitFor();
     const before = await view();
     assert.equal(before.running, false);
-    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 4 } });
+    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 44 } }); // the bar's bare edge, below the toolbar
     const bpmBefore = await topBpm();
     await tapSpace(500);
     await sleep(300);
@@ -598,7 +598,7 @@ try {
     const first = (await view()).launcher.playing[0];
     assert.notEqual(first, null);
     assert.equal(await flashing(), false, 'amber strip 1 is steady once its clip plays');
-    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 4 } });
+    await page.getByRole('region', { name: 'Perform', exact: true }).click({ position: { x: 4, y: 44 } }); // the bar's bare edge, below the toolbar
     await page.keyboard.down('Digit1');
     await waitFor(flashing, 'amber strip 1 to light');
     await snapshot('perform-amber');
