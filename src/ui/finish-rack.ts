@@ -9,7 +9,7 @@ import { moves, type Link } from '../react/links';
 import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
 import { supportsGlow } from '../rendering/bloom';
 import { GRADIENT_PALETTES } from '../rendering/colour-lens';
-import { KALEIDOSCOPE_INPUT } from '../core/project';
+import { KALEIDOSCOPE_INPUT, readParameterDefinitions } from '../core/project';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import { EXTRA_CHOICES, EXTRA_OF, type ExtraId } from '../rendering/extras';
 import { supportsMosh } from '../rendering/datamosh';
@@ -137,6 +137,8 @@ export function finishAmount(effect: FinishEffect): { key: string; usual: number
   return key ? { key, usual: usualAmounts(effect)[key] } : null;
 }
 
+/** What an effect's switch never touches: the snapshots of its dials. */
+const kept = (layer: Layer, id: string): RackEntry => { const snapshots = layer.rack?.[id]?.snapshots; return snapshots ? { snapshots } : {}; };
 const withRack = (layer: Layer, id: string, entry: RackEntry | null): Layer => {
   const { rack, ...rest } = layer, { [id]: _old, ...others } = rack ?? {};
   const next = entry ? { ...others, [id]: entry } : others;
@@ -161,14 +163,24 @@ export function toggleFinishEffect(layer: Layer, effect: FinishEffect, definitio
   if (on) {
     Object.assign(params, stored?.amounts ?? usualAmounts(effect));
     Object.assign(modulations, stored?.motion);
-    return withRack({ ...layer, params, modulations, ...links }, effect.id, {});
+    return withRack({ ...layer, params, modulations, ...links }, effect.id, kept(layer, effect.id));
   }
   const amounts: Record<string, number> = {}, motion: Record<string, Modulation> = {};
   for (const d of definitions) if (keys.includes(d.key)) {
     amounts[d.key] = params[d.key] ?? d.default; params[d.key] = d.default;
     if (modulations[d.key]) { motion[d.key] = modulations[d.key]; delete modulations[d.key]; }
   }
-  return withRack({ ...layer, params, modulations, ...links }, effect.id, { amounts, ...(Object.keys(motion).length ? { motion } : {}) });
+  return withRack({ ...layer, params, modulations, ...links }, effect.id, { ...kept(layer, effect.id), amounts, ...(Object.keys(motion).length ? { motion } : {}) });
+}
+
+/** Off by its switch, with a level kept to come back to. An effect only faded to 0 is not muted. */
+export function isMuted(layer: Pick<Layer, 'kind' | 'params' | 'modulations' | 'links' | 'rack'>, effect: FinishEffect): boolean {
+  return !!layer.rack?.[effect.id]?.amounts && !finishEffectOn(layer, effect, readParameterDefinitions(layer.kind));
+}
+/** The rack's M: like the switch, but an effect standing at 0% is muted at 0%, never brought in at its usual amount. */
+export function muteFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
+  if (isMuted(layer, effect) || finishEffectOn(layer, effect, definitions)) return toggleFinishEffect(layer, effect, definitions);
+  return withRack(layer, effect.id, { ...kept(layer, effect.id), amounts: Object.fromEntries(definitions.filter(d => switchKeys(effect).includes(d.key)).map(d => [d.key, layer.params[d.key] ?? d.default])) });
 }
 
 /** Turns effects on and off so that exactly these are on: every effect at once, or one alone. */

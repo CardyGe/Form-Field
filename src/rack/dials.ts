@@ -1,0 +1,184 @@
+/**
+ * The rack's devices and their dials: the instrument, each effect and the layer itself, with eight dials each, picked to
+ * be the settings worth playing. Pure. The MIDImix and the rack on screen both read their dials from here.
+ */
+import { DEFAULT_PINS } from '../core/default-pins';
+import { storeSnapshot, wander } from '../core/macros';
+import { MACRO_PINS_MAX, clampParameter, fineStep, readParameterDefinitions, snapParameter, visibleParameterDefinitions } from '../core/project';
+import { moves } from '../react/links';
+import type { Layer, LayerKind, MacroSlot, ParameterDefinition } from '../shared/types';
+import { FINISH_EFFECTS, finishAmount, finishRackEffects, hasPower, isMuted, type FinishEffect } from '../ui/finish-rack';
+
+export const DIAL_COUNT = 8;
+/** `src` is the instrument, `layer` the layer itself; anything else is an effect's id. */
+export type DeviceId = string;
+/** One setting a dial moves, and the stretch of its range it covers (0 to 1; `from` above `to` runs it backwards). */
+export interface DialTarget { key: string; from?: number; to?: number }
+export type Dial = DialTarget[];
+
+const LAYER = (key: string, label: string, min: number, max: number, def: number): ParameterDefinition => ({ key, label, min, max, step: .01, default: def, section: 'Shape' });
+export const LAYER_SETTINGS: readonly ParameterDefinition[] = [LAYER('opacity', 'Opacity', 0, 1, 1), LAYER('transform.scale', 'Size', .05, 8, 1), LAYER('transform.x', 'Across', -2, 2, 0), LAYER('transform.y', 'Up / down', -2, 2, 0), LAYER('transform.rotation', 'Turn', -Math.PI, Math.PI, 0)];
+/** The layer's size runs to 8×; a knob covers the part that is of use while playing. */
+const LAYER_DIALS: Dial[] = [[{ key: 'opacity' }], [{ key: 'transform.scale', from: 0, to: .3711 }], [{ key: 'transform.x', from: .25, to: .75 }], [{ key: 'transform.y', from: .25, to: .75 }], [{ key: 'transform.rotation' }]];
+
+/** Fills the ready-made set of the instruments that have fewer than eight default pins. */
+const TOP_UP: Partial<Record<LayerKind, string[]>> = { oil: ['iridescence', 'cellSize'], orbital: ['orbitTwist', 'orbitRoll'], smokecloud: ['cloudCore'], texturecuts: ['backgroundOpacity'] };
+
+/**
+ * The settings that matter most on each effect, best first; its amount always comes before them, on dial 1. Left out on
+ * purpose: menus, whole counts per loop and anything else that makes the picture jump.
+ */
+export const EFFECT_DIALS: Record<string, string> = {
+  colour: 'hue saturation exposure', tone: 'toneContrast shadowLift highlightRoll toneGamma vibrance tonePivot',
+  balance: 'gradeTemperature gradeTint gradeShadowTint gradeHighlightTint',
+  gradient: 'gradOffset gradMidpoint gradRepeat', key: 'keyLow keyHigh keySoftness keyHue keyHueRange',
+  glow: 'glowSize glowThreshold glowStreak glowTint glowSpread', split: 'splitAngle splitWaves splitBlocks splitThreshold splitChance splitSamples',
+  neon: 'neonTrail neonGlow neonPicture neonLength neonWidth neonCurl neonDetail', rays: 'rayLength rayFrom rayStreaks rayX rayY rayDim raySway',
+  arc: 'arcCount arcSize arcJag arcGlow arcFollow arcPicture arcWidth', bokeh: 'bokehSize bokehLight bokehBlur bokehMany bokehFrom bokehRing bokehDrift',
+  pop: 'popBulge popTiltX popTiltY popShadow popFog popSway popLight', cloud: 'pointsHeight pointsSize pointsScatter pointsTilt pointsTurn pointsBlur pointsGlow',
+  raster: 'rasterHeight rasterLines rasterWidth rasterTilt rasterTurn rasterSurface rasterSway', blocks: 'blocksHeight blocksCount blocksTilt blocksTurn blocksWave blocksGap blocksFog',
+  warp: 'bendScale bendAngle bendChroma bendDetail bendPoints bendFalloff', liquid: 'liquidScale liquidDetail liquidTrail liquidChroma liquidSteps',
+  lumaWarp: 'lumaWarpAngle lumaWarpThreshold lumaWarpSoft lumaWarpChroma', polar: 'polarTwist polarCentreX polarCentreY polarRepeats', mirror: 'mirrorSegments mirrorAngle',
+  sort: 'sortLength sortLow sortHigh sortAngle sortChance sortUneven sortSwing', strata: 'strataDensity strataPush strataWidth strataCarry strataFill strataSpread strataAngle',
+  shatter: 'shatterSpread shatterTumble shatterGap shatterSplit shatterCount shatterGlint shatterDrift', punch: 'punchZoom punchShake punchRoll punchHold punchBlur punchSplit',
+  print: 'printSize printAngle printGain printWave printMax printSoft printFloor', led: 'ledSize ledDot ledBrightness ledGlow ledFlicker ledDead ledScan',
+  chars: 'charSize charContrast charBrightness charFill charGlow charWeight charSwaps', tiles: 'tileSize tileRelief tileJitter tileGrout tileLight tileShine',
+  flat: 'toonBands toonOutline toonOffset toonSoftness', chrome: 'chromeRelief chromeTint chromeMelt chromeSoft chromeCover chromeScale',
+  maze: 'mazeSize mazeWeight mazeRelief mazeRounds mazePicture', rain: 'rainDrops rainSize rainFog rainRun rainShine', cutup: 'cutupLevels cutupBusy cutupZoom cutupFollow cutupInvert cutupLine cutupLight',
+  track: 'trackCount trackSize trackLinks trackFrom trackText trackWidth trackPicture', time: 'slitSpan slitTwist slitZoom slitSlices slitDecay slitSmooth slitChroma',
+  feedback: 'echoZoom echoRotate echoDriftX echoDriftY echoHue echoMelt echoLens', mosh: 'moshPush moshSmooth moshWrong moshBlock moshDetail moshHold moshHeal',
+  vhs: 'vhsTracking vhsBleed vhsNoise vhsHeadSwitch vhsAge vhsRoll', drop: 'dropChance dropBands dropVary dropBurst', crt: 'crtCurve crtLineDepth crtLines crtGlow crtBrightness crtCorners crtMaskSize',
+  jpeg: 'jpegQuality jpegChroma jpegGlitch jpegBlock jpegSlips', databend: 'databendDistance databendSplit databendRepeats databendFeedback databendDepth databendRows',
+};
+
+/** Whether a dial can play a setting. Unlike a link, a hand may step a whole number: segments, bands, an angle. */
+export const canDial = (d: ParameterDefinition): boolean => d.max > d.min && !d.structural && !d.momentary && !d.preparation;
+
+const EFFECTS = new Map(FINISH_EFFECTS.map(e => [e.id, e]));
+const EFFECT_KEYS = new Set(FINISH_EFFECTS.filter(e => e.id !== 'colour').flatMap(e => e.keys));
+export const effectOf = (device: DeviceId): FinishEffect | undefined => EFFECTS.get(device);
+/** The name a changed set is kept under: an instrument's kind, or the effect. */
+export const setName = (layer: Layer, device: DeviceId): string => device === 'src' ? layer.kind : device === 'layer' ? 'layer' : `fx.${device}`;
+
+/** The dials as shipped, or as the look's own pins make them. */
+export function readyDials(layer: Layer, device: DeviceId): Dial[] {
+  if (device === 'layer') return LAYER_DIALS;
+  const effect = effectOf(device), amount = effect && finishAmount(effect);
+  const keys = effect ? [...(amount ? [amount.key] : []), ...(EFFECT_DIALS[effect.id] ?? '').split(' ').filter(Boolean)]
+    : layer.macros ? layer.macros.pins : [...DEFAULT_PINS[layer.kind], ...TOP_UP[layer.kind] ?? []];
+  return keys.slice(0, DIAL_COUNT).map(key => [{ key }]);
+}
+/** Changed sets, by setName. The app keeps them (rack/dial-sets), not the look. */
+export type DialSets = Readonly<Record<string, Dial[]>>;
+export const dialsOf = (layer: Layer, device: DeviceId, sets: DialSets): Dial[] => sets[setName(layer, device)] ?? readyDials(layer, device);
+
+/** Every setting this device could show, whether or not its amount is up. */
+export function deviceDefinitions(layer: Layer, device: DeviceId): readonly ParameterDefinition[] {
+  if (device === 'layer') return LAYER_SETTINGS;
+  const effect = effectOf(device), all = visibleParameterDefinitions(layer);
+  return effect ? all.filter(d => effect.keys.includes(d.key)) : all.filter(d => !EFFECT_KEYS.has(d.key));
+}
+/** The device a setting sits on. */
+export const deviceOfKey = (key: string): DeviceId => LAYER_SETTINGS.some(d => d.key === key) ? 'layer' : FINISH_EFFECTS.find(e => e.id !== 'colour' && e.keys.includes(key))?.id ?? 'src';
+export function definitionOf(layer: Layer, key: string): ParameterDefinition | undefined {
+  return LAYER_SETTINGS.find(d => d.key === key) ?? readParameterDefinitions(layer.kind).find(d => d.key === key);
+}
+
+/** The muted effect that keeps this setting's value while it is off, if one does. */
+const keptBy = (layer: Layer, device: DeviceId, key: string): FinishEffect | undefined => {
+  const effect = effectOf(device);
+  return effect && (effect.power[key] !== undefined || !hasPower(effect)) && effect.keys.includes(key) && isMuted(layer, effect) ? effect : undefined;
+};
+/** A setting as its device shows it: a muted effect shows the level it will come back at. */
+export function readSetting(layer: Layer, device: DeviceId, key: string): number {
+  if (key === 'opacity') return layer.opacity;
+  if (key.startsWith('transform.')) return layer.transform[key.slice(10) as 'x'];
+  const fallback = definitionOf(layer, key)?.default ?? 0;
+  return (keptBy(layer, device, key) ? layer.rack![device].amounts![key] : undefined) ?? layer.params[key] ?? fallback;
+}
+/** Sets a setting from its device. A muted effect stays muted; an effect touched here keeps its place in the rack, even at 0. */
+export function writeSetting(layer: Layer, device: DeviceId, key: string, value: number): Layer {
+  const d = definitionOf(layer, key);
+  if (!d || !Number.isFinite(value)) return layer;
+  const n = clampParameter(value, d);
+  if (key === 'opacity') return n === layer.opacity ? layer : { ...layer, opacity: n };
+  if (key.startsWith('transform.')) return n === readSetting(layer, device, key) ? layer : { ...layer, transform: { ...layer.transform, [key.slice(10)]: n } };
+  const effect = effectOf(device), entry = layer.rack?.[device];
+  if (keptBy(layer, device, key)) return entry!.amounts![key] === n ? layer : { ...layer, rack: { ...layer.rack, [device]: { ...entry, amounts: { ...entry!.amounts, [key]: n } } } };
+  const kept = effect && !entry ? { ...layer, rack: { ...layer.rack, [device]: {} } } : layer;
+  return n === layer.params[key] ? kept : { ...kept, params: { ...kept.params, [key]: n } };
+}
+
+export interface DialState {
+  /** The settings it moves that exist here now, the first of them giving it its name and its reading. */
+  targets: { d: ParameterDefinition; device: DeviceId; from: number; to: number }[];
+  label: string;
+  /** Where it stands, 0 to 1. */
+  at: number;
+  /** One step of its first setting, as a share of the dial. */
+  step: number;
+  /** An animation or a link moves it now, so a hand would fight it. */
+  moving: boolean;
+}
+const within = (d: ParameterDefinition, value: number) => (value - d.min) / (d.max - d.min);
+
+/** A dial ready to draw or play; null when it holds nothing, or nothing this look shows. */
+export function dialState(layer: Layer, device: DeviceId, dial: Dial | undefined): DialState | null {
+  if (!dial?.length) return null;
+  const visible = new Map(visibleParameterDefinitions(layer).map(d => [d.key, d]));
+  const own = effectOf(device);
+  const targets = dial.flatMap(({ key, from = 0, to = 1 }) => {
+    const d = LAYER_SETTINGS.find(s => s.key === key) ?? visible.get(key);
+    // A dial of the Colour effect moves the same hue as the instrument's own, through whichever device was asked.
+    return d && (LAYER_SETTINGS.includes(d) || canDial(d)) ? [{ d, device: own?.keys.includes(key) || device === 'src' && !EFFECT_KEYS.has(key) ? device : deviceOfKey(key), from, to }] : [];
+  });
+  if (!targets.length) return null;
+  const { d, from, to, device: on } = targets[0], span = to - from, amount = own && finishAmount(own)?.key === d.key;
+  return { targets, label: amount ? 'Amount' : d.label, moving: targets.some(t => moves(layer, t.d.key)),
+    at: span ? Math.min(1, Math.max(0, (within(d, readSetting(layer, on, d.key)) - from) / span)) : 0,
+    step: Math.min(1, d.step / (d.max - d.min) / Math.max(1e-6, Math.abs(span))) };
+}
+/** Turns a dial to a place, 0 to 1. Every setting on it goes to its own part of its range. */
+export function turnDial(layer: Layer, dial: DialState, at: number, fine = false): Layer {
+  const place = Math.min(1, Math.max(0, at));
+  return dial.targets.reduce((l, { d, device, from, to }) => {
+    const value = d.min + (from + (to - from) * place) * (d.max - d.min);
+    return writeSetting(l, device, d.key, snapParameter(d, value, fine ? fineStep(d) : d.step));
+  }, layer);
+}
+
+const dialKeys = (layer: Layer, device: DeviceId, sets: DialSets) => dialsOf(layer, device, sets).flatMap(dial => dialState(layer, device, dial)?.targets ?? []);
+
+export const snapshotOf = (layer: Layer, device: DeviceId, slot: MacroSlot): Record<string, number> | undefined => device === 'src' ? layer.macros?.snapshots?.[slot] : layer.rack?.[device]?.snapshots?.[slot];
+/** Keeps where the device's dials stand. An instrument's go with the look's macros, where Perform already shows them. */
+export function storeDeviceSnapshot(layer: Layer, device: DeviceId, slot: MacroSlot, sets: DialSets): Layer {
+  const targets = dialKeys(layer, device, sets);
+  if (!targets.length || device === 'layer') return layer;
+  if (device === 'src') {
+    const pins = [...new Set([...targets.filter(t => t.device === 'src').map(t => t.d.key), ...layer.macros?.pins ?? []])].slice(0, MACRO_PINS_MAX);
+    return storeSnapshot({ ...layer, macros: { ...layer.macros, pins } }, slot);
+  }
+  const values = Object.fromEntries(targets.filter(t => t.device === device).map(t => [t.d.key, readSetting(layer, device, t.d.key)]));
+  const entry = layer.rack?.[device] ?? {};
+  return { ...layer, rack: { ...layer.rack, [device]: { ...entry, snapshots: { ...entry.snapshots, [slot]: values } } } };
+}
+export function recallDeviceSnapshot(layer: Layer, device: DeviceId, slot: MacroSlot): Layer {
+  return Object.entries(snapshotOf(layer, device, slot) ?? {}).reduce((l, [key, value]) => writeSetting(l, device, key, value), layer);
+}
+/** Moves the device's dials a little, at random. An effect's amount and anything already moving stay. */
+export function randomDials(layer: Layer, device: DeviceId, sets: DialSets, seed: number): Layer {
+  const effect = effectOf(device), amount = effect && finishAmount(effect)?.key;
+  const targets = dialKeys(layer, device, sets).filter(t => t.d.key !== amount && t.d.key !== 'opacity' && !moves(layer, t.d.key));
+  const values = wander(Object.fromEntries(targets.map(t => [t.d.key, readSetting(layer, t.device, t.d.key)])), targets.map(t => t.d), seed);
+  return targets.reduce((l, t) => writeSetting(l, t.device, t.d.key, values[t.d.key]), layer);
+}
+
+/**
+ * The effects in the rack. Colour stays out while only the instrument's own dials have changed it, so turning an
+ * instrument's Hue does not push a new device in beside the hand that turns it.
+ */
+export function rackEffects(layer: Layer, definitions: readonly ParameterDefinition[], sets: DialSets): FinishEffect[] {
+  const own = new Set(dialsOf(layer, 'src', sets).flat().map(t => t.key));
+  const changed = (key: string) => moves(layer, key) || (layer.params[key] ?? NaN) !== (definitions.find(d => d.key === key)?.default ?? layer.params[key]);
+  return finishRackEffects(layer, definitions).filter(e => e.id !== 'colour' || !!layer.rack?.colour || e.keys.some(key => changed(key) && !own.has(key)));
+}

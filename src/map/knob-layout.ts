@@ -46,7 +46,7 @@ export interface KnobLayoutOptions {
 }
 
 /** Character, motion, colour, light, then the rest in the instrument's own order. */
-const CHARACTER: Record<LayerKind, readonly [string, string]> = {
+export const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   surface: ['scale', 'warp'], sculpture: ['opening', 'twist'], fractal: ['scale', 'twist'], oil: ['cellSize', 'iridescence'], liquid: ['scale', 'warp'],
   scope: ['radius', 'sway'], super8: ['erosion', 'travel'], graphic: ['size', 'amplitude'], orbital: ['orbitTwist', 'orbitRate'], image: ['saturation', 'exposure'],
   smokecloud: ['cloudCore', 'cloudTurbulence'], meridian: ['macroDensity', 'macroSpeed'], morphogen: ['growth', 'chaos'], kaleidoscope: ['cell', 'twist'],
@@ -57,7 +57,7 @@ const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   dotlattice: ['dotFold', 'dotSize'], chromablocks: ['barMelt', 'barRows'], strata: ['strataDensity', 'strataPush'], moire: ['moireDetune', 'moireOffset'],
   solidlight: ['raySpread', 'rayTurn'], cathedral: ['naveBend', 'naveHigh'], fracture: ['shardAmount', 'shardLight'], iris: ['eyePupil', 'eyeSlit'], eventhorizon: ['holeTilt', 'holeNear'],
 };
-const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure', 'hue', 'saturation', 'colourHueDrift',
+export const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure', 'hue', 'saturation', 'colourHueDrift',
   'lightBloomAmount', 'glowMix', 'bloom', 'bendAmount', 'warpIn', 'toneContrast', 'lightAfterglow', 'afterglow', 'echo', 'printMix'];
 
 /** Settings whose last step jumps the picture: they reach a knob only when pinned by hand. */

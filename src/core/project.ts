@@ -1455,6 +1455,13 @@ function rackState(input: unknown, kind: LayerKind, routes: readonly string[], v
       try { checkModulation(kind, key, value, key, version); } catch { continue; }
       (entry.motion ??= {})[key] = structuredClone(value as Modulation);
     }
+    for (const slot of MACRO_SLOTS) {
+      const values = isRecord(raw.snapshots) ? raw.snapshots[slot] : undefined;
+      for (const [key, value] of Object.entries(isRecord(values) ? values : {})) {
+        const d = DEFINITIONS[kind].find(item => item.key === key);
+        if (d && typeof value === 'number' && Number.isFinite(value)) ((entry.snapshots ??= {})[slot] ??= {})[key] = clampParameter(value, d);
+      }
+    }
     rack[id] = entry;
   }
   return Object.keys(rack).length ? rack : undefined;

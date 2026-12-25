@@ -52,6 +52,8 @@ export interface RackEntry {
   /** The amounts and the motion the switch took away, for it to put back. Absent until it is first switched off. */
   amounts?: Record<string, number>;
   motion?: Record<string, Modulation>;
+  /** Where the effect's dials stood when A to D were stored. */
+  snapshots?: Partial<Record<MacroSlot, Record<string, number>>>;
 }
 export type MacroSlot = 'A' | 'B' | 'C' | 'D';
 export interface LayerMacros {
