@@ -47,7 +47,7 @@ page.on('pageerror', e => errors.push(String(e)));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 const results = [];
 const check = async (name, run) => {
-  if (only && !name.startsWith(only)) return;
+  if (only && !name.startsWith(only) && name !== 'no page errors') return;
   try { await run(); results.push(`ok    ${name}`); }
   catch (error) { results.push(`FAIL  ${name}\n      ${String(error.message).split('\n')[0]}`); process.exitCode = 1; }
 };
