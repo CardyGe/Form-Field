@@ -235,6 +235,19 @@ Six Strata looks sit with the other finishes. Every frame is worked out from scr
 
 Eight looks: Pillar, Torch, Face to Face, Violet Dunes, Blue Fall, Gold Knot, Halo and Acid Wire. The Figure is a plain made-up head, not a scan of anyone.
 
+### The Camera library
+
+Six looks that share one panel: a line on what it does, ready-made starts, a palette, the main sliders, and the rest under **More**. Pick any look by its picture under the preview; one fades into the next.
+
+- **Shadows:** a row of coloured lamps. Everyone casts a shadow from each one, and *Lag* throws them out one after another. *Dark ↔ Lit wall* goes from glowing figures to coloured shadows on white.
+- **Dust:** people are a quarter of a million specks. A fast move blasts them off; *Return* is how many fly back.
+- **Time Slice:** each line of the picture is a different moment. Move and you bend like rubber; stand still and you are whole.
+- **Garden:** flowers open where people stay, spread while they stand still, and fly off as petals when they move.
+- **Strings:** taut lines that bend round people and ring when let go. *Sound* shakes them with no link needed: bass on the left, highs on the right.
+- **Pool:** water with real light patterns on the floor. Moving sends ripples; a drop falls on each beat.
+
+All six work in Reverse, and none needs more than an ordinary camera. Check with `node scripts/verify-live.mjs --only=library`; the button pictures come from `node scripts/make-look-thumbs.mjs`. How to add another: `docs/live-library-2026-12-25.md`.
+
 ### Air Bender in Live
 
 **Live → Look → Air Bender** turns people into solid, glowing figures, and fast arms throw smoke off them. Start from Air, Fire or Water. **Throw** is how hard a fast limb drives the air ahead of it and is what *Movement on the bass* drives; **Smoulder** lets smoke stream off someone standing still; **Colours** sets body and smoke together. In Reverse only the smoke is drawn, never the body. It needs an ordinary camera, and people appear after the same two-second start as in Smoke. Check with `node scripts/verify-live.mjs --only=Bender`; it also writes `work/live/bender-sheet.png`.
