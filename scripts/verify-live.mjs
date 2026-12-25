@@ -21,8 +21,10 @@ await build({ stdin: { contents: `export {LiveRenderer} from './src/live/LiveRen
 export {installLiveChecks} from './src/live/live-checks';
 export {MeridianGovernor} from './src/meridian/governor';
 export {TestSource, TestMaskProvider, TestDepthProvider, CROWD_SCENES} from './src/live/test-source';
-export {defaultLiveSettings, RELIEF_PRESETS, STRATA_LIVE_STARTS, BENDER_STARTS, BENDER_COLOURS} from './src/live/settings';
+export {defaultLiveSettings, RELIEF_PRESETS, STRATA_LIVE_STARTS, BENDER_STARTS, BENDER_COLOURS, LOOK_LABELS} from './src/live/settings';
 export {LIBRARY_KINDS} from './src/live/library';
+export {effectsLayer, keepEffects, effectsDefinitions} from './src/live/effects';
+export {finishEffectsFor, addFinishEffect, toggleFinishEffect} from './src/ui/finish-rack';
 export {recolourGLSL, setRamp} from './src/live/recolour';
 export {Passes} from './src/live/passes';
 export {audienceFragment, ricochetFragment} from './src/live/relief-shaders';
@@ -44,7 +46,7 @@ page.on('console', m => { if (performanceRun) console.error(`[${((Date.now() - s
 page.on('close', () => console.error(`[${((Date.now() - started) / 1000).toFixed(1)}s] page closed`));
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
-page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); if (/effects/.test(message.text())) console.error(message.text().slice(0, 600)); });
 const results = [];
 const check = async (name, run) => {
   if (only && !name.startsWith(only) && name !== 'no page errors') return;
@@ -276,7 +278,7 @@ try {
       return { empty: lit(empty), drift: apart(empty, later), person: apart(empty, one), crowd: apart(one, crowd), white: Math.max(white(one), white(crowd)), inside: inside / body, outside: outside / (width * height / 16), ms: Math.min(...runs), gl: gl.getError() };
     }, look);
     console.log(`      ${look}: ` + JSON.stringify(r, (k, v) => typeof v === 'number' ? Number(v.toFixed(3)) : v));
-    assert.ok(r.empty > .002, 'an empty room is black'); assert.ok(r.drift > .05, 'an empty room is a still picture'); assert.ok(r.person > 2, 'somebody dancing changes little');
+    assert.ok(r.empty > .002, 'an empty room is black'); if (look !== 'feed') assert.ok(r.drift > .05, 'an empty room is a still picture'); assert.ok(r.person > 2, 'somebody dancing changes little');
     assert.ok(r.crowd > 2, 'eight people look like one'); assert.ok(r.white < .05, 'a full room is a white sheet');
     assert.ok(r.inside < .03 && r.outside > .02, 'Reverse lights people, or nothing else'); assert.ok(r.ms < 12, `${r.ms.toFixed(1)} ms a frame`); assert.equal(r.gl, 0);
   });
@@ -291,6 +293,110 @@ try {
     console.log('      ' + JSON.stringify(at)); const [on, off] = at;
     assert.ok(on.n > 50 && off.n > 50, 'nobody found'); assert.ok(Math.abs(off.x - .5) > .1 && Math.abs(on.x + off.x - 1) < .03, 'the figure did not swap sides');
     assert.ok(on.lit < .05 && off.lit < .05, 'the picture lands on the person');
+  });
+  // Camera's effects (src/live/effects.ts): Create's rack over whatever Camera shows.
+  await page.evaluate(() => {
+    const { m } = window.live;
+    window.fx = {
+      // Real time passes, so shaders being built in the background are done.
+      async settle(n = 4) { for (let i = 0; i < n; i++) { window.live.run(2); await new Promise(done => setTimeout(done, 30)); } },
+      async built() { const { renderer } = window.live.current; for (let i = 0; i < 600; i++) { window.live.run(1); const studio = renderer.effects?.studio; if (studio?.treatState === 'ready' && studio.warming === false && !studio.nextUnbuilt()) return true; await new Promise(done => setTimeout(done, 20)); } return false; },
+      set(effects) { const { renderer } = window.live.current; renderer.settings = { ...renderer.settings, effects: { params: {}, on: 'all', ...effects } }; },
+      /** One effect as its switch turns it on. */
+      one(id, on = 'all') { const layer = m.effectsLayer({ params: {}, on }, m.HOT_SIGNAL), definitions = m.effectsDefinitions(layer), effect = m.finishEffectsFor(layer, definitions).find(e => e.id === id); return m.keepEffects(m.toggleFinishEffect(m.addFinishEffect(layer, effect, definitions), effect, definitions), on); },
+      ids() { const layer = m.effectsLayer({ params: {}, on: 'all' }, m.HOT_SIGNAL); return m.finishEffectsFor(layer, m.effectsDefinitions(layer)).map(e => e.id); },
+      /** The same moment again, so two pictures differ only by what was set. */
+      shot() { window.live.current.renderer.frame(0); return window.live.pixels(); },
+      apart(a, b, limit = 0) { let sum = 0, most = 0, over = 0, n = 0; for (let i = 0; i < a.data.length; i += 4) for (let c = 0; c < 3; c++) { const d = Math.abs(a.data[i + c] - b.data[i + c]); sum += d; if (d > most) most = d; if (d > limit) over++; n++; } return { mean: sum / n, most, over: over / n }; },
+    };
+  });
+  const LOOKS = await page.evaluate(() => Object.keys(window.live.m.LOOK_LABELS));
+  await check('effects: an effect at rest leaves every look exactly as it is', async () => {
+    const r = {};
+    for (const look of LOOKS) r[look] = await page.evaluate(async look => {
+      window.live.make(s => { s.look = look; s.mirror = false; }, { figure: true }).source.crowd = 'eight'; window.live.run(120);
+      const { renderer } = window.live.current, before = window.fx.shot(), again = window.fx.shot(); window.fx.set({ params: { tonePivot: .3 } });
+      // Held still while the shaders build.
+      for (let i = 0; i < 400 && !(renderer.effects?.studio.treatState === 'ready'); i++) { renderer.frame(0); await new Promise(done => setTimeout(done, 10)); }
+      const after = window.fx.shot(), lit = renderer.effects.studio.treating; return { noise: window.fx.apart(before, again), apart: window.fx.apart(before, after, 3), lit, gl: renderer.renderer.getContext().getError() };
+    }, look);
+    // Morphogen, Dust, Statue and Scan move even in no time at all, so they are only asked to run.
+    for (const [look, v] of Object.entries(r)) { assert.ok(v.lit, `${look}: the effects did not run`); if (v.noise.most <= 3) assert.ok(v.apart.mean < v.noise.mean + .05 && v.apart.most <= 3, `${look} changed`); assert.equal(v.gl, 0, look); }
+  });
+  await check('effects: every one offered changes the camera, on a plain feed and over a look, and none stops the picture', async () => {
+    for (const look of ['feed', 'shadows']) {
+      const r = await page.evaluate(async look => {
+        const { source, renderer } = window.live.make(s => { s.look = look; s.mirror = false; }, { figure: true }); source.signalDemo = true; window.live.run(60);
+        window.fx.set({ params: { tonePivot: .3 } }); const built = await window.fx.built(), out = [], tiles = [];
+        for (const id of window.fx.ids()) {
+          const started = performance.now(); window.fx.set(window.fx.one(id)); window.live.run(1); const first = performance.now() - started; await window.fx.settle(6); window.live.run(16);
+          // Some come and go: the fullest of a few moments counts.
+          let most = 0; const moment = () => { const on = renderer.settings, a = window.fx.shot(); renderer.settings = { ...on, effects: { params: { tonePivot: .3 }, on: 'all' } }; const d = window.fx.apart(a, window.fx.shot()).mean; renderer.settings = on; most = Math.max(most, d); };
+          if (id === 'drop' || id === 'punch') for (let k = 0; k < 12; k++) { window.live.run(7); moment(); }
+          const shown = window.fx.shot(), copy = new OffscreenCanvas(320, 180); copy.getContext('2d').drawImage(window.live.current.canvas, 0, 0, 320, 180); tiles.push(copy);
+          renderer.settings = { ...renderer.settings, effects: { params: { tonePivot: .3 }, on: 'all' } }; const plain = window.fx.shot();
+          out.push({ id, apart: +Math.max(most, window.fx.apart(shown, plain).mean).toFixed(2), first: Math.round(first), gl: renderer.renderer.getContext().getError(), failed: !!renderer.effectsFailed });
+        }
+        const sheet = new OffscreenCanvas(320 * 7, 200 * Math.ceil(tiles.length / 7)), g = sheet.getContext('2d'); g.font = '14px sans-serif'; g.fillStyle = '#fff';
+        tiles.forEach((t, i) => { g.drawImage(t, i % 7 * 320, Math.floor(i / 7) * 200); g.fillText(out[i].id, i % 7 * 320 + 4, Math.floor(i / 7) * 200 + 195); });
+        const bytes = new Uint8Array(await (await sheet.convertToBlob({ type: 'image/png' })).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return { built, out, png: btoa(s) };
+      }, look);
+      await save(`effects-${look}`, r.png);
+      console.log(`      ${look}: ` + r.out.map(e => `${e.id} ${e.apart}`).join(', ') + `; slowest first frame ${Math.max(...r.out.map(e => e.first))} ms`);
+      assert.ok(r.built, 'the shaders were not built'); assert.ok(r.out.length > 38, `${r.out.length} effects`); assert.ok(!r.out.some(e => e.id === 'time'));
+      // Three have no amount: they are added at rest.
+      assert.deepEqual(r.out.filter(e => e.gl || e.failed || (e.apart < .15 && !['colour', 'tone', 'balance'].includes(e.id))), [], look);
+    }
+  });
+  await check('effects: on people, behind them, near or far, the rest of the picture is left alone', async () => {
+    const r = await page.evaluate(async () => {
+      const { source, renderer } = window.live.make(s => { s.look = 'feed'; s.mirror = false; }, { figure: true }); source.signalDemo = true; window.live.run(90);
+      window.fx.set({ params: { exposure: .25 } }); await window.fx.built(); const plain = (window.fx.set({ params: { tonePivot: .3 } }), window.fx.shot()), out = {};
+      for (const on of ['people', 'background', 'near', 'far']) {
+        window.fx.set({ params: { exposure: .25 }, on }); window.live.run(40); const treated = window.fx.shot(); window.fx.set({ params: { tonePivot: .3 }, on }); const base = window.fx.shot(), { people } = renderer.readPeople(); let body = 0, room = 0, nb = 0, nr = 0;
+        for (let v = 0; v < people.height; v++) for (let u = 0; u < people.width; u++) { const q = people.data[(v * people.width + u) * 4], i = (Math.floor((1 - (v + .5) / people.height) * plain.height) * plain.width + Math.floor((u + .5) / people.width * plain.width)) * 4, d = Math.abs(treated.data[i] - base.data[i]) / Math.max(24, base.data[i]);
+          if (q > .95) { body += d; nb++; } else if (q < .02) { room += d; nr++; } }
+        out[on] = { body: body / nb, room: room / nr };
+      }
+      return out;
+    });
+    console.log('      ' + JSON.stringify(r, (k, v) => typeof v === 'number' ? Number(v.toFixed(3)) : v));
+    for (const on of ['people', 'near']) assert.ok(r[on].body > .2 && r[on].room < .1, on); for (const on of ['background', 'far']) assert.ok(r[on].room > .2 && r[on].body < .05, on);
+  });
+  await check('effects: glow and feedback still keep off people in Reverse, a strobing one is held by the Output guard, and trouble leaves the plain picture', async () => {
+    const r = await page.evaluate(async () => {
+      let c = window.live.make(s => { s.look = 'shadows'; s.mirror = false; s.reverse.on = true; }, { figure: true }); c.source.signalDemo = true;
+      window.fx.set({ params: { glowMix: 1, echo: .9, echoZoom: 1.03 } }); await window.fx.built(); window.live.run(120);
+      const { data, width, height } = window.live.pixels(), { people } = c.renderer.readPeople(); let body = 0, inside = 0;
+      for (let y = 0; y < height; y += 4) for (let x = 0; x < width; x += 4) { const i = (y * width + x) * 4, q = people.data[(Math.floor((1 - (y + .5) / height) * people.height) * people.width + Math.floor(x / width * people.width)) * 4]; if (q > .8) { body++; if (Math.max(data[i], data[i + 1], data[i + 2]) > 40) inside++; } }
+      const mean = () => { const { data } = window.live.pixels(); let sum = 0, n = 0; for (let i = 0; i < data.length; i += 4 * 41) { sum += data[i + 1]; n++; } return sum / n; };
+      const strobe = guard => { c.renderer.flashGuard = guard; let last = mean(), moved = 0; for (let i = 0; i < 60; i++) { c.renderer.settings.effects.params.exposure = i % 6 < 3 ? .25 : 2; c.renderer.settings = { ...c.renderer.settings, effects: { ...c.renderer.settings.effects } }; window.live.run(1); const now = mean(); moved += Math.abs(now - last); last = now; } return moved; };
+      c = window.live.make(s => { s.look = 'feed'; s.feed.bright = 1; }, { figure: true }); window.fx.set({ params: { exposure: 1.5 } }); await window.fx.built(); const free = strobe(false), held = strobe(true);
+      c.renderer.flashGuard = false; window.fx.set({ params: { exposure: .25 } }); window.live.run(2); const dark = mean(), studio = c.renderer.effects.studio, real = studio.renderFrame; studio.renderFrame = () => { throw new Error('effects: thrown by the check'); }; window.live.run(2); const thrown = mean();
+      studio.renderFrame = real; window.fx.set({ params: { exposure: .25 } }); window.live.run(2); return { inside: inside / body, free, held, dark, thrown, again: mean(), drawn: c.renderer.framesDrawn };
+    });
+    console.log('      ' + JSON.stringify(r, (k, v) => typeof v === 'number' ? Number(v.toFixed(3)) : v));
+    assert.ok(r.inside < .03, 'light on people'); assert.ok(r.held < r.free * .6, 'the guard let it strobe'); assert.ok(r.thrown > r.dark * 1.5 && Math.abs(r.again - r.dark) < 2);
+  });
+  await check('effects: they come back after the graphics card resets', async () => {
+    const r = await page.evaluate(async () => {
+      const mean = () => { const { data } = window.live.pixels(); let sum = 0, n = 0; for (let i = 0; i < data.length; i += 4 * 41) { sum += data[i + 1]; n++; } return sum / n; };
+      const c = window.live.make(s => { s.look = 'feed'; }, { figure: true }), gl = c.renderer.renderer.getContext(), at = {}, note = name => { const e = gl.getError(); if (e) at[name] = e; }; window.live.run(5); const plain = mean(); window.fx.set({ params: { exposure: .25, echo: .5, crtAmount: .2 } }); await window.fx.built(); window.live.run(5); const before = mean(); note('before');
+      const card = c.renderer.loseContextForCheck(); card.lose(); await new Promise(done => setTimeout(done, 200)); window.live.run(3); note('lost'); card.restore(); await new Promise(done => setTimeout(done, 200)); note('restored'); window.live.run(1); note('first'); await window.fx.built(); note('built'); window.live.run(30);
+      return { plain, before, after: mean(), failed: !!c.renderer.effectsFailed, gl: gl.getError(), at };
+    });
+    console.log('      ' + JSON.stringify(r)); assert.ok(r.before < r.plain * .8 && Math.abs(r.after - r.before) < r.before * .15 + 2 && !r.failed && !r.gl);
+  });
+  await check('effects: four heavy ones over a depth look draw a 1080 frame in time', async () => {
+    const r = await page.evaluate(async () => {
+      const c = window.live.make(s => { s.look = 'statue'; s.quality = 1080; }, { figure: true }); c.source.crowd = 'eight'; window.live.run(60);
+      const gl = c.renderer.renderer.getContext(), px = new Uint8Array(4), finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), time = () => { const runs = []; for (let k = 0; k < 4; k++) { finish(); const t = performance.now(); window.live.run(15); finish(); runs.push((performance.now() - t) / 15); } return Math.min(...runs); };
+      const plain = time(); window.fx.set({ params: { tonePivot: .3 } }); await window.fx.built(); const resting = time(), all = {};
+      for (const params of [{ glowMix: .6 }, { echo: .8, echoZoom: 1.02 }, { crtAmount: 1 }, { neonAmount: 1 }, { sortAmount: 1 }, { glowMix: .6, echo: .8, crtAmount: 1, neonAmount: 1 }]) { window.fx.set({ params }); await window.fx.settle(8); all[Object.keys(params).join('+')] = +(time() - plain).toFixed(2); }
+      return { plain, resting: resting - plain, all };
+    });
+    console.log('      ' + JSON.stringify(r, (k, v) => typeof v === 'number' ? Number(v.toFixed(2)) : v)); assert.ok(r.resting < 2); assert.ok(r.all['glowMix+echo+crtAmount+neonAmount'] < 10);
   });
   await check('library: Strings and Pool answer the sound with no links', async () => {
     for (const [look, change] of [['strings', { wind: 0 }], ['pool', { swell: 0, rain: .01 }]]) {

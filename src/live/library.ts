@@ -4,6 +4,7 @@
  * LOOK_LABELS and its class in LiveRenderer.
  */
 import { AURORA, CANDY, DEEP_REEF, ELECTRIC, HOT_SIGNAL, ICE_FIRE, NEON_STRATA, PRISM, SUNSET_RAVE, VAPOR } from '../core/palettes';
+import { effectInputs, type LiveEffects } from './effects';
 import type { LiveControl } from './settings';
 
 /** options: a choice, stored as its number. more: kept under More. */
@@ -165,6 +166,25 @@ export const LIBRARY = {
     ],
     palette: DEEP_REEF, bass: 'swell', beat: 'glint', hears: { while: 'rain', signals: ['beat.pulse'] },
   }),
+  feed: look({
+    note: 'The camera as it is, to put effects on. Room at 0 leaves only the people.',
+    controls: [
+      slide('people', 'People', 1),
+      slide('room', 'Room', 1),
+      slide('bright', 'Brightness', 1, { max: 2 }),
+      slide('contrast', 'Contrast', 1, { min: .5, max: 2 }),
+      slide('colour', 'Colour', 1, { max: 2 }),
+      slide('tint', 'Tint', 0),
+      slide('soft', 'Soft edge', .2, { more: true }),
+    ],
+    starts: [
+      { label: 'Plain', values: {} },
+      { label: 'Cut out', values: { room: 0, contrast: 1.15 } },
+      { label: 'Black and white', values: { colour: 0, contrast: 1.4 } },
+      { label: 'Duotone', values: { tint: 1, contrast: 1.2 }, palette: ['#ff2fa8', '#ff8a2a', '#ffe14d', '#2b1bff', '#1fe0ff', '#0a0218'] },
+    ],
+    palette: ELECTRIC, bass: 'bright', beat: 'tint',
+  }),
   statue: look({
     note: 'People turn to stone, lit by lamps that circle them.',
     controls: [
@@ -289,8 +309,11 @@ export const isLibrary = (kind: string): kind is LibraryKind => Object.hasOwn(LI
 /** One look's definition without its own key names, for code that treats them all alike. */
 export const libraryLook = (kind: LibraryKind): LibraryLook => LIBRARY[kind] as unknown as LibraryLook;
 
-/** What the look on screen listens to by itself, for the screens that pass sound on. */
-export function libraryHears(live: ({ look: string; bender?: { room: number } } & AllLibrarySettings) | null | undefined): readonly string[] {
+/** What the look on screen and the effects over it listen to by themselves, for the screens that pass sound on. */
+export function libraryHears(live: ({ look: string; bender?: { room: number }; effects?: LiveEffects } & AllLibrarySettings) | null | undefined): readonly string[] {
+  return [...lookHears(live), ...effectInputs(live?.effects)];
+}
+function lookHears(live: Parameters<typeof libraryHears>[0]): readonly string[] {
   // Air Bender's room is lit by the beat.
   if (live?.look === 'bender') return live.bender!.room > 0 ? ['beat.pulse'] : [];
   if (!live || !isLibrary(live.look)) return [];

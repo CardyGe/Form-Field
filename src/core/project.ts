@@ -1460,6 +1460,22 @@ function rackState(input: unknown, kind: LayerKind, routes: readonly string[], v
   return Object.keys(rack).length ? rack : undefined;
 }
 
+export type LayerEffects = Pick<Layer, 'params' | 'rack' | 'order' | 'links'> & { modulations?: Layer['modulations'] };
+/** A layer's effects saved apart from any layer (Camera's). What cannot be read is left out; it never throws. */
+export function readLayerEffects(kind: LayerKind, raw: Record<string, unknown>): LayerEffects {
+  const record = (value: unknown): Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const own = DEFINITIONS[kind].filter(d => FINISH_KEYS.includes(d.key) || GRADING_FIELDS.includes(d.key)), routes = own.filter(d => d.step !== 1).map(d => d.key);
+  const given = record(raw.params), params: Record<string, number> = {}, modulations: Layer['modulations'] = {};
+  for (const d of own) { const value = given[d.key]; if (typeof value === 'number' && Number.isFinite(value)) params[d.key] = clampParameter(value, d); }
+  for (const [key, value] of Object.entries(record(raw.modulations))) {
+    if (!routes.includes(key)) continue;
+    try { checkModulation(kind, key, value, key, 2); } catch { continue; }
+    modulations[key] = structuredClone(value as Modulation);
+  }
+  const links = linksState(raw.links, routes), rack = rackState(raw.rack, kind, routes, 2), order = Array.isArray(raw.order) ? keptOrder(raw.order.slice(0, 64).filter(id => typeof id === 'string')) : undefined;
+  return { params, ...(Object.keys(modulations).length ? { modulations } : {}), ...(links.length ? { links } : {}), ...(rack ? { rack } : {}), ...(order ? { order } : {}) };
+}
+
 function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const path = `layers[${index}]`; const layer = object(input, path);
   keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links','rack','order'], path);

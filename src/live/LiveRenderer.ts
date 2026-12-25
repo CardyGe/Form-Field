@@ -30,6 +30,7 @@ import { Slices } from './Slices';
 import { Garden } from './Garden';
 import { Strings } from './Strings';
 import { Pool } from './Pool';
+import { Feed } from './Feed';
 import { Statue } from './Statue';
 import { Sheets } from './Sheets';
 import { Pins } from './Pins';
@@ -44,12 +45,17 @@ import { FIND_SIZE, findWall, type WallResult } from './wall-find';
 import { GUARD_COLUMNS, GUARD_MAX_STEP, GUARD_ROWS, flashGuardApplyGLSL, flashGuardGateGLSL, flashGuardStepGLSL } from '../rendering/flash-guard';
 import { trackingViewFragment } from './tracking-shaders';
 import { LiveModulator } from './modulate';
+import { EFFECTS_LOOP, effectsPalette, effectsProject, hasEffects, type LiveEffects } from './effects';
+import { depthGLSL } from './Depth';
+import { personGLSL } from './Lit';
+import { StudioRenderer } from '../rendering/StudioRenderer';
+import type { Project } from '../shared/types';
 import type { Signals } from '../react/signals';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope, strata: Strata, bender: Bender,
   shadows: Shadows, dust: Dust, slices: Slices, garden: Garden, strings: Strings, pool: Pool,
-  statue: Statue, sheets: Sheets, pins: Pins, orbit: Orbit, scan: Scan };
+  feed: Feed, statue: Statue, sheets: Sheets, pins: Pins, orbit: Orbit, scan: Scan };
 const CONTEXT_LOST = 'the graphics card reset; the limiter starts again as soon as it is back';
 /** Meridian on the Live output, with its guard on, keeps to the same flash rule as the wall in Map, at Flash Guard's default strictness. */
 const MERIDIAN_HOLDS = limiterScales({ safetyMaxFlashes: MERIDIAN_DEFAULTS.safetyMaxFlashes, safetyRedLimit: MERIDIAN_DEFAULTS.safetyRedLimit });
@@ -73,6 +79,17 @@ void main() {
 /** Seconds one look takes to become the next. */
 const FADE = .7;
 const fadeFragment = 'uniform sampler2D uFrom, uTo; uniform float uPart; void main() { gl_FragColor = mix(texture2D(uFrom, vUv), texture2D(uTo, vUv), smoothstep(0., 1., uPart)); }';
+
+/** Effects on a part of the picture: 1 people, 2 what is behind them, 3 near, 4 far. */
+const partFragment = /* glsl */`
+uniform sampler2D uPlain, uTreated; uniform float uOn;
+${personGLSL}
+${depthGLSL}
+void main() {
+  float part = uOn < 2.5 ? person(vUv) : smoothstep(.3, .6, depthAt(vUv).r);
+  if (uOn > 1.5 && uOn < 2.5 || uOn > 3.5) part = 1. - part;
+  gl_FragColor = vec4(mix(texture2D(uPlain, vUv).rgb, texture2D(uTreated, vUv).rgb, part), 1.);
+}`;
 
 export type LiveView = 'art' | 'tracking' | 'people' | 'wall';
 
@@ -122,6 +139,10 @@ export class LiveRenderer {
   /** Another look was chosen: its first pictures come up out of the last one of the look before, which is held still. */
   private fade: { from: THREE.WebGLRenderTarget; mixed: THREE.WebGLRenderTarget; material: THREE.ShaderMaterial; part: number } | null = null;
   private lookKind: LiveSettings['look'] | null = null;
+  /** Create's own effects, in this context; made with the first one added. */
+  private effects: { studio: StudioRenderer; from: LiveEffects | null; palette: string; project: Project | null; part: THREE.ShaderMaterial | null; mixed: THREE.WebGLRenderTarget | null } | null = null;
+  /** The effects that could not be drawn: the plain picture shows until they are changed. */
+  private effectsFailed: LiveEffects | null = null;
   /** What is being performed on Morphogen. It outlives the GPU look. */
   morphogenPlay = new MorphogenPlay();
   private flashLimiter: FlashLimiter | null = null;
@@ -230,6 +251,33 @@ export class LiveRenderer {
   /** How much light the basic limiter lets through now: 1 while it holds nothing back. */
   get limiterLight(): number { return Math.min(this.final.uniforms.uGain.value, this.final.uniforms.uRedScale.value); }
 
+  /** The picture with Camera's effects over it. Whatever goes wrong with them, the show goes on without. */
+  private withEffects(image: THREE.Texture): THREE.Texture {
+    const { effects: from } = this.settings;
+    if (!hasEffects(from)) { this.endEffects(); return image; }
+    if (this.contextLost || this.effectsFailed === from) return image;
+    try {
+      const colours = effectsPalette(this.settings), palette = colours.join();
+      const e = this.effects ??= { studio: new StudioRenderer(this.canvas, this.renderer), from: null, palette: '', project: null, part: null, mixed: null };
+      if (e.from !== from || e.palette !== palette) { e.from = from; e.palette = palette; e.project = effectsProject(from, colours); }
+      const treated = e.studio.treat(e.project!, image, this.time % EFFECTS_LOOP / EFFECTS_LOOP * Math.PI * 2, this.width, this.height, { signals: this.signals, now: performance.now() });
+      if (!treated || from.on === 'all') return treated ?? image;
+      e.part ??= this.passes.material(partFragment, { uPlain: { value: null }, uTreated: { value: null }, uPeople: { value: null }, uDepth: { value: null }, uReady: { value: 1 }, uOn: { value: 1 } });
+      e.mixed ??= this.passes.target(this.width, this.height);
+      if (e.mixed.width !== this.width) e.mixed.setSize(this.width, this.height);
+      const u = e.part.uniforms;
+      u.uPlain.value = image; u.uTreated.value = treated; u.uPeople.value = this.tracking.people; u.uDepth.value = this.tracking.depth;
+      u.uOn.value = { all: 0, people: 1, background: 2, near: 3, far: 4 }[from.on];
+      this.passes.draw(e.part, e.mixed);
+      return e.mixed.texture;
+    } catch (error) {
+      console.warn('Camera effects could not be drawn.', error);
+      this.effectsFailed = from;
+      return image;
+    }
+  }
+  private endEffects(): void { const e = this.effects; this.effects = null; this.effectsFailed = null; e?.part?.dispose(); e?.mixed?.dispose(); e?.studio.dispose(); }
+
   private readonly restartLook = () => { this.look?.dispose(); this.look = null; this.lookKind = null; this.art = null; this.endFade(); };
 
   private startFade(shown: THREE.Texture): void {
@@ -310,6 +358,7 @@ export class LiveRenderer {
     if (this.checkImage) image = this.checkImage(image);
     if (this.fade) image = this.stepFade(image, step);
     this.art = image;
+    if (this.view === 'art') image = this.withEffects(image);
     if (this.view === 'tracking') {
       const u = this.trackingView.uniforms, box = this.settings.box;
       u.uCamera.value = this.tracking.picture; u.uFlow.value = this.tracking.flow;
@@ -528,7 +577,7 @@ export class LiveRenderer {
   }
 
   /** Wipes the artwork back to its ground. */
-  clear(): void { this.look?.clear(); }
+  clear(): void { this.look?.clear(); this.effects?.studio.restartFeedback(); }
   /** Gives the graphics context back at once, for a canvas that will not be used again (Map's Live). */
   loseContext(): void { this.renderer.forceContextLoss(); }
 
@@ -584,7 +633,7 @@ export class LiveRenderer {
     this.limiter?.dispose(); this.limitInput?.dispose(); this.checkImage = null;
     this.peopleView?.dispose();
     this.guard?.step.dispose(); this.guard?.show.dispose(); this.guard?.gate.dispose(); this.guard?.gates.forEach(t => t.dispose()); this.guard?.targets.forEach(t => t.dispose()); this.guard?.frames.forEach(t => t.dispose());
-    this.look?.dispose(); this.endFade();
+    this.look?.dispose(); this.endFade(); this.endEffects();
     this.passes.dispose(); this.renderer.dispose();
   }
 

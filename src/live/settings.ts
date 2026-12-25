@@ -14,6 +14,7 @@ import { MERIDIAN_DEFAULTS, MERIDIAN_PARAMETERS } from '../meridian/parameters';
 import { MERIDIAN_LOOKS, type MeridianLook } from '../meridian/presets';
 import { SEED_SCHEME } from '../meridian/schemes';
 import { isWall, type WallCorners } from './wall';
+import { defaultEffects, readEffects, type LiveEffects } from './effects';
 import { defaultLibrary, isLibrary, libraryLook, readLibrary, type AllLibrarySettings } from './library';
 
 /** The part of the camera view that paints. 0..1, origin bottom-left. */
@@ -22,7 +23,7 @@ export type PaintKey = 'response' | 'strokeLength' | 'bristle' | 'spread' | 'fad
 export interface LiveControl<K extends string = PaintKey> { key: K; label: string; min: number; max: number; step: number; default: number; group?: string; description?: string }
 export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope', strata: 'Strata', bender: 'Air Bender',
   shadows: 'Shadows', dust: 'Dust', slices: 'Time Slice', garden: 'Garden', strings: 'Strings', pool: 'Pool',
-  statue: 'Statue', sheets: 'Sheets', pins: 'Pins', orbit: 'Orbit', scan: 'Scan' } as const;
+  feed: 'Live feed', statue: 'Statue', sheets: 'Sheets', pins: 'Pins', orbit: 'Orbit', scan: 'Scan' } as const;
 export type LookKind = keyof typeof LOOK_LABELS;
 export type ReliefKey = 'depth' | 'reach' | 'settle' | 'lightAngle' | 'edgeLight';
 export const RELIEF_CONTROLS: LiveControl<ReliefKey>[] = [
@@ -95,6 +96,8 @@ export interface LiveSettings extends AllLibrarySettings {
   source: { kind: 'camera' | 'file' | 'test'; deviceId: string | null };
   /** What sound, the beat, tempo and MIDI drive here (stage 5). */
   links: Link[];
+  /** Effects over the look on screen. */
+  effects: LiveEffects;
   mirror: boolean;
   /** People stand in front of the projection: it grows out of them and stays off them. `gap` is the dark margin round them in picture
    * heights; `wall` is where the camera sees the projection (null: it fills the view). */
@@ -288,6 +291,7 @@ export function defaultLiveSettings(): LiveSettings {
     meridian: defaultMeridian(),
     kaleidoscope: { group: KALEIDOSCOPE_LIVE.group.default, sectors: KALEIDOSCOPE_LIVE.sectors.default, cell: KALEIDOSCOPE_LIVE.cell.default, spiral: false, spin: KALEIDOSCOPE_LIVE.spin.default, zoom: KALEIDOSCOPE_LIVE.zoom.default },
     ...defaultLibrary(),
+    effects: defaultEffects(),
     people: { ignoreStillSeconds: IGNORE_STILL.default, useEmptyRoom: false },
     links: [],
   };
@@ -386,6 +390,7 @@ export function validateLiveSettings(value: unknown): LiveSettings {
     meridian: validateMeridian(v.meridian, isPalette),
     kaleidoscope: { group: Math.round(fold('group')), sectors: Math.round(fold('sectors')), cell: fold('cell'), spiral: kaleidoscope.spiral === true, spin: fold('spin'), zoom: fold('zoom') },
     ...readLibrary(v, isPalette),
+    effects: readEffects(v.effects),
     people: { ignoreStillSeconds: still, useEmptyRoom: typeof people.useEmptyRoom === 'boolean' ? people.useEmptyRoom : false },
     links: readLiveLinks(v.links),
   };
@@ -406,11 +411,11 @@ export function chooseDisplay(displays: { id: number; primary: boolean }[], curr
 
 /** Kaleidoscope folds a video file as it is; Signal and Strata find people when they remove the background; Meridian always looks for people. */
 export function usesPeople(settings: LiveSettings): boolean {
-  return settings.reverse.on || isLibrary(settings.look) || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
+  return settings.reverse.on || settings.effects.on !== 'all' || isLibrary(settings.look) || settings.look === 'paint' || settings.look === 'smoke' || settings.look === 'bender' || settings.look === 'meridian' || settings.look === 'morphogen' || settings.look === 'relief' || (settings.look === 'kaleidoscope' && settings.source.kind !== 'file') || (settings.look === 'signal' && settings.signal.removeBackground) || (settings.look === 'strata' && settings.strata.removeBackground);
 }
 
 /** Looks that want to know how near things are. */
-export const usesDepth = (settings: LiveSettings): boolean => settings.look === 'signal' || (settings.look === 'bender' && settings.bender.room > 0) || (isLibrary(settings.look) && libraryLook(settings.look).depth === true);
+export const usesDepth = (settings: LiveSettings): boolean => settings.effects.on === 'near' || settings.effects.on === 'far' || settings.look === 'signal' || (settings.look === 'bender' && settings.bender.room > 0) || (isLibrary(settings.look) && libraryLook(settings.look).depth === true);
 
 /** In Reverse a camera lined up with the wall sees the picture itself, so its left is the picture's left. One that is not may face the people. */
 export const mirrored = (settings: LiveSettings): boolean => settings.mirror && !(settings.reverse.on && settings.reverse.wall);

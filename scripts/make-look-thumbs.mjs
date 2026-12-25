@@ -13,7 +13,7 @@ const RECIPES = {
   paint: { at: 4 }, smoke: { at: 4.4 }, relief: { at: 4 }, signal: { at: 4.4 }, morphogen: { at: 8, scene: 'three' }, meridian: { at: 7, scene: 'three' },
   kaleidoscope: { at: 4 }, strata: { at: 4.4 }, bender: { at: 4.4 },
   shadows: { at: 4.4 }, dust: { at: 4.2, set: { size: .5 } }, slices: { at: 4.7 }, garden: { at: 4.4, set: { size: .6 } }, strings: { at: 4.4, set: { count: 40, width: .5 } }, pool: { at: 4.4 },
-  statue: { at: 4.4 }, sheets: { at: 4.4 }, pins: { at: 4.4, set: { count: 48 } }, orbit: { at: 4.4 }, scan: { at: 4.4, set: { size: .6 } },
+  feed: { at: 4.4 }, statue: { at: 4.4 }, sheets: { at: 4.4 }, pins: { at: 4.4, set: { count: 48 } }, orbit: { at: 4.4 }, scan: { at: 4.4, set: { size: .6 } },
 };
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',').filter(Boolean);
 for (const id of only ?? []) if (!(id in RECIPES)) throw new Error('No recipe for ' + id);

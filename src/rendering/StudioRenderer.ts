@@ -198,6 +198,7 @@ const colour = (...programs: THREE.ShaderMaterial[]): Pass[] => programs.map(pro
 const FINISH_DEFAULTS: Record<string, number> = { saturation: 1, exposure: 1, ...Object.fromEntries(FINISH_PARAMETERS.map(d => [d.key, d.default])) };
 /** The settings a Smoke Cloud needs the full compositor for (see compositesPlainly). */
 const COMPOSITE_KEYS = [...FINISH_KEYS, 'saturation', 'hue', 'exposure', 'glow'];
+const atRest = (key: string): number => FINISH_DEFAULTS[key] ?? 0;
 /** Settles when the last renderer's pass is built: building one holds up every picture on the graphics card, so they go one at a time. */
 let building: Promise<void> = Promise.resolve();
 const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
@@ -560,26 +561,36 @@ export class StudioRenderer {
     // Every program links again on the new context, so none counts as linked, and a wait on the old one is over.
     this.gate.forget();
     this.built = new WeakSet(); this.warmFor = null; this.wanted.clear(); this.shownFinishes.clear();
+    this.treatState = 'cold'; this.treating = false;
   };
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false,
+  /** The picture `treat` works on, in place of the layer's own source, and how far its first programs are. */
+  private outside: THREE.Texture | null = null;
+  private readonly outsideCopy = material(`precision highp float;varying vec2 vUv;uniform sampler2D uImage;void main(){gl_FragColor=vec4(max(texture2D(uImage,vUv).rgb,0.),1.);}`, { uImage: { value: null } });
+  private treatState: 'cold' | 'building' | 'ready' = 'cold';
+  private treating = false;
+
+  /** `shared`: another renderer's graphics context to work in, for `treat` alone. Its settings and its life stay its owner's. */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly shared?: THREE.WebGLRenderer) {
+    this.renderer = shared ?? new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false,
       premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     canvas.addEventListener('webglcontextrestored', this.onContextRestored);
     this.maxTargetSize=Math.min(this.renderer.capabilities.maxTextureSize,
       this.renderer.getContext().getParameter(this.renderer.getContext().MAX_RENDERBUFFER_SIZE) as number);
-    this.renderer.setPixelRatio(1);
-    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.info.autoReset = false;
-    this.renderer.setClearColor(0, 0);
+    if (!shared) {
+      this.renderer.setPixelRatio(1);
+      this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+      this.renderer.toneMapping = THREE.NoToneMapping;
+      this.renderer.info.autoReset = false;
+      this.renderer.setClearColor(0, 0);
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    }
     if (!this.renderer.extensions.has('EXT_color_buffer_float')) {
-      this.renderer.dispose();
+      if (!shared) this.renderer.dispose();
       throw new Error('This GPU does not support the half-float render buffers required for high-quality output.');
     }
     this.samples = Math.min(4, this.renderer.capabilities.maxSamples);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     this.fallback.needsUpdate = this.nothing.needsUpdate = true;
     this.printNoise = new THREE.DataTexture(blueNoise(), BLUE_NOISE_SIZE, BLUE_NOISE_SIZE, THREE.RedFormat, THREE.UnsignedByteType);
@@ -775,6 +786,8 @@ export class StudioRenderer {
     this.fillLight.position.set(0, -1, 5);
     this.sculptureScene.add(this.keyLight, this.rimLight, this.fillLight);
     this.renderer.info.reset();
+    // `treat` never prepares a look, so its gate is never on.
+    if (shared) return;
     // While the gate is on, a draw whose shader is still linking is refused here, before three.js would wait for it.
     const draw = this.renderer.render.bind(this.renderer);
     this.renderer.render = (scene, camera) => {
@@ -1314,6 +1327,12 @@ export class StudioRenderer {
   }
 
   private drawSource(layer: Layer, phase: number, original: Layer = layer, duration = 10, smokeAudio?: SmokeAudioFrame, signals?: Signals, orbitalClock?: OrbitalClock, plain?: { loop?: number }): THREE.Texture {
+    if (this.outside) {
+      this.outsideCopy.uniforms.uImage.value = this.outside;
+      this.draw(this.outsideCopy, this.source);
+      this.outsideCopy.uniforms.uImage.value = null;
+      return this.source.texture;
+    }
     const aspect = this.width / this.height;
     const surface = this.tiling ? this.tiledSurface ??= tiledSurfaceMaterial() : this.surface;
     const uniforms=layer.kind==='surface'?surface.uniforms:layer.kind==='fractal'?this.fractal.uniforms:
@@ -2916,6 +2935,39 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   }
 
   /**
+   * The effects of `project`'s one layer on a picture made elsewhere, drawn in the `shared` context (Camera). `phase` runs round
+   * the project's loop by itself. Null while nothing is raised, or while the first programs build: show the picture as it is.
+   * An effect that draws its source at another moment gets this moment's picture instead.
+   */
+  treat(project: Project, picture: THREE.Texture, phase: number, width: number, height: number, sound: { signals: Signals; now: number }): THREE.Texture | null {
+    this.assertUsable();
+    const layer = project.layers[0], driven = this.layerLinks.apply(project, sound.signals, sound.now, phase);
+    if (this.treatState !== 'ready') {
+      if (this.treatState === 'cold') {
+        this.treatState = 'building';
+        void this.compileAhead([this.outsideCopy, this.composite, this.finish]).then(() => { if (this.treatState === 'building') this.treatState = 'ready'; }, () => { this.treatState = 'cold'; });
+      }
+      return null;
+    }
+    this.warmFinishes(project);
+    // From the first frame an effect waits until it is built, even one that was on when the app opened.
+    if (!this.shownFinishes.has(layer.id)) this.shownFinishes.set(layer.id, []);
+    const held = this.holdUnbuilt(driven, phase), shown = evaluateLayer(held.layers[0], phase).params;
+    if (!COMPOSITE_KEYS.some(key => (shown[key] ?? atRest(key)) !== atRest(key))) {
+      this.treating = false; this.releaseFeedback(held); this.releaseTimeTargets(held);
+      return null;
+    }
+    // Coming back after a rest, an old trail does not come back with it.
+    if (!this.treating) { this.treating = true; this.restartFeedback(); }
+    const state = this.drawState(), bound = this.renderer.getRenderTarget();
+    this.previewPlaying = true; this.phaseHeld = false; this.liveLoop = project.duration;
+    this.outside = picture; this.renderer.autoClear = true;
+    try { this.renderFrame(held, phase, width, height, undefined, sound.signals); }
+    finally { this.outside = null; this.liveLoop = undefined; this.abandon(state); this.renderer.setRenderTarget(bound); }
+    return this.linearOutput.texture;
+  }
+
+  /**
    * Renders a finished frame at delivery size. With supersample > 1 the whole
    * composition is rendered at that integer multiple and resolved with a
    * Mitchell filter, which removes shader-edge aliasing and moiré that MSAA
@@ -3036,6 +3088,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.sculptureGeometry.dispose(); this.sculptureTorusGeometry.dispose(); this.quadGeometry.dispose(); this.fallback.dispose(); this.printNoise.dispose(); this.filmThickness.dispose();
     this.foilGeometry?.dispose(); this.foilBackground.dispose(); this.sculptureBackdrop.dispose(); this.sculpture.dispose();
     this.keyLight.shadow.dispose();
-    this.renderer.dispose();
+    this.outsideCopy.dispose();
+    if (!this.shared) this.renderer.dispose();
   }
 }
