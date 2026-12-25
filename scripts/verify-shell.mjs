@@ -730,7 +730,7 @@ try {
     await waitFor(async () => !(await view()).running, 'the show to end');
     await go('Map'); await shown('Map');
     await page.getByRole('region', { name: 'Map', exact: true }).getByRole('button', { name: 'Shape 1', exact: true }).click();
-    const panels = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ });
+    const panels = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ });
     if (await panels.count()) await panels.click();
     await page.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
     // Looks on the Details card makes the shape the library's target: the header names it, and a click on a tile fills it.

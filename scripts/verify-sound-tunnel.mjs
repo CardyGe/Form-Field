@@ -66,7 +66,7 @@ try {
   const r = await stage.evaluate(c => { const b = c.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }), at = (x, y) => [r[0] + x * r[2], r[1] + y * r[3]];
   await ui.mouse.move(...at(.08, .08)); await ui.mouse.down(); await ui.mouse.move(...at(.5, .5), { steps: 6 }); await ui.mouse.move(...at(.92, .92), { steps: 6 }); await ui.mouse.up();
   await ui.getByRole('button', { name: 'Select', exact: true }).click();
-  await ui.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ }).click();
+  await ui.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ }).click();
   await ui.getByRole('button', { name: 'Looks', exact: true }).click();
   const lib = ui.locator('aside.lib');
   await lib.getByRole('button', { name: 'All', exact: true }).click();

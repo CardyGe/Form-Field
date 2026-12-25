@@ -28,9 +28,9 @@ const playLook = async (page, value) => {
   await lib.getByRole('button', { name: 'All', exact: true }).click();
   await lib.locator(`.lib-item[data-look="${value}"]`).click();
 };
-// Details has Shape, Effect and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
+// Details has Shape, Look and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
 const openSection = async (page, id) => {
-  const tab = { reacts: /^Sound/, effect: /^Effect$/, live: /^Effect$/ }[id] ?? /^Shape$/;
+  const tab = { reacts: /^Sound/, effect: /^Look$/, live: /^Look$/ }[id] ?? /^Shape$/;
   const button = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: tab });
   if (await button.count()) await button.click();
   await page.evaluate(id => { const d = document.querySelector(`details[data-section="${id}"]`); if (d && !d.open) d.open = true; }, id);

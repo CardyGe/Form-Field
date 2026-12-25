@@ -83,7 +83,7 @@ try {
   await studio.getByRole('button', { name: 'Rectangle', exact: true }).click();
   await studio.mouse.move(...at(.02, .03)); await studio.mouse.down(); await studio.mouse.move(...at(.1, .1), { steps: 4 }); await studio.mouse.move(...at(.16, .24), { steps: 4 }); await studio.mouse.up();
   await studio.getByRole('button', { name: 'Select', exact: true }).click();
-  const effect = studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Effect$/ });
+  const effect = studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ });
   if (await effect.count()) await effect.click();
   await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
   // Looks are picked from the library: Looks on the Details card makes the shape the target of a click.

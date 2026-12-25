@@ -22,7 +22,7 @@ const playLook = async (page, value) => {
   await lib.getByRole('button', { name: 'All', exact: true }).click();
   await lib.locator(`.lib-item[data-look="${value}"]`).click();
 };
-// Details has Shape, Effect and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
+// Details has Shape, Look and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
 const openSection = async (page, id) => {
   const tab = { reacts: /^Sound/, effect: /^Look$/, live: /^Look$/ }[id] ?? /^Shape$/;
   const button = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: tab });
@@ -1084,9 +1084,9 @@ try {
       .catch(async () => { throw new Error(`Live still runs: ${JSON.stringify(await liveStats())}`); });
   });
 
-  // Map sound pass: the Effect tab's own settings, its ∿, the Show popover and the strip.
+  // Map sound pass: the Look tab's own settings, its ∿, the Show popover and the strip.
   const effectSlider = () => studio.locator('.map-effect-settings .parameter:has(.param-link-button) input[type="range"]').first();
-  await check('an Effect-tab slider moved with the output open changes the effect without preparing it again, as one undo step', async () => {
+  await check('a Look-tab slider moved with the output open changes the effect without preparing it again, as one undo step', async () => {
     await clearStage();
     await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]);
     await tool('Select');
