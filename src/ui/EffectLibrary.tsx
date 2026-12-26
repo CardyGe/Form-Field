@@ -6,7 +6,9 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type Point
 import { snapParameter } from '../core/project';
 import { libraryTarget, onLibraryTarget } from '../looks/target';
 import { performService } from '../perform/service';
-import { FINISH_GROUPS, addFinishEffect, auditionFinishEffect, swapFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, searchFinishEffects, type FinishEffect } from './finish-rack';
+import { FINISH_GROUPS, addFinishEffect, auditionFinishEffect, swapFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, restoreFinishEffect, searchFinishEffects, type FinishEffect } from './finish-rack';
+import { rackEffects } from '../rack/knobs';
+import { useRack } from './rack/rack-store';
 import type { Layer } from '../shared/types';
 import { FINISH_THUMBS } from './finish-thumbs';
 import { rackDrop, effectsShown, toggleFavourite, setSwapping, useEffectsTarget, useFavourites, useSwapping, type EffectsTarget, type Place } from './effects-store';
@@ -45,9 +47,9 @@ function EffectTile({ effect, target, inUse, favourite, swap }: { effect: Finish
       e.currentTarget.setPointerCapture(e.pointerId);
       quiet(); if (from.moved === 'fade') target.onStart();
     }
-    const lands = !!rack?.over(e.clientX, e.clientY);
+    const lands = !!rack?.over(effect, e.clientX, e.clientY);
     // A drag across that ends up over the rack was on its way there: the fade is taken back.
-    if (lands && from.moved === 'fade') { const { before } = from; from.moved = 'carry'; target.edit(() => before); target.onEnd(); }
+    if (lands && from.moved === 'fade') { const { before } = from; from.moved = 'carry'; target.edit(l => restoreFinishEffect(l, before, effect)); target.onEnd(); }
     if (from.moved === 'carry') { setCarried({ x: e.clientX, y: e.clientY, lands }); return; }
     if (!d) return;
     const n = snapParameter(d, from.from + (e.clientX - from.x) / e.currentTarget.clientWidth * d.max);
@@ -79,14 +81,14 @@ function EffectTile({ effect, target, inUse, favourite, swap }: { effect: Finish
 }
 
 export function EffectLibrary({ place, query }: { place: Place; query: string }) {
-  const target = useEffectsTarget(place), favourites = useFavourites(), swapping = useSwapping();
+  const target = useEffectsTarget(place), favourites = useFavourites(), swapping = useSwapping(), { sets } = useRack();
   const shape = useSyncExternalStore(onLibraryTarget, libraryTarget);
   if (!target) return place !== 'map' ? <p className="lib-empty">Add a layer first.</p>
     : !shape ? <p className="lib-empty">Select a shape first.</p>
     : <><p className="lib-empty">Effects go on the instrument in the shape’s Look tab.</p><button type="button" className="lib-video" onClick={effectsShown}>Open Look</button></>;
   const { layer, definitions } = target, listed = searchFinishEffects(finishEffectsFor(layer, definitions), query);
   const swap = place === 'create' ? finishRackEffects(layer, definitions).find(e => e.id === swapping) : undefined;
-  const used = new Set(finishRackEffects(layer, definitions).map(e => e.id));
+  const used = new Set((place === 'create' ? rackEffects(layer, definitions, sets) : finishRackEffects(layer, definitions)).map(e => e.id));
   const groups: [string, FinishEffect[]][] = [['Favourites', listed.filter(e => favourites.has(e.id))],
     ...FINISH_GROUPS.map((group): [string, FinishEffect[]] => [group, listed.filter(e => e.group === group && !favourites.has(e.id))])];
   return <>{swap && <p className="lib-swap">In place of <b>{swap.label}</b><button type="button" onClick={() => setSwapping(null)}>Cancel</button></p>}{target.locked && <p className="lib-empty">This shape is locked.</p>}

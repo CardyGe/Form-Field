@@ -104,7 +104,7 @@
 .mm-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .mm-head b { flex: 1; font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-head span { color: var(--ff-muted, #8b8d96); }
-.mm-head button { border: 0; background: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.mm-head button { width: 26px; height: 26px; padding: 0; border: 0; background: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
 .mm-note { margin: 0 0 8px; color: var(--ff-muted, #8b8d96); }
 .mm-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
 .mm-cell { position: relative; display: grid; gap: 1px; padding: 4px 4px 7px; border: 1px solid var(--ff-line2); border-radius: 3px; min-height: 40px; overflow: hidden; }

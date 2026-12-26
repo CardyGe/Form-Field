@@ -38,7 +38,7 @@ export function Device(props: DeviceProps) {
     const first = [...dialsOf(layer, id, sets), ...nextDials(layer, id, sets)].flat().map(t => t.key), own = new Set(face?.keys);
     return new Map([...new Set(first)].sort((a, b) => Number(own.has(a)) - Number(own.has(b))).map((key, i) => [key, 10 + i]));
   }, [layer.kind, layer.params.style, layer.params.variant, layer.macros?.pins, id, sets, face]);
-  const tucked = useMemo(() => id === 'src' ? tuckedAway(layer.kind) : null, [id, layer.kind]);
+  const tucked = useMemo(() => id === 'src' && layer.kind !== 'meridian' ? tuckedAway(layer.kind) : null, [id, layer.kind]);
   const main = useMemo(() => {
     if (!tucked?.size) return null;
     const dialled = new Set(dialsOf(layer, id, sets).flat().map(t => t.key));
@@ -58,9 +58,9 @@ export function Device(props: DeviceProps) {
         onNeeds(Math.ceil(right - box.left + grid.scrollLeft) + 8, Math.max(1, Math.floor(box.height / 32)));
         return;
       }
-      let shown = 0;
-      for (const cell of list) { const b = cell.getBoundingClientRect(), out = b.height < 1 || b.bottom > box.bottom + 2; cell.inert = out; if (!out && !cell.matches('.palette-editor, .seed-row, .pattern-picker')) shown++; }
-      setHidden(Math.max(0, every.length - shown));
+      let shown = 0, away = 0;
+      for (const cell of list) { const b = cell.getBoundingClientRect(), out = b.height < 1 || b.bottom > box.bottom + 2; cell.inert = out; if (out) away++; if (!out && !cell.matches('.palette-editor, .seed-row, .pattern-picker')) shown++; }
+      setHidden(id === 'layer' ? away : Math.max(0, every.length - shown));
     };
     fit();
     const seen = new ResizeObserver(fit); seen.observe(el);
@@ -69,8 +69,10 @@ export function Device(props: DeviceProps) {
 
   const keys = (e: KeyboardEvent) => {
     if (!tools || textual(e.target) || e.metaKey || e.ctrlKey) return;
+    // Delete only from the device's name: on a slider it is too easy to mean something else. Meridian plays on the letters.
+    const named = e.target instanceof HTMLElement && e.target.matches('.rk-name'), lettersFree = layer.kind !== 'meridian';
     const by = e.altKey ? ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : 0 : 0;
-    const run = by ? () => onNudge?.(by as -1 | 1) : e.altKey ? null : e.key === 'Delete' || e.key === 'Backspace' ? tools.remove : e.key === 'm' ? tools.mute : e.key === 's' ? tools.solo : null;
+    const run = by ? () => onNudge?.(by as -1 | 1) : e.altKey ? null : ['Delete', 'Backspace'].includes(e.key) ? named ? tools.remove : null : lettersFree && e.key === 'm' ? tools.mute : lettersFree && e.key === 's' ? tools.solo : null;
     if (!run) return;
     e.preventDefault(); e.stopPropagation();
     if (!e.repeat || by) run();
@@ -103,11 +105,11 @@ export function Device(props: DeviceProps) {
       {more}
       {wide && tools && <><button type="button" className="rk-word" onClick={tools.vary}>Vary</button><button type="button" className="rk-word" onClick={tools.reset}>Reset</button></>}
       {tools && !wide && <button type="button" className="rk-icon" aria-pressed={swapping} aria-label={`Swap ${name}`} title="Swap for another effect" onClick={tools.swap}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4" /></svg></button>}
-      {(wide || hidden > 0 || id === 'src') && <button type="button" className="rk-more" aria-label={wide ? `Show ${name} small` : `Every setting of ${name}`} title={wide ? 'Smaller' : 'Every setting'} onClick={() => onWide(!wide)}>{wide ? 'Less' : hidden ? `+${hidden}` : 'All'}</button>}
+      <button type="button" className="rk-more" aria-label={wide ? `Show ${name} small` : `Every setting of ${name}`} title={wide ? 'Smaller' : 'Every setting'} onClick={() => onWide(!wide)}>{wide ? 'Less' : hidden ? `+${hidden}` : 'All'}</button>
       {tools && <button type="button" className="rk-icon" aria-label={`Remove ${name}`} title="Remove · ⌫" onClick={tools.remove}><Icon name="close" size={13} /></button>}</header>
     <RackCells.Provider value={{ scope: `rk-${id}-`, only: null, pick }}>{amount && <div className="rk-amount"><Parameter definition={{ ...(share ?? amount.d), label: id === 'layer' ? 'Opacity' : 'Amount' }} value={share ? value / amount.d.max * 100 : value} animated={!!layer.modulations[amount.d.key]} readOnly={moving} onChange={n => setAmount(share ? n / 100 * amount.d.max : n)} onAnimate={() => animate(amount.d.key)} onStart={onStart} onEnd={onEnd} /></div>}</RackCells.Provider>
     <div className={`rk-body${face && !wide ? ' faced' : ''}${meridian ? ' meridian' : ''}`} ref={body}>
-      {!wide && (face ? <FaceView face={face} layer={layer} device={id} w={232} h={meridian ? 206 : 92} edit={edit} onStart={onStart} onEnd={onEnd} /> : art && <div className="rk-art"><img src={art} alt="" draggable={false} /></div>)}
+      {!wide && (face ? <FaceView face={face} layer={layer} device={id} w={232} h={meridian ? 206 : id === 'src' ? 84 : 92} edit={edit} onStart={onStart} onEnd={onEnd} /> : art && <div className="rk-art"><img src={art} alt="" draggable={false} /></div>)}
       <RackCells.Provider value={cells}><div className={`rk-cells${main && !all && !pick ? ' main' : ''}`}>{children}</div></RackCells.Provider>
     </div>
   </section>;

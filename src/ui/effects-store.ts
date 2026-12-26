@@ -60,7 +60,7 @@ export const copiedEffects = () => copied;
 export const setCopiedEffects = (effects: CopiedEffect[]) => { copied = effects; };
 
 /** Create's rack while it is on screen: a tile of the library can be let go on a place in it. */
-export interface RackDrop { /** Marks the place under the pointer. False away from the rack. */ over(x: number, y: number): boolean; drop(effect: FinishEffect): void; leave(): void }
+export interface RackDrop { /** Marks the place under the pointer. False away from the rack. */ over(effect: FinishEffect, x: number, y: number): boolean; drop(effect: FinishEffect): void; leave(): void }
 let rack: RackDrop | null = null;
 export const rackDrop = () => rack;
 export function setRackDrop(next: RackDrop | null): void { rack = next; }

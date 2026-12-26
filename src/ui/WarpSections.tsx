@@ -50,5 +50,5 @@ export function MirrorSection(props: WarpSectionProps) { return <Section {...pro
 export function LumaWarpSection(props: WarpSectionProps) {
   const { layer, hasLayerBelow } = props;
   const alone = hasLayerBelow === false && Math.round(layer.params.lumaWarpSource ?? 0) === 1 && ((layer.params.lumaWarpAmount ?? 0) > 0 || !!layer.modulations.lumaWarpAmount);
-  return <Section {...props} keys={LUMA_WARP_KEYS}>{alone && <p className="muted-text">There is no layer below this one, so nothing moves.</p>}</Section>;
+  return <Section {...props} keys={LUMA_WARP_KEYS}>{alone && <p className="muted-text" role="status">There is no layer below this one, so nothing moves.</p>}</Section>;
 }

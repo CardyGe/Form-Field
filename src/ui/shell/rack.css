@@ -6,15 +6,19 @@
   .rack-layout .studio-toolbar > .viewer-toolbar { flex: 1; height: 100%; min-height: 0; padding: 0; border: 0; }
   .rack-layout .studio-toolbar .header-actions { flex: none; }
   /* Layers and the timeline share one row: the rack needs the height. */
-  .rack-layout.layers-collapsed:not(.focus-preview) .center-panel { display: grid; grid-template: minmax(0, 1fr) 40px / minmax(180px, auto) minmax(460px, 1fr); }
-  .rack-layout.layers-collapsed:not(.focus-preview) .center-panel > .preview-stage { grid-area: 1 / 1 / 2 / -1; min-height: 0; }
-  .rack-layout.layers-collapsed:not(.focus-preview) .center-panel > .left-panel { grid-area: 2 / 1; min-width: 0; padding: 0 4px 0 12px; }
-  .rack-layout.layers-collapsed:not(.focus-preview) .center-panel > .transport { grid-area: 2 / 2; height: auto; min-height: 0; border-top: 1px solid var(--ff-line); }
-  .rack-layout.layers-collapsed:not(.focus-preview) .center-panel:has(> .viewer-toolbar) { grid-template-rows: 36px minmax(0, 1fr) 40px; }
-  .rack-layout.layers-collapsed:not(.focus-preview) .center-panel > .viewer-toolbar { grid-area: 1 / 1 / 2 / -1; }
-  .rack-layout.layers-collapsed:not(.focus-preview) .center-panel:has(> .viewer-toolbar) > .preview-stage { grid-row: 2; }
-  .rack-layout.layers-collapsed:not(.focus-preview) .center-panel:has(> .viewer-toolbar) > :is(.left-panel, .transport) { grid-row: 3; }
+  .rack-layout:not(.focus-preview) .center-panel { display: grid; grid-template: minmax(0, 1fr) 40px / fit-content(45%) minmax(460px, 1fr); }
+  .rack-layout:not(.focus-preview) .center-panel > .preview-stage { grid-area: 1 / 1 / 2 / -1; min-height: 0; }
+  .rack-layout:not(.focus-preview) .center-panel > .left-panel { grid-area: 2 / 1; min-width: 0; padding: 0 4px 0 12px; }
+  /* The full list opens upward, over the picture, which keeps its size. */
+  .rack-layout.layers-expanded:not(.focus-preview) .center-panel > .left-panel { z-index: 7; align-self: end; width: 380px; max-width: 45vw; padding: 5px 6px 5px 12px; border: 1px solid var(--ff-edge); border-left: 0; border-radius: 0 6px 0 0; background: var(--ff-panel); }
+  .rack-layout:not(.focus-preview) .center-panel > .transport { grid-area: 2 / 2; height: auto; min-height: 0; border-top: 1px solid var(--ff-line); }
+  .rack-layout:not(.focus-preview) .center-panel:has(> .viewer-toolbar) { grid-template-rows: 36px minmax(0, 1fr) 40px; }
+  .rack-layout:not(.focus-preview) .center-panel > .viewer-toolbar { grid-area: 1 / 1 / 2 / -1; }
+  .rack-layout:not(.focus-preview) .center-panel:has(> .viewer-toolbar) > .preview-stage { grid-row: 2; }
+  .rack-layout:not(.focus-preview) .center-panel:has(> .viewer-toolbar) > :is(.left-panel, .transport) { grid-row: 3; }
   .rack-layout .scrub-ticks { display: none; }
+  .rack-layout .transport { container-type: inline-size; }
+  @container (max-width: 700px) { .rack-layout .loop-label { display: none; } }
 
   .solo-note { position: absolute; z-index: 4; top: 20px; left: 50%; transform: translateX(-50%); min-height: 28px; padding: 0 12px; border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); background: var(--ff-panel); color: var(--ff-text); font: 500 12px var(--ff-font); }
 
@@ -62,15 +66,18 @@
   .rk-seg { display: flex; margin-right: 4px; border-radius: var(--ctl-r); background: var(--ff-bg); }
   .rk-seg > button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; }
   .rk-seg > button[aria-pressed="true"] { background: var(--ff-raised); color: var(--ff-text); }
-  .rk.muted .rk-amount, .rk.muted .rk-body, .rk.dimmed .rk-amount, .rk.dimmed .rk-body, .rk.strip.muted > :not(.rk-ms), .rk.strip.dimmed > :not(.rk-ms) { opacity: .5; }
+  .rk.muted .rk-amount, .rk.muted .rk-body, .rk.dimmed .rk-amount, .rk.dimmed .rk-body, .rk.strip.muted > :not(.rk-ms), .rk.strip.dimmed > :not(.rk-ms) { opacity: .72; }
   .rk.swapping { outline: 2px solid var(--ff-midi); outline-offset: -2px; }
   .rk.carried { z-index: 9; box-shadow: 0 12px 30px #000c, 0 0 0 2px var(--ff-text); opacity: .95; }
   .rk-carrying, .rk-carrying * { cursor: grabbing !important; }
   .rk-slot-mark { position: absolute; z-index: 8; top: 6px; bottom: 8px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ff-accent); pointer-events: none; }
 
+  /* With more effects than fit, adding one and the layer stay in reach. */
+  .rk[data-device="layer"] { position: sticky; right: 0; z-index: 3; box-shadow: 0 0 0 6px var(--ff-bg); clip-path: inset(0 0 0 -6px); }
+
   /* folded */
   .rk.strip { align-items: center; gap: 3px; padding: 4px 0 3px; }
-  .rk.strip > .rk-name { flex: 0 1 auto; width: 100%; min-height: 60px; height: auto; margin-top: auto; padding: 4px 0; display: flex; align-items: center; justify-content: center; color: var(--ff-text); font-size: 12px; line-height: 16px; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .rk.strip > .rk-name { flex: 0 1 auto; width: 100%; min-height: 60px; height: auto; margin-top: auto; padding: 4px 0; display: flex; align-items: center; justify-content: center; color: var(--dev); font-size: 12px; line-height: 16px; writing-mode: vertical-rl; transform: rotate(180deg); }
   .rk.strip > .rk-name > span { max-height: 104px; }
   .rk.strip.src > .rk-name, .rk.strip:not(:has(.rk-upright)) > .rk-name { flex: 1; margin: 0; }
   .rk.strip > output { min-height: 14px; color: var(--ff-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -79,7 +86,7 @@
   .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 24px; height: 12px; border-radius: 2px; background: var(--ff-text); }
 
   /* the plus column */
-  .rk-plus { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .rk-plus { position: sticky; z-index: 3; background: var(--ff-bg); flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .rk-new { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 1px solid var(--ff-edge); border-radius: 6px; background: none; color: var(--ff-text); font-size: 12px; font-weight: 600; }
   .rk-new > span { font-size: 20px; font-weight: 400; line-height: 1; }
   .rk-new:hover { background: var(--ff-hover); }
@@ -90,6 +97,7 @@
   .rk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 6px 2px; }
   .rk.src > .rk-body { padding-top: 6px; }
   .rk-face { position: relative; flex: none; height: 92px; border-radius: var(--ctl-r); overflow: hidden; }
+  .rk.src > .rk-body:not(.meridian) > .rk-face { height: 84px; }
   .rk-face > svg { display: block; width: 100%; height: 100%; touch-action: none; }
   .rk-face text { fill: var(--ff-text); font: 11px var(--ff-font); }
   .rk-face [data-dot] { cursor: grab; }
@@ -101,7 +109,9 @@
   .rk-art > img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .rk.open .rk-cells { flex: 0 1 auto; min-height: 0; max-height: calc(var(--top) + round(down, 100% - var(--above) - var(--top), 32px)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 32px; grid-auto-flow: row dense; --top: 0px; --above: 48px; gap: 0 8px; overflow: hidden; }
   .rk.open .faced > .rk-cells { --above: 96px; }
-  .rk.open .rk-cells:has(.palette-editor) { --top: 20px; grid-template-rows: 20px; }
+  .rk.open.src .faced:not(.meridian) > .rk-cells { --above: 88px; }
+  .rk.open .rk-cells:has(.palette-editor) { --top: 24px; grid-template-rows: 24px; }
+  .rk.open[data-device="layer"] .rk-cells { --above: 0px; }
   .rk.open .meridian { flex-direction: row; }
   .rk.open .meridian > .rk-face { width: 232px; height: 100%; }
   .rk.open .meridian > .rk-cells { flex: 1; --above: 0px; }
@@ -110,16 +120,19 @@
   .rk.wide .m-macro-name { max-width: none; overflow: visible; }
   .rk.wide .m-pad, .rk.wide .m-pad:nth-child(n+5) { grid-column: span 4; height: 32px; }
   .rk.wide .m-pad kbd { display: none; }
+  .rk.wide .rk-cells .m-music-note { display: none; }
+  .rk.wide .rk-cells :is(.m-seed, .m-pad, .m-macro, .m-guard, .m-heading) { break-inside: avoid; }
   .rk.wide .rk-body { padding: 6px 0 4px; }
   .rk.wide .rk-cells { flex: 1; min-height: 0; columns: 144px auto; column-gap: 12px; column-fill: auto; padding: 0 8px; overflow-x: auto; overflow-y: hidden; }
 
   /* Every wrapper of the settings steps aside, so the settings themselves sit in the grid. */
   .rk-cells :is(fieldset, details, section, .rk-group, .graphic-options, .fractal-options, .oil-options, .super8-options, .orbital-choices, .kaleidoscope-options, .field-group, .image-settings, .parameter-label + .none), .rk-cells div:has(> .stacked-label, > .parameter, > div > .stacked-label), .rk-cells .sort-switches, .rk-cells details::details-content { display: contents; content-visibility: visible; }
   .rk-cells :is(.projection-help, .motion-help, .field-group > label, .control-section > h3) { display: none; }
-  .rk.open .rk-cells :is(summary, h3, h4, p, .control-section > button, .palette-choice, .seed-row, .field-group, .react-devices, .surface-editor, .orbital-look-controls, .route-row, .oil-fine-button, .button-row, img) { display: none; }
+  .rk.open .rk-cells :is(summary, h3, h4, p:not([role="status"]), .control-section > button, .palette-choice, .seed-row, .field-group, .react-devices, .surface-editor, .orbital-look-controls, .route-row, .oil-fine-button, .button-row, img) { display: none; }
+  .rk.open .rk-cells p[role="status"] { grid-column: 1 / -1; order: -1; display: flex; align-items: center; height: 32px; margin: 0; overflow: hidden; color: var(--ff-text); font-size: 11px; line-height: 13px; }
   .rk.wide .rk-cells.main summary { display: none; }
   .rk.wide .rk-cells :is(summary, .cell-head) { display: flex; align-items: center; height: 26px; min-height: 26px; margin: 0; padding: 0; color: var(--ff-muted); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; break-after: avoid; break-inside: avoid; }
-  .rk.wide .rk-cells summary { pointer-events: none; }
+  .rk.wide .rk-cells summary:not(.m-deep > summary) { pointer-events: none; }
   .rk.wide .rk-cells summary::before { content: none; }
   .rk.wide .rk-cells .muted-text { margin: 0 0 6px; color: var(--ff-muted); font-size: 11px; line-height: 1.35; break-inside: avoid; }
 
@@ -139,6 +152,8 @@
   .rk .parameter:has(input[type="range"]:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: -1px; border-radius: 2px; }
   .rk :is(.mod-button, .sound-button) { position: relative; z-index: 2; display: none; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); }
   .rk :is(.parameter:hover, .parameter:focus-within) :is(.mod-button, .sound-button), .rk :is(.mod-button, .sound-button).active { display: grid; }
+  /* While a slider is being dragged its name has the room. */
+  .rk .parameter:has(input[type="range"]:active) :is(.mod-button, .sound-button):not(.active) { display: none; }
   .rk :is(.mod-button, .sound-button):hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
   .rk .mod-button.active { color: var(--ff-accent); }
   .rk .sound-button.active { color: var(--ff-sound); }
@@ -162,7 +177,7 @@
   .rk .sort-switch { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 32px; margin: 0; overflow: hidden; color: var(--ff-text); font-size: 12px; white-space: nowrap; break-inside: avoid; }
   .rk .background-color input { width: 28px; height: 24px; margin-left: auto; }
   .rk .palette-editor { height: 30px; gap: 2px; margin: 0 0 6px; break-inside: avoid; }
-  .rk.open .palette-editor { grid-column: 1 / -1; order: 1; height: 16px; margin: 0; }
+  .rk.open .palette-editor { grid-column: 1 / -1; order: 1; height: 20px; margin: 0; }
   .rk .palette-editor > label { border: 0; border-radius: 2px; }
   .rk.src .rk-cells :is(.stacked-label, .checkbox-row) { order: 30; }
   .rk .pattern-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 6px; break-inside: avoid; }
@@ -176,6 +191,12 @@
   .rk.open .rk-group > input { display: none; }
   .rk > header .icon-button { width: 26px; height: 26px; }
   .rk .rk-cells :is(.image-settings, .surface-editor, .react-devices, .wide-button, .text-button, .button-row, .oil-fine-button) { break-inside: avoid; }
+
+  .rk .surface-vertex-actions { display: flex; gap: 4px; margin: 0 0 4px; break-inside: avoid; }
+  .rk .surface-vertex-actions button { flex: 1; min-width: 0; height: 28px; min-height: 28px; margin: 0; padding: 0 4px; font-size: 11px; white-space: nowrap; }
+  .rk .surface-editor svg { display: block; width: 100%; height: 96px; margin: 0 0 4px; break-inside: avoid; }
+  .rk .stacked-label:has(> input[type="range"]) > input[type="range"] { display: block; width: 100%; height: 18px; margin: 0; }
+  .rk .stacked-label:has(input[type="checkbox"]) { display: flex; align-items: center; height: 28px; color: var(--ff-text); }
 
   /* mapping: a press on a setting puts it on the chosen dial */
   .cell-pick { position: absolute; inset: 0 0 3px; z-index: 4; display: flex; justify-content: flex-end; padding: 0 4px 0 0; border: 1px dashed color-mix(in oklab, var(--ff-midi) 60%, transparent); border-radius: 3px; background: none; color: var(--ff-bg); font: 700 11px/16px var(--ff-font); cursor: copy; }

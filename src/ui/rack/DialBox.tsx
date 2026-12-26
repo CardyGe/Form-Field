@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { MACRO_SLOTS } from '../../core/project';
-import { DIAL_COUNT, dialState, dialsOf, effectOf, randomDials, recallDeviceSnapshot, setName, snapshotOf, storeDeviceSnapshot, turnDial, type DeviceId, type DialSets, type DialTarget } from '../../rack/dials';
+import { DIAL_COUNT, dialState, dialsOf, effectOf, randomDials, settingName, recallDeviceSnapshot, setName, snapshotOf, storeDeviceSnapshot, turnDial, type DeviceId, type DialSets, type DialTarget } from '../../rack/dials';
 import type { Layer, MacroSlot } from '../../shared/types';
 import { Icon } from '../LayerControls';
 import { accentOf } from './device-look';
@@ -27,7 +27,7 @@ export function DialBox({ layer, device, title, sets, mapping, onMapping, edit, 
     <header><strong title={title}>{title}</strong><button type="button" className="rk-word" aria-pressed={mapping !== null} title="Choose what each dial moves" onClick={() => onMapping(mapping === null ? 0 : null)}>{mapping === null ? 'Map' : 'Done'}</button></header>
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const state = dialState(layer, device, dials[i]), choose = mapping === null ? undefined : () => onMapping(i);
-      return state ? <RackDial key={i} number={i + 1} label={state.label} read={state.read} at={state.at} step={state.step} moving={state.moving} chosen={mapping === i} onChoose={choose} onStart={onStart} onEnd={onEnd}
+      return state ? <RackDial key={`${layer.id} ${device} ${i} ${state.targets[0].d.key}`} number={i + 1} label={state.label} read={state.read} at={state.at} step={state.step} moving={state.moving} chosen={mapping === i} onChoose={choose} onStart={onStart} onEnd={onEnd}
         onTurn={(at, fine) => edit(l => { const now = dialState(l, device, dials[i]); return now ? turnDial(l, now, at, fine) : l; })}
         onReset={() => act(l => state.targets.reduce((to, t) => turnDial(to, { ...state, targets: [{ ...t, from: 0, to: 1 }] }, (t.d.default - t.d.min) / (t.d.max - t.d.min), true), l))} />
         : <EmptyDial key={i} number={i + 1} chosen={mapping === i} onChoose={choose} />;
@@ -48,7 +48,7 @@ export function DialMap({ layer, device, title, sets, dial, onDone }: { layer: L
     onBlur={e => { const n = Number(e.target.value); if (e.target.value && Number.isFinite(n)) set(Math.min(1, Math.max(0, n / 100))); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />%</label>;
   return <section className="rk-panel rk-map" aria-label={`Dial ${dial + 1}`}>
     <header><strong>Dial {dial + 1}</strong><span>{targets.length ? '' : `Press a setting of ${title}`}</span><button type="button" className="rk-icon" aria-label="Done mapping" title="Done" onClick={onDone}><Icon name="close" size={13} /></button></header>
-    {targets.map(t => { const label = state?.targets.find(s => s.d.key === t.key)?.d.label ?? t.key, from = t.from ?? 0, to = t.to ?? 1; return <div className="rk-target" key={t.key}>
+    {targets.map(t => { const d = state?.targets.find(s => s.d.key === t.key)?.d, label = d ? settingName(d, device) : t.key, from = t.from ?? 0, to = t.to ?? 1; return <div className="rk-target" key={t.key}>
       <b>{label}</b>{share('From', from, n => change(t.key, { from: n }))}{share('To', to, n => change(t.key, { to: n }))}
       <button type="button" className="rk-word" title="Turn it the other way" onClick={() => change(t.key, { from: to, to: from })}>Reverse</button>
       <button type="button" className="rk-icon" aria-label={`Take ${label} off this dial`} title="Take off" onClick={() => change(t.key, null)}><Icon name="close" size={12} /></button></div>; })}

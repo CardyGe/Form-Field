@@ -63,11 +63,11 @@ test('muting an effect that stands at 0% never brings it in', () => {
   assert.equal(back.params.neonAmount ?? 0, 0); assert.ok(!isMuted(back, fx('neon')));
 });
 
-test('a muted Colour keeps its settings, and changing hue from the instrument wakes it honestly', () => {
+test('a muted Colour keeps its settings and stays muted when hue changes from the instrument', () => {
   let layer = writeSetting(added('colour'), 'colour', 'saturation', 1.5);
   layer = muteFinishEffect(layer, fx('colour'), defs(layer));
   assert.equal(readSetting(layer, 'colour', 'saturation'), 1.5); assert.equal(layer.params.saturation, 1);
-  assert.ok(!isMuted(writeSetting(layer, 'src', 'hue', 1), fx('colour')));
+  assert.ok(isMuted(writeSetting(layer, 'src', 'hue', 1), fx('colour')));
 });
 
 test('an effect faded to 0 stays in the rack, also in an old look that never listed it', () => {
@@ -119,9 +119,9 @@ test('removing an effect takes its snapshots with it', () => {
 test('an effect lands at the place it is put, and one already there moves', () => {
   let layer = createLayer('agate'); const defs = () => visibleParameterDefinitions(layer), effect = (id: string) => FINISH_EFFECTS.find(e => e.id === id)!, order = () => finishRackEffects(layer, defs()).map(e => e.id);
   for (const id of ['mirror', 'neon', 'glow']) layer = addFinishEffect(layer, effect(id), defs());
-  layer = placeFinishEffect(layer, effect('polar'), 3, defs()); assert.deepEqual(order(), ['mirror', 'neon', 'glow', 'polar']); assert.equal(layer.params.polarAmount ?? 0, 0);
-  layer = placeFinishEffect(layer, effect('mirror'), 2, defs()); assert.deepEqual(order(), ['neon', 'mirror', 'glow', 'polar']);
-  layer = placeFinishEffect(layer, effect('feedback'), 2, defs()); assert.deepEqual(order(), ['feedback', 'neon', 'mirror', 'glow', 'polar'], 'one that always comes first stays first');
+  layer = placeFinishEffect(layer, effect('polar'), null, defs()); assert.deepEqual(order(), ['mirror', 'neon', 'glow', 'polar']); assert.equal(layer.params.polarAmount ?? 0, 0);
+  layer = placeFinishEffect(layer, effect('mirror'), 'glow', defs()); assert.deepEqual(order(), ['neon', 'mirror', 'glow', 'polar']);
+  layer = placeFinishEffect(layer, effect('feedback'), null, defs()); assert.deepEqual(order(), ['feedback', 'neon', 'mirror', 'glow', 'polar'], 'one that always comes first stays first');
 });
 test('swapping keeps the place and the share of the amount', () => {
   let layer = createLayer('agate'); const defs = () => visibleParameterDefinitions(layer), effect = (id: string) => FINISH_EFFECTS.find(e => e.id === id)!;

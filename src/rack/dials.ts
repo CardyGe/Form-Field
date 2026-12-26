@@ -26,7 +26,7 @@ export interface DialTarget { key: string; from?: number; to?: number }
 export type Dial = DialTarget[];
 
 const LAYER = (key: string, label: string, min: number, max: number, def: number): ParameterDefinition => ({ key, label, min, max, step: .01, default: def, section: 'Shape' });
-export const LAYER_SETTINGS: readonly ParameterDefinition[] = [LAYER('opacity', 'Opacity', 0, 1, 1), LAYER('transform.scale', 'Size', .05, 8, 1), LAYER('transform.x', 'Across', -2, 2, 0), LAYER('transform.y', 'Up / down', -2, 2, 0), LAYER('transform.rotation', 'Turn', -Math.PI, Math.PI, 0)];
+export const LAYER_SETTINGS: readonly ParameterDefinition[] = [LAYER('opacity', 'Opacity', 0, 1, 1), LAYER('transform.scale', 'Size', .05, 8, 1), LAYER('transform.x', 'Horizontal', -2, 2, 0), LAYER('transform.y', 'Vertical', -2, 2, 0), LAYER('transform.rotation', 'Rotation', -Math.PI, Math.PI, 0)];
 /** The layer's size runs to 8×; a knob covers the part that is of use while playing. */
 const LAYER_DIALS: Dial[] = [[{ key: 'opacity' }], [{ key: 'transform.scale', from: 0, to: .3711 }], [{ key: 'transform.x', from: .25, to: .75 }], [{ key: 'transform.y', from: .25, to: .75 }], [{ key: 'transform.rotation' }]];
 
@@ -88,7 +88,7 @@ function turnedUp(layer: Layer, defs: readonly ParameterDefinition[], dials: Rea
 function inUse(layer: Layer, effect: FinishEffect, forKnobs = false): (key: string) => boolean {
   const test = IN_USE[effect.id], amount = finishAmount(effect);
   const up = amount && !(layer.params[amount.key] ?? 0) ? { ...layer, params: { ...layer.params, [amount.key]: amount.usual } } : layer;
-  const seen = test && forKnobs ? turnedUp(up, readParameterDefinitions(layer.kind).filter(d => effect.keys.includes(d.key)), new Set(EFFECT_DIALS[effect.id]?.split(' '))) : up;
+  const seen = forKnobs ? turnedUp(up, readParameterDefinitions(layer.kind).filter(d => effect.keys.includes(d.key)), new Set(EFFECT_DIALS[effect.id]?.split(' '))) : up;
   return key => !test || key === amount?.key || test(seen, key);
 }
 
@@ -99,6 +99,8 @@ export function shortName(label: string, device: DeviceId): string {
   const name = rest.join(' ');
   return name[0].toUpperCase() + name.slice(1);
 }
+/** A setting as its device names it: an effect's own amount is just that. */
+export const settingName = (d: ParameterDefinition, device: DeviceId): string => { const own = effectOf(device); return own && finishAmount(own)?.key === d.key ? 'Amount' : shortName(d.label, device); };
 /** The name a changed set is kept under: an instrument's kind, or the effect. */
 export const setName = (layer: Layer, device: DeviceId): string => device === 'src' ? layer.kind : device === 'layer' ? 'layer' : `fx.${device}`;
 
@@ -131,7 +133,7 @@ export function definitionOf(layer: Layer, key: string): ParameterDefinition | u
 }
 
 /** The muted effect that keeps this setting's value while it is off, if one does. */
-const keptBy = (layer: Layer, device: DeviceId, key: string): FinishEffect | undefined => {
+export const keptBy = (layer: Layer, device: DeviceId, key: string): FinishEffect | undefined => {
   // An instrument's own Hue is Colour's too: while Colour is muted both show and set the value it keeps.
   const colour = EFFECTS.get('colour')!, effect = effectOf(device) ?? (device === 'src' && colour.keys.includes(key) ? colour : undefined);
   return effect && (effect.power[key] !== undefined || !hasPower(effect)) && effect.keys.includes(key) && isMuted(layer, effect) ? effect : undefined;
@@ -189,7 +191,7 @@ export function dialState(layer: Layer, device: DeviceId, dial: Dial | undefined
   if (place > high || place < low) { const end = place > high ? high : low; targets[0] = { ...first, ...(first.from === end ? { from: place } : { to: place }) }; }
   const { d, from, to, device: on } = targets[0], span = to - from, amount = own && finishAmount(own)?.key === d.key;
   const value = readSetting(layer, on, d.key), at = span ? Math.min(1, Math.max(0, (within(d, value) - from) / span)) : 0;
-  return { targets, label: amount ? 'Amount' : shortName(d.label, device), moving: targets.some(t => moves(layer, t.d.key)), at,
+  return { targets, label: settingName(d, device), moving: targets.some(t => moves(layer, t.d.key)), at,
     read: amount || d.key === 'opacity' ? String(Math.round(value / d.max * 100)) : targets.length > 1 ? String(Math.round(at * 100)) : String(Number(value.toFixed(decimals(d.step)))),
     step: Math.min(1, d.step / (d.max - d.min) / Math.max(1e-6, Math.abs(span))) };
 }

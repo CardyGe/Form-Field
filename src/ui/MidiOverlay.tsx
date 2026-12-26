@@ -1,3 +1,4 @@
+import { performService } from '../perform/service';
 import { Fragment, useEffect, type MouseEvent } from 'react';
 import { useLearning } from './react-learn';
 import { askKnobPin } from './KnobPinMenu';
@@ -40,7 +41,7 @@ export default function MidiOverlay() {
     if (slot && kind) askKnobPin(e, { kind, pins: follow.pinned[i] ? { [i]: slot.key } : {}, set: (knob, key) => pinFollowed(kind, knob, key) }, slot);
   };
   return <div className="mm-overlay" role="dialog" aria-label="MIDI map">
-    <div className="mm-head"><b>{follow?.title || 'MIDI map'}</b><span>{follow?.surface === 'perform' ? 'Perform' : follow?.surface === 'map' ? 'Map' : follow?.surface === 'create' ? 'Bank ◀ ▶ steps through the devices' : ''}</span>
+    <div className="mm-head"><b>{follow?.title || 'MIDI map'}</b><span>{follow?.surface === 'perform' ? 'Perform' : follow?.surface === 'map' ? 'Map' : follow?.surface === 'create' && !performService().running ? 'Bank ◀ ▶ steps through the devices' : ''}</span>
       <button type="button" aria-label="Close MIDI map" onClick={() => setOverlayOpen(false)}>×</button></div>
     {(follow?.note || !follow) && <p className="mm-note">{follow?.note ?? 'Select a shape in Map or a clip in Perform'}</p>}
     <div className={`mm-grid${follow?.rows ? ' named' : ''}`}>{cells.map((cell, i) => <Fragment key={i}>{i % 8 === 0 && follow?.rows && <b className="mm-row" title={follow.rows[i / 8]}>{follow.rows[i / 8]}</b>}<div className={`mm-cell ${cell.state}`} title={follow?.slots[i] ? `${follow.slots[i]!.control} · ${follow.slots[i]!.label}` : 'Empty'}

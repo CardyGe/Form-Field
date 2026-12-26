@@ -68,6 +68,18 @@ try {
     await page.keyboard.press('Shift+Meta+m'); await page.locator('.mm-overlay').waitFor();
     assert.deepEqual(await page.locator('.mm-row').allInnerTexts(), ['Mirror', 'More', 'Effect amounts']); await r.shot('midi-map'); await page.keyboard.press('Escape');
   });
+  await check('a knob a link listens to is the link’s alone; it is empty on the map', async () => {
+    await r.look('eventhorizon', ['mirror', 'neon', 'glow']); await device('src').locator('.rk-name').focus();
+    const key = (await r.layer()).params, link = { id: 'taken', input: `midi.cc.1.${CC(2)}`, target: 'opacity', mode: 'modulate', amount: .2, low: 0, high: 1, attackMs: 0, releaseMs: 0, on: true };
+    await page.evaluate(link => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: p.layers.map(l => ({ ...l, links: [link] })) })), link); await page.waitForTimeout(100);
+    for (const v of [20, 40, 80, 100]) await knob(2, v); assert.deepEqual((await r.layer()).params, key);
+    await r.look('eventhorizon', ['mirror', 'neon', 'glow']);
+  });
+  await check('a turn while a drag is held does not cut the drag’s step of Undo in two', async () => {
+    await device('neon').locator('.rk-art').click(); const before = JSON.stringify(await r.layer());
+    await drag(dial(1), 0, -20, { drop: false }); for (const v of [40, 50]) await knob(19, v); await page.waitForTimeout(600);
+    const b = await dial(1).boundingBox(); await page.mouse.move(b.x + 30, b.y - 40, { steps: 3 }); await page.mouse.up(); await settle(); await undo(); assert.equal(JSON.stringify(await r.layer()), before);
+  });
   part = 'hands';
   await check('mute keeps the amount and the fader still moves it; unmute brings that level back', async () => {
     const m = device('mirror').getByRole('button', { name: 'Mute Mirror' });
@@ -129,9 +141,36 @@ try {
     await to('neon', 'left'); await page.locator('.rk-slot-mark').waitFor(); await r.shot('landing'); await page.keyboard.press('Escape'); await page.mouse.up(); assert.equal(await page.locator('.rk-slot-mark').count(), 0); assert.equal(JSON.stringify(await r.layer()), before);
     await to('neon', 'left'); await page.mouse.move(700, 300, { steps: 3 }); await page.mouse.up(); assert.equal(JSON.stringify(await r.layer()), before);
     // Straight across first, which starts a fade, then onto the rack.
-    const a = await tile.boundingBox(), b = await device('neon').boundingBox(); await page.mouse.move(a.x + 20, a.y + 20); await page.mouse.down(); await page.mouse.move(a.x + 80, a.y + 22, { steps: 4 }); assert.ok((await r.layer()).params.polarAmount > 0); await page.mouse.move(b.x + 10, b.y + 60, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(80);
-    assert.deepEqual(await order(), ['src', 'mirror', 'polar', 'neon', 'glow', 'layer']); assert.equal((await r.layer()).params.polarAmount ?? 0, 0); assert.equal(await page.locator('.rk.picked').getAttribute('data-device'), 'polar');
+    const a = await tile.boundingBox(), b = await device('neon').boundingBox(); await page.mouse.move(a.x + 20, a.y + 20); await page.mouse.down(); await page.mouse.move(a.x + 80, a.y + 22, { steps: 4 }); assert.ok((await r.layer()).params.polarAmount > 0); await page.mouse.move(b.x + 10, b.y + 60, { steps: 6 }); await page.waitForTimeout(60); await page.mouse.up(); await page.waitForTimeout(80);
+    assert.equal((await order()).join(), 'src,mirror,polar,neon,glow,layer'); assert.equal((await r.layer()).params.polarAmount ?? 0, 0); assert.equal(await page.locator('.rk.picked').getAttribute('data-device'), 'polar');
     await undo(); await page.waitForTimeout(80); assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']);
+  });
+  await check('Esc closes one thing a press: the map of dials, the wide view, then solo', async () => {
+    await device('neon').getByRole('button', { name: 'Solo Neon trails' }).click(); await device('neon').locator('.rk-more').click(); assert.ok((await device('neon').getAttribute('class')).includes('wide'));
+    await page.locator('.rk-box').getByRole('button', { name: 'Map' }).click(); assert.equal(await page.locator('.rk-map').count(), 1);
+    await page.keyboard.press('Escape'); assert.equal(await page.locator('.rk-map').count(), 0); assert.ok((await device('neon').getAttribute('class')).includes('wide'));
+    await page.keyboard.press('Escape'); assert.ok(!(await device('neon').getAttribute('class')).includes('wide')); assert.equal(await page.locator('.solo-note').count(), 1);
+    await page.keyboard.press('Escape'); assert.equal(await page.locator('.solo-note').count(), 0);
+  });
+  await check('Delete takes an effect out only from its name, and leaves the keyboard on the one before', async () => {
+    await device('neon').locator('.rk-amount input[type=range]').focus(); await page.keyboard.press('Delete'); assert.ok((await order()).includes('neon'));
+    await device('neon').locator('.rk-name').focus(); await page.keyboard.press('Delete'); await page.waitForTimeout(60); assert.ok(!(await order()).includes('neon'));
+    assert.equal(await page.evaluate(() => document.activeElement.closest('[data-device]')?.dataset.device), 'mirror'); await undo(); await page.waitForTimeout(60);
+  });
+  await check('the layer opens to every one of its settings: name, size, turn, mask', async () => {
+    await device('layer').locator('.rk-name').click(); if (!(await device('layer').getAttribute('class')).includes('open')) await device('layer').locator('.rk-name').click();
+    await device('layer').locator('.rk-more').click(); await page.waitForTimeout(100); await page.getByRole('textbox', { name: 'Layer name' }).waitFor(); await r.shot('layer-wide'); await page.keyboard.press('Escape');
+  });
+  await check('making a muted effect’s amount move turns it on first, at the level it had, as one Undo', async () => {
+    await device('mirror').getByRole('button', { name: 'Mute Mirror' }).click(); const before = JSON.stringify(await r.layer()), kept = (await r.layer()).rack.mirror.amounts.mirrorAmount;
+    if ((await device('mirror').getAttribute('class')).includes('strip')) await device('mirror').locator('.rk-name').click();
+    const cell = device('mirror').locator('.rk-amount .parameter'); await cell.hover(); await cell.locator('.mod-button').click(); const l = await r.layer();
+    assert.ok(l.modulations.mirrorAmount); assert.equal(l.params.mirrorAmount, kept); assert.equal(l.rack.mirror.amounts, undefined); assert.match(await page.locator('.rk-editor strong').innerText(), /^Mirror · Amount$/);
+    await page.keyboard.press('Escape'); assert.equal(await page.locator('.rk-editor').count(), 0); await undo(); assert.equal(JSON.stringify(await r.layer()), before); await device('mirror').getByRole('button', { name: 'Mute Mirror' }).click();
+  });
+  await check('Turn all off and on again keeps every level', async () => {
+    const before = (await r.layer()).params, menu = async name => { await page.getByRole('button', { name: 'Effects menu' }).click(); await page.getByRole('menuitem', { name }).click(); await page.waitForTimeout(60); };
+    await menu('Turn all off'); let l = await r.layer(); assert.equal(l.params.mirrorAmount, 0); assert.equal(l.params.neonAmount, 0); await menu('Turn all on'); l = (await r.layer()).params; assert.equal(Object.keys(before).filter(k => l[k] !== before[k]).map(k => `${k} ${before[k]} ${l[k]}`).join(), '');
   });
   await check('the library has three sizes', async () => {
     await page.locator('.lib-search input').fill(''); const count = [];

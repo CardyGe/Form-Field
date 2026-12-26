@@ -11,7 +11,7 @@ import { RACK, dropPlace, fitOpen, openWidth } from '../../rack/layout';
 import type { Layer, ParameterDefinition } from '../../shared/types';
 import { browseEffects, copiedEffects, setRackDrop, setCopiedEffects, setSwapping, useSwapping } from '../effects-store';
 import { EffectSettings } from '../EffectSettings';
-import { canMove, placeFinishEffect, copyFinishEffects, finishAmount, isMuted, moveFinishEffect, muteFinishEffect, pasteFinishEffects, removeFinishEffect, resetFinishEffect, toggleFinishEffect, finishEffectOn, varyFinishEffect, type FinishEffect } from '../finish-rack';
+import { canMove, placeFinishEffect, copyFinishEffects, finishAmount, isMuted, moveFinishEffect, muteFinishEffect, pasteFinishEffects, removeFinishEffect, setFinishEffectsOn, resetFinishEffect, toggleFinishEffect, finishEffectOn, varyFinishEffect, type FinishEffect } from '../finish-rack';
 import { FINISH_THUMBS } from '../finish-thumbs';
 import type { FinishPanel } from '../FinishControls';
 import { Icon, Parameter, SwatchPalette } from '../LayerControls';
@@ -76,6 +76,8 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   const widthOf = (id: DeviceId) => id === wideNow ? wideWidth : openWidth(id, layer.kind);
   const opened = new Set(fitOpen(ids, [...wideNow ? [wideNow] : [], ...recent], room, widthOf));
 
+  const widthOfNow = (id: DeviceId) => opened.has(id) ? widthOf(id) : RACK.strip;
+
   const nudge = (item: FinishEffect, by: -1 | 1) => { const list = effects.filter(canMove), to = list[list.indexOf(item) + by]; if (to && canMove(item)) act(l => moveFinishEffect(l, item.id, to.id, definitions)); };
   const [carry, setCarry] = useState<{ id: DeviceId; by: number; slot: number } | null>(null), stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), [layer.id]);
@@ -109,31 +111,37 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   };
 
   // A tile carried down from the library lands at a place in the row.
-  const [incoming, setIncoming] = useState<number | null>(null), landing = useRef(0);
+  const [incoming, setIncoming] = useState<number | null>(null), landing = useRef<{ before: string | null; x: number; y: number }>({ before: null, x: 0, y: 0 });
   useEffect(() => {
-    setRackDrop({
-      over: (x, y) => {
+    const over = (effect: FinishEffect, x: number, y: number) => {
         const rack = root.current!.getBoundingClientRect();
         if (y < rack.top || x < rack.left || x > rack.right) { setIncoming(null); return false; }
-        const boxOf = (id: DeviceId) => root.current!.querySelector(`[data-device="${id}"]`)!.getBoundingClientRect(), boxes = effects.filter(canMove).map(e => boxOf(e.id));
-        landing.current = dropPlace(boxes.map(b => b.left + b.width / 2), x);
-        setIncoming((landing.current < boxes.length ? boxes[landing.current].left - RACK.gap / 2 : boxOf(effects.at(-1)?.id ?? 'src').right + RACK.gap / 2) - rack.left);
+        const boxOf = (id: DeviceId) => root.current!.querySelector(`[data-device="${id}"]`)!.getBoundingClientRect(), list = effects.filter(e => canMove(e) && e.id !== effect.id), boxes = list.map(e => boxOf(e.id)), place = dropPlace(boxes.map(b => b.left + b.width / 2), x);
+        landing.current = { before: list[place]?.id ?? null, x, y };
+        setIncoming((place < boxes.length ? boxes[place].left - RACK.gap / 2 : boxOf(effects.at(-1)?.id ?? 'src').right + RACK.gap / 2) - rack.left);
         return true;
-      },
-      drop: effect => { setIncoming(null); act(l => placeFinishEffect(l, effect, landing.current, definitions)); },
+    };
+    setRackDrop({
+      over,
+      // Looked at once more: a fade just taken back has moved the devices along.
+      drop: effect => { over(effect, landing.current.x, landing.current.y); setIncoming(null); act(l => placeFinishEffect(l, effect, landing.current.before, definitions)); },
       leave: () => setIncoming(null),
     });
     return () => setRackDrop(null);
   });
+
+  // Taking a device out with a key leaves the keyboard on the one before it.
+  const refocus = useRef<DeviceId | null>(null);
+  useEffect(() => { if (refocus.current && !ids.includes(refocus.current)) refocus.current = null; if (refocus.current) { root.current!.querySelector<HTMLElement>(`[data-device="${refocus.current}"] .rk-name`)?.focus(); refocus.current = null; } }, [layer]);
 
   const copy = (items: FinishEffect[]) => setCopiedEffects(copyFinishEffects(layer, items));
   const paste: MenuEntry = { kind: 'item', label: 'Paste effects', disabled: !copiedEffects().length, onSelect: () => act(l => pasteFinishEffects(l, copiedEffects(), definitions)) };
   const toolsOf = (item: FinishEffect): DeviceTools => ({
     mute: () => act(l => isMuted(l, item) || finishEffectOn(l, item, definitions) ? toggleFinishEffect(l, item, definitions) : muteFinishEffect(l, item, definitions)),
     solo: () => setSolo(solo?.effect === item.id ? null : { layer: layer.id, effect: item.id }),
-    remove: () => { act(l => removeFinishEffect(l, item, definitions)); if (at === item.id) selectDevice(ids[ids.indexOf(item.id) - 1]); },
+    remove: () => { const next = ids[ids.indexOf(item.id) - 1]; if (root.current!.querySelector(`[data-device="${item.id}"]`)?.contains(document.activeElement)) refocus.current = next; act(l => removeFinishEffect(l, item, definitions)); if (at === item.id) selectDevice(next); },
     swap: () => { if (swapping === item.id) setSwapping(null); else { browseEffects(); setSwapping(item.id); } },
-    vary: () => { const [seed] = crypto.getRandomValues(new Uint32Array(1)); act(l => varyFinishEffect(l, item, definitions, seed)); },
+    vary: () => { const [seed] = crypto.getRandomValues(new Uint32Array(1)); onStart(); mutedView(layer, item, edit).edit(l => varyFinishEffect(l, item, definitions, seed)); onEnd(); },
     reset: () => act(l => resetFinishEffect(l, item, definitions)),
   });
   const deviceMenu = (item: FinishEffect, x: number, y: number) => { const t = toolsOf(item), list = effects.filter(canMove), i = list.indexOf(item); setMenu({ x, y, label: item.label, entries: [
@@ -142,25 +150,40 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
     { kind: 'separator' }, { kind: 'item', label: 'Move left', shortcut: '⌥←', disabled: i < 1, onSelect: () => nudge(item, -1) }, { kind: 'item', label: 'Move right', shortcut: '⌥→', disabled: i < 0 || i > list.length - 2, onSelect: () => nudge(item, 1) },
     { kind: 'separator' }, { kind: 'item', label: 'Copy', onSelect: () => copy([item]) }, paste,
     { kind: 'separator' }, { kind: 'item', label: 'Remove', shortcut: '⌫', danger: true, onSelect: t.remove }] }); };
+  const someOn = effects.some(e => finishEffectOn(layer, e, definitions)), muted = effects.filter(e => isMuted(layer, e));
   const rackMenu = (x: number, y: number) => setMenu({ x, y, label: 'Effects', entries: [
     { kind: 'item', label: 'Copy all', disabled: !effects.length, onSelect: () => copy(effects) }, paste,
+    { kind: 'item', label: someOn ? 'Turn all off' : 'Turn all on', disabled: !someOn && !muted.length, onSelect: () => act(l => setFinishEffectsOn(l, someOn ? effects : muted, definitions, new Set(someOn ? [] : muted.map(e => e.id)))) },
     { kind: 'item', label: 'Usual order', disabled: !layer.order, onSelect: () => act(l => withOrder(l, [])) }, { kind: 'separator' },
     { kind: 'item', label: 'Remove all', danger: true, disabled: !effects.length, onSelect: () => act(l => effects.reduce((to, item) => removeFinishEffect(to, item, definitions), l)) }] });
 
   const compare = (on: boolean) => ({ onPointerDown: (e: ReactPointerEvent) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); onCompare(true); } }, onPointerUp: () => onCompare(false), onPointerCancel: () => onCompare(false), onLostPointerCapture: () => onCompare(false), onBlur: () => onCompare(false),
     onKeyDown: (e: React.KeyboardEvent) => { if (on && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); onCompare(true); } }, onKeyUp: (e: React.KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') { e.stopPropagation(); onCompare(false); } } });
 
+  useEffect(() => () => onCompare(false), []);
+  // Esc closes what is open over the rack, one thing a press.
+  useEffect(() => {
+    const close = editor && mapping === null ? onCloseEditor : mapping !== null ? () => setMapping(null) : swapping ? () => setSwapping(null) : wide ? () => setWide(null) : solo ? () => setSolo(null) : null;
+    if (!close || menu || carry) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.mm-overlay, [aria-modal="true"], dialog[open], :popover-open') || e.target instanceof HTMLElement && e.target.matches('input:not([type=range], [type=checkbox]), select, textarea')) return;
+      e.preventDefault(); close();
+    };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  });
+
   const dials = dialsOf(layer, at, sets);
   const pick = mapping === null ? undefined : { now: mapping, dialOf: (key: string) => { const i = dials.findIndex(dial => dial.some(t => t.key === key)); return i < 0 ? null : i; },
     choose: (key: string) => { const now = dials[mapping] ?? []; setDials(setName(layer, at), withDial(dials, mapping, now.some(t => t.key === key) ? now.filter(t => t.key !== key) : [...now, { key }])); } };
-  const common = (id: DeviceId) => ({ id, name: nameOf(id), sets, open: opened.has(id), wide: wideNow === id && opened.has(id), width: opened.has(id) ? widthOf(id) : RACK.strip, selected: at === id, carried: carry?.id === id ? carry.by : null, pick: at === id ? pick : undefined, onStart, onEnd, animate,
+  const common = (id: DeviceId) => ({ id, name: nameOf(id), sets, open: opened.has(id), wide: wideNow === id && opened.has(id), width: widthOfNow(id), selected: at === id, carried: carry?.id === id ? carry.by : null, pick: at === id ? pick : undefined, onStart, onEnd, animate,
     onSelect: () => selectDevice(id), onName: () => { if (opened.has(id)) { setRecent(now => now.filter(x => x !== id)); if (wide === id) setWide(null); } else openUp(id); },
     onWide: (on: boolean) => { setWide(on ? id : null); if (on) { setNeeds({ width: 900, extra: 0 }); openUp(id); } },
     // A device with more settings than fit across makes the rack taller, a row at a time, rather than scroll.
     onNeeds: (n: number, rows: number) => setNeeds(now => { const extra = n > wideRoom + 2 && rows < 13 && now.extra < tallest ? now.extra + 1 : now.extra; return extra === now.extra && Math.abs(n - now.width) <= 2 ? now : { width: n, extra }; }) });
 
   // The open motion or sound link sits over its device, clear of the controls.
-  const [editorAt, setEditorAt] = useState(12), editorOn = editor && (deviceOfKey(editor.key) === 'layer' ? 'layer' : ids.includes(deviceOfKey(editor.key)) ? deviceOfKey(editor.key) : 'src');
+  const [editorAt, setEditorAt] = useState(12), editorFor = editor && deviceOfKey(layer, editor.key), editorOn = editorFor && (ids.includes(editorFor) ? editorFor : 'src');
   useLayoutEffect(() => {
     if (!editorOn) return;
     const rack = root.current!.getBoundingClientRect(), box = root.current!.querySelector(`[data-device="${editorOn}"]`)!.getBoundingClientRect();
@@ -169,16 +192,16 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
 
   return <SwatchPalette.Provider value={layer.palette}><section ref={root} className="rk-rack" style={{ '--rk-more': `${wideNow ? needs.extra * 32 : 0}px` } as CSSProperties} aria-label="Devices" id="device-rack">
     {boxShown && <DialBox layer={layer} device={at} title={nameOf(at)} sets={sets} mapping={mapping} onMapping={setMapping} edit={edit} onStart={onStart} onEnd={onEnd} />}
-    <div className="rk-row">
+    <div className="rk-row" style={{ scrollPaddingRight: RACK.add + widthOfNow('layer') + 2 * RACK.gap }}>
       <Device {...common('src')} layer={layer} edit={edit} muted={false} soloed={false} dimmed={false} swapping={false} art={art}>{layer.kind === 'meridian' && wideNow !== 'src' ? <SettingCells {...{ layer, definitions, edit, animate, onStart, onEnd }} /> : source}</Device>
       {effects.map(item => { const muted = isMuted(layer, item), view = muted ? mutedView(layer, item, edit) : { layer, edit }, amount = finishAmount(item), d = amount && definitions.find(x => x.key === amount.key);
         return <Device key={item.id} {...common(item.id)} layer={layer} edit={edit} effect={item} muted={muted} soloed={solo?.effect === item.id} dimmed={!!solo && solo.effect !== item.id} swapping={swapping === item.id} art={FINISH_THUMBS[item.id]} amount={amount && d ? { d, usual: amount.usual } : undefined} tools={toolsOf(item)}
           onGrab={canMove(item) ? e => grab(e, item) : undefined} onNudge={canMove(item) ? by => nudge(item, by) : undefined} onMenu={(x, y) => { selectDevice(item.id); deviceMenu(item, x, y); }}>
           <EffectSettings item={item} {...view} definitions={definitions} animate={animate} onStart={onStart} onEnd={onEnd} hasLayerBelow={hasLayerBelow} loopSeconds={loopSeconds} /></Device>; })}
-      <div className="rk-plus" style={{ width: RACK.add }}>
+      <div className="rk-plus" style={{ width: RACK.add, right: widthOfNow('layer') + RACK.gap }}>
         <button type="button" className="rk-new" title="Pick an effect in the library" onClick={() => { setSwapping(null); browseEffects(); }}><span aria-hidden="true">+</span>Effect</button>
         <button type="button" className="rk-icon" aria-label="Hold to compare without effects" title="Hold to see it without effects" disabled={!effects.length} {...compare(true)}><Icon name="eye" size={15} /></button>
-        <button type="button" className="rk-icon" aria-label="Effects menu" aria-haspopup="menu" title="Copy, paste, usual order, remove all" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); rackMenu(box.left, box.top - 4); }}><Icon name="more" size={15} /></button>
+        <button type="button" className="rk-icon" aria-label="Effects menu" aria-haspopup="menu" title="Turn off, copy, paste, usual order, remove" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); rackMenu(box.left, box.top - 4); }}><Icon name="more" size={15} /></button>
       </div>
       <Device {...common('layer')} layer={layer} edit={edit} muted={false} soloed={false} dimmed={false} swapping={false} amount={{ d: OPACITY, usual: 1 }} more={opened.has('layer') ? layerTools : undefined}>{panels.map(panel => <div className="rk-group" key={panel.id}><h4 className="cell-head">{panel.label}</h4>{panel.content}</div>)}</Device>
     </div>

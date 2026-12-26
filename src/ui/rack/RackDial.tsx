@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 /** Pixels of drag for the whole dial. */
 const DRAG = 150;
@@ -16,6 +16,10 @@ export interface RackDialProps {
 export function RackDial({ label, read, at, step, number, moving, chosen, onStart, onEnd, onTurn, onReset, onChoose, title }: RackDialProps) {
   const held = useRef<{ y: number; from: number; fine: boolean } | null>(null), latest = useRef(at);
   latest.current = at;
+  const ended = useRef(onEnd);
+  ended.current = onEnd;
+  // Taken away mid-drag, by a knob or another layer: the step of Undo still ends.
+  useEffect(() => () => { if (held.current) ended.current(); }, []);
   const free = !moving && !onChoose;
   const drop = () => { if (held.current) { held.current = null; onEnd(); } };
   const move = (e: PointerEvent) => {
