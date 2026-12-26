@@ -145,7 +145,6 @@
   .rk.open .beside > .rk-face { flex: none; height: 100%; }
   .rk.open .beside > .rk-cells { flex: 1; }
   /* Meridian's own panel, in columns: names in full, and the pads' keys in their tooltips. */
-  .rk.wide .rk-cells:has(.m-macros) { columns: 168px auto; }
   .rk.wide .m-macros { gap: 10px 2px; }
   .rk.wide .m-macro-name { max-width: none; overflow: visible; }
   .rk.wide .m-pad, .rk.wide .m-pad:nth-child(n+5) { grid-column: span 4; height: 32px; }
@@ -153,7 +152,7 @@
   .rk.wide .rk-cells .m-music-note { display: none; }
   .rk.wide .rk-cells :is(.m-seed, .m-pad, .m-macro, .m-guard, .m-heading) { break-inside: avoid; }
   .rk.wide .rk-body.meridian { padding: 6px 0 4px; }
-  .rk.wide .rk-body.meridian > .rk-cells { flex: 1; min-height: 0; columns: 144px auto; column-gap: 12px; column-fill: auto; padding: 0 8px; overflow-x: auto; overflow-y: hidden; }
+  .rk.wide .rk-body.meridian > .rk-cells { flex: 1; min-height: 0; columns: 168px auto; column-gap: 12px; column-fill: auto; padding: 0 8px; overflow-x: auto; overflow-y: hidden; }
 
   /* Every wrapper of the settings steps aside, so the settings themselves sit in the grid. */
   .rk-cells :is(fieldset, details, section, .rk-group, .graphic-options, .fractal-options, .oil-options, .super8-options, .orbital-choices, .kaleidoscope-options, .field-group, .image-settings, .parameter-label + .none), .rk-cells div:has(> .stacked-label, > .parameter, > div > .stacked-label), .rk-cells .sort-switches, .rk-cells details::details-content { display: contents; content-visibility: visible; }

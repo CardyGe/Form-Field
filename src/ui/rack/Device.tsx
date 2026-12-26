@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { deviceDefinitions, deviceOfKey, dialsOf, readSetting, shortName, writeSetting, type DeviceId, type DialSets } from '../../rack/dials';
+import { deviceDefinitions, deviceOfKey, dialsOf, readSetting, readyDials, shortName, writeSetting, type DeviceId, type DialSets } from '../../rack/dials';
 import { nextDials } from '../../rack/knobs';
 import { aliasName, flowGroups, groupsOf, keyOf, nameIn, type Spot } from '../../rack/groups';
 import { RACK } from '../../rack/layout';
@@ -42,11 +42,13 @@ export function Device(props: DeviceProps) {
   useEffect(() => setAll(false), [layer.id, layer.kind]);
   const face = faceOf(layer, id), wasSelected = useRef(false);
   const every = deviceDefinitions(layer, id).filter(d => d.key !== amount?.d.key);
-  /** Folded small: groups with what is on the dials first, then what the MIDImix's middle row has, then the rest. */
+  /** Meridian's own panel is too large to fold: small, it shows what is on the dials, then what the MIDImix's middle row has. */
+  const dialled = useMemo(() => new Set([...dialsOf(layer, id, sets), ...nextDials(layer, id, sets)].flat().map(t => t.key)), [layer.kind, layer.macros?.pins, id, sets]);
+  /** What the device's dials are as shipped leads its group, and its group the rest. Not what they are now: nothing moves while a dial is being mapped. */
   const order = useMemo(() => {
-    const first = [...dialsOf(layer, id, sets), ...nextDials(layer, id, sets)].flat().map(t => t.key), own = new Set(face?.keys);
-    return new Map([...new Set(first)].sort((a, b) => Number(own.has(a)) - Number(own.has(b))).map((key, i) => [key, 10 + i]));
-  }, [layer.kind, layer.params.style, layer.params.variant, layer.macros?.pins, id, sets, face]);
+    const own = new Set(face?.keys), first = readyDials({ ...layer, macros: undefined }, id).flat().map(t => t.key);
+    return new Map(first.sort((a, b) => Number(own.has(a)) - Number(own.has(b))).map((key, i) => [key, i]));
+  }, [layer.kind, id, face]);
   const tucked = useMemo(() => id === 'src' && layer.kind !== 'meridian' ? tuckedAway(layer.kind) : null, [id, layer.kind]);
   const main = useMemo(() => {
     if (!tucked?.size) return null;
@@ -62,10 +64,10 @@ export function Device(props: DeviceProps) {
   }, [layer.kind, id, listed, order]);
   /** Meridian unfolded is its own panel, set in columns by rack.css. */
   const meridian = id === 'src' && layer.kind === 'meridian', ownPanel = wide && meridian;
-  const cells = useMemo(() => ({ scope: `rk-${id}-`, only: !wide ? layer.kind === 'meridian' && id === 'src' ? new Set(order.keys()) : main : all || pick ? null : main, pick, name: (label: string, key = keyFor(label)) => {
+  const cells = useMemo(() => ({ scope: `rk-${id}-`, only: !wide ? layer.kind === 'meridian' && id === 'src' ? dialled : main : all || pick ? null : main, pick, name: (label: string, key = keyFor(label)) => {
     const group = !ownPanel && groups.find(g => g.keys.includes(key!));
     return group ? aliasName(label) ?? nameIn(group.title, label, id) : shortName(label, id);
-  } }), [id, layer.kind, wide, all, main, order, pick, groups]);
+  } }), [id, layer.kind, wide, all, main, dialled, pick, groups]);
 
   // What does not fit is out of the way of Tab too, and counted on the + button.
   useLayoutEffect(() => {
@@ -139,7 +141,7 @@ export function Device(props: DeviceProps) {
     // Pressing anywhere on it hands the MIDImix to it. A press on the name folds it only when it was the chosen one already.
     onPointerDownCapture: () => { wasSelected.current = selected; onSelect(); }, onFocusCapture: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible')) onSelect(); },
     onKeyDown: keys, // A choice's list opens from its name too.
-    onClick: (e: React.MouseEvent) => { const label = e.target instanceof HTMLElement && !e.target.matches('select, input') && e.target.closest<HTMLElement>('.stacked-label'), list = label && label.querySelector('select'); if (list && !list.disabled) { e.preventDefault(); list.showPicker(); } },
+    onClick: (e: React.MouseEvent) => { const label = !e.defaultPrevented && e.target instanceof HTMLElement && !e.target.matches('select, input') && e.target.closest<HTMLElement>('.stacked-label'), list = label && label.querySelector('select'); if (list && !list.disabled) { e.preventDefault(); list.showPicker(); } },
     onContextMenu: (e: React.MouseEvent) => { if (onMenu && !textual(e.target)) { e.preventDefault(); onMenu(e.clientX, e.clientY); } } };
 
   if (!open) return <section {...root} aria-label={name}>

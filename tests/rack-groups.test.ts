@@ -34,5 +34,5 @@ test('groups run down the columns, stay whole, and a short one fills a gap', () 
   for (const rows of [1, 3, 4, 8]) { const all = flowGroups([[1, 2, 1], ones(5), [2, 2]], rows, true).spots.flat(); assert.equal(new Set(all.map(s => `${s.col} ${s.row}`)).size, all.length); }
 });
 test('a name leaves out what its group has said', () => {
-  assert.equal(nameIn('Path', 'Path length', 'src'), 'Length'); assert.equal(nameIn('Lines', 'Line width', 'src'), 'Width'); assert.equal(nameIn('Motion', 'Cycles per loop', 'src'), 'Cycles');
+  assert.equal(nameIn('Path', 'Path length', 'src'), 'Length'); assert.equal(nameIn('Lines', 'Line width', 'src'), 'Width'); assert.equal(nameIn('Motion', 'Cycles per loop', 'src'), 'Cycles/loop');
 });

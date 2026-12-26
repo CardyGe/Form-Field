@@ -128,7 +128,8 @@ try {
   await check('mapping: press a dial, press settings, and one dial moves both; the knob follows; Reset brings the ready-made set back', async () => {
     await device('neon').locator('.rk-amount .parameter').click(); await page.locator('.rk-box').getByRole('button', { name: 'Map' }).click(); await dial(4).click();
     const cells = device('neon').locator('.cell-pick'), names = await cells.evaluateAll(all => all.map(e => e.getAttribute('aria-label')));
-    assert.ok(names.length > 10, names.join()); await device('neon').locator('.cell-pick:not(.on)').first().click(); await r.shot('mapping');
+    assert.ok(names.length > 10, names.join()); const places = () => device('neon').locator('.rk-cells [data-key]').evaluateAll(all => all.map(e => { const b = e.getBoundingClientRect(); return `${e.dataset.key} ${Math.round(b.x)} ${Math.round(b.y)}`; }).join()), stood = await places();
+    await device('neon').locator('.cell-pick:not(.on)').first().click(); assert.equal(await places(), stood, 'putting a setting on a dial moves no setting'); await r.shot('mapping');
     assert.equal(await page.locator('.rk-target').count(), 2); await page.locator('.rk-target').first().getByRole('button', { name: 'Reverse' }).click();
     assert.equal(await page.locator('.rk-target').first().locator('input').first().inputValue(), '100');
     await page.locator('.rk-map').getByRole('button', { name: 'Reset dials' }).click(); assert.equal(await page.locator('.rk-target').count(), 1); await page.locator('.rk-box').getByRole('button', { name: 'Done' }).click();

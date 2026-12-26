@@ -91,8 +91,7 @@ export function groupsOf(layer: Layer, device: DeviceId, definitions: readonly P
 }
 /** A setting's name inside its group, which has said the first word already: Path, then Length. */
 export function nameIn(title: string, label: string, device: DeviceId): string {
-  // How it is counted is in its tooltip.
-  const name = shortName(label, device).replace(/(?<=.) (per loop|\((seconds|degrees|frames|s)\))$/, ''), [first, ...rest] = name.split(' '), same = (a: string, b: string) => a === b || a === 'palette' && b === 'colour' || `${a}s` === b || a === `${b}s`;
+  const name = shortName(label, device).replace(/(?<=.) per loop$/, '/loop').replace(/(?<=.) \((seconds|degrees|frames|s)\)$/, ''), [first, ...rest] = name.split(' '), same = (a: string, b: string) => a === b || a === 'palette' && b === 'colour' || `${a}s` === b || a === `${b}s`;
   if (!title || !rest.length || !/^(?!per\b)[a-z]/i.test(rest[0]) || !same(first.toLowerCase().replace('color', 'colour'), title.toLowerCase())) return name;
   return rest.join(' ').replace(/^./, c => c.toUpperCase());
 }
