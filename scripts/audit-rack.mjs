@@ -18,6 +18,7 @@ const audit = () => page.evaluate(() => {
     if (own && e.matches('.parameter-label label, .stacked-label, .stacked-label > span') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) say(e, 'name cut');
     if (e.matches('button, select, input:not([type=hidden])') && !e.matches('.finish-switch, .swatch, .parameter-reset, .mod-button, .sound-button, .parameter-label input')) { const b = e.getBoundingClientRect(); if (b.height < 23.5 || b.width < 15) say(e, `small target ${Math.round(b.width)}x${Math.round(b.height)}`); }
   }
+  for (const e of rack.querySelectorAll('.stacked-label')) if (see(e) && !e.querySelector('select, input')?.getBoundingClientRect().width) say(e, 'empty bar');
   for (const grid of rack.querySelectorAll('.rk-cells')) {
     const itemsOf = box => [...box.children].flatMap(e => { const d = getComputedStyle(e).display; return d === 'none' ? [] : d === 'contents' ? itemsOf(e) : [e]; });
     const cells = itemsOf(grid).filter(see).map(e => [e, e.getBoundingClientRect()]).filter(([e, b]) => b.height > 0);

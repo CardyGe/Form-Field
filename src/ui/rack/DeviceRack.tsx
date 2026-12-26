@@ -65,7 +65,7 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   const openUp = (id: DeviceId) => setRecent(now => [id, ...now.filter(x => x !== id)]);
   const nameOf = (id: DeviceId) => id === 'src' ? layer.name : effectOf(id)?.label ?? 'Layer';
   // Another layer brings its own devices: nothing half done on the last one is carried over.
-  useEffect(() => { setMapping(null); setWide(null); setSwapping(null); setRecent(['src', ...effects.map(e => e.id), 'layer']); setCells({}); }, [layer.id]);
+  useEffect(() => { setMapping(null); setWide(null); setSwapping(null); setRecent(['src', ...effects.map(e => e.id), 'layer']); }, [layer.id]);
   useEffect(() => { if (wide && !ids.includes(wide)) setWide(null); if (solo && (solo.layer !== layer.id || !ids.includes(solo.effect))) setSolo(null); if (swapping && !ids.includes(swapping)) setSwapping(null); });
   useEffect(() => { if (show) { openUp(show.id); selectDevice(show.id); setWide(null); } }, [show]);
   useEffect(() => { setMapping(now => now === null ? null : 0); }, [at]);

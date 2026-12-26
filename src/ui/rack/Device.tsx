@@ -37,7 +37,7 @@ const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matche
 
 export function Device(props: DeviceProps) {
   const { id, name, layer, sets, effect, open, wide, width, columns, beside, onCells, selected, muted, soloed, dimmed, swapping, carried, children, amount, pick, tools, more, edit, onStart, onEnd, animate, onSelect, onName, onWide, onNeeds, onGrab, onNudge, onMenu } = props;
-  const body = useRef<HTMLDivElement>(null), [hidden, setHidden] = useState(0), [heads, setHeads] = useState<{ /** Columns in use. */ across: number; list: (Spot & { title: string; span: number })[] }>({ across: 2, list: [] }), [all, setAll] = useState(false);
+  const body = useRef<HTMLDivElement>(null), laid = useRef<unknown[]>([]), [hidden, setHidden] = useState(0), [heads, setHeads] = useState<{ /** Columns in use. */ across: number; list: (Spot & { title: string; span: number })[] }>({ across: 2, list: [] }), [all, setAll] = useState(false);
   // Another instrument opens on its main settings.
   useEffect(() => setAll(false), [layer.id, layer.kind]);
   const face = faceOf(layer, id), wasSelected = useRef(false);
@@ -84,6 +84,10 @@ export function Device(props: DeviceProps) {
         onNeeds(columns * least + 5, Math.max(1, Math.floor(box.height / ROW)), list.length);
         return;
       }
+      // A drag draws the device many times a second: it is laid out again only when what is in it, or the room, has changed.
+      const inside = [...grid.querySelectorAll<HTMLElement>('*:not(option, .rk-head)')], now = [groups, id, wide, columns, heads.across, box.width, box.height, every.length, [...grid.querySelectorAll('p')].map(p => p.textContent).join(), ...inside];
+      if (now.length === laid.current.length && now.every((x, i) => x === laid.current[i])) return;
+      laid.current = now;
       // Each thing in its group, each group in its place. What is no setting, a note or a button, goes with the setting before it.
       for (const cell of grid.querySelectorAll('.away')) cell.classList.remove('away');
       const sorted = new Map<string, { cell: HTMLElement; rank: number; rows: number }[]>(groups.map(g => [g.title, []])), rank = new Map(groups.flatMap(g => g.keys).map((key, i) => [key, i]));
