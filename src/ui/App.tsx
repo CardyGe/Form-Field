@@ -12,7 +12,7 @@ import { MacroBar } from './MacroBar';
 import { pinMacro, pinsOf, unpinMacro } from '../core/macros';
 import { FinishSections, type FinishPanel } from './FinishControls';
 import { DeviceRack } from './rack/DeviceRack';
-import { setSolo, useRack } from './rack/rack-store';
+import { selectDevice, setSolo, useRack } from './rack/rack-store';
 import { bareView, soloView } from '../rack/knobs';
 import { deviceOfKey, effectOf, keptBy, settingName } from '../rack/dials';
 import { useCreateKnobs } from './useCreateKnobs';
@@ -849,6 +849,8 @@ export default function App() {
     const change = audition ?? (comparing ? (l: Layer) => bareView(l, visibleParameterDefinitions(l), dialSets) : alone ? (l: Layer) => soloView(l, alone.effect, visibleParameterDefinitions(l), dialSets) : null);
     return change ? { ...project, layers: project.layers.map(l => l.id === selected?.id ? change(l) : l) } : project;
   }, [audition, comparing, alone, dialSets, project, selected?.id]);
+  // Another layer hands its instrument to the dials and the MIDImix at once.
+  useEffect(() => selectDevice('src'), [selected?.id]);
   // As text, so a change to the show that leaves its links alone draws nothing again.
   const listenedIn = useSyncExternalStore(onShowChange, () => [...currentShow().links, ...currentShow().triggers].filter(l => l.on).map(l => l.input).join());
   const taken = useMemo(() => new Set([...listenedIn.split(','), ...project.layers.flatMap(l => l.links ?? []).filter(l => l.on).map(l => l.input)].flatMap(input => input.startsWith('midi.cc.1.') ? [Number(input.slice(10))] : [])), [project.layers, listenedIn]);

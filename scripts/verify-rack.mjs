@@ -80,6 +80,11 @@ try {
     await drag(dial(1), 0, -20, { drop: false }); for (const v of [40, 50]) await knob(19, v); await page.waitForTimeout(600);
     const b = await dial(1).boundingBox(); await page.mouse.move(b.x + 30, b.y - 40, { steps: 3 }); await page.mouse.up(); await settle(); await undo(); assert.equal(JSON.stringify(await r.layer()), before);
   });
+  await check('another layer hands its instrument to the dials at once', async () => {
+    await device('layer').locator('.rk-name').click(); assert.equal(await page.locator('.rk-box header strong').innerText(), 'Layer');
+    await r.look('agate', ['mirror']); assert.equal(await page.locator('.rk-box header strong').innerText(), 'Agate');
+    const before = (await r.layer()).params; for (const v of [30, 50, 70]) await knob(1, v); assert.notDeepEqual((await r.layer()).params, before); await settle();
+  });
   part = 'hands';
   await check('mute keeps the amount and the fader still moves it; unmute brings that level back', async () => {
     const m = device('mirror').getByRole('button', { name: 'Mute Mirror' });
