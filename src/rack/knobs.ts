@@ -16,7 +16,7 @@ const GENERAL = new Set(['scale', 'rotation', 'motion', 'cycles', 'phaseOffset',
 /** The settings of a device that are not on its dials, the most useful first. */
 export function nextDials(layer: Layer, device: DeviceId, sets: DialSets): Dial[] {
   const used = new Set(dialsOf(layer, device, sets).flat().map(t => t.key));
-  const own = deviceDefinitions(layer, device).filter(d => canDial(d) && (d.step !== 1 || d.max - d.min >= 90)).map(d => d.key);
+  const own = deviceDefinitions(layer, device, true).filter(d => canDial(d) && (d.step !== 1 || d.max - d.min >= 90)).map(d => d.key);
   const first = device === 'src' ? [...layer.macros?.pins.slice(DIAL_COUNT) ?? [], ...CHARACTER[layer.kind], ...(layer.kind === 'meridian' ? SHARED : own.filter(key => !GENERAL.has(key))), ...SHARED] : [];
   const jumps = device === 'src' ? KNOB_JUMPS[layer.kind] ?? [] : [];
   return [...new Set([...first.filter(key => own.includes(key)), ...own])].filter(key => !used.has(key) && !jumps.includes(key)).slice(0, DIAL_COUNT).map(key => [{ key }]);
@@ -50,11 +50,11 @@ export function rackEffects(layer: Layer, definitions: readonly ParameterDefinit
 }
 
 /** The look with one effect alone, for this screen: a muted one is heard at the level it was muted at. */
-export function soloView(layer: Layer, effect: string, definitions: readonly ParameterDefinition[]): Layer {
-  return finishRackEffects(layer, definitions).reduce((l, e) => {
+export function soloView(layer: Layer, effect: string, definitions: readonly ParameterDefinition[], sets: DialSets = {}): Layer {
+  return rackEffects(layer, definitions, sets).reduce((l, e) => {
     const wanted = e.id === effect;
     return (wanted ? isMuted(l, e) : finishEffectOn(l, e, definitions)) ? toggleFinishEffect(l, e, definitions) : l;
   }, layer);
 }
 /** The look with no effects, for this screen. */
-export const bareView = (layer: Layer, definitions: readonly ParameterDefinition[]): Layer => soloView(layer, '', definitions);
+export const bareView = (layer: Layer, definitions: readonly ParameterDefinition[], sets: DialSets = {}): Layer => soloView(layer, '', definitions, sets);

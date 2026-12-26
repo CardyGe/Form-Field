@@ -227,24 +227,32 @@ export function moveFinishEffect(layer: Layer, id: string, to: string, definitio
   return withOrder(layer, ids);
 }
 
+/** Puts one effect back to what it was in `before`, leaving everything else as it is now. */
+export function restoreFinishEffect(layer: Layer, before: Layer, effect: FinishEffect): Layer {
+  const params = { ...layer.params }, { order: _order, ...rest } = layer;
+  for (const key of effect.keys) if (key in before.params) params[key] = before.params[key]; else delete params[key];
+  return withRack({ ...rest, params, ...(before.order ? { order: before.order } : {}) }, effect.id, before.rack?.[effect.id] ?? null);
+}
+
 /** Another effect in one's place: the same spot in the chain and the same share of its amount, so the mix holds. */
 export function swapFinishEffect(layer: Layer, from: FinishEffect, to: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
   if (from.id === to.id || layer.rack?.[to.id] || finishEffectOn(layer, to, definitions)) return layer;
   const ids = finishRackEffects(layer, definitions).filter(canMove).map(e => e.id), at = ids.indexOf(from.id);
   const share = (effect: FinishEffect, l: Layer) => { const amount = finishAmount(effect), d = amount && definitions.find(x => x.key === amount.key); return amount && d ? { amount, max: d.max, value: l.rack?.[effect.id]?.amounts?.[d.key] ?? l.params[d.key] ?? d.default } : null; };
   const old = share(from, layer), next = addFinishEffect(removeFinishEffect(layer, from, definitions), to, definitions), now = share(to, next);
-  const set = now ? { ...next, params: { ...next.params, [now.amount.key]: old ? Math.max(0, old.value / old.max * now.max) : now.amount.usual } } : next;
+  const level = now ? { ...next, params: { ...next.params, [now.amount.key]: old ? Math.max(0, old.value / old.max * now.max) : now.amount.usual } } : next;
+  const set = now && isMuted(layer, from) ? muteFinishEffect(level, to, definitions) : level;
   if (at < 0 || !canMove(to)) return set;
   ids[at] = to.id;
   return withOrder(set, ids);
 }
 
-/** Puts an effect at a place among the ones that can move, adding it at 0% if the layer has not got it. */
-export function placeFinishEffect(layer: Layer, effect: FinishEffect, place: number, definitions: readonly ParameterDefinition[]): Layer {
-  const before = finishRackEffects(layer, definitions).filter(canMove).map(e => e.id), was = before.indexOf(effect.id), next = addFinishEffect(layer, effect, definitions);
-  if (!canMove(effect)) return next;
-  const ids = before.filter(id => id !== effect.id);
-  ids.splice(was >= 0 && was < place ? place - 1 : place, 0, effect.id);
+/** Puts an effect before another one, or last, adding it at 0% if the layer has not got it. */
+export function placeFinishEffect(layer: Layer, effect: FinishEffect, before: string | null, definitions: readonly ParameterDefinition[]): Layer {
+  const next = addFinishEffect(layer, effect, definitions);
+  if (!canMove(effect) || before === effect.id) return next;
+  const ids = finishRackEffects(next, definitions).filter(e => canMove(e) && e.id !== effect.id).map(e => e.id), at = before ? ids.indexOf(before) : -1;
+  ids.splice(at < 0 ? ids.length : at, 0, effect.id);
   return withOrder(next, ids);
 }
 
@@ -253,7 +261,9 @@ export function placeFinishEffect(layer: Layer, effect: FinishEffect, place: num
  * slider or the switch brings it in. An effect with settings of its own keeps them.
  */
 export function addFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
-  if (layer.rack?.[effect.id] || finishEffectOn(layer, effect, definitions)) return layer;
+  if (layer.rack?.[effect.id]) return layer;
+  // On already, without having been added: it only takes its place.
+  if (finishEffectOn(layer, effect, definitions)) return withRack(layer, effect.id, {});
   const fresh = !changedSettings(layer, effect, definitions);
   const look = Object.entries(effect.start ?? {}).filter(([key]) => !(key in effect.power));
   return withRack(fresh && look.length ? { ...layer, params: { ...layer.params, ...Object.fromEntries(look) } } : layer, effect.id, {});

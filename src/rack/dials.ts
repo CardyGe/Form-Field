@@ -3,8 +3,8 @@
  * be the settings worth playing. Pure. The MIDImix and the rack on screen both read their dials from here.
  */
 import { DEFAULT_PINS } from '../core/default-pins';
-import { storeSnapshot, wander } from '../core/macros';
-import { MACRO_PINS_MAX, clampParameter, fineStep, readParameterDefinitions, snapParameter, visibleParameterDefinitions } from '../core/project';
+import { pinsOf, storeSnapshot, wander } from '../core/macros';
+import { MACRO_PINS_MAX, clampParameter, fineStep, macroDefinitions, readParameterDefinitions, snapParameter, visibleParameterDefinitions } from '../core/project';
 import { moves } from '../react/links';
 import type { Layer, LayerKind, MacroSlot, ParameterDefinition } from '../shared/types';
 import { balanceControlVisible, gradientControlVisible, keyControlVisible, splitControlVisible } from '../rendering/colour-lens';
@@ -13,7 +13,7 @@ import { EXTRAS, extraControlVisible } from '../rendering/extras';
 import { signalControlVisible } from '../rendering/signal';
 import { slitControlVisible } from '../rendering/slitscan';
 import { sortControlVisible } from '../rendering/sort';
-import { strataControlVisible } from '../rendering/strata';
+import { ownsStrata, strataControlVisible } from '../rendering/strata';
 import { tileControlVisible } from '../rendering/tiles';
 import { warpControlVisible } from '../rendering/warp';
 import { FINISH_EFFECTS, finishAmount, hasPower, isMuted, printControlShown, type FinishEffect } from '../ui/finish-rack';
@@ -73,10 +73,22 @@ const IN_USE: Record<string, InUse> = {
   vhs: signalControlVisible, drop: signalControlVisible, crt: signalControlVisible, jpeg: signalControlVisible, databend: signalControlVisible,
   pop: depthControlVisible, raster: depthControlVisible, cloud: depthControlVisible, neon: depthControlVisible, rays: depthControlVisible, ...Object.fromEntries(EXTRAS.map(e => [e.id, extraControlVisible])),
 };
+/** A setting that is part of the instrument itself, not of an effect on it. Strata the instrument has the Strata effect's own settings. */
+const onSource = (layer: Layer, key: string): boolean => !EFFECT_KEYS.has(key) || ownsStrata(layer) && EFFECTS.get('strata')!.keys.includes(key);
+/**
+ * The layer with every knob that stands at its lowest turned up, for deciding what the knobs play: turning one from nothing
+ * brings up settings that depend on it, and must not deal the other knobs new jobs.
+ */
+function turnedUp(layer: Layer, defs: readonly ParameterDefinition[], dials: ReadonlySet<string>): Layer {
+  const params = { ...layer.params };
+  for (const d of defs) if (canDial(d) && (d.step < 1 || dials.has(d.key)) && (params[d.key] ?? d.default) === Math.max(0, d.min)) params[d.key] = d.max;
+  return { ...layer, params };
+}
 /** The settings that do something in the effect's present mode, judged as if it were faded in. */
-function inUse(layer: Layer, effect: FinishEffect): (key: string) => boolean {
+function inUse(layer: Layer, effect: FinishEffect, forKnobs = false): (key: string) => boolean {
   const test = IN_USE[effect.id], amount = finishAmount(effect);
-  const seen = amount && !(layer.params[amount.key] ?? 0) ? { ...layer, params: { ...layer.params, [amount.key]: amount.usual } } : layer;
+  const up = amount && !(layer.params[amount.key] ?? 0) ? { ...layer, params: { ...layer.params, [amount.key]: amount.usual } } : layer;
+  const seen = test && forKnobs ? turnedUp(up, readParameterDefinitions(layer.kind).filter(d => effect.keys.includes(d.key)), new Set(EFFECT_DIALS[effect.id]?.split(' '))) : up;
   return key => !test || key === amount?.key || test(seen, key);
 }
 
@@ -94,7 +106,7 @@ export const setName = (layer: Layer, device: DeviceId): string => device === 's
 export function readyDials(layer: Layer, device: DeviceId): Dial[] {
   if (device === 'layer') return LAYER_DIALS;
   const effect = effectOf(device), amount = effect && finishAmount(effect);
-  const keys = effect ? [...(amount ? [amount.key] : []), ...(EFFECT_DIALS[effect.id] ?? '').split(' ').filter(key => key && inUse(layer, effect)(key))]
+  const keys = effect ? [...(amount ? [amount.key] : []), ...(EFFECT_DIALS[effect.id] ?? '').split(' ').filter(key => key && inUse(layer, effect, true)(key))]
     : layer.macros ? layer.macros.pins : [...DEFAULT_PINS[layer.kind], ...TOP_UP[layer.kind] ?? []];
   return keys.slice(0, DIAL_COUNT).map(key => [{ key }]);
 }
@@ -103,20 +115,25 @@ export type DialSets = Readonly<Record<string, Dial[]>>;
 export const dialsOf = (layer: Layer, device: DeviceId, sets: DialSets): Dial[] => sets[setName(layer, device)] ?? readyDials(layer, device);
 
 /** Every setting this device has in its present mode, whether or not its amount is up. */
-export function deviceDefinitions(layer: Layer, device: DeviceId): readonly ParameterDefinition[] {
+export function deviceDefinitions(layer: Layer, device: DeviceId, /** For dealing out knobs: also what one turn of another knob would bring up. */ forKnobs = false): readonly ParameterDefinition[] {
   if (device === 'layer') return LAYER_SETTINGS;
   const effect = effectOf(device), all = visibleParameterDefinitions(layer);
-  return effect ? all.filter(d => effect.keys.includes(d.key) && inUse(layer, effect)(d.key)) : all.filter(d => !EFFECT_KEYS.has(d.key));
+  if (effect) { const used = inUse(layer, effect, forKnobs); return all.filter(d => effect.keys.includes(d.key) && used(d.key)); }
+  const own = all.filter(d => onSource(layer, d.key));
+  if (!forKnobs) return own;
+  const known = new Set(own.map(d => d.key)), more = new Set(visibleParameterDefinitions(turnedUp(layer, own, new Set(pinsOf(layer)))).filter(d => onSource(layer, d.key)).map(d => d.key));
+  return readParameterDefinitions(layer.kind).filter(d => known.has(d.key) || more.has(d.key));
 }
 /** The device a setting sits on. */
-export const deviceOfKey = (key: string): DeviceId => LAYER_SETTINGS.some(d => d.key === key) ? 'layer' : FINISH_EFFECTS.find(e => e.id !== 'colour' && e.keys.includes(key))?.id ?? 'src';
+export const deviceOfKey = (layer: Layer, key: string): DeviceId => LAYER_SETTINGS.some(d => d.key === key) ? 'layer' : onSource(layer, key) ? 'src' : FINISH_EFFECTS.find(e => e.id !== 'colour' && e.keys.includes(key))?.id ?? 'src';
 export function definitionOf(layer: Layer, key: string): ParameterDefinition | undefined {
   return LAYER_SETTINGS.find(d => d.key === key) ?? readParameterDefinitions(layer.kind).find(d => d.key === key);
 }
 
 /** The muted effect that keeps this setting's value while it is off, if one does. */
 const keptBy = (layer: Layer, device: DeviceId, key: string): FinishEffect | undefined => {
-  const effect = effectOf(device);
+  // An instrument's own Hue is Colour's too: while Colour is muted both show and set the value it keeps.
+  const colour = EFFECTS.get('colour')!, effect = effectOf(device) ?? (device === 'src' && colour.keys.includes(key) ? colour : undefined);
   return effect && (effect.power[key] !== undefined || !hasPower(effect)) && effect.keys.includes(key) && isMuted(layer, effect) ? effect : undefined;
 };
 /** A setting as its device shows it: a muted effect shows the level it will come back at. */
@@ -124,7 +141,8 @@ export function readSetting(layer: Layer, device: DeviceId, key: string): number
   if (key === 'opacity') return layer.opacity;
   if (key.startsWith('transform.')) return layer.transform[key.slice(10) as 'x'];
   const fallback = definitionOf(layer, key)?.default ?? 0;
-  return (keptBy(layer, device, key) ? layer.rack![device].amounts![key] : undefined) ?? layer.params[key] ?? fallback;
+  const muted = keptBy(layer, device, key);
+  return (muted ? layer.rack![muted.id].amounts![key] : undefined) ?? layer.params[key] ?? fallback;
 }
 /** Sets a setting from its device. A muted effect stays muted; an effect touched here keeps its place in the rack, even at 0. */
 export function writeSetting(layer: Layer, device: DeviceId, key: string, value: number): Layer {
@@ -133,8 +151,8 @@ export function writeSetting(layer: Layer, device: DeviceId, key: string, value:
   const n = clampParameter(value, d);
   if (key === 'opacity') return n === layer.opacity ? layer : { ...layer, opacity: n };
   if (key.startsWith('transform.')) return n === readSetting(layer, device, key) ? layer : { ...layer, transform: { ...layer.transform, [key.slice(10)]: n } };
-  const effect = effectOf(device), entry = layer.rack?.[device];
-  if (keptBy(layer, device, key)) return entry!.amounts![key] === n ? layer : { ...layer, rack: { ...layer.rack, [device]: { ...entry, amounts: { ...entry!.amounts, [key]: n } } } };
+  const effect = effectOf(device), muted = keptBy(layer, device, key), entry = layer.rack?.[muted?.id ?? device];
+  if (muted) return entry!.amounts![key] === n ? layer : { ...layer, rack: { ...layer.rack, [muted.id]: { ...entry, amounts: { ...entry!.amounts, [key]: n } } } };
   const kept = effect && !entry ? { ...layer, rack: { ...layer.rack, [device]: {} } } : layer;
   return n === layer.params[key] ? kept : { ...kept, params: { ...kept.params, [key]: n } };
 }
@@ -163,9 +181,12 @@ export function dialState(layer: Layer, device: DeviceId, dial: Dial | undefined
   const targets = dial.flatMap(({ key, from = 0, to = 1 }) => {
     const d = LAYER_SETTINGS.find(s => s.key === key) ?? visible.get(key);
     // A dial of the Colour effect moves the same hue as the instrument's own, through whichever device was asked.
-    return d && (LAYER_SETTINGS.includes(d) || canDial(d)) ? [{ d, device: own?.keys.includes(key) || device === 'src' && !EFFECT_KEYS.has(key) ? device : deviceOfKey(key), from, to }] : [];
+    return d && (LAYER_SETTINGS.includes(d) || canDial(d)) ? [{ d, device: own?.keys.includes(key) || device === 'src' && onSource(layer, key) ? device : deviceOfKey(layer, key), from, to }] : [];
   });
   if (!targets.length) return null;
+  // Set beyond the dial's stretch from elsewhere: the stretch reaches out to it, so the first turn carries on from there.
+  const first = targets[0], place = within(first.d, readSetting(layer, first.device, first.d.key)), low = Math.min(first.from, first.to), high = Math.max(first.from, first.to);
+  if (place > high || place < low) { const end = place > high ? high : low; targets[0] = { ...first, ...(first.from === end ? { from: place } : { to: place }) }; }
   const { d, from, to, device: on } = targets[0], span = to - from, amount = own && finishAmount(own)?.key === d.key;
   const value = readSetting(layer, on, d.key), at = span ? Math.min(1, Math.max(0, (within(d, value) - from) / span)) : 0;
   return { targets, label: amount ? 'Amount' : shortName(d.label, device), moving: targets.some(t => moves(layer, t.d.key)), at,
@@ -189,7 +210,7 @@ export function storeDeviceSnapshot(layer: Layer, device: DeviceId, slot: MacroS
   const targets = dialKeys(layer, device, sets);
   if (!targets.length || device === 'layer') return layer;
   if (device === 'src') {
-    const pins = [...new Set([...targets.filter(t => t.device === 'src').map(t => t.d.key), ...layer.macros?.pins ?? []])].slice(0, MACRO_PINS_MAX);
+    const can = new Set(macroDefinitions(layer.kind).map(d => d.key)), pins = [...new Set([...pinsOf(layer), ...targets.map(t => t.d.key).filter(key => can.has(key))])].slice(0, MACRO_PINS_MAX);
     return storeSnapshot({ ...layer, macros: { ...layer.macros, pins } }, slot);
   }
   const values = Object.fromEntries(targets.filter(t => t.device === device).map(t => [t.d.key, readSetting(layer, device, t.d.key)]));

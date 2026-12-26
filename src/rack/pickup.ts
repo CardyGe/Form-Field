@@ -5,6 +5,9 @@
  */
 interface Held { position: number; id: string; at: number }
 
+/** The most a setting moves for each part of the knob's own travel. */
+const MOST = 6;
+
 export class ScaledPickup {
   private readonly held = new Map<number, Held>();
 
@@ -25,7 +28,10 @@ export class ScaledPickup {
     const from = last.id === id && Math.abs(last.at - current) <= step * .51 + 1e-6 ? last.at : current;
     const room = position > last.position ? 1 - last.position : last.position;
     const left = position > last.position ? 1 - from : -from;
-    const at = position === 0 || position === 1 ? position : from + left * Math.abs(position - last.position) / room;
+    // Close to its end stop a knob far from its setting has almost no travel left: it closes part of the gap, and the next
+    // sweep does the rest, rather than jump there in one tick.
+    const share = Math.min(Math.abs(left) * Math.abs(position - last.position) / room, MOST * Math.abs(position - last.position));
+    const at = from + Math.sign(left) * share;
     this.held.set(cc, { position, id, at });
     return at;
   }
