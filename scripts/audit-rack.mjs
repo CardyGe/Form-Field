@@ -15,11 +15,12 @@ const audit = () => page.evaluate(() => {
     const own = [...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim());
     if (own && parseFloat(getComputedStyle(e).fontSize) < 11) say(e, `text ${getComputedStyle(e).fontSize}`);
     if (own && !e.matches('option') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 4) && e.clientWidth && !(e.closest('[title]'))) say(e, 'cut off with no tooltip');
-    if (own && e.matches('.parameter-label label, .stacked-label') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) say(e, 'name cut');
+    if (own && e.matches('.parameter-label label, .stacked-label, .stacked-label > span') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) say(e, 'name cut');
     if (e.matches('button, select, input:not([type=hidden])') && !e.matches('.finish-switch, .swatch, .parameter-reset, .mod-button, .sound-button, .parameter-label input')) { const b = e.getBoundingClientRect(); if (b.height < 23.5 || b.width < 15) say(e, `small target ${Math.round(b.width)}x${Math.round(b.height)}`); }
   }
   for (const grid of rack.querySelectorAll('.rk-cells')) {
-    const cells = [...grid.querySelectorAll('.parameter, .stacked-label, .checkbox-row, .sort-switch, .seed-row, .palette-editor')].filter(see).map(e => [e, e.getBoundingClientRect()]).filter(([e, b]) => b.height > 0);
+    const itemsOf = box => [...box.children].flatMap(e => { const d = getComputedStyle(e).display; return d === 'none' ? [] : d === 'contents' ? itemsOf(e) : [e]; });
+    const cells = itemsOf(grid).filter(see).map(e => [e, e.getBoundingClientRect()]).filter(([e, b]) => b.height > 0);
     for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++) { const [e, a] = cells[i], [f, b] = cells[j]; if (e.contains(f) || f.contains(e)) continue; const x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 2 && y > 2) say(e, `overlaps ${f.textContent.trim().slice(0, 20)}`); }
     const g = grid.getBoundingClientRect(); for (const [e, b] of cells) if (b.right > g.right + 3 && grid.closest('.wide') && grid.scrollWidth > grid.clientWidth + 2) { say(e, 'wide view scrolls'); break; }
   }

@@ -1,10 +1,10 @@
 /** Which devices of the rack are open and which are folded to a strip, so that all of them fit side by side. Pure. */
 import { type DeviceId } from './dials';
 
-export const RACK = { box: 248, open: 240, /** One column, for an effect with few settings. */ narrow: 190, meridian: 460, strip: 52, add: 48, gap: 1, /** A column of settings, and how many rows fit under a display, under an effect's amount and in a whole device. */ column: 124, under: 3, effect: 6, beside: 6, face: 220 } as const;
-/** `cells`: how many settings it has, 0 while that is not known. `faced`: it has a display to drag in. */
-export const openWidth = (device: DeviceId, kind: string, cells = 0, faced = true): number => device === 'src' && kind === 'meridian' ? RACK.meridian
-  : !faced && device !== 'src' && device !== 'layer' && cells > 0 && cells <= RACK.effect ? RACK.narrow : RACK.open;
+export const RACK = { box: 248, open: 240, /** One column, for an effect with few settings. */ narrow: 190, meridian: 460, strip: 52, add: 48, gap: 1, /** A column of settings, and how many rows fit under a display, under an effect's amount and in a whole device. */ column: 124, under: 4, effect: 7, beside: 8, face: 220 } as const;
+/** `columns`: how many its settings need, 0 while that is not known. `faced`: it has a display to drag in. */
+export const openWidth = (device: DeviceId, kind: string, columns = 0, faced = true): number => device === 'src' && kind === 'meridian' ? RACK.meridian
+  : !faced && device !== 'src' && device !== 'layer' && columns === 1 ? RACK.narrow : RACK.open;
 
 /**
  * Keeps as many devices open as there is room for. `open` has the one used last first; that one always stays. To make room
@@ -24,19 +24,22 @@ export function fitOpen(ids: readonly DeviceId[], open: readonly DeviceId[], roo
 export interface Shape { width: number; columns: number; /** Its display stands beside its settings, at full height. */ beside: boolean }
 /**
  * The room left over, dealt out to the open devices until it is gone: columns first, where settings are still hidden, the
- * instrument's before the others', then what remains to all alike. `cells` says how many settings each has.
+ * instrument's before the others', then what remains to all alike. `needs` says how many columns each fills at so many rows, 0 while that is not known.
  */
-export function fillRoom(open: readonly DeviceId[], room: number, width: (id: DeviceId) => number, cells: (id: DeviceId) => number, faced: (id: DeviceId) => boolean, fixed: DeviceId | null, meridian: boolean): Map<DeviceId, Shape> {
+export function fillRoom(open: readonly DeviceId[], room: number, width: (id: DeviceId) => number, needs: (id: DeviceId, rows: number) => number, faced: (id: DeviceId) => boolean, fixed: DeviceId | null, meridian: boolean): Map<DeviceId, Shape> {
   const shapes = new Map(open.map(id => [id, { width: width(id), columns: width(id) === RACK.narrow ? 1 : 2, beside: id === 'src' && meridian } as Shape]));
   let left = room - open.reduce((sum, id) => sum + width(id) + RACK.gap, 0);
+  const rowsOf = (id: DeviceId, shape: Shape) => shape.beside ? RACK.beside : id !== 'layer' && faced(id) ? RACK.under : id === 'src' ? RACK.beside : RACK.effect;
   const free = open.filter(id => id !== fixed);
   for (const id of free) {
     const shape = shapes.get(id)!, src = id === 'src';
     // An instrument's display moves beside its settings once that shows more of them than below it.
-    if (src && !shape.beside && faced(id) && cells(id) > RACK.under * 2 && left >= RACK.face + 2 * RACK.column + 20 - shape.width) { left -= RACK.face + 2 * RACK.column + 20 - shape.width; shape.width = RACK.face + 2 * RACK.column + 20; shape.beside = true; }
-    const rows = shape.beside ? RACK.beside : id !== 'layer' && faced(id) ? RACK.under : src || id === 'layer' ? RACK.beside : RACK.effect;
-    while (left >= RACK.column && shape.columns * rows < cells(id)) { shape.columns++; shape.width += RACK.column; left -= RACK.column; }
+    if (src && !shape.beside && faced(id) && needs(id, RACK.under) > 2 && left >= RACK.face + 2 * RACK.column + 20 - shape.width) { left -= RACK.face + 2 * RACK.column + 20 - shape.width; shape.width = RACK.face + 2 * RACK.column + 20; shape.beside = true; }
+    const rows = rowsOf(id, shape);
+    while (left >= RACK.column && shape.columns < needs(id, rows)) { shape.columns++; shape.width += RACK.column; left -= RACK.column; }
   }
+  // Never more columns than there is something for.
+  for (const [id, shape] of shapes) shape.columns = Math.min(shape.columns, needs(id, rowsOf(id, shape)) || shape.columns);
   // The instrument takes a double share of the rest.
   const parts = free.reduce((n, id) => n + (id === 'src' ? 2 : 1), 0);
   let rest = Math.max(0, left);

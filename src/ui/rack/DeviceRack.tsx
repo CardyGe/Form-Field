@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { withOrder } from '../../core/effect-order';
 import { LAYER_SETTINGS, deviceOfKey, dialsOf, effectOf, setName, type DeviceId } from '../../rack/dials';
 import { rackEffects } from '../../rack/knobs';
+import { flowGroups } from '../../rack/groups';
 import { RACK, dropPlace, fillRoom, fitOpen, openWidth } from '../../rack/layout';
 import type { Layer, ParameterDefinition } from '../../shared/types';
 import { browseEffects, copiedEffects, setRackDrop, setCopiedEffects, setSwapping, useSwapping } from '../effects-store';
@@ -16,7 +17,7 @@ import { faceOf } from './device-look';
 import type { FinishPanel } from '../FinishControls';
 import { Icon, Parameter, SwatchPalette } from '../LayerControls';
 import MapMenu, { type MenuEntry } from '../MapMenu';
-import { Device, type DeviceTools } from './Device';
+import { Device, type CellGroups, type DeviceTools } from './Device';
 import { DialBox, DialMap } from './DialBox';
 import { selectDevice, setDials, setSolo, useRack, withDial } from './rack-store';
 
@@ -57,8 +58,8 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   const root = useRef<HTMLElement>(null), [width, setWidth] = useState(() => window.innerWidth);
   useLayoutEffect(() => { const el = root.current!, seen = new ResizeObserver(() => setWidth(el.clientWidth)); seen.observe(el); return () => seen.disconnect(); }, []);
 
-  /** How many settings each open device has to show. */
-  const [cells, setCells] = useState<Record<DeviceId, number>>({});
+  /** The groups of settings each open device has to show. */
+  const [cells, setCells] = useState<Record<DeviceId, CellGroups>>({}), columnsOf = (id: DeviceId, rows: number) => cells[id] ? flowGroups(cells[id].sizes, rows, cells[id].titled).columns : 0;
 
   const act = (change: (l: Layer) => Layer) => { onStart(); edit(change); onEnd(); };
   const openUp = (id: DeviceId) => setRecent(now => [id, ...now.filter(x => x !== id)]);
@@ -77,10 +78,10 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   const tallest = Math.max(0, Math.min(6, Math.floor((window.innerHeight - 640) / 40)));
   const others = (ids.length - 1) * (RACK.strip + RACK.gap), wideWidth = Math.max(RACK.open, Math.min(needs.width, room - others - RACK.gap)), wideRoom = room - others - RACK.gap;
   const faced = (id: DeviceId) => !!faceOf(layer, id);
-  const widthOf = (id: DeviceId) => id === wideNow ? wideWidth : openWidth(id, layer.kind, cells[id], faced(id));
+  const widthOf = (id: DeviceId) => id === wideNow ? wideWidth : openWidth(id, layer.kind, columnsOf(id, RACK.effect), faced(id));
   const opened = new Set(fitOpen(ids, [...wideNow ? [wideNow] : [], ...recent], room, widthOf));
 
-  const shapes = fillRoom(ids.filter(id => opened.has(id)), room - (ids.length - opened.size) * (RACK.strip + RACK.gap), widthOf, id => cells[id] ?? 0, faced, opened.size > 1 ? wideNow : null, layer.kind === 'meridian');
+  const shapes = fillRoom(ids.filter(id => opened.has(id)), room - (ids.length - opened.size) * (RACK.strip + RACK.gap), widthOf, columnsOf, faced, opened.size > 1 ? wideNow : null, layer.kind === 'meridian');
   const widthOfNow = (id: DeviceId) => shapes.get(id)?.width ?? RACK.strip;
 
   const nudge = (item: FinishEffect, by: -1 | 1) => { const list = effects.filter(canMove), to = list[list.indexOf(item) + by]; if (to && canMove(item)) act(l => moveFinishEffect(l, item.id, to.id, definitions)); };
@@ -181,7 +182,7 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   const dials = dialsOf(layer, at, sets);
   const pick = mapping === null ? undefined : { now: mapping, dialOf: (key: string) => { const i = dials.findIndex(dial => dial.some(t => t.key === key)); return i < 0 ? null : i; },
     choose: (key: string) => { const now = dials[mapping] ?? []; setDials(setName(layer, at), withDial(dials, mapping, now.some(t => t.key === key) ? now.filter(t => t.key !== key) : [...now, { key }])); } };
-  const common = (id: DeviceId) => ({ id, name: nameOf(id), sets, open: opened.has(id), wide: wideNow === id && opened.has(id), width: widthOfNow(id), columns: shapes.get(id)?.columns ?? 2, beside: !!shapes.get(id)?.beside, onCells: (n: number) => setCells(now => now[id] === n ? now : { ...now, [id]: n }), selected: at === id, carried: carry?.id === id ? carry.by : null, pick: at === id ? pick : undefined, onStart, onEnd, animate,
+  const common = (id: DeviceId) => ({ id, name: nameOf(id), sets, open: opened.has(id), wide: wideNow === id && opened.has(id), width: widthOfNow(id), columns: shapes.get(id)?.columns ?? 2, beside: !!shapes.get(id)?.beside, onCells: (groups: CellGroups) => setCells(now => JSON.stringify(now[id]) === JSON.stringify(groups) ? now : { ...now, [id]: groups }), selected: at === id, carried: carry?.id === id ? carry.by : null, pick: at === id ? pick : undefined, onStart, onEnd, animate,
     onSelect: () => selectDevice(id), onName: () => { if (opened.has(id)) { setRecent(now => now.filter(x => x !== id)); if (wide === id) setWide(null); } else openUp(id); },
     onWide: (on: boolean) => { setWide(on ? id : null); if (on) { setNeeds({ width: 900, extra: 0, of: '' }); openUp(id); } },
     // A device with more settings than fit across makes the rack taller, a row at a time, rather than scroll.
@@ -196,7 +197,7 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
     setEditorAt(Math.max(12, Math.min(box.left - rack.left, rack.width - 352)));
   }, [editorOn, opened.size, width, wideNow]);
 
-  return <SwatchPalette.Provider value={layer.palette}><section ref={root} className="rk-rack" style={{ '--rk-more': `${wideNow ? needs.extra * 30 : 0}px` } as CSSProperties} aria-label="Devices" id="device-rack">
+  return <SwatchPalette.Provider value={layer.palette}><section ref={root} className="rk-rack" style={{ '--rk-more': `${wideNow ? needs.extra * 26 : 0}px` } as CSSProperties} aria-label="Devices" id="device-rack">
     {boxShown && <DialBox layer={layer} device={at} title={nameOf(at)} sets={sets} mapping={mapping} onMapping={setMapping} edit={edit} onStart={onStart} onEnd={onEnd} />}
     <div className="rk-row" style={{ scrollPaddingRight: RACK.add + widthOfNow('layer') + 2 * RACK.gap }}>
       <Device {...common('src')} layer={layer} edit={edit} muted={false} soloed={false} dimmed={false} swapping={false}>{layer.kind === 'meridian' && wideNow !== 'src' ? <SettingCells {...{ layer, definitions, edit, animate, onStart, onEnd }} /> : source}</Device>

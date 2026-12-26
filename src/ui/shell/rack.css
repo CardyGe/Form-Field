@@ -125,6 +125,7 @@
   .rk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 4px 2px; }
   .rk.src > .rk-body { padding-top: 4px; }
   .rk-face { position: relative; flex: none; height: 80px; overflow: hidden; }
+  .rk.src .rk-face { height: 100px; }
   .rk-face > svg { display: block; width: 100%; height: 100%; touch-action: none; }
   .rk-face text { fill: var(--ff-text); font: 11px var(--ff-font); }
   .rk-face [data-dot] { cursor: grab; }
@@ -132,13 +133,17 @@
   .rk-face .dot { fill: #000; stroke: var(--dev); stroke-width: 2; }
   .rk-face [data-dot]:hover .dot { fill: var(--dev); }
   .rk-reading { position: absolute; left: 6px; bottom: 4px; color: var(--ff-text); font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-  /* Rows spread a little to reach the foot of the device. */
-  .rk.open .rk-cells { flex: 1 1 auto; min-height: 0; max-height: calc(var(--top) + round(down, 100% - var(--above) - var(--top), 30px)); display: grid; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)); grid-auto-rows: minmax(30px, 37px); align-content: start; grid-auto-flow: row dense; --top: 0px; --above: 0px; gap: 0 8px; overflow: hidden; }
-  .rk.open .faced > .rk-cells { --above: 84px; }
-  .rk.open .rk-cells:has(.palette-editor) { --top: 24px; grid-template-rows: 24px; }
+  /* Settings in rows of 24 with 2 between, as Device.tsx counts them; it says where each one and each group's name stands. */
+  .rk .rk-cells.grouped { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)); grid-auto-rows: 24px; align-content: start; align-items: start; gap: 2px 6px; overflow: hidden; }
+  .rk.wide .rk-cells.grouped { grid-template-columns: repeat(var(--columns, 2), minmax(146px, 1fr)); overflow-x: auto; }
+  /* Notes, buttons and small editors keep their own height, in whole rows. */
+  .rk .rk-cells.grouped > :not(.rk-head), .rk .rk-cells.grouped :is(p, button, .seed-row, .palette-choice, .surface-editor, .react-devices, .pattern-picker, img) { min-width: 0; max-width: 100%; margin-block: 0; }
+  .rk .rk-cells .graphic-options > p { display: none; }
+  .rk .rk-cells .away { display: none; }
+  .rk .rk-cells > .rk-head { display: block; min-width: 0; margin: 0; padding: 0 0 0 1px; overflow: hidden; color: var(--dev); font: 600 11px/26px var(--ff-font); letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; }
   .rk.open .beside { flex-direction: row; gap: 8px; }
   .rk.open .beside > .rk-face { flex: none; height: 100%; }
-  .rk.open .beside > .rk-cells { flex: 1; --above: 0px; }
+  .rk.open .beside > .rk-cells { flex: 1; }
   /* Meridian's own panel, in columns: names in full, and the pads' keys in their tooltips. */
   .rk.wide .rk-cells:has(.m-macros) { columns: 168px auto; }
   .rk.wide .m-macros { gap: 10px 2px; }
@@ -147,67 +152,68 @@
   .rk.wide .m-pad kbd { display: none; }
   .rk.wide .rk-cells .m-music-note { display: none; }
   .rk.wide .rk-cells :is(.m-seed, .m-pad, .m-macro, .m-guard, .m-heading) { break-inside: avoid; }
-  .rk.wide .rk-body { padding: 6px 0 4px; }
-  .rk.wide .rk-cells { flex: 1; min-height: 0; columns: 144px auto; column-gap: 12px; column-fill: auto; padding: 0 8px; overflow-x: auto; overflow-y: hidden; }
+  .rk.wide .rk-body.meridian { padding: 6px 0 4px; }
+  .rk.wide .rk-body.meridian > .rk-cells { flex: 1; min-height: 0; columns: 144px auto; column-gap: 12px; column-fill: auto; padding: 0 8px; overflow-x: auto; overflow-y: hidden; }
 
   /* Every wrapper of the settings steps aside, so the settings themselves sit in the grid. */
   .rk-cells :is(fieldset, details, section, .rk-group, .graphic-options, .fractal-options, .oil-options, .super8-options, .orbital-choices, .kaleidoscope-options, .field-group, .image-settings, .parameter-label + .none), .rk-cells div:has(> .stacked-label, > .parameter, > div > .stacked-label), .rk-cells .sort-switches, .rk-cells details::details-content { display: contents; content-visibility: visible; }
   .rk-cells :is(.projection-help, .motion-help, .field-group > label, .control-section > h3) { display: none; }
-  .rk.open .rk-cells :is(summary, h3, h4, p:not([role="status"]), .control-section > button, .palette-choice, .seed-row, .field-group, .react-devices, .surface-editor, .orbital-look-controls, .route-row, .oil-fine-button, .button-row, img) { display: none; }
-  .rk.open .rk-cells p[role="status"] { grid-column: 1 / -1; order: -1; display: flex; align-items: center; height: 30px; margin: 0; overflow: hidden; color: var(--ff-text); font-size: 11px; line-height: 13px; }
-  .rk.wide .rk-cells.main summary { display: none; }
-  .rk.wide .rk-cells :is(summary, .cell-head) { display: flex; align-items: center; height: 26px; min-height: 26px; margin: 0; padding: 0; color: var(--ff-muted); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; break-after: avoid; break-inside: avoid; }
+  .rk.open .rk-cells :is(summary, h3, h4:not(.rk-head), p:not([role="status"]), .control-section > button, .palette-choice, .seed-row, .field-group, .react-devices, .surface-editor, .orbital-look-controls, .route-row, .oil-fine-button, .button-row, img) { display: none; }
+  .rk.open .rk-cells p[role="status"] { display: block; height: 50px; margin: 0; padding: 4px 0; overflow: hidden; color: var(--ff-text); font-size: 11px; line-height: 13px; }
+  .rk .rk-cells.grouped :is(summary, .cell-head) { display: none; }
+  .rk.wide .rk-cells:not(.grouped) summary { display: flex; align-items: center; height: 26px; min-height: 26px; margin: 0; padding: 0; color: var(--ff-muted); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; break-after: avoid; break-inside: avoid; }
   .rk.wide .rk-cells summary:not(.m-deep > summary) { pointer-events: none; }
   .rk.wide .rk-cells summary::before { content: none; }
-  .rk.wide .rk-cells .muted-text { margin: 0 0 6px; color: var(--ff-muted); font-size: 11px; line-height: 1.35; break-inside: avoid; }
+  .rk.wide .rk-cells .muted-text { margin: 0; color: var(--ff-muted); font-size: 11px; line-height: 1.35; break-inside: avoid; }
 
-  .rk .parameter { position: relative; display: block; height: 30px; min-height: 0; margin: 0; break-inside: avoid; }
-  .rk .parameter-label { display: flex; align-items: center; gap: 2px; height: 24px; color: var(--ff-text); font-size: 12px; }
+  /* Every setting is one bar: its name and its value inside it, filled as far as it is turned up. */
+  .rk :is(.parameter, .stacked-label, .checkbox-row, .sort-switch, .background-color) { --bar: color-mix(in oklab, var(--ff-text) 7%, var(--ff-panel)); position: relative; box-sizing: border-box; display: flex; align-items: center; height: 24px; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 2px; background: var(--bar); color: var(--ff-text); font-size: 12px; line-height: 24px; text-align: left; white-space: nowrap; break-inside: avoid; }
+  .rk.wide .rk-cells:not(.grouped) :is(.parameter, .stacked-label, .checkbox-row, .sort-switch, .background-color) { margin-bottom: 2px; }
+  .rk .parameter { display: block; isolation: isolate; }
+  .rk .parameter-label { position: relative; z-index: 1; display: flex; align-items: center; gap: 2px; height: 24px; padding: 0 4px 0 6px; color: var(--ff-text); font-size: 12px; pointer-events: none; }
   .rk .parameter-label > label { flex: 1 1 0; min-width: 0; padding: 0; overflow: hidden; color: var(--ff-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
   .rk .parameter-label > div { flex: none; display: flex; align-items: center; }
+  .rk .parameter-label :is(input, button) { pointer-events: auto; }
   .rk .parameter-reset { display: none; }
-  .rk .parameter-label input[type="number"], .rk .precise-parameter .parameter-label input[type="number"] { position: relative; z-index: 2; field-sizing: content; width: auto; min-width: 18px; max-width: 58px; height: 24px; padding: 0 2px; border: 1px solid transparent; background: none; color: var(--ff-text); font-size: 12px; text-align: right; appearance: textfield; }
+  .rk .parameter-label input[type="number"], .rk .precise-parameter .parameter-label input[type="number"] { field-sizing: content; width: auto; min-width: 18px; max-width: 58px; height: 24px; padding: 0 2px; border: 1px solid transparent; background: none; color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; appearance: textfield; }
   .rk .parameter-label input[type="number"]::-webkit-inner-spin-button { display: none; }
   .rk .parameter-label input[type="number"]:focus { border-color: var(--ff-edge); background: var(--ff-bg); }
-  /* The whole cell is the slider: the line sits along its foot. */
-  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: var(--dev); position: absolute; inset: 0; width: 100%; height: 100%; background-position: 0 24px; background-size: 100% 2px; }
-  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: var(--dev); }
-  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 3px; height: 8px; margin-top: 20px; border-radius: 1px; background: var(--ff-text); }
-  .rk .parameter:hover input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb { width: 5px; height: 10px; }
+  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: color-mix(in oklab, var(--dev) 34%, var(--ff-panel)); position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; background: linear-gradient(to right, transparent var(--from, 0%), var(--ctl-fill) var(--from, 0%) var(--to, 0%), transparent var(--to, 0%)); }
+  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: color-mix(in oklab, var(--dev) 42%, var(--ff-panel)); }
+  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 2px; height: 5px; margin-top: 19px; border-radius: 0; background: var(--dev); }
   .rk .parameter:has(input[type="range"]:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: -1px; border-radius: 2px; }
-  .rk :is(.mod-button, .sound-button) { position: relative; z-index: 2; display: none; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); }
+  .rk :is(.mod-button, .sound-button) { display: none; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); }
   .rk :is(.parameter:hover, .parameter:focus-within) :is(.mod-button, .sound-button), .rk :is(.mod-button, .sound-button).active { display: grid; }
   /* While a slider is being dragged its name has the room. */
   .rk .parameter:has(input[type="range"]:active) :is(.mod-button, .sound-button):not(.active) { display: none; }
   .rk :is(.mod-button, .sound-button):hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
   .rk .mod-button.active { color: var(--ff-accent); }
   .rk .sound-button.active { color: var(--ff-sound); }
-  .rk .sound-mark { position: absolute; right: 0; bottom: 1px; left: 0; height: 10px; pointer-events: none; }
+  .rk .sound-mark { position: absolute; z-index: 1; right: 0; bottom: 0; left: 0; height: 10px; pointer-events: none; }
   .rk .sound-mark i { position: absolute; top: 0; width: 2px; height: 10px; background: var(--ff-sound); visibility: hidden; }
-  .rk .swatch-row { display: flex; gap: 2px; height: 10px; }
-  /* Each colour can be hit over its cell's whole lower half, and has the row to itself. */
-  .rk.open .parameter:has(> .swatch-row) { grid-column: 1 / -1; }
-  .rk .swatch::before { content: ''; position: absolute; inset: -12px 0 -2px; }
-  .rk .swatch { position: relative; flex: 1; min-width: 0; height: 10px; padding: 0; border: 0; border-radius: 2px; }
+  .rk .parameter:has(> .swatch-row) { height: 50px; }
+  .rk .swatch-row { display: flex; gap: 2px; height: 24px; padding: 0 2px 2px; }
+  .rk .swatch { position: relative; flex: 1; min-width: 0; height: 22px; padding: 0; border: 0; border-radius: 2px; }
   .rk .swatch.none { background: linear-gradient(135deg, transparent 46%, var(--ff-faint) 46% 54%, transparent 54%), var(--ff-raised); }
   .rk .swatch[aria-checked="true"] { outline: 2px solid var(--ff-text); outline-offset: -2px; }
 
-  /* A choice says its name over its value, so both have the cell's whole width; the list opens from anywhere on it. */
-  .rk .stacked-label { position: relative; display: block; height: 30px; min-height: 0; margin: 0; padding-top: 1px; overflow: hidden; color: var(--ff-muted); font-size: 11px; line-height: 13px; text-align: left; text-overflow: ellipsis; white-space: nowrap; break-inside: avoid; }
-  .rk .stacked-label > span { font-size: 11px; }
-  .rk .stacked-label select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 13px 16px 1px 0; border: 0; border-radius: 3px; background-color: transparent; background-position: calc(100% - 9px) 20px, calc(100% - 4px) 20px; color: var(--ff-text); font-size: 12px; font-weight: 500; line-height: 16px; }
-  .rk .stacked-label select:hover:not(:disabled) { background-color: color-mix(in oklab, var(--ff-text) 7%, transparent); }
-  .rk .stacked-label select:focus-visible { outline-offset: -1px; }
-  .rk .checkbox-row, .rk .background-color { display: flex; align-items: center; gap: 6px; height: 28px; min-height: 0; margin: 0 0 2px; overflow: hidden; color: var(--ff-text); font-size: 12px; line-height: 1.15; break-inside: avoid; }
-  .rk .sort-switch { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 30px; margin: 0; overflow: hidden; color: var(--ff-text); font-size: 12px; white-space: nowrap; break-inside: avoid; }
-  .rk .background-color input { width: 28px; height: 24px; margin-left: auto; }
-  .rk .palette-editor { height: 30px; gap: 0; margin: 0 0 6px; break-inside: avoid; }
-  .rk.open .palette-editor { grid-column: 1 / -1; order: 1; height: 20px; margin: 0; }
+  /* A choice is a bar too: its name, then what is chosen. Its list opens from anywhere on it. */
+  .rk .stacked-label { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 6px; padding-left: 6px; cursor: pointer; container-type: inline-size; }
+  .rk .stacked-label:hover { background: color-mix(in oklab, var(--ff-text) 13%, var(--ff-panel)); }
+  .rk .stacked-label > span { min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
+  .rk .stacked-label select { width: 100%; min-width: 0; margin: 0; height: 24px; min-height: 0; padding: 0 16px 0 0; border: 0; border-radius: 0; background-color: transparent; background-position: calc(100% - 9px) 50%, calc(100% - 4px) 50%; color: var(--dev); font-size: 12px; font-weight: 500; text-align: right; text-align-last: right; text-overflow: ellipsis; }
+  /* In a narrow column the arrow gives its room to the value. */
+  @container (max-width: 128px) { .rk .stacked-label select { padding-right: 5px; background-image: none; } }
+  .rk .stacked-label select option { color: var(--ff-text); }
+  .rk .stacked-label select:focus-visible { outline-offset: -2px; }
+  .rk :is(.checkbox-row, .sort-switch, .background-color) { justify-content: space-between; gap: 6px; padding: 0 5px 0 6px; }
+  .rk .checkbox-row > input { order: 1; flex: none; }
+  .rk .background-color input { width: 28px; height: 20px; }
+  .rk .palette-editor { height: 24px; gap: 0; margin: 0; overflow: hidden; border-radius: 2px; break-inside: avoid; }
   .rk .palette-editor > label { border: 0; border-radius: 0; }
-  .rk.src .rk-cells :is(.stacked-label, .checkbox-row) { order: 30; }
-  .rk .pattern-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0 0 6px; break-inside: avoid; }
+  .rk .pattern-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; break-inside: avoid; }
   .rk .pattern-picker button { min-width: 0; height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rk .seed-row { display: flex; align-items: center; gap: 4px; height: 28px; margin: 0 0 4px; break-inside: avoid; }
+  .rk .seed-row { display: flex; align-items: center; gap: 4px; height: 24px; margin: 0; break-inside: avoid; }
   .rk .seed-row label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--ff-muted); font-size: 12px; }
   .rk .seed-row input { flex: 1; min-width: 0; width: 0; height: 26px; }
   .rk .route-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; margin: 0; padding: 0 6px; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-text); font-size: 12px; text-align: left; break-inside: avoid; }
@@ -221,10 +227,9 @@
   .rk .surface-vertex-actions button { flex: 1; min-width: 0; height: 28px; min-height: 28px; margin: 0; padding: 0 4px; font-size: 11px; white-space: nowrap; }
   .rk .surface-editor svg { display: block; width: 100%; height: 96px; margin: 0 0 4px; break-inside: avoid; }
   .rk .stacked-label:has(> input[type="range"]) > input[type="range"] { display: block; width: 100%; height: 18px; margin: 0; }
-  .rk .stacked-label:has(input[type="checkbox"]) { display: flex; align-items: center; height: 28px; color: var(--ff-text); }
 
   /* mapping: a press on a setting puts it on the chosen dial */
-  .cell-pick { position: absolute; inset: 0 0 3px; z-index: 4; display: flex; justify-content: flex-end; padding: 0 4px 0 0; border: 1px dashed color-mix(in oklab, var(--ff-midi) 60%, transparent); border-radius: 3px; background: none; color: var(--ff-bg); font: 700 11px/16px var(--ff-font); cursor: copy; }
+  .cell-pick { position: absolute; inset: 0; z-index: 4; display: flex; justify-content: flex-end; padding: 0 4px 0 0; border: 1px dashed color-mix(in oklab, var(--ff-midi) 60%, transparent); border-radius: 2px; background: none; color: var(--ff-bg); font: 700 11px/16px var(--ff-font); cursor: copy; }
   .cell-pick:hover { background: color-mix(in oklab, var(--ff-midi) 18%, transparent); }
   .cell-pick.on { border-style: solid; background: linear-gradient(var(--ff-midi), var(--ff-midi)) top right / 16px 16px no-repeat, color-mix(in oklab, var(--ff-midi) 14%, transparent); }
   .cell-pick.here { border-color: var(--ff-midi); background: linear-gradient(var(--ff-midi), var(--ff-midi)) top right / 16px 16px no-repeat, color-mix(in oklab, var(--ff-midi) 40%, transparent); }
