@@ -68,10 +68,10 @@ try {
   assert.deepEqual(rows.labels,['Instruments','Presets','Show','Effects']);
   assert.equal(rows.tops.length,1);assert.equal(rows.scroll,false,'every chip of Create is in view');
   await libraryShow('Instruments');
+  const [first,second]=[await library.locator('.instrument-card').nth(0).boundingBox(),await library.locator('.instrument-card').nth(1).boundingBox()];
+  assert.ok(first.y===second.y&&second.x>=first.x+first.width,'instrument pictures sit two across');
   await search.fill('resonant');
   assert.equal(await library.locator('.instrument-card').count(),1);
-  const card=await library.locator('.instrument-card').first().boundingBox(),grid=await library.locator('.lib-grid').boundingBox();
-  assert.ok(card.width>grid.width-40,'an instrument card takes the panel\'s row');
   await snapshot('search');
   // The search's text stays when the chip changes.
   await library.getByRole('button',{name:'Show',exact:true}).click();

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { deviceDefinitions, dialsOf, readSetting, shortName, writeSetting, type DeviceId, type DialSets } from '../../rack/dials';
 import { nextDials } from '../../rack/knobs';
+import { RACK } from '../../rack/layout';
 import { tuckedAway } from '../../rack/main-settings';
 import { moves } from '../../react/links';
 import type { Layer, ParameterDefinition } from '../../shared/types';
@@ -12,14 +13,14 @@ import { FaceView } from './FaceView';
 export interface DeviceTools { mute(): void; solo(): void; remove(): void; swap(): void; vary(): void; reset(): void }
 export interface DeviceProps {
   id: DeviceId; name: string; layer: Layer; sets: DialSets; effect?: FinishEffect;
-  open: boolean; wide: boolean; width: number; selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean;
+  open: boolean; wide: boolean; width: number; /** Columns its settings run in, and whether its display stands beside them. */ columns: number; beside: boolean; onCells(n: number): void; selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean;
   /** How far it is being carried, or null. */ carried: number | null;
   /** Its settings as Create draws them, laid out here as cells. */ children: ReactNode; /** A picture for a device with no display of its own. */ art?: string;
   /** The amount at the top: an effect's own, or the layer's opacity. */ amount?: { d: ParameterDefinition; usual: number };
   pick?: { now: number; dialOf(key: string): number | null; choose(key: string): void };
   tools?: DeviceTools; more?: ReactNode;
   edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void; animate(key: string): void;
-  onSelect(): void; onName(): void; onWide(wide: boolean): void; /** How wide every setting would run in the rows there are now. */ onNeeds(width: number, rows: number): void;
+  onSelect(): void; onName(): void; onWide(wide: boolean): void; /** How wide every setting would run in the rows there are now. */ onNeeds(width: number, rows: number, shown: number): void;
   onGrab?(e: PointerEvent): void; onNudge?(by: -1 | 1): void; onMenu?(x: number, y: number): void;
 }
 
@@ -27,7 +28,7 @@ const CELLS = '.parameter, .stacked-label, .checkbox-row, .sort-switch, .seed-ro
 const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches('input:not([type=range], [type=checkbox], [type=color]), select, textarea') || t.isContentEditable);
 
 export function Device(props: DeviceProps) {
-  const { id, name, layer, sets, effect, open, wide, width, selected, muted, soloed, dimmed, swapping, carried, children, art, amount, pick, tools, more, edit, onStart, onEnd, animate, onSelect, onName, onWide, onNeeds, onGrab, onNudge, onMenu } = props;
+  const { id, name, layer, sets, effect, open, wide, width, columns, beside, onCells, selected, muted, soloed, dimmed, swapping, carried, children, art, amount, pick, tools, more, edit, onStart, onEnd, animate, onSelect, onName, onWide, onNeeds, onGrab, onNudge, onMenu } = props;
   const body = useRef<HTMLDivElement>(null), [hidden, setHidden] = useState(0), [all, setAll] = useState(false);
   // Another instrument opens on its main settings.
   useEffect(() => setAll(false), [layer.id, layer.kind]);
@@ -44,7 +45,7 @@ export function Device(props: DeviceProps) {
     const dialled = new Set(dialsOf(layer, id, sets).flat().map(t => t.key));
     return new Set(every.filter(d => !tucked.has(d.key) || dialled.has(d.key) || moves(layer, d.key) || (layer.params[d.key] ?? d.default) !== d.default).map(d => d.key));
   }, [layer, tucked, sets]);
-  const cells = useMemo(() => ({ scope: `rk-${id}-`, only: !wide ? id === 'layer' ? null : new Set(order.keys()) : all || pick ? null : main, order: wide ? undefined : (key: string) => order.get(key) ?? 90, pick, name: (label: string) => shortName(label, id) }), [id, wide, all, main, order, pick]);
+  const cells = useMemo(() => ({ scope: `rk-${id}-`, only: !wide ? layer.kind === 'meridian' && id === 'src' ? new Set(order.keys()) : main : all || pick ? null : main, order: wide ? undefined : (key: string) => order.get(key) ?? 90, pick, name: (label: string) => shortName(label, id) }), [id, layer.kind, wide, all, main, order, pick]);
 
   // What does not fit is out of the way of Tab too, and counted on the + button.
   useLayoutEffect(() => {
@@ -55,11 +56,14 @@ export function Device(props: DeviceProps) {
       if (wide) {
         let right = 0;
         for (const cell of list) { cell.inert = false; right = Math.max(right, cell.getBoundingClientRect().right); }
-        onNeeds(Math.ceil(right - box.left + grid.scrollLeft) + 8, Math.max(1, Math.floor(box.height / 32)));
+        // Columns stretch to fill a wider device, so count them and ask for each at its least width and the gap of 12, as rack.css has them.
+        const least = layer.kind === 'meridian' && id === 'src' ? 180 : 156, pitch = (box.width - 4) / Math.max(1, Math.floor((box.width - 4) / least)), columns = Math.max(1, Math.ceil((right - box.left + grid.scrollLeft - 8) / pitch - .05));
+        onNeeds(columns * least + 5, Math.max(1, Math.floor(box.height / 30)), list.length);
         return;
       }
       let shown = 0, away = 0;
       for (const cell of list) { const b = cell.getBoundingClientRect(), out = b.height < 1 || b.bottom > box.bottom + 2; cell.inert = out; if (out) away++; if (!out && !cell.matches('.palette-editor, .seed-row, .pattern-picker')) shown++; }
+      onCells(list.length);
       setHidden(id === 'layer' ? away : Math.max(0, every.length - shown));
     };
     fit();
@@ -98,7 +102,7 @@ export function Device(props: DeviceProps) {
     {label}
     {tools && <button type="button" className="rk-icon" aria-label={`Remove ${name}`} title="Remove · ⌫" onClick={tools.remove}><Icon name="close" size={12} /></button>}
   </section>;
-  const meridian = id === 'src' && layer.kind === 'meridian';
+  const meridian = id === 'src' && layer.kind === 'meridian', faceWidth = beside ? Math.round(Math.max(RACK.face, Math.min(360, width - 20 - columns * 150))) : width - 8;
   return <section {...root} aria-label={name}>
     <header>{switches}{label}
       {wide && !!tucked?.size && <span className="rk-seg" role="group" aria-label="Settings shown"><button type="button" aria-pressed={!all} onClick={() => setAll(false)}>Main</button><button type="button" aria-pressed={all} onClick={() => setAll(true)}>All</button></span>}
@@ -108,8 +112,8 @@ export function Device(props: DeviceProps) {
       <button type="button" className="rk-more" aria-label={wide ? `Show ${name} small` : `Every setting of ${name}`} title={wide ? 'Smaller' : 'Every setting'} onClick={() => onWide(!wide)}>{wide ? 'Less' : hidden ? `+${hidden}` : 'All'}</button>
       {tools && <button type="button" className="rk-icon" aria-label={`Remove ${name}`} title="Remove · ⌫" onClick={tools.remove}><Icon name="close" size={13} /></button>}</header>
     <RackCells.Provider value={{ scope: `rk-${id}-`, only: null, pick }}>{amount && <div className="rk-amount"><Parameter definition={{ ...(share ?? amount.d), label: id === 'layer' ? 'Opacity' : 'Amount' }} value={share ? value / amount.d.max * 100 : value} animated={!!layer.modulations[amount.d.key]} readOnly={moving} onChange={n => setAmount(share ? n / 100 * amount.d.max : n)} onAnimate={() => animate(amount.d.key)} onStart={onStart} onEnd={onEnd} /></div>}</RackCells.Provider>
-    <div className={`rk-body${face && !wide ? ' faced' : ''}${meridian ? ' meridian' : ''}`} ref={body}>
-      {!wide && (face ? <FaceView face={face} layer={layer} device={id} w={232} h={meridian ? 206 : id === 'src' ? 84 : 92} edit={edit} onStart={onStart} onEnd={onEnd} /> : art && <div className="rk-art"><img src={art} alt="" draggable={false} /></div>)}
+    <div className={`rk-body${face && !wide ? ' faced' : ''}${meridian ? ' meridian' : ''}${!wide && beside ? ' beside' : ''}`} style={{ '--columns': columns } as CSSProperties} ref={body}>
+      {!wide && (face ? <FaceView face={face} layer={layer} device={id} w={faceWidth} h={beside ? 204 : 80} edit={edit} onStart={onStart} onEnd={onEnd} /> : art && <div className="rk-art" style={beside ? { width: faceWidth } : undefined}><img src={art} alt="" draggable={false} /></div>)}
       <RackCells.Provider value={cells}><div className={`rk-cells${main && !all && !pick ? ' main' : ''}`}>{children}</div></RackCells.Provider>
     </div>
   </section>;

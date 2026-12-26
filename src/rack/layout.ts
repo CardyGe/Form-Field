@@ -1,7 +1,7 @@
 /** Which devices of the rack are open and which are folded to a strip, so that all of them fit side by side. Pure. */
 import { type DeviceId } from './dials';
 
-export const RACK = { box: 270, open: 244, meridian: 464, strip: 54, add: 54, gap: 6 } as const;
+export const RACK = { box: 248, open: 240, meridian: 460, strip: 52, add: 48, gap: 1, /** A column of settings, and how many rows fit under a display and beside one. */ column: 124, under: 3, beside: 6, face: 220 } as const;
 export const openWidth = (device: DeviceId, kind: string): number => device === 'src' && kind === 'meridian' ? RACK.meridian : RACK.open;
 
 /**
@@ -18,6 +18,28 @@ export function fitOpen(ids: readonly DeviceId[], open: readonly DeviceId[], roo
     kept = kept.filter(id => id !== out);
   }
   return kept;
+}
+export interface Shape { width: number; columns: number; /** Its display stands beside its settings, at full height. */ beside: boolean }
+/**
+ * The room left over, dealt out to the open devices until it is gone: columns first, where settings are still hidden, the
+ * instrument's before the others', then what remains to all alike. `cells` says how many settings each has.
+ */
+export function fillRoom(open: readonly DeviceId[], room: number, width: (id: DeviceId) => number, cells: (id: DeviceId) => number, fixed: DeviceId | null, meridian: boolean): Map<DeviceId, Shape> {
+  const shapes = new Map(open.map(id => [id, { width: width(id), columns: 2, beside: id === 'src' && meridian } as Shape]));
+  let left = room - open.reduce((sum, id) => sum + width(id) + RACK.gap, 0);
+  const free = open.filter(id => id !== fixed);
+  for (const id of free) {
+    const shape = shapes.get(id)!, src = id === 'src';
+    // An instrument's display moves beside its settings once that shows more of them than below it.
+    if (src && !shape.beside && cells(id) > RACK.under * 2 && left >= RACK.face + 2 * RACK.column + 20 - shape.width) { left -= RACK.face + 2 * RACK.column + 20 - shape.width; shape.width = RACK.face + 2 * RACK.column + 20; shape.beside = true; }
+    const rows = id === 'layer' || shape.beside ? RACK.beside : RACK.under;
+    while (left >= RACK.column && shape.columns * rows < cells(id)) { shape.columns++; shape.width += RACK.column; left -= RACK.column; }
+  }
+  // The instrument takes a double share of the rest.
+  const parts = free.reduce((n, id) => n + (id === 'src' ? 2 : 1), 0);
+  let rest = Math.max(0, left);
+  if (parts) free.forEach((id, i) => { const share = i === free.length - 1 ? rest : Math.floor(Math.max(0, left) / parts) * (id === 'src' ? 2 : 1); shapes.get(id)!.width += share; rest -= share; });
+  return shapes;
 }
 /** Where a carried device lands: its place among the ones that can move, by the middle of each. */
 export function dropPlace(middles: readonly number[], x: number): number { return middles.filter(middle => middle < x).length; }

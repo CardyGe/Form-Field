@@ -1,8 +1,8 @@
 // Every instrument and every effect in Create's rack at three window sizes: nothing cut off, overlapping, too small to read or to hit.
-// Run: node scripts/audit-rack.mjs instruments|originals|newer|effects [width height]   (after a build)
+// Run: node scripts/audit-rack.mjs instruments|originals|newer|effects [width height [part/parts]]   (after a build; parts can run side by side)
 import { openRack } from './rack-kit.mjs';
 const what = process.argv[2] ?? 'instruments', [w, h] = [Number(process.argv[3] ?? 1512), Number(process.argv[4] ?? 900)];
-const r = await openRack(`audit-${what}-${w}`), { page } = r, faults = new Map();
+const r = await openRack(`audit-${what}-${w}-${(process.argv[5] ?? '1/1').replace('/', '-')}`), { page } = r, faults = new Map();
 const audit = () => page.evaluate(() => {
   const out = [], rack = document.querySelector('.rk-rack'), box = rack.getBoundingClientRect(), row = rack.querySelector('.rk-row');
   const see = e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && s.opacity !== '0' && !e.closest('[inert]'); };
@@ -29,7 +29,8 @@ const note = (where, list) => { for (const f of list) faults.set(f, [...faults.g
 try {
   await r.size(w, h);
   const items = what === 'effects' ? r.model.FINISH_EFFECTS.map(e => e.id) : Object.keys(r.model.KIND_LABELS).filter(k => what === 'instruments' || (what === 'originals') !== r.model.INSTRUMENT_KINDS.includes(k));
-  for (const id of items) {
+  const [part, parts] = (process.argv[5] ?? '1/1').split('/').map(Number);
+  for (const id of items.filter((_, i) => i % parts === part - 1)) {
     if (what === 'effects') { await r.look('iris', [id]); if (!await page.locator(`[data-device="${id}"]`).count()) { note(id, ['not in the rack']); continue; } } else await r.look(id, ['mirror', 'glow']);
     const target = page.locator(`[data-device="${what === 'effects' ? id : 'src'}"]`);
     if (what === 'effects' && (await target.getAttribute('class')).includes('strip')) await target.locator('.rk-name').click();
@@ -37,4 +38,4 @@ try {
     const more = target.locator('.rk-more'); if (await more.count()) { await more.click(); await page.waitForTimeout(150); note(`${id} wide`, await audit());
       const all = target.getByRole('button', { name: 'All', exact: true }); if (await all.count()) { await all.click(); await page.waitForTimeout(150); note(`${id} wide all`, await audit()); } await r.shot(`${id}-wide`); await target.locator('.rk-more').click(); }
   }
-} finally { console.log(`${what} ${w}x${h}: ${faults.size} kinds of fault`); for (const [f, at] of [...faults].sort((a, b) => b[1].length - a[1].length).slice(0, 45)) console.log(`${at.length}× ${f}  [${at.slice(0, 3).join(', ')}]`); console.log('errors', r.errors.slice(0, 4)); await r.app.close(); }
+} finally { console.log(`${what} ${w}x${h}: ${faults.size} kinds of fault`); for (const [f, at] of [...faults].sort((a, b) => b[1].length - a[1].length).slice(0, 45)) console.log(`${at.length}× ${f}  [${at.slice(0, 3).join(', ')}]`); console.log('errors', r.errors.slice(0, 4)); await Promise.race([r.app.close(), new Promise(d => setTimeout(d, 4000))]); process.exit(r.errors.length ? 1 : 0); }

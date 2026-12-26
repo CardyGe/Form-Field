@@ -88,6 +88,7 @@ try {
   part = 'hands';
   await check('mute keeps the amount and the fader still moves it; unmute brings that level back', async () => {
     const m = device('mirror').getByRole('button', { name: 'Mute Mirror' });
+    if ((await device('mirror').getAttribute('class')).includes('strip')) { const up = device('mirror').locator('.rk-upright input'); await drag(up, 0, -20); assert.ok((await r.layer()).params.mirrorAmount > .5, 'folded, its fader stands upright'); await undo(); await device('mirror').locator('.rk-name').click(); }
     await m.click(); let l = await r.layer(); assert.equal(l.params.mirrorAmount, 0); assert.equal(l.rack.mirror.amounts.mirrorAmount, .5);
     await drag(device('mirror').locator('.rk-amount input[type=range]'), 40, 0); l = await r.layer(); assert.equal(l.params.mirrorAmount, 0); const kept = l.rack.mirror.amounts.mirrorAmount; assert.ok(kept > .55);
     await m.click(); assert.equal((await r.layer()).params.mirrorAmount, kept);
@@ -96,11 +97,13 @@ try {
     const before = JSON.stringify(await r.layer()); await device('neon').getByRole('button', { name: 'Solo Neon trails' }).click();
     await page.locator('.solo-note').waitFor(); assert.equal(JSON.stringify(await r.layer()), before); await page.locator('.solo-note').click(); assert.equal(await page.locator('.solo-note').count(), 0);
   });
+  // How far a name is carried to land just before another device.
+  const before = async (id, from) => { const a = await device(id).boundingBox(), b = await device(from).locator('.rk-name').boundingBox(); return a.x + 20 - (b.x + b.width / 2); };
   await check('carrying a device by its name changes the order on letting go, once; Esc puts it back', async () => {
-    await drag(device('glow').locator('.rk-name'), -330, 0, { drop: false }); assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']); await r.shot('carrying');
+    await drag(device('glow').locator('.rk-name'), await before('neon', 'glow'), 0, { drop: false }); assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']); await r.shot('carrying');
     await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(60); assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']);
     await device('neon').locator('.rk-art').click(); assert.equal(await page.locator('.rk.picked').getAttribute('data-device'), 'neon', 'the press after Esc counts');
-    await drag(device('glow').locator('.rk-name'), -330, 0); await page.waitForTimeout(60); assert.deepEqual(await order(), ['src', 'mirror', 'glow', 'neon', 'layer']);
+    await drag(device('glow').locator('.rk-name'), await before('neon', 'glow'), 0); await page.waitForTimeout(60); assert.deepEqual(await order(), ['src', 'mirror', 'glow', 'neon', 'layer']);
     assert.ok((await device('glow').getAttribute('class')).includes('open'), 'the drag did not fold it'); await undo(); await page.waitForTimeout(60); assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']);
   });
   await check('⌥ and the arrows move the chosen effect, M mutes it, Delete takes it out, and each is one Undo', async () => {
@@ -183,7 +186,7 @@ try {
     assert.ok(count[1] > count[0], count.join());
   });
   await check('I puts the rack away and brings it back; F gives the picture the window', async () => {
-    await page.locator('.viewer-meta').click(); await page.keyboard.press('i'); assert.equal(await page.locator('.rk-rack').count(), 0); await page.keyboard.press('i'); assert.equal(await page.locator('.rk-rack').count(), 1);
+    await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('i'); assert.equal(await page.locator('.rk-rack').count(), 0); await page.keyboard.press('i'); assert.equal(await page.locator('.rk-rack').count(), 1);
     await page.keyboard.press('f'); await page.waitForTimeout(100); assert.equal(await page.locator('.rk-rack').count(), 0); await page.keyboard.press('f'); await page.waitForTimeout(100); assert.equal(await page.locator('.rk-rack').count(), 1);
   });
   part = half;

@@ -26,7 +26,7 @@ export function FaceView({ face, layer, device, w, h, edit, onStart, onEnd }: { 
     }, l));
   };
   const named = !over ? [] : keysOf(over).flatMap(key => { const d = definitionOf(layer, key); return d ? [`${d.label} ${Number(read(key).toFixed(2))}`] : []; });
-  return <div className="rk-face" style={{ background: face.glass }}>
+  return <div className="rk-face" style={{ background: face.glass, width: w }}>
     <svg ref={svg} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" onPointerLeave={() => { if (!held.current) setOver(null); }}
       onPointerDown={e => {
         const dot = dotOf(e), box = svg.current!.getScreenCTM();

@@ -73,6 +73,7 @@ export function ChoiceParameter({ label, name, options, value, onChange, disable
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
     play: <path d="m8 5 11 7-11 7Z" />, pause: <><path d="M8 5v14M16 5v14" /></>,
+    toShow: <><path d="M20 13v7H4V4h7" /><path d="M17 3v8M13 7h8" /></>,
     plus: <path d="M12 5v14M5 12h14" />, close: <path d="m6 6 12 12M18 6 6 18" />,
     save: <><path d="M5 3h12l4 4v14H3V3h2ZM7 3v6h9V3M7 21v-8h10v8" /></>,
     folder: <path d="M3 7V4h6l2 3h10v13H3V7Zm0 3h18" />,

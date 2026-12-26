@@ -3,48 +3,73 @@
 @layer shell {
   .rack-layout { --inspector-width: 0px !important; }
   .rack-layout .workspace { grid-template-columns: minmax(0, 1fr); }
-  .rack-layout .studio-toolbar > .viewer-toolbar { flex: 1; height: 100%; min-height: 0; padding: 0; border: 0; }
-  .rack-layout .studio-toolbar .header-actions { flex: none; }
+  .tb-files { display: flex; flex: none; align-items: center; gap: 1px; }
+  .tb-files button { height: 28px; min-height: 28px; padding: 0 8px; border-radius: 2px; font-size: 12px; white-space: nowrap; }
+  /* New, Open and Save by their icons; the words are their names still. */
+  .tb-files .text-button:has(> svg) { width: 28px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
+  .tb-files .primary-button { margin-left: 6px; padding: 0 10px; }
+  .tb-files .primary-button > svg { display: none; }
+  .rack-layout .tb-lead { gap: 8px; }
+  .rack-layout .tb-doc { min-width: 118px; }
+  .rack-layout .tb-doc b, .rack-layout .tb-doc input { max-width: 100%; }
+  @media (max-width: 1800px) {
+    .rack-layout .tb-files .text-button:has(> svg) { width: 26px; }
+    .rack-layout .tb-files .primary-button { margin-left: 2px; padding: 0 8px; }
+    .rack-layout .tb-doc { min-width: 116px; }
+    .rack-layout .tb-clock { gap: 2px; }
+    .rack-layout .tb-bpm { min-width: 0; }
+    .rack-layout .tb-clock button:not(.tb-bpm) { padding: 0 8px; }
+  }
+  /* The picture runs to the edges of its place: no frame, no margin. */
+  .rack-layout:not(.focus-preview) .preview-stage { padding: 0; }
+  .rack-layout:not(.focus-preview) .preview-stage > :first-child { border: 0; border-radius: 0; }
+  .view-tools { display: flex; flex: none; gap: 0; margin-left: 2px; }
+  .view-tools { align-items: center; }
+  .view-tools button { display: grid; place-items: center; height: 28px; min-height: 28px; width: 28px; padding: 0; border-color: transparent; background: none; color: var(--ff-muted); }
+  .view-tools button:is(.active, .selected-tool) { color: var(--ff-accent); }
+  .view-tools button:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
+  .view-tools .focus-toggle > span { display: none; }
+  .rack-layout .status-line { height: 22px; min-height: 22px; }
   /* Layers and the timeline share one row: the rack needs the height. */
-  .rack-layout:not(.focus-preview) .center-panel { display: grid; grid-template: minmax(0, 1fr) 40px / fit-content(45%) minmax(460px, 1fr); }
+  .rack-layout:not(.focus-preview) .center-panel { display: grid; grid-template: minmax(0, 1fr) 34px / fit-content(42%) minmax(460px, 1fr); }
   .rack-layout:not(.focus-preview) .center-panel > .preview-stage { grid-area: 1 / 1 / 2 / -1; min-height: 0; }
-  .rack-layout:not(.focus-preview) .center-panel > .left-panel { grid-area: 2 / 1; min-width: 0; padding: 0 4px 0 12px; }
+  .rack-layout:not(.focus-preview) .center-panel > .left-panel { grid-area: 2 / 1; min-width: 0; padding: 0 2px 0 8px; }
   /* The full list opens upward, over the picture, which keeps its size. */
   .rack-layout.layers-expanded:not(.focus-preview) .center-panel > .left-panel { z-index: 7; align-self: end; width: 380px; max-width: 45vw; padding: 5px 6px 5px 12px; border: 1px solid var(--ff-edge); border-left: 0; border-radius: 0 6px 0 0; background: var(--ff-panel); }
   .rack-layout:not(.focus-preview) .center-panel > .transport { grid-area: 2 / 2; height: auto; min-height: 0; border-top: 1px solid var(--ff-line); }
-  .rack-layout:not(.focus-preview) .center-panel:has(> .viewer-toolbar) { grid-template-rows: 36px minmax(0, 1fr) 40px; }
+  .rack-layout:not(.focus-preview) .center-panel:has(> .viewer-toolbar) { grid-template-rows: 36px minmax(0, 1fr) 34px; }
   .rack-layout:not(.focus-preview) .center-panel > .viewer-toolbar { grid-area: 1 / 1 / 2 / -1; }
   .rack-layout:not(.focus-preview) .center-panel:has(> .viewer-toolbar) > .preview-stage { grid-row: 2; }
   .rack-layout:not(.focus-preview) .center-panel:has(> .viewer-toolbar) > :is(.left-panel, .transport) { grid-row: 3; }
   .rack-layout .scrub-ticks { display: none; }
-  .rack-layout .transport { container-type: inline-size; }
-  @container (max-width: 700px) { .rack-layout .loop-label { display: none; } }
+  .rack-layout .transport { container-type: inline-size; padding: 0 6px; gap: 6px; }
+  @container (max-width: 860px) { .rack-layout .loop-label { display: none; } }
 
   .solo-note { position: absolute; z-index: 4; top: 20px; left: 50%; transform: translateX(-50%); min-height: 28px; padding: 0 12px; border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); background: var(--ff-panel); color: var(--ff-text); font: 500 12px var(--ff-font); }
 
-  .rk-rack { position: relative; z-index: 6; flex: none; display: flex; gap: 6px; height: calc(268px + var(--rk-more, 0px)); min-width: 0; padding: 6px 12px 8px; border-top: 1px solid var(--ff-line); background: var(--ff-bg); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .rk-rack { position: relative; z-index: 6; flex: none; display: flex; gap: 1px; height: calc(244px + var(--rk-more, 0px)); min-width: 0; padding: 1px 0 0; background: #000; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .rk-rack button { font-family: inherit; }
-  .rk-row { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; }
+  .rk-row { flex: 1; min-width: 0; display: flex; gap: 1px; overflow-x: auto; overflow-y: hidden; }
   .rk-word, .rk-icon, .rk-more, .rk-slot { display: grid; place-items: center; flex: none; min-width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .rk-word, .rk-more { padding: 0 6px; }
   .rk-word:hover:not(:disabled), .rk-icon:hover:not(:disabled), .rk-more:hover, .rk-slot:hover { background: var(--ff-hover); color: var(--ff-text); }
   .rk-word[aria-pressed="true"], .rk-icon[aria-pressed="true"] { background: var(--ff-text); color: var(--ff-bg); }
 
   /* ---- the dial box ---- */
-  .rk-box { flex: none; width: 270px; display: flex; flex-direction: column; padding: 0 6px 4px; border-radius: 6px; background: var(--ff-panel); }
-  .rk-box > header { display: flex; align-items: center; height: 32px; }
-  .rk-box > header strong { flex: 1; min-width: 0; overflow: hidden; color: var(--dev); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .rk-dials { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 105px) minmax(0, 105px) / repeat(4, minmax(0, 1fr)); }
-  .rk-box > footer { display: flex; gap: 2px; height: 28px; align-items: center; }
+  .rk-box { flex: none; width: 248px; display: flex; flex-direction: column; padding: 0 6px 2px; background: var(--ff-panel); }
+  .rk-box > header { display: flex; align-items: center; height: 28px; margin: 0 -6px; padding: 0 2px 0 8px; background: var(--ff-raised); }
+  .rk-box > header strong { flex: 1; min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .rk-dials { flex: 1; min-height: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); }
+  .rk-box > footer { display: flex; gap: 1px; height: 26px; align-items: center; }
   .rk-box > footer .rk-word { flex: 1; }
   .rk-slot.filled { background: var(--ff-raised); color: var(--ff-text); }
-  .rk-dial { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-text); font-size: 11px; cursor: ns-resize; touch-action: none; }
+  .rk-dial { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 0 0; border: 0; border-radius: 0; background: none; color: var(--ff-text); font-size: 11px; cursor: ns-resize; touch-action: none; }
   .rk-dial:hover { background: var(--ff-hover); }
   .rk-dial.empty { cursor: default; background: none; }
   .rk-dial.moving { cursor: default; opacity: .55; }
   .rk-dial > small { position: absolute; top: 2px; left: 4px; color: var(--ff-faint); font-size: 11px; line-height: 12px; }
   .rk-dial-name { width: 100%; height: 26px; padding: 0 2px; overflow: hidden; line-height: 13px; text-align: center; }
-  .rk-ring { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; }
+  .rk-ring { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; }
   .rk-ring > i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 225deg, var(--dev, var(--ff-text)) calc(var(--at) * 270deg), var(--ff-edge) 0 270deg, transparent 0); -webkit-mask: radial-gradient(closest-side, transparent 79%, #000 81%); mask: radial-gradient(closest-side, transparent 79%, #000 81%); }
   .rk-ring > b { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .rk-ring.none { border: 1px dashed var(--ff-edge); border-radius: 50%; }
@@ -52,10 +77,13 @@
   .rk-box.mapping .rk-dial { cursor: pointer; }
 
   /* ---- a device ---- */
-  .rk { position: relative; flex: none; display: flex; flex-direction: column; min-width: 0; border-radius: 6px; background: var(--ff-panel); overflow: hidden; }
-  .rk.picked::after { content: ""; position: absolute; inset: 0; z-index: 5; border: 1.5px solid var(--ff-text); border-radius: inherit; pointer-events: none; }
-  .rk > header { flex: none; display: flex; align-items: center; gap: 1px; height: 32px; padding: 0 3px 0 5px; background: color-mix(in oklab, var(--dev) 13%, var(--ff-panel)); }
-  .rk-name { flex: 1; min-width: 0; height: 28px; padding: 0 5px; border: 0; background: none; color: var(--dev); font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+  .rk { position: relative; flex: none; display: flex; flex-direction: column; min-width: 0; background: var(--ff-panel); overflow: hidden; }
+  /* The device the dials play wears its colour along the top, as the dial box does. */
+  .rk.picked > header, .rk-box > header { background: color-mix(in oklab, var(--dev) 32%, var(--ff-bg)); }
+  .rk-box > header strong, .rk.picked > header :is(.rk-name, .rk-more, .rk-word:not([aria-pressed="true"]), .rk-icon:not([aria-pressed="true"])), .rk-box > header .rk-word:not([aria-pressed="true"]) { color: #fff; }
+  .rk.strip.picked { box-shadow: inset 0 3px var(--dev); }
+  .rk > header { flex: none; display: flex; align-items: center; gap: 1px; height: 28px; padding: 0 2px 0 4px; background: var(--ff-raised); }
+  .rk-name { flex: 1; min-width: 0; height: 28px; padding: 0 4px; border: 0; background: none; color: var(--dev); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
   .rk-name > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rk-name[aria-keyshortcuts] { cursor: grab; touch-action: none; }
   .rk-ms { display: flex; flex: none; gap: 2px; }
@@ -70,10 +98,10 @@
   .rk.swapping { outline: 2px solid var(--ff-midi); outline-offset: -2px; }
   .rk.carried { z-index: 9; box-shadow: 0 12px 30px #000c, 0 0 0 2px var(--ff-text); opacity: .95; }
   .rk-carrying, .rk-carrying * { cursor: grabbing !important; }
-  .rk-slot-mark { position: absolute; z-index: 8; top: 6px; bottom: 8px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ff-accent); pointer-events: none; }
+  .rk-slot-mark { position: absolute; z-index: 8; top: 1px; bottom: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ff-accent); pointer-events: none; }
 
   /* With more effects than fit, adding one and the layer stay in reach. */
-  .rk[data-device="layer"] { position: sticky; right: 0; z-index: 3; box-shadow: 0 0 0 6px var(--ff-bg); clip-path: inset(0 0 0 -6px); }
+  .rk[data-device="layer"] { position: sticky; right: 0; z-index: 3; box-shadow: 0 0 0 1px #000; }
 
   /* folded */
   .rk.strip { align-items: center; gap: 3px; padding: 4px 0 3px; }
@@ -86,18 +114,17 @@
   .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 24px; height: 12px; border-radius: 2px; background: var(--ff-text); }
 
   /* the plus column */
-  .rk-plus { position: sticky; z-index: 3; background: var(--ff-bg); flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .rk-new { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 1px solid var(--ff-edge); border-radius: 6px; background: none; color: var(--ff-text); font-size: 12px; font-weight: 600; }
+  .rk-plus { position: sticky; z-index: 3; background: var(--ff-panel); box-shadow: 0 0 0 1px #000; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .rk-new { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--ff-text); font-size: 12px; font-weight: 600; }
   .rk-new > span { font-size: 20px; font-weight: 400; line-height: 1; }
   .rk-new:hover { background: var(--ff-hover); }
   .rk-plus > .rk-icon { width: 100%; touch-action: none; }
 
   /* ---- what is inside: a display or a picture, then cells ---- */
-  .rk-amount { flex: none; padding: 0 6px; }
-  .rk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 6px 2px; }
-  .rk.src > .rk-body { padding-top: 6px; }
-  .rk-face { position: relative; flex: none; height: 92px; border-radius: var(--ctl-r); overflow: hidden; }
-  .rk.src > .rk-body:not(.meridian) > .rk-face { height: 84px; }
+  .rk-amount { flex: none; padding: 0 4px; }
+  .rk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 4px 2px; }
+  .rk.src > .rk-body { padding-top: 4px; }
+  .rk-face { position: relative; flex: none; height: 80px; overflow: hidden; }
   .rk-face > svg { display: block; width: 100%; height: 100%; touch-action: none; }
   .rk-face text { fill: var(--ff-text); font: 11px var(--ff-font); }
   .rk-face [data-dot] { cursor: grab; }
@@ -105,17 +132,18 @@
   .rk-face .dot { fill: #000; stroke: var(--dev); stroke-width: 2; }
   .rk-face [data-dot]:hover .dot { fill: var(--dev); }
   .rk-reading { position: absolute; left: 6px; bottom: 4px; color: var(--ff-text); font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-  .rk-art { flex: 1 1 44px; min-height: 44px; border-radius: var(--ctl-r); overflow: hidden; }
+  .rk-art { flex: 1 1 44px; min-height: 44px; overflow: hidden; }
   .rk-art > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .rk.open .rk-cells { flex: 0 1 auto; min-height: 0; max-height: calc(var(--top) + round(down, 100% - var(--above) - var(--top), 32px)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 32px; grid-auto-flow: row dense; --top: 0px; --above: 48px; gap: 0 8px; overflow: hidden; }
-  .rk.open .faced > .rk-cells { --above: 96px; }
-  .rk.open.src .faced:not(.meridian) > .rk-cells { --above: 88px; }
+  /* Rows spread a little to reach the foot of the device. */
+  .rk.open .rk-cells { flex: 1 1 auto; min-height: 0; max-height: calc(var(--top) + round(down, 100% - var(--above) - var(--top), 30px)); display: grid; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)); grid-auto-rows: minmax(30px, 37px); align-content: start; grid-auto-flow: row dense; --top: 0px; --above: 48px; gap: 0 8px; overflow: hidden; }
+  .rk.open .faced > .rk-cells { --above: 84px; }
   .rk.open .rk-cells:has(.palette-editor) { --top: 24px; grid-template-rows: 24px; }
   .rk.open[data-device="layer"] .rk-cells { --above: 0px; }
-  .rk.open .meridian { flex-direction: row; }
-  .rk.open .meridian > .rk-face { width: 232px; height: 100%; }
-  .rk.open .meridian > .rk-cells { flex: 1; --above: 0px; }
+  .rk.open .beside { flex-direction: row; gap: 8px; }
+  .rk.open .beside > :is(.rk-face, .rk-art) { flex: none; height: 100%; }
+  .rk.open .beside > .rk-cells { flex: 1; --above: 0px; }
   /* Meridian's own panel, in columns: names in full, and the pads' keys in their tooltips. */
+  .rk.wide .rk-cells:has(.m-macros) { columns: 168px auto; }
   .rk.wide .m-macros { gap: 10px 2px; }
   .rk.wide .m-macro-name { max-width: none; overflow: visible; }
   .rk.wide .m-pad, .rk.wide .m-pad:nth-child(n+5) { grid-column: span 4; height: 32px; }
@@ -129,14 +157,14 @@
   .rk-cells :is(fieldset, details, section, .rk-group, .graphic-options, .fractal-options, .oil-options, .super8-options, .orbital-choices, .kaleidoscope-options, .field-group, .image-settings, .parameter-label + .none), .rk-cells div:has(> .stacked-label, > .parameter, > div > .stacked-label), .rk-cells .sort-switches, .rk-cells details::details-content { display: contents; content-visibility: visible; }
   .rk-cells :is(.projection-help, .motion-help, .field-group > label, .control-section > h3) { display: none; }
   .rk.open .rk-cells :is(summary, h3, h4, p:not([role="status"]), .control-section > button, .palette-choice, .seed-row, .field-group, .react-devices, .surface-editor, .orbital-look-controls, .route-row, .oil-fine-button, .button-row, img) { display: none; }
-  .rk.open .rk-cells p[role="status"] { grid-column: 1 / -1; order: -1; display: flex; align-items: center; height: 32px; margin: 0; overflow: hidden; color: var(--ff-text); font-size: 11px; line-height: 13px; }
+  .rk.open .rk-cells p[role="status"] { grid-column: 1 / -1; order: -1; display: flex; align-items: center; height: 30px; margin: 0; overflow: hidden; color: var(--ff-text); font-size: 11px; line-height: 13px; }
   .rk.wide .rk-cells.main summary { display: none; }
   .rk.wide .rk-cells :is(summary, .cell-head) { display: flex; align-items: center; height: 26px; min-height: 26px; margin: 0; padding: 0; color: var(--ff-muted); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; break-after: avoid; break-inside: avoid; }
   .rk.wide .rk-cells summary:not(.m-deep > summary) { pointer-events: none; }
   .rk.wide .rk-cells summary::before { content: none; }
   .rk.wide .rk-cells .muted-text { margin: 0 0 6px; color: var(--ff-muted); font-size: 11px; line-height: 1.35; break-inside: avoid; }
 
-  .rk .parameter { position: relative; display: block; height: 32px; min-height: 0; margin: 0; break-inside: avoid; }
+  .rk .parameter { position: relative; display: block; height: 30px; min-height: 0; margin: 0; break-inside: avoid; }
   .rk .parameter-label { display: flex; align-items: center; gap: 2px; height: 24px; color: var(--ff-text); font-size: 12px; }
   .rk .parameter-label > label { flex: 1 1 0; min-width: 0; padding: 0; overflow: hidden; color: var(--ff-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
   .rk .parameter-label > div { flex: none; display: flex; align-items: center; }
@@ -145,9 +173,9 @@
   .rk .parameter-label input[type="number"]::-webkit-inner-spin-button { display: none; }
   .rk .parameter-label input[type="number"]:focus { border-color: var(--ff-edge); background: var(--ff-bg); }
   /* The whole cell is the slider: the line sits along its foot. */
-  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: var(--dev); position: absolute; inset: 0; width: 100%; height: 100%; background-position: 0 25px; background-size: 100% 2px; }
+  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: var(--dev); position: absolute; inset: 0; width: 100%; height: 100%; background-position: 0 24px; background-size: 100% 2px; }
   .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: var(--dev); }
-  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 3px; height: 8px; margin-top: 21px; border-radius: 1px; background: var(--ff-text); }
+  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 3px; height: 8px; margin-top: 20px; border-radius: 1px; background: var(--ff-text); }
   .rk .parameter:hover input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb { width: 5px; height: 10px; }
   .rk .parameter:has(input[type="range"]:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: -1px; border-radius: 2px; }
   .rk :is(.mod-button, .sound-button) { position: relative; z-index: 2; display: none; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); }
@@ -168,19 +196,19 @@
   .rk .swatch[aria-checked="true"] { outline: 2px solid var(--ff-text); outline-offset: -2px; }
 
   /* A choice says its name over its value, so both have the cell's whole width; the list opens from anywhere on it. */
-  .rk .stacked-label { position: relative; display: block; height: 32px; min-height: 0; margin: 0; padding-top: 1px; overflow: hidden; color: var(--ff-muted); font-size: 11px; line-height: 13px; text-align: left; text-overflow: ellipsis; white-space: nowrap; break-inside: avoid; }
+  .rk .stacked-label { position: relative; display: block; height: 30px; min-height: 0; margin: 0; padding-top: 1px; overflow: hidden; color: var(--ff-muted); font-size: 11px; line-height: 13px; text-align: left; text-overflow: ellipsis; white-space: nowrap; break-inside: avoid; }
   .rk .stacked-label > span { font-size: 11px; }
-  .rk .stacked-label select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 14px 16px 2px 0; border: 0; border-radius: 3px; background-color: transparent; background-position: calc(100% - 9px) 20px, calc(100% - 4px) 20px; color: var(--ff-text); font-size: 12px; font-weight: 500; line-height: 16px; }
+  .rk .stacked-label select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 13px 16px 1px 0; border: 0; border-radius: 3px; background-color: transparent; background-position: calc(100% - 9px) 20px, calc(100% - 4px) 20px; color: var(--ff-text); font-size: 12px; font-weight: 500; line-height: 16px; }
   .rk .stacked-label select:hover:not(:disabled) { background-color: color-mix(in oklab, var(--ff-text) 7%, transparent); }
   .rk .stacked-label select:focus-visible { outline-offset: -1px; }
-  .rk .checkbox-row, .rk .background-color { display: flex; align-items: center; gap: 6px; height: 28px; min-height: 0; margin: 0 0 4px; overflow: hidden; color: var(--ff-text); font-size: 12px; line-height: 1.15; break-inside: avoid; }
-  .rk .sort-switch { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 32px; margin: 0; overflow: hidden; color: var(--ff-text); font-size: 12px; white-space: nowrap; break-inside: avoid; }
+  .rk .checkbox-row, .rk .background-color { display: flex; align-items: center; gap: 6px; height: 28px; min-height: 0; margin: 0 0 2px; overflow: hidden; color: var(--ff-text); font-size: 12px; line-height: 1.15; break-inside: avoid; }
+  .rk .sort-switch { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 30px; margin: 0; overflow: hidden; color: var(--ff-text); font-size: 12px; white-space: nowrap; break-inside: avoid; }
   .rk .background-color input { width: 28px; height: 24px; margin-left: auto; }
-  .rk .palette-editor { height: 30px; gap: 2px; margin: 0 0 6px; break-inside: avoid; }
+  .rk .palette-editor { height: 30px; gap: 0; margin: 0 0 6px; break-inside: avoid; }
   .rk.open .palette-editor { grid-column: 1 / -1; order: 1; height: 20px; margin: 0; }
-  .rk .palette-editor > label { border: 0; border-radius: 2px; }
+  .rk .palette-editor > label { border: 0; border-radius: 0; }
   .rk.src .rk-cells :is(.stacked-label, .checkbox-row) { order: 30; }
-  .rk .pattern-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 6px; break-inside: avoid; }
+  .rk .pattern-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0 0 6px; break-inside: avoid; }
   .rk .pattern-picker button { min-width: 0; height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rk .seed-row { display: flex; align-items: center; gap: 4px; height: 28px; margin: 0 0 4px; break-inside: avoid; }
   .rk .seed-row label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--ff-muted); font-size: 12px; }
@@ -207,12 +235,12 @@
   .rk.mapping .parameter:has(> .cell-pick) .parameter-label > div { visibility: hidden; }
 
   /* ---- panels over the rack ---- */
-  .rk-panel { position: absolute; bottom: calc(100% + 6px); z-index: 12; width: 340px; max-height: 60vh; padding: 0 12px 12px; overflow-y: auto; border: 1px solid var(--ff-edge); border-radius: 6px; background: var(--ff-panel); box-shadow: 0 12px 32px #000a; }
+  .rk-panel { position: absolute; bottom: calc(100% + 6px); z-index: 12; width: 340px; max-height: 60vh; padding: 0 12px 12px; overflow-y: auto; border: 1px solid var(--ff-edge); border-radius: 3px; background: var(--ff-panel); box-shadow: 0 12px 32px #000a; }
   .rk-panel > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: 36px; margin-right: -6px; background: var(--ff-panel); }
   .rk-panel > header strong { font-size: 13px; font-weight: 600; }
   .rk-panel > header span { flex: 1; min-width: 0; overflow: hidden; color: var(--ff-muted); text-overflow: ellipsis; white-space: nowrap; }
   .rk-panel > header .rk-icon { margin-left: auto; }
-  .rk-map { left: 12px; width: 420px; }
+  .rk-map { left: 0; width: 420px; }
   .rk-target { display: flex; align-items: center; gap: 8px; min-height: 32px; }
   .rk-target > b { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .rk-target label { display: flex; align-items: center; gap: 4px; color: var(--ff-muted); }
