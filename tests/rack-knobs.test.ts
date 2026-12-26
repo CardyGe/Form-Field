@@ -92,12 +92,14 @@ test('opening a device folds the ones to its right first, the longest unused fir
 test('the open devices share out all the room, never more than there is, and one held still keeps its size', () => {
   const width = (id: string) => openWidth(id, 'iris'), cells = (id: string) => id === 'src' ? 33 : 9;
   for (const open of [['src'], ['src', 'layer'], ['src', 'a', 'layer'], ['src', 'a', 'b', 'c']]) for (const extra of [0, 1, 115, 300, 977, 2400]) for (const fixed of [null, 'a']) {
-    const need = open.reduce((sum, id) => sum + width(id) + RACK.gap, 0), shapes = fillRoom(open, need + extra, width, cells, fixed, false);
+    const need = open.reduce((sum, id) => sum + width(id) + RACK.gap, 0), shapes = fillRoom(open, need + extra, width, cells, () => true, fixed, false);
     assert.equal(open.reduce((sum, id) => sum + shapes.get(id)!.width + RACK.gap, 0), need + extra, `${open} ${extra} ${fixed}`);
     if (fixed && open.includes('a')) assert.equal(shapes.get('a')!.width, width('a'));
   }
-  assert.equal(fillRoom(['src'], 1200, width, cells, null, false).get('src')!.beside, true);
-  assert.equal(fillRoom(['src'], 100, width, cells, null, false).get('src')!.width, width('src'));
+  assert.equal(fillRoom(['src'], 1200, width, cells, () => true, null, false).get('src')!.beside, true);
+  assert.equal(fillRoom(['src'], 1200, width, cells, () => false, null, false).get('src')!.beside, false, 'without a display nothing stands beside the settings');
+  assert.equal(openWidth('a', 'iris', 4, false), RACK.narrow); assert.equal(openWidth('a', 'iris', 4, true), RACK.open); assert.equal(openWidth('a', 'iris', 9, false), RACK.open);
+  assert.equal(fillRoom(['src'], 100, width, cells, () => true, null, false).get('src')!.width, width('src'));
 });
 test('a changed dial set: a setting sits on one dial at most, and damaged saved sets are left out', () => {
   assert.deepEqual(withDial([[{ key: 'x' }], [{ key: 'y' }]], 1, [{ key: 'x' }]).slice(0, 2), [[], [{ key: 'x' }]]);

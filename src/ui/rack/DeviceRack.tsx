@@ -12,7 +12,7 @@ import type { Layer, ParameterDefinition } from '../../shared/types';
 import { browseEffects, copiedEffects, setRackDrop, setCopiedEffects, setSwapping, useSwapping } from '../effects-store';
 import { EffectSettings } from '../EffectSettings';
 import { canMove, placeFinishEffect, copyFinishEffects, finishAmount, isMuted, moveFinishEffect, muteFinishEffect, pasteFinishEffects, removeFinishEffect, setFinishEffectsOn, resetFinishEffect, toggleFinishEffect, finishEffectOn, varyFinishEffect, type FinishEffect } from '../finish-rack';
-import { FINISH_THUMBS } from '../finish-thumbs';
+import { faceOf } from './device-look';
 import type { FinishPanel } from '../FinishControls';
 import { Icon, Parameter, SwatchPalette } from '../LayerControls';
 import MapMenu, { type MenuEntry } from '../MapMenu';
@@ -23,7 +23,7 @@ import { selectDevice, setDials, setSolo, useRack, withDial } from './rack-store
 export interface DeviceRackProps {
   layer: Layer; definitions: ParameterDefinition[]; loopSeconds: number; hasLayerBelow: boolean;
   edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void; animate(key: string): void;
-  /** The instrument's own settings, and its picture in the library. */ source: ReactNode; art?: string;
+  /** The instrument's own settings. */ source: ReactNode;
   /** Create's settings of the layer: what it moves, transform, mask, output, background. */ panels: FinishPanel[]; layerTools: ReactNode;
   /** The motion or sound link that is open, in a panel over its device. */ editor: { key: string; label: string; node: ReactNode } | null; onCloseEditor(): void;
   onCompare(on: boolean): void;
@@ -48,7 +48,7 @@ function mutedView(layer: Layer, effect: FinishEffect, edit: DeviceRackProps['ed
   }) };
 }
 
-export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edit, onStart, onEnd, animate, source, art, panels, layerTools, editor, onCloseEditor, onCompare, show }: DeviceRackProps) {
+export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edit, onStart, onEnd, animate, source, panels, layerTools, editor, onCloseEditor, onCompare, show }: DeviceRackProps) {
   const { device, solo, sets } = useRack(), swapping = useSwapping();
   const effects = useMemo(() => rackEffects(layer, definitions, sets), [layer, definitions, sets]);
   const ids: DeviceId[] = ['src', ...effects.map(e => e.id), 'layer'], at = ids.includes(device) ? device : 'src';
@@ -76,10 +76,11 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   // A short window keeps its picture.
   const tallest = Math.max(0, Math.min(6, Math.floor((window.innerHeight - 640) / 40)));
   const others = (ids.length - 1) * (RACK.strip + RACK.gap), wideWidth = Math.max(RACK.open, Math.min(needs.width, room - others - RACK.gap)), wideRoom = room - others - RACK.gap;
-  const widthOf = (id: DeviceId) => id === wideNow ? wideWidth : openWidth(id, layer.kind);
+  const faced = (id: DeviceId) => !!faceOf(layer, id);
+  const widthOf = (id: DeviceId) => id === wideNow ? wideWidth : openWidth(id, layer.kind, cells[id], faced(id));
   const opened = new Set(fitOpen(ids, [...wideNow ? [wideNow] : [], ...recent], room, widthOf));
 
-  const shapes = fillRoom(ids.filter(id => opened.has(id)), room - (ids.length - opened.size) * (RACK.strip + RACK.gap), widthOf, id => cells[id] ?? 0, opened.size > 1 ? wideNow : null, layer.kind === 'meridian');
+  const shapes = fillRoom(ids.filter(id => opened.has(id)), room - (ids.length - opened.size) * (RACK.strip + RACK.gap), widthOf, id => cells[id] ?? 0, faced, opened.size > 1 ? wideNow : null, layer.kind === 'meridian');
   const widthOfNow = (id: DeviceId) => shapes.get(id)?.width ?? RACK.strip;
 
   const nudge = (item: FinishEffect, by: -1 | 1) => { const list = effects.filter(canMove), to = list[list.indexOf(item) + by]; if (to && canMove(item)) act(l => moveFinishEffect(l, item.id, to.id, definitions)); };
@@ -198,9 +199,9 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   return <SwatchPalette.Provider value={layer.palette}><section ref={root} className="rk-rack" style={{ '--rk-more': `${wideNow ? needs.extra * 30 : 0}px` } as CSSProperties} aria-label="Devices" id="device-rack">
     {boxShown && <DialBox layer={layer} device={at} title={nameOf(at)} sets={sets} mapping={mapping} onMapping={setMapping} edit={edit} onStart={onStart} onEnd={onEnd} />}
     <div className="rk-row" style={{ scrollPaddingRight: RACK.add + widthOfNow('layer') + 2 * RACK.gap }}>
-      <Device {...common('src')} layer={layer} edit={edit} muted={false} soloed={false} dimmed={false} swapping={false} art={art}>{layer.kind === 'meridian' && wideNow !== 'src' ? <SettingCells {...{ layer, definitions, edit, animate, onStart, onEnd }} /> : source}</Device>
+      <Device {...common('src')} layer={layer} edit={edit} muted={false} soloed={false} dimmed={false} swapping={false}>{layer.kind === 'meridian' && wideNow !== 'src' ? <SettingCells {...{ layer, definitions, edit, animate, onStart, onEnd }} /> : source}</Device>
       {effects.map(item => { const muted = isMuted(layer, item), view = muted ? mutedView(layer, item, edit) : { layer, edit }, amount = finishAmount(item), d = amount && definitions.find(x => x.key === amount.key);
-        return <Device key={item.id} {...common(item.id)} layer={layer} edit={edit} effect={item} muted={muted} soloed={solo?.effect === item.id} dimmed={!!solo && solo.effect !== item.id} swapping={swapping === item.id} art={FINISH_THUMBS[item.id]} amount={amount && d ? { d, usual: amount.usual } : undefined} tools={toolsOf(item)}
+        return <Device key={item.id} {...common(item.id)} layer={layer} edit={edit} effect={item} muted={muted} soloed={solo?.effect === item.id} dimmed={!!solo && solo.effect !== item.id} swapping={swapping === item.id} amount={amount && d ? { d, usual: amount.usual } : undefined} tools={toolsOf(item)}
           onGrab={canMove(item) ? e => grab(e, item) : undefined} onNudge={canMove(item) ? by => nudge(item, by) : undefined} onMenu={(x, y) => { selectDevice(item.id); deviceMenu(item, x, y); }}>
           <EffectSettings item={item} {...view} definitions={definitions} animate={animate} onStart={onStart} onEnd={onEnd} hasLayerBelow={hasLayerBelow} loopSeconds={loopSeconds} /></Device>; })}
       <div className="rk-plus" style={{ width: RACK.add, right: widthOfNow('layer') + RACK.gap }}>

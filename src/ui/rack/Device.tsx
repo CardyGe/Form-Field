@@ -15,7 +15,7 @@ export interface DeviceProps {
   id: DeviceId; name: string; layer: Layer; sets: DialSets; effect?: FinishEffect;
   open: boolean; wide: boolean; width: number; /** Columns its settings run in, and whether its display stands beside them. */ columns: number; beside: boolean; onCells(n: number): void; selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean;
   /** How far it is being carried, or null. */ carried: number | null;
-  /** Its settings as Create draws them, laid out here as cells. */ children: ReactNode; /** A picture for a device with no display of its own. */ art?: string;
+  /** Its settings as Create draws them, laid out here as cells. */ children: ReactNode;
   /** The amount at the top: an effect's own, or the layer's opacity. */ amount?: { d: ParameterDefinition; usual: number };
   pick?: { now: number; dialOf(key: string): number | null; choose(key: string): void };
   tools?: DeviceTools; more?: ReactNode;
@@ -28,7 +28,7 @@ const CELLS = '.parameter, .stacked-label, .checkbox-row, .sort-switch, .seed-ro
 const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches('input:not([type=range], [type=checkbox], [type=color]), select, textarea') || t.isContentEditable);
 
 export function Device(props: DeviceProps) {
-  const { id, name, layer, sets, effect, open, wide, width, columns, beside, onCells, selected, muted, soloed, dimmed, swapping, carried, children, art, amount, pick, tools, more, edit, onStart, onEnd, animate, onSelect, onName, onWide, onNeeds, onGrab, onNudge, onMenu } = props;
+  const { id, name, layer, sets, effect, open, wide, width, columns, beside, onCells, selected, muted, soloed, dimmed, swapping, carried, children, amount, pick, tools, more, edit, onStart, onEnd, animate, onSelect, onName, onWide, onNeeds, onGrab, onNudge, onMenu } = props;
   const body = useRef<HTMLDivElement>(null), [hidden, setHidden] = useState(0), [all, setAll] = useState(false);
   // Another instrument opens on its main settings.
   useEffect(() => setAll(false), [layer.id, layer.kind]);
@@ -63,7 +63,7 @@ export function Device(props: DeviceProps) {
       }
       let shown = 0, away = 0;
       for (const cell of list) { const b = cell.getBoundingClientRect(), out = b.height < 1 || b.bottom > box.bottom + 2; cell.inert = out; if (out) away++; if (!out && !cell.matches('.palette-editor, .seed-row, .pattern-picker')) shown++; }
-      onCells(list.length);
+      onCells(list.filter(cell => cell.getBoundingClientRect().height >= 1).length);
       setHidden(id === 'layer' ? away : Math.max(0, every.length - shown));
     };
     fit();
@@ -113,7 +113,7 @@ export function Device(props: DeviceProps) {
       {tools && <button type="button" className="rk-icon" aria-label={`Remove ${name}`} title="Remove · ⌫" onClick={tools.remove}><Icon name="close" size={13} /></button>}</header>
     <RackCells.Provider value={{ scope: `rk-${id}-`, only: null, pick }}>{amount && <div className="rk-amount"><Parameter definition={{ ...(share ?? amount.d), label: id === 'layer' ? 'Opacity' : 'Amount' }} value={share ? value / amount.d.max * 100 : value} animated={!!layer.modulations[amount.d.key]} readOnly={moving} onChange={n => setAmount(share ? n / 100 * amount.d.max : n)} onAnimate={() => animate(amount.d.key)} onStart={onStart} onEnd={onEnd} /></div>}</RackCells.Provider>
     <div className={`rk-body${face && !wide ? ' faced' : ''}${meridian ? ' meridian' : ''}${!wide && beside ? ' beside' : ''}`} style={{ '--columns': columns } as CSSProperties} ref={body}>
-      {!wide && (face ? <FaceView face={face} layer={layer} device={id} w={faceWidth} h={beside ? 204 : 80} edit={edit} onStart={onStart} onEnd={onEnd} /> : art && <div className="rk-art" style={beside ? { width: faceWidth } : undefined}><img src={art} alt="" draggable={false} /></div>)}
+      {!wide && face && <FaceView face={face} layer={layer} device={id} w={faceWidth} h={beside ? 204 : 80} edit={edit} onStart={onStart} onEnd={onEnd} />}
       <RackCells.Provider value={cells}><div className={`rk-cells${main && !all && !pick ? ' main' : ''}`}>{children}</div></RackCells.Provider>
     </div>
   </section>;

@@ -132,15 +132,12 @@
   .rk-face .dot { fill: #000; stroke: var(--dev); stroke-width: 2; }
   .rk-face [data-dot]:hover .dot { fill: var(--dev); }
   .rk-reading { position: absolute; left: 6px; bottom: 4px; color: var(--ff-text); font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-  .rk-art { flex: 1 1 44px; min-height: 44px; overflow: hidden; }
-  .rk-art > img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* Rows spread a little to reach the foot of the device. */
-  .rk.open .rk-cells { flex: 1 1 auto; min-height: 0; max-height: calc(var(--top) + round(down, 100% - var(--above) - var(--top), 30px)); display: grid; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)); grid-auto-rows: minmax(30px, 37px); align-content: start; grid-auto-flow: row dense; --top: 0px; --above: 48px; gap: 0 8px; overflow: hidden; }
+  .rk.open .rk-cells { flex: 1 1 auto; min-height: 0; max-height: calc(var(--top) + round(down, 100% - var(--above) - var(--top), 30px)); display: grid; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)); grid-auto-rows: minmax(30px, 37px); align-content: start; grid-auto-flow: row dense; --top: 0px; --above: 0px; gap: 0 8px; overflow: hidden; }
   .rk.open .faced > .rk-cells { --above: 84px; }
   .rk.open .rk-cells:has(.palette-editor) { --top: 24px; grid-template-rows: 24px; }
-  .rk.open[data-device="layer"] .rk-cells { --above: 0px; }
   .rk.open .beside { flex-direction: row; gap: 8px; }
-  .rk.open .beside > :is(.rk-face, .rk-art) { flex: none; height: 100%; }
+  .rk.open .beside > .rk-face { flex: none; height: 100%; }
   .rk.open .beside > .rk-cells { flex: 1; --above: 0px; }
   /* Meridian's own panel, in columns: names in full, and the pads' keys in their tooltips. */
   .rk.wide .rk-cells:has(.m-macros) { columns: 168px auto; }

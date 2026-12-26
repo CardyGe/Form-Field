@@ -23,7 +23,7 @@ try {
     assert.ok(await page.locator('.rk-row').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
   });
   await check('pressing anywhere on a device hands it the dials', async () => {
-    await device('neon').locator('.rk-art').click();
+    await device('neon').locator('.rk-amount .parameter').click();
     assert.equal(await page.locator('.rk-box header strong').innerText(), 'Neon trails'); assert.equal(await dial(1).getAttribute('aria-label'), 'Amount');
   });
   await check('a press on a dial changes nothing; a drag moves it, as one step of Undo', async () => {
@@ -76,7 +76,7 @@ try {
     await r.look('eventhorizon', ['mirror', 'neon', 'glow']);
   });
   await check('a turn while a drag is held does not cut the drag’s step of Undo in two', async () => {
-    await device('neon').locator('.rk-art').click(); const before = JSON.stringify(await r.layer());
+    await device('neon').locator('.rk-amount .parameter').click(); const before = JSON.stringify(await r.layer());
     await drag(dial(1), 0, -20, { drop: false }); for (const v of [40, 50]) await knob(19, v); await page.waitForTimeout(600);
     const b = await dial(1).boundingBox(); await page.mouse.move(b.x + 30, b.y - 40, { steps: 3 }); await page.mouse.up(); await settle(); await undo(); assert.equal(JSON.stringify(await r.layer()), before);
   });
@@ -102,7 +102,7 @@ try {
   await check('carrying a device by its name changes the order on letting go, once; Esc puts it back', async () => {
     await drag(device('glow').locator('.rk-name'), await before('neon', 'glow'), 0, { drop: false }); assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']); await r.shot('carrying');
     await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(60); assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']);
-    await device('neon').locator('.rk-art').click(); assert.equal(await page.locator('.rk.picked').getAttribute('data-device'), 'neon', 'the press after Esc counts');
+    await device('neon').locator('.rk-amount .parameter').click(); assert.equal(await page.locator('.rk.picked').getAttribute('data-device'), 'neon', 'the press after Esc counts');
     await drag(device('glow').locator('.rk-name'), await before('neon', 'glow'), 0); await page.waitForTimeout(60); assert.deepEqual(await order(), ['src', 'mirror', 'glow', 'neon', 'layer']);
     assert.ok((await device('glow').getAttribute('class')).includes('open'), 'the drag did not fold it'); await undo(); await page.waitForTimeout(60); assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']);
   });
@@ -126,7 +126,7 @@ try {
     assert.ok((await r.layer()).params.mirrorSegments > before); await undo(); assert.equal((await r.layer()).params.mirrorSegments, before);
   });
   await check('mapping: press a dial, press settings, and one dial moves both; the knob follows; Reset brings the ready-made set back', async () => {
-    await device('neon').locator('.rk-art').click(); await page.locator('.rk-box').getByRole('button', { name: 'Map' }).click(); await dial(4).click();
+    await device('neon').locator('.rk-amount .parameter').click(); await page.locator('.rk-box').getByRole('button', { name: 'Map' }).click(); await dial(4).click();
     const cells = device('neon').locator('.cell-pick'), names = await cells.evaluateAll(all => all.map(e => e.getAttribute('aria-label')));
     assert.ok(names.length > 10, names.join()); await device('neon').locator('.cell-pick:not(.on)').first().click(); await r.shot('mapping');
     assert.equal(await page.locator('.rk-target').count(), 2); await page.locator('.rk-target').first().getByRole('button', { name: 'Reverse' }).click();
