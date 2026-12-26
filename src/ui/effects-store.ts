@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { Layer, ParameterDefinition } from '../shared/types';
-import type { CopiedEffect } from './finish-rack';
+import type { CopiedEffect, FinishEffect } from './finish-rack';
 
 export interface EffectsTarget {
   layer: Layer;
@@ -58,3 +58,14 @@ export function toggleFavourite(id: string): void {
 let copied: CopiedEffect[] = [];
 export const copiedEffects = () => copied;
 export const setCopiedEffects = (effects: CopiedEffect[]) => { copied = effects; };
+
+/** Create's rack while it is on screen: a tile of the library can be let go on a place in it. */
+export interface RackDrop { /** Marks the place under the pointer. False away from the rack. */ over(x: number, y: number): boolean; drop(effect: FinishEffect): void; leave(): void }
+let rack: RackDrop | null = null;
+export const rackDrop = () => rack;
+export function setRackDrop(next: RackDrop | null): void { rack = next; }
+
+/** The effect of Create's rack that the next one picked in the library takes the place of. */
+let swapping: string | null = null;
+export function setSwapping(id: string | null): void { if (swapping !== id) { swapping = id; changed(); } }
+export const useSwapping = () => useSyncExternalStore(subscribe, () => swapping);

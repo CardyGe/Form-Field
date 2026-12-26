@@ -4,7 +4,7 @@ import { DEFAULT_PINS } from '../src/core/default-pins';
 import { createLayer, createProject, validateProject, visibleParameterDefinitions } from '../src/core/project';
 import { EFFECT_DIALS, canDial, dialState, dialsOf, randomDials, readSetting, readyDials, recallDeviceSnapshot, snapshotOf, storeDeviceSnapshot, turnDial, writeSetting } from '../src/rack/dials';
 import { rackEffects } from '../src/rack/knobs';
-import { FINISH_EFFECTS, addFinishEffect, auditionFinishEffect, finishAmount, finishEffectOn, isMuted, muteFinishEffect, removeFinishEffect, toggleFinishEffect } from '../src/ui/finish-rack';
+import { FINISH_EFFECTS, addFinishEffect, auditionFinishEffect, finishAmount, finishEffectOn, isMuted, muteFinishEffect, removeFinishEffect, toggleFinishEffect, placeFinishEffect, swapFinishEffect, finishRackEffects } from '../src/ui/finish-rack';
 import type { Layer, LayerKind } from '../src/shared/types';
 
 const fx = (id: string) => FINISH_EFFECTS.find(e => e.id === id)!;
@@ -114,4 +114,25 @@ test('Random leaves the amount alone and moves the rest within reach', () => {
 test('removing an effect takes its snapshots with it', () => {
   const layer = storeDeviceSnapshot(added('glow'), 'glow', 'A', {});
   assert.equal(removeFinishEffect(layer, fx('glow'), defs(layer)).rack, undefined);
+});
+
+test('an effect lands at the place it is put, and one already there moves', () => {
+  let layer = createLayer('agate'); const defs = () => visibleParameterDefinitions(layer), effect = (id: string) => FINISH_EFFECTS.find(e => e.id === id)!, order = () => finishRackEffects(layer, defs()).map(e => e.id);
+  for (const id of ['mirror', 'neon', 'glow']) layer = addFinishEffect(layer, effect(id), defs());
+  layer = placeFinishEffect(layer, effect('polar'), 3, defs()); assert.deepEqual(order(), ['mirror', 'neon', 'glow', 'polar']); assert.equal(layer.params.polarAmount ?? 0, 0);
+  layer = placeFinishEffect(layer, effect('mirror'), 2, defs()); assert.deepEqual(order(), ['neon', 'mirror', 'glow', 'polar']);
+  layer = placeFinishEffect(layer, effect('feedback'), 2, defs()); assert.deepEqual(order(), ['feedback', 'neon', 'mirror', 'glow', 'polar'], 'one that always comes first stays first');
+});
+test('swapping keeps the place and the share of the amount', () => {
+  let layer = createLayer('agate'); const defs = () => visibleParameterDefinitions(layer), effect = (id: string) => FINISH_EFFECTS.find(e => e.id === id)!;
+  for (const id of ['mirror', 'neon', 'glow']) layer = addFinishEffect(layer, effect(id), defs());
+  layer = swapFinishEffect({ ...layer, params: { ...layer.params, neonAmount: .5 } }, effect('neon'), effect('polar'), defs());
+  assert.deepEqual(finishRackEffects(layer, defs()).map(e => e.id), ['mirror', 'polar', 'glow']);
+  assert.equal(layer.params.neonAmount, 0); assert.equal(layer.params.polarAmount, .5);
+});
+test('a dial reads as its setting does; an amount and a dial of several read as a share', () => {
+  let layer = createLayer('agate'); const mirror = FINISH_EFFECTS.find(e => e.id === 'mirror')!, defs = visibleParameterDefinitions(layer);
+  layer = addFinishEffect(layer, mirror, defs); layer = { ...layer, params: { ...layer.params, mirrorAmount: .5, mirrorSegments: 6 } };
+  assert.equal(dialState(layer, 'mirror', [{ key: 'mirrorSegments' }])!.read, '6'); assert.equal(dialState(layer, 'mirror', [{ key: 'mirrorAmount' }])!.read, '50');
+  assert.equal(dialState(layer, 'mirror', [{ key: 'mirrorAmount' }])!.label, 'Amount');
 });

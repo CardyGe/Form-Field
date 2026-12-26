@@ -15,7 +15,7 @@ function setup() {
   const api: StudioApi = {
     save: asNew => { calls.push(`save:${asNew}`); }, open: () => { calls.push('open'); }, newProject: () => { calls.push('new'); },
     undo: () => { calls.push('undo'); }, redo: () => { calls.push('redo'); }, togglePlaying: () => { calls.push('play'); },
-    toggleFocus: () => { calls.push('focus'); }, toggleInspector: () => { calls.push('inspector'); },
+    toggleFocus: () => { calls.push('focus'); }, toggleInspector: () => { calls.push('inspector'); }, toggleSidePanel: () => { calls.push('sidepanel'); },
     escape: typing => { calls.push(`escape:${!!typing}`); return escapeHandles; },
   };
   const r = createRegistry();

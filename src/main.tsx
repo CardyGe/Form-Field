@@ -8,6 +8,7 @@ import './ui/shell/library.css';
 import './ui/shell/controls.css';
 import './ui/shell/topbar.css';
 import './ui/shell/create.css';
+import './ui/shell/rack.css';
 import './ui/shell/perform.css';
 import './ui/shell/map.css';
 import './ui/shell/effects.css';

@@ -105,42 +105,42 @@
   .right-panel details.control-section[open], .right-panel section.control-section { padding-bottom: 12px; }
 
   /* rows: 24 px, 8 px apart; one label column for sliders, selects and the pattern picker */
-  .right-panel .parameter { grid-template-columns: 84px minmax(36px, 1fr) 84px; gap: 8px; min-height: 28px; margin: 0 0 4px; }
-  .right-panel .parameter.precise-parameter { grid-template-columns: 84px minmax(32px, 1fr) 106px; }
-  .right-panel .parameter:last-child { margin-bottom: 0; }
-  .right-panel .parameter-label { color: var(--ff-muted); font-size: 12px; }
-  .right-panel .parameter input[type=range], .right-panel .parameter-label input { height: 28px; }
-  .right-panel .stacked-label { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-muted); font-size: 12px; }
-  .right-panel .stacked-label select { min-height: 28px; padding-block: 2px; }
+  :is(.right-panel, .rk-panel) .parameter { grid-template-columns: 84px minmax(36px, 1fr) 84px; gap: 8px; min-height: 28px; margin: 0 0 4px; }
+  :is(.right-panel, .rk-panel) .parameter.precise-parameter { grid-template-columns: 84px minmax(32px, 1fr) 106px; }
+  :is(.right-panel, .rk-panel) .parameter:last-child { margin-bottom: 0; }
+  :is(.right-panel, .rk-panel) .parameter-label { color: var(--ff-muted); font-size: 12px; }
+  :is(.right-panel, .rk-panel) .parameter input[type=range], :is(.right-panel, .rk-panel) .parameter-label input { height: 28px; }
+  :is(.right-panel, .rk-panel) .stacked-label { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-muted); font-size: 12px; }
+  :is(.right-panel, .rk-panel) .stacked-label select { min-height: 28px; padding-block: 2px; }
   .right-panel .field-group { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; margin: 12px 0 12px; }
   .right-panel .field-group > label { margin: 0; line-height: 28px; color: var(--ff-muted); font-size: 12px; }
   .right-panel .pattern-picker { gap: 4px; margin: 0; }
   .right-panel .pattern-picker button { min-height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .right-panel .muted-text, .right-panel .projection-help, .right-panel .motion-help { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
+  :is(.right-panel, .rk-panel) .muted-text, .right-panel .projection-help, :is(.right-panel, .rk-panel) .motion-help { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
   .right-panel .projection-help { margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* a setting's motion, open under its row */
-  .right-panel .motion-strip { margin: 0 0 8px; padding: 8px; border-radius: 4px; background: var(--ff-bg); scroll-margin: 40px 0 8px; }
-  .right-panel .motion-sources { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 8px; }
-  .right-panel .keyframe-editor { margin: 0 0 8px; padding: 8px; }
-  .right-panel .motion-strip .keyframe-editor { padding: 0; border: 0; }
-  .right-panel .motion-strip > .stacked-label:last-child { margin-bottom: 0; }
+  :is(.right-panel, .rk-panel) .motion-strip { margin: 0 0 8px; padding: 8px; border-radius: 4px; background: var(--ff-bg); scroll-margin: 40px 0 8px; }
+  :is(.right-panel, .rk-panel) .motion-sources { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 8px; }
+  :is(.right-panel, .rk-panel) .keyframe-editor { margin: 0 0 8px; padding: 8px; }
+  :is(.right-panel, .rk-panel) .motion-strip .keyframe-editor { padding: 0; border: 0; }
+  :is(.right-panel, .rk-panel) .motion-strip > .stacked-label:last-child { margin-bottom: 0; }
 
   /* a setting's sound link: level bars on the row, a tick on the slider where the picture has it now */
-  .right-panel .parameter.has-sound { grid-template-columns: 84px minmax(36px, 1fr) 104px; }
-  .right-panel .parameter.precise-parameter.has-sound { grid-template-columns: 84px minmax(32px, 1fr) 126px; }
-  .right-panel .has-sound .parameter-label > div { grid-template-columns: 46px 18px 20px 20px; }
-  .right-panel .precise-parameter.has-sound .parameter-label > div { grid-template-columns: 68px 18px 20px 20px; }
+  :is(.right-panel, .rk-panel) .parameter.has-sound { grid-template-columns: 84px minmax(36px, 1fr) 104px; }
+  :is(.right-panel, .rk-panel) .parameter.precise-parameter.has-sound { grid-template-columns: 84px minmax(32px, 1fr) 126px; }
+  :is(.right-panel, .rk-panel) .has-sound .parameter-label > div { grid-template-columns: 46px 18px 20px 20px; }
+  :is(.right-panel, .rk-panel) .precise-parameter.has-sound .parameter-label > div { grid-template-columns: 68px 18px 20px 20px; }
   .right-panel .sound-button { grid-column: 4; grid-row: 1; display: flex; align-items: center; justify-content: center; width: 20px; height: 28px; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-faint); }
   .right-panel .sound-button:hover:not(:disabled), .right-panel .sound-button[aria-expanded="true"] { color: var(--ff-text); border-color: var(--ff-faint); background: var(--ff-hover); }
   .right-panel .sound-button.active { color: var(--ff-sound); }
   .right-panel .sound-button:disabled { opacity: .3; cursor: default; }
   .right-panel .sound-mark { position: relative; grid-column: 2; grid-row: 1; height: 14px; margin: 0 5px; pointer-events: none; }
   .right-panel .sound-mark i { position: absolute; top: 0; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--ff-sound); visibility: hidden; }
-  .right-panel .sound-sources { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0 0 8px; }
-  .right-panel .sound-sources button { min-width: 0; padding: 0; }
-  .right-panel .sound-strip .react-devices { margin: 0 0 8px; padding-bottom: 0; border-bottom: 0; }
-  .right-panel .sound-strip .react-meters { display: none; }
+  :is(.right-panel, .rk-panel) .sound-sources { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0 0 8px; }
+  :is(.right-panel, .rk-panel) .sound-sources button { min-width: 0; padding: 0; }
+  :is(.right-panel, .rk-panel) .sound-strip .react-devices { margin: 0 0 8px; padding-bottom: 0; border-bottom: 0; }
+  :is(.right-panel, .rk-panel) .sound-strip .react-meters { display: none; }
   .right-panel .sound-route { min-height: 32px; padding: 0; }
   .right-panel .sound-route > svg { color: var(--ff-sound); }
 
@@ -211,7 +211,7 @@
   .macro-action:disabled { opacity: .45; }
   /* The pin sits in the gutter left of a row: faint on hover or focus, accent when pinned. */
   .right-panel .macro-pin { position: absolute; left: -12px; top: 50%; width: 16px; height: 16px; min-height: 0; margin-top: -8px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--ff-faint); cursor: pointer; opacity: 0; }
-  .right-panel .parameter:hover .macro-pin, .right-panel .parameter:focus-within .macro-pin, .right-panel .macro-pin.on { opacity: 1; }
+  :is(.right-panel, .rk-panel) .parameter:hover .macro-pin, :is(.right-panel, .rk-panel) .parameter:focus-within .macro-pin, .right-panel .macro-pin.on { opacity: 1; }
   .right-panel .macro-pin:hover:not(:disabled) { color: var(--ff-text); }
   .right-panel .macro-pin.on { color: var(--ff-accent); }
   .right-panel .macro-pin:disabled { cursor: default; opacity: .35; }

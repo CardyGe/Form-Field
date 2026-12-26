@@ -46,3 +46,9 @@ test('Camera, Map and Perform share a chip and Create keeps its own', () => {
   assert.equal(chooseChip(map, 'layer-presets', false), map);
   assert.equal(chooseChip(map, 'media', true), map);
 });
+
+test('the library size and the side panel are remembered, and unknown ones fall back', () => {
+  const now = preferencesFrom({}, 1440); assert.equal(now.librarySize, 'pictures'); assert.equal(now.sidePanel, false);
+  assert.equal(preferencesFrom({ librarySize: 'list', sidePanel: true }, 1440).librarySize, 'list'); assert.equal(preferencesFrom({ sidePanel: true }, 1440).sidePanel, true);
+  assert.equal(preferencesFrom({ librarySize: 'huge' }, 1440).librarySize, 'pictures');
+});

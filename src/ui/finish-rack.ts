@@ -227,6 +227,27 @@ export function moveFinishEffect(layer: Layer, id: string, to: string, definitio
   return withOrder(layer, ids);
 }
 
+/** Another effect in one's place: the same spot in the chain and the same share of its amount, so the mix holds. */
+export function swapFinishEffect(layer: Layer, from: FinishEffect, to: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
+  if (from.id === to.id || layer.rack?.[to.id] || finishEffectOn(layer, to, definitions)) return layer;
+  const ids = finishRackEffects(layer, definitions).filter(canMove).map(e => e.id), at = ids.indexOf(from.id);
+  const share = (effect: FinishEffect, l: Layer) => { const amount = finishAmount(effect), d = amount && definitions.find(x => x.key === amount.key); return amount && d ? { amount, max: d.max, value: l.rack?.[effect.id]?.amounts?.[d.key] ?? l.params[d.key] ?? d.default } : null; };
+  const old = share(from, layer), next = addFinishEffect(removeFinishEffect(layer, from, definitions), to, definitions), now = share(to, next);
+  const set = now ? { ...next, params: { ...next.params, [now.amount.key]: old ? Math.max(0, old.value / old.max * now.max) : now.amount.usual } } : next;
+  if (at < 0 || !canMove(to)) return set;
+  ids[at] = to.id;
+  return withOrder(set, ids);
+}
+
+/** Puts an effect at a place among the ones that can move, adding it at 0% if the layer has not got it. */
+export function placeFinishEffect(layer: Layer, effect: FinishEffect, place: number, definitions: readonly ParameterDefinition[]): Layer {
+  const before = finishRackEffects(layer, definitions).filter(canMove).map(e => e.id), was = before.indexOf(effect.id), next = addFinishEffect(layer, effect, definitions);
+  if (!canMove(effect)) return next;
+  const ids = before.filter(id => id !== effect.id);
+  ids.splice(was >= 0 && was < place ? place - 1 : place, 0, effect.id);
+  return withOrder(next, ids);
+}
+
 /**
  * Adds an effect at 0%: its opening look is ready, its amount is not raised, so the picture stays as it is until the
  * slider or the switch brings it in. An effect with settings of its own keeps them.

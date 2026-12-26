@@ -1,4 +1,4 @@
-import { useEffect, type MouseEvent } from 'react';
+import { Fragment, useEffect, type MouseEvent } from 'react';
 import { useLearning } from './react-learn';
 import { askKnobPin } from './KnobPinMenu';
 import { pinFollowed, setOverlayOpen, useFollow, useOverlayOpen, type FollowState } from './midi-follow-store';
@@ -14,7 +14,7 @@ export function overlayCells(follow: FollowState): OverlayCell[] {
     if (!slot) return { row, strip, label: '', valueText: '', ring: 0, state: 'empty' };
     const value = follow.values[knob];
     const ring = value === null ? 0 : Math.max(0, Math.min(1, (value - slot.min) / (slot.max - slot.min)));
-    return { row, strip, label: slot.label, valueText: value === null ? '' : value.toFixed(decimals(slot.step)) + (follow.waiting[knob] && follow.turn[knob] ? ` ${follow.turn[knob] === 'up' ? '↑' : '↓'}` : ''), ring,
+    return { row, strip, label: slot.label, valueText: value === null ? '' : (follow.texts?.[knob] ?? value.toFixed(decimals(slot.step))) + (follow.waiting[knob] && follow.turn[knob] ? ` ${follow.turn[knob] === 'up' ? '↑' : '↓'}` : ''), ring,
       state: follow.waiting[knob] ? 'waiting' : follow.pinned[knob] ? 'pinned' : 'on' };
   });
 }
@@ -40,13 +40,13 @@ export default function MidiOverlay() {
     if (slot && kind) askKnobPin(e, { kind, pins: follow.pinned[i] ? { [i]: slot.key } : {}, set: (knob, key) => pinFollowed(kind, knob, key) }, slot);
   };
   return <div className="mm-overlay" role="dialog" aria-label="MIDI map">
-    <div className="mm-head"><b>{follow?.title || 'MIDI map'}</b><span>{follow?.surface === 'perform' ? 'Perform' : follow?.surface === 'map' ? 'Map' : ''}</span>
+    <div className="mm-head"><b>{follow?.title || 'MIDI map'}</b><span>{follow?.surface === 'perform' ? 'Perform' : follow?.surface === 'map' ? 'Map' : follow?.surface === 'create' ? 'Bank ◀ ▶ steps through the devices' : ''}</span>
       <button type="button" aria-label="Close MIDI map" onClick={() => setOverlayOpen(false)}>×</button></div>
     {(follow?.note || !follow) && <p className="mm-note">{follow?.note ?? 'Select a shape in Map or a clip in Perform'}</p>}
-    <div className="mm-grid">{cells.map((cell, i) => <div key={i} className={`mm-cell ${cell.state}`} title={follow?.slots[i] ? `${follow.slots[i]!.control} · ${follow.slots[i]!.label}` : 'Empty'}
+    <div className={`mm-grid${follow?.rows ? ' named' : ''}`}>{cells.map((cell, i) => <Fragment key={i}>{i % 8 === 0 && follow?.rows && <b className="mm-row" title={follow.rows[i / 8]}>{follow.rows[i / 8]}</b>}<div className={`mm-cell ${cell.state}`} title={follow?.slots[i] ? `${follow.slots[i]!.control} · ${follow.slots[i]!.label}` : 'Empty'}
       data-cc={follow?.slots[i]?.cc} onContextMenu={e => menu(e, i)}>
       <span className="mm-label">{cell.label}</span><span className="mm-value">{cell.valueText}</span><i style={{ width: `${Math.round(cell.ring * 100)}%` }} />
-    </div>)}</div>
+    </div></Fragment>)}</div>
     {!!follow?.faders.length && <p className="mm-faders">{follow.faders.map(f => f.label).join(' · ')}</p>}
   </div>;
 }

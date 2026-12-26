@@ -6,7 +6,7 @@
 const SEEKS = '.timeline-scrub';
 /** Played live, where Shift is Solo: these keep one speed. */
 const LIVE = '.pf-fader, .tb-master input';
-const UPRIGHT = '.pf-fader';
+const UPRIGHT = '.pf-fader, .rk-upright input';
 /** The knob's width: it travels this much less than the line. */
 const THUMB = 12;
 

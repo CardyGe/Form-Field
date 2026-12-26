@@ -58,6 +58,13 @@ const EFFECTS = new Map(FINISH_EFFECTS.map(e => [e.id, e]));
 const EFFECT_KEYS = new Set(FINISH_EFFECTS.filter(e => e.id !== 'colour').flatMap(e => e.keys));
 export const effectOf = (device: DeviceId): FinishEffect | undefined => EFFECTS.get(device);
 /** The name a changed set is kept under: an instrument's kind, or the effect. */
+/** A setting's name on its own effect, where "Mirror segments" need only say Segments. */
+export function shortName(label: string, device: DeviceId): string {
+  const [first, ...rest] = label.split(' '), own = effectOf(device);
+  if (!own || !rest.length || !own.label.toLowerCase().split(' ').includes(first.toLowerCase())) return label;
+  const name = rest.join(' ');
+  return name[0].toUpperCase() + name.slice(1);
+}
 export const setName = (layer: Layer, device: DeviceId): string => device === 'src' ? layer.kind : device === 'layer' ? 'layer' : `fx.${device}`;
 
 /** The dials as shipped, or as the look's own pins make them. */
@@ -113,6 +120,8 @@ export interface DialState {
   /** The settings it moves that exist here now, the first of them giving it its name and its reading. */
   targets: { d: ParameterDefinition; device: DeviceId; from: number; to: number }[];
   label: string;
+  /** What it says: the setting's own value, or its share of the way where it is an amount or moves several. */
+  read: string;
   /** Where it stands, 0 to 1. */
   at: number;
   /** One step of its first setting, as a share of the dial. */
@@ -120,6 +129,7 @@ export interface DialState {
   /** An animation or a link moves it now, so a hand would fight it. */
   moving: boolean;
 }
+const decimals = (step: number) => step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)));
 const within = (d: ParameterDefinition, value: number) => (value - d.min) / (d.max - d.min);
 
 /** A dial ready to draw or play; null when it holds nothing, or nothing this look shows. */
@@ -134,8 +144,9 @@ export function dialState(layer: Layer, device: DeviceId, dial: Dial | undefined
   });
   if (!targets.length) return null;
   const { d, from, to, device: on } = targets[0], span = to - from, amount = own && finishAmount(own)?.key === d.key;
-  return { targets, label: amount ? 'Amount' : d.label, moving: targets.some(t => moves(layer, t.d.key)),
-    at: span ? Math.min(1, Math.max(0, (within(d, readSetting(layer, on, d.key)) - from) / span)) : 0,
+  const value = readSetting(layer, on, d.key), at = span ? Math.min(1, Math.max(0, (within(d, value) - from) / span)) : 0;
+  return { targets, label: amount ? 'Amount' : shortName(d.label, device), moving: targets.some(t => moves(layer, t.d.key)), at,
+    read: amount || d.key === 'opacity' ? String(Math.round(value / d.max * 100)) : targets.length > 1 ? String(Math.round(at * 100)) : String(Number(value.toFixed(decimals(d.step)))),
     step: Math.min(1, d.step / (d.max - d.min) / Math.max(1e-6, Math.abs(span))) };
 }
 /** Turns a dial to a place, 0 to 1. Every setting on it goes to its own part of its range. */

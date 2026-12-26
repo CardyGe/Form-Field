@@ -1,0 +1,112 @@
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { deviceDefinitions, dialsOf, readSetting, shortName, writeSetting, type DeviceId, type DialSets } from '../../rack/dials';
+import { nextDials } from '../../rack/knobs';
+import { tuckedAway } from '../../rack/main-settings';
+import { moves } from '../../react/links';
+import type { Layer, ParameterDefinition } from '../../shared/types';
+import type { FinishEffect } from '../finish-rack';
+import { Icon, Parameter, RackCells, Slider } from '../LayerControls';
+import { accentOf, faceOf } from './device-look';
+import { FaceView } from './FaceView';
+
+export interface DeviceTools { mute(): void; solo(): void; remove(): void; swap(): void; vary(): void; reset(): void }
+export interface DeviceProps {
+  id: DeviceId; name: string; layer: Layer; sets: DialSets; effect?: FinishEffect;
+  open: boolean; wide: boolean; width: number; selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean;
+  /** How far it is being carried, or null. */ carried: number | null;
+  /** Its settings as Create draws them, laid out here as cells. */ children: ReactNode; /** A picture for a device with no display of its own. */ art?: string;
+  /** The amount at the top: an effect's own, or the layer's opacity. */ amount?: { d: ParameterDefinition; usual: number };
+  pick?: { now: number; dialOf(key: string): number | null; choose(key: string): void };
+  tools?: DeviceTools; more?: ReactNode;
+  edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void; animate(key: string): void;
+  onSelect(): void; onName(): void; onWide(wide: boolean): void; /** How wide every setting would run in the rows there are now. */ onNeeds(width: number, rows: number): void;
+  onGrab?(e: PointerEvent): void; onNudge?(by: -1 | 1): void; onMenu?(x: number, y: number): void;
+}
+
+const CELLS = '.parameter, .stacked-label, .checkbox-row, .seed-row, .palette-editor, .pattern-picker, .background-color';
+const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches('input:not([type=range], [type=checkbox], [type=color]), select, textarea') || t.isContentEditable);
+
+export function Device(props: DeviceProps) {
+  const { id, name, layer, sets, effect, open, wide, width, selected, muted, soloed, dimmed, swapping, carried, children, art, amount, pick, tools, more, edit, onStart, onEnd, animate, onSelect, onName, onWide, onNeeds, onGrab, onNudge, onMenu } = props;
+  const body = useRef<HTMLDivElement>(null), [hidden, setHidden] = useState(0), [all, setAll] = useState(false);
+  const face = faceOf(layer, id), wasSelected = useRef(false);
+  const every = deviceDefinitions(layer, id).filter(d => d.key !== amount?.d.key);
+  /** Folded small: what is on the dials first, then what the MIDImix's middle row has, then the rest. */
+  const order = useMemo(() => {
+    const first = [...dialsOf(layer, id, sets), ...nextDials(layer, id, sets)].flat().map(t => t.key), own = new Set(face?.keys);
+    return new Map([...new Set(first)].sort((a, b) => Number(own.has(a)) - Number(own.has(b))).map((key, i) => [key, 10 + i]));
+  }, [layer.kind, layer.params.style, layer.params.variant, layer.macros?.pins, id, sets, face]);
+  const tucked = useMemo(() => id === 'src' ? tuckedAway(layer.kind) : null, [id, layer.kind]);
+  const main = useMemo(() => {
+    if (!tucked?.size) return null;
+    const dialled = new Set(dialsOf(layer, id, sets).flat().map(t => t.key));
+    return new Set(every.filter(d => !tucked.has(d.key) || dialled.has(d.key) || moves(layer, d.key) || (layer.params[d.key] ?? d.default) !== d.default).map(d => d.key));
+  }, [layer, tucked, sets]);
+  const cells = useMemo(() => ({ scope: `rk-${id}-`, only: !wide ? id === 'layer' ? null : new Set(order.keys()) : all || pick ? null : main, order: wide ? undefined : (key: string) => order.get(key) ?? 90, pick, name: (label: string) => shortName(label, id) }), [id, wide, all, main, order, pick]);
+
+  // What does not fit is out of the way of Tab too, and counted on the + button.
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el || !open) return;
+    const fit = () => {
+      const grid = el.querySelector<HTMLElement>('.rk-cells')!, box = grid.getBoundingClientRect(), list = [...grid.querySelectorAll<HTMLElement>(CELLS)];
+      if (wide) {
+        let right = 0;
+        for (const cell of list) { cell.inert = false; right = Math.max(right, cell.getBoundingClientRect().right); }
+        onNeeds(Math.ceil(right - box.left + grid.scrollLeft) + 8, Math.max(1, Math.floor(box.height / 32)));
+        return;
+      }
+      let shown = 0;
+      for (const cell of list) { const b = cell.getBoundingClientRect(), out = b.height < 1 || b.bottom > box.bottom + 2; cell.inert = out; if (!out && !cell.matches('.palette-editor, .seed-row, .pattern-picker')) shown++; }
+      setHidden(Math.max(0, every.length - shown));
+    };
+    fit();
+    const seen = new ResizeObserver(fit); seen.observe(el);
+    return () => seen.disconnect();
+  });
+
+  const keys = (e: KeyboardEvent) => {
+    if (!tools || textual(e.target) || e.metaKey || e.ctrlKey) return;
+    const by = e.altKey ? ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : 0 : 0;
+    const run = by ? () => onNudge?.(by as -1 | 1) : e.altKey ? null : e.key === 'Delete' || e.key === 'Backspace' ? tools.remove : e.key === 'm' ? tools.mute : e.key === 's' ? tools.solo : null;
+    if (!run) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!e.repeat || by) run();
+  };
+  const accent = accentOf(layer, id), value = amount ? readSetting(layer, id, amount.d.key) : 0, moving = !!amount && moves(layer, amount.d.key);
+  // The amount reads as a share, as its strip and its dial do; a linked one keeps its own units, which the link's mark is drawn in.
+  const share = !!amount && !moving && amount.d.max !== 100 ? { ...amount.d, min: amount.d.min / amount.d.max * 100, max: 100, step: 1, default: amount.d.default / amount.d.max * 100 } : null;
+  const setAmount = (n: number) => edit(l => writeSetting(l, id, amount!.d.key, n));
+  const pressed = useRef(0);
+  const switches = tools && <span className="rk-ms"><button type="button" aria-pressed={muted} aria-label={`Mute ${name}`} title="Mute, keeping the settings · M" onClick={tools.mute}>M</button><button type="button" className="solo" aria-pressed={soloed} aria-label={`Solo ${name}`} title="See it alone, on this screen only · S" onClick={tools.solo}>S</button></span>;
+  const label = <button type="button" className="rk-name" aria-expanded={open} title={[name, effect?.description, onGrab ? 'Drag to change the order' : ''].filter(Boolean).join(' · ')} aria-keyshortcuts={onNudge ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
+    onPointerDown={onGrab} onClick={e => { if (!open || e.detail === 0 || wasSelected.current) onName(); }}><span>{name}</span></button>;
+  const root = { 'data-device': id, className: `rk ${open ? wide ? 'wide' : 'open' : 'strip'}${selected ? ' picked' : ''}${muted ? ' muted' : ''}${dimmed ? ' dimmed' : ''}${swapping ? ' swapping' : ''}${carried === null ? '' : ' carried'}${id === 'src' ? ' src' : ''}${pick ? ' mapping' : ''}`,
+    style: { width, '--dev': accent, transform: carried === null ? undefined : `translateX(${carried}px)` } as CSSProperties,
+    // Pressing anywhere on it hands the MIDImix to it. A press on the name folds it only when it was the chosen one already.
+    onPointerDownCapture: () => { wasSelected.current = selected; onSelect(); }, onFocusCapture: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible')) onSelect(); },
+    onKeyDown: keys, onContextMenu: (e: React.MouseEvent) => { if (onMenu && !textual(e.target)) { e.preventDefault(); onMenu(e.clientX, e.clientY); } } };
+
+  if (!open) return <section {...root} aria-label={name}>
+    {switches}
+    {amount && <div className="rk-upright" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={amount.d} value={value} label={`${name} amount`} disabled={moving} title={moving ? 'Moving by itself now' : 'Drag up or down · double-click for its usual amount, or for 0'} onChange={setAmount} onDoubleClick={() => { onStart(); setAmount(pressed.current ? 0 : amount.usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>}
+    {amount && <output>{moving ? <Icon name="wave" size={12} /> : `${Math.round(value / amount.d.max * 100)}%`}</output>}
+    {label}
+    {tools && <button type="button" className="rk-icon" aria-label={`Remove ${name}`} title="Remove · ⌫" onClick={tools.remove}><Icon name="close" size={12} /></button>}
+  </section>;
+  const meridian = id === 'src' && layer.kind === 'meridian';
+  return <section {...root} aria-label={name}>
+    <header>{switches}{label}
+      {wide && !!tucked?.size && <span className="rk-seg" role="group" aria-label="Settings shown"><button type="button" aria-pressed={!all} onClick={() => setAll(false)}>Main</button><button type="button" aria-pressed={all} onClick={() => setAll(true)}>All</button></span>}
+      {more}
+      {wide && tools && <><button type="button" className="rk-word" onClick={tools.vary}>Vary</button><button type="button" className="rk-word" onClick={tools.reset}>Reset</button></>}
+      {tools && !wide && <button type="button" className="rk-icon" aria-pressed={swapping} aria-label={`Swap ${name}`} title="Swap for another effect" onClick={tools.swap}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4" /></svg></button>}
+      {(wide || hidden > 0 || id === 'src') && <button type="button" className="rk-more" aria-label={wide ? `Show ${name} small` : `Every setting of ${name}`} title={wide ? 'Smaller' : 'Every setting'} onClick={() => onWide(!wide)}>{wide ? 'Less' : hidden ? `+${hidden}` : 'All'}</button>}
+      {tools && <button type="button" className="rk-icon" aria-label={`Remove ${name}`} title="Remove · ⌫" onClick={tools.remove}><Icon name="close" size={13} /></button>}</header>
+    <RackCells.Provider value={{ scope: `rk-${id}-`, only: null, pick }}>{amount && <div className="rk-amount"><Parameter definition={{ ...(share ?? amount.d), label: id === 'layer' ? 'Opacity' : 'Amount' }} value={share ? value / amount.d.max * 100 : value} animated={!!layer.modulations[amount.d.key]} readOnly={moving} onChange={n => setAmount(share ? n / 100 * amount.d.max : n)} onAnimate={() => animate(amount.d.key)} onStart={onStart} onEnd={onEnd} /></div>}</RackCells.Provider>
+    <div className={`rk-body${face && !wide ? ' faced' : ''}${meridian ? ' meridian' : ''}`} ref={body}>
+      {!wide && (face ? <FaceView face={face} layer={layer} device={id} w={232} h={meridian ? 206 : 92} edit={edit} onStart={onStart} onEnd={onEnd} /> : art && <div className="rk-art"><img src={art} alt="" draggable={false} /></div>)}
+      <RackCells.Provider value={cells}><div className={`rk-cells${main && !all && !pick ? ' main' : ''}`}>{children}</div></RackCells.Provider>
+    </div>
+  </section>;
+}

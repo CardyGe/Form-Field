@@ -40,6 +40,9 @@
   .tb-sound-btn.waiting { position: relative; }
   .tb-sound-btn.waiting::after { content: ''; position: absolute; top: 3px; right: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--ff-warn); }
   .tb-pop { position: fixed; z-index: 60; display: grid; gap: 8px; width: 280px; padding: 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; }
+  .tb-map { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background: none; color: var(--ff-text); font: inherit; }
+  .tb-map:hover { background: var(--ff-hover); }
+  .tb-map kbd { color: var(--ff-muted); font: inherit; font-size: 11px; }
   .tb-pop .react-devices { padding-bottom: 0; border-bottom: 0; }
   .tb-pop .map-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tb-pop .map-check { display: flex; align-items: center; gap: 8px; }
@@ -124,3 +127,6 @@
     .tb-beats { display: none; }
   }
 }
+.mm-overlay:has(.mm-grid.named) { width: 640px; bottom: 306px; }
+.mm-grid.named { grid-template-columns: 84px repeat(8, minmax(0, 1fr)); }
+.mm-row { align-self: center; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

@@ -117,4 +117,18 @@
 
   .lib-edge { position: absolute; top: 0; right: -1px; bottom: 0; width: 5px; z-index: 1; cursor: col-resize; touch-action: none; }
   .lib-edge:hover, .lib-edge:focus-visible { outline: 0; background: var(--ff-line2); }
+
+  /* ---- smaller tiles, and names in a list ---- */
+  .lib[data-size="small"] :is(.lib-grid:not(.lib-create), .preset-list) { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px; }
+  .lib[data-size="small"] :is(.lib-name, .preset-card strong) { font-size: 11px; }
+  .lib[data-size="list"] :is(.lib-grid:not(.lib-create), .preset-list) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .lib[data-size="list"] :is(.lib-item, .fx-add, .preset-card) { flex-direction: row; align-items: center; gap: 8px; min-height: 28px; border-radius: 4px; }
+  .lib[data-size="list"] :is(.lib-item, .fx-add, .preset-card):hover { background: var(--ff-hover); }
+  .lib[data-size="list"] :is(.lib-item, .fx-add, .preset-card) .lib-art { flex: none; width: 36px; aspect-ratio: 16 / 9; border-radius: 2px; }
+  .lib[data-size="list"] .fx-tile[data-in-use] .lib-name { color: var(--ff-accent); }
+  .lib[data-size="list"] :is(.lib-name, .lib-rename, .preset-card strong) { flex: 1; min-width: 0; }
+  .lib[data-size]:not([data-size="pictures"]) :is(.lib-note, .preset-card > span:not(.lib-art), .instrument-info small) { display: none; }
+  .lib[data-size="small"] .instrument-art { width: 40px; height: 22px; }
+  .lib[data-size="list"] .instrument-art { display: none; }
+  .lib[data-size]:not([data-size="pictures"]) .instrument-try { padding: 2px 4px; min-height: 28px; }
 }

@@ -15,6 +15,8 @@ export interface FollowState {
   /** The instrument each slot belongs to: its hand pins are kept by kind. */
   kinds: (LayerKind | null)[];
   values: (number | null)[];
+  /** How a value reads where it is not its plain number. */
+  texts?: (string | null)[];
   /** True until a knob has reached its setting (pickup). */
   waiting: boolean[];
   /** For a waiting knob, which way to turn it. */

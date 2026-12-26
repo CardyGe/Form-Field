@@ -4,6 +4,7 @@ import { loadPrefs, reactivity, type ReactivityEngine } from '../../react/engine
 import { linksNeedSound } from '../../react/links';
 import { currentShow, onShowChange } from '../useMap';
 import { ReactDevices } from '../ReactControls';
+import { setOverlayOpen } from '../midi-follow-store';
 import { useEngineTicks } from './Clock';
 
 /** The four bands, in the order they are drawn: the same signals the Map and Studio meters read. */
@@ -90,6 +91,7 @@ export function SoundMidi({ linked }: { /** The composition open in Create has a
     </button>
     {open && <div className="tb-pop" role="dialog" aria-label="Sound and MIDI" style={at} data-controller-keys onChange={e => (e.target as HTMLElement).blur()}>
       <ReactDevices layout="pop" engine={engine} meter={meter} onStart={() => setEngine(reactivity())} />
+      <button type="button" className="tb-map" onClick={() => { setOpen(false); setOverlayOpen(true); }}>What the knobs do<kbd>⇧⌘M</kbd></button>
     </div>}
   </div>;
 }

@@ -9,8 +9,10 @@ const CREATE_CHIPS: CreateChip[] = ['instruments', 'layer-presets', 'show'];
 const isLookChip = (chip: unknown): chip is LibraryChip => CHIPS.includes(chip as LibraryChip);
 const isCreateChip = (chip: unknown): chip is CreateChip => CREATE_CHIPS.includes(chip as CreateChip);
 /** `libraryChip` is the library's chip on Camera, Map and Perform; `libraryChipCreate` Create's. */
-interface Preferences { layersExpanded: boolean; inspectorOpen: boolean; libraryShown: boolean; libraryWidth: number; libraryChip: LibraryChip; libraryChipCreate: CreateChip }
-const defaults: Preferences = { layersExpanded: false, inspectorOpen: true, libraryShown: true, libraryWidth: LIBRARY_WIDTH.default, libraryChip: 'all', libraryChipCreate: 'instruments' };
+export const LIBRARY_SIZES = ['pictures', 'small', 'list'] as const;
+export type LibrarySize = typeof LIBRARY_SIZES[number];
+interface Preferences { layersExpanded: boolean; /** Create's settings are shown: the rack, or the side panel. */ inspectorOpen: boolean; /** The settings in a panel at the side, as before the rack. */ sidePanel: boolean; libraryShown: boolean; libraryWidth: number; libraryChip: LibraryChip; libraryChipCreate: CreateChip; /** How big the library's tiles are. */ librarySize: LibrarySize }
+const defaults: Preferences = { layersExpanded: false, inspectorOpen: true, sidePanel: false, libraryShown: true, libraryWidth: LIBRARY_WIDTH.default, libraryChip: 'all', libraryChipCreate: 'instruments', librarySize: 'pictures' };
 const clampWidth = (n: number) => Math.round(Math.min(LIBRARY_WIDTH.max, Math.max(LIBRARY_WIDTH.min, n)));
 
 /** The saved layout, with each missing or unreadable value at its default for a window this wide. */
@@ -22,12 +24,14 @@ export function preferencesFrom(stored: unknown, windowWidth: number): Preferenc
   return {
     layersExpanded: flag('layersExpanded', defaults.layersExpanded),
     inspectorOpen: flag('inspectorOpen', windowWidth > 900),
+    sidePanel: flag('sidePanel', false),
     // Near the minimum window an open library would squeeze the centre, so it starts as its strip there.
     libraryShown: flag('libraryShown', windowWidth > 1100),
     libraryWidth: typeof width === 'number' && Number.isFinite(width) ? clampWidth(width) : defaults.libraryWidth,
     libraryChip: isLookChip(value.libraryChip) ? value.libraryChip : defaults.libraryChip,
     // Before December 2026 Create also had the other workspaces' chips: its Presets is now the one list of them.
     libraryChipCreate: value.libraryChipCreate === 'presets' ? 'layer-presets' : isCreateChip(value.libraryChipCreate) ? value.libraryChipCreate : defaults.libraryChipCreate,
+    librarySize: LIBRARY_SIZES.find(size => size === value.librarySize) ?? defaults.librarySize,
   };
 }
 /** Camera, Map and Perform share one chip; Create has its own. */
@@ -63,6 +67,7 @@ export function useWorkspace() {
   const toggleLibrary = () => updatePreferences(value => ({ ...value, libraryShown: !value.libraryShown }));
   const setLibraryWidth = (width: number) => updatePreferences(value => ({ ...value, libraryWidth: clampWidth(width) }));
   const setLibraryChip = (chip: PanelChip, inCreate: boolean) => updatePreferences(value => chooseChip(value, chip, inCreate));
+  const setLibrarySize = (librarySize: LibrarySize) => updatePreferences(value => ({ ...value, librarySize }));
   const toggleLayers = () => {
     updatePreferences(value => ({ ...value, layersExpanded: !value.layersExpanded }));
     requestAnimationFrame(() => layersButton.current?.focus({ preventScroll: true }));
@@ -71,7 +76,8 @@ export function useWorkspace() {
     updatePreferences(value => ({ ...value, inspectorOpen: !value.inspectorOpen }));
     requestAnimationFrame(() => inspectorButton.current?.focus({ preventScroll: true }));
   };
-  return { ...preferences, focusMode, setFocusMode, variationOpen, setVariationOpen,
+  const toggleSidePanel = () => updatePreferences(value => ({ ...value, sidePanel: !value.sidePanel, inspectorOpen: true }));
+  return { ...preferences, toggleSidePanel, focusMode, setFocusMode, variationOpen, setVariationOpen,
     variation, layersButton, inspectorButton, focusButton, variationButton,
-    toggleFocus, toggleLibrary, setLibraryWidth, setLibraryChip, toggleLayers, toggleInspector, closePopovers };
+    toggleFocus, toggleLibrary, setLibraryWidth, setLibrarySize, setLibraryChip, toggleLayers, toggleInspector, closePopovers };
 }

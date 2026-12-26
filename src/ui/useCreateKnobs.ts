@@ -42,7 +42,7 @@ export function useCreateKnobs({ active, layer, read, edit, onStart, onEnd }: {
     const title = shown.at === 'src' ? layer.name : effectOf(shown.at)?.label ?? 'Layer';
     publishFollow({ surface: 'create', title, note: learning ? 'Knobs wait while a setting learns' : null, rows: [title, 'More', 'Effect amounts'],
       slots: knobs.map(k => { if (!k) return null; const d = k.state.targets[0].d; return { knob: k.knob, cc: k.cc, control: `Knob ${k.knob % 8 + 1} · ${['top', 'middle', 'bottom'][Math.floor(k.knob / 8)]}`, layer: 0, key: d.key, label: k.knob >= 16 ? effectOf(k.device)!.label : k.state.label, min: d.min, max: d.max, step: d.step }; }),
-      kinds: Array(24).fill(null), values: knobs.map(k => k && readSetting(layer, k.state.targets[0].device, k.state.targets[0].d.key)),
+      kinds: Array(24).fill(null), values: knobs.map(k => k && readSetting(layer, k.state.targets[0].device, k.state.targets[0].d.key)), texts: knobs.map(k => k && k.state.read),
       turn: Array(24).fill(null), waiting: Array(24).fill(false), pinned: Array(24).fill(false), faders: [] });
   }, [active, layer, shown, learning]);
   useEffect(() => () => publishFollow(null), []);

@@ -5,7 +5,7 @@ import { createLayer, visibleParameterDefinitions } from '../src/core/project';
 import { dialState, turnDial } from '../src/rack/dials';
 import { bareView, rackEffects, rackKnobs, soloView } from '../src/rack/knobs';
 import { ScaledPickup } from '../src/rack/pickup';
-import { fitOpen } from '../src/rack/layout';
+import { fitOpen, openWidth } from '../src/rack/layout';
 import { FINISH_EFFECTS, addFinishEffect, muteFinishEffect, toggleFinishEffect } from '../src/ui/finish-rack';
 import { readDialSets, withDial } from '../src/ui/rack/rack-store';
 import type { LayerKind } from '../src/shared/types';
@@ -82,12 +82,12 @@ test('solo shows one effect alone, a muted one at its kept level, and leaves the
   assert.equal(bareView(layer, list()).params.mirrorAmount, 0);
 });
 test('opening a device folds the ones to its right first, the longest unused first, and the instrument last', () => {
-  const ids = ['src', 'a', 'b', 'c', 'd', 'layer'];
-  assert.deepEqual(fitOpen(ids, ['src', 'a', 'b'], 2000, 'iris'), ['src', 'a', 'b']);
+  const ids = ['src', 'a', 'b', 'c', 'd', 'layer'], width = (id: string) => openWidth(id, 'iris');
+  assert.deepEqual(fitOpen(ids, ['src', 'a', 'b'], 2000, width), ['src', 'a', 'b']);
   const room = 3 * 250 + 3 * 60;
-  assert.deepEqual(fitOpen(ids, ['b', 'src', 'a', 'c'], room, 'iris'), ['b', 'src', 'a']);
-  assert.deepEqual(fitOpen(ids, ['d', 'c', 'b', 'src'], room, 'iris').sort(), ['c', 'd', 'src']);
-  assert.deepEqual(fitOpen(ids, ['d', 'src'], 10, 'iris'), ['d']);
+  assert.deepEqual(fitOpen(ids, ['b', 'src', 'a', 'c'], room, width), ['b', 'src', 'a']);
+  assert.deepEqual(fitOpen(ids, ['d', 'c', 'b', 'src'], room, width).sort(), ['c', 'd', 'src']);
+  assert.deepEqual(fitOpen(ids, ['d', 'src'], 10, width), ['d']);
 });
 test('a changed dial set: a setting sits on one dial at most, and damaged saved sets are left out', () => {
   assert.deepEqual(withDial([[{ key: 'x' }], [{ key: 'y' }]], 1, [{ key: 'x' }]).slice(0, 2), [[], [{ key: 'x' }]]);

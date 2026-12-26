@@ -51,7 +51,7 @@ export const FACES: Record<string, Face> = {
     drag(id, { dx, dy, h, v }) { const R = h * .42; return id === 'pupil' ? { eyePupil: v.eyePupil + dy / R } : id === 'slit' ? { eyeSlit: v.eyeSlit - dx / Math.max(4, R * v.eyePupil * .85) } : id === 'curl' ? { eyeCurl: v.eyeCurl + dy / 40 } : { eyeLid: v.eyeLid + dy / (h * .32) }; } },
   meridian: { accent: '#ffffff', tint: '#1c1c1e', glass: '#000000', keys: MACROS,
     draw(v, w, h) {
-      const c = w / 2, m = h / 2, R = h / 2 - 14, spoke = (i: number) => i / 8 * TURN - WHEEL, at = (i: number, r: number) => [c + Math.cos(spoke(i)) * r, m + Math.sin(spoke(i)) * r];
+      const c = w / 2, m = h / 2, R = Math.min(h / 2 - 18, w / 2 - 44), spoke = (i: number) => i / 8 * TURN - WHEEL, at = (i: number, r: number) => [c + Math.cos(spoke(i)) * r, m + Math.sin(spoke(i)) * r];
       const points = MACROS.map((key, i) => at(i, R * (.15 + .85 * clamp(v(key), 0, 1))));
       const rings = count(4, i => `<circle cx="${c}" cy="${m}" r="${R * (i + 1) / 4}" fill="none" stroke="#fff" opacity=".16"${i % 2 ? '' : ' stroke-dasharray="2 4"'}/>`).join('');
       const spokes = count(8, i => { const [x, y] = at(i, R); return `<path d="M${c} ${m}L${x} ${y}" stroke="#fff" opacity=".2"/>`; }).join('');

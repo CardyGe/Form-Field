@@ -12,7 +12,7 @@ import { newSourceId } from '../mapActions';
 import MapMenu, { type MenuEntry } from '../MapMenu';
 import { statusStore } from './status-store';
 import { performService } from '../../perform/service';
-import { LIBRARY_WIDTH } from '../useWorkspace';
+import { LIBRARY_SIZES, LIBRARY_WIDTH, type LibrarySize } from '../useWorkspace';
 import { Icon } from '../LayerControls';
 import { EffectLibrary } from '../EffectLibrary';
 import { useEffectsTarget } from '../effects-store';
@@ -198,6 +198,8 @@ function RenameField({ name, onDone, onKeysDone }: { name: string; onDone(name: 
     }} />;
 }
 
+const SIZE_NAMES: Record<LibrarySize, string> = { pictures: 'Pictures', small: 'Small pictures', list: 'List' };
+const SIZE_ICONS: Record<LibrarySize, string> = { pictures: 'M1 2h12v4H1ZM1 8.500h12v4H1Z', small: 'M1.500 1.500h4v4h-4ZM8.500 1.500h4v4h-4ZM1.500 8.500h4v4h-4ZM8.500 8.500h4v4h-4Z', list: 'M1 2.500h12M1 7h12M1 11.500h12' };
 export interface LibraryProps {
   mode: Workspace;
   shown: boolean;
@@ -207,6 +209,8 @@ export interface LibraryProps {
   chip: PanelChip;
   onToggle(): void;
   onWidth(width: number): void;
+  size: LibrarySize;
+  onSize(size: LibrarySize): void;
   onChip(chip: PanelChip): void;
   /** Create: a click on a tile opens it there. */
   onOpen?: (value: string) => void;
@@ -224,7 +228,7 @@ export interface LibraryProps {
  * search, a chip per kind and tiles with previews. Collapsed it is a 28 px strip with one Library button. Its right edge
  * drags its width. One preview renderer is held while the panel is shown and given back when it collapses.
  */
-export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, onWidth, onChip, onOpen, create, effects }: LibraryProps) {
+export function Library({ mode, shown, hidden, width, size, chip: chosen, onToggle, onWidth, onSize, onChip, onOpen, create, effects }: LibraryProps) {
   const show = useSyncExternalStore(onShowChange, currentShow);
   const place = useSyncExternalStore(onLibraryTarget, libraryTarget), edited = useEffectsTarget('create');
   // Beside Perform, effects go to the look being edited, whichever cell is chosen.
@@ -313,19 +317,21 @@ export function Library({ mode, shown, hidden, width, chip: chosen, onToggle, on
     onWidth(width + step);
   };
 
+  const nextSize = LIBRARY_SIZES[(LIBRARY_SIZES.indexOf(size) + 1) % LIBRARY_SIZES.length];
   const empty = listed.length || !lookChip ? null
     : query.trim() ? 'Nothing matches.'
     : chip === 'show' ? (loaded ? create ? 'No looks yet. Press Add to show.' : 'No looks yet. Drag a preset onto a shape or a cell.' : null)
     : chip === 'media' ? 'No media yet.'
     : 'Nothing matches.';
 
-  return <aside ref={aside} className="lib" aria-label="Library" data-shown={shown} data-workspace={mode} hidden={hidden}>
+  return <aside ref={aside} className="lib" aria-label="Library" data-shown={shown} data-size={size} data-workspace={mode} hidden={hidden}>
     {!shown ? <button type="button" className="lib-strip" title="Show library · L" onClick={onToggle}>Library</button> : <>
       {(mode === 'map' || mode === 'perform') && <div className="lib-target" data-empty={!target} title={target?.name}>{target?.name ?? (mode === 'map' ? 'No shape selected' : 'No cell selected')}</div>}
       <div className="lib-head">
         <label className="lib-search"><Icon name="search" size={14} /><input type="search" aria-label="Search the library" placeholder={chip === 'effects' ? 'Search effects' : 'Search'} value={query}
           onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); }
             else if (e.key === 'Enter' && chip === 'effects' && query.trim()) { e.preventDefault(); aside.current?.querySelector<HTMLButtonElement>('.fx-add')?.click(); } }} /></label>
+        <button type="button" className="lib-hide" aria-label={`Tile size: ${SIZE_NAMES[size]}`} title={`${SIZE_NAMES[size]} · click for ${SIZE_NAMES[nextSize].toLowerCase()}`} onClick={() => onSize(nextSize)}><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><path d={SIZE_ICONS[size]} /></svg></button>
         <button type="button" className="lib-hide" aria-label="Hide library" title="Hide library · L" onClick={onToggle}><Icon name="close" size={14} /></button>
       </div>
       <div className="lib-chips" ref={chipRow} onScroll={markMore} role="group" aria-label="Kinds">
