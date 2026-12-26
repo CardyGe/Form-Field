@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { deviceDefinitions, dialsOf, readSetting, shortName, writeSetting, type DeviceId, type DialSets } from '../../rack/dials';
 import { nextDials } from '../../rack/knobs';
 import { tuckedAway } from '../../rack/main-settings';
@@ -23,12 +23,14 @@ export interface DeviceProps {
   onGrab?(e: PointerEvent): void; onNudge?(by: -1 | 1): void; onMenu?(x: number, y: number): void;
 }
 
-const CELLS = '.parameter, .stacked-label, .checkbox-row, .seed-row, .palette-editor, .pattern-picker, .background-color';
+const CELLS = '.parameter, .stacked-label, .checkbox-row, .sort-switch, .seed-row, .palette-editor, .pattern-picker, .background-color';
 const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches('input:not([type=range], [type=checkbox], [type=color]), select, textarea') || t.isContentEditable);
 
 export function Device(props: DeviceProps) {
   const { id, name, layer, sets, effect, open, wide, width, selected, muted, soloed, dimmed, swapping, carried, children, art, amount, pick, tools, more, edit, onStart, onEnd, animate, onSelect, onName, onWide, onNeeds, onGrab, onNudge, onMenu } = props;
   const body = useRef<HTMLDivElement>(null), [hidden, setHidden] = useState(0), [all, setAll] = useState(false);
+  // Another instrument opens on its main settings.
+  useEffect(() => setAll(false), [layer.id, layer.kind]);
   const face = faceOf(layer, id), wasSelected = useRef(false);
   const every = deviceDefinitions(layer, id).filter(d => d.key !== amount?.d.key);
   /** Folded small: what is on the dials first, then what the MIDImix's middle row has, then the rest. */

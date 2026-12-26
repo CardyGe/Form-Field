@@ -8,7 +8,7 @@ import { effectOf, readSetting, turnDial, type DeviceId } from '../rack/dials';
 import { ScaledPickup } from '../rack/pickup';
 import { visibleParameterDefinitions } from '../core/project';
 import type { Layer } from '../shared/types';
-import { publishFollow } from './midi-follow-store';
+import { getFollow, publishFollow } from './midi-follow-store';
 import { morphogenModeOn } from './useMorphogenMidimix';
 import { rackState, selectDevice, useRack } from './rack/rack-store';
 import { useLearning } from './react-learn';
@@ -36,7 +36,7 @@ export function useCreateKnobs({ active, layer, read, edit, onStart, onEnd }: {
   latest.current = { on, read, edit, onStart, onEnd, shown };
 
   useEffect(() => {
-    if (!active) { publishFollow(null); return; }
+    if (!active) return;
     if (!layer || !shown) return publishFollow({ surface: 'create', title: '', note: 'Add a layer first', slots: Array(24).fill(null), kinds: Array(24).fill(null), values: [], turn: [], waiting: [], pinned: [], faders: [] });
     const usable = (k: RackKnob | null) => k && !k.state.moving && !(morphogenModeOn() && isMorphogenCc(k.cc)) ? k : null, knobs = shown.knobs.map(usable);
     const title = shown.at === 'src' ? layer.name : effectOf(shown.at)?.label ?? 'Layer';
@@ -45,7 +45,8 @@ export function useCreateKnobs({ active, layer, read, edit, onStart, onEnd }: {
       kinds: Array(24).fill(null), values: knobs.map(k => k && readSetting(layer, k.state.targets[0].device, k.state.targets[0].d.key)), texts: knobs.map(k => k && k.state.read),
       turn: Array(24).fill(null), waiting: Array(24).fill(false), pinned: Array(24).fill(false), faders: [] });
   }, [active, layer, shown, learning]);
-  useEffect(() => () => publishFollow(null), []);
+  // Only what Create put there is cleared: Map and Perform publish their own.
+  useEffect(() => active ? () => { if (getFollow()?.surface === 'create') publishFollow(null); } : undefined, [active]);
 
   useEffect(() => {
     if (!on) return;

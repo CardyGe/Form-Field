@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_PINS } from '../src/core/default-pins';
 import { createLayer, createProject, validateProject, visibleParameterDefinitions } from '../src/core/project';
-import { EFFECT_DIALS, canDial, dialState, dialsOf, randomDials, readSetting, readyDials, recallDeviceSnapshot, snapshotOf, storeDeviceSnapshot, turnDial, writeSetting } from '../src/rack/dials';
+import { EFFECT_DIALS, canDial, dialState, dialsOf, randomDials, readSetting, readyDials, recallDeviceSnapshot, snapshotOf, storeDeviceSnapshot, turnDial, writeSetting, shortName } from '../src/rack/dials';
 import { rackEffects } from '../src/rack/knobs';
 import { FINISH_EFFECTS, addFinishEffect, auditionFinishEffect, finishAmount, finishEffectOn, isMuted, muteFinishEffect, removeFinishEffect, toggleFinishEffect, placeFinishEffect, swapFinishEffect, finishRackEffects } from '../src/ui/finish-rack';
 import type { Layer, LayerKind } from '../src/shared/types';
@@ -135,4 +135,15 @@ test('a dial reads as its setting does; an amount and a dial of several read as 
   layer = addFinishEffect(layer, mirror, defs); layer = { ...layer, params: { ...layer.params, mirrorAmount: .5, mirrorSegments: 6 } };
   assert.equal(dialState(layer, 'mirror', [{ key: 'mirrorSegments' }])!.read, '6'); assert.equal(dialState(layer, 'mirror', [{ key: 'mirrorAmount' }])!.read, '50');
   assert.equal(dialState(layer, 'mirror', [{ key: 'mirrorAmount' }])!.label, 'Amount');
+});
+
+test('a setting drops its own effect’s name, one or many', () => {
+  assert.equal(shortName('Mirror segments', 'mirror'), 'Segments'); assert.equal(shortName('Character size', 'chars'), 'Size'); assert.equal(shortName('Mirror segments', 'src'), 'Mirror segments'); assert.equal(shortName('Glow', 'glow'), 'Glow');
+});
+
+test('ready-made dials follow the effect’s mode: none of them is dead', () => {
+  let layer = createLayer('agate'); const warp = FINISH_EFFECTS.find(e => e.id === 'warp')!; layer = addFinishEffect(layer, warp, visibleParameterDefinitions(layer));
+  const keys = (mode: number) => dialsOf({ ...layer, params: { ...layer.params, bendField: mode } }, 'warp', {}).flat().map(t => t.key);
+  const sets = [0, 1, 2, 3].map(keys); assert.ok(sets.every(set => set[0] === 'bendAmount'), sets.join(' | ')); assert.ok(new Set(sets.map(String)).size > 1, 'other modes, other dials');
+  for (const effect of FINISH_EFFECTS) { const with_ = addFinishEffect(createLayer('agate'), effect, visibleParameterDefinitions(createLayer('agate'))); assert.ok(dialsOf(with_, effect.id, {}).length >= 2, effect.id); }
 });

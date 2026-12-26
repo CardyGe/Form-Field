@@ -1,6 +1,7 @@
 // The effects of src/rendering/extras (Chrome, Blocks, Shatter...), drawn for real: off changes nothing, a small amount changes
 // little, loops close, any order of frames gives the same frame, see-through layers stay so, and 4K looks like 1080.
 // Run: node scripts/verify-extras.mjs [--only=chrome,rain]
+import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

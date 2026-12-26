@@ -4,6 +4,7 @@
 // Escape, hover, the drag threshold, one-press corners, marks on the wall, and coming back to Map.
 // Run: npm run test:map   (builds first). Uses a throwaway user-data folder under work/map/.
 // Writes work/map/output-rectangle.png and work/map/output-blackout.png for review by eye.
+import './side-panel.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';

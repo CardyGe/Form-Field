@@ -1,3 +1,4 @@
+import './side-panel.mjs';
 import { effectsTab, openFinish } from './finish-ui.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';

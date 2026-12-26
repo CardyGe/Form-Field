@@ -70,6 +70,8 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
   // Mapping opens the device's every setting: any of them can go on the dial.
   const wideNow = mapping !== null ? at : wide, boxShown = !wideNow || mapping !== null || width >= 1300;
   const room = width - 2 * 12 - (boxShown ? RACK.box + RACK.gap : 0) - RACK.add - RACK.gap;
+  // A short window keeps its picture.
+  const tallest = Math.max(0, Math.min(6, Math.floor((window.innerHeight - 640) / 40)));
   const others = (ids.length - 1) * (RACK.strip + RACK.gap), wideWidth = Math.max(RACK.open, Math.min(needs.width, room - others - RACK.gap)), wideRoom = room - others - RACK.gap;
   const widthOf = (id: DeviceId) => id === wideNow ? wideWidth : openWidth(id, layer.kind);
   const opened = new Set(fitOpen(ids, [...wideNow ? [wideNow] : [], ...recent], room, widthOf));
@@ -155,7 +157,7 @@ export function DeviceRack({ layer, definitions, loopSeconds, hasLayerBelow, edi
     onSelect: () => selectDevice(id), onName: () => { if (opened.has(id)) { setRecent(now => now.filter(x => x !== id)); if (wide === id) setWide(null); } else openUp(id); },
     onWide: (on: boolean) => { setWide(on ? id : null); if (on) { setNeeds({ width: 900, extra: 0 }); openUp(id); } },
     // A device with more settings than fit across makes the rack taller, a row at a time, rather than scroll.
-    onNeeds: (n: number, rows: number) => setNeeds(now => { const extra = n > wideRoom + 2 && rows < 11 && now.extra < 5 ? now.extra + 1 : now.extra; return extra === now.extra && Math.abs(n - now.width) <= 2 ? now : { width: n, extra }; }) });
+    onNeeds: (n: number, rows: number) => setNeeds(now => { const extra = n > wideRoom + 2 && rows < 13 && now.extra < tallest ? now.extra + 1 : now.extra; return extra === now.extra && Math.abs(n - now.width) <= 2 ? now : { width: n, extra }; }) });
 
   // The open motion or sound link sits over its device, clear of the controls.
   const [editorAt, setEditorAt] = useState(12), editorOn = editor && (deviceOfKey(editor.key) === 'layer' ? 'layer' : ids.includes(deviceOfKey(editor.key)) ? deviceOfKey(editor.key) : 'src');

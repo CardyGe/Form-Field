@@ -1,5 +1,6 @@
 // Real Electron/WebGL checks for the Meridian renderer. Saves stills and a contact sheet to work/meridian/.
 // Run: node scripts/verify-meridian.mjs
+import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

@@ -1,6 +1,7 @@
 // Studio controls for the Kaleidoscope instrument, in the real desktop app: the
 // library card, every Source and Symmetry option, the controls that belong to
 // each, the image input and its failure message, and the renamed fractal style.
+import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

@@ -3,6 +3,7 @@
 // the zone keeps playing the same clip. Also: with no show, the dials follow the selected cell.
 // Run: npm run build && node scripts/verify-perform-dials.mjs
 // Uses a throwaway user-data folder under work/perform-dials/. Writes work/perform/perform-dials.png for review by eye.
+import './side-panel.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';

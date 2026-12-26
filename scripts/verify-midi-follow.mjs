@@ -25,16 +25,25 @@ try {
     for (let i = 0; i < 100; i++) { const page = app.windows().find(w => !w.url().includes('output')); if (page) return page; await new Promise(r => setTimeout(r, 100)); }
     throw new Error('no window');
   })();
+  // A MIDImix that is not there: this page's own fake port, in place before the app first asks for one.
+  await studio.addInitScript(() => {
+    const port = window.__port = { name: 'MIDI Mix', state: 'connected', onmidimessage: null };
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([['p', port]]), outputs: new Map(), onstatechange: null, sysexEnabled: false });
+  });
+  await studio.reload();
   await studio.waitForSelector('body');
   await studio.setViewportSize({ width: 1512, height: 982 });
   await studio.waitForTimeout(800);
   const overlay = studio.locator('.mm-overlay');
   const toggle = () => studio.keyboard.press('Shift+Meta+M');
 
-  await check('⇧⌘M opens the MIDI map with nothing selected, and says what to select', async () => {
+  await check('⇧⌘M opens the MIDI map: in Create the chosen device, in Map with no shape chosen what to select', async () => {
     await toggle();
     await overlay.waitFor({ timeout: 3000 });
-    assert.match(await overlay.innerText(), /Select a shape in Map or a clip in Perform/);
+    assert.match(await overlay.innerText(), /steps through the devices/);
+    await studio.keyboard.press('Meta+3');
+    await studio.waitForTimeout(600);
+    assert.match(await overlay.innerText(), /Select a shape/);
   });
   await check('Esc closes it', async () => {
     await studio.keyboard.press('Escape');
@@ -59,13 +68,6 @@ try {
     await studio.keyboard.press('Escape');
   });
   await check('right-click a knob in the MIDI map pins a setting to it, and clears a pin that is not on a dial', async () => {
-    // A MIDImix that is not there: this page's own fake port.
-    await studio.keyboard.press('Meta+1');
-    await studio.waitForTimeout(500);
-    await studio.evaluate(() => {
-      const port = window.__port = { name: 'MIDI Mix', state: 'connected', onmidimessage: null };
-      navigator.requestMIDIAccess = async () => ({ inputs: new Map([['p', port]]), outputs: new Map(), onstatechange: null, sysexEnabled: false });
-    });
     await studio.keyboard.press('Meta+4');
     await studio.getByRole('button', { name: 'Add scene' }).first().click();
     await studio.locator('[data-cell="0-0"]').click();

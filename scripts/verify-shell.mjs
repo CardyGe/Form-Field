@@ -4,6 +4,7 @@
 // B is Blackout on every screen except while typing, and on the projector window; Escape never closes a projector window.
 // Space is Tap in Map and Perform even after a toolbar button was clicked: a clicked toolbar button never keeps the focus.
 // Writes a screenshot of each screen to the same folder.
+import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

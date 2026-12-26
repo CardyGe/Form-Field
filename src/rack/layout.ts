@@ -1,7 +1,7 @@
 /** Which devices of the rack are open and which are folded to a strip, so that all of them fit side by side. Pure. */
 import { type DeviceId } from './dials';
 
-export const RACK = { box: 256, open: 244, meridian: 464, strip: 54, add: 54, gap: 6 } as const;
+export const RACK = { box: 270, open: 244, meridian: 464, strip: 54, add: 54, gap: 6 } as const;
 export const openWidth = (device: DeviceId, kind: string): number => device === 'src' && kind === 'meridian' ? RACK.meridian : RACK.open;
 
 /**

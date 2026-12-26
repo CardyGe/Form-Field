@@ -1,6 +1,7 @@
 // The movable effect order, drawn for real: a rearranged layer gives the picture its order promises, keeps its place, mask and
 // blending, closes its loop, and every effect works from either end of the chain on every instrument.
 // Run: node scripts/verify-effect-order.mjs [--part=moves|truth|truth-1|truth-2|ends|ends-graphic|ends-scope|ends-sculpture]
+import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

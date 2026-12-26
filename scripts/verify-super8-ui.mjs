@@ -1,4 +1,5 @@
 // Super 8 projector controls, schema-1 migration and native still from a packaged app.
+import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

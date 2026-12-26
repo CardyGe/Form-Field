@@ -7,7 +7,16 @@ import { storeSnapshot, wander } from '../core/macros';
 import { MACRO_PINS_MAX, clampParameter, fineStep, readParameterDefinitions, snapParameter, visibleParameterDefinitions } from '../core/project';
 import { moves } from '../react/links';
 import type { Layer, LayerKind, MacroSlot, ParameterDefinition } from '../shared/types';
-import { FINISH_EFFECTS, finishAmount, hasPower, isMuted, type FinishEffect } from '../ui/finish-rack';
+import { balanceControlVisible, gradientControlVisible, keyControlVisible, splitControlVisible } from '../rendering/colour-lens';
+import { depthControlVisible } from '../rendering/depth';
+import { EXTRAS, extraControlVisible } from '../rendering/extras';
+import { signalControlVisible } from '../rendering/signal';
+import { slitControlVisible } from '../rendering/slitscan';
+import { sortControlVisible } from '../rendering/sort';
+import { strataControlVisible } from '../rendering/strata';
+import { tileControlVisible } from '../rendering/tiles';
+import { warpControlVisible } from '../rendering/warp';
+import { FINISH_EFFECTS, finishAmount, hasPower, isMuted, printControlShown, type FinishEffect } from '../ui/finish-rack';
 
 export const DIAL_COUNT = 8;
 /** `src` is the instrument, `layer` the layer itself; anything else is an effect's id. */
@@ -39,15 +48,15 @@ export const EFFECT_DIALS: Record<string, string> = {
   raster: 'rasterHeight rasterLines rasterWidth rasterTilt rasterTurn rasterSurface rasterSway', blocks: 'blocksHeight blocksCount blocksTilt blocksTurn blocksWave blocksGap blocksFog',
   warp: 'bendScale bendAngle bendChroma bendDetail bendPoints bendFalloff', liquid: 'liquidScale liquidDetail liquidTrail liquidChroma liquidSteps',
   lumaWarp: 'lumaWarpAngle lumaWarpThreshold lumaWarpSoft lumaWarpChroma', polar: 'polarTwist polarCentreX polarCentreY polarRepeats', mirror: 'mirrorSegments mirrorAngle',
-  sort: 'sortLength sortLow sortHigh sortAngle sortChance sortUneven sortSwing', strata: 'strataDensity strataPush strataWidth strataCarry strataFill strataSpread strataAngle',
+  sort: 'sortLength sortLow sortHigh sortAngle sortChance sortUneven', strata: 'strataDensity strataPush strataWidth strataCarry strataFill strataSpread strataAngle',
   shatter: 'shatterSpread shatterTumble shatterGap shatterSplit shatterCount shatterGlint shatterDrift', punch: 'punchZoom punchShake punchRoll punchHold punchBlur punchSplit',
   print: 'printSize printAngle printGain printWave printMax printSoft printFloor', led: 'ledSize ledDot ledBrightness ledGlow ledFlicker ledDead ledScan',
-  chars: 'charSize charContrast charBrightness charFill charGlow charWeight charSwaps', tiles: 'tileSize tileRelief tileJitter tileGrout tileLight tileShine',
+  chars: 'charSize charContrast charBrightness charFill charGlow charWeight', tiles: 'tileSize tileRelief tileJitter tileGrout tileLight tileShine',
   flat: 'toonBands toonOutline toonOffset toonSoftness', chrome: 'chromeRelief chromeTint chromeMelt chromeSoft chromeCover chromeScale',
   maze: 'mazeSize mazeWeight mazeRelief mazeRounds mazePicture', rain: 'rainDrops rainSize rainFog rainRun rainShine', cutup: 'cutupLevels cutupBusy cutupZoom cutupFollow cutupInvert cutupLine cutupLight',
   track: 'trackCount trackSize trackLinks trackFrom trackText trackWidth trackPicture', time: 'slitSpan slitTwist slitZoom slitSlices slitDecay slitSmooth slitChroma',
   feedback: 'echoZoom echoRotate echoDriftX echoDriftY echoHue echoMelt echoLens', mosh: 'moshPush moshSmooth moshWrong moshBlock moshDetail moshHold moshHeal',
-  vhs: 'vhsTracking vhsBleed vhsNoise vhsHeadSwitch vhsAge vhsRoll', drop: 'dropChance dropBands dropVary dropBurst', crt: 'crtCurve crtLineDepth crtLines crtGlow crtBrightness crtCorners crtMaskSize',
+  vhs: 'vhsTracking vhsBleed vhsNoise vhsHeadSwitch vhsAge', drop: 'dropChance dropBands dropVary dropBurst', crt: 'crtCurve crtLineDepth crtLines crtGlow crtBrightness crtCorners crtMaskSize',
   jpeg: 'jpegQuality jpegChroma jpegGlitch jpegBlock jpegSlips', databend: 'databendDistance databendSplit databendRepeats databendFeedback databendDepth databendRows',
 };
 
@@ -57,21 +66,35 @@ export const canDial = (d: ParameterDefinition): boolean => d.max > d.min && !d.
 const EFFECTS = new Map(FINISH_EFFECTS.map(e => [e.id, e]));
 const EFFECT_KEYS = new Set(FINISH_EFFECTS.filter(e => e.id !== 'colour').flatMap(e => e.keys));
 export const effectOf = (device: DeviceId): FinishEffect | undefined => EFFECTS.get(device);
-/** The name a changed set is kept under: an instrument's kind, or the effect. */
+type InUse = (layer: Layer, key: string) => boolean;
+const IN_USE: Record<string, InUse> = {
+  split: splitControlVisible, gradient: gradientControlVisible, balance: balanceControlVisible, key: keyControlVisible, warp: warpControlVisible, liquid: warpControlVisible, lumaWarp: warpControlVisible, polar: warpControlVisible, mirror: warpControlVisible,
+  led: tileControlVisible, chars: tileControlVisible, tiles: tileControlVisible, print: printControlShown, sort: sortControlVisible, strata: strataControlVisible, time: slitControlVisible,
+  vhs: signalControlVisible, drop: signalControlVisible, crt: signalControlVisible, jpeg: signalControlVisible, databend: signalControlVisible,
+  pop: depthControlVisible, raster: depthControlVisible, cloud: depthControlVisible, neon: depthControlVisible, rays: depthControlVisible, ...Object.fromEntries(EXTRAS.map(e => [e.id, extraControlVisible])),
+};
+/** The settings that do something in the effect's present mode, judged as if it were faded in. */
+function inUse(layer: Layer, effect: FinishEffect): (key: string) => boolean {
+  const test = IN_USE[effect.id], amount = finishAmount(effect);
+  const seen = amount && !(layer.params[amount.key] ?? 0) ? { ...layer, params: { ...layer.params, [amount.key]: amount.usual } } : layer;
+  return key => !test || key === amount?.key || test(seen, key);
+}
+
 /** A setting's name on its own effect, where "Mirror segments" need only say Segments. */
 export function shortName(label: string, device: DeviceId): string {
   const [first, ...rest] = label.split(' '), own = effectOf(device);
-  if (!own || !rest.length || !own.label.toLowerCase().split(' ').includes(first.toLowerCase())) return label;
+  if (!own || !rest.length || !own.label.toLowerCase().split(' ').some(word => word === first.toLowerCase() || word === `${first.toLowerCase()}s`)) return label;
   const name = rest.join(' ');
   return name[0].toUpperCase() + name.slice(1);
 }
+/** The name a changed set is kept under: an instrument's kind, or the effect. */
 export const setName = (layer: Layer, device: DeviceId): string => device === 'src' ? layer.kind : device === 'layer' ? 'layer' : `fx.${device}`;
 
 /** The dials as shipped, or as the look's own pins make them. */
 export function readyDials(layer: Layer, device: DeviceId): Dial[] {
   if (device === 'layer') return LAYER_DIALS;
   const effect = effectOf(device), amount = effect && finishAmount(effect);
-  const keys = effect ? [...(amount ? [amount.key] : []), ...(EFFECT_DIALS[effect.id] ?? '').split(' ').filter(Boolean)]
+  const keys = effect ? [...(amount ? [amount.key] : []), ...(EFFECT_DIALS[effect.id] ?? '').split(' ').filter(key => key && inUse(layer, effect)(key))]
     : layer.macros ? layer.macros.pins : [...DEFAULT_PINS[layer.kind], ...TOP_UP[layer.kind] ?? []];
   return keys.slice(0, DIAL_COUNT).map(key => [{ key }]);
 }
@@ -79,11 +102,11 @@ export function readyDials(layer: Layer, device: DeviceId): Dial[] {
 export type DialSets = Readonly<Record<string, Dial[]>>;
 export const dialsOf = (layer: Layer, device: DeviceId, sets: DialSets): Dial[] => sets[setName(layer, device)] ?? readyDials(layer, device);
 
-/** Every setting this device could show, whether or not its amount is up. */
+/** Every setting this device has in its present mode, whether or not its amount is up. */
 export function deviceDefinitions(layer: Layer, device: DeviceId): readonly ParameterDefinition[] {
   if (device === 'layer') return LAYER_SETTINGS;
   const effect = effectOf(device), all = visibleParameterDefinitions(layer);
-  return effect ? all.filter(d => effect.keys.includes(d.key)) : all.filter(d => !EFFECT_KEYS.has(d.key));
+  return effect ? all.filter(d => effect.keys.includes(d.key) && inUse(layer, effect)(d.key)) : all.filter(d => !EFFECT_KEYS.has(d.key));
 }
 /** The device a setting sits on. */
 export const deviceOfKey = (key: string): DeviceId => LAYER_SETTINGS.some(d => d.key === key) ? 'layer' : FINISH_EFFECTS.find(e => e.id !== 'colour' && e.keys.includes(key))?.id ?? 'src';

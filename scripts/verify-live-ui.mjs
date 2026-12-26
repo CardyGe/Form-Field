@@ -1,6 +1,7 @@
 // The Live section in the real desktop app, with Chromium's fake camera.
 // Run after a build: node scripts/verify-live-ui.mjs [--only=effects] (the first check always runs)
 // The artwork window opens as an ordinary window here (STUDIO_LIVE_TEST_WINDOW) so the run does not take over the screen.
+import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
