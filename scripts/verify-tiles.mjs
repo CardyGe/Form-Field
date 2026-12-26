@@ -1,3 +1,4 @@
+import './side-panel.mjs';
 // Real Electron/WebGL checks for the material tile finishes: LED wall, Characters and Tiles.
 // Run: node scripts/verify-tiles.mjs --baseline=<checkout of the commit before them> [--only=neutral,cell,led,char,tile,all-presets,old-file,stack,sheet,preview-cost]
 // --only takes comma-separated name prefixes. Each check prints one PASS or FAIL

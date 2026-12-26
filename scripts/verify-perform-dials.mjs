@@ -153,7 +153,7 @@ try {
     assert.equal(JSON.stringify((await source()).params), zoneOne, 'launching changed a setting');
   });
 } catch (error) {
-  results.push(`FAIL  setup\n      ${String(error.message).split('\n')[0]}`);
+  results.push(`FAIL  setup\n      ${String(error.message).split('\n').slice(0, 6).join(' | ')}`);
   process.exitCode = 1;
 } finally {
   await app.close().catch(() => {});
