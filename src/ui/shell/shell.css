@@ -22,7 +22,9 @@
   .tb-doc input { width: 240px; min-width: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--ff-text); }
   .tb-doc input:hover { box-shadow: 0 1px 0 var(--ff-line2); }
   .tb-doc > span, .tb-doc-line { display: flex; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 11px; color: var(--ff-faint); }
-  .tb-doc-line .project-file { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  /* The save state always shows whole; the file's name gives way to it. */
+  .tb-doc-line .project-file { flex: 0 1 auto; min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .tb-doc-line [role="status"] { flex: none; }
   .tb-doc-line .project-file::after { content: " ·"; }
   .tb-doc .save-failed { color: var(--ff-warn); }
   .tb-gap { flex: 1 1 0; min-width: 0; }

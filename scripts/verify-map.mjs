@@ -774,9 +774,10 @@ try {
     await sleep(1200);
     // Pixels a few pixels either side of the shared edge, down its length: one picture, so they nearly match.
     const pairs = Array.from({ length: 12 }, (_, i) => [[.3 - 4 / 1920, .32 + i * .022], [.3 + 8 / 1920, .32 + i * .022]]).flat();
-    const s = await sample(output, pairs);
-    let close = 0;
-    for (let i = 0; i < s.colours.length; i += 2) if (near(s.colours[i], s.colours[i + 1], 40)) close++;
+    // The shutters move: for a moment one sweeps the edge itself and few pairs match, so the middle of five looks decides.
+    const looks = []; let s;
+    for (let k = 0; k < 5; k++) { s = await sample(output, pairs); looks.push(pairs.filter((_, i) => i % 2 === 0 && near(s.colours[i], s.colours[i + 1], 40)).length); await sleep(500); }
+    const close = looks.sort((a, b) => a - b)[2];
     assert.ok(close >= 9, `only ${close} of 12 pairs match across the edge`);
     assert.ok(s.colours.some(c => !near(c, BLACK, 30)), 'the picture is black');
   });
