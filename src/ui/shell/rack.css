@@ -198,7 +198,7 @@
   .rk .swatch[aria-checked="true"] { outline: 2px solid var(--ff-text); outline-offset: -2px; }
 
   /* A choice is a bar too: its name, then what is chosen. Its list opens from anywhere on it. */
-  .rk .stacked-label { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 6px; padding-left: 6px; cursor: pointer; container-type: inline-size; }
+  .rk .stacked-label { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 4px; padding-left: 6px; cursor: pointer; container-type: inline-size; }
   .rk .stacked-label:hover { background: color-mix(in oklab, var(--ff-text) 13%, var(--ff-panel)); }
   .rk .stacked-label > span { min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
   .rk .stacked-label select { width: 100%; min-width: 0; margin: 0; height: 24px; min-height: 0; padding: 0 16px 0 0; border: 0; border-radius: 0; background-color: transparent; background-position: calc(100% - 9px) 50%, calc(100% - 4px) 50%; color: var(--dev); font-size: 12px; font-weight: 500; text-align: right; text-align-last: right; text-overflow: ellipsis; }

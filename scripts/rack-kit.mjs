@@ -23,6 +23,8 @@ export async function openRack(name, { midi = false } = {}) {
     await page.reload();
   }
   await page.getByText('Export engine ready', { exact: true }).waitFor();
+  // The Mac's own mouse passing over the window would cut a pretended drag short. Pretended ones still arrive.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.setIgnoreMouseEvents(true)));
   const size = async (width, height) => { await page.setViewportSize({ width, height }); await page.waitForTimeout(150); };
   /** Puts a look on screen: an instrument, with effects at a share of their amount. */
   const look = async (kind, effects = [], share = .5) => {
