@@ -178,7 +178,7 @@
   .rk .parameter-label input[type="number"]::-webkit-inner-spin-button { display: none; }
   .rk .parameter-label input[type="number"]:focus { border-color: var(--ff-edge); background: var(--ff-bg); }
   .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: color-mix(in oklab, var(--dev) 34%, var(--ff-panel)); position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; background: linear-gradient(to right, transparent var(--from, 0%), var(--ctl-fill) var(--from, 0%) var(--to, 0%), transparent var(--to, 0%)); }
-  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: color-mix(in oklab, var(--dev) 42%, var(--ff-panel)); }
+  .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: color-mix(in oklab, var(--dev) 36%, var(--ff-panel)); }
   .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rk .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 2px; height: 5px; margin-top: 19px; border-radius: 0; background: var(--dev); }
   .rk .parameter:has(input[type="range"]:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: -1px; border-radius: 2px; }
   .rk :is(.mod-button, .sound-button) { display: none; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); }
@@ -198,7 +198,7 @@
 
   /* A choice is a bar too: its name, then what is chosen. Its list opens from anywhere on it. */
   .rk .stacked-label { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 4px; padding-left: 6px; cursor: pointer; }
-  .rk .stacked-label:hover { background: color-mix(in oklab, var(--ff-text) 13%, var(--ff-panel)); }
+  .rk .stacked-label:hover { background: color-mix(in oklab, var(--ff-text) 11%, var(--ff-panel)); }
   .rk .stacked-label > span { min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
   .rk .stacked-label select { width: 100%; min-width: 0; margin: 0; height: 24px; min-height: 0; padding: 0 16px 0 0; border: 0; border-radius: 0; background-color: transparent; background-position: calc(100% - 9px) 50%, calc(100% - 4px) 50%; color: var(--dev); font-size: 12px; font-weight: 500; text-align: right; text-align-last: right; text-overflow: ellipsis; }
   /* Folded small, the arrow gives its room to the value. */

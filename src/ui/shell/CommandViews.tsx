@@ -8,6 +8,7 @@ import { handContext } from '../../commands/search';
 import { CommandSearch } from './CommandSearch';
 import MidiOverlay from '../MidiOverlay';
 import { KnobPinMenu } from '../KnobPinMenu';
+import { toggleColours } from './ColourMenu';
 import { ShortcutSheet } from './ShortcutSheet';
 
 /** A command run by hand (search or the menu): pressed, and a held one let go at once. */
@@ -37,7 +38,7 @@ export function CommandViews({ menuContext = '' }: { menuContext?: string }) {
     setOpen(kind);
   };
   const api = useRef({} as ViewApi).current;
-  Object.assign(api, { search: () => toggle('search'), shortcuts: () => toggle('sheet') } satisfies ViewApi);
+  Object.assign(api, { search: () => toggle('search'), shortcuts: () => toggle('sheet'), colours: toggleColours } satisfies ViewApi);
   useCommands(viewCommands(api), [api]);
 
   useLayoutEffect(() => {

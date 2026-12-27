@@ -6,6 +6,7 @@ import { currentShow, onShowChange } from '../useMap';
 import { ReactDevices } from '../ReactControls';
 import { setOverlayOpen } from '../midi-follow-store';
 import { useEngineTicks } from './Clock';
+import { onScheme, scheme } from '../scheme';
 
 /** The four bands, in the order they are drawn: the same signals the Map and Studio meters read. */
 const BANDS = ['audio.level', 'audio.bass', 'audio.mids', 'audio.highs'] as const;
@@ -26,6 +27,7 @@ function midiShown(engine: ReactivityEngine): MidiShown {
 export function SoundMidi({ linked }: { /** The composition open in Create has a link that listens to sound. */ linked: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const meter = useMemo(() => new MeterStore(), []);
+  const colours = useSyncExternalStore(onScheme, scheme);
   const [midi, setMidi] = useState<MidiShown>(NO_MIDI);
   const [open, setOpen] = useState(false);
   // The top bar clips what overflows it, so the menu is placed on the window from the button.
@@ -81,7 +83,7 @@ export function SoundMidi({ linked }: { /** The composition open in Create has a
     };
     draw();
     return meter.subscribe(draw);
-  }, [meter]);
+  }, [meter, colours]);
 
   const waiting = wantsSound && noInput;
   return <div className="tb-sound" ref={box}>

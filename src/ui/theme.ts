@@ -82,7 +82,7 @@ export function makeTheme({ base, accent, contrast = 0.5 }: ThemeInput): Theme {
   const b = hexToOklch(base);
   const dark = b.l < 0.6;
   const dir: 1 | -1 = dark ? 1 : -1;
-  const neutral = (l: number, chroma = Math.min(b.c, 0.02)): Oklch => ({ l: clamp01(l), c: chroma, h: b.h });
+  const neutral = (l: number, chroma = Math.min(b.c, 0.045)): Oklch => ({ l: clamp01(l), c: chroma, h: b.h });
   const step = 0.025 + 0.03 * k;
 
   // Never pure black or white: keep the background inside a soft band.

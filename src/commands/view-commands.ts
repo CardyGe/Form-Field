@@ -8,6 +8,8 @@ export interface ViewApi {
   search(): void;
   /** Opens the shortcut sheet, or closes it when it is open. */
   shortcuts(): void;
+  /** Opens the app's colour schemes, or closes them. */
+  colours(): void;
 }
 
 /** What the workspace keys ask App to do: exactly what the header's Section buttons do, and the library panel docked on all four. */
@@ -27,6 +29,8 @@ export function viewCommands(api: ViewApi): Command[] {
     // inText: ⌘K opens the search from a text field too, and closes it from its own field.
     { id: 'view.search', title: 'Search', group: 'View', keys: ['Mod+K'], when: notExporting, inText: true, aliases: ['Commands'], run: () => api.search() },
     { id: 'view.midimap', title: 'MIDI map', group: 'View', keys: ['Shift+Mod+M'], when: notExporting, aliases: ['MIDI', 'Controller', 'Knobs'], run: () => toggleOverlay() },
+    // The top bar holds the menu, and Create's focus mode has no top bar.
+    { id: 'view.colours', title: 'Colours', group: 'View', keys: [], when: c => notExporting(c) && !(c.workspace === 'studio' && c.focusMode), aliases: ['Colors', 'Theme', 'Scheme', 'Appearance', 'Dark'], run: () => api.colours() },
     { id: 'view.shortcuts', title: 'Shortcuts', group: 'View', keys: ['?'], when: notExporting, aliases: ['Keys', 'Help'], inText: true, run: (_c, _down, e) => { if (e && viewKeyBlocked(e.target)) return false; api.shortcuts(); } },
   ];
 }

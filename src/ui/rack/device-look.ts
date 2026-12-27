@@ -14,7 +14,7 @@ export function paletteAccent(palette: readonly string[]): string {
   if (!colours.length) return '#f2efec';
   const lively = (c: number[]) => (Math.max(...c) - Math.min(...c)) * (.4 + Math.max(...c));
   let rgb = colours.reduce((best, c) => lively(c) > lively(best) ? c : best);
-  for (let i = 0; i < 20 && brightness(rgb) < .3; i++) rgb = rgb.map(c => c + (1 - c) * .12);
+  for (let i = 0; i < 20 && brightness(rgb) < .4; i++) rgb = rgb.map(c => c + (1 - c) * .12);
   return `#${rgb.map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
 }
 /** Each effect a shade of its own around its group's colour. */
@@ -24,5 +24,5 @@ const SHADES = new Map(FINISH_EFFECTS.map(effect => {
 }));
 export const faceOf = (layer: Layer, device: DeviceId): Face | undefined => FACES[device === 'src' ? layer.kind : device];
 export function accentOf(layer: Layer, device: DeviceId): string {
-  return faceOf(layer, device)?.accent ?? (SHADES.get(device) ?? (device === 'layer' ? '#f2efec' : paletteAccent(layer.palette)));
+  return faceOf(layer, device)?.accent ?? (SHADES.get(device) ?? (device === 'layer' ? '#c9c5c0' : paletteAccent(layer.palette)));
 }

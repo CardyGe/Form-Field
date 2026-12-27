@@ -4,6 +4,7 @@ import { mapStatus, onMapStatus } from '../useMap';
 import { useCommandContext, useRegistry } from '../../commands/CommandProvider';
 import { handContext } from '../../commands/search';
 import { Clock } from './Clock';
+import { ColourMenu } from './ColourMenu';
 import { SoundMidi } from './SoundMidi';
 import { ProjectorStatus } from './ProjectorStatus';
 
@@ -58,7 +59,7 @@ export function TopBar({ mode, exporting, studio, tools, linked, onSwitch }: { /
   usePointerClicksKeepKeys();
   return <header className="top-bar">
     <div className="tb-group tb-lead">
-      <div className="tb-brand"><span className="tb-mark" aria-hidden="true">f</span><span className="tb-brand-name">Form &amp; Field</span></div>
+      <ColourMenu />
       <nav className="tb-tabs" role="group" aria-label="Workspace">
         {TABS.map(tab => {
           const waits = exporting && tab.id !== 'studio';

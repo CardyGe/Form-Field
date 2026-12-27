@@ -18,7 +18,7 @@ function everything() {
   r.register(meridianCommands({} as MeridianKeyApi));
   r.register(outputCommands({} as OutputKeyApi));
   r.register(workspaceCommands({ go: w => { went.push(w); }, addEffect: () => {}, toggleLibrary: () => { library.push('toggle'); } }));
-  r.register(viewCommands({ search: () => { viewed.push('search'); }, shortcuts: () => { viewed.push('shortcuts'); } }));
+  r.register(viewCommands({ search: () => { viewed.push('search'); }, shortcuts: () => { viewed.push('shortcuts'); }, colours: () => { viewed.push('colours'); } }));
   r.register(mapCommands({} as MapKeyApi));
   r.register(performCommands({} as PerformKeyApi));
   return { r, went, viewed, library };

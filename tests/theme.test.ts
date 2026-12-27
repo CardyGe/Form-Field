@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeTheme, contrastRatio } from '../src/ui/theme';
+import { schemeFrom, SCHEMES, themeOf } from '../src/ui/scheme';
 
 test('theme meets contrast floors at every contrast setting', () => {
   for (const contrast of [0, 0.5, 1]) {
@@ -27,4 +28,20 @@ test('a light theme meets the same floors, so the text moves away from the backg
   const ratio = (a: string, b: string) => contrastRatio(t[a as '--ff-bg'], t[b as '--ff-bg']);
   assert.ok(ratio('--ff-faint', '--ff-raised') >= 4.5);
   assert.ok(ratio('--ff-edge', '--ff-panel') >= 3);
+});
+
+test('every colour scheme can be read, and the first is the look the app has always had', () => {
+  const first = themeOf(SCHEMES[0]);
+  assert.deepEqual([first['--ff-bg'], first['--ff-panel'], first['--ff-raised'], first['--ff-accent']], ['#121110', '#1b1a19', '#242322', '#ff6a2b']);
+  for (const s of SCHEMES) {
+    const t = themeOf(s), ratio = (a: string, b: string) => contrastRatio(t[a as '--ff-bg'], t[b as '--ff-bg']);
+    for (const [a, b, floor] of [['text', 'panel', 7], ['muted', 'panel', 4.5], ['muted', 'raised', 4.5], ['faint', 'raised', 4.5], ['edge', 'panel', 3], ['accent', 'panel', 4.5], ['accent', 'raised', 4.5], ['accent-ink', 'accent', 7], ['live', 'panel', 3], ['warn', 'panel', 3], ['midi', 'panel', 3]] as const)
+      assert.ok(ratio(`--ff-${a}`, `--ff-${b}`) >= floor, `${s.name}: ${a} on ${b} ${ratio(`--ff-${a}`, `--ff-${b}`)}`);
+  }
+  assert.equal(new Set(SCHEMES.map(s => s.id)).size, SCHEMES.length);
+});
+
+test('an unknown saved scheme falls back to the first', () => {
+  for (const id of [null, undefined, 7, 'gone']) assert.equal(schemeFrom(id), SCHEMES[0]);
+  assert.equal(schemeFrom('mono').name, 'Mono');
 });

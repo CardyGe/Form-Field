@@ -15,9 +15,9 @@ import './ui/shell/effects.css';
 import './ui/shell/camera.css';
 import './ui/styles.css';
 import { installSliderGrab } from './ui/slider-grab';
-import { applyTheme, makeTheme } from './ui/theme';
+import { startScheme } from './ui/scheme';
 
-applyTheme(makeTheme({ base: '#121110', accent: '#ff6a2b', contrast: 0.5 }));
+startScheme(location.hash === '#live-output' || location.hash === '#map-output');
 installSliderGrab();
 
 createRoot(document.getElementById('root')!).render(location.hash === '#live-output' ? <LiveOutput /> : location.hash === '#map-output' ? <MapOutput /> : <React.StrictMode><App /></React.StrictMode>);

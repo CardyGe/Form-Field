@@ -81,7 +81,7 @@ export const FACES: Record<string, Face> = {
       return `${half(0, many(v('ringsLow')))}${half(1, many(v('ringsHigh')))}${dot('low', 26, h - 20, 'Sparse end')}${dot('high', w - 26, h - 20, 'Dense end')}${dot('centre', x, y, 'Centre')}`;
     },
     drag: (id, { dx, dy, w, h, v }) => id === 'low' ? { ringsLow: v.ringsLow + dx / 6 } : id === 'high' ? { ringsHigh: v.ringsHigh + dx } : { ringCentreX: v.ringCentreX + dx / w / .8, ringCentreY: v.ringCentreY + dy / h / .8 } },
-  colour: { accent: '#ff5fa2', tint: '#24121c', glass: '#0a0a0a', keys: ['hue', 'saturation', 'exposure'],
+  colour: { accent: '#ff7db4', tint: '#24121c', glass: '#0a0a0a', keys: ['hue', 'saturation', 'exposure'],
     draw(v, w, h) {
       const R = h / 2 - 8, c = R + 14, m = h / 2, a = v('hue') - WHEEL, s = v('saturation') / 2, X = c + R + 24, W = w - X - 16;
       const wheel = count(60, i => { const q = i / 60 * TURN - WHEEL, z = q + TURN / 58; return `<path d="M${c} ${m}L${c + Math.cos(q) * R} ${m + Math.sin(q) * R}A${R} ${R} 0 0 1 ${c + Math.cos(z) * R} ${m + Math.sin(z) * R}Z" fill="hsl(${i * 6} 85% 52%)"/>`; }).join('');

@@ -264,7 +264,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .advanced-controls summary span { color: var(--ff-faint); }
 .parameter-reset { grid-column: 2; grid-row: 1; width: 18px; height: 28px; border: 0; background: transparent; color: var(--ff-muted); padding: 0; cursor: pointer; font-size: 14px; line-height: 18px; }
 .parameter-reset:disabled { opacity: .24; cursor: default; }
-.parameter-reset:focus-visible,.advanced-controls summary:focus-visible { outline: 1px solid #8bd3c0; outline-offset: 2px; }
+.parameter-reset:focus-visible,.advanced-controls summary:focus-visible { outline: 1px solid var(--ff-accent); outline-offset: 2px; }
 
 /* Canvas gestures belong to the selected layer; overlays never intercept input. */
 .preview-host canvas { touch-action: none; outline: none; }
@@ -272,24 +272,24 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .preview-host.pan-ready.interactive canvas { cursor: grab; }
 .preview-host.is-panning.interactive canvas { cursor: grabbing; }
 .preview-host:has(canvas:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: 3px; }
-.canvas-target { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 7px 10px; border: 1px solid #ffffff20; border-radius: 5px; background: #101413dc; color: var(--ff-text); font-size: 11px; line-height: 16px; pointer-events: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-shadow: 0 2px 12px #0002; }
+.canvas-target { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 7px 10px; border: 1px solid #ffffff20; border-radius: 5px; background: color-mix(in srgb, var(--ff-bg) 86%, transparent); color: var(--ff-text); font-size: 11px; line-height: 16px; pointer-events: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-shadow: 0 2px 12px #0002; }
 .canvas-target > span:last-child { color: var(--ff-text); padding-left: 8px; border-left: 1px solid #ffffff28; font-size: 11px; }
 .canvas-target > strong { overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
 .canvas-target > span:last-child { flex-shrink: 0; }
 .canvas-target-dot { width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: var(--ff-accent); box-shadow: 0 0 7px color-mix(in oklab, var(--ff-accent) 25%, transparent); }
 .canvas-target-dot.inactive { background: var(--ff-faint); box-shadow: none; }
 .canvas-interaction-bar { position: absolute; left: 22px; right: 22px; bottom: 19px; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 28px; padding: 0; color: var(--ff-text); pointer-events: none; }
-.canvas-interaction-bar p { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 3px 7px; border: 1px solid #ffffff15; border-radius: 4px; background: #101413de; font-size: 11px; line-height: 20px; opacity: 0; }
+.canvas-interaction-bar p { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 3px 7px; border: 1px solid #ffffff15; border-radius: 4px; background: color-mix(in srgb, var(--ff-bg) 87%, transparent); font-size: 11px; line-height: 20px; opacity: 0; }
 .canvas-interaction-bar kbd { padding: 1px 4px; margin-right: 2px; border: 1px solid var(--ff-line2); border-radius: 3px; font: inherit; color: var(--ff-text); }
 .canvas-interaction-bar.navigation-active kbd { color: var(--ff-accent); border-color: var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 10%, transparent); }
-.canvas-reset { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 64px; min-height: 28px; flex-shrink: 0; padding: 3px 7px; border: 1px solid #ffffff25; border-radius: 4px; color: var(--ff-text); background: #101413e6; font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: auto; }
+.canvas-reset { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 64px; min-height: 28px; flex-shrink: 0; padding: 3px 7px; border: 1px solid #ffffff25; border-radius: 4px; color: var(--ff-text); background: color-mix(in srgb, var(--ff-bg) 90%, transparent); font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: auto; }
 .canvas-reset:hover:not(:disabled) { border-color: var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 7%, transparent); }
 .canvas-reset:disabled { opacity: .6; }
 .canvas-reticle { position: absolute; width: 32px; height: 32px; margin: -16px; border: 1px solid #ffffffa6; border-radius: 50%; box-shadow: 0 0 0 1px #0005; pointer-events: none; }
 .canvas-reticle::before, .canvas-reticle::after { content: ''; position: absolute; background: var(--ff-text); box-shadow: 0 0 1px var(--ff-bg); }
 .canvas-reticle::before { width: 8px; height: 1px; top: 15px; left: 11px; }
 .canvas-reticle::after { width: 1px; height: 8px; top: 11px; left: 15px; }
-.canvas-readout { position: absolute; bottom: 48px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; max-width: calc(100% - 24px); padding: 7px 10px; border: 1px solid #ffffff30; border-radius: 4px; background: #101413ed; color: var(--ff-text); font-size: 11px; pointer-events: none; }
+.canvas-readout { position: absolute; bottom: 48px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; max-width: calc(100% - 24px); padding: 7px 10px; border: 1px solid #ffffff30; border-radius: 4px; background: color-mix(in srgb, var(--ff-bg) 93%, transparent); color: var(--ff-text); font-size: 11px; pointer-events: none; }
 .canvas-readout > span { display: flex; align-items: center; gap: 8px; }
 .canvas-readout b { color: var(--ff-accent); font-weight: 400; }
 .canvas-readout strong { min-width: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -426,7 +426,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .finish-card:disabled { opacity: .45; cursor: not-allowed; }
 .preview-host canvas.tile-preview { position: absolute; inset: 0; margin: auto; pointer-events: none; }
 .preview-host canvas.tile-preview[hidden] { display: none; }
-.preview-stage .tiled-view { position: absolute; top: 10px; right: 22px; z-index: 2; margin: 0; padding: 4px 8px; border: 1px solid #ffffff15; border-radius: 4px; background: #101413de; font-size: 11px; color: var(--ff-text); }
+.preview-stage .tiled-view { position: absolute; top: 10px; right: 22px; z-index: 2; margin: 0; padding: 4px 8px; border: 1px solid #ffffff15; border-radius: 4px; background: color-mix(in srgb, var(--ff-bg) 87%, transparent); font-size: 11px; color: var(--ff-text); }
 
 /* Live: a separate screen over the studio. */
 .mode-switch { display: inline-flex; border: 1px solid var(--ff-line2); border-radius: 5px; overflow: hidden; flex-shrink: 0; }
