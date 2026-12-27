@@ -4,6 +4,7 @@
 // Escape, hover, the drag threshold, one-press corners, marks on the wall, and coming back to Map.
 // Run: npm run test:map   (builds first). Uses a throwaway user-data folder under work/map/.
 // Writes work/map/output-rectangle.png and work/map/output-blackout.png for review by eye.
+import { openDevice, openSection, settingsOnly } from './rack-kit.mjs';
 import './side-panel.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -22,13 +23,6 @@ const playLook = async (page, value) => {
   if (value === 'video') { await lib.getByRole('button', { name: 'Media', exact: true }).click(); await lib.getByRole('button', { name: 'Video', exact: true }).click(); return; }
   await lib.getByRole('button', { name: 'All', exact: true }).click();
   await lib.locator(`.lib-item[data-look="${value}"]`).click();
-};
-// Details has Shape, Look and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
-const openSection = async (page, id) => {
-  const tab = { reacts: /^Sound/, effect: /^Look$/, live: /^Look$/ }[id] ?? /^Shape$/;
-  const button = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: tab });
-  if (await button.count()) await button.click();
-  await page.evaluate(id => { const d = document.querySelector(`details[data-section="${id}"]`); if (d && !d.open) d.open = true; }, id);
 };
 
 
@@ -92,7 +86,7 @@ const OUTSIDE = [[.1, .1], [.15, .5], [.8, .8], [.425, .1], [.425, .85], [.9, .4
 
 try {
   const studio = await app.firstWindow();
-  studio.on('pageerror', e => errors.push(String(e)));
+  studio.on('pageerror', e => errors.push(String(e))); settingsOnly(studio);
   await studio.setViewportSize({ width: 1500, height: 900 }).catch(() => {});
   // Studio's own composition, to check later that editing a shape in Studio never replaces it.
   const projectName = () => studio.getByLabel('Project name', { exact: true }).inputValue();
@@ -703,7 +697,6 @@ try {
     await tool('Rectangle'); await dragOn([.2, .2], [.6, .6]);
     await tool('Select'); await asColour();
     await openSection(studio, 'shape');
-    await studio.locator('.map-grid-tool summary').click();
     await studio.getByLabel('Grid gap', { exact: true }).fill('60');
     await studio.getByRole('button', { name: 'Make grid', exact: true }).click();
     await studio.locator('.map-group-row').waitFor();
@@ -845,7 +838,6 @@ try {
     const points = Array.from({ length: 64 }, (_, i) => [.21 + (i % 8) * .054, .21 + Math.floor(i / 8) * .054]);
     const before = await sample(output, points);
     await openSection(studio, 'shape');
-    await studio.locator('.map-grid-tool summary').click();
     assert.equal(await studio.getByLabel('One picture across the cells', { exact: true }).isChecked(), true);
     await studio.getByLabel('Grid gap', { exact: true }).fill('0');
     await studio.getByRole('button', { name: 'Make grid', exact: true }).click();
@@ -1085,18 +1077,17 @@ try {
     const light = async () => { let sum = 0; for (const c of (await sample(output, [[.24, .24], [.46, .24], [.24, .46], [.46, .46]])).colours) sum += c[0] + c[1] + c[2]; return sum; };
     await openSection(studio, 'live');
     await sleep(500); const before = await light();
-    await studio.getByRole('group', { name: 'Look and effects' }).getByRole('button', { name: 'Effects', exact: true }).click();
     await studio.screenshot({ path: path.join(out, 'live-card-effects.png') });
-    await studio.getByRole('button', { name: 'Add effect', exact: true }).click();
+    await studio.getByRole('button', { name: /Effect$/ }).click();
     await studio.getByRole('menuitem', { name: /^Colour/ }).or(studio.getByRole('button', { name: 'Add Colour', exact: true })).first().click();
+    await openDevice(studio, 'colour');
     await studio.getByRole('slider', { name: 'Exposure', exact: true }).fill('0.25');
     let during = before; for (let i = 0; i < 80 && during > before * .75; i++) { await sleep(100); during = await light(); }
     await studio.screenshot({ path: path.join(out, 'live-card-effect-on.png') });
     assert.ok(during < before * .75, `the wall did not darken: ${before} to ${during}`);
-    await studio.getByRole('button', { name: 'Remove the Colour effect', exact: true }).click();
+    await studio.getByRole('button', { name: 'Remove Colour', exact: true }).click();
     let after = during; for (let i = 0; i < 50 && after < before * .85; i++) { await sleep(100); after = await light(); }
     assert.ok(after > before * .85, `the wall did not come back: ${before}, ${during}, ${after}`);
-    await studio.getByRole('group', { name: 'Look and effects' }).getByRole('button', { name: /^(Look|Settings)$/ }).click();
   });
 
   await check('with nothing using Live, the wall lets Live (and its camera) go', async () => {
@@ -1107,7 +1098,7 @@ try {
   });
 
   // Map sound pass: the Look tab's own settings, its ∿, the Show popover and the strip.
-  const effectSlider = () => studio.locator('.map-effect-settings .parameter:has(.param-link-button) input[type="range"]').first();
+  const effectSlider = () => studio.locator('#device-rack [data-device="src"] .parameter:has(.param-link-button) input[type="range"]:visible').first();
   await check('a Look-tab slider moved with the output open changes the effect without preparing it again, as one undo step', async () => {
     await clearStage();
     await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]);
@@ -1133,13 +1124,13 @@ try {
     assert.equal(await output.evaluate(() => JSON.stringify(window.__mapStats.prepares)), prepares, 'the effect was prepared again');
     assert.ok(((await wallStats()).adjusted ?? 0) > adjustedBefore, 'the wall never took the new setting');
     await studio.getByRole('button', { name: 'Undo', exact: true }).click();
-    await studio.waitForFunction(([l, v]) => document.querySelector(`.map-effect-settings input[type="range"][aria-label="${l}"]`)?.value === v, [label, start], { timeout: 3000 })
+    await studio.waitForFunction(([l, v]) => document.querySelector(`#device-rack [data-device="src"] input[type="range"][aria-label="${l}"]`)?.value === v, [label, start], { timeout: 3000 })
       .catch(async () => { throw new Error(`one Undo left ${label} at ${await effectSlider().inputValue()}, not ${start}`); });
   });
 
   await check('∿ on an Effect setting, with the test beat, moves that setting on the wall', async () => {
     await openSection(studio, 'effect');
-    const row = studio.locator('.map-effect-settings .parameter:has(.param-link-button)').first();
+    const row = studio.locator('#device-rack [data-device="src"] .parameter:has(.param-link-button):visible').first();
     await row.locator('.param-link-button').click();
     await studio.getByRole('menuitem', { name: 'Sound', exact: true }).click();
     await reactReady();
@@ -1153,7 +1144,7 @@ try {
 
   await check('a setting that only changes by restarting has its ∿ greyed, with the reason', async () => {
     await openSection(studio, 'effect');
-    const greyed = studio.locator('.map-effect-settings .react-to.disabled[aria-label*="restarts the effect"]');
+    const greyed = studio.locator('#device-rack [data-device="src"] .react-to.disabled[aria-label*="restarts the effect"]');
     assert.ok(await greyed.count() >= 1, 'no greyed ∿ with the restarts note');
   });
 
@@ -1301,7 +1292,6 @@ try {
     await playLook(studio, 'preset:porcelain-shutters');
     await output.waitForFunction(() => Object.keys(window.__mapStats?.prepares ?? {}).length === 1, null, { timeout: 15000 });
     await openSection(studio, 'shape');
-    await studio.locator('.map-grid-tool summary').click();
     await studio.getByLabel('Grid gap', { exact: true }).fill('0');
     await studio.getByRole('button', { name: 'Make grid', exact: true }).click();
     await studio.locator('.map-group-row').waitFor();
@@ -1403,90 +1393,69 @@ try {
     await react('testBeat', false);
   });
 
-  await check('Effects in the Look tab lists Studio’s effects, and Opacity there dims the effect on the wall', async () => {
-    await clearStage();
-    await tool('Rectangle'); await dragOn([.2, .2], [.6, .6]);
-    await tool('Select');
-    await playLook(studio, 'preset:porcelain-shutters');
-    await openSection(studio, 'effect');
-    const settings = studio.locator('.map-effect-settings');
-    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Effects', exact: true }).click();
-    const tile = name => studio.locator('.fx-add').and(studio.getByRole('button', { name: `Add ${name}`, exact: true }));
-    await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
-    for (const name of ['Colour', 'Tone', 'Glow', 'Feedback']) { await tile(name).waitFor(); }
-    assert.equal(await settings.getByRole('slider', { name: 'Opacity', exact: true }).count(), 1, 'Effects keeps Opacity on its list');
-    // One effect opens at a time, so the list never shows every setting.
-    assert.ok(await settings.locator('.parameter').count() < 3, 'Effects lists every setting at once');
+  const rack = studio.locator('#device-rack'), device = id => rack.locator(`[data-device="${id}"]`), IDS = { Mirror: 'mirror', 'LED wall': 'led', 'Pixel sort': 'sort', VHS: 'vhs', Dropout: 'drop', CRT: 'crt', 'JPEG damage': 'jpeg', Databend: 'databend', Strata: 'strata' };
+  const effectTile = name => studio.locator('.fx-add').and(studio.getByRole('button', { name: `Add ${name}`, exact: true }));
+  const withLook = async () => { await clearStage(); await tool('Rectangle'); await dragOn([.2, .2], [.6, .6]); await tool('Select'); await playLook(studio, 'preset:porcelain-shutters'); await openSection(studio, 'effect'); };
+  await check('+ Effect in the rack shows the library’s effects, and Opacity under Plays dims the instrument on the wall', async () => {
+    await withLook();
+    await rack.getByRole('button', { name: /Effect$/ }).click();
+    for (const name of ['Colour', 'Tone', 'Glow', 'Feedback']) { await effectTile(name).waitFor(); }
     const brightness = async () => (await sample(output, [[.25, .25], [.4, .4], [.55, .55], [.3, .5], [.5, .3]])).colours.flat().reduce((a, b) => a + b, 0);
     await sleep(1500);
     const before = await brightness();
+    await openDevice(studio, 'plays');
     await slide('Opacity', 0.2);
     await sleep(1500);
     const after = await brightness();
     assert.ok(after < before * 0.7, `Opacity 0.2 left the wall at ${after} of ${before}`);
-    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Settings', exact: true }).click();
   });
 
-  await check('Effects in the Look tab: dragging one to another place never restarts the look, and the drag is one undo step', async () => {
-    await clearStage();
-    await tool('Rectangle'); await dragOn([.2, .2], [.6, .6]);
-    await tool('Select');
-    await playLook(studio, 'preset:porcelain-shutters');
-    await openSection(studio, 'effect');
-    const settings = studio.locator('.map-effect-settings'), row = name => settings.getByRole('button', { name: `${name} settings`, exact: true });
-    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Effects', exact: true }).click();
-    await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
-    for (const name of ['Mirror', 'LED wall', 'Pixel sort']) await studio.locator('.fx-add').and(studio.getByRole('button', { name: `Add ${name}`, exact: true })).click();
-    await settings.locator('.finish-row-open[aria-expanded="true"]').click();
-    for (const name of ['Mirror', 'LED wall', 'Pixel sort']) await settings.getByRole('switch', { name: `${name} on`, exact: true }).click();
-    const order = () => settings.locator('.finish-row-open').allTextContents(), usual = ['Mirror', 'Pixel sort', 'LED wall'], moved = ['Pixel sort', 'LED wall', 'Mirror'];
+  await check('Effects in the rack: dragging one to another place never restarts the look, and the drag is one undo step', async () => {
+    await withLook();
+    await rack.getByRole('button', { name: /Effect$/ }).click();
+    const used = ['Mirror', 'LED wall', 'Pixel sort'];
+    for (const name of used) await effectTile(name).click();
+    for (const name of used) { const d = await openDevice(studio, IDS[name]); await d.locator('input[type="range"]').first().fill('60'); }
+    const order = () => rack.locator('[data-device]').evaluateAll((all, ids) => all.map(e => e.dataset.device).filter(id => ids.includes(id)), used.map(n => IDS[n])), usual = ['mirror', 'sort', 'led'], moved = ['sort', 'led', 'mirror'];
     assert.deepEqual(await order(), usual);
     await sleep(2500);
-    const prepares = () => output.evaluate(() => JSON.stringify(window.__mapStats.prepares));
-    const before = await prepares(), from = await row('Mirror').boundingBox(), to = await row('LED wall').boundingBox();
+    const prepares = () => output.evaluate(() => JSON.stringify(window.__mapStats.prepares)), name = id => device(id).locator('.rk-name');
+    const open = () => rack.locator('.rk.open').evaluateAll(all => all.map(e => e.dataset.device).sort()), wereOpen = await open();
+    const before = await prepares(), from = await name('mirror').boundingBox(), to = await device('led').boundingBox();
     const film = output.evaluate(() => new Promise(done => {
       const c = document.querySelector('canvas'), x = new OffscreenCanvas(64, 36).getContext('2d', { willReadFrequently: true }), t0 = performance.now(), light = [];
       const go = () => { x.drawImage(c, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let n = 0; for (let i = 0; i < d.length; i++) if (i % 4 < 3) n += d[i]; light.push(n / d.length); if (performance.now() - t0 < 3000) requestAnimationFrame(go); else done(light); };
       go();
     }));
     await sleep(500);
-    await studio.mouse.move(from.x + 60, from.y + 16); await studio.mouse.down();
-    await studio.mouse.move(to.x + 60, to.y + to.height - 4, { steps: 10 }); await studio.mouse.up();
+    await studio.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await studio.mouse.down();
+    await studio.mouse.move(to.x + to.width - 4, from.y + from.height / 2, { steps: 10 }); await studio.mouse.up();
     await sleep(200);
     assert.deepEqual(await order(), moved);
-    assert.equal(await settings.locator('.finish-row-open[aria-expanded="true"]').count(), 0, 'The end of a drag opens nothing');
+    assert.equal((await open()).includes('mirror'), wereOpen.includes('mirror'), 'The end of a drag folds or opens what was dragged');
     const light = await film;
     assert.ok(Math.min(...light) > light[0] * .5, `The wall fell from ${light[0]} to ${Math.min(...light)} during the move`);
     assert.equal(await prepares(), before, 'The look was prepared again');
     await studio.keyboard.press('Meta+z'); await sleep(200);
     assert.deepEqual(await order(), usual, 'One undo takes the whole drag back');
-    await row('Mirror').focus(); await studio.keyboard.press('Alt+ArrowDown'); await sleep(200);
-    assert.deepEqual(await order(), ['Pixel sort', 'Mirror', 'LED wall']);
-    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Settings', exact: true }).click();
+    await name('mirror').focus(); await studio.keyboard.press('Alt+ArrowRight'); await sleep(200);
+    assert.deepEqual(await order(), ['sort', 'mirror', 'led']);
   });
 
-  await check('Effects in the Look tab: every choice, slider and number box is disabled while the shape is locked', async () => {
-    await clearStage();
-    await tool('Rectangle'); await dragOn([.2, .2], [.6, .6]);
-    await tool('Select');
-    await playLook(studio, 'preset:porcelain-shutters');
-    await openSection(studio, 'effect');
-    const settings = studio.locator('.map-effect-settings');
-    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Effects', exact: true }).click();
-    await settings.getByRole('button', { name: 'Add effect', exact: true }).click();
+  await check('Effects in the rack: every choice, slider and number box is disabled while the shape is locked', async () => {
+    await withLook();
+    await rack.getByRole('button', { name: /Effect$/ }).click();
     const names = ['VHS', 'Dropout', 'CRT', 'JPEG damage', 'Databend', 'Pixel sort', 'Strata'];
-    for (const name of names) await studio.locator('.fx-add').and(studio.getByRole('button', { name: `Add ${name}`, exact: true })).click();
-    await settings.locator('.finish-row-open[aria-expanded="true"]').click();
+    for (const name of names) await effectTile(name).click();
     await studio.getByRole('button', { name: 'Lock Shape 1' }).click();
     assert.ok(await studio.locator('.fx-add').evaluateAll(all => all.length > 0 && all.every(e => e.disabled)), 'The library adds nothing to a locked shape');
     // Every control each effect shows at its defaults once added: sliders (each with its number box) and choices.
     // The counts keep the check from passing on an empty panel, for effects with no choices too.
     const least = { VHS: [7, 0], Dropout: [4, 1], CRT: [7, 2], 'JPEG damage': [5, 0], Databend: [5, 2], 'Pixel sort': [6, 2], Strata: [7, 1] };
     for (const name of names) {
-      await settings.getByRole('button', { name: `${name} settings`, exact: true }).click();
-      const [sliders, choices] = least[name];
+      const settings = await openDevice(studio, IDS[name], { all: true }), [sliders, choices] = least[name];
       const selects = settings.locator('select'), ranges = settings.locator('input[type="range"]'), numbers = settings.locator('input[type="number"]');
-      assert.ok(await selects.count() >= choices, `${name} shows its ${choices} choices (found ${await selects.count()})`);
+      assert.ok(await selects.count() >= choices, `${name} shows its ${choices} choices (found ${await selects.count()} in ${await settings.evaluate(e => e.className + e.innerText)})`);
       assert.ok(await ranges.count() >= sliders, `${name} shows its ${sliders} sliders (found ${await ranges.count()})`);
       assert.ok(await numbers.count() >= sliders, `${name} shows a number box for each of its ${sliders} sliders (found ${await numbers.count()})`);
       if (name === 'Pixel sort') assert.ok(await settings.getByRole('switch').count() >= 2, 'Pixel sort shows its 2 switches');
@@ -1494,10 +1463,8 @@ try {
         const open = await list.evaluateAll(all => all.filter(e => !(e.disabled || !!e.closest('fieldset:disabled'))).map(e => e.getAttribute('aria-label') || e.tagName));
         assert.deepEqual(open, [], `${name} has a ${what} that is not disabled while locked: ${open.join(', ')}`);
       }
-      await settings.getByRole('button', { name: `${name} settings`, exact: true }).click();
     }
     await studio.getByRole('button', { name: 'Unlock Shape 1' }).click();
-    await studio.locator('.map-effect-parts').getByRole('button', { name: 'Settings', exact: true }).click();
   });
 
   await check('Escape in the output window leaves it open; B there toggles Blackout; Close output closes it', async () => {
@@ -1546,7 +1513,7 @@ try {
     // Live in Map: a slider moved in Map's Live card is the Live screen's own setting.
     await studio.waitForFunction(() => document.querySelector('input[aria-label="Movement response"]')?.value === '2.5', null, { timeout: 5000 })
       .catch(async () => { throw new Error(`the Live screen shows ${await studio.getByLabel('Movement response', { exact: true }).inputValue()}, not the 2.5 set in Map`); });
-    await studio.locator('details.live-react > summary').click();
+    await openDevice(studio, 'sound');
     await studio.getByRole('button', { name: 'Glow on the beat' }).click();
     await reactReady();
     await react('testBeat', true);

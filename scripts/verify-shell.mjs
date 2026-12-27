@@ -4,6 +4,7 @@
 // B is Blackout on every screen except while typing, and on the projector window; Escape never closes a projector window.
 // Space is Tap in Map and Perform even after a toolbar button was clicked: a clicked toolbar button never keeps the focus.
 // Writes a screenshot of each screen to the same folder.
+import { openDevice } from './rack-kit.mjs';
 import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -764,9 +765,7 @@ try {
     await waitFor(async () => !(await view()).running, 'the show to end');
     await go('Map'); await shown('Map');
     await page.getByRole('region', { name: 'Map', exact: true }).getByRole('button', { name: 'Shape 1', exact: true }).click();
-    const panels = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ });
-    if (await panels.count()) await panels.click();
-    await page.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
+    await openDevice(page, 'plays');
     // Looks on the Details card makes the shape the library's target: the header names it, and a click on a tile fills it.
     await page.getByRole('button', { name: 'Looks', exact: true }).click();
     assert.equal((await panel().locator('.lib-target').textContent()).trim(), 'Shape 1', 'the library header does not name the shape');
@@ -937,7 +936,7 @@ try {
       await hold(tile(`look:${lookId}`), ...at(.25, .4));
       await until(async () => (await win.locator('main.map-stage').getAttribute('class')).includes('drop-over'), 'the stage to be drop-over above the shape', 3000);
       assert.equal(await win.locator('.map-row.drop-ok').count(), 1, 'the shape\'s row is not lit');
-      assert.equal(await win.locator('.map-inspector').evaluate(el => getComputedStyle(el).opacity), '0.6', 'the details did not step back');
+      assert.equal(await win.locator('#device-rack').evaluate(el => getComputedStyle(el).opacity), '0.6', 'the devices did not step back');
       await win.screenshot({ path: path.join(shots, 'drag-map.png') });
       await win.mouse.up();
       await until(async () => (await show()).shapes[0].sourceId === lookId, 'the rectangle to play the look');
@@ -1046,7 +1045,7 @@ try {
       wall.on('pageerror', e => createErrors.push(`output: ${e}`));
       await win.getByRole('button', { name: 'Close output', exact: true }).waitFor();
       await win.locator('.map-row').first().click();
-      await win.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: 'Look', exact: true }).click();
+      await openDevice(win, 'plays');
       await win.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
       await win.getByRole('button', { name: 'Back to Map', exact: true }).waitFor();
       await tile(`look:${lookId}`).click();

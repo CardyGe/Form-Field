@@ -11,7 +11,7 @@ export const PANEL = { column: 156, gap: 6, pad: 8 } as const;
 export const panelWidth = (columns: number): number => columns * (PANEL.column + PANEL.gap) - PANEL.gap + PANEL.pad;
 
 /** Settings that belong together, under their name. `extra`: seldom touched, so they show with the device's + button. Untitled where its device already says it. */
-export function Group({ title, extra, untitled, children }: { title: string; extra?: boolean; untitled?: boolean; children: ReactNode }) { return <section className={`rk-sec${extra ? ' rk-extra' : ''}`} aria-label={title}>{!untitled && <h4>{title}</h4>}{children}</section>; }
+export function Group({ title, extra, untitled, children }: { title: string; extra?: boolean; untitled?: boolean; children: ReactNode }) { return <section className={`rk-sec${extra ? ' rk-extra' : ''}`} data-group={title}>{!untitled && <h4>{title}</h4>}{children}</section>; }
 const SETTING = ':is(.live-control, .stacked-label, .live-check, .parameter, .map-field)';
 
 interface Props { spec: PanelSpec; open: boolean; selected: boolean; width: number; columns: number; onColumns(columns: number): void; onSelect(): void; onName(selected: boolean): void }

@@ -37,3 +37,23 @@ export async function openRack(name, { midi = false } = {}) {
   const layer = () => page.evaluate(() => window.__studioTest.studioDraft.get().layers.at(-1));
   return { app, page, out, model, errors, size, look, layer, shot: file => page.screenshot({ path: path.join(out, `${file}.png`) }) };
 }
+/** Opens a device in the rack along the foot, on any screen. `all`: with its every setting. */
+export async function openDevice(page, id, { all = false } = {}) {
+  const device = page.locator(`#device-rack [data-device="${id}"]`);
+  await device.waitFor();
+  if (await device.evaluate(el => el.classList.contains('strip'))) await device.locator('.rk-name').click();
+  const more = device.locator('.rk-more');
+  if (all && await more.count() && await more.textContent() !== 'Less') await more.click();
+  return device;
+}
+/** Map's settings by what they are about: which devices have them, the one that must be open last. */
+const MAP_DEVICES = { shape: ['shape'], group: ['shape'], look: ['picture'], edge: ['picture'], placement: ['picture'], reacts: ['sound'], effect: ['src', 'plays'], live: ['source', 'look'] };
+export async function openSection(page, id) {
+  for (const device of MAP_DEVICES[id]) if (id !== 'effect' || await page.locator(`#device-rack [data-device="${device}"]`).count()) await openDevice(page, device);
+}
+/** The dials in the box carry the names of the settings they play: here a name means the setting itself. */
+export function settingsOnly(page) {
+  const not = page.locator(':not(.rk-dial)'), label = page.getByLabel.bind(page), role = page.getByRole.bind(page);
+  page.getByLabel = (...args) => label(...args).and(not);
+  page.getByRole = (name, options) => name === 'slider' ? role(name, options).and(not) : role(name, options);
+}

@@ -98,7 +98,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
       { key: 'noiseFloor', label: 'Noise floor', value: s.noiseFloor, min: NOISE_FLOOR.min, max: NOISE_FLOOR.max, step: .005, reset: NOISE_FLOOR.default, set: noiseFloor => set({ noiseFloor }) },
       side('left', 'Area left', 0), side('right', 'Area right', 1), side('bottom', 'Area bottom', 0), side('top', 'Area top', 1)],
     content: <>
-        <section className="rk-sec" aria-label="Source">
+        <section className="rk-sec">
           <label className="map-field">Source<select aria-label="Source" value={sourceValue} disabled={live.outputOpen && s.source.kind === 'file'} onChange={e => {
             const value = e.target.value;
             if (value === FILE) fileInput.current?.click();
@@ -128,12 +128,12 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
             </div>
           </>}
         </section>
-        <section className="rk-sec" aria-label="Tracking"><h4>Tracking</h4>
+        <section className="rk-sec" data-group="Tracking"><h4>Tracking</h4>
           <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} reset={SENSITIVITY.default} onChange={sensitivity => set({ sensitivity })} react={reactFor('live.sensitivity')} />
           <Slider label="Camera noise floor" short="Noise floor" value={s.noiseFloor} min={NOISE_FLOOR.min} max={NOISE_FLOOR.max} step={.005} reset={NOISE_FLOOR.default} onChange={noiseFloor => set({ noiseFloor })} />
           <LiveCheck help={live.outputOpen ? 'Close the output to adjust tracking.' : 'Camera with movement drawn over it. Only ever shown here.'}><input aria-label="Show tracking" type="checkbox" disabled={live.outputOpen} checked={live.view === 'tracking'} onChange={e => live.setView(e.target.checked ? 'tracking' : 'art')} />Show tracking</LiveCheck>
         </section>
-        {findingPeople && <section className="rk-sec" aria-label="Finding people"><h4>Finding people</h4>
+        {findingPeople && <section className="rk-sec" data-group="Finding people"><h4>Finding people</h4>
           <LiveCheck help={live.outputOpen ? 'Close the output to adjust tracking.' : 'Blue is a person; pink is their outline. Only ever shown here.'}><input aria-label="Show people" type="checkbox" disabled={live.outputOpen} checked={live.view === 'people'} onChange={e => live.setView(e.target.checked ? 'people' : 'art')} />Show people</LiveCheck>
           {countsStill && s.people.ignoreStillSeconds !== null && <Slider label="Ignore still objects" value={s.people.ignoreStillSeconds} min={IGNORE_STILL.min} max={IGNORE_STILL.max} step={1} reset={IGNORE_STILL.default} unit=" s" onChange={v => setPeople({ ignoreStillSeconds: v })} />}
           {countsStill && <LiveCheck help="Off: anything the camera thinks is a person counts, even a poster."><input aria-label="Ignore still objects off" type="checkbox" checked={s.people.ignoreStillSeconds === null} onChange={e => setPeople({ ignoreStillSeconds: e.target.checked ? null : IGNORE_STILL.default })} />Count still objects too</LiveCheck>}
@@ -151,14 +151,14 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
         </section>
     </> },
     { id: 'look', name: LOOK_LABELS[s.look], accent: liveAccent(s), dials: lookDials(s, live.update), content: <>
-      {meridian && <section className="rk-sec" aria-label="Meridian status">
+      {meridian && <section className="rk-sec" data-group="Meridian status">
         <p className="react-status" role="status">{meridian.status}</p>
         {meridian.limiterOn && <p className="react-status">Flash limiter on</p>}
         {meridian.qualityReduced && <p className="react-status" role="status" title="Less bloom, tearing or small detail, to keep the output smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</p>}</section>}
       <LiveLookControls s={s} update={live.update} reactFor={reactFor} onView={() => live.setView('art')} onClear={live.clear} midimix={live.midimix} /></> }];
-  const after: PanelSpec[] = [{ id: 'sound', name: s.links.length ? `Sound ${s.links.length}` : 'Sound', accent: PLAIN, content: <section className="rk-sec" aria-label="Sound and MIDI"><LiveReactSection s={s} links={links} engine={live.engine} /></section> },
+  const after: PanelSpec[] = [{ id: 'sound', name: s.links.length ? `Sound ${s.links.length}` : 'Sound', accent: PLAIN, content: <section className="rk-sec" data-group="Sound and MIDI"><LiveReactSection s={s} links={links} engine={live.engine} /></section> },
     { id: 'output', name: 'Output', accent: PLAIN, content: <>
-      <section className="rk-sec" aria-label="Output">
+      <section className="rk-sec">
         <label className="map-field">Quality<select aria-label="Output quality" value={s.quality} onChange={e => set({ quality: Number(e.target.value) === 720 ? 720 : 1080 })}><option value={1080}>1080p</option><option value={720}>720p, lighter</option></select></label>
         <EffectsOn s={s} update={live.update} /></section>
       {s.look === 'meridian' && <InstallationControls surface="live" display={s.display} />}</> }];

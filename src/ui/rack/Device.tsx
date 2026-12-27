@@ -132,7 +132,9 @@ export function Device(props: DeviceProps) {
     e.preventDefault(); e.stopPropagation();
     if (!e.repeat || by) run();
   };
-  const accent = accentOf(layer, id), value = amount ? readSetting(layer, id, amount.d.key) : 0, moving = !!amount && moves(layer, amount.d.key);
+  const accent = accentOf(layer, id), value = amount ? readSetting(layer, id, amount.d.key) : 0, moving = !!amount && moves(layer, amount.d.key),
+    // A link that adds to the amount leaves it the operator's to set; a movement, or a link that is the amount, does not.
+    held = !!amount && (!!layer.modulations[amount.d.key] || !!layer.links?.some(l => l.on && l.target === amount.d.key && l.mode === 'control'));
   // The amount reads as a share, as its strip and its dial do; a linked one keeps its own units, which the link's mark is drawn in.
   const share = !!amount && !moving && amount.d.max !== 100 ? { ...amount.d, min: amount.d.min / amount.d.max * 100, max: 100, step: 1, default: amount.d.default / amount.d.max * 100 } : null;
   const setAmount = (n: number) => edit(l => writeSetting(l, id, amount!.d.key, n));
@@ -150,7 +152,7 @@ export function Device(props: DeviceProps) {
 
   if (!open) return <section {...root} aria-label={name}>
     {switches}
-    {amount && <div className="rk-upright" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={amount.d} value={value} label={`${name} amount`} disabled={moving || readOnly?.(amount.d)} title={moving ? 'Moving by itself now' : 'Drag up or down · double-click for its usual amount, or for 0'} onChange={setAmount} onDoubleClick={() => { onStart(); setAmount(pressed.current ? 0 : amount.usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>}
+    {amount && <div className="rk-upright" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={amount.d} value={value} label={`${name} amount`} disabled={held || readOnly?.(amount.d)} title={held ? 'Moving by itself now' : 'Drag up or down · double-click for its usual amount, or for 0'} onChange={setAmount} onDoubleClick={() => { onStart(); setAmount(pressed.current ? 0 : amount.usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>}
     {amount && <output>{moving ? <Icon name="wave" size={12} /> : `${Math.round(value / amount.d.max * 100)}%`}</output>}
     {label}
     {tools && <button type="button" className="rk-icon" aria-label={`Remove ${name}`} title="Remove · ⌫" onClick={tools.remove}><Icon name="close" size={12} /></button>}
@@ -164,7 +166,7 @@ export function Device(props: DeviceProps) {
       {tools && !wide && <button type="button" className="rk-icon" aria-pressed={swapping} aria-label={`Swap ${name}`} title="Swap for another effect" onClick={tools.swap}><Icon name="swap" size={14} /></button>}
       <button type="button" className="rk-more" aria-label={wide ? `Show ${name} small` : `Every setting of ${name}`} title={wide ? 'Smaller' : 'Every setting'} onClick={() => onWide(!wide)}>{wide ? 'Less' : hidden ? `+${hidden}` : 'All'}</button>
       {tools && <button type="button" className="rk-icon" aria-label={`Remove ${name}`} title="Remove · ⌫" onClick={tools.remove}><Icon name="close" size={13} /></button>}</header>
-    <RackCells.Provider value={{ scope: `rk-${id}-`, only: null, pick }}>{amount && <div className="rk-amount"><Parameter definition={{ ...(share ?? amount.d), label: id === 'layer' ? 'Opacity' : 'Amount' }} value={share ? value / amount.d.max * 100 : value} animated={!!layer.modulations[amount.d.key]} readOnly={moving || (readOnly?.(amount.d) ?? false)} onChange={n => setAmount(share ? n / 100 * amount.d.max : n)} onAnimate={animate && (() => animate(amount.d.key))} onStart={onStart} onEnd={onEnd} /></div>}</RackCells.Provider>
+    <RackCells.Provider value={{ scope: `rk-${id}-`, only: null, pick }}>{amount && <div className="rk-amount"><Parameter definition={{ ...(share ?? amount.d), label: id === 'layer' ? 'Opacity' : 'Amount' }} value={share ? value / amount.d.max * 100 : value} animated={!!layer.modulations[amount.d.key]} readOnly={held || (readOnly?.(amount.d) ?? false)} onChange={n => setAmount(share ? n / 100 * amount.d.max : n)} onAnimate={animate && (() => animate(amount.d.key))} onStart={onStart} onEnd={onEnd} /></div>}</RackCells.Provider>
     <div className={`rk-body${face && !wide ? ' faced' : ''}${meridian ? ' meridian' : ''}${!wide && beside ? ' beside' : ''}`} style={{ '--columns': columns } as CSSProperties} ref={body}>
       {!wide && face && <FaceView face={face} layer={layer} device={id} w={faceWidth} h={beside ? 204 : id === 'src' ? 100 : 80} edit={edit} onStart={onStart} onEnd={onEnd} />}
       <RackCells.Provider value={cells}><div className={`rk-cells${ownPanel ? '' : ' grouped'}`} style={wide ? { '--columns': heads.across } as CSSProperties : undefined}>{!ownPanel && heads.list.map(h => <h4 key={h.title} className="rk-head" style={{ gridArea: `${h.row + 1} / ${h.col + 1} / auto / span ${h.span}` }}>{h.title}</h4>)}{children}</div></RackCells.Provider>

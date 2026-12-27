@@ -4,6 +4,7 @@
 // Then a short Perform run on the same wall: arm, launch with blends, performance values, and End show.
 // Run: npm run build && node scripts/verify-perform-contexts.mjs [--seconds 60]
 // Uses a throwaway user-data folder under work/perform-contexts/. Writes work/perform-contexts/results.json.
+import { openDevice } from './rack-kit.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -83,9 +84,7 @@ try {
   await studio.getByRole('button', { name: 'Rectangle', exact: true }).click();
   await studio.mouse.move(...at(.02, .03)); await studio.mouse.down(); await studio.mouse.move(...at(.1, .1), { steps: 4 }); await studio.mouse.move(...at(.16, .24), { steps: 4 }); await studio.mouse.up();
   await studio.getByRole('button', { name: 'Select', exact: true }).click();
-  const effect = studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ });
-  if (await effect.count()) await effect.click();
-  await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
+  await openDevice(studio, 'plays');
   // Looks are picked from the library: Looks on the Details card makes the shape the target of a click.
   await studio.getByRole('button', { name: 'Looks', exact: true }).click();
   await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
@@ -104,8 +103,7 @@ try {
     await studio.getByRole('button', { name: 'Rectangle', exact: true }).click();
     await studio.mouse.move(...at(.84, .76)); await studio.mouse.down(); await studio.mouse.move(...at(.9, .85), { steps: 4 }); await studio.mouse.move(...at(.96, .95), { steps: 4 }); await studio.mouse.up();
     await studio.getByRole('button', { name: 'Select', exact: true }).click();
-    if (await effect.count()) await effect.click();
-    await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
+    await openDevice(studio, 'plays');
     await studio.getByRole('button', { name: 'Looks', exact: true }).click();
     await studio.locator('aside.lib').getByRole('button', { name: 'Media', exact: true }).click();
     await studio.locator('aside.lib').getByRole('button', { name: 'Video', exact: true }).click();

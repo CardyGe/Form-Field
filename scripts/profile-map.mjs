@@ -19,7 +19,6 @@ const playLook = async (page, value) => {
   await lib.getByRole('button', { name: 'All', exact: true }).click();
   await lib.locator(`.lib-item[data-look="${value}"]`).click();
 };
-const openSection = (page, id) => page.evaluate(id => { const d = document.querySelector(`details[data-section="${id}"]`); if (d && !d.open) d.open = true; }, id);
 
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

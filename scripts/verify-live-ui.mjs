@@ -2,6 +2,7 @@
 // Run after a build: node scripts/verify-live-ui.mjs [--only=effects] (the first check always runs)
 // The artwork window opens as an ordinary window here (STUDIO_LIVE_TEST_WINDOW) so the run does not take over the screen.
 import './side-panel.mjs';
+import { openDevice, settingsOnly } from './rack-kit.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -24,11 +25,13 @@ let errors = [];
 async function launch(access = 'granted') {
   const app = await electron.launch({ args: [await wrapper(access, access)], env });
   const page = await app.firstWindow();
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(15000); settingsOnly(page);
   errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.getByText('Export engine ready', { exact: true }).waitFor();
+  // Wide enough for every device in the rack to stand open, so each control is where a check looks for it.
+  await page.setViewportSize({ width: 2500, height: 1100 });
   return { app, page };
 }
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7);
@@ -50,7 +53,7 @@ async function lit(page, locator, floor = 24) {
     return count / (data.length / 4);
   }, [png, floor]);
 }
-async function until(read, accept, what, tries = 60, every = 250) { let value; for (let i = 0; i < tries; i++) { value = await read(); if (accept(value)) return value; await new Promise(r => setTimeout(r, every)); } throw new Error(`${what}: last value ${value}`); }
+async function until(read, accept, what, tries = 60, every = 250) { let value; for (let i = 0; i < tries; i++) { value = await read(); if (accept(value)) return value; await new Promise(r => setTimeout(r, every)); } throw new Error(`${what}: last value ${typeof value === "object" ? JSON.stringify(value) : value}`); }
 const live = page => page.getByRole('region', { name: 'Live', exact: true });
 const preview = page => page.getByLabel('Live preview', { exact: true });
 
@@ -61,7 +64,7 @@ try {
   await check('Live opens, finds the camera and paints from its movement', async () => {
     await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
     await live(page).waitFor();
-    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).first().waitFor();
     await until(() => lit(page, preview(page)), v => v > .003, 'preview stayed dark');
     await page.screenshot({ path: path.join(out, 'live.png') });
   });
@@ -135,7 +138,7 @@ try {
     await fs.writeFile(path.join(profile, 'live-settings.json'), '{oops');
     ({ app, page } = await launch());
     await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
-    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).first().waitFor();
     assert.equal(await page.getByLabel('Fade time', { exact: true }).inputValue(), '30');
   });
   await check('A slider takes a typed value, Escape leaves it, and a double-click resets it', async () => {
@@ -173,12 +176,12 @@ try {
     await until(options, v => v.includes('Stage camera'), 'the new camera was not listed');
     await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('busy', 'NotReadableError'); }; });
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Stage camera' });
-    await page.getByText('The camera could not start. Close other apps that use it, or reconnect it.', { exact: true }).waitFor();
+    await page.getByText('The camera could not start. Close other apps that use it, or reconnect it.', { exact: true }).first().waitFor();
     await page.evaluate(() => { delete navigator.mediaDevices.getUserMedia; delete navigator.mediaDevices.enumerateDevices; });
     await page.getByRole('button', { name: 'Try the camera again', exact: true }).click();
-    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).first().waitFor();
     await page.getByLabel('Source', { exact: true }).selectOption({ index: 0 });
-    await page.locator('p.live-status').getByText(/^Camera running/).waitFor();
+    await page.locator('p.live-status').getByText(/^Camera running/).first().waitFor();
   });
   await check('Relief controls persist and its artwork reaches the output', async () => {
     const look = page.getByLabel('Look', { exact: true });
@@ -189,7 +192,7 @@ try {
     await page.getByLabel('Settle', { exact: true }).fill('1.5');
     const imprint = page.getByRole('checkbox', { name: /Meet in the middle/ });
     await imprint.check();
-    await page.getByText(/^People finding running/).waitFor();
+    await page.getByText(/^People finding running/).first().waitFor();
     assert.equal(await page.getByLabel('Relief preset').inputValue(), '');
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'relief' && v.reliefPalette === 'cyber' && v.reliefPresence === true && v.relief.surface === 'weave' && v.relief.finish === 'brass' && v.relief.motion === 'ripple' && v.relief.settle === 1.5, 'Relief settings were not saved');
     const opened = app.waitForEvent('window');
@@ -213,7 +216,7 @@ try {
   });
   await check('Smoke can be chosen, and its people status shows on the operator screen', async () => {
     await page.getByLabel('Look', { exact: true }).selectOption('smoke');
-    await page.getByText(/^People finding running/).waitFor({ timeout: 30000 });
+    await page.getByText(/^People finding running/).first().waitFor({ timeout: 30000 });
     await page.getByLabel('Smoulder', { exact: true }).fill('0.8');
     await page.getByLabel('Emit', { exact: true }).fill('0.2');
     await page.getByLabel('Forever', { exact: true }).check();
@@ -231,7 +234,7 @@ try {
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
     const output = await opened; await output.waitForLoadState();
     await page.getByRole('button', { name: 'Close output', exact: true }).waitFor();
-    await page.getByText(/People finding running/).waitFor({ timeout: 30000 });
+    await page.getByText(/People finding running/).first().waitFor({ timeout: 30000 });
     // A new window has no captured room: the operator is told, and can capture it there.
     await page.getByText('Capture the empty room again', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Capture empty room', exact: true }).click();
@@ -266,10 +269,8 @@ try {
     await page.getByRole('status').filter({ hasText: /^\d+ (person|people)$/ }).first().waitFor({ timeout: 30000 });
     await until(() => lit(page, preview(page)), v => v > .003, 'Meridian preview stayed dark');
     await page.screenshot({ path: path.join(out, 'meridian.png') });
-    const fold = name => page.locator('details').filter({ has: page.locator('summary', { hasText: new RegExp(`^${name}$`) }) });
-    assert.deepEqual(await Promise.all(['Interaction', 'Setup'].map(n => fold(n).evaluate(d => d.open))), [false, false], 'Interaction and Setup are closed on first show');
-    assert.equal(await page.getByLabel('Orbit', { exact: true }).isVisible(), false, 'Orbit is hidden in the closed Interaction fold');
-    assert.equal(await page.getByLabel('Most people', { exact: true }).isVisible(), false, 'a People slider is hidden in the closed Setup fold');
+    assert.equal(await page.getByLabel('Orbit', { exact: true }).isVisible(), false, 'Orbit is among the device’s further settings');
+    assert.equal(await page.getByLabel('Most people', { exact: true }).isVisible(), false, 'the People sliders are among the device’s further settings');
     await fs.mkdir(path.join(root, 'work/meridian'), { recursive: true });
     await page.screenshot({ path: path.join(root, 'work/meridian/live-folds-closed.png') });
     await page.getByLabel('Load from Studio preset', { exact: true }).selectOption('meridian-evolve-orrery');
@@ -277,10 +278,9 @@ try {
     await until(() => page.getByLabel('Density', { exact: true }).inputValue(), v => v === '0.82', 'Density did not follow the Studio look');
     const drop = page.getByRole('button', { name: 'Drop', exact: true });
     await drop.dispatchEvent('pointerdown'); await drop.dispatchEvent('pointerup');
-    await fold('Interaction').locator(':scope > summary').click();
+    await openDevice(page, 'look', { all: true });
     await page.getByLabel('Orbit', { exact: true }).fill('0.5');
-    await fold('Setup').locator(':scope > summary').click();
-    assert.equal(await page.getByLabel('Most people', { exact: true }).isVisible(), true, 'a People slider is reachable once Setup is open');
+    assert.equal(await page.getByLabel('Most people', { exact: true }).isVisible(), true, 'a People slider is reachable with every setting shown');
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.meridian?.liveOrbit === .5 && v.meridian.moveDrop === 0, 'Meridian settings were not saved');
     const opened = app.waitForEvent('window');
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
@@ -309,11 +309,9 @@ try {
     assert.equal(await page.getByLabel('Angle', { exact: true }).count(), 0, 'Rays shows an angle');
     await page.getByLabel('Glow', { exact: true }).fill('0.9');
     await page.getByLabel('Palette', { exact: true }).selectOption('Solar');
-    await page.locator('summary', { hasText: /^Camera$/ }).click();
     await page.getByLabel('Steady', { exact: true }).fill('0.2');
     await until(() => lit(page, preview(page)), v => v > .03, 'Strata stayed dark', 160);
     await page.screenshot({ path: path.join(out, 'strata.png') });
-    if (!await page.getByRole('button', { name: 'Movement on the bass', exact: true }).isVisible()) await page.locator('details.live-react > summary').click();
     await page.getByRole('button', { name: 'Movement on the bass', exact: true }).click();
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'strata' && v.strata.shape === 1 && v.strata.glow === .9 && v.strata.steady === .2 && v.links.some(l => l.target === 'live.strata.push'), 'Strata was not saved');
     const opened = app.waitForEvent('window');
@@ -339,37 +337,34 @@ try {
     await page.getByRole('group', { name: 'Start from' }).getByRole('button', { name: 'Cherry blossom', exact: true }).click();
     assert.equal(await page.getByLabel('Palette', { exact: true }).inputValue(), 'Cherry blossom');
     await page.getByLabel('Petal', { exact: true }).selectOption({ label: 'Daisy' });
-    await page.getByText('More', { exact: true }).click();
     await page.getByLabel('Wind', { exact: true }).fill('0.9');
-    if (!await page.getByRole('button', { name: 'Movement on the bass', exact: true }).isVisible()) await page.locator('details.live-react > summary').click();
     await page.getByRole('button', { name: 'Movement on the bass', exact: true }).click();
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'garden' && v.garden.petal === 3 && v.garden.wind === .9 && v.garden.palette[0] === '#ffb7cf' && v.links.some(l => l.target === 'live.garden.scatter'), 'Garden was not saved');
     await page.getByLabel('Look', { exact: true }).selectOption('paint');
   });
   await check('Effects go on a plain feed from the library, fade in, follow people, reach the output, stay over another look and are saved', async () => {
-    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight })), saved = () => page.evaluate(() => window.studio.live.loadSettings().then(v => v?.effects)), rack = page.getByRole('complementary', { name: 'Live feed', exact: true });
+    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight })), saved = () => page.evaluate(() => window.studio.live.loadSettings().then(v => v?.effects)), rack = page.locator('#device-rack'), led = rack.locator('[data-device="led"]'), amount = led.locator('input[type="range"]').first();
     await page.getByLabel('Look', { exact: true }).selectOption('feed');
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
     await until(() => lit(page, preview(page)), v => v > .3, 'the feed stayed dark', 160);
-    await rack.getByRole('button', { name: 'Effects', exact: true }).click();
     await page.screenshot({ path: path.join(out, 'effects-empty.png') });
     await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Effects', exact: true }).click();
     const before = await lit(page, preview(page), 60);
     await page.getByRole('button', { name: 'Add LED wall', exact: true }).click();
     await until(saved, v => !!v?.rack && JSON.stringify(v.rack).includes('led') && !(v.params.ledAmount > 0), 'the effect was not added at rest');
-    await rack.getByRole('slider', { name: 'LED wall', exact: true }).fill('1');
+    await amount.fill('100');
+    await openDevice(page, 'led');
     await rack.getByRole('slider', { name: 'LED pitch', exact: true }).fill('40');
     await until(saved, v => v?.params?.ledAmount === 1, 'the effect was not kept');
     const during = await until(() => lit(page, preview(page), 60), v => Math.abs(v - before) > .05, `the picture did not change from ${before}`, 80);
     await page.screenshot({ path: path.join(out, 'effects.png') });
-    await rack.getByRole('button', { name: 'Link LED wall', exact: true }).click();
+    await led.locator('.param-link-button').first().click();
     await page.screenshot({ path: path.join(out, 'effects-link.png') });
     await page.getByRole('menuitem', { name: 'Closeness', exact: true }).click();
     await until(saved, v => v?.links?.[0]?.input === 'body.near' && v.links[0].target === 'ledAmount', 'the link was not kept');
     // From here only the people hold the effect up.
-    await rack.getByRole('slider', { name: 'LED wall', exact: true }).fill('0');
+    await amount.fill('0');
     await until(saved, v => !(v?.params?.ledAmount > 0), 'the slider did not go back');
-    await rack.getByRole('button', { name: 'Look', exact: true }).click();
     await page.getByLabel('React to… Tint', { exact: true }).click();
     await page.getByRole('menuitem', { name: 'Movement', exact: true }).click();
     const opened = app.waitForEvent('window');
@@ -382,31 +377,31 @@ try {
     assert.ok(Math.max(...tints) > .05 && Math.max(...tints) - Math.min(...tints) > .02, `people do not move a slider in the output: ${tints.map(v => v.toFixed(2)).join(' ')}`);
     await page.getByRole('button', { name: 'Close output', exact: true }).click();
     await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
-    await rack.getByRole('button', { name: /^Effects/ }).click();
     await rack.getByLabel('Effects on', { exact: true }).selectOption('people');
-    await rack.getByRole('slider', { name: 'LED wall', exact: true }).fill('1');
+    await amount.fill('100');
+    await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Looks', exact: true }).click();
     await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Statue' }).click();
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(out, 'effects-statue.png') });
     await until(saved, v => v?.on === 'people' && v.params.ledAmount === 1, 'the effects did not stay as the look changed');
     // S leaves one effect alone and brings the other back; Swap puts another in its place at the same share.
-    const fx = page.locator('.cam-look');
+    const fx = rack;
+    await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Effects', exact: true }).click();
     await page.getByRole('button', { name: 'Add Glow', exact: true }).click();
-    await fx.getByRole('switch', { name: 'Glow on', exact: true }).click();
+    await openDevice(page, 'glow'); await fx.locator('[data-device="glow"] input[type="range"]').first().fill('50');
     const glow = (await until(saved, v => v?.params?.glowMix > 0, 'Glow did not come on')).params.glowMix;
     const solo = fx.getByRole('button', { name: 'Solo LED wall', exact: true });
     await solo.click(); await until(saved, v => !(v.params.glowMix > 0) && v.params.ledAmount === 1, 'Solo left the other effect on');
     assert.equal(await solo.getAttribute('aria-pressed'), 'true');
     await solo.click(); await until(saved, v => v.params.glowMix === glow, 'Solo did not bring the other effect back');
-    await fx.getByRole('button', { name: 'Swap the Glow effect', exact: true }).click();
+    await fx.getByRole('button', { name: 'Swap Glow', exact: true }).click();
     await page.getByRole('button', { name: 'Swap to VHS', exact: true }).click();
     await until(saved, v => !(v.params.glowMix > 0) && !JSON.stringify(v.rack).includes('glow') && Object.keys(v.rack).length === 2, 'Swap did not change the effect');
-    await fx.getByRole('button', { name: 'Remove the VHS effect', exact: true }).click();
-    await fx.getByRole('button', { name: 'LED wall settings', exact: true }).click();
+    await fx.getByRole('button', { name: 'Remove VHS', exact: true }).click();
     await page.setViewportSize({ width: 1100, height: 700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'effects-narrow.png') });
     await page.setViewportSize(size);
-    await page.getByRole('button', { name: 'Remove the LED wall effect', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove LED wall', exact: true }).click();
     await until(saved, v => !v?.rack && !v?.links?.length, 'the effect was not taken off');
-    await page.getByRole('group', { name: 'Look and effects' }).getByRole('button', { name: 'Look', exact: true }).click();
+    await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Looks', exact: true }).click();
     await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Paint' }).click();
   });
   await check('Air Bender can be chosen, starts from a look, saves its controls, takes a reaction and reaches the output', async () => {
@@ -417,7 +412,6 @@ try {
     await page.getByLabel('Colours', { exact: true }).selectOption('ice');
     await until(() => lit(page, preview(page)), v => v > .02, 'Air Bender stayed dark', 160);
     await page.screenshot({ path: path.join(out, 'bender.png') });
-    if (!await page.getByRole('button', { name: 'Movement on the bass', exact: true }).isVisible()) await page.locator('details.live-react > summary').click();
     await page.getByRole('button', { name: 'Movement on the bass', exact: true }).click();
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'bender' && v.bender.throw === 3 && v.bender.glow === 1.1 && v.bender.colours === 'ice' && v.links.some(l => l.target === 'live.bender.throw'), 'Air Bender was not saved');
     const opened = app.waitForEvent('window');
@@ -452,7 +446,7 @@ try {
     await app.close();
     ({ app, page } = await launch('denied'));
     await page.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
-    await page.getByText('Camera access is off. Allow Form & Field in System Settings › Privacy & Security › Camera, then reopen the app.', { exact: true }).waitFor();
+    await page.getByText('Camera access is off. Allow Form & Field in System Settings › Privacy & Security › Camera, then reopen the app.', { exact: true }).first().waitFor();
     await page.getByRole('button', { name: 'Use a video file', exact: true }).waitFor();
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
     await until(() => lit(page, preview(page)), v => v > .01, 'test pattern did not paint');

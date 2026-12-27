@@ -31,8 +31,9 @@ export function useLiveRack({ s, update, locked = false, engine, onStart, onErro
   const target: Omit<EffectsTarget, 'open' | 'onStart' | 'onEnd'> = { layer, definitions, locked, edit, camera: true,
     ...(audition ? { audition: change => audition(change && keepEffects(change(layer), s.effects.on)) } : {}) };
   const still = (d: ParameterDefinition) => !!layer.modulations[d.key];
-  const link = (d: ParameterDefinition): ParamLinkApi | null => {
-    const own = layerLink(layer, d.key);
+  // An effect's amount is shown as a share: what can move it is told from the setting itself.
+  const link = (shown: ParameterDefinition): ParamLinkApi | null => {
+    const d = definitions.find(x => x.key === shown.key) ?? shown, own = layerLink(layer, d.key);
     if ((still(d) && !own) || !reactable(d).ok) return null;
     return { target: `camera.effect.${d.key}`, links: own ? [own] : [], engine, disabled: locked, bodies: true, onStart,
       onAdd: input => edit(l => setLayerLink(l, d.key, linkFor(newItemId('link'), input, d.key, ''))), onClear: () => edit(l => setLayerLink(l, d.key, null)) };

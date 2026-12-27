@@ -200,12 +200,13 @@
   .rk.bars .rk-cols .live-starts[aria-label="Reactions"] { grid-template-columns: 1fr; }
   .rk.bars .rk-cols .map-position > :last-child { grid-column: 1 / -1 !important; }
   /* These read as one thing, so they are not split over two columns. */
-  .rk.bars .rk-cols :is(.cam-area, [aria-label="Turn over"], [aria-label="Tracking"], .installation) { break-inside: avoid; }
+  .rk.bars .rk-cols :is(.cam-area, [data-group="Turn over"], [data-group="Tracking"], .installation) { break-inside: avoid; }
   .rk.bars .rk-cols .installation-head { height: 26px; color: var(--dev); font: 600 11px/26px var(--ff-font); }
   .rk.bars .rk-cols .installation-row { height: 24px; align-items: center; justify-content: space-between; margin: 0 0 2px; padding: 0 5px 0 6px; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 7%, var(--ff-panel)); white-space: nowrap; }
   .rk.bars .rk-cols .installation-row > input { order: 1; }
   .rk.bars .rk-cols .installation-row small { display: none; }
   .rk.bars .rk-cols .installation-pace { display: flex; margin: 0; }
+  .rk.bars .rk-cols .live-starts .text-button { display: block; text-align: center; }
   .rk.bars .rk-cols .live-note { display: none; }
   .rk.bars .rk-cols :is(.react-status, .muted-text) { margin: 0 0 4px; color: var(--ff-muted); font-size: 11px; line-height: 14px; break-inside: avoid; }
   .rk.bars .rk-cols .react-status.warn { color: var(--ff-warn); }

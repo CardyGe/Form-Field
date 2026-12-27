@@ -9,6 +9,7 @@
 // --wild (stage 7) groups the first four shapes with a 0.5 s Stagger and gives two others a border run.
 // --edges gives every shape a 40 px soft edge and a 6 px border with an 8 px glow (stage 3).
 // Uses a throwaway user-data folder under work/map-measure/. Prints a table and writes work/map-measure/results.json.
+import { openSection } from './rack-kit.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,13 +26,6 @@ const playLook = async (page, value) => {
   if (value === 'video') { await lib.getByRole('button', { name: 'Media', exact: true }).click(); await lib.getByRole('button', { name: 'Video', exact: true }).click(); return; }
   await lib.getByRole('button', { name: 'All', exact: true }).click();
   await lib.locator(`.lib-item[data-look="${value}"]`).click();
-};
-// Details has Shape, Look and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
-const openSection = async (page, id) => {
-  const tab = { reacts: /^Sound/, effect: /^Look$/, live: /^Look$/ }[id] ?? /^Shape$/;
-  const button = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: tab });
-  if (await button.count()) await button.click();
-  await page.evaluate(id => { const d = document.querySelector(`details[data-section="${id}"]`); if (d && !d.open) d.open = true; }, id);
 };
 
 

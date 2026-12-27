@@ -5,7 +5,8 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import type { useMap } from './useMap';
-import { LayerShapeControls } from './LayerControls';
+import { LayerShapeControls, Parameter } from './LayerControls';
+import { Group } from './rack/PanelDevice';
 import { visibleBelow } from '../rendering/warp';
 import type { EditGrouper } from '../map/undo-group';
 import { visibleParameterDefinitions } from '../core/project';
@@ -19,11 +20,12 @@ import { layerLink, setLayerLink } from '../core/layer-links';
 import { reactable } from '../map/targets';
 import { phaseLoopSeconds } from '../map/playout';
 import { useRack } from './rack/rack-store';
-import type { DialSets } from '../rack/dials';
+import { LAYER_SETTINGS, type DialSets } from '../rack/dials';
 import type { Shape, ShowDocument } from '../map/show';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
 type Map = ReturnType<typeof useMap>;
+const OPACITY = LAYER_SETTINGS[0];
 const RESTARTS = 'Changing this restarts the effect, so it can’t follow sound';
 
 /** The instrument a shape plays in this show, one of its layers, and that layer with the show's links on it as its own: an effect whose amount follows the beat then reads as on, and its switch and Remove reach the link too. */
@@ -94,8 +96,9 @@ export function useMapInstrument({ map, shape, locked, linked, setNote, layerInd
     return null; // the row's ~ (ParamLinkButton) is the one link control
   };
   /** The same links as the ∿, offered from the row's ~. Nothing for a setting that restarts the effect or is animated in Create. */
-  const rowLink = (d: ParameterDefinition): ParamLinkApi | null => {
-    const own = layerLink(layer, d.key);
+  const rowLink = (shown: ParameterDefinition): ParamLinkApi | null => {
+    // An effect's amount is shown as a share: what can move it is told from the setting itself.
+    const d = definitions.find(x => x.key === shown.key) ?? shown, own = layerLink(layer, d.key);
     if ((layer.modulations[d.key] && !own) || !reactable(d).ok) return null;
     const t = targetOf(d);
     // A link made in Create belongs to the effect: it shows here, and Clear takes it away too.
@@ -111,8 +114,9 @@ export function useMapInstrument({ map, shape, locked, linked, setNote, layerInd
     layer: racked, definitions, edit, sets, extra, readOnly, loopSeconds, hasLayerBelow: visibleBelow(layers, layer.id),
     /** The layer as it is this moment, ahead of the next render. */ read: () => playedBy(map.currentShow(), shape.id, layerIndex)?.racked ?? null,
     pinKnob,
-    layers: layers.length > 1 ? <div className="map-layer-chips" role="group" aria-label="Layer">{layers.map((l, i) =>
-      <button key={l.id} className={`look-chip ${i === index ? 'on' : ''}`} aria-pressed={i === index} onClick={() => selectLayer(l.id)}>{i + 1} · {l.name}</button>)}</div> : null,
+    layers: <Group title="Layer">{layers.length > 1 && <div className="map-layer-chips" role="group" aria-label="Layer">{layers.map((l, i) =>
+      <button key={l.id} className={`look-chip ${i === index ? 'on' : ''}`} aria-pressed={i === index} onClick={() => selectLayer(l.id)}>{i + 1} · {l.name}</button>)}</div>}
+      <Parameter definition={OPACITY} value={layer.opacity} animated={!!layer.modulations.opacity} readOnly={readOnly(OPACITY)} onChange={opacity => edit(l => ({ ...l, opacity }))} onStart={onStart} onEnd={onEnd} /></Group>,
     settings: <LayerShapeControls locked={locked} layer={layer} edit={edit} onStart={onStart} onEnd={onEnd}
       seed={source.project.seed} duration={source.project.duration} loopSeconds={loopSeconds} width={source.project.width} height={source.project.height} notify={text => setNote(text)}
       oilFine={oilFine} setOilFine={change => setOilFine(change)} paramExtra={extra} readOnly={readOnly} />,

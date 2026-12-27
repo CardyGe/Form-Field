@@ -45,7 +45,7 @@ try {
    if (tab === 'Map') { assert(geometry.pen, 'Pen exists'); assert(geometry.pen.right <= width, 'Pen fits'); }
    if (tab === 'Camera') {
     assert(geometry.frame.width >= 220, 'Camera stage keeps useful width');
-    const sliders = await page.locator('.cam-look .live-control input[type=range]').evaluateAll(all => all.map(el => el.getBoundingClientRect().width));
+    const sliders = await page.locator('#device-rack .live-control input[type=range]').evaluateAll(all => all.map(el => el.getBoundingClientRect().width));
     assert(sliders.length > 0 && sliders.every(w => w >= 80), `${width}: Camera sliders are long enough to use (${sliders.map(Math.round)})`);
    }
    if (tab === 'Perform') {

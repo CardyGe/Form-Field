@@ -110,6 +110,8 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   const widthOf = (id: DeviceId) => specs.has(id) ? panelWidth(panelColumns[id] ?? 1) : id === wideNow ? wideWidth : openWidth(id, layer.kind, columnsOf(id, RACK.effect), faced(id));
   const opened = new Set(fitOpen(ids, [...wideNow ? [wideNow] : [], ...recent], room, widthOf));
 
+  /** A folded device was pressed: one showing its every setting makes way if both do not fit. */
+  const bringUp = (id: DeviceId) => { if (wide && !fitOpen(ids, [wide, id, ...recent], room, widthOf).includes(id)) setWide(null); openUp(id); };
   // The screen's own devices are as wide as what is in them; the others share out the rest.
   const panelsOpen = ids.filter(id => specs.has(id) && opened.has(id)), spoken = panelsOpen.reduce((sum, id) => sum + widthOf(id) + RACK.gap, 0);
   const shapes = fillRoom(ids.filter(id => opened.has(id) && !specs.has(id)), room - spoken - (ids.length - opened.size) * (RACK.strip + RACK.gap), widthOf, columnsOf, faced, opened.size > 1 ? wideNow : null, layer.kind === 'meridian');
@@ -142,6 +144,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
       window.addEventListener('click', swallow, { capture: true, once: true });
       if (drop) setTimeout(over); else window.addEventListener('pointerup', later, true);
       if (!drop || place === mine || place === mine + 1) return;
+      if (opened.has(item.id)) openUp(item.id); // in its new place it is not the one to fold
       act(l => moveFinishEffect(l, item.id, list[place! > mine ? place! - 1 : place!].id, definitions));
     };
     const up = () => done(true), off = () => done(false), esc = (key: KeyboardEvent) => { if (key.key === 'Escape') { key.preventDefault(); key.stopPropagation(); done(false); } };
@@ -178,7 +181,12 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   const paste: MenuEntry = { kind: 'item', label: 'Paste effects', disabled: !copiedEffects().length, onSelect: () => act(l => pasteFinishEffects(l, copiedEffects(), definitions)) };
   const toolsOf = (item: FinishEffect): DeviceTools => ({
     mute: () => { if (!create) wasOn.delete(layer.id); act(l => isMuted(l, item) || finishEffectOn(l, item, definitions) ? toggleFinishEffect(l, item, definitions) : muteFinishEffect(l, item, definitions)); },
-    solo: () => create ? setSolo(solo?.effect === item.id ? null : { layer: layer.id, effect: item.id }) : act(l => setFinishEffectsOn(l, effects, definitions, soloSwitch(l, effects, definitions, item))),
+    solo: () => {
+      if (create) { setSolo(solo?.effect === item.id ? null : { layer: layer.id, effect: item.id }); return; }
+      // Chosen before the edit: an edit may run twice, and soloSwitch forgets what was on as it gives it back.
+      const on = soloSwitch(layer, effects, definitions, item);
+      act(l => setFinishEffectsOn(l, effects, definitions, on));
+    },
     remove: () => { const next = ids[ids.indexOf(item.id) - 1]; if (root.current!.querySelector(`[data-device="${item.id}"]`)?.contains(document.activeElement)) refocus.current = next; act(l => removeFinishEffect(l, item, definitions)); if (at === item.id) selectDevice(next); },
     swap: () => { if (swapping === item.id) setSwapping(null); else { browseEffects(); setSwapping(item.id); } },
     vary: () => { const [seed] = crypto.getRandomValues(new Uint32Array(1)); onStart(); mutedView(layer, item, edit).edit(l => varyFinishEffect(l, item, definitions, seed, d => readOnly?.(d) ?? false)); onEnd(); },
@@ -219,7 +227,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   const pick = mapping === null ? undefined : { now: mapping, dialOf: (key: string) => { const i = dials.findIndex(dial => dial.some(t => t.key === key)); return i < 0 ? null : i; },
     choose: (key: string) => { const now = dials[mapping] ?? []; const to = now.some(t => t.key === key) ? now.filter(t => t.key !== key) : ownDials ? [{ key }] : [...now, { key }]; keepDial(mapping, to, withDial(dials, mapping, to)); } };
   const common = (id: DeviceId) => ({ id, name: nameOf(id), sets, open: opened.has(id), wide: wideNow === id && opened.has(id), width: widthOfNow(id), columns: shapes.get(id)?.columns ?? 2, beside: !!shapes.get(id)?.beside, onCells: (groups: CellGroups) => setCells(now => JSON.stringify(now[id]) === JSON.stringify(groups) ? now : { ...now, [id]: groups }), selected: at === id, carried: carry?.id === id ? carry.by : null, pick: mapped === id ? pick : undefined, onStart, onEnd, animate, readOnly,
-    onSelect: () => selectDevice(id), onName: () => { if (opened.has(id)) foldUp(id); else openUp(id); },
+    onSelect: () => selectDevice(id), onName: () => { if (opened.has(id)) foldUp(id); else bringUp(id); },
     onWide: (on: boolean) => { setWide(on ? id : null); if (on) { setNeeds({ width: 900, extra: 0, of: '' }); openUp(id); } },
     // A device with more settings than fit across makes the rack taller, a row at a time, rather than scroll.
     // A wider device can need fewer columns, and so less width: for the same settings and room it only ever grows, or the two would chase each other for ever.
@@ -234,7 +242,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   }, [editorOn, opened.size, width, wideNow]);
 
   const panel = (spec: PanelSpec) => <PanelDevice key={spec.id} spec={spec} open={opened.has(spec.id)} selected={at === spec.id} width={widthOfNow(spec.id)} columns={panelColumns[spec.id] ?? 1}
-    onColumns={n => setPanelColumns(now => now[spec.id] === n ? now : { ...now, [spec.id]: n })} onSelect={() => selectDevice(spec.id)} onName={open => open ? foldUp(spec.id) : openUp(spec.id)} />;
+    onColumns={n => setPanelColumns(now => now[spec.id] === n ? now : { ...now, [spec.id]: n })} onSelect={() => selectDevice(spec.id)} onName={open => open ? foldUp(spec.id) : bringUp(spec.id)} />;
 
   return <SwatchPalette.Provider value={layer.palette}><section ref={root} className="rk-rack" style={{ '--rk-more': `${wideNow ? needs.extra * 26 : 0}px` } as CSSProperties} aria-label="Devices" id="device-rack">
     {boxShown && <DialBox layer={layer} device={mapped} plain={specs.get(mapped)} title={nameOf(mapped)} sets={sets} mapping={mapping} onMapping={setMapping} edit={edit} onStart={onStart} onEnd={onEnd} />}

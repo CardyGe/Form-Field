@@ -3,6 +3,7 @@
 // show a black frame (every sample black) while shapes are lit, and it must keep up.
 // Run: npm run build && node scripts/long-run-map.mjs [--minutes 120]
 // Uses a throwaway user-data folder under work/map-long/. Prints a summary and writes work/map-long/results.json.
+import { openSection } from './rack-kit.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,13 +28,6 @@ const playLook = async (page, value) => {
   if (value === 'video') { await lib.getByRole('button', { name: 'Media', exact: true }).click(); await lib.getByRole('button', { name: 'Video', exact: true }).click(); return; }
   await lib.getByRole('button', { name: 'All', exact: true }).click();
   await lib.locator(`.lib-item[data-look="${value}"]`).click();
-};
-// Details has Shape, Look and Sound tabs: a section opens its tab first ('effect' and 'reacts' are tabs of their own).
-const openSection = async (page, id) => {
-  const tab = { reacts: /^Sound/, effect: /^Look$/, live: /^Look$/ }[id] ?? /^Shape$/;
-  const button = page.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: tab });
-  if (await button.count()) await button.click();
-  await page.evaluate(id => { const d = document.querySelector(`details[data-section="${id}"]`); if (d && !d.open) d.open = true; }, id);
 };
 
 const userData = path.join(out, 'user-data');

@@ -1,6 +1,7 @@
 // The real app: Sound Tunnel plays its built-in rhythm, follows the test beat in Create and on the Map wall, and goes back when the sound stops.
 // The proof reads what each window uploads for the discs. The test beat is a kick and a hi-hat, so the middle notes fall silent; the built-in rhythm fills them.
 // Run: npm run test:tunnel   (builds first). Writes pictures to work/sound-tunnel/.
+import { openDevice } from './rack-kit.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -66,7 +67,7 @@ try {
   const r = await stage.evaluate(c => { const b = c.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }), at = (x, y) => [r[0] + x * r[2], r[1] + y * r[3]];
   await ui.mouse.move(...at(.08, .08)); await ui.mouse.down(); await ui.mouse.move(...at(.5, .5), { steps: 6 }); await ui.mouse.move(...at(.92, .92), { steps: 6 }); await ui.mouse.up();
   await ui.getByRole('button', { name: 'Select', exact: true }).click();
-  await ui.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ }).click();
+  await openDevice(ui, 'plays');
   await ui.getByRole('button', { name: 'Looks', exact: true }).click();
   const lib = ui.locator('aside.lib');
   await lib.getByRole('button', { name: 'All', exact: true }).click();

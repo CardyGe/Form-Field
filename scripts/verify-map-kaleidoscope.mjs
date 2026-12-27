@@ -3,6 +3,7 @@
 // shape and nowhere else, and each must look different from the others.
 // Run: npm run build && node scripts/verify-map-kaleidoscope.mjs
 // Writes the wall's pictures to work/kaleidoscope-task7/.
+import { openDevice } from './rack-kit.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -85,8 +86,7 @@ try {
   await studio.mouse.move(...at(.4, .4), { steps: 6 }); await studio.mouse.move(...at(BOX.x1, BOX.y1), { steps: 6 }); await studio.mouse.up();
   await studio.getByRole('button', { name: 'Select', exact: true }).click();
   // The layer below the Kaleidoscope: an ordinary instrument.
-  await studio.getByRole('tablist', { name: 'Shape panels' }).getByRole('tab', { name: /^Look$/ }).click();
-  await studio.evaluate(() => { const d = document.querySelector('details[data-section="effect"]'); if (d && !d.open) d.open = true; });
+  await openDevice(studio, 'plays');
   // Picked from the library: Looks makes the shape the target of a click on a tile.
   await studio.getByRole('button', { name: 'Looks', exact: true }).click();
   await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
