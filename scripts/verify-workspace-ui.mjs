@@ -143,7 +143,7 @@ try {
   assert.equal(await page.getByLabel('Center horizontal value',{exact:true}).isVisible(),true);
   await page.getByLabel('Center horizontal value',{exact:true}).fill('0.15');await page.getByLabel('Center horizontal value',{exact:true}).press('Tab');
   await saved(p=>p.layers[0].params.centerX===.15);
-  await page.getByRole('button',{name:'Reset Center horizontal',exact:true}).click();
+  await page.getByRole('slider',{name:'Center horizontal',exact:true}).dblclick();
   await saved(p=>p.layers[0].params.centerX===0);
   await advanced.locator('summary').click();
   await page.locator('.inspector-section').filter({has:page.locator(':scope > summary',{hasText:'Material'})}).locator(':scope > summary').click();

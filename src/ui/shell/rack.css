@@ -12,6 +12,8 @@
   .rack-layout .tb-lead { gap: 8px; }
   /* No room beside the tempo: they sit on the picture's top right corner. */
   @media (max-width: 1240px) { .rack-layout .tb-files { position: fixed; z-index: 20; top: 50px; right: 6px; padding: 2px; border-radius: 2px; background: var(--ff-panel); } }
+  /* The projector's picture joins the bar while the output is open. */
+  @media (max-width: 1800px) { .rack-layout:has(.tb-out.on) .tb-files { position: fixed; z-index: 20; top: 50px; right: 6px; padding: 2px; border-radius: 2px; background: var(--ff-panel); } }
   .rack-layout .tb-doc { min-width: 118px; }
   .rack-layout .tb-doc b, .rack-layout .tb-doc input { max-width: 100%; }
   @media (max-width: 1800px) {

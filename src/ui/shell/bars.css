@@ -111,6 +111,7 @@
   .bars :is(.live-react-field, .parameter):has(input[type="range"]:active) .react-to:not(.on) { display: none; }
   .bars .react-to-menu { right: -44px; top: 26px; }
   .bars .parameter .react-to { display: block; }
+  .bars .parameter.has-link:not(:has(.param-link-button.on)) > .parameter-label > label { padding-right: 0; }
   .bars .param-link { position: absolute; z-index: 2; top: 0; right: 44px; }
   .bars .param-link-button { width: 24px; height: 24px; border-radius: 2px; background: var(--ff-hover); }
   .bars .parameter:not(:hover, :focus-within) .param-link-button:not(.on, [aria-expanded="true"]), .bars .parameter:has(input[type="range"]:active) .param-link-button:not(.on) { opacity: 0; }
@@ -188,6 +189,9 @@
   .bars .map-content-name small { font-size: 11px; font-weight: 400; }
   /* Create's own inspector rows carry a pin, a movement and a sound button: one column. */
   .right-panel.bars { --bar-columns: 1; }
+  /* Room for its movement and sound buttons: faded until you point at the row, and always there for the keyboard. */
+  .right-panel.bars .parameter :is(.mod-button, .sound-button) { display: grid; }
+  .right-panel.bars .parameter:not(:hover, :focus-within) :is(.mod-button, .sound-button):not(.active) { opacity: 0; }
   .bars .live-colour::before, .bars .live-colour > * { grid-column: 1 / -1 !important; }
   /* A closed group is only its heading. */
   .bars details:not([open], .react-to, .react-link) { margin-block: 0 !important; padding-block: 0 !important; }

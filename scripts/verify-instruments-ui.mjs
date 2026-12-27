@@ -63,7 +63,7 @@ try{
   const disclosure=advanced.locator('summary');await disclosure.focus();await disclosure.press('Space');
   assert.notEqual(await advanced.getAttribute('open'),null,'Space opens advanced controls');assert.equal(await page.getByRole('button',{name:'Play',exact:true}).count(),1,'Disclosure keyboard action must not start playback');
   await page.getByLabel('Domain warp value',{exact:true}).fill('.35');await page.getByLabel('Domain warp value',{exact:true}).press('Tab');await saved(p=>p.layers[1].params.warp===.35);
-  await page.getByRole('button',{name:'Reset Domain warp',exact:true}).click();await saved(p=>p.layers[1].params.warp===0);
+  await page.getByRole('slider',{name:'Domain warp',exact:true}).dblclick();await saved(p=>p.layers[1].params.warp===0);
   }
   if(info.kind==='livingink'){
    for(const name of ['Branching','Seed coverage','Development'])assert.equal(await page.getByTitle('Animate '+name,{exact:true}).count(),0);
