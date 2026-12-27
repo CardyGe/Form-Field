@@ -1,5 +1,5 @@
 /**
- * Map's Sound tab: what makes this one shape (and the effect it plays) move with sound and MIDI. The ready-made
+ * Map's Sound device: what makes this one shape (and the effect it plays) move with sound and MIDI. The ready-made
  * reactions, then one compact row per reaction that opens to its full controls. Show-wide sound (the input, tempo,
  * MIDI, triggers) is in the strip under the stage.
  */
@@ -26,15 +26,14 @@ export default function MapSoundTab({ map, shape, locked, setNote }: { map: Map;
     map.dispatch({ type: 'addReaction', reaction, shapeId: shape.id, ids: made.map(l => l.id) });
   };
   return <div className="map-sound-tab">
-    {shape.sourceId === LIVE_SOURCE_ID && <p className="muted-text">Live’s own reactions are in the Look tab, with Live’s sliders.</p>}
-    <label className="map-field">Add a reaction<select aria-label="Add a reaction" value="" disabled={locked || shape.blocker} onChange={e => { if (e.target.value) add(e.target.value as Reaction); }}>
+    <label className="map-field">Add<select aria-label="Add a reaction" value="" disabled={locked || shape.blocker} onChange={e => { if (e.target.value) add(e.target.value as Reaction); }}>
       <option value="">Choose…</option>
       {(Object.keys(REACTIONS) as Reaction[]).map(r => <option key={r} value={r} disabled={r === 'instrument-bass' && (!shape.sourceId || shape.sourceId === LIVE_SOURCE_ID)}>{REACTIONS[r].label}</option>)}
     </select></label>
-    {!links.length && <p className="muted-text">Nothing on this shape reacts yet. Use ∿ beside a setting in the Shape or Look tab, or a reaction above.</p>}
+    {!links.length && <p className="muted-text">Nothing reacts yet. Add one here, or with ∿ on a setting.</p>}
     {links.map(link => {
       const note = !linkInUse(map.show, link) ? 'Not in use: this setting is hidden for this pattern'
-        : noInput && SOUND_INPUTS.some(p => link.input.startsWith(p)) ? 'Choose a sound input in the strip below' : undefined;
+        : noInput && SOUND_INPUTS.some(p => link.input.startsWith(p)) ? 'Choose a sound input under the stage' : undefined;
       return <LinkRow key={link.id} link={link} engine={map.engine} targets={targets} targetLabel={targetRange(map.show, link.target)?.label ?? 'Missing'} note={note}
         onChange={change => map.dispatch({ type: 'updateLink', linkId: link.id, change })} onRemove={() => map.dispatch({ type: 'removeLink', linkId: link.id })} />;
     })}

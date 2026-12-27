@@ -10,6 +10,7 @@ import { BPM_RANGE, type SavedTempoSource } from '../react/tempo';
 import { BODY_SIGNALS, SOUND_SIGNALS, isBodySignal, signalLabel, type Signals } from '../react/signals';
 import type { Link } from '../react/links';
 import { startLearning, stopLearning, stopLearningFor, useLearning } from './react-learn';
+import { floatMenu } from './float-menu';
 
 /** Re-renders when the engine's devices, status or preferences change. */
 function useEngine(engine: ReactivityEngine | null): void {
@@ -157,7 +158,7 @@ export function ReactTo({ label, target, linked, engine, disabled = false, bodie
     return () => window.removeEventListener('pointerdown', away);
   }, []);
   if (disabled) return <span className={`react-to disabled ${linked ? 'on' : ''}`} title={`${label} is locked`} aria-hidden="true"><span className="react-to-icon">∿</span></span>;
-  return <details ref={box} className={`react-to ${linked ? 'on' : ''}`} onToggle={e => { if (!e.currentTarget.open) stopLearningFor(learnKey); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+  return <details ref={box} className={`react-to ${linked ? 'on' : ''}`} onToggle={e => { const menu = e.currentTarget.querySelector<HTMLElement>('.react-to-menu'); if (e.currentTarget.open) floatMenu(menu, e.currentTarget); else { if (menu?.matches(':popover-open')) menu.hidePopover(); stopLearningFor(learnKey); } }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
     <summary aria-label={`React to… ${label}`} title={linked ? `${label}: driven by ${bodies ? 'people, ' : ''}sound or MIDI` : `Make ${label} react to ${bodies ? 'people, ' : ''}sound or MIDI`}>∿{linked > 1 ? linked : ''}</summary>
     <div className="react-to-menu" role="menu">
       {SOUND_SIGNALS.filter(([k]) => k !== 'tempo.phase').map(([k, l]) => <button key={k} role="menuitem" className="text-button" onClick={() => { onStart(); onAdd(k); close(); }}>{l}</button>)}

@@ -1,4 +1,5 @@
 /** Morphogen's controls, built from its parameter table. Choices are dropdowns; everything continuous can follow sound or MIDI. */
+import { Group } from './rack/PanelDevice';
 import type { LiveSettings } from '../live/settings';
 import { MORPH_CONTROLS, type MorphControl, type MorphKey, type MorphSection } from '../morphogen/params';
 import { MORPH_CHOICES } from '../morphogen/studio';
@@ -25,7 +26,7 @@ export function MorphogenPanel({ s, update, reactFor, midimix }: { s: LiveSettin
   return <>
     <p className="live-note">A living stripe pattern that grows by itself. Sound and movement in the room can push it.</p>
     {midimix !== undefined && <p className="react-status" role="status">{midimixStatusText(midimix)}</p>}
-    <label className="stacked-label">Morph to look<select aria-label="Morph to look" value={cue.look} onChange={e => chooseLook(Number(e.target.value))}>
+    <label className="stacked-label">Morph to<select aria-label="Morph to look" value={cue.look} onChange={e => chooseLook(Number(e.target.value))}>
       {MORPH_LOOKS.map((look, i) => <option key={look.id} value={i}>{look.name}</option>)}</select></label>
     <Slider label="Morph time" value={cue.seconds} min={0} max={32} step={.5} reset={4} unit=" s" onChange={seconds => move({ seconds })} />
     <div className="live-starts" role="group" aria-label="Performance moves">
@@ -34,10 +35,8 @@ export function MorphogenPanel({ s, update, reactFor, midimix }: { s: LiveSettin
       <button className="text-button" title="Back to before the last Mutate" onClick={() => move({ undo: cue.undo + 1 })}>Undo</button>
       <button className="text-button" title="A burst of disorder that heals back into a pattern" onClick={() => move({ scramble: cue.scramble + 1 })}>Scramble</button>
     </div>
-    <details open><summary>Macros</summary>{MORPH_CONTROLS.filter(c => c.section === 'Macros').map(control)}</details>
     {control(MORPH_CONTROLS.find(c => c.key === 'palette')!)}
-    <details><summary>More</summary>
-      {SECTIONS.map(section => <details key={section}><summary>{section}</summary>{MORPH_CONTROLS.filter(c => c.section === section && c.key !== 'palette').map(control)}</details>)}
-    </details>
+    <Group title="Macros">{MORPH_CONTROLS.filter(c => c.section === 'Macros').map(control)}</Group>
+    {SECTIONS.map(section => <Group key={section} title={section} extra>{MORPH_CONTROLS.filter(c => c.section === section && c.key !== 'palette').map(control)}</Group>)}
   </>;
 }

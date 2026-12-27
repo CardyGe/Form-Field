@@ -1,17 +1,15 @@
 /**
- * Camera's effects rack, on the Camera screen and on Map's Live card: Create's own rack and library, over Camera's settings.
- * `useLiveRack` keeps the library's Effects chip pointed at it, whichever part of the panel shows.
+ * Camera's effects, on the Camera screen and on a shape playing Live in Map: what the rack needs to show them over
+ * Camera's settings, and what the library adds to.
  */
-import { useEffect, useRef, useState } from 'react';
-import { FinishSections } from './FinishControls';
-import { setEffectsTarget, type EffectsTarget, type Place } from './effects-store';
+import { type ReactNode } from 'react';
+import type { EffectsTarget } from './effects-store';
 import { ParamLinks, type ParamLinkApi } from './ParamLink';
 import { linkFor } from './ReactControls';
 import { newItemId } from './mapActions';
-import { finishEffectOn, finishRackEffects } from './finish-rack';
 import { layerLink, setLayerLink } from '../core/layer-links';
 import { reactable } from '../map/targets';
-import { EFFECTS_LOOP, EFFECTS_ON, effectsDefinitions, effectsLayer, effectsPalette, keepEffects, type LiveEffects } from '../live/effects';
+import { EFFECTS_ON, effectsDefinitions, effectsLayer, effectsPalette, keepEffects, type LiveEffects } from '../live/effects';
 import type { LiveSettings } from '../live/settings';
 import type { ReactivityEngine } from '../react/engine';
 import type { Layer, ParameterDefinition } from '../shared/types';
@@ -23,24 +21,15 @@ interface RackOf {
   audition?: (effects: LiveEffects | null) => void;
 }
 
-export function useLiveRack(place: Place, { s, update, locked = false, engine, onStart, onError, audition }: RackOf, show: () => void) {
-  const [open, setOpen] = useState<string | null>(null);
-  const layer = effectsLayer(s.effects, effectsPalette(s)), definitions = effectsDefinitions(layer);
+export function useLiveRack({ s, update, locked = false, engine, onStart, onError, audition }: RackOf) {
+  const layerOf = (v: LiveSettings) => effectsLayer(v.effects, effectsPalette(v)), layer = layerOf(s), definitions = effectsDefinitions(layer);
   const edit = (change: (l: Layer) => Layer) => {
     if (locked) return;
     if (!keepEffects(change(layer), s.effects.on)) { onError('Camera has as many effects as it can hold. Remove one to add another.'); return; }
-    update(v => ({ ...v, effects: keepEffects(change(effectsLayer(v.effects, effectsPalette(v))), v.effects.on) ?? v.effects }));
+    update(v => ({ ...v, effects: keepEffects(change(layerOf(v)), v.effects.on) ?? v.effects }));
   };
-  const target = useRef<EffectsTarget | null>(null);
-  target.current = { layer, definitions, locked, edit, onStart: () => {}, onEnd: () => {}, open: id => { show(); setOpen(id); },
+  const target: Omit<EffectsTarget, 'open' | 'onStart' | 'onEnd'> = { layer, definitions, locked, edit, camera: true,
     ...(audition ? { audition: change => audition(change && keepEffects(change(layer), s.effects.on)) } : {}) };
-  useEffect(() => setEffectsTarget(place, target.current));
-  useEffect(() => () => setEffectsTarget(place, null), []);
-  const on = finishRackEffects(layer, definitions).filter(e => finishEffectOn(layer, e, definitions)).length;
-  return { layer, definitions, edit, open, setOpen, on, s, update, locked, engine, onStart };
-}
-
-export function LiveEffectsRack({ rack: { layer, definitions, edit, open, setOpen, s, update, locked, engine, onStart } }: { rack: ReturnType<typeof useLiveRack> }) {
   const still = (d: ParameterDefinition) => !!layer.modulations[d.key];
   const link = (d: ParameterDefinition): ParamLinkApi | null => {
     const own = layerLink(layer, d.key);
@@ -48,10 +37,13 @@ export function LiveEffectsRack({ rack: { layer, definitions, edit, open, setOpe
     return { target: `camera.effect.${d.key}`, links: own ? [own] : [], engine, disabled: locked, bodies: true, onStart,
       onAdd: input => edit(l => setLayerLink(l, d.key, linkFor(newItemId('link'), input, d.key, ''))), onClear: () => edit(l => setLayerLink(l, d.key, null)) };
   };
-  return <ParamLinks.Provider value={link}><div className="map-effect-settings">
-    <FinishSections layer={layer} definitions={definitions} edit={edit} onStart={() => {}} onEnd={() => {}} open={open} onOpen={setOpen} loopSeconds={EFFECTS_LOOP} hasLayerBelow={false}
-      extra={d => still(d) ? <span className="map-animated" title="Animated in Create">animated</span> : null} readOnly={d => locked || still(d)}
-      head={<section className="control-section finish-mix"><label className="finish-blend">On<select aria-label="Effects on" value={s.effects.on} disabled={locked}
-        onChange={e => update(v => ({ ...v, effects: { ...v.effects, on: e.target.value as LiveEffects['on'] } }))}>{Object.entries(EFFECTS_ON).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></section>} />
-  </div></ParamLinks.Provider>;
+  return { layer, definitions, edit, target, readOnly: (d: ParameterDefinition) => locked || still(d),
+    extra: (d: ParameterDefinition) => still(d) ? <span className="map-animated" title="Animated in Create">animated</span> : null,
+    wrap: (rack: ReactNode) => <ParamLinks.Provider value={link}>{rack}</ParamLinks.Provider> };
+}
+
+/** What Camera's effects are drawn on. */
+export function EffectsOn({ s, update, disabled }: { s: LiveSettings; update: (change: (value: LiveSettings) => LiveSettings) => void; disabled?: boolean }) {
+  return <label className="map-field">Effects on<select aria-label="Effects on" value={s.effects.on} disabled={disabled}
+    onChange={e => update(v => ({ ...v, effects: { ...v.effects, on: e.target.value as LiveEffects['on'] } }))}>{Object.entries(EFFECTS_ON).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>;
 }

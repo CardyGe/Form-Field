@@ -1,5 +1,5 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
 import { mapGuardStatus, underOutputGuard } from '../meridian/wall-guard';
 import { showGuardPolicy } from '../map/messages';
 import { soloIds, useMap, showReacts, type MapTool } from './useMap';
@@ -8,8 +8,7 @@ import MapMenu, { type MenuEntry } from './MapMenu';
 import MapShapeList from './MapShapeList';
 import MapIcon from './mapIcons';
 import { Icon } from './LayerControls';
-import { paletteAccent } from './rack/device-look';
-import MapDetails from './MapDetails';
+import MapRack, { canGrid } from './MapRack';
 import MapSoundStrip from './MapSoundStrip';
 import { mapActions, newId, newSourceId } from './mapActions';
 import { paint, ringPx, shownOnWall, traceRing } from '../map/draw';
@@ -179,7 +178,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   useEffect(() => { if (!lookDrag) setDropAt(null); }, [lookDrag]);
   // Stage corners: while on, the four corner handles are shown and the shape tools rest; the last one touched takes the arrow keys.
   // Linked shapes are one instrument: a change of look reaches them all, unless this is turned off.
-  const [linkedChanges, setLinkedChanges] = useState(true);
+  const [linkedChanges, setLinkedChanges] = useState(true), [listOpen, setListOpen] = useState(false);
   const [cornersMode, setCornersMode] = useState(false);
   const [cornerIndex, setCornerIndex] = useState(0);
   useEffect(() => { setHovered(null); setCursor(hoverCursor(null, { tool: map.tool, alt: false, cornersMode })); }, [map.tool, cornersMode]);
@@ -742,14 +741,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   useContextKeys({ mapMenuOpen: !!menu, mapPen: !!pen, mapCorners: cornersMode });
   useEffect(() => setInspectorNote(null), [map.selectedId, map.selectedIndex]);
 
-  const focusName = () => requestAnimationFrame(() => {
-    const field = document.querySelector<HTMLInputElement>('.map-inspector input[aria-label="Name"]');
-    field?.focus(); field?.select();
-  });
-  const openGrid = () => requestAnimationFrame(() => {
-    const details = document.querySelector<HTMLDetailsElement>('.map-grid-tool');
-    if (details) { details.open = true; details.querySelector<HTMLInputElement>('input')?.focus(); }
-  });
+  // The rack along the foot: a device asked for by name comes up in it.
+  const [rackShow, setRackShow] = useState<{ id: string; at: number } | null>(null), openDevice = (id: string) => setRackShow(now => ({ id, at: (now?.at ?? 0) + 1 }));
+  const focusIn = (device: string, selector: string) => { openDevice(device); requestAnimationFrame(() => requestAnimationFrame(() => {
+    const field = document.querySelector<HTMLInputElement>(`#device-rack ${selector}`);
+    field?.focus(); if (field instanceof HTMLInputElement) field.select();
+  })); };
   const openMenu = (x: number, y: number, shapeId: string | null) => {
     clearDrag();
     // Right-clicking a shape outside the selection picks it; inside the selection keeps the selection.
@@ -795,12 +792,12 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       { kind: 'item', label: 'Flip top to bottom', disabled: locked, onSelect: () => act.flip('horizontal', ids) },
       { kind: 'item', label: 'Mirror copy, left to right', onSelect: () => act.mirror('vertical', ids) },
       { kind: 'item', label: 'Mirror copy, top to bottom', onSelect: () => act.mirror('horizontal', ids) },
-      ...(single ? [{ kind: 'item', label: 'Make a grid…', disabled: locked, onSelect: openGrid } as const] : []),
+      ...(single ? [{ kind: 'item', label: 'Make a grid…', disabled: locked || !canGrid(shape), onSelect: () => focusIn('shape', 'input[aria-label="Grid rows"]') } as const] : []),
       ...(single ? [
         { kind: 'separator' } as const,
         ...([['fit', 'Fit'], ['pin', 'Pin in perspective'], ['across-group', 'Across group'], ['across-stage', 'Across stage']] as const).map(([kind, label]) =>
           ({ kind: 'item', label, checked: shape.placement.kind === kind, disabled: locked, onSelect: () => map.dispatch({ type: 'setPlacement', shapeId: shape.id, placement: { kind } }) }) as const),
-        { kind: 'item', label: 'Share with…', disabled: locked || shape.blocker || !map.show.shapes.some(s => s !== shape && s.sourceId !== null && s.sourceId !== shape.sourceId), onSelect: () => requestAnimationFrame(() => document.querySelector<HTMLSelectElement>('.map-inspector select[aria-label="Share with"]')?.focus()) } as const,
+        { kind: 'item', label: 'Share with…', disabled: locked || shape.blocker || !map.show.shapes.some(s => s !== shape && s.sourceId !== null && s.sourceId !== shape.sourceId), onSelect: () => focusIn('plays', 'select[aria-label="Share with"]') } as const,
         ...(shape.sourceId && shape.sourceId !== LIVE_SOURCE_ID && map.show.shapes.some(s => s !== shape && s.sourceId === shape.sourceId) ? [{ kind: 'item', label: 'Make separate', disabled: locked, onSelect: () => { const made = act.separate(shape.id); if (made?.left) setInspectorNote(`${made.left} of the effect's reactions stayed with the other shapes: the show has as many reactions as it can hold`); } } as const] : []),
       ] : []),
       { kind: 'separator' },
@@ -813,7 +810,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       { kind: 'separator' },
       ...(single ? [
         { kind: 'swatches', label: 'Colour', colours: COLOURS, current: shape.colour, disabled: locked, onPick: (colour: string) => map.dispatch({ type: 'setColour', shapeId: shape.id, colour }) } as const,
-        { kind: 'item', label: 'Rename…', disabled: locked, onSelect: focusName } as const,
+        { kind: 'item', label: 'Rename…', disabled: locked, onSelect: () => focusIn('shape', 'input[aria-label="Name"]') } as const,
         { kind: 'item', label: 'Blocker', checked: shape.blocker, disabled: locked, onSelect: () => map.dispatch({ type: 'setBlocker', shapeId: shape.id, blocker: !shape.blocker }) } as const,
         { kind: 'separator' } as const,
         { kind: 'item', label: 'Locked', checked: shape.locked, onSelect: () => map.dispatch({ type: 'setLocked', shapeId: shape.id, locked: !shape.locked }) } as const,
@@ -972,20 +969,20 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
           onContextMenu={onStageMenu} width={STAGE_SIZE.width} height={STAGE_SIZE.height} />
           <canvas ref={handles} className="map-handles" aria-hidden="true" />
           <output ref={readout} className="map-readout" aria-hidden="true" hidden /></main>
-      <aside className="live-column map-shapes" aria-label="Shapes">
-        <div className="map-list-head"><h2>Shapes <span className="map-count">{map.show.shapes.length || ''}</span></h2>
-          <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button></div>
-        {map.show.shapes.length === 0 && <p className="muted-text map-empty">No shapes yet. Draw one with a tool above the stage.</p>}
-        <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} onDropLook={dropLookOn} />
-      </aside>
       </div>
-      <aside className="live-column map-inspector bars" style={{ '--dev': paletteAccent([map.show.shapes.find(s => s.id === map.selectedId)?.colour ?? '']) } as CSSProperties} aria-label="Details">
-        <MapDetails map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={openLooks} linked={linkedChanges} setLinked={setLinkedChanges} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />
-      </aside>
     </div>
-    <MapSoundStrip map={map}>
+    <div className="map-foot">
+      <aside className={`map-shapes ${listOpen ? 'open' : ''}`} aria-label="Shapes">
+        <button className="text-button map-list-open" aria-expanded={listOpen} title={listOpen ? 'Fold the list' : 'Every shape, one under the other'} onClick={() => setListOpen(!listOpen)}><MapIcon name={listOpen ? 'chevronDown' : 'chevronRight'} size={12} />Shapes <span className="map-count">{map.show.shapes.length || ''}</span></button>
+        {map.show.shapes.length === 0 && <p className="muted-text map-empty">Draw one with a tool above the stage</p>}
+        <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} onDropLook={dropLookOn} />
+        <button className="map-icon" disabled={!map.selectedIds.length} aria-label="Group selected shapes" title="Put the selected shapes in a folder · ⌘G" onClick={() => act.group()}><MapIcon name="folderPlus" size={16} /></button>
+      </aside>
+      <MapSoundStrip map={map}>
           <footer className="map-status" role="status"><span className="map-status-alert" title={alert ?? undefined}>{alert}</span><FlashGuardButton on={map.flashGuard} onChange={map.setFlashGuard} />{guardWarning && <strong className="map-flash-guard is-off" role="alert">{guardWarning}</strong>}{guardLimiting && <strong className="map-flash-guard" role="alert">Meridian flash guard: limiting</strong>}{map.installationWaiting && <strong className="map-quality" role="status">{map.installationWaiting}</strong>}{qualityReduced && <strong className="map-quality" role="status" title="Meridian is drawing less bloom, tearing or small detail to keep the preview smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</strong>}</footer>
-    </MapSoundStrip>
+      </MapSoundStrip>
+    </div>
+    <MapRack map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={openLooks} linked={linkedChanges} setLinked={setLinkedChanges} show={rackShow} open={openDevice} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />
     {menu && <MapMenu x={menu.x} y={menu.y} label={menu.shapeId ? 'Shape' : 'Stage'} entries={menuEntries(menu.shapeId)} onClose={() => setMenu(null)} />}
   </section>;
 }

@@ -11,7 +11,7 @@ import { rackEffects } from '../rack/knobs';
 import { useRack } from './rack/rack-store';
 import type { Layer } from '../shared/types';
 import { FINISH_THUMBS } from './finish-thumbs';
-import { rackDrop, effectsShown, toggleFavourite, setSwapping, useEffectsTarget, useFavourites, useSwapping, type EffectsTarget, type Place } from './effects-store';
+import { rackDrop, toggleFavourite, setSwapping, useEffectsTarget, useFavourites, useSwapping, type EffectsTarget, type Place } from './effects-store';
 import { Icon } from './LayerControls';
 
 const REST_MS = 250, DRAG_FROM = 5;
@@ -85,10 +85,10 @@ export function EffectLibrary({ place, query }: { place: Place; query: string })
   const shape = useSyncExternalStore(onLibraryTarget, libraryTarget);
   if (!target) return place !== 'map' ? <p className="lib-empty">Add a layer first.</p>
     : !shape ? <p className="lib-empty">Select a shape first.</p>
-    : <><p className="lib-empty">Effects go on the instrument in the shape’s Look tab.</p><button type="button" className="lib-video" onClick={effectsShown}>Open Look</button></>;
+    : <p className="lib-empty">Effects go on an instrument. Pick a look for this shape first.</p>;
   const { layer, definitions } = target, listed = searchFinishEffects(finishEffectsFor(layer, definitions), query);
   const swap = finishRackEffects(layer, definitions).find(e => e.id === swapping);
-  const used = new Set((place === 'create' ? rackEffects(layer, definitions, sets) : finishRackEffects(layer, definitions)).map(e => e.id));
+  const used = new Set((target.camera ? finishRackEffects(layer, definitions) : rackEffects(layer, definitions, sets)).map(e => e.id));
   const groups: [string, FinishEffect[]][] = [['Favourites', listed.filter(e => favourites.has(e.id))],
     ...FINISH_GROUPS.map((group): [string, FinishEffect[]] => [group, listed.filter(e => e.group === group && !favourites.has(e.id))])];
   return <>{swap && <p className="lib-swap">In place of <b>{swap.label}</b><button type="button" onClick={() => setSwapping(null)}>Cancel</button></p>}{target.locked && <p className="lib-empty">This shape is locked.</p>}

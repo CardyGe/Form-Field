@@ -16,8 +16,10 @@ import { LIBRARY_SIZES, LIBRARY_WIDTH, type LibrarySize } from '../useWorkspace'
 import { Icon } from '../LayerControls';
 import { EffectLibrary } from '../EffectLibrary';
 import { useEffectsTarget } from '../effects-store';
+import { CameraLooks } from './CameraLooks';
 import type { Project } from '../../shared/types';
 
+const LOOKS_CHIP: { id: LibraryChip; label: string }[] = [{ id: 'all', label: 'Looks' }];
 /** Create's chips: instruments and presets to make a look with, and the looks already in the show. */
 export type CreateChip = 'instruments' | 'layer-presets' | 'show';
 /** Effects shows where a rack is on screen; it is never the chip a workspace opens on. */
@@ -235,7 +237,8 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
   const target = mode === 'perform' && chosen === 'effects' && edited ? { name: edited.layer.name } : place;
   const loaded = showLoaded();
   const [ownQuery, setOwnQuery] = useState(''), [effectQuery, setEffectQuery] = useState('');
-  const chip = chosen;
+  // Camera has its looks and its effects; the chip the other screens were left on is theirs.
+  const chip = chosen, isOn = (id: PanelChip) => mode === 'live' ? (id === 'effects') === (chip === 'effects') : chip === id;
   // The chip row scrolls when the panel is narrower than it; a fade on the right edge says there is more.
   const chipRow = useRef<HTMLDivElement>(null);
   const markMore = () => { const r = chipRow.current; if (r) r.dataset.more = String(r.scrollLeft + r.clientWidth < r.scrollWidth - 1); };
@@ -335,9 +338,9 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
         <button type="button" className="lib-hide" aria-label="Hide library" title="Hide library · L" onClick={onToggle}><Icon name="close" size={14} /></button>
       </div>
       <div className="lib-chips" ref={chipRow} onScroll={markMore} role="group" aria-label="Kinds">
-        {[...(create ? CREATE_CHIPS : CHIPS), ...(effects ? [{ id: 'effects' as const, label: 'Effects' }] : [])].map(c => <button key={c.id} type="button" aria-pressed={chip === c.id} ref={el => { if (chip === c.id) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
+        {[...(mode === 'live' ? LOOKS_CHIP : create ? CREATE_CHIPS : CHIPS), ...(effects ? [{ id: 'effects' as const, label: 'Effects' }] : [])].map(c => <button key={c.id} type="button" aria-pressed={isOn(c.id)} ref={el => { if (isOn(c.id)) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
-      {chip === 'effects' && effects ? <div className="lib-grid lib-effects"><EffectLibrary place={effects} query={query} /></div> : create && !lookChip ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
+      {chip === 'effects' && effects ? <div className="lib-grid lib-effects"><EffectLibrary place={effects} query={query} /></div> : mode === 'live' ? <CameraLooks query={query} /> : create && !lookChip ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
         {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick('video'); }}>Video</button>}
         {groups.map(([group, items]) => <Fragment key={group}>{groups.length > 1 && <h3 className="preset-group">{group}<span>{items.length}</span></h3>}
           {items.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen}

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { knobOfCc } from '../map/knob-layout';
 import { knobPinsFor } from '../map/knob-pins';
 import { publishFollow } from './midi-follow-store';
+import { knobSlot, type PlayedKnob } from './useRackKnobs';
 import { activeMapMidiFinish, isMorphogenCc, knobsIdleNote, mapMidiBindings, mapMidiLayer, MapMidiPickup, withoutMorphogen, type MapMidiBinding } from '../map/midimix';
 import { morphogenModeOn } from './useMorphogenMidimix';
 import { isShapeLocked, isShapeShown, type Shape, type ShowDocument } from '../map/show';
@@ -39,29 +40,34 @@ function valueOf(focus: Focus, binding: MapMidiBinding): number | undefined {
   return binding.kind === 'shape' ? focus.shape[binding.key] : focus.layer?.params[binding.key];
 }
 
-export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | undefined, setNote: (text: string | null) => void) {
+/** The knobs the rack has of its own just now, from the first one on: an effect's take all three rows, a panel's the top one. */
+export interface RackPlays { title: string; rows: string[]; knobs: (PlayedKnob | null)[] }
+
+/** all: every shape sharing the instrument moves with it, as with the dials on screen. */
+export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | undefined, setNote: (text: string | null) => void, all: boolean, rack: RackPlays | null) {
   const learning = useLearning() !== null;
-  const [connected, setConnected] = useState(false);
   const layerId = layer?.id;
   // Keep the finish assigned for this selection, including when the knob turns its amount down to zero.
   const finish = useMemo(() => activeMapMidiFinish(layer), [shapeId, layerId, layer?.kind]);
   const focus = focusOf(map.show, shapeId, layerId, finish);
-  const latest = useRef({ map, focus, layerId, finish, learning, setNote });
-  latest.current = { map, focus, layerId, finish, learning, setNote };
+  const latest = useRef({ map, focus, layerId, finish, learning, setNote, all, rack });
+  latest.current = { map, focus, layerId, finish, learning, setNote, all, rack };
+  const theirs = (cc: number) => (knobOfCc(cc) ?? 24) < (latest.current.rack?.knobs.length ?? 0);
   const pickupRef = useRef(new MapMidiPickup()), publishRef = useRef(() => {});
   publishRef.current = () => {
     const { focus: f, map: m, learning: busy } = latest.current;
     const idle = knobsIdleNote({ running: performService().running, screenOpen: performService().screenOpen, preview: m.dragging(), learning: busy });
-    const bindings = f && !idle ? withoutMorphogen(f.bindings, morphogenModeOn()) : [];
+    const bindings = f && !idle ? withoutMorphogen(f.bindings, morphogenModeOn()).filter(b => !theirs(b.cc)) : [], played = idle ? null : latest.current.rack, knobs = played?.knobs ?? [];
     const slots = Array.from({ length: 24 }, (_, knob): KnobSlot | null => {
+      if (knob < knobs.length) return knobSlot(knobs[knob]);
       const b = bindings.find(item => item.kind === 'param' && knobOfCc(item.cc) === knob);
       return b && f ? { knob, cc: b.cc, control: b.control, layer: f.index, key: b.key, label: b.label, min: b.min, max: b.max, step: b.step } : null;
     });
     publishFollow({
-      surface: 'map', title: f?.shape.name ?? '', note: idle ?? (f ? null : 'Select a shape'), slots, kinds: slots.map(slot => slot && f?.layer?.kind || null),
-      values: slots.map(slot => slot && f?.layer ? f.layer.params[slot.key] ?? null : null),
-      turn: slots.map(slot => slot && f?.layer ? pickupRef.current.direction(slot, f.layer.params[slot.key]) ?? null : null),
-      waiting: slots.map(slot => !!slot && pickupRef.current.caught(slot.cc) === false), pinned: slots.map(slot => !!slot && !!f?.layer && knobPinsFor(latest.current.map.currentShow(), f.layer.kind)[slot.knob] === slot.key),
+      surface: 'map', title: f?.shape.name ?? '', ...(played ? { rows: played.rows, texts: slots.map((_, i) => knobs[i]?.read ?? null) } : {}), note: idle ?? (f ? null : 'Select a shape'), slots, kinds: slots.map((slot, i) => slot && i >= knobs.length && f?.layer?.kind || null),
+      values: slots.map((slot, i) => i < knobs.length ? knobs[i]?.value ?? null : slot && f?.layer ? f.layer.params[slot.key] ?? null : null),
+      turn: slots.map((slot, i) => slot && i >= knobs.length && f?.layer ? pickupRef.current.direction(slot, f.layer.params[slot.key]) ?? null : null),
+      waiting: slots.map((slot, i) => !!slot && i >= knobs.length && pickupRef.current.caught(slot.cc) === false), pinned: slots.map((slot, i) => !!slot && i >= knobs.length && !!f?.layer && knobPinsFor(latest.current.map.currentShow(), f.layer.kind)[slot.knob] === slot.key),
       faders: bindings.filter(item => item.kind === 'shape').map(item => ({ label: `${item.control} · ${item.label}` })),
     }, (kind, knob, key) => { latest.current.map.dispatch({ type: 'setKnobPin', kind, knob, key }); });
   };
@@ -118,7 +124,7 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
       let sourceId = target.shape.sourceId;
       if (sourceId && Object.keys(params).length) {
         const show = map.currentShow();
-        if (show.shapes.some(shape => shape.id !== shapeId && shape.sourceId === sourceId)) {
+        if (!latest.current.all && show.shapes.some(shape => shape.id !== shapeId && shape.sourceId === sourceId)) {
           const copy = mapActions(map).separate(shapeId, merge);
           sourceId = copy?.id ?? null;
           if (!copy) pickup.reset();
@@ -136,10 +142,10 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
       if (input === next) return;
       input = next;
       reset();
-      setConnected(!!input);
     });
     const unlisten = midi.listen((bytes, port) => {
       if (port !== input || bytes.length !== 3 || bytes[0] !== 0xb0) return;
+      if (theirs(bytes[1])) { pickup.forget(bytes[1]); return; }
       if (morphogenModeOn() && isMorphogenCc(bytes[1])) pickup.forget(bytes[1]);
       const target = current();
       if (target?.key !== key) { reset(); key = target?.key; }
@@ -157,5 +163,5 @@ export function useMapMidi(map: Map, shapeId: string | null, layer: Layer | unde
     return () => { reset(); unlisten(); unwatch(); release(); };
   }, []);
 
-  return { connected, bindings: focus?.bindings ?? [] };
+  return { shown: !!focus };
 }

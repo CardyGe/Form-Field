@@ -95,10 +95,10 @@
   .look-edit-done:hover { background: var(--ff-hover); }
   .look-edit-done:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
 
-  /* ---- the status line: one for every workspace, 26 px, at the foot of the window ---- */
-  .status-line { height: 26px; min-height: 26px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 12px; overflow: hidden; border-top: 1px solid var(--ff-line); background: var(--ff-panel); color: var(--ff-faint); font: 11px/1 var(--ff-font); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* ---- the status line: one for every workspace, 22 px, at the foot of the window ---- */
+  .status-line { height: 22px; min-height: 22px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 12px; overflow: hidden; border-top: 1px solid var(--ff-line); background: var(--ff-panel); color: var(--ff-faint); font: 11px/1 var(--ff-font); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .status-line > span { flex-shrink: 0; }
-  .status-line .sl-help { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ff-muted); }
+  .status-line .sl-help { flex: 1 1 0; min-width: 0; line-height: 16px; overflow: hidden; text-overflow: ellipsis; color: var(--ff-muted); }
   .status-line .sl-warnings { display: flex; gap: 16px; }
   .status-line .sl-warn { color: var(--ff-warn); }
   .status-line .sl-guard { color: var(--ff-muted); }
@@ -106,8 +106,8 @@
   .status-line .workspace-shortcuts kbd { margin-left: 8px; color: var(--ff-muted); font: inherit; }
   .status-line .workspace-shortcuts kbd:first-child { margin-left: 0; }
 
-  /* Camera, Map and Perform draw over Create, between the top bar and the status line. */
-  .live-shell { top: 44px; bottom: 26px; }
+  /* Camera, Map and Perform draw over Create, between the top bar and the devices along the foot. */
+  .live-shell { top: 44px; bottom: calc(22px + var(--foot-h, 0px)); }
   /* A workspace that failed: one line and one button, in its place. */
   .panel-failed { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ff-text); font-size: 12px; }
   .panel-failed > p { margin: 0; }

@@ -125,6 +125,8 @@
   body[data-drag-look] :is(.pf-status, .pf-head, .pf-scene, .pf-scene-name, .pf-empty-note, .pf-main > :not(.pf-grid-area),
     .map-centre > :not(.map-stage, .map-shapes), .map-list-head, .map-shapes > p, .map-row:not(.drop-ok), .map-inspector) { opacity: .6; }
 
+  .cam-tile[aria-pressed="true"] .lib-art, .cam-tile[aria-pressed="true"]:hover .lib-art { border-color: var(--ff-accent); outline: 1px solid var(--ff-accent); }
+  .cam-tile { cursor: pointer; }
   .lib-edge { position: absolute; top: 0; right: -1px; bottom: 0; width: 5px; z-index: 1; cursor: col-resize; touch-action: none; }
   .lib-edge:hover, .lib-edge:focus-visible { outline: 0; background: var(--ff-line2); }
 

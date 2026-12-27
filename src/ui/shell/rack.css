@@ -1,4 +1,4 @@
-/* Create's rack along the foot of the window: the dial box, the devices side by side, their cells and displays.
+/* The rack along the foot of the window in Create, Camera and Map: the dial box, the devices side by side, their cells and displays.
    --dev is the device's own colour. */
 @layer shell {
   .rack-layout { --inspector-width: 0px !important; }
@@ -36,7 +36,6 @@
   .view-tools button:is(.active, .selected-tool) { color: var(--ff-accent); }
   .view-tools button:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
   .view-tools .focus-toggle > span { display: none; }
-  .rack-layout .status-line { height: 22px; min-height: 22px; }
   /* Layers and the timeline share one row: the rack needs the height. */
   .rack-layout:not(.focus-preview) .center-panel { display: grid; grid-template: minmax(0, 1fr) 34px / fit-content(42%) minmax(460px, 1fr); }
   .rack-layout:not(.focus-preview) .center-panel > .preview-stage { grid-area: 1 / 1 / 2 / -1; min-height: 0; }
@@ -57,6 +56,8 @@
   .rk-rack { position: relative; z-index: 6; flex: none; display: flex; gap: 1px; height: calc(244px + var(--rk-more, 0px)); min-width: 0; padding: 1px 0 0; background: #000; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .rk-rack button { font-family: inherit; }
   .rk-row { flex: 1; min-width: 0; display: flex; gap: 1px; overflow-x: auto; overflow-y: hidden; }
+  /* Room nothing needs is panel, not a hole. */
+  .rk-row::after { content: ''; flex: 1 0 0; margin-left: -1px; background: var(--ff-panel); }
   .rk-word, .rk-icon, .rk-more, .rk-slot { display: grid; place-items: center; flex: none; min-width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .rk-word, .rk-more { padding: 0 6px; }
   .rk-word:hover:not(:disabled), .rk-icon:hover:not(:disabled), .rk-more:hover, .rk-slot:hover { background: var(--ff-hover); color: var(--ff-text); }
@@ -179,6 +180,56 @@
   .rk.open .rk-group > input { display: none; }
   .rk > header .icon-button { width: 26px; height: 26px; }
   .rk .rk-cells :is(.image-settings, .surface-editor, .react-devices, .wide-button, .text-button, .button-row, .oil-fine-button) { break-inside: avoid; }
+
+  /* ---- a device drawn by its own screen: its groups run down, then on into the next column. PanelDevice.tsx has the widths. ---- */
+  .rk.bars .rk-cols { flex: 1; min-height: 0; padding: 0 4px 2px; overflow: hidden; }
+  .rk.bars .rk-cols > div { height: 100%; columns: 1; column-gap: 6px; column-fill: auto; }
+  .rk.bars .rk-cols :is(section, details:not(.react-to, .react-link), .live-colour, .map-content-card, .cam-area, [role="group"]:not(.live-starts, .map-tints, .installation-pace, .map-layer-chips)), .rk.bars .rk-cols details:not(.react-to, .react-link)::details-content { display: block; margin: 0; padding: 0; border: 0; content-visibility: visible; }
+  .rk.bars .rk-cols :is(h4, h3), .rk.bars .rk-cols details:not(.react-to, .react-link) > summary { display: block; height: 26px; min-height: 26px; margin: 0; padding: 0 0 0 1px; overflow: hidden; color: var(--dev); font: 600 11px/26px var(--ff-font); letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; break-after: avoid; break-inside: avoid; }
+  .rk.bars .rk-cols details:not(.react-to, .react-link) > summary { pointer-events: none; }
+  .rk.bars .rk-cols details:not(.react-to, .react-link) > summary::before, .rk.bars .rk-cols .live-colour::before { content: none; }
+  /* Rows of 24 with 2 between, as in every other device. */
+  .rk.bars .rk-cols :is(.parameter, .live-control, .stacked-label, .checkbox-row, .live-check, .map-check, .map-field, .map-toggles, .live-starts, .live-swatches, .map-tints, .map-name, .map-xy, .map-grid-fields, .map-content-top, .route-row, .palette-editor, .react-input) { margin: 0 0 2px; break-inside: avoid; }
+  .rk.bars .rk-cols .live-react-field { break-inside: avoid; }
+  .rk.bars .rk-cols :is(.map-xy, .map-grid-fields) { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .rk.bars .rk-cols :is(.map-xy, .map-grid-fields) > .map-field { margin: 0; }
+  .rk.bars .rk-cols .map-toggles { display: flex; flex-wrap: nowrap; gap: 2px; }
+  .rk.bars .rk-cols :is(.map-toggles, .live-starts) :is(.text-button, .secondary-button) { flex: 1 1 0; min-width: 0; padding: 0 4px; overflow: hidden; font-size: 11px; text-overflow: ellipsis; }
+  .rk.bars .rk-cols .live-starts:not(.meridian-moves) { grid-template-columns: 1fr 1fr; }
+  .rk.bars .rk-cols .meridian-moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .rk.bars .rk-cols .live-starts[aria-label="Reactions"] { grid-template-columns: 1fr; }
+  .rk.bars .rk-cols .map-position > :last-child { grid-column: 1 / -1 !important; }
+  /* These read as one thing, so they are not split over two columns. */
+  .rk.bars .rk-cols :is(.cam-area, [aria-label="Turn over"], [aria-label="Tracking"], .installation) { break-inside: avoid; }
+  .rk.bars .rk-cols .installation-head { height: 26px; color: var(--dev); font: 600 11px/26px var(--ff-font); }
+  .rk.bars .rk-cols .installation-row { height: 24px; align-items: center; justify-content: space-between; margin: 0 0 2px; padding: 0 5px 0 6px; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 7%, var(--ff-panel)); white-space: nowrap; }
+  .rk.bars .rk-cols .installation-row > input { order: 1; }
+  .rk.bars .rk-cols .installation-row small { display: none; }
+  .rk.bars .rk-cols .installation-pace { display: flex; margin: 0; }
+  .rk.bars .rk-cols .live-note { display: none; }
+  .rk.bars .rk-cols :is(.react-status, .muted-text) { margin: 0 0 4px; color: var(--ff-muted); font-size: 11px; line-height: 14px; break-inside: avoid; }
+  .rk.bars .rk-cols .react-status.warn { color: var(--ff-warn); }
+  .rk.bars .rk-cols .map-name { display: flex; gap: 2px; }
+  .rk.bars .rk-cols .map-colour, .rk.bars .rk-cols .map-colour input { display: block; flex: none; width: 24px; height: 24px; padding: 0; }
+  .rk.bars .rk-cols .map-name > .map-field { flex: 1; margin: 0; padding: 0; font-size: 0; }
+  .rk.bars .rk-cols .map-name > .map-field > input { padding: 0 6px; text-align: left; font-size: 12px; }
+  .rk.bars .rk-cols .map-content-top { display: flex; align-items: center; gap: 6px; height: 24px; }
+  .rk.bars .rk-cols .map-content-top strong { min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .rk.bars .rk-cols .map-content-thumb { flex: none; width: 40px; height: 24px; border: 0; border-radius: 2px; }
+  .rk.bars .rk-cols .map-choose { background: color-mix(in oklab, var(--dev) 36%, var(--ff-panel)) !important; }
+  .rk.bars .rk-cols .map-tints { display: flex; gap: 2px; }
+  .rk.bars .rk-cols .map-tint { flex: 1; width: auto; min-width: 0; height: 24px; border-radius: 2px; }
+  .rk.bars .rk-cols .cam-area-box { position: relative; height: 50px; margin: 0 0 2px; border-radius: 2px; background: var(--ff-bg); break-inside: avoid; }
+  .rk.bars .rk-cols .cam-area-box > i { position: absolute; border: 1px solid var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 12%, transparent); }
+  .rk.bars .rk-cols .react-link { margin: 0 0 2px; padding: 0; border: 0; break-inside: avoid; }
+  .rk.bars .rk-cols .react-link[open] { break-inside: auto; }
+  .rk.bars .rk-cols .map-layer-chips { display: flex; flex-wrap: wrap; gap: 2px; }
+
+  .rk.bars .rk-cols:not(.all) .rk-extra { display: none; }
+
+  /* nothing chosen: the row keeps its height, so the picture does not jump */
+  .rk-rack.rk-none { flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--ff-panel); }
+  .rk-none > p { margin: 0; color: var(--ff-muted); font-size: 13px; }
 
   /* mapping: a press on a setting puts it on the chosen dial */
   .cell-pick { position: absolute; inset: 0; z-index: 4; display: flex; justify-content: flex-end; padding: 0 4px 0 0; border: 1px dashed color-mix(in oklab, var(--ff-midi) 60%, transparent); border-radius: 2px; background: none; color: var(--ff-bg); font: 700 11px/16px var(--ff-font); cursor: copy; }

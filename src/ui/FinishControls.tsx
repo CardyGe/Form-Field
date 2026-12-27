@@ -8,6 +8,7 @@ import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
 import { withOrder } from '../core/effect-order';
 import { canMove, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, moveFinishEffect, pasteFinishEffects, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect, type FinishEffect } from './finish-rack';
+import { soloSwitch, wasOn } from './effect-solo';
 import { browseEffects, copiedEffects, setCopiedEffects, setSwapping, useSwapping } from './effects-store';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { Bars } from './SoundLink';
@@ -40,9 +41,6 @@ export interface FinishProps {
 }
 
 export interface FinishPanel { id: string; label: string; summary?: string; on?: boolean; content: ReactNode }
-
-/** The effects that were on before one switch turned them all off, or Alt left one alone, by layer. It outlives the panel. */
-const wasOn = new Map<string, ReadonlySet<string>>();
 
 const Grip = () => <svg className="finish-grip" width="8" height="12" viewBox="0 0 8 12" fill="currentColor" aria-hidden="true"><path d="M1 1h2v2H1zM5 1h2v2H5zM1 5h2v2H1zM5 5h2v2H5zM1 9h2v2H1zM5 9h2v2H5z" /></svg>;
 const Chevron = () => <svg className="finish-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>;
@@ -81,12 +79,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   useEffect(() => () => setSwapping(null), [layer.id]);
   const canRestore = wasOn.has(layer.id) || effects.some(e => layer.rack?.[e.id]?.amounts);
   /** Alt on a switch leaves that effect alone, and a second time brings the others back, as Alt on a layer's eye does. */
-  const solo = (item: FinishEffect) => {
-    const before = wasOn.get(layer.id), alone = onNow.length === 1 && onNow[0] === item;
-    if (alone && before) { switchTo(before); wasOn.delete(layer.id); return; }
-    if (!alone) wasOn.set(layer.id, new Set(onNow.map(e => e.id)));
-    switchTo(new Set([item.id]));
-  };
+  const solo = (item: FinishEffect) => switchTo(soloSwitch(layer, effects, definitions, item));
   const toggle = (item: FinishEffect) => { wasOn.delete(layer.id); act(l => toggleFinishEffect(l, item, definitions)); };
   const vary = (item: FinishEffect) => { const [seed] = crypto.getRandomValues(new Uint32Array(1)); act(l => varyFinishEffect(l, item, definitions, seed, d => readOnly?.(d) ?? false)); };
   const reset = (item: FinishEffect) => act(l => resetFinishEffect(l, item, definitions));

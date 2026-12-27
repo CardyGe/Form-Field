@@ -64,7 +64,7 @@ function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { 
 }
 
 
-export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, sidebar, lookHistory }: { onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; lookHistory?: { undo(): void; redo(): void }; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
+export default function PerformPanel({ onError, onEditClip, onCopyClip, draftName, onOpenDraft, onShowLibrary, editing = false, sidebar, lookHistory }: { /** A clip's look is open: its own settings stand in for the zone's. */ editing?: boolean; onError: (message: string) => void; /** The look's inspector, shown beside the grid while a clip's look is edited. */ sidebar?: ReactNode; lookHistory?: { undo(): void; redo(): void }; onEditClip: (sourceId: string, name: string) => void; onCopyClip: (copy: ClipCopy) => void; /** A clip draft left open in Studio. */ draftName: string | null; onOpenDraft: () => void; /** Shows the library panel if it is collapsed. */ onShowLibrary: () => void }) {
   const map = useMap(onError);
   const perform = usePerform();
   const { view, service } = perform;
@@ -323,7 +323,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const line = nextLine(view, set, canStart);
 
   const stateKey = rehearsal ? 'rehearsing' : view.running ? 'running' : 'stopped';
-  return <section className="live-shell pf-shell" role="region" aria-label="Perform" data-side={sidebar ? '' : undefined}>
+  return <section className="live-shell pf-shell" role="region" aria-label="Perform" data-side={sidebar ? '' : undefined} data-editing={editing && !sidebar ? '' : undefined}>
     <div className="ws-toolbar">
       <div className="pf-health">
         <div className="pf-group">

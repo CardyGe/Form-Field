@@ -19,6 +19,8 @@ export function fitOpen(ids: readonly DeviceId[], open: readonly DeviceId[], roo
     const out = oldest.find(id => id !== 'src' && ids.indexOf(id) > at) ?? oldest.find(id => id !== 'src') ?? 'src';
     kept = kept.filter(id => id !== out);
   }
+  // A narrow one folded on the way may fit after all.
+  for (const id of new Set(open)) if (ids.includes(id) && !kept.includes(id)) { kept.push(id); if (total() > room) kept.pop(); }
   return kept;
 }
 export interface Shape { width: number; columns: number; /** Its display stands beside its settings, at full height. */ beside: boolean }

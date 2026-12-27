@@ -6,15 +6,32 @@ import { Icon } from '../LayerControls';
 import { accentOf } from './device-look';
 import { setDials, withDial } from './rack-store';
 import { EmptyDial, RackDial } from './RackDial';
+import type { PanelSpec, PlainDial } from './PanelDevice';
 
 interface Props {
+  /** A device of the screen's own, with dials that are not a layer's settings. */ plain?: PanelSpec;
   layer: Layer; device: DeviceId; title: string; sets: DialSets;
   /** The dial being mapped, or null while they are played. */ mapping: number | null; onMapping(dial: number | null): void;
   edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void;
 }
 
+const shown = (d: PlainDial) => `${d.step >= 1 ? Math.round(d.value) : Number(d.value.toFixed(2))}${d.unit?.trim() === '°' ? '°' : ''}`;
+function PlainBox({ spec, onStart, onEnd }: { spec: PanelSpec; onStart(): void; onEnd(): void }) {
+  return <section className="rk-box" aria-label="Dials" style={{ '--dev': spec.accent } as CSSProperties}>
+    <header><strong title={spec.name}>{spec.name}</strong></header>
+    <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
+      const d = spec.dials?.[i];
+      return d ? <RackDial key={`${spec.id} ${d.key}`} number={i + 1} label={d.label} read={shown(d)} at={(d.value - d.min) / (d.max - d.min)} step={d.step / (d.max - d.min)} moving={d.moving} onStart={onStart} onEnd={onEnd}
+        onTurn={at => d.set(snapPlain(d, at))} onReset={() => { onStart(); d.set(d.reset); onEnd(); }} /> : <EmptyDial key={i} number={i + 1} />;
+    })}</div>
+  </section>;
+}
+/** A dial's place as its setting's value, on its steps. */
+export const snapPlain = (d: Pick<PlainDial, 'min' | 'max' | 'step'>, at: number): number => { const raw = d.min + Math.min(1, Math.max(0, at)) * (d.max - d.min); return Math.min(d.max, Math.max(d.min, Number((d.min + Math.round((raw - d.min) / d.step) * d.step).toFixed(6)))); };
+
 /** The selected device's eight dials: what the MIDImix's top row plays. */
-export function DialBox({ layer, device, title, sets, mapping, onMapping, edit, onStart, onEnd }: Props) {
+export function DialBox(props: Props) { return props.plain ? <PlainBox spec={props.plain} onStart={props.onStart} onEnd={props.onEnd} /> : <LayerBox {...props} />; }
+function LayerBox({ layer, device, title, sets, mapping, onMapping, edit, onStart, onEnd }: Props) {
   const dials = dialsOf(layer, device, sets);
   const [storing, setStoring] = useState(false);
   useEffect(() => setStoring(false), [device, layer.id]);

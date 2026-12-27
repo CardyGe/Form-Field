@@ -231,6 +231,26 @@
   .pf-shell[data-side] .pf-knob-dial { width: 24px; height: 24px; }
   .pf-shell .pf-add, .pf-shell .pf-master-keys .pf-btn { white-space: nowrap; }
   .pf-shell[data-side] .pf-knobs { gap: 2px; }
+  /* The same in the rack along the foot: the clip's picture, its layers and what to do with it, then its devices. The zones' strips stay while a show runs. */
+  .pf-shell[data-editing] .pf-live-dials { display: none; }
+  .pf-shell[data-editing]:has(.pf-state.stopped) .pf-controller { display: none; }
+  .clip-foot { display: flex; gap: 1px; background: #000; }
+  .clip-foot > .rk-rack { flex: 1; }
+  .clip-head { flex: none; width: 352px; height: 244px; display: flex; flex-direction: column; box-sizing: border-box; padding-top: 1px; background: #000; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .clip-top { flex: none; display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 3px 0 8px; background: var(--ff-raised); }
+  .clip-top strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .clip-top button { flex: none; height: 24px; min-height: 0; padding: 0 8px; border: 0; border-radius: 2px; font-size: 12px; }
+  .clip-top .icon-button { width: 26px; padding: 0; }
+  .clip-head .side-preview { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--ff-bg); }
+  .clip-head .side-preview :is(.preview-host, canvas) { width: 100%; height: 100%; }
+  .clip-head .side-preview :is(.canvas-reset, .canvas-target, .canvas-interaction-bar, .canvas-readout) { display: none; }
+  .clip-head .side-status { flex: none; margin: 0; padding: 0 8px; overflow: hidden; background: var(--ff-panel); color: var(--ff-muted); font-size: 11px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+  .clip-head .side-layers { flex: none; display: flex; gap: 1px; margin-top: 1px; }
+  .clip-head .side-layer { flex: 1; min-width: 0; display: flex; align-items: center; height: 26px; background: var(--ff-panel); }
+  .clip-head .side-layer.on { background: color-mix(in oklab, var(--ff-accent) 24%, var(--ff-panel)); }
+  .clip-head .side-layer .icon-button { flex: none; width: 24px; height: 24px; }
+  .clip-head .side-layer-name { flex: 1; min-width: 0; height: 24px; padding: 0 4px 0 0; overflow: hidden; border: 0; background: none; color: var(--ff-text); font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  .clip-head .side-layer.off .side-layer-name { color: var(--ff-faint); }
   .pf-side .side-status { margin: 0; color: var(--ff-muted); font-size: 11px; line-height: 1.4; }
   /* The option rows in a clip's menu: Blend, Timing, Audio band, Link to. */
   .pf-opts { display: flex; flex-wrap: wrap; gap: 4px; }

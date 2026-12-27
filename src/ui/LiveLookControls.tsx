@@ -3,16 +3,16 @@
  * palettes and starts; and the Sound & MIDI part (devices, reactions, links). Both screens edit the same settings.
  */
 import { useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
-import { LinkRow, ReactDevices, ReactTo, linkFor } from './ReactControls';
+import { LinkRow, ReactTo, linkFor } from './ReactControls';
 import { LIVE_REACTIONS, MAX_LIVE_LINKS, liveReactionLinks, liveTargetOptions, liveTargetRange, type LiveReaction } from '../live/modulate';
 import { newItemId } from './mapActions';
 import { BENDER_COLOURS, BENDER_CONTROLS, BENDER_STARTS, type BenderColours, KALEIDOSCOPE_CONTROLS, LINKS_BUDGET, LOOK_LABELS, RELIEF_CONTROLS, RELIEF_SIZES, RELIEF_SURFACES, RELIEF_MOTIONS, RELIEF_FINISHES, RELIEF_PRESETS, type ReliefSettings, type LookKind, PAINT_CONTROLS, SIGNAL_CONTROLS, SIGNAL_STARTS, SMOKE_CONTROLS, SMOKE_STARTS, STRATA_LIVE_CONTROLS, STRATA_LIVE_STARTS, type LiveSettings, type SignalKey, type StrataLiveKey } from '../live/settings';
 import { RELIEF_PALETTES, validateReliefPalette } from '../live/relief-palettes';
 import { rampHex } from '../live/colour';
+import { Group } from './rack/PanelDevice';
 import { MorphogenPanel } from './MorphogenPanel';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 import type { ReactivityEngine } from '../react/engine';
-import type { MeterStore } from '../react/meter';
 import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, SOLAR } from '../core/palettes';
 import { MeridianLiveControls } from './MeridianLiveControls';
 import { STRATA_SHAPES } from '../rendering/strata';
@@ -103,7 +103,7 @@ function LibraryControls({ kind, s, update, reactFor }: { kind: LibraryKind; s: 
       {!paletteName && <option value="">Custom</option>}{palettes.map(([name]) => <option key={name}>{name}</option>)}</select></label>
     <div className="live-swatches">{v.palette.slice(0, 5).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
     {controls.filter(c => !c.more).map(row)}
-    <details><summary>More</summary>{controls.filter(c => c.more).map(row)}</details>
+    <Group title="More">{controls.filter(c => c.more).map(row)}</Group>
   </>;
 }
 
@@ -128,7 +128,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
     <Slider key={c.key} label={c.label} value={s.strata[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} unit={c.key === 'angle' ? '°' : c.key === 'steady' ? ' s' : ''}
       onChange={value => setStrata({ [c.key]: value })} react={reactFor(`live.strata.${c.key}`)} />);
   return <>
-        <label className="band live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="stacked-label live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {s.look === 'morphogen' ? <MorphogenPanel s={s} update={update} reactFor={reactFor} midimix={midimix} /> : s.look === 'relief' ? <>
           <LiveCheck help="Two people sweep toward each other and the wall lights up between them."><input type="checkbox" checked={s.reliefPresence} onChange={e => {
             onView(); set({ reliefPresence: e.target.checked });
@@ -169,18 +169,18 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={signalPaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setSignal({ palette: [...found[1]] }); }}>
             {!signalPaletteName && <option value="">Custom</option>}{PALETTES.map(([name]) => <option key={name}>{name}</option>)}</select></label>
           <div className="live-swatches">{rampHex(s.signal.palette).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
-          <div role="group" aria-label="Pose history">
+          <Group title="Pose history">
             {SIGNAL_CONTROLS.filter(c => POSE_CONTROLS.includes(c.key)).map(c => <Slider key={c.key}
               label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default}
               unit={c.key === 'poseSpacing' ? ' s' : ''}
               disabled={!s.signal.removeBackground || (c.key !== 'poseEcho' && s.signal.poseEcho === 0)}
               onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}
-          </div>
+          </Group>
           {SIGNAL_CONTROLS.filter(c => !POSE_CONTROLS.includes(c.key) && !['maskThreshold', 'maskSoftness', 'focus', 'blockSize', 'mix'].includes(c.key)).map(c => <Slider key={c.key}
             label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default}
             unit={['memorySeconds', 'chargeSeconds'].includes(c.key) ? ' s' : ''}
             onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}
-          <details><summary>Cutout and detail</summary>{SIGNAL_CONTROLS.filter(c => ['maskThreshold','maskSoftness','focus','blockSize','mix'].includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}</details>
+          <Group title="Cutout and detail">{SIGNAL_CONTROLS.filter(c => ['maskThreshold','maskSoftness','focus','blockSize','mix'].includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}</Group>
           <LiveCheck help="Stops new frames and poses from being captured. Movement still bends the frame memory."><input aria-label="Hold frame memory" type="checkbox" checked={s.signal.hold} onChange={e => setSignal({ hold: e.target.checked })} />Hold frame memory</LiveCheck>
           <p className="live-note">Depth relief uses brightness as a depth map. Depth focus chooses the brightness plane that stays in place.</p>
         </> : s.look === 'meridian' ? <MeridianLiveControls s={s} update={update} reactFor={reactFor} />
@@ -194,11 +194,11 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <div className="live-swatches">{s.strata.palette.slice(0, 5).map((c, i) => <i key={i} style={{ background: c }} />)}</div></div>
           <label className="stacked-label">Shape<select aria-label="Shape" value={s.strata.shape} onChange={e => setStrata({ shape: Number(e.target.value) })}>{STRATA_SHAPES.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
           {strataSliders()}
-          <details><summary>Lines and colour</summary>{strataSliders('Lines')}</details>
-          <details><summary>Camera</summary>
+          <Group title="Lines and colour">{strataSliders('Lines')}</Group>
+          <Group title="Camera">
             <LiveCheck help="Only people make lines. The picture stays black while detection loads."><input aria-label="Remove background" type="checkbox" checked={s.strata.removeBackground} onChange={e => setStrata({ removeBackground: e.target.checked })} />Remove background</LiveCheck>
             {strataSliders('Camera')}
-          </details>
+          </Group>
           <label className="stacked-label" title="Limits how fast Flow and Colour flow may run. Push and quick movement are not limited.">Safety<select aria-label="Safety" value={s.strata.safety} onChange={e => setStrata({ safety: Number(e.target.value) })}>{RING_TIERS.map((t, i) => <option key={t.name} value={i}>{t.name}</option>)}</select></label>
         </> : s.look === 'bender' ? <>
           <p className="live-note">People glow. Fast arms throw smoke.</p>
@@ -239,15 +239,14 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
   </>;
 }
 
-/** Sound & MIDI for Live: the devices and meters, the ready-made reactions, and every link. */
-export function LiveReactSection({ s, links, engine, meter, onStart }: { s: LiveSettings; links: ReturnType<typeof liveLinks>; engine: ReactivityEngine | null; meter: MeterStore; onStart: () => ReactivityEngine | void }) {
+/** Sound & MIDI for Live: the ready-made reactions, and every link. The input, MIDI and tempo are in the top bar, on every screen. */
+export function LiveReactSection({ s, links, engine }: { s: LiveSettings; links: ReturnType<typeof liveLinks>; engine: ReactivityEngine | null }) {
   const { setLinks, addReaction } = links;
   return <>
-          <ReactDevices engine={engine} meter={meter} onStart={onStart} />
           <div className="live-starts" role="group" aria-label="Reactions">{(Object.keys(LIVE_REACTIONS) as LiveReaction[]).map(r =>
             <button key={r} className="text-button" title={`Adds a link for ${LOOK_LABELS[s.look]}; adjust it below`} onClick={() => addReaction(r)}>{LIVE_REACTIONS[r].label}</button>)}</div>
           {s.links.map(link => <LinkRow key={link.id} bodies link={link} engine={engine} targets={liveTargetOptions(s.look)} targetLabel={liveTargetRange(link.target)?.label ?? 'Missing'}
             onChange={change => setLinks(links => links.map(l => l.id === link.id ? { ...l, ...change } : l))} onRemove={() => setLinks(links => links.filter(l => l.id !== link.id))} />)}
-          {!s.links.length && <p className="live-note">Nothing reacts yet. Use ∿ beside a slider, or a reaction above.</p>}
+          {!s.links.length && <p className="live-note">Nothing reacts yet. Add one here, or with ∿ on a setting.</p>}
   </>;
 }

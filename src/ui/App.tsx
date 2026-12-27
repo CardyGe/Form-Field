@@ -12,13 +12,14 @@ import { MacroBar } from './MacroBar';
 import { pinMacro, pinsOf, unpinMacro } from '../core/macros';
 import { FinishSections, type FinishPanel } from './FinishControls';
 import { DeviceRack } from './rack/DeviceRack';
+import { FootSlot } from './rack/Foot';
 import { accentOf } from './rack/device-look';
 import { selectDevice, setSolo, useRack } from './rack/rack-store';
 import { bareView, soloView } from '../rack/knobs';
 import { deviceOfKey, effectOf, keptBy, settingName } from '../rack/dials';
 import { useCreateKnobs } from './useCreateKnobs';
 import { finishEffectOn, finishRackEffects, toggleFinishEffect } from './finish-rack';
-import { browseEffects, effectsShown, onBrowseEffects, setEffectsTarget } from './effects-store';
+import { browseEffects, onBrowseEffects, setEffectsTarget } from './effects-store';
 import { visibleBelow } from '../rendering/warp';
 import { GRAPHIC_FAMILIES, GRAPHIC_VARIANTS } from '../core/graphics';
 import graphicThumb from './assets/graphics.png';
@@ -520,7 +521,7 @@ export default function App() {
   const [effectsChip, setEffectsChip] = useState(false);
   useEffect(() => setEffectsChip(false), [mode]);
   /** The library's effects beside the rack they go to. */
-  const showEffects = () => { setEffectsChip(true); if (mode !== 'map' && mode !== 'live') setTab('Effects'); effectsShown(); };
+  const showEffects = () => { setEffectsChip(true); if (mode !== 'map' && mode !== 'live') setTab('Effects'); };
   /** Map's Looks button: the library, its search ready for a name. */
   const searchLibrary = () => {
     showLibrary();
@@ -834,7 +835,7 @@ export default function App() {
         replace(picked.project); setSelectedId(picked.layerId);
       }}><strong>{preset.name}</strong><span>{lookCaption(preset)}</span></LookCard>)}</Fragment>)}</div>{presetFilter === 'finish' && !selected && <p className="library-empty">Finishes apply to the selected layer.</p>}{(presetFilter === 'finish' ? !searchedFinishes.length : !searchedPresets.length) && <p className="library-empty">No looks match.</p>}</>}</PreviewHost>;
   const studioDoc = <><EditableName label="Project name" value={project.name} maxLength={80} onCommit={name => edit(p => ({ ...p, name }))} /><span className="tb-doc-line">{fileName && <span className="project-file" title={filePath}>{fileName}</span>}<span role="status" className={saved === 'Save to keep changes' ? 'save-failed' : ''} title={saved === 'Saved' && savedAt ? `Saved${fileName ? ` to ${fileName}` : ''} at ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : undefined}>{saved}</span></span></>;
-  // Perform edits a clip's look in a sidebar of its own screen: the same inspector as Create's, with the picture above it.
+  // Perform edits a clip's look on its own screen: in the rack along the foot as Create does, with the picture beside it, or in the side panel.
   const sideMode = mode === 'perform' && shapeEdit?.from === 'perform';
   const sideRendererRef = useRef<StudioRenderer | null>(null);
   const effectsPlace = mode === 'studio' || sideMode ? 'create' : mode === 'map' ? 'map' : mode === 'live' ? 'camera' : undefined;
@@ -845,7 +846,7 @@ export default function App() {
     audition: change => setAudition(() => change) } : null); });
   useEffect(() => { onBrowseEffects(() => { showLibrary(); showEffects(); }); });
   // Steady between renders, so the viewer prepares it once.
-  const rackOn = mode === 'studio' && !workspace.sidePanel, { solo: soloed, sets: dialSets } = useRack(), alone = rackOn && soloed?.layer === selected?.id ? soloed : null;
+  const rackOn = mode === 'studio' && !workspace.sidePanel, clipRack = sideMode && !workspace.sidePanel, { solo: soloed, sets: dialSets } = useRack(), alone = (rackOn || clipRack) && soloed?.layer === selected?.id ? soloed : null;
   const viewed = useMemo(() => {
     const change = audition ?? (comparing ? (l: Layer) => bareView(l, visibleParameterDefinitions(l), dialSets) : alone ? (l: Layer) => soloView(l, alone.effect, visibleParameterDefinitions(l), dialSets) : null);
     return change ? { ...project, layers: project.layers.map(l => l.id === selected?.id ? change(l) : l) } : project;
@@ -857,15 +858,16 @@ export default function App() {
   const taken = useMemo(() => new Set([...listenedIn.split(','), ...project.layers.flatMap(l => l.links ?? []).filter(l => l.on).map(l => l.input)].flatMap(input => input.startsWith('midi.cc.1.') ? [Number(input.slice(10))] : [])), [project.layers, listenedIn]);
   useEffect(() => { document.querySelector('.layer-row.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [selected?.id, project.layers.length, workspace.layersExpanded]);
   useCreateKnobs({ taken, active: rackOn && ready && !exporting && !exportOpen, layer: selected, read: () => projectRef.current.layers.find(l => l.id === selected?.id) ?? projectRef.current.layers[0], edit: editLayer, onStart: beginGesture, onEnd: endGesture });
-  const sideHead = sideMode && shapeEdit ? <div className="side-head">
-    <div className="side-title"><span className="eyebrow">{shapeEdit.draft ? 'Draft of clip' : 'Editing clip'}</span><strong title={shapeEdit.shapeName}>{shapeEdit.shapeName}</strong></div>
-    <div className="side-actions">
-      <button className="icon-button" title="Undo · ⌘Z" aria-label="Undo look edit" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button>
-      <button className="icon-button" title="Redo · ⇧⌘Z" aria-label="Redo look edit" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button>
-      {shapeEdit.draft
-        ? <><button className="primary-button" disabled={draftStarting} title={draftStarting ? 'The last change to this look is still starting. Your draft is kept.' : draftStatus} onClick={applyDraft}>{draftStarting ? 'Starting…' : draftShowRunning ? 'Apply to show' : 'Apply to clip'}</button><button className="secondary-button" onClick={discardDraft}>Discard</button></>
-        : <button className="primary-button" onClick={() => finishShapeEdit('perform')}>Done</button>}
-    </div>
+  const sideActions = sideMode && shapeEdit ? <>
+    <button className="icon-button" title="Undo · ⌘Z" aria-label="Undo look edit" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button>
+    <button className="icon-button" title="Redo · ⇧⌘Z" aria-label="Redo look edit" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button>
+    {shapeEdit.draft
+      ? <><button className="primary-button" disabled={draftStarting} title={draftStarting ? 'The last change to this look is still starting. Your draft is kept.' : draftStatus} onClick={applyDraft}>{draftStarting ? 'Starting…' : draftShowRunning ? 'Apply to show' : 'Apply to clip'}</button><button className="secondary-button" onClick={discardDraft}>Discard</button></>
+      : <button className="primary-button" onClick={() => finishShapeEdit('perform')}>Done</button>}
+  </> : null;
+  const sideHead = sideMode && shapeEdit ? <div className={clipRack ? 'clip-head' : 'side-head'}>
+    {clipRack ? <div className="clip-top"><strong title={shapeEdit.shapeName}>{shapeEdit.shapeName}</strong>{sideActions}</div>
+      : <><div className="side-title"><span className="eyebrow">{shapeEdit.draft ? 'Draft of clip' : 'Editing clip'}</span><strong title={shapeEdit.shapeName}>{shapeEdit.shapeName}</strong></div><div className="side-actions">{sideActions}</div></>}
     {shapeEdit.draft && <p className="side-status" role="status">{draftStatus}{draftZones.length > 1 && ` · Apply changes zones ${draftZones.map(z => z + 1).join(', ')}: they share this look`}</p>}
     <div className="side-preview"><Preview tiled={false} project={viewed} playing={playing && !exporting} phase={phase} rendererRef={sideRendererRef} smokeSound={emberSound} onError={previewError} onEnded={() => setPlaying(false)} checker={false} layer={selected} locks={locks} blocked onChange={() => {}} onVary={randomizeEffect} onNotice={notify} /></div>
     <div className="side-layers" role="group" aria-label="Layers">{[...project.layers].reverse().map(layer => <div key={layer.id} className={`side-layer${layer.id === selected?.id ? ' on' : ''}${layer.visible ? '' : ' off'}`}>
@@ -945,7 +947,7 @@ export default function App() {
   const editorLabel = (key: string) => { const on = deviceOfKey(selected!, key), d = allDefinitions.find(x => x.key === key); return `${effectOf(on)?.label ?? (on === 'src' ? selected!.name : 'Layer')} · ${d ? settingName(d, on) : motionLabel(key)}`; };
   const openEditor = motionRows.editor ? { key: stripKey!, label: editorLabel(stripKey!), node: motionRows.editor } : soundRows?.strip ? { key: soundKey!, label: editorLabel(soundKey!), node: soundRows.strip } : null;
   const rack = selected && <SoundRows.Provider value={soundRows && { ...soundRows, strip: null }}><MotionRows.Provider value={{ ...motionRows, editor: null }}>
-    <DeviceRack layer={selected} definitions={definitions} loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} edit={editLayer} onStart={beginGesture} onEnd={endGesture} animate={animate} show={rackShow} onCompare={setComparing}
+    <DeviceRack place="create" dialBox={!clipRack} scope={selected.id} layer={selected} definitions={definitions} loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} edit={editLayer} onStart={beginGesture} onEnd={endGesture} animate={animate} show={rackShow} onCompare={setComparing}
       source={<>{coveredBy && <p className="muted-text" role="status">Covered by {coveredBy.name}; changes here won't show.</p>}{shapeControls}</>} layerTools={layerButtons} editor={openEditor} onCloseEditor={() => { setOpenMotion(null); setOpenSound(null); }}
       panels={[{ id: 'mix', label: 'Mix', content: <><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><label className="stacked-label">Blending<select aria-label="Blending" value={selected.blend} onChange={e => editLayer(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}><option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="add">Light add</option><option value="source">Colour from below</option></select></label></> },
         ...layerPanels, ...(movingRows?.length ? [{ id: 'moving', label: 'Moving', content: movingRows.map(({ key, sound }) => <button className="route-row" key={`${key} ${sound}`} onClick={() => sound ? linkSound(key) : animate(key)}>{sound ? <Bars /> : <Icon name="wave" size={14} />}<span>{motionLabel(key)}</span></button>) }] : [])]} />
@@ -1006,11 +1008,11 @@ export default function App() {
     {!sideMode && !rackOn && inspector}
     </main>
     </div>
-    {rackOn && workspace.inspectorOpen && !workspace.focusMode && rack}</PanelBoundary>
+    <FootSlot>{clipRack ? <div className="clip-foot">{sideHead}{rack}</div> : rackOn && workspace.inspectorOpen && !workspace.focusMode && rack}</FootSlot></PanelBoundary>
     <PanelBoundary overlay key={mode}>
     {mode === 'live' && <LivePanel onError={reportError} />}
     {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} onShowLibrary={() => { setEffectsChip(false); searchLibrary(); }} />}
-    {mode === 'perform' && <PerformPanel lookHistory={sideMode ? { undo, redo } : undefined} onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} sidebar={sideMode ? inspector : undefined} onShowLibrary={showLibrary} />}
+    {mode === 'perform' && <PerformPanel lookHistory={sideMode ? { undo, redo } : undefined} onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} editing={sideMode} sidebar={sideMode && !clipRack ? inspector : undefined} onShowLibrary={showLibrary} />}
     </PanelBoundary>
 
     <StatusLine mode={mode}

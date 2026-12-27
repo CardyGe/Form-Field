@@ -2,17 +2,21 @@
    Layout, hierarchy and rhythm only; the control kit (controls.css) owns the look of buttons, fields, tabs and sections.
    Group order along the strip is set with `order`, because the sound and tempo controls come from one shared component. */
 @layer shell {
-  .map-body { grid-template-columns: minmax(0, 1fr) 296px; }
-  @media (min-width: 1361px) { .map-body { grid-template-columns: minmax(0, 1fr) 344px; } }
+  .map-body { grid-template-columns: minmax(0, 1fr); }
 
-  /* ---- shapes: a dock under the stage, 124 px. A head (title, group), then chips that wrap and scroll: colour, name, what it plays.
-     A group is a folder chip with its members after it, each marked by a line on its left. Eye, lock and solo lie over the chip's end on hover. ---- */
-  .map-shapes { flex: none; height: 124px; display: flex; flex-direction: column; padding: 0; overflow: hidden; border-top: 1px solid var(--ff-line); background: var(--ff-panel); }
-  .map-list-head { flex: none; height: 28px; margin: 0; padding: 0 6px 0 12px; border-bottom: 1px solid var(--ff-line); }
-  .map-list-head h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  /* ---- shapes and scenes: one row under the stage, as Create has its layers and its time line. A shape is a chip: colour, name, what it plays.
+     A group is a folder chip with its members after it, each marked by a line on its left. Eye, lock and solo lie over the chip's end on hover.
+     The full list opens upward, over the picture, which keeps its size. ---- */
+  .map-foot { position: relative; z-index: 7; flex: none; display: flex; flex-wrap: wrap; border-top: 1px solid var(--ff-line); background: var(--ff-panel); }
+  .map-shapes { flex: 1 1 340px; min-width: 0; height: 34px; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 6px; }
+  .map-foot > .map-sound-strip { flex: 1 1 560px; min-width: 0; border-left: 1px solid var(--ff-line); }
+  .map-list-open { flex: none; gap: 4px; height: 28px; min-height: 0; padding: 0 6px; border: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+  .map-list-open:hover { background: var(--ff-hover); }
+  .map-shapes.open .map-list-open > svg { transform: rotate(180deg); }
+  .map-shapes.open > .map-shape-list { position: absolute; left: 0; bottom: 100%; width: min(560px, 100%); max-height: 40vh; flex-wrap: wrap; padding: 6px 8px; overflow: hidden auto; border: 1px solid var(--ff-edge); border-left: 0; border-radius: 0 6px 0 0; background: var(--ff-panel); }
   .map-count { color: var(--ff-faint); font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  .map-empty { margin: 8px 12px; color: var(--ff-faint); font-size: 12px; line-height: 1.4; }
-  .map-shape-list { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; padding: 6px 8px; overflow-y: auto; }
+  .map-empty { margin: 0 4px; color: var(--ff-faint); font-size: 12px; line-height: 1.4; }
+  .map-shape-list { flex: 1; min-width: 0; display: flex; align-content: flex-start; gap: 4px; margin: 0; padding: 0; overflow: auto hidden; scrollbar-width: none; }
   .map-shape-list li.map-row { position: relative; flex: none; width: 176px; height: 28px; padding: 0 0 0 6px; gap: 0; border: 1px solid var(--ff-line2); border-radius: 3px; }
   .map-shape-list li.map-row.member { margin-left: 8px; }
   .map-shape-list li.map-row.member::after { content: ""; position: absolute; left: -7px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--ff-edge); }
@@ -39,16 +43,14 @@
   .map-icon { width: 20px; height: 22px; color: var(--ff-faint); }
   .map-icon:hover:not(:disabled) { background: var(--ff-line2); color: var(--ff-text); }
   .map-icon:active:not(:disabled) { background: var(--ff-edge); }
-  .map-list-head .map-icon { width: 28px; height: 28px; color: var(--ff-muted); }
   .map-row .map-icon { opacity: 1; }
   .map-icon.set { color: var(--ff-text); }
   .map-icon.solo { color: var(--ff-accent); }
 
-  /* ---- tools: one segmented group, then the room photo ---- */
-  .map-tools { flex-wrap: wrap; gap: 8px; min-height: 44px; padding: 8px 12px; background: var(--ff-panel); border-bottom: 1px solid var(--ff-line); }
-  .map-seg { display: inline-flex; flex: none; height: 28px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); overflow: hidden; }
-  .map-shell .map-tools .map-seg .map-tool { gap: 6px; height: 28px; min-height: 0; padding: 0 8px; border: 0; border-radius: 0; color: var(--ff-muted); font-size: 12px; }
-  .map-shell .map-tools .map-seg .map-tool + .map-tool { border-left: 1px solid var(--ff-edge); }
+  /* ---- tools: one flat row, as Create's over its picture ---- */
+  .map-tools { flex-wrap: wrap; gap: 4px 8px; min-height: 36px; padding: 3px 8px; background: var(--ff-panel); border-bottom: 1px solid var(--ff-line); }
+  .map-seg { display: inline-flex; flex: none; gap: 1px; height: 28px; }
+  .map-shell .map-tools .map-seg .map-tool { gap: 6px; height: 28px; min-height: 0; padding: 0 8px; border: 0; border-radius: 2px; color: var(--ff-muted); font-size: 12px; }
   .map-shell .map-tools .map-seg .map-tool:hover:not(:disabled, [aria-pressed="true"]) { background: var(--ff-hover); color: var(--ff-text); }
   .map-shell .map-tools .map-seg .map-tool[aria-pressed="true"] { background: var(--ctl-on-bg); color: var(--ff-text); }
   .map-shell .map-tools .map-seg .map-tool:focus-visible { outline-offset: -2px; }
@@ -58,8 +60,8 @@
   .map-zoom .map-tool { justify-content: center; min-width: 28px; font-variant-numeric: tabular-nums; }
   .map-zoom .map-tool:nth-child(2) { min-width: 56px; }
   .map-sep { flex: none; width: 1px; height: 16px; background: var(--ff-line2); }
-  .map-shell .map-tools .map-photo-button { flex: none; margin: 0; height: 28px; padding: 0 10px; border-color: var(--ff-edge); background: var(--ff-raised); font-size: 12px; }
-  .map-shell .map-tools .map-photo-button:hover:not(:disabled) { background: var(--ff-hover); }
+  .map-shell .map-tools .map-photo-button { flex: none; margin: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 2px; background: none; color: var(--ff-muted); font-size: 12px; }
+  .map-shell .map-tools .map-photo-button:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
   .map-check { gap: 6px; min-height: 28px; color: var(--ff-text); font-size: 12px; }
   .map-shell .map-tools .map-check kbd { min-width: 0; height: auto; padding: 0; border: 0; background: none; color: var(--ff-faint); font: 500 11px/1 var(--ff-font); }
   .map-inline-range { gap: 8px; color: var(--ff-muted); font-size: 12px; }
@@ -71,7 +73,7 @@
   .map-readout[hidden] { display: none; }
 
   /* ---- the strip along the foot: SCENES, Show ... alerts, Output guard ---- */
-  .map-sound-strip { flex: none; flex-wrap: wrap; gap: 4px 0; min-height: 40px; padding: 6px 12px; border-top: 1px solid var(--ff-line); background: var(--ff-panel); color: var(--ff-muted); font-size: 11px; }
+  .map-sound-strip { flex-wrap: wrap; gap: 2px 0; min-height: 34px; padding: 2px 8px; border-top: 0; background: var(--ff-panel); color: var(--ff-muted); font-size: 11px; }
   .map-sound-strip :is(.map-scenes, .map-inline-range) { margin: 0; }
   /* the Scenes label: small caps, faint */
   .map-sound-strip .map-scenes > .muted-text { flex: none; width: 44px; color: var(--ff-faint); font-size: 10px; font-weight: 600; letter-spacing: .06em; line-height: 1; text-transform: uppercase; }
@@ -98,76 +100,24 @@
   .map-sound-strip .map-flash-guard.is-off { background: var(--ff-live); color: var(--ff-bg); }
   .map-sound-strip .map-show-pop { box-shadow: none; border-color: var(--ff-edge); border-radius: 4px; }
 
-  /* ---- Details: the chosen shape, in Create's inspector vocabulary ---- */
-  .map-inspector { display: block; padding: 0 12px 16px; gap: 0; }
-  .map-inspector h3 { margin: 0; font-size: 11px; }
-  .map-many { margin: 0; padding: 12px 0 8px; color: var(--ff-muted); font-size: 12px; }
-  .map-many strong { color: var(--ff-text); font-size: 15px; font-weight: 600; }
-  .map-group-line { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; margin: 0 0 8px; }
-  .map-group-line .muted-text { font-size: 12px; }
-  .map-inspector .map-group-line .map-field { display: block; font-size: 0; }
-  .map-inspector .map-group-line .map-field input { font-size: 12px; }
-  .map-inspector-tabs { position: sticky; top: 0; z-index: 6; display: flex; gap: 16px; margin: 0 -12px; padding: 0 12px; border-bottom: 1px solid var(--ff-line); background: var(--ff-panel); }
-  .map-inspector-tabs + * { margin-top: 0; }
-  .map-inspector-tabs button { flex: none; height: 32px; margin-bottom: -1px; color: var(--ff-muted); }
-  .map-inspector-tabs button[aria-selected="true"] { color: var(--ff-text); }
-  .map-inspector-tabs small { margin-left: 4px; color: var(--ff-accent); font-size: 11px; }
-  /* empty: one line, then the three gestures */
-  .map-none { padding: 16px 0; }
-  .map-none > p { margin: 0 0 12px; color: var(--ff-muted); font-size: 13px; }
-  .map-gestures { display: grid; gap: 8px; margin: 0; }
-  .map-gestures > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 8px; }
+  /* nothing chosen: the three gestures */
+  .map-gestures { display: flex; gap: 24px; margin: 0; }
+  .map-gestures > div { display: flex; align-items: center; gap: 8px; }
   .map-gestures dt { display: flex; gap: 4px; }
   .map-gestures dd { margin: 0; color: var(--ff-faint); font-size: 12px; }
   .map-gestures kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 18px; padding: 0 5px; border: 1px solid var(--ff-line2); border-radius: 3px; color: var(--ff-muted); font: 500 11px/1 var(--ff-font); }
-  /* sections: caps title, count at the right */
-  /* rows: 24 px, label column then the control */
   .map-scrub { cursor: ew-resize; touch-action: none; user-select: none; }
   .map-scrub:hover { color: var(--ff-text); }
-  .map-inspector .map-field .map-tints, .map-inspector .map-field > .map-tints { margin: 0; }
-  .map-inspector .muted-text, .map-hint { margin: 0; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
-  .map-toggles { flex-wrap: wrap; gap: 4px; }
-  .map-inspector .map-toggles .text-button, .map-inspector .map-grid-tool > .text-button, .map-inspector .map-group-line .text-button, .map-inspector .map-choose, .map-inspector .map-image-panel .text-button {
-    height: 28px; min-height: 0; padding: 0 8px; border: 1px solid var(--ff-edge); background: var(--ff-raised); color: var(--ff-text); font-size: 12px; white-space: nowrap;
-  }
-  .map-inspector .map-toggles .text-button:hover:not(:disabled), .map-inspector .map-grid-tool > .text-button:hover:not(:disabled), .map-inspector .map-group-line .text-button:hover:not(:disabled), .map-inspector .map-choose:hover:not(:disabled) { background: var(--ff-hover); }
-  .map-inspector .map-toggles .text-button[aria-pressed="true"] { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); }
-  .map-inspector .map-toggles .danger-button:not(:disabled), .map-inspector > .danger-button:not(:disabled) { color: var(--ff-live); }
-  .map-inspector .map-choose { border-color: var(--ff-accent); }
-  .map-inspector .map-section-body > .text-button { justify-self: start; }
-  .map-point { gap: 8px; padding: 8px; border-color: var(--ctl-on-edge); border-radius: 4px; background: var(--ctl-on-bg); }
-  .map-point h3 { color: var(--ff-text); letter-spacing: .06em; text-transform: uppercase; }
-  .map-content-card { gap: 8px; margin: 8px 0; padding: 8px; border-color: var(--ff-line); border-radius: 4px; background: none; }
-  .map-content-top { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
-  .map-content-thumb { border-radius: 3px; border-color: var(--ff-line2); }
-  .map-content-name strong { font-size: 12px; }
-  .map-content-name small { color: var(--ff-faint); }
-  .map-grid-tool > summary { color: var(--ff-text); }
-  .map-grid-tool { display: grid; gap: 8px; }
-  .map-midi-controls { margin: 0 0 8px; padding: 0 8px; border-color: var(--ff-line); border-radius: 4px; }
-  .map-midi-controls summary { color: var(--ff-text); }
-  .map-effect-settings { gap: 8px; margin-top: 0; }
-  .map-effect-settings .control-section { border-top: 1px solid var(--ff-line); }
-  .map-effect-parts { top: 32px; z-index: 5; margin: 0 -12px 8px; padding: 0 12px; background: var(--ff-panel); }
-  .map-layer-chips { gap: 4px; }
-  .map-inspector .look-chip { height: 22px; padding: 0 8px; border-color: var(--ff-edge); font-size: 11px; }
-  .map-inspector .look-chip.on { border-color: var(--ctl-on-edge); background: var(--ctl-on-bg); color: var(--ff-text); }
-  .react-panel .react-link, .react-trigger { border-color: var(--ff-line); border-radius: 4px; }
-
-  /* ---- the Studio controls inside the Look tab: Create's inspector rules, applied to this panel ---- */
-  /* the shape's own settings: the section spaces its rows, and long names take two lines */
-  .map-inspector .muted-text, .map-inspector .projection-help, .map-inspector .motion-help { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
-  .map-inspector .projection-help { margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 @layer shell {
   .map-seg { flex-wrap: wrap; flex-shrink: 1; height: auto; min-width: 0; max-width: 100%; }
   .map-shell .map-tools .map-seg .map-tool { flex: none; min-height: 28px; }
-  .map-sound-strip { column-gap: 8px; }
+  .map-sound-strip { column-gap: 6px; }
   .map-sound-strip > .text-button small { font-size: 11px; }
   .map-sound-strip .map-scenes > .muted-text { width: auto; font-size: 11px; }
-  .map-icon, .map-list-head .map-icon { min-width: 28px; width: 28px; min-height: 28px; height: 28px; }
-  .map-shape-list li.map-row { height: 30px; padding-right: 8px; }
+  .map-icon { min-width: 28px; width: 28px; min-height: 28px; height: 28px; }
+  .map-shape-list li.map-row { height: 28px; padding-right: 8px; }
   .map-shape-name { min-height: 28px; }
   .map-row-reacts { padding-right: 2px; }
 }
