@@ -11,7 +11,7 @@ import { BRIGHTNESS_MAX, LIVE_SOURCE_ID, SPEED_RANGE, ZOOM_RANGE, isVideoId, typ
 import type { Link } from '../react/links';
 import type { EditAction } from './editor';
 
-export const SHAPE_PROPS = { brightness: 'Brightness', opacity: 'Opacity', zoom: 'Zoom', turn: 'Turn', movex: 'Move across', movey: 'Move up and down' } as const;
+export const SHAPE_PROPS = { brightness: 'Brightness', opacity: 'Opacity', zoom: 'Zoom', turn: 'Turn', movex: 'Move across', movey: 'Move up/down' } as const;
 export type ShapeProp = keyof typeof SHAPE_PROPS;
 export type Target =
   | { kind: 'shape'; shapeId: string; prop: ShapeProp }

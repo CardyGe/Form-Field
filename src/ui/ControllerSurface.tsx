@@ -1,5 +1,5 @@
 /** A clickable copy of the MIDImix. Every control goes through the same control events the hardware will send. */
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import type { ControlEvent } from '../perform/controls';
 import { beatAt } from '../perform/timing';
 import type { PerformView } from '../perform/service';
@@ -9,7 +9,6 @@ import { LIVE_SOURCE_ID } from '../map/show';
 const KNOBS = ['Speed', 'Colour', 'Audio'] as const;
 const SHORT: Record<string, string> = { Speed: 'Spd', Colour: 'Col', Audio: 'Aud', Drift: 'Drf', Breath: 'Brt' };
 const CEILING_KNOBS = ['Drift', 'Colour', 'Breath'] as const;
-const SWEEP = 270;
 /** Only the main mouse button plays. On a Mac, Ctrl-click is a right-click. */
 const primary = (e: PointerEvent) => e.button === 0 && !e.ctrlKey;
 
@@ -32,10 +31,9 @@ function Knob({ label, short, value, inactive, onChange }: { label: string; shor
   };
   return <div className={`pf-knob ${inactive ? 'inactive' : ''}`} title={inactive ? `${short} does nothing on a Live look` : `${short} · drag up or down · double-click for centre`}>
     <div className="pf-knob-dial" role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Number(value.toFixed(2))}
-      style={{ ['--turn' as string]: `${(value - .5) * SWEEP}deg` }}
       onPointerDown={e => { if (!primary(e)) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, from: value }; }}
       onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
-      onDoubleClick={() => set(.5)} onKeyDown={key}><i /></div>
+      onDoubleClick={() => set(.5)} onKeyDown={key}><span className="rk-ring" style={{ '--at': value } as CSSProperties}><i /></span></div>
     <span data-short={SHORT[short]}>{short}</span>
   </div>;
 }
@@ -49,7 +47,8 @@ function Hold({ label, text, className, event, id, press, release }: { label: st
     onKeyUp={e => { if (e.key === 'Enter') { e.stopPropagation(); release(id); } }}>{text}</button>;
 }
 
-export default function ControllerSurface({ view, set, focus, onFocus, held, press, release, control, sendAll }: {
+export default function ControllerSurface({ view, set, focus, onFocus, held, press, release, control, sendAll, accentOfZone }: {
+  /** The colour of what a zone plays, or null. */ accentOfZone: (zone: number) => string | null;
   view: PerformView; set: PerformanceSet; /** The zone the live dials play, during a show. */ focus: number | null; onFocus: (zone: number) => void; held: ReadonlySet<string>;
   press: (e: ControlEvent) => void; release: (id: string) => void; control: (e: ControlEvent) => void; sendAll: () => void;
 }) {
@@ -63,7 +62,8 @@ export default function ControllerSurface({ view, set, focus, onFocus, held, pre
       const names = strip === ZONE_COUNT - 1 ? CEILING_KNOBS : KNOBS;
       const amber = queuedZones.has(strip) ? 'flash' : launcher.playing[strip] !== null ? 'on' : '';
       const red = bursts[strip] || held.has(`red-${strip}`) ? 'on' : strip === 0 && onBeat ? 'beat' : '';
-      return <div className="pf-strip" key={strip}>
+      const accent = accentOfZone(strip);
+      return <div className={`pf-strip${accent ? ' plays' : ''}`} key={strip} style={accent ? { '--dev': accent } as CSSProperties : undefined}>
         <button type="button" className="pf-strip-head" disabled={!running} aria-pressed={focus === strip} aria-label={`Dial zone ${strip + 1}`} title={running ? 'Show this zone\'s look on the live dials' : undefined}
           onClick={() => onFocus(strip)}><b>{strip + 1}</b><span>{set.zones[strip]?.name}</span></button>
         <div className="pf-knobs">{names.map((short, k) => <Knob key={short} short={short} label={`Strip ${strip + 1} ${short}`} value={controls.knobs[strip][k]}

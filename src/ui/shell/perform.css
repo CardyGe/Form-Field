@@ -67,7 +67,7 @@
   .pf-zone.live b { color: var(--ff-next); }
   button.pf-zone:hover { background: var(--ff-panel); }
   .pf-scenes-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 500; color: var(--ff-faint); }
-  .pf-add { height: 28px; margin: 0; padding: 0 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; }
+  .pf-add { height: 24px; margin: 0; padding: 0 8px; border: 0; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); font-size: 12px; font-weight: 500; }
   .pf-add:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--ff-hover); }
   .pf-add[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
@@ -78,7 +78,7 @@
   .pf-rows > .pf-row { flex: 1 1 104px; min-height: 27px; max-height: 150px; grid-auto-rows: minmax(0, 1fr); }
 
   /* cells: a frame with the look's still and a name strip */
-  .pf-cell { display: block; position: relative; height: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; font-weight: 500; text-align: left; }
+  .pf-cell { display: block; position: relative; height: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 2px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; font-weight: 500; text-align: left; }
   .pf-cell:hover { border-color: var(--ff-edge); }
   .pf-thumb { position: absolute; inset: 0; background: var(--ff-raised); }
   .pf-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -109,9 +109,9 @@
   .pf-cell.empty.selected { border: 1px dashed var(--ff-accent); }
 
   /* scenes: number, name, launch triangle; the whole button launches on pointer-down during a show */
-  .pf-scene { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; min-height: 0; padding: 0 8px; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; }
+  .pf-scene { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; min-height: 0; padding: 0 8px; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 2px; background: var(--ff-panel); color: var(--ff-text); font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; }
   .pf-scene:hover { border-color: var(--ff-edge); background: var(--ff-raised); }
-  .pf-tri { flex-shrink: 0; position: relative; width: 22px; height: 22px; border: 1px solid var(--ff-line2); border-radius: 4px; }
+  .pf-tri { flex-shrink: 0; position: relative; width: 22px; height: 22px; border: 1px solid var(--ff-line2); border-radius: 2px; }
   .pf-tri::after { content: ""; position: absolute; left: 8px; top: 5px; width: 8px; height: 10px; background: var(--ff-muted); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   .pf-scene:hover .pf-tri { border-color: var(--ff-edge); }
   .pf-scene:hover .pf-tri::after { background: var(--ff-text); }
@@ -137,34 +137,39 @@
   /* ---- controller strips: the MIDImix. Same columns as the grid. They take the height that is left, up to 360 px ---- */
   /* Its basis is its minimum, so a full grid (16 scenes) and the live dials fit above it; any spare height still goes to it. */
   .pf-controller { flex: 1 0 176px; min-height: 176px; max-height: 360px; display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); padding: 0 8px 0 0; border-top: 0; }
-  .pf-strip { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--ff-line); border-radius: 4px; background: var(--ff-panel); }
-  .pf-strip-head { flex-shrink: 0; display: flex; align-items: baseline; gap: 6px; height: 14px; min-width: 0; font-size: 11px; line-height: 14px; color: var(--ff-faint); }
+  .pf-strip { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 6px; border: 0; border-radius: 0; background: var(--ff-panel); }
+  .pf-strip-head { flex-shrink: 0; display: flex; align-items: center; gap: 6px; height: 24px; min-width: 0; margin: 0 -6px; padding: 0 6px; background: var(--ff-raised); font-size: 11px; line-height: 14px; color: var(--ff-muted); }
   .pf-strip-head b { font-weight: 600; color: var(--ff-text); font-variant-numeric: tabular-nums; }
   .pf-strip-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  button.pf-strip-head { width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
+  button.pf-strip-head { width: auto; min-height: 0; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 0; background: var(--ff-raised); font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
   button.pf-strip-head:disabled { cursor: default; }
-  button.pf-strip-head[aria-pressed="true"] b { color: var(--ff-accent); }
-  button.pf-strip-head:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
+  button.pf-strip-head[aria-pressed="true"] b { color: #fff; }
+  /* A strip wears the colour of what its zone plays, as a device in Create does. */
+  .pf-strip.plays > .pf-strip-head { background: color-mix(in oklab, var(--dev) 32%, var(--ff-bg)); color: #fff; }
+  button.pf-strip-head[aria-pressed="true"] { box-shadow: inset 0 -2px var(--dev, var(--ff-accent)); }
+  button.pf-strip-head:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
 
   /* live dials: the focused zone's pinned settings, between the grid and the controller */
-  .pf-live-dials { flex: none; display: flex; align-items: center; gap: 16px; height: 46px; margin: -6px 8px 0 0; padding: 0 8px; overflow-x: auto; border: 1px solid var(--ff-line); border-radius: 4px; background: var(--ff-panel); }
-  .pf-live-head { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: baseline; width: 132px; font-size: 11px; line-height: 14px; color: var(--ff-faint); }
-  .pf-live-head b { font-size: 15px; font-weight: 600; color: var(--ff-text); font-variant-numeric: tabular-nums; }
-  .pf-live-head span { min-width: 0; overflow: hidden; color: var(--ff-text); text-overflow: ellipsis; white-space: nowrap; }
+  .pf-live-dials { flex: none; display: flex; align-items: center; gap: 12px; height: 58px; margin: -6px 8px 0 0; padding: 0 8px 0 0; overflow: auto hidden; border: 0; border-radius: 0; background: var(--ff-panel); }
+  .pf-live-dials { --dev: var(--ff-muted); }
+  .pf-live-head { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-content: center; align-items: baseline; width: 148px; height: 100%; padding: 0 8px; background: color-mix(in oklab, var(--dev) 32%, var(--ff-bg)); color: #fff; font-size: 11px; line-height: 14px; }
+  .pf-live-head b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pf-live-head span { min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .pf-live-head em { grid-column: 2; font-style: normal; }
   .pf-live-group { flex: none; display: flex; align-items: center; gap: 2px; }
   .pf-live-group + .pf-live-group { padding-left: 12px; border-left: 1px solid var(--ff-line2); }
-  .pf-live-layer { max-width: 64px; margin-right: 6px; overflow: hidden; color: var(--ff-faint); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-live-layer { max-width: 84px; margin-right: 6px; overflow: hidden; color: var(--dev); font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .pf-live-dials .macro { width: 76px; }
   .pf-live-dials .macro-dial[aria-disabled="true"] { cursor: default; opacity: .4; }
-  .pf-live-empty { color: var(--ff-faint); font-size: 11px; }
+  .pf-live-empty { padding: 0 8px; color: var(--ff-muted); font-size: 11px; }
   .pf-knobs { flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
-  .pf-knob span { font-size: 11px; font-weight: 400; color: var(--ff-muted); }
-  .pf-knob-dial { border-color: var(--ff-edge); }
+  .pf-knob > span { font-size: 11px; font-weight: 400; color: var(--ff-muted); }
+  .pf-knob-dial { width: 30px; height: 30px; border: 0; background: none; }
+  .pf-knob-dial > .rk-ring { width: 100%; height: 100%; }
   .pf-strip-lower { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 6px; }
   .pf-buttons { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .pf-btn { min-width: 0; min-height: 0; height: 28px; padding: 0 4px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; touch-action: none; }
-  .pf-btn.amber, .pf-btn.red { color: var(--ff-text); border-color: var(--ff-edge); }
+  .pf-btn { min-width: 0; min-height: 0; height: 28px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); font-size: 12px; font-weight: 500; touch-action: none; }
+  .pf-btn.amber, .pf-btn.red { color: var(--ff-text); border-color: transparent; }
   .pf-btn.amber.on { color: var(--ff-bg); background: var(--ff-next); border-color: var(--ff-next); }
   .pf-btn.amber.flash { color: var(--ff-accent); border: 1px dashed var(--ff-accent); animation: none; }
   .pf-btn.red.on { color: var(--ff-text); background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); }
@@ -189,10 +194,10 @@
   .pf-fader:hover::-webkit-slider-thumb { background: color-mix(in oklab, var(--ff-text) 88%, var(--ff-accent)); }
   .pf-val { grid-column: 1 / -1; grid-row: 2; text-align: center; font-size: 11px; line-height: 14px; color: var(--ff-muted); font-variant-numeric: tabular-nums; }
 
-  .pf-master-strip { flex-direction: column; background: var(--ff-raised); border-color: var(--ff-line2); }
+  .pf-master-strip { flex-direction: column; }
   .pf-master-strip .pf-strip-head b { text-transform: none; }
   .pf-master-keys { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .pf-master-keys .pf-btn { min-height: 0; height: 28px; font-size: 12px; background: var(--ff-bg); }
+  .pf-master-keys .pf-btn { min-height: 0; height: 28px; font-size: 12px; }
   .pf-master-keys .pf-btn:hover:not(:disabled, .on, .attention) { background: var(--ff-hover); }
   .pf-master-keys .pf-btn.sendall { margin-top: auto; }
 
@@ -221,10 +226,9 @@
   .pf-side .side-preview .canvas-reset, .pf-side .side-preview .canvas-target, .pf-side .side-preview .canvas-interaction-bar, .pf-side .side-preview .canvas-readout { display: none; }
   .pf-shell[data-side] { --pf-scene-w: 136px; }
   /* Beside the sidebar the strips are narrow: knob names show their first letters (the full name stays in the title). */
-  .pf-shell[data-side] .pf-knob span { font-size: 0; }
-  .pf-shell[data-side] .pf-knob span::after { content: attr(data-short); font-size: 11px; }
-  .pf-shell[data-side] .pf-knob-dial { width: 22px; height: 22px; }
-  .pf-shell[data-side] .pf-knob-dial i { height: 7px; }
+  .pf-shell[data-side] .pf-knob > span { font-size: 0; }
+  .pf-shell[data-side] .pf-knob > span::after { content: attr(data-short); font-size: 11px; }
+  .pf-shell[data-side] .pf-knob-dial { width: 24px; height: 24px; }
   .pf-shell .pf-add, .pf-shell .pf-master-keys .pf-btn { white-space: nowrap; }
   .pf-shell[data-side] .pf-knobs { gap: 2px; }
   .pf-side .side-status { margin: 0; color: var(--ff-muted); font-size: 11px; line-height: 1.4; }
@@ -250,7 +254,7 @@
   .pf-live-dials { min-width: 908px; }
   @media (max-width: 1360px) { .pf-shell { --pf-scene-w: 136px; } }
   .pf-controller { flex-basis: 200px; min-height: 200px; }
-  button.pf-strip-head { height: 28px; min-height: 28px; }
+  .pf-strip > .pf-strip-head { height: 28px; min-height: 28px; }
   .pf-zone { grid-template-columns: auto minmax(0, 1fr); }
   .pf-zone em { grid-column: 1; grid-row: 2; font-size: 11px; }
   .pf-zone b { grid-row: 1; }
@@ -264,12 +268,11 @@
 @layer shell {
   .pf-strip { container-type: inline-size; }
   @container (max-width: 120px) {
-    .pf-knob span { font-size: 0; }
-    .pf-knob span::after { content: attr(data-short); font-size: 11px; }
+    .pf-knob > span { font-size: 0; }
+    .pf-knob > span::after { content: attr(data-short); font-size: 11px; }
   }
   @container (max-width: 100px) {
     .pf-knob-dial { width: 22px; height: 22px; }
-    .pf-knob-dial i { height: 7px; }
     .pf-strip-lower { gap: 4px; }
     .pf-strip-lower .pf-btn { padding: 0; font-size: 11px; }
   }

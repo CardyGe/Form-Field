@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react';
 import type { useMap } from './useMap';
 import { mapActions, newSourceId, randomSeed } from './mapActions';
 import { kindArt } from './kindArt';
@@ -9,6 +9,7 @@ import { isCurved } from '../map/outline';
 import { shouldCommit } from '../map/keys';
 import { EditGrouper } from '../map/undo-group';
 import { Parameter } from './LayerControls';
+import { accentOf } from './rack/device-look';
 import type { ParameterDefinition } from '../shared/types';
 import type { Shape } from '../map/show';
 import { BORDER_MAX, BRIGHTNESS_MAX, GLOW_MAX, MAX_NAME_LENGTH, SOFT_EDGE_MAX, SPEED_RANGE, STAGE_SIZE, ZOOM_RANGE, isShapeLocked, type Placement, type PlacementKind } from '../map/show';
@@ -212,10 +213,10 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
   const edgeSummary = [shape.softEdge ? `soft ${Math.round(shape.softEdge)} px` : '', border.width ? `border ${Math.round(border.width)} px${border.run ? ', running' : ''}` : ''].filter(Boolean).join(' · ') || 'none';
 
   return <>
-    <div className="map-detail-head">
-      <span className="map-kind">{shape.blocker ? 'Blocker' : 'Shape'} · {shape.points.length} points{shape.holes.length ? ` · ${shape.holes.length} ${shape.holes.length === 1 ? 'hole' : 'holes'}` : ''}</span>
+    <div className="map-detail-head band">
       <label className="map-colour" title="The shape's colour"><input type="color" aria-label="Colour" value={shape.colour} disabled={locked} onChange={e => commitColour(e.target.value)} /></label>
       <CommitField label="Name" value={shape.name} onCommit={commitName} maxLength={MAX_NAME_LENGTH} />
+      <span className="map-kind">{shape.blocker ? 'Blocker' : 'Shape'} · {shape.points.length} points{shape.holes.length ? ` · ${shape.holes.length} ${shape.holes.length === 1 ? 'hole' : 'holes'}` : ''}</span>
     </div>
     {midi.connected && midi.bindings.length > 0 && <details className="map-midi-controls">
       <summary>MIDImix controls</summary>
@@ -248,7 +249,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
     <PositionFields key={shape.id} map={map} ids={[shape.id]} locked={locked} />
 
     {!shape.blocker && <Section id="placement" title="Placement" summary={placeLabel}>
-      <label className="map-field">Picture<select aria-label="Placement" value={place.kind} disabled={locked} onChange={e => setPlacement({ kind: e.target.value as PlacementKind })}>
+      <label className="map-field full">Picture<select aria-label="Placement" value={place.kind} disabled={locked} onChange={e => setPlacement({ kind: e.target.value as PlacementKind })}>
         <option value="fit">Fit: fills the shape</option>
         <option value="pin">Pin: in perspective on four corners</option>
         <option value="across-group">Across group: one picture over the group</option>
@@ -259,7 +260,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
       {place.kind !== 'pin' && <>
         <SliderField key={`zoom-${shape.id}`} label="Zoom" percent initial={1} value={place.zoom} min={ZOOM_RANGE.min} max={ZOOM_RANGE.max} step={0.01} disabled={locked} onCommit={(zoom, merge) => setPlacement({ zoom }, merge)} react={{ map, target: `shape.${shape.id}.zoom` }} />
         <SliderField key={`movex-${shape.id}`} label="Move across" initial={0} value={place.offset.x * STAGE_SIZE.width} min={-STAGE_SIZE.width / 2} max={STAGE_SIZE.width / 2} step={1} unit="pixels" disabled={locked} onCommit={(x, merge) => setPlacement({ offset: { x: x / STAGE_SIZE.width, y: place.offset.y } }, merge)} react={{ map, target: `shape.${shape.id}.movex` }} />
-        <SliderField key={`movey-${shape.id}`} label="Move up and down" initial={0} value={place.offset.y * STAGE_SIZE.height} min={-STAGE_SIZE.height / 2} max={STAGE_SIZE.height / 2} step={1} unit="pixels" disabled={locked} onCommit={(y, merge) => setPlacement({ offset: { x: place.offset.x, y: y / STAGE_SIZE.height } }, merge)} react={{ map, target: `shape.${shape.id}.movey` }} />
+        <SliderField key={`movey-${shape.id}`} label="Move up/down" initial={0} value={place.offset.y * STAGE_SIZE.height} min={-STAGE_SIZE.height / 2} max={STAGE_SIZE.height / 2} step={1} unit="pixels" disabled={locked} onCommit={(y, merge) => setPlacement({ offset: { x: place.offset.x, y: y / STAGE_SIZE.height } }, merge)} react={{ map, target: `shape.${shape.id}.movey` }} />
         <SliderField key={`turn-${shape.id}`} label="Turn" initial={0} value={place.turn} min={-180} max={180} step={1} unit="degrees" disabled={locked} onCommit={(turn, merge) => setPlacement({ turn }, merge)} react={{ map, target: `shape.${shape.id}.turn` }} />
       </>}
       <div className="map-toggles">
@@ -270,7 +271,7 @@ export default function MapDetails({ map, onEditInStudio, setNote, onOpenLooks, 
 
     {!shape.blocker && <Section id="look" title="Look" summary={<>{pct(shape.brightness)} {shape.tint !== '#ffffff' && <i className="map-dot" style={{ background: shape.tint }} />}</>}>
       <SliderField key={`bright-${shape.id}`} label="Brightness" percent initial={1} value={shape.brightness} min={0} max={BRIGHTNESS_MAX} step={0.01} disabled={locked} onCommit={(brightness, merge) => map.dispatch({ type: 'setLook', shapeId: shape.id, brightness }, merge)} react={{ map, target: `shape.${shape.id}.brightness` }} />
-      <div className="map-field">Tint<div className="map-tints" role="group" aria-label="Tint">{TINTS.map(([name, colour]) =>
+      <div className="map-field full">Tint<div className="map-tints" role="group" aria-label="Tint">{TINTS.map(([name, colour]) =>
         <button key={colour} type="button" className="map-tint" aria-pressed={shape.tint === colour} aria-label={`Tint ${name}`} title={name} disabled={locked} style={{ background: colour }}
           onClick={() => map.dispatch({ type: 'setLook', shapeId: shape.id, tint: colour })} />)}
         <label className="map-tint custom" title="Any tint"><input type="color" aria-label="Tint colour" value={shape.tint} disabled={locked} onChange={e => map.dispatch({ type: 'setLook', shapeId: shape.id, tint: e.target.value.toLowerCase() }, colours.current.burst(`tint-${shape.id}`))} /></label></div></div>
@@ -351,8 +352,8 @@ function ContentCard({ map, shape, locked, onOpenLooks, onEditInStudio, linked, 
   const presetId = source?.project.layers.length === 1 ? PRESETS.find(p => p.name === source.project.name)?.id : undefined;
   const thumb = image ? image.dataUrl : presetId ? LookPreviews.known(presetId) ?? kindArt(PRESETS.find(p => p.id === presetId)!.kind) : source ? kindArt(source.project.layers[0]?.kind ?? '') : undefined;
   const playsName = shape.blocker ? 'Blocker' : isLive ? 'Live' : video ? `Video · ${video.name}` : image ? `Image · ${image.name}` : source ? source.project.name : shape.fill === 'grid' ? 'Grid pattern' : 'Its colour';
-  return <div className="map-content-card">
-      <div className="map-content-top">
+  return <div className="map-content-card bars-grid" style={source?.project.layers[0] && { '--dev': accentOf(source.project.layers[0], 'src') } as CSSProperties}>
+      <div className="map-content-top band">
         <span className={`map-content-thumb ${shape.blocker ? 'blocker' : isLive ? 'live' : video ? 'video' : !source ? (shape.fill === 'grid' ? 'grid' : 'colour') : ''}`} style={{ ['--shape-colour' as string]: shape.colour }}>{thumb && !shape.blocker && <img src={thumb} alt="" />}</span>
         <div className="map-content-name"><strong>{playsName}</strong>
           {sharers.length > 1 && <small>{isLive ? 'Live' : 'One instrument'} across {sharers.length} shapes</small>}</div>
@@ -378,22 +379,22 @@ function ContentCard({ map, shape, locked, onOpenLooks, onEditInStudio, linked, 
         </select></label>
         <SliderField key={`speed-${source.id}`} label="Speed" initial={1} value={source.speed} min={SPEED_RANGE.min} max={SPEED_RANGE.max} step={0.05} disabled={locked || source.tempoSync !== null}
           onCommit={(speed, merge) => map.dispatch({ type: 'setSourceSpeed', sourceId: source.id, speed }, merge)} react={{ map, target: `source.${source.id}.speed` }} />
-        <label className="map-field">Loop with the tempo<select aria-label="Loop with the tempo" value={source.tempoSync ?? ''} disabled={locked} title="Off: the instrument runs at its own speed. A number: one loop of it every that many beats of the tempo."
+        <label className="map-field full">Loop with the tempo<select aria-label="Loop with the tempo" value={source.tempoSync ?? ''} disabled={locked} title="Off: the instrument runs at its own speed. A number: one loop of it every that many beats of the tempo."
           onChange={e => { map.startEngine(); map.dispatch({ type: 'setTempoSync', sourceId: source.id, beats: e.target.value ? Number(e.target.value) : null }); }}>
           <option value="">Off</option>{TEMPO_SYNC_BEATS.map(n => <option key={n} value={n}>Every {n} {n === 1 ? 'beat' : 'beats'}</option>)}</select></label>
-        {source.project.layers.some(l => isInstrument(l.kind)) && <label className="map-field">Follow the shape's outline<select aria-label="Follow the shape's outline" value={source.followOutline ?? ''} disabled={locked || sharers.some(s => isShapeLocked(map.show, s))}
+        {source.project.layers.some(l => isInstrument(l.kind)) && <label className="map-field full">Follow the shape's outline<select aria-label="Follow the shape's outline" value={source.followOutline ?? ''} disabled={locked || sharers.some(s => isShapeLocked(map.show, s))}
           title="The effect takes a smaller copy of the shape's outline, in its middle, as its own shape: flowing around it, growing from inside it, or tracing its edges. The saved effect is not changed."
           onChange={e => map.dispatch({ type: 'setFollowOutline', sourceId: source.id, mode: (e.target.value || null) as FollowOutline | null })}>
           <option value="">Off</option><option value="obstacle">Flow around</option><option value="emitter">Grow from inside</option><option value="edge">Trace edges</option></select></label>}
         {sharers.length > 1 && !whole && <button className="text-button" disabled={locked} title="Unlink: give this shape its own copy of the instrument, to change on its own" onClick={() => { const made = mapActions(map).separate(shape.id); if (made?.left) setNote?.(`${made.left} of the effect's reactions stayed with the other shapes: the show has as many reactions as it can hold`); }}>Make separate</button>}
       </>}
-      {!shape.blocker && !whole && playing.length > 0 && <label className="map-field">Share with<select aria-label="Share with" value="" disabled={locked}
+      {!shape.blocker && !whole && playing.length > 0 && <label className="map-field full">Share with<select aria-label="Share with" value="" disabled={locked}
         onChange={e => { if (e.target.value) map.dispatch({ type: 'shareSource', shapeId: shape.id, withShapeId: e.target.value }); }}>
         <option value="">Play another shape's instrument…</option>
         {playing.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>}
-      {!whole && <label className="map-check"><input type="checkbox" aria-label="Blocker" checked={shape.blocker} disabled={locked} onChange={e => map.dispatch({ type: 'setBlocker', shapeId: shape.id, blocker: e.target.checked })} />Blocker
-        <small className="muted-text">blacks out what is beneath</small></label>}
+      {!whole && <label className="map-check" data-help="Blacks out what is beneath"><input type="checkbox" aria-label="Blocker" checked={shape.blocker} disabled={locked} onChange={e => map.dispatch({ type: 'setBlocker', shapeId: shape.id, blocker: e.target.checked })} />Blocker
+        </label>}
     </div>;
 }
 
@@ -461,7 +462,7 @@ function GroupCard({ map, group }: { map: Map; group: Group }) {
       onCommit={(seconds, merge) => map.dispatch({ type: 'setGroupStagger', groupId: group.id, seconds }, merge)} />
     <p className="muted-text">Each shape, in list order, shows what it plays a little later than the one before; the last is this far behind.</p>
     <label className="map-check" title={runs ? 'Each shape\'s border run starts a step further round, so the light chases from shape to shape' : 'Give the shapes a border run (Edge) to chase'}>
-      <input type="checkbox" aria-label="Chase" checked={!!group.chase} disabled={locked} onChange={e => map.dispatch({ type: 'setGroupChase', groupId: group.id, on: e.target.checked })} />Chase<small className="muted-text">border runs follow on from shape to shape</small></label>
+      <input type="checkbox" aria-label="Chase" checked={!!group.chase} disabled={locked} onChange={e => map.dispatch({ type: 'setGroupChase', groupId: group.id, on: e.target.checked })} />Chase</label>
     <div className="map-toggles">
       <button className="text-button" disabled={locked || !playing.length} title="Give every shape in the group its own copy of what it plays, each varied differently"
         onClick={() => map.dispatch({ type: 'varyEach', groupId: group.id, sourceIds: playing.map(() => newSourceId()), entropy: randomSeed() })}>Vary each</button>

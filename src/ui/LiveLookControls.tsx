@@ -2,7 +2,7 @@
  * Live's look controls, shared by the Live screen and Map's Live card: the look, each look's sliders (each with ∿),
  * palettes and starts; and the Sound & MIDI part (devices, reactions, links). Both screens edit the same settings.
  */
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { LinkRow, ReactDevices, ReactTo, linkFor } from './ReactControls';
 import { LIVE_REACTIONS, MAX_LIVE_LINKS, liveReactionLinks, liveTargetOptions, liveTargetRange, type LiveReaction } from '../live/modulate';
 import { newItemId } from './mapActions';
@@ -19,6 +19,7 @@ import { STRATA_SHAPES } from '../rendering/strata';
 import { isLibrary, libraryLook, startValues, type LibraryControl, type LibraryKind, type LibrarySettings } from '../live/library';
 import { RING_TIERS } from '../core/rings';
 import { KALEIDOSCOPE_SYMMETRIES } from './kaleidoscope-controls';
+import { paletteAccent } from './rack/device-look';
 
 const POSE_CONTROLS: SignalKey[] = ['poseEcho', 'poseCount', 'poseSpacing', 'poseFill'];
 const PALETTES: [string, string[]][] = [['Hot Signal', HOT_SIGNAL], ['Neon Strata', NEON_STRATA], ['Acid Drip', ACID_DRIP], ['Pop Portal', POP_PORTAL],
@@ -39,12 +40,16 @@ function SliderValue({ label, value, min, max, step, text, disabled, onChange }:
     onKeyDown={e => { if (e.key === 'Escape') cancelled.current = true; if (e.key === 'Escape' || e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 
+/** What a half-width bar says where the full name would be cut off. */
+const SHORT: Record<string, string> = { 'Movement response': 'Movement', 'Ignore still objects': 'Ignore still', 'Time between poses': 'Pose spacing' };
 /** reset: what a double-click goes back to. */
-export function Slider({ label, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
+export function Slider({ label, short, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; /** What the bar says, where a heading says the rest. */ short?: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
   const toReset = () => { if (!disabled && value !== reset) onChange(reset); };
-  const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{label}</span>{shown ? <output>{shown}</output>
+  const share = (n: number) => (n - min) / (max - min) * 100, at = share(value), middle = min < 0 && max > 0 ? share(0) : 0;
+  const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{short ?? SHORT[label] ?? label}</span>{shown ? <output>{shown}</output>
     : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(step >= .1 && Math.abs(value * 10 - Math.round(value * 10)) < 1e-6 ? 1 : 2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
-    <input aria-label={label} title="Double-click to reset" type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))} /></div>;
+    <input aria-label={label} title="Double-click to reset" type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
+      style={{ '--from': `${Math.min(middle, at)}%`, '--to': `${Math.max(middle, at)}%` } as CSSProperties} /></div>;
   return react ? <div className="live-react-field">{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
 }
 
@@ -69,6 +74,13 @@ export function liveLinks(s: LiveSettings, update: Update, engine: ReactivityEng
   };
   const addReaction = (reaction: LiveReaction) => { onStart(); setLinks(links => [...links, ...liveReactionLinks(s, reaction, [newItemId('link')])]); };
   return { setLinks, reactFor, addReaction };
+}
+
+/** A look's own colour, from its palette, as an instrument's device has in Create. */
+export function liveAccent(s: LiveSettings): string {
+  const { look } = s;
+  return paletteAccent(isLibrary(look) ? (s[look] as LibrarySettings).palette : look === 'signal' ? s.signal.palette : look === 'smoke' ? s.smoke.palette : look === 'strata' ? s.strata.palette
+    : look === 'bender' ? BENDER_COLOURS[s.bender.colours].body : look === 'relief' ? RELIEF_PALETTES[s.reliefPalette].colours : look === 'paint' ? s.palette : look === 'kaleidoscope' ? ['#ff8fc0'] : look === 'morphogen' ? ['#b7e04a'] : []);
 }
 
 /** Any library look: its starts, palette, choices and sliders, made from its entry in LIBRARY. */
@@ -116,7 +128,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
     <Slider key={c.key} label={c.label} value={s.strata[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} unit={c.key === 'angle' ? '°' : c.key === 'steady' ? ' s' : ''}
       onChange={value => setStrata({ [c.key]: value })} react={reactFor(`live.strata.${c.key}`)} />);
   return <>
-        <label className="stacked-label live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="band live-look">Look<select aria-label="Look" value={s.look} onChange={e => { onView(); set({ look: e.target.value as LookKind }); }}>{Object.entries(LOOK_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {s.look === 'morphogen' ? <MorphogenPanel s={s} update={update} reactFor={reactFor} midimix={midimix} /> : s.look === 'relief' ? <>
           <LiveCheck help="Two people sweep toward each other and the wall lights up between them."><input type="checkbox" checked={s.reliefPresence} onChange={e => {
             onView(); set({ reliefPresence: e.target.checked });

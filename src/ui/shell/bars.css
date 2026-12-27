@@ -1,0 +1,195 @@
+/* Settings, drawn the same on every screen. `.rk` is a device of Create's rack; `.bars` a side panel: Camera's columns, Map's Details, Create's and Perform's inspector.
+   Each setting is one bar, filled as far as it is turned up, in `--dev`: the colour of the look, effect or shape it belongs to. */
+@layer shell {
+  /* Every setting is one bar: its name and its value inside it, filled as far as it is turned up. */
+  :is(.rk, .bars) :is(.parameter, .stacked-label, .checkbox-row, .sort-switch, .background-color) { --bar: color-mix(in oklab, var(--ff-text) 7%, var(--ff-panel)); position: relative; box-sizing: border-box; display: flex; align-items: center; height: 24px; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 2px; background: var(--bar); color: var(--ff-text); font-size: 12px; line-height: 24px; text-align: left; white-space: nowrap; break-inside: avoid; }
+  :is(.rk, .bars) .parameter { display: block; isolation: isolate; }
+  :is(.rk, .bars) .parameter-label { position: relative; z-index: 1; display: flex; align-items: center; gap: 2px; height: 24px; padding: 0 4px 0 6px; color: var(--ff-text); font-size: 12px; pointer-events: none; }
+  :is(.rk, .bars) .parameter-label > label { flex: 1 1 0; min-width: 0; padding: 0; overflow: hidden; color: var(--ff-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  :is(.rk, .bars) .parameter-label > div { flex: none; display: flex; align-items: center; }
+  :is(.rk, .bars) .parameter-label :is(input, button) { pointer-events: auto; }
+  :is(.rk, .bars) .parameter-reset { display: none; }
+  :is(.rk, .bars) .parameter-label input[type="number"], :is(.rk, .bars) .precise-parameter .parameter-label input[type="number"] { field-sizing: content; width: auto; min-width: 18px; max-width: 58px; height: 24px; padding: 0 2px; border: 1px solid transparent; background: none; color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; appearance: textfield; }
+  :is(.rk, .bars) .parameter-label input[type="number"]::-webkit-inner-spin-button { display: none; }
+  :is(.rk, .bars) .parameter-label input[type="number"]:focus { border-color: var(--ff-edge); background: var(--ff-bg); }
+  :is(.rk, .bars) .parameter input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: color-mix(in oklab, var(--dev) 34%, var(--ff-panel)); position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; background: linear-gradient(to right, transparent var(--from, 0%), var(--ctl-fill) var(--from, 0%) var(--to, 0%), transparent var(--to, 0%)); }
+  :is(.rk, .bars) .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: color-mix(in oklab, var(--dev) 36%, var(--ff-panel)); }
+  :is(.rk, .bars) .parameter input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, :is(.rk, .bars) .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 2px; height: 5px; margin-top: 19px; border-radius: 0; background: var(--dev); }
+  :is(.rk, .bars) .parameter:has(input[type="range"]:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: -1px; border-radius: 2px; }
+  :is(.rk, .bars) :is(.mod-button, .sound-button) { display: none; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); }
+  :is(.rk, .bars) :is(.parameter:hover, .parameter:focus-within) :is(.mod-button, .sound-button), :is(.rk, .bars) :is(.mod-button, .sound-button).active { display: grid; }
+  /* While a slider is being dragged its name has the room. */
+  :is(.rk, .bars) .parameter:has(input[type="range"]:active) :is(.mod-button, .sound-button):not(.active) { display: none; }
+  :is(.rk, .bars) :is(.mod-button, .sound-button):hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
+  :is(.rk, .bars) .mod-button.active { color: var(--ff-accent); }
+  :is(.rk, .bars) .sound-button.active { color: var(--ff-sound); }
+  :is(.rk, .bars) .sound-mark { position: absolute; z-index: 1; right: 0; bottom: 0; left: 0; height: 10px; pointer-events: none; }
+  :is(.rk, .bars) .sound-mark i { position: absolute; top: 0; width: 2px; height: 10px; background: var(--ff-sound); visibility: hidden; }
+  :is(.rk, .bars) .parameter:has(> .swatch-row) { height: 50px; }
+  :is(.rk, .bars) .swatch-row { display: flex; gap: 2px; height: 24px; padding: 0 2px 2px; }
+  :is(.rk, .bars) .swatch { position: relative; flex: 1; min-width: 0; height: 22px; padding: 0; border: 0; border-radius: 2px; }
+  :is(.rk, .bars) .swatch.none { background: linear-gradient(135deg, transparent 46%, var(--ff-faint) 46% 54%, transparent 54%), var(--ff-raised); }
+  :is(.rk, .bars) .swatch[aria-checked="true"] { outline: 2px solid var(--ff-text); outline-offset: -2px; }
+
+  /* A choice is a bar too: its name, then what is chosen. Its list opens from anywhere on it. */
+  :is(.rk, .bars) .stacked-label { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 4px; padding-left: 6px; cursor: pointer; }
+  :is(.rk, .bars) .stacked-label:hover { background: color-mix(in oklab, var(--ff-text) 11%, var(--ff-panel)); }
+  :is(.rk, .bars) .stacked-label > span { min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
+  :is(.rk, .bars) .stacked-label select { width: 100%; min-width: 0; margin: 0; height: 24px; min-height: 0; padding: 0 16px 0 0; border: 0; border-radius: 0; background-color: transparent; background-position: calc(100% - 9px) 50%, calc(100% - 4px) 50%; color: var(--dev); font-size: 12px; font-weight: 500; text-align: right; text-align-last: right; text-overflow: ellipsis; }
+  :is(.rk, .bars) .stacked-label select option { color: var(--ff-text); }
+  :is(.rk, .bars) .stacked-label select:focus-visible { outline-offset: -2px; }
+  :is(.rk, .bars) :is(.checkbox-row, .sort-switch, .background-color) { justify-content: space-between; gap: 6px; padding: 0 5px 0 6px; }
+  :is(.rk, .bars) .checkbox-row > input { order: 1; flex: none; }
+  :is(.rk, .bars) .background-color input { width: 28px; height: 20px; }
+  :is(.rk, .bars) .palette-editor { height: 24px; gap: 0; margin: 0; overflow: hidden; border-radius: 2px; break-inside: avoid; }
+  :is(.rk, .bars) .palette-editor > label { border: 0; border-radius: 0; }
+  :is(.rk, .bars) .pattern-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; break-inside: avoid; }
+  :is(.rk, .bars) .pattern-picker button { min-width: 0; height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :is(.rk, .bars) .seed-row { display: flex; align-items: center; gap: 4px; height: 24px; margin: 0; break-inside: avoid; }
+  :is(.rk, .bars) .seed-row label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--ff-muted); font-size: 12px; }
+  :is(.rk, .bars) .seed-row input { flex: 1; min-width: 0; width: 0; height: 26px; }
+  :is(.rk, .bars) .route-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; margin: 0; padding: 0 6px; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-text); font-size: 12px; text-align: left; break-inside: avoid; }
+  :is(.rk, .bars) .route-row:hover { background: var(--ff-hover); }
+
+  :is(.rk, .bars) .surface-vertex-actions { display: flex; gap: 4px; margin: 0 0 4px; break-inside: avoid; }
+  :is(.rk, .bars) .surface-vertex-actions button { flex: 1; min-width: 0; height: 28px; min-height: 28px; margin: 0; padding: 0 4px; font-size: 11px; white-space: nowrap; }
+  :is(.rk, .bars) .surface-editor svg { display: block; width: 100%; height: 96px; margin: 0 0 4px; break-inside: avoid; }
+  :is(.rk, .bars) .stacked-label:has(> input[type="range"]) > input[type="range"] { display: block; width: 100%; height: 18px; margin: 0; }
+
+  /* ---- a side panel: headings and bars in two columns, edge to edge ---- */
+  .bars { --dev: color-mix(in oklab, var(--ff-text) 82%, var(--ff-panel)); }
+  .cam-look.bars, .bars :is(fieldset.layer-controls, section.control-section, .finish-row-body, .map-section-body, .cam-sec, .map-point, .live-colour, .map-xy, .map-grid-fields, .bars-grid), .bars details:not(.react-to, .react-link)::details-content { display: grid; grid-template-columns: repeat(var(--bar-columns, 2), minmax(0, 1fr)); gap: 2px 4px; align-items: start; }
+  /* Everything takes the full width but a setting. */
+  .cam-look.bars > *, .bars :is(fieldset.layer-controls, .control-section, .finish-row-body, .map-section-body, .advanced-controls, .cam-sec, .map-point, .live-colour, .bars-grid, .bars details) > * { grid-column: 1 / -1; }
+  .bars :is(.parameter, .live-control, .live-react-field, .stacked-label, .checkbox-row, .live-check, .map-check, .map-field, .sort-switch, .background-color, .finish-blend) { grid-column: auto !important; }
+  .bars .full { grid-column: 1 / -1 !important; }
+  /* Wrappers with nothing of their own to draw step aside. */
+  .bars .layer-controls div:is(:has(> .stacked-label), :has(> .parameter), :has(> div > .stacked-label)):not(.motion-strip, .image-settings), .bars .cam-buttons, .cam-look.bars > [aria-label="Pose history"] { display: contents; }
+  .bars :is(.control-section, .cam-sec, .map-section, .finish-group) { margin: 0; padding: 0 0 6px; border: 0; }
+
+  /* Headings, in the colour of what they belong to. */
+  .bars :is(.control-section > h3, .cam-sec > h3, .cam-area > h4, .map-point > h3, .finish-effects-head > h3, .finish-group > h3, .control-subheading), .bars .live-colour::before,
+  .bars :is(details.control-section, .map-section, .advanced-controls, .map-grid-tool, .live-react, .cam-look details, .map-live-card details):not(.react-to, .react-link) > summary {
+    display: flex; align-items: center; gap: 6px; min-height: 26px; margin: 0; padding: 0 0 0 1px; border: 0; color: var(--dev); font: 600 11px/26px var(--ff-font); letter-spacing: 0; text-transform: none; }
+  .bars details:not(.react-to, .react-link) > summary { cursor: pointer; }
+  .bars details:not([open], .react-to, .react-link) > summary { color: var(--ff-muted); }
+  .bars details:not(.react-to, .react-link) > summary:hover { color: var(--ff-text); }
+  .bars details:not(.react-to, .react-link) > summary > span:last-child { margin-left: auto; padding-right: 2px; color: var(--ff-faint); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .bars :is(.muted-text, .live-note, .projection-help, .motion-help, .graphic-options > p) { margin: 2px 1px 6px; color: var(--ff-muted); font-size: 11px; line-height: 1.4; }
+
+  /* Every kind of row is the same bar. */
+  .bars .parameter { overflow: visible; }
+  .bars .parameter:has(:is(.react-to[open], [aria-expanded="true"])) { z-index: 10; }
+  .bars :is(.live-control, .live-check, .map-check, .map-field, .finish-blend, .cam-field) { --bar: color-mix(in oklab, var(--ff-text) 7%, var(--ff-panel)); position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 24px; min-width: 0; min-height: 0; margin: 0; padding: 0 5px 0 6px; border: 0; border-radius: 2px; background: var(--bar); color: var(--ff-text); font-size: 12px; line-height: 24px; white-space: nowrap; }
+  .bars :is(.live-check, .map-check):hover { background: color-mix(in oklab, var(--ff-text) 11%, var(--ff-panel)); }
+  .bars :is(.live-check, .map-check) { cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
+  .bars :is(.live-check, .map-check) > input { order: 1; flex: none; margin: 0; }
+  .bars :is(.live-check, .map-check) > small { display: none; }
+  .bars input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--dev); background: var(--dev); }
+  .bars input:is([type="checkbox"], [type="radio"])::after { background: var(--ff-bg); }
+
+  .bars .live-control { display: block; padding: 0; overflow: hidden; isolation: isolate; }
+  .bars .live-control > span { position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 6px; pointer-events: none; }
+  .bars .live-control > span > span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .bars .live-control :is(output, .live-value) { flex: none; width: auto; min-width: 18px; max-width: 58px; height: 24px; min-height: 0; padding: 0 2px; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; pointer-events: auto; }
+  .bars .live-control .live-value { field-sizing: content; }
+  .bars .live-control .live-value:focus { border-color: var(--ff-edge); background: var(--ff-bg); }
+  .bars :is(.live-control, .finish-amount) input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: color-mix(in oklab, var(--dev) 34%, var(--ff-panel)); position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; margin: 0; background: linear-gradient(to right, transparent var(--from, 0%), var(--ctl-fill) var(--from, 0%) var(--to, 0%), transparent var(--to, 0%)); }
+  .bars :is(.live-control, .finish-amount) input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: color-mix(in oklab, var(--dev) 36%, var(--ff-panel)); }
+  .bars :is(.live-control, .finish-amount) input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .bars :is(.live-control, .finish-amount) input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 2px; height: 5px; margin-top: 19px; border-radius: 0; background: var(--dev); }
+  .bars :is(.live-control, .finish-amount):has(input[type="range"]:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: -1px; border-radius: 2px; }
+  .bars .live-control:has(input[type="range"]:disabled) { opacity: .5; }
+
+  /* A link to sound, MIDI or people: shown on the bar while you point at it, and always once it is on. */
+  .bars .live-react-field { position: relative; display: block; margin: 0; }
+  .bars .live-react-field > .react-to { position: absolute; z-index: 2; top: 0; right: 44px; display: block; margin: 0; }
+  .bars .live-react-field:has(.react-to[open]) { z-index: 10; }
+  .bars .react-to > :is(summary, .react-to-icon) { width: 24px; min-width: 24px; height: 24px; min-height: 0; border-radius: 2px; background: var(--ff-hover); font-size: 12px; }
+  /* Unseen, not gone: the keyboard and a screen reader still reach it. */
+  .bars :is(.live-react-field, .parameter):not(:hover, :focus-within) .react-to:not(.on, [open]) { opacity: 0; }
+  .bars .react-to.disabled { display: none; }
+  .bars :is(.live-react-field, .parameter):has(input[type="range"]:active) .react-to:not(.on) { display: none; }
+  .bars .react-to-menu { right: -44px; top: 26px; }
+  .bars .parameter .react-to { display: block; }
+  .bars .param-link { position: absolute; z-index: 2; top: 0; right: 44px; }
+  .bars .param-link-button { width: 24px; height: 24px; border-radius: 2px; background: var(--ff-hover); }
+  .bars .parameter:not(:hover, :focus-within) .param-link-button:not(.on, [aria-expanded="true"]), .bars .parameter:has(input[type="range"]:active) .param-link-button:not(.on) { opacity: 0; }
+  .bars .param-link-menu { top: 26px; right: -44px; left: auto; }
+  .bars .map-animated { color: var(--ff-muted); font-size: 11px; }
+
+  /* A typed box or a list, inside its bar. */
+  .bars :is(.map-field, .finish-blend, .cam-field) > :is(select, input:not([type="color"])) { flex: 1 1 0; width: 0; min-width: 0; height: 24px; min-height: 0; margin: 0; padding: 0 2px; border: 1px solid transparent; border-radius: 2px; background-color: transparent; color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+  .bars :is(.map-field, .finish-blend, .cam-field) > select { padding-right: 16px !important; background-position: calc(100% - 7px) 50%, calc(100% - 2px) 50%; color: var(--dev); font-weight: 500; text-align-last: right; }
+  .bars :is(.map-field, .finish-blend, .cam-field):hover { background: color-mix(in oklab, var(--ff-text) 11%, var(--ff-panel)); }
+  .bars .map-field > input:focus { border-color: var(--ff-edge); background: var(--ff-bg); }
+  .bars .map-field > input[type="number"] { appearance: textfield; }
+  .bars .map-field > input[type="number"]::-webkit-inner-spin-button { display: none; }
+  .bars .map-field > input[type="color"] { width: 28px; height: 18px; }
+  .bars .map-field > .map-tints { display: flex; gap: 2px; margin: 0; }
+  .bars .map-tint { width: 20px; height: 20px; border-radius: 2px; }
+  .map-scrub { cursor: ew-resize; touch-action: none; user-select: none; }
+
+  /* Buttons: flat, as tall as a bar, filling their row. */
+  .bars .map-toggles { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; }
+  .bars :is(.map-toggles, .live-starts, .cam-buttons, .map-grid-tool, .map-section-body, .map-image-panel, .map-group-line, .button-row) :is(.text-button, .secondary-button):not(.react-to *) { flex: 1 0 auto; height: 24px; min-height: 0; padding: 0 8px; border: 0; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); font-size: 12px; font-weight: 500; justify-content: center; }
+  .bars :is(.map-toggles, .live-starts, .cam-buttons, .map-grid-tool, .map-section-body, .map-image-panel, .map-group-line, .button-row) :is(.text-button, .secondary-button):not(.react-to *):hover:not(:disabled) { background: color-mix(in oklab, var(--ff-text) 18%, var(--ff-panel)); }
+  .bars .map-toggles .text-button[aria-pressed="true"], .bars .live-starts .text-button.on, .bars .live-starts .text-button.on:hover:not(:disabled) { background: color-mix(in oklab, var(--dev) 36%, var(--ff-panel)); }
+  .bars .danger-button:not(:disabled) { color: var(--ff-live) !important; }
+  .bars .live-starts:not(.meridian-moves) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 0 0 6px; }
+  .bars .live-starts .text-button { min-width: 0; padding: 0 4px; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .bars .live-swatches { display: flex; gap: 0; height: 24px; margin: 0; overflow: hidden; border-radius: 2px; }
+  .bars .live-swatches i { flex: 1; height: 24px; border: 0; border-radius: 0; }
+
+  /* An effect is a device: its name in its own colour, its amount a bar, its settings under it. */
+  .bars .finish-effects-head { min-height: 30px; border: 0; }
+  .bars .finish-add { height: 24px; border: 0; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); font-weight: 500; }
+  .bars .finish-add:hover { background: color-mix(in oklab, var(--ff-text) 18%, var(--ff-panel)); }
+  .bars .finish-row { margin: 0 0 1px; border-radius: 0; background: none; }
+  .bars .finish-row-head { grid-template-columns: 124px minmax(0, 1fr) 36px; min-height: 28px; border-radius: 0; background: var(--ff-raised); }
+  .bars .finish-row-open { height: 28px; border-radius: 0; font-weight: 600; }
+  .bars .finish-row-open, .bars .finish-row:not(.open) .finish-row-open:hover { color: var(--dev); }
+  .bars .finish-row:not(.on, .open) .finish-row-open { color: var(--ff-muted); }
+  .bars .finish-row.open { margin: 0 0 6px; background: none; }
+  .bars .finish-row.open > .finish-row-head { background: color-mix(in oklab, var(--dev) 32%, var(--ff-bg)); }
+  .bars .finish-row.open :is(.finish-row-open, .finish-tools .icon-button) { color: #fff; }
+  .bars .finish-row-body { padding: 4px 0; }
+  .bars .finish-amount { position: relative; display: block; height: 22px; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 7%, var(--ff-panel)); overflow: hidden; }
+  .bars .finish-amount output { position: absolute; z-index: 1; top: 0; right: 5px; bottom: 0; align-items: center; color: var(--ff-text); pointer-events: none; }
+  .bars .finish-switch[aria-checked="true"] { border-color: var(--dev); background: var(--dev); }
+  .bars .finish-switch[aria-checked="true"] span { background: var(--ff-bg); }
+
+  /* Bits only a side panel has. */
+  .bars .field-group { display: grid; gap: 0; margin: 0 0 4px; }
+  .bars .field-group > label { color: var(--dev); font: 600 11px/26px var(--ff-font); }
+  .bars .pattern-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+  .bars .pattern-picker button { height: 24px; border: 0; border-radius: 2px; }
+  .bars .pattern-picker button.active, .bars .pattern-picker button.active:hover { background: color-mix(in oklab, var(--dev) 36%, var(--ff-panel)); }
+  .bars .palette-choice { margin: 0; }
+  .bars .seed-row input { height: 24px; }
+  .bars .motion-strip { margin: 0; }
+}
+@layer shell {
+  /* ---- the header a panel's look or shape wears, as a picked device does ---- */
+  .bars .band { display: flex; align-items: center; gap: 6px; height: 28px; margin: 0; padding: 0 6px; background: color-mix(in oklab, var(--dev) 32%, var(--ff-bg)); color: #fff; font-size: 12px; font-weight: 600; }
+  .bars .band > .live-look, .bars .band.live-look { font-size: 12px; }
+  .bars .band.live-look { margin: 0 -8px 2px; }
+  .bars .band > select { flex: 1; min-width: 0; height: 24px; min-height: 0; border: 0; border-radius: 2px; background-color: transparent; color: #fff; font-size: 13px; font-weight: 600; }
+  .bars .band > select:hover { background-color: color-mix(in oklab, #fff 10%, transparent); }
+  .bars .band.map-detail-head { margin: 0 -12px; padding: 0 12px; }
+  .bars .map-detail-head .map-colour, .bars .map-detail-head .map-colour input { display: block; flex: none; width: 18px; height: 18px; }
+  .bars .map-detail-head .map-field { flex: 1; min-width: 0; height: 28px; padding: 0; background: none; font-size: 0; }
+  .bars .map-detail-head .map-field > input { height: 24px; color: #fff; font-size: 13px; font-weight: 600; text-align: left; }
+  .bars .map-kind { flex: none; color: #fff; font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .bars .map-content-card { gap: 0; margin: 0 0 6px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .bars .map-content-top { margin: 0 -12px 4px; padding: 0 12px; }
+  .bars .map-content-thumb { flex: none; width: 40px; height: 22px; border: 0; border-radius: 2px; }
+  .bars .map-content-name { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; }
+  .bars .map-content-name :is(strong, small) { min-width: 0; margin: 0; overflow: hidden; color: #fff; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .bars .map-content-name small { font-size: 11px; font-weight: 400; }
+  /* Create's own inspector rows carry a pin, a movement and a sound button: one column. */
+  .right-panel.bars { --bar-columns: 1; }
+  .bars .live-colour::before, .bars .live-colour > * { grid-column: 1 / -1 !important; }
+  /* A closed group is only its heading. */
+  .bars details:not([open], .react-to, .react-link) { margin-block: 0 !important; padding-block: 0 !important; }
+  .bars .stacked-label:has(> select) { grid-column: 1 / -1 !important; }
+}

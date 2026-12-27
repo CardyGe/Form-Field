@@ -1,5 +1,5 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
 import { mapGuardStatus, underOutputGuard } from '../meridian/wall-guard';
 import { showGuardPolicy } from '../map/messages';
 import { soloIds, useMap, showReacts, type MapTool } from './useMap';
@@ -8,6 +8,7 @@ import MapMenu, { type MenuEntry } from './MapMenu';
 import MapShapeList from './MapShapeList';
 import MapIcon from './mapIcons';
 import { Icon } from './LayerControls';
+import { paletteAccent } from './rack/device-look';
 import MapDetails from './MapDetails';
 import MapSoundStrip from './MapSoundStrip';
 import { mapActions, newId, newSourceId } from './mapActions';
@@ -978,7 +979,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
         <MapShapeList map={map} onMenu={(e, id) => openMenu(e.clientX, e.clientY, id)} onDropLook={dropLookOn} />
       </aside>
       </div>
-      <aside className="live-column map-inspector" aria-label="Details">
+      <aside className="live-column map-inspector bars" style={{ '--dev': paletteAccent([map.show.shapes.find(s => s.id === map.selectedId)?.colour ?? '']) } as CSSProperties} aria-label="Details">
         <MapDetails map={map} onEditInStudio={onEditInStudio} setNote={setInspectorNote} onOpenLooks={openLooks} linked={linkedChanges} setLinked={setLinkedChanges} liveStatus={localLive} videoStatus={map.outputOpen ? map.wallState?.videos ?? {} : localVideos} />
       </aside>
     </div>

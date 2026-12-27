@@ -3,12 +3,12 @@
  * own settings, so the look is adjusted without leaving Map (which would close Map's projector). Changes reach the
  * projector at once and are saved for the Live screen; they are not part of Map's undo.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { useMap } from './useMap';
 import { useCameras } from './useCameras';
 import { LiveEffectsRack, useLiveRack } from './LiveEffects';
 import { CAMERA_FAILED } from '../live/source';
-import { LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
+import { LiveLookControls, LiveReactSection, Slider, liveAccent, liveLinks } from './LiveLookControls';
 import { SENSITIVITY, type LiveSettings } from '../live/settings';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 import { midimixStatusText } from '../morphogen/midimix-lights';
@@ -42,8 +42,8 @@ function Card({ map, locked, onError, part, setPart, localStatus = null, s }: Ca
   const refused = s.source.kind === 'camera' && access === 'refused';
   const parts = <div className="tab-switch map-effect-parts" role="group" aria-label="Look and effects">{(['settings', 'effects'] as const).map(p =>
     <button key={p} aria-pressed={part === p} className={part === p ? 'active' : ''} onClick={() => setPart(p)}>{p === 'settings' ? 'Settings' : 'Effects'}</button>)}</div>;
-  if (part === 'effects') return <div className="map-live-card">{parts}<LiveEffectsRack rack={rack} /></div>;
-  return <div className="map-live-card">
+  if (part === 'effects') return <div className="map-live-card bars-grid" style={{ '--dev': liveAccent(s) } as CSSProperties}>{parts}<LiveEffectsRack rack={rack} /></div>;
+  return <div className="map-live-card bars-grid" style={{ '--dev': liveAccent(s) } as CSSProperties}>
     {parts}
     <label className="map-field">Camera<select aria-label="Live camera" value={sourceValue} disabled={locked} onChange={e => {
       const value = e.target.value;

@@ -3,7 +3,8 @@
  * saved edit of the look (setSourceLayer), sent once a frame, that the wall applies to the playing clip without
  * restarting it. A look shared by several zones moves in all of them.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { accentOf } from './rack/device-look';
 import type { EditAction } from '../map/editor';
 import { EditGrouper } from '../map/undo-group';
 import { snapParameter } from '../core/project';
@@ -40,13 +41,13 @@ export default function LiveDials({ target, running, shared, busy, dispatch, kno
   const groups = target.layers.map((layer, index) => ({ layer, index, defs: liveDefinitions(layer) })).filter(g => g.defs.length);
   const start = () => grouper.current.begin();
   const end = () => { flush(); grouper.current.end(); };
-  return <div className="pf-live-dials" role="group" aria-label="Live dials" data-zone={target.zone}>
+  return <div className="pf-live-dials" role="group" aria-label="Live dials" data-zone={target.zone} style={groups[0] && { '--dev': accentOf(groups[0].layer, 'src') } as CSSProperties}>
     <div className="pf-live-head" title={shared.length > 1 ? `Zones ${shared.map(z => z + 1).join(', ')} play this look: a dial moves them all` : undefined}>
       <b>{target.zone + 1}</b><span>{target.clip.name}</span>
       {shared.length > 1 && <em>{shared.length} zones</em>}
       {busy && <em>Being edited</em>}
     </div>
-    {groups.length ? groups.map(({ layer, index, defs }) => <div className="pf-live-group" key={layer.id}>
+    {groups.length ? groups.map(({ layer, index, defs }) => <div className="pf-live-group" key={layer.id} style={{ '--dev': accentOf(layer, 'src') } as CSSProperties}>
       {groups.length > 1 && <span className="pf-live-layer">{layer.name}</span>}
       {defs.map(d => <Dial key={d.key} d={d} onContextMenu={knobPinMenu(pinApi(layer.kind), d)} value={layer.params[d.key] ?? d.default} disabled={busy} onStart={start} onEnd={end}
         onSet={(value, step) => {

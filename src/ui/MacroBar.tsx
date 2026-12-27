@@ -3,13 +3,11 @@
  * maker pinned, as dials, then snapshots A to D and randomise. Every change is an ordinary layer edit, so undo, the
  * autosave and the live copies in Perform clips and Map shapes work as they do for any other control.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Layer, MacroSlot, ParameterDefinition } from '../shared/types';
 import { MACRO_PINS_MAX, MACRO_SLOTS, fineStep, macroDefinitions } from '../core/project';
 import { pinsOf, visiblePinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../core/macros';
 
-const SIZE = 30, RADIUS = 12, SWEEP = 270;
-const ARC = 2 * Math.PI * RADIUS * SWEEP / 360, FULL = 2 * Math.PI * RADIUS;
 /** A full range takes this many pixels of vertical drag, as on the Perform knobs. */
 const DRAG = 140;
 const primary = (e: PointerEvent) => e.button === 0 && !e.ctrlKey;
@@ -43,14 +41,9 @@ export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, onContextMenu, 
       onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onDoubleClick={() => { if (disabled) return; onStart(); onSet(d.default, fine); onEnd(); }}
       onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow')) onEnd(); }}>
-      <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-        <g transform={`rotate(${90 + (360 - SWEEP) / 2} ${SIZE / 2} ${SIZE / 2})`} fill="none" strokeWidth="3" strokeLinecap="round">
-          <circle className="macro-track" cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} strokeDasharray={`${ARC} ${FULL}`} />
-          {fraction > 0 && <circle className="macro-fill" cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} strokeDasharray={`${ARC * fraction} ${FULL}`} />}
-        </g>
-      </svg>
+      <span className="rk-ring" style={{ '--at': fraction } as CSSProperties} aria-hidden="true"><i /><b>{Number(value.toFixed(Math.min(precision, Math.abs(value) >= 1 ? 1 : 2)))}</b></span>
     </div>
-    <span className="macro-name">{d.label}</span><span className="macro-value" aria-hidden="true">{shown}</span>
+    <span className="macro-name">{d.label}</span>
   </div>;
 }
 

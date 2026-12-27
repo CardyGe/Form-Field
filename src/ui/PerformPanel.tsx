@@ -23,6 +23,8 @@ import { beatAt } from '../perform/timing';
 import { MAX_PERFORM_SCENES, type Clip, type PerformanceSet, type Quantize } from '../perform/types';
 import ControllerSurface from './ControllerSurface';
 import LiveDials from './LiveDials';
+import { liveAccent } from './LiveLookControls';
+import { accentOf } from './rack/device-look';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { findVideo, newSourceId, randomSeed } from './mapActions';
 import PerformGrid, { type GridActions } from './PerformGrid';
@@ -81,6 +83,11 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   const [focusZone, setFocusZone] = useState<number | null>(null);
   const dialTarget = liveTarget(map.show, view.running, view.launcher, focusZone, selected);
   useMorphogenModeFlag(usesLive(map.show) && map.live?.look === 'morphogen' && !!map.wallState?.live?.midimix?.active);
+  /** What a zone plays, in its look's own colour: the strip that works it wears it. */
+  const accentOfZone = (zone: number) => {
+    const id = map.show.performance.clips.find(c => c.id === view.launcher.playing[zone])?.sourceId, layer = map.show.sources.find(s => s.id === id)?.project.layers[0];
+    return layer ? accentOf(layer, 'src') : id === LIVE_SOURCE_ID && map.live ? liveAccent(map.live) : null;
+  };
   usePerformKnobs(map, dialTarget, !!dialTarget && sourceBusy(dialTarget.sourceId));
   // Show where used, from the library: the first cell holding a clip of the look is selected.
   useEffect(() => onReveal(uses => {
@@ -375,7 +382,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       </div>
       <LiveDials knobPins={map.show.knobPins} target={dialTarget} running={view.running} shared={dialTarget ? zonesSharingSource(set, dialTarget.sourceId) : []} busy={!!dialTarget && sourceBusy(dialTarget.sourceId)}
         dispatch={(action, merge) => { const ok = map.dispatch(action, merge); if (!ok) sayRefusal(map.currentRefusal() ?? ''); return ok; }} />
-      <ControllerSurface view={view} set={set} focus={view.running ? dialTarget?.zone ?? focusZone : null} onFocus={setFocusZone} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} />
+      <ControllerSurface view={view} set={set} focus={view.running ? dialTarget?.zone ?? focusZone : null} onFocus={setFocusZone} held={perform.held} press={perform.press} release={perform.release} control={e => service.control(e)} sendAll={perform.sendAll} accentOfZone={accentOfZone} />
     </div>
     {launchMenu && <MapMenu x={launchMenu.x} y={launchMenu.y} label="Launch timing" onClose={closeLaunchMenu} entries={QUANTIZE.map((q): MenuEntry => ({ kind: 'item', label: q.label, checked: set.launchQuantize === q.value, onSelect: () => { edit({ ...current(), launchQuantize: q.value }); } }))} />}
     {checkOpen && <aside className="pf-sound pf-check" aria-label="Check Set" data-controller-keys>

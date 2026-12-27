@@ -1,6 +1,6 @@
 import { FlashGuardButton } from './FlashGuardButton';
-import { useEffect, useRef, useState } from 'react';
-import { LiveCheck, LiveLookControls, LiveReactSection, Slider, liveLinks } from './LiveLookControls';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { LiveCheck, LiveLookControls, LiveReactSection, Slider, liveAccent, liveLinks } from './LiveLookControls';
 import { LiveEffectsRack, useLiveRack } from './LiveEffects';
 import { onEffectsShown } from './effects-store';
 import { useLive } from './useLive';
@@ -84,7 +84,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
       <span className="live-fps" title="Frames per second">{live.fps ? `${Math.round(live.fps)} fps` : ''}</span>
     </div></div>
     <div className="live-body">
-      <aside className="live-column cam-col" aria-label="Setup"><h2>Setup</h2>
+      <aside className="live-column cam-col bars" aria-label="Setup"><h2>Setup</h2>
         <section className="cam-sec"><h3>Source</h3>
           <label className="cam-row"><select aria-label="Source" value={sourceValue} disabled={live.outputOpen && s.source.kind === 'file'} onChange={e => {
             const value = e.target.value;
@@ -117,15 +117,15 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
         </section>
         <section className="cam-sec"><h3>Tracking</h3>
           <Slider label="Sensitivity" value={s.sensitivity} min={SENSITIVITY.min} max={SENSITIVITY.max} step={.05} reset={SENSITIVITY.default} onChange={sensitivity => set({ sensitivity })} react={reactFor('live.sensitivity')} />
-          <Slider label="Camera noise floor" value={s.noiseFloor} min={NOISE_FLOOR.min} max={NOISE_FLOOR.max} step={.005} reset={NOISE_FLOOR.default} onChange={noiseFloor => set({ noiseFloor })} />
+          <Slider label="Camera noise floor" short="Noise floor" value={s.noiseFloor} min={NOISE_FLOOR.min} max={NOISE_FLOOR.max} step={.005} reset={NOISE_FLOOR.default} onChange={noiseFloor => set({ noiseFloor })} />
           <LiveCheck help={live.outputOpen ? 'Close the output to adjust tracking.' : 'Camera with movement drawn over it. Only ever shown here.'}><input aria-label="Show tracking" type="checkbox" disabled={live.outputOpen} checked={live.view === 'tracking'} onChange={e => live.setView(e.target.checked ? 'tracking' : 'art')} />Show tracking</LiveCheck>
           <div className="cam-area" role="group" aria-label="Interaction area">
             <h4>Interaction area</h4>
             <div className="cam-area-box" aria-hidden="true"><i style={boxStyle} /></div>
-            <Slider label="Area left" value={s.box.left} min={0} max={1} step={.01} reset={0} onChange={v => setBox('left', v)} />
-            <Slider label="Area right" value={s.box.right} min={0} max={1} step={.01} reset={1} onChange={v => setBox('right', v)} />
-            <Slider label="Area bottom" value={s.box.bottom} min={0} max={1} step={.01} reset={0} onChange={v => setBox('bottom', v)} />
-            <Slider label="Area top" value={s.box.top} min={0} max={1} step={.01} reset={1} onChange={v => setBox('top', v)} />
+            <Slider label="Area left" short="Left" value={s.box.left} min={0} max={1} step={.01} reset={0} onChange={v => setBox('left', v)} />
+            <Slider label="Area right" short="Right" value={s.box.right} min={0} max={1} step={.01} reset={1} onChange={v => setBox('right', v)} />
+            <Slider label="Area bottom" short="Bottom" value={s.box.bottom} min={0} max={1} step={.01} reset={0} onChange={v => setBox('bottom', v)} />
+            <Slider label="Area top" short="Top" value={s.box.top} min={0} max={1} step={.01} reset={1} onChange={v => setBox('top', v)} />
           </div>
         </section>
         {findingPeople && <section className="cam-sec live-people" aria-label="Finding people">
@@ -155,7 +155,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
         <div className="cam-looks" role="group" aria-label="Looks">{Object.entries(LOOK_LABELS).map(([key, label]) =>
           <button key={key} className="cam-tile" aria-pressed={s.look === key} onClick={() => chooseLook(key as LookKind)}><img src={LOOK_THUMBS[key as LookKind]} alt="" draggable={false} /><span>{label}</span></button>)}</div>
       </div>
-      <aside className="live-column cam-col cam-look" aria-label={LOOK_LABELS[s.look]}>
+      <aside className="live-column cam-col cam-look bars" style={{ '--dev': liveAccent(s) } as CSSProperties} aria-label={LOOK_LABELS[s.look]}>
         <div className="tab-switch cam-parts" role="group" aria-label="Look and effects">{(['look', 'effects'] as const).map(p =>
           <button key={p} aria-pressed={part === p} className={part === p ? 'active' : ''} onClick={() => setPart(p)}>{p === 'look' ? 'Look' : 'Effects'}{p === 'effects' && rack.on > 0 && <small>{rack.on}</small>}</button>)}</div>
         {s.look === 'meridian' && live.meridian && <section className="live-people" aria-label="Meridian status">

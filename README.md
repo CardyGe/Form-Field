@@ -409,7 +409,7 @@ For sharing, `npm run build:signal` creates the static site in `work/signal-melt
 
 **Blackout** (or **B**, on any screen) makes the output black at once while everything keeps running. **Clear** wipes the artwork.
 
-**Paint** is the first look. Moving lays down opaque, bristly strokes of colour; standing still lets them fade. Movement response sets how readily paint appears, Stroke length and Spread shape each throw, Bristle goes from broad strokes to fine hairs, Fade time is how long paint lasts, and Colour change is how quickly the colour moves through the palette.
+**Paint** is the first look. Moving lays down opaque, bristly strokes of colour; standing still lets them fade. Movement sets how readily paint appears, Stroke length and Spread shape each throw, Bristle goes from broad strokes to fine hairs, Fade time is how long paint lasts, and Colour change is how quickly the colour moves through the palette.
 
 Every slider takes a typed number: click its value. Double-click the slider or its label to reset it.
 
@@ -424,7 +424,7 @@ Every slider takes a typed number: click its value. Double-click the slider or i
 - **Density** runs from a faint figure to a thick one.
 - **Emit** is how much new smoke comes off people, moving or still. At 0 they add none and only push the smoke that is already there.
 - **Smoulder** is how much smoke streams off a still figure.
-- **Movement response** is how hard people push the smoke. **Rise** and **Smoke life** shape it.
+- **Movement** is how hard people push the smoke. **Rise** and **Smoke life** shape it.
 - **Calm ↔ Wild** sets how the smoke moves: at Calm it flows in smooth ribbons and movement throws it gently; at Wild it breaks into curls. The middle is how Smoke always behaved.
 - **Vividness** keeps colours bright where smoke mixes, instead of fading towards grey.
 - **Forever**, under Smoke life, keeps smoke from ever fading and keeps it inside the picture. Fill the room with Emit up, turn Emit down, then move through it and swirl it around. **Clear** empties it.
@@ -432,7 +432,7 @@ Every slider takes a typed number: click its value. Double-click the slider or i
 
 With Smoke chosen, Setup gains a **Finding people** section:
 - **Show people** marks who Live has found: blue for a person, pink for their outline. It appears on your screen only.
-- **Ignore still objects** stops anything that has not moved for that long from counting as a person, such as a poster or a coat. People standing still still sway enough to stay in. Tick **Count still objects too** to turn this off.
+- **Ignore still** stops anything that has not moved for that long from counting as a person, such as a poster or a coat. People standing still still sway enough to stay in. Tick **Count still objects too** to turn this off.
 - **Use empty room**, with **Capture empty room**, only counts what differs from a picture of the room with nobody in it. It needs a fixed camera and steady light. Capture again after opening or closing the output.
 - A status line says whether people finding is running, behind, or has failed. If it fails, Smoke keeps reacting to movement on its own.
 

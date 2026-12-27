@@ -92,30 +92,8 @@
   .inspector-content { padding: 0 4px 12px 12px; scrollbar-gutter: stable; }
 
   /* one section header for every group: title left, count right, chevron before the title */
-  .right-panel .control-section { margin: 0; padding: 0; border-top: 1px solid var(--ff-line); }
-  .right-panel .control-section:first-child { border-top: 0; }
-  .right-panel .control-section > h3, .right-panel details.control-section > summary { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0; list-style: none; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; cursor: default; }
-  .right-panel details.control-section > summary { cursor: pointer; }
-  .right-panel details.control-section:not([open]) > summary { color: var(--ff-muted); }
-  .right-panel details.control-section > summary::-webkit-details-marker { display: none; }
-  .right-panel details.control-section > summary::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border-right: 1.5px solid var(--ff-muted); border-bottom: 1.5px solid var(--ff-muted); transform: rotate(-45deg); }
-  .right-panel details.control-section[open] > summary::before { transform: rotate(45deg); }
-  .right-panel details.control-section > summary > span { margin-left: auto; color: var(--ff-faint); font-size: 11px; font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  .right-panel details.control-section > summary:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; border-radius: 2px; }
-  .right-panel details.control-section[open], .right-panel section.control-section { padding-bottom: 12px; }
 
   /* rows: 24 px, 8 px apart; one label column for sliders, selects and the pattern picker */
-  :is(.right-panel, .rk-panel) .parameter { grid-template-columns: 84px minmax(36px, 1fr) 84px; gap: 8px; min-height: 28px; margin: 0 0 4px; }
-  :is(.right-panel, .rk-panel) .parameter.precise-parameter { grid-template-columns: 84px minmax(32px, 1fr) 106px; }
-  :is(.right-panel, .rk-panel) .parameter:last-child { margin-bottom: 0; }
-  :is(.right-panel, .rk-panel) .parameter-label { color: var(--ff-muted); font-size: 12px; }
-  :is(.right-panel, .rk-panel) .parameter input[type=range], :is(.right-panel, .rk-panel) .parameter-label input { height: 28px; }
-  :is(.right-panel, .rk-panel) .stacked-label { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-muted); font-size: 12px; }
-  :is(.right-panel, .rk-panel) .stacked-label select { min-height: 28px; padding-block: 2px; }
-  .right-panel .field-group { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; margin: 12px 0 12px; }
-  .right-panel .field-group > label { margin: 0; line-height: 28px; color: var(--ff-muted); font-size: 12px; }
-  .right-panel .pattern-picker { gap: 4px; margin: 0; }
-  .right-panel .pattern-picker button { min-height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :is(.right-panel, .rk-panel) .muted-text, .right-panel .projection-help, :is(.right-panel, .rk-panel) .motion-help { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
   .right-panel .projection-help { margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -127,16 +105,6 @@
   :is(.right-panel, .rk-panel) .motion-strip > .stacked-label:last-child { margin-bottom: 0; }
 
   /* a setting's sound link: level bars on the row, a tick on the slider where the picture has it now */
-  :is(.right-panel, .rk-panel) .parameter.has-sound { grid-template-columns: 84px minmax(36px, 1fr) 104px; }
-  :is(.right-panel, .rk-panel) .parameter.precise-parameter.has-sound { grid-template-columns: 84px minmax(32px, 1fr) 126px; }
-  :is(.right-panel, .rk-panel) .has-sound .parameter-label > div { grid-template-columns: 46px 18px 20px 20px; }
-  :is(.right-panel, .rk-panel) .precise-parameter.has-sound .parameter-label > div { grid-template-columns: 68px 18px 20px 20px; }
-  .right-panel .sound-button { grid-column: 4; grid-row: 1; display: flex; align-items: center; justify-content: center; width: 20px; height: 28px; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ff-faint); }
-  .right-panel .sound-button:hover:not(:disabled), .right-panel .sound-button[aria-expanded="true"] { color: var(--ff-text); border-color: var(--ff-faint); background: var(--ff-hover); }
-  .right-panel .sound-button.active { color: var(--ff-sound); }
-  .right-panel .sound-button:disabled { opacity: .3; cursor: default; }
-  .right-panel .sound-mark { position: relative; grid-column: 2; grid-row: 1; height: 14px; margin: 0 5px; pointer-events: none; }
-  .right-panel .sound-mark i { position: absolute; top: 0; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--ff-sound); visibility: hidden; }
   :is(.right-panel, .rk-panel) .sound-sources { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0 0 8px; }
   :is(.right-panel, .rk-panel) .sound-sources button { min-width: 0; padding: 0; }
   :is(.right-panel, .rk-panel) .sound-strip .react-devices { margin: 0 0 8px; padding-bottom: 0; border-bottom: 0; }
@@ -145,38 +113,14 @@
   .right-panel .sound-route > svg { color: var(--ff-sound); }
 
   /* advanced: quieter than the group it hangs from */
-  .right-panel .advanced-controls { margin: 8px 0 0; padding: 0; border-top: 0; }
-  .right-panel .advanced-controls > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-faint); font-size: 11px; letter-spacing: 0; list-style: none; }
-  .right-panel .advanced-controls > summary::-webkit-details-marker { display: none; }
-  .right-panel .advanced-controls > summary::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border-right: 1.5px solid var(--ff-faint); border-bottom: 1.5px solid var(--ff-faint); transform: rotate(-45deg); }
-  .right-panel .advanced-controls[open] > summary::before { transform: rotate(45deg); }
-  .right-panel .advanced-controls > summary > span { margin-left: auto; font-variant-numeric: tabular-nums; }
-  .right-panel .advanced-controls .parameter-label > label { color: var(--ff-faint); }
-  .right-panel .advanced-controls > summary:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; border-radius: 2px; }
 
   /* palette: a real swatch row, then the preset, then the seed */
-  .right-panel .palette-editor { height: 28px; gap: 4px; margin: 0 0 4px; }
-  .right-panel .palette-editor > label { border: 1px solid var(--ff-edge); border-radius: 3px; }
-  .right-panel .palette-editor > label:focus-within { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
-  .right-panel .palette-choice { margin: 0 0 8px; }
-  .right-panel .seed-row { display: flex; gap: 8px; margin: 0; }
-  .right-panel .seed-row label { display: grid; flex: 1; min-width: 0; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--ff-muted); font-size: 12px; }
-  .right-panel .seed-row input { width: 100%; height: 28px; min-width: 0; font-size: 12px; }
-  .right-panel .seed-row .icon-button { width: 28px; height: 28px; min-height: 28px; flex: none; }
 
-  .right-panel .fractal-options .stacked-label, .right-panel .oil-options .stacked-label { margin-bottom: 8px; }
-  .right-panel .graphic-options > p, .right-panel .fractal-options > p, .right-panel .oil-options > p, .right-panel .super8-options > p { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
 
   /* A bit more room for the inspector, so a label and its slider both fit. */
   .studio-shell:not(.inspector-hidden) { --inspector-width: 312px; }
   @media (min-width: 1361px) { .studio-shell:not(.inspector-hidden, .focus-preview) { --inspector-width: 344px; } }
   /* Controls that choose one of the layer's six palette colours. */
-  .right-panel .swatch-row { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .right-panel .swatch { flex: none; width: 16px; height: 16px; padding: 0; border: 1px solid var(--ff-edge); border-radius: 4px; }
-  .right-panel .swatch.none { background: linear-gradient(135deg, transparent 46%, var(--ff-faint) 46% 54%, transparent 54%), var(--ff-raised); }
-  .right-panel .swatch[aria-checked="true"] { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
-  .right-panel .swatch:hover:not([aria-checked="true"]) { border-color: var(--ff-text); }
-  .right-panel .swatch:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
   /* ---- macros: pinned controls as ring dials (rows of eight), snapshots A to D, randomise ---- */
   .right-panel .macro-bar { flex: none; margin: 0; padding: 0 12px 12px; border-top: 1px solid var(--ff-line); }
   .right-panel .macro-bar > h3 { display: flex; align-items: center; min-height: 32px; margin: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
@@ -191,15 +135,11 @@
   .right-panel .macro-defaults > summary > span { margin-left: auto; color: var(--ff-faint); font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
   .macro-dials { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 4px; margin: 0 0 8px; }
   .macro { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-  .macro-dial { width: 30px; height: 30px; border-radius: 50%; cursor: ns-resize; touch-action: none; }
-  .macro-dial svg { display: block; }
+  .macro-dial { width: 36px; height: 36px; border-radius: 50%; cursor: ns-resize; touch-action: none; }
+  .macro-dial > .rk-ring { width: 36px; height: 36px; }
+  .macro-dial > .rk-ring > b { font-size: 11px; }
   .macro-dial:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
-  .macro-track { stroke: var(--ff-line2); }
-  .macro-fill { stroke: var(--ff-accent); }
-  .macro-name, .macro-value { max-width: 100%; overflow: hidden; color: var(--ff-faint); font-size: 11px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
-  .macro-value { display: none; color: var(--ff-text); font-variant-numeric: tabular-nums; }
-  .macro:hover .macro-name, .macro:focus-within .macro-name { display: none; }
-  .macro:hover .macro-value, .macro:focus-within .macro-value { display: block; }
+  .macro-name { max-width: 100%; overflow: hidden; color: var(--ff-text); font-size: 11px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
   .macro-slots, .macro-actions { display: grid; gap: 4px; }
   .macro-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 4px; }
   .macro-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -211,7 +151,6 @@
   .macro-action:disabled { opacity: .45; }
   /* The pin sits in the gutter left of a row: faint on hover or focus, accent when pinned. */
   .right-panel .macro-pin { position: absolute; left: -12px; top: 50%; width: 16px; height: 16px; min-height: 0; margin-top: -8px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--ff-faint); cursor: pointer; opacity: 0; }
-  :is(.right-panel, .rk-panel) .parameter:hover .macro-pin, :is(.right-panel, .rk-panel) .parameter:focus-within .macro-pin, .right-panel .macro-pin.on { opacity: 1; }
   .right-panel .macro-pin:hover:not(:disabled) { color: var(--ff-text); }
   .right-panel .macro-pin.on { color: var(--ff-accent); }
   .right-panel .macro-pin:disabled { cursor: default; opacity: .35; }

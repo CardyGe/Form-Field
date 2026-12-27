@@ -54,18 +54,6 @@
   .finish-row.open { margin: 4px 0; background: var(--ff-raised); }
   .finish-row.open > .finish-row-head { position: sticky; top: var(--rack-top, 0px); z-index: 2; background: var(--ff-raised); }
   .finish-row-body { padding: 4px 8px 10px; }
-  .finish-row-body .parameter, .finish-row-body .parameter.precise-parameter { grid-template-columns: 96px minmax(0, 1fr) 78px; gap: 6px; min-height: 28px; margin: 0 0 4px; }
-  .finish-row-body .parameter.has-sound, .finish-row-body .parameter.precise-parameter.has-sound { grid-template-columns: 96px minmax(0, 1fr) 98px; }
-  .finish-row-body .parameter-label > label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; align-self: center; overflow: hidden; line-height: 1.2; white-space: normal; text-overflow: clip; }
-  .finish-row-body .parameter-label > div, .finish-row-body .precise-parameter .parameter-label > div { grid-template-columns: 40px 16px 20px; }
-  .finish-row-body .has-sound .parameter-label > div, .finish-row-body .precise-parameter.has-sound .parameter-label > div { grid-template-columns: 40px 16px 20px 20px; }
-  .finish-row-body .parameter-label input, .finish-row-body .precise-parameter .parameter-label input { width: 40px; }
-  /* A row of palette colours says it all: it takes the number's place. */
-  .finish-row-body .swatch-row { grid-column: 2 / 4; }
-  .finish-row-body .parameter:has(.swatch-row) .parameter-label > div { display: none; }
-  .finish-row-body .stacked-label { grid-template-columns: 96px minmax(0, 1fr); gap: 6px; margin: 0 0 4px; line-height: 1.2; }
-  .finish-row-body .control-subheading { margin-top: 8px; }
-  .finish-row-body .muted-text { margin: 4px 0; font-size: 11px; line-height: 1.4; }
   .finish-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 4px; margin: 4px 0 8px; }
 
   /* ---- the library: a click adds, a drag to the right fades in ---- */

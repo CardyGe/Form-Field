@@ -101,14 +101,6 @@
   /* ---- Details: the chosen shape, in Create's inspector vocabulary ---- */
   .map-inspector { display: block; padding: 0 12px 16px; gap: 0; }
   .map-inspector h3 { margin: 0; font-size: 11px; }
-  .map-detail-head { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 8px; align-items: center; padding: 12px 0 8px; }
-  .map-kind { grid-column: 1 / -1; color: var(--ff-faint); font-size: 11px; font-weight: 600; letter-spacing: .06em; line-height: 14px; text-transform: uppercase; font-variant-numeric: tabular-nums; }
-  .map-detail-head .map-colour { display: block; width: 24px; height: 24px; }
-  .map-detail-head .map-colour input { display: block; width: 24px; height: 24px; }
-  .map-inspector .map-detail-head .map-field { display: block; font-size: 0; }
-  .map-inspector .map-detail-head .map-field input { width: 100%; height: 28px; margin-left: -4px; padding: 0 4px; border-color: transparent; background: none; color: var(--ff-text); font-size: 15px; font-weight: 600; }
-  .map-inspector .map-detail-head .map-field input:hover:not(:focus, :disabled) { border-color: var(--ff-line2); background: none; }
-  .map-inspector .map-detail-head .map-field input:focus { background: var(--ff-bg); }
   .map-many { margin: 0; padding: 12px 0 8px; color: var(--ff-muted); font-size: 12px; }
   .map-many strong { color: var(--ff-text); font-size: 15px; font-weight: 600; }
   .map-group-line { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; margin: 0 0 8px; }
@@ -129,28 +121,10 @@
   .map-gestures dd { margin: 0; color: var(--ff-faint); font-size: 12px; }
   .map-gestures kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 18px; padding: 0 5px; border: 1px solid var(--ff-line2); border-radius: 3px; color: var(--ff-muted); font: 500 11px/1 var(--ff-font); }
   /* sections: caps title, count at the right */
-  .map-section { border-top: 1px solid var(--ff-line); }
-  .map-section:first-of-type { border-top: 0; }
-  .map-section > summary { min-height: 32px; padding: 0; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-  .map-section:not([open]) > summary { color: var(--ff-muted); }
-  .map-section > summary > .map-section-summary { margin-left: auto; color: var(--ff-faint); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
-  .map-section-body { gap: 8px; padding: 0 0 12px; }
   /* rows: 24 px, label column then the control */
-  .map-inspector .map-field { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; color: var(--ff-muted); font-size: 12px; }
-  .map-inspector .map-field > :is(select, input:not([type="range"], [type="color"], [type="checkbox"])) { width: 100%; min-width: 0; }
-  .map-inspector .map-field:has(> input[type="range"]) { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .map-inspector .map-react-field { grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; }
-  .map-inspector .map-xy { gap: 8px; }
-  .map-inspector .map-position { padding: 12px 0; }
-  .map-inspector .map-position .map-field:last-child { grid-column: 1 / -1; grid-template-columns: 56px 64px; }
   .map-scrub { cursor: ew-resize; touch-action: none; user-select: none; }
   .map-scrub:hover { color: var(--ff-text); }
-  .map-inspector .map-xy .map-field { grid-template-columns: 14px minmax(0, 1fr); gap: 4px; }
-  .map-inspector .map-grid-fields .map-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .map-inspector .map-field .map-tints, .map-inspector .map-field > .map-tints { margin: 0; }
-  .map-inspector .map-check { min-height: 28px; color: var(--ff-text); }
-  .map-inspector .map-check { flex-wrap: wrap; row-gap: 0; }
-  .map-inspector .map-check small { flex: 0 0 100%; margin: 0 0 0 20px; color: var(--ff-faint); line-height: 1.4; }
   .map-inspector .muted-text, .map-hint { margin: 0; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
   .map-toggles { flex-wrap: wrap; gap: 4px; }
   .map-inspector .map-toggles .text-button, .map-inspector .map-grid-tool > .text-button, .map-inspector .map-group-line .text-button, .map-inspector .map-choose, .map-inspector .map-image-panel .text-button {
@@ -181,58 +155,9 @@
   .react-panel .react-link, .react-trigger { border-color: var(--ff-line); border-radius: 4px; }
 
   /* ---- the Studio controls inside the Look tab: Create's inspector rules, applied to this panel ---- */
-  .map-inspector .control-section { margin: 0; padding: 0; border-top: 1px solid var(--ff-line); }
-  .map-inspector .control-section:first-child { border-top: 0; }
-  .map-inspector .control-section > h3, .map-inspector details.control-section > summary { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0; list-style: none; color: var(--ff-text); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; cursor: default; }
-  .map-inspector details.control-section > summary { cursor: pointer; }
-  .map-inspector details.control-section:not([open]) > summary { color: var(--ff-muted); }
-  .map-inspector details.control-section > summary::-webkit-details-marker { display: none; }
-  .map-inspector details.control-section > summary::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border-right: 1.5px solid var(--ff-muted); border-bottom: 1.5px solid var(--ff-muted); transform: rotate(-45deg); }
-  .map-inspector details.control-section[open] > summary::before { transform: rotate(45deg); }
-  .map-inspector details.control-section > summary > span { margin-left: auto; color: var(--ff-faint); font-size: 11px; font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  .map-inspector details.control-section > summary:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; border-radius: 2px; }
-  .map-inspector details.control-section[open], .map-inspector section.control-section { padding-bottom: 12px; }
-  .map-inspector .parameter { grid-template-columns: 84px minmax(36px, 1fr) 84px; gap: 8px; min-height: 28px; margin: 0 0 4px; }
-  .map-inspector .parameter.precise-parameter { grid-template-columns: 84px minmax(32px, 1fr) 106px; }
-  .map-inspector .parameter:last-child { margin-bottom: 0; }
   /* the shape's own settings: the section spaces its rows, and long names take two lines */
-  .map-section-body > .parameter, .map-content-card > .parameter { margin: 0; }
-  .map-section-body > .parameter > .parameter-label > label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.2; }
-  .map-inspector .parameter .react-to summary { min-width: 20px; height: 28px; }
-  .map-inspector .parameter-label { color: var(--ff-muted); font-size: 12px; }
-  .map-inspector .parameter input[type=range], .map-inspector .parameter-label input { height: 28px; }
-  .map-inspector .stacked-label { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-muted); font-size: 12px; }
-  .map-inspector .stacked-label select { min-height: 28px; padding-block: 2px; }
-  .map-inspector .field-group { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; margin: 12px 0 12px; }
-  .map-inspector .field-group > label { margin: 0; line-height: 28px; color: var(--ff-muted); font-size: 12px; }
-  .map-inspector .pattern-picker { gap: 4px; margin: 0; }
-  .map-inspector .pattern-picker button { min-height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .map-inspector .muted-text, .map-inspector .projection-help, .map-inspector .motion-help { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
   .map-inspector .projection-help { margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .map-inspector .advanced-controls { margin: 8px 0 0; padding: 0; border-top: 0; }
-  .map-inspector .advanced-controls > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; color: var(--ff-faint); font-size: 11px; letter-spacing: 0; list-style: none; }
-  .map-inspector .advanced-controls > summary::-webkit-details-marker { display: none; }
-  .map-inspector .advanced-controls > summary::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border-right: 1.5px solid var(--ff-faint); border-bottom: 1.5px solid var(--ff-faint); transform: rotate(-45deg); }
-  .map-inspector .advanced-controls[open] > summary::before { transform: rotate(45deg); }
-  .map-inspector .advanced-controls > summary > span { margin-left: auto; font-variant-numeric: tabular-nums; }
-  .map-inspector .advanced-controls .parameter-label > label { color: var(--ff-faint); }
-  .map-inspector .advanced-controls > summary:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; border-radius: 2px; }
-  .map-inspector .palette-editor { height: 28px; gap: 4px; margin: 0 0 4px; }
-  .map-inspector .palette-editor > label { border: 1px solid var(--ff-edge); border-radius: 3px; }
-  .map-inspector .palette-editor > label:focus-within { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
-  .map-inspector .palette-choice { margin: 0 0 8px; }
-  .map-inspector .seed-row { display: flex; gap: 8px; margin: 0; }
-  .map-inspector .seed-row label { display: grid; flex: 1; min-width: 0; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--ff-muted); font-size: 12px; }
-  .map-inspector .seed-row input { width: 100%; height: 28px; min-width: 0; font-size: 12px; }
-  .map-inspector .seed-row .icon-button { width: 28px; height: 28px; min-height: 28px; flex: none; }
-  .map-inspector .fractal-options .stacked-label, .map-inspector .oil-options .stacked-label { margin-bottom: 8px; }
-  .map-inspector .graphic-options > p, .map-inspector .fractal-options > p, .map-inspector .oil-options > p, .map-inspector .super8-options > p { margin: 0 0 8px; color: var(--ff-faint); font-size: 11px; line-height: 1.4; }
-  .map-inspector .swatch-row { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .map-inspector .swatch { flex: none; width: 16px; height: 16px; padding: 0; border: 1px solid var(--ff-edge); border-radius: 4px; }
-  .map-inspector .swatch.none { background: linear-gradient(135deg, transparent 46%, var(--ff-faint) 46% 54%, transparent 54%), var(--ff-raised); }
-  .map-inspector .swatch[aria-checked="true"] { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
-  .map-inspector .swatch:hover:not([aria-checked="true"]) { border-color: var(--ff-text); }
-  .map-inspector .swatch:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
 }
 
 @layer shell {

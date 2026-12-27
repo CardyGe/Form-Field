@@ -13,6 +13,7 @@ import './ui/shell/perform.css';
 import './ui/shell/map.css';
 import './ui/shell/effects.css';
 import './ui/shell/camera.css';
+import './ui/shell/bars.css';
 import './ui/styles.css';
 import { installSliderGrab } from './ui/slider-grab';
 import { startScheme } from './ui/scheme';

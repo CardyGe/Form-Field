@@ -3,7 +3,8 @@
  * groups and folding (Studio's own controls). Each can react to sound or MIDI where that can work.
  * A setting that only changes by restarting is greyed for ∿; one animated in Studio is shown, not moved here.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { accentOf } from './rack/device-look';
 import type { useMap } from './useMap';
 import { LayerShapeControls } from './LayerControls';
 import { FinishSections } from './FinishControls';
@@ -105,7 +106,7 @@ export default function MapEffectTab({ map, shape, locked, linked, setNote, laye
   const loopSeconds = phaseLoopSeconds(source.project, source.speed, source.tempoSync, 1, [map.engine?.signals['tempo.bpm']]);
   const picture = layer.kind === 'image' ? layer.image : undefined;
   const pinApi: KnobPinApi = { kind: layer.kind, pins: knobPinsFor(map.show, layer.kind), set: (knob, key) => { map.dispatch({ type: 'setKnobPin', kind: layer.kind, knob, key }); } };
-  return <KnobPinContext.Provider value={pinApi}><ParamLinks.Provider value={rowLink}><div className="map-effect-settings">
+  return <KnobPinContext.Provider value={pinApi}><ParamLinks.Provider value={rowLink}><div className="map-effect-settings" style={{ '--dev': accentOf(layer, 'src') } as CSSProperties}>
     {picture && <div className="map-image-panel">
       <label className="map-field">Fit<select aria-label="Picture fit" value={picture.fit} disabled={locked} onChange={e => edit(l => ({ ...l, image: { ...l.image!, fit: e.target.value === 'contain' ? 'contain' : 'cover' } }))}>
         <option value="cover">Cover: fills the shape, cropping the edges</option><option value="contain">Contain: the whole picture, with bars</option></select></label>

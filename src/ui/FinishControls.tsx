@@ -3,7 +3,7 @@
  * tab and Map's Effects part both draw it; effects are added from the library's Effects chip (EffectLibrary).
  */
 import { moves } from '../react/links';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
 import { withOrder } from '../core/effect-order';
@@ -14,6 +14,7 @@ import { Bars } from './SoundLink';
 import type { Layer, ParameterDefinition } from '../shared/types';
 import { Icon, Parameter, Slider, SwatchPalette } from './LayerControls';
 import { EffectSettings } from './EffectSettings';
+import { accentOf } from './rack/device-look';
 
 export interface FinishProps {
   layer: Layer;
@@ -156,7 +157,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
     const amount = finishAmount(item), d = amount && definitions.find(x => x.key === amount.key), value = d ? layer.params[d.key] ?? d.default : 0;
     const animated = !!d && !!layer.modulations[d.key], linked = !!d && !animated && moves(layer, d.key);
     const tool = (icon: string, label: string, run: () => void) => <button type="button" className="icon-button" aria-label={`${label} the ${item.label} effect`} title={label} disabled={locked} onClick={run}><Icon name={icon} size={13} /></button>;
-    return <div key={item.id} ref={node => { if (opened) openRow.current = node; if (node) rows.current.set(item.id, node); else rows.current.delete(item.id); }} className={`finish-row${on ? ' on' : ''}${opened ? ' open' : ''}${dragged === item.id ? ' dragged' : ''}`}>
+    return <div key={item.id} ref={node => { if (opened) openRow.current = node; if (node) rows.current.set(item.id, node); else rows.current.delete(item.id); }} className={`finish-row${on ? ' on' : ''}${opened ? ' open' : ''}${dragged === item.id ? ' dragged' : ''}`} style={{ '--dev': accentOf(layer, item.id) } as CSSProperties}>
       <div className="finish-row-head" onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, label: item.label, entries: rowMenu(item) }); }}>
         <button type="button" className="finish-row-open" aria-label={item.label + ' settings'} aria-expanded={opened} title={[item.label, summary, item.description, canMove(item) ? 'Drag to change the order' : 'Always works first'].filter(Boolean).join(' · ')} aria-keyshortcuts={canMove(item) ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
           onPointerDown={e => grab(e, item)} onClick={() => setOpen(opened ? null : item.id)}

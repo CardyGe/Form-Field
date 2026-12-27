@@ -20,7 +20,7 @@ try {
   }));
   assert.deepEqual(lost, [], `${what}: top-bar controls off screen or covered`);
  };
- for (const [width, height] of [[960, 640], [960, 982], [1180, 982], [1512, 982]]) {
+ for (const [width, height] of [[960, 640], [960, 982], [1060, 800], [1180, 982], [1512, 982]]) {
   await page.setViewportSize({ width, height });
   for (const tab of ['Create', 'Map', 'Camera', 'Perform']) {
    await page.locator('.tb-tabs').getByRole('button', { name: tab, exact: true }).click();

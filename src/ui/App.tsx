@@ -1,7 +1,7 @@
 import { sameProjectData } from '../core/project-equality';
 import { KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeRouteHidden } from './kaleidoscope-controls';
 import { INSTRUMENTS, isInstrument, PROJECTION_LOOK_IDS } from '../core/instruments';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type RefObject, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type CSSProperties, type RefObject, type ReactNode } from 'react';
 import type { ExportFormat, Supersample, ExportJob, ExportProgress, Layer, LayerKind, Modulation, Project, StudioStatus } from '../shared/types';
 import { KALEIDOSCOPE_INPUT, MACRO_PINS_MAX, macroDefinitions, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, hashSeed, SURFACE_VARIANTS } from '../core/project';
 import { frameCount, phaseAtFrame } from '../core/timeline';
@@ -12,6 +12,7 @@ import { MacroBar } from './MacroBar';
 import { pinMacro, pinsOf, unpinMacro } from '../core/macros';
 import { FinishSections, type FinishPanel } from './FinishControls';
 import { DeviceRack } from './rack/DeviceRack';
+import { accentOf } from './rack/device-look';
 import { selectDevice, setSolo, useRack } from './rack/rack-store';
 import { bareView, soloView } from '../rack/knobs';
 import { deviceOfKey, effectOf, keptBy, settingName } from '../rack/dials';
@@ -922,8 +923,8 @@ export default function App() {
     ];
   const layerButtons = selected && <><button className="icon-button" title="Duplicate layer" disabled={project.layers.length >= 4} onClick={() => { const copy = uid(); edit(p => ({ ...p, layers: duplicateLayer(p.layers, selected.id, copy) })); setSelectedId(copy); }}><Icon name="copy" size={15} /></button><button className="icon-button" title="Delete layer" disabled={project.layers.length <= 1} onClick={() => { const layers = project.layers.filter(l => l.id !== selected.id); edit(p => ({ ...p, layers })); setSelectedId(layers.at(-1)?.id ?? ''); }}><Icon name="trash" size={15} /></button></>;
   const inspector = (
-<aside className={`right-panel${sideMode ? ' pf-side' : ''}`} id="inspector-panel" aria-label="Layer inspector">{sideHead}{selected ? <>
-      <div className="inspector-title"><span className="eyebrow">{kindLabels[selected.kind] ?? selected.kind}</span><div><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} />{layerButtons}</div></div>
+<aside className={`right-panel bars${sideMode ? ' pf-side' : ''}`} style={selected && { '--dev': accentOf(selected, 'src') } as CSSProperties} id="inspector-panel" aria-label="Layer inspector">{sideHead}{selected ? <>
+      <div className="inspector-title band">{kindLabels[selected.kind] !== selected.name && <span className="eyebrow">{kindLabels[selected.kind] ?? selected.kind}</span>}<div><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} />{layerButtons}</div></div>
       <MacroBar layer={selected} edit={editLayer} onStart={beginGesture} onEnd={endGesture} fold={!sideMode} />
       <div className="tab-switch inspector-tabs">{(['Shape', 'Motion', 'Effects'] as const).map(t => <button key={t} aria-pressed={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t}{t === 'Effects' && effectsOn > 0 && <small aria-hidden="true">{effectsOn}</small>}</button>)}</div>
       <SoundRows.Provider value={soundRows}><MotionRows.Provider value={motionRows}><MacroPins.Provider value={macroPins}><div className="inspector-content">{tab === 'Shape' ? <>
