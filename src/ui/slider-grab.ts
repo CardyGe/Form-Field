@@ -7,8 +7,8 @@ const SEEKS = '.timeline-scrub';
 /** Played live, where Shift is Solo: these keep one speed. */
 const LIVE = '.pf-fader, .tb-master input';
 const UPRIGHT = '.pf-fader, .rk-upright input';
-/** The link button that appears on a bar: a click opens it, a drag that starts there still moves the bar. */
-const ON_BAR = '.react-to > summary, .param-link-button';
+/** What stands on a bar, its buttons and its number: a click uses them, a drag that starts there still moves the bar. */
+const ON_BAR = '.react-to > summary, .param-link-button, .mod-button, .sound-button, .parameter input[type="number"], .live-value';
 /** The knob's width: it travels this much less than the line. */
 const THUMB = 12;
 
@@ -20,8 +20,9 @@ export function draggedValue(from: number, moved: number, length: number, min: n
 const heldSlider = (e: Event) => e.target instanceof HTMLInputElement && e.target.type === 'range' && !e.target.disabled && !e.target.matches(SEEKS) ? e.target : null;
 
 const sliderUnder = (e: Event) => {
-  const button = e.target instanceof Element ? e.target.closest(ON_BAR) : null;
-  return button?.closest('.live-react-field, .parameter')?.querySelector<HTMLInputElement>('input[type="range"]:enabled') ?? null;
+  const on = e.target instanceof Element ? e.target.closest(ON_BAR) : null;
+  // A number being typed keeps the pointer, to select in it.
+  return on === document.activeElement ? null : on?.closest('.live-react-field, .live-control, .parameter')?.querySelector<HTMLInputElement>('input[type="range"]:enabled') ?? null;
 };
 
 export function installSliderGrab() {
