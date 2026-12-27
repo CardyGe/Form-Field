@@ -126,7 +126,7 @@ try {
     assert.ok((await r.layer()).params.mirrorSegments > before); await undo(); assert.equal((await r.layer()).params.mirrorSegments, before);
   });
   await check('mapping: press a dial, press settings, and one dial moves both; the knob follows; Reset brings the ready-made set back', async () => {
-    await device('neon').locator('.rk-amount .parameter').click(); await page.locator('.rk-box').getByRole('button', { name: 'Map' }).click(); await dial(4).click();
+    await device('neon').locator('.rk-amount .parameter').click(); await page.locator('.rk-box').getByRole('button', { name: 'Assign' }).click(); await dial(4).click();
     const cells = device('neon').locator('.cell-pick'), names = await cells.evaluateAll(all => all.map(e => e.getAttribute('aria-label')));
     assert.ok(names.length > 10, names.join()); const places = () => device('neon').locator('.rk-cells [data-key]').evaluateAll(all => all.map(e => { const b = e.getBoundingClientRect(); return `${e.dataset.key} ${Math.round(b.x)} ${Math.round(b.y)}`; }).join()), stood = await places();
     await device('neon').locator('.cell-pick:not(.on)').first().click(); assert.equal(await places(), stood, 'putting a setting on a dial moves no setting'); await r.shot('mapping');
@@ -156,7 +156,7 @@ try {
   });
   await check('Esc closes one thing a press: the map of dials, the wide view, then solo', async () => {
     await device('neon').getByRole('button', { name: 'Solo Neon trails' }).click(); await device('neon').locator('.rk-more').click(); assert.ok((await device('neon').getAttribute('class')).includes('wide'));
-    await page.locator('.rk-box').getByRole('button', { name: 'Map' }).click(); assert.equal(await page.locator('.rk-map').count(), 1);
+    await page.locator('.rk-box').getByRole('button', { name: 'Assign' }).click(); assert.equal(await page.locator('.rk-map').count(), 1);
     await page.keyboard.press('Escape'); assert.equal(await page.locator('.rk-map').count(), 0); assert.ok((await device('neon').getAttribute('class')).includes('wide'));
     await page.keyboard.press('Escape'); assert.ok(!(await device('neon').getAttribute('class')).includes('wide')); assert.equal(await page.locator('.solo-note').count(), 1);
     await page.keyboard.press('Escape'); assert.equal(await page.locator('.solo-note').count(), 0);

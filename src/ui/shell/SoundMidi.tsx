@@ -24,7 +24,7 @@ function midiShown(engine: ReactivityEngine): MidiShown {
 }
 
 /** Sound in, as four small bars drawn on a canvas, and the MIDI controller. Click for the sound input, MIDI and tempo source. */
-export function SoundMidi({ linked }: { /** The composition open in Create has a link that listens to sound. */ linked: boolean }) {
+export function SoundMidi({ linked, onOpen }: { /** The composition open in Create has a link that listens to sound. */ linked: boolean; /** The menu was opened: Create's own instruments hear the input from here on. */ onOpen: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const meter = useMemo(() => new MeterStore(), []);
   const colours = useSyncExternalStore(onScheme, scheme);
@@ -40,7 +40,7 @@ export function SoundMidi({ linked }: { /** The composition open in Create has a
   useEffect(() => {
     if (!open) return;
     const e = reactivity();
-    setEngine(e);
+    setEngine(e); onOpen();
     const off = e.subscribe(() => {});
     const away = (ev: PointerEvent) => { if (!box.current?.contains(ev.target as Node)) setOpen(false); };
     const key = (ev: KeyboardEvent) => {

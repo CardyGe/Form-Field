@@ -113,14 +113,14 @@ try {
     await go('Studio'); await shown('Create');
   });
 
-  await check('each workspace shows one status line, 26 px high at the foot of the window, and the workspace ends above it', async () => {
+  await check('each workspace shows one status line, 22 px high at the foot of the window, and the workspace ends above it', async () => {
     const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
     for (const tab of ['Create', 'Camera', 'Map', 'Perform']) {
       await topBar().getByRole('button', { name: tab, exact: true }).click();
       await shown(tab);
       assert.equal(await statusLine().count(), 1, `${tab} shows one status line`);
       const line = await statusLine().boundingBox();
-      assert.ok(line && Math.round(line.height) === 26, `${tab}: the status line is ${line?.height} px high`);
+      assert.ok(line && Math.round(line.height) === 22, `${tab}: the status line is ${line?.height} px high`);
       assert.ok(Math.abs(line.y + line.height - viewport.height) <= 1 && line.x <= 0 && line.width >= viewport.width - 1, `${tab}: the status line is not across the foot of the window: ${JSON.stringify(line)}`);
       assert.equal(await statusLine().evaluate(el => getComputedStyle(el).fontSize), '11px');
       // What the workspace shows ends above the line: nothing is drawn under it.
@@ -155,8 +155,8 @@ try {
       assert.equal(await page.locator('aside.lib:visible').count(), 1, `${tab} shows one library panel`);
       assert.equal(await panelCollapsed(), false, `${tab}: the library starts shown at this size`);
       assert.equal(await panelWidth(), 252, `${tab}: the library is not at its default width`);
-      // It sits between the toolbar row and the status line, at the window's left edge.
-      const lib = await panel().boundingBox(), line = await statusLine().boundingBox(), toolbar = await page.locator('.ws-toolbar:visible').first().boundingBox();
+      // It sits between the toolbar row and the rack along the foot, or the status line where there is none, at the window's left edge.
+      const foot = page.locator('#device-rack:visible'), lib = await panel().boundingBox(), line = await (await foot.count() ? foot : statusLine()).boundingBox(), toolbar = await page.locator('.ws-toolbar:visible').first().boundingBox();
       assert.ok(lib.x <= 0 && Math.abs(lib.y - (toolbar.y + toolbar.height)) <= 1 && Math.abs(lib.y + lib.height - line.y) <= 1, `${tab}: the library is not docked under the toolbar: ${JSON.stringify({ lib, toolbar, line })}`);
       await pageFocus(); await page.keyboard.press('l');
       await waitFor(panelCollapsed, `${tab}: L to collapse the library`, 3000);

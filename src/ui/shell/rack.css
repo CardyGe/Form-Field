@@ -165,7 +165,9 @@
   /* Every wrapper of the settings steps aside, so the settings themselves sit in the grid. */
   .rk-cells :is(fieldset, details, section, .rk-group, .graphic-options, .fractal-options, .oil-options, .super8-options, .orbital-choices, .kaleidoscope-options, .field-group, .image-settings, .parameter-label + .none), .rk-cells div:has(> .stacked-label, > .parameter, > div > .stacked-label), .rk-cells .sort-switches, .rk-cells details::details-content { display: contents; content-visibility: visible; }
   .rk-cells :is(.projection-help, .motion-help, .field-group > label, .control-section > h3) { display: none; }
-  .rk.open .rk-cells :is(summary, h3, h4:not(.rk-head), p:not([role="status"]), .control-section > button, .palette-choice, .seed-row, .field-group, .react-devices, .surface-editor, .orbital-look-controls, .route-row, .oil-fine-button, .button-row, img) { display: none; }
+  .rk.open .rk-cells :is(summary, h3, h4:not(.rk-head), p:not([role="status"]), .control-section > button, .palette-choice, .seed-row, .field-group, .react-devices, .surface-editor, .orbital-look-controls, .route-row, .oil-fine-button, .button-row:not(.kaleidoscope-image *), img) { display: none; }
+  .rk-cells .kaleidoscope-image > .button-row { display: flex; gap: 2px; height: 24px; margin: 0; }
+  .rk-cells .kaleidoscope-image > .button-row > button { flex: 1 1 0; min-width: 0; height: 24px; min-height: 0; padding: 0 4px; overflow: hidden; font-size: 11px; text-overflow: ellipsis; }
   .rk.open .rk-cells p[role="status"] { display: block; height: 50px; margin: 0; padding: 4px 0; overflow: hidden; color: var(--ff-text); font-size: 11px; line-height: 13px; }
   .rk .rk-cells.grouped :is(summary, .cell-head) { display: none; }
   .rk.wide .rk-cells:not(.grouped) summary { display: flex; align-items: center; height: 26px; min-height: 26px; margin: 0; padding: 0; color: var(--ff-muted); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; break-after: avoid; break-inside: avoid; }

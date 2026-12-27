@@ -46,7 +46,7 @@ try {
   await createChip(ui, 'Instruments');
   await ui.getByRole('button', { name: 'Add Sound Tunnel', exact: true }).click();
   const before = await heard(ui); builtIn(before); console.log('ok    Create: built-in rhythm', before);
-  await ui.getByRole('button', { name: 'Choose a sound input' }).click();
+  await ui.getByRole('button', { name: 'Sound and MIDI', exact: true }).click(); await ui.keyboard.press('Escape');
   await ui.waitForFunction(() => !!window.__studioTest?.react);
   await ui.evaluate(() => window.__studioTest.react.testBeat(true));
   await ui.waitForTimeout(5000);
@@ -56,7 +56,7 @@ try {
   await ui.waitForTimeout(7000);
   const after = await heard(ui); builtIn(after); console.log('ok    Create: goes back when the sound stops', after);
 
-  await ui.getByRole('button', { name: 'Map', exact: true }).click();
+  await ui.locator('header.top-bar').getByRole('button', { name: 'Map', exact: true }).click();
   const stage = ui.getByLabel('Stage', { exact: true }); await stage.waitFor();
   await ui.waitForFunction(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent === 'Open output'); return b && !b.disabled; });
   const opened = app.waitForEvent('window', { timeout: 15000 });

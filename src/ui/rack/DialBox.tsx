@@ -41,7 +41,7 @@ function LayerBox({ layer, device, title, sets, mapping, onMapping, edit, onStar
     setStoring(false);
   };
   return <section className={`rk-box${mapping === null ? '' : ' mapping'}`} aria-label="Dials" style={{ '--dev': accentOf(layer, device) } as CSSProperties}>
-    <header><strong title={title}>{title}</strong><button type="button" className="rk-word" aria-pressed={mapping !== null} title="Choose what each dial moves" onClick={() => onMapping(mapping === null ? 0 : null)}>{mapping === null ? 'Map' : 'Done'}</button></header>
+    <header><strong title={title}>{title}</strong><button type="button" className="rk-word" aria-pressed={mapping !== null} title="Choose what each dial moves" onClick={() => onMapping(mapping === null ? 0 : null)}>{mapping === null ? 'Assign' : 'Done'}</button></header>
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const state = dialState(layer, device, dials[i]), choose = mapping === null ? undefined : () => onMapping(i);
       return state ? <RackDial key={`${layer.id} ${device} ${i} ${state.targets[0].d.key}`} number={i + 1} label={state.label} read={state.read} at={state.at} step={state.step} moving={state.moving} chosen={mapping === i} onChoose={choose} onStart={onStart} onEnd={onEnd}
