@@ -48,7 +48,7 @@ export function Slider({ label, short, value, min, max, step, reset, unit = '', 
   const share = (n: number) => (n - min) / (max - min) * 100, at = share(value), middle = min < 0 && max > 0 ? share(0) : 0;
   const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{short ?? SHORT[label] ?? label}</span>{shown ? <output>{shown}</output>
     : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(step >= .1 && Math.abs(value * 10 - Math.round(value * 10)) < 1e-6 ? 1 : 2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
-    <input aria-label={label} title="Double-click to reset" type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
+    <input aria-label={label} title={`${label} · double-click to reset`} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
       style={{ '--from': `${Math.min(middle, at)}%`, '--to': `${Math.max(middle, at)}%` } as CSSProperties} /></div>;
   return react ? <div className="live-react-field">{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
 }

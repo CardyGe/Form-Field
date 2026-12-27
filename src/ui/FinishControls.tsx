@@ -8,7 +8,7 @@ import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
 import { withOrder } from '../core/effect-order';
 import { canMove, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, moveFinishEffect, pasteFinishEffects, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect, type FinishEffect } from './finish-rack';
-import { browseEffects, copiedEffects, setCopiedEffects } from './effects-store';
+import { browseEffects, copiedEffects, setCopiedEffects, setSwapping, useSwapping } from './effects-store';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { Bars } from './SoundLink';
 import type { Layer, ParameterDefinition } from '../shared/types';
@@ -75,6 +75,10 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
     switchTo(wasOn.get(layer.id) ?? new Set(effects.filter(e => layer.rack?.[e.id]?.amounts).map(e => e.id)));
     wasOn.delete(layer.id);
   };
+  const swapping = useSwapping();
+  /** The library's next click takes this effect's place. */
+  const swap = (item: FinishEffect) => { if (swapping === item.id) setSwapping(null); else { browseEffects(); setSwapping(item.id); } };
+  useEffect(() => () => setSwapping(null), [layer.id]);
   const canRestore = wasOn.has(layer.id) || effects.some(e => layer.rack?.[e.id]?.amounts);
   /** Alt on a switch leaves that effect alone, and a second time brings the others back, as Alt on a layer's eye does. */
   const solo = (item: FinishEffect) => {
@@ -137,6 +141,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
     { kind: 'item', label: 'Solo', shortcut: '⌥ switch', disabled: locked || !canToggle(layer, item, definitions), onSelect: () => solo(item) },
     { kind: 'item', label: 'Vary', disabled: locked, onSelect: () => vary(item) },
     { kind: 'item', label: 'Reset', disabled: locked, onSelect: () => reset(item) },
+    { kind: 'item', label: 'Swap', disabled: locked, onSelect: () => swap(item) },
     { kind: 'separator' },
     { kind: 'item', label: 'Move up', shortcut: '⌥↑', disabled: locked || !beside(item, -1), onSelect: () => nudge(item, -1) },
     { kind: 'item', label: 'Move down', shortcut: '⌥↓', disabled: locked || !beside(item, 1), onSelect: () => nudge(item, 1) },
@@ -167,10 +172,11 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
             e.preventDefault(); e.stopPropagation();
             if (by) nudge(item, by); else remove(item);
           }}>{canMove(item) ? <Grip /> : <span className="finish-grip" />}<Chevron /><span>{item.label}</span></button>
-        {opened ? <span className="finish-tools">{tool('shuffle', 'Vary', () => vary(item))}{tool('reset', 'Reset', () => reset(item))}{tool('trash', 'Remove', () => remove(item))}</span>
+        {opened ? <span className="finish-tools">{tool('swap', 'Swap', () => swap(item))}{tool('shuffle', 'Vary', () => vary(item))}{tool('reset', 'Reset', () => reset(item))}{tool('trash', 'Remove', () => remove(item))}</span>
           : amount && d ? <span className="finish-amount" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={d} value={value} label={`${item.label} amount`} disabled={readOnly?.(d) ?? false} title="Double-click for its usual amount, or for 0" onChange={n => set(d.key, n)} onDoubleClick={() => act(l => ({ ...l, params: { ...l.params, [d.key]: pressed.current ? 0 : amount.usual } }))} onStart={onStart} onEnd={onEnd} />
             <output title={animated ? 'Animated' : linked ? 'Follows sound' : undefined}>{animated ? <Icon name="wave" size={13} /> : linked ? <Bars /> : `${Math.round(value / d.max * 100)}%`}</output></span>
           : <small>{summary}</small>}
+        <button type="button" className="finish-solo" aria-label={`Solo ${item.label}`} aria-pressed={onNow.length === 1 && on && wasOn.has(layer.id)} title="Solo: turns the others off, on the projector too · again to bring them back" disabled={locked || !canToggle(layer, item, definitions)} onClick={() => solo(item)}>S</button>
         <Switch on={on} label={item.label + ' on'} disabled={locked || !canToggle(layer, item, definitions)} title={(on ? 'Turn off, keeping the settings' : 'Turn on') + ' · ⌥ solo'} onClick={alt => alt ? solo(item) : toggle(item)} />
       </div>
       {opened && <div className="finish-row-body">
@@ -186,7 +192,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
       <Parameter definition={opacity} value={layer.opacity} animated={!!layer.modulations.opacity} readOnly={readOnly?.(opacity) ?? false} onChange={n => edit(l => ({ ...l, opacity: n }))} onAnimate={animate ? () => animate('opacity') : undefined} onStart={onStart} onEnd={onEnd} />
       <label className="finish-blend">Blending<select aria-label="Blending" value={layer.blend} disabled={locked} onChange={e => edit(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}><option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="add">Light add</option><option value="source">Colour from below</option></select></label></section>}
     <div className="finish-effects-head"><h3>Effects{onNow.length > 0 && <small>{onNow.length} on</small>}</h3>
-      <button type="button" className="finish-add" onClick={browseEffects}><span aria-hidden="true">+</span>Add effect</button>
+      <button type="button" className="finish-add" onClick={() => { setSwapping(null); browseEffects(); }}><span aria-hidden="true">+</span>Add effect</button>
       <button type="button" className="icon-button" aria-label="Effects menu" title="Copy, paste, usual order, remove all" aria-haspopup="menu" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom + 2, label: 'Effects', entries: rackMenu() }); }}><Icon name="more" size={14} /></button>
       <Switch on={onNow.length > 0} label="All effects on" disabled={locked || (!onNow.length && !canRestore)} title={onNow.length ? 'Turn every effect off, to compare' : 'Bring the effects back'} onClick={switchAll} /></div>
     {layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) >= KALEIDOSCOPE_INPUT.below && <p className="muted-text">{kaleidoscopeInput(layer.params) === KALEIDOSCOPE_INPUT.feedback ? 'This layer folds its own echo. Set Echo amount in the Shape tab.' : 'Echo does not apply to the layer below.'}</p>}

@@ -131,6 +131,7 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     check: <path d="m4 12 5 5L20 6" />, arrow: <path d="m9 5 7 7-7 7" />,
     up: <path d="m6 15 6-6 6 6" />, down: <path d="m6 9 6 6 6-6" />,
     grid: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 12h18M12 3v18" /></>,
+    swap: <path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4" />,
     reset: <><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7" /></>,
     info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7v.1" /></>,
     more: <><circle cx="5" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="19" cy="12" r="1.2" fill="currentColor" /></>,

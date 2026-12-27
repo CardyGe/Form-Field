@@ -388,6 +388,20 @@ try {
     await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Statue' }).click();
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(out, 'effects-statue.png') });
     await until(saved, v => v?.on === 'people' && v.params.ledAmount === 1, 'the effects did not stay as the look changed');
+    // S leaves one effect alone and brings the other back; Swap puts another in its place at the same share.
+    const fx = page.locator('.cam-look');
+    await page.getByRole('button', { name: 'Add Glow', exact: true }).click();
+    await fx.getByRole('switch', { name: 'Glow on', exact: true }).click();
+    const glow = (await until(saved, v => v?.params?.glowMix > 0, 'Glow did not come on')).params.glowMix;
+    const solo = fx.getByRole('button', { name: 'Solo LED wall', exact: true });
+    await solo.click(); await until(saved, v => !(v.params.glowMix > 0) && v.params.ledAmount === 1, 'Solo left the other effect on');
+    assert.equal(await solo.getAttribute('aria-pressed'), 'true');
+    await solo.click(); await until(saved, v => v.params.glowMix === glow, 'Solo did not bring the other effect back');
+    await fx.getByRole('button', { name: 'Swap the Glow effect', exact: true }).click();
+    await page.getByRole('button', { name: 'Swap to VHS', exact: true }).click();
+    await until(saved, v => !(v.params.glowMix > 0) && !JSON.stringify(v.rack).includes('glow') && Object.keys(v.rack).length === 2, 'Swap did not change the effect');
+    await fx.getByRole('button', { name: 'Remove the VHS effect', exact: true }).click();
+    await fx.getByRole('button', { name: 'LED wall settings', exact: true }).click();
     await page.setViewportSize({ width: 1100, height: 700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'effects-narrow.png') });
     await page.setViewportSize(size);
     await page.getByRole('button', { name: 'Remove the LED wall effect', exact: true }).click();

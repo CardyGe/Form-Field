@@ -87,7 +87,7 @@ export function EffectLibrary({ place, query }: { place: Place; query: string })
     : !shape ? <p className="lib-empty">Select a shape first.</p>
     : <><p className="lib-empty">Effects go on the instrument in the shape’s Look tab.</p><button type="button" className="lib-video" onClick={effectsShown}>Open Look</button></>;
   const { layer, definitions } = target, listed = searchFinishEffects(finishEffectsFor(layer, definitions), query);
-  const swap = place === 'create' ? finishRackEffects(layer, definitions).find(e => e.id === swapping) : undefined;
+  const swap = finishRackEffects(layer, definitions).find(e => e.id === swapping);
   const used = new Set((place === 'create' ? rackEffects(layer, definitions, sets) : finishRackEffects(layer, definitions)).map(e => e.id));
   const groups: [string, FinishEffect[]][] = [['Favourites', listed.filter(e => favourites.has(e.id))],
     ...FINISH_GROUPS.map((group): [string, FinishEffect[]] => [group, listed.filter(e => e.group === group && !favourites.has(e.id))])];

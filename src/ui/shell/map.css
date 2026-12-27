@@ -3,7 +3,7 @@
    Group order along the strip is set with `order`, because the sound and tempo controls come from one shared component. */
 @layer shell {
   .map-body { grid-template-columns: minmax(0, 1fr) 296px; }
-  @media (min-width: 1361px) { .map-body { grid-template-columns: minmax(0, 1fr) 328px; } }
+  @media (min-width: 1361px) { .map-body { grid-template-columns: minmax(0, 1fr) 344px; } }
 
   /* ---- shapes: a dock under the stage, 124 px. A head (title, group), then chips that wrap and scroll: colour, name, what it plays.
      A group is a folder chip with its members after it, each marked by a line on its left. Eye, lock and solo lie over the chip's end on hover. ---- */
