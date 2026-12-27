@@ -38,7 +38,9 @@ const difference = (a, b) => a.values.reduce((sum, v, i) => sum + Math.abs(v - b
 // A moving picture counts as back when its brightness returns and it is still changing; a still one must match.
 async function exercise(label, page, target, moving) {
   await page.waitForTimeout(1500);
-  const before = await picture(page, target);
+  let before = await picture(page, target);
+  // Paint starts from black and fills in.
+  for (let i = 0; i < 20 && before.mean <= .5; i++) { await page.waitForTimeout(250); before = await picture(page, target); }
   assert.ok(before.mean > .5, `${label}: no picture before the test (mean ${before.mean.toFixed(2)}).`);
   await target.evaluate(c => { window.contextQA = c.getContext('webgl2').getExtension('WEBGL_lose_context'); });
   const times = [];
@@ -70,7 +72,7 @@ try {
   await studio.locator('header.top-bar').getByRole('button', { name: 'Camera', exact: true }).click();
   const liveRegion = studio.getByRole('region', { name: 'Live' });
   await liveRegion.waitFor();
-  await liveRegion.locator('select', { has: studio.locator('option', { hasText: 'Test pattern' }) }).first().selectOption({ label: 'Test pattern' });
+  await studio.locator('#device-rack select', { has: studio.locator('option', { hasText: 'Test pattern' }) }).first().selectOption({ label: 'Test pattern' });
   await attempt('Live preview', () => exercise('Live preview', studio, studio.getByLabel('Live preview', { exact: true }), true));
 
   await studio.locator('header.top-bar').getByRole('button', { name: 'Map', exact: true }).click();

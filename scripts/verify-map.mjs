@@ -1242,12 +1242,12 @@ try {
     const hash = await shapeHash();
     assert.ok(hash.dark < 400, `the wall went black: ${hash.dark} of 480 samples dark`);
     await openSection(studio, 'effect');
-    await studio.waitForFunction(() => /can’t be found/.test(document.querySelector('.map-video-panel [role=status]')?.textContent ?? ''), null, { timeout: 5000 });
+    await studio.waitForFunction(() => /can’t be found/.test(document.querySelector('#device-rack [data-group="Video"] [role=status]')?.textContent ?? ''), null, { timeout: 5000 });
     await nextPick(MOVED);
     await studio.getByRole('button', { name: 'Find…' }).click();
     await output.waitForFunction(() => { const v = Object.values(window.__mapStats?.videos ?? {}); return v.length > 0 && v.every(x => x.state === 'playing'); }, null, { timeout: 15000 })
       .catch(async () => { throw new Error(`Find… did not bring it back: ${JSON.stringify(await videoStats())}`); });
-    assert.match(await studio.locator('.map-video-name').textContent(), /test-loop-moved\.mp4/);
+    assert.match(await studio.locator('.map-content-top strong').textContent(), /test-loop-moved\.mp4/);
   });
 
   // ---- Stage 7: wild options ----
@@ -2086,9 +2086,9 @@ try {
     await clickOn([.7, .4]);
     assert.equal(await selectedRows(), 1);
     await openSection(studio, 'shape');
-    await clickOn([.6, .2]); await studio.locator('.map-point').waitFor({ timeout: 4000 });
+    await clickOn([.6, .2]); await studio.locator('#device-rack [data-group^="Corner"]').waitFor({ timeout: 4000 });
     await clickOn([.7, .4]); await sleep(100);
-    assert.equal(await studio.locator('.map-point').count(), 1);
+    assert.equal(await studio.locator('#device-rack [data-group^="Corner"]').count(), 1);
     await clearStage();
   });
 
