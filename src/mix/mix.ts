@@ -1,0 +1,68 @@
+/** The mixer's rules, apart from any screen: what the fader, the blends and the master effects do to the picture. */
+import { readParameterDefinitions } from '../core/project';
+import { FINISH_EFFECTS, hasPower } from '../ui/finish-rack';
+import type { Layer } from '../shared/types';
+
+/** How deck 1 becomes deck 2. The number is what the shader calls it. */
+export const BLENDS = { blend: { label: 'Blend', index: 0 }, melt: { label: 'Melt', index: 1 }, burn: { label: 'Burn', index: 2 }, light: { label: 'Light', index: 3 }, zoom: { label: 'Zoom', index: 4 }, cut: { label: 'Cut', index: 5 } } as const;
+export type BlendStyle = keyof typeof BLENDS;
+/** Which deck: 0 is the one on the left, shown as 1. */
+export type Side = 0 | 1;
+export const SIDES: readonly Side[] = [0, 1];
+export const other = (side: Side): Side => side ? 0 : 1;
+
+/** How a timed move is told to last, in beats. */
+export const LENGTHS = [1, 2, 4, 8, 16, 32] as const;
+/** The tempo a timed move goes by when nothing gives one. */
+const USUAL_BPM = 120;
+
+/** What the hands are doing now. Never saved: a set opens on deck 1, clean. */
+export interface Hands { /** 0 is deck 1 alone, 1 deck 2 alone. */ fader: number; levels: readonly [number, number]; /** How hard the master effects hold the picture. */ grip: number }
+export const HANDS: Hands = { fader: 0, levels: [1, 1], grip: 0 };
+
+export const unit = (n: number): number => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
+
+/** Whether any of a deck reaches the picture. */
+export const onAir = ({ fader, levels }: Hands, side: Side, style: BlendStyle): boolean =>
+  levels[side] > 0 && (style === 'cut' ? (side ? fader >= .5 : fader < .5) : side ? fader > 0 : fader < 1);
+/** The deck a new look goes to: the one nobody sees, or the one being edited while both are seen. */
+export function freeSide(hands: Hands, style: BlendStyle, editing: Side): Side {
+  const [one, two] = SIDES.map(side => onAir(hands, side, style));
+  return one === two ? editing : one ? 1 : 0;
+}
+
+/** With Follow on, the effects take hold as the decks cross and have let go again at both ends. */
+export const gripNow = ({ fader, grip }: Pick<Hands, 'fader' | 'grip'>, follow: boolean): number => unit(follow ? grip * Math.min(1, 1.5 * Math.sin(Math.PI * unit(fader))) : grip);
+
+const REST = new Map(readParameterDefinitions('image').map(d => [d.key, d.default]));
+/** Which channel goes where is a choice, not a strength: it goes over half-way. */
+const CHOICES = new Set(['splitOrder']);
+/** The master effects held this hard: every amount in proportion, and nothing at all at zero, whatever sound was doing to them. */
+export function gripLayer(layer: Layer, grip: number): Layer {
+  const params = { ...layer.params };
+  for (const effect of FINISH_EFFECTS) for (const key of hasPower(effect) ? Object.keys(effect.power) : effect.keys) {
+    const rest = hasPower(effect) ? 0 : REST.get(key) ?? 0, value = params[key];
+    if (value === undefined) continue;
+    params[key] = grip <= 0 || CHOICES.has(key) && grip < .5 ? rest : CHOICES.has(key) ? value : rest + (value - rest) * Math.min(1, grip);
+  }
+  // Its motion is already in the values.
+  return { ...layer, params, modulations: {} };
+}
+
+/** A fader on its way by itself. */
+export interface Glide { from: number; to: number; start: number; duration: number }
+/** Starts now and lands on the bar (or the beat, for a short one) nearest to the length asked for. `beat`: where the clock is, if there is one. */
+export function startGlide(from: number, to: number, beats: number, now: number, clock: { bpm?: number; beat?: number }): Glide {
+  const bpm = clock.bpm && clock.bpm > 0 ? clock.bpm : USUAL_BPM, step = Math.min(4, beats);
+  let lasts = beats;
+  if (clock.beat !== undefined && Number.isFinite(clock.beat)) {
+    lasts = Math.round((clock.beat + beats) / step) * step - clock.beat;
+    if (lasts < beats / 2) lasts += step;
+  }
+  return { from, to, start: now, duration: lasts * 60000 / bpm };
+}
+/** Where it is now; it eases out of the start and into the end. */
+export function glideAt(glide: Glide, now: number): { value: number; done: boolean } {
+  const t = glide.duration > 0 ? unit((now - glide.start) / glide.duration) : 1;
+  return t >= 1 ? { value: glide.to, done: true } : { value: glide.from + (glide.to - glide.from) * t * t * (3 - 2 * t), done: false };
+}

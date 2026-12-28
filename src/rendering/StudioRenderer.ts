@@ -206,6 +206,36 @@ const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve,
 const COMPILE_WAIT_MS = 15000;
 
 /**
+ * Whose gate a graphics context's draws go through. While that gate is on, a draw whose shader is still linking is refused
+ * here, before three.js would wait for it. A context with one renderer has one gate; the mixer's decks take turns.
+ */
+interface DrawTurn { gate: ProgramGate | null }
+const drawTurns = new WeakMap<THREE.WebGLRenderer, DrawTurn>();
+function drawTurn(renderer: THREE.WebGLRenderer): DrawTurn {
+  let turn = drawTurns.get(renderer);
+  if (turn) return turn;
+  const own: DrawTurn = turn = { gate: null }, draw = renderer.render.bind(renderer);
+  drawTurns.set(renderer, own);
+  renderer.render = (scene, camera) => {
+    const { gate } = own;
+    if (gate?.on) {
+      const materials: THREE.Material[] = [];
+      scene.traverse(object => { const m = (object as THREE.Mesh).material; if (m) materials.push(...(Array.isArray(m) ? m : [m])); });
+      if (!gate.knows(materials)) {
+        gate.awaitTurn();
+        gate.before([...renderer.compile(scene, camera)].map(m => (renderer.properties.get(m) as { currentProgram?: LinkingProgram }).currentProgram));
+        gate.remember(materials);
+      }
+    }
+    draw(scene, camera);
+  };
+  return own;
+}
+
+/** What a frame hears. */
+export interface StudioSound { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }
+
+/**
  * One GPU pipeline for preview and export. Sources and composition are associated
  * scene-linear RGBA16F; linearOutput is finished-SDR LINEAR-sRGB, STRAIGHT alpha.
  * Only displayMaterial applies an output transfer function (sRGB) and 8-bit dither.
@@ -520,6 +550,7 @@ export class StudioRenderer {
   private readonly fillLight = new THREE.DirectionalLight(0xc9d3ed, 1.35);
   private environment: THREE.WebGLRenderTarget | null = null;
   private readonly gate = new ProgramGate();
+  private readonly turn: DrawTurn;
   /** The prepare whose look must draw a whole frame before the gate closes, and the last prepare to finish. */
   private holdFor: number | null = null;
   private preparedRevision = 0;
@@ -570,7 +601,7 @@ export class StudioRenderer {
   private treatState: 'cold' | 'building' | 'ready' = 'cold';
   private treating = false;
 
-  /** `shared`: another renderer's graphics context to work in, for `treat` alone. Its settings and its life stay its owner's. */
+  /** `shared`: another renderer's graphics context to work in, for `treat` (Camera) or `picture` (the mixer). Its settings and its life stay its owner's. */
   constructor(private readonly canvas: HTMLCanvasElement, private readonly shared?: THREE.WebGLRenderer) {
     this.renderer = shared ?? new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false,
       premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
@@ -786,22 +817,8 @@ export class StudioRenderer {
     this.fillLight.position.set(0, -1, 5);
     this.sculptureScene.add(this.keyLight, this.rimLight, this.fillLight);
     this.renderer.info.reset();
-    // `treat` never prepares a look, so its gate is never on.
-    if (shared) return;
-    // While the gate is on, a draw whose shader is still linking is refused here, before three.js would wait for it.
-    const draw = this.renderer.render.bind(this.renderer);
-    this.renderer.render = (scene, camera) => {
-      if (this.gate.on) {
-        const materials: THREE.Material[] = [];
-        scene.traverse(object => { const m = (object as THREE.Mesh).material; if (m) materials.push(...(Array.isArray(m) ? m : [m])); });
-        if (!this.gate.knows(materials)) {
-          this.gate.awaitTurn();
-          this.gate.before([...this.renderer.compile(scene, camera)].map(m => (this.renderer.properties.get(m) as { currentProgram?: LinkingProgram }).currentProgram));
-          this.gate.remember(materials);
-        }
-      }
-      draw(scene, camera);
-    };
+    this.turn = drawTurn(this.renderer);
+    if (!shared) this.turn.gate = this.gate;
   }
 
   /** The studio light the sculpture reflects, made the first time a sculpture is drawn: most looks never need it. */
@@ -947,12 +964,13 @@ export class StudioRenderer {
     if (revision === this.prepareRevision) {
       const done = await retryWhenLinked(() => {
         const state = this.drawState();
+        this.turn.gate = this.gate;
         try {
           this.instruments.prepare(project,(m,t)=>this.draw(m,t),layer=>layer.mask.dataUrl?this.assets.get(this.assetKey(layer.mask.dataUrl,true))?.texture.image as CanvasImageSource|undefined:undefined);
         } catch (error) {
           if (error instanceof ProgramsCompiling) this.abandon(state);
           throw error;
-        }
+        } finally { if (this.shared) this.turn.gate = null; }
       }, this.gate, () => new Promise(resolve => setTimeout(resolve, 8)), () => { this.assertUsable(); return revision === this.prepareRevision; });
       if (!done) return;
       for (const [key, asset] of this.assets) if (!required.has(key)) { asset.texture.dispose(); this.assets.delete(key); }
@@ -2883,7 +2901,15 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   /** Where a layer's own link has moved this setting on the last frame drawn; undefined when none does. */
   linkedValue(layerId: string, key: string): number | undefined { return this.layerLinks.value(layerId, key); }
 
-  render(project: Project, phase: number, width?: number, height?: number, sound?: { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }, playing = true, orbitalClock?: OrbitalClock): void {
+  render(project: Project, phase: number, width?: number, height?: number, sound?: StudioSound, playing = true, orbitalClock?: OrbitalClock): void {
+    this.drawFrame(true, project, phase, width, height, sound, playing, orbitalClock);
+  }
+  /** The frame `render` shows, left on the graphics card as linear light with straight alpha: a deck of the mixer, in its `shared` context. */
+  picture(project: Project, phase: number, width: number, height: number, sound: StudioSound | undefined, playing: boolean, orbitalClock?: OrbitalClock): THREE.Texture {
+    this.drawFrame(false, project, phase, width, height, sound, playing, orbitalClock);
+    return this.linearOutput.texture;
+  }
+  private drawFrame(show: boolean, project: Project, phase: number, width?: number, height?: number, sound?: StudioSound, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
     this.previewPlaying = playing;
     this.phaseHeld = phase === this.lastPhase; this.lastPhase = phase;
@@ -2908,6 +2934,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     else this.tileLightAudio = undefined;
     this.gate.check();
     const state = this.gate.on ? this.drawState() : null;
+    this.turn.gate = this.gate;
     try {
       const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
       const driven = this.layerLinks.apply(project, sound?.signals, sound?.now ?? performance.now(), phase, !playing);
@@ -2917,18 +2944,21 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.liveLoop = sound?.loop === undefined ? undefined : sound.loop;
       this.renderFrame(this.holdUnbuilt(driven, phase), phase, w, h, smoke, tileSignals, orbitalClock);
       this.liveLoop = undefined;
-      // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
-      // only when the size changes.
-      const canvasSize = this.renderer.getSize(this.canvasSize);
-      if (canvasSize.x !== w || canvasSize.y !== h) this.renderer.setSize(w, h, false);
-      this.display.uniforms.uImage.value = this.linearOutput.texture;
-      this.draw(this.display, null);
+      if (show) {
+        // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
+        // only when the size changes.
+        const canvasSize = this.renderer.getSize(this.canvasSize);
+        if (canvasSize.x !== w || canvasSize.y !== h) this.renderer.setSize(w, h, false);
+        this.display.uniforms.uImage.value = this.linearOutput.texture;
+        this.draw(this.display, null);
+      }
       // The look being replaced can go on drawing while the new one prepares: only the new one's first whole frame ends the hold.
       if (this.holdFor === null || this.preparedRevision >= this.holdFor) { this.gate.close(); this.holdFor = null; }
     } catch (error) {
       if (state && error instanceof ProgramsCompiling) this.abandon(state);
       throw error;
     } finally {
+      if (this.shared) this.turn.gate = null;
       this.instruments.tunnelSound = undefined;
       this.foldFrames.clear();
     }
@@ -2938,10 +2968,12 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    * The effects of `project`'s one layer on a picture made elsewhere, drawn in the `shared` context (Camera). `phase` runs round
    * the project's loop by itself. Null while nothing is raised, or while the first programs build: show the picture as it is.
    * An effect that draws its source at another moment gets this moment's picture instead.
+   * `grip`: the mixer's say in how strongly the effects hold the picture, after sound and motion have moved them.
    */
-  treat(project: Project, picture: THREE.Texture, phase: number, width: number, height: number, sound: { signals: Signals; now: number }): THREE.Texture | null {
+  treat(project: Project, picture: THREE.Texture, phase: number, width: number, height: number, sound: { signals: Signals; now: number }, grip?: (layer: Layer) => Layer): THREE.Texture | null {
     this.assertUsable();
-    const layer = project.layers[0], driven = this.layerLinks.apply(project, sound.signals, sound.now, phase);
+    const layer = project.layers[0], linked = this.layerLinks.apply(project, sound.signals, sound.now, phase);
+    const driven = grip ? { ...linked, layers: [grip(evaluateLayer(linked.layers[0], phase))] } : linked;
     if (this.treatState !== 'ready') {
       if (this.treatState === 'cold') {
         this.treatState = 'building';
