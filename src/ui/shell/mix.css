@@ -60,6 +60,8 @@
   .mx-chain { height: 38px; border-top: 1px solid var(--rl-ground); overflow-x: auto; scrollbar-width: none; } .mx-chain > .mx-fx { flex: 0 1 190px; min-width: 104px; } .mx-chain > .mx-add { flex: none; }
   .mx-master.resting .mx-light { opacity: .5; }
   @container (max-width: 800px) { .mx-stage { --deck: 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } .mx-cross { padding-bottom: 6px; } .mx-cross > .mx-fader { flex-basis: 100%; } .mx-cross > .mx-go { margin-left: auto; } }
-  @container (max-height: 760px) { .mx-dials > :nth-child(n + 5) { display: none; } }
+  /* As many dials as leave room for a few effects. */
+  @container (max-height: 700px) { .mx-dials > :nth-child(n + 7) { display: none; } }
+  @container (max-height: 560px) { .mx-dials > :nth-child(n + 5) { display: none; } }
   .mx-empty { align-items: center; justify-content: center; color: var(--rl-name); }
 }

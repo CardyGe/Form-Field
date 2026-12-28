@@ -56,7 +56,7 @@ function Bar({ d, label, value, usual, accent, asleep, disabled, title, zero = d
     <Slider label={label} definition={d} value={value} usual={usual} read={read} disabled={disabled} title={title ?? label} onChange={onChange} onDoubleClick={() => { onStart(); onChange(value === usual ? zero : usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>;
 }
 
-/** An instrument's own dials, so both decks can be played without choosing one: all eight, or the MIDImix's top row in a low window. */
+/** An instrument's own dials, so both decks can be played without choosing one: all eight, fewer in a low window (mix.css). */
 function Dials({ layer, sets, part, edit, grouper }: { layer: Layer; sets: DialSets; part: Part; edit(change: (l: Layer) => Layer, merge?: string): void; grouper: EditGrouper }) {
   return <div className="mx-dials">{rackKnobs(layer, 'src', [], sets, []).slice(0, 8).map(k => {
     if (!k) return null;
