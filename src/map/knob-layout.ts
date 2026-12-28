@@ -56,7 +56,7 @@ export const CHARACTER: Record<LayerKind, readonly [string, string]> = {
   lantern: ['lampHeat', 'rodPower'], agate: ['agateWobble', 'agateRings'],
   dotlattice: ['dotFold', 'dotSize'], chromablocks: ['barMelt', 'barRows'], strata: ['strataDensity', 'strataPush'], moire: ['moireDetune', 'moireOffset'],
   solidlight: ['raySpread', 'rayTurn'], cathedral: ['naveBend', 'naveHigh'], fracture: ['shardAmount', 'shardLight'], iris: ['eyePupil', 'eyeSlit'], eventhorizon: ['holeTilt', 'holeNear'],
-  infinity: ['infCut', 'infNear'], ferro: ['ferroField', 'ferroReach'], medusa: ['medusaPulse', 'medusaSway'], lightning: ['boltLight', 'boltWidth'], swarm: ['swarmFlow', 'swarmBurst'], afterimage: ['afterGrow', 'afterBreak'],
+  infinity: ['infCut', 'infNear'], ferro: ['ferroField', 'ferroReach'], medusa: ['medusaPulse', 'medusaSway'], lightning: ['boltLight', 'boltWidth'], swarm: ['swarmFlow', 'swarmBurst'], corridor: ['hallMove', 'hallSpeed'], voxels: ['voxMove', 'voxBurst'], afterimage: ['afterGrow', 'afterBreak'],
 };
 export const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'emberTurbulence', 'detail', 'exposure', 'hue', 'saturation', 'colourHueDrift',
   'lightBloomAmount', 'glowMix', 'bloom', 'bendAmount', 'warpIn', 'toneContrast', 'lightAfterglow', 'afterglow', 'echo', 'printMix'];
@@ -65,7 +65,7 @@ export const SHARED = ['emberOpening', 'opening', 'scale', 'motion', 'flow', 'em
 export const KNOB_JUMPS: Partial<Record<LayerKind, readonly string[]>> = { louvre: ['motion'], dotlattice: ['motion'], moire: ['motion'], chromablocks: ['motion', 'barWidth'],
   agate: ['motion'], lantern: ['motion'], rings: ['motion'],
   solidlight: ['motion'], cathedral: ['motion'], fracture: ['motion'], iris: ['motion'], eventhorizon: ['motion'],
-  infinity: ['motion'], ferro: ['motion'], medusa: ['motion'], lightning: ['motion'], swarm: ['motion'], afterimage: ['motion'] };
+  infinity: ['motion'], ferro: ['motion'], medusa: ['motion'], lightning: ['motion'], swarm: ['motion'], corridor: ['motion'], voxels: ['motion'], afterimage: ['motion'] };
 
 /** Whether a setting can sit on a knob at all: a range, nothing that restarts the effect, nothing structural or momentary. */
 export const canKnob = (d: ParameterDefinition): boolean => d.max > d.min && reactable(d).ok && !d.structural && !d.momentary;

@@ -151,7 +151,7 @@ Open **Form & Field.app**. The packaged application includes its rendering and e
 1. Start with the current surface, or choose a look in **Presets**. A preset replaces the selected instrument of the same kind. Selecting a different kind adds a layer when there is room.
 2. Choose **Bands**, **Contours**, **Drips**, or **Fusion**, then explore its three **Variant** options. **Folded Sculpture** offers Shell, Bloom, Ribbon and Knot forms. **Fractals** offers Kaleidoscope, Julia Bloom, Mandelbox and Portal.
 3. Select a layer in the composition list. The top row is the foreground. The rack's **Layer** device holds its name, blending, transform and mask. Imported PNGs retain transparency; PNG/JPEG artwork is embedded in the project.
-4. Click a wave button beside a parameter to animate it: it starts moving at once and its motion opens over the rack (under the row in the side panel). Click the wave again to close it; **Off** stops the motion. **Off, Sine, Pulse, Noise** (smooth, periodic) and **Keys** (cyclic keyframes) are one click each. **Layer** lists everything that moves (the **Motion** tab in the side panel). Depth offsets the base value; the result stays inside the parameter's bounds. Keyframes drag vertically and interpolate smoothly through the loop boundary.
+4. Right-click a parameter and choose **Animate**: it starts moving at once and its motion opens over the rack (under the row in the side panel). The same menu links it to sound, beat or MIDI, and resets it; nothing stands on the bar in the way of a drag, only a small mark once it is animated or linked. Click the mark to open or close its motion; **Off** stops the motion. **Off, Sine, Pulse, Noise** (smooth, periodic) and **Keys** (cyclic keyframes) are one click each. **Layer** lists everything that moves (the **Motion** tab in the side panel). Depth offsets the base value; the result stays inside the parameter's bounds. Keyframes drag vertically and interpolate smoothly through the loop boundary.
 5. **Randomize effect** makes coherent variations of the selected effect. Choose Subtle, Balanced or Bold, or use the shuffle button beside any layer. **Keep** locks retain palette, structure, motion and material independently. The source seed stays fixed when structure or motion is locked; repeated clicks still produce fresh variations. Effect modes, quality, coverage, transforms, masks and authored animation routes stay intact. Imported images receive colour grading variations.
 6. Set the duration, preview the loop, then open **Export**. Use a small draft to check a composition before committing to 4K.
 
@@ -282,6 +282,13 @@ A small model on this Mac's Neural Engine finds how near everything in the camer
 - **Orbit:** ribbons of light that pass in front of people and behind them, and light them on the way.
 - **Scan:** a laser scan of the room as points, with sheets of light running through its depth. The beat sends one more.
 
+Four more came out of the same idea, light that knows how far away you are:
+
+- **Corridor:** everyone's outline sinks back into an endless hallway of light, so a waving arm opens like a fan. Start from White line, Blue hour, Fan or Worm hole. The bass shakes the frames.
+- **Voxels:** the room and the people in it as solid square tiles, each at its own distance. *Built ↔ Real room* goes from a drawn tile room to the real one. The beat knocks tiles loose.
+- **Heat:** light is made only by change. Movement burns, then cools through the palette, and someone who stands still goes dark but for their edge. The only one of the four that does not need depth.
+- **Net:** a glowing net hangs in the air and gives way round whoever walks into it. Made for a see-through screen: with *Glow* at 0 everything that is not net is exactly black.
+
 **Air Bender** has *Room*, which draws the room behind in contour lines of its depth, and **Signal Melt** uses depth for its relief. Depth is relative, not measured in metres. Without it (the first seconds after the very first start, a helper that failed, or Reverse with the camera lined up with the wall) people stand rounded in front of a plain room, so every look still works.
 
 ### Air Bender in Live
@@ -387,6 +394,15 @@ Five instruments with eight looks each. They close exactly with the loop, hold c
 - **Swarm:** up to 160,000 sparks. *Form* and *Turns into* pick two of nine shapes and the swarm pours from one to the other. *Burst* is made to be linked to the kick, *Flow* to the highs. *Distance* under half puts you in the middle of it.
 
 Infinity is the heaviest of the five at 4K. Check Set warns when strikes, bursts, or light and magnet pulses pass three a second; it does not count live moves or sound links.
+
+## Corridor and Voxels
+
+Two instruments about depth, with eight looks each. They have a dancer of their own, drawn from joints, so no camera is needed. They close exactly with the loop, hold still at Motion 0 and take their colours from the layer's palette.
+
+- **Corridor:** a drawing in light that leaves itself behind, over and over, down an endless hallway. *Shape* is a dancer, a crowd, a ring, a star, an arch or a heart. *Sink or rush* sends the drawings away from you, or at you. Close *Space between* and a waving arm opens like a fan. *Solid bodies* lets the near ones hide the far ones, *Dust* breaks the far ones apart, and *Shake* moves the frames like a string and is made to be linked to the bass.
+- **Voxels:** a room of square tiles with something standing in it: a dancer, a ball, a ring, a knot, a box or towers. *Grid* makes the tiles click from place to place, or glide. *Burst* is made to be linked to the kick. *Shape colour* picks which palette colour the shape takes, so it stands out from the room.
+
+Corridor is the heavier one at 4K; at 1080p both hold 60 pictures a second. Check Set warns when pulses or bursts pass three a second.
 
 ## Afterimage
 

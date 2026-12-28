@@ -70,7 +70,7 @@ try{
    await page.getByLabel('Ink growth family',{exact:true}).selectOption('3');await saved(p=>p.layers[1].params.pattern===3);
   }
   if(info.kind==='relief'){await page.getByLabel('Relief hinge axis',{exact:true}).selectOption('2');await saved(p=>p.layers[1].params.axis===2);}
-  await page.getByTitle('Animate '+scaleLabel,{exact:true}).click();
+  await page.getByTitle('Animate '+scaleLabel,{exact:true}).press('Enter');
   await saved(p=>p.layers[1].modulations.scale?.kind==='sine');
   await page.locator('.inspector-tabs').getByRole('button',{name:'Motion',exact:true}).click();// Strata has a Motion part of its own
   assert.equal(await page.getByLabel('Motion parameter',{exact:true}).locator('option[value="scale"]').count(),1);

@@ -1016,7 +1016,7 @@ export default function App() {
     </PanelBoundary>
 
     <StatusLine mode={mode}
-      idle={mode !== 'studio' ? undefined : <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> {rackOn ? 'devices' : 'settings'} <kbd>B</kbd> blackout</span>}
+      idle={mode !== 'studio' ? undefined : <span className="workspace-shortcuts"><kbd>F</kbd> focus <kbd>L</kbd> library <kbd>I</kbd> {rackOn ? 'devices' : 'settings'} <kbd>B</kbd> blackout <kbd>Right-click</kbd> a setting to animate or link it</span>}
       extra={mode === 'studio' && <>{tight && <span>{project.width} × {project.height} · {Number((project.fps.num / project.fps.den).toFixed(2))} fps</span>}<span className={status && (!status.ffmpeg || !status.ffprobe) ? 'sl-warn' : ''}>{status?.ffmpeg && status.ffprobe ? 'Export engine ready' : status ? 'Export engine unavailable' : 'Movies and sequences require the desktop app'}</span><span className="sl-build" title={`Commit ${__FORM_FIELD_BUILD__.commit}${__FORM_FIELD_BUILD__.modified ? ' with uncommitted changes' : ''} · built ${new Date(__FORM_FIELD_BUILD__.date).toLocaleString()}`}>v{__FORM_FIELD_BUILD__.version} · build {__FORM_FIELD_BUILD__.build}{__FORM_FIELD_BUILD__.modified ? '+' : ''}</span></>} />
     {!exportOpen && <Notices message={message} error={error} onDismiss={() => setError('')} />}
 

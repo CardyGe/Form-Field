@@ -30,7 +30,7 @@ export default function MapSoundTab({ map, shape, locked, setNote }: { map: Map;
       <option value="">Choose…</option>
       {(Object.keys(REACTIONS) as Reaction[]).map(r => <option key={r} value={r} disabled={r === 'instrument-bass' && (!shape.sourceId || shape.sourceId === LIVE_SOURCE_ID)}>{REACTIONS[r].label}</option>)}
     </select></label>
-    {!links.length && <p className="muted-text">Nothing reacts yet. Add one here, or with ∿ on a setting.</p>}
+    {!links.length && <p className="muted-text">Nothing reacts yet. Add one here, or right-click a setting.</p>}
     {links.map(link => {
       const note = !linkInUse(map.show, link) ? 'Not in use: this setting is hidden for this pattern'
         : noInput && SOUND_INPUTS.some(p => link.input.startsWith(p)) ? 'Choose a sound input under the stage' : undefined;

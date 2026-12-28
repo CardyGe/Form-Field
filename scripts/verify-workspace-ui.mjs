@@ -194,7 +194,7 @@ try {
   assert.deepEqual(await state(),before);
  });
  await check('animation keys and Finish edits remain fully functional in compact rows',async()=>{
-  await page.getByTitle('Animate Flow',{exact:true}).click();
+  await page.getByTitle('Animate Flow',{exact:true}).press('Enter');
   await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Keys',exact:true}).click();
   const key=page.getByRole('slider',{name:'Keyframe 1',exact:true});
   await key.focus();await key.press('ArrowUp');
@@ -204,15 +204,15 @@ try {
   assert.equal(await page.locator('.motion-strip').count(),0,'Off closes the motion.');
   const wave=page.getByTitle('Animate Flow',{exact:true}),strip=page.getByRole('group',{name:'Flow motion',exact:true});
   assert.equal(await wave.evaluate(e=>e===document.activeElement),true,'Off hands the keyboard back to the wave.');
-  await wave.click();await saved(p=>p.layers[0].modulations.warp?.kind==='sine');
+  await wave.press('Enter');await saved(p=>p.layers[0].modulations.warp?.kind==='sine');
   assert.equal(await strip.count(),1,'One click starts the motion and opens it under its row.');
   assert.equal(await page.getByRole('button',{name:'Shape',exact:true}).getAttribute('aria-pressed'),'true','The wave stays on its tab.');
-  await wave.click();assert.equal(await strip.count(),0,'A second click closes the motion.');
-  await saved(p=>p.layers[0].modulations.warp?.kind==='sine');await wave.click();assert.equal(await strip.count(),1);
+  await wave.press('Enter');assert.equal(await strip.count(),0,'A second click closes the motion.');
+  await saved(p=>p.layers[0].modulations.warp?.kind==='sine');await wave.press('Enter');assert.equal(await strip.count(),1);
   await page.getByRole('button',{name:'Undo · ⌘Z',exact:true}).click();await saved(p=>!p.layers[0].modulations.warp);
   assert.equal(await page.locator('.motion-strip').count(),0,'One undo takes the motion and its strip away.');
   await effectsTab(page).click();await openFinish(page,'Transform');
-  await page.getByTitle('Animate Size',{exact:true}).click();await saved(p=>p.layers[0].modulations['transform.scale']?.kind==='sine'&&!p.layers[0].modulations.scale);
+  await page.getByTitle('Animate Size',{exact:true}).press('Enter');await saved(p=>p.layers[0].modulations['transform.scale']?.kind==='sine'&&!p.layers[0].modulations.scale);
   assert.equal(await page.locator('.motion-strip').count(),1);await snapshot('motion-under-size');
   await page.getByRole('group',{name:'Size motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(p=>!p.layers[0].modulations['transform.scale']);
   await effectsTab(page).click();await openFinish(page,'Tone');
@@ -260,7 +260,7 @@ try {
      assert.equal(await page.getByLabel('Swing depth value',{exact:true}).count(),0,'No swing hides its depth.');
      for(const label of ['Invert range','Reverse'])assert.equal(await page.getByRole('switch',{name:label,exact:true}).getAttribute('aria-checked'),'false',label+' starts off.');
      assert.equal(await page.getByTitle('Animate Angle',{exact:true}).count(),1,'Angle can animate.');
-     await page.getByTitle('Animate Angle',{exact:true}).click();await saved(x=>x.layers[0].modulations.sortAngle?.kind==='sine');
+     await page.getByTitle('Animate Angle',{exact:true}).press('Enter');await saved(x=>x.layers[0].modulations.sortAngle?.kind==='sine');
      await page.getByRole('group',{name:'Angle motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(x=>!x.layers[0].modulations.sortAngle);
      for(const label of ['Shape','Sort by','Max run','Range swing per loop','Spin per loop'])assert.equal(await page.getByTitle('Animate '+label,{exact:true}).count(),0,label+' cannot animate.');
      await page.getByRole('switch',{name:'Reverse',exact:true}).click();await saved(x=>x.layers[0].params.sortReverse===1);
@@ -460,7 +460,7 @@ try {
  });
  await check('all source inspectors retain valid editable control rows',async()=>{
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
-  for(const kind of ['surface','sculpture','fractal','graphic','oil','liquid','scope','super8','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','afterimage']){
+  for(const kind of ['surface','sculpture','fractal','graphic','oil','liquid','scope','super8','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage']){
    const layer=model.createLayer(kind),p={...model.createProject(),layers:[layer]};
    await fs.writeFile(fixture,JSON.stringify(p));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===p.id);
    await page.getByRole('button',{name:'Shape',exact:true}).click();

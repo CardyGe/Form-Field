@@ -40,3 +40,12 @@ A whole frame at 1920 x 1080 with eight people, on Greg's Mac: Strings 1.0, Pool
 
 ## Not tested
 Drawn people only: no real person, camera, room sound or projector.
+
+## 28 December: Corridor, Voxels, Heat, Net
+
+Four looks from two reels, on branch `depth-reel`. Design: [spec](superpowers/specs/2026-12-28-depth-reel-design.md).
+
+- Measured with the Output guard off, a beat at 128 and the drawn test people: at most half a flash a second in any of the 16 starts, something on screen in an empty room from every one, and the gaps between lines exactly black with *Glow* at 0.
+- About 8 ms a frame at 1080p on this Mac.
+- Watched on three filmed clips with the real person and depth models, normal and Reverse.
+- Not tried: a real room, a projector, a see-through screen, music through the room.

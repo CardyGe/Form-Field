@@ -6,7 +6,7 @@ type Read = (key: string) => number;
 type Start = Record<string, number>;
 export interface FaceDrag { dx: number; dy: number; /** Where the drag began, in the display. */ x: number; y: number; w: number; h: number; v: Start }
 export interface Face {
-  accent: string; tint: string; glass: string;
+  /** An instrument's; an effect's is in device-look.ts. */ accent?: string; tint: string; glass: string;
   /** What its dots move, and what it only reads. */
   keys: string[]; reads?: string[];
   draw(v: Read, w: number, h: number): string;
@@ -81,7 +81,7 @@ export const FACES: Record<string, Face> = {
       return `${half(0, many(v('ringsLow')))}${half(1, many(v('ringsHigh')))}${dot('low', 26, h - 20, 'Sparse end')}${dot('high', w - 26, h - 20, 'Dense end')}${dot('centre', x, y, 'Centre')}`;
     },
     drag: (id, { dx, dy, w, h, v }) => id === 'low' ? { ringsLow: v.ringsLow + dx / 6 } : id === 'high' ? { ringsHigh: v.ringsHigh + dx } : { ringCentreX: v.ringCentreX + dx / w / .8, ringCentreY: v.ringCentreY + dy / h / .8 } },
-  colour: { accent: '#ff7db4', tint: '#24121c', glass: '#0a0a0a', keys: ['hue', 'saturation', 'exposure'],
+  colour: { tint: '#24121c', glass: '#0a0a0a', keys: ['hue', 'saturation', 'exposure'],
     draw(v, w, h) {
       const R = h / 2 - 8, c = R + 14, m = h / 2, a = v('hue') - WHEEL, s = v('saturation') / 2, X = c + R + 24, W = w - X - 16;
       const wheel = count(60, i => { const q = i / 60 * TURN - WHEEL, z = q + TURN / 58; return `<path d="M${c} ${m}L${c + Math.cos(q) * R} ${m + Math.sin(q) * R}A${R} ${R} 0 0 1 ${c + Math.cos(z) * R} ${m + Math.sin(z) * R}Z" fill="hsl(${i * 6} 85% 52%)"/>`; }).join('');
@@ -94,20 +94,20 @@ export const FACES: Record<string, Face> = {
       let hue = Math.atan2(y, x) + WHEEL; if (hue > Math.PI) hue -= TURN;
       return { hue, saturation: clamp(Math.hypot(x, y) / R * 2, 0, 2) };
     } },
-  tone: { accent: '#f0d9b0', tint: '#211d17', glass: '#0a0a0a', keys: ['shadowLift', 'tonePivot', 'toneGamma', 'toneContrast', 'highlightRoll'],
+  tone: { tint: '#211d17', glass: '#0a0a0a', keys: ['shadowLift', 'tonePivot', 'toneGamma', 'toneContrast', 'highlightRoll'],
     draw(v, w, h) {
       const y = (x: number) => h - 8 - tone(v, x) * (h - 16), curve = line(count(81, i => [i / 80 * w, y(i / 80)])), at = (id: string, x: number, title: string) => dot(id, x * w, y(x), title);
       return `${grid(w, h)}<path d="M0 ${h - 8}L${w} 8" stroke="#fff" opacity=".2" stroke-dasharray="3 4"/><path d="M${curve}L${w} ${h}L0 ${h}Z" fill="var(--dev)" opacity=".1"/><path d="M${curve}" fill="none" stroke="var(--dev)" stroke-width="2.5"/>${at('dark', .06, 'Shadows')}${at('mid', Math.min(.6, v('tonePivot') + .08), 'Up: mids. Across: pivot')}${at('contrast', .76, 'Contrast')}${at('light', .95, 'Soften highlights')}`;
     },
     drag(id, { dx, dy, w, h, v }) { const up = -dy / (h - 16); return id === 'dark' ? { shadowLift: v.shadowLift + up } : id === 'mid' ? { toneGamma: v.toneGamma * 2 ** (up * 3), tonePivot: v.tonePivot + dx / w } : id === 'contrast' ? { toneContrast: v.toneContrast * 2 ** (up * 3) } : { highlightRoll: v.highlightRoll - up * 2 }; } },
-  glow: { accent: '#ffd84d', tint: '#292106', glass: '#0a0a0a', keys: ['glowThreshold', 'glowSize', 'glowSpread'],
+  glow: { tint: '#292106', glass: '#0a0a0a', keys: ['glowThreshold', 'glowSize', 'glowSpread'],
     draw(v, w, h) {
       const size = v('glowSize'), spread = v('glowSpread'), X = 8 + v('glowThreshold') * (w - 16), soft = 14 + size * 90, top = h * .2;
       const light = count(6, k => { const i = 5 - k, g = soft * (1 + i * .22 * (.3 + spread)); return `<path d="M${line(count(61, n => { const x = n / 60 * w; return [x, h - (h - top) * (x > X ? 1 : Math.exp(-((x - X) ** 2) / (2 * g * g))) * (1 - i * .06)]; }))}L${w} ${h}L0 ${h}Z" fill="hsl(${48 - i * spread * 34} 100% 58%)" opacity="${i ? .08 : .2}"/>`; }).join('');
       return `${grid(w, h)}${light}<path d="M${X} 0V${h}" stroke="var(--dev)" stroke-width="1.5"/>${dot('from', X, top, 'How bright before it glows')}${dot('size', Math.max(8, X - soft * 1.18), h - (h - top) * .5, 'Glow size')}${rail(w - 16, h)}${dot('spread', w - 16, h - 14 - spread * (h - 28), 'Colour spread')}<text x="6" y="14">Dark</text><text x="${w - 28}" y="14" text-anchor="end">Bright</text>`;
     },
     drag: (id, { dx, dy, w, h, v }) => id === 'from' ? { glowThreshold: v.glowThreshold + dx / (w - 16) } : id === 'size' ? { glowSize: v.glowSize - dx / 106 } : { glowSpread: v.glowSpread - dy / (h - 28) } },
-  key: { accent: '#4ddfff', tint: '#07232b', glass: '#0a0a0a', keys: ['keyLow', 'keyHigh', 'keySoftness', 'keyHue', 'keyHueRange'], reads: ['keyMode'],
+  key: { tint: '#07232b', glass: '#0a0a0a', keys: ['keyLow', 'keyHigh', 'keySoftness', 'keyHue', 'keyHueRange'], reads: ['keyMode'],
     draw(v, w, h) {
       if (v('keyMode') > .5) {
         const c = v('keyHue') / 360 * w, r = v('keyHueRange') / 360 * w;
@@ -123,7 +123,7 @@ export const FACES: Record<string, Face> = {
       if (id === 'band') { const all = clamp(by, -v.keyLow, 1 - v.keyHigh); return { keyLow: v.keyLow + all, keyHigh: v.keyHigh + all }; }
       return id === 'low' ? { keyLow: Math.min(v.keyLow + by, v.keyHigh) } : id === 'high' ? { keyHigh: Math.max(v.keyHigh + by, v.keyLow) } : { keySoftness: v.keySoftness - by * 2 };
     } },
-  mirror: { accent: '#7fb2ff', tint: '#0e1a30', glass: '#0a0a0a', keys: ['mirrorSegments', 'mirrorAngle'], reads: ['mirrorMode'],
+  mirror: { tint: '#0e1a30', glass: '#0a0a0a', keys: ['mirrorSegments', 'mirrorAngle'], reads: ['mirrorMode'],
     draw(v, w, h) {
       const mode = Math.round(v('mirrorMode')), n = mode < 2 ? 1 : mode === 2 ? 2 : Math.round(v('mirrorSegments')), a = v('mirrorAngle') * Math.PI / 180 - (mode === 1 ? 0 : WHEEL), R = h / 2 - 12, c = w / 2, m = h / 2, part = TURN / (n * 2);
       const wedges = count(n * 2, i => { const x = a + i * part, y = x + part - .0001; return `<path d="M${c} ${m}L${c + Math.cos(x) * R} ${m + Math.sin(x) * R}A${R} ${R} 0 0 1 ${c + Math.cos(y) * R} ${m + Math.sin(y) * R}Z" fill="${i ? i % 2 ? '#7fb2ff' : '#28508f' : '#fff'}" opacity="${i ? .35 : .85}" stroke="#cfe1ff" stroke-width="1"/>`; }).join('');
@@ -134,7 +134,7 @@ export const FACES: Record<string, Face> = {
       const angle = (px: number, py: number) => Math.atan2(py - h / 2, px - w / 2);
       return { mirrorAngle: ((v.mirrorAngle + (angle(x + dx, y + dy) - angle(x, y)) * 180 / Math.PI + 540) % 360 + 360) % 360 - 180 };
     } },
-  feedback: { accent: '#c792ff', tint: '#1d102b', glass: '#0a0a0a', keys: ['echoZoom', 'echoRotate', 'echoCentreX', 'echoCentreY', 'echoHue'],
+  feedback: { tint: '#1d102b', glass: '#0a0a0a', keys: ['echoZoom', 'echoRotate', 'echoCentreX', 'echoCentreY', 'echoHue'],
     draw(v, w, h) {
       const zoom = v('echoZoom'), X = w / 2 + v('echoCentreX') * w * .6, Y = h / 2 + v('echoCentreY') * h * .6, bw = w * (zoom > 1 ? .3 : .66), bh = bw * .5, hue = v('echoHue');
       const frames = count(14, k => { const i = 13 - k, s = Math.pow(zoom, i * 1.6); return `<g transform="translate(${X} ${Y}) rotate(${v('echoRotate') * i * .9}) scale(${s}) translate(${w / 2 - X} ${h / 2 - Y})"><rect x="${-bw / 2}" y="${-bh / 2}" width="${bw}" height="${bh}" fill="none" stroke="hsl(${270 + hue * i} 85% 74%)" stroke-width="${1.6 / s}" opacity="${1 - i * .065}"/></g>`; }).join('');

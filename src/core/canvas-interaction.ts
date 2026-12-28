@@ -41,6 +41,8 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   medusa: ['medusaBell', 'medusaTilt'],
   lightning: ['boltSpread', 'boltWidth'],
   swarm: ['swarmFlow', 'swarmTilt'],
+  corridor: ['hallAim', 'hallSpeed'],
+  voxels: ['voxNear', 'voxTilt'],
   afterimage: ['afterGrow', 'afterClose'],
   kaleidoscope: ['twist', 'lens'],
 };

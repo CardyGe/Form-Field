@@ -21,5 +21,9 @@ import sheets from './assets/looks/sheets.jpg';
 import pins from './assets/looks/pins.jpg';
 import orbit from './assets/looks/orbit.jpg';
 import scan from './assets/looks/scan.jpg';
+import corridor from './assets/looks/corridor.jpg';
+import voxels from './assets/looks/voxels.jpg';
+import heat from './assets/looks/heat.jpg';
+import net from './assets/looks/net.jpg';
 
-export const LOOK_THUMBS: Record<LookKind, string> = { paint, smoke, relief, signal, morphogen, meridian, kaleidoscope, strata, bender, shadows, dust, slices, garden, strings, pool, feed, statue, sheets, pins, orbit, scan };
+export const LOOK_THUMBS: Record<LookKind, string> = { paint, smoke, relief, signal, morphogen, meridian, kaleidoscope, strata, bender, shadows, dust, slices, garden, strings, pool, feed, statue, sheets, pins, orbit, scan, corridor, voxels, heat, net };

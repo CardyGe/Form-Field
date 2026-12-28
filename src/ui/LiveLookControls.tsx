@@ -3,6 +3,7 @@
  * palettes and starts; and the Sound & MIDI part (devices, reactions, links). Both screens edit the same settings.
  */
 import { useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
+import { askSetting } from './KnobPinMenu';
 import { LinkRow, ReactTo, linkFor } from './ReactControls';
 import { LIVE_REACTIONS, MAX_LIVE_LINKS, liveReactionLinks, liveTargetOptions, liveTargetRange, type LiveReaction } from '../live/modulate';
 import { newItemId } from './mapActions';
@@ -48,9 +49,9 @@ export function Slider({ label, short, value, min, max, step, reset, unit = '', 
   const share = (n: number) => (n - min) / (max - min) * 100, at = share(value), middle = min < 0 && max > 0 ? share(0) : 0;
   const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{short ?? SHORT[label] ?? label}</span>{shown ? <output>{shown}</output>
     : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(step >= .1 && Math.abs(value * 10 - Math.round(value * 10)) < 1e-6 ? 1 : 2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
-    <input aria-label={label} title={`${label} · double-click to reset`} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
+    <input aria-label={label} title={`${label} · double-click to reset${react ? ' · right-click to link' : ''}`} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
       style={{ '--from': `${Math.min(middle, at)}%`, '--to': `${Math.max(middle, at)}%` } as CSSProperties} /></div>;
-  return react ? <div className="live-react-field">{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
+  return react ? <div className="live-react-field" onContextMenu={e => askSetting(e, { key: label, label })}>{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
 }
 
 /** A tick-box row: one line. The help sentence is kept for the status line (data-help) and for Map's card, which shows it. */
@@ -247,6 +248,6 @@ export function LiveReactSection({ s, links, engine }: { s: LiveSettings; links:
             <button key={r} className="text-button" title={`Adds a link for ${LOOK_LABELS[s.look]}; adjust it below`} onClick={() => addReaction(r)}>{LIVE_REACTIONS[r].label}</button>)}</div>
           {s.links.map(link => <LinkRow key={link.id} bodies link={link} engine={engine} targets={liveTargetOptions(s.look)} targetLabel={liveTargetRange(link.target)?.label ?? 'Missing'}
             onChange={change => setLinks(links => links.map(l => l.id === link.id ? { ...l, ...change } : l))} onRemove={() => setLinks(links => links.filter(l => l.id !== link.id))} />)}
-          {!s.links.length && <p className="live-note">Nothing reacts yet. Add one here, or with ∿ on a setting.</p>}
+          {!s.links.length && <p className="live-note">Nothing reacts yet. Add one here, or right-click a setting.</p>}
   </>;
 }

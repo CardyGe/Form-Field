@@ -58,7 +58,7 @@ try {
       }
       clearInterval(watch);
       const seconds = (performance.now() - from) / 1000, d = stage.renderer.depthDiagnostics(), f = window.__studioTest.liveFrames.read();
-      return { out, report: { ready: Math.round(ready), fps: Math.round(f.fps), p99: +f.p99Ms.toFixed(1), depthPerSecond: Math.round((d.found - before) / seconds), masksPerSecond: Math.round((stage.renderer.peopleDiagnostics().masks - masks) / seconds), depth: d, ...(body.length ? { body } : {}) } };
+      return { out, report: { ready: Math.round(ready), fps: Math.round(f.fps), p99: +f.p99Ms.toFixed(1), depthPerSecond: Math.round((d.found - before) / seconds), masksPerSecond: Math.round((stage.renderer.peopleDiagnostics().masks - masks) / seconds), depth: d, people: stage.renderer.peopleDiagnostics(), ...(body.length ? { body } : {}) } };
     }, { look, at, set: JSON.parse(option('set', '{}')), start: Number(option('start', '0')), reverse: has('reverse'), effects: JSON.parse(option('effects', '{}')), links: JSON.parse(option('links', '[]')) });
     for (const [i, png] of shots.out.entries()) await fs.writeFile(path.join(out, `${look}-${at[i]}.png`), Buffer.from(png, 'base64'));
     console.log(look, JSON.stringify(shots.report));

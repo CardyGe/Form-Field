@@ -328,7 +328,7 @@ try {
     const tiles = page.getByRole('group', { name: 'Looks' }).getByRole('button');
     assert.equal(await tiles.count(), await page.getByLabel('Look', { exact: true }).locator('option').count());
     assert.ok(await tiles.locator('img').evaluateAll(list => list.every(i => i.complete && i.naturalWidth === 240)), 'a look has no picture');
-    for (const [name, look] of [['Shadows', 'shadows'], ['Dust', 'dust'], ['Time Slice', 'slices'], ['Strings', 'strings'], ['Pool', 'pool'], ['Statue', 'statue'], ['Sheets', 'sheets'], ['Pins', 'pins'], ['Orbit', 'orbit'], ['Scan', 'scan'], ['Garden', 'garden']]) {
+    for (const [name, look] of [['Shadows', 'shadows'], ['Dust', 'dust'], ['Time Slice', 'slices'], ['Strings', 'strings'], ['Pool', 'pool'], ['Statue', 'statue'], ['Sheets', 'sheets'], ['Pins', 'pins'], ['Orbit', 'orbit'], ['Scan', 'scan'], ['Corridor', 'corridor'], ['Voxels', 'voxels'], ['Heat', 'heat'], ['Net', 'net'], ['Garden', 'garden']]) {
       await tiles.filter({ hasText: name }).click();
       assert.equal(await page.getByLabel('Look', { exact: true }).inputValue(), look);
       await until(() => lit(page, preview(page)), v => v > .02, `${name} stayed dark`, 160);
@@ -358,14 +358,14 @@ try {
     await until(saved, v => v?.params?.ledAmount === 1, 'the effect was not kept');
     const during = await until(() => lit(page, preview(page), 60), v => Math.abs(v - before) > .05, `the picture did not change from ${before}`, 80);
     await page.screenshot({ path: path.join(out, 'effects.png') });
-    await led.locator('.param-link-button').first().click();
+    await led.locator('.rk-amount .parameter').click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await page.screenshot({ path: path.join(out, 'effects-link.png') });
     await page.getByRole('menuitem', { name: 'Closeness', exact: true }).click();
     await until(saved, v => v?.links?.[0]?.input === 'body.near' && v.links[0].target === 'ledAmount', 'the link was not kept');
     // From here only the people hold the effect up.
     await amount.fill('0');
     await until(saved, v => !(v?.params?.ledAmount > 0), 'the slider did not go back');
-    await page.getByLabel('React to… Tint', { exact: true }).click();
+    await page.locator('.live-react-field', { has: page.getByLabel('React to… Tint', { exact: true }) }).click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await page.getByRole('menuitem', { name: 'Movement', exact: true }).click();
     const opened = app.waitForEvent('window');
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
@@ -393,13 +393,13 @@ try {
     await solo.click(); await until(saved, v => !(v.params.glowMix > 0) && v.params.ledAmount === 1, 'Solo left the other effect on');
     assert.equal(await solo.getAttribute('aria-pressed'), 'true');
     await solo.click(); await until(saved, v => v.params.glowMix === glow, 'Solo did not bring the other effect back');
-    await fx.getByRole('button', { name: 'Swap Glow', exact: true }).click();
+    await page.locator('#device-rack [data-device="glow"]').hover(); await fx.getByRole('button', { name: 'Swap Glow', exact: true }).click();
     await page.getByRole('button', { name: 'Swap to VHS', exact: true }).click();
     await until(saved, v => !(v.params.glowMix > 0) && !JSON.stringify(v.rack).includes('glow') && Object.keys(v.rack).length === 2, 'Swap did not change the effect');
-    await fx.getByRole('button', { name: 'Remove VHS', exact: true }).click();
+    await page.locator('#device-rack [data-device="vhs"]').hover(); await fx.getByRole('button', { name: 'Remove VHS', exact: true }).click();
     await page.setViewportSize({ width: 1100, height: 700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'effects-narrow.png') });
     await page.setViewportSize(size);
-    await page.getByRole('button', { name: 'Remove LED wall', exact: true }).click();
+    await page.locator('#device-rack [data-device="led"]').hover(); await page.getByRole('button', { name: 'Remove LED wall', exact: true }).click();
     await until(saved, v => !v?.rack && !v?.links?.length, 'the effect was not taken off');
     await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Looks', exact: true }).click();
     await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Paint' }).click();
