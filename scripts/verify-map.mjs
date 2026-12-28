@@ -2071,7 +2071,7 @@ try {
     await slider.scrollIntoViewIfNeeded();
     const box = await slider.boundingBox(), y = box.y + box.height / 2;
     await studio.mouse.move(box.x + box.width / 2, y); await studio.mouse.down();
-    await studio.mouse.move(box.x + box.width * .2, y, { steps: 8 });
+    await studio.mouse.move(box.x + box.width / 2 - 140, y, { steps: 8 }); // 240 px is the whole range.
     try { await wallUntil([[.35, .35]], c => c[0][0] > 10 && c[0][0] < 140, 'dimmer while the slider is held'); } finally { await studio.mouse.up(); }
     await studio.getByRole('button', { name: 'Undo', exact: true }).click(); await sleep(100);
     assert.equal(await brightness(), 1, 'one Undo takes the whole drag back');

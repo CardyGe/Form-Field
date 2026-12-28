@@ -55,7 +55,7 @@ export function RailBar({ definition: d, value, animated, onChange, onAnimate, o
   const waves = !!onAnimate && (!motion || motion.can(motionKey)), linkable = !!sound && waves && (sound.can(motionKey) || !!sound.link(motionKey)), link = linkable ? sound!.link(motionKey) : undefined;
   const usual = rail.usual(motionKey) ?? d.default, stretch = rail.stretch(motionKey), two = d.min < 0 && d.max > 0, units = unitsOf(d), row = useRef<HTMLDivElement>(null), id = `${cells.scope}parameter-${motionKey}`;
   const share = (n: number) => Math.min(1, Math.max(0, (n - d.min) / (d.max - d.min))), at = share(value), middle = two ? share(0) : 0;
-  useLive(row, !!stretch, () => { const now = stretch!.by === 'link' ? sound?.value(motionKey) : motion?.value?.(motionKey); return now === undefined ? undefined : share(now); });
+  useLive(row, !!stretch, () => { if (!stretch) return undefined; const now = stretch.by === 'link' ? sound?.value(motionKey) : motion?.value?.(motionKey); return now === undefined ? undefined : share(now); });
   const act = (n: number) => { onStart(); onChange(n); onEnd(); }, back = () => { if (value !== usual) act(usual); };
   const label = name ?? rail.name(motionKey) ?? d.label, chip = palette && palette.length >= 6 && isSwatchControl(d) ? Math.round(value) : null, dial = cells.pick?.dialOf(motionKey) ?? null;
   const from = stretch ? share(Math.min(stretch.from, stretch.to)) : Math.min(at, middle), to = stretch ? share(Math.max(stretch.from, stretch.to)) : Math.max(at, middle);

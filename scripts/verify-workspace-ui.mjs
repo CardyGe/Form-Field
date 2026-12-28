@@ -319,7 +319,7 @@ try {
      const slips=page.getByLabel('Stream errors value',{exact:true});await slips.fill('0');await slips.press('Enter');await saved(x=>x.layers[0].params.jpegSlips===0);
      const g=page.getByLabel('Broken blocks value',{exact:true});await g.fill('0');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===0);
      assert.equal(await page.locator('.asleep').getByLabel('Block changes per loop value',{exact:true}).count(),1,'No broken blocks dims their change rate, in its place.');
-     await g.fill('.5');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===.5);
+     await g.fill('50');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===.5);
      assert.equal(await page.locator('.asleep').getByLabel('Block changes per loop value',{exact:true}).count(),0,'Broken blocks wakes its change rate.');
      assert.ok(await fits(),'JPEG damage with broken blocks fits one screen.');
     }
