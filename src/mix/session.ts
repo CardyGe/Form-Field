@@ -14,11 +14,11 @@ import { performService } from '../perform/service';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { usesTileLightAudio } from '../react/tile-light';
 import { usesTunnelAudio } from '../react/tunnel-audio';
-import { addFinishEffect, FINISH_EFFECTS, finishAmount, finishEffectOn, finishRackEffects } from '../ui/finish-rack';
+import { addFinishEffect, FINISH_EFFECTS, finishAmount, finishEffectOn, finishRackEffects, isMuted, muteFinishEffect } from '../ui/finish-rack';
 import { HEALTHY, outputHealth, type OutputHealth } from '../ui/shell/status-store';
 import type { Signals } from '../react/signals';
 import type { Layer, MixPlay, MixReport, Project } from '../shared/types';
-import { BLENDS, HANDS, LENGTHS, freeSide, glideAt, startGlide, unit, type BlendStyle, type Glide, type Hands, type Side } from './mix';
+import { BANK, BLENDS, HANDS, LENGTHS, freeSide, glideAt, startGlide, unit, type BlendStyle, type Glide, type Hands, type Side } from './mix';
 
 /** What is kept from one day to the next. */
 export interface MixSet {
@@ -49,17 +49,19 @@ const PALETTE = createLayer('graphic').palette;
 const own = (project: Project): Project => ({ ...structuredClone(project), id: crypto.randomUUID() });
 export const presetDeck = (id: string): Project | null => presetComposition(id, crypto.getRandomValues(new Uint32Array(1))[0] % 1000);
 export const masterLayer = (effects: LiveEffects): Layer => effectsLayer(effects, PALETTE);
-/** An effect at the amount it is usually worn at. */
+/** The effects a new bank has: each builds in smoothly from nothing and changes both pictures so much that they look like one. */
+const FIRST_BANK = ['liquid', 'mirror', 'sort', 'shatter', 'neon', 'chrome', 'mosh', 'feedback'];
+/** Set for a whole mix: Liquid strong enough to run two pictures together, and Feedback without its window, which would cut to black as it came in. */
+const FOR_A_MIX: Readonly<Record<string, Record<string, number>>> = { liquid: { liquidAmount: .5 }, feedback: { echo: .9, echoBlend: 2, echoWindow: 0, echoRound: 0, echoSquare: 0 } };
+/** An effect at the amount it works at when it is all the way in. */
 function worn(layer: Layer, id: string): Layer {
   const effect = FINISH_EFFECTS.find(e => e.id === id), amount = effect && finishAmount(effect);
   if (!effect) return layer;
   const added = addFinishEffect(layer, effect, effectsDefinitions(layer));
-  return amount ? { ...added, params: { ...added.params, [amount.key]: amount.usual } } : added;
+  return { ...added, params: { ...added.params, ...(amount ? { [amount.key]: amount.usual } : {}), ...FOR_A_MIX[id] } };
 }
 export function firstSet(): MixSet {
-  // Strong enough to run the two together, so the first Take hold shows what it is for.
-  const liquid = worn(masterLayer({ params: {}, on: 'all' }), 'liquid');
-  return { decks: [presetDeck(FIRST[0]), presetDeck(FIRST[1])], effects: keepEffects({ ...liquid, params: { ...liquid.params, liquidAmount: .5 } }, 'all')!, style: 'blend', follow: false, length: 8, quality: 1080, display: null };
+  return { decks: [presetDeck(FIRST[0]), presetDeck(FIRST[1])], effects: keepEffects(FIRST_BANK.reduce(worn, masterLayer({ params: {}, on: 'all' })), 'all')!, style: 'blend', follow: false, length: 8, quality: 1080, display: null };
 }
 /** A saved set. `damaged`: something in it could not be read, so the file is worth keeping. */
 export function readSet(raw: unknown): { set: MixSet; damaged: boolean } {
@@ -80,7 +82,10 @@ const hears = (project: Project | null): boolean => !!project && (hasLayerLinks(
 export class MixSession {
   private state: MixState = { set: firstSet(), loaded: false, part: 0, layers: [0, 0], open: false, blackout: false, guard: false, fps: 0, health: HEALTHY, displays: [], failed: [null, null], canUndo: false, canRedo: false };
   private at: Hands = HANDS;
-  private glides: { fader?: Glide; grip?: Glide } = {};
+  /** What moves by itself: the fader, the hold, and effects of the bank by their id. */
+  private glides: Record<string, Glide | undefined> = {};
+  /** The effect Take hold brings in when none was. */
+  private recent = FIRST_BANK[0];
   private frame = 0;
   private readonly listeners = new Set<() => void>();
   private readonly handListeners = new Set<() => void>();
@@ -102,8 +107,14 @@ export class MixSession {
   onHands = (listener: () => void): (() => void) => { this.handListeners.add(listener); return () => { this.handListeners.delete(listener); }; };
   /** Which end the fader is at, or on its way to. */
   heading = (): Side => (this.glides.fader?.to ?? this.at.fader) >= .5 ? 1 : 0;
-  /** The effects have hold, or are taking it. */
-  holding = (): boolean => (this.glides.grip?.to ?? this.at.grip) > 0;
+  private holdTo = (): number => this.glides.grip?.to ?? this.at.grip;
+  private padTo = (id: string): number => this.glides[id]?.to ?? this.at.pads[id] ?? 0;
+  /** The effects of the bank, in the order they work and stand on the screen. */
+  bank = (): string[] => { const layer = masterLayer(this.state.set.effects); return finishRackEffects(layer, effectsDefinitions(layer)).map(e => e.id); };
+  /** This effect is in, or on its way in. */
+  padIn = (id: string): boolean => this.holdTo() > 0 && this.padTo(id) > 0;
+  /** Any effect has hold, or is taking it. */
+  holding = (): boolean => this.bank().some(this.padIn);
   gliding = (): boolean => !!this.glides.fader;
   get master(): Project { const { effects } = this.state.set; if (this.masterMade?.effects !== effects) this.masterMade = { effects, project: effectsProject(effects, PALETTE) }; return this.masterMade.project; }
   get play(): MixPlay { return { hands: this.at, style: this.state.set.style, follow: this.state.set.follow }; }
@@ -163,23 +174,21 @@ export class MixSession {
     if (next === layer) return;
     this.step(merge); this.setDeck(side, { ...deck, layers: deck.layers.map(l => l === layer ? next : l) });
   }
-  /** False when there is no room for more effects. */
+  /** False when there is no room for more effects. A new one stands ready, out, at the amount it works at. */
   editMaster(change: (layer: Layer) => Layer, merge?: string): boolean {
     const layer = masterLayer(this.state.set.effects), definitions = effectsDefinitions(layer), next = change(layer);
     if (next === layer) return true;
-    const ready = finishRackEffects(layer, definitions).some(e => finishEffectOn(layer, e, definitions)), fresh = Object.keys(next.rack ?? {}).filter(id => !layer.rack?.[id]);
-    // Let go: a new effect stands ready at its usual amount, to be heard of when they take hold. With nothing there yet, the rack works as in Create.
-    const effects = keepEffects(!this.holding() && ready ? fresh.reduce((l, id) => { const e = FINISH_EFFECTS.find(x => x.id === id); return e && !finishEffectOn(l, e, definitions) ? worn(l, id) : l; }, next) : next, 'all');
-    if (!effects) return false;
+    const fresh = Object.keys(next.rack ?? {}).filter(id => !layer.rack?.[id]), effects = keepEffects(fresh.reduce(worn, next), 'all');
+    if (!effects || fresh.length && finishRackEffects(next, definitions).length > BANK) return false;
     this.step(merge); this.put({ effects });
-    if (!ready && !this.holding()) this.setHands({ grip: 1 });
+    if (fresh.some(id => this.at.pads[id] || this.glides[id])) { for (const id of fresh) delete this.glides[id]; this.move({ pads: { ...this.at.pads, ...Object.fromEntries(fresh.map(id => [id, 0])) } }); }
     return true;
   }
   setStyle(style: BlendStyle): void { if (style !== this.state.set.style) { this.step(); this.put({ style }); } }
   setFollow(follow: boolean): void {
     this.put({ follow });
-    // At either end they are at rest with the fader, so they can be made ready unseen.
-    if (follow && !this.at.grip && (this.at.fader === 0 || this.at.fader === 1)) this.setHands({ grip: 1 });
+    // At either end they are at rest with the fader, so one can be made ready unseen.
+    if (follow && !this.holding() && (this.at.fader === 0 || this.at.fader === 1)) { const id = this.next(); if (id) { this.wake(id); this.setHands({ grip: 1, pads: { [id]: 1 } }); } }
   }
   setLength = (length: number): void => this.put({ length });
   setQuality = (quality: 1080 | 720): void => this.put({ quality });
@@ -199,27 +208,48 @@ export class MixSession {
     if (next.grip !== undefined) delete this.glides.grip;
     this.move({ ...next, ...(next.fader === undefined ? {} : { fader: unit(next.fader) }), ...(next.grip === undefined ? {} : { grip: unit(next.grip) }) });
   }
-  private glide(which: 'fader' | 'grip', to: number): void {
-    const engine = reactivityIfStarted(), clock = engine?.tempo.snapshot(performance.now() / 1000);
-    this.glides[which] = startGlide(this.at[which], to, this.state.set.length, performance.now(), clock ? { bpm: clock.bpm, beat: clock.beats - clock.barOffset } : {});
-    this.tick(performance.now());
+  private aim(which: string, to: number): void {
+    const engine = reactivityIfStarted(), clock = engine?.tempo.snapshot(performance.now() / 1000), from = which === 'fader' || which === 'grip' ? this.at[which] : this.at.pads[which] ?? 0;
+    this.glides[which] = startGlide(from, to, this.state.set.length, performance.now(), clock ? { bpm: clock.bpm, beat: clock.beats - clock.barOffset } : {});
   }
   /** The fader goes to the other deck over the chosen beats; pressed again on its way, it turns back. */
-  mixOver = (): void => this.glide('fader', this.heading() ? 0 : 1);
-  /** The effects take hold, or let go, over the same beats. */
-  toggleHold = (): void => this.glide('grip', this.holding() ? 0 : 1);
+  mixOver = (): void => { this.aim('fader', this.heading() ? 0 : 1); this.tick(performance.now()); };
+  /** One effect of the bank builds in over the chosen beats, on both decks, or leaves again. */
+  pad = (id: string): void => {
+    const into = !this.padIn(id);
+    if (into) this.wake(id);
+    if (!this.holdTo()) {
+      // The bank was let go: this one comes in alone, and what is left of the others goes on leaving from where it is.
+      const pads = Object.fromEntries(Object.entries(this.at.pads).map(([key, at]) => [key, at * this.at.grip]));
+      for (const key of Object.keys(pads)) delete this.glides[key];
+      delete this.glides.grip; this.at = { ...this.at, grip: 1, pads };
+      for (const key of Object.keys(pads)) if (pads[key]) this.aim(key, 0);
+    }
+    this.recent = id; this.aim(id, Number(into)); this.tick(performance.now());
+  };
+  /** An effect that is switched off, or stands at nothing, would come in unseen. */
+  private wake(id: string): void {
+    const layer = masterLayer(this.state.set.effects), definitions = effectsDefinitions(layer), effect = FINISH_EFFECTS.find(e => e.id === id);
+    if (effect && !finishEffectOn(layer, effect, definitions)) this.editMaster(l => isMuted(l, effect) ? muteFinishEffect(l, effect, definitions) : worn(l, id));
+  }
+  private next(): string | undefined { const bank = this.bank(); return bank.includes(this.recent) ? this.recent : bank[0]; }
+  /** Every effect that is in lets go over the same beats; pressed again, the same ones take hold. */
+  toggleHold = (): void => {
+    const out = this.holding(), id = this.next();
+    if (!out && !this.bank().some(this.padTo)) { if (id) this.pad(id); return; }
+    this.aim('grip', Number(!out)); this.tick(performance.now());
+  };
   private readonly tick = (now: number): void => {
     cancelAnimationFrame(this.frame); this.frame = 0;
-    const next: { fader?: number; grip?: number } = {};
-    for (const which of ['fader', 'grip'] as const) {
-      const glide = this.glides[which];
+    const next: { fader?: number; grip?: number } = {}, pads = { ...this.at.pads };
+    for (const [which, glide] of Object.entries(this.glides)) {
       if (!glide) continue;
       const { value, done } = glideAt(glide, now);
-      next[which] = value;
+      if (which === 'fader' || which === 'grip') next[which] = value; else pads[which] = value;
       if (done) delete this.glides[which];
     }
-    this.move(next);
-    if (this.glides.fader || this.glides.grip) this.frame = requestAnimationFrame(this.tick);
+    this.move({ ...next, pads });
+    if (Object.keys(this.glides).length) this.frame = requestAnimationFrame(this.tick);
   };
 
   // ---- sound ----

@@ -23,7 +23,7 @@ try {
     k.look = (id, name = id) => { const p = m.PRESETS.find(x => x.id === id); if (!p) throw Error('No look ' + id); const layer = { ...m.applyPreset(m.createLayer(p.kind), id), id: 'layer-' + name }; return { ...m.createProject(), id: 'deck-' + name, layers: [layer] }; };
     k.master = (...ids) => { let layer = m.effectsLayer(m.defaultEffects(), m.createLayer('graphic').palette); const defs = m.effectsDefinitions(layer);
       for (const id of ids) { const e = m.FINISH_EFFECTS.find(x => x.id === id); layer = m.addFinishEffect(layer, e, defs); for (const [key, v] of Object.entries(e.power)) layer.params[key] = e.start?.[key] ?? v; } return { ...m.effectsProject(m.defaultEffects(), layer.palette), layers: [layer] }; };
-    k.frame = (fader, more = {}) => ({ hands: { fader, levels: [1, 1], grip: 0, ...more }, style: more.style ?? 'blend', follow: false, signals: {}, externalTempo: false });
+    k.frame = (fader, more = {}) => ({ hands: { fader, levels: [1, 1], grip: 0, pads: Object.fromEntries(m.FINISH_EFFECTS.map(e => [e.id, 1])), ...more }, style: more.style ?? 'blend', follow: false, signals: {}, externalTempo: false });
     k.pause = ms => new Promise(r => setTimeout(r, ms));
     /** Draws until every deck has its look. */
     k.settle = async (mix, frame, w, h, clock) => { for (let i = 0; i < 1500; i++) { mix.draw(frame, clock.t, w, h); await k.pause(4); if (!mix.waiting(0) && !mix.waiting(1)) return; } throw Error('A deck never got ready: ' + mix.failure(0) + mix.failure(1)); };

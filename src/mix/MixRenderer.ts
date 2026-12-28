@@ -160,8 +160,8 @@ export class MixRenderer {
     this.passes.draw(this.mix, this.mixed);
     this.picture = this.mixed.texture;
     if (this.master) {
-      const grip = gripNow(frame.hands, frame.follow);
-      try { this.picture = this.effects.treat(this.master, this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, grip)) ?? this.picture; }
+      const grip = gripNow(frame.hands, frame.follow), { pads } = frame.hands;
+      try { this.picture = this.effects.treat(this.master, this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, id => grip * (pads[id] ?? 0))) ?? this.picture; }
       catch (error) { console.warn('The master effects could not be drawn.', error); this.master = null; }
     }
     this.limit();

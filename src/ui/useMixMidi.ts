@@ -1,15 +1,13 @@
 /**
  * The MIDImix as a mixer: its master fader crosses the decks, faders 1 and 2 are their levels and fader 8 is how hard the
- * effects hold. The Mute buttons switch the master effects, Rec Arm 1 mixes over and Rec Arm 8 takes hold or lets go.
+ * effects hold. The Mute buttons are the effects of the bank, Rec Arm 1 mixes over and Rec Arm 8 takes hold or lets go.
  * The knobs play the rack, as everywhere. A fader never makes the picture jump (rack/pickup).
  */
 import { useEffect, useRef } from 'react';
 import { mixSession } from '../mix/session';
-import { effectsDefinitions } from '../live/effects';
 import { MIDIMIX_ARM_NOTES, MIDIMIX_MASTER_CC, MIDIMIX_MUTE_NOTES, MIDIMIX_STRIP_CCS, isMidimix } from '../react/midimix';
 import { studioMidi } from '../react/engine';
 import { ScaledPickup } from '../rack/pickup';
-import { finishRackEffects, muteFinishEffect } from './finish-rack';
 import type { Hands } from '../mix/mix';
 
 const FADER = 3, faderOf = (strip: number) => MIDIMIX_STRIP_CCS[strip] + FADER;
@@ -34,7 +32,7 @@ export function useMixMidi(active: boolean, /** Controls a link listens to: thos
       const [status, number, value] = bytes;
       if (status === 0x90 && value > 0) {
         const effect = MIDIMIX_MUTE_NOTES.indexOf(number);
-        if (effect >= 0) mixSession.editMaster(l => { const definitions = effectsDefinitions(l), item = finishRackEffects(l, definitions)[effect]; return item ? muteFinishEffect(l, item, definitions) : l; });
+        if (effect >= 0) { const id = mixSession.bank()[effect]; if (id) mixSession.pad(id); }
         else if (number === MIDIMIX_ARM_NOTES[0]) mixSession.mixOver();
         else if (number === MIDIMIX_ARM_NOTES[7]) mixSession.toggleHold();
         return;

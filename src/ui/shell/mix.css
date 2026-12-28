@@ -1,7 +1,7 @@
 /* Mix: the mix in the middle over its mixer, a deck either side. The picture gets all the height the mixer leaves; the decks share the width it leaves. */
 @layer shell {
   .mix-shell { container-type: size; }
-  .mx-stage { --deck: clamp(196px, calc((100cqw - (100cqh - 196px) * 16 / 9) / 2), 30cqw); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--deck) minmax(0, 1fr) var(--deck); gap: 4px; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .mx-stage { --deck: clamp(196px, calc((100cqw - (100cqh - 240px) * 16 / 9) / 2), 30cqw); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--deck) minmax(0, 1fr) var(--deck); gap: 4px; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .mx-stage button { font-family: inherit; }
   .mx-stage :focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
   .mix-shell .mx-icon { display: grid; place-items: center; width: 28px; padding: 0 !important; }
@@ -56,10 +56,20 @@
   .mx-cross { flex-wrap: wrap; row-gap: 0; padding-bottom: 0; } .mx-cross > .mx-fader { flex: 1 1 240px; }
   .mx-cross > .rl-choice { flex: none; width: 74px; height: 28px; } .mx-cross > .rl-choice > output { margin-left: 0; flex: 1; padding-left: 0; }
   .mx-master { display: flex; border-top: 1px solid var(--rl-ground); } .mx-master > .mx-name { flex: none; height: auto; padding: 0 12px; background: var(--rl-edge); font-weight: 600; } .mx-master > .mx-name[aria-pressed="true"] { background: var(--ff-text); }
-  .mx-over { flex: 1; min-width: 0; } .mx-hold { height: 38px; } .mx-hold > .mx-go { width: 78px; }
-  .mx-chain { height: 38px; border-top: 1px solid var(--rl-ground); overflow-x: auto; scrollbar-width: none; } .mx-chain > .mx-fx { flex: 0 1 190px; min-width: 104px; } .mx-chain > .mx-add { flex: none; }
-  .mx-master.resting .mx-light { opacity: .5; }
-  @container (max-width: 800px) { .mx-stage { --deck: 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } .mx-cross { padding-bottom: 6px; } .mx-cross > .mx-fader { flex-basis: 100%; } .mx-cross > .mx-go { margin-left: auto; } }
+  .mx-hold { flex: 1; height: 40px; } .mx-hold > .mx-go { width: 78px; }
+  /* The bank: pads that fill with their colour as the effect builds in. One that comes back with Take hold keeps its name in colour. */
+  .mx-bank { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border-top: 1px solid var(--rl-ground); background: var(--rl-ground); }
+  .mx-pad { display: flex; flex-direction: column; min-width: 0; background: var(--rl-panel); }
+  .mx-press { flex: none; height: 44px; min-height: 44px; padding: 0 4px; overflow: hidden; border: 0; border-radius: 0; background: color-mix(in oklab, var(--dev) calc(var(--in) * 100%), var(--rl-edge)); color: var(--ff-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .mx-press:hover { box-shadow: inset 0 0 0 1px var(--dev); }
+  .mx-pad.kept > .mx-press { color: color-mix(in oklab, var(--dev) 88%, white); box-shadow: inset 0 0 0 1px var(--dev); } .mx-pad.full > .mx-press { color: #0c0b0a; } .mx-pad.muted > .mx-press { color: var(--rl-name); }
+  .mx-pad > .mx-bar { flex: none; padding: 0 8px; } .mx-pad > .mx-bar > label { visibility: hidden; } .mx-pad .rl-track { left: 8px; right: 8px; }
+  .mx-bank > .mx-add { height: auto; justify-content: center; background: var(--rl-panel); }
+  @container (max-width: 1160px) { .mx-stage { --deck: clamp(196px, calc((100cqw - (100cqh - 240px) * 16 / 9) / 2), 22cqw); } }
+  @container (max-height: 480px) { .mx-fader { height: 62px; } .mx-slot > i { top: 6px; bottom: 6px; } }
+  @container (max-width: 800px) { .mx-stage { --deck: 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } .mx-cross { padding-bottom: 6px; } .mx-cross > .mx-fader { flex-basis: 100%; } .mx-cross > .mx-go { margin-left: auto; }
+    /* Their amounts are in the rack. */
+    .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { height: 32px; min-height: 32px; } .mx-pad > .mx-bar { display: none; } }
   /* As many dials as leave room for a few effects. */
   @container (max-height: 700px) { .mx-dials > :nth-child(n + 7) { display: none; } }
   @container (max-height: 560px) { .mx-dials > :nth-child(n + 5) { display: none; } }

@@ -5,6 +5,8 @@ import { viewKeyBlocked } from './view-key-target';
 /** What Mix's keys ask of the mixer. */
 export interface MixKeyApi {
   mixOver(): void; toggleHold(): void;
+  /** The effect in this place of the bank, from 0. */
+  pad(at: number): void;
   edit(part: 0 | 1 | 'master'): void;
   undo(): void; redo(): void;
 }
@@ -31,6 +33,7 @@ export function mixCommands(api: MixKeyApi): Command[] {
     key('mix.one', 'Deck 1', ['Digit1'], () => api.edit(0)),
     key('mix.two', 'Deck 2', ['Digit2'], () => api.edit(1)),
     key('mix.master', 'Master effects', ['Digit3'], () => api.edit('master')),
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => key(`mix.pad${n}`, `Effect ${n}`, [`Shift+Digit${n}`], () => api.pad(n - 1))),
     edit('mix.undo', 'Undo', ['Mod+Z'], () => api.undo()),
     edit('mix.redo', 'Redo', ['Shift+Mod+Z'], () => api.redo()),
   ];

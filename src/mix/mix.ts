@@ -17,8 +17,10 @@ export const LENGTHS = [0, 1, 2, 4, 8, 16, 32] as const;
 const USUAL_BPM = 120;
 
 /** What the hands are doing now. Never saved: a set opens on deck 1, clean. */
-export interface Hands { /** 0 is deck 1 alone, 1 deck 2 alone. */ fader: number; levels: readonly [number, number]; /** How hard the master effects hold the picture. */ grip: number }
-export const HANDS: Hands = { fader: 0, levels: [1, 1], grip: 0 };
+export interface Hands { /** 0 is deck 1 alone, 1 deck 2 alone. */ fader: number; levels: readonly [number, number]; /** How hard the master effects hold the picture, all together. */ grip: number; /** How far in each effect of the bank is, by its id. */ pads: Readonly<Record<string, number>> }
+export const HANDS: Hands = { fader: 0, levels: [1, 1], grip: 0, pads: {} };
+/** How many effects the master's bank holds: one for each Mute button of the MIDImix. */
+export const BANK = 8;
 
 /** The three pictures side by side in one: the mix above, deck 1 and deck 2 below at half its size. Shares of the whole, from the top left. */
 export const SHEET = { mix: [0, 0, 1, 2 / 3], one: [0, 2 / 3, .5, 1 / 3], two: [.5, 2 / 3, .5, 1 / 3] } as const;
@@ -40,14 +42,14 @@ export const gripNow = ({ fader, grip }: Pick<Hands, 'fader' | 'grip'>, follow: 
 const REST = new Map(readParameterDefinitions('image').map(d => [d.key, d.default]));
 /** Which channel goes where is a choice, not a strength: it goes over half-way. */
 const CHOICES = new Set(['splitOrder']);
-/** The master effects held this hard: every amount in proportion, and nothing at all at zero, whatever sound was doing to them. */
-export function gripLayer(layer: Layer, grip: number): Layer {
+/** The master effects each held this hard: its amount in proportion, and nothing at all at zero, whatever sound was doing to it. */
+export function gripLayer(layer: Layer, hold: (effect: string) => number): Layer {
   const params = { ...layer.params };
-  for (const effect of FINISH_EFFECTS) for (const key of hasPower(effect) ? Object.keys(effect.power) : effect.keys) {
+  for (const effect of FINISH_EFFECTS) { const grip = hold(effect.id); for (const key of hasPower(effect) ? Object.keys(effect.power) : effect.keys) {
     const rest = hasPower(effect) ? 0 : REST.get(key) ?? 0, value = params[key];
     if (value === undefined) continue;
     params[key] = grip <= 0 || CHOICES.has(key) && grip < .5 ? rest : CHOICES.has(key) ? value : rest + (value - rest) * Math.min(1, grip);
-  }
+  } }
   // Its motion is already in the values.
   return { ...layer, params, modulations: {} };
 }

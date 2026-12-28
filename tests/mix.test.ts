@@ -4,7 +4,7 @@ import { createLayer } from '../src/core/project';
 import { FINISH_EFFECTS, hasPower } from '../src/ui/finish-rack';
 import { HANDS, freeSide, glideAt, gripLayer, gripNow, onAir, startGlide } from '../src/mix/mix';
 import { Pace, UNSEEN } from '../src/mix/pace';
-import { MixSession, firstSet, masterLayer, presetDeck, readSet } from '../src/mix/session';
+import { MixSession, firstSet, presetDeck, readSet } from '../src/mix/session';
 
 test('a deck reaches the picture only with its level up and the fader off the other end', () => {
   assert.deepEqual([onAir(HANDS, 0, 'blend'), onAir(HANDS, 1, 'blend')], [true, false]);
@@ -21,7 +21,7 @@ test('a new look goes to the deck nobody sees; with both seen, to the one being 
 test('the master effects let go leave every amount at exactly nothing, and held they are as set', () => {
   for (const effect of FINISH_EFFECTS.filter(hasPower)) {
     const layer = { ...createLayer('image'), rack: { [effect.id]: {} }, params: { ...createLayer('image').params, ...effect.power }, modulations: {} } as ReturnType<typeof createLayer>;
-    const let_go = gripLayer(layer, 0), held = gripLayer(layer, 1);
+    const let_go = gripLayer(layer, () => 0), held = gripLayer(layer, id => id === effect.id ? 1 : 0);
     for (const key of Object.keys(effect.power)) { assert.equal(let_go.params[key], 0, `${effect.id} ${key}`); assert.equal(held.params[key], layer.params[key], `${effect.id} ${key}`); }
   }
 });
@@ -64,8 +64,39 @@ test('a look goes on as a copy, one drag is one step of Undo, and the hands are 
   s.undo(); assert.equal(s.get().set.decks[1], was[1]); s.redo(); s.redo(); assert.equal(s.layerOf(1)!.opacity, .3);
 });
 
-test('emptying the master and adding to it again keeps working', () => {
-  const s = new MixSession(); assert.ok(masterLayer(s.get().set.effects).params.liquidAmount > 0);
-  s.editMaster(l => ({ ...l, params: {}, rack: {} })); assert.equal(s.hands().grip, 0);
-  s.editMaster(l => ({ ...l, rack: { glow: {} } })); assert.equal(s.hands().grip, 1);
+/** A session whose timed moves are taken by hand: `at` seconds on, everything is where it would be. */
+function played() {
+  const s = new MixSession(); let now = 0; const frames: ((t: number) => void)[] = [], real = performance.now;
+  Object.assign(globalThis, { requestAnimationFrame: (f: (t: number) => void) => frames.push(f), cancelAnimationFrame: () => { frames.length = 0; } });
+  performance.now = () => now; s.setLength(4); // two seconds at the usual tempo
+  return { s, on(seconds: number) { now += seconds * 1000; frames.splice(0).forEach(f => f(now)); }, end() { performance.now = real; } };
+}
+const rounded = (pads: Readonly<Record<string, number>>) => Object.fromEntries(Object.entries(pads).filter(([, v]) => v).map(([k, v]) => [k, +v.toFixed(3)]));
+
+test('a pad builds its effect in, several are in at once, and each leaves by itself', () => {
+  const { s, on, end } = played();
+  try {
+    assert.equal(s.bank().length, 8); assert.equal(s.holding(), false);
+    s.pad('liquid'); assert.equal(s.padIn('liquid'), true); on(1); assert.deepEqual(rounded(s.hands().pads), { liquid: .5 }); on(1); assert.deepEqual(rounded(s.hands().pads), { liquid: 1 });
+    s.pad('chrome'); on(2); assert.deepEqual(rounded(s.hands().pads), { liquid: 1, chrome: 1 });
+    s.pad('liquid'); on(2); assert.deepEqual(rounded(s.hands().pads), { chrome: 1 }); assert.equal(s.hands().pads.liquid, 0);
+    s.pad('chrome'); on(2); assert.equal(s.holding(), false); s.toggleHold(); on(2); assert.deepEqual(rounded(s.hands().pads), { chrome: 1 }, 'Take hold brings back the last one');
+  } finally { end(); }
+});
+
+test('Let go takes every effect out and Take hold brings the same ones back; a pad pressed after Let go comes in alone, without a jump', () => {
+  const { s, on, end } = played(), shown = () => rounded(Object.fromEntries(Object.entries(s.hands().pads).map(([k, v]) => [k, v * s.hands().grip])));
+  try {
+    s.pad('liquid'); s.pad('neon'); on(2); s.toggleHold(); on(2); assert.deepEqual(shown(), {}); assert.equal(s.holding(), false);
+    s.toggleHold(); on(2); assert.deepEqual(shown(), { liquid: 1, neon: 1 });
+    s.toggleHold(); on(1); const before = shown(); assert.deepEqual(before, { liquid: .5, neon: .5 }); s.pad('chrome'); assert.deepEqual(shown(), before); on(2); assert.deepEqual(shown(), { chrome: 1 });
+    s.toggleHold(); on(2); s.pad('mirror'); on(2); assert.deepEqual(shown(), { mirror: 1 });
+  } finally { end(); }
+});
+
+test('a new effect stands ready, out; the bank holds eight', () => {
+  const s = new MixSession(), add = (id: string) => s.editMaster(l => ({ ...l, rack: { ...l.rack, [id]: {} } }));
+  assert.equal(add('glow'), false); s.setHands({ grip: 1, pads: { glow: 1 } });
+  s.editMaster(l => { const { liquid: _, ...rack } = l.rack!; return { ...l, rack, params: { ...l.params, liquidAmount: 0 } }; }); assert.equal(s.bank().length, 7);
+  assert.equal(add('glow'), true); assert.ok(s.get().set.effects.params.glowMix > 0); assert.equal(s.padIn('glow'), false); assert.equal(s.hands().pads.glow, 0);
 });

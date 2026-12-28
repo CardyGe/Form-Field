@@ -21,7 +21,7 @@ const closeAll = () => mix(() => window.__studioTest.mix.closeOutput());
 try {
   await r.size(1512, 900); await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(2500);
   await check('it opens on deck 1 with a look on both decks and the effects let go', async () => {
-    assert.deepEqual(await names(), ['Bloom', 'Amber']); assert.deepEqual(await hands(), { fader: 0, levels: [1, 1], grip: 0 });
+    assert.deepEqual(await names(), ['Bloom', 'Amber']); assert.deepEqual(await hands(), { fader: 0, levels: [1, 1], grip: 0, pads: {} });
     assert.ok((await look(page, '.mx-program canvas')).mean > 3); assert.ok(await offDeck() < 6, 'the mix is deck 1');
   });
   await check('a click in the library goes to the deck nobody sees, brings up its devices, and Undo takes it back', async () => {
@@ -59,16 +59,21 @@ try {
     await page.keyboard.press('h'); await until(hands, h => h.grip === 0); await wait(200);
     assert.ok(await offDeck() < 6, 'the deck shows as it is');
   });
-  await check('an effect from the library goes on the master and stands ready while it is let go', async () => {
-    await page.locator('.mx-master .mx-add').click(); assert.equal((await state()).part, 'master');
-    await page.getByRole('button', { name: 'Add Mirror', exact: true }).click(); const rack = await mix(() => window.__studioTest.mix.get().set.effects);
-    assert.ok(rack.rack.mirror); assert.ok(Object.entries(rack.params).some(([k, v]) => /mirror/i.test(k) && v > 0)); assert.equal((await hands()).grip, 0);
-    assert.equal(await page.locator('.mx-chain .mx-fx').count(), 2);
+  await check('a pad builds its effect in on both decks, the fader brings deck 2, and the pad again leaves deck 2 as it is', async () => {
+    const pad = name => page.getByRole('button', { name, exact: true }).and(page.locator('.mx-press')), pads = async () => (await hands()).pads;
+    assert.equal(await page.locator('.mx-pad').count(), 8); await mix(() => window.__studioTest.mix.setHands({ grip: 0, pads: {} }));
+    await pad('Liquid').click(); await wait(250); const part = (await pads()).liquid; assert.ok(part > 0 && part < 1, `it builds in: ${part}`); await until(pads, p => p.liquid === 1); await wait(1200); assert.ok(await offDeck() > 3, 'it holds deck 1');
+    await page.keyboard.press('Space'); await until(hands, h => h.fader === 1); await wait(300); assert.ok(await offDeck(1) > 3, 'it holds deck 2');
+    await pad('Neon trails').click(); await until(pads, p => p.neon === 1); await page.keyboard.press('Shift+Digit' + (1 + await mix(() => window.__studioTest.mix.bank().indexOf('neon')))); await until(pads, p => p.neon === 0);
+    await pad('Liquid').click(); await until(pads, p => p.liquid === 0); await wait(200); assert.ok(await offDeck(1) < 3, 'deck 2 as it was made');
+    await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
   });
-  await check('with an empty master, the first effect works as in Create: at 0 and in hand', async () => {
-    await mix(() => { const m = window.__studioTest.mix; m.editMaster(l => ({ ...l, params: {}, rack: {} })); m.setHands({ grip: 0 }); });
-    await page.getByRole('button', { name: 'Add Glow', exact: true }).click(); assert.equal((await hands()).grip, 1);
-    await mix(() => { const m = window.__studioTest.mix; m.undo(); m.undo(); m.setHands({ grip: 0 }); });
+  await check('the bank takes eight; one removed makes room, and a new one from the library stands ready, out', async () => {
+    await page.locator('.mx-master > .mx-name').click(); assert.equal((await state()).part, 'master'); assert.equal(await page.locator('.mx-bank .mx-add').count(), 0);
+    await page.keyboard.press('Escape'); await page.locator('.mx-press').filter({ hasText: 'Chrome' }).click({ button: 'right' }); await page.getByRole('menuitem', { name: 'Remove' }).click(); assert.equal(await page.locator('.mx-pad').count(), 7);
+    await page.locator('.mx-bank .mx-add').click(); await page.getByRole('button', { name: 'Add Glow', exact: true }).click(); assert.equal(await page.locator('.mx-pad').count(), 8);
+    assert.ok(await mix(() => window.__studioTest.mix.get().set.effects.params.glowMix > 0)); assert.equal(await mix(() => window.__studioTest.mix.padIn('glow')), false);
+    await mix(() => { window.__studioTest.mix.undo(); window.__studioTest.mix.undo(); }); assert.deepEqual(await mix(() => window.__studioTest.mix.bank().includes('chrome')), true);
   });
   await check('a slider under a deck plays that deck; one drag is one step of Undo', async () => {
     const before = await mix(() => JSON.stringify(window.__studioTest.mix.get().set.decks[1])), bar = page.locator('.mx-deck').nth(1).locator('.mx-bar input').nth(1), b = await bar.boundingBox();
@@ -76,10 +81,10 @@ try {
     assert.notEqual(await mix(() => JSON.stringify(window.__studioTest.mix.get().set.decks[1])), before); await page.locator('.mx-program').click(); await page.keyboard.press('Meta+z');
     assert.equal(await mix(() => JSON.stringify(window.__studioTest.mix.get().set.decks[1])), before);
   });
-  await check('the MIDImix: its master fader crosses without a jump, Mute switches a master effect, Rec Arm 1 mixes over', async () => {
+  await check('the MIDImix: its master fader crosses without a jump, Mute plays a pad, Rec Arm 1 mixes over', async () => {
     await send(0xb0, 62, 90); assert.equal((await hands()).fader, 0); for (const v of [100, 110, 127]) await send(0xb0, 62, v); assert.equal((await hands()).fader, 1);
     await send(0xb0, 19, 60); await send(0xb0, 19, 0); assert.equal((await hands()).levels[0], 0); await send(0xb0, 19, 127); assert.equal((await hands()).levels[0], 1);
-    await send(0x90, 1, 127); assert.equal(await page.locator('.mx-chain .mx-fx.muted').count(), 1); await send(0x90, 1, 127); assert.equal(await page.locator('.mx-chain .mx-fx.muted').count(), 0);
+    const first = await mix(() => window.__studioTest.mix.bank()[0]), inn = () => page.evaluate(id => window.__studioTest.mix.padIn(id), first); await send(0x90, 1, 127); assert.equal(await inn(), true); await send(0x90, 1, 127); assert.equal(await inn(), false);
     await send(0x90, 3, 127); await until(hands, h => h.fader === 0);
   });
   await check('With fader: the effects are gone at both ends and full in the middle', async () => {
@@ -120,7 +125,7 @@ try {
   const { userData } = r; await r.app.close();
   r = await openRack('verify-mix', { midi: true, keep: true }); ({ page } = r); await page.keyboard.press('Meta+5'); await wait(2000);
   await check('opened again, the decks and the blend are there and the hands are at rest', async () => {
-    const s = await mix(() => window.__studioTest.mix.get().set); assert.equal(s.decks[0].layers[0].name, 'Kept'); assert.equal(s.style, 'burn'); assert.deepEqual(await hands(), { fader: 0, levels: [1, 1], grip: 0 });
+    const s = await mix(() => window.__studioTest.mix.get().set); assert.equal(s.decks[0].layers[0].name, 'Kept'); assert.equal(s.style, 'burn'); assert.deepEqual(await hands(), { fader: 0, levels: [1, 1], grip: 0, pads: {} });
   });
   await r.app.close(); await fs.writeFile(path.join(userData, 'mix-set.json'), '{"version":1,"decks":[{"broken":true},null],"eff');
   r = await openRack('verify-mix', { midi: true, keep: true }); ({ page } = r); await page.keyboard.press('Meta+5'); await wait(1500);
