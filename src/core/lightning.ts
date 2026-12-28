@@ -61,31 +61,35 @@ export function growTree(seed: number, fan = false): BoltTree {
   return { x, y, z, back, far, foot, tips, root };
 }
 
-/** The pieces of one bolt: its own channel first, from root to foot, then the branches. */
+/** The pieces of one bolt: its own channel first, from root to foot, then the branches. Quick enough to run while Jagged is dragged, so it works on plain arrays. */
 export function growBolt(seed: number, jag: number, branch: number, tree = growTree(seed), fan = false): Bolt {
-  const { back, far, foot, tips, root } = tree, way = [foot]; for (let k = foot; k !== root; k = back[k]) way.push(back[k]); way.reverse();
-  const used = [...way], load = new Map<number, number>(way.map(k => [k, 0])), left = new Map<number, number>(), wanted = Math.round(tips.length * branch);
-  for (const tip of tips.slice(0, wanted)) { const line: number[] = []; let k = tip; for (; !load.has(k); k = back[k]) line.push(k); for (const m of line.reverse()) { used.push(m); load.set(m, 0); } for (k = tip; ; k = back[k]) { load.set(k, load.get(k)! + 1); if (k === root) break; } }
-  // Every place knows how much channel still hangs below it, so a branch thins towards its own tip.
-  for (let i = used.length - 1; i >= 0; i--) { const k = used[i], b = back[k], l = left.get(k) ?? 0; if (b >= 0 && i) left.set(b, Math.max(left.get(b) ?? 0, l + far[k] - far[b])); }
+  const { back, far, foot, tips, root } = tree, n = back.length, way = [foot]; for (let k = foot; k !== root; k = back[k]) way.push(back[k]); way.reverse();
+  // Per place: tips that hang below it (-1: not used), how much channel is left below it, its longest child, steps from the root.
+  const used = [...way], load = new Int32Array(n).fill(-1), left = new Float32Array(n), next = new Int32Array(n).fill(-1), depth = new Int32Array(n), main = new Uint8Array(n), wanted = Math.round(tips.length * branch);
+  for (const k of way) { load[k] = 0; main[k] = 1; }
+  for (let i = 0; i < wanted; i++) { const at = used.length; let k = tips[i]; for (; load[k] < 0; k = back[k]) { load[k] = 0; used.push(k); } for (let p = at, q = used.length - 1; p < q; p++, q--) { const t = used[p]; used[p] = used[q]; used[q] = t; } for (k = tips[i]; k >= 0; k = k === root ? -1 : back[k]) load[k]++; }
+  // A branch thins towards its own tip.
+  for (let i = used.length - 1; i > 0; i--) { const k = used[i], b = back[k]; left[b] = Math.max(left[b], left[k] + far[k] - far[b]); }
+  for (let i = used.length - 1; i > 0; i--) { const k = used[i], b = back[k], m = next[b]; if (m < 0 || left[k] >= left[m]) next[b] = k; }
+  for (let i = 1; i < way.length; i++) next[way[i - 1]] = way[i];
   // Kinks are how far each place sits from its neighbours' middle: jag 0 irons them out, over 1 sharpens them.
-  const at = new Map<number, number[]>(used.map(k => [k, [tree.x[k], tree.y[k], tree.z[k]]])), flat = new Map(at), next = new Map<number, number>();
-  for (let i = used.length - 1; i > 0; i--) { const k = used[i], b = back[k], m = next.get(b); if (m === undefined || left.get(k)! >= left.get(m)!) next.set(b, k); }
-  for (let i = 1; i < way.length; i++) next.set(way[i - 1], way[i]);
-  for (let pass = 0; pass < 5; pass++) for (const k of used) { const b = back[k], m = next.get(k); if (b < 0 || k === root || k === foot || m === undefined) continue; const p = flat.get(b)!, q = flat.get(m)!, o = flat.get(k)!; flat.set(k, o.map((v, i) => v * .4 + (p[i] + q[i]) * .3)); }
-  const end = at.get(foot)!, place = (k: number): number[] => { if (k === root) return [0, 0, 0]; if (k === foot) return [0, 1, 0]; const a = at.get(k)!, f = flat.get(k)!, p = a.map((v, i) => f[i] + (v - f[i]) * jag * 1.15), t = p[1] / end[1]; return [p[0] - end[0] * t, t, p[2] - end[2] * t]; };
-  const spot = new Map(used.map(k => [k, place(k)])), main = new Set(way), whole = far[foot], most = Math.max(1, wanted), random = createRandom(seed + 5), out: number[] = [], glow: number[] = [];
-  const power = (k: number) => main.has(k) ? (fan ? 1 - .6 * far[k] / whole : 1) : Math.min(.62, (.10 + .75 * Math.sqrt(load.get(k)! / most)) * Math.min(1, .35 + (left.get(k) ?? 0) * 9));
-  for (const k of used) {
-    if (k === root) continue; const b = back[k], a = spot.get(b)!, c = spot.get(k)!, long = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), s = far[b] / whole, e = far[k] / whole, p = power(k), q = main.has(k) ? p : b === root || main.has(b) ? p : power(b);
-    // One more kink inside every step hides the field's own size.
-    const push = () => (random() - .5) * long * .42 * jag, m = [(a[0] + c[0]) / 2 + push(), (a[1] + c[1]) / 2 + push(), (a[2] + c[2]) / 2 + push()], h = (s + e) / 2;
-    out.push(...a, ...m, s, h, (q * 3 + p) / 4, ...m, ...c, h, e, (q + p * 3) / 4);
-  }
+  const smooth = (raw: Float32Array) => { const flat = raw.slice(); for (let pass = 0; pass < 5; pass++) for (const k of used) { const m = next[k]; if (k !== root && k !== foot && m >= 0) flat[k] = flat[k] * .4 + (flat[back[k]] + flat[m]) * .3; } for (const k of used) flat[k] += (raw[k] - flat[k]) * jag * 1.15; return flat; };
+  const x = smooth(tree.x), y = smooth(tree.y), z = smooth(tree.z), ex = tree.x[foot], ey = tree.y[foot], ez = tree.z[foot];
+  for (const k of used) { const t = y[k] / ey; x[k] -= ex * t; z[k] -= ez * t; y[k] = t; }
+  x[root] = y[root] = z[root] = x[foot] = z[foot] = 0; y[foot] = 1;
+  const whole = far[foot], most = Math.max(1, wanted), random = createRandom(seed + 5), power = (k: number) => main[k] ? (fan ? 1 - .6 * far[k] / whole : 1) : Math.min(.62, (.10 + .75 * Math.sqrt(load[k] / most)) * Math.min(1, .35 + left[k] * 9));
+  for (const k of used) if (k !== root) depth[k] = depth[back[k]] + 1;
   // The glow follows every few steps: a wide glow on each small kink would be drawn hundreds of times over.
-  const depth = new Map<number, number>([[root, 0]]); for (const k of used) if (k !== root) depth.set(k, depth.get(back[k])! + 1);
-  for (const k of used) if (k !== root && (depth.get(k)! % GLOW === 0 || !next.has(k))) { let b = back[k]; while (b !== root && depth.get(b)! % GLOW) b = back[b]; glow.push(...spot.get(b)!, ...spot.get(k)!, far[b] / whole, far[k] / whole, -power(k)); }
-  out.push(...glow); return { segments: new Float32Array(out), count: out.length / BOLT_STRIDE };
+  const glow = used.filter(k => k !== root && (depth[k] % GLOW === 0 || next[k] < 0)), count = (used.length - 1) * 2 + glow.length, out = new Float32Array(count * BOLT_STRIDE); let o = 0;
+  const put = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, s: number, e: number, p: number) => { out[o++] = ax; out[o++] = ay; out[o++] = az; out[o++] = bx; out[o++] = by; out[o++] = bz; out[o++] = s; out[o++] = e; out[o++] = p; };
+  for (const k of used) {
+    if (k === root) continue; const b = back[k], long = Math.hypot(x[k] - x[b], y[k] - y[b], z[k] - z[b]), s = far[b] / whole, e = far[k] / whole, h = (s + e) / 2, p = power(k), q = main[k] || main[b] ? p : power(b);
+    // One more kink inside every step hides the field's own size.
+    const push = () => (random() - .5) * long * .42 * jag, mx = (x[b] + x[k]) / 2 + push(), my = (y[b] + y[k]) / 2 + push(), mz = (z[b] + z[k]) / 2 + push();
+    put(x[b], y[b], z[b], mx, my, mz, s, h, (q * 3 + p) / 4); put(mx, my, mz, x[k], y[k], z[k], h, e, (q + p * 3) / 4);
+  }
+  for (const k of glow) { let b = back[k]; while (b !== root && depth[b] % GLOW) b = back[b]; put(x[b], y[b], z[b], x[k], y[k], z[k], far[b] / whole, far[k] / whole, -power(k)); }
+  return { segments: out, count };
 }
 
 /** Where a strike is in its life, from when it starts (0) to when the next one may (1): how far it has grown, and how bright it is. */
@@ -101,7 +105,7 @@ export function strikeLight(age: number, linger: number): { grown: number; light
 type Point = [number, number, number];
 export interface Strike { from: Point; to: Point; bow: Point; age: number; /** 0 to 1, its own colour and shape. */ own: number; pick: number; around: number }
 /** Different bolts a loop can use. */
-const PICKS = 24;
+export const PICKS = 24;
 /** How far the eye stands off, in frame heights. */
 const NEAR = 2.2;
 

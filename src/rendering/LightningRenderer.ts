@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Layer } from '../shared/types';
-import { BOLT_STRIDE, cloudLamp, growBolt, growTree, strikeLight, strikesOf, type BoltTree } from '../core/lightning';
+import { BOLT_STRIDE, PICKS, cloudLamp, growBolt, growTree, strikeLight, strikesOf, type BoltTree } from '../core/lightning';
 import { createRandom } from '../meridian/random';
 import { BloomPyramid, lightTarget } from './bloom';
 import { fullscreenVertex } from './shaders';
@@ -78,13 +78,17 @@ export class LightningRenderer {
       }`, this.own, { ...ADD_LIGHT, blendEquation: THREE.MaxEquation }));
     this.cloudMaterial = this.stage.material(fullscreenVertex, cloudFragment, this.lamps, { depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   }
+  private field(pick: number, seed: number, fan: boolean): string { return `${pick},${seed},${fan}`; }
+  private tree(pick: number, seed: number, fan: boolean): BoltTree {
+    const key = this.field(pick, seed, fan); let tree = this.trees.get(key);
+    if (!tree) { this.trees.set(key, tree = growTree(seed * 97 + pick * 7919 + 1, fan)); if (this.trees.size > KEPT * 2) this.trees.delete(this.trees.keys().next().value!); }
+    return tree;
+  }
   private bolt(pick: number, jag: number, branch: number, seed: number, fan: boolean): THREE.InstancedBufferGeometry {
     jag = Math.round(jag * 25) / 25; branch = Math.round(branch * 20) / 20;
     const key = [pick, jag, branch, seed, fan].join(), kept = this.bolts.get(key);
     if (kept) { this.bolts.delete(key); this.bolts.set(key, kept); return kept; }
-    const grain = seed * 97 + pick * 7919 + 1, field = `${grain},${fan}`; let tree = this.trees.get(field);
-    if (!tree) { this.trees.set(field, tree = growTree(grain, fan)); if (this.trees.size > KEPT) this.trees.delete(this.trees.keys().next().value!); }
-    const { segments, count } = growBolt(grain, jag, branch, tree, fan), buffer = new THREE.InstancedInterleavedBuffer(segments, BOLT_STRIDE), g = new THREE.InstancedBufferGeometry();
+    const { segments, count } = growBolt(seed * 97 + pick * 7919 + 1, jag, branch, this.tree(pick, seed, fan), fan), buffer = new THREE.InstancedInterleavedBuffer(segments, BOLT_STRIDE), g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
     ['aFrom', 'aTo', 'aAlong'].forEach((name, i) => g.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 3, i * 3)));
     g.setIndex([0, 1, 2, 2, 1, 3]); g.instanceCount = count;
@@ -93,7 +97,7 @@ export class LightningRenderer {
     return g;
   }
   draw(renderer: THREE.WebGLRenderer, layer: Layer, localPhase: number, width: number, height: number, draw: Draw): THREE.Texture {
-    const p = layer.params, own = this.own; this.stage.set(layer, localPhase, width, height);
+    const p = layer.params, own = this.own, before = this.trees.size; this.stage.set(layer, localPhase, width, height);
     const strikes = strikesOf(p, p.motion > 0 ? localPhase / (Math.PI * 2) : undefined, width / height * p.scale);
     const lit = strikes.map(s => ({ s, ...strikeLight(s.age, p.boltLinger) })).sort((a, b) => b.light - a.light);
     const form = Math.round(p.boltForm);
@@ -111,6 +115,8 @@ export class LightningRenderer {
         (this.mesh.material as THREE.ShaderMaterial).uniformsNeedUpdate = true; one();
       }
     });
+    // Bolts still to come are grown one a frame, ahead of their strike. What a frame shows never waits on this or changes with it.
+    if (this.trees.size === before && before < KEPT * 2) for (let pick = 0; pick < PICKS; pick++) if (!this.trees.has(this.field(pick, p.seed % 1_000_003, form === 3))) { this.tree(pick, p.seed % 1_000_003, form === 3); break; }
     this.wide = this.bloom.render(texture, width, height, draw);
     return texture;
   }
@@ -192,7 +198,7 @@ void main(){
   float down=max(line-p.y,.0015),far=.045/down;vec2 w=vec2(p.x*far*2.6,far*9.);
   float swell=wrapNoise(w*vec2(.9,1.)+vec2(0.,-32.*time),vec2(4096.,32.))-.5,chop=wrapNoise(w*vec2(2.6,3.1)+vec2(0.,-64.*time),vec2(4096.,64.))-.5,fine=wrapNoise(w*vec2(7.,8.)+vec2(0.,-128.*time),vec2(4096.,128.))-.5;
   // Too fine to see far out, where the sea turns to one even sheen.
-  float seen=1.-smoothstep(.25,1.1,fwidth(w.y)),lean=(swell*.8+chop*.9+fine*.8)*seen,glint=smoothstep(.10,.62,lean+.12)*2.2+.18;
+  float seen=1.-smoothstep(.25,1.1,fwidth(p.y)*.405/(down*down)),lean=(swell*.8+chop*.9+fine*.8)*seen,glint=smoothstep(.10,.62,lean+.12)*2.2+.18;
   vec2 q=vec2(p.x+(chop+fine)*.05*seen+swell*.05,line+down*.55+.02);vec2 at=boltScreen(q);
   vec3 shine=boltNear(at)*.55+boltFar(at)*.16+boltNear(boltScreen(vec2(p.x+(chop+fine)*.02*seen,line+.03+down*.2)))*.5*smoothstep(.10,.5,lean+.1);if(uBoltCloud>0.)shine+=boltCloud(boltScreen(vec2(p.x,.12+down*.6))).rgb*uBoltCloud*.55;
   vec3 water=shine*mix(.5,glint,seen)*sea*mix(1.,.45,clamp(down*2.4,0.,1.));
