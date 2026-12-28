@@ -25,8 +25,9 @@ const KIND_NAMES: Record<string, string> = { texturecuts: 'Texture Cuts', glitch
 const WAVES: Partial<Record<string, (p: Record<string, number>) => number>> = { dotlattice: p => Math.abs(p.dotPulse), louvre: p => Math.abs(p.totemCycle), chromablocks: p => Math.max(8 * Math.abs(p.barScroll) + (p.barFade > 0 && p.barSwell > 0 ? 3 : 0), 8 * Math.abs(p.barSlide), 16 * Math.abs(p.barTravel), p.barSteps, p.barPulse > 0 ? p.barHits : 0),
   solidlight: p => p.rayChase > 0 ? Math.abs(p.rayChases) : 0, cathedral: p => p.navePulse > 0 ? Math.abs(p.naveRuns) : 0, fracture: p => p.shardAmount > 0 ? p.shardBeats : 0,
   iris: p => Math.max(p.eyeBlinks, p.eyeRows > 1 ? 0 : Math.abs(p.eyeDive), p.eyePulse > 0 ? p.eyePulses : 0), eventhorizon: p => p.holePulse > 0 ? Math.abs(p.holePulses) : 0,
-  infinity: p => p.infPulse > 0 ? Math.abs(p.infPulses) : 0, ferro: p => p.ferroPulse > 0 ? p.ferroPulses : 0, lightning: p => p.boltStrikes, swarm: p => p.swarmBurst > 0 ? p.swarmBursts : 0 };
-const KIND_LABEL: Record<string, string> = { dotlattice: 'Dot Lattice', louvre: 'Louvre Totem', chromablocks: 'Chroma Blocks', moire: 'Moiré', solidlight: 'Solid Light', cathedral: 'Cathedral', fracture: 'Fracture', iris: 'Iris', eventhorizon: 'Event Horizon', infinity: 'Infinity', ferro: 'Ferrofluid', lightning: 'Lightning', swarm: 'Swarm' };
+  infinity: p => p.infPulse > 0 ? Math.abs(p.infPulses) : 0, ferro: p => p.ferroPulse > 0 ? p.ferroPulses : 0, lightning: p => p.boltStrikes, swarm: p => p.swarmBurst > 0 ? p.swarmBursts : 0,
+  corridor: p => p.hallPulse > 0 ? Math.abs(p.hallPulses) : 0, voxels: p => p.voxBurst > 0 ? p.voxBursts : 0 };
+const KIND_LABEL: Record<string, string> = { dotlattice: 'Dot Lattice', louvre: 'Louvre Totem', chromablocks: 'Chroma Blocks', moire: 'Moiré', solidlight: 'Solid Light', cathedral: 'Cathedral', fracture: 'Fracture', iris: 'Iris', eventhorizon: 'Event Horizon', infinity: 'Infinity', ferro: 'Ferrofluid', lightning: 'Lightning', swarm: 'Swarm', corridor: 'Corridor', voxels: 'Voxels' };
 /** WCAG 2.3.1: no more than three flashes in any second. */
 const MAX_FLASHES = 3;
 const REMINDER = 'The wall dims fast flashing, but this lowers risk and is not a certified test. Check every look by eye before a public show.';

@@ -48,6 +48,8 @@ const INSTRUMENT_GROUPS: Partial<Record<Layer['kind'], string>> = {
   medusa: 'Swim=medusaPulse medusaPulses medusaSway medusaRise medusaTurn|Body=medusaCount medusaSize medusaBell medusaFrill medusaTilt|Threads=medusaTentacles medusaArms medusaLength|Light=medusaGlow medusaVeins medusaHeart medusaSpark medusaSparks medusaWater|Colour=medusaHues medusaCycle',
   lightning: 'Bolt=boltForm boltCount boltReach boltSpread boltWidth boltJag boltBranch|Motion=boltStrikes boltLinger boltCrawl boltTurn|Light=boltLight boltGlow boltCloud boltSea|Colour=boltHues boltCycle',
   swarm: 'Form=swarmFrom swarmTo swarmMorphs swarmStagger|Motion=swarmFlow swarmBurst swarmBursts swarmTurn|View=swarmNear swarmTilt swarmFocus|Sparks=swarmCount swarmSize swarmTrail swarmLight|Colour=swarmHues swarmCycle',
+  corridor: 'Drawing=hallForm hallSize hallMove hallMoves|Hallway=hallRate hallCount hallSpeed hallAim hallLook hallBend hallTwist|Frame=hallWide hallFrame hallWave hallWaves|Line=hallWidth hallRough hallDust hallSolid|Light=hallLight hallPulse hallPulses|Colour=hallHues hallCycle',
+  voxels: 'Shape=voxForm voxSize voxMove voxMoves voxTurn voxBurst voxBursts|Tiles=voxTile voxTiles voxCount voxGrid|View=voxNear voxTilt voxSway|Room=voxRoom voxWide voxFlow voxLoose voxWave|Colour=voxLight voxTint voxSpark voxHues voxCycle',
 };
 
 /** An effect with a handful of settings, all of one sort, needs no groups. */

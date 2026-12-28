@@ -5,7 +5,7 @@ import { FLUTE_TIERS } from './flutes';
 import { MOIRE_TIERS } from './moire';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -422,6 +422,56 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('swarmLight','Light',0,4,.01,1,'Material','Brightness of the sparks.'),
   q('swarmHues','Colour spread',0,2,.01,.8,'Material','How far the colours run from the middle outwards.'),
   q('swarmCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ corridor:[...unitCommon(),
+  q('hallForm','Shape',0,5,1,0,'Shape','What is drawn: a dancer, a crowd, a ring, a star, an arch or a heart.'),
+  q('hallSize','Size',.2,2,.01,.85,'Shape','Size of the drawing.'),
+  q('hallMove','Dance',0,1.5,.01,1,'Motion','How far the drawing moves. Link this to the bass.'),
+  q('hallMoves','Moves',1,16,1,4,'Motion','Times it moves per loop.'),
+  q('hallRate','Sink or rush',-240,240,1,90,'Motion','Drawings left behind per loop. Above 0 they sink away, below 0 they rush at you.'),
+  q('hallCount','Drawings',4,40,1,32,'Shape','How many hang in the hallway.'),
+  q('hallSpeed','Space between',.01,.6,.005,.12,'Shape','Distance from one drawing to the next.'),
+  q('hallWide','Frame shape',.4,3.6,.01,1.74,'Shape','From a narrow door to a wide screen.'),
+  q('hallFrame','Frame',0,1.5,.01,.8,'Material','Light in the frames that make the hallway.'),
+  q('hallWave','Frame waves',0,1.5,.01,.2,'Motion','Shakes the frames like a string. Link this to the bass.'),
+  q('hallWaves','Waves',0,24,1,6,'Motion','Times the shaking repeats per loop.'),
+  q('hallLook','Look around',0,1,.01,.4,'Motion','Moves you from side to side once per loop.'),
+  q('hallAim','Aim',-1,1,.005,0,'Shape','Where the far end is, left or right.'),
+  q('hallBend','Bend',0,1.5,.01,.1,'Shape','Bends the hallway on its way.'),
+  q('hallTwist','Twist',-1,1,.005,0,'Shape','Turns the drawings as they go.'),
+  q('hallSolid','Solid bodies',0,1,.01,.5,'Material','Near drawings hide the ones behind them.'),
+  q('hallWidth','Line width',0,1,.01,.4,'Material','Width of the lines.'),
+  q('hallRough','Roughness',0,1.5,.01,.4,'Material','Far lines wander.'),
+  q('hallDust','Dust',0,1,.01,.45,'Material','Far lines fall apart into dust.'),
+  q('hallPulse','Pulse',0,1,.01,0,'Motion','Sends waves of light down the hallway.'),
+  q('hallPulses','Pulses',-16,16,1,4,'Motion','Waves of light per loop, away or towards you.'),
+  q('hallLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
+  q('hallHues','Colour spread',0,2,.01,.7,'Material','How far the colours run into the distance.'),
+  q('hallCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ voxels:[...unitCommon(),
+  q('voxForm','Shape',0,6,1,1,'Shape','What stands in the room: nothing, a dancer, a ball, a ring, a knot, a box or towers.'),
+  q('voxSize','Size',.2,2,.01,1,'Shape','Size of it.'),
+  q('voxMove','Dance',0,1.5,.01,1,'Motion','How far it moves. Link this to the bass.'),
+  q('voxMoves','Moves',1,16,1,4,'Motion','Times it moves per loop.'),
+  q('voxTurn','Turns',-4,4,1,0,'Motion','Whole turns per loop.'),
+  q('voxGrid','Grid',0,1,.01,1,'Shape','Tiles click from place to place on a grid, or glide.'),
+  q('voxCount','Detail',1,5,1,3,'Shape','From three thousand tiles to forty-eight thousand.'),
+  q('voxTile','Tile',0,2,1,0,'Shape','Outlined squares, round dots or dashes.'),
+  q('voxTiles','Tile size',.3,2,.01,1,'Shape','Size of each tile.'),
+  q('voxNear','Distance',.6,4,.01,1.5,'Shape','How far away it stands.'),
+  q('voxTilt','Look down',-1,1,.005,.05,'Shape','Raises or lowers your view.'),
+  q('voxSway','Sway',0,1.5,.01,.35,'Motion','Carries you from side to side once per loop.'),
+  q('voxRoom','Room',0,2,.01,.8,'Material','Light on the walls of tiles.'),
+  q('voxWide','Room width',.5,3,.01,1.78,'Shape','From a shaft to a wide hall.'),
+  q('voxFlow','Flow',-120,120,1,24,'Motion','Rows of tiles that pass per loop, towards you or away.'),
+  q('voxLoose','Loose tiles',0,1,.01,.4,'Shape','Tiles that have come off the walls.'),
+  q('voxWave','Wall waves',0,1.5,.01,.3,'Motion','Swells that run down the walls.'),
+  q('voxBurst','Burst',0,2,.01,0,'Motion','Blows it apart. Link this to the kick.'),
+  q('voxBursts','Bursts',1,16,1,4,'Motion','Bursts per loop.'),
+  q('voxSpark','White tiles',0,1,.01,.3,'Material','How many tiles are nearly white.'),
+  q('voxLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
+  q('voxTint','Shape colour',0,1,.005,.4,'Material','Which colour of the palette the shape takes, so it stands out from the room.'),
+  q('voxHues','Colour spread',0,2,.01,1,'Material','How far the colours run into the distance.'),
+  q('voxCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -476,6 +526,8 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  medusa:[],
  lightning:[],
  swarm:[],
+ corridor:[],
+ voxels:[],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -519,10 +571,12 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='iris'){const dive=v.eyeRows<2&&v.eyeDive!==0;hide(v.eyeRows<2,'eyeTogether');hide(v.eyeRows>1,'eyeDive');hide(dive,'eyeLid','eyeBlinks','eyeShine','eyeInside','eyeWhite','eyeVeins');hide(dive||!on('eyeLook'),'eyeGlances');hide(!on('eyePulse'),'eyePulses');hide(!on('eyeWhite'),'eyeVeins');}
  if(kind==='infinity'){hide(v.infDash<.5&&!m.infDash,'infRun');hide(!on('infPulse'),'infPulses');hide(!on('infLamps'),'infLamp');hide(v.infLamps<2&&!m.infLamps,'infOrbit');}
  // These four are solid shapes or sparks placed in space, so the flat bends pass them by.
- if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm')hide(true,'stretch','warp','warpScale','twist');
+ if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm'||kind==='voxels')hide(true,'stretch','warp','warpScale','twist');
  if(kind==='ferro'){hide(!on('ferroPulse'),'ferroPulses');hide(v.ferroForm===1,'ferroTurn');hide(v.ferroForm!==2,'ferroClimb');}
  if(kind==='medusa'){hide(v.medusaCount<2&&!m.medusaCount,'medusaRise');hide(!on('medusaSpark'),'medusaSparks');}
  if(kind==='lightning'){hide(v.boltForm>0,'boltSea');hide(v.boltForm!==1,'boltTurn');hide(v.boltForm===1,'boltSpread');}
+ if(kind==='corridor'){hide(!on('hallPulse'),'hallPulses');hide(!on('hallWave'),'hallWaves');}
+ if(kind==='voxels'){hide(!on('voxBurst'),'voxBursts');hide(!on('voxRoom'),'voxWide','voxFlow','voxLoose','voxWave');hide(v.voxForm===0,'voxSize','voxMove','voxMoves','voxTurn','voxGrid','voxCount','voxNear','voxTint');}
  if(kind==='swarm'){hide(v.swarmFrom===v.swarmTo,'swarmMorphs','swarmStagger');hide(!on('swarmMorphs'),'swarmStagger');hide(!on('swarmBurst'),'swarmBursts');}
  if(kind==='eventhorizon'){hide(!on('holePulse'),'holePulses');hide(!on('holeBend'),'holeHalo');}
  if(kind==='chromablocks'){
@@ -760,6 +814,26 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'swarm-cube',name:'Box Burst',palette:['#ffffff','#a8c8ff','#5a8bff','#e0e8ff','#7a5bff','#000206'],params:{swarmFrom:7,swarmTo:7,swarmBurst:1,swarmBursts:4,swarmFlow:.05,swarmTrail:.6,swarmNear:2,swarmCount:4,swarmTilt:.3}},
   {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.75,swarmFocus:.8,swarmCount:2,swarmSize:1.3,swarmFlow:.8,swarmLight:.7}},
   {id:'swarm-flower',name:'Black Dahlia',palette:['#ff2f9a','#c82aff','#ff6a4a','#5a2aff','#ff8ac8','#050006'],params:{swarmFrom:8,swarmTo:8,swarmTilt:.75,swarmNear:1.45,swarmCount:5,swarmFlow:.12,swarmTurn:1,swarmLight:1.1,swarmHues:1.2}},
+ ]},
+ {kind:'corridor',name:'Corridor',description:'Drawings in light that sink into an endless hallway',palette:['#ffffff','#dfe8ff','#a8c4ff','#6f9bff','#f4f8ff','#000000'],looks:[
+  {id:'hall-white',name:'White Line',params:{glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'hall-blue',name:'Blue Hour',palette:['#8ff0ff','#1fb6ff','#1f6bff','#3a3bff','#b9f3ff','#000206'],params:{hallForm:1,hallSize:.95,hallDust:.6,hallSolid:.35,hallLook:.6,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'hall-fan',name:'Fan',palette:['#ff3d2e','#ff9a1f','#ff2f8a','#8a2bff','#ffd24a','#060103'],params:{hallCount:40,hallRate:200,hallSpeed:.035,hallSolid:.1,hallFrame:0,hallDust:.2,hallRough:.15,hallHues:1,hallMove:1.3,hallAim:.35,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'hall-worm',name:'Worm Hole',palette:['#22e6ff','#2a6bff','#a03bff','#ff2fa8','#ff7a4d','#02010a'],params:{hallForm:2,hallSize:1.9,hallFrame:0,hallCount:40,hallSpeed:.17,hallBend:.55,hallLook:.8,hallHues:.8,hallRate:-90,hallSolid:0,hallMove:1.4,hallRough:.2,hallDust:.25,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'hall-gate',name:'Procession',palette:['#ffd9a0','#ff9a3a','#ff5a2a','#c22a4a','#fff0d6','#040201'],params:{hallForm:4,hallSize:1.15,hallWide:1.75,hallRate:-48,hallSpeed:.2,hallFrame:0,hallCount:40,hallAim:.1,hallMove:.25,hallMoves:2,hallSolid:0,hallWidth:.5,hallDust:.3,hallPulse:.6,hallPulses:-4,hallHues:.75,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'hall-star',name:'Star Shaft',palette:['#c8ff3a','#3affa0','#1fd0ff','#3a5bff','#f0ffb0','#000301'],params:{hallForm:3,hallSize:1.7,hallTwist:.6,hallRate:60,hallSpeed:.14,hallFrame:0,hallSolid:0,hallMoves:2,hallHues:.8,hallDust:.3,hallCount:40,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'hall-heart',name:'Heartbeat',palette:['#ff2f5a','#ff6a8a','#c81a5a','#7a1aa8','#ffb0c0','#050003'],params:{hallForm:5,hallSize:.95,hallMoves:8,hallRate:120,hallSpeed:.16,hallFrame:.35,hallSolid:0,hallDust:.25,hallHues:.8,hallLook:.5,hallWidth:.5,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'hall-signal',name:'Signal Room',palette:['#ffffff','#ff4a3a','#ffffff','#3ad0ff','#ffe0d8','#000000'],params:{hallSize:.8,hallFrame:1.2,hallWave:1.1,hallWaves:12,hallRate:120,hallSpeed:.1,hallCount:40,hallPulse:.5,hallPulses:4,hallDust:.3,hallHues:.8,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+ ]},
+ {kind:'voxels',name:'Voxels',description:'A room and a dancer built from square tiles',palette:['#ff2b3a','#ff5a4a','#8ff5ec','#35d6cf','#1c8f9c','#040101'],looks:[
+  {id:'vox-red',name:'Red Room',params:{voxTint:.42,voxSize:1.02,voxNear:1.35,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'vox-mint',name:'Mint Ghost',palette:['#7dffd0','#33e0b0','#c8ffee','#12a08a','#0b7f83','#000403'],params:{voxTile:2,voxTiles:1.25,voxCount:4,voxTint:.35,voxRoom:.35,voxLoose:.2,voxSpark:.45,voxNear:1.3,voxHues:.6,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'vox-ball',name:'Planet',palette:['#ffb03a','#ff5a1a','#ff2a6a','#7a3bff','#2a8bff','#040106'],params:{voxForm:2,voxTurn:1,voxSize:1.1,voxMove:1.1,voxMoves:2,voxTint:.05,voxRoom:.45,voxFlow:-24,voxHues:1.1,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'vox-ring',name:'Stargate',palette:['#22e6ff','#2a7bff','#8a4bff','#ff4fd8','#b0f4ff','#010208'],params:{voxForm:3,voxSize:1.2,voxMove:1.2,voxTurn:0,voxFlow:60,voxWave:.8,voxTint:.6,voxRoom:.6,voxHues:1.2,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'vox-knot',name:'Pixel Knot',palette:['#ff4fd8','#ff7a4d','#ffd24a','#8a4bff','#3ac8ff','#050108'],params:{voxForm:4,voxTurn:1,voxSize:1.25,voxGrid:1,voxRoom:.4,voxTint:0,voxTilt:.2,voxMoves:2,voxHues:1.4,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'vox-box',name:'Box Burst',palette:['#ffffff','#9ac4ff','#4a7bff','#2a3fd8','#e0ecff','#000105'],params:{voxForm:5,voxTurn:1,voxBurst:.55,voxBursts:4,voxMove:.4,voxSize:.95,voxNear:1.8,voxTint:.1,voxTilt:.25,voxRoom:.5,voxHues:.8,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'vox-towers',name:'Night City',palette:['#ffe14d','#ff8a2a','#ff3a6a','#5a3bff','#1fc8ff','#02020a'],params:{voxForm:6,voxSize:1.15,voxTilt:.35,voxTurn:1,voxRoom:.35,voxMoves:8,voxNear:2,voxTint:0,voxCount:5,voxHues:1.3,voxLoose:.2,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'vox-empty',name:'Fast Lane',palette:['#ff3a2a','#ff9a2a','#ffffff','#2ad0ff','#2a5bff','#020103'],params:{voxForm:0,voxFlow:-110,voxRoom:1.3,voxWave:1,voxLoose:.7,voxSway:.6,voxSpark:.45,voxHues:1.3,glowMix:.3,glowThreshold:.5,glowSize:.4}},
  ]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
