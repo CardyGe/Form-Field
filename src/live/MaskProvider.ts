@@ -8,8 +8,8 @@
 export interface Mask { data: Uint8Array; width: number; height: number; frameId: number }
 export type PeopleStatus = { state: 'loading' } | { state: 'running'; ms: number } | { state: 'failed'; reason: string } | { state: 'behind' };
 export interface MaskProvider {
-  /** Offers a frame. Ignored while the previous one is still being worked on. */
-  submit(frame: HTMLVideoElement | HTMLCanvasElement, frameId: number): void;
+  /** Offers a frame. False: not taken, because the previous one is still being worked on; offer again. */
+  submit(frame: HTMLVideoElement | HTMLCanvasElement, frameId: number): boolean | void;
   latest(): Mask | null;
   readonly status: PeopleStatus;
   /** A mask arrived within the last READY_MS. */

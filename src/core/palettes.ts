@@ -3,6 +3,8 @@
  * ground in slot 6. Taken from the reference recordings (neon on black,
  * complementary pairs such as yellow/cyan, magenta/orange and lime/violet).
  */
+/** Newest to oldest: ember, rose, magenta, violet, electric blue. */
+export const AFTERIMAGE = ['#ff8a1f', '#ff3d7a', '#ff1fb4', '#8a5bff', '#2a8cff', '#020106'];
 export const NEON_STRATA = ['#ff2e93', '#ffe600', '#00e5ff', '#7a2cff', '#39ff14', '#0b0614'];
 export const ACID_DRIP = ['#b6ff00', '#ffef00', '#ff3cac', '#2de2e6', '#ff8a00', '#120024'];
 export const POP_PORTAL = ['#00f0ff', '#ff00a8', '#fff200', '#00ff6a', '#7b00ff', '#05010f'];
@@ -38,7 +40,7 @@ export const CRIMSON_TEAL = ['#ff174d', '#00e0c6', '#ffb3c1', '#009e94', '#ffef5
 /** The palette picker, in the order it shows them. Every entry is five inks and a ground. */
 export const PALETTE_LIBRARY: { name: string; colors: string[] }[] = [
   { name: 'Neon Strata', colors: NEON_STRATA }, { name: 'Acid Drip', colors: ACID_DRIP }, { name: 'Pop Portal', colors: POP_PORTAL },
-  { name: 'Hot Signal', colors: HOT_SIGNAL }, { name: 'Lime Violet', colors: LIME_VIOLET }, { name: 'Electric', colors: ELECTRIC },
+  { name: 'Hot Signal', colors: HOT_SIGNAL }, { name: 'Afterimage', colors: AFTERIMAGE }, { name: 'Lime Violet', colors: LIME_VIOLET }, { name: 'Electric', colors: ELECTRIC },
   { name: 'Candy', colors: CANDY }, { name: 'Solar', colors: SOLAR }, { name: 'Cyan Yellow', colors: CYAN_YELLOW }, { name: 'Pour', colors: POUR },
   { name: 'Laser Garden', colors: LASER_GARDEN }, { name: 'Ultraviolet', colors: ULTRAVIOLET }, { name: 'Molten', colors: MOLTEN },
   { name: 'Toxic', colors: TOXIC }, { name: 'Deep Reef', colors: DEEP_REEF }, { name: 'Bubblegum', colors: BUBBLEGUM },

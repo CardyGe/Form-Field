@@ -15,6 +15,8 @@ import type { MidimixStatus } from '../morphogen/midimix-mode';
 export interface TrackingFeed {
   /** The camera image after mirroring, up to 1280 × 720. Stored as it arrives (sRGB values). In Reverse, light falling away from people instead: the camera sees the picture itself. */
   readonly camera: THREE.Texture;
+  /** The camera picture the newest people were found in, a moment older than `camera`: cut somebody out of this one and the edge fits. */
+  readonly found: THREE.Texture;
   /** 320 × 180. rg: movement in uv per camera frame. b: strength 0..1. The interaction box is already applied. */
   readonly flow: THREE.Texture;
   /** True on display frames where a new camera frame was analysed. */

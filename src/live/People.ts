@@ -62,7 +62,7 @@ export class People {
     this.remember = passes.material(memoryFragment, { uMemory: { value: null }, uLuma: { value: null }, uGlobal: { value: this.globalTarget.texture }, uRate: { value: 1 } });
     this.output = passes.target(...PEOPLE_SIZE);
     this.room = passes.target(...PEOPLE_SIZE);
-    this.align = passes.material(alignFragment, { uRaw: { value: null }, uPrevious: { value: null }, uMirror: { value: 1 }, uWarp: { value: new THREE.Matrix3() }, uCrop: { value: new THREE.Vector2(1, 1) } });
+    this.align = passes.material(alignFragment, { uRaw: { value: null }, uPrevious: { value: null }, uMirror: { value: 1 }, uWarp: { value: new THREE.Matrix3() }, uCrop: { value: new THREE.Vector2(1, 1) }, uFollow: { value: .5 } });
     this.time = passes.material(stillFragment, { uStill: { value: null }, uFlow: { value: null }, uLuma: { value: null }, uMemory: { value: null }, uMask: { value: null }, uGlobal: { value: this.globalTarget.texture }, uStep: { value: 0 }, uStillTexel: { value: new THREE.Vector2(1 / STILL_SIZE[0], 1 / STILL_SIZE[1]) },
       uTexel: { value: new THREE.Vector2(2 / flowSize[0], 2 / flowSize[1]) }, uLumaTexel: { value: new THREE.Vector2(1 / lumaSize[0], 1 / lumaSize[1]) },
       uAny: { value: ANY_MOVEMENT }, uDeliberate: { value: DELIBERATE_MOVEMENT } });
@@ -94,6 +94,8 @@ export class People {
       const u = this.align.uniforms;
       u.uRaw.value = this.raw; u.uPrevious.value = this.smoothed.read.texture;
       u.uMirror.value = mirrored(settings) ? 1 : 0; u.uWarp.value = inputs.warp; (u.uCrop.value as THREE.Vector2).copy(inputs.crop);
+      // The black and white body shows its cut: an arm must not be in two places at half strength.
+      u.uFollow.value = settings.look === 'signal' ? .5 + .38 * settings.signal.ink : .5;
       this.passes.draw(this.align, this.smoothed.write);
       this.smoothed.swap();
       this.haveMask = true; this.masks++;

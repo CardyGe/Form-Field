@@ -13,7 +13,7 @@ import { Group } from './rack/PanelDevice';
 import { MorphogenPanel } from './MorphogenPanel';
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 import type { ReactivityEngine } from '../react/engine';
-import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, SOLAR } from '../core/palettes';
+import { ACID_DRIP, AFTERIMAGE, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, SOLAR } from '../core/palettes';
 import { MeridianLiveControls } from './MeridianLiveControls';
 import { STRATA_SHAPES } from '../rendering/strata';
 import { isLibrary, libraryLook, startValues, type LibraryControl, type LibraryKind, type LibrarySettings } from '../live/library';
@@ -21,8 +21,8 @@ import { RING_TIERS } from '../core/rings';
 import { KALEIDOSCOPE_SYMMETRIES } from './kaleidoscope-controls';
 import { paletteAccent } from './rack/device-look';
 
-const POSE_CONTROLS: SignalKey[] = ['poseEcho', 'poseCount', 'poseSpacing', 'poseFill'];
-const PALETTES: [string, string[]][] = [['Hot Signal', HOT_SIGNAL], ['Neon Strata', NEON_STRATA], ['Acid Drip', ACID_DRIP], ['Pop Portal', POP_PORTAL],
+const POSE_CONTROLS: SignalKey[] = ['poseEcho', 'poseCount', 'poseSpacing', 'poseFill', 'poseBreak', 'poseGrow'];
+const PALETTES: [string, string[]][] = [['Hot Signal', HOT_SIGNAL], ['Afterimage', AFTERIMAGE], ['Neon Strata', NEON_STRATA], ['Acid Drip', ACID_DRIP], ['Pop Portal', POP_PORTAL],
   ['Lime Violet', LIME_VIOLET], ['Electric', ELECTRIC], ['Candy', CANDY], ['Solar', SOLAR], ['Cyan Yellow', CYAN_YELLOW]];
 
 type Update = (change: (value: LiveSettings) => LiveSettings) => void;
@@ -161,9 +161,9 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           {RELIEF_CONTROLS.map(c => <Slider key={c.key} label={c.label} value={s.relief[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default}
             unit={c.key === 'settle' ? ' s' : c.key === 'lightAngle' ? '°' : ''} onChange={value => setRelief({ [c.key]: value })} react={reactFor(`live.relief.${c.key}`)} />)}
         </> : signal ? <>
-          <p className="live-note">Sweep an arm to leave coloured outlines of earlier poses. Hold still to build light, then move to release it.</p>
+          <p className="live-note">Sweep an arm to leave outlines of earlier poses, coloured by their age. Hold still to build light, then move to release it.</p>
           <div className="live-starts" role="group" aria-label="Start from">{SIGNAL_STARTS.map(start =>
-            <button key={start.label} className={`text-button ${Object.entries(start.values).every(([k, v]) => s.signal[k as keyof typeof start.values] === v) ? 'on' : ''}`} onClick={() => { setSignal({ ...start.values, hold: false }); onClear(); }}>{start.label}</button>)}</div>
+            <button key={start.label} className={`text-button ${Object.entries(start.values).every(([k, v]) => s.signal[k as keyof typeof start.values] === v) ? 'on' : ''}`} onClick={() => { setSignal({ ...start.values, hold: false, ...(start.palette ? { palette: [...start.palette] } : {}) }); onClear(); }}>{start.label}</button>)}</div>
           <LiveCheck help="Only people enter the artwork. The room stays black while detection loads."><input aria-label="Remove background" type="checkbox" checked={s.signal.removeBackground} onChange={e => setSignal({ removeBackground: e.target.checked })} />Remove background</LiveCheck>
           <LiveCheck help="Standing still charges the artwork instead of making you disappear."><input aria-label="Keep still poses" type="checkbox" checked={s.signal.keepStill} onChange={e => setSignal({ keepStill: e.target.checked })} />Keep still poses</LiveCheck>
           <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={signalPaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setSignal({ palette: [...found[1]] }); }}>

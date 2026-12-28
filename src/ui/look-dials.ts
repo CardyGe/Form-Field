@@ -8,7 +8,7 @@ import type { PlainDial } from './rack/PanelDevice';
 interface Control { key: string; label: string; min: number; max: number; step: number; default: number; group?: string; section?: string; options?: readonly string[] }
 /** Best first where the list's own order is not that. Left out: what restarts the look or jumps. */
 const FIRST: Partial<Record<LiveSettings['look'], string[]>> = {
-  signal: ['trails', 'poseEcho', 'poseSpacing', 'poseFill'],
+  signal: ['poseEcho', 'poseSpacing', 'poseFill', 'poseBreak', 'poseGrow', 'ink', 'poseCount', 'halo'],
 };
 function controlsOf(s: LiveSettings): Control[] {
   const { look } = s;

@@ -7,10 +7,11 @@ import type { Passes, Pair } from './passes';
 import type { FrameSource, TrackingFeed } from './look';
 import { mirrored, usesDepth, usesPeople, type LiveSettings } from './settings';
 import { bodySlopeFragment, cameraFragment, flowFragment, lumaFragment, smoothFragment, standInFragment, wallSeenFragment, wallShownFragment } from './tracking-shaders';
-import type { MaskProvider, PeopleStatus } from './MaskProvider';
+import type { Mask, MaskProvider, PeopleStatus } from './MaskProvider';
 import type { DepthProvider } from './DepthProvider';
 import { Depth } from './Depth';
 import { People } from './People';
+import { copyFragment } from './people-shaders';
 import { BODY_SIZE, BodyField } from './BodyField';
 import { pictureToCamera } from './wall';
 import { invert } from '../map/homography';
@@ -41,6 +42,11 @@ export class Tracking implements TrackingFeed {
   private readonly frames: Pair;
   private readonly flows: Pair;
   private readonly lumas: Pair;
+  /** read: the picture the newest people were found in. write: the one being looked at now. */
+  private readonly looked: Pair;
+  private readonly keepLooked: THREE.ShaderMaterial;
+  private askedFrame = -1;
+  private foundMask: Mask | null = null;
   private readonly average: THREE.ShaderMaterial;
   private readonly raw: THREE.WebGLRenderTarget;
   private readonly copy: THREE.ShaderMaterial;
@@ -89,6 +95,8 @@ export class Tracking implements TrackingFeed {
 
   constructor(private readonly passes: Passes, private readonly makeProvider?: () => MaskProvider, private readonly makeDepth?: () => DepthProvider) {
     this.frames = passes.pair(...CAMERA_SIZE);
+    this.looked = passes.pair(...CAMERA_SIZE);
+    this.keepLooked = passes.material(copyFragment, { uImage: { value: null } });
     this.flows = passes.pair(...FLOW_SIZE);
     this.lumas = passes.pair(...LUMA_SIZE);
     this.average = passes.material(lumaFragment, { uImage: { value: null } });
@@ -122,6 +130,7 @@ export class Tracking implements TrackingFeed {
   captureRoom(): void { this.peopleStage.captureRoom(); }
 
   get camera(): THREE.Texture { return this.reverse && this.standInTarget ? this.standInTarget.texture : this.frames.read.texture; }
+  get found(): THREE.Texture { return this.reverse ? this.camera : this.looked.read.texture; }
   /** What the camera really sees, for the operator's setup views. */
   get picture(): THREE.Texture { return this.frames.read.texture; }
   get body(): THREE.Texture { return this.wanders ? this.field.inhabited : this.field.texture; }
@@ -221,10 +230,16 @@ export class Tracking implements TrackingFeed {
     const newFrame = this.frameId !== before && this.frameId >= 0;
     // Person finding must never stop Live: if it throws, it is marked failed and Live carries on without it.
     try {
-      if (newFrame && this.element) {
-        const { provider } = this, id = this.epoch * EPOCH + this.frameId, now = performance.now();
-        if (provider instanceof WallShadow) { this.drawSeen(); this.read(this.seen, pixels => provider.see(pixels, id, now)); }
-        else provider.submit(this.element, id);
+      const { provider } = this, id = this.epoch * EPOCH + this.frameId;
+      this.pairFound(provider);
+      if (provider instanceof WallShadow) {
+        const now = performance.now();
+        if (newFrame && this.element) { this.drawSeen(); this.read(this.seen, pixels => provider.see(pixels, id, now)); }
+      } else if (this.element && this.frameId >= 0 && id !== this.askedFrame && provider.submit(this.element, id) !== false) {
+        // Offered until it is taken: waiting for the camera's next frame instead would leave the finder idle half the time.
+        this.askedFrame = id;
+        this.keepLooked.uniforms.uImage.value = this.frames.read.texture; this.passes.draw(this.keepLooked, this.looked.write);
+        this.pairFound(provider);
       }
       this.peopleStage.update(step, { camera: this.camera, flow: this.flow, luma: this.lumas.read.texture, crop: this.crop, warp: this.copy.uniforms.uWarp.value as THREE.Matrix3, fresh: newFrame && this.primed,
         seconds: this.clock, restarted: this.restarts !== restartsBefore }, this.provider, this.epoch * EPOCH, settings);
@@ -232,6 +247,12 @@ export class Tracking implements TrackingFeed {
     } catch (error) {
       this.provider.dispose(); this.provider = new FailedProvider(error);
     }
+  }
+
+  /** A new answer belongs to the picture last handed over. Called before the next one is, so it cannot be drawn over first. */
+  private pairFound(provider: MaskProvider): void {
+    const mask = provider.latest();
+    if (mask && mask !== this.foundMask) { this.foundMask = mask; this.looked.swap(); }
   }
 
   /** After people: the space around them, and in Reverse the movement and the stand-in camera made from it. */
@@ -327,7 +348,7 @@ export class Tracking implements TrackingFeed {
     this.provider?.dispose(); this.provider = null;
     this.depthProvider?.dispose(); this.depthStage?.dispose();
     this.peopleStage.dispose(); this.standInTarget?.dispose();
-    for (const item of [this.frames, this.flows, this.lumas, this.average, this.raw, this.copy, this.measure, this.smooth, this.zero, this.field, this.slope, this.standIn, this.seen, this.shown, this.seeing, this.showing]) item.dispose();
+    for (const item of [this.frames, this.looked, this.keepLooked, this.flows, this.lumas, this.average, this.raw, this.copy, this.measure, this.smooth, this.zero, this.field, this.slope, this.standIn, this.seen, this.shown, this.seeing, this.showing]) item.dispose();
   }
 
   private stillFlow(): void {

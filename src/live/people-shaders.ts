@@ -13,17 +13,17 @@ float box(vec2 p, vec4 b) {
 
 /**
  * A new mask from the model, lined up with Tracking's camera (mirrored and cropped
- * the same way, and flipped: the model's row 0 is the top) and blended half-and-half
- * with the last one to calm flicker.
+ * the same way, and flipped: the model's row 0 is the top) and blended with the last
+ * one to calm flicker: half and half, or less for a look that needs one exact edge.
  */
 export const alignFragment = /* glsl */`
-uniform sampler2D uRaw, uPrevious; uniform vec2 uCrop;
+uniform sampler2D uRaw, uPrevious; uniform vec2 uCrop; uniform float uFollow;
 ${viewGLSL}
 void main() {
   vec2 view = cameraUv(vUv), p = (view - .5) * uCrop + .5;
   // Past the edge of the camera's view there is nobody, rather than its last row stretched.
   float raw = view == clamp(view, 0., 1.) ? texture2D(uRaw, vec2(p.x, 1. - p.y)).r : 0.;
-  gl_FragColor = vec4(mix(texture2D(uPrevious, vUv).r, raw, .5), 0., 0., 1.);
+  gl_FragColor = vec4(mix(texture2D(uPrevious, vUv).r, raw, uFollow), 0., 0., 1.);
 }`;
 
 /**

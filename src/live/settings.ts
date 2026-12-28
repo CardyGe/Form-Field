@@ -3,7 +3,7 @@
  * never in a project. validateLiveSettings repairs a damaged or outdated file
  * field by field, so Live always starts.
  */
-import { ELECTRIC, HOT_SIGNAL, NEON_STRATA } from '../core/palettes';
+import { AFTERIMAGE, ELECTRIC, HOT_SIGNAL, NEON_STRATA } from '../core/palettes';
 import type { Link } from '../react/links';
 import { isBodySignal } from '../react/signals';
 import { readLiveLink, MAX_LIVE_LINKS } from './modulate';
@@ -55,7 +55,7 @@ export const RELIEF_PRESETS: { name: string; settings: ReliefSettings }[] = [
   { name: 'Aurora silk', settings: { surface: 'weave', size: 'fine', motion: 'ripple', finish: 'foil', depth: 1, reach: .67, settle: 1.85, lightAngle: -42, edgeLight: .66 } },
 ];
 
-export type SignalKey = 'poseCount' | 'poseFill' | 'poseEcho' | 'poseSpacing' | 'chargeSeconds' | 'release' | 'halo' | 'vividness' | 'contours' | 'echoSpread' | 'colourChange' | 'maskThreshold' | 'maskSoftness' | 'shift' | 'relief' | 'focus' | 'chroma' | 'memorySeconds' | 'blockSize' | 'tear' | 'response' | 'mix';
+export type SignalKey = 'ink' | 'poseBreak' | 'poseGrow' | 'poseCount' | 'poseFill' | 'poseEcho' | 'poseSpacing' | 'chargeSeconds' | 'release' | 'halo' | 'vividness' | 'contours' | 'echoSpread' | 'colourChange' | 'maskThreshold' | 'maskSoftness' | 'shift' | 'relief' | 'focus' | 'chroma' | 'memorySeconds' | 'blockSize' | 'tear' | 'response' | 'mix';
 export type StrataLiveKey = 'density' | 'width' | 'fill' | 'shade' | 'glow' | 'spread' | 'flow' | 'colourFlow' | 'push' | 'movement' | 'pivot' | 'angle' | 'centreX' | 'centreY' | 'carry' | 'body' | 'steady' | 'black' | 'dots';
 export type SmokeKey = 'density' | 'emit' | 'smoulder' | 'response' | 'rise' | 'swirl' | 'lifeSeconds' | 'colourChange' | 'vividness';
 export type BenderKey = 'glow' | 'smoke' | 'throw' | 'smoulder' | 'rise' | 'swirl' | 'lifeSeconds' | 'room';
@@ -237,6 +237,9 @@ export const SIGNAL_CONTROLS: LiveControl<SignalKey>[] = [
   { key: 'poseCount', label: 'Number of poses', min: 1, max: SIGNAL_MAX_POSES, step: 1, default: 8 },
   { key: 'poseFill', label: 'Pose fill', min: 0, max: 1, step: .01, default: .07 },
   { key: 'poseSpacing', label: 'Time between poses', min: .1, max: .6, step: .05, default: .25 },
+  { key: 'poseBreak', label: 'Poses break up', min: 0, max: 1, step: .01, default: .6 },
+  { key: 'poseGrow', label: 'Poses grow', min: 0, max: 1, step: .01, default: 0 },
+  { key: 'ink', label: 'Black and white body', min: 0, max: 1, step: .01, default: 0 },
   { key: 'chargeSeconds', label: 'Pose charge time', min: .5, max: 8, step: .1, default: 2.5 },
   { key: 'release', label: 'Gesture release', min: 0, max: 1, step: .01, default: .65 },
   { key: 'halo', label: 'Prismatic flare', min: 0, max: 1, step: .01, default: .55 },
@@ -256,15 +259,17 @@ export const SIGNAL_CONTROLS: LiveControl<SignalKey>[] = [
   { key: 'response', label: 'Movement response', min: 0, max: 3, step: .01, default: 1.2 },
   { key: 'mix', label: 'Effect mix', min: 0, max: 1, step: .01, default: 1 },
 ];
-export const SIGNAL_STARTS: { label: string; values: Record<SignalKey, number> }[] = [
-  { label: 'Prism body', values: { poseEcho: .1, poseCount: 4, poseFill: .05, poseSpacing: .15, chargeSeconds: 2, release: .25, halo: .25, vividness: 1, contours: .9, echoSpread: .15, colourChange: .2, maskThreshold: .45, maskSoftness: .06, shift: .7, relief: .85, focus: .5, chroma: .15, memorySeconds: .25, blockSize: 4, tear: .05, response: 1, mix: 1 } },
-  { label: 'Chroma wake', values: { poseEcho: .8, poseCount: 8, poseFill: .1, poseSpacing: .25, chargeSeconds: 2.5, release: .65, halo: .55, vividness: 1, contours: .45, echoSpread: .8, colourChange: .6, maskThreshold: .45, maskSoftness: .06, shift: .25, relief: .35, focus: .3, chroma: .95, memorySeconds: 4, blockSize: 12, tear: .15, response: 1.3, mix: 1 } },
-  { label: 'Signal sculpture', values: { poseEcho: 1, poseCount: 10, poseFill: .12, poseSpacing: .4, chargeSeconds: 1.5, release: 1, halo: .85, vividness: 1, contours: .7, echoSpread: .5, colourChange: .35, maskThreshold: .45, maskSoftness: .06, shift: .65, relief: .5, focus: .45, chroma: .6, memorySeconds: 12, blockSize: 48, tear: .9, response: 2, mix: 1 } },
+export const SIGNAL_STARTS: { label: string; values: Record<SignalKey, number>; palette?: readonly string[] }[] = [
+  { label: 'Afterimage', palette: AFTERIMAGE, values: { poseEcho: 1, poseCount: 14, poseFill: .7, poseSpacing: .1, poseBreak: .8, poseGrow: 0, ink: 1, chargeSeconds: 2.5, release: 0, halo: 0, vividness: 1, contours: 0, echoSpread: 0, colourChange: 0, maskThreshold: .5, maskSoftness: .08, shift: 0, relief: 0, focus: .45, chroma: 0, memorySeconds: .1, blockSize: 4, tear: 0, response: 1, mix: 1 } },
+  { label: 'Prism body', values: { poseEcho: .1, poseCount: 4, poseFill: .05, poseSpacing: .15, chargeSeconds: 2, release: .25, halo: .25, vividness: 1, contours: .9, echoSpread: .15, colourChange: .2, maskThreshold: .45, maskSoftness: .06, shift: .7, relief: .85, focus: .5, chroma: .15, memorySeconds: .25, blockSize: 4, tear: .05, response: 1, mix: 1, ink: 0, poseBreak: .6, poseGrow: 0 } },
+  { label: 'Chroma wake', values: { poseEcho: .8, poseCount: 8, poseFill: .1, poseSpacing: .25, chargeSeconds: 2.5, release: .65, halo: .55, vividness: 1, contours: .45, echoSpread: .8, colourChange: .6, maskThreshold: .45, maskSoftness: .06, shift: .25, relief: .35, focus: .3, chroma: .95, memorySeconds: 4, blockSize: 12, tear: .15, response: 1.3, mix: 1, ink: 0, poseBreak: .6, poseGrow: 0 } },
+  { label: 'Signal sculpture', values: { poseEcho: 1, poseCount: 10, poseFill: .12, poseSpacing: .4, chargeSeconds: 1.5, release: 1, halo: .85, vividness: 1, contours: .7, echoSpread: .5, colourChange: .35, maskThreshold: .45, maskSoftness: .06, shift: .65, relief: .5, focus: .45, chroma: .6, memorySeconds: 12, blockSize: 48, tear: .9, response: 2, mix: 1, ink: 0, poseBreak: .6, poseGrow: 0 } },
   { label: 'Long exposure', values: {
     poseEcho: 1, poseCount: 16, poseFill: .18, poseSpacing: .35, chargeSeconds: 2,
     release: .25, halo: .3, vividness: 1, contours: .55, echoSpread: .2, colourChange: .3,
     maskThreshold: .45, maskSoftness: .06, shift: .2, relief: .35, focus: .45, chroma: .35,
     memorySeconds: .4, blockSize: 12, tear: .08, response: 1.2, mix: 1,
+    ink: 0, poseBreak: .6, poseGrow: 0,
   } },
 ];
 export const IGNORE_STILL = { min: 10, max: 120, default: 30 };

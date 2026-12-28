@@ -25,17 +25,18 @@ export class WorkerMaskProvider implements MaskProvider {
 
   get ready(): boolean { return !this.failed && this.gate.ready; }
 
-  submit(frame: HTMLVideoElement | HTMLCanvasElement, frameId: number): void {
-    if (this.failed || this.disposed) return;
-    if (this.gate.behind) { this.trouble('People finding stopped answering.'); return; }
-    if (!this.loaded || !this.worker) return;
-    if (frame instanceof HTMLVideoElement && (frame.readyState < 2 || !frame.videoWidth)) return;
-    if (!this.gate.offer()) return;
+  submit(frame: HTMLVideoElement | HTMLCanvasElement, frameId: number): boolean {
+    if (this.failed || this.disposed) return false;
+    if (this.gate.behind) { this.trouble('People finding stopped answering.'); return false; }
+    if (!this.loaded || !this.worker) return false;
+    if (frame instanceof HTMLVideoElement && (frame.readyState < 2 || !frame.videoWidth)) return false;
+    if (!this.gate.offer()) return false;
     const worker = this.worker;
     createImageBitmap(frame).then(bitmap => {
       if (this.disposed || worker !== this.worker) { bitmap.close(); return; }
       worker.postMessage({ bitmap, frameId, timestamp: performance.now() }, [bitmap]);
     }, () => this.gate.cancelled());
+    return true;
   }
 
   latest(): Mask | null { return this.mask; }

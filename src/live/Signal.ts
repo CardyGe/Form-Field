@@ -10,12 +10,23 @@ import { BloomPyramid } from '../rendering/bloom';
 /** People are cut out BEFORE any feedback, so room pixels can never enter history. */
 const subjectFragment = recolourGLSL + /* glsl */`
 uniform sampler2D uCamera, uPeople, uFlow, uGesture;
-uniform float uRemove, uThreshold, uSoftness, uVividness, uContours, uTime, uResponse;
+uniform float uRemove, uThreshold, uSoftness, uVividness, uContours, uTime, uResponse, uInk;
 float maskAt(vec2 p) { return mix(1., smoothstep(uThreshold-uSoftness, uThreshold+uSoftness, texture2D(uPeople, clamp(p,0.,1.)).r), uRemove); }
 vec3 vivid(vec3 c, float amount) {
   float peak = max(c.r,max(c.g,c.b));
   c -= min(c.r,min(c.g,c.b)) * amount * .85;
   return c * peak / max(.0001,max(c.r,max(c.g,c.b)));
+}
+float luma(vec2 p) { return dot(texture2D(uCamera, p).rgb, vec3(.299, .587, .114)); }
+/** The body in black and white: its own light against what is around it, pushed hard, as on high-contrast film. */
+vec3 inked(vec2 p) {
+  float here = luma(p), near = 0., wide = 0.;
+  for (int i = 0; i < 8; i++) { float a = float(i) * .7853982; vec2 d = vec2(cos(a) * 9. / 16., sin(a)); near += luma(p + d * .003) * .125; wide += luma(p + d * .07) * .125; }
+  float crisp = here + (here - near) * 1.6;
+  float t = mix(crisp, .5 + (crisp - wide) / (wide + .22), .45);
+  t = smoothstep(.14, .8, t);
+  // Shadows lean to blue, lights to paper.
+  return mix(vec3(.006, .007, .014), vec3(.86, .84, .82), t * t * (.35 + .65 * t));
 }
 void main() {
   float alpha = maskAt(vUv);
@@ -35,6 +46,7 @@ void main() {
   pigment = mix(pigment,rampAt(fract(height*.7+energy*.3+uTime*uRampShift*.025)),ink*.65);
   pigment = vivid(pigment,uVividness);
   pigment *= .65 + charge*.4 + ink*.7 + edge*uContours*1.5;
+  if (uInk > 0.) pigment = mix(pigment, inked(vUv), uInk);
   gl_FragColor = vec4(clamp(pigment,0.,1.)*alpha,alpha);
 }`;
 
@@ -99,7 +111,7 @@ void main() {
 }`;
 
 const displayFragment = common + recolourGLSL + echoGLSL + /* glsl */`
-uniform float uMix, uVividness, uTime, uHalo, uCarrier; uniform sampler2D uBody;
+uniform float uMix, uVividness, uTime, uHalo, uCarrier, uInk; uniform sampler2D uBody;
 vec3 saturated(vec3 c) {
   float peak = max(c.r,max(c.g,c.b));
   c -= min(c.r,min(c.g,c.b)) * uVividness * .85;
@@ -130,7 +142,8 @@ void main() {
   vec3 ycc = toYCC(body);
   vec3 delayed = toYCC(now.rgb + wake);
   ycc.yz = mix(ycc.yz,delayed.yz,uChroma*.8);
-  vec3 effect = saturated(clamp(fromYCC(ycc),0.,1.));
+  vec3 effect = clamp(fromYCC(ycc),0.,1.);
+  effect = mix(saturated(effect), effect, uInk * now.a);
   vec4 gesture=texture2D(uGesture,vec2(.25,.5));
   vec4 movement=texture2D(uGesture,vec2(.75,.5));
   float burst=movement.z;
@@ -142,7 +155,8 @@ void main() {
   vec4 direct = texture2D(uCamera, vUv);
   vec3 echoes = poseEchoes(vUv) * (1. - max(now.a, direct.a));
   vec3 sent = carrier(clamp(movement.x+gesture.z,0.,1.)) * uCarrier * (1. - max(now.a, direct.a));
-  effect = saturated(clamp(effect + flare + echoes + sent * (1. - .7*luma(echoes)), 0., 1.));
+  vec3 around = clamp(effect + flare + sent * (1. - .7*min(1.,luma(echoes))), 0., 1.);
+  effect = mix(saturated(around), around, uInk * now.a) + echoes;
   if (max(effect.r,max(effect.g,effect.b)) < .001) effect = vec3(0.);
   // Effect mix reveals the isolated, recoloured participant, never the original room.
   gl_FragColor = vec4(mix(direct.rgb,effect,uMix),1.);
@@ -150,10 +164,13 @@ void main() {
 
 /** Light spills off the figures into the dark around them, so a room of black still glows. */
 const glowFragment = /* glsl */`
-uniform sampler2D uImage, uNear, uFar; uniform float uGlow;
+uniform sampler2D uImage, uNear, uFar; uniform float uGlow, uCalm;
 void main() {
-  vec3 c = texture2D(uImage, vUv).rgb, air = texture2D(uNear, vUv).rgb * .4 + texture2D(uFar, vUv).rgb * .95;
-  gl_FragColor = vec4(c + air * uGlow * (1. - .75 * clamp(max(c.r, max(c.g, c.b)), 0., 1.)), 1.);
+  vec3 c = texture2D(uImage, vUv).rgb, air = texture2D(uNear, vUv).rgb * .4 + texture2D(uFar, vUv).rgb * .95 * uCalm;
+  c += air * uGlow * (1. - .75 * clamp(max(c.r, max(c.g, c.b)), 0., 1.));
+  // Echoes go over the top: they keep their colour and only then head for white.
+  float m = max(c.r, max(c.g, c.b));
+  gl_FragColor = vec4(m > 1. ? mix(c / m, vec3(1.), .6 * (1. - exp(-(m - 1.) * .35))) : c, 1.);
 }`;
 
 export class Signal implements Look {
@@ -189,19 +206,19 @@ export class Signal implements Look {
     this.isolate = passes.material(subjectFragment, {
       uGesture: { value: this.gestures.read.texture }, uCamera: { value: null }, uPeople: { value: null }, uFlow: { value: null },
       uRemove: { value: 1 }, uThreshold: { value: .45 }, uSoftness: { value: .06 }, uVividness: { value: 1 },
-      uContours: { value: .65 }, uTime: { value: 0 }, uResponse: { value: 1 }, uRamp: { value: null }, uRampShift: { value: 0 },
+      uContours: { value: .65 }, uTime: { value: 0 }, uResponse: { value: 1 }, uRamp: { value: null }, uRampShift: { value: 0 }, uInk: { value: 0 },
     });
     this.depth = passes.target(320, 180);
     this.measureDepth = passes.material(depthFragment, { uCamera: { value: null }, uDistance: { value: null }, uReal: { value: 0 } });
     this.image = passes.target(width, height);
     this.lit = passes.target(width, height);
-    this.glow = passes.material(glowFragment, { uImage: { value: null }, uNear: { value: null }, uFar: { value: null }, uGlow: { value: 0 } });
+    this.glow = passes.material(glowFragment, { uImage: { value: null }, uNear: { value: null }, uFar: { value: null }, uGlow: { value: 0 }, uCalm: { value: 1 } });
     const uniforms = () => ({
       uGesture: { value: this.gestures.read.texture }, uDepth: { value: this.depth.texture }, uCamera: { value: null }, uMemory: { value: null }, uFlow: { value: null }, uSize: { value: new THREE.Vector2(width, height) },
       uShift: { value: 0 }, uRelief: { value: 0 }, uFocus: { value: 0 }, uChroma: { value: 0 }, uBlock: { value: 24 }, uTear: { value: 0 }, uResponse: { value: 1 }, uEcho: { value: .5 }, uRelease: { value: .65 },
     });
     this.remember = passes.material(memoryFragment, { ...uniforms(), uKeep: { value: 0 }, uFresh: { value: 0 }, uTick: { value: 0 }, uSeed: { value: 1 }, uHold: { value: 0 }, uStamp: { value: 0 }, uStep: { value: 0 } });
-    this.display = passes.material(displayFragment, { ...uniforms(), uMix: { value: 1 }, uVividness: { value: 1 }, uTime: { value: 0 }, uHalo: { value: .55 }, uCarrier: { value: 0 }, uBody: { value: null }, ...this.echoes.uniforms(), uRamp: { value: null }, uRampShift: { value: 0 } });
+    this.display = passes.material(displayFragment, { ...uniforms(), uMix: { value: 1 }, uVividness: { value: 1 }, uTime: { value: 0 }, uHalo: { value: .55 }, uCarrier: { value: 0 }, uInk: { value: 0 }, uBody: { value: null }, ...this.echoes.uniforms(), uRamp: { value: null }, uRampShift: { value: 0 } });
   }
 
   get output(): THREE.Texture { return this.lit.texture; }
@@ -223,9 +240,11 @@ export class Signal implements Look {
     const isolate = this.isolate.uniforms;
     isolate.uGesture.value=this.gestures.read.texture;
     setRamp(isolate,p.palette,p.colourChange);
-    isolate.uCamera.value = feed.camera; isolate.uPeople.value = feed.people; isolate.uFlow.value = feed.flow;
+    isolate.uCamera.value = p.ink > 0 ? feed.found : feed.camera; isolate.uPeople.value = feed.people; isolate.uFlow.value = feed.flow;
     isolate.uRemove.value = p.removeBackground ? 1 : 0; isolate.uThreshold.value = p.maskThreshold; isolate.uSoftness.value = p.maskSoftness;
     isolate.uVividness.value = p.vividness; isolate.uContours.value = p.contours; isolate.uTime.value = time; isolate.uResponse.value = p.response;
+    // In Reverse there is no picture of the person to draw.
+    const ink = feed.reverse ? 0 : p.ink; isolate.uInk.value = ink; this.display.uniforms.uInk.value = ink;
     this.passes.draw(this.isolate,this.subject);
     if (feed.fresh || this.seed) {
       this.measureDepth.uniforms.uCamera.value = feed.camera; this.measureDepth.uniforms.uDistance.value = feed.depth; this.measureDepth.uniforms.uReal.value = feed.depthPresence;
@@ -248,7 +267,7 @@ export class Signal implements Look {
       u.uSeed.value = this.seed ? 1 : 0; u.uHold.value = p.hold ? 1 : 0;
       this.passes.draw(this.remember, this.memory.write); this.memory.swap(); this.seed = false;
     }
-    this.echoes.apply(this.subject.texture, time, seconds > 0 && feed.fresh && feed.peopleReady, p, this.display.uniforms);
+    this.echoes.apply({ subject: this.subject.texture, camera: feed.found, body: feed.body }, time, seconds > 0 && feed.newPeople && feed.peopleReady, p, this.display.uniforms);
     setRamp(this.display.uniforms,p.palette,p.colourChange);
     this.display.uniforms.uTime.value=time;this.display.uniforms.uHalo.value=p.halo;
     this.display.uniforms.uMemory.value = this.memory.read.texture;
@@ -258,7 +277,7 @@ export class Signal implements Look {
     this.display.uniforms.uBody.value = feed.body; this.display.uniforms.uCarrier.value = p.halo * (feed.reverse ? 3.2 : 1.1);
     this.passes.draw(this.display, this.image);
     const blurred = this.bloom.render(this.image.texture, this.image.width, this.image.height, (m, t) => this.passes.draw(m, t)), g = this.glow.uniforms;
-    g.uImage.value = this.image.texture; g.uNear.value = blurred[1]; g.uFar.value = blurred[3]; g.uGlow.value = p.mix * p.vividness * (.35 + .65 * p.halo);
+    g.uImage.value = this.image.texture; g.uNear.value = blurred[1]; g.uFar.value = blurred[3]; g.uCalm.value = 1 - .45 * this.isolate.uniforms.uInk.value; g.uGlow.value = p.mix * p.vividness * (.35 + .65 * p.halo);
     this.passes.draw(this.glow, this.lit);
   }
 
