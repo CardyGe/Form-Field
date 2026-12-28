@@ -282,6 +282,13 @@ A small model on this Mac's Neural Engine finds how near everything in the camer
 - **Orbit:** ribbons of light that pass in front of people and behind them, and light them on the way.
 - **Scan:** a laser scan of the room as points, with sheets of light running through its depth. The beat sends one more.
 
+Four more came out of the same idea, light that knows how far away you are:
+
+- **Corridor:** everyone's outline sinks back into an endless hallway of light, so a waving arm opens like a fan. Start from White line, Blue hour, Fan or Worm hole. The bass shakes the frames.
+- **Voxels:** the room and the people in it as solid square tiles, each at its own distance. *Built ↔ Real room* goes from a drawn tile room to the real one. The beat knocks tiles loose.
+- **Heat:** light is made only by change. Movement burns, then cools through the palette, and someone who stands still goes dark but for their edge. The only one of the four that does not need depth.
+- **Net:** a glowing net hangs in the air and gives way round whoever walks into it. Made for a see-through screen: everything that is not net is truly black.
+
 **Air Bender** has *Room*, which draws the room behind in contour lines of its depth, and **Signal Melt** uses depth for its relief. Depth is relative, not measured in metres. Without it (the first seconds after the very first start, a helper that failed, or Reverse with the camera lined up with the wall) people stand rounded in front of a plain room, so every look still works.
 
 ### Air Bender in Live
@@ -382,11 +389,20 @@ Five instruments with eight looks each. They close exactly with the loop, hold c
 
 - **Infinity:** neon round a mirrored solid, reflected for ever. *Cut* shaves the corners until a cube has become a diamond, and every step between is a whole solid. *Distance* under 1 puts you inside the mirrors, and *Dive* takes you in and out once a loop. *Lamps* hangs glowing balls inside.
 - **Ferrofluid:** black liquid metal pulled into spikes by magnets. *Body* is a ball, a pool or a tower. *Magnet power* is made to be linked to the bass, *Heat* lights a fire between the roots, and *Oil film* lays a rainbow over the black.
-- **Medusa:** glowing jellyfish. *Stroke* is made to be linked to the kick; everything that hangs from the bell repeats the stroke a moment later. *How many* turns one giant into a bloom, and *View* goes from underneath to overhead.
-- **Lightning:** *Scene* is a storm, a plasma globe, arcs from side to side, or a burst from the middle. *Linger* runs from a flash to bolts that burn until the next takes over. *Cloud* lights up from inside, and *Sea* mirrors the storm.
+- **Medusa:** living jellyfish, see-through and lit from behind. *Stroke* is made to be linked to the kick; everything that hangs from the bell repeats the stroke a moment later. *Heart* is a lamp inside the body. *How many* turns one giant into a bloom, and *View* goes from underneath to overhead.
+- **Lightning:** *Scene* is a storm, a plasma globe, arcs from side to side, or a burst from the middle. *Linger* runs from a flash to bolts that burn until the next takes over. *Cloud* is real depth of cloud with each strike shining inside it, and *Sea* catches the storm in broken glints.
 - **Swarm:** up to 160,000 sparks. *Form* and *Turns into* pick two of nine shapes and the swarm pours from one to the other. *Burst* is made to be linked to the kick, *Flow* to the highs. *Distance* under half puts you in the middle of it.
 
 Infinity is the heaviest of the five at 4K. Check Set warns when strikes, bursts, or light and magnet pulses pass three a second; it does not count live moves or sound links.
+
+## Corridor and Voxels
+
+Two instruments about depth, with eight looks each. They have a dancer of their own, drawn from joints, so no camera is needed. They close exactly with the loop, hold still at Motion 0 and take their colours from the layer's palette.
+
+- **Corridor:** a drawing in light that leaves itself behind, over and over, down an endless hallway. *Shape* is a dancer, a crowd, a ring, a star, an arch or a heart. *Sink or rush* sends the drawings away from you, or at you. Close *Space between* and a waving arm opens like a fan. *Solid bodies* lets the near ones hide the far ones, *Dust* breaks the far ones apart, and *Shake* moves the frames like a string and is made to be linked to the bass.
+- **Voxels:** a room of square tiles with something standing in it: a dancer, a ball, a ring, a knot, a box or towers. *Grid* makes the tiles click from place to place, or glide. *Burst* is made to be linked to the kick. *Shape colour* picks which palette colour the shape takes, so it stands out from the room.
+
+Check Set warns when pulses or bursts pass three a second.
 
 ## Chroma Blocks
 

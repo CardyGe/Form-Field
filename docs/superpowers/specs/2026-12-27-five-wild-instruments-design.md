@@ -23,9 +23,9 @@ No sales or popularity figures were found anywhere, so nothing here claims to be
 
 - **Infinity:** follows each ray from mirror to mirror exactly, up to 16 reflections. The solids come from `src/core/infinity.ts`.
 - **Ferrofluid:** a fine mesh pushed out along evenly spread points, with exact slopes, mirroring a dark room of coloured lamps.
-- **Medusa:** one animal mesh repeated up to 14 times; hanging parts replay the bell's stroke later the further down they are.
-- **Lightning:** bolts grow by splitting a line in half eight times (`src/core/lightning.ts`); the app's own bloom lights the cloud and sea.
-- **Swarm:** 12,000 to 160,000 sparks, nine forms.
+- **Medusa:** one animal mesh repeated up to 14 times, drawn back to front (far wall, arms, threads, near wall) so bodies hide what is behind them; hanging parts replay the bell's stroke later the further down they are. The arms are ruffled ribbons. Rebuilt on 28 Dec: the first version had rings that read as eyes and a second dome inside the first.
+- **Lightning:** bolts are the cheapest routes back to the root through a field of uneven cells (`growTree` in `src/core/lightning.ts`, after [Xu and Mould's path planning](https://gigl.scs.carleton.ca/papers/lightning2.pdf)); the same method fills a wedge with branches for Burst. The cloud is marched at 324 lines with each strike as a lamp inside it. Rebuilt on 28 Dec: the first version split a line in half eight times and lit a flat cloud.
+- **Swarm:** 12,000 to 160,000 sparks, nine forms, all laid out in one order so one unwinds into the next.
 
 `src/rendering/light-stage.ts` holds what the four built from shapes share.
 

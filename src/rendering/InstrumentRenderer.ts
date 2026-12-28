@@ -202,7 +202,7 @@ export class InstrumentRenderer {
    layer.kind==='lightning'?(this.lightning??=new LightningRenderer()).draw(renderer,layer,local,width,height,draw):layer.kind==='swarm'?(this.swarm??=new SwarmRenderer()).draw(renderer,layer,local,width,height):
    layer.kind==='corridor'?(this.corridor??=new CorridorRenderer()).draw(renderer,layer,local):layer.kind==='voxels'?(this.voxels??=new VoxelsRenderer()).draw(renderer,layer,local,width,height):this.fallback;
   if(layer.kind==='infinity'){const planes=infinitySolid(layer.params.infForm,layer.params.infCut),held=(u.uInfPlanes??={value:Array.from({length:INFINITY_AXES},()=>new THREE.Vector4())}).value as THREE.Vector4[];planes.forEach((p,i)=>held[i].fromArray(p));(u.uInfAxes??={value:0}).value=planes.length;}
-  if(layer.kind==='lightning'){(u.uBoltWideA??={value:null}).value=this.lightning!.wide[2];(u.uBoltWideB??={value:null}).value=this.lightning!.wide[4];(u.uBoltLamps??={value:null}).value=this.lightning!.lamps;}
+  if(layer.kind==='lightning'){(u.uBoltWideA??={value:null}).value=this.lightning!.wide[2];(u.uBoltWideB??={value:null}).value=this.lightning!.wide[4];(u.uBoltCloudy??={value:null}).value=this.lightning!.cloud;((u.uBoltTexel??={value:new THREE.Vector2()}).value as THREE.Vector2).copy(this.lightning!.texel);}
   draw(m,target);
   if(layer.kind==='relief'&&layer.params.reliefMode>=1){this.relief??=new ReliefRenderer();this.relief.draw(renderer,layer,phase,width,height,target,surface);}
  }

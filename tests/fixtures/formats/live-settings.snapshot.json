@@ -16,6 +16,31 @@
     "right": 1,
     "top": 1
   },
+  "corridor": {
+    "bend": 0.2,
+    "detail": 0.35,
+    "dust": 0.5,
+    "frame": 0.8,
+    "gap": 0.35,
+    "glow": 0.35,
+    "length": 0.5,
+    "look": 0.5,
+    "palette": [
+      "#ffffff",
+      "#f2f6ff",
+      "#dfe8ff",
+      "#c4d4ff",
+      "#ffffff",
+      "#000000"
+    ],
+    "room": 0.25,
+    "rough": 0.45,
+    "solid": 0.5,
+    "sound": 0.5,
+    "speed": 0.5,
+    "spread": 1,
+    "width": 0.4
+  },
   "display": null,
   "dust": {
     "amount": 0.75,
@@ -80,6 +105,25 @@
     "size": 0.35,
     "spread": 0.3,
     "wind": 0.5
+  },
+  "heat": {
+    "cool": 0.5,
+    "edge": 0.5,
+    "glass": 0.4,
+    "glow": 0.5,
+    "only": 0.4,
+    "palette": [
+      "#e2ff5a",
+      "#3dffb0",
+      "#1fb6ff",
+      "#3f4bff",
+      "#5a1fb8",
+      "#010208"
+    ],
+    "response": 0.6,
+    "room": 0.2,
+    "run": 0.5,
+    "spread": 1
   },
   "kaleidoscope": {
     "cell": 1,
@@ -210,6 +254,30 @@
     "scramble": 0,
     "seconds": 4,
     "undo": 0
+  },
+  "net": {
+    "fold": 0.5,
+    "gap": 0.4,
+    "glow": 0.4,
+    "mesh": 54,
+    "nets": 3,
+    "palette": [
+      "#eafcff",
+      "#7ff0e0",
+      "#4fb4ff",
+      "#7a6bff",
+      "#d9c36a",
+      "#000204"
+    ],
+    "push": 0.55,
+    "rings": 0.4,
+    "shape": 0,
+    "sound": 0.5,
+    "spread": 0.9,
+    "spring": 0.5,
+    "turn": 0.25,
+    "wave": 0.4,
+    "width": 0.3
   },
   "noiseFloor": 0.02,
   "orbit": {
@@ -525,5 +593,30 @@
     "width": 0.3,
     "wind": 0.4
   },
-  "version": 1
+  "version": 1,
+  "voxels": {
+    "back": 0.35,
+    "beat": 0.5,
+    "count": 120,
+    "flow": 0.25,
+    "glow": 0.3,
+    "palette": [
+      "#ff2b3a",
+      "#ff5a5a",
+      "#8ff5ec",
+      "#35d6cf",
+      "#1c8f9c",
+      "#040101"
+    ],
+    "real": 0,
+    "response": 1,
+    "room": 0.7,
+    "scatter": 0.5,
+    "shape": 0,
+    "size": 0.5,
+    "spark": 0.35,
+    "spread": 1,
+    "sway": 0.5,
+    "turn": 0
+  }
 }

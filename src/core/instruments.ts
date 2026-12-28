@@ -432,8 +432,8 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('hallSpeed','Space between',.01,.6,.005,.12,'Shape','Distance from one drawing to the next.'),
   q('hallWide','Frame shape',.4,3.6,.01,1.74,'Shape','From a narrow door to a wide screen.'),
   q('hallFrame','Frame',0,1.5,.01,.8,'Material','Light in the frames that make the hallway.'),
-  q('hallWave','Frame waves',0,1.5,.01,.2,'Motion','Shakes the frames like a string. Link this to the bass.'),
-  q('hallWaves','Waves',0,24,1,6,'Motion','Times the shaking repeats per loop.'),
+  q('hallWave','Shake',0,1.5,.01,.2,'Motion','Shakes the frames like a string. Link this to the bass.'),
+  q('hallWaves','Shake speed',0,24,1,6,'Motion','Times the shaking repeats per loop.'),
   q('hallLook','Look around',0,1,.01,.4,'Motion','Moves you from side to side once per loop.'),
   q('hallAim','Aim',-1,1,.005,0,'Shape','Where the far end is, left or right.'),
   q('hallBend','Bend',0,1.5,.01,.1,'Shape','Bends the hallway on its way.'),
@@ -469,7 +469,7 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('voxBursts','Bursts',1,16,1,4,'Motion','Bursts per loop.'),
   q('voxSpark','White tiles',0,1,.01,.3,'Material','How many tiles are nearly white.'),
   q('voxLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
-  q('voxTint','Shape colour',0,1,.005,.4,'Material','Which colour of the palette the shape takes, so it stands out from the room.'),
+  q('voxTint','Shape colour',0,.8,.005,.4,'Material','Which colour of the palette the shape takes, so it stands out from the room.'),
   q('voxHues','Colour spread',0,2,.01,1,'Material','How far the colours run into the distance.'),
   q('voxCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
 };
@@ -575,7 +575,7 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='ferro'){hide(!on('ferroPulse'),'ferroPulses');hide(v.ferroForm===1,'ferroTurn');hide(v.ferroForm!==2,'ferroClimb');}
  if(kind==='medusa'){hide(v.medusaCount<2&&!m.medusaCount,'medusaRise');hide(!on('medusaSpark'),'medusaSparks');}
  if(kind==='lightning'){hide(v.boltForm>0,'boltSea');hide(v.boltForm!==1,'boltTurn');hide(v.boltForm===1,'boltSpread');}
- if(kind==='corridor'){hide(!on('hallPulse'),'hallPulses');hide(!on('hallWave'),'hallWaves');}
+ if(kind==='corridor'){hide(!on('hallPulse'),'hallPulses');hide(!on('hallFrame'),'hallWave','hallWaves');hide(!on('hallWave'),'hallWaves');hide(!on('hallFrame')&&v.hallForm!==4,'hallWide');}
  if(kind==='voxels'){hide(!on('voxBurst'),'voxBursts');hide(!on('voxRoom'),'voxWide','voxFlow','voxLoose','voxWave');hide(v.voxForm===0,'voxSize','voxMove','voxMoves','voxTurn','voxGrid','voxCount','voxNear','voxTint');}
  if(kind==='swarm'){hide(v.swarmFrom===v.swarmTo,'swarmMorphs','swarmStagger');hide(!on('swarmMorphs'),'swarmStagger');hide(!on('swarmBurst'),'swarmBursts');}
  if(kind==='eventhorizon'){hide(!on('holePulse'),'holePulses');hide(!on('holeBend'),'holeHalo');}
@@ -768,7 +768,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'infinity',name:'Infinity',description:'Neon round a mirrored solid, reflected for ever',palette:['#ff2f9a','#ff7a2a','#7a3bff','#1ab8ff','#ff3a5a','#020104'],looks:[
   {id:'infinity-portal',name:'Portal',params:{infNear:3.7,infHues:1.2,glowMix:.3,glowThreshold:.5,glowSize:.4}},
   {id:'infinity-cube',name:'Neon Cube',palette:['#00c8ff','#2a6bff','#7af0ff','#5a3bff','#00ffc8','#00020a'],params:{infForm:0,infNear:4.4,infTilt:.35,infFloor:.9,infHues:.6,infDepth:.85,infTip:0,infTube:.5,glowMix:.35,glowThreshold:.5,glowSize:.45}},
-  {id:'infinity-spire',name:'Spire',palette:['#ff4a1a','#ff8a1a','#ff1a4a','#ffc04a','#ff2a7a','#040100'],params:{infForm:2,infCut:1,infNear:4.6,infTip:0,infTilt:.08,infFloor:1,infHues:.8,infTurn:1,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'infinity-spire',name:'Spire',palette:['#ff3a6a','#ff8a2a','#b02aff','#ffb04a','#ff2f9a','#040006'],params:{infForm:2,infCut:1,infNear:4.6,infTip:0,infTilt:.08,infFloor:1,infHues:.8,infTurn:1,glowMix:.3,glowThreshold:.5,glowSize:.4}},
   {id:'infinity-lamps',name:'Lamp Room',palette:['#ff6a2a','#ff2f7a','#7a3bff','#2a9bff','#ffb04a','#030106'],params:{infForm:0,infNear:.35,infLamps:5,infLamp:.2,infTube:.1,infDepth:.66,infHaze:.25,infTilt:.05,infTip:0,infHues:1.2,infOrbit:1,infTurn:1,glowMix:.35,glowThreshold:.45,glowSize:.5}},
   {id:'infinity-diamond',name:'Cut Diamond',palette:['#e8f4ff','#7ac8ff','#ffffff','#5a8bff','#b0a0ff','#000208'],params:{infForm:0,infCut:.55,infNear:3.9,infDash:2,infRun:4,infTip:.3,infTube:.3,infHues:.8,infDepth:.7,glowMix:.3,glowThreshold:.55,glowSize:.4}},
   {id:'infinity-inside',name:'Glass Heart',palette:['#ff2fc8','#5a3bff','#00d8ff','#ff3a7a','#8a5bff','#020008'],params:{infNear:.2,infCut:1,infHues:1.4,infPulse:.8,infPulses:4,infDepth:.5,infHaze:.4,infTip:.1,glowMix:.35,glowThreshold:.5,glowSize:.45}},
@@ -776,7 +776,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'infinity-core',name:'Caged Sun',palette:['#ffb03a','#ff5a1a','#ff2a4a','#ff8a2a','#c82aff','#040100'],params:{infForm:0,infCut:1,infNear:3.6,infLamps:1,infLamp:.55,infTube:.25,infDepth:.9,infTip:.1,infHues:.7,infCycle:0,infTilt:.1,glowMix:.45,glowThreshold:.45,glowSize:.55}},
  ]},
  {kind:'ferro',name:'Ferrofluid',description:'Black liquid metal drawn into spikes by magnets',palette:['#ff3a1a','#ff8a2a','#ff2f8a','#5a3bff','#1ab0ff','#020103'],looks:[
-  {id:'ferro-heart',name:'Black Heart',params:{ferroNear:2.8,ferroWall:.12}},
+  {id:'ferro-heart',name:'Black Heart',params:{ferroNear:2.8,ferroWall:.05}},
   {id:'ferro-molten',name:'Molten',palette:['#ff3a0a','#ff7a1a','#ff1a2a','#ffb03a','#ff2a5a','#040000'],params:{ferroHeat:1.3,ferroLight:.5,ferroWall:0,ferroSpikes:30,ferroMagnets:3,ferroReach:.9,ferroSharp:.6,ferroNear:2.6,glowMix:.4,glowThreshold:.4,glowSize:.5}},
   {id:'ferro-field',name:'Spike Field',palette:['#1ab0ff','#5a3bff','#00ffd0','#2a6bff','#c05aff','#000208'],params:{ferroForm:1,ferroTilt:.22,ferroWall:0,ferroSpikes:26,ferroReach:.8,ferroSharp:.65}},
   {id:'ferro-islands',name:'Islands',palette:['#ff2f8a','#ff7a3a','#8a3bff','#ff3a5a','#3a8bff','#040006'],params:{ferroForm:1,ferroTilt:.62,ferroWall:0,ferroMagnets:4,ferroSpikes:34,ferroPulse:.3,ferroNear:2.6,ferroReach:.32}},
@@ -795,24 +795,24 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'medusa-veil',name:'Bridal Veil',palette:['#dce8ff','#a8c8ff','#f0f4ff','#ffe8d0','#3a6bff','#00020a'],params:{rotation:-.35,medusaArms:8,medusaLength:3,medusaTentacles:12,medusaBell:.4,medusaSize:.8,medusaTilt:-.1,medusaSway:1.5,medusaHues:.6,medusaWater:.8,glowMix:.2,glowThreshold:.45,glowSize:.5}},
   {id:'medusa-electric',name:'Live Wire',palette:['#3aff8a','#00ffd8','#c8ff3a','#e8ff9a','#1a7bff','#000400'],params:{rotation:.5,medusaCount:4,medusaSize:1.5,medusaSpark:2,medusaSparks:8,medusaTentacles:60,medusaArms:0,medusaGlow:.6,medusaVeins:2,medusaHeart:.4,medusaLength:2.4,medusaWater:0,glowMix:.35,glowThreshold:.35,glowSize:.45}},
  ]},
- {kind:'lightning',name:'Lightning',description:'Branching bolts, a plasma globe, a storm at sea',palette:['#8a7bff','#5ab0ff','#c05aff','#4a5bff','#7ae0ff','#020208'],looks:[
-  {id:'bolt-storm',name:'Storm Front',params:{boltCount:2,boltCloud:1.2,boltLinger:.45,boltLight:1.4,boltBranch:.65}},
-  {id:'bolt-sea',name:'Storm at Sea',palette:['#5ab8ff','#3a7bff','#7ae8ff','#5a5bff','#a0c8ff','#00030a'],params:{boltSea:.95,boltCount:3,boltCloud:.9,boltLinger:.3}},
-  {id:'bolt-globe',name:'Plasma Globe',palette:['#ff5ad8','#8a5bff','#ff8a5a','#5a7bff','#ff3a9a','#040008'],params:{boltForm:1,boltCount:11,boltLinger:1,boltCloud:0,boltStrikes:4,boltBranch:.3,boltJag:.5,boltCrawl:.7,boltHues:.8}},
-  {id:'bolt-arc',name:'Live Rail',palette:['#5ae8ff','#3a8bff','#b0f4ff','#5a5bff','#3affe0','#000308'],params:{boltForm:2,boltCount:5,boltLinger:.9,boltCloud:0,boltStrikes:6,boltCrawl:.8,boltJag:.9,boltWidth:.45,boltBranch:.4}},
-  {id:'bolt-burst',name:'Shockhead',palette:['#ff7a2a','#ff3a3a','#ffb84a','#ff2a7a','#ff5a1a','#050100'],params:{boltForm:3,boltCount:9,boltCloud:.25,boltLinger:.45,boltStrikes:4,boltBranch:.6,boltHues:.8}},
-  {id:'bolt-sprite',name:'Red Sprites',palette:['#ff2a4a','#ff5a7a','#c82aff','#ff3a2a','#ff7ab8','#060004'],params:{boltCount:7,boltCloud:.8,boltBranch:1,boltWidth:.2,boltReach:.8,boltLinger:.6,boltStrikes:3,boltSpread:1.1,boltHues:.7}},
-  {id:'bolt-one',name:'One Strike',palette:['#ffffff','#c8d8ff','#ffffff','#a0b8ff','#e0e8ff','#000000'],params:{boltCount:1,boltCloud:0,boltStrikes:2,boltLinger:.45,boltWidth:.55,boltBranch:.9,boltGlow:.35,boltSpread:.6}},
-  {id:'bolt-nerve',name:'Nerves',palette:['#3affa8','#1ae8ff','#a8ff5a','#3a8bff','#5affe0','#000604'],params:{boltForm:3,boltCount:12,boltCloud:0,boltLinger:1,boltStrikes:3,boltBranch:1,boltJag:.65,boltCrawl:.9,boltWidth:.2,boltSpread:1.3,boltHues:1.2}},
+ {kind:'lightning',name:'Lightning',description:'Storms, plasma and electricity frozen in glass',palette:['#5ab8ff','#3a7bff','#7ae8ff','#5a5bff','#a0c8ff','#00030a'],looks:[
+  {id:'bolt-sea',name:'Storm at Sea',params:{boltSea:.95,boltCount:3,boltCloud:1,boltLinger:.45,boltLight:1.1}},
+  {id:'bolt-storm',name:'Storm Front',palette:['#8a7bff','#c05aff','#5ab0ff','#4a5bff','#d88aff','#020208'],params:{boltCount:2,boltCloud:1.2,boltLinger:.45,boltLight:1.4,boltBranch:.65}},
+  {id:'bolt-globe',name:'Plasma Globe',palette:['#ff5ad8','#8a5bff','#ff7a5a','#5a7bff','#ff3a9a','#040008'],params:{boltForm:1,boltCount:12,boltLinger:1,boltCloud:0,boltStrikes:3,boltBranch:.22,boltJag:.35,boltCrawl:.8,boltWidth:.18,boltReach:1.05,boltHues:.8,boltGlow:.8}},
+  {id:'bolt-arc',name:'Live Rail',palette:['#5ae8ff','#3a8bff','#b0f4ff','#5a5bff','#3affe0','#000308'],params:{boltForm:2,boltCount:4,boltLinger:.9,boltCloud:.16,boltStrikes:6,boltCrawl:.6,boltJag:.9,boltWidth:.4,boltBranch:.45,boltReach:1.2,boltSpread:.5}},
+  {id:'bolt-glass',name:'Caught in Glass',palette:['#ff9a2a','#ff6a1a','#ffb45a','#ff4a1a','#ff8a2a','#060200'],params:{boltForm:3,boltCount:8,boltCloud:0,boltLinger:1,boltStrikes:2,boltBranch:1,boltJag:.9,boltCrawl:0,boltWidth:.3,boltSpread:.15,boltReach:.8,boltHues:.5,boltGlow:.5}},
+  {id:'bolt-sprite',name:'Red Sprites',palette:['#ff2a4a','#ff3a2a','#ff5a8a','#c82aff','#ff4a3a','#060004'],params:{boltCount:5,boltCloud:.45,boltBranch:1,boltWidth:.15,boltReach:1.1,boltLinger:.7,boltStrikes:3,boltSpread:1.1,boltHues:.7}},
+  {id:'bolt-one',name:'One Strike',palette:['#ffffff','#c8d8ff','#ffffff','#a0b8ff','#e0e8ff','#000000'],params:{boltCount:1,boltCloud:.5,boltStrikes:2,boltLinger:.45,boltWidth:.5,boltBranch:.9,boltGlow:.35,boltSpread:.6}},
+  {id:'bolt-nerve',name:'Nerves',palette:['#3affa8','#1ae8ff','#a8ff5a','#3a8bff','#5affe0','#000604'],params:{boltForm:3,boltCount:6,boltCloud:0,boltLinger:1,boltStrikes:3,boltBranch:.55,boltJag:.4,boltCrawl:.5,boltWidth:.12,boltSpread:1,boltReach:1.1,boltHues:1.2,boltGlow:.45}},
  ]},
  {kind:'swarm',name:'Swarm',description:'A flock of sparks that bursts and changes shape',palette:['#ffd08a','#ff7a3a','#ff2f7a','#8a3bff','#3a8bff','#010104'],looks:[
-  {id:'swarm-murmur',name:'Murmuration',params:{swarmCount:4,swarmLight:1.4,swarmFlow:.6}},
+  {id:'swarm-murmur',name:'Murmuration',params:{swarmCount:4,swarmSize:.8,swarmLight:1.8,swarmFlow:.45,swarmTrail:.5}},
   {id:'swarm-knot',name:'Knot to Ring',palette:['#ff3a7a','#ff7a3a','#c02aff','#ffb04a','#5a4bff','#040006'],params:{swarmFrom:3,swarmTo:2,swarmCount:4,swarmTilt:.3,swarmHues:1,swarmLight:1.2}},
-  {id:'swarm-galaxy',name:'Galaxy',palette:['#fff0d8','#ffb06a','#ff5a9a','#7a5bff','#3a9bff','#010006'],params:{swarmFrom:4,swarmTo:4,swarmTilt:.42,swarmNear:1.5,swarmCount:5,swarmSize:.8,swarmLight:1.4,swarmFlow:.15,swarmHues:1}},
-  {id:'swarm-wave',name:'Night Swell',palette:['#00d8ff','#2a7bff','#5affd8','#5a3bff','#a0f0ff','#00030a'],params:{swarmFrom:5,swarmTo:5,swarmNear:1.2,swarmTurn:0,swarmCount:4,swarmFlow:.5,swarmLight:1.3,swarmFocus:.6,swarmTilt:.18}},
+  {id:'swarm-galaxy',name:'Galaxy',palette:['#fff0d8','#ffb06a','#ff5a9a','#7a5bff','#3a9bff','#010006'],params:{swarmFrom:4,swarmTo:4,swarmTilt:.42,swarmNear:1.5,swarmCount:5,swarmSize:.75,swarmLight:2,swarmFlow:.15,swarmHues:1}},
+  {id:'swarm-wave',name:'Night Swell',palette:['#00d8ff','#2a7bff','#5affd8','#5a3bff','#a0f0ff','#00030a'],params:{swarmFrom:5,swarmTo:5,swarmNear:1.2,swarmTurn:0,swarmCount:3,swarmFlow:.5,swarmLight:1.3,swarmFocus:.45,swarmTilt:.18}},
   {id:'swarm-helix',name:'Strand to Bloom',palette:['#5affa0','#1ae0ff','#c8ff5a','#2a8bff','#8a6bff','#000604'],params:{swarmFrom:6,swarmTo:8,swarmNear:1.9,swarmCount:4,swarmLight:1.2,swarmTilt:.35,swarmTurn:1}},
   {id:'swarm-cube',name:'Box Burst',palette:['#ffffff','#a8c8ff','#5a8bff','#e0e8ff','#7a5bff','#000206'],params:{swarmFrom:7,swarmTo:7,swarmBurst:1,swarmBursts:4,swarmFlow:.05,swarmTrail:.6,swarmNear:2,swarmCount:4,swarmTilt:.3}},
-  {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.75,swarmFocus:.8,swarmCount:2,swarmSize:1.3,swarmFlow:.8,swarmLight:.7}},
+  {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.95,swarmFocus:.6,swarmCount:2,swarmSize:1.3,swarmFlow:.6,swarmLight:.7}},
   {id:'swarm-flower',name:'Black Dahlia',palette:['#ff2f9a','#c82aff','#ff6a4a','#5a2aff','#ff8ac8','#050006'],params:{swarmFrom:8,swarmTo:8,swarmTilt:.75,swarmNear:1.45,swarmCount:5,swarmFlow:.12,swarmTurn:1,swarmLight:1.1,swarmHues:1.2}},
  ]},
  {kind:'corridor',name:'Corridor',description:'Drawings in light that sink into an endless hallway',palette:['#ffffff','#dfe8ff','#a8c4ff','#6f9bff','#f4f8ff','#000000'],looks:[
@@ -833,7 +833,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'vox-knot',name:'Pixel Knot',palette:['#ff4fd8','#ff7a4d','#ffd24a','#8a4bff','#3ac8ff','#050108'],params:{voxForm:4,voxTurn:1,voxSize:1.25,voxGrid:1,voxRoom:.4,voxTint:0,voxTilt:.2,voxMoves:2,voxHues:1.4,glowMix:.3,glowThreshold:.5,glowSize:.4}},
   {id:'vox-box',name:'Box Burst',palette:['#ffffff','#9ac4ff','#4a7bff','#2a3fd8','#e0ecff','#000105'],params:{voxForm:5,voxTurn:1,voxBurst:.55,voxBursts:4,voxMove:.4,voxSize:.95,voxNear:1.8,voxTint:.1,voxTilt:.25,voxRoom:.5,voxHues:.8,glowMix:.3,glowThreshold:.5,glowSize:.4}},
   {id:'vox-towers',name:'Night City',palette:['#ffe14d','#ff8a2a','#ff3a6a','#5a3bff','#1fc8ff','#02020a'],params:{voxForm:6,voxSize:1.15,voxTilt:.35,voxTurn:1,voxRoom:.35,voxMoves:8,voxNear:2,voxTint:0,voxCount:5,voxHues:1.3,voxLoose:.2,glowMix:.3,glowThreshold:.5,glowSize:.4}},
-  {id:'vox-empty',name:'Fast Lane',palette:['#ff3a2a','#ff9a2a','#ffffff','#2ad0ff','#2a5bff','#020103'],params:{voxForm:0,voxFlow:-110,voxRoom:1.3,voxWave:1,voxLoose:.7,voxSway:.6,voxSpark:.45,voxHues:1.3,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'vox-empty',name:'Fast Lane',palette:['#ff3a2a','#ff9a2a','#ffffff','#2ad0ff','#2a5bff','#020103'],params:{voxForm:3,voxSize:1.9,voxNear:3.4,voxTurn:0,voxTint:.6,voxFlow:-110,voxRoom:1.3,voxWave:1,voxLoose:.7,voxSway:.6,voxSpark:.45,voxHues:1.3,glowMix:.3,glowThreshold:.5,glowSize:.4}},
  ]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
