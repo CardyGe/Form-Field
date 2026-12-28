@@ -568,6 +568,7 @@ try {
     await cell(row, zone).click({ button: 'right' });
     await studio.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await studio.getByRole('button', { name: 'Apply to show' }).waitFor({ timeout: 5000 });
+    await studio.screenshot({ path: path.join(shots, 'perform-clip.png') });
   };
   // Armed looks are made ready one at a time: the wall's own count of work only stands still once they are done.
   const armedSettled = async () => { await until(async () => (await view(studio)).waiting.length === 0, 20000, 'the armed looks to be ready'); await sleep(1100); };

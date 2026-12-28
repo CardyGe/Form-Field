@@ -1,6 +1,6 @@
 /**
  * Import this first in a check that works Create's settings in the panel at the side: the app then opens with View > Side
- * panel on. The rack at the foot, which is how it opens otherwise, has checks of its own (verify-rack, audit-rack).
+ * panel on. The rack at the foot, which is how it opens otherwise, has checks of its own (verify-rack, verify-rail).
  */
 import { _electron } from 'playwright';
 const launch = _electron.launch.bind(_electron);
