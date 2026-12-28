@@ -475,9 +475,11 @@ try {
    const named=model.parameterDefinitions(kind).filter(d=>d.label===label),definition=named[0]; // two effects may share a label, such as Angle
    assert.ok(definition,kind+': '+label);
    const current=Number(await field.inputValue());
-   const value=Number((current+(current+definition.step<=definition.max?definition.step:-definition.step)).toFixed(6));
+   // As it is shown: mostly 0 to 100, whatever the setting itself runs over.
+   const step=Number(await field.getAttribute('step'))||1,most=Number(await field.getAttribute('max')),value=Number((current+(current+step<=most?step:-step)).toFixed(6));
    await field.fill(String(value));await field.press('Enter');
-   await saved(x=>named.some(d=>layer.params[d.key]!==value&&x.layers[0].params[d.key]===value));
+   await saved(x=>named.some(d=>x.layers[0].params[d.key]!==layer.params[d.key]));
+   assert.equal(Number(await field.inputValue()),value,kind+': '+label+' shows what was typed');
    await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(x=>JSON.stringify(x)===JSON.stringify(p));
   }
  });
