@@ -491,6 +491,8 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('afterGlow','Echo light',0,3,.01,1,'Material','Brightness of the echoes.')],
  arabesque:[...unitCommon(),
   q('laceGrid','Pattern',0,1,1,0,'Shape','Repeats the drawing on squares or on a honeycomb.'),
+  q('laceTiles','Tilework',0,1.5,.01,.7,'Shape','Moorish star tiles behind the growth, so the wall is never empty.'),
+  q('laceOverlap','Overlap',0,1,.01,.8,'Motion','The next growth starts behind the last one before it has sunk. At 0 they take turns.'),
   q('laceSize','Repeats',.5,10,.01,2.6,'Shape','How many times the drawing repeats up the frame. Under 1 it is one huge flower.'),
   q('laceAmount','Growth',0,1.3,.002,.66,'Shape','How far it grows: dots, flowers, lace, a full cloth. Play this one, or link it to the bass.'),
   q('laceGrows','Growths',0,12,1,3,'Motion','Times per loop it grows and sinks away. Each one is a new drawing. 0 stands still, so your hand can do the growing.'),
@@ -509,12 +511,16 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('laceHues','Colour spread',0,2,.01,1,'Material','How different the colours of each growth are.'),
   q('laceCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
  blacklight:[...unitCommon(),
+  q('doodlePattern','Pattern',0,9,1,0,'Shape','What is drawn on the wall: everything at once, or one family of drawings.'),
+  q('doodleDeal','Shuffle',0,40,1,0,'Shape','Deals every patch another drawing. Turn it until you like the wall.'),
+  q('doodleRedraws','Redraws',0,12,1,2,'Motion','Times per loop each patch shrinks away and something else springs up in its place. 0 keeps every drawing.'),
   q('doodleMirror','Mirror',0,2,1,2,'Shape','Folds the wall left to right, or both ways like a tapestry.'),
   q('doodleSize','Patches',.5,9,.01,3.2,'Shape','How many of the largest drawings fit up the frame.'),
   q('doodleDetail','Detail',0,1,.01,.62,'Shape','How often a patch breaks into smaller ones.'),
   q('doodleVines','Vines',0,1,.01,.45,'Shape','Long tubes of beads and stripes that wander through the drawing.'),
   q('doodleWobble','Loose hand',0,1,.01,.6,'Shape','Bends the drawing so nothing stands in rows.'),
   q('doodleLine','Line width',0,1,.01,.4,'Material','Width of the pen.'),
+  q('doodleFill','Fill',0,1,.01,.25,'Material','Colour inside the drawings. At 0 they are lines on black.'),
   q('doodleSpin','Spin',0,8,1,1,'Motion','Whole turns of the spirals, flowers and suns per loop.'),
   q('doodleFlow','Run',-16,16,1,4,'Motion','Beads, scales and rings that pass per loop.'),
   q('doodleWave','Light waves',0,1,.01,.7,'Motion','Lets only part of the drawing glow at a time.'),
@@ -543,6 +549,11 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('roseHues','Colour spread',0,2,.01,.25,'Material','How far the colours run across the wall and between flowers.'),
   q('roseCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
  opfold:[...unitCommon(),
+  q('creaseForm','Shape',0,3,1,0,'Shape','A flat sheet, a sheet on its corner, a wheel of folds, or a tunnel of them.'),
+  q('creaseFill','Pattern',0,8,1,0,'Shape','What is printed on the paper. Mixed deals every piece its own.'),
+  q('creaseSides','Sides',1,12,1,3,'Shape','Folds round the wheel or the tunnel.'),
+  q('creaseFly','Fly',-4,4,1,0,'Motion','Carries the whole sheet along, or you down the tunnel. Whole trips per loop.'),
+  q('creaseBulge','Bulge',-1,1,.01,0,'Shape','A ball pushing through the paper, or a dent in it. Link this to the bass.'),
   q('creaseMirror','Mirror',0,2,1,0,'Shape','Folds the frame left to right, or both ways.'),
   q('creaseFolds','Folds',1,9,1,5,'Shape','How often the frame is cut and folded again.'),
   q('creaseStripes','Stripes',1,40,.5,12,'Shape','Stripes in the densest pieces.'),
@@ -671,10 +682,10 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='voxels'){hide(!on('voxBurst'),'voxBursts');hide(!on('voxRoom'),'voxWide','voxFlow','voxLoose','voxWave');hide(v.voxForm===0,'voxSize','voxMove','voxMoves','voxTurn','voxGrid','voxCount','voxNear','voxTint');}
  if(kind==='swarm'){hide(v.swarmFrom===v.swarmTo,'swarmMorphs','swarmStagger');hide(!on('swarmMorphs'),'swarmStagger');hide(!on('swarmBurst'),'swarmBursts');}
  if(kind==='afterimage'){hide(v.afterForm!==0,'afterDance');hide(v.afterCrew<2&&!m.afterCrew,'afterCanon');}
- if(kind==='arabesque')hide(v.laceGrows<1&&!m.laceGrows,'laceSpread','laceZoom');
+ if(kind==='arabesque')hide(v.laceGrows<1&&!m.laceGrows,'laceSpread','laceZoom','laceOverlap');
  if(kind==='blacklight')hide(!on('doodleWave'),'doodleWaves');
  if(kind==='rosettes')hide(!on('roseSwell'),'roseSwells');
- if(kind==='opfold')hide(!on('creaseTint'),'creaseBack','creaseHues','creaseCycle');
+ if(kind==='opfold')hide(v.creaseForm<2,'creaseSides'),hide(!on('creaseTint'),'creaseBack','creaseHues','creaseCycle');
  if(kind==='eventhorizon'){hide(!on('holePulse'),'holePulses');hide(!on('holeBend'),'holeHalo');}
  if(kind==='chromablocks'){
   const whole=v.barWidth>=2.5&&!m.barWidth,single=whole&&v.barRows<=1&&!m.barRows;
@@ -950,17 +961,25 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'lace-violet',name:'Night Tiles',palette:['#2a3bff','#d83aff','#0a8aff','#00f0d8','#8a2bff','#010008'],params:{laceSize:4.5,laceGrows:4,laceSpread:.8,laceZoom:.8,laceDetail:.3,glowMix:.3,glowThreshold:.5,glowSize:.4}},
   {id:'lace-frost',name:'Frost',palette:['#5ab8ff','#ffffff','#2a6bff','#c8f0ff','#8a9bff','#000208'],params:{laceGrid:1,lacePetals:12,laceDetail:1,laceSize:1.5,laceGrows:2,laceMorph:.2,laceVein:.9,laceAmount:.7,laceSpread:-.4,glowMix:.35,glowThreshold:.45,glowSize:.5}},
   {id:'lace-cloth',name:'Royal Cloth',palette:['#d81a2a','#ffc04a','#8a0a4a','#ff8a3a','#5a0aa0','#060001'],params:{laceGrows:0,laceAmount:.95,laceSize:3,laceMorph:1,laceHollow:0,laceDetail:.35,laceCycle:1,laceHues:.6,laceFill:1.1,glowMix:.2,glowThreshold:.55,glowSize:.3}},
-  {id:'lace-spin',name:'Spinning Wall',palette:['#ff2fa0','#ffe03a','#00d8c8','#ff7a1a','#7a3bff','#030005'],params:{laceTurn:1,laceSize:.75,lacePetals:5,laceZoom:.8,laceSpread:.1,laceGrows:2,laceLine:.3,laceDetail:.7,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'lace-spin',name:'Spinning Wall',palette:['#ff2fa0','#ffe03a','#00d8c8','#ff7a1a','#7a3bff','#030005'],params:{laceTurn:1,laceTiles:.35,laceSize:.75,lacePetals:5,laceZoom:.5,laceSpread:.1,laceGrows:2,laceLine:.3,laceDetail:.7,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'lace-alhambra',name:'Alhambra',palette:['#1a5bff','#ffc04a','#00c8a0','#fff0d0','#0a8ad8','#000206'],params:{laceTiles:1.3,laceSize:3.2,laceAmount:.42,laceGrows:2,laceDetail:.6,laceSpread:.5,laceZoom:0,laceLine:.45,glowMix:.25,glowThreshold:.55,glowSize:.35}},
+  {id:'lace-palace',name:'Palace Ceiling',palette:['#ffb02a','#ff5a2a','#ffe6b0','#1a7aff','#ff8a1a','#040100'],params:{laceGrid:1,laceTiles:1.2,laceSize:2.4,lacePetals:12,laceAmount:.5,laceGrows:2,laceDetail:.8,laceFill:.5,laceZoom:.2,glowMix:.35,glowThreshold:.45,glowSize:.5}},
+  {id:'lace-souk',name:'Souk Lamps',palette:['#ff2f5a','#ffb01a','#7a2bff','#00d0c8','#ff6ac0','#040006'],params:{laceTiles:1,laceSize:1.4,laceGrows:3,laceAmount:.6,laceTurn:0,laceCycle:1,laceHues:1.6,laceDetail:.5,laceSpread:-.6,glowMix:.4,glowThreshold:.45,glowSize:.5}},
  ]},
  {kind:'blacklight',name:'Blacklight',description:'A wall of neon drawing, lit a part at a time',palette:['#ff1f4a','#9dff1a','#3a6bff','#00e0c0','#c02aff','#000002'],looks:[
-  {id:'doodle-tapestry',name:'Tapestry',params:{doodleWave:.85,glowMix:.25,glowThreshold:.5,glowSize:.3}},
-  {id:'doodle-lagoon',name:'Lagoon',palette:['#00e8c8','#1ab0ff','#5aff8a','#2a6bff','#a0fff0','#000406'],params:{doodleZone:.9,doodleWaves:1,doodleHues:.9,doodleVines:.9,doodleSize:2.6,glowMix:.3,glowThreshold:.5,glowSize:.35}},
+  {id:'doodle-tapestry',name:'Tapestry',params:{doodleWave:.75,glowMix:.25,glowThreshold:.5,glowSize:.3}},
+  {id:'doodle-lagoon',name:'Lagoon',palette:['#00e8c8','#1ab0ff','#5aff8a','#2a6bff','#a0fff0','#000406'],params:{doodlePattern:4,doodleZone:.9,doodleWaves:1,doodleHues:.9,doodleVines:.5,doodleSize:2.6,glowMix:.3,glowThreshold:.5,glowSize:.35}},
   {id:'doodle-giant',name:'Giant Doodle',palette:['#ff2fa0','#ffe03a','#1affd0','#ff6a1a','#7a3bff','#020004'],params:{doodleSize:1.5,doodleDetail:.75,doodleWave:.5,doodleLine:.5,glowMix:.3,glowThreshold:.5,glowSize:.35}},
-  {id:'doodle-chalk',name:'Chalk Wall',palette:['#ffffff','#dfe8ff','#fff0dc','#e8fff4','#ffe8f0','#000000'],params:{doodleMirror:0,doodleWave:.9,doodleWaves:2,doodleLine:.25,doodleSize:3.6,doodleHues:.6,doodleCycle:0,glowMix:.25,glowThreshold:.5,glowSize:.3}},
-  {id:'doodle-ember',name:'Ember Script',palette:['#ff3a0a','#ffb03a','#ff1a3a','#ff7a1a','#ffd88a','#040000'],params:{doodleWave:1,doodleWaves:-3,doodleZone:.8,doodleHues:1,doodleVines:.8,doodleSize:3,doodleLine:.3,glowMix:.4,glowThreshold:.4,glowSize:.5}},
-  {id:'doodle-eyes',name:'Big Flower',palette:['#ff5a1a','#ff2fc8','#3a3bff','#00d0ff','#ffe04a','#020003'],params:{doodleSize:.9,doodleDetail:.95,doodleSpin:1,doodleWave:.45,doodleLine:.45,doodleWobble:.8,doodleVines:.3,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'doodle-chalk',name:'Chalk Wall',palette:['#ffffff','#dfe8ff','#fff0dc','#e8fff4','#ffe8f0','#000000'],params:{doodleMirror:0,doodleFill:.08,doodleWave:.8,doodleWaves:2,doodleLine:.25,doodleSize:3.6,doodleHues:.6,doodleCycle:0,glowMix:.25,glowThreshold:.5,glowSize:.3}},
+  {id:'doodle-ember',name:'Ember Script',palette:['#ff3a0a','#ffb03a','#ff1a3a','#ff7a1a','#ffd88a','#040000'],params:{doodlePattern:7,doodleWave:.85,doodleWaves:-3,doodleZone:.8,doodleHues:1,doodleVines:.8,doodleSize:3,doodleLine:.3,glowMix:.4,glowThreshold:.4,glowSize:.5}},
+  {id:'doodle-eyes',name:'Big Flower',palette:['#ff5a1a','#ff2fc8','#3a3bff','#00d0ff','#ffe04a','#020003'],params:{doodlePattern:1,doodleFlow:2,doodleSize:.9,doodleDetail:.9,doodleSpin:1,doodleWave:.45,doodleLine:.45,doodleWobble:.8,doodleVines:.3,glowMix:.3,glowThreshold:.5,glowSize:.4}},
   {id:'doodle-micro',name:'Micro Print',palette:['#ff2f8a','#1affc8','#ffd01a','#5a5bff','#ff6a3a','#000003'],params:{doodleSize:5,doodleZone:1,doodleWave:.8,doodleWaves:1,doodleHues:2,doodleVines:.6,glowMix:.25,glowThreshold:.5,glowSize:.3}},
-  {id:'doodle-hall',name:'Mirror Mask',palette:['#c8ff1a','#00ffa0','#ff2f6a','#1a9bff','#ffa01a','#000200'],params:{doodleMirror:1,doodleSize:2,doodleVines:1,doodleWobble:1,doodleFlow:8,doodleWave:.6,glowMix:.3,glowThreshold:.5,glowSize:.35}},
+  {id:'doodle-hall',name:'Mirror Mask',palette:['#c8ff1a','#00ffa0','#ff2f6a','#1a9bff','#ffa01a','#000200'],params:{doodlePattern:2,doodleMirror:1,doodleSize:2,doodleVines:1,doodleWobble:1,doodleFlow:8,doodleWave:.6,glowMix:.3,glowThreshold:.5,glowSize:.35}},
+  {id:'doodle-fiesta',name:'Day of the Dead',palette:['#ff2f7a','#ffc01a','#00d8b0','#ff6a1a','#a02bff','#040004'],params:{doodlePattern:9,doodleSize:2.2,doodleDetail:.5,doodleMirror:1,doodleVines:.3,doodleWobble:.3,doodleWave:.45,doodleFill:.45,doodleHues:2,glowMix:.25,glowThreshold:.55,glowSize:.3}},
+  {id:'doodle-space',name:'Star Chart',palette:['#ffe04a','#5a8bff','#c05aff','#ffffff','#00c8ff','#00000a'],params:{doodlePattern:5,doodleSize:2.6,doodleDetail:.7,doodleVines:0,doodleWave:.6,doodleFill:.3,doodleSpin:2,glowMix:.35,glowThreshold:.5,glowSize:.4}},
+  {id:'doodle-kiss',name:'Kiss Wall',palette:['#ff1f5a','#ff6ab0','#ff3a1a','#ffb0d0','#c01aff','#060002'],params:{doodlePattern:8,doodleMirror:0,doodleSize:3,doodleDetail:.4,doodleVines:0,doodleWobble:.35,doodleWave:.5,doodleFill:.6,doodleHues:1,doodleRedraws:4,glowMix:.3,glowThreshold:.5,glowSize:.35}},
+  {id:'doodle-paisley',name:'Paisley Silk',palette:['#ffa01a','#e0185a','#00b8a0','#ffd88a','#6a2bff','#040002'],params:{doodlePattern:6,doodleSize:2.4,doodleDetail:.6,doodleVines:.5,doodleWave:.5,doodleFill:.4,doodleSpin:1,doodleHues:1.6,glowMix:.25,glowThreshold:.5,glowSize:.3}},
+  {id:'doodle-swirl',name:'Hypno Swirls',palette:['#00ff9a','#ff2fd0','#ffe01a','#2a8bff','#ff5a2a','#000003'],params:{doodlePattern:3,doodleSize:1.8,doodleDetail:.65,doodleSpin:2,doodleVines:0,doodleWave:.3,doodleLine:.55,doodleRedraws:1,glowMix:.3,glowThreshold:.5,glowSize:.35}},
  ]},
  {kind:'rosettes',name:'Rosettes',description:'A field of ringed flowers in two inks of light',palette:['#18e83a','#c81ad8','#ffffff','#1ab0ff','#ff5a3a','#000000'],looks:[
   {id:'rose-field',name:'Two Inks',params:{roseHues:0,roseRings:3.6,roseCount:7}},
@@ -981,6 +1000,13 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'crease-plan',name:'Blue Print',palette:['#8ad0ff','#2a7bff','#c8f0ff','#1a4aff','#5ab8ff','#00041a'],params:{creaseTint:.8,creaseBack:.5,creaseHues:.6,creaseFolds:6,creaseSkew:0,creaseStripes:11,creaseNest:.8,creaseRun:4}},
   {id:'crease-court',name:'Mirror Court',palette:['#e4f0ff','#ff3a2a','#ffb01a','#1a8aff','#ff2fa0','#000000'],params:{creaseMirror:2,creaseFolds:5,creaseStripes:14,creaseSkew:.5,creaseSolid:.2}},
   {id:'crease-neon',name:'Neon Signs',palette:['#ff2f6a','#ff8a1a','#1affc0','#1a8aff','#c02aff','#020003'],params:{creaseTint:1,creaseBack:0,creaseSolid:0,creaseShade:1,creaseHues:1.6,creaseStripes:7,creaseFolds:5,creaseCycle:1,glowMix:.45,glowThreshold:.4,glowSize:.5}},
+  {id:'crease-tunnel',name:'Paper Tunnel',palette:['#ffffff','#ff3a2a','#ffd01a','#1a6aff','#ff2f90','#000000'],params:{creaseForm:3,creaseSides:3,creaseFly:1,creaseFolds:4,creaseStripes:9,creaseSkew:.15,creaseSolid:.15,creaseRun:4}},
+  {id:'crease-wheel',name:'Big Wheel',palette:['#ff2a3a','#ffb81a','#00b8c8','#3a2bff','#ff6ab8','#030003'],params:{creaseForm:2,creaseSides:6,creaseFolds:5,creaseStripes:8,creaseTint:1,creaseBack:.7,creaseHues:1.4,creaseShade:.5,creaseSkew:.4,glowMix:.2,glowThreshold:.55,glowSize:.3}},
+  {id:'crease-bulge',name:'Check Ball',palette:['#ffffff','#1ad0ff','#ff2f8a','#ffd01a','#7a2bff','#000000'],params:{creaseFill:2,creaseBulge:1,creaseFolds:3,creaseStripes:11,creaseSkew:0,creaseUneven:.3,creaseSolid:0,creaseNest:0,creaseTravel:.35,creaseRun:3,creaseShade:.2}},
+  {id:'crease-arches',name:'Arcade',palette:['#ff5a2a','#ffc85a','#0a9a9a','#1a3a9a','#ff8ab0','#040204'],params:{creaseFill:5,creaseTint:1,creaseBack:.9,creaseHues:1.6,creaseFolds:6,creaseStripes:5,creaseSkew:0,creaseUneven:.3,creaseSolid:.05,creaseNest:0,creaseShade:.3,creaseRun:3,glowMix:.15,glowThreshold:.6,glowSize:.3}},
+  {id:'crease-harlequin',name:'Harlequin',palette:['#ff1f4a','#00c8a8','#ffd02a','#4a2bff','#ff7ac8','#020002'],params:{creaseForm:1,creaseFill:6,creaseMirror:2,creaseTint:1,creaseBack:.8,creaseHues:1.8,creaseFolds:6,creaseStripes:5,creaseSkew:0,creaseSolid:.1,creaseNest:.3,creaseRun:2,glowMix:.15,glowThreshold:.6,glowSize:.3}},
+  {id:'crease-dots',name:'Spot Paper',palette:['#ffffff','#ffe04a','#ff3a6a','#1a8aff','#00d0a0','#000000'],params:{creaseFill:7,creaseFolds:5,creaseStripes:14,creaseSkew:.25,creaseTint:.9,creaseBack:.4,creaseHues:1.2,creaseSolid:0,creaseNest:.2,glowMix:.2,glowThreshold:.55,glowSize:.3}},
+  {id:'crease-waves',name:'Silk Waves',palette:['#ffffff','#e8f0ff','#d0e0ff','#f8f8ff','#c0d8ff','#000000'],params:{creaseFill:8,creaseFolds:4,creaseStripes:16,creaseSkew:.5,creaseSolid:0,creaseNest:.2,creaseTravel:.7,creaseRun:4}},
  ]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}

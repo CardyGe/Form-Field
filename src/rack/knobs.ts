@@ -16,7 +16,7 @@ const GENERAL = new Set(['scale', 'rotation', 'motion', 'cycles', 'phaseOffset',
 /** The settings of a device that are not on its dials, the most useful first. */
 export function nextDials(layer: Layer, device: DeviceId, sets: DialSets): Dial[] {
   const used = new Set(dialsOf(layer, device, sets).flat().map(t => t.key));
-  const own = deviceDefinitions(layer, device, true).filter(d => canDial(d) && (d.step !== 1 || d.max - d.min >= 90)).map(d => d.key);
+  const own = deviceDefinitions(layer, device).filter(d => canDial(d) && (d.step !== 1 || d.max - d.min >= 90)).map(d => d.key);
   const first = device === 'src' ? [...layer.macros?.pins.slice(DIAL_COUNT) ?? [], ...CHARACTER[layer.kind], ...(layer.kind === 'meridian' ? SHARED : own.filter(key => !GENERAL.has(key))), ...SHARED] : [];
   const jumps = device === 'src' ? KNOB_JUMPS[layer.kind] ?? [] : [];
   return [...new Set([...first.filter(key => own.includes(key)), ...own])].filter(key => !used.has(key) && !jumps.includes(key)).slice(0, DIAL_COUNT).map(key => [{ key }]);

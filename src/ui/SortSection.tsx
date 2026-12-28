@@ -1,3 +1,4 @@
+import { steadily } from '../core/steady';
 import { SORT_KEYS } from '../core/finishing';
 import { SORT_BY, SORT_SHAPES, sortControlVisible } from '../rendering/sort';
 import { ChoiceParameter, Parameter } from './LayerControls';
@@ -16,7 +17,7 @@ export function SortSection({ layer, definitions, edit, animate, onStart, onEnd,
     return <div key={key} className="sort-switch"><span title={d.description}>{d.label}</span><button type="button" role="switch" aria-checked={value >= 1} aria-label={d.label} className="finish-switch" disabled={disabled} onClick={() => set(key, value >= 1 ? 0 : 1)}><span /></button></div>;
   };
   return <>
-    {SORT_KEYS.filter(key => sortControlVisible(layer, key)).map(key => {
+    {SORT_KEYS.filter(steadily(layer, sortControlVisible)).map(key => {
       const d = definitions.find(item => item.key === key);
       if (!d) return null;
       const value = layer.params[key] ?? d.default, disabled = readOnly?.(d) ?? false;

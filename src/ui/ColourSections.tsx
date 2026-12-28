@@ -1,3 +1,4 @@
+import { steadily } from '../core/steady';
 import type { ReactNode } from 'react';
 import type { Layer, ParameterDefinition } from '../shared/types';
 import { SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS } from '../core/finishing';
@@ -34,7 +35,7 @@ const CHOICES: Record<string, { options: string[]; base?: number }> = {
 function Section({ keys, visible, layer, definitions, edit, animate, onStart, onEnd, extra, readOnly }: SectionProps & { keys: string[]; visible: (layer: Layer, key: string) => boolean }) {
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
   return <>
-    {keys.filter(key => visible(layer, key)).map(key => {
+    {keys.filter(steadily(layer, visible)).map(key => {
       const d = definitions.find(item => item.key === key);
       if (!d) return null;
       const value = layer.params[key] ?? d.default, choice = CHOICES[key];

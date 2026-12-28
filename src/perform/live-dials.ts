@@ -1,6 +1,6 @@
 /** Perform's live dials: which clip they play, and which of its pinned settings can move while it plays. Pure. */
 import type { Layer, ParameterDefinition } from '../shared/types';
-import { visibleParameterDefinitions } from '../core/project';
+import { steadyDefinitions } from '../core/steady';
 import { pinsOf } from '../core/macros';
 import { reactable } from '../map/targets';
 import { MERIDIAN_SAFETY } from '../meridian/parameters';
@@ -13,7 +13,7 @@ import type { Clip } from './types';
  * that restart the effect and Meridian's safety settings stay in Create.
  */
 export function liveDefinitions(layer: Layer): ParameterDefinition[] {
-  const visible = visibleParameterDefinitions(layer);
+  const visible = steadyDefinitions(layer); // a dial that waits for another keeps its place
   return pinsOf(layer).map(key => visible.find(d => d.key === key)).filter((d): d is ParameterDefinition =>
     !!d && !d.momentary && reactable(d).ok && !MERIDIAN_SAFETY.includes(d.key));
 }

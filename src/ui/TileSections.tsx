@@ -1,3 +1,4 @@
+import { steadily } from '../core/steady';
 import type { ReactNode } from 'react';
 import { CHAR_KEYS, LED_KEYS, TILE_KEYS } from '../core/finishing';
 import { CHAR_SETS, GAP_FILLS, LED_SHAPES, TILE_STYLES, tileControlVisible } from '../rendering/tiles';
@@ -18,7 +19,7 @@ const CHOICES: Record<string, string[]> = {
 function Section({ keys, layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, children }: WarpSectionProps & { keys: string[]; children?: ReactNode }) {
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
   return <>
-    {keys.filter(key => tileControlVisible(layer, key)).map(key => {
+    {keys.filter(steadily(layer, tileControlVisible)).map(key => {
       const d = definitions.find(item => item.key === key);
       if (!d) return null;
       const value = layer.params[key] ?? d.default, options = CHOICES[key];

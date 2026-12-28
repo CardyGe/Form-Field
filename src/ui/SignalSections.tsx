@@ -1,3 +1,4 @@
+import { steadily } from '../core/steady';
 import type { ReactNode } from 'react';
 import { CRT_KEYS, DATABEND_KEYS, DROP_KEYS, JPEG_KEYS, VHS_KEYS } from '../core/finishing';
 import { CRT_BEZELS, CRT_MASKS, CRT_PHOSPHORS, DATABEND_AXES, DATABEND_MODES, DROP_FILLS, signalControlVisible } from '../rendering/signal';
@@ -20,7 +21,7 @@ export const signalAnimatable = (d: { step: number }) => d.step < 1;
 function Section({ keys, layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, children }: WarpSectionProps & { keys: string[]; children?: ReactNode }) {
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
   return <>
-    {keys.filter(key => signalControlVisible(layer, key)).map(key => {
+    {keys.filter(steadily(layer, signalControlVisible)).map(key => {
       const d = definitions.find(item => item.key === key);
       if (!d) return null;
       const value = layer.params[key] ?? d.default, options = CHOICES[key];

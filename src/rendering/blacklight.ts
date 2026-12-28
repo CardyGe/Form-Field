@@ -6,41 +6,145 @@ float doodleTime,doodleThick;
 // Light of a line d away, with w a pixel's width in the same measure.
 float doodleInk(float d,float thick,float w){return 1.-smoothstep(thick-w,thick+w,abs(d));}
 float doodleSolid(float d,float w){return smoothstep(w,-w,d);}
+// The lines of a motif come back; what it fills and what is drawn in its second colour are left here.
+float doodleBody,doodleAccent;
+void doodleDot(vec2 q,float r,float w){doodleAccent=max(doodleAccent,doodleSolid(length(q)-r,w));}
+float doodleHeart(vec2 q){q.x=abs(q.x);q.y+=.25;return q.x+q.y>1.?length(q-vec2(.25,.75))-.3535534:sqrt(min(dot(q-vec2(0.,1.),q-vec2(0.,1.)),dot(q-.5*max(q.x+q.y,0.),q-.5*max(q.x+q.y,0.))))*sign(q.x-q.y);}
+float doodleStar(vec2 q,float n,float deep){float A=PI/n,a=mod(atan(q.x,q.y)+A,2.*A)-A;vec2 e=length(q)*vec2(cos(a),abs(sin(a)));vec2 tip=vec2(1.,0.),dent=deep*vec2(cos(A),sin(A)),d=dent-tip;return dot(e-tip,normalize(vec2(-d.y,d.x)))*-1.;}
+// Which motif a patch gets: the family is a short list, and the hash picks from it.
+int doodlePick(float h,bool middle){
+ int f=int(uDoodlePattern+.5);
+ if(f==0)return middle?20:int(h*24.);
+ ivec4 a;ivec2 b=ivec2(-1);
+ if(f==1){a=ivec4(20,1,5,8);b=ivec2(22,1);}else if(f==2){a=ivec4(2,23,2,2);}else if(f==3){a=ivec4(0,7,15,9);b=ivec2(0,4);}
+ else if(f==4){a=ivec4(13,3,21,7);b=ivec2(3,21);}else if(f==5){a=ivec4(6,12,11,18);b=ivec2(11,4);}else if(f==6){a=ivec4(20,9,23,9);b=ivec2(4,9);}
+ else if(f==7){a=ivec4(14,15,19,24);b=ivec2(3,14);}else if(f==8){a=ivec4(10,17,10,1);b=ivec2(11,10);}else{a=ivec4(16,1,10,6);b=ivec2(2,16);}
+ if(middle)return a.x;int n=b.x<0?4:6,k=int(h*float(n));return k<4?a[k]:b[k-4];
+}
 // One motif in a patch: q runs from -1 to 1, w is a pixel there.
-float doodleMotif(vec2 q,vec2 id,float w){
- bool middle=id==vec2(7.);float h=middle?.24:hash21(id+3.),h2=hash21(id+8.),h3=hash21(id+15.),dir=h3<.5?-1.:1.,r=length(q),k=h*9.;
+float doodleMotif(vec2 q,int k,vec2 id,float w){
+ float h2=hash21(id+8.),h3=hash21(id+15.),dir=h3<.5?-1.:1.,r=length(q);
  float turn=TAU*uDoodleSpin*doodleTime*dir+h2*TAU,a=atan(q.y,q.x),flow=uDoodleFlow*doodleTime*dir,t=doodleThick,body=doodleSolid(r-.95,w),v=0.;
- if(k<1.6){ // spiral, with beads on its back
+ doodleBody=body;doodleAccent=0.;
+ // Things with a top stay nearly upright and rock.
+ vec2 up=spin((h2-.5)*.5+.12*sin(turn))*q;
+ if(k==0){ // spiral, with beads on its back
   float x=r*3.2-(a+turn)/TAU;v=doodleInk((abs(fract(x)-.5))/3.2,t*.85,w)*smoothstep(.02,.1,r);v=max(v,doodleInk(r-.9,t,w));
-  float s=mod(a+turn,TAU/22.)-TAU/44.;v=max(v*step(r,.93),doodleSolid(length(vec2((r-1.05),s*1.05))-.07,w));return v;
+  float s=mod(a+turn,TAU/22.)-TAU/44.;v*=step(r,.93);doodleAccent=doodleSolid(length(vec2((r-1.05),s*1.05))-.07,w);return v;
  }
- if(k<2.8){ // flower
-  float n=5.+floor(h2*5.),b=cos(n*(a+turn))*.5+.5;float e=r-mix(.42,.9,sqrt(b));v=doodleInk(e*.6,t,w);
-  v=max(v,doodleInk((r-mix(.2,.6,b))*.6,t*.6,w));v=max(v,doodleSolid(r-.15,w));return v;
+ if(k==1){ // flower
+  float n=5.+floor(h2*5.),b=cos(n*(a+turn))*.5+.5;float e=r-mix(.42,.9,sqrt(b));v=doodleInk(e*.6,t,w);doodleBody=doodleSolid(e*.6,w);
+  v=max(v,doodleInk((r-mix(.2,.6,b))*.6,t*.6,w));doodleDot(q,.15,w);return v;
  }
- if(k<3.9){ // eye
+ if(k==2){ // eye
   vec2 e=spin(floor(h2*4.)*PI*.25)*q;float lid=length(vec2(e.x*.72,abs(e.y)+.38))-.8,look=.22*sin(turn);
-  v=doodleInk(lid,t,w);float iris=length(e-vec2(look,0.));v=max(v,step(lid,0.)*max(doodleInk(iris-.32,t,w),doodleSolid(iris-.15,w)));
-  float s=mod(a,TAU/20.)-TAU/40.;v=max(v,step(.03,lid)*doodleInk(s*r,t*.6,w)*body);return v;
+  v=doodleInk(lid,t,w);float iris=length(e-vec2(look,0.));v=max(v,step(lid,0.)*doodleInk(iris-.34,t,w));doodleAccent=step(lid,0.)*max(doodleSolid(iris-.16,w),doodleInk(iris-.25,t*.4,w));
+  float s=mod(a,TAU/20.)-TAU/40.;v=max(v,step(.03,lid)*doodleInk(s*r,t*.6,w)*body);doodleBody=doodleSolid(lid,w);return v;
  }
- if(k<5.1){ // scales
+ if(k==3){ // scales
   vec2 g=q*3.+vec2(0.,flow);float row=floor(g.y);g.x+=mod(row,2.)*.5;vec2 f=vec2(fract(g.x)-.5,fract(g.y));
-  float c=length(f)-.5;v=max(doodleInk(c/3.,t*.8,w),doodleInk((c+.2)/3.,t*.5,w));v=max(v,doodleSolid((length(f-vec2(0.,.12))-.09)/3.,w));return v*body+doodleInk(r-.95,t,w);
+  float c=length(f)-.5;v=max(doodleInk(c/3.,t*.8,w),doodleInk((c+.2)/3.,t*.5,w));doodleAccent=doodleSolid((length(f-vec2(0.,.12))-.09)/3.,w)*body;return max(v*body,doodleInk(r-.95,t,w));
  }
- if(k<6.3){ // rings of dots
+ if(k==4){ // rings of dots
   float ring=floor(r*4.),rr=(ring+.5)/4.,n=max(1.,floor(rr*17.)),s=(fract((a+turn*(mod(ring,2.)*2.-1.))/TAU*n)-.5)*TAU/n*r;
-  v=doodleSolid(length(vec2(r-rr,s))-.075-.03*sin(TAU*(flow+rr)),w)*step(r,1.);if(ring<.5)v=doodleSolid(r-.13,w);return v;
+  v=doodleSolid(length(vec2(r-rr,s))-.075-.03*sin(TAU*(flow+rr)),w)*step(r,1.);if(ring<.5)v=doodleSolid(r-.13,w);if(mod(ring,2.)>.5){doodleAccent=v;v=0.;}return v;
  }
- if(k<7.4){ // leaf
+ if(k==5){ // leaf
   vec2 e=spin(h2*TAU)*q;e.y+=.12*sin(e.x*3.+TAU*flow);float leaf=length(vec2(e.x*.62,abs(e.y)+.55))-.83;v=doodleInk(leaf,t,w)+step(leaf,0.)*doodleInk(e.y,t*.6,w);
-  float vein=(fract((e.x-abs(e.y)*.9)*3.5)-.5)/3.5;v=max(v,step(leaf,-.02)*doodleInk(vein*.75,t*.55,w));return min(v,1.);
+  float vein=(fract((e.x-abs(e.y)*.9)*3.5)-.5)/3.5;doodleAccent=step(leaf,-.02)*doodleInk(vein*.75,t*.55,w);doodleBody=doodleSolid(leaf,w);return min(v,1.);
  }
- if(k<8.2){ // sun
+ if(k==6){ // sun
   float n=9.+floor(h2*6.),s=abs(fract((a+turn)/TAU*n)-.5)*2.;float ray=r-mix(.5,.95,1.-s);v=max(doodleInk(ray*.55,t,w),doodleInk(r-.4,t,w));
-  float x=r*3.+flow;v=max(v,step(r,.36)*doodleInk((abs(fract(x)-.5)-.25)/3.,t*.5,w));return v;
+  // It has a face.
+  vec2 m=vec2(abs(up.x),up.y);v=max(v,step(r,.38)*step(up.y,-.02)*doodleInk(length(up-vec2(0.,.02))-.2,t*.5,w));doodleDot(m-vec2(.14,.1),.05,w);doodleBody=doodleSolid(ray*.55,w);return v;
  }
- // wave rings
- float x=(r+.05*cos(8.*(a+turn)))*4.-flow;v=doodleInk((abs(fract(x)-.5)-.0)/4.,t*.8,w)*body;return v;
+ if(k==7){ // wave rings
+  float x=(r+.05*cos(8.*(a+turn)))*4.-flow;v=doodleInk((abs(fract(x)-.5))/4.,t*.8,w)*body;return v;
+ }
+ if(k==8){ // mushroom
+  vec2 e=up*1.05-vec2(0.,.05);float cap=max(length(vec2(e.x*.92,(e.y-.02)*1.15))-.8,-(e.y-.02+.08*cos(e.x*3.4)));float wide=.2+.1*smoothstep(-.2,-.9,e.y);
+  float stem=max(abs(e.x)-wide,max(e.y+.03,-e.y-.88));v=max(doodleInk(cap,t,w),doodleInk(stem,t*.9,w)*step(0.,cap));
+  doodleAccent=step(cap,-.05)*max(max(doodleSolid(length(e-vec2(0.,.52))-.15,w),doodleSolid(length(vec2(abs(e.x)-.42,e.y-.27))-.11,w)),doodleSolid(length(vec2(abs(e.x)-.17,e.y-.2))-.06,w));
+  float gill=(fract(e.x*9.)-.5)/9.;v=max(v,step(abs(e.x),.55)*step(e.y,-.02)*step(-.2,e.y)*step(wide,abs(e.x))*doodleInk(gill,t*.4,w));doodleBody=max(doodleSolid(cap,w),doodleSolid(stem,w)*.6);return v;
+ }
+ if(k==9){ // paisley
+  vec2 e=spin(floor(h2*4.)*PI*.5+.3+.1*sin(turn))*q;e.x+=.42*smoothstep(-.1,1.,e.y)*smoothstep(-.1,1.,e.y)*1.3-.1;float d=length(e-vec2(0.,-.28))-.6,tail=abs(e.x)-.58*sqrt(clamp((.95-e.y)/1.15,0.,1.))*smoothstep(.98,.2,e.y);
+  d=e.y>-.28?max(tail,e.y-.95)*.85:d;v=doodleInk(d,t,w);v=max(v,doodleInk(d+.17,t*.6,w));float s=(fract(atan(e.y+.28,e.x)/TAU*14.+flow)-.5)*TAU/14.*length(e+vec2(0.,.28));
+  doodleAccent=max(e.y<.1?doodleSolid(length(vec2(length(e+vec2(0.,.28))-.52,s))-.045,w):0.,doodleSolid(length(e-vec2(0.,-.28))-.12,w));v=max(v,doodleInk(length(e+vec2(0.,.28))-.24,t*.6,w));doodleBody=doodleSolid(d,w);return v;
+ }
+ if(k==10){ // heart in a heart
+  vec2 e=up*1.02;e.y+=.12;float beat=1.+.07*pow(.5+.5*sin(TAU*(flow+h2)),6.),d=doodleHeart(e*.68/beat+vec2(0.,.33))/.68;v=doodleInk(d,t,w);doodleBody=doodleSolid(d,w);
+  v=max(v,step(d,-.04)*doodleInk((abs(fract(d*4.2)-.5))/4.2,t*.6,w));doodleAccent=doodleInk(d+.12,t*.55,w);return v;
+ }
+ if(k==11){ // star
+  vec2 e=spin((h2-.5)*.8+.15*sin(turn))*q;float d=doodleStar(e/.98,5.,.42)*.98;v=max(doodleInk(d,t,w),doodleInk(d+.16,t*.6,w));doodleAccent=doodleSolid(doodleStar(e/.38,5.,.42)*.38,w);doodleBody=doodleSolid(d,w);return v;
+ }
+ if(k==12){ // moon and small stars
+  float d=max(r-.86,.62-length(up-vec2(.36,.08)));v=doodleInk(d,t,w);v=max(v,step(d,0.)*doodleInk((abs(fract((length(up-vec2(.36,.08))-.62)*5.)-.5))/5.,t*.5,w));doodleBody=doodleSolid(d,w);
+  vec2 e=up-vec2(.36,.12);doodleAccent=max(doodleSolid(doodleStar(spin(turn)*e/.3,5.,.45)*.3,w),max(doodleSolid(length(up-vec2(.62,.52))-.05,w),doodleSolid(length(up-vec2(.66,-.32))-.06,w)));return v;
+ }
+ if(k==13){ // shell
+  vec2 e=spin(floor(h2*4.)*PI*.5)*q*1.42+vec2(0.,.78);float R=length(e),A=atan(e.x,e.y),fan=PI*.36,rib=A/fan*4.5,edge=R-1.5+.09*abs(sin(rib*PI)),d=max(edge,(abs(A)-fan)*R)*.7;
+  v=doodleInk(d,t,w);v=max(v,step(d,0.)*doodleInk((fract(rib+.5)-.5)*fan/4.5*R,t*.5,w));float x=R*3.-flow;doodleAccent=step(d,-.03)*doodleInk((abs(fract(x)-.5))/3.,t*.5,w);doodleBody=doodleSolid(d,w);return v;
+ }
+ if(k==14){ // diamonds with saw teeth
+  float d=abs(q.x)+abs(q.y),tooth=.5-abs(fract((abs(q.x)-abs(q.y))*4.)-.5);float x=(d+tooth*.16)*3.2-flow;v=doodleInk((abs(fract(x)-.5))/4.6,t*.8,w)*doodleSolid(d-1.02,w);v=max(v,doodleInk((d-1.02)*.707,t,w));doodleBody=doodleSolid(d-1.,w);doodleAccent=doodleSolid(d-.17,w);return v;
+ }
+ if(k==15){ // square spiral
+  float m=max(abs(q.x),abs(q.y)),A=(abs(q.x)>abs(q.y)?(q.x>0.?q.y/m:4.-q.y/m):(q.y>0.?2.-q.x/m:6.+q.x/m))/8.;float x=m*4.-dir*A-flow*0.;v=doodleInk((abs(fract(x)-.5))/4.,t*.9,w)*step(m,.94)*smoothstep(.03,.12,m);v=max(v,doodleInk(m-.94,t,w));doodleBody=doodleSolid(m-.94,w);
+  float run=smoothstep(.16,.0,abs(fract((x-fract(x))*.25+A*.5-flow*.25+.5)-.5));doodleAccent=v*run*0.;return v;
+ }
+ if(k==16){ // sugar skull
+  vec2 e=vec2(abs(up.x),up.y);float head=length(e-vec2(0.,.2))-.68,jaw=max(abs(e.x)-.4,abs(e.y+.55)-.3)-.06;float d=min(head,jaw);v=doodleInk(d,t,w);doodleBody=doodleSolid(d,w);
+  vec2 o=e-vec2(.29,.12);float ao=atan(o.y,o.x),eye=length(o)-.17-.035*cos(ao*8.+turn);v=max(v,doodleInk(eye,t*.6,w));doodleDot(o,.085,w);
+  vec2 n=e-vec2(0.,-.2);float nose=max(n.x*.9+n.y*.45-.07,-n.y-.09);v=max(v,doodleSolid(nose,w));float teeth=(fract(up.x*7.)-.5)/7.;v=max(v,step(e.x,.36)*max(doodleInk(up.y+.52,t*.5,w),step(abs(up.y+.52),.13)*doodleInk(teeth,t*.45,w)));
+  vec2 c=e-vec2(0.,.6);doodleAccent=max(doodleAccent,max(doodleSolid(doodleHeart(vec2(c.x,c.y)/.2*.7+vec2(0.,.45))*.2,w),doodleSolid(length(e-vec2(.27,.58))-.05,w)));doodleDot(e-vec2(.5,.36),.05,w);return v;
+ }
+ if(k==17){ // lips
+  vec2 e=up;float x=abs(e.x),open=.1+.09*(.5+.5*sin(TAU*(flow+h2))),end=smoothstep(.92,.3,x);float top=e.y-(.02+.46*end-.13*exp(-x*x*40.)),low=-e.y-.02-.46*end;float d=max(max(top,low),x-.94)*.8;
+  float gap=abs(e.y)-open*end;v=max(doodleInk(d,t,w),doodleInk(gap*.9,t*.8,w)*step(x,.86));doodleBody=doodleSolid(d,w)*(1.-doodleSolid(gap,w));doodleAccent=doodleSolid(gap+.03,w)*step(x,.62)*(1.-doodleInk((fract(e.x*6.)-.5)/6.,t*.3,w));
+  float s=(fract(e.x*8.+.5)-.5)/8.;v=max(v,step(d,-.05)*step(.05,gap)*doodleInk(s,t*.3,w));return v;
+ }
+ if(k==18){ // planet with a ring
+  vec2 e=spin(.45+(h2-.5)*.6)*q;float ball=r-.52,ring=length(vec2(e.x,e.y*3.3)),over=step(e.y,0.);v=doodleInk(ball,t,w)*(1.-over*step(abs(ring-.83),.16));
+  v=max(v,max(doodleInk((ring-.95)*.45,t*.6,w),doodleInk((ring-.7)*.45,t*.6,w))*max(over,step(0.,ball)));doodleBody=doodleSolid(ball,w);
+  float x=e.y*6.+.3*sin(e.x*5.+TAU*flow);v=max(v,step(ball,-.02)*(1.-over*step(abs(ring-.83),.16))*doodleInk((abs(fract(x)-.5))/6.5,t*.45,w));doodleAccent=max(doodleSolid(length(q-vec2(.68,.66))-.07,w),doodleSolid(length(q+vec2(.7,.6))-.05,w));return v;
+ }
+ if(k==19){ // cubes
+  vec2 g=q*2.1;const vec2 S=vec2(1.7320508,1.);vec2 b=(fract(g/S+.5)-.5)*S,c=(fract(g/S)-.5)*S,d=dot(b,b)<dot(c,c)?b:c;d*=2.;
+  float m=max(abs(d.y),dot(abs(d),vec2(.8660254,.5)))-1.,A=mod(atan(d.y,d.x)+PI/6.,TAU/3.)-TAU/6.,arm=abs(sin(atan(d.y,d.x)-PI*.5))*1.;
+  float l1=abs(d.x)+step(0.,d.y)*9.,l2=abs(dot(d,vec2(-.5,.8660254)))+step(0.,-d.x*.8660254-d.y*.5+0.)*0.;
+  float down=d.y<0.?abs(d.x):9.,left=(d.x<0.&&d.y>-abs(d.x))?abs(d.x*.5+d.y*.8660254-0.):9.,right=(d.x>0.&&d.y>-abs(d.x))?abs(-d.x*.5+d.y*.8660254):9.;
+  v=max(doodleInk(m/4.2,t*.6,w),doodleInk(min(down,min(left,right))/4.2,t*.6,w));float face=d.y>abs(d.x)*.577?0.:d.x<0.?1.:2.;
+  float hatch=face<.5?0.:face<1.5?doodleInk((fract(d.y*3.+d.x*1.73)-.5)/12.6,t*.35,w):0.;doodleAccent=face<.5?doodleSolid((length(vec2(d.x,(d.y-.55)*1.73))-.24)/4.2,w)*body:0.;v=max(v,hatch*step(m,-.05))*body;return max(v,doodleInk(r-.95,t,w));
+ }
+ if(k==20){ // lotus: rows of petals, each behind the next
+  float best=0.,d=1.;for(int i=0;i<3;i++){float R=.95-.27*float(i),n=12.-2.*float(i),A=TAU/n,off=a+turn*(i==1?-1.:1.)+float(i)*A*.5,b=(mod(off,A)-A*.5)/A*2.;float rim=R*(1.-.3*b*b*b*b-.16*abs(b));float e=r-rim;
+   if(e<0.||i==0){v*=1.-doodleSolid(e,w);v=max(v,doodleInk(e,t*.8,w));float seam=(1.-abs(b))*A*.5*r;v=max(v,step(e,0.)*step(R-.3,r)*doodleInk(seam,t*.55,w));doodleAccent*=step(0.,e);doodleAccent=max(doodleAccent,step(e,-.05)*step(R-.24,r)*doodleSolid(abs(b)*A*.5*r-.03*smoothstep(R-.24,R-.08,r),w));}
+   if(i==0)doodleBody=doodleSolid(e,w);}
+  v*=1.-doodleSolid(r-.2,w);v=max(v,doodleInk(r-.2,t*.8,w));doodleDot(q,.1,w);return v;
+ }
+ if(k==21){ // fish
+  vec2 e=q;if(h3<.5)e.x=-e.x;e.y+=.06*sin(e.x*3.+TAU*flow);e.x+=.12;float d=length(vec2(e.x*.72,abs(e.y)+.32))-.76;vec2 f=e-vec2(.86,0.);float tail=max(abs(f.y)-.08-max(f.x+.1,0.)*1.5,max(f.x-.26,-f.x-.12));
+  v=max(doodleInk(d,t,w),doodleInk(tail,t*.8,w)*step(0.,d));doodleBody=max(doodleSolid(d,w),doodleSolid(tail,w));vec2 g=vec2(e.x*5.,e.y*5.);float row=floor(g.x);g.y+=mod(row,2.)*.5;float c=length(vec2(fract(g.x),fract(g.y)-.5))-.55;
+  v=max(v,step(d,-.03)*step(-.4,e.x)*doodleInk(c/5.,t*.45,w));doodleDot(e+vec2(.66,-.06),.075,w);v=max(v,step(d,0.)*doodleInk(length(e-vec2(-1.02,0.))-.6,t*.6,w));return v;
+ }
+ if(k==22){ // butterfly
+  float flap=.8+.2*cos(TAU*(flow+h2));vec2 e=vec2(abs(up.x)/flap,up.y);vec2 a1=e-vec2(.5,.36),a2=e-vec2(.38,-.4);
+  float hi=length(spin(.7)*a1*vec2(1.25,.92))-.46,lo=length(a2*vec2(.95,1.05))-.31,d=max(min(hi,lo)*.9,.06-e.x);v=doodleInk(d,t,w);doodleBody=doodleSolid(d,w);v=max(v,doodleInk(d+.15,t*.5,w)*step(.1,e.x));
+  doodleAccent=max(doodleSolid(length(e-vec2(.48,.36))-.12,w),doodleSolid(length(e-vec2(.32,-.36))-.09,w));v=max(v,doodleInk(length(e-vec2(.48,.36))-.19,t*.5,w));
+  v=max(v,doodleSolid(length(vec2(up.x,up.y*.22))-.055,w)*step(abs(up.y),.5));float feel=abs(up.x)-.3*pow(clamp((up.y-.4)/.5,0.,1.),2.)-.02;v=max(v,step(.4,up.y)*step(up.y,.88)*doodleInk(feel*.7,t*.4,w));return v;
+ }
+ if(k==23){ // peacock feather
+  vec2 e=spin(h2*TAU+.15*sin(turn))*q;float d=length(vec2(e.x*1.25,(e.y-.12)*(e.y>.12?1.25:.95)))-.0;v=0.;float x=d*3.6-flow*0.;
+  v=max(v,doodleInk(d-.88,t,w));v=max(v,doodleInk(d-.64,t*.7,w));doodleAccent=doodleInk(d-.44,.055,w);doodleDot(vec2(e.x*1.1,e.y-.08),.2,w);
+  float s=(fract((atan(e.y-.12,e.x))/TAU*36.)-.5)*TAU/36.*d;v=max(v,step(.66,d)*step(d,.88)*doodleInk(s,t*.35,w));v=max(v,step(e.y,-.1)*step(.88,d)*step(r,.98)*doodleInk(e.x,t*.9,w));doodleBody=doodleSolid(d-.88,w);return v;
+ }
+ // Totem face
+ vec2 e=vec2(abs(q.x),q.y);float m=max(e.x,abs(e.y))-.9;v=doodleInk(m,t,w);doodleBody=doodleSolid(m,w);vec2 o=e-vec2(.42,.3);float eye=max(abs(o.x),abs(o.y));v=max(v,max(doodleInk(eye-.3,t*.8,w),doodleInk(eye-.2,t*.5,w)));
+ doodleAccent=doodleSolid(max(abs(o.x-.06*sin(turn)),abs(o.y))-.09,w);v=max(v,step(abs(e.y-.02),.34)*step(e.x,.12)*doodleInk(e.x-.09,t*.6,w));
+ float jaw=max(e.x-.66,abs(e.y+.52)-.24);v=max(v,doodleInk(jaw,t*.8,w));float bite=e.y+.52-.13*(abs(fract(q.x*3.+.5)-.5)*4.-1.);v=max(v,step(jaw,0.)*doodleInk(bite*.6,t*.6,w));
+ float brow=(abs(fract(q.x*4.)-.5)-.25)*.2+e.y-.76;v=max(v,step(e.x,.84)*doodleInk(brow*.75,t*.5,w));return v;
 }
 vec2 doodleBend(vec2 g){return vec2(sin(g.y*1.9+1.3*sin(g.x*1.1))+.4*sin(g.y*4.3+2.),sin(g.x*1.7+1.9*sin(g.y*.9)+2.)+.4*sin(g.x*3.9));}
 void main(){
@@ -53,27 +157,32 @@ void main(){
  // A vine: a long wandering tube of rungs or beads that runs in front of the patches.
  vec2 s=g*.55;float n=smoothNoise(s)+.35*smoothNoise(s*2.1+5.)-.67;vec2 e=vec2(.01,0.);
  vec2 grad=vec2(smoothNoise(s+e.xy)+.35*smoothNoise((s+e.xy)*2.1+5.)-.67-n,smoothNoise(s+e.yx)+.35*smoothNoise((s+e.yx)*2.1+5.)-.67-n)/.01*.55;
- float vd=n/max(length(grad),.12),half_=.2*uDoodleVines*smoothstep(.75,1.15,length(g-7.5));vec2 id;float v,lit;
+ float vd=n/max(length(grad),.12),half_=.2*uDoodleVines*smoothstep(.75,1.15,length(g-7.5));vec2 id;float v,own=0.,shown=1.;doodleBody=0.;doodleAccent=0.;
  if(half_>.01&&abs(vd)<half_){
   float w=px/half_,x=vd/half_;v=doodleInk(abs(x)-.86,.1,w);
   // Twisted like rope; the twist follows the wall, so it never tears where the tube turns.
   float rope=(abs(fract((g.x+g.y)*2.6+x*.55-uDoodleFlow*doodleTime)-.5)-.25)/2.6;
-  v=max(v,step(abs(x),.7)*doodleSolid(-rope,px));v=max(v,0.);id=vec2(91.);
+  v=max(v,step(abs(x),.7)*doodleSolid(-rope,px));v=max(v,0.);id=vec2(91.);doodleBody=1.;own=hash21(id+61.);
  }else{
   // Patches: each square is one motif, or splits in four, and again.
   float size=1.;vec2 c=floor(g),f=fract(g);id=c;
   for(int i=0;i<3;i++){if(id==vec2(7.)||hash21(id+float(i)*53.)>uDoodleDetail*(i==0?1.15:.75))break;f*=2.;vec2 sub=floor(f);f-=sub;size*=.5;id=id*2.+sub+101.;}
-  vec2 q=f*2.-1.;float w=px*2./size;v=doodleMotif(q*1.03,id,w);
+  // A patch is redrawn on its own beat: it shrinks to nothing, and something else springs up. Whole turns bring the first one back.
+  float N=floor(uDoodleRedraws+.5),deal=floor(uDoodleDeal+.5)*7.,beat=N*doodleTime+hash21(id+31.),at=fract(beat),was=N>0.?mod(floor(beat),N):0.;
+  if(N>0.)shown=smoothstep(0.,.035,at)*(1.+.16*sin(PI*smoothstep(.02,.09,at)))*smoothstep(1.,.975,at);
+  vec2 q=(f*2.-1.)*1.03/max(shown,.02),kid=id+deal+was*17.;float w=px*2./size/max(shown,.02);int kind=doodlePick(hash21(kid+3.),id==vec2(7.));
+  v=doodleMotif(q,kind,kid,w);own=hash21(id+61.);
   // Dots fill the corners between round motifs.
-  vec2 k=1.-abs(q);v=max(v,doodleSolid(length(k-.15)-.085,w));
+  vec2 k=1.-abs(f*2.-1.);doodleAccent=max(doodleAccent,doodleSolid(length(k-.15)-.085,px*2./size));
   // Motifs too small to read become an even glow.
-  v=mix(v,.32,smoothstep(.12,.34,w));
+  float tiny=smoothstep(.12,.34,px*2./size);v=mix(v,.32,tiny);doodleAccent*=1.-tiny;doodleBody*=1.-tiny;
  }
- float own=hash21(id+61.),far=length(p);
+ float far=length(p);
  // Broad zones of colour drift through the drawing, and a patch lights when a wave reaches it.
  float zone=wrapNoise(p*mix(5.,1.2,uDoodleZone)+30.+vec2(uDoodleWaves*8.*doodleTime,0.),vec2(8.,256.));
- float wave=.5+.5*cos(TAU*(zone*1.6+far*.7-uDoodleWaves*doodleTime+own*.35));wave=mix(1.,.045+1.5*wave*wave*wave,uDoodleWave);
- vec3 tone=hue5(uDoodleHues*(zone*.9+own*.4)-uDoodleCycle*doodleTime);
- vec3 l=tone*v*wave*2.6+hue5(uDoodleHues*zone*.9-uDoodleCycle*doodleTime)*wave*wave*.03*uDoodleGlow+vec3(1.)*v*max(wave-.9,0.)*.5*uDoodleGlow;
+ float wave=.5+.5*cos(TAU*(zone*1.6+far*.7-uDoodleWaves*doodleTime+own*.35));wave=mix(1.,.13+1.45*wave*wave*wave,uDoodleWave);
+ vec3 tone=hue5(uDoodleHues*(zone*.45+own*.75)-uDoodleCycle*doodleTime);
+ vec3 second=hue5(uDoodleHues*(zone*.45+own*.75)-uDoodleCycle*doodleTime+.36);
+ vec3 l=(tone*v*2.6+second*doodleAccent*(1.-v)*2.4+tone*doodleBody*(1.-max(v,doodleAccent))*uDoodleFill*.55)*wave+hue5(uDoodleHues*zone*.9-uDoodleCycle*doodleTime)*wave*wave*.03*uDoodleGlow+vec3(1.)*max(v,doodleAccent)*max(wave-.9,0.)*.5*uDoodleGlow;
  outputLight(l*uDoodleLight);
 }`;

@@ -5,6 +5,7 @@
 import { DEFAULT_PINS } from '../core/default-pins';
 import { pinsOf, storeSnapshot, wander } from '../core/macros';
 import { MACRO_PINS_MAX, clampParameter, fineStep, macroDefinitions, readParameterDefinitions, snapParameter, visibleParameterDefinitions } from '../core/project';
+import { steadily, steadyDefinitions } from '../core/steady';
 import { moves } from '../react/links';
 import type { Layer, LayerKind, MacroSlot, ParameterDefinition } from '../shared/types';
 import { balanceControlVisible, gradientControlVisible, keyControlVisible, splitControlVisible } from '../rendering/colour-lens';
@@ -67,7 +68,11 @@ const EFFECTS = new Map(FINISH_EFFECTS.map(e => [e.id, e]));
 const EFFECT_KEYS = new Set(FINISH_EFFECTS.filter(e => e.id !== 'colour').flatMap(e => e.keys));
 export const effectOf = (device: DeviceId): FinishEffect | undefined => EFFECTS.get(device);
 type InUse = (layer: Layer, key: string) => boolean;
+/** Settings of the plain effects that wait on others: [any of these up, for these]. */
+const waits = (...rules: [string[], string[]][]): InUse => (layer, key) => rules.every(([on, waiting]) => !waiting.includes(key) || on.some(k => (layer.params[k] ?? 0) > 0 || moves(layer, k)));
 const IN_USE: Record<string, InUse> = {
+  glow: waits([['glowStreak'], ['glowStreakAngle', 'glowStreakShape']]), flat: waits([['toonOutline'], ['toonOutlineColor']]),
+  feedback: waits([['echoFrame', 'echoWindow'], ['echoRound', 'echoSquare', 'echoEdge']], [['echoStreak'], ['echoStreakAxis']]),
   split: splitControlVisible, gradient: gradientControlVisible, balance: balanceControlVisible, key: keyControlVisible, warp: warpControlVisible, liquid: warpControlVisible, lumaWarp: warpControlVisible, polar: warpControlVisible, mirror: warpControlVisible,
   led: tileControlVisible, chars: tileControlVisible, tiles: tileControlVisible, print: printControlShown, sort: sortControlVisible, strata: strataControlVisible, time: slitControlVisible,
   vhs: signalControlVisible, drop: signalControlVisible, crt: signalControlVisible, jpeg: signalControlVisible, databend: signalControlVisible,
@@ -75,21 +80,14 @@ const IN_USE: Record<string, InUse> = {
 };
 /** A setting that is part of the instrument itself, not of an effect on it. Strata the instrument has the Strata effect's own settings. */
 const onSource = (layer: Layer, key: string): boolean => !EFFECT_KEYS.has(key) || ownsStrata(layer) && EFFECTS.get('strata')!.keys.includes(key);
-/**
- * The layer with every knob that stands at its lowest turned up, for deciding what the knobs play: turning one from nothing
- * brings up settings that depend on it, and must not deal the other knobs new jobs.
- */
-function turnedUp(layer: Layer, defs: readonly ParameterDefinition[], dials: ReadonlySet<string>): Layer {
-  const params = { ...layer.params };
-  for (const d of defs) if (canDial(d) && (d.step < 1 || dials.has(d.key)) && (params[d.key] ?? d.default) === Math.max(0, d.min)) params[d.key] = d.max;
-  return { ...layer, params };
-}
-/** The settings that do something in the effect's present mode, judged as if it were faded in. */
-function inUse(layer: Layer, effect: FinishEffect, forKnobs = false): (key: string) => boolean {
-  const test = IN_USE[effect.id], amount = finishAmount(effect);
-  const up = amount && !(layer.params[amount.key] ?? 0) ? { ...layer, params: { ...layer.params, [amount.key]: amount.usual } } : layer;
-  const seen = forKnobs ? turnedUp(up, readParameterDefinitions(layer.kind).filter(d => effect.keys.includes(d.key)), new Set(EFFECT_DIALS[effect.id]?.split(' '))) : up;
-  return key => !test || key === amount?.key || test(seen, key);
+/** The effect as if it were faded in, so a look can be made ready first. */
+const fadedIn = (layer: Layer, amount: { key: string; usual: number } | null | undefined): Layer => amount && !(layer.params[amount.key] ?? 0) ? { ...layer, params: { ...layer.params, [amount.key]: amount.usual } } : layer;
+/** The settings that do something in the effect's present mode, or would with a slider of it up. */
+function inUse(layer: Layer, effect: FinishEffect, steady = true): (key: string) => boolean {
+  const test = IN_USE[effect.id], amount = finishAmount(effect), seen = fadedIn(layer, amount);
+  if (!test) return () => true;
+  const shows = steady ? steadily(seen, test) : (key: string) => test(seen, key);
+  return key => key === amount?.key || shows(key);
 }
 
 /** A setting's name on its own effect, where "Mirror segments" need only say Segments. */
@@ -108,7 +106,8 @@ export const setName = (layer: Layer, device: DeviceId): string => device === 's
 export function readyDials(layer: Layer, device: DeviceId): Dial[] {
   if (device === 'layer') return LAYER_DIALS;
   const effect = effectOf(device), amount = effect && finishAmount(effect);
-  const keys = effect ? [...(amount ? [amount.key] : []), ...(EFFECT_DIALS[effect.id] ?? '').split(' ').filter(key => key && inUse(layer, effect, true)(key))]
+  const used = effect && inUse(layer, effect);
+  const keys = effect ? [...(amount ? [amount.key] : []), ...(EFFECT_DIALS[effect.id] ?? '').split(' ').filter(key => key && used!(key))]
     : layer.macros ? layer.macros.pins : [...DEFAULT_PINS[layer.kind], ...TOP_UP[layer.kind] ?? []];
   return keys.slice(0, DIAL_COUNT).map(key => [{ key }]);
 }
@@ -116,15 +115,24 @@ export function readyDials(layer: Layer, device: DeviceId): Dial[] {
 export type DialSets = Readonly<Record<string, Dial[]>>;
 export const dialsOf = (layer: Layer, device: DeviceId, sets: DialSets): Dial[] => sets[setName(layer, device)] ?? readyDials(layer, device);
 
-/** Every setting this device has in its present mode, whether or not its amount is up. */
-export function deviceDefinitions(layer: Layer, device: DeviceId, /** For dealing out knobs: also what one turn of another knob would bring up. */ forKnobs = false): readonly ParameterDefinition[] {
+/** Every setting this device has with its menus as they are. No slider adds one or takes one away; `asleep` says which do nothing now. */
+export function deviceDefinitions(layer: Layer, device: DeviceId): readonly ParameterDefinition[] {
   if (device === 'layer') return LAYER_SETTINGS;
-  const effect = effectOf(device), all = visibleParameterDefinitions(layer);
-  if (effect) { const used = inUse(layer, effect, forKnobs); return all.filter(d => effect.keys.includes(d.key) && used(d.key)); }
-  const own = all.filter(d => onSource(layer, d.key));
-  if (!forKnobs) return own;
-  const known = new Set(own.map(d => d.key)), more = new Set(visibleParameterDefinitions(turnedUp(layer, own, new Set(pinsOf(layer)))).filter(d => onSource(layer, d.key)).map(d => d.key));
-  return readParameterDefinitions(layer.kind).filter(d => known.has(d.key) || more.has(d.key));
+  const effect = effectOf(device), all = steadyDefinitions(layer);
+  if (effect) { const used = inUse(layer, effect); return all.filter(d => effect.keys.includes(d.key) && used(d.key)); }
+  return all.filter(d => onSource(layer, d.key));
+}
+/** The settings of a device that do nothing until a slider beside them is up. */
+const sleeping = new WeakMap<Layer, Map<DeviceId, ReadonlySet<string>>>();
+export function asleep(layer: Layer, device: DeviceId): ReadonlySet<string> {
+  const known = sleeping.get(layer) ?? new Map<DeviceId, ReadonlySet<string>>(), keys = known.get(device) ?? sleepers(layer, device);
+  sleeping.set(layer, known.set(device, keys));
+  return keys;
+}
+function sleepers(layer: Layer, device: DeviceId): ReadonlySet<string> {
+  if (device === 'layer') return new Set();
+  const effect = effectOf(device), awake = new Set(visibleParameterDefinitions(layer).map(d => d.key)), used = effect && inUse(layer, effect, false);
+  return new Set(deviceDefinitions(layer, device).filter(d => !awake.has(d.key) || used && !used(d.key)).map(d => d.key));
 }
 /** The device a setting sits on. */
 export const deviceOfKey = (layer: Layer, key: string): DeviceId => LAYER_SETTINGS.some(d => d.key === key) ? 'layer' : onSource(layer, key) ? 'src' : FINISH_EFFECTS.find(e => e.id !== 'colour' && e.keys.includes(key))?.id ?? 'src';
@@ -171,6 +179,8 @@ export interface DialState {
   step: number;
   /** An animation or a link moves it now, so a hand would fight it. */
   moving: boolean;
+  /** All it moves waits for a slider that is down. */
+  asleep: boolean;
 }
 const decimals = (step: number) => step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)));
 const within = (d: ParameterDefinition, value: number) => (value - d.min) / (d.max - d.min);
@@ -178,7 +188,7 @@ const within = (d: ParameterDefinition, value: number) => (value - d.min) / (d.m
 /** A dial ready to draw or play; null when it holds nothing, or nothing this look shows. */
 export function dialState(layer: Layer, device: DeviceId, dial: Dial | undefined): DialState | null {
   if (!dial?.length) return null;
-  const visible = new Map(visibleParameterDefinitions(layer).map(d => [d.key, d]));
+  const visible = new Map(steadyDefinitions(layer).map(d => [d.key, d]));
   const own = effectOf(device);
   const targets = dial.flatMap(({ key, from = 0, to = 1 }) => {
     const d = LAYER_SETTINGS.find(s => s.key === key) ?? visible.get(key);
@@ -191,7 +201,7 @@ export function dialState(layer: Layer, device: DeviceId, dial: Dial | undefined
   if (place > high || place < low) { const end = place > high ? high : low; targets[0] = { ...first, ...(first.from === end ? { from: place } : { to: place }) }; }
   const { d, from, to, device: on } = targets[0], span = to - from, amount = own && finishAmount(own)?.key === d.key;
   const value = readSetting(layer, on, d.key), at = span ? Math.min(1, Math.max(0, (within(d, value) - from) / span)) : 0;
-  return { targets, label: settingName(d, device), moving: targets.some(t => moves(layer, t.d.key)), at,
+  return { targets, label: settingName(d, device), moving: targets.some(t => moves(layer, t.d.key)), asleep: targets.every(t => asleep(layer, t.device).has(t.d.key)), at,
     read: amount || d.key === 'opacity' ? String(Math.round(value / d.max * 100)) : targets.length > 1 ? String(Math.round(at * 100)) : String(Number(value.toFixed(decimals(d.step)))),
     step: Math.min(1, d.step / (d.max - d.min) / Math.max(1e-6, Math.abs(span))) };
 }

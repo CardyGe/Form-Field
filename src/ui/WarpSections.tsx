@@ -1,3 +1,4 @@
+import { steadily } from '../core/steady';
 import type { ReactNode } from 'react';
 import type { Layer, ParameterDefinition } from '../shared/types';
 import { LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, WARP_KEYS } from '../core/finishing';
@@ -32,7 +33,7 @@ const CHOICES: Record<string, string[]> = {
 function Section({ keys, layer, definitions, edit, animate, onStart, onEnd, extra, readOnly, children }: WarpSectionProps & { keys: string[]; children?: ReactNode }) {
   const set = (key: string, n: number) => edit(l => ({ ...l, params: { ...l.params, [key]: n } }));
   return <>
-    {keys.filter(key => warpControlVisible(layer, key)).map(key => {
+    {keys.filter(steadily(layer, warpControlVisible)).map(key => {
       const d = definitions.find(item => item.key === key);
       if (!d) return null;
       const value = layer.params[key] ?? d.default, options = CHOICES[key];
@@ -49,6 +50,6 @@ export function PolarSection(props: WarpSectionProps) { return <Section {...prop
 export function MirrorSection(props: WarpSectionProps) { return <Section {...props} keys={MIRROR_KEYS} />; }
 export function LumaWarpSection(props: WarpSectionProps) {
   const { layer, hasLayerBelow } = props;
-  const alone = hasLayerBelow === false && Math.round(layer.params.lumaWarpSource ?? 0) === 1 && ((layer.params.lumaWarpAmount ?? 0) > 0 || !!layer.modulations.lumaWarpAmount);
+  const alone = hasLayerBelow === false && Math.round(layer.params.lumaWarpSource ?? 0) === 1;
   return <Section {...props} keys={LUMA_WARP_KEYS}>{alone && <p className="muted-text" role="status">There is no layer below this one, so nothing moves.</p>}</Section>;
 }

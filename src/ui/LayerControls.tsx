@@ -3,9 +3,9 @@
  * show the same settings, with the same ranges, steps, grouping and visibility.
  */
 import { AFTER_FORMS, DANCES } from '../core/afterimage';
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Layer, LayerKind, ParameterDefinition } from '../shared/types';
-import { KALEIDOSCOPE_INPUT, applyPreset, fineStep, snapParameter, EMBER_PALETTES, FRACTAL_FAMILIES, FRACTAL_VARIANTS, visibleParameterDefinitions, SCOPE_MODES, SUPER8_MODES, FOLD_DIRECTIONS, FOLD_PATHS, FOLD_SHAPES, SURFACE_FAMILIES, SURFACE_FOLD, SURFACE_VARIANTS } from '../core/project';
+import { KALEIDOSCOPE_INPUT, applyPreset, fineStep, snapParameter, EMBER_PALETTES, FRACTAL_FAMILIES, FRACTAL_VARIANTS, readParameterDefinitions, SCOPE_MODES, SUPER8_MODES, FOLD_DIRECTIONS, FOLD_PATHS, FOLD_SHAPES, SURFACE_FAMILIES, SURFACE_FOLD, SURFACE_VARIANTS } from '../core/project';
 import { FINISH_KEYS } from '../core/finishing';
 import { FOLD_PALETTES, PALETTE_LIBRARY } from '../core/palettes';
 import { FOLDED_FOIL_FORM, FOIL_MATERIALS, FOIL_MOTIONS, FOIL_PALETTES, FOIL_SWATCHES } from '../core/foil';
@@ -14,6 +14,8 @@ import { KALEIDOSCOPE_MORPHS, KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_OWN_KEYS, KALEID
 import { INSTRUMENTS, isInstrument, paletteIdle } from '../core/instruments';
 import { MORPH_CHOICES } from '../morphogen/studio';
 import { RING_TIERS } from '../core/rings';
+import { steadyDefinitions } from '../core/steady';
+import { asleep } from '../rack/dials';
 import { FLUTE_CHOICES, fluteLimitNote } from '../core/flutes';
 import { TUNNEL_CHOICES } from '../core/sound-tunnel';
 import { StrataSection } from './StrataSection';
@@ -43,7 +45,7 @@ export const graphicChoiceKeys = ['profile', 'fill', 'sweep', 'corners', 'cellAu
 const RING_CHOICES: Record<string, string[]> = { ringSafety: RING_TIERS.map(t => t.name), ringColour: ['Prism', 'Palette', 'Mono'], ringSpacing: ['Even', 'Tunnel'], ringPlayback: ['Loop', 'Endless'] };
 /** Named choices for the instruments whose whole panel is plain sliders otherwise. */
 const SWARM_FORMS = ['Flock', 'Sphere', 'Ring', 'Knot', 'Galaxy', 'Wave', 'Helix', 'Cube', 'Flower'];
-const INSTRUMENT_CHOICES: Record<string, string[]> = { laceGrid: ['Squares', 'Honeycomb'], doodleMirror: ['None', 'Sideways', 'Both ways'], creaseMirror: ['None', 'Sideways', 'Both ways'], hallForm: ['Dancer', 'Crowd', 'Ring', 'Star', 'Arch', 'Heart'], voxForm: ['None', 'Dancer', 'Ball', 'Ring', 'Knot', 'Box', 'Towers'], voxTile: ['Squares', 'Dots', 'Dashes'], infForm: ['Crystal', 'Globe', 'Tower'], ferroForm: ['Ball', 'Pool', 'Tower'], boltForm: ['Storm', 'Globe', 'Arc', 'Burst'], swarmFrom: SWARM_FORMS, swarmTo: SWARM_FORMS, afterForm: [...AFTER_FORMS], afterDance: DANCES.map(d => d.name), rayForm: ['Sheets', 'Cones', 'Beams'], rayPlace: ['Facing', 'Above', 'Below', 'Sides', 'Corners'], naveForm: ['Arch', 'Gothic', 'Portal', 'Ring', 'Gable'], shardCut: ['Strike', 'Crazed', 'Splinters', 'Blocks'], shardMove: ['Breathe', 'Burst', 'Fall', 'Orbit'], glassScene: ['Marble', 'Lamps', 'Beams'], layout: ['Slide', 'Pour', 'Lacing', 'Slick', 'Backlit'], panelMove: ['Hinge', 'Flip', 'Rise'], panelWave: ['Sweep', 'Rings', 'Diamond', 'Drift', 'Spiral'], totemFigure: ['Cycle', 'Orbs', 'Crystal', 'Drop', 'Halos'], lampShape: ['Disc', 'Capsule', 'Diamond', 'Ring'], agateView: ['Flat', 'Tunnel'], agateStyle: ['Film', 'Neon', 'Thermal', 'Paper'], dotRelief: ['Pyramid', 'Cone', 'Ridge', 'Dunes', 'Twin'], barShape: ['Wall', 'Rings', 'Diamond', 'Chevron', 'Tunnel', 'Morph', 'Hall', 'Corner'], barFlow: ['Both ways', 'One way', 'In step'], formKind: ['Dunes', 'Bodies', 'Figure', 'Face to face', 'Knot'] };
+const INSTRUMENT_CHOICES: Record<string, string[]> = { laceGrid: ['Squares', 'Honeycomb'], doodlePattern: ['Everything', 'Garden', 'Eyes', 'Swirls', 'Sea', 'Sky', 'Paisley', 'Totem', 'Love', 'Fiesta'], creaseForm: ['Sheet', 'Diamond', 'Wheel', 'Tunnel'], creaseFill: ['Mixed', 'Stripes', 'Checks', 'Squares', 'Chevrons', 'Arches', 'Triangles', 'Dots', 'Waves'], doodleMirror: ['None', 'Sideways', 'Both ways'], creaseMirror: ['None', 'Sideways', 'Both ways'], hallForm: ['Dancer', 'Crowd', 'Ring', 'Star', 'Arch', 'Heart'], voxForm: ['None', 'Dancer', 'Ball', 'Ring', 'Knot', 'Box', 'Towers'], voxTile: ['Squares', 'Dots', 'Dashes'], infForm: ['Crystal', 'Globe', 'Tower'], ferroForm: ['Ball', 'Pool', 'Tower'], boltForm: ['Storm', 'Globe', 'Arc', 'Burst'], swarmFrom: SWARM_FORMS, swarmTo: SWARM_FORMS, afterForm: [...AFTER_FORMS], afterDance: DANCES.map(d => d.name), rayForm: ['Sheets', 'Cones', 'Beams'], rayPlace: ['Facing', 'Above', 'Below', 'Sides', 'Corners'], naveForm: ['Arch', 'Gothic', 'Portal', 'Ring', 'Gable'], shardCut: ['Strike', 'Crazed', 'Splinters', 'Blocks'], shardMove: ['Breathe', 'Burst', 'Fall', 'Orbit'], glassScene: ['Marble', 'Lamps', 'Beams'], layout: ['Slide', 'Pour', 'Lacing', 'Slick', 'Backlit'], panelMove: ['Hinge', 'Flip', 'Rise'], panelWave: ['Sweep', 'Rings', 'Diamond', 'Drift', 'Spiral'], totemFigure: ['Cycle', 'Orbs', 'Crystal', 'Drop', 'Halos'], lampShape: ['Disc', 'Capsule', 'Diamond', 'Ring'], agateView: ['Flat', 'Tunnel'], agateStyle: ['Film', 'Neon', 'Thermal', 'Paper'], dotRelief: ['Pyramid', 'Cone', 'Ridge', 'Dunes', 'Twin'], barShape: ['Wall', 'Rings', 'Diamond', 'Chevron', 'Tunnel', 'Morph', 'Hall', 'Corner'], barFlow: ['Both ways', 'One way', 'In step'], formKind: ['Dunes', 'Bodies', 'Figure', 'Face to face', 'Knot'] };
 export const choiceKeys = [...Object.keys(MOIRE_CHOICES),...Object.keys(INSTRUMENT_CHOICES),...Object.keys(ORBIT_CHOICES),...Object.keys(MORPH_CHOICES),...Object.keys(RING_CHOICES),...Object.keys(FLUTE_CHOICES),...Object.keys(TUNNEL_CHOICES),'foldMorphBeat','foldDirection','foldShape','foldPath','scopeMode','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','style', 'variant', 'form', 'foilBody', 'foilMotion', 'foilGrey', 'quality', 'radial', 'colorMode', 'mirror', 'substrate', 'mode', 'gateMode', 'autoTravel', 'seed'];
 export const super8ControlGroups: [string, string[]][] = [
   ['Paint geometry', ['scale', 'steps', 'coverage', 'fullFrame', 'erosion', 'rotation']],
@@ -66,11 +68,18 @@ export const secondaryShapeControls: Partial<Record<LayerKind, string[]>> = {
   sculpture: ['lobes', 'thickness', 'stretch', 'curl', 'foldFrequency', 'asymmetry', 'ridgeScale'],
 };
 
+/** The settings that do nothing until a slider beside them is up, by key and, for menus, by label: they keep their place, dimmed. */
+const Asleep = createContext<ReadonlySet<string>>(new Set());
+export function SleepingRows({ layer, keys, children }: { layer: Layer; keys: ReadonlySet<string>; children: ReactNode }) {
+  const names = [...keys].join(' '), value = useMemo(() => new Set(readParameterDefinitions(layer.kind).filter(d => keys.has(d.key)).flatMap(d => [d.key, d.label])), [layer.kind, names]);
+  return <Asleep.Provider value={value}>{children}</Asleep.Provider>;
+}
+
 export function ChoiceParameter({ label, name, options, value, onChange, disabled, resetTo, disabledOptions }: { label: string; name: string; options: string[]; value: number; onChange: (n: number) => void; disabled?: boolean; /** Choices that cannot be picked right now; they stay in the list so the numbers do not shift. */ disabledOptions?: number[]; /** Double-clicking the label returns to this value. */ resetTo?: number }) {
-  const said = useContext(RackCells)?.name?.(label) ?? label;
+  const said = useContext(RackCells)?.name?.(label) ?? label, sleeping = useContext(Asleep).has(label);
   // The label's click would focus the dropdown, which would then take the keyboard away from the performance keys.
   const caption = resetTo === undefined ? <span title={label}>{said}</span> : <span title="Double-click to reset" onClick={e => e.preventDefault()} onDoubleClick={() => { if (!disabled && Math.round(value) !== resetTo) onChange(resetTo); }}>{said}</span>;
-  return <label className="stacked-label" data-label={label}>{caption}<select aria-label={name} disabled={disabled} value={Math.round(value)} onChange={e => onChange(Number(e.target.value))}>{options.map((option, index) => <option key={index} value={index} disabled={disabledOptions?.includes(index)}>{option}</option>)}</select></label>;
+  return <label className={`stacked-label${sleeping ? ' asleep' : ''}`} data-label={label}>{caption}<select aria-label={name} disabled={disabled} value={Math.round(value)} onChange={e => onChange(Number(e.target.value))}>{options.map((option, index) => <option key={index} value={index} disabled={disabledOptions?.includes(index)}>{option}</option>)}</select></label>;
 }
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
@@ -217,7 +226,7 @@ export function Parameter({ definition: d, value, animated, onChange, onAnimate,
   const sound = useContext(SoundRows), linkable = !!sound && waves && (sound.can(motionKey) || !!sound.link(motionKey)), linked = linkable && !!sound!.link(motionKey)?.on;
   const palette = useContext(SwatchPalette), swatches = palette && palette.length >= 6 && isSwatchControl(d) ? palette : null;
   const link = useContext(ParamLinks)?.(d) ?? null, pinApi = useContext(KnobPinContext);
-  const cells = useContext(RackCells), id = `${cells?.scope ?? ''}parameter-${motionKey}`;
+  const sleeping = useContext(Asleep).has(d.key), cells = useContext(RackCells), id = `${cells?.scope ?? ''}parameter-${motionKey}`;
   const pins = useContext(MacroPins), pinnable = !!pins && pins.pinnable.has(d.key), pinned = !!pins?.pinned.has(d.key);
   // Fine control works in tenths of a slider step, so values show one more decimal place.
   const fineBy = fineStep(d);
@@ -238,7 +247,7 @@ export function Parameter({ definition: d, value, animated, onChange, onAnimate,
   };
   if (cells?.only && !cells.only.has(d.key)) return null;
   const dial = cells?.pick?.dialOf(d.key);
-  return <><div data-key={cells ? d.key : undefined} className={`parameter${d.step < 0.001 ? ' precise-parameter' : ''}${link ? ' has-link' : ''}${linkable ? ' has-sound' : ''}`} onContextMenu={e => askSetting(e, d, pinApi && canKnob(d) ? pinApi : null)}><div className="parameter-label"><label title={`${d.description ? `${d.label}: ${d.description}` : d.label}\nDouble-click to reset`} htmlFor={id} onDoubleClick={reset}>{cells?.name?.(d.label, d.key) ?? d.label}</label><div><button className="parameter-reset" aria-label={`Reset ${d.label}`} title={`Reset ${d.label}`} disabled={value===d.default} onClick={()=>onChange(d.default)}>↺</button>{extra}{waves && <button className={`mod-button ${animated ? 'active' : ''}`} onClick={onAnimate} title={`Animate ${d.label}`} aria-pressed={animated} aria-expanded={motion ? expanded : undefined}><Icon name="wave" size={14} /></button>}{linkable && <SoundButton label={d.label} motionKey={motionKey} api={sound!} />}<input aria-label={`${d.label} value`} disabled={readOnly} type="number" min={d.min} max={d.max} step={d.step} value={draft} onFocus={() => { editing.current = true; dirty.current = false; }} onChange={e => { dirty.current = true; setDraft(e.target.value); }} onBlur={commit} onKeyDown={e => { if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur(); } else if (e.key === 'Enter' || ((e.metaKey || e.ctrlKey) && ['s', 'o'].includes(e.key.toLowerCase()))) e.currentTarget.blur(); }} /></div></div>{swatches ? <div className="swatch-row" role="radiogroup" aria-label={d.label}>{Array.from({ length: 7 - d.min }, (_, n) => n + d.min).map(n =>
+  return <><div data-key={cells ? d.key : undefined} className={`parameter${d.step < 0.001 ? ' precise-parameter' : ''}${link ? ' has-link' : ''}${linkable ? ' has-sound' : ''}${sleeping ? ' asleep' : ''}`} onContextMenu={e => askSetting(e, d, pinApi && canKnob(d) ? pinApi : null)}><div className="parameter-label"><label title={`${d.description ? `${d.label}: ${d.description}` : d.label}\nDouble-click to reset`} htmlFor={id} onDoubleClick={reset}>{cells?.name?.(d.label, d.key) ?? d.label}</label><div><button className="parameter-reset" aria-label={`Reset ${d.label}`} title={`Reset ${d.label}`} disabled={value===d.default} onClick={()=>onChange(d.default)}>↺</button>{extra}{waves && <button className={`mod-button ${animated ? 'active' : ''}`} onClick={onAnimate} title={`Animate ${d.label}`} aria-pressed={animated} aria-expanded={motion ? expanded : undefined}><Icon name="wave" size={14} /></button>}{linkable && <SoundButton label={d.label} motionKey={motionKey} api={sound!} />}<input aria-label={`${d.label} value`} disabled={readOnly} type="number" min={d.min} max={d.max} step={d.step} value={draft} onFocus={() => { editing.current = true; dirty.current = false; }} onChange={e => { dirty.current = true; setDraft(e.target.value); }} onBlur={commit} onKeyDown={e => { if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur(); } else if (e.key === 'Enter' || ((e.metaKey || e.ctrlKey) && ['s', 'o'].includes(e.key.toLowerCase()))) e.currentTarget.blur(); }} /></div></div>{swatches ? <div className="swatch-row" role="radiogroup" aria-label={d.label}>{Array.from({ length: 7 - d.min }, (_, n) => n + d.min).map(n =>
       <button key={n} type="button" role="radio" aria-checked={Math.round(value) === n} className={`swatch${n === 0 ? ' none' : ''}`} style={n ? { background: swatches[n - 1] } as CSSProperties : undefined}
         aria-label={n === 0 ? `${d.label}: none` : `${d.label}: palette colour ${n}`} title={n === 0 ? 'None' : `Palette colour ${n}`} disabled={readOnly}
         onClick={() => { onStart(); onChange(n); onEnd(); }} />)}</div> : <Slider id={id} label={d.label} definition={d} value={value} disabled={readOnly} title={`${cells && d.description ? `${d.label}: ${d.description}\n` : ''}Double-click to reset · hold Shift for fine control · right-click to animate or link`} onChange={onChange} onDoubleClick={reset} onStart={onStart} onEnd={onEnd} />}
@@ -316,12 +325,12 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
   /** Map: a locked shape's effect. Every control in it is disabled, choices and swatches too. */
   locked?: boolean;
 }) {
-  const definitions = visibleParameterDefinitions(selected);
+  const definitions = steadyDefinitions(selected), sleeping = asleep(selected, 'src');
   const isFold = selected.kind === 'surface' && selected.params.style === SURFACE_FOLD;
   const isOrbital = selected.kind === 'orbital';
   const scopeMode = definitions.find(d => d.key === 'scopeMode');
   const scopeLocked = scopeMode && readOnly?.(scopeMode);
-  const readyColours = ownsStrata(selected) && (selected.params.strataColours ?? 0) > 0 || paletteIdle(selected); // the picture ignores the layer palette
+  const readyColours = ownsStrata(selected) && (selected.params.strataColours ?? 0) > 0; // the picture ignores the layer palette
   const isEmber = selected.kind === 'scope' && selected.params.scopeMode === 1;
   const emberScheme = isEmber ? EMBER_PALETTES.find(look => look.palette.every((colour, i) => colour === selected.palette[i]))?.id ?? '' : '';
   const cellWave = selected.kind === 'graphic' && isCellWave(selected.params.style, selected.params.variant);
@@ -337,7 +346,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
     ? super8ControlGroups.filter(([title]) => title !== 'Film gate' || selected.params.gateMode > 0)
       .map(([title, keys]) => ({ title, defs: keys.flatMap(key => definitions.find(d => d.key === key) ?? []).filter(d => d.key !== 'sprockets' || selected.params.gateMode === 2) }))
     : (['Shape', 'Motion', 'Material', 'Camera'] as const).map(title => ({ title, defs: definitions.filter(d => d.section === title) }));
-  return <fieldset className="layer-controls" disabled={locked}>
+  return <SleepingRows layer={selected} keys={sleeping}><fieldset className="layer-controls" disabled={locked}>
         {patterns[selected.kind] && <div className="field-group"><label>{selected.kind === 'fractal' ? 'Fractal family' : 'Pattern'}</label><div className="pattern-picker">{patterns[selected.kind]!.map((label, i) => <button key={i} aria-pressed={Math.round(selected.params.style ?? 0) === i} className={Math.round(selected.params.style ?? 0) === i ? 'active' : ''} onClick={() => edit(l => ({ ...l, params: { ...l.params, style: i, ...(l.kind === 'surface' && i === SURFACE_FOLD ? { variant: 0 } : {}) } }))}>{label}</button>)}</div></div>}
         {isInstrument(selected.kind) && <p className="projection-help" title={`Pattern scale reveals more of the field. Field background controls transparent gaps.${selected.kind==='livingink' ? ' Growth family and Branching prepare a seeded chemical pattern; playback animates its flow and pigment.' : ''}`}>{INSTRUMENTS.find(i=>i.kind===selected.kind)!.description}</p>}
         {isOrbital && <div className="orbital-choices">
@@ -364,13 +373,13 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
           const note = d.key === 'moireSafety' && moireLimitNote(selected.params, loopSeconds ?? duration, width / height, 1 / selected.transform.scale);
           return <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={MOIRE_CHOICES[d.key]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
-            {note && <p className="muted-text">{note}</p>}</div>;
+            {note !== false && <p className="muted-text limit-note" title={note || undefined}>{note}</p>}</div>;
         })}</div>}
         {selected.kind === 'fluted' && <div>{definitions.filter(d => d.key in FLUTE_CHOICES).map(d => {
-          const note = fluteLimitNote(selected.params, loopSeconds ?? duration, width / height, height, 1 / selected.transform.scale);
+          const note = d.key === 'glassSafety' && fluteLimitNote(selected.params, loopSeconds ?? duration, width / height, height, 1 / selected.transform.scale);
           return <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={FLUTE_CHOICES[d.key]}
             value={selected.params[d.key]} disabled={readOnly?.(d)} onChange={value => edit(layer => ({ ...layer, params: { ...layer.params, [d.key]: value } }))} />
-            {note && <p className="muted-text">{note}</p>}</div>;
+            {note !== false && <p className="muted-text limit-note" title={note || undefined}>{note}</p>}</div>;
         })}</div>}
         {definitions.filter(d => d.key in INSTRUMENT_CHOICES).map(d => (
           <div key={d.key} title={`${d.label}: ${d.description}`}><ChoiceParameter label={d.label} name={d.label} options={INSTRUMENT_CHOICES[d.key]}
@@ -436,7 +445,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
         </details>}
         {isEmber && scopeAudioSlot}
         {selected.kind === 'soundtunnel' && tunnelAudioSlot}
-        {cellWave && (selected.params.cellAudioAmount > 0 || selected.modulations.cellAudioAmount) &&
+        {cellWave &&
           <details className="control-section" open>
             <summary>Tile highlight audio</summary>
             <ChoiceParameter label="Highlight input" name="Tile highlight input"
@@ -453,7 +462,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
         {selected.kind === 'oil' && <div className="oil-options"><ChoiceParameter label="Render quality" name="Oil render quality" options={['Draft', 'Standard', 'High']} value={selected.params.quality} onChange={quality => edit(l => ({ ...l, params: { ...l.params, quality } }))} /><ChoiceParameter label="Substrate" name="Oil substrate" options={['Transparent cutout', 'Colored substrate']} value={selected.params.substrate} onChange={substrate => edit(l => ({ ...l, params: { ...l.params, substrate } }))} />{selected.params.substrate === 0 && <p>Keeps glass tint and reflections.</p>}<button className="oil-fine-button" aria-expanded={oilFine} onClick={() => setOilFine(value => !value)}>{oilFine ? 'Hide fine tuning' : 'Show fine tuning'}<Icon name={oilFine ? 'up' : 'down'} size={13} /></button>{oilFine && <p>Fine tuning: dome softness, lens bulge, branching, edge colour.</p>}</div>}
         {imageSlot}
         {selected.kind === 'strata' && <details className="control-section inspector-section" open><summary>Lines</summary>
-          <StrataSection layer={selected} definitions={definitions} edit={edit} animate={onAnimateKey} onStart={onStart} onEnd={onEnd} extra={paramExtra} readOnly={readOnly} loopSeconds={loopSeconds ?? duration} /></details>}
+          <StrataSection layer={selected} definitions={[...definitions]} edit={edit} animate={onAnimateKey} onStart={onStart} onEnd={onEnd} extra={paramExtra} readOnly={readOnly} loopSeconds={loopSeconds ?? duration} /></details>}
         {parametersSlot ?? controlGroups.map(({ title, defs: groupDefs }) => { const defs = groupDefs.filter(d => !(selected.kind === 'kaleidoscope' && (KALEIDOSCOPE_OWN_KEYS.includes(d.key) || kaleidoscopeHidden(selected.params).has(d.key))) && !choiceKeys.includes(d.key) && !(selected.kind === 'livingink' && d.key === 'pattern') && !(selected.kind === 'relief' && d.key === 'axis') && !(selected.kind === 'graphic' && graphicChoiceKeys.includes(d.key)) && !gradingKeys.includes(d.key) && (selected.kind !== 'oil' || oilFine || !oilFineControls.includes(d.key))).map(d => ({ ...d, advanced: d.advanced || secondaryShapeControls[selected.kind]?.includes(d.key) && !(isFoil && ['stretch', 'foldFrequency'].includes(d.key)) })); if (!defs.length) return null; return <details className="control-section inspector-section" key={`${selected.kind}-${title}`} open={title === 'Shape' || title === 'Paint geometry' || (selected.kind === 'fractal' || isFold) && title === 'Motion' || isFold && title === 'Material'}><summary>{title}<span>{defs.length}</span></summary>{defs.filter(d=>!d.advanced).map(d => <Parameter key={d.key} definition={d} value={selected.params[d.key] ?? d.default} animated={!!selected.modulations[d.key]} onChange={n => edit(l => ({ ...l, params: { ...l.params, [d.key]: n } }))} onAnimate={!onAnimateKey || d.step === 1 || d.preparation || d.structural ? undefined : () => onAnimateKey(d.key)} extra={paramExtra?.(d)} readOnly={readOnly?.(d)} onStart={onStart} onEnd={onEnd} />)}{defs.some(d=>d.advanced)&&<details className="advanced-controls"><summary>Advanced {title.toLowerCase()}<span>{defs.filter(d=>d.advanced).length}</span></summary>{defs.filter(d=>d.advanced).map(d=><Parameter key={d.key} definition={d} value={selected.params[d.key]??d.default} animated={!!selected.modulations[d.key]} onChange={n=>edit(l=>({...l,params:{...l.params,[d.key]:n}}))} onAnimate={!onAnimateKey||d.step===1||d.preparation||d.structural?undefined:()=>onAnimateKey(d.key)} extra={paramExtra?.(d)} readOnly={readOnly?.(d)} onStart={onStart} onEnd={onEnd}/>)}</details>}</details>; })}
         {surfaceSlot}
         {selected.kind !== 'image' && selected.kind !== 'morphogen' && !(readyColours && parametersSlot) && <section className="control-section">
@@ -463,7 +472,7 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
             onChange={e => { const look = EMBER_PALETTES.find(item => item.id === e.target.value); if (look) edit(l => ({ ...l, palette: [...look.palette] })); }}>
             <option value="" disabled>Custom</option>{EMBER_PALETTES.map(look => <option value={look.id} key={look.id}>{look.name}</option>)}
           </select></label>}
-          <div className="palette-editor">{selected.palette.map((color, i) => {
+          <div className={`palette-editor${paletteIdle(selected) ? ' asleep' : ''}`}>{selected.palette.map((color, i) => {
             if (selected.kind === 'sculpture' && !isFoil && i !== 0 && i !== 2) return null;
             if (ownsStrata(selected) && i === 5) return null; // lines use the first five
             const label = isFoil ? (i === 5 && selected.params.foilBody === 1 ? 'Background B and warm light' : FOIL_SWATCHES[i])
@@ -490,5 +499,5 @@ export function LayerShapeControls({ isBottomLayer = false, onChooseKaleidoscope
           </>}
           {!parametersSlot && <div className="seed-row"><label>Seed<input aria-label="Layer seed" type="number" min="0" max="4294967295" value={selected.params.seed ?? seed} onChange={e => edit(l => ({ ...l, params: { ...l.params, seed: clamp(Math.round(Number(e.target.value)), 0, 4294967295) } }))} /></label><button className="icon-button" title="Next seed" onClick={() => edit(l => ({ ...l, params: { ...l.params, seed: ((l.params.seed ?? 1) + 1) >>> 0 } }))}><Icon name="shuffle" size={15} /></button></div>}
         </section>}
-  </fieldset>;
+  </fieldset></SleepingRows>;
 }

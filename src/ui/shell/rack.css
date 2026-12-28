@@ -76,6 +76,7 @@
   .rk-dial:hover { background: var(--ff-hover); }
   .rk-dial.empty { cursor: default; background: none; }
   .rk-dial.moving { cursor: default; opacity: .55; }
+  .rk-dial.asleep { opacity: .45; }
   .rk-dial > small { position: absolute; top: 2px; left: 4px; color: var(--ff-faint); font-size: 11px; line-height: 12px; }
   .rk-dial-name { width: 100%; height: 26px; padding: 0 2px; overflow: hidden; line-height: 13px; text-align: center; }
   .rk-ring { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; }
@@ -157,7 +158,9 @@
   /* Notes, buttons and small editors keep their own height, in whole rows. */
   .rk .rk-cells.grouped > :not(.rk-head), .rk .rk-cells.grouped :is(p, button, .seed-row, .palette-choice, .surface-editor, .react-devices, .pattern-picker, img) { min-width: 0; max-width: 100%; margin-block: 0; }
   .rk .rk-cells .graphic-options > p { display: none; }
-  .rk .rk-cells .away { display: none; }
+  .rk .rk-cells [data-away] { display: none; }
+  /* A limit's note has its place whether it speaks or not, so it moves nothing when a slider sets it off. */
+  .rk .rk-cells.grouped .limit-note { height: 76px; overflow: hidden; }
   .rk .rk-cells > .rk-head { display: block; min-width: 0; margin: 0; padding: 0 0 0 1px; overflow: hidden; color: var(--ff-text); font: 600 11px/26px var(--ff-font); letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; }
   .rk.open .beside { flex-direction: row; gap: 8px; }
   .rk.open .beside > .rk-face { flex: none; height: 100%; }

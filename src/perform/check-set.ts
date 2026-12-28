@@ -27,7 +27,7 @@ const WAVES: Partial<Record<string, (p: Record<string, number>) => number>> = { 
   iris: p => Math.max(p.eyeBlinks, p.eyeRows > 1 ? 0 : Math.abs(p.eyeDive), p.eyePulse > 0 ? p.eyePulses : 0), eventhorizon: p => p.holePulse > 0 ? Math.abs(p.holePulses) : 0,
   infinity: p => p.infPulse > 0 ? Math.abs(p.infPulses) : 0, ferro: p => p.ferroPulse > 0 ? p.ferroPulses : 0, lightning: p => p.boltStrikes, swarm: p => p.swarmBurst > 0 ? p.swarmBursts : 0,
   corridor: p => p.hallPulse > 0 ? Math.abs(p.hallPulses) : 0, voxels: p => p.voxBurst > 0 ? p.voxBursts : 0,
-  arabesque: p => Math.max(p.laceGrows, 8 * Math.abs(p.laceTurn) * p.laceSize), blacklight: p => p.doodleWave > 0 ? Math.abs(p.doodleWaves) : 0, opfold: p => Math.abs(p.creaseRun) + 26 * p.creaseMoves * p.creaseTravel };
+  arabesque: p => Math.max(p.laceGrows * (p.laceOverlap > 0 ? 2 : 1), 8 * Math.abs(p.laceTurn) * p.laceSize), blacklight: p => p.doodleWave > 0 ? Math.abs(p.doodleWaves) : 0, opfold: p => Math.abs(p.creaseRun) + 26 * p.creaseMoves * p.creaseTravel + Math.abs(p.creaseFly) * p.creaseStripes };
 const KIND_LABEL: Record<string, string> = { dotlattice: 'Dot Lattice', louvre: 'Louvre Totem', chromablocks: 'Chroma Blocks', moire: 'Moiré', solidlight: 'Solid Light', cathedral: 'Cathedral', fracture: 'Fracture', iris: 'Iris', eventhorizon: 'Event Horizon', infinity: 'Infinity', ferro: 'Ferrofluid', lightning: 'Lightning', swarm: 'Swarm', corridor: 'Corridor', voxels: 'Voxels', arabesque: 'Arabesque', blacklight: 'Blacklight', opfold: 'Op Fold' };
 /** WCAG 2.3.1: no more than three flashes in any second. */
 const MAX_FLASHES = 3;

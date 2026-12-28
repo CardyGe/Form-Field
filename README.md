@@ -416,17 +416,17 @@ In Camera, **Signal Melt** does the same with real people. Its first start is **
 
 ## Arabesque
 
-Ornament that builds itself: dots grow into flowers, flowers into lace, then it sinks away and a new drawing starts.
+Ornament that builds itself: dots grow into flowers, flowers into lace, then it sinks away while the next one is already growing. Moorish star tiles lie behind it, so the wall is never empty.
 
-- **Looks:** Jade and Gold, Honeycomb, Gold Wire, Scarlet Dome, Night Tiles, Frost, Royal Cloth and Spinning Wall.
-- **Controls:** *Growth* is the one to play. Set *Growths* to 0 and your hand, or the bass, does all the growing. *Pattern*, *Repeats*, *Petals* and *Detail* shape the drawing; *Spread* sends the growth out from the middle.
+- **Looks:** Jade and Gold, Honeycomb, Gold Wire, Scarlet Dome, Night Tiles, Frost, Royal Cloth, Spinning Wall, Alhambra, Palace Ceiling and Souk Lamps.
+- **Controls:** *Growth* is the one to play. Set *Growths* to 0 and your hand, or the bass, does all the growing. *Pattern*, *Repeats*, *Petals* and *Detail* shape the drawing; *Spread* sends the growth out from the middle. *Tilework* is how bright the tiles are; *Overlap* at 0 makes the growths take turns.
 
 ## Blacklight
 
-A wall of neon line drawing (eyes, flowers, spirals, vines), lit a part at a time.
+A wall of neon drawings, lit a part at a time. Each patch shrinks away now and then and something else springs up.
 
-- **Looks:** Tapestry, Lagoon, Giant Doodle, Chalk Wall, Ember Script, Big Flower, Micro Print and Mirror Mask.
-- **Controls:** *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
+- **Looks:** Tapestry, Lagoon, Giant Doodle, Chalk Wall, Ember Script, Big Flower, Micro Print, Mirror Mask, Day of the Dead, Star Chart, Kiss Wall, Paisley Silk and Hypno Swirls.
+- **Controls:** *Pattern* chooses what is drawn: Everything, Garden, Eyes, Swirls, Sea, Sky, Paisley, Totem, Love or Fiesta. *Shuffle* deals every patch another drawing, and *Redraws* is how often they change by themselves. *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
 
 ## Rosettes
 
@@ -437,10 +437,10 @@ A field of ringed flowers in two inks of light that add up where they meet.
 
 ## Op Fold
 
-Stripes, checks and squares on paper that folds into itself again and again.
+Stripes, checks, arches, triangles, dots and waves on paper that folds into itself again and again.
 
-- **Looks:** Black and White, Riso, Fan, Weave, Totem Mask, Blue Print, Mirror Court and Neon Signs.
-- **Controls:** *Slide* moves the folds; *Folds*, *Stripes*, *Skew* and *Nest* set how dense it is; *Colour* goes from one ink to a colour for every piece.
+- **Looks:** Black and White, Riso, Fan, Weave, Totem Mask, Blue Print, Mirror Court, Neon Signs, Paper Tunnel, Big Wheel, Check Ball, Arcade, Harlequin, Spot Paper and Silk Waves.
+- **Controls:** *Shape* lays the folds out as a sheet, a diamond, a wheel or a tunnel, and *Fly* carries you along. *Pattern* is what is printed on the paper. *Bulge* pushes a ball through it. *Slide* moves the folds; *Folds*, *Stripes*, *Skew* and *Nest* set how dense it is; *Colour* goes from one ink to a colour for every piece.
 
 All four loop exactly, hold still at Motion 0, and need no preparation.
 

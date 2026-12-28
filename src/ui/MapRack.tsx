@@ -297,7 +297,7 @@ function PictureFields({ map, shape, locked, colours, setPlacement, setBorder }:
       <SliderField key={`soft-${shape.id}`} label="Soft edge" initial={0} value={shape.softEdge} min={0} max={SOFT_EDGE_MAX} step={1} unit="pixels" disabled={locked} onCommit={(px, merge) => map.dispatch({ type: 'setSoftEdge', shapeId: shape.id, px }, merge)} />
       {!shape.blocker && <>
         <SliderField key={`border-${shape.id}`} label="Border" initial={0} value={border.width} min={0} max={BORDER_MAX} step={1} unit="pixels" disabled={locked} onCommit={(width, merge) => setBorder({ width }, merge)} />
-        {border.width > 0 && <>
+        <div className={`border-more${border.width ? '' : ' asleep'}`}>
           <label className="map-field">Colour<select aria-label="Border colour" value={borderMode} disabled={locked}
             onChange={e => setBorder({ colour: e.target.value === 'fixed' ? shape.colour : e.target.value })}>
             <option value="shape">Shape colour</option><option value="palette">Instrument palette</option><option value="fixed">Fixed colour</option>
@@ -305,7 +305,7 @@ function PictureFields({ map, shape, locked, colours, setPlacement, setBorder }:
           {borderMode === 'fixed' && <label className="map-field">Fixed colour<input type="color" aria-label="Border hex" value={border.colour} disabled={locked} onChange={e => setBorder({ colour: e.target.value.toLowerCase() }, colours.burst(`border-${shape.id}`))} /></label>}
           <SliderField key={`glow-${shape.id}`} label="Glow" initial={0} value={border.glow} min={0} max={GLOW_MAX} step={1} unit="pixels" disabled={locked} onCommit={(glow, merge) => setBorder({ glow }, merge)} />
           <BorderRunFields map={map} shape={shape} locked={locked} />
-        </>}
+        </div>
       </>}
     </Group>
   </>;

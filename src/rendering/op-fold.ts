@@ -8,14 +8,30 @@ float creaseBar(float x,float w){
  w=max(w,1e-5);float a=x-w*.5,b=x+w*.5;
  vec2 s=vec2(floor(a)*.5+min(fract(a),.5),floor(b)*.5+min(fract(b),.5));return clamp((s.y-s.x)/w,0.,1.);
 }
+// A round dot or a leaning edge in a cell, softened over one pixel.
+float creaseEdge(float d,float w){return clamp(.5-d/max(w,1e-5),0.,1.);}
 float creaseXor(float a,float b){return a+b-2.*a*b;}
 void main(){
  vec2 p=domain();creaseTime=uMotion>0.?uPhase/TAU:0.;
- vec2 box=vec2(uAspect,1.),l=p/box+.5;
- if(uCreaseMirror>.5)l.x=abs(l.x*2.-1.);if(uCreaseMirror>1.5)l.y=abs(l.y*2.-1.);
- l=1.-abs(1.-mod(l,2.));
+ // A ball pushing through the paper, or a dent in it.
+ p/=1.+uCreaseBulge*1.6*exp(-dot(p,p)*5.)*(uCreaseBulge<0.?.55:1.);
+ vec2 dx=vec2(dFdx(p.x),dFdy(p.x)),dy=vec2(dFdx(p.y),dFdy(p.y)),box=vec2(uAspect,1.),l,ax,ay;
+ float shape=floor(uCreaseForm+.5);bool turned=shape>1.5;
  // Each of l.x and l.y carries its own change per pixel through every cut, so no seam ever reaches a derivative.
- vec2 ax=vec2(dFdx(p.x),dFdy(p.x))/box.x*(uCreaseMirror>.5?2.:1.),ay=vec2(dFdx(p.y),dFdy(p.y))/box.y*(uCreaseMirror>1.5?2.:1.);
+ if(!turned){
+  if(uCreaseMirror>.5)p.x=abs(p.x);if(uCreaseMirror>1.5)p.y=abs(p.y);
+  if(shape>.5){p=vec2(p.x+p.y,p.y-p.x)*.7071;vec2 t=(dx+dy)*.7071;dy=(dy-dx)*.7071;dx=t;box=vec2(uAspect+1.)*.7071;}
+  vec2 fold=vec2(uCreaseMirror>.5?2.:1.,uCreaseMirror>1.5?2.:1.);if(shape>.5)fold=vec2(max(fold.x,fold.y));
+  vec2 off=vec2(uCreaseMirror>.5?0.:.5,uCreaseMirror>1.5?0.:.5);if(shape>.5)off=vec2(.5);
+  l=p/box*fold+off;ax=dx/box.x*fold.x;ay=dy/box.y*fold.y;
+ }else{
+  // Round the middle: across is the angle, along is the way in. A tunnel gets smaller evenly, a wheel keeps its rings.
+  float r=max(length(p),1e-4),k=floor(uCreaseSides+.5);vec2 out_=(p.x*dx+p.y*dy)/r;
+  l.x=atan(p.y,p.x)/PI*k;ax=(p.x*dy-p.y*dx)/(r*r)/PI*k;
+  if(shape>2.5){l.y=log(r)/1.4;ay=out_/r/1.4;box=vec2(PI/k,1.4);}else{l.y=r*1.35;ay=out_*1.35;box=vec2(1.5/k,.74);}
+ }
+ l.y-=2.*uCreaseFly*creaseTime;
+ l=1.-abs(1.-mod(l,2.));
  vec2 size=box;float id=1.;int cuts=int(uCreaseFolds+.5);
  for(int i=0;i<9;i++){
   if(i>=cuts)break;
@@ -41,16 +57,31 @@ void main(){
  float sx=creaseBar(l.x*n.x+run,px.x*n.x),sy=creaseBar(l.y*n.y+run,px.y*n.y),v;
  float m=max(l.x,l.y),mw=l.x>l.y?px.x:px.y,corner=creaseBar(m*many+run,mw*many);
  vec2 c=abs(l*2.-1.);float ring=creaseBar(max(c.x,c.y)*many*.5-run,(c.x>c.y?px.x:px.y)*many);
- kind=mod(kind*8.,8.);
- if(kind<1.)v=h2<.62?0.:1.;
- else if(kind<2.2)v=sx;
- else if(kind<3.2)v=sy;
- else if(kind<4.7)v=corner*(l.y>l.x?1.:mix(1.,sx,step(.4,h2)));
- else if(kind<5.7)v=ring;
- else if(kind<6.7)v=sx*sy;
- else v=creaseXor(sx,sy);
+ float pick=floor(uCreaseFill+.5);
+ // Mixed deals every piece one of them; the others keep to one family.
+ if(pick<.5)kind=floor(kind*13.);else if(pick<1.5)kind=kind<.5?1.:2.;else if(pick<2.5)kind=kind<.6?6.:5.;else if(pick<3.5)kind=kind<.5?3.:4.;
+ else if(pick<4.5)kind=7.;else if(pick<5.5)kind=kind<.65?8.:9.;else if(pick<6.5)kind=10.;else if(pick<7.5)kind=11.;else kind=12.;
+ // Cells of the checked fills, near square whatever the piece's shape.
+ float ratio=length(ay)/max(length(ax),1e-6);many=max(many,kind>10.5&&kind<11.5?6.:kind>9.5&&kind<10.5?4.:1.);vec2 m2=vec2(many,max(1.,floor(many/clamp(ratio,.2,5.)+.5)));if(ratio<1.)m2=vec2(max(1.,floor(many*clamp(ratio,.2,5.)+.5)),many);
+ m2=ceil(m2*.5);vec2 cell=l*m2+vec2(0.,ceil(abs(uCreaseRun)*.5)*sign(uCreaseRun)*creaseTime*(h2<.5?1.:-1.)),f=fract(cell),cw=px*m2;float far_=smoothstep(.45,.9,max(cw.x,cw.y));
+ if(kind<.5)v=h2<.62?0.:1.;
+ else if(kind<1.5)v=sx;
+ else if(kind<2.5)v=sy;
+ else if(kind<3.5)v=corner*(l.y>l.x?1.:mix(1.,sx,step(.4,h2)));
+ else if(kind<4.5)v=ring;
+ else if(kind<5.5)v=sx*sy;
+ else if(kind<6.5)v=creaseXor(sx,sy);
+ else if(kind<7.5){float tall=max(1.,floor(n.y*.5+.5)),teeth=max(1.,floor(h2*3.+.5));v=creaseBar(l.y*tall+abs(fract(l.x*teeth)-.5)*2.*mix(.6,1.8,h)+run,px.y*tall+px.x*teeth*2.*mix(.6,1.8,h));}
+ else if(kind<9.5){
+  // Arches stand on a corner, or on the middle of the piece's edge.
+  vec2 a=kind<8.5?l:vec2(c.x,l.y);vec2 real=a*vec2(kind<8.5?1.:.5,1.)*vec2(1.,1./clamp(ratio,.35,2.8));float r=length(real)*many;
+  v=creaseBar(r-run,length(px*vec2(1.,1./clamp(ratio,.35,2.8)))*many*.8);
+ }
+ else if(kind<10.5){float e=f.x-f.y;v=mix(creaseEdge(e*.7071,length(cw)),.5,far_);if(mod(floor(cell.x),2.)>.5&&h2>.5)v=mix(creaseEdge((1.-f.x-f.y)*.7071,length(cw)),.5,far_);}
+ else if(kind<11.5){vec2 mid=l+(.5-f)/m2;float big=mix(.13,.49,.5+.5*sin(TAU*(mid.x*.5+mid.y*.5+h-creaseTime*sign(uCreaseRun))));v=mix(creaseEdge(length(f-.5)-big,length(cw)),big*big*3.,far_);}
+ else {float sway=.32*sin(TAU*(l.x*max(1.,floor(1.+h2*2.5))+h));v=creaseBar(l.y*n.y+sway*n.y*.35+run,px.y*n.y+px.x*4.*n.y*.35);}
  if(uCreaseSolid>0.&&hash21(k+55.)<uCreaseSolid)v=h2<.6?0.:1.;
- float tone=hash21(k+91.),shift=uCreaseHues*(tone+.25*l.y)-uCreaseCycle*creaseTime;
+ float tone=hash21(k+91.),shift=uCreaseHues*(tone+.07*l.y)-uCreaseCycle*creaseTime;
  vec3 ink=mix(uPalette[0],hue5(shift),uCreaseTint);
  // Paper folded at a cut is darker towards the crease.
  float depth=mix(1.,.25+.75*sqrt(clamp(min(l.x,l.y)*1.6+.15,0.,1.)),uCreaseShade);

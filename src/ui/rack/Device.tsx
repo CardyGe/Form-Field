@@ -8,7 +8,7 @@ import { moves } from '../../react/links';
 import { readParameterDefinitions } from '../../core/project';
 import type { Layer, ParameterDefinition } from '../../shared/types';
 import { finishAmount, type FinishEffect } from '../finish-rack';
-import { Icon, Parameter, RackCells, Slider } from '../LayerControls';
+import { Icon, Parameter, RackCells, Slider, choiceKeys } from '../LayerControls';
 import { accentOf, faceOf } from './device-look';
 import { FaceView } from './FaceView';
 
@@ -29,6 +29,8 @@ export interface DeviceProps {
 
 const definitionsOf = (kind: Layer['kind'], effect?: FinishEffect) => effect ? readParameterDefinitions(kind).filter(d => effect.keys.includes(d.key) && finishAmount(effect)?.key !== d.key) : [];
 const CELLS = '.parameter, .stacked-label, .checkbox-row, .sort-switch, .background-color';
+/** The group of the notes, which has no name to show. */
+const NOTES = ' ';
 /** A row of settings and the gap under it, as rack.css has them. */
 const ROW = 26, GAP = 2, /** A column when every setting shows, with the gap beside it. */ COLUMN = 152;
 /** What stands in the grid: the wrappers around the settings are not there as boxes, and the groups' names are placed on their own. */
@@ -50,17 +52,22 @@ export function Device(props: DeviceProps) {
     return new Map(first.sort((a, b) => Number(own.has(a)) - Number(own.has(b))).map((key, i) => [key, i]));
   }, [layer.kind, id, face]);
   const tucked = useMemo(() => id === 'src' && layer.kind !== 'meridian' ? tuckedAway(layer.kind) : null, [id, layer.kind]);
+  const before = useRef<{ layer: Layer; keys: ReadonlySet<string> } | null>(null);
   const main = useMemo(() => {
     if (!tucked?.size) return null;
-    const dialled = new Set(dialsOf(layer, id, sets).flat().map(t => t.key));
-    return new Set(every.filter(d => !tucked.has(d.key) || dialled.has(d.key) || moves(layer, d.key) || (layer.params[d.key] ?? d.default) !== d.default).map(d => d.key));
+    const last = before.current, dialled = new Set([...dialsOf(layer, id, sets), ...nextDials(layer, id, sets)].flat().map(t => t.key));
+    // One setting changed is a hand on it: what is here stays, so dragging one back to its usual value does not take it away.
+    const held = last?.layer.id === layer.id && last.layer.kind === layer.kind && every.filter(d => last.layer.params[d.key] !== layer.params[d.key]).length < 2 ? last.keys : null;
+    return new Set(every.filter(d => held?.has(d.key) || !tucked.has(d.key) || dialled.has(d.key) || moves(layer, d.key) || (layer.params[d.key] ?? d.default) !== d.default).map(d => d.key));
   }, [layer, tucked, sets]);
+  useEffect(() => { before.current = main && { layer, keys: main }; }, [layer, main]);
   /** Every setting it can have, so a choice that brings some up has its place too. */
   const listed = useMemo(() => id === 'src' ? readParameterDefinitions(layer.kind).filter(d => deviceOfKey(layer, d.key) === 'src') : definitionsOf(layer.kind, effect), [layer.kind, id, effect]), keyFor = (label: string) => keyOf(label, every) ?? keyOf(label, listed);
   const lead = useMemo(() => groupsOf(layer, id, listed)[0]?.title ?? '', [layer.kind, id, listed]);
+  /** The menu that says what is drawn stands first in its group; after it what the dials have. */
   const groups = useMemo(() => {
     const place = (keys: string[]) => Math.min(...keys.map(key => order.get(key) ?? 90));
-    return groupsOf(layer, id, listed).map(g => ({ ...g, keys: [...g.keys].sort((a, b) => place([a]) - place([b])) })).sort((a, b) => place(a.keys) - place(b.keys));
+    return groupsOf(layer, id, listed).map(g => { const lead = choiceKeys.includes(g.keys[0]) ? g.keys[0] : ''; return { ...g, keys: [...g.keys].sort((a, b) => Number(b === lead) - Number(a === lead) || place([a]) - place([b])) }; }).sort((a, b) => place(a.keys) - place(b.keys));
   }, [layer.kind, id, listed, order]);
   /** Meridian unfolded is its own panel, set in columns by rack.css. */
   const meridian = id === 'src' && layer.kind === 'meridian', ownPanel = wide && meridian;
@@ -89,32 +96,35 @@ export function Device(props: DeviceProps) {
       if (now.length === laid.current.length && now.every((x, i) => x === laid.current[i])) return;
       laid.current = now;
       // Each thing in its group, each group in its place. What is no setting, a note or a button, goes with the setting before it.
-      for (const cell of grid.querySelectorAll('.away')) cell.classList.remove('away');
+      for (const cell of grid.querySelectorAll('[data-away]')) cell.removeAttribute('data-away');
       const sorted = new Map<string, { cell: HTMLElement; rank: number; rows: number }[]>(groups.map(g => [g.title, []])), rank = new Map(groups.flatMap(g => g.keys).map((key, i) => [key, i]));
       let last = { title: lead, rank: -1 };
       const items = itemsOf(grid);
       for (const cell of items) {
         const label = cell.dataset.label ?? [...cell.childNodes].find(n => n.textContent?.trim())?.textContent?.trim() ?? '', key = cell.dataset.key ?? keyFor(label);
+        // A note comes and goes with a slider, so it stands after everything and pushes nothing along.
+        const note = cell.matches('p');
         const panel = id === 'layer' ? cell.closest('.rk-group')?.querySelector('h4')?.textContent ?? '' : null;
         if (panel !== null) last = { title: panel, rank: 0 };
         else if (cell.matches('.palette-editor, .palette-choice')) last = { title: 'Colour', rank: -1 };
         else if (cell.matches('.seed-row')) last = { title: lead, rank: 999 };
         else if (key && rank.has(key)) last = { title: groups.find(g => g.keys.includes(key))!.title, rank: rank.get(key)! };
-        sorted.set(last.title, [...sorted.get(last.title) ?? [], { cell, rank: last.rank, rows: Math.max(1, Math.ceil((cell.getBoundingClientRect().height + GAP) / ROW - .05)) }]);
+        const title = note ? NOTES : last.title;
+        sorted.set(title, [...sorted.get(title) ?? [], { cell, rank: last.rank, rows: Math.max(1, Math.ceil((cell.getBoundingClientRect().height + GAP) / ROW - .05)) }]);
       }
-      const filled = [...sorted].filter(([, list]) => list.length), titled = filled.some(([title]) => title), rows = Math.max(1, Math.floor((box.height + GAP) / ROW));
+      const filled = [...sorted].filter(([, list]) => list.length).sort(([a], [b]) => Number(a === NOTES) - Number(b === NOTES)), titled = filled.some(([title]) => title && title !== NOTES), rows = Math.max(1, Math.floor((box.height + GAP) / ROW));
       for (const [, list] of filled) list.sort((a, b) => a.rank - b.rank);
       const sizes = filled.map(([, list]) => list.map(item => item.rows)), flow = flowGroups(sizes, rows, titled), across = wide ? flow.columns : columns;
       let shown = 0, away = 0;
       filled.forEach(([, list], g) => list.forEach(({ cell, rows }, i) => {
         const { col, row } = flow.spots[g][i], out = col >= across;
-        cell.style.gridArea = `${row + 1} / ${col + 1} / span ${rows}`; cell.classList.toggle('away', out); cell.inert = out;
+        cell.style.gridArea = `${row + 1} / ${col + 1} / span ${rows}`; cell.toggleAttribute('data-away', out); cell.inert = out;
         if (out) away++; else if (cell.matches(CELLS)) shown++;
       }));
       const next = { across, list: titled ? filled.map(([title], g) => ({ title, ...flow.heads[g] })).filter(h => h.col < across).map(h => ({ ...h, span: Math.min(h.span, across - h.col) })) : [] };
       setHeads(now => JSON.stringify(now) === JSON.stringify(next) ? now : next);
       if (wide) { onNeeds(across * COLUMN + 10, rows, items.length); return; }
-      onCells({ titled, sizes });
+      onCells({ titled, sizes: sizes.filter((_, g) => filled[g][0] !== NOTES) });
       setHidden(id === 'layer' ? away : Math.max(0, every.length - shown));
     };
     fit();
