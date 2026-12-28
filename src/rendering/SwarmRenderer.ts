@@ -80,7 +80,7 @@ export class SwarmRenderer {
         float za=uSwarmNear-was.z,z=uSwarmNear-p.z;vec2 a=was.xy*LENS/max(za,.05),b=p.xy*LENS/max(z,.05);
         b=mix(a,b,1.);a=mix(b,a,min(1.,uSwarmTrail*1.6));vec2 go=b-a;float l=length(go);if(l>.35){a=b-go/l*.35;l=.35;}go=l>1e-5?(b-a)/l:vec2(1.,0.);
         float px=uScale/uHeight,sharp=.0024*uSwarmSize*(.55+.9*r.z*r.z)*LENS/max(z,.12),blur=uSwarmFocus*.05*abs(1./max(z,.15)-1./uSwarmNear)*LENS;
-        float want=length(vec2(sharp,blur)),size=clamp(want,px*.8,.09);
+        float want=length(vec2(sharp,blur)),size=clamp(want,px*.8,.055);
         vec2 k=vec2(c==0||c==3||c==5?0.:1.,c==0||c==1||c==3?-1.:1.);if(c==2)k=vec2(1.,1.);if(c==1)k=vec2(1.,-1.);if(c==4)k=vec2(1.,1.);if(c==5)k=vec2(0.,1.);
         float far=size*1.35;vAt=mix(a-go*far,b+go*far,k.x)+vec2(-go.y,go.x)*k.y*far;vEnds=vec4(a,b);
         gl_Position=stagePlace(vec3(vAt,1.),1.);

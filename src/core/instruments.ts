@@ -752,13 +752,13 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'bolt-nerve',name:'Nerves',palette:['#3affa8','#1ae8ff','#a8ff5a','#3a8bff','#5affe0','#000604'],params:{boltForm:3,boltCount:6,boltCloud:0,boltLinger:1,boltStrikes:3,boltBranch:.55,boltJag:.4,boltCrawl:.5,boltWidth:.12,boltSpread:1,boltReach:1.1,boltHues:1.2,boltGlow:.45}},
  ]},
  {kind:'swarm',name:'Swarm',description:'A flock of sparks that bursts and changes shape',palette:['#ffd08a','#ff7a3a','#ff2f7a','#8a3bff','#3a8bff','#010104'],looks:[
-  {id:'swarm-murmur',name:'Murmuration',params:{swarmCount:5,swarmSize:.75,swarmLight:1.9,swarmFlow:.45,swarmTrail:.5}},
+  {id:'swarm-murmur',name:'Murmuration',params:{swarmCount:4,swarmSize:.8,swarmLight:1.8,swarmFlow:.45,swarmTrail:.5}},
   {id:'swarm-knot',name:'Knot to Ring',palette:['#ff3a7a','#ff7a3a','#c02aff','#ffb04a','#5a4bff','#040006'],params:{swarmFrom:3,swarmTo:2,swarmCount:4,swarmTilt:.3,swarmHues:1,swarmLight:1.2}},
   {id:'swarm-galaxy',name:'Galaxy',palette:['#fff0d8','#ffb06a','#ff5a9a','#7a5bff','#3a9bff','#010006'],params:{swarmFrom:4,swarmTo:4,swarmTilt:.42,swarmNear:1.5,swarmCount:5,swarmSize:.75,swarmLight:2,swarmFlow:.15,swarmHues:1}},
-  {id:'swarm-wave',name:'Night Swell',palette:['#00d8ff','#2a7bff','#5affd8','#5a3bff','#a0f0ff','#00030a'],params:{swarmFrom:5,swarmTo:5,swarmNear:1.2,swarmTurn:0,swarmCount:4,swarmFlow:.5,swarmLight:1.3,swarmFocus:.6,swarmTilt:.18}},
+  {id:'swarm-wave',name:'Night Swell',palette:['#00d8ff','#2a7bff','#5affd8','#5a3bff','#a0f0ff','#00030a'],params:{swarmFrom:5,swarmTo:5,swarmNear:1.2,swarmTurn:0,swarmCount:3,swarmFlow:.5,swarmLight:1.3,swarmFocus:.45,swarmTilt:.18}},
   {id:'swarm-helix',name:'Strand to Bloom',palette:['#5affa0','#1ae0ff','#c8ff5a','#2a8bff','#8a6bff','#000604'],params:{swarmFrom:6,swarmTo:8,swarmNear:1.9,swarmCount:4,swarmLight:1.2,swarmTilt:.35,swarmTurn:1}},
   {id:'swarm-cube',name:'Box Burst',palette:['#ffffff','#a8c8ff','#5a8bff','#e0e8ff','#7a5bff','#000206'],params:{swarmFrom:7,swarmTo:7,swarmBurst:1,swarmBursts:4,swarmFlow:.05,swarmTrail:.6,swarmNear:2,swarmCount:4,swarmTilt:.3}},
-  {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.75,swarmFocus:.8,swarmCount:2,swarmSize:1.3,swarmFlow:.8,swarmLight:.55}},
+  {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.95,swarmFocus:.6,swarmCount:2,swarmSize:1.3,swarmFlow:.6,swarmLight:.7}},
   {id:'swarm-flower',name:'Black Dahlia',palette:['#ff2f9a','#c82aff','#ff6a4a','#5a2aff','#ff8ac8','#050006'],params:{swarmFrom:8,swarmTo:8,swarmTilt:.75,swarmNear:1.45,swarmCount:5,swarmFlow:.12,swarmTurn:1,swarmLight:1.1,swarmHues:1.2}},
  ]},
 ];
