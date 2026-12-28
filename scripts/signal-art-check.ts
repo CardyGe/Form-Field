@@ -42,7 +42,7 @@ async function checks() {
   renderer.clear();renderer.frame(0);const cleared=renderer.signalInteraction()!;
   check('Clear also resets stored pose energy',cleared.charge===0&&cleared.burst===0,cleared);
   const poseTest = (amount: number, count = 8, fill = .07, frames = 180) => {
-    make(s => Object.assign(s.signal, { poseEcho: amount, poseCount: count, poseFill: fill, poseSpacing: .25, memorySeconds: .1, release: 0, relief: 0, chroma: 0, tear: 0 }));
+    make(s => Object.assign(s.signal, { poseEcho: amount, poseCount: count, poseFill: fill, poseSpacing: .25, memorySeconds: .1, release: 0, relief: 0, chroma: 0, tear: 0, vividness: 0, halo: 0 }));
     source.signalDemo = true;
     run(frames);
     return pixels().slice();

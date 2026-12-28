@@ -388,6 +388,16 @@ Five instruments with eight looks each. They close exactly with the loop, hold c
 
 Infinity is the heaviest of the five at 4K. Check Set warns when strikes, bursts, or light and magnet pulses pass three a second; it does not count live moves or sound links.
 
+## Afterimage
+
+A dark figure dances and leaves its poses behind. Each new pose is a see-through wash with a hot outline; it stays where it was, runs through the palette as it ages, and ends as scraps of line.
+
+- **Looks:** Wings, Vogue, Club, Pirouette, Hands, Gull, Duet, Chronograph and Shockwave.
+- **Controls:** *Figure* (Dancer, Hands or Bird), *Dance* and *Flow to hit* for how it moves; *How many* and *Canon* for a row that follow one another; *Echoes kept*, *Wash*, *Outline*, *Break up* and *Grow* for what stays behind.
+- Loops close exactly, so it can be scrubbed and exported like any other instrument.
+
+In Camera, **Signal Melt** does the same with real people. Its first start is **Afterimage**: the person in black and white, all the colour in the echoes. *Black and white body*, *Poses break up* and *Poses grow* also work with every other start. In Reverse the black-and-white body is left out.
+
 ## Chroma Blocks
 
 A wall of sliding blocks, each filled with flat colour, a glowing spectrum, thick bars, fine lines or nothing. Eighteen looks. Hall of Light and Corner are rooms: wide bands of light run along the walls and shine on a polished floor. Afterglow, Aurora and Colour Room are flat walls of the same light, with long blends of colour rolling through. Glide and Horizon are calm blocks drifting one way. The others are Night Drive, Colour Score, Spectrum Panels, Neon Stack, Meltdown, Sun Disc, Diamond Cut, Shape Shifter, Barcode, Light Speed and Light Organ.

@@ -49,13 +49,16 @@ uniform float uPoseFill, uPoseBreak, uPoseGrow; uniform int uPoseShown;
 vec3 poseEchoes(vec2 uv) {
   vec3 light = vec3(0.); float through = 1.; vec2 p = uv * vec2(16. / 9., 1.);
   for (int i = 0; i < uPoseShown; i++) {
-    vec4 pose = uPoses[i]; float age = pose.z;
+    vec4 pose = uPoses[i]; float age = pose.z, out_ = age * uPoseGrow * .3;
+    // Most of the picture has nothing of this pose: skip it there, further off than a line can crackle.
+    vec4 kept = textureLod(uPoseStack, vec3(uv, pose.x), 0.);
+    if (kept.r + kept.g < .004 && kept.a > out_ + .02) continue;
     vec2 at = clamp(uv + crackle(p, age, pose.w, uPoseBreak) * vec2(9. / 16., 1.), .001, .999);
-    vec4 kept = texture(uPoseStack, vec3(at, pose.x));
-    float line = kept.r, out_ = age * uPoseGrow * .3;
+    kept = textureLod(uPoseStack, vec3(at, pose.x), 0.);
+    float line = kept.r;
     if (uPoseGrow > 0.) { float d = (kept.a - out_) / .0024; line = mix(line, exp(-d * d), smoothstep(.0, .012, out_)); }
     vec3 ink = ageInk(age);
-    float life = lineLife(p, age, pose.w, uPoseBreak), wash = clamp(kept.g * uPoseFill * washLife(age), 0., 1.) * pose.y;
+    float life = line + kept.b > .004 ? lineLife(p, age, pose.w, uPoseBreak) : 0., wash = clamp(kept.g * uPoseFill * washLife(age), 0., 1.) * pose.y;
     // A newer pose stands in front: its wash covers the washes behind it, and dims their lines a little.
     light += ink * wash * .55 * through;
     light += (hotLine(ink, line, age) * 1.7 + ink * kept.b * .5 * (1. - .4 * age)) * life * pose.y * mix(.45, 1., through);

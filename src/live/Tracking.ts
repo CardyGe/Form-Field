@@ -235,8 +235,9 @@ export class Tracking implements TrackingFeed {
       if (provider instanceof WallShadow) {
         const now = performance.now();
         if (newFrame && this.element) { this.drawSeen(); this.read(this.seen, pixels => provider.see(pixels, id, now)); }
-      } else if (this.element && this.frameId >= 0 && id !== this.askedFrame && provider.submit(this.element, id) !== false) {
-        // Offered until it is taken: waiting for the camera's next frame instead would leave the finder idle half the time.
+      } else if (this.element && this.frameId >= 0 && id !== this.askedFrame && (newFrame || (settings.look === 'signal' && settings.signal.ink > 0)) && provider.submit(this.element, id) !== false) {
+        // The black and white body needs people as often as it can get them, so there a frame is offered until it is taken. It costs
+        // about a sixth of the frame rate, so other looks wait for the camera's next frame.
         this.askedFrame = id;
         this.keepLooked.uniforms.uImage.value = this.frames.read.texture; this.passes.draw(this.keepLooked, this.looked.write);
         this.pairFound(provider);

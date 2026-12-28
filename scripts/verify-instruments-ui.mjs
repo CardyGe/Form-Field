@@ -9,7 +9,7 @@ import {build} from 'esbuild';
 import {_electron as electron} from 'playwright';
 import { createChip } from './library-ui.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const bundle=process.argv[2]?path.resolve(process.argv[2]):null;
+const only=process.argv.find(a=>a.startsWith('--kinds='))?.slice(8).split(','),given=process.argv.slice(2).find(a=>!a.startsWith('--')),bundle=given?path.resolve(given):null; // --kinds=a,b checks those alone
 const out=path.join(root,'work/instruments/ui-'+(bundle?'packaged-':'')+Date.now()),profile=path.join(out,'profile'),fixture=path.join(out,'fixture.formfield'),destination=path.join(out,'exports');
 await fs.mkdir(destination,{recursive:true});await fs.mkdir(profile,{recursive:true});
 await build({stdin:{contents:`export {createProject,createLayer,applyPreset,PRESETS,parameterDefinitions,visibleParameterDefinitions} from './src/core/project';export {INSTRUMENTS} from './src/core/instruments';`,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',outfile:path.join(out,'model.cjs'),logLevel:'silent'});
@@ -44,7 +44,7 @@ try{
   await motion.fill('1');await motion.press('Tab');await saved(p=>p.layers[0].params.motion===1);await note.waitFor();
   console.log('PASS fluted safety choice and limit note');
  }
- for(const info of m.INSTRUMENTS){
+ for(const info of m.INSTRUMENTS.filter(i=>!only||only.includes(i.kind))){
   const base={...m.createProject(),name:'Instrument '+info.kind,duration:.2,width:960,height:540,transparent:true};base.layers[0].visible=false;
   await fs.writeFile(fixture,JSON.stringify(base));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(p=>p.id===base.id);
   await createChip(page, 'Instruments');
