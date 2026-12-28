@@ -20,8 +20,8 @@ export default function MapSoundStrip({ map, children }: { map: Map; children?: 
     if (!showOpen) return;
     const away = (e: PointerEvent) => { if (!pop.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setShowOpen(false); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setShowOpen(false); } };
-    window.addEventListener('pointerdown', away); window.addEventListener('keydown', key, true);
-    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key, true); };
+    window.addEventListener('pointerdown', away, true); window.addEventListener('keydown', key, true);
+    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key, true); };
   }, [showOpen]);
   const count = map.show.triggers.length;
   return <div className="map-sound-strip" role="region" aria-label="Scenes">

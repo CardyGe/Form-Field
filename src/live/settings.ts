@@ -37,7 +37,7 @@ export const RELIEF_CONTROLS: LiveControl<ReliefKey>[] = [
 ];
 export const RELIEF_SURFACES = { blades: 'Blades', scales: 'Hex scales', weave: 'Woven ribbons' } as const;
 export const RELIEF_SIZES = { fine: 'Fine', extraFine: 'Extra fine', micro: 'Micro', nano: 'Nano' } as const;
-export const RELIEF_MOTIONS = { sweep: 'Directional sweep', ripple: 'Ripple tank', latch: 'Flip and hold', ricochet: 'Ricochet' } as const;
+export const RELIEF_MOTIONS = { sweep: 'Sweep', ripple: 'Ripple tank', latch: 'Flip and hold', ricochet: 'Ricochet' } as const;
 export const RELIEF_FINISHES = { silver: 'Brushed silver', brass: 'Hammered brass', pearl: 'Pearlescent ceramic', foil: 'Dichroic foil' } as const;
 export type ReliefSettings = Record<ReliefKey, number> & {
   surface: keyof typeof RELIEF_SURFACES;

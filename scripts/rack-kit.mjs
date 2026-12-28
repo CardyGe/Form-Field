@@ -16,7 +16,7 @@ export async function openRack(name, { midi = false, motion = false, entry = roo
   const app = await electron.launch({ args: [entry, `--user-data-dir=${userData}`, '--mute-audio', /* Never the Mac's own camera. */ '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], env });
   const page = await app.firstWindow(), errors = [];
   page.setDefaultTimeout(8000);
-  page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push(String(e))); /* Its people finder writes a note as if it were an error. */ page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('INFO:')) errors.push(m.text()); });
   if (midi) {
     await page.addInitScript(() => { const port = { id: 'mix', name: 'MIDI Mix', manufacturer: 'AKAI', state: 'connected', connection: 'open', type: 'input', onmidimessage: null, open: async () => port, close: async () => port, addEventListener() {}, removeEventListener() {} };
       window.__port = port; navigator.requestMIDIAccess = async () => ({ inputs: new Map([['mix', port]]), outputs: new Map(), onstatechange: null, addEventListener() {}, removeEventListener() {} }); });

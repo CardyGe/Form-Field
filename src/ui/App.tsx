@@ -16,6 +16,7 @@ import { motionNow } from '../rack/moving';
 import { FootSlot } from './rack/Foot';
 import { accentOf } from './rack/device-look';
 import { BLENDS, LayerList } from './LayerList';
+import { useClickAway } from './click-away';
 import { selectDevice, setSolo, useRack } from './rack/rack-store';
 import { bareView, soloView } from '../rack/knobs';
 import { deviceOfKey, effectOf, keptBy, settingName } from '../rack/dials';
@@ -870,6 +871,8 @@ export default function App() {
     const change = audition ?? (comparing ? (l: Layer) => bareView(l, visibleParameterDefinitions(l)) : alone ? (l: Layer) => soloView(l, alone.effect, visibleParameterDefinitions(l)) : null);
     return change ? { ...project, layers: project.layers.map(l => l.id === selected?.id ? change(l) : l) } : project;
   }, [audition, comparing, alone, project, selected?.id]);
+  // Over the picture the layer list is a box that opened; beside the side panel it has a place of its own.
+  useClickAway(rackOn && workspace.layersExpanded && !workspace.focusMode, '#layer-panel, [aria-controls="layer-panel"]', workspace.closeLayers);
   // Another layer hands its instrument to the dials and the MIDImix at once.
   useEffect(() => selectDevice('src'), [selected?.id]);
   // As text, so a change to the show that leaves its links alone draws nothing again.

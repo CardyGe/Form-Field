@@ -1,7 +1,8 @@
 // Theme tokens from three inputs (base, accent, contrast), built in OKLCH.
 // Tokens are namespaced --ff-* so they never collide with the legacy variables in styles.css.
 
-export type ThemeInput = { base: string; accent: string; contrast: number };
+/** `colour`: how strong the ground's own colour may be; quiet unless said. */
+export type ThemeInput = { base: string; accent: string; contrast: number; colour?: number };
 export type Theme = Record<`--ff-${string}`, string>;
 type Oklch = { l: number; c: number; h: number };
 
@@ -77,25 +78,28 @@ function fit(color: Oklch, against: string, floor: number, dir: 1 | -1): string 
   return hex;
 }
 
-export function makeTheme({ base, accent, contrast = 0.5 }: ThemeInput): Theme {
+export function makeTheme({ base, accent, contrast = 0.5, colour = 0.045 }: ThemeInput): Theme {
   const k = clamp01(contrast);
   const b = hexToOklch(base);
   const dark = b.l < 0.6;
   const dir: 1 | -1 = dark ? 1 : -1;
   const neutral = (l: number, chroma = Math.min(b.c, 0.045)): Oklch => ({ l: clamp01(l), c: chroma, h: b.h });
+  const ground = (l: number) => neutral(l, Math.min(b.c, colour));
   const step = 0.025 + 0.03 * k;
 
   // Never pure black or white: keep the background inside a soft band.
   const bgL = Math.min(0.97, Math.max(0.1, b.l));
-  const bg = toHex(neutral(bgL));
-  const panel = toHex(neutral(bgL + dir * step));
-  const raised = toHex(neutral(bgL + dir * step * 2));
-  const hover = toHex(neutral(bgL + dir * step * 3));
+  const bg = toHex(ground(bgL));
+  const panel = toHex(ground(bgL + dir * step));
+  const raised = toHex(ground(bgL + dir * step * 2));
+  const hover = toHex(ground(bgL + dir * step * 3));
   const line = toHex(neutral(bgL + dir * step * 1.6));
   const line2 = fit(neutral(bgL + dir * step * 3), panel, 1.6, dir);
 
   const text = fit(neutral(dark ? 0.9 + 0.06 * k : 0.2 - 0.06 * k), panel, 7 + 2 * k, dir);
-  const muted = fit(neutral(dark ? 0.72 + 0.1 * k : 0.4 - 0.1 * k), panel, 4.5 + 1.5 * k, dir);
+  // On a strong ground the raised plate asks for more than the panel does.
+  const quiet = neutral(dark ? 0.72 + 0.1 * k : 0.4 - 0.1 * k), onPanel = fit(quiet, panel, 4.5 + 1.5 * k, dir);
+  const muted = contrastRatio(onPanel, raised) < 4.5 ? fit(quiet, raised, 4.5, dir) : onPanel;
   // Faint text is 11px: AA small text, on the lightest surface that carries it.
   const faint = fit(neutral(dark ? 0.55 + 0.1 * k : 0.55 - 0.1 * k), raised, 4.5 + 0.3 * k, dir);
   // Borders of fields and buttons: 3:1 against the panel, so a control's edge can be seen (line and line2 are dividers).

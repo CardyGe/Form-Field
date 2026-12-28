@@ -49,8 +49,8 @@ export function SoundMidi({ linked, onOpen }: { /** The composition open in Crea
       // The keyboard goes back to the show, never stays in the closed menu.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     };
-    window.addEventListener('pointerdown', away); window.addEventListener('keydown', key, true);
-    return () => { off(); window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key, true); };
+    window.addEventListener('pointerdown', away, true); window.addEventListener('keydown', key, true);
+    return () => { off(); window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key, true); };
   }, [open]);
 
   // The signals reach the store a few times a second while something else has the engine running; otherwise the meter

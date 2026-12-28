@@ -33,8 +33,8 @@ export function ParamLinkButton({ label, api }: { label: string; api: ParamLinkA
     if (!open) return;
     box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) close(); };
-    window.addEventListener('pointerdown', away);
-    return () => window.removeEventListener('pointerdown', away);
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
   }, [open]);
   const pick = (input: string) => { if (!isBodySignal(input)) api.onStart(); api.onAdd(input); close(true); };
   const move = (e: React.KeyboardEvent) => {
