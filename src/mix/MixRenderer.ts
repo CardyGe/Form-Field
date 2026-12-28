@@ -13,6 +13,7 @@ import type { Signals } from '../react/signals';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
 import { BLENDS, SHEET, SIDES, gripLayer, gripNow, onAir, type BlendStyle, type Hands, type Side } from './mix';
+import { Pace, UNSEEN } from './pace';
 import { mixFragment, showFragment } from './shaders';
 
 const TAU = Math.PI * 2;
@@ -47,11 +48,11 @@ export class MixRenderer {
   private time = 0;
   private last: number | null = null;
   private frames = 0;
+  private shares = [UNSEEN, UNSEEN] as ReturnType<Pace['shares']>;
   private disposed = false;
   private lost = false;
   blackout = false;
-  /** Set while frames come late: a deck nobody sees is then drawn every other frame. */
-  easy = false;
+  private readonly pace = new Pace();
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly changed: () => void = () => {}) {
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
@@ -101,7 +102,7 @@ export class MixRenderer {
       if (this.disposed || deck.pending !== project) return;
       deck.project = deck.latest ?? project; deck.pending = deck.latest = null; deck.failed = null;
       if (deck.playing !== project.id) {
-        deck.playing = project.id; deck.studio.resetOrbitalPlayback();
+        deck.playing = project.id; this.pace.fresh(this.decks[0] === deck ? 0 : 1); deck.studio.resetOrbitalPlayback();
         if (isEvolving(project)) deck.phase = 0;
         deck.clock.motion = deck.clock.transition = deck.phase / TAU * loopSeconds(project);
       }
@@ -129,7 +130,9 @@ export class MixRenderer {
     const clocked = needsClock(project), meridian = project.layers.some(l => l.visible && l.kind === 'meridian');
     if (clocked) { deck.clock.loop = loopSeconds(project); advanceOrbitalClock(deck.clock, seconds, 1); }
     deck.since += seconds;
-    if (this.easy && !onAir(frame.hands, side, frame.style) && (this.frames + side) % 2) return;
+    const { scale, every } = this.shares[side];
+    if (deck.picture && (this.frames + side) % every) return;
+    width = Math.round(width * scale / 2) * 2; height = Math.round(height * scale / 2) * 2;
     try {
       if (meridian) deck.studio.setPerformanceSignals({ ...frame.signals, 'tempo.external': Number(frame.externalTempo) }, deck.since, this.guard);
       deck.picture = deck.studio.picture(project, deck.phase, width, height, { signals: frame.signals, now, externalTempo: frame.externalTempo }, true, clocked ? deck.clock : undefined);
@@ -147,6 +150,8 @@ export class MixRenderer {
     this.last = now; this.time += step; this.frames++;
     this.renderer.info.reset();
     if (this.mixed.width !== width || this.mixed.height !== height) this.mixed.setSize(width, height);
+    const seen = SIDES.map(side => !!this.decks[side].project && onAir(frame.hands, side, frame.style)) as [boolean, boolean];
+    this.shares = this.pace.shares(seen, seconds * 1000);
     for (const side of SIDES) this.drawDeck(side, frame, now, seconds, width, height);
     const u = this.mix.uniforms;
     u.uOne.value = this.decks[0].picture ?? this.black; u.uTwo.value = this.decks[1].picture ?? this.black;

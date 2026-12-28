@@ -67,9 +67,9 @@ export function readSet(raw: unknown): { set: MixSet; damaged: boolean } {
   if (!v) return { set: first, damaged: raw !== null && raw !== undefined };
   let damaged = !Array.isArray(v.decks);
   const deck = (value: unknown): Project | null => { if (value === null || value === undefined) return null; try { return validateProject(value); } catch { damaged = true; return null; } };
-  const decks = Array.isArray(v.decks) ? v.decks : [];
-  return { damaged: damaged || decks.length > 2, set: {
-    decks: [deck(decks[0]), deck(decks[1])], effects: readEffects(v.effects), follow: v.follow === true,
+  const saved = Array.isArray(v.decks) ? v.decks : [], decks = [deck(saved[0]), deck(saved[1])] as const;
+  return { damaged: damaged || saved.length > 2, set: {
+    decks, effects: readEffects(v.effects), follow: v.follow === true,
     style: typeof v.style === 'string' && Object.hasOwn(BLENDS, v.style) ? v.style as BlendStyle : first.style,
     length: LENGTHS.find(n => n === v.length) ?? first.length, quality: v.quality === 720 ? 720 : 1080,
     display: typeof v.display === 'number' ? v.display : null } };

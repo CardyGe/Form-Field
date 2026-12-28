@@ -6,6 +6,7 @@ import { studioCommands, type StudioApi } from '../src/commands/studio-commands'
 import { mapCommands, type MapKeyApi } from '../src/commands/map-commands';
 import { performCommands, type PerformKeyApi } from '../src/commands/perform-commands';
 import { meridianCommands, type MeridianKeyApi } from '../src/commands/meridian-commands';
+import { mixCommands, type MixKeyApi } from '../src/commands/mix-commands';
 import { outputCommands, type OutputKeyApi } from '../src/commands/output-commands';
 import { viewCommands, workspaceCommands } from '../src/commands/view-commands';
 import { accelerator, menuModel } from '../src/commands/menu';
@@ -21,10 +22,11 @@ function everything() {
   r.register(viewCommands({ search: () => { viewed.push('search'); }, shortcuts: () => { viewed.push('shortcuts'); }, colours: () => { viewed.push('colours'); } }));
   r.register(mapCommands({} as MapKeyApi));
   r.register(performCommands({} as PerformKeyApi));
+  r.register(mixCommands({} as MixKeyApi));
   return { r, went, viewed, library };
 }
 
-const WORKSPACES: Workspace[] = ['studio', 'live', 'map', 'perform'];
+const WORKSPACES: Workspace[] = ['studio', 'live', 'map', 'perform', 'mix'];
 
 test('no two enabled commands share a key in any reachable context', () => {
   const { r } = everything();
@@ -41,19 +43,19 @@ test('every title is one or two words, with no exclamation mark', () => {
   }
 });
 
-test('⌘1–⌘4 go to the four screens; the three show screens wait while an export runs, as their buttons do', () => {
+test('⌘1–⌘5 go to the five screens; the four show screens wait while an export runs, as their buttons do', () => {
   const { r, went } = everything();
   const mod = (n: number): KeyLike => ({ key: String(n), code: `Digit${n}`, metaKey: isMac(), ctrlKey: !isMac(), altKey: false, shiftKey: false });
   const titles = WORKSPACES.map(w => r.all().find(c => c.id === `workspace.${w}`)?.title);
-  assert.deepEqual(titles, ['Create', 'Camera', 'Map', 'Perform']);
-  for (const n of [1, 2, 3, 4]) {
+  assert.deepEqual(titles, ['Create', 'Camera', 'Map', 'Perform', 'Mix']);
+  for (const n of [1, 2, 3, 4, 5]) {
     const c: Context = { workspace: 'studio', typing: true };
     r.resolve(mod(n), c)?.run(c, true);
   }
   assert.deepEqual(went, WORKSPACES);
   const exporting: Context = { workspace: 'studio', typing: false, exporting: true };
   assert.equal(r.resolve(mod(1), exporting)?.id, 'workspace.studio');
-  for (const n of [2, 3, 4]) assert.equal(r.resolve(mod(n), exporting), null);
+  for (const n of [2, 3, 4, 5]) assert.equal(r.resolve(mod(n), exporting), null);
 });
 
 test('L shows and hides the library on every workspace, never while typing or over the export dialog', () => {
@@ -65,7 +67,7 @@ test('L shows and hides the library on every workspace, never while typing or ov
     assert.equal(command?.id, 'view.library', workspace);
     command?.run(c, true);
   }
-  assert.deepEqual(library, ['toggle', 'toggle', 'toggle', 'toggle']);
+  assert.deepEqual(library, ['toggle', 'toggle', 'toggle', 'toggle', 'toggle']);
   assert.equal(r.resolve(l, { workspace: 'map', typing: true })?.run({ workspace: 'map', typing: true }, true, { target: { tagName: 'INPUT', type: 'text' } } as unknown as KeyboardEvent), false, 'l types in a text field');
   assert.equal(r.resolve(l, { workspace: 'studio', typing: false, exportOpen: true }), null, 'the export dialog keeps its keys');
   for (const workspace of WORKSPACES) assert.equal(r.resolve(l, { workspace, typing: false, focusMode: true })?.id, workspace === 'studio' ? undefined : 'view.library', `focus mode in Create hides the library there only: ${workspace}`);
@@ -202,10 +204,10 @@ test('Shift+B is Blackout too: Solo (Shift) held in Perform never stops it; Shif
     assert.equal(command?.id, 'output.blackout', workspace);
     command!.run(c, true, { ...shiftB, target: null } as unknown as KeyboardEvent);
   }
-  assert.equal(toggled, 4);
+  assert.equal(toggled, WORKSPACES.length);
   const typed = r.resolve(shiftB, { workspace: 'map', typing: true })!.run({ workspace: 'map', typing: true }, true, { ...shiftB, target: { tagName: 'INPUT', type: 'text' } } as unknown as KeyboardEvent);
   assert.equal(typed, false);
-  assert.equal(toggled, 4);
+  assert.equal(toggled, WORKSPACES.length);
 });
 
 test('built for a context, the menu greys out what does not run there; the same title is live if any of its commands is', () => {

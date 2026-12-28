@@ -2,6 +2,20 @@
 
 A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha; the One Shell look below is the next build.
 
+## Mix
+
+Two decks, a crossfader, and effects over both (**⌘5**). Each deck has one look with its own effects. Click a look in the library and it loads on the deck nobody sees; drag it to choose the deck. **To Mix** in Create sends what you are making.
+
+The move: **Take hold** (`H`) and the master effects rise over the picture. **Mix to 2** (`Space`) takes the fader across. **Take hold** again lets go, and deck 2 is left exactly as you made it. Both moves last the beats you choose and land on the bar. **With fader** does the effects for you: gone at both ends, full in the middle.
+
+- **Blends:** Blend, Melt, Burn, Light, Zoom, Cut.
+- **Keys:** `Space` mix over, `H` hold, `1` `2` `3` bring up deck 1, deck 2 or the master effects, `⌘Z` undo.
+- **MIDImix:** master fader = crossfader, faders 1 and 2 = deck levels, fader 8 = Hold, Mute = master effects on and off, Rec Arm 1 = mix over, Rec Arm 8 = hold. The knobs play the open devices.
+- It plays on while you work in Create, and opens on deck 1 with the effects let go.
+- Decks play instruments, not the camera or videos.
+
+Checks, after a build: `node scripts/verify-mix.mjs` (the app) and `node scripts/verify-mix-picture.mjs` (the picture). The design is in `docs/superpowers/specs/2026-12-28-mix-decks-design.md`.
+
 ## Sound Tunnel
 
 A new instrument with seven looks: a row of see-through discs made of glowing dots, with a hole running through them. Sound bends the discs and travels along the row. Low notes sit at the hole and high notes at the rim, each pitch range adjusts to its own loudness, and a kick swells the whole disc.
@@ -42,7 +56,7 @@ One top bar, one clock and one status line now serve every workspace, and every 
 - **Space taps the tempo in Map** (it was B). In Perform Space taps too; in Create it still plays and pauses.
 - **B is Blackout on every screen**, including the projector windows, except while you type in a text field. The top bar's Blackout button reads **Blackout on** and the status line warns while it is on.
 - **L shows and hides the library** on every screen (in Create it was B). The layer list no longer has a key; use the Layers button.
-- **⌘1–⌘4 switch workspaces**: Create, Camera, Map, Perform.
+- **⌘1–⌘5 switch workspaces**: Create, Camera, Map, Perform, Mix.
 - **Esc no longer closes the projector.** Use **Close output**.
 - **⌘ is the only command key on Mac.** ⌘K searches every command; **?** lists the shortcuts.
 
@@ -532,7 +546,7 @@ Playback, timeline, duration and **Vary** share one compact bottom dock. The set
 
 | Shortcut | Action |
 | --- | --- |
-| **⌘1–⌘4** | Switch workspace: Create, Camera, Map, Perform |
+| **⌘1–⌘5** | Switch workspace: Create, Camera, Map, Perform, Mix |
 | **⌘K** | Search every command |
 | **⇧⌘M** | Show/hide the MIDI map (what each MIDImix knob does now) |
 | **?** | List the shortcuts |

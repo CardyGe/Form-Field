@@ -8,8 +8,6 @@ import { applyMaster, clampMaster, isMasterLevel } from '../shared/master';
 
 /** The mix in the small picture sent back; the decks are half its size, below it. */
 const PREVIEW = [960, 540] as const, PREVIEW_EVERY_MS = 40, REPORT_EVERY_MS = 1000;
-/** Frames missed in a second before the unseen deck is drawn at half the rate. */
-const LATE = 4;
 
 /** The mix window: nothing but the picture. The studio window tells it what is on the decks and where the hands are. */
 export default function MixOutput() {
@@ -23,10 +21,9 @@ export default function MixOutput() {
     const report = () => bridge.sendState({ failed: [mix.failure(0), mix.failure(1)], phases: mix.phases, dropped: tally.dropped, dimmed: tally.dimmed });
     try { mix = new MixRenderer(el, report); } catch (error) { setFailure((error as Error).message); return; }
     const frame: MixFrame = { hands: HANDS, style: 'blend', follow: false, signals: {}, externalTempo: false };
-    const playing: (string | undefined)[] = [undefined, undefined];
     let height = 1080, heard = 0;
     const off = bridge.onMessage(message => {
-      if (message.type === 'deck') { mix.setDeck(message.side, message.project); if (playing[message.side] !== message.project?.id) { playing[message.side] = message.project?.id; mix.easy = false; } }
+      if (message.type === 'deck') mix.setDeck(message.side, message.project);
       else if (message.type === 'effects') mix.setMaster(message.project);
       else if (message.type === 'play') { frame.hands = message.hands; frame.style = message.style; frame.follow = message.follow; }
       else if (message.type === 'signals') { if (acceptSignals(message.signals)) { frame.signals = message.signals; frame.externalTempo = message.signals['tempo.external'] === 1; heard = performance.now(); } }
@@ -45,7 +42,7 @@ export default function MixOutput() {
       const width = Math.round(height * 16 / 9);
       mix.draw(frame, now, width, height); mix.toCanvas(width, height);
       tally.push(now, true, mix.light);
-      if (now - reported >= REPORT_EVERY_MS) { reported = now; mix.easy ||= tally.dropped >= LATE; report(); }
+      if (now - reported >= REPORT_EVERY_MS) { reported = now; report(); }
       if (busy || now - sent < PREVIEW_EVERY_MS) return;
       sent = now; busy = true;
       void mix.sheetPixels(...PREVIEW).then(async pixels => {
