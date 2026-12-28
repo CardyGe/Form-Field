@@ -4,7 +4,7 @@ import { isTextEntry } from '../map/keys';
 /** What the output keys ask App to do. */
 export interface OutputKeyApi {
   /** Toggles Blackout on whichever projector is open, and says which; 'none' when no projector is open. */
-  blackout(): 'map' | 'live' | 'both' | 'none';
+  blackout(): 'map' | 'live' | 'mix' | 'both' | 'none';
 }
 
 /**

@@ -16,7 +16,7 @@ import { performService } from '../../perform/service';
 import { LIBRARY_SIZES, LIBRARY_WIDTH, type LibrarySize } from '../useWorkspace';
 import { Icon } from '../LayerControls';
 import { EffectLibrary } from '../EffectLibrary';
-import { useEffectsTarget } from '../effects-store';
+import { useEffectsTarget, type Place } from '../effects-store';
 import { CameraLooks } from './CameraLooks';
 import type { Project } from '../../shared/types';
 
@@ -29,6 +29,8 @@ const CHIPS: { id: LibraryChip; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'show', label: 'Show' }, { id: 'presets', label: 'Presets' },
   { id: 'media', label: 'Media' }, { id: 'camera', label: 'Camera' },
 ];
+/** The decks play instruments: the camera and videos stay with the screens that can. */
+const MIX_CHIPS = CHIPS.filter(c => c.id === 'all' || c.id === 'show' || c.id === 'presets'), forDecks = (e: LibraryEntry) => /^(look|preset):/.test(e.value);
 const CREATE_CHIPS: { id: CreateChip; label: string }[] = [{ id: 'instruments', label: 'Instruments' }, { id: 'layer-presets', label: 'Presets' }, { id: 'show', label: 'Show' }];
 /** How long the pointer rests on a tile before its preview plays. */
 const REST_MS = 250;
@@ -94,6 +96,7 @@ function pick(value: string): void {
 /** What hovering a tile adds to its help, where the workspace has somewhere to put it. */
 function dropHelp(mode: Workspace, entry: LibraryEntry): string | undefined {
   if (mode === 'map') return 'Click to fill the selected shapes, or drag onto any shape.';
+  if (mode === 'mix') return 'Click to put it on the free deck, or drag onto either.';
   if (mode === 'perform') return 'Click to fill the chosen cell, or drag onto any cell.';
   return mode === 'studio' && entry.value.startsWith('look:') ? 'Click to edit it.' : undefined;
 }
@@ -215,7 +218,7 @@ export interface LibraryProps {
   size: LibrarySize;
   onSize(size: LibrarySize): void;
   onChip(chip: PanelChip): void;
-  /** Create: a click on a tile opens it there. */
+  /** Create and Mix: a click on a tile opens it there. */
   onOpen?: (value: string) => void;
   /**
    * Create only: the content of its Instruments and Presets chips, and the search they share with the panel.
@@ -223,7 +226,7 @@ export interface LibraryProps {
    */
   create?: { instruments: ReactNode; presets: ReactNode; search: string; onSearch(query: string): void };
   /** Whose rack is on screen for the Effects chip to fill. None: no chip. */
-  effects?: 'create' | 'map' | 'camera';
+  effects?: Place;
 }
 
 /**
@@ -239,7 +242,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
   const loaded = showLoaded();
   const [ownQuery, setOwnQuery] = useState(''), [effectQuery, setEffectQuery] = useState('');
   // Camera has its looks and its effects; the chip the other screens were left on is theirs.
-  const chip = chosen, isOn = (id: PanelChip) => mode === 'live' ? (id === 'effects') === (chip === 'effects') : chip === id;
+  const chip = mode === 'mix' && (chosen === 'media' || chosen === 'camera') ? 'all' : chosen, isOn = (id: PanelChip) => mode === 'live' ? (id === 'effects') === (chip === 'effects') : chip === id;
   // The chip row scrolls when the panel is narrower than it; a fade on the right edge says there is more.
   const chipRow = useRef<HTMLDivElement>(null);
   const markMore = () => { const r = chipRow.current; if (r) r.dataset.more = String(r.scrollLeft + r.clientWidth < r.scrollWidth - 1); };
@@ -257,7 +260,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
     setPreviews(made);
     return () => { made.dispose(); setPreviews(null); };
   }, [open]);
-  const entries = useMemo(() => libraryEntries(show), [show]);
+  const entries = useMemo(() => libraryEntries(show).filter(e => mode !== 'mix' || forDecks(e)), [show, mode === 'mix']);
   // "Undo brings it back" is said until it has.
   useEffect(() => {
     const gone = deleted;
@@ -339,7 +342,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
         <button type="button" className="lib-hide" aria-label="Hide library" title="Hide library · L" onClick={onToggle}><Icon name="close" size={14} /></button>
       </div>
       <div className="lib-chips" ref={chipRow} onScroll={markMore} role="group" aria-label="Kinds">
-        {[...(mode === 'live' ? LOOKS_CHIP : create ? CREATE_CHIPS : CHIPS), ...(effects ? [{ id: 'effects' as const, label: 'Effects' }] : [])].map(c => <button key={c.id} type="button" aria-pressed={isOn(c.id)} ref={el => { if (isOn(c.id)) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
+        {[...(mode === 'live' ? LOOKS_CHIP : create ? CREATE_CHIPS : mode === 'mix' ? MIX_CHIPS : CHIPS), ...(effects ? [{ id: 'effects' as const, label: 'Effects' }] : [])].map(c => <button key={c.id} type="button" aria-pressed={isOn(c.id)} ref={el => { if (isOn(c.id)) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
       {chip === 'effects' && effects ? <div className="lib-grid lib-effects"><EffectLibrary place={effects} query={query} /></div> : mode === 'live' ? <CameraLooks query={query} /> : create && !lookChip ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
         {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick('video'); }}>Video</button>}

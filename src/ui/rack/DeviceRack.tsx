@@ -13,7 +13,7 @@ import { usualOf } from '../../rack/usual';
 import { carry as carried } from '../../rack/moving';
 import type { Layer, ParameterDefinition } from '../../shared/types';
 import { soloSwitch, soloedNow, wasOn } from '../effect-solo';
-import { browseEffects, copiedEffects, setRackDrop, setCopiedEffects, setSwapping, useSwapping } from '../effects-store';
+import { browseEffects, type Place, copiedEffects, setRackDrop, setCopiedEffects, setSwapping, useSwapping } from '../effects-store';
 import { EffectSettings } from '../EffectSettings';
 import { canMove, placeFinishEffect, copyFinishEffects, finishAmount, isMuted, moveFinishEffect, muteFinishEffect, finishRackEffects, pasteFinishEffects, removeFinishEffect, setFinishEffectsOn, resetFinishEffect, toggleFinishEffect, finishEffectOn, varyFinishEffect, type FinishEffect } from '../finish-rack';
 import { faceOf } from './device-look';
@@ -29,7 +29,7 @@ import { selectDevice, setAssigning, setDials, setSolo, useRack, withDial } from
 export interface DeviceRackProps {
   layer: Layer; definitions: ParameterDefinition[]; loopSeconds: number; hasLayerBelow: boolean;
   edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void; /** Create's motion for a setting. */ animate?(key: string): void;
-  place: 'create' | 'map' | 'camera';
+  place: Place;
   /** What the rack is about: with another shape or layer, nothing half done is carried over. */ scope: string;
   /** The instrument's own settings; null where nothing of the kind is there. */ source: ReactNode;
   /** Whether effects can go on it. */ chain?: boolean;

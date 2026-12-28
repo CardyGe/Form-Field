@@ -44,6 +44,9 @@ import { MeterStore } from '../react/meter';
 import { reconcileTile, tileBlockers } from '../core/tile-edges';
 import { useWorkspace } from './useWorkspace';
 import LivePanel from './LivePanel';
+import MixPanel from './MixPanel';
+import { mixSession } from '../mix/session';
+import { loadLook } from './mix-load';
 import { KIND_LABELS } from '../core/library';
 import { flushDraftShow, restorePrivateDraft, privateDraftMetadata, currentShow, editShow, lookOnWall, mapStatus, onMapStatus, onShowChange, toggleMapBlackout, applyClipDraft, beginClipCopyDraft, beginClipEdit, beginLookEdit, beginStudioEdit, clipApplyStarting, clipDraftIsCopy, clipDraftOnWall, clipDraftZones, discardClipDraft, endStudioEdit, onClipApplySettled, onClipDraftFailed, onStudioWallWarning, reopenFailedDraft, studioEdit, wallStaysOpen, type ClipCopy } from './useMap';
 import { performService } from '../perform/service';
@@ -209,7 +212,7 @@ function OutputKeys({ api, workspace }: { api: OutputKeyApi; workspace: Workspac
       if ((message as { type?: unknown } | null)?.type !== 'blackout-toggle') return;
       registry.all().find(c => c.id === 'output.blackout')?.run({ workspace: workspaceRef.current, typing: false }, true);
     };
-    const offs = [window.studio?.map?.onOutputMessage(fromProjector), window.studio?.live?.onOutputMessage(fromProjector)];
+    const offs = [window.studio?.map?.onOutputMessage(fromProjector), window.studio?.live?.onOutputMessage(fromProjector), window.studio?.mix?.onOutputMessage(fromProjector)];
     return () => { for (const off of offs) off?.(); };
   }, [registry]);
   return null;
@@ -304,7 +307,7 @@ export default function App() {
   };
   const [playing, setPlaying] = useState(true), phase = useRef(0), rendererRef = useRef<StudioRenderer | null>(null);
   /** Live is a separate screen over the studio; the studio pauses underneath it. */
-  const [mode, setMode] = useState<'studio' | 'live' | 'map' | 'perform'>('studio');
+  const [mode, setMode] = useState<Workspace>('studio');
   // Installation mode: launched with it on, the app goes straight to the show it ran last (Map or Live), which opens its output.
   useEffect(() => { void loadInstallation().then(settings => { if (settings?.on) setMode(settings.surface); }); }, []);
   const [emberSound, setEmberSound] = useState<ReactivityEngine | null>(null);
@@ -495,10 +498,12 @@ export default function App() {
   // window's life; Live's window is open only while the Live screen is (useLive lends its switch), or after this page reloaded under it.
   const outputApi = useRef({} as OutputKeyApi).current;
   outputApi.blackout = () => {
+    if (mixSession.toggleBlackout()) return 'mix';
     const map = toggleMapBlackout(), live = liveOutputControl.toggleBlackout?.() ?? false;
     const which = map && live ? 'both' : map ? 'map' : live ? 'live' : 'none';
     if (which !== 'none') return which;
     // No projector open: Blackout is armed for this screen, so the output opens dark. Create has no output to arm.
+    if (mode === 'mix') { mixSession.toggleBlackout(true); return 'mix'; }
     if (mode === 'live' ? liveOutputControl.toggleBlackout?.(true) : mode !== 'studio' && toggleMapBlackout(true)) return mode === 'live' ? 'live' : 'map';
     statusStore.warn('projector', 'No projector open');
     return which;
@@ -525,7 +530,7 @@ export default function App() {
       return false;
     },
   } satisfies StudioApi);
-  // The top bar's tabs and ⌘1–⌘4 take this one path.
+  // The top bar's tabs and ⌘1–⌘5 take this one path.
   const workspaceApi = useRef({} as WorkspaceApi).current;
   workspaceApi.toggleLibrary = workspace.toggleLibrary;
   workspaceApi.addEffect = browseEffects;
@@ -534,7 +539,7 @@ export default function App() {
   const [effectsChip, setEffectsChip] = useState(false);
   useEffect(() => setEffectsChip(false), [mode]);
   /** The library's effects beside the rack they go to. */
-  const showEffects = () => { setEffectsChip(true); if (mode !== 'map' && mode !== 'live') setTab('Effects'); };
+  const showEffects = () => { setEffectsChip(true); if (mode !== 'map' && mode !== 'live' && mode !== 'mix') setTab('Effects'); };
   /** Map's Looks button: the library, its search ready for a name. */
   const searchLibrary = () => {
     showLibrary();
@@ -557,9 +562,9 @@ export default function App() {
   useEffect(() => { onStudioWallWarning(text => notify(`Map: ${text}.`)); return () => onStudioWallWarning(null); }, [notify]);
   // For the scripted checks: what Studio holds, and an edit made the way the controls make one.
   // How many looks and videos the show holds, read the way the library reads them, from any workspace.
-  // Camera's output is followed from the start, so a page that reloads under it (a crash) still has its Blackout on B.
-  useEffect(() => { followLiveOutput(); }, []);
-  useEffect(() => { window.__studioTest = { ...window.__studioTest, showLooks: () => showEntries(currentShow()).length, show: () => currentShow() }; }, []);
+  // Camera's and Mix's outputs are followed from the start, so a page that reloads under it (a crash) still has Blackout on B.
+  useEffect(() => { followLiveOutput(); void mixSession.start(); }, []);
+  useEffect(() => { window.__studioTest = { ...window.__studioTest, showLooks: () => showEntries(currentShow()).length, show: () => currentShow(), mix: mixSession }; }, []);
   useEffect(() => { window.__studioTest = { ...window.__studioTest, studioDraft: { get: () => projectRef.current, edit: (fn: (p: Project) => Project) => replace(fn(projectRef.current)) } }; }, [replace]);
   /**
    * Opens a look of the show in Studio: a Map shape's, a Perform clip's, or one from the library. Studio's own project,
@@ -639,7 +644,7 @@ export default function App() {
     setSelectedId(shown.layers[0]?.id ?? ''); phase.current = 0; setFilePath('');
   };
   /** Back from editing a Map shape: Studio's own project, history and file return as they were. */
-  const finishShapeEdit = (to: 'studio' | 'live' | 'map' | 'perform') => {
+  const finishShapeEdit = (to: Workspace) => {
     // A draft stays open while the operator moves about, so going to play the show never loses it.
     if (shapeEditRef.current?.draft) setMode(to); else closeShapeEdit(to);
   };
@@ -656,7 +661,7 @@ export default function App() {
     discardClipDraft();
     closeShapeEdit(edit.from === 'library' ? 'studio' : edit.from ?? 'perform');
   };
-  const closeShapeEdit = (to: 'studio' | 'live' | 'map' | 'perform', applied = false) => {
+  const closeShapeEdit = (to: Workspace, applied = false) => {
     const edit = shapeEditRef.current;
     if (!edit) { setMode(to); return; }
     endStudioEdit();
@@ -851,7 +856,7 @@ export default function App() {
   // Perform edits a clip's look on its own screen: in the rack along the foot as Create does, with the picture beside it, or in the side panel.
   const sideMode = mode === 'perform' && shapeEdit?.from === 'perform';
   const sideRendererRef = useRef<StudioRenderer | null>(null);
-  const effectsPlace = mode === 'studio' || sideMode ? 'create' : mode === 'map' ? 'map' : mode === 'live' ? 'camera' : undefined;
+  const effectsPlace = mode === 'studio' || sideMode ? 'create' : mode === 'map' ? 'map' : mode === 'live' ? 'camera' : mode === 'mix' ? 'mix' : undefined;
   const effectsOn = selected ? finishRackEffects(selected, definitions).filter(e => finishEffectOn(selected, e, definitions)).length : 0;
   // What the library's Effects chip adds to: the selected layer, as it is now.
   useEffect(() => { setEffectsTarget('create', selected ? { layer: selected, definitions, locked: false, edit: editLayer, onStart: beginGesture, onEnd: endGesture,
@@ -972,7 +977,7 @@ export default function App() {
   const tight = rackOn && !workspace.focusMode && !shapeEdit;
   const undoButtons = <><button className="icon-button" title="Undo · ⌘Z" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button><button className="icon-button" title="Redo · ⇧⌘Z" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button></>;
   const viewButtons = <><button className={checker ? 'selected-tool' : ''} title="Toggle transparency checker" aria-pressed={checker} onClick={() => setChecker(v => !v)}><Icon name="grid" size={15} /></button><button ref={workspace.inspectorButton} className={`workspace-tool ${workspace.inspectorOpen && !workspace.focusMode ? 'active' : ''}`} aria-label="Toggle inspector" aria-expanded={workspace.inspectorOpen && !workspace.focusMode} aria-controls="inspector-panel" onClick={workspace.toggleInspector} disabled={workspace.focusMode} title={rackOn ? 'Devices · I' : 'Settings · I'}><Icon name="inspector" size={16}/></button><button ref={workspace.focusButton} className="workspace-tool focus-toggle" aria-label={workspace.focusMode ? 'Exit focus mode' : 'Focus preview'} aria-pressed={workspace.focusMode} onClick={workspace.toggleFocus} title={workspace.focusMode ? 'Exit focus · F or Esc' : 'Focus preview · F'}><Icon name="focus" size={16}/><span>{workspace.focusMode ? 'Exit focus' : 'Focus'}</span></button></>;
-  const fileButtons = <><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button>{!shapeEdit && <button className="text-button" title="Put this composition in the show as a look" onClick={addToShow}><Icon name="toShow" size={16} />Add to show</button>}<button className="primary-button" disabled={!!shapeEdit} title={shapeEdit ? shapeEdit.from === 'library' ? 'Choose Done to export your own composition' : 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></>;
+  const fileButtons = <><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button>{!shapeEdit && <button className="text-button" title="Put this composition in the show as a look" onClick={addToShow}><Icon name="toShow" size={16} />Add to show</button>}<button className="text-button" title="Put this composition on the mixer's free deck" onClick={() => { const side = mixSession.load(projectRef.current); statusStore.warn('library', `On deck ${side + 1} in Mix.`); }}><Icon name="toMix" size={16} />To Mix</button><button className="primary-button" disabled={!!shapeEdit} title={shapeEdit ? shapeEdit.from === 'library' ? 'Choose Done to export your own composition' : 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></>;
   const viewerBar = <div className="viewer-toolbar">
       <div className="workspace-tools"><button ref={workspace.layersButton} className={`workspace-tool ${workspace.layersExpanded ? 'active' : ''}`} aria-label="Toggle layer list" aria-expanded={workspace.layersExpanded} aria-controls="layer-panel" onClick={workspace.toggleLayers} disabled={workspace.focusMode} title="Layers"><Icon name="layers" size={16}/></button><span className="viewer-meta">{selected && <strong>{selected.name}</strong>}{project.width} × {project.height}<span> · {Number((project.fps.num / project.fps.den).toFixed(2))} fps</span></span></div>
       <div className="viewer-options"><span className="live-badge"><i />{exporting ? 'Exporting' : playing ? 'Playing' : 'Paused'}</span>{viewButtons}</div>
@@ -992,7 +997,7 @@ export default function App() {
 
     <PanelBoundary><div className="shell-body">
     <Library mode={mode} shown={workspace.libraryShown} hidden={libraryHidden} width={workspace.libraryWidth} chip={effectsChip && effectsPlace ? 'effects' : mode === 'studio' ? workspace.libraryChipCreate : workspace.libraryChip} effects={effectsPlace}
-      onToggle={workspace.toggleLibrary} onWidth={workspace.setLibraryWidth} size={workspace.librarySize} onSize={workspace.setLibrarySize} onChip={chip => { if (chip === 'effects') { showEffects(); return; } setEffectsChip(false); workspace.setLibraryChip(chip, mode === 'studio'); }} onOpen={mode === 'studio' ? openFromLibrary : undefined}
+      onToggle={workspace.toggleLibrary} onWidth={workspace.setLibraryWidth} size={workspace.librarySize} onSize={workspace.setLibrarySize} onChip={chip => { if (chip === 'effects') { showEffects(); return; } setEffectsChip(false); workspace.setLibraryChip(chip, mode === 'studio'); }} onOpen={mode === 'studio' ? openFromLibrary : mode === 'mix' ? loadLook : undefined}
       create={mode === 'studio' ? { instruments: libraryInstruments, presets: libraryPresets, search: librarySearch, onSearch: setLibrarySearch } : undefined} />
     <main className="workspace" inert={mode !== 'studio'}>
 
@@ -1027,6 +1032,7 @@ export default function App() {
     <FootSlot>{clipRack ? <div className="clip-foot">{sideHead}{rack}</div> : rackOn && workspace.inspectorOpen && !workspace.focusMode && rack}</FootSlot></PanelBoundary>
     <PanelBoundary overlay key={mode}>
     {mode === 'live' && <LivePanel onError={reportError} />}
+    {mode === 'mix' && <MixPanel onError={reportError} fromCreate={() => projectRef.current} addToShow={project => { const refused = editShow({ type: 'addLook', sourceId: newSourceId(), project: structuredClone(project) }); statusStore.warn('library', refused ? null : `${project.name} is in the show.`); return refused ? addToShowRefusal(refused) : null; }} />}
     {mode === 'map' && <MapPanel onError={reportError} onEditInStudio={(sourceId, shapeId) => openInStudio(sourceId, { from: 'map', shapeId })} onShowLibrary={() => { setEffectsChip(false); searchLibrary(); }} />}
     {mode === 'perform' && <PerformPanel lookHistory={sideMode ? { undo, redo } : undefined} onError={reportError} onEditClip={(sourceId, name) => openInStudio(sourceId, { from: 'perform', name })} onCopyClip={copy => openInStudio(copy.sourceId, { from: 'perform', name: copy.clip.name, copy })} draftName={shapeEdit?.draft && !sideMode ? shapeEdit.shapeName : null} onOpenDraft={() => setMode('studio')} editing={sideMode} sidebar={sideMode && !clipRack ? inspector : undefined} onShowLibrary={showLibrary} />}
     </PanelBoundary>

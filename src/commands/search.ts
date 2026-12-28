@@ -7,7 +7,7 @@ import type { Command, Context } from './registry';
 export const handContext = (c: Context): Context => ({ ...c, typing: false, commandDialog: false, focusTag: 'BODY' });
 
 /** The groups in the order the shortcut sheet shows them. */
-export const GROUP_ORDER: Command['group'][] = ['File', 'Edit', 'View', 'Output', 'Tempo', 'Create', 'Meridian', 'Map', 'Perform'];
+export const GROUP_ORDER: Command['group'][] = ['File', 'Edit', 'View', 'Output', 'Tempo', 'Create', 'Meridian', 'Map', 'Perform', 'Mix'];
 
 const NAMED: Record<string, string> = {
   Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Enter: '↩', Backspace: '⌫', Delete: '⌦', Tab: 'Tab', Shift: '⇧',

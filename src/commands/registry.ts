@@ -1,11 +1,11 @@
-export type Workspace = 'studio' | 'live' | 'map' | 'perform';
+export type Workspace = 'studio' | 'live' | 'map' | 'perform' | 'mix';
 export interface Context { workspace: Workspace; typing: boolean; [key: string]: string | number | boolean | null }
 export type KeyLike = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>;
 
 export interface Command {
   id: string;                       // 'output.blackout', 'workspace.map', 'map.tool.rectangle'
   title: string;                    // shown in ⌘K, the menu and the sheet: one or two words
-  group: 'File' | 'Edit' | 'View' | 'Output' | 'Tempo' | 'Map' | 'Perform' | 'Create' | 'Meridian';
+  group: 'File' | 'Edit' | 'View' | 'Output' | 'Tempo' | 'Map' | 'Perform' | 'Mix' | 'Create' | 'Meridian';
   keys?: string[];                  // 'B', 'Mod+K', 'Shift+Mod+S', 'Space', 'Digit1', 'Escape', 'ArrowLeft'
   when?: (c: Context) => boolean;   // absent = always
   inText?: boolean;                 // fires while typing (only output.blackout, file and undo commands)

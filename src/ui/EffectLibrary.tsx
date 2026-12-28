@@ -84,7 +84,7 @@ function EffectTile({ effect, target, inUse, favourite, swap }: { effect: Finish
 export function EffectLibrary({ place, query }: { place: Place; query: string }) {
   const target = useEffectsTarget(place), favourites = useFavourites(), swapping = useSwapping(), { sets } = useRack();
   const shape = useSyncExternalStore(onLibraryTarget, libraryTarget);
-  if (!target) return place !== 'map' ? <p className="lib-empty">Add a layer first.</p>
+  if (!target) return place !== 'map' ? <p className="lib-empty">{place === 'mix' ? 'Put a look on this deck first.' : 'Add a layer first.'}</p>
     : !shape ? <p className="lib-empty">Select a shape first.</p>
     : <p className="lib-empty">Effects go on an instrument. Pick a look for this shape first.</p>;
   const { layer, definitions } = target, listed = searchFinishEffects(finishEffectsFor(layer, definitions), query);

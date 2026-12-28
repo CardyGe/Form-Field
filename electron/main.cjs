@@ -12,6 +12,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const crypto = require('node:crypto');
 const live = require('./live.cjs');
+const { setupMix } = require('./mix.cjs');
 const map = require('./map.cjs');
 const { setupDepth } = require('./depth.cjs');
 const userData = require('./user-data.cjs');
@@ -42,6 +43,7 @@ let window;
 let manager;
 let liveControl;
 let mapControl;
+let mixControl;
 let depthControl;
 /** The app's own windows that may use the camera, and ask how near things in its picture are. */
 const cameraWindow = contents => live.isCameraWindow(contents, { studio: () => window, isLiveOutput: c => !!liveControl?.isOutput(c), isMapOutput: c => !!mapControl?.isOutput(c) });
@@ -235,7 +237,7 @@ function setupIPC() {
   });
 }
 
-const outputOpen = () => !!(liveControl?.isOpen() || mapControl?.isOpen());
+const outputOpen = () => !!(liveControl?.isOpen() || mapControl?.isOpen() || mixControl?.isOpen());
 let askingToQuit = false;
 /**
  * The menu's Quit (⌘Q) and the studio window's red button. With a projector window open it asks first, as a sheet on the studio
@@ -296,13 +298,13 @@ function createWindow() {
   watchStudioCrash({ webContents: studio.webContents, isDestroyed: () => studio.isDestroyed(), quitting: () => quitting,
     // The reloaded page shows no file: ⌘S asks where until a file is opened or saved again.
     beforeReload: () => projectFile.forget(),
-    reloaded: () => liveControl?.studioReloaded(),
+    reloaded: () => { liveControl?.studioReloaded(); mixControl?.studioReloaded(); },
     // Not a blocking box: the main process keeps the projector windows and quitting working behind it.
     giveUp: () => void dialog.showMessageBox({ type: 'error', title: 'Form & Field must be restarted', message: 'Form & Field must be restarted', detail: 'The editor window stopped working three times in a minute and is not reloaded again. Quit Form & Field and open it again. The projector windows stay open until then.' }).catch(error => console.error(error)) });
   window.webContents.on('did-fail-load', (_event, code, description) => { if (code !== -3) console.error(`Studio could not load: ${description}`); });
   window.once('ready-to-show', () => window?.show());
   window.on('close', event => { if (!quitting && !approvedClosures.has(window)) { event.preventDefault(); void leave(requestClose, CLOSE_WHILE_PLAYING); } });
-  window.on('closed', () => { window = undefined; liveControl?.closeOutput(); mapControl?.closeOutput(); manager.interruptAll().catch(error => console.error(error)); });
+  window.on('closed', () => { window = undefined; liveControl?.closeOutput(); mapControl?.closeOutput(); mixControl?.closeOutput(); manager.interruptAll().catch(error => console.error(error)); });
   if (devURL) window.loadURL(devURL);
   else window.loadFile(studioFile);
 }
@@ -315,7 +317,7 @@ app.whenReady().then(async () => {
   await manager.initializing;
   setupIPC();
   const pageOpener = hash => target => { const devURL = process.env.STUDIO_DEV_URL; if (devURL) target.loadURL(`${devURL.replace(/\/$/, '')}/#${hash}`); else target.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash }); };
-  liveControl = live.setupLive({ allowChecks: !app.isPackaged, closeOtherOutput: () => mapControl?.closeOutput(), BrowserWindow, ipcMain, screen, systemPreferences, powerSaveBlocker, settingsFile: path.join(app.getPath('userData'), 'live-settings.json'),
+  liveControl = live.setupLive({ allowChecks: !app.isPackaged, closeOtherOutput: () => { mapControl?.closeOutput(); mixControl?.closeOutput(); }, BrowserWindow, ipcMain, screen, systemPreferences, powerSaveBlocker, settingsFile: path.join(app.getPath('userData'), 'live-settings.json'),
     preload: path.join(__dirname, 'preload.cjs'), studio: () => window,
     open: pageOpener('live-output') });
   // Installation mode: on launch with it on, the display is kept awake at once; the studio window then restores the last show.
@@ -323,7 +325,9 @@ app.whenReady().then(async () => {
     settingsFile: path.join(app.getPath('userData'), 'installation.json'), logFile: path.join(app.getPath('userData'), 'installation-faults.log') });
   depthControl = setupDepth({ ipcMain, isOurs: cameraWindow });
   mapControl = map.setupMap({ allowChecks: !app.isPackaged, videoFiles, BrowserWindow, ipcMain, screen, powerSaveBlocker, dialog, autosavePath: path.join(app.getPath('userData'), 'map-autosave.formshow'),
-    preload: path.join(__dirname, 'preload.cjs'), studio: () => window, open: pageOpener('map-output'), closeLiveOutput: () => liveControl?.closeOutput() });
+    preload: path.join(__dirname, 'preload.cjs'), studio: () => window, open: pageOpener('map-output'), closeLiveOutput: () => { liveControl?.closeOutput(); mixControl?.closeOutput(); } });
+  mixControl = setupMix({ allowChecks: !app.isPackaged, BrowserWindow, ipcMain, screen, powerSaveBlocker, atomicWrite, setFile: path.join(app.getPath('userData'), 'mix-set.json'), preload: path.join(__dirname, 'preload.cjs'), studio: () => window,
+    open: pageOpener('mix-output'), closeOtherOutput: () => { liveControl?.closeOutput(); mapControl?.closeOutput(); } });
   setMenu([]);
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

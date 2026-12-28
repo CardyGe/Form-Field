@@ -12,7 +12,7 @@ import { advancePhase, loopSeconds, needsPrepare } from '../map/playout';
 import type { Signals } from '../react/signals';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
-import { BLENDS, SIDES, gripLayer, gripNow, onAir, type BlendStyle, type Hands, type Side } from './mix';
+import { BLENDS, SHEET, SIDES, gripLayer, gripNow, onAir, type BlendStyle, type Hands, type Side } from './mix';
 import { mixFragment, showFragment } from './shaders';
 
 const TAU = Math.PI * 2;
@@ -29,8 +29,6 @@ interface Deck {
   /** Time since it last drew, for Meridian. */
   since: number;
 }
-/** The three pictures side by side in one: the mix above, deck 1 and deck 2 below at half its size. Shares of the whole, from the top left. */
-export const SHEET = { mix: [0, 0, 1, 2 / 3], one: [0, 2 / 3, .5, 1 / 3], two: [.5, 2 / 3, .5, 1 / 3] } as const;
 const GUARD_SIZE = [64, 36] as const;
 
 export class MixRenderer {

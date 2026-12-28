@@ -11,14 +11,17 @@ export type Side = 0 | 1;
 export const SIDES: readonly Side[] = [0, 1];
 export const other = (side: Side): Side => side ? 0 : 1;
 
-/** How a timed move is told to last, in beats. */
-export const LENGTHS = [1, 2, 4, 8, 16, 32] as const;
+/** How long a timed move lasts, in beats. 0 is at once. */
+export const LENGTHS = [0, 1, 2, 4, 8, 16, 32] as const;
 /** The tempo a timed move goes by when nothing gives one. */
 const USUAL_BPM = 120;
 
 /** What the hands are doing now. Never saved: a set opens on deck 1, clean. */
 export interface Hands { /** 0 is deck 1 alone, 1 deck 2 alone. */ fader: number; levels: readonly [number, number]; /** How hard the master effects hold the picture. */ grip: number }
 export const HANDS: Hands = { fader: 0, levels: [1, 1], grip: 0 };
+
+/** The three pictures side by side in one: the mix above, deck 1 and deck 2 below at half its size. Shares of the whole, from the top left. */
+export const SHEET = { mix: [0, 0, 1, 2 / 3], one: [0, 2 / 3, .5, 1 / 3], two: [.5, 2 / 3, .5, 1 / 3] } as const;
 
 export const unit = (n: number): number => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
 
@@ -53,6 +56,7 @@ export function gripLayer(layer: Layer, grip: number): Layer {
 export interface Glide { from: number; to: number; start: number; duration: number }
 /** Starts now and lands on the bar (or the beat, for a short one) nearest to the length asked for. `beat`: where the clock is, if there is one. */
 export function startGlide(from: number, to: number, beats: number, now: number, clock: { bpm?: number; beat?: number }): Glide {
+  if (beats <= 0) return { from, to, start: now, duration: 0 };
   const bpm = clock.bpm && clock.bpm > 0 ? clock.bpm : USUAL_BPM, step = Math.min(4, beats);
   let lasts = beats;
   if (clock.beat !== undefined && Number.isFinite(clock.beat)) {

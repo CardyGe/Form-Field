@@ -7,9 +7,9 @@ import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export async function openRack(name, { midi = false, entry = root } = {}) {
+export async function openRack(name, { midi = false, entry = root, /** The profile the last run left, as when the app is opened again. */ keep = false } = {}) {
   const out = path.join(root, 'work/rack', name), userData = path.join(out, 'user-data');
-  await fs.rm(userData, { recursive: true, force: true }); await fs.mkdir(userData, { recursive: true });
+  if (!keep) await fs.rm(userData, { recursive: true, force: true }); await fs.mkdir(userData, { recursive: true });
   await build({ stdin: { contents: `export * from './src/core/project'; export * from './src/ui/finish-rack'; export * from './src/rack/dials'; export * from './src/rack/knobs'; export * from './src/core/instruments'; export { KIND_LABELS } from './src/core/library';`, resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', outfile: path.join(out, 'model.cjs'), logLevel: 'silent' });
   const model = createRequire(import.meta.url)(path.join(out, 'model.cjs'));
   const env = { ...process.env, STUDIO_LIVE_TEST_WINDOW: '1' }; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
@@ -35,7 +35,7 @@ export async function openRack(name, { midi = false, entry = root } = {}) {
     return layer;
   };
   const layer = () => page.evaluate(() => window.__studioTest.studioDraft.get().layers.at(-1));
-  return { app, page, out, model, errors, size, look, layer, shot: file => page.screenshot({ path: path.join(out, `${file}.png`) }) };
+  return { app, page, out, userData, model, errors, size, look, layer, shot: file => page.screenshot({ path: path.join(out, `${file}.png`) }) };
 }
 /** Opens a device in the rack along the foot, on any screen. `all`: with its every setting. */
 export async function openDevice(page, id, { all = false } = {}) {

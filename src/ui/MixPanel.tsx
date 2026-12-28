@@ -1,0 +1,240 @@
+/**
+ * Mix: a look on each of two decks, a fader that turns one into the other, and effects over both. The mix is in the middle and
+ * the decks stand either side of it, as on a DJ mixer; the devices of the deck in hand (or the master effects) are along the foot.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
+import { layerLink, setLayerLink } from '../core/layer-links';
+import { varyLayer, visibleParameterDefinitions } from '../core/project';
+import { EFFECTS_LOOP, effectsDefinitions } from '../live/effects';
+import { LOOK_DRAG, carriesLook, useLookDrag } from '../looks/drag';
+import { loopSeconds } from '../map/playout';
+import { reactable } from '../map/targets';
+import { EditGrouper } from '../map/undo-group';
+import { MixRenderer } from '../mix/MixRenderer';
+import { BLENDS, LENGTHS, SHEET, onAir, type BlendStyle, type Side } from '../mix/mix';
+import { masterLayer, mixSession, type Part } from '../mix/session';
+import { dialState, effectOf, turnDial, type DialSets } from '../rack/dials';
+import { rackKnobs } from '../rack/knobs';
+import { usualOf } from '../rack/usual';
+import { unitsOf } from '../rack/units';
+import { reactivity } from '../react/engine';
+import { visibleBelow } from '../rendering/warp';
+import type { Layer, ParameterDefinition, Project } from '../shared/types';
+import { useCommands } from '../commands/CommandProvider';
+import { mixCommands } from '../commands/mix-commands';
+import { finishAmount, isMuted, muteFinishEffect, toggleFinishEffect, type FinishEffect } from './finish-rack';
+import { browseEffects, usePublishTarget } from './effects-store';
+import { FlashGuardButton } from './FlashGuardButton';
+import { Icon, LayerShapeControls, Slider } from './LayerControls';
+import MapMenu, { type MenuEntry } from './MapMenu';
+import { newItemId } from './mapActions';
+import { getFollow, publishFollow } from './midi-follow-store';
+import { loadLook } from './mix-load';
+import { ParamLinks, type ParamLinkApi } from './ParamLink';
+import { linkFor } from './ReactControls';
+import { useLearning } from './react-learn';
+import { Foot } from './rack/Foot';
+import { DeviceRack, effectsIn, mainOf, playedOf, rackIds } from './rack/DeviceRack';
+import { accentOf } from './rack/device-look';
+import { Group, type PanelSpec } from './rack/PanelDevice';
+import { selectDevice, useRack } from './rack/rack-store';
+import { MIX_FADERS, useMixMidi } from './useMixMidi';
+import { chainKnobs, knobSlot, usableKnob, useRackKnobs } from './useRackKnobs';
+
+const useMix = () => useSyncExternalStore(mixSession.subscribe, mixSession.get);
+/** Read on every move of a hand: only what must follow it asks for this. */
+function useHand<T>(read: () => T): T { return useSyncExternalStore(mixSession.onHands, read); }
+const hand = (key: string, label: string, step = .01): ParameterDefinition => ({ key, label, min: 0, max: 1, step, default: key === 'grip' ? 0 : 1, section: 'Shape', description: '' });
+const LEVEL = hand('level', 'Level'), HOLD = hand('grip', 'Hold'), NOTHING = () => {}, NO_CONTROLS: ReadonlySet<number> = new Set();
+const lengthName = (beats: number) => beats === 0 ? 'At once' : beats === 1 ? '1 beat' : beats < 8 ? `${beats} beats` : `${beats / 4} bars`;
+
+/** One amount: a name, its number and a line to drag, as in the rack. */
+function Bar({ d, label, value, usual, accent, asleep, disabled, title, zero = d.min, read = unitsOf(d).show(value), onChange, onStart = NOTHING, onEnd = NOTHING }: { d: ParameterDefinition; label: string; value: number; /** Where a double-click puts it. */ usual: number; accent?: string; /** It moves nothing now. */ asleep?: boolean; disabled?: boolean; title?: string; /** Where its line fills from. */ zero?: number; read?: string; onChange(n: number): void; onStart?(): void; onEnd?(): void }) {
+  const share = (n: number) => `${Math.min(1, Math.max(0, (n - d.min) / (d.max - d.min))) * 100}%`;
+  return <div className={`rl-row mx-bar${asleep ? ' asleep' : ''}`} style={{ '--set': share(value), '--from': share(Math.min(zero, value)), '--to': share(Math.max(zero, value)), '--usual': share(usual), '--dev': accent } as CSSProperties}>
+    <label>{label}</label><output>{read}</output><span className="rl-track" aria-hidden="true"><i className="fill" /><i className="edge" /></span>
+    <Slider label={label} definition={d} value={value} usual={usual} read={read} disabled={disabled} title={title ?? label} onChange={onChange} onDoubleClick={() => { onStart(); onChange(value === usual ? zero : usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>;
+}
+
+/** An instrument's first dials, the ones on the MIDImix's top row, so both decks can be played without choosing one. */
+function Dials({ layer, sets, part, edit, grouper }: { layer: Layer; sets: DialSets; part: Part; edit(change: (l: Layer) => Layer, merge?: string): void; grouper: EditGrouper }) {
+  return <>{rackKnobs(layer, 'src', [], sets, []).slice(0, 4).map(k => {
+    if (!k) return null;
+    const { d } = k.state.targets[0], one = k.state.targets.length === 1, share = (n: number) => (n - d.min) / (d.max - d.min);
+    return <Bar key={k.id} d={hand(k.id, k.state.label, k.state.step)} label={k.state.label} value={k.state.at} usual={one ? share(usualOf(layer, d.key)) : 0} zero={one && d.min < 0 && d.max > 0 ? share(0) : 0} read={k.state.read} accent={accentOf(layer, 'src')} disabled={k.state.moving} title={one ? d.description : undefined}
+      onStart={() => grouper.begin()} onEnd={() => grouper.end()} onChange={at => edit(l => { const now = dialState(l, 'src', k.dial); return now ? turnDial(l, now, at) : l; }, grouper.key(`${part}-${k.id}`))} />;
+  })}</>;
+}
+
+/** What is on a chain, each with its light and its amount: played from here without opening it. */
+function Chain({ layer, definitions, effects, asleep, part, edit, grouper, onOpen }: { layer: Layer; definitions: ParameterDefinition[]; effects: FinishEffect[]; asleep?: boolean; part: Part; edit(change: (l: Layer) => Layer, merge?: string): void; grouper: EditGrouper; onOpen(id: string): void }) {
+  return <>{effects.map(effect => {
+    const amount = finishAmount(effect), d = amount && definitions.find(x => x.key === amount.key), muted = isMuted(layer, effect), accent = accentOf(layer, effect.id);
+    const value = d ? (muted ? layer.rack?.[effect.id]?.amounts?.[d.key] : layer.params[d.key]) ?? 0 : 0;
+    return <div key={effect.id} className={`mx-fx${muted ? ' muted' : ''}`} style={{ '--dev': accent } as CSSProperties}>
+      <button type="button" className="mx-light" aria-pressed={!muted} aria-label={`${effect.label} on`} title={muted ? `${effect.label} is off` : `${effect.label} is on`} onClick={() => edit(l => muteFinishEffect(l, effect, definitions))} />
+      {d ? <Bar d={d} label={effect.label} value={value} usual={amount.usual} accent={accent} asleep={muted || asleep} title={effect.description} onStart={() => grouper.begin()} onEnd={() => grouper.end()}
+        onChange={n => edit(l => { const on = isMuted(l, effect) ? toggleFinishEffect(l, effect, definitions) : l; return { ...on, params: { ...on.params, [d.key]: n } }; }, grouper.key(`${part}-${effect.id}`))} />
+        : <button type="button" className="mx-open" title={effect.description} onClick={() => onOpen(effect.id)}>{effect.label}</button>}
+    </div>;
+  })}</>;
+}
+
+/** The three pictures: drawn here while the output is closed, and the ones the output sends back while it is open. */
+function useMixPictures(open: boolean, loaded: boolean, onError: (message: string) => void) {
+  const canvases = useRef<Record<keyof typeof SHEET, HTMLCanvasElement | null>>({ mix: null, one: null, two: null });
+  const refs = useMemo(() => ({ mix: (el: HTMLCanvasElement | null) => { canvases.current.mix = el; }, one: (el: HTMLCanvasElement | null) => { canvases.current.one = el; }, two: (el: HTMLCanvasElement | null) => { canvases.current.two = el; } }), []);
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    if (!loaded) return;
+    const paint = (sheet: CanvasImageSource, width: number, height: number) => {
+      for (const part of ['mix', 'one', 'two'] as const) { const c = canvases.current[part], [x, y, w, h] = SHEET[part]; c?.getContext('2d', { alpha: false })?.drawImage(sheet, x * width, y * height, w * width, h * height, 0, 0, c.width, c.height); }
+    };
+    if (open) {
+      let stopped = false;
+      const off = window.studio?.mix?.onPreview(jpeg => { void createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' })).then(bitmap => { if (!stopped) paint(bitmap, bitmap.width, bitmap.height); bitmap.close(); }).catch(() => {}); });
+      return () => { stopped = true; off?.(); };
+    }
+    const sheet = document.createElement('canvas');
+    let mix: MixRenderer, frame = 0, drawn = 0, counted = performance.now();
+    try { mix = new MixRenderer(sheet, () => mixSession.setFailed([mix.failure(0), mix.failure(1)])); } catch (error) { onError((error as Error).message); return; }
+    mix.phases = mixSession.phases;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const { set, blackout, guard } = mixSession.get();
+      mix.setDeck(0, set.decks[0]); mix.setDeck(1, set.decks[1]); mix.setMaster(mixSession.master);
+      mix.blackout = blackout; mix.flashGuard = guard;
+      mix.draw({ ...mixSession.play, signals: mixSession.signals, externalTempo: mixSession.external }, now, 1280, 720);
+      mix.sheetToCanvas(1280, 720); paint(sheet, sheet.width, sheet.height);
+      mixSession.phases = mix.phases; drawn++;
+      if (now - counted >= 1000) { setFps(Math.round(drawn * 1000 / (now - counted))); drawn = 0; counted = now; }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(frame); mix.dispose(); };
+  }, [open, loaded]);
+  return { refs, fps };
+}
+
+export default function MixPanel({ onError, fromCreate, addToShow }: { onError: (message: string) => void; /** Create's own composition as it is now. */ fromCreate(): Project; /** Puts a deck in the show as a look; says why it cannot. */ addToShow(project: Project): string | null }) {
+  const { set, loaded, part, layers, open, guard, displays, failed, canUndo, canRedo, fps: outputFps } = useMix(), { sets, device } = useRack();
+  const grouper = useRef(new EditGrouper()).current, [show, setShow] = useState<{ id: string; at: number } | null>(null), [oilFine, setOilFine] = useState(false);
+  const { refs, fps: ownFps } = useMixPictures(open, loaded, onError), fps = open ? outputFps : ownFps;
+  useEffect(() => { void mixSession.start(); mixSession.show(true); return () => mixSession.show(false); }, []);
+  const openEffect = (id: string) => setShow(now => ({ id, at: (now?.at ?? 0) + 1 }));
+  const editMaster = useCallback((change: (l: Layer) => Layer, merge?: string) => { if (!mixSession.editMaster(change, merge)) onError('The master has as many effects as it can hold. Remove one to add another.'); }, [onError]);
+  const master = useMemo(() => { const layer = masterLayer(set.effects); return { layer, definitions: effectsDefinitions(layer) }; }, [set.effects]);
+
+  // ---- the devices along the foot ----
+  const side = part === 'master' ? null : part, deck = side === null ? null : set.decks[side], layer = side === null ? master.layer : mixSession.layerOf(side);
+  const definitions = useMemo(() => side === null ? master.definitions : layer ? visibleParameterDefinitions(layer) : [], [side, layer, master]);
+  const edit = (change: (l: Layer) => Layer) => { const merge = grouper.key(`rack-${part}`); if (side === null) editMaster(change, merge); else mixSession.editDeck(side, change, merge); };
+  const onStart = () => grouper.begin(), onEnd = () => grouper.end();
+  usePublishTarget('mix', layer && { layer, definitions, locked: false, camera: side === null, edit, onStart, onEnd, open: openEffect });
+  const still = (d: ParameterDefinition) => !!layer?.modulations[d.key];
+  const link = (shown: ParameterDefinition): ParamLinkApi | null => {
+    const d = definitions.find(x => x.key === shown.key) ?? shown, own = layer && layerLink(layer, d.key);
+    if (!layer || still(d) && !own || !reactable(d).ok) return null;
+    return { target: `mix.${part}.${d.key}`, links: own ? [own] : [], engine: reactivity(), onStart: reactivity, onAdd: input => edit(l => setLayerLink(l, d.key, linkFor(newItemId('link'), input, d.key, ''))), onClear: () => edit(l => setLayerLink(l, d.key, null)) };
+  };
+  const extra = (d: ParameterDefinition) => still(d) ? <span className="map-animated" title="Animated in Create">animated</span> : null;
+  const before: PanelSpec[] = side !== null && deck && deck.layers.length > 1 ? [{ id: 'layers', name: 'Layers', content: <Group title="Layer"><div className="map-layer-chips" role="group" aria-label="Layer">{deck.layers.map((l, i) =>
+    <button key={l.id} className={`look-chip ${l === layer ? 'on' : ''}`} aria-pressed={l === layer} onClick={() => mixSession.selectLayer(side, i)}>{i + 1} · {l.name}</button>)}</div></Group> }] : [];
+  const source: ReactNode = side !== null && deck && layer ? <LayerShapeControls locked={false} layer={layer} edit={edit} onStart={onStart} onEnd={onEnd} seed={deck.seed} duration={deck.duration} loopSeconds={loopSeconds(deck)} width={deck.width} height={deck.height}
+    notify={text => onError(text)} oilFine={oilFine} setOilFine={setOilFine} paramExtra={extra} readOnly={still} /> : null;
+  useEffect(() => selectDevice('src'), [part, layer?.id]);
+
+  // ---- the MIDImix ----
+  const learning = useLearning() !== null, effects = layer ? effectsIn(layer, definitions, sets, !!source) : [], ids = rackIds(before, !!source, effects.map(e => e.id), false, []), at = ids.includes(device) ? device : mainOf(ids), played = playedOf(ids, at, before);
+  const taken = useMemo(() => { const links = [...set.decks.flatMap(d => d?.layers ?? []), master.layer].flatMap(l => l.links ?? []).flatMap(l => l.on && l.input.startsWith('midi.cc.1.') ? [Number(l.input.slice(10))] : []); return links.length ? new Set(links) : NO_CONTROLS; }, [set.decks, master]);
+  const knobs = () => layer && played ? chainKnobs({ layer, played, panels: before, effects, sets, edit, scope: String(part), instrument: !!source }) : Array(24).fill(null);
+  useRackKnobs({ active: !learning, taken, ids, at, onStart, onEnd, read: knobs });
+  useMixMidi(!learning, taken);
+  useEffect(() => {
+    const now = knobs().map(k => usableKnob(k, taken)), name = played && played !== 'src' ? effectOf(played)?.label ?? '' : layer?.name ?? '', title = `${side === null ? 'Master' : `Deck ${side + 1}`}${name ? ` · ${name}` : ''}`;
+    publishFollow({ surface: 'mix', title, note: learning ? 'Knobs wait while a setting learns' : null, slots: now.map(knobSlot), kinds: Array(24).fill(null), values: now.map(k => k && k.value), texts: now.map(k => k && k.read),
+      turn: Array(24).fill(null), waiting: Array(24).fill(false), pinned: Array(24).fill(false), faders: MIX_FADERS });
+  });
+  useEffect(() => () => { if (getFollow()?.surface === 'mix') publishFollow(null); }, []);
+
+  const api = useRef({ mixOver: mixSession.mixOver, toggleHold: mixSession.toggleHold, edit: mixSession.edit, undo: mixSession.undo, redo: mixSession.redo }).current;
+  useCommands(mixCommands(api), [api]);
+
+  const deckProps = { grouper, sets, fromCreate, addToShow, onEffect: openEffect, onError };
+  return <section className="live-shell cam-shell mix-shell" role="region" aria-label="Mix">
+    <div className="ws-toolbar"><div className="live-actions cam-bar">
+      <label className="live-inline">Display<select aria-label="Display" value={set.display ?? ''} disabled={open || !displays.length} onChange={e => mixSession.setDisplay(Number(e.target.value))}>
+        {set.display !== null && !displays.some(d => d.id === set.display) && <option value={set.display}>Disconnected display</option>}
+        {displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
+      {open ? <button className="secondary-button" onClick={mixSession.closeOutput}>Close output</button>
+        : <button className="primary-button" disabled={!displays.some(d => d.id === set.display)} title="Show the mix full screen on the chosen display" onClick={() => void mixSession.openOutput().then(refused => { if (refused) onError(refused); })}>Open output</button>}
+      <label className="live-inline mx-quality"><select aria-label="Output quality" value={set.quality} onChange={e => mixSession.setQuality(Number(e.target.value) === 720 ? 720 : 1080)}><option value={1080}>1080p</option><option value={720}>720p, lighter</option></select></label>
+      <FlashGuardButton on={guard} onChange={mixSession.setGuard} />
+      <button className="text-button mx-icon" aria-label="Undo" title="Undo · ⌘Z" disabled={!canUndo} onClick={mixSession.undo}><Icon name="undo" size={15} /></button>
+      <button className="text-button mx-icon" aria-label="Redo" title="Redo · ⇧⌘Z" disabled={!canRedo} onClick={mixSession.redo}><Icon name="redo" size={15} /></button>
+      <span className="live-fps" title="Frames per second">{fps ? `${fps} fps` : ''}</span>
+    </div></div>
+    <div className="mx-stage">
+      <Deck side={0} picture={refs.one} project={set.decks[0]} layerIndex={layers[0]} failed={failed[0]} picked={part === 0} {...deckProps} />
+      <div className="mx-centre">
+        <div className="mx-program"><canvas ref={refs.mix} width={1280} height={720} aria-label="The mix" /></div>
+        <Mixer style={set.style} length={set.length} follow={set.follow} picked={part === 'master'}>
+          <Chain part="master" layer={master.layer} definitions={master.definitions} effects={effectsIn(master.layer, master.definitions, sets, false)} edit={editMaster} grouper={grouper} onOpen={id => { mixSession.edit('master'); openEffect(id); }} />
+        </Mixer>
+      </div>
+      <Deck side={1} picture={refs.two} project={set.decks[1]} layerIndex={layers[1]} failed={failed[1]} picked={part === 1} {...deckProps} />
+    </div>
+    <Foot>{layer ? <ParamLinks.Provider value={link}><DeviceRack place="mix" scope={`${part} ${layer.id}`} layer={layer} definitions={definitions} loopSeconds={deck ? loopSeconds(deck) : EFFECTS_LOOP} hasLayerBelow={!!deck && visibleBelow(deck.layers, layer.id)}
+      edit={edit} onStart={onStart} onEnd={onEnd} source={source} panels={null} before={before} extra={extra} readOnly={still} show={show} /></ParamLinks.Provider>
+      : <div className="rl-rack mx-empty">Deck {Number(side) + 1} is empty. Pick a look in the library.</div>}</Foot>
+  </section>;
+}
+
+interface DeckProps { side: Side; picture(el: HTMLCanvasElement | null): void; project: Project | null; layerIndex: number; failed: string | null; picked: boolean; grouper: EditGrouper; sets: DialSets; fromCreate(): Project; addToShow(project: Project): string | null; onEffect(id: string): void; onError(message: string): void }
+function Deck({ side, picture, project, layerIndex, failed, picked, grouper, sets, fromCreate, addToShow, onEffect, onError }: DeckProps) {
+  const style = mixSession.get().set.style, live = useHand(() => onAir(mixSession.hands(), side, style)), level = useHand(() => mixSession.hands().levels[side]), dragging = useLookDrag();
+  const [over, setOver] = useState(false), [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const layer = project?.layers[Math.min(layerIndex, project.layers.length - 1)], definitions = useMemo(() => layer ? visibleParameterDefinitions(layer) : [], [layer]), effects = layer ? effectsIn(layer, definitions, sets, true) : [];
+  const edit = (change: (l: Layer) => Layer, merge?: string) => mixSession.editDeck(side, change, merge), pick = () => mixSession.edit(side), name = project?.name ?? 'Empty';
+  const takes = (e: ReactDragEvent) => { if (!carriesLook(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); };
+  const entries = (): MenuEntry[] => [
+    { kind: 'item', label: 'Vary', disabled: !layer, onSelect: () => edit(l => varyLayer(l, .65, { palette: false, structure: false, motion: false, material: false }, crypto.getRandomValues(new Uint32Array(1))[0])) },
+    { kind: 'item', label: 'Bring in from Create', onSelect: () => { mixSession.load(fromCreate(), side); } },
+    { kind: 'item', label: `Copy to deck ${side ? 1 : 2}`, disabled: !project, onSelect: () => { mixSession.load(project, side ? 0 : 1); } },
+    { kind: 'item', label: 'Add to show', disabled: !project, onSelect: () => { const refused = project && addToShow(project); if (refused) onError(refused); } },
+    { kind: 'separator' }, { kind: 'item', label: 'Clear', danger: true, disabled: !project, onSelect: () => { mixSession.load(null, side); } }];
+  return <section className={`mx-deck${picked ? ' picked' : ''}${live ? ' live' : ''}${dragging ? ' drop-ok' : ''}${dragging && over ? ' drop-over' : ''}`} aria-label={`Deck ${side + 1}`} onDragEnter={takes} onDragOver={takes}
+    onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }} onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setOver(false); loadLook(e.dataTransfer.getData(LOOK_DRAG), side); }}>
+    <header><button type="button" className="mx-name" aria-pressed={picked} title={`${name} · its devices below · ${side + 1}`} onClick={pick}><b>{side + 1}</b><span>{name}</span></button>
+      <button type="button" className="mx-more" aria-label={`Deck ${side + 1} menu`} aria-haspopup="menu" title="Vary, copy, clear" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom }); }}><Icon name="more" size={15} /></button></header>
+    <button type="button" className="mx-picture" tabIndex={-1} aria-hidden="true" onClick={pick}><canvas ref={picture} width={640} height={360} /></button>
+    {failed && <p className="mx-failed" role="alert" title={failed}>This look could not be drawn</p>}
+    <div className="mx-list"><Bar d={LEVEL} label="Level" value={level} usual={1} title={`How bright deck ${side + 1} is in the mix`} onChange={n => { const { levels } = mixSession.hands(); mixSession.setHands({ levels: side ? [levels[0], n] : [n, levels[1]] }); }} />
+      {layer && <Dials layer={layer} sets={sets} part={side} edit={edit} grouper={grouper} />}
+      {layer && <Chain part={side} layer={layer} definitions={definitions} effects={effects} edit={edit} grouper={grouper} onOpen={id => { pick(); onEffect(id); }} />}
+      {layer && <button type="button" className="mx-add" onClick={() => { pick(); browseEffects(); }}><Icon name="plus" size={13} />Effect</button>}</div>
+    {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={`Deck ${side + 1}`} entries={entries()} onClose={() => setMenu(null)} />}
+  </section>;
+}
+
+function Mixer({ style, length, follow, picked, children }: { style: BlendStyle; length: number; follow: boolean; picked: boolean; children: ReactNode }) {
+  const grip = useHand(() => mixSession.hands().grip), holding = useHand(mixSession.holding), heading = useHand(mixSession.heading), to = heading ? 1 : 2;
+  return <div className={`mx-mixer${picked ? ' picked' : ''}`} role="group" aria-label="Mixer">
+    <div className="mx-line mx-cross"><Fader />
+      <label className="rl-row rl-choice" title="How one deck turns into the other"><output>{BLENDS[style].label}</output><select aria-label="Blend" value={style} onChange={e => mixSession.setStyle(e.target.value as BlendStyle)}>{Object.entries(BLENDS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label className="rl-row rl-choice" title="How long Mix and Take hold last"><output>{lengthName(length)}</output><select aria-label="Length" value={length} onChange={e => mixSession.setLength(Number(e.target.value))}>{LENGTHS.map(n => <option key={n} value={n}>{lengthName(n)}</option>)}</select></label>
+      <button type="button" className="mx-go" title={`Mix over to deck ${to} in ${lengthName(length).toLowerCase()} · Space`} onClick={mixSession.mixOver}>Mix to {to}</button></div>
+    <div className={`mx-master${grip ? '' : ' resting'}`}>
+      <button type="button" className="mx-name" aria-pressed={picked} title="The effects over both decks · their devices below · 3" onClick={() => mixSession.edit('master')}><span>Master</span></button>
+      <div className="mx-over">
+        <div className="mx-line mx-hold"><Bar d={HOLD} label="Hold" value={grip} usual={1} title="How hard the master effects hold the mix. At 0 they leave no trace" onChange={n => mixSession.setHands({ grip: n })} />
+          <button type="button" className="mx-go" aria-pressed={follow} title="The effects rise as the decks cross and are gone at both ends of the fader" onClick={() => mixSession.setFollow(!follow)}>With fader</button>
+          <button type="button" className="mx-go" aria-pressed={holding} title={`${holding ? 'The master effects let go' : 'The master effects take hold'} in ${lengthName(length).toLowerCase()} · H`} onClick={mixSession.toggleHold}>{holding ? 'Let go' : 'Take hold'}</button></div>
+        <div className="mx-line mx-chain">{children}<button type="button" className="mx-add" onClick={() => { mixSession.edit('master'); browseEffects(); }}><Icon name="plus" size={13} />Effect</button></div></div></div>
+  </div>;
+}
+
+function Fader() {
+  const at = useHand(() => mixSession.hands().fader);
+  return <div className="mx-fader" style={{ '--at': at } as CSSProperties}><b aria-hidden="true">1</b><span className="mx-slot"><i aria-hidden="true" />
+    <input type="range" min={0} max={1} step={.001} value={at} aria-label="Crossfader" aria-valuetext={`${Math.round(at * 100)}% deck 2`} title="Deck 1 to deck 2" onChange={e => mixSession.setHands({ fader: e.currentTarget.valueAsNumber })} /></span><b aria-hidden="true">2</b></div>;
+}

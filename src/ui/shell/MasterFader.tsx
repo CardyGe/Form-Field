@@ -4,13 +4,13 @@ import { master } from './master-store';
 const STEP_KEYS: Record<string, number> = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10 };
 
 /**
- * The projector's own master, labelled Output so it is never taken for the MIDImix's Master in Perform: dims the whole projector, Map's wall and Camera's window, last of all. 100 is plain. Double-click goes back to 100;
+ * The projector's own master, labelled Output so it is never taken for the MIDImix's Master in Perform: dims the whole projector, Map's wall, Camera's window and the mix, last of all. 100 is plain. Double-click goes back to 100;
  * arrows step 1, with Shift 10. A pointer leaves the slider unfocused, so arrows and Space go back to the stage, as with Tap.
  */
 export function MasterFader() {
   const level = useSyncExternalStore(master.subscribe, master.get);
   useEffect(() => {
-    const bridges = [window.studio?.map, window.studio?.live].filter((bridge): bridge is NonNullable<typeof bridge> => !!bridge);
+    const bridges = [window.studio?.map, window.studio?.live, window.studio?.mix].filter((bridge): bridge is NonNullable<typeof bridge> => !!bridge);
     return master.connect(bridges);
   }, []);
   const percent = Math.round(level * 100);
