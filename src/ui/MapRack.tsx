@@ -37,7 +37,6 @@ import { effectOf } from '../rack/dials';
 import { DeviceRack, effectsIn, mainOf, playedOf, rackIds, type DeviceRackProps } from './rack/DeviceRack';
 import { Group, type PanelSpec, type PlainDial } from './rack/PanelDevice';
 import { Foot } from './rack/Foot';
-import { paletteAccent } from './rack/device-look';
 import { useRack } from './rack/rack-store';
 import { chainKnobs, usableKnob, useRackKnobs } from './useRackKnobs';
 import { ACID_DRIP, CANDY, CYAN_YELLOW, ELECTRIC, HOT_SIGNAL, LIME_VIOLET, NEON_STRATA, POP_PORTAL, POUR, SOLAR } from '../core/palettes';
@@ -229,17 +228,17 @@ export default function MapRack({ map, onEditInStudio, setNote, onOpenLooks, lin
     ];
   };
 
-  const accent = paletteAccent([first?.colour ?? '']), reacts = single ? reactsLabel(map.show, single.id) : null;
+  const reacts = single ? reactsLabel(map.show, single.id) : null;
   const card = shape && <ContentCard setNote={setNote} map={map} shape={shape} locked={locked} edit={instrument?.edit} onOpenLooks={onOpenLooks} onEditInStudio={onEditInStudio} linked={all} setLinked={setLinked} whole={many} />;
   const before: PanelSpec[] = [], after: PanelSpec[] = [];
-  if (shape) before.push({ id: 'plays', name: 'Plays', accent, content: <>{card}{source && instrument?.layers}
+  if (shape) before.push({ id: 'plays', name: 'Plays', content: <>{card}{source && instrument?.layers}
     {!shape.blocker && isVideoId(shape.sourceId) && <MapVideoPanel map={map} shape={shape} locked={locked} status={videoStatus[shape.sourceId] ?? null} speed={video => <SliderField key={`speed-${video.id}`} label="Video speed" initial={1} value={video.speed} min={SPEED_RANGE.min} max={SPEED_RANGE.max} step={0.05} disabled={locked || video.tempoSync !== null}
       onCommit={(speed, merge) => map.dispatch({ type: 'setSourceSpeed', sourceId: video.id, speed }, merge)} react={{ map, target: `source.${video.id}.speed` }} />} />}</> });
-  if (isLive) before.push({ id: 'source', name: 'Camera', accent, content: <LiveSource map={map} s={settings} update={updateLive} locked={locked} live={live} reactFor={reactFor} /> },
+  if (isLive) before.push({ id: 'source', name: 'Camera', content: <LiveSource map={map} s={settings} update={updateLive} locked={locked} live={live} reactFor={reactFor} /> },
     { id: 'look', name: LOOK_LABELS[settings.look], accent: liveAccent(settings), dials: locked ? [] : lookDials(settings, updateLive), content: <LiveLookControls s={settings} update={updateLive} reactFor={reactFor} onClear={map.clearLive} midimix={live?.midimix} /> });
-  if (single) after.push({ id: 'picture', name: single.blocker ? 'Edge' : 'Picture', accent, dials: pictureDials(single), content: <PictureFields map={map} shape={single} locked={locked} colours={colours.current} setPlacement={setPlacement} setBorder={setBorder} /> });
-  if (shapes.length) after.push({ id: 'shape', name: many ? `${ids.length} shapes` : 'Shape', accent, content: <ShapeFields map={map} ids={ids} shape={single} locked={locked} colours={colours.current} setNote={setNote} /> });
-  if (single && !single.blocker) after.push({ id: 'sound', name: reacts ? `Sound ${reacts}` : 'Sound', accent, content: <><MapSoundTab map={map} shape={single} locked={locked} setNote={setNote} />{isLive && <Group title="Live"><LiveReactSection s={settings} links={links} engine={map.engine} /></Group>}</> });
+  if (single) after.push({ id: 'picture', name: single.blocker ? 'Edge' : 'Picture', dials: pictureDials(single), content: <PictureFields map={map} shape={single} locked={locked} colours={colours.current} setPlacement={setPlacement} setBorder={setBorder} /> });
+  if (shapes.length) after.push({ id: 'shape', name: many ? `${ids.length} shapes` : 'Shape', content: <ShapeFields map={map} ids={ids} shape={single} locked={locked} colours={colours.current} setNote={setNote} /> });
+  if (single && !single.blocker) after.push({ id: 'sound', name: reacts ? `Sound ${reacts}` : 'Sound', content: <><MapSoundTab map={map} shape={single} locked={locked} setNote={setNote} />{isLive && <Group title="Live"><LiveReactSection s={settings} links={links} engine={map.engine} /></Group>}</> });
 
   // The MIDImix plays the device that is chosen. The instrument keeps its pins, the same as in Perform.
   const rack = instrument ?? camera, chain = !!instrument || isLive, rackSets = instrument?.sets ?? sets, panels = [...before, ...after];

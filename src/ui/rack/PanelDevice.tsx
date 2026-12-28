@@ -4,7 +4,7 @@ import type { DeviceId } from '../../rack/dials';
 /** One control of a device that is not a layer's setting: the shape's, or a Camera look's. */
 export interface PlainDial { key: string; label: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; /** A link has it now. */ moving?: boolean; set(value: number): void }
 /** A device whose settings are drawn by their own screen. It stands in the row, folds to a strip and wears its colour as the others do. */
-export interface PanelSpec { id: DeviceId; name: string; accent: string; content: ReactNode; /** Buttons in its header. */ tools?: ReactNode; /** What the MIDImix's top row plays while it is selected. */ dials?: PlainDial[] }
+export interface PanelSpec { id: DeviceId; name: string; /** A look's colour. What only feeds or places the picture has none. */ accent?: string; content: ReactNode; /** Buttons in its header. */ tools?: ReactNode; /** What the MIDImix's top row plays while it is selected. */ dials?: PlainDial[] }
 
 /** A column of settings and the gap beside it, and what stands either side of the columns. */
 export const PANEL = { column: 156, gap: 6, pad: 8 } as const;

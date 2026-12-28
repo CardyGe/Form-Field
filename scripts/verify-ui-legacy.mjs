@@ -433,7 +433,7 @@ try {
   await check('opacity animation routes correctly and fractional cycles are rounded', async () => {
     await effectsTab(page).click();
     await page.getByLabel('Opacity value', { exact: true }).fill('0.55');
-    await page.getByTitle('Animate Opacity', { exact: true }).click();
+    await page.getByTitle('Animate Opacity', { exact: true }).press('Enter');
     assert.equal(await page.getByRole('group', { name: 'Opacity motion', exact: true }).count(), 1);
     await page.getByLabel('Cycles value', { exact: true }).fill('2.4');
     await page.getByLabel('Cycles value', { exact: true }).press('Tab');

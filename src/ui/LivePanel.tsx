@@ -22,7 +22,7 @@ import WallCornersOverlay from './WallCornersOverlay';
 import { IGNORE_STILL, LOOK_LABELS, type LookKind, NOISE_FLOOR, REVERSE_GAP, SENSITIVITY, usesPeople, type Box, type LiveSettings } from '../live/settings';
 import type { PeopleStatus } from '../live/MaskProvider';
 
-const TEST = '__test', FILE = '__file', PLAIN = 'color-mix(in oklab, var(--ff-text) 82%, var(--ff-panel))', OPENING = ['look', 'source', 'output', 'sound'];
+const TEST = '__test', FILE = '__file', OPENING = ['look', 'source', 'output', 'sound'];
 const nothing = () => {};
 function peopleLine(status: PeopleStatus | null): string {
   if (!status) return '';
@@ -93,7 +93,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
   const moving = (target: string) => s.links.some(l => l.on && l.mode === 'control' && l.target === target);
   const side = (key: keyof Box, label: string, reset: number): PlainDial => ({ key, label, value: s.box[key], min: 0, max: 1, step: .01, reset, set: v => setBox(key, v) });
   const countsStill = findingPeople && !s.reverse.on && (smoke || (signal && !s.signal.keepStill));
-  const before: PanelSpec[] = [{ id: 'source', name: 'Camera', accent: PLAIN,
+  const before: PanelSpec[] = [{ id: 'source', name: 'Camera',
     dials: [{ key: 'sensitivity', label: 'Sensitivity', value: s.sensitivity, min: SENSITIVITY.min, max: SENSITIVITY.max, step: .05, reset: SENSITIVITY.default, moving: moving('live.sensitivity'), set: sensitivity => set({ sensitivity }) },
       { key: 'noiseFloor', label: 'Noise floor', value: s.noiseFloor, min: NOISE_FLOOR.min, max: NOISE_FLOOR.max, step: .005, reset: NOISE_FLOOR.default, set: noiseFloor => set({ noiseFloor }) },
       side('left', 'Area left', 0), side('right', 'Area right', 1), side('bottom', 'Area bottom', 0), side('top', 'Area top', 1)],
@@ -156,8 +156,8 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
         {meridian.limiterOn && <p className="react-status">Flash limiter on</p>}
         {meridian.qualityReduced && <p className="react-status" role="status" title="Less bloom, tearing or small detail, to keep the output smooth. Lines stay sharp and the flash limiter is unchanged. It comes back after a few calm seconds.">Quality reduced</p>}</section>}
       <LiveLookControls s={s} update={live.update} reactFor={reactFor} onView={() => live.setView('art')} onClear={live.clear} midimix={live.midimix} /></> }];
-  const after: PanelSpec[] = [{ id: 'sound', name: s.links.length ? `Sound ${s.links.length}` : 'Sound', accent: PLAIN, content: <section className="rk-sec" data-group="Sound and MIDI"><LiveReactSection s={s} links={links} engine={live.engine} /></section> },
-    { id: 'output', name: 'Output', accent: PLAIN, content: <>
+  const after: PanelSpec[] = [{ id: 'sound', name: s.links.length ? `Sound ${s.links.length}` : 'Sound', content: <section className="rk-sec" data-group="Sound and MIDI"><LiveReactSection s={s} links={links} engine={live.engine} /></section> },
+    { id: 'output', name: 'Output', content: <>
       <section className="rk-sec">
         <label className="map-field">Quality<select aria-label="Output quality" value={s.quality} onChange={e => set({ quality: Number(e.target.value) === 720 ? 720 : 1080 })}><option value={1080}>1080p</option><option value={720}>720p, lighter</option></select></label>
         <EffectsOn s={s} update={live.update} /></section>

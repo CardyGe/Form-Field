@@ -1,7 +1,7 @@
 /** Which devices of the rack are open and which are folded to a strip, so that all of them fit side by side. Pure. */
 import { type DeviceId } from './dials';
 
-export const RACK = { box: 248, open: 240, /** One column, for an effect with few settings. */ narrow: 190, meridian: 460, strip: 52, add: 48, gap: 1, /** A column of settings, and how many rows fit under a display, under an effect's amount and in a whole device. */ column: 124, under: 4, effect: 7, beside: 8, face: 220 } as const;
+export const RACK = { box: 248, open: 240, /** One column, for an effect with few settings. */ narrow: 190, meridian: 460, strip: 52, add: 48, /** The dark ground between two devices, as rack.css has it. */ gap: 5, /** A column of settings, and how many rows fit under a display, under an effect's amount and in a whole device. */ column: 124, under: 4, effect: 7, beside: 8, face: 220 } as const;
 /** `columns`: how many its settings need, 0 while that is not known. `faced`: it has a display to drag in. */
 export const openWidth = (device: DeviceId, kind: string, columns = 0, faced = true): number => device === 'src' && kind === 'meridian' ? RACK.meridian
   : !faced && device !== 'src' && device !== 'layer' && columns === 1 ? RACK.narrow : RACK.open;

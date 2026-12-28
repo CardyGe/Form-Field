@@ -194,7 +194,7 @@ try {
   assert.deepEqual(await state(),before);
  });
  await check('animation keys and Finish edits remain fully functional in compact rows',async()=>{
-  await page.getByTitle('Animate Flow',{exact:true}).click();
+  await page.getByTitle('Animate Flow',{exact:true}).press('Enter');
   await page.getByRole('group',{name:'Motion source',exact:true}).getByRole('button',{name:'Keys',exact:true}).click();
   const key=page.getByRole('slider',{name:'Keyframe 1',exact:true});
   await key.focus();await key.press('ArrowUp');
@@ -212,7 +212,7 @@ try {
   await page.getByRole('button',{name:'Undo · ⌘Z',exact:true}).click();await saved(p=>!p.layers[0].modulations.warp);
   assert.equal(await page.locator('.motion-strip').count(),0,'One undo takes the motion and its strip away.');
   await effectsTab(page).click();await openFinish(page,'Transform');
-  await page.getByTitle('Animate Size',{exact:true}).click();await saved(p=>p.layers[0].modulations['transform.scale']?.kind==='sine'&&!p.layers[0].modulations.scale);
+  await page.getByTitle('Animate Size',{exact:true}).press('Enter');await saved(p=>p.layers[0].modulations['transform.scale']?.kind==='sine'&&!p.layers[0].modulations.scale);
   assert.equal(await page.locator('.motion-strip').count(),1);await snapshot('motion-under-size');
   await page.getByRole('group',{name:'Size motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(p=>!p.layers[0].modulations['transform.scale']);
   await effectsTab(page).click();await openFinish(page,'Tone');
@@ -260,7 +260,7 @@ try {
      assert.equal(await page.getByLabel('Swing depth value',{exact:true}).count(),0,'No swing hides its depth.');
      for(const label of ['Invert range','Reverse'])assert.equal(await page.getByRole('switch',{name:label,exact:true}).getAttribute('aria-checked'),'false',label+' starts off.');
      assert.equal(await page.getByTitle('Animate Angle',{exact:true}).count(),1,'Angle can animate.');
-     await page.getByTitle('Animate Angle',{exact:true}).click();await saved(x=>x.layers[0].modulations.sortAngle?.kind==='sine');
+     await page.getByTitle('Animate Angle',{exact:true}).press('Enter');await saved(x=>x.layers[0].modulations.sortAngle?.kind==='sine');
      await page.getByRole('group',{name:'Angle motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(x=>!x.layers[0].modulations.sortAngle);
      for(const label of ['Shape','Sort by','Max run','Range swing per loop','Spin per loop'])assert.equal(await page.getByTitle('Animate '+label,{exact:true}).count(),0,label+' cannot animate.');
      await page.getByRole('switch',{name:'Reverse',exact:true}).click();await saved(x=>x.layers[0].params.sortReverse===1);

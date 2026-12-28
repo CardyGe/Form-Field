@@ -145,14 +145,16 @@
   button.pf-strip-head:disabled { cursor: default; }
   button.pf-strip-head[aria-pressed="true"] b { color: #fff; }
   /* A strip wears the colour of what its zone plays, as a device in Create does. */
-  .pf-strip.plays > .pf-strip-head { background: color-mix(in oklab, var(--dev) 32%, var(--ff-bg)); color: #fff; }
+  .pf-strip.plays > .pf-strip-head, .pf-strip.plays > .pf-strip-head b { color: #0c0b0a; }
+  .pf-strip.plays > .pf-strip-head { background: color-mix(in oklab, var(--dev) 86%, #000); }
+  .pf-strip.plays > .pf-strip-head[aria-pressed="true"] { background: var(--dev); }
   button.pf-strip-head[aria-pressed="true"] { box-shadow: inset 0 -2px var(--dev, var(--ff-accent)); }
   button.pf-strip-head:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
 
   /* live dials: the focused zone's pinned settings, between the grid and the controller */
   .pf-live-dials { flex: none; display: flex; align-items: center; gap: 12px; height: 54px; margin: -6px 8px 0 0; padding: 0 8px 0 0; overflow: auto hidden; border: 0; border-radius: 0; background: var(--ff-panel); }
   .pf-live-dials { --dev: var(--ff-muted); }
-  .pf-live-head { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-content: center; align-items: baseline; width: 148px; height: 100%; padding: 0 8px; background: color-mix(in oklab, var(--dev) 32%, var(--ff-bg)); color: #fff; font-size: 11px; line-height: 14px; }
+  .pf-live-head { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-content: center; align-items: baseline; width: 148px; height: 100%; padding: 0 8px; background: var(--dev); color: #0c0b0a; font-size: 11px; line-height: 14px; }
   .pf-live-head b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .pf-live-head span { min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .pf-live-head em { grid-column: 2; font-style: normal; }

@@ -128,7 +128,7 @@ export function makeTheme({ base, accent, contrast = 0.5 }: ThemeInput): Theme {
     '--ff-sound': state(100, 0.14),
     '--ff-midi': state(230, 0.15),
     '--ff-r': '6px',
-    '--ff-font': '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    '--ff-font': '"Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   };
 }
 

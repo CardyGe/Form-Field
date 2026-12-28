@@ -1,7 +1,7 @@
 @import './map.css' layer(legacy);
 @layer legacy {
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--ff-font, sans-serif);
   color: var(--ff-text);
   background: var(--ff-bg);
   font-size: 13px;

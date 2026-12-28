@@ -943,7 +943,7 @@ try {
 
   await check('MIDI: Learn on the Brightness slider takes a control; turning it sets the shape’s brightness on the wall', async () => {
     await openSection(studio, 'look');
-    await studio.getByLabel('React to… Brightness', { exact: true }).click();
+    await studio.locator('.live-react-field', { has: studio.getByLabel('React to… Brightness', { exact: true }) }).click({ button: 'right' }); await studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await studio.getByRole('menuitem', { name: /MIDI: Learn/ }).click();
     await studio.getByRole('menuitem', { name: 'Move a control…' }).waitFor({ timeout: 3000 });
     await react('midi', [0xb0, 7, 0]);
@@ -1048,7 +1048,7 @@ try {
     await focusStage(); await studio.keyboard.press('Escape');
     await clickOn([.35, .35]);
     await openSection(studio, 'live');
-    await studio.getByLabel('React to… Spread', { exact: true }).click();
+    await studio.locator('.live-react-field', { has: studio.getByLabel('React to… Spread', { exact: true }) }).click({ button: 'right' }); await studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await studio.getByRole('menuitem', { name: 'Beat', exact: true }).click();
     await reactReady();
     await react('testBeat', true);
@@ -1131,7 +1131,7 @@ try {
   await check('∿ on an Effect setting, with the test beat, moves that setting on the wall', async () => {
     await openSection(studio, 'effect');
     const row = studio.locator('#device-rack [data-device="src"] .parameter:has(.param-link-button):visible').first();
-    await row.locator('.param-link-button').click();
+    await row.click({ button: 'right' }); await studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await studio.getByRole('menuitem', { name: 'Sound', exact: true }).click();
     await reactReady();
     await react('testBeat', true);
@@ -1142,10 +1142,12 @@ try {
     assert.ok(await studio.locator('.map-shape-list .map-row-reacts').count() >= 1, 'the shape list does not mark the shape as reacting');
   });
 
-  await check('a setting that only changes by restarting has its ∿ greyed, with the reason', async () => {
+  await check('a setting that only changes by restarting has Link greyed in its menu, with the reason', async () => {
     await openSection(studio, 'effect');
-    const greyed = studio.locator('#device-rack [data-device="src"] .react-to.disabled[aria-label*="restarts the effect"]');
-    assert.ok(await greyed.count() >= 1, 'no greyed ∿ with the restarts note');
+    await studio.locator('#device-rack [data-device="src"] .parameter:has(.react-to.disabled):visible').first().click({ button: 'right' });
+    const link = studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ });
+    assert.ok(await link.isDisabled(), 'Link is offered'); assert.match(await link.getAttribute('title'), /restarts the effect/);
+    await studio.keyboard.press('Escape');
   });
 
   await check('Show lists the triggers', async () => {
@@ -1242,12 +1244,12 @@ try {
     const hash = await shapeHash();
     assert.ok(hash.dark < 400, `the wall went black: ${hash.dark} of 480 samples dark`);
     await openSection(studio, 'effect');
-    await studio.waitForFunction(() => /can’t be found/.test(document.querySelector('.map-video-panel [role=status]')?.textContent ?? ''), null, { timeout: 5000 });
+    await studio.waitForFunction(() => /can’t be found/.test(document.querySelector('#device-rack [data-group="Video"] [role=status]')?.textContent ?? ''), null, { timeout: 5000 });
     await nextPick(MOVED);
     await studio.getByRole('button', { name: 'Find…' }).click();
     await output.waitForFunction(() => { const v = Object.values(window.__mapStats?.videos ?? {}); return v.length > 0 && v.every(x => x.state === 'playing'); }, null, { timeout: 15000 })
       .catch(async () => { throw new Error(`Find… did not bring it back: ${JSON.stringify(await videoStats())}`); });
-    assert.match(await studio.locator('.map-video-name').textContent(), /test-loop-moved\.mp4/);
+    assert.match(await studio.locator('.map-content-top strong').textContent(), /test-loop-moved\.mp4/);
   });
 
   // ---- Stage 7: wild options ----
@@ -2086,9 +2088,9 @@ try {
     await clickOn([.7, .4]);
     assert.equal(await selectedRows(), 1);
     await openSection(studio, 'shape');
-    await clickOn([.6, .2]); await studio.locator('.map-point').waitFor({ timeout: 4000 });
+    await clickOn([.6, .2]); await studio.locator('#device-rack [data-group^="Corner"]').waitFor({ timeout: 4000 });
     await clickOn([.7, .4]); await sleep(100);
-    assert.equal(await studio.locator('.map-point').count(), 1);
+    assert.equal(await studio.locator('#device-rack [data-group^="Corner"]').count(), 1);
     await clearStage();
   });
 

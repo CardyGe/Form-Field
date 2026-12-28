@@ -48,7 +48,7 @@ function Hold({ label, text, className, event, id, press, release }: { label: st
 }
 
 export default function ControllerSurface({ view, set, focus, onFocus, held, press, release, control, sendAll, accentOfZone }: {
-  /** The colour of what a zone plays, or null. */ accentOfZone: (zone: number) => string | null;
+  /** The colour of what a zone plays, or null. */ accentOfZone: (zone: number) => string | null | undefined;
   view: PerformView; set: PerformanceSet; /** The zone the live dials play, during a show. */ focus: number | null; onFocus: (zone: number) => void; held: ReadonlySet<string>;
   press: (e: ControlEvent) => void; release: (id: string) => void; control: (e: ControlEvent) => void; sendAll: () => void;
 }) {

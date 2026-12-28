@@ -5,6 +5,7 @@ import { requestReveal } from '../../looks/reveal';
 import { openLookRefusal } from '../../looks/open-look';
 import { previewKey } from '../../looks/preview-keys';
 import { dropRefusal, sayDrop, startLookDrag } from '../../looks/drag';
+import { LOOK_THUMBS } from '../look-thumbs';
 import { libraryTarget, onLibraryTarget, pickFromLibrary } from '../../looks/target';
 import { LookPreviews } from '../lookPreviews';
 import { currentShow, editShow, onShowChange, showLoaded } from '../useMap';
@@ -157,7 +158,7 @@ function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
   const help = dropHelp(mode, entry);
   const own = entry.chip === 'show';
   const art = <span className="lib-art">
-    {still?.key === key && <img src={still.url} alt="" draggable={false} />}
+    {entry.value === 'live' ? <img src={LOOK_THUMBS.signal} alt="" draggable={false} /> : still?.key === key && <img src={still.url} alt="" draggable={false} />}
     {hasRender && <canvas ref={live} width={192} height={108} className={playing ? 'playing' : ''} />}
   </span>;
   // A preset's kind is the heading it stands under.

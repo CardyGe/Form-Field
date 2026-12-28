@@ -358,14 +358,14 @@ try {
     await until(saved, v => v?.params?.ledAmount === 1, 'the effect was not kept');
     const during = await until(() => lit(page, preview(page), 60), v => Math.abs(v - before) > .05, `the picture did not change from ${before}`, 80);
     await page.screenshot({ path: path.join(out, 'effects.png') });
-    await led.locator('.param-link-button').first().click();
+    await led.locator('.rk-amount .parameter').click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await page.screenshot({ path: path.join(out, 'effects-link.png') });
     await page.getByRole('menuitem', { name: 'Closeness', exact: true }).click();
     await until(saved, v => v?.links?.[0]?.input === 'body.near' && v.links[0].target === 'ledAmount', 'the link was not kept');
     // From here only the people hold the effect up.
     await amount.fill('0');
     await until(saved, v => !(v?.params?.ledAmount > 0), 'the slider did not go back');
-    await page.getByLabel('React to… Tint', { exact: true }).click();
+    await page.locator('.live-react-field', { has: page.getByLabel('React to… Tint', { exact: true }) }).click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await page.getByRole('menuitem', { name: 'Movement', exact: true }).click();
     const opened = app.waitForEvent('window');
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
