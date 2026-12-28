@@ -276,6 +276,8 @@ function stageSource(next: ShowDocument, action: Extract<EditAction, { sourceId:
       if (Array.isArray(layers) && layers.length > MAX_SOURCE_LAYERS) return { reason: 'too-many-layers' };
       let project: Project;
       try { project = validateProject(action.project); } catch { return { reason: 'bad-composition' }; }
+      // Only a composition of its own can stand empty: everything a show plays has a layer.
+      if (!project.layers.length) return { reason: 'bad-composition' };
       if (project.layers.length > MAX_SOURCE_LAYERS) return { reason: 'too-many-layers' };
       return replace({ project, revision: source.revision + 1 });
     }
@@ -932,6 +934,7 @@ function stageLook(next: ShowDocument, action: Extract<EditAction, { type: 'addL
     if (next.sources.length >= MAX_SOURCES) return { reason: 'too-many-sources' };
     let project: Project;
     try { project = validateProject(action.project); } catch { return { reason: 'bad-composition' }; }
+    if (!project.layers.length) return { reason: 'bad-composition' };
     if (project.layers.length > MAX_SOURCE_LAYERS) return { reason: 'too-many-layers' };
     next.sources = [...next.sources, { id: action.sourceId, kind: 'instrument', project, speed: 1, revision: 0, tempoSync: null }];
     keep([...(next.kept ?? []), action.sourceId]);

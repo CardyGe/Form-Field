@@ -13,7 +13,7 @@ export async function openRack(name, { midi = false, motion = false, entry = roo
   await build({ stdin: { contents: `export * from './src/core/project'; export * from './src/ui/finish-rack'; export * from './src/rack/dials'; export * from './src/rack/knobs'; export * from './src/core/instruments'; export { KIND_LABELS } from './src/core/library';`, resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', outfile: path.join(out, 'model.cjs'), logLevel: 'silent' });
   const model = createRequire(import.meta.url)(path.join(out, 'model.cjs'));
   const env = { ...process.env, STUDIO_LIVE_TEST_WINDOW: '1' }; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
-  const app = await electron.launch({ args: [entry, `--user-data-dir=${userData}`, '--mute-audio'], env });
+  const app = await electron.launch({ args: [entry, `--user-data-dir=${userData}`, '--mute-audio', /* Never the Mac's own camera. */ '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], env });
   const page = await app.firstWindow(), errors = [];
   page.setDefaultTimeout(8000);
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

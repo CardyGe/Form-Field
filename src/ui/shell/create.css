@@ -54,7 +54,7 @@
   .layer-delete:hover:not(:disabled) { background: color-mix(in oklab, currentColor 14%, transparent); }
   .layer-list .layer-randomize { width: 28px; height: 28px; }
   .layer-order { flex-direction: row; }
-  .layer-order button { width: 24px; height: 28px; }
+  .layer-order button { width: 28px; height: 28px; }
   .layer-is-hidden .layer-glyph, .layer-is-hidden .layer-name { opacity: .45; }
 
   .layers-expanded .center-panel > .left-panel { padding-bottom: 6px; }

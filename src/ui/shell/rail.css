@@ -11,6 +11,7 @@
   /* A device a hand opens or folds slides, and all the others with it, over the same time and curve: their edges stay together the whole way. */
   .rl-rack { --rl-slide: 220ms; --rl-ease: cubic-bezier(.3, 0, .1, 1); }
   .rl-rack.glide :is(.rl, .rl-col, .rl-panel, .rl-add) { transition: width var(--rl-slide) var(--rl-ease), opacity var(--rl-slide) var(--rl-ease); }
+  .rl-rack.glide :is(.rl-body, .rl-options, .rl-more) { transition: opacity var(--rl-slide) var(--rl-ease); }
   .rl-rack.glide .rl [inert] { opacity: 0; }
   .rl-rack.glide .rl > header :is(.rk-upright, output, .rk-more, .rl-dots) { transition: opacity var(--rl-slide) var(--rl-ease); }
   @starting-style { .rl-rack.glide .rl { width: 28px; } .rl-rack.glide :is(.rl-col, .rl-options, .rl-panel, .rl > header :is(.rk-upright, output, .rk-more, .rl-dots)) { opacity: 0; } }
