@@ -205,6 +205,6 @@ export class InstrumentRenderer {
  }
  getStats(){return {materials:this.materials.size,patterns:this.patterns.size};}
  /** After a lost GPU context: grown patterns and simulation state are gone and must be made again. */
- resetGpuHistory(){this.ringState.clear();this.moireHolds.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
+ resetGpuHistory(){this.afterimage?.resetGpuHistory();this.ringState.clear();this.moireHolds.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
  dispose(){this.relief?.dispose();this.tunnel?.dispose();this.fracture?.dispose();this.ferro?.dispose();this.medusa?.dispose();this.lightning?.dispose();this.swarm?.dispose();this.afterimage?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
 }

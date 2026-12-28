@@ -11,7 +11,8 @@ import { BloomPyramid } from '../rendering/bloom';
 const subjectFragment = recolourGLSL + /* glsl */`
 uniform sampler2D uCamera, uPeople, uFlow, uGesture;
 uniform float uRemove, uThreshold, uSoftness, uVividness, uContours, uTime, uResponse, uInk;
-float maskAt(vec2 p) { return mix(1., smoothstep(uThreshold-uSoftness, uThreshold+uSoftness, texture2D(uPeople, clamp(p,0.,1.)).r), uRemove); }
+// People fade out over the last bit of the picture. Here they are solid shapes, so they carry on to the edge.
+float maskAt(vec2 p) { return mix(1., smoothstep(uThreshold-uSoftness, uThreshold+uSoftness, texture2D(uPeople, clamp(p,.022,.978)).r), uRemove); }
 vec3 vivid(vec3 c, float amount) {
   float peak = max(c.r,max(c.g,c.b));
   c -= min(c.r,min(c.g,c.b)) * amount * .85;

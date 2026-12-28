@@ -112,11 +112,12 @@ export function dancerBones(danceIndex: number, round: number, snap: number, spi
     const flank = world([side * .052, .175, .004], bend * .4, lean * .5, yaw), armpit = world([side * .098, .385, .004], bend, lean, turned);
     bone(world([side * .070, .01, 0], 0, 0, yaw), flank, .084, .066, true); bone(flank, armpit, .066, .066, true); bone(neck, world([side * .15, .458, -.01], bend, lean, turned), .032, .036);
   }
-  bone(skull, add(skull, turn([0, .032, -.02], nod, tilt, look)), .072, .084);
+  // One width all through: a change of width shows as a seam across the forehead.
+  bone(skull, add(skull, turn([0, .034, -.012], nod, tilt, look)), .079);
   // Hair: tied at the back, each length of it where the head was a little earlier.
   const headAt = (late: number): Vec3 => { const h = at(dance, round - beat * late, snap), t = h.num('lean') + h.num('tilt') * .8, b = h.num('bend') + h.num('nod'); return [h.num('x') + .62 * Math.sin(t), h.num('hop') - h.num('drop') - .25 * Math.abs(b), -.4 * Math.sin(b)]; };
   const now = headAt(.16), swing = (late: number): Vec3 => { const o = sub(headAt(late), now); return [o[0] * 1.15, o[1] * .9, o[2] * .8]; }, knot = add(skull, turn([0, .062, -.092], nod, tilt, look));
-  let lock = knot; bone(add(skull, turn([0, .045, -.05], nod, tilt, look)), knot, .05, .036, true);
+  let lock = knot; bone(add(skull, turn([0, .035, -.045], nod, tilt, look)), knot, .040, .034);
   for (const [i, late] of [.34, .5, .66, .82].entries()) { const next = add(add(knot, turn([0, -.075 * (i + 1), -.05 - .012 * i], 0, 0, yaw)), swing(late), .35 + .2 * i); bone(lock, next, [.034, .036, .032, .022][i], [.036, .032, .022, .006][i], true); lock = next; }
   for (const side of [-1, 1]) {
     const reach = side < 0 ? arms.l : arms.r, rise = Math.max(0, reach[1]) * .13, shoulder = world([side * (.178 - rise * .35), .452 + rise, 0], bend, lean, turned);

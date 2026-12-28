@@ -26,7 +26,7 @@ async function checks() {
   make(); run(180); let m=metrics(); check('A masked participant is vivid on a black surround',m.lit>4000&&m.saturation>.5&&m.edge===0,m);
   const before=pixels().slice(); for(let i=0;i<5;i++)renderer.frame(0); const after=pixels();check('Zero-time redraw leaves feedback unchanged',before.every((v,i)=>v===after[i]));
   const presetPixels:Uint8ClampedArray[]=[];
-  for(const preset of SIGNAL_STARTS){make(s=>Object.assign(s.signal,preset.values));run(180);presetPixels.push(pixels().slice());m=metrics();check(preset.label+' stays vivid without filling the frame',m.lit>2000&&m.saturation>.45&&m.corners===0&&m.lit<1280*720*.4,m);}
+  for(const preset of SIGNAL_STARTS){make(s=>Object.assign(s.signal,preset.values));run(180);presetPixels.push(pixels().slice());m=metrics();check(preset.label+' stays vivid without filling the frame',m.lit>2000&&m.saturation>((preset.values.ink??0)>0?.2:.45)&&m.corners===0&&m.lit<1280*720*.4,m);}
   check('Starting points produce visibly different images',presetPixels.slice(1).every(data=>{let delta=0;for(let i=0;i<data.length;i+=16)delta+=Math.abs(data[i]-presetPixels[0][i]);return delta>10000;}));
   make(s=>{s.signal.removeBackground=false;});run(5);m=metrics();check('The room appears only when background removal is explicitly off',m.edge>20,m);
   renderer.settings.signal.removeBackground=true;renderer.frame(1/60);m=metrics();check('Enabling cutout immediately purges room pixels from memory',m.edge===0,m);

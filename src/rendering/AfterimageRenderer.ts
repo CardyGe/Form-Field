@@ -5,7 +5,7 @@ import { LightStage } from './light-stage';
 import { lightOutGLSL } from './light-out';
 import { echoInkGLSL } from './echo-ink';
 
-const BONES = 64, WIDE = BONES * 2 + 2, MOST = 5 * 25, EYE = 4.6;
+const BONES = 64, WIDE = BONES * 2 + 2, MOST = 5 * 25, EYE = 4.6, FAR = 2.36, NEAR = 1.18;
 /** A pose nearer the viewer covers the ones behind it by its alpha; its light goes over 1. */
 const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, transparent: true, toneMapped: false } as const;
 
@@ -94,14 +94,15 @@ export class AfterimageRenderer {
 
   draw(renderer: THREE.WebGLRenderer, layer: Layer, localPhase: number, width: number, height: number): THREE.Texture {
     const p = layer.params, still = !(p.motion > 0), time = still ? 0 : localPhase / (Math.PI * 2), crew = Math.max(1, Math.round(p.afterCrew)), count = Math.round(p.afterCount), per = Math.max(1, Math.round(p.afterStamps));
-    const near = p.afterClose, tall = 2.36 + (1.18 - 2.36) * near, centre = 1.04 + (1.44 - 1.04) * near; this.own.uFrame.value.set(centre, 1 / tall);
+    const near = p.afterClose, tall = FAR + (NEAR - FAR) * near, centre = 1.04 + (1.44 - 1.04) * near; this.own.uFrame.value.set(centre, 1 / tall);
     this.inks.forEach((v, i) => { const c = new THREE.Color(layer.palette[i]); v.set(c.r, c.g, c.b); });
-    const margin = tall * (.03 + .02 * p.afterLine), form = Math.round(p.afterForm), moves = Math.round(p.afterMoves), apart = form === 0 ? .82 : form === 1 ? 1.35 : 1.25;
+    // Close up, Outline and Grow are often linked to sound: kept shapes have room for all of them, and Grow only asks for more in steps.
+    const margin = tall * (.03 + .02 * p.afterLine), room = FAR * .05 + Math.ceil(p.afterGrow * 2) / 4, form = Math.round(p.afterForm), moves = Math.round(p.afterMoves), apart = form === 0 ? .82 : form === 1 ? 1.35 : 1.25;
     let row = 0; this.frame++;
     const figure = (at: number, who: number) => figureBones(form, p.afterDance, at * moves - who / crew * p.afterCanon, p.afterSnap, Math.PI * 2 * Math.round(p.afterTurn) * at);
     const across = (who: number) => (who - (crew - 1) / 2) * apart;
     const poses = stamps(time, per, count).filter(s => s.age < 1), kept = this.keep(layer.id, count * crew);
-    const how = [form, p.afterDance, moves, p.afterCanon, p.afterSnap, p.afterTurn, per, crew, near, p.afterLine, p.afterGrow].join();
+    const how = [form, p.afterDance, moves, p.afterCanon, p.afterSnap, p.afterTurn, per, crew, room].join();
     const wanted = poses.flatMap(s => { const step = ((Math.round(s.at * per) % per) + per) % per; return Array.from({ length: crew }, (_, who) => ({ ...s, step, who, key: `${how} ${step} ${who}` })); });
     for (const w of wanted) { const had = kept.poses.get(w.key); if (had) had.seen = this.frame; }
     const free = Array.from({ length: kept.target.depth }, (_, i) => i).filter(i => ![...kept.poses.values()].some(k => k.slot === i && k.seen === this.frame));
@@ -109,11 +110,11 @@ export class AfterimageRenderer {
     const fresh: { row: number; slot: number }[] = [];
     for (const w of wanted) {
       let pose = kept.poses.get(w.key); const bones = pose ? null : figure(w.step / per, w.who);
-      if (bones) { pose = { slot: free.pop()!, box: this.write(row, bones, across(w.who), centre, margin + p.afterGrow * .5), seen: this.frame }; kept.poses.set(w.key, pose); fresh.push({ row, slot: pose.slot }); }
+      if (bones) { pose = { slot: free.pop()!, box: this.write(row, bones, across(w.who), room), seen: this.frame }; kept.poses.set(w.key, pose); fresh.push({ row, slot: pose.slot }); }
       // While its shape is being drawn the last number is how many bones it has; after that, where the shape is kept.
       this.data.set([...pose!.box, w.age, w.seed + w.who * .37, 0, bones ? bones.length : pose!.slot], row++ * WIDE * 4);
     }
-    for (let who = 0; who < crew; who++) { const bones = figure(time, who), box = this.write(row, bones, across(who), centre, margin); this.data.set([...box, 0, who * .37, 1, bones.length], row++ * WIDE * 4); }
+    for (let who = 0; who < crew; who++) { const bones = figure(time, who), box = this.write(row, bones, across(who), margin); this.data.set([...box, 0, who * .37, 1, bones.length], row++ * WIDE * 4); }
     this.bones.needsUpdate = true;
     if (fresh.length) {
       const auto = renderer.autoClear; renderer.autoClear = false;
@@ -124,6 +125,8 @@ export class AfterimageRenderer {
     this.stage.set(layer, localPhase, width, height);
     return this.stage.render(renderer);
   }
+  /** The kept shapes went with the graphics context. */
+  resetGpuHistory(): void { for (const k of this.kept.values()) k.target.dispose(); this.kept.clear(); }
   /** Room for this layer's poses. A few layers keep theirs; the one unused longest makes way. */
   private keep(id: string, depth: number): Kept {
     // A row of dancers is smaller in the frame, so each needs less.
@@ -138,17 +141,17 @@ export class AfterimageRenderer {
     kept.seen = this.frame; return kept;
   }
   /** One figure's bones into its row, already in perspective: x and y as seen, z for its own light. Returns the box around it. */
-  private write(row: number, bones: Bone[], x: number, centre: number, margin: number): Box {
+  private write(row: number, bones: Bone[], x: number, margin: number): Box {
     const d = this.data, o = row * WIDE * 4; let left = 9, low = 9, right = -9, top = -9;
     const point = (at: number, [px, py, pz]: Bone['a'], r: number, cloth: boolean) => {
-      const k = EYE / (EYE - pz), X = x + px * k, Y = centre + (py - centre) * k, R = r * k;
+      const k = EYE / (EYE - pz), X = x + px * k, Y = 1.2 + (py - 1.2) * k, R = r * k;
       d[at] = X; d[at + 1] = Y; d[at + 2] = pz; d[at + 3] = cloth ? -R : R;
       left = Math.min(left, X - R); right = Math.max(right, X + R); low = Math.min(low, Y - R); top = Math.max(top, Y + R);
     };
     bones.forEach((b, i) => { point(o + (2 + i * 2) * 4, b.a, b.ra, b.cloth === true); point(o + (3 + i * 2) * 4, b.b, b.rb, false); });
     return [left - margin, low - margin, right + margin, top + margin];
   }
-  dispose(): void { this.stage.dispose(); this.bones.dispose(); this.shape.dispose(); (this.shapeScene.children[0] as THREE.Mesh).geometry.dispose(); for (const k of this.kept.values()) k.target.dispose(); }
+  dispose(): void { this.stage.dispose(); this.bones.dispose(); this.shape.dispose(); (this.shapeScene.children[0] as THREE.Mesh).geometry.dispose(); this.resetGpuHistory(); }
 }
 
 export const afterimageGLSL = lightOutGLSL + /* glsl */`
