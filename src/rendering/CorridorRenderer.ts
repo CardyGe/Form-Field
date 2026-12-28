@@ -6,7 +6,7 @@ import { LightStage } from './light-stage';
 
 /** The most drawings that hang in the hallway, and how they are laid out on one picture of distances. */
 export const HALL_DRAWINGS = 40;
-const ACROSS = 8, DOWN = 5, CELL = [320, 180] as const;
+const ACROSS = 8, DOWN = 5, CELL = [256, 144] as const;
 
 /** Which moment a drawing holds, and how far off it hangs: whole drawings are left behind, so the loop closes. Sinking away, the first is
  * the moving one itself, always lit, and the others come off it: a new one popping in would flicker. Shared by both passes. */
@@ -59,16 +59,21 @@ void main(){
   float fade=(1.-old)*(1.-.5*old)*(uHallRate<0.?smoothstep(0.,1.5,deep):k<.5?1.:smoothstep(0.,1.,deep));
   vec2 q=(p-eye*back-bend*back*back)*z;float r=uHallTwist*back*3.;q=mat2(cos(r),-sin(r),sin(r),cos(r))*q;
   vec2 hall=vec2(uHallWide,1.)*.5;if(abs(q.x)>hall.x+.12&&abs(q.x)>max(uHallSize,.05)*1.07||abs(q.y)>max(.62,uHallSize*.62))continue;
-  if(uHallRough>0.)q+=(vec2(wrapNoise(q*13.+id*7.,vec2(4096.)),wrapNoise(q*13.+id*7.+71.,vec2(4096.)))-.5+.5*(vec2(wrapNoise(q*41.+id*3.,vec2(4096.)),wrapNoise(q*41.+id*3.+37.,vec2(4096.)))-.5))*uHallRough*.05*smoothstep(.02,.7,old);
   float w=max((.0007+.007*uHallWidth*uHallWidth)/pow(z,.55),px*.75),lit=0.;
+  // The lines wander, but only where there is a line: most of the frame is empty and costs nothing.
+  float size=max(uHallSize,.05),d=hallCell(q/size,k)*uHallSize,loose=uHallRough*.05*smoothstep(.02,.7,old);vec2 e=abs(q)-hall+.012;
+  if(loose>0.&&min(abs(d),uHallFrame>0.?abs(max(e.x,e.y))-uHallWave*.045:9.)<loose*1.5+(w+px)*z){
+   q+=(vec2(wrapNoise(q*13.+id*7.,vec2(4096.)),wrapNoise(q*13.+id*7.+71.,vec2(4096.)))-.5+.5*(vec2(wrapNoise(q*41.+id*3.,vec2(4096.)),wrapNoise(q*41.+id*3.+37.,vec2(4096.)))-.5))*loose;
+   d=hallCell(q/size,k)*uHallSize;e=abs(q)-hall+.012;
+  }
   float pulse=1.;if(uHallPulse>0.){float s=.5+.5*cos(TAU*(old*2.-uHallPulses*t));pulse=mix(1.,.12+2.4*s*s*s,uHallPulse);}
-  vec2 e=abs(q)-hall+.012;float side=e.x>e.y?q.y:q.x,rim=max(e.x,e.y)+uHallWave*.045*smoothstep(0.,.25,back)*(.6*sin(side*21.+TAU*uHallWaves*id/rate)+.4*sin(side*47.-2.*TAU*uHallWaves*id/rate));
+  float side=e.x>e.y?q.y:q.x,rim=max(e.x,e.y)+uHallWave*.045*smoothstep(0.,.25,back)*(.6*sin(side*21.+TAU*uHallWaves*id/rate)+.4*sin(side*47.-2.*TAU*uHallWaves*id/rate));
   lit=uHallFrame*(1.-smoothstep(w-px,w+px,abs(rim)/z))*.6;
-  float d=hallCell(q/max(uHallSize,.05),k)*uHallSize,inside=smoothstep(px,-px,d/z);lit=max(lit,1.-smoothstep(w-px,w+px,abs(d)/z));
+  float inside=smoothstep(px,-px,d/z);lit=max(lit,1.-smoothstep(w-px,w+px,abs(d)/z));
   float cells=300./exp2(max(0.,ceil(log2(600.*z*px)))),gone=uHallDust*1.25*smoothstep(.1,.95,old);vec2 cell=floor(q*cells)+id*vec2(3.,7.);
   float cloud=(max(exp(-abs(d)*46.)-.04,0.)*.11+inside*.03)*uHallDust*smoothstep(.0,.35,old);
   if(lit+cloud>.0005)lit=max(lit*smoothstep(gone-.08,gone+.02,hash21(cell)),step(1.-cloud,hash21(cell+91.3))*.8);
-  sum+=mix(hue5(old*uHallHues-uHallCycle*t),vec3(1.),.45*exp(-deep*.9)*step(0.,uHallRate))*lit*fade*pulse*open*2.;
+  if(lit>0.)sum+=mix(hue5(old*uHallHues-uHallCycle*t),vec3(1.),.45*exp(-deep*.9)*step(0.,uHallRate))*lit*fade*pulse*open*2.;
   open*=1.-uHallSolid*inside;
  }
  outputLight(sum*uHallLight);

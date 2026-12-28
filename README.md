@@ -402,7 +402,7 @@ Two instruments about depth, with eight looks each. They have a dancer of their 
 - **Corridor:** a drawing in light that leaves itself behind, over and over, down an endless hallway. *Shape* is a dancer, a crowd, a ring, a star, an arch or a heart. *Sink or rush* sends the drawings away from you, or at you. Close *Space between* and a waving arm opens like a fan. *Solid bodies* lets the near ones hide the far ones, *Dust* breaks the far ones apart, and *Shake* moves the frames like a string and is made to be linked to the bass.
 - **Voxels:** a room of square tiles with something standing in it: a dancer, a ball, a ring, a knot, a box or towers. *Grid* makes the tiles click from place to place, or glide. *Burst* is made to be linked to the kick. *Shape colour* picks which palette colour the shape takes, so it stands out from the room.
 
-Check Set warns when pulses or bursts pass three a second.
+Corridor is the heavier one at 4K; at 1080p both hold 60 pictures a second. Check Set warns when pulses or bursts pass three a second.
 
 ## Chroma Blocks
 
