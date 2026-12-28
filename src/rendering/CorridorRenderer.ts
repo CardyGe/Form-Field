@@ -55,7 +55,7 @@ void main(){
  vec2 eye=vec2(.30*sin(a),.10*sin(2.*a+1.))*uHallLook+vec2(uHallAim,0.),bend=vec2(sin(a+1.3),.5*cos(a))*uHallBend;
  for(float k=0.;k<${HALL_DRAWINGS}.;k++){
   if(k>uHallCount-.5||open<.02)break;
-  float deep=hallDeep(k,t),z=1.+deep*uHallSpeed,back=1.-1./z,old=deep/max(uHallCount,1.),id=mod(hallId(k,t),rate);if(old>=1.)continue;
+  float deep=hallDeep(k,t),z=1.+deep*uHallSpeed,back=1.-1./z,old=deep/max(uHallCount-step(0.,uHallRate),1.),id=mod(hallId(k,t),rate);if(old>=1.)continue;
   float fade=(1.-old)*(1.-.5*old)*(uHallRate<0.?smoothstep(0.,1.5,deep):k<.5?1.:smoothstep(0.,1.,deep));
   vec2 q=(p-eye*back-bend*back*back)*z;float r=uHallTwist*back*3.;q=mat2(cos(r),-sin(r),sin(r),cos(r))*q;
   vec2 hall=vec2(uHallWide,1.)*.5;if(abs(q.x)>hall.x+.12&&abs(q.x)>max(uHallSize,.05)*1.07||abs(q.y)>max(.62,uHallSize*.62))continue;

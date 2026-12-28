@@ -22,7 +22,7 @@
     "dust": 0.5,
     "frame": 0.8,
     "gap": 0.35,
-    "glow": 0.35,
+    "glow": 0.12,
     "length": 0.5,
     "look": 0.5,
     "palette": [
@@ -258,7 +258,7 @@
   "net": {
     "fold": 0.5,
     "gap": 0.4,
-    "glow": 0.4,
+    "glow": 0.12,
     "mesh": 54,
     "nets": 3,
     "palette": [
@@ -599,7 +599,7 @@
     "beat": 0.5,
     "count": 120,
     "flow": 0.25,
-    "glow": 0.3,
+    "glow": 0.15,
     "palette": [
       "#ff2b3a",
       "#ff5a5a",

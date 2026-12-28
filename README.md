@@ -287,7 +287,7 @@ Four more came out of the same idea, light that knows how far away you are:
 - **Corridor:** everyone's outline sinks back into an endless hallway of light, so a waving arm opens like a fan. Start from White line, Blue hour, Fan or Worm hole. The bass shakes the frames.
 - **Voxels:** the room and the people in it as solid square tiles, each at its own distance. *Built ↔ Real room* goes from a drawn tile room to the real one. The beat knocks tiles loose.
 - **Heat:** light is made only by change. Movement burns, then cools through the palette, and someone who stands still goes dark but for their edge. The only one of the four that does not need depth.
-- **Net:** a glowing net hangs in the air and gives way round whoever walks into it. Made for a see-through screen: everything that is not net is truly black.
+- **Net:** a glowing net hangs in the air and gives way round whoever walks into it. Made for a see-through screen: with *Glow* at 0 everything that is not net is exactly black.
 
 **Air Bender** has *Room*, which draws the room behind in contour lines of its depth, and **Signal Melt** uses depth for its relief. Depth is relative, not measured in metres. Without it (the first seconds after the very first start, a helper that failed, or Reverse with the camera lined up with the wall) people stand rounded in front of a plain room, so every look still works.
 

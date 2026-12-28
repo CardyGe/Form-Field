@@ -36,7 +36,7 @@ void main() {
 const showFragment = /* glsl */`
 precision highp float; precision highp sampler2DArray; varying vec2 vUv;
 uniform sampler2DArray uKept; uniform sampler2D uChance; uniform vec2 uEye, uBend, uSize; uniform float uBorn[${KEPT}], uLoud[${KEPT}], uHit[${KEPT}];
-uniform float uNewest, uHeld, uSpeed, uWidth, uSolid, uRough, uDust, uDetail, uRoom, uFrame, uSound, uSpread, uHue, uReach, uReverse, uTime;
+uniform float uNewest, uHeld, uSpeed, uWidth, uSolid, uRough, uDust, uDetail, uRoom, uFrame, uSound, uSpread, uHue, uReach, uGap, uReverse, uTime;
 ${inkGLSL}
 void main() {
   float wide = uSize.x / uSize.y, px = 1. / uSize.y; vec2 p = (vUv - .5) * vec2(wide, 1.);
@@ -44,7 +44,7 @@ void main() {
   for (int k = 0; k < ${KEPT}; k++) {
     if (float(k) >= uHeld || open < .02) break;
     int slot = int(mod(uNewest - float(k) + ${KEPT}., ${KEPT}.)); float age = uTime - uBorn[slot], z = 1. + age * uSpeed, back = 1. - 1. / z;
-    float old = clamp(age / uReach, 0., 1.), fade = (1. - old) * (1. - old * .55); if (fade <= 0.) break;
+    float old = clamp(age / uReach, 0., 1.), fade = (1. - old) * (1. - old * .55) * (k == 0 ? 1. : smoothstep(0., uGap, age)); if (old >= 1.) break;
     float id = mod(uBorn[slot] * 17.31, 251.);
     // The far end hangs from the point you look at, and the hallway may bend on its way there.
     vec2 q = (p - uEye * back - uBend * back * back) * z;
@@ -105,7 +105,7 @@ export class Corridor extends Lit {
     this.keep = this.own(passes.material(keepFragment, { uCamera: { value: null }, uBody: { value: null }, uDepth: { value: null }, uReverse: { value: 0 } }));
     this.show = this.own(passes.material(showFragment, { uKept: { value: this.kept.texture }, uChance: { value: chance }, uInk: this.inks, uEye: { value: new THREE.Vector2() }, uBend: { value: new THREE.Vector2() }, uSize: { value: new THREE.Vector2() },
       uBorn: { value: this.born }, uLoud: { value: this.loud }, uHit: { value: this.hit },
-      ...Object.fromEntries(['uNewest', 'uHeld', 'uSpeed', 'uWidth', 'uSolid', 'uRough', 'uDust', 'uDetail', 'uRoom', 'uFrame', 'uSound', 'uSpread', 'uHue', 'uReach', 'uReverse', 'uTime'].map(k => [k, { value: 0 }])) }));
+      ...Object.fromEntries(['uNewest', 'uHeld', 'uSpeed', 'uWidth', 'uSolid', 'uRough', 'uDust', 'uDetail', 'uRoom', 'uFrame', 'uSound', 'uSpread', 'uHue', 'uReach', 'uGap', 'uReverse', 'uTime'].map(k => [k, { value: 0 }])) }));
   }
 
   setSignals(signals: Signals): void { this.bass = signals['audio.bass'] ?? 0; this.beat = signals['beat.pulse'] ?? 0; }
@@ -124,7 +124,7 @@ export class Corridor extends Lit {
     this.passes.draw(this.keep, this.kept, this.newest);
 
     this.readInks(p.palette);
-    u.uTime.value = time; u.uNewest.value = this.newest; u.uHeld.value = this.held; u.uReach.value = Math.min(gap * (KEPT - 1), .6 + p.length * 6); u.uSpeed.value = p.speed * p.speed * 3;
+    u.uTime.value = time; u.uNewest.value = this.newest; u.uHeld.value = this.held; u.uReach.value = Math.min(gap * (KEPT - 1), .6 + p.length * 6); u.uSpeed.value = p.speed * p.speed * 3; u.uGap.value = gap;
     u.uWidth.value = .0008 + .006 * p.width * p.width; u.uSolid.value = p.solid; u.uRough.value = p.rough; u.uDust.value = p.dust; u.uDetail.value = p.detail; u.uRoom.value = p.room; u.uFrame.value = p.frame; u.uSound.value = p.sound;
     u.uSpread.value = p.spread * .8; u.uHue.value = 0; u.uReverse.value = feed.reverse ? 1 : 0;
     (u.uEye.value as THREE.Vector2).set(Math.sin(time * .11) * .22 * p.look, .04 + Math.sin(time * .083 + 1) * .07 * p.look);

@@ -8,8 +8,8 @@ Branch `depth-reel`, on five-wild-instruments and chain-rack. Not merged, pushed
 
 **Rules kept**
 - Answers at once: the nearest outline, tile and net are always now. Visitors take a wait for a fault.
-- Something to see in an empty room, and room for a crowd.
-- Black is black, for see-through screens. The glow stays close to the lines.
+- Something to see in an empty room from every start, and room for a crowd.
+- Black is black, for see-through screens. Only the glow puts light between the lines, so it starts low, and at 0 the gaps are exactly 0.
 - Create is a pure function of time: whole drawings, rows, turns and bursts per loop, so every loop closes and any frame can be drawn alone.
 - In Corridor the moving drawing is always lit and the others come off it. New ones popping in flashed about 11 times a second.
 
