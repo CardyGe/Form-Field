@@ -18,7 +18,7 @@ export function paletteAccent(palette: readonly string[]): string {
 /** Each effect's own colour, as a hue: those of one group, which stand together most, are far apart. */
 const HUES: Record<string, number | undefined> = {
   colour: 350, tone: 75, balance: 150, gradient: 290, key: 215,
-  glow: 95, split: 235, neon: 330, rays: 50, arc: 195, bokeh: 10,
+  glow: 95, split: 235, neon: 330, rays: 50, arc: 195, bokeh: 10, dome: 282,
   pop: 180, cloud: 270, raster: 125, blocks: 30,
   warp: 255, liquid: 215, lumaWarp: 295, polar: 335, mirror: 135, sort: 55, strata: 95, shatter: 175, punch: 15,
   print: 25, led: 133, chars: 169, tiles: 241, flat: 313, chrome: 97, maze: 61, rain: 205, cutup: 349, track: 277,

@@ -2,12 +2,12 @@
  * The rules of the effects in ./extras: which are on, which of their settings apply and what the choices are called. Every one is
  * a function of the picture and the loop phase alone, so any frame draws the same however it is reached, and loops close exactly.
  */
-import { ARC_PARAMETERS, BLOCKS_PARAMETERS, BOKEH_PARAMETERS, CHROME_PARAMETERS, CUTUP_PARAMETERS, MAZE_PARAMETERS, PUNCH_PARAMETERS, RAIN_PARAMETERS, SHATTER_PARAMETERS, TRACK_PARAMETERS } from '../core/extra-finishing';
+import { ARC_PARAMETERS, BLOCKS_PARAMETERS, BOKEH_PARAMETERS, CHROME_PARAMETERS, CUTUP_PARAMETERS, DOME_PARAMETERS, MAZE_PARAMETERS, PUNCH_PARAMETERS, RAIN_PARAMETERS, SHATTER_PARAMETERS, TRACK_PARAMETERS } from '../core/extra-finishing';
 import { moves } from '../react/links';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
 type Shown = Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>;
-export type ExtraId = 'maze' | 'chrome' | 'blocks' | 'arc' | 'bokeh' | 'cutup' | 'shatter' | 'rain' | 'track' | 'punch';
+export type ExtraId = 'maze' | 'chrome' | 'blocks' | 'arc' | 'bokeh' | 'cutup' | 'shatter' | 'rain' | 'dome' | 'track' | 'punch';
 export interface Extra {
   id: ExtraId; label: string; keys: string[];
   /** Early ones remake the layer's picture; late ones move or cover the finished picture, still behind a VHS or CRT. */
@@ -27,6 +27,7 @@ export const EXTRAS: readonly Extra[] = [
   effect('cutup', 'Cut-up', CUTUP_PARAMETERS, { late: true, needs: { cutupZoom: ['cutupInside', 0, 4], cutupLight: ['cutupLine'] } }),
   effect('shatter', 'Shatter', SHATTER_PARAMETERS, { late: true, needs: { shatterReturn: ['shatterHits'] } }),
   effect('rain', 'Rain on glass', RAIN_PARAMETERS, { late: true, needs: { rainFalls: ['rainRun'] } }),
+  effect('dome', 'Prism dome', DOME_PARAMETERS, { late: true, needs: { domeLife: ['domeHits'], domeBurst: ['domeHits'] } }),
   effect('track', 'Tracker', TRACK_PARAMETERS, { late: true }),
   effect('punch', 'Punch', PUNCH_PARAMETERS, { late: true, needs: { punchHold: ['punchHits'] } }),
 ];
@@ -41,6 +42,7 @@ export const EXTRA_CHOICES: Record<string, string[]> = {
   bokehShape: ['Disc', 'Hexagon', 'Triangle', 'Star', 'Heart'],
   cutupInside: ['Close-ups', 'Miniatures', 'Mirrored', 'Flat colour', 'Mixed'],
   shatterForm: ['Shards', 'Impact', 'Slivers'],
+  domeGlass: ['Molten', 'Cut glass', 'Lens rings'],
   trackMark: ['Boxes', 'Corners', 'Crosses', 'Rings'],
   trackInside: ['Nothing', 'Flipped colours', 'Close-up', 'Big pixels', 'Cut-out'],
   trackColour: ['White', 'Picture', 'Palette'],

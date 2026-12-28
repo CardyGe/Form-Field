@@ -29,6 +29,8 @@ test('only the amounts show while an effect is off, and one that is on shows its
   }
   layer.params.shatterAmount = 1; layer.params.shatterHits = 0;
   assert.ok(!extraControlVisible(layer, 'shatterReturn') && extraControlVisible(layer, 'shatterDrift'));
+  layer.params.domeAmount = 1; layer.params.domeHits = 0;
+  assert.ok(!extraControlVisible(layer, 'domeLife') && !extraControlVisible(layer, 'domeBurst') && extraControlVisible(layer, 'domeSize'), 'a dome that stands still has no pace');
   layer.params.bokehAmount = 1; layer.params.bokehShape = 0;
   assert.ok(!extraControlVisible(layer, 'bokehTurn'), 'a disc has no way up');
 });

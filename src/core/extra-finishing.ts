@@ -1,6 +1,6 @@
 /**
  * The settings of the effects in src/rendering/extras: Chrome, Labyrinth, Blocks, Electric, Bokeh, Cut-up, Shatter, Rain on
- * glass, Tracker and Punch. Each is off at its default amount, 0. Sizes are in pixels of a 1080-line frame.
+ * glass, Prism dome, Tracker and Punch. Each is off at its default amount, 0. Sizes are in pixels of a 1080-line frame.
  */
 import type { ParameterDefinition } from '../shared/types';
 
@@ -111,6 +111,24 @@ export const RAIN_PARAMETERS = [
   look('rainShine', 'Shine', 0, 1, .01, .5, 'Highlights on the drops.'),
   motion('rainFalls', 'Falls per loop', 0, 8, 1, 1, 'How often each running drop crosses the frame, at least, per loop.'),
 ];
+export const DOME_PARAMETERS = [
+  shape('domeAmount', 'Prism dome', 0, 1, .01, 0, 'Shells of glass burst out over the picture and split its light. 0 is off.'),
+  shape('domeGlass', 'Glass', 0, 2, 1, 0, 'Molten folds, cut facets, or the rings of a lighthouse lens.'),
+  shape('domeSize', 'Size', .1, 1, .01, 1, 'How far a dome grows. At 1 it runs off the frame.'),
+  shape('domeWidth', 'Thickness', .1, 1.2, .01, .5, 'From a thin ring of glass to a solid dome.'),
+  shape('domeBend', 'Pull', 0, 1, .01, .5, 'How far the glass drags the picture outward.'),
+  shape('domeRipple', 'Ripple', 0, 1, .01, .5, 'How uneven the glass is.'),
+  shape('domeScale', 'Detail', 1, 14, .1, 5, 'Low is broad folds, high is many small ones.'),
+  shape('domeX', 'Centre X', -.5, .5, .005, 0, 'Where the domes start, across the frame.'),
+  shape('domeY', 'Centre Y', -.5, .5, .005, 0, 'Where the domes start, up the frame.'),
+  look('domeSplit', 'Prism', 0, 1, .01, .6, 'How far the colours are pulled apart.'),
+  look('domeFilm', 'Oil film', 0, 1, .01, .25, 'Tints the glass with colours that slide as it bends.'),
+  look('domeShimmer', 'Shimmer', 0, 1, .01, .5, 'Glints and sparks in the glass.'),
+  look('domeRim', 'Rim', 0, 1, .01, .35, 'Light caught in the outer edge.'),
+  motion('domeHits', 'Domes per loop', 0, 64, 1, 5, 'New domes per loop. At 0 one stands still, so a sound link on Size can push it.'),
+  motion('domeLife', 'Overlap', .5, 4, .05, 1.4, 'How many are on their way at once.'),
+  motion('domeBurst', 'Burst', 0, 1, .01, .2, 'From a steady pace to a fast start that slows.'),
+];
 export const TRACK_PARAMETERS = [
   look('trackAmount', 'Tracker', 0, 1, .01, 0, 'Marks the brightest places like a tracking camera. 0 is off.'),
   shape('trackMark', 'Marks', 0, 3, 1, 1, 'Boxes, corners, crosses or rings.'),
@@ -136,5 +154,5 @@ export const PUNCH_PARAMETERS = [
 ];
 
 export const EXTRA_PARAMETERS: ParameterDefinition[] = [...MAZE_PARAMETERS, ...CHROME_PARAMETERS, ...BLOCKS_PARAMETERS, ...ARC_PARAMETERS, ...BOKEH_PARAMETERS,
-  ...CUTUP_PARAMETERS, ...SHATTER_PARAMETERS, ...RAIN_PARAMETERS, ...TRACK_PARAMETERS, ...PUNCH_PARAMETERS];
+  ...CUTUP_PARAMETERS, ...SHATTER_PARAMETERS, ...RAIN_PARAMETERS, ...DOME_PARAMETERS, ...TRACK_PARAMETERS, ...PUNCH_PARAMETERS];
 export const EXTRA_KEYS = EXTRA_PARAMETERS.map(d => d.key);

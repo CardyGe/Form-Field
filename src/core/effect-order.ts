@@ -9,7 +9,7 @@ import type { Layer } from '../shared/types';
 export const FIRST_EFFECTS: readonly string[] = ['time', 'feedback', 'mosh'];
 /** Every effect that can be moved, in the order they work when nobody moved them. */
 export const CHAIN: readonly string[] = ['lumaWarp', 'liquid', 'warp', 'polar', 'mirror', 'strata', 'split', 'gradient', 'balance', 'key', 'sort', 'pop', 'raster', 'cloud', 'neon', 'rays',
-  'maze', 'chrome', 'blocks', 'arc', 'bokeh', 'led', 'chars', 'tiles', 'cutup', 'shatter', 'rain', 'track', 'punch', 'databend', 'jpeg', 'vhs', 'drop', 'crt', 'flat', 'print', 'colour', 'tone', 'glow'];
+  'maze', 'chrome', 'blocks', 'arc', 'bokeh', 'led', 'chars', 'tiles', 'cutup', 'shatter', 'rain', 'dome', 'track', 'punch', 'databend', 'jpeg', 'vhs', 'drop', 'crt', 'flat', 'print', 'colour', 'tone', 'glow'];
 export const chainPlace = (id: string): number => CHAIN.indexOf(id);
 
 /** Every movable effect in this layer's order. One the layer has not placed goes where it disturbs the fewest usual neighbours. */

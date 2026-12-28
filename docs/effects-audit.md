@@ -66,3 +66,7 @@ Projects using VHS, Databend Comb, Split Edges or Tiles look different from befo
 - Each draws from the picture and the loop phase alone, so loops close and any frame can be drawn first.
 - `node scripts/verify-extras.mjs` draws every look of every one on three instruments.
 - Known: none can use Tile Edges. Text by Tracker is numbers only.
+
+# Prism dome, 28 December 2026
+
+In Light; it works after Rain on glass in the usual order. Shells of glass burst from a point, drag the picture outward, split its light and leave it clean behind them. Glass: molten, cut or lens rings. On top: oil film, shimmer and a lit rim. Five domes per loop by default, one every two seconds of a ten-second loop. At 0 domes per loop one stands still, and a sound link on Size pushes it.

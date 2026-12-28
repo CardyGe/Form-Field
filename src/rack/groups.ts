@@ -73,6 +73,7 @@ const EFFECT_GROUPS: Record<string, string> = {
   sort: 'Sort=sortBy sortReverse sortLength sortUneven sortChance|Range=sortLow sortHigh sortInvert sortSwing sortSwingDepth|Shape=sortShape sortAngle sortCentreX sortCentreY sortSpin',
   strata: 'Lines=strataShape strataDensity strataWidth strataAngle strataCentreX strataCentreY strataPivot strataDots|Fill=strataFill strataShade strataGround strataBlack strataCarry|Colour=strataColours strataSpread strataColourFlow|Motion=strataFlow strataPush strataSafety',
   shatter: 'Break=shatterForm shatterCount shatterGap shatterX shatterY|Motion=shatterSpread shatterTumble shatterDrift shatterHits shatterReturn|Light=shatterEdge shatterGlint shatterSplit',
+  dome: 'Dome=domeGlass domeSize domeWidth domeBend domeRipple domeScale domeX domeY|Light=domeSplit domeFilm domeShimmer domeRim|Motion=domeHits domeLife domeBurst',
   print: 'Screen=printType printSize printAngle printWave printDot printMatrix printScroll printShimmer|Tone=printFloor printCeiling printMax printGain printSoft printInvert|Colour=printColour printInk printPaper printRetro|Edge=printArea printEdgeWidth printEdgeSense printEdgeFeather',
   led: 'Lamps=ledSize ledDot ledShape ledGaps|Light=ledBrightness ledGlow|Faults=ledDead ledScan ledFlicker',
   chars: 'Character=charSet charSize charWeight charContrast|Colour=charColour charInk charGaps charBrightness charFill charGlow|Motion=charSwaps charSwapChance',

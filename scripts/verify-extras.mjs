@@ -1,6 +1,6 @@
 // The effects of src/rendering/extras (Chrome, Blocks, Shatter...), drawn for real: off changes nothing, a small amount changes
 // little, loops close, any order of frames gives the same frame, see-through layers stay so, and 4K looks like 1080.
-// Run: node scripts/verify-extras.mjs [--only=chrome,rain]
+// Run: node scripts/verify-extras.mjs [--only=chrome,rain] [--part=looks|kinds]   (the two parts can run side by side)
 import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','), part = process.argv.find(a => a.startsWith('--part='))?.slice(7);
+assert.ok(!part || ['looks', 'kinds'].includes(part), 'No part ' + part);
 // A folder for each selection, so halves of the list can run side by side.
-const out = path.join(root, 'work/verify-extras', only?.join('-') ?? 'all');
+const out = path.join(root, 'work/verify-extras', (only?.join('-') ?? 'all') + (part ? '-' + part : ''));
 await fs.mkdir(out, { recursive: true });
 await build({ stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {createProject,createLayer,applyPreset,PRESETS} from './src/core/project';export {EXTRAS,EXTRA_CHOICES} from './src/rendering/extras';export {EXTRA_PARAMETERS} from './src/core/extra-finishing';`, resolveDir: root, loader: 'ts' },
   bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'renderer.js'), logLevel: 'silent', loader: { '.jpg': 'empty', '.png': 'empty' } });
@@ -23,13 +24,13 @@ const app = await electron.launch({ args: [path.join(out, 'main.cjs')], env });
 try {
   const page = await app.firstWindow(), errors = [];
   page.setDefaultTimeout(0); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  const rows = await page.evaluate(async only => {
+  const rows = await page.evaluate(async ({ only, part }) => {
     const m = await import('./renderer.js'), TAU = Math.PI * 2, R = new m.StudioRenderer(document.createElement('canvas')), rows = [];
     const make = (kind, params, transparent = false) => { const l = m.applyPreset(m.createLayer(kind), m.PRESETS.find(p => p.kind === kind).id); Object.assign(l.params, params); return { ...m.createProject(), background: '#000000', transparent, layers: [l] }; };
     const px = async (project, phase, w = 480, h = 270) => { await R.prepare(project); const b = await createImageBitmap(new Blob([await R.exportPNG(project, phase, w, h, 1)]), { premultiplyAlpha: 'none' }); const c = new OffscreenCanvas(480, 270), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, 480, 270); return x.getImageData(0, 0, 480, 270).data; };
     const apart = (a, b) => { let sum = 0, most = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); sum += d; if (d > most) most = d; } return { mean: sum / a.length, most }; };
     const plain = {};
-    for (const e of m.EXTRAS) {
+    if (part !== 'kinds') for (const e of m.EXTRAS) {
       if (only && !only.includes(e.id)) continue;
       const [amount] = e.keys, choice = e.keys.find(k => m.EXTRA_CHOICES[k] && k !== amount), looks = choice ? m.EXTRA_CHOICES[choice].map((name, i) => [name, { [choice]: i }]) : [['', {}]];
       for (const [name, look] of looks) for (const kind of ['surface', 'graphic', 'scope']) {
@@ -53,18 +54,18 @@ try {
       rows.push({ id: e.id, name: 'see-through', kind: 'scope', before: covered(before), after: covered(a) });
     }
     // Every kind of instrument takes every one: the picture changes and is not black.
-    for (const kind of [...new Set(m.PRESETS.map(p => p.kind))]) {
+    if (part !== 'looks') for (const kind of [...new Set(m.PRESETS.map(p => p.kind))]) {
       const spread = a => { let n = 0; for (let i = 0; i < a.length; i++) if (i % 4 < 3) n += a[i]; return n / (a.length * .75); };
       const set = params => { const p = make(kind, params); p.layers[0].id = 'sweep'; return p; };
       let base; try { base = await px(set({}), 1.3); } catch (e) { rows.push({ id: kind, name: 'plain', kind, sweep: String(e) }); continue; }
       for (const e of m.EXTRAS) {
         if (only && !only.includes(e.id)) continue;
-        const now = await px(set({ [e.keys[0]]: 1, ...(e.id === 'punch' ? { punchHits: 0 } : {}) }), 1.3), change = apart(base, now).mean, light = spread(now), plain = spread(base);
+        const now = await px(set({ [e.keys[0]]: 1, ...(e.id === 'punch' ? { punchHits: 0 } : e.id === 'dome' ? { domeHits: 0, domeSize: .5 } : {}) }), 1.3), change = apart(base, now).mean, light = spread(now), plain = spread(base);
         rows.push({ id: e.id, name: 'on ' + kind, kind, sweep: plain < .5 ? 'the plain picture is black here' : change < .3 ? 'nothing changes' : light < plain * .12 ? `too dark, ${light.toFixed(1)} of ${plain.toFixed(1)}` : '', change });
       }
     }
     return rows;
-  }, only);
+  }, { only, part });
   assert.deepEqual(errors, []);
   for (const r of rows) if ('sweep' in r) { if (r.sweep) console.log(`${r.id} ${r.name}: ${r.sweep}`); } else console.log(`${r.id} ${r.name}`.padEnd(26), r.kind.padEnd(8), 'full' in r ? `off ${r.off}  at 1% ${r.hint.toFixed(2)}  full ${r.full.toFixed(1)}  loop ${r.loop}  order ${r.order}  4K ${r.big.toFixed(2)}` : 'near' in r ? `loop ${r.loop}  across the seam ${r.near.toFixed(2)}, elsewhere ${r.step.toFixed(2)}` : `covers ${r.before.toFixed(3)} -> ${r.after.toFixed(3)}`);
   const bad = rows.filter(r => 'full' in r && (r.off > 0 || r.loop > 1 || r.order > 0 || r.big > 6 || r.hint > 4) || 'near' in r && (r.loop > 1 || r.near > r.step * 2 + 1));

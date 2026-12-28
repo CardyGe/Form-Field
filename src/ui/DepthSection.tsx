@@ -34,6 +34,11 @@ const PARTS: Record<string, [string, string[]][]> = {
     ['Glass', ['shatterSplit', 'shatterEdge', 'shatterGlint']],
     ['Motion', ['shatterHits', 'shatterReturn', 'shatterDrift']],
   ],
+  domeAmount: [
+    ['Dome', ['domeGlass', 'domeSize', 'domeWidth', 'domeBend', 'domeRipple', 'domeScale', 'domeX', 'domeY']],
+    ['Light', ['domeSplit', 'domeFilm', 'domeShimmer', 'domeRim']],
+    ['Motion', ['domeHits', 'domeLife', 'domeBurst']],
+  ],
 };
 
 /** The controls of any effect made only of sliders and choices: the Depth family and those of rendering/extras. */
