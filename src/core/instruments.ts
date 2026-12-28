@@ -714,7 +714,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
  {kind:'infinity',name:'Infinity',description:'Neon round a mirrored solid, reflected for ever',palette:['#ff2f9a','#ff7a2a','#7a3bff','#1ab8ff','#ff3a5a','#020104'],looks:[
   {id:'infinity-portal',name:'Portal',params:{infNear:3.7,infHues:1.2,glowMix:.3,glowThreshold:.5,glowSize:.4}},
   {id:'infinity-cube',name:'Neon Cube',palette:['#00c8ff','#2a6bff','#7af0ff','#5a3bff','#00ffc8','#00020a'],params:{infForm:0,infNear:4.4,infTilt:.35,infFloor:.9,infHues:.6,infDepth:.85,infTip:0,infTube:.5,glowMix:.35,glowThreshold:.5,glowSize:.45}},
-  {id:'infinity-spire',name:'Spire',palette:['#ff4a1a','#ff8a1a','#ff1a4a','#ffc04a','#ff2a7a','#040100'],params:{infForm:2,infCut:1,infNear:4.6,infTip:0,infTilt:.08,infFloor:1,infHues:.8,infTurn:1,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'infinity-spire',name:'Spire',palette:['#ff3a6a','#ff8a2a','#b02aff','#ffb04a','#ff2f9a','#040006'],params:{infForm:2,infCut:1,infNear:4.6,infTip:0,infTilt:.08,infFloor:1,infHues:.8,infTurn:1,glowMix:.3,glowThreshold:.5,glowSize:.4}},
   {id:'infinity-lamps',name:'Lamp Room',palette:['#ff6a2a','#ff2f7a','#7a3bff','#2a9bff','#ffb04a','#030106'],params:{infForm:0,infNear:.35,infLamps:5,infLamp:.2,infTube:.1,infDepth:.66,infHaze:.25,infTilt:.05,infTip:0,infHues:1.2,infOrbit:1,infTurn:1,glowMix:.35,glowThreshold:.45,glowSize:.5}},
   {id:'infinity-diamond',name:'Cut Diamond',palette:['#e8f4ff','#7ac8ff','#ffffff','#5a8bff','#b0a0ff','#000208'],params:{infForm:0,infCut:.55,infNear:3.9,infDash:2,infRun:4,infTip:.3,infTube:.3,infHues:.8,infDepth:.7,glowMix:.3,glowThreshold:.55,glowSize:.4}},
   {id:'infinity-inside',name:'Glass Heart',palette:['#ff2fc8','#5a3bff','#00d8ff','#ff3a7a','#8a5bff','#020008'],params:{infNear:.2,infCut:1,infHues:1.4,infPulse:.8,infPulses:4,infDepth:.5,infHaze:.4,infTip:.1,glowMix:.35,glowThreshold:.5,glowSize:.45}},
@@ -722,7 +722,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'infinity-core',name:'Caged Sun',palette:['#ffb03a','#ff5a1a','#ff2a4a','#ff8a2a','#c82aff','#040100'],params:{infForm:0,infCut:1,infNear:3.6,infLamps:1,infLamp:.55,infTube:.25,infDepth:.9,infTip:.1,infHues:.7,infCycle:0,infTilt:.1,glowMix:.45,glowThreshold:.45,glowSize:.55}},
  ]},
  {kind:'ferro',name:'Ferrofluid',description:'Black liquid metal drawn into spikes by magnets',palette:['#ff3a1a','#ff8a2a','#ff2f8a','#5a3bff','#1ab0ff','#020103'],looks:[
-  {id:'ferro-heart',name:'Black Heart',params:{ferroNear:2.8,ferroWall:.12}},
+  {id:'ferro-heart',name:'Black Heart',params:{ferroNear:2.8,ferroWall:.05}},
   {id:'ferro-molten',name:'Molten',palette:['#ff3a0a','#ff7a1a','#ff1a2a','#ffb03a','#ff2a5a','#040000'],params:{ferroHeat:1.3,ferroLight:.5,ferroWall:0,ferroSpikes:30,ferroMagnets:3,ferroReach:.9,ferroSharp:.6,ferroNear:2.6,glowMix:.4,glowThreshold:.4,glowSize:.5}},
   {id:'ferro-field',name:'Spike Field',palette:['#1ab0ff','#5a3bff','#00ffd0','#2a6bff','#c05aff','#000208'],params:{ferroForm:1,ferroTilt:.22,ferroWall:0,ferroSpikes:26,ferroReach:.8,ferroSharp:.65}},
   {id:'ferro-islands',name:'Islands',palette:['#ff2f8a','#ff7a3a','#8a3bff','#ff3a5a','#3a8bff','#040006'],params:{ferroForm:1,ferroTilt:.62,ferroWall:0,ferroMagnets:4,ferroSpikes:34,ferroPulse:.3,ferroNear:2.6,ferroReach:.32}},
@@ -752,13 +752,13 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'bolt-nerve',name:'Nerves',palette:['#3affa8','#1ae8ff','#a8ff5a','#3a8bff','#5affe0','#000604'],params:{boltForm:3,boltCount:6,boltCloud:0,boltLinger:1,boltStrikes:3,boltBranch:.55,boltJag:.4,boltCrawl:.5,boltWidth:.12,boltSpread:1,boltReach:1.1,boltHues:1.2,boltGlow:.45}},
  ]},
  {kind:'swarm',name:'Swarm',description:'A flock of sparks that bursts and changes shape',palette:['#ffd08a','#ff7a3a','#ff2f7a','#8a3bff','#3a8bff','#010104'],looks:[
-  {id:'swarm-murmur',name:'Murmuration',params:{swarmCount:4,swarmLight:1.4,swarmFlow:.6}},
+  {id:'swarm-murmur',name:'Murmuration',params:{swarmCount:5,swarmSize:.75,swarmLight:1.9,swarmFlow:.45,swarmTrail:.5}},
   {id:'swarm-knot',name:'Knot to Ring',palette:['#ff3a7a','#ff7a3a','#c02aff','#ffb04a','#5a4bff','#040006'],params:{swarmFrom:3,swarmTo:2,swarmCount:4,swarmTilt:.3,swarmHues:1,swarmLight:1.2}},
-  {id:'swarm-galaxy',name:'Galaxy',palette:['#fff0d8','#ffb06a','#ff5a9a','#7a5bff','#3a9bff','#010006'],params:{swarmFrom:4,swarmTo:4,swarmTilt:.42,swarmNear:1.5,swarmCount:5,swarmSize:.8,swarmLight:1.4,swarmFlow:.15,swarmHues:1}},
+  {id:'swarm-galaxy',name:'Galaxy',palette:['#fff0d8','#ffb06a','#ff5a9a','#7a5bff','#3a9bff','#010006'],params:{swarmFrom:4,swarmTo:4,swarmTilt:.42,swarmNear:1.5,swarmCount:5,swarmSize:.75,swarmLight:2,swarmFlow:.15,swarmHues:1}},
   {id:'swarm-wave',name:'Night Swell',palette:['#00d8ff','#2a7bff','#5affd8','#5a3bff','#a0f0ff','#00030a'],params:{swarmFrom:5,swarmTo:5,swarmNear:1.2,swarmTurn:0,swarmCount:4,swarmFlow:.5,swarmLight:1.3,swarmFocus:.6,swarmTilt:.18}},
   {id:'swarm-helix',name:'Strand to Bloom',palette:['#5affa0','#1ae0ff','#c8ff5a','#2a8bff','#8a6bff','#000604'],params:{swarmFrom:6,swarmTo:8,swarmNear:1.9,swarmCount:4,swarmLight:1.2,swarmTilt:.35,swarmTurn:1}},
   {id:'swarm-cube',name:'Box Burst',palette:['#ffffff','#a8c8ff','#5a8bff','#e0e8ff','#7a5bff','#000206'],params:{swarmFrom:7,swarmTo:7,swarmBurst:1,swarmBursts:4,swarmFlow:.05,swarmTrail:.6,swarmNear:2,swarmCount:4,swarmTilt:.3}},
-  {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.75,swarmFocus:.8,swarmCount:2,swarmSize:1.3,swarmFlow:.8,swarmLight:.7}},
+  {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.75,swarmFocus:.8,swarmCount:2,swarmSize:1.3,swarmFlow:.8,swarmLight:.55}},
   {id:'swarm-flower',name:'Black Dahlia',palette:['#ff2f9a','#c82aff','#ff6a4a','#5a2aff','#ff8ac8','#050006'],params:{swarmFrom:8,swarmTo:8,swarmTilt:.75,swarmNear:1.45,swarmCount:5,swarmFlow:.12,swarmTurn:1,swarmLight:1.1,swarmHues:1.2}},
  ]},
 ];
