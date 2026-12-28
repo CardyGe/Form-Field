@@ -257,7 +257,7 @@ try {
      assert.deepEqual(await page.getByLabel('Sort by',{exact:true}).locator('option').allTextContents(),['Brightness','Hue','Saturation']);
      assert.equal(await page.getByLabel('Angle value',{exact:true}).count(),1,'Across shows Angle.');
      assert.equal(await page.getByLabel('Centre X value',{exact:true}).count(),0,'Across has no centre.');
-     assert.equal(await page.getByLabel('Swing depth value',{exact:true}).count(),0,'No swing hides its depth.');
+     assert.equal(await page.locator('.asleep').getByLabel('Swing depth value',{exact:true}).count(),1,'No swing dims its depth, in its place.');
      for(const label of ['Invert range','Reverse'])assert.equal(await page.getByRole('switch',{name:label,exact:true}).getAttribute('aria-checked'),'false',label+' starts off.');
      assert.equal(await page.getByTitle('Animate Angle',{exact:true}).count(),1,'Angle can animate.');
      await page.getByTitle('Animate Angle',{exact:true}).press('Enter');await saved(x=>x.layers[0].modulations.sortAngle?.kind==='sine');
@@ -318,9 +318,9 @@ try {
     if(title==='JPEG damage'){
      const slips=page.getByLabel('Stream errors value',{exact:true});await slips.fill('0');await slips.press('Enter');await saved(x=>x.layers[0].params.jpegSlips===0);
      const g=page.getByLabel('Broken blocks value',{exact:true});await g.fill('0');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===0);
-     assert.equal(await page.getByLabel('Block changes per loop value',{exact:true}).count(),0,'No broken blocks hides their change rate.');
+     assert.equal(await page.locator('.asleep').getByLabel('Block changes per loop value',{exact:true}).count(),1,'No broken blocks dims their change rate, in its place.');
      await g.fill('.5');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===.5);
-     assert.equal(await page.getByLabel('Block changes per loop value',{exact:true}).count(),1,'Broken blocks shows its change rate.');
+     assert.equal(await page.locator('.asleep').getByLabel('Block changes per loop value',{exact:true}).count(),0,'Broken blocks wakes its change rate.');
      assert.ok(await fits(),'JPEG damage with broken blocks fits one screen.');
     }
     if(title==='Databend'){

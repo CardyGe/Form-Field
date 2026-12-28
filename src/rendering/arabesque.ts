@@ -38,15 +38,15 @@ vec4 laceGrowth(vec2 p,mat2 tilt,float px0,float late,float reach){
  float rise=min(f/.5,1.),fall=clamp((1.-f)/.3,0.,1.),level=n>0.?(1.-(1.-rise)*(1.-rise))*(1.-(1.-fall)*(1.-fall)):1.,here=smoothstep(.03,.16,level);level*=uLaceAmount*reach;
  if(here<=0.||level<.004)return vec4(0.);
  float zoom=uLaceSize*exp(uLaceZoom*(.5-f)),px=px0*zoom*1.4;vec2 g=tilt*p*zoom;
- float h=laceHeight(g,seed);vec2 away=laceOut/max(length(laceOut),1e-3);float cut=mix(1.22,.2,level);
+ float wide=.003+.022*uLaceLine*uLaceLine,h=laceHeight(g,seed);vec2 away=laceOut/max(length(laceOut),1e-3);float cut=mix(1.22,.2,level);
  // Far outside every shape there is nothing to draw, not even glow.
- if(h<cut-.3-px*3.)return vec4(0.);
+ if(h<cut-.3-wide*14.-px*3.)return vec4(0.);
  vec2 E=vec2(clamp(px*.35,.0003,.004),0.);
  // The steeper side counts: across a mirror line the two sides would cancel and leave a visible seam.
  vec4 side=vec4(laceHeight(g+E.xy,seed)-h,h-laceHeight(g-E.xy,seed),laceHeight(g+E.yx,seed)-h,h-laceHeight(g-E.yx,seed))/E.x;
  vec2 slope=vec2(abs(side.x)>abs(side.y)?side.x:side.y,abs(side.z)>abs(side.w)?side.z:side.w);
  float depth=h-cut,steep=max(length(slope),.7),dist=depth/steep;
- float inside=smoothstep(-px*.6,px*.6,dist),wide=.003+.022*uLaceLine*uLaceLine,w=max(wide,px*.75);
+ float inside=smoothstep(-px*.6,px*.6,dist),w=max(wide,px*.75);
  float line=exp(-dist*dist/(w*w))*min(wide/w*1.3,1.);
  // A second, finer line inside the first.
  float d2=dist-wide*3.4-.008,line2=exp(-d2*d2/(w*w*.4))*min(wide/w,1.)*.6*inside;

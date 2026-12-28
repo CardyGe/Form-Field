@@ -224,7 +224,7 @@ export default function MapRack({ map, onEditInStudio, setNote, onOpenLooks, lin
           { key: 'turn', label: 'Turn', value: turn, min: -180, max: 180, step: 1, reset: 0, unit: '°', moving: moving('turn'), set: (n: number) => setPlacement({ turn: n }, held()) }]],
       { key: 'softEdge', label: 'Soft edge', value: shape.softEdge, min: 0, max: SOFT_EDGE_MAX, step: 1, reset: 0, set: n => { map.dispatch({ type: 'setSoftEdge', shapeId: shape.id, px: n }, held()); } },
       ...shape.blocker ? [] : [{ key: 'border', label: 'Border', value: shape.border.width, min: 0, max: BORDER_MAX, step: 1, reset: 0, set: (n: number) => setBorder({ width: n }, held()) },
-        ...shape.border.width ? [{ key: 'glow', label: 'Glow', value: shape.border.glow, min: 0, max: GLOW_MAX, step: 1, reset: 0, set: (n: number) => setBorder({ glow: n }, held()) }] : []],
+        { key: 'glow', label: 'Glow', value: shape.border.glow, min: 0, max: GLOW_MAX, step: 1, reset: 0, asleep: !shape.border.width, set: (n: number) => setBorder({ glow: n }, held()) }],
     ];
   };
 

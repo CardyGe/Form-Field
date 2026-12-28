@@ -1143,11 +1143,11 @@ try {
   });
 
   await check('a setting that only changes by restarting has Link greyed in its menu, with the reason', async () => {
-    await openSection(studio, 'effect');
+    const device = await openDevice(studio, 'src', { all: true });
     await studio.locator('#device-rack [data-device="src"] .parameter:has(.react-to.disabled):visible').first().click({ button: 'right' });
     const link = studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ });
     assert.ok(await link.isDisabled(), 'Link is offered'); assert.match(await link.getAttribute('title'), /restarts the effect/);
-    await studio.keyboard.press('Escape');
+    await studio.keyboard.press('Escape'); await device.locator('.rk-more').click();
   });
 
   await check('Show lists the triggers', async () => {

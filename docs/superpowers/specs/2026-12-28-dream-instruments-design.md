@@ -67,13 +67,13 @@ Limits:
 Greg's notes on the first round: Arabesque has too much black and wants a Moorish feel; Blacklight needs an obvious way to change the pattern, and more of them; Op Fold should play more; and a slider such as Colour must not push the controls around, anywhere in the app.
 
 - **Arabesque:** star-and-cross tilework behind the growth (*Tilework*), and the next growth starts before the last has sunk (*Overlap*). Three looks more.
-- **Blacklight:** 25 drawings in place of 8, in ten families under *Pattern*. *Shuffle* deals again; *Redraws* swaps patches during the loop. A second colour and a *Fill* in every drawing. Five looks more.
+- **Blacklight:** 25 drawings in place of 8, in ten families under *Pattern*. *Shuffle* swaps the patches one by one as it turns, without restarting a clip; *Redraws* swaps patches during the loop. A second colour and a *Fill* in every drawing. Five looks more.
 - **Op Fold:** *Shape* (sheet, diamond, wheel, tunnel), *Pattern* (eight printed fills, or mixed), *Fly* and *Bulge*. Seven looks more.
-- **Controls that wait on a slider keep their place, dimmed** (`src/core/steady.ts`). They can be set ready before they wake. Only a menu brings settings in or takes them away. Limit notes have a reserved space. `tests/steady.test.ts` tries every slider of every instrument and effect; `scripts/verify-steady.mjs` measures the places in the real app.
+- **Controls that wait on a slider keep their place, dimmed** (`src/core/steady.ts`). They can be set ready before they wake. Only a menu brings settings in or takes them away. Limit notes have a reserved space. `tests/steady.test.ts` tries every slider of every instrument and effect; `scripts/verify-steady.mjs` measures the places in the real app, and `scripts/verify-steady-screens.mjs` drags every slider on Create, Map and Camera.
 
 Measured again:
 
-- **Black:** the blackest moment of any Arabesque look has 25% of the frame black, wide or tall.
+- **Black:** the blackest moment of any Arabesque look has 23% of the frame black, wide or tall.
 - **Loops:** all looks close, also with odd and backwards counts. **Motion 0** is identical, value for value.
-- **Flashes** over 3 a second, share of the frame: Hypno Swirls and Big Flower 8%, Spinning Wall and Paper Tunnel 6%, all others under 3%.
+- **Flashes** over 3 a second, share of the frame: Hypno Swirls and Big Flower 8%, Paper Tunnel 6%, all others under 3%.
 - **Speed:** 6–15 ms at 1080p. At 4K Blacklight and Op Fold take 14–21 ms; Arabesque takes 25–36 ms, so about 30 frames a second.

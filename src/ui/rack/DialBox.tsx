@@ -21,7 +21,7 @@ function PlainBox({ spec, onStart, onEnd }: { spec: PanelSpec; onStart(): void; 
     <header><strong title={spec.name}>{spec.name}</strong></header>
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const d = spec.dials?.[i];
-      return d ? <RackDial key={`${spec.id} ${d.key}`} number={i + 1} label={d.label} read={shown(d)} at={(d.value - d.min) / (d.max - d.min)} step={d.step / (d.max - d.min)} moving={d.moving} onStart={onStart} onEnd={onEnd}
+      return d ? <RackDial key={`${spec.id} ${d.key}`} number={i + 1} label={d.label} read={shown(d)} at={(d.value - d.min) / (d.max - d.min)} step={d.step / (d.max - d.min)} moving={d.moving} asleep={d.asleep} onStart={onStart} onEnd={onEnd}
         onTurn={at => d.set(snapPlain(d, at))} onReset={() => { onStart(); d.set(d.reset); onEnd(); }} /> : <EmptyDial key={i} number={i + 1} />;
     })}</div>
   </section>;

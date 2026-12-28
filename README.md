@@ -426,7 +426,7 @@ Ornament that builds itself: dots grow into flowers, flowers into lace, then it 
 A wall of neon drawings, lit a part at a time. Each patch shrinks away now and then and something else springs up.
 
 - **Looks:** Tapestry, Lagoon, Giant Doodle, Chalk Wall, Ember Script, Big Flower, Micro Print, Mirror Mask, Day of the Dead, Star Chart, Kiss Wall, Paisley Silk and Hypno Swirls.
-- **Controls:** *Pattern* chooses what is drawn: Everything, Garden, Eyes, Swirls, Sea, Sky, Paisley, Totem, Love or Fiesta. *Shuffle* deals every patch another drawing, and *Redraws* is how often they change by themselves. *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
+- **Controls:** *Pattern* chooses what is drawn: Everything, Garden, Eyes, Swirls, Sea, Sky, Paisley, Totem, Love or Fiesta. *Shuffle* swaps the drawings one by one as you turn it, and *Redraws* is how often they change by themselves. *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
 
 ## Rosettes
 

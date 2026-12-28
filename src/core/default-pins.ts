@@ -54,7 +54,7 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   voxels:       ['voxMove', 'voxBurst', 'voxNear', 'voxTilt', 'voxTiles', 'voxGrid', 'voxWave', 'hue'],
   afterimage:   ['afterGrow', 'afterBreak', 'afterWash', 'afterLine', 'afterClose', 'afterSnap', 'afterGlow', 'hue'],
   arabesque:    ['laceAmount', 'laceSize', 'laceDetail', 'laceMorph', 'laceLine', 'laceFill', 'laceTiles', 'hue'],
-  blacklight:   ['doodleWave', 'doodleSize', 'doodleDetail', 'doodleVines', 'doodleLine', 'doodleDeal', 'doodleHues', 'hue'],
+  blacklight:   ['doodleDeal', 'doodleSize', 'doodleDetail', 'doodleWave', 'doodleVines', 'doodleLine', 'doodleHues', 'hue'],
   rosettes:     ['roseRings', 'roseSwell', 'roseMix', 'roseLace', 'roseSplit', 'roseWeight', 'roseCount', 'hue'],
   opfold:       ['creaseTravel', 'creaseStripes', 'creaseUneven', 'creaseSkew', 'creaseNest', 'creaseBulge', 'creaseTint', 'hue'],
 };

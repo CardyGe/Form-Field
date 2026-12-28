@@ -167,8 +167,9 @@ void main(){
   // Patches: each square is one motif, or splits in four, and again.
   float size=1.;vec2 c=floor(g),f=fract(g);id=c;
   for(int i=0;i<3;i++){if(id==vec2(7.)||hash21(id+float(i)*53.)>uDoodleDetail*(i==0?1.15:.75))break;f*=2.;vec2 sub=floor(f);f-=sub;size*=.5;id=id*2.+sub+101.;}
+  // Shuffle reaches each patch at its own point of the turn, so they change one by one under the hand.
   // A patch is redrawn on its own beat: it shrinks to nothing, and something else springs up. Whole turns bring the first one back.
-  float N=floor(uDoodleRedraws+.5),deal=floor(uDoodleDeal+.5)*7.,beat=N*doodleTime+hash21(id+31.),at=fract(beat),was=N>0.?mod(floor(beat),N):0.;
+  float N=floor(uDoodleRedraws+.5),deal=floor(uDoodleDeal+hash21(id+77.)*.999)*7.,beat=N*doodleTime+hash21(id+31.),at=fract(beat),was=N>0.?mod(floor(beat),N):0.;
   if(N>0.)shown=smoothstep(0.,.035,at)*(1.+.16*sin(PI*smoothstep(.02,.09,at)))*smoothstep(1.,.975,at);
   vec2 q=(f*2.-1.)*1.03/max(shown,.02),kid=id+deal+was*17.;float w=px*2./size/max(shown,.02);int kind=doodlePick(hash21(kid+3.),id==vec2(7.));
   v=doodleMotif(q,kind,kid,w);own=hash21(id+61.);
