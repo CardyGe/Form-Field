@@ -4,6 +4,7 @@ import { personStillTimeout, type LiveSettings } from './settings';
 import type { Pair, Passes } from './passes';
 import { SignalEchoes, echoGLSL } from './signal-echoes';
 import { gestureFragment } from './signal-gestures';
+import { BOX_EDGE } from './maths';
 import { recolourGLSL, setRamp } from './recolour';
 import { BloomPyramid } from '../rendering/bloom';
 
@@ -11,8 +12,11 @@ import { BloomPyramid } from '../rendering/bloom';
 const subjectFragment = recolourGLSL + /* glsl */`
 uniform sampler2D uCamera, uPeople, uFlow, uGesture;
 uniform float uRemove, uThreshold, uSoftness, uVividness, uContours, uTime, uResponse, uInk;
-// People fade out over the last bit of the picture. Here they are solid shapes, so they carry on to the edge.
-float maskAt(vec2 p) { return mix(1., smoothstep(uThreshold-uSoftness, uThreshold+uSoftness, texture2D(uPeople, clamp(p,.022,.978)).r), uRemove); }
+// The tracking area fades people out over the last bit of the picture. Here they are solid shapes, so that fade is taken off again.
+float maskAt(vec2 p) {
+  p = clamp(p, .004, .996); vec2 fade = smoothstep(0., ${BOX_EDGE}, min(p, 1. - p));
+  return mix(1., smoothstep(uThreshold-uSoftness, uThreshold+uSoftness, min(1., texture2D(uPeople, p).r / (fade.x * fade.y))), uRemove);
+}
 vec3 vivid(vec3 c, float amount) {
   float peak = max(c.r,max(c.g,c.b));
   c -= min(c.r,min(c.g,c.b)) * amount * .85;

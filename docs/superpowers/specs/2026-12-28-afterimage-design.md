@@ -30,11 +30,13 @@ For Create: a camera instrument would need footage and a history. Instead a draw
 ## Measured (one Apple Silicon Mac, other apps running)
 
 - Signal Melt, a dancing clip at real speed, before and after in turns: older starts 65–70 and 67 frames a second; *Afterimage* 56–60, because it looks for people more often (13–14 times a second, not 11–12).
-- The instrument at 1080p: 7–9 ms a frame, Duet 11, Club 17. At 4K: 17–24 ms, Duet 31, Club 47. Before poses were kept: 17–51 ms and 59–161 ms.
+- The instrument at 1080p: 5–7 ms a frame, Duet 9, Club 13. At 4K: 13–20 ms, Duet 29, Club 38. Before poses were kept: 17–51 ms and 59–161 ms.
+- Driven every frame, as a sound link does, at 1080p: Outline and Close up cost nothing extra; Grow has single frames of 19 ms (Wings) and 32 ms (Club); Flow to hit and Canon redraw every pose, 16–19 ms (Wings) and 27 ms (Club).
 - Average brightness moves at most 2.3% between two frames at 30 a second. All nine looks close their loop.
 
 ## Limits
 
-- The Signal art check (`verify-signal.mjs`) had ten stale failures from when glow was added. The five about pose echoes work again; the ones that ask for a completely black edge still fail, before and after this work.
-- Moving a slider that changes the pose redraws every kept pose, so dragging is heavier than playing.
+- The Signal art check (`verify-signal.mjs`) had eleven stale failures before this work, from when glow was added. The pose-echo ones work again. Five still fail, as before: they ask for black edges and a mostly dark frame, which the older starts no longer give.
+- The older starts' echoes look different: outlines first, less fill. Saved Signal Melt settings open with *Poses break up* at 0.6.
+- On very fast moves the person finder can lose somebody for a frame or two; with the black-and-white body that shows as only echoes.
 - Not tried with a real camera, person or projector.
