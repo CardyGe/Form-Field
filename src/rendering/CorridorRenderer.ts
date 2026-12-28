@@ -8,11 +8,12 @@ import { LightStage } from './light-stage';
 export const HALL_DRAWINGS = 40;
 const ACROSS = 8, DOWN = 5, CELL = [320, 180] as const;
 
-/** Which moment a drawing holds, and how far off it hangs: whole drawings are left behind, so the loop closes. Shared by both passes. */
+/** Which moment a drawing holds, and how far off it hangs: whole drawings are left behind, so the loop closes. Sinking away, the first is
+ * the moving one itself, always lit, and the others come off it: a new one popping in would flicker. Shared by both passes. */
 const drawingGLSL = /* glsl */`
 float hallRun(float t){return t*abs(uHallRate);}
-float hallId(float k,float t){return uHallRate<0.?floor(hallRun(t))+k:floor(hallRun(t))-k;}
-float hallDeep(float k,float t){float f=fract(hallRun(t));return uHallRate<0.?k+1.-f:k+f;}
+float hallId(float k,float t){return uHallRate<0.?floor(hallRun(t))+k:floor(hallRun(t))+1.-k;}
+float hallDeep(float k,float t){float f=fract(hallRun(t));return uHallRate<0.?k+1.-f:k<.5?0.:k-1.+f;}
 `;
 
 /** Corridor: the distance to every drawing's outline, one small cell each; the instrument's own shader hangs them in space. */
@@ -36,7 +37,7 @@ export class CorridorRenderer {
       void main(){
         vec2 g=vAt*vec2(${ACROSS}.,${DOWN}.),c=floor(g);float k=c.x+c.y*${ACROSS}.;if(k>uHallCount-.5)discard;
         vec2 p=(fract(g)-.5)*vec2(16./9.,1.)*1.2;
-        float t=uMotion>0.?hallId(k,uTime)/max(abs(uHallRate),1.):0.;
+        float t=uMotion>0.?k<.5&&uHallRate>=0.?uTime:hallId(k,uTime)/max(abs(uHallRate),1.):0.;
         gl_FragColor=vec4(formEdge(p,t),0.,0.,1.);
       }`));
   }
@@ -55,7 +56,7 @@ void main(){
  for(float k=0.;k<${HALL_DRAWINGS}.;k++){
   if(k>uHallCount-.5||open<.02)break;
   float deep=hallDeep(k,t),z=1.+deep*uHallSpeed,back=1.-1./z,old=deep/max(uHallCount,1.),id=mod(hallId(k,t),rate);if(old>=1.)continue;
-  float fade=(1.-old)*(1.-.5*old)*(uHallRate<0.?smoothstep(0.,1.5,deep):1.);
+  float fade=(1.-old)*(1.-.5*old)*(uHallRate<0.?smoothstep(0.,1.5,deep):k<.5?1.:smoothstep(0.,1.,deep));
   vec2 q=(p-eye*back-bend*back*back)*z;float r=uHallTwist*back*3.;q=mat2(cos(r),-sin(r),sin(r),cos(r))*q;
   vec2 hall=vec2(uHallWide,1.)*.5;if(abs(q.x)>hall.x+.12&&abs(q.x)>max(uHallSize,.05)*1.07||abs(q.y)>max(.62,uHallSize*.62))continue;
   if(uHallRough>0.)q+=(vec2(wrapNoise(q*13.+id*7.,vec2(4096.)),wrapNoise(q*13.+id*7.+71.,vec2(4096.)))-.5+.5*(vec2(wrapNoise(q*41.+id*3.,vec2(4096.)),wrapNoise(q*41.+id*3.+37.,vec2(4096.)))-.5))*uHallRough*.05*smoothstep(.02,.7,old);
