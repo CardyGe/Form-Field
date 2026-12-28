@@ -6,47 +6,90 @@ import { createRandom } from '../meridian/random';
  */
 export interface Bolt { segments: Float32Array; count: number }
 export const BOLT_STRIDE = 9;
-/** The most pieces in one bolt, and how many of them share a piece of glow. */
-const MOST = 2600, GLOW = 8;
+/** Pieces of channel that share a piece of glow. */
+const GLOW = 4;
+/** The field a bolt grows through: cells across, cells along, and how many there are to one bolt's length. */
+const WIDE = 145, TALL = 118, FINE = 110;
+/** Every branch a bolt could have. Fewer are used from the front, so turning the branches up only ever adds. */
+const TIPS = { bolt: 70, fan: 170 };
+
+/** A bolt's own field, already solved: from every place, the way back to the root that costs the least. */
+export interface BoltTree { x: Float32Array; y: Float32Array; z: Float32Array; back: Int32Array; far: Float32Array; foot: number; tips: number[]; root: number }
 
 /**
- * Splits a line in half again and again, pushing each middle aside by a share of the length left, and lets thinner
- * branches leave at the kinks. The same numbers always grow the same bolt.
+ * Lightning takes the easiest way through air that is easier in some places than others. So the air is a field of uneven
+ * cells, and every channel is the cheapest route back to the root: routes meet and share a trunk, as real channels do.
+ * A `fan` fills a wedge with branches, as current does when it spreads through glass.
  */
-export function growBolt(seed: number, jag: number, branch: number): Bolt {
-  const random = createRandom(seed), out: number[] = [], glow: number[] = [];
-  const push = () => (random() + random() - 1) * jag;
-  const grow = (from: number[], to: number[], start: number, power: number, depth: number, levels: number) => {
-    // The long bends stay modest, the small kinks sharp.
-    const wide = (l: number) => .30 + .05 * l;
-    let line = [from, to];
-    for (let l = 0; l < levels; l++) {
-      const next = [line[0]];
-      for (let i = 1; i < line.length; i++) {
-        const a = line[i - 1], b = line[i], long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-        next.push([(a[0] + b[0]) / 2 + push() * long * wide(l), (a[1] + b[1]) / 2 + push() * long * .16, (a[2] + b[2]) / 2 + push() * long * wide(l)], b);
-      }
-      line = next;
+export function growTree(seed: number, fan = false): BoltTree {
+  const random = createRandom(seed), n = WIDE * TALL, x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n), cost = new Float32Array(n);
+  // Wide regions of easier air make the long bends, single cells the kinks.
+  const coarse = (step: number) => { const w = Math.ceil(WIDE / step) + 2, g = Float32Array.from({ length: w * (Math.ceil(TALL / step) + 2) }, random); return (i: number, j: number) => {
+    const u = i / step, v = j / step, a = Math.floor(u), b = Math.floor(v), p = u - a, q = v - b, k = a + b * w; return (g[k] * (1 - p) + g[k + 1] * p) * (1 - q) + (g[k + w] * (1 - p) + g[k + w + 1] * p) * q;
+  }; };
+  const big = coarse(22), mid = coarse(7), deep = coarse(16), deeper = coarse(5);
+  for (let j = 0; j < TALL; j++) for (let i = 0; i < WIDE; i++) {
+    const k = i + j * WIDE; x[k] = (i - (WIDE - 1) / 2 + (random() - .5) * .9) / FINE; y[k] = (j - 4 + (random() - .5) * .9) / FINE; z[k] = (deep(i, j) - .5) * .42 + (deeper(i, j) - .5) * .12;
+    cost[k] = .12 + 1.5 * big(i, j) ** 2 + 1.1 * mid(i, j) ** 2 + 2.6 * random() ** 4;
+  }
+  const root = (WIDE - 1) / 2 + 4 * WIDE, x0 = x[root], y0 = y[root], z0 = z[root];
+  for (let k = 0; k < n; k++) { x[k] -= x0; y[k] -= y0; z[k] -= z0; }
+  // Dijkstra, with a plain binary heap.
+  const dear = new Float32Array(n).fill(Infinity), back = new Int32Array(n).fill(-1), far = new Float32Array(n), heap: number[] = [], key: number[] = [];
+  const put = (node: number, d: number) => { let i = heap.length; heap.push(node); key.push(d); while (i) { const up = (i - 1) >> 1; if (key[up] <= d) break; heap[i] = heap[up]; key[i] = key[up]; i = up; } heap[i] = node; key[i] = d; };
+  const take = () => { const top = heap[0], node = heap.pop()!, d = key.pop()!; const m = heap.length; if (m) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= m) break; if (c + 1 < m && key[c + 1] < key[c]) c++; if (key[c] >= d) break; heap[i] = heap[c]; key[i] = key[c]; i = c; } heap[i] = node; key[i] = d; } return top; };
+  const done = new Uint8Array(n);
+  const solve = (until: number) => { while (heap.length) {
+    const k = take(); if (done[k]) continue; done[k] = 1; if (k === until) return; const i = k % WIDE, j = (k - i) / WIDE;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const a = i + di, b = j + dj; if (!(di || dj) || a < 0 || b < 0 || a >= WIDE || b >= TALL) continue;
+      const m = a + b * WIDE; if (done[m]) continue; const dx = x[m] - x[k], dy = y[m] - y[k], long = Math.hypot(dx, dy), out = Math.hypot(x[k], y[k]);
+      // Turning back towards the root is hard work, so branches lean outwards.
+      const lean = out > .02 ? (dx * x[k] + dy * y[k]) / (long * out) : dy / long, d = dear[k] + long * cost[m] * (1 + 1.1 * (1 - lean));
+      if (d < dear[m]) { dear[m] = d; back[m] = k; far[m] = far[k] + long; put(m, d); }
     }
-    const n = line.length - 1, long = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-    for (let i = 0; i < n; i++) {
-      if (out.length / BOLT_STRIDE >= MOST) return;
-      const a = line[i], b = line[i + 1], thin = (t: number) => depth ? power * (1 - t) ** .8 : power;
-      out.push(...a, ...b, start + i / n * long, start + (i + 1) / n * long, (thin(i / n) + thin((i + 1) / n)) / 2);
-    }
-    for (let i = 0; i < n; i += GLOW) { const j = Math.min(n, i + GLOW); glow.push(...line[i], ...line[j], start + i / n * long, start + j / n * long, -(depth ? power * (1 - (i + j) / 2 / n) ** .8 : power)); }
-    if (depth > 2) return;
-    // Branches lean on the way the channel already runs, as real ones do.
-    const chance = branch * (depth ? .09 : .085);
-    for (let i = 2; i < n - 1; i++) {
-      if (random() > chance) continue;
-      const a = line[i], d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]].map(v => v / long), turn = random() * Math.PI * 2, open = .5 + random() * .65, reach = long * (.12 + .42 * random()) * (1 - .55 * i / n);
-      const side = [Math.cos(turn), 0, Math.sin(turn) * .8], way = d.map((v, k) => v * Math.cos(open) + side[k] * Math.sin(open)), l = Math.hypot(...way);
-      grow(a, a.map((v, k) => v + way[k] / l * reach), start + i / n * long, power * (.28 + .3 * random()), depth + 1, Math.max(3, levels - 2 + (reach > .3 ? 1 : 0)));
-    }
-  };
-  grow([0, 0, 0], [0, 1, 0], 0, 1, 0, 8); out.push(...glow);
-  return { segments: new Float32Array(out), count: out.length / BOLT_STRIDE };
+  } };
+  const near = (u: number, v: number) => Math.min(WIDE - 2, Math.max(1, Math.round(u * FINE + (WIDE - 1) / 2))) + Math.min(TALL - 2, Math.max(1, Math.round(v * FINE + 4))) * WIDE;
+  // First the channel itself. Once it is open it is the easy road, so the branches leave it along its way and not all at the root.
+  const foot = near(0, 1); dear[root] = 0; put(root, 0); solve(foot);
+  const way: number[] = []; for (let k = foot; k >= 0; k = back[k]) way.push(k);
+  heap.length = key.length = 0; done.fill(0); const was = way.map(k => dear[k]); dear.fill(Infinity); way.forEach((k, i) => { dear[k] = was[i] * (fan ? .75 : .5); put(k, dear[k]); });
+  solve(-1);
+  const tips: number[] = [];
+  if (fan) for (let i = 0; i < TIPS.fan; i++) { const a = (random() + random() - 1) * .62, r = .25 + .8 * Math.sqrt(random()); tips.push(near(Math.sin(a) * r, Math.cos(a) * r)); }
+  else for (let i = 0; i < TIPS.bolt; i++) { const v = .12 + .86 * random(), side = random() < .5 ? -1 : 1; tips.push(near(side * (.04 + .34 * random() * random() ** .5 * (.5 + v)), v)); }
+  return { x, y, z, back, far, foot, tips, root };
+}
+
+/** The pieces of one bolt: its own channel first, from root to foot, then the branches. Quick enough to run while Jagged is dragged, so it works on plain arrays. */
+export function growBolt(seed: number, jag: number, branch: number, tree = growTree(seed), fan = false): Bolt {
+  const { back, far, foot, tips, root } = tree, n = back.length, way = [foot]; for (let k = foot; k !== root; k = back[k]) way.push(back[k]); way.reverse();
+  // Per place: tips that hang below it (-1: not used), how much channel is left below it, its longest child, steps from the root.
+  const used = [...way], load = new Int32Array(n).fill(-1), left = new Float32Array(n), next = new Int32Array(n).fill(-1), depth = new Int32Array(n), main = new Uint8Array(n), wanted = Math.round(tips.length * branch);
+  for (const k of way) { load[k] = 0; main[k] = 1; }
+  for (let i = 0; i < wanted; i++) { const at = used.length; let k = tips[i]; for (; load[k] < 0; k = back[k]) { load[k] = 0; used.push(k); } for (let p = at, q = used.length - 1; p < q; p++, q--) { const t = used[p]; used[p] = used[q]; used[q] = t; } for (k = tips[i]; k >= 0; k = k === root ? -1 : back[k]) load[k]++; }
+  // A branch thins towards its own tip.
+  for (let i = used.length - 1; i > 0; i--) { const k = used[i], b = back[k]; left[b] = Math.max(left[b], left[k] + far[k] - far[b]); }
+  for (let i = used.length - 1; i > 0; i--) { const k = used[i], b = back[k], m = next[b]; if (m < 0 || left[k] >= left[m]) next[b] = k; }
+  for (let i = 1; i < way.length; i++) next[way[i - 1]] = way[i];
+  // Kinks are how far each place sits from its neighbours' middle: jag 0 irons them out, over 1 sharpens them.
+  const smooth = (raw: Float32Array) => { const flat = raw.slice(); for (let pass = 0; pass < 5; pass++) for (const k of used) { const m = next[k]; if (k !== root && k !== foot && m >= 0) flat[k] = flat[k] * .4 + (flat[back[k]] + flat[m]) * .3; } for (const k of used) flat[k] += (raw[k] - flat[k]) * jag * 1.15; return flat; };
+  const x = smooth(tree.x), y = smooth(tree.y), z = smooth(tree.z), ex = tree.x[foot], ey = tree.y[foot], ez = tree.z[foot];
+  for (const k of used) { const t = y[k] / ey; x[k] -= ex * t; z[k] -= ez * t; y[k] = t; }
+  x[root] = y[root] = z[root] = x[foot] = z[foot] = 0; y[foot] = 1;
+  const whole = far[foot], most = Math.max(1, wanted), random = createRandom(seed + 5), power = (k: number) => main[k] ? (fan ? 1 - .6 * far[k] / whole : 1) : Math.min(.62, (.10 + .75 * Math.sqrt(load[k] / most)) * Math.min(1, .35 + left[k] * 9));
+  for (const k of used) if (k !== root) depth[k] = depth[back[k]] + 1;
+  // The glow follows every few steps: a wide glow on each small kink would be drawn hundreds of times over.
+  const glow = used.filter(k => k !== root && (depth[k] % GLOW === 0 || next[k] < 0)), count = (used.length - 1) * 2 + glow.length, out = new Float32Array(count * BOLT_STRIDE); let o = 0;
+  const put = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, s: number, e: number, p: number) => { out[o++] = ax; out[o++] = ay; out[o++] = az; out[o++] = bx; out[o++] = by; out[o++] = bz; out[o++] = s; out[o++] = e; out[o++] = p; };
+  for (const k of used) {
+    if (k === root) continue; const b = back[k], long = Math.hypot(x[k] - x[b], y[k] - y[b], z[k] - z[b]), s = far[b] / whole, e = far[k] / whole, h = (s + e) / 2, p = power(k), q = main[k] || main[b] ? p : power(b);
+    // One more kink inside every step hides the field's own size.
+    const push = () => (random() - .5) * long * .42 * jag, mx = (x[b] + x[k]) / 2 + push(), my = (y[b] + y[k]) / 2 + push(), mz = (z[b] + z[k]) / 2 + push();
+    put(x[b], y[b], z[b], mx, my, mz, s, h, (q * 3 + p) / 4); put(mx, my, mz, x[k], y[k], z[k], h, e, (q + p * 3) / 4);
+  }
+  for (const k of glow) { let b = back[k]; while (b !== root && depth[b] % GLOW) b = back[b]; put(x[b], y[b], z[b], x[k], y[k], z[k], far[b] / whole, far[k] / whole, -power(k)); }
+  return { segments: out, count };
 }
 
 /** Where a strike is in its life, from when it starts (0) to when the next one may (1): how far it has grown, and how bright it is. */
@@ -62,7 +105,7 @@ export function strikeLight(age: number, linger: number): { grown: number; light
 type Point = [number, number, number];
 export interface Strike { from: Point; to: Point; bow: Point; age: number; /** 0 to 1, its own colour and shape. */ own: number; pick: number; around: number }
 /** Different bolts a loop can use. */
-const PICKS = 24;
+export const PICKS = 24;
 /** How far the eye stands off, in frame heights. */
 const NEAR = 2.2;
 
@@ -84,13 +127,14 @@ export function strikesOf(p: Record<string, number>, time: number | undefined, a
       const foot = p.boltSea > 0 ? -.27 : -.56;
       from = [start, .62 * far, z]; to = [start + (r() - .5) * .5 * far, (.62 + (foot - .62) * Math.min(1, reach)) * far, z];
     } else if (form === 1) {
-      const turn = (b + r() * .8) / count * Math.PI * 2 + k * 2.4, up = (r() * 2 - 1) * .92, flat = Math.sqrt(1 - up * up), size = .44 * reach;
+      // Each keeps its own sector, so they never all fire to one side.
+      const turn = (b + r() * .8) / count * Math.PI * 2, up = (((b * .618 + r() * .25) % 1) * 2 - 1) * .92, flat = Math.sqrt(1 - up * up), size = .44 * reach;
       from = [0, 0, 0]; to = [Math.cos(turn) * flat * size, up * size, Math.sin(turn) * flat * size]; bow = [(r() - .5) * .16, .03 + r() * .1, (r() - .5) * .16];
     } else if (form === 2) {
       const y = ((b + .5) / count - .5) * .8 * spread * (count > 1 ? 1 : 0), half = Math.min(wide * 1.08, wide * .95 * reach);
       from = [-half, y, 0]; to = [half, y + (r() - .5) * .1 * spread, 0]; bow = [0, (r() - .5) * .3 * spread, 0];
     } else {
-      const turn = (b + (r() - .5) * .7) / count * Math.PI * 2 + k * 1.1, size = Math.hypot(wide, .5) * 1.05 * reach, x0 = (r() - .5) * .3 * spread, y0 = (r() - .5) * .2 * spread;
+      const turn = (b + (r() - .5) * .7) / count * Math.PI * 2 + .4, size = Math.hypot(wide, .5) * 1.05 * reach, x0 = (r() - .5) * .3 * spread, y0 = (r() - .5) * .2 * spread;
       from = [x0, y0, 0]; to = [x0 + Math.cos(turn) * size, y0 + Math.sin(turn) * size, (r() - .5) * .8];
     }
     out.push({ from, to, bow, age: x - Math.floor(x), own: hue, pick, around });
@@ -98,8 +142,8 @@ export function strikesOf(p: Record<string, number>, time: number | undefined, a
   return out;
 }
 
-/** Where a strike lights the cloud, in the picture's own plane: at its root, or as high as the picture shows. */
-export function cloudLamp({ from, to }: Strike): [number, number] {
-  const flat = (p: Point): [number, number] => [p[0] * NEAR / (NEAR - p[2]), p[1] * NEAR / (NEAR - p[2])], a = flat(from), b = flat(to), f = a[1] > .4 && b[1] < .4 ? (a[1] - .4) / (a[1] - b[1]) : 0;
-  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+/** Where a strike's light stands in the cloud: at its root, or as high as the picture shows. */
+export function cloudLamp({ from, to }: Strike, form: number): Point {
+  const high = .40 * (NEAR - from[2]) / NEAR, f = form ? (form === 2 ? .5 : .15) : from[1] > high && to[1] < high ? (from[1] - high) / (from[1] - to[1]) : 0;
+  return [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f, from[2] + (to[2] - from[2]) * f - .06];
 }

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { INFINITY_AXES, infinitySolid } from '../src/core/infinity';
-import { BOLT_STRIDE, growBolt, strikeLight, strikesOf } from '../src/core/lightning';
+import { BOLT_STRIDE, growBolt, growTree, strikeLight, strikesOf } from '../src/core/lightning';
 import { createLayer } from '../src/core/project';
 
 test('Infinity: every step of Cut is a closed solid the shader has room for', () => {
@@ -18,14 +18,16 @@ test('Infinity: every step of Cut is a closed solid the shader has room for', ()
   }
 });
 
-test('Lightning: a bolt runs unbroken from root to foot, and the same seed always grows the same one', () => {
-  for (const [jag, branch] of [[0, 0], [.8, .5], [1.5, 1]]) {
-    const { segments: s, count } = growBolt(7, jag, branch);
-    assert.deepEqual(growBolt(7, jag, branch).segments, s); assert.equal(s.length, count * BOLT_STRIDE); assert.ok(s.every(Number.isFinite));
-    const main = 256; // eight halvings, before any branch
-    assert.deepEqual([...s.slice(0, 3)], [0, 0, 0]); assert.deepEqual([...s.slice((main - 1) * BOLT_STRIDE + 3, (main - 1) * BOLT_STRIDE + 6)], [0, 1, 0]);
-    for (let i = 1; i < main; i++) assert.deepEqual([...s.slice(i * BOLT_STRIDE, i * BOLT_STRIDE + 3)], [...s.slice((i - 1) * BOLT_STRIDE + 3, (i - 1) * BOLT_STRIDE + 6)]);
+test('Lightning: a bolt runs unbroken from root to foot, every branch hangs on, and the same seed always grows the same one', () => {
+  for (const fan of [false, true]) for (const [jag, branch] of [[0, 0], [.8, .5], [1.5, 1]]) {
+    const { segments: s, count } = growBolt(7, jag, branch, growTree(7, fan), fan), key = (i: number, at: number) => [...s.slice(i * BOLT_STRIDE + at, i * BOLT_STRIDE + at + 3)].join();
+    assert.deepEqual(growBolt(7, jag, branch, growTree(7, fan), fan).segments, s); assert.equal(s.length, count * BOLT_STRIDE); assert.ok(s.every(Number.isFinite));
+    // Every piece starts where an earlier one ended, and one of them reaches the foot.
+    const reached = new Set(['0,0,0']); let foot = false;
+    for (let i = 0; i < count && s[i * BOLT_STRIDE + 8] > 0; i++) { assert.ok(reached.has(key(i, 0)), `${fan} ${jag} ${branch} ${i}`); reached.add(key(i, 3)); foot ||= key(i, 3) === '0,1,0'; }
+    assert.ok(foot);
   }
+  const pieces = [0, .25, .5, 1].map(branch => growBolt(7, .8, branch).count); assert.deepEqual(pieces, [...pieces].sort((a, b) => a - b));
 });
 
 test('Lightning: a strike flashes once, never goes dark and back in between, and is out before the next', () => {

@@ -55,10 +55,10 @@ export class MedusaRenderer {
         float h=hash1(which+20.),h2=hash1(which+320.),long_=uMedusaLength*(.62+.30*h),l=v*long_,seat=TAU*(which+.5*h2)/many;
         float w=.078*(.45+.55*smoothstep(0.,.10,v))*pow(1.-v*.97,.85)*(.55+.9*ringNoise(vec2(v*9.+which*13.,2.),4096.)),turn_=seat+l*(1.6+1.6*h)+.5*sin(TAU*t+h*TAU+l*3.);
         float side=x<0.?0.:2.1,n=floor(34.+16.*uMedusaLength),e=abs(x),f1=TAU*(v*n*(.55+.06*h)-t*2.)+side+h*9.,f2=TAU*(v*n*(1.27+.1*h2)-t*3.)+side*2.+h2*9.;
-        float big=.15+2.0*pow(ringNoise(vec2(v*n*.19+h*30.,side),4096.),1.4),wave1=long_/(n*.6),wave2=long_/(n*1.3),pinch=pow(1.-v*.97,1.1);f1+=.9*sin(f1*.31+h*5.);
+        float big=.15+2.0*pow(ringNoise(vec2(v*n*.19+h*30.,side),4096.),1.4),wave1=long_/(n*.6),wave2=long_/(n*1.3),pinch=pow(1.-v*.97,1.1);f1+=.9*sin(TAU*(v*n*.17-t)+h*5.);
         float fold=(e*e*wave1*.42*sin(f1)+e*e*e*wave2*.40*sin(f2+.7*sin(f1)))*big*pinch;
         // Folds lean over their own feet, so seen from the side a hem is loops and not teeth.
-        float over_=-(e*e*wave1*.17*sin(2.*f1)+e*e*e*wave2*.16*sin(2.*f2+1.4*sin(f1)))*big*pinch;
+        float over_=(e*e*wave1*.17*sin(2.*f1)+e*e*e*wave2*.16*sin(2.*f2+1.4*sin(f1)))*big*pinch;
         vec3 c=hang(vec3(cos(seat)*.026,.085,sin(seat)*.026),l,t,own,r,h,h2,1.25,5.),out_=vec3(cos(turn_),0.,sin(turn_)),across=vec3(-sin(turn_),0.,cos(turn_));
         return c+out_*x*w*(1.-.10*e*e*sin(f2))+across*fold+vec3(0.,over_,0.);
       }
