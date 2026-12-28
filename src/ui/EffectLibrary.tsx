@@ -2,13 +2,14 @@
  * The library's Effects chip: every effect the layer can take, as pictures. A click adds one at 0%, ready to fade in, and
  * dragging right on a tile adds it and fades it in at once. Dragged down onto Create's rack, it goes in where it is let go. In Create, resting on a tile shows it on the picture.
  */
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { snapParameter } from '../core/project';
 import { libraryTarget, onLibraryTarget } from '../looks/target';
 import { performService } from '../perform/service';
 import { FINISH_GROUPS, addFinishEffect, auditionFinishEffect, swapFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, restoreFinishEffect, searchFinishEffects, type FinishEffect } from './finish-rack';
 import { createEffects, rackEffects } from '../rack/knobs';
 import { useRack } from './rack/rack-store';
+import { accentOf } from './rack/device-look';
 import type { Layer } from '../shared/types';
 import { FINISH_THUMBS } from './finish-thumbs';
 import { rackDrop, toggleFavourite, setSwapping, useEffectsTarget, useFavourites, useSwapping, type EffectsTarget, type Place } from './effects-store';
@@ -68,7 +69,7 @@ function EffectTile({ effect, target, inUse, favourite, swap }: { effect: Finish
     window.addEventListener('keydown', esc, true);
     return () => window.removeEventListener('keydown', esc, true);
   });
-  return <div className="fx-tile" data-in-use={inUse || undefined} data-on={finishEffectOn(layer, effect, definitions) || undefined}>
+  return <div className="fx-tile" style={inUse ? { '--dev': accentOf(layer, effect.id) } as CSSProperties : undefined} data-in-use={inUse || undefined} data-on={finishEffectOn(layer, effect, definitions) || undefined}>
     <button type="button" className="fx-add" disabled={locked || !!swap && inUse} aria-label={`${swap ? 'Swap to' : inUse ? 'Open' : 'Add'} ${effect.label}`} data-help={`${effect.label} · ${effect.description}${d ? ' Click to add at 0%, drag right to fade in.' : ''}${rackDrop() ? ' Drag down to a place in the rack.' : ''}`}
       onPointerEnter={hover} onPointerLeave={quiet}
       onPointerDown={e => { dragged.current = false; if (e.button === 0 && !swap) drag.current = { x: e.clientX, y: e.clientY, from: value, moved: false, before: layer }; }} onPointerMove={move} onPointerUp={() => up()} onPointerCancel={() => up(false)}

@@ -1,5 +1,5 @@
 /** The Perform screen: status, the clip grid and the on-screen MIDImix. It plays the set; it never changes Map's shapes or scenes. */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import './perform.css';
 import { Icon } from './LayerControls';
 import { reactivity, reactivityIfStarted } from '../react/engine';
@@ -377,7 +377,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       </div>
     </div>
     <div className="pf-main">
-      <div className="pf-grid-area">
+      <div className="pf-grid-area" style={{ '--rows': Math.max(1, set.scenes.length) } as CSSProperties}>
         <PerformGrid set={set} show={map.show} view={view} faults={faults} selected={selected} actions={actions} />
       </div>
       <LiveDials knobPins={map.show.knobPins} target={dialTarget} running={view.running} shared={dialTarget ? zonesSharingSource(set, dialTarget.sourceId) : []} busy={!!dialTarget && sourceBusy(dialTarget.sourceId)}

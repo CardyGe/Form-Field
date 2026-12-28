@@ -3,10 +3,11 @@
  * maker pinned, as dials, then snapshots A to D and randomise. Every change is an ordinary layer edit, so undo, the
  * autosave and the live copies in Perform clips and Map shapes work as they do for any other control.
  */
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Layer, MacroSlot, ParameterDefinition } from '../shared/types';
 import { MACRO_PINS_MAX, MACRO_SLOTS, fineStep, macroDefinitions } from '../core/project';
 import { pinsOf, visiblePinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../core/macros';
+import { KnobFace } from './rack/RackDial';
 
 /** A full range takes this many pixels of vertical drag, as on the Perform knobs. */
 const DRAG = 140;
@@ -17,7 +18,7 @@ export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, onContextMenu, 
   const drag = useRef<{ y: number; from: number; fine: boolean } | null>(null), latest = useRef(value);
   latest.current = value;
   const range = d.max - d.min, fraction = range > 0 ? Math.min(1, Math.max(0, (value - d.min) / range)) : 0;
-  const fine = fineStep(d), precision = Math.min(7, Math.max(0, Math.ceil(-Math.log10(fine))));
+  const zero = range > 0 ? Math.min(1, Math.max(0, -d.min / range)) : 0, fine = fineStep(d), precision = Math.min(7, Math.max(0, Math.ceil(-Math.log10(fine))));
   const shown = String(Number(value.toFixed(precision)));
   const end = () => { if (drag.current) { drag.current = null; onEnd(); } };
   const move = (e: PointerEvent<HTMLDivElement>) => {
@@ -36,14 +37,13 @@ export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, onContextMenu, 
     onSet(value + (e.key === 'ArrowRight' || e.key === 'ArrowUp' ? by : -by), fine);
   };
   return <div className="macro" onContextMenu={onContextMenu} title={`${d.label}${d.description ? `: ${d.description}` : ''}\nDrag up or down · Shift for fine · double-click to reset${onUnpin ? ' · Delete to unpin' : ''}`}>
-    <div className="macro-dial" role="slider" tabIndex={0} aria-label={`Macro: ${d.label}`} aria-disabled={disabled || undefined} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={Number(value.toFixed(precision))} aria-valuetext={shown}
+    <div className="macro-dial rk-dial knob" role="slider" tabIndex={0} aria-label={`Macro: ${d.label}`} aria-disabled={disabled || undefined} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={Number(value.toFixed(precision))} aria-valuetext={shown}
       onPointerDown={e => { if (!primary(e) || disabled) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, from: value, fine: e.shiftKey }; onStart(); }}
       onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onDoubleClick={() => { if (disabled) return; onStart(); onSet(d.default, fine); onEnd(); }}
       onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow')) onEnd(); }}>
-      <span className="rk-ring" style={{ '--at': fraction } as CSSProperties} aria-hidden="true"><i /><b>{Number(value.toFixed(Math.min(precision, Math.abs(value) >= 1 ? 1 : 2)))}</b></span>
+      <KnobFace label={d.label} read={String(Number(value.toFixed(Math.min(precision, Math.abs(value) >= 1 ? 1 : 2))))} at={fraction} lo={Math.min(fraction, zero)} hi={Math.max(fraction, zero)} />
     </div>
-    <span className="macro-name">{d.label}</span>
   </div>;
 }
 

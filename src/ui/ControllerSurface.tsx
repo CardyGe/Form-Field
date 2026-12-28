@@ -5,6 +5,7 @@ import { beatAt } from '../perform/timing';
 import type { PerformView } from '../perform/service';
 import { ZONE_COUNT, type PerformanceSet } from '../perform/types';
 import { LIVE_SOURCE_ID } from '../map/show';
+import { KnobArc } from './rack/RackDial';
 
 const KNOBS = ['Speed', 'Colour', 'Audio'] as const;
 const SHORT: Record<string, string> = { Speed: 'Spd', Colour: 'Col', Audio: 'Aud', Drift: 'Drf', Breath: 'Brt' };
@@ -30,10 +31,10 @@ function Knob({ label, short, value, inactive, onChange }: { label: string; shor
     if (step) { e.preventDefault(); e.stopPropagation(); set(value + step); }
   };
   return <div className={`pf-knob ${inactive ? 'inactive' : ''}`} title={inactive ? `${short} does nothing on a Live look` : `${short} · drag up or down · double-click for centre`}>
-    <div className="pf-knob-dial" role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Number(value.toFixed(2))}
+    <div className="pf-knob-dial rk-dial" role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Number(value.toFixed(2))}
       onPointerDown={e => { if (!primary(e)) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, from: value }; }}
       onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
-      onDoubleClick={() => set(.5)} onKeyDown={key}><span className="rk-ring" style={{ '--at': value } as CSSProperties}><i /></span></div>
+      onDoubleClick={() => set(.5)} onKeyDown={key}><KnobArc at={value} /></div>
     <span data-short={SHORT[short]}>{short}</span>
   </div>;
 }

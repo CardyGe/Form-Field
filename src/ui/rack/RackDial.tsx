@@ -63,8 +63,11 @@ export function RackDial({ label, read, at, step, number, moving, asleep, chosen
   </div>;
 }
 /** An arc for how far it is, a needle for where it stands. */
-function KnobFace({ label, read, at, lo, hi }: { label: string; read: string; at: number; lo: number; hi: number }) {
-  return <><span className="rk-dial-name">{label}</span><svg viewBox="0 0 48 48" aria-hidden="true" style={{ '--set': at } as CSSProperties}><circle className="cap" cx="24" cy="24" r="14.5" /><circle className="arc" cx="24" cy="24" r="20.5" pathLength="360" strokeDasharray="270 360" /><circle className="on" cx="24" cy="24" r="20.5" pathLength="360" strokeDasharray={`0 ${lo * 270} ${(hi - lo) * 270} 360`} /><line className="needle" x1="24" x2="24" y1="18" y2="11.5" /></svg><output>{read}</output></>;
+export function KnobArc({ at, lo = 0, hi = at }: { at: number; lo?: number; hi?: number }) {
+  return <svg viewBox="0 0 48 48" aria-hidden="true" style={{ '--set': at } as CSSProperties}><circle className="cap" cx="24" cy="24" r="14.5" /><circle className="arc" cx="24" cy="24" r="20.5" pathLength="360" strokeDasharray="270 360" /><circle className="on" cx="24" cy="24" r="20.5" pathLength="360" strokeDasharray={`0 ${lo * 270} ${(hi - lo) * 270} 360`} /><line className="needle" x1="24" x2="24" y1="18" y2="11.5" /></svg>;
+}
+export function KnobFace({ label, read, at, lo, hi }: { label: string; read: string; at: number; lo: number; hi: number }) {
+  return <><span className="rk-dial-name">{label}</span><KnobArc at={at} lo={lo} hi={hi} /><output>{read}</output></>;
 }
 /** A place with nothing on it. */
 export function EmptyDial({ number, chosen, onChoose, knob }: { number?: number; chosen?: boolean; knob?: boolean; onChoose?: () => void }) {

@@ -8,7 +8,9 @@ import { fineStep, snapParameter } from '../../core/project';
 import { unitsOf } from '../../rack/units';
 import type { Stretch } from '../../rack/moving';
 import type { ParameterDefinition } from '../../shared/types';
-import { askSettingWith } from '../KnobPinMenu';
+import { canKnob } from '../../map/knob-layout';
+import { KnobPinContext, askSettingWith } from '../KnobPinMenu';
+import { ParamLinkButton, ParamLinks, type ParamLinkApi } from '../ParamLink';
 import { Asleep, Icon, MotionRows, RackCells, Slider, SwatchPalette, isSwatchControl, type ParameterProps } from '../LayerControls';
 import type { MenuEntry } from '../MapMenu';
 import { Bars, SoundRows } from '../SoundLink';
@@ -56,6 +58,7 @@ export function RailBar({ definition: d, value, animated, onChange, onAnimate, o
   const usual = rail.usual(motionKey) ?? d.default, stretch = rail.stretch(motionKey), two = d.min < 0 && d.max > 0, units = unitsOf(d), row = useRef<HTMLDivElement>(null), id = `${cells.scope}parameter-${motionKey}`;
   const share = (n: number) => Math.min(1, Math.max(0, (n - d.min) / (d.max - d.min))), at = share(value), middle = two ? share(0) : 0;
   useLive(row, !!stretch, () => { if (!stretch) return undefined; const now = stretch.by === 'link' ? sound?.value(motionKey) : motion?.value?.(motionKey); return now === undefined ? undefined : share(now); });
+  const paramLink = useContext(ParamLinks)?.(d) ?? null, pins = useContext(KnobPinContext);
   const act = (n: number) => { onStart(); onChange(n); onEnd(); }, back = () => { if (value !== usual) act(usual); };
   const label = name ?? rail.name(motionKey) ?? d.label, chip = palette && palette.length >= 6 && isSwatchControl(d) ? Math.round(value) : null, dial = cells.pick?.dialOf(motionKey) ?? null;
   const from = stretch ? share(Math.min(stretch.from, stretch.to)) : Math.min(at, middle), to = stretch ? share(Math.max(stretch.from, stretch.to)) : Math.max(at, middle);
@@ -63,13 +66,15 @@ export function RailBar({ definition: d, value, animated, onChange, onAnimate, o
     { kind: 'item', label: 'Back to usual', disabled: readOnly || Math.abs(value - usual) < 1e-9, onSelect: back },
     ...(waves ? [{ kind: 'item' as const, label: 'Animate', checked: animated, onSelect: () => onAnimate!() }] : []),
     ...(linkable ? [{ kind: 'item' as const, label: 'Link to sound', checked: !!link?.on, disabled: sound!.blocked(motionKey) && !link, title: sound!.blocked(motionKey) ? 'Its motion runs between two endpoints, so sound cannot move it' : undefined, onSelect: () => sound!.toggle(motionKey) }] : []),
-    ...(rail.own.has(motionKey) ? rail.menu(motionKey) : [])]);
+    ...linkEntry(paramLink, () => row.current),
+    ...(rail.own.has(motionKey) ? rail.menu(motionKey) : [])], pins && canKnob(d) ? pins : null);
   return <div ref={row} data-key={motionKey} className={`rl-row${two ? ' two' : ''}${stretch ? ' moving' : ''}${sleeping ? ' asleep' : ''}${cells.pick ? ' picking' : ''}${sign && !name ? ' second' : ''}`} onContextMenu={menu}
     style={{ '--set': `${at * 100}%`, '--from': `${from * 100}%`, '--to': `${to * 100}%`, '--usual': `${share(usual) * 100}%` } as CSSProperties}>
     <label htmlFor={id}>{sign && !name ? '' : label}</label>{extra}
     {(animated || link) && <span className="rl-marks">
       {animated && <button type="button" className="mod-button active" title={`Animate ${d.label}`} aria-pressed aria-expanded={motion ? motion.open === motionKey : undefined} onClick={onAnimate}><Icon name="wave" size={13} /></button>}
       {link && <button type="button" className={`sound-button${link.on ? ' active' : ''}`} aria-label={`Link ${d.label} to sound`} title={`${d.label} follows sound`} aria-pressed aria-expanded={sound!.open === motionKey} onClick={() => sound!.toggle(motionKey)}><Bars /></button>}</span>}
+    {paramLink && <ParamLinkButton label={d.label} api={paramLink} />}
     {sign && <span className="rl-sign" aria-hidden="true">{sign}</span>}
     {chip !== null && <i className={`rl-chip${chip ? '' : ' none'}`} style={chip ? { background: palette![chip - 1] } : undefined} />}
     <Typed d={d} value={value} disabled={readOnly} onChange={act} />
@@ -109,17 +114,21 @@ export function Slot({ el }: { el: HTMLElement }) {
   return <div ref={host} className="rl-slot" />;
 }
 
-/** An effect's amount, large. */
+/** Map's and Camera's link of a setting to sound, the beat, MIDI or people: chosen from the menu, shown on the row once it is there. */
+const linkEntry = (link: ParamLinkApi | null, row: () => HTMLElement | null): MenuEntry[] => link ? [{ kind: 'item', label: 'Link to sound, beat or MIDI…', checked: link.links.some(l => l.on), disabled: link.disabled, onSelect: () => { const button = row()?.querySelector<HTMLElement>('.param-link-button'); button?.focus(); button?.click(); } }] : [];
+
+/** An effect's amount, large, under the effect's own name. */
 export function RackKnobAmount({ d, usual, value, name, held, set, animate, onStart, onEnd }: { d: ParameterDefinition; usual: number; value: number; name: string; held: boolean; set(n: number): void; animate?(): void; onStart(): void; onEnd(): void }) {
-  const cells = useContext(RackCells)!, rail = cells.rail!, sound = useContext(SoundRows), motion = useContext(MotionRows), stretch = rail.stretch(d.key), share = (n: number) => (n - d.min) / (d.max - d.min), link = sound?.link(d.key), dial = cells.pick?.dialOf(d.key) ?? null;
+  const cells = useContext(RackCells)!, rail = cells.rail!, sound = useContext(SoundRows), motion = useContext(MotionRows), stretch = rail.stretch(d.key), share = (n: number) => (n - d.min) / (d.max - d.min), link = sound?.link(d.key), dial = cells.pick?.dialOf(d.key) ?? null, paramLink = useContext(ParamLinks)?.(d) ?? null, box = useRef<HTMLDivElement>(null);
   const act = (n: number) => { onStart(); set(n); onEnd(); }, can = !!sound?.can(d.key) || !!link;
-  return <div className={`rl-amount${stretch ? ' moving' : ''}`} data-key={d.key} onContextMenu={e => askSettingWith(e, { key: d.key, label: 'Amount' }, [
+  return <div ref={box} className={`rl-amount${stretch ? ' moving' : ''}`} data-key={d.key} onContextMenu={e => askSettingWith(e, { key: d.key, label: 'Amount' }, [
     { kind: 'item', label: 'Usual amount', disabled: value === usual, onSelect: () => act(usual) },
     ...(animate ? [{ kind: 'item' as const, label: 'Animate', checked: !!stretch && stretch.by === 'motion', onSelect: animate }] : []),
-    ...(can ? [{ kind: 'item' as const, label: 'Link to sound', checked: !!link?.on, disabled: sound!.blocked(d.key) && !link, onSelect: () => sound!.toggle(d.key) }] : []), ...rail.menu(d.key)])}>
+    ...(can ? [{ kind: 'item' as const, label: 'Link to sound', checked: !!link?.on, disabled: sound!.blocked(d.key) && !link, onSelect: () => sound!.toggle(d.key) }] : []), ...linkEntry(paramLink, () => box.current), ...rail.menu(d.key)])}>
+    {paramLink && <ParamLinkButton label="Amount" api={paramLink} />}
     <RackDial label={`${name} amount`} read={unitsOf(d).show(value)} at={share(value)} step={d.step / (d.max - d.min)} moving={held} onStart={onStart} onEnd={onEnd} onReset={() => act(value ? 0 : usual)}
       onTurn={(at, fine) => set(at === share(usual) ? usual : snapParameter(d, d.min + at * (d.max - d.min), fine ? fineStep(d) : d.step))}
-      knob={{ name: 'Amount', usual: share(usual), zero: 0, stretch: stretch ? { from: share(Math.min(stretch.from, stretch.to)), to: share(Math.max(stretch.from, stretch.to)), now: () => { const now = stretch.by === 'link' ? sound?.value(d.key) : motion?.value?.(d.key); return now === undefined ? undefined : share(now); } } : undefined }} />
+      knob={{ name, usual: share(usual), zero: 0, stretch: stretch ? { from: share(Math.min(stretch.from, stretch.to)), to: share(Math.max(stretch.from, stretch.to)), now: () => { const now = stretch.by === 'link' ? sound?.value(d.key) : motion?.value?.(d.key); return now === undefined ? undefined : share(now); } } : undefined }} />
     {stretch && <span className="rl-marks">{stretch.by === 'motion' ? <button type="button" className="mod-button active" title="Animate Amount" aria-pressed onClick={animate}><Icon name="wave" size={13} /></button> : <button type="button" className="sound-button active" aria-label="Link Amount to sound" aria-pressed onClick={() => sound!.toggle(d.key)}><Bars /></button>}</span>}
     {cells.pick && <button type="button" className={`cell-pick${dial === null ? '' : dial === cells.pick.now ? ' on here' : ' on'}`} aria-pressed={dial !== null} aria-label="Map Amount" onClick={() => cells.pick!.choose(d.key)}>{dial === null ? '' : dial + 1}</button>}
   </div>;

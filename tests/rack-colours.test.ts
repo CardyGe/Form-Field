@@ -41,6 +41,27 @@ test('names, values and titles read on every bar in every colour scheme', () => 
   assert.deepEqual(low, []);
 });
 
+test('on the rail: a name on its colour, and a word or a lit number on the panel that leans to it', () => {
+  const rail = readFileSync('src/ui/shell/rail.css', 'utf8') + readFileSync('src/ui/shell/shell.css', 'utf8'), low: string[] = [];
+  const at = (rule: RegExp) => { const found = rule.exec(rail); assert.ok(found, `${rule} is gone`); return Number(found[1]) / 100; };
+  const spine = at(/--spine: color-mix\(in oklab, var\(--dev\) (\d+)%, #000/), lit = at(/--lit: color-mix\(in oklab, var\(--dev, var\(--ff-text\)\) (\d+)%, white/), lean = at(/background: color-mix\(in oklab, var\(--dev, var\(--rl-panel\)\) (\d+)%, var\(--rl-panel\)/);
+  const black: Lab = [0, 0, 0], ground = at(/--rl-ground: color-mix\(in oklab, var\(--ff-bg\) (\d+)%/), body = at(/--rl-panel: color-mix\(in oklab, var\(--ff-text\) (\d+)%/), word = at(/--rl-name: color-mix\(in oklab, var\(--ff-text\) (\d+)%/);
+  for (const a of accents) if (ratio(toLab('#0c0b0a'), mix(a.lab, black, spine)) < 4.5) low.push(`name of ${a.id}`);
+  for (const scheme of SCHEMES) {
+    const t = themeOf(scheme), text = toLab(t['--ff-text']), floor = mix(toLab(t['--ff-bg']), black, ground), name = mix(text, floor, word);
+    for (const a of accents) {
+      const panel = mix(a.lab, mix(text, floor, body), lean);
+      if (ratio(name, panel) < 4.5) low.push(`${scheme.id} word on ${a.id}`);
+      if (ratio(mix(a.lab, [1, 0, 0], lit), panel) < 4.5) low.push(`${scheme.id} lit ${a.id}`);
+    }
+  }
+  assert.deepEqual(low, []);
+});
+
+test('no two effects have the same colour', () => {
+  for (const a of accents) for (const b of accents) if (a.id < b.id) assert.ok(Math.hypot(...a.lab.map((v, i) => v - b.lab[i])) > .02, `${a.id} and ${b.id}`);
+});
+
 test('effects that stand together have colours far apart', () => {
   for (const a of accents) for (const b of accents) if (a.id < b.id && a.group === b.group) {
     const apart = Math.abs((a.h - b.h + 540) % 360 - 180);

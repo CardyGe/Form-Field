@@ -1,5 +1,5 @@
 /**
- * A device of Create's rack: an upright rail with its name and buttons, then columns of settings. The instrument shows Main, a
+ * An instrument or an effect in the rack: an upright rail with its name and buttons, then columns of settings. The instrument shows Main, a
  * page that stays as it is; an effect shows its amount and the settings that change it most. All opens everything else to the
  * right, and nothing that was there moves.
  */
@@ -18,13 +18,13 @@ import type { Layer, ParameterDefinition } from '../../shared/types';
 import { Icon, Parameter, RackCells, SleepingRows, Slider } from '../LayerControls';
 import type { FinishEffect } from '../finish-rack';
 import type { MenuEntry } from '../MapMenu';
-import type { DeviceTools } from './Device';
 import { accentOf } from './device-look';
 import type { Face } from './faces';
 import { FaceView } from './FaceView';
 import { PALETTE, RackKnobAmount, RailChoice, Slot, type RailApi } from './RailRow';
 import { pinInMain } from './rack-store';
 
+export interface DeviceTools { mute(): void; solo(): void; remove(): void; swap(): void; vary(): void; reset(): void }
 /** One of a device's columns: settings by place, under a heading of its own. */
 export type Column = { title: string; places: Place[]; palette?: boolean; amount?: boolean };
 export interface RailDeviceProps {
@@ -36,14 +36,14 @@ export interface RailDeviceProps {
   /** What it has besides sliders, drawn by its own panels. */ children: ReactNode; /** One of those is in use. */ optionsOn?: boolean;
   amount?: { d: ParameterDefinition; usual: number };
   pick?: { now: number; dialOf(key: string): number | null; choose(key: string): void };
-  tools?: DeviceTools; edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void; animate?(key: string): void; readOnly?(d: ParameterDefinition): boolean;
+  tools?: DeviceTools; edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void; animate?(key: string): void; readOnly?(d: ParameterDefinition): boolean; /** What a screen says beside a setting, as Map does of one that is animated in Create. */ rowExtra?(d: ParameterDefinition): ReactNode; /** What Solo does here. */ soloTitle?: string;
   onSelect(): void; onName(): void; onAll(on: boolean): void; onAssign(key: string): void; onGrab?(e: PointerEvent): void; onNudge?(by: -1 | 1): void; onMenu(x: number, y: number): void;
 }
 const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches('input:not([type=range], [type=checkbox], [type=color]), select, textarea') || t.isContentEditable);
 const SOMETHING = 'input, button, select, textarea, p, img';
 
 export function RailDevice(props: RailDeviceProps) {
-  const { id, name, layer, sets, effect, columns, waiting, shown, extra, face, picture, besides = false, open, all, column, width, screen, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, onSelect, onName, onAll, onAssign, onGrab, onNudge, onMenu } = props;
+  const { id, name, layer, sets, effect, columns, waiting, shown, extra, face, picture, besides = false, open, all, column, width, screen, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onAssign, onGrab, onNudge, onMenu } = props;
   const defs = deviceDefinitions(layer, id), byKey = useMemo(() => new Map(defs.map(d => [d.key, d])), [layer.kind, defs.map(d => d.key).join()]), meridian = id === 'src' && layer.kind === 'meridian', src = id === 'src';
   const slots = useRef(new Map<string, HTMLElement>()), [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set());
   const slot = useCallback((key: string) => { let el = slots.current.get(key); if (!el) { el = document.createElement('div'); el.className = 'rl-slot'; slots.current.set(key, el); } return el; }, []);
@@ -74,7 +74,7 @@ export function RailDevice(props: RailDeviceProps) {
     if (claimed.has(key)) return <Slot key={key} el={slot(key)} />;
     const value = readSetting(layer, id, key), options = meridian ? MERIDIAN_CHOICES[key] : undefined, set = (n: number) => edit(l => carry(l, id, key, n));
     return options ? <RailChoice key={key} placed k={key} label={d.label} name={d.label} options={[...options]} value={value} onChange={n => { onStart(); set(n); onEnd(); }} />
-      : <Parameter key={key} placed {...more} definition={d} motionKey={key} value={value} animated={!!layer.modulations[key]} onChange={set} onAnimate={!animate || d.step === 1 || d.preparation || d.structural ? undefined : () => animate(key)} readOnly={readOnly?.(d) ?? false} onStart={onStart} onEnd={onEnd} />;
+      : <Parameter key={key} placed {...more} definition={d} motionKey={key} value={value} animated={!!layer.modulations[key]} onChange={set} onAnimate={!animate || d.step === 1 || d.preparation || d.structural ? undefined : () => animate(key)} readOnly={readOnly?.(d) ?? false} extra={rowExtra?.(d)} onStart={onStart} onEnd={onEnd} />;
   };
   const place = (p: Place) => {
     const [a, b] = p.keys, first = byKey.get(a);
@@ -118,7 +118,7 @@ export function RailDevice(props: RailDeviceProps) {
   const value = amount ? readSetting(layer, id, amount.d.key) : 0, moving = !!amount && moves(layer, amount.d.key), held = !!amount && (!!layer.modulations[amount.d.key]?.range || !!layer.links?.some(l => l.on && l.target === amount.d.key && l.mode === 'control'));
   const setAmount = (n: number) => edit(l => carry(l, id, amount!.d.key, n)), pressed = useRef(0);
   const body = <RackCells.Provider value={cells}><SleepingRows layer={layer} keys={asleep(layer, id)}>
-    {here.map((c, i) => <div key={i} className="rl-col" style={{ width: column }}>{c.title && <h4>{c.title}</h4>}
+    {here.map((c, i) => <div key={i} className="rl-col" style={{ width: column }}>{c.title && !c.amount && <h4 className={effect ? 'rl-own' : undefined}>{c.title}</h4>}
       {c.palette && claimed.has(PALETTE) && <Slot el={slot(PALETTE)} />}
       {c.amount && amount && <RackKnobAmount d={amount.d} usual={amount.usual} value={value} name={name} held={held || (readOnly?.(amount.d) ?? false)} set={setAmount} animate={animate && (() => animate(amount.d.key))} onStart={onStart} onEnd={onEnd} />}
       {c.places.map(place)}</div>)}</SleepingRows></RackCells.Provider>;
@@ -134,19 +134,19 @@ export function RailDevice(props: RailDeviceProps) {
     onPointerDownCapture={onSelect} onFocusCapture={e => { if (e.target.matches(':focus-visible')) onSelect(); }} onKeyDown={keys}>
     <header onContextMenu={e => { e.preventDefault(); onSelect(); onMenu(e.clientX, e.clientY); }}>
       {tools && <button type="button" className="rl-light" aria-pressed={muted} aria-label={`Mute ${name}`} title={muted ? 'Turn on · M' : 'Turn off, keeping the settings · M'} onClick={tools.mute} />}
-      <button type="button" className="rk-name" aria-expanded={open} title={[name, effect?.description, src ? '' : open ? 'Press to fold' : 'Press to open', onGrab ? 'Drag to change the order' : ''].filter(Boolean).join(' · ')} aria-keyshortcuts={onNudge ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined} onPointerDown={onGrab} onClick={onName}><span>{name}</span></button>
+      <button type="button" className="rk-name" aria-expanded={open} title={[name, effect?.description, open ? 'Press to fold' : 'Press to open', onGrab ? 'Drag to change the order' : ''].filter(Boolean).join(' · ')} aria-keyshortcuts={onNudge ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined} onPointerDown={onGrab} onClick={onName}><span>{name}</span></button>
       {!open && amount && <><div className="rk-upright" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={amount.d} value={value} usual={amount.usual} read={unitsOf(amount.d).show(value)} label={`${name} amount`} disabled={held || readOnly?.(amount.d)} title={held ? 'Moving by itself now' : 'Drag up or down · double-click for its usual amount, or for 0'} onChange={setAmount} onDoubleClick={() => { onStart(); setAmount(pressed.current ? 0 : amount.usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>
         <output>{moving ? <Icon name="wave" size={12} /> : Math.round(value / amount.d.max * 100)}</output></>}
       {open && more && <button type="button" className={`rk-more${changed ? ' changed' : ''}`} aria-pressed={all} aria-label={all ? `Show ${name} small` : `Every setting of ${name}`} title={all ? 'Close' : hidden.length ? `${hidden.length} more setting${hidden.length > 1 ? 's' : ''}` : 'More'} onClick={() => onAll(!all)}>All{hidden.length > 0 && <small>+{hidden.length}</small>}</button>}
       {open && <button type="button" className="rl-dots" aria-label={`${name}: more`} aria-haspopup="menu" title="More" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); onMenu(box.left, box.top - 4); }}><Icon name="more" size={14} /></button>}
-      {tools && <button type="button" className="rl-solo" aria-pressed={soloed} aria-label={`Solo ${name}`} title="See it alone, on this screen only · S" onClick={tools.solo}>S</button>}
+      {tools && <button type="button" className="rl-solo" aria-pressed={soloed} aria-label={`Solo ${name}`} title={`${soloTitle} · S`} onClick={tools.solo}>S</button>}
     </header>
     {open && <div className="rl-body">{!(all && row) && body}{all ? <Scroller width={row ? width - 28 : free}>{row && body}{waits}{panel}{pictured}</Scroller> : <>{waits}{panel}{pictured}</>}</div>}
   </section>;
 }
 
 /** Columns that may run on past the edge: the wheel moves them, and the last one fades while more follow. */
-function Scroller({ width, children }: { width: number; children: ReactNode }) {
+export function Scroller({ width, children }: { width: number; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null), [ends, setEnds] = useState('');
   const look = () => { const el = box.current!; setEnds(`${el.scrollLeft > 2 ? ' past' : ''}${el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? ' on' : ''}`); };
   useLayoutEffect(look);

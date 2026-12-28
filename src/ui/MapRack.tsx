@@ -253,7 +253,7 @@ export default function MapRack({ map, onEditInStudio, setNote, onOpenLooks, lin
   useRackKnobs({ active: midi.shown && map.loaded && !learning, taken: theirs ? taken : NO_LINK, ids: order, at, onStart, onEnd,
     read: () => map.dragging() || performService().running || performService().screenOpen ? [] : knobs() ?? [] });
 
-  if (!shapes.length) return <Foot><section className="rk-rack rk-none" id="device-rack" aria-label="Devices"><p>No shape selected</p>
+  if (!shapes.length) return <Foot><section className="rl-rack rk-none" id="device-rack" aria-label="Devices"><p>No shape selected</p>
     <dl className="map-gestures">
       <div><dt><kbd>Click</kbd></dt><dd>pick a shape</dd></div>
       <div><dt><kbd>Shift</kbd><kbd>Click</kbd></dt><dd>add or remove one</dd></div>

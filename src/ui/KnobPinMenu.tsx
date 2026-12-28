@@ -47,9 +47,9 @@ export function askSetting(e: MouseEvent<HTMLElement>, d: { key: string; label: 
 }
 
 /** The rack's rows say themselves what can be done with them. */
-export function askSettingWith(e: MouseEvent, d: { key: string; label: string }, own: MenuEntry[]): void {
+export function askSettingWith(e: MouseEvent, d: { key: string; label: string }, own: MenuEntry[], api: KnobPinApi | null = null): void {
   e.preventDefault(); e.stopPropagation();
-  change({ x: e.clientX, y: e.clientY, key: d.key, label: d.label, api: null, own });
+  change({ x: e.clientX, y: e.clientY, key: d.key, label: d.label, api, own });
 }
 
 export function KnobPinMenu() {
