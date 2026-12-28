@@ -36,6 +36,10 @@ import { Sheets } from './Sheets';
 import { Pins } from './Pins';
 import { Orbit } from './Orbit';
 import { Scan } from './Scan';
+import { Corridor } from './Corridor';
+import { Voxels } from './Voxels';
+import { Heat } from './Heat';
+import { Net } from './Net';
 import { WallLimiterGl } from '../map/wall-limiter-gl';
 import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limiter';
 import { MERIDIAN_DEFAULTS } from '../meridian/parameters';
@@ -56,7 +60,8 @@ import type { MidimixStatus } from '../morphogen/midimix-mode';
 
 const looks = { paint: Paint, smoke: Smoke, relief: Relief, signal: Signal, morphogen: Morphogen, meridian: Meridian, kaleidoscope: Kaleidoscope, strata: Strata, bender: Bender,
   shadows: Shadows, dust: Dust, slices: Slices, garden: Garden, strings: Strings, pool: Pool,
-  feed: Feed, statue: Statue, sheets: Sheets, pins: Pins, orbit: Orbit, scan: Scan };
+  feed: Feed, statue: Statue, sheets: Sheets, pins: Pins, orbit: Orbit, scan: Scan,
+  corridor: Corridor, voxels: Voxels, heat: Heat, net: Net };
 const CONTEXT_LOST = 'the graphics card reset; the limiter starts again as soon as it is back';
 /** Meridian on the Live output, with its guard on, keeps to the same flash rule as the wall in Map, at Flash Guard's default strictness. */
 const MERIDIAN_HOLDS = limiterScales({ safetyMaxFlashes: MERIDIAN_DEFAULTS.safetyMaxFlashes, safetyRedLimit: MERIDIAN_DEFAULTS.safetyRedLimit });

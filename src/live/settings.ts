@@ -24,7 +24,8 @@ export type PaintKey = 'response' | 'strokeLength' | 'bristle' | 'spread' | 'fad
 export interface LiveControl<K extends string = PaintKey> { key: K; label: string; min: number; max: number; step: number; default: number; group?: string; description?: string }
 export const LOOK_LABELS = { paint: 'Paint', smoke: 'Smoke', relief: 'Relief', signal: 'Signal Melt', morphogen: 'Morphogen', meridian: 'Meridian', kaleidoscope: 'Kaleidoscope', strata: 'Strata', bender: 'Air Bender',
   shadows: 'Shadows', dust: 'Dust', slices: 'Time Slice', garden: 'Garden', strings: 'Strings', pool: 'Pool',
-  feed: 'Live feed', statue: 'Statue', sheets: 'Sheets', pins: 'Pins', orbit: 'Orbit', scan: 'Scan' } as const;
+  feed: 'Live feed', statue: 'Statue', sheets: 'Sheets', pins: 'Pins', orbit: 'Orbit', scan: 'Scan',
+  corridor: 'Corridor', voxels: 'Voxels', heat: 'Heat', net: 'Net' } as const;
 export type LookKind = keyof typeof LOOK_LABELS;
 export type ReliefKey = 'depth' | 'reach' | 'settle' | 'lightAngle' | 'edgeLight';
 export const RELIEF_CONTROLS: LiveControl<ReliefKey>[] = [
