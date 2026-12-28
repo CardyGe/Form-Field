@@ -22,6 +22,9 @@ try {
     await row(second).click({ button: 'right' }); await page.getByRole('menuitem', { name: /^Delete/ }).click(); assert.equal(await kinds(), 'cathedral,iris'); await undo();
     await row(second).locator('.layer-select').click(); await page.keyboard.press('Backspace'); assert.equal(await kinds(), 'cathedral,iris'); assert.ok(await row(first).evaluate(e => e.classList.contains('selected') && e.contains(document.activeElement))); await undo();
   });
+  await check('what the app says stands clear of the controls', async () => {
+    await page.locator('.layer-row.selected .layer-delete').click(); const said = await page.locator('.toast').boundingBox(), rack = await page.locator('#device-rack').boundingBox(); await undo(); assert.ok(said.y + said.height < rack.y - 34, JSON.stringify([said, rack]));
+  });
   await check('opacity is a slider: a drag changes it in one step, a press does not', async () => {
     await page.locator('.layer-panel-toggle').click(); const s = row(second).getByRole('slider'), b = await s.boundingBox(), y = b.y + b.height / 2, now = async () => (await project()).layers[1].opacity;
     await page.mouse.move(b.x + 10, y); await page.mouse.down(); await page.waitForTimeout(40); assert.equal(await now(), 1); await page.mouse.move(b.x - 50, y, { steps: 6 }); await page.mouse.move(b.x - 110, y, { steps: 6 }); await page.mouse.up();
@@ -32,7 +35,9 @@ try {
   await check('four chips fit beside the timeline at 1280, in line and readable', async () => {
     await page.locator('.layer-panel-toggle').click(); await page.evaluate(l => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: [...p.layers, l] })), model.createLayer('surface')); await r.size(1280, 720); await page.waitForTimeout(200); await r.shot('chips');
     const c = await page.evaluate(() => { const list = document.querySelector('.layer-list'), bar = document.querySelector('.left-panel').getBoundingClientRect(); return { over: list.scrollWidth - list.clientWidth, off: [...list.children].map(e => { const b = e.getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - bar.top - bar.height / 2); }), names: [...list.querySelectorAll('strong')].map(e => e.clientWidth) }; });
-    assert.ok(c.over <= 1 && Math.max(...c.off) <= 1.5 && Math.min(...c.names) >= 32, JSON.stringify(c)); await undo(); await r.size(1512, 900); await page.locator('.layer-panel-toggle').click();
+    assert.ok(c.over <= 1 && Math.max(...c.off) <= 1.5 && Math.min(...c.names) >= 32, JSON.stringify(c));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.transport button, .transport input')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > innerWidth - 2; }).map(e => e.title || e.ariaLabel)), [], 'the timeline runs off the window');
+    await undo(); await r.size(1512, 900); await page.locator('.layer-panel-toggle').click();
   });
   await check('all of them can go, and an instrument from the library starts again', async () => {
     for (const name of [third, second, first]) await row(name).getByRole('button', { name: `Delete ${name}` }).click();

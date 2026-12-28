@@ -219,9 +219,10 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .fractal-options p, .oil-options p { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .oil-fine-button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; margin-top: 8px; padding: 8px 0; color: var(--ink); }
 
-.toast { position: fixed; z-index: 40; left: 50%; bottom: 48px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 16px; background: var(--ff-raised); border: 1px solid var(--ff-faint); border-radius: 8px; color: var(--ink); font-size: 13px; box-shadow: 0 8px 32px #0005; }
+/* Over the picture, never over the controls along the foot. */
+.toast { position: fixed; z-index: 40; left: 50%; bottom: calc(72px + var(--foot-h, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 16px; background: var(--ff-raised); border: 1px solid var(--ff-faint); border-radius: 8px; color: var(--ink); font-size: 13px; box-shadow: 0 8px 32px #0005; }
 .toast > svg { color: var(--ff-next); }
-.error-toast { position: fixed; z-index: 50; bottom: 48px; right: 24px; display: flex; align-items: flex-start; gap: 16px; width: 420px; max-width: calc(100vw - 32px); padding: 16px; background: color-mix(in oklab, var(--ff-live) 15%, var(--ff-bg)); border: 1px solid color-mix(in oklab, var(--ff-live) 60%, var(--ff-bg)); border-radius: 8px; color: var(--ff-live); box-shadow: 0 8px 32px #0005; }
+.error-toast { position: fixed; z-index: 50; bottom: calc(72px + var(--foot-h, 0px)); right: 24px; display: flex; align-items: flex-start; gap: 16px; width: 420px; max-width: calc(100vw - 32px); padding: 16px; background: color-mix(in oklab, var(--ff-live) 15%, var(--ff-bg)); border: 1px solid color-mix(in oklab, var(--ff-live) 60%, var(--ff-bg)); border-radius: 8px; color: var(--ff-live); box-shadow: 0 8px 32px #0005; }
 .error-toast > div { min-width: 0; flex: 1; }
 .error-toast strong { font-size: 14px; font-weight: 600; }
 .error-toast p { font-size: 13px; line-height: 1.5; margin-top: 4px; word-break: break-word; max-height: 200px; overflow: auto; }

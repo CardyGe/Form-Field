@@ -51,6 +51,7 @@
   .rack-layout .scrub-ticks { display: none; }
   .rack-layout .transport { container-type: inline-size; padding: 0 6px; gap: 6px; }
   @container (max-width: 860px) { .rack-layout .loop-label { display: none; } }
+  @container (max-width: 580px) { .rack-layout .duration-control { gap: 0; font-size: 0; } .rack-layout .duration-control > span { font-size: 12px; } .rack-layout .time-readout { min-width: 34px; } .rack-layout .time-readout > span { display: none; } }
 
   .solo-note { position: absolute; z-index: 4; top: 20px; left: 50%; transform: translateX(-50%); min-height: 28px; padding: 0 12px; border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); background: var(--ff-panel); color: var(--ff-text); font: 500 12px var(--ff-font); }
 
