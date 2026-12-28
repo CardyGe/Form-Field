@@ -32,15 +32,24 @@
   .rl > header .rk-name > span { max-height: 100%; }
   .rl:not([style*="--dev"]) > header .rk-name:hover { background: color-mix(in oklab, var(--ff-text) 8%, transparent); }
   /* Its name on its own colour, open or folded, so several are told apart at a glance. Off, it is grey. */
-  .rl[style*="--dev"]:not(.muted) > header .rk-name { background: var(--spine); color: #0c0b0a; font-weight: 600; }
-  .rl[style*="--dev"]:not(.muted) > header .rk-name:hover { background: var(--dev); }
-  .rl.muted > header .rk-name { color: var(--rl-name); }
+  .rl:is(.muted, .dimmed) > header .rk-name { color: var(--rl-name); }
   .rl.picked > header .rk-name > span { text-decoration: none; }
   .rl > header > output { height: 16px; text-align: center; color: var(--ff-text); font-size: 11px; font-weight: 500; line-height: 16px; font-variant-numeric: tabular-nums; }
   .rl > header > output svg { margin: 1px auto; color: var(--lit); }
   .rl .rk-upright { flex: none; height: 84px; min-height: 0; padding: 4px 0; }
   .rl .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub) { width: 28px; background: linear-gradient(to top, var(--lit) var(--fill, 0%), var(--rl-track) var(--fill, 0%)) center / 2px 100% no-repeat; }
   .rl .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rl .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 10px; height: 3px; border-radius: 1.5px; background: var(--ff-text); }
+  /* On: the whole rail is its colour and everything on it is ink. Off: it goes dark, with a ring where its light was. */
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header { --ink: #0c0b0a; background: var(--spine); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header:has(.rk-name:hover) { background: var(--dev); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header :is(.rk-name, output, output svg, button:not([aria-pressed="true"]), .rk-more:not([aria-pressed="true"]) > small) { color: var(--ink); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-name { font-weight: 600; }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header button:not(.rk-name, [aria-pressed="true"]):hover { background: color-mix(in oklab, var(--ink) 16%, transparent); color: var(--ink); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header .rl-light::before { width: 8px; height: 8px; border: 0; background: var(--ink); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-more.changed:not([aria-pressed="true"]) { text-decoration: underline; text-underline-offset: 2px; }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header button[aria-pressed="true"], .rl[style*="--dev"]:not(.muted, .dimmed) > header button[aria-pressed="true"] > small { background: var(--ink); color: var(--lit); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub) { background-image: linear-gradient(to top, var(--ink) var(--fill, 0%), color-mix(in oklab, var(--ink) 32%, transparent) var(--fill, 0%)); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 12px; height: 4px; background: var(--ink); }
 
   /* ---- columns ---- */
   .rl-body { flex: 1; min-width: 0; display: flex; }
