@@ -1052,10 +1052,10 @@ export function applyPreset(layer: Layer, presetId: string): Layer {
   const selected = PRESETS.find((item) => item.id === presetId);
   if (!selected) throw new Error(`Unknown preset: ${presetId}`);
   if (selected.kind !== layer.kind) throw new Error(`Preset ${selected.name} requires a ${selected.kind} layer.`);
-  return {
-    ...structuredClone(layer), name: selected.name, palette: [...selected.palette],
-    params: selected.kind === 'meridian' ? meridianPresetParams(selected, layer) : { ...selected.params, seed: layer.params.seed ?? 1729 }, modulations: {},
-  };
+  const { usual: _last, ...kept } = structuredClone(layer), start = createLayer(layer.kind).params;
+  const params = selected.kind === 'meridian' ? meridianPresetParams(selected, layer) : { ...selected.params, seed: layer.params.seed ?? 1729 };
+  const usual = Object.fromEntries(Object.entries(params).filter(([key, value]) => (key !== 'seed' || selected.kind === 'meridian') && !key.startsWith('seedSlot') && value !== start[key]));
+  return { ...kept, name: selected.name, palette: [...selected.palette], params, modulations: {}, ...(Object.keys(usual).length ? { usual } : {}) };
 }
 
 /** A Meridian preset is its composition, so it brings its own seed. The performer's seed bank stays. */
@@ -1486,9 +1486,16 @@ export function readLayerEffects(kind: LayerKind, raw: Record<string, unknown>):
   return { params, ...(Object.keys(modulations).length ? { modulations } : {}), ...(links.length ? { links } : {}), ...(rack ? { rack } : {}), ...(order ? { order } : {}) };
 }
 
+/** What a look's settings go back to. Anything that is no value of this instrument's is left out: the look still opens. */
+function usualState(input: unknown, kind: LayerKind): Record<string, number> | undefined {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
+  const usual = Object.fromEntries(DEFINITIONS[kind].flatMap(d => { const n = own(input as Record<string, unknown>, d.key) ? (input as Record<string, unknown>)[d.key] : undefined; return typeof n === 'number' && Number.isFinite(n) && n >= d.min && n <= d.max ? [[d.key, n]] : []; }));
+  return Object.keys(usual).length ? usual : undefined;
+}
+
 function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const path = `layers[${index}]`; const layer = object(input, path);
-  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links','rack','order'], path);
+  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links','rack','order','usual'], path);
   if(own(layer,'surface')){
     if(version!==2)fail(`${path}.surface`,'requires document version 2.');
     const surface=object(layer.surface,`${path}.surface`);keys(surface,['source','role','influence','points','clipMask'],`${path}.surface`);if(own(surface,'clipMask'))boolean(surface.clipMask,`${path}.surface.clipMask`);
@@ -1566,6 +1573,9 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   // Damaged or unknown entries are left out: the look still opens.
   const order = own(layer, 'order') && Array.isArray(layer.order) ? keptOrder(layer.order.slice(0, 64).filter(id => typeof id === 'string')) : undefined;
   if (order) result.order = order;
+  delete result.usual;
+  const usual = own(layer, 'usual') ? usualState(layer.usual, kind) : undefined;
+  if (usual) result.usual = usual;
   return result;
 }
 

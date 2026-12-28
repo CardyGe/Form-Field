@@ -47,6 +47,8 @@ export interface Layer {
   rack?: Record<string, RackEntry>;
   /** The order of its effects, by id, when it is not the usual one (core/effect-order). Moving one never restarts the layer. */
   order?: string[];
+  /** The settings its look gave another value than the instrument starts with: what they go back to. The picture never depends on it. Absent without a look. */
+  usual?: Record<string, number>;
 }
 export interface RackEntry {
   /** The amounts and the motion the switch took away, for it to put back. Absent until it is first switched off. */

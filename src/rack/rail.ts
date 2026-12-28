@@ -51,7 +51,7 @@ function place(layer: Layer, defs: readonly ParameterDefinition[], dials: Readon
     if (how !== 'dial') return;
     // A dial's setting always has a place: the last one in its column that is on no dial.
     const c = [own, 0, 1, 2, 3].find(c => columns[c].some(p => !bound(p)));
-    if (c !== undefined) columns[c][columns[c].findLastIndex(p => !bound(p))] = { keys: [key] };
+    if (c !== undefined) columns[c][columns[c].map(bound).lastIndexOf(false)] = { keys: [key] };
   };
   for (const { key } of defs) if (dials.has(key) && wanted(key)) put(key, 'dial');
   for (const { key } of defs) if (kept.has(key) && wanted(key)) put(key, 'kept');
