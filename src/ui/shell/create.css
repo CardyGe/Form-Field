@@ -35,13 +35,26 @@
   .layer-select { min-height: 28px; padding: 0; gap: 6px; flex: 1; }
   .layer-glyph { width: 18px; height: 28px; color: var(--lit); }
   .layer-row.selected .layer-glyph { color: inherit; }
-  .layer-name { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .layer-name strong { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; }
-  .layer-name small { display: flex; align-items: center; gap: 8px; flex: none; color: var(--ff-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .layer-name small i { display: inline-block; width: 48px; height: 2px; background: linear-gradient(to right, var(--ff-muted) calc(var(--op, 1) * 100%), var(--ff-line2) 0); }
+  .layer-name { min-width: 0; } .layer-name strong { font-size: 12px; font-weight: 500; }
+  /* What a layer has of its own: how it lies on the others, and how much of it shows. */
+  .layer-blend { position: relative; flex: 0 0 82px; display: flex; align-items: center; height: 28px; padding: 0 14px 0 6px; color: var(--ff-muted); font-size: 12px; }
+  .layer-blend > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+  .layer-blend::after { content: ''; position: absolute; top: 9px; right: 3px; width: 5px; height: 5px; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+  .layer-blend > select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+  .layer-blend:hover { color: var(--ff-text); }
+  .layer-blend:has(> select:focus-visible) { outline: 1px solid var(--ff-text); outline-offset: -2px; border-radius: 3px; }
+  .layer-opacity { flex: 0 0 128px; display: flex; align-items: center; gap: 8px; padding-left: 8px; }
+  .layer-opacity > input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: var(--lit); flex: 1; width: 0; min-width: 0; height: 28px; cursor: ew-resize; touch-action: none; }
+  .layer-opacity > input[type="range"]:not(.pf-fader, .timeline-scrub):disabled { opacity: .5; cursor: default; }
+  .layer-opacity > output { flex: 0 0 34px; color: var(--ff-text); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+  .layer-row.selected :is(.layer-blend, .layer-opacity > output) { color: inherit; }
+  .layer-row.selected .layer-opacity > input[type="range"]:not(.pf-fader, .timeline-scrub) { background-image: linear-gradient(to right, #0c0b0a var(--fill, 0%), rgb(12 11 10 / 32%) var(--fill, 0%)); }
+  .layer-row.selected .layer-opacity > input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb { background: #0c0b0a; }
+  .layer-list .layer-delete { width: 28px; height: 28px; flex: none; }
+  .layer-delete:hover:not(:disabled) { background: color-mix(in oklab, currentColor 14%, transparent); }
   .layer-list .layer-randomize { width: 28px; height: 28px; }
   .layer-order { flex-direction: row; }
-  .layer-order button { width: 20px; height: 28px; }
+  .layer-order button { width: 24px; height: 28px; }
   .layer-is-hidden .layer-glyph, .layer-is-hidden .layer-name { opacity: .45; }
 
   .layers-expanded .center-panel > .left-panel { padding-bottom: 6px; }
@@ -51,10 +64,10 @@
   .layers-collapsed .center-panel > .left-panel { flex-wrap: nowrap; }
   .layers-collapsed .center-panel > .left-panel .layers-heading > div { display: flex; flex: none; min-height: 28px; align-items: center; }
   .layers-collapsed .layer-list { order: 1; flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
-  .layers-collapsed .layer-row { flex: 0 1 176px; padding: 0 8px 0 0; }
+  .layers-collapsed .layer-row { flex: 0 1 176px; padding: 0; }
   .layers-collapsed .layer-row::before, .layers-collapsed .layer-is-hidden::after { content: none; }
   .layers-collapsed .layer-name { display: block; }
-  .layers-collapsed .layer-name small, .layers-collapsed .layer-randomize, .layers-collapsed .layer-order { display: none; }
+  .layers-collapsed :is(.layer-blend, .layer-opacity, .layer-randomize, .layer-order) { display: none; }
   .layers-collapsed .layer-visibility { display: flex; }
   .layers-collapsed .layer-select { justify-content: flex-start; min-height: 28px; padding: 0; }
   .layers-collapsed .center-panel > .left-panel .layers-heading > button { order: 2; }
@@ -186,8 +199,11 @@
 }
 
 @layer shell {
-  .layers-collapsed .layer-list { overflow-x: auto; }
-  .layers-collapsed .layer-row { flex: 0 0 140px; }
+  .layers-collapsed .layer-list { overflow-x: auto; scrollbar-width: none; }
+  .layers-collapsed .layer-row { flex: 0 1 140px; min-width: 94px; }
+  /* Three or four beside the timeline: the name needs the room more than its picture. */
+  .layers-collapsed .layer-list:has(> :nth-child(3)) .layer-glyph { display: none; }
+  @media (max-width: 1400px) { .layers-collapsed .left-panel:has(.layer-row:nth-child(4)) { .layers-heading > div > span:last-child { display: none; } .layer-list { gap: 2px; } } }
   .right-panel .macro-pin { width: 14px; height: 28px; margin-top: -14px; left: -13px; }
   /* Keep the canvas description for assistive technology; the shell status line carries the visible hint. */
   .canvas-interaction-bar > p:has(> span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

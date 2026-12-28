@@ -3,7 +3,7 @@ import test from 'node:test';
 import { PRESETS, applyPreset, createLayer, createProject, readParameterDefinitions, validateProject, visibleParameterDefinitions } from '../src/core/project';
 import { deviceDefinitions } from '../src/rack/dials';
 import { MAIN_LISTS } from '../src/rack/main-lists';
-import { unitsOf } from '../src/rack/units';
+import { plainUnits, unitsOf } from '../src/rack/units';
 import { isUsual, usualOf } from '../src/rack/usual';
 import { LAYER_SETTINGS } from '../src/rack/dials';
 import type { Layer, LayerKind } from '../src/shared/types';
@@ -42,4 +42,6 @@ test('a number is typed as it is shown, and 100 is a full bar', () => {
   assert.equal(unitsOf({ key: 'x', min: 0, max: 2, step: .01 }).show(2), '100');
   assert.equal(layer('transform.scale').show(1), '100%'); assert.equal(layer('transform.x').show(-1), '-50'); assert.equal(layer('transform.x').show(-0), '0'); assert.equal(layer('transform.x').parse('50'), 1);
   assert.equal(d('cathedral', 'rotation').parse('90°'), Number((Math.PI / 2).toFixed(7))); assert.equal(d('cathedral', 'cycles').parse('× 3'), 3); assert.equal(d('cathedral', 'cycles').parse(''), null);
+  const camera = (min: number, max: number, step: number, unit?: string) => plainUnits({ min, max, step, unit });
+  assert.equal(camera(0, 1, .01).show(.5), '50'); assert.equal(camera(0, 1, .01).parse('50'), .5); assert.equal(camera(1, 60, 1, ' s').show(30), '30 s'); assert.equal(camera(1, 60, 1, ' s').parse('45 s'), 45); assert.equal(camera(-180, 180, 1, '°').parse('-90°'), -90); assert.equal(camera(0, 3, .1, ' s').show(1.4), '1.4 s'); assert.equal(camera(0, 3, .1, ' s').parse(''), null);
 });

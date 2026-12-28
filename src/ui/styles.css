@@ -25,6 +25,9 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; }
+/* The words on the controls are not text to select: only what is typed is. */
+body { user-select: none; -webkit-user-select: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }
 button, input, select { font: inherit; }
 button { color: inherit; cursor: pointer; background: none; border: 0; }
 button:disabled { opacity: .4; cursor: not-allowed; }

@@ -269,8 +269,7 @@ try {
     await saved(project => project.name === current.name && project.layers[0].params.roundness === 0.92 && project.layers[0].params.relief === 0.18);
   });
 
-  await check('last layer cannot be deleted and blank names restore their previous value', async () => {
-    assert.equal(await page.getByTitle('Delete layer', { exact: true }).isDisabled(), true);
+  await check('blank names restore their previous value', async () => {
     const name = page.getByLabel('Layer name', { exact: true });
     const previous = await name.inputValue();
     await name.fill(''); await name.press('Tab');

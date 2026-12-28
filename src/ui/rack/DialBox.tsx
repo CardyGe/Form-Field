@@ -8,6 +8,7 @@ import type { Layer, MacroSlot } from '../../shared/types';
 import { accentOf } from './device-look';
 import { setDials, withDial } from './rack-store';
 import { EmptyDial, RackDial } from './RackDial';
+import { plainUnits } from '../../rack/units';
 import type { PanelSpec, PlainDial } from './PanelDevice';
 
 interface Props {
@@ -18,13 +19,12 @@ interface Props {
   /** The chosen setting while they are assigned, and where one that moves by itself is. `own`: the screen keeps the dials, one setting on each. */ rail: { target: string | null; own?: boolean; now(key: string): number | undefined };
 }
 
-const shown = (d: PlainDial) => `${d.step >= 1 ? Math.round(d.value) : Number(d.value.toFixed(2))}${d.unit?.trim() === '°' ? '°' : ''}`;
 function PlainBox({ spec, onStart, onEnd }: { spec: PanelSpec; onStart(): void; onEnd(): void }) {
   return <section className="rk-box plain" aria-label="Dials" style={{ '--dev': spec.accent } as CSSProperties}>
     <header><strong title={spec.name}>{spec.name}</strong></header>
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const d = spec.dials?.[i];
-      return d ? <RackDial key={`${spec.id} ${d.key}`} number={i + 1} label={d.label} knob={{ name: d.label, usual: (d.reset - d.min) / (d.max - d.min), zero: d.min < 0 && d.max > 0 ? -d.min / (d.max - d.min) : 0 }} read={shown(d)} at={(d.value - d.min) / (d.max - d.min)} step={d.step / (d.max - d.min)} moving={d.moving} asleep={d.asleep} onStart={onStart} onEnd={onEnd}
+      return d ? <RackDial key={`${spec.id} ${d.key}`} number={i + 1} label={d.label} knob={{ name: d.label, usual: (d.reset - d.min) / (d.max - d.min), zero: d.min < 0 && d.max > 0 ? -d.min / (d.max - d.min) : 0 }} read={plainUnits(d).show(d.value)} at={(d.value - d.min) / (d.max - d.min)} step={d.step / (d.max - d.min)} moving={d.moving} asleep={d.asleep} onStart={onStart} onEnd={onEnd}
         onTurn={at => d.set(snapPlain(d, at))} onReset={() => { onStart(); d.set(d.reset); onEnd(); }} /> : <EmptyDial key={i} number={i + 1} />;
     })}</div>
   </section>;
