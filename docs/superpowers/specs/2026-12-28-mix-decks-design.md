@@ -9,7 +9,15 @@ A fifth workspace, **Mix** (⌘5), with its own projector window.
                                    ├─ fader + blend ─ master effects × Hold ─ picture
     deck 2 (instrument + effects) ─┘
 
-The move it is built around: **Take hold** (the master effects rise over both), fader across while nobody can tell the decks apart, **Let go** (they fall to exactly nothing) and deck 2 stands there as it was made.
+The move it is built around: a master effect builds in over deck 1, the fader brings deck 2 in under the same effect, the effect leaves, and deck 2 stands there with only its own chain.
+
+## The bank
+Greg, later the same day: "build like an effects bank on the master channel, so both instruments are being affected by the same effect", built in slowly and then removed.
+
+- Eight pads. Each effect has its own way in (`Hands.pads`, 0 to 1), and `grip` (Hold) is over all of them: amount × pad × grip.
+- A pad moves over the chosen length and lands on the bar. Let go remembers what was in. A pad pressed after Let go comes in alone.
+- The first eight were chosen by eye at a quarter, half and full, and measured just off zero: each must build from nothing. Polar was left out because it jumps; Feedback drops its window, which cut to black.
+- A new effect stands ready, out, at the amount it works at.
 
 ## Taken from other tools
 - One effect section after the crossfader, on MASTER (DJM-A9, RMX-1000), and one large amount for it with a true zero.

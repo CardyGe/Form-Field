@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'work/verify-mix'), want = process.argv.slice(2);
 await fs.mkdir(out, { recursive: true });
-await build({ stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {MixRenderer} from './src/mix/MixRenderer';export {BLENDS} from './src/mix/mix';
+await build({ stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {MixRenderer} from './src/mix/MixRenderer';export {BLENDS} from './src/mix/mix';export {MixSession} from './src/mix/session';
 export {createProject,createLayer,applyPreset,PRESETS} from './src/core/project';export {FINISH_EFFECTS,addFinishEffect} from './src/ui/finish-rack';export {effectsLayer,effectsProject,defaultEffects,effectsDefinitions} from './src/live/effects';`, resolveDir: root, loader: 'ts' },
 bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'renderer.js'), logLevel: 'error' });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><body>');
@@ -53,6 +53,19 @@ try {
     }, [one, two]);
     say(rows.one.most <= 2, `${one}: deck 1 alone is as Create draws it`, rows.one); say(rows.two.most <= 2, `${two}: deck 2 alone is as Create draws it`, rows.two);
     say(rows.zero.most <= 1, 'effects at zero leave no trace', rows.zero); say(rows.held.mean > 1, 'effects at full take hold', rows.held); say(rows.letGo.most <= 1, 'let go, they are gone on the next frame', rows.letGo);
+  }
+  if (!want.length || want.includes('bank')) {
+    // A pad builds up: just off nothing its effect hardly shows, and all the way in it does.
+    const bank = await page.evaluate(async () => {
+      const k = globalThis.kit, W = 640, H = 360, canvas = document.createElement('canvas'), mix = new k.MixRenderer(canvas), session = new k.MixSession(), ids = session.bank(), rows = {}, clock = { t: 1000 };
+      mix.setDeck(0, k.look('medusa-bloom', 'a')); mix.setDeck(1, k.look('eye-amber', 'b')); mix.phases = [1, 2]; await k.settle(mix, k.frame(.5), W, H, clock); mix.setMaster(session.master);
+      // Still, except for the two that need a moving picture.
+      for (const id of ids) { const moves = id === 'mosh' || id === 'feedback', at = async n => { for (let i = 0; i < 40; i++) { mix.draw(k.frame(.5, { grip: 1, pads: { [id]: n } }), moves ? clock.t += 16 : clock.t, W, H); await k.pause(2); } mix.toCanvas(W, H); return k.pixels(canvas); };
+        const plain = moves ? null : await at(0); let full, off, tries = 0; // its shaders may still be being built
+        do { full = await at(1); if (moves) { mix.draw(k.frame(.5), clock.t, W, H); mix.toCanvas(W, H); } off = k.apart(full, plain ?? k.pixels(canvas)).mean; } while (off < 5 && ++tries < 20); rows[id] = { full: off, tries }; if (!moves) rows[id].start = k.apart(await at(.02), plain).mean; }
+      mix.dispose(); return rows;
+    });
+    for (const [id, row] of Object.entries(bank)) say(row.full > 5 && (row.start ?? 0) < 5, `${id} builds in from nothing`, row);
   }
   if (want.includes('stills')) for (const [one, two, ...fx] of [['medusa-bloom', 'eye-amber', 'liquid'], ['swarm-murmur', 'rose-field', 'mirror'], ['neon-knot', 'light-fan', 'feedback', 'glow'], ['lava-columns', 'hole-gargantua', 'lumaWarp']]) {
     const pictures = await page.evaluate(async ([one, two, fx]) => {

@@ -6,11 +6,13 @@ A local visual instrument studio for Apple Silicon Macs. Create looping liquid f
 
 Two decks, a crossfader, and effects over both (**⌘5**). Each deck has one look with its own effects. Click a look in the library and it loads on the deck nobody sees; drag it to choose the deck. **To Mix** in Create sends what you are making.
 
-The move: **Take hold** (`H`) and the master effects rise over the picture. **Mix to 2** (`Space`) takes the fader across. **Take hold** again lets go, and deck 2 is left exactly as you made it. Both moves last the beats you choose and land on the bar. **With fader** does the effects for you: gone at both ends, full in the middle.
+Under the fader is the **bank**: eight effects that work on both decks. Press a pad and its effect builds in over the beats you choose, landing on the bar; press it again and it leaves. Several can be in at once, and the slider under a pad is how strong it gets.
+
+The move: play deck 1, press **Liquid**, take the fader across (**Mix to 2**, `Space`), press **Liquid** again, and deck 2 is left exactly as you made it, with only its own effects. **Let go** (`H`) takes every effect out together and **Take hold** brings the same ones back. **With fader** does it for you: gone at both ends, full in the middle. Right-click a pad for its settings or to remove it; **+ Effect** fills the gap from the library.
 
 - **Blends:** Blend, Melt, Burn, Light, Zoom, Cut.
-- **Keys:** `Space` mix over, `H` hold, `1` `2` `3` bring up deck 1, deck 2 or the master effects, `⌘Z` undo.
-- **MIDImix:** master fader = crossfader, faders 1 and 2 = deck levels, fader 8 = Hold, Mute = master effects on and off, Rec Arm 1 = mix over, Rec Arm 8 = hold. The knobs play the open devices.
+- **Keys:** `Space` mix over, `H` hold, `⇧1`–`⇧8` the pads, `1` `2` `3` bring up deck 1, deck 2 or the master effects, `⌘Z` undo.
+- **MIDImix:** master fader = crossfader, faders 1 and 2 = deck levels, fader 8 = Hold, Mute 1–8 = the pads, Rec Arm 1 = mix over, Rec Arm 8 = hold. The knobs play the open devices.
 - It plays on while you work in Create, and opens on deck 1 with the effects let go.
 - Decks play instruments, not the camera or videos.
 
