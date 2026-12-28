@@ -112,7 +112,7 @@ export class FerroRenderer {
         float up=uFerroTilt*1.45;vec3 eye=vec3(0.,sin(up),cos(up))*uFerroNear,v=normalize(eye-vAt);
         // The mesh is coarser than the skin, so right at an outline a pixel can face away: turn it side-on, and let the edge light die before the last pixel.
         float turned=dot(n,v);if(turned<0.)n=normalize(n-v*turned);
-        float facing=clamp(turned,0.,1.),soft=clamp(.02+stagePixel(vGone,LENS)*(1.+h.z*uFerroSpikes*2.2),.02,.6);vec3 r=reflect(-v,n);soft=min(max(soft,length(fwidth(r))*.7),.8);
+        float facing=clamp(turned,0.,1.),soft=clamp(.02+stagePixel(vGone,LENS)*(1.+h.z*uFerroSpikes*2.2)/(facing*.85+.15),.02,.8);vec3 r=reflect(-v,n);
         float edge=pow(1.-facing,4.)*smoothstep(.0,.30,facing),deep=mix(1.,.16+.84*sqrt(h.y),h.z);
         vec3 c=room(r,soft)*(.42+.9*edge)*deep*(.12+.88*smoothstep(.02,.24,facing));
         if(uFerroOil>0.){float film=.5+.5*cos(TAU*(facing*1.6+h.y*.8));c+=hue5(facing*1.1+h.y*.35-uFerroCycle*uTime)*film*uFerroOil*(.12+.5*edge)*deep;}

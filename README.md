@@ -382,8 +382,8 @@ Five instruments with eight looks each. They close exactly with the loop, hold c
 
 - **Infinity:** neon round a mirrored solid, reflected for ever. *Cut* shaves the corners until a cube has become a diamond, and every step between is a whole solid. *Distance* under 1 puts you inside the mirrors, and *Dive* takes you in and out once a loop. *Lamps* hangs glowing balls inside.
 - **Ferrofluid:** black liquid metal pulled into spikes by magnets. *Body* is a ball, a pool or a tower. *Magnet power* is made to be linked to the bass, *Heat* lights a fire between the roots, and *Oil film* lays a rainbow over the black.
-- **Medusa:** glowing jellyfish. *Stroke* is made to be linked to the kick; everything that hangs from the bell repeats the stroke a moment later. *How many* turns one giant into a bloom, and *View* goes from underneath to overhead.
-- **Lightning:** *Scene* is a storm, a plasma globe, arcs from side to side, or a burst from the middle. *Linger* runs from a flash to bolts that burn until the next takes over. *Cloud* lights up from inside, and *Sea* mirrors the storm.
+- **Medusa:** living jellyfish, see-through and lit from behind. *Stroke* is made to be linked to the kick; everything that hangs from the bell repeats the stroke a moment later. *Heart* is a lamp inside the body. *How many* turns one giant into a bloom, and *View* goes from underneath to overhead.
+- **Lightning:** *Scene* is a storm, a plasma globe, arcs from side to side, or a burst from the middle. *Linger* runs from a flash to bolts that burn until the next takes over. *Cloud* is real depth of cloud with each strike shining inside it, and *Sea* catches the storm in broken glints.
 - **Swarm:** up to 160,000 sparks. *Form* and *Turns into* pick two of nine shapes and the swarm pours from one to the other. *Burst* is made to be linked to the kick, *Flow* to the highs. *Distance* under half puts you in the middle of it.
 
 Infinity is the heaviest of the five at 4K. Check Set warns when strikes, bursts, or light and magnet pulses pass three a second; it does not count live moves or sound links.
