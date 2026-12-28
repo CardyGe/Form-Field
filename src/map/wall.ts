@@ -69,7 +69,7 @@ export function applyMapMessage(state: WallState, value: unknown): WallState {
       if (held && held.revision === message.revision) return state;
       let project: Project;
       try { project = validateProject(message.project); } catch { return state; }
-      if (project.layers.length > MAX_SOURCE_LAYERS) return state;
+      if (!project.layers.length || project.layers.length > MAX_SOURCE_LAYERS) return state;
       const projects = new Map(state.projects);
       projects.set(message.id, { revision: message.revision, project });
       return { ...state, projects };

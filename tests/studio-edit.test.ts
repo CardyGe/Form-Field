@@ -46,6 +46,9 @@ test('a whole Studio editing session is one undo step in Map', () => {
   const refused = applyStudioEdit(state, 'src', big, false);
   assert.equal(refused.show, state.show);
   assert.equal(refused.refusal, 'too-many-layers');
+  // Create's own composition can stand empty; nothing a show plays can.
+  const empty = applyStudioEdit(state, 'src', { ...edits[2], layers: [] }, false);
+  assert.equal(empty.show, state.show); assert.equal(empty.refusal, 'bad-composition');
 });
 
 // ---- Create edits the show's looks (shared looks library, Task 7) ----

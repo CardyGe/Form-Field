@@ -43,6 +43,7 @@
   .rack-layout:not(.focus-preview) .center-panel > .left-panel { grid-area: 2 / 1; min-width: 0; margin: 4px 4px 0 0; padding: 0 2px 0 8px; }
   /* The full list opens upward, over the picture, which keeps its size. */
   .rack-layout.layers-expanded:not(.focus-preview) .center-panel > .left-panel { z-index: 7; align-self: end; width: 500px; max-width: 45vw; padding: 5px 6px 5px 8px; box-shadow: 0 0 0 4px var(--rl-ground); }
+  .rack-layout.layers-expanded:not(.focus-preview) .toast { bottom: calc(192px + var(--foot-h, 0px)); }
   .rack-layout:not(.focus-preview) .center-panel > .transport { grid-area: 2 / 2; height: auto; min-height: 0; }
   .rack-layout:not(.focus-preview) .center-panel:has(> .viewer-toolbar) { grid-template-rows: 36px minmax(0, 1fr) 34px; }
   .rack-layout:not(.focus-preview) .center-panel > .viewer-toolbar { grid-area: 1 / 1 / 2 / -1; }

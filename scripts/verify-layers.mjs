@@ -31,7 +31,14 @@ try {
     assert.equal(await now(), .5); assert.equal(await row(second).locator('output').textContent(), '50%'); await undo(); assert.equal(await now(), 1, 'more than one step to undo');
   });
   await check('blending is a menu', async () => { await row(second).getByRole('combobox').selectOption('screen'); assert.equal((await project()).layers[1].blend, 'screen'); assert.equal(await row(second).locator('.layer-blend span').textContent(), 'Screen'); });
-  await check('nothing in the open list is cut or under 24 px', async () => { for (const [w, h] of [[1512, 900], [1280, 720]]) { await r.size(w, h); const bad = await page.evaluate(() => [...document.querySelectorAll('.layer-row strong, .layer-blend span, .layer-row output')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent).concat([...document.querySelectorAll('.layer-row button')].filter(e => e.offsetWidth < 24 || e.offsetHeight < 28).map(e => e.title))); assert.deepEqual(bad, [], `${w}`); } await r.size(1512, 900); });
+  await check('nothing in the open list is cut or under 28 px', async () => { for (const [w, h] of [[1512, 900], [1280, 720]]) { await r.size(w, h); const bad = await page.evaluate(() => [...document.querySelectorAll('.layer-row strong, .layer-blend span, .layer-row output')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent).concat([...document.querySelectorAll('.layer-row button')].filter(e => e.offsetWidth < 28 || e.offsetHeight < 28).map(e => e.title))); assert.deepEqual(bad, [], `${w}`); } await r.size(1512, 900); });
+  await check('with four layers in the open list, what the app says covers none of it', async () => {
+    await page.evaluate(l => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: [...p.layers, l] })), model.createLayer('surface'));
+    for (const [w, h] of [[1512, 900], [1280, 720]]) { await r.size(w, h); await page.waitForTimeout(150); const copy = page.locator('.layer-row').first(); await copy.click({ button: 'right', position: { x: 60, y: 14 } }); await page.getByRole('menuitem', { name: /^Delete/ }).click(); await page.locator('.toast').waitFor(); await undo();
+      const covered = await page.evaluate(() => { const box = document.querySelector('.toast')?.getBoundingClientRect(), hidden = [...document.querySelectorAll('.layer-row button, .layer-row input, .layer-row select')].filter(e => { const b = e.getBoundingClientRect(), on = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return on !== e && !e.contains(on); }).map(e => e.title || e.ariaLabel); return { said: !!box, rows: document.querySelectorAll('.layer-row').length, hidden }; });
+      assert.deepEqual(covered, { said: true, rows: 4, hidden: [] }, `${w}`); }
+    await undo(); await r.size(1512, 900); assert.equal((await project()).layers.length, 3);
+  });
   await check('four chips fit beside the timeline at 1280, in line and readable', async () => {
     await page.locator('.layer-panel-toggle').click(); await page.evaluate(l => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: [...p.layers, l] })), model.createLayer('surface')); await r.size(1280, 720); await page.waitForTimeout(200); await r.shot('chips');
     const c = await page.evaluate(() => { const list = document.querySelector('.layer-list'), bar = document.querySelector('.left-panel').getBoundingClientRect(); return { over: list.scrollWidth - list.clientWidth, off: [...list.children].map(e => { const b = e.getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - bar.top - bar.height / 2); }), names: [...list.querySelectorAll('strong')].map(e => e.clientWidth) }; });
@@ -44,6 +51,15 @@ try {
     assert.equal(await kinds(), ''); await page.waitForTimeout(400); await r.shot('empty'); assert.ok(await page.getByText('No layers. Pick an instrument in the library.').isVisible()); assert.ok(await page.getByRole('button', { name: 'Export', exact: true }).isDisabled());
     await page.locator('aside.lib').getByRole('button', { name: 'Try Surface', exact: true }).click(); await page.waitForTimeout(300); assert.equal((await project()).layers.length, 1);
     await undo(); assert.equal(await kinds(), ''); await undo(); assert.equal(await kinds(), 'cathedral');
+  });
+  await check('with no layers every screen, key and list still works, and it opens again empty', async () => {
+    await row(first).getByRole('button', { name: `Delete ${first}` }).click(); assert.equal(await kinds(), '');
+    const go = async tab => { await page.locator('.tb-tabs').getByRole('button', { name: tab }).click(); await page.waitForTimeout(500); };
+    for (const tab of ['Camera', 'Map', 'Perform', 'Create']) await go(tab);
+    for (const key of ['f', 'f', 'i', 'i', 'l', 'l', 'v', 'Space', 'Space', 'Delete', 'Backspace', 'Meta+d', 'Meta+e']) { await page.keyboard.press(key); await page.waitForTimeout(80); }
+    await page.locator('aside.lib').getByRole('button', { name: 'Effects', exact: true }).click(); await page.waitForTimeout(300); assert.ok(await page.getByText('Add a layer first.').isVisible()); assert.equal(await kinds(), '');
+    await page.waitForTimeout(1500); await page.reload(); await page.getByText('Export engine ready', { exact: true }).waitFor(); await page.waitForTimeout(500); assert.equal(await kinds(), '', 'it did not open empty'); assert.ok(await page.getByText('No layers. Pick an instrument in the library.').isVisible());
+    await page.locator('aside.lib').getByRole('button', { name: 'Presets', exact: true }).click(); await page.waitForTimeout(400); await page.locator('aside.lib').getByText('Neon Shutters', { exact: true }).click(); await page.waitForTimeout(400); assert.equal((await project()).layers.length, 1);
   });
   await check('no words can be selected on any screen, only what is typed', async () => {
     for (const tab of ['Create', 'Camera', 'Map', 'Perform']) { await page.locator('.tb-tabs').getByRole('button', { name: tab }).click(); await page.waitForTimeout(700); assert.equal(await picks(), 0, tab); await page.keyboard.press('Meta+a'); assert.equal(await page.evaluate(() => String(getSelection()).length), 0, `${tab}, ⌘A`); }
