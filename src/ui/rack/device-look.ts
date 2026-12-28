@@ -26,7 +26,7 @@ const HUES: Record<string, number | undefined> = {
   mosh: 25, vhs: 265, drop: 205, crt: 140, jpeg: 85, databend: 345,
 };
 /** Hues that come near each other over the groups differ by how light and how full they are. */
-const PALE = new Set(['glow', 'mirror', 'shatter', 'print', 'flat', 'maze', 'rain', 'cutup', 'time']);
+const PALE = new Set(['chrome', 'led', 'shatter', 'print', 'flat', 'maze', 'rain', 'cutup', 'time']);
 const DEEP = new Set(['tone', 'gradient', 'split', 'neon', 'rays', 'bokeh', 'liquid', 'strata', 'chars', 'track', 'mosh', 'vhs', 'drop', 'crt', 'databend']);
 export const faceOf = (layer: Layer, device: DeviceId): Face | undefined => FACES[device === 'src' ? layer.kind : device];
 /** None for the layer: only what makes or changes the picture has a colour. */
@@ -34,6 +34,6 @@ export function accentOf(layer: Layer, device: DeviceId): string | undefined {
   if (device === 'layer') return undefined;
   const hue = HUES[device];
   // Yellow and lime are only themselves when they are light.
-  if (hue !== undefined) return `oklch(${PALE.has(device) ? '.88 .06' : DEEP.has(device) ? '.72 .15' : hue >= 70 && hue <= 130 ? '.87 .13' : '.8 .13'} ${hue})`;
+  if (hue !== undefined) return `oklch(${PALE.has(device) ? '.88 .075' : DEEP.has(device) ? '.72 .15' : hue >= 70 && hue <= 130 ? '.87 .13' : '.8 .13'} ${hue})`;
   return faceOf(layer, device)?.accent ?? paletteAccent(layer.palette);
 }

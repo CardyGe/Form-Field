@@ -42,7 +42,8 @@ function SliderValue({ label, value, min, max, step, text, disabled, onChange }:
 }
 
 /** What a half-width bar says where the full name would be cut off. */
-const SHORT: Record<string, string> = { 'Movement response': 'Movement', 'Ignore still objects': 'Ignore still', 'Time between poses': 'Pose spacing' };
+const SHORT: Record<string, string> = { 'Movement response': 'Movement', 'Ignore still objects': 'Ignore still', 'Time between poses': 'Pose spacing',
+  'Charge and release': 'Charge', 'Merge distance': 'Merge range', 'Throw sensitivity': 'Throw feel', 'Release strength': 'Release', 'Crowd threshold': 'Crowd size', 'Camera left / right': 'Left / right', 'Camera up / down': 'Up / down', 'Inner stripe width': 'Inner stripe', 'Reflection angle': 'Reflection' };
 /** reset: what a double-click goes back to. */
 export function Slider({ label, short, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; /** What the bar says, where a heading says the rest. */ short?: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
   const toReset = () => { if (!disabled && value !== reset) onChange(reset); };

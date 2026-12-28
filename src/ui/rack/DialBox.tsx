@@ -25,7 +25,7 @@ function PlainBox({ spec, onStart, onEnd }: { spec: PanelSpec; onStart(): void; 
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const d = spec.dials?.[i];
       return d ? <RackDial key={`${spec.id} ${d.key}`} number={i + 1} label={d.label} knob={{ name: d.label, usual: (d.reset - d.min) / (d.max - d.min), zero: d.min < 0 && d.max > 0 ? -d.min / (d.max - d.min) : 0 }} read={shown(d)} at={(d.value - d.min) / (d.max - d.min)} step={d.step / (d.max - d.min)} moving={d.moving} asleep={d.asleep} onStart={onStart} onEnd={onEnd}
-        onTurn={at => d.set(snapPlain(d, at))} onReset={() => { onStart(); d.set(d.reset); onEnd(); }} /> : <EmptyDial key={i} number={i + 1} knob />;
+        onTurn={at => d.set(snapPlain(d, at))} onReset={() => { onStart(); d.set(d.reset); onEnd(); }} /> : <EmptyDial key={i} number={i + 1} />;
     })}</div>
   </section>;
 }
@@ -56,7 +56,7 @@ function LayerBox({ layer, device, title, sets, mapping, onMapping, edit, onStar
       return state ? <RackDial key={`${layer.id} ${device} ${i} ${state.targets[0].d.key}`} number={i + 1} label={state.label} read={state.read} at={state.at} step={state.step} knob={knobOf(state)} moving={state.targets.some(t => fixed(layer, t.d.key))} asleep={state.asleep} chosen={mapping === i} onChoose={choose} onStart={onStart} onEnd={onEnd}
         onTurn={(at, fine) => edit(l => { const now = dialState(l, device, dials[i]); return now ? turnDial(l, now, at, fine) : l; })}
         onReset={() => act(l => state.targets.reduce((to, t) => writeSetting(to, t.device, t.d.key, usualOf(l, t.d.key)), l))} />
-          : <EmptyDial key={i} number={i + 1} knob chosen={mapping === i} onChoose={choose} />;
+          : <EmptyDial key={i} number={i + 1} chosen={mapping === i} onChoose={choose} />;
     })}</div>
     {mapping !== null ? rail.own ? <footer><span>Press a setting to put it on or take it off</span></footer> : <TargetFoot layer={layer} device={device} dials={dials} dial={mapping} target={rail.target} /> : <footer>{device !== 'layer' && MACRO_SLOTS.map(s => { const filled = !!snapshotOf(layer, device, s);
       return <button key={s} type="button" className={`rk-slot${filled ? ' filled' : ''}`} aria-label={`Snapshot ${s}`} aria-description={filled ? 'Stored' : 'Empty'}

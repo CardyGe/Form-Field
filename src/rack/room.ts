@@ -47,6 +47,8 @@ export function railRoom({ width, dials, add, devices, open: wanted, keep = fals
   const column = units ? Math.min(RAIL.most, Math.max(RAIL.least, across / units)) : RAIL.least;
   return { column, open, two, faces, extra, options, across, free: Math.max(0, across - units * column), scrolls: forced || across < units * RAIL.least };
 }
+/** Where a carried device lands: its place among the ones that can move, by the middle of each. */
+export const dropPlace = (middles: readonly number[], x: number): number => middles.filter(middle => middle < x).length;
 /** The columns behind an open All, side by side in the room there is. Where they don't all fit the last one in view is cut through, so it is plain there are more. */
 export function waitingWidth(columns: number, free: number, width: number): number {
   if (!columns) return 0;

@@ -216,7 +216,10 @@
   .rl-panel :is(.map-toggles, .live-starts, .button-row, .map-layer-chips, .installation-pace) button { flex: 1 1 auto; min-width: 0; height: 28px; min-height: 0; margin: 0; padding: 0 5px; overflow: hidden; border: 0; border-radius: 3px; background: var(--rl-edge); color: var(--ff-text); font: 500 12px var(--ff-font); text-align: center; text-overflow: ellipsis; white-space: nowrap; display: block; }
   .rl-panel :is(.map-toggles, .live-starts, .button-row, .map-layer-chips, .installation-pace) button:hover:not(:disabled, .on, .is-on, [aria-pressed="true"]) { background: var(--rl-track); }
   .rl-panel :is(.map-toggles, .live-starts, .map-layer-chips, .installation-pace) button:is(.on, .is-on, [aria-pressed="true"]), .rl-panel .map-choose { background: var(--ff-text) !important; color: var(--rl-ground) !important; }
-  .rl-panel .live-starts { flex-wrap: wrap; }
+  .rl-panel .live-starts { flex-flow: row wrap; }
+  .rl-panel .installation-pace button { padding: 0 2px; font-size: 11px; }
+  .rl-panel .installation-row > span { display: inline; }
+  .rl-panel .parameter-reset { display: none; }
   .rl-panel .live-swatches { display: flex; gap: 2px; height: 34px; margin: 0; padding: 4px 0 6px; break-inside: avoid; }
   .rl-panel .live-swatches i { flex: 1; height: auto; border: 0; border-radius: 2px; }
   .rl-panel .live-note, .rl-panel [data-group="Finding people"] .live-status[data-tone="ok"] { display: none; }
