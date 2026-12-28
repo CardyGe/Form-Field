@@ -8,7 +8,7 @@ export const UNSEEN: Share = { scale: 1 / 3, every: 3 };
 const ALONE: readonly Share[] = [{ scale: 1, every: 1 }, { scale: .75, every: 1 }, { scale: .6, every: 1 }, { scale: .5, every: 1 }];
 const TOGETHER: readonly Share[] = [{ scale: .75, every: 1 }, { scale: .6, every: 1 }, { scale: .6, every: 2 }, { scale: .5, every: 2 }];
 /** Frames looked at together, and how many of them late means it is too much. */
-const WINDOW = 20, LATE = 4;
+const WINDOW = 20, LATE = 3;
 
 /** What is on screen now, and so what a late frame says something about. */
 export interface Scene { seen: readonly [boolean, boolean]; /** Master effects are in. */ treated: boolean; /** A look is being got ready: frames may come late for that alone. */ loading: boolean }
