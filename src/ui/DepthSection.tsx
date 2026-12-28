@@ -39,6 +39,139 @@ const PARTS: Record<string, [string, string[]][]> = {
     ['Light', ['domeSplit', 'domeFilm', 'domeShimmer', 'domeRim']],
     ['Motion', ['domeHits', 'domeLife', 'domeBurst']],
   ],
+  auraAmount: [
+    ['Lines', ['auraForm', 'auraSide', 'auraGap', 'auraWidth', 'auraReach']],
+    ['Shape', ['auraFrom', 'auraSmooth', 'auraWave']],
+    ['Light', ['auraColour', 'auraGlow', 'auraPicture']],
+    ['Motion', ['auraRuns']],
+  ],
+  laserAmount: [
+    ['Beams', ['laserForm', 'laserCount', 'laserSpread', 'laserWidth']],
+    ['Light', ['laserLight', 'laserSmoke', 'laserColour', 'laserFollow', 'laserPicture']],
+    ['Motion', ['laserSweep', 'laserWave', 'laserSweeps']],
+  ],
+  sparkAmount: [
+    ['Sparks', ['sparkForm', 'sparkMany', 'sparkSize', 'sparkTail']],
+    ['Light', ['sparkFrom', 'sparkColour', 'sparkGlow', 'sparkPicture']],
+    ['Motion', ['sparkTravel', 'sparkWind', 'sparkLives', 'sparkBlink']],
+  ],
+  vapourAmount: [
+    ['Smoke', ['vapourLength', 'vapourCurl', 'vapourScale', 'vapourWisps', 'vapourAngle']],
+    ['Light', ['vapourFrom', 'vapourLight', 'vapourTint', 'vapourPicture']],
+    ['Motion', ['vapourRuns']],
+  ],
+  scanAmount: [
+    ['Sweep', ['scanForm', 'scanCount', 'scanAngle', 'scanTrail', 'scanKick']],
+    ['Light', ['scanLight', 'scanWidth', 'scanWires', 'scanColour', 'scanRest']],
+    ['Motion', ['scanRuns']],
+  ],
+  blobAmount: [
+    ['Glass', ['blobForm', 'blobCount', 'blobSize', 'blobMerge', 'blobBevel']],
+    ['Lens', ['blobBend', 'blobZoom', 'blobFrost', 'blobSplit']],
+    ['Light', ['blobShine', 'blobPicture']],
+    ['Motion', ['blobDrift', 'blobTurns']],
+  ],
+  grateAmount: [
+    ['Glasses', ['grateForm', 'grateSpokes', 'grateReach', 'grateLength', 'grateOrders', 'grateTurn']],
+    ['Light', ['grateFrom', 'grateLight', 'gratePure', 'gratePicture']],
+    ['Motion', ['grateTurns', 'grateBreath']],
+  ],
+  sinkAmount: [
+    ['Hole', ['sinkCount', 'sinkSize', 'sinkPull', 'sinkSwirl', 'sinkX', 'sinkY']],
+    ['Light', ['sinkRing', 'sinkDisc', 'sinkSplit']],
+    ['Motion', ['sinkOrbit', 'sinkTurns', 'sinkSpins']],
+  ],
+  refoldAmount: [
+    ['Folds', ['refoldForm', 'refoldDepth', 'refoldTurn', 'refoldShift', 'refoldGrow', 'refoldZoom']],
+    ['Light', ['refoldLine', 'refoldShade']],
+    ['Motion', ['refoldSway', 'refoldSways', 'refoldTurns']],
+  ],
+  hyperAmount: [
+    ['Tiles', ['hyperForm', 'hyperSides', 'hyperMeet', 'hyperZoom', 'hyperTurn']],
+    ['Light', ['hyperLine', 'hyperFlip', 'hyperFade']],
+    ['Motion', ['hyperDrift', 'hyperDrifts', 'hyperTurns']],
+  ],
+  smearAmount: [
+    ['Stretch', ['smearForm', 'smearAt', 'smearAngle', 'smearTwist']],
+    ['Wave', ['smearWave', 'smearScale']],
+    ['Light', ['smearSheen', 'smearFade']],
+    ['Motion', ['smearSway', 'smearSways', 'smearRuns']],
+  ],
+  vaultAmount: [
+    ['Rings', ['vaultForm', 'vaultCount', 'vaultTurn', 'vaultZoom']],
+    ['Centre', ['vaultX', 'vaultY']],
+    ['Light', ['vaultDepth', 'vaultLine']],
+    ['Motion', ['vaultMove', 'vaultSwing', 'vaultLag', 'vaultTurns']],
+  ],
+  extrudeAmount: [
+    ['Blocks', ['extrudeForm', 'extrudeDepth', 'extrudeFrom', 'extrudeSmooth', 'extrudeAngle', 'extrudeTwist', 'extrudeX', 'extrudeY']],
+    ['Light', ['extrudeSide', 'extrudeFill', 'extrudeBack', 'extrudeFade']],
+    ['Bands', ['extrudeRib', 'extrudeRibs', 'extrudeRuns']],
+    ['Motion', ['extrudeSway', 'extrudeTurns']],
+  ],
+  wrapAmount: [
+    ['Solid', ['wrapForm', 'wrapSize', 'wrapRepeat', 'wrapRelief']],
+    ['Pose', ['wrapTilt', 'wrapLean', 'wrapTurn']],
+    ['Light', ['wrapShade', 'wrapShine', 'wrapRim', 'wrapBehind']],
+    ['Motion', ['wrapSpins', 'wrapSlides', 'wrapSway']],
+  ],
+  terrainAmount: [
+    ['Land', ['terrainForm', 'terrainHeight', 'terrainScale', 'terrainSmooth', 'terrainLines']],
+    ['View', ['terrainTilt', 'terrainNear']],
+    ['Light', ['terrainGlow', 'terrainShade', 'terrainFog', 'terrainSky']],
+    ['Motion', ['terrainRuns', 'terrainSway']],
+  ],
+  chamberAmount: [
+    ['Room', ['chamberForm', 'chamberDepth', 'chamberLens', 'chamberStretch', 'chamberTwist', 'chamberX', 'chamberY']],
+    ['Light', ['chamberEdge', 'chamberFrame', 'chamberShade', 'chamberFog']],
+    ['Motion', ['chamberRuns', 'chamberTurns', 'chamberSway', 'chamberSways']],
+  ],
+  flightAmount: [
+    ['Sheets', ['flightSheets', 'flightDepth', 'flightSize', 'flightTwist', 'flightScatter']],
+    ['Light', ['flightFrom', 'flightEdge', 'flightFog', 'flightPicture']],
+    ['Motion', ['flightRuns', 'flightSway']],
+  ],
+  lakeAmount: [
+    ['Water', ['lakeForm', 'lakeLine', 'lakeRipple', 'lakeScale', 'lakeRings']],
+    ['Light', ['lakeLight', 'lakeFade', 'lakeBlur', 'lakeTint', 'lakeGlint']],
+    ['Motion', ['lakeRuns', 'lakeDrops']],
+  ],
+  furAmount: [
+    ['Coat', ['furLength', 'furFine', 'furBright', 'furClump', 'furComb']],
+    ['Light', ['furShine', 'furShade']],
+    ['Wind', ['furWind', 'furGusts', 'furAngle', 'furRuns']],
+  ],
+  weaveAmount: [
+    ['Thread', ['weaveForm', 'weaveCount', 'weaveThick', 'weaveFibre']],
+    ['Light', ['weaveShade', 'weaveShine', 'weaveCloth']],
+    ['Motion', ['weaveLoose', 'weaveRuns', 'weaveTurns']],
+  ],
+  burnAmount: [
+    ['Holes', ['burnFrom', 'burnScale', 'burnRough', 'burnFollow', 'burnLeft']],
+    ['Fire', ['burnForm', 'burnRim', 'burnHeat', 'burnAsh', 'burnChar']],
+    ['Motion', ['burnSwing', 'burnTurns', 'burnFlicker', 'burnRuns']],
+  ],
+  joltAmount: [
+    ['Breaks', ['joltSlices', 'joltBlocks', 'joltSize', 'joltShift', 'joltStretch']],
+    ['Look', ['joltSplit', 'joltInvert', 'joltLines']],
+    ['Timing', ['joltHits', 'joltHold', 'joltSteps', 'joltChance']],
+  ],
+  aerialAmount: [
+    ['Echoes', ['aerialGhost', 'aerialGhosts']],
+    ['Hold', ['aerialBend', 'aerialSkew', 'aerialRoll', 'aerialRolls']],
+    ['Look', ['aerialSnow', 'aerialRainbow', 'aerialColour', 'aerialHum', 'aerialSoft']],
+  ],
+  meterAmount: [
+    ['Monitor', ['meterForm', 'meterHeight', 'meterFine', 'meterFlip', 'meterMirror', 'meterInner']],
+    ['Light', ['meterLight', 'meterColour', 'meterGlow', 'meterGrid', 'meterPicture']],
+    ['Motion', ['meterTurns']],
+  ],
+  wobbAmount: [
+    ['Field', ['wobbForm', 'wobbForce', 'wobbWaves']],
+    ['Tube', ['wobbLines', 'wobbWidth', 'wobbColour', 'wobbGlow']],
+    ['Light', ['wobbPile', 'wobbSplit', 'wobbPicture']],
+    ['Motion', ['wobbRuns']],
+  ],
 };
 
 /** The controls of any effect made only of sliders and choices: the Depth family and those of rendering/extras. */

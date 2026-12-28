@@ -2,12 +2,13 @@
  * The rules of the effects in ./extras: which are on, which of their settings apply and what the choices are called. Every one is
  * a function of the picture and the loop phase alone, so any frame draws the same however it is reached, and loops close exactly.
  */
-import { ARC_PARAMETERS, BLOCKS_PARAMETERS, BOKEH_PARAMETERS, CHROME_PARAMETERS, CUTUP_PARAMETERS, DOME_PARAMETERS, MAZE_PARAMETERS, PUNCH_PARAMETERS, RAIN_PARAMETERS, SHATTER_PARAMETERS, TRACK_PARAMETERS } from '../core/extra-finishing';
+import { AURA_PARAMETERS, LASER_PARAMETERS, SPARK_PARAMETERS, VAPOUR_PARAMETERS, SCAN_PARAMETERS, BLOB_PARAMETERS, GRATE_PARAMETERS, SINK_PARAMETERS, WATER_PARAMETERS, DEFOCUS_PARAMETERS, REFOLD_PARAMETERS, HYPER_PARAMETERS, SMEAR_PARAMETERS, VAULT_PARAMETERS, EXTRUDE_PARAMETERS, WRAP_PARAMETERS, TERRAIN_PARAMETERS, CHAMBER_PARAMETERS, FLIGHT_PARAMETERS, LAKE_PARAMETERS, SILK_PARAMETERS, FUR_PARAMETERS, BRUSH_PARAMETERS, WEAVE_PARAMETERS, BURN_PARAMETERS, JOLT_PARAMETERS, AERIAL_PARAMETERS, CIRCUIT_PARAMETERS, METER_PARAMETERS, WOBB_PARAMETERS, ARC_PARAMETERS, BLOCKS_PARAMETERS, BOKEH_PARAMETERS, CHROME_PARAMETERS, CUTUP_PARAMETERS, DOME_PARAMETERS, MAZE_PARAMETERS, PUNCH_PARAMETERS, RAIN_PARAMETERS, SHATTER_PARAMETERS, TRACK_PARAMETERS } from '../core/extra-finishing';
 import { moves } from '../react/links';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
 type Shown = Pick<Layer, 'kind' | 'params' | 'modulations' | 'links'>;
-export type ExtraId = 'maze' | 'chrome' | 'blocks' | 'arc' | 'bokeh' | 'cutup' | 'shatter' | 'rain' | 'dome' | 'track' | 'punch';
+export type ExtraId = 'maze' | 'chrome' | 'blocks' | 'arc' | 'bokeh' | 'cutup' | 'shatter' | 'rain' | 'dome' | 'track' | 'punch'
+  | 'aura' | 'laser' | 'spark' | 'vapour' | 'scan' | 'blob' | 'grate' | 'sink' | 'water' | 'defocus' | 'refold' | 'hyper' | 'smear' | 'vault' | 'extrude' | 'wrap' | 'terrain' | 'chamber' | 'flight' | 'lake' | 'silk' | 'fur' | 'brush' | 'weave' | 'burn' | 'jolt' | 'aerial' | 'circuit' | 'meter' | 'wobb';
 export interface Extra {
   id: ExtraId; label: string; keys: string[];
   /** Early ones remake the layer's picture; late ones move or cover the finished picture, still behind a VHS or CRT. */
@@ -24,12 +25,42 @@ export const EXTRAS: readonly Extra[] = [
   effect('blocks', 'Blocks', BLOCKS_PARAMETERS, { needs: { blocksTurns: ['blocksSway'], blocksWaves: ['blocksWave'] } }),
   effect('arc', 'Electric', ARC_PARAMETERS),
   effect('bokeh', 'Bokeh', BOKEH_PARAMETERS, { needs: { bokehTurn: ['bokehShape', 1, 2, 3, 4] } }),
+  effect('refold', 'Fractal mirror', REFOLD_PARAMETERS, { needs: { refoldSways: ['refoldSway'] } }),
+  effect('hyper', 'Infinite tiles', HYPER_PARAMETERS, { needs: { hyperDrifts: ['hyperDrift'], hyperTurns: ['hyperForm', 0, 1] } }),
+  effect('smear', 'Pixel stretch', SMEAR_PARAMETERS, { needs: { smearAngle: ['smearForm', 0, 1], smearSways: ['smearSway'] } }),
+  effect('vault', 'Turning rings', VAULT_PARAMETERS, { needs: { vaultSwing: ['vaultMove', 0, 2] } }),
+  effect('extrude', 'Extrude', EXTRUDE_PARAMETERS, { needs: { extrudeAngle: ['extrudeForm', 1], extrudeTwist: ['extrudeForm', 2], extrudeX: ['extrudeForm', 0, 2], extrudeY: ['extrudeForm', 0, 2], extrudeRibs: ['extrudeRib'], extrudeRuns: ['extrudeRib'], extrudeTurns: ['extrudeSway'] } }),
+  effect('wrap', 'Solid', WRAP_PARAMETERS),
+  effect('terrain', 'Landscape', TERRAIN_PARAMETERS, { needs: { terrainLines: ['terrainForm', 1, 2] } }),
+  effect('chamber', 'Room', CHAMBER_PARAMETERS, { needs: { chamberDepth: ['chamberForm', 0], chamberTwist: ['chamberForm', 1, 2, 3, 4], chamberFrame: ['chamberForm', 1, 2, 3, 4], chamberSways: ['chamberSway'] } }),
+  effect('flight', 'Fly-through', FLIGHT_PARAMETERS),
+  effect('silk', 'Silk', SILK_PARAMETERS, { needs: { silkSway: ['silkForm', 0, 2] } }),
+  effect('fur', 'Fur', FUR_PARAMETERS, { needs: { furRuns: ['furGusts'] } }),
+  effect('brush', 'Oil paint', BRUSH_PARAMETERS),
+  effect('weave', 'Threads', WEAVE_PARAMETERS, { needs: { weaveRuns: ['weaveLoose'] } }),
+  effect('aura', 'Halo lines', AURA_PARAMETERS),
+  effect('spark', 'Sparks', SPARK_PARAMETERS),
+  effect('vapour', 'Smoke', VAPOUR_PARAMETERS),
+  effect('laser', 'Lasers', LASER_PARAMETERS),
   effect('cutup', 'Cut-up', CUTUP_PARAMETERS, { late: true, needs: { cutupZoom: ['cutupInside', 0, 4], cutupLight: ['cutupLine'] } }),
   effect('shatter', 'Shatter', SHATTER_PARAMETERS, { late: true, needs: { shatterReturn: ['shatterHits'] } }),
   effect('rain', 'Rain on glass', RAIN_PARAMETERS, { late: true, needs: { rainFalls: ['rainRun'] } }),
   effect('dome', 'Prism dome', DOME_PARAMETERS, { late: true, needs: { domeLife: ['domeHits'], domeBurst: ['domeHits'] } }),
   effect('track', 'Tracker', TRACK_PARAMETERS, { late: true }),
   effect('punch', 'Punch', PUNCH_PARAMETERS, { late: true, needs: { punchHold: ['punchHits'] } }),
+  effect('burn', 'Burn', BURN_PARAMETERS, { late: true, needs: { burnTurns: ['burnSwing'] } }),
+  effect('blob', 'Liquid glass', BLOB_PARAMETERS, { late: true, needs: { blobTurns: ['blobDrift'] } }),
+  effect('sink', 'Black hole', SINK_PARAMETERS, { late: true, needs: { sinkTurns: ['sinkOrbit'], sinkSpins: ['sinkDisc'] } }),
+  effect('water', 'Underwater', WATER_PARAMETERS, { late: true }),
+  effect('lake', 'Reflection', LAKE_PARAMETERS, { late: true, needs: { lakeDrops: ['lakeRings'] } }),
+  effect('grate', 'Rave glasses', GRATE_PARAMETERS, { late: true }),
+  effect('defocus', 'Blur', DEFOCUS_PARAMETERS, { late: true, needs: { defocusX: ['defocusForm', 1, 2, 4], defocusY: ['defocusForm', 1, 2, 4], defocusAngle: ['defocusForm', 3, 4], defocusKeep: ['defocusForm', 1, 2, 4], defocusSway: ['defocusForm', 1, 2, 4], defocusTurns: ['defocusSway'] } }),
+  effect('scan', 'Scanner', SCAN_PARAMETERS, { late: true, needs: { scanAngle: ['scanForm', 0, 1] } }),
+  effect('wobb', 'Magnets', WOBB_PARAMETERS, { late: true, needs: { wobbWaves: ['wobbForm', 0, 2, 3] } }),
+  effect('circuit', 'Circuit bend', CIRCUIT_PARAMETERS, { late: true }),
+  effect('meter', 'Waveform', METER_PARAMETERS, { late: true, needs: { meterMirror: ['meterForm', 0, 1, 2], meterInner: ['meterForm', 3], meterTurns: ['meterForm', 3], meterColour: ['meterForm', 0, 3] } }),
+  effect('jolt', 'Glitch', JOLT_PARAMETERS, { late: true }),
+  effect('aerial', 'Bad signal', AERIAL_PARAMETERS, { late: true, needs: { aerialGhosts: ['aerialGhost'], aerialRolls: ['aerialRoll'] } }),
 ];
 export const EXTRA_OF = Object.fromEntries(EXTRAS.map(e => [e.id, e])) as Record<ExtraId, Extra>;
 
@@ -46,6 +77,34 @@ export const EXTRA_CHOICES: Record<string, string[]> = {
   trackMark: ['Boxes', 'Corners', 'Crosses', 'Rings'],
   trackInside: ['Nothing', 'Flipped colours', 'Close-up', 'Big pixels', 'Cut-out'],
   trackColour: ['White', 'Picture', 'Palette'],
+  auraForm: ['Lines', 'Bands', 'Paper'],
+  auraSide: ['Outside', 'Inside', 'Both'],
+  auraColour: ['Picture', 'White', 'Palette', 'Rainbow'],
+  laserForm: ['Fan', 'Crossed', 'Ceiling', 'Burst', 'Sheet'],
+  laserColour: ['Picture', 'Palette', 'Green', 'Ice'],
+  sparkForm: ['Rise', 'Fall', 'Burst', 'Drift'],
+  sparkColour: ['Picture', 'Fire', 'White', 'Palette'],
+  scanForm: ['Across', 'Radar', 'Rings', 'Through depth'],
+  scanColour: ['Picture', 'White', 'Green', 'Palette'],
+  blobForm: ['Drops', 'Pills', 'Rings', 'Squares', 'Bars'],
+  grateForm: ['Star', 'Spiral'],
+  defocusForm: ['Soft', 'Zoom', 'Spin', 'Streak', 'Tilted lens', 'Frosted'],
+  refoldForm: ['Squares', 'Triangles', 'Hexagons', 'Spiral'],
+  hyperForm: ['Disc', 'Whole frame', 'Horizon'],
+  smearForm: ['One side', 'Both sides', 'Rings', 'Inward'],
+  vaultForm: ['Rings', 'Squares', 'Hexagons', 'Triangles'],
+  vaultMove: ['Swing', 'Spin', 'Clicks'],
+  extrudeForm: ['To a point', 'Long shadow', 'Twist'],
+  wrapForm: ['Ball', 'Cube', 'Ring', 'Drum'],
+  terrainForm: ['Picture', 'Grid', 'Contours'],
+  chamberForm: ['Room', 'Square', 'Triangle', 'Hexagon', 'Floor and ceiling'],
+  lakeForm: ['Below', 'Below and above'],
+  silkForm: ['Curtain', 'Flag', 'Crumpled'],
+  weaveForm: ['Woven', 'Knitted', 'Cross-stitch'],
+  burnForm: ['Embers', 'Ice', 'Acid', 'Picture', 'Palette'],
+  burnFrom: ['All over', 'Middle', 'Edges', 'Below'],
+  meterForm: ['Brightness', 'Side by side', 'Together', 'Ring'],
+  wobbForm: ['Waves', 'Magnets', 'Twist', 'Fold'],
 };
 
 const running = (layer: Shown, key: string) => (layer.params[key] ?? 0) !== 0 || moves(layer, key);

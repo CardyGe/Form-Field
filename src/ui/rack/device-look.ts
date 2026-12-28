@@ -18,12 +18,13 @@ export function paletteAccent(palette: readonly string[]): string {
 /** Each effect's own colour, as a hue: those of one group, which stand together most, are far apart. */
 const HUES: Record<string, number | undefined> = {
   colour: 350, tone: 75, balance: 150, gradient: 290, key: 215,
-  glow: 95, split: 235, neon: 330, rays: 50, arc: 195, bokeh: 10, dome: 282,
-  pop: 180, cloud: 270, raster: 125, blocks: 30,
-  warp: 255, liquid: 215, lumaWarp: 295, polar: 335, mirror: 135, sort: 55, strata: 95, shatter: 175, punch: 15,
-  print: 25, led: 133, chars: 169, tiles: 241, flat: 313, chrome: 97, maze: 61, rain: 205, cutup: 349, track: 277,
+  laser: 20, rays: 56, spark: 92, glow: 128, scan: 164, arc: 200, aura: 236, vapour: 272, split: 308, neon: 344,
+  shatter: 5, bokeh: 45, sink: 85, grate: 125, blob: 165, rain: 205, water: 245, defocus: 285, dome: 325,
+  flight: 0, blocks: 30, fur: 60, silk: 90, raster: 120, terrain: 150, pop: 180, lake: 210, chamber: 240, cloud: 270, wrap: 300, extrude: 330,
+  punch: 15, vault: 45, sort: 75, strata: 105, mirror: 135, smear: 165, liquid: 195, warp: 225, refold: 255, lumaWarp: 285, polar: 315, hyper: 345,
+  print: 25, burn: 55, maze: 85, chrome: 115, led: 145, chars: 175, weave: 205, tiles: 235, track: 265, flat: 295, cutup: 325, brush: 355,
   time: 280, feedback: 320,
-  mosh: 25, vhs: 265, drop: 205, crt: 140, jpeg: 85, databend: 345,
+  mosh: 25, jolt: 58, jpeg: 90, meter: 123, crt: 156, aerial: 189, drop: 221, circuit: 254, vhs: 287, wobb: 320, databend: 352,
 };
 export const faceOf = (layer: Layer, device: DeviceId): Face | undefined => FACES[device === 'src' ? layer.kind : device];
 /** None for the layer: only what makes or changes the picture has a colour. */

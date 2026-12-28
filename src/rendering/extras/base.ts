@@ -74,6 +74,9 @@ type Make = (fragment: string) => THREE.ShaderMaterial;
 type Target = (name: string, width: number, height: number) => THREE.WebGLRenderTarget;
 type Run = (material: THREE.ShaderMaterial, values: Record<string, Value>, target: THREE.WebGLRenderTarget) => THREE.Texture;
 
+/** Copies the picture into a target with smaller copies of itself, for effects that show it far away. */
+export const copyFragment = /* glsl */`uniform sampler2D uSource; void main() { gl_FragColor = texture2D(uSource, vUv); }`;
+
 /** A Gaussian blur into a target `lines` tall; `sigma` is in frame heights. */
 export class Soften {
   private readonly blur: THREE.ShaderMaterial;

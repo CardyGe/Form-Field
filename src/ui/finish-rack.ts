@@ -23,7 +23,7 @@ import { SLIT_MODES, supportsSlitScan } from '../rendering/slitscan';
 import { LIQUID_STYLES, LUMA_SOURCES, MIRROR_MODES, POLAR_MODES, WARP_FIELDS } from '../rendering/warp';
 import type { Layer, Modulation, ParameterDefinition, RackEntry } from '../shared/types';
 
-export const FINISH_GROUPS = ['Colour', 'Light', 'Depth', 'Warp', 'Surface', 'Time', 'Signal'] as const;
+export const FINISH_GROUPS = ['Colour', 'Light', 'Lens', 'Depth', 'Warp', 'Surface', 'Time', 'Signal'] as const;
 export type FinishGroup = typeof FINISH_GROUPS[number];
 
 export interface FinishEffect {
@@ -59,12 +59,32 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'neon', label: 'Neon trails', group: 'Light', description: 'Lights up the edges as thin lines and combs glowing hairs out of them.', keys: NEON_KEYS, power: { neonAmount: 1 }, supported: always, summary: p => NEON_FLOWS[Math.round(p.neonFlow ?? 0)] ?? '' },
   { id: 'rays', label: 'Light rays', group: 'Light', description: 'Shafts of light burst from the bright parts, away from a point you place.', keys: RAY_KEYS, power: { rayAmount: 1 }, supported: always, summary: p => percent(p.rayAmount ?? 0) },
   extra('arc', 'Light', 'Lightning that crawls over the picture, bends round its shapes and strikes again and again.', 'arcColour'),
-  extra('bokeh', 'Light', 'Lights open into soft discs, hexagons, stars or hearts, as through a lens out of focus.', 'bokehShape'),
-  extra('dome', 'Light', 'Domes of glass burst out over the picture, stretch it and split it into rainbows.', 'domeGlass'),
+  extra('aura', 'Light', 'Glowing outlines run out from the shapes in the picture, one after another, like rings on water.', 'auraForm'),
+  extra('laser', 'Light', 'Laser beams in the colours of the picture sweep through smoke: a fan, crossed beams, a burst or a sheet of light.', 'laserForm'),
+  extra('spark', 'Light', 'Sparks leave the bright parts of the picture and rise, fall, burst outward or drift like fireflies.', 'sparkForm'),
+  extra('vapour', 'Light', 'The light in the picture comes off as glowing smoke that curls away.'),
+  extra('scan', 'Light', 'A line of light sweeps over the dark picture and lights it up as it passes: across, round like radar, in rings or through its depth.', 'scanForm'),
+  extra('bokeh', 'Lens', 'Lights open into soft discs, hexagons, stars or hearts, as through a lens out of focus.', 'bokehShape'),
+  extra('dome', 'Lens', 'Domes of glass burst out over the picture, stretch it and split it into rainbows.', 'domeGlass'),
+  extra('shatter', 'Lens', 'Breaks the picture like glass: shards fly, tumble, flash and pull back together.', 'shatterForm'),
+  extra('rain', 'Lens', 'A wet window: drops that hold the picture upside down, run, and wipe the mist.'),
+  extra('blob', 'Lens', 'Pieces of clear glass float over the picture, bend it at their edges and melt into each other.', 'blobForm'),
+  extra('grate', 'Lens', 'Every light throws rainbows, as through diffraction glasses: stars or spirals.', 'grateForm'),
+  extra('sink', 'Lens', 'Dark stars bend the picture round them, ringed with its own light.'),
+  extra('water', 'Lens', 'The picture lies at the bottom of a pool, under a moving net of sunlight.'),
+  extra('defocus', 'Lens', 'Soft, zooming, spinning or streaked blur, a tilted lens, or frosted glass.', 'defocusForm', undefined, .6),
   { id: 'pop', label: 'Depth', group: 'Depth', description: 'Light and dark become a relief, seen from an angle.', keys: POP_KEYS, power: { popAmount: .6 }, supported: always, summary: p => Math.round(p.popShow ?? 0) ? 'Depth map' : Math.round(p.popSteps ?? 0) ? `${Math.round(p.popSteps)} sheets` : DEPTH_FROM[Math.round(p.popFrom ?? 0)] ?? '' },
   { id: 'cloud', label: 'Point cloud', group: 'Depth', description: 'Thousands of glowing dots hung in space: a sheet, a ball or a tunnel.', keys: POINTS_KEYS, power: { pointsAmount: 1 }, supported: always, summary: p => POINTS_FORMS[Math.round(p.pointsForm ?? 0)] ?? '' },
   { id: 'raster', label: 'Raster lines', group: 'Depth', description: 'Redraws the picture as a tilted sheet of scan lines that its light pushes into hills.', keys: RASTER_KEYS, power: { rasterAmount: 1 }, supported: always, summary: p => `${Math.round(p.rasterLines ?? 96)} lines` },
   extra('blocks', 'Depth', 'Raises the picture into a field of 3D towers, pins or balls, with a camera that swings round it.', 'blocksForm'),
+  extra('extrude', 'Depth', 'Bright shapes become the front of solid blocks that run back into the dark.', 'extrudeForm'),
+  extra('wrap', 'Depth', 'The picture is wrapped round a turning ball, cube, ring or drum.', 'wrapForm'),
+  extra('terrain', 'Depth', 'The picture lies down as hills and you fly over it.', 'terrainForm'),
+  extra('chamber', 'Depth', 'You stand in a room or fly down a shaft with the picture on every wall.', 'chamberForm'),
+  extra('flight', 'Depth', 'The bright parts come out of the distance, sheet after sheet, and pass you.'),
+  extra('lake', 'Depth', 'The picture stands over dark water that ripples and carries its light.', 'lakeForm'),
+  extra('silk', 'Depth', 'The picture is printed on cloth that hangs, flies or lies crumpled.', 'silkForm'),
+  extra('fur', 'Depth', 'The picture grows a coat of fur, longest where it is bright, and the wind runs through it.', undefined, undefined, 1.5),
   { id: 'warp', label: 'Warp', group: 'Warp', description: 'Bends the picture with waves, ripples, magnets, a twirl, lenses, panels or ribbed glass.', keys: WARP_KEYS, power: { bendAmount: .15 }, supported: always, summary: p => WARP_FIELDS[Math.round(p.bendField ?? 0)] ?? '' },
   { id: 'liquid', label: 'Liquid', group: 'Warp', description: 'Swirls and melts the picture along flowing currents.', keys: LIQUID_KEYS, power: { liquidAmount: .25 }, supported: always, summary: p => LIQUID_STYLES[Math.round(p.liquidStyle ?? 0)] ?? '' },
   { id: 'lumaWarp', label: 'Luma Warp', group: 'Warp', description: 'Melts the picture along its own light, or along the layer below.', keys: LUMA_WARP_KEYS, power: { lumaWarpAmount: .2 }, supported: always, summary: p => LUMA_SOURCES[Math.round(p.lumaWarpSource ?? 0)] ?? '' },
@@ -72,8 +92,11 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'mirror', label: 'Mirror', group: 'Warp', description: 'Reflects the picture into halves, quarters, wedges, tiles or triangles.', keys: MIRROR_KEYS, power: { mirrorAmount: 1 }, start: { mirrorMode: 3 }, supported: always, summary: p => MIRROR_MODES[Math.round(p.mirrorMode ?? 0)] ?? '' },
   { id: 'sort', label: 'Pixel sort', group: 'Warp', description: 'Sorts runs of pixels by brightness into long streaks, across, out from a centre or around it.', keys: SORT_KEYS, power: { sortAmount: 1 }, start: { sortUneven: .8 }, supported: always, summary: p => SORT_SHAPES[Math.round(p.sortShape ?? 0)] ?? '' },
   { id: 'strata', label: 'Strata', group: 'Warp', description: 'Draws the layer as bright contour lines that pile up over bright areas and flow outward.', keys: STRATA_KEYS, power: { strataAmount: 1 }, supported: l => !ownsStrata(l), summary: p => STRATA_SHAPES[Math.round(p.strataShape ?? 0)] ?? '' },
-  extra('shatter', 'Warp', 'Breaks the picture like glass: shards fly, tumble, flash and pull back together.', 'shatterForm'),
   extra('punch', 'Warp', 'Kicks the camera on every hit: zoom, shake, roll and motion blur.'),
+  extra('refold', 'Warp', 'Mirrors inside mirrors: the picture is folded over and over into a jewel that keeps turning.', 'refoldForm'),
+  extra('hyper', 'Warp', 'The picture tiles a curved world that shrinks for ever towards its edge, as in Escher’s circles.', 'hyperForm'),
+  extra('smear', 'Warp', 'From one line on, the picture is pulled out into long silky ribbons of colour.', 'smearForm'),
+  extra('vault', 'Warp', 'Cuts the picture into rings that turn against each other like the lock of a vault.', 'vaultForm'),
   { id: 'print', label: 'Print screen', group: 'Surface', description: 'Halftone dots, line screens, ordered dither, blue noise and retro palettes.', keys: PRINT_KEYS, power: { printMix: 1 }, supported: always, summary: p => ['Dots', 'Lines', 'Dither', 'Blue noise'][Math.round(p.printType ?? 0)] ?? '' },
   { id: 'led', label: 'LED wall', group: 'Surface', description: 'Rebuilds the picture as a wall of glowing LEDs. Characters and Tiles replace it where stacked.', keys: LED_KEYS, power: { ledAmount: 1 }, start: { ledSize: 14, ledDot: .8, ledBrightness: 2, ledGlow: .6 }, supported: always, summary: p => LED_SHAPES[Math.round(p.ledShape ?? 0)] ?? '' },
   { id: 'chars', label: 'Characters', group: 'Surface', description: 'Rebuilds the picture from text characters. Stacks over LED wall by replacing it.', keys: CHAR_KEYS, power: { charAmount: 1 }, start: { charSet: 4, charSize: 24, charWeight: .4, charFill: .06, charGlow: .4, charSwaps: 8 }, supported: always, summary: p => CHAR_SETS[Math.round(p.charSet ?? 0)]?.name ?? '' },
@@ -81,9 +104,11 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'flat', label: 'Flat colour', group: 'Surface', description: 'Hard palette bands and contour outlines.', keys: TOON_KEYS, power: { toonMix: 1 }, supported: always, summary: p => `${Math.round(p.toonBands ?? 5)} bands` },
   extra('chrome', 'Surface', 'Liquid metal: chrome, gold, an oil film, holographic foil or black glass.', 'chromeFinish'),
   extra('maze', 'Surface', 'Grows a living labyrinth out of the picture, like coral or a fingerprint.', 'mazeColour'),
-  extra('rain', 'Surface', 'A wet window: drops that hold the picture upside down, run, and wipe the mist.'),
   extra('cutup', 'Surface', 'Cuts the frame into panels of close-ups, miniatures and flipped colours that keep changing.', 'cutupInside'),
   extra('track', 'Surface', 'Marks the brightest places with boxes, numbers and lines, like a tracking camera.', 'trackMark'),
+  extra('brush', 'Surface', 'Thick strokes that follow the shapes, with bristle marks that catch the light.'),
+  extra('weave', 'Surface', 'The picture made again in woven cloth, knitting or cross-stitch.', 'weaveForm'),
+  extra('burn', 'Surface', 'The picture is eaten away behind a creeping, glowing rim.', 'burnForm'),
   { id: 'time', label: 'Time displacement', group: 'Time', description: 'Parts of the frame show other moments of the loop.', keys: SLIT_KEYS, power: { slitShift: 1 }, supported: supportsSlitScan, summary: p => SLIT_MODES[Math.round(p.slitMode ?? 0)] ?? '' },
   { id: 'feedback', label: 'Feedback', group: 'Time', description: 'Each frame keeps a faded, moved echo of the last.', keys: FEEDBACK_KEYS, power: { echo: .8 }, start: { echo: 1, echoZoom: 1.035, echoRotate: 1.5, echoHue: -3, echoWindow: .7, echoRound: 1, echoSquare: 1, echoBlend: 1 }, supported: supportsFeedback, summary: p => percent(p.echo ?? 0) },
   { id: 'mosh', label: 'Datamosh', group: 'Signal', description: 'A broken video stream: the old picture is dragged along by the motion of the new one.', keys: MOSH_KEYS, power: { moshAmount: 1 }, supported: supportsMosh, summary: p => percent(p.moshAmount ?? 0) },
@@ -92,6 +117,11 @@ export const FINISH_EFFECTS: FinishEffect[] = [
   { id: 'crt', label: 'CRT', group: 'Signal', description: 'An old tube screen: curved glass, scan lines, a colour mask and dark corners.', keys: CRT_KEYS, power: { crtAmount: 1 }, start: { crtLines: 300, crtMaskSize: 6, crtLineDepth: .6, crtGlow: .5, crtBrightness: 1.65 }, supported: always, summary: p => CRT_MASKS[Math.round(p.crtMask ?? 0)] ?? '' },
   { id: 'jpeg', label: 'JPEG damage', group: 'Signal', description: 'Heavy picture compression: blocky detail, smeared colour, broken blocks and rows that lose their place.', keys: JPEG_KEYS, power: { jpegAmount: 1 }, start: { jpegSlips: .5, jpegGlitchSwaps: 8 }, supported: always },
   { id: 'databend', label: 'Databend', group: 'Signal', description: 'Treats the picture as sound: echoes, combs, folds, stutters, corruption and slips.', keys: DATABEND_KEYS, power: { databendAmount: 1 }, start: { databendMode: 5, databendSplit: .6, databendRows: 18, databendCycles: 4 }, supported: always, summary: p => `${DATABEND_MODES[Math.round(p.databendMode ?? 0)] ?? ''}, ${DATABEND_AXES[Math.round(p.databendAxis ?? 2)] ?? ''}` },
+  extra('jolt', 'Signal', 'The picture breaks into slices and blocks on the beat, then is whole again.'),
+  extra('aerial', 'Signal', 'A weak broadcast: ghosts, a picture that rolls and leans, snow and false colour.'),
+  extra('circuit', 'Signal', 'An old games console with its memory wired wrong: tiles in the wrong places, in the wrong colours.'),
+  extra('meter', 'Signal', 'The picture as a broadcast monitor measures it: every column drawn as light at the height of its brightness.', 'meterForm'),
+  extra('wobb', 'Signal', 'A television tube with magnets held to the glass: its lines are pushed about and burn where they crowd.', 'wobbForm'),
 ];
 
 /** The effects this layer shows: supported, with at least one of their settings available. */
