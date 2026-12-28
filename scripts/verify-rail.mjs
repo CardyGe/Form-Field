@@ -151,6 +151,19 @@ try {
         const layer = page.locator('#device-rack [data-device="layer"]'); await layer.locator('.rk-name').click(); await layer.locator('.rk-more').click(); await page.waitForTimeout(80); assert.equal(await spills('layer'), 0);
       }
     });
+    await check('a scrolled All stands still under the hand', async () => {
+      await size(1280, 720);
+      for (const kind of ['meridian', 'orbital', 'morphogen']) {
+        await put(fresh(model.createLayer(kind))); const src = page.locator('#device-rack [data-device="src"]'), more = src.locator('.rl-more'); await src.locator('.rk-more').click();
+        if (kind === 'meridian') { await src.locator('.m-deep > summary').click(); await src.locator('.m-group-toggle').nth(4).click(); } await page.waitForTimeout(150);
+        await more.locator('input[type=range]:not(:disabled)').last().evaluate(e => e.scrollIntoView({ inline: 'center', block: 'nearest' })); await page.waitForTimeout(80);
+        const all = more.locator('input[type=range]:not(:disabled)'), at = await all.evaluateAll(list => { const box = list[0].closest('.rl-more').getBoundingClientRect(); return list.findLastIndex(e => { const b = e.getBoundingClientRect(); return b.width > 20 && b.left >= box.left && b.right <= box.right && b.bottom < innerHeight - 20; }); }); assert.ok(at >= 0, `${kind}: a slider in sight`);
+        const where = () => all.nth(at).evaluate(e => [e.closest('.rl-more').scrollLeft, e.getBoundingClientRect().x, e.getBoundingClientRect().y].map(Math.round).join()), was = await where(), before = await all.nth(at).inputValue(), b = await all.nth(at).boundingBox(), seen = new Set(), values = new Set(); assert.ok(Number(was.split(',')[0]) > 50, `${kind}: it is scrolled`);
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); for (let i = 1; i <= 12; i++) { await page.mouse.move(b.x + b.width / 2 + i * 4 * (Number(before) > 0 && i > 6 ? -1 : 1), b.y + b.height / 2); await page.waitForTimeout(16); seen.add(await where()); values.add(await all.nth(at).inputValue()); } await page.mouse.up(); await page.waitForTimeout(80); seen.add(await where());
+        assert.ok(values.size > 3, `${kind}: it moves, ${[...values]}`); assert.deepEqual([...seen], [was], kind);
+      }
+      await size(1512, 900);
+    });
     await check('the wheel moves an open All sideways', async () => {
       await put(fresh(model.createLayer('morphogen'))); await size(1280, 720); await page.locator('[data-device="src"] .rk-more').click(); const more = page.locator('[data-device="src"] .rl-more'), b = await more.boundingBox(); await page.mouse.move(b.x + 40, b.y + 60); await page.mouse.wheel(0, 200); await page.waitForTimeout(150); assert.ok(await more.evaluate(e => e.scrollLeft) > 50); await size(1512, 900);
     });
