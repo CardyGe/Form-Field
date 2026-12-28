@@ -367,3 +367,13 @@ Amount, where there is one, stands on top of the first column and is counted in 
 - Ableton Live: https://www.ableton.com/en/live/ and https://www.ableton.com/en/live-manual/12/working-with-instruments-and-effects/
 - McGrenere, *The Design and Evaluation of Multiple Interfaces* (2002): https://www.cs.ubc.ca/~ksbooth/PUB/docs/JMcGrenere2002.pdf
 - Findlater and McGrenere, *A comparison of static, adaptive, and adaptable menus* (2004), summary only: https://www.cs.ubc.ca/labs/edapt/papers/findlater2004.pdf
+
+## The whole app on Rail (28 Dec, asked for by Greg after seeing stage 1)
+
+Greg: the language of Create goes to every section and the top; effects are still hard to tell apart when there are a few; the instrument should fold.
+
+- **One look.** Near-black ground, flat panels with 4 px between them, corners of 4 px, buttons as plates without a border, fields as wells in the ground colour, 2 px slider lines. Top bar, toolbars, library, layers, status line, menus, dialogs and Perform all use it. The accent marks the one main action of a screen: Open output in Camera and Map, Start show in Perform. State colours (Blackout, queued, playing, the guard) are as they were.
+- **One rack.** Camera, Map, and clip editing in Perform use the same rack, room sharing and rows as Create. The old rack's layout and device files are gone. A panel drawn by its own screen (Camera, Shape, Sound) flows into columns of the same width; what does not fit waits behind All.
+- **Effects apart.** Each effect has a colour of its own, on its rail, its amount and lines, a tint of its panel, its dials, and its tile in the library while it is in use. No two effects share one; a test holds that.
+- **Folding.** A press on the instrument's name folds it to its rail and the effects take the room. It stays folded for that layer until the layer plays another instrument, and as shapes and looks are picked in Map and Camera. The dials still play it.
+- **What opens first in Map** is what the shape plays: Looks, Vary and Edit in Create are there.
