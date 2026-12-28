@@ -138,7 +138,7 @@ export class Voxels extends Lit {
     this.shapes[0].setDrawRange(0, across * up);
     this.tiles.forEach((t, built) => { t.uniforms.uBright.value = built ? p.room * 1.4 : 1; });
     this.empty(this.scene); this.passes.renderer.render(this.world, this.eye);
-    this.finish(p.glow, .3);
+    this.finish(p.glow, .12);
   }
 
   clear(): void { this.empty(this.loose.read); }

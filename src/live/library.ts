@@ -320,7 +320,7 @@ export const LIBRARY = {
     starts: [
       { label: 'White line', values: { spread: 1 }, palette: ['#ffffff', '#f2f6ff', '#dfe8ff', '#c4d4ff', '#ffffff', '#000000'] },
       { label: 'Blue hour', values: { gap: .3, dust: .6, solid: .3 }, palette: ['#7fe9ff', '#1fb6ff', '#1f6bff', '#3a3bff', '#b9f3ff', '#000206'] },
-      { label: 'Fan', values: { gap: .12, speed: .35, solid: .15, dust: .25, frame: .35, room: 0, spread: 1 }, palette: HOT_SIGNAL },
+      { label: 'Fan', values: { gap: .12, speed: .35, solid: .15, dust: .25, frame: 0, room: 0, spread: 1 }, palette: HOT_SIGNAL },
       { label: 'Worm hole', values: { gap: .3, speed: .7, bend: 1, look: 1, frame: 1, sound: 1, spread: 1, room: 0 }, palette: ELECTRIC },
     ],
     palette: ELECTRIC, bass: 'rough', beat: 'glow', hears: { while: 'sound', signals: ['beat.pulse', 'audio.bass'] }, depth: true,
@@ -346,7 +346,7 @@ export const LIBRARY = {
     ],
     starts: [
       { label: 'Red room', values: {}, palette: ['#ff2b3a', '#ff5a5a', '#8ff5ec', '#35d6cf', '#1c8f9c', '#040101'] },
-      { label: 'Mint', values: { shape: 2, count: 150, real: 0, room: .15, spread: .5, scatter: .7, spark: .5 }, palette: ['#7dffd0', '#33e0b0', '#c8ffee', '#12a08a', '#0b5f63', '#000403'] },
+      { label: 'Mint', values: { shape: 2, count: 150, room: .3, spread: .3, scatter: .3, spark: .45, size: .8, glow: .5 }, palette: ['#7dffd0', '#33e0b0', '#c8ffee', '#1fc4a4', '#128a8c', '#000403'] },
       { label: 'Real room', values: { real: 1, count: 200, size: .55, scatter: .35, spark: .2 }, palette: SUNSET_RAVE },
       { label: 'Blow apart', values: { count: 160, response: 1.8, scatter: .85, back: .55, flow: .8, size: .45, glow: .5 }, palette: ELECTRIC },
     ],

@@ -131,7 +131,7 @@ export class Corridor extends Lit {
     (u.uBend.value as THREE.Vector2).set(Math.sin(time * .19) * .6 * p.bend, Math.cos(time * .15) * .22 * p.bend);
     (u.uSize.value as THREE.Vector2).set(this.width, this.height);
     this.draw(this.show, this.scene);
-    this.finish(p.glow, .3);
+    this.finish(p.glow, .05);
   }
 
   clear(): void { this.held = 0; }

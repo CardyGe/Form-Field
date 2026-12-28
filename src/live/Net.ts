@@ -113,7 +113,7 @@ export class Net extends Lit {
     u.uMesh.value = p.mesh; u.uWidth.value = .012 + p.width * p.width * .16; u.uFold.value = p.fold; u.uRings.value = p.rings; u.uSpread.value = p.spread; u.uPixel.value = 1 / this.height; u.uShape.value = Math.round(p.shape); u.uHit.value = this.hit;
     this.cloth.instanceCount = Math.min(NETS, Math.round(p.nets));
     this.empty(this.scene); this.passes.renderer.render(this.world, this.eye);
-    this.finish(p.glow, .4);
+    this.finish(p.glow, .12);
   }
 
   clear(): void { this.empty(this.state.read, this.state.write); }
