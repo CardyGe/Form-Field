@@ -386,3 +386,9 @@ Greg: the language of Create goes to every section and the top; effects are stil
 - **Numbers.** Camera's sliders and dials and Perform's live dials read as Create's do: 100 is a full bar, and only counts, seconds, degrees and rates read as what they are. Kept values did not change.
 - **Messages** stand over the picture, above the controls along the foot.
 
+### Pop-ups, colours and names (Greg, 28 December)
+
+- **Pop-ups.** Whatever opens over a screen closes on a press beside it and on Esc: the layer list, Map's list of shapes, a setting's motion and sound, Check Set, "End the show?" (the show goes on), menus and dialogs. The press still does what it was for, and Esc closes one thing at a time and keeps what is selected. The MIDI map (⇧⌘M) stays, because it follows the setting you click. `scripts/verify-popups.mjs`.
+- **Colours.** Six more schemes. Cobalt, Grape and Reef wear the colour itself; Daylight, Sky and Blossom are light. A device's drawing stays on black glass in all of them, and a projector window keeps the first scheme. Every word reads at 4.5 to 1 in all thirteen: `scripts/verify-schemes.mjs`.
+- **Names** that were cut short got shorter ones, with the full name on hover, and "Color" is "Colour" everywhere on screen.
+
