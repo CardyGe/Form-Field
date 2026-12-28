@@ -5,14 +5,14 @@
  * value (`data-usual`) rests there for a moment as it passes. Not the timeline: a click there seeks.
  */
 const SEEKS = '.timeline-scrub';
-/** Played live, where Shift is Solo: these keep one speed. */
-const LIVE = '.pf-fader, .tb-master input';
+/** Played live: the knob stays under the hand, at one speed (Shift is Solo in Perform). */
+const LIVE = '.pf-fader, .tb-master input, .mx-slot input';
 const UPRIGHT = '.pf-fader, .rk-upright input';
 /** Pixels of movement for the whole range, and how long it rests on its usual value. */
 export const TRAVEL = 240, UP_TRAVEL = 140, REST = 5;
 /** What stands on a bar, its buttons and its number: a click uses them, a drag that starts there still moves the bar. */
 const ON_BAR = '.react-to > summary, .param-link-button, .mod-button, .sound-button, .parameter input[type="number"], .live-value, .rl-num, .rl-marks button';
-/** A fader's knob: it travels this much less than its line. */
+/** A fader's knob, unless it says otherwise (`data-knob`): it travels this much less than its line. */
 const THUMB = 12;
 
 /** Where a value is after the pointer has moved this far, with the whole range over `travel` pixels. On its way past `usual` it waits there. */
@@ -68,7 +68,7 @@ export function installSliderGrab() {
     const { el, start } = held, at = along(el, e), fine = slow(el, e), usual = el.dataset.usual;
     if (el.closest('.rl-rack')) document.body.classList.add('rl-held');
     if (held.fine !== fine) held = { el, at, from: Number(el.value), start, fine };
-    const travel = el.matches(LIVE) ? (el.matches(UPRIGHT) ? el.getBoundingClientRect().height : el.getBoundingClientRect().width) - THUMB : el.matches(UPRIGHT) ? UP_TRAVEL : TRAVEL;
+    const travel = el.matches(LIVE) ? (el.matches(UPRIGHT) ? el.getBoundingClientRect().height : el.getBoundingClientRect().width) - Number(el.dataset.knob ?? THUMB) : el.matches(UPRIGHT) ? UP_TRAVEL : TRAVEL;
     put(el, String(draggedValue(held.from, at - held.at, travel, Number(el.min), Number(el.max), fine, usual === undefined ? undefined : Number(usual))), fine);
   }, true);
   window.addEventListener('keydown', e => {

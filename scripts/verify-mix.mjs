@@ -46,6 +46,12 @@ try {
     const { fader } = await hands(); await wait(500); assert.equal((await hands()).fader, fader); assert.ok(fader > .1 && fader < 1, `it stands at ${fader}`);
     await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
   });
+  await check('pressed anywhere on its line the fader stays put, then its knob keeps under the hand', async () => {
+    const line = await page.locator('.mx-slot').boundingBox(), knob = async () => (await page.locator('.mx-slot > i').boundingBox()).x, from = await knob(), y = line.y + line.height / 2;
+    await page.mouse.move(line.x + line.width * .4, y); await page.mouse.down(); await wait(60); assert.equal((await hands()).fader, 0);
+    await page.mouse.move(line.x + line.width * .4 + 150, y, { steps: 5 }); await wait(60); assert.ok(Math.abs(await knob() - from - 150) < 2, `it went ${await knob() - from} for 150`); await page.mouse.up();
+    await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
+  });
   await check('the arrow keys move the fader', async () => { await page.getByRole('slider', { name: 'Crossfader' }).focus(); await page.keyboard.press('ArrowRight'); assert.ok((await hands()).fader > 0); await mix(() => window.__studioTest.mix.setHands({ fader: 0 })); });
   await check('H takes hold and lets go, and nothing of the effects is left', async () => {
     await page.keyboard.press('h'); await until(hands, h => h.grip === 1); await wait(1500);

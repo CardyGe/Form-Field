@@ -1,7 +1,7 @@
 /* Mix: the mix in the middle over its mixer, a deck either side. The picture gets all the height the mixer leaves; the decks share the width it leaves. */
 @layer shell {
   .mix-shell { container-type: size; }
-  .mx-stage { --deck: clamp(196px, calc((100cqw - (100cqh - 168px) * 16 / 9) / 2), 30cqw); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--deck) minmax(0, 1fr) var(--deck); gap: 4px; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .mx-stage { --deck: clamp(196px, calc((100cqw - (100cqh - 196px) * 16 / 9) / 2), 30cqw); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--deck) minmax(0, 1fr) var(--deck); gap: 4px; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .mx-stage button { font-family: inherit; }
   .mx-stage :focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
   .mix-shell .mx-icon { display: grid; place-items: center; width: 28px; padding: 0 !important; }
@@ -44,11 +44,12 @@
   .mx-line { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 10px; }
   .mx-go { flex: none; width: 92px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: var(--rl-edge); color: var(--ff-text); font-size: 12px; font-weight: 600; cursor: pointer; } .mx-go:hover { background: var(--rl-track); }
   .mx-go[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); }
-  .mx-fader { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 52px; font-size: 14px; }
+  .mx-fader { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 80px; font-size: 20px; }
   .mx-fader > b { font-weight: 700; opacity: calc(.4 + .6 * var(--at)); } .mx-fader > b:first-child { opacity: calc(1 - .6 * var(--at)); }
   .mx-slot { position: relative; flex: 1; align-self: stretch; }
-  .mx-slot::before { content: ''; position: absolute; inset: calc(50% - 2px) 0 auto; height: 4px; border-radius: 2px; background: var(--rl-ground); }
-  .mx-slot > i { position: absolute; top: 9px; bottom: 9px; left: calc((100% - 24px) * var(--at)); width: 24px; border-radius: 4px; background: linear-gradient(var(--rl-ground), var(--rl-ground)) center / 2px 60% no-repeat var(--ff-text); }
+  .mx-slot::before { content: ''; position: absolute; inset: calc(50% - 6px) 0 auto; height: 12px; border-radius: 6px; background: var(--rl-ground); }
+  .mx-slot > i { position: absolute; top: 10px; bottom: 10px; left: calc((100% - var(--knob)) * var(--at)); width: var(--knob); border-radius: 6px; background: linear-gradient(var(--rl-ground), var(--rl-ground)) center / 4px 64% no-repeat var(--ff-text); }
+  .mx-slot > i::before, .mx-slot > i::after { content: ''; position: absolute; top: 18%; bottom: 18%; width: 2px; background: var(--rl-ground); opacity: .3; } .mx-slot > i::before { left: 11px; } .mx-slot > i::after { right: 11px; }
   .mx-slot > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
   .mx-slot:has(> input:focus-visible) > i { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
   /* In a narrow window the fader has a line of its own. */
@@ -58,6 +59,7 @@
   .mx-over { flex: 1; min-width: 0; } .mx-hold { height: 38px; } .mx-hold > .mx-go { width: 78px; }
   .mx-chain { height: 38px; border-top: 1px solid var(--rl-ground); overflow-x: auto; scrollbar-width: none; } .mx-chain > .mx-fx { flex: 0 1 190px; min-width: 104px; } .mx-chain > .mx-add { flex: none; }
   .mx-master.resting .mx-light { opacity: .5; }
-  @container (max-width: 800px) { .mx-stage { --deck: 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } }
+  @container (max-width: 800px) { .mx-stage { --deck: 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } .mx-cross { padding-bottom: 6px; } .mx-cross > .mx-fader { flex-basis: 100%; } .mx-cross > .mx-go { margin-left: auto; } }
+  @container (max-height: 760px) { .mx-dials > :nth-child(n + 5) { display: none; } }
   .mx-empty { align-items: center; justify-content: center; color: var(--rl-name); }
 }

@@ -56,14 +56,14 @@ function Bar({ d, label, value, usual, accent, asleep, disabled, title, zero = d
     <Slider label={label} definition={d} value={value} usual={usual} read={read} disabled={disabled} title={title ?? label} onChange={onChange} onDoubleClick={() => { onStart(); onChange(value === usual ? zero : usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>;
 }
 
-/** An instrument's first dials, the ones on the MIDImix's top row, so both decks can be played without choosing one. */
+/** An instrument's own dials, so both decks can be played without choosing one: all eight, or the MIDImix's top row in a low window. */
 function Dials({ layer, sets, part, edit, grouper }: { layer: Layer; sets: DialSets; part: Part; edit(change: (l: Layer) => Layer, merge?: string): void; grouper: EditGrouper }) {
-  return <>{rackKnobs(layer, 'src', [], sets, []).slice(0, 4).map(k => {
+  return <div className="mx-dials">{rackKnobs(layer, 'src', [], sets, []).slice(0, 8).map(k => {
     if (!k) return null;
     const { d } = k.state.targets[0], one = k.state.targets.length === 1, share = (n: number) => (n - d.min) / (d.max - d.min);
     return <Bar key={k.id} d={hand(k.id, k.state.label, k.state.step)} label={k.state.label} value={k.state.at} usual={one ? share(usualOf(layer, d.key)) : 0} zero={one && d.min < 0 && d.max > 0 ? share(0) : 0} read={k.state.read} accent={accentOf(layer, 'src')} disabled={k.state.moving} title={one ? d.description : undefined}
       onStart={() => grouper.begin()} onEnd={() => grouper.end()} onChange={at => edit(l => { const now = dialState(l, 'src', k.dial); return now ? turnDial(l, now, at) : l; }, grouper.key(`${part}-${k.id}`))} />;
-  })}</>;
+  })}</div>;
 }
 
 /** What is on a chain, each with its light and its amount: played from here without opening it. */
@@ -233,8 +233,10 @@ function Mixer({ style, length, follow, picked, children }: { style: BlendStyle;
   </div>;
 }
 
+/** How wide the crossfader's knob is. */
+const KNOB = 52;
 function Fader() {
   const at = useHand(() => mixSession.hands().fader);
-  return <div className="mx-fader" style={{ '--at': at } as CSSProperties}><b aria-hidden="true">1</b><span className="mx-slot"><i aria-hidden="true" />
-    <input type="range" min={0} max={1} step={.001} value={at} aria-label="Crossfader" aria-valuetext={`${Math.round(at * 100)}% deck 2`} title="Deck 1 to deck 2" onChange={e => mixSession.setHands({ fader: e.currentTarget.valueAsNumber })} /></span><b aria-hidden="true">2</b></div>;
+  return <div className="mx-fader" style={{ '--at': at, '--knob': `${KNOB}px` } as CSSProperties}><b aria-hidden="true">1</b><span className="mx-slot"><i aria-hidden="true" />
+    <input type="range" data-knob={KNOB} min={0} max={1} step={.001} value={at} aria-label="Crossfader" aria-valuetext={`${Math.round(at * 100)}% deck 2`} title="Deck 1 to deck 2" onChange={e => mixSession.setHands({ fader: e.currentTarget.valueAsNumber })} /></span><b aria-hidden="true">2</b></div>;
 }
