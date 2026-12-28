@@ -139,6 +139,8 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   const allWidth = all === 'src' ? Math.max(RAIL.rail + fits.across, mainWidth + 170) : Math.max(RAIL.rail + fits.across - main.length * fits.column, RAIL.rail + RAIL.least);
   const railOpen = (id: DeviceId) => id === 'src' || (all ? all === id : fits.open.has(id));
   const railWidth = (id: DeviceId) => all === id ? allWidth : id === 'src' ? mainWidth + (all ? 0 : (fits.extra + Number(fits.face) + Number(fits.options)) * fits.column) : railOpen(id) ? RAIL.rail + (1 + Number(fits.two.has(id)) + Number(fits.faces.has(id))) * fits.column : RAIL.rail;
+  const openNow = create ? [...fits.open].join() : '';
+  useEffect(() => { if (openNow) root.current?.querySelector(`[data-device="${at}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [openNow]);
   // Main keeps still while dials are assigned, whatever is put on them.
   useEffect(() => { if (create) setAssigning(mapping !== null); return () => { if (create) setAssigning(false); }; }, [create, mapping !== null]);
   const [target, setTarget] = useState<string | null>(null), sound = useContext(SoundRows), motion = useContext(MotionRows);

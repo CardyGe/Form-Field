@@ -25,8 +25,10 @@ export function railRoom({ width, dials, main, effects, open: wanted, face: hasF
   let extra = 0; while (extra < waiting && room(RAIL.easy)) extra++;
   const options = extra === waiting && (!hasFace || face) && room(RAIL.easy + 20);
   for (const e of effects) if (e.face && open.has(e.id) && room(RAIL.easy)) faces.add(e.id);
-  const scrolls = across / units < RAIL.least;
-  return { column: scrolls ? RAIL.least : across / units, open, two, face, extra, options, faces, across, scrolls };
+  // The one a hand asked for last always opens: the effects scroll as it is, or start to.
+  const forced = !open.size && line.length > 0; if (forced) open.add(line[0]);
+  const scrolls = forced || across / units < RAIL.least;
+  return { column: Math.max(RAIL.least, across / units), open, two, face, extra, options, faces, across, scrolls };
 }
 /** The columns behind an open All, side by side in the room there is. Where they don't all fit the last one in view is cut through, so it is plain there are more. */
 export function waitingWidth(columns: number, free: number, width: number): number {

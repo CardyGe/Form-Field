@@ -1,7 +1,8 @@
 /**
  * Create's rack, on screen. `keys`: with All open every setting there is stands in its device, once, in each mode of every
  * instrument and effect. `fit`: at both sizes nothing is cut or outside, and what stands there keeps still.
- * node scripts/verify-rail.mjs keys|fit [part/parts]
+ * `hands`: what a hand does to it. `eyes`: every scheme's text can be read, and what is pressed is large enough.
+ * node scripts/verify-rail.mjs keys|fit|hands|eyes [part/parts]
  */
 import assert from 'node:assert/strict';
 import { openRack } from './rack-kit.mjs';
@@ -39,6 +40,8 @@ try {
       for (const x of new Set(also)) note(loose, `${name}: ${x}`, mode);
       if (errors.length) { bad.push(`${name} · ${mode}: ${errors.splice(0).join(' ')}`); }
       if (mode === 'start') await page.locator(`#device-rack [data-device="${device}"]`).screenshot({ path: `${out}/all-${device === 'src' ? layer.kind : device}.png` });
+      if (mode === 'start' && device !== 'src') { await page.locator(`#device-rack [data-device="${device}"] .rk-name`).focus(); await page.locator(`#device-rack [data-device="${device}"]`).dispatchEvent('pointerdown'); await page.waitForTimeout(40);
+        const cut = await page.locator('.rk-box .rk-dial-name').evaluateAll(all => all.filter(l => { const t = document.createRange(); t.selectNodeContents(l); return t.getBoundingClientRect().width > l.clientWidth - 3; }).map(l => l.textContent)); if (cut.length) bad.push(`${name}: dial names cut [${cut}]`); }
       // Few whole steps and no menu: is it really a number?
       for (const d of model.deviceDefinitions(layer, device)) if (numbers.includes(d.key) && d.step === 1 && d.max - d.min <= 3) note(wheels, `${name}: ${d.key} ${d.min}..${d.max} ${d.label}`, mode);
     }
@@ -79,7 +82,95 @@ try {
     if (cut.size) console.log('Names cut:\n  ' + [...cut].map(([k, v]) => `${k} (${v.length}: ${v[0]})`).join('\n  '));
     await page.waitForTimeout(100);
   }
+  const check = async (name, run) => { try { await run(); } catch (e) { bad.push(`${name}: ${String(e.message).split('\n').slice(0, 4).join(' | ')}`); await page.screenshot({ path: `${out}/fail-${bad.length}.png` }); await page.mouse.up(); await page.keyboard.press('Escape'); } };
+  const row = (key, device = 'src') => page.locator(`#device-rack [data-device="${device}"] [data-key="${key}"]`), now = async key => (await rack.layer()).params[key], undo = async () => { await page.keyboard.press('Meta+z'); await page.waitForTimeout(80); };
+  const hold = async (el, dx, dy = 0) => { const b = await el.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height - 8; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 8 }); };
+  const drag = async (...a) => { await hold(...a); await page.mouse.up(); await page.waitForTimeout(60); };
+  if (what === 'hands') {
+    const start = fresh(model.createLayer('cathedral')); await put(start);
+    const text = () => rack.layer().then(l => JSON.stringify(l));
+    await check('a press changes nothing, the whole range is one hand movement, and a drag is one step of Undo', async () => {
+      const was = await text(); await drag(row('naveWide'), 0); assert.equal(await text(), was);
+      const d = model.deviceDefinitions(start, 'src').find(d => d.key === 'naveWide'), from = await now('naveWide'); await drag(row('naveWide'), 60); const share = (await now('naveWide') - from) / (d.max - d.min); assert.ok(Math.abs(share - .25) < .03, `60 px moved it ${share}`);
+      await undo(); assert.equal(await text(), was);
+    });
+    await check('Esc in the middle of a drag puts it back and leaves no step of Undo', async () => {
+      await drag(row('naveWide'), 30); const was = await text(), first = await now('naveWide'); await hold(row('naveMist'), 50); assert.notEqual(await text(), was); await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(60);
+      assert.equal(await text(), was); await undo(); assert.notEqual(await now('naveWide'), first, 'Undo takes the drag before it back');
+      const knob = page.locator('.rk-box .rk-dial').nth(1), b = await knob.boundingBox(), then = await text(); await page.mouse.move(b.x + 30, b.y + 40); await page.mouse.down(); await page.mouse.move(b.x + 30, b.y, { steps: 5 }); assert.notEqual(await text(), then); await page.keyboard.press('Escape'); await page.mouse.up(); assert.equal(await text(), then);
+    });
+    await check('a number that is typed is taken as it is shown; Esc drops it', async () => {
+      const box = row('naveWide').locator('.rl-num'); await box.click(); await page.keyboard.type('72'); await page.keyboard.press('Enter'); await page.waitForTimeout(60); assert.equal(await box.inputValue(), '72'); const was = await text();
+      await box.click(); await page.keyboard.type('3'); await page.keyboard.press('Escape'); assert.equal(await text(), was); assert.equal(await box.inputValue(), '72');
+    });
+    await check('a double-click brings back exactly what the look gave, off the steps too', async () => {
+      let found; for (const p of model.PRESETS) { const l = model.applyPreset(model.createLayer(p.kind), p.id), main = p.kind !== 'meridian' && model.deviceDefinitions(l, 'src').find(d => d.step < 1 && l.params[d.key] !== undefined && Math.abs((l.params[d.key] - d.min) / d.step - Math.round((l.params[d.key] - d.min) / d.step)) > .01); if (main) { found = [l, main.key]; break; } }
+      assert.ok(found, 'no look has one'); await put(fresh(found[0])); const [layer, key] = found; if (!await row(key).count()) await page.locator('[data-device="src"] .rk-more').click();
+      await row(key).scrollIntoViewIfNeeded(); await drag(row(key), 40); assert.notEqual(await now(key), layer.params[key]); await row(key).locator('input[type=range]').dblclick(); await page.waitForTimeout(60); assert.equal(await now(key), layer.params[key]);
+    });
+    await check('a menu that brings other settings, with All open and while assigning: each stands once', async () => {
+      for (const assign of [false, true]) {
+        await put(fresh(model.createLayer('scope'))); if (assign) await page.getByRole('button', { name: 'Assign' }).click(); else await page.locator('[data-device="src"] .rk-more').click();
+        const d = model.deviceDefinitions(await rack.layer(), 'src').find(d => d.key === 'scopeMode');
+        for (let v = d.min; v <= d.max; v++) {
+          if (assign) await page.evaluate(v => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: p.layers.map(l => ({ ...l, params: { ...l.params, scopeMode: v } })) })), v); else await row('scopeMode').locator('select').selectOption(String(v));
+          await page.waitForTimeout(90); const { keys } = await drawn('src'), want = defsOf(await rack.layer(), 'src'); assert.deepEqual([...keys.filter(k => !k.startsWith('@'))].sort(), [...want].sort(), `mode ${v}`);
+        }
+        await page.keyboard.press('Escape');
+      }
+    });
+    await check('Keep in Main and Take out of Main; one on a dial stays', async () => {
+      await put(fresh(model.createLayer('cathedral'))); const main = () => page.locator('[data-device="src"] .rl-body > .rl-col:not(.rl-wait, .rl-face) [data-key]').evaluateAll(all => all.map(e => e.dataset.key)), was = await main(), menu = async (key, name) => { await row(key).click({ button: 'right' }); return page.getByRole('menuitem', { name }); };
+      const own = model.dialsOf(await rack.layer(), 'src', {}).flat().map(t => t.key), loose = was.find(k => !own.includes(k) && !k.startsWith('@'));
+      assert.ok(await (await menu(own[0], 'Take out of Main')).isDisabled()); await page.keyboard.press('Escape');
+      await (await menu(loose, 'Take out of Main')).click(); await page.waitForTimeout(60); assert.ok(!(await main()).includes(loose));
+      if (!await row(loose).count()) await page.locator('[data-device="src"] .rk-more').click(); await row(loose).scrollIntoViewIfNeeded(); await (await menu(loose, 'Keep in Main')).click(); await page.waitForTimeout(60); assert.ok((await main()).includes(loose)); await page.keyboard.press('Escape');
+      await page.evaluate(() => localStorage.removeItem('formfield-rack-main-v1'));
+    });
+    await check('Put on a dial, from a setting of an effect: Assign opens there with it chosen', async () => {
+      const base = model.createLayer('agate'); await put(fresh(model.addFinishEffect(base, model.FINISH_EFFECTS.find(e => e.id === 'led'), model.visibleParameterDefinitions(base)))); await page.waitForTimeout(100);
+      const free = await page.locator('[data-device="led"] .rl-row:has(input[type=range])').evaluateAll(all => all.map(e => e.dataset.key)), on = model.dialsOf(await rack.layer(), 'led', {}).flat().map(t => t.key), key = free.find(k => !on.includes(k)) ?? free[0];
+      await row(key, 'led').click({ button: 'right' }); await page.getByRole('menuitem', { name: /dial/ }).click(); await page.waitForTimeout(100);
+      assert.equal(await page.locator('.rk-box header strong').innerText(), 'LED wall'); assert.ok((await row(key, 'led').locator('.cell-pick').innerText()) !== ''); assert.equal(await page.locator('.rk-box footer.target').count(), 1);
+      await page.getByRole('button', { name: 'Done' }).click(); await page.evaluate(() => localStorage.removeItem('formfield-dial-sets-v1'));
+    });
+    await check('13 effects at 1280: they scroll, the rest stays, and a press opens one', async () => {
+      await size(1280, 720); let l = model.createLayer('agate'); const ids = ['mirror', 'led', 'vhs', 'crt', 'print', 'glow', 'neon', 'polar', 'tone', 'key', 'sort', 'rain', 'tiles']; for (const id of ids) l = model.addFinishEffect(l, model.FINISH_EFFECTS.find(e => e.id === id), model.visibleParameterDefinitions(l)); await put(fresh(l));
+      const inside = await page.evaluate(() => ['.rk-box', '[data-device="src"]', '.rl-add', '[data-device="layer"]'].map(s => { const b = document.querySelector(`#device-rack ${s}`).getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1; })); assert.deepEqual(inside, [true, true, true, true]);
+      const last = page.locator('#device-rack .rl-effects > .rl').last(); await last.scrollIntoViewIfNeeded(); const b = await last.boundingBox(); assert.ok(b.x + b.width <= 1280, 'the last one can be reached'); await page.screenshot({ path: `${out}/thirteen.png` });
+      await last.locator('.rk-name').click(); await page.waitForTimeout(120); assert.ok(await last.evaluate(e => e.classList.contains('open') && e.getBoundingClientRect().right <= innerWidth), 'it opens, in sight'); await page.screenshot({ path: `${out}/thirteen-open.png` }); await size(1512, 900);
+    });
+    await check('the wheel moves an open All sideways', async () => {
+      await put(fresh(model.createLayer('morphogen'))); await size(1280, 720); await page.locator('[data-device="src"] .rk-more').click(); const more = page.locator('[data-device="src"] .rl-more'), b = await more.boundingBox(); await page.mouse.move(b.x + 40, b.y + 60); await page.mouse.wheel(0, 200); await page.waitForTimeout(150); assert.ok(await more.evaluate(e => e.scrollLeft) > 50); await size(1512, 900);
+    });
+    await check('a setting that moves by itself: its stretch goes along with the hand', async () => {
+      const l = fresh(model.createLayer('cathedral')), key = 'naveWide', d = model.deviceDefinitions(l, 'src').find(d => d.key === key), at = d.min + (d.max - d.min) * .4; await put({ ...l, params: { ...l.params, [key]: at }, modulations: { [key]: { kind: 'sine', cycles: 1, phase: 0, amount: .2, range: { min: d.min + (d.max - d.min) * .3, max: d.min + (d.max - d.min) * .5 } } } });
+      const was = (await rack.layer()).modulations[key].range; assert.equal(await row(key).evaluate(e => e.classList.contains('moving')), true); await drag(row(key), 48); const is = (await rack.layer()).modulations[key].range; assert.ok(Math.abs(is.min - was.min - (d.max - d.min) * .2) < .05 * (d.max - d.min), JSON.stringify([was, is])); assert.ok(Math.abs(is.max - is.min - (was.max - was.min)) < 1e-6);
+    });
+  }
+  if (what === 'eyes') {
+    const layer = ['mirror', 'print'].reduce((l, id) => model.addFinishEffect(l, model.FINISH_EFFECTS.find(e => e.id === id), model.visibleParameterDefinitions(l)), model.createLayer('chromablocks'));
+    for (const scheme of ['ember', 'graphite', 'lagoon', 'midnight', 'orchid', 'forest', 'mono']) {
+      await page.evaluate(id => localStorage.setItem('formfield-colours-v1', id), scheme); await page.reload(); await page.getByText('Export engine ready', { exact: true }).waitFor(); await put(fresh(layer));
+      const weak = () => page.locator('#device-rack').evaluate(rack => {
+        const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+        const rgb = colour => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = colour; ctx.fillRect(0, 0, 1, 1); return ctx.getImageData(0, 0, 1, 1).data; }, light = c => [0, 1, 2].reduce((sum, i) => { const v = c[i] / 255; return sum + [.2126, .7152, .0722][i] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); }, 0);
+        const ground = el => { for (let at = el; at; at = at.parentElement) { const c = rgb(getComputedStyle(at).backgroundColor); if (c[3] > 250) return c; } return [0, 0, 0]; }, out = new Set();
+        for (const el of rack.querySelectorAll('*')) {
+          if (!el.getClientRects().length || el.closest('.asleep, :disabled, .muted, .rk-face, .empty, select, svg')) continue;
+          const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || el.matches('.rl-num'); if (!text) continue;
+          const style = getComputedStyle(el), a = light(rgb(style.color)), b = light(ground(el)), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+          if (ratio < 4.5) out.add(`${el.className || el.tagName} "${(el.value ?? el.textContent).slice(0, 14)}" ${ratio.toFixed(1)}`); if (parseFloat(style.fontSize) < 11) out.add(`${el.className} text ${style.fontSize}`);
+        }
+        for (const el of rack.querySelectorAll('button, .rl-row, .rk-dial')) { const b = el.getBoundingClientRect(); if (b.width && (b.width < 28 || b.height < 28) && !el.closest('.rl-options, .rl-palettes, .rl-marks') && !el.matches('.cell-pick')) out.add(`${el.className || el.textContent} is ${Math.round(b.width)} × ${Math.round(b.height)}`); }
+        return [...out];
+      });
+      for (const [state, act] of [['', null], ['All', () => page.locator('[data-device="src"] .rk-more').click()], ['Assign', () => page.getByRole('button', { name: 'Assign' }).click()]]) { await act?.(); await page.waitForTimeout(80); for (const x of await weak()) bad.push(`${scheme} ${state}: ${x}`); }
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.locator('#device-rack').screenshot({ path: `${out}/${scheme}.png` });
+    }
+  }
   console.log(bad.join('\n') || 'All right');
   if (errors.length) console.log('Errors:', errors.slice(0, 5));
   assert.ok(!bad.length && !errors.length);
-} finally { await app.close(); }
+} finally { await Promise.race([app.close(), new Promise(done => setTimeout(done, 5000))]); }
+process.exit(0);

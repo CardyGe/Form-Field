@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { deviceDefinitions, deviceOfKey, dialsOf, readSetting, readyDials, shortName, writeSetting, type DeviceId, type DialSets } from '../../rack/dials';
+import { definitionOf, deviceDefinitions, deviceOfKey, dialsOf, readSetting, readyDials, shortName, writeSetting, type DeviceId, type DialSets } from '../../rack/dials';
 import { nextDials } from '../../rack/knobs';
 import { aliasName, flowGroups, groupsOf, keyOf, nameIn, type Spot } from '../../rack/groups';
 import { RACK } from '../../rack/layout';
@@ -8,7 +8,8 @@ import { moves } from '../../react/links';
 import { readParameterDefinitions } from '../../core/project';
 import type { Layer, ParameterDefinition } from '../../shared/types';
 import { finishAmount, type FinishEffect } from '../finish-rack';
-import { Icon, Parameter, RackCells, Slider, choiceKeys } from '../LayerControls';
+import { usualOf } from '../../rack/usual';
+import { Icon, Parameter, RackCells, Slider, Usual, choiceKeys } from '../LayerControls';
 import { accentOf, faceOf } from './device-look';
 import { FaceView } from './FaceView';
 
@@ -71,6 +72,7 @@ export function Device(props: DeviceProps) {
   }, [layer.kind, id, listed, order]);
   /** Meridian unfolded is its own panel, set in columns by rack.css. */
   const meridian = id === 'src' && layer.kind === 'meridian', ownPanel = wide && meridian;
+  const usual = (key: string) => definitionOf(layer, key) && usualOf(layer, key);
   const cells = useMemo(() => ({ scope: `rk-${id}-`, only: !wide ? layer.kind === 'meridian' && id === 'src' ? dialled : main : all || pick ? null : main, pick, name: (label: string, key = keyFor(label)) => {
     const group = !ownPanel && groups.find(g => g.keys.includes(key!));
     return group ? aliasName(label) ?? nameIn(group.title, label, id) : shortName(label, id);
@@ -179,7 +181,7 @@ export function Device(props: DeviceProps) {
     <RackCells.Provider value={{ scope: `rk-${id}-`, only: null, pick }}>{amount && <div className="rk-amount"><Parameter definition={{ ...(share ?? amount.d), label: id === 'layer' ? 'Opacity' : 'Amount' }} value={share ? value / amount.d.max * 100 : value} animated={!!layer.modulations[amount.d.key]} readOnly={held || (readOnly?.(amount.d) ?? false)} onChange={n => setAmount(share ? n / 100 * amount.d.max : n)} onAnimate={animate && (() => animate(amount.d.key))} onStart={onStart} onEnd={onEnd} /></div>}</RackCells.Provider>
     <div className={`rk-body${face && !wide ? ' faced' : ''}${meridian ? ' meridian' : ''}${!wide && beside ? ' beside' : ''}`} style={{ '--columns': columns } as CSSProperties} ref={body}>
       {!wide && face && <FaceView face={face} layer={layer} device={id} w={faceWidth} h={beside ? 204 : id === 'src' ? 100 : 80} edit={edit} onStart={onStart} onEnd={onEnd} />}
-      <RackCells.Provider value={cells}><div className={`rk-cells${ownPanel ? '' : ' grouped'}`} style={wide ? { '--columns': heads.across } as CSSProperties : undefined}>{!ownPanel && heads.list.map(h => <h4 key={h.title} className="rk-head" style={{ gridArea: `${h.row + 1} / ${h.col + 1} / auto / span ${h.span}` }}>{h.title}</h4>)}{children}</div></RackCells.Provider>
+      <RackCells.Provider value={cells}><div className={`rk-cells${ownPanel ? '' : ' grouped'}`} style={wide ? { '--columns': heads.across } as CSSProperties : undefined}>{!ownPanel && heads.list.map(h => <h4 key={h.title} className="rk-head" style={{ gridArea: `${h.row + 1} / ${h.col + 1} / auto / span ${h.span}` }}>{h.title}</h4>)}<Usual.Provider value={usual}>{children}</Usual.Provider></div></RackCells.Provider>
     </div>
   </section>;
 }
