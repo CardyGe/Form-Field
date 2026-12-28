@@ -45,4 +45,9 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   fracture:     ['shardAmount', 'shardTumble', 'shardLight', 'shardSparks', 'shardFace', 'shardStagger', 'shardX', 'hue'],
   iris:         ['eyePupil', 'eyeSlit', 'eyeCurl', 'eyeGlow', 'eyeLook', 'eyeRelief', 'eyeHues', 'hue'],
   eventhorizon: ['holeTilt', 'holeNear', 'holeBend', 'holePower', 'holeRoll', 'holeStorm', 'holeOuter', 'hue'],
+  infinity:     ['infCut', 'infNear', 'infTilt', 'infDepth', 'infTube', 'infHaze', 'infHues', 'hue'],
+  ferro:        ['ferroField', 'ferroReach', 'ferroSpikes', 'ferroSharp', 'ferroHeat', 'ferroOil', 'ferroNear', 'hue'],
+  medusa:       ['medusaPulse', 'medusaSway', 'medusaBell', 'medusaTilt', 'medusaSize', 'medusaLength', 'medusaGlow', 'hue'],
+  lightning:    ['boltLight', 'boltGlow', 'boltCloud', 'boltWidth', 'boltBranch', 'boltLinger', 'boltCrawl', 'hue'],
+  swarm:        ['swarmFlow', 'swarmBurst', 'swarmNear', 'swarmTilt', 'swarmSize', 'swarmTrail', 'swarmFocus', 'hue'],
 };

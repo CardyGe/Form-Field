@@ -376,6 +376,18 @@ Five instruments with eight looks each. All five close exactly with the loop, ho
 
 Solid Light's Rig, Crossfire, Duel and Barrel, and Cathedral's Express, are the heaviest at 4K. Check Set warns when chases, light waves, breaks, blinks or pulses pass three a second.
 
+## Infinity, Ferrofluid, Medusa, Lightning and Swarm
+
+Five instruments with eight looks each. They close exactly with the loop, hold completely still at Motion 0, take their colours from the layer's palette, and work as an overlay at Field background 0.
+
+- **Infinity:** neon round a mirrored solid, reflected for ever. *Cut* shaves the corners until a cube has become a diamond, and every step between is a whole solid. *Distance* under 1 puts you inside the mirrors, and *Dive* takes you in and out once a loop. *Lamps* hangs glowing balls inside.
+- **Ferrofluid:** black liquid metal pulled into spikes by magnets. *Body* is a ball, a pool or a tower. *Magnet power* is made to be linked to the bass, *Heat* lights a fire between the roots, and *Oil film* lays a rainbow over the black.
+- **Medusa:** glowing jellyfish. *Stroke* is made to be linked to the kick; everything that hangs from the bell repeats the stroke a moment later. *How many* turns one giant into a bloom, and *View* goes from underneath to overhead.
+- **Lightning:** *Scene* is a storm, a plasma globe, arcs from side to side, or a burst from the middle. *Linger* runs from a flash to bolts that burn until the next takes over. *Cloud* lights up from inside, and *Sea* mirrors the storm.
+- **Swarm:** up to 160,000 sparks. *Form* and *Turns into* pick two of nine shapes and the swarm pours from one to the other. *Burst* is made to be linked to the kick, *Flow* to the highs. *Distance* under half puts you in the middle of it.
+
+Infinity is the heaviest of the five at 4K. Check Set warns when strikes, bursts, or light and magnet pulses pass three a second; it does not count live moves or sound links.
+
 ## Chroma Blocks
 
 A wall of sliding blocks, each filled with flat colour, a glowing spectrum, thick bars, fine lines or nothing. Eighteen looks. Hall of Light and Corner are rooms: wide bands of light run along the walls and shine on a polished floor. Afterglow, Aurora and Colour Room are flat walls of the same light, with long blends of colour rolling through. Glide and Horizon are calm blocks drifting one way. The others are Night Drive, Colour Score, Spectrum Panels, Neon Stack, Meltdown, Sun Disc, Diamond Cut, Shape Shifter, Barcode, Light Speed and Light Organ.

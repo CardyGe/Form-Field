@@ -1,0 +1,49 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { INFINITY_AXES, infinitySolid } from '../src/core/infinity';
+import { BOLT_STRIDE, growBolt, strikeLight, strikesOf } from '../src/core/lightning';
+import { createLayer } from '../src/core/project';
+
+test('Infinity: every step of Cut is a closed solid the shader has room for', () => {
+  for (const form of [0, 1, 2]) for (let cut = 0; cut <= 1; cut += .05) {
+    const planes = infinitySolid(form, cut);
+    assert.ok(planes.length >= 3 && planes.length <= INFINITY_AXES, `${form} ${cut}`);
+    for (const [x, y, z, out] of planes) { assert.ok(Math.abs(Math.hypot(x, y, z) - 1) < 1e-9); assert.ok(out > .05 && out < 1.3); }
+    // From the middle, every way out meets a mirror before long.
+    for (let i = 0; i < 200; i++) {
+      const h = 1 - (2 * i + 1) / 200, r = Math.sqrt(1 - h * h), a = i * 2.39996, d = [Math.cos(a) * r, h, Math.sin(a) * r];
+      const reach = Math.min(...planes.map(p => p[3] / Math.max(1e-9, Math.abs(p[0] * d[0] + p[1] * d[1] + p[2] * d[2]))));
+      assert.ok(reach > .2 && reach < 1.75, `${form} ${cut} ${reach}`);
+    }
+  }
+});
+
+test('Lightning: a bolt runs unbroken from root to foot, and the same seed always grows the same one', () => {
+  for (const [jag, branch] of [[0, 0], [.8, .5], [1.5, 1]]) {
+    const { segments: s, count } = growBolt(7, jag, branch);
+    assert.deepEqual(growBolt(7, jag, branch).segments, s); assert.equal(s.length, count * BOLT_STRIDE); assert.ok(s.every(Number.isFinite));
+    const main = 256; // eight halvings, before any branch
+    assert.deepEqual([...s.slice(0, 3)], [0, 0, 0]); assert.deepEqual([...s.slice((main - 1) * BOLT_STRIDE + 3, (main - 1) * BOLT_STRIDE + 6)], [0, 1, 0]);
+    for (let i = 1; i < main; i++) assert.deepEqual([...s.slice(i * BOLT_STRIDE, i * BOLT_STRIDE + 3)], [...s.slice((i - 1) * BOLT_STRIDE + 3, (i - 1) * BOLT_STRIDE + 6)]);
+  }
+});
+
+test('Lightning: a strike flashes once, never goes dark and back in between, and is out before the next', () => {
+  for (const linger of [0, .3, .6, 1]) {
+    const light = Array.from({ length: 1000 }, (_, i) => strikeLight(i / 1000, linger).light);
+    assert.ok(light.every(l => l >= 0 && l < 1.7)); assert.ok(light[999] < .02); assert.equal(strikeLight(1, linger).light, 0);
+    // The second stroke may lift the light a little, never back to a new flash.
+    let low = Infinity, back = 0; for (const l of light.slice(150)) { low = Math.min(low, l); back = Math.max(back, l - low); }
+    assert.ok(back < .35, `${linger} ${back}`);
+  }
+});
+
+test('Lightning: every scene closes with the loop', () => {
+  for (const boltForm of [0, 1, 2, 3]) for (const boltLinger of [0, .5, 1]) {
+    const p = { ...createLayer('lightning').params, boltForm, boltLinger, boltCount: 6 };
+    for (const t of [0, .13, .77]) {
+      const a = strikesOf(p, t, 16 / 9), b = strikesOf(p, t + 1, 16 / 9); assert.equal(a.length, 6);
+      a.forEach((s, i) => { assert.ok(Math.abs(s.age - b[i].age) < 1e-6 && s.pick === b[i].pick); assert.deepEqual(s.from, b[i].from); assert.deepEqual(s.to, b[i].to); });
+    }
+  }
+});

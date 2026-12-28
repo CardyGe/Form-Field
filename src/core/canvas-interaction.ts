@@ -36,6 +36,11 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   fracture: ['shardX', 'shardY'],
   iris: ['eyePupil', 'eyeSlit'],
   eventhorizon: ['holeRoll', 'holeTilt'],
+  infinity: ['infCut', 'infTilt'],
+  ferro: ['ferroReach', 'ferroField'],
+  medusa: ['medusaBell', 'medusaTilt'],
+  lightning: ['boltSpread', 'boltWidth'],
+  swarm: ['swarmFlow', 'swarmTilt'],
   kaleidoscope: ['twist', 'lens'],
 };
 

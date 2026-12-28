@@ -5,7 +5,7 @@ import { FLUTE_TIERS } from './flutes';
 import { MOIRE_TIERS } from './moire';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -321,6 +321,107 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('holeStars','Stars',0,1,.01,.5,'Material','Stars behind the hole, dragged into arcs by its pull.'),
   q('holeHues','Colour spread',0,2,.01,.8,'Material','How far the colours run from the inner edge to the outer.'),
   q('holeCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ infinity:[...unitCommon(),
+  q('infForm','Solid',0,2,1,1,'Shape','Crystal is a cube that cuts to a diamond, Globe has twelve faces that cut to twenty, Tower is a tall crystal.'),
+  q('infCut','Cut',0,1,.002,0,'Shape','Shaves the corners until the solid has become its opposite. Play this one.'),
+  q('infNear','Distance',0,6,.01,3.1,'Shape','How far away you are. Under 1 you are inside the mirrors.'),
+  q('infTilt','Look down',-1,1,.005,.18,'Shape','Raises or lowers your view.'),
+  q('infTip','Tip',-1,1,.005,.2,'Shape','Leans the solid over as it turns.'),
+  q('infTurn','Turns',-4,4,1,1,'Motion','Whole turns per loop, either way.'),
+  q('infDive','Dive',0,1,.01,0,'Motion','Carries you in through the glass and out again once per loop.'),
+  q('infDepth','Mirror depth',0,1,.01,.75,'Shape','How many reflections you can see before they fade.'),
+  q('infTube','Tube width',0,1,.01,.4,'Shape','Width of the light tubes.'),
+  q('infHaze','Glass glow',0,1,.01,.5,'Material','Light the tubes leave on the glass.'),
+  q('infLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
+  q('infDash','Dashes',0,8,.01,0,'Shape','Cuts the tubes into runs of light. 0 is a whole tube.'),
+  q('infRun','Dash run',-12,12,1,4,'Motion','How far the dashes run along the tubes per loop.'),
+  q('infPulse','Pulse',0,1,.01,0,'Motion','Sends waves of light down through the reflections.'),
+  q('infPulses','Pulses',-16,16,1,4,'Motion','Waves per loop, in or out.'),
+  q('infLamps','Lamps',0,6,1,0,'Shape','Glowing balls that hang inside.'),
+  q('infLamp','Lamp size',0,1,.01,.3,'Shape','Size of the hanging lamps.'),
+  q('infOrbit','Lamp orbit',-4,4,1,1,'Motion','Trips the lamps make round the middle per loop.'),
+  q('infFloor','Floor',0,1,.01,0,'Material','A black polished floor that mirrors it.'),
+  q('infHues','Colour spread',0,2,.01,.6,'Material','How far the colours vary from tube to tube and deeper into the mirrors.'),
+  q('infCycle','Colour cycles',-4,4,1,1,'Motion','Whole trips round the palette per loop.')],
+ ferro:[...unitCommon(),
+  q('ferroForm','Body',0,2,1,0,'Shape','A ball that hangs in the air, a pool that runs away from you, or a tower with spikes winding up it.'),
+  q('ferroField','Magnet power',0,2,.01,1,'Shape','How far the magnets pull the liquid up. Link this to the bass.'),
+  q('ferroSpikes','Spikes',8,60,.5,24,'Shape','How fine the spikes are.'),
+  q('ferroSharp','Sharpness',0,1,.01,.5,'Shape','From round drops to needles.'),
+  q('ferroMagnets','Magnets',1,5,1,2,'Shape','How many places pull at once.'),
+  q('ferroReach','Reach',.1,1.5,.01,.6,'Shape','How wide each magnet pulls.'),
+  q('ferroOrbit','Magnet laps',-6,6,1,1,'Motion','Trips the magnets make per loop.'),
+  q('ferroPulse','Pulse',0,1,.01,.3,'Motion','How far the magnets switch on and off by themselves.'),
+  q('ferroPulses','Pulses',1,16,1,4,'Motion','Pulses per loop.'),
+  q('ferroTurn','Turns',-4,4,1,1,'Motion','Whole turns of the body per loop.'),
+  q('ferroClimb','Climb',-12,12,1,4,'Motion','Spikes that wind up the tower per loop.'),
+  q('ferroNear','Distance',1.1,5,.01,2.3,'Shape','How far away you are.'),
+  q('ferroTilt','Look down',0,1,.005,.15,'Shape','Raises your view.'),
+  q('ferroLight','Lamps',0,3,.01,1.2,'Material','Brightness of the coloured lamps the liquid mirrors.'),
+  q('ferroLamps','Lamps turn',-4,4,1,-1,'Motion','Trips the lamps make round the room per loop.'),
+  q('ferroOil','Oil film',0,1,.01,.25,'Material','A rainbow film over the black.'),
+  q('ferroHeat','Heat',0,2,.01,0,'Material','Fire between the roots of the spikes.'),
+  q('ferroWall','Back light',0,1,.01,.2,'Material','A soft light behind, so the black shape stands out.'),
+  q('ferroHues','Colour spread',0,2,.01,1,'Material','How different the lamps are from each other.'),
+  q('ferroCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ medusa:[...unitCommon(),
+  q('medusaCount','How many',1,14,1,1,'Shape','One fills the frame, more make a bloom.'),
+  q('medusaSize','Size',.3,2.5,.01,1,'Shape','Size of each one.'),
+  q('medusaBell','Bell shape',0,1,.01,.5,'Shape','From a flat dish to a deep bell.'),
+  q('medusaFrill','Lobes',4,32,1,16,'Shape','Scallops round the rim, each with its own vein.'),
+  q('medusaTentacles','Tentacles',0,72,1,40,'Shape','Fine threads that hang from the rim.'),
+  q('medusaArms','Arms',0,8,1,4,'Shape','Frilled ribbons that hang from the middle.'),
+  q('medusaLength','Length',.2,4,.01,1.8,'Shape','How far everything hangs down.'),
+  q('medusaPulse','Stroke',0,1.5,.01,.8,'Motion','How hard the bell squeezes. Link this to the kick.'),
+  q('medusaPulses','Strokes',1,16,1,4,'Motion','Swimming strokes per loop.'),
+  q('medusaSway','Sway',0,2,.01,1,'Motion','How far the body and its threads drift.'),
+  q('medusaRise','Rise',-4,4,1,1,'Motion','With several, how fast they swim up past you. Below 0 they sink.'),
+  q('medusaTurn','Turns',-2,2,1,0,'Motion','Whole turns per loop.'),
+  q('medusaTilt','View',-1,1,.005,-.1,'Shape','Below 0 looks up from underneath, above 0 looks down.'),
+  q('medusaGlow','Glow',0,3,.01,1,'Material','Light inside the body.'),
+  q('medusaVeins','Veins',0,2,.01,1,'Material','Light in the canals of the bell.'),
+  q('medusaHeart','Heart',0,2,.01,1,'Material','Four rings of light under the crown.'),
+  q('medusaSpark','Sparks',0,2,.01,.6,'Material','Light that runs down from the crown to the tips.'),
+  q('medusaSparks','Spark runs',-16,16,1,4,'Motion','Runs of light per loop.'),
+  q('medusaWater','Water',0,2,.01,.5,'Material','Shafts of light and drifting specks behind.'),
+  q('medusaHues','Colour spread',0,2,.01,.8,'Material','How far the colours run from the crown to the tips and from one to the next.'),
+  q('medusaCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ lightning:[...unitCommon(),
+  q('boltForm','Scene',0,3,1,0,'Shape','Storm strikes down from cloud, Globe fills a glass ball, Arc jumps from side to side, Burst cracks out from the middle.'),
+  q('boltCount','Bolts',1,14,1,2,'Shape','How many at once.'),
+  q('boltJag','Jagged',0,1.5,.01,.8,'Shape','How sharply each bolt kinks.'),
+  q('boltBranch','Branches',0,1,.01,.5,'Shape','How many side branches leave the main one.'),
+  q('boltReach','Reach',.2,1.5,.01,1,'Shape','How far each bolt goes.'),
+  q('boltSpread','Spread',0,1.5,.01,.8,'Shape','How far apart they land.'),
+  q('boltWidth','Width',0,1,.01,.35,'Shape','Thickness of the channel.'),
+  q('boltStrikes','Strikes',1,24,1,6,'Motion','Times per loop that lightning strikes.'),
+  q('boltLinger','Linger',0,1,.01,.15,'Motion','0 is a flash. 1 keeps each bolt burning until the next takes over.'),
+  q('boltCrawl','Crawl',0,1.5,.01,.3,'Motion','How much a burning bolt writhes.'),
+  q('boltTurn','Turns',-3,3,1,1,'Motion','Whole turns of the globe per loop.'),
+  q('boltLight','Light',0,3,.01,1,'Material','Brightness of the bolts. Link this to the kick.'),
+  q('boltGlow','Air glow',0,1.5,.01,.6,'Material','Colour in the air round each bolt.'),
+  q('boltCloud','Cloud',0,1.5,.01,.8,'Material','Cloud that is lit up from inside.'),
+  q('boltSea','Sea',0,1,.01,0,'Material','A dark sea below that mirrors the storm.'),
+  q('boltHues','Colour spread',0,2,.01,.6,'Material','How far the colours vary from bolt to bolt.'),
+  q('boltCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ swarm:[...unitCommon(),
+  q('swarmFrom','Form',0,8,1,0,'Shape','What the swarm makes.'),
+  q('swarmTo','Turns into',0,8,1,0,'Shape','What it changes to. The same as Form holds still.'),
+  q('swarmMorphs','Changes',0,8,1,1,'Motion','Trips there and back per loop. 0 never changes.'),
+  q('swarmStagger','Stagger',0,1,.01,.6,'Motion','0 changes all at once, 1 pours from one form into the other.'),
+  q('swarmFlow','Flow',0,2,.01,.4,'Motion','Currents that pull the swarm out of shape. Link this to the highs.'),
+  q('swarmBurst','Burst',0,2,.01,0,'Motion','Throws the swarm outwards. Link this to the kick.'),
+  q('swarmBursts','Bursts',1,16,1,4,'Motion','Bursts per loop.'),
+  q('swarmTurn','Turns',-4,4,1,1,'Motion','Whole turns per loop.'),
+  q('swarmTilt','Look down',-1,1,.005,.2,'Shape','Raises or lowers your view.'),
+  q('swarmNear','Distance',.3,3,.01,1.7,'Shape','How far away you are. Under half you are in the middle of it.'),
+  q('swarmCount','How many',1,5,1,3,'Shape','From twelve thousand sparks to a hundred and sixty thousand.'),
+  q('swarmSize','Spark size',.2,4,.01,1,'Shape','Size of each spark.'),
+  q('swarmTrail','Trails',0,1,.01,.3,'Material','Draws each spark out along its path.'),
+  q('swarmFocus','Lens blur',0,1.5,.01,.3,'Material','Opens near and far sparks into soft discs.'),
+  q('swarmLight','Light',0,4,.01,1,'Material','Brightness of the sparks.'),
+  q('swarmHues','Colour spread',0,2,.01,.8,'Material','How far the colours run from the middle outwards.'),
+  q('swarmCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -370,6 +471,11 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  fracture:[],
  iris:[],
  eventhorizon:[],
+ infinity:[],
+ ferro:[],
+ medusa:[],
+ lightning:[],
+ swarm:[],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -411,6 +517,13 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  // The pieces are solids seen in perspective, so the flat bends pass them by.
  if(kind==='fracture'){hide(true,'stretch','warp','warpScale','twist');hide(!on('shardLight'),'shardRays');hide(!on('shardFace'),'shardShine');}
  if(kind==='iris'){const dive=v.eyeRows<2&&v.eyeDive!==0;hide(v.eyeRows<2,'eyeTogether');hide(v.eyeRows>1,'eyeDive');hide(dive,'eyeLid','eyeBlinks','eyeShine','eyeInside','eyeWhite','eyeVeins');hide(dive||!on('eyeLook'),'eyeGlances');hide(!on('eyePulse'),'eyePulses');hide(!on('eyeWhite'),'eyeVeins');}
+ if(kind==='infinity'){hide(v.infDash<.5&&!m.infDash,'infRun');hide(!on('infPulse'),'infPulses');hide(!on('infLamps'),'infLamp');hide(v.infLamps<2&&!m.infLamps,'infOrbit');}
+ // These four are solid shapes or sparks placed in space, so the flat bends pass them by.
+ if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm')hide(true,'stretch','warp','warpScale','twist');
+ if(kind==='ferro'){hide(!on('ferroPulse'),'ferroPulses');hide(v.ferroForm===1,'ferroTurn');hide(v.ferroForm!==2,'ferroClimb');}
+ if(kind==='medusa'){hide(v.medusaCount<2&&!m.medusaCount,'medusaRise');hide(!on('medusaSpark'),'medusaSparks');}
+ if(kind==='lightning'){hide(v.boltForm>0,'boltSea');hide(v.boltForm!==1,'boltTurn');hide(v.boltForm===1,'boltSpread');}
+ if(kind==='swarm'){hide(v.swarmFrom===v.swarmTo,'swarmMorphs','swarmStagger');hide(!on('swarmMorphs'),'swarmStagger');hide(!on('swarmBurst'),'swarmBursts');}
  if(kind==='eventhorizon'){hide(!on('holePulse'),'holePulses');hide(!on('holeBend'),'holeHalo');}
  if(kind==='chromablocks'){
   const whole=v.barWidth>=2.5&&!m.barWidth,single=whole&&v.barRows<=1&&!m.barRows;
@@ -598,6 +711,56 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'hole-pulse',name:'Beacon',palette:['#c8ff4a','#5aff3a','#00e08a','#00a8c8','#1affd0','#000302'],params:{holePulse:1,holeTilt:.6,holePulses:6,holeNear:12,holeRings:.2,holeStorm:.3,holeHues:.6,glowMix:.3,glowThreshold:.55,glowSize:.2}},
   {id:'hole-plunge',name:'Plunge',palette:['#ffd0b0','#ff5a6a','#ff1f5a','#a01fff','#5a4bff','#020003'],params:{holePlunge:1,holeTilt:.16,holeNear:18,holeStorm:.9,holeOuter:12,holeOrbit:1,holeRoll:-.3,glowMix:.3,glowThreshold:.55,glowSize:.2}},
   {id:'hole-halo',name:'Corona',palette:['#f0f8ff','#8ac0ff','#2a6bff','#2a3fff','#1a3fd0','#000002'],params:{holeTilt:.97,holeNear:9,holeInner:2.2,holeOuter:7,holeStorm:1,holeRings:.7,holeHalo:1,holeSpin:-3,holeBeam:.2,holeHues:.6,holePower:1.5,glowMix:.3,glowThreshold:.55,glowSize:.2}}]},
+ {kind:'infinity',name:'Infinity',description:'Neon round a mirrored solid, reflected for ever',palette:['#ff2f9a','#ff7a2a','#7a3bff','#1ab8ff','#ff3a5a','#020104'],looks:[
+  {id:'infinity-portal',name:'Portal',params:{infNear:3.7,infHues:1.2,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'infinity-cube',name:'Neon Cube',palette:['#00c8ff','#2a6bff','#7af0ff','#5a3bff','#00ffc8','#00020a'],params:{infForm:0,infNear:4.4,infTilt:.35,infFloor:.9,infHues:.6,infDepth:.85,infTip:0,infTube:.5,glowMix:.35,glowThreshold:.5,glowSize:.45}},
+  {id:'infinity-spire',name:'Spire',palette:['#ff4a1a','#ff8a1a','#ff1a4a','#ffc04a','#ff2a7a','#040100'],params:{infForm:2,infCut:1,infNear:4.6,infTip:0,infTilt:.08,infFloor:1,infHues:.8,infTurn:1,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'infinity-lamps',name:'Lamp Room',palette:['#ff6a2a','#ff2f7a','#7a3bff','#2a9bff','#ffb04a','#030106'],params:{infForm:0,infNear:.35,infLamps:5,infLamp:.2,infTube:.1,infDepth:.66,infHaze:.25,infTilt:.05,infTip:0,infHues:1.2,infOrbit:1,infTurn:1,glowMix:.35,glowThreshold:.45,glowSize:.5}},
+  {id:'infinity-diamond',name:'Cut Diamond',palette:['#e8f4ff','#7ac8ff','#ffffff','#5a8bff','#b0a0ff','#000208'],params:{infForm:0,infCut:.55,infNear:3.9,infDash:2,infRun:4,infTip:.3,infTube:.3,infHues:.8,infDepth:.7,glowMix:.3,glowThreshold:.55,glowSize:.4}},
+  {id:'infinity-inside',name:'Glass Heart',palette:['#ff2fc8','#5a3bff','#00d8ff','#ff3a7a','#8a5bff','#020008'],params:{infNear:.2,infCut:1,infHues:1.4,infPulse:.8,infPulses:4,infDepth:.5,infHaze:.4,infTip:.1,glowMix:.35,glowThreshold:.5,glowSize:.45}},
+  {id:'infinity-fall',name:'Fall In',palette:['#00ffa8','#00c8ff','#2aff5a','#2a6bff','#a8ff3a','#000402'],params:{infForm:1,infCut:.5,infNear:4,infDive:1,infHues:1,infDepth:.5,infHaze:.35,infTube:.3,infTurn:1,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'infinity-core',name:'Caged Sun',palette:['#ffb03a','#ff5a1a','#ff2a4a','#ff8a2a','#c82aff','#040100'],params:{infForm:0,infCut:1,infNear:3.6,infLamps:1,infLamp:.55,infTube:.25,infDepth:.9,infTip:.1,infHues:.7,infCycle:0,infTilt:.1,glowMix:.45,glowThreshold:.45,glowSize:.55}},
+ ]},
+ {kind:'ferro',name:'Ferrofluid',description:'Black liquid metal drawn into spikes by magnets',palette:['#ff3a1a','#ff8a2a','#ff2f8a','#5a3bff','#1ab0ff','#020103'],looks:[
+  {id:'ferro-heart',name:'Black Heart',params:{ferroNear:2.8,ferroWall:.12}},
+  {id:'ferro-molten',name:'Molten',palette:['#ff3a0a','#ff7a1a','#ff1a2a','#ffb03a','#ff2a5a','#040000'],params:{ferroHeat:1.3,ferroLight:.5,ferroWall:0,ferroSpikes:30,ferroMagnets:3,ferroReach:.9,ferroSharp:.6,ferroNear:2.6,glowMix:.4,glowThreshold:.4,glowSize:.5}},
+  {id:'ferro-field',name:'Spike Field',palette:['#1ab0ff','#5a3bff','#00ffd0','#2a6bff','#c05aff','#000208'],params:{ferroForm:1,ferroTilt:.22,ferroWall:0,ferroSpikes:26,ferroReach:.8,ferroSharp:.65}},
+  {id:'ferro-islands',name:'Islands',palette:['#ff2f8a','#ff7a3a','#8a3bff','#ff3a5a','#3a8bff','#040006'],params:{ferroForm:1,ferroTilt:.62,ferroWall:0,ferroMagnets:4,ferroSpikes:34,ferroPulse:.3,ferroNear:2.6,ferroReach:.32}},
+  {id:'ferro-tower',name:'Tower',palette:['#ff5a2a','#ff2f7a','#3a6bff','#1ac8ff','#ffb04a','#020104'],params:{ferroForm:2,ferroNear:3.1,ferroTilt:.05,ferroSpikes:28,ferroSharp:.75,ferroClimb:6,ferroWall:.12}},
+  {id:'ferro-needles',name:'Needles',palette:['#f0f4ff','#a0b8ff','#ffffff','#5a7bff','#c8d8ff','#000104'],params:{ferroSpikes:52,ferroSharp:.95,ferroMagnets:1,ferroReach:1.3,ferroNear:2.4,ferroField:1.5,ferroHues:.5,ferroWall:.15}},
+  {id:'ferro-oil',name:'Oil Slick',palette:['#00ffc0','#3a7bff','#ff2fc0','#ffb03a','#7a3bff','#010204'],params:{ferroOil:1,ferroSharp:0,ferroSpikes:13,ferroMagnets:4,ferroReach:.7,ferroField:1.2,ferroNear:2.7,ferroLight:.8,ferroCycle:1,ferroWall:0}},
+  {id:'ferro-embers',name:'Ember Bed',palette:['#ff2a0a','#ff6a1a','#ff1a3a','#ff9a2a','#c81aff','#030000'],params:{ferroForm:1,ferroTilt:.3,ferroHeat:1.6,ferroLight:.35,ferroWall:0,ferroSpikes:36,ferroMagnets:2,ferroReach:1,glowMix:.4,glowThreshold:.4,glowSize:.5}},
+ ]},
+ {kind:'medusa',name:'Medusa',description:'Glowing jellyfish that swim to the beat',palette:['#5ad8ff','#8a6bff','#ff5ac8','#2a7bff','#3affd0','#00020a'],looks:[
+  {id:'medusa-moon',name:'Moon',params:{glowMix:.35,glowThreshold:.35,glowSize:.5}},
+  {id:'medusa-bloom',name:'Bloom',palette:['#ff6ad8','#8a5bff','#3ab8ff','#ff8a6a','#5a6bff','#04000c'],params:{medusaCount:9,medusaSize:.95,medusaLength:1.4,medusaTentacles:28,medusaHues:1.2,medusaWater:.35,glowMix:.35,glowThreshold:.35,glowSize:.5}},
+  {id:'medusa-under',name:'From Below',palette:['#3affd0','#1ab8ff','#5a8bff','#8affb0','#1a6bff','#000806'],params:{medusaTilt:-.75,medusaSize:1.35,medusaArms:5,medusaLength:1.5,medusaWater:.8,glowMix:.35,glowThreshold:.35,glowSize:.5}},
+  {id:'medusa-crown',name:'Crown',palette:['#ffb05a','#ff5a6a','#c85aff','#ff7a3a','#ff3a9a','#060002'],params:{medusaTilt:.7,medusaBell:.15,medusaFrill:24,medusaTentacles:48,medusaSize:1.15,medusaTurn:1,medusaWater:.2,glowMix:.35,glowThreshold:.35,glowSize:.5}},
+  {id:'medusa-giant',name:'Giant',palette:['#5a7bff','#c05aff','#3ad8ff','#ff5ab8','#7a5bff','#020008'],params:{medusaSize:2.1,medusaBell:.75,medusaTentacles:70,medusaVeins:1.4,medusaWater:.3,glowMix:.3,glowThreshold:.35,glowSize:.55}},
+  {id:'medusa-lanterns',name:'Lanterns',palette:['#ff6a1a','#ff3a2a','#ff1a5a','#ffa02a','#ff4a1a','#050001'],params:{medusaCount:14,medusaSize:.8,medusaBell:.8,medusaTentacles:12,medusaArms:2,medusaLength:.6,medusaGlow:1.6,medusaRise:1,medusaHues:.6,medusaWater:.1,glowMix:.45,glowThreshold:.35,glowSize:.55}},
+  {id:'medusa-veil',name:'Bridal Veil',palette:['#ffffff','#a8c8ff','#d8e8ff','#7aa8ff','#c8b8ff','#00020a'],params:{medusaArms:8,medusaLength:3,medusaTentacles:14,medusaBell:.35,medusaSize:.85,medusaTilt:.1,medusaSway:1.5,medusaHues:.6,medusaWater:.25,glowMix:.3,glowThreshold:.4,glowSize:.5}},
+  {id:'medusa-electric',name:'Live Wire',palette:['#c8ff3a','#3aff8a','#00ffd8','#8aff5a','#3ac8ff','#000400'],params:{medusaCount:5,medusaSize:1.35,medusaSpark:2,medusaSparks:8,medusaTentacles:60,medusaArms:0,medusaGlow:.5,medusaVeins:1.6,medusaLength:2.4,medusaWater:0,glowMix:.4,glowThreshold:.35,glowSize:.45}},
+ ]},
+ {kind:'lightning',name:'Lightning',description:'Branching bolts, a plasma globe, a storm at sea',palette:['#8a7bff','#5ab0ff','#c05aff','#4a5bff','#7ae0ff','#020208'],looks:[
+  {id:'bolt-storm',name:'Storm Front',params:{boltCount:2,boltCloud:1.1,boltLinger:.25,boltLight:1.25,boltBranch:.65}},
+  {id:'bolt-sea',name:'Storm at Sea',palette:['#5ab8ff','#3a7bff','#7ae8ff','#5a5bff','#a0c8ff','#00030a'],params:{boltSea:.95,boltCount:3,boltCloud:.9,boltLinger:.3}},
+  {id:'bolt-globe',name:'Plasma Globe',palette:['#ff5ad8','#8a5bff','#ff8a5a','#5a7bff','#ff3a9a','#040008'],params:{boltForm:1,boltCount:11,boltLinger:1,boltCloud:0,boltStrikes:4,boltBranch:.3,boltJag:.5,boltCrawl:.7,boltHues:.8}},
+  {id:'bolt-arc',name:'Live Rail',palette:['#5ae8ff','#3a8bff','#b0f4ff','#5a5bff','#3affe0','#000308'],params:{boltForm:2,boltCount:5,boltLinger:.9,boltCloud:0,boltStrikes:6,boltCrawl:.8,boltJag:.9,boltWidth:.45,boltBranch:.4}},
+  {id:'bolt-burst',name:'Shockhead',palette:['#ff7a2a','#ff3a3a','#ffb84a','#ff2a7a','#ff5a1a','#050100'],params:{boltForm:3,boltCount:9,boltCloud:.25,boltLinger:.45,boltStrikes:4,boltBranch:.6,boltHues:.8}},
+  {id:'bolt-sprite',name:'Red Sprites',palette:['#ff2a4a','#ff5a7a','#c82aff','#ff3a2a','#ff7ab8','#060004'],params:{boltCount:7,boltCloud:.8,boltBranch:1,boltWidth:.2,boltReach:.8,boltLinger:.6,boltStrikes:3,boltSpread:1.1,boltHues:.7}},
+  {id:'bolt-one',name:'One Strike',palette:['#ffffff','#c8d8ff','#ffffff','#a0b8ff','#e0e8ff','#000000'],params:{boltCount:1,boltCloud:0,boltStrikes:2,boltLinger:.45,boltWidth:.55,boltBranch:.9,boltGlow:.35,boltSpread:.6}},
+  {id:'bolt-nerve',name:'Nerves',palette:['#3affa8','#1ae8ff','#a8ff5a','#3a8bff','#5affe0','#000604'],params:{boltForm:3,boltCount:12,boltCloud:0,boltLinger:1,boltStrikes:3,boltBranch:1,boltJag:.65,boltCrawl:.9,boltWidth:.2,boltSpread:1.3,boltHues:1.2}},
+ ]},
+ {kind:'swarm',name:'Swarm',description:'A flock of sparks that bursts and changes shape',palette:['#ffd08a','#ff7a3a','#ff2f7a','#8a3bff','#3a8bff','#010104'],looks:[
+  {id:'swarm-murmur',name:'Murmuration',params:{swarmCount:4,swarmLight:1.4,swarmFlow:.6}},
+  {id:'swarm-knot',name:'Knot to Ring',palette:['#ff3a7a','#ff7a3a','#c02aff','#ffb04a','#5a4bff','#040006'],params:{swarmFrom:3,swarmTo:2,swarmCount:4,swarmTilt:.3,swarmHues:1,swarmLight:1.2}},
+  {id:'swarm-galaxy',name:'Galaxy',palette:['#fff0d8','#ffb06a','#ff5a9a','#7a5bff','#3a9bff','#010006'],params:{swarmFrom:4,swarmTo:4,swarmTilt:.42,swarmNear:1.5,swarmCount:5,swarmSize:.8,swarmLight:1.4,swarmFlow:.15,swarmHues:1}},
+  {id:'swarm-wave',name:'Night Swell',palette:['#00d8ff','#2a7bff','#5affd8','#5a3bff','#a0f0ff','#00030a'],params:{swarmFrom:5,swarmTo:5,swarmNear:1.2,swarmTurn:0,swarmCount:4,swarmFlow:.5,swarmLight:1.3,swarmFocus:.6,swarmTilt:.18}},
+  {id:'swarm-helix',name:'Strand to Bloom',palette:['#5affa0','#1ae0ff','#c8ff5a','#2a8bff','#8a6bff','#000604'],params:{swarmFrom:6,swarmTo:8,swarmNear:1.9,swarmCount:4,swarmLight:1.2,swarmTilt:.35,swarmTurn:1}},
+  {id:'swarm-cube',name:'Box Burst',palette:['#ffffff','#a8c8ff','#5a8bff','#e0e8ff','#7a5bff','#000206'],params:{swarmFrom:7,swarmTo:7,swarmBurst:1,swarmBursts:4,swarmFlow:.05,swarmTrail:.6,swarmNear:2,swarmCount:4,swarmTilt:.3}},
+  {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.75,swarmFocus:.8,swarmCount:2,swarmSize:1.3,swarmFlow:.8,swarmLight:.7}},
+  {id:'swarm-flower',name:'Black Dahlia',palette:['#ff2f9a','#c82aff','#ff6a4a','#5a2aff','#ff8ac8','#050006'],params:{swarmFrom:8,swarmTo:8,swarmTilt:.75,swarmNear:1.45,swarmCount:5,swarmFlow:.12,swarmTurn:1,swarmLight:1.1,swarmHues:1.2}},
+ ]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

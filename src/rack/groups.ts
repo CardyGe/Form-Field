@@ -43,6 +43,11 @@ const INSTRUMENT_GROUPS: Partial<Record<Layer['kind'], string>> = {
   fracture: 'Break=shardCut shardCount shardThick shardGap shardX shardY|Motion=shardMove shardAmount shardTumble shardStagger shardBeats|Light=shardLight shardRays shardFace shardShine shardRim shardSparks|Colour=shardHues shardCycle',
   iris: 'Eye=eyeSize eyePupil eyeSlit eyeLid eyeRows eyeWhite eyeVeins|Fibres=eyeFibres eyeRelief eyeCrown eyeCurl|Look=eyeLook eyeGlances eyeTogether eyeBlinks|Pulse=eyePulse eyePulses eyeStream eyeDive|Light=eyeGlow eyeShine eyeInside|Colour=eyeHues eyeCycle',
   eventhorizon: 'View=holeNear holeTilt holeRoll|Disc=holeInner holeOuter holeRings holeStorm holePower holeBeam holeHalo|Space=holeBend holeStars holeJets|Motion=holeSpin holeOrbit holeRock holePlunge holePulse holePulses|Colour=holeHues holeCycle',
+  infinity: 'Solid=infForm infCut infTube infDash|View=infNear infTilt infTip|Mirrors=infDepth infHaze infFloor|Lamps=infLamps infLamp infOrbit|Motion=infTurn infDive infRun infPulse infPulses|Colour=infLight infHues infCycle',
+  ferro: 'Magnets=ferroField ferroReach ferroMagnets ferroOrbit ferroPulse ferroPulses|Liquid=ferroForm ferroSpikes ferroSharp ferroHeat ferroOil|View=ferroNear ferroTilt ferroTurn ferroClimb|Light=ferroLight ferroLamps ferroWall|Colour=ferroHues ferroCycle',
+  medusa: 'Swim=medusaPulse medusaPulses medusaSway medusaRise medusaTurn|Body=medusaCount medusaSize medusaBell medusaFrill medusaTilt|Threads=medusaTentacles medusaArms medusaLength|Light=medusaGlow medusaVeins medusaHeart medusaSpark medusaSparks medusaWater|Colour=medusaHues medusaCycle',
+  lightning: 'Bolt=boltForm boltCount boltReach boltSpread boltWidth boltJag boltBranch|Motion=boltStrikes boltLinger boltCrawl boltTurn|Light=boltLight boltGlow boltCloud boltSea|Colour=boltHues boltCycle',
+  swarm: 'Form=swarmFrom swarmTo swarmMorphs swarmStagger|Motion=swarmFlow swarmBurst swarmBursts swarmTurn|View=swarmNear swarmTilt swarmFocus|Sparks=swarmCount swarmSize swarmTrail swarmLight|Colour=swarmHues swarmCycle',
 };
 
 /** An effect with a handful of settings, all of one sort, needs no groups. */

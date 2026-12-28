@@ -285,7 +285,7 @@ test('Chroma Blocks counts its busiest motion, and its own looks stay under the 
   assert.match(flashes({ barSteps: 16 })[0].message, /4\.0 times a second: Chroma Blocks/);
 });
 
-test('Solid Light, Cathedral, Fracture, Iris and Event Horizon count their fastest light, and their own looks stay under the limit', () => {
+test('Solid Light to Swarm count their fastest light, and their own looks stay under the limit', () => {
   const flashes = (kind: LayerKind, params: Record<string, number>, look?: string, duration = 4) => {
     const show = room(), s = source('s1'), layer = look ? applyPreset(createLayer(kind), look) : createLayer(kind);
     Object.assign(layer.params, params); s.project.layers = [layer]; s.project.duration = duration; show.sources[0] = s;
@@ -294,8 +294,9 @@ test('Solid Light, Cathedral, Fracture, Iris and Event Horizon count their faste
   for (const [kind, busy] of [['solidlight', { rayChase: 1, rayChases: -16 }], ['fracture', { shardBeats: 16 }], ['iris', { eyePulse: 1, eyePulses: 16 }]] as [LayerKind, Record<string, number>][]) assert.match(flashes(kind, busy)[0].message, /4\.0 times a second/, kind);
   assert.match(flashes('cathedral', { navePulse: 1, naveRuns: 8 }, undefined, 2)[0].message, /4\.0 times a second: Cathedral/);
   assert.match(flashes('eventhorizon', { holePulse: 1, holePulses: -12 }, undefined, 3)[0].message, /4\.0 times a second: Event Horizon/);
+  for (const [kind, busy, name] of [['infinity', { infPulse: 1, infPulses: -16 }, 'Infinity'], ['ferro', { ferroPulse: 1, ferroPulses: 16 }, 'Ferrofluid'], ['lightning', { boltStrikes: 16 }, 'Lightning'], ['swarm', { swarmBurst: 1, swarmBursts: 16 }, 'Swarm']] as [LayerKind, Record<string, number>, string][]) assert.match(flashes(kind, busy)[0].message, new RegExp('4\\.0 times a second: ' + name), kind);
   assert.equal(flashes('solidlight', { rayChase: 0, rayChases: 16 }).length, 0, 'Chases does nothing without Chase');
-  for (const p of PRESETS.filter(p => ['solidlight', 'cathedral', 'fracture', 'iris', 'eventhorizon'].includes(p.kind))) assert.equal(flashes(p.kind, {}, p.id, createProject().duration).length, 0, p.id);
+  for (const p of PRESETS.filter(p => ['solidlight', 'cathedral', 'fracture', 'iris', 'eventhorizon', 'infinity', 'ferro', 'medusa', 'lightning', 'swarm'].includes(p.kind))) assert.equal(flashes(p.kind, {}, p.id, createProject().duration).length, 0, p.id);
 });
 
 test('Moiré is counted by its fastest fringe at the clip speed, after its own Safety', () => {
