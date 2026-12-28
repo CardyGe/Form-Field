@@ -48,7 +48,8 @@ export class MixRenderer {
   private time = 0;
   private last: number | null = null;
   private frames = 0;
-  private shares = [UNSEEN, UNSEEN] as ReturnType<Pace['shares']>;
+  /** How large and how often each deck is drawn now. */
+  shares = [UNSEEN, UNSEEN] as ReturnType<Pace['shares']>;
   private disposed = false;
   private lost = false;
   blackout = false;
@@ -151,7 +152,7 @@ export class MixRenderer {
     this.renderer.info.reset();
     if (this.mixed.width !== width || this.mixed.height !== height) this.mixed.setSize(width, height);
     const seen = SIDES.map(side => !!this.decks[side].project && onAir(frame.hands, side, frame.style)) as [boolean, boolean];
-    this.shares = this.pace.shares(seen, seconds * 1000);
+    this.shares = this.pace.shares({ seen, treated: this.picture !== this.mixed.texture && this.picture !== this.black, loading: this.waiting(0) || this.waiting(1) }, seconds * 1000);
     for (const side of SIDES) this.drawDeck(side, frame, now, seconds, width, height);
     const u = this.mix.uniforms;
     u.uOne.value = this.decks[0].picture ?? this.black; u.uTwo.value = this.decks[1].picture ?? this.black;

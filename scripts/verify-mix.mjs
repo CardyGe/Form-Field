@@ -68,6 +68,12 @@ try {
     await pad('Liquid').click(); await until(pads, p => p.liquid === 0); await wait(200); assert.ok(await offDeck(1) < 3, 'deck 2 as it was made');
     await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
   });
+  await check('Hold dragged up from rest, or fader 8, builds an effect in by hand', async () => {
+    await mix(() => window.__studioTest.mix.setHands({ fader: 0, grip: 0, pads: {} })); const line = await page.getByRole('slider', { name: 'Hold', exact: true }).boundingBox();
+    await page.mouse.move(line.x + 20, line.y + 20); await page.mouse.down(); await page.mouse.move(line.x + 280, line.y + 20, { steps: 8 }); await page.mouse.up(); assert.equal((await hands()).grip, 1); await wait(1200); assert.ok(await offDeck() > 3, 'the mouse');
+    await mix(() => window.__studioTest.mix.setHands({ grip: 0, pads: {} })); await wait(200); assert.ok(await offDeck() < 3); await send(0xb0, 61, 0); for (const v of [20, 60, 127]) await send(0xb0, 61, v); await wait(1200); assert.ok(await offDeck() > 3, 'fader 8');
+    await mix(() => window.__studioTest.mix.setHands({ grip: 0, pads: {} }));
+  });
   await check('the bank takes eight; one removed makes room, and a new one from the library stands ready, out', async () => {
     await page.locator('.mx-master > .mx-name').click(); assert.equal((await state()).part, 'master'); assert.equal(await page.locator('.mx-bank .mx-add').count(), 0);
     await page.keyboard.press('Escape'); await page.locator('.mx-press').filter({ hasText: 'Chrome' }).click({ button: 'right' }); await page.getByRole('menuitem', { name: 'Remove' }).click(); assert.equal(await page.locator('.mx-pad').count(), 7);

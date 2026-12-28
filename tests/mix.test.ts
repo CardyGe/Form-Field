@@ -38,13 +38,17 @@ test('a timed move lands on the bar nearest to its length, and exactly on its en
   assert.deepEqual(glideAt(startGlide(0, 1, 0, 5, {}), 5), { value: 1, done: true }); assert.equal(startGlide(0, 1, 2, 0, {}).duration, 1000);
 });
 
-test('the deck nobody sees is drawn small, and late frames shrink only what is on screen', () => {
-  const pace = new Pace(), go = (seen: [boolean, boolean], ms: number, n: number) => { let s = pace.shares(seen, ms); for (let i = 1; i < n; i++) s = pace.shares(seen, ms); return s; };
-  assert.deepEqual(go([true, false], 16.7, 200), [{ scale: 1, every: 1 }, UNSEEN]);
-  assert.equal(go([true, false], 33.4, 21)[0].scale, .75); go([false, false], 16.7, 1); assert.equal(go([true, false], 16.7, 400)[0].scale, .75, 'it does not go up and down');
+test('the deck nobody sees is drawn small, and late frames shrink only the scene they came in', () => {
+  const pace = new Pace(), one: [boolean, boolean] = [true, false], two: [boolean, boolean] = [false, true];
+  const go = (seen: [boolean, boolean], ms: number, n: number, more = {}) => { let s = pace.shares({ seen, treated: false, loading: false, ...more }, ms); for (let i = 1; i < n; i++) s = pace.shares({ seen, treated: false, loading: false, ...more }, ms); return s; };
+  assert.deepEqual(go(one, 16.7, 201), [{ scale: 1, every: 1 }, UNSEEN]);
+  assert.equal(go(one, 33.4, 200, { loading: true })[0].scale, 1, 'a load is not the deck being slow');
+  assert.equal(go(one, 16.7, 5)[0].scale, 1);
   const both = go([true, true], 33.4, 200); assert.equal(both[0].every, 2, 'they take turns at the last');
-  assert.equal(go([false, true], 16.7, 5)[1].scale, 1, 'alone it is whole again');
-  pace.fresh(0); assert.equal(go([true, false], 16.7, 5)[0].scale, 1);
+  assert.equal(go(two, 33.4, 200, { treated: true })[1].scale, .5, 'the effects are what is slow');
+  assert.equal(go(two, 16.7, 5)[1].scale, 1, 'let go, the deck they leave behind is whole');
+  go(two, 33.4, 21); const soft = go(two, 16.7, 40)[1].scale; assert.ok(soft < 1); assert.equal(go(two, 16.7, 400)[1].scale, soft, 'it does not grow by itself');
+  go(one, 16.7, 5); assert.ok(go(two, 16.7, 5)[1].scale > soft, 'coming back it tries again');
 });
 
 test('a saved set reads back; a broken deck is reported and the rest kept', () => {
@@ -92,6 +96,19 @@ test('Let go takes every effect out and Take hold brings the same ones back; a p
     s.toggleHold(); on(1); const before = shown(); assert.deepEqual(before, { liquid: .5, neon: .5 }); s.pad('chrome'); assert.deepEqual(shown(), before); on(2); assert.deepEqual(shown(), { chrome: 1 });
     s.toggleHold(); on(2); s.pad('mirror'); on(2); assert.deepEqual(shown(), { mirror: 1 });
   } finally { end(); }
+});
+
+test('Hold brought up by hand from rest brings an effect with it, and rests when the last one has left', () => {
+  const { s, on, end } = played();
+  try {
+    s.setHands({ grip: .3 }); assert.equal(s.hands().pads.liquid, 1); s.setHands({ grip: .6 }); assert.deepEqual(rounded(s.hands().pads), { liquid: 1 });
+    s.pad('liquid'); on(1); assert.equal(s.hands().grip, .6); on(1); assert.equal(s.hands().grip, 0); s.setHands({ grip: 1 }); assert.deepEqual(rounded(s.hands().pads), { liquid: 1 });
+  } finally { end(); }
+});
+
+test('an effect that comes with an amount of its own keeps it', () => {
+  const s = new MixSession(); s.editMaster(l => ({ ...l, params: {}, rack: {} }));
+  s.editMaster(l => ({ ...l, params: { ...l.params, glowMix: .13 }, rack: { glow: {} } })); assert.equal(s.get().set.effects.params.glowMix, .13);
 });
 
 test('a new effect stands ready, out; the bank holds eight', () => {

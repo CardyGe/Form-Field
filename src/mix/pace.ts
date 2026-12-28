@@ -10,27 +10,34 @@ const TOGETHER: readonly Share[] = [{ scale: .75, every: 1 }, { scale: .6, every
 /** Frames looked at together, and how many of them late means it is too much. */
 const WINDOW = 20, LATE = 4;
 
-/** Only ever steps down, and starts again with a new look: sizes that went up and down would show. */
-export class Pace {
-  private readonly alone: [number, number] = [0, 0];
-  private together = 0;
-  private refresh = Infinity; private frames = 0; private late = 0; private before = -1;
+/** What is on screen now, and so what a late frame says something about. */
+export interface Scene { seen: readonly [boolean, boolean]; /** Master effects are in. */ treated: boolean; /** A look is being got ready: frames may come late for that alone. */ loading: boolean }
 
-  /** A new look on a deck: what the last one cost says nothing about it. */
-  fresh(side: Side): void { this.alone[side] = 0; if (this.before !== 3) this.together = 0; }
+/**
+ * Steps down while frames come late. Every scene keeps its own size, so what the master effects cost never softens the deck they
+ * leave behind, and coming back to a scene tries one size finer: sizes change as the picture does, never by themselves upwards.
+ */
+export class Pace {
+  private readonly levels = new Map<string, number>();
+  private refresh = Infinity; private frames = 0; private late = 0; private now = '';
+
+  private key(seen: readonly [boolean, boolean], treated: boolean): string { return `${seen[0] ? 0 : ''}${seen[1] ? 1 : ''}${treated ? ' treated' : ''}`; }
+  /** A new look on a deck: what the last one cost says nothing about it. What is on screen now keeps its size. */
+  fresh(side: Side): void { for (const key of this.levels.keys()) if (key !== this.now && key.includes(String(side))) this.levels.delete(key); }
   /** This frame's shares. `ms` is the time since the frame before it. */
-  shares(seen: readonly [boolean, boolean], ms: number): readonly [Share, Share] {
-    const state = Number(seen[0]) + 2 * Number(seen[1]), both = state === 3;
-    if (state !== this.before) { this.before = state; this.frames = this.late = 0; }
-    // A picture stopped by a load or a hidden window is not a slow one.
-    else if (ms > 4 && ms < 200) {
+  shares({ seen, treated, loading }: Scene, ms: number): readonly [Share, Share] {
+    const both = seen[0] && seen[1], sizes = both ? TOGETHER : ALONE, key = this.key(seen, treated);
+    if (key !== this.now) { this.now = key; this.frames = this.late = 0; this.levels.set(key, Math.max(0, (this.levels.get(key) ?? 0) - 1)); }
+    // A picture stopped by a hidden window is not a slow one.
+    else if (!loading && ms > 4 && ms < 200) {
       this.refresh = Math.min(this.refresh, Math.max(ms, 1000 / 60));
       this.late += Number(ms > this.refresh * 1.5);
       if (++this.frames >= WINDOW) {
-        if (this.late >= LATE) { if (both) this.together = Math.min(TOGETHER.length - 1, this.together + 1); else if (state) { const side = state - 1; this.alone[side] = Math.min(ALONE.length - 1, this.alone[side] + 1); } }
+        if (this.late >= LATE) this.levels.set(key, Math.min(sizes.length - 1, this.levels.get(key)! + 1));
         this.frames = this.late = 0;
       }
     }
-    return [0, 1].map(side => !seen[side] ? UNSEEN : both ? TOGETHER[this.together] : ALONE[this.alone[side]]) as [Share, Share];
+    const share = sizes[this.levels.get(key)!];
+    return [seen[0] ? share : UNSEEN, seen[1] ? share : UNSEEN];
   }
 }

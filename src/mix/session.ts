@@ -174,11 +174,11 @@ export class MixSession {
     if (next === layer) return;
     this.step(merge); this.setDeck(side, { ...deck, layers: deck.layers.map(l => l === layer ? next : l) });
   }
-  /** False when there is no room for more effects. A new one stands ready, out, at the amount it works at. */
+  /** False when there is no room for more effects. A new one stands ready, out, at its own amount or the one it works at. */
   editMaster(change: (layer: Layer) => Layer, merge?: string): boolean {
     const layer = masterLayer(this.state.set.effects), definitions = effectsDefinitions(layer), next = change(layer);
     if (next === layer) return true;
-    const fresh = Object.keys(next.rack ?? {}).filter(id => !layer.rack?.[id]), effects = keepEffects(fresh.reduce(worn, next), 'all');
+    const fresh = Object.keys(next.rack ?? {}).filter(id => !layer.rack?.[id]), effects = keepEffects(fresh.reduce((l, id) => FINISH_EFFECTS.some(e => e.id === id && finishEffectOn(l, e, definitions)) ? l : worn(l, id), next), 'all');
     if (!effects || fresh.length && finishRackEffects(next, definitions).length > BANK) return false;
     this.step(merge); this.put({ effects });
     if (fresh.some(id => this.at.pads[id] || this.glides[id])) { for (const id of fresh) delete this.glides[id]; this.move({ pads: { ...this.at.pads, ...Object.fromEntries(fresh.map(id => [id, 0])) } }); }
@@ -204,6 +204,9 @@ export class MixSession {
   }
   /** A hand on a control: it is the hand's from now, whatever was moving it. */
   setHands(next: Partial<Hands>): void {
+    // Hold brought up from nothing with no effect in: one comes with it, or the hand would move nothing.
+    if (next.grip && !this.at.grip && !next.pads && !this.bank().some(this.padTo)) { const id = this.next(); if (id) { this.wake(id); next = { ...next, pads: { [id]: 1 } }; } }
+    for (const id of Object.keys(next.pads ?? {})) delete this.glides[id];
     if (next.fader !== undefined) delete this.glides.fader;
     if (next.grip !== undefined) delete this.glides.grip;
     this.move({ ...next, ...(next.fader === undefined ? {} : { fader: unit(next.fader) }), ...(next.grip === undefined ? {} : { grip: unit(next.grip) }) });
@@ -248,6 +251,8 @@ export class MixSession {
       if (which === 'fader' || which === 'grip') next[which] = value; else pads[which] = value;
       if (done) delete this.glides[which];
     }
+    // The last effect has left: Hold rests too, so bringing it up by hand starts from nothing.
+    if (!Object.values(pads).some(Boolean) && !Object.keys(pads).some(id => this.glides[id])) { next.grip = 0; delete this.glides.grip; }
     this.move({ ...next, pads });
     if (Object.keys(this.glides).length) this.frame = requestAnimationFrame(this.tick);
   };

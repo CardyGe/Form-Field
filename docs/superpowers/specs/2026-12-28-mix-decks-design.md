@@ -32,11 +32,11 @@ Greg, later the same day: "build like an effects bank on the master channel, so 
 3. **A workspace of its own (chosen).** One graphics context draws both decks and the effects, so nothing is copied between windows.
 
 ## Rules
-- At either end the picture is exactly that deck as Create draws it. Effects let go leave no trace (checked pixel by pixel).
+- At either end the picture is exactly that deck as Create draws it, at full size and as long as frames are on time (see pace below). Effects let go leave no trace. Both are checked pixel by pixel.
 - Hands (fader, levels, Hold) are never saved: it always opens on deck 1, clean. Decks, blend and effects are saved as they change.
 - Undo covers what is on the decks, never the hands.
 - A new look is got ready beside the picture; the old one plays on until it can be drawn.
-- `src/mix/pace.ts`: the unseen deck is drawn at a third of the size and rate; two seen decks start at 75% and shrink only if frames come late. A deck alone starts at full size.
+- `src/mix/pace.ts`: the unseen deck is drawn at a third of the size and rate; two seen decks start at 75% and shrink only while frames come late. Each scene (which decks are seen, effects in or not) keeps its own size, so what the effects cost never softens the deck they leave behind, and late frames during a load count for nothing.
 - No limiter except the Output guard, off by default.
 
 ## Left out on purpose

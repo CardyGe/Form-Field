@@ -20,6 +20,7 @@ export default function MixOutput() {
     let mix: MixRenderer;
     const report = () => bridge.sendState({ failed: [mix.failure(0), mix.failure(1)], phases: mix.phases, dropped: tally.dropped, dimmed: tally.dimmed });
     try { mix = new MixRenderer(el, report); } catch (error) { setFailure((error as Error).message); return; }
+    window.__studioTest = { ...window.__studioTest, mixShares: () => mix.shares };
     const frame: MixFrame = { hands: HANDS, style: 'blend', follow: false, signals: {}, externalTempo: false };
     let height = 1080, heard = 0;
     const off = bridge.onMessage(message => {
