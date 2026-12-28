@@ -134,7 +134,7 @@
   .rl-rack .rl-amount .cell-pick.on { padding: 8px 4px 0 0; }
 
   /* ---- what has no slider ---- */
-  .rl-options { flex: none; height: 100%; padding: 0 10px; border-left: 1px solid var(--ground); columns: 180px auto; column-gap: 20px; column-fill: auto; overflow: visible; }
+  .rl-options { flex: none; height: 100%; padding: 0 10px; border-left: 1px solid var(--ground); columns: 126px auto; column-gap: 14px; column-fill: auto; overflow: visible; }
   .rl-options[hidden], .rl-options details:not(.m-deep, :has(input, button, select, textarea, p, img)) { display: none; }
   .rl-options .rl-part { break-inside: auto; } .rl-options h4 { break-after: avoid; }
   .rl-options > *, .rl-part > * { break-inside: avoid; }
@@ -146,7 +146,6 @@
   .rl-options .projection-help { display: none; }
   /* The name on the left and its box on the right, like every other setting. */
   .rl-options .checkbox-row { flex-direction: row-reverse; }
-  .rl[data-device="layer"] .rl-options { columns: 126px auto; column-gap: 14px; }
   .rl[data-device="layer"] .rl-options .stacked-label { white-space: nowrap; }
   .rl[data-device="layer"] .rl-options .stacked-label > select { max-width: none; padding: 0 16px 0 4px; }
   .rl[data-device="layer"] .rl-options h4 + input { width: 100%; height: 28px; margin: 3px 0; }
