@@ -31,6 +31,7 @@ No sales or popularity figures were found anywhere, so nothing here claims to be
 
 ## Limits
 
-- Lightning's flash is one stroke with one softer return that never goes dark in between, so a strike counts as one flash.
+- Flashing, measured over whole loops with white bolts on full (dark-to-light changes of 10% over a quarter of the frame, averaged over 16 by 9 areas): a strike is one flash, which is what Check Set counts. Of the 40 looks the most is Fall In, 1.5 in its busiest second. Red flashing was not measured apart.
+- One layer at 4K on an M5 Pro took 5 to 30 ms a frame. More Mirror depth, Lamps or Lens blur than the looks use takes longer.
 - 24 different bolts a loop. More strikes than that repeat shapes in new places.
 - Not tried on a real projector, or with real music.

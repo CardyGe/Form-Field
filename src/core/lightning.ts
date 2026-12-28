@@ -6,7 +6,7 @@ import { createRandom } from '../meridian/random';
  */
 export interface Bolt { segments: Float32Array; count: number }
 export const BOLT_STRIDE = 9;
-/** The most pieces in one channel, and how many of them share a piece of glow. */
+/** The most pieces in one bolt, and how many of them share a piece of glow. */
 const MOST = 2600, GLOW = 8;
 
 /**

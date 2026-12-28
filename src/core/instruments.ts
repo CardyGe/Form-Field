@@ -742,7 +742,7 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'medusa-electric',name:'Live Wire',palette:['#c8ff3a','#3aff8a','#00ffd8','#8aff5a','#3ac8ff','#000400'],params:{medusaCount:5,medusaSize:1.35,medusaSpark:2,medusaSparks:8,medusaTentacles:60,medusaArms:0,medusaGlow:.5,medusaVeins:1.6,medusaLength:2.4,medusaWater:0,glowMix:.4,glowThreshold:.35,glowSize:.45}},
  ]},
  {kind:'lightning',name:'Lightning',description:'Branching bolts, a plasma globe, a storm at sea',palette:['#8a7bff','#5ab0ff','#c05aff','#4a5bff','#7ae0ff','#020208'],looks:[
-  {id:'bolt-storm',name:'Storm Front',params:{boltCount:2,boltCloud:1.1,boltLinger:.25,boltLight:1.25,boltBranch:.65}},
+  {id:'bolt-storm',name:'Storm Front',params:{boltCount:2,boltCloud:1.2,boltLinger:.45,boltLight:1.4,boltBranch:.65}},
   {id:'bolt-sea',name:'Storm at Sea',palette:['#5ab8ff','#3a7bff','#7ae8ff','#5a5bff','#a0c8ff','#00030a'],params:{boltSea:.95,boltCount:3,boltCloud:.9,boltLinger:.3}},
   {id:'bolt-globe',name:'Plasma Globe',palette:['#ff5ad8','#8a5bff','#ff8a5a','#5a7bff','#ff3a9a','#040008'],params:{boltForm:1,boltCount:11,boltLinger:1,boltCloud:0,boltStrikes:4,boltBranch:.3,boltJag:.5,boltCrawl:.7,boltHues:.8}},
   {id:'bolt-arc',name:'Live Rail',palette:['#5ae8ff','#3a8bff','#b0f4ff','#5a5bff','#3affe0','#000308'],params:{boltForm:2,boltCount:5,boltLinger:.9,boltCloud:0,boltStrikes:6,boltCrawl:.8,boltJag:.9,boltWidth:.45,boltBranch:.4}},

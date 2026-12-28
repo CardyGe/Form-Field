@@ -26,7 +26,8 @@ try{
  const instruments=(await page.evaluate(()=>window.qa.m.INSTRUMENTS)).filter(i=>!only||only.includes(i.kind));
  for(const info of instruments){
   for(const [index,look] of info.looks.entries()){
-   const bytes=Buffer.from(await page.evaluate(async id=>Array.from(await window.qa.r.exportPNG(window.qa.project(id),.7,480,270)),look.id));
+   // Lightning is caught as it strikes: between strikes its picture is nearly dark.
+   const bytes=Buffer.from(await page.evaluate(async([id,at])=>Array.from(await window.qa.r.exportPNG(window.qa.project(id),at,480,270)),[look.id,info.kind==='lightning'?.1:.7]));
    await fs.writeFile(path.join(out,look.id+'.png'),bytes);report.captures.push(look.id+'.png');
    if(index===0)await fs.writeFile(path.join(root,'src/ui/assets/instruments',info.kind+'.png'),bytes);
    if(errors.length)throw Error(errors.join('\n'));
