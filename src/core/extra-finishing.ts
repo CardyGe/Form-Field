@@ -114,7 +114,7 @@ export const RAIN_PARAMETERS = [
 export const DOME_PARAMETERS = [
   shape('domeAmount', 'Prism dome', 0, 1, .01, 0, 'Shells of glass burst out over the picture and split its light. 0 is off.'),
   shape('domeGlass', 'Glass', 0, 2, 1, 0, 'Molten folds, cut facets, or the rings of a lighthouse lens.'),
-  shape('domeSize', 'Size', .1, 1, .01, 1, 'How far a dome grows. At 1 it runs off the frame.'),
+  shape('domeSize', 'Size', .1, 1, .01, 1, 'How far a dome grows. At 1 it reaches the corners and beyond.'),
   shape('domeWidth', 'Thickness', .1, 1.2, .01, .5, 'From a thin ring of glass to a solid dome.'),
   shape('domeBend', 'Pull', 0, 1, .01, .5, 'How far the glass drags the picture outward.'),
   shape('domeRipple', 'Ripple', 0, 1, .01, .5, 'How uneven the glass is.'),

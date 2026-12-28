@@ -36,7 +36,8 @@ void main() {
       own = mod(born + uHits * 4., uHits) + 1.; grown = mix(age, 1. - pow(1. - age, 3.), uBurst) * uSize;
       force = smoothstep(0., .06, age) * smoothstep(1., .86, age); flow = vec2(.9, -.6) * age;
     } else if (j > 0) break;
-    float full = grown * (uFar + uWidth), wide = min(uWidth, full);
+    // A dome on its way leaves the frame whole; one that stands still stays in it at any size.
+    float full = grown * (uFar + (uHits > .5 ? uWidth : 0.)), wide = min(uWidth, full);
     vec2 seed = own * vec2(17.3, 9.1);
     // The lip is nearly round: it breathes a little, as a bubble does.
     float edge = full * (1. + (hill(out_ * 1.6 + seed + flow).x - .5) * .16 * uRipple), t = (r - edge + wide) / max(wide, 1e-4);

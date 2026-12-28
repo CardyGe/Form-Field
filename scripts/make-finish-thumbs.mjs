@@ -33,7 +33,7 @@ const RECIPES = {
   blocks: { blocksAmount: 1, blocksCount: 14, blocksHeight: .75, blocksGap: .16 }, arc: { arcAmount: 1, arcCount: 4, arcSize: 1.6, arcWidth: 6, arcGlow: 1.2, arcPicture: .1 },
   bokeh: { bokehAmount: 1, bokehSize: 1, bokehMany: 5, bokehBlur: .9, bokehLight: 1.2 }, cutup: { cutupAmount: 1, cutupLevels: 3, cutupLine: 9 },
   shatter: { shatterAmount: 1, shatterCount: 4, shatterHits: 0, shatterGap: .5, shatterEdge: .9 }, rain: { rainAmount: 1, rainSize: 3, rainDrops: .8, rainFog: .3, rainShine: .8 },
-  dome: { domeAmount: 1, domeGlass: 1, domeHits: 0, domeSize: .3, domeWidth: .5, domeScale: 3, domeRim: 1 },
+  dome: { domeAmount: 1, domeGlass: 1, domeHits: 0, domeSize: .43, domeWidth: .5, domeScale: 3, domeRim: 1 },
   track: { trackAmount: 1, trackCount: 3, trackSize: .8, trackWidth: 5, trackText: 0, trackLinks: 1 }, punch: { punchAmount: 1, punchHits: 0, punchZoom: .8, punchShake: .5, punchBlur: 1, punchSplit: 1 },
   strata: { strataAmount: 1, strataAngle: 90, strataDensity: .42, strataWidth: 4, strataFill: .3, strataColours: 10 },
 };

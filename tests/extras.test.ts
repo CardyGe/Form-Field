@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EXTRA_KEYS, EXTRA_PARAMETERS } from '../src/core/extra-finishing';
+import { canLinkParameter } from '../src/core/linkable';
 import { createLayer, createProject, validateProject } from '../src/core/project';
 import { layerTileBlocker } from '../src/core/tile-edges';
 import { activeExtras, beatAt, EXTRA_CHOICES, EXTRAS, extraControlVisible, extrasActive, hitForce, punchMove } from '../src/rendering/extras';
@@ -31,6 +32,7 @@ test('only the amounts show while an effect is off, and one that is on shows its
   assert.ok(!extraControlVisible(layer, 'shatterReturn') && extraControlVisible(layer, 'shatterDrift'));
   layer.params.domeAmount = 1; layer.params.domeHits = 0;
   assert.ok(!extraControlVisible(layer, 'domeLife') && !extraControlVisible(layer, 'domeBurst') && extraControlVisible(layer, 'domeSize'), 'a dome that stands still has no pace');
+  assert.ok(canLinkParameter(layer, 'domeSize'), 'sound can push it');
   layer.params.bokehAmount = 1; layer.params.bokehShape = 0;
   assert.ok(!extraControlVisible(layer, 'bokehTurn'), 'a disc has no way up');
 });
