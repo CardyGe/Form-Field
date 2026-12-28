@@ -55,6 +55,8 @@ try{
      for(const q of [a,b]){if(d.key==='warpScale')q.layers[0].params.warp=.65;if(d.key==='sheenAngle')q.layers[0].params.anisotropy=.8;if(d.key==='tonePivot')q.layers[0].params.toneContrast=1.5;if(['flowDirection','travel','eddyScale'].includes(d.key))q.layers[0].params.organic=.8;if(d.key==='surfaceHole'){q.layers[0].params.motion=1;q.layers[0].params.inkMode=2;}if(['simulationQuality','pigmentCarry','loopReturn','ageColour'].includes(d.key))q.layers[0].params.inkMode=2;
       // Controls that only act when their parent finish is on.
       if(d.key.startsWith('echo')&&d.key!=='echo')q.layers[0].params.echo=.8;
+      // Its first look is pure black and white, which has no hue to turn.
+      if(['echoHue','echoCrush','echoColourDrift'].includes(d.key)&&q.layers[0].kind==='opfold')q.layers[0].params.creaseTint=1;
       if(['echoRound','echoSquare','echoEdge'].includes(d.key))q.layers[0].params.echoWindow=.5;
       if(d.key==='echoStreakAxis')q.layers[0].params.echoStreak=.6;
       if(d.key==='streakAxis')q.layers[0].params.streaks=.6;
@@ -78,7 +80,7 @@ try{
       if(d.key==='keyMix'&&q.layers[0].kind==='rings')q.layers[0].params.keyLow=.5;}
      a.layers[0].params[d.key]=d.min;b.layers[0].params[d.key]=['hue','rotation','lightAngle','flowDirection','prismAngle','strandWaveAngle','formLight','strataAngle'].includes(d.key)?0:d.key==='sheenAngle'?.7:d.key==='toonOutlineColor'?1:d.key==='facetTwist'?.31:['phaseOffset','toonOffset'].includes(d.key)?.37:d.key==='strataPush'?.5:d.max;
      // Evolving ink only reaches the central obstacle later in the clip.
-     const at=d.key==='eyeBlinks'?.4555:['surfaceHole','ageColour'].includes(d.key)?5.5:['snap','barShape'].includes(d.key)?1.78:.7;const size=['fluted','dotlattice','chromablocks','moire','soundtunnel','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage'].includes(a.layers[0].kind)?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
+     const at=d.key==='eyeBlinks'?.4555:d.key==='laceHollow'?1.5:['surfaceHole','ageColour'].includes(d.key)?5.5:['snap','barShape'].includes(d.key)?1.78:.7;const size=['fluted','dotlattice','chromablocks','moire','soundtunnel','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold'].includes(a.layers[0].kind)?[480,270]:[96,54];const difference=delta(await exr(a,at,...size),await exr(b,at,...size));
       // Rings Playback acts only on the live clock: an export has none and draws Endless as Loop, so here it is the same picture.
       // Sound response and Sound delay act only on live sound, which an export never has.
       if(!(difference>.0000001||['ringPlayback','soundReact','soundDelay'].includes(d.key)))results.push({inactive:d.key});results.push({control:d.key,difference});

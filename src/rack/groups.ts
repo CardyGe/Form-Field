@@ -51,6 +51,10 @@ const INSTRUMENT_GROUPS: Partial<Record<Layer['kind'], string>> = {
   corridor: 'Drawing=hallForm hallSize hallMove hallMoves|Hallway=hallRate hallCount hallSpeed hallAim hallLook hallBend hallTwist|Frame=hallWide hallFrame hallWave hallWaves|Line=hallWidth hallRough hallDust hallSolid|Light=hallLight hallPulse hallPulses|Colour=hallHues hallCycle',
   voxels: 'Shape=voxForm voxSize voxMove voxMoves voxTurn voxBurst voxBursts|Tiles=voxTile voxTiles voxCount voxGrid|View=voxNear voxTilt voxSway|Room=voxRoom voxWide voxFlow voxLoose voxWave|Colour=voxLight voxTint voxSpark voxHues voxCycle',
   afterimage: 'Dance=afterForm afterDance afterMoves afterSnap afterTurn afterCrew afterCanon|View=afterClose afterBody|Echoes=afterStamps afterCount afterWash afterLine afterBreak afterGrow afterGlow',
+  arabesque: 'Growth=laceAmount laceGrows laceSpread laceMorph laceZoom laceTurn|Drawing=laceGrid laceSize lacePetals laceDetail|Line=laceLine laceFill laceVein laceHollow|Light=laceGlow laceLight|Colour=laceHues laceCycle',
+  blacklight: 'Drawing=doodleMirror doodleSize doodleDetail doodleVines doodleWobble doodleLine|Motion=doodleSpin doodleFlow|Light=doodleWave doodleWaves doodleZone doodleGlow doodleLight|Colour=doodleHues doodleCycle',
+  rosettes: 'Flower=roseCount roseRings rosePetals roseLace|Difference=roseMix roseBuild roseDrift|Motion=roseFlow roseTurn roseSwell roseSwells|Ink=roseSplit roseWeight roseCrisp roseLight|Colour=roseHues roseCycle',
+  opfold: 'Folds=creaseMirror creaseFolds creaseUneven creaseSkew creaseNest creaseSolid|Motion=creaseTravel creaseMoves creaseRun|Ink=creaseStripes creaseShade creaseLight|Colour=creaseTint creaseBack creaseHues creaseCycle',
 };
 
 /** An effect with a handful of settings, all of one sort, needs no groups. */

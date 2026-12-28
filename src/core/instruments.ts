@@ -5,7 +5,7 @@ import { FLUTE_TIERS } from './flutes';
 import { MOIRE_TIERS } from './moire';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -489,6 +489,76 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('afterGrow','Grow',0,1,.01,0,'Motion','Old outlines swell away from the body. Link this to the kick.'),
   q('afterBody','Body light',0,1.5,.01,1,'Material','Light on the body from its own echoes. 0 leaves a black cutout.'),
   q('afterGlow','Echo light',0,3,.01,1,'Material','Brightness of the echoes.')],
+ arabesque:[...unitCommon(),
+  q('laceGrid','Pattern',0,1,1,0,'Shape','Repeats the drawing on squares or on a honeycomb.'),
+  q('laceSize','Repeats',.5,10,.01,2.6,'Shape','How many times the drawing repeats up the frame. Under 1 it is one huge flower.'),
+  q('laceAmount','Growth',0,1.3,.002,.66,'Shape','How far it grows: dots, flowers, lace, a full cloth. Play this one, or link it to the bass.'),
+  q('laceGrows','Growths',0,12,1,3,'Motion','Times per loop it grows and sinks away. Each one is a new drawing. 0 stands still, so your hand can do the growing.'),
+  q('laceSpread','Spread',-1.5,1.5,.01,.35,'Motion','Growth starts in the middle and runs outward, or the other way.'),
+  q('laceZoom','Zoom',-1.5,1.5,.01,.5,'Motion','Carries you in, or out, during each growth.'),
+  q('laceMorph','Morph',0,1,.01,.35,'Motion','How far the drawing changes while it grows.'),
+  q('laceTurn','Turns',-4,4,1,0,'Motion','Whole turns of the wall per loop.'),
+  q('lacePetals','Petals',3,16,1,8,'Shape','Petals on each flower.'),
+  q('laceDetail','Detail',0,1,.01,.45,'Shape','From round, simple shapes to fine cut lace.'),
+  q('laceLine','Line width',0,1,.01,.4,'Material','Width of the glowing outline.'),
+  q('laceFill','Fill',0,2,.01,.9,'Material','Light inside the shapes.'),
+  q('laceVein','Veins',0,1,.01,.5,'Material','Fine lines inside the shapes, like leaves.'),
+  q('laceHollow','Hollow out',0,1,.01,.6,'Material','The fill goes first and leaves only the outline as it sinks away.'),
+  q('laceGlow','Glow',0,1,.01,.5,'Material','Soft light round the outlines.'),
+  q('laceLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
+  q('laceHues','Colour spread',0,2,.01,1,'Material','How different the colours of each growth are.'),
+  q('laceCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ blacklight:[...unitCommon(),
+  q('doodleMirror','Mirror',0,2,1,2,'Shape','Folds the wall left to right, or both ways like a tapestry.'),
+  q('doodleSize','Patches',.5,9,.01,3.2,'Shape','How many of the largest drawings fit up the frame.'),
+  q('doodleDetail','Detail',0,1,.01,.62,'Shape','How often a patch breaks into smaller ones.'),
+  q('doodleVines','Vines',0,1,.01,.45,'Shape','Long tubes of beads and stripes that wander through the drawing.'),
+  q('doodleWobble','Loose hand',0,1,.01,.6,'Shape','Bends the drawing so nothing stands in rows.'),
+  q('doodleLine','Line width',0,1,.01,.4,'Material','Width of the pen.'),
+  q('doodleSpin','Spin',0,8,1,1,'Motion','Whole turns of the spirals, flowers and suns per loop.'),
+  q('doodleFlow','Run',-16,16,1,4,'Motion','Beads, scales and rings that pass per loop.'),
+  q('doodleWave','Light waves',0,1,.01,.7,'Motion','Lets only part of the drawing glow at a time.'),
+  q('doodleWaves','Passes',-12,12,1,2,'Motion','Times the light passes per loop.'),
+  q('doodleZone','Zone size',0,1,.01,.5,'Shape','From many small patches of colour to a few broad ones.'),
+  q('doodleGlow','Glow',0,2,.01,.8,'Material','Light that spills off the lit parts.'),
+  q('doodleLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
+  q('doodleHues','Colour spread',0,3,.01,1.4,'Material','How many colours glow at once.'),
+  q('doodleCycle','Colour cycles',-4,4,1,1,'Motion','Whole trips round the palette per loop.')],
+ rosettes:[...unitCommon(),
+  q('roseCount','Flowers',1.5,18,.01,6,'Shape','How many fit up the frame.'),
+  q('roseRings','Rings',.5,8,.01,3,'Shape','Rings in each flower. Play this one.'),
+  q('rosePetals','Petals',3,24,1,12,'Shape','Petals on each flower.'),
+  q('roseLace','Lace',0,1.5,.01,.9,'Shape','Breaks the outer rings into scallops and beads.'),
+  q('roseMix','Difference',0,1,.01,.8,'Shape','From all alike to every flower its own.'),
+  q('roseBuild','Build',0,1,.01,0,'Motion','Starts the loop all alike and lets the flowers grow apart and come back.'),
+  q('roseDrift','Drift',0,8,1,1,'Motion','How often each flower wanders between rings, lace and a star.'),
+  q('roseFlow','Flow',-12,12,1,3,'Motion','Rings that run outward, or inward, per loop.'),
+  q('roseTurn','Turns',-4,4,1,1,'Motion','Whole turns of each flower per loop. Neighbours turn against each other.'),
+  q('roseSwell','Swell',0,1,.01,.2,'Motion','Waves that make the flowers grow and shrink as they pass. Link this to the bass.'),
+  q('roseSwells','Swells',1,12,1,2,'Motion','Waves per loop.'),
+  q('roseSplit','Two inks',0,1,.01,.5,'Material','How far the second colour stands off the first. At 0 they add up everywhere.'),
+  q('roseWeight','Weight',-1,1,.01,-.1,'Material','More dark or more light.'),
+  q('roseCrisp','Crisp',0,1,.01,.8,'Material','From soft glow to cut paper.'),
+  q('roseLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
+  q('roseHues','Colour spread',0,2,.01,.25,'Material','How far the colours run across the wall and between flowers.'),
+  q('roseCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ opfold:[...unitCommon(),
+  q('creaseMirror','Mirror',0,2,1,0,'Shape','Folds the frame left to right, or both ways.'),
+  q('creaseFolds','Folds',1,9,1,5,'Shape','How often the frame is cut and folded again.'),
+  q('creaseStripes','Stripes',1,40,.5,12,'Shape','Stripes in the densest pieces.'),
+  q('creaseTravel','Slide',0,1,.01,.5,'Motion','How far the folds slide. Everything inside is squeezed and stretched.'),
+  q('creaseMoves','Moves',1,12,1,1,'Motion','Times the folds slide there and back per loop.'),
+  q('creaseRun','Run',-24,24,1,6,'Motion','Stripes that run through each piece per loop.'),
+  q('creaseSkew','Skew',0,1,.01,.2,'Shape','Tilts the folds, so stripes fan out.'),
+  q('creaseUneven','Uneven',0,1,.01,.7,'Shape','From equal pieces to very large beside very small.'),
+  q('creaseNest','Nest',0,1,.01,.6,'Shape','Folds pieces in on themselves, into squares inside squares.'),
+  q('creaseSolid','Solid',0,1,.01,.12,'Shape','Leaves pieces plain, so the eye can rest.'),
+  q('creaseShade','Paper shade',0,1,.01,.35,'Material','Darkens the paper towards each fold.'),
+  q('creaseTint','Colour',0,1,.01,0,'Material','From one ink to a colour for every piece.'),
+  q('creaseBack','Back colour',0,1,.01,0,'Material','Colours the gaps between the stripes. Needs Colour.'),
+  q('creaseLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
+  q('creaseHues','Colour spread',0,2,.01,.9,'Material','How far the pieces differ in colour.'),
+  q('creaseCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -546,6 +616,10 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  corridor:[],
  voxels:[],
  afterimage:[],
+ arabesque:[],
+ blacklight:[],
+ rosettes:[],
+ opfold:[],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -597,6 +671,10 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='voxels'){hide(!on('voxBurst'),'voxBursts');hide(!on('voxRoom'),'voxWide','voxFlow','voxLoose','voxWave');hide(v.voxForm===0,'voxSize','voxMove','voxMoves','voxTurn','voxGrid','voxCount','voxNear','voxTint');}
  if(kind==='swarm'){hide(v.swarmFrom===v.swarmTo,'swarmMorphs','swarmStagger');hide(!on('swarmMorphs'),'swarmStagger');hide(!on('swarmBurst'),'swarmBursts');}
  if(kind==='afterimage'){hide(v.afterForm!==0,'afterDance');hide(v.afterCrew<2&&!m.afterCrew,'afterCanon');}
+ if(kind==='arabesque')hide(v.laceGrows<1&&!m.laceGrows,'laceSpread','laceZoom');
+ if(kind==='blacklight')hide(!on('doodleWave'),'doodleWaves');
+ if(kind==='rosettes')hide(!on('roseSwell'),'roseSwells');
+ if(kind==='opfold')hide(!on('creaseTint'),'creaseBack','creaseHues','creaseCycle');
  if(kind==='eventhorizon'){hide(!on('holePulse'),'holePulses');hide(!on('holeBend'),'holeHalo');}
  if(kind==='chromablocks'){
   const whole=v.barWidth>=2.5&&!m.barWidth,single=whole&&v.barRows<=1&&!m.barRows;
@@ -864,6 +942,46 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'after-duet',name:'Duet',palette:['#ffd0e0','#ff4a8a','#ff2a4a','#8a3bff','#2a3bff','#040008'],params:{afterCrew:2,afterCanon:.5,afterClose:.3,afterSnap:.35,afterMoves:2,afterStamps:110,afterCount:18,afterWash:.5,glowMix:.35,glowThreshold:.4,glowSize:.6}},
   {id:'after-wire',name:'Chronograph',palette:['#ffffff','#f4f0e8','#d8dce8','#a8b4d0','#7a8ab8','#000000'],params:{afterSnap:.1,afterClose:.45,afterMoves:1,afterStamps:72,afterCount:24,afterWash:0,afterLine:.7,afterBreak:.1,afterBody:.4,glowMix:.22,glowThreshold:.4,glowSize:.5}},
   {id:'after-shock',name:'Shockwave',palette:['#ffffff','#ffe04a','#ff5a1a','#ff1f5a','#6a1aff','#030003'],params:{afterDance:2,afterSnap:1,afterClose:.3,afterMoves:4,afterGrow:.8,afterStamps:80,afterCount:12,afterWash:.35,afterBreak:.5,glowMix:.4,glowThreshold:.4,glowSize:.7}}]},
+ {kind:'arabesque',name:'Arabesque',description:'Ornament that grows from dots into lace and sinks away',palette:['#10c862','#ffb84a','#e0145a','#ffd08a','#2a5bff','#010302'],looks:[
+  {id:'lace-jade',name:'Jade and Gold',params:{glowMix:.25,glowThreshold:.5,glowSize:.4}},
+  {id:'lace-honey',name:'Honeycomb',palette:['#ff6a12','#ffe08a','#e0185a','#ffb03a','#7a1aff','#050100'],params:{laceGrid:1,lacePetals:6,laceSize:2.2,laceDetail:.3,laceSpread:.6,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'lace-wire',name:'Gold Wire',palette:['#ffb03a','#ffd98a','#ff8a3a','#ffe6b0','#ff6a3a','#030200'],params:{laceFill:.1,laceHollow:1,laceLine:.35,laceDetail:.75,laceSize:1.7,laceGrows:2,laceMorph:.7,laceAmount:.75,glowMix:.4,glowThreshold:.4,glowSize:.5}},
+  {id:'lace-rose',name:'Scarlet Dome',palette:['#ff1f5a','#ffb04a','#4a2bff','#ff5ac8','#1ab0ff','#030006'],params:{laceSize:.8,lacePetals:12,laceDetail:.6,laceGrows:2,laceSpread:.2,laceVein:.8,laceAmount:.8,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'lace-violet',name:'Night Tiles',palette:['#2a3bff','#d83aff','#0a8aff','#00f0d8','#8a2bff','#010008'],params:{laceSize:4.5,laceGrows:4,laceSpread:.8,laceZoom:.8,laceDetail:.3,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'lace-frost',name:'Frost',palette:['#5ab8ff','#ffffff','#2a6bff','#c8f0ff','#8a9bff','#000208'],params:{laceGrid:1,lacePetals:12,laceDetail:1,laceSize:1.5,laceGrows:2,laceMorph:.2,laceVein:.9,laceAmount:.7,laceSpread:-.4,glowMix:.35,glowThreshold:.45,glowSize:.5}},
+  {id:'lace-cloth',name:'Royal Cloth',palette:['#d81a2a','#ffc04a','#8a0a4a','#ff8a3a','#5a0aa0','#060001'],params:{laceGrows:0,laceAmount:.95,laceSize:3,laceMorph:1,laceHollow:0,laceDetail:.35,laceCycle:1,laceHues:.6,laceFill:1.1,glowMix:.2,glowThreshold:.55,glowSize:.3}},
+  {id:'lace-spin',name:'Spinning Wall',palette:['#ff2fa0','#ffe03a','#00d8c8','#ff7a1a','#7a3bff','#030005'],params:{laceTurn:1,laceSize:.75,lacePetals:5,laceZoom:.8,laceSpread:.1,laceGrows:2,laceLine:.3,laceDetail:.7,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+ ]},
+ {kind:'blacklight',name:'Blacklight',description:'A wall of neon drawing, lit a part at a time',palette:['#ff1f4a','#9dff1a','#3a6bff','#00e0c0','#c02aff','#000002'],looks:[
+  {id:'doodle-tapestry',name:'Tapestry',params:{doodleWave:.85,glowMix:.25,glowThreshold:.5,glowSize:.3}},
+  {id:'doodle-lagoon',name:'Lagoon',palette:['#00e8c8','#1ab0ff','#5aff8a','#2a6bff','#a0fff0','#000406'],params:{doodleZone:.9,doodleWaves:1,doodleHues:.9,doodleVines:.9,doodleSize:2.6,glowMix:.3,glowThreshold:.5,glowSize:.35}},
+  {id:'doodle-giant',name:'Giant Doodle',palette:['#ff2fa0','#ffe03a','#1affd0','#ff6a1a','#7a3bff','#020004'],params:{doodleSize:1.5,doodleDetail:.75,doodleWave:.5,doodleLine:.5,glowMix:.3,glowThreshold:.5,glowSize:.35}},
+  {id:'doodle-chalk',name:'Chalk Wall',palette:['#ffffff','#dfe8ff','#fff0dc','#e8fff4','#ffe8f0','#000000'],params:{doodleMirror:0,doodleWave:.9,doodleWaves:2,doodleLine:.25,doodleSize:3.6,doodleHues:.6,doodleCycle:0,glowMix:.25,glowThreshold:.5,glowSize:.3}},
+  {id:'doodle-ember',name:'Ember Script',palette:['#ff3a0a','#ffb03a','#ff1a3a','#ff7a1a','#ffd88a','#040000'],params:{doodleWave:1,doodleWaves:-3,doodleZone:.8,doodleHues:1,doodleVines:.8,doodleSize:3,doodleLine:.3,glowMix:.4,glowThreshold:.4,glowSize:.5}},
+  {id:'doodle-eyes',name:'Big Flower',palette:['#ff5a1a','#ff2fc8','#3a3bff','#00d0ff','#ffe04a','#020003'],params:{doodleSize:.9,doodleDetail:.95,doodleSpin:1,doodleWave:.45,doodleLine:.45,doodleWobble:.8,doodleVines:.3,glowMix:.3,glowThreshold:.5,glowSize:.4}},
+  {id:'doodle-micro',name:'Micro Print',palette:['#ff2f8a','#1affc8','#ffd01a','#5a5bff','#ff6a3a','#000003'],params:{doodleSize:5,doodleZone:1,doodleWave:.8,doodleWaves:1,doodleHues:2,doodleVines:.6,glowMix:.25,glowThreshold:.5,glowSize:.3}},
+  {id:'doodle-hall',name:'Mirror Mask',palette:['#c8ff1a','#00ffa0','#ff2f6a','#1a9bff','#ffa01a','#000200'],params:{doodleMirror:1,doodleSize:2,doodleVines:1,doodleWobble:1,doodleFlow:8,doodleWave:.6,glowMix:.3,glowThreshold:.5,glowSize:.35}},
+ ]},
+ {kind:'rosettes',name:'Rosettes',description:'A field of ringed flowers in two inks of light',palette:['#18e83a','#c81ad8','#ffffff','#1ab0ff','#ff5a3a','#000000'],looks:[
+  {id:'rose-field',name:'Two Inks',params:{roseHues:0,roseRings:3.6,roseCount:7}},
+  {id:'rose-giant',name:'Close Up',palette:['#ff3a1a','#1ab0ff','#ffb03a','#7a2bff','#ff2f8a','#000003'],params:{roseCount:2.2,roseRings:5,roseHues:.4,rosePetals:16,roseSwell:.4,glowMix:.25,glowThreshold:.5,glowSize:.4}},
+  {id:'rose-soft',name:'Reef',palette:['#ff5a8a','#ff9a3a','#3ad8ff','#5a5bff','#00e0a0','#000208'],params:{roseCount:4,roseCrisp:.25,roseHues:1,roseSplit:.3,roseWeight:-.3,glowMix:.35,glowThreshold:.4,glowSize:.5}},
+  {id:'rose-build',name:'Falling Out of Step',palette:['#ff2a4a','#1ae0ff','#ffffff','#ffb03a','#7a5bff','#000000'],params:{roseBuild:1,roseMix:1,roseHues:0,roseCount:9,roseRings:4,roseFlow:4}},
+  {id:'rose-ink',name:'Black and White',palette:['#ffffff','#ffffff','#ffffff','#ffffff','#ffffff','#000000'],params:{roseSplit:0,roseHues:0,roseCount:5,roseRings:5,roseLace:1.2,rosePetals:16,roseCrisp:.95}},
+  {id:'rose-coins',name:'Gold Coins',palette:['#ffb02a','#ff4a12','#ffe08a','#c81a3a','#ff8a2a','#050100'],params:{roseCount:5,roseLace:.5,roseMix:.6,roseSwell:.8,roseSwells:3,roseHues:.5,roseWeight:-.35,roseSplit:.35,glowMix:.35,glowThreshold:.45,glowSize:.45}},
+  {id:'rose-pop',name:'Fly Agaric',palette:['#ff1f3a','#ffd83a','#1a5bff','#ff6ad0','#00c8a0','#0a0014'],params:{roseCount:3.2,rosePetals:8,roseRings:2.6,roseHues:.9,roseCycle:1,roseFlow:4,roseLace:1.3,glowMix:.2,glowThreshold:.55,glowSize:.3}},
+  {id:'rose-micro',name:'Sea of Eyes',palette:['#1a6bff','#00e8c8','#5a2bff','#1ab8ff','#a05aff','#000108'],params:{roseCount:12,roseSwell:1,roseSwells:2,roseRings:2.4,roseHues:.7,roseWeight:-.25,glowMix:.3,glowThreshold:.5,glowSize:.3}},
+ ]},
+ {kind:'opfold',name:'Op Fold',description:'Stripes on paper that folds into itself again and again',palette:['#ffffff','#ff3a2a','#ffb01a','#1a8aff','#ff2fa0','#000000'],looks:[
+  {id:'crease-ink',name:'Black and White',params:{}},
+  {id:'crease-riso',name:'Riso',palette:['#ff3a5a','#ff9a1a','#1ad0c0','#3a4bff','#ff5ac0','#020004'],params:{creaseTint:1,creaseBack:.8,creaseMirror:1,glowMix:.2,glowThreshold:.5,glowSize:.3}},
+  {id:'crease-fan',name:'Fan',palette:['#fff0d8','#ff3a2a','#ffb01a','#1a8aff','#ff2fa0','#000000'],params:{creaseSkew:1,creaseFolds:4,creaseStripes:20,creaseSolid:0,creaseTravel:.4}},
+  {id:'crease-weave',name:'Weave',palette:['#ffffff','#f4f0e8','#dfe4ec','#ffffff','#e8e8e8','#000000'],params:{creaseFolds:7,creaseStripes:12,creaseSkew:0,creaseUneven:1,creaseSolid:.05,creaseNest:1,creaseTravel:.45,creaseRun:3}},
+  {id:'crease-mask',name:'Totem Mask',palette:['#ff4a1a','#ffc01a','#ff2f7a','#5a2bff','#00d0b0','#040002'],params:{creaseMirror:1,creaseTint:1,creaseBack:.35,creaseFolds:6,creaseSkew:.45,creaseHues:1.4,creaseShade:.6,creaseStripes:9,glowMix:.2,glowThreshold:.5,glowSize:.3}},
+  {id:'crease-plan',name:'Blue Print',palette:['#8ad0ff','#2a7bff','#c8f0ff','#1a4aff','#5ab8ff','#00041a'],params:{creaseTint:.8,creaseBack:.5,creaseHues:.6,creaseFolds:6,creaseSkew:0,creaseStripes:11,creaseNest:.8,creaseRun:4}},
+  {id:'crease-court',name:'Mirror Court',palette:['#e4f0ff','#ff3a2a','#ffb01a','#1a8aff','#ff2fa0','#000000'],params:{creaseMirror:2,creaseFolds:5,creaseStripes:14,creaseSkew:.5,creaseSolid:.2}},
+  {id:'crease-neon',name:'Neon Signs',palette:['#ff2f6a','#ff8a1a','#1affc0','#1a8aff','#c02aff','#020003'],params:{creaseTint:1,creaseBack:0,creaseSolid:0,creaseShade:1,creaseHues:1.6,creaseStripes:7,creaseFolds:5,creaseCycle:1,glowMix:.45,glowThreshold:.4,glowSize:.5}},
+ ]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 

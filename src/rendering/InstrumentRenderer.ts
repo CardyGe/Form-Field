@@ -70,6 +70,10 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  corridor:()=>({uOrganic:0}),
  voxels:()=>({uOrganic:0}),
  afterimage:()=>({uOrganic:0}),
+ arabesque:()=>({uOrganic:0}),
+ blacklight:()=>({uOrganic:0}),
+ rosettes:()=>({uOrganic:0}),
+ opfold:()=>({uOrganic:0}),
  moire:(layer,phase,width,height,clip,{loop,holds,plain})=>{
   let hold=loop===undefined?undefined:holds?.get(layer.id);if(!hold&&loop!==undefined)holds?.set(layer.id,hold=new MoireHold());
   const aspect=width/height,view=1/layer.transform.scale,f=hold?hold.frame(layer.params,phase,loop!,aspect,view,!!plain):moireFrame(layer.params,phase,loop??clip,aspect,view);

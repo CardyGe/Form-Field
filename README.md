@@ -414,6 +414,36 @@ A dark figure dances and leaves its poses behind. Each new pose is a see-through
 
 In Camera, **Signal Melt** does the same with real people. Its first start is **Afterimage**: the person in black and white, all the colour in the echoes. *Black and white body*, *Poses break up* and *Poses grow* also work with every other start. In Reverse the black-and-white body is left out.
 
+## Arabesque
+
+Ornament that builds itself: dots grow into flowers, flowers into lace, then it sinks away and a new drawing starts.
+
+- **Looks:** Jade and Gold, Honeycomb, Gold Wire, Scarlet Dome, Night Tiles, Frost, Royal Cloth and Spinning Wall.
+- **Controls:** *Growth* is the one to play. Set *Growths* to 0 and your hand, or the bass, does all the growing. *Pattern*, *Repeats*, *Petals* and *Detail* shape the drawing; *Spread* sends the growth out from the middle.
+
+## Blacklight
+
+A wall of neon line drawing (eyes, flowers, spirals, vines), lit a part at a time.
+
+- **Looks:** Tapestry, Lagoon, Giant Doodle, Chalk Wall, Ember Script, Big Flower, Micro Print and Mirror Mask.
+- **Controls:** *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
+
+## Rosettes
+
+A field of ringed flowers in two inks of light that add up where they meet.
+
+- **Looks:** Two Inks, Close Up, Reef, Falling Out of Step, Black and White, Gold Coins, Fly Agaric and Sea of Eyes.
+- **Controls:** *Rings* is the one to play. *Build* starts the loop with every flower alike and lets them grow apart; *Swell* sends waves through the field; *Two inks* moves the colours apart.
+
+## Op Fold
+
+Stripes, checks and squares on paper that folds into itself again and again.
+
+- **Looks:** Black and White, Riso, Fan, Weave, Totem Mask, Blue Print, Mirror Court and Neon Signs.
+- **Controls:** *Slide* moves the folds; *Folds*, *Stripes*, *Skew* and *Nest* set how dense it is; *Colour* goes from one ink to a colour for every piece.
+
+All four loop exactly, hold still at Motion 0, and need no preparation.
+
 ## Chroma Blocks
 
 A wall of sliding blocks, each filled with flat colour, a glowing spectrum, thick bars, fine lines or nothing. Eighteen looks. Hall of Light and Corner are rooms: wide bands of light run along the walls and shine on a polished floor. Afterglow, Aurora and Colour Room are flat walls of the same light, with long blends of colour rolling through. Glide and Horizon are calm blocks drifting one way. The others are Night Drive, Colour Score, Spectrum Panels, Neon Stack, Meltdown, Sun Disc, Diamond Cut, Shape Shifter, Barcode, Light Speed and Light Organ.

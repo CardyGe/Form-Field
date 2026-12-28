@@ -295,8 +295,11 @@ test('Solid Light to Swarm count their fastest light, and their own looks stay u
   assert.match(flashes('cathedral', { navePulse: 1, naveRuns: 8 }, undefined, 2)[0].message, /4\.0 times a second: Cathedral/);
   assert.match(flashes('eventhorizon', { holePulse: 1, holePulses: -12 }, undefined, 3)[0].message, /4\.0 times a second: Event Horizon/);
   for (const [kind, busy, name] of [['infinity', { infPulse: 1, infPulses: -16 }, 'Infinity'], ['ferro', { ferroPulse: 1, ferroPulses: 16 }, 'Ferrofluid'], ['lightning', { boltStrikes: 16 }, 'Lightning'], ['swarm', { swarmBurst: 1, swarmBursts: 16 }, 'Swarm'], ['corridor', { hallPulse: 1, hallPulses: -16 }, 'Corridor'], ['voxels', { voxBurst: 1, voxBursts: 16 }, 'Voxels']] as [LayerKind, Record<string, number>, string][]) assert.match(flashes(kind, busy)[0].message, new RegExp('4\\.0 times a second: ' + name), kind);
+  // Turning a wall of flowers, or sliding the folds, flashes as much as any pulse.
+  assert.equal(flashes('arabesque', { laceTurn: 1 }, undefined, 10).length, 0); assert.match(flashes('arabesque', { laceTurn: 2 }, undefined, 10)[0].message, /times a second: Arabesque/);
+  for (const busy of [{ creaseMoves: 2 }, { creaseTravel: 1 }, { creaseRun: 24 }]) assert.match(flashes('opfold', busy as unknown as Record<string, number>, undefined, 10)[0].message, /times a second: Op Fold/);
   assert.equal(flashes('solidlight', { rayChase: 0, rayChases: 16 }).length, 0, 'Chases does nothing without Chase');
-  for (const p of PRESETS.filter(p => ['solidlight', 'cathedral', 'fracture', 'iris', 'eventhorizon', 'infinity', 'ferro', 'medusa', 'lightning', 'swarm', 'corridor', 'voxels', 'afterimage'].includes(p.kind))) assert.equal(flashes(p.kind, {}, p.id, createProject().duration).length, 0, p.id);
+  for (const p of PRESETS.filter(p => ['solidlight', 'cathedral', 'fracture', 'iris', 'eventhorizon', 'infinity', 'ferro', 'medusa', 'lightning', 'swarm', 'corridor', 'voxels', 'afterimage', 'arabesque', 'blacklight', 'rosettes', 'opfold'].includes(p.kind))) assert.equal(flashes(p.kind, {}, p.id, createProject().duration).length, 0, p.id);
 });
 
 test('Moiré is counted by its fastest fringe at the clip speed, after its own Safety', () => {

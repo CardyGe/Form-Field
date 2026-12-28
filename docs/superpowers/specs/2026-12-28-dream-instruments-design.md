@@ -1,0 +1,63 @@
+# Four instruments from Nonestica's page: Arabesque, Blacklight, Rosettes, Op Fold
+
+28 December 2026. Asked for: study [@nonestica.dreams](https://www.instagram.com/nonestica.dreams/), research how the work is made, plan, audit the plan, and build the best ones as instruments ready for an installation. The choices were handed over.
+
+## What is on the page
+
+Twelve posts, 30 clips, studied as contact sheets and frame by frame. About half is phone footage of shows. These are the pieces shown clean:
+
+| Post | What it is | How it moves |
+| --- | --- | --- |
+| [Tapestry, the reel Greg sent](https://www.instagram.com/reel/DheeMAoyXqq/) | A cloth printed with dense mirrored line drawing, lit by a projector | Zones of colour pass over the lines; only some parts light at a time |
+| [After Effects piece](https://www.instagram.com/reel/DL-RcgPsCql/) | Mirrored ornament on black, gold outline, shaded fill | Grows from dots to flowers to a full lace, sinks to nothing, starts again as another drawing while slowly zooming in |
+| [Rosettes](https://www.instagram.com/reel/DOMVsmIEmta/) | A honeycomb of ringed flowers in green and magenta, white where they meet | All alike at first; each drifts its own way into rings, lace or a star |
+| [Black and white](https://www.instagram.com/reel/DGYsvdGvOtv/) | Four panels of stripes, corners, dashes and weave at every scale | Folds slide through each other without a cut |
+| [Amber](https://www.instagram.com/reel/DXcAezYjWRI/) | Banded inlay, like wood or enamel, that keeps to a hidden grid | Shapes join and part; the bands bunch up at the seams |
+| [Grey squares](https://www.instagram.com/reel/DPhE8TnAf8X/) | A grid of nested squares and dots | Cells fade between tones |
+| [Twin bloom](https://www.instagram.com/reel/DAHHor7vB9H/) | Mirrored, furry, colour-cycled | Looks like processed footage |
+
+## How they are made
+
+What can be shown: Resolume is on the screens in several clips, and the caption of the ornament piece says "Playing with after effects again". Nothing public was found that explains the method or names influences, and the page does not say which clips the artist made. The rest is read from the pictures:
+
+- Ornament: a mirrored tile over a height map, with the cut-off level sweeping up and down.
+- Rosettes: ring waves around honeycomb centres. The best-known relative is [the zone plate](https://cs.uwaterloo.ca/~csk/other/alias/), whose rings sampled on a grid turn into a field of circles.
+- Black and white: [a fold (absolute value), a shift and a scale, repeated](https://aeoden96-github-io.pages.dev/experiments/volumetric-fractal).
+- Amber: grid noise cut into many bands, close to [domain warping](https://iquilezles.org/articles/warp).
+
+## Approaches
+
+1. **Copy the clips.** Rejected: they are a source of ideas, not a target.
+2. **Feedback, as in Resolume.** Rejected: no exact loop, and an export would differ from the stage.
+3. **Each picture worked out from time alone** (chosen). Loops close, any moment can be drawn by itself, export matches the stage, and every step can be a dial.
+
+## The plan, audited
+
+- **Grey squares left out.** Dot Lattice and Graphic Patterns already cover it.
+- **Twin bloom left out.** It depends on footage; an imitation would be a weak one.
+- **Rosettes do not use real sampling errors**, though that is likely the origin: the picture would change between preview, wall and export.
+- **Ornament swaps its drawing only while a spot is empty**, so nothing pops. The number of growths per loop is whole.
+- **Op Fold gets fine quickly.** Each fold knows how small it has made things and fades to its average before it is finer than a pixel; otherwise it would shimmer on a wall.
+- **Large areas turning light and dark** are a flashing risk in Arabesque and Op Fold. Starting looks are slow, the rates are counted by Check Set, and the flashing is measured.
+- **Overlap:** Kaleidoscope has mirrored tiles but nothing that grows; Agate has rings round points, not bands on a grid.
+
+## Built, 28 December 2026
+
+Four instruments, eight looks each: Arabesque, Blacklight, Rosettes, Op Fold.
+
+**Inlay was built and cut.** After three real attempts it still read as soft blobs beside the reference, and Agate and Strata already cover banded stone.
+
+Measured:
+
+- **Speed:** 5–11 ms at 1080p, 10–26 ms at 4K, on this Mac (`scripts/bench-instruments.mjs`).
+- **Loops:** all 32 looks close, and so do odd and backwards counts of every cycle control (`scripts/verify-loop-seam.mjs`). This found a jump in Rosettes at odd Flow; its beads now take whole steps of their own.
+- **Flashes:** counted in 32×18 areas over a 10 s loop, with a counter first proved on a fake 5-a-second strobe. Over 3 a second: Spinning Wall in 5% of the frame, Ember Script in 3%, Op Fold's Black and White and Weave in 1%. Everything else none.
+- **Motion 0:** two moments of each instrument are identical, value for value.
+
+Found by looking and fixed: Rosettes cut a straight edge at full Swell; Op Fold pieces re-cut themselves mid-slide; Arabesque showed hard cuts where two flowers met.
+
+Limits:
+
+- Shorter clips and higher counts raise the flash rate. The Check Set warns, by measured factors, for Arabesque's Growths and Turns, Blacklight's Passes, and Op Fold's Run, Moves and Slide. It is an estimate.
+- Op Fold's finest stripes turn to even grey below a pixel, on purpose, instead of shimmering.
+- Not tried on a real projector or with real music.

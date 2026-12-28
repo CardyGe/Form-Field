@@ -44,6 +44,10 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   corridor: ['hallAim', 'hallSpeed'],
   voxels: ['voxNear', 'voxTilt'],
   afterimage: ['afterGrow', 'afterClose'],
+  arabesque: ['laceSize', 'laceAmount'],
+  blacklight: ['doodleSize', 'doodleDetail'],
+  rosettes: ['roseRings', 'roseMix'],
+  opfold: ['creaseUneven', 'creaseStripes'],
   kaleidoscope: ['twist', 'lens'],
 };
 
