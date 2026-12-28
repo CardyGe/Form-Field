@@ -4,6 +4,7 @@ import { EXTRA_KEYS, EXTRA_PARAMETERS } from '../src/core/extra-finishing';
 import { canLinkParameter } from '../src/core/linkable';
 import { createLayer, createProject, validateProject } from '../src/core/project';
 import { layerTileBlocker } from '../src/core/tile-edges';
+import { vaultAngles } from '../src/rendering/extras/vault';
 import { activeExtras, beatAt, EXTRA_CHOICES, EXTRAS, extraControlVisible, extrasActive, hitForce, punchMove } from '../src/rendering/extras';
 
 const TAU = Math.PI * 2;
@@ -21,12 +22,12 @@ test('every setting is named once and every choice has a name for each value', (
 });
 test('only the amounts show while an effect is off, and one that is on shows its own', () => {
   const layer = createLayer('surface');
-  assert.deepEqual(EXTRA_KEYS.filter(key => extraControlVisible(layer, key)), EXTRAS.map(e => e.keys[0]));
+  assert.deepEqual(EXTRA_KEYS.filter(key => extraControlVisible(layer, key)).sort(), EXTRAS.map(e => e.keys[0]).sort());
   for (const e of EXTRAS) {
     const on = createLayer('surface'); on.params[e.keys[0]] = 1;
     assert.deepEqual(activeExtras(on).map(a => a.id), [e.id]);
     const own = e.keys.filter(key => extraControlVisible(on, key));
-    assert.ok(own.length >= e.keys.length - 2, e.id);
+    assert.ok(own.length >= e.keys.length - Object.keys(e.needs ?? {}).length, e.id);
   }
   layer.params.shatterAmount = 1; layer.params.shatterHits = 0;
   assert.ok(!extraControlVisible(layer, 'shatterReturn') && extraControlVisible(layer, 'shatterDrift'));
@@ -35,6 +36,13 @@ test('only the amounts show while an effect is off, and one that is on shows its
   assert.ok(canLinkParameter(layer, 'domeSize'), 'sound can push it');
   layer.params.bokehAmount = 1; layer.params.bokehShape = 0;
   assert.ok(!extraControlVisible(layer, 'bokehTurn'), 'a disc has no way up');
+});
+test('turning rings stand at the end of the loop where they began, each a whole number of turns on, and never jump on the way', () => {
+  for (const vaultMove of [0, 1, 2]) for (const vaultTurns of [-3, 0, 1, 4]) {
+    const p = { vaultMove, vaultTurns, vaultSwing: 1, vaultLag: 1, vaultTurn: 40 }, first = vaultAngles(p, 0), last = vaultAngles(p, TAU);
+    first.forEach((a, i) => { const turns = (last[i] - a) / TAU; assert.ok(Math.abs(turns - Math.round(turns)) < 1e-6, `${vaultMove} ${vaultTurns} ring ${i}`); });
+    for (let k = 0; k < 400; k++) vaultAngles(p, k / 400 * TAU).forEach((a, i) => assert.ok(Math.abs(a - vaultAngles(p, (k + .02) / 400 * TAU)[i]) < .02, `${vaultMove} ${vaultTurns} ring ${i} at ${k}`));
+  }
 });
 test('a layer using one cannot tile, naming the effect', () => {
   for (const e of EXTRAS) { const layer = createLayer('surface'); layer.params[e.keys[0]] = 1; assert.match(layerTileBlocker(layer) ?? '', new RegExp(e.label + " can't use Tile Edges")); }

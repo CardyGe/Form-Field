@@ -29,7 +29,7 @@ void main() {
 
   render(shot: Shot): THREE.Texture {
     const { p, width, height, phase } = shot, a = (p.smearAngle ?? 0) * Math.PI / 180, sway = (p.smearSway ?? 0) * .3 * Math.sin(Math.round(p.smearSways ?? 1) * phase);
-    return this.run(shot, this.pull, { uSource: shot.source, uWay: [Math.cos(a), Math.sin(a)], uAspect: width / height, uAmount: Math.min(1, p.smearAmount), uForm: Math.round(p.smearForm ?? 1), uAt: Math.min(1, Math.max(0, (p.smearAt ?? .35) + sway)), uWave: p.smearWave ?? 0, uScale: p.smearScale ?? 1.6, uTwist: p.smearTwist ?? 0,
+    return this.run(shot, this.pull, { uSource: shot.source, uWay: [Math.cos(a), Math.sin(a)], uAspect: width / height, uAmount: Math.min(1, p.smearAmount) ** 1.4, uForm: Math.round(p.smearForm ?? 1), uAt: Math.min(1, Math.max(0, (p.smearAt ?? .35) + sway)), uWave: p.smearWave ?? 0, uScale: p.smearScale ?? 1.6, uTwist: p.smearTwist ?? 0,
       uSheen: p.smearSheen ?? 0, uFade: p.smearFade ?? 0, uRun: Math.round(p.smearRuns ?? 1) * phase, uPixel: 1 / height }, this.target('pulled', width, height));
   }
 }

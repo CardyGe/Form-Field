@@ -13,7 +13,7 @@ export const EFFECTS_ON = { all: 'Everything', people: 'People', background: 'Ba
 export interface LiveEffects extends LayerEffects { on: keyof typeof EFFECTS_ON }
 
 /** The settings travel in one message with the rest of Camera's. */
-export const EFFECTS_BUDGET = 24 * 1024;
+export const EFFECTS_BUDGET = 40 * 1024;
 /** Seconds round which the effects' own motion runs. */
 export const EFFECTS_LOOP = 10;
 

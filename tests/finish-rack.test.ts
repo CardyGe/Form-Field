@@ -183,7 +183,7 @@ test('the list never shows an effect the layer cannot take', () => {
 
 test('search matches names, groups and descriptions, with every word required', () => {
   const ids = (query: string) => searchFinishEffects(FINISH_EFFECTS, query).map(item => item.id);
-  assert.deepEqual(ids('glow'), ['glow', 'neon', 'cloud', 'led']); // the last three say "glowing"
+  assert.deepEqual(ids('glow'), ['glow', 'neon', 'aura', 'vapour', 'cloud', 'led', 'burn']); // the others say "glowing"
   assert.ok(ids('time').includes('feedback'));
   assert.ok(ids('halftone').includes('print'));
   assert.deepEqual(ids('halftone glow'), []);
@@ -257,9 +257,9 @@ test('Print controls follow the screen and colour choices', async () => {
   assert.equal(printControlShown(layer({ printMix: 0 }), 'printMix'), true);
 });
 
-test('the Signal group is last and lists the six signal effects in order', () => {
+test('the Signal group is last and lists the signal effects in order', () => {
   assert.equal(FINISH_GROUPS[FINISH_GROUPS.length - 1], 'Signal');
-  assert.deepEqual(FINISH_EFFECTS.filter(item => item.group === 'Signal').map(item => item.id), ['mosh', 'vhs', 'drop', 'crt', 'jpeg', 'databend']);
+  assert.deepEqual(FINISH_EFFECTS.filter(item => item.group === 'Signal').map(item => item.id), ['mosh', 'vhs', 'drop', 'crt', 'jpeg', 'databend', 'jolt', 'aerial', 'circuit', 'meter', 'wobb']);
 });
 
 test('no finish shares a setting name with an instrument', () => {

@@ -60,7 +60,7 @@ try {
       let base; try { base = await px(set({}), 1.3); } catch (e) { rows.push({ id: kind, name: 'plain', kind, sweep: String(e) }); continue; }
       for (const e of m.EXTRAS) {
         if (only && !only.includes(e.id)) continue;
-        const now = await px(set({ [e.keys[0]]: 1, ...(e.id === 'punch' ? { punchHits: 0 } : e.id === 'dome' ? { domeHits: 0, domeSize: .5 } : {}) }), 1.3), change = apart(base, now).mean, light = spread(now), plain = spread(base);
+        const now = await px(set({ [e.keys[0]]: 1, ...(e.id === 'punch' ? { punchHits: 0 } : e.id === 'dome' ? { domeHits: 0, domeSize: .5 } : e.id === 'jolt' ? { joltHold: 1 } : {}) }), 1.3), change = apart(base, now).mean, light = spread(now), plain = spread(base);
         rows.push({ id: e.id, name: 'on ' + kind, kind, sweep: plain < .5 ? 'the plain picture is black here' : change < .3 ? 'nothing changes' : light < plain * .12 ? `too dark, ${light.toFixed(1)} of ${plain.toFixed(1)}` : '', change });
       }
     }
@@ -68,7 +68,9 @@ try {
   }, { only, part });
   assert.deepEqual(errors, []);
   for (const r of rows) if ('sweep' in r) { if (r.sweep) console.log(`${r.id} ${r.name}: ${r.sweep}`); } else console.log(`${r.id} ${r.name}`.padEnd(26), r.kind.padEnd(8), 'full' in r ? `off ${r.off}  at 1% ${r.hint.toFixed(2)}  full ${r.full.toFixed(1)}  loop ${r.loop}  order ${r.order}  4K ${r.big.toFixed(2)}` : 'near' in r ? `loop ${r.loop}  across the seam ${r.near.toFixed(2)}, elsewhere ${r.step.toFixed(2)}` : `covers ${r.before.toFixed(3)} -> ${r.after.toFixed(3)}`);
-  const bad = rows.filter(r => 'full' in r && (r.off > 0 || r.loop > 1 || r.order > 0 || r.big > 6 || r.hint > 4) || 'near' in r && (r.loop > 1 || r.near > r.step * 2 + 1));
+  // These change by jumps, and the first jump of a loop is at its start.
+  const jumps = ['jolt', 'circuit', 'aerial'];
+  const bad = rows.filter(r => 'full' in r && (r.off > 0 || r.loop > 1 || r.order > 0 || r.big > 6 || r.hint > 4) || 'near' in r && (r.loop > 1 || r.near > r.step * 2 + 1 && !jumps.includes(r.id)));
   const sweep = rows.filter(r => r.sweep !== undefined); console.log(`${sweep.filter(r => !r.sweep).length} of ${sweep.length} instrument and effect pairs change the picture`);
   assert.deepEqual(bad, [], 'Each is still when off, gentle at first, closes its loop and keeps its look at 4K.');
   console.log(`${rows.length} cases passed`);
