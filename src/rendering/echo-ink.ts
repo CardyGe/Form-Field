@@ -12,7 +12,7 @@ float echoNoise(vec2 p) {
   return mix(mix(echoHash(i), echoHash(i + vec2(1., 0.)), f.x), mix(echoHash(i + vec2(0., 1.)), echoHash(i + 1.), f.x), f.y);
 }
 /** The wash inside goes first. */
-float washLife(float age) { return pow(1. - smoothstep(.0, .72, age), 1.3); }
+float washLife(float age) { return pow(1. - smoothstep(.0, .8, age), 1.15); }
 /** The outline stays, then breaks into scraps. The tear belongs to the pose (seed), so it never shimmers. p in picture heights. */
 float lineLife(vec2 p, float age, float seed, float tear) {
   float n = echoNoise(p * 13. + seed * 61.7) * .65 + echoNoise(p * 37. + seed * 17.3) * .35;

@@ -48,6 +48,7 @@ const INSTRUMENT_GROUPS: Partial<Record<Layer['kind'], string>> = {
   medusa: 'Swim=medusaPulse medusaPulses medusaSway medusaRise medusaTurn|Body=medusaCount medusaSize medusaBell medusaFrill medusaTilt|Threads=medusaTentacles medusaArms medusaLength|Light=medusaGlow medusaVeins medusaHeart medusaSpark medusaSparks medusaWater|Colour=medusaHues medusaCycle',
   lightning: 'Bolt=boltForm boltCount boltReach boltSpread boltWidth boltJag boltBranch|Motion=boltStrikes boltLinger boltCrawl boltTurn|Light=boltLight boltGlow boltCloud boltSea|Colour=boltHues boltCycle',
   swarm: 'Form=swarmFrom swarmTo swarmMorphs swarmStagger|Motion=swarmFlow swarmBurst swarmBursts swarmTurn|View=swarmNear swarmTilt swarmFocus|Sparks=swarmCount swarmSize swarmTrail swarmLight|Colour=swarmHues swarmCycle',
+  afterimage: 'Dance=afterForm afterDance afterMoves afterSnap afterTurn afterCrew afterCanon|View=afterClose afterBody|Echoes=afterStamps afterCount afterWash afterLine afterBreak afterGrow afterGlow',
 };
 
 /** An effect with a handful of settings, all of one sort, needs no groups. */

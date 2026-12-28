@@ -12,6 +12,7 @@ import { FerroRenderer } from './FerroRenderer';
 import { MedusaRenderer } from './MedusaRenderer';
 import { LightningRenderer } from './LightningRenderer';
 import { SwarmRenderer } from './SwarmRenderer';
+import { AfterimageRenderer } from './AfterimageRenderer';
 import { SoundTunnelRenderer, type TunnelSound } from './SoundTunnelRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
 import { ringFrame, ringSlew } from '../core/rings';
@@ -64,6 +65,7 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  medusa:()=>({uOrganic:0}),
  lightning:()=>({uOrganic:0}),
  swarm:()=>({uOrganic:0}),
+ afterimage:()=>({uOrganic:0}),
  moire:(layer,phase,width,height,clip,{loop,holds,plain})=>{
   let hold=loop===undefined?undefined:holds?.get(layer.id);if(!hold&&loop!==undefined)holds?.set(layer.id,hold=new MoireHold());
   const aspect=width/height,view=1/layer.transform.scale,f=hold?hold.frame(layer.params,phase,loop!,aspect,view,!!plain):moireFrame(layer.params,phase,loop??clip,aspect,view);
@@ -112,6 +114,7 @@ export class InstrumentRenderer {
  private medusa:MedusaRenderer|null=null;
  private lightning:LightningRenderer|null=null;
  private swarm:SwarmRenderer|null=null;
+ private afterimage:AfterimageRenderer|null=null;
  /** Live sound for Sound Tunnel, set for each preview frame; exports have none. */
  tunnelSound:TunnelSound|undefined;
  private readonly simulations=new Map<string,InkSimulation>();
@@ -193,7 +196,8 @@ export class InstrumentRenderer {
    }else u.uPatternTexture.value=sim.sample(layer,time,draw,surface,width/height);
   }else u.uPatternTexture.value=layer.kind==='livingink'?this.pattern(layer,draw):layer.kind==='soundtunnel'?(this.tunnel??=new SoundTunnelRenderer()).draw(renderer,layer,local,width,height,plain?undefined:this.tunnelSound):layer.kind==='fracture'?(this.fracture??=new FractureRenderer()).draw(renderer,layer,local,width,height):
    layer.kind==='ferro'?(this.ferro??=new FerroRenderer()).draw(renderer,layer,local,width,height):layer.kind==='medusa'?(this.medusa??=new MedusaRenderer()).draw(renderer,layer,local,width,height):
-   layer.kind==='lightning'?(this.lightning??=new LightningRenderer()).draw(renderer,layer,local,width,height,draw):layer.kind==='swarm'?(this.swarm??=new SwarmRenderer()).draw(renderer,layer,local,width,height):this.fallback;
+   layer.kind==='lightning'?(this.lightning??=new LightningRenderer()).draw(renderer,layer,local,width,height,draw):layer.kind==='swarm'?(this.swarm??=new SwarmRenderer()).draw(renderer,layer,local,width,height):
+   layer.kind==='afterimage'?(this.afterimage??=new AfterimageRenderer()).draw(renderer,layer,local,width,height):this.fallback;
   if(layer.kind==='infinity'){const planes=infinitySolid(layer.params.infForm,layer.params.infCut),held=(u.uInfPlanes??={value:Array.from({length:INFINITY_AXES},()=>new THREE.Vector4())}).value as THREE.Vector4[];planes.forEach((p,i)=>held[i].fromArray(p));(u.uInfAxes??={value:0}).value=planes.length;}
   if(layer.kind==='lightning'){(u.uBoltWideA??={value:null}).value=this.lightning!.wide[2];(u.uBoltWideB??={value:null}).value=this.lightning!.wide[4];(u.uBoltLamps??={value:null}).value=this.lightning!.lamps;}
   draw(m,target);
@@ -202,5 +206,5 @@ export class InstrumentRenderer {
  getStats(){return {materials:this.materials.size,patterns:this.patterns.size};}
  /** After a lost GPU context: grown patterns and simulation state are gone and must be made again. */
  resetGpuHistory(){this.ringState.clear();this.moireHolds.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
- dispose(){this.relief?.dispose();this.tunnel?.dispose();this.fracture?.dispose();this.ferro?.dispose();this.medusa?.dispose();this.lightning?.dispose();this.swarm?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
+ dispose(){this.relief?.dispose();this.tunnel?.dispose();this.fracture?.dispose();this.ferro?.dispose();this.medusa?.dispose();this.lightning?.dispose();this.swarm?.dispose();this.afterimage?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
 }

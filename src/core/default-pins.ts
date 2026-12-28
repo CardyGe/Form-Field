@@ -50,4 +50,5 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   medusa:       ['medusaPulse', 'medusaSway', 'medusaBell', 'medusaTilt', 'medusaSize', 'medusaLength', 'medusaGlow', 'hue'],
   lightning:    ['boltLight', 'boltGlow', 'boltCloud', 'boltWidth', 'boltBranch', 'boltLinger', 'boltCrawl', 'hue'],
   swarm:        ['swarmFlow', 'swarmBurst', 'swarmNear', 'swarmTilt', 'swarmSize', 'swarmTrail', 'swarmFocus', 'hue'],
+  afterimage:   ['afterGrow', 'afterBreak', 'afterWash', 'afterLine', 'afterClose', 'afterSnap', 'afterGlow', 'hue'],
 };

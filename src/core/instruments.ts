@@ -5,7 +5,7 @@ import { FLUTE_TIERS } from './flutes';
 import { MOIRE_TIERS } from './moire';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','afterimage'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -422,6 +422,23 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('swarmLight','Light',0,4,.01,1,'Material','Brightness of the sparks.'),
   q('swarmHues','Colour spread',0,2,.01,.8,'Material','How far the colours run from the middle outwards.'),
   q('swarmCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ afterimage:[...unitCommon(),
+  q('afterForm','Figure',0,2,1,0,'Shape','Who leaves the echoes.'),
+  q('afterDance','Dance',0,3,1,0,'Shape','Which dance the dancer knows.'),
+  q('afterMoves','Rounds',1,8,1,2,'Motion','How many times the dance is done per loop. Each round is eight beats.'),
+  q('afterSnap','Flow to hit',0,1,.01,.6,'Motion','0 floats from pose to pose, 1 throws itself into each one and holds.'),
+  q('afterTurn','Turns',-4,4,1,0,'Motion','Whole turns on the spot per loop.'),
+  q('afterClose','Close up',0,1,.005,.55,'Shape','From the whole body to the arms and face.'),
+  q('afterCrew','How many',1,5,1,1,'Shape','Dancers side by side.'),
+  q('afterCanon','Canon',0,1,.01,0,'Motion','With several, how far each one follows behind the last.'),
+  q('afterStamps','Echoes per loop',8,160,1,90,'Motion','How often a pose is left behind. Each one stays where it was while it ages.'),
+  q('afterCount','Echoes kept',1,24,1,14,'Shape','How many poses hang in the air.'),
+  q('afterWash','Wash',0,1,.01,.75,'Material','Colour inside a new echo. It goes before the outline does.'),
+  q('afterLine','Outline',0,3,.01,1,'Material','Thickness of the glowing outlines.'),
+  q('afterBreak','Break up',0,1,.01,.8,'Material','How far old outlines crackle and fall into scraps. Link this to the highs.'),
+  q('afterGrow','Grow',0,1,.01,0,'Motion','Old outlines swell away from the body. Link this to the kick.'),
+  q('afterBody','Body light',0,1.5,.01,1,'Material','Light on the body from its own echoes. 0 leaves a black cutout.'),
+  q('afterGlow','Echo light',0,3,.01,1,'Material','Brightness of the echoes.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -476,6 +493,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  medusa:[],
  lightning:[],
  swarm:[],
+ afterimage:[],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -519,11 +537,12 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='iris'){const dive=v.eyeRows<2&&v.eyeDive!==0;hide(v.eyeRows<2,'eyeTogether');hide(v.eyeRows>1,'eyeDive');hide(dive,'eyeLid','eyeBlinks','eyeShine','eyeInside','eyeWhite','eyeVeins');hide(dive||!on('eyeLook'),'eyeGlances');hide(!on('eyePulse'),'eyePulses');hide(!on('eyeWhite'),'eyeVeins');}
  if(kind==='infinity'){hide(v.infDash<.5&&!m.infDash,'infRun');hide(!on('infPulse'),'infPulses');hide(!on('infLamps'),'infLamp');hide(v.infLamps<2&&!m.infLamps,'infOrbit');}
  // These four are solid shapes or sparks placed in space, so the flat bends pass them by.
- if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm')hide(true,'stretch','warp','warpScale','twist');
+ if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm'||kind==='afterimage')hide(true,'stretch','warp','warpScale','twist');
  if(kind==='ferro'){hide(!on('ferroPulse'),'ferroPulses');hide(v.ferroForm===1,'ferroTurn');hide(v.ferroForm!==2,'ferroClimb');}
  if(kind==='medusa'){hide(v.medusaCount<2&&!m.medusaCount,'medusaRise');hide(!on('medusaSpark'),'medusaSparks');}
  if(kind==='lightning'){hide(v.boltForm>0,'boltSea');hide(v.boltForm!==1,'boltTurn');hide(v.boltForm===1,'boltSpread');}
  if(kind==='swarm'){hide(v.swarmFrom===v.swarmTo,'swarmMorphs','swarmStagger');hide(!on('swarmMorphs'),'swarmStagger');hide(!on('swarmBurst'),'swarmBursts');}
+ if(kind==='afterimage'){hide(v.afterForm!==0,'afterDance');hide(v.afterCrew<2&&!m.afterCrew,'afterCanon');}
  if(kind==='eventhorizon'){hide(!on('holePulse'),'holePulses');hide(!on('holeBend'),'holeHalo');}
  if(kind==='chromablocks'){
   const whole=v.barWidth>=2.5&&!m.barWidth,single=whole&&v.barRows<=1&&!m.barRows;
@@ -761,6 +780,16 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'swarm-inside',name:'In the Thick',palette:['#ff2f8a','#8a3aff','#ff5ac8','#2a5bff','#ff3a5a','#040006'],params:{swarmFrom:0,swarmTo:0,swarmNear:.75,swarmFocus:.8,swarmCount:2,swarmSize:1.3,swarmFlow:.8,swarmLight:.7}},
   {id:'swarm-flower',name:'Black Dahlia',palette:['#ff2f9a','#c82aff','#ff6a4a','#5a2aff','#ff8ac8','#050006'],params:{swarmFrom:8,swarmTo:8,swarmTilt:.75,swarmNear:1.45,swarmCount:5,swarmFlow:.12,swarmTurn:1,swarmLight:1.1,swarmHues:1.2}},
  ]},
+ {kind:'afterimage',name:'Afterimage',description:'A dancer whose every pose stays behind and burns out',palette:['#ff8a1f','#ff3d7a','#ff1fb4','#8a5bff','#2a8cff','#020106'],looks:[
+  {id:'after-wings',name:'Wings',params:{glowMix:.35,glowThreshold:.4,glowSize:.6}},
+  {id:'after-vogue',name:'Vogue',palette:['#fff2d8','#ffb02a','#ff3a1a','#b3123f','#4a1aff','#030104'],params:{afterDance:1,afterSnap:.95,afterClose:.75,afterMoves:3,glowMix:.35,glowThreshold:.4,glowSize:.6}},
+  {id:'after-club',name:'Club Line',palette:['#d8ff3a','#1affa0','#00d0ff','#4a5bff','#c02aff','#000304'],params:{afterDance:2,afterCrew:5,afterCanon:.5,afterClose:0,afterMoves:3,afterSnap:.7,afterCount:9,afterWash:.6,glowMix:.35,glowThreshold:.4,glowSize:.6}},
+  {id:'after-turn',name:'Pirouette',palette:['#ffffff','#a8d8ff','#5a9bff','#7a5bff','#ff5ac8','#01020a'],params:{afterDance:3,afterClose:0,afterSnap:.15,afterStamps:120,afterCount:22,afterWash:.35,glowMix:.35,glowThreshold:.4,glowSize:.6}},
+  {id:'after-hands',name:'Hands',palette:['#ff4a2a','#ff2f8a','#ffb04a','#ff5ae0','#5a3bff','#040006'],params:{afterForm:1,afterClose:.55,afterSnap:.4,afterStamps:80,afterCount:18,afterMoves:2,glowMix:.35,glowThreshold:.4,glowSize:.6}},
+  {id:'after-bird',name:'Gull',palette:['#fff0d8','#ffc06a','#ff7a5a','#5ad0ff','#2a6bff','#00040a'],params:{afterForm:2,afterClose:.75,afterSnap:.2,afterMoves:2,afterStamps:110,afterCount:18,afterWash:.5,glowMix:.35,glowThreshold:.4,glowSize:.6}},
+  {id:'after-duet',name:'Duet',palette:['#ffd0e0','#ff4a8a','#ff2a4a','#8a3bff','#2a3bff','#040008'],params:{afterCrew:2,afterCanon:.5,afterClose:.3,afterSnap:.35,afterMoves:2,afterStamps:110,afterCount:18,afterWash:.5,glowMix:.35,glowThreshold:.4,glowSize:.6}},
+  {id:'after-wire',name:'Chronograph',palette:['#ffffff','#f4f0e8','#d8dce8','#a8b4d0','#7a8ab8','#000000'],params:{afterSnap:.1,afterClose:.45,afterMoves:1,afterStamps:72,afterCount:24,afterWash:0,afterLine:.7,afterBreak:.1,afterBody:.4,glowMix:.22,glowThreshold:.4,glowSize:.5}},
+  {id:'after-shock',name:'Shockwave',palette:['#ffffff','#ffe04a','#ff5a1a','#ff1f5a','#6a1aff','#030003'],params:{afterDance:2,afterSnap:1,afterClose:.3,afterMoves:4,afterGrow:.8,afterStamps:80,afterCount:12,afterWash:.35,afterBreak:.5,glowMix:.4,glowThreshold:.4,glowSize:.7}}]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
 
