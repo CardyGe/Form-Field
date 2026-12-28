@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLayer, visibleParameterDefinitions } from '../src/core/project';
 import { LOOK_LABELS, defaultLiveSettings, type LiveSettings } from '../src/live/settings';
-import { fitOpen } from '../src/rack/layout';
+import { fitOpen, RACK } from '../src/rack/layout';
 import { soloSwitch, soloedNow } from '../src/ui/effect-solo';
 import { FINISH_EFFECTS, addFinishEffect, finishAmount, setFinishEffectsOn, toggleFinishEffect } from '../src/ui/finish-rack';
 import { lookDials } from '../src/ui/look-dials';
@@ -55,5 +55,5 @@ test('solo pressed twice gives back what was on, though the edit itself runs twi
 
 test('a narrow device folded on the way opens again where there is still room for it', () => {
   const ids = ['src', 'a', 'b'], width = (id: string) => ({ src: 400, a: 100, b: 300 })[id]!;
-  assert.deepEqual(fitOpen(ids, ['src', 'b', 'a'], 560, width), ['src', 'a']);
+  assert.deepEqual(fitOpen(ids, ['src', 'b', 'a'], 400 + 100 + RACK.strip + 3 * RACK.gap, width), ['src', 'a']);
 });

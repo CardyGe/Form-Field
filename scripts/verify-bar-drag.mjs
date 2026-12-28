@@ -1,4 +1,4 @@
-// Every spot along a bar drags it, with one undo, in Create and Map; a click on its link button still opens the menu.
+// Every spot along a bar drags it, with one undo, in Create and Map; with no button in the way; its right-click menu opens the link.
 import { openRack } from './rack-kit.mjs';
 const r = await openRack('drag2'), { page } = r; page.setDefaultTimeout(4000);
 let dragged = 0, bad = 0; const sweep = async (where, read) => { const rows = page.locator('#device-rack .parameter:has(input[type=range]):visible'); const n = await rows.count(); console.log(where, 'rows', n);
@@ -8,9 +8,9 @@ let dragged = 0, bad = 0; const sweep = async (where, read) => { const rows = pa
    const v = Number(await s.inputValue()), lo=+await s.getAttribute('min'), hi=+await s.getAttribute('max'), d = v>(lo+hi)/2?-1:1, before = await read();
    await page.mouse.down(); await page.mouse.move(x+40*d,y,{steps:8}); await page.mouse.up(); await page.waitForTimeout(250); const w = Number(await s.inputValue());
    const stepped = w!==v; if (stepped) { await page.evaluate(()=>document.activeElement?.blur()); await page.keyboard.press('Meta+z'); await page.waitForTimeout(250); }
-   const back = await read()===before; if (!stepped||!back) dead.set(f, `${hit} moved=${stepped} oneUndo=${back}`);  }
+   const back = await read()===before; if (!stepped||!back||/BUTTON|SUMMARY/.test(hit)) dead.set(f, `${hit} moved=${stepped} oneUndo=${back}`);  }
   bad += dead.size; if (dead.size) console.log(' ', name, [...dead].map(([f,t])=>f+': '+t)); 
-  const links = row.locator('.param-link-button, .react-to > summary'); if (await links.count()) { await row.hover(); await links.first().click(); console.log('   click opens', await page.locator('.param-link-button[aria-expanded="true"], .react-to[open]').count()); await page.keyboard.press('Escape'); }
+  const links = row.locator('.param-link-button, .react-to > summary'); if (await links.count()) { await row.click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click(); console.log('   click opens', await page.locator('.param-link-button[aria-expanded="true"], .react-to[open]').count()); await page.keyboard.press('Escape'); }
   const num = row.locator('input[type=number], .live-value').first(); if (await num.count()) { await num.click(); console.log('   click on number focuses it', await num.evaluate(e=>e===document.activeElement)); await page.keyboard.press('Escape'); await page.evaluate(()=>document.activeElement?.blur()); } } };
 try { await r.size(1512,900); await r.look('strands',['glow']); await page.waitForTimeout(300);
  await sweep('Create', ()=>page.evaluate(()=>JSON.stringify(window.__studioTest.studioDraft.get().layers)));

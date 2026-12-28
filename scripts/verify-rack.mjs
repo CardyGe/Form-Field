@@ -140,7 +140,7 @@ try {
     await drag(dial(2), 0, -40); assert.notEqual(await at(2), before); await page.getByRole('button', { name: 'Snapshot A' }).click(); assert.equal(await at(2), before);
   });
   await check('a setting made to move opens its motion over the rack, and its dial rests', async () => {
-    const cell = device('neon').locator('.rk-cells .parameter:not([inert])').first(), key = await cell.getAttribute('data-key'); await cell.hover(); await cell.locator('.mod-button').click();
+    const cell = device('neon').locator('.rk-cells .parameter:not([inert])').first(), key = await cell.getAttribute('data-key'); await cell.click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: 'Animate', exact: true }).click();
     await page.locator('.rk-editor').waitFor(); await r.shot('motion'); assert.ok((await r.layer()).modulations[key]); assert.equal(await page.locator('.rk-dial.moving').count(), 1);
     await page.locator('.rk-editor').getByRole('button', { name: 'Close' }).click(); await undo();
   });
@@ -173,7 +173,7 @@ try {
   await check('making a muted effect’s amount move turns it on first, at the level it had, as one Undo', async () => {
     await device('mirror').getByRole('button', { name: 'Mute Mirror' }).click(); const before = JSON.stringify(await r.layer()), kept = (await r.layer()).rack.mirror.amounts.mirrorAmount;
     if ((await device('mirror').getAttribute('class')).includes('strip')) await device('mirror').locator('.rk-name').click();
-    const cell = device('mirror').locator('.rk-amount .parameter'); await cell.hover(); await cell.locator('.mod-button').click(); const l = await r.layer();
+    const cell = device('mirror').locator('.rk-amount .parameter'); await cell.click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: 'Animate', exact: true }).click(); const l = await r.layer();
     assert.ok(l.modulations.mirrorAmount); assert.equal(l.params.mirrorAmount, kept); assert.equal(l.rack.mirror.amounts, undefined); assert.match(await page.locator('.rk-editor strong').innerText(), /^Mirror · Amount$/);
     await page.keyboard.press('Escape'); assert.equal(await page.locator('.rk-editor').count(), 0); await undo(); assert.equal(JSON.stringify(await r.layer()), before); await device('mirror').getByRole('button', { name: 'Mute Mirror' }).click();
   });

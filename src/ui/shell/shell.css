@@ -1,6 +1,8 @@
 /* Cascade order for the whole app. Declared first (imported before styles.css in main.tsx):
    today's stylesheets sit in `legacy`, and new shell styles go in `shell` so they win without specificity fights. */
 @layer legacy, shell;
+/* The app's own typeface, so it looks the same on every Mac (public/fonts, with its licence). */
+@font-face { font-family: "Hanken Grotesk"; src: url("/fonts/HankenGrotesk.ttf"); font-weight: 100 900; font-display: block; }
 
 @layer shell {
   /* ---- the top bar: one for every workspace, 48 px, controls 28 px ---- */

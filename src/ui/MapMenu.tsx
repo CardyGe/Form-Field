@@ -53,6 +53,8 @@ export default function MapMenu({ x, y, entries, label, className, onClose }: { 
     // Keys pressed inside the menu belong to it, never to the stage behind it; only B (Blackout) goes on, from every screen.
     if (e.code !== 'KeyB' || e.metaKey || e.ctrlKey || e.altKey) e.stopPropagation();
   };
+  /** One line with a tick moves every line over, so their words stay in line. */
+  const ticks = entries.some(entry => entry.kind === 'item' && entry.checked !== undefined);
   const choose = (action: () => void) => { onClose(); action(); };
 
   return <div ref={menu} className={className ? `map-menu ${className}` : 'map-menu'} role="menu" aria-label={label} style={{ left: at.left, top: at.top }} onKeyDown={onKeyDown} onContextMenu={e => e.preventDefault()}>
@@ -64,7 +66,7 @@ export default function MapMenu({ x, y, entries, label, className, onClose }: { 
       </div>;
       return <button key={i} type="button" role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={entry.checked}
         className={entry.danger ? 'danger' : ''} disabled={entry.disabled} title={entry.title} onClick={() => choose(entry.onSelect)}>
-        <span>{entry.checked !== undefined && <span className="map-menu-check" aria-hidden>{entry.checked ? '✓' : ''}</span>}{entry.label}</span>
+        <span>{ticks && <span className="map-menu-check" aria-hidden>{entry.checked ? '✓' : ''}</span>}{entry.label}</span>
         {entry.shortcut && <kbd>{entry.shortcut}</kbd>}
       </button>;
     })}
