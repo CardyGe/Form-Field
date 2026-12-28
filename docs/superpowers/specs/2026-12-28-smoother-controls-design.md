@@ -378,3 +378,11 @@ Greg: the language of Create goes to every section and the top; effects are stil
 - **Effects apart.** Each effect has a colour of its own, on its rail, its amount and lines, a tint of its panel, its dials, and its tile in the library while it is in use. No two effects share one; a test holds that.
 - **Folding.** A press on the instrument's name folds it to its rail and the effects take the room. It stays folded for that layer until the layer plays another instrument, and as shapes and looks are picked in Map and Camera. The dials still play it.
 - **What opens first in Map** is what the shape plays: Looks, Vary and Edit in Create are there.
+
+### Layers, words and numbers (Greg, 28 December)
+
+- **Layers.** A chip has a × ; the open list has a blending menu, an opacity slider that works, and the same ×; ⌫ and a right-click menu do it too. ⌘Z brings a layer back. A composition can be emptied: the rack then says to pick an instrument, and Export and Add to show wait for one. A look that plays on a shape keeps its last layer. Builds from before this cannot open a composition saved with no layers.
+- **Words.** Nothing on any screen can be highlighted but what is typed.
+- **Numbers.** Camera's sliders and dials and Perform's live dials read as Create's do: 100 is a full bar, and only counts, seconds, degrees and rates read as what they are. Kept values did not change.
+- **Messages** stand over the picture, above the controls along the foot.
+
