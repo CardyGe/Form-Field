@@ -5,7 +5,7 @@ import { readPins } from '../src/ui/rack/rack-store';
 
 const effects = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, two: true, face: false }));
 const room = (width: number, n: number, more: Partial<RoomFor> = {}) => railRoom({ width, dials: true, main: 4, effects: effects(n), open: effects(n).map(e => e.id), face: false, waiting: 0, ...more });
-const used = (r: ReturnType<typeof room>, main = 4) => r.column * (main + r.open.size + r.two.size + Number(r.face) + r.extra + r.faces.size);
+const used = (r: ReturnType<typeof room>, main = 4) => r.column * (main + r.open.size + r.two.size + Number(r.face) + r.extra + Number(r.options) + r.faces.size);
 
 test('two and six effects at the usual window sizes, as the design has them', () => {
   const seen = (width: number, n: number) => { const r = room(width, n); return [r.open.size, r.two.size, Math.round(r.column)]; };

@@ -1,0 +1,155 @@
+/* Create's rack: every device a dark panel of its own with its name on an upright rail, its settings in columns of one width.
+   --dev is the device's colour; only its light, the filled part of a line or an arc, and the number in the hand wear it. */
+@layer shell {
+  .rl-rack { --ground: color-mix(in oklab, var(--ff-bg) 45%, #000); --panel: color-mix(in oklab, var(--ff-text) 13%, var(--ground)); --edge: color-mix(in oklab, var(--ff-text) 18%, var(--ground)); --name: color-mix(in oklab, var(--ff-text) 74%, var(--ground)); --track: color-mix(in oklab, var(--ff-text) 30%, var(--ground));
+    position: relative; z-index: 6; flex: none; display: flex; gap: 4px; height: 248px; min-width: 0; padding: 4px 0 0; background: var(--ground); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .clip-foot > .rl-rack { flex: 1; }
+  .rl-rack button { font-family: inherit; }
+  .rl, .rl-rack .rk-box { --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 88%, white); flex: none; display: flex; border-radius: 4px; overflow: hidden; background: var(--panel); }
+  .rl { position: relative; }
+  .rl.swapping { outline: 2px solid var(--ff-midi); outline-offset: -2px; }
+  .rl.carried { z-index: 9; box-shadow: 0 12px 30px #000c, 0 0 0 2px var(--ff-text); opacity: .95; }
+  .rl:is(.muted, .dimmed) .rl-body { opacity: .45; }
+  .rl-effects { flex: 1; min-width: 0; display: flex; gap: 4px; }
+  .rl-effects.scrolls { overflow-x: auto; scrollbar-width: none; }
+
+  /* ---- the rail ---- */
+  .rl > header { flex: none; display: flex; flex-direction: column; align-items: stretch; width: 28px; height: 100%; background: var(--edge); }
+  .rl > header button:not(.rk-name) { flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--name); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .rl > header button:not(.rk-name, [aria-pressed="true"]):hover { color: var(--ff-text); }
+  .rl > header .rl-light::before { content: ''; width: 9px; height: 9px; border: 1.5px solid var(--dev); border-radius: 50%; background: var(--dev); }
+  .rl > header .rl-light[aria-pressed="true"]::before { background: none; }
+  .rl > header .rl-solo[aria-pressed="true"] { background: var(--lit); color: var(--ground); }
+  .rl > header .rk-more { height: 40px; align-content: center; line-height: 14px; border-radius: 3px; }
+  .rl > header .rk-more > small { font-size: 11px; font-weight: 500; }
+  .rl > header .rk-more.changed > small, .rl > header .rk-more.changed:not(:has(small)) { color: var(--lit); }
+  .rl > header .rk-more[aria-pressed="true"], .rl > header .rk-more[aria-pressed="true"] > small { background: var(--ff-text); color: var(--ground); }
+  .rl > header .rl-dots svg { rotate: 90deg; }
+  .rl > header .rk-name { flex: 1; min-height: 0; width: 28px; height: auto; padding: 6px 0; display: flex; align-items: center; justify-content: flex-end; color: var(--ff-text); font-size: 12px; line-height: 16px; text-align: end; writing-mode: vertical-rl; rotate: 180deg; }
+  .rl > header .rk-name > span { max-height: 100%; }
+  .rl:not(.src) > header .rk-name:hover { background: color-mix(in oklab, var(--ff-text) 8%, transparent); }
+  .rl.picked > header .rk-name > span { text-decoration: none; }
+  .rl > header > output { height: 16px; text-align: center; color: var(--ff-text); font-size: 11px; font-weight: 500; line-height: 16px; font-variant-numeric: tabular-nums; }
+  .rl > header > output svg { margin: 1px auto; color: var(--lit); }
+  .rl .rk-upright { flex: none; height: 84px; min-height: 0; padding: 4px 0; }
+  .rl .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub) { width: 28px; background: linear-gradient(to top, var(--lit) var(--fill, 0%), var(--track) var(--fill, 0%)) center / 2px 100% no-repeat; }
+  .rl .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rl .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 10px; height: 3px; border-radius: 1.5px; background: var(--ff-text); }
+
+  /* ---- columns ---- */
+  .rl-body { flex: 1; min-width: 0; display: flex; }
+  .rl-col { flex: none; min-width: 0; height: 100%; padding: 0 10px; border-left: 1px solid var(--ground); overflow: hidden; }
+  .rl-body > .rl-col:first-child, .rl-more > .rl-col:first-child { border-left: 0; }
+  .rl-more > .rl-col:first-child { border-left: 1px solid var(--ground); }
+  .rl-col h4, .rl-options h4 { margin: 0; height: 26px; color: var(--ff-text); font: 600 12px/28px var(--ff-font); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+  .rl:not(.src) .rl-col:not(:has(> h4)):not(:has(> .rl-amount)):not(.rl-face) { padding-top: 0; }
+  .rl-wait > div + div > h4 { height: 34px; line-height: 40px; }
+  .rl-more { flex: none; display: flex; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .rl-more { mask-image: linear-gradient(90deg, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r, 0px)), transparent); }
+  .rl-more.on { --r: 18px; } .rl-more.past { --l: 18px; }
+
+  /* ---- a setting ---- */
+  .rl-col { container-type: inline-size; }
+  .rl-row { position: relative; display: flex; align-items: flex-start; height: 34px; min-width: 0; padding-top: 6px; color: var(--name); font-size: 12px; line-height: 16px; }
+  .rl-row:hover, .rl-row:focus-within { color: var(--ff-text); }
+  .rl-row > label:first-child, .rl-choice > span, .rl-switch > span { flex: 1; min-width: 0; overflow: hidden; color: inherit; font-size: 12px; font-weight: 400; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .rl-row input.rl-num { position: relative; z-index: 2; flex: none; width: auto; min-width: 0; height: 16px; min-height: 0; margin: 0; padding: 0 0 0 4px; border: 0; border-radius: 2px; background: none; color: var(--ff-text); font: 500 12px/16px var(--ff-font); font-variant-numeric: tabular-nums; text-align: right; field-sizing: content; cursor: ew-resize; }
+  .rl-row input.rl-num:focus { background: var(--ground); outline: 1px solid var(--track); cursor: text; }
+  .rl-row > input[type="range"] { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
+  .rl-row > input[type="range"]:disabled { cursor: default; }
+  .rl-track { position: absolute; inset: auto 0 7px; height: 2px; border-radius: 1px; background: var(--track); }
+  .rl-track > i { position: absolute; }
+  .rl-track > .fill { inset: 0 auto 0 var(--from); width: calc(var(--to) - var(--from)); background: var(--lit); }
+  .rl-track > .edge { top: -3px; bottom: -3px; left: var(--set); width: 3px; margin-left: -1.5px; border-radius: 1.5px; background: var(--ff-text); }
+  .rl-track > .tick { top: 4px; bottom: -5px; left: var(--usual); width: 1px; margin-left: -.5px; background: var(--name); }
+  .rl-row:hover .edge { top: -4px; bottom: -4px; }
+  .rl-row.moving .fill { opacity: .55; }
+  .rl-row.moving .edge { left: var(--at, var(--set)); }
+  .rl-row:has(> input:focus-visible) .rl-track { outline: 1px solid var(--ff-text); outline-offset: 4px; }
+  .rl-row:has(> input:active) .rl-num { color: var(--lit); }
+  .rl-row.asleep > :not(input[type="range"], select, .cell-pick) { opacity: .5; }
+  .rl-marks { position: relative; z-index: 2; flex: none; display: flex; margin: -6px -4px 0 2px; }
+  .rl-marks > button { display: grid; place-items: center; width: 22px; min-width: 0; height: 28px; min-height: 0; padding: 0; border: 0; background: none; color: var(--lit); }
+  .rl-sign { flex: none; margin-left: auto; padding-left: 4px; color: var(--name); font-size: 11px; text-align: right; white-space: pre; }
+  .rl-chip { flex: none; width: 10px; height: 10px; margin: 3px 0 0 4px; border-radius: 2px; } .rl-chip.none { border: 1px solid var(--track); }
+  .rl-pair { display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 9px; } .rl-pair.even { grid-template-columns: minmax(0, 1fr) 44px; }
+  @container (max-width: 150px) { .rl-pair.even > .rl-row:not(.second) > .rl-sign { display: none; } .rl-pair .rl-marks > button { width: 15px; } }
+  .rl-choice { cursor: pointer; }
+  .rl-choice > span { flex: 1 0 auto; max-width: 64%; } .rl-choice > output { flex: 0 1 auto; margin-left: auto; min-width: 0; overflow: hidden; padding: 0 15px 0 6px; color: var(--ff-text); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .rl-choice::after { content: ''; position: absolute; top: 9px; right: 3px; width: 6px; height: 6px; border: solid var(--name); border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+  .rl-choice > select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+  .rl-choice:has(> select:focus-visible) { outline: 1px solid var(--ff-text); outline-offset: -2px; }
+  .rl-switch { cursor: pointer; } .rl-switch > input { flex: none; margin: 1px 0 0; accent-color: var(--lit); }
+  .rl-palette { display: flex; gap: 2px; width: 100%; height: 34px; min-height: 0; padding: 4px 0 6px; border: 0; background: none; cursor: pointer; }
+  .rl-palette > i { flex: 1; border-radius: 2px; } .rl-palette:hover > i { filter: brightness(1.15); } .rl-palette.asleep { opacity: .5; }
+  .rl-palettes { width: 250px; max-height: min(460px, 70vh); margin: 0; inset: auto; padding: 6px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); overflow: auto; }
+  .rl-palettes h4 { margin: 6px 6px 2px; color: var(--ff-muted); font: 500 11px/18px var(--ff-font); letter-spacing: 0; text-transform: none; }
+  .rl-palettes button[role] { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; min-height: 0; padding: 0 6px; border: 0; border-radius: 3px; background: none; color: var(--ff-text); font-size: 12px; text-align: left; }
+  .rl-palettes button[role]:is(:hover, :focus-visible) { background: var(--ff-hover); } .rl-palettes button[aria-checked="true"] { font-weight: 600; background: var(--ff-raised); }
+  .rl-palettes button[role] > span { display: flex; flex: none; width: 74px; height: 14px; } .rl-palettes button[role] > span > i { flex: 1; }
+
+  /* ---- knobs ---- */
+  .rl-rack .rk-box { width: 276px; flex-direction: column; padding: 0; }
+  .rl-rack .rk-box > header { height: 28px; margin: 0; padding: 0 4px 0 10px; border-radius: 0; background: var(--edge); color: var(--ff-text); }
+  .rl-rack .rk-box .rk-word { flex: none; height: 28px; padding: 0 8px; color: var(--name) !important; font-size: 12px; }
+  .rl-rack .rk-box .rk-word:hover:not(:disabled) { background: none !important; color: var(--ff-text) !important; }
+  .rl-rack .rk-box .rk-word[aria-pressed="true"] { background: var(--ff-text) !important; color: var(--ground) !important; border-radius: 3px; }
+  .rl-rack .rk-dials { flex: 1; padding: 5px 4px 0; }
+  .rl-rack .rk-dial { gap: 0; padding: 0; justify-content: flex-start; background: none; border-radius: 4px; }
+  .rl-rack .rk-dial-name { height: 15px; color: var(--name); font-size: 11px; line-height: 15px; text-overflow: ellipsis; white-space: nowrap; }
+  .rl-rack .rk-dial:hover .rk-dial-name { color: var(--ff-text); }
+  .rl-rack .rk-dial > output { color: var(--ff-text); font-size: 12px; font-weight: 500; line-height: 14px; font-variant-numeric: tabular-nums; }
+  .rl-rack .rk-dial > svg { flex: none; width: 54px; height: 54px; margin-bottom: -3px; fill: none; }
+  .rk-dial .cap { fill: color-mix(in oklab, var(--ff-text) 30%, var(--ground)); }
+  .rk-dial :is(.arc, .on) { transform: rotate(135deg); transform-origin: 24px 24px; stroke-width: 3; }
+  .rk-dial .arc { stroke: var(--track); } .rk-dial .on { stroke: var(--lit); }
+  .rk-dial .needle { stroke: var(--ff-text); stroke-width: 2.5; stroke-linecap: round; transform-origin: 24px 24px; transform: rotate(calc((var(--turn, var(--set)) * 270 - 135) * 1deg)); }
+  .rk-dial.knob:active > output { color: var(--lit); }
+  .rl-rack .rk-dial.moving { opacity: 1; } .rl-rack .rk-dial.empty { opacity: .35; }
+  .rl-rack .rk-dial.chosen { background: var(--edge); outline: 0; } .rl-rack .rk-dial.chosen :is(.rk-dial-name, output) { color: var(--lit); }
+  .rl-rack .rk-box > footer { gap: 2px; height: 33px; padding: 0 8px 5px; }
+  .rl-rack .rk-box > footer > button { flex: none; min-width: 28px; height: 28px; padding: 0 7px; border-radius: 3px; background: var(--edge); }
+  .rl-rack .rk-box > footer > .rk-slot { color: var(--name); font-size: 12px; } .rl-rack .rk-box > footer > .rk-slot.filled { background: var(--track); color: var(--ff-text); }
+  .rl-rack .rk-box > footer > .rk-slot + .rk-word, .rl-rack .rk-box > footer.target > label + button { margin-left: auto; }
+  .rl-rack .rk-box > footer label { display: flex; align-items: center; gap: 4px; color: var(--name); }
+  .rl-rack .rk-box > footer input { width: 34px; height: 28px; min-height: 0; padding: 0 4px; border: 0; border-radius: 3px; background: var(--ground); color: var(--ff-text); font: 500 12px var(--ff-font); text-align: right; }
+  .rl-rack .rk-box > footer > span { color: var(--name); }
+
+  /* an effect's amount */
+  .rl-amount { position: relative; height: 94px; }
+  .rl-rack .rl-amount .rk-dial { display: grid; grid-template: 1fr 1fr / 58px auto; justify-content: center; align-content: center; column-gap: 14px; justify-items: start; width: 100%; height: 94px; }
+  .rl-rack .rl-amount .rk-dial > svg { grid-area: 1 / 1 / 3 / 2; width: 58px; height: 58px; margin: 0; }
+  .rl-rack .rl-amount .rk-dial-name { grid-area: 1 / 2; align-self: end; width: auto; font-size: 12px; }
+  .rl-rack .rl-amount output { grid-area: 2 / 2; align-self: start; font-size: 18px; line-height: 22px; }
+  .rl-amount .rl-marks { position: absolute; top: 6px; right: -4px; margin: 0; }
+  .rl-held, .rl-held * { cursor: none !important; }
+
+  /* ---- assigning ---- */
+  .rl-rack .cell-pick { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: none; color: transparent; cursor: pointer; }
+  .rl-rack .cell-pick:hover { background: color-mix(in oklab, var(--ff-text) 8%, transparent); }
+  .rl-rack .cell-pick.on { color: var(--ff-text); font-size: 11px; font-weight: 600; text-align: right; }
+  .rl-rack .picking:has(.cell-pick.on) .rl-num, .rl-rack .picking:has(.cell-pick.on) .rl-sign { visibility: hidden; }
+  .rl-rack .cell-pick.on { display: flex; justify-content: flex-end; align-items: flex-start; padding-top: 5px; }
+  .rl-rack .cell-pick.here { color: var(--lit); background: color-mix(in oklab, var(--lit) 12%, transparent); }
+  .rl-rack .rl-amount .cell-pick.on { padding: 8px 4px 0 0; }
+
+  /* ---- what has no slider ---- */
+  .rl-options { flex: none; height: 100%; padding: 0 10px; border-left: 1px solid var(--ground); columns: 180px auto; column-gap: 20px; column-fill: auto; overflow: visible; }
+  .rl-options[hidden], .rl-options details:not(:has(input, button, select, textarea, p, img)) { display: none; }
+  .rl-options .rl-part { break-inside: auto; } .rl-options h4 { break-after: avoid; }
+  .rl-options > *, .rl-part > * { break-inside: avoid; }
+  .rl-options :is(.control-section, details, fieldset) { margin: 0; padding: 0; border: 0; }
+  .rl-options p { margin: 0 0 6px; color: var(--name); font-size: 11px; line-height: 15px; }
+  .rl-options :is(.stacked-label, .background-color, .checkbox-row) { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; text-align: left; margin: 0; color: var(--name); font-size: 12px; }
+  .rl-options .stacked-label > :is(select, input) { flex: none; width: auto; max-width: 62%; height: 28px; min-height: 0; margin: 0; }
+  .rl-options .seed-row { margin: 0; min-height: 34px; } .rl-options .seed-row label { flex: 1; min-width: 0; color: var(--name); } .rl-options .seed-row input { flex: 1; min-width: 0; width: 0; } .rl-options .seed-row button { flex: none; width: 28px; min-width: 28px; height: 28px; min-height: 28px; }
+  .rl-options .projection-help { display: none; }
+  .rl-options .image-settings img { max-width: 100%; max-height: 120px; }
+  .rl-face > .rk-face { height: auto; background: none !important; } .rl-face svg { height: auto; }
+  .rl-face { position: relative; padding: 0; background: var(--glass, #000); display: grid; place-items: center; }
+
+  /* ---- + ---- */
+  .rl-add { flex: none; display: flex; flex-direction: column; gap: 4px; width: 40px; }
+  .rl-add > button { flex: 1; display: grid; place-items: center; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: var(--edge); color: var(--name); touch-action: none; }
+  .rl-add > .rk-new { flex: 3; border: 1px dashed var(--track); background: none; }
+  .rl-add > button:hover:not(:disabled) { color: var(--ff-text); } .rl-add > button:disabled { opacity: .5; }
+}

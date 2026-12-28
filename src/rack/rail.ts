@@ -18,7 +18,7 @@ export interface Waiting { title: string; keys: string[] }
 export const COLUMNS = ['Shape', 'Motion', 'Light & detail', 'Colour'] as const;
 /** Six rows; the palette has the first one of Colour. */
 export const ROWS = 6, ROOM: readonly number[] = [6, 6, 6, 5];
-const NO_PINS: Pins = { kept: [], out: [] };
+export const NO_PINS: Pins = { kept: [], out: [] };
 
 const MOVES = /^(Motion|Walk|Flight|Drift|Move|Breath|Wobble|Pulse|Beat|Swim|Dance|Turn|Shutter|Gate|Press|Sound|Fade|Performance|Score)$/, LIT = /^(Light|Look|Glow|Dots|Lines|Line|Film|Texture|Sand|Smoke|Dashes|Traces|Morph|Surface|Background|Hero|Output)$/, TINT = /^(Colour|Prism|Ink)$/;
 const columnOf = (group: string): number => MOVES.test(group) ? 1 : LIT.test(group) ? 2 : TINT.test(group) ? 3 : 0;
@@ -103,8 +103,9 @@ export function effectColumns(layer: Layer, id: DeviceId): { one: string[]; two:
   return { one: first, two: second };
 }
 
-/** Main's next settings for the MIDImix's middle row, in reading order: what is on no dial. Menus and counts of a few steps are not for a knob. */
-export function nextInMain(layer: Layer, sets: DialSets, pins: Pins): Dial[] {
-  const dialled = new Set(dialsOf(layer, 'src', sets).flat().map(t => t.key)), defs = new Map(deviceDefinitions(layer, 'src').map(d => [d.key, d]));
-  return keysIn(mainPlaces(layer, sets, pins)).filter(key => { const d = defs.get(key); return !!d && !dialled.has(key) && canDial(d) && (d.step !== 1 || d.max - d.min >= 90); }).slice(0, DIAL_COUNT).map(key => [{ key }]);
+/** The settings on screen after the dials' own, in reading order, for the MIDImix's middle row. Menus and counts of a few steps are not for a knob. */
+export function nextShown(layer: Layer, device: DeviceId, sets: DialSets, pins: Pins): Dial[] {
+  if (device === 'layer') return [];
+  const dialled = new Set(dialsOf(layer, device, sets).flat().map(t => t.key)), defs = new Map(deviceDefinitions(layer, device).map(d => [d.key, d])), columns = device === 'src' ? null : effectColumns(layer, device);
+  return (columns ? [...columns.one, ...columns.two] : keysIn(mainPlaces(layer, sets, pins))).filter(key => { const d = defs.get(key); return !!d && !dialled.has(key) && canDial(d) && (d.step !== 1 || d.max - d.min >= 90); }).slice(0, DIAL_COUNT).map(key => [{ key }]);
 }

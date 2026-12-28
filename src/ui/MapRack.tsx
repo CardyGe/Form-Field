@@ -124,7 +124,7 @@ function SliderField({ label, value, initial, min, max, step, unit, percent, dis
   const [draft, setDraft] = useState<number | null>(null);
   const held = useHeldEdit((n, merge) => onCommit(n / k, merge));
   const definition: ParameterDefinition = { key: `map-${label.replace(/ /g, '-')}`, label, min: show(min), max: show(max), step: show(step), default: show(initial), section: 'Shape', description: percent ? 'per cent' : unit };
-  return <Parameter definition={definition} value={draft ?? show(value)} animated={false} readOnly={disabled} onStart={held.begin} onEnd={held.end}
+  return <Parameter plain definition={definition} value={draft ?? show(value)} animated={false} readOnly={disabled} onStart={held.begin} onEnd={held.end}
     onChange={n => { setDraft(n); held.send(n, () => setDraft(null)); }}
     extra={react && <ReactButton map={react.map} target={react.target} label={label} disabled={disabled} />} />;
 }

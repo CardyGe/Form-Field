@@ -50,9 +50,9 @@ export function MotionEditor({ motionKey, definition, mod, onChange, onStart, on
       <button type="button" key={name} title={title} aria-pressed={mod?.kind === kind} onClick={() => { if (mod?.kind !== kind) onChange(kind && { ...(mod ?? defaultMod(kind)), kind }); }}>{name}</button>)}</div>
     {mod && <>
       {mod.kind === 'keyframes' && <KeyframeCurve mod={mod} onChange={onChange} onStart={onStart} onEnd={onEnd} />}
-      {!mod.range && <Parameter definition={DEPTH} value={mod.amount} animated={false} onChange={amount => onChange({ ...mod, amount })} onStart={onStart} onEnd={onEnd} />}
-      <Parameter definition={CYCLES} value={mod.cycles} animated={false} onChange={cycles => onChange({ ...mod, cycles })} onStart={onStart} onEnd={onEnd} />
-      <Parameter definition={PHASE} value={mod.phase} animated={false} onChange={phase => onChange({ ...mod, phase })} onStart={onStart} onEnd={onEnd} />
+      {!mod.range && <Parameter plain definition={DEPTH} value={mod.amount} animated={false} onChange={amount => onChange({ ...mod, amount })} onStart={onStart} onEnd={onEnd} />}
+      <Parameter plain definition={CYCLES} value={mod.cycles} animated={false} onChange={cycles => onChange({ ...mod, cycles })} onStart={onStart} onEnd={onEnd} />
+      <Parameter plain definition={PHASE} value={mod.phase} animated={false} onChange={phase => onChange({ ...mod, phase })} onStart={onStart} onEnd={onEnd} />
       <label className="stacked-label" title="Endpoints define the full movement without clipping at the control limits. Depth applies to offset routes.">Range<select aria-label="Animation range" value={mod.range ? 'endpoints' : 'offset'} onChange={e => {
         if (e.target.value === 'endpoints') onChange({ ...mod, range: { min, max } });
         else { const { range: _range, ...rest } = mod; onChange(rest); }

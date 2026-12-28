@@ -12,6 +12,7 @@ import { MacroBar } from './MacroBar';
 import { pinMacro, pinsOf, unpinMacro } from '../core/macros';
 import { FinishSections, type FinishPanel } from './FinishControls';
 import { DeviceRack } from './rack/DeviceRack';
+import { motionNow } from '../rack/moving';
 import { FootSlot } from './rack/Foot';
 import { accentOf } from './rack/device-look';
 import { selectDevice, setSolo, useRack } from './rack/rack-store';
@@ -397,6 +398,18 @@ export default function App() {
   const meridianPerformance = useMeridianPerformance({ layer: selected, enabled: mode === 'studio' && !exportOpen, edit: (change, id) => editLayer(change, id), notify });
   const beginGesture = () => { if (!gesture.current) { gesture.current = true; gestureChanged.current = false; } };
   const endGesture = () => { if (!gesture.current) return; gesture.current = false; if (gestureChanged.current) setHistoryRevision(n => n + 1); gestureChanged.current = false; };
+  // Esc in the middle of a drag takes the whole gesture back, and leaves no step of Undo behind.
+  useEffect(() => {
+    const back = (e: Event) => {
+      if (!gesture.current) return;
+      e.preventDefault();
+      const was = gestureChanged.current ? history.current.pop() : undefined;
+      gesture.current = gestureChanged.current = false;
+      if (was) replace(was, false);
+    };
+    window.addEventListener('canceldrag', back);
+    return () => window.removeEventListener('canceldrag', back);
+  }, [replace]);
   // The file a composition came from, noted when Open, New, Undo or Redo leaves it, so stepping back across an Open shows
   // (and ⌘S saves to) that composition's own file, never the one opened after it.
   const fileOf = projectFiles.current;
@@ -846,11 +859,11 @@ export default function App() {
     audition: change => setAudition(() => change) } : null); });
   useEffect(() => { onBrowseEffects(() => { showLibrary(); showEffects(); }); });
   // Steady between renders, so the viewer prepares it once.
-  const rackOn = mode === 'studio' && !workspace.sidePanel, clipRack = sideMode && !workspace.sidePanel, { solo: soloed, sets: dialSets } = useRack(), alone = (rackOn || clipRack) && soloed?.layer === selected?.id ? soloed : null;
+  const rackOn = mode === 'studio' && !workspace.sidePanel, clipRack = sideMode && !workspace.sidePanel, { solo: soloed } = useRack(), alone = (rackOn || clipRack) && soloed?.layer === selected?.id ? soloed : null;
   const viewed = useMemo(() => {
-    const change = audition ?? (comparing ? (l: Layer) => bareView(l, visibleParameterDefinitions(l), dialSets) : alone ? (l: Layer) => soloView(l, alone.effect, visibleParameterDefinitions(l), dialSets) : null);
+    const change = audition ?? (comparing ? (l: Layer) => bareView(l, visibleParameterDefinitions(l)) : alone ? (l: Layer) => soloView(l, alone.effect, visibleParameterDefinitions(l)) : null);
     return change ? { ...project, layers: project.layers.map(l => l.id === selected?.id ? change(l) : l) } : project;
-  }, [audition, comparing, alone, dialSets, project, selected?.id]);
+  }, [audition, comparing, alone, project, selected?.id]);
   // Another layer hands its instrument to the dials and the MIDImix at once.
   useEffect(() => selectDevice('src'), [selected?.id]);
   // As text, so a change to the show that leaves its links alone draws nothing again.
@@ -890,6 +903,7 @@ export default function App() {
       }} />,
   } : null;
   const motionRows = {
+    value: (key: string) => selected && motionNow(selected, key, phase.current),
     open: stripKey,
     // A route for anything else would make the project unreadable; one already saved can still be opened and removed.
     can: (key: string) => key === 'opacity' || key.startsWith('transform.') || !!selected?.modulations[key] || routeDefinitions.some(d => d.key === key),
@@ -919,11 +933,13 @@ export default function App() {
   );
   const layerPanels: FinishPanel[] = !selected ? [] : [
       { id: 'transform', label: 'Transform', summary: selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1 ? 'Moved' : '', on: !!(selected.transform.x || selected.transform.y || selected.transform.rotation || selected.transform.scale !== 1), content: <MacroPins.Provider value={null}>{([{ key: 'x', label: 'Horizontal', min: -2, max: 2, step: .01, default: 0 }, { key: 'y', label: 'Vertical', min: -2, max: 2, step: .01, default: 0 }, { key: 'scale', label: 'Size', min: .05, max: 8, step: .01, default: 1 }, { key: 'rotation', label: 'Rotation', min: -Math.PI, max: Math.PI, step: .01, default: 0 }] as const).map(d => <Parameter key={d.key} definition={{ ...d, section: 'Shape' }} value={selected.transform[d.key]} animated={!!selected.modulations[`transform.${d.key}`]} onChange={n => editLayer(l => ({ ...l, transform: { ...l.transform, [d.key]: n } }))} motionKey={`transform.${d.key}`} onAnimate={() => animate(`transform.${d.key}`)} onStart={beginGesture} onEnd={endGesture} />)}</MacroPins.Provider> },
-      { id: 'mask', label: 'Mask', summary: selected.mask.kind === 'none' ? '' : selected.mask.kind === 'image' ? 'Image' : selected.mask.kind === 'circle' ? 'Circle' : 'Rectangle', on: selected.mask.kind !== 'none', content: <MacroPins.Provider value={null}><label className="stacked-label">Mask shape<select value={selected.mask.kind} onChange={e => { const kind = e.target.value as Layer['mask']['kind']; if (kind === 'image' && !selected.mask.dataUrl) maskInput.current?.click(); else editLayer(l => ({ ...l, mask: { kind, softness: l.mask.softness, invert: l.mask.invert, size: l.mask.size, ...(kind === 'image' ? { dataUrl: l.mask.dataUrl } : {}) } })); }}><option value="none">None</option><option value="circle">Circle</option><option value="rectangle">Rectangle</option><option value="image">Imported image</option></select></label>{selected.mask.kind !== 'none' && <><Parameter definition={{ key: 'size', label: 'Mask size', min: .05, max: 2, step: .01, default: 1, section: 'Shape' }} value={selected.mask.size} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, size: n } }))} onStart={beginGesture} onEnd={endGesture} /><Parameter definition={{ key: 'softness', label: 'Feather', min: 0, max: 1, step: .01, default: .1, section: 'Shape' }} value={selected.mask.softness} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, softness: n } }))} onStart={beginGesture} onEnd={endGesture} /><label className="checkbox-row"><input type="checkbox" checked={selected.mask.invert} onChange={e => editLayer(l => ({ ...l, mask: { ...l.mask, invert: e.target.checked } }))} />Invert mask</label>{selected.mask.kind === 'image' && <button className="wide-button" onClick={() => maskInput.current?.click()}>Replace mask image</button>}</>}</MacroPins.Provider> },
+      { id: 'mask', label: 'Mask', summary: selected.mask.kind === 'none' ? '' : selected.mask.kind === 'image' ? 'Image' : selected.mask.kind === 'circle' ? 'Circle' : 'Rectangle', on: selected.mask.kind !== 'none', content: <MacroPins.Provider value={null}><label className="stacked-label">Mask shape<select value={selected.mask.kind} onChange={e => { const kind = e.target.value as Layer['mask']['kind']; if (kind === 'image' && !selected.mask.dataUrl) maskInput.current?.click(); else editLayer(l => ({ ...l, mask: { kind, softness: l.mask.softness, invert: l.mask.invert, size: l.mask.size, ...(kind === 'image' ? { dataUrl: l.mask.dataUrl } : {}) } })); }}><option value="none">None</option><option value="circle">Circle</option><option value="rectangle">Rectangle</option><option value="image">Imported image</option></select></label>{selected.mask.kind !== 'none' && <><Parameter plain definition={{ key: 'size', label: 'Mask size', min: .05, max: 2, step: .01, default: 1, section: 'Shape' }} value={selected.mask.size} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, size: n } }))} onStart={beginGesture} onEnd={endGesture} /><Parameter plain definition={{ key: 'softness', label: 'Feather', min: 0, max: 1, step: .01, default: .1, section: 'Shape' }} value={selected.mask.softness} animated={false} onChange={n => editLayer(l => ({ ...l, mask: { ...l.mask, softness: n } }))} onStart={beginGesture} onEnd={endGesture} /><label className="checkbox-row"><input type="checkbox" checked={selected.mask.invert} onChange={e => editLayer(l => ({ ...l, mask: { ...l.mask, invert: e.target.checked } }))} />Invert mask</label>{selected.mask.kind === 'image' && <button className="wide-button" onClick={() => maskInput.current?.click()}>Replace mask image</button>}</>}</MacroPins.Provider> },
       { id: 'output', label: 'Output', summary: project.highlights === 'exact' ? 'Exact colour' : '', content: <><label className="checkbox-row" title="No highlight roll-off"><input type="checkbox" aria-label="Exact colour" checked={project.highlights === 'exact'} onChange={e => edit(p => ({ ...p, highlights: e.target.checked ? 'exact' : 'soft' }))} />Exact colour</label><p className="muted-text">Off for lit 3D and glowing sources.</p>{(() => { const blockers = tileBlockers(project); return <><label className="checkbox-row"><input type="checkbox" aria-label="Tile edges" checked={!!project.tileEdges} disabled={blockers.length > 0} onChange={e => edit(p => { const { tileEdges: _off, ...rest } = p; return e.target.checked ? { ...rest, tileEdges: true } : rest; })} />Tile edges</label><p className="muted-text">Export repeats seamlessly in both directions.</p>{blockers.map((b, i) => <p key={i} className="muted-text">{b}</p>)}</>; })()}</> },
       { id: 'background', label: 'Background', summary: project.transparent ? 'Transparent' : project.background, content: <><label className="checkbox-row"><input type="checkbox" aria-label="Transparent background" checked={project.transparent} onChange={e => edit(p => ({ ...p, transparent: e.target.checked }))} />Transparent</label><label className="background-color">Colour<ColourInput label="Background color" value={project.background} onStart={beginGesture} onEnd={endGesture} onChange={background => edit(p => ({ ...p, background }))} /></label></> },
     ];
-  const layerButtons = selected && <><button className="icon-button" title="Duplicate layer" disabled={project.layers.length >= 4} onClick={() => { const copy = uid(); edit(p => ({ ...p, layers: duplicateLayer(p.layers, selected.id, copy) })); setSelectedId(copy); }}><Icon name="copy" size={15} /></button><button className="icon-button" title="Delete layer" disabled={project.layers.length <= 1} onClick={() => { const layers = project.layers.filter(l => l.id !== selected.id); edit(p => ({ ...p, layers })); setSelectedId(layers.at(-1)?.id ?? ''); }}><Icon name="trash" size={15} /></button></>;
+  const copyLayer = () => { const copy = uid(); edit(p => ({ ...p, layers: duplicateLayer(p.layers, selected!.id, copy) })); setSelectedId(copy); };
+  const deleteLayer = () => { const layers = project.layers.filter(l => l.id !== selected!.id); edit(p => ({ ...p, layers })); setSelectedId(layers.at(-1)?.id ?? ''); };
+  const layerButtons = selected && <><button className="icon-button" title="Duplicate layer" disabled={project.layers.length >= 4} onClick={copyLayer}><Icon name="copy" size={15} /></button><button className="icon-button" title="Delete layer" disabled={project.layers.length <= 1} onClick={deleteLayer}><Icon name="trash" size={15} /></button></>;
   const inspector = (
 <aside className={`right-panel bars${sideMode ? ' pf-side' : ''}`} style={selected && { '--dev': accentOf(selected, 'src') } as CSSProperties} id="inspector-panel" aria-label="Layer inspector">{sideHead}{selected ? <>
       <div className="inspector-title band">{kindLabels[selected.kind] !== selected.name && <span className="eyebrow">{kindLabels[selected.kind] ?? selected.kind}</span>}<div><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} />{layerButtons}</div></div>
@@ -948,7 +964,7 @@ export default function App() {
   const openEditor = motionRows.editor ? { key: stripKey!, label: editorLabel(stripKey!), node: motionRows.editor } : soundRows?.strip ? { key: soundKey!, label: editorLabel(soundKey!), node: soundRows.strip } : null;
   const rack = selected && <SoundRows.Provider value={soundRows && { ...soundRows, strip: null }}><MotionRows.Provider value={{ ...motionRows, editor: null }}>
     <DeviceRack place="create" dialBox={!clipRack} scope={selected.id} layer={selected} definitions={definitions} loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} edit={editLayer} onStart={beginGesture} onEnd={endGesture} animate={animate} show={rackShow} onCompare={setComparing}
-      source={<>{coveredBy && <p className="muted-text" role="status">Covered by {coveredBy.name}; changes here won't show.</p>}{shapeControls}</>} layerTools={layerButtons} editor={openEditor} onCloseEditor={() => { setOpenMotion(null); setOpenSound(null); }}
+      source={<>{coveredBy && <p className="muted-text" role="status">Covered by {coveredBy.name}; changes here won't show.</p>}{shapeControls}</>} layerMenu={[{ kind: 'item', label: 'Duplicate layer', disabled: project.layers.length >= 4, onSelect: copyLayer }, { kind: 'item', label: 'Delete layer', danger: true, disabled: project.layers.length <= 1, onSelect: deleteLayer }]} onVary={() => randomizeEffect(selected.id)} editor={openEditor} onCloseEditor={() => { setOpenMotion(null); setOpenSound(null); }}
       panels={[{ id: 'mix', label: 'Mix', content: <><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><label className="stacked-label">Blending<select aria-label="Blending" value={selected.blend} onChange={e => editLayer(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}><option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="add">Light add</option><option value="source">Colour from below</option></select></label></> },
         ...layerPanels, ...(movingRows?.length ? [{ id: 'moving', label: 'Moving', content: movingRows.map(({ key, sound }) => <button className="route-row" key={`${key} ${sound}`} onClick={() => sound ? linkSound(key) : animate(key)}>{sound ? <Bars /> : <Icon name="wave" size={14} />}<span>{motionLabel(key)}</span></button>) }] : [])]} />
   </MotionRows.Provider></SoundRows.Provider>;

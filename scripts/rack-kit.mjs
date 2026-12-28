@@ -43,7 +43,7 @@ export async function openDevice(page, id, { all = false } = {}) {
   await device.waitFor();
   if (await device.evaluate(el => el.classList.contains('strip'))) await device.locator('.rk-name').click();
   const more = device.locator('.rk-more');
-  if (all && await more.count() && await more.textContent() !== 'Less') await more.click();
+  if (all && await more.count() && await more.textContent() !== 'Less' && !await device.evaluate(el => el.classList.contains('wide'))) await more.click();
   return device;
 }
 /** Map's settings by what they are about: which devices have them, the one that must be open last. */

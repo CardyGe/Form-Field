@@ -7,7 +7,7 @@ import { snapParameter } from '../core/project';
 import { libraryTarget, onLibraryTarget } from '../looks/target';
 import { performService } from '../perform/service';
 import { FINISH_GROUPS, addFinishEffect, auditionFinishEffect, swapFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, restoreFinishEffect, searchFinishEffects, type FinishEffect } from './finish-rack';
-import { rackEffects } from '../rack/knobs';
+import { createEffects, rackEffects } from '../rack/knobs';
 import { useRack } from './rack/rack-store';
 import type { Layer } from '../shared/types';
 import { FINISH_THUMBS } from './finish-thumbs';
@@ -88,7 +88,7 @@ export function EffectLibrary({ place, query }: { place: Place; query: string })
     : <p className="lib-empty">Effects go on an instrument. Pick a look for this shape first.</p>;
   const { layer, definitions } = target, listed = searchFinishEffects(finishEffectsFor(layer, definitions), query);
   const swap = finishRackEffects(layer, definitions).find(e => e.id === swapping);
-  const used = new Set((target.camera ? finishRackEffects(layer, definitions) : rackEffects(layer, definitions, sets)).map(e => e.id));
+  const used = new Set((target.camera ? finishRackEffects(layer, definitions) : place === 'create' ? createEffects(layer, definitions) : rackEffects(layer, definitions, sets)).map(e => e.id));
   const groups: [string, FinishEffect[]][] = [['Favourites', listed.filter(e => favourites.has(e.id))],
     ...FINISH_GROUPS.map((group): [string, FinishEffect[]] => [group, listed.filter(e => e.group === group && !favourites.has(e.id))])];
   return <>{swap && <p className="lib-swap">In place of <b>{swap.label}</b><button type="button" onClick={() => setSwapping(null)}>Cancel</button></p>}{target.locked && <p className="lib-empty">This shape is locked.</p>}

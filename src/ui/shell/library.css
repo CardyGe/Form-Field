@@ -123,7 +123,7 @@
   .drop-over, .map-stage.drop-over > canvas:not(.map-handles) { outline-width: 2px; outline-offset: -2px; }
   .map-stage.drop-ok { outline: none; }
   body[data-drag-look] :is(.pf-status, .pf-head, .pf-scene, .pf-scene-name, .pf-empty-note, .pf-main > :not(.pf-grid-area),
-    .map-centre > :not(.map-stage, .map-shapes), .map-list-head, .map-shapes > p, .map-row:not(.drop-ok), .rk-rack) { opacity: .6; }
+    .map-centre > :not(.map-stage, .map-shapes), .map-list-head, .map-shapes > p, .map-row:not(.drop-ok), .rk-rack, .rl-rack) { opacity: .6; }
 
   .cam-tile[aria-pressed="true"] .lib-art, .cam-tile[aria-pressed="true"]:hover .lib-art { border-color: var(--ff-accent); outline: 1px solid var(--ff-accent); }
   .cam-tile { cursor: pointer; }

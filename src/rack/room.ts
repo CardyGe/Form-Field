@@ -12,7 +12,7 @@ export interface RoomFor {
   /** What a hand has open, the last first; `layer` is one of them. */ open: readonly DeviceId[];
   /** The instrument's picture, and how many columns wait behind All. */ face: boolean; waiting: number;
 }
-export interface Room { /** Every column's width. */ column: number; open: ReadonlySet<DeviceId>; two: ReadonlySet<DeviceId>; face: boolean; /** Waiting columns there is room for. */ extra: number; faces: ReadonlySet<DeviceId>;
+export interface Room { /** Every column's width. */ column: number; open: ReadonlySet<DeviceId>; two: ReadonlySet<DeviceId>; face: boolean; /** Waiting columns there is room for. */ extra: number; /** And for what is no setting: menus of its own, a seed. */ options: boolean; faces: ReadonlySet<DeviceId>;
   /** What all columns have together. */ across: number; /** Not even the rails fit: the effects scroll sideways. */ scrolls: boolean }
 
 export function railRoom({ width, dials, main, effects, open: wanted, face: hasFace, waiting }: RoomFor): Room {
@@ -23,9 +23,10 @@ export function railRoom({ width, dials, main, effects, open: wanted, face: hasF
   for (const id of line) if (open.has(id) && of(id)?.two && room(RAIL.least)) two.add(id);
   const face = hasFace && room(RAIL.least);
   let extra = 0; while (extra < waiting && room(RAIL.easy)) extra++;
+  const options = extra === waiting && (!hasFace || face) && room(RAIL.easy + 20);
   for (const e of effects) if (e.face && open.has(e.id) && room(RAIL.easy)) faces.add(e.id);
   const scrolls = across / units < RAIL.least;
-  return { column: scrolls ? RAIL.least : across / units, open, two, face, extra, faces, across, scrolls };
+  return { column: scrolls ? RAIL.least : across / units, open, two, face, extra, options, faces, across, scrolls };
 }
 /** The columns behind an open All, side by side in the room there is. Where they don't all fit the last one in view is cut through, so it is plain there are more. */
 export function waitingWidth(columns: number, free: number, width: number): number {
