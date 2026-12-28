@@ -8,6 +8,14 @@
   .rl-rack :is(button, .rk-dial):focus-visible { outline-offset: -2px; }
   .rl, .rl-rack .rk-box { --spine: color-mix(in oklab, var(--dev) 84%, #000); --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 88%, white); flex: none; display: flex; border-radius: 4px; overflow: hidden; background: var(--rl-panel); }
   .rl { position: relative; }
+  /* A device a hand opens or folds slides, and all the others with it, over the same time and curve: their edges stay together the whole way. */
+  .rl-rack { --rl-slide: 220ms; --rl-ease: cubic-bezier(.3, 0, .1, 1); }
+  .rl-rack.glide :is(.rl, .rl-col, .rl-panel, .rl-add) { transition: width var(--rl-slide) var(--rl-ease), opacity var(--rl-slide) var(--rl-ease); }
+  .rl-rack.glide .rl [inert] { opacity: 0; }
+  .rl-rack.glide .rl > header :is(.rk-upright, output, .rk-more, .rl-dots) { transition: opacity var(--rl-slide) var(--rl-ease); }
+  @starting-style { .rl-rack.glide .rl { width: 28px; } .rl-rack.glide :is(.rl-col, .rl-options, .rl-panel, .rl > header :is(.rk-upright, output, .rk-more, .rl-dots)) { opacity: 0; } }
+  .rl-gap { flex: none; }
+  @media (prefers-reduced-motion: reduce) { .rl > header .rk-more svg { transition: none !important; } }
   /* Its panel leans to its colour, so where one ends and the next begins shows without reading. */
   .rl { background: color-mix(in oklab, var(--dev, var(--rl-panel)) 9%, var(--rl-panel)); }
   .rl.swapping { outline: 2px solid var(--ff-midi); outline-offset: -2px; }
@@ -23,10 +31,11 @@
   .rl > header .rl-light::before { content: ''; width: 9px; height: 9px; border: 1.5px solid var(--dev); border-radius: 50%; background: var(--dev); }
   .rl > header .rl-light[aria-pressed="true"]::before { background: none; }
   .rl > header .rl-solo[aria-pressed="true"] { background: var(--lit); color: var(--rl-ground); }
-  .rl > header .rk-more { height: 40px; align-content: center; line-height: 14px; border-radius: 3px; }
-  .rl > header .rk-more > small { font-size: 11px; font-weight: 500; }
-  .rl > header .rk-more.changed > small, .rl > header .rk-more.changed:not(:has(small)) { color: var(--lit); }
-  .rl > header .rk-more[aria-pressed="true"], .rl > header .rk-more[aria-pressed="true"] > small { background: var(--ff-text); color: var(--rl-ground); }
+  /* The arrows turn round while the rest is open. A dot: something behind them is not as it usually is. */
+  .rl > header .rk-more { position: relative; }
+  .rl > header .rk-more svg { stroke-width: 2; transition: rotate var(--rl-slide) var(--rl-ease); }
+  .rl > header .rk-more[aria-pressed="true"] svg { rotate: 180deg; }
+  .rl > header .rk-more.changed::after { content: ''; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
   .rl > header .rl-dots svg { rotate: 90deg; }
   .rl > header .rk-name { flex: 1; min-height: 0; width: 28px; height: auto; padding: 6px 0; display: flex; align-items: center; justify-content: flex-end; color: var(--ff-text); font-size: 12px; line-height: 16px; text-align: end; writing-mode: vertical-rl; rotate: 180deg; }
   .rl > header .rk-name > span { max-height: 100%; }
@@ -42,12 +51,11 @@
   /* On: the whole rail is its colour and everything on it is ink. Off: it goes dark, with a ring where its light was. */
   .rl[style*="--dev"]:not(.muted, .dimmed) > header { --ink: #0c0b0a; background: var(--spine); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header:has(.rk-name:hover) { background: var(--dev); }
-  .rl[style*="--dev"]:not(.muted, .dimmed) > header :is(.rk-name, output, output svg, button:not([aria-pressed="true"]), .rk-more:not([aria-pressed="true"]) > small) { color: var(--ink); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header :is(.rk-name, output, output svg, button:not([aria-pressed="true"]), .rk-more) { color: var(--ink); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-name { font-weight: 600; }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header button:not(.rk-name, [aria-pressed="true"]):hover { background: color-mix(in oklab, var(--ink) 16%, transparent); color: var(--ink); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rl-light::before { width: 8px; height: 8px; border: 0; background: var(--ink); }
-  .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-more.changed:not([aria-pressed="true"]) { text-decoration: underline; text-underline-offset: 2px; }
-  .rl[style*="--dev"]:not(.muted, .dimmed) > header button[aria-pressed="true"], .rl[style*="--dev"]:not(.muted, .dimmed) > header button[aria-pressed="true"] > small { background: var(--ink); color: var(--lit); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header button[aria-pressed="true"]:not(.rk-more) { background: var(--ink); color: var(--lit); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub) { background-image: linear-gradient(to top, var(--ink) var(--fill, 0%), color-mix(in oklab, var(--ink) 32%, transparent) var(--fill, 0%)); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 12px; height: 4px; background: var(--ink); }
 
