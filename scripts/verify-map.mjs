@@ -943,7 +943,7 @@ try {
 
   await check('MIDI: Learn on the Brightness slider takes a control; turning it sets the shape’s brightness on the wall', async () => {
     await openSection(studio, 'look');
-    await studio.locator('.live-react-field', { has: studio.getByLabel('React to… Brightness', { exact: true }) }).click({ button: 'right' }); await studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
+    await studio.locator('#device-rack .parameter', { has: studio.getByLabel('React to… Brightness', { exact: true }) }).click({ button: 'right' }); await studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await studio.getByRole('menuitem', { name: /MIDI: Learn/ }).click();
     await studio.getByRole('menuitem', { name: 'Move a control…' }).waitFor({ timeout: 3000 });
     await react('midi', [0xb0, 7, 0]);
@@ -1085,7 +1085,7 @@ try {
     let during = before; for (let i = 0; i < 80 && during > before * .75; i++) { await sleep(100); during = await light(); }
     await studio.screenshot({ path: path.join(out, 'live-card-effect-on.png') });
     assert.ok(during < before * .75, `the wall did not darken: ${before} to ${during}`);
-    await studio.getByRole('button', { name: 'Remove Colour', exact: true }).click();
+    await studio.locator('#device-rack [data-device="colour"]').hover(); await studio.getByRole('button', { name: 'Remove Colour', exact: true }).click();
     let after = during; for (let i = 0; i < 50 && after < before * .85; i++) { await sleep(100); after = await light(); }
     assert.ok(after > before * .85, `the wall did not come back: ${before}, ${during}, ${after}`);
   });

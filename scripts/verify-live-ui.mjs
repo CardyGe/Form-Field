@@ -393,13 +393,13 @@ try {
     await solo.click(); await until(saved, v => !(v.params.glowMix > 0) && v.params.ledAmount === 1, 'Solo left the other effect on');
     assert.equal(await solo.getAttribute('aria-pressed'), 'true');
     await solo.click(); await until(saved, v => v.params.glowMix === glow, 'Solo did not bring the other effect back');
-    await fx.getByRole('button', { name: 'Swap Glow', exact: true }).click();
+    await page.locator('#device-rack [data-device="glow"]').hover(); await fx.getByRole('button', { name: 'Swap Glow', exact: true }).click();
     await page.getByRole('button', { name: 'Swap to VHS', exact: true }).click();
     await until(saved, v => !(v.params.glowMix > 0) && !JSON.stringify(v.rack).includes('glow') && Object.keys(v.rack).length === 2, 'Swap did not change the effect');
-    await fx.getByRole('button', { name: 'Remove VHS', exact: true }).click();
+    await page.locator('#device-rack [data-device="vhs"]').hover(); await fx.getByRole('button', { name: 'Remove VHS', exact: true }).click();
     await page.setViewportSize({ width: 1100, height: 700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'effects-narrow.png') });
     await page.setViewportSize(size);
-    await page.getByRole('button', { name: 'Remove LED wall', exact: true }).click();
+    await page.locator('#device-rack [data-device="led"]').hover(); await page.getByRole('button', { name: 'Remove LED wall', exact: true }).click();
     await until(saved, v => !v?.rack && !v?.links?.length, 'the effect was not taken off');
     await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Looks', exact: true }).click();
     await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Paint' }).click();
