@@ -204,11 +204,11 @@ try {
   assert.equal(await page.locator('.motion-strip').count(),0,'Off closes the motion.');
   const wave=page.getByTitle('Animate Flow',{exact:true}),strip=page.getByRole('group',{name:'Flow motion',exact:true});
   assert.equal(await wave.evaluate(e=>e===document.activeElement),true,'Off hands the keyboard back to the wave.');
-  await wave.click();await saved(p=>p.layers[0].modulations.warp?.kind==='sine');
+  await wave.press('Enter');await saved(p=>p.layers[0].modulations.warp?.kind==='sine');
   assert.equal(await strip.count(),1,'One click starts the motion and opens it under its row.');
   assert.equal(await page.getByRole('button',{name:'Shape',exact:true}).getAttribute('aria-pressed'),'true','The wave stays on its tab.');
-  await wave.click();assert.equal(await strip.count(),0,'A second click closes the motion.');
-  await saved(p=>p.layers[0].modulations.warp?.kind==='sine');await wave.click();assert.equal(await strip.count(),1);
+  await wave.press('Enter');assert.equal(await strip.count(),0,'A second click closes the motion.');
+  await saved(p=>p.layers[0].modulations.warp?.kind==='sine');await wave.press('Enter');assert.equal(await strip.count(),1);
   await page.getByRole('button',{name:'Undo · ⌘Z',exact:true}).click();await saved(p=>!p.layers[0].modulations.warp);
   assert.equal(await page.locator('.motion-strip').count(),0,'One undo takes the motion and its strip away.');
   await effectsTab(page).click();await openFinish(page,'Transform');
