@@ -62,8 +62,15 @@ test('no two effects have the same colour', () => {
   for (const a of accents) for (const b of accents) if (a.id < b.id) assert.ok(Math.hypot(...a.lab.map((v, i) => v - b.lab[i])) > .02, `${a.id} and ${b.id}`);
 });
 
+test('the effects used most can be told apart at a glance', () => {
+  // Lightness counts for less: on a rail the hue is what a hand looks for.
+  const most = accents.filter(a => ['colour', 'glow', 'neon', 'split', 'mirror', 'polar', 'warp', 'liquid', 'feedback', 'vhs', 'crt', 'led', 'chrome', 'print'].includes(a.id)); assert.equal(most.length, 14);
+  for (const a of most) for (const b of most) if (a.id < b.id) { const far = Math.hypot((a.lab[0] - b.lab[0]) * .4, a.lab[1] - b.lab[1], a.lab[2] - b.lab[2]); assert.ok(far > .05, `${a.id} and ${b.id} are ${far.toFixed(3)} apart`); }
+});
+
 test('effects that stand together have colours far apart', () => {
-  for (const a of accents) for (const b of accents) if (a.id < b.id && a.group === b.group) {
+  const hued = accents.filter(a => a.id !== 'chrome'); // silver has none
+  for (const a of hued) for (const b of hued) if (a.id < b.id && a.group === b.group) {
     const apart = Math.abs((a.h - b.h + 540) % 360 - 180);
     assert.ok(apart >= 30, `${a.id} and ${b.id} are ${apart}° apart`);
   }
