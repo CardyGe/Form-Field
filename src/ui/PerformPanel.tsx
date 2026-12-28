@@ -25,6 +25,7 @@ import ControllerSurface from './ControllerSurface';
 import LiveDials from './LiveDials';
 import { liveAccent } from './LiveLookControls';
 import { accentOf } from './rack/device-look';
+import { useClickAway } from './click-away';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import { findVideo, newSourceId, randomSeed } from './mapActions';
 import PerformGrid, { type GridActions } from './PerformGrid';
@@ -99,7 +100,9 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
   }), []);
   const [zoneMenu, setZoneMenu] = useState<{ x: number; y: number; zone: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  useClickAway(confirming, '.pf-confirm > div', () => setConfirming(false));
   const [checkOpen, setCheckOpen] = useState(false);
+  useClickAway(checkOpen, '.pf-check, .pf-check-button', () => setCheckOpen(false));
   const [launchMenu, setLaunchMenu] = useState<{ x: number; y: number } | null>(null);
   const closeLaunchMenu = useCallback(() => setLaunchMenu(null), []);
   const [note, setNote] = useState<string | null>(null);
@@ -327,7 +330,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     <div className="ws-toolbar">
       <div className="pf-health">
         <div className="pf-group">
-          <button type="button" className="pf-head-btn" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
+          <button type="button" className="pf-head-btn pf-check-button" aria-expanded={checkOpen} title="List anything likely to go wrong. Changes nothing." onClick={() => setCheckOpen(o => !o)}>Check Set</button>
           <button type="button" className="pf-head-btn" disabled={view.running} title={view.running ? 'End the show to import Map scenes' : "Copy Map's scenes into new rows. Map stays as it is."} onClick={importScenes}>Import Map scenes</button>
           <button type="button" className="icon-button" aria-label="Undo" disabled={!map.canUndo} title="Undo a grid edit · ⌘Z" onClick={map.undo}><Icon name="undo" /></button>
           <button type="button" className="icon-button" aria-label="Redo" disabled={!map.canRedo} title="Redo · ⇧⌘Z" onClick={map.redo}><Icon name="redo" /></button>
@@ -390,7 +393,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed, missing, midiInputs: MIDIMIX_PERFORM_INPUTS }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
     </aside>}
     {zoneMenu && <MapMenu x={zoneMenu.x} y={zoneMenu.y} label={`Place for zone ${zoneMenu.zone + 1}`} entries={zoneEntries(zoneMenu.zone)} onClose={() => setZoneMenu(null)} />}
-    {confirming && <div className="pf-confirm" role="dialog" aria-modal="true" aria-label="End the show?" onKeyDown={e => { if (e.key === 'Escape') setConfirming(false); }}>
+    {confirming && <div className="pf-confirm" role="dialog" aria-modal="true" aria-label="End the show?">
       <div><h2>End the show?</h2><p>The projector stays on and goes back to Map's picture.</p>
         <div className="pf-confirm-keys"><button type="button" autoFocus className="pf-key" onClick={() => setConfirming(false)}>Keep playing</button>
           <button type="button" className="pf-key end" onClick={() => { perform.endShow(); setConfirming(false); }}>End show now</button></div></div>

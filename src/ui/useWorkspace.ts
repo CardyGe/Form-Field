@@ -72,6 +72,8 @@ export function useWorkspace() {
     updatePreferences(value => ({ ...value, layersExpanded: !value.layersExpanded }));
     requestAnimationFrame(() => layersButton.current?.focus({ preventScroll: true }));
   };
+  /** The keyboard stays where the press put it. */
+  const closeLayers = () => updatePreferences(value => ({ ...value, layersExpanded: false }));
   const toggleInspector = () => {
     updatePreferences(value => ({ ...value, inspectorOpen: !value.inspectorOpen }));
     requestAnimationFrame(() => inspectorButton.current?.focus({ preventScroll: true }));
@@ -79,5 +81,5 @@ export function useWorkspace() {
   const toggleSidePanel = () => updatePreferences(value => ({ ...value, sidePanel: !value.sidePanel, inspectorOpen: true }));
   return { ...preferences, toggleSidePanel, focusMode, setFocusMode, variationOpen, setVariationOpen,
     variation, layersButton, inspectorButton, focusButton, variationButton,
-    toggleFocus, toggleLibrary, setLibraryWidth, setLibrarySize, setLibraryChip, toggleLayers, toggleInspector, closePopovers };
+    toggleFocus, toggleLibrary, setLibraryWidth, setLibrarySize, setLibraryChip, toggleLayers, closeLayers, toggleInspector, closePopovers };
 }

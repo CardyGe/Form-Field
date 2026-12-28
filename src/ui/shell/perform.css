@@ -142,7 +142,7 @@
   .pf-strip-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.pf-strip-head { width: auto; min-height: 0; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 0; background: var(--ff-raised); font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
   button.pf-strip-head:disabled { cursor: default; }
-  button.pf-strip-head[aria-pressed="true"] b { color: #fff; }
+  button.pf-strip-head[aria-pressed="true"] b { color: var(--ff-text); }
   /* A strip wears the colour of what its zone plays, as a device in Create does. */
   .pf-strip.plays > .pf-strip-head, .pf-strip.plays > .pf-strip-head b { color: #0c0b0a; }
   .pf-strip.plays > .pf-strip-head { background: color-mix(in oklab, var(--dev) 86%, #000); }

@@ -199,14 +199,14 @@ try {
   await createChip(page, 'Instruments');
   await page.getByLabel('Fractal variant', { exact: true }).selectOption('2');
   await page.getByLabel('Fractal render quality', { exact: true }).selectOption('2');
-  await page.getByLabel('Fractal coloring', { exact: true }).selectOption('2');
+  await page.getByLabel('Fractal colouring', { exact: true }).selectOption('2');
   await page.getByLabel('Contour colors value', { exact: true }).fill('8');
   await page.getByLabel('Contour colors value', { exact: true }).press('Tab');
   const beforeColorMix = await digest();
-  await page.getByLabel('Coloring amount value', { exact: true }).fill('0.8');
-  await page.getByLabel('Coloring amount value', { exact: true }).press('Tab');
+  await page.getByLabel('Colouring amount value', { exact: true }).fill('0.8');
+  await page.getByLabel('Colouring amount value', { exact: true }).press('Tab');
   await page.waitForTimeout(400);
-  assert.notEqual(await digest(), beforeColorMix, 'Coloring amount must blend the actual packaged GPU coloring.');
+  assert.notEqual(await digest(), beforeColorMix, 'Colouring amount must blend the actual packaged GPU coloring.');
   const beforeBoxScale = await digest();
   await page.getByLabel('Box scale value', { exact: true }).fill('2.15');
   await page.getByLabel('Box scale value', { exact: true }).press('Tab');

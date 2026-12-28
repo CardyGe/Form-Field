@@ -43,7 +43,7 @@ try {
   for (const [label,value] of [['Emulsion movement','.8'],['Frame advance','.9'],['Projector shutter','.35'],
     ['Shutter blades','3'],['Reel turns per loop','4'],['Gate inset','.04'],['Gate corners','.7'],
     ['Sprocket holes','.9'],['Frame lines','.65'],['Dust','.5'],['Gate hair','.4'],
-    ['Lens softness','.3'],['Halation','.6'],['Projector vignette','.4'],['Light leaks','.5'],['Color fading','.25']]) {
+    ['Lens softness','.3'],['Halation','.6'],['Projector vignette','.4'],['Light leaks','.5'],['Colour fading','.25']]) {
     await page.getByLabel(label+' value',{exact:true}).fill(value);
     await page.getByLabel(label+' value',{exact:true}).press('Enter');
   }

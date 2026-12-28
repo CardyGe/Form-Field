@@ -253,11 +253,11 @@ export default function MapRack({ map, onEditInStudio, setNote, onOpenLooks, lin
   useRackKnobs({ active: midi.shown && map.loaded && !learning, taken: theirs ? taken : NO_LINK, ids: order, at, onStart, onEnd,
     read: () => map.dragging() || performService().running || performService().screenOpen ? [] : knobs() ?? [] });
 
-  if (!shapes.length) return <Foot><section className="rl-rack rk-none" id="device-rack" aria-label="Devices"><p>No shape selected</p>
-    <dl className="map-gestures">
+  if (!shapes.length) return <Foot><section className="rl-rack rk-none" id="device-rack" aria-label="Devices"><p>{map.show.shapes.length ? 'No shape selected' : 'No shapes yet'}</p>
+    <dl className="map-gestures">{!map.show.shapes.length ? [['R', 'rectangle'], ['T', 'triangle'], ['E', 'ellipse'], ['P', 'pen']].map(([key, tool]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{tool}</dd></div>) : <>
       <div><dt><kbd>Click</kbd></dt><dd>pick a shape</dd></div>
       <div><dt><kbd>Shift</kbd><kbd>Click</kbd></dt><dd>add or remove one</dd></div>
-      <div><dt><kbd>Drag</kbd></dt><dd>box-select several</dd></div>
+      <div><dt><kbd>Drag</kbd></dt><dd>box-select several</dd></div></>}
     </dl></section></Foot>;
   const drawn = <DeviceRack place="map" scope={`${ids.join()} ${instrument?.layer.kind ?? shape?.sourceId ?? ''}`} layer={chain ? rack.layer : NO_LAYER} definitions={rack.definitions} loopSeconds={instrument?.loopSeconds ?? EFFECTS_LOOP} hasLayerBelow={instrument?.hasLayerBelow ?? false}
     edit={chain ? rack.edit : nothing} onStart={onStart} onEnd={onEnd} source={instrument?.settings ?? null} chain={chain} panels={null} before={before} after={after} opening={OPENING} locked={locked} extra={rack.extra} readOnly={rack.readOnly} show={show}

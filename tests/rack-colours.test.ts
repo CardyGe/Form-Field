@@ -7,6 +7,8 @@ import { FINISH_EFFECTS } from '../src/ui/finish-rack';
 import type { Layer } from '../src/shared/types';
 
 const css = readFileSync('src/ui/shell/bars.css', 'utf8') + readFileSync('src/ui/shell/rack.css', 'utf8');
+/** The schemes these mixes are for. Bright and light ones have their own, read from the screen by scripts/verify-schemes.mjs. */
+const DARK = SCHEMES.filter(s => !s.ground);
 type Lab = [number, number, number];
 const toLab = (hex: string): Lab => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(s => s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4);
@@ -26,7 +28,7 @@ const accents = FINISH_EFFECTS.map(e => { const at = /oklch\((\S+) (\S+) (\S+)\)
 
 test('names, values and titles read on every bar in every colour scheme', () => {
   const title = share('title', 'dev'), low: string[] = [];
-  for (const scheme of SCHEMES) {
+  for (const scheme of DARK) {
     const t = themeOf(scheme), c = (name: string) => toLab(t[`--ff-${name}`]);
     const name = mix(c('text'), c('muted'), share('name', 'ff-text')), see = (what: string, a: Lab, b: Lab) => { if (ratio(a, b) < 4.5) low.push(`${scheme.id} ${what} ${ratio(a, b).toFixed(2)}`); };
     // A device stands on --ff-raised, a side panel on --ff-panel.
@@ -47,7 +49,7 @@ test('on the rail: a name on its colour, and a word or a lit number on the panel
   const spine = at(/--spine: color-mix\(in oklab, var\(--dev\) (\d+)%, #000/), lit = at(/--lit: color-mix\(in oklab, var\(--dev, var\(--ff-text\)\) (\d+)%, white/), lean = at(/background: color-mix\(in oklab, var\(--dev, var\(--rl-panel\)\) (\d+)%, var\(--rl-panel\)/);
   const black: Lab = [0, 0, 0], ground = at(/--rl-ground: color-mix\(in oklab, var\(--ff-bg\) (\d+)%/), body = at(/--rl-panel: color-mix\(in oklab, var\(--ff-text\) (\d+)%/), word = at(/--rl-name: color-mix\(in oklab, var\(--ff-text\) (\d+)%/);
   for (const a of accents) if (ratio(toLab('#0c0b0a'), mix(a.lab, black, spine)) < 4.5) low.push(`name of ${a.id}`);
-  for (const scheme of SCHEMES) {
+  for (const scheme of DARK) {
     const t = themeOf(scheme), text = toLab(t['--ff-text']), floor = mix(toLab(t['--ff-bg']), black, ground), name = mix(text, floor, word);
     for (const a of accents) {
       const panel = mix(a.lab, mix(text, floor, body), lean);

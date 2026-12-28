@@ -6,7 +6,19 @@
 
 @layer shell {
   /* What the whole app is made of: near-black ground, flat panels on it, and three greys for a rail, a quiet word and a line. */
-  :root { --rl-ground: color-mix(in oklab, var(--ff-bg) 45%, #000); --rl-panel: color-mix(in oklab, var(--ff-text) 13%, var(--rl-ground)); --rl-edge: color-mix(in oklab, var(--ff-text) 18%, var(--rl-ground)); --rl-name: color-mix(in oklab, var(--ff-text) 74%, var(--rl-ground)); --rl-track: color-mix(in oklab, var(--ff-text) 30%, var(--rl-ground)); }
+  :root { --rl-ground: color-mix(in oklab, var(--ff-bg) 45%, #000); --rl-panel: color-mix(in oklab, var(--ff-text) 13%, var(--rl-ground)); --rl-edge: color-mix(in oklab, var(--ff-text) 18%, var(--rl-ground)); --rl-name: color-mix(in oklab, var(--ff-text) 74%, var(--rl-ground)); --rl-track: color-mix(in oklab, var(--ff-text) 26%, var(--rl-ground)); }
+
+  /* The two brighter grounds. `--lit`, a device's colour as writing or a line, is set where the device is: on a light panel it goes darker, not lighter. */
+  :root { --lift: white; }
+  :root[data-ground="bright"] { --rl-ground: oklch(from var(--ff-bg) calc(l * .84) c h); --rl-panel: oklch(from var(--rl-ground) calc(l + .075) calc(c * 1.2) h); --rl-edge: oklch(from var(--rl-ground) calc(l + .13) calc(c * 1.2) h); --rl-name: color-mix(in oklab, var(--ff-text) 82%, var(--rl-panel)); --rl-track: oklch(from var(--rl-ground) calc(l + .24) calc(c * .85) h); }
+  :root[data-ground="light"] { --lift: black; --rl-ground: color-mix(in oklab, var(--ff-bg) 93%, #000); --rl-panel: color-mix(in oklab, var(--ff-bg) 45%, #fff); --rl-edge: color-mix(in oklab, var(--ff-text) 9%, var(--rl-panel)); --rl-name: color-mix(in oklab, var(--ff-text) 78%, var(--rl-panel)); --rl-track: color-mix(in oklab, var(--ff-text) 24%, var(--rl-panel)); }
+  :root[data-ground="light"] :is(.rl, .rk-box, .layer-row, .pf-live-dials, .pf-live-group, .pf-knob) { --lit: oklch(from var(--dev, var(--ff-text)) min(l, .5) c h) !important; }
+  :root:is([data-ground="bright"], [data-ground="light"]) .tb-blackout:not([aria-pressed="true"]) { color: color-mix(in oklab, var(--ff-live) 68%, var(--lift)); }
+  :root[data-ground="bright"] body { --ctl-on-bg: color-mix(in oklab, var(--ff-text) 26%, var(--rl-ground)); }
+  :root[data-ground="light"] body { --ctl-on-bg: color-mix(in oklab, var(--ff-text) 22%, var(--rl-panel)); }
+  :root[data-ground="light"] .rk-dial .cap { fill: color-mix(in oklab, var(--ff-text) 16%, var(--rl-panel)); }
+  /* A device's picture is drawn on black glass whatever the app wears. */
+  :root[data-ground="light"] .rl-face { --ff-text: #f1efec; --lit: color-mix(in oklab, var(--dev) 88%, white); }
 
   /* Everything drawn inside the window is made of them: a panel, a plate on it (a button), a plate in the hand, a well (a field) and the ground between. */
   body { --ff-bg: var(--rl-ground); --ff-panel: var(--rl-panel); --ff-raised: var(--rl-edge); --ff-hover: var(--rl-track); --ff-line: var(--rl-ground); --ff-line2: var(--rl-track); background: var(--rl-ground); }
@@ -65,7 +77,7 @@
   .tb-out b { font-size: 12px; font-weight: 600; color: var(--ff-faint); }
   .tb-out.on b { color: var(--ff-live); }
   .tb-out span { font-size: 11px; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
-  .tb-blackout { height: 28px; flex-shrink: 0; padding: 0 12px; border: 1px solid transparent; border-radius: var(--ff-r); background: color-mix(in oklab, var(--ff-live) 24%, var(--ff-bg)); color: color-mix(in oklab, var(--ff-live) 88%, white); font-size: 12px; font-weight: 600; }
+  .tb-blackout { height: 28px; flex-shrink: 0; padding: 0 12px; border: 1px solid transparent; border-radius: var(--ff-r); background: color-mix(in oklab, var(--ff-live) 24%, var(--ff-bg)); color: color-mix(in oklab, var(--ff-live) 88%, var(--lift)); font-size: 12px; font-weight: 600; }
   .tb-blackout:hover { background: color-mix(in oklab, var(--ff-live) 34%, var(--ff-bg)); }
   /* Blackout on: filled, so the room going dark is plain from across the desk. */
   .tb-blackout[aria-pressed="true"], .tb-blackout[aria-pressed="true"]:hover { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); }
@@ -135,5 +147,5 @@
     .map-status { min-height: 26px; padding: 0 12px; }
   .map-sound-strip { padding: 4px 12px; gap: 4px 16px; }
   /* Native menus, scrollbars and form parts draw in the dark appearance. */
-  :root { color-scheme: dark; }
+  :root { color-scheme: dark; } :root[data-ground="light"] { color-scheme: light; }
 }

@@ -140,10 +140,10 @@ try {
   await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>JSON.stringify(p)===JSON.stringify(before));
   const advanced=page.locator('details.advanced-controls').filter({has:page.locator('summary',{hasText:'Advanced shape'})});
   await advanced.locator('summary').click();
-  assert.equal(await page.getByLabel('Center horizontal value',{exact:true}).isVisible(),true);
-  await page.getByLabel('Center horizontal value',{exact:true}).fill('15');await page.getByLabel('Center horizontal value',{exact:true}).press('Tab');
+  assert.equal(await page.getByLabel('Centre horizontal value',{exact:true}).isVisible(),true);
+  await page.getByLabel('Centre horizontal value',{exact:true}).fill('15');await page.getByLabel('Centre horizontal value',{exact:true}).press('Tab');
   await saved(p=>p.layers[0].params.centerX===.15);
-  await page.getByRole('slider',{name:'Center horizontal',exact:true}).dblclick();
+  await page.getByRole('slider',{name:'Centre horizontal',exact:true}).dblclick();
   await saved(p=>p.layers[0].params.centerX===0);
   await advanced.locator('summary').click();
   await page.locator('.inspector-section').filter({has:page.locator(':scope > summary',{hasText:'Material'})}).locator(':scope > summary').click();

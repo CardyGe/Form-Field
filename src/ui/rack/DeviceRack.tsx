@@ -21,6 +21,7 @@ import { useGlide } from './glide';
 import type { FinishPanel } from '../FinishControls';
 import { Icon, MotionRows, SwatchPalette } from '../LayerControls';
 import { SoundRows } from '../SoundLink';
+import { useClickAway } from '../click-away';
 import MapMenu, { type MenuEntry } from '../MapMenu';
 import { DialBox } from './DialBox';
 import { RailPanel, type PanelSize, type PanelSpec } from './PanelDevice';
@@ -218,6 +219,8 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     onKeyDown: (e: React.KeyboardEvent) => { if (on && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); onCompare(true); } }, onKeyUp: (e: React.KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') { e.stopPropagation(); onCompare(false); } } });
 
   useEffect(() => () => onCompare?.(false), []);
+  // Its own setting can still be turned while the box is open.
+  useClickAway(!!editor && mapping === null, `.rk-editor, [data-key="${editor?.key}"]`, () => onCloseEditor?.());
   // Esc closes what is open over the rack, one thing a press.
   useEffect(() => {
     const close = editor && mapping === null ? onCloseEditor : mapping !== null ? () => setMapping(null) : swapping ? () => setSwapping(null) : wide ? () => setWide(null) : solo ? () => setSolo(null) : null;
