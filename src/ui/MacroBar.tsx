@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import type { Layer, MacroSlot, ParameterDefinition } from '../shared/types';
 import { MACRO_PINS_MAX, MACRO_SLOTS, fineStep, macroDefinitions } from '../core/project';
 import { pinsOf, visiblePinsOf, randomisePinned, recallSnapshot, setPinned, snapshotFilled, storeSnapshot, undoRandomise, unpinMacro } from '../core/macros';
+import { unitsOf } from '../rack/units';
 import { KnobFace } from './rack/RackDial';
 
 /** A full range takes this many pixels of vertical drag, as on the Perform knobs. */
@@ -19,7 +20,7 @@ export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, onContextMenu, 
   latest.current = value;
   const range = d.max - d.min, fraction = range > 0 ? Math.min(1, Math.max(0, (value - d.min) / range)) : 0;
   const zero = range > 0 ? Math.min(1, Math.max(0, -d.min / range)) : 0, fine = fineStep(d), precision = Math.min(7, Math.max(0, Math.ceil(-Math.log10(fine))));
-  const shown = String(Number(value.toFixed(precision)));
+  const shown = unitsOf(d).show(value);
   const end = () => { if (drag.current) { drag.current = null; onEnd(); } };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
@@ -42,7 +43,7 @@ export function Dial({ d, value, onStart, onEnd, onSet, onUnpin, onContextMenu, 
       onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onDoubleClick={() => { if (disabled) return; onStart(); onSet(d.default, fine); onEnd(); }}
       onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow')) onEnd(); }}>
-      <KnobFace label={d.label} read={String(Number(value.toFixed(Math.min(precision, Math.abs(value) >= 1 ? 1 : 2))))} at={fraction} lo={Math.min(fraction, zero)} hi={Math.max(fraction, zero)} />
+      <KnobFace label={d.label} read={shown} at={fraction} lo={Math.min(fraction, zero)} hi={Math.max(fraction, zero)} />
     </div>
   </div>;
 }

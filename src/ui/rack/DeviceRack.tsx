@@ -17,6 +17,7 @@ import { browseEffects, type Place, copiedEffects, setRackDrop, setCopiedEffects
 import { EffectSettings } from '../EffectSettings';
 import { canMove, placeFinishEffect, copyFinishEffects, finishAmount, isMuted, moveFinishEffect, muteFinishEffect, finishRackEffects, pasteFinishEffects, removeFinishEffect, setFinishEffectsOn, resetFinishEffect, toggleFinishEffect, finishEffectOn, varyFinishEffect, type FinishEffect } from '../finish-rack';
 import { faceOf } from './device-look';
+import { useGlide } from './glide';
 import type { FinishPanel } from '../FinishControls';
 import { Icon, MotionRows, SwatchPalette } from '../LayerControls';
 import { SoundRows } from '../SoundLink';
@@ -119,8 +120,8 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     : specs.has(id) ? own(specs.get(id)!).columns + extraOf(id) : 1 + Number(fits.two.has(id)) + Number(fits.faces.has(id)) + extraOf(id));
   /** A folded device was pressed: one showing its every setting makes way. */
   const bringUp = (id: DeviceId) => { setWide(null); openUp(id); };
-  const openNow = [...fits.open].join();
-  useEffect(() => { root.current?.querySelector(`[data-device="${at}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [at, openNow]);
+  const openNow = [...fits.open].join(), glide = useGlide(`${openNow} ${all} ${ids.join()}`, `${scope} ${layer.id} ${layer.kind}`, width), [still, setStill] = useState(0);
+  useEffect(() => { root.current?.querySelector(`[data-device="${at}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [at, openNow, still]);
   const [target, setTarget] = useState<string | null>(null), sound = useContext(SoundRows), motion = useContext(MotionRows);
   useEffect(() => setTarget(null), [mapping, played]);
 
@@ -240,9 +241,9 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     if (!editorOn) return;
     const rack = root.current!.getBoundingClientRect(), box = root.current!.querySelector(`[data-device="${editorOn}"]`)!.getBoundingClientRect();
     setEditorAt(Math.max(12, Math.min(box.left - rack.left, rack.width - 352)));
-  }, [editorOn, openNow, width, wideNow, layer]);
+  }, [editorOn, openNow, width, wideNow, layer, still]);
 
-  const panel = (spec: PanelSpec) => <RailPanel key={spec.id} spec={spec} open={railOpen(spec.id)} all={all === spec.id || extraOf(spec.id) > 0} pressed={all === spec.id} size={panelSizes[spec.id]} column={fits.column} width={railWidth(spec.id)} selected={at === spec.id}
+  const panel = (spec: PanelSpec) => <RailPanel key={spec.id} glide={glide} spec={spec} open={railOpen(spec.id)} all={all === spec.id || extraOf(spec.id) > 0} pressed={all === spec.id} size={panelSizes[spec.id]} column={fits.column} width={railWidth(spec.id)} selected={at === spec.id}
     onSize={size => setPanelSizes(now => now[spec.id]?.first === size.first && now[spec.id]?.all === size.all ? now : { ...now, [spec.id]: size })} onSelect={() => selectDevice(spec.id)} onName={() => name(spec.id)} onAll={on => openAll(spec.id, on)} />;
 
   const name = (id: DeviceId) => { if (mapping !== null) setMapping(null); if (railOpen(id)) foldUp(id); else bringUp(id); };
@@ -251,7 +252,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     {editor && mapping === null && <section className="rk-panel rk-editor" style={{ left: editorAt } as CSSProperties} aria-label={editor.label}><header><strong>{editor.label}</strong><button type="button" className="rk-icon" aria-label="Close" title="Close" onClick={onCloseEditor}><Icon name="close" size={13} /></button></header>{editor.node}</section>}
     {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.label} entries={menu.entries} onClose={() => setMenu(null)} />}</>;
 
-    const railed = (id: DeviceId) => ({ id, name: nameOf(id), layer, sets, open: railOpen(id), all: all === id, column: fits.column, width: railWidth(id), screen: width, selected: at === id, carried: carry?.id === id ? carry.by : null, pick: mapped === id ? pick : undefined, edit, onStart, onEnd, animate, readOnly, rowExtra: extra, soloTitle: create ? undefined : 'See it alone, on the projector too · again to bring the others back',
+    const railed = (id: DeviceId) => ({ id, glide, name: nameOf(id), layer, sets, open: railOpen(id), all: all === id, column: fits.column, width: railWidth(id), screen: width, selected: at === id, carried: carry?.id === id ? carry.by : null, pick: mapped === id ? pick : undefined, edit, onStart, onEnd, animate, readOnly, rowExtra: extra, soloTitle: create ? undefined : 'See it alone, on the projector too · again to bring the others back',
       muted: false, soloed: false, dimmed: false, swapping: false, shown: 1, extra: extraOf(id), face: false,
       onSelect: () => selectDevice(id), onAll: (on: boolean) => openAll(id, on), onName: () => name(id),
       onAssign: (key: string) => { const on = dialsOf(layer, id, sets), found = on.findIndex(dial => dial.some(t => t.key === key)), free = on.findIndex(dial => !dial.length), dial = found >= 0 ? found : mapped === id && mapping !== null ? mapping : free >= 0 ? free : 0; if (mapped === id && mapping === dial) { pick!.choose(key); return; } assignNext.current = key; selectDevice(id); setMapping(dial); } });
@@ -262,7 +263,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
         <button type="button" aria-label="Effects menu" aria-haspopup="menu" title="Turn off, copy, paste, usual order, remove" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); rackMenu(box.left, box.top - 4); }}><Icon name="more" size={15} /></button>
       </div>;
     const move = panels?.find(p => p.id === 'transform');
-    return <SwatchPalette.Provider value={layer.palette}><section ref={root} className="rl-rack" aria-label="Devices" id="device-rack">
+    return <SwatchPalette.Provider value={layer.palette}><section ref={root} className={`rl-rack${glide ? ' glide' : ''}`} aria-label="Devices" id="device-rack" onTransitionEnd={e => { if (e.propertyName === 'width' && (e.target as Element).matches('.rl')) setStill(n => n + 1); }}>
       {dialBox && played && <DialBox layer={layer} device={mapped} plain={specs.get(mapped)} title={nameOf(mapped)} sets={sets} mapping={mapping} onMapping={setMapping} edit={edit} onStart={onStart} onEnd={onEnd} rail={{ target, own: ownDials, now: key => sound?.link(key)?.on ? sound.value(key) : motion?.value?.(key) }} />}
       {before.map(panel)}
       {source && <RailDevice {...railed('src')} columns={main} waiting={waits} shown={main.length} besides={fits.options && !all} face={fits.faces.has('src') && !all} picture={pictureOf('src')} onMenu={sourceMenu}>{source}</RailDevice>}

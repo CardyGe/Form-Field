@@ -88,6 +88,7 @@ export function reactionLinks(show: Pick<ShowDocument, 'shapes' | 'sources'>, re
     const source = shape.sourceId ? show.sources.find(s => s.id === shape.sourceId) : undefined;
     if (!source) return 'needs-instrument';
     const layer = source.project.layers[0];
+    if (!layer) return 'needs-instrument';
     const defs = readParameterDefinitions(layer.kind).filter(d => activeParameterLink(layer, d.key) && typeof layer.params[d.key] === 'number' && d.max > d.min && d.key !== 'seed' && !d.preparation);
     const preferred = layer.kind === 'orbital' ? 'orbitOpening'
       : layer.kind === 'scope' && layer.params.scopeMode === 1 ? 'emberOpening' : null;

@@ -21,6 +21,7 @@ import type { MenuEntry } from '../MapMenu';
 import { accentOf } from './device-look';
 import type { Face } from './faces';
 import { FaceView } from './FaceView';
+import { useLeaving, type Part } from './glide';
 import { PALETTE, RackKnobAmount, RailChoice, Slot, type RailApi } from './RailRow';
 import { pinInMain } from './rack-store';
 
@@ -31,7 +32,7 @@ export interface RailDeviceProps {
   id: DeviceId; name: string; layer: Layer; sets: DialSets; effect?: FinishEffect;
   /** What stands here whatever is open, and what waits behind All, in columns. */ columns: readonly Column[]; waiting: readonly (readonly Waiting[])[];
   /** How many of each show now: an effect may have room for its first column alone. */ shown: number; extra: number; face: boolean; picture?: Face; /** What it has besides sliders stands beside them already. */ besides?: boolean;
-  open: boolean; all: boolean; /** The width of a column, and of the whole device. */ column: number; width: number; screen: number;
+  /** What changes now slides. */ glide: boolean; open: boolean; all: boolean; /** The width of a column, and of the whole device. */ column: number; width: number; screen: number;
   selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean; carried: number | null;
   /** What it has besides sliders, drawn by its own panels. */ children: ReactNode; /** One of those is in use. */ optionsOn?: boolean;
   amount?: { d: ParameterDefinition; usual: number };
@@ -43,7 +44,7 @@ const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matche
 const SOMETHING = 'input, button, select, textarea, p, img';
 
 export function RailDevice(props: RailDeviceProps) {
-  const { id, name, layer, sets, effect, columns, waiting, shown, extra, face, picture, besides = false, open, all, column, width, screen, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onAssign, onGrab, onNudge, onMenu } = props;
+  const { id, name, layer, sets, effect, columns, waiting, shown, extra, face, picture, besides = false, glide, open, all, column, width, screen, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onAssign, onGrab, onNudge, onMenu } = props;
   const defs = deviceDefinitions(layer, id), byKey = useMemo(() => new Map(defs.map(d => [d.key, d])), [layer.kind, defs.map(d => d.key).join()]), meridian = id === 'src' && layer.kind === 'meridian', src = id === 'src';
   const slots = useRef(new Map<string, HTMLElement>()), [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set());
   const slot = useCallback((key: string) => { let el = slots.current.get(key); if (!el) { el = document.createElement('div'); el.className = 'rl-slot'; slots.current.set(key, el); } return el; }, []);
@@ -117,17 +118,21 @@ export function RailDevice(props: RailDeviceProps) {
   };
   const value = amount ? readSetting(layer, id, amount.d.key) : 0, moving = !!amount && moves(layer, amount.d.key), held = !!amount && (!!layer.modulations[amount.d.key]?.range || !!layer.links?.some(l => l.on && l.target === amount.d.key && l.mode === 'control'));
   const setAmount = (n: number) => edit(l => carry(l, id, amount!.d.key, n)), pressed = useRef(0);
-  const body = <RackCells.Provider value={cells}><SleepingRows layer={layer} keys={asleep(layer, id)}>
-    {here.map((c, i) => <div key={i} className="rl-col" style={{ width: column }}>{c.title && !c.amount && <h4 className={effect ? 'rl-own' : undefined}>{c.title}</h4>}
+  const sleeping = asleep(layer, id), cell = (key: string, node: ReactNode) => <RackCells.Provider key={key} value={cells}><SleepingRows layer={layer} keys={sleeping}>{node}</SleepingRows></RackCells.Provider>;
+  const mains = here.map((c, i): Part => ({ key: `main${i}`, draw: out => cell(`main${i}`, <div className="rl-col" inert={out} style={{ width: column }}>{c.title && !c.amount && <h4 className={effect ? 'rl-own' : undefined}>{c.title}</h4>}
       {c.palette && claimed.has(PALETTE) && <Slot el={slot(PALETTE)} />}
       {c.amount && amount && <RackKnobAmount d={amount.d} usual={amount.usual} value={value} name={name} held={held || (readOnly?.(amount.d) ?? false)} set={setAmount} animate={animate && (() => animate(amount.d.key))} onStart={onStart} onEnd={onEnd} />}
-      {c.places.map(place)}</div>)}</SleepingRows></RackCells.Provider>;
+      {c.places.map(place)}</div>) }));
   const free = width - 28 - here.length * column, extraColumns = rows.length + Number(!!picture) + Number(has), each = all ? waitingWidth(extraColumns, Math.max(0, free), screen) : column;
-  const waits = <RackCells.Provider value={cells}><SleepingRows layer={layer} keys={asleep(layer, id)}>{rows.map((c, i) => <div key={i} className="rl-col rl-wait" style={{ width: each }}>{c.map((g, j) => <div key={g.keys[0]}>{(g.title || j === 0) && <h4>{g.title}</h4>}{g.keys.map(key => setting(key))}</div>)}</div>)}</SleepingRows></RackCells.Provider>;
-  const panel = <div ref={options} className={`rl-options${meridian ? ' bars meridian' : ''}`} hidden={!has || !all && !beside} style={{ width: beside ? column : meridian ? across : Math.max(across, id === 'layer' ? 0 : each) }}><RackCells.Provider value={meridian ? { ...cells, scope: `rl-${id}-panel-`, rail: undefined } : cells}>{id !== 'layer' && !meridian && <h4>Options</h4>}{children}</RackCells.Provider></div>;
+  const waits = rows.map((c, i): Part => ({ key: `wait${i}`, draw: out => cell(`wait${i}`, <div className="rl-col rl-wait" inert={out} style={{ width: each }}>{c.map((g, j) => <div key={g.keys[0]}>{(g.title || j === 0) && <h4>{g.title}</h4>}{g.keys.map(key => setting(key))}</div>)}</div>) }));
+  const panelWidth = beside ? column : meridian ? across : Math.max(across, id === 'layer' ? 0 : each), panelShown = has && (all || beside);
+  // Menus the panel lends to the columns live in it, so only one of it is ever drawn. It stays while the device folds; going from everything to less, only its place does.
+  const nowOpen = useRef(open); nowOpen.current = open;
+  const panel: Part = { key: 'options', draw: out => out && nowOpen.current ? panelShown ? <i key="options" className="rl-gap" style={{ width: panelWidth }} /> : null : <div key="options" ref={options} inert={out} className={`rl-options${meridian ? ' bars meridian' : ''}`} hidden={!panelShown} style={{ width: panelWidth }}><RackCells.Provider value={meridian ? { ...cells, scope: `rl-${id}-panel-`, rail: undefined } : cells}>{id !== 'layer' && !meridian && <h4>Options</h4>}{children}</RackCells.Provider></div> };
   const faceWidth = Math.round(all ? Math.max(each, 160) : column);
-  const pictured = picture && (all || face) && <div className="rl-col rl-face" style={{ width: faceWidth, '--glass': picture.glass } as CSSProperties}><FaceView face={picture} layer={layer} device={id} w={faceWidth} h={Math.round(Math.min(236, faceWidth * (picture.wide ? .5 : 1.15)))} edit={edit} onStart={onStart} onEnd={onEnd} /></div>;
-  const accent = accentOf(layer, id), row = Math.max(0, free) < 132;
+  const pictured: Part[] = picture && (all || face) ? [{ key: 'face', draw: out => <div key="face" className="rl-col rl-face" inert={out} style={{ width: faceWidth, '--glass': picture.glass } as CSSProperties}><FaceView face={picture} layer={layer} device={id} w={faceWidth} h={Math.round(Math.min(236, faceWidth * (picture.wide ? .5 : 1.15)))} edit={edit} onStart={onStart} onEnd={onEnd} /></div> }] : [];
+  const accent = accentOf(layer, id), row = Math.max(0, free) < 132, inAll = [...row ? mains : [], ...waits, panel, ...pictured];
+  const parts = useLeaving(!open ? [] : all ? [...row ? [] : mains, { key: 'all', draw: out => <Scroller key="all" leaving={out} width={row ? width - 28 : free}>{inAll.map(p => p.draw(out))}</Scroller> }] : [...mains, ...waits, panel, ...pictured], glide);
 
   return <section data-device={id} className={`rl ${open ? all ? 'wide' : 'open' : 'strip'}${selected ? ' picked' : ''}${muted ? ' muted' : ''}${dimmed ? ' dimmed' : ''}${swapping ? ' swapping' : ''}${carried === null ? '' : ' carried'}${src ? ' src' : ''}${pick ? ' mapping' : ''}`} aria-label={name}
     style={{ width, '--dev': accent, transform: carried === null ? undefined : `translateX(${carried}px)` } as CSSProperties}
@@ -137,16 +142,16 @@ export function RailDevice(props: RailDeviceProps) {
       <button type="button" className="rk-name" aria-expanded={open} title={[name, effect?.description, open ? 'Press to fold' : 'Press to open', onGrab ? 'Drag to change the order' : ''].filter(Boolean).join(' · ')} aria-keyshortcuts={onNudge ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined} onPointerDown={onGrab} onClick={onName}><span>{name}</span></button>
       {!open && amount && <><div className="rk-upright" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={amount.d} value={value} usual={amount.usual} read={unitsOf(amount.d).show(value)} label={`${name} amount`} disabled={held || readOnly?.(amount.d)} title={held ? 'Moving by itself now' : 'Drag up or down · double-click for its usual amount, or for 0'} onChange={setAmount} onDoubleClick={() => { onStart(); setAmount(pressed.current ? 0 : amount.usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>
         <output>{moving ? <Icon name="wave" size={12} /> : Math.round(value / amount.d.max * 100)}</output></>}
-      {open && more && <button type="button" className={`rk-more${changed ? ' changed' : ''}`} aria-pressed={all} aria-label={all ? `Show ${name} small` : `Every setting of ${name}`} title={all ? 'Close' : hidden.length ? `${hidden.length} more setting${hidden.length > 1 ? 's' : ''}` : 'More'} onClick={() => onAll(!all)}>All{hidden.length > 0 && <small>+{hidden.length}</small>}</button>}
+      {open && more && <button type="button" className={`rk-more${changed ? ' changed' : ''}`} aria-pressed={all} aria-label={all ? `Show ${name} small` : `Every setting of ${name}`} title={all ? 'Show less' : hidden.length ? `${hidden.length} more setting${hidden.length > 1 ? 's' : ''}${changed ? ', some of them changed' : ''}` : 'Show more'} onClick={() => onAll(!all)}><Icon name="expand" size={14} /></button>}
       {open && <button type="button" className="rl-dots" aria-label={`${name}: more`} aria-haspopup="menu" title="More" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); onMenu(box.left, box.top - 4); }}><Icon name="more" size={14} /></button>}
       {tools && <button type="button" className="rl-solo" aria-pressed={soloed} aria-label={`Solo ${name}`} title={`${soloTitle} · S`} onClick={tools.solo}>S</button>}
     </header>
-    {open && <div className="rl-body">{!(all && row) && body}{all ? <Scroller width={row ? width - 28 : free}>{row && body}{waits}{panel}{pictured}</Scroller> : <>{waits}{panel}{pictured}</>}</div>}
+    {parts.length > 0 && <div className="rl-body">{parts}</div>}
   </section>;
 }
 
 /** Columns that may run on past the edge: the wheel moves them, and the last one fades while more follow. */
-export function Scroller({ width, children }: { width: number; children: ReactNode }) {
+export function Scroller({ width, leaving, children }: { width: number; leaving?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null), [ends, setEnds] = useState('');
   const look = () => { const el = box.current!; setEnds(`${el.scrollLeft > 2 ? ' past' : ''}${el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? ' on' : ''}`); };
   useLayoutEffect(look);
@@ -156,5 +161,5 @@ export function Scroller({ width, children }: { width: number; children: ReactNo
     const seen = new ResizeObserver(look); seen.observe(el); for (const child of el.children) seen.observe(child);
     return () => { el.removeEventListener('wheel', wheel); seen.disconnect(); };
   }, []);
-  return <div ref={box} className={`rl-more${ends}`} style={{ width }} onScroll={look}>{children}</div>;
+  return <div ref={box} className={`rl-more${ends}`} inert={leaving} style={{ width }} onScroll={look}>{children}</div>;
 }

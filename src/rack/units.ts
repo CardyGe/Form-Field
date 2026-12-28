@@ -37,3 +37,12 @@ export function unitsOf(d: Of): Units {
       return Math.min(d.max, Math.max(d.min, d.step === 1 ? Math.round(s.from(n)) : Number(s.from(n).toFixed(7))));
     } };
 }
+/** A setting of a screen's own, as Camera's are: one in seconds or degrees says so, the rest read as a layer's do. */
+export function plainUnits(d: Omit<Of, 'key'> & { unit?: string }): Units {
+  if (!d.unit) return unitsOf({ ...d, key: '' });
+  const plain = (value: number) => String(Number(value.toFixed(d.step >= 1 ? 0 : d.step >= .1 ? 1 : 2)) + 0);
+  return { plain, show: value => plain(value) + d.unit, parse: text => {
+    const bare = text.trim().replace(/[s°]$/, '').replace(/[−–]/, '-').replace(',', '.').trim(), n = bare ? Number(bare) : NaN;
+    return Number.isFinite(n) ? Math.min(d.max, Math.max(d.min, d.step >= 1 ? Math.round(n) : n)) : null;
+  } };
+}

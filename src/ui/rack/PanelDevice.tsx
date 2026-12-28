@@ -1,6 +1,8 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { DeviceId } from '../../rack/dials';
 import { RAIL } from '../../rack/room';
+import { Icon } from '../LayerControls';
+import { useLeaving } from './glide';
 import { Scroller } from './RailDevice';
 
 /** One control of a device that is not a layer's setting: the shape's, or a Camera look's. */
@@ -13,10 +15,10 @@ export interface PanelSize { first: number; all: number }
 /** Settings that belong together, under their name. `extra`: seldom touched, so they wait behind All. Untitled where its device already says it. */
 export function Group({ title, extra, untitled, children }: { title: string; extra?: boolean; untitled?: boolean; children: ReactNode }) { return <section className={`rk-sec${extra ? ' rk-extra' : ''}`} data-group={title}>{!untitled && <h4>{title}</h4>}{children}</section>; }
 
-interface Props { spec: PanelSpec; open: boolean; /** What waits is on show, because a hand asked or because there is room. */ all: boolean; pressed: boolean; size?: PanelSize; column: number; width: number; selected: boolean; onSize(size: PanelSize): void; onSelect(): void; onName(): void; onAll(on: boolean): void }
+interface Props { spec: PanelSpec; /** What changes now slides. */ glide: boolean; open: boolean; /** What waits is on show, because a hand asked or because there is room. */ all: boolean; pressed: boolean; size?: PanelSize; column: number; width: number; selected: boolean; onSize(size: PanelSize): void; onSelect(): void; onName(): void; onAll(on: boolean): void }
 
-export function RailPanel({ spec, open, all, pressed, size, column, width, selected, onSize, onSelect, onName, onAll }: Props) {
-  const body = useRef<HTMLDivElement>(null), room = width - RAIL.rail, told = useRef(onSize);
+export function RailPanel({ spec, glide, open, all, pressed, size, column, width, selected, onSize, onSelect, onName, onAll }: Props) {
+  const body = useRef<HTMLDivElement>(null), room = width - RAIL.rail, told = useRef(onSize), columns = Math.max(1, Math.round(room / column)), had = useRef(columns);
   told.current = onSize;
   // Counted at the narrowest a column gets, so its width never changes how many there are, and only when what is in it changes.
   useLayoutEffect(() => {
@@ -25,9 +27,9 @@ export function RailPanel({ spec, open, all, pressed, size, column, width, selec
     const count = (extras: boolean) => { el.classList.toggle('all', extras); return Math.max(1, Math.ceil((el.scrollWidth - 12) / RAIL.least)); };
     const fit = () => {
       const kept = el.getAttribute('style') ?? '', shown = el.classList.contains('all');
-      el.style.cssText = `width:${RAIL.least}px;column-width:${RAIL.least - 20}px`;
+      el.style.cssText = `transition:none;width:${RAIL.least}px;column-width:${RAIL.least - 20}px`;
       const first = count(false), whole = el.querySelector('.rk-extra') ? count(true) : first;
-      el.classList.toggle('all', shown); el.setAttribute('style', kept);
+      el.classList.toggle('all', shown); el.setAttribute('style', `${kept};transition:none`); void el.offsetWidth; el.setAttribute('style', kept); // back at once, not sliding there
       told.current({ first, all: Math.max(first, whole) });
     };
     fit();
@@ -35,11 +37,15 @@ export function RailPanel({ spec, open, all, pressed, size, column, width, selec
     return () => seen.disconnect();
   }, [open, spec.id]);
   const more = pressed || !!size && (size.all > size.first && !all || Math.round(room / column) < size.first);
-  const content = <div ref={body} className={`rl-panel${all ? ' all' : ''}`} style={{ width: pressed ? Math.max(room, (size?.all ?? 1) * column) : room, columnWidth: Math.floor(column) - 20 }}>{spec.content}</div>;
+  // As many columns as before slide with their panel. More or fewer take their places at once: the text would run over and back.
+  const same = had.current === columns;
+  useEffect(() => { if (open) had.current = columns; });
+  const content = <div ref={body} className={`rl-panel${all ? ' all' : ''}`} style={{ width: pressed ? Math.max(room, (size?.all ?? 1) * column) : room, ...pressed ? { columnWidth: Math.floor(column) - 20 } : { columnCount: columns }, transition: same && !pressed ? undefined : 'none' }}>{spec.content}</div>;
+  const parts = useLeaving(open ? [{ key: 'body', draw: out => <div key="body" className="rl-body" inert={out}>{pressed ? <Scroller width={room}>{content}</Scroller> : content}</div> }] : [], glide);
   return <section data-device={spec.id} className={`rl panel ${open ? pressed ? 'wide' : 'open' : 'strip'}${selected ? ' picked' : ''}`} aria-label={spec.name} style={{ width, '--dev': spec.accent } as CSSProperties}
     onPointerDownCapture={onSelect} onFocusCapture={e => { if (e.target.matches(':focus-visible')) onSelect(); }}>
     <header><button type="button" className="rk-name" aria-expanded={open} title={`${spec.name} · ${open ? 'Press to fold' : 'Press to open'}`} onClick={onName}><span>{spec.name}</span></button>
-      {open && more && <button type="button" className="rk-more" aria-pressed={pressed} aria-label={pressed ? `Show ${spec.name} small` : `Every setting of ${spec.name}`} title={pressed ? 'Close' : 'More'} onClick={() => onAll(!pressed)}>All</button>}</header>
-    {open && <div className="rl-body">{pressed ? <Scroller width={room}>{content}</Scroller> : content}</div>}
+      {open && more && <button type="button" className="rk-more" aria-pressed={pressed} aria-label={pressed ? `Show ${spec.name} small` : `Every setting of ${spec.name}`} title={pressed ? 'Show less' : 'Show more'} onClick={() => onAll(!pressed)}><Icon name="expand" size={14} /></button>}</header>
+    {parts}
   </section>;
 }

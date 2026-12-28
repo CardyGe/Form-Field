@@ -20,6 +20,7 @@ import { STRATA_SHAPES } from '../rendering/strata';
 import { isLibrary, libraryLook, startValues, type LibraryControl, type LibraryKind, type LibrarySettings } from '../live/library';
 import { RING_TIERS } from '../core/rings';
 import { KALEIDOSCOPE_SYMMETRIES } from './kaleidoscope-controls';
+import { plainUnits } from '../rack/units';
 import { paletteAccent } from './rack/device-look';
 
 const POSE_CONTROLS: SignalKey[] = ['poseEcho', 'poseCount', 'poseSpacing', 'poseFill', 'poseBreak', 'poseGrow'];
@@ -30,12 +31,12 @@ type Update = (change: (value: LiveSettings) => LiveSettings) => void;
 export type ReactFor = (target: string) => Omit<ComponentProps<typeof ReactTo>, 'label'>;
 
 /** A slider's number: click to type one. Enter or leaving keeps it, Escape does not. */
-function SliderValue({ label, value, min, max, step, text, disabled, onChange }: { label: string; value: number; min: number; max: number; step: number; text: string; disabled: boolean; onChange: (value: number) => void }) {
+function SliderValue({ label, text, parse, disabled, onChange }: { label: string; text: string; parse: (text: string) => number | null; disabled: boolean; onChange: (value: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null), cancelled = useRef(false);
   const commit = () => {
-    const typed = !cancelled.current && draft?.trim() ? Number(draft.replace(',', '.')) : NaN;
+    const typed = cancelled.current || draft === null ? null : parse(draft);
     cancelled.current = false; setDraft(null);
-    if (Number.isFinite(typed)) onChange(Math.min(max, Math.max(min, step >= 1 ? Math.round(typed) : typed)));
+    if (typed !== null) onChange(typed);
   };
   return <input className="live-value" aria-label={`${label} value`} inputMode="decimal" disabled={disabled} value={draft ?? text} onFocus={e => e.currentTarget.select()} onChange={e => setDraft(e.target.value)} onBlur={commit}
     onKeyDown={e => { if (e.key === 'Escape') cancelled.current = true; if (e.key === 'Escape' || e.key === 'Enter') e.currentTarget.blur(); }} />;
@@ -47,9 +48,9 @@ const SHORT: Record<string, string> = { 'Movement response': 'Movement', 'Ignore
 /** reset: what a double-click goes back to. */
 export function Slider({ label, short, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; /** What the bar says, where a heading says the rest. */ short?: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
   const toReset = () => { if (!disabled && value !== reset) onChange(reset); };
-  const share = (n: number) => (n - min) / (max - min) * 100, at = share(value), middle = min < 0 && max > 0 ? share(0) : 0;
+  const units = plainUnits({ min, max, step, unit }), share = (n: number) => (n - min) / (max - min) * 100, at = share(value), middle = min < 0 && max > 0 ? share(0) : 0;
   const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{short ?? SHORT[label] ?? label}</span>{shown ? <output>{shown}</output>
-    : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(step >= .1 && Math.abs(value * 10 - Math.round(value * 10)) < 1e-6 ? 1 : 2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
+    : <SliderValue label={label} text={units.show(value)} parse={units.parse} disabled={disabled} onChange={onChange} />}</span>
     <input aria-label={label} title={`${label} · double-click to reset${react ? ' · right-click to link' : ''}`} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
       style={{ '--from': `${Math.min(middle, at)}%`, '--to': `${Math.max(middle, at)}%` } as CSSProperties} /></div>;
   return react ? <div className="live-react-field" onContextMenu={e => askSetting(e, { key: label, label })}>{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;

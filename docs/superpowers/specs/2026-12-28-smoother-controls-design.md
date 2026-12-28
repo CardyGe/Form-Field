@@ -122,6 +122,7 @@ What a measurement can't tell: what you like, what a room full of people respond
 
 ## All
 
+- **Changed on Greg's word, 28 December: no more "All +16".** The button is an arrow (») that turns round when everything is open. How many settings wait is in its tooltip; a small dot on it says that one of those is changed, moves or is linked. This document still calls it All.
 - Every device with more to show, settings or a picture, has an **All** button on its rail, with the number waiting: +16. The number takes the device's colour when one of those is changed, moves or is linked. No All where nothing waits.
 - Main stays exactly where it is. The other effects fold and the rest opens to the right in named groups, the group with the strongest setting first. What most instruments share comes last, under **General**.
 - It scrolls sideways, with the wheel too. The last column in view is cut through and fades when more follow.
@@ -167,7 +168,7 @@ If even the rails don't fit (12 or more effects at 1280), the effects part scrol
 - The device's colour is in its light, dial arcs, slider fills and the number you hold. **My call:** Greg was shown coloured and grey fills and did not choose. The grey settings of 28 December came with boxes and title bars in colour; without those, coloured fills say which device you are on. One line in the stylesheet turns them grey.
 - Hanken Grotesk. Settings 12 px, dial names 11 px and nothing smaller. Names at least 4.5:1 against the panel. Everything you press is at least 28 px.
 - About 70 long names get shorter ones; the full name shows on hover.
-- A device slides open or shut in 180 ms and can be interrupted. Off when the Mac asks for less motion.
+- **Built 28 December, on Greg's word.** A device slides open or shut in 220 ms (`glide.ts`, `rail.css`): its settings fade while its edge closes over them, the others make room at the same time, and a press halfway turns it round from where it is. Only a hand on the rack does this: another layer, shape, screen or window size takes its place at once. Off when the Mac asks for less motion. A to D and Random gliding for 0.6 s is not built.
 
 ## The other screens
 
@@ -377,3 +378,11 @@ Greg: the language of Create goes to every section and the top; effects are stil
 - **Effects apart.** Each effect has a colour of its own, on its rail, its amount and lines, a tint of its panel, its dials, and its tile in the library while it is in use. No two effects share one; a test holds that.
 - **Folding.** A press on the instrument's name folds it to its rail and the effects take the room. It stays folded for that layer until the layer plays another instrument, and as shapes and looks are picked in Map and Camera. The dials still play it.
 - **What opens first in Map** is what the shape plays: Looks, Vary and Edit in Create are there.
+
+### Layers, words and numbers (Greg, 28 December)
+
+- **Layers.** A chip has a × ; the open list has a blending menu, an opacity slider that works, and the same ×; ⌫ and a right-click menu do it too. ⌘Z brings a layer back. A composition can be emptied: the rack then says to pick an instrument, and Export and Add to show wait for one. A look that plays on a shape keeps its last layer. Builds from before this cannot open a composition saved with no layers.
+- **Words.** Nothing on any screen can be highlighted but what is typed.
+- **Numbers.** Camera's sliders and dials and Perform's live dials read as Create's do: 100 is a full bar, and only counts, seconds, degrees and rates read as what they are. Kept values did not change.
+- **Messages** stand over the picture, above the controls along the foot.
+

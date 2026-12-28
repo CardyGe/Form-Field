@@ -1,7 +1,6 @@
 @layer legacy {
 /* The Perform screen: played in a dark room from a metre away. Large type, near-black surfaces, colour only where it means something. */
-.pf-shell { --pf-amber: var(--ff-accent); --pf-red: var(--ff-live); --pf-green: var(--ff-next); --pf-bg: var(--ff-bg); --pf-cell: var(--ff-panel); --pf-edge: var(--ff-line); --pf-cols: repeat(8, minmax(0, 1fr)) 176px; background: var(--pf-bg); user-select: none; -webkit-user-select: none; }
-.pf-shell input[type="search"], .pf-scene-name { user-select: text; -webkit-user-select: text; }
+.pf-shell { --pf-amber: var(--ff-accent); --pf-red: var(--ff-live); --pf-green: var(--ff-next); --pf-bg: var(--ff-bg); --pf-cell: var(--ff-panel); --pf-edge: var(--ff-line); --pf-cols: repeat(8, minmax(0, 1fr)) 176px; background: var(--pf-bg); }
 .pf-shell .app-header { background: var(--pf-bg); }
 
 .pf-health { margin-left: auto; display: flex; align-items: center; gap: 10px; -webkit-app-region: no-drag; }

@@ -1594,10 +1594,10 @@ export function validateProject(input: unknown): Project {
   hex(project.background, 'background'); boolean(project.transparent, 'transparent');
   if (own(project, 'highlights')) choice(project.highlights, ['soft', 'exact'] as const, 'highlights');
   if (own(project, 'tileEdges')) boolean(project.tileEdges, 'tileEdges');
-  if (!Array.isArray(project.layers) || project.layers.length < 1 || project.layers.length > 4) fail('layers', 'must contain between one and four layers.');
+  if (!Array.isArray(project.layers) || project.layers.length > 4) fail('layers', 'must contain no more than four layers.');
   // Layers from retired effect families are dropped so older films still open.
   const kept = (project.layers as unknown[]).filter(layer => !RETIRED_KINDS.includes((layer as { kind?: string } | null)?.kind as string));
-  if (!kept.length) fail('layers', 'only uses effects that have been retired (Caustic Atlas, Magnetic Skin, Holographic Loom, Crystal Reef, Prism Cathedral, Volumetric Veils, Velvet Currents).');
+  if (project.layers.length && !kept.length) fail('layers', 'only uses effects that have been retired (Caustic Atlas, Magnetic Skin, Holographic Loom, Crystal Reef, Prism Cathedral, Volumetric Veils, Velvet Currents).');
   const layers = kept.map((layer,i)=>validateLayer(layer,i,project.schemaVersion as 1|2));
   if(layers.some(l=>l.kind==='livingink'&&l.params.inkMode===2)&&(project.duration as number)>60)fail('duration','must be at most 60 seconds for evolving pigment.');
   if (new Set(layers.map((layer) => layer.id)).size !== layers.length) fail('layers', 'contains duplicate layer IDs.');
