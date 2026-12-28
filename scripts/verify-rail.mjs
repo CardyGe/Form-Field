@@ -29,6 +29,8 @@ const loose = new Map(), wheels = new Map(), note = (map, key, name) => map.set(
 
 try {
   await size(1512, 900);
+  // What stands past the panel's edge is under its neighbour, where nobody can reach it.
+  const spills = device => page.locator(`#device-rack [data-device="${device}"] .rl-options`).evaluateAll(([el]) => { if (!el?.getClientRects().length) return 0; const edge = el.getBoundingClientRect().right; return Math.max(0, ...[...el.querySelectorAll('*')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(e => Math.round(e.getBoundingClientRect().right - edge))); });
   if (what === 'keys') {
     const jobs = [...kinds.filter(k => k !== 'meridian').map(kind => ['src', model.createLayer(kind), kind]), ...model.FINISH_EFFECTS.map(e => { const base = model.createLayer('surface'); return [e.id, model.addFinishEffect(base, e, model.visibleParameterDefinitions(base)), e.label]; })].filter((_, i) => i % parts === part);
     for (const [device, start, name] of jobs) for (const [mode, layer] of modes(start, device)) {
@@ -37,6 +39,7 @@ try {
       if (await more.count()) { await more.click(); await page.waitForTimeout(60); }
       const { keys, numbers, loose: also, empty } = await drawn(device), want = defsOf(await rack.layer(), device), missing = want.filter(k => !keys.includes(k)), twice = keys.filter((k, i) => keys.indexOf(k) !== i), extra = keys.filter(k => !want.includes(k) && !k.startsWith('@'));
       if (missing.length || twice.length || extra.length || empty) bad.push(`${name} · ${mode}: missing [${missing}] twice [${twice}] more [${extra}] empty ${empty}`);
+      const past = await spills(device); if (past) bad.push(`${name} · ${mode}: Options runs ${past} px past its own edge`);
       for (const x of new Set(also)) note(loose, `${name}: ${x}`, mode);
       if (errors.length) { bad.push(`${name} · ${mode}: ${errors.splice(0).join(' ')}`); }
       if (mode === 'start') await page.locator(`#device-rack [data-device="${device}"]`).screenshot({ path: `${out}/all-${device === 'src' ? layer.kind : device}.png` });
@@ -139,6 +142,14 @@ try {
       const inside = await page.evaluate(() => ['.rk-box', '[data-device="src"]', '.rl-add', '[data-device="layer"]'].map(s => { const b = document.querySelector(`#device-rack ${s}`).getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1; })); assert.deepEqual(inside, [true, true, true, true]);
       const last = page.locator('#device-rack .rl-effects > .rl').last(); await last.scrollIntoViewIfNeeded(); const b = await last.boundingBox(); assert.ok(b.x + b.width <= 1280, 'the last one can be reached'); await page.screenshot({ path: `${out}/thirteen.png` });
       await last.locator('.rk-name').click(); await page.waitForTimeout(120); assert.ok(await last.evaluate(e => e.classList.contains('open') && e.getBoundingClientRect().right <= innerWidth), 'it opens, in sight'); await page.screenshot({ path: `${out}/thirteen-open.png` }); await size(1512, 900);
+    });
+    await check('Meridian and Layer: All holds the whole of their panels, the deep settings too', async () => {
+      for (const width of [1280, 1512]) {
+        await size(width, width === 1280 ? 720 : 900); await put(fresh(model.createLayer('meridian'))); const src = page.locator('#device-rack [data-device="src"]'); await src.locator('.rk-more').click(); await page.waitForTimeout(80); assert.equal(await spills('src'), 0);
+        await src.locator('.m-deep > summary').click(); await src.locator('.m-group-toggle').first().click(); await page.waitForTimeout(150); assert.equal(await spills('src'), 0);
+        const deep = src.locator('.m-group-body').first(); await deep.scrollIntoViewIfNeeded(); assert.ok(await deep.locator('.parameter, .stacked-label').count() > 3); assert.ok(await deep.isVisible());
+        const layer = page.locator('#device-rack [data-device="layer"]'); await layer.locator('.rk-name').click(); await layer.locator('.rk-more').click(); await page.waitForTimeout(80); assert.equal(await spills('layer'), 0);
+      }
     });
     await check('the wheel moves an open All sideways', async () => {
       await put(fresh(model.createLayer('morphogen'))); await size(1280, 720); await page.locator('[data-device="src"] .rk-more').click(); const more = page.locator('[data-device="src"] .rl-more'), b = await more.boundingBox(); await page.mouse.move(b.x + 40, b.y + 60); await page.mouse.wheel(0, 200); await page.waitForTimeout(150); assert.ok(await more.evaluate(e => e.scrollLeft) > 50); await size(1512, 900);

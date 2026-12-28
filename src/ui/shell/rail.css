@@ -135,15 +135,27 @@
 
   /* ---- what has no slider ---- */
   .rl-options { flex: none; height: 100%; padding: 0 10px; border-left: 1px solid var(--ground); columns: 180px auto; column-gap: 20px; column-fill: auto; overflow: visible; }
-  .rl-options[hidden], .rl-options details:not(:has(input, button, select, textarea, p, img)) { display: none; }
+  .rl-options[hidden], .rl-options details:not(.m-deep, :has(input, button, select, textarea, p, img)) { display: none; }
   .rl-options .rl-part { break-inside: auto; } .rl-options h4 { break-after: avoid; }
   .rl-options > *, .rl-part > * { break-inside: avoid; }
   .rl-options :is(.control-section, details, fieldset) { margin: 0; padding: 0; border: 0; }
   .rl-options p { margin: 0 0 6px; color: var(--name); font-size: 11px; line-height: 15px; }
   .rl-options :is(.stacked-label, .background-color, .checkbox-row) { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; text-align: left; margin: 0; color: var(--name); font-size: 12px; }
-  .rl-options .stacked-label > :is(select, input) { flex: none; width: auto; max-width: 62%; height: 28px; min-height: 0; margin: 0; }
+  .rl-options .stacked-label > :is(select, input) { flex: 0 1 auto; min-width: 0; width: auto; max-width: 62%; height: 28px; min-height: 0; margin: 0; }
   .rl-options .seed-row { margin: 0; min-height: 34px; } .rl-options .seed-row label { flex: 1; min-width: 0; color: var(--name); } .rl-options .seed-row input { flex: 1; min-width: 0; width: 0; } .rl-options .seed-row button { flex: none; width: 28px; min-width: 28px; height: 28px; min-height: 28px; }
   .rl-options .projection-help { display: none; }
+  /* The name on the left and its box on the right, like every other setting. */
+  .rl-options .checkbox-row { flex-direction: row-reverse; }
+  .rl[data-device="layer"] .rl-options { columns: 126px auto; column-gap: 14px; }
+  .rl[data-device="layer"] .rl-options .stacked-label { white-space: nowrap; }
+  .rl[data-device="layer"] .rl-options .stacked-label > select { max-width: none; padding: 0 16px 0 4px; }
+  .rl[data-device="layer"] .rl-options h4 + input { width: 100%; height: 28px; margin: 3px 0; }
+  /* Meridian's own panel: its eight faders are the first eight dials and rows already. */
+  .rl-options.meridian { padding: 8px 10px 4px; columns: 168px auto; column-gap: 16px; }
+  .rl-options.meridian :is([aria-label="Macros"], .m-music-note, .m-pad kbd) { display: none; }
+  .rl-options.meridian :is(.m-pad, .m-pad:nth-child(n+5)) { grid-column: span 4; height: 32px; }
+  .rl-options.meridian .m-heading { break-after: avoid; }
+  .rl-options.meridian :is(.m-seed, .m-pad, .m-guard, .m-heading) { break-inside: avoid; }
   /* What a limit has to say stands at the foot, so it moves nothing when it speaks. */
   .rl-options { position: relative; } .rl-options .limit-note { position: absolute; inset: auto 10px 4px; }
   .rl-options .image-settings img { max-width: 100%; max-height: 120px; }

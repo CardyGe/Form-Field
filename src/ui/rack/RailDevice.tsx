@@ -91,10 +91,13 @@ export function RailDevice(props: RailDeviceProps) {
     if (!el) return;
     setHas(!!el.querySelector(SOMETHING));
     if (!all && !besides) return;
-    const fit = () => { el.style.width = '0'; const wide = Math.max(besides && !all ? 0 : 200, el.scrollWidth); el.style.width = `${besides && !all ? column : wide}px`; setAcross(now => Math.abs(now - wide) < 1 ? now : wide); };
+    // As wide as one column, the rest run on past it, each as wide as the first: that is what there is to make room for.
+    const fit = () => { const style = getComputedStyle(el), edge = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight); el.style.width = `${besides && !all ? column : parseFloat(style.columnWidth) + edge + 1}px`; const over = el.scrollWidth > el.clientWidth + 1, wide = over ? Math.ceil(el.scrollWidth + edge / 2) + 2 : el.offsetWidth; el.style.width = `${besides && !all ? column : wide}px`; setAcross(now => Math.abs(now - wide) < 1 ? now : wide); };
     fit();
     const seen = new ResizeObserver(fit); for (const child of el.querySelectorAll('details, fieldset, img')) seen.observe(child);
-    return () => seen.disconnect();
+    // Meridian's panel opens and shuts its groups by itself.
+    const grown = new MutationObserver(fit); grown.observe(el, { childList: true, subtree: true });
+    return () => { seen.disconnect(); grown.disconnect(); };
   });
   // What only All has, whether it is open or not. Meridian's panel has the rest of its settings.
   const hidden = open ? meridian ? defs.map(d => d.key).filter(key => !mine.has(key)) : [...columns.slice(shown).flatMap(c => c.places.flatMap(p => p.keys)), ...waiting.slice(extra).flatMap(c => c.flatMap(g => g.keys))] : [];
