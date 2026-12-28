@@ -1085,7 +1085,7 @@ try {
     let during = before; for (let i = 0; i < 80 && during > before * .75; i++) { await sleep(100); during = await light(); }
     await studio.screenshot({ path: path.join(out, 'live-card-effect-on.png') });
     assert.ok(during < before * .75, `the wall did not darken: ${before} to ${during}`);
-    await studio.locator('#device-rack [data-device="colour"]').hover(); await studio.getByRole('button', { name: 'Remove Colour', exact: true }).click();
+    await studio.getByRole('button', { name: 'Colour: more', exact: true }).click(); await studio.getByRole('menuitem', { name: /^Remove/ }).click();
     let after = during; for (let i = 0; i < 50 && after < before * .85; i++) { await sleep(100); after = await light(); }
     assert.ok(after > before * .85, `the wall did not come back: ${before}, ${during}, ${after}`);
   });
@@ -1098,7 +1098,7 @@ try {
   });
 
   // Map sound pass: the Look tab's own settings, its ∿, the Show popover and the strip.
-  const effectSlider = () => studio.locator('#device-rack [data-device="src"] .parameter:has(.param-link-button) input[type="range"]:visible').first();
+  const effectSlider = () => studio.locator('#device-rack [data-device="src"] .rl-row:has(.param-link-button) input[type="range"]:visible').first();
   await check('a Look-tab slider moved with the output open changes the effect without preparing it again, as one undo step', async () => {
     await clearStage();
     await tool('Rectangle'); await dragOn([.2, .2], [.5, .5]);
@@ -1130,7 +1130,7 @@ try {
 
   await check('∿ on an Effect setting, with the test beat, moves that setting on the wall', async () => {
     await openSection(studio, 'effect');
-    const row = studio.locator('#device-rack [data-device="src"] .parameter:has(.param-link-button):visible').first();
+    const row = studio.locator('#device-rack [data-device="src"] .rl-row:has(.param-link-button):visible').first();
     await row.click({ button: 'right' }); await studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await studio.getByRole('menuitem', { name: 'Sound', exact: true }).click();
     await reactReady();
@@ -1144,7 +1144,7 @@ try {
 
   await check('a setting that only changes by restarting has Link greyed in its menu, with the reason', async () => {
     const device = await openDevice(studio, 'src', { all: true });
-    await studio.locator('#device-rack [data-device="src"] .parameter:has(.react-to.disabled):visible').first().click({ button: 'right' });
+    await studio.locator('#device-rack [data-device="src"] .rl-row:has(.react-to.disabled):visible').first().click({ button: 'right' });
     const link = studio.getByRole('menuitemcheckbox', { name: /^Link to sound/ });
     assert.ok(await link.isDisabled(), 'Link is offered'); assert.match(await link.getAttribute('title'), /restarts the effect/);
     await studio.keyboard.press('Escape'); await device.locator('.rk-more').click();
@@ -1456,13 +1456,13 @@ try {
     const least = { VHS: [7, 0], Dropout: [4, 1], CRT: [7, 2], 'JPEG damage': [5, 0], Databend: [5, 2], 'Pixel sort': [6, 2], Strata: [7, 1] };
     for (const name of names) {
       const settings = await openDevice(studio, IDS[name], { all: true }), [sliders, choices] = least[name];
-      const selects = settings.locator('select'), ranges = settings.locator('input[type="range"]'), numbers = settings.locator('input[type="number"]');
+      const selects = settings.locator('select'), ranges = settings.locator('input[type="range"], .rl-amount [role=slider]'), numbers = settings.locator('.rl-num');
       assert.ok(await selects.count() >= choices, `${name} shows its ${choices} choices (found ${await selects.count()} in ${await settings.evaluate(e => e.className + e.innerText)})`);
       assert.ok(await ranges.count() >= sliders, `${name} shows its ${sliders} sliders (found ${await ranges.count()})`);
-      assert.ok(await numbers.count() >= sliders, `${name} shows a number box for each of its ${sliders} sliders (found ${await numbers.count()})`);
+      assert.ok(await numbers.count() >= sliders - 1, `${name} shows a number box for each of its ${sliders} sliders but the amount (found ${await numbers.count()})`);
       if (name === 'Pixel sort') assert.ok(await settings.getByRole('switch').count() >= 2, 'Pixel sort shows its 2 switches');
       for (const [what, list] of [['choice', selects], ['slider', ranges], ['number box', numbers], ['switch', settings.getByRole('switch')]]) {
-        const open = await list.evaluateAll(all => all.filter(e => !(e.disabled || !!e.closest('fieldset:disabled'))).map(e => e.getAttribute('aria-label') || e.tagName));
+        const open = await list.evaluateAll(all => all.filter(e => !(e.disabled || e.getAttribute('aria-disabled') === 'true' || !!e.closest('fieldset:disabled'))).map(e => e.getAttribute('aria-label') || e.tagName));
         assert.deepEqual(open, [], `${name} has a ${what} that is not disabled while locked: ${open.join(', ')}`);
       }
     }

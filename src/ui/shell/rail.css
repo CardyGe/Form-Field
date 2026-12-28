@@ -100,7 +100,7 @@
  .rl-rack .rk-box[style*="--dev"] > header { background: var(--spine); color: #0c0b0a; }
   .rl-rack .rk-box[style*="--dev"] > header .rk-word:not([aria-pressed="true"]) { color: #0c0b0a !important; }
   .rl-rack .rk-box .rk-word { flex: none; height: 28px; padding: 0 8px; color: var(--rl-name) !important; font-size: 12px; }
-  .rl-rack .rk-box .rk-word:hover:not(:disabled) { background: none !important; color: var(--ff-text) !important; }
+  .rl-rack .rk-box .rk-word:hover:not(:disabled, [aria-pressed="true"]) { background: none !important; color: var(--ff-text) !important; }
   .rl-rack .rk-box .rk-word[aria-pressed="true"] { background: var(--ff-text) !important; color: var(--rl-ground) !important; border-radius: 3px; }
   .rl-rack .rk-dials { flex: 1; padding: 5px 4px 0; }
   :is(.rl-rack, .macro) .rk-dial { gap: 0; padding: 0; justify-content: flex-start; background: none; border-radius: 4px; }
@@ -229,6 +229,7 @@
   .rl-panel .map-name > .map-field { flex: 1; min-width: 0; height: 28px; padding: 0; font-size: 0; }
   .rl-panel .map-name > .map-field > input { margin: 0; text-align: left; }
   .rl-panel .map-colour, .rl-panel .map-colour input { display: block; flex: none; width: 28px; height: 28px; padding: 0; border: 0; }
+  .rl-panel .map-content-card { background: none; }
   .rl-panel .map-content-top { display: flex; align-items: center; gap: 8px; height: 34px; margin: 0; padding: 0; break-inside: avoid; }
   .rl-panel .map-content-top strong { min-width: 0; overflow: hidden; color: var(--ff-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .rl-panel .map-content-thumb { flex: none; width: 48px; height: 27px; border: 0; border-radius: 2px; }

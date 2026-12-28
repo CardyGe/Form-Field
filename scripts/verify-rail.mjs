@@ -137,6 +137,12 @@ try {
       assert.equal(await page.locator('.rk-box header strong').innerText(), 'LED wall'); assert.ok((await row(key, 'led').locator('.cell-pick').innerText()) !== ''); assert.equal(await page.locator('.rk-box footer.target').count(), 1);
       await page.getByRole('button', { name: 'Done' }).click(); await page.evaluate(() => localStorage.removeItem('formfield-dial-sets-v1'));
     });
+    await check('a press on its name folds the instrument, its settings and dials stay as they were, the effects take the room; the next press opens it', async () => {
+      const base = model.createLayer('cathedral'); let l = base; for (const id of ['mirror', 'glow', 'neon', 'led']) l = model.addFinishEffect(l, model.FINISH_EFFECTS.find(e => e.id === id), model.visibleParameterDefinitions(l)); await put(fresh(l)); await page.waitForTimeout(100);
+      const src = page.locator('[data-device="src"]'), wide = async () => (await src.boundingBox()).width, open = () => page.locator('#device-rack .rl-effects [data-device]:not(.strip)').count(), was = await text(), before = await wide(), some = await open();
+      await src.locator('.rk-name').click(); await page.waitForTimeout(150); assert.ok(await wide() <= 60, `it is ${await wide()} px wide`); assert.equal(await src.locator('.rl-row:visible').count(), 0); assert.ok(await open() >= some); assert.equal(await text(), was);
+      await src.locator('.rk-name').click(); await page.waitForTimeout(150); assert.equal(await wide(), before); assert.equal(await open(), some); assert.equal(await text(), was);
+    });
     await check('13 effects at 1280: they scroll, the rest stays, and a press opens one', async () => {
       await size(1280, 720); let l = model.createLayer('agate'); const ids = ['mirror', 'led', 'vhs', 'crt', 'print', 'glow', 'neon', 'polar', 'tone', 'key', 'sort', 'rain', 'tiles']; for (const id of ids) l = model.addFinishEffect(l, model.FINISH_EFFECTS.find(e => e.id === id), model.visibleParameterDefinitions(l)); await put(fresh(l));
       const inside = await page.evaluate(() => ['.rk-box', '[data-device="src"]', '.rl-add', '[data-device="layer"]'].map(s => { const b = document.querySelector(`#device-rack ${s}`).getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1; })); assert.deepEqual(inside, [true, true, true, true]);

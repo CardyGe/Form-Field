@@ -181,7 +181,7 @@ function LiveSource({ map, s, update, locked, live, reactFor }: { map: Map; s: L
 }
 
 const NO_LAYER = { ...createLayer('graphic'), palette: [] as string[] }, NO_LINK: ReadonlySet<number> = new Set();
-const OPENING = ['src', 'look', 'shape', 'picture', 'plays', 'source', 'sound'];
+const OPENING = ['plays', 'src', 'look', 'effects', 'shape', 'picture', 'source', 'sound'];
 const nothing = () => {};
 
 /** Map's devices along the foot of the window: what the chosen shape plays, that instrument and its effects, then where the picture sits, the shape itself, and what makes it move. */

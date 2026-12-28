@@ -35,7 +35,7 @@ export interface DeviceRackProps {
   /** Whether effects can go on it. */ chain?: boolean;
   /** Create's settings of the layer: what it moves, transform, mask, output, background. Null: it ends in a device of the screen's own. */ panels: FinishPanel[] | null; /** Create: what can be done with the layer, and Vary for the instrument. */ layerMenu?: MenuEntry[]; onVary?(): void;
   /** The screen's own devices, before the instrument and after the effects. */ before?: PanelSpec[]; after?: PanelSpec[];
-  /** Which devices open first where there is no room for all of them. */ opening?: DeviceId[];
+  /** Which devices open first where there is no room for all of them; `effects` is every effect. */ opening?: DeviceId[];
   /** Dials that are not the app's own sets, and where a changed one is kept. */ sets?: DialSets; onDial?(kind: string, dial: number, to: Dial): boolean;
   /** The dials the MIDImix plays. Perform has its own for the zones. */ dialBox?: boolean;
   locked?: boolean; extra?(d: ParameterDefinition): ReactNode; readOnly?(d: ParameterDefinition): boolean;
@@ -71,13 +71,13 @@ export const effectsIn = (layer: Layer, definitions: readonly ParameterDefinitio
 const foldedBy = new Map<string, Set<DeviceId>>();
 const foldsOf = (name: string) => { const kept = foldedBy.get(name) ?? new Set<DeviceId>(); foldedBy.set(name, kept); return kept; };
 
-export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasLayerBelow, edit, onStart, onEnd, animate, source, chain = true, panels, layerMenu = [], onVary, before = NONE, after = NONE, opening = ['src', 'layer'], sets: ownSets, onDial, dialBox = true, locked = false, extra, readOnly, editor = null, onCloseEditor = () => {}, onCompare, show }: DeviceRackProps) {
+export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasLayerBelow, edit, onStart, onEnd, animate, source, chain = true, panels, layerMenu = [], onVary, before = NONE, after = NONE, opening = ['src', 'effects', 'layer'], sets: ownSets, onDial, dialBox = true, locked = false, extra, readOnly, editor = null, onCloseEditor = () => {}, onCompare, show }: DeviceRackProps) {
   const { device, solo: aloneHere, sets: kept, pins, assigning } = useRack(), swapping = useSwapping(), sets = ownSets ?? kept, create = place === 'create', solo = create ? aloneHere : null;
   const effects = useMemo(() => chain ? effectsIn(layer, definitions, sets, !!source, create) : [], [chain, !!source, layer, definitions, sets]);
   const specs = useMemo(() => new Map([...before, ...after].map(p => [p.id, p])), [before, after]);
   const ids: DeviceId[] = rackIds(before, !!source, effects.map(e => e.id), !!panels, after), at = ids.includes(device) ? device : mainOf(ids), played = playedOf(ids, at, [...before, ...after]);
   const folded = foldsOf(create ? `${scope} ${layer.kind}` : place);
-  const firstOpen = () => (create ? effects.map(e => e.id) : [...opening.slice(0, 1), ...effects.map(e => e.id), ...opening.slice(1)]).filter(id => !folded.has(id));
+  const firstOpen = () => (create ? effects.map(e => e.id) : opening.flatMap(id => id === 'effects' ? effects.map(e => e.id) : [id])).filter(id => !folded.has(id));
   const [recent, setRecent] = useState<DeviceId[]>(firstOpen), [panelSizes, setPanelSizes] = useState<Record<DeviceId, PanelSize>>({}), [wide, setWide] = useState<DeviceId | null>(null);
   const [mapping, setMapping] = useState<number | null>(null), [menu, setMenu] = useState<{ x: number; y: number; label: string; entries: MenuEntry[] } | null>(null);
   const root = useRef<HTMLElement>(null), [width, setWidth] = useState(() => window.innerWidth);

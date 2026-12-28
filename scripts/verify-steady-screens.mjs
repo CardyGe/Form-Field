@@ -37,7 +37,7 @@ try {
     await page.getByRole('button', { name: 'Rectangle', exact: true }).click(); const b = await stage.boundingBox(), at = (x, y) => [b.x + x * b.width, b.y + y * b.height];
     await page.mouse.move(...at(.25, .25)); await page.mouse.down(); await page.mouse.move(...at(.4, .4), { steps: 5 }); await page.mouse.move(...at(.6, .6), { steps: 5 }); await page.mouse.up(); await page.getByRole('button', { name: 'Select', exact: true }).click();
     await devices('map grid'); await r.shot('map');
-    await page.getByRole('button', { name: 'Looks', exact: true }).click(); const tile = page.locator('aside.lib .lib-item').nth(1); console.log('look', await tile.getAttribute('data-look')); await tile.click(); await page.waitForTimeout(500);
+    await widen(page.locator('#device-rack [data-device="plays"]'), false); await page.getByRole('button', { name: 'Looks', exact: true }).click(); const tile = page.locator('aside.lib .lib-item').nth(1); console.log('look', await tile.getAttribute('data-look')); await tile.click(); await page.waitForTimeout(500);
     await devices('map look'); await r.shot('map-look');
   }
   if (what === 'camera') {

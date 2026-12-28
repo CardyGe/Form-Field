@@ -101,7 +101,7 @@ export function RailChoice({ k, label, name, options, value, onChange, disabled,
 /** A tick box for a setting. Outside the rail it is drawn as `children` have it. */
 export function SwitchParameter({ k, label, on, disabled, onChange, children }: { k: string; label: string; on: boolean; disabled?: boolean; onChange(on: boolean): void; children: ReactNode }) {
   const rail = useRail(), d = rail?.about(k);
-  return !rail ? <>{children}</> : <Placed k={k}><label className="rl-row rl-switch" data-key={k} title={`${label}${d?.description ? `: ${d.description}` : ''}`}><span>{rail.name(k) ?? label}</span><input type="checkbox" aria-label={label} checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /></label></Placed>;
+  return !rail ? <>{children}</> : <Placed k={k}><label className="rl-row rl-switch" data-key={k} title={`${label}${d?.description ? `: ${d.description}` : ''}`}><span>{rail.name(k) ?? label}</span><input type="checkbox" role="switch" aria-label={label} checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /></label></Placed>;
 }
 /** The palette stands first in Colour. */
 export const PALETTE = '@palette';
@@ -114,8 +114,11 @@ export function Slot({ el }: { el: HTMLElement }) {
   return <div ref={host} className="rl-slot" />;
 }
 
-/** Map's and Camera's link of a setting to sound, the beat, MIDI or people: chosen from the menu, shown on the row once it is there. */
-const linkEntry = (link: ParamLinkApi | null, row: () => HTMLElement | null): MenuEntry[] => link ? [{ kind: 'item', label: 'Link to sound, beat or MIDI…', checked: link.links.some(l => l.on), disabled: link.disabled, onSelect: () => { const button = row()?.querySelector<HTMLElement>('.param-link-button'); button?.focus(); button?.click(); } }] : [];
+/** Map's and Camera's link of a setting to sound, the beat, MIDI or people: chosen from the menu, shown on the row once it is there. One that sound can never move keeps its place in the menu, greyed, with the reason. */
+const linkEntry = (link: ParamLinkApi | null, row: () => HTMLElement | null): MenuEntry[] => {
+  const never = link ? null : row()?.querySelector('.react-to.disabled');
+  return link ? [{ kind: 'item', label: 'Link to sound, beat or MIDI…', checked: link.links.some(l => l.on), disabled: link.disabled, onSelect: () => { const button = row()?.querySelector<HTMLElement>('.param-link-button'); button?.focus(); button?.click(); } }] : never ? [{ kind: 'item', label: 'Link to sound, beat or MIDI…', checked: false, disabled: true, title: never.getAttribute('title') ?? undefined, onSelect: () => {} }] : [];
+};
 
 /** An effect's amount, large, under the effect's own name. */
 export function RackKnobAmount({ d, usual, value, name, held, set, animate, onStart, onEnd }: { d: ParameterDefinition; usual: number; value: number; name: string; held: boolean; set(n: number): void; animate?(): void; onStart(): void; onEnd(): void }) {
@@ -126,7 +129,7 @@ export function RackKnobAmount({ d, usual, value, name, held, set, animate, onSt
     ...(animate ? [{ kind: 'item' as const, label: 'Animate', checked: !!stretch && stretch.by === 'motion', onSelect: animate }] : []),
     ...(can ? [{ kind: 'item' as const, label: 'Link to sound', checked: !!link?.on, disabled: sound!.blocked(d.key) && !link, onSelect: () => sound!.toggle(d.key) }] : []), ...linkEntry(paramLink, () => box.current), ...rail.menu(d.key)])}>
     {paramLink && <ParamLinkButton label="Amount" api={paramLink} />}
-    <RackDial label={`${name} amount`} read={unitsOf(d).show(value)} at={share(value)} step={d.step / (d.max - d.min)} moving={held} onStart={onStart} onEnd={onEnd} onReset={() => act(value ? 0 : usual)}
+    <RackDial label={`${name} amount`} read={unitsOf(d).show(value)} at={share(value)} step={d.step / (d.max - d.min)} moving={held} title={held && !stretch ? `${name} amount` : undefined} onStart={onStart} onEnd={onEnd} onReset={() => act(value ? 0 : usual)}
       onTurn={(at, fine) => set(at === share(usual) ? usual : snapParameter(d, d.min + at * (d.max - d.min), fine ? fineStep(d) : d.step))}
       knob={{ name, usual: share(usual), zero: 0, stretch: stretch ? { from: share(Math.min(stretch.from, stretch.to)), to: share(Math.max(stretch.from, stretch.to)), now: () => { const now = stretch.by === 'link' ? sound?.value(d.key) : motion?.value?.(d.key); return now === undefined ? undefined : share(now); } } : undefined }} />
     {stretch && <span className="rl-marks">{stretch.by === 'motion' ? <button type="button" className="mod-button active" title="Animate Amount" aria-pressed onClick={animate}><Icon name="wave" size={13} /></button> : <button type="button" className="sound-button active" aria-label="Link Amount to sound" aria-pressed onClick={() => sound!.toggle(d.key)}><Bars /></button>}</span>}

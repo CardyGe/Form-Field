@@ -22,7 +22,7 @@ import WallCornersOverlay from './WallCornersOverlay';
 import { IGNORE_STILL, LOOK_LABELS, type LookKind, NOISE_FLOOR, REVERSE_GAP, SENSITIVITY, usesPeople, type Box, type LiveSettings } from '../live/settings';
 import type { PeopleStatus } from '../live/MaskProvider';
 
-const TEST = '__test', FILE = '__file', OPENING = ['look', 'source', 'output', 'sound'];
+const TEST = '__test', FILE = '__file', OPENING = ['look', 'effects', 'source', 'output', 'sound'];
 const nothing = () => {};
 function peopleLine(status: PeopleStatus | null): string {
   if (!status) return '';
