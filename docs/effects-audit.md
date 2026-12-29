@@ -71,6 +71,8 @@ Projects using VHS, Databend Comb, Split Edges or Tiles look different from befo
 
 In Light; it works after Rain on glass in the usual order. Shells of glass burst from a point, drag the picture outward, split its light and leave it clean behind them. Glass: molten, cut or lens rings. On top: oil film, shimmer and a lit rim. Five domes per loop by default, one every two seconds of a ten-second loop. At 0 domes per loop one stands still, and a sound link on Size pushes it.
 
+29 December: Hold, Hold at, Build up, Speed up, Drops per loop, Wander, and glass In turn. All rest at values that leave a saved project as it was. The timing is `domesAt` in `src/rendering/extras.ts`: each dome's pace is settled at its birth, and never more than four are on their way.
+
 # Effect pack, 28 December 2026
 
 Thirty effects, 374 settings, a new group Lens; the app now has 73. The README lists what each does.

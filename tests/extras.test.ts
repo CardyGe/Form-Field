@@ -5,7 +5,7 @@ import { canLinkParameter } from '../src/core/linkable';
 import { createLayer, createProject, validateProject } from '../src/core/project';
 import { layerTileBlocker } from '../src/core/tile-edges';
 import { vaultAngles } from '../src/rendering/extras/vault';
-import { activeExtras, beatAt, EXTRA_CHOICES, EXTRAS, extraControlVisible, extrasActive, hitForce, punchMove } from '../src/rendering/extras';
+import { activeExtras, beatAt, domesAt, EXTRA_CHOICES, EXTRAS, extraControlVisible, extrasActive, hitForce, punchMove } from '../src/rendering/extras';
 
 const TAU = Math.PI * 2;
 
@@ -33,7 +33,8 @@ test('only the amounts show while an effect is off, and one that is on shows its
   assert.ok(!extraControlVisible(layer, 'shatterReturn') && extraControlVisible(layer, 'shatterDrift'));
   layer.params.domeAmount = 1; layer.params.domeHits = 0;
   assert.ok(!extraControlVisible(layer, 'domeLife') && !extraControlVisible(layer, 'domeBurst') && extraControlVisible(layer, 'domeSize'), 'a dome that stands still has no pace');
-  assert.ok(canLinkParameter(layer, 'domeSize'), 'sound can push it');
+  assert.ok(!extraControlVisible(layer, 'domeHold') && !extraControlVisible(layer, 'domeBuild'));
+  for (const key of ['domeSize', 'domeHold', 'domeBuild']) assert.ok(canLinkParameter(layer, key), 'sound can push it');
   layer.params.bokehAmount = 1; layer.params.bokehShape = 0;
   assert.ok(!extraControlVisible(layer, 'bokehTurn'), 'a disc has no way up');
 });
@@ -54,4 +55,35 @@ test('hits are whole per loop, start and end at rest, and Punch meets itself at 
   for (const punchHits of [0, 1, 8]) { const p = { punchAmount: 1, punchHits, punchShake: 1, punchRoll: 1 }; near(punchMove(p, 0).now, punchMove(p, TAU - 1e-7).now); }
   const still = punchMove({ punchAmount: 0, punchShake: 1, punchRoll: 1 }, 1).now;
   assert.deepEqual([still.zoom, Math.abs(still.turn), Math.abs(still.x), Math.abs(still.y)], [1, 0, 0, 0]);
+});
+
+test('domes at rest settings keep the pace they always had', () => {
+  for (const [hits, life, burst] of [[5, 1.4, .2], [1, 4, 0], [64, 4, 1], [7, .5, .6]]) for (let i = 0; i < 200; i++) {
+    const beat = (i + .37) / 200 * hits, was = [0, 1, 2, 3].map(j => ({ own: ((Math.floor(beat) - j) % hits + hits) % hits + 1, age: (beat - Math.floor(beat) + j) / life })).filter(d => d.age < 1 - 1e-9);
+    const now = domesAt({ domeHits: hits, domeLife: life, domeBurst: burst, domeBuilds: 3 }, (i + .37) / 200 * TAU).filter(d => d.age < 1 - 1e-9);
+    assert.equal(now.length, was.length);
+    now.forEach((d, j) => { assert.equal(d.own, was[j].own); assert.ok(Math.abs(d.age - was[j].age) < 1e-9 && Math.abs(d.size - (was[j].age * (1 - burst) + (1 - (1 - was[j].age) ** 3) * burst)) < 1e-9); assert.equal(d.flare, 0); });
+  }
+});
+test('held and building domes close the loop, never jump and never vanish before they are spent', () => {
+  for (const [hits, domeBuilds] of [[1, 1], [5, 1], [8, 3], [13, 16]]) for (const domeRush of [0, 1]) for (const domeHold of [0, .02, .9]) for (const domeBuild of [0, 1]) {
+    const p = { domeHits: hits, domeLife: 4, domeBurst: .2, domeBuilds, domeRush, domeHold, domeBuild, domeStop: .45 }, at = (x: number) => domesAt(p, x * TAU);
+    assert.deepEqual(at(0), at(1));
+    let last = at(0);
+    for (let i = 1; i <= 600; i++) {
+      const next = at(i / 600);
+      for (const d of last) if (!next.some(n => n.own === d.own && n.age >= d.age)) assert.ok(d.force < .35 || d.age > .9, `dome ${d.own} went at ${d.age} ${JSON.stringify(p)}`);
+      for (const d of next) assert.ok(Number.isFinite(d.size) && d.force >= 0 && d.force <= 1);
+      last = next;
+    }
+  }
+});
+test('Hold keeps a dome in the frame for its share, and Build up ends in the one big dome', () => {
+  const p = { domeHits: 5, domeLife: 1, domeBurst: .2, domeHold: .6, domeStop: .45 };
+  const hung = Array.from({ length: 1000 }, (_, i) => domesAt(p, i / 1000 * TAU)[0]).filter(d => d && Math.abs(d.size - .45) < .05).length;
+  assert.ok(hung > 600 && hung < 850, String(hung));
+  const starts = Array.from({ length: 2000 }, (_, i) => domesAt({ domeHits: 8, domeLife: 1, domeBuild: 1, domeRush: 1 }, i / 2000 * TAU)[0]).filter((d, i, all) => d && d.own !== all[i - 1]?.own);
+  assert.deepEqual(starts.filter(d => d.drop).map(d => d.own), [1]);
+  const best = [2, 3, 4, 5, 6, 7, 8].map(own => Math.max(...Array.from({ length: 800 }, (_, i) => domesAt({ domeHits: 8, domeLife: 1, domeBuild: 1 }, i / 800 * TAU).find(d => d.own === own)?.force ?? 0)));
+  best.forEach((f, i) => assert.ok(f < 1 && (!i || f > best[i - 1])));
 });

@@ -37,7 +37,9 @@ const PARTS: Record<string, [string, string[]][]> = {
   domeAmount: [
     ['Dome', ['domeGlass', 'domeSize', 'domeWidth', 'domeBend', 'domeRipple', 'domeScale', 'domeX', 'domeY']],
     ['Light', ['domeSplit', 'domeFilm', 'domeShimmer', 'domeRim']],
-    ['Motion', ['domeHits', 'domeLife', 'domeBurst']],
+    ['Motion', ['domeHits', 'domeLife', 'domeBurst', 'domeWander']],
+    ['Hold', ['domeHold', 'domeStop']],
+    ['Build up', ['domeBuild', 'domeRush', 'domeBuilds']],
   ],
   auraAmount: [
     ['Lines', ['auraForm', 'auraSide', 'auraGap', 'auraWidth', 'auraReach']],

@@ -45,7 +45,7 @@ export const EXTRAS: readonly Extra[] = [
   effect('cutup', 'Cut-up', CUTUP_PARAMETERS, { late: true, needs: { cutupZoom: ['cutupInside', 0, 4], cutupLight: ['cutupLine'] } }),
   effect('shatter', 'Shatter', SHATTER_PARAMETERS, { late: true, needs: { shatterReturn: ['shatterHits'] } }),
   effect('rain', 'Rain on glass', RAIN_PARAMETERS, { late: true, needs: { rainFalls: ['rainRun'] } }),
-  effect('dome', 'Prism dome', DOME_PARAMETERS, { late: true, needs: { domeLife: ['domeHits'], domeBurst: ['domeHits'] } }),
+  effect('dome', 'Prism dome', DOME_PARAMETERS, { late: true, needs: { domeLife: ['domeHits'], domeBurst: ['domeHits'], domeWander: ['domeHits'], domeHold: ['domeHits'], domeStop: ['domeHold'], domeBuild: ['domeHits'], domeRush: ['domeHits'], domeBuilds: ['domeHits'] } }),
   effect('track', 'Tracker', TRACK_PARAMETERS, { late: true }),
   effect('punch', 'Punch', PUNCH_PARAMETERS, { late: true, needs: { punchHold: ['punchHits'] } }),
   effect('burn', 'Burn', BURN_PARAMETERS, { late: true, needs: { burnTurns: ['burnSwing'] } }),
@@ -73,7 +73,7 @@ export const EXTRA_CHOICES: Record<string, string[]> = {
   bokehShape: ['Disc', 'Hexagon', 'Triangle', 'Star', 'Heart'],
   cutupInside: ['Close-ups', 'Miniatures', 'Mirrored', 'Flat colour', 'Mixed'],
   shatterForm: ['Shards', 'Impact', 'Slivers'],
-  domeGlass: ['Molten', 'Cut glass', 'Lens rings'],
+  domeGlass: ['Molten', 'Cut glass', 'Lens rings', 'In turn'],
   trackMark: ['Boxes', 'Corners', 'Crosses', 'Rings'],
   trackInside: ['Nothing', 'Flipped colours', 'Close-up', 'Big pixels', 'Cut-out'],
   trackColour: ['White', 'Picture', 'Palette'],
@@ -143,4 +143,36 @@ export function punchMove(p: Record<string, number>, phase: number): { now: Came
     x: (p.punchShake ?? 0) * .12 * k * Math.sin(wobble * 2 + way + 1), y: (p.punchShake ?? 0) * .12 * k * Math.cos(wobble * 3 + way * 1.7),
   });
   return { now: place(force), from: place(force * (1 - (p.punchBlur ?? .5) * .7)) };
+}
+
+/** One dome: which of the loop's it is, its age, its size as a part of full size, its strength, how tense it is while it hangs, how brightly it bursts, and whether it is a drop. */
+export interface Dome { own: number; age: number; size: number; force: number; charge: number; flare: number; drop: boolean }
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** The domes on their way, newest first and never more than four. Each one's timing is settled at its birth, so one that crosses a drop or the end of the loop keeps its pace. */
+export function domesAt(p: Record<string, number>, phase: number): Dome[] {
+  const n = Math.round(p.domeHits ?? 5), life = p.domeLife ?? 1.4, hold = p.domeHold ?? 0, build = p.domeBuild ?? 0, rush = p.domeRush ?? 0, builds = Math.min(n, Math.round(p.domeBuilds ?? 1));
+  const now = ((phase / TAU % 1) + 1) % 1, domes: Dome[] = [];
+  // Which build a dome is in, and how far up it: 0 is the drop that opens it.
+  const place = (k: number) => { const at = Math.floor(k * builds / n), first = Math.ceil(at * n / builds), next = Math.ceil((at + 1) * n / builds); return { at, up: (k - first) / (next - first) }; };
+  const born = (k: number) => { const { at, up } = place(k); return k / n * (1 - rush) + (at + up + .8 * up * (1 - up)) / builds * rush; };
+  for (let k = n - 1; k >= -4 && domes.length < 4; k--) {
+    const start = born(k); if (start > now) continue;
+    // Over before the fourth after it is born, or it would vanish when that one takes its place.
+    const age = (now - start) / Math.min(life * (born(k + 1) - start), born(k + 4) - start); if (age >= 1) continue;
+    const { up } = place(k), drop = up === 0, burst = Math.max(p.domeBurst ?? .2, drop ? build * .8 : 0), grow = (t: number) => t + (1 - (1 - t) ** 3 - t) * burst;
+    // The drop goes straight through; the ones that lead up to it hang.
+    const hang = hold * (drop ? 1 - build : 1); let way = age, charge = 0;
+    if (hang > 0) {
+      let stop = 0, high = 1; for (let i = 0; i < 24; i++) { const mid = (stop + high) / 2; if (grow(mid) < (p.domeStop ?? .45)) stop = mid; else high = mid; }
+      const rise = stop * (1 - hang), ease = 1 + 1.4 * Math.min(1, hang * 4);
+      if (age < rise) way = stop * (1 - (1 - age / rise) ** ease);
+      else if (age < rise + hang) { way = stop; charge = smooth(0, 1, (age - rise) / hang); }
+      else { const out = (age - rise - hang) / Math.max(1e-6, 1 - rise - hang); way = stop + (1 - stop) * out ** ease; charge = (1 - out) ** 2; }
+      charge *= Math.min(1, hang * 4);
+    }
+    const level = drop ? 1 : 1 - build * .7 * (1 - up), full = drop ? 1 : 1 - build * (.75 - .6 * up);
+    // As it tightens it draws in a little and trembles.
+    domes.push({ own: ((k % n) + n) % n + 1, age, size: grow(way) * full * (1 - .09 * charge * charge + .008 * charge * Math.sin(age * 150)), force: smooth(0, .06, way) * smooth(1, .86, way) * level, charge, flare: Math.max(charge, drop ? build * (1 - way) ** 3 : 0), drop });
+  }
+  return domes;
 }

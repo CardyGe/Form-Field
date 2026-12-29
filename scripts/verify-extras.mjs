@@ -44,6 +44,11 @@ try {
         row.big = kind !== 'surface' ? 0 : apart(await px(on, 1.3, 1920, 1080), await px(on, 1.3, 3840, 2160)).mean;
         rows.push(row);
       }
+      // Domes that hang, build and speed up: each crosses the end of the loop at its own pace.
+      if (e.id === 'dome') for (const [name, more] of [['hold', { domeHold: .6 }], ['build', { domeBuild: 1, domeRush: 1, domeHits: 8, domeBuilds: 2 }], ['all on', { domeHold: .5, domeBuild: 1, domeRush: 1, domeHits: 9, domeBuilds: 2, domeWander: 1, domeGlass: 3, domeLife: 3 }]]) {
+        const on = make('surface', { ...more, [amount]: 1 }), base = await px(make('surface', {}), 1.3), first = await px(on, 0), mid = await px(on, 1.3); await px(on, 4);
+        rows.push({ id: e.id, name, kind: 'surface', off: 0, hint: 0, full: apart(base, mid).mean, loop: apart(first, await px(on, TAU)).most, order: apart(mid, await px(on, 1.3)).most, big: apart(await px(on, 1.3, 1920, 1080), await px(on, 1.3, 3840, 2160)).mean });
+      }
       // The settings that count whole things per loop, at none: what is left has to close as well.
       const none = Object.fromEntries(m.EXTRA_PARAMETERS.filter(d => e.keys.includes(d.key) && d.section === 'Motion' && d.step === 1 && d.min <= 0).map(d => [d.key, 0]));
       const still = make('scope', { ...Object.fromEntries(m.EXTRA_PARAMETERS.filter(d => e.keys.includes(d.key) && d.section !== 'Shape' && d.max === 1 && !(d.key in none)).map(d => [d.key, 1])), ...none, ...(e.id === 'punch' ? { punchShake: 1, punchRoll: 1 } : {}), [amount]: 1 });

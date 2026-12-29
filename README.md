@@ -328,11 +328,13 @@ Distances are shares of the frame height, so a look matches at every export size
 
 Effects → Lens → **Prism dome** sends shells of glass bursting out over any layer. Each one drags the picture outward, splits its light into rainbows and leaves the picture whole behind it. Like every effect it is added at 0%.
 
-- **Glass:** *Molten* flows in folds, *Cut glass* is made of prisms, *Lens rings* are the rings of a lighthouse lens.
+- **Glass:** *Molten* flows in folds, *Cut glass* is made of prisms, *Lens rings* are the rings of a lighthouse lens. *In turn* gives each dome the next one.
 - **Dome:** *Size*, *Thickness* (a thin ring to a solid dome), *Pull*, *Ripple*, *Detail*, and *Centre X/Y* for where the domes start.
 - **Light:** *Prism* sets how far the colours are pulled apart. *Oil film* tints the glass, *Shimmer* adds glints and sparks, and *Rim* lights the outer edge.
-- **Motion:** *Domes per loop*, *Overlap* and *Burst*. The usual five are one every two seconds in a ten-second loop, and loops close exactly.
-- **To sound:** set *Domes per loop* to 0. One dome then stands still, and a sound link on *Size* pushes it.
+- **Motion:** *Domes per loop*, *Overlap* and *Burst*. The usual five are one every two seconds in a ten-second loop, and loops close exactly. *Wander* starts every dome somewhere else.
+- **Hold:** domes stop on the way, hang there while the glass keeps moving, tighten and tremble, then burst. *Hold at* is how big they are when they stop.
+- **Build up:** domes start small and faint and grow one by one, up to a drop: one big bright dome from the centre that hangs less than the others, and at full *Build up* not at all. *Speed up* brings them faster and faster towards it. *Drops per loop* sets how often. Eight domes or more give it room.
+- **To sound:** set *Domes per loop* to 0. One dome then stands still, and a sound link on *Size* pushes it. *Hold* and *Build up* take sound links and MIDI knobs too.
 
 Many thick domes at once are slow to draw at 4K. Lower *Overlap* or *Thickness* first. A layer using it cannot use Tile Edges.
 
