@@ -398,6 +398,7 @@ Thirty more, added 28 December 2026. **Lens** is a new group; Prism dome, Bokeh,
 | Waveform | Signal | The picture as a broadcast monitor measures it: every column drawn as light at the height of its brightness. |
 | Magnets | Signal | A television tube with magnets held to the glass: its lines are pushed about and burn where they crowd. |
 
+- **Examples:** Library → **Presets** → **Effect examples** has three ready-made settings of each, and ten stacks of two or three. Every card shows the selected layer with the example on it. A click puts it on in place of the last example; its effects land in the rack, ready to change. **No finish**, under *Finishes for any layer*, clears it. An example also replaces the layer's glow, feedback and other finishes; Undo brings them back.
 - **To the beat:** Glitch, Lasers, Scanner and the others count their moves in whole numbers per loop, so they stay on the bar when the loop follows the tempo. Link any amount or setting to sound with **~**.
 - **Stacking:** they work in the order of the rack. Try Extrude or Fly-through first, then Reflection or Smoke, then Rave glasses.
 - **Going back:** an older build cannot open a project saved by this one, as it does not know the new settings. Keep a copy first.

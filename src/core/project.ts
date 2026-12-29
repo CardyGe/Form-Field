@@ -1,5 +1,7 @@
 import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, DEPTH_ALL_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { EXTRA_KEYS } from './extra-finishing';
+import { EFFECT_LOOKS } from './effect-looks';
+import { EXTRAS } from '../rendering/extras';
 import { keptOrder } from './effect-order';
 import { isSimplePolygon } from './surface-layout';
 import { readLinkWith, type Link } from '../react/links';
@@ -961,9 +963,10 @@ PRESETS.push(
  * resets the other finish controls, so finishes replace each other. Colour
  * balance and Key are not finish controls here: they stay as the artist set them.
  */
-export interface FinishLook { id: string; name: string; description: string; params: Record<string, number> }
+/** `effect`: an example of an effect, under that heading. */
+export interface FinishLook { id: string; name: string; description: string; params: Record<string, number>; effect?: string }
 export const FINISH_LOOKS: FinishLook[] = [
-  { id: 'finish-none', name: 'No finish', description: 'Turns feedback, time displacement, glow, print screen, colour split, gradient and strata off. Colour balance and Key stay.', params: {} },
+  { id: 'finish-none', name: 'No finish', description: 'Turns feedback, time displacement, glow, print screen, colour split, gradient and strata off, and the effect examples. Colour balance and Key stay.', params: {} },
   { id: 'finish-tunnel', name: 'Tunnel', description: 'The layer becomes a frame that nests inside itself and turns into the distance. Best on full-frame sources.', params: { echo: 0.95, echoZoom: 0.9, echoRotate: 1.5, echoHue: 6, echoFrame: 0.62, echoBlend: 1 } },
   { id: 'finish-bloom-echo', name: 'Bloom Echo', description: 'A centre window streams outward, leaving colour-shifted echoes.', params: { echo: 0.85, echoZoom: 1.035, echoRotate: -1, echoHue: 9, echoBlend: 2, echoWindow: 0.35 } },
   { id: 'finish-glitch-tunnel', name: 'Glitch Tunnel', description: 'A centre window streams outward in stepped rings that streak, break into blocks and crunch into primary colour.', params: { echo: 1, echoBlend: 1, echoEdge: 0.6, echoWindow: 0.5, echoSquare: 0.7, echoRound: 0.25, echoZoom: 1.05, echoLens: 0.15, echoStreak: 0.4, echoStreakAxis: 1, echoBlock: 8, echoCrush: 0.7, echoHue: 12, echoSlip: 0.25 } },
@@ -995,9 +998,12 @@ export const FINISH_LOOKS: FinishLook[] = [
   { id: 'finish-rgb-raster', name: 'RGB Raster', description: 'Red, green and blue dot screens that add up to the layer\'s colour.', params: { printMix: 1, printSize: 9, printColour: 2 } },
   { id: 'finish-bitmap-dither', name: 'Bitmap Dither', description: 'Hard square cells in an 8×8 ordered dither.', params: { printMix: 1, printType: 2, printSize: 3, printMatrix: 2, printAngle: 0 } },
   { id: 'finish-halftone-edges', name: 'Halftone Edges', description: 'Dots only along the layer\'s edges; the rest stays smooth.', params: { printMix: 1, printSize: 8, printAngle: 45, printArea: 1, printEdgeWidth: 16 } },
+  ...Object.entries(EFFECT_LOOKS).flatMap(([effect, looks]) => looks.map(look => ({ ...look, id: `effect-${look.name.toLowerCase().replaceAll(' ', '-')}`, effect }))),
 ];
 // Colour balance and Key are the artist's own grade and cut-out, so looks leave them and their routes alone.
 const FINISH_LOOK_KEYS = [...FEEDBACK_KEYS, ...SLIT_KEYS, ...GLOW_KEYS, ...PRINT_KEYS, ...SPLIT_KEYS, ...GRADIENT_KEYS, ...STRATA_KEYS];
+/** Every setting of the effects that have examples: one example replaces another. */
+const EXAMPLE_KEYS = EXTRAS.filter(e => e.label in EFFECT_LOOKS).flatMap(e => e.keys);
 /** Whether the layer takes finishes at all or, with an id, that finish: echo,
  * time and glow looks need a layer that supports them. */
 export function finishSupported(layer: Pick<Layer, 'kind' | 'params'>, finishId?: string): boolean {
@@ -1015,7 +1021,8 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
   const keepEcho = kaleidoscopeOwnsEcho(layer);
   // The Strata instrument's lines are its own, not a finish to clear.
   const keepStrata = ownsStrata(layer);
-  for (const key of FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; next.links = next.links?.filter(l => l.target !== key); }
+  // The other finishes leave an effect added by hand alone.
+  for (const key of look.effect || finishId === 'finish-none' ? [...FINISH_LOOK_KEYS, ...EXAMPLE_KEYS] : FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; next.links = next.links?.filter(l => l.target !== key); }
   Object.assign(next.params, look.params);
   if (!next.links?.length) delete next.links;
   // What a switch would put back belonged to the finish this one replaces.
