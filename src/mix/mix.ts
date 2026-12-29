@@ -22,14 +22,16 @@ export const HANDS: Hands = { fader: 0, levels: [1, 1], grip: 0, pads: {} };
 /** How many effects the master's bank holds: one for each Mute button of the MIDImix. */
 export const BANK = 8;
 
-/** The three pictures side by side in one: the mix above, deck 1 and deck 2 below at half its size. Shares of the whole, from the top left. */
-export const SHEET = { mix: [0, 0, 1, 2 / 3], one: [0, 2 / 3, .5, 1 / 3], two: [.5, 2 / 3, .5, 1 / 3] } as const;
+/** The three pictures in one, side by side at one size, as they stand on the screen. Shares of the whole, from the top left. */
+export const SHEET = { one: [0, 0, 1 / 3, 1], mix: [1 / 3, 0, 1 / 3, 1], two: [2 / 3, 0, 1 / 3, 1] } as const;
 
 export const unit = (n: number): number => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
 
 /** Whether any of a deck reaches the picture. */
 export const onAir = ({ fader, levels }: Hands, side: Side, style: BlendStyle): boolean =>
   levels[side] > 0 && (style === 'cut' ? (side ? fader >= .5 : fader < .5) : side ? fader > 0 : fader < 1);
+/** How much of a deck is in the picture. */
+export const shareOf = ({ fader, levels }: Hands, side: Side, style: BlendStyle): number => levels[side] * (style === 'cut' ? Number(side ? fader >= .5 : fader < .5) : side ? fader : 1 - fader);
 /** The deck a new look goes to: the one nobody sees, or the one being edited while both are seen. */
 export function freeSide(hands: Hands, style: BlendStyle, editing: Side): Side {
   const [one, two] = SIDES.map(side => onAir(hands, side, style));

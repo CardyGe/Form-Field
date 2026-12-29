@@ -24,6 +24,14 @@ try {
     assert.deepEqual(await names(), ['Bloom', 'Amber']); assert.deepEqual(await hands(), { fader: 0, levels: [1, 1], grip: 0, pads: {} });
     assert.ok((await look(page, '.mx-program canvas')).mean > 3); assert.ok(await offDeck() < 6, 'the mix is deck 1');
   });
+  await check('the output and both decks are shown at one size, and a deck the room does not see still moves', async () => {
+    for (const [w, h] of [[1920, 1080], [1280, 720], [1512, 900]]) { await r.size(w, h); await wait(300);
+      const wide = await page.evaluate(() => [...document.querySelectorAll('.mx-picture canvas, .mx-program canvas')].map(c => Math.round(c.getBoundingClientRect().width))); assert.equal(new Set(wide).size, 1, `${wide} at ${w}`);
+      const cut = await page.evaluate(() => { const end = document.querySelector('.mx-centre').getBoundingClientRect().bottom; return [...document.querySelectorAll('.mx-pad')].filter(p => p.getBoundingClientRect().bottom > end + 1).length; }); assert.equal(cut, 0, `pads cut off at ${w}`); }
+    const fresh = await page.evaluate(async () => { const c = document.querySelectorAll('.mx-picture canvas')[1], t = new OffscreenCanvas(48, 27), g = t.getContext('2d', { willReadFrequently: true }), end = performance.now() + 2000; let last = '', n = 0;
+      while (performance.now() < end) { await new Promise(requestAnimationFrame); g.drawImage(c, 0, 0, 48, 27); const s = g.getImageData(0, 0, 48, 27).data.join(); if (s !== last) { last = s; n++; } } return n / 2; });
+    console.log(`      deck 2, not in the output: ${fresh} pictures a second`); assert.ok(fresh > 18, `${fresh} a second`);
+  });
   await check('a click in the library goes to the deck nobody sees, brings up its devices, and Undo takes it back', async () => {
     await page.locator('.lib-search input').first().fill('gargantua'); await page.locator('.lib-item').first().click();
     const now = await names(); assert.equal(now[0], 'Bloom'); assert.notEqual(now[1], 'Amber'); assert.equal((await state()).part, 1); assert.equal((await hands()).fader, 0);

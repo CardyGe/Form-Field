@@ -2,8 +2,8 @@
 import type { Side } from './mix';
 
 export interface Share { /** Of the picture's width and height. */ scale: number; /** One frame in this many. */ every: number }
-/** A deck nobody sees is only a small picture on the operator's screen. */
-export const UNSEEN: Share = { scale: 1 / 3, every: 3 };
+/** A deck the room does not see is still worked on: as large as its window on the operator's screen, on every other frame. */
+export const UNSEEN: Share = { scale: .5, every: 2 };
 /** From the finest down. Past the last sizes the two decks take turns; the fader and the effects still move on every frame. */
 const ALONE: readonly Share[] = [{ scale: 1, every: 1 }, { scale: .75, every: 1 }, { scale: .6, every: 1 }, { scale: .5, every: 1 }];
 const TOGETHER: readonly Share[] = [{ scale: .75, every: 1 }, { scale: .6, every: 1 }, { scale: .6, every: 2 }, { scale: .5, every: 2 }];

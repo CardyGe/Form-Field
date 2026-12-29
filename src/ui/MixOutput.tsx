@@ -6,8 +6,8 @@ import { HANDS } from '../mix/mix';
 import { acceptSignals, STALE_SIGNALS_MS } from '../react/signals';
 import { applyMaster, clampMaster, isMasterLevel } from '../shared/master';
 
-/** The mix in the small picture sent back; the decks are half its size, below it. */
-const PREVIEW = [960, 540] as const, PREVIEW_EVERY_MS = 40, REPORT_EVERY_MS = 1000;
+/** Each of the three pictures sent back: the mix and both decks. */
+const PREVIEW = [720, 405] as const, PREVIEW_EVERY_MS = 40, REPORT_EVERY_MS = 1000;
 
 /** The mix window: nothing but the picture. The studio window tells it what is on the decks and where the hands are. */
 export default function MixOutput() {
@@ -34,7 +34,7 @@ export default function MixOutput() {
       else if (message.type === 'flashGuard') mix.flashGuard = message.on === true;
       else if (message.type === 'master' && isMasterLevel(message.level)) applyMaster(el, clampMaster(message.level));
     });
-    const small = new OffscreenCanvas(PREVIEW[0], PREVIEW[1] * 1.5), context = small.getContext('2d')!;
+    const small = new OffscreenCanvas(PREVIEW[0] * 3, PREVIEW[1]), context = small.getContext('2d')!;
     let raf = 0, sent = 0, reported = 0, busy = false;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);

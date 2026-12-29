@@ -4,7 +4,7 @@ A local visual instrument studio for Apple Silicon Macs. Create looping liquid f
 
 ## Mix
 
-Two decks, a crossfader, and effects over both (**⌘5**). Each deck has one look with its own effects. Click a look in the library and it loads on the deck nobody sees; drag it to choose the deck. **To Mix** in Create sends what you are making.
+Two decks, a crossfader, and effects over both (**⌘5**). The output is in the middle and a deck stands either side of it, all at one size: deck 1 is cyan, deck 2 amber, the output white, and the bar under a deck's window is how much of it is in the output. Each deck has one look with its own effects, and its window shows just that. Click a look in the library and it loads on the deck nobody sees; drag it to choose the deck. **To Mix** in Create sends what you are making.
 
 Under the fader is the **bank**: eight effects that work on both decks. Press a pad and its effect builds in over the beats you choose, landing on the bar; press it again and it leaves. Several can be in at once, and the slider under a pad is how strong it gets.
 

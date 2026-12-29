@@ -37,6 +37,7 @@ try {
   await over('MIDI map', () => page.keyboard.press('Shift+Meta+m'));
   await over('Shortcuts', () => page.keyboard.press('Shift+?'));
   await go('Camera'); await screen('Camera');
+  await go('Mix'); await page.evaluate(() => window.__studioTest.mix.setHands({ fader: .5 })); await screen('Mix');
   await go('Map'); await page.locator('.map-tools').getByRole('button', { name: /Rectangle/ }).click(); const b = await page.locator('.map-stage').boundingBox(); await page.mouse.move(b.x + b.width * .2, b.y + b.height * .3); await page.mouse.down(); await page.mouse.move(b.x + b.width * .6, b.y + b.height * .7, { steps: 5 }); await page.mouse.up(); await page.locator('aside.lib').getByText('Hot Mandala').first().click(); await page.waitForTimeout(1000); await screen('Map');
   await over('Shapes', () => page.locator('.map-list-open').click());
   await over('Show box', () => page.getByRole('button', { name: 'Show-wide sound and triggers' }).click());
