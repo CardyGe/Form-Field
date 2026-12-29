@@ -13,6 +13,7 @@ Under the fader is the **bank**: eight effects that work on both decks. Press a 
 The move: play deck 1, press **Liquid**, take the fader across (**Mix to 2**, `Space`), press **Liquid** again, and deck 2 is left exactly as you made it, with only its own effects. **Let go** (`H`) takes every effect out together and **Take hold** brings the same ones back. **With fader** does it for you: gone at both ends, full in the middle. Right-click a pad for its settings or to remove it; **+ Effect** fills the gap from the library.
 
 - **Blends:** Blend, Melt, Burn, Light, Zoom, Cut.
+- **After an update:** open the app once, leave it open for about a minute, then quit and open it again. Meanwhile it gets every look ready out of sight; without that, a look can stop the picture the first time it is loaded.
 - **Keys:** `Space` mix over, `H` hold, `⇧1`–`⇧8` the pads, `1` `2` `3` bring up deck 1, deck 2 or the master effects, `⌘Z` undo.
 - **MIDImix:** master fader = crossfader, faders 1 and 2 = deck levels, fader 8 = Hold, Mute 1–8 = the pads, Rec Arm 1 = mix over, Rec Arm 8 = hold. The knobs play the open devices. The EQ is on the screen only.
 - It plays on while you work in Create, and opens on deck 1 with the effects let go.

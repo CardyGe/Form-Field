@@ -24,6 +24,16 @@ test('the gate refuses a draw whose program is linking, and lets it through once
   assert.doesNotThrow(() => gate.before([p]));
 });
 
+test('a program deleted while it links, with the look it belonged to, ends the wait', () => {
+  const gate = new ProgramGate(), p = { program: {} as object | undefined, isReady: () => false };
+  gate.open();
+  assert.throws(() => gate.before([p]), ProgramsCompiling);
+  assert.equal(gate.blocked, true);
+  p.program = undefined;
+  assert.equal(gate.blocked, false);
+  assert.doesNotThrow(() => gate.check());
+});
+
 test('closing the gate forgets what it was waiting for', () => {
   const gate = new ProgramGate();
   gate.open();

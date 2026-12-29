@@ -121,6 +121,8 @@ export class MixRenderer {
   /** A deck still getting its look ready. */
   waiting(side: Side): boolean { const { pending, studio } = this.decks[side]; return !!pending || studio.holding; }
   setMaster(project: Project | null): void { this.master = project; }
+  /** Every effect that can be raised, on the looks and in the bank, is built. */
+  get built(): boolean { return [...this.decks.filter(d => d.project).map(d => d.studio), this.effects].every(studio => studio.allBuilt); }
 
   /** Where each deck is in its loop, for the projector to carry on from. */
   get phases(): [number, number] { return [this.decks[0].phase, this.decks[1].phase]; }
