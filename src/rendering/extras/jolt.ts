@@ -15,7 +15,7 @@ void main() {
     if (abs(d.x) < size.x * .5 && abs(d.y) < size.y * .5 && c.x < uForce * 1.3) { q = c.y < uRepeat ? vec2(at.x - size.x * .5, vUv.y + (a.x - .5) * uShift * .3) : vUv + (hash2(vec2(k, uSeed + 9.)) - .5) * uShift * .9; lift = c.y > .82 ? 1. : 0.; torn = true; }
   }
   vec3 col = vec3(texture2D(uSource, fold(q + vec2(split, 0.))).r, texture2D(uSource, fold(q)).g, texture2D(uSource, fold(q - vec2(split, 0.))).b); float a = max(texture2D(uSource, fold(q)).a, clamp(max(col.r, max(col.g, col.b)), 0., 1.));
-  col = mix(col, (1. - clamp(col, 0., 1.)) * .75 * a, lift * uFlash); if (torn) col *= 1. - uLines * .6 * step(.5, fract(vUv.y * 180.));
+  col = mix(col, (1. - clamp(col, 0., 1.)) * .9 * a * smoothstep(0., .3, max(col.r, max(col.g, col.b))), lift * uFlash); // Black stays black: a negative of nothing is a grey slab. if (torn) col *= 1. - uLines * .6 * step(.5, fract(vUv.y * 180.));
   gl_FragColor = mix(plain, vec4(col, a), uAmount);
 }`);
 

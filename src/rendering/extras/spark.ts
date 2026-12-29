@@ -1,11 +1,12 @@
 import type * as THREE from 'three';
-import { ExtraPass, paletteGLSL, paletteOf, Soften, type Shot } from './base';
+import { ExtraPass, Level, levelGLSL, paletteGLSL, paletteOf, Soften, type Shot } from './base';
 
 /** Sparks: each lives in its own place on a grid, is thrown from a bright spot, flies and dies a whole number of times per loop. */
 export class SparkPass extends ExtraPass {
   private readonly soften = new Soften(f => this.program(f));
+  private readonly level = new Level(f => this.program(f));
   /** Every flight worked out once, four texels each: both ends (coarse, then the rest, as half floats alone would step), colour and width, strength. */
-  private readonly plan = this.program(paletteGLSL + /* glsl */`
+  private readonly plan = this.program(paletteGLSL + levelGLSL + /* glsl */`
 uniform sampler2D uNear; uniform vec2 uHalf; uniform float uAspect, uForm, uMany, uTravel, uTail, uWind, uFrom, uColour, uLives, uBlink, uTime;
 vec2 path(vec2 way, vec4 h, float f) { vec2 side = vec2(-way.y, way.x); return way * f + side * sin(f * (3. + h.x * 5.) + h.y * TAU) * uWind * .28 * f; }
 void main() {
@@ -14,7 +15,7 @@ void main() {
   float lives = uLives + floor(h.w * 2.), t = uTime * lives + h.z, life = mod(floor(t), lives), f = fract(t);
   // A new place each time it is thrown.
   vec4 b = vec4(hash2(i * 3. + life * 31. + sheet * 57. + m * 17.), hash2(i * 5. + life * 13. + m * 71. + 300.));
-  vec2 born = i + b.xy, at = born / grid / vec2(uAspect, 1.) + .5; vec3 c = texture2D(uNear, at).rgb; float on = at.x < 0. || at.y < 0. || at.x > 1. || at.y > 1. ? 0. : smoothstep(uFrom, uFrom + .2, value(c));
+  float from = raise(uFrom, .25); vec2 born = i + b.xy, at = born / grid / vec2(uAspect, 1.) + .5; vec3 c = texture2D(uNear, at).rgb; float on = at.x < 0. || at.y < 0. || at.x > 1. || at.y > 1. ? 0. : smoothstep(from - .03, from + .09, value(c));
   if (part < 1.5) {
     vec2 way = uForm < .5 ? vec2((b.z - .5) * .5, 1.) : uForm < 1.5 ? vec2((b.z - .5) * .3, -1.) : uForm < 2.5 ? normalize(born + vec2(1e-3)) : vec2(cos(b.z * TAU), sin(b.z * TAU)) * .5;
     way *= uTravel * (.45 + .5 * b.w); float go = uForm > 1.5 && uForm < 2.5 ? 1. - (1. - f) * (1. - f) : f;
@@ -39,7 +40,7 @@ void main() {
       float s = clamp(dot(a, l) / max(dot(l, l), 1e-6), 0., 1.), off = length(a - l * s) / grid, body = uSize * c.a, wide = body * mix(1., .25 + .75 * s, min(length(l) / grid / (body * 4.), 1.)), near = min(wide * 7. + uPixel * 2., max(.45 / grid, wide + uPixel * 2.)); if (off > near) continue;
       // A place sees only the flights of the cells next to its own: they fade before they leave its sight, so none is cut off.
       vec2 inside = smoothstep(0., .3, min(to + 1., 2. - to)); float glow = 1. - off / near;
-      light += (mix(c.rgb, vec3(1.), .55) * smoothstep(wide + uPixel, max(wide - uPixel, 0.), off) * 1.3 * min(wide / uPixel * 1.5, 1.) + c.rgb * uGlow * glow * glow * glow * .55) * (.3 + .7 * s) * inside.x * inside.y * texelFetch(uPlan, q + ivec2(3, 0), 0).r;
+      light += (mix(c.rgb, vec3(1.), .55) * smoothstep(wide * 1.2 + uPixel, max(wide * .35 - uPixel, 0.), off) * 1.3 * min(wide / uPixel * 1.5, 1.) + c.rgb * uGlow * glow * glow * glow * .55) * (.12 + .88 * s * s) * inside.x * inside.y * texelFetch(uPlan, q + ivec2(3, 0), 0).r;
     }
   }
   gl_FragColor = vec4(light, 1.);
@@ -55,7 +56,7 @@ void main() {
     const { p, width, height, phase } = shot, aspect = width / height, lines = Math.min(1440, height);
     const near = this.soften.draw('near', .008, 270, shot.source, aspect, this.into, this.with(shot));
     const many = p.sparkMany ?? 7, half = [Math.ceil(aspect * many * .425) + 2, Math.ceil(many * .425) + 2];
-    const plan = this.run(shot, this.plan, { uNear: near, uHalf: half, uAspect: aspect, uForm: Math.round(p.sparkForm ?? 0), uMany: many, uTravel: p.sparkTravel ?? .8, uTail: p.sparkTail ?? 0, uWind: p.sparkWind ?? 0, uFrom: p.sparkFrom ?? .25,
+    const plan = this.run(shot, this.plan, { uNear: near, uLevel: this.level.draw(near, this.intoMips, this.with(shot)), uHalf: half, uAspect: aspect, uForm: Math.round(p.sparkForm ?? 0), uMany: many, uTravel: p.sparkTravel ?? .8, uTail: p.sparkTail ?? 0, uWind: p.sparkWind ?? 0, uFrom: p.sparkFrom ?? .25,
       uColour: Math.round(p.sparkColour ?? 0), uLives: Math.round(p.sparkLives ?? 3), uBlink: p.sparkBlink ?? 0, uTime: (phase / (Math.PI * 2) % 1 + 1) % 1, ...paletteOf(shot.palette) }, this.target('plan', half[0] * 64, half[1] * 6, 'nearest'));
     const sparks = this.run(shot, this.fly, { uPlan: plan, uHalf: half, uAspect: aspect, uMany: many, uSize: (p.sparkSize ?? 2) / 1080, uGlow: p.sparkGlow ?? 0, uPixel: .5 / lines }, this.target('sparks', lines * aspect, lines));
     return this.run(shot, this.lay, { uSource: shot.source, uSparks: sparks, uAmount: Math.min(1, p.sparkAmount), uPicture: p.sparkPicture ?? 1 }, this.target('laid', width, height));

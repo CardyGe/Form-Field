@@ -12,7 +12,7 @@ void main() {
   if (uForm < .5) { len = abs(uWay.x) * uAspect + abs(uWay.y); at = dot(p, uWay) / len + .5; out_ = uWay; }
   else if (uForm < 1.5) { at = fract((atan(p.y, p.x) - atan(uWay.y, uWay.x)) / TAU); len = TAU * max(r, .02); out_ = vec2(-p.y, p.x) / max(r, 1e-3); }
   else if (uForm < 2.5) { at = r / uFar; len = uFar; out_ = p / max(r, 1e-3); }
-  else { vec3 s = texture2D(uSlope, vUv).rgb; at = s.r * .96 + .02; len = 1. / max(length(s.gb), .6); out_ = s.gb / max(length(s.gb), .3); }
+  else { vec3 s = texture2D(uSlope, vUv).rgb; vec2 g = s.gb * .6 + vec2(0., .36); at = s.r * .6 + vUv.y * .36 + .02; len = 1. / max(length(g), .3); out_ = g / max(length(g), .3); } // Partly by height: by light alone a flat ground would flash all at once.
   float back = sign(uRun), behind = fract(uRun - at * uLines); if (back < 0.) behind = 1. - behind;
   float gap = len / uLines, near = min(behind, 1. - behind) * gap;
   float shove = exp(-behind * gap * 14.) * smoothstep(0., .02, behind * gap) * uKick * .07 * uAmount * back; vec2 q = fold(vUv - out_ * shove / shape);

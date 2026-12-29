@@ -5,14 +5,16 @@ import { ExtraPass, Soften, type Shot } from './base';
 export class DefocusPass extends ExtraPass {
   private readonly soften = new Soften(f => this.program(f));
   private readonly streak = this.program(/* glsl */`
-uniform sampler2D uSource; uniform vec2 uCentre, uWay; uniform float uAspect, uForm, uLong, uKeep, uLift, uStep;
+uniform sampler2D uSource, uSharp; uniform vec2 uCentre, uWay; uniform float uAspect, uForm, uLong, uKeep, uLift, uStep;
 void main() {
-  vec2 shape = vec2(uAspect, 1.), p = (vUv - .5) * shape, d = p - uCentre; vec4 sum = vec4(0.); float weight = 0., much = uLong * (uForm > 2.5 ? 1. : smoothstep(uKeep * .55, uKeep * .55 + .45, length(d) + .001 + step(uKeep, 0.)));
+  vec2 shape = vec2(uAspect, 1.), p = (vUv - .5) * shape, d = p - uCentre; vec4 sum = vec4(0.); float weight = 0., open = uForm > 2.5 ? 1. : smoothstep(uKeep * .55, uKeep * .55 + .45, length(d) + .001 + step(uKeep, 0.)), much = uLong * (uStep < 1. ? 1. : open);
   for (int i = 0; i < 20; i++) {
-    float t = ((float(i) + .5) / 20. - .5) * uStep * much; vec2 q = uForm < 1.5 ? uCentre + d * exp(t) : uForm < 2.5 ? uCentre + d * spin(t) : p + uWay * t;
-    vec4 c = texture2D(uSource, fold(q / shape + .5)); float v = max(c.r, max(c.g, c.b)), w = 1. + uLift * 7. * v * v * v; sum += c * w; weight += w;
+    float k = (float(i) + .5) / 20. - .5, t = k * uStep * much; vec2 q = uForm < 1.5 ? uCentre + d * exp(t) : uForm < 2.5 ? uCentre + d * spin(t) : p + uWay * t;
+    vec4 c = texture2D(uSource, fold(q / shape + .5)); float v = max(c.r, max(c.g, c.b)), w = (1. + uLift * 7. * v * v * v) * (uStep < 1. ? 1. - 2. * abs(k) : 1. - 1.6 * k * k); // The first trip's streaks fade into each other, so the second's copies never show.
+    sum += c * w; weight += w;
   }
-  gl_FragColor = sum / weight;
+  // The first trip is as long everywhere, so the second never steps over a gap in it. Where the picture is kept sharp neither shows.
+  gl_FragColor = uStep < 1. ? sum / weight : mix(texture2D(uSharp, vUv), sum / weight, smoothstep(0., .08, open));
 }`);
   private readonly mixIn = this.program(/* glsl */`
 uniform sampler2D uSource, uNear, uFar; uniform vec2 uCentre, uWay; uniform float uAspect, uAmount, uForm, uKeep, uLift;
@@ -34,8 +36,8 @@ void main() {
     const common = { uCentre: [((p.defocusX ?? 0) + Math.cos(turn) * sway) * aspect, (p.defocusY ?? 0) + Math.sin(turn) * sway], uWay: [Math.cos(a), Math.sin(a)], uAspect: aspect, uForm: form, uKeep: p.defocusKeep ?? 0 };
     if (form > 0 && form < 4) {
       const long = amount ** 1.5 * [0, 1.3, 1.5, .8][form], lift = p.defocusLift ?? 0;
-      const first = this.run(shot, this.streak, { ...common, uSource: shot.source, uLong: long, uLift: lift, uStep: 1 / 20 }, this.target('first', width, height));
-      return this.run(shot, this.streak, { ...common, uSource: first, uLong: long, uLift: lift, uStep: 1 }, this.target('second', width, height));
+      const first = this.run(shot, this.streak, { ...common, uSource: shot.source, uSharp: shot.source, uLong: long, uLift: lift, uStep: 2 / 20 }, this.target('first', width, height));
+      return this.run(shot, this.streak, { ...common, uSource: first, uSharp: shot.source, uLong: long, uLift: lift, uStep: 1 }, this.target('second', width, height));
     }
     const near = this.soften.draw('near', .0012 + .006 * amount, 540, shot.source, aspect, this.into, this.with(shot)), far = this.soften.draw('far', .004 + .055 * amount * amount, 360, shot.source, aspect, this.into, this.with(shot));
     return this.run(shot, this.mixIn, { ...common, uSource: shot.source, uNear: near, uFar: far, uAmount: amount, uLift: p.defocusLift ?? 0 }, this.target('mixed', width, height));

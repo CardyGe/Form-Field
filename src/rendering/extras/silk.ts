@@ -19,9 +19,9 @@ void main() {
   vec2 g = vec2(cloth(p + e) - cloth(p - e), cloth(p + e.yx) - cloth(p - e.yx)) / (2. * e.x) / uFolds; g /= 1. + .12 * length(g);
   vec2 q = fold((p - g * size * .075) / shape + .5); vec4 c = texture2D(uSource, q); vec3 around = texture2D(uSoft, q).rgb;
   vec3 n = normalize(vec3(-g * size * 1.1, 1.)), sun = normalize(vec3(-.5, .62, .75)); n = normalize(vec3(-g * size * 2.2, 1.)); float light = dot(n, sun) / sun.z, dark = smoothstep(-1.1, .8, h);
-  vec3 half_ = normalize(sun + vec3(0., 0., 1.)); float th = dot(n, half_), sheen = pow(clamp(th, 0., 1.), 26.) + .5 * pow(clamp(dot(n, normalize(vec3(.6, -.3, .8))), 0., 1.), 18.), base = pow(half_.z, 26.) + .5 * pow(.77, 18.);
+  vec3 half_ = normalize(sun + vec3(0., 0., 1.)); float th = dot(n, half_), sheen = pow(clamp(th, 0., 1.), 13.) + .4 * pow(clamp(dot(n, normalize(vec3(.6, -.3, .8))), 0., 1.), 10.), base = pow(half_.z, 13.) + .4 * pow(.77, 10.);
   float shade = mix(1., clamp(light, 0., 1.6) * mix(.25, 1.05, dark), uShade * min(size * 3., 1.)); vec3 col = c.rgb * shade;
-  col += (around * 1.3 + around / max(max(around.r, max(around.g, around.b)), .12) * .3 + .05) * uSheen * max(sheen - base, 0.) * min(size * 3., 1.) * 2.2;
+  col += (around * 1.3 + around / max(max(around.r, max(around.g, around.b)), .12) * .3 + .05 * smoothstep(0., .1, max(around.r, max(around.g, around.b)))) * uSheen * max(sheen - base, 0.) * min(size * 3., 1.) * 2.2;
   gl_FragColor = vec4(col, max(c.a, clamp(max(col.r, max(col.g, col.b)), 0., 1.)));
 }`);
 

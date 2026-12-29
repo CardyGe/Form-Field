@@ -212,7 +212,7 @@ export const VAPOUR_PARAMETERS = [
 ];
 export const SCAN_PARAMETERS = [
   look('scanAmount', 'Scanner', 0, 1, .01, 0, 'The picture shows only where the light has just passed. 0 is off.'),
-  shape('scanForm', 'Sweep', 0, 3, 1, 0, 'A line across, a radar arm, rings from the middle, or from dark to bright.'),
+  shape('scanForm', 'Sweep', 0, 3, 1, 0, 'A line across, a radar arm, rings from the middle, or a slice that climbs over the bright parts.'),
   shape('scanCount', 'Lines', 1, 12, 1, 1, 'How many sweep at once.'),
   shape('scanAngle', 'Angle', -180, 180, .5, 0, 'Which way they sweep, in degrees.'),
   shape('scanTrail', 'Trail', .02, 1, .01, .45, 'How long the picture stays lit behind the line.'),
@@ -441,14 +441,14 @@ export const LAKE_PARAMETERS = [
   shape('lakeLine', 'Water line', .05, .6, .005, .38, 'How high the water stands.'),
   shape('lakeRipple', 'Ripples', 0, 1, .01, .4, 'From glass to choppy.'),
   shape('lakeScale', 'Ripple size', 1, 12, .1, 4, 'Low is a long swell, high is fine ripples.'),
-  shape('lakeRings', 'Rings', 0, 1, .01, 0, 'Rings spread from the middle, as from a drop.'),
+  shape('lakeRings', 'Rings', 0, 1, .01, 0, 'Drops fall on the water and spread rings.'),
   look('lakeLight', 'Brightness', 0, 1.5, .01, .7, 'How bright the reflection is.'),
   look('lakeFade', 'Fade', 0, 1, .01, .4, 'How fast it fades towards you.'),
   look('lakeBlur', 'Blur', 0, 1, .01, .15, 'Softens the reflection.'),
   look('lakeTint', 'Tint', 0, 1, .01, .2, 'Turns the water blue.'),
   look('lakeGlint', 'Glints', 0, 1, .01, .5, 'Light caught on the ripples.'),
   motion('lakeRuns', 'Pace', 1, 8, 1, 2, 'How fast the ripples run, in rounds per loop.'),
-  motion('lakeDrops', 'Rings per loop', 1, 32, 1, 6, 'How many rings spread per loop.'),
+  motion('lakeDrops', 'Drops per loop', 1, 32, 1, 6, 'How often each place is hit per loop.'),
 ];
 export const SILK_PARAMETERS = [
   shape('silkAmount', 'Silk', 0, 1, .01, 0, 'Folds the picture like cloth. 0 is flat.'),

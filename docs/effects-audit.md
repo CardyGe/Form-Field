@@ -81,3 +81,14 @@ Thirty effects, 374 settings, a new group Lens; the app now has 73. The README l
 - Left out: a strobe (unsafe for some people), stutter (needs earlier frames of the source), and slit scan, halftone, hologram and Droste, which the app has in some form.
 - Cost at opening settings, amount full, from two runs with other apps drawing, so rough: at 1080 the dearest are Oil paint (7 to 11 ms a frame), Sparks (4 to 8), Fur and Smoke (3 to 6). At 4K: Underwater (13 to 24), Fur (10 to 17), Sparks (9 to 17), Oil paint (7 to 12), Solid and Liquid glass (6 to 12). Sparks with everything up takes 13 at 1080 and 22 at 4K. To be timed again on an idle Mac.
 - Over Camera: `node scripts/verify-live.mjs --only=effects` puts every one on a live feed and on Shadows.
+
+## Second pass, 29 December 2026
+
+All 100 examples were drawn on six pictures, from a lone figure to one that is bright from edge to edge. Fixed:
+
+- **Halo lines, Sparks, Smoke, Extrude:** they work from the bright places, so on a picture that is bright all over they covered everything or did nothing. `Level` in `base.ts` now finds where such a picture splits into light and dark.
+- **Rave glasses:** rebuilt as scattered lamps, each with its own rainbow rays.
+- **Extrude:** no speckle on the sides. **Fly-through:** solid sheets that shade the ones behind. **Blur:** no steps along the streaks.
+- **Burn, Fur:** no visible grid. **Reflection:** *Rings* is now many drops, not one. **Scan:** the slice no longer lights a flat background all at once.
+- **Silk, Solid, Glitch:** black stays black, so a projector shows no grey sheet.
+- About thirty examples retuned. Three changed name: Fan Vault, Mink and Van Gogh.

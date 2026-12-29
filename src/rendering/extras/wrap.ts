@@ -34,8 +34,9 @@ void main() {
     // The seam of the angle must not blur the copies: the footprint is measured from the body, not from the wrapped place.
     float foot = t * uPixel / (uSize * 1.73) / max(abs(dot(n, v)), .15) * uRepeat * .7; vec4 s = textureLod(uMip, fold(u), max(log2(foot / uPixel), 0.));
     vec3 view = -v, sun = normalize(back * vec3(-.55, .75, .6)), half_ = normalize(sun + view), r = reflect(v, n) * back; float light = max(dot(n, sun), 0.), rim = pow(1. - max(dot(n, view), 0.), 3.);
-    vec3 sky = texture2D(uSoft, fold(r.xy * .5 + .5)).rgb; vec3 col = s.rgb * mix(1., .16 + 1.1 * light, uShade) ;
-    col += sky * uShine * (.12 + rim * .9) + uShine * vec3(.5) * pow(max(dot(n, half_), 0.), 60.) + uRim * rim * (sky * .9 + .12);
+    // The highlight is the light of the picture: on a black part there is none, or it would be a grey spot.
+    vec3 sky = texture2D(uSoft, fold(r.xy * .5 + .5)).rgb, under = texture2D(uSoft, fold(u)).rgb; vec3 col = s.rgb * mix(1., .16 + 1.1 * light, uShade) ;
+    col += sky * uShine * (.12 + rim * .9) + uShine * (sky / max(max(sky.r, max(sky.g, sky.b)), .08) * .3 + .25) * smoothstep(0., .3, max(under.r, max(under.g, under.b)) + max(sky.r, max(sky.g, sky.b))) * pow(max(dot(n, half_), 0.), 60.) + uRim * rim * (sky * .9 + .12);
     c = vec4(col, max(s.a, clamp(max(col.r, max(col.g, col.b)), 0., 1.)));
   } else { vec3 g = texture2D(uSoft, vUv).rgb; g = (g / max(max(g.r, max(g.g, g.b)), .15) * .8 + .05) * glow * uAmount; c.rgb += g; c.a = max(c.a, clamp(max(g.r, max(g.g, g.b)), 0., 1.)); }
   gl_FragColor = c;
@@ -46,7 +47,7 @@ void main() {
     const y = Math.round(p.wrapSpins ?? 1) * phase + (p.wrapTurn ?? 0) * PI / 180, x = (p.wrapTilt ?? 20) * PI / 180 + (p.wrapSway ?? 0) * .5 * sin(phase), z = (p.wrapLean ?? 0) * PI / 180 + (p.wrapSway ?? 0) * .25 * cos(phase);
     const [cy, sy, cx, sx, cz, sz] = [cos(y), sin(y), cos(x), sin(x), cos(z), sin(z)];
     const turn = new THREE.Matrix3().set(cy, 0, -sy, 0, 1, 0, sy, 0, cy).multiply(new THREE.Matrix3().set(1, 0, 0, 0, cx, sx, 0, -sx, cx)).multiply(new THREE.Matrix3().set(cz, sz, 0, -sz, cz, 0, 0, 0, 1));
-    const mip = this.run(shot, this.copy, { uSource: shot.source }, this.target('mip', width, height, 'mipmaps')), soft = this.soften.draw('soft', .02, 270, shot.source, aspect, this.into, this.with(shot)), slope = this.slope.draw(.004, shot.source, aspect, this.into, this.with(shot));
+    const mip = this.run(shot, this.copy, { uSource: shot.source }, this.target('mip', width, height, 'mipmaps')), soft = this.soften.draw('soft', .02, 270, shot.source, aspect, this.into, this.with(shot)), slope = this.slope.draw(.004 + .012 * (p.wrapRelief ?? 0), shot.source, aspect, this.into, this.with(shot));
     return this.run(shot, this.solid, { uSource: shot.source, uMip: mip, uSoft: soft, uSlope: slope, uTurn: turn, uAspect: aspect, uAmount: amount, uForm: Math.round(p.wrapForm ?? 0), uSize: Math.max(.002, (p.wrapSize ?? .8) * Math.sqrt(amount)), uRelief: p.wrapRelief ?? 0, uRepeat: Math.round(p.wrapRepeat ?? 1), uShine: p.wrapShine ?? 0, uRim: p.wrapRim ?? 0, uShade: p.wrapShade ?? .5, uBehind: p.wrapBehind ?? 0,
       uSlide: 2 * Math.round(p.wrapSlides ?? 0) * phase / (PI * 2), uPixel: 1 / height }, this.target('solid', width, height));
   }
