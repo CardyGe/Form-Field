@@ -247,7 +247,7 @@ export class ReactivityEngine {
     if (this.prefs.beats === 'tempo') { out['beat.pulse'] = Math.exp(-clock.phase * 60 / clock.bpm / PULSE_DECAY); out['beat.count'] = clock.beat; }
     else if (sound) { out['beat.pulse'] = out['kick.pulse']; out['beat.count'] = out['kick.count']; }
     for (const [name, quarters] of TEMPO_PULSES) out[name] = Math.exp(-beatsInto(clock.beat + clock.phase - this.tempo.barOffset, quarters / 4) * 60 / clock.bpm / PULSE_DECAY);
-    out['tempo.phase'] = clock.phase; out['tempo.beat'] = clock.beat; out['tempo.bpm'] = clock.bpm;
+    out['tempo.phase'] = clock.phase; out['tempo.beat'] = clock.beat; out['tempo.bpm'] = clock.bpm; out['tempo.start'] = this.tempo.barOffset;
     Object.assign(out, this.midi.values);
     return out;
   }

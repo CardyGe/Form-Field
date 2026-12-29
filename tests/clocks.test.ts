@@ -17,7 +17,7 @@ function played(layer: Layer, device: string, seconds: number, signals: (t: numb
   const links = new LayerLinks(), p = project(layer), out: { t: number; at: number }[] = [];
   for (let f = 0; f < seconds * FPS; f++) {
     const t = f / FPS, phase = t / p.duration % 1 * TAU, by = links.apply(p, signals(t), t * 1000, phase, hold(t)).layers[0].clocks?.[device];
-    out.push({ t, at: (((phase + (by ?? 0)) / TAU * pulsesIn(layer, device)) % 1 + 1) % 1 });
+    out.push({ t, at: (((phase + (by ?? 0)) / TAU * pulsesIn(layer, device, clockOf(layer, device)!, p.duration).perLoop) % 1 + 1) % 1 });
   }
   return out;
 }
@@ -63,4 +63,10 @@ test('Map sends the wall the hits and the tempo a device keeps time with', () =>
     show.sources.push({ id: 's', kind: 'instrument', project: source, speed: 1, revision: 0, tempoSync: null });
     for (const signal of [input, 'tempo.beat', 'tempo.phase']) assert.ok(wallInputs(show, null).has(signal), signal);
   }
+});
+
+test('told in a show where the bar starts, a device on the bar slides to it and lands with the sliders', () => {
+  const layer = on('surface', 'punch', 'tempo.every.16', { punchAmount: 1, punchHits: 8 }), out = played(layer, 'punch', 16, t => { const b = t * 2; return { 'tempo.beat': Math.floor(b), 'tempo.phase': b % 1, 'tempo.start': t < 6 ? 0 : 3 }; });
+  for (let i = 1; i < out.length; i++) assert.ok(near(out[i].at, out[i - 1].at) < 0.02, `a jump at ${out[i].t}`);
+  for (const { t, at } of out) if (t < 6 || t > 10) assert.ok(near(at, (t * 2 - (t < 6 ? 0 : 3) + 4) / 4 % 1) < 1e-6, `${t} s`);
 });

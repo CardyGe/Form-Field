@@ -98,10 +98,12 @@ export class LayerLinks {
       const clocks = this.clocks.get(layer.id) ?? new Map<string, PulseClock>(), shifts: Record<string, number> = {};
       this.clocks.set(layer.id, clocks);
       for (const { target, input } of links) if (isClockTarget(target)) {
-        const device = target.slice(clockTarget('').length), clock = clocks.get(target) ?? new PulseClock(), perLoop = pulsesIn(next, device);
+        const device = target.slice(clockTarget('').length), clock = clocks.get(target) ?? new PulseClock(), { perLoop, params: more } = pulsesIn(next, device, input, project.duration);
         clocks.set(target, clock);
         const at = clock.step(input, this.signals, dt, device === 'src' ? perLoop / project.duration : 0);
-        if (at !== null) shifts[device] = phaseShift(next, device, at, perLoop, phase);
+        if (at === null) continue;
+        shifts[device] = phaseShift(next, device, at, perLoop, phase);
+        if (more) next.params = { ...next.params, ...more };
       }
       if (Object.keys(shifts).length) next.clocks = shifts;
       return next;

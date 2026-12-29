@@ -9,7 +9,7 @@ import { RATES } from '../../rack/units';
 import { loadPrefs, reactivity } from '../../react/engine';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { withOrder } from '../../core/effect-order';
-import { LAYER_SETTINGS, deviceDefinitions, deviceOfKey, dialsOf, effectOf, setName, type DeviceId, type Dial, type DialSets } from '../../rack/dials';
+import { LAYER_SETTINGS, asleep, deviceDefinitions, deviceOfKey, dialsOf, effectOf, setName, type DeviceId, type Dial, type DialSets } from '../../rack/dials';
 import { createEffects, rackEffects } from '../../rack/knobs';
 import { COLUMNS, NO_PINS, effectColumns, flowWaiting, keysIn, mainPlaces, waitingGroups } from '../../rack/rail';
 import { dropPlace, RAIL, railRoom, type RoomDevice } from '../../rack/room';
@@ -207,7 +207,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   const [noInput, setNoInput] = useState(() => loadPrefs().audioDevice === null);
   useEngineTicks(engine => setNoInput((engine?.prefs ?? loadPrefs()).audioDevice === null));
   /** What keeps an instrument or an effect in time. Every device: the ones that can take it. */
-  const clockable = [...source ? ['src'] : [], ...effects.map(e => e.id)].filter(id => canClock(layer, id, id === 'src' ? [] : effectOf(id)!.keys, RATES));
+  const clockable = [...source ? ['src'] : [], ...effects.map(e => e.id)].filter(id => canClock(layer, id, id === 'src' ? [] : deviceDefinitions(layer, id).map(d => d.key).filter(key => !asleep(layer, id).has(key)), RATES));
   const timeOf = (id: DeviceId) => !clockable.includes(id) || locked ? undefined : { input: clockOf(layer, id), waiting: noInput && /^(kick|snare|hat)\./.test(clockOf(layer, id) ?? ''), choose: (x: number, y: number) => {
     const now = clockOf(layer, id), put = (ids: readonly DeviceId[], input?: string) => { if (input) reactivity(); act(l => ids.reduce((to, device) => setLayerLink(to, clockTarget(device), input ? clockLink(crypto.randomUUID(), device, input) : null), l)); };
     const item = ([input, label]: readonly [string, string, string]): MenuEntry => ({ kind: 'item', label, checked: now === input, onSelect: () => put([id], input) });

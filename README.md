@@ -29,6 +29,7 @@ The app hears the tempo by itself, usually about four seconds after the music st
 - **LOCKED** means the tempo is sure; **LISTENING** that it is not yet. **÷2** and **×2** are for music read at half or double its speed.
 - **Beat:** what everything set to *Beat* bounces to: *Kicks heard* or *Every beat* of the tempo. **Beat early** moves the beat to make up for a slow projector or wireless sound.
 - **The clock on each device** (instrument or effect) says what it moves with: the *Loop*, the tempo (every ½ beat to every 4 bars), or each *Kick*, *Snare* or *Hats*. *Same for every device* copies the choice. It works in Create, Camera, Map, Perform and Mix. Exports keep to the loop.
+- A device has a clock while something in it moves by itself; Blur with no *Sway*, for one, has nothing to time. A small amber dot on it means it waits for sound: choose an input.
 - **Sliders** can be linked to the same choices.
 - Some have no clock: pictures and films, instruments that grow from frame to frame (Meridian, Morphogen, Orbital Chroma, Super 8 Paint, Smoke Cloud), those whose *Safety* goes by the loop's length (Prism Rings, Fluted Glass, Moiré, Strata), and Time, Feedback and Datamosh.
 - Hats and half beats can pass three flashes a second. *Check Set* does not count them.

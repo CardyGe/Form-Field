@@ -1,6 +1,6 @@
 /**
  * Signals: what the sound, the beat, the tempo clock and MIDI are doing this frame, as numbers by name:
- * audio.level, audio.bass, audio.mids, audio.highs (0..1); audio.band.0 to audio.band.15, low to high (0..1); kick, snare and hat .pulse (0..1) and .count (hits heard); beat.pulse and beat.count (the kicks, or every beat of the tempo, as chosen); tempo.every.<n> (1 on each division, fading), n in quarters of a beat; tempo.phase (0..1), tempo.beat (count),
+ * audio.level, audio.bass, audio.mids, audio.highs (0..1); audio.band.0 to audio.band.15, low to high (0..1); kick, snare and hat .pulse (0..1) and .count (hits heard); beat.pulse and beat.count (the kicks, or every beat of the tempo, as chosen); tempo.every.<n> (1 on each division, fading), n in quarters of a beat; tempo.phase (0..1), tempo.beat (count), tempo.start (the beat of 0..3 bars are counted from),
  * tempo.bpm; body.<name> (0..1), what people in front of Camera do, made where Camera is drawn; midi.cc.<channel>.<number> (0..1); midi.note.<channel>.<number> (velocity 0..1, 0 when off).
  */
 export type Signals = Record<string, number>;

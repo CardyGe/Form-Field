@@ -12,10 +12,12 @@
 
 ## Choices
 - Tempo by signal processing, no trained model: it needs no download, and scored .95 on 43 local tracks (.97 counting half and double).
-- A device's phase is moved instead of its speed changed, so every look keeps its own motion and exports stay seamless.
+- A device's phase is moved, and its pulses per loop raised in whole multiples, so that its turns and travel keep about the loop's own pace while the pulses keep the music's. The settings themselves are never changed, and exports stay seamless.
+- In a show the bar follows the operator's Resync: a device on the bar slides to it within about two seconds.
 - Devices that depend on earlier frames, or whose Safety goes by the loop's real length, get no clock.
 - `FULLEST` in `clocks.ts` holds the part of a pulse at which a wave is brightest, measured over the looks.
 
 ## Known limits
 - After a change of tempo it takes 7-10 s to follow. Steady speech can lock it now and then.
+- Op Fold, Arabesque and Blacklight make a whole new drawing with each pulse, so they suit a bar better than a beat.
 - Snare and hats are told apart by pitch range only, so dense mixes blur them.

@@ -2252,7 +2252,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       u.uSeed.value = seed; u.uFrame.value = frame; u.uAmount.value = mix;
       const within = (key: string, low: number, high: number, fallback: number) => Math.min(high, Math.max(low, number(layer, key, fallback)));
       if (stage === 'databend') {
-        u.uPhase.value = clocked(layer, 'databend', phase); u.uFrames.value = frames;
+        u.uPhase.value = clocked(layer, 'databend', phase); u.uFrame.value = loopFrame(u.uPhase.value, frames); u.uFrames.value = frames;
         u.uMode.value = Math.round(within('databendMode', 0, 5, 0)); u.uAxis.value = Math.round(within('databendAxis', 0, 2, 2));
         u.uDistance.value = within('databendDistance', 1, 960, 120); u.uRepeats.value = Math.round(within('databendRepeats', 1, 8, 4));
         u.uFeedback.value = within('databendFeedback', 0, .95, .55); u.uSplit.value = amount('databendSplit'); u.uDepth.value = amount('databendDepth');
