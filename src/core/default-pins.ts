@@ -54,8 +54,8 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   voxels:       ['voxMove', 'voxBurst', 'voxNear', 'voxTilt', 'voxTiles', 'voxGrid', 'voxWave', 'hue'],
   afterimage:   ['afterGrow', 'afterBreak', 'afterWash', 'afterLine', 'afterClose', 'afterSnap', 'afterGlow', 'hue'],
   creature:     ['critSwell', 'critHoles', 'critTear', 'critStrange', 'critNext', 'critPulse', 'critHold', 'hue'],
-  arabesque:    ['laceAmount', 'laceSize', 'laceDetail', 'laceMorph', 'laceLine', 'laceFill', 'laceTiles', 'hue'],
+  arabesque:    ['laceAmount', 'laceVary', 'laceSize', 'laceDetail', 'laceLine', 'laceFill', 'laceTiles', 'hue'],
   blacklight:   ['doodleDeal', 'doodleSize', 'doodleDetail', 'doodleWave', 'doodleVines', 'doodleLine', 'doodleHues', 'hue'],
   rosettes:     ['roseRings', 'roseSwell', 'roseMix', 'roseLace', 'roseSplit', 'roseWeight', 'roseCount', 'hue'],
-  opfold:       ['creaseTravel', 'creaseStripes', 'creaseUneven', 'creaseSkew', 'creaseNest', 'creaseBulge', 'creaseTint', 'hue'],
+  opfold:       ['creaseDeal', 'creaseTravel', 'creaseStripes', 'creaseSkew', 'creaseNest', 'creaseBulge', 'creaseTint', 'hue'],
 };

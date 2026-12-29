@@ -199,7 +199,7 @@ Every layer has **Effects → Flat colour**. It replaces shading with hard bands
 
 ## Glow
 
-Effects → Glow makes the bright parts of a layer spill soft light around themselves, like projected light blooming on a wall. It's available for every layer except Graphic Patterns and Oscilloscope, which has its own bloom.
+Effects → Glow makes the bright parts of a layer spill soft light around themselves, like projected light blooming on a wall. It's available for every layer except Oscilloscope, Smoke Cloud, Meridian and Morphogen, which have their own.
 
 - **Glow amount** is the strength. At 0 the glow is off and costs nothing.
 - **Glow threshold** is the brightness above which light glows. At 0 the whole layer glows; raise it so only the highlights do.
@@ -210,7 +210,7 @@ The glow is taken after Feedback and Time displacement, so echoes and delayed sl
 
 ## Print screen
 
-Effects → Print screen redraws a layer's tone as a printed screen. Every size is in pixels of a 1080-line frame, like the outline width, so a 4K or supersampled export has the same pattern as the preview. The screen is fixed to the frame: the layer moves under it. It is available for every layer except Graphic Patterns.
+Effects → Print screen redraws a layer's tone as a printed screen. Every size is in pixels of a 1080-line frame, like the outline width, so a 4K or supersampled export has the same pattern as the preview. The screen is fixed to the frame: the layer moves under it. It is available for every layer.
 
 - **Screen:** *Screen type* picks Dots, Lines, Dither or Blue noise. *Screen size* is the dot or line pitch, or the size of one dither cell. *Screen angle* turns the screen. *Dot shape* is Round, Classic (dots that join into a checkerboard at mid tone, then become round holes), Diamond or Square. *Dither pattern* is 2×2, 4×4 or 8×8. *Screen travel per loop* slides the screen whole cells, so the loop still closes.
 - **Tone:** below *Tone floor* nothing prints; above *Tone ceiling* marks reach *Largest mark*, the most of a cell any mark covers. At its default of 0.8 even full-bright colours print as dots with the background between them; at 1 they print solid. *Dot gain* fattens or thins every mark. *Mark softness* blurs mark edges. *Invert* makes dark areas the big marks, like ink on paper.
@@ -223,7 +223,7 @@ Print screen also has **Blue noise**, a screen with no visible grid, a **Shimmer
 
 ## LED wall, Characters and Tiles
 
-Three effects under Effects → Add effect rebuild a layer from a grid of cells, each cell taking the layer's average colour there. They work on every layer except Graphic Patterns, start off, and leave existing projects exactly as they were. Sizes are in pixels of a 1080-line frame, so a 4K export matches the preview.
+Three effects under Effects → Add effect rebuild a layer from a grid of cells, each cell taking the layer's average colour there. They work on every layer, start off, and leave existing projects exactly as they were. Sizes are in pixels of a 1080-line frame, so a 4K export matches the preview.
 
 - **LED wall** turns the picture into glowing LEDs: Round, Square or Stripes (a red, green and blue bar per LED), with pitch, LED size, brightness (above 1 feeds Glow), background, dead LEDs, scan lines and a slow per-LED flicker.
 - **Characters** draws it in text: Density (` .:-=+*#%@`), Blocks, Binary or Dots, in the layer's colour or one palette ink, with contrast and seeded character swaps.
@@ -233,7 +233,7 @@ All three can be stacked, and loops close exactly. Mosaic is the costly one: abo
 
 ## Signal: VHS, Dropout, CRT, JPEG damage and Databend
 
-Five effects under Effects → Add effect → Signal damage a layer like a worn broadcast or a broken file. They work on every layer except Graphic Patterns, start off, and leave existing projects exactly as they were. They run after LED wall, Characters and Tiles and before Glow, usually in this order: Databend, JPEG damage, VHS, Dropout, then CRT, so a CRT's highlights can glow. Sizes are in pixels of a 1080-line frame, so a 4K export matches the preview, and every flicker, tear and stutter repeats exactly across the loop and after a seek.
+Five effects under Effects → Add effect → Signal damage a layer like a worn broadcast or a broken file. They work on every layer, start off, and leave existing projects exactly as they were. They run after LED wall, Characters and Tiles and before Glow, usually in this order: Databend, JPEG damage, VHS, Dropout, then CRT, so a CRT's highlights can glow. Sizes are in pixels of a 1080-line frame, so a 4K export matches the preview, and every flicker, tear and stutter repeats exactly across the loop and after a seek.
 
 - **VHS:** tracking wobble with rare torn rows, colour bleed, noise bands, head switching at the bottom edge, tape age (fade, warmth, grain) and a rolling bar a whole number of times per loop.
 - **Dropout:** bands of the picture drop to black, noise or a held line, with a chance per frame and a burst length.
@@ -245,7 +245,7 @@ All five together at their defaults add about 8 ms per frame at 1080 on an Apple
 
 ## Pixel sort
 
-Pixel sort, under Effects → Add effect, sorts the layer's pixels into streaks along lines: **Across** at any angle, out along **Rays** from a centre, or around it in **Rings**. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It usually runs after Colour and Lens and before LED wall, Characters and Tiles.
+Pixel sort, under Effects → Add effect, sorts the layer's pixels into streaks along lines: **Across** at any angle, out along **Rays** from a centre, or around it in **Rings**. It works on every layer, starts off, and leaves existing projects exactly as they were. It usually runs after Colour and Lens and before LED wall, Characters and Tiles.
 
 - **Low** and **High** pick the pixels that sort by their brightness (or those outside it with **Invert range**); **Sort by** Brightness, Hue or Saturation sets their order, low to high or **Reverse**.
 - **Max run** caps a streak's length in pixels of a 1080-line frame, so a 4K export matches the preview; **Chance** leaves some runs unsorted.
@@ -255,7 +255,7 @@ Pixels move whole, so bright highlights and transparency travel intact. Every fr
 
 ## Strata
 
-Strata, under Effects → Add effect, draws the layer as glowing contour lines. It adds up brightness along lines running outward both ways from a **Pivot** and draws a contour each time the total passes another step, so lines pile up over bright areas and trail on past them. **Across** runs at any angle; **Rays** fans out from a centre, inside or outside the frame. It works on every layer except Graphic Patterns, starts off, and leaves existing projects exactly as they were. It usually runs after Warp and before Colour and Lens.
+Strata, under Effects → Add effect, draws the layer as glowing contour lines. It adds up brightness along lines running outward both ways from a **Pivot** and draws a contour each time the total passes another step, so lines pile up over bright areas and trail on past them. **Across** runs at any angle; **Rays** fans out from a centre, inside or outside the frame. It works on every layer but the Strata instrument, which draws this way already, starts off, and leaves existing projects exactly as they were. It usually runs after Warp and before Colour and Lens.
 
 - **Lines:** Density, Line width (in pixels of a 1080-line frame, so a 4K export matches the preview), Carry (repeats lines outward past the subject) and Black level (raise it to clear a grey background).
 - **Colour:** the layer palette, the gradient sets or Spectrum. **Ground** 0 floats the lines over the layers below; **Shade** lets the subject's own light and shadow through, so a face still reads; **Dots** breaks crowded lines into glitter.
@@ -321,7 +321,7 @@ Under **Camera**: *No background* keeps the room out; *Steady* averages the pict
 
 ## Time displacement
 
-Effects → Time displacement makes parts of the frame show the layer as it was some frames ago. This is the slit-scan look: stepped terraces, tears and block-shuffled time. It's available for every layer except Graphic Patterns and Ink *Evolving*.
+Effects → Time displacement makes parts of the frame show the layer as it was some frames ago. This is the slit-scan look: stepped terraces, tears and block-shuffled time. It's available for every layer except Morphogen, Ink *Evolving*, and Orbital Chroma unless its *Playback* is *Seamless loop*.
 
 - **Delay map** picks which parts lag: rows, columns, rings, a diagonal or random blocks.
 - **Time shift** sets how far back the map reaches, as a share of **Time span** (in frames). Negative values flip the map.
@@ -332,7 +332,7 @@ Each slice is the looping source rendered again at an earlier moment, so no hist
 
 ## Warp
 
-Five effects under Effects → Add effect bend any layer except Graphic Patterns. Each is off until you raise its amount, and layers using one cannot use Tile Edges.
+Five effects under Effects → Add effect bend any layer. Each is off until you raise its amount, and layers using one cannot use Tile Edges.
 
 - **Warp** bends the picture with Waves, Noise, Ripple, Magnetic or Plasma.
 - **Liquid** pushes it along currents: Swirl, Flow, Ridge, Vortex or Chaos.
@@ -342,9 +342,48 @@ Five effects under Effects → Add effect bend any layer except Graphic Patterns
 
 Distances are shares of the frame height, so a look matches at every export size, and motion runs in whole cycles so loops close exactly. On a still Image, only Warp and Liquid move by themselves; give Mirror some turns per loop to animate it.
 
+## Prism dome
+
+Effects → Light → **Prism dome** sends shells of glass bursting out over any layer. Each one drags the picture outward, splits its light into rainbows and leaves the picture whole behind it. Like every effect it is added at 0%.
+
+- **Glass:** *Molten* flows in folds, *Cut glass* is made of prisms, *Lens rings* are the rings of a lighthouse lens. *In turn* gives each dome the next one.
+- **Dome:** *Size*, *Thickness* (a thin ring to a solid dome), *Pull*, *Ripple*, *Detail*, and *Centre X/Y* for where the domes start.
+- **Light:** *Prism* sets how far the colours are pulled apart. *Oil film* tints the glass, *Shimmer* adds glints and sparks, and *Rim* lights the outer edge.
+- **Motion:** *Domes per loop*, *Overlap* and *Burst*. The usual five are one every two seconds in a ten-second loop, and loops close exactly. *Wander* starts every dome somewhere else.
+- **Hold:** domes stop on the way, hang there while the glass keeps moving, tighten and tremble, then burst. *Hold at* is how big they are when they stop.
+- **Build up:** domes start small and faint and grow one by one, up to a drop: one big bright dome from the centre that hangs less than the others, and at full *Build up* not at all. *Speed up* brings them faster and faster towards it. *Drops per loop* sets how often. Eight domes or more give it room.
+- **To sound:** set *Domes per loop* to 0. One dome then stands still, and a sound link on *Size* pushes it. *Hold* and *Build up* take sound links and MIDI knobs too.
+
+Many thick domes at once are slow to draw at 4K. Lower *Overlap* or *Thickness* first. A layer using it cannot use Tile Edges.
+
+## More effects
+
+These are in Effects → Add effect as well. Each is off until you raise its amount.
+
+| Effect | Group | What it does |
+| --- | --- | --- |
+| Neon trails | Light | Lights up the edges as thin lines and combs glowing hairs out of them. |
+| Light rays | Light | Shafts of light burst from the bright parts, away from a point you place. |
+| Electric | Light | Lightning that bends round the shapes in the picture and strikes again and again. |
+| Bokeh | Light | Bright places open into discs, hexagons, triangles, stars or hearts. |
+| Depth | Depth | Light and dark become a relief, seen from an angle. |
+| Point cloud | Depth | Thousands of glowing dots hung in space: a sheet, a ball or a tunnel. |
+| Raster lines | Depth | A tilted sheet of scan lines that the picture's light pushes into hills. |
+| Blocks | Depth | A field of 3D towers, pins or balls under a swinging camera. |
+| Shatter | Warp | Glass that breaks on every hit and pulls back together. |
+| Punch | Warp | Kicks the camera on every hit: zoom, shake, roll and motion blur. |
+| Chrome | Surface | Chrome, gold, oil film, holographic foil or black glass. |
+| Labyrinth | Surface | Grows a living maze out of the picture. |
+| Rain on glass | Surface | Drops that hold the picture upside down, run, and wipe the mist. |
+| Cut-up | Surface | Panels of close-ups, miniatures and flipped colours that keep changing. |
+| Tracker | Surface | Boxes, numbers and lines on the brightest places. |
+| Datamosh | Signal | A broken video stream: the old picture is dragged along by the motion of the new one. |
+
+Datamosh needs a layer that can use Feedback; the others work on every layer.
+
 ## Feedback
 
-Any layer except Graphic Patterns and Ink *Evolving* can feed back into itself (Effects → Feedback). Each frame keeps a faded echo of the last one, zoomed, turned, moved and hue-shifted, and the new source is drawn with it. Flat colour and outlines then apply to the result, so echoes are re-banded into flat poster colour.
+Any layer except Feedback Glitch, Meridian, Morphogen and Ink *Evolving* can feed back into itself (Effects → Feedback). Orbital Chroma can with its *Playback* on *Seamless loop*. Each frame keeps a faded echo of the last one, zoomed, turned, moved and hue-shifted, and the new source is drawn with it. Flat colour and outlines then apply to the result, so echoes are re-banded into flat poster colour.
 
 - **Echo blend:** *Mix* blends the echoes across the whole source. *Behind source* shows them only through transparent areas and frames. *Brighter* keeps whichever is brighter, for glowing trails.
 - **Source frame** cuts a centred hole so the source becomes a border. With Echo zoom below 1, the borders nest inward into a tunnel.
@@ -447,31 +486,31 @@ In Camera, **Signal Melt** does the same with real people. Its first start is **
 
 ## Arabesque
 
-Ornament that builds itself: dots grow into flowers, flowers into lace, then it sinks away while the next one is already growing. Moorish star tiles lie behind it, so the wall is never empty.
+Ornament that builds itself: dots grow into flowers, flowers into lace, then it sinks away while the next one is already growing. Moorish tiles lie behind it, so the wall is never empty.
 
-- **Looks:** Jade and Gold, Honeycomb, Gold Wire, Scarlet Dome, Night Tiles, Frost, Royal Cloth, Spinning Wall, Alhambra, Palace Ceiling and Souk Lamps.
-- **Controls:** *Growth* is the one to play. Set *Growths* to 0 and your hand, or the bass, does all the growing. *Pattern*, *Repeats*, *Petals* and *Detail* shape the drawing; *Spread* sends the growth out from the middle. *Tilework* is how bright the tiles are; *Overlap* at 0 makes the growths take turns.
+- **Looks:** Jade and Gold, Honeycomb, Gold Wire, Scarlet Dome, Night Tiles, Frost, Royal Cloth, Spinning Wall, Alhambra, Palace Ceiling, Souk Lamps, Vine Wall, Two Suns, Hammam, Star Vault and Fallen Leaves.
+- **Controls:** *Growth* is the one to play. Set *Growths* to 0 and your hand, or the bass, does all the growing. *Drawing* chooses what grows: Lace, Scrolls, Stars, Leaves, Arches, Lotus, or Mixed for a different one each time. *Vary* melts the drawing into another as you turn it. *Layout* repeats it on squares, a honeycomb or damask, over a dome, round two domes or in a whirl, and *Fly* carries you through. *Wall* chooses the tiles behind: Stars, Girih, Scales, Lanterns or Zellige. *Uneven* lets some parts grow further than others. *Repeats*, *Petals* and *Detail* set how fine it is; *Spread* sends the growth out from the middle. *Tilework* is how bright the tiles are; *Overlap* at 0 makes the growths take turns.
 
 ## Blacklight
 
 A wall of neon drawings, lit a part at a time. Each patch shrinks away now and then and something else springs up.
 
 - **Looks:** Tapestry, Lagoon, Giant Doodle, Chalk Wall, Ember Script, Big Flower, Micro Print, Mirror Mask, Day of the Dead, Star Chart, Kiss Wall, Paisley Silk and Hypno Swirls.
-- **Controls:** *Pattern* chooses what is drawn: Everything, Garden, Eyes, Swirls, Sea, Sky, Paisley, Totem, Love or Fiesta. *Shuffle* swaps the drawings one by one as you turn it, and *Redraws* is how often they change by themselves. *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
+- **Controls:** *Pattern* chooses what is drawn: Everything, Garden, Eyes, Swirls, Sea, Sky, Paisley, Totem, Love or Fiesta. *Shuffle* swaps the drawings one by one as you turn it, and *Redraws* is how often they change by themselves. *Echoes* draws rings round every drawing, so the wall behind is never bare. *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
 
 ## Rosettes
 
 A field of ringed flowers in two inks of light that add up where they meet.
 
-- **Looks:** Two Inks, Close Up, Reef, Falling Out of Step, Black and White, Gold Coins, Fly Agaric and Sea of Eyes.
-- **Controls:** *Rings* is the one to play. *Build* starts the loop with every flower alike and lets them grow apart; *Swell* sends waves through the field; *Two inks* moves the colours apart.
+- **Looks:** Two Inks, Close Up, Reef, Falling Out of Step, Black and White, Gold Coins, Fly Agaric, Sea of Eyes, Star Carpet, Heart Field, Minster Glass, Whirlpool and Patchwork.
+- **Controls:** *Shape* is the outline the rings follow: Round, Stars, Squares, Hearts, Swirls or Mixed. *Layout* lays the flowers on a flat field, a dome, two domes or a whirl, and *Fly* carries you through. *Rings* is the one to play. *Build* starts the loop with every flower alike and lets them grow apart; *Swell* sends waves through the field; *Two inks* moves the colours apart.
 
 ## Op Fold
 
-Stripes, checks, arches, triangles, dots and waves on paper that folds into itself again and again.
+Stripes, checks, arches, triangles, dots, waves, stars and eyes on paper that folds into itself again and again.
 
-- **Looks:** Black and White, Riso, Fan, Weave, Totem Mask, Blue Print, Mirror Court, Neon Signs, Paper Tunnel, Big Wheel, Check Ball, Arcade, Harlequin, Spot Paper and Silk Waves.
-- **Controls:** *Shape* lays the folds out as a sheet, a diamond, a wheel or a tunnel, and *Fly* carries you along. *Pattern* is what is printed on the paper. *Bulge* pushes a ball through it. *Slide* moves the folds; *Folds*, *Stripes*, *Skew* and *Nest* set how dense it is; *Colour* goes from one ink to a colour for every piece.
+- **Looks:** Black and White, Riso, Fan, Weave, Totem Mask, Blue Print, Mirror Court, Neon Signs, Paper Tunnel, Big Wheel, Check Ball, Arcade, Harlequin, Spot Paper, Silk Waves, Star Courtyard and Watching Wall.
+- **Controls:** *Shape* lays the folds out as a sheet, a diamond, a wheel or a tunnel, and *Fly* carries you along. *Shuffle* refolds the sheet piece by piece as you turn it. *Pattern* is what is printed on the paper. *Bulge* pushes a ball through it. *Slide* moves the folds; *Folds*, *Stripes*, *Skew* and *Nest* set how dense it is; *Colour* goes from one ink to a colour for every piece.
 
 All four loop exactly, hold still at Motion 0, and need no preparation.
 
@@ -650,7 +689,7 @@ Sculpture has **Turns per loop**, which turns the form whole times each loop on 
 
 The library has 88 presets, including the looks for Texture Cuts, Feedback Glitch, Liquid Light and Oscilloscope. After 0.13, Velvet Currents was retired and 14 more presets were removed: four Oil slides that repeated one composition in different colours, two Living Ink mazes, seven weak or duplicated Graphic Patterns and the Deep Bloom portal. New Graphic layers now start from Lava Columns. In 0.13 the library was cut from 151 to remove near-identical looks, pastel looks that do not read on a projection wall, and the 20-look signature collection (each was a recolour of another preset). Kept presets use saturated palettes on a dark ground; Kinetic Relief and Resonant Sand start in flat colour with outlines.
 
-**Presets → Finishes for any layer** holds eleven finishes: Tunnel, Bloom Echo, Glitch Tunnel and Melt (feedback), Terraces, Block Shuffle and Ring Delay (time displacement), Soft Glow, Dream Haze and Hot Highlights (glow), and Glowing Trails (feedback with glow). A finish applies to the selected layer of any kind except Graphic Patterns and Ink *Evolving*, and replaces any finish already on it; the four glow finishes are not offered on Oscilloscope. **No finish** turns all three off. Recursion Tunnel and Time Terraces remain as Surface presets that show a finish on a source.
+**Presets → Finishes for any layer** holds eleven finishes: Tunnel, Bloom Echo, Glitch Tunnel and Melt (feedback), Terraces, Block Shuffle and Ring Delay (time displacement), Soft Glow, Dream Haze and Hot Highlights (glow), and Glowing Trails (feedback with glow). A finish applies to the selected layer, Graphic Patterns included, and replaces any finish already on it. A layer that cannot take what a finish uses, such as echoes, time or glow, is not offered that one. **No finish** turns all three off. Recursion Tunnel and Time Terraces remain as Surface presets that show a finish on a source.
 
 The randomizer stays near an authored recipe for the current family and variant. It changes groups of related controls together and chooses a complete authored palette rather than mixing random swatches. Julia constants, algorithm switches and coverage options are held deliberately; locked or animated controls are retained. **Undo** restores the previous variation.
 

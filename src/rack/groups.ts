@@ -52,10 +52,10 @@ const INSTRUMENT_GROUPS: Partial<Record<Layer['kind'], string>> = {
   voxels: 'Shape=voxForm voxSize voxMove voxMoves voxTurn voxBurst voxBursts|Tiles=voxTile voxTiles voxCount voxGrid|View=voxNear voxTilt voxSway|Room=voxRoom voxWide voxFlow voxLoose voxWave|Colour=voxLight voxTint voxSpark voxHues voxCycle',
   afterimage: 'Dance=afterForm afterDance afterMoves afterSnap afterTurn afterCrew afterCanon|View=afterClose afterBody|Echoes=afterStamps afterCount afterWash afterLine afterBreak afterGrow afterGlow',
   creature: 'Creature=critBody critCross critWho critStrange critSwell|Beat=critNext critSwap critLife critBars critCast critPulse|Skin=critHoles critTear critMarks|Drawing=critInk critHold critPaper',
-  arabesque: 'Growth=laceAmount laceGrows laceOverlap laceSpread laceMorph laceZoom laceTurn|Drawing=laceGrid laceTiles laceSize lacePetals laceDetail|Line=laceLine laceFill laceVein laceHollow|Light=laceGlow laceLight|Colour=laceHues laceCycle',
-  blacklight: 'Drawing=doodlePattern doodleDeal doodleSize doodleDetail doodleMirror doodleVines doodleWobble doodleLine doodleFill|Motion=doodleRedraws doodleSpin doodleFlow|Light=doodleWave doodleWaves doodleZone doodleGlow doodleLight|Colour=doodleHues doodleCycle',
-  rosettes: 'Flower=roseCount roseRings rosePetals roseLace|Difference=roseMix roseBuild roseDrift|Motion=roseFlow roseTurn roseSwell roseSwells|Ink=roseSplit roseWeight roseCrisp roseLight|Colour=roseHues roseCycle',
-  opfold: 'Folds=creaseForm creaseFolds creaseSides creaseMirror creaseUneven creaseSkew creaseNest creaseBulge|Motion=creaseTravel creaseMoves creaseRun creaseFly|Print=creaseFill creaseStripes creaseSolid creaseShade creaseLight|Colour=creaseTint creaseBack creaseHues creaseCycle',
+  arabesque: 'Growth=laceAmount laceGrows laceOverlap laceUneven laceSpread laceMorph laceZoom|Drawing=laceForm laceVary laceSize lacePetals laceDetail|Wall=laceGrid laceWall laceTiles laceTravel laceTurn|Line=laceLine laceFill laceVein laceHollow|Light=laceGlow laceLight|Colour=laceHues laceCycle',
+  blacklight: 'Drawing=doodlePattern doodleDeal doodleSize doodleDetail doodleMirror doodleVines doodleWobble doodleLine doodleFill doodleEcho|Motion=doodleRedraws doodleSpin doodleFlow|Light=doodleWave doodleWaves doodleZone doodleGlow doodleLight|Colour=doodleHues doodleCycle',
+  rosettes: 'Flower=roseForm roseView roseCount roseRings rosePetals roseLace|Difference=roseMix roseBuild roseDrift|Motion=roseTravel roseFlow roseTurn roseSwell roseSwells|Ink=roseSplit roseWeight roseCrisp roseLight|Colour=roseHues roseCycle',
+  opfold: 'Folds=creaseForm creaseDeal creaseFolds creaseSides creaseMirror creaseUneven creaseSkew creaseNest creaseBulge|Motion=creaseTravel creaseMoves creaseRun creaseFly|Print=creaseFill creaseStripes creaseSolid creaseShade creaseLight|Colour=creaseTint creaseBack creaseHues creaseCycle',
 };
 
 /** An effect with a handful of settings, all of one sort, needs no groups. */
@@ -74,7 +74,7 @@ const EFFECT_GROUPS: Record<string, string> = {
   sort: 'Sort=sortBy sortReverse sortLength sortUneven sortChance|Range=sortLow sortHigh sortInvert sortSwing sortSwingDepth|Shape=sortShape sortAngle sortCentreX sortCentreY sortSpin',
   strata: 'Lines=strataShape strataDensity strataWidth strataAngle strataCentreX strataCentreY strataPivot strataDots|Fill=strataFill strataShade strataGround strataBlack strataCarry|Colour=strataColours strataSpread strataColourFlow|Motion=strataFlow strataPush strataSafety',
   shatter: 'Break=shatterForm shatterCount shatterGap shatterX shatterY|Motion=shatterSpread shatterTumble shatterDrift shatterHits shatterReturn|Light=shatterEdge shatterGlint shatterSplit',
-  dome: 'Dome=domeGlass domeSize domeWidth domeBend domeRipple domeScale domeX domeY|Light=domeSplit domeFilm domeShimmer domeRim|Motion=domeHits domeLife domeBurst',
+  dome: 'Dome=domeGlass domeSize domeWidth domeBend domeRipple domeScale domeX domeY|Light=domeSplit domeFilm domeShimmer domeRim|Motion=domeHits domeLife domeBurst domeWander|Hold=domeHold domeStop|Build up=domeBuild domeRush domeBuilds',
   print: 'Screen=printType printSize printAngle printWave printDot printMatrix printScroll printShimmer|Tone=printFloor printCeiling printMax printGain printSoft printInvert|Colour=printColour printInk printPaper printRetro|Edge=printArea printEdgeWidth printEdgeSense printEdgeFeather',
   led: 'Lamps=ledSize ledDot ledShape ledGaps|Light=ledBrightness ledGlow|Faults=ledDead ledScan ledFlicker',
   chars: 'Character=charSet charSize charWeight charContrast|Colour=charColour charInk charGaps charBrightness charFill charGlow|Motion=charSwaps charSwapChance',

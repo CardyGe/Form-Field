@@ -42,8 +42,9 @@ float doodleMotif(vec2 q,int k,vec2 id,float w){
   float s=mod(a,TAU/20.)-TAU/40.;v=max(v,step(.03,lid)*doodleInk(s*r,t*.6,w)*body);doodleBody=doodleSolid(lid,w);return v;
  }
  if(k==3){ // scales
-  vec2 g=q*3.+vec2(0.,flow);float row=floor(g.y);g.x+=mod(row,2.)*.5;vec2 f=vec2(fract(g.x)-.5,fract(g.y));
-  float c=length(f)-.5;v=max(doodleInk(c/3.,t*.8,w),doodleInk((c+.2)/3.,t*.5,w));doodleAccent=doodleSolid((length(f-vec2(0.,.12))-.09)/3.,w)*body;return max(v*body,doodleInk(r-.95,t,w));
+  vec2 g=vec2(q.x*2.4,q.y*2.4+flow*.5);float row=floor(g.y*4.),c=0.;
+  for(int i=0;i<3;i++){float n=row-1.+float(i);vec2 f=vec2(fract(g.x+mod(n,2.)*.5)-.5,g.y-n*.25);if(f.y>=0.&&dot(f,f)<.25){c=length(f)-.5;break;}}
+  v=max(doodleInk((c+.04)/2.4,t*.7,w),doodleInk((c+.2)/2.4,t*.4,w));doodleAccent=doodleSolid((c+.34)/2.4,w)*body;return max(v*body,doodleInk(r-.95,t,w));
  }
  if(k==4){ // rings of dots
   float ring=floor(r*4.),rr=(ring+.5)/4.,n=max(1.,floor(rr*17.)),s=(fract((a+turn*(mod(ring,2.)*2.-1.))/TAU*n)-.5)*TAU/n*r;
@@ -157,7 +158,7 @@ void main(){
  // A vine: a long wandering tube of rungs or beads that runs in front of the patches.
  vec2 s=g*.55;float n=smoothNoise(s)+.35*smoothNoise(s*2.1+5.)-.67;vec2 e=vec2(.01,0.);
  vec2 grad=vec2(smoothNoise(s+e.xy)+.35*smoothNoise((s+e.xy)*2.1+5.)-.67-n,smoothNoise(s+e.yx)+.35*smoothNoise((s+e.yx)*2.1+5.)-.67-n)/.01*.55;
- float vd=n/max(length(grad),.12),half_=.2*uDoodleVines*smoothstep(.75,1.15,length(g-7.5));vec2 id;float v,own=0.,shown=1.;doodleBody=0.;doodleAccent=0.;
+ float vd=n/max(length(grad),.12),half_=.2*uDoodleVines*smoothstep(.75,1.15,length(g-7.5));vec2 id;float v,own=0.,shown=1.,echo=0.;doodleBody=0.;doodleAccent=0.;
  if(half_>.01&&abs(vd)<half_){
   float w=px/half_,x=vd/half_;v=doodleInk(abs(x)-.86,.1,w);
   // Twisted like rope; the twist follows the wall, so it never tears where the tube turns.
@@ -173,10 +174,12 @@ void main(){
   if(N>0.)shown=smoothstep(0.,.035,at)*(1.+.16*sin(PI*smoothstep(.02,.09,at)))*smoothstep(1.,.975,at);
   vec2 q=(f*2.-1.)*1.03/max(shown,.02),kid=id+deal+was*17.;float w=px*2./size/max(shown,.02);int kind=doodlePick(hash21(kid+3.),id==vec2(7.));
   v=doodleMotif(q,kind,kid,w);own=hash21(id+61.);
+  // Rings that echo out from the drawing, so the wall behind it is never bare.
+  if(uDoodleEcho>0.){float far=length(q),x=far*5.,line=doodleInk((abs(fract(x)-.5))/5.,doodleThick*.55,w)*smoothstep(.25,.6,far);line*=(1.-doodleBody)*(1.-v)*(1.-doodleAccent)*smoothstep(.2,1.,shown);echo=line*uDoodleEcho;}
   // Dots fill the corners between round motifs.
   vec2 k=1.-abs(f*2.-1.);doodleAccent=max(doodleAccent,doodleSolid(length(k-.15)-.085,px*2./size));
   // Motifs too small to read become an even glow.
-  float tiny=smoothstep(.12,.34,px*2./size);v=mix(v,.32,tiny);doodleAccent*=1.-tiny;doodleBody*=1.-tiny;
+  float tiny=smoothstep(.12,.34,px*2./size);v=mix(v,.32,tiny);doodleAccent*=1.-tiny;doodleBody*=1.-tiny;echo*=1.-tiny;
  }
  float far=length(p);
  // Broad zones of colour drift through the drawing, and a patch lights when a wave reaches it.
@@ -184,6 +187,6 @@ void main(){
  float wave=.5+.5*cos(TAU*(zone*1.6+far*.7-uDoodleWaves*doodleTime+own*.35));wave=mix(1.,.13+1.45*wave*wave*wave,uDoodleWave);
  vec3 tone=hue5(uDoodleHues*(zone*.45+own*.75)-uDoodleCycle*doodleTime);
  vec3 second=hue5(uDoodleHues*(zone*.45+own*.75)-uDoodleCycle*doodleTime+.36);
- vec3 l=(tone*v*2.6+second*doodleAccent*(1.-v)*2.4+tone*doodleBody*(1.-max(v,doodleAccent))*uDoodleFill*.55)*wave+hue5(uDoodleHues*zone*.9-uDoodleCycle*doodleTime)*wave*wave*.03*uDoodleGlow+vec3(1.)*max(v,doodleAccent)*max(wave-.9,0.)*.5*uDoodleGlow;
+ vec3 l=(tone*v*2.6+second*doodleAccent*(1.-v)*2.4+hue5(uDoodleHues*(zone*.45+own*.75)-uDoodleCycle*doodleTime+.62)*echo*.9+tone*doodleBody*(1.-max(v,doodleAccent))*uDoodleFill*.55)*wave+hue5(uDoodleHues*zone*.9-uDoodleCycle*doodleTime)*wave*wave*.03*uDoodleGlow+vec3(1.)*max(v,doodleAccent)*max(wave-.9,0.)*.5*uDoodleGlow;
  outputLight(l*uDoodleLight);
 }`;
