@@ -79,5 +79,5 @@ Thirty effects, 374 settings, a new group Lens; the app now has 73. The README l
 - Glitch, Circuit bend and Bad signal jump on purpose, so `verify-extras` skips its test for jumps on them.
 - Room made for them: 40 KB of effects in Camera and 64 KB for a settings message to the projector. Both were sized for 43 effects.
 - Left out: a strobe (unsafe for some people), stutter (needs earlier frames of the source), and slit scan, halftone, hologram and Droste, which the app has in some form.
-- Cost, on this Mac with other work running, so roughly: at 1080 all add under 4.5 ms a frame but Oil paint (7 ms). At 4K the dearest are Underwater (13), Fur (10), Sparks (9), Oil paint (7) and Solid (7).
+- Cost at opening settings, amount full, from two runs with other apps drawing, so rough: at 1080 the dearest are Oil paint (7 to 11 ms a frame), Sparks (4 to 8), Fur and Smoke (3 to 6). At 4K: Underwater (13 to 24), Fur (10 to 17), Sparks (9 to 17), Oil paint (7 to 12), Solid and Liquid glass (6 to 12). Sparks with everything up takes 13 at 1080 and 22 at 4K. To be timed again on an idle Mac.
 - Over Camera: `node scripts/verify-live.mjs --only=effects` puts every one on a live feed and on Shadows.
