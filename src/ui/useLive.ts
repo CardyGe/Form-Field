@@ -197,7 +197,8 @@ export function useLive(onError: (message: string) => void) {
   const [engine, setEngine] = useState<ReactivityEngine | null>(null);
   const meter = useMemo(() => new MeterStore(), []);
   useEffect(() => { if ((reacts || panelOpen) && !engine) setEngine(reactivity()); }, [reacts, panelOpen, engine]);
-  const usedInputs = [...new Set([...links.map(l => l.input), ...(morphogen ? midimixInputs(MIDIMIX_MAP) : []), ...(music ? MERIDIAN_SIGNALS : []), ...hears])].sort().join(' ');
+  // A device on the tempo reads the beat itself.
+  const usedInputs = [...new Set([...links.map(l => l.input), ...([...links.map(l => l.input), ...hears].some(i => i.startsWith('tempo.every.')) ? ['tempo.beat', 'tempo.phase', 'tempo.start'] : []), ...(morphogen ? midimixInputs(MIDIMIX_MAP) : []), ...(music ? MERIDIAN_SIGNALS : []), ...hears])].sort().join(' ');
   // Read as they are now, so opening the panel or the output, or a new link, never interrupts the links on screen.
   const listening = useRef({ panelOpen, outputOpen, reacts, usedInputs });
   listening.current = { panelOpen, outputOpen, reacts, usedInputs };

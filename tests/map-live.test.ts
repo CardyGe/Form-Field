@@ -124,10 +124,10 @@ test('the wall hears Live’s link inputs only while the show uses Live', async 
   const { defaultLiveSettings } = await import('../src/live/settings');
   const live = { ...defaultLiveSettings(), links: [{ id: 'l', input: 'audio.highs', target: 'live.paint.spread', mode: 'modulate' as const, amount: .3, low: 0, high: 1, attackMs: 0, releaseMs: 100, on: true, name: '' }] };
   const show = ok(base(), { type: 'addLink', link: { id: 'm', input: 'audio.bass', target: 'shape.a.brightness', mode: 'modulate', amount: .3, low: 0, high: 1, attackMs: 0, releaseMs: 100, on: true, name: '' } });
-  assert.deepEqual([...wallInputs(show, live)].sort(), ['audio.bass', 'tempo.beat', 'tempo.phase']);
+  assert.deepEqual([...wallInputs(show, live)].sort(), ['audio.bass', 'tempo.beat', 'tempo.phase', 'tempo.start']);
   const withLive = ok(show, { type: 'setContent', shapeId: 'c', content: { kind: 'live' } });
-  assert.deepEqual([...wallInputs(withLive, live)].sort(), ['audio.bass', 'audio.highs', 'tempo.beat', 'tempo.phase']);
-  assert.deepEqual([...wallInputs(withLive, null)].sort(), ['audio.bass', 'tempo.beat', 'tempo.phase']);
+  assert.deepEqual([...wallInputs(withLive, live)].sort(), ['audio.bass', 'audio.highs', 'tempo.beat', 'tempo.phase', 'tempo.start']);
+  assert.deepEqual([...wallInputs(withLive, null)].sort(), ['audio.bass', 'tempo.beat', 'tempo.phase', 'tempo.start']);
 });
 
 test('a wide picture on a square shape is cropped at its sides, never stretched', async () => {

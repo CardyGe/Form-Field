@@ -1,3 +1,4 @@
+import { isClockTarget } from './clocks';
 import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, DEPTH_ALL_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { EXTRA_KEYS } from './extra-finishing';
 import { EFFECT_LOOKS } from './effect-looks';
@@ -1109,7 +1110,7 @@ function linksState(input: unknown, targets: readonly string[]): Link[] {
   if (!Array.isArray(input)) return [];
   const ids = new Set<string>();
   return input.slice(0, LAYER_LINKS_MAX).flatMap(raw => {
-    const link = readLinkWith(raw, target => targets.includes(target));
+    const link = readLinkWith(raw, target => targets.includes(target) || isClockTarget(target));
     if (!link || ids.has(link.id)) return [];
     ids.add(link.id);
     return [link];

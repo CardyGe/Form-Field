@@ -4,7 +4,7 @@
  */
 import { createContext, useEffect, useReducer, useRef, type ReactNode } from 'react';
 import type { ReactivityEngine } from '../react/engine';
-import type { Link } from '../react/links';
+import { linksNeedSound, type Link } from '../react/links';
 import type { MeterStore } from '../react/meter';
 import { signalLabel } from '../react/signals';
 import type { ParameterDefinition } from '../shared/types';
@@ -60,7 +60,8 @@ export function SoundMark({ min, max, read }: { min: number; max: number; read: 
   return <span className="sound-mark" aria-hidden="true"><i ref={mark} /></span>;
 }
 
-const SOURCES = [['audio.bass', 'Bass'], ['audio.mids', 'Mids'], ['audio.highs', 'Highs'], ['audio.level', 'Level'], ['beat.pulse', 'Beat']] as const;
+const SOURCES = [['audio.bass', 'Bass'], ['audio.mids', 'Mids'], ['audio.highs', 'Highs'], ['audio.level', 'Level'], ['beat.pulse', 'Beat'], ['kick.pulse', 'Kick'], ['snare.pulse', 'Snare'], ['hat.pulse', 'Hats']] as const;
+const TEMPO = [['tempo.every.2', '½ beat'], ['tempo.every.4', '1 beat'], ['tempo.every.8', '2 beats'], ['tempo.every.16', '1 bar'], ['tempo.every.32', '2 bars'], ['tempo.every.64', '4 bars']] as const;
 const definition = (key: string, label: string, min: number, max: number, step: number, value: number, description: string): ParameterDefinition => ({ key: `sound-${key}`, label, min, max, step, default: value, section: 'Motion', description });
 const AMOUNT = definition('amount', 'Amount', -100, 100, 1, 30, 'How far the sound moves this setting, in % of its range. Below 0 it pulls the setting down.');
 const RISE = definition('rise', 'Rise', 0, 2000, 10, 20, 'How long it takes to follow the sound up, in ms.');
@@ -77,7 +78,7 @@ export function SoundStrip({ label, link, engine, meter, onEngine, make, onChang
   useEffect(() => engine ? engine.onChange(bump) : undefined, [engine]);
   const learnKey = `layer-link:${link.id}`, learning = useLearning() === learnKey, kind = linkKindOf(link.input), midi = kind === 'midi';
   useEffect(() => () => stopLearningFor(learnKey), [learnKey]);
-  const status = engine?.audio.status.state, deaf = !midi && (!engine || engine.prefs.audioDevice === null || status === 'refused' || status === 'lost' || status === 'missing' || status === 'failed');
+  const status = engine?.audio.status.state, deaf = linksNeedSound([link]) && (!engine || engine.prefs.audioDevice === null || status === 'refused' || status === 'lost' || status === 'missing' || status === 'failed');
   useEffect(() => { void strip.current?.scrollIntoView({ block: 'nearest' }); }, [midi, deaf]);
   const choose = (input: string) => { stopLearning(); if (input !== link.input) onChange(kind === linkKindOf(input) ? { ...link, input } : make(input)); };
   const row = (d: ParameterDefinition, value: number, change: (n: number) => Partial<Link>) =>
@@ -87,6 +88,9 @@ export function SoundStrip({ label, link, engine, meter, onEngine, make, onChang
       <button type="button" title="Remove the link" onClick={() => onChange(null)}>Off</button>
       {SOURCES.map(([input, name]) => <button type="button" key={input} aria-pressed={link.input === input} onClick={() => choose(input)}>{name}</button>)}
       <button type="button" aria-pressed={midi} title={midi ? signalLabel(link.input) : 'Move a control on your MIDI controller'} onClick={() => learning ? stopLearning() : startLearning(onEngine(), learnKey, input => onChange(midi ? { ...link, input } : make(input)))}>MIDI</button>
+    </div>
+    <div className="finish-parts sound-sources" role="group" aria-label="Follows the tempo">
+      {TEMPO.map(([input, name]) => <button type="button" key={input} aria-pressed={link.input === input} onClick={() => choose(input)}>{name}</button>)}
     </div>
     {learning && <p className="muted-text" role="status">Move a control…</p>}
     {!learning && midi && <p className="muted-text">{signalLabel(link.input)}</p>}

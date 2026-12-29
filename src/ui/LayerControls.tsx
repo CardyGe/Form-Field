@@ -94,6 +94,7 @@ function PlainChoice({ label, name, options, value, onChange, disabled, resetTo,
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
     play: <path d="m8 5 11 7-11 7Z" />, pause: <><path d="M8 5v14M16 5v14" /></>,
+    clock: <><circle cx="12" cy="12" r="9" /><path d="M12 6.500v5.500l3.500 2" /></>,
     toMix: <><path d="M6 4v16M18 4v16M3 15h6M15 9h6" /></>,
     toShow: <><path d="M20 13v7H4V4h7" /><path d="M17 3v8M13 7h8" /></>,
     plus: <path d="M12 5v14M5 12h14" />, expand: <path d="m6 6 6 6-6 6M13 6l6 6-6 6" />, close: <path d="m6 6 12 12M18 6 6 18" />,

@@ -1,11 +1,19 @@
 /**
- * The sound input: one audio device (or a built-in test beat for checks) through a Web Audio analyser, read once a frame.
+ * The sound input: one audio device, what this Mac is playing, or a built-in test beat for checks. Its levels are read once a
+ * frame, and its hits 100 times a second in the audio thread (onset-worklet.ts).
  * Nothing is recorded or sent anywhere. A live input is only measured; a rehearsal file is also played to the speakers,
  * read from disk as it plays, with the live input closed so the speakers cannot feed back into it.
  */
+import type { Hop } from './onsets';
 import { bandEnergies, rms, SPECTRUM_BANDS, spectrumBands, type Bands } from './features';
 
 export const TEST_TONE = 'test-tone';
+/** What this Mac is playing, such as Spotify, in place of a device. */
+export const COMPUTER = 'computer';
+/** A level under this is silence. */
+const SILENT = 4e-4;
+/** Seconds of hits kept while nobody reads them. */
+const KEPT_HOPS = 1000;
 export const REHEARSAL = 'Rehearsal', REHEARSAL_PAUSED = 'Rehearsal paused';
 export type AudioStatus = { state: 'off' } | { state: 'starting' } | { state: 'on'; label: string } | { state: 'refused' } | { state: 'lost' } | { state: 'missing' } | { state: 'failed'; reason: string };
 
@@ -67,6 +75,32 @@ export class AudioInput {
   /** The file is sounding again after a pause. */
   onFileResumed: () => void = () => {};
   private fileSilent = false;
+  private hops: Hop[] = [];
+  /** From the hops' own time to performance.now(), in seconds. The least delayed message is the truest. */
+  private clockAt = Infinity;
+  /** When something was last heard (performance.now(), in ms), or the input opened. */
+  heardAt = 0;
+
+  /** The hits since the last call, with their times in seconds of performance.now(). */
+  takeHops(): Hop[] { const { hops } = this; this.hops = []; return hops; }
+  private async hear(ctx: AudioContext, source: AudioNode): Promise<void> {
+    this.hops = []; this.clockAt = Infinity; this.heardAt = performance.now();
+    const { default: url } = await import('./onset-worklet?worker&url');
+    await ctx.audioWorklet.addModule(url);
+    if (ctx !== this.ctx) return;
+    const node = new AudioWorkletNode(ctx, 'onsets', { numberOfOutputs: 0 });
+    node.port.onmessage = ({ data: hop }: MessageEvent<Hop>) => {
+      if (ctx !== this.ctx || this.fileSilent) return;
+      const delay = performance.now() / 1000 - hop.t;
+      // The two clocks drift apart by a few parts in a million. A far later message means the sound itself stood still.
+      this.clockAt = delay - this.clockAt > 0.25 ? delay : Math.min(delay, this.clockAt + 1e-6);
+      if (hop.level > SILENT) this.heardAt = performance.now();
+      this.hops.push({ ...hop, t: hop.t + this.clockAt });
+      if (this.hops.length > KEPT_HOPS) this.hops.shift();
+    };
+    source.connect(node);
+  }
+  private listen(ctx: AudioContext, source: AudioNode): void { void this.hear(ctx, source).catch(error => { if (ctx === this.ctx) console.error('The beat cannot be heard:', error); }); }
 
   private set(status: AudioStatus) { this.status = status; this.onStatus(status); }
 
@@ -122,6 +156,7 @@ export class AudioInput {
     this.file = { element, release: () => { element.removeEventListener('error', lost); release(); } };
     // Stopping straight away closes the context, which rejects a resume still waiting.
     void ctx.resume().catch(() => {});
+    this.listen(ctx, node);
     this.set({ state: 'on', label: REHEARSAL });
     return true;
   }
@@ -166,19 +201,28 @@ export class AudioInput {
       if (deviceId === TEST_TONE) {
         this.tone = testBeat(live); this.tone.connect(analyser); this.tone.start();
         this.ctx = live; this.analyser = analyser;
+        this.listen(live, this.tone);
         this.set({ state: 'on', label: 'Test beat' });
         return;
       }
-      if (await allow() !== 'granted') { void live.close(); if (generation === this.generation) this.set({ state: 'refused' }); return; }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+      const plain = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      if (deviceId !== COMPUTER && await allow() !== 'granted') { void live.close(); if (generation === this.generation) this.set({ state: 'refused' }); return; }
+      let stream: MediaStream;
+      if (deviceId === COMPUTER) {
+        // The page may ask for this only after a click. A saved choice opens without one, so the app vouches for it.
+        await window.studio?.live?.computerSound();
+        stream = await navigator.mediaDevices.getDisplayMedia({ audio: plain, video: false });
+      } else stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, ...plain }, video: false });
       if (generation !== this.generation) { stream.getTracks().forEach(t => t.stop()); void live.close(); return; }
-      live.createMediaStreamSource(stream).connect(analyser);
+      const source = live.createMediaStreamSource(stream);
+      source.connect(analyser);
       const track = stream.getAudioTracks()[0];
       // An unplugged device ends its track: the operator is told, and every link falls back to its set value.
       track?.addEventListener('ended', () => { if (this.stream === stream) { this.stop(); this.set({ state: 'lost' }); } });
       this.ctx = live; this.analyser = analyser; this.stream = stream;
       void live.resume();
-      this.set({ state: 'on', label: track?.label || 'Audio input' });
+      this.listen(live, source);
+      this.set({ state: 'on', label: deviceId === COMPUTER ? 'Computer sound' : track?.label || 'Audio input' });
     } catch (error) {
       // Each try's context is given back: Chromium allows only a few at once.
       if (ctx && ctx !== this.ctx) void ctx.close().catch(() => {});
@@ -196,7 +240,7 @@ export class AudioInput {
     this.file?.release();
     this.stream?.getTracks().forEach(t => t.stop());
     void this.ctx?.close().catch(() => {});
-    this.ctx = null; this.analyser = null; this.stream = null; this.tone = null; this.file = null; this.filePaused = false; this.fileSilent = false;
+    this.ctx = null; this.analyser = null; this.stream = null; this.tone = null; this.file = null; this.filePaused = false; this.fileSilent = false; this.hops = [];
     if (this.status.state !== 'off') this.set({ state: 'off' });
   }
 

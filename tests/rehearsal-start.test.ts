@@ -18,7 +18,7 @@ class FakeElement extends EventTarget {
 }
 const node = () => ({ connect() {}, disconnect() {} });
 class FakeContext {
-  sampleRate = 48000; destination = {}; closed = false;
+  sampleRate = 48000; destination = {}; closed = false; audioWorklet = { addModule: async () => {} };
   createAnalyser() { return { ...node(), fftSize: 0, smoothingTimeConstant: 0, frequencyBinCount: 1024, getFloatFrequencyData() {}, getFloatTimeDomainData() {} }; }
   createMediaElementSource() { return node(); }
   createBufferSource() { return { ...node(), buffer: null, loop: false, start() {}, stop() {} }; }
@@ -29,11 +29,11 @@ class FakeContext {
 const revoked: string[] = [];
 const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 const mix = () => new Blob(['sound']);
-const beatOf = (e: ReactivityEngine) => (e as unknown as { beat: object }).beat;
+const beatOf = (e: ReactivityEngine) => (e as unknown as { tracker: object }).tracker;
 
 beforeEach(() => {
   FakeElement.made = []; revoked.length = 0;
-  Object.assign(globalThis, { Audio: FakeElement, AudioContext: FakeContext });
+  Object.assign(globalThis, { Audio: FakeElement, AudioContext: FakeContext, AudioWorkletNode: class { port = {}; }, AudioWorkletProcessor: class {}, registerProcessor() {} });
   URL.createObjectURL = () => `blob:fake-${FakeElement.made.length}`;
   URL.revokeObjectURL = (url: string) => { revoked.push(url); };
 });

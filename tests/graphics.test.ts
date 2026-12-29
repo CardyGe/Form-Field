@@ -18,7 +18,7 @@ test('all graphic looks are complete, persisted native layers with substantial f
     assert.equal(keys.has('columns'),layer.params.style===0);
     assert.equal(keys.has('glyphCount'),layer.params.style===3);
     assert.equal(keys.has('pathLength'),layer.params.style===4);
-    assert.equal(keys.has('innerRadius'),layer.params.style===4&&layer.params.variant===3);
+    assert.equal(keys.has('innerRadius'),layer.params.style===4&&layer.params.variant===3&&!layer.params.patLayout);
   }
 });
 
@@ -252,4 +252,10 @@ test('packed shapes and circuit paths cross repeat boundaries instead of stoppin
     assert.ok(glyphs.some(g=>g.x-g.hx< -8/9||g.x+g.hx>8/9));
     assert.ok(glyphs.some(g=>g.y-g.hy< -.5||g.y+g.hy>.5));
   }
+});
+
+test('the ring settings show only where the ring is drawn', () => {
+  const look = applyPreset(createLayer('graphic'), 'radial-circuit'), shown = (patLayout: number) => visibleParameterDefinitions({ ...look, params: { ...look.params, patLayout } }).some(d => d.key === 'ringWidth');
+  assert.equal(shown(0), true);
+  for (const layout of [1, 2, 3, 4, 5]) assert.equal(shown(layout), false);
 });

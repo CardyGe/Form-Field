@@ -4,10 +4,10 @@
  */
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import type { MeterStore } from '../react/meter';
-import type { ReactivityEngine } from '../react/engine';
-import { listAudioInputs, TEST_TONE } from '../react/audio';
+import { LEAD_MS, type ReactivityEngine } from '../react/engine';
+import { COMPUTER, listAudioInputs, TEST_TONE } from '../react/audio';
 import { BPM_RANGE, type SavedTempoSource } from '../react/tempo';
-import { BODY_SIGNALS, SOUND_SIGNALS, isBodySignal, signalLabel, type Signals } from '../react/signals';
+import { BODY_SIGNALS, SOUND_SIGNALS, isBodySignal, isPulse, signalLabel, type Signals } from '../react/signals';
 import type { Link } from '../react/links';
 import { startLearning, stopLearning, stopLearningFor, useLearning } from './react-learn';
 import { floatMenu } from './float-menu';
@@ -21,12 +21,13 @@ function useEngine(engine: ReactivityEngine | null): void {
 const TEMPO_LABELS: Record<SavedTempoSource, string> = { beat: 'Follow the beat', tap: 'Tap', midi: 'MIDI clock', fixed: 'Fixed' };
 
 function audioLine(engine: ReactivityEngine): string {
-  const s = engine.audio.status;
+  const s = engine.audio.status, mac = engine.prefs.audioDevice === COMPUTER;
   switch (s.state) {
     case 'off': return 'Not listening';
-    case 'starting': return 'Starting…';
-    case 'on': return `Listening · ${s.label}`;
-    case 'refused': return 'Microphone access is off. Allow Form & Field in System Settings › Privacy & Security › Microphone.';
+    case 'starting': return mac ? 'Waiting for macOS. Press Allow if it asks to record this Mac’s sound.' : 'Starting…';
+    case 'on': return performance.now() - engine.audio.heardAt < 4000 ? `Listening · ${s.label}`
+      : mac ? 'No sound from this Mac yet. If music is playing, allow Form & Field in System Settings › Privacy & Security › Screen & System Audio Recording.' : `Listening · ${s.label} · no sound yet`;
+    case 'refused': return mac ? 'This Mac’s sound is off. Allow Form & Field in System Settings › Privacy & Security › Screen & System Audio Recording.' : 'Microphone access is off. Allow Form & Field in System Settings › Privacy & Security › Microphone.';
     case 'lost': return 'The sound input was disconnected. Reconnect it or choose another.';
     case 'missing': return 'That sound input is not connected. Choose another.';
     case 'failed': return `Sound could not start: ${s.reason}`;
@@ -63,15 +64,16 @@ export function ReactDevices({ engine, meter, onStart, layout = 'column', audioO
   return <div className={`react-devices ${layout}`}>
     <label className="map-field">Sound input<select aria-label="Sound input" value={p.audioDevice ?? ''} onChange={e => engine.setPrefs({ audioDevice: e.target.value || null })}>
       <option value="">Off</option>
+      <option value={COMPUTER}>This Mac’s sound</option>
       {inputs.map(i => <option key={i.id} value={i.id}>{i.label}</option>)}
-      {p.audioDevice && p.audioDevice !== TEST_TONE && !inputs.some(i => i.id === p.audioDevice) && <option value={p.audioDevice}>Saved input</option>}
+      {p.audioDevice && p.audioDevice !== TEST_TONE && p.audioDevice !== COMPUTER && !inputs.some(i => i.id === p.audioDevice) && <option value={p.audioDevice}>Saved input</option>}
       <option value={TEST_TONE}>Test beat</option>
     </select></label>
     <p className={`react-status ${audioOk ? '' : 'warn'}`} role="status">{audioLine(engine)}</p>
     <div className="react-meters" aria-label="Sound levels">
       <Meter label="Bass" value={signals['audio.bass'] ?? 0} /><Meter label="Mids" value={signals['audio.mids'] ?? 0} />
       <Meter label="Highs" value={signals['audio.highs'] ?? 0} /><Meter label="Level" value={signals['audio.level'] ?? 0} />
-      <Meter label="Beat" value={signals['beat.pulse'] ?? 0} />
+      <Meter label="Kick" value={signals['kick.pulse'] ?? 0} /><Meter label="Snare" value={signals['snare.pulse'] ?? 0} /><Meter label="Hats" value={signals['hat.pulse'] ?? 0} />
     </div>
     {!audioOnly && <><label className="map-check"><input type="checkbox" aria-label="MIDI controllers" checked={p.midi} onChange={e => engine.setPrefs({ midi: e.target.checked })} />MIDI controllers
       <i className={`react-light ${midiActive ? 'on' : ''}`} title="Lights when a MIDI message arrives" /></label>
@@ -79,6 +81,12 @@ export function ReactDevices({ engine, meter, onStart, layout = 'column', audioO
     <div className="react-tempo">
       <label className="map-field">Tempo<select aria-label="Tempo source" value={p.tempo} onChange={e => engine.setPrefs({ tempo: e.target.value as SavedTempoSource })}>
         {(Object.keys(TEMPO_LABELS) as SavedTempoSource[]).map(k => <option key={k} value={k}>{TEMPO_LABELS[k]}</option>)}</select></label>
+      {layout === 'pop' && <div className="map-field"><output aria-label="BPM">{bpm.toFixed(1)} BPM</output><span className="react-scale">
+        <button type="button" disabled={p.tempo === 'midi'} aria-label="Half the tempo" title="Half the tempo" onClick={() => engine.scaleTempo(0.5)}>÷2</button>
+        <button type="button" disabled={p.tempo === 'midi'} aria-label="Double the tempo" title="Double the tempo" onClick={() => engine.scaleTempo(2)}>×2</button></span></div>}
+      <label className="map-field" title="What everything that listens to Beat bounces to">Beat<select aria-label="Beat" value={p.beats} onChange={e => engine.setPrefs({ beats: e.target.value as 'sound' | 'tempo' })}>
+        <option value="sound">Kicks heard</option><option value="tempo">Every beat</option></select></label>
+      {p.tempo === 'beat' && <Range label="Beat early" value={p.lead} min={-LEAD_MS} max={LEAD_MS} step={5} shown={v => `${v} ms`} onCommit={lead => engine.setPrefs({ lead })} />}
       {layout !== 'pop' && (p.tempo === 'fixed'
         ? <label className="map-field">BPM<input aria-label="BPM" className="narrow" type="number" min={BPM_RANGE.min} max={BPM_RANGE.max} defaultValue={Math.round(p.bpm)} key={p.bpm}
             onBlur={e => { const v = Number(e.target.value); if (Number.isFinite(v)) engine.setPrefs({ bpm: Math.min(BPM_RANGE.max, Math.max(BPM_RANGE.min, v)) }); }}
@@ -173,6 +181,6 @@ export function ReactTo({ label, target, linked, engine, disabled = false, bodie
 /** Defaults for a link added from a slider: modulate for sound, control (follow the knob) for MIDI and for where somebody stands. */
 export function linkFor(id: string, input: string, target: string, name: string): Link {
   const midi = input.startsWith('midi.'), body = isBodySignal(input);
-  return { id, input, target, mode: midi || input === 'body.side' ? 'control' : 'modulate', amount: input === 'beat.pulse' ? 0.35 : body ? 0.6 : 0.3, low: 0, high: 1,
-    attackMs: input === 'beat.pulse' ? 0 : body ? 80 : 20, releaseMs: input === 'beat.pulse' ? 150 : body ? 350 : 200, on: true, name };
+  return { id, input, target, mode: midi || input === 'body.side' ? 'control' : 'modulate', amount: isPulse(input) ? 0.35 : body ? 0.6 : 0.3, low: 0, high: 1,
+    attackMs: isPulse(input) ? 0 : body ? 80 : 20, releaseMs: isPulse(input) ? 150 : body ? 350 : 200, on: true, name };
 }

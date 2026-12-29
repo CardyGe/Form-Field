@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOP_KINDS, LOOP_PREFIX, LoopHold, loopFrame, loopGenes, loopLength, type LoopKind } from '../src/core/loop-looks';
+import { pulsesIn } from '../src/core/clocks';
+import { createLayer } from '../src/core/project';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { LOOP_SHADERS } from '../src/rendering/loop-looks-glsl';
 
@@ -64,4 +66,7 @@ test('live: another one waits for the beat or the bar, Next counts each press on
 test('live: paused, a choice shows at once; a clock that steps back a little does not lose the change', () => {
   const hold = new LoopHold(), p = base('clay'); play(hold, p, 0, 1.5); assert.equal(play(hold, { ...p, clayWho: 5 }, 1.5, 1.52, false)[0].who, '5');
   const shaky = new LoopHold(); play(shaky, p, 0, 1); let last = ''; for (let b = 1, i = 0; b < 9; b += .05, i++) last = play(shaky, { ...p, clayWho: 3 }, b - (i % 7 ? 0 : .12), b - (i % 7 ? 0 : .12) + .01)[0].who; assert.equal(last, '3');
+});
+test('on a clock, one beat of the drawing falls on each beat or hit', () => {
+  for (const kind of LOOP_KINDS) for (const Bars of [1, 4]) { const layer = createLayer(kind); Object.assign(layer.params, base(kind, { Bars }), { cycles: 2 }); assert.deepEqual(pulsesIn(layer, 'src', 'kick.count', 8), { perLoop: Bars * 8 }); }
 });
