@@ -117,8 +117,9 @@ export class BloomPyramid {
     return result;
   }
 
-  dispose(): void {
-    this.blur.dispose();
+  dispose(): void { this.blur.dispose(); this.release(); }
+  /** Frees the levels and keeps the program. */
+  release(): void {
     for (const [across, down] of this.levels) { across.dispose(); down.dispose(); }
   }
 }

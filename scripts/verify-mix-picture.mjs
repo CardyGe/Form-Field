@@ -1,5 +1,5 @@
 // The mixer's picture on the GPU: each end of the fader is exactly that deck as Create draws it, effects held at zero leave no
-// trace, a new look never stops the frames, and what a frame costs. Run: node scripts/verify-mix-picture.mjs [stills] [cost]
+// trace, a new look never stops the frames, and what a frame costs. Run: node scripts/verify-mix-picture.mjs [stills] [warm] [cost]
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'work/verify-mix'), want = process.argv.slice(2);
 await fs.mkdir(out, { recursive: true });
-await build({ stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {MixRenderer} from './src/mix/MixRenderer';export {BLENDS} from './src/mix/mix';export {MixSession} from './src/mix/session';
+await build({ stdin: { contents: `export {StudioRenderer} from './src/rendering/StudioRenderer';export {MixRenderer} from './src/mix/MixRenderer';export {BLENDS} from './src/mix/mix';export {MixSession} from './src/mix/session';export {warmLooks} from './src/mix/warm';
 export {createProject,createLayer,applyPreset,PRESETS} from './src/core/project';export {FINISH_EFFECTS,addFinishEffect} from './src/ui/finish-rack';export {effectsLayer,effectsProject,defaultEffects,effectsDefinitions} from './src/live/effects';`, resolveDir: root, loader: 'ts' },
 bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(out, 'renderer.js'), logLevel: 'error' });
 await fs.writeFile(path.join(out, 'index.html'), '<!doctype html><body>');
@@ -92,6 +92,10 @@ try {
       mix.dispose(); canvas.remove(); return { worst: Math.round(worst), slow, frames };
     });
     say(swap.worst < 120, 'loading the other deck never stops the picture', swap);
+  }
+  if (!want.length || want.includes('warm')) {
+    // What the hidden copy does after an update. It also shows that no look hangs behind the one before it, and that the bank's effects stay built.
+    const missed = await page.evaluate(() => globalThis.kit.warmLooks()); say(!missed.length, 'every look and effect can be drawn ahead', missed);
   }
   if (want.includes('cost')) for (const [one, two] of [['medusa-bloom', 'hole-gargantua'], ['neon-knot', 'nave-vesper'], ['fractal-neon-vault', 'swarm-murmur'], ['bolt-storm', 'ferro-heart']]) {
     const cost = await page.evaluate(async ([one, two]) => {

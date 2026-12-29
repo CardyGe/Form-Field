@@ -71,7 +71,7 @@ export class MixRenderer {
     const deck = (): Deck => ({ studio: new StudioRenderer(canvas, renderer), project: null, pending: null, latest: null, failed: null, phase: 0, clock: { motion: 0, transition: 0 }, playing: null, picture: null, since: 0 });
     this.decks = [deck(), deck()];
     this.effects = new StudioRenderer(canvas, renderer);
-    for (const { studio } of this.decks) studio.buildAfter = this.effects;
+    for (const { studio } of this.decks) { studio.buildAfter = this.effects; studio.ensureEnvironment(); }
     this.mix = this.passes.material(mixFragment, { uOne: { value: this.black }, uTwo: { value: this.black }, uFader: { value: 0 }, uAspect: { value: 16 / 9 }, uTime: { value: 0 }, uLevel: { value: new THREE.Vector2(1, 1) }, uEqOne: { value: new THREE.Vector3(1, 1, 1) }, uEqTwo: { value: new THREE.Vector3(1, 1, 1) }, uStyle: { value: 0 } });
     this.show = this.passes.material(showFragment, { uImage: { value: this.black }, uEq: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: 1 }, uRedScale: { value: 1 }, uDark: { value: 0 }, uFlip: { value: 0 } });
     this.mixed = this.passes.target(16, 9);
@@ -121,6 +121,8 @@ export class MixRenderer {
   /** A deck still getting its look ready. */
   waiting(side: Side): boolean { const { pending, studio } = this.decks[side]; return !!pending || studio.holding; }
   setMaster(project: Project | null): void { this.master = project; }
+  /** Every effect that can be raised, on the looks and in the bank, is built. */
+  get built(): boolean { return [...this.decks.filter(d => d.project).map(d => d.studio), this.effects].every(studio => studio.allBuilt); }
 
   /** Where each deck is in its loop, for the projector to carry on from. */
   get phases(): [number, number] { return [this.decks[0].phase, this.decks[1].phase]; }
