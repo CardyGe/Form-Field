@@ -44,6 +44,6 @@ void main() {
     const lines = Math.min(height, 1080), around = this.soften.draw('around', .09, 216, shot.source, aspect, this.into, this.with(shot));
     const soft = this.run(shot, this.rise, { uSoft: this.soften.draw('soft', .0012 + .012 * (p.extrudeSmooth ?? 0), lines, shot.source, aspect, this.into, this.with(shot)), uAround: around, uFrom: p.extrudeFrom ?? .3 }, this.target('rise', lines * aspect, lines)), slope = this.slope.draw(.005, shot.source, aspect, this.into, this.with(shot));
     return this.run(shot, this.pull, { uSource: shot.source, uSoft: soft, uSlope: slope, uCentre: [(p.extrudeX ?? 0) * aspect + sway * .3 * Math.cos(t), (p.extrudeY ?? 0) + sway * .22 * Math.sin(t)], uWay: [Math.cos(a), Math.sin(a)], uAspect: aspect, uAmount: amount, uForm: Math.round(p.extrudeForm ?? 0),
-      uDepth: (p.extrudeDepth ?? .5) * amount, uTwist: p.extrudeTwist ?? 0, uSide: p.extrudeSide ?? 1, uRibs: p.extrudeRibs ?? 20, uRib: p.extrudeRib ?? 0, uFade: p.extrudeFade ?? .5, uBack: p.extrudeBack ?? 0, uFill: p.extrudeFill ?? 1, uRun: Math.round(p.extrudeRuns ?? 1) * phase / (Math.PI * 2), uPixel: 1 / height }, this.target('pulled', width, height));
+      uDepth: (p.extrudeDepth ?? .5) * amount, uTwist: (p.extrudeTwist ?? 0) * amount, uSide: p.extrudeSide ?? 1, uRibs: p.extrudeRibs ?? 20, uRib: p.extrudeRib ?? 0, uFade: p.extrudeFade ?? .5, uBack: p.extrudeBack ?? 0, uFill: p.extrudeFill ?? 1, uRun: Math.round(p.extrudeRuns ?? 1) * phase / (Math.PI * 2), uPixel: 1 / height }, this.target('pulled', width, height));
   }
 }
