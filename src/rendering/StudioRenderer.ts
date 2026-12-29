@@ -9,6 +9,7 @@ import { ProgramGate, ProgramsCompiling, retryWhenLinked, type LinkingProgram } 
 import { isInstrument } from '../core/instruments';
 import * as THREE from 'three';
 import { GraphicRenderer } from './GraphicRenderer';
+import { isRadialPattern } from '../core/graphics';
 import { OrbitalRenderer } from './OrbitalRenderer';
 import { KaleidoscopeRenderer, kaleidoscopeInputMode } from './KaleidoscopeRenderer';
 import { graphicRenderPlan } from './graphic-view';
@@ -185,7 +186,7 @@ const oilPatternSeed = (layer: Layer): number => Math.round(number(layer, 'seed'
 const SOLID_KINDS: ReadonlySet<Layer['kind']> = new Set(['sculpture', 'relief', 'orbital', 'smokecloud']);
 /** Whether a layer draws into the smoothed target. Fold looks change along the frame's diagonal without it. */
 /** Finishes that read the frame around a pixel: a Graphic Pattern, kept as one repeating tile, must be laid into the frame for them. */
-const framesPattern = (l: Layer): boolean => feedbackActive(l) || slitActive(l) || warpActive(l) || strataActive(l) || lensActive(l) || sortActive(l) ||
+const framesPattern = (l: Layer): boolean => l.kind === 'graphic' && l.params.patLayout > 0 || feedbackActive(l) || slitActive(l) || warpActive(l) || strataActive(l) || lensActive(l) || sortActive(l) ||
   depthActive(l) || tilesActive(l) || signalActive(l) || glowActive(l) || printActive(l) || extrasActive(l) || !!effectRuns(l);
 const drawsSolid = (layer: Layer) => SOLID_KINDS.has(layer.kind) || layer.kind === 'surface' && layer.params.style === SURFACE_FOLD;
 /** An effect's targets are kept this long after its last use: a link can rest an amount at zero between beats. */
@@ -1393,12 +1394,15 @@ export class StudioRenderer {
       const frame = this.patternFrame ??= material(patternFrameFragment, {
         uSource: { value: null }, uTranslation: { value: new THREE.Vector2() }, uScale: { value: 1 }, uRotation: { value: 0 }, uAspect: { value: 1 },
         uPatternScale: { value: new THREE.Vector2() }, uPatternTranslation: { value: new THREE.Vector2() }, uPatternRotation: { value: 0 }, uPatternRepeat: { value: 1 },
-        uPatternRing: { value: new THREE.Vector4() }, uPatternBackground: { value: new THREE.Color() },
+        uPatternRing: { value: new THREE.Vector4() }, uPatternBackground: { value: new THREE.Color() }, uPatternFold: { value: new THREE.Vector4() }, uPatternPixel: { value: 0 },
       }), f = frame.uniforms;
       f.uSource.value = this.graphicSource.texture;
       (f.uTranslation.value as THREE.Vector2).set(layer.transform.x, -layer.transform.y);
       f.uScale.value = layer.transform.scale; f.uRotation.value = layer.transform.rotation; f.uAspect.value = aspect;
       this.setPattern(f, layer, phase);
+      const mirrored = isRadialPattern(layer.params.style);
+      (f.uPatternFold.value as THREE.Vector4).set(layer.params.patLayout, layer.params.patAround, (layer.params.motion > 0 ? layer.params.patFly : 0) * phase / TAU * (mirrored ? 2 : 1), Number(mirrored));
+      f.uPatternPixel.value = 1 / (this.height * layer.transform.scale);
       this.draw(frame, this.source);
     } else if (layer.kind === 'super8') {
       this.drawSuper8(layer, original, phase, duration);

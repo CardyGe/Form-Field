@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPreset, createLayer, createProject, macroDefinitions, PRESETS, snapParameter, visibleParameterDefinitions } from '../src/core/project';
 import { needsPrepare } from '../src/map/playout';
-import { DEFAULT_PINS } from '../src/core/default-pins';
+import { DEFAULT_PINS, defaultPinsOf } from '../src/core/default-pins';
 import { INSTRUMENT_KINDS, idleControls } from '../src/core/instruments';
 import { reactable } from '../src/map/targets';
 import { MERIDIAN_SAFETY } from '../src/meridian/parameters';
@@ -56,4 +56,16 @@ test('default pins do something in the looks of their kind', () => {
 test('a control hidden only because it does nothing now never restarts the clip', () => {
   const layer = createLayer('chromablocks'), before = { ...createProject(), layers: [{ ...layer, params: { ...layer.params, barFade: 0 } }] };
   assert.equal(needsPrepare(before, { ...before, layers: [{ ...layer, params: { ...before.layers[0].params, barSwell: .9 } }] }), false);
+});
+
+test('an older Graphic Patterns layer keeps its old dials, and no look opens on a dial it does not show', () => {
+  const layer = createLayer('graphic'), older: Record<string, number> = { ...layer.params, style: 0 };
+  delete older.patMade;
+  assert.deepEqual(defaultPinsOf({ kind: 'graphic', params: older }), ['hue', 'orientation', 'centerX', 'exposure', 'size', 'stretch', 'colorDrift', 'colorBalance']);
+  assert.deepEqual(defaultPinsOf(layer), DEFAULT_PINS.graphic);
+  for (const p of PRESETS.filter(p => p.kind === 'graphic')) {
+    const look = applyPreset(layer, p.id), visible = visibleParameterDefinitions(look).map(d => d.key);
+    // Relief waits on a material that has some.
+    for (const key of defaultPinsOf(look)) assert.ok(visible.includes(key) || key === 'patRelief', `${p.id}.${key}`);
+  }
 });
