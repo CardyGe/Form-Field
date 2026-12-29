@@ -17,7 +17,7 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   liquid:       ['hue', 'exposure', 'saturation', 'merge', 'scale', 'drift', 'dropLight', 'thickness'],
   scope:        ['radius', 'intensity', 'wiggle', 'ring', 'hue', 'bloom', 'fillFrame', 'sway'],
   super8:       ['shutter', 'hue', 'saturation', 'rotation', 'coverage', 'erosion', 'lampLight', 'bleed'],
-  graphic:      ['hue', 'orientation', 'centerX', 'exposure', 'size', 'stretch', 'colorDrift', 'colorBalance'],
+  graphic:      ['patRelief', 'patLift', 'patMix', 'orientation', 'size', 'motion', 'hue', 'exposure'],
   orbital:      ['orbitBackgroundMix', 'exposure', 'orbitPatternContrast', 'hue', 'saturation', 'orbitPatternSize'],
   image:        ['exposure', 'hue', 'saturation', 'gradeTemperature', 'toneContrast', 'gradeTint'],
   smokecloud:   ['cloudSize', 'cloudSmoke', 'cloudSparkle', 'cloudLife', 'hue', 'cloudOuter', 'cloudTurbulence'],
