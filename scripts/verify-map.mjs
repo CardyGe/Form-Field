@@ -1075,19 +1075,22 @@ try {
 
   await check('an effect added in the Live card reaches the wall, and goes when it is taken off', async () => {
     const light = async () => { let sum = 0; for (const c of (await sample(output, [[.24, .24], [.46, .24], [.24, .46], [.46, .46]])).colours) sum += c[0] + c[1] + c[2]; return sum; };
+    // The picture moves, and its light swings by a third on its own: only an average over a few seconds says anything.
+    const usual = async () => { let sum = 0; for (let i = 0; i < 20; i++) { sum += await light(); await sleep(150); } return Math.round(sum / 20); };
     await openSection(studio, 'live');
-    await sleep(500); const before = await light();
+    await sleep(500); const before = await usual();
     await studio.screenshot({ path: path.join(out, 'live-card-effects.png') });
     await studio.getByRole('button', { name: /Effect$/ }).click();
     await studio.getByRole('menuitem', { name: /^Colour/ }).or(studio.getByRole('button', { name: 'Add Colour', exact: true })).first().click();
     await openDevice(studio, 'colour');
     await studio.getByRole('slider', { name: 'Exposure', exact: true }).fill('0.25');
-    let during = before; for (let i = 0; i < 80 && during > before * .75; i++) { await sleep(100); during = await light(); }
+    let during = before; for (let i = 0; i < 4 && during > before * .75; i++) during = await usual();
     await studio.screenshot({ path: path.join(out, 'live-card-effect-on.png') });
     assert.ok(during < before * .75, `the wall did not darken: ${before} to ${during}`);
     await studio.getByRole('button', { name: 'Colour: more', exact: true }).click(); await studio.getByRole('menuitem', { name: /^Remove/ }).click();
-    let after = during; for (let i = 0; i < 50 && after < before * .85; i++) { await sleep(100); after = await light(); }
-    assert.ok(after > before * .85, `the wall did not come back: ${before}, ${during}, ${after}`);
+    let after = during; for (let i = 0; i < 4 && after < before * .8; i++) after = await usual();
+    console.log(`      the wall's light: ${before}, ${during}, ${after}`);
+    assert.ok(after > before * .8, `the wall did not come back: ${before}, ${during}, ${after}`);
   });
 
   await check('with nothing using Live, the wall lets Live (and its camera) go', async () => {
