@@ -1,16 +1,24 @@
 import { BLENDS } from './mix';
 
+/** Dark, middle and bright parts, each let through by its own amount; exactly the picture when all are 1. A strong colour counts as bright. */
+const eq = /* glsl */`
+vec3 eq(vec3 c, vec3 gain) {
+  float l = sqrt(min(max(c.r, max(c.g, c.b)), 1.)), dark = 1. - smoothstep(.2, .5, l), bright = smoothstep(.55, .85, l);
+  return c * (1. + dot(vec3(dark, 1. - dark - bright, bright), gain - 1.));
+}`;
+
 /**
  * Deck 1 into deck 2, in linear light over black. Every style gives exactly deck 1 at 0 and exactly deck 2 at 1.
  */
-export const mixFragment = /* glsl */`
+export const mixFragment = /* glsl */`${eq}
+uniform vec3 uEqOne, uEqTwo;
 uniform sampler2D uOne, uTwo;
 uniform float uFader, uAspect, uTime;
 uniform vec2 uLevel;
 uniform int uStyle;
 vec2 fold(vec2 p) { return 1. - abs(mod(p, 2.) - 1.); }
-vec3 one(vec2 p) { vec4 c = texture2D(uOne, fold(p)); return max(c.rgb, 0.) * c.a * uLevel.x; }
-vec3 two(vec2 p) { vec4 c = texture2D(uTwo, fold(p)); return max(c.rgb, 0.) * c.a * uLevel.y; }
+vec3 one(vec2 p) { vec4 c = texture2D(uOne, fold(p)); return eq(max(c.rgb, 0.) * c.a, uEqOne) * uLevel.x; }
+vec3 two(vec2 p) { vec4 c = texture2D(uTwo, fold(p)); return eq(max(c.rgb, 0.) * c.a, uEqTwo) * uLevel.y; }
 float light(vec3 c) { return sqrt(min(dot(c, vec3(.2126, .7152, .0722)), 1.)); }
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
@@ -66,12 +74,13 @@ void main() {
 }`;
 
 /** The last step on every way out: the guard's dimming, sRGB, a dither too small to see, and Blackout. */
-export const showFragment = /* glsl */`
+export const showFragment = /* glsl */`${eq}
+uniform vec3 uEq;
 uniform sampler2D uImage;
 uniform float uGain, uRedScale, uDark, uFlip;
 void main() {
   vec4 s = texture2D(uImage, uFlip > .5 ? vec2(vUv.x, 1. - vUv.y) : vUv);
-  vec3 c = clamp(max(s.rgb, 0.) * s.a, 0., 1.);
+  vec3 c = clamp(eq(max(s.rgb, 0.) * s.a, uEq), 0., 1.);
   if (uGain < 1. || uRedScale < 1.) c = (vec3(dot(c, vec3(.2126, .7152, .0722))) * (1. - uRedScale) + c * uRedScale) * uGain;
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5;

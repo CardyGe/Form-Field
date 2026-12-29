@@ -26,6 +26,15 @@ Greg, 29 December: "need to be able to see what each instrument is doing", then 
 - Deck 1 is cyan, deck 2 amber, the output and Master white: headers, the ends of the fader and Mix to. Cyan and amber are the pair told apart by most eyes, and neither means anything else in the app. The bar under a deck's window is its share of the output.
 - Turned down: one key that swaps the big window to a deck. It hides which picture the room is getting.
 
+## A deck's channel
+Greg, 29 December: the sliders under each deck are redundant; knobs for the effects on each channel, touched to bring that effect up, and the slider "like the volume rocker or an EQ of sorts".
+
+- A knob for each effect. Touched on either deck, that deck and that effect come up along the foot in the same moment as the turn begins. An effect without one amount (Colour) has a ring that opens it.
+- Volume is a tall fader on the side nearest the mixer, so deck 2 mirrors deck 1.
+- The EQ splits the picture by brightness, as a DJ's splits sound by pitch: Dark, Mid, Bright. In the middle the shader's gain is exactly 1, so a flat EQ changes no pixel. It comes after the deck's own effects and before the blend. It is a hand, so it is not saved and always opens flat.
+- A deck's window shows its EQ but not its volume.
+- Not on the MIDImix: six more faders would be needed and five are free.
+
 ## Taken from other tools
 - One effect section after the crossfader, on MASTER (DJM-A9, RMX-1000), and one large amount for it with a true zero.
 - Release glides over beats, landing on the bar, instead of switching off (djay, VirtualDJ transitions).
@@ -40,7 +49,7 @@ Greg, 29 December: "need to be able to see what each instrument is doing", then 
 
 ## Rules
 - At either end the picture is exactly that deck as Create draws it, at full size and as long as frames are on time (see pace below). Effects let go leave no trace. Both are checked pixel by pixel.
-- Hands (fader, levels, Hold) are never saved: it always opens on deck 1, clean. Decks, blend and effects are saved as they change.
+- Hands (fader, levels, EQ, Hold) are never saved: it always opens on deck 1, clean. Decks, blend and effects are saved as they change.
 - Undo covers what is on the decks, never the hands.
 - A new look is got ready beside the picture; the old one plays on until it can be drawn.
 - `src/mix/pace.ts`: the deck the room does not see is drawn at half the size on every other frame, as it is still worked on; two seen decks start at 75% and shrink only while frames come late. Each scene (which decks are seen, effects in or not) keeps its own size, so what the effects cost never softens the deck they leave behind, and late frames during a load count for nothing.

@@ -13,8 +13,8 @@ const MESSAGE_TYPES = new Set(['deck', 'effects', 'play', 'phases', 'quality', '
 const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const within = (value, limit) => { try { return JSON.stringify(value).length < limit; } catch { return false; } };
 const share = value => typeof value === 'number' && value >= 0 && value <= 1;
-/** Hands: the fader, both levels, the effects' hold and how far in each effect is, all 0 to 1. */
-const acceptHands = hands => plain(hands) && share(hands.fader) && share(hands.grip) && Array.isArray(hands.levels) && hands.levels.length === 2 && hands.levels.every(share) && plain(hands.pads) && Object.values(hands.pads).every(share);
+/** Hands: the fader, both levels, three EQ knobs a deck, the effects' hold and how far in each effect is, all 0 to 1. */
+const acceptHands = hands => plain(hands) && share(hands.fader) && share(hands.grip) && Array.isArray(hands.levels) && hands.levels.length === 2 && hands.levels.every(share) && Array.isArray(hands.eq) && hands.eq.length === 2 && hands.eq.every(eq => Array.isArray(eq) && eq.length === 3 && eq.every(share)) && plain(hands.pads) && Object.values(hands.pads).every(share);
 
 /** What the studio window may send to the mix window. The page that receives a deck draws it with the same code Create does. */
 function acceptMessage(message) {

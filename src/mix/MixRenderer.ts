@@ -12,7 +12,7 @@ import { advancePhase, loopSeconds, needsPrepare } from '../map/playout';
 import type { Signals } from '../react/signals';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
-import { BLENDS, SHEET, SIDES, gripLayer, gripNow, onAir, type BlendStyle, type Hands, type Side } from './mix';
+import { BLENDS, FLAT, SHEET, SIDES, eqGain, gripLayer, gripNow, onAir, type BlendStyle, type Eq, type Hands, type Side } from './mix';
 import { Pace, UNSEEN } from './pace';
 import { mixFragment, showFragment } from './shaders';
 
@@ -53,6 +53,7 @@ export class MixRenderer {
   private disposed = false;
   private lost = false;
   blackout = false;
+  private eq: readonly [Eq, Eq] = [FLAT, FLAT];
   private readonly pace = new Pace();
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly changed: () => void = () => {}) {
@@ -70,8 +71,9 @@ export class MixRenderer {
     const deck = (): Deck => ({ studio: new StudioRenderer(canvas, renderer), project: null, pending: null, latest: null, failed: null, phase: 0, clock: { motion: 0, transition: 0 }, playing: null, picture: null, since: 0 });
     this.decks = [deck(), deck()];
     this.effects = new StudioRenderer(canvas, renderer);
-    this.mix = this.passes.material(mixFragment, { uOne: { value: this.black }, uTwo: { value: this.black }, uFader: { value: 0 }, uAspect: { value: 16 / 9 }, uTime: { value: 0 }, uLevel: { value: new THREE.Vector2(1, 1) }, uStyle: { value: 0 } });
-    this.show = this.passes.material(showFragment, { uImage: { value: this.black }, uGain: { value: 1 }, uRedScale: { value: 1 }, uDark: { value: 0 }, uFlip: { value: 0 } });
+    for (const { studio } of this.decks) studio.buildAfter = this.effects;
+    this.mix = this.passes.material(mixFragment, { uOne: { value: this.black }, uTwo: { value: this.black }, uFader: { value: 0 }, uAspect: { value: 16 / 9 }, uTime: { value: 0 }, uLevel: { value: new THREE.Vector2(1, 1) }, uEqOne: { value: new THREE.Vector3(1, 1, 1) }, uEqTwo: { value: new THREE.Vector3(1, 1, 1) }, uStyle: { value: 0 } });
+    this.show = this.passes.material(showFragment, { uImage: { value: this.black }, uEq: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: 1 }, uRedScale: { value: 1 }, uDark: { value: 0 }, uFlip: { value: 0 } });
     this.mixed = this.passes.target(16, 9);
     this.picture = this.black;
     canvas.addEventListener('webglcontextlost', this.onLost);
@@ -158,6 +160,8 @@ export class MixRenderer {
     u.uOne.value = this.decks[0].picture ?? this.black; u.uTwo.value = this.decks[1].picture ?? this.black;
     u.uFader.value = frame.hands.fader; u.uAspect.value = width / height; u.uTime.value = this.time; u.uStyle.value = BLENDS[frame.style].index;
     (u.uLevel.value as THREE.Vector2).fromArray(frame.hands.levels);
+    this.eq = frame.hands.eq;
+    (u.uEqOne.value as THREE.Vector3).fromArray(this.eq[0].map(eqGain)); (u.uEqTwo.value as THREE.Vector3).fromArray(this.eq[1].map(eqGain));
     this.passes.draw(this.mix, this.mixed);
     this.picture = this.mixed.texture;
     if (this.master) {
@@ -198,17 +202,19 @@ export class MixRenderer {
     const auto = this.renderer.autoClear;
     this.renderer.autoClear = false;
     this.show.uniforms.uFlip.value = Number(flip);
-    for (const [part, picture] of [[SHEET.mix, this.picture], [SHEET.one, this.decks[0].picture], [SHEET.two, this.decks[1].picture]] as const) {
+    // A deck as it would sound in headphones: its EQ, not its level.
+    for (const [part, picture, eq] of [[SHEET.mix, this.picture, FLAT], [SHEET.one, this.decks[0].picture, this.eq[0]], [SHEET.two, this.decks[1].picture, this.eq[1]]] as const) {
       const [x, y, w, h] = part, place = [x * width, (flip ? y : 1 - y - h) * height, w * width, h * height].map(Math.round) as [number, number, number, number];
       if (to) to.viewport.set(...place); else this.renderer.setViewport(...place);
-      this.final(picture ?? this.black, to, picture === this.picture);
+      this.final(picture ?? this.black, to, picture === this.picture, eq);
     }
     this.show.uniforms.uFlip.value = 0;
     if (!to) this.renderer.setViewport(0, 0, width, height);
     this.renderer.autoClear = auto;
   }
-  private final(image: THREE.Texture, to: THREE.WebGLRenderTarget | null, room: boolean): void {
+  private final(image: THREE.Texture, to: THREE.WebGLRenderTarget | null, room: boolean, eq: Eq = FLAT): void {
     const u = this.show.uniforms;
+    (u.uEq.value as THREE.Vector3).fromArray(eq.map(eqGain));
     u.uImage.value = image; u.uGain.value = room ? this.gain : 1; u.uRedScale.value = room ? this.redScale : 1; u.uDark.value = Number(room && this.blackout);
     this.passes.draw(this.show, to);
   }
