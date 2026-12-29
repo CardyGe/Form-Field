@@ -14,8 +14,8 @@ export const EFFECT_LOOKS: Record<string, EffectLook[]> = {
     { name: 'Starburst', description: 'Beams in the layer palette burst from the middle.', params: { laserAmount: 1, laserForm: 3, laserColour: 1, laserCount: 24, laserWidth: 2, laserLight: 1.6, laserSweep: .8, laserPicture: .6 } }],
   Sparks: [
     { name: 'Angle Grinder', description: 'Showers of hot, fine sparks fall from the light.', params: { sparkAmount: 1, sparkForm: 1, sparkMany: 7.5, sparkSize: 5, sparkTail: 1, sparkWind: .1, sparkGlow: 1.2, sparkLives: 8, sparkPicture: .4 } },
-    { name: 'Embers', description: 'Slow embers weave upward and gutter out.', params: { sparkAmount: 1, sparkForm: 0, sparkMany: 6.5, sparkSize: 5.5, sparkTail: .2, sparkWind: 1, sparkGlow: 1.5, sparkLives: 2, sparkBlink: .6, sparkPicture: .6 } },
-    { name: 'Fireflies', description: 'Soft white lights drift and blink over a dim picture.', params: { sparkAmount: 1, sparkForm: 3, sparkColour: 2, sparkMany: 6, sparkSize: 9, sparkTail: 0, sparkGlow: 1.5, sparkBlink: .5, sparkWind: .8, sparkFrom: .1, sparkLives: 2, sparkPicture: .3 } }],
+    { name: 'Embers', description: 'Slow embers weave upward and gutter out.', params: { sparkAmount: 1, sparkForm: 0, sparkMany: 8, sparkSize: 6, sparkTail: .3, sparkWind: 1, sparkGlow: 1.5, sparkLives: 2, sparkBlink: .5, sparkPicture: .4 } },
+    { name: 'Fireflies', description: 'Soft gold lights drift and blink over a dim picture.', params: { sparkAmount: 1, sparkForm: 3, sparkColour: 1, sparkMany: 6, sparkSize: 7.5, sparkTail: 0, sparkGlow: 1.5, sparkBlink: .5, sparkWind: .8, sparkFrom: .1, sparkLives: 2, sparkPicture: .3 } }],
   Smoke: [
     { name: 'Ghost Rise', description: 'The picture leaves itself behind as a tall, pale column.', params: { vapourAmount: 1, vapourLength: 1, vapourCurl: .3, vapourLight: 1.4, vapourPicture: .15 } },
     { name: 'Dry Ice', description: 'Heavy smoke pours down off the shapes.', params: { vapourAmount: 1, vapourAngle: -90, vapourLength: .8, vapourScale: 2, vapourCurl: .8, vapourWisps: .35, vapourLight: 1.1 } },

@@ -92,3 +92,5 @@ All 100 examples were drawn on six pictures, from a lone figure to one that is b
 - **Burn, Fur:** no visible grid. **Reflection:** *Rings* is now many drops, not one. **Scan:** the slice no longer lights a flat background all at once.
 - **Silk, Solid, Glitch:** black stays black, so a projector shows no grey sheet.
 - About thirty examples retuned. Three changed name: Fan Vault, Mink and Van Gogh.
+- **Sparks** with Tail at 0 were drawn at an eighth of their light. They now shine in full, and all sparks stay bright for longer.
+- Cost against the first version, timed in turn on a busy Mac: Fur and Extrude up to a quarter more, the rest of the retouched ones within a few milliseconds.

@@ -46,9 +46,9 @@ void main() {
 
   render(shot: Shot): THREE.Texture {
     const { p, width, height, phase } = shot, aspect = width / height, amount = Math.min(1, p.extrudeAmount), t = Math.round(p.extrudeTurns ?? 1) * phase, sway = p.extrudeSway ?? 0, a = (p.extrudeAngle ?? -50) * Math.PI / 180 + sway * .9 * Math.sin(t);
-    const lines = Math.min(height, 1080), wide = Math.round(540 * aspect), cut = this.soften.draw('soft', .0028 + .012 * (p.extrudeSmooth ?? 0), lines, shot.source, aspect, this.into, this.with(shot));
+    const lines = Math.min(height, 1080), wide = Math.round(360 * aspect), cut = this.soften.draw('soft', .0028 + .012 * (p.extrudeSmooth ?? 0), lines, shot.source, aspect, this.into, this.with(shot));
     const soft = this.run(shot, this.rise, { uSoft: cut, uLevel: this.level.draw(cut, this.intoMips, this.with(shot)), uFrom: p.extrudeFrom ?? .35 }, this.target('rise', lines * aspect, lines)), slope = this.slope.draw(.005, shot.source, aspect, this.into, this.with(shot));
-    const nearest = this.nearest.draw(cut, p.extrudeFrom ?? .35, .35, wide, 540, this.kinds, this.with(shot));
+    const nearest = this.nearest.draw(cut, p.extrudeFrom ?? .35, .35, wide, 360, this.kinds, this.with(shot));
     return this.run(shot, this.pull, { uSource: shot.source, uNearest: nearest, uSoft: soft, uSlope: slope, uCentre: [(p.extrudeX ?? 0) * aspect + sway * .3 * Math.cos(t), (p.extrudeY ?? 0) + sway * .22 * Math.sin(t)], uWay: [Math.cos(a), Math.sin(a)], uAspect: aspect, uAmount: amount, uForm: Math.round(p.extrudeForm ?? 0),
       uDepth: (p.extrudeDepth ?? .5) * amount, uTwist: (p.extrudeTwist ?? 0) * amount, uSide: p.extrudeSide ?? 1, uRibs: p.extrudeRibs ?? 20, uRib: p.extrudeRib ?? 0, uFade: p.extrudeFade ?? .5, uBack: p.extrudeBack ?? 0, uFill: p.extrudeFill ?? 1, uRun: Math.round(p.extrudeRuns ?? 1) * phase / (Math.PI * 2), uPixel: 1 / height }, this.target('pulled', width, height));
   }

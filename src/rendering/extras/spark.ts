@@ -24,8 +24,8 @@ void main() {
   }
   c /= max(max(c.r, max(c.g, c.b)), .05);
   if (uColour > .5) c = uColour < 1.5 ? mix(vec3(1., .82, .45), vec3(1., .16, .02), smoothstep(.05, .7, f)) : uColour < 2.5 ? vec3(1., .97, .92) : ink(h.y);
-  float burn = smoothstep(0., .08, f) * pow(1. - f, .8) * (1. - uBlink * (.5 + .5 * sin(f * 60. * (.4 + h.y) + h.x * TAU)));
-  gl_FragColor = part < 2.5 ? vec4(c, (.45 + 1.1 * h.x * h.x) * (1. - .6 * f)) : vec4(burn * on * (.5 + .8 * h.x));
+  float burn = smoothstep(0., .08, f) * (1. - f * f * f) * (1. - uBlink * (.5 + .5 * sin(f * 60. * (.4 + h.y) + h.x * TAU)));
+  gl_FragColor = part < 2.5 ? vec4(c, (.45 + 1.1 * h.x * h.x) * (1. - .6 * f)) : vec4(burn * on * (.9 + .9 * h.x));
 }`);
   private readonly fly = this.program(/* glsl */`
 uniform sampler2D uPlan; uniform vec2 uHalf; uniform float uAspect, uMany, uSize, uGlow, uPixel;
@@ -37,10 +37,10 @@ void main() {
       vec2 i = cell + vec2(float(x), float(y)); ivec2 q = ivec2(int(i.x + uHalf.x) * 32 + m * 4, int(i.y + uHalf.y) + n * int(uHalf.y) * 2);
       vec4 ends = texelFetch(uPlan, q, 0); vec2 to = g - i, low = min(ends.xy, ends.zw) - most, high = max(ends.xy, ends.zw) + most; if (any(lessThan(to, low)) || any(greaterThan(to, high))) continue;
       ends += texelFetch(uPlan, q + ivec2(1, 0), 0); vec4 c = texelFetch(uPlan, q + ivec2(2, 0), 0); vec2 a = to - ends.zw, l = ends.xy - ends.zw;
-      float s = clamp(dot(a, l) / max(dot(l, l), 1e-6), 0., 1.), off = length(a - l * s) / grid, body = uSize * c.a, wide = body * mix(1., .25 + .75 * s, min(length(l) / grid / (body * 4.), 1.)), near = min(wide * 7. + uPixel * 2., max(.45 / grid, wide + uPixel * 2.)); if (off > near) continue;
+      float s = clamp(dot(a, l) / max(dot(l, l), 1e-6), 0., 1.), off = length(a - l * s) / grid, body = uSize * c.a, drawn = min(length(l) / grid / (body * 4.), 1.), wide = body * mix(1., .25 + .75 * s, drawn), near = min(wide * 7. + uPixel * 2., max(.45 / grid, wide + uPixel * 2.)); if (off > near) continue;
       // A place sees only the flights of the cells next to its own: they fade before they leave its sight, so none is cut off.
       vec2 inside = smoothstep(0., .3, min(to + 1., 2. - to)); float glow = 1. - off / near;
-      light += (mix(c.rgb, vec3(1.), .55) * smoothstep(wide * 1.2 + uPixel, max(wide * .35 - uPixel, 0.), off) * 1.3 * min(wide / uPixel * 1.5, 1.) + c.rgb * uGlow * glow * glow * glow * .55) * (.12 + .88 * s * s) * inside.x * inside.y * texelFetch(uPlan, q + ivec2(3, 0), 0).r;
+      light += (mix(c.rgb, vec3(1.), .55) * smoothstep(wide * 1.2 + uPixel, max(wide * .35 - uPixel, 0.), off) * 1.3 * min(wide / uPixel * 1.5, 1.) + c.rgb * uGlow * glow * glow * glow * .55) * mix(1., .12 + .88 * s * s, drawn) * inside.x * inside.y * texelFetch(uPlan, q + ivec2(3, 0), 0).r;
     }
   }
   gl_FragColor = vec4(light, 1.);
