@@ -53,7 +53,7 @@ try{
     const params=await page.evaluate(async()=>{
       const {project,exr,delta}=window.graphicsQA,results=[];
       for(const [id,key,value] of [['lava-columns','amplitude',.05],['circle-fans','orbit',.1],['packed-mosaic','stroke',6],['nested-tiles','contourSpacing',12],['packed-mosaic','sweepWidth',.5],['beaded-spiral','angularStep',1.2],['web-rosette','glyphSize',.6],['particle-rays','twistDepth',.03],['circuit-worms','pathWidth',.8],['circuit-channels','direction',1.57],['maze-carpet','hollow',.2],['radial-circuit','ringWidth',.06]]){
-        const p=project(id);if(key==='stroke')p.layers[0].params.fill=1;if(key==='contourSpacing')p.layers[0].params.fill=2;if(key==='hollow')p.layers[0].params.patLayers=1;const a=await exr(p,1.3);p.layers[0].params[key]=value;const difference=delta(a,await exr(p,1.3));if(difference<.00005)throw Error('Inactive control '+id+' '+key);results.push({id,key,difference});
+        const p=project(id);if(key==='stroke')p.layers[0].params.fill=1;if(key==='contourSpacing')p.layers[0].params.fill=2;if(key==='hollow')p.layers[0].params.patLayers=1;if(key==='ringWidth')p.layers[0].params.patLayout=0;const a=await exr(p,1.3);p.layers[0].params[key]=value;const difference=delta(a,await exr(p,1.3));if(difference<.00005)throw Error('Inactive control '+id+' '+key);results.push({id,key,difference});
       }
       const rotating=project('circle-fans');rotating.layers[0].params.motion=0;
       const stillDepth=await exr(rotating,1.3);rotating.layers[0].params.motion=.000001;
