@@ -2046,6 +2046,8 @@ try {
     let back = null;
     for (const until = Date.now() + 15000; Date.now() < until; await sleep(250)) { const p = await picture(); if (p.mean.every(m => m > .03)) { back = p; break; } }
     assert.ok(back, `a Morphogen did not come back after lost graphics: ${JSON.stringify((await picture()).mean)}`);
+    // One shape may come back a second after the other.
+    await sleep(3000);
     await growing('after lost graphics');
     const after = await output.evaluate(() => window.__mapStats);
     assert.ok(after.contextLosses >= before + 2, `the sources did not lose their contexts: ${before} → ${after.contextLosses}`);

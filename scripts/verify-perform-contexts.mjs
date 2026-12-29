@@ -435,10 +435,13 @@ try {
     await toWall([valuesOf(1, { brightness: 0 })]);
     const dark = await zone();
     assert.ok(mean(dark.map(f => level(f, 0))) < 1.5 && mean(dark.map(f => level(f, 2))) > 4, 'brightness 0 on zone 1 did not darken it alone');
-    await toWall([valuesOf(1, { hueDeg: 120 })]);
+    // Held still: many looks change colour by themselves from one moment to the next.
+    await toWall([valuesOf(1, { speed: 0 })]);
+    const still = await zone();
+    await toWall([valuesOf(1, { hueDeg: 120, speed: 0 })]);
     const turned = await zone();
     await picture('perform-hue.png');
-    const a = channels(plain, 0), b = channels(turned, 0), spread = Math.max(...a) - Math.min(...a);
+    const a = channels(still, 0), b = channels(turned, 0), spread = Math.max(...a) - Math.min(...a);
     record.perform.hue = { plain: a.map(v => +v.toFixed(1)), turned: b.map(v => +v.toFixed(1)) };
     // A third of a turn moves red to green, green to blue and blue to red.
     const asTurned = Math.hypot(b[0] - a[2], b[1] - a[0], b[2] - a[1]), asPlain = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);

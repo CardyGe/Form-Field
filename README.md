@@ -19,7 +19,7 @@ The move: play deck 1, press **Liquid**, take the fader across (**Mix to 2**, `S
 - It plays on while you work in Create, and opens on deck 1 with the effects let go.
 - Decks play instruments, not the camera or videos.
 
-Checks, after a build: `node scripts/verify-mix.mjs` (the app) and `node scripts/verify-mix-picture.mjs` (the picture). The design is in `docs/superpowers/specs/2026-12-28-mix-decks-design.md`.
+Checks, after a build: `node scripts/verify-mix.mjs` (the app), `node scripts/verify-mix-picture.mjs` (the picture), and `node scripts/verify-mix-all.mjs looks` or `effects` (every instrument on a deck, every effect in the bank). The design is in `docs/superpowers/specs/2026-12-28-mix-decks-design.md`.
 
 ## Sound Tunnel
 

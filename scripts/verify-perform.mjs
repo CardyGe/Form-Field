@@ -315,19 +315,17 @@ try {
 
   await check('Amber changes one zone only', async () => {
     const before = (await view(studio)).launcher.playing;
-    // No audio reaction, so a zone's brightness does not pulse. How far each look drifts by itself over the same wait is measured first.
+    // No audio reaction, so a zone's brightness does not pulse. The three play one look in step, whose colours turn by themselves: they are compared with each other.
     for (let strip = 1; strip <= 3; strip++) {
       await studio.getByRole('slider', { name: `Strip ${strip} Audio`, exact: true }).focus();
       for (let i = 0; i < 11; i++) await studio.keyboard.press('ArrowDown');
     }
     await studio.evaluate(() => document.activeElement?.blur());
-    // Zone 2's clip was given a two-bar fade above: it must have finished arriving before its drift is measured.
+    // Zone 2's clip was given a two-bar fade above: it must have finished arriving first.
     await sleep(4500);
-    const distance = (a, b) => a.map((c, i) => Math.hypot(c[0] - b[i][0], c[1] - b[i][1], c[2] - b[i][2]));
-    const drift0 = await zoneColours(wall);
-    await sleep(2600);
-    const drift = distance(drift0, await zoneColours(wall));
-    const colourBefore = await zoneColours(wall);
+    const apart = ([a, b, c]) => [[a, b], [b, c]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
+    const colourBefore = apart(await zoneColours(wall));
+    assert.ok(Math.max(...colourBefore) < 3, `the zones are not in step: ${colourBefore}`);
     await studio.getByRole('button', { name: 'Amber 1', exact: true }).click();
     await studio.locator('[data-state="queued"]').first().waitFor({ timeout: 1500 });
     await studio.screenshot({ path: path.join(shots, 'perform-queued.png') });
@@ -337,17 +335,11 @@ try {
     await until(async () => (await litIn(wall))[0] > LIT, 6000, 'zone 1 to stay lit');
     const lit = await litIn(wall);
     assert.ok(lit[1] > LIT && lit[2] > LIT, `other zones: ${lit}`);
-    // The one-bar fade finishes, then each zone's own pixels are compared: only zone 1 has become a different picture.
+    // The one-bar fade finishes, then only zone 1 is a different picture.
     await sleep(2600);
-    const colourAfter = await zoneColours(wall);
-    const moved = distance(colourBefore, colourAfter);
-    const said = `zone colour change ${moved.map(v => v.toFixed(1))}; drift alone ${drift.map(v => v.toFixed(1))}`;
+    const colourAfter = apart(await zoneColours(wall)), said = `zone 1 from 2, and 2 from 3: ${colourAfter.map(v => v.toFixed(1))}`;
     console.log(said);
-    assert.ok(moved[0] > 10 && moved[0] > 2 * drift[0], said);
-    for (const z of [1, 2]) {
-      assert.ok(drift[z] < 8, `zone ${z + 1} is too restless for this comparison to mean anything: ${said}`);
-      assert.ok(moved[z] < 12, `zone ${z + 1} changed: ${said}`);
-    }
+    assert.ok(colourAfter[0] > 10 && colourAfter[1] < 3, said);
   });
   await check('during a show a scene can be told to move on, and the undo is allowed', async () => {
     const rule = () => studio.evaluate(() => window.__studioTest.performSet().scenes[0].follow);
