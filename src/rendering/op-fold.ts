@@ -35,7 +35,8 @@ void main(){
  vec2 size=box;float id=1.;int cuts=int(uCreaseFolds+.5);
  for(int i=0;i<9;i++){
   if(i>=cuts)break;
-  vec2 k=vec2(id,float(i));float h=hash21(k),h2=hash21(k+13.),h3=hash21(k+29.);
+  // Shuffle reaches each fold at its own point of the turn, so the sheet is refolded piece by piece.
+  vec2 k=vec2(id,float(i));k.y+=floor(uCreaseDeal+hash21(k+61.)*.999)*37.;float h=hash21(k),h2=hash21(k+13.),h3=hash21(k+29.);
   if(i>2&&h3<.16)break;
   bool across=size.x*(.6+.8*h2)>size.y;
   // Where the cut rests decides how the piece is cut next, so no piece ever re-cuts itself mid-slide.
@@ -48,7 +49,7 @@ void main(){
   if(across){l.x=local;ax=(ax-local*lean*ay)/span;size.x*=part;}else{l.y=local;ay=(ay-local*lean*ax)/span;size.y*=part;}
   id=mod(id*2.+(far?1.:0.),4093.);
  }
- vec2 k=vec2(id,77.);float kind=hash21(k),h=hash21(k+3.),h2=hash21(k+9.);
+ vec2 k=vec2(id,77.);k.y+=floor(uCreaseDeal+hash21(k+61.)*.999)*37.;float kind=hash21(k),h=hash21(k+3.),h2=hash21(k+9.);
  vec2 px=vec2(length(ax),length(ay))*1.25;int nest=int(floor(hash21(k+21.)*2.99*uCreaseNest));
  for(int i=0;i<2;i++){if(i>=nest)break;l=abs(l*2.-1.);px*=2.;}
  // Whole stripes in every piece: more in some, so light and dense sit side by side.
@@ -59,10 +60,12 @@ void main(){
  vec2 c=abs(l*2.-1.);float ring=creaseBar(max(c.x,c.y)*many*.5-run,(c.x>c.y?px.x:px.y)*many);
  float pick=floor(uCreaseFill+.5);
  // Mixed deals every piece one of them; the others keep to one family.
- if(pick<.5)kind=floor(kind*13.);else if(pick<1.5)kind=kind<.5?1.:2.;else if(pick<2.5)kind=kind<.6?6.:5.;else if(pick<3.5)kind=kind<.5?3.:4.;
- else if(pick<4.5)kind=7.;else if(pick<5.5)kind=kind<.65?8.:9.;else if(pick<6.5)kind=10.;else if(pick<7.5)kind=11.;else kind=12.;
+ // A very large piece is never left plain: it would be a blank wall.
+ bool vast=size.x*size.y>.07*box.x*box.y;
+ if(pick<.5)kind=vast?1.+floor(kind*12.):floor(kind*13.);else if(pick<1.5)kind=kind<.5?1.:2.;else if(pick<2.5)kind=kind<.6?6.:5.;else if(pick<3.5)kind=kind<.5?3.:4.;
+ else if(pick<4.5)kind=7.;else if(pick<5.5)kind=kind<.65?8.:9.;else if(pick<6.5)kind=10.;else if(pick<7.5)kind=11.;else if(pick<8.5)kind=12.;else if(pick<9.5)kind=13.;else kind=14.;
  // Cells of the checked fills, near square whatever the piece's shape.
- float ratio=length(ay)/max(length(ax),1e-6);many=max(many,kind>10.5&&kind<11.5?6.:kind>9.5&&kind<10.5?4.:1.);vec2 m2=vec2(many,max(1.,floor(many/clamp(ratio,.2,5.)+.5)));if(ratio<1.)m2=vec2(max(1.,floor(many*clamp(ratio,.2,5.)+.5)),many);
+ float ratio=length(ay)/max(length(ax),1e-6);many=max(many,kind>12.5?4.:kind>10.5&&kind<11.5?6.:kind>9.5&&kind<10.5?4.:1.);vec2 m2=vec2(many,max(1.,floor(many/clamp(ratio,.2,5.)+.5)));if(ratio<1.)m2=vec2(max(1.,floor(many*clamp(ratio,.2,5.)+.5)),many);
  m2=ceil(m2*.5);vec2 cell=l*m2+vec2(0.,ceil(abs(uCreaseRun)*.5)*sign(uCreaseRun)*creaseTime*(h2<.5?1.:-1.)),f=fract(cell),cw=px*m2;float far_=smoothstep(.45,.9,max(cw.x,cw.y));
  if(kind<.5)v=h2<.62?0.:1.;
  else if(kind<1.5)v=sx;
@@ -79,8 +82,14 @@ void main(){
  }
  else if(kind<10.5){float e=f.x-f.y;v=mix(creaseEdge(e*.7071,length(cw)),.5,far_);if(mod(floor(cell.x),2.)>.5&&h2>.5)v=mix(creaseEdge((1.-f.x-f.y)*.7071,length(cw)),.5,far_);}
  else if(kind<11.5){vec2 mid=l+(.5-f)/m2;float big=mix(.13,.49,.5+.5*sin(TAU*(mid.x*.5+mid.y*.5+h-creaseTime*sign(uCreaseRun))));v=mix(creaseEdge(length(f-.5)-big,length(cw)),big*big*3.,far_);}
+ else if(kind>12.5){
+  // Eight-pointed stars, or eyes that look about.
+  vec2 e=abs(f-.5);float w=length(cw);
+  if(kind<13.5){float s=min(max(e.x,e.y),(e.x+e.y)*.7071)-.36;v=creaseEdge(s,w)-creaseEdge(s+.1,w)+creaseEdge(s+.2,w);v=mix(v,.45,far_);}
+  else{float lid=length(vec2(e.x,e.y+.36))-.6,at=.12*sin(TAU*(creaseTime*max(1.,floor(abs(uCreaseRun)*.25))+hash21(floor(mod(cell,1.))+k)));vec2 o=f-.5-vec2(at,0.);float r=length(o);v=creaseEdge(lid,w)*(1.-creaseEdge(r-.19,w)+creaseEdge(r-.13,w)-creaseEdge(r-.07,w));v=mix(v,.4,far_);}
+ }
  else {float sway=.32*sin(TAU*(l.x*max(1.,floor(1.+h2*2.5))+h));v=creaseBar(l.y*n.y+sway*n.y*.35+run,px.y*n.y+px.x*4.*n.y*.35);}
- if(uCreaseSolid>0.&&hash21(k+55.)<uCreaseSolid)v=h2<.6?0.:1.;
+ if(uCreaseSolid>0.&&!vast&&hash21(k+55.)<uCreaseSolid)v=h2<.6?0.:1.;
  float tone=hash21(k+91.),shift=uCreaseHues*(tone+.07*l.y)-uCreaseCycle*creaseTime;
  vec3 ink=mix(uPalette[0],hue5(shift),uCreaseTint);
  // Paper folded at a cut is darker towards the crease.

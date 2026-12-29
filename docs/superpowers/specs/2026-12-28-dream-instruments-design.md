@@ -77,3 +77,15 @@ Measured again:
 - **Loops:** all looks close, also with odd and backwards counts. **Motion 0** is identical, value for value.
 - **Flashes** over 3 a second, share of the frame: Hypno Swirls and Big Flower 8%, Paper Tunnel 6%, all others under 3%.
 - **Speed:** 6–15 ms at 1080p. At 4K Blacklight and Op Fold take 14–21 ms; Arabesque takes 25–36 ms, so about 30 frames a second.
+
+## Third round, 29 December 2026
+
+Greg: "a few more passes on them. More options on the first one too. It's a bit samey."
+
+The cause in Arabesque was structure: every look was one round flower on one grid over one tile. So the new controls change what is drawn and how it is laid out, not how it is tinted.
+
+- **Arabesque:** *Drawing* (six, or mixed), *Vary*, *Layout* (three flat, three bent), *Wall* (five), *Uneven*, *Fly*. The next growth now stands between the others. All 16 looks differ in drawing, layout or wall. The honeycomb tiles no longer break at their edges.
+- **Rosettes:** *Shape*, *Layout*, *Fly*. Five looks more.
+- **Op Fold:** *Shuffle*, Stars and Eyes under *Pattern*, and every flat look has its own folds. A very large piece is never left plain; this alone also changes files saved before.
+- **Blacklight:** *Echoes* fills the bare wall round each drawing; the scales are redrawn.
+- The bent layouts share `src/rendering/tile-map.ts`. They keep every angle, so nothing is squashed.
