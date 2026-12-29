@@ -16,9 +16,13 @@ export const LENGTHS = [0, 1, 2, 4, 8, 16, 32] as const;
 /** The tempo a timed move goes by when nothing gives one. */
 const USUAL_BPM = 120;
 
+export type Eq = readonly [dark: number, mid: number, bright: number];
+export const FLAT: Eq = [.5, .5, .5];
+/** How much light a part keeps. Even to the eye on the way down; three times as much at the top. */
+export const eqGain = (at: number): number => at <= .5 ? (at * 2) ** 2 : 1 + (at - .5) * 4;
 /** What the hands are doing now. Never saved: a set opens on deck 1, clean. */
-export interface Hands { /** 0 is deck 1 alone, 1 deck 2 alone. */ fader: number; levels: readonly [number, number]; /** How hard the master effects hold the picture, all together. */ grip: number; /** How far in each effect of the bank is, by its id. */ pads: Readonly<Record<string, number>> }
-export const HANDS: Hands = { fader: 0, levels: [1, 1], grip: 0, pads: {} };
+export interface Hands { /** 0 is deck 1 alone, 1 deck 2 alone. */ fader: number; levels: readonly [number, number]; /** Each deck's dark, middle and bright parts: half is as it is, 0 is without them. */ eq: readonly [Eq, Eq]; /** How hard the master effects hold the picture, all together. */ grip: number; /** How far in each effect of the bank is, by its id. */ pads: Readonly<Record<string, number>> }
+export const HANDS: Hands = { fader: 0, levels: [1, 1], eq: [FLAT, FLAT], grip: 0, pads: {} };
 /** How many effects the master's bank holds: one for each Mute button of the MIDImix. */
 export const BANK = 8;
 

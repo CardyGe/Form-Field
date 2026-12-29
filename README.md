@@ -6,13 +6,15 @@ A local visual instrument studio for Apple Silicon Macs. Create looping liquid f
 
 Two decks, a crossfader, and effects over both (**⌘5**). The output is in the middle and a deck stands either side of it, all at one size: deck 1 is cyan, deck 2 amber, the output white, and the bar under a deck's window is how much of it is in the output. Each deck has one look with its own effects, and its window shows just that. Click a look in the library and it loads on the deck nobody sees; drag it to choose the deck. **To Mix** in Create sends what you are making.
 
+Under each window is the deck's channel. Every effect on the deck has a **knob** for how strong it is. Touch one and its settings come up along the foot, ready on the MIDImix; its light turns it off and on, right-click removes it, and **+ Effect** adds one from the library. Click the deck's name or window to go back to the instrument. The tall fader is the deck's **volume**, how strong it is in the output. **Dark**, **Mid** and **Bright** are an EQ for the picture: the middle leaves it as it is, the bottom takes that part away, the top makes it up to three times as strong. Dark off clears a background to black; Dark and Mid off leaves only the highlights. A deck's window shows its EQ but not its volume, so you can see what you are about to bring in.
+
 Under the fader is the **bank**: eight effects that work on both decks. Press a pad and its effect builds in over the beats you choose, landing on the bar; press it again and it leaves. Several can be in at once, and the slider under a pad is how strong it gets.
 
 The move: play deck 1, press **Liquid**, take the fader across (**Mix to 2**, `Space`), press **Liquid** again, and deck 2 is left exactly as you made it, with only its own effects. **Let go** (`H`) takes every effect out together and **Take hold** brings the same ones back. **With fader** does it for you: gone at both ends, full in the middle. Right-click a pad for its settings or to remove it; **+ Effect** fills the gap from the library.
 
 - **Blends:** Blend, Melt, Burn, Light, Zoom, Cut.
 - **Keys:** `Space` mix over, `H` hold, `⇧1`–`⇧8` the pads, `1` `2` `3` bring up deck 1, deck 2 or the master effects, `⌘Z` undo.
-- **MIDImix:** master fader = crossfader, faders 1 and 2 = deck levels, fader 8 = Hold, Mute 1–8 = the pads, Rec Arm 1 = mix over, Rec Arm 8 = hold. The knobs play the open devices.
+- **MIDImix:** master fader = crossfader, faders 1 and 2 = deck levels, fader 8 = Hold, Mute 1–8 = the pads, Rec Arm 1 = mix over, Rec Arm 8 = hold. The knobs play the open devices. The EQ is on the screen only.
 - It plays on while you work in Create, and opens on deck 1 with the effects let go.
 - Decks play instruments, not the camera or videos.
 

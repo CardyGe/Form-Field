@@ -6,8 +6,8 @@
  */
 const SEEKS = '.timeline-scrub';
 /** Played live: the knob stays under the hand, at one speed (Shift is Solo in Perform). */
-const LIVE = '.pf-fader, .tb-master input, .mx-slot input';
-const UPRIGHT = '.pf-fader, .rk-upright input';
+const LIVE = '.pf-fader, .tb-master input, .mx-slot input, .mx-vol input';
+const UPRIGHT = '.pf-fader, .rk-upright input, .mx-vol input';
 /** Pixels of movement for the whole range, and how long it rests on its usual value. */
 export const TRAVEL = 240, UP_TRAVEL = 140, REST = 5;
 /** What stands on a bar, its buttons and its number: a click uses them, a drag that starts there still moves the bar. */

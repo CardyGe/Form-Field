@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLayer } from '../src/core/project';
 import { FINISH_EFFECTS, hasPower } from '../src/ui/finish-rack';
-import { HANDS, freeSide, glideAt, gripLayer, gripNow, onAir, startGlide } from '../src/mix/mix';
+import { HANDS, eqGain, freeSide, glideAt, gripLayer, gripNow, onAir, startGlide } from '../src/mix/mix';
 import { Pace, UNSEEN } from '../src/mix/pace';
 import { MixSession, firstSet, presetDeck, readSet } from '../src/mix/session';
 
@@ -11,6 +11,11 @@ test('a deck reaches the picture only with its level up and the fader off the ot
   assert.equal(onAir({ ...HANDS, fader: .01 }, 1, 'blend'), true);
   assert.equal(onAir({ ...HANDS, fader: .49 }, 1, 'cut'), false); assert.equal(onAir({ ...HANDS, fader: .5 }, 0, 'cut'), false);
   assert.equal(onAir({ ...HANDS, levels: [0, 1] }, 0, 'blend'), false);
+});
+
+test('an EQ knob: nothing at the bottom, exactly as it was in the middle, always rising', () => {
+  assert.deepEqual([eqGain(0), eqGain(.5), eqGain(1)], [0, 1, 3]);
+  for (let i = 0; i < 100; i++) assert.ok(eqGain((i + 1) / 100) > eqGain(i / 100));
 });
 
 test('a new look goes to the deck nobody sees; with both seen, to the one being edited', () => {
