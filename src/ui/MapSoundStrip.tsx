@@ -26,7 +26,7 @@ export default function MapSoundStrip({ map, children }: { map: Map; children?: 
   const count = map.show.triggers.length;
   return <div className="map-sound-strip" role="region" aria-label="Scenes">
     <MapScenes map={map} />
-    <button ref={button} className={`text-button ${showOpen ? 'live-toggle on' : ''}`} aria-label="Show-wide sound and triggers" aria-expanded={showOpen}
+    <button ref={button} className="text-button" aria-label="Show-wide sound and triggers" aria-expanded={showOpen}
       title="Triggers, and reactions only a scene not on screen uses" onClick={() => setShowOpen(o => !o)}>Show{count ? <small> · {count}</small> : null}</button>
     {showOpen && <div ref={pop} className="map-show-pop" role="dialog" aria-label="Show-wide sound and triggers"><MapReactivity map={map} /></div>}
     {children}

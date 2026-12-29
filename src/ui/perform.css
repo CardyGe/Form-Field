@@ -138,7 +138,8 @@ button.pf-zone:hover { background: var(--ff-panel); }
 .pf-aside-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
 .pf-aside-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.pf-confirm { position: absolute; z-index: 80; inset: 0; display: grid; place-items: center; background: #000a; }
+/* All but the top bar: Blackout stays in reach. */
+.pf-confirm { position: fixed; z-index: 80; inset: 44px 0 0; display: grid; place-items: center; background: #000a; }
 .pf-confirm > div { width: 440px; padding: 24px; border: 1px solid var(--ff-edge); border-radius: 10px; background: var(--ff-panel); }
 .pf-confirm h2 { font-size: 24px; }
 .pf-confirm p { margin-top: 6px; font-size: 16px; color: var(--ff-text); }
