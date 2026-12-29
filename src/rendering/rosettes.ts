@@ -39,8 +39,9 @@ vec2 roseWave(vec2 d,vec2 id,float px,float apart){
  }
  return v;
 }
-// The two waves at p, and with paint the two colours there. melt is how far the flowers are too small to draw.
-vec2 roseField(vec2 p,float px,bool paint,out vec3 one,out vec3 two,out float melt){
+// The two waves at p, the two colours there, and for Relief which way the drawing rises. melt is how far the flowers are too small to draw.
+vec2 roseField(vec2 p,float pixel,out vec3 one,out vec3 two,out vec2 rise,out float melt){
+ float px=pixel*.75;
  const vec2 S=vec2(1.,1.7320508);
  int view=int(uRoseView+.5);float N=max(3.,floor(uRoseCount*1.6+.5)),rows=floor(abs(uRoseTravel)+.5);
  vec3 lay=view==0?vec3(p*uRoseCount,px*uRoseCount):tileMap(p,px,N,view,S.y);px=lay.z;
@@ -48,6 +49,9 @@ vec2 roseField(vec2 p,float px,bool paint,out vec3 one,out vec3 two,out float me
  vec2 turn=floor(tileTurn(N,view,S.y)/S+.5),g=lay.xy+vec2(0.,S.y*uRoseTravel*roseTime);
  melt=view==0?0.:smoothstep(.12,.4,px);
  vec2 sum=vec2(0.);float all=0.,wash=0.,apart=roseApart();one=vec3(0.);two=vec3(0.);
+ // Relief needs every wave a pixel across and a pixel up as well, with the jump where a dome closes taken out again.
+ bool raised=uRoseRelief>0.;vec2 gx=vec2(pixel*uRoseCount,0.),gy=gx.yx,sx=vec2(0.),sy=sx;float ax=0.,ay=0.;
+ if(raised&&view>0){gx=tileMap(p+vec2(pixel,0.),pixel,N,view,S.y).xy-lay.xy;gy=tileMap(p+vec2(0.,pixel),pixel,N,view,S.y).xy-lay.xy;gx-=turn*S*floor(gx.x/N+.5);gy-=turn*S*floor(gy.x/N+.5);}
  // Giants reach far past their neighbours, so then the search is wider.
  bool sizes=uRoseSizes>0.;int wide=sizes?24:8;
  // Two interleaved grids make the honeycomb; a swollen flower reaches past its neighbour, so look one further each side.
@@ -63,21 +67,23 @@ vec2 roseField(vec2 p,float px,bool paint,out vec3 one,out vec3 two,out float me
    float r2=dot(d,d)/(big*big);if(r2>1.4)continue;
    float w=exp(-r2*13.),dye=exp(-r2*7.);
    sum+=w*roseWave(d/big,id,px/big,apart);all+=w;
+   if(raised){vec2 e=(d+gx)/big,f=(d+gy)/big;float u=exp(-dot(e,e)*13.),v=exp(-dot(f,f)*13.);sx+=u*roseWave(e,id,px/big,apart);ax+=u;sy+=v*roseWave(f,id,px/big,apart);ay+=v;}
    // Colours are mixed as light, each flower its own, so two neighbours never meet in a strange third colour.
-   if(paint){float shift=uRoseHues*(h*apart+length(p)*.6)-uRoseCycle*roseTime;one+=dye*hue5(shift);two+=dye*hue5(.2+shift);wash+=dye;}
+   float shift=uRoseHues*(h*apart+length(p)*.6)-uRoseCycle*roseTime;one+=dye*hue5(shift);two+=dye*hue5(.2+shift);wash+=dye;
   }
  }
- sum/=max(all,1e-5);one/=max(wash,1e-5);two/=max(wash,1e-5);return sum;
+ sum/=max(all,1e-5);one/=max(wash,1e-5);two/=max(wash,1e-5);
+ const vec2 K=vec2(.6,.4);rise=raised?(vec2(dot(sx,K)/max(ax,1e-5),dot(sy,K)/max(ay,1e-5))-dot(sum,K))/max(pixel*uRoseCount,1e-6):vec2(0.);return sum;
 }
 void main(){
  vec2 p=domain();roseTime=uMotion>0.?uPhase/TAU:0.;
- float px=max(length(dFdx(p)),length(dFdy(p))),melt,none;vec3 one,two,a,b;vec2 sum=roseField(p,px*.75,true,one,two,melt);
+ float px=max(length(dFdx(p)),length(dFdy(p))),melt;vec3 one,two;vec2 rise,sum=roseField(p,px,one,two,rise,melt);
  float edge=mix(.9,.06,uRoseCrisp);edge=max(edge,fwidth(sum.x)*.7);
  vec2 ink=smoothstep(-edge,edge,sum+uRoseWeight);
  vec3 l=one*ink.x+two*ink.y;
  // Relief: the drawing swells out of the wall like satin, and a light goes round it once a loop.
  if(uRoseRelief>0.){
-  float high=dot(sum,vec2(.6,.4));vec2 rise=(vec2(dot(roseField(p+vec2(px,0.),px*.75,false,a,b,none),vec2(.6,.4)),dot(roseField(p+vec2(0.,px),px*.75,false,a,b,none),vec2(.6,.4)))-high)/max(px*uRoseCount,1e-6);
+  float high=dot(sum,vec2(.6,.4));
   vec3 face=normalize(vec3(-rise*.22,1.)),lamp=normalize(vec3(.75*cos(TAU*roseTime+2.2),.75*sin(TAU*roseTime+2.2),.75));
   float lit=max(dot(face,lamp),0.),shine=pow(max(dot(face,normalize(lamp+vec3(0.,0.,1.))),0.),40.);vec3 deep=mix(two,one,smoothstep(-.7,.7,sum.x));
   l=mix(l,deep*(.1+1.25*lit*lit)*(.35+.65*smoothstep(-1.2,.6,high+uRoseWeight))+(deep*.4+.6)*shine*1.1,uRoseRelief*(1.-melt));
