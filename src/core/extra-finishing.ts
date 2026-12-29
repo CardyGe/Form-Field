@@ -113,7 +113,7 @@ export const RAIN_PARAMETERS = [
 ];
 export const DOME_PARAMETERS = [
   shape('domeAmount', 'Prism dome', 0, 1, .01, 0, 'Shells of glass burst out over the picture and split its light. 0 is off.'),
-  shape('domeGlass', 'Glass', 0, 2, 1, 0, 'Molten folds, cut facets, or the rings of a lighthouse lens.'),
+  shape('domeGlass', 'Glass', 0, 3, 1, 0, 'Molten folds, cut facets, the rings of a lighthouse lens, or each in turn.'),
   shape('domeSize', 'Size', .1, 1, .01, 1, 'How far a dome grows. At 1 it reaches the corners and beyond.'),
   shape('domeWidth', 'Thickness', .1, 1.2, .01, .5, 'From a thin ring of glass to a solid dome.'),
   shape('domeBend', 'Pull', 0, 1, .01, .5, 'How far the glass drags the picture outward.'),
@@ -128,6 +128,12 @@ export const DOME_PARAMETERS = [
   motion('domeHits', 'Domes per loop', 0, 64, 1, 5, 'New domes per loop. At 0 one stands still, so a sound link on Size can push it.'),
   motion('domeLife', 'Overlap', .5, 4, .05, 1.4, 'How many are on their way at once.'),
   motion('domeBurst', 'Burst', 0, 1, .01, .2, 'From a steady pace to a fast start that slows.'),
+  motion('domeWander', 'Wander', 0, 1, .01, 0, 'Every dome starts somewhere else.'),
+  motion('domeHold', 'Hold', 0, .9, .01, 0, 'Domes stop on the way, hang there and tighten, then burst. Higher hangs longer.'),
+  motion('domeStop', 'Hold at', .1, 1, .01, .45, 'How big a dome is when it stops, as a part of its full size.'),
+  motion('domeBuild', 'Build up', 0, 1, .01, 0, 'Domes start small and faint and grow one by one, up to a drop at full size.'),
+  motion('domeRush', 'Speed up', 0, 1, .01, 0, 'Domes follow each other faster and faster towards the drop.'),
+  motion('domeBuilds', 'Drops per loop', 1, 16, 1, 1, 'How many times per loop it builds and drops. Needs more domes than drops.'),
 ];
 export const TRACK_PARAMETERS = [
   look('trackAmount', 'Tracker', 0, 1, .01, 0, 'Marks the brightest places like a tracking camera. 0 is off.'),
