@@ -808,6 +808,7 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='brush')hide(v.strokeBars<2&&!m.strokeBars,'strokeRate');
  if(kind==='dancers')hide(v.danceBars<2&&!m.danceBars,'danceEvery'),hide(v.danceEchoes<1&&!m.danceEchoes,'danceLag');
  if(kind==='arabesque'){hide(v.laceGrows<1&&!m.laceGrows,'laceSpread','laceZoom','laceOverlap');hide(!on('laceTiles'),'laceWall');hide(v.laceMade>0,'laceGlow');}
+ if(kind==='graphic'){hide(v.patLayers<2&&!m.patLayers,'patLayerShift','patRipple');hide(v.style===4&&v.patMade>0&&v.patLayers>1&&!m.patLayers,'hollow');}
  if(kind==='blacklight')hide(v.doodleView<1,'doodleTravel');
  if(kind==='blacklight')hide(!on('doodleWave'),'doodleWaves');
  if(kind==='rosettes')hide(!on('roseSwell'),'roseSwells');

@@ -562,6 +562,19 @@ A field of ringed flowers in two inks of light that add up where they meet.
 - **Looks:** Two Inks, Close Up, Reef, Falling Out of Step, Black and White, Gold Coins, Fly Agaric, Sea of Eyes, Star Carpet, Heart Field, Minster Glass, Whirlpool, Patchwork, Satin, Giants and Shell Dome.
 - **Controls:** *Shape* is the outline the rings follow: Round, Stars, Squares, Hearts, Swirls or Mixed. *Layout* lays the flowers on a flat field, a dome, two domes or a whirl, and *Fly* carries you through. *Rings* is the one to play. *Sizes* sets giants among tiny ones, and *Relief* turns the flat ink into swollen satin with a light going round it. *Build* starts the loop with every flower alike and lets them grow apart; *Swell* sends waves through the field; *Two inks* moves the colours apart.
 
+## Graphic Patterns
+
+Nine families: Pillars, Circle blooms, Packed tiles, Spiral forms, Circuit paths, Scales, Weave, Cut shapes and Petals, with 56 looks.
+
+- **Made of** is what the shapes are: flat colour, gloss, plaster, gold, stained glass, cut paper or neon. A light goes round them once a loop. **Original** is the plain drawing older files were made with, and they open with it unchanged.
+- **Relief** rounds the shapes. **Lift** raises them off what is behind and lengthens their shadows.
+- **Layers in each shape** stacks smaller copies inside every shape; **Layer ripple** makes them spread and gather in a wave.
+- **Colour mix** goes from one run of colour over the whole pattern to a colour of its own for every shape.
+- **Layout** bends the pattern round a tunnel, two centres, a spiral, a mirrored wheel, or a floor and ceiling. **Fly per loop** takes you through it.
+- **Openings per loop** keeps a Petals flower opening for ever; below zero it closes.
+
+The three cell-wave looks (Mint / Magenta, Cross Current, Glass Ripple) keep their own light and take only the layouts.
+
 ## Op Fold
 
 Stripes, checks, arches, triangles, dots, waves, stars, eyes, cubes, basket weave and spirals on paper that folds into itself again and again.
@@ -868,7 +881,7 @@ The six palette roles are Paint, Secondary paint, Ink, Substrate, Shadow tint an
 
 Pattern size changes the pattern within the full canvas. Packed tiles are packed across their repeat boundaries, and circuit paths can continue from one edge to the opposite edge. Wrapping a tile preserves its complete outline and animation. Fractional pillar waves, palette and travelling morph phases close over the repeat. Solid rectangular tiles at zero spacing share full sample coverage, so they do not leave an artificial dark grid.
 
-Circle blooms and spirals extend around one centre. Radial Circuit keeps one central ring cutout. They do not become a rectangular grid of copied frames.
+Circle blooms and spirals extend around one centre. The Radial circuit layout keeps one central ring cutout. They do not become a rectangular grid of copied frames.
 
 Surface, Fractal, Oil and Super 8 layers evaluate their procedural coordinates across the actual scaled/rotated view. Zooming out reveals more of the field instead of shrinking a cropped render into a box. Sculpture transforms operate on the projected geometry before clipping, revealing the complete object when scaled down. Imported images with Repeat above 1 use a wrapping, filtered sampler across the view; Repeat 1 retains the artwork's finite bounds and contain/cover fit. Imported artwork intended to be seamless should have matching edges.
 

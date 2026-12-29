@@ -1,12 +1,14 @@
 import * as THREE from 'three';
-import { cellAudioHighlight, isCellWave } from '../core/graphics';
+import { cellAudioHighlight, isCellWave, isMadePattern, isRadialPattern } from '../core/graphics';
 import type { Layer } from '../shared/types';
 import { GraphicLayoutCache, sampleGraphicGlyphs, type Glyph } from './graphic-layout';
 import { graphicGridBounds } from './graphic-view';
+import { graphicMadeGLSL } from './graphic-made';
 
 const vertex = /* glsl */`
 attribute vec4 aBounds, aStyle, aPaint, aExtra;
-attribute vec2 aCell;
+attribute vec4 aCell; // The repeat it stands in, its lift, its own number.
+uniform float uMade,uCount;uniform vec2 uLamp;varying vec2 vLamp,vMore,vPlace;
 uniform float uAspect, uPixel, uRotation;
 uniform vec4 uCellField; // Strength, loop phase, still phase, motion depth.
 uniform float uCellFieldLayout;
@@ -33,6 +35,8 @@ void main(){
   // Conservative subpixel coverage closes float32 cracks between packed fills
   // after rotation/magnification; SDF shapes keep their normal filter padding.
   float padding=mix(5.,.02,uPackedSolid)*uPixel/(min(uPatternScale.x,uPatternScale.y)*uLayerScale);
+  if(uMade>.5)padding+=min(min(vHalf.x,vHalf.y),.06)*1.9;
+  vMore=aCell.zw;vLamp=mat2(cos(aStyle.w),-sin(aStyle.w),sin(aStyle.w),cos(aStyle.w))*uLamp;
   vPoint=position.xy*(vHalf+vec2(padding));
   vStyle=aStyle;vPaint=aPaint;vExtra=aExtra;
   // Whole harmonics make the reflection continuous at the boundaries of a repeated source.
@@ -49,15 +53,16 @@ void main(){
   // Clip their quads before projection, retaining local SDF coordinates. Doing
   // this in fragments discards MSAA samples at cell joins and leaves a seam.
   if(uClipCell>.5){
-    p=clamp(p,aCell-vec2(uAspect*.5,.5),aCell+vec2(uAspect*.5,.5));
+    p=clamp(p,aCell.xy-vec2(uAspect*.5,.5),aCell.xy+vec2(uAspect*.5,.5));
     vPoint=mat2(c,-s,s,c)*(p-aBounds.xy);
   }
+  vPlace=vec2(p.x/uAspect,p.y);
   p*=uPatternScale;
   c=cos(uRotation);s=sin(uRotation);
   p=mat2(c,s,-s,c)*p+uTranslation;
   c=cos(uLayerRotation);s=sin(uLayerRotation);
   p=mat2(c,s,-s,c)*p*uLayerScale+uLayerTranslation;
-  gl_Position=vec4(p*vec2(2./uAspect,2.),0.,1.);
+  gl_Position=vec4(p*vec2(2./uAspect,2.),uCount>0.?1.-2.*(float(gl_InstanceID)+.5)/uCount:0.,1.);
 }`;
 const fragment = /* glsl */`
 precision highp float;
@@ -123,7 +128,9 @@ vec3 reflectCell(vec3 ink, vec2 point, float inside, float seed) {
   vec3 headroom=max(vec3(1.)-ink,vec3(0.));
   return ink+min(vec3(.12),headroom*.36)*uCellAudio*reflectionAmount;
 }
+${graphicMadeGLSL}
 void main(){
+  if(uMade>.5){drawMade();return;}
   float d=distanceToShape();
   float aa=max(fwidth(d)*.7,.0000005)*(1.+uSoftness);
   float coverage=1.-smoothstep(-aa,aa,d);
@@ -186,7 +193,7 @@ class GlyphBatch {
       // Retire old GPU buffers before replacing their attributes.
       this.geometry.dispose();
       for(const key of ['aBounds','aStyle','aPaint','aExtra'])this.geometry.setAttribute(key,new THREE.InstancedBufferAttribute(new Float32Array(this.capacity*4),4).setUsage(THREE.DynamicDrawUsage));
-      this.geometry.setAttribute('aCell',new THREE.InstancedBufferAttribute(new Float32Array(this.capacity*2),2).setUsage(THREE.DynamicDrawUsage));
+      this.geometry.setAttribute('aCell',new THREE.InstancedBufferAttribute(new Float32Array(this.capacity*4),4).setUsage(THREE.DynamicDrawUsage));
     }
     this.geometry.instanceCount=glyphs.length;this.mesh.visible=glyphs.length>0;
     if(!glyphs.length)return;
@@ -195,9 +202,9 @@ class GlyphBatch {
     const paints=this.geometry.getAttribute('aPaint') as THREE.InstancedBufferAttribute;
     const extras=this.geometry.getAttribute('aExtra') as THREE.InstancedBufferAttribute;
     const cells=this.geometry.getAttribute('aCell') as THREE.InstancedBufferAttribute;
-    glyphs.forEach((g,i)=>{bounds.setXYZW(i,g.x,g.y,g.hx,g.hy);styles.setXYZW(i,g.type,g.roundness,g.sides,g.angle);paints.setXYZW(i,g.color,g.fill,g.stroke,g.spacing);extras.setXYZW(i,g.duty,g.bandPhase,g.alpha,g.textureSeed??0);cells.setXY(i,g.cellX??0,g.cellY??0);});
+    glyphs.forEach((g,i)=>{bounds.setXYZW(i,g.x,g.y,g.hx,g.hy);styles.setXYZW(i,g.type,g.roundness,g.sides,g.angle);paints.setXYZW(i,g.color,g.fill,g.stroke,g.spacing);extras.setXYZW(i,g.duty,g.bandPhase,g.alpha,g.textureSeed??0);cells.setXYZW(i,g.cellX??0,g.cellY??0,g.lift??0,g.aux??0);});
     for(const attr of [bounds,styles,paints,extras]){attr.clearUpdateRanges();attr.addUpdateRange(0,glyphs.length*4);attr.needsUpdate=true;}
-    cells.clearUpdateRanges();cells.addUpdateRange(0,glyphs.length*2);cells.needsUpdate=true;
+    cells.clearUpdateRanges();cells.addUpdateRange(0,glyphs.length*4);cells.needsUpdate=true;
   }
   dispose():void {this.geometry.dispose();this.material.dispose();}
 }
@@ -215,16 +222,25 @@ export class GraphicRenderer {
     uCellFinish:{value:new THREE.Vector3()},uCellLight:{value:new THREE.Vector2()},uCellAudio:{value:0},
     uCellField:{value:new THREE.Vector4()},uCellFieldLayout:{value:0},
     uClipCell:{value:0},
+    uMade:{value:0},uRelief:{value:0},uLift:{value:0},uLayers:{value:1},uLayerShift:{value:0},uUnder:{value:0},uLampTurn:{value:0},uCount:{value:0},uOutline:{value:0},uShade:{value:.78},uLamp:{value:new THREE.Vector2()},
     uPalette:{value:Array.from({length:6},()=>new THREE.Color())},
   };
   private readonly paint:GlyphBatch;
   private readonly erase:GlyphBatch;
+  /** The same shapes once more, as shadows under all of them: for shapes that lie side by side. */
+  private readonly shadow:THREE.Mesh;
+  /** And once before that where they overlap: which of them is in front, so the hidden parts cost nothing. */
+  private readonly front:THREE.Mesh;
   private readonly backgroundMaterial:THREE.ShaderMaterial;
   private readonly backgroundGeometry=new THREE.PlaneGeometry(2,2);
   constructor(){
     const settings={vertexShader:vertex,fragmentShader:fragment,uniforms:this.uniforms,depthWrite:false,depthTest:false,toneMapped:false,transparent:true,premultipliedAlpha:true};
     this.paint=new GlyphBatch(new THREE.ShaderMaterial(settings));
     this.erase=new GlyphBatch(new THREE.ShaderMaterial({...settings,blending:THREE.CustomBlending,blendSrc:THREE.ZeroFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendEquation:THREE.AddEquation}));
+    this.shadow=new THREE.Mesh(this.paint.geometry,new THREE.ShaderMaterial({...settings,uniforms:{...this.uniforms,uUnder:{value:1}}}));
+    this.shadow.frustumCulled=false;this.shadow.renderOrder=-1;this.scene.add(this.shadow);
+    this.front=new THREE.Mesh(this.paint.geometry,new THREE.ShaderMaterial({...settings,uniforms:{...this.uniforms,uUnder:{value:2}},depthTest:true,depthWrite:true,colorWrite:false}));
+    this.front.frustumCulled=false;this.front.renderOrder=-2;this.scene.add(this.front);
     this.paint.mesh.renderOrder=0;this.erase.mesh.renderOrder=1;
     this.backgroundMaterial=new THREE.ShaderMaterial({vertexShader:quadVertex,fragmentShader:'uniform vec3 uColor;uniform float uAlpha;void main(){gl_FragColor=vec4(uColor*uAlpha,uAlpha);}',uniforms:{uColor:{value:new THREE.Color()},uAlpha:{value:1}},depthTest:false,depthWrite:false,toneMapped:false,transparent:true,premultipliedAlpha:true,blending:THREE.CustomBlending,blendSrc:THREE.OneMinusDstAlphaFactor,blendDst:THREE.OneFactor,blendEquation:THREE.AddEquation});
     const bg=new THREE.Mesh(this.backgroundGeometry,this.backgroundMaterial);bg.renderOrder=2;bg.frustumCulled=false;
@@ -232,10 +248,10 @@ export class GraphicRenderer {
   }
   draw(renderer:THREE.WebGLRenderer,target:THREE.WebGLRenderTarget,layer:Layer,phase:number,width:number,height:number,inView=false,signals?:Readonly<Record<string,number>>):void {
     const aspect=width/height;
-    const radial = layer.params.style === 1 || layer.params.style === 3;
+    const radial = isRadialPattern(layer.params.style), folded = layer.params.patLayout > 0, made = isMadePattern(layer.params);
     // Grid fields repeat a complete cell through a filtered compositor sampler.
     // Radial fields extend their geometry instead, preserving a single centre.
-    const sourceLayer = radial ? layer : { ...layer, params: { ...layer.params, size: 1, stretch: 1,
+    const sourceLayer = radial && !folded ? layer : { ...layer, params: { ...layer.params, size: 1, stretch: 1,
       centerX: 0, centerY: 0, orientation: 0, turns: 0 }, transform: { x: 0, y: 0, scale: 1, rotation: 0 } };
     let glyphs=sampleGraphicGlyphs(sourceLayer,phase,aspect,this.cache.get(sourceLayer.params,aspect));
     if(!radial&&inView){
@@ -252,7 +268,7 @@ export class GraphicRenderer {
           const px=gx*p.size*p.stretch,py=gy*p.size;
           const qx=(px*c-py*s+p.centerX*aspect*.5)*tr.scale,qy=(px*s+py*c+p.centerY*.5)*tr.scale;
           const wx=qx*lc-qy*ls+tr.x*aspect,wy=qx*ls+qy*lc-tr.y;
-          const bound=Math.hypot(glyph.hx,glyph.hy)*p.size*Math.max(p.stretch,1)*tr.scale+5/height;
+          const bound=Math.hypot(glyph.hx,glyph.hy)*p.size*Math.max(p.stretch,1)*tr.scale+5/height+(made?.12*p.size*tr.scale:0);
           if(Math.abs(wx)<=aspect/2+bound&&Math.abs(wy)<=.5+bound)glyphs.push({...glyph,x:gx,y:gy,cellX,cellY});
         }
       }
@@ -267,6 +283,20 @@ export class GraphicRenderer {
     this.uniforms.uLayerTranslation.value.set(tr.x*aspect,-tr.y);
     this.uniforms.uAspect.value=aspect;this.uniforms.uPixel.value=1/height;
     this.uniforms.uSoftness.value=layer.params.softness;this.uniforms.uBorder.value=Number(layer.params.style===3);
+    this.shadow.visible=made&&p.patLift>0&&(p.style===0||p.style===2||p.style===4)&&glyphs.length>0;
+    this.front.visible=this.paint.material.depthTest=made&&(radial||p.style===5||p.style===6)&&glyphs.length>0;
+    this.uniforms.uCount.value=made?glyphs.length:0;
+    this.uniforms.uMade.value=made?Math.max(1,p.patMade):0;
+    if(made){
+      // The light goes round once a loop, less the further Motion depth is down. It stays with the frame while the pattern turns under it.
+      const swing=Math.min(1,p.motion*1.5),turn=wrapped+2.2,own=layer.params.orientation+(p.style===4?0:layer.params.turns*wrapped)-layer.transform.rotation;
+      const x=-.62*(1-swing)+Math.cos(turn)*swing,y=.78*(1-swing)+Math.sin(turn)*swing,c=Math.cos(folded?0:own),s=Math.sin(folded?0:own);
+      this.uniforms.uLamp.value.set(x*c+y*s,y*c-x*s);this.uniforms.uLampTurn.value=Math.sin(wrapped)*swing*1.4;
+      this.uniforms.uRelief.value=p.patRelief;this.uniforms.uLift.value=p.patLift;this.uniforms.uLayers.value=p.patLayers;
+      this.uniforms.uLayerShift.value=p.patLayerShift;this.uniforms.uOutline.value=Number(p.style===3);
+      // Hundreds of shapes stacked on one spot would add their shadows up to black.
+      this.uniforms.uShade.value=p.style===3?.3:p.style===1?.5:.78;
+    }
     const cellWave=isCellWave(p.style,p.variant);
     this.uniforms.uCellRim.value=cellWave?p.cellRim:0;
     this.uniforms.uCellGrain.value=cellWave?p.cellGrain:0;
@@ -292,5 +322,5 @@ export class GraphicRenderer {
     this.backgroundMaterial.uniforms.uAlpha.value=layer.params.backgroundOpacity;
     renderer.setRenderTarget(target);renderer.render(this.scene,this.camera);
   }
-  dispose():void {this.paint.dispose();this.erase.dispose();this.backgroundGeometry.dispose();this.backgroundMaterial.dispose();this.cache.clear();}
+  dispose():void {(this.shadow.material as THREE.Material).dispose();(this.front.material as THREE.Material).dispose();this.paint.dispose();this.erase.dispose();this.backgroundGeometry.dispose();this.backgroundMaterial.dispose();this.cache.clear();}
 }

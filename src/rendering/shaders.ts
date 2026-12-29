@@ -5,6 +5,7 @@ void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 
 export { surfaceFragment } from './surface';
 import { sourceViewGLSL } from './source-view';
+import { tileMapGLSL } from './tile-map';
 
 export const imageFragment = /* glsl */`
 precision highp float;
@@ -68,7 +69,31 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D uSource;
 ${patternGLSL}
-void main() { gl_FragColor=patternAt(layerUv(vUv)); }
+const float TAU=6.28318530718,PI=3.14159265359;
+${tileMapGLSL}
+uniform vec4 uPatternFold; // Layout, repeats round, how far flown in whole tiles, mirrored.
+uniform float uPatternPixel;
+/** One tile bent round a tunnel, two centres, a spiral, a mirrored wheel or a floor and ceiling. */
+vec4 foldedAt(vec2 uv){
+  vec2 q=(uv-.5-uPatternTranslation)*vec2(uAspect,1.);float c=cos(uPatternRotation),s=sin(uPatternRotation);q=mat2(c,-s,s,c)*q/uPatternScale;
+  float px=uPatternPixel/uPatternScale.y,N=uPatternFold.y,fade=1.;int kind=int(uPatternFold.x+.5);vec2 at;float wide;
+  bool mirror=uPatternFold.w>.5;if(mirror)N=2.*ceil(N*.5);
+  if(kind<4){float row=(mirror?2.:1.)/uAspect;vec3 m=tileMap(q,px,N,kind==1?0:kind,row);at=m.xy*vec2(1.,uAspect);wide=m.z;}
+  else if(kind==4){float r=length(q),wedge=PI/max(N*2.,2.),a=atan(q.y,q.x);a=abs(mod(a+wedge,2.*wedge)-wedge);at=vec2(r*cos(a),r*sin(a)*1.)/vec2(uAspect,1.);wide=px/uAspect;}
+  else{
+    // Far off, a pixel covers a long strip of the floor: read along it, or it turns to grey fog.
+    float deep=max(abs(q.y),.012),k=.11*N;at=vec2(q.x/deep/uAspect,.8/deep)*k;at.y-=uPatternFold.z;at+=.5;
+    vec2 side=vec2(px/deep/uAspect*k,0.),along=vec2(q.x*sign(q.y)/uAspect,.8)*k*px/(deep*deep);vec4 sum=vec4(0.);
+    for(int i=0;i<12;i++){vec2 u=at+along*((float(i)+.5)/12.-.5);if(mirror)u=1.-abs(1.-mod(u,2.));sum+=textureGrad(uSource,fract(u),side,vec2(0.,max(length(along)/12.,side.x*uAspect)));}
+    return sum/12.*vec4(vec3(smoothstep(.015,.2,abs(q.y))),1.);
+  }
+  if(kind==4)at.x-=uPatternFold.z;else at.y-=uPatternFold.z;
+  // The width of a pixel comes from the bend itself, so no seam ever picks a coarse copy.
+  vec2 grad=vec2(wide,wide*uAspect);at+=.5;
+  if(mirror)at=1.-abs(1.-mod(at,2.));
+  return textureGrad(uSource,fract(at),vec2(grad.x,0.),vec2(0.,grad.y))*vec4(vec3(fade),1.);
+}
+void main() { gl_FragColor=uPatternFold.x>.5?foldedAt(layerUv(vUv)):patternAt(layerUv(vUv)); }
 `;
 
 export const compositeFragment = /* glsl */`

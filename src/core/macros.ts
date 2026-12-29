@@ -6,14 +6,14 @@
  * to its bar copies them into layer.macros, and an emptied bar is kept as `{ pins: [] }` so the defaults stay away.
  */
 import type { Layer, LayerMacros, MacroSlot, ParameterDefinition } from '../shared/types';
-import { DEFAULT_PINS } from './default-pins';
+import { defaultPinsOf } from './default-pins';
 import { MACRO_PINS_MAX, fineStep, kaleidoscopeHidden, macroDefinitions, seededRandom, snapParameter } from './project';
 import { steadyDefinitions } from './steady';
 
 /** Randomise moves a setting by at most this share of its full range, either way, and never past its ends. */
 export const RANDOMISE_REACH = 0.3;
 
-export const pinsOf = (layer: Layer): string[] => layer.macros?.pins ?? DEFAULT_PINS[layer.kind] ?? [];
+export const pinsOf = (layer: Layer): string[] => layer.macros?.pins ?? defaultPinsOf(layer);
 export const visiblePinsOf = (layer: Layer): string[] => {
   const visible = new Set(steadyDefinitions(layer).map(d => d.key)), idle = layer.kind === 'kaleidoscope' ? kaleidoscopeHidden(layer.params) : null;
   return pinsOf(layer).filter(key => visible.has(key) && !idle?.has(key));

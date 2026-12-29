@@ -2,7 +2,7 @@
  * The rack's devices and their dials: the instrument, each effect and the layer itself, with eight dials each, picked to
  * be the settings worth playing. Pure. The MIDImix and the rack on screen both read their dials from here.
  */
-import { DEFAULT_PINS } from '../core/default-pins';
+import { defaultPinsOf } from '../core/default-pins';
 import { pinsOf, storeSnapshot, wander } from '../core/macros';
 import { MACRO_PINS_MAX, clampParameter, fineStep, macroDefinitions, readParameterDefinitions, snapParameter, visibleParameterDefinitions } from '../core/project';
 import { steadily, steadyDefinitions } from '../core/steady';
@@ -141,7 +141,7 @@ export function readyDials(layer: Layer, device: DeviceId): Dial[] {
   const effect = effectOf(device), amount = effect && finishAmount(effect);
   const used = effect && inUse(layer, effect);
   const keys = effect ? [...(amount ? [amount.key] : []), ...(EFFECT_DIALS[effect.id] ?? '').split(' ').filter(key => key && used!(key))]
-    : layer.macros ? layer.macros.pins : [...DEFAULT_PINS[layer.kind], ...TOP_UP[layer.kind] ?? []];
+    : layer.macros ? layer.macros.pins : [...defaultPinsOf(layer), ...TOP_UP[layer.kind] ?? []];
   return keys.slice(0, DIAL_COUNT).map(key => [{ key }]);
 }
 /** Changed sets, by setName. The app keeps them (rack/dial-sets), not the look. */
