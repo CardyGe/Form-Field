@@ -10,13 +10,15 @@
 
   /* The two brighter grounds. `--lit`, a device's colour as writing or a line, is set where the device is: on a light panel it goes darker, not lighter. */
   :root { --lift: white; }
-  :root[data-ground="bright"] { --rl-ground: oklch(from var(--ff-bg) calc(l * .84) c h); --rl-panel: oklch(from var(--rl-ground) calc(l + .075) calc(c * 1.2) h); --rl-edge: oklch(from var(--rl-ground) calc(l + .13) calc(c * 1.2) h); --rl-name: color-mix(in oklab, var(--ff-text) 82%, var(--rl-panel)); --rl-track: oklch(from var(--rl-ground) calc(l + .24) calc(c * .85) h); }
+  :root[data-ground="bright"] { --rl-ground: oklch(from var(--ff-bg) calc(l * .84) c h); --rl-panel: oklch(from var(--rl-ground) calc(l + .075) calc(c * 1.2) h); --rl-edge: oklch(from var(--rl-ground) calc(l + .13) calc(c * 1.2) h); --rl-name: color-mix(in oklab, var(--ff-text) 82%, var(--rl-panel)); --rl-track: oklch(from var(--rl-ground) calc(l + .21) calc(c * .85) h); }
+  :root[data-ground="bright"] :is(.rl, .rk-box, .layer-row, .pf-live-dials, .pf-live-group, .pf-knob) { --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 60%, white) !important; }
   :root[data-ground="light"] { --lift: black; --rl-ground: color-mix(in oklab, var(--ff-bg) 93%, #000); --rl-panel: color-mix(in oklab, var(--ff-bg) 45%, #fff); --rl-edge: color-mix(in oklab, var(--ff-text) 9%, var(--rl-panel)); --rl-name: color-mix(in oklab, var(--ff-text) 78%, var(--rl-panel)); --rl-track: color-mix(in oklab, var(--ff-text) 24%, var(--rl-panel)); }
-  :root[data-ground="light"] :is(.rl, .rk-box, .layer-row, .pf-live-dials, .pf-live-group, .pf-knob) { --lit: oklch(from var(--dev, var(--ff-text)) min(l, .5) c h) !important; }
+  :root[data-ground="light"] :is(.rl, .rk-box, .layer-row, .pf-live-dials, .pf-live-group, .pf-knob) { --lit: oklch(from var(--dev, var(--ff-text)) min(l, .47) c h) !important; }
   :root:is([data-ground="bright"], [data-ground="light"]) .tb-blackout:not([aria-pressed="true"]) { color: color-mix(in oklab, var(--ff-live) 68%, var(--lift)); }
   :root[data-ground="bright"] body { --ctl-on-bg: color-mix(in oklab, var(--ff-text) 26%, var(--rl-ground)); }
   :root[data-ground="light"] body { --ctl-on-bg: color-mix(in oklab, var(--ff-text) 22%, var(--rl-panel)); }
   :root[data-ground="light"] .rk-dial .cap { fill: color-mix(in oklab, var(--ff-text) 16%, var(--rl-panel)); }
+  :root[data-ground="light"] .pf-cell:not(.playing) .pf-clip-name { background: var(--rl-panel); }
   /* A device's picture is drawn on black glass whatever the app wears. */
   :root[data-ground="light"] .rl-face { --ff-text: #f1efec; --lit: color-mix(in oklab, var(--dev) 88%, white); }
 

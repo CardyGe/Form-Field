@@ -345,7 +345,7 @@ try {
   await check('Effects go on a plain feed from the library, fade in, follow people, reach the output, stay over another look and are saved', async () => {
     const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight })), saved = () => page.evaluate(() => window.studio.live.loadSettings().then(v => v?.effects)), rack = page.locator('#device-rack'), led = rack.locator('[data-device="led"]');
     // An effect's amount is a dial: the whole range is 200 px of drag.
-    const amount = async (id, by) => { await openDevice(page, id); const b = await rack.locator(`[data-device="${id}"] .rl-amount .rk-dial svg`).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - by, { steps: 6 }); await page.mouse.up(); };
+    const amount = async (id, by) => { await openDevice(page, id); const knob = rack.locator(`[data-device="${id}"] .rl-amount .rk-dial svg`); /* A device just added is still taking its place. */ let b = await knob.boundingBox(), last; do { last = b; await page.waitForTimeout(120); b = await knob.boundingBox(); } while (b.x !== last.x || b.y !== last.y); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - by, { steps: 6 }); await page.mouse.up(); };
     await page.getByLabel('Look', { exact: true }).selectOption('feed');
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
     await until(() => lit(page, preview(page)), v => v > .3, 'the feed stayed dark', 160);

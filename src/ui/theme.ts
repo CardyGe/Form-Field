@@ -111,7 +111,8 @@ export function makeTheme({ base, accent, contrast = 0.5, colour = 0.045 }: Them
   const darkInk = fit({ l: 0.15, c: 0.02, h: a.h }, accentHex, 7, -1);
   const accentInk = contrastRatio(darkInk, accentHex) >= contrastRatio(lightInk, accentHex) ? darkInk : lightInk;
 
-  const state = (hue: number, chroma: number) => fit({ l: dark ? 0.72 : 0.5, c: chroma, h: hue }, panel, 3 + 1.5 * k, dir);
+  // On a light or strong ground these are words as well as lamps, and stand on every plate.
+  const state = (hue: number, chroma: number) => fit({ l: dark ? 0.72 : 0.5, c: chroma, h: hue }, panel, dark && colour <= 0.045 ? 3 + 1.5 * k : 5.6, dir);
 
   return {
     '--ff-bg': bg,

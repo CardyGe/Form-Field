@@ -11,10 +11,13 @@
   .map-shapes { flex: 1 1 340px; min-width: 0; height: 30px; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 4px; border-radius: 4px; background: var(--ff-panel); }
   .map-foot > .map-sound-strip { flex: 1 1 560px; min-width: 0; border-radius: 4px; }
   .map-list-open { flex: none; gap: 4px; height: 28px; min-height: 0; padding: 0 6px; border: 0; background: none; color: var(--ff-text); font-size: 12px; font-weight: 600; }
+  /* On a plate the quiet words are as clear as the name. */
+  .map-row.selected .map-row-plays, .map-list-open:hover .map-count { color: inherit; }
+  .map-sound-strip > .text-button[aria-expanded="true"] { background: var(--ctl-on-bg); color: var(--ff-text); }
   .map-list-open:hover { background: var(--ff-hover); }
   .map-shapes.open .map-list-open > svg { transform: rotate(180deg); }
   .map-shapes.open > .map-shape-list { position: absolute; left: 0; bottom: 100%; width: min(560px, 100%); max-height: 40vh; flex-wrap: wrap; padding: 6px 8px; overflow: hidden auto; border-radius: 4px; background: var(--ff-panel); box-shadow: 0 0 0 4px var(--rl-ground); }
-  .map-count { color: var(--ff-faint); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .map-count { color: var(--ff-muted); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .map-empty { margin: 0 4px; color: var(--ff-faint); font-size: 12px; line-height: 1.4; }
   .map-shape-list { flex: 1; min-width: 0; display: flex; align-content: flex-start; gap: 4px; margin: 0; padding: 0; overflow: auto hidden; scrollbar-width: none; }
   .map-shape-list li.map-row { position: relative; flex: none; width: 176px; height: 28px; padding: 0 0 0 6px; gap: 0; border: 1px solid transparent; border-radius: 4px; background: var(--ff-raised); }
@@ -28,7 +31,7 @@
   .map-swatch { width: 10px; height: 10px; border: 1px solid color-mix(in oklab, var(--ff-text) 25%, transparent); border-radius: 2px; }
   .map-row-name { flex: 1 1 auto; min-width: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The name keeps its room; the look it plays gives way first. */
-  .map-row-plays { flex: 0 20 auto; min-width: 0; max-width: 50%; overflow: hidden; color: var(--ff-faint); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .map-row-plays { flex: 0 20 auto; min-width: 0; max-width: 50%; overflow: hidden; color: var(--ff-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
   .map-row-reacts { flex: none; margin: 0; color: var(--ff-text); font-size: 11px; }
   .map-shape-list li.map-row.hidden .map-shape-name > * { opacity: .45; }
   .map-shape-list li.map-row.hidden .map-row-name { text-decoration: none; }
