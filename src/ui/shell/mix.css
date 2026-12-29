@@ -1,29 +1,34 @@
-/* Mix: the mix in the middle over its mixer, a deck either side. The picture gets all the height the mixer leaves; the decks share the width it leaves. */
+/* Mix: the output in the middle over its mixer, a deck either side, all three pictures one size. Deck 1 is cyan and deck 2 amber wherever they are named; the output and its effects are white. */
 @layer shell {
-  .mix-shell { container-type: size; }
-  .mx-stage { --deck: clamp(196px, calc((100cqw - (100cqh - 240px) * 16 / 9) / 2), 30cqw); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--deck) minmax(0, 1fr) var(--deck); gap: 4px; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .mix-shell { container: mix / size; --deck-1: oklch(.83 .12 212); --deck-2: oklch(.83 .15 72); --deck-ink: #0c0b0a; }
+  :root[data-ground="light"] .mix-shell { --deck-1: oklch(.43 .09 225); --deck-2: oklch(.46 .11 58); --deck-ink: #fff; }
+  .mix-shell [data-deck="1"] { --mine: var(--deck-1); } .mix-shell [data-deck="2"] { --mine: var(--deck-2); }
+  /* --under: what stands over and under the output's picture. */
+  .mx-stage { --gap: 14px; --under: 280px; --pic: min(calc((100cqw - 2 * var(--gap)) / 3), calc((100cqh - var(--under)) * 16 / 9)); flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .mx-stage button { font-family: inherit; }
   .mx-stage :focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
   .mix-shell .mx-icon { display: grid; place-items: center; width: 28px; padding: 0 !important; }
   .mix-shell .mx-quality select { width: 110px !important; }
 
   /* ---- a deck ---- */
-  .mx-deck { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 4px; background: var(--rl-panel); overflow: hidden; }
-  .mx-deck > header { flex: none; display: flex; background: var(--rl-edge); }
+  .mx-deck { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 4px; background: color-mix(in oklab, var(--mine) 7%, var(--rl-panel)); overflow: hidden; }
+  .mx-deck > header { flex: none; display: flex; background: color-mix(in oklab, var(--mine) 26%, var(--rl-panel)); }
   .mx-name { min-width: 0; height: 28px; min-height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; background: none; color: var(--rl-name); font-size: 12px; font-weight: 500; text-align: left; cursor: pointer; }
-  .mx-deck .mx-name { flex: 1; } .mx-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mx-name > b { font-size: 13px; font-weight: 700; }
+  .mx-deck .mx-name { flex: 1; height: 34px; padding-left: 0; color: var(--ff-text); font-size: 14px; font-weight: 600; } .mx-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-name > b { align-self: stretch; display: grid; place-items: center; width: 34px; background: var(--mine); color: var(--deck-ink); font-size: 18px; font-weight: 700; }
   .mx-name:hover { color: var(--ff-text); }
   /* Its devices are along the foot. */
-  .mx-name[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); }
-  .mx-more { flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--rl-name); cursor: pointer; } .mx-more:hover { color: var(--ff-text); }
+  .mx-name[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); } .mx-deck .mx-name[aria-pressed="true"] { background: var(--mine); color: var(--deck-ink); }
+  .mx-out { flex: none; display: flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 4px 4px 0 0; background: var(--ff-text); color: var(--rl-ground); font-size: 14px; font-weight: 700; }
+  .mx-more { flex: none; display: grid; place-items: center; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; background: none; color: var(--ff-text); cursor: pointer; } .mx-more:hover { color: var(--ff-text); }
   .mx-picture { flex: none; display: block; width: 100%; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: #000; cursor: pointer; }
-  .mx-picture canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
-  /* Red: it reaches the mix. */
-  .mx-picture { border-bottom: 3px solid var(--rl-ground); } .mx-deck.live > .mx-picture { border-color: var(--ff-live); }
+  .mx-picture canvas { display: block; width: min(100%, var(--pic)); height: auto; margin: 0 auto; aspect-ratio: 16 / 9; }
+  /* As long as the deck is strong in the output. */
+  .mx-share { flex: none; height: 5px; background: linear-gradient(var(--mine), var(--mine)) 0 / calc(var(--share) * 100%) 100% no-repeat var(--rl-ground); }
   .mx-deck.drop-ok { outline: 1px dashed var(--ff-muted); outline-offset: -1px; } .mx-deck.drop-over { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
   .mx-failed { margin: 0; padding: 6px 10px; color: var(--ff-warn); }
-  .mx-list { flex: 1; min-height: 0; padding: 2px 10px 6px; overflow-y: auto; scrollbar-width: none; }
+  .mx-list { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(140px, 34%), 1fr)); align-content: start; column-gap: 14px; padding: 2px 10px 6px; overflow-y: auto; scrollbar-width: none; }
+  .mx-list > :first-child { grid-column: 1 / -1; } .mx-dials { display: contents; } .mx-list > .mx-add { justify-self: start; }
 
   /* ---- an amount ---- */
   .mx-bar { --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 88%, white); flex: 1; min-width: 0; } .mx-bar > output { flex: none; padding-left: 4px; color: var(--ff-text); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -35,43 +40,47 @@
   .mx-open, .mx-add { height: 28px; min-height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--rl-name); font-size: 12px; cursor: pointer; } .mx-open:hover, .mx-add:hover { color: var(--ff-text); }
 
   /* ---- the mix ---- */
-  .mx-centre { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0; }
-  .mx-program { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
-  .mx-program canvas { display: block; width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; }
+  .mx-centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 4px; background: var(--rl-panel); overflow: hidden; }
+  .mx-program { flex: none; background: #000; } .mx-program canvas { display: block; width: min(100%, var(--pic)); margin: 0 auto; aspect-ratio: 16 / 9; }
 
   /* ---- the mixer ---- */
-  .mx-mixer { flex: none; border-radius: 4px; background: var(--rl-panel); overflow: hidden; }
+  .mx-mixer { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 5px solid var(--rl-ground); container: mixer / inline-size; }
   .mx-line { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 10px; }
   .mx-go { flex: none; width: 92px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: var(--rl-edge); color: var(--ff-text); font-size: 12px; font-weight: 600; cursor: pointer; } .mx-go:hover { background: var(--rl-track); }
+  .mx-over { background: var(--mine); color: var(--deck-ink); } .mx-over:hover { background: color-mix(in oklab, var(--mine) 85%, var(--ff-text)); }
   .mx-go[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); }
   .mx-fader { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 80px; font-size: 20px; }
-  .mx-fader > b { font-weight: 700; opacity: calc(.4 + .6 * var(--at)); } .mx-fader > b:first-child { opacity: calc(1 - .6 * var(--at)); }
+  .mx-fader > b { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 4px; background: var(--mine); color: var(--deck-ink); font-weight: 700; }
   .mx-slot { position: relative; flex: 1; align-self: stretch; }
   .mx-slot::before { content: ''; position: absolute; inset: calc(50% - 6px) 0 auto; height: 12px; border-radius: 6px; background: var(--rl-ground); }
   .mx-slot > i { position: absolute; top: 10px; bottom: 10px; left: calc((100% - var(--knob)) * var(--at)); width: var(--knob); border-radius: 6px; background: linear-gradient(var(--rl-ground), var(--rl-ground)) center / 4px 64% no-repeat var(--ff-text); }
   .mx-slot > i::before, .mx-slot > i::after { content: ''; position: absolute; top: 18%; bottom: 18%; width: 2px; background: var(--rl-ground); opacity: .3; } .mx-slot > i::before { left: 11px; } .mx-slot > i::after { right: 11px; }
   .mx-slot > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
   .mx-slot:has(> input:focus-visible) > i { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
-  /* In a narrow window the fader has a line of its own. */
-  .mx-cross { flex-wrap: wrap; row-gap: 0; padding-bottom: 0; } .mx-cross > .mx-fader { flex: 1 1 240px; }
+  /* In a narrow column the fader has a line of its own, and the bank two. */
+  .mx-cross { flex: none; flex-wrap: wrap; row-gap: 0; padding-bottom: 0; } .mx-cross > .mx-fader { flex: 1 1 240px; }
   .mx-cross > .rl-choice { flex: none; width: 74px; height: 28px; } .mx-cross > .rl-choice > output { margin-left: 0; flex: 1; padding-left: 0; }
-  .mx-master { display: flex; border-top: 1px solid var(--rl-ground); } .mx-master > .mx-name { flex: none; height: auto; padding: 0 12px; background: var(--rl-edge); font-weight: 600; } .mx-master > .mx-name[aria-pressed="true"] { background: var(--ff-text); }
+  .mx-master { flex: none; display: flex; border-top: 1px solid var(--rl-ground); } .mx-master > .mx-name { flex: none; height: auto; padding: 0 12px; background: var(--rl-edge); font-weight: 600; } .mx-master > .mx-name[aria-pressed="true"] { background: var(--ff-text); }
   .mx-hold { flex: 1; height: 40px; } .mx-hold > .mx-go { width: 78px; }
   /* The bank: pads that fill with their colour as the effect builds in. One that comes back with Take hold keeps its name in colour. */
-  .mx-bank { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border-top: 1px solid var(--rl-ground); background: var(--rl-ground); }
+  .mx-bank { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border-top: 1px solid var(--rl-ground); background: var(--rl-ground); }
   .mx-pad { display: flex; flex-direction: column; min-width: 0; background: var(--rl-panel); }
-  .mx-press { flex: none; height: 44px; min-height: 44px; padding: 0 4px; overflow: hidden; border: 0; border-radius: 0; background: color-mix(in oklab, var(--dev) calc(var(--in) * 100%), var(--rl-edge)); color: var(--ff-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .mx-press { flex: 1; min-height: 44px; padding: 0 4px; overflow: hidden; border: 0; border-radius: 0; background: color-mix(in oklab, var(--dev) calc(var(--in) * 100%), var(--rl-edge)); color: var(--ff-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   .mx-press:hover { box-shadow: inset 0 0 0 1px var(--dev); }
   .mx-pad.kept > .mx-press { color: color-mix(in oklab, var(--dev) 88%, white); box-shadow: inset 0 0 0 1px var(--dev); } .mx-pad.full > .mx-press { color: #0c0b0a; } .mx-pad.muted > .mx-press { color: var(--rl-name); }
   .mx-pad > .mx-bar { flex: none; padding: 0 8px; } .mx-pad > .mx-bar > label { visibility: hidden; } .mx-pad .rl-track { left: 8px; right: 8px; }
   .mx-bank > .mx-add { height: auto; justify-content: center; background: var(--rl-panel); }
-  @container (max-width: 1160px) { .mx-stage { --deck: clamp(196px, calc((100cqw - (100cqh - 240px) * 16 / 9) / 2), 22cqw); } }
-  @container (max-height: 480px) { .mx-fader { height: 62px; } .mx-slot > i { top: 6px; bottom: 6px; } }
-  @container (max-width: 800px) { .mx-stage { --deck: 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } .mx-cross { padding-bottom: 6px; } .mx-cross > .mx-fader { flex-basis: 100%; } .mx-cross > .mx-go { margin-left: auto; }
-    /* Their amounts are in the rack. */
-    .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { height: 32px; min-height: 32px; } .mx-pad > .mx-bar { display: none; } }
+  @container mixer (max-width: 600px) { .mx-cross > .mx-fader { flex-basis: 100%; height: 74px; } .mx-cross > .mx-go { margin-left: auto; width: 110px; } .mx-press { font-size: 11px; line-height: 1.15; white-space: normal; } }
+  @container mixer (max-width: 470px) { .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { min-height: 32px; font-size: 12px; } }
+  /* What stands over and under the picture is taller in a narrow column. */
+  @container mix (max-width: 1828px) { .mx-stage { --under: 313px; } }
+  @container mix (max-width: 1438px) { .mx-stage { --under: 354px; } }
+  @container mix (max-width: 800px) { .mx-stage { --gap: 8px; --pic: calc((100cqh - var(--under)) * 16 / 9); grid-template-columns: 168px minmax(0, 1fr) 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } }
+  /* A tall one: pads, not columns. */
+  @container mix (min-height: 680px) { .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { font-size: 13px; } }
+  /* A low window: the pictures keep their size, and the bank's amounts are in the rack. */
+  @container mix (max-height: 520px) { .mx-stage { --under: 262px; } .mx-out, .mx-deck .mx-name, .mx-more { height: 28px; min-height: 28px; font-size: 13px; } .mx-deck .mx-name > b { width: 28px; font-size: 15px; } .mx-cross { padding-bottom: 4px; } .mx-cross > .mx-fader { height: 52px; } .mx-slot > i { top: 4px; bottom: 4px; } .mx-fader > b { width: 28px; height: 28px; font-size: 16px; } .mx-hold { height: 36px; } .mx-press { min-height: 28px; } .mx-pad > .mx-bar { display: none; } }
   /* As many dials as leave room for a few effects. */
-  @container (max-height: 700px) { .mx-dials > :nth-child(n + 7) { display: none; } }
-  @container (max-height: 560px) { .mx-dials > :nth-child(n + 5) { display: none; } }
+  @container mix (max-height: 440px) { .mx-dials > :nth-child(n + 7) { display: none; } }
   .mx-empty { align-items: center; justify-content: center; color: var(--rl-name); }
 }

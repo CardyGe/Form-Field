@@ -19,6 +19,13 @@ Greg, later the same day: "build like an effects bank on the master channel, so 
 - The first eight were chosen by eye at a quarter, half and full, and measured just off zero: each must build from nothing. Polar was left out because it jumps; Feedback drops its window, which cut to black.
 - A new effect stands ready, out, at the amount it works at.
 
+## Three windows
+Greg, 29 December: "need to be able to see what each instrument is doing", then "better differences between each deck and the output, they kinda all blend together".
+
+- Deck 1, the output and deck 2 stand side by side at one size. A deck's window is its instrument and its own effects, before Level and the bank; the output's is what the room gets.
+- Deck 1 is cyan, deck 2 amber, the output and Master white: headers, the ends of the fader and Mix to. Cyan and amber are the pair told apart by most eyes, and neither means anything else in the app. The bar under a deck's window is its share of the output.
+- Turned down: one key that swaps the big window to a deck. It hides which picture the room is getting.
+
 ## Taken from other tools
 - One effect section after the crossfader, on MASTER (DJM-A9, RMX-1000), and one large amount for it with a true zero.
 - Release glides over beats, landing on the bar, instead of switching off (djay, VirtualDJ transitions).
@@ -36,7 +43,7 @@ Greg, later the same day: "build like an effects bank on the master channel, so 
 - Hands (fader, levels, Hold) are never saved: it always opens on deck 1, clean. Decks, blend and effects are saved as they change.
 - Undo covers what is on the decks, never the hands.
 - A new look is got ready beside the picture; the old one plays on until it can be drawn.
-- `src/mix/pace.ts`: the unseen deck is drawn at a third of the size and rate; two seen decks start at 75% and shrink only while frames come late. Each scene (which decks are seen, effects in or not) keeps its own size, so what the effects cost never softens the deck they leave behind, and late frames during a load count for nothing.
+- `src/mix/pace.ts`: the deck the room does not see is drawn at half the size on every other frame, as it is still worked on; two seen decks start at 75% and shrink only while frames come late. Each scene (which decks are seen, effects in or not) keeps its own size, so what the effects cost never softens the deck they leave behind, and late frames during a load count for nothing.
 - No limiter except the Output guard, off by default.
 
 ## Left out on purpose

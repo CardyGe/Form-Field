@@ -174,20 +174,20 @@ export class MixRenderer {
     this.size(width, height);
     this.final(this.picture, null, true);
   }
-  /** Shows the mix and both decks on the canvas, laid out as SHEET says. */
+  /** Shows the mix and both decks on the canvas, each this large, laid out as SHEET says. */
   sheetToCanvas(width: number, height: number): void {
     if (this.lost) return;
-    this.size(width, height * 1.5);
-    this.drawSheet(null, width, height * 1.5, false);
+    this.size(width * 3, height);
+    this.drawSheet(null, width * 3, height, false);
   }
   /** The same three pictures as bytes from the top left, for the window that has the controls. */
   async sheetPixels(width: number, height: number): Promise<Uint8ClampedArray<ArrayBuffer> | null> {
     if (this.lost) return null;
-    const tall = height * 1.5;
-    if (!this.sheet) { this.sheet = new THREE.WebGLRenderTarget(width, tall, { depthBuffer: false }); this.sheet.texture.colorSpace = THREE.NoColorSpace; }
-    this.drawSheet(this.sheet, width, tall, true);
-    const pixels = new Uint8Array(width * tall * 4);
-    await this.renderer.readRenderTargetPixelsAsync(this.sheet, 0, 0, width, tall, pixels);
+    const wide = width * 3;
+    if (!this.sheet) { this.sheet = new THREE.WebGLRenderTarget(wide, height, { depthBuffer: false }); this.sheet.texture.colorSpace = THREE.NoColorSpace; }
+    this.drawSheet(this.sheet, wide, height, true);
+    const pixels = new Uint8Array(wide * height * 4);
+    await this.renderer.readRenderTargetPixelsAsync(this.sheet, 0, 0, wide, height, pixels);
     return new Uint8ClampedArray(pixels.buffer);
   }
   private size(width: number, height: number): void {
