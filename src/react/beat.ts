@@ -1,56 +1,26 @@
 /**
- * Beats from the bass: an onset is a sudden rise in bass energy (spectral flux) above an adaptive threshold, at most one
- * every 0.25 s. The tempo is read from the gaps between onsets (their median, folded into 70–180 BPM) once there are four.
- * The follow clock gets its own output from the same test with a shorter gap, because above 120 BPM a half beat is under
- * 0.25 s and `onset` can latch on the off-beats and never hear the kick.
+ * Single hits: a kick, a snare or a hi-hat, each from the rise in its own part of the sound (onsets.ts), the moment it starts.
+ * A hit is a rise above that part's own recent spread and a real share of its recent strongest, so a hum or a quiet hiss is none.
  */
-const MIN_GAP = 0.25, FOLLOW_GAP = 0.12, WINDOW = 1, PULSE_DECAY = 0.15;
+export const PULSE_DECAY = 0.15;
+const SPREAD = 0.01, STRONGEST = 0.996;
 
-export class BeatDetector {
-  private prev = 0;
-  private flux: { t: number; v: number }[] = [];
-  private recent: { t: number; v: number }[] = [];
-  private onsets: number[] = [];
+export class HitDetector {
+  private mean = 0; private square = 0; private top = 0; private heard = 0;
   private last = -Infinity;
-  private lastFollow = -Infinity;
   count = 0;
+  /** `gap`: the fewest seconds from one hit to the next. `share`: how strong it must be, against the strongest lately. */
+  constructor(private readonly gap: number, private readonly share = 0.4) {}
 
-  /** One frame's bass energy at time t (seconds). */
-  update(bass: number, t: number): { onset: boolean; followOnset: boolean; strength: number } {
-    const v = Number.isFinite(bass) ? Math.max(0, bass) : 0;
-    const f = Math.max(0, v - this.prev);
-    this.prev = v;
-    this.flux = this.flux.filter(x => t - x.t <= WINDOW);
-    this.recent = this.recent.filter(x => t - x.t <= 2 * WINDOW);
-    const mean = this.flux.reduce((a, x) => a + x.v, 0) / (this.flux.length || 1);
-    const sd = Math.sqrt(this.flux.reduce((a, x) => a + (x.v - mean) ** 2, 0) / (this.flux.length || 1));
-    const loudest = Math.max(v, ...this.recent.map(x => x.v));
-    // Above its own recent spread, and a real share of the recent bass, so a steady hum never counts.
-    // With about a sixth of a second heard, above an absolute floor, so room noise after silence is not a beat.
-    const rising = this.flux.length >= 10 && f > 0.002 && f > mean + 1.5 * sd && f > 0.1 * loudest;
-    const onset = rising && t - this.last >= MIN_GAP;
-    const followOnset = rising && t - this.lastFollow >= FOLLOW_GAP;
-    if (followOnset) this.lastFollow = t;
-    this.flux.push({ t, v: f });
-    this.recent.push({ t, v });
-    if (onset) { this.last = t; this.count++; this.onsets.push(t); if (this.onsets.length > 16) this.onsets.shift(); }
-    return { onset, followOnset, strength: f };
+  /** One hop's rise at time t (seconds). True when a hit starts. */
+  update(rise: number, t: number): boolean {
+    const spread = Math.sqrt(Math.max(0, this.square - this.mean ** 2));
+    const hit = ++this.heard > 15 && rise > 0.12 && rise > this.mean + 1.5 * spread && rise > this.share * this.top && t - this.last >= this.gap;
+    this.mean += (rise - this.mean) * SPREAD; this.square += (rise * rise - this.square) * SPREAD;
+    this.top = Math.max(rise, this.top * STRONGEST);
+    if (hit) { this.last = t; this.count++; }
+    return hit;
   }
-
-  /** The beat pulse (1 at an onset, fading over 0.15 s), the beat count, and the tempo once trusted. */
-  state(t: number): { pulse: number; count: number; bpm: number | null } {
-    const pulse = this.last === -Infinity ? 0 : Math.exp(-(t - this.last) / PULSE_DECAY);
-    return { pulse, count: this.count, bpm: this.bpm() };
-  }
-
-  private bpm(): number | null {
-    if (this.onsets.length < 4) return null;
-    const gaps = this.onsets.slice(1).map((t, i) => t - this.onsets[i]).sort((a, b) => a - b);
-    const median = gaps[Math.floor(gaps.length / 2)];
-    if (!(median > 0)) return null;
-    let bpm = 60 / median;
-    while (bpm < 70) bpm *= 2;
-    while (bpm > 180) bpm /= 2;
-    return bpm;
-  }
+  /** 1 at a hit, fading over 0.15 s. */
+  pulse(t: number): number { return Math.exp(-Math.max(0, t - this.last) / PULSE_DECAY); }
 }

@@ -13,7 +13,7 @@ export type TriggerAction =
 /** when 'on': a note going on, or a control rising past halfway. 'beats': every `every` beats of the clock. */
 export interface Trigger { id: string; input: string; when: 'on' | 'beats'; every: number; action: TriggerAction; on: boolean }
 /** Some enabled link listens to sound or the beat: with no sound input chosen it has nothing to hear. */
-export const linksNeedSound = (links: readonly Link[]): boolean => links.some(l => l.on && /^(audio|beat)\./.test(l.input));
+export const linksNeedSound = (links: readonly Link[]): boolean => links.some(l => l.on && /^(audio|beat|kick|snare|hat)\./.test(l.input));
 /** Something other than its slider moves this setting: motion, or a link. Its effect is in use even while the slider rests at zero. */
 export const moves = (layer: { modulations: Record<string, unknown>; links?: readonly Link[] }, key: string): boolean => !!layer.modulations[key] || !!layer.links?.some(l => l.on && l.target === key);
 export interface Range { min: number; max: number }

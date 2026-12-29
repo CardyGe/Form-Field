@@ -65,7 +65,7 @@ test('a show with no Meridian is unguarded on the wire and its wall inputs are a
   const wire = asFile(toWire(show));
   assert.equal('guardWall' in wire, false);
   assert.equal(validateWireShow(wire).guardWall, undefined);
-  assert.deepEqual([...wallInputs(show, null, true)].sort(), ['tempo.beat', 'tempo.bpm', 'tempo.phase']);
+  assert.deepEqual([...wallInputs(show, null, true)].sort(), ['tempo.beat', 'tempo.bpm', 'tempo.phase', 'tempo.start']);
 });
 
 test('a wire show from an older wall message (version 8, no clip list) is still read, keeping its guard', () => {

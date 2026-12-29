@@ -38,6 +38,7 @@ const showRunning = () => performService().running;
 /** The one clock for every workspace: BPM (click to type one), the beat, Tap, Resync and the clock's state. */
 export function Clock() {
   const bpm = useRef<HTMLSpanElement>(null), beats = useRef<HTMLSpanElement>(null), word = useRef<HTMLSpanElement>(null);
+  const half = useRef<HTMLButtonElement>(null), double = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState(false);
   // Only a change of running re-renders: the service publishes its view many times a second during a show.
   const running = useSyncExternalStore(onShowChange, showRunning);
@@ -53,8 +54,10 @@ export function Clock() {
       const service = performService();
       // A MIDI clock that leads the show reads as MANUAL to the follow clock: say MIDI, and Follow has nothing to offer.
       if (service.running) { const leads = service.view().midiClock === 'leading'; state = leads ? 'MIDI' : snap.state.toUpperCase(); tone = leads ? 'locked' : snap.state; }
-      else { state = SOURCE_WORDS[engine.prefs.tempo]; tone = 'source'; }
+      else { const heard = engine.listening && engine.audio.status.state === 'on' ? engine.tempo.hearing : null; state = heard === 'locked' ? 'LOCKED' : heard ? 'LISTENING' : SOURCE_WORDS[engine.prefs.tempo]; tone = heard ?? 'source'; }
     }
+    // MIDI clock keeps its own tempo.
+    for (const { current } of [half, double]) if (current) current.disabled = engine?.tempo.source === 'midi';
     if (bpm.current && text !== now.bpm) { bpm.current.textContent = text; now.bpm = text; }
     if (beats.current && beat !== now.beat) { [...beats.current.children].forEach((light, i) => light.classList.toggle('on', i === beat)); now.beat = beat; }
     if (word.current && state !== now.word) { word.current.textContent = state; word.current.dataset.tone = tone; now.word = state; }
@@ -80,9 +83,11 @@ export function Clock() {
     <button type="button" className="tb-bpm" aria-label="BPM" hidden={editing} disabled={running}
       title={running ? 'During a show the tempo follows the music: use Tap or Resync' : 'Type a tempo'}
       onClick={() => setEditing(true)}><span ref={bpm}>---</span><small>BPM</small></button>
+    <button type="button" className="tb-chip tb-scale" aria-label="Half the tempo" title="Half the tempo" ref={half} onClick={() => reactivity().scaleTempo(0.5)}>÷2</button>
+    <button type="button" className="tb-chip tb-scale" aria-label="Double the tempo" title="Double the tempo" ref={double} onClick={() => reactivity().scaleTempo(2)}>×2</button>
     <span className="tb-beats" ref={beats} aria-hidden="true"><i /><i /><i /><i /></span>
     <button type="button" className="tb-chip" title="Tap on the beat" onClick={tap}>Tap</button>
     <button type="button" className="tb-chip" title={running ? 'Press exactly on the real downbeat · Solo + Bank ◀' : 'The bar starts on this beat'} onClick={resync}>Resync</button>
-    <span className="tb-word" ref={word} title={running ? 'How the show clock is keeping time: locked to the music, holding, or set by hand' : 'Where the tempo comes from'} />
+    <span className="tb-word" ref={word} title={running ? 'How the show clock is keeping time: locked to the music, holding, or set by hand' : 'Where the tempo comes from: locked to the music, listening for its beat, or the source set under Sound'} />
   </div>;
 }

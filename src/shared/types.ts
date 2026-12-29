@@ -49,6 +49,8 @@ export interface Layer {
   order?: string[];
   /** The settings its look gave another value than the instrument starts with: what they go back to. The picture never depends on it. Absent without a look. */
   usual?: Record<string, number>;
+  /** While it plays only, never saved: how far each device's phase is moved from the loop's by the clock it is on (core/clocks.ts). */
+  clocks?: Record<string, number>;
 }
 export interface RackEntry {
   /** The amounts and the motion the switch took away, for it to put back. Absent until it is first switched off. */
@@ -244,6 +246,8 @@ export interface LiveBridge {
   saveSettings(settings: LiveSettings): Promise<void>;
   cameraAccess(): Promise<'granted' | 'refused'>;
   microphoneAccess(): Promise<'granted' | 'refused'>;
+  /** Lets the page ask for what this Mac is playing, without a click. */
+  computerSound(): Promise<void>;
   displays(): Promise<{ id: number; label: string; primary: boolean }[]>;
   openOutput(displayId: number): Promise<void>;
   closeOutput(): Promise<void>;

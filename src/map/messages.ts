@@ -219,7 +219,7 @@ const MERIDIAN_INPUTS = ['audio.bass', 'audio.mids', 'audio.highs', 'audio.level
  * tempo plays at a rate worked out from it, and the zone's speed knob only works when the wall knows it.
  */
 export function wallInputs(show: ShowDocument, live: LiveSettings | null, perform = false): Set<string> {
-  const inputs = new Set<string>(['tempo.beat', 'tempo.phase', ...show.links.map(l => l.input)]);
+  const inputs = new Set<string>(['tempo.beat', 'tempo.phase', 'tempo.start', ...show.links.map(l => l.input)]);
   // A composition's own links, made in Create, listen on the wall as they do there.
   for (const s of show.sources) for (const input of layerLinkInputs(s.project)) inputs.add(input);
   if (perform) inputs.add('tempo.bpm');

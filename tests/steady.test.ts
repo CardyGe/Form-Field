@@ -6,7 +6,7 @@ import { FINISH_EFFECTS, finishAmount } from '../src/ui/finish-rack';
 import type { Layer, ParameterDefinition } from '../src/shared/types';
 
 /** The menus that may bring settings in or take them away. A slider must never be added here: it would shove the controls around under the hand. */
-const MENUS = new Set(('inkMode reliefMode panelMove totemFigure agateStyle agateView dotRelief formKind moireForm rayForm ferroForm boltForm laceMade doodleView swarmFrom swarmTo voxForm afterForm creaseForm orbitLayout orbitPlayback orbitBackdrop orbitFinish orbitSpinMode ' +
+const MENUS = new Set(('patMade patLayout inkMode reliefMode panelMove totemFigure agateStyle agateView dotRelief formKind moireForm rayForm ferroForm boltForm laceMade doodleView swarmFrom swarmTo voxForm afterForm creaseForm faceView stageForm orbitLayout orbitPlayback orbitBackdrop orbitFinish orbitSpinMode ' +
   'style variant fill colorMode radial autoTravel mode scopeMode layout foldShape foldPath form foilBody keyMode splitShape splitOrder neonFlow bokehShape pointsForm bendField liquidStyle lumaWarpMode polarMode mirrorMode ' +
   'sortShape strataShape printType printColour printArea charColour tileStyle cutupInside slitShape slitMode crtMask databendMode chamberForm defocusForm extrudeForm hyperForm meterForm scanForm silkForm smearForm terrainForm vaultMove wobbForm').split(' '));
 /** Every step of a short count, both ends and the middle of anything longer. */

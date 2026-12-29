@@ -5,8 +5,9 @@
  * left widens the columns. Pure.
  */
 import type { DeviceId } from './dials';
+import { ROWS } from './rail';
 
-export const RAIL = { /** The dials. */ box: 276, rail: 28, add: 40, gap: 4, height: 244, /** Vary at the end, and with How much beside it. */ vary: 172, varyWide: 318, /** The narrowest a column gets. */ least: 132, /** And to bring in what can wait. */ easy: 140, /** And the widest: a slider's hand movement is 240 px. */ most: 300 } as const;
+export const RAIL = { /** The dials. */ box: 276, rail: 28, add: 40, gap: 4, height: 244, /** A setting, and what one more row adds. */ row: 34, /** Vary at the end, and with How much beside it. */ vary: 172, varyWide: 318, /** The narrowest a column gets. */ least: 132, /** And to bring in what can wait. */ easy: 140, /** And the widest: a slider's hand movement is 240 px. */ most: 300 } as const;
 export interface RoomDevice {
   id: DeviceId; /** The columns it opens with: Main, an effect's first, or a panel's own. */ columns: number;
   /** An effect has a second. */ two?: boolean; /** And a picture. */ face?: boolean; /** How many wait behind All. */ waiting?: number; /** They come together or not at all. */ whole?: boolean;
@@ -49,9 +50,25 @@ export function railRoom({ width, dials, add, vary = 0, devices, open: wanted, k
 }
 /** Where a carried device lands: its place among the ones that can move, by the middle of each. */
 export const dropPlace = (middles: readonly number[], x: number): number => middles.filter(middle => middle < x).length;
-/** The columns behind an open All, side by side in the room there is. Where they don't all fit the last one in view is cut through, so it is plain there are more. */
-export function waitingWidth(columns: number, free: number, width: number): number {
-  if (!columns) return 0;
-  const cue = width < 1400 ? .15 : .3, each = columns * RAIL.least <= free ? free / columns : free / (Math.max(1, Math.floor(free / RAIL.least - cue)) + cue);
-  return Math.min(260, each);
+/** The width of each column behind an open All: they share what there is with the panel and the picture, which take at least their `floors`. */
+export function shareWidth(free: number, columns: number, floors: readonly number[] = []): number {
+  let left = free, n = columns + floors.length;
+  for (const floor of [...floors].sort((a, b) => b - a)) { if (floor <= left / n) break; left -= floor; n--; }
+  return n ? Math.max(RAIL.least, Math.min(260, left / n)) : 0;
+}
+/** The most rows the rack may have in a window this high: the picture over it keeps its part. */
+export const mostRows = (high: number): number => Math.max(ROWS, Math.floor((high * .75 - 130) / RAIL.row));
+/** How the rack makes room for all of one device. */
+export interface Whole { /** Settings that wait go under the columns that are there. */ packed: boolean; /** The instrument folds. */ way: boolean; /** The dials stay. */ dials: boolean; /** Vary's box stays open. */ vary: boolean; /** It has the rack to itself. */ alone: boolean; rows: number }
+/** Up to so many rows the dials stay beside it, and up to so many the other rails do. */
+const EASY = 8, HIGH = 10;
+/** What changes least comes first: as it is, packed, without the instrument, a little higher, with Vary folded, without the dials, then by itself and as high
+ * as it takes. If nothing is enough, the last. `keep`: what is in use stays, the dials or Vary's limits. */
+export function wholeRoom(most: number, has: { way: boolean; dials: boolean; vary: boolean }, keep: { dials: boolean; vary: boolean }, fits: (w: Whole) => boolean): Whole {
+  const { way, dials, vary } = has, less = { dials: dials && keep.dials, vary: vary && keep.vary }, steps: Whole[] = [];
+  const add = (step: Omit<Whole, 'rows'>, to = ROWS) => { for (let rows = ROWS; rows <= Math.min(to, most); rows++) steps.push({ ...step, rows }); };
+  add({ packed: false, way: false, dials, vary, alone: false }); add({ packed: true, way: false, dials, vary, alone: false }); if (way) add({ packed: false, way: true, dials, vary, alone: false });
+  add({ packed: true, way, dials, vary, alone: false }, EASY); add({ packed: true, way, dials, vary: less.vary, alone: false }, EASY);
+  add({ packed: true, way, ...less, alone: false }, HIGH); add({ packed: true, way, ...less, alone: true }, most);
+  return steps.find(fits) ?? steps.at(-1)!;
 }

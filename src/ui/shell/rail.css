@@ -10,6 +10,7 @@
   .rl { position: relative; }
   /* A device a hand opens or folds slides, and all the others with it, over the same time and curve: their edges stay together the whole way. */
   .rl-rack { --rl-slide: 220ms; --rl-ease: cubic-bezier(.3, 0, .1, 1); }
+  .rl-rack.glide { transition: height var(--rl-slide) var(--rl-ease); }
   .rl-rack.glide :is(.rl, .rl-col, .rl-panel, .rl-add) { transition: width var(--rl-slide) var(--rl-ease), opacity var(--rl-slide) var(--rl-ease); }
   .rl-rack.glide :is(.rl-body, .rl-options, .rl-more) { transition: opacity var(--rl-slide) var(--rl-ease); }
   .rl-rack.glide .rl [inert] { opacity: 0; }
@@ -37,6 +38,9 @@
   .rl > header .rk-more svg { stroke-width: 2; transition: rotate var(--rl-slide) var(--rl-ease); }
   .rl > header .rk-more[aria-pressed="true"] svg { rotate: 180deg; }
   .rl > header .rk-more.changed::after { content: ''; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+  /* The number of beats, or the drum, it keeps time with, lit as any button that is on. */
+  .rl > header .rl-clock.on { position: relative; background: var(--lit); color: var(--rl-ground); }
+  .rl > header .rl-clock.waiting::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--ff-warn); }
   .rl > header .rl-dots svg { rotate: 90deg; }
   .rl > header .rk-name { flex: 1; min-height: 0; width: 28px; height: auto; padding: 6px 0; display: flex; align-items: center; justify-content: flex-end; color: var(--ff-text); font-size: 12px; line-height: 16px; text-align: end; writing-mode: vertical-rl; rotate: 180deg; }
   .rl > header .rk-name > span { max-height: 100%; }
@@ -56,7 +60,7 @@
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-name { font-weight: 600; }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header button:not(.rk-name, [aria-pressed="true"]):hover { background: color-mix(in oklab, var(--ink) 16%, transparent); color: var(--ink); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rl-light::before { width: 8px; height: 8px; border: 0; background: var(--ink); }
-  .rl[style*="--dev"]:not(.muted, .dimmed) > header button[aria-pressed="true"]:not(.rk-more) { background: var(--ink); color: var(--lit); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header button:is([aria-pressed="true"], .rl-clock.on):not(.rk-more, .rk-name) { background: var(--ink); color: var(--lit); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub) { background-image: linear-gradient(to top, var(--ink) var(--fill, 0%), color-mix(in oklab, var(--ink) 32%, transparent) var(--fill, 0%)); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 12px; height: 4px; background: var(--ink); }
 
@@ -67,7 +71,7 @@
   .rl-more > .rl-col:first-child { border-left: 1px solid var(--rl-ground); }
   .rl-col h4, .rl-options h4 { margin: 0; height: 26px; color: var(--ff-text); font: 600 12px/28px var(--ff-font); letter-spacing: 0; text-transform: none; white-space: nowrap; }
   .rl:not(.src) .rl-col:not(:has(> h4)):not(:has(> .rl-amount)):not(.rl-face) { padding-top: 0; }
-  .rl-wait > div + div > h4 { height: 34px; line-height: 40px; }
+  :is(.rl-wait > div + div, .rl-under) > h4 { height: 34px; line-height: 40px; }
   .rl-more { flex: none; display: flex; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .rl-more { mask-image: linear-gradient(90deg, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r, 0px)), transparent); }
   .rl-more.on { --r: 18px; } .rl-more.past { --l: 18px; }
@@ -114,6 +118,14 @@
 
   /* ---- knobs ---- */
   .rl-rack .rk-box { width: 276px; flex-direction: column; padding: 0; }
+  .rl-rack .rk-box > * { flex-shrink: 0; min-width: 276px; box-sizing: border-box; }
+  /* A device with its every setting on show took its place. */
+  .rl-rack.alone :is(.rl:not(.wide, .vb.open), .rl-add) { width: 0 !important; margin-right: -4px; overflow: hidden; visibility: hidden; }
+  .rl-rack.alone > .rl-effects:not(:has(> .wide)) { margin-right: -4px; }
+  /* Those to its right give up the gap before them, so the right edge stands still. */
+  .rl-rack.alone :is(.rl.wide, .rl-effects:has(> .wide)) ~ :is(.rl:not(.vb.open), .rl-add, .rl-effects) { margin: 0 0 0 -4px; }
+  .rl-rack .rk-box.away { width: 0; margin-right: -4px; visibility: hidden; }
+  .rl-rack.glide :is(.rk-box, .rl, .rl-add, .rl-effects) { transition: width var(--rl-slide) var(--rl-ease), margin var(--rl-slide) var(--rl-ease), opacity var(--rl-slide) var(--rl-ease), visibility var(--rl-slide); }
   .rl-rack .rk-box > header { height: 28px; margin: 0; padding: 0 4px 0 10px; border-radius: 0; background: var(--rl-edge); color: var(--ff-text); }
  .rl-rack .rk-box[style*="--dev"] > header { background: var(--spine); color: #0c0b0a; }
   .rl-rack .rk-box[style*="--dev"] > header .rk-word:not([aria-pressed="true"]) { color: #0c0b0a !important; }
@@ -163,7 +175,7 @@
   .rl-rack .rl-amount .cell-pick.on { padding: 8px 4px 0 0; }
 
   /* ---- what has no slider ---- */
-  .rl-options { flex: none; height: 100%; padding: 0 10px; border-left: 1px solid var(--rl-ground); columns: 126px auto; column-gap: 14px; column-fill: auto; overflow: visible; }
+  .rl-options { flex: none; height: 100%; padding: 0 10px; border-left: 1px solid var(--rl-ground); columns: 118px auto; column-gap: 14px; column-fill: auto; overflow: visible; }
   .rl-options[hidden], .rl-options details:not(.m-deep, :has(input, button, select, textarea, p, img)) { display: none; }
   .rl-options .rl-part { break-inside: auto; } .rl-options h4 { break-after: avoid; }
   .rl-options > *, .rl-part > * { break-inside: avoid; }
@@ -289,19 +301,19 @@
   .rl-limit:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-text) 8%, transparent); }
   .rl-row:has(> .rl-limit:disabled) { opacity: .4; }
 
-  .vb { position: relative; overflow: visible !important; } .vb > header, .vb-in { overflow: hidden; border-radius: 4px; }
+  .vb { position: relative; } .vb.open { overflow: visible !important; } .vb > header, .vb-in { overflow: hidden; border-radius: 4px; }
   .vb-in { display: flex; flex-direction: column; width: 100%; height: 100%; }
   .vb-in > header { flex: none; display: flex; height: 28px; background: var(--rl-edge); color: var(--ff-text); } .vb[style*="--dev"] > .vb-in > header { background: var(--spine); color: #0c0b0a; }
   .vb-in > header > button { height: 28px; min-height: 28px; padding: 0 7px; border: 0; border-radius: 0; background: none; color: inherit; font-size: 12px; font-weight: 500; }
   .vb-in > header > .vb-title { flex: 1; min-width: 0; padding-left: 10px; overflow: hidden; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-  .vb-in > header > .vb-wide { flex: none; width: 26px; padding: 0; display: grid; place-items: center; } .vb-in > header > button:disabled { opacity: .45; }
+  .vb-in > header > .vb-wide { flex: none; width: 28px; padding: 0; display: grid; place-items: center; } .vb-in > header > button:disabled { opacity: .45; }
   .vb-in > header > button:hover:not(:disabled, .vb-limits[aria-pressed="true"]) { background: color-mix(in oklab, currentColor 16%, transparent); }
   .vb-in > header > .vb-limits[aria-pressed="true"] { background: #0c0b0a; color: var(--dev); } .vb-wide[aria-pressed="true"] svg { rotate: 180deg; }
   .vb-body { flex: 1; min-height: 0; display: flex; } .vb-main { flex: none; width: 172px; display: flex; flex-direction: column; padding: 4px 10px 10px; }
   .vb-more { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 10px; border-left: 1px solid var(--rl-ground); } .vb-more > h4 { flex: none; margin: 0; height: 26px; font: 600 12px/28px var(--ff-font); } .vb-more > div { flex: 1; min-height: 0; margin-right: -10px; padding-right: 10px; overflow: hidden auto; scrollbar-width: none; }
   .vb .rl-row { flex: none; } .vb .rl-row > output { flex: none; padding-left: 4px; color: var(--ff-text); font-weight: 500; font-variant-numeric: tabular-nums; }
   .vb-auto { display: flex; align-items: center; gap: 1px; height: 34px; color: var(--rl-name); } .vb-auto > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
-  .vb-auto > button { min-width: 20px; height: 24px; min-height: 24px; padding: 0 5px; border: 0; border-radius: 3px; background: none; color: var(--rl-name); font-size: 12px; } .vb-auto > button:hover:not(:disabled) { color: var(--ff-text); } .vb-auto > button[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); font-weight: 600; }
+  .vb-auto > button { min-width: 28px; height: 28px; min-height: 28px; padding: 0 5px; border: 0; border-radius: 3px; background: none; color: var(--rl-name); font-size: 12px; } .vb-auto > button:hover:not(:disabled) { color: var(--ff-text); } .vb-auto > button[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); font-weight: 600; }
   .vb-steps { flex: none; display: flex; align-items: center; height: 36px; margin: auto -4px 0; } .vb-steps > button { display: grid; place-items: center; width: 32px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--ff-text); } .vb-steps > button:disabled { opacity: .25; }
   .vb-steps > .vb-count { flex: 1; color: var(--rl-name); font-size: 12px; font-variant-numeric: tabular-nums; } .vb-steps > button:not(:disabled):hover, .vb-count[aria-expanded="true"] { background: var(--rl-edge); color: var(--ff-text); }
   .rl-rack .vb-go { position: relative; flex: none; height: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--dev, var(--ff-text)); color: #0c0b0a; font-size: 15px; font-weight: 700; } .vb-go:hover:not(:disabled) { filter: brightness(1.07); } .vb-go:active:not(:disabled) { filter: brightness(.9); }

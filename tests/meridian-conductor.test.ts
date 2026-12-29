@@ -8,13 +8,13 @@ import { TempoClock } from '../src/react/tempo';
 const DT = 1 / 60, params = { ...MERIDIAN_DEFAULTS };
 const wrap = (v: number) => v - Math.round(v);
 
-/** The real TempoClock, driven by onsets, with a band signal so the Conductor sees live audio. */
+/** The real TempoClock, told of each beat as it falls, with a band signal so the Conductor sees live audio. */
 class Rig {
   readonly clock = new TempoClock(); readonly conductor = new Conductor(); t = 0; lastOnset = -9;
   constructor(bpm: number) { this.clock.setSource('beat'); this.clock.setBpm(bpm); }
   step(onset: boolean, bpm: number | null, audio = true): ConductorFrame {
     this.t += DT;
-    if (onset) { this.clock.detected(this.t, bpm); this.lastOnset = this.t; }
+    if (onset) { this.lastOnset = this.t; if (bpm) this.clock.track(this.t, { bpm, at: this.t, locked: true }); }
     const c = this.clock.advance(this.t);
     const signals: Record<string, number> = audio ? { 'tempo.beat': c.beat, 'tempo.phase': c.phase, 'tempo.bpm': c.bpm, 'beat.pulse': Math.exp(-(this.t - this.lastOnset) / 0.15), 'audio.bass': 0.6, 'audio.mids': 0.4, 'audio.highs': 0.3, 'audio.level': 0.5 } : {};
     return this.conductor.update({ dt: DT, signals, params });

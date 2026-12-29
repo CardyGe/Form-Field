@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RAIL, railRoom, waitingWidth, type RoomDevice, type RoomFor } from '../src/rack/room';
+import { flowWaiting } from '../src/rack/rail';
+import { RAIL, mostRows, railRoom, shareWidth, wholeRoom, type RoomDevice, type RoomFor } from '../src/rack/room';
 import { readPins } from '../src/ui/rack/rack-store';
 
 const effects = (n: number): RoomDevice[] => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, columns: 1, two: true }));
@@ -40,7 +41,20 @@ test('a screen of its own devices: the one asked for last opens whole, whatever 
   assert.deepEqual([...map(1280, ['shape', 'src', 'picture']).open], ['shape', 'picture']); assert.deepEqual([...map(1280, ['src', 'shape', 'picture']).open], ['src', 'picture']);
   for (const width of [1100, 1280, 1512, 1920, 2560]) for (const first of devices) { const r = map(width, [first.id, ...devices.map(d => d.id)]); assert.ok(r.open.has(first.id)); assert.ok(Math.abs(used(r, devices) - r.across) < 1e-6 || r.scrolls); }
 });
-test('waiting columns fill the room, or are cut through', () => { assert.equal(waitingWidth(3, 450, 1512), 150); const w = waitingWidth(8, 450, 1512); assert.ok(w >= RAIL.least && 450 / w % 1 > .2); });
+test('with All open the columns share the room with what is wider, and the rack grows only when it must', () => {
+  assert.equal(shareWidth(450, 3), 150); assert.equal(shareWidth(900, 3, [287, 160]), 151); assert.equal(shareWidth(300, 0, [147]), 260); assert.equal(shareWidth(100, 4), RAIL.least); assert.equal(shareWidth(500, 0), 0);
+  const take = (settings: number, room = 900, keep = false) => wholeRoom(11, { way: true, dials: true, vary: false }, { dials: keep, vary: false }, w => Math.ceil(settings / (w.packed ? w.rows + 1 : w.rows)) * RAIL.least <= room + (w.way ? 500 : 0) + (w.dials ? 0 : 280) + (w.alone ? 300 : 0));
+  assert.deepEqual(take(30), { packed: false, way: false, dials: true, vary: false, alone: false, rows: 6 }); assert.deepEqual(take(42), { packed: true, way: false, dials: true, vary: false, alone: false, rows: 6 });
+  assert.deepEqual(take(60), { packed: false, way: true, dials: true, vary: false, alone: false, rows: 6 }); assert.deepEqual(take(80), { packed: true, way: true, dials: true, vary: false, alone: false, rows: 7 });
+  assert.deepEqual(take(105), { packed: true, way: true, dials: false, vary: false, alone: false, rows: 8 }); assert.ok(take(105, 900, true).dials); assert.ok(take(140).alone); assert.equal(take(999).rows, 11); assert.ok(mostRows(640) >= 9 && mostRows(300) === 6);
+});
+test('small groups fill the gaps, a long one runs on, and nothing is lost or higher than the rack', () => {
+  const group = (title: string, n: number) => ({ title, keys: Array.from({ length: n }, (_, i) => title + i) }), groups = [group('a', 4), group('b', 5), group('c', 1), group('d', 9), group('e', 2)];
+  for (const rows of [6, 7, 9]) { const columns = flowWaiting(groups, rows); assert.ok(columns.every(c => c.reduce((n, g) => n + 1 + g.keys.length, 0) <= rows + 1)); assert.deepEqual(columns.flat().flatMap(g => g.keys).sort(), groups.flatMap(g => g.keys).sort()); }
+  assert.deepEqual(flowWaiting(groups)[0].map(g => g.title), ['a', 'c']); assert.deepEqual(flowWaiting(groups, 6, [{ title: 'x', used: 2 }, { title: 'y', used: 7 }]).slice(0, 2).map(c => c.map(g => g.title)), [['a'], []]);
+  assert.deepEqual(flowWaiting([group('long', 8)], 6, [{ title: 'x', used: 3 }]).map(c => c.map(g => [g.title, g.keys.length])), [[['long', 3]], [['long', 5]]]);
+  assert.deepEqual(flowWaiting([group('a', 2), group('Motion', 3)], 6, [{ title: 'Shape', used: 7 }, { title: 'Motion', used: 3 }]).map(c => c.map(g => [g.title, g.keys.length])), [[], [['', 3]], [['a', 2]]], 'more of the same goes under its own name');
+});
 test('what was kept in Main is read back, and what is no such thing is left out', () => {
   assert.deepEqual(readPins({ iris: { kept: ['eyeSize', 'eyeSize', 3], out: 'x' }, agate: 5, rings: { kept: [], out: ['hue'] } }), { iris: { kept: ['eyeSize'], out: [] }, rings: { kept: [], out: ['hue'] } });
   for (const bad of [null, 'x', [1]]) assert.deepEqual(readPins(bad), {});
@@ -57,4 +71,10 @@ test('Vary at the end takes its width from the columns, and nothing where there 
   const without = room(1512, 2), at = room(1512, 2, { vary: RAIL.vary }), folded = room(1512, 2, { vary: RAIL.rail });
   assert.equal(without.across - at.across, RAIL.vary + RAIL.gap); assert.equal(without.across - folded.across, RAIL.rail + RAIL.gap);
   assert.deepEqual(room(1512, 2, { vary: 0 }), without);
+});
+
+test('with All open Vary folds before the dials go, and stays while its limits are being set', () => {
+  const take = (room: number, limits = false) => wholeRoom(11, { way: true, dials: true, vary: true }, { dials: false, vary: limits }, w => room + (w.vary ? 0 : 144) + (w.dials ? 0 : 280) + (w.alone ? 300 : 0) + w.rows >= 1008);
+  assert.ok(take(1002).vary); const folded = take(900); assert.ok(!folded.vary && folded.dials && !folded.alone);
+  assert.ok(!take(600).dials); const held = take(900, true); assert.ok(held.vary && !held.dials);
 });

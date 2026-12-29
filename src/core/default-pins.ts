@@ -1,4 +1,5 @@
-import type { LayerKind } from '../shared/types';
+import type { Layer, LayerKind } from '../shared/types';
+import { isMadePattern } from './graphics';
 
 /**
  * The dials every look starts with until its maker pins or unpins something: per kind, the controls that change the
@@ -17,7 +18,7 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   liquid:       ['hue', 'exposure', 'saturation', 'merge', 'scale', 'drift', 'dropLight', 'thickness'],
   scope:        ['radius', 'intensity', 'wiggle', 'ring', 'hue', 'bloom', 'fillFrame', 'sway'],
   super8:       ['shutter', 'hue', 'saturation', 'rotation', 'coverage', 'erosion', 'lampLight', 'bleed'],
-  graphic:      ['hue', 'orientation', 'centerX', 'exposure', 'size', 'stretch', 'colorDrift', 'colorBalance'],
+  graphic:      ['patRelief', 'patLift', 'patMix', 'orientation', 'size', 'motion', 'hue', 'exposure'],
   orbital:      ['orbitBackgroundMix', 'exposure', 'orbitPatternContrast', 'hue', 'saturation', 'orbitPatternSize'],
   image:        ['exposure', 'hue', 'saturation', 'gradeTemperature', 'toneContrast', 'gradeTint'],
   smokecloud:   ['cloudSize', 'cloudSmoke', 'cloudSparkle', 'cloudLife', 'hue', 'cloudOuter', 'cloudTurbulence'],
@@ -54,8 +55,18 @@ export const DEFAULT_PINS: Record<LayerKind, string[]> = {
   voxels:       ['voxMove', 'voxBurst', 'voxNear', 'voxTilt', 'voxTiles', 'voxGrid', 'voxWave', 'hue'],
   afterimage:   ['afterGrow', 'afterBreak', 'afterWash', 'afterLine', 'afterClose', 'afterSnap', 'afterGlow', 'hue'],
   creature:     ['critSwell', 'critHoles', 'critTear', 'critStrange', 'critNext', 'critPulse', 'critHold', 'hue'],
+  masks:        ['faceNext', 'faceSing', 'faceStrange', 'faceEnergy', 'faceKick', 'faceGrit', 'scale', 'hue'],
+  clay:         ['clayNext', 'claySide', 'clayEyes', 'clayStrange', 'clayEnergy', 'clayKick', 'clayDisc', 'hue'],
+  paperstage:   ['stageNext', 'scale', 'stageSun', 'stageStrange', 'stageEnergy', 'stageKick', 'stageShadow', 'hue'],
+  brush:        ['strokeNext', 'strokeWidth', 'strokeDry', 'strokeStrange', 'strokeSplash', 'strokeKick', 'scale', 'hue'],
+  dancers:      ['danceNext', 'danceLag', 'danceBuild', 'danceStrange', 'danceEnergy', 'danceKick', 'danceRings', 'hue'],
   arabesque:    ['laceAmount', 'laceVary', 'laceSize', 'laceDetail', 'laceLine', 'laceFill', 'laceTiles', 'hue'],
   blacklight:   ['doodleDeal', 'doodleSize', 'doodleDetail', 'doodleWave', 'doodleVines', 'doodleLine', 'doodleHues', 'hue'],
   rosettes:     ['roseRings', 'roseSwell', 'roseMix', 'roseLace', 'roseSplit', 'roseWeight', 'roseCount', 'hue'],
   opfold:       ['creaseDeal', 'creaseTravel', 'creaseStripes', 'creaseSkew', 'creaseNest', 'creaseBulge', 'creaseTint', 'hue'],
 };
+
+/** Graphic Patterns drawn the first way (Material on Original, and the cell waves) keep the dials older shows were made with. */
+const ORIGINAL_PATTERN_PINS = ['hue', 'orientation', 'centerX', 'exposure', 'size', 'stretch', 'colorDrift', 'colorBalance'];
+export const defaultPinsOf = ({ kind, params }: Pick<Layer, 'kind' | 'params'>): string[] =>
+  kind === 'graphic' && !isMadePattern(params) ? ORIGINAL_PATTERN_PINS : DEFAULT_PINS[kind] ?? [];

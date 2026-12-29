@@ -21,6 +21,19 @@ The move: play deck 1, press **Liquid**, take the fader across (**Mix to 2**, `S
 
 Checks, after a build: `node scripts/verify-mix.mjs` (the app), `node scripts/verify-mix-picture.mjs` (the picture), and `node scripts/verify-mix-all.mjs looks` or `effects` (every instrument on a deck, every effect in the bank). The design is in `docs/superpowers/specs/2026-12-28-mix-decks-design.md`.
 
+## Sound and tempo
+
+The app hears the tempo by itself, usually about four seconds after the music starts, and keeps it through breakdowns. Tap is there for when you want it.
+
+- **Sound input** (the meters in the top bar): a microphone, a sound card, or **This Mac's sound**, which is whatever the Mac is playing, such as Spotify. That one needs macOS 14.2 or later, and macOS asks once for permission.
+- **LOCKED** means the tempo is sure; **LISTENING** that it is not yet. **÷2** and **×2** are for music read at half or double its speed.
+- **Beat:** what everything set to *Beat* bounces to: *Kicks heard* or *Every beat* of the tempo. **Beat early** moves the beat to make up for a slow projector or wireless sound.
+- **The clock on each device** (instrument or effect) says what it moves with: the *Loop*, the tempo (every ½ beat to every 4 bars), or each *Kick*, *Snare* or *Hats*. *Same for every device* copies the choice. It works in Create, Camera, Map, Perform and Mix. Exports keep to the loop.
+- A device has a clock while something in it moves by itself; Blur with no *Sway*, for one, has nothing to time. A small amber dot on it means it waits for sound: choose an input.
+- **Sliders** can be linked to the same choices.
+- Some have no clock: pictures and films, instruments that grow from frame to frame (Meridian, Morphogen, Orbital Chroma, Super 8 Paint, Smoke Cloud), those whose *Safety* goes by the loop's length (Prism Rings, Fluted Glass, Moiré, Strata), and Time, Feedback and Datamosh.
+- Hats and half beats can pass three flashes a second. *Check Set* does not count them.
+
 ## Sound Tunnel
 
 A new instrument with seven looks: a row of see-through discs made of glowing dots, with a hole running through them. Sound bends the discs and travels along the row. Low notes sit at the hole and high notes at the rim, each pitch range adjusts to its own loudness, and a kick swells the whole disc.
@@ -517,6 +530,20 @@ Hand-drawn hollow creatures that dance on the beat, open up and tear. Thirteen b
 
 Loops close exactly. *Hold* keeps each drawing for several frames, and a held drawing is not drawn again, which is what makes 4K possible. Playing at 4K, the drawing itself has 1440 rows; stills and exports are drawn in full.
 
+## Lino Masks, Clay, Paper Stage, Brush and Dancers
+
+Five hand-made loops with eight looks each. Everything lands on the beat, and every loop closes exactly, from 1 to 16 bars.
+
+- **Lino Masks:** printed masks. Fly from one mouth into the next, or let a choir of three, eight or eighteen sing in turn. *Sing* is made to be linked to a voice.
+- **Clay:** a lump of modelling clay lands on every beat and squashes, and the pile sinks to make room. One pile, three, or a crowd.
+- **Paper Stage:** cut paper springs up from its fold, as a street, a mirrored pair or a wheel.
+- **Brush:** strokes painted on the beat that dry and run out. Loose, or folded two to six ways.
+- **Dancers:** cut-out figures that strike a pose on the beat, with earlier poses in colour behind them. One, a pair, three, a ring or a crowd.
+
+They share their main controls. The first one (*Mask*, *Lumps*, *Set*, *Painting*, *Routine*) picks one of a hundred. *Next* brings another from a pad, and *Changes on* makes it wait for the beat or the bar; both act only while the picture plays. *Kick* hits by hand, or linked to the kick drum. *Strange* makes them odder. *Hold* keeps each drawing for several frames, and a held drawing is not drawn again.
+
+In Create the loop is as long as the composition: 4 bars at 124 BPM last 7.7 seconds. In Map and Perform, lock the loop to the same number of beats. While playing, a drawing has at most 2160 rows (Lino Masks), 1440 (Paper Stage, Dancers), 1080 (Brush) or 900 (Clay); stills and exports are drawn in full.
+
 ## Afterimage
 
 A dark figure dances and leaves its poses behind. Each new pose is a see-through wash with a hot outline; it stays where it was, runs through the palette as it ages, and ends as scraps of line.
@@ -547,6 +574,19 @@ A field of ringed flowers in two inks of light that add up where they meet.
 
 - **Looks:** Two Inks, Close Up, Reef, Falling Out of Step, Black and White, Gold Coins, Fly Agaric, Sea of Eyes, Star Carpet, Heart Field, Minster Glass, Whirlpool, Patchwork, Satin, Giants and Shell Dome.
 - **Controls:** *Shape* is the outline the rings follow: Round, Stars, Squares, Hearts, Swirls or Mixed. *Layout* lays the flowers on a flat field, a dome, two domes or a whirl, and *Fly* carries you through. *Rings* is the one to play. *Sizes* sets giants among tiny ones, and *Relief* turns the flat ink into swollen satin with a light going round it. *Build* starts the loop with every flower alike and lets them grow apart; *Swell* sends waves through the field; *Two inks* moves the colours apart.
+
+## Graphic Patterns
+
+Nine families: Pillars, Circle blooms, Packed tiles, Spiral forms, Circuit paths, Scales, Weave, Cut shapes and Petals, with 56 looks.
+
+- **Made of** is what the shapes are: flat colour, gloss, plaster, gold, stained glass, cut paper or neon. A light goes round them once a loop. **Original** is the plain drawing older files were made with, and they open with it unchanged.
+- **Relief** rounds the shapes. **Lift** raises them off what is behind and lengthens their shadows.
+- **Layers in each shape** stacks smaller copies inside every shape; **Layer ripple** makes them spread and gather in a wave.
+- **Colour mix** goes from one run of colour over the whole pattern to a colour of its own for every shape.
+- **Layout** bends the pattern round a tunnel, two centres, a spiral, a mirrored wheel, or a floor and ceiling. **Fly per loop** takes you through it.
+- **Openings per loop** keeps a Petals flower opening for ever; below zero it closes.
+
+The three cell-wave looks (Mint / Magenta, Cross Current, Glass Ripple) keep their own light and take only the layouts.
 
 ## Op Fold
 
@@ -854,7 +894,7 @@ The six palette roles are Paint, Secondary paint, Ink, Substrate, Shadow tint an
 
 Pattern size changes the pattern within the full canvas. Packed tiles are packed across their repeat boundaries, and circuit paths can continue from one edge to the opposite edge. Wrapping a tile preserves its complete outline and animation. Fractional pillar waves, palette and travelling morph phases close over the repeat. Solid rectangular tiles at zero spacing share full sample coverage, so they do not leave an artificial dark grid.
 
-Circle blooms and spirals extend around one centre. Radial Circuit keeps one central ring cutout. They do not become a rectangular grid of copied frames.
+Circle blooms and spirals extend around one centre. The Radial circuit layout keeps one central ring cutout. They do not become a rectangular grid of copied frames.
 
 Surface, Fractal, Oil and Super 8 layers evaluate their procedural coordinates across the actual scaled/rotated view. Zooming out reveals more of the field instead of shrinking a cropped render into a box. Sculpture transforms operate on the projected geometry before clipping, revealing the complete object when scaled down. Imported images with Repeat above 1 use a wrapping, filtered sampler across the view; Repeat 1 retains the artwork's finite bounds and contain/cover fit. Imported artwork intended to be seamless should have matching edges.
 

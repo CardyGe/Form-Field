@@ -30,9 +30,9 @@ const consoleLines = [];
 page.on('console', message => { consoleLines.push(`${message.type()}: ${message.text()}`.slice(0, 300)); if (consoleLines.length > 200) consoleLines.shift(); });
 const canvas = page.getByLabel('Composition preview', { exact: true });
 
-// Mean and peak brightness of what is actually on screen, 0..255.
+// Mean and peak brightness of what is actually on screen, 0..255, without the "Picture restored" message that lies over it.
 const picture = async () => {
-  const png = (await canvas.screenshot()).toString('base64');
+  const png = (await canvas.screenshot({ style: '.toast{opacity:0!important}' })).toString('base64');
   return page.evaluate(async png => {
     const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), c => c.charCodeAt(0))], { type: 'image/png' }));
     const surface = new OffscreenCanvas(160, 90), context = surface.getContext('2d', { willReadFrequently: true });

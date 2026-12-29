@@ -34,7 +34,9 @@ export {createProject,createLayer} from './src/core/project';
 export {heldMoves} from './src/meridian/held-moves';
 export {musicStatus} from './src/meridian/music-status';
 export {AutoGain,bandEnergies,rms} from './src/react/features';
-export {BeatDetector} from './src/react/beat';
+export {Hits} from './src/react/engine';
+export {OnsetAnalyser} from './src/react/onsets';
+export {BeatTracker} from './src/react/tracker';
 export {TempoClock} from './src/react/tempo';`, resolveDir: root, loader: 'ts' }, bundle: true, format: 'iife', globalName: 'proof', platform: 'browser', target: 'es2022', outfile: path.join(stage, 'bundle.js'), logLevel: 'silent' });
 await fs.writeFile(path.join(stage, 'index.html'), '<!doctype html><meta charset="utf-8"><canvas id="c" width="1920" height="1080"></canvas><script src="bundle.js"></script>');
 await fs.writeFile(path.join(stage, 'main.cjs'), `const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(path.join(stage, 'user-data'))});app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -53,7 +55,7 @@ try {
     const buffer = await ctx.decodeAudioData(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
     const source = ctx.createBufferSource(), analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.35;
     source.buffer = buffer; source.connect(analyser); analyser.connect(ctx.destination); source.start();
-    const gains = { bass: new p.AutoGain(), mids: new p.AutoGain(), highs: new p.AutoGain(), level: new p.AutoGain() }, detector = new p.BeatDetector(), tempo = new p.TempoClock();
+    const gains = { bass: new p.AutoGain(), mids: new p.AutoGain(), highs: new p.AutoGain(), level: new p.AutoGain() }, hits = new p.Hits(), onsets = new p.OnsetAnalyser(RATE), tracker = new p.BeatTracker(), sound = buffer.getChannelData(0), tempo = new p.TempoClock();
     tempo.setSource('beat'); tempo.setBpm(120);
     const freq = new Float32Array(analyser.frequencyBinCount), wave = new Float32Array(2048), signals = new Array(frames);
     for (let i = 0; i < frames; i++) {
@@ -63,9 +65,8 @@ try {
         analyser.getFloatFrequencyData(freq); analyser.getFloatTimeDomainData(wave);
         const b = p.bandEnergies(freq, RATE, 2048), dt = 1 / FPS, s = {};
         s['audio.bass'] = gains.bass.update(b.bass, dt); s['audio.mids'] = gains.mids.update(b.mids, dt); s['audio.highs'] = gains.highs.update(b.highs, dt); s['audio.level'] = gains.level.update(p.rms(wave), dt);
-        const { onset } = detector.update(b.bass, at), state = detector.state(at);
-        if (onset) tempo.detected(at, state.bpm);
-        s['beat.pulse'] = state.pulse; s['beat.count'] = state.count;
+        onsets.push(sound.subarray(Math.round(i / FPS * RATE), Math.round(at * RATE)), hop => { hits.hear(hop); const music = tracker.push(hop); if (music) tempo.track(at, music); });
+        s['beat.pulse'] = hits.kick.pulse(at); s['beat.count'] = hits.kick.count;
         const c = tempo.advance(at); s['tempo.phase'] = c.phase; s['tempo.beat'] = c.beat; s['tempo.bpm'] = c.bpm;
         signals[i] = s; ctx.resume();
       });
