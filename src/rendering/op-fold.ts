@@ -32,7 +32,7 @@ void main(){
  }
  l.y-=2.*uCreaseFly*creaseTime;
  l=1.-abs(1.-mod(l,2.));
- vec2 size=box;float id=1.;int cuts=int(uCreaseFolds+.5);
+ vec2 size=box,folds=turned?vec2(1.):vec2(uCreaseMirror>.5?2.:1.,uCreaseMirror>1.5?2.:1.);if(shape>.5&&!turned)folds=vec2(1.);float id=1.,drop=1.;int cuts=int(uCreaseFolds+.5);
  for(int i=0;i<9;i++){
   if(i>=cuts)break;
   // Shuffle reaches each fold at its own point of the turn, so the sheet is refolded piece by piece.
@@ -47,6 +47,8 @@ void main(){
   float x=across?l.x:l.y;bool far=x>at;float span=far?1.-at:at,local=far?(1.-x)/span:x/span;part=far?1.-rest:rest;
   // Folding back at the cut: both sides count from their own outer edge.
   if(across){l.x=local;ax=(ax-local*lean*ay)/span;size.x*=part;}else{l.y=local;ay=(ay-local*lean*ax)/span;size.y*=part;}
+  // One side of every fold lies on the other, and its shadow falls across it. Narrow pieces throw a narrow one.
+  if(uCreaseLift>0.&&far==(h2>.5)){float away=(1.-local)*(across?size.x/folds.x:size.y/folds.y)/(.012+.05*uCreaseLift);drop*=1.-.85*uCreaseLift*exp(-away*away);}
   id=mod(id*2.+(far?1.:0.),4093.);
  }
  vec2 k=vec2(id,77.);k.y+=floor(uCreaseDeal+hash21(k+61.)*.999)*37.;float kind=hash21(k),h=hash21(k+3.),h2=hash21(k+9.);
@@ -63,10 +65,13 @@ void main(){
  // A very large piece is never left plain: it would be a blank wall.
  bool vast=size.x*size.y>.07*box.x*box.y;
  if(pick<.5)kind=vast?1.+floor(kind*12.):floor(kind*13.);else if(pick<1.5)kind=kind<.5?1.:2.;else if(pick<2.5)kind=kind<.6?6.:5.;else if(pick<3.5)kind=kind<.5?3.:4.;
- else if(pick<4.5)kind=7.;else if(pick<5.5)kind=kind<.65?8.:9.;else if(pick<6.5)kind=10.;else if(pick<7.5)kind=11.;else if(pick<8.5)kind=12.;else if(pick<9.5)kind=13.;else kind=14.;
+ else if(pick<4.5)kind=7.;else if(pick<5.5)kind=kind<.65?8.:9.;else if(pick<6.5)kind=10.;else if(pick<7.5)kind=11.;else if(pick<8.5)kind=12.;else kind=pick+4.;
  // Cells of the checked fills, near square whatever the piece's shape.
- float ratio=length(ay)/max(length(ax),1e-6);many=max(many,kind>12.5?4.:kind>10.5&&kind<11.5?6.:kind>9.5&&kind<10.5?4.:1.);vec2 m2=vec2(many,max(1.,floor(many/clamp(ratio,.2,5.)+.5)));if(ratio<1.)m2=vec2(max(1.,floor(many*clamp(ratio,.2,5.)+.5)),many);
- m2=ceil(m2*.5);vec2 cell=l*m2+vec2(0.,ceil(abs(uCreaseRun)*.5)*sign(uCreaseRun)*creaseTime*(h2<.5?1.:-1.)),f=fract(cell),cw=px*m2;float far_=smoothstep(.45,.9,max(cw.x,cw.y));
+ float ratio=length(ay)/max(length(ax),1e-6);many=max(many,kind>14.5?3.:kind>12.5?4.:kind>10.5&&kind<11.5?6.:kind>9.5&&kind<10.5?4.:1.);
+ // Basket and spirals change about from cell to cell, so they pass in pairs.
+ // Counted on the piece at rest: a leaning or sliding piece would change its count halfway and tear the print.
+ float still=clamp(size.x/folds.x/max(size.y/folds.y,1e-4),.2,5.);vec2 m2=still<1.?vec2(max(1.,floor(many*still+.5)),many):vec2(many,max(1.,floor(many/still+.5)));
+ m2=ceil(m2*(kind>14.5?.25:.5));vec2 cell=l*m2+vec2(0.,(kind>15.5?2.*ceil(abs(uCreaseRun)*.25):ceil(abs(uCreaseRun)*.5))*sign(uCreaseRun)*creaseTime*(h2<.5?1.:-1.)),f=fract(cell),cw=px*m2;float far_=smoothstep(.45,.9,max(cw.x,cw.y));
  if(kind<.5)v=h2<.62?0.:1.;
  else if(kind<1.5)v=sx;
  else if(kind<2.5)v=sy;
@@ -83,9 +88,13 @@ void main(){
  else if(kind<10.5){float e=f.x-f.y;v=mix(creaseEdge(e*.7071,length(cw)),.5,far_);if(mod(floor(cell.x),2.)>.5&&h2>.5)v=mix(creaseEdge((1.-f.x-f.y)*.7071,length(cw)),.5,far_);}
  else if(kind<11.5){vec2 mid=l+(.5-f)/m2;float big=mix(.13,.49,.5+.5*sin(TAU*(mid.x*.5+mid.y*.5+h-creaseTime*sign(uCreaseRun))));v=mix(creaseEdge(length(f-.5)-big,length(cw)),big*big*3.,far_);}
  else if(kind>12.5){
-  // Eight-pointed stars, or eyes that look about.
+  // Eight-pointed stars, eyes that look about, stacked cubes, basket weave or spirals.
   vec2 e=abs(f-.5);float w=length(cw);
   if(kind<13.5){float s=min(max(e.x,e.y),(e.x+e.y)*.7071)-.36;v=creaseEdge(s,w)-creaseEdge(s+.1,w)+creaseEdge(s+.2,w);v=mix(v,.45,far_);}
+  else if(kind>16.5){vec2 o=f-.5;float r=length(o);v=creaseBar(r*5.-atan(o.y,o.x)/TAU*(mod(floor(cell.x)+floor(cell.y),2.)<.5?1.:-1.)-run,w*5.);v=mix(v,.5,far_);}
+  else if(kind>15.5){bool over=mod(floor(cell.x)+floor(cell.y),2.)<.5;vec2 o=over?f:f.yx;float ow=over?cw.y:cw.x;v=creaseBar(o.y*3.+.25,ow*3.)*(.35+.65*sin(PI*clamp(o.x,0.,1.)));v=mix(v,.4,far_);}
+  else if(kind>14.5){vec2 o=cell*vec2(2.,3.),a=vec2(fract(o.x+.5)-.5,(fract(o.y/3.+.5)-.5)*3.);if(abs(a.y)+abs(a.x)>1.)a=vec2(fract(o.x)-.5,(fract(o.y/3.)-.5)*3.);
+   vec2 e=abs(a);w*=1.5;v=mix(mix(.1,.45,smoothstep(-w,w,a.x)),1.,smoothstep(-w,w,a.y-e.x));v=mix(mix(.28,v,smoothstep(0.,w,.5-e.x)),v,step(.5,e.y));v=mix(.62,v,smoothstep(0.,w,1.-e.x-e.y));v=mix(v,.52,far_);}
   else{float lid=length(vec2(e.x,e.y+.36))-.6,at=.12*sin(TAU*(creaseTime*max(1.,floor(abs(uCreaseRun)*.25))+hash21(floor(mod(cell,1.))+k)));vec2 o=f-.5-vec2(at,0.);float r=length(o);v=creaseEdge(lid,w)*(1.-creaseEdge(r-.19,w)+creaseEdge(r-.13,w)-creaseEdge(r-.07,w));v=mix(v,.4,far_);}
  }
  else {float sway=.32*sin(TAU*(l.x*max(1.,floor(1.+h2*2.5))+h));v=creaseBar(l.y*n.y+sway*n.y*.35+run,px.y*n.y+px.x*4.*n.y*.35);}
@@ -95,5 +104,5 @@ void main(){
  // Paper folded at a cut is darker towards the crease.
  float depth=mix(1.,.25+.75*sqrt(clamp(min(l.x,l.y)*1.6+.15,0.,1.)),uCreaseShade);
  vec3 ground=mix(vec3(0.),hue5(shift+.45),uCreaseTint*uCreaseBack)*.35;
- outputLight((mix(ground,ink*2.8,v)*depth)*uCreaseLight);
+ outputLight((mix(ground,ink*2.8,v)*depth*drop)*uCreaseLight);
 }`;

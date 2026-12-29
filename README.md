@@ -544,29 +544,29 @@ In Camera, **Signal Melt** does the same with real people. Its first start is **
 
 Ornament that builds itself: dots grow into flowers, flowers into lace, then it sinks away while the next one is already growing. Moorish tiles lie behind it, so the wall is never empty.
 
-- **Looks:** Jade and Gold, Honeycomb, Gold Wire, Scarlet Dome, Night Tiles, Frost, Royal Cloth, Spinning Wall, Alhambra, Palace Ceiling, Souk Lamps, Vine Wall, Two Suns, Hammam, Star Vault and Fallen Leaves.
-- **Controls:** *Growth* is the one to play. Set *Growths* to 0 and your hand, or the bass, does all the growing. *Drawing* chooses what grows: Lace, Scrolls, Stars, Leaves, Arches, Lotus, or Mixed for a different one each time. *Vary* melts the drawing into another as you turn it. *Layout* repeats it on squares, a honeycomb or damask, over a dome, round two domes or in a whirl, and *Fly* carries you through. *Wall* chooses the tiles behind: Stars, Girih, Scales, Lanterns or Zellige. *Uneven* lets some parts grow further than others. *Repeats*, *Petals* and *Detail* set how fine it is; *Spread* sends the growth out from the middle. *Tilework* is how bright the tiles are; *Overlap* at 0 makes the growths take turns.
+- **Looks:** Jade and Gold, Honeycomb, Gold Wire, Scarlet Dome, Night Tiles, Frost, Royal Cloth, Spinning Wall, Alhambra, Palace Ceiling, Souk Lamps, Vine Wall, Two Suns, Hammam, Star Vault, Fallen Leaves, Carved Plaster, Coloured Window, Paper Garden and Brass Lantern.
+- **Controls:** *Growth* is the one to play. Set *Growths* to 0 and your hand, or the bass, does all the growing. *Made of* chooses the material: Neon, Plaster, Gold, Stained glass or Cut paper; on all but neon a light goes round it once a loop. *Drawing* chooses what grows: Lace, Scrolls, Stars, Leaves, Arches, Lotus, or Mixed for a different one each time. *Vary* melts the drawing into another as you turn it. *Layout* repeats it on squares, a honeycomb or damask, over a dome, round two domes or in a whirl, and *Fly* carries you through. *Wall* chooses the tiles behind: Stars, Girih, Scales, Lanterns or Zellige. *Uneven* lets some parts grow further than others. *Repeats*, *Petals* and *Detail* set how fine it is; *Spread* sends the growth out from the middle. *Tilework* is how bright the tiles are; *Overlap* at 0 makes the growths take turns.
 
 ## Blacklight
 
 A wall of neon drawings, lit a part at a time. Each patch shrinks away now and then and something else springs up.
 
-- **Looks:** Tapestry, Lagoon, Giant Doodle, Chalk Wall, Ember Script, Big Flower, Micro Print, Mirror Mask, Day of the Dead, Star Chart, Kiss Wall, Paisley Silk and Hypno Swirls.
-- **Controls:** *Pattern* chooses what is drawn: Everything, Garden, Eyes, Swirls, Sea, Sky, Paisley, Totem, Love or Fiesta. *Shuffle* swaps the drawings one by one as you turn it, and *Redraws* is how often they change by themselves. *Echoes* draws rings round every drawing, so the wall behind is never bare. *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
+- **Looks:** Tapestry, Lagoon, Giant Doodle, Chalk Wall, Ember Script, Big Flower, Micro Print, Mirror Mask, Day of the Dead, Star Chart, Kiss Wall, Paisley Silk, Hypno Swirls, Rabbit Hole, Parade and Lucky Charms.
+- **Controls:** *Layout* hangs the drawings as a patchwork, in rows, as a mandala, in one or two tunnels or in a whirl, and *Fly* carries them, or you, along. *Pattern* chooses what is drawn: Everything, Garden, Eyes, Swirls, Sea, Sky, Paisley, Totem, Love, Fiesta, Charms or Creatures. *Shuffle* swaps the drawings one by one as you turn it, and *Redraws* is how often they change by themselves. *Echoes* draws rings round every drawing, so the wall behind is never bare. *Light waves* and *Zone size* decide how much glows at once; *Patches*, *Detail* and *Vines* set the drawing; *Mirror* folds it like a tapestry.
 
 ## Rosettes
 
 A field of ringed flowers in two inks of light that add up where they meet.
 
-- **Looks:** Two Inks, Close Up, Reef, Falling Out of Step, Black and White, Gold Coins, Fly Agaric, Sea of Eyes, Star Carpet, Heart Field, Minster Glass, Whirlpool and Patchwork.
-- **Controls:** *Shape* is the outline the rings follow: Round, Stars, Squares, Hearts, Swirls or Mixed. *Layout* lays the flowers on a flat field, a dome, two domes or a whirl, and *Fly* carries you through. *Rings* is the one to play. *Build* starts the loop with every flower alike and lets them grow apart; *Swell* sends waves through the field; *Two inks* moves the colours apart.
+- **Looks:** Two Inks, Close Up, Reef, Falling Out of Step, Black and White, Gold Coins, Fly Agaric, Sea of Eyes, Star Carpet, Heart Field, Minster Glass, Whirlpool, Patchwork, Satin, Giants and Shell Dome.
+- **Controls:** *Shape* is the outline the rings follow: Round, Stars, Squares, Hearts, Swirls or Mixed. *Layout* lays the flowers on a flat field, a dome, two domes or a whirl, and *Fly* carries you through. *Rings* is the one to play. *Sizes* sets giants among tiny ones, and *Relief* turns the flat ink into swollen satin with a light going round it. *Build* starts the loop with every flower alike and lets them grow apart; *Swell* sends waves through the field; *Two inks* moves the colours apart.
 
 ## Op Fold
 
-Stripes, checks, arches, triangles, dots, waves, stars and eyes on paper that folds into itself again and again.
+Stripes, checks, arches, triangles, dots, waves, stars, eyes, cubes, basket weave and spirals on paper that folds into itself again and again.
 
-- **Looks:** Black and White, Riso, Fan, Weave, Totem Mask, Blue Print, Mirror Court, Neon Signs, Paper Tunnel, Big Wheel, Check Ball, Arcade, Harlequin, Spot Paper, Silk Waves, Star Courtyard and Watching Wall.
-- **Controls:** *Shape* lays the folds out as a sheet, a diamond, a wheel or a tunnel, and *Fly* carries you along. *Shuffle* refolds the sheet piece by piece as you turn it. *Pattern* is what is printed on the paper. *Bulge* pushes a ball through it. *Slide* moves the folds; *Folds*, *Stripes*, *Skew* and *Nest* set how dense it is; *Colour* goes from one ink to a colour for every piece.
+- **Looks:** Black and White, Riso, Fan, Weave, Totem Mask, Blue Print, Mirror Court, Neon Signs, Paper Tunnel, Big Wheel, Check Ball, Arcade, Harlequin, Spot Paper, Silk Waves, Star Courtyard, Watching Wall, Cube City, Woven and Dizzy.
+- **Controls:** *Shape* lays the folds out as a sheet, a diamond, a wheel or a tunnel, and *Fly* carries you along. *Shuffle* refolds the sheet piece by piece as you turn it. *Pattern* is what is printed on the paper. *Lift* raises each fold off the one below, so it throws a shadow. *Bulge* pushes a ball through it. *Slide* moves the folds; *Folds*, *Stripes*, *Skew* and *Nest* set how dense it is; *Colour* goes from one ink to a colour for every piece.
 
 All four loop exactly, hold still at Motion 0, and need no preparation.
 

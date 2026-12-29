@@ -121,7 +121,7 @@ for(const [kind,old] of Object.entries<Record<string,number>>({
  louvre:{slatBow:0},strands:{strandShade:0,strandEdge:0},lantern:{lampStagger:0,rodBack:0},agate:{agateView:0,agatePetals:6,agateTravel:1},dotlattice:{dotGlow:0},
  soundtunnel:{soundJourney:0,soundFocus:0},moire:{moireSafety:2,moireCycle:1,moireEdge:0,moireShine:0,moireGhost:1},
  chromablocks:{barFloor:0,barFade:0,barStand:.4,barLoose:0,barOpen:1,barFlow:0,barTravel:0,barPulse:0,barHits:8,barSwell:0},
- arabesque:{laceTiles:0,laceOverlap:0,laceForm:1,laceVary:0,laceWall:0,laceUneven:0,laceTravel:0},blacklight:{doodlePattern:0,doodleDeal:0,doodleRedraws:0,doodleFill:0,doodleEcho:0},rosettes:{roseForm:0,roseView:0,roseTravel:0},opfold:{creaseForm:0,creaseFill:0,creaseSides:3,creaseFly:0,creaseBulge:0,creaseDeal:0},
+ arabesque:{laceTiles:0,laceOverlap:0,laceForm:1,laceVary:0,laceWall:0,laceUneven:0,laceTravel:0,laceMade:0},blacklight:{doodlePattern:0,doodleDeal:0,doodleRedraws:0,doodleFill:0,doodleEcho:0,doodleView:0,doodleTravel:0},rosettes:{roseForm:0,roseView:0,roseTravel:0,roseSizes:0,roseRelief:0},opfold:{creaseForm:0,creaseFill:0,creaseSides:3,creaseFly:0,creaseBulge:0,creaseDeal:0,creaseLift:0},
 }))test(`a ${kind} file saved before its last controls opens with its old picture`,()=>{
  const params=without(kind as typeof INSTRUMENT_KINDS[number],Object.keys(old));for(const [key,value] of Object.entries(old))assert.equal(params[key],value,key);
 });
