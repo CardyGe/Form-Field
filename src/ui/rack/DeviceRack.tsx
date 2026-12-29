@@ -6,7 +6,7 @@
 import { CLOCKS, canClock, clockLink, clockOf, clockTarget } from '../../core/clocks';
 import { setLayerLink } from '../../core/layer-links';
 import { RATES } from '../../rack/units';
-import { reactivity } from '../../react/engine';
+import { loadPrefs, reactivity } from '../../react/engine';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { withOrder } from '../../core/effect-order';
 import { LAYER_SETTINGS, deviceDefinitions, deviceOfKey, dialsOf, effectOf, setName, type DeviceId, type Dial, type DialSets } from '../../rack/dials';
@@ -22,6 +22,7 @@ import { EffectSettings } from '../EffectSettings';
 import { canMove, placeFinishEffect, copyFinishEffects, finishAmount, isMuted, moveFinishEffect, muteFinishEffect, finishRackEffects, pasteFinishEffects, removeFinishEffect, setFinishEffectsOn, resetFinishEffect, toggleFinishEffect, finishEffectOn, varyFinishEffect, type FinishEffect } from '../finish-rack';
 import { faceOf } from './device-look';
 import { useGlide } from './glide';
+import { useEngineTicks } from '../shell/Clock';
 import type { FinishPanel } from '../FinishControls';
 import { Icon, MotionRows, SwatchPalette } from '../LayerControls';
 import { SoundRows } from '../SoundLink';
@@ -203,9 +204,11 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     vary: () => { const [seed] = crypto.getRandomValues(new Uint32Array(1)); onStart(); mutedView(layer, item, edit).edit(l => varyFinishEffect(l, item, definitions, seed, d => readOnly?.(d) ?? false)); onEnd(); },
     reset: () => act(l => resetFinishEffect(l, item, definitions)),
   });
+  const [noInput, setNoInput] = useState(() => loadPrefs().audioDevice === null);
+  useEngineTicks(engine => setNoInput((engine?.prefs ?? loadPrefs()).audioDevice === null));
   /** What keeps an instrument or an effect in time. Every device: the ones that can take it. */
   const clockable = [...source ? ['src'] : [], ...effects.map(e => e.id)].filter(id => canClock(layer, id, id === 'src' ? [] : effectOf(id)!.keys, RATES));
-  const timeOf = (id: DeviceId) => !clockable.includes(id) || locked ? undefined : { input: clockOf(layer, id), choose: (x: number, y: number) => {
+  const timeOf = (id: DeviceId) => !clockable.includes(id) || locked ? undefined : { input: clockOf(layer, id), waiting: noInput && /^(kick|snare|hat)\./.test(clockOf(layer, id) ?? ''), choose: (x: number, y: number) => {
     const now = clockOf(layer, id), put = (ids: readonly DeviceId[], input?: string) => { if (input) reactivity(); act(l => ids.reduce((to, device) => setLayerLink(to, clockTarget(device), input ? clockLink(crypto.randomUUID(), device, input) : null), l)); };
     const item = ([input, label]: readonly [string, string, string]): MenuEntry => ({ kind: 'item', label, checked: now === input, onSelect: () => put([id], input) });
     setMenu({ x, y, label: `${nameOf(id)} keeps time with`, entries: [{ kind: 'item', label: 'Loop', checked: !now, onSelect: () => put([id]) }, { kind: 'separator' }, ...CLOCKS.filter(([input]) => input.startsWith('tempo.')).map(item), { kind: 'separator' }, ...CLOCKS.filter(([input]) => !input.startsWith('tempo.')).map(item),

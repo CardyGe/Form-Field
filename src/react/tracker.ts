@@ -35,6 +35,9 @@ const LOCK = .42, LOSE = .25, LOCK_LOOKS = 4;
 export class BeatTracker {
   private readonly pulse = new Float32Array(KEPT);
   private readonly kick = new Float32Array(KEPT);
+  /** The same, laid out newest first for one look. */
+  private readonly pulses = new Float32Array(KEPT);
+  private readonly kicks = new Float32Array(KEPT);
   private n = 0; private t = 0;
   private meanAll = 0; private meanKick = 0;
   private readonly belief = new Float32Array(TEMPOS);
@@ -60,20 +63,21 @@ export class BeatTracker {
   /** `ago` hops before the newest, between hops too. */
   private read(from: Float32Array, ago: number): number {
     if (ago < 0 || ago >= Math.min(this.n, KEPT) - 1) return 0;
-    const k = Math.floor(ago), f = ago - k, at = this.n - 1 - k + KEPT;
-    return from[at % KEPT] * (1 - f) + from[(at - 1) % KEPT] * f;
+    const k = Math.floor(ago), f = ago - k;
+    return from[k] * (1 - f) + from[k + 1] * f;
   }
 
   private look(): BeatEstimate | null {
-    const span = Math.min(this.n, TEMPO_SPAN * RATE), { like, belief, fresh, pulse } = this;
+    const span = Math.min(this.n, TEMPO_SPAN * RATE), { like, belief, fresh, pulses } = this;
+    for (let k = 0; k < KEPT; k++) { const at = (this.n - 1 - k + 2 * KEPT) % KEPT; pulses[k] = this.pulse[at]; this.kicks[k] = this.kick[at]; }
     // How like itself the sound is, this many hops later.
     let own = 1e-9, mean = 0;
-    for (let k = 0; k < span; k++) { const v = pulse[(this.n - 1 - k + KEPT) % KEPT]; own += v * v; mean += v / span; }
+    for (let k = 0; k < span; k++) { const v = pulses[k]; own += v * v; mean += v / span; }
     // Noise is a little like itself at every distance. That much is chance, and counts for nothing.
     const quiet = own < 1e-3 * span, chance = Math.min(.9, mean * mean * span / own);
     for (let lag = 20; lag < like.length; lag++) {
       let sum = 0;
-      for (let k = 0; k + lag < span; k++) sum += pulse[(this.n - 1 - k + KEPT) % KEPT] * (pulse[(this.n - 1 - k - lag + 2 * KEPT) % KEPT] + .5 * (pulse[(this.n - 2 - k - lag + 2 * KEPT) % KEPT] + pulse[(this.n - k - lag + 2 * KEPT) % KEPT]));
+      for (let k = 0; k + lag < span; k++) sum += pulses[k] * (pulses[k + lag] + .5 * (pulses[k + lag + 1] + pulses[k + lag - 1]));
       like[lag] = (sum / own * .5 * span / Math.max(1, span - lag) - chance) / (1 - chance);
     }
     const alike = (lag: number) => { const k = Math.floor(lag), f = lag - k; return k + 1 < like.length ? like[k] * (1 - f) + like[k + 1] * f : 0; };
@@ -88,7 +92,7 @@ export class BeatTracker {
     }
     // How much is going on, over the last bar or two, against the fullest it has lately been.
     let now = 0; const recent = Math.min(span, 3 * RATE);
-    for (let k = 0; k < recent; k++) now += pulse[(this.n - 1 - k + KEPT) % KEPT] ** 2 / recent;
+    for (let k = 0; k < recent; k++) now += pulses[k] ** 2 / recent;
     this.force = Math.max(now, this.force * .997);
     const thin = now < THINNER * this.force;
     // The music is back: what the breakdown's rhythm had won so far does not count.
@@ -131,7 +135,7 @@ export class BeatTracker {
     let sum = 0, weight = 0;
     for (let k = 0; k < beats; k++) {
       const at = ago + k * period, w = 1 - .5 * k / beats;
-      sum += w * (this.read(this.pulse, at) + 1.4 * this.read(this.kick, at) + .5 * (this.read(this.pulse, at - 1) + this.read(this.pulse, at + 1))); weight += w;
+      sum += w * (this.read(this.pulses, at) + 1.4 * this.read(this.kicks, at) + .5 * (this.read(this.pulses, at - 1) + this.read(this.pulses, at + 1))); weight += w;
     }
     return sum / weight;
   }

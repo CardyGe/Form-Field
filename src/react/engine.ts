@@ -125,7 +125,9 @@ export class ReactivityEngine {
   /** Retry only a disconnected saved input, while someone needs sound. Never retry a permission refusal. */
   private retryAudio = async (): Promise<void> => {
     const id = this.prefs.audioDevice;
-    if (!this.listeners.size || id === null || id === COMPUTER || !['lost', 'missing'].includes(this.audio.status.state)) return;
+    if (!this.listeners.size || id === null || !['lost', 'missing'].includes(this.audio.status.state)) return;
+    // It worked before, so macOS does not ask again: other speakers or a projector were plugged in.
+    if (id === COMPUTER) return this.applyAudio();
     try {
       const devices = await navigator.mediaDevices?.enumerateDevices();
       if (this.listeners.size && this.prefs.audioDevice === id && ['lost', 'missing'].includes(this.audio.status.state)

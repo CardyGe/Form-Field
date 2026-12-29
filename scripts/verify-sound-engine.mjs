@@ -6,7 +6,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
-import { openRack } from './rack-kit.mjs';
+import { openRack, openSection } from './rack-kit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'work/sound-engine'), profile = path.join(out, `profile-${Date.now()}`);
 await fs.mkdir(profile, { recursive: true });
@@ -85,6 +85,13 @@ try {
       if (now - began < 6000) requestAnimationFrame(see); else { const top = Math.max(...rows.map(r => r.sum)), out = []; for (const r of rows) if (r.sum > top * .5 && (!out.length || r.now - out.at(-1).now > 150)) out.push(r); done({ top, out }); } };
     requestAnimationFrame(see); }));
   const tell = ({ top, out }) => `${out.length} hits (${top}), at ${out.map(r => (r.phase > .5 ? r.phase - 1 : r.phase).toFixed(2)).join(' ')} of a beat, ${out.map(r => Math.round(r.kick)).join(' ')} ms after a kick`;
+  // Hits, with nothing to hear them by: the device says so.
+  await page.evaluate(() => window.__studioTest.react.testBeat(false));
+  await choose('punch', 'Snare'); await page.waitForTimeout(500); await rack.shot('waiting');
+  assert.match(await clock('punch').getAttribute('title'), /Waiting for sound/);
+  await page.evaluate(() => window.__studioTest.react.testBeat(true)); await page.waitForTimeout(500);
+  assert.doesNotMatch(await clock('punch').getAttribute('title'), /Waiting for sound/);
+  console.log('ok    a device waiting for sound says so');
   // Choosing a clock is enough to make the app listen.
   await choose('punch', 'Every bar');
   await page.waitForFunction(() => document.querySelector('.tb-word')?.textContent === 'LOCKED');
@@ -112,5 +119,30 @@ try {
   const seen = await hits(wall), gaps = seen.out.slice(1).map((r, i) => Math.round(r.now - seen.out[i].now));
   assert.ok(gaps.length >= 9 && gaps.every(g => Math.abs(g - 500) < 80), `Camera on the wall: ${gaps}`);
   await rack.shot('camera'); console.log(`ok    Camera on the wall: hits ${gaps.join(' ')} ms apart`);
+  await page.getByRole('button', { name: 'Close output', exact: true }).click(); await page.waitForTimeout(800);
+
+  // Mix and Map, on their walls: the instrument itself on the kick. Its light swells once a hit.
+  const swells = win => win.evaluate(() => new Promise(done => {
+    const from = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], small = new OffscreenCanvas(64, 36), g = small.getContext('2d', { willReadFrequently: true }), rows = [], began = performance.now();
+    const see = now => { g.drawImage(from, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; rows.push([now, sum]);
+      if (now - began < 6000) return void requestAnimationFrame(see);
+      const low = Math.min(...rows.map(r => r[1])), high = Math.max(...rows.map(r => r[1])), tops = []; let top = null;
+      for (const r of rows) { if (r[1] > low + (high - low) * .6) { if (!top || r[1] > top[1]) top = r; } else if (top && r[1] < low + (high - low) * .4) { tops.push(top[0]); top = null; } }
+      done({ swing: high / Math.max(1, low), gaps: tops.slice(1).map((t, i) => Math.round(t - tops[i])) }); };
+    requestAnimationFrame(see); }));
+  const inTime = (name, { swing, gaps }) => { assert.ok(swing > 1.1 && gaps.length >= 8 && gaps.every(g => Math.abs(g - 500) < 90), `${name}: ${gaps}, ${swing}`); console.log(`ok    ${name}: an instrument on the kick swells ${gaps.join(' ')} ms apart`); };
+  const wave = rack.model.createLayer('dotlattice'); wave.links = [{ id: 'c', input: 'kick.count', target: 'clock.src', mode: 'modulate', amount: 1, low: 0, high: 1, attackMs: 0, releaseMs: 0, on: true, name: '' }];
+  await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor();
+  await page.evaluate(layer => { const m = window.__studioTest.mix; m.setHands({ fader: 0 }); m.load({ ...window.__studioTest.studioDraft.get(), id: crypto.randomUUID(), name: 'Wave', layers: [layer] }, 0); }, wave);
+  await rack.shot('mix'); await page.waitForTimeout(1000); await page.evaluate(() => window.__studioTest.mix.openOutput()); await page.waitForTimeout(6000);
+  const mixed = rack.app.windows().find(w => w.url().includes('mix-output')); assert.ok(mixed, 'no Mix output'); inTime('Mix on the wall', await swells(mixed)); await page.evaluate(() => window.__studioTest.mix.closeOutput()); await page.waitForTimeout(800);
+
+  await page.keyboard.press('Meta+3'); const stage = page.getByLabel('Stage', { exact: true }); await stage.waitFor();
+  const out2 = rack.app.waitForEvent('window'); await page.getByRole('button', { name: 'Open output', exact: true }).click(); const map = await out2; await map.waitForURL(/#map-output/);
+  const r = await stage.boundingBox(); await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await page.mouse.move(r.x + r.width * .05, r.y + r.height * .05); await page.mouse.down(); await page.mouse.move(r.x + r.width * .9, r.y + r.height * .9, { steps: 5 }); await page.mouse.up();
+  await openSection(page, 'effect'); await page.getByRole('button', { name: 'Looks', exact: true }).click();
+  await page.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click(); await page.locator('aside.lib .lib-item[data-look="preset:dot-blackbody"]').click(); await page.waitForTimeout(800);
+  await choose('src', 'Kick'); await page.waitForTimeout(6000); await rack.shot('map'); inTime('Map on the wall', await swells(map));
   assert.deepEqual(rack.errors, []);
 } finally { await rack.shot('last').catch(() => {}); await rack.app.close().catch(() => {}); }

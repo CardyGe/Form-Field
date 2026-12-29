@@ -38,7 +38,8 @@
   .rl > header .rk-more[aria-pressed="true"] svg { rotate: 180deg; }
   .rl > header .rk-more.changed::after { content: ''; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
   /* The number of beats, or the drum, it keeps time with. */
-  .rl > header .rl-clock.on { background: color-mix(in oklab, var(--ff-sound) 22%, transparent); color: var(--ff-sound); }
+  .rl > header .rl-clock.waiting::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--ff-warn); }
+  .rl > header .rl-clock.on { position: relative; background: color-mix(in oklab, var(--ff-sound) 22%, transparent); color: var(--ff-sound); }
   .rl > header .rl-dots svg { rotate: 90deg; }
   .rl > header .rk-name { flex: 1; min-height: 0; width: 28px; height: auto; padding: 6px 0; display: flex; align-items: center; justify-content: flex-end; color: var(--ff-text); font-size: 12px; line-height: 16px; text-align: end; writing-mode: vertical-rl; rotate: 180deg; }
   .rl > header .rk-name > span { max-height: 100%; }

@@ -40,10 +40,10 @@ export const isClockTarget = (target: string): boolean => /^clock\.[a-zA-Z0-9]{1
 export const clockOf = (layer: Layer, device: string): string | undefined => layer.links?.find(l => l.on && l.target === clockTarget(device))?.input;
 export const clockLink = (id: string, device: string, input: string): Link => ({ id, input, target: clockTarget(device), mode: 'modulate', amount: 1, low: 0, high: 1, attackMs: 0, releaseMs: 0, on: true, name: '' });
 
-/** Whether a device moves by itself and may be put on another clock. `keys`: its settings; `rates`: those counted in times per loop. */
+/** Whether a device moves by itself and may be put on another clock. `keys`: its settings; `rates`: those counted in times per loop. One that stands still has nothing to time, unless it is on a clock already. */
 export function canClock(layer: Layer, device: string, keys: readonly string[], rates: ReadonlySet<string>): boolean {
   if (device === 'src') return !OWN_TIME.includes(layer.kind) && !finiteEvolving(layer) && !(layer.kind === 'scope' && layer.params.scopeMode === 1);
-  return !OF_THE_PAST.includes(device) && keys.some(key => rates.has(key));
+  return !OF_THE_PAST.includes(device) && (!!clockOf(layer, device) || keys.some(key => rates.has(key) && key !== 'domeBuilds' && layer.params[key] !== 0) || device === 'vhs');
 }
 /** Pulses in one loop of a device, with these settings. */
 export function pulsesIn(layer: Pick<Layer, 'kind' | 'params'>, device: string): number {
