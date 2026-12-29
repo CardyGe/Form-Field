@@ -4,15 +4,18 @@
  * in the window's own storage.
  */
 import { AutoGain, SpectrumGain } from './features';
-import { BeatDetector } from './beat';
+import { HitDetector, PULSE_DECAY } from './beat';
+import { BeatTracker } from './tracker';
+import type { Hop } from './onsets';
 import { TempoClock, type SavedTempoSource } from './tempo';
-import { AudioInput, TEST_TONE, type AudioStatus } from './audio';
+import { AudioInput, COMPUTER, TEST_TONE, type AudioStatus } from './audio';
 import { MidiInput, type MidiStatus } from './midi';
-import type { Signals } from './signals';
+import { TEMPO_PULSES, type Signals } from './signals';
 
-export interface ReactPrefs { audioDevice: string | null; midi: boolean; tempo: SavedTempoSource; bpm: number }
+export interface ReactPrefs { audioDevice: string | null; midi: boolean; tempo: SavedTempoSource; bpm: number; /** Milliseconds the beat of the music comes early, for a slow projector or wireless sound. */ lead: number; /** What `beat.*` is: the kicks heard, or every beat of the tempo. */ beats: 'sound' | 'tempo' }
+export const LEAD_MS = 250;
 const PREFS_KEY = 'reactivity';
-const DEFAULT_PREFS: ReactPrefs = { audioDevice: null, midi: false, tempo: 'beat', bpm: 120 };
+const DEFAULT_PREFS: ReactPrefs = { audioDevice: null, midi: false, tempo: 'beat', bpm: 120, lead: 0, beats: 'sound' };
 
 export function loadPrefs(): ReactPrefs {
   try {
@@ -23,8 +26,25 @@ export function loadPrefs(): ReactPrefs {
       midi: raw.midi === true || raw.tempo === 'midi',
       tempo: (['beat', 'tap', 'midi', 'fixed'] as const).includes(raw.tempo as SavedTempoSource) ? raw.tempo as SavedTempoSource : 'beat',
       bpm: typeof raw.bpm === 'number' && Number.isFinite(raw.bpm) ? raw.bpm : 120,
+      lead: typeof raw.lead === 'number' && Number.isFinite(raw.lead) ? Math.max(-LEAD_MS, Math.min(LEAD_MS, raw.lead)) : 0,
+      beats: raw.beats === 'tempo' ? 'tempo' : 'sound',
     };
   } catch { return { ...DEFAULT_PREFS }; }
+}
+
+/** Beats since the last multiple of `every`. */
+const beatsInto = (beats: number, every: number): number => beats - Math.floor(beats / every) * every;
+/** Kicks, snares and hats, counted from the onsets. */
+export class Hits {
+  readonly kick = new HitDetector(0.2);
+  readonly snare = new HitDetector(0.15, 0.6);
+  readonly hat = new HitDetector(0.08);
+  hear(hop: Hop): void {
+    this.kick.update(hop.low, hop.t);
+    // In the middle and the highs at once: a kick's click is not in the highs, a hat hardly in the middle.
+    this.snare.update(hop.mid * Math.min(1, hop.high * 2), hop.t);
+    this.hat.update(hop.high, hop.t);
+  }
 }
 
 export class ReactivityEngine {
@@ -37,7 +57,8 @@ export class ReactivityEngine {
   rehearsalFault = false;
   private readonly gains = { bass: new AutoGain(), mids: new AutoGain(), highs: new AutoGain(), level: new AutoGain() };
   private readonly spectrum = new SpectrumGain();
-  private beat = new BeatDetector();
+  private tracker = new BeatTracker();
+  private hits = new Hits();
   private listeners = new Set<(signals: Signals) => void>();
   private changes = new Set<() => void>();
   private raf = 0;
@@ -105,6 +126,8 @@ export class ReactivityEngine {
   private retryAudio = async (): Promise<void> => {
     const id = this.prefs.audioDevice;
     if (!this.listeners.size || id === null || !['lost', 'missing'].includes(this.audio.status.state)) return;
+    // It worked before, so macOS does not ask again: other speakers or a projector were plugged in.
+    if (id === COMPUTER) return this.applyAudio();
     try {
       const devices = await navigator.mediaDevices?.enumerateDevices();
       if (this.listeners.size && this.prefs.audioDevice === id && ['lost', 'missing'].includes(this.audio.status.state)
@@ -115,6 +138,7 @@ export class ReactivityEngine {
   private async applyAudio(): Promise<void> {
     // A device chosen during a rehearsal is saved as usual and takes over when the rehearsal stops.
     if (this.audio.rehearsal) return;
+    this.forgetOnsets();
     if (this.prefs.audioDevice === null) this.audio.stop();
     else await this.audio.start(this.prefs.audioDevice, this.allow);
   }
@@ -141,15 +165,23 @@ export class ReactivityEngine {
 
   /** A different sound: the last one's onsets must not suggest its tempo. The beat count carries on. */
   private forgetOnsets(): void {
-    const { count } = this.beat;
-    this.beat = new BeatDetector();
-    this.beat.count = count;
+    const { kick, snare, hat } = this.hits;
+    this.hits = new Hits();
+    this.hits.kick.count = kick.count; this.hits.snare.count = snare.count; this.hits.hat.count = hat.count;
+    this.tracker = new BeatTracker();
+    this.tempo.forgetMusic();
   }
 
   tap(): void {
     if (this.show) { this.showTap(); return; }
     this.tempo.tap(performance.now() / 1000);
     if (this.prefs.tempo !== 'tap') this.setPrefs({ tempo: 'tap' });
+  }
+
+  /** ×2 or ÷2, for music read at half or double its tempo. */
+  scaleTempo(by: 2 | 0.5): void {
+    this.tempo.scaleTempo(by);
+    if (!this.show && this.prefs.tempo === 'fixed') this.setPrefs({ bpm: this.tempo.bpm });
   }
 
   /** The tempo before the show, while one is running. None of the show controls write preferences. */
@@ -202,17 +234,20 @@ export class ReactivityEngine {
       out['audio.highs'] = this.gains.highs.update(sound.highs, dt);
       out['audio.level'] = this.gains.level.update(sound.level, dt);
       this.spectrum.update(sound.spectrum, dt).forEach((v, i) => { out[`audio.band.${i}`] = v; });
-      const { onset, followOnset, strength } = this.beat.update(sound.bass, t);
-      const beat = this.beat.state(t);
-      if (onset) this.tempo.detected(t, beat.bpm, strength);
-      if (followOnset) this.tempo.followOnset(t, beat.bpm, strength);
-      out['beat.pulse'] = beat.pulse;
-      out['beat.count'] = beat.count;
+      for (const hop of this.audio.takeHops()) {
+        this.hits.hear(hop);
+        const music = this.tracker.push(hop);
+        if (music) this.tempo.track(t, { ...music, at: music.at - this.prefs.lead / 1000 });
+      }
+      for (const [name, hits] of Object.entries({ ...this.hits })) { out[`${name}.pulse`] = hits.pulse(t); out[`${name}.count`] = hits.count; }
     }
     this.tempo.midiShowTick(t);
-    this.tempo.followTick(t);
     const clock = this.tempo.advance(t);
-    out['tempo.phase'] = clock.phase; out['tempo.beat'] = clock.beat; out['tempo.bpm'] = clock.bpm;
+    // The beat every look bounces to: the kicks heard, or the tempo.
+    if (this.prefs.beats === 'tempo') { out['beat.pulse'] = Math.exp(-clock.phase * 60 / clock.bpm / PULSE_DECAY); out['beat.count'] = clock.beat; }
+    else if (sound) { out['beat.pulse'] = out['kick.pulse']; out['beat.count'] = out['kick.count']; }
+    for (const [name, quarters] of TEMPO_PULSES) out[name] = Math.exp(-beatsInto(clock.beat + clock.phase - this.tempo.barOffset, quarters / 4) * 60 / clock.bpm / PULSE_DECAY);
+    out['tempo.phase'] = clock.phase; out['tempo.beat'] = clock.beat; out['tempo.bpm'] = clock.bpm; out['tempo.start'] = this.tempo.barOffset;
     Object.assign(out, this.midi.values);
     return out;
   }

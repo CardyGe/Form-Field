@@ -6,7 +6,7 @@
 import { createContext, useEffect, useRef, useState } from 'react';
 import type { ReactivityEngine } from '../react/engine';
 import type { Link } from '../react/links';
-import { BODY_SIGNALS, isBodySignal } from '../react/signals';
+import { BODY_SIGNALS, SOUND_SIGNALS, isBodySignal, isPulse } from '../react/signals';
 import type { ParameterDefinition } from '../shared/types';
 import { startLearning, stopLearning, stopLearningFor, useLearning } from './react-learn';
 import { floatMenu } from './float-menu';
@@ -50,7 +50,7 @@ export function ParamLinkButton({ label, api }: { label: string; api: ParamLinkA
       disabled={api.disabled} data-kind={kind ?? undefined} onClick={() => open ? close() : setOpen(true)}><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M1.5 8c1.5-4 3-4 5.5-1s4 3 5.5-1" /></svg>{kind && <i aria-hidden="true">{LINK_KIND_LETTER[kind]}</i>}</button>
     {open && <div ref={menu => floatMenu(menu, button.current)} className="param-link-menu" role="menu" aria-label={`Link ${label}`}>
       <button type="button" role="menuitem" onClick={() => pick('audio.level')}>Sound</button>
-      <button type="button" role="menuitem" onClick={() => pick('beat.pulse')}>Beat</button>
+      {SOUND_SIGNALS.filter(([input]) => isPulse(input)).map(([input, name]) => <button key={input} type="button" role="menuitem" onClick={() => pick(input)}>{name}</button>)}
       <button type="button" role="menuitem" className={learning ? 'on' : ''}
         onClick={() => { const e = api.onStart() ?? api.engine; if (!e) return; if (learning) stopLearning(); else startLearning(e, learnKey, input => { api.onAdd(input); close(true); }); }}>{learning ? 'Move a control…' : 'MIDI (learn)'}</button>
       {api.bodies && BODY_SIGNALS.map(([input, name], i) => <button key={input} type="button" role="menuitem" className={i ? undefined : 'first'} onClick={() => pick(input)}>{name}</button>)}

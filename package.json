@@ -30,6 +30,7 @@
     "test:map": "npm run build && node scripts/verify-map.mjs",
     "test:rack": "npm run build && (node scripts/verify-rack.mjs midi & node scripts/verify-rack.mjs hands; a=$?; wait $! && exit $a)",
     "test:midi-follow": "npm run build && node scripts/verify-midi-follow.mjs",
+    "test:sound": "npm run build && node scripts/verify-sound-engine.mjs",
     "test:tunnel": "npm run build && node scripts/verify-sound-tunnel.mjs",
     "test:perform": "npm run build && node scripts/verify-perform.mjs",
     "test:perform:soak": "npm run build && node scripts/verify-perform-soak.mjs",
@@ -76,7 +77,8 @@
       "icon": "build/icon.icns",
       "minimumSystemVersion": "14.0",
       "extendInfo": {
-        "NSCameraUsageDescription": "Form & Field uses the camera to turn movement into live visuals. Video is never saved or sent anywhere."
+        "NSCameraUsageDescription": "Form & Field uses the camera to turn movement into live visuals. Video is never saved or sent anywhere.",
+        "NSAudioCaptureUsageDescription": "Form & Field can listen to what this Mac is playing, so visuals move with the music. Sound is never saved or sent anywhere."
       }
     },
     "extraResources": [

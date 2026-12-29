@@ -236,6 +236,9 @@ function drawTurn(renderer: THREE.WebGLRenderer): DrawTurn {
 /** What a frame hears. */
 export interface StudioSound { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }
 
+/** A device's own phase: the loop's, moved along by the clock it is on. */
+const clocked = (layer: Layer, device: string, phase: number): number => { const by = layer.clocks?.[device]; return by === undefined ? phase : ((phase + by) % TAU + TAU) % TAU; };
+
 /**
  * One GPU pipeline for preview and export. Sources and composition are associated
  * scene-linear RGBA16F; linearOutput is finished-SDR LINEAR-sRGB, STRAIGHT alpha.
@@ -1366,6 +1369,7 @@ export class StudioRenderer {
       layer.kind==='oil'?this.oilFields.uniforms:layer.kind==='liquid'?this.liquid.uniforms:layer.kind==='super8'?this.super8Projector.uniforms:
       layer.kind==='image'?this.image.uniforms:layer.kind==='sculpture'?this.sculptureUniforms:null;
     // Tile edges snap the view to quarter turns so the frame stays a whole period.
+    phase = clocked(layer, 'src', phase);
     const transform = this.tiling ? { ...layer.transform, rotation: snapQuarterTurn(layer.transform.rotation) } : layer.transform;
     if(uniforms)setSourceView(uniforms,sourceViewMatrix(transform,aspect),layer.transform.scale);
     const cycles = Math.max(1, Math.round(number(layer, 'cycles', 1)));
@@ -1735,7 +1739,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uRotation.value = layer.transform.rotation; u.uOpacity.value = layer.opacity;
     // A pattern with a finish that reads the frame is already laid into it.
     const tiled = layer.kind === 'graphic' && !framed;
-    if (tiled) this.setPattern(u, layer, wrapped); else u.uPatternRepeat.value = 0;
+    if (tiled) this.setPattern(u, layer, clocked(layer, 'src', wrapped)); else u.uPatternRepeat.value = 0;
     u.uSourceInView.value = Number(!tiled);
     (u.uSourceViewInverse.value as THREE.Matrix3).copy(sourceViewMatrix(layer.transform,width/height)).invert();
     u.uBlend.value = { normal: 0, screen: 1, multiply: 2, add: 3, source: 4 }[layer.blend];
@@ -1754,8 +1758,8 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uExposure.value=layer.kind==='fractal'&&(number(layer,'colorMode',0)===0||number(layer,'colorMix',1)===0)?1:number(layer,'exposure',1);
     u.uColorMode.value=base&&layer.kind==='fractal'&&number(layer,'colorMix',1)>0?number(layer,'colorMode',0):0;
     u.uColorSteps.value=number(layer,'colorSteps',6);u.uColorMix.value=number(layer,'colorMix',1);
-    u.uColorOffset.value=number(layer,'offset',0)+(layer.kind==='fractal'?Math.round(number(layer,'colorRun',0))*Math.max(1,Math.round(number(layer,'cycles',1)))*wrapped/TAU:0);
-    u.uLoopPhase.value=wrapped;
+    u.uColorOffset.value=number(layer,'offset',0)+(layer.kind==='fractal'?Math.round(number(layer,'colorRun',0))*Math.max(1,Math.round(number(layer,'cycles',1)))*clocked(layer,'src',wrapped)/TAU:0);
+    u.uLoopPhase.value=clocked(layer,'flat',wrapped);
     const gradeColors=u.uGradePalette.value as THREE.Color[];
     for(let i=0;i<6;i++)gradeColors[i].set(layer.palette[i]??DEFAULT_PALETTE[i]);
     u.uMask.value = this.fallback;
@@ -1821,7 +1825,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uBendScale.value = number(layer, 'bendScale', 3);
     (u.uBendDirection.value as THREE.Vector2).set(Math.cos(angle), Math.sin(angle));
     // Whole cycles only, so the loop closes.
-    u.uBendTurn.value = Math.round(number(layer, 'bendCycles', 1)) * phase;
+    u.uBendTurn.value = Math.round(number(layer, 'bendCycles', 1)) * clocked(layer, 'warp', phase);
     u.uBendDetail.value = Math.round(number(layer, 'bendDetail', 3));
     u.uBendFalloff.value = number(layer, 'bendFalloff', .5); u.uBendChroma.value = number(layer, 'bendChroma', 0);
     u.uBendCount.value = points.length;
@@ -1831,7 +1835,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uLiquidSteps.value = Math.min(16, Math.max(1, Math.round(number(layer, 'liquidSteps', 6))));
     u.uLiquidDetail.value = Math.min(5, Math.max(1, Math.round(number(layer, 'liquidDetail', 3))));
     // Whole cycles only, so the loop closes.
-    u.uLiquidTurn.value = Math.round(number(layer, 'liquidCycles', 1)) * phase;
+    u.uLiquidTurn.value = Math.round(number(layer, 'liquidCycles', 1)) * clocked(layer, 'liquid', phase);
     // The trail control belongs to Flow, so a value left from Flow never shows on another style.
     u.uLiquidTrail.value = style === 1 ? number(layer, 'liquidTrail', 0) : 0;
     u.uLiquidChroma.value = number(layer, 'liquidChroma', 0);
@@ -1849,11 +1853,11 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     u.uPolarTwist.value = number(layer, 'polarTwist', 0);
     u.uPolarRepeats.value = Math.max(1, Math.round(number(layer, 'polarRepeats', 1)));
     // The tunnel repeats every two pictures, so whole journeys only and the loop closes.
-    u.uPolarTravel.value = Math.round(number(layer, 'polarTravel', 1)) * phase / Math.PI;
+    u.uPolarTravel.value = Math.round(number(layer, 'polarTravel', 1)) * clocked(layer, 'polar', phase) / Math.PI;
     u.uMirrorAmount.value = mirror; u.uMirrorMode.value = Math.round(number(layer, 'mirrorMode', 0));
     u.uMirrorSegments.value = Math.max(2, Math.round(number(layer, 'mirrorSegments', 6)));
     // Whole turns only, so the loop closes.
-    u.uMirrorTurn.value = number(layer, 'mirrorAngle', 0) * Math.PI / 180 + Math.round(number(layer, 'mirrorTurns', 0)) * phase;
+    u.uMirrorTurn.value = number(layer, 'mirrorAngle', 0) * Math.PI / 180 + Math.round(number(layer, 'mirrorTurns', 0)) * clocked(layer, 'mirror', phase);
     // Mirror and Polar pivot on the layer, so a moved picture stays in view.
     const pose = layerWarpView(layer.transform, width / height), picture = warpPicture(layer, width, height);
     (u.uLayerView.value as THREE.Matrix3).copy(pose.view); (u.uLayerInverse.value as THREE.Matrix3).copy(pose.inverse);
@@ -1948,7 +1952,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     // Gradient Map: a whole number of cycles, so the loop closes. The shift is
     // in half periods of the fold (see foldTone), so offset 1 is a full turn.
     u.uGradMix.value = mix; u.uGradMidpoint.value = safeMidpoint(number(layer, 'gradMidpoint', .5));
-    u.uGradShift.value = 2 * (number(layer, 'gradOffset', 0) + Math.round(number(layer, 'gradCycles', 0)) * phase / TAU);
+    u.uGradShift.value = 2 * (number(layer, 'gradOffset', 0) + Math.round(number(layer, 'gradCycles', 0)) * clocked(layer, 'gradient', phase) / TAU);
     u.uGradKeep.value = number(layer, 'gradKeep', 0);
     const stops = gradientStops(Math.round(number(layer, 'gradPalette', 0)), layer.palette), colours = u.uGradStops.value as THREE.Color[];
     u.uGradRepeat.value = Math.max(1, Math.round(number(layer, 'gradRepeat', 1)));
@@ -1986,18 +1990,18 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   /** The effects of ./extras, in their own order. An animated amount can rest at zero, where there is nothing to do. */
   private extraSource(extras: ReturnType<typeof activeExtras>, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
     for (const e of extras) if ((layer.params[e.keys[0]] ?? 0) > 0)
-      source = this.extra(e.id).render({ source, p: layer.params, palette: layer.palette, phase, width, height, draw: (m, t) => this.draw(m, t) });
+      source = this.extra(e.id).render({ source, p: layer.params, palette: layer.palette, phase: clocked(layer, e.id, phase), width, height, draw: (m, t) => this.draw(m, t) });
     return source;
   }
 
   /** Depth, Raster lines, Point cloud, Neon trails, then Light rays: on the layer's own colours, before anything rebuilds it from cells or damages its signal. */
   private depthSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
     const pass = this.depth ??= new DepthPass(), draw = (m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget) => this.draw(m, t);
-    if (popActive(original)) source = pass.renderPop(source, layer.params, phase, width, height, draw);
-    if (rasterActive(original)) source = pass.renderRaster(source, layer.params, layer.palette, phase, width, height, this.renderer, draw);
-    if (pointsActive(original)) source = this.spill('cloud', pass.renderCloud(source, layer.params, layer.palette, phase, width, height, this.renderer, draw), Math.min(1, layer.params.pointsAmount ?? 0) * (layer.params.pointsGlow ?? .4), .4, width, height);
-    if (neonActive(original)) source = this.spill('neon', (this.neon ??= new NeonPass()).render(source, layer.params, layer.palette, phase, width, height, draw), Math.min(1, layer.params.neonAmount ?? 0) * (layer.params.neonGlow ?? .45), .4, width, height);
-    return raysActive(original) ? pass.renderRays(source, layer.params, phase, width, height, draw) : source;
+    if (popActive(original)) source = pass.renderPop(source, layer.params, clocked(layer, 'pop', phase), width, height, draw);
+    if (rasterActive(original)) source = pass.renderRaster(source, layer.params, layer.palette, clocked(layer, 'raster', phase), width, height, this.renderer, draw);
+    if (pointsActive(original)) source = this.spill('cloud', pass.renderCloud(source, layer.params, layer.palette, clocked(layer, 'cloud', phase), width, height, this.renderer, draw), Math.min(1, layer.params.pointsAmount ?? 0) * (layer.params.pointsGlow ?? .4), .4, width, height);
+    if (neonActive(original)) source = this.spill('neon', (this.neon ??= new NeonPass()).render(source, layer.params, layer.palette, clocked(layer, 'neon', phase), width, height, draw), Math.min(1, layer.params.neonAmount ?? 0) * (layer.params.neonGlow ?? .45), .4, width, height);
+    return raysActive(original) ? pass.renderRays(source, layer.params, clocked(layer, 'rays', phase), width, height, draw) : source;
   }
 
   /**
@@ -2008,6 +2012,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    * a 1080-line frame.
    */
   sortSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    phase = clocked(layer, 'sort', phase);
     if (!sortActive(original)) return source;
     // A modulated amount can rest at zero, where there is nothing to do.
     const amount = Math.min(1, Math.max(0, number(layer, 'sortAmount', 0)));
@@ -2118,6 +2123,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    * 1080-line frame and fixed to the frame, so previews and 4K exports match.
    */
   tileSource(original: Layer, layer: Layer, source: THREE.Texture, phase: number, width: number, height: number): THREE.Texture {
+    phase = clocked(layer, 'chars', phase);
     if (!tilesActive(original)) return source;
     // A modulated amount can rest at zero, where there is nothing to do.
     const amount = (key: string) => Math.min(1, Math.max(0, number(layer, key, 0)));
@@ -2250,7 +2256,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       u.uSeed.value = seed; u.uFrame.value = frame; u.uAmount.value = mix;
       const within = (key: string, low: number, high: number, fallback: number) => Math.min(high, Math.max(low, number(layer, key, fallback)));
       if (stage === 'databend') {
-        u.uPhase.value = phase; u.uFrames.value = frames;
+        u.uPhase.value = clocked(layer, 'databend', phase); u.uFrame.value = loopFrame(u.uPhase.value, frames); u.uFrames.value = frames;
         u.uMode.value = Math.round(within('databendMode', 0, 5, 0)); u.uAxis.value = Math.round(within('databendAxis', 0, 2, 2));
         u.uDistance.value = within('databendDistance', 1, 960, 120); u.uRepeats.value = Math.round(within('databendRepeats', 1, 8, 4));
         u.uFeedback.value = within('databendFeedback', 0, .95, .55); u.uSplit.value = amount('databendSplit'); u.uDepth.value = amount('databendDepth');
@@ -2258,7 +2264,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
         // Whole cycles only, so the loop closes.
         u.uCycles.value = Math.round(within('databendCycles', 0, 16, 1));
       } else if (stage === 'vhs') {
-        u.uPhase.value = phase; u.uFrames.value = frames;
+        u.uPhase.value = clocked(layer, 'vhs', phase); u.uFrames.value = frames;
         u.uTracking.value = amount('vhsTracking'); u.uBleed.value = amount('vhsBleed'); u.uNoise.value = amount('vhsNoise');
         u.uHead.value = amount('vhsHeadSwitch'); u.uAge.value = amount('vhsAge');
         // Whole passes only, so the loop closes.
@@ -2415,6 +2421,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const u = this.composite.uniforms, on = printActive(original) && number(layer, 'printMix', 0) > 0;
     u.uPrintOn.value = Number(on);
     if (!on) return;
+    loopPhase = clocked(layer, 'print', loopPhase);
     const screen = printUniforms(layer, loopPhase);
     u.uPrintCells.value = screen.cells; u.uPrintAngles.value = screen.angles; u.uPrintOffset.value = screen.scroll;
     // Shimmer moves the threshold pattern by whole cells once per loop frame.

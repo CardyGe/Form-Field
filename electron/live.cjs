@@ -12,6 +12,8 @@ function allowPermission(permission, details, isOurWindow, isStudioWindow = fals
   if (permission === 'media' && Array.isArray(types) && types.length === 1 && types[0] === 'video') return true;
   // Sound and MIDI for the reactivity engine, which listens in the studio window only.
   if (isStudioWindow !== true) return false;
+  // Asking for this Mac's own sound. displayMedia() below decides what is given.
+  if (permission === 'display-capture') return true;
   if (permission === 'media') return Array.isArray(types) && types.length === 1 && types[0] === 'audio';
   // Chromium labels the first permission request midiSysex even for requestMIDIAccess({ sysex: false }).
   // Allow that request in the studio's top-level document. The app asks for basic MIDI only.
@@ -33,7 +35,12 @@ function allowPermissionCheck(permission, details, isOurWindow, isStudioWindow =
   if (isOurWindow !== true) return false;
   if (permission === 'media' && details?.mediaType === 'video') return true;
   if (isStudioWindow !== true) return false;
-  return (permission === 'media' && details?.mediaType === 'audio') || permission === 'midi';
+  return (permission === 'media' && details?.mediaType === 'audio') || permission === 'display-capture' || permission === 'midi';
+}
+
+/** What the page gets when it asks to capture this Mac: its sound, for the studio window only. Never the screen. */
+function displayMedia(request, isStudioWindow) {
+  return isStudioWindow === true && request?.audioRequested === true && request.videoRequested !== true ? { audio: 'loopback' } : {};
 }
 
 /** Asks macOS for the microphone the first time only, for the reactivity engine. */
@@ -133,6 +140,8 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
   handle('saveSettings', settings => queued(() => saveSettings(settingsFile, settings)));
   handle('cameraAccess', () => ensureCameraAccess(systemPreferences));
   handle('microphoneAccess', () => ensureMicrophoneAccess(systemPreferences));
+  // Running anything as if the operator had clicked lets the page ask for the computer's sound for a few seconds.
+  handle('computerSound', async () => { await studio()?.webContents.executeJavaScript('0', true); });
   handle('displays', () => {
     const primary = screen.getPrimaryDisplay().id;
     return screen.getAllDisplays().map((display, index) => ({ id: display.id, primary: display.id === primary,
@@ -188,4 +197,4 @@ function setupLive({ BrowserWindow, ipcMain, screen, systemPreferences, powerSav
     studioReloaded: tellReloaded };
 }
 
-module.exports = { isCameraWindow, allowPermission, allowPermissionCheck, ensureCameraAccess, ensureMicrophoneAccess, loadSettings, saveSettings, acceptMessage, acceptState, acceptPreview, pickDisplay, setupLive };
+module.exports = { displayMedia, isCameraWindow, allowPermission, allowPermissionCheck, ensureCameraAccess, ensureMicrophoneAccess, loadSettings, saveSettings, acceptMessage, acceptState, acceptPreview, pickDisplay, setupLive };

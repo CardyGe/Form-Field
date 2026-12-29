@@ -101,6 +101,7 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     saveSettings: settings => invoke('live:saveSettings', settings),
     cameraAccess: () => invoke('live:cameraAccess'),
     microphoneAccess: () => invoke('live:microphoneAccess'),
+    computerSound: () => invoke('live:computerSound'),
     displays: () => invoke('live:displays'),
     openOutput: displayId => invoke('live:openOutput', displayId),
     closeOutput: () => invoke('live:closeOutput'),

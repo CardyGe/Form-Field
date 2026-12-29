@@ -4,6 +4,7 @@
  * right, and nothing that was there moves.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { CLOCKS } from '../../core/clocks';
 import { MERIDIAN_CHOICES } from '../../meridian/panel';
 import { asleep, deviceDefinitions, dialsOf, readSetting, type DeviceId, type DialSets } from '../../rack/dials';
 import { keyOf } from '../../rack/groups';
@@ -38,7 +39,7 @@ export interface RailDeviceProps {
   amount?: { d: ParameterDefinition; usual: number };
   pick?: { now: number; dialOf(key: string): number | null; choose(key: string): void };
   tools?: DeviceTools; edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void; animate?(key: string): void; readOnly?(d: ParameterDefinition): boolean; /** What a screen says beside a setting, as Map does of one that is animated in Create. */ rowExtra?(d: ParameterDefinition): ReactNode; /** What Solo does here. */ soloTitle?: string;
-  onSelect(): void; onName(): void; onAll(on: boolean): void; /** How wide its menus run in a rack of six rows, of seven, and so on. */ onWide(widths: number[]): void; onAssign(key: string): void; onGrab?(e: PointerEvent): void; onNudge?(by: -1 | 1): void; onMenu(x: number, y: number): void;
+  onSelect(): void; onName(): void; onAll(on: boolean): void; /** How wide its menus run in a rack of six rows, of seven, and so on. */ onWide(widths: number[]): void; onAssign(key: string): void; onGrab?(e: PointerEvent): void; onNudge?(by: -1 | 1): void; /** What it keeps time with, where that can be chosen. */ clock?: { input?: string; /** It waits for hits, and no sound input is chosen. */ waiting: boolean; choose(x: number, y: number): void }; onMenu(x: number, y: number): void;
 }
 const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches('input:not([type=range], [type=checkbox], [type=color]), select, textarea') || t.isContentEditable);
 /** The narrowest a picture gets with All open. */
@@ -46,7 +47,7 @@ export const FACE = RAIL.least;
 const SOMETHING = 'input, button, select, textarea, p, img';
 
 export function RailDevice(props: RailDeviceProps) {
-  const { id, name, layer, sets, effect, columns, waiting, under = [], shown, extra, face, picture, besides = false, glide, open, all, column, width, high, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onWide, onAssign, onGrab, onNudge, onMenu } = props;
+  const { id, name, layer, sets, effect, columns, waiting, under = [], shown, extra, face, picture, besides = false, glide, open, all, column, width, high, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onWide, onAssign, onGrab, onNudge, clock, onMenu } = props, timed = CLOCKS.find(([input]) => input === clock?.input);
   const defs = deviceDefinitions(layer, id), byKey = useMemo(() => new Map(defs.map(d => [d.key, d])), [layer.kind, defs.map(d => d.key).join()]), meridian = id === 'src' && layer.kind === 'meridian', src = id === 'src';
   const slots = useRef(new Map<string, HTMLElement>()), [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set());
   const slot = useCallback((key: string) => { let el = slots.current.get(key); if (!el) { el = document.createElement('div'); el.className = 'rl-slot'; slots.current.set(key, el); } return el; }, []);
@@ -154,6 +155,7 @@ export function RailDevice(props: RailDeviceProps) {
       {!open && amount && <><div className="rk-upright" onMouseDownCapture={e => { if (e.detail === 1) pressed.current = value; }}><Slider definition={amount.d} value={value} usual={amount.usual} read={unitsOf(amount.d).show(value)} label={`${name} amount`} disabled={held || readOnly?.(amount.d)} title={held ? 'Moving by itself now' : 'Drag up or down · double-click for its usual amount, or for 0'} onChange={setAmount} onDoubleClick={() => { onStart(); setAmount(pressed.current ? 0 : amount.usual); onEnd(); }} onStart={onStart} onEnd={onEnd} /></div>
         <output>{moving ? <Icon name="wave" size={12} /> : Math.round(value / amount.d.max * 100)}</output></>}
       {open && more && <button type="button" className={`rk-more${changed ? ' changed' : ''}`} aria-pressed={all} aria-label={all ? `Show ${name} small` : `Every setting of ${name}`} title={all ? 'Show less' : hidden.length ? `${hidden.length} more setting${hidden.length > 1 ? 's' : ''}${changed ? ', some of them changed' : ''}` : 'Show more'} onClick={() => onAll(!all)}><Icon name="expand" size={14} /></button>}
+      {clock && <button type="button" className={`rl-clock${timed ? ' on' : ''}${clock.waiting ? ' waiting' : ''}`} aria-label={`${name} keeps time with: ${timed?.[1] ?? 'Loop'}`} aria-haspopup="menu" title={clock.waiting ? `Moves on: ${timed![1]}. Waiting for sound: choose an input in the top bar` : timed ? `Moves on: ${timed[1]}` : 'Moves with the loop. Press for the tempo or the sound'} onClick={e => { const box = e.currentTarget.getBoundingClientRect(); clock.choose(box.left, box.top - 4); }}>{timed ? timed[2] : <Icon name="clock" size={14} />}</button>}
       {open && <button type="button" className="rl-dots" aria-label={`${name}: more`} aria-haspopup="menu" title="More" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); onMenu(box.left, box.top - 4); }}><Icon name="more" size={14} /></button>}
       {tools && <button type="button" className="rl-solo" aria-pressed={soloed} aria-label={`Solo ${name}`} title={`${soloTitle} · S`} onClick={tools.solo}>S</button>}
     </header>

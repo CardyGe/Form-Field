@@ -6,7 +6,7 @@ import type { Layer, ParameterDefinition } from '../shared/types';
 import { readParameterDefinitions, visibleParameterDefinitions } from './project';
 
 /** Whole numbers that are sliders and that other settings wait on. Any other whole number something waits on is a menu. */
-const COUNTS = new Set(('patLayers lampCopies agateEyes barSteps eyeRows infLamps medusaCount swarmMorphs afterCrew laceGrows critBars traces sculptCopies ' +
+const COUNTS = new Set(('patLayers lampCopies agateEyes barSteps eyeRows infLamps medusaCount swarmMorphs afterCrew laceGrows critBars strokeBars danceBars danceEchoes traces sculptCopies ' +
   'sortSwing shatterHits domeHits punchHits charSwaps').split(' '));
 
 /** The layer as it is, and with every slider low, between and high: what any of these shows, a slider can bring up. */

@@ -3,9 +3,13 @@
  * instrument, its effects in the order they work, and what they end in. Camera and Map add devices of their own at either end.
  * Every one of them fits side by side: what there is no room for folds to its rail, which still has its name, its light and its amount.
  */
+import { CLOCKS, canClock, clockLink, clockOf, clockTarget } from '../../core/clocks';
+import { setLayerLink } from '../../core/layer-links';
+import { RATES } from '../../rack/units';
+import { loadPrefs, reactivity } from '../../react/engine';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { withOrder } from '../../core/effect-order';
-import { LAYER_SETTINGS, deviceDefinitions, deviceOfKey, dialsOf, effectOf, setName, type DeviceId, type Dial, type DialSets } from '../../rack/dials';
+import { LAYER_SETTINGS, asleep, deviceDefinitions, deviceOfKey, dialsOf, effectOf, setName, type DeviceId, type Dial, type DialSets } from '../../rack/dials';
 import { createEffects, rackEffects } from '../../rack/knobs';
 import { COLUMNS, NO_PINS, ROWS, effectColumns, flowWaiting, keysIn, mainPlaces, waitingGroups } from '../../rack/rail';
 import { dropPlace, mostRows, RAIL, railRoom, wholeRoom, type RoomDevice, type Whole } from '../../rack/room';
@@ -18,6 +22,7 @@ import { EffectSettings } from '../EffectSettings';
 import { canMove, placeFinishEffect, copyFinishEffects, finishAmount, isMuted, moveFinishEffect, muteFinishEffect, finishRackEffects, pasteFinishEffects, removeFinishEffect, setFinishEffectsOn, resetFinishEffect, toggleFinishEffect, finishEffectOn, varyFinishEffect, type FinishEffect } from '../finish-rack';
 import { faceOf } from './device-look';
 import { useGlide } from './glide';
+import { useEngineTicks } from '../shell/Clock';
 import type { FinishPanel } from '../FinishControls';
 import { Icon, MotionRows, SwatchPalette } from '../LayerControls';
 import { SoundRows } from '../SoundLink';
@@ -211,6 +216,16 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     vary: () => { const [seed] = crypto.getRandomValues(new Uint32Array(1)); onStart(); mutedView(layer, item, edit).edit(l => varyFinishEffect(l, item, definitions, seed, d => readOnly?.(d) ?? false)); onEnd(); },
     reset: () => act(l => resetFinishEffect(l, item, definitions)),
   });
+  const [noInput, setNoInput] = useState(() => loadPrefs().audioDevice === null);
+  useEngineTicks(engine => setNoInput((engine?.prefs ?? loadPrefs()).audioDevice === null));
+  /** What keeps an instrument or an effect in time. Every device: the ones that can take it. */
+  const clockable = [...source ? ['src'] : [], ...effects.map(e => e.id)].filter(id => canClock(layer, id, id === 'src' ? [] : deviceDefinitions(layer, id).map(d => d.key).filter(key => !asleep(layer, id).has(key)), RATES));
+  const timeOf = (id: DeviceId) => !clockable.includes(id) || locked ? undefined : { input: clockOf(layer, id), waiting: noInput && /^(kick|snare|hat)\./.test(clockOf(layer, id) ?? ''), choose: (x: number, y: number) => {
+    const now = clockOf(layer, id), put = (ids: readonly DeviceId[], input?: string) => { if (input) reactivity(); act(l => ids.reduce((to, device) => setLayerLink(to, clockTarget(device), input ? clockLink(crypto.randomUUID(), device, input) : null), l)); };
+    const item = ([input, label]: readonly [string, string, string]): MenuEntry => ({ kind: 'item', label, checked: now === input, onSelect: () => put([id], input) });
+    setMenu({ x, y, label: `${nameOf(id)} keeps time with`, entries: [{ kind: 'item', label: 'Loop', checked: !now, onSelect: () => put([id]) }, { kind: 'separator' }, ...CLOCKS.filter(([input]) => input.startsWith('tempo.')).map(item), { kind: 'separator' }, ...CLOCKS.filter(([input]) => !input.startsWith('tempo.')).map(item),
+      ...clockable.length > 1 ? [{ kind: 'separator' as const }, { kind: 'item' as const, label: 'Same for every device', disabled: clockable.every(other => clockOf(layer, other) === now), onSelect: () => put(clockable, now) }] : []] });
+  } };
   const deviceMenu = (item: FinishEffect, x: number, y: number) => { const t = toolsOf(item), list = effects.filter(canMove), i = list.indexOf(item); setMenu({ x, y, label: item.label, entries: [
     { kind: 'item', label: 'Mute', shortcut: 'M', checked: isMuted(layer, item), onSelect: t.mute }, { kind: 'item', label: 'Solo', shortcut: 'S', checked: soloedOf(item), onSelect: t.solo },
     { kind: 'separator' }, { kind: 'item', label: 'Vary', onSelect: t.vary }, { kind: 'item', label: 'Back to usual', onSelect: t.reset }, { kind: 'item', label: 'Swap', onSelect: t.swap },
@@ -281,9 +296,9 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     return <SwatchPalette.Provider value={layer.palette}><section ref={root} className={`rl-rack${glide ? ' glide' : ''}${whole?.alone ? ' alone' : ''}`} aria-label="Devices" id="device-rack" style={{ height: RAIL.height + 4 + (rows - ROWS) * RAIL.row }} onTransitionEnd={e => { if (e.propertyName === 'width' && (e.target as Element).matches('.rl')) setStill(n => n + 1); }}>
       {dialBox && played && <DialBox away={noDials} layer={layer} device={mapped} plain={specs.get(mapped)} title={nameOf(mapped)} sets={sets} mapping={mapping} onMapping={setMapping} edit={edit} onStart={onStart} onEnd={onEnd} rail={{ target, own: ownDials, now: key => sound?.link(key)?.on ? sound.value(key) : motion?.value?.(key) }} />}
       {before.map(panel)}
-      {source && <RailDevice {...railed('src')} columns={main} waiting={all === 'src' ? flow!.waiting : waits} under={all === 'src' ? flow!.under : undefined} shown={main.length} besides={fits.options && !all} face={fits.faces.has('src') && !all} picture={pictureOf('src')} onMenu={sourceMenu}>{source}</RailDevice>}
+      {source && <RailDevice {...railed('src')} columns={main} waiting={all === 'src' ? flow!.waiting : waits} under={all === 'src' ? flow!.under : undefined} shown={main.length} besides={fits.options && !all} face={fits.faces.has('src') && !all} picture={pictureOf('src')} clock={timeOf('src')} onMenu={sourceMenu}>{source}</RailDevice>}
       {parts.length > 0 && <div className={`rl-effects${fits.scrolls ? ' scrolls' : ''}`}>{parts.map(({ item, columns, groups, face }) => { const muted = isMuted(layer, item), view = muted ? mutedView(layer, item, edit) : { layer, edit }, amount = finishAmount(item), d = amount && definitions.find(x => x.key === amount.key);
-        return <RailDevice key={item.id} {...railed(item.id)} effect={item} columns={columns} waiting={all === item.id ? flow!.waiting : flowWaiting(groups)} under={all === item.id ? flow!.under : undefined} shown={1 + Number(fits.two.has(item.id))} face={fits.faces.has(item.id) && !all} picture={face} muted={muted} soloed={soloedOf(item)} dimmed={!!solo && solo.effect !== item.id} swapping={swapping === item.id} amount={amount && d ? { d, usual: amount.usual } : undefined} tools={toolsOf(item)}
+        return <RailDevice key={item.id} {...railed(item.id)} effect={item} columns={columns} waiting={all === item.id ? flow!.waiting : flowWaiting(groups)} under={all === item.id ? flow!.under : undefined} shown={1 + Number(fits.two.has(item.id))} face={fits.faces.has(item.id) && !all} picture={face} muted={muted} soloed={soloedOf(item)} dimmed={!!solo && solo.effect !== item.id} swapping={swapping === item.id} amount={amount && d ? { d, usual: amount.usual } : undefined} tools={toolsOf(item)} clock={timeOf(item.id)}
           onGrab={canMove(item) && !locked ? e => grab(e, item) : undefined} onNudge={canMove(item) && !locked ? by => nudge(item, by) : undefined} onMenu={(x, y) => { selectDevice(item.id); deviceMenu(item, x, y); }}>
           <EffectSettings item={item} {...view} definitions={definitions} extra={extra} readOnly={readOnly} animate={animate} onStart={onStart} onEnd={onEnd} hasLayerBelow={hasLayerBelow} loopSeconds={loopSeconds} /></RailDevice>; })}</div>}
       {chain && add}
