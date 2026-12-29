@@ -37,7 +37,7 @@ const RECIPES = {
   track: { trackAmount: 1, trackCount: 3, trackSize: .8, trackWidth: 5, trackText: 0, trackLinks: 1 }, punch: { punchAmount: 1, punchHits: 0, punchZoom: .8, punchShake: .5, punchBlur: 1, punchSplit: 1 },
   aura: { auraAmount: 1, auraGap: .07, auraWidth: 5, auraFrom: .5 },
   laser: { laserAmount: 1, laserCount: 9, laserWidth: 7, laserLight: 1.5, laserPicture: .25 },
-  spark: { sparkAmount: 1, sparkSize: 14, sparkMany: 3, sparkTail: .6, sparkPicture: .3 },
+  spark: { sparkAmount: 1, sparkSize: 9, sparkMany: 4, sparkTail: 1, sparkPicture: .3 },
   vapour: { vapourAmount: 1, vapourLength: .8, vapourPicture: .3, vapourLight: 1.5 },
   scan: { scanAmount: 1, scanTrail: .5, scanWidth: 7, scanWires: 1, scanForm: 2 },
   blob: { blobAmount: 1, blobCount: 5, blobSize: .6, blobShine: 1 },
