@@ -151,7 +151,8 @@ export function graphicVisibleKeys({ style, variant, fill, sweep, patMade = 0, p
   }
   if (style === 4) {
     if (variant !== 1) {keys.delete('direction');keys.delete('bias');}
-    if (variant !== 3) {keys.delete('innerRadius');keys.delete('ringWidth');}
+    // The ring is cut in the flat picture only.
+    if (variant !== 3 || patLayout > 0) {keys.delete('innerRadius');keys.delete('ringWidth');}
     keys.delete('turns');
   }
   return keys;
