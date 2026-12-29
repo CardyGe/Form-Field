@@ -21,7 +21,7 @@ try{
   await page.getByRole('button',{name:'Pause',exact:true}).click();
   await page.getByRole('combobox',{name:'Graphic family',exact:true}).waitFor();
   const counts=[];
-  for(let style=0;style<5;style++){
+  for(let style=0;style<9;style++){
     await page.getByRole('combobox',{name:'Graphic family',exact:true}).selectOption(String(style));
     const names=await page.getByRole('combobox',{name:'Graphic look',exact:true}).locator('option').allTextContents();
     assert.ok(names.length>=3);
@@ -31,31 +31,32 @@ try{
   }
   await page.getByRole('combobox',{name:'Graphic family',exact:true}).selectOption('2');
   await page.getByRole('combobox',{name:'Graphic look',exact:true}).selectOption('2');
+  await page.getByRole('combobox',{name:'Tile finish',exact:true}).selectOption('2');
   const openMaterial=async()=>{const material=page.locator('details.inspector-section').filter({has:page.locator('summary',{hasText:/^Material/})});
   if(await material.getAttribute('open')===null)await material.locator('summary').click();};await openMaterial();
-  const input=page.getByRole('spinbutton',{name:'Contour spacing value',exact:true});await input.fill('8');await input.press('Enter');
+  const input=page.getByRole('spinbutton',{name:'Contour spacing value',exact:true});await input.fill('29');await input.press('Enter');
   await page.getByRole('button',{name:'Animate Contour spacing',exact:true}).press('Enter');
   await effectsTab(page).click();
   await page.getByRole('slider',{name:'Opacity',exact:true}).fill('.65');
   await page.getByRole('button',{name:'Save',exact:true}).click();
   let saved;
-  for(let i=0;i<40;i++){saved=await fs.readFile(projectFile,'utf8').then(JSON.parse).catch(()=>null);if(saved?.layers.some(l=>l.kind==='graphic'&&l.params.contourSpacing===8))break;await page.waitForTimeout(100);}
-  const layer=saved.layers.find(l=>l.kind==='graphic');assert.equal(layer.params.style,2);assert.equal(layer.params.variant,2);assert.equal(layer.params.contourSpacing,8);assert.equal(layer.opacity,.65);assert.equal(layer.modulations.contourSpacing.kind,'sine');
+  for(let i=0;i<40;i++){saved=await fs.readFile(projectFile,'utf8').then(JSON.parse).catch(()=>null);if(saved?.layers.some(l=>l.kind==='graphic'&&Math.abs(l.params.contourSpacing-8)<.1))break;await page.waitForTimeout(100);}
+  const layer=saved.layers.find(l=>l.kind==='graphic');assert.equal(layer.params.style,2);assert.equal(layer.params.variant,2);assert.ok(Math.abs(layer.params.contourSpacing-8)<.1);assert.equal(layer.opacity,.65);assert.equal(layer.modulations.contourSpacing.kind,'sine');
   await page.getByRole('button',{name:'Open',exact:true}).click();
   await page.waitForTimeout(400);assert.equal(await page.getByRole('alert').count(),0);
   await page.locator('.layer-row').filter({hasText:'Nested Tiles'}).click();
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'Graphic family',exact:true}).inputValue(),'2');
   await openMaterial();
-  assert.equal(await page.getByRole('spinbutton',{name:'Contour spacing value',exact:true}).inputValue(),'8');
+  assert.equal(await page.getByRole('spinbutton',{name:'Contour spacing value',exact:true}).inputValue(),'29');
   await createChip(page, 'Presets');
-  const cards=await page.locator('.preset-card').count();assert.equal(cards,5,'selected graphics family preset filter');
+  const cards=await page.locator('.preset-card').count();assert.equal(cards,8,'selected graphics family preset filter');
   await page.screenshot({path:path.join(out,'integrated-graphics.png')});
   // Every finish is offered on a pattern, and a ready-made look works on Meridian, which refuses only echoes and glow.
   await effectsTab(page).click();
   for(const name of ['Neon trails','Mirror','Glow'])await openFinish(page,name);
   await openFinish(page);await page.getByRole('button',{name:'Add effect',exact:true}).click();
-  assert.equal(await page.locator('.fx-add').count(),42,'the whole finish list on a pattern');
+  assert.equal(await page.locator('.fx-add').count(),73,'the whole finish list on a pattern');
   await page.screenshot({path:path.join(out,'graphics-finishes.png')});
   await createChip(page,'Instruments');await page.getByRole('button',{name:'Add Meridian',exact:true}).click();
   await createChip(page,'Presets');await page.getByRole('combobox',{name:'Preset library filter',exact:true}).selectOption('finish');

@@ -548,6 +548,19 @@ A field of ringed flowers in two inks of light that add up where they meet.
 - **Looks:** Two Inks, Close Up, Reef, Falling Out of Step, Black and White, Gold Coins, Fly Agaric, Sea of Eyes, Star Carpet, Heart Field, Minster Glass, Whirlpool, Patchwork, Satin, Giants and Shell Dome.
 - **Controls:** *Shape* is the outline the rings follow: Round, Stars, Squares, Hearts, Swirls or Mixed. *Layout* lays the flowers on a flat field, a dome, two domes or a whirl, and *Fly* carries you through. *Rings* is the one to play. *Sizes* sets giants among tiny ones, and *Relief* turns the flat ink into swollen satin with a light going round it. *Build* starts the loop with every flower alike and lets them grow apart; *Swell* sends waves through the field; *Two inks* moves the colours apart.
 
+## Graphic Patterns
+
+Nine families: Pillars, Circle blooms, Packed tiles, Spiral forms, Circuit paths, Scales, Weave, Cut shapes and Petals, with 56 looks.
+
+- **Made of** is what the shapes are: flat colour, gloss, plaster, gold, stained glass, cut paper or neon. A light goes round them once a loop. **Original** is the plain drawing older files were made with, and they open with it unchanged.
+- **Relief** rounds the shapes. **Lift** raises them off what is behind and lengthens their shadows.
+- **Layers in each shape** stacks smaller copies inside every shape; **Layer ripple** makes them spread and gather in a wave.
+- **Colour mix** goes from one run of colour over the whole pattern to a colour of its own for every shape.
+- **Layout** bends the pattern round a tunnel, two centres, a spiral, a mirrored wheel, or a floor and ceiling. **Fly per loop** takes you through it.
+- **Openings per loop** keeps a Petals flower opening for ever; below zero it closes.
+
+The three cell-wave looks (Mint / Magenta, Cross Current, Glass Ripple) keep their own light and take only the layouts.
+
 ## Op Fold
 
 Stripes, checks, arches, triangles, dots, waves, stars, eyes, cubes, basket weave and spirals on paper that folds into itself again and again.
