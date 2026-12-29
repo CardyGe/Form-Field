@@ -1,3 +1,4 @@
+import { acceptGlide, startGlide } from '../core/glide';
 import { useEffect, useRef, useState } from 'react';
 import { keyOf } from '../commands/registry';
 import { MapCompositor, MAX_ARMED, type ShapeBlend, type SwapResult } from '../map/compositor';
@@ -73,6 +74,8 @@ export default function MapOutput() {
     let showAt = -Infinity, dragUntil = 0;
     let swapResults: SwapResult[] = [];
     const off = bridge.onMessage(message => {
+      const { type, glide } = message as { type?: unknown; glide?: unknown };
+      if (type === 'glide') { if (acceptGlide(glide)) startGlide(glide); return; }
       const kind = (message as { type?: string })?.type;
       const before = state.perform, wallBefore = state;
       state = applyMapMessage(state, shiftLaunch(message, -toSystemMs()));

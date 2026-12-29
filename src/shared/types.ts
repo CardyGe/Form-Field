@@ -216,7 +216,7 @@ export type OutputToStudio = { type: 'blackout-toggle' };
 export interface OutputHeld { blackout: boolean; flashGuard: boolean }
 
 /** Sent from the studio window to the artwork window. */
-export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'findWall' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
+export type LiveMessage = { type: 'settings'; settings: LiveSettings } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'glide'; glide: import('../core/glide').Glide } | { type: 'clear' } | { type: 'retry' } | { type: 'captureRoom' } | { type: 'findWall' } | { type: 'signals'; signals: Record<string, number> } | { type: 'installation'; autopilot: boolean; everyBeats: number };
 /** What the artwork window reports: its camera, and person finding when the look uses it. */
 export type LiveReport = SourceState & { people?: PeopleStatus; roomCaptured?: boolean; /** Reverse: what the last search for the wall found, sent once. */ wall?: import('../live/wall-find').WallResult; /** Refreshes missed in the last second, and whether the flash limiter dimmed the picture in it. */ dropped?: number; dimmed?: boolean; /** Meridian Live: words and counts, never a picture. */ meridian?: { status: string; bodies: number; limiterOn: boolean; limiterError: string | null; qualityReduced?: boolean } };
 /** Installation mode's saved settings, as the main process validates them. */
@@ -271,7 +271,7 @@ export interface LiveBridge {
 export interface MixPlay { hands: import('../mix/mix').Hands; style: import('../mix/mix').BlendStyle; follow: boolean }
 /** Sent from the studio window to the mix window. A deck goes over only when it changes. */
 export type MixMessage = { type: 'deck'; side: 0 | 1; project: Project | null } | { type: 'effects'; project: Project } | ({ type: 'play' } & MixPlay) | { type: 'phases'; phases: [number, number] } | { type: 'quality'; height: number }
-  | { type: 'signals'; signals: import('../react/signals').Signals } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean };
+  | { type: 'signals'; signals: import('../react/signals').Signals } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'glide'; glide: import('../core/glide').Glide };
 /** What the mix window reports once a second and when a deck changes. */
 export interface MixReport { failed: [string | null, string | null]; phases: [number, number]; dropped: number; dimmed: boolean }
 export interface MixBridge {

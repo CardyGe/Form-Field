@@ -132,6 +132,7 @@ function acceptMapMessage(value) {
     case 'identify': return idOrNull(value.shapeId);
     case 'crosshair': return idOrNull(value.shapeId) && (value.point === null || (plain(value.point) && finite(value.point.x) && finite(value.point.y)));
     case 'marks': return listOf(value.ids, MAX_SHAPES, id => typeof id === 'string') && Number.isInteger(value.ring) && (value.index === null || (Number.isInteger(value.index) && (value.index) >= 0));
+    case 'glide': return plain(value.glide) && within(value, SIGNALS_LIMIT); // its contents are checked where it is used
     case 'solo': return Array.isArray(value.ids) && value.ids.every(id => typeof id === 'string');
     case 'signals': return within(value, SIGNALS_LIMIT) && acceptSignals(value.signals);
     case 'fade': return finite(value.ms) && value.ms >= 0 && value.ms <= 30000;

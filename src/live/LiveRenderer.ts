@@ -5,6 +5,7 @@
  * advances tracking and the current look. Nothing here loops or can be seeked,
  * which is why it does not share StudioRenderer.
  */
+import { glided } from '../core/glide';
 import * as THREE from 'three';
 import { Passes } from './passes';
 import { capStep } from './maths';
@@ -269,7 +270,7 @@ export class LiveRenderer {
       const colours = effectsPalette(this.settings), palette = colours.join();
       const e = this.effects ??= { studio: new StudioRenderer(this.canvas, this.renderer), from: null, palette: '', project: null, part: null, mixed: null };
       if (e.from !== from || e.palette !== palette) { e.from = from; e.palette = palette; e.project = effectsProject(from, colours); }
-      const treated = e.studio.treat(e.project!, image, this.time % EFFECTS_LOOP / EFFECTS_LOOP * Math.PI * 2, this.width, this.height, { signals: this.heard, now: performance.now() });
+      const now = performance.now(), treated = e.studio.treat(glided(e.project!, now), image, this.time % EFFECTS_LOOP / EFFECTS_LOOP * Math.PI * 2, this.width, this.height, { signals: this.heard, now });
       if (!treated || from.on === 'all') return treated ?? image;
       e.part ??= this.passes.material(partFragment, { uPlain: { value: null }, uTreated: { value: null }, uPeople: { value: null }, uDepth: { value: null }, uReady: { value: 1 }, uOn: { value: 1 } });
       e.mixed ??= this.passes.target(this.width, this.height);

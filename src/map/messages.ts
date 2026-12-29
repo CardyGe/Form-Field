@@ -7,6 +7,7 @@ import { MAX_ID_LENGTH, MAX_SHAPES, usesLive, playedBy, type CurvePoint, type Po
 import { shapeValidity } from './outline';
 import { EMBER_SMOKE_INPUTS, usesEmberSmokeAudio } from '../react/ember-smoke';
 import { SPECTRUM_INPUTS, usesTunnelAudio } from '../react/tunnel-audio';
+import { acceptGlide, type Glide } from '../core/glide';
 import { acceptSignals, type Signals } from '../react/signals';
 import { wallGuardPolicy, type WallGuardPolicy } from '../meridian/wall-guard';
 import { ownCornersPinnable } from './placement';
@@ -27,6 +28,8 @@ export type MapMessage =
   | { type: 'master'; level: number }
   /** The wall's Output guard. Not saved: every launch starts with it off. */
   | { type: 'flashGuard'; on: boolean }
+  /** The next change of a look, on its way slowly. */
+  | { type: 'glide'; glide: Glide }
   | { type: 'testGrid'; on: boolean }
   | { type: 'freeze'; on: boolean }
   | { type: 'identify'; shapeId: string | null }
@@ -190,6 +193,7 @@ export function acceptMapMessage(value: unknown): value is MapMessage {
     case 'identify': return idOrNull(value.shapeId);
     case 'crosshair': return idOrNull(value.shapeId) && (value.point === null || (plain(value.point) && finite(value.point.x) && finite(value.point.y)));
     case 'marks': return listOf(value.ids, MAX_SHAPES, id => typeof id === 'string') && Number.isInteger(value.ring) && (value.index === null || (Number.isInteger(value.index) && (value.index as number) >= 0));
+    case 'glide': return acceptGlide(value.glide);
     case 'solo': return Array.isArray(value.ids) && value.ids.every(id => typeof id === 'string');
     case 'signals': return within(value, SIGNALS_LIMIT) && acceptSignals(value.signals);
     case 'fade': return finite(value.ms) && (value.ms as number) >= 0 && (value.ms as number) <= 30000;

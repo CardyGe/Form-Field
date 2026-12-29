@@ -78,6 +78,7 @@ export function applyMapMessage(state: WallState, value: unknown): WallState {
     case 'master': return isMasterLevel(message.level) ? { ...state, master: clampMaster(message.level) } : state;
     case 'blackout': return { ...state, options: { ...state.options, blackout: message.on } };
     case 'flashGuard': return { ...state, options: { ...state.options, flashGuard: message.on } };
+    case 'glide': return state; // the page takes it itself: it says how to draw, not what
     case 'testGrid': return { ...state, options: { ...state.options, testGrid: message.on } };
     case 'identify': return { ...state, options: { ...state.options, identifyId: message.shapeId } };
     case 'crosshair': return state.perform.active ? state : { ...state, options: { ...state.options, crosshair: message.point, selectedId: message.shapeId } };

@@ -9,7 +9,7 @@ const { createOutputWindow, sameDisplay } = require('./output-window.cjs');
 
 /** A deck may hold imported pictures, as a project may; nothing else is large. */
 const DECK_LIMIT = 256 * 1024 * 1024, MESSAGE_LIMIT = 48 * 1024;
-const MESSAGE_TYPES = new Set(['deck', 'effects', 'play', 'phases', 'quality', 'signals', 'blackout', 'master', 'flashGuard']);
+const MESSAGE_TYPES = new Set(['deck', 'effects', 'play', 'phases', 'quality', 'signals', 'blackout', 'master', 'flashGuard', 'glide']);
 const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const within = (value, limit) => { try { return JSON.stringify(value).length < limit; } catch { return false; } };
 const share = value => typeof value === 'number' && value >= 0 && value <= 1;

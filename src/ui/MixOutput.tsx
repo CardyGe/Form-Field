@@ -1,3 +1,4 @@
+import { acceptGlide, startGlide } from '../core/glide';
 import { useEffect, useRef, useState } from 'react';
 import { keyOf } from '../commands/registry';
 import { FrameTally } from '../map/playout';
@@ -31,6 +32,7 @@ export default function MixOutput() {
       else if (message.type === 'phases') mix.phases = message.phases;
       else if (message.type === 'quality') height = message.height;
       else if (message.type === 'blackout') mix.blackout = message.on === true;
+      else if (message.type === 'glide') { if (acceptGlide(message.glide)) startGlide(message.glide); }
       else if (message.type === 'flashGuard') mix.flashGuard = message.on === true;
       else if (message.type === 'master' && isMasterLevel(message.level)) applyMaster(el, clampMaster(message.level));
     });

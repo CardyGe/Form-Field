@@ -71,6 +71,13 @@ export function mainPlaces(layer: Layer, sets: DialSets = {}, pins: Pins = NO_PI
   if (!made) { if (MADE.size > 300) MADE.clear(); MADE.set(id, made = place(layer, defs, new Set(dials), pins)); }
   return made;
 }
+/** The column a setting belongs to, wherever a hand has put it: its place in Main as shipped, or its group's. */
+export function columnOfKey(layer: Layer, key: string): number {
+  const at = listFor(layer).findIndex(column => column.some(p => p.keys.includes(key)));
+  return at >= 0 ? at : columnOf(homes(layer).get(key) ?? '');
+}
+const HOMES = new WeakMap<Layer, Map<string, string>>();
+const homes = (layer: Layer): Map<string, string> => { let map = HOMES.get(layer); if (!map) HOMES.set(layer, map = new Map(groupsOf(layer, 'src', deviceDefinitions(layer, 'src')).flatMap(g => g.keys.map((key): [string, string] => [key, g.title])))); return map; };
 export const keysIn = (places: readonly (readonly Place[])[]): string[] => places.flat().flatMap(p => p.keys);
 
 /** What waits behind All, in its groups: the group with the strongest setting first, what most instruments share last. */

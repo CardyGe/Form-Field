@@ -2,6 +2,7 @@
  * Two instruments, a blend and the master effects in one graphics context, so nothing leaves the graphics card on the way:
  * deck 1, deck 2 → blend → master effects → picture. Used by the Mix screen and, for the projector, by its own window.
  */
+import { glided } from '../core/glide';
 import * as THREE from 'three';
 import { advanceOrbitalClock, needsClock, type OrbitalClock } from '../core/orbital';
 import { isEvolving } from '../core/playback';
@@ -140,7 +141,7 @@ export class MixRenderer {
     width = Math.round(width * scale / 2) * 2; height = Math.round(height * scale / 2) * 2;
     try {
       if (meridian) deck.studio.setPerformanceSignals({ ...frame.signals, 'tempo.external': Number(frame.externalTempo) }, deck.since, this.guard);
-      deck.picture = deck.studio.picture(project, deck.phase, width, height, { signals: frame.signals, now, externalTempo: frame.externalTempo }, true, clocked ? deck.clock : undefined);
+      deck.picture = deck.studio.picture(glided(project, now), deck.phase, width, height, { signals: frame.signals, now, externalTempo: frame.externalTempo }, true, clocked ? deck.clock : undefined);
       deck.since = 0; deck.studio.warmFinishes(project);
     } catch (error) {
       // Its shaders are still being linked: its last picture stays, and it is tried again on the next frame.
@@ -168,7 +169,7 @@ export class MixRenderer {
     this.picture = this.mixed.texture;
     if (this.master) {
       const grip = gripNow(frame.hands, frame.follow), { pads } = frame.hands;
-      try { this.picture = this.effects.treat(this.master, this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, id => grip * (pads[id] ?? 0))) ?? this.picture; }
+      try { this.picture = this.effects.treat(glided(this.master, now), this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, id => grip * (pads[id] ?? 0))) ?? this.picture; }
       catch (error) { console.warn('The master effects could not be drawn.', error); this.master = null; }
     }
     this.limit();

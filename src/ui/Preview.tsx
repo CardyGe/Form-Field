@@ -4,6 +4,7 @@ import type { VariationLocks } from '../core/project';
 import { frameCount } from '../core/timeline';
 import { advanceOrbitalClock, hasOrbital, needsClock, type OrbitalClock } from '../core/orbital';
 import { playbackPhase } from '../core/playback';
+import { glided, gliding } from '../core/glide';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { useCanvasInteraction } from './useCanvasInteraction';
 import { previewSize } from '../rendering/preview-size';
@@ -91,14 +92,14 @@ export function Preview({ active = true, tiled, project, playing, phase, rendere
       ownPhase = phase.current;
       previous = now;
       // A paused feedback layer keeps refining its history for a few frames after an edit.
-      if (prepared.current === state.project && (invalidate.current || phase.current !== lastPhase || engine.needsRefresh())) {
+      if (prepared.current === state.project && (invalidate.current || gliding(state.project) || phase.current !== lastPhase || engine.needsRefresh())) {
         const ratio = state.project.width / state.project.height;
         const size=previewSize(box.width,box.height,ratio,density);
         canvas.current!.style.width=`${size.cssWidth}px`;canvas.current!.style.height=`${size.cssHeight}px`;
         // Meridian's governor judges back-to-back drawn frames only: a paused preview says nothing about how heavy the show is.
         const meridian = state.project.layers.some(l => l.visible && l.kind === 'meridian');
         if (meridian && lastDrawn >= 0) engine.paceMeridian(now - lastDrawn);
-        try { engine.render(state.project, phase.current, size.width, size.height,
+        try { engine.render(glided(state.project, now), phase.current, size.width, size.height,
           state.smokeSound ? { signals: state.smokeSound.signals, now, externalTempo: state.smokeSound.prefs.tempo !== 'beat', tempoOnly: !state.playing } : undefined, state.playing, clocked ? orbitalClock : undefined);
           engine.warmFinishes(state.project);
           const overlay = tileCanvas.current;
