@@ -12,7 +12,7 @@ function declared(fragment: string): Record<string, THREE.IUniform> {
   const uniforms: Record<string, THREE.IUniform> = {};
   for (const [, type, names] of fragment.matchAll(/uniform\s+(\w+)\s+([^;]+);/g)) for (const name of names.split(',')) {
     const [, key, count] = name.trim().match(/^(\w+)(?:\[(\d+)\])?$/)!;
-    const rest = (): unknown => type === 'float' ? 0 : type === 'vec2' ? new THREE.Vector2() : type === 'vec3' ? new THREE.Color(0) : type === 'mat3' ? new THREE.Matrix3() : null;
+    const rest = (): unknown => type === 'float' ? 0 : type === 'vec2' ? new THREE.Vector2() : type === 'vec3' ? new THREE.Color(0) : type === 'vec4' ? new THREE.Vector4() : type === 'mat3' ? new THREE.Matrix3() : null;
     uniforms[key] = { value: count ? Array.from({ length: +count }, rest) : rest() };
   }
   return uniforms;

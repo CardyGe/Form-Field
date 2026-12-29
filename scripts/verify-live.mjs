@@ -332,7 +332,7 @@ try {
           const started = performance.now(); window.fx.set(window.fx.one(id)); window.live.run(1); const first = performance.now() - started; await window.fx.settle(6); window.live.run(16);
           // Some come and go: the fullest of a few moments counts.
           let most = 0; const moment = () => { const on = renderer.settings, a = window.fx.shot(); renderer.settings = { ...on, effects: { params: { tonePivot: .3 }, on: 'all' } }; const d = window.fx.apart(a, window.fx.shot()).mean; renderer.settings = on; most = Math.max(most, d); };
-          if (id === 'drop' || id === 'punch') for (let k = 0; k < 12; k++) { window.live.run(7); moment(); }
+          if (id === 'drop' || id === 'punch' || id === 'jolt') for (let k = 0; k < 12; k++) { window.live.run(7); moment(); }
           const shown = window.fx.shot(), copy = new OffscreenCanvas(320, 180); copy.getContext('2d').drawImage(window.live.current.canvas, 0, 0, 320, 180); tiles.push(copy);
           renderer.settings = { ...renderer.settings, effects: { params: { tonePivot: .3 }, on: 'all' } }; const plain = window.fx.shot();
           out.push({ id, apart: +Math.max(most, window.fx.apart(shown, plain).mean).toFixed(2), first: Math.round(first), gl: renderer.renderer.getContext().getError(), failed: !!renderer.effectsFailed });
@@ -344,6 +344,7 @@ try {
       }, look);
       await save(`effects-${look}`, r.png);
       console.log(`      ${look}: ` + r.out.map(e => `${e.id} ${e.apart}`).join(', ') + `; slowest first frame ${Math.max(...r.out.map(e => e.first))} ms`);
+      for (const e of r.out) if (e.gl || e.failed) console.log(`      ${e.id}: graphics error ${e.gl}, failed ${e.failed}`);
       assert.ok(r.built, 'the shaders were not built'); assert.ok(r.out.length > 38, `${r.out.length} effects`); assert.ok(!r.out.some(e => e.id === 'time'));
       // Three have no amount: they are added at rest.
       assert.deepEqual(r.out.filter(e => e.gl || e.failed || (e.apart < .15 && !['colour', 'tone', 'balance'].includes(e.id))), [], look);
