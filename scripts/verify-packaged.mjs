@@ -53,14 +53,14 @@ try {
   const canvas = page.locator('canvas[aria-label="Composition preview"]');
   const digest = async () => crypto.createHash('sha256').update(await canvas.screenshot()).digest('hex');
   const before = await digest();
-  await page.getByLabel('Flow value', { exact: true }).fill('0.73');
+  await page.getByLabel('Flow value', { exact: true }).fill('73');
   await page.getByLabel('Flow value', { exact: true }).press('Tab');
   await page.waitForTimeout(300);
   assert.notEqual(await digest(), before);
   await page.getByRole('button', { name: 'Add sculpture', exact: true }).click();
   await page.locator('.layer-row').filter({ hasText: 'Acid Tide' }).getByLabel('Hide layer', { exact: true }).click();
   await page.getByLabel('Sculpture form', { exact: true }).selectOption('3');
-  for (const [label, value] of [['Thickness', '0.65'], ['Metal finish', '0.45'], ['Shadow strength', '0.45'], ['Shadow softness', '0.6']]) {
+  for (const [label, value] of [['Thickness', '65'], ['Metal finish', '45'], ['Shadow strength', '45'], ['Shadow softness', '60']]) {
     await page.getByLabel(`${label} value`, { exact: true }).fill(value);
     await page.getByLabel(`${label} value`, { exact: true }).press('Tab');
   }
@@ -98,13 +98,13 @@ try {
   await surfaceLayer.click();
   await page.getByRole('button', { name: 'Shape', exact: true }).click();
   await page.getByLabel('Surface variant', { exact: true }).selectOption('2');
-  await page.getByLabel('Pattern density value', { exact: true }).fill('1.2');
+  await page.getByLabel('Pattern density value', { exact: true }).fill('33.3');
   await page.getByLabel('Pattern density value', { exact: true }).press('Tab');
-  await page.getByLabel('Turbulence value', { exact: true }).fill('0.2');
+  await page.getByLabel('Turbulence value', { exact: true }).fill('20');
   await page.getByLabel('Turbulence value', { exact: true }).press('Tab');
-  await page.getByLabel('Roundness value', { exact: true }).fill('0.74');
+  await page.getByLabel('Roundness value', { exact: true }).fill('74');
   await page.getByLabel('Roundness value', { exact: true }).press('Tab');
-  await page.getByLabel('Relief value', { exact: true }).fill('0.78');
+  await page.getByLabel('Relief value', { exact: true }).fill('78');
   await page.getByLabel('Relief value', { exact: true }).press('Tab');
   await page.getByTitle('Return to start', { exact: true }).click();
   await page.waitForTimeout(300);
@@ -153,7 +153,7 @@ try {
   await page.getByRole('button', { name: 'Add oil slides', exact: true }).click();
   await page.getByLabel('Oil substrate', { exact: true }).selectOption('0');
   // A new Oil layer has no glass lens; Refraction acts, and shows, once Glass dome brings one in.
-  await page.getByLabel('Glass dome value', { exact: true }).fill('1');
+  await page.getByLabel('Glass dome value', { exact: true }).fill('100');
   await page.getByLabel('Glass dome value', { exact: true }).press('Tab');
   await page.getByLabel('Refraction value', { exact: true }).waitFor();
   await page.waitForTimeout(1500);
@@ -163,7 +163,7 @@ try {
   // The first change to an effect builds its shader in the background, which takes about a second.
   for (const end = Date.now() + 4000; Date.now() < end && await digest() === oilBefore;) await page.waitForTimeout(100);
   assert.notEqual(await digest(), oilBefore, 'Packaged Oil refraction must change its paused GPU image.');
-  await page.getByLabel('Refraction value', { exact: true }).fill('0.65');
+  await page.getByLabel('Refraction value', { exact: true }).fill('65');
   await page.getByLabel('Refraction value', { exact: true }).press('Tab');
   await page.screenshot({ path: path.join(artifacts, 'oil-studio.png') });
   await page.getByRole('button', { name: /^Export/ }).click();
@@ -203,17 +203,17 @@ try {
   await page.getByLabel('Contour colors value', { exact: true }).fill('8');
   await page.getByLabel('Contour colors value', { exact: true }).press('Tab');
   const beforeColorMix = await digest();
-  await page.getByLabel('Colouring amount value', { exact: true }).fill('0.8');
+  await page.getByLabel('Colouring amount value', { exact: true }).fill('80');
   await page.getByLabel('Colouring amount value', { exact: true }).press('Tab');
   await page.waitForTimeout(400);
   assert.notEqual(await digest(), beforeColorMix, 'Colouring amount must blend the actual packaged GPU coloring.');
   const beforeBoxScale = await digest();
-  await page.getByLabel('Box scale value', { exact: true }).fill('2.15');
+  await page.getByLabel('Box scale value', { exact: true }).fill('51.85');
   await page.getByLabel('Box scale value', { exact: true }).press('Tab');
   await page.waitForTimeout(400);
   assert.notEqual(await digest(), beforeBoxScale, 'The packaged family-specific Box scale control must alter the actual GPU image.');
   const beforeFold = await digest();
-  await page.getByLabel('Fold value', { exact: true }).fill('0.08');
+  await page.getByLabel('Fold value', { exact: true }).fill('8');
   await page.getByLabel('Fold value', { exact: true }).press('Tab');
   await page.waitForTimeout(400);
   assert.notEqual(await digest(), beforeFold, 'The packaged Fold control must alter the actual GPU image while paused.');
@@ -254,7 +254,7 @@ try {
   assert.equal(visible[0].params.style, 2); assert.equal(visible[0].params.variant, 2); assert.equal(visible[0].params.quality, 2);
   assert.equal(visible[0].params.colorMode, 2); assert.equal(visible[0].params.colorSteps, 8);
   assert.equal(visible[0].params.colorMix, 0.8);
-  assert.equal(visible[0].params.boxScale, 2.15); assert.equal(visible[0].params.fold, 0.08); assert.equal(visible[0].mask.kind, 'circle');
+  assert.ok(Math.abs(visible[0].params.boxScale - 2.15) < .001); assert.equal(visible[0].params.fold, 0.08); assert.equal(visible[0].mask.kind, 'circle');
   const probe = spawnSync(ffprobe, ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', completed.outputPath], { encoding: 'utf8', timeout: 120000 });
   assert.equal(probe.status, 0, probe.stderr);
   const video = JSON.parse(probe.stdout).streams.find(stream => stream.codec_type === 'video');
@@ -286,7 +286,7 @@ try {
   await page.getByLabel('Repeat value', { exact: true }).press('Tab');
   await effectsTab(page).click();
   await openFinish(page, 'Colour');
-  for (const [label, value] of [['Saturation', '0.7'], ['Hue shift', '0.35'], ['Exposure', '0.85']]) {
+  for (const [label, value] of [['Saturation', '35'], ['Hue shift', '20'], ['Exposure', '34']]) {
     await page.getByLabel(`${label} value`, { exact: true }).fill(value);
     await page.getByLabel(`${label} value`, { exact: true }).press('Tab');
   }

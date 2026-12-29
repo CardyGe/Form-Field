@@ -55,10 +55,10 @@ try {
   console.log('Verified randomizer '+kind);
   await effectsTab(page).click();await openFinish(page,'Tone');
   const beforeFinish=await page.evaluate(()=>window.studio.loadAutosave());
-  await page.getByLabel('Midtone gamma value',{exact:true}).fill('1.27');await page.getByLabel('Midtone gamma value',{exact:true}).press('Tab');
-  await saved(p=>p.layers[0].params.toneGamma===1.27);
+  await page.getByLabel('Midtone gamma value',{exact:true}).fill('50');await page.getByLabel('Midtone gamma value',{exact:true}).press('Tab');
+  await saved(p=>p.layers[0].params.toneGamma===1.25);
   await page.getByRole('slider',{name:'Midtone gamma',exact:true}).dblclick();await saved(p=>p.layers[0].params.toneGamma===1);
-  await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>p.layers[0].params.toneGamma===1.27);
+  await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>p.layers[0].params.toneGamma===1.25);
   await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>JSON.stringify(p)===JSON.stringify(beforeFinish));
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   checks.push({kind,amounts:3,locks:true,routes:true,undo:true,redo:true,perLayer:true,tonalFinish:true,parameterReset:true});
