@@ -867,7 +867,7 @@ The six palette roles are Paint, Secondary paint, Ink, Substrate, Shadow tint an
 
 Pattern size changes the pattern within the full canvas. Packed tiles are packed across their repeat boundaries, and circuit paths can continue from one edge to the opposite edge. Wrapping a tile preserves its complete outline and animation. Fractional pillar waves, palette and travelling morph phases close over the repeat. Solid rectangular tiles at zero spacing share full sample coverage, so they do not leave an artificial dark grid.
 
-Circle blooms and spirals extend around one centre. Radial Circuit keeps one central ring cutout. They do not become a rectangular grid of copied frames.
+Circle blooms and spirals extend around one centre. The Radial circuit layout keeps one central ring cutout. They do not become a rectangular grid of copied frames.
 
 Surface, Fractal, Oil and Super 8 layers evaluate their procedural coordinates across the actual scaled/rotated view. Zooming out reveals more of the field instead of shrinking a cropped render into a box. Sculpture transforms operate on the projected geometry before clipping, revealing the complete object when scaled down. Imported images with Repeat above 1 use a wrapping, filtered sampler across the view; Repeat 1 retains the artwork's finite bounds and contain/cover fit. Imported artwork intended to be seamless should have matching edges.
 
