@@ -7,6 +7,7 @@ import { StructureHold } from '../meridian/structure-hold';
 import { evaluate, type Link, type Range } from '../react/links';
 import type { Signals } from '../react/signals';
 import type { Layer, Project } from '../shared/types';
+import { PulseClock, clockTarget, isClockTarget, phaseShift, pulsesIn } from './clocks';
 import { activeParameterLink, reactable } from './linkable';
 import { readParameterDefinitions } from './project';
 
@@ -61,17 +62,19 @@ export class LayerLinks {
   private readonly structure = new StructureHold();
   /** What is drawn now, by layer and setting, for the marker on the slider. */
   private readonly values = new Map<string, Map<string, number>>();
+  /** Where each device on a clock of its own is, by layer and target. */
+  private readonly clocks = new Map<string, Map<string, PulseClock>>();
   private signals: Signals = {};
   private last: number | undefined;
 
   /** `hold`: playback is paused, so every link stays where it was. */
   apply(project: Project, signals: Signals | undefined, now: number, phase: number, hold = false): Project {
-    if (!project.layers.some(l => l.links)) { this.state.clear(); this.values.clear(); this.last = undefined; return project; }
+    if (!project.layers.some(l => l.links)) { this.state.clear(); this.values.clear(); this.clocks.clear(); this.last = undefined; return project; }
     // A window that was hidden, or held, must not jump the rise and fall by its gap.
     const dt = hold || this.last === undefined ? 0 : Math.max(0, Math.min(.25, (now - this.last) / 1000));
     this.last = now;
     if (!hold) this.signals = signals ?? {};
-    for (const id of this.state.keys()) if (!project.layers.some(l => l.id === id && l.links)) { this.state.delete(id); this.values.delete(id); }
+    for (const id of this.state.keys()) if (!project.layers.some(l => l.id === id && l.links)) { this.state.delete(id); this.values.delete(id); this.clocks.delete(id); }
     const layers = project.layers.map((original, index): Layer => {
       const { links: _links, ...layer } = original, links = live(original);
       if (!links.length) { this.values.delete(layer.id); return layer; }
@@ -92,6 +95,15 @@ export class LayerLinks {
       const held = this.structure.apply(layer.id, project, params, phase) ?? [];
       for (const { key, value } of held) values.set(key, value);
       if (held.length) next.params = { ...layer.params, ...Object.fromEntries(held.map(o => [o.key, o.value])) };
+      const clocks = this.clocks.get(layer.id) ?? new Map<string, PulseClock>(), shifts: Record<string, number> = {};
+      this.clocks.set(layer.id, clocks);
+      for (const { target, input } of links) if (isClockTarget(target)) {
+        const device = target.slice(clockTarget('').length), clock = clocks.get(target) ?? new PulseClock(), perLoop = pulsesIn(next, device);
+        clocks.set(target, clock);
+        const at = clock.step(input, this.signals, dt, device === 'src' ? perLoop / project.duration : 0);
+        if (at !== null) shifts[device] = phaseShift(next, device, at, perLoop, phase);
+      }
+      if (Object.keys(shifts).length) next.clocks = shifts;
       return next;
     });
     return { ...project, layers };

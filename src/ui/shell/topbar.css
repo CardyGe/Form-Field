@@ -37,6 +37,8 @@
   .tb-beats i { width: 8px; height: 8px; border-radius: 1px; }
   .tb-chip { height: 28px; padding: 0 12px; background: var(--ff-raised); color: var(--ff-text); }
   .tb-chip:hover { background: var(--ff-hover); }
+  .tb-clock .tb-scale { padding: 0 8px; }
+  @media (max-width: 1700px) { .tb-clock .tb-scale { display: none; } }
   .tb-chip:active { background: var(--ff-bg); }
   .tb-word { min-width: 0; padding: 0; font-size: 11px; }
 
@@ -52,6 +54,11 @@
   .tb-map kbd { color: var(--ff-muted); font: inherit; font-size: 11px; }
   .tb-pop .react-devices { padding-bottom: 0; border-bottom: 0; }
   .tb-pop .map-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tb-pop .react-tempo { display: grid; }
+  .tb-pop .map-field input[type="range"] { width: 160px; }
+  .tb-pop .react-scale { display: flex; gap: 4px; width: 160px; }
+  .tb-pop .react-scale button { flex: 1; height: 28px; border: 0; border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font: inherit; }
+  .tb-pop .react-scale button:hover:not(:disabled) { background: var(--ff-hover); }
   .tb-pop .map-check { display: flex; align-items: center; gap: 8px; }
   .tb-pop .map-field select { width: 160px; }
   .tb-pop .react-meter i { background: var(--ff-sound); }

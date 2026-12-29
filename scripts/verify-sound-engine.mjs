@@ -6,6 +6,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { openRack } from './rack-kit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'work/sound-engine'), profile = path.join(out, `profile-${Date.now()}`);
 await fs.mkdir(profile, { recursive: true });
@@ -27,19 +28,20 @@ try {
   assert.ok(Math.abs(s['tempo.bpm'] - 120) < 1, `${s['tempo.bpm']} BPM`);
   console.log(`ok    the test beat: locked at ${s['tempo.bpm'].toFixed(2)} BPM after ${((Date.now() - from) / 1000).toFixed(1)} s`);
   // The clock's beat against the kicks as they are heard, and a count that misses none.
+  await ui.waitForTimeout(1500); // Once locked it slides onto the beat, never jumps.
   const heard = await ui.evaluate(() => new Promise(done => { const first = window.__studioTest.react.signals()['kick.count'], began = performance.now(); let last = first; const off = [];
     const look = () => { const now = window.__studioTest.react.signals(); if (now['kick.count'] !== last) { last = now['kick.count']; off.push(now['tempo.phase']); } if (performance.now() - began < 8000) requestAnimationFrame(look); else done({ kicks: last - first, off }); }; look(); }));
   assert.ok(heard.kicks >= 15 && heard.kicks <= 17, `${heard.kicks} kicks in 8 s`);
-  const late = heard.off.map(p => (p > 0.5 ? p - 1 : p) * 500).sort((a, b) => a - b);
-  assert.ok(late[0] > -20 && late.at(-1) < 60, `kicks shown ${late[0]} to ${late.at(-1)} ms after the clock's beat`);
+  const each = heard.off.map(p => (p > 0.5 ? p - 1 : p) * 500), late = [...each].sort((a, b) => a - b);
+  assert.ok(late[0] > -20 && late.at(-1) < 60, `kicks shown ${late[0]} to ${late.at(-1)} ms after the clock's beat: ${each.map(Math.round).join(' ')}`);
   console.log(`ok    ${heard.kicks} kicks in 8 s, shown ${late[0].toFixed(0)} to ${late.at(-1).toFixed(0)} ms after the clock's beat`);
   await shot(ui, 'sound-menu.png');
-  await ui.keyboard.press('Escape');
   for (const [name, bpm] of [['Half the tempo', 60], ['Double the tempo', 120]]) {
     await ui.getByRole('button', { name, exact: true }).click(); await ui.waitForTimeout(700);
     const shown = Number(await ui.locator('.tb-bpm span').textContent()); assert.ok(Math.abs(shown - bpm) < 1, `${name}: ${shown}`);
   }
   console.log('ok    ÷2 and ×2');
+  await ui.keyboard.press('Escape');
 
   // This Mac's sound, without a click: the page's own sound stands in for it.
   await app.evaluate(({ BrowserWindow, session }) => { const { mainFrame } = BrowserWindow.getAllWindows()[0].webContents;
@@ -63,3 +65,38 @@ try {
   console.log('ok    and opens again after a reload');
   assert.deepEqual(errors, []);
 } finally { await app.close().catch(() => {}); await fs.rm(profile, { recursive: true, force: true }).catch(() => {}); }
+
+// What a device keeps time with, chosen on the device: how much the picture on screen changes, against the beat and the kicks heard.
+const rack = await openRack('clock');
+try {
+  const { page, look, layer, size } = rack; await size(1500, 940);
+  await page.evaluate(() => window.__studioTest.react.testBeat(true));
+  // The wall stands still, so what moves is Punch.
+  await look('dotlattice', ['punch'], .8);
+  await page.evaluate(() => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: p.layers.map(l => ({ ...l, params: { ...l.params, motion: 0 } })) })));
+  const clock = name => page.locator(`#device-rack [data-device="${name}"] .rl-clock`);
+  const choose = async (device, label) => { await clock(device).click(); await page.getByRole('menuitemcheckbox', { name: label, exact: true }).or(page.getByRole('menuitem', { name: label, exact: true })).click(); };
+  const link = async device => (await layer()).links?.find(l => l.target === `clock.${device}`)?.input;
+  /** The moments of the largest change in the picture: where in the beat they fall, and how long after a kick. */
+  const hits = () => page.evaluate(() => new Promise(done => {
+    const from = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], small = new OffscreenCanvas(64, 36), g = small.getContext('2d', { willReadFrequently: true }), rows = [], began = performance.now(); let before, count, kicked = 0;
+    const see = now => { g.drawImage(from, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data, s = window.__studioTest.react.signals(); let sum = 0; if (before) for (let i = 0; i < d.length; i += 4) sum += Math.abs(d[i] - before[i]) + Math.abs(d[i + 1] - before[i + 1]);
+      before = d; if (s['kick.count'] !== count) { count = s['kick.count']; kicked = now; } rows.push({ now, sum, phase: s['tempo.phase'], kick: now - kicked });
+      if (now - began < 6000) requestAnimationFrame(see); else { const top = Math.max(...rows.map(r => r.sum)), out = []; for (const r of rows) if (r.sum > top * .5 && (!out.length || r.now - out.at(-1).now > 150)) out.push(r); done({ top, out }); } };
+    requestAnimationFrame(see); }));
+  const tell = ({ top, out }) => `${out.length} hits (${top}), at ${out.map(r => (r.phase > .5 ? r.phase - 1 : r.phase).toFixed(2)).join(' ')} of a beat, ${out.map(r => Math.round(r.kick)).join(' ')} ms after a kick`;
+  // Choosing a clock is enough to make the app listen.
+  await choose('punch', 'Every bar');
+  await page.waitForFunction(() => document.querySelector('.tb-word')?.textContent === 'LOCKED');
+  for (const [label, input, from, to] of [['Every beat', 'tempo.every.4', 11, 13], ['Every 2 beats', 'tempo.every.8', 5, 7], ['Kick', 'kick.count', 11, 13]]) {
+    await choose('punch', label); assert.equal(await link('punch'), input); await page.waitForTimeout(600);
+    const seen = await hits(); console.log(`${label}:`, tell(seen));
+    assert.ok(seen.out.length >= from && seen.out.length <= to, `${label}: ${seen.out.length} hits in 6 s`);
+    for (const r of seen.out) assert.ok(Math.abs(r.phase > .5 ? r.phase - 1 : r.phase) < .15, `${label}: a hit at ${r.phase} of a beat`);
+  }
+  await clock('punch').click(); await rack.shot('menu'); await page.getByRole('menuitem', { name: 'Same for every device', exact: true }).click();
+  assert.equal(await link('src'), 'kick.count');
+  await choose('src', 'Loop'); assert.equal(await link('src'), undefined); assert.equal(await link('punch'), 'kick.count');
+  console.log('ok    each device keeps its own time');
+  assert.deepEqual(rack.errors, []);
+} finally { await rack.shot('last').catch(() => {}); await rack.app.close().catch(() => {}); }

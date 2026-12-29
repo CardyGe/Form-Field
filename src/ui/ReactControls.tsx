@@ -7,7 +7,7 @@ import type { MeterStore } from '../react/meter';
 import { LEAD_MS, type ReactivityEngine } from '../react/engine';
 import { COMPUTER, listAudioInputs, TEST_TONE } from '../react/audio';
 import { BPM_RANGE, type SavedTempoSource } from '../react/tempo';
-import { BODY_SIGNALS, SOUND_SIGNALS, isBodySignal, signalLabel, type Signals } from '../react/signals';
+import { BODY_SIGNALS, SOUND_SIGNALS, isBodySignal, isPulse, signalLabel, type Signals } from '../react/signals';
 import type { Link } from '../react/links';
 import { startLearning, stopLearning, stopLearningFor, useLearning } from './react-learn';
 import { floatMenu } from './float-menu';
@@ -81,8 +81,11 @@ export function ReactDevices({ engine, meter, onStart, layout = 'column', audioO
     <div className="react-tempo">
       <label className="map-field">Tempo<select aria-label="Tempo source" value={p.tempo} onChange={e => engine.setPrefs({ tempo: e.target.value as SavedTempoSource })}>
         {(Object.keys(TEMPO_LABELS) as SavedTempoSource[]).map(k => <option key={k} value={k}>{TEMPO_LABELS[k]}</option>)}</select></label>
+      {layout === 'pop' && <div className="map-field"><output aria-label="BPM">{bpm.toFixed(1)} BPM</output><span className="react-scale">
+        <button type="button" disabled={p.tempo === 'midi'} aria-label="Half the tempo" title="Half the tempo" onClick={() => engine.scaleTempo(0.5)}>÷2</button>
+        <button type="button" disabled={p.tempo === 'midi'} aria-label="Double the tempo" title="Double the tempo" onClick={() => engine.scaleTempo(2)}>×2</button></span></div>}
       <label className="map-field" title="What everything that listens to Beat bounces to">Beat<select aria-label="Beat" value={p.beats} onChange={e => engine.setPrefs({ beats: e.target.value as 'sound' | 'tempo' })}>
-        <option value="sound">Kicks heard</option><option value="tempo">Every beat of the tempo</option></select></label>
+        <option value="sound">Kicks heard</option><option value="tempo">Every beat</option></select></label>
       {p.tempo === 'beat' && <Range label="Beat early" value={p.lead} min={-LEAD_MS} max={LEAD_MS} step={5} shown={v => `${v} ms`} onCommit={lead => engine.setPrefs({ lead })} />}
       {layout !== 'pop' && (p.tempo === 'fixed'
         ? <label className="map-field">BPM<input aria-label="BPM" className="narrow" type="number" min={BPM_RANGE.min} max={BPM_RANGE.max} defaultValue={Math.round(p.bpm)} key={p.bpm}
@@ -178,6 +181,6 @@ export function ReactTo({ label, target, linked, engine, disabled = false, bodie
 /** Defaults for a link added from a slider: modulate for sound, control (follow the knob) for MIDI and for where somebody stands. */
 export function linkFor(id: string, input: string, target: string, name: string): Link {
   const midi = input.startsWith('midi.'), body = isBodySignal(input);
-  return { id, input, target, mode: midi || input === 'body.side' ? 'control' : 'modulate', amount: input === 'beat.pulse' ? 0.35 : body ? 0.6 : 0.3, low: 0, high: 1,
-    attackMs: input === 'beat.pulse' ? 0 : body ? 80 : 20, releaseMs: input === 'beat.pulse' ? 150 : body ? 350 : 200, on: true, name };
+  return { id, input, target, mode: midi || input === 'body.side' ? 'control' : 'modulate', amount: isPulse(input) ? 0.35 : body ? 0.6 : 0.3, low: 0, high: 1,
+    attackMs: isPulse(input) ? 0 : body ? 80 : 20, releaseMs: isPulse(input) ? 150 : body ? 350 : 200, on: true, name };
 }

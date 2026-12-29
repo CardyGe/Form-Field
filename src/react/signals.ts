@@ -30,6 +30,8 @@ export const TEMPO_PULSES: readonly [string, number][] = SOUND_SIGNALS.flatMap((
 export const BODY_SIGNALS = [
   ['body.move', 'Movement'], ['body.up', 'Reach up'], ['body.wide', 'Arms out'], ['body.side', 'Side to side'], ['body.near', 'Closeness'],
 ] as const;
+/** One that jumps up at each hit or beat and fades, rather than a level. */
+export const isPulse = (id: string): boolean => /^(beat|kick|snare|hat)\.pulse$|^tempo\.every\./.test(id);
 export const isBodySignal = (id: string): boolean => id.startsWith('body.');
 export function signalLabel(id: string): string {
   const sound = [...SOUND_SIGNALS, ...BODY_SIGNALS].find(([k]) => k === id);
