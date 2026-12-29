@@ -50,7 +50,7 @@ export const EFFECT_DIALS: Record<string, string> = {
   warp: 'bendScale bendAngle bendChroma bendDetail bendPoints bendFalloff', liquid: 'liquidScale liquidDetail liquidTrail liquidChroma liquidSteps',
   lumaWarp: 'lumaWarpAngle lumaWarpThreshold lumaWarpSoft lumaWarpChroma', polar: 'polarTwist polarCentreX polarCentreY polarRepeats', mirror: 'mirrorSegments mirrorAngle',
   sort: 'sortLength sortLow sortHigh sortAngle sortChance sortUneven', strata: 'strataDensity strataPush strataWidth strataCarry strataFill strataSpread strataAngle',
-  shatter: 'shatterSpread shatterTumble shatterGap shatterSplit shatterCount shatterGlint shatterDrift', dome: 'domeBend domeSplit domeRipple domeWidth domeFilm domeShimmer domeScale',
+  shatter: 'shatterSpread shatterTumble shatterGap shatterSplit shatterCount shatterGlint shatterDrift', dome: 'domeHold domeBuild domeBend domeSplit domeRipple domeWidth domeFilm domeShimmer domeScale',
   punch: 'punchZoom punchShake punchRoll punchHold punchBlur punchSplit',
   print: 'printSize printAngle printGain printWave printMax printSoft printFloor', led: 'ledSize ledDot ledBrightness ledGlow ledFlicker ledDead ledScan',
   chars: 'charSize charContrast charBrightness charFill charGlow charWeight', tiles: 'tileSize tileRelief tileJitter tileGrout tileLight tileShine',
