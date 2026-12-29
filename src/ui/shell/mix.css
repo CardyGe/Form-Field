@@ -57,7 +57,7 @@
   .mx-slot > i::before, .mx-slot > i::after { content: ''; position: absolute; top: 18%; bottom: 18%; width: 2px; background: var(--rl-ground); opacity: .3; } .mx-slot > i::before { left: 11px; } .mx-slot > i::after { right: 11px; }
   .mx-slot > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
   .mx-slot:has(> input:focus-visible) > i { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
-  /* In a narrow column the fader has a line of its own, and the bank two. */
+  /* The fader has a line of its own unless there is a great deal of room; in a narrow column the bank has two. */
   .mx-cross { flex: none; flex-wrap: wrap; row-gap: 0; padding-bottom: 0; } .mx-cross > .mx-fader { flex: 1 1 240px; }
   .mx-cross > .rl-choice { flex: none; width: 74px; height: 28px; } .mx-cross > .rl-choice > output { margin-left: 0; flex: 1; padding-left: 0; }
   .mx-master { flex: none; display: flex; border-top: 1px solid var(--rl-ground); } .mx-master > .mx-name { flex: none; height: auto; padding: 0 12px; background: var(--rl-edge); font-weight: 600; } .mx-master > .mx-name[aria-pressed="true"] { background: var(--ff-text); }
@@ -70,10 +70,11 @@
   .mx-pad.kept > .mx-press { color: color-mix(in oklab, var(--dev) 88%, white); box-shadow: inset 0 0 0 1px var(--dev); } .mx-pad.full > .mx-press { color: #0c0b0a; } .mx-pad.muted > .mx-press { color: var(--rl-name); }
   .mx-pad > .mx-bar { flex: none; padding: 0 8px; } .mx-pad > .mx-bar > label { visibility: hidden; } .mx-pad .rl-track { left: 8px; right: 8px; }
   .mx-bank > .mx-add { height: auto; justify-content: center; background: var(--rl-panel); }
-  @container mixer (max-width: 600px) { .mx-cross > .mx-fader { flex-basis: 100%; height: 74px; } .mx-cross > .mx-go { margin-left: auto; width: 110px; } .mx-press { font-size: 11px; line-height: 1.15; white-space: normal; } }
+  @container mixer (max-width: 900px) { .mx-cross > .mx-fader { flex-basis: 100%; height: 74px; } .mx-cross > .mx-go { margin-left: auto; width: 110px; } }
+  @container mixer (max-width: 600px) { .mx-press { font-size: 11px; line-height: 1.15; white-space: normal; } }
   @container mixer (max-width: 470px) { .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { min-height: 32px; font-size: 12px; } }
   /* What stands over and under the picture is taller in a narrow column. */
-  @container mix (max-width: 1828px) { .mx-stage { --under: 313px; } }
+  @container mix (max-width: 2728px) { .mx-stage { --under: 313px; } }
   @container mix (max-width: 1438px) { .mx-stage { --under: 354px; } }
   @container mix (max-width: 800px) { .mx-stage { --gap: 8px; --pic: calc((100cqh - var(--under)) * 16 / 9); grid-template-columns: 168px minmax(0, 1fr) 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } }
   /* A tall one: pads, not columns. */
