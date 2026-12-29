@@ -22,12 +22,13 @@ export function nextDials(layer: Layer, device: DeviceId, sets: DialSets): Dial[
   return [...new Set([...first.filter(key => own.includes(key)), ...own])].filter(key => !used.has(key) && !jumps.includes(key)).slice(0, DIAL_COUNT).map(key => [{ key }]);
 }
 
-export function rackKnobs(layer: Layer, device: DeviceId, effects: readonly FinishEffect[], sets: DialSets): (RackKnob | null)[] {
+/** `next`: what the middle row plays, where the screen shows its settings in an order of its own (Create: nextShown). */
+export function rackKnobs(layer: Layer, device: DeviceId, effects: readonly FinishEffect[], sets: DialSets, next = device === 'layer' ? [] : nextDials(layer, device, sets)): (RackKnob | null)[] {
   const put = (knob: number, on: DeviceId, dial: Dial | undefined): RackKnob | null => {
     const state = dialState(layer, on, dial);
     return state && dial ? { knob, cc: knobCc(knob), device: on, id: `${layer.id} ${on} ${JSON.stringify(dial)}`, dial, state } : null;
   };
-  const top = dialsOf(layer, device, sets), next = device === 'layer' ? [] : nextDials(layer, device, sets);
+  const top = dialsOf(layer, device, sets);
   return Array.from({ length: DIAL_COUNT * 3 }, (_, knob) => {
     const strip = knob % DIAL_COUNT;
     if (knob < DIAL_COUNT) return put(knob, device, top[strip]);
@@ -49,12 +50,15 @@ export function rackEffects(layer: Layer, definitions: readonly ParameterDefinit
   return listed.filter(e => e.id !== 'colour' || e.keys.some(key => changed(key) && !own.has(key)));
 }
 
+/** Create's effects. Colour is one only once it was added, here or in a file that lists it: its settings stand on the instrument too, so no slider brings a device in. */
+export const createEffects = (layer: Layer, definitions: readonly ParameterDefinition[]): FinishEffect[] => finishRackEffects(layer, definitions).filter(e => e.id !== 'colour' || !!layer.rack?.colour);
+
 /** The look with one effect alone, for this screen: a muted one is heard at the level it was muted at. */
-export function soloView(layer: Layer, effect: string, definitions: readonly ParameterDefinition[], sets: DialSets = {}): Layer {
-  return rackEffects(layer, definitions, sets).reduce((l, e) => {
+export function soloView(layer: Layer, effect: string, definitions: readonly ParameterDefinition[]): Layer {
+  return createEffects(layer, definitions).reduce((l, e) => {
     const wanted = e.id === effect;
     return (wanted ? isMuted(l, e) : finishEffectOn(l, e, definitions)) ? toggleFinishEffect(l, e, definitions) : l;
   }, layer);
 }
 /** The look with no effects, for this screen. */
-export const bareView = (layer: Layer, definitions: readonly ParameterDefinition[], sets: DialSets = {}): Layer => soloView(layer, '', definitions, sets);
+export const bareView = (layer: Layer, definitions: readonly ParameterDefinition[]): Layer => soloView(layer, '', definitions);

@@ -292,13 +292,13 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('contrast', 'Contrast', 0, 1, 0.01, 0.55, 'Material'),
     parameter('cycles', 'Cycles per loop', 1, 8, 1, 1, 'Motion'),
     parameter('rotation', 'Direction', -Math.PI, Math.PI, 0.01, 0, 'Shape'),
-    parameter('offset', 'Color drift', 0, 1, 0.01, 0.2, 'Motion'),
+    parameter('offset', 'Colour drift', 0, 1, 0.01, 0.2, 'Motion'),
     parameter('reveal', 'Negative space', 0, 1, 0.01, 0.1, 'Material'),
     parameter('density', 'Pattern density', 0.3, 3, 0.01, 1, 'Shape'),
     parameter('stretch', 'Stretch', 0.25, 4, 0.01, 1, 'Shape'),
     parameter('turbulence', 'Turbulence', 0, 1, 0.01, 0, 'Shape'),
-    parameter('centerX', 'Center horizontal', -1, 1, 0.01, 0, 'Shape'),
-    parameter('centerY', 'Center vertical', -1, 1, 0.01, 0, 'Shape'),
+    parameter('centerX', 'Centre horizontal', -1, 1, 0.01, 0, 'Shape'),
+    parameter('centerY', 'Centre vertical', -1, 1, 0.01, 0, 'Shape'),
     parameter('lightAngle', 'Light angle', -Math.PI, Math.PI, 0.01, 0, 'Material'),
     parameter('roughness', 'Roughness', 0.05, 1, 0.01, 0.3, 'Material'),
     parameter('saturation', 'Saturation', 0, 2, 0.01, 1, 'Material'),
@@ -352,7 +352,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('morph', 'Morph', 0, 1, 0.01, 0.1, 'Motion'),
     parameter('travel', 'Travel', 0, 1, 0.01, 0.25, 'Motion'),
     parameter('cycles', 'Cycles per loop', 1, 8, 1, 1, 'Motion'),
-    parameter('offset', 'Color drift', 0, 1, 0.01, 0.2, 'Motion'),
+    parameter('offset', 'Colour drift', 0, 1, 0.01, 0.2, 'Motion'),
     parameter('relief', 'Relief', 0, 1, 0.01, 0.65, 'Material'),
     parameter('glow', 'Glow', 0, 1, 0.01, 0.35, 'Material'),
     parameter('contrast', 'Contrast', 0, 1, 0.01, 0.55, 'Material'),
@@ -364,7 +364,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     { ...parameter('approach', 'Fly in', 0, 1, 0.01, 0, 'Camera'), description: 'Moves the camera inside the Mandelbox toward its folded core. 0 frames the whole box from outside.' },
     { ...parameter('flySway', 'Fly-in sway', 0, 1, 0.01, 0, 'Camera'), description: 'Replaces the full orbit of Fly in with a gentle side-to-side sway. 0 keeps the full orbit.' },
     parameter('quality', 'Render quality', 0, 2, 1, 2, 'Material'),
-    parameter('density', 'Color density', 0.25, 3, 0.01, 1, 'Material'),
+    parameter('density', 'Colour density', 0.25, 3, 0.01, 1, 'Material'),
     parameter('juliaReal', 'Julia real', -1.2, 0.4, 0.00001, -0.74543, 'Shape'),
     parameter('juliaImag', 'Julia imaginary', -0.8, 0.8, 0.00001, 0.11301, 'Shape'),
     parameter('trap', 'Orbit detail', 0, 1, 0.01, 0.45, 'Material'),
@@ -382,9 +382,9 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     { ...parameter('colorRun', 'Colour run', -4, 4, 1, 0, 'Motion'), description: 'How many times the palette races through the fractal each cycle.' },
     { ...parameter('depthLight', 'Depth light', 0, 1, 0.01, 0, 'Material'), description: 'Colour by depth, raised edges and light burning from inside. Not used by Portal.' },
     { ...parameter('neon', 'Neon', 0, 1, 0.01, 0, 'Material'), description: 'Deepens the darks and makes the bright edges glow.' },
-    parameter('colorMode', 'Coloring', 0, 2, 1, 0, 'Material'),
+    parameter('colorMode', 'Colouring', 0, 2, 1, 0, 'Material'),
     parameter('colorSteps', 'Contour colors', 2, 12, 1, 6, 'Material'),
-    parameter('colorMix', 'Coloring amount', 0, 1, 0.01, 1, 'Material'),
+    parameter('colorMix', 'Colouring amount', 0, 1, 0.01, 1, 'Material'),
     parameter('saturation', 'Saturation', 0, 2, 0.01, 1, 'Material'),
     parameter('hue', 'Hue shift', -Math.PI, Math.PI, 0.01, 0, 'Material'),
     { ...parameter('focalX', 'Focal point X', -.45, .45, .01, 0, 'Shape'), description: 'Place the opening horizontally within the mapped surface.' },
@@ -484,7 +484,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('deformation', 'Organic shape', 0, 1, 0.01, 0.6, 'Shape'),
     parameter('lensDepth', 'Lens depth', 0, 1, 0.01, 0.65, 'Shape'),
     parameter('cellComplexity', 'Cell complexity', 0, 1, 0.01, 0.65, 'Material'),
-    parameter('dispersion', 'Color separation', 0, 1, 0.01, 0.12, 'Material'),
+    parameter('dispersion', 'Colour separation', 0, 1, 0.01, 0.12, 'Material'),
     parameter('caustics', 'Caustic light', 0, 1, 0.01, 0, 'Material'),
     parameter('iridescence', 'Optical sheen', 0, 1, 0.01, 0, 'Material'),
     {...parameter('anisotropy','Directional sheen',0,1,.01,0,'Material'),advanced:true},
@@ -551,7 +551,7 @@ const DEFINITIONS: Record<LayerKind, ParameterDefinition[]> = {
     parameter('halation', 'Halation', 0, 1, .01, 0, 'Material'),
     parameter('vignette', 'Projector vignette', 0, 1, .01, 0, 'Material'),
     parameter('lensSoftness', 'Lens softness', 0, 1, .01, 0, 'Material'),
-    parameter('colorFade', 'Color fading', 0, 1, .01, 0, 'Material'),
+    parameter('colorFade', 'Colour fading', 0, 1, .01, 0, 'Material'),
     { ...parameter('rollAmount', 'Rolling shutter', 0, 1, .01, 0, 'Motion'), description: 'Each band of the frame is exposed a little later than the one before, so moving paint breaks into steps.' },
     parameter('rollBands', 'Shutter bands', 4, 96, 1, 28, 'Motion'),
     { ...parameter('rollOrigin', 'Shutter from centre', 0, 1, .01, 1, 'Motion'), description: 'At 0 the exposure rolls from top to bottom; at 1 it spreads out from the centre line in both directions.' },
@@ -689,7 +689,7 @@ export function visibleParameterDefinitions(layer: Layer, idle = false): Paramet
     (!meridian || (!GLOW_KEYS.includes(d.key) && !FEEDBACK_KEYS.includes(d.key))));
 }
 /** Instruments whose own controls share a prefix: the shared lighting and Organic controls do nothing there. */
-const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/, chromablocks: /^bar[A-Z]/, moire: /^moire/, solidlight: /^ray[A-Z]/, cathedral: /^nave[A-Z]/, fracture: /^shard[A-Z]/, iris: /^eye[A-Z]/, eventhorizon: /^hole[A-Z]/, infinity: /^inf[A-Z]/, ferro: /^ferro/, medusa: /^medusa/, lightning: /^bolt[A-Z]/, swarm: /^swarm/, corridor: /^hall[A-Z]/, voxels: /^vox[A-Z]/, afterimage: /^after[A-Z]/, arabesque: /^lace[A-Z]/, blacklight: /^doodle[A-Z]/, rosettes: /^rose[A-Z]/, opfold: /^crease[A-Z]/ };
+const OWN_KEYS: Partial<Record<Layer['kind'], RegExp>> = { louvre: /^(slat[A-Z]|totem)/, strands: /^strand/, lantern: /^(lamp|rod)/, agate: /^agate/, dotlattice: /^dot[A-Z]/, chromablocks: /^bar[A-Z]/, moire: /^moire/, solidlight: /^ray[A-Z]/, cathedral: /^nave[A-Z]/, fracture: /^shard[A-Z]/, iris: /^eye[A-Z]/, eventhorizon: /^hole[A-Z]/, infinity: /^inf[A-Z]/, ferro: /^ferro/, medusa: /^medusa/, lightning: /^bolt[A-Z]/, swarm: /^swarm/, corridor: /^hall[A-Z]/, voxels: /^vox[A-Z]/, afterimage: /^after[A-Z]/, arabesque: /^lace[A-Z]/, blacklight: /^doodle[A-Z]/, rosettes: /^rose[A-Z]/, opfold: /^crease[A-Z]/, creature: /^crit[A-Z]/ };
 function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   const definitions = parameterDefinitions(layer.kind);
   if (layer.kind === 'surface') return definitions.filter(d => surfaceParameterVisible(layer.params, d.key))
@@ -1060,10 +1060,10 @@ export function applyPreset(layer: Layer, presetId: string): Layer {
   const selected = PRESETS.find((item) => item.id === presetId);
   if (!selected) throw new Error(`Unknown preset: ${presetId}`);
   if (selected.kind !== layer.kind) throw new Error(`Preset ${selected.name} requires a ${selected.kind} layer.`);
-  return {
-    ...structuredClone(layer), name: selected.name, palette: [...selected.palette],
-    params: selected.kind === 'meridian' ? meridianPresetParams(selected, layer) : { ...selected.params, seed: layer.params.seed ?? 1729 }, modulations: {},
-  };
+  const { usual: _last, ...kept } = structuredClone(layer), start = createLayer(layer.kind).params;
+  const params = selected.kind === 'meridian' ? meridianPresetParams(selected, layer) : { ...selected.params, seed: layer.params.seed ?? 1729 };
+  const usual = Object.fromEntries(Object.entries(params).filter(([key, value]) => (key !== 'seed' || selected.kind === 'meridian') && !key.startsWith('seedSlot') && value !== start[key]));
+  return { ...kept, name: selected.name, palette: [...selected.palette], params, modulations: {}, ...(Object.keys(usual).length ? { usual } : {}) };
 }
 
 /** A Meridian preset is its composition, so it brings its own seed. The performer's seed bank stays. */
@@ -1150,11 +1150,11 @@ export function clampParameter(value: number, definition: ParameterDefinition): 
 }
 
 // Identity, coverage and Julia topology are deliberate composition choices.
-const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'sandCycle','figureSym','plateRipple','layout','glassScene','traces','moireForm','moireSafety','rayForm','rayPlace','raySpin','rayChases','rayDrift','rayCycle','naveForm','naveTravel','naveRuns','naveCycle','shardCut','shardMove','shardBeats','shardCycle','eyeRows','eyeGlances','eyeBlinks','eyePulses','eyeStream','eyeDive','eyeCycle','holeSpin','holeOrbit','holePulses','holeCycle','infForm','infTurn','infDive','infRun','infPulses','infLamps','infOrbit','infCycle','ferroForm','ferroMagnets','ferroOrbit','ferroPulses','ferroTurn','ferroClimb','ferroLamps','ferroCycle','medusaCount','medusaPulses','medusaRise','medusaTurn','medusaSparks','medusaCycle','boltForm','boltStrikes','boltTurn','boltCycle','swarmFrom','swarmTo','swarmMorphs','swarmBursts','swarmTurn','swarmCount','swarmCycle','hallForm','hallMoves','hallRate','hallCount','hallWaves','hallPulses','hallCycle','voxForm','voxMoves','voxTurn','voxCount','voxTile','voxFlow','voxBursts','voxCycle','afterForm','afterDance','afterMoves','afterTurn','afterCrew','afterStamps','afterCount','laceForm','laceGrid','laceWall','laceTravel','laceGrows','laceTurn','laceCycle','doodleMirror','doodlePattern','doodleRedraws','doodleSpin','doodleFlow','doodleWaves','doodleCycle','roseForm','roseView','roseTravel','roseDrift','roseFlow','roseTurn','roseSwells','roseCycle','creaseMirror','creaseForm','creaseFill','creaseSides','creaseFly','creaseMoves','creaseRun','creaseCycle','input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'soundStart', 'soundReact', 'soundDelay', 'soundDots', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'barShape', 'barSlide', 'barScroll', 'barSteps', 'barCycle', 'barTravel', 'barHits', 'barFlow', 'panelMove', 'panelWave', 'panelCycle', 'sculptCycle', 'sculptLineRun', 'sculptLineTwist', 'sculptRoll', 'sculptCopies', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount']);
+const VARIATION_FIXED = new Set([...MERIDIAN_FIXED, 'sandCycle','figureSym','plateRipple','layout','glassScene','traces','moireForm','moireSafety','rayForm','rayPlace','raySpin','rayChases','rayDrift','rayCycle','naveForm','naveTravel','naveRuns','naveCycle','shardCut','shardMove','shardBeats','shardCycle','eyeRows','eyeGlances','eyeBlinks','eyePulses','eyeStream','eyeDive','eyeCycle','holeSpin','holeOrbit','holePulses','holeCycle','infForm','infTurn','infDive','infRun','infPulses','infLamps','infOrbit','infCycle','ferroForm','ferroMagnets','ferroOrbit','ferroPulses','ferroTurn','ferroClimb','ferroLamps','ferroCycle','medusaCount','medusaPulses','medusaRise','medusaTurn','medusaSparks','medusaCycle','boltForm','boltStrikes','boltTurn','boltCycle','swarmFrom','swarmTo','swarmMorphs','swarmBursts','swarmTurn','swarmCount','swarmCycle','hallForm','hallMoves','hallRate','hallCount','hallWaves','hallPulses','hallCycle','voxForm','voxMoves','voxTurn','voxCount','voxTile','voxFlow','voxBursts','voxCycle','afterForm','afterDance','afterMoves','afterTurn','afterCrew','afterStamps','afterCount','laceGrid','laceGrows','laceTurn','laceCycle','doodleMirror','doodlePattern','doodleRedraws','doodleSpin','doodleFlow','doodleWaves','doodleCycle','roseDrift','roseFlow','roseTurn','roseSwells','roseCycle','creaseMirror','creaseForm','creaseFill','creaseSides','creaseFly','creaseMoves','creaseRun','creaseCycle','critBody','critCross','critNext','critSwap','critLife','critBars','critCast','input','group','motif','spiral','spiralA','spiralB','zoomCycles','colorRun','morphTo','morphs','scopeMode','cellAudioAmount','cellAudioSource','cellLightLayout','cellLightCycles','emberPhrases','emberSmokeStyle','emberSmokeOrigin','simulationQuality','flowMode','inkMode','reliefMode','phrase','surfaceHole','style', 'variant', 'form', 'mode', 'colorMode', 'mirror', 'repeat', 'substrate', 'profile', 'fill', 'sweep', 'corners', 'quality', 'gateMode', 'gateInset', 'gateRoundness', 'backgroundOpacity', 'centerX', 'centerY', 'foldX', 'foldY', 'foldDirection', 'foldShape', 'foldPath', 'foldPathCycles', 'foldMorphBeat', 'cycles', 'turns', 'reelLoops', 'shutterBlades', 'juliaReal', 'juliaImag', 'pattern', 'axis', 'phaseOffset', 'ringSafety', 'ringColour', 'ringSpacing', 'ringPlayback', 'glassSafety', 'soundStart', 'soundReact', 'soundDelay', 'soundDots', 'totemFigure', 'totemCopies', 'totemCycle', 'totemTurns', 'strandClimb', 'strandTwinkle', 'lampShape', 'lampCopies', 'lampRise', 'rodRoll', 'agateStyle', 'agateEyes', 'agateFlow', 'agateView', 'agatePetals', 'lampStagger', 'agateTravel', 'barShape', 'barSlide', 'barScroll', 'barSteps', 'barCycle', 'barTravel', 'barHits', 'barFlow', 'panelMove', 'panelWave', 'panelCycle', 'sculptCycle', 'sculptLineRun', 'sculptLineTwist', 'sculptRoll', 'sculptCopies', 'dotRelief', 'dotPulse', 'dotTurn', 'formKind', 'formCount','laceForm','laceWall','laceTravel','roseForm','roseView','roseTravel']);
 const VARIATION_OFF_VALUES: Record<string, number> = { slitChroma: 0, slitZoom: 0, slitReach: 1, glowSpread: 0, glowStreak: 0, ringTear: 0, bandLight: 0, threads: 0, sculptLight: 0, sculptLines: 0, sculptSwell: 0, sculptBackdrop: 0, depthLight: 0, dropLight: 0,
   fillFrame: 0, lampLight: 0, fullFrame: 0, panelLight: 0, panelGlow: 0, panelView: 0, sandGlow: 0, sandScatter: 0, plateGlow: 0, fluteGlass: 0, fluteBend: 0, fluteRainbow: 0,
   rayFloor: 0, rayChase: 0, raySlits: 0, naveFloor: 0, naveTwist: 0, naveGlass: 0, shardSparks: 0, eyeInside: 0, eyeLid: 0, eyeSlit: 0, holeJets: 0, holePlunge: 0, holePulse: 0,
-  infDash: 0, infPulse: 0, infFloor: 0, ferroHeat: 0, boltSea: 0, swarmBurst: 0, hallPulse: 0, hallTwist: 0, voxBurst: 0 };
+  infDash: 0, infPulse: 0, infFloor: 0, ferroHeat: 0, boltSea: 0, swarmBurst: 0, hallPulse: 0, hallTwist: 0, voxBurst: 0, critTear: 0 };
 export type VariationLocks = { palette: boolean; structure: boolean; motion: boolean; material: boolean };
 
 /** Deterministic by default; UI entropy is independent of the locked film seed. */
@@ -1494,9 +1494,16 @@ export function readLayerEffects(kind: LayerKind, raw: Record<string, unknown>):
   return { params, ...(Object.keys(modulations).length ? { modulations } : {}), ...(links.length ? { links } : {}), ...(rack ? { rack } : {}), ...(order ? { order } : {}) };
 }
 
+/** What a look's settings go back to. Anything that is no value of this instrument's is left out: the look still opens. */
+function usualState(input: unknown, kind: LayerKind): Record<string, number> | undefined {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
+  const usual = Object.fromEntries(DEFINITIONS[kind].flatMap(d => { const n = own(input as Record<string, unknown>, d.key) ? (input as Record<string, unknown>)[d.key] : undefined; return typeof n === 'number' && Number.isFinite(n) && n >= d.min && n <= d.max ? [[d.key, n]] : []; }));
+  return Object.keys(usual).length ? usual : undefined;
+}
+
 function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   const path = `layers[${index}]`; const layer = object(input, path);
-  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links','rack','order'], path);
+  keys(layer, ['id', 'name', 'kind', 'visible', 'opacity', 'blend', 'transform', 'mask', 'params', 'palette', 'image', 'modulations','surface','meridian','macros','links','rack','order','usual'], path);
   if(own(layer,'surface')){
     if(version!==2)fail(`${path}.surface`,'requires document version 2.');
     const surface=object(layer.surface,`${path}.surface`);keys(surface,['source','role','influence','points','clipMask'],`${path}.surface`);if(own(surface,'clipMask'))boolean(surface.clipMask,`${path}.surface.clipMask`);
@@ -1574,6 +1581,9 @@ function validateLayer(input: unknown, index: number, version:1|2=1): Layer {
   // Damaged or unknown entries are left out: the look still opens.
   const order = own(layer, 'order') && Array.isArray(layer.order) ? keptOrder(layer.order.slice(0, 64).filter(id => typeof id === 'string')) : undefined;
   if (order) result.order = order;
+  delete result.usual;
+  const usual = own(layer, 'usual') ? usualState(layer.usual, kind) : undefined;
+  if (usual) result.usual = usual;
   return result;
 }
 
@@ -1592,10 +1602,10 @@ export function validateProject(input: unknown): Project {
   hex(project.background, 'background'); boolean(project.transparent, 'transparent');
   if (own(project, 'highlights')) choice(project.highlights, ['soft', 'exact'] as const, 'highlights');
   if (own(project, 'tileEdges')) boolean(project.tileEdges, 'tileEdges');
-  if (!Array.isArray(project.layers) || project.layers.length < 1 || project.layers.length > 4) fail('layers', 'must contain between one and four layers.');
+  if (!Array.isArray(project.layers) || project.layers.length > 4) fail('layers', 'must contain no more than four layers.');
   // Layers from retired effect families are dropped so older films still open.
   const kept = (project.layers as unknown[]).filter(layer => !RETIRED_KINDS.includes((layer as { kind?: string } | null)?.kind as string));
-  if (!kept.length) fail('layers', 'only uses effects that have been retired (Caustic Atlas, Magnetic Skin, Holographic Loom, Crystal Reef, Prism Cathedral, Volumetric Veils, Velvet Currents).');
+  if (project.layers.length && !kept.length) fail('layers', 'only uses effects that have been retired (Caustic Atlas, Magnetic Skin, Holographic Loom, Crystal Reef, Prism Cathedral, Volumetric Veils, Velvet Currents).');
   const layers = kept.map((layer,i)=>validateLayer(layer,i,project.schemaVersion as 1|2));
   if(layers.some(l=>l.kind==='livingink'&&l.params.inkMode===2)&&(project.duration as number)>60)fail('duration','must be at most 60 seconds for evolving pigment.');
   if (new Set(layers.map((layer) => layer.id)).size !== layers.length) fail('layers', 'contains duplicate layer IDs.');

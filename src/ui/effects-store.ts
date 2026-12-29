@@ -1,5 +1,5 @@
 /**
- * What the library's Effects chip works on: the layer whose rack the workspace shows. Create, Map and Camera each publish theirs,
+ * What the library's Effects chip works on: the layer whose rack the workspace shows. Create, Map, Camera and Mix each publish theirs,
  * so the library, which sits outside them, can add to it. Also the effects marked as favourites and the ones last copied.
  */
 import { useEffect, useSyncExternalStore } from 'react';
@@ -21,13 +21,13 @@ export interface EffectsTarget {
   /** Create only: draws the layer as changed, in the viewer alone. Null goes back. Map has none, because its picture is the wall. */
   audition?: (change: ((layer: Layer) => Layer) | null) => void;
 }
-export type Place = 'create' | 'map' | 'camera';
+export type Place = 'create' | 'map' | 'camera' | 'mix';
 
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach(tell => tell());
 const subscribe = (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; };
 
-const targets: Record<Place, EffectsTarget | null> = { create: null, map: null, camera: null };
+const targets: Record<Place, EffectsTarget | null> = { create: null, map: null, camera: null, mix: null };
 export function setEffectsTarget(place: Place, target: EffectsTarget | null): void { if (targets[place] !== target) { targets[place] = target; changed(); } }
 /** A screen keeps the library pointed at its rack for as long as it shows one. */
 export function usePublishTarget(place: Place, target: EffectsTarget | null): void {

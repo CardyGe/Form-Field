@@ -25,7 +25,7 @@ try {
  await page.getByText('Export engine ready',{exact:true}).waitFor();
  const status=await page.evaluate(()=>window.studio.getStatus());
  assert.equal(status.version,JSON.parse(await fs.readFile(path.join(root,'package.json'),'utf8')).version);
- for(const kind of ['surface','sculpture','fractal','oil','super8','graphic','image','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold'].filter(k=>!only||only.includes(k))) {
+ for(const kind of ['surface','sculpture','fractal','oil','super8','graphic','image','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold','creature'].filter(k=>!only||only.includes(k))) {
   const layer=m.createLayer(kind);layer.name='Randomizer '+kind;
   layer.transform={x:.2,y:-.1,scale:.7,rotation:.2};layer.opacity=.8;
   layer.modulations[kind==='image'?'hue':'exposure']={kind:'noise',cycles:2,amount:.15,phase:.2,points:[]};
@@ -55,10 +55,10 @@ try {
   console.log('Verified randomizer '+kind);
   await effectsTab(page).click();await openFinish(page,'Tone');
   const beforeFinish=await page.evaluate(()=>window.studio.loadAutosave());
-  await page.getByLabel('Midtone gamma value',{exact:true}).fill('1.27');await page.getByLabel('Midtone gamma value',{exact:true}).press('Tab');
-  await saved(p=>p.layers[0].params.toneGamma===1.27);
+  await page.getByLabel('Midtone gamma value',{exact:true}).fill('50');await page.getByLabel('Midtone gamma value',{exact:true}).press('Tab');
+  await saved(p=>p.layers[0].params.toneGamma===1.25);
   await page.getByRole('slider',{name:'Midtone gamma',exact:true}).dblclick();await saved(p=>p.layers[0].params.toneGamma===1);
-  await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>p.layers[0].params.toneGamma===1.27);
+  await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>p.layers[0].params.toneGamma===1.25);
   await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>JSON.stringify(p)===JSON.stringify(beforeFinish));
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   checks.push({kind,amounts:3,locks:true,routes:true,undo:true,redo:true,perLayer:true,tonalFinish:true,parameterReset:true});

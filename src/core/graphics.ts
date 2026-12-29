@@ -47,7 +47,7 @@ export const GRAPHIC_PARAMETERS: ParameterDefinition[] = [
   p('motion','Motion depth',0,1,.01,.65,'Motion'), p('cycles','Cycles per loop',1,8,1,1,'Motion'),
   p('turns','Full turns per loop',-4,4,1,0,'Motion'), p('phaseOffset','Motion phase',0,1,.01,0,'Motion'),
   p('colorOffset','Palette position',0,1,.01,0,'Material'), p('colorDensity','Palette repeats',.25,8,.01,1,'Material'),
-  p('colorDrift','Palette motion',0,1,.01,0,'Motion'), p('colorBalance','Color balance',.2,3,.01,1,'Material'),
+  p('colorDrift','Palette motion',0,1,.01,0,'Motion'), p('colorBalance','Colour balance',.2,3,.01,1,'Material'),
   p('backgroundOpacity','Pattern background',0,1,.01,1,'Material'),
   p('softness','Edge softness',0,3,.01,.15,'Material'), p('stroke','Outline width',.25,8,.01,1.25,'Material'),
   p('saturation','Saturation',0,2,.01,1,'Material'),p('hue','Hue shift',-Math.PI,Math.PI,.01,0,'Material'),p('exposure','Exposure',.25,2,.01,1,'Material'),

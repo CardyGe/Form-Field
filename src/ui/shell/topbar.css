@@ -1,54 +1,53 @@
 @layer shell {
-  /* The top bar in three groups: where you are, the clock and what listens, the projector. Dividers are 1px hairlines. */
-  .top-bar { gap: 16px; }
-  .tb-group { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  /* The top bar in three panels: where you are, the clock and what listens, the projector. */
+  .tb-group { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 8px; border-radius: 4px; background: var(--ff-panel); }
   /* The document name is what gives way when the bar is full: never the tabs, and never Blackout at the far end. */
-  .tb-lead { flex: 0 1 auto; }
+  .tb-lead { flex: 1 1 0; }
+  .tb-gap { display: none; }
   .tb-brand, .tb-tabs { flex-shrink: 0; }
   .tb-time, .tb-out-group { flex-shrink: 0; }
-  .tb-time::before, .tb-out-group::before { content: ""; width: 1px; height: 28px; background: var(--ff-line2); }
-  .tb-time { gap: 16px; }
-  .tb-time::before { margin-right: -4px; }
+  .tb-time { gap: 8px; }
 
   .top-bar button.tb-brand { gap: 8px; height: 28px; margin-left: -4px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--ff-text); font-size: 13px; }
   .top-bar button.tb-brand:hover { background: var(--ff-hover); }
   /* The app's colours: each shown as its background, a control and its accent. */
   .tb-schemes { position: fixed; inset: 48px auto auto 8px; width: 168px; margin: 0; padding: 4px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); }
   .tb-schemes button { display: flex; align-items: center; gap: 10px; width: 100%; height: 28px; padding: 0 8px; border: 0; border-radius: 3px; background: none; color: var(--ff-muted); font-size: 12px; }
+  /* Dark, bright and light, each a group of its own. */
+  .tb-schemes button.first { margin-top: 9px; }
+  .tb-schemes button.first::before { content: ""; position: absolute; left: 12px; right: 12px; height: 1px; margin-top: -37px; background: var(--ff-line2); }
   .tb-schemes button:hover { background: var(--ff-hover); color: var(--ff-text); }
-  .tb-schemes button[aria-pressed="true"] { background: var(--ff-raised); color: var(--ff-text); box-shadow: inset 0 0 0 1px var(--ff-accent); }
+  .tb-schemes button[aria-pressed="true"] { background: var(--ff-raised); color: var(--ff-text); background: var(--ctl-on-bg); }
   .tb-swatch { display: flex; overflow: hidden; border: 1px solid var(--ff-edge); border-radius: 3px; }
   .tb-swatch i { width: 14px; height: 14px; }
   /* The wordmark gives way before the show name does. */
   @media (max-width: 1600px) { .tb-brand-name { display: none; } }
-  .tb-tabs { gap: 2px; padding: 2px; border-radius: 6px; background: var(--ff-bg); }
   .tb-tabs button { height: 28px; padding: 0 12px; border-radius: 4px; }
   .tb-tabs button:hover:not(:disabled) { background: var(--ff-hover); }
-  .tb-tabs button[aria-pressed="true"] { background: var(--ff-raised); box-shadow: inset 0 0 0 1px var(--ff-edge); }
+  .tb-tabs button[aria-pressed="true"] { background: var(--ctl-on-bg); color: var(--ff-text); }
   .tb-tabs button:disabled { cursor: not-allowed; }
   .tb-tabs kbd { opacity: .8; font-variant-numeric: tabular-nums; }
 
   .tb-doc { gap: 1px; }
   .tb-doc > span { line-height: 14px; }
 
-  .tb-clock { gap: 8px; padding: 2px 8px 2px 2px; border-radius: 6px; }
   .tb-bpm { min-width: 76px; border-radius: 4px; }
   .tb-bpm:active:not(:disabled) { background: var(--ff-raised); }
   .tb-beats { gap: 4px; }
   .tb-beats i { width: 8px; height: 8px; border-radius: 1px; }
-  .tb-chip { height: 28px; padding: 0 12px; border: 1px solid var(--ff-line2); background: var(--ff-raised); color: var(--ff-text); }
-  .tb-chip:hover { background: var(--ff-hover); border-color: var(--ff-edge); }
+  .tb-chip { height: 28px; padding: 0 12px; background: var(--ff-raised); color: var(--ff-text); }
+  .tb-chip:hover { background: var(--ff-hover); }
   .tb-chip:active { background: var(--ff-bg); }
-  .tb-word { min-width: 0; padding: 0; font-size: 11px; letter-spacing: .06em; }
+  .tb-word { min-width: 0; padding: 0; font-size: 11px; }
 
   /* Sound and MIDI as one button; its menu holds the input, the meters, MIDI on/off and the tempo source. */
   .tb-sound { display: flex; align-items: center; }
-  .tb-sound-btn { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; }
+  .tb-sound-btn { display: flex; align-items: center; gap: 12px; height: 28px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; }
   .tb-sound-btn:hover, .tb-sound-btn.on { background: var(--ff-raised); }
   .tb-sound-btn.waiting { position: relative; }
   .tb-sound-btn.waiting::after { content: ''; position: absolute; top: 3px; right: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--ff-warn); }
   .tb-pop { position: fixed; z-index: 60; display: grid; gap: 8px; width: 280px; padding: 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; }
-  .tb-map { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background: none; color: var(--ff-text); font: inherit; }
+  .tb-map { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font: inherit; }
   .tb-map:hover { background: var(--ff-hover); }
   .tb-map kbd { color: var(--ff-muted); font: inherit; font-size: 11px; }
   .tb-pop .react-devices { padding-bottom: 0; border-bottom: 0; }
@@ -87,7 +86,7 @@
 
   /* Narrower windows: words go first, then the picture and the meter; every control stays. */
   @media (max-width: 1480px) {
-    .top-bar, .tb-group, .tb-time { gap: 12px; }
+    .tb-group { gap: 10px; }
     .tb-master > span { display: none; }
   }
   @media (max-width: 1400px) {
@@ -99,7 +98,7 @@
   /* The projector's picture goes before the show's name does. */
   @media (max-width: 1140px) { .tb-screen { display: none; } }
   @media (max-width: 1040px) {
-    .top-bar, .tb-group, .tb-time { gap: 8px; }
+    .tb-group, .tb-time { gap: 6px; }
     .tb-chip { padding: 0 8px; }
     .tb-bpm { min-width: 64px; }
     .tb-doc b, .tb-doc input { max-width: min(72px, 100%); }

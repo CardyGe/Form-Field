@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { openRack } from './rack-kit.mjs';
 const [part, parts] = (process.argv[2] ?? '1/1').split('/').map(Number), r = await openRack(`steady-${part}`), { page, model } = r, faults = []; let tried = 0;
-const places = id => page.evaluate(id => Object.fromEntries([...document.querySelectorAll(`#device-rack [data-device="${id}"] :is(.parameter, .stacked-label, .palette-editor, .rk-head), .rk-box .rk-dial, #device-rack [data-device]`)].map((e, i) => {
+const places = id => page.evaluate(id => Object.fromEntries([...document.querySelectorAll(`#device-rack [data-device="${id}"] :is(.parameter, .stacked-label, .palette-editor, .rk-head, .rl-row, .rl-amount, .rl-palette, .rl-col > h4), .rk-box .rk-dial, #device-rack [data-device]`)].map((e, i) => {
   const b = e.getBoundingClientRect(); return [e.matches('.rk-dial') ? `dial ${i}` : e.dataset.key ?? e.dataset.label ?? e.dataset.device ?? `${e.className.replace(' asleep', '')} ${e.textContent}`, [b.x, b.y, b.width, b.height].map(Math.round).join()]; })), id);
 const put = (key, value) => page.evaluate(([key, value]) => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: p.layers.map(l => ({ ...l, params: { ...l.params, [key]: value } })) })), [key, value]).then(() => page.waitForTimeout(45));
 const shows = (layer, id) => [...model.asleep(layer, id)].join();

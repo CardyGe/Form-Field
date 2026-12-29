@@ -47,6 +47,8 @@ export interface Layer {
   rack?: Record<string, RackEntry>;
   /** The order of its effects, by id, when it is not the usual one (core/effect-order). Moving one never restarts the layer. */
   order?: string[];
+  /** The settings its look gave another value than the instrument starts with: what they go back to. The picture never depends on it. Absent without a look. */
+  usual?: Record<string, number>;
 }
 export interface RackEntry {
   /** The amounts and the motion the switch took away, for it to put back. Absent until it is first switched off. */
@@ -197,6 +199,7 @@ export interface StudioBridge {
   live: LiveBridge;
   depth: DepthBridge;
   map: MapBridge;
+  mix: MixBridge;
   /** Installation mode: absent in older builds. */
   installation?: InstallationBridge;
   /** The application menu, built from the command list. */
@@ -260,6 +263,37 @@ export interface LiveBridge {
   /** A display was connected, removed or changed. */
   onDisplaysChanged(callback: () => void): () => void;
   /** A small picture of the artwork and its frame rate, for the operator. */
+  sendPreview(jpeg: ArrayBuffer, fps: number): void;
+  onPreview(callback: (jpeg: ArrayBuffer, fps: number) => void): () => void;
+}
+
+/** Where the mixer's hands stand and how they are taken: sent on every move of a fader. */
+export interface MixPlay { hands: import('../mix/mix').Hands; style: import('../mix/mix').BlendStyle; follow: boolean }
+/** Sent from the studio window to the mix window. A deck goes over only when it changes. */
+export type MixMessage = { type: 'deck'; side: 0 | 1; project: Project | null } | { type: 'effects'; project: Project } | ({ type: 'play' } & MixPlay) | { type: 'phases'; phases: [number, number] } | { type: 'quality'; height: number }
+  | { type: 'signals'; signals: import('../react/signals').Signals } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean };
+/** What the mix window reports once a second and when a deck changes. */
+export interface MixReport { failed: [string | null, string | null]; phases: [number, number]; dropped: number; dimmed: boolean }
+export interface MixBridge {
+  /** The saved set as parsed JSON, null when there is none, { damaged: true } when it cannot be read. */
+  load(): Promise<unknown>;
+  save(text: string): Promise<void>;
+  /** Copies a set the page could not read beside itself, before it is saved over. */
+  keepDamaged(): Promise<boolean>;
+  displays(): Promise<{ id: number; label: string; primary: boolean }[]>;
+  openOutput(displayId: number): Promise<void>;
+  closeOutput(): Promise<void>;
+  send(message: MixMessage): void;
+  onMessage(callback: (message: MixMessage) => void): () => void;
+  /** As Camera's, with where the hands stood too: the page that reloaded picks the mix up there. */
+  onOutputChanged(callback: (open: boolean, held?: OutputHeld & { play: MixPlay | null }) => void): () => void;
+  ready(): void;
+  toStudio(message: OutputToStudio): void;
+  onOutputMessage(callback: (message: OutputToStudio) => void): () => void;
+  sendState(state: MixReport): void;
+  onState(callback: (state: MixReport) => void): () => void;
+  onDisplaysChanged(callback: () => void): () => void;
+  /** The mix and both decks in one small picture, laid out as SHEET in src/mix/mix.ts. */
   sendPreview(jpeg: ArrayBuffer, fps: number): void;
   onPreview(callback: (jpeg: ArrayBuffer, fps: number) => void): () => void;
 }

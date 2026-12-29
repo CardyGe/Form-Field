@@ -40,6 +40,11 @@ async function check(name, run) {
   console.log('PASS ' + name);
 }
 const snapshot = name => page.screenshot({ path: path.join(out, name + '.png') });
+/** The typed name was kept. Says what it is instead, if not. */
+const namedBrief = async () => {
+  const read = () => page.evaluate(() => ({ name: window.__studioTest.studioDraft.get().name, box: document.querySelector('[aria-label="Project name"]')?.value, focus: document.activeElement?.outerHTML.slice(0, 100) }));
+  await waitFor(async () => (await read()).name === 'brief', 'the project to be named brief').catch(async e => { throw new Error(`${e.message}: ${JSON.stringify(await read())}`); });
+};
 const waitFor = async (test, what, ms = 10000) => {
   const end = Date.now() + ms;
   for (;;) { if (await test()) return; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(40); }
@@ -79,7 +84,8 @@ const topBpm = async () => parseFloat(await topBar().getByRole('button', { name:
 const tapSpace = async (gap, times = 4) => { for (let i = 0; i < times; i++) { if (i) await sleep(gap); await page.keyboard.press('Space'); } };
 // The one library panel, docked on the left of every workspace; collapsed it is a 28 px strip with one Library button.
 const panel = () => page.locator('aside.lib');
-const panelWidth = async () => Math.round((await panel().boundingBox())?.width ?? 0);
+// With the 4 px of ground beside it.
+const panelWidth = async () => Math.round((await panel().boundingBox())?.width ?? -4) + 4;
 const panelCollapsed = async () => (await panel().getAttribute('data-shown')) === 'false';
 // Keys on the page, not on a field or a button, in any workspace.
 const pageFocus = () => page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
@@ -155,12 +161,12 @@ try {
       assert.equal(await page.locator('aside.lib:visible').count(), 1, `${tab} shows one library panel`);
       assert.equal(await panelCollapsed(), false, `${tab}: the library starts shown at this size`);
       assert.equal(await panelWidth(), 252, `${tab}: the library is not at its default width`);
-      // It sits between the toolbar row and the rack along the foot, or the status line where there is none, at the window's left edge.
+      // It sits, with 4 px of ground around it, between the toolbar row and the rack along the foot, or the status line where there is none, at the window's left edge.
       const foot = page.locator('#device-rack:visible'), lib = await panel().boundingBox(), line = await (await foot.count() ? foot : statusLine()).boundingBox(), toolbar = await page.locator('.ws-toolbar:visible').first().boundingBox();
-      assert.ok(lib.x <= 0 && Math.abs(lib.y - (toolbar.y + toolbar.height)) <= 1 && Math.abs(lib.y + lib.height - line.y) <= 1, `${tab}: the library is not docked under the toolbar: ${JSON.stringify({ lib, toolbar, line })}`);
+      assert.ok(lib.x <= 0 && Math.abs(lib.y - (toolbar.y + toolbar.height) - 4) <= 1 && Math.abs(line.y - (lib.y + lib.height)) <= 5, `${tab}: the library is not docked under the toolbar: ${JSON.stringify({ lib, toolbar, line })}`);
       await pageFocus(); await page.keyboard.press('l');
       await waitFor(panelCollapsed, `${tab}: L to collapse the library`, 3000);
-      assert.equal(await panelWidth(), 28, `${tab}: the collapsed library is not a 28 px strip`);
+      assert.equal(await panelWidth(), 32, `${tab}: the collapsed library is not a 28 px strip`);
       assert.equal(await panel().getByRole('button', { name: 'Library', exact: true }).isVisible(), true, `${tab}: the strip has no Library button`);
       await pageFocus(); await page.keyboard.press('l');
       await waitFor(async () => !(await panelCollapsed()), `${tab}: L to show the library again`, 3000);
@@ -308,12 +314,12 @@ try {
     const shell = await page.locator('.studio-shell').getAttribute('class');
     await name.fill(''); await name.focus(); await page.keyboard.type('brief');
     await page.keyboard.press('Enter');
-    await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'brief', 'the project to be named brief');
+    await namedBrief();
     assert.equal(await panelCollapsed(), false, 'the library panel stays as it was');
     assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
   });
 
-  /** Presses a slider far from its knob, drags a fifth of the line and comes back, leaving it as it was. */
+  /** Presses a slider far from its knob, drags a fifth of the line and comes back, leaving it as it was. The whole range is 240 px of drag; Output, played live, keeps to its line. */
   const pressSlider = async (slider, where, { upright = false, keeps = true } = {}) => {
     await slider.scrollIntoViewIfNeeded();
     const min = Number(await slider.getAttribute('min')), max = Number(await slider.getAttribute('max')), at = async () => (Number(await slider.inputValue()) - min) / (max - min);
@@ -328,7 +334,8 @@ try {
     await to(start, 120); // well off the line: still held
     const back = await at();
     await page.mouse.up(); await sleep(60);
-    assert.ok(moved > .15 && moved < .3, `${where}: a fifth of the line moved it ${moved.toFixed(2)}`);
+    const long = upright ? box.height : box.width, want = .2 * long / (upright || where === 'Output' ? long - 12 : 240);
+    assert.ok(Math.abs(moved - want) < .05, `${where}: a fifth of the line moved it ${moved.toFixed(2)}, not ${want.toFixed(2)}`);
     assert.ok(Math.abs(back - from) < .03, `${where}: back at the start it is ${back.toFixed(2)}, not ${from.toFixed(2)}`);
     if (keeps) assert.ok(await slider.evaluate(el => el === document.activeElement), `${where}: the arrow keys do not have it`);
   };
@@ -667,7 +674,7 @@ try {
     await name.waitFor();
     await name.fill(''); await name.focus(); await page.keyboard.type('brief');
     await page.keyboard.press('Enter');
-    await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'brief', 'the project to be named brief');
+    await namedBrief();
     await sleep(300);
     await toMap();
     assert.equal(await pressed(blackoutButton()), 'false', 'b typed in a text field toggled Blackout');

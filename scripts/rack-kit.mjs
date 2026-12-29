@@ -7,22 +7,24 @@ import { build } from 'esbuild';
 import { _electron as electron } from 'playwright';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export async function openRack(name, { midi = false, entry = root } = {}) {
+export async function openRack(name, { midi = false, motion = false, entry = root, /** The profile the last run left, as when the app is opened again. */ keep = false } = {}) {
   const out = path.join(root, 'work/rack', name), userData = path.join(out, 'user-data');
-  await fs.rm(userData, { recursive: true, force: true }); await fs.mkdir(userData, { recursive: true });
+  if (!keep) await fs.rm(userData, { recursive: true, force: true }); await fs.mkdir(userData, { recursive: true });
   await build({ stdin: { contents: `export * from './src/core/project'; export * from './src/ui/finish-rack'; export * from './src/rack/dials'; export * from './src/rack/knobs'; export * from './src/core/instruments'; export { KIND_LABELS } from './src/core/library';`, resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', outfile: path.join(out, 'model.cjs'), logLevel: 'silent' });
   const model = createRequire(import.meta.url)(path.join(out, 'model.cjs'));
   const env = { ...process.env, STUDIO_LIVE_TEST_WINDOW: '1' }; delete env.ELECTRON_RUN_AS_NODE; delete env.STUDIO_DEV_URL;
-  const app = await electron.launch({ args: [entry, `--user-data-dir=${userData}`, '--mute-audio'], env });
+  const app = await electron.launch({ args: [entry, `--user-data-dir=${userData}`, '--mute-audio', /* Never the Mac's own camera. */ '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], env });
   const page = await app.firstWindow(), errors = [];
   page.setDefaultTimeout(8000);
-  page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push(String(e))); /* Its people finder writes a note as if it were an error. */ page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('INFO:')) errors.push(m.text()); });
   if (midi) {
     await page.addInitScript(() => { const port = { id: 'mix', name: 'MIDI Mix', manufacturer: 'AKAI', state: 'connected', connection: 'open', type: 'input', onmidimessage: null, open: async () => port, close: async () => port, addEventListener() {}, removeEventListener() {} };
       window.__port = port; navigator.requestMIDIAccess = async () => ({ inputs: new Map([['mix', port]]), outputs: new Map(), onstatechange: null, addEventListener() {}, removeEventListener() {} }); });
     await page.reload();
   }
   await page.getByText('Export engine ready', { exact: true }).waitFor();
+  // Devices take their places at once, so a check never measures one on its way. verify-glide.mjs looks at the way itself.
+  if (!motion) await page.emulateMedia({ reducedMotion: 'reduce' });
   // The Mac's own mouse passing over the window would cut a pretended drag short. Pretended ones still arrive.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.setIgnoreMouseEvents(true)));
   const size = async (width, height) => { await page.setViewportSize({ width, height }); await page.waitForTimeout(150); };
@@ -35,7 +37,7 @@ export async function openRack(name, { midi = false, entry = root } = {}) {
     return layer;
   };
   const layer = () => page.evaluate(() => window.__studioTest.studioDraft.get().layers.at(-1));
-  return { app, page, out, model, errors, size, look, layer, shot: file => page.screenshot({ path: path.join(out, `${file}.png`) }) };
+  return { app, page, out, userData, model, errors, size, look, layer, shot: file => page.screenshot({ path: path.join(out, `${file}.png`) }) };
 }
 /** Opens a device in the rack along the foot, on any screen. `all`: with its every setting. */
 export async function openDevice(page, id, { all = false } = {}) {
@@ -43,7 +45,7 @@ export async function openDevice(page, id, { all = false } = {}) {
   await device.waitFor();
   if (await device.evaluate(el => el.classList.contains('strip'))) await device.locator('.rk-name').click();
   const more = device.locator('.rk-more');
-  if (all && await more.count() && await more.textContent() !== 'Less') await more.click();
+  if (all && await more.count() && await more.textContent() !== 'Less' && !await device.evaluate(el => el.classList.contains('wide'))) await more.click();
   return device;
 }
 /** Map's settings by what they are about: which devices have them, the one that must be open last. */

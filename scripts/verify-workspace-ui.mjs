@@ -135,15 +135,15 @@ try {
   const flow=page.getByLabel('Flow value',{exact:true});
   const row=await flow.evaluate(e=>e.closest('.parameter').getBoundingClientRect().height);
   assert.ok(row<=36);
-  await flow.fill('0.71');await flow.press('Enter');
+  await flow.fill('71');await flow.press('Enter');
   await saved(p=>p.layers[0].params.warp===.71);
   await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>JSON.stringify(p)===JSON.stringify(before));
   const advanced=page.locator('details.advanced-controls').filter({has:page.locator('summary',{hasText:'Advanced shape'})});
   await advanced.locator('summary').click();
-  assert.equal(await page.getByLabel('Center horizontal value',{exact:true}).isVisible(),true);
-  await page.getByLabel('Center horizontal value',{exact:true}).fill('0.15');await page.getByLabel('Center horizontal value',{exact:true}).press('Tab');
+  assert.equal(await page.getByLabel('Centre horizontal value',{exact:true}).isVisible(),true);
+  await page.getByLabel('Centre horizontal value',{exact:true}).fill('15');await page.getByLabel('Centre horizontal value',{exact:true}).press('Tab');
   await saved(p=>p.layers[0].params.centerX===.15);
-  await page.getByRole('slider',{name:'Center horizontal',exact:true}).dblclick();
+  await page.getByRole('slider',{name:'Centre horizontal',exact:true}).dblclick();
   await saved(p=>p.layers[0].params.centerX===0);
   await advanced.locator('summary').click();
   await page.locator('.inspector-section').filter({has:page.locator(':scope > summary',{hasText:'Material'})}).locator(':scope > summary').click();
@@ -217,8 +217,8 @@ try {
   await page.getByRole('group',{name:'Size motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(p=>!p.layers[0].modulations['transform.scale']);
   await effectsTab(page).click();await openFinish(page,'Tone');
   const gamma=page.getByLabel('Midtone gamma value',{exact:true});
-  const before=await state();await gamma.fill('1.17');await gamma.press('Enter');
-  await saved(p=>p.layers[0].params.toneGamma===1.17);
+  const before=await state();await gamma.fill('44.6667');await gamma.press('Enter');
+  await saved(p=>p.layers[0].params.toneGamma.toFixed(3)==='1.170');
   await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>JSON.stringify(p)===JSON.stringify(before));
   await page.getByRole('button',{name:'Shape',exact:true}).click();
  });
@@ -319,7 +319,7 @@ try {
      const slips=page.getByLabel('Stream errors value',{exact:true});await slips.fill('0');await slips.press('Enter');await saved(x=>x.layers[0].params.jpegSlips===0);
      const g=page.getByLabel('Broken blocks value',{exact:true});await g.fill('0');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===0);
      assert.equal(await page.locator('.asleep').getByLabel('Block changes per loop value',{exact:true}).count(),1,'No broken blocks dims their change rate, in its place.');
-     await g.fill('.5');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===.5);
+     await g.fill('50');await g.press('Enter');await saved(x=>x.layers[0].params.jpegGlitch===.5);
      assert.equal(await page.locator('.asleep').getByLabel('Block changes per loop value',{exact:true}).count(),0,'Broken blocks wakes its change rate.');
      assert.ok(await fits(),'JPEG damage with broken blocks fits one screen.');
     }
@@ -353,7 +353,7 @@ try {
    await openFinish(page,'Gradient map');assert.equal(await page.getByLabel('Gradient colours',{exact:true}).count(),1);
    await openFinish(page,'Key');assert.equal(await page.getByLabel('Key by',{exact:true}).count(),1);
    await openFinish(page,'Glow',{on:true});await saved(x=>x.layers[0].params.glowMix===.4);
-   const glow=page.getByRole('switch',{name:'Glow on',exact:true}),amount=page.getByLabel('Glow amount value',{exact:true});await amount.fill('1.37');await amount.press('Enter');await saved(x=>x.layers[0].params.glowMix===1.37);
+   const glow=page.getByRole('switch',{name:'Glow on',exact:true}),amount=page.getByLabel('Glow amount value',{exact:true});await amount.fill('68.5');await amount.press('Enter');await saved(x=>x.layers[0].params.glowMix===1.37);
    await glow.click();await saved(x=>x.layers[0].params.glowMix===0);
    await page.getByRole('button',{name:'Shape',exact:true}).click();await effectsTab(page).click();
    await glow.click();await saved(x=>x.layers[0].params.glowMix===1.37);
@@ -460,7 +460,7 @@ try {
  });
  await check('all source inspectors retain valid editable control rows',async()=>{
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1440,900));
-  for(const kind of ['surface','sculpture','fractal','graphic','oil','liquid','scope','super8','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold']){
+  for(const kind of ['surface','sculpture','fractal','graphic','oil','liquid','scope','super8','livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold','creature']){
    const layer=model.createLayer(kind),p={...model.createProject(),layers:[layer]};
    await fs.writeFile(fixture,JSON.stringify(p));await page.getByRole('button',{name:'Open',exact:true}).click();await saved(x=>x.id===p.id);
    await page.getByRole('button',{name:'Shape',exact:true}).click();
@@ -475,9 +475,11 @@ try {
    const named=model.parameterDefinitions(kind).filter(d=>d.label===label),definition=named[0]; // two effects may share a label, such as Angle
    assert.ok(definition,kind+': '+label);
    const current=Number(await field.inputValue());
-   const value=Number((current+(current+definition.step<=definition.max?definition.step:-definition.step)).toFixed(6));
+   // As it is shown: mostly 0 to 100, whatever the setting itself runs over.
+   const step=Number(await field.getAttribute('step'))||1,most=Number(await field.getAttribute('max')),value=Number((current+(current+step<=most?step:-step)).toFixed(6));
    await field.fill(String(value));await field.press('Enter');
-   await saved(x=>named.some(d=>layer.params[d.key]!==value&&x.layers[0].params[d.key]===value));
+   await saved(x=>named.some(d=>x.layers[0].params[d.key]!==layer.params[d.key]));
+   assert.equal(Number(await field.inputValue()),value,kind+': '+label+' shows what was typed');
    await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(x=>JSON.stringify(x)===JSON.stringify(p));
   }
  });

@@ -1,7 +1,7 @@
 // Every spot along a bar drags it, with one undo, in Create and Map; with no button in the way; its right-click menu opens the link.
 import { openRack } from './rack-kit.mjs';
 const r = await openRack('drag2'), { page } = r; page.setDefaultTimeout(4000);
-let dragged = 0, bad = 0; const sweep = async (where, read) => { const rows = page.locator('#device-rack .parameter:has(input[type=range]):visible'); const n = await rows.count(); console.log(where, 'rows', n);
+let dragged = 0, bad = 0; const sweep = async (where, read) => { const rows = page.locator('#device-rack :is(.parameter, .rl-row):has(input[type=range]):visible'); const n = await rows.count(); console.log(where, 'rows', n);
  for (const i of [0, Math.floor(n/2)]) { const row = rows.nth(i), s = row.locator('input[type=range]').first(), b = await s.boundingBox(), name = await s.getAttribute('aria-label'); const dead = new Map(); dragged++;
   for (const f of [.1,.3,.5,.6,.65,.7,.75,.8,.9]) { const x=b.x+b.width*f,y=b.y+b.height/2; await page.mouse.move(x,y); await page.waitForTimeout(60);
    const hit = await page.evaluate(([x,y])=>{const e=document.elementFromPoint(x,y).closest('button,summary,input')??document.elementFromPoint(x,y);return e.tagName+'.'+e.className},[x,y]);

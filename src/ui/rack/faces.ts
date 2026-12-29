@@ -6,7 +6,7 @@ type Read = (key: string) => number;
 type Start = Record<string, number>;
 export interface FaceDrag { dx: number; dy: number; /** Where the drag began, in the display. */ x: number; y: number; w: number; h: number; v: Start }
 export interface Face {
-  /** An instrument's; an effect's is in device-look.ts. */ accent?: string; tint: string; glass: string;
+  /** An instrument's; an effect's is in device-look.ts. */ accent?: string; tint: string; glass: string; /** Lies on its side: half as high as it is wide. */ wide?: boolean;
   /** What its dots move, and what it only reads. */
   keys: string[]; reads?: string[];
   draw(v: Read, w: number, h: number): string;
@@ -81,7 +81,7 @@ export const FACES: Record<string, Face> = {
       return `${half(0, many(v('ringsLow')))}${half(1, many(v('ringsHigh')))}${dot('low', 26, h - 20, 'Sparse end')}${dot('high', w - 26, h - 20, 'Dense end')}${dot('centre', x, y, 'Centre')}`;
     },
     drag: (id, { dx, dy, w, h, v }) => id === 'low' ? { ringsLow: v.ringsLow + dx / 6 } : id === 'high' ? { ringsHigh: v.ringsHigh + dx } : { ringCentreX: v.ringCentreX + dx / w / .8, ringCentreY: v.ringCentreY + dy / h / .8 } },
-  colour: { tint: '#24121c', glass: '#0a0a0a', keys: ['hue', 'saturation', 'exposure'],
+  colour: { wide: true, tint: '#24121c', glass: '#0a0a0a', keys: ['hue', 'saturation', 'exposure'],
     draw(v, w, h) {
       const R = h / 2 - 8, c = R + 14, m = h / 2, a = v('hue') - WHEEL, s = v('saturation') / 2, X = c + R + 24, W = w - X - 16;
       const wheel = count(60, i => { const q = i / 60 * TURN - WHEEL, z = q + TURN / 58; return `<path d="M${c} ${m}L${c + Math.cos(q) * R} ${m + Math.sin(q) * R}A${R} ${R} 0 0 1 ${c + Math.cos(z) * R} ${m + Math.sin(z) * R}Z" fill="hsl(${i * 6} 85% 52%)"/>`; }).join('');

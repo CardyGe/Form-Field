@@ -4,6 +4,7 @@ import { mapGuardStatus, underOutputGuard } from '../meridian/wall-guard';
 import { showGuardPolicy } from '../map/messages';
 import { soloIds, useMap, showReacts, type MapTool } from './useMap';
 import { onReveal } from '../looks/reveal';
+import { useClickAway } from './click-away';
 import MapMenu, { type MenuEntry } from './MapMenu';
 import MapShapeList from './MapShapeList';
 import MapIcon from './mapIcons';
@@ -179,6 +180,7 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
   // Stage corners: while on, the four corner handles are shown and the shape tools rest; the last one touched takes the arrow keys.
   // Linked shapes are one instrument: a change of look reaches them all, unless this is turned off.
   const [linkedChanges, setLinkedChanges] = useState(true), [listOpen, setListOpen] = useState(false);
+  useClickAway(listOpen, '.map-shapes', () => setListOpen(false));
   const [cornersMode, setCornersMode] = useState(false);
   const [cornerIndex, setCornerIndex] = useState(0);
   useEffect(() => { setHovered(null); setCursor(hoverCursor(null, { tool: map.tool, alt: false, cornersMode })); }, [map.tool, cornersMode]);
@@ -696,7 +698,8 @@ export default function MapPanel({ onError, onEditInStudio, onShowLibrary }: { o
       case 'redo': map.redo(); return true;
       case 'select': case 'rectangle': case 'triangle': case 'ellipse': case 'pen': chooseTool(action); return false;
       case 'close': if (!penRef.current) return false; closePen(); return true;
-      case 'deselect': if (drag.current) { clearDrag(); return false; } if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); show({ hover: null, snapped: UNSNAPPED }); } else map.setSelection(null); return false;
+      // Esc on an open pop-up only closes it: the shapes behind stay selected.
+      case 'deselect': if (document.querySelector(':popover-open')) return false; if (drag.current) { clearDrag(); return false; } if (cornersMode) { setCornersMode(false); clearDrag(); } else if (penRef.current) { setPen(null); show({ hover: null, snapped: UNSNAPPED }); } else map.setSelection(null); return false;
       case 'zoom-in': zoomBy(ZOOM_STEP); return true;
       case 'zoom-out': zoomBy(1 / ZOOM_STEP); return true;
       case 'zoom-fit': setView(FIT); return true;

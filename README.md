@@ -2,6 +2,24 @@
 
 A local visual instrument studio for Apple Silicon Macs. Create looping liquid fields, pearlescent 3D forms, fractal worlds and graphic patterns, composite up to four layers, and export full-resolution stage media. This is a working 0.17 alpha; the One Shell look below is the next build.
 
+## Mix
+
+Two decks, a crossfader, and effects over both (**⌘5**). The output is in the middle and a deck stands either side of it, all at one size: deck 1 is cyan, deck 2 amber, the output white, and the bar under a deck's window is how much of it is in the output. Each deck has one look with its own effects, and its window shows just that. Click a look in the library and it loads on the deck nobody sees; drag it to choose the deck. **To Mix** in Create sends what you are making.
+
+Under each window is the deck's channel. Every effect on the deck has a **knob** for how strong it is. Touch one and its settings come up along the foot, ready on the MIDImix; its light turns it off and on, right-click removes it, and **+ Effect** adds one from the library. Click the deck's name or window to go back to the instrument. The tall fader is the deck's **volume**, how strong it is in the output. **Dark**, **Mid** and **Bright** are an EQ for the picture: the middle leaves it as it is, the bottom takes that part away, the top makes it up to three times as strong. Dark off clears a background to black; Dark and Mid off leaves only the highlights. A deck's window shows its EQ but not its volume, so you can see what you are about to bring in.
+
+Under the fader is the **bank**: eight effects that work on both decks. Press a pad and its effect builds in over the beats you choose, landing on the bar; press it again and it leaves. Several can be in at once, and the slider under a pad is how strong it gets.
+
+The move: play deck 1, press **Liquid**, take the fader across (**Mix to 2**, `Space`), press **Liquid** again, and deck 2 is left exactly as you made it, with only its own effects. **Let go** (`H`) takes every effect out together and **Take hold** brings the same ones back. **With fader** does it for you: gone at both ends, full in the middle. Right-click a pad for its settings or to remove it; **+ Effect** fills the gap from the library.
+
+- **Blends:** Blend, Melt, Burn, Light, Zoom, Cut.
+- **Keys:** `Space` mix over, `H` hold, `⇧1`–`⇧8` the pads, `1` `2` `3` bring up deck 1, deck 2 or the master effects, `⌘Z` undo.
+- **MIDImix:** master fader = crossfader, faders 1 and 2 = deck levels, fader 8 = Hold, Mute 1–8 = the pads, Rec Arm 1 = mix over, Rec Arm 8 = hold. The knobs play the open devices. The EQ is on the screen only.
+- It plays on while you work in Create, and opens on deck 1 with the effects let go.
+- Decks play instruments, not the camera or videos.
+
+Checks, after a build: `node scripts/verify-mix.mjs` (the app) and `node scripts/verify-mix-picture.mjs` (the picture). The design is in `docs/superpowers/specs/2026-12-28-mix-decks-design.md`.
+
 ## Sound Tunnel
 
 A new instrument with seven looks: a row of see-through discs made of glowing dots, with a hole running through them. Sound bends the discs and travels along the row. Low notes sit at the hole and high notes at the rim, each pitch range adjusts to its own loudness, and a kick swells the whole disc.
@@ -42,7 +60,7 @@ One top bar, one clock and one status line now serve every workspace, and every 
 - **Space taps the tempo in Map** (it was B). In Perform Space taps too; in Create it still plays and pauses.
 - **B is Blackout on every screen**, including the projector windows, except while you type in a text field. The top bar's Blackout button reads **Blackout on** and the status line warns while it is on.
 - **L shows and hides the library** on every screen (in Create it was B). The layer list no longer has a key; use the Layers button.
-- **⌘1–⌘4 switch workspaces**: Create, Camera, Map, Perform.
+- **⌘1–⌘5 switch workspaces**: Create, Camera, Map, Perform, Mix.
 - **Esc no longer closes the projector.** Use **Close output**.
 - **⌘ is the only command key on Mac.** ⌘K searches every command; **?** lists the shortcuts.
 
@@ -78,7 +96,7 @@ The whole app now shares one design and one set of screens. The look is a warm n
 - **Its own settings folder.** This build keeps `Form & Field One Shell` in Application Support, seeded once from the show build's folder (the show, the project, Camera's settings, granted videos and installation mode). It never writes to the show build's folder, so the two can be installed side by side.
 - **Map's shapes dock.** The shapes sit in a 124 px dock under the stage, one chip each (colour, name, what it plays, a mark when it reacts); groups are folder chips with their members after them. Click selects, Shift-click adds, right-click is the shape menu, and the group button is in the dock's head. Double-click renames.
 - **Map's stage.** Pinch, or ⌘-scroll, zooms about the pointer; two fingers or a middle-button drag pan; **⌘0** fits, **⌥Z** zooms to the selection, **⌘+** and **⌘−** step. A drag shows its numbers beside the pointer, and a thin line where a shape lines up with another or with the stage. **⌥S** turns Snap on or off; hold Ctrl or ⌘ to suspend it. While dragging, Shift keeps a move to one direction and a scale in proportion, and Alt scales about the centre. Drag a box to select what it touches (Alt: only what is wholly inside). Tab picks a shape, then steps through its points; **⌥Tab** goes to the next shape. X, Y, W, H and Rotation in the Shape tab can be typed, or dragged by their labels.
-- **Colours.** Click the app's mark at the far left of the top bar (or search "Colours" with ⌘K) for seven colour schemes: Ember, Graphite, Lagoon, Midnight, Orchid, Forest and Mono. They colour the controls only, never the picture, a saved look or the projector.
+- **Colours.** Click the app's mark at the far left of the top bar (or search "Colours" with ⌘K) for thirteen colour schemes: dark ones (Ember, Graphite, Lagoon, Midnight, Orchid, Forest, Mono), bright ones that wear the colour itself (Cobalt, Grape, Reef) and light ones (Daylight, Sky, Blossom). They colour the controls only, never the picture, a saved look or the projector.
 - **Top bar and status line.** A **⌘K** button opens command search. Click the sound meter and MIDI name for the **Sound and MIDI** menu on every screen: the sound input with its levels, MIDI controllers on or off, and the tempo source (Follow the beat, Tap, MIDI clock, Fixed). Tap, Resync and the BPM stay in the bar. **Resync** starts the bar on that beat: loops, borders and triggers that follow the tempo start again with it. During a show it moves only the bar line, so nothing jumps. Map's strip under the stage now holds only Scenes, Show and the alerts with Output guard; Perform's WALL, MIDImix and AUDIO pills are gone, since the bar says the same. A Master below 100% stays in the status line, and so does an open projector that cannot keep up: dropped frames and the quality it gave up, on every screen and only while it lasts. Every screen says **Open output** and **Close output**. The top bar's Blackout is the only Blackout button on Map and Camera (Perform keeps its big **Black** key). With no projector open on Map, Perform or Camera it arms Blackout, so the next output opens dark; on Create it says **No projector open**. A small amber dot on the button, with the note "A link is waiting for sound: choose an input", shows when a Map link listens to sound or the beat and no input is chosen.
 - **Narrow windows.** The window can be 960 × 640. At 1400 and below the top bar hides the level meter, the beat lights and the clock's word (LOCKED, HOLDING) and shortens the document name; Blackout and Output always stay visible. Perform is cramped at 960 and is meant to be used wider.
 
@@ -299,7 +317,7 @@ Four more came out of the same idea, light that knows how far away you are:
 
 **Live → Look → Strata** draws the people in front of the camera as lines that stream away from them. Start from Pillar, Torch, Halo, Sideways or Glitter. **Movement** brightens whatever moves, so an arm pulls the lines in; **Push** shoves them all outward and is what *Movement on the bass* drives. Flow and Colour flow are per second here, held by **Safety** (Gentle 3, Show 8 lines a second); Safety does not limit Push or quick movement.
 
-Under **Camera**: *Remove background* keeps the room out; *Steady* averages the picture over time, less where someone moves, so raise it if far lines tremble; *Body* fills people in when the light is too poor to show detail. Brightness levels itself, so a dim room still makes lines. The test pattern shows three people swaying. Check with `node scripts/verify-live.mjs --only=Strata`.
+Under **Camera**: *No background* keeps the room out; *Steady* averages the picture over time, less where someone moves, so raise it if far lines tremble; *Body* fills people in when the light is too poor to show detail. Brightness levels itself, so a dim room still makes lines. The test pattern shows three people swaying. Check with `node scripts/verify-live.mjs --only=Strata`.
 
 ## Time displacement
 
@@ -485,6 +503,19 @@ Two instruments about depth, with eight looks each. They have a dancer of their 
 
 Corridor is the heavier one at 4K; at 1080p both hold 60 pictures a second. Check Set warns when pulses or bursts pass three a second.
 
+## Creature
+
+Hand-drawn hollow creatures that dance on the beat, open up and tear. Thirteen bodies, and any of them can have a second one growing out of it.
+
+- **Looks:** Sprout, Whole Life, Parade, Snail, Gulper, Bone Serpent, Drifter, Red Mask, Knot Hand, Walker, Twins, Shreds and Chimeras.
+- **Who:** *Body* and *Crossed with* pick the kind, *Creature* picks another individual of it, *Strange* adds eyes, horns, feelers and lumps.
+- **On the beat:** *Bars per loop* says how many bars the loop lasts; poses land on the beat and *Pulse* swells on each one. *Life* is Stays alive (it dances without an end) or Whole life (it grows, opens and tears once). *Creatures per loop* lets several take turns, each bursting on the first beat of a bar.
+- **Live:** turn *Creature*, or push *Next* past the middle from a pad, and the old one bursts on the next beat or bar (*Changes on*) and the new one grows. This happens only while the picture plays; an export draws the creature that is set.
+- **Sound:** made to be linked: *Swell* to the bass, *Holes* to the highs, *Tear* by hand on the drop. The next drawing takes the sound up, so a low *Hold* follows faster.
+- **Tempo:** in Create the loop is as long as the composition: 4 bars at 124 BPM last 7.7 seconds. In Map and Perform, lock the loop to the same number of beats.
+
+Loops close exactly. *Hold* keeps each drawing for several frames, and a held drawing is not drawn again, which is what makes 4K possible. Playing at 4K, the drawing itself has 1440 rows; stills and exports are drawn in full.
+
 ## Afterimage
 
 A dark figure dances and leaves its poses behind. Each new pose is a see-through wash with a hot outline; it stays where it was, runs through the palette as it ages, and ends as scraps of line.
@@ -613,7 +644,7 @@ Playback, timeline, duration and **Vary** share one compact bottom dock. The set
 
 | Shortcut | Action |
 | --- | --- |
-| **⌘1–⌘4** | Switch workspace: Create, Camera, Map, Perform |
+| **⌘1–⌘5** | Switch workspace: Create, Camera, Map, Perform, Mix |
 | **⌘K** | Search every command |
 | **⇧⌘M** | Show/hide the MIDI map (what each MIDImix knob does now) |
 | **?** | List the shortcuts |
@@ -715,7 +746,7 @@ Version 0.6 has twelve pattern variants:
 | Drips | Melt, Beads, Strands |
 | Fusion | Portal, Twin Portals, Lens |
 
-**Pattern density** changes the frequency of the pattern, independently of loop timing. **Stretch** changes its proportions; **Center horizontal/vertical** position the focal point. **Flow** controls the smooth original distortion, and **Turbulence** adds stronger domain curls. **Detail** changes finer flow. **Roundness** softens edges, corners and liquid bodies.
+**Pattern density** changes the frequency of the pattern, independently of loop timing. **Stretch** changes its proportions; **Centre horizontal/vertical** position the focal point. **Flow** controls the smooth original distortion, and **Turbulence** adds stronger domain curls. **Detail** changes finer flow. **Roundness** softens edges, corners and liquid bodies.
 
 **Relief** changes shading and depth. **Light angle** moves the light around the surface and **Roughness** changes the width of highlights. **Softness** widens colour transitions. **Negative space** cuts dark channels into the artwork; use a mask for transparent cutouts. Exposure, Saturation and Hue shift are together under **Effects → Colour**.
 
@@ -810,13 +841,13 @@ Check it with `node scripts/verify-scope.mjs` (add `--quick` for stills only).
 
 **Oil Slides** recreates sliding coloured paint, black cellular ink and a glossy refractive dome. Choose **Acid Slide**, **Cobalt Tide**, **Acrylic Pour** or **Lace Ribbons** in Presets. It occupies one composition layer.
 
-**Pool size**, **Paint coverage**, **Cell size** and **Lens size** shape the material. **Slide travel**, **Relative rotation**, **Drag** and **Cycles per loop** control relative movement. **Thickness**, **Refraction**, **Wetness** and **Ink amount** shape its finish. **Show fine tuning** reveals Lens stretch, Organic shape, Lens depth, Cell complexity, Color separation, Lens lift, Filaments, Edge softness, Light angle, Shadow strength and Grain. At zero travel, rotation and lift the instrument stops unless Motion routes animate a parameter.
+**Pool size**, **Paint coverage**, **Cell size** and **Lens size** shape the material. **Slide travel**, **Relative rotation**, **Drag** and **Cycles per loop** control relative movement. **Thickness**, **Refraction**, **Wetness** and **Ink amount** shape its finish. **Show fine tuning** reveals Lens stretch, Organic shape, Lens depth, Cell complexity, Colour separation, Lens lift, Filaments, Edge softness, Light angle, Shadow strength and Grain. At zero travel, rotation and lift the instrument stops unless Motion routes animate a parameter.
 
 **How the ink forms.** Paint pressed under glass and pulled apart breaks into fingers (a lifted Hele-Shaw cell). Oil grows the same shapes with Gray-Scott reaction-diffusion: even-width mazes, foam cells with thin paint walls, and stripes that line up with a stretch. They are grown once per seed on the GPU into a 512² tile that wraps on all sides (about 0.4 s, cached for up to four seeds), so frames only read the finished tile and loops stay exact. Where the glass has pressed, the pattern shows. While it slides, the ink turns into threads along the direction it was moving. Just outside the glass, fingers point outward. The ink thickens toward the centre of the footprint and is always solid, with a crisp edge. **Cell complexity** chooses between foam cells (low) and maze (high) region by region. **Cell size** scales the whole pattern, and **Ink amount** thickens or thins every line. Paint and glass cast a hard, offset shadow in the Shadow tint onto a paper-textured substrate, and loose clusters of spattered drops dot the paint.
 
 The six palette roles are Paint, Secondary paint, Ink, Substrate, Shadow tint and Rim tint. **Substrate** selects a coloured support or a transparent cutout. The glass bends this instrument's own paint; RGBA exports retain tint and reflections, but cannot bend an arbitrary background added later. Existing layer opacity, blending, masks and transforms apply to the whole instrument.
 
-**Render quality** selects Draft (reduced material-field resolution), Standard or High (extra lens sampling). Preview and export share this setting. Saved seeds and periodic paths reconstruct the wake at any timeline position, including animated path controls. Scrubbing and resumed exports need no simulation warm-up. Organic shape gently deforms the glass with the slide, Color separation adds subtle refractive color fringes. Longer connected wakes and direction-following filaments stay attached to the paint. The renderer skips lens calculations outside its silhouette and paint calculations outside coverage. Older Oil projects receive defaults only for the four absent refinement controls. This is a procedural approximation of the analogue appearance, without irreversible fluid mixing.
+**Render quality** selects Draft (reduced material-field resolution), Standard or High (extra lens sampling). Preview and export share this setting. Saved seeds and periodic paths reconstruct the wake at any timeline position, including animated path controls. Scrubbing and resumed exports need no simulation warm-up. Organic shape gently deforms the glass with the slide, Colour separation adds subtle refractive color fringes. Longer connected wakes and direction-following filaments stay attached to the paint. The renderer skips lens calculations outside its silhouette and paint calculations outside coverage. Older Oil projects receive defaults only for the four absent refinement controls. This is a procedural approximation of the analogue appearance, without irreversible fluid mixing.
 
 ## Seamless scaling and repetition
 
@@ -842,7 +873,7 @@ Add **Super 8 Paint** from Instruments, or choose **Chromatic Staircase**, **Pai
 
 **Frame advance** pulls the previous exposed frame through the gate during the first 16% of each film interval. **Projector shutter** darkens the rotating shutter; **Shutter blades** chooses one, two or three closures per frame. **Reel turns per loop** adds continuous strip travel and **Frame lines** exposes the dividers between frames. Gate weave and Flicker remain independent. Strong shutter and advance settings deliberately produce dark flashes and visible frame changes.
 
-**Dust**, **Gate hair**, **Scratches** and **Film grain** add separate film defects. **Light leaks** breathes warm edge flares over the loop. **Lens softness**, **Halation**, **Projector vignette** and **Color fading** recreate the projector lens and aged stock. Transparent cutouts retain real alpha; wear and leaks stay within the paint, and optional gates mask its edges. To stop all intrinsic changes, zero Motion amount, Emulsion movement, Frame advance, Projector shutter, Reel turns, Light leaks, Flicker, Gate weave, Film grain, Scratches and Dust, and remove Motion routes.
+**Dust**, **Gate hair**, **Scratches** and **Film grain** add separate film defects. **Light leaks** breathes warm edge flares over the loop. **Lens softness**, **Halation**, **Projector vignette** and **Colour fading** recreate the projector lens and aged stock. Transparent cutouts retain real alpha; wear and leaks stay within the paint, and optional gates mask its edges. To stop all intrinsic changes, zero Motion amount, Emulsion movement, Frame advance, Projector shutter, Reel turns, Light leaks, Flicker, Gate weave, Film grain, Scratches and Dust, and remove Motion routes.
 
 Existing saved Super 8 projects acquire neutral new controls; their stored controls are retained. New layers and the four updated presets include a warm projector finish. Apply a preset to an existing layer to start with the new treatment, or dial in the projector controls individually.
 
@@ -870,19 +901,19 @@ Sphere-based and periodic-grid forms use matching colour and shadow deformation.
 Fractals has four families, each with three variants, plus Palette, Duotone and Contours colouring. Open **Library → Presets → Fractals for projection** for six looks arranged around unfolding petals, travelling contours, vaults, bead tunnels, mosaics and light echoes. The inspector shows the controls used by the selected family. Switching family retains your settings.
 
 - **Kaleidoscope** offers **Lace**, **Petals** and **Weave**: recursive rings, elliptical petal bodies and intersecting ribbons. **Fold**, **Symmetry**, **Twist**, **Detail** and **Line width** shape the pattern. Thin strokes integrate their coverage at the pixel limit.
-- **Julia Bloom** offers a genuine quadratic **Classic** set, a mirrored **Radial** arrangement and a smoothly warped **Spiral**. **Julia real** and **Julia imaginary** choose the complex constant, with five decimal places for fine adjustment. Small changes can transform the whole set. **Orbit detail**, **Fold**, **Line width** and **Color density** shape its ornament and colouring. Start with small Morph values to retain intricate filaments throughout a loop.
+- **Julia Bloom** offers a genuine quadratic **Classic** set, a mirrored **Radial** arrangement and a smoothly warped **Spiral**. **Julia real** and **Julia imaginary** choose the complex constant, with five decimal places for fine adjustment. Small changes can transform the whole set. **Orbit detail**, **Fold**, **Line width** and **Colour density** shape its ornament and colouring. Start with small Morph values to retain intricate filaments throughout a loop.
 - **Mandelbox** offers **Architecture**, **Sphere Fold** and **Lattice**, with cubic, stronger spherical and elongated fold structures. **Box scale** and **Fold radius** change the fractal itself; **Fold** changes the folding volume and **Detail** changes recursion. **Radial fold** is an optional mirrored arrangement. **Roughness**, **Light angle**, **Relief** and **Exposure** shape the shaded material, including shadows and ambient occlusion. Space around it is transparent when the composition uses transparent output.
 - **Portal** offers **Beaded Tunnel**, **Mosaic Spiral** and **Light Halo**. **Depth** and **Bank** shape the view. Set **Travel mode** to **Manual** to hold or scrub a pose with **Travel position**. **Loop** follows the project duration and uses **Travel position** as a phase offset. **Afterglow** controls the Halo’s staggered copies.
 
 Use **Focal point X/Y** to place the centre of the effect. With Portal selected, dragging on the canvas moves that point directly. **Dark-space cutout** clears the gaps for layering or transparent export. **Reveal** stages Kaleidoscope and Julia Bloom, and shapes the pacing of the Portal variants. **Camera passage** on Mandelbox holds a wide view, approaches the folded surface, then pulls back.
 
-**Coloring** selects the original **Palette** treatment, **Duotone** using the first and last palette colours, or **Contours** with stepped colours and fine contour lines. The new treatments retain the source lighting and fine detail. **Coloring amount** blends back to the original treatment and can be animated. **Contour colors** changes the number of steps. **Effects → Colour** has Exposure, Saturation and Hue shift.
+**Colouring** selects the original **Palette** treatment, **Duotone** using the first and last palette colours, or **Contours** with stepped colours and fine contour lines. The new treatments retain the source lighting and fine detail. **Colouring amount** blends back to the original treatment and can be animated. **Contour colors** changes the number of steps. **Effects → Colour** has Exposure, Saturation and Hue shift.
 
 **Render quality** chooses Draft, Standard or High export sampling. High gives the cleanest fine edges and takes longer. Preview uses lighter sampling. **Randomize effect** preserves the quality choice. **Scale**, **Orbit**, **Elevation** and **Framing** change the view.
 
 **Evolution** animates the fractal’s geometry on all four families. New layers and re-applied presets start with it enabled. Existing projects can raise **Evolution** to adopt the new motion. In Portal and Mandelbox, **Bank** sets a fixed tilt while Evolution is active.
 
-**Morph** periodically changes structure. **Travel** adds a pan, orbit or dolly and returns to its starting position. Continuous controls can be animated through the shared Motion routes. Family, variant, quality, radial fold, symmetry and intrinsic cycle settings remain discrete. **Color drift** offsets the cyclic palette. **Color density**, **Relief**, **Glow**, **Contrast** and **Exposure** shape the finish.
+**Morph** periodically changes structure. **Travel** adds a pan, orbit or dolly and returns to its starting position. Continuous controls can be animated through the shared Motion routes. Family, variant, quality, radial fold, symmetry and intrinsic cycle settings remain discrete. **Colour drift** offsets the cyclic palette. **Colour density**, **Relief**, **Glow**, **Contrast** and **Exposure** shape the finish.
 
 These are finite fractal renderers designed for controllable loops. They do not provide unlimited numerical zoom or an endless forward flight. Saved settings and the app version determine the image, with no accumulated simulation state unless a Feedback finish is applied.
 

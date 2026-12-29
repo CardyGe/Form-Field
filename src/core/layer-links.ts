@@ -17,7 +17,7 @@ const PLACEMENT: Record<string, Range> = {
 };
 
 /** How far a full Amount moves the ones whose sliders run far past what a hit can use. */
-const REACH: Record<string, number> = { 'transform.x': 1, 'transform.y': 1, 'transform.scale': 1, 'transform.rotation': Math.PI };
+export const LINK_REACH: Record<string, number> = { 'transform.x': 1, 'transform.y': 1, 'transform.scale': 1, 'transform.rotation': Math.PI };
 
 /** The range a link moves within, or null where this setting cannot follow sound. */
 export function layerLinkRange(layer: Layer, key: string): Range | null {
@@ -82,7 +82,7 @@ export class LayerLinks {
       for (const key of new Set(links.map(l => l.target))) {
         const range = layerLinkRange(layer, key);
         if (!range || linkBlocked(layer, key)) continue;
-        const base = read(layer, key), reach = REACH[key], mine = links.filter(l => l.target === key);
+        const base = read(layer, key), reach = LINK_REACH[key], mine = links.filter(l => l.target === key);
         const value = Math.min(range.max, Math.max(range.min, evaluate(base, reach ? { min: base - reach, max: base + reach } : range, mine, this.signals, state, dt)));
         if (key === 'opacity') next.opacity = value;
         else if (key.startsWith('transform.')) next.transform[key.slice(10) as keyof Layer['transform']] = value;

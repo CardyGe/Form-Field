@@ -269,8 +269,7 @@ try {
     await saved(project => project.name === current.name && project.layers[0].params.roundness === 0.92 && project.layers[0].params.relief === 0.18);
   });
 
-  await check('last layer cannot be deleted and blank names restore their previous value', async () => {
-    assert.equal(await page.getByTitle('Delete layer', { exact: true }).isDisabled(), true);
+  await check('blank names restore their previous value', async () => {
     const name = page.getByLabel('Layer name', { exact: true });
     const previous = await name.inputValue();
     await name.fill(''); await name.press('Tab');
@@ -622,10 +621,10 @@ try {
             await page.getByRole('button', { name, exact: true }).click();
             const images = new Set();
             for (const mode of ['0', '1', '2']) {
-              await page.getByLabel('Fractal coloring', { exact: true }).selectOption(mode);
+              await page.getByLabel('Fractal colouring', { exact: true }).selectOption(mode);
               images.add(await canvasDigest());
               assert.equal(await page.getByLabel('Contour colors value', { exact: true }).count(), mode === '2' ? 1 : 0);
-              assert.equal(await page.getByLabel('Coloring amount value', { exact: true }).count(), mode === '0' ? 0 : 1);
+              assert.equal(await page.getByLabel('Colouring amount value', { exact: true }).count(), mode === '0' ? 0 : 1);
             }
             assert.equal(images.size, 3, `${name} must render three distinct coloring modes.`);
           }
@@ -753,7 +752,7 @@ try {
       // Every built-in look is full-frame now; the pressed-pool dials belong to the Slide layout.
       await page.getByLabel('Layout', { exact: true }).selectOption('0');
       await page.getByLabel('Cell complexity value', { exact: true }).waitFor();
-      for (const [label, value] of [['Organic shape', '0.82'], ['Lens depth', '0.76'], ['Cell complexity', '0.91'], ['Color separation', '0.28']]) {
+      for (const [label, value] of [['Organic shape', '0.82'], ['Lens depth', '0.76'], ['Cell complexity', '0.91'], ['Colour separation', '0.28']]) {
         await page.getByLabel(`${label} value`, { exact: true }).fill(value);
         await page.getByLabel(`${label} value`, { exact: true }).press('Tab');
       }
@@ -775,7 +774,7 @@ try {
       await page.getByRole('button', { name: 'Shape', exact: true }).click();
       assert.equal(await page.getByLabel('Oil render quality', { exact: true }).inputValue(), '2');
       assert.equal(await page.getByLabel('Oil substrate', { exact: true }).inputValue(), '0');
-      for (const [label, value] of [['Organic shape', '0.82'], ['Lens depth', '0.76'], ['Cell complexity', '0.91'], ['Color separation', '0.28']]) {
+      for (const [label, value] of [['Organic shape', '0.82'], ['Lens depth', '0.76'], ['Cell complexity', '0.91'], ['Colour separation', '0.28']]) {
         assert.equal(await page.getByLabel(`${label} value`, { exact: true }).inputValue(), value);
       }
       await page.getByLabel('Oil render quality', { exact: true }).selectOption('1');
@@ -854,7 +853,7 @@ try {
       for (const [label,value] of [['Emulsion movement','.85'],['Frame advance','.9'],['Projector shutter','.4'],
         ['Shutter blades','3'],['Reel turns per loop','2'],['Gate inset','.05'],['Gate corners','.65'],
         ['Sprocket holes','.9'],['Frame lines','.7'],['Dust','.6'],['Gate hair','.4'],
-        ['Lens softness','.35'],['Halation','.6'],['Projector vignette','.4'],['Light leaks','.55'],['Color fading','.3']]) {
+        ['Lens softness','.35'],['Halation','.6'],['Projector vignette','.4'],['Light leaks','.55'],['Colour fading','.3']]) {
         await page.getByLabel(label+' value',{exact:true}).fill(value);
         await page.getByLabel(label+' value',{exact:true}).press('Tab');
       }

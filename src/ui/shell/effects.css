@@ -62,10 +62,10 @@
   .fx-add { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; touch-action: pan-y; }
   .fx-add .lib-art { aspect-ratio: 2; }
   .fx-add:hover:not(:disabled) .lib-art { border-color: var(--ff-muted); }
-  .fx-tile[data-in-use] .lib-art { border-color: var(--ff-text); }
-  .fx-tile[data-on] .lib-art { border-color: var(--ff-accent); }
+  .fx-tile[data-in-use] .lib-art { border-color: var(--dev, var(--ff-text)); }
+  .fx-tile[data-on] .lib-art { border-color: var(--dev, var(--ff-text)); }
   /* How far it is faded in, along the foot of its picture. */
-  .fx-add .lib-art i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--ff-accent); }
+  .fx-add .lib-art i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--dev, var(--ff-text)); }
   .fx-star { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #fff; opacity: 0; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
   .fx-tile:hover .fx-star, .fx-star:focus-visible, .fx-star[aria-pressed="true"] { opacity: 1; }
   .fx-star[aria-pressed="true"] svg { fill: currentColor; }
@@ -76,5 +76,5 @@
   .lib-swap button { margin-left: auto; height: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 11px; }
   /* A tile on its way to a place in Create's rack. */
   .fx-carried { position: fixed; z-index: 80; padding: 4px 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ff-muted); font-size: 12px; white-space: nowrap; pointer-events: none; translate: 12px -50%; }
-  .fx-carried.lands { border-color: var(--ff-accent); color: var(--ff-text); }
+  .fx-carried.lands { border-color: var(--ff-text); color: var(--ff-text); }
 }

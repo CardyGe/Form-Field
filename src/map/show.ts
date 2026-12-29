@@ -502,7 +502,7 @@ function validateSource(value: unknown): { source: Source; repaired: boolean } |
   if (!isRecord(value) || value.kind !== 'instrument' || typeof value.id !== 'string' || value.id === '' || value.id.length > MAX_ID_LENGTH) return null;
   let project: Project;
   try { project = validateProject(value.project); } catch { return null; }
-  if (project.layers.length > MAX_SOURCE_LAYERS) return null;
+  if (!project.layers.length || project.layers.length > MAX_SOURCE_LAYERS) return null;
   const { speed, repaired: speedRepaired } = readSpeed(value.speed);
   const revision = readRevision(value.revision);
   const sync = readTempoSync(value.tempoSync);

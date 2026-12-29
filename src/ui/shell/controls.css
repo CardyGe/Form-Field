@@ -6,9 +6,9 @@
   :root {
     --ctl-h: 28px;
     --ctl-r: 4px;
-    /* "Chosen": a tint of the accent with an accent edge. One look for every segmented choice and toggle. */
-    --ctl-on-bg: color-mix(in oklab, var(--ff-accent) 16%, var(--ff-bg));
-    --ctl-on-edge: color-mix(in oklab, var(--ff-accent) 55%, var(--ff-bg));
+    /* "Chosen": a lighter plate and full text. One look for every choice and toggle; colour is left to say which device, or what is live. */
+    --ctl-on-bg: color-mix(in oklab, var(--ff-text) 34%, var(--rl-ground));
+    --ctl-on-edge: transparent;
   }
 
   /* ---- focus: one ring for everything, 2 px accent, 1 px off ---- */
@@ -16,7 +16,7 @@
   .map-stage:focus-visible, .map-menu > button:focus-visible, canvas:focus-visible { outline: none; }
   /* Fields drawn inside a frame show the ring on the frame. */
   :where(.command-field, .m-search input, .destination > input):focus-visible { outline: none; }
-  .command-field:focus-visible { border-bottom-color: var(--ff-accent); }
+  .command-field, .command-field:focus-visible { border-bottom-color: var(--ff-line2); }
   .m-search:focus-within, .destination:focus-within { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
   .palette-editor > label:focus-within, .map-menu-swatches button:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: 1px; }
 
@@ -34,7 +34,7 @@
 
   /* ---- fields: selects, numbers, text. Inset (darker than the panel), 1 px edge ---- */
   select, :where(input[type="number"], input[type="text"], input[type="search"], input[type="url"], input[type="email"]), .map-field input:not([type]) {
-    height: var(--ctl-h); min-height: 0; padding: 0 6px; border: 1px solid var(--ff-edge); border-radius: var(--ctl-r);
+    height: var(--ctl-h); min-height: 0; padding: 0 6px; border: 1px solid transparent; border-radius: var(--ctl-r);
     background-color: var(--ff-bg); color: var(--ff-text); font: 12px/1 var(--ff-font); font-variant-numeric: tabular-nums;
   }
   select:hover:not(:disabled), :where(input[type="number"], input[type="text"], input[type="search"], input[type="url"], input[type="email"]):hover:not(:disabled), .map-field input:not([type]):hover:not(:disabled) { background-color: var(--ff-raised); }
@@ -68,15 +68,13 @@
   /* ---- tick boxes and radios: 14 px, accent when on, the tick drawn by mask so it takes the ink colour ---- */
   input[type="checkbox"], input[type="radio"] {
     appearance: none; -webkit-appearance: none; position: relative; flex-shrink: 0; width: 14px; height: 14px; padding: 0;
-    border: 1px solid var(--ff-edge); border-radius: 3px; background: var(--ff-bg); cursor: pointer; accent-color: var(--ff-accent);
+    border: 1px solid var(--ff-edge); border-radius: 3px; background: none; cursor: pointer; accent-color: var(--ff-accent);
   }
   input[type="radio"] { border-radius: 50%; }
   input[type="checkbox"]:hover:not(:disabled, :checked), input[type="radio"]:hover:not(:disabled, :checked) { border-color: var(--ff-muted); background: var(--ff-raised); }
-  input[type="checkbox"]:checked, input[type="radio"]:checked { border-color: var(--ff-accent); background: var(--ff-accent); }
-  input[type="checkbox"]:checked:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 88%, white); }
+  input[type="checkbox"]:checked, input[type="radio"]:checked { border-color: var(--ff-text); background: var(--ff-text); }
   input[type="checkbox"]:active:not(:disabled) { background: var(--ff-line2); }
-  input[type="checkbox"]:checked:active:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 80%, black); }
-  input[type="checkbox"]::after, input[type="radio"]::after { content: ""; position: absolute; inset: 0; background: var(--ff-accent-ink); opacity: 0; }
+  input[type="checkbox"]::after, input[type="radio"]::after { content: ""; position: absolute; inset: 0; background: var(--ff-bg); opacity: 0; }
   input[type="checkbox"]::after {
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.7l4.4-5' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.7l4.4-5' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
@@ -84,14 +82,14 @@
   input[type="radio"]::after { inset: 3px; border-radius: 50%; }
   input[type="checkbox"]:checked::after, input[type="radio"]:checked::after { opacity: 1; }
 
-  /* ---- sliders: a 3 px track (filled to --fill where the control gives one), a 12 px thumb ---- */
+  /* ---- sliders: a 2 px line (filled to --fill where the control gives one), a 3 px handle ---- */
   input[type="range"]:not(.pf-fader, .timeline-scrub) {
     -webkit-appearance: none; appearance: none; display: block; height: var(--ctl-h); margin: 0; padding: 0; border: 0; border-radius: 0; cursor: pointer; accent-color: auto;
-    background: linear-gradient(to right, var(--ctl-fill, var(--ff-muted)) var(--fill, 0%), var(--ff-line2) var(--fill, 0%)) center / 100% 3px no-repeat;
+    background: linear-gradient(to right, var(--ctl-fill, var(--ff-muted)) var(--fill, 0%), var(--ff-line2) var(--fill, 0%)) center / 100% 2px no-repeat;
   }
   input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: var(--ff-text); }
-  input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--ff-text); }
-  input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 14px; height: 14px; }
+  input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 3px; height: 12px; border: 0; border-radius: 1.5px; background: var(--ff-text); }
+  input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 3px; height: 16px; }
   input[type="range"]:not(.pf-fader, .timeline-scrub):focus-visible { outline: none; }
   input[type="range"]:not(.pf-fader, .timeline-scrub):focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
   .m-morph { --ctl-fill: var(--m-hot, var(--ff-muted)); }
@@ -101,7 +99,7 @@
 
   /* ---- buttons: three weights. Primary (the one main action), raised, ghost ---- */
   .primary-button, .secondary-button, .wide-button, .variation-button, .play-button, .live-wide, .pf-head-btn, .import-button {
-    min-height: var(--ctl-h); border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); font-weight: 500;
+    min-height: var(--ctl-h); border: 1px solid transparent; border-radius: var(--ctl-r); font-weight: 500;
   }
   .secondary-button, .wide-button, .variation-button, .play-button, .live-wide, .pf-head-btn, .import-button { background: var(--ff-raised); color: var(--ff-text); }
   .secondary-button:hover:not(:disabled), .wide-button:hover:not(:disabled), .variation-button:hover:not(:disabled), .play-button:hover:not(:disabled),
@@ -131,10 +129,6 @@
   .text-button.live-toggle.on, .live-toggle.on { background: var(--ff-live); border-color: var(--ff-live); color: var(--ff-bg); }
   .live-toggle.on:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-live) 88%, white); color: var(--ff-bg); }
   .map-tools .text-button[aria-pressed="true"], .map-tools .map-tool[aria-pressed="true"] { background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); color: var(--ff-text); }
-  .live-starts .text-button, .map-content-card .map-toggles .text-button { border-color: var(--ff-edge); }
-  .live-starts .text-button:hover:not(:disabled, .on), .map-content-card .map-toggles .text-button:hover:not(:disabled) { border-color: var(--ff-edge); }
-  .live-starts .text-button.on { background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); color: var(--ff-text); }
-  .live-starts .text-button.on:hover:not(:disabled) { background: var(--ctl-on-bg); }
 
   /* Perform's buttons keep their performing size; they get the same edge, radius and states. */
   .pf-key, .pf-btn, .pf-launch button, .pf-flags button, .pf-opts button, .pf-head-btn, .pf-add { border-radius: var(--ctl-r); }
@@ -145,7 +139,7 @@
 
   /* ---- segmented choices: a row or grid of options, one chosen ---- */
   .pattern-picker button, .lock-controls button, .installation-pace button, .m-pulse button, .finish-parts button, .viewer-options > button, .mode-switch button {
-    border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); background: var(--ff-raised); color: var(--ff-muted);
+    border: 1px solid transparent; border-radius: var(--ctl-r); background: var(--ff-raised); color: var(--ff-muted);
     font-size: 11px; font-weight: 500; text-transform: none;
   }
   .pattern-picker button, .lock-controls button, .installation-pace button, .m-pulse button { min-height: 0; height: var(--ctl-h); padding-top: 0; padding-bottom: 0; }
@@ -157,18 +151,18 @@
   .viewer-options > button.selected-tool:hover, .mode-switch button[aria-pressed="true"]:hover { background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); color: var(--ff-text); }
   .viewer-options > button { min-width: var(--ctl-h); height: var(--ctl-h); padding: 0 4px; }
   /* Joined groups share one frame. */
-  .mode-switch { border: 1px solid var(--ff-edge); border-radius: var(--ctl-r); background: var(--ff-raised); }
+  .mode-switch { border: 1px solid transparent; border-radius: var(--ctl-r); background: var(--ff-raised); }
   .mode-switch button { min-height: 0; height: calc(var(--ctl-h) - 2px); padding: 0 12px; border: 0; border-radius: 0; background: none; font-size: 12px; }
-  .mode-switch button + button { border-left: 1px solid var(--ff-edge); }
-  .mode-switch button[aria-pressed="true"], .mode-switch button[aria-pressed="true"]:hover { border-color: var(--ff-edge); }
+  .mode-switch button + button { border-left: 1px solid var(--ff-bg); }
+  .mode-switch button[aria-pressed="true"], .mode-switch button[aria-pressed="true"]:hover { border-color: var(--ff-bg); }
   .finish-parts { gap: 4px; padding: 0; background: none; border-radius: 0; }
   .finish-parts button { min-height: 0; height: var(--ctl-h); }
 
-  /* ---- tabs: plain words, the chosen one in the accent over a 2 px line (the Library's chips are the same) ---- */
+  /* ---- tabs: plain words, the chosen one in full text over a 2 px line (the Library's chips are the same) ---- */
   .tab-switch { border-bottom-color: var(--ff-line); }
   .tab-switch button, .map-inspector-tabs button { min-height: 0; height: 28px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ff-muted); font-size: 12px; font-weight: 500; }
   .tab-switch button:hover:not(:disabled), .map-inspector-tabs button:hover:not(:disabled) { color: var(--ff-text); }
-  .tab-switch button.active, .map-inspector-tabs button[aria-selected="true"] { border-bottom-color: var(--ff-accent); color: var(--ff-accent); }
+  .tab-switch button.active, .map-inspector-tabs button[aria-selected="true"] { border-bottom-color: var(--ff-text); color: var(--ff-text); }
   .tab-switch button.active::after { content: none; }
 
   /* ---- section headers: details > summary, chevron at the left, the count (or state) at the right ---- */
@@ -211,8 +205,8 @@
 
   /* ---- key chips ---- */
   .map-tool kbd, .canvas-interaction-bar kbd {
-    display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--ff-line2); border-radius: 3px;
-    background: none; color: var(--ff-muted); font: 500 11px/1 var(--ff-font); font-variant-numeric: tabular-nums;
+    display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 0; border-radius: 3px;
+    background: var(--ff-raised); color: var(--ff-muted); font: 500 11px/1 var(--ff-font); font-variant-numeric: tabular-nums;
   }
-  .map-tools .map-tool[aria-pressed="true"] kbd { border-color: var(--ctl-on-edge); color: var(--ff-accent); }
+  .map-tools .map-tool[aria-pressed="true"] kbd { color: var(--ff-text); }
 }

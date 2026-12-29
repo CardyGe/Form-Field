@@ -7,6 +7,8 @@ import { FINISH_EFFECTS } from '../src/ui/finish-rack';
 import type { Layer } from '../src/shared/types';
 
 const css = readFileSync('src/ui/shell/bars.css', 'utf8') + readFileSync('src/ui/shell/rack.css', 'utf8');
+/** The schemes these mixes are for. Bright and light ones have their own, read from the screen by scripts/verify-schemes.mjs. */
+const DARK = SCHEMES.filter(s => !s.ground);
 type Lab = [number, number, number];
 const toLab = (hex: string): Lab => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(s => s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4);
@@ -26,7 +28,7 @@ const accents = FINISH_EFFECTS.map(e => { const at = /oklch\((\S+) (\S+) (\S+)\)
 
 test('names, values and titles read on every bar in every colour scheme', () => {
   const title = share('title', 'dev'), low: string[] = [];
-  for (const scheme of SCHEMES) {
+  for (const scheme of DARK) {
     const t = themeOf(scheme), c = (name: string) => toLab(t[`--ff-${name}`]);
     const name = mix(c('text'), c('muted'), share('name', 'ff-text')), see = (what: string, a: Lab, b: Lab) => { if (ratio(a, b) < 4.5) low.push(`${scheme.id} ${what} ${ratio(a, b).toFixed(2)}`); };
     // A device stands on --ff-raised, a side panel on --ff-panel.
@@ -41,9 +43,38 @@ test('names, values and titles read on every bar in every colour scheme', () => 
   assert.deepEqual(low, []);
 });
 
+test('on the rail: a name on its colour, and a word or a lit number on the panel that leans to it', () => {
+  const rail = readFileSync('src/ui/shell/rail.css', 'utf8') + readFileSync('src/ui/shell/shell.css', 'utf8'), low: string[] = [];
+  const at = (rule: RegExp) => { const found = rule.exec(rail); assert.ok(found, `${rule} is gone`); return Number(found[1]) / 100; };
+  const spine = at(/--spine: color-mix\(in oklab, var\(--dev\) (\d+)%, #000/), lit = at(/--lit: color-mix\(in oklab, var\(--dev, var\(--ff-text\)\) (\d+)%, white/), lean = at(/background: color-mix\(in oklab, var\(--dev, var\(--rl-panel\)\) (\d+)%, var\(--rl-panel\)/);
+  const black: Lab = [0, 0, 0], ground = at(/--rl-ground: color-mix\(in oklab, var\(--ff-bg\) (\d+)%/), body = at(/--rl-panel: color-mix\(in oklab, var\(--ff-text\) (\d+)%/), word = at(/--rl-name: color-mix\(in oklab, var\(--ff-text\) (\d+)%/);
+  for (const a of accents) if (ratio(toLab('#0c0b0a'), mix(a.lab, black, spine)) < 4.5) low.push(`name of ${a.id}`);
+  for (const scheme of DARK) {
+    const t = themeOf(scheme), text = toLab(t['--ff-text']), floor = mix(toLab(t['--ff-bg']), black, ground), name = mix(text, floor, word);
+    for (const a of accents) {
+      const panel = mix(a.lab, mix(text, floor, body), lean);
+      if (ratio(name, panel) < 4.5) low.push(`${scheme.id} word on ${a.id}`);
+      if (ratio(mix(a.lab, [1, 0, 0], lit), panel) < 4.5) low.push(`${scheme.id} lit ${a.id}`);
+    }
+  }
+  assert.deepEqual(low, []);
+});
+
+test('no two effects have the same colour', () => {
+  for (const a of accents) for (const b of accents) if (a.id < b.id) assert.ok(Math.hypot(...a.lab.map((v, i) => v - b.lab[i])) > .02, `${a.id} and ${b.id}`);
+});
+
+test('the effects used most can be told apart at a glance', () => {
+  // Lightness counts for less: on a rail the hue is what a hand looks for.
+  const most = accents.filter(a => ['colour', 'glow', 'neon', 'split', 'mirror', 'polar', 'warp', 'liquid', 'feedback', 'vhs', 'crt', 'led', 'chrome', 'print'].includes(a.id)); assert.equal(most.length, 14);
+  for (const a of most) for (const b of most) if (a.id < b.id) { const far = Math.hypot((a.lab[0] - b.lab[0]) * .4, a.lab[1] - b.lab[1], a.lab[2] - b.lab[2]); assert.ok(far > .05, `${a.id} and ${b.id} are ${far.toFixed(3)} apart`); }
+});
+
 test('effects that stand together have colours far apart', () => {
-  for (const a of accents) for (const b of accents) if (a.id < b.id && a.group === b.group) {
+  // Up to twelve stand together, so 30° is the most there could be; 22° with a lighter or fuller tone still tells them apart.
+  const hued = accents.filter(a => a.id !== 'chrome'); // silver has none
+  for (const a of hued) for (const b of hued) if (a.id < b.id && a.group === b.group) {
     const apart = Math.abs((a.h - b.h + 540) % 360 - 180);
-    assert.ok(apart >= 30, `${a.id} and ${b.id} are ${apart}° apart`);
+    assert.ok(apart >= 22, `${a.id} and ${b.id} are ${apart}° apart`);
   }
 });

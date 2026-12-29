@@ -154,8 +154,8 @@ export function ReactTo({ label, target, linked, engine, disabled = false, bodie
   useEffect(() => () => stopLearningFor(learnKey), [learnKey]);
   useEffect(() => {
     const away = (e: PointerEvent) => { if (box.current?.open && !box.current.contains(e.target as Node)) close(); };
-    window.addEventListener('pointerdown', away);
-    return () => window.removeEventListener('pointerdown', away);
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
   }, []);
   if (disabled) return <span className={`react-to disabled ${linked ? 'on' : ''}`} title={`${label} is locked`} aria-hidden="true"><span className="react-to-icon">∿</span></span>;
   return <details ref={box} className={`react-to ${linked ? 'on' : ''}`} onToggle={e => { const menu = e.currentTarget.querySelector<HTMLElement>('.react-to-menu'); if (e.currentTarget.open) floatMenu(menu, e.currentTarget); else { if (menu?.matches(':popover-open')) menu.hidePopover(); stopLearningFor(learnKey); } }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>

@@ -20,6 +20,7 @@ import { STRATA_SHAPES } from '../rendering/strata';
 import { isLibrary, libraryLook, startValues, type LibraryControl, type LibraryKind, type LibrarySettings } from '../live/library';
 import { RING_TIERS } from '../core/rings';
 import { KALEIDOSCOPE_SYMMETRIES } from './kaleidoscope-controls';
+import { plainUnits } from '../rack/units';
 import { paletteAccent } from './rack/device-look';
 
 const POSE_CONTROLS: SignalKey[] = ['poseEcho', 'poseCount', 'poseSpacing', 'poseFill', 'poseBreak', 'poseGrow'];
@@ -30,25 +31,26 @@ type Update = (change: (value: LiveSettings) => LiveSettings) => void;
 export type ReactFor = (target: string) => Omit<ComponentProps<typeof ReactTo>, 'label'>;
 
 /** A slider's number: click to type one. Enter or leaving keeps it, Escape does not. */
-function SliderValue({ label, value, min, max, step, text, disabled, onChange }: { label: string; value: number; min: number; max: number; step: number; text: string; disabled: boolean; onChange: (value: number) => void }) {
+function SliderValue({ label, text, parse, disabled, onChange }: { label: string; text: string; parse: (text: string) => number | null; disabled: boolean; onChange: (value: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null), cancelled = useRef(false);
   const commit = () => {
-    const typed = !cancelled.current && draft?.trim() ? Number(draft.replace(',', '.')) : NaN;
+    const typed = cancelled.current || draft === null ? null : parse(draft);
     cancelled.current = false; setDraft(null);
-    if (Number.isFinite(typed)) onChange(Math.min(max, Math.max(min, step >= 1 ? Math.round(typed) : typed)));
+    if (typed !== null) onChange(typed);
   };
   return <input className="live-value" aria-label={`${label} value`} inputMode="decimal" disabled={disabled} value={draft ?? text} onFocus={e => e.currentTarget.select()} onChange={e => setDraft(e.target.value)} onBlur={commit}
     onKeyDown={e => { if (e.key === 'Escape') cancelled.current = true; if (e.key === 'Escape' || e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 
 /** What a half-width bar says where the full name would be cut off. */
-const SHORT: Record<string, string> = { 'Movement response': 'Movement', 'Ignore still objects': 'Ignore still', 'Time between poses': 'Pose spacing' };
+const SHORT: Record<string, string> = { 'Movement response': 'Movement', 'Jump on the beat': 'Beat jump', 'Sweep on the beat': 'Beat sweep', 'Colour intensity': 'Intensity', 'Black and white body': 'Black & white', 'Pose charge time': 'Charge time', 'Luminous contours': 'Contours', 'Light from people': 'Body light', 'Light on the room': 'Room light', 'Ignore still objects': 'Ignore still', 'Time between poses': 'Pose spacing',
+  'Charge and release': 'Charge', 'Merge distance': 'Merge range', 'Throw sensitivity': 'Throw feel', 'Release strength': 'Release', 'Crowd threshold': 'Crowd size', 'Camera left / right': 'Left / right', 'Camera up / down': 'Up / down', 'Inner stripe width': 'Inner stripe', 'Reflection angle': 'Reflection' };
 /** reset: what a double-click goes back to. */
 export function Slider({ label, short, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; /** What the bar says, where a heading says the rest. */ short?: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
   const toReset = () => { if (!disabled && value !== reset) onChange(reset); };
-  const share = (n: number) => (n - min) / (max - min) * 100, at = share(value), middle = min < 0 && max > 0 ? share(0) : 0;
+  const units = plainUnits({ min, max, step, unit }), share = (n: number) => (n - min) / (max - min) * 100, at = share(value), middle = min < 0 && max > 0 ? share(0) : 0;
   const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{short ?? SHORT[label] ?? label}</span>{shown ? <output>{shown}</output>
-    : <SliderValue label={label} value={value} min={min} max={max} step={step} text={`${step >= 1 ? value : value.toFixed(step >= .1 && Math.abs(value * 10 - Math.round(value * 10)) < 1e-6 ? 1 : 2)}${unit}`} disabled={disabled} onChange={onChange} />}</span>
+    : <SliderValue label={label} text={units.show(value)} parse={units.parse} disabled={disabled} onChange={onChange} />}</span>
     <input aria-label={label} title={`${label} · double-click to reset${react ? ' · right-click to link' : ''}`} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
       style={{ '--from': `${Math.min(middle, at)}%`, '--to': `${Math.max(middle, at)}%` } as CSSProperties} /></div>;
   return react ? <div className="live-react-field" onContextMenu={e => askSetting(e, { key: label, label })}>{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
@@ -153,7 +155,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <label className="stacked-label">Finish<select aria-label="Finish" value={s.relief.finish} onChange={e => setRelief({ finish: e.target.value as ReliefSettings['finish'] })}>
             {Object.entries(RELIEF_FINISHES).map(([v, name]) => <option key={v} value={v}>{name}</option>)}
           </select></label>
-          <div className="live-colour"><label className="stacked-label">Colour scheme<select aria-label="Colour scheme" value={s.reliefPalette} onChange={e => set({ reliefPalette: validateReliefPalette(e.target.value) })}>
+          <div className="live-colour"><label className="stacked-label">Colours<select aria-label="Colour scheme" value={s.reliefPalette} onChange={e => set({ reliefPalette: validateReliefPalette(e.target.value) })}>
             {Object.entries(RELIEF_PALETTES).map(([name, palette]) => <option key={name} value={name}>{palette.label}</option>)}
           </select></label>
           {s.reliefPalette !== 'material' && <div className="live-swatches" aria-hidden="true">
@@ -165,7 +167,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           <p className="live-note">Sweep an arm to leave outlines of earlier poses, coloured by their age. Hold still to build light, then move to release it.</p>
           <div className="live-starts" role="group" aria-label="Start from">{SIGNAL_STARTS.map(start =>
             <button key={start.label} className={`text-button ${Object.entries(start.values).every(([k, v]) => s.signal[k as keyof typeof start.values] === v) ? 'on' : ''}`} onClick={() => { setSignal({ ...start.values, hold: false, ...(start.palette ? { palette: [...start.palette] } : {}) }); onClear(); }}>{start.label}</button>)}</div>
-          <LiveCheck help="Only people enter the artwork. The room stays black while detection loads."><input aria-label="Remove background" type="checkbox" checked={s.signal.removeBackground} onChange={e => setSignal({ removeBackground: e.target.checked })} />Remove background</LiveCheck>
+          <LiveCheck help="Only people enter the artwork. The room stays black while detection loads."><input aria-label="Remove background" type="checkbox" checked={s.signal.removeBackground} onChange={e => setSignal({ removeBackground: e.target.checked })} />No background</LiveCheck>
           <LiveCheck help="Standing still charges the artwork instead of making you disappear."><input aria-label="Keep still poses" type="checkbox" checked={s.signal.keepStill} onChange={e => setSignal({ keepStill: e.target.checked })} />Keep still poses</LiveCheck>
           <div className="live-colour"><label className="stacked-label">Palette<select aria-label="Palette" value={signalPaletteName} onChange={e => { const found = PALETTES.find(([name]) => name === e.target.value); if (found) setSignal({ palette: [...found[1]] }); }}>
             {!signalPaletteName && <option value="">Custom</option>}{PALETTES.map(([name]) => <option key={name}>{name}</option>)}</select></label>
@@ -182,7 +184,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
             unit={['memorySeconds', 'chargeSeconds'].includes(c.key) ? ' s' : ''}
             onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}
           <Group title="Cutout and detail">{SIGNAL_CONTROLS.filter(c => ['maskThreshold','maskSoftness','focus','blockSize','mix'].includes(c.key)).map(c => <Slider key={c.key} label={c.label} value={s.signal[c.key]} min={c.min} max={c.max} step={c.step} reset={c.default} onChange={value => setSignal({ [c.key]: value })} react={reactFor(`live.signal.${c.key}`)} />)}</Group>
-          <LiveCheck help="Stops new frames and poses from being captured. Movement still bends the frame memory."><input aria-label="Hold frame memory" type="checkbox" checked={s.signal.hold} onChange={e => setSignal({ hold: e.target.checked })} />Hold frame memory</LiveCheck>
+          <LiveCheck help="Stops new frames and poses from being captured. Movement still bends the frame memory."><input aria-label="Hold frame memory" type="checkbox" checked={s.signal.hold} onChange={e => setSignal({ hold: e.target.checked })} />Hold memory</LiveCheck>
           <p className="live-note">Depth relief uses brightness as a depth map. Depth focus chooses the brightness plane that stays in place.</p>
         </> : s.look === 'meridian' ? <MeridianLiveControls s={s} update={update} reactFor={reactFor} />
         : isLibrary(s.look) ? <LibraryControls key={s.look} kind={s.look} s={s} update={update} reactFor={reactFor} />
@@ -197,7 +199,7 @@ export function LiveLookControls({ s, update, reactFor, onView = () => {}, onCle
           {strataSliders()}
           <Group title="Lines and colour">{strataSliders('Lines')}</Group>
           <Group title="Camera">
-            <LiveCheck help="Only people make lines. The picture stays black while detection loads."><input aria-label="Remove background" type="checkbox" checked={s.strata.removeBackground} onChange={e => setStrata({ removeBackground: e.target.checked })} />Remove background</LiveCheck>
+            <LiveCheck help="Only people make lines. The picture stays black while detection loads."><input aria-label="Remove background" type="checkbox" checked={s.strata.removeBackground} onChange={e => setStrata({ removeBackground: e.target.checked })} />No background</LiveCheck>
             {strataSliders('Camera')}
           </Group>
           <label className="stacked-label" title="Limits how fast Flow and Colour flow may run. Push and quick movement are not limited.">Safety<select aria-label="Safety" value={s.strata.safety} onChange={e => setStrata({ safety: Number(e.target.value) })}>{RING_TIERS.map((t, i) => <option key={t.name} value={i}>{t.name}</option>)}</select></label>
@@ -245,7 +247,7 @@ export function LiveReactSection({ s, links, engine }: { s: LiveSettings; links:
   const { setLinks, addReaction } = links;
   return <>
           <div className="live-starts" role="group" aria-label="Reactions">{(Object.keys(LIVE_REACTIONS) as LiveReaction[]).map(r =>
-            <button key={r} className="text-button" title={`Adds a link for ${LOOK_LABELS[s.look]}; adjust it below`} onClick={() => addReaction(r)}>{LIVE_REACTIONS[r].label}</button>)}</div>
+            <button key={r} className="text-button" aria-label={LIVE_REACTIONS[r].label} title={`Adds a link for ${LOOK_LABELS[s.look]}; adjust it below`} onClick={() => addReaction(r)}>{LIVE_REACTIONS[r].label.replace(' on the ', ' on ')}</button>)}</div>
           {s.links.map(link => <LinkRow key={link.id} bodies link={link} engine={engine} targets={liveTargetOptions(s.look)} targetLabel={liveTargetRange(link.target)?.label ?? 'Missing'}
             onChange={change => setLinks(links => links.map(l => l.id === link.id ? { ...l, ...change } : l))} onRemove={() => setLinks(links => links.filter(l => l.id !== link.id))} />)}
           {!s.links.length && <p className="live-note">Nothing reacts yet. Add one here, or right-click a setting.</p>}

@@ -16,6 +16,12 @@ const subscribeOutput = (channel, callback) => {
   ipcRenderer.on(channel, listener);
   return () => ipcRenderer.removeListener(channel, listener);
 };
+const subscribePreview = (channel, callback) => {
+  if (typeof callback !== 'function') throw new TypeError('Expected a callback.');
+  const listener = (_event, jpeg, fps) => callback(jpeg, fps);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
 
 ipcRenderer.on('studio:before-close', async (_event, token) => {
   if (typeof token !== 'string') return;
@@ -108,12 +114,26 @@ contextBridge.exposeInMainWorld('studio', Object.freeze({
     onState: callback => subscribe('studio:live:state', callback),
     onDisplaysChanged: callback => subscribe('studio:live:displays', callback),
     sendPreview: (jpeg, fps) => ipcRenderer.send('studio:live:preview', jpeg, fps),
-    onPreview: callback => {
-      if (typeof callback !== 'function') throw new TypeError('Expected a callback.');
-      const listener = (_event, jpeg, fps) => callback(jpeg, fps);
-      ipcRenderer.on('studio:live:preview', listener);
-      return () => ipcRenderer.removeListener('studio:live:preview', listener);
-    },
+    onPreview: callback => subscribePreview('studio:live:preview', callback),
+  }),
+  mix: Object.freeze({
+    load: () => invoke('mix:load'),
+    save: text => invoke('mix:save', text),
+    keepDamaged: () => invoke('mix:keepDamaged'),
+    displays: () => invoke('mix:displays'),
+    openOutput: displayId => invoke('mix:openOutput', displayId),
+    closeOutput: () => invoke('mix:closeOutput'),
+    send: message => ipcRenderer.send('studio:mix:send', message),
+    onMessage: callback => subscribe('studio:mix:message', callback),
+    onOutputChanged: callback => subscribeOutput('studio:mix:output', callback),
+    ready: () => ipcRenderer.send('studio:mix:ready'),
+    toStudio: message => ipcRenderer.send('studio:mix:to-studio', message),
+    onOutputMessage: callback => subscribe('studio:mix:from-output', callback),
+    sendState: state => ipcRenderer.send('studio:mix:state', state),
+    onState: callback => subscribe('studio:mix:state', callback),
+    onDisplaysChanged: callback => subscribe('studio:mix:displays', callback),
+    sendPreview: (jpeg, fps) => ipcRenderer.send('studio:mix:preview', jpeg, fps),
+    onPreview: callback => subscribePreview('studio:mix:preview', callback),
   }),
   // Small camera pictures out, how near everything in them is back. For the camera's own windows; main refuses the rest.
   depth: Object.freeze({

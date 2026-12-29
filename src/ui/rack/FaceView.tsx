@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { definitionOf, readSetting, writeSetting, type DeviceId } from '../../rack/dials';
 import { fineStep, snapParameter } from '../../core/project';
+import { unitsOf } from '../../rack/units';
 import { moves } from '../../react/links';
 import type { Layer } from '../../shared/types';
 import type { Face } from './faces';
@@ -25,7 +26,7 @@ export function FaceView({ face, layer, device, w, h, edit, onStart, onEnd }: { 
       return !d || value === undefined || !Number.isFinite(value) || moves(l, key) ? to : writeSetting(to, device, key, snapParameter(d, value, e.shiftKey ? fineStep(d) : d.step));
     }, l));
   };
-  const named = !over ? [] : keysOf(over).flatMap(key => { const d = definitionOf(layer, key); return d ? [`${d.label} ${Number(read(key).toFixed(2))}`] : []; });
+  const named = !over ? [] : keysOf(over).flatMap(key => { const d = definitionOf(layer, key); return d ? [`${d.label} ${unitsOf(d).show(read(key))}`] : []; });
   return <div className="rk-face" style={{ background: face.glass, width: w }}>
     <svg ref={svg} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" onPointerLeave={() => { if (!held.current) setOver(null); }}
       onPointerDown={e => {

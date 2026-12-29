@@ -3,62 +3,62 @@
    is only its title, its amount, its dials and its display, so a colour always says which device this is. */
 @layer shell {
   /* Without a colour of its own (the layer, a shape, the camera) a device's title is grey. */
-  :is(.rk, .rk-box, .bars) { --dev: color-mix(in oklab, var(--ff-text) 82%, var(--ff-panel)); --title: var(--ff-hover); --on-title: var(--ff-text); --well: color-mix(in oklab, var(--ff-bg) 72%, var(--ff-panel)); --turned: color-mix(in oklab, var(--ff-text) 19%, var(--ff-panel)); --chosen: color-mix(in oklab, var(--ff-text) 23%, var(--ff-panel)); --name: color-mix(in oklab, var(--ff-text) 45%, var(--ff-muted)); /* A button that is on. */ --on: color-mix(in oklab, var(--ff-text) 84%, var(--ff-panel)); }
-  :is(.rk, .rk-box, .bars)[style*="--dev"], .bars [style*="--dev"] { --title: color-mix(in oklab, var(--dev) 86%, #000); --on-title: #0c0b0a; }
+  .bars { --dev: color-mix(in oklab, var(--ff-text) 82%, var(--ff-panel)); --title: var(--ff-hover); --on-title: var(--ff-text); --well: color-mix(in oklab, var(--ff-bg) 72%, var(--ff-panel)); --turned: color-mix(in oklab, var(--ff-text) 19%, var(--ff-panel)); --chosen: color-mix(in oklab, var(--ff-text) 23%, var(--ff-panel)); --name: color-mix(in oklab, var(--ff-text) 45%, var(--ff-muted)); /* A button that is on. */ --on: color-mix(in oklab, var(--ff-text) 84%, var(--ff-panel)); }
+  .bars[style*="--dev"], .bars [style*="--dev"] { --title: color-mix(in oklab, var(--dev) 86%, #000); --on-title: #0c0b0a; }
   /* Every setting is one bar: its name and its value inside it, filled as far as it is turned up. */
-  :is(.rk, .bars) :is(.parameter, .stacked-label, .checkbox-row, .sort-switch, .background-color) { --bar: var(--well); position: relative; box-sizing: border-box; display: flex; align-items: center; height: 24px; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 2px; background: var(--bar); color: var(--name); font-size: 12px; line-height: 24px; text-align: left; white-space: nowrap; break-inside: avoid; }
-  :is(.rk, .bars) .parameter { display: block; isolation: isolate; }
-  :is(.rk, .bars) .parameter-label { position: relative; z-index: 1; display: flex; align-items: center; gap: 2px; height: 24px; padding: 0 4px 0 6px; color: var(--name); font-size: 12px; pointer-events: none; }
-  :is(.rk, .bars) .parameter-label > label { flex: 1 1 0; min-width: 0; padding: 0; overflow: hidden; color: inherit; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-  :is(.rk, .bars) .parameter-label > div { flex: none; display: flex; align-items: center; }
-  :is(.rk, .bars) .parameter-label :is(input, button.active, .react-to:is(.on, [open])) { pointer-events: auto; }
-  :is(.rk, .bars) .parameter-reset { display: none; }
-  :is(.rk, .bars) .parameter-label input[type="number"], :is(.rk, .bars) .precise-parameter .parameter-label input[type="number"] { field-sizing: content; width: auto; min-width: 18px; max-width: 58px; height: 24px; padding: 0 2px; border: 1px solid transparent; background: none; color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; appearance: textfield; }
-  :is(.rk, .bars) .parameter-label input[type="number"]::-webkit-inner-spin-button { display: none; }
-  :is(.rk, .bars) .parameter-label input[type="number"]:focus { border-color: var(--ff-edge); background: var(--ff-bg); }
-  :is(.rk, .bars) .parameter input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: var(--turned); position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; background: linear-gradient(to right, transparent var(--from, 0%), var(--ctl-fill) var(--from, 0%) var(--to, 0%), transparent var(--to, 0%)); }
-  :is(.rk, .bars) .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: var(--chosen); }
-  :is(.rk, .bars) .parameter input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, :is(.rk, .bars) .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 2px; height: 24px; margin-top: 0; border-radius: 0; background: transparent; }
-  :is(.rk, .bars) .parameter:has(input[type="range"]:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: -1px; border-radius: 2px; }
+  .bars :is(.parameter, .stacked-label, .checkbox-row, .sort-switch, .background-color) { --bar: var(--well); position: relative; box-sizing: border-box; display: flex; align-items: center; height: 24px; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 2px; background: var(--bar); color: var(--name); font-size: 12px; line-height: 24px; text-align: left; white-space: nowrap; break-inside: avoid; }
+  .bars .parameter { display: block; isolation: isolate; }
+  .bars .parameter-label { position: relative; z-index: 1; display: flex; align-items: center; gap: 2px; height: 24px; padding: 0 4px 0 6px; color: var(--name); font-size: 12px; pointer-events: none; }
+  .bars .parameter-label > label { flex: 1 1 0; min-width: 0; padding: 0; overflow: hidden; color: inherit; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .bars .parameter-label > div { flex: none; display: flex; align-items: center; }
+  .bars .parameter-label :is(input, button.active, .react-to:is(.on, [open])) { pointer-events: auto; }
+  .bars .parameter-reset { display: none; }
+  .bars .parameter-label input[type="number"], .bars .precise-parameter .parameter-label input[type="number"] { field-sizing: content; width: auto; min-width: 18px; max-width: 58px; height: 24px; padding: 0 2px; border: 1px solid transparent; background: none; color: var(--ff-text); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; appearance: textfield; }
+  .bars .parameter-label input[type="number"]::-webkit-inner-spin-button { display: none; }
+  .bars .parameter-label input[type="number"]:focus { border-color: var(--ff-edge); background: var(--ff-bg); }
+  .bars .parameter input[type="range"]:not(.pf-fader, .timeline-scrub) { --ctl-fill: var(--turned); position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; background: linear-gradient(to right, transparent var(--from, 0%), var(--ctl-fill) var(--from, 0%) var(--to, 0%), transparent var(--to, 0%)); }
+  .bars .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):hover:not(:disabled) { --ctl-fill: var(--chosen); }
+  .bars .parameter input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .bars .parameter input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 2px; height: 24px; margin-top: 0; border-radius: 0; background: transparent; }
+  .bars .parameter:has(input[type="range"]:focus-visible) { outline: 2px solid var(--ff-accent); outline-offset: -1px; border-radius: 2px; }
   /* Its buttons are in its right-click menu (KnobPinMenu.tsx). On the bar they would be in the way of a drag, so only one that is on shows, and the one the keyboard is at. */
-  :is(.rk, .bars) :is(.mod-button, .sound-button) { position: absolute; right: 44px; opacity: 0; pointer-events: none; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); }
-  :is(.rk, .bars) :is(.mod-button, .sound-button).active { position: static; opacity: 1; pointer-events: auto; }
-  :is(.rk, .bars) :is(.mod-button, .sound-button):focus-visible { opacity: 1; background: var(--ff-hover); }
-  :is(.rk, .bars) :is(.mod-button, .sound-button):hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
-  :is(.rk, .bars) .mod-button.active { color: var(--ff-accent); }
-  :is(.rk, .bars) .sound-button.active { color: var(--ff-sound); }
-  :is(.rk, .bars) .sound-mark { position: absolute; z-index: 1; right: 0; bottom: 0; left: 0; height: 10px; pointer-events: none; }
-  :is(.rk, .bars) .sound-mark i { position: absolute; top: 0; width: 2px; height: 10px; background: var(--ff-sound); visibility: hidden; }
-  :is(.rk, .bars) .parameter:has(> .swatch-row) { height: 50px; }
-  :is(.rk, .bars) .swatch-row { display: flex; gap: 2px; height: 24px; padding: 0 2px 2px; }
-  :is(.rk, .bars) .swatch { position: relative; flex: 1; min-width: 0; height: 22px; padding: 0; border: 0; border-radius: 2px; }
-  :is(.rk, .bars) .swatch.none { background: linear-gradient(135deg, transparent 46%, var(--ff-faint) 46% 54%, transparent 54%), var(--ff-raised); }
-  :is(.rk, .bars) .swatch[aria-checked="true"] { outline: 2px solid var(--ff-text); outline-offset: -2px; }
+  .bars :is(.mod-button, .sound-button) { position: absolute; right: 44px; opacity: 0; pointer-events: none; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-muted); }
+  .bars :is(.mod-button, .sound-button).active { position: static; opacity: 1; pointer-events: auto; }
+  .bars :is(.mod-button, .sound-button):focus-visible { opacity: 1; background: var(--ff-hover); }
+  .bars :is(.mod-button, .sound-button):hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
+  .bars .mod-button.active { color: var(--ff-accent); }
+  .bars .sound-button.active { color: var(--ff-sound); }
+  .bars .sound-mark { position: absolute; z-index: 1; right: 0; bottom: 0; left: 0; height: 10px; pointer-events: none; }
+  .bars .sound-mark i { position: absolute; top: 0; width: 2px; height: 10px; background: var(--ff-sound); visibility: hidden; }
+  .bars .parameter:has(> .swatch-row) { height: 50px; }
+  .bars .swatch-row { display: flex; gap: 2px; height: 24px; padding: 0 2px 2px; }
+  .bars .swatch { position: relative; flex: 1; min-width: 0; height: 22px; padding: 0; border: 0; border-radius: 2px; }
+  .bars .swatch.none { background: linear-gradient(135deg, transparent 46%, var(--ff-faint) 46% 54%, transparent 54%), var(--ff-raised); }
+  .bars .swatch[aria-checked="true"] { outline: 2px solid var(--ff-text); outline-offset: -2px; }
 
   /* A choice is a bar too: its name, then what is chosen. Its list opens from anywhere on it. */
-  :is(.rk, .bars) .stacked-label { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 4px; padding-left: 6px; cursor: pointer; }
-  :is(.rk, .bars) .stacked-label:hover { background: color-mix(in oklab, var(--ff-text) 9%, var(--well)); }
-  :is(.rk, .bars) .stacked-label > span { min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
-  :is(.rk, .bars) .stacked-label select { width: 100%; min-width: 0; margin: 0; height: 24px; min-height: 0; padding: 0 16px 0 0; border: 0; border-radius: 0; background-color: transparent; background-position: calc(100% - 9px) 50%, calc(100% - 4px) 50%; color: var(--ff-text); font-size: 12px; text-align: right; text-align-last: right; text-overflow: ellipsis; }
-  :is(.rk, .bars) .stacked-label select option { color: var(--ff-text); }
-  :is(.rk, .bars) .stacked-label select:focus-visible { outline-offset: -2px; }
-  :is(.rk, .bars) :is(.checkbox-row, .sort-switch, .background-color) { justify-content: space-between; gap: 6px; padding: 0 5px 0 6px; }
-  :is(.rk, .bars) .checkbox-row > input { order: 1; flex: none; }
-  :is(.rk, .bars) .background-color input { width: 28px; height: 20px; }
-  :is(.rk, .bars) .palette-editor { height: 24px; gap: 0; margin: 0; overflow: hidden; border-radius: 2px; break-inside: avoid; }
-  :is(.rk, .bars) .palette-editor > label { border: 0; border-radius: 0; }
-  :is(.rk, .bars) .pattern-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; break-inside: avoid; }
-  :is(.rk, .bars) .pattern-picker button { min-width: 0; height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  :is(.rk, .bars) .seed-row { display: flex; align-items: center; gap: 4px; height: 24px; margin: 0; break-inside: avoid; }
-  :is(.rk, .bars) .seed-row label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--ff-muted); font-size: 12px; }
-  :is(.rk, .bars) .seed-row input { flex: 1; min-width: 0; width: 0; height: 26px; }
-  :is(.rk, .bars) .route-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; margin: 0; padding: 0 6px; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-text); font-size: 12px; text-align: left; break-inside: avoid; }
-  :is(.rk, .bars) .route-row:hover { background: var(--ff-hover); }
+  .bars .stacked-label { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 4px; padding-left: 6px; cursor: pointer; }
+  .bars .stacked-label:hover { background: color-mix(in oklab, var(--ff-text) 9%, var(--well)); }
+  .bars .stacked-label > span { min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
+  .bars .stacked-label select { width: 100%; min-width: 0; margin: 0; height: 24px; min-height: 0; padding: 0 16px 0 0; border: 0; border-radius: 0; background-color: transparent; background-position: calc(100% - 9px) 50%, calc(100% - 4px) 50%; color: var(--ff-text); font-size: 12px; text-align: right; text-align-last: right; text-overflow: ellipsis; }
+  .bars .stacked-label select option { color: var(--ff-text); }
+  .bars .stacked-label select:focus-visible { outline-offset: -2px; }
+  .bars :is(.checkbox-row, .sort-switch, .background-color) { justify-content: space-between; gap: 6px; padding: 0 5px 0 6px; }
+  .bars .checkbox-row > input { order: 1; flex: none; }
+  .bars .background-color input { width: 28px; height: 20px; }
+  .bars .palette-editor { height: 24px; gap: 0; margin: 0; overflow: hidden; border-radius: 2px; break-inside: avoid; }
+  .bars .palette-editor > label { border: 0; border-radius: 0; }
+  .bars .pattern-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; break-inside: avoid; }
+  .bars .pattern-picker button { min-width: 0; height: 28px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bars .seed-row { display: flex; align-items: center; gap: 4px; height: 24px; margin: 0; break-inside: avoid; }
+  .bars .seed-row label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--ff-muted); font-size: 12px; }
+  .bars .seed-row input { flex: 1; min-width: 0; width: 0; height: 26px; }
+  .bars .route-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; margin: 0; padding: 0 6px; border: 0; border-radius: var(--ctl-r); background: none; color: var(--ff-text); font-size: 12px; text-align: left; break-inside: avoid; }
+  .bars .route-row:hover { background: var(--ff-hover); }
 
-  :is(.rk, .bars) .surface-vertex-actions { display: flex; gap: 4px; margin: 0 0 4px; break-inside: avoid; }
-  :is(.rk, .bars) .surface-vertex-actions button { flex: 1; min-width: 0; height: 28px; min-height: 28px; margin: 0; padding: 0 4px; font-size: 11px; white-space: nowrap; }
-  :is(.rk, .bars) .surface-editor svg { display: block; width: 100%; height: 96px; margin: 0 0 4px; break-inside: avoid; }
-  :is(.rk, .bars) .stacked-label:has(> input[type="range"]) > input[type="range"] { display: block; width: 100%; height: 18px; margin: 0; }
+  .bars .surface-vertex-actions { display: flex; gap: 4px; margin: 0 0 4px; break-inside: avoid; }
+  .bars .surface-vertex-actions button { flex: 1; min-width: 0; height: 28px; min-height: 28px; margin: 0; padding: 0 4px; font-size: 11px; white-space: nowrap; }
+  .bars .surface-editor svg { display: block; width: 100%; height: 96px; margin: 0 0 4px; break-inside: avoid; }
+  .bars .stacked-label:has(> input[type="range"]) > input[type="range"] { display: block; width: 100%; height: 18px; margin: 0; }
 
   /* ---- a side panel: headings and bars in two columns, edge to edge ---- */
   .bars { --dev: color-mix(in oklab, var(--ff-text) 82%, var(--ff-panel)); }
@@ -89,8 +89,8 @@
   .bars :is(.live-check, .map-check) { cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
   .bars :is(.live-check, .map-check) > input { order: 1; flex: none; margin: 0; }
   .bars :is(.live-check, .map-check) > small { display: none; }
-  :is(.rk, .bars) input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--ff-text); background: var(--ff-text); }
-  :is(.rk, .bars) input:is([type="checkbox"], [type="radio"])::after { background: var(--ff-bg); }
+  .bars input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--ff-text); background: var(--ff-text); }
+  .bars input:is([type="checkbox"], [type="radio"])::after { background: var(--ff-bg); }
 
   .bars .live-control { display: block; padding: 0; overflow: hidden; isolation: isolate; }
   .bars .live-control > span { position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 6px; pointer-events: none; }
@@ -111,16 +111,16 @@
   .bars .react-to > :is(summary, .react-to-icon) { width: 24px; min-width: 24px; height: 24px; min-height: 0; border-radius: 2px; background: var(--ff-hover); font-size: 12px; }
   /* Unseen, not gone: the keyboard and a screen reader still reach it. */
   .bars .react-to:not(.on, [open], :has(> summary:focus-visible)) { opacity: 0; pointer-events: none; }
-  :is(.rk, .bars) .react-to.disabled { display: none; }
+  .bars .react-to.disabled { display: none; }
   .bars .react-to-menu { right: -44px; top: 26px; }
   .bars .parameter .react-to { display: block; }
   .bars .parameter .react-to:is(.on, [open]) { pointer-events: auto; }
-  :is(.rk, .bars) .parameter.has-link:not(:has(.param-link-button.on)) > .parameter-label > label { padding-right: 0; }
-  :is(.rk, .bars) .param-link { position: absolute; z-index: 2; top: 0; right: 44px; pointer-events: none; }
-  :is(.rk, .bars) .param-link-button { width: 24px; height: 24px; border-radius: 2px; background: var(--ff-hover); pointer-events: auto; }
-  :is(.rk, .bars) .param-link-button i { font-size: 11px; }
-  :is(.rk, .bars) .param-link-button:not(.on, [aria-expanded="true"], :focus-visible) { opacity: 0; pointer-events: none; }
-  :is(.rk, .bars) .param-link-menu { pointer-events: auto; top: 26px; right: -44px; left: auto; }
+  .bars .parameter.has-link:not(:has(.param-link-button.on)) > .parameter-label > label { padding-right: 0; }
+  .bars .param-link { position: absolute; z-index: 2; top: 0; right: 44px; pointer-events: none; }
+  .bars .param-link-button { width: 24px; height: 24px; border-radius: 2px; background: var(--ff-hover); pointer-events: auto; }
+  .bars .param-link-button i { font-size: 11px; }
+  .bars .param-link-button:not(.on, [aria-expanded="true"], :focus-visible) { opacity: 0; pointer-events: none; }
+  .bars .param-link-menu { pointer-events: auto; top: 26px; right: -44px; left: auto; }
   .bars .map-animated { color: var(--ff-muted); font-size: 11px; }
 
   /* A typed box or a list, inside its bar. */
@@ -209,7 +209,7 @@
   /* Four across and two down, as the MIDImix has them in Create. */
   .right-panel.bars .macro-dials { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 6px; }
   /* A choice of a few: flat, the chosen one lighter. */
-  :is(.rk, .bars) :is(.finish-parts, .installation-pace, .lock-controls) { gap: 2px; margin: 2px 0 4px; }
-  :is(.rk, .bars) :is(.finish-parts, .installation-pace, .lock-controls) button { height: 24px; min-height: 0; border: 0; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); }
-  :is(.rk, .bars) :is(.finish-parts, .installation-pace, .lock-controls) button:is([aria-pressed="true"], .is-on, .locked), :is(.rk, .bars) :is(.finish-parts, .installation-pace, .lock-controls) button:is([aria-pressed="true"], .is-on, .locked):hover:not(:disabled) { background: var(--on); color: var(--ff-bg); }
+  .bars :is(.finish-parts, .installation-pace, .lock-controls) { gap: 2px; margin: 2px 0 4px; }
+  .bars :is(.finish-parts, .installation-pace, .lock-controls) button { height: 24px; min-height: 0; border: 0; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); }
+  .bars :is(.finish-parts, .installation-pace, .lock-controls) button:is([aria-pressed="true"], .is-on, .locked), .bars :is(.finish-parts, .installation-pace, .lock-controls) button:is([aria-pressed="true"], .is-on, .locked):hover:not(:disabled) { background: var(--on); color: var(--ff-bg); }
 }

@@ -4,15 +4,15 @@
   .cam-shell .cam-bar { flex: 1; min-width: 0; gap: 8px; }
   .cam-shell .cam-bar .live-inline { flex: 0 1 auto; min-width: 0; gap: 8px; color: var(--ff-faint); font-size: 11px; }
   .cam-shell .cam-bar .live-inline select { width: 220px; max-width: 100%; min-height: 0; height: 28px; padding: 0 26px 0 8px; font-size: 12px; }
-  .cam-shell .cam-bar .text-button { height: 28px; min-height: 0; padding: 0 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: none; color: var(--ff-text); font-size: 12px; font-weight: 500; }
+  .cam-shell .cam-bar .text-button { height: 28px; min-height: 0; padding: 0 12px; border: 0; border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; }
   .cam-shell .cam-bar .text-button:hover:not(:disabled) { background: var(--ff-hover); }
   .cam-shell .cam-bar .text-button:active:not(:disabled) { background: var(--ff-line2); }
-  .cam-shell .cam-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--ff-line2); }
+  .cam-shell .cam-sep { flex: none; width: 1px; height: 16px; margin: 0; background: none; }
   .cam-shell .cam-bar .text-button.live-toggle:not(.on, .flash-guard) { border-color: color-mix(in oklab, var(--ff-live) 45%, var(--ff-bg)); color: var(--ff-live); }
   .cam-shell .cam-bar .text-button.live-toggle:not(.on, .flash-guard):hover:not(:disabled) { background: color-mix(in oklab, var(--ff-live) 14%, var(--ff-bg)); }
   .cam-shell .cam-bar .text-button.live-toggle.on { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); }
   /* The guard: its switch is drawn in controls.css. */
-  .cam-shell .cam-bar .text-button.flash-guard { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; border-color: var(--ff-line2); color: var(--ff-muted); }
+  .cam-shell .cam-bar .text-button.flash-guard { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; }
   .cam-shell .cam-bar .text-button.flash-guard.on { border-color: var(--ff-live); background: var(--ff-live); color: var(--ff-bg); font-weight: 600; }
   .cam-shell .map-status-alert { flex: 0 1 auto; max-width: none; }
   .cam-shell .live-fps { margin-left: auto; min-width: 56px; color: var(--ff-faint); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }

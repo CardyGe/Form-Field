@@ -1,0 +1,106 @@
+/* Mix: the output in the middle over its mixer, a deck either side, all three pictures one size. Deck 1 is cyan and deck 2 amber wherever they are named; the output and its effects are white. */
+@layer shell {
+  .mix-shell { container: mix / size; --deck-1: oklch(.83 .12 212); --deck-2: oklch(.83 .15 72); --deck-ink: #0c0b0a; }
+  :root[data-ground="light"] .mix-shell { --deck-1: oklch(.43 .09 225); --deck-2: oklch(.46 .11 58); --deck-ink: #fff; }
+  .mix-shell [data-deck="1"] { --mine: var(--deck-1); } .mix-shell [data-deck="2"] { --mine: var(--deck-2); }
+  /* --under: what stands over and under the output's picture. */
+  .mx-stage { --gap: 14px; --under: 280px; --pic: min(calc((100cqw - 2 * var(--gap)) / 3), calc((100cqh - var(--under)) * 16 / 9)); flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .mx-stage button { font-family: inherit; }
+  .mx-stage :focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
+  .mix-shell .mx-icon { display: grid; place-items: center; width: 28px; padding: 0 !important; }
+  .mix-shell .mx-quality select { width: 110px !important; }
+
+  /* ---- a deck ---- */
+  .mx-deck { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 4px; background: color-mix(in oklab, var(--mine) 7%, var(--rl-panel)); overflow: hidden; }
+  .mx-deck > header { flex: none; display: flex; background: color-mix(in oklab, var(--mine) 26%, var(--rl-panel)); }
+  .mx-name { min-width: 0; height: 28px; min-height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; background: none; color: var(--rl-name); font-size: 12px; font-weight: 500; text-align: left; cursor: pointer; }
+  .mx-deck .mx-name { flex: 1; height: 34px; padding-left: 0; color: var(--ff-text); font-size: 14px; font-weight: 600; } .mx-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-name > b { align-self: stretch; display: grid; place-items: center; width: 34px; background: var(--mine); color: var(--deck-ink); font-size: 18px; font-weight: 700; }
+  .mx-name:hover { color: var(--ff-text); }
+  /* Its devices are along the foot. */
+  .mx-name[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); } .mx-deck .mx-name[aria-pressed="true"] { background: var(--mine); color: var(--deck-ink); }
+  .mx-out { flex: none; display: flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 4px 4px 0 0; background: var(--ff-text); color: var(--rl-ground); font-size: 14px; font-weight: 700; }
+  .mx-more { flex: none; display: grid; place-items: center; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; background: none; color: var(--ff-text); cursor: pointer; } .mx-more:hover { color: var(--ff-text); }
+  .mx-picture { flex: none; display: block; width: 100%; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: #000; cursor: pointer; }
+  .mx-picture canvas { display: block; width: min(100%, var(--pic)); height: auto; margin: 0 auto; aspect-ratio: 16 / 9; }
+  /* As long as the deck is strong in the output. */
+  .mx-share { flex: none; height: 5px; background: linear-gradient(var(--mine), var(--mine)) 0 / calc(var(--share) * 100%) 100% no-repeat var(--rl-ground); }
+  .mx-deck.drop-ok { outline: 1px dashed var(--ff-muted); outline-offset: -1px; } .mx-deck.drop-over { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
+  .mx-failed { margin: 0; padding: 6px 10px; color: var(--ff-warn); }
+
+  /* ---- its channel: a knob for each effect, the EQ and the level, the level nearest the mixer ---- */
+  .mx-channel { --k: 48px; flex: 1; min-height: 0; display: flex; } .mx-deck[data-deck="2"] > .mx-channel { flex-direction: row-reverse; }
+  .mx-knobs { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(calc(var(--k) + 42px), 1fr); overflow-y: auto; scrollbar-width: none; container: knobs / inline-size; }
+  .mx-channel .rk-dial { width: 100%; height: 100%; gap: 0; padding: 0; justify-content: center; border-radius: 4px; background: none; }
+  .mx-channel .rk-dial > svg { width: var(--k); height: var(--k); margin-bottom: -2px; }
+  .mx-channel .rk-dial-name { height: 16px; color: var(--rl-name); font-size: 12px; font-weight: 500; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; } .mx-channel .rk-dial:hover > .rk-dial-name { color: var(--ff-text); }
+  .mx-channel .rk-dial > output { font-size: 12px; font-weight: 600; line-height: 15px; font-variant-numeric: tabular-nums; }
+  .mx-fx { --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 88%, white); position: relative; display: grid; min-width: 0; min-height: 0; margin: 2px; border-radius: 4px; }
+  .mx-fx:hover { background: var(--rl-edge); } .mx-fx.chosen { background: color-mix(in oklab, var(--dev, var(--ff-text)) 24%, var(--rl-panel)); } .mx-fx.chosen .rk-dial-name { color: var(--ff-text); font-weight: 600; } .mx-fx.muted > .rk-dial > svg { opacity: .4; }
+  /* On the knob's shoulder. */
+  .mx-light { position: absolute; top: calc(50% - var(--k) / 2 - 8px); left: calc(50% + var(--k) / 2 - 10px); display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .mx-light::before { content: ''; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--lit); border-radius: 50%; background: var(--lit); } .mx-fx.muted > .mx-light::before { background: none; }
+  .mx-ring { display: grid; place-items: center; width: calc(var(--k) - 8px); height: calc(var(--k) - 8px); border: 1.5px solid var(--lit); border-radius: 50%; } .mx-open { cursor: pointer; } .mx-open > .mx-ring { margin: 3px 0; } .mx-open > output { height: 15px; }
+  .mx-place { display: grid; place-items: center; opacity: .3; } .mx-place > svg { width: var(--k); height: var(--k); fill: none; } .mx-place .needle { display: none; }
+  .mx-place :is(.arc, .on) { transform: rotate(135deg); transform-origin: 24px 24px; stroke-width: 3; } .mx-place .arc { stroke: var(--rl-track); } .mx-place .on { stroke: none; } .mx-place .cap { fill: var(--rl-edge); }
+  .mx-add { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--rl-name); font-size: 12px; cursor: pointer; } .mx-add:hover { color: var(--ff-text); }
+  .mx-knobs > .mx-add { flex-direction: column; justify-content: center; gap: 6px; } .mx-add > .mx-ring { border: 1.5px dashed var(--rl-name); }
+  .mx-strip { flex: none; display: flex; background: color-mix(in oklab, var(--mine) 13%, var(--rl-panel)); } .mx-deck[data-deck="2"] .mx-strip { flex-direction: row-reverse; }
+  .mx-eq { --k: 40px; --lit: var(--mine); --dev: var(--mine); width: 66px; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); padding: 4px 0; }
+  .mx-vol { width: 54px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 8px; } .mx-vol > output { font-size: 13px; font-weight: 700; line-height: 16px; font-variant-numeric: tabular-nums; }
+  .mx-vol > span { position: relative; flex: 1; width: 100%; min-height: 0; } .mx-vol > span::before { content: ''; position: absolute; inset: 0 calc(50% - 5px); border-radius: 5px; background: linear-gradient(to top, var(--mine) calc((100% - 26px) * var(--at) + 13px), var(--rl-ground) 0); }
+  .mx-vol i { position: absolute; left: 7px; right: 7px; bottom: calc((100% - 26px) * var(--at)); height: 26px; border-radius: 5px; background: linear-gradient(var(--rl-ground), var(--rl-ground)) center / 64% 3px no-repeat var(--ff-text); box-shadow: 0 0 0 2px color-mix(in oklab, var(--mine) 13%, var(--rl-panel)); }
+  .mx-vol input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ns-resize; touch-action: none; } .mx-vol > span:has(> input:focus-visible) > i { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
+
+  /* ---- an amount ---- */
+  .mx-bar { --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 88%, white); flex: 1; min-width: 0; } .mx-bar > output { flex: none; padding-left: 4px; color: var(--ff-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .mx-bar:has(> input:active) > output { color: var(--lit); }
+
+  /* ---- the mix ---- */
+  .mx-centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 4px; background: var(--rl-panel); overflow: hidden; }
+  .mx-program { flex: none; background: #000; } .mx-program canvas { display: block; width: min(100%, var(--pic)); margin: 0 auto; aspect-ratio: 16 / 9; }
+
+  /* ---- the mixer ---- */
+  .mx-mixer { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 5px solid var(--rl-ground); container: mixer / inline-size; }
+  .mx-line { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 10px; }
+  .mx-go { flex: none; width: 92px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: var(--rl-edge); color: var(--ff-text); font-size: 12px; font-weight: 600; cursor: pointer; } .mx-go:hover { background: var(--rl-track); }
+  .mx-over { background: var(--mine); color: var(--deck-ink); } .mx-over:hover { background: color-mix(in oklab, var(--mine) 85%, var(--ff-text)); }
+  .mx-go[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); }
+  .mx-fader { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 80px; font-size: 20px; }
+  .mx-fader > b { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 4px; background: var(--mine); color: var(--deck-ink); font-weight: 700; }
+  .mx-slot { position: relative; flex: 1; align-self: stretch; }
+  .mx-slot::before { content: ''; position: absolute; inset: calc(50% - 6px) 0 auto; height: 12px; border-radius: 6px; background: var(--rl-ground); }
+  .mx-slot > i { position: absolute; top: 10px; bottom: 10px; left: calc((100% - var(--knob)) * var(--at)); width: var(--knob); border-radius: 6px; background: linear-gradient(var(--rl-ground), var(--rl-ground)) center / 4px 64% no-repeat var(--ff-text); }
+  .mx-slot > i::before, .mx-slot > i::after { content: ''; position: absolute; top: 18%; bottom: 18%; width: 2px; background: var(--rl-ground); opacity: .3; } .mx-slot > i::before { left: 11px; } .mx-slot > i::after { right: 11px; }
+  .mx-slot > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
+  .mx-slot:has(> input:focus-visible) > i { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
+  /* The fader has a line of its own unless there is a great deal of room; in a narrow column the bank has two. */
+  .mx-cross { flex: none; flex-wrap: wrap; row-gap: 0; padding-bottom: 0; } .mx-cross > .mx-fader { flex: 1 1 240px; }
+  .mx-cross > .rl-choice { flex: none; width: 74px; height: 28px; } .mx-cross > .rl-choice > output { margin-left: 0; flex: 1; padding-left: 0; }
+  .mx-master { flex: none; display: flex; border-top: 1px solid var(--rl-ground); } .mx-master > .mx-name { flex: none; height: auto; padding: 0 12px; background: var(--rl-edge); font-weight: 600; } .mx-master > .mx-name[aria-pressed="true"] { background: var(--ff-text); }
+  .mx-hold { flex: 1; height: 40px; } .mx-hold > .mx-go { width: 78px; }
+  /* The bank: pads that fill with their colour as the effect builds in. One that comes back with Take hold keeps its name in colour. */
+  .mx-bank { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border-top: 1px solid var(--rl-ground); background: var(--rl-ground); }
+  .mx-pad { display: flex; flex-direction: column; min-width: 0; background: var(--rl-panel); }
+  .mx-press { flex: 1; min-height: 44px; padding: 0 4px; overflow: hidden; border: 0; border-radius: 0; background: color-mix(in oklab, var(--dev) calc(var(--in) * 100%), var(--rl-edge)); color: var(--ff-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .mx-press:hover { box-shadow: inset 0 0 0 1px var(--dev); }
+  .mx-pad.kept > .mx-press { color: color-mix(in oklab, var(--dev) 88%, white); box-shadow: inset 0 0 0 1px var(--dev); } .mx-pad.full > .mx-press { color: #0c0b0a; } .mx-pad.muted > .mx-press { color: var(--rl-name); }
+  .mx-pad > .mx-bar { flex: none; padding: 0 8px; } .mx-pad > .mx-bar > label { visibility: hidden; } .mx-pad .rl-track { left: 8px; right: 8px; }
+  .mx-bank > .mx-add { height: auto; justify-content: center; background: var(--rl-panel); }
+  @container mixer (max-width: 900px) { .mx-cross > .mx-fader { flex-basis: 100%; height: 74px; } .mx-cross > .mx-go { margin-left: auto; width: 110px; } }
+  @container mixer (max-width: 600px) { .mx-press { font-size: 11px; line-height: 1.15; white-space: normal; } }
+  @container mixer (max-width: 470px) { .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { min-height: 32px; font-size: 12px; } }
+  /* What stands over and under the picture is taller in a narrow column. */
+  @container mix (max-width: 2728px) { .mx-stage { --under: 313px; } }
+  @container mix (max-width: 1438px) { .mx-stage { --under: 354px; } }
+  @container mix (max-width: 800px) { .mx-stage { --gap: 8px; --pic: calc((100cqh - var(--under)) * 16 / 9); grid-template-columns: 168px minmax(0, 1fr) 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } }
+  /* A tall one: pads, not columns. */
+  @container mix (min-height: 680px) { .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { font-size: 13px; } }
+  /* A low window: the pictures keep their size, and the bank's amounts are in the rack. */
+  @container mix (max-height: 520px) { .mx-stage { --under: 262px; } .mx-out, .mx-deck .mx-name, .mx-more { height: 28px; min-height: 28px; font-size: 13px; } .mx-deck .mx-name > b { width: 28px; font-size: 15px; } .mx-cross { padding-bottom: 4px; } .mx-cross > .mx-fader { height: 52px; } .mx-slot > i { top: 4px; bottom: 4px; } .mx-fader > b { width: 28px; height: 28px; font-size: 16px; } .mx-hold { height: 36px; } .mx-press { min-height: 28px; } .mx-pad > .mx-bar { display: none; } }
+  /* The knobs grow with the room there is. */
+  @container mix (min-height: 680px) { .mx-channel, .mx-eq { --k: 64px; } .mx-eq { width: 78px; } .mx-vol { width: 62px; } .mx-channel .rk-dial-name, .mx-channel .rk-dial > output { font-size: 13px; } }
+  @container mix (max-height: 520px) { .mx-channel, .mx-eq { --k: 36px; } .mx-eq { width: 50px; padding: 0; } .mx-eq .rk-dial > output { display: none; } .mx-vol { width: 44px; } .mx-knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(76px, 1fr); } .mx-knobs > .mx-place:nth-child(n + 7) { display: none; } .mx-channel .rk-dial-name { font-size: 11px; } }
+  @container mix (max-width: 800px) { .mx-knobs { grid-template-columns: minmax(0, 1fr); } .mx-knobs > .mx-place { display: none; } }
+  .mx-empty { align-items: center; justify-content: center; color: var(--rl-name); }
+}

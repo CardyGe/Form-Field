@@ -2,6 +2,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Modulation, ParameterDefinition } from '../shared/types';
 import { sampleModulation } from '../core/timeline';
+import { LAYER_SETTINGS } from '../rack/dials';
+import { unitsOf } from '../rack/units';
 import { NumberBox, Parameter } from './LayerControls';
 
 const TAU = Math.PI * 2;
@@ -42,21 +44,21 @@ function KeyframeCurve({ mod, onChange, onStart, onEnd }: { mod: Modulation; onC
 }
 
 export function MotionEditor({ motionKey, definition, mod, onChange, onStart, onEnd }: { motionKey: string; /** None for the layer's opacity and transform. */ definition?: ParameterDefinition; mod: Modulation | undefined; onChange: (mod: Modulation | undefined) => void; onStart: () => void; onEnd: () => void }) {
-  const [min, max] = motionBounds(motionKey, definition);
+  const [min, max] = motionBounds(motionKey, definition), units = unitsOf({ step: .01, ...definition ?? LAYER_SETTINGS.find(d => d.key === motionKey), key: motionKey, min, max });
   return <>
     <div className="finish-parts motion-sources" role="group" aria-label="Motion source">{SOURCES.map(([kind, name, title]) =>
       <button type="button" key={name} title={title} aria-pressed={mod?.kind === kind} onClick={() => { if (mod?.kind !== kind) onChange(kind && { ...(mod ?? defaultMod(kind)), kind }); }}>{name}</button>)}</div>
     {mod && <>
       {mod.kind === 'keyframes' && <KeyframeCurve mod={mod} onChange={onChange} onStart={onStart} onEnd={onEnd} />}
-      {!mod.range && <Parameter definition={DEPTH} value={mod.amount} animated={false} onChange={amount => onChange({ ...mod, amount })} onStart={onStart} onEnd={onEnd} />}
-      <Parameter definition={CYCLES} value={mod.cycles} animated={false} onChange={cycles => onChange({ ...mod, cycles })} onStart={onStart} onEnd={onEnd} />
-      <Parameter definition={PHASE} value={mod.phase} animated={false} onChange={phase => onChange({ ...mod, phase })} onStart={onStart} onEnd={onEnd} />
+      {!mod.range && <Parameter plain definition={DEPTH} value={mod.amount} animated={false} onChange={amount => onChange({ ...mod, amount })} onStart={onStart} onEnd={onEnd} />}
+      <Parameter plain definition={CYCLES} value={mod.cycles} animated={false} onChange={cycles => onChange({ ...mod, cycles })} onStart={onStart} onEnd={onEnd} />
+      <Parameter plain definition={PHASE} value={mod.phase} animated={false} onChange={phase => onChange({ ...mod, phase })} onStart={onStart} onEnd={onEnd} />
       <label className="stacked-label" title="Endpoints define the full movement without clipping at the control limits. Depth applies to offset routes.">Range<select aria-label="Animation range" value={mod.range ? 'endpoints' : 'offset'} onChange={e => {
         if (e.target.value === 'endpoints') onChange({ ...mod, range: { min, max } });
         else { const { range: _range, ...rest } = mod; onChange(rest); }
       }}><option value="offset">Offset from base</option><option value="endpoints">Smooth between endpoints</option></select></label>
       {mod.range && <div className="endpoint-controls">{(['min', 'max'] as const).map(end => { const label = end === 'min' ? 'Lower endpoint' : 'Upper endpoint', range = mod.range!;
-        return <label key={end}>{label}<NumberBox label={label} min={min} max={max} step="any" value={range[end]} onCommit={n => { if (end === 'min' ? n < range.max : n > range.min) onChange({ ...mod, range: { ...range, [end]: n } }); }} /></label>; })}</div>}
+        return <label key={end}>{label}<NumberBox label={label} min={Number(units.plain(min))} max={Number(units.plain(max))} step="any" value={Number(units.plain(range[end]))} onCommit={shown => { const n = units.parse(String(shown))!; if (end === 'min' ? n < range.max : n > range.min) onChange({ ...mod, range: { ...range, [end]: n } }); }} /></label>; })}</div>}
     </>}
   </>;
 }

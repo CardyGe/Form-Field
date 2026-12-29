@@ -12,7 +12,7 @@ export interface ViewApi {
   colours(): void;
 }
 
-/** What the workspace keys ask App to do: exactly what the header's Section buttons do, and the library panel docked on all four. */
+/** What the workspace keys ask App to do: exactly what the header's Section buttons do, and the library panel docked on all of them. */
 export interface WorkspaceApi {
   go(to: Workspace): void;
   /** Shows the library panel, or collapses it to its strip. */
@@ -35,7 +35,7 @@ export function viewCommands(api: ViewApi): Command[] {
   ];
 }
 
-/** ⌘1–⌘4, in the header's order, then L for the library. Live, Map and Perform wait while an export runs, as their buttons do; Studio never does. */
+/** ⌘1–⌘5, in the header's order, then L for the library. All but Studio wait while an export runs, as their buttons do. */
 export function workspaceCommands(api: WorkspaceApi): Command[] {
   const go = (to: Workspace, title: string, n: number, aliases: string[]): Command => ({
     id: `workspace.${to}`, title, group: 'View', keys: [`Mod+Digit${n}`], inText: true, aliases,
@@ -47,8 +47,9 @@ export function workspaceCommands(api: WorkspaceApi): Command[] {
     go('live', 'Camera', 2, ['Live']),
     go('map', 'Map', 3, ['Mapping']),
     go('perform', 'Perform', 4, ['Show']),
+    go('mix', 'Mix', 5, ['DJ', 'Decks', 'Crossfade']),
     { id: 'view.effects', title: 'Add effect', group: 'View', keys: [], aliases: ['Effects', 'Finish', 'FX'],
-      when: c => notExporting(c) && (c.workspace === 'studio' ? !c.focusMode : c.workspace === 'map'), run: () => api.addEffect() },
+      when: c => notExporting(c) && (c.workspace === 'studio' ? !c.focusMode : c.workspace === 'map' || c.workspace === 'mix'), run: () => api.addEffect() },
     { id: 'view.library', title: 'Library', group: 'View', keys: ['L'], aliases: ['Looks'],
       // Only Create's focus mode hides the library.
       when: c => notExporting(c) && !(c.workspace === 'studio' && c.focusMode), inText: true, run: (_c, _down, e) => { if (e && viewKeyBlocked(e.target)) return false; api.toggleLibrary(); } },

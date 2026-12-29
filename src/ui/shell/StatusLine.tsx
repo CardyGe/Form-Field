@@ -4,6 +4,7 @@ import { mapStatus, onMapStatus } from '../useMap';
 import { liveOutputStatus, onLiveOutputStatus } from '../useLive';
 import { helpFor, statusStore } from './status-store';
 import { blackoutOn } from './ProjectorStatus';
+import { mixSession } from '../../mix/session';
 import { master } from './master-store';
 
 /**
@@ -18,22 +19,22 @@ export function useFlashGuardStatus(guard: boolean | null | undefined): void {
   }, [guard]);
 }
 
-/** The projector as the top bar sees it, Map's wall or Camera's output window, how it keeps up, and Blackout. An open output clears "No projector open". */
+/** The projector as the top bar sees it, Map's wall, Camera's window or Mix's, how it keeps up, and Blackout. An open output clears "No projector open". */
 function useProjectorFeed(): void {
   useEffect(() => {
     const feed = () => {
-      const map = mapStatus(), live = liveOutputStatus();
+      const map = mapStatus(), live = liveOutputStatus(), mix = mixSession.get();
       // Blackout stays in the line, in amber, until it is off again: the room is dark on purpose.
-      statusStore.warn('blackout', blackoutOn(map, live) ? 'Blackout on' : null);
-      if (!map.wallOpen && !live.open) { statusStore.setProjector(null); statusStore.setProjectorDetail(null); statusStore.warn('limiter', null); return; }
+      statusStore.warn('blackout', blackoutOn(map, live, mix) ? 'Blackout on' : null);
+      if (!map.wallOpen && !live.open && !mix.open) { statusStore.setProjector(null); statusStore.setProjectorDetail(null); statusStore.warn('limiter', null); return; }
       statusStore.warn('projector', null);
-      const open = map.wallOpen ? map : live;
+      const open = map.wallOpen ? map : live.open ? live : { fps: mix.fps, ...mix.health };
       statusStore.setProjector({ fps: open.fps ?? 0, dropped: open.dropped });
       statusStore.setProjectorDetail(open.quality);
       statusStore.warn('limiter', open.dimmed ? 'Flash limiter dimming' : null);
     };
     feed();
-    const offs = [onMapStatus(feed), onLiveOutputStatus(feed)];
+    const offs = [onMapStatus(feed), onLiveOutputStatus(feed), mixSession.subscribe(feed)];
     return () => { for (const off of offs) off(); };
   }, []);
 }

@@ -1,7 +1,6 @@
 @layer legacy {
 /* The Perform screen: played in a dark room from a metre away. Large type, near-black surfaces, colour only where it means something. */
-.pf-shell { --pf-amber: var(--ff-accent); --pf-red: var(--ff-live); --pf-green: var(--ff-next); --pf-bg: var(--ff-bg); --pf-cell: var(--ff-panel); --pf-edge: var(--ff-line); --pf-cols: repeat(8, minmax(0, 1fr)) 176px; background: var(--pf-bg); user-select: none; -webkit-user-select: none; }
-.pf-shell input[type="search"], .pf-scene-name { user-select: text; -webkit-user-select: text; }
+.pf-shell { --pf-amber: var(--ff-accent); --pf-red: var(--ff-live); --pf-green: var(--ff-next); --pf-bg: var(--ff-bg); --pf-cell: var(--ff-panel); --pf-edge: var(--ff-line); --pf-cols: repeat(8, minmax(0, 1fr)) 176px; background: var(--pf-bg); }
 .pf-shell .app-header { background: var(--pf-bg); }
 
 .pf-health { margin-left: auto; display: flex; align-items: center; gap: 10px; -webkit-app-region: no-drag; }
@@ -139,7 +138,8 @@ button.pf-zone:hover { background: var(--ff-panel); }
 .pf-aside-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
 .pf-aside-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.pf-confirm { position: absolute; z-index: 80; inset: 0; display: grid; place-items: center; background: #000a; }
+/* All but the top bar: Blackout stays in reach. */
+.pf-confirm { position: fixed; z-index: 80; inset: 44px 0 0; display: grid; place-items: center; background: #000a; }
 .pf-confirm > div { width: 440px; padding: 24px; border: 1px solid var(--ff-edge); border-radius: 10px; background: var(--ff-panel); }
 .pf-confirm h2 { font-size: 24px; }
 .pf-confirm p { margin-top: 6px; font-size: 16px; color: var(--ff-text); }

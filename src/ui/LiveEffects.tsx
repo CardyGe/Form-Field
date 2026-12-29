@@ -45,6 +45,6 @@ export function useLiveRack({ s, update, locked = false, engine, onStart, onErro
 
 /** What Camera's effects are drawn on. */
 export function EffectsOn({ s, update, disabled }: { s: LiveSettings; update: (change: (value: LiveSettings) => LiveSettings) => void; disabled?: boolean }) {
-  return <label className="map-field">Effects on<select aria-label="Effects on" value={s.effects.on} disabled={disabled}
+  return <label className="map-field">Effects<select aria-label="Effects on" value={s.effects.on} disabled={disabled}
     onChange={e => update(v => ({ ...v, effects: { ...v.effects, on: e.target.value as LiveEffects['on'] } }))}>{Object.entries(EFFECTS_ON).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>;
 }

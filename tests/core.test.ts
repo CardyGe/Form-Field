@@ -160,8 +160,8 @@ test('motion lock preserves the complete noise-route motion while other controls
 test('project validation rejects corruption rather than repairing it', () => {
   invalid((p) => { (p as unknown as Record<string, unknown>).schemaVersion = 3; }, /schemaVersion/);
   invalid((p) => { p.layers.push(clone(p.layers[0])); }, /duplicate layer IDs/);
-  invalid((p) => { p.layers = Array.from({ length: 5 }, () => createLayer('surface')); }, /one and four/);
-  invalid((p) => { p.layers = []; }, /one and four/);
+  invalid((p) => { p.layers = Array.from({ length: 5 }, () => createLayer('surface')); }, /no more than four/);
+  assert.deepEqual(validateProject({ ...createProject(), layers: [] }).layers, [], 'every layer can be deleted');
   invalid((p) => { p.layers[0].params.warp = NaN; }, /params.warp/);
   invalid((p) => { p.layers[0].params.style = 0.2; }, /params.style/);
   invalid((p) => { p.layers[0].params.cycles = 1.5; }, /params.cycles/);
@@ -692,7 +692,7 @@ test('Fractal contour controls appear only for contour coloring without deleting
 });
 
 test('the curated library covers every Surface pattern, five Sculpture forms and three Fractal colorings', () => {
-  assert.equal(PRESETS.filter(p => p.kind !== 'graphic' && p.kind !== 'meridian' && p.kind !== 'morphogen').length, 248 + 120 + 12 + 10 + 2 + 16 + ORBIT_LOOKS.length + FRACTAL_PROJECTION_LOOK_IDS.length);
+  assert.equal(PRESETS.filter(p => p.kind !== 'graphic' && p.kind !== 'meridian' && p.kind !== 'morphogen').length, 261 + 120 + 12 + 10 + 2 + 16 + ORBIT_LOOKS.length + FRACTAL_PROJECTION_LOOK_IDS.length);
   assert.equal(new Set(PRESETS.map(preset => preset.id)).size, PRESETS.length);
   const surfaces = PRESETS.filter(preset => preset.kind === 'surface');
   assert.equal(surfaces.length, 20);

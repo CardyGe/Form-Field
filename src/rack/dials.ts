@@ -19,6 +19,8 @@ import { tileControlVisible } from '../rendering/tiles';
 import { warpControlVisible } from '../rendering/warp';
 import { FINISH_EFFECTS, finishAmount, hasPower, isMuted, printControlShown, type FinishEffect } from '../ui/finish-rack';
 
+import { unitsOf } from './units';
+
 export const DIAL_COUNT = 8;
 /** `src` is the instrument, `layer` the layer itself; anything else is an effect's id. */
 export type DeviceId = string;
@@ -213,7 +215,6 @@ export interface DialState {
   /** All it moves waits for a slider that is down. */
   asleep: boolean;
 }
-const decimals = (step: number) => step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)));
 const within = (d: ParameterDefinition, value: number) => (value - d.min) / (d.max - d.min);
 
 /** A dial ready to draw or play; null when it holds nothing, or nothing this look shows. */
@@ -233,7 +234,7 @@ export function dialState(layer: Layer, device: DeviceId, dial: Dial | undefined
   const { d, from, to, device: on } = targets[0], span = to - from, amount = own && finishAmount(own)?.key === d.key;
   const value = readSetting(layer, on, d.key), at = span ? Math.min(1, Math.max(0, (within(d, value) - from) / span)) : 0;
   return { targets, label: settingName(d, device), moving: targets.some(t => moves(layer, t.d.key)), asleep: targets.every(t => asleep(layer, t.device).has(t.d.key)), at,
-    read: amount || d.key === 'opacity' ? String(Math.round(value / d.max * 100)) : targets.length > 1 ? String(Math.round(at * 100)) : String(Number(value.toFixed(decimals(d.step)))),
+    read: amount || d.key === 'opacity' ? String(Math.round(value / d.max * 100)) : targets.length > 1 ? String(Math.round(at * 100)) : unitsOf(d).show(value),
     step: Math.min(1, d.step / (d.max - d.min) / Math.max(1e-6, Math.abs(span))) };
 }
 /** Turns a dial to a place, 0 to 1. Every setting on it goes to its own part of its range. */

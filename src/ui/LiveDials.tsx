@@ -43,9 +43,9 @@ export default function LiveDials({ target, running, shared, busy, dispatch, kno
   const end = () => { flush(); grouper.current.end(); };
   return <div className="pf-live-dials" role="group" aria-label="Live dials" data-zone={target.zone} style={groups[0] && { '--dev': accentOf(groups[0].layer, 'src') } as CSSProperties}>
     <div className="pf-live-head" title={shared.length > 1 ? `Zones ${shared.map(z => z + 1).join(', ')} play this look: a dial moves them all` : undefined}>
-      <b>{target.zone + 1}</b><span>{target.clip.name}</span>
-      {shared.length > 1 && <em>{shared.length} zones</em>}
-      {busy && <em>Being edited</em>}
+      <b>{target.zone + 1}</b><div><span>{target.clip.name}</span>
+        {shared.length > 1 && <em>{shared.length} zones</em>}
+        {busy && <em>Being edited</em>}</div>
     </div>
     {groups.length ? groups.map(({ layer, index, defs }) => <div className="pf-live-group" key={layer.id} style={{ '--dev': accentOf(layer, 'src') } as CSSProperties}>
       {groups.length > 1 && <span className="pf-live-layer">{layer.name}</span>}

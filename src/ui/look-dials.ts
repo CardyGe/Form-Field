@@ -5,7 +5,7 @@ import { MORPH_CONTROLS } from '../morphogen/params';
 import { DIAL_COUNT } from '../rack/dials';
 import type { PlainDial } from './rack/PanelDevice';
 
-interface Control { key: string; label: string; min: number; max: number; step: number; default: number; group?: string; section?: string; options?: readonly string[] }
+interface Control { key: string; label: string; min: number; max: number; step: number; default: number; group?: string; section?: string; options?: readonly string[]; unit?: string }
 /** Best first where the list's own order is not that. Left out: what restarts the look or jumps. */
 const FIRST: Partial<Record<LiveSettings['look'], string[]>> = {
   signal: ['poseEcho', 'poseSpacing', 'poseFill', 'poseBreak', 'poseGrow', 'ink', 'poseCount', 'halo'],
@@ -25,6 +25,6 @@ export function lookDials(s: LiveSettings, update: (change: (value: LiveSettings
   const place = (key: string) => { const at = first.indexOf(key); return at < 0 ? first.length : at; };
   const fixed = look === 'smoke' && s.smoke.forever ? 'lifeSeconds' : look === 'paint' ? 'ground' : '';
   return controlsOf(s).filter(c => c.key !== fixed && !['maskThreshold', 'maskSoftness', 'steady'].includes(c.key)).sort((a, b) => place(a.key) - place(b.key)).slice(0, DIAL_COUNT * 2).map(c => ({
-    key: `${look}.${c.key}`, label: c.label, value: values[c.key], min: c.min, max: c.max, step: c.step, reset: c.default, moving: s.links.some(l => l.on && l.mode === 'control' && l.target === `live.${look}.${c.key}`),
+    key: `${look}.${c.key}`, label: c.label, value: values[c.key], min: c.min, max: c.max, step: c.step, reset: c.default, unit: c.unit ?? (/Seconds$|^(settle|poseSpacing|liveWake)$/.test(c.key) ? ' s' : /angle$/i.test(c.key) ? '°' : undefined), moving: s.links.some(l => l.on && l.mode === 'control' && l.target === `live.${look}.${c.key}`),
     set: n => update(v => ({ ...v, [look]: { ...(v[look as 'smoke'] as object), [c.key]: n } })) }));
 }

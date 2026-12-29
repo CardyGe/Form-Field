@@ -124,7 +124,7 @@ function SliderField({ label, value, initial, min, max, step, unit, percent, dis
   const [draft, setDraft] = useState<number | null>(null);
   const held = useHeldEdit((n, merge) => onCommit(n / k, merge));
   const definition: ParameterDefinition = { key: `map-${label.replace(/ /g, '-')}`, label, min: show(min), max: show(max), step: show(step), default: show(initial), section: 'Shape', description: percent ? 'per cent' : unit };
-  return <Parameter definition={definition} value={draft ?? show(value)} animated={false} readOnly={disabled} onStart={held.begin} onEnd={held.end}
+  return <Parameter plain definition={definition} value={draft ?? show(value)} animated={false} readOnly={disabled} onStart={held.begin} onEnd={held.end}
     onChange={n => { setDraft(n); held.send(n, () => setDraft(null)); }}
     extra={react && <ReactButton map={react.map} target={react.target} label={label} disabled={disabled} />} />;
 }
@@ -181,7 +181,7 @@ function LiveSource({ map, s, update, locked, live, reactFor }: { map: Map; s: L
 }
 
 const NO_LAYER = { ...createLayer('graphic'), palette: [] as string[] }, NO_LINK: ReadonlySet<number> = new Set();
-const OPENING = ['src', 'look', 'shape', 'picture', 'plays', 'source', 'sound'];
+const OPENING = ['plays', 'src', 'look', 'effects', 'shape', 'picture', 'source', 'sound'];
 const nothing = () => {};
 
 /** Map's devices along the foot of the window: what the chosen shape plays, that instrument and its effects, then where the picture sits, the shape itself, and what makes it move. */
@@ -253,11 +253,11 @@ export default function MapRack({ map, onEditInStudio, setNote, onOpenLooks, lin
   useRackKnobs({ active: midi.shown && map.loaded && !learning, taken: theirs ? taken : NO_LINK, ids: order, at, onStart, onEnd,
     read: () => map.dragging() || performService().running || performService().screenOpen ? [] : knobs() ?? [] });
 
-  if (!shapes.length) return <Foot><section className="rk-rack rk-none" id="device-rack" aria-label="Devices"><p>No shape selected</p>
-    <dl className="map-gestures">
+  if (!shapes.length) return <Foot><section className="rl-rack rk-none" id="device-rack" aria-label="Devices"><p>{map.show.shapes.length ? 'No shape selected' : 'No shapes yet'}</p>
+    <dl className="map-gestures">{!map.show.shapes.length ? [['R', 'rectangle'], ['T', 'triangle'], ['E', 'ellipse'], ['P', 'pen']].map(([key, tool]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{tool}</dd></div>) : <>
       <div><dt><kbd>Click</kbd></dt><dd>pick a shape</dd></div>
       <div><dt><kbd>Shift</kbd><kbd>Click</kbd></dt><dd>add or remove one</dd></div>
-      <div><dt><kbd>Drag</kbd></dt><dd>box-select several</dd></div>
+      <div><dt><kbd>Drag</kbd></dt><dd>box-select several</dd></div></>}
     </dl></section></Foot>;
   const drawn = <DeviceRack place="map" scope={`${ids.join()} ${instrument?.layer.kind ?? shape?.sourceId ?? ''}`} layer={chain ? rack.layer : NO_LAYER} definitions={rack.definitions} loopSeconds={instrument?.loopSeconds ?? EFFECTS_LOOP} hasLayerBelow={instrument?.hasLayerBelow ?? false}
     edit={chain ? rack.edit : nothing} onStart={onStart} onEnd={onEnd} source={instrument?.settings ?? null} chain={chain} panels={null} before={before} after={after} opening={OPENING} locked={locked} extra={rack.extra} readOnly={rack.readOnly} show={show}

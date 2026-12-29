@@ -2,7 +2,7 @@
    The grid and the strips share --pf-cols, so a strip sits exactly under its zone. State is colour AND a word:
    green frame + ON = playing, dashed orange frame + NEXT = queued. Nothing here animates. */
 @layer shell {
-  .pf-shell { --pf-cols: repeat(8, minmax(0, 1fr)) var(--pf-scene-w); --pf-scene-w: 176px; --pf-gap: 5px; }
+  .pf-shell { --pf-cols: repeat(8, minmax(0, 1fr)) var(--pf-scene-w); --pf-scene-w: 176px; --pf-gap: 4px; }
 
   /* ---- bar 1: the workspace toolbar. Edit actions, then health, then the projector ---- */
   .pf-health { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
@@ -10,10 +10,10 @@
   .pf-projector { margin-left: auto; flex-shrink: 0; }
 
   /* ---- bar 2: transport. State and the one main action | launch timing and what is next | the performing keys ---- */
-  .pf-status { height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-bottom: 1px solid var(--ff-line); background: var(--ff-bg); }
+  .pf-status { height: 40px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; margin-bottom: 4px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--ff-panel); }
   .pf-left, .pf-right, .pf-mid { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .pf-left { flex-shrink: 0; gap: 12px; }
-  .pf-mid { flex: 1; gap: 16px; padding: 0 16px; border-left: 1px solid var(--ff-line); border-right: 1px solid var(--ff-line); height: 34px; }
+  .pf-mid { flex: 1; gap: 16px; padding: 0 16px; height: 34px; }
   .pf-right { flex-shrink: 0; }
   .pf-state { display: inline-flex; align-items: center; gap: 6px; min-width: 88px; font-size: 13px; font-weight: 600; color: var(--ff-muted); }
   .pf-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--ff-line2); }
@@ -24,7 +24,7 @@
 
   .pf-launch { flex-shrink: 0; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ff-faint); white-space: nowrap; }
   .pf-launch button {
-    min-height: 0; height: 28px; padding: 0 26px 0 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background-color: var(--ff-bg); color: var(--ff-text); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+    min-height: 0; height: 28px; padding: 0 26px 0 8px; border: 1px solid transparent; border-radius: 4px; background-color: var(--ff-bg); color: var(--ff-text); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
     background-image: linear-gradient(to top right, transparent calc(50% - .7px), var(--ff-muted) calc(50% - .7px), var(--ff-muted) calc(50% + .7px), transparent calc(50% + .7px)), linear-gradient(to bottom right, transparent calc(50% - .7px), var(--ff-muted) calc(50% - .7px), var(--ff-muted) calc(50% + .7px), transparent calc(50% + .7px));
     background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
   }
@@ -39,7 +39,7 @@
   .pf-notices .pf-head-btn { min-height: 0; height: 22px; margin-left: 6px; padding: 0 8px; font-size: 11px; vertical-align: middle; }
   .pf-dot-red { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ff-live); }
 
-  .pf-key { min-height: 0; height: 28px; padding: 0 12px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pf-key { min-height: 0; height: 28px; padding: 0 12px; border: 1px solid transparent; border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; white-space: nowrap; }
   .pf-key:hover:not(:disabled) { background: var(--ff-hover); }
   .pf-key:active:not(:disabled) { background: var(--ff-line2); }
   .pf-key.attention { color: var(--ff-bg); background: var(--ff-next); border-color: var(--ff-next); }
@@ -47,38 +47,38 @@
   .pf-key.start:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 88%, white); border-color: transparent; }
   .pf-key.start:active:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 80%, black); border-color: transparent; }
   .pf-key.end { min-width: 96px; font-weight: 600; color: var(--ff-live); border-color: color-mix(in oklab, var(--ff-live) 55%, var(--ff-bg)); }
-  .pf-rehearse { position: static; display: flex; gap: 6px; margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--ff-line); }
+  .pf-rehearse { position: static; display: flex; gap: 6px; }
   .pf-rehearse .pf-head-btn { min-height: 0; height: 28px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
 
   /* ---- the workspace: grid, then the strips directly under it. What is left stays calm ---- */
-  .pf-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 12px 12px; overflow: hidden; }
-  .pf-grid-area { flex: 0 1 auto; min-height: 0; }
-  .pf-grid { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pf-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 0; overflow: hidden; }
+  .pf-grid-area { flex: 1 1 auto; min-height: 0; max-height: calc(40px + var(--rows, 1) * 174px); }
+  .pf-grid { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
 
   /* zone header: number, name, place. It sits outside the scrolling rows, so it stays put */
   .pf-head { flex-shrink: 0; display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); padding-right: 8px; }
-  .pf-zone { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 16px 14px; column-gap: 6px; align-items: center; align-content: center; min-width: 0; height: 36px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--ff-line2); border-radius: 0; text-align: left; color: var(--ff-text); }
+  .pf-zone { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 16px 14px; gap: 0 6px; align-items: center; align-content: center; min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--ff-panel); text-align: left; color: var(--ff-text); }
   .pf-zone b { grid-row: 1 / 3; align-self: center; min-width: 14px; font-size: 15px; font-weight: 600; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
   .pf-zone .pf-zone-name { grid-column: 2; font-size: 12px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pf-zone small { grid-column: 2; font-size: 11px; font-weight: 400; color: var(--ff-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pf-zone em { grid-column: 3; grid-row: 1 / 3; margin: 0; font-size: 11px; color: var(--ff-midi); }
   .pf-zone.unset small { color: var(--ff-faint); }
-  .pf-zone.live { border-bottom: 2px solid var(--ff-next); margin-bottom: -1px; }
+  .pf-zone.live { box-shadow: inset 0 -2px var(--ff-next); margin: 0; border: 0; }
   .pf-zone.live b { color: var(--ff-next); }
-  button.pf-zone:hover { background: var(--ff-panel); }
-  .pf-scenes-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 500; color: var(--ff-faint); }
-  .pf-add { height: 24px; margin: 0; padding: 0 8px; border: 0; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); font-size: 12px; font-weight: 500; }
+  button.pf-zone:hover { background: var(--ff-raised); }
+  .pf-scenes-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 8px; border-radius: 4px; background: var(--ff-panel); font-size: 12px; font-weight: 600; color: var(--ff-text); }
+  .pf-add { height: 28px; margin: 0; padding: 0 8px; border: 0; border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; }
   .pf-add:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--ff-hover); }
   .pf-add[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
-  /* rows: 104 px frames (about 5:4 at 1512 px, the still is cropped to fill) that only shrink when the scenes do not fit */
-  .pf-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--pf-gap); scrollbar-gutter: stable; }
+  /* rows: 104 px frames that grow with the room there is, and shrink when the scenes do not fit */
+  .pf-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--pf-gap); scrollbar-gutter: stable; }
   .pf-rows[data-density] { gap: var(--pf-gap); }
   .pf-row { display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); flex-shrink: 0; }
-  .pf-rows > .pf-row { flex: 1 1 104px; min-height: 27px; max-height: 150px; grid-auto-rows: minmax(0, 1fr); }
+  .pf-rows > .pf-row { flex: 1 1 104px; min-height: 27px; max-height: 170px; grid-auto-rows: minmax(0, 1fr); }
 
   /* cells: a frame with the look's still and a name strip */
-  .pf-cell { display: block; position: relative; height: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 2px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; font-weight: 500; text-align: left; }
+  .pf-cell { display: block; position: relative; height: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid transparent; border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 12px; font-weight: 500; text-align: left; }
   .pf-cell:hover { border-color: var(--ff-edge); }
   .pf-thumb { position: absolute; inset: 0; background: var(--ff-raised); }
   .pf-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -91,7 +91,7 @@
   .pf-cell.queued { border: 2px dashed var(--ff-accent); animation: none; }
   .pf-cell.queued .pf-mark { color: var(--ff-accent-ink); background: var(--ff-accent); }
   .pf-cell.queued .pf-clip-name { color: var(--ff-accent); font-weight: 600; }
-  .pf-cell.selected { border: 2px solid var(--ff-accent); }
+  .pf-cell.selected { border: 2px solid var(--ff-text); }
   .pf-cell.over { border-color: var(--ff-accent); background: color-mix(in oklab, var(--ff-accent) 14%, var(--ff-bg)); }
   .pf-cell.drop-ok { border-color: var(--ff-edge); }
   .pf-cell.drop-over { border: 2px solid var(--ff-accent); }
@@ -106,14 +106,13 @@
   .pf-cell.empty:hover { border-color: var(--ff-edge); background: color-mix(in oklab, var(--ff-text) 3%, var(--ff-bg)); }
   .pf-empty { font-size: 18px; line-height: 1; font-weight: 300; opacity: 0; }
   .pf-grid[data-running="false"] .pf-cell.empty:hover .pf-empty, .pf-grid[data-running="false"] .pf-cell.empty.selected .pf-empty, .pf-cell.empty:focus-visible .pf-empty { opacity: 1; color: var(--ff-muted); }
-  .pf-cell.empty.selected { border: 1px dashed var(--ff-accent); }
+  .pf-cell.empty.selected { border: 1px dashed var(--ff-text); }
 
   /* scenes: number, name, launch triangle; the whole button launches on pointer-down during a show */
-  .pf-scene { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; min-height: 0; padding: 0 8px; overflow: hidden; border: 1px solid var(--ff-line2); border-radius: 2px; background: var(--ff-panel); color: var(--ff-text); font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; }
-  .pf-scene:hover { border-color: var(--ff-edge); background: var(--ff-raised); }
-  .pf-tri { flex-shrink: 0; position: relative; width: 22px; height: 22px; border: 1px solid var(--ff-line2); border-radius: 2px; }
+  .pf-scene { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; min-height: 0; padding: 0 8px; overflow: hidden; border: 1px solid transparent; border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; }
+  .pf-scene:hover { background: var(--ff-raised); }
+  .pf-tri { flex-shrink: 0; position: relative; width: 22px; height: 22px; border: 1px solid transparent; border-radius: 3px; background: var(--ff-raised); }
   .pf-tri::after { content: ""; position: absolute; left: 8px; top: 5px; width: 8px; height: 10px; background: var(--ff-muted); clip-path: polygon(0 0, 100% 50%, 0 100%); }
-  .pf-scene:hover .pf-tri { border-color: var(--ff-edge); }
   .pf-scene:hover .pf-tri::after { background: var(--ff-text); }
   .pf-sname { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
   .pf-n { display: block; font-size: 11px; font-weight: 500; line-height: 13px; color: var(--ff-faint); font-variant-numeric: tabular-nums; }
@@ -134,16 +133,16 @@
   .pf-empty-note p { margin: 0; font-size: 13px; color: var(--ff-muted); }
   .pf-empty-note button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
-  /* ---- controller strips: the MIDImix. Same columns as the grid. They take the height that is left, up to 360 px ---- */
+  /* ---- controller strips: the MIDImix. Same columns as the grid. They take the height the scenes leave ---- */
   /* Its basis is its minimum, so a full grid (16 scenes) and the live dials fit above it; any spare height still goes to it. */
-  .pf-controller { flex: 1 0 176px; min-height: 176px; max-height: 360px; display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); padding: 0 8px 0 0; border-top: 0; }
-  .pf-strip { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 6px; border: 0; border-radius: 0; background: var(--ff-panel); }
+  .pf-controller { flex: 1 0 176px; min-height: 176px; display: grid; grid-template-columns: var(--pf-cols); gap: var(--pf-gap); padding: 0 8px 0 0; border-top: 0; }
+  .pf-strip { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 6px; overflow: hidden; border: 0; border-radius: 4px; background: var(--ff-panel); }
   .pf-strip-head { flex-shrink: 0; display: flex; align-items: center; gap: 6px; height: 24px; min-width: 0; margin: 0 -6px; padding: 0 6px; background: var(--ff-raised); font-size: 11px; line-height: 14px; color: var(--ff-muted); }
   .pf-strip-head b { font-weight: 600; color: var(--ff-text); font-variant-numeric: tabular-nums; }
   .pf-strip-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.pf-strip-head { width: auto; min-height: 0; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 0; background: var(--ff-raised); font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
   button.pf-strip-head:disabled { cursor: default; }
-  button.pf-strip-head[aria-pressed="true"] b { color: #fff; }
+  button.pf-strip-head[aria-pressed="true"] b { color: var(--ff-text); }
   /* A strip wears the colour of what its zone plays, as a device in Create does. */
   .pf-strip.plays > .pf-strip-head, .pf-strip.plays > .pf-strip-head b { color: #0c0b0a; }
   .pf-strip.plays > .pf-strip-head { background: color-mix(in oklab, var(--dev) 86%, #000); }
@@ -151,26 +150,27 @@
   button.pf-strip-head[aria-pressed="true"] { box-shadow: inset 0 -2px var(--dev, var(--ff-accent)); }
   button.pf-strip-head:focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
 
-  /* live dials: the focused zone's pinned settings, between the grid and the controller */
-  .pf-live-dials { flex: none; display: flex; align-items: center; gap: 12px; height: 54px; margin: -6px 8px 0 0; padding: 0 8px 0 0; overflow: auto hidden; border: 0; border-radius: 0; background: var(--ff-panel); }
-  .pf-live-dials { --dev: var(--ff-muted); }
-  .pf-live-head { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-content: center; align-items: baseline; width: 148px; height: 100%; padding: 0 8px; background: var(--dev); color: #0c0b0a; font-size: 11px; line-height: 14px; }
-  .pf-live-head b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .pf-live-head span { min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .pf-live-head em { grid-column: 2; font-style: normal; }
-  .pf-live-group { flex: none; display: flex; align-items: center; gap: 2px; }
-  .pf-live-group + .pf-live-group { padding-left: 12px; border-left: 1px solid var(--ff-line2); }
-  .pf-live-layer { max-width: 84px; margin-right: 6px; overflow: hidden; color: var(--dev); font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .pf-live-dials .macro { width: 76px; }
+  /* live dials: the focused zone's pinned settings, between the grid and the controller. A device as in the rack: its zone's number on its colour, its name, its dials over the width. */
+  .pf-live-dials { --spine: color-mix(in oklab, var(--dev, var(--ff-muted)) 84%, #000); --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 88%, white); flex: none; display: flex; align-items: stretch; height: 96px; margin-right: 8px; overflow: auto hidden; border: 0; border-radius: 4px; background: var(--ff-panel); }
+  .pf-live-head { flex: none; display: flex; width: 168px; }
+  .pf-live-head > b { flex: none; width: 28px; padding-top: 6px; background: var(--spine); color: #0c0b0a; font-size: 13px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+  .pf-live-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 0 10px; color: var(--rl-name); font-size: 11px; line-height: 14px; }
+  .pf-live-head span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--lit); font-size: 13px; font-weight: 600; line-height: 16px; }
+  .pf-live-head em { font-style: normal; }
+  .pf-live-group { --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 88%, white); flex: 1 0 auto; display: flex; align-items: center; padding: 0 8px; }
+  .pf-live-group + .pf-live-group { border-left: 1px solid var(--ff-line); }
+  .pf-live-layer { flex: none; max-width: 84px; overflow: hidden; color: var(--lit); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-live-dials .macro { flex: 1 0 76px; max-width: 160px; }
   .pf-live-dials .macro-dial[aria-disabled="true"] { cursor: default; opacity: .4; }
-  .pf-live-empty { padding: 0 8px; color: var(--ff-muted); font-size: 11px; }
+  .pf-live-empty { align-self: center; padding: 0 8px; color: var(--ff-muted); font-size: 12px; }
   .pf-knobs { flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
   .pf-knob > span { font-size: 11px; font-weight: 400; color: var(--ff-muted); }
-  .pf-knob-dial { width: 30px; height: 30px; border: 0; background: none; }
-  .pf-knob-dial > .rk-ring { width: 100%; height: 100%; }
+  .pf-knob { --lit: color-mix(in oklab, var(--dev, var(--ff-text)) 88%, white); }
+  .pf-knob-dial.rk-dial { width: 34px; height: 34px; padding: 0; border: 0; background: none; }
+  .pf-knob-dial.rk-dial > svg { width: 100%; height: 100%; margin: 0; }
   .pf-strip-lower { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 6px; }
   .pf-buttons { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .pf-btn { min-width: 0; min-height: 0; height: 28px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); font-size: 12px; font-weight: 500; touch-action: none; }
+  .pf-btn { min-width: 0; min-height: 0; height: 28px; padding: 0 4px; border: 1px solid transparent; border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; touch-action: none; }
   .pf-btn.amber, .pf-btn.red { color: var(--ff-text); border-color: transparent; }
   .pf-btn.amber.on { color: var(--ff-bg); background: var(--ff-next); border-color: var(--ff-next); }
   .pf-btn.amber.flash { color: var(--ff-accent); border: 1px dashed var(--ff-accent); animation: none; }
@@ -211,7 +211,7 @@
 
   /* A clip's look edited beside the grid: the Create inspector under the toolbar, the grid and strips narrowed to make room. */
   .pf-shell[data-side] > .pf-status, .pf-shell[data-side] > .pf-main { margin-right: var(--inspector-width); }
-  .pf-shell > .pf-side { position: absolute; z-index: 5; top: 36px; right: 0; bottom: 0; width: var(--inspector-width); display: flex; flex-direction: column; overflow-y: auto; border-left: 1px solid var(--ff-line); background: var(--ff-panel); }
+  .pf-shell > .pf-side { position: absolute; z-index: 5; top: 36px; right: 0; bottom: 0; width: var(--inspector-width); display: flex; flex-direction: column; overflow-y: auto; border-left: 4px solid var(--ff-line); background: var(--ff-panel); }
   .pf-side .side-head { flex: none; display: grid; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ff-line); }
   .pf-side .side-title { display: grid; gap: 2px; min-width: 0; }
   .pf-side .side-title .eyebrow { color: var(--ff-faint); font-size: 11px; }
@@ -222,7 +222,7 @@
   .pf-side .side-preview .preview-host, .pf-side .side-preview canvas { width: 100%; height: 100%; }
   .pf-side .side-layers { display: grid; margin: -8px -12px 0; }
   .pf-side .side-layer { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 4px; border-top: 1px solid var(--ff-line); }
-  .pf-side .side-layer.on { background: color-mix(in oklab, var(--ff-accent) 12%, var(--ff-raised)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ff-accent) 50%, var(--ff-bg)); }
+  .pf-side .side-layer.on { background: var(--ctl-on-bg); }
   .pf-side .side-layer.off .side-layer-name { color: var(--ff-faint); }
   .pf-side .side-layer-name { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 0; background: none; color: var(--ff-text); font-size: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pf-side .side-preview .canvas-reset, .pf-side .side-preview .canvas-target, .pf-side .side-preview .canvas-interaction-bar, .pf-side .side-preview .canvas-readout { display: none; }
@@ -230,15 +230,14 @@
   /* Beside the sidebar the strips are narrow: knob names show their first letters (the full name stays in the title). */
   .pf-shell[data-side] .pf-knob > span { font-size: 0; }
   .pf-shell[data-side] .pf-knob > span::after { content: attr(data-short); font-size: 11px; }
-  .pf-shell[data-side] .pf-knob-dial { width: 24px; height: 24px; }
+  .pf-shell[data-side] .pf-knob-dial.rk-dial { width: 28px; height: 28px; }
   .pf-shell .pf-add, .pf-shell .pf-master-keys .pf-btn { white-space: nowrap; }
   .pf-shell[data-side] .pf-knobs { gap: 2px; }
   /* The same in the rack along the foot: the clip's picture, its layers and what to do with it, then its devices. The zones' strips stay while a show runs. */
   .pf-shell[data-editing] .pf-live-dials { display: none; }
   .pf-shell[data-editing]:has(.pf-state.stopped) .pf-controller { display: none; }
-  .clip-foot { display: flex; gap: 1px; background: #000; }
-  .clip-foot > .rk-rack { flex: 1; }
-  .clip-head { flex: none; width: 352px; height: 244px; display: flex; flex-direction: column; box-sizing: border-box; padding-top: 1px; background: #000; color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .clip-foot { display: flex; gap: 4px; background: var(--rl-ground); }
+  .clip-head { flex: none; width: 352px; height: 244px; margin-top: 4px; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; border-radius: 4px; background: var(--ff-panel); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .clip-top { flex: none; display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 3px 0 8px; background: var(--ff-raised); }
   .clip-top strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .clip-top button { flex: none; height: 24px; min-height: 0; padding: 0 8px; border: 0; border-radius: 2px; font-size: 12px; }
@@ -249,16 +248,16 @@
   .clip-head .side-status { flex: none; margin: 0; padding: 0 8px; overflow: hidden; background: var(--ff-panel); color: var(--ff-muted); font-size: 11px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
   .clip-head .side-layers { flex: none; display: flex; gap: 1px; margin-top: 1px; }
   .clip-head .side-layer { flex: 1; min-width: 0; display: flex; align-items: center; height: 26px; background: var(--ff-panel); }
-  .clip-head .side-layer.on { background: color-mix(in oklab, var(--ff-accent) 24%, var(--ff-panel)); }
+  .clip-head .side-layer.on { background: var(--ctl-on-bg); }
   .clip-head .side-layer .icon-button { flex: none; width: 24px; height: 24px; }
   .clip-head .side-layer-name { flex: 1; min-width: 0; height: 24px; padding: 0 4px 0 0; overflow: hidden; border: 0; background: none; color: var(--ff-text); font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .clip-head .side-layer.off .side-layer-name { color: var(--ff-faint); }
   .pf-side .side-status { margin: 0; color: var(--ff-muted); font-size: 11px; line-height: 1.4; }
   /* The option rows in a clip's menu: Blend, Timing, Audio band, Link to. */
   .pf-opts { display: flex; flex-wrap: wrap; gap: 4px; }
-  .pf-opts button { min-height: 26px; padding: 0 9px; border: 1px solid var(--ff-line2); border-radius: 4px; background: none; color: var(--ff-text); font-size: 12px; font-weight: 500; }
+  .pf-opts button { min-height: 26px; padding: 0 9px; border: 1px solid transparent; border-radius: 4px; background: var(--ff-raised); color: var(--ff-text); font-size: 12px; font-weight: 500; }
   .pf-opts button:hover { background: var(--ff-hover); }
-  .pf-opts button.on { border-color: var(--ff-accent); background: var(--ff-accent); color: var(--ff-accent-ink); }
+  .pf-opts button.on { background: var(--ff-text); color: var(--ff-bg); }
 }
 
 /* Narrow windows: the idle "Ready" line gives way; a line that needs the operator stays, but short. */
@@ -273,7 +272,7 @@
   /* The hardware has eight strips. Scroll the grid and strips together when their controls no longer fit. */
   .pf-main { overflow: auto; }
   .pf-grid-area, .pf-controller { min-width: 924px; }
-  .pf-live-dials { min-width: 908px; }
+  .pf-live-dials { min-width: 916px; }
   @media (max-width: 1360px) { .pf-shell { --pf-scene-w: 136px; } }
   .pf-controller { flex-basis: 200px; min-height: 200px; }
   .pf-strip > .pf-strip-head { height: 28px; min-height: 28px; }
@@ -284,7 +283,6 @@
   .pf-rows > .pf-row { min-height: 32px; }
   /* All 16 scenes fit at 1512 x 982. */
   .pf-rows[data-density="compact"] > .pf-row, .pf-rows[data-density="compact"] .pf-scene { min-height: 26px; }
-  .pf-projector:not(.on):not(:disabled) { background: var(--ff-accent); border-color: var(--ff-accent); color: var(--ff-accent-ink); }
 }
 
 @layer shell {
@@ -294,7 +292,7 @@
     .pf-knob > span::after { content: attr(data-short); font-size: 11px; }
   }
   @container (max-width: 100px) {
-    .pf-knob-dial { width: 22px; height: 22px; }
+    .pf-knob-dial.rk-dial { width: 28px; height: 28px; }
     .pf-strip-lower { gap: 4px; }
     .pf-strip-lower .pf-btn { padding: 0; font-size: 11px; }
   }

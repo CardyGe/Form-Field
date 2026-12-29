@@ -124,7 +124,7 @@ try {
 
   await check('the generic Feedback finish is not offered for Feedback or Layer below, but still is for the Motif', async () => {
     await field('Source').selectOption({label: 'Feedback'});
-    await field('Echo amount value').fill('0.5'); await field('Echo amount value').press('Enter');
+    await field('Echo amount value').fill('50'); await field('Echo amount value').press('Enter');
     await saved(p => p.layers[1].params.echo === 0.5);
     await effectsTab(page).click();
     assert.equal(await count('Echo zoom value'), 0, 'Feedback source: Echo zoom hidden');

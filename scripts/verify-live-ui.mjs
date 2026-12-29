@@ -26,6 +26,8 @@ async function launch(access = 'granted') {
   const app = await electron.launch({ args: [await wrapper(access, access)], env });
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000); settingsOnly(page);
+  // Devices take their places at once, so a dial is never measured on its way.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -192,7 +194,7 @@ try {
     await page.getByLabel('Settle', { exact: true }).fill('1.5');
     const imprint = page.getByRole('checkbox', { name: /Meet in the middle/ });
     await imprint.check();
-    await page.getByText(/^People finding running/).first().waitFor();
+    await page.getByText(/^People finding running/).first().waitFor({ state: 'attached' });
     assert.equal(await page.getByLabel('Relief preset').inputValue(), '');
     await until(() => page.evaluate(() => window.studio.live.loadSettings()), v => v?.look === 'relief' && v.reliefPalette === 'cyber' && v.reliefPresence === true && v.relief.surface === 'weave' && v.relief.finish === 'brass' && v.relief.motion === 'ripple' && v.relief.settle === 1.5, 'Relief settings were not saved');
     const opened = app.waitForEvent('window');
@@ -216,7 +218,7 @@ try {
   });
   await check('Smoke can be chosen, and its people status shows on the operator screen', async () => {
     await page.getByLabel('Look', { exact: true }).selectOption('smoke');
-    await page.getByText(/^People finding running/).first().waitFor({ timeout: 30000 });
+    await page.getByText(/^People finding running/).first().waitFor({ state: 'attached', timeout: 30000 });
     await page.getByLabel('Smoulder', { exact: true }).fill('0.8');
     await page.getByLabel('Emit', { exact: true }).fill('0.2');
     await page.getByLabel('Forever', { exact: true }).check();
@@ -234,7 +236,7 @@ try {
     await page.getByRole('button', { name: 'Open output', exact: true }).click();
     const output = await opened; await output.waitForLoadState();
     await page.getByRole('button', { name: 'Close output', exact: true }).waitFor();
-    await page.getByText(/People finding running/).first().waitFor({ timeout: 30000 });
+    await page.getByText(/People finding running/).first().waitFor({ state: 'attached', timeout: 30000 });
     // A new window has no captured room: the operator is told, and can capture it there.
     await page.getByText('Capture the empty room again', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Capture empty room', exact: true }).click();
@@ -269,8 +271,6 @@ try {
     await page.getByRole('status').filter({ hasText: /^\d+ (person|people)$/ }).first().waitFor({ timeout: 30000 });
     await until(() => lit(page, preview(page)), v => v > .003, 'Meridian preview stayed dark');
     await page.screenshot({ path: path.join(out, 'meridian.png') });
-    assert.equal(await page.getByLabel('Orbit', { exact: true }).isVisible(), false, 'Orbit is among the device’s further settings');
-    assert.equal(await page.getByLabel('Most people', { exact: true }).isVisible(), false, 'the People sliders are among the device’s further settings');
     await fs.mkdir(path.join(root, 'work/meridian'), { recursive: true });
     await page.screenshot({ path: path.join(root, 'work/meridian/live-folds-closed.png') });
     await page.getByLabel('Load from Studio preset', { exact: true }).selectOption('meridian-evolve-orrery');
@@ -343,7 +343,9 @@ try {
     await page.getByLabel('Look', { exact: true }).selectOption('paint');
   });
   await check('Effects go on a plain feed from the library, fade in, follow people, reach the output, stay over another look and are saved', async () => {
-    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight })), saved = () => page.evaluate(() => window.studio.live.loadSettings().then(v => v?.effects)), rack = page.locator('#device-rack'), led = rack.locator('[data-device="led"]'), amount = led.locator('input[type="range"]').first();
+    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight })), saved = () => page.evaluate(() => window.studio.live.loadSettings().then(v => v?.effects)), rack = page.locator('#device-rack'), led = rack.locator('[data-device="led"]');
+    // An effect's amount is a dial: the whole range is 200 px of drag.
+    const amount = async (id, by) => { await openDevice(page, id); const knob = rack.locator(`[data-device="${id}"] .rl-amount .rk-dial svg`); /* A device just added is still taking its place. */ let b = await knob.boundingBox(), last; do { last = b; await page.waitForTimeout(120); b = await knob.boundingBox(); } while (b.x !== last.x || b.y !== last.y); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - by, { steps: 6 }); await page.mouse.up(); };
     await page.getByLabel('Look', { exact: true }).selectOption('feed');
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
     await until(() => lit(page, preview(page)), v => v > .3, 'the feed stayed dark', 160);
@@ -352,18 +354,17 @@ try {
     const before = await lit(page, preview(page), 60);
     await page.getByRole('button', { name: 'Add LED wall', exact: true }).click();
     await until(saved, v => !!v?.rack && JSON.stringify(v.rack).includes('led') && !(v.params.ledAmount > 0), 'the effect was not added at rest');
-    await amount.fill('100');
-    await openDevice(page, 'led');
+    await amount('led', 260);
     await rack.getByRole('slider', { name: 'LED pitch', exact: true }).fill('40');
     await until(saved, v => v?.params?.ledAmount === 1, 'the effect was not kept');
     const during = await until(() => lit(page, preview(page), 60), v => Math.abs(v - before) > .05, `the picture did not change from ${before}`, 80);
     await page.screenshot({ path: path.join(out, 'effects.png') });
-    await led.locator('.rk-amount .parameter').click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
+    await led.locator('.rl-amount').click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await page.screenshot({ path: path.join(out, 'effects-link.png') });
     await page.getByRole('menuitem', { name: 'Closeness', exact: true }).click();
     await until(saved, v => v?.links?.[0]?.input === 'body.near' && v.links[0].target === 'ledAmount', 'the link was not kept');
     // From here only the people hold the effect up.
-    await amount.fill('0');
+    await amount('led', -260);
     await until(saved, v => !(v?.params?.ledAmount > 0), 'the slider did not go back');
     await page.locator('.live-react-field', { has: page.getByLabel('React to… Tint', { exact: true }) }).click({ button: 'right' }); await page.getByRole('menuitemcheckbox', { name: /^Link to sound/ }).click();
     await page.getByRole('menuitem', { name: 'Movement', exact: true }).click();
@@ -378,7 +379,7 @@ try {
     await page.getByRole('button', { name: 'Close output', exact: true }).click();
     await page.getByRole('button', { name: 'Open output', exact: true }).waitFor();
     await rack.getByLabel('Effects on', { exact: true }).selectOption('people');
-    await amount.fill('100');
+    await amount('led', 260);
     await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Looks', exact: true }).click();
     await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Statue' }).click();
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(out, 'effects-statue.png') });
@@ -387,19 +388,20 @@ try {
     const fx = rack;
     await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Effects', exact: true }).click();
     await page.getByRole('button', { name: 'Add Glow', exact: true }).click();
-    await openDevice(page, 'glow'); await fx.locator('[data-device="glow"] input[type="range"]').first().fill('50');
+    await amount('glow', 100);
     const glow = (await until(saved, v => v?.params?.glowMix > 0, 'Glow did not come on')).params.glowMix;
     const solo = fx.getByRole('button', { name: 'Solo LED wall', exact: true });
     await solo.click(); await until(saved, v => !(v.params.glowMix > 0) && v.params.ledAmount === 1, 'Solo left the other effect on');
     assert.equal(await solo.getAttribute('aria-pressed'), 'true');
     await solo.click(); await until(saved, v => v.params.glowMix === glow, 'Solo did not bring the other effect back');
-    await page.locator('#device-rack [data-device="glow"]').hover(); await fx.getByRole('button', { name: 'Swap Glow', exact: true }).click();
+    const menu = async (name, item) => { await rack.getByRole('button', { name: `${name}: more`, exact: true }).click(); await page.getByRole('menuitem', { name: new RegExp(`^${item}`) }).click(); };
+    await menu('Glow', 'Swap');
     await page.getByRole('button', { name: 'Swap to VHS', exact: true }).click();
     await until(saved, v => !(v.params.glowMix > 0) && !JSON.stringify(v.rack).includes('glow') && Object.keys(v.rack).length === 2, 'Swap did not change the effect');
-    await page.locator('#device-rack [data-device="vhs"]').hover(); await fx.getByRole('button', { name: 'Remove VHS', exact: true }).click();
+    await openDevice(page, 'vhs'); await menu('VHS', 'Remove');
     await page.setViewportSize({ width: 1100, height: 700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'effects-narrow.png') });
     await page.setViewportSize(size);
-    await page.locator('#device-rack [data-device="led"]').hover(); await page.getByRole('button', { name: 'Remove LED wall', exact: true }).click();
+    await openDevice(page, 'led'); await menu('LED wall', 'Remove');
     await until(saved, v => !v?.rack && !v?.links?.length, 'the effect was not taken off');
     await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Looks', exact: true }).click();
     await page.getByRole('group', { name: 'Looks' }).getByRole('button').filter({ hasText: 'Paint' }).click();

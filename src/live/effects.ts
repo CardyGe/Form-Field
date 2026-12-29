@@ -9,7 +9,7 @@ import type { LiveSettings } from './settings';
 import type { Layer, ParameterDefinition, Project } from '../shared/types';
 
 /** Which part of the picture they work on. The last two go by how near things are. */
-export const EFFECTS_ON = { all: 'Everything', people: 'People', background: 'Background', near: 'Near', far: 'Far' } as const;
+export const EFFECTS_ON = { all: 'All', people: 'People', background: 'Background', near: 'Near', far: 'Far' } as const;
 export interface LiveEffects extends LayerEffects { on: keyof typeof EFFECTS_ON }
 
 /** The settings travel in one message with the rest of Camera's. */

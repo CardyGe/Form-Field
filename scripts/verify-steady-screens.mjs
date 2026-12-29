@@ -13,7 +13,7 @@ const r = await openRack(`screens-${what}-${part}`, { entry }), { page } = r, fa
 const sweep = where => page.evaluate(async () => {
   const wait = ms => new Promise(done => setTimeout(done, ms)), out = []; let tried = 0;
   const seen = e => e.getClientRects().length > 0;
-  const places = () => { const count = {}, found = {}; for (const e of document.querySelectorAll('#device-rack [data-device], #device-rack :is(.parameter, .stacked-label, .map-field, .palette-editor, .rk-head, .rk-dial)')) { if (!seen(e)) continue;
+  const places = () => { const count = {}, found = {}; for (const e of document.querySelectorAll('#device-rack [data-device], #device-rack :is(.parameter, .stacked-label, .map-field, .palette-editor, .rk-head, .rk-dial, .rl-row, .rl-amount, .rl-options)')) { if (!seen(e)) continue;
     const b = e.getBoundingClientRect(), name = `${e.closest('[data-device]')?.dataset.device ?? 'box'} ${e.dataset.key ?? e.querySelector('input,select')?.getAttribute('aria-label') ?? e.className.replace(/ ?asleep/, '')}`, n = count[name] = (count[name] ?? 0) + 1;
     found[`${name} ${n}`] = [b.x, b.y, b.width, b.height].map(Math.round).join(); } return found; };
   const set = (input, v) => { input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, v); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); input.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); };
@@ -37,7 +37,7 @@ try {
     await page.getByRole('button', { name: 'Rectangle', exact: true }).click(); const b = await stage.boundingBox(), at = (x, y) => [b.x + x * b.width, b.y + y * b.height];
     await page.mouse.move(...at(.25, .25)); await page.mouse.down(); await page.mouse.move(...at(.4, .4), { steps: 5 }); await page.mouse.move(...at(.6, .6), { steps: 5 }); await page.mouse.up(); await page.getByRole('button', { name: 'Select', exact: true }).click();
     await devices('map grid'); await r.shot('map');
-    await page.getByRole('button', { name: 'Looks', exact: true }).click(); const tile = page.locator('aside.lib .lib-item').nth(1); console.log('look', await tile.getAttribute('data-look')); await tile.click(); await page.waitForTimeout(500);
+    await widen(page.locator('#device-rack [data-device="plays"]'), false); await page.getByRole('button', { name: 'Looks', exact: true }).click(); const tile = page.locator('aside.lib .lib-item').nth(1); console.log('look', await tile.getAttribute('data-look')); await tile.click(); await page.waitForTimeout(500);
     await devices('map look'); await r.shot('map-look');
   }
   if (what === 'camera') {

@@ -5,7 +5,6 @@ import { createLayer, visibleParameterDefinitions } from '../src/core/project';
 import { dialState, turnDial } from '../src/rack/dials';
 import { bareView, rackEffects, rackKnobs, soloView } from '../src/rack/knobs';
 import { ScaledPickup } from '../src/rack/pickup';
-import { RACK, fillRoom, fitOpen, openWidth } from '../src/rack/layout';
 import { FINISH_EFFECTS, addFinishEffect, muteFinishEffect, toggleFinishEffect } from '../src/ui/finish-rack';
 import { readDialSets, withDial } from '../src/ui/rack/rack-store';
 import type { LayerKind } from '../src/shared/types';
@@ -80,26 +79,6 @@ test('solo shows one effect alone, a muted one at its kept level, and leaves the
   const before = JSON.stringify(layer), alone = soloView(layer, 'neon', list());
   assert.equal(alone.params.neonAmount, .3); assert.equal(alone.params.mirrorAmount, 0); assert.equal(JSON.stringify(layer), before);
   assert.equal(bareView(layer, list()).params.mirrorAmount, 0);
-});
-test('opening a device folds the ones to its right first, the longest unused first, and the instrument last', () => {
-  const ids = ['src', 'a', 'b', 'c', 'd', 'layer'], width = (id: string) => openWidth(id, 'iris');
-  assert.deepEqual(fitOpen(ids, ['src', 'a', 'b'], 2000, width), ['src', 'a', 'b']);
-  const room = 3 * 250 + 3 * 60;
-  assert.deepEqual(fitOpen(ids, ['b', 'src', 'a', 'c'], room, width), ['b', 'src', 'a']);
-  assert.deepEqual(fitOpen(ids, ['d', 'c', 'b', 'src'], room, width).sort(), ['c', 'd', 'src']);
-  assert.deepEqual(fitOpen(ids, ['d', 'src'], 10, width), ['d']);
-});
-test('the open devices share out all the room, never more than there is, and one held still keeps its size', () => {
-  const width = (id: string) => openWidth(id, 'iris'), cells = (id: string, rows: number) => Math.ceil((id === 'src' ? 33 : 9) / rows);
-  for (const open of [['src'], ['src', 'layer'], ['src', 'a', 'layer'], ['src', 'a', 'b', 'c']]) for (const extra of [0, 1, 115, 300, 977, 2400]) for (const fixed of [null, 'a']) {
-    const need = open.reduce((sum, id) => sum + width(id) + RACK.gap, 0), shapes = fillRoom(open, need + extra, width, cells, () => true, fixed, false);
-    assert.equal(open.reduce((sum, id) => sum + shapes.get(id)!.width + RACK.gap, 0), need + extra, `${open} ${extra} ${fixed}`);
-    if (fixed && open.includes('a')) assert.equal(shapes.get('a')!.width, width('a'));
-  }
-  assert.equal(fillRoom(['src'], 1200, width, cells, () => true, null, false).get('src')!.beside, true);
-  assert.equal(fillRoom(['src'], 1200, width, cells, () => false, null, false).get('src')!.beside, false, 'without a display nothing stands beside the settings');
-  assert.equal(openWidth('a', 'iris', 1, false), RACK.narrow); assert.equal(openWidth('a', 'iris', 1, true), RACK.open); assert.equal(openWidth('a', 'iris', 2, false), RACK.open);
-  assert.equal(fillRoom(['src'], 100, width, cells, () => true, null, false).get('src')!.width, width('src'));
 });
 test('a changed dial set: a setting sits on one dial at most, and damaged saved sets are left out', () => {
   assert.deepEqual(withDial([[{ key: 'x' }], [{ key: 'y' }]], 1, [{ key: 'x' }]).slice(0, 2), [[], [{ key: 'x' }]]);

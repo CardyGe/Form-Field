@@ -10,7 +10,7 @@ import { ProjectorStatus } from './ProjectorStatus';
 
 const TABS: { id: Workspace; label: string; key: string }[] = [
   { id: 'studio', label: 'Create', key: '1' }, { id: 'live', label: 'Camera', key: '2' },
-  { id: 'map', label: 'Map', key: '3' }, { id: 'perform', label: 'Perform', key: '4' },
+  { id: 'map', label: 'Map', key: '3' }, { id: 'perform', label: 'Perform', key: '4' }, { id: 'mix', label: 'Mix', key: '5' },
 ];
 
 /** The same command as ⌘K, run by hand, for anyone who does not know the key. */
@@ -29,8 +29,8 @@ function ShowDoc() {
   </div>;
 }
 
-/** The rows whose buttons a pointer click leaves unfocused: the top bar, each workspace's toolbar and the status line. */
-export const NO_POINTER_FOCUS = '.top-bar, .ws-toolbar, .status-line';
+/** The rows whose buttons a pointer click leaves unfocused: the top bar, each workspace's toolbar, the mixer and the status line. */
+export const NO_POINTER_FOCUS = '.top-bar, .ws-toolbar, .status-line, .mx-stage';
 
 /**
  * A pointer click on a button in those rows does what it does but leaves focus off the button, so the next Space or
@@ -53,7 +53,7 @@ export function usePointerClicksKeepKeys(): void {
 
 /**
  * The one top bar, the same on every workspace: the workspaces, what is open, the clock, sound and MIDI, and the projector.
- * `studio` is Create's own document slot (its project name, file and save state). `onSwitch` is the path ⌘1–⌘4 take too.
+ * `studio` is Create's own document slot (its project name, file and save state). `onSwitch` is the path ⌘1–⌘5 take too.
  */
 export function TopBar({ mode, exporting, studio, tools, linked, onSound, onSwitch }: { /** Create's file buttons, while they have no row of their own. */ tools?: ReactNode; linked: boolean; onSound: () => void; mode: Workspace; exporting: boolean; studio: ReactNode; onSwitch: (to: Workspace) => void }) {
   usePointerClicksKeepKeys();
@@ -68,7 +68,7 @@ export function TopBar({ mode, exporting, studio, tools, linked, onSound, onSwit
             onClick={() => onSwitch(tab.id)}>{tab.label}<kbd aria-hidden="true">{tab.key}</kbd></button>;
         })}
       </nav>
-      {mode === 'studio' ? <><div className="tb-doc">{studio}</div>{tools && <div className="tb-files">{tools}</div>}</> : mode === 'live' ? null : <ShowDoc />}
+      {mode === 'studio' ? <><div className="tb-doc">{studio}</div>{tools && <div className="tb-files">{tools}</div>}</> : mode === 'live' || mode === 'mix' ? null : <ShowDoc />}
     </div>
     <span className="tb-gap" />
     <div className="tb-group tb-time"><Clock /><SoundMidi linked={linked} onOpen={onSound} /><SearchButton /></div>

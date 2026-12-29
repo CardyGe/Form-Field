@@ -81,7 +81,7 @@ export function SoundStrip({ label, link, engine, meter, onEngine, make, onChang
   useEffect(() => { void strip.current?.scrollIntoView({ block: 'nearest' }); }, [midi, deaf]);
   const choose = (input: string) => { stopLearning(); if (input !== link.input) onChange(kind === linkKindOf(input) ? { ...link, input } : make(input)); };
   const row = (d: ParameterDefinition, value: number, change: (n: number) => Partial<Link>) =>
-    <Parameter definition={d} value={value} animated={false} onChange={n => onChange({ ...link, ...change(n) })} onStart={onStart} onEnd={onEnd} />;
+    <Parameter plain definition={d} value={value} animated={false} onChange={n => onChange({ ...link, ...change(n) })} onStart={onStart} onEnd={onEnd} />;
   return <div className="motion-strip sound-strip" role="group" aria-label={`${label} sound link`} ref={strip}>
     <div className="finish-parts sound-sources" role="group" aria-label="Follows">
       <button type="button" title="Remove the link" onClick={() => onChange(null)}>Off</button>
