@@ -823,8 +823,8 @@ export class StudioRenderer {
     if (!shared) this.turn.gate = this.gate;
   }
 
-  /** The studio light the sculpture reflects, made the first time a sculpture is drawn: most looks never need it. */
-  private ensureEnvironment(): void {
+  /** The studio light the sculpture reflects, made the first time a sculpture is drawn: most looks never need it. Made in one go, which stops the picture, so the mixer asks for it before it shows anything. */
+  ensureEnvironment(): void {
     if (this.environment) return;
     const room = new THREE.Scene();
     room.background = new THREE.Color('#545361');
