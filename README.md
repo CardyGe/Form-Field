@@ -326,7 +326,7 @@ Distances are shares of the frame height, so a look matches at every export size
 
 ## Prism dome
 
-Effects → Light → **Prism dome** sends shells of glass bursting out over any layer. Each one drags the picture outward, splits its light into rainbows and leaves the picture whole behind it. Like every effect it is added at 0%.
+Effects → Lens → **Prism dome** sends shells of glass bursting out over any layer. Each one drags the picture outward, splits its light into rainbows and leaves the picture whole behind it. Like every effect it is added at 0%.
 
 - **Glass:** *Molten* flows in folds, *Cut glass* is made of prisms, *Lens rings* are the rings of a lighthouse lens.
 - **Dome:** *Size*, *Thickness* (a thin ring to a solid dome), *Pull*, *Ripple*, *Detail*, and *Centre X/Y* for where the domes start.
@@ -345,21 +345,62 @@ These are in Effects → Add effect as well. Each is off until you raise its amo
 | Neon trails | Light | Lights up the edges as thin lines and combs glowing hairs out of them. |
 | Light rays | Light | Shafts of light burst from the bright parts, away from a point you place. |
 | Electric | Light | Lightning that bends round the shapes in the picture and strikes again and again. |
-| Bokeh | Light | Bright places open into discs, hexagons, triangles, stars or hearts. |
+| Bokeh | Lens | Bright places open into discs, hexagons, triangles, stars or hearts. |
 | Depth | Depth | Light and dark become a relief, seen from an angle. |
 | Point cloud | Depth | Thousands of glowing dots hung in space: a sheet, a ball or a tunnel. |
 | Raster lines | Depth | A tilted sheet of scan lines that the picture's light pushes into hills. |
 | Blocks | Depth | A field of 3D towers, pins or balls under a swinging camera. |
-| Shatter | Warp | Glass that breaks on every hit and pulls back together. |
+| Shatter | Lens | Glass that breaks on every hit and pulls back together. |
 | Punch | Warp | Kicks the camera on every hit: zoom, shake, roll and motion blur. |
 | Chrome | Surface | Chrome, gold, oil film, holographic foil or black glass. |
 | Labyrinth | Surface | Grows a living maze out of the picture. |
-| Rain on glass | Surface | Drops that hold the picture upside down, run, and wipe the mist. |
+| Rain on glass | Lens | Drops that hold the picture upside down, run, and wipe the mist. |
 | Cut-up | Surface | Panels of close-ups, miniatures and flipped colours that keep changing. |
 | Tracker | Surface | Boxes, numbers and lines on the brightest places. |
 | Datamosh | Signal | A broken video stream: the old picture is dragged along by the motion of the new one. |
 
 Datamosh needs a layer that can use Feedback; the others work on every layer.
+
+### The effect pack
+
+Thirty more, added 28 December 2026. **Lens** is a new group; Prism dome, Bokeh, Rain on glass and Shatter have moved there. Bright shapes on black suit most of them best, above all the Light and Depth ones.
+
+| Effect | Group | What it does |
+| --- | --- | --- |
+| Halo lines | Light | Glowing outlines run out from the shapes in the picture, one after another, like rings on water. |
+| Lasers | Light | Laser beams in the colours of the picture sweep through smoke: a fan, crossed beams, a burst or a sheet of light. |
+| Sparks | Light | Sparks leave the bright parts of the picture and rise, fall, burst outward or drift like fireflies. |
+| Smoke | Light | The light in the picture comes off as glowing smoke that curls away. |
+| Scanner | Light | A line of light sweeps over the dark picture and lights it up as it passes: across, round like radar, in rings or through its depth. |
+| Liquid glass | Lens | Pieces of clear glass float over the picture, bend it at their edges and melt into each other. |
+| Rave glasses | Lens | Every light throws rainbows, as through diffraction glasses: stars or spirals. |
+| Black hole | Lens | Dark stars bend the picture round them, ringed with its own light. |
+| Underwater | Lens | The picture lies at the bottom of a pool, under a moving net of sunlight. |
+| Blur | Lens | Soft, zooming, spinning or streaked blur, a tilted lens, or frosted glass. |
+| Fractal mirror | Warp | Mirrors inside mirrors: the picture is folded over and over into a jewel that keeps turning. |
+| Infinite tiles | Warp | The picture tiles a curved world that shrinks for ever towards its edge, as in Escher’s circles. |
+| Pixel stretch | Warp | From one line on, the picture is pulled out into long silky ribbons of colour. |
+| Turning rings | Warp | Cuts the picture into rings that turn against each other like the lock of a vault. |
+| Extrude | Depth | Bright shapes become the front of solid blocks that run back into the dark. |
+| Solid | Depth | The picture is wrapped round a turning ball, cube, ring or drum. |
+| Landscape | Depth | The picture lies down as hills and you fly over it. |
+| Room | Depth | You stand in a room or fly down a shaft with the picture on every wall. |
+| Fly-through | Depth | The bright parts come out of the distance, sheet after sheet, and pass you. |
+| Reflection | Depth | The picture stands over dark water that ripples and carries its light. |
+| Silk | Depth | The picture is printed on cloth that hangs, flies or lies crumpled. |
+| Fur | Depth | The picture grows a coat of fur, longest where it is bright, and the wind runs through it. |
+| Oil paint | Surface | Thick strokes that follow the shapes, with bristle marks that catch the light. |
+| Threads | Surface | The picture made again in woven cloth, knitting or cross-stitch. |
+| Burn | Surface | The picture is eaten away behind a creeping, glowing rim. |
+| Glitch | Signal | The picture breaks into slices and blocks on the beat, then is whole again. |
+| Bad signal | Signal | A weak broadcast: ghosts, a picture that rolls and leans, snow and false colour. |
+| Circuit bend | Signal | An old games console with its memory wired wrong: tiles in the wrong places, in the wrong colours. |
+| Waveform | Signal | The picture as a broadcast monitor measures it: every column drawn as light at the height of its brightness. |
+| Magnets | Signal | A television tube with magnets held to the glass: its lines are pushed about and burn where they crowd. |
+
+- **To the beat:** Glitch, Lasers, Scanner and the others count their moves in whole numbers per loop, so they stay on the bar when the loop follows the tempo. Link any amount or setting to sound with **~**.
+- **Stacking:** they work in the order of the rack. Try Extrude or Fly-through first, then Reflection or Smoke, then Rave glasses.
+- **Going back:** an older build cannot open a project saved by this one, as it does not know the new settings. Keep a copy first.
 
 ## Feedback
 

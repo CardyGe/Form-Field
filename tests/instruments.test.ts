@@ -148,9 +148,9 @@ test('controls that do nothing in a mode are hidden, and come back with it',()=>
   assert.ok(shows(look(id,on),key),key);assert.ok(!shows(look(id,off),key),key);
  }
  // A slider must never vanish under the hand that moves it.
- for(const p of PRESETS.filter(p=>['louvre','lantern','agate','dotlattice','moire','chromablocks','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold'].includes(p.kind)))for(const d of parameterDefinitions(p.kind)){
-  const at=(value:number)=>idleControls(look(p.id,{[d.key]:value})).has(d.key);assert.equal(at(d.min),at(d.max),`${p.id}.${d.key}`);assert.equal(at(d.min),at(d.default),`${p.id}.${d.key}`);
- }
+ for(const p of PRESETS.filter(p=>['louvre','lantern','agate','dotlattice','moire','chromablocks','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold'].includes(p.kind))){const bare=look(p.id);for(const d of parameterDefinitions(p.kind)){
+  const at=(value:number)=>idleControls({...bare,params:{...bare.params,[d.key]:value}}).has(d.key);assert.equal(at(d.min),at(d.max),`${p.id}.${d.key}`);assert.equal(at(d.min),at(d.default),`${p.id}.${d.key}`);
+ }}
 });
 test('the palette hides only while all six swatches do nothing',()=>{
  const look=(id:string)=>applyPreset(createLayer(PRESETS.find(p=>p.id===id)!.kind),id);

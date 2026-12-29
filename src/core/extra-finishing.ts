@@ -324,7 +324,7 @@ export const HYPER_PARAMETERS = [
 export const SMEAR_PARAMETERS = [
   shape('smearAmount', 'Pixel stretch', 0, 1, .01, 0, 'Pulls the pixels at one line out to the edge of the frame. 0 is off.'),
   shape('smearForm', 'Stretch', 0, 3, 1, 1, 'To one side, to both, outward in rings, or in towards the middle.'),
-  shape('smearAt', 'Position', 0, 1, .005, .22, 'Where the stretch begins, from the centre out.'),
+  shape('smearAt', 'Position', 0, 1, .005, .14, 'Where the stretch begins, from the centre out.'),
   shape('smearAngle', 'Angle', -180, 180, .5, 0, 'The way it is pulled, in degrees.'),
   shape('smearWave', 'Wave', 0, 1, .01, .35, 'The ribbons bend like cloth in water.'),
   shape('smearScale', 'Wave size', .5, 6, .05, 1.6, 'Low is one long bend, high is many.'),

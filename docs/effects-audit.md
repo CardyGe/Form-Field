@@ -70,3 +70,12 @@ Projects using VHS, Databend Comb, Split Edges or Tiles look different from befo
 # Prism dome, 28 December 2026
 
 In Light; it works after Rain on glass in the usual order. Shells of glass burst from a point, drag the picture outward, split its light and leave it clean behind them. Glass: molten, cut or lens rings. On top: oil film, shimmer and a lit rim. Five domes per loop by default, one every two seconds of a ten-second loop. At 0 domes per loop one stands still, and a sound link on Size pushes it.
+
+# Effect pack, 28 December 2026
+
+Thirty effects, 374 settings, a new group Lens; the app now has 73. The README lists what each does.
+
+- Same rules as the ten of 25 December: one file each in `src/rendering/extras/`, drawn from the picture and the loop phase alone. Unchanged at 0, close to it at 1%, closed loops, any frame first, 4K like 1080.
+- Glitch, Circuit bend and Bad signal jump on purpose, so `verify-extras` skips its test for jumps on them.
+- Room made for them: 40 KB of effects in Camera and 64 KB for a settings message to the projector. Both were sized for 43 effects.
+- Left out: a strobe (unsafe for some people), stutter (needs earlier frames of the source), and slit scan, halftone, hologram and Droste, which the app has in some form.
