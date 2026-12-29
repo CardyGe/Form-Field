@@ -40,6 +40,11 @@ async function check(name, run) {
   console.log('PASS ' + name);
 }
 const snapshot = name => page.screenshot({ path: path.join(out, name + '.png') });
+/** The typed name was kept. Says what it is instead, if not. */
+const namedBrief = async () => {
+  const read = () => page.evaluate(() => ({ name: window.__studioTest.studioDraft.get().name, box: document.querySelector('[aria-label="Project name"]')?.value, focus: document.activeElement?.outerHTML.slice(0, 100) }));
+  await waitFor(async () => (await read()).name === 'brief', 'the project to be named brief').catch(async e => { throw new Error(`${e.message}: ${JSON.stringify(await read())}`); });
+};
 const waitFor = async (test, what, ms = 10000) => {
   const end = Date.now() + ms;
   for (;;) { if (await test()) return; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(40); }
@@ -309,7 +314,7 @@ try {
     const shell = await page.locator('.studio-shell').getAttribute('class');
     await name.fill(''); await name.focus(); await page.keyboard.type('brief');
     await page.keyboard.press('Enter');
-    await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'brief', 'the project to be named brief');
+    await namedBrief();
     assert.equal(await panelCollapsed(), false, 'the library panel stays as it was');
     assert.equal(await page.locator('.studio-shell').getAttribute('class'), shell, 'f and i neither focus the viewer nor hide the inspector');
   });
@@ -669,7 +674,7 @@ try {
     await name.waitFor();
     await name.fill(''); await name.focus(); await page.keyboard.type('brief');
     await page.keyboard.press('Enter');
-    await waitFor(async () => (await page.evaluate(() => window.__studioTest.studioDraft.get().name)) === 'brief', 'the project to be named brief');
+    await namedBrief();
     await sleep(300);
     await toMap();
     assert.equal(await pressed(blackoutButton()), 'false', 'b typed in a text field toggled Blackout');

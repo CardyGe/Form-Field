@@ -26,6 +26,8 @@ async function launch(access = 'granted') {
   const app = await electron.launch({ args: [await wrapper(access, access)], env });
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000); settingsOnly(page);
+  // Devices take their places at once, so a dial is never measured on its way.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
