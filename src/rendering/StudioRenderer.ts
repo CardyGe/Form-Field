@@ -399,6 +399,8 @@ export class StudioRenderer {
   private warming = false;
   /** Effects raised before they were built: next in line. */
   private readonly wanted = new Set<Finish>();
+  /** Effects over a finished picture that are set to come in: built after those, and before what is only possible. */
+  private readonly soon = new Set<Finish>();
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
   private readonly layerLinks = new LayerLinks();
@@ -591,7 +593,7 @@ export class StudioRenderer {
     this.environment?.dispose(); this.environment = null; this.sculptureScene.environment = null;
     // Every program links again on the new context, so none counts as linked, and a wait on the old one is over.
     this.gate.forget();
-    this.built = new WeakSet(); this.warmFor = null; this.wanted.clear(); this.shownFinishes.clear();
+    this.built = new WeakSet(); this.warmFor = null; this.wanted.clear(); this.soon.clear(); this.shownFinishes.clear();
     this.treatState = 'cold'; this.treating = false;
   };
 
@@ -1088,15 +1090,18 @@ export class StudioRenderer {
     if (!this.warming && this.nextUnbuilt()) void this.warm();
   }
 
-  private nextUnbuilt(): Pass | undefined {
-    let later: Pass | undefined;
+  /** Another engine on this context, whose own effects are built before those nobody has asked for here. */
+  buildAfter: StudioRenderer | null = null;
+  /** Every effect that is in, or set to come in, is built. */
+  get ownBuilt(): boolean { return !this.unbuilt(this.wanted) && !this.unbuilt(this.soon); }
+
+  private nextUnbuilt(): Pass | undefined { return this.unbuilt(this.wanted) ?? this.unbuilt(this.soon) ?? this.unbuilt(); }
+  private unbuilt(among?: ReadonlySet<Finish>): Pass | undefined {
     for (const finish of this.finishes) {
-      if (!this.warmFor?.layers.some(layer => layer.visible && finish.takes(layer))) continue;
+      if (among && !among.has(finish) || !this.warmFor?.layers.some(layer => layer.visible && finish.takes(layer))) continue;
       const pass = finish.passes().find(item => !this.built.has(item.program));
-      if (pass && this.wanted.has(finish)) return pass;
-      later ??= pass;
+      if (pass) return pass;
     }
-    return later;
   }
 
   private async warm(): Promise<void> {
@@ -1107,7 +1112,7 @@ export class StudioRenderer {
     try {
       while (usable() && this.nextUnbuilt()) {
         // A look being got ready for the wall goes first.
-        if (this.gate.on || ProgramGate.linking()) { await pause(16); continue; }
+        if (this.gate.on || ProgramGate.linking() || this.buildAfter && this.ownBuilt && !this.buildAfter.ownBuilt) { await pause(16); continue; }
         const before = building;
         let done!: () => void;
         building = new Promise(resolve => { done = resolve; });
@@ -2981,6 +2986,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       }
       return null;
     }
+    if (this.warmFor !== project) for (const finish of this.finishes) if (finish.keys.some(key => (layer.params[key] ?? FINISH_DEFAULTS[key] ?? 0) !== (FINISH_DEFAULTS[key] ?? 0))) this.soon.add(finish);
     this.warmFinishes(project);
     // From the first frame an effect waits until it is built, even one that was on when the app opened.
     if (!this.shownFinishes.has(layer.id)) this.shownFinishes.set(layer.id, []);
