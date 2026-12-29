@@ -12,8 +12,8 @@ export interface Glide {
   palette?: [string[], string[]];
 }
 export const GLIDE_MAX_MS = 8000;
-/** One that never met its look is forgotten after this. */
-const LOST_MS = 20000;
+/** How long a picture may take to prepare the look before the glide goes on without it. */
+const LATE_MS = 2000;
 interface Run extends Glide { made: number; at: number | null }
 let runs: Run[] = [];
 
@@ -40,7 +40,7 @@ export function glideAt(layer: string, part: string, now = performance.now()): n
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((c, i) => c.toLowerCase() === b[i].toLowerCase());
 const mix = (a: string, b: string, n: number) => '#' + [1, 3, 5].map(i => { const from = parseInt(a.slice(i, i + 2), 16); return Math.round(from + (parseInt(b.slice(i, i + 2), 16) - from) * n).toString(16).padStart(2, '0'); }).join('');
 
-/** The layer as the picture has it at this moment. Drawing it starts the clock of a glide; `asked` only reads, and one no picture here
+/** The layer as the picture has it at this moment. Drawing it starts the clock of a glide, and a picture that comes late joins it where it is; `asked` only reads, and one no picture here
  *  has drawn yet (Camera's, while its output is open) counts from the press. */
 export function glidedLayer(layer: Layer, now: number, asked = false): Layer {
   let next = layer;
@@ -48,7 +48,7 @@ export function glidedLayer(layer: Layer, now: number, asked = false): Layer {
     if (run.layer !== layer.id) continue;
     const keys = Object.keys(run.params).filter(key => Math.abs((layer.params[key] ?? NaN) - run.params[key][1]) < 1e-6), colours = !!run.palette && same(layer.palette, run.palette[1]);
     if (!keys.length && !colours) continue;
-    if (!asked) run.at ??= now;
+    if (!asked) run.at ??= now - run.made > LATE_MS ? run.made : now;
     const p = Math.max(0, (now - (run.at ?? run.made)) / run.ms);
     if (p >= 1) continue;
     const eased = p * p * (3 - 2 * p), params = { ...next.params };
@@ -61,6 +61,6 @@ export function glidedLayer(layer: Layer, now: number, asked = false): Layer {
 export function glided(project: Project, now = performance.now()): Project {
   if (!runs.length) return project;
   const layers = project.layers.map(l => glidedLayer(l, now));
-  runs = runs.filter(r => r.at === null ? now - r.made < LOST_MS : now - r.at < r.ms);
+  runs = runs.filter(r => now - (r.at ?? r.made) < (r.at === null ? r.ms + LATE_MS : r.ms));
   return layers.some((l, i) => l !== project.layers[i]) ? { ...project, layers } : project;
 }

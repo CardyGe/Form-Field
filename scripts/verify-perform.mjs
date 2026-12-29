@@ -568,6 +568,10 @@ try {
     await armedSettled();
     const fades = await crossfades(), work = await wallWork(), setBefore = await studio.evaluate(() => JSON.stringify(window.__studioTest.performSet()));
     await openDraft();
+    // Vary gives the draft a new look, glide and all, and the wall hears of neither.
+    const tried = studio.locator('.vb-count'), first = await tried.textContent();
+    await studio.locator('.vb-go').click();
+    await until(async () => await tried.textContent() !== first, 3000, 'Vary to give the draft a new look');
     await toggleLayer();
     await sleep(1400);
     // This look moves by itself, so its colour cannot prove stillness. The wall's own count of work on the source can,
