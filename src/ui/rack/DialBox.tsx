@@ -12,6 +12,7 @@ import { plainUnits } from '../../rack/units';
 import type { PanelSpec, PlainDial } from './PanelDevice';
 
 interface Props {
+  /** It gives its room to a device with every setting on show. */ away?: boolean;
   /** A device of the screen's own, with dials that are not a layer's settings. */ plain?: PanelSpec;
   layer: Layer; device: DeviceId; title: string; sets: DialSets;
   /** The dial being mapped, or null while they are played. */ mapping: number | null; onMapping(dial: number | null): void;
@@ -19,8 +20,8 @@ interface Props {
   /** The chosen setting while they are assigned, and where one that moves by itself is. `own`: the screen keeps the dials, one setting on each. */ rail: { target: string | null; own?: boolean; now(key: string): number | undefined };
 }
 
-function PlainBox({ spec, onStart, onEnd }: { spec: PanelSpec; onStart(): void; onEnd(): void }) {
-  return <section className="rk-box plain" aria-label="Dials" style={{ '--dev': spec.accent } as CSSProperties}>
+function PlainBox({ away, spec, onStart, onEnd }: { away?: boolean; spec: PanelSpec; onStart(): void; onEnd(): void }) {
+  return <section className={`rk-box plain${away ? ' away' : ''}`} inert={away} aria-label="Dials" style={{ '--dev': spec.accent } as CSSProperties}>
     <header><strong title={spec.name}>{spec.name}</strong></header>
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const d = spec.dials?.[i];
@@ -33,8 +34,8 @@ function PlainBox({ spec, onStart, onEnd }: { spec: PanelSpec; onStart(): void; 
 export const snapPlain = (d: Pick<PlainDial, 'min' | 'max' | 'step'>, at: number): number => { const raw = d.min + Math.min(1, Math.max(0, at)) * (d.max - d.min); return Math.min(d.max, Math.max(d.min, Number((d.min + Math.round((raw - d.min) / d.step) * d.step).toFixed(6)))); };
 
 /** The selected device's eight dials: what the MIDImix's top row plays. */
-export function DialBox(props: Props) { return props.plain ? <PlainBox spec={props.plain} onStart={props.onStart} onEnd={props.onEnd} /> : <LayerBox {...props} />; }
-function LayerBox({ layer, device, title, sets, mapping, onMapping, edit, onStart, onEnd, rail }: Props) {
+export function DialBox(props: Props) { return props.plain ? <PlainBox away={props.away} spec={props.plain} onStart={props.onStart} onEnd={props.onEnd} /> : <LayerBox {...props} />; }
+function LayerBox({ away, layer, device, title, sets, mapping, onMapping, edit, onStart, onEnd, rail }: Props) {
   const dials = dialsOf(layer, device, sets), name = setName(layer, device);
   /** A dial in the knob's look: its usual place, its middle, and the stretch its setting moves over by itself. */
   const knobOf = (state: DialState) => {
@@ -49,7 +50,7 @@ function LayerBox({ layer, device, title, sets, mapping, onMapping, edit, onStar
     if (store) act(l => storeDeviceSnapshot(l, device, s, sets)); else if (snapshotOf(layer, device, s)) act(l => recallDeviceSnapshot(l, device, s));
     setStoring(false);
   };
-  return <section className={`rk-box${mapping === null ? '' : ' mapping'}`} aria-label="Dials" style={{ '--dev': accentOf(layer, device) } as CSSProperties}>
+  return <section className={`rk-box${mapping === null ? '' : ' mapping'}${away ? ' away' : ''}`} inert={away} aria-label="Dials" style={{ '--dev': accentOf(layer, device) } as CSSProperties}>
     <header><strong title={title}>{title}</strong>{!rail.own && mapping !== null && <button type="button" className="rk-word" disabled={!sets[name]} title="Back to the ready-made dials" onClick={() => setDials(name, null)}>Reset dials</button>}<button type="button" className="rk-word" aria-pressed={mapping !== null} title={mapping === null ? 'Choose what each dial moves' : undefined} onClick={() => onMapping(mapping === null ? 0 : null)}>{mapping === null ? 'Assign' : 'Done'}</button></header>
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const state = dialState(layer, device, dials[i]), choose = mapping === null ? undefined : () => onMapping(i);

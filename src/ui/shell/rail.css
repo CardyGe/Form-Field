@@ -2,7 +2,7 @@
    --dev is the device's colour: its name stands on it, and the filled part of a line or an arc and the number in the hand wear it. */
 @layer shell {
   .rl-rack {
-    position: relative; z-index: 6; flex: none; display: flex; gap: 4px; height: 248px; min-width: 0; padding: 4px 0 0; background: var(--rl-ground); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+    position: relative; z-index: 6; flex: none; display: flex; gap: 4px; min-width: 0; padding: 4px 0 0; background: var(--rl-ground); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .clip-foot > .rl-rack { flex: 1; }
   .rl-rack button { font-family: inherit; }
   .rl-rack :is(button, .rk-dial):focus-visible { outline-offset: -2px; }
@@ -10,6 +10,7 @@
   .rl { position: relative; }
   /* A device a hand opens or folds slides, and all the others with it, over the same time and curve: their edges stay together the whole way. */
   .rl-rack { --rl-slide: 220ms; --rl-ease: cubic-bezier(.3, 0, .1, 1); }
+  .rl-rack.glide { transition: height var(--rl-slide) var(--rl-ease); }
   .rl-rack.glide :is(.rl, .rl-col, .rl-panel, .rl-add) { transition: width var(--rl-slide) var(--rl-ease), opacity var(--rl-slide) var(--rl-ease); }
   .rl-rack.glide :is(.rl-body, .rl-options, .rl-more) { transition: opacity var(--rl-slide) var(--rl-ease); }
   .rl-rack.glide .rl [inert] { opacity: 0; }
@@ -67,7 +68,7 @@
   .rl-more > .rl-col:first-child { border-left: 1px solid var(--rl-ground); }
   .rl-col h4, .rl-options h4 { margin: 0; height: 26px; color: var(--ff-text); font: 600 12px/28px var(--ff-font); letter-spacing: 0; text-transform: none; white-space: nowrap; }
   .rl:not(.src) .rl-col:not(:has(> h4)):not(:has(> .rl-amount)):not(.rl-face) { padding-top: 0; }
-  .rl-wait > div + div > h4 { height: 34px; line-height: 40px; }
+  :is(.rl-wait > div + div, .rl-under) > h4 { height: 34px; line-height: 40px; }
   .rl-more { flex: none; display: flex; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .rl-more { mask-image: linear-gradient(90deg, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r, 0px)), transparent); }
   .rl-more.on { --r: 18px; } .rl-more.past { --l: 18px; }
@@ -114,6 +115,14 @@
 
   /* ---- knobs ---- */
   .rl-rack .rk-box { width: 276px; flex-direction: column; padding: 0; }
+  .rl-rack .rk-box > * { flex-shrink: 0; min-width: 276px; box-sizing: border-box; }
+  /* A device with its every setting on show took its place. */
+  .rl-rack.alone :is(.rl:not(.wide), .rl-add) { width: 0 !important; margin-right: -4px; visibility: hidden; }
+  .rl-rack.alone > .rl-effects:not(:has(> .wide)) { margin-right: -4px; }
+  /* Those to its right give up the gap before them, so the right edge stands still. */
+  .rl-rack.alone :is(.rl.wide, .rl-effects:has(> .wide)) ~ :is(.rl, .rl-add, .rl-effects) { margin: 0 0 0 -4px; }
+  .rl-rack .rk-box.away { width: 0; margin-right: -4px; visibility: hidden; }
+  .rl-rack.glide :is(.rk-box, .rl, .rl-add, .rl-effects) { transition: width var(--rl-slide) var(--rl-ease), margin var(--rl-slide) var(--rl-ease), opacity var(--rl-slide) var(--rl-ease), visibility var(--rl-slide); }
   .rl-rack .rk-box > header { height: 28px; margin: 0; padding: 0 4px 0 10px; border-radius: 0; background: var(--rl-edge); color: var(--ff-text); }
  .rl-rack .rk-box[style*="--dev"] > header { background: var(--spine); color: #0c0b0a; }
   .rl-rack .rk-box[style*="--dev"] > header .rk-word:not([aria-pressed="true"]) { color: #0c0b0a !important; }
@@ -163,7 +172,7 @@
   .rl-rack .rl-amount .cell-pick.on { padding: 8px 4px 0 0; }
 
   /* ---- what has no slider ---- */
-  .rl-options { flex: none; height: 100%; padding: 0 10px; border-left: 1px solid var(--rl-ground); columns: 126px auto; column-gap: 14px; column-fill: auto; overflow: visible; }
+  .rl-options { flex: none; height: 100%; padding: 0 10px; border-left: 1px solid var(--rl-ground); columns: 118px auto; column-gap: 14px; column-fill: auto; overflow: visible; }
   .rl-options[hidden], .rl-options details:not(.m-deep, :has(input, button, select, textarea, p, img)) { display: none; }
   .rl-options .rl-part { break-inside: auto; } .rl-options h4 { break-after: avoid; }
   .rl-options > *, .rl-part > * { break-inside: avoid; }

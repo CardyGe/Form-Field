@@ -82,14 +82,25 @@ export function waitingGroups(layer: Layer, device: DeviceId, shown: ReadonlySet
   return groups.filter(g => g.keys.length);
 }
 
-/** Groups run on from column to column, a heading and six settings high; small ones share a column. An empty title carries on the one before. */
-export function flowWaiting(groups: readonly Waiting[]): Waiting[][] {
-  const columns: Waiting[][] = [[]], used = () => columns.at(-1)!.reduce((n, g) => n + 1 + g.keys.length, 0);
-  for (const { title, keys } of groups) {
-    if (used() && used() + 1 + Math.min(keys.length, ROWS) > ROWS + 1) columns.push([]);
-    for (let i = 0; i < keys.length; i += ROWS) { if (i) columns.push([]); columns.at(-1)!.push({ title: i ? '' : title, keys: keys.slice(i, i + ROWS) }); }
+/** Groups in columns, a heading and `rows` settings high: each in the first column with room for it, a long one over several. An empty title carries on the one before.
+ * `taken`: columns that stand there already, by name and by how much of them is in use. They come first, with only what goes under them: at once what has
+ * the same name, then the rest, and of a group too long for any gap three settings or more, under its name again. */
+export function flowWaiting(groups: readonly Waiting[], rows = ROWS, taken: readonly { title: string; used: number }[] = []): Waiting[][] {
+  const columns: Waiting[][] = taken.map(() => []), left = (i: number) => rows + 1 - columns[i].reduce((n, g) => n + Number(!!g.title || i >= taken.length) + g.keys.length, taken[i]?.used ?? 0);
+  const rest = groups.map(g => {
+    const i = taken.findIndex(t => t.title === g.title), n = i < 0 ? 0 : Math.max(0, left(i));
+    if (n) columns[i].push({ title: '', keys: g.keys.slice(0, n) });
+    return n ? { ...g, keys: g.keys.slice(n) } : g;
+  });
+  for (const { title, keys: list } of rest) {
+    let keys = list;
+    const whole = () => columns.findIndex((_, i) => left(i) > keys.length);
+    if (whole() < 0) for (let i = 0; i < taken.length && keys.length; i++) if (left(i) > 3) { const n = left(i) - 1; columns[i].push({ title, keys: keys.slice(0, n) }); keys = keys.slice(n); }
+    if (!keys.length) continue;
+    if (whole() >= 0) columns[whole()].push({ title, keys });
+    else for (let i = 0; i < keys.length; i += rows) columns.push([{ title: i ? '' : title, keys: keys.slice(i, i + rows) }]);
   }
-  return columns.filter(c => c.length);
+  return columns;
 }
 
 const EFFECTS = new Map(Object.entries(EFFECT_LISTS).map(([id, text]) => [id, text.split('|').map(part => part.trim().split(' ').filter(Boolean))]));

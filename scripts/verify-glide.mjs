@@ -10,7 +10,7 @@ const film = (press, ms = 420, then) => page.evaluate(async ({ press, ms, then }
   const rack = document.querySelector('#device-rack'), frames = [], act = s => s && document.querySelector(s).click(), start = performance.now(),
     seen = () => { const e = document.querySelector('[data-device="src"] .rl-col:first-child'); let o = 1; for (let p = e; p && p !== rack; p = p.parentElement) o *= +getComputedStyle(p).opacity; return e ? o : -1; }, rows = () => [...document.querySelectorAll('[data-device="src"] .rl-col:first-child .rl-row, [data-device="src"] .rl-col:first-child .rl-pair')].map(e => Math.round(e.getBoundingClientRect().top)).join(), first = rows(); let second = false; act(press);
   for (let last = start; ;) { const now = await new Promise(requestAnimationFrame); if (then && !second && now - start > then.at) { second = true; act(then.press); }
-    frames.push({ at: now - start, gap: now - last, w: Object.fromEntries([...rack.querySelectorAll('[data-device]')].map(e => [e.dataset.device, e.getBoundingClientRect().width])), right: rack.lastElementChild.getBoundingClientRect().right, body: document.querySelector('[data-device="src"] .rl-body')?.children.length ?? 0,
+    frames.push({ at: now - start, gap: now - last, high: rack.offsetHeight, w: Object.fromEntries([...rack.querySelectorAll('[data-device]')].map(e => [e.dataset.device, e.getBoundingClientRect().width])), right: rack.lastElementChild.getBoundingClientRect().right, body: document.querySelector('[data-device="src"] .rl-body')?.children.length ?? 0,
       rows: rows(), seen: seen() }); last = now; if (now - start > ms) { frames[0].first = first; return frames; } } }, { press, ms, then });
 const jump = (f, id) => Math.max(...f.slice(1).map((x, i) => Math.abs(x.w[id] - f[i].w[id]) / Math.max(1, x.gap / 16.7)));
 const slid = (f, id) => { const from = f[0].w[id], to = f.at(-1).w[id], between = f.filter(x => Math.abs(x.w[id] - from) > 3 && Math.abs(x.w[id] - to) > 3).length, drawn = f.filter(x => x.at < 220).length; return { from, to, between, ok: between >= Math.max(3, drawn * .4) }; };
@@ -30,6 +30,11 @@ try {
   await check('another layer and another window size take their places at once', async () => {
     await r.look('agate', ['mirror']); await page.waitForTimeout(40); const now = (await dev('src').boundingBox()).width; await page.waitForTimeout(400); assert.equal((await dev('src').boundingBox()).width, now);
     await page.waitForTimeout(400); await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(50); const small = (await dev('src').boundingBox()).width; await page.waitForTimeout(400); assert.equal((await dev('src').boundingBox()).width, small);
+  });
+  await check('the rack grows smoothly for a large instrument, the dials and the other rails slide away, and all of it comes back', async () => {
+    await r.look('orbital', ['mirror', 'glow', 'vhs', 'neon', 'led', 'crt']); await page.waitForTimeout(900); const rack = page.locator('#device-rack'), was = (await rack.boundingBox()).height;
+    for (const grows of [true, false]) { const f = await film(more('src')), h = f.map(x => x.high), end = (await rack.boundingBox()).height;
+      assert.ok(slid(f, 'src').ok, JSON.stringify(slid(f, 'src'))); assert.ok(steady(f) < 1.5, `the edge moved ${steady(f)}`); assert.ok(grows ? end > was : end === was, `${was} to ${end}`); assert.ok(h.filter(x => Math.abs(x - h[0]) > 3 && Math.abs(x - end) > 3).length >= 3, `it jumped: ${h}`); await page.waitForTimeout(500); }
   });
   // A heavy picture drops frames by itself, so sliding is held against the same picture with nothing moving.
   await check('the panels of Camera and Map slide as well, and nothing in them moves up, down or sideways on the way', async () => {

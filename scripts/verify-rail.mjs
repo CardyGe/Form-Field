@@ -1,8 +1,9 @@
 /**
  * Create's rack, on screen. `keys`: with All open every setting there is stands in its device, once, in each mode of every
  * instrument and effect. `fit`: at both sizes nothing is cut or outside, and what stands there keeps still.
+ * `whole`: with All open every setting of every instrument and effect is in view at once, in its fullest mode, with nothing to scroll.
  * `hands`: what a hand does to it. `eyes`: every scheme's text can be read, and what is pressed is large enough.
- * node scripts/verify-rail.mjs keys|fit|hands|eyes [part/parts]
+ * node scripts/verify-rail.mjs keys|fit|whole|hands|eyes [part/parts] [widths]
  */
 import assert from 'node:assert/strict';
 import { openRack } from './rack-kit.mjs';
@@ -56,12 +57,12 @@ try {
     const six = ['mirror', 'led', 'vhs', 'crt', 'print', 'glow'], jobs = kinds.filter((_, i) => i % parts === part), cut = new Map();
     const add = (layer, ids) => ids.reduce((l, id) => model.addFinishEffect(l, model.FINISH_EFFECTS.find(e => e.id === id), model.visibleParameterDefinitions(l)), layer);
     const look = () => page.locator('#device-rack').evaluate(rack => {
-      const box = rack.getBoundingClientRect(), seen = [...rack.querySelectorAll('.rl, .rl-add, .rk-box')].map(el => el.getBoundingClientRect());
+      const box = rack.getBoundingClientRect(), seen = [...rack.querySelectorAll('.rl, .rl-add, .rk-box')].filter(el => el.checkVisibility({ checkVisibilityCSS: true })).map(el => el.getBoundingClientRect());
       const rows = [...rack.querySelectorAll('.rl-row, .rl-amount')].filter(r => r.getClientRects().length), low = rows.filter(r => !r.closest('.rl-options') && r.getBoundingClientRect().bottom > box.bottom + 1).map(r => r.dataset.key);
       const long = l => { if (!l?.textContent) return false; const text = document.createRange(); text.selectNodeContents(l); const style = getComputedStyle(l); return text.getBoundingClientRect().width > l.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + .5; };
       const names = rows.map(r => r.querySelector('label, :scope > span:first-child')).filter(long).map(l => l.textContent), dials = [...rack.querySelectorAll('.rk-box .rk-dial-name')].filter(long).map(n => `dial ${n.textContent}`);
-      const main = [...rack.querySelectorAll('[data-device="src"] .rl-body > .rl-col:not(.rl-wait, .rl-face)')].map(c => { const b = c.getBoundingClientRect(); return [b.left, b.width].map(Math.round).join(); }).join(' ');
-      return { right: Math.max(...seen.map(b => b.right)) - box.right, gap: box.right - Math.max(...seen.map(b => b.right)), low, names: [...names, ...dials], main, height: innerHeight - box.top };
+      const main = [...rack.querySelectorAll('[data-device="src"] .rl-body > .rl-col:not(.rl-wait, .rl-face)')].map(c => { const b = c.getBoundingClientRect(); return [b.left - rack.querySelector('[data-device="src"]').getBoundingClientRect().left, b.width].map(Math.round).join(); }).join(' ');
+      return { right: Math.max(...seen.map(b => b.right)) - box.right, gap: box.right - Math.max(...seen.map(b => b.right)), low, names: [...names, ...dials], main, alone: rack.classList.contains('alone') };
     });
     for (const [w, h] of [[1280, 720], [1512, 900]]) {
       await size(w, h);
@@ -76,14 +77,40 @@ try {
         if (await more.count()) {
           await more.click(); await page.waitForTimeout(60);
           const after = await look();
-          if (after.main !== before.main) bad.push(`${at}: Main moved as All opened: ${before.main} | ${after.main}`);
-          if (after.height !== before.height) bad.push(`${at}: the rack grew`);
+          if (after.main !== before.main && !after.alone) bad.push(`${at}: Main moved as All opened: ${before.main} | ${after.main}`);
           if (Math.abs(after.gap) > 1) bad.push(`${at}, All: the rack ends ${after.gap} before the edge`);
         }
       }
     }
     if (cut.size) console.log('Names cut:\n  ' + [...cut].map(([k, v]) => `${k} (${v.length}: ${v[0]})`).join('\n  '));
     await page.waitForTimeout(100);
+  }
+  if (what === 'whole') {
+    const add = (l, id) => model.addFinishEffect(l, model.FINISH_EFFECTS.find(e => e.id === id), model.visibleParameterDefinitions(l)), most = (start, device) => modes(start, device).map(([, l]) => l).reduce((a, b) => defsOf(b, device).length > defsOf(a, device).length ? b : a);
+    const jobs = [...kinds.map(kind => ['src', most(model.createLayer(kind), 'src'), kind]), ...model.FINISH_EFFECTS.map(e => [e.id, most(add(model.createLayer('surface'), e.id), e.id), e.label])].filter((_, i) => i % parts === part)
+      .flatMap(([device, layer, name]) => [0, 6].map(n => ({ device, name: `${name}, ${n} more effects`, layer: ['mirror', 'led', 'vhs', 'crt', 'print', 'glow'].filter(id => id !== device).slice(0, n).reduce(add, layer) })));
+    for (const [w, h] of [[960, 640], [1280, 720], [1512, 860], [1920, 1080]]) {
+      await size(w, h);
+      if (process.argv[4] && !process.argv[4].split(',').includes(String(w))) continue;
+      const seen = await page.evaluate(async jobs => {
+        const frames = async n => { while (n--) await new Promise(requestAnimationFrame); }, list = []; let i = 0;
+        for (const { device, name, layer } of jobs) {
+          window.__studioTest.studioDraft.edit(p => ({ ...p, layers: [{ ...layer, /* Only the rack is looked at. */ visible: false, id: `whole${innerWidth}-${i++}` }] })); await frames(2);
+          const at = () => document.querySelector(`#device-rack [data-device="${device}"]`);
+          if (at().classList.contains('strip')) { at().querySelector('.rk-name').click(); await frames(2); }
+          at().querySelector('.rk-more')?.click(); await frames(3);
+          const rack = document.querySelector('#device-rack').getBoundingClientRect(), box = at().getBoundingClientRect(), row = at().querySelector('.rl-more');
+          const out = [...at().querySelectorAll('.rl-row, .rl-amount, .rl-options :is(input, select, button, summary, img), .rk-face')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > box.right + 1 || b.left < box.left || b.bottom > rack.bottom + 1); }).map(e => e.dataset.key ?? e.getAttribute('aria-label') ?? e.className);
+          list.push({ name, over: row ? row.scrollWidth - row.clientWidth : 0, out, high: Math.round(rack.height), least: Math.min(999, ...[...at().querySelectorAll('.rl-col')].map(c => Math.round(c.offsetWidth))), picture: Math.round(rack.top) });
+        }
+        return list;
+      }, jobs);
+      // In the smallest window there is, the few largest instruments still run on a little.
+      const past = seen.filter(s => s.over > 1).map(s => `${s.name} (${s.over})`); if (w === 960) { if (past.length) console.log(`960: to scroll in the smallest window: ${past.join(', ')}`); assert.ok(past.length < 16 / parts + 2, 'too many to scroll at 960'); continue; }
+      for (const s of seen) if (s.over > 1 || s.out.length || s.least < 132) bad.push(`${w}: ${s.name}: ${s.over} px to scroll, out of view [${s.out}], columns of ${s.least}`);
+      const highs = new Map(); for (const s of seen) highs.set(s.high, [...highs.get(s.high) ?? [], s.name]);
+      console.log(`${w} × ${h}: rack ` + [...highs].sort(([a], [b]) => a - b).map(([high, names]) => `${high} (${names.length}${names.length < 4 ? `: ${names.join('; ')}` : ''})`).join(', '));
+    }
   }
   const check = async (name, run) => { try { await run(); } catch (e) { bad.push(`${name}: ${String(e.message).split('\n').slice(0, 4).join(' | ')}`); await page.screenshot({ path: `${out}/fail-${bad.length}.png` }); await page.mouse.up(); await page.keyboard.press('Escape'); } };
   const row = (key, device = 'src') => page.locator(`#device-rack [data-device="${device}"] [data-key="${key}"]`), now = async key => (await rack.layer()).params[key], undo = async () => { await page.keyboard.press('Meta+z'); await page.waitForTimeout(80); };
