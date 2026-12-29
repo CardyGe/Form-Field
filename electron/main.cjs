@@ -284,6 +284,8 @@ function createWindow() {
   if (!session.protocol.isProtocolHandled('formfield-video')) session.protocol.handle('formfield-video', request => videoFiles.handle(request));
   session.setPermissionRequestHandler((contents, permission, callback, details) => callback(live.allowPermission(permission, details, ours(contents), studioPermission(contents, permission, details))));
   session.setPermissionCheckHandler((contents, permission, _origin, details) => live.allowPermissionCheck(permission, details, ours(contents), studioPermission(contents, permission, details)));
+  // What this Mac is playing, as a sound input. macOS itself asks the operator the first time.
+  session.setDisplayMediaRequestHandler((request, callback) => callback(live.displayMedia(request, !!window && !window.isDestroyed() && request.frame === window.webContents.mainFrame)));
   const csp = ["default-src 'self'", `script-src 'self' 'wasm-unsafe-eval'${devURL ? " 'unsafe-inline'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob: formfield-video:", "font-src 'self' data:", `connect-src 'self' formfield-video:${devURL ? ` ${devURL} ${devURL.replace(/^http/, 'ws')}` : ''}`, "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "frame-src 'none'"].join('; ');
   session.webRequest.onHeadersReceived((details, callback) => callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } }));
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

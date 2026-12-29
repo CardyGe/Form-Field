@@ -244,6 +244,8 @@ export interface LiveBridge {
   saveSettings(settings: LiveSettings): Promise<void>;
   cameraAccess(): Promise<'granted' | 'refused'>;
   microphoneAccess(): Promise<'granted' | 'refused'>;
+  /** Lets the page ask for what this Mac is playing, without a click. */
+  computerSound(): Promise<void>;
   displays(): Promise<{ id: number; label: string; primary: boolean }[]>;
   openOutput(displayId: number): Promise<void>;
   closeOutput(): Promise<void>;

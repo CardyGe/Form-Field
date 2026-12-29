@@ -4,6 +4,12 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const live = require('./live.cjs');
 
+test('the computer’s sound: only for the studio window, only sound', () => {
+  assert.equal(live.allowPermission('display-capture', {}, true, true), true);
+  assert.deepEqual(live.displayMedia({ audioRequested: true, videoRequested: false }, true), { audio: 'loopback' });
+  assert.deepEqual(live.displayMedia({ audioRequested: true, videoRequested: true }, true), {}, 'never the screen');
+  assert.deepEqual(live.displayMedia({ audioRequested: true, videoRequested: false }, false), {}, 'not an output window');
+});
 test('only our windows may use the camera, and only its video', () => {
   assert.equal(live.allowPermission('media', { mediaTypes: ['video'] }, true), true);
   assert.equal(live.allowPermission('media', { mediaTypes: ['video', 'audio'] }, true), false);

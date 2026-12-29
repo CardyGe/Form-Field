@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bandEnergies, AutoGain } from '../src/react/features';
-import { BeatDetector } from '../src/react/beat';
+import { HitDetector } from '../src/react/beat';
 import { TempoClock } from '../src/react/tempo';
 import { evaluate, fire, smooth, type Link, type Trigger } from '../src/react/links';
 import { acceptSignals } from '../src/react/signals';
@@ -29,24 +29,16 @@ test('auto-gain brings a steady sound to full scale, and does not lift silence a
   assert.ok(h.update(0.2, 1 / 60) < 0.3);
 });
 
-test('a kick drum at 120 BPM is found, beat by beat, and its tempo read', () => {
-  const d = new BeatDetector();
-  let onsets = 0;
-  for (let f = 0; f < 60 * 8; f++) {
-    const t = f / 60, sinceBeat = t % 0.5;
-    const bass = 0.05 + (sinceBeat < 1 / 30 ? 1 : 0.9 * Math.exp(-sinceBeat * 12));
-    if (d.update(bass, t).onset) onsets++;
+test('a steady hum and a hiss are no hits, and each hit counts once', () => {
+  const hum = new HitDetector(0.2), hits = new HitDetector(0.2);
+  for (let i = 0; i < 1000; i++) {
+    hum.update(0.05 + 0.03 * Math.random(), i / 100);
+    // A hit's rise lasts a few hops.
+    hits.update(i % 50 < 3 ? 1 - 0.3 * (i % 50) : 0.05 * Math.random(), i / 100);
   }
-  const s = d.state(8);
-  assert.ok(onsets >= 14 && onsets <= 17, `${onsets} beats in 8 s`);
-  assert.ok(Math.abs(s.bpm! - 120) < 2, `tempo ${s.bpm}`);
-});
-
-test('steady hum is not a beat', () => {
-  const d = new BeatDetector();
-  let onsets = 0;
-  for (let f = 0; f < 600; f++) if (d.update(0.4 + 0.01 * Math.sin(f), f / 60).onset) onsets++;
-  assert.ok(onsets <= 1, `${onsets} beats from a hum`);
+  assert.equal(hum.count, 0);
+  assert.equal(hits.count, 19); // the first one falls before it has listened long enough
+  assert.ok(hits.pulse(9.5) > 0.95 && hits.pulse(9.95) < 0.06);
 });
 
 test('tap tempo: four taps half a second apart give 120 BPM, starting the beat on the tap', () => {
@@ -140,9 +132,3 @@ test('review fixes: a new tempo source carries the beat on; clock while stopped 
   assert.equal(m.advance(2).beat, 2, 'continue carries on from 1');
 });
 
-test('review fixes: room noise after silence is not a beat', () => {
-  const d = new BeatDetector();
-  let onsets = 0;
-  for (let f = 0; f < 600; f++) if (d.update(f < 300 ? 0 : 0.0005 * Math.random(), f / 60).onset) onsets++;
-  assert.equal(onsets, 0);
-});
