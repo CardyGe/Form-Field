@@ -2,7 +2,7 @@
    --dev is the device's colour: its name stands on it, and the filled part of a line or an arc and the number in the hand wear it. */
 @layer shell {
   .rl-rack {
-    position: relative; z-index: 6; flex: none; display: flex; gap: 4px; min-width: 0; padding: 4px 0 0; background: var(--rl-ground); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+    position: relative; z-index: 6; flex: none; display: flex; gap: 4px; height: 248px; min-width: 0; padding: 4px 0 0; background: var(--rl-ground); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .clip-foot > .rl-rack { flex: 1; }
   .rl-rack button { font-family: inherit; }
   .rl-rack :is(button, .rk-dial):focus-visible { outline-offset: -2px; }
@@ -117,7 +117,7 @@
   .rl-rack .rk-box { width: 276px; flex-direction: column; padding: 0; }
   .rl-rack .rk-box > * { flex-shrink: 0; min-width: 276px; box-sizing: border-box; }
   /* A device with its every setting on show took its place. */
-  .rl-rack.alone :is(.rl:not(.wide), .rl-add) { width: 0 !important; margin-right: -4px; visibility: hidden; }
+  .rl-rack.alone :is(.rl:not(.wide), .rl-add) { width: 0 !important; margin-right: -4px; overflow: hidden; visibility: hidden; }
   .rl-rack.alone > .rl-effects:not(:has(> .wide)) { margin-right: -4px; }
   /* Those to its right give up the gap before them, so the right edge stands still. */
   .rl-rack.alone :is(.rl.wide, .rl-effects:has(> .wide)) ~ :is(.rl, .rl-add, .rl-effects) { margin: 0 0 0 -4px; }

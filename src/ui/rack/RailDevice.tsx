@@ -32,7 +32,7 @@ export interface RailDeviceProps {
   id: DeviceId; name: string; layer: Layer; sets: DialSets; effect?: FinishEffect;
   /** What stands here whatever is open, and what waits behind All, in columns. */ columns: readonly Column[]; waiting: readonly (readonly Waiting[])[]; /** And under those columns, one by one. */ under?: readonly (readonly Waiting[])[];
   /** How many of each show now: an effect may have room for its first column alone. */ shown: number; extra: number; face: boolean; picture?: Face; /** What it has besides sliders stands beside them already. */ besides?: boolean;
-  /** What changes now slides. */ glide: boolean; open: boolean; all: boolean; /** The width of a column, and of the whole device. */ column: number; width: number;
+  /** What changes now slides. */ glide: boolean; open: boolean; all: boolean; /** The width of a column, and of the whole device. */ column: number; width: number; /** How many settings high the rack is, or will be once it has grown. */ high: number;
   selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean; carried: number | null;
   /** What it has besides sliders, drawn by its own panels. */ children: ReactNode; /** One of those is in use. */ optionsOn?: boolean;
   amount?: { d: ParameterDefinition; usual: number };
@@ -46,7 +46,7 @@ export const FACE = RAIL.least;
 const SOMETHING = 'input, button, select, textarea, p, img';
 
 export function RailDevice(props: RailDeviceProps) {
-  const { id, name, layer, sets, effect, columns, waiting, under = [], shown, extra, face, picture, besides = false, glide, open, all, column, width, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onWide, onAssign, onGrab, onNudge, onMenu } = props;
+  const { id, name, layer, sets, effect, columns, waiting, under = [], shown, extra, face, picture, besides = false, glide, open, all, column, width, high, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onWide, onAssign, onGrab, onNudge, onMenu } = props;
   const defs = deviceDefinitions(layer, id), byKey = useMemo(() => new Map(defs.map(d => [d.key, d])), [layer.kind, defs.map(d => d.key).join()]), meridian = id === 'src' && layer.kind === 'meridian', src = id === 'src';
   const slots = useRef(new Map<string, HTMLElement>()), [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set());
   const slot = useCallback((key: string) => { let el = slots.current.get(key); if (!el) { el = document.createElement('div'); el.className = 'rl-slot'; slots.current.set(key, el); } return el; }, []);
@@ -100,8 +100,9 @@ export function RailDevice(props: RailDeviceProps) {
     const fit = () => {
       const style = getComputedStyle(el), edge = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), narrow = `${besides && !all ? column : parseFloat(style.columnWidth) + edge + 1}px`;
       const run = () => { el.style.width = narrow; return el.scrollWidth > el.clientWidth + 1 ? Math.ceil(el.scrollWidth + edge / 2) + 2 : el.offsetWidth; };
-      const wide = run();
-      if (all) { const widths: number[] = []; for (let rows = ROWS; rows <= mostRows(window.innerHeight); rows++) { el.style.height = `${RAIL.height + (rows - ROWS) * RAIL.row}px`; widths.push(run()); } el.style.height = ''; tell.current(el.querySelector(SOMETHING) ? widths : []); }
+      let wide = 0;
+      if (!all) wide = run();
+      else { const widths: number[] = []; for (let rows = ROWS; rows <= mostRows(window.innerHeight); rows++) { el.style.height = `${RAIL.height + (rows - ROWS) * RAIL.row}px`; widths.push(run()); } el.style.height = ''; wide = widths[high - ROWS] ?? widths.at(-1)!; tell.current(el.querySelector(SOMETHING) ? widths : []); }
       el.style.width = `${besides && !all ? column : wide}px`; setAcross(now => Math.abs(now - wide) < 1 ? now : wide);
     };
     fit();
@@ -109,7 +110,7 @@ export function RailDevice(props: RailDeviceProps) {
     // What comes and goes in the panel, as Meridian's groups do. Not on every render: measuring then slows a drag.
     const grown = new MutationObserver(fit); grown.observe(el, { childList: true, subtree: true });
     return () => { seen.disconnect(); grown.disconnect(); };
-  }, [all, besides, column, has, layer.kind]);
+  }, [all, besides, column, has, high, layer.kind]);
   // What only All has, whether it is open or not. Meridian's panel has the rest of its settings.
   const hidden = open ? meridian ? defs.map(d => d.key).filter(key => !mine.has(key)) : [...columns.slice(shown).flatMap(c => c.places.flatMap(p => p.keys)), ...waiting.slice(extra).flatMap(c => c.flatMap(g => g.keys))] : [];
   const changed = optionsOn || hidden.some(key => moves(layer, key) || !isUsual(layer, key, readSetting(layer, id, key)));

@@ -181,12 +181,17 @@ try {
         await size(width, width === 1280 ? 720 : 900); await put(fresh(model.createLayer('meridian'))); const src = page.locator('#device-rack [data-device="src"]'); await src.locator('.rk-more').click(); await page.waitForTimeout(80); assert.equal(await spills('src'), 0);
         await src.locator('.m-deep > summary').click(); await src.locator('.m-group-toggle').first().click(); await page.waitForTimeout(150); assert.equal(await spills('src'), 0);
         const deep = src.locator('.m-group-body').first(); await deep.scrollIntoViewIfNeeded(); assert.ok(await deep.locator('.parameter, .stacked-label').count() > 3); assert.ok(await deep.isVisible());
-        const layer = page.locator('#device-rack [data-device="layer"]'); await layer.locator('.rk-name').click(); await layer.locator('.rk-more').click(); await page.waitForTimeout(80); assert.equal(await spills('layer'), 0);
+        await src.locator('.rk-more').click(); await page.waitForTimeout(80); const layer = page.locator('#device-rack [data-device="layer"]'); await layer.locator('.rk-name').click(); await layer.locator('.rk-more').click(); await page.waitForTimeout(80); assert.equal(await spills('layer'), 0);
       }
     });
+    await check('assigning with everything open: the dials come back and stay, and every setting is still in sight', async () => {
+      await size(1512, 860); await put(fresh(model.createLayer('orbital'))); await page.locator('[data-device="src"] .rk-more').click(); await page.waitForTimeout(80); const box = page.locator('.rk-box'); assert.ok(!await box.isVisible(), 'the dials made room');
+      await row('orbitCount').click({ button: 'right' }); await page.getByRole('menuitem', { name: /dial/ }).first().click(); await page.waitForTimeout(120); assert.ok(await box.isVisible() && await box.evaluate(e => e.offsetWidth === 276)); const more = page.locator('[data-device="src"] .rl-more'); assert.ok(await more.evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'it scrolls'); await page.screenshot({ path: `${out}/assign.png` }); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(80); assert.ok(await box.isVisible()); assert.equal(await page.locator('#device-rack').evaluate(e => e.offsetHeight), 248); await size(1512, 900);
+    });
+    // Only the smallest window has too little room for these.
     await check('a scrolled All stands still under the hand', async () => {
-      await size(1280, 720);
-      for (const kind of ['meridian', 'orbital', 'morphogen']) {
+      await size(960, 640);
+      for (const kind of ['meridian', 'orbital']) {
         await put(fresh(model.createLayer(kind))); const src = page.locator('#device-rack [data-device="src"]'), more = src.locator('.rl-more'); await src.locator('.rk-more').click();
         if (kind === 'meridian') { await src.locator('.m-deep > summary').click(); await src.locator('.m-group-toggle').nth(4).click(); } await page.waitForTimeout(150);
         await more.locator('input[type=range]:not(:disabled)').last().evaluate(e => e.scrollIntoView({ inline: 'center', block: 'nearest' })); await page.waitForTimeout(80);
@@ -198,7 +203,7 @@ try {
       await size(1512, 900);
     });
     await check('the wheel moves an open All sideways', async () => {
-      await put(fresh(model.createLayer('morphogen'))); await size(1280, 720); await page.locator('[data-device="src"] .rk-more').click(); const more = page.locator('[data-device="src"] .rl-more'), b = await more.boundingBox(); await page.mouse.move(b.x + 40, b.y + 60); await page.mouse.wheel(0, 200); await page.waitForTimeout(150); assert.ok(await more.evaluate(e => e.scrollLeft) > 50); await size(1512, 900);
+      await put(fresh(model.createLayer('orbital'))); await size(960, 640); await page.locator('[data-device="src"] .rk-more').click(); const more = page.locator('[data-device="src"] .rl-more'), b = await more.boundingBox(); await page.mouse.move(b.x + 40, b.y + 60); await page.mouse.wheel(0, 200); await page.waitForTimeout(150); assert.ok(await more.evaluate(e => e.scrollLeft) > 50); await size(1512, 900);
     });
     await check('a setting that moves by itself: its stretch goes along with the hand', async () => {
       const l = fresh(model.createLayer('cathedral')), key = 'naveWide', d = model.deviceDefinitions(l, 'src').find(d => d.key === key), at = d.min + (d.max - d.min) * .4; await put({ ...l, params: { ...l.params, [key]: at }, modulations: { [key]: { kind: 'sine', cycles: 1, phase: 0, amount: .2, range: { min: d.min + (d.max - d.min) * .3, max: d.min + (d.max - d.min) * .5 } } } });
@@ -222,7 +227,7 @@ try {
         for (const el of rack.querySelectorAll('button, .rl-row, .rk-dial')) { const b = el.getBoundingClientRect(); if (b.width && (b.width < 28 || b.height < 28) && !el.closest('.rl-options, .rl-palettes, .rl-marks') && !el.matches('.cell-pick')) out.add(`${el.className || el.textContent} is ${Math.round(b.width)} × ${Math.round(b.height)}`); }
         return [...out];
       });
-      for (const [state, act] of [['', null], ['All', () => page.locator('[data-device="src"] .rk-more').click()], ['Assign', () => page.getByRole('button', { name: 'Assign' }).click()]]) { await act?.(); await page.waitForTimeout(80); for (const x of await weak()) bad.push(`${scheme} ${state}: ${x}`); }
+      for (const [state, act] of [['', null], ['All', () => page.locator('[data-device="src"] .rk-more').click()], ['Assign', async () => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Assign' }).click(); }]]) { await act?.(); await page.waitForTimeout(80); for (const x of await weak()) bad.push(`${scheme} ${state}: ${x}`); }
       await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.locator('#device-rack').screenshot({ path: `${out}/${scheme}.png` });
     }
   }
