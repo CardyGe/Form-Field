@@ -1023,7 +1023,7 @@ export default function App() {
         <button className="layer-panel-toggle" onClick={workspace.toggleLayers} title={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'} aria-label={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'}><Icon name={workspace.layersExpanded ? 'down' : 'up'} size={14}/></button>
       </aside>
       <Transport project={project} phase={phase} playing={playing} onPlaying={() => {if(isEvolving(project)&&phase.current>=TAU){phase.current=0;setPlaying(true);}else setPlaying(v=>!v);}} onDuration={n => edit(p => ({ ...p, duration: n }))}>
-        {!rackShown && <button className="variation-button" title="A new look for this instrument" disabled={!selected} onClick={() => { if (selected) vary(selected.id); }}><Icon name="shuffle" size={14} />Vary</button>}
+        {!rackShown && <button className="variation-button" aria-label={selected ? `Vary ${selected.name}` : "Vary"} title="A new look for this instrument" disabled={!selected} onClick={() => { if (selected) vary(selected.id); }}><Icon name="shuffle" size={14} />Vary</button>}
         {tight && <div className="view-tools">{undoButtons}{viewButtons}</div>}
       </Transport>
     </section>

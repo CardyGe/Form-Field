@@ -295,8 +295,8 @@
   .vb-in > header > button { height: 28px; min-height: 28px; padding: 0 7px; border: 0; border-radius: 0; background: none; color: inherit; font-size: 12px; font-weight: 500; }
   .vb-in > header > .vb-title { flex: 1; min-width: 0; padding-left: 10px; overflow: hidden; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .vb-in > header > .vb-wide { flex: none; width: 26px; padding: 0; display: grid; place-items: center; } .vb-in > header > button:disabled { opacity: .45; }
-  .vb-in > header > button:hover:not(:disabled) { background: color-mix(in oklab, currentColor 16%, transparent); }
-  .vb-in > header > .vb-limits[aria-pressed="true"] { background: #0c0b0a; color: var(--lit); } .vb-wide[aria-pressed="true"] svg { rotate: 180deg; }
+  .vb-in > header > button:hover:not(:disabled, .vb-limits[aria-pressed="true"]) { background: color-mix(in oklab, currentColor 16%, transparent); }
+  .vb-in > header > .vb-limits[aria-pressed="true"] { background: #0c0b0a; color: var(--dev); } .vb-wide[aria-pressed="true"] svg { rotate: 180deg; }
   .vb-body { flex: 1; min-height: 0; display: flex; } .vb-main { flex: none; width: 172px; display: flex; flex-direction: column; padding: 4px 10px 10px; }
   .vb-more { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 10px; border-left: 1px solid var(--rl-ground); } .vb-more > h4 { flex: none; margin: 0; height: 26px; font: 600 12px/28px var(--ff-font); } .vb-more > div { flex: 1; min-height: 0; margin-right: -10px; padding-right: 10px; overflow: hidden auto; scrollbar-width: none; }
   .vb .rl-row { flex: none; } .vb .rl-row > output { flex: none; padding-left: 4px; color: var(--ff-text); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -304,7 +304,7 @@
   .vb-auto > button { min-width: 20px; height: 24px; min-height: 24px; padding: 0 5px; border: 0; border-radius: 3px; background: none; color: var(--rl-name); font-size: 12px; } .vb-auto > button:hover:not(:disabled) { color: var(--ff-text); } .vb-auto > button[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); font-weight: 600; }
   .vb-steps { flex: none; display: flex; align-items: center; height: 36px; margin: auto -4px 0; } .vb-steps > button { display: grid; place-items: center; width: 32px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--ff-text); } .vb-steps > button:disabled { opacity: .25; }
   .vb-steps > .vb-count { flex: 1; color: var(--rl-name); font-size: 12px; font-variant-numeric: tabular-nums; } .vb-steps > button:not(:disabled):hover, .vb-count[aria-expanded="true"] { background: var(--rl-edge); color: var(--ff-text); }
-  .rl-rack .vb-go { position: relative; flex: none; height: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--lit); color: #0c0b0a; font-size: 15px; font-weight: 700; } .vb-go:hover:not(:disabled) { filter: brightness(1.07); } .vb-go:active:not(:disabled) { filter: brightness(.9); }
+  .rl-rack .vb-go { position: relative; flex: none; height: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--dev, var(--ff-text)); color: #0c0b0a; font-size: 15px; font-weight: 700; } .vb-go:hover:not(:disabled) { filter: brightness(1.07); } .vb-go:active:not(:disabled) { filter: brightness(.9); }
   .rl-rack .vb-go:disabled { background: var(--rl-edge); color: var(--rl-name); font-size: 12px; font-weight: 500; }
   .vb-go > i, .vb-short > i { position: absolute; inset: auto 0 0; height: 4px; background: currentColor; opacity: .6; scale: var(--p, 0) 1; transform-origin: left; }
   .rl.vb.strip > header > .vb-short { position: relative; height: 44px; } .rl.vb.strip > header > .vb-short:disabled { opacity: .4; }

@@ -78,7 +78,7 @@ const seedNow = () => crypto.getRandomValues(new Uint32Array(1))[0];
 export function layerSubject({ place, scope, layer, device, edit, held }: VaryLayer): Subject {
   const name = setName(layer, device), palette = (l: Layer) => l.palette.join();
   const go = (next: Layer, ms: number, merge?: string) => {
-    const glide = glideBetween(glidedLayer(layer, performance.now()), next, device, ms);
+    const glide = glideBetween(glidedLayer(layer, performance.now(), true), next, device, ms);
     // Ahead of the look itself, here and in the projector's windows; the main process drops it where none is open.
     if (glide) { startGlide(glide); const message = { type: 'glide', glide } as const; window.studio?.map?.send(message); window.studio?.mix?.send(message); window.studio?.live?.send(message); }
     const params = Object.fromEntries(Object.entries(next.params).filter(([key, value]) => layer.params[key] !== value)), colours = palette(next) !== palette(layer);

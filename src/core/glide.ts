@@ -34,21 +34,22 @@ export const gliding = (project: Project): boolean => runs.length > 0 && project
 /** How far a device's glide is, 0 to 1. Null: it has none. */
 export function glideAt(layer: string, part: string, now = performance.now()): number | null {
   const run = runs.find(r => r.layer === layer && r.part === part);
-  return run ? run.at === null ? 0 : Math.min(1, (now - run.at) / run.ms) : null;
+  return run ? Math.min(1, (now - (run.at ?? run.made)) / run.ms) : null;
 }
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((c, i) => c.toLowerCase() === b[i].toLowerCase());
 const mix = (a: string, b: string, n: number) => '#' + [1, 3, 5].map(i => { const from = parseInt(a.slice(i, i + 2), 16); return Math.round(from + (parseInt(b.slice(i, i + 2), 16) - from) * n).toString(16).padStart(2, '0'); }).join('');
 
-/** The layer as the picture has it at this moment. */
-export function glidedLayer(layer: Layer, now: number): Layer {
+/** The layer as the picture has it at this moment. Drawing it starts the clock of a glide; `asked` only reads, and one no picture here
+ *  has drawn yet (Camera's, while its output is open) counts from the press. */
+export function glidedLayer(layer: Layer, now: number, asked = false): Layer {
   let next = layer;
   for (const run of runs) {
     if (run.layer !== layer.id) continue;
     const keys = Object.keys(run.params).filter(key => Math.abs((layer.params[key] ?? NaN) - run.params[key][1]) < 1e-6), colours = !!run.palette && same(layer.palette, run.palette[1]);
     if (!keys.length && !colours) continue;
-    run.at ??= now;
-    const p = Math.max(0, (now - run.at) / run.ms);
+    if (!asked) run.at ??= now;
+    const p = Math.max(0, (now - (run.at ?? run.made)) / run.ms);
     if (p >= 1) continue;
     const eased = p * p * (3 - 2 * p), params = { ...next.params };
     for (const key of keys) { const [from, to] = run.params[key]; params[key] = run.cut.includes(key) ? p < .5 ? from : to : from + (to - from) * eased; }

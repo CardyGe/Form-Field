@@ -205,7 +205,7 @@ try {
   await page.getByRole('group',{name:'Size motion',exact:true}).getByRole('button',{name:'Off',exact:true}).click();await saved(p=>!p.layers[0].modulations['transform.scale']);
   await effectsTab(page).click();await openFinish(page,'Tone');
   const gamma=page.getByLabel('Midtone gamma value',{exact:true});
-  const before=await state();await gamma.fill('44.6667');await gamma.press('Enter');
+  const before=await saved(p=>p.layers[0].rack?.tone);await gamma.fill('44.6667');await gamma.press('Enter');
   await saved(p=>p.layers[0].params.toneGamma.toFixed(3)==='1.170');
   await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>JSON.stringify(p)===JSON.stringify(before));
   await page.getByRole('button',{name:'Shape',exact:true}).click();

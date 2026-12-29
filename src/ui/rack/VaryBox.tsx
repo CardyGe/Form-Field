@@ -65,12 +65,12 @@ export function VaryBox({ subject, name, accent, picture, width, folded, wide, l
   const go = (at: number) => { if (!subject || !now || at < 0 || at >= now.list.length) return; start(0); pickLook(subject, at); setRuns(n => n + 1); };
 
   const title = subject ? `Vary ${name}` : 'Vary', style = { width, '--dev': subject ? accent : undefined } as CSSProperties;
-  const button = (children: ReactNode, className: string) => <button ref={line} type="button" className={className} aria-label={title} title={subject ? `A new look for ${name}` : 'Nothing to vary here'} disabled={!subject} onClick={() => vary()}>{children}<i aria-hidden="true" /></button>;
+  const button = (children: ReactNode, className: string) => <button ref={line} type="button" className={className} aria-label={subject ? title : 'Nothing to vary'} title={subject ? `A new look for ${name}` : 'Nothing to vary here'} disabled={!subject} onClick={() => vary()}>{children}<i aria-hidden="true" /></button>;
   if (folded) return <section className="rl vb strip" aria-label="Vary" style={style}><header>
     <button type="button" className="rk-name" aria-expanded={false} title={`${title} · Press to open`} onClick={() => onFold(false)}><span>{title}</span></button>{button(<Icon name="shuffle" size={15} />, 'vb-short')}</header></section>;
   const count = now ? `${now.at + 1} of ${now.list.length}` : '0 of 0', hold = subject && (holds[subject.name] ?? holdOf(subject.name));
   return <section className={`rl vb open${wide ? ' wide' : ''}`} aria-label="Vary" style={style}><div className="vb-in">
-    <header><button type="button" className="vb-title" aria-expanded title={`${title} · Press to fold`} onClick={() => onFold(true)}>{title}</button>
+    <header><button type="button" className="vb-title" aria-expanded aria-label={`Fold ${title}`} title={`${title} · Press to fold`} onClick={() => onFold(true)}>{title}</button>
       <button type="button" className="vb-limits" aria-pressed={limits} disabled={!subject?.rows} title={!subject || subject.rows ? 'Limits: drag the ends of a setting to say where it may go · press a setting to lock it · double-click to free it' : 'A Camera look has no limits. Turn a setting down in How much to leave it alone'} onClick={() => onLimits(!limits)}>Limits</button>
       <button type="button" className="vb-wide" aria-pressed={wide} disabled={!subject} aria-label="How much each part varies" title={wide ? 'Show less' : 'How much each part varies'} onClick={() => onWide(!wide)}><Icon name="expand" size={14} /></button></header>
     <div className="vb-body"><div className="vb-main">

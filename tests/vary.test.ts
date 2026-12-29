@@ -5,7 +5,7 @@ import { FINISH_EFFECTS, addFinishEffect, finishAmount, muteFinishEffect } from 
 import { NO_HOLD, glideBetween, lookOf, partOf, partsOf, sameLook, varied, varyDevice, varyDials, wearLook, type Hold } from '../src/rack/vary';
 import { readVary, settled } from '../src/ui/rack/vary-store';
 import { deviceDefinitions, deviceOfKey } from '../src/rack/dials';
-import { acceptGlide, glided, glideAt, gliding, startGlide } from '../src/core/glide';
+import { acceptGlide, glided, glidedLayer, glideAt, gliding, startGlide } from '../src/core/glide';
 import type { Layer, LayerKind } from '../src/shared/types';
 
 const KINDS = [...new Set(PRESETS.map(p => p.kind))] as LayerKind[];
@@ -104,6 +104,8 @@ test('a glide starts at the first frame of the new look, ends on it, and lets go
   const mirrored = withEffect(next, 'mirror'), both = varyDevice(mirrored, 'mirror', 1, NO_HOLD, 3), second = glideBetween(mirrored, both, 'mirror', 500)!;
   startGlide(glide, 0); startGlide(second, 0);
   const p = { ...after, layers: [both] }; glided(p, 0); assert.ok(glided(p, 600).layers[0].params[key] !== to); assert.equal(glideAt('g1', 'mirror', 600), null); assert.equal(glideAt('g1', 'src', 500), .5);
+  // One no picture here draws (Camera's, while its output is open) still counts from the press.
+  startGlide(glide, 0); assert.equal(glidedLayer(next, 0, true).params[key], glide.params[key][0]); assert.equal(glidedLayer(next, glide.ms, true), next);
   for (const bad of [null, {}, { ...glide, ms: 1e9 }, { ...glide, params: { a: [1] } }, { ...glide, params: { a: [1, 'x'] } }, { ...glide, palette: [['red'], ['blue']] }]) assert.equal(acceptGlide(bad), false);
 });
 

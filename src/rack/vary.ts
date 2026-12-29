@@ -108,7 +108,7 @@ export function varyDevice(layer: Layer, device: DeviceId, amount: number, hold:
 export function glideBetween(shown: Layer, next: Layer, part: string, ms: number): Glide | null {
   const defs = new Map([...readParameterDefinitions(next.kind), ...visibleParameterDefinitions(next)].map(d => [d.key, d])), params: Glide['params'] = {}, cut: string[] = [];
   for (const [key, to] of Object.entries(next.params)) {
-    const d = defs.get(key), from = shown.params[key];
+    const d = defs.get(key), from = shown.params[key] ?? d?.default;
     if (!d || from === undefined || from === to || !canDial(d)) continue;
     params[key] = [from, to];
     if (isChoice(d)) cut.push(key);

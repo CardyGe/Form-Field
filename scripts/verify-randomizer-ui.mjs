@@ -18,7 +18,7 @@ const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.STUDIO_DEV
 const app=await electron.launch({args:[path.join(out,'main.cjs')],env}),page=await app.firstWindow(),errors=[],checks=[];
 page.on('pageerror',e=>errors.push(String(e)));page.on('console',x=>{if(x.type()==='error')errors.push(x.text());});
 page.setDefaultTimeout(20000);
-async function saved(predicate){for(let i=0;i<100;i++){const p=await page.evaluate(()=>window.studio.loadAutosave());if(p&&predicate(p))return p;await page.waitForTimeout(100);}throw Error('Autosave predicate timed out');}
+async function saved(predicate){for(let i=0;i<100;i++){const p=await page.evaluate(()=>window.studio.loadAutosave());if(p&&predicate(p))return p;await page.waitForTimeout(100);}throw Error('Autosave predicate timed out '+predicate);}
 const vary=page.locator('.variation-button');
 try {
  await page.getByText('Export engine ready',{exact:true}).waitFor();
@@ -50,7 +50,7 @@ try {
   assert.equal(b.layers.length,1);assert.equal(b.layers[0].kind,kind);
   console.log('Verified randomizer '+kind);
   await effectsTab(page).click();await openFinish(page,'Tone');
-  const beforeFinish=await page.evaluate(()=>window.studio.loadAutosave());
+  const beforeFinish=await saved(p=>p.layers[0].rack?.tone);
   await page.getByLabel('Midtone gamma value',{exact:true}).fill('50');await page.getByLabel('Midtone gamma value',{exact:true}).press('Tab');
   await saved(p=>p.layers[0].params.toneGamma===1.25);
   await page.getByRole('slider',{name:'Midtone gamma',exact:true}).dblclick();await saved(p=>p.layers[0].params.toneGamma===1);
