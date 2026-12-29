@@ -275,4 +275,41 @@
   .rl-add > button { flex: 1; display: grid; place-items: center; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: var(--rl-edge); color: var(--rl-name); touch-action: none; }
   .rl-add > .rk-new { flex: 3; border: 1px dashed var(--rl-track); background: none; }
   .rl-add > button:hover:not(:disabled) { color: var(--ff-text); } .rl-add > button:disabled { opacity: .5; }
+
+  /* ---- Vary: its box at the end, and what a hand has said to it on the rows ---- */
+  .rl-lock { position: relative; z-index: 4; flex: none; display: grid; place-items: center; width: 20px; height: 28px; min-height: 0; margin: -6px -4px 0 2px; padding: 0; border: 0; background: none; color: var(--lit); }
+  .rl-slot:has(> .rl-palette) { position: relative; display: flex; } .rl-slot > .rl-palette { flex: 1; min-width: 0; } .rl-slot > .rl-lock { margin-top: 1px; }
+  .rl-col h4:has(> .rl-lock) { display: flex; justify-content: space-between; } .rl-col h4 > .rl-lock { width: 28px; margin: 0 -8px 0 0; } .rl-col h4 > .rl-lock[aria-pressed="false"] { color: var(--rl-name); } .rl-col h4 > .rl-lock:hover { color: var(--ff-text); }
+  .rl-choice:has(> .rl-lock)::after { display: none; } .rl-choice > output:has(+ select + .rl-lock) { padding-right: 0; }
+  .rl-limits { position: absolute; z-index: 1; inset: auto 0 3px; height: 10px; pointer-events: none; opacity: .6; }
+  .rl-limits > i { position: absolute; top: 0; bottom: 0; width: 5px; border: solid var(--ff-text); border-width: 1.5px 0 1.5px 1.5px; } .rl-limits > i + i { margin-left: -5px; border-width: 1.5px 1.5px 1.5px 0; }
+  .limiting .rl-limits { inset: auto 0 1px; height: 14px; opacity: 1; }
+  .rl-limit { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: none; cursor: pointer; touch-action: none; }
+  .rl-row > .rl-limit:not([aria-pressed="true"]):not(:disabled) { cursor: ew-resize; } .rl-choice > .rl-limit:not(:disabled), .rl-switch > .rl-limit:not(:disabled) { cursor: pointer !important; }
+  .rl-limit:hover:not(:disabled) { background: color-mix(in oklab, var(--ff-text) 8%, transparent); }
+  .rl-row:has(> .rl-limit:disabled) { opacity: .4; }
+
+  .vb { position: relative; overflow: visible !important; } .vb > header, .vb-in { overflow: hidden; border-radius: 4px; }
+  .vb-in { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .vb-in > header { flex: none; display: flex; height: 28px; background: var(--rl-edge); color: var(--ff-text); } .vb[style*="--dev"] > .vb-in > header { background: var(--spine); color: #0c0b0a; }
+  .vb-in > header > button { height: 28px; min-height: 28px; padding: 0 7px; border: 0; border-radius: 0; background: none; color: inherit; font-size: 12px; font-weight: 500; }
+  .vb-in > header > .vb-title { flex: 1; min-width: 0; padding-left: 10px; overflow: hidden; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  .vb-in > header > .vb-wide { flex: none; width: 26px; padding: 0; display: grid; place-items: center; } .vb-in > header > button:disabled { opacity: .45; }
+  .vb-in > header > button:hover:not(:disabled) { background: color-mix(in oklab, currentColor 16%, transparent); }
+  .vb-in > header > .vb-limits[aria-pressed="true"] { background: #0c0b0a; color: var(--lit); } .vb-wide[aria-pressed="true"] svg { rotate: 180deg; }
+  .vb-body { flex: 1; min-height: 0; display: flex; } .vb-main { flex: none; width: 172px; display: flex; flex-direction: column; padding: 4px 10px 10px; }
+  .vb-more { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 10px; border-left: 1px solid var(--rl-ground); } .vb-more > h4 { flex: none; margin: 0; height: 26px; font: 600 12px/28px var(--ff-font); } .vb-more > div { flex: 1; min-height: 0; margin-right: -10px; padding-right: 10px; overflow: hidden auto; scrollbar-width: none; }
+  .vb .rl-row { flex: none; } .vb .rl-row > output { flex: none; padding-left: 4px; color: var(--ff-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .vb-auto { display: flex; align-items: center; gap: 1px; height: 34px; color: var(--rl-name); } .vb-auto > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .vb-auto > button { min-width: 20px; height: 24px; min-height: 24px; padding: 0 5px; border: 0; border-radius: 3px; background: none; color: var(--rl-name); font-size: 12px; } .vb-auto > button:hover:not(:disabled) { color: var(--ff-text); } .vb-auto > button[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); font-weight: 600; }
+  .vb-steps { flex: none; display: flex; align-items: center; height: 36px; margin: auto -4px 0; } .vb-steps > button { display: grid; place-items: center; width: 32px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--ff-text); } .vb-steps > button:disabled { opacity: .25; }
+  .vb-steps > .vb-count { flex: 1; color: var(--rl-name); font-size: 12px; font-variant-numeric: tabular-nums; } .vb-steps > button:not(:disabled):hover, .vb-count[aria-expanded="true"] { background: var(--rl-edge); color: var(--ff-text); }
+  .rl-rack .vb-go { position: relative; flex: none; height: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--lit); color: #0c0b0a; font-size: 15px; font-weight: 700; } .vb-go:hover:not(:disabled) { filter: brightness(1.07); } .vb-go:active:not(:disabled) { filter: brightness(.9); }
+  .rl-rack .vb-go:disabled { background: var(--rl-edge); color: var(--rl-name); font-size: 12px; font-weight: 500; }
+  .vb-go > i, .vb-short > i { position: absolute; inset: auto 0 0; height: 4px; background: currentColor; opacity: .6; scale: var(--p, 0) 1; transform-origin: left; }
+  .rl.vb.strip > header > .vb-short { position: relative; height: 44px; } .rl.vb.strip > header > .vb-short:disabled { opacity: .4; }
+  .vb-menu { position: absolute; z-index: 9; right: 0; bottom: calc(100% + 8px); width: 172px; max-height: min(316px, 45vh); padding: 4px; overflow: hidden auto; overscroll-behavior: contain; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-panel); box-shadow: 0 10px 30px #000a; scrollbar-width: thin; }
+  .vb-menu > button { display: flex; align-items: center; gap: 10px; width: 100%; height: 64px; min-height: 0; padding: 4px; border: 0; border-radius: 3px; background: none; color: var(--rl-name); font-size: 12px; font-variant-numeric: tabular-nums; scroll-margin: 4px; } .vb-menu.plain > button { height: 28px; padding: 0 10px; }
+  .vb-menu > button:hover { background: var(--ff-hover); color: var(--ff-text); } .vb-menu > button[aria-checked="true"] { background: var(--ff-raised); color: var(--ff-text); font-weight: 600; }
+  .vb-menu :is(img, .vb-wait) { flex: none; width: 100px; height: 56px; border-radius: 2px; background: #000; object-fit: cover; }
 }

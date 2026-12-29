@@ -128,12 +128,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .preview-host { display: flex; align-items: center; justify-content: center; position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; border: 1px solid var(--ff-hover); border-radius: 3px; background: var(--ff-bg); }
 .preview-host.checker canvas:not(.tile-preview) { background-color: var(--ff-bg); background-image: conic-gradient(var(--ff-raised) 25%, transparent 0 50%, var(--ff-raised) 0 75%, transparent 0); background-size: 16px 16px; }
 .preview-host canvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-.variation-bar { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 8px; padding: 16px 24px; }
-.variation-label { color: var(--muted); font-size: 12px; }
-.lock-controls { display: flex; flex-wrap: wrap; gap: 4px; }
-.lock-controls button { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: 12px; text-transform: capitalize; }
-.lock-controls button { text-transform: capitalize; }
-.lock-controls button.locked { color: var(--ink); border-color: var(--ff-faint); background: var(--ff-hover); }
 .variation-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; padding: 4px 8px; margin-left: auto; border: 1px solid var(--ff-edge); border-radius: 4px; color: var(--ink); font-size: 12px; }
 .variation-button:hover { background: var(--raised); }
 .transport { display: flex; align-items: center; gap: 10px; flex-shrink: 0; height: 50px; min-height: 50px; padding: 7px 12px; border-top: 1px solid var(--line); background: var(--ff-bg); }
@@ -340,7 +334,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .layer-glyph { width: 21px; height: 28px; }
 .layers-expanded .layers-heading > div > svg { display: none; }
 .layers-expanded .layer-heading-label { color: var(--ink); font-weight: 600; }
-.variation-settings::backdrop { background: transparent; }
 .drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 5px 10px 5px 14px; }
 .drawer-heading > strong { font-size: 12px; font-weight: 600; }
 .instrument-list { display: flex; flex-direction: column; gap: 3px; }
@@ -348,16 +341,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .signature-thumbnail + .preset-swatches { display: none; }
 .library-empty { padding: 0 16px 16px; font-size: 12px; color: var(--muted); }
 .preset-filter { display: grid; grid-template-columns: 35px minmax(0,1fr); align-items: center; gap: 8px; margin: 0 0 8px; }
-.variation-actions { display: flex; align-items: center; gap: 3px; padding-left: 8px; border-left: 1px solid var(--line); }
-.variation-actions .variation-button { min-height: 30px; padding: 4px 9px; margin: 0; gap: 6px; font-size: 11px; border-radius: 4px; }
-.variation-settings-toggle { width: 28px; height: 28px; }
-.variation-settings { position: fixed; inset: auto calc(var(--inspector-width) + 12px) 76px auto; width: 280px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 96px); overflow-y: auto; margin: 0; padding: 0 12px 12px; border: 1px solid var(--ff-edge); border-radius: 7px; color: var(--ink); background: var(--ff-panel); box-shadow: 0 12px 40px #0008; }
-.variation-settings .drawer-heading { padding: 4px 0; }
-.variation-settings .variation-label { display: block; margin: 10px 0 6px; font-size: 11px; }
-.variation-settings .lock-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.variation-settings .lock-controls button { min-height: 30px; font-size: 11px; justify-content: flex-start; }
-.variation-settings .variation-strength { display: block; margin-top: 12px; }
-.variation-strength select { width: 100%; min-height: 30px; padding: 5px 8px; border: 1px solid var(--ff-edge); border-radius: 4px; background: var(--ff-raised); color: var(--ink); font-size: 12px; }
 .transport .icon-button { width: 28px; height: 28px; }
 .transport .play-button svg { width: 16px; height: 16px; }
 .duration-control > span { gap: 3px; }
@@ -413,7 +396,7 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
   .right-panel { width: 276px; }
 }
 @media (pointer: coarse) {
-  .workspace-tool, .viewer-options > button, .variation-actions .variation-button, .transport .play-button, .transport .icon-button { min-height: 36px; min-width: 36px; }
+  .workspace-tool, .viewer-options > button, .variation-button, .transport .play-button, .transport .icon-button { min-height: 36px; min-width: 36px; }
   .viewer-toolbar { height: 44px; min-height: 44px; }
   .transport { height: 54px; min-height: 54px; }
   .parameter { min-height: 40px; }
@@ -422,7 +405,6 @@ a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 600px) { .focus-preview { --layers-width: 0px; } }
 .layer-is-hidden .layer-glyph { opacity: .35; }
 .layers-collapsed .layer-is-hidden::after { content: ''; position: absolute; right: 4px; bottom: 5px; width: 5px; height: 5px; border: 1px solid var(--ff-faint); border-radius: 50%; background: var(--panel); pointer-events: none; }
-.variation-settings .variation-strength { display: flex; flex-direction: column; gap: 5px; margin: 4px 0 12px; color: var(--muted); font-size: 11px; }
 .focus-preview .canvas-interaction-bar p, .focus-preview .preview-host[data-interaction="idle"] .canvas-target { display: none; }
 
 .surface-editor svg { width:100%; border:1px solid var(--border,var(--ff-line2)); border-radius:6px; touch-action:none; margin:10px 0; }

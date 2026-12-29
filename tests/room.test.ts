@@ -52,3 +52,9 @@ test('a panel with more columns than the rack holds shows those that fit', () =>
   assert.deepEqual([...room.open], ['look']);
   assert.ok(shown < 14 && shown * room.column <= room.across + .01 && (shown + 1) * 132 > room.across);
 });
+
+test('Vary at the end takes its width from the columns, and nothing where there is none', () => {
+  const without = room(1512, 2), at = room(1512, 2, { vary: RAIL.vary }), folded = room(1512, 2, { vary: RAIL.rail });
+  assert.equal(without.across - at.across, RAIL.vary + RAIL.gap); assert.equal(without.across - folded.across, RAIL.rail + RAIL.gap);
+  assert.deepEqual(room(1512, 2, { vary: 0 }), without);
+});

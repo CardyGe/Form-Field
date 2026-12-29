@@ -36,11 +36,6 @@ async function load(layers, name = 'Interactive surface') {
   await saved(x => x.id === p.id); return p;
 }
 async function check(name, run) { await run(); checks.push(name); console.log('PASS ' + name); }
-async function clickLock(title) {
-  const control=page.getByTitle(title,{exact:true});
-  if(!await control.isVisible())await page.getByRole('button',{name:'Variation settings',exact:true}).click();
-  await control.click();
-}
 async function undoTo(p) { await page.getByTitle('Undo · ⌘Z', { exact: true }).click(); await saved(x => JSON.stringify(x) === JSON.stringify(p)); }
 async function drag(dx, dy, keys = [], outside = false) {
   const b = await canvas.boundingBox(), x = b.x + b.width * .45, y = b.y + b.height * .5;
@@ -66,10 +61,9 @@ try {
     assert.ok(Math.abs(sizes.height-sizes.cssHeight*density)<3);
   });
   let original = await load([model.createLayer('surface')]);
-  await check('click varies selected layer, preserves locks, and undo/redo restores exact state', async () => {
+  await check('click varies selected layer and undo/redo restores exact state', async () => {
     await canvas.click();
     const after = await saved(p => JSON.stringify(p.layers[0].params) !== JSON.stringify(original.layers[0].params));
-    assert.deepEqual(after.layers[0].palette, original.layers[0].palette);
     assert.deepEqual(after.layers[0].transform, original.layers[0].transform);
     assert.equal(after.layers[0].params.seed, original.layers[0].params.seed);
     await undoTo(original);
@@ -167,13 +161,7 @@ try {
     await page.getByRole('button',{name:'Exit focus mode',exact:true}).click();
     await undoTo(original);
   });
-  await check('locks prevent shape edits and hidden layers cannot be changed', async () => {
-    await clickLock('Lock structure');
-    await clickLock('Lock material');
-    await drag(.2, -.2); await canvas.click(); await page.waitForTimeout(850);
-    assert.deepEqual(await state(), original);
-    await clickLock('Unlock structure');
-    await clickLock('Unlock material');
+  await check('hidden layers cannot be changed', async () => {
     const hidden = model.createLayer('surface'); hidden.visible = false;
     const p = await load([hidden]);
     assert.equal(await canvas.getAttribute('aria-disabled'), 'true');

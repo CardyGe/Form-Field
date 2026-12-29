@@ -28,7 +28,8 @@ try {
   await over('Search', () => page.locator('.tb-search').click());
   await over('Export', () => page.getByRole('button', { name: 'Export', exact: true }).click());
   await over('Sound', () => page.locator('.tb-sound-btn').click());
-  await over('Variation', () => page.getByRole('button', { name: 'Variation settings' }).click());
+  await over('Looks tried', () => page.locator('.vb-count').click());
+  await over('Limits', () => page.locator('.vb-limits').click());
   await over('Palettes', () => page.locator('#device-rack .rl-palette').first().click());
   await over('Colours', () => menu(true));
   const row = page.locator('#device-rack [data-device="src"] .rl-row[data-key]').nth(3);

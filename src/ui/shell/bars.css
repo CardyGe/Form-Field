@@ -209,7 +209,7 @@
   /* Four across and two down, as the MIDImix has them in Create. */
   .right-panel.bars .macro-dials { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 6px; }
   /* A choice of a few: flat, the chosen one lighter. */
-  .bars :is(.finish-parts, .installation-pace, .lock-controls) { gap: 2px; margin: 2px 0 4px; }
-  .bars :is(.finish-parts, .installation-pace, .lock-controls) button { height: 24px; min-height: 0; border: 0; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); }
-  .bars :is(.finish-parts, .installation-pace, .lock-controls) button:is([aria-pressed="true"], .is-on, .locked), .bars :is(.finish-parts, .installation-pace, .lock-controls) button:is([aria-pressed="true"], .is-on, .locked):hover:not(:disabled) { background: var(--on); color: var(--ff-bg); }
+  .bars :is(.finish-parts, .installation-pace) { gap: 2px; margin: 2px 0 4px; }
+  .bars :is(.finish-parts, .installation-pace) button { height: 24px; min-height: 0; border: 0; border-radius: 2px; background: color-mix(in oklab, var(--ff-text) 12%, var(--ff-panel)); color: var(--ff-text); }
+  .bars :is(.finish-parts, .installation-pace) button:is([aria-pressed="true"], .is-on, .locked), .bars :is(.finish-parts, .installation-pace) button:is([aria-pressed="true"], .is-on, .locked):hover:not(:disabled) { background: var(--on); color: var(--ff-bg); }
 }

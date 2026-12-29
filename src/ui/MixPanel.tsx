@@ -150,7 +150,7 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
   // ---- the devices along the foot ----
   const side = part === 'master' ? null : part, deck = side === null ? null : set.decks[side], layer = side === null ? master.layer : mixSession.layerOf(side);
   const definitions = useMemo(() => side === null ? master.definitions : layer ? visibleParameterDefinitions(layer) : [], [side, layer, master]);
-  const edit = (change: (l: Layer) => Layer) => { const merge = grouper.key(`rack-${part}`); if (side === null) editMaster(change, merge); else mixSession.editDeck(side, change, merge); };
+  const edit = (change: (l: Layer) => Layer, step?: string) => { const merge = step ?? grouper.key(`rack-${part}`); if (side === null) editMaster(change, merge); else mixSession.editDeck(side, change, merge); };
   const onStart = () => grouper.begin(), onEnd = () => grouper.end();
   usePublishTarget('mix', layer && { layer, definitions, locked: false, camera: side === null, edit, onStart, onEnd, open: openEffect });
   const still = (d: ParameterDefinition) => !!layer?.modulations[d.key];

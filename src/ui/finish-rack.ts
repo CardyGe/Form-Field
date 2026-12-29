@@ -4,7 +4,6 @@
  */
 import { dropLayerLinks, setLayerLink } from '../core/layer-links';
 import { FIRST_EFFECTS, chainOrder, withOrder } from '../core/effect-order';
-import { wander } from '../core/macros';
 import { moves, type Link } from '../react/links';
 import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
 import { supportsGlow } from '../rendering/bloom';
@@ -303,12 +302,6 @@ export function addFinishEffect(layer: Layer, effect: FinishEffect, definitions:
 /** The layer with this effect at its usual amount: what resting on it in the library shows. */
 export function auditionFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
   return finishEffectOn(layer, effect, definitions) ? layer : toggleFinishEffect(addFinishEffect(layer, effect, definitions), effect, definitions);
-}
-
-/** Varies the effect's settings around where they are. Its amount, anything animated and any `held` setting stay. */
-export function varyFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[], seed: number, held: (d: ParameterDefinition) => boolean = () => false): Layer {
-  const free = definitions.filter(d => effect.keys.includes(d.key) && !(d.key in effect.power) && !moves(layer, d.key) && !held(d));
-  return free.length ? { ...layer, params: { ...layer.params, ...wander(layer.params, free, seed) } } : layer;
 }
 
 export interface CopiedEffect { id: string; params: Record<string, number>; modulations: Record<string, Modulation>; links: Link[]; entry: RackEntry }

@@ -6,13 +6,13 @@
  */
 import type { DeviceId } from './dials';
 
-export const RAIL = { /** The dials. */ box: 276, rail: 28, add: 40, gap: 4, height: 244, /** The narrowest a column gets. */ least: 132, /** And to bring in what can wait. */ easy: 140, /** And the widest: a slider's hand movement is 240 px. */ most: 300 } as const;
+export const RAIL = { /** The dials. */ box: 276, rail: 28, add: 40, gap: 4, height: 244, /** Vary at the end, and with How much beside it. */ vary: 172, varyWide: 318, /** The narrowest a column gets. */ least: 132, /** And to bring in what can wait. */ easy: 140, /** And the widest: a slider's hand movement is 240 px. */ most: 300 } as const;
 export interface RoomDevice {
   id: DeviceId; /** The columns it opens with: Main, an effect's first, or a panel's own. */ columns: number;
   /** An effect has a second. */ two?: boolean; /** And a picture. */ face?: boolean; /** How many wait behind All. */ waiting?: number; /** They come together or not at all. */ whole?: boolean;
 }
 export interface RoomFor {
-  width: number; /** Clip editing in Perform has none. */ dials: boolean; add: boolean;
+  width: number; /** Clip editing in Perform has none. */ dials: boolean; add: boolean; /** What Vary takes at the end; 0 where there is none. */ vary?: number;
   /** The row, left to right. The instrument is `src`. */ devices: readonly RoomDevice[];
   /** What a hand has open, the last first. */ open: readonly DeviceId[];
   /** Something besides the instrument is always open: the effects scroll to make room for it. */ keep?: boolean;
@@ -23,8 +23,8 @@ export interface Room {
   /** What all columns have together, and what none of them takes. */ across: number; free: number; /** Not even the rails fit: the effects scroll sideways. */ scrolls: boolean;
 }
 
-export function railRoom({ width, dials, add, devices, open: wanted, keep = false }: RoomFor): Room {
-  const parts = devices.length + Number(dials) + Number(add), across = width - (dials ? RAIL.box : 0) - (add ? RAIL.add : 0) - RAIL.rail * devices.length - RAIL.gap * (parts - 1);
+export function railRoom({ width, dials, add, vary = 0, devices, open: wanted, keep = false }: RoomFor): Room {
+  const parts = devices.length + Number(dials) + Number(add) + Number(vary > 0), across = width - vary - (dials ? RAIL.box : 0) - (add ? RAIL.add : 0) - RAIL.rail * devices.length - RAIL.gap * (parts - 1);
   let units = 0; const room = (least: number, n = 1) => across / (units + n) >= least && !!(units += n);
   const open = new Set<DeviceId>(), two = new Set<DeviceId>(), faces = new Set<DeviceId>(), extra = new Map<DeviceId, number>();
   const line = [...new Set(wanted)].flatMap(id => devices.filter(d => d.id === id)), src = line.find(d => d.id === 'src'), others = line.filter(d => d !== src);

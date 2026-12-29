@@ -121,7 +121,6 @@
   .icon-button { width: var(--ctl-h); height: var(--ctl-h); min-height: 0; }
   .text-button[aria-pressed="true"], .icon-button[aria-pressed="true"] { background: var(--ff-raised); color: var(--ff-text); }
   .danger-button:hover:not(:disabled) { color: var(--ff-live); }
-  .variation-settings-toggle[aria-expanded="true"] { background: var(--ff-raised); color: var(--ff-text); }
 
   /* Screen variants of the weights above. */
   .secondary-button.danger, .danger-button, .pf-menu > button.danger { color: var(--ff-live); }
@@ -138,16 +137,16 @@
   .pf-flags button:active:not(:disabled) { background: color-mix(in oklab, var(--ff-accent) 22%, var(--ff-bg)); }
 
   /* ---- segmented choices: a row or grid of options, one chosen ---- */
-  .pattern-picker button, .lock-controls button, .installation-pace button, .m-pulse button, .finish-parts button, .viewer-options > button, .mode-switch button {
+  .pattern-picker button, .installation-pace button, .m-pulse button, .finish-parts button, .viewer-options > button, .mode-switch button {
     border: 1px solid transparent; border-radius: var(--ctl-r); background: var(--ff-raised); color: var(--ff-muted);
     font-size: 11px; font-weight: 500; text-transform: none;
   }
-  .pattern-picker button, .lock-controls button, .installation-pace button, .m-pulse button { min-height: 0; height: var(--ctl-h); padding-top: 0; padding-bottom: 0; }
-  .pattern-picker button:hover:not(:disabled), .lock-controls button:hover:not(:disabled), .installation-pace button:hover:not(:disabled), .m-pulse button:hover:not(:disabled),
+  .pattern-picker button, .installation-pace button, .m-pulse button { min-height: 0; height: var(--ctl-h); padding-top: 0; padding-bottom: 0; }
+  .pattern-picker button:hover:not(:disabled), .installation-pace button:hover:not(:disabled), .m-pulse button:hover:not(:disabled),
   .finish-parts button:hover:not(:disabled), .viewer-options > button:hover:not(:disabled), .mode-switch button:hover:not(:disabled) { background: var(--ff-hover); color: var(--ff-text); }
-  .pattern-picker button.active, .lock-controls button.locked, .installation-pace button.is-on, .m-pulse button.is-on, .finish-parts button[aria-pressed="true"],
+  .pattern-picker button.active, .installation-pace button.is-on, .m-pulse button.is-on, .finish-parts button[aria-pressed="true"],
   .viewer-options > button.selected-tool, .mode-switch button[aria-pressed="true"],
-  .pattern-picker button.active:hover, .lock-controls button.locked:hover, .installation-pace button.is-on:hover, .m-pulse button.is-on:hover, .finish-parts button[aria-pressed="true"]:hover,
+  .pattern-picker button.active:hover, .installation-pace button.is-on:hover, .m-pulse button.is-on:hover, .finish-parts button[aria-pressed="true"]:hover,
   .viewer-options > button.selected-tool:hover, .mode-switch button[aria-pressed="true"]:hover { background: var(--ctl-on-bg); border-color: var(--ctl-on-edge); color: var(--ff-text); }
   .viewer-options > button { min-width: var(--ctl-h); height: var(--ctl-h); padding: 0 4px; }
   /* Joined groups share one frame. */

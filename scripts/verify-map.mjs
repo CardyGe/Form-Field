@@ -317,7 +317,7 @@ try {
     // The output stayed open while Map is not on screen.
     assert.ok(app.windows().some(w => /#map-output/.test(w.url())), 'the output closed when Studio opened');
     const before = (await wallStats()).prepares;
-    await studio.getByRole('button', { name: 'Randomize effect' }).click();
+    await studio.locator('.variation-button').click();
     // The change reaches the wall: prepared again, or (settings that can follow sound) taken in place.
     const adjustedAt = (await wallStats()).adjusted ?? 0;
     await output.waitForFunction(([n, a]) => Object.values(window.__mapStats.prepares).reduce((x, y) => x + y, 0) > n || (window.__mapStats.adjusted ?? 0) > a, [Object.values(before).reduce((a, b) => a + b, 0), adjustedAt], { timeout: 10000 })

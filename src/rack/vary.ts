@@ -85,7 +85,8 @@ export function varyDevice(layer: Layer, device: DeviceId, amount: number, hold:
     const next = varyLayer(base, Math.min(1, amount / NEAR), KEEP_NONE, seed);
     for (const d of varied(base, device, held)) {
       const part = share(d.key), now = base.params[d.key] ?? d.default, to = next.params[d.key] ?? now;
-      if (part && to !== now) params[d.key] = within(d, now + (to - now) * part);
+      const [low, high] = hold.limits[d.key] ?? [d.min, d.max];
+      if (part && (to !== now || now < low || now > high)) params[d.key] = within(d, now + (to - now) * part);
     }
     if (random() < share(PALETTE_KEY) * amount / NEAR) palette = next.palette;
     if (reseed && share(COLUMNS[0]) && share(COLUMNS[1])) params.seed = next.params.seed;
@@ -114,4 +115,15 @@ export function glideBetween(shown: Layer, next: Layer, part: string, ms: number
   }
   const palette = shown.palette.join() === next.palette.join() || shown.palette.length !== next.palette.length ? undefined : [[...shown.palette], [...next.palette]] as Glide['palette'];
   return ms > 0 && (palette || Object.keys(params).length) ? { layer: next.id, part, ms, params, cut, palette } : null;
+}
+
+/** The same for a Camera look, by its dials: only those that go somewhere. */
+export function varyDials(dials: readonly { key: string; value: number; min: number; max: number; step: number; moving?: boolean; asleep?: boolean }[], amount: number, hold: Hold, seed: number): Record<string, number> {
+  const random = seededRandom(seed >>> 0);
+  return Object.fromEntries(dials.flatMap((d): [string, number][] => {
+    const far = amount * (hold.shares[d.key] ?? 1), roll = random(), reach = (d.max - d.min) * far * .6, from = Math.max(d.min, d.value - reach), to = Math.min(d.max, d.value + reach);
+    if (!far || d.moving || d.asleep || d.step === 1 && d.max - d.min < 90 && far <= NEAR) return [];
+    const value = Math.min(d.max, Math.max(d.min, d.min + Math.round((from + roll * (to - from) - d.min) / d.step) * d.step));
+    return value === d.value ? [] : [[d.key, value]];
+  }));
 }

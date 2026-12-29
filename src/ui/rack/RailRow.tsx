@@ -77,11 +77,37 @@ export function RailBar({ definition: d, value, animated, onChange, onAnimate, o
     {paramLink && <ParamLinkButton label={d.label} api={paramLink} />}
     {sign && <span className="rl-sign" aria-hidden="true">{sign}</span>}
     {chip !== null && <i className={`rl-chip${chip ? '' : ' none'}`} style={chip ? { background: palette![chip - 1] } : undefined} />}
-    <Typed d={d} value={value} disabled={readOnly} onChange={act} />
+    <Typed d={d} value={value} disabled={readOnly} onChange={act} /><Lock k={motionKey} label={d.label} />
     <span className="rl-track" aria-hidden="true"><i className="fill" /><i className="tick" /><i className="edge" /></span>
     <Slider id={id} label={d.label} definition={d} value={value} usual={usual} read={units.show(value)} disabled={readOnly} title={`${d.label}${d.description ? `: ${d.description}` : ''}`} onChange={onChange} onDoubleClick={back} onStart={onStart} onEnd={onEnd} />
+    <Limit d={d} k={motionKey} />
     {cells.pick && <button type="button" className={`cell-pick${dial === null ? '' : dial === cells.pick.now ? ' on here' : ' on'}`} aria-pressed={dial !== null} title={dial === null ? `Put ${d.label} on this dial` : `On dial ${dial + 1}`} aria-label={`Map ${d.label}`} onClick={() => cells.pick!.choose(motionKey)}>{dial === null ? '' : dial + 1}</button>}
   </div>;
+}
+
+/** Vary leaves this setting alone. Pressed, it is free again. */
+function Lock({ k, label }: { k: string; label: string }) {
+  const vary = useContext(RackCells)?.vary;
+  return vary?.locked(k) ? <button type="button" className="rl-lock" aria-label={`Unlock ${label}`} title="Vary leaves it alone · Press to unlock" onClick={e => { e.preventDefault(); vary.toggle(k); }}><Icon name="lock" size={12} /></button> : null;
+}
+/** Where Vary may put a setting: two brackets on its line. While Limits is on this lies over the row: a drag moves the nearer end, a press locks, a double-click frees. */
+function Limit({ k, d, label = d?.label ?? '' }: { k: string; d?: ParameterDefinition; label?: string }) {
+  const vary = useContext(RackCells)?.vary, held = useRef<{ x: number; width: number; end: 0 | 1; from: [number, number]; moved: boolean } | null>(null), drag = useRef(false);
+  if (!vary) return null;
+  const kept = vary.limits(k), [low, high] = kept ?? [d?.min ?? 0, d?.max ?? 1], range = d ? d.max - d.min : 1, locked = vary.locked(k), share = (n: number) => `${(n - (d?.min ?? 0)) / range * 100}%`, can = vary.on && vary.can(k), step = d?.step === 1 ? 1 : range / 50;
+  const put = (end: 0 | 1, from: readonly [number, number], by: number) => {
+    if (!d) return;
+    const whole = d.step === 1, gap = whole ? 0 : range * .03, to: [number, number] = [...from], at = whole ? Math.round(from[end] + by) : from[end] + by;
+    to[end] = end ? Math.min(d.max, Math.max(from[0] + gap, at)) : Math.max(d.min, Math.min(from[1] - gap, at));
+    vary.limit(k, to[0] <= d.min && to[1] >= d.max ? null : to);
+  };
+  return <>{d && !locked && (kept || can) && <span className="rl-limits" aria-hidden="true"><i style={{ left: share(low) }} /><i style={{ left: share(high) }} /></span>}
+    {vary.on && <button type="button" className="rl-limit" disabled={!can} aria-pressed={locked} aria-label={`Lock ${label}`} title={!can ? 'Vary never changes this' : d ? 'Drag an end · Press to lock · Double-click to free' : 'Press to lock'}
+      onPointerDown={e => { drag.current = false; if (!d || locked || e.button) return; const box = e.currentTarget.getBoundingClientRect(), at = d.min + (e.clientX - box.left) / box.width * range; e.currentTarget.setPointerCapture(e.pointerId); held.current = { x: e.clientX, width: box.width, end: Math.abs(at - low) < Math.abs(at - high) ? 0 : 1, from: [low, high], moved: false }; }}
+      onPointerMove={e => { const on = held.current; if (!on || !on.moved && Math.abs(e.clientX - on.x) < 4) return; on.moved = drag.current = true; put(on.end, on.from, (e.clientX - on.x) / on.width * range); }}
+      onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }}
+      onKeyDown={e => { const by = { ArrowLeft: -step, ArrowRight: step }[e.key]; if (by && !locked) { e.preventDefault(); put(e.shiftKey ? 0 : 1, [low, high], by); } }}
+      onClick={e => { e.preventDefault(); if (!drag.current) vary.toggle(k); }} onDoubleClick={() => vary.free(k)} />}</>;
 }
 
 /** Puts a menu or a switch in the place its device has for it; one the device has no place for stays where it is. */
@@ -95,17 +121,17 @@ export function RailChoice({ k, label, name, options, value, onChange, disabled,
   const rail = useRail()!, sleeping = useContext(Asleep).has(label), key = k ?? rail.keyOf(label), d = key === undefined ? undefined : rail.about(key), now = Math.round(value), usual = key === undefined ? undefined : rail.usual(key);
   const menu = key === undefined || !rail.own.has(key) ? undefined : (e: MouseEvent) => askSettingWith(e, { key, label }, [{ kind: 'item', label: 'Back to usual', disabled: disabled || usual === undefined || now === Math.round(usual), onSelect: () => onChange(Math.round(usual!)) }, ...rail.menu(key, true)]);
   const row = <label className={`rl-row rl-choice${sleeping ? ' asleep' : ''}`} data-key={key} title={`${label}: ${options[now] ?? ''}${d?.description ? `\n${d.description}` : ''}`} onContextMenu={menu}><span>{(key && rail.name(key)) ?? label}</span><output>{options[now] ?? ''}</output>
-    <select aria-label={name} disabled={disabled} value={now} onChange={e => onChange(Number(e.target.value))}>{options.map((option, index) => <option key={index} value={index} disabled={disabledOptions?.includes(index)}>{option}</option>)}</select></label>;
+    <select aria-label={name} disabled={disabled} value={now} onChange={e => onChange(Number(e.target.value))}>{options.map((option, index) => <option key={index} value={index} disabled={disabledOptions?.includes(index)}>{option}</option>)}</select>{key && <><Lock k={key} label={label} /><Limit k={key} label={label} /></>}</label>;
   return placed ? row : <Placed k={key}>{row}</Placed>;
 }
 /** A tick box for a setting. Outside the rail it is drawn as `children` have it. */
 export function SwitchParameter({ k, label, on, disabled, onChange, children }: { k: string; label: string; on: boolean; disabled?: boolean; onChange(on: boolean): void; children: ReactNode }) {
   const rail = useRail(), d = rail?.about(k);
-  return !rail ? <>{children}</> : <Placed k={k}><label className="rl-row rl-switch" data-key={k} title={`${label}${d?.description ? `: ${d.description}` : ''}`}><span>{rail.name(k) ?? label}</span><input type="checkbox" role="switch" aria-label={label} checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /></label></Placed>;
+  return !rail ? <>{children}</> : <Placed k={k}><label className="rl-row rl-switch" data-key={k} title={`${label}${d?.description ? `: ${d.description}` : ''}`}><span>{rail.name(k) ?? label}</span><input type="checkbox" role="switch" aria-label={label} checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /><Lock k={k} label={label} /><Limit k={k} label={label} /></label></Placed>;
 }
 /** The palette stands first in Colour. */
 export const PALETTE = '@palette';
-export const PlacedPalette = ({ children }: { children: ReactNode }) => <Placed k={PALETTE}>{children}</Placed>;
+export const PlacedPalette = ({ children }: { children: ReactNode }) => <Placed k={PALETTE}>{children}<Lock k={PALETTE} label="Palette" /><Limit k={PALETTE} label="Palette" /></Placed>;
 
 /** The place of a menu that a panel draws. */
 export function Slot({ el }: { el: HTMLElement }) {

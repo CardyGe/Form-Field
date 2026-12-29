@@ -36,6 +36,7 @@ test('hidden Preview neither prepares nor draws, and resumes with the newest pro
     react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     '../core/timeline': { frameCount: () => 300 },
     '../core/orbital': { hasOrbital: () => false, needsClock: () => false },
+    '../core/glide': { glided: (p: unknown) => p, gliding: () => false },
     '../core/playback': { playbackPhase: (p: number, d: number) => p + d },
     '../rendering/StudioRenderer': { StudioRenderer: Renderer },
     './useCanvasInteraction': { useCanvasInteraction: () => ({ feedback: {}, axes: [] }) },
@@ -49,7 +50,7 @@ test('hidden Preview neither prepares nor draws, and resumes with the newest pro
     { devicePixelRatio: 1, clearTimeout() {}, setTimeout() { return 1; } },
     class { observe() {} disconnect() {} }, (f: typeof frame) => { frame = f; return 1; }, () => {},
   );
-  const props: any = { active: false, tiled: false, project: createProject(), playing: true, phase: { current: 0 }, rendererRef: { current: null }, onError: (s: string) => assert.fail(s), onNotice() {}, locks: {}, checker: false };
+  const props: any = { active: false, tiled: false, project: createProject(), playing: true, phase: { current: 0 }, rendererRef: { current: null }, onError: (s: string) => assert.fail(s), onNotice() {}, checker: false };
   const update = async () => { cursor = 0; module.exports.Preview(props); for (const effect of effects.splice(0)) effect(); await Promise.resolve(); };
   const tick = () => frame!(performance.now());
   await update(); props.phase.current = 1; tick();

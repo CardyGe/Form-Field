@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { Layer, Project } from '../shared/types';
-import type { VariationLocks } from '../core/project';
 import { frameCount } from '../core/timeline';
 import { advanceOrbitalClock, hasOrbital, needsClock, type OrbitalClock } from '../core/orbital';
 import { playbackPhase } from '../core/playback';
@@ -14,14 +13,14 @@ const TAU = Math.PI * 2;
 const CONTEXT_RESTORE_WARNING_MS = 5000;
 const actualDuration = (p: Project) => frameCount(p) * p.fps.den / p.fps.num;
 
-export function Preview({ active = true, tiled, project, playing, phase, rendererRef, smokeSound, onError, onEnded, checker, layer, locks, blocked, onChange, onVary, onNotice }: {
+export function Preview({ active = true, tiled, project, playing, phase, rendererRef, smokeSound, onError, onEnded, checker, layer, blocked, onChange, onVary, onNotice }: {
   active?: boolean; tiled: boolean; project: Project; playing: boolean; phase: RefObject<number>; rendererRef: RefObject<StudioRenderer | null>; onError: (s: string) => void; onEnded?:()=>void; checker: boolean; smokeSound?: ReactivityEngine | null;
-  layer: Layer | undefined; locks: VariationLocks; blocked: boolean;
+  layer: Layer | undefined; blocked: boolean;
   onChange: (layer: Layer, record: boolean) => void; onVary: (id: string) => void; onNotice: (message: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null), tileCanvas = useRef<HTMLCanvasElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const helpId = useId();
-  const { control, feedback, axes } = useCanvasInteraction({ canvas, layer, locks, blocked: blocked || !active, onChange, onVary, onNotice });
+  const { control, feedback, axes } = useCanvasInteraction({ canvas, layer, blocked: blocked || !active, onChange, onVary, onNotice });
   const enabled = active && !blocked && !tiled && layer?.visible;
   const current = useRef({ active, project, playing,onEnded,tiled,smokeSound,onNotice }), invalidate = useRef(true);
   const prepared = useRef<Project | null>(null);

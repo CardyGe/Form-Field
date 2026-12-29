@@ -149,20 +149,8 @@ try {
   await page.locator('.inspector-section').filter({has:page.locator(':scope > summary',{hasText:'Material'})}).locator(':scope > summary').click();
   assert.equal(await page.getByLabel('Relief value',{exact:true}).isVisible(),true);
  });
- await check('variation settings are contextual and keep their settings when dismissed',async()=>{
-  const settings=page.locator('#variation-settings');assert.equal(await settings.isVisible(),false);
-  await page.getByRole('button',{name:'Variation settings',exact:true}).click();
-  await settings.waitFor();
-  await page.getByLabel('Variation amount',{exact:true}).selectOption('0.65');
-  await page.getByTitle('Lock structure',{exact:true}).click();
-  await snapshot('variation');
-  await page.getByRole('button',{name:'Close variation settings',exact:true}).click();
-  await settings.waitFor({state:'hidden'});
-  await page.getByRole('button',{name:'Variation settings',exact:true}).click();
-  assert.equal(await page.getByLabel('Variation amount',{exact:true}).inputValue(),'0.65');
-  await page.getByTitle('Unlock structure',{exact:true}).click();
-  await page.getByRole('button',{name:'Close variation settings',exact:true}).click();
-  const before=await state();await page.getByRole('button',{name:'Randomize effect',exact:true}).click();
+ await check('Vary stands by the timeline where there is no rack',async()=>{
+  const before=await state();await page.locator('.variation-button').click();
   await saved(p=>JSON.stringify(p.layers[0].params)!==JSON.stringify(before.layers[0].params));
  });
  await check('focus mode restores panels, Escape and shortcuts do not interfere with text editing',async()=>{
@@ -395,7 +383,7 @@ try {
   await filter.selectOption('selected');
   await libraryShow('Instruments');await page.getByRole('button',{name:'Add oil slides',exact:true}).click();await saved(p=>p.layers.length===2);
   // A changed layer is swapped too: only it, and Undo brings it back, selected, so the next click swaps it again.
-  await page.getByRole('button',{name:'Randomize effect',exact:true}).click();await page.waitForTimeout(300);
+  await page.locator('.variation-button').click();await page.waitForTimeout(300);
   await page.getByRole('button',{name:'Try Sculpture',exact:true}).click();await saved(p=>p.layers.length===2&&p.layers[1].kind==='sculpture');
   await page.locator('.header-actions button[title="Undo · ⌘Z"]').click();await saved(p=>p.layers.length===2&&p.layers[1].kind==='oil');
   await page.getByRole('button',{name:'Try Kinetic Relief',exact:true}).click();await saved(p=>p.layers.length===2&&p.layers[0].kind==='sculpture'&&p.layers[1].kind==='relief');

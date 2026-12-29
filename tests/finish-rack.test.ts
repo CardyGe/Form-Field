@@ -6,7 +6,7 @@ import { KIND_LABELS } from '../src/core/library';
 import type { LayerKind } from '../src/shared/types';
 import { warpControlVisible, visibleBelow } from '../src/rendering/warp';
 import { createLayer, createProject, readParameterDefinitions, validateProject, visibleParameterDefinitions } from '../src/core/project';
-import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, auditionFinishEffect, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, pasteFinishEffects, removeFinishEffect, resetFinishEffect, searchFinishEffects, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect } from '../src/ui/finish-rack';
+import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, auditionFinishEffect, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, pasteFinishEffects, removeFinishEffect, resetFinishEffect, searchFinishEffects, setFinishEffectsOn, toggleFinishEffect } from '../src/ui/finish-rack';
 
 const effect = (id: string) => FINISH_EFFECTS.find(item => item.id === id)!;
 const defs = (layer = createLayer('surface')) => visibleParameterDefinitions(layer);
@@ -140,13 +140,6 @@ test('copied effects land on another layer with their settings, motion, links an
   assert.equal(pasted.rack!.glow, undefined, 'Meridian takes no glow.');
   const again = createLayer('fractal'), both = pasteFinishEffects(again, copied, defs(again));
   assert.equal(toggleFinishEffect(both, glow, defs(both)).params.glowMix, .9);
-});
-
-test('Vary moves the settings but not the amount, anything animated or anything held', () => {
-  const layer = toggleFinishEffect(createLayer('surface'), effect('crt'), defs()); layer.modulations.crtCurve = sine();
-  const next = varyFinishEffect(layer, effect('crt'), defs(layer), 7, d => d.key === 'crtLines');
-  assert.notDeepEqual(next.params, layer.params);
-  for (const key of ['crtAmount', 'crtCurve', 'crtLines', 'glowMix', 'scale']) assert.equal(next.params[key], layer.params[key], key);
 });
 
 test('effects without a switch report how many settings changed', () => {

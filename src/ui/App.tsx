@@ -3,13 +3,14 @@ import { KALEIDOSCOPE_MOTIFS, KALEIDOSCOPE_SYMMETRIES, kaleidoscopeRouteHidden }
 import { INSTRUMENTS, isInstrument, PROJECTION_LOOK_IDS } from '../core/instruments';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type CSSProperties, type RefObject, type ReactNode } from 'react';
 import type { ExportFormat, Supersample, ExportJob, ExportProgress, Layer, LayerKind, Modulation, Project, StudioStatus } from '../shared/types';
-import { KALEIDOSCOPE_INPUT, MACRO_PINS_MAX, macroDefinitions, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, varyLayer, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, hashSeed, SURFACE_VARIANTS } from '../core/project';
+import { KALEIDOSCOPE_INPUT, MACRO_PINS_MAX, macroDefinitions, assertImportableImage, createLayer, MAX_IMPORT_SIDE, createProject, parameterDefinitions, PRESETS, validateProject, visibleParameterDefinitions, SUPER8_MODES, FLAT_LOOK_IDS, FRACTAL_FAMILIES, FRACTAL_VARIANTS, FRACTAL_PROJECTION_LOOK_IDS, FINISH_LOOKS, applyFinish, finishSupported, hashSeed, SURFACE_VARIANTS } from '../core/project';
 import { frameCount, phaseAtFrame } from '../core/timeline';
 import { isEvolving } from '../core/playback';
 import { SurfaceEditor } from './SurfaceEditor';
 import { ColourInput, NumberBox, LayerShapeControls, Parameter, ChoiceParameter, Icon, MacroPins, MotionRows, patterns, mirrorModes, sculptureForms } from './LayerControls';
 import { MacroBar } from './MacroBar';
 import { pinMacro, pinsOf, unpinMacro } from '../core/macros';
+import { layerSubject, press } from './rack/vary-store';
 import { FinishSections, type FinishPanel } from './FinishControls';
 import { DeviceRack } from './rack/DeviceRack';
 import { motionNow } from '../rack/moving';
@@ -294,18 +295,12 @@ export default function App() {
   const [rackShow, setRackShow] = useState<{ id: string; at: number } | null>(null), [comparing, setComparing] = useState(false);
   const [presetFilter, setPresetFilter] = useState('selected');
   const [oilFine, setOilFine] = useState(false);
-  const [variationStrength, setVariationStrength] = useState(.35);
-  const randomizeEffect = (id: string) => {
-    const entropy = crypto.getRandomValues(new Uint32Array(1))[0];
+  /** Vary where no box of it stands: a click on the picture, the layer list, the side panel. It goes by the box's settings all the same. */
+  const vary = (id: string) => {
     const layer = projectRef.current.layers.find(l => l.id === id);
     if (!layer) return;
-    const next = varyLayer(layer, variationStrength, locks, entropy);
     setSelectedId(id);
-    if (JSON.stringify(next) === JSON.stringify(layer)) {
-      notify('Available controls are locked or animated. Unlock a Keep category to vary this effect.');
-      return;
-    }
-    editLayer(() => next, id);
+    if (!press(layerSubject({ place: 'create', scope: id, layer, device: 'src', edit: (change, merge) => editLayer(change, id, merge) }))) notify('Everything here is locked or moves by itself, so Vary has nothing to change.');
   };
   const [playing, setPlaying] = useState(true), phase = useRef(0), rendererRef = useRef<StudioRenderer | null>(null);
   /** Live is a separate screen over the studio; the studio pauses underneath it. */
@@ -345,7 +340,7 @@ export default function App() {
     if (!recoveryBlocked.current) await window.studio?.saveDraftRecovery(recoverySnapshot());
   };
   const [checker, setChecker] = useState(true), [message, setMessage] = useState(''), [error, setError] = useState(''), [saved, setSaved] = useState('Ready'), [savedAt, setSavedAt] = useState<Date | null>(null);
-  const [ready, setReady] = useState(false), [status, setStatus] = useState<StudioStatus | null>(null), [locks, setLocks] = useState({ palette: true, structure: false, motion: true, material: false });
+  const [ready, setReady] = useState(false), [status, setStatus] = useState<StudioStatus | null>(null);
   const [modKey, setModKey] = useState('warp'), [openMotion, setOpenMotion] = useState<{ layer: string; key: string } | null>(null), [openSound, setOpenSound] = useState<{ layer: string; key: string } | null>(null), [exportOpen, setExportOpen] = useState(false), [jobs, setJobs] = useState<ExportJob[]>([]);
   const [format, setFormat] = useState<ExportFormat>('prores4444'), [outputDir, setOutputDir] = useState(''), [resolution, setResolution] = useState('3840x2160'), [exportRate, setExportRate] = useState('30/1'), [exportAlpha, setExportAlpha] = useState(true), [supersample, setSupersample] = useState<Supersample>(1);
   const [progress, setProgress] = useState<ExportProgress | null>(null), [exporting, setExporting] = useState(false), [stillBusy, setStillBusy] = useState(false);
@@ -388,19 +383,22 @@ export default function App() {
     if (!shapeEditRef.current?.draft && !performService().running) { reportError(s); return; }
     if (modeRef.current === 'studio') notify(`This look cannot play: ${s.replace(/^Error: /, '')}`);
   }, [notify, reportError]);
-  const replace = useCallback((requested: Project, record = true) => {
+  /** Edits one after the other with the same `merge` are one step of Undo. */
+  const merged = useRef<string>(undefined);
+  const replace = useCallback((requested: Project, record = true, merge?: string) => {
     const { project: next, message } = reconcileTile(requested);
     if (message) notify(message);
     if (sameProjectData(next, projectRef.current)) return;
     if (record) { projectFiles.current.set(projectRef.current, projectPath.current); projectFiles.current.set(next, projectPath.current); }
-    if (record && (!gesture.current || !gestureChanged.current)) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; }
-    if (gesture.current) gestureChanged.current = true;
+    const again = record && !!merge && merge === merged.current; merged.current = merge;
+    if (record && !again && (!gesture.current || !gestureChanged.current)) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; }
+    if (gesture.current && !again) gestureChanged.current = true;
     projectRef.current = next; setProject(next); setHistoryRevision(n => n + 1);
     // Editing a Map shape: every change goes to the shape (and the wall) at once.
     if (shapeEditRef.current) { const refused = studioEdit(next); if (refused) notify(`Map could not take that change: ${refused}.`); }
   }, [notify]);
-  const edit = (fn: (p: Project) => Project) => replace(fn(projectRef.current));
-  const editLayer = (fn: (l: Layer) => Layer, id = selected?.id) => { if (id) edit(p => { const layers=p.layers.map(l=>{if(l.id!==id)return l;const next=fn(l);if(next.surface?.source==='mask'&&next.mask.kind!=='image')delete next.surface;return next;}); return {...p,schemaVersion:layers.some(l=>l.surface||Object.values(l.modulations).some(m=>m.range))?2:p.schemaVersion,layers}; }); };
+  const edit = (fn: (p: Project) => Project, merge?: string) => replace(fn(projectRef.current), true, merge);
+  const editLayer = (fn: (l: Layer) => Layer, id = selected?.id, merge?: string) => { if (id) edit(p => { const layers=p.layers.map(l=>{if(l.id!==id)return l;const next=fn(l);if(next.surface?.source==='mask'&&next.mask.kind!=='image')delete next.surface;return next;}); return {...p,schemaVersion:layers.some(l=>l.surface||Object.values(l.modulations).some(m=>m.range))?2:p.schemaVersion,layers}; }, merge); };
   const meridianPerformance = useMeridianPerformance({ layer: selected, enabled: mode === 'studio' && !exportOpen, edit: (change, id) => editLayer(change, id), notify });
   const beginGesture = () => { if (!gesture.current) { gesture.current = true; gestureChanged.current = false; } };
   const endGesture = () => { if (!gesture.current) return; gesture.current = false; if (gestureChanged.current) setHistoryRevision(n => n + 1); gestureChanged.current = false; };
@@ -524,11 +522,7 @@ export default function App() {
     toggleFocus: workspace.toggleFocus,
     toggleInspector: workspace.toggleInspector,
     toggleSidePanel: workspace.toggleSidePanel,
-    // The variation settings close first, and focus goes back to their button; then focus mode ends.
     escape: typing => {
-      if (workspace.variation.current?.matches(':popover-open')) { workspace.variation.current.hidePopover(); workspace.variationButton.current?.focus(); return true; }
-      // The popover is closed now, read from the popover itself above: the variationOpen flag follows toggle events
-      // that arrive a task later, so a quick Esc after a close used to be lost.
       if (!typing && workspace.focusMode) { workspace.setFocusMode(false); workspace.focusButton.current?.focus(); return true; }
       return false;
     },
@@ -550,8 +544,7 @@ export default function App() {
   };
   /** The layer rail's +: the same on Create's Instruments chip. It asks for another layer, so the next one clicked goes on top. */
   const showInstruments = () => { stackOn.current = selected?.id; setEffectsChip(false); workspace.setLibraryChip('instruments', true); searchLibrary(); };
-  workspaceApi.go = to => { if (to === 'studio') { setMode('studio'); return; } workspace.closePopovers(); setExportOpen(false); finishShapeEdit(to); };
-  useEffect(() => { if (exportOpen) workspace.closePopovers(); }, [exportOpen]);
+  workspaceApi.go = to => { if (to === 'studio') { setMode('studio'); return; } setExportOpen(false); finishShapeEdit(to); };
   useEffect(() => { setResolution(`${project.width}x${project.height}`); setExportRate(`${project.fps.num}/${project.fps.den}`); }, [project.width, project.height, project.fps.num, project.fps.den]);
   useEffect(() => window.studio?.onBeforeClose(async () => {
     await startupTask.current;
@@ -596,7 +589,7 @@ export default function App() {
     if (!begun) return;
     if (library) statusStore.warn('library', null);
     setAsideStudio(own, { sourceId, shapeName: about.from === 'perform' ? about.name : begun.shapeName, from: about.from, draft }, begun.project, open?.stash);
-    workspace.closePopovers(); setExportOpen(false);
+    setExportOpen(false);
     // A clip's look is edited in Perform's own sidebar; every other edit opens in Create.
     if (about.from !== 'perform') setMode('studio');
   };
@@ -867,7 +860,7 @@ export default function App() {
     audition: change => setAudition(() => change) } : null); });
   useEffect(() => { onBrowseEffects(() => { showLibrary(); showEffects(); }); });
   // Steady between renders, so the viewer prepares it once.
-  const rackOn = mode === 'studio' && !workspace.sidePanel, clipRack = sideMode && !workspace.sidePanel, { solo: soloed } = useRack(), alone = (rackOn || clipRack) && soloed?.layer === selected?.id ? soloed : null;
+  const rackOn = mode === 'studio' && !workspace.sidePanel, clipRack = sideMode && !workspace.sidePanel, rackShown = clipRack || rackOn && workspace.inspectorOpen && !workspace.focusMode, { solo: soloed } = useRack(), alone = (rackOn || clipRack) && soloed?.layer === selected?.id ? soloed : null;
   const viewed = useMemo(() => {
     const change = audition ?? (comparing ? (l: Layer) => bareView(l, visibleParameterDefinitions(l)) : alone ? (l: Layer) => soloView(l, alone.effect, visibleParameterDefinitions(l)) : null);
     return change ? { ...project, layers: project.layers.map(l => l.id === selected?.id ? change(l) : l) } : project;
@@ -892,7 +885,7 @@ export default function App() {
     {clipRack ? <div className="clip-top"><strong title={shapeEdit.shapeName}>{shapeEdit.shapeName}</strong>{sideActions}</div>
       : <><div className="side-title"><span className="eyebrow">{shapeEdit.draft ? 'Draft of clip' : 'Editing clip'}</span><strong title={shapeEdit.shapeName}>{shapeEdit.shapeName}</strong></div><div className="side-actions">{sideActions}</div></>}
     {shapeEdit.draft && <p className="side-status" role="status">{draftStatus}{draftZones.length > 1 && ` · Apply changes zones ${draftZones.map(z => z + 1).join(', ')}: they share this look`}</p>}
-    <div className="side-preview"><Preview tiled={false} project={viewed} playing={playing && !exporting} phase={phase} rendererRef={sideRendererRef} smokeSound={emberSound} onError={previewError} onEnded={() => setPlaying(false)} checker={false} layer={selected} locks={locks} blocked onChange={() => {}} onVary={randomizeEffect} onNotice={notify} /></div>
+    <div className="side-preview"><Preview tiled={false} project={viewed} playing={playing && !exporting} phase={phase} rendererRef={sideRendererRef} smokeSound={emberSound} onError={previewError} onEnded={() => setPlaying(false)} checker={false} layer={selected} blocked onChange={() => {}} onVary={vary} onNotice={notify} /></div>
     <div className="side-layers" role="group" aria-label="Layers">{[...project.layers].reverse().map(layer => <div key={layer.id} className={`side-layer${layer.id === selected?.id ? ' on' : ''}${layer.visible ? '' : ' off'}`}>
       <button type="button" className="icon-button" title={eyeTitle(layer)} aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`} onClick={e => toggleEye(layer.id, e.altKey)}><Icon name={layer.visible ? 'eye' : 'eyeOff'} size={14} /></button>
       <button type="button" className="side-layer-name" aria-pressed={layer.id === selected?.id} onClick={() => setSelectedId(layer.id)}>{layer.name}</button></div>)}</div>
@@ -981,8 +974,8 @@ export default function App() {
   const editorLabel = (key: string) => { const on = deviceOfKey(selected!, key), d = allDefinitions.find(x => x.key === key); return `${effectOf(on)?.label ?? (on === 'src' ? selected!.name : 'Layer')} · ${d ? settingName(d, on) : motionLabel(key)}`; };
   const openEditor = motionRows.editor ? { key: stripKey!, label: editorLabel(stripKey!), node: motionRows.editor } : soundRows?.strip ? { key: soundKey!, label: editorLabel(soundKey!), node: soundRows.strip } : null;
   const rack = selected && <SoundRows.Provider value={soundRows && { ...soundRows, strip: null }}><MotionRows.Provider value={{ ...motionRows, editor: null }}>
-    <DeviceRack place="create" dialBox={!clipRack} scope={selected.id} layer={selected} definitions={definitions} loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} edit={editLayer} onStart={beginGesture} onEnd={endGesture} animate={animate} show={rackShow} onCompare={setComparing}
-      source={<>{coveredBy && <p className="muted-text" role="status">Covered by {coveredBy.name}; changes here won't show.</p>}{shapeControls}</>} layerMenu={[{ kind: 'item', label: 'Duplicate layer', disabled: project.layers.length >= 4, onSelect: () => copyLayer(selected.id) }, { kind: 'item', label: 'Delete layer', danger: true, disabled: layerStays, onSelect: () => deleteLayer(selected.id) }]} onVary={() => randomizeEffect(selected.id)} editor={openEditor} onCloseEditor={() => { setOpenMotion(null); setOpenSound(null); }}
+    <DeviceRack place="create" dialBox={!clipRack} scope={selected.id} layer={selected} definitions={definitions} loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} edit={(change, merge) => editLayer(change, undefined, merge)} onStart={beginGesture} onEnd={endGesture} animate={animate} show={rackShow} onCompare={setComparing}
+      source={<>{coveredBy && <p className="muted-text" role="status">Covered by {coveredBy.name}; changes here won't show.</p>}{shapeControls}</>} layerMenu={[{ kind: 'item', label: 'Duplicate layer', disabled: project.layers.length >= 4, onSelect: () => copyLayer(selected.id) }, { kind: 'item', label: 'Delete layer', danger: true, disabled: layerStays, onSelect: () => deleteLayer(selected.id) }]} editor={openEditor} onCloseEditor={() => { setOpenMotion(null); setOpenSound(null); }}
       panels={[{ id: 'mix', label: 'Mix', content: <><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><label className="stacked-label">Blending<select aria-label="Blending" value={selected.blend} onChange={e => editLayer(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}>{BLENDS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></> },
         ...layerPanels, ...(movingRows?.length ? [{ id: 'moving', label: 'Moving', content: movingRows.map(({ key, sound }) => <button className="route-row" key={`${key} ${sound}`} onClick={() => sound ? linkSound(key) : animate(key)}>{sound ? <Bars /> : <Icon name="wave" size={14} />}<span>{motionLabel(key)}</span></button>) }] : [])]} />
   </MotionRows.Provider></SoundRows.Provider> || <section className="rl-rack rk-none" id="device-rack" aria-label="Devices"><p>No layers. Pick an instrument in the library.</p></section>;
@@ -1018,24 +1011,19 @@ export default function App() {
       <div className={`preview-stage${lookDragging ? ' drop-ok' : ''}${lookDragging && viewerOver ? ' drop-over' : ''}`}
         onDragEnter={lookOver} onDragOver={lookOver}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setViewerOver(false); }}
-        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}><Preview active={mode === 'studio'} tiled={tiledView && !!project.tileEdges} project={viewed} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} locks={locks} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
+        onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setViewerOver(false); openFromLibrary(e.dataTransfer.getData(LOOK_DRAG)); }}><Preview active={mode === 'studio'} tiled={tiledView && !!project.tileEdges} project={viewed} playing={playing && !exporting && mode === 'studio'} phase={phase} rendererRef={rendererRef} smokeSound={emberSound} onError={previewError} onEnded={()=>setPlaying(false)} checker={checker} layer={selected} blocked={exporting || exportOpen || !ready} onChange={(layer, record) => {
         const current = projectRef.current;
         const before = current.layers.find(l => l.id === layer.id);
         if (before && !sameCanvasValues(before, layer)) replace({ ...current, layers: current.layers.map(l => l.id === layer.id ? layer : l) }, record);
-      }} onVary={randomizeEffect} onNotice={notify} />{(alone || comparing) && <button type="button" className="solo-note" title="Only this screen changes. Press to end it" onClick={() => { setSolo(null); setComparing(false); }}>{comparing ? 'Without effects' : `Solo: ${effectOf(alone!.effect)?.label} · this screen only`}</button>}{project.tileEdges && <label className="checkbox-row tiled-view"><input type="checkbox" aria-label="Tiled view" checked={tiledView} onChange={e => setTiledView(e.target.checked)} />Tiled view (2 × 2 preview, not saved or exported)</label>}</div>
+      }} onVary={vary} onNotice={notify} />{(alone || comparing) && <button type="button" className="solo-note" title="Only this screen changes. Press to end it" onClick={() => { setSolo(null); setComparing(false); }}>{comparing ? 'Without effects' : `Solo: ${effectOf(alone!.effect)?.label} · this screen only`}</button>}{project.tileEdges && <label className="checkbox-row tiled-view"><input type="checkbox" aria-label="Tiled view" checked={tiledView} onChange={e => setTiledView(e.target.checked)} />Tiled view (2 × 2 preview, not saved or exported)</label>}</div>
       <aside className="left-panel" id="layer-panel" aria-label="Composition layers">
         <div className="layers-heading"><div><span className="layer-heading-label">Layers</span><span>{project.layers.length}/4</span></div><button className="icon-button" title="Add instrument" aria-label="Add instrument" onClick={showInstruments}><Icon name="plus" size={16} /></button></div>
         <LayerList layers={project.layers} selected={selected?.id} full={project.layers.length >= 4} keep={shapeEdit ? 'This look plays on a shape, so its only layer stays. Pick another instrument to replace it' : undefined}
-          onSelect={setSelectedId} onEye={toggleEye} edit={(change, id) => editLayer(change, id)} onVary={randomizeEffect} onMove={moveLayer} onCopy={copyLayer} onDelete={deleteLayer} onStart={beginGesture} onEnd={endGesture} />
+          onSelect={setSelectedId} onEye={toggleEye} edit={(change, id) => editLayer(change, id)} onVary={vary} onMove={moveLayer} onCopy={copyLayer} onDelete={deleteLayer} onStart={beginGesture} onEnd={endGesture} />
         <button className="layer-panel-toggle" onClick={workspace.toggleLayers} title={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'} aria-label={workspace.layersExpanded ? 'Collapse layer list' : 'Expand layer list'}><Icon name={workspace.layersExpanded ? 'down' : 'up'} size={14}/></button>
       </aside>
       <Transport project={project} phase={phase} playing={playing} onPlaying={() => {if(isEvolving(project)&&phase.current>=TAU){phase.current=0;setPlaying(true);}else setPlaying(v=>!v);}} onDuration={n => edit(p => ({ ...p, duration: n }))}>
-        <div className="variation-actions"><button className="variation-button" aria-label="Randomize effect" title="Coherent variations within this effect; respects Keep locks" disabled={!selected} onClick={() => { if (selected) randomizeEffect(selected.id); }}><Icon name="shuffle" size={14} />Vary</button><button className="icon-button variation-settings-toggle" ref={workspace.variationButton} aria-label="Variation settings" aria-expanded={workspace.variationOpen} aria-controls="variation-settings" popoverTarget="variation-settings" title="Variation amount and Keep locks"><Icon name="settings" size={16}/></button></div>
-        <div id="variation-settings" className="variation-settings" popover="auto" ref={workspace.variation} onToggle={e=>workspace.setVariationOpen(e.currentTarget.matches(':popover-open'))}>
-          <div className="drawer-heading"><strong>Variation</strong><button className="icon-button" aria-label="Close variation settings" popoverTarget="variation-settings" popoverTargetAction="hide"><Icon name="close" size={16}/></button></div>
-          <label className="variation-strength"><span>Amount</span><select aria-label="Variation amount" value={variationStrength} onChange={e => setVariationStrength(Number(e.target.value))}><option value="0.35">Subtle</option><option value="0.65">Balanced</option><option value="1">Bold</option></select></label>
-          <span className="variation-label" id="variation-lock-label">Keep unchanged</span><div className="lock-controls" role="group" aria-labelledby="variation-lock-label">{(['palette', 'structure', 'motion', 'material'] as const).map(key => <button key={key} title={`${locks[key] ? 'Unlock' : 'Lock'} ${key}`} aria-pressed={locks[key]} className={locks[key] ? 'locked' : ''} onClick={() => setLocks(v => ({ ...v, [key]: !v[key] }))}><Icon name={locks[key] ? 'lock' : 'unlock'} size={13} />{key}</button>)}</div>
-        </div>
+        {!rackShown && <button className="variation-button" title="A new look for this instrument" disabled={!selected} onClick={() => { if (selected) vary(selected.id); }}><Icon name="shuffle" size={14} />Vary</button>}
         {tight && <div className="view-tools">{undoButtons}{viewButtons}</div>}
       </Transport>
     </section>
@@ -1043,7 +1031,7 @@ export default function App() {
     {!sideMode && !rackOn && inspector}
     </main>
     </div>
-    <FootSlot>{clipRack ? <div className="clip-foot">{sideHead}{rack}</div> : rackOn && workspace.inspectorOpen && !workspace.focusMode && rack}</FootSlot></PanelBoundary>
+    <FootSlot>{clipRack ? <div className="clip-foot">{sideHead}{rack}</div> : rackShown && rack}</FootSlot></PanelBoundary>
     <PanelBoundary overlay key={mode}>
     {mode === 'live' && <LivePanel onError={reportError} />}
     {mode === 'mix' && <MixPanel onError={reportError} fromCreate={() => projectRef.current} addToShow={project => { const refused = editShow({ type: 'addLook', sourceId: newSourceId(), project: structuredClone(project) }); statusStore.warn('library', refused ? null : `${project.name} is in the show.`); return refused ? addToShowRefusal(refused) : null; }} />}

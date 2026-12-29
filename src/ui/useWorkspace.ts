@@ -47,10 +47,9 @@ export function useWorkspace() {
   const [preferences, setPreferences] = useState(readPreferences);
   const currentPreferences = useRef(preferences);
   currentPreferences.current = preferences;
-  const [focusMode, setFocusMode] = useState(false), [variationOpen, setVariationOpen] = useState(false);
-  const variation = useRef<HTMLDivElement>(null), layersButton = useRef<HTMLButtonElement>(null);
+  const [focusMode, setFocusMode] = useState(false);
+  const layersButton = useRef<HTMLButtonElement>(null);
   const inspectorButton = useRef<HTMLButtonElement>(null), focusButton = useRef<HTMLButtonElement>(null);
-  const variationButton = useRef<HTMLButtonElement>(null);
   const updatePreferences = (change: (value: Preferences) => Preferences) => {
     const next = change(currentPreferences.current);
     currentPreferences.current = next;
@@ -58,9 +57,8 @@ export function useWorkspace() {
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* Layout still works without storage. */ }
     setPreferences(next);
   };
-  const closePopovers = () => { variation.current?.hidePopover(); };
   const toggleFocus = () => {
-    closePopovers(); setFocusMode(value => !value);
+    setFocusMode(value => !value);
     requestAnimationFrame(() => focusButton.current?.focus({ preventScroll: true }));
   };
   /** The library panel docked on every workspace: shown or collapsed to its strip, its width and its chip. */
@@ -79,7 +77,7 @@ export function useWorkspace() {
     requestAnimationFrame(() => inspectorButton.current?.focus({ preventScroll: true }));
   };
   const toggleSidePanel = () => updatePreferences(value => ({ ...value, sidePanel: !value.sidePanel, inspectorOpen: true }));
-  return { ...preferences, toggleSidePanel, focusMode, setFocusMode, variationOpen, setVariationOpen,
-    variation, layersButton, inspectorButton, focusButton, variationButton,
-    toggleFocus, toggleLibrary, setLibraryWidth, setLibrarySize, setLibraryChip, toggleLayers, closeLayers, toggleInspector, closePopovers };
+  return { ...preferences, toggleSidePanel, focusMode, setFocusMode,
+    layersButton, inspectorButton, focusButton,
+    toggleFocus, toggleLibrary, setLibraryWidth, setLibrarySize, setLibraryChip, toggleLayers, closeLayers, toggleInspector };
 }

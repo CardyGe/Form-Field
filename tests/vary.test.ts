@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS, applyPreset, createLayer, createProject, validateProject, visibleParameterDefinitions } from '../src/core/project';
 import { FINISH_EFFECTS, addFinishEffect, finishAmount, muteFinishEffect } from '../src/ui/finish-rack';
-import { NO_HOLD, glideBetween, lookOf, partOf, partsOf, sameLook, varied, varyDevice, wearLook, type Hold } from '../src/rack/vary';
+import { NO_HOLD, glideBetween, lookOf, partOf, partsOf, sameLook, varied, varyDevice, varyDials, wearLook, type Hold } from '../src/rack/vary';
+import { readVary, settled } from '../src/ui/rack/vary-store';
 import { deviceDefinitions, deviceOfKey } from '../src/rack/dials';
 import { acceptGlide, glided, glideAt, gliding, startGlide } from '../src/core/glide';
 import type { Layer, LayerKind } from '../src/shared/types';
@@ -104,4 +105,21 @@ test('a glide starts at the first frame of the new look, ends on it, and lets go
   startGlide(glide, 0); startGlide(second, 0);
   const p = { ...after, layers: [both] }; glided(p, 0); assert.ok(glided(p, 600).layers[0].params[key] !== to); assert.equal(glideAt('g1', 'mirror', 600), null); assert.equal(glideAt('g1', 'src', 500), .5);
   for (const bad of [null, {}, { ...glide, ms: 1e9 }, { ...glide, params: { a: [1] } }, { ...glide, params: { a: [1, 'x'] } }, { ...glide, palette: [['red'], ['blue']] }]) assert.equal(acceptGlide(bad), false);
+});
+
+test('a Camera look varies by its dials: those that sleep, move or have no share stay, and a menu of counts only over 60', () => {
+  const dial = (key: string, more = {}) => ({ key, value: .5, min: 0, max: 1, step: .01, ...more }), dials = [dial('a'), dial('b', { asleep: true }), dial('c', { moving: true }), dial('d'), dial('e', { value: 3, min: 1, max: 9, step: 1 })];
+  for (let seed = 1; seed < 60; seed++) {
+    const near = varyDials(dials, .5, { ...NO_HOLD, shares: { d: 0 } }, seed); assert.ok(Object.keys(near).every(key => key === 'a')); if (near.a !== undefined) assert.ok(near.a >= .2 - 1e-9 && near.a <= .8 + 1e-9);
+    for (const [key, value] of Object.entries(varyDials(dials, 1, NO_HOLD, seed))) { const d = dials.find(x => x.key === key)!; assert.ok(value >= d.min && value <= d.max && ['a', 'd', 'e'].includes(key)); if (key === 'e') assert.equal(value, Math.round(value)); }
+  }
+});
+
+test('the looks tried: a hand belongs to its look, Undo steps back to one, and a look from elsewhere gets a place', () => {
+  const look = (a: number, b = 0, c = 0, d = 0) => ({ params: { a, b, c, d } }), tried = { at: 1, list: [look(1), look(2)], worn: look(2) };
+  assert.equal(settled(tried, look(2)), tried);
+  assert.deepEqual(settled(tried, look(2, 5)), { at: 1, list: [look(1), look(2, 5)], worn: look(2, 5) });
+  assert.deepEqual(settled(tried, look(1)), { at: 0, list: tried.list, worn: look(1) });
+  assert.equal(settled(tried, look(9, 9, 9, 9)).list.length, 3);
+  assert.deepEqual(readVary({ amount: 900, glide: 'x', folded: 1 }), { amount: 100, glide: 2, folded: null });
 });

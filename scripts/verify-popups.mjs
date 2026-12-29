@@ -36,7 +36,7 @@ try {
     await toggle.click(); const now = JSON.stringify(await layers()), s = await page.locator('.layer-row').last().getByRole('slider').boundingBox(), y = s.y + s.height / 2; await page.mouse.move(s.x + s.width - 6, y); await page.mouse.down(); await page.mouse.move(s.x + 30, y, { steps: 5 }); await page.keyboard.press('Escape'); await page.mouse.up(); assert.ok(await open()); assert.equal(JSON.stringify(await layers()), now); await page.keyboard.press('Escape'); });
   await closes('colours', { open: () => page.getByRole('button', { name: 'App colours' }).click(), box: page.locator('#colour-menu'), inside: [84, 2], off: picture });
   await closes('sound and MIDI', { open: () => page.locator('.tb-sound-btn').click(), box: page.locator('.tb-pop'), inside: [6, 4], off: picture });
-  await closes('variation', { open: () => page.getByRole('button', { name: 'Variation settings' }).click(), box: page.locator('#variation-settings'), inside: [6, 4], off: picture });
+  await closes('looks tried', { open: () => page.locator('.vb-count').click(), box: page.locator('.vb-menu'), inside: [2, 2], off: picture });
   await closes('palettes', { open: () => page.locator('#device-rack .rl-palette').first().click(), box: page.locator('.rl-palettes').first(), inside: [4, 3], off: picture });
   await closes('search', { open: () => page.locator('.tb-search').click(), box: page.locator('.command-panel').first(), inside: [6, 6], off: [40, 860] });
   await closes('export', { open: () => page.getByRole('button', { name: 'Export', exact: true }).click(), box: page.locator('dialog.modal-backdrop[open] > *').first(), inside: [6, 6], off: [30, 450] });

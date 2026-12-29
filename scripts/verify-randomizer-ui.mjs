@@ -19,8 +19,7 @@ const app=await electron.launch({args:[path.join(out,'main.cjs')],env}),page=awa
 page.on('pageerror',e=>errors.push(String(e)));page.on('console',x=>{if(x.type()==='error')errors.push(x.text());});
 page.setDefaultTimeout(20000);
 async function saved(predicate){for(let i=0;i<100;i++){const p=await page.evaluate(()=>window.studio.loadAutosave());if(p&&predicate(p))return p;await page.waitForTimeout(100);}throw Error('Autosave predicate timed out');}
-// Amount and the Keep locks sit in a popover that closes when anything else is used.
-const variation=async()=>{if(await page.locator('#variation-settings:popover-open').count()===0)await page.getByRole('button',{name:'Variation settings',exact:true}).click();};
+const vary=page.locator('.variation-button');
 try {
  await page.getByText('Export engine ready',{exact:true}).waitFor();
  const status=await page.evaluate(()=>window.studio.getStatus());
@@ -32,14 +31,11 @@ try {
   const project={...m.createProject(),name:'Randomizer '+kind,layers:[layer]};
   await fs.writeFile(fixture,JSON.stringify(project));await page.getByRole('button',{name:'Open',exact:true}).click();
   await saved(p=>p.id===project.id);
-  for(const level of ['0.35','0.65','1']) {
-   await variation();await page.getByLabel('Variation amount',{exact:true}).selectOption(level);
+  for(let press=0;press<3;press++) {
    const before=await page.evaluate(()=>window.studio.loadAutosave());
-   await page.getByRole('button',{name:'Randomize effect',exact:true}).click();
+   await vary.click();
    const after=await saved(p=>JSON.stringify(p.layers[0].params)!==JSON.stringify(before.layers[0].params));
-   assert.deepEqual(after.layers[0].palette,before.layers[0].palette);
    assert.equal(after.layers[0].params.seed,before.layers[0].params.seed);
-   for(const d of m.parameterDefinitions(kind).filter(d=>d.section==='Motion'))assert.equal(after.layers[0].params[d.key],before.layers[0].params[d.key]);
    assert.deepEqual(after.layers[0].transform,layer.transform);assert.deepEqual(after.layers[0].modulations,layer.modulations);if(kind!=='image')assert.equal(after.layers[0].params.exposure,1);
    assert.deepEqual(after.layers[0].mask,layer.mask);assert.equal(after.layers[0].opacity,.8);
    await page.getByTitle('Undo · ⌘Z',{exact:true}).click();
@@ -61,16 +57,8 @@ try {
   await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>p.layers[0].params.toneGamma===1.25);
   await page.getByTitle('Undo · ⌘Z',{exact:true}).click();await saved(p=>JSON.stringify(p)===JSON.stringify(beforeFinish));
   await page.getByRole('button',{name:'Shape',exact:true}).click();
-  checks.push({kind,amounts:3,locks:true,routes:true,undo:true,redo:true,perLayer:true,tonalFinish:true,parameterReset:true});
+  checks.push({kind,presses:3,routes:true,undo:true,redo:true,perLayer:true,tonalFinish:true,parameterReset:true});
  }
- await variation();await page.getByTitle('Lock structure',{exact:true}).click();
- await variation();await page.getByTitle('Lock material',{exact:true}).click();
- const fullyLocked=await page.evaluate(()=>window.studio.loadAutosave());
- await page.getByRole('button',{name:'Randomize effect',exact:true}).click();
- await page.getByText('Available controls are locked or animated. Unlock a Keep category to vary this effect.',{exact:true}).waitFor();
- assert.deepEqual(await page.evaluate(()=>window.studio.loadAutosave()),fullyLocked);
- await variation();await page.getByTitle('Unlock structure',{exact:true}).click();
- await variation();await page.getByTitle('Unlock material',{exact:true}).click();
  await createChip(page, 'Presets');
  await page.getByLabel('Preset library filter',{exact:true}).selectOption('projection');// the fixed-thumbnail looks (the old 'signature' set was cut in 0.12)
  const signature=m.PRESETS.filter(p=>m.PROJECTION_LOOK_IDS.includes(p.id));

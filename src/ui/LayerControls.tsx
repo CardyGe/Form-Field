@@ -18,6 +18,7 @@ import { RING_TIERS } from '../core/rings';
 import { steadyDefinitions } from '../core/steady';
 import { asleep } from '../rack/dials';
 import { unitsOf } from '../rack/units';
+import type { VaryCells } from './rack/vary-store';
 import { PlacedPalette, RailBar, RailChoice, SwitchParameter, useRail, type RailApi } from './rack/RailRow';
 import { PalettePicker } from './PalettePicker';
 import { FLUTE_CHOICES, fluteLimitNote } from '../core/flutes';
@@ -160,7 +161,7 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     settings: <><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></>,
     search: <><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></>,
     check: <path d="m4 12 5 5L20 6" />, arrow: <path d="m9 5 7 7-7 7" />,
-    up: <path d="m6 15 6-6 6 6" />, down: <path d="m6 9 6 6 6-6" />,
+    left: <path d="m15 6-6 6 6 6" />, right: <path d="m9 6 6 6-6 6" />, up: <path d="m6 15 6-6 6 6" />, down: <path d="m6 9 6 6 6-6" />,
     grid: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 12h18M12 3v18" /></>,
     swap: <path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4" />,
     reset: <><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7" /></>,
@@ -209,7 +210,7 @@ export const MotionRows = createContext<{ /** Where its motion has a setting now
  * Set where controls are drawn as a rack device's cells. `scope` keeps their ids apart from another device's; `only` leaves
  * the rest out; `pick` turns every cell into a choice for the dial being mapped.
  */
-export const RackCells = createContext<{ scope: string; /** A setting's name as this device says it. */ name?: (label: string, key?: string) => string; only: ReadonlySet<string> | null; pick?: { /** The dial being mapped. */ now: number; dialOf: (key: string) => number | null; choose: (key: string) => void }; /** Create's rack: the device places its settings itself. */ rail?: RailApi } | null>(null);
+export const RackCells = createContext<{ scope: string; /** A setting's name as this device says it. */ name?: (label: string, key?: string) => string; only: ReadonlySet<string> | null; pick?: { /** The dial being mapped. */ now: number; dialOf: (key: string) => number | null; choose: (key: string) => void }; /** Create's rack: the device places its settings itself. */ rail?: RailApi; /** What a hand has said to Vary about them. */ vary?: VaryCells } | null>(null);
 /** A whole-number control over the six palette swatches (0 may mean "none"), as its description says. */
 export const isSwatchControl = (d: ParameterDefinition) => d.step === 1 && d.max === 6 && d.min <= 1 && /palette swatch|1–6/i.test(d.description ?? '');
 

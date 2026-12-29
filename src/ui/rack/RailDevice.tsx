@@ -24,6 +24,7 @@ import { FaceView } from './FaceView';
 import { useLeaving, type Part } from './glide';
 import { PALETTE, RackKnobAmount, RailChoice, Slot, type RailApi } from './RailRow';
 import { pinInMain } from './rack-store';
+import type { VaryCells } from './vary-store';
 
 export interface DeviceTools { mute(): void; solo(): void; remove(): void; swap(): void; vary(): void; reset(): void }
 /** One of a device's columns: settings by place, under a heading of its own. */
@@ -36,7 +37,7 @@ export interface RailDeviceProps {
   selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean; carried: number | null;
   /** What it has besides sliders, drawn by its own panels. */ children: ReactNode; /** One of those is in use. */ optionsOn?: boolean;
   amount?: { d: ParameterDefinition; usual: number };
-  pick?: { now: number; dialOf(key: string): number | null; choose(key: string): void };
+  pick?: { now: number; dialOf(key: string): number | null; choose(key: string): void }; /** What a hand has said to Vary about its settings. */ vary: VaryCells;
   tools?: DeviceTools; edit(change: (l: Layer) => Layer): void; onStart(): void; onEnd(): void; animate?(key: string): void; readOnly?(d: ParameterDefinition): boolean; /** What a screen says beside a setting, as Map does of one that is animated in Create. */ rowExtra?(d: ParameterDefinition): ReactNode; /** What Solo does here. */ soloTitle?: string;
   onSelect(): void; onName(): void; onAll(on: boolean): void; onAssign(key: string): void; onGrab?(e: PointerEvent): void; onNudge?(by: -1 | 1): void; onMenu(x: number, y: number): void;
 }
@@ -44,7 +45,7 @@ const textual = (t: EventTarget | null) => t instanceof HTMLElement && (t.matche
 const SOMETHING = 'input, button, select, textarea, p, img';
 
 export function RailDevice(props: RailDeviceProps) {
-  const { id, name, layer, sets, effect, columns, waiting, shown, extra, face, picture, besides = false, glide, open, all, column, width, screen, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onAssign, onGrab, onNudge, onMenu } = props;
+  const { id, name, layer, sets, effect, columns, waiting, shown, extra, face, picture, besides = false, glide, open, all, column, width, screen, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, vary, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onAssign, onGrab, onNudge, onMenu } = props;
   const defs = deviceDefinitions(layer, id), byKey = useMemo(() => new Map(defs.map(d => [d.key, d])), [layer.kind, defs.map(d => d.key).join()]), meridian = id === 'src' && layer.kind === 'meridian', src = id === 'src';
   const slots = useRef(new Map<string, HTMLElement>()), [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set());
   const slot = useCallback((key: string) => { let el = slots.current.get(key); if (!el) { el = document.createElement('div'); el.className = 'rl-slot'; slots.current.set(key, el); } return el; }, []);
@@ -67,7 +68,7 @@ export function RailDevice(props: RailDeviceProps) {
   };
   const rail: RailApi = { own, slot, claim, menu: menuOf, keyOf: label => keyOf(label, defs), about: key => byKey.get(key), usual: key => own.has(key) ? usualOf(layer, key) : undefined, stretch: key => own.has(key) ? stretchOf(layer, key) : null,
     name: key => { const d = byKey.get(key); return d && rowName(d, id, titles.get(key)); } };
-  const cells = { scope: `rl-${id}-`, only: null, pick, rail };
+  const cells = { scope: `rl-${id}-`, only: null, pick, rail, vary };
 
   const setting = (key: string, more: { name?: string; sign?: string } = {}) => {
     const d = byKey.get(key);
@@ -119,7 +120,7 @@ export function RailDevice(props: RailDeviceProps) {
   const value = amount ? readSetting(layer, id, amount.d.key) : 0, moving = !!amount && moves(layer, amount.d.key), held = !!amount && (!!layer.modulations[amount.d.key]?.range || !!layer.links?.some(l => l.on && l.target === amount.d.key && l.mode === 'control'));
   const setAmount = (n: number) => edit(l => carry(l, id, amount!.d.key, n)), pressed = useRef(0);
   const sleeping = asleep(layer, id), cell = (key: string, node: ReactNode) => <RackCells.Provider key={key} value={cells}><SleepingRows layer={layer} keys={sleeping}>{node}</SleepingRows></RackCells.Provider>;
-  const mains = here.map((c, i): Part => ({ key: `main${i}`, draw: out => cell(`main${i}`, <div className="rl-col" inert={out} style={{ width: column }}>{c.title && !c.amount && <h4 className={effect ? 'rl-own' : undefined}>{c.title}</h4>}
+  const mains = here.map((c, i): Part => ({ key: `main${i}`, draw: out => cell(`main${i}`, <div className="rl-col" inert={out} style={{ width: column }}>{c.title && !c.amount && <h4 className={effect ? 'rl-own' : undefined}>{c.title}{src && (vary.on || vary.partLocked(c.title)) && <button type="button" className="rl-lock" aria-pressed={vary.partLocked(c.title)} aria-label={`Lock ${c.title}`} title={vary.partLocked(c.title) ? `Vary leaves ${c.title} alone · Press to unlock` : `Vary leaves all of ${c.title} alone`} onClick={() => vary.togglePart(c.title)}><Icon name={vary.partLocked(c.title) ? 'lock' : 'unlock'} size={12} /></button>}</h4>}
       {c.palette && claimed.has(PALETTE) && <Slot el={slot(PALETTE)} />}
       {c.amount && amount && <RackKnobAmount d={amount.d} usual={amount.usual} value={value} name={name} held={held || (readOnly?.(amount.d) ?? false)} set={setAmount} animate={animate && (() => animate(amount.d.key))} onStart={onStart} onEnd={onEnd} />}
       {c.places.map(place)}</div>) }));
@@ -134,7 +135,7 @@ export function RailDevice(props: RailDeviceProps) {
   const accent = accentOf(layer, id), row = Math.max(0, free) < 132, inAll = [...row ? mains : [], ...waits, panel, ...pictured];
   const parts = useLeaving(!open ? [] : all ? [...row ? [] : mains, { key: 'all', draw: out => <Scroller key="all" leaving={out} width={row ? width - 28 : free}>{inAll.map(p => p.draw(out))}</Scroller> }] : [...mains, ...waits, panel, ...pictured], glide);
 
-  return <section data-device={id} className={`rl ${open ? all ? 'wide' : 'open' : 'strip'}${selected ? ' picked' : ''}${muted ? ' muted' : ''}${dimmed ? ' dimmed' : ''}${swapping ? ' swapping' : ''}${carried === null ? '' : ' carried'}${src ? ' src' : ''}${pick ? ' mapping' : ''}`} aria-label={name}
+  return <section data-device={id} className={`rl ${open ? all ? 'wide' : 'open' : 'strip'}${selected ? ' picked' : ''}${muted ? ' muted' : ''}${dimmed ? ' dimmed' : ''}${swapping ? ' swapping' : ''}${carried === null ? '' : ' carried'}${src ? ' src' : ''}${pick ? ' mapping' : ''}${vary.on ? ' limiting' : ''}`} aria-label={name}
     style={{ width, '--dev': accent, transform: carried === null ? undefined : `translateX(${carried}px)` } as CSSProperties}
     onPointerDownCapture={onSelect} onFocusCapture={e => { if (e.target.matches(':focus-visible')) onSelect(); }} onKeyDown={keys}>
     <header onContextMenu={e => { e.preventDefault(); onSelect(); onMenu(e.clientX, e.clientY); }}>

@@ -17,7 +17,7 @@ const settle = () => page.waitForTimeout(500), undo = () => page.keyboard.press(
 const drag = async (locator, dx, dy, { drop = true, steps = 5 } = {}) => { const b = await locator.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps }); if (drop) await page.mouse.up(); };
 try {
   await r.size(1512, 900);
-  await r.look('eventhorizon', ['mirror', 'neon', 'glow']);
+  await r.look('eventhorizon', ['mirror', 'neon', 'glow']); await page.locator('.vb-title').click(); // Vary folded: three effects and the instrument side by side.
   await check('the rack shows the instrument, its effects in the order they work and the layer, with nothing cut off at the side', async () => {
     assert.deepEqual(await order(), ['src', 'mirror', 'neon', 'glow', 'layer']);
     assert.ok(await page.locator('.rl-effects').evaluate(e => e.scrollWidth <= e.clientWidth + 1));

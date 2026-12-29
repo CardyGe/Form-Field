@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Layer, ParameterDefinition } from '../shared/types';
-import type { VariationLocks } from '../core/project';
 import { canvasAxes, panFromDrag, sameCanvasValues, shapeFromDrag, wheelZoomFactor, zoomAt } from '../core/canvas-interaction';
 
+/** A drag on the picture bends it; its colours and its speed stay. */
+const LOCKS = { palette: true, structure: false, motion: true, material: false };
 interface Options {
   canvas: RefObject<HTMLCanvasElement | null>;
   layer: Layer | undefined;
-  locks: VariationLocks;
   blocked: boolean;
   onChange: (layer: Layer, record: boolean) => void;
   onVary: (id: string) => void;
@@ -74,7 +74,7 @@ export function useCanvasInteraction(options: Options) {
       clearTimeout(feedbackTimer);
       const rect = element.getBoundingClientRect();
       gesture = { pointer: event.pointerId, mode: event.ctrlKey ? 'pan' : 'shape', base: layer,
-        axes: canvasAxes(layer, latest.current.locks), x: event.clientX, y: event.clientY,
+        axes: canvasAxes(layer, LOCKS), x: event.clientX, y: event.clientY,
         width: Math.max(1, rect.width), height: Math.max(1, rect.height), moved: false, changed: false,
         lastX: event.clientX, lastY: event.clientY, dx: 0, dy: 0 };
       setControl(event.ctrlKey);
@@ -95,7 +95,7 @@ export function useCanvasInteraction(options: Options) {
       const click = !g.moved && g.mode === 'shape' && !event.ctrlKey && enabled() && latest.current.layer?.id === g.base.id;
       finish();
       if (click) latest.current.onVary(g.base.id);
-      else if (g.moved && g.mode === 'shape' && !g.axes.length) latest.current.onNotice(g.base.kind === 'image' ? 'Use Ctrl-drag to position an image layer, or click to vary its finish.' : 'Shape controls are locked or animated. Unlock Structure in Keep or remove a shape animation route in Motion.');
+      else if (g.moved && g.mode === 'shape' && !g.axes.length) latest.current.onNotice(g.base.kind === 'image' ? 'Use Ctrl-drag to position an image layer, or click to vary its finish.' : 'Its shape moves by itself. Take the motion off a shape setting to drag it here.');
     };
     const cancel = (event: PointerEvent) => { if (gesture?.pointer === event.pointerId) finish(); };
     const zoom = (factor: number, x: number, y: number, group = false) => {
@@ -142,7 +142,7 @@ export function useCanvasInteraction(options: Options) {
         if (event.ctrlKey) {
           if (transformAnimated(layer)) { latest.current.onNotice('Remove position or size animation routes in Motion to pan or zoom this layer.'); return; }
           update({ ...layer, transform: panFromDrag(layer.transform, x * amount, y * amount) }, true);
-        } else update(shapeFromDrag(layer, canvasAxes(layer, latest.current.locks), x * amount, y * amount, element.clientWidth/Math.max(1, element.clientHeight)), true);
+        } else update(shapeFromDrag(layer, canvasAxes(layer, LOCKS), x * amount, y * amount, element.clientWidth/Math.max(1, element.clientHeight)), true);
       }
     };
     const keyup = (event: KeyboardEvent) => setControl(event.ctrlKey);
@@ -173,5 +173,5 @@ export function useCanvasInteraction(options: Options) {
     };
   }, []);
   useEffect(() => { release.current(); }, [options.layer?.id, options.blocked]);
-  return { control, feedback, axes: options.layer ? canvasAxes(options.layer, options.locks) : [] };
+  return { control, feedback, axes: options.layer ? canvasAxes(options.layer, LOCKS) : [] };
 }

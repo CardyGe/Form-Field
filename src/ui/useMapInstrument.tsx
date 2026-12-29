@@ -59,7 +59,7 @@ export function useMapInstrument({ map, shape, locked, linked, setNote, layerInd
     }
     return now?.source.id ?? null;
   };
-  const edit = (change: (l: Layer) => Layer) => {
+  const edit = (change: (l: Layer) => Layer, step?: string) => {
     // From the show as it is now: two edits before the next picture must both land.
     const now = locked ? null : playedBy(map.currentShow(), shape.id, layerIndex);
     if (!now) return;
@@ -74,7 +74,7 @@ export function useMapInstrument({ map, shape, locked, linked, setNote, layerInd
     if (onlyNumbers && !changed.length && !relinked.length) return;
     // One key for the whole change: the copy (if any) and the change are one undo step.
     // By the shape, as the copy has an id of its own.
-    const merge = grouper.key(`effect-${shape.id}-${index}`);
+    const merge = step ?? grouper.key(`effect-${shape.id}-${index}`);
     const id = owned(merge);
     if (!id) return;
     // Found by what they are rather than by name: a copy of the effect has copies of its links.

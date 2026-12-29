@@ -7,7 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { KALEIDOSCOPE_INPUT } from '../core/project';
 import { kaleidoscopeInput } from '../rendering/feedback';
 import { withOrder } from '../core/effect-order';
-import { canMove, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, moveFinishEffect, pasteFinishEffects, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, varyFinishEffect, type FinishEffect } from './finish-rack';
+import { layerSubject, press } from './rack/vary-store';
+import { canMove, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishRackEffects, finishSummary, moveFinishEffect, pasteFinishEffects, removeFinishEffect, resetFinishEffect, setFinishEffectsOn, toggleFinishEffect, type FinishEffect } from './finish-rack';
 import { soloSwitch, wasOn } from './effect-solo';
 import { browseEffects, copiedEffects, setCopiedEffects, setSwapping, useSwapping } from './effects-store';
 import MapMenu, { type MenuEntry } from './MapMenu';
@@ -81,7 +82,7 @@ function FinishSectionsBody({ layer, definitions, edit, animate, onStart, onEnd,
   /** Alt on a switch leaves that effect alone, and a second time brings the others back, as Alt on a layer's eye does. */
   const solo = (item: FinishEffect) => switchTo(soloSwitch(layer, effects, definitions, item));
   const toggle = (item: FinishEffect) => { wasOn.delete(layer.id); act(l => toggleFinishEffect(l, item, definitions)); };
-  const vary = (item: FinishEffect) => { const [seed] = crypto.getRandomValues(new Uint32Array(1)); act(l => varyFinishEffect(l, item, definitions, seed, d => readOnly?.(d) ?? false)); };
+  const vary = (item: FinishEffect) => { press(layerSubject({ place: 'create', scope: layer.id, layer, device: item.id, edit, held: d => readOnly?.(d) ?? false })); };
   const reset = (item: FinishEffect) => act(l => resetFinishEffect(l, item, definitions));
   const remove = (item: FinishEffect) => { act(l => removeFinishEffect(l, item, definitions)); if (open === item.id) setOpen(null); };
   const copy = (items: FinishEffect[]) => setCopiedEffects(copyFinishEffects(layer, items));
