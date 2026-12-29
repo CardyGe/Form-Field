@@ -37,10 +37,9 @@
   .rl > header .rk-more svg { stroke-width: 2; transition: rotate var(--rl-slide) var(--rl-ease); }
   .rl > header .rk-more[aria-pressed="true"] svg { rotate: 180deg; }
   .rl > header .rk-more.changed::after { content: ''; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
-  /* The number of beats, or the drum, it keeps time with. */
+  /* The number of beats, or the drum, it keeps time with, lit as any button that is on. */
+  .rl > header .rl-clock.on { position: relative; background: var(--lit); color: var(--rl-ground); }
   .rl > header .rl-clock.waiting::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--ff-warn); }
-  .rl > header .rl-clock.on { position: relative; background: var(--ff-panel); color: var(--ff-sound); }
-  .rl > header .rl-clock.waiting { color: var(--ff-muted); }
   .rl > header .rl-dots svg { rotate: 90deg; }
   .rl > header .rk-name { flex: 1; min-height: 0; width: 28px; height: auto; padding: 6px 0; display: flex; align-items: center; justify-content: flex-end; color: var(--ff-text); font-size: 12px; line-height: 16px; text-align: end; writing-mode: vertical-rl; rotate: 180deg; }
   .rl > header .rk-name > span { max-height: 100%; }
@@ -60,7 +59,7 @@
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-name { font-weight: 600; }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header button:not(.rk-name, [aria-pressed="true"]):hover { background: color-mix(in oklab, var(--ink) 16%, transparent); color: var(--ink); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rl-light::before { width: 8px; height: 8px; border: 0; background: var(--ink); }
-  .rl[style*="--dev"]:not(.muted, .dimmed) > header button[aria-pressed="true"]:not(.rk-more) { background: var(--ink); color: var(--lit); }
+  .rl[style*="--dev"]:not(.muted, .dimmed) > header button:is([aria-pressed="true"], .rl-clock.on):not(.rk-more, .rk-name) { background: var(--ink); color: var(--lit); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub) { background-image: linear-gradient(to top, var(--ink) var(--fill, 0%), color-mix(in oklab, var(--ink) 32%, transparent) var(--fill, 0%)); }
   .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub)::-webkit-slider-thumb, .rl[style*="--dev"]:not(.muted, .dimmed) > header .rk-upright input[type="range"]:not(.pf-fader, .timeline-scrub):active:not(:disabled)::-webkit-slider-thumb { width: 12px; height: 4px; background: var(--ink); }
 
