@@ -4,6 +4,7 @@
  * each beat, bar or hit. Kept as a link of the layer on `clock.<device>`, so it goes wherever the layer's links go. Exports keep the loop.
  */
 import { loopBeats } from './creature';
+import { isLoopKind, loopLength } from './loop-looks';
 import { finiteEvolving } from './playback';
 import { readParameterDefinitions } from './project';
 import type { Link } from '../react/links';
@@ -59,6 +60,7 @@ function mostOf(layer: Layer, key: string): number {
 export function pulsesIn(layer: Layer, device: string, input: string, loopSeconds: number): { perLoop: number; params?: Record<string, number> } {
   const { params } = layer, want = loopSeconds / usualGap(input), cycles = device === 'src' ? Math.max(1, Math.round(params.cycles ?? 1)) : 1;
   if (device === 'src' && layer.kind === 'creature') return { perLoop: loopBeats(params) * cycles };
+  if (device === 'src' && isLoopKind(layer.kind)) return { perLoop: loopLength(layer.kind, params) * cycles };
   const key = device === 'src' ? INSTRUMENT_PULSE[layer.kind] : EFFECT_PULSE[device], own = Math.round(params[key] ?? 0), count = Math.abs(own);
   if (!count) return { perLoop: Math.max(1, Math.round(want)) };
   const times = Math.max(1, Math.min(Math.floor(mostOf(layer, key) / count), Math.round(want / (count * cycles))));

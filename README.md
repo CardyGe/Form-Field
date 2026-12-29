@@ -530,6 +530,20 @@ Hand-drawn hollow creatures that dance on the beat, open up and tear. Thirteen b
 
 Loops close exactly. *Hold* keeps each drawing for several frames, and a held drawing is not drawn again, which is what makes 4K possible. Playing at 4K, the drawing itself has 1440 rows; stills and exports are drawn in full.
 
+## Lino Masks, Clay, Paper Stage, Brush and Dancers
+
+Five hand-made loops with eight looks each. Everything lands on the beat, and every loop closes exactly, from 1 to 16 bars.
+
+- **Lino Masks:** printed masks. Fly from one mouth into the next, or let a choir of three, eight or eighteen sing in turn. *Sing* is made to be linked to a voice.
+- **Clay:** a lump of modelling clay lands on every beat and squashes, and the pile sinks to make room. One pile, three, or a crowd.
+- **Paper Stage:** cut paper springs up from its fold, as a street, a mirrored pair or a wheel.
+- **Brush:** strokes painted on the beat that dry and run out. Loose, or folded two to six ways.
+- **Dancers:** cut-out figures that strike a pose on the beat, with earlier poses in colour behind them. One, a pair, three, a ring or a crowd.
+
+They share their main controls. The first one (*Mask*, *Lumps*, *Set*, *Painting*, *Routine*) picks one of a hundred. *Next* brings another from a pad, and *Changes on* makes it wait for the beat or the bar; both act only while the picture plays. *Kick* hits by hand, or linked to the kick drum. *Strange* makes them odder. *Hold* keeps each drawing for several frames, and a held drawing is not drawn again.
+
+In Create the loop is as long as the composition: 4 bars at 124 BPM last 7.7 seconds. In Map and Perform, lock the loop to the same number of beats. While playing, a drawing has at most 2160 rows (Lino Masks), 1440 (Paper Stage, Dancers), 1080 (Brush) or 900 (Clay); stills and exports are drawn in full.
+
 ## Afterimage
 
 A dark figure dances and leaves its poses behind. Each new pose is a see-through wash with a hot outline; it stays where it was, runs through the palette as it ages, and ends as scraps of line.
