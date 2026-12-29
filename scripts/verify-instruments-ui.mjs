@@ -41,7 +41,7 @@ try{
   await page.locator('summary',{hasText:/^Motion/}).first().click();
   const motion=page.getByLabel('Motion amount value',{exact:true});
   await motion.fill('0');await motion.press('Tab');await saved(p=>p.layers[0].params.motion===0);await note.waitFor({state:'detached'}); // Motion 0 alone hides it at Show
-  await motion.fill('1');await motion.press('Tab');await saved(p=>p.layers[0].params.motion===1);await note.waitFor();
+  await motion.fill('100');await motion.press('Tab');await saved(p=>p.layers[0].params.motion===1);await note.waitFor();
   console.log('PASS fluted safety choice and limit note');
  }
  for(const info of m.INSTRUMENTS.filter(i=>!only||only.includes(i.kind))){
@@ -54,15 +54,15 @@ try{
   if(info.kind==='livingink')await page.getByLabel('Pigment motion',{exact:true}).selectOption('0');
   await page.getByRole('button',{name:'Shape',exact:true}).click();
   const layer=added.layers[1],shown=m.visibleParameterDefinitions({...layer,params:{...layer.params,reliefMode:0,inkMode:0}}),scaleLabel=shown.find(d=>d.key==='scale').label; // Sound Tunnel calls it Wide view
-  const scale=page.getByLabel(scaleLabel+' value',{exact:true});await scale.fill('2.1');await scale.press('Tab');
-  await saved(p=>p.layers[1].params.scale===2.1);
+  const scale=page.getByLabel(scaleLabel+' value',{exact:true});await scale.fill('50');await scale.press('Tab');
+  await saved(p=>p.layers[1].params.scale>2&&p.layers[1].params.scale!==layer.params.scale);
   // Texture Cuts, Feedback Glitch and Sound Tunnel have no field warp, so no advanced disclosure.
   if(!shown.some(d=>d.key==='warp'))assert.equal(await page.locator('.advanced-controls summary',{hasText:/^Advanced shape/}).count(),0,info.kind+' has no advanced shape controls');else{
   const advanced=page.locator('.advanced-controls').filter({has:page.locator('summary',{hasText:/^Advanced shape/})});
   if(await advanced.getAttribute('open')!==null)await advanced.locator('summary').click();
   const disclosure=advanced.locator('summary');await disclosure.focus();await disclosure.press('Space');
   assert.notEqual(await advanced.getAttribute('open'),null,'Space opens advanced controls');assert.equal(await page.getByRole('button',{name:'Play',exact:true}).count(),1,'Disclosure keyboard action must not start playback');
-  await page.getByLabel('Domain warp value',{exact:true}).fill('.35');await page.getByLabel('Domain warp value',{exact:true}).press('Tab');await saved(p=>p.layers[1].params.warp===.35);
+  await page.getByLabel('Domain warp value',{exact:true}).fill('35');await page.getByLabel('Domain warp value',{exact:true}).press('Tab');await saved(p=>p.layers[1].params.warp===.35);
   await page.getByRole('slider',{name:'Domain warp',exact:true}).dblclick();await saved(p=>p.layers[1].params.warp===0);
   }
   if(info.kind==='livingink'){

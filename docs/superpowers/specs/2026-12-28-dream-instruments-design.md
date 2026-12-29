@@ -89,3 +89,13 @@ The cause in Arabesque was structure: every look was one round flower on one gri
 - **Op Fold:** *Shuffle*, Stars and Eyes under *Pattern*, and every flat look has its own folds. A very large piece is never left plain; this alone also changes files saved before.
 - **Blacklight:** *Echoes* fills the bare wall round each drawing; the scales are redrawn.
 - The bent layouts share `src/rendering/tile-map.ts`. They keep every angle, so nothing is squashed.
+
+## Fourth round, 29 December 2026
+
+Greg: "keep going, a few more passes on them."
+
+- **Arabesque:** *Made of*. All 16 looks had the same glowing outline; plaster, gold, stained glass and cut paper light the same drawing in four other ways. The light keeps its direction on the wall in the bent layouts too.
+- **Blacklight:** *Layout* and *Fly*. It was the only one of the four with a single arrangement. Two new families, Charms and Creatures. The rings stay while a patch is redrawn, so there is no black square.
+- **Rosettes:** *Sizes* and *Relief*. Mended: a cut below the middle of the whirl, needles in the hearts, and hard-edged patches of colour. The last also softens colours in files saved before.
+- **Op Fold:** *Lift*, and Cubes, Basket and Spirals under *Pattern*. Dots, eyes, stars and triangles no longer tear on leaning pieces; files saved before get this too.
+- Thirteen looks more. New menu entries stand at the end, and what Mixed and Everything deal is unchanged, so older files keep their pictures.
