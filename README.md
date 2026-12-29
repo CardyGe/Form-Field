@@ -420,6 +420,19 @@ Two instruments about depth, with eight looks each. They have a dancer of their 
 
 Corridor is the heavier one at 4K; at 1080p both hold 60 pictures a second. Check Set warns when pulses or bursts pass three a second.
 
+## Creature
+
+Hand-drawn hollow creatures that dance on the beat, open up and tear. Thirteen bodies, and any of them can have a second one growing out of it.
+
+- **Looks:** Sprout, Whole Life, Parade, Snail, Gulper, Bone Serpent, Drifter, Red Mask, Knot Hand, Walker, Twins, Shreds and Chimeras.
+- **Who:** *Body* and *Crossed with* pick the kind, *Creature* picks another individual of it, *Strange* adds eyes, horns, feelers and lumps.
+- **On the beat:** *Bars per loop* says how many bars the loop lasts; poses land on the beat and *Pulse* swells on each one. *Life* is Stays alive (it dances without an end) or Whole life (it grows, opens and tears once). *Creatures per loop* lets several take turns, each bursting on the first beat of a bar.
+- **Live:** turn *Creature*, or push *Next* past the middle from a pad, and the old one bursts on the next beat or bar (*Changes on*) and the new one grows. This happens only while the picture plays; an export draws the creature that is set.
+- **Sound:** made to be linked: *Swell* to the bass, *Holes* to the highs, *Tear* by hand on the drop. The next drawing takes the sound up, so a low *Hold* follows faster.
+- **Tempo:** in Create the loop is as long as the composition: 4 bars at 124 BPM last 7.7 seconds. In Map and Perform, lock the loop to the same number of beats.
+
+Loops close exactly. *Hold* keeps each drawing for several frames, and a held drawing is not drawn again, which is what makes 4K possible. Playing at 4K, the drawing itself has 1440 rows; stills and exports are drawn in full.
+
 ## Afterimage
 
 A dark figure dances and leaves its poses behind. Each new pose is a see-through wash with a hot outline; it stays where it was, runs through the palette as it ages, and ends as scraps of line.

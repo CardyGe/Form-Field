@@ -5,7 +5,7 @@ import { FLUTE_TIERS } from './flutes';
 import { MOIRE_TIERS } from './moire';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold','creature'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -570,6 +570,24 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('creaseLight','Light',0,3,.01,1,'Material','Brightness of everything.'),
   q('creaseHues','Colour spread',0,2,.01,.9,'Material','How far the pieces differ in colour.'),
   q('creaseCycle','Colour cycles',-4,4,1,0,'Motion','Whole trips round the palette per loop.')],
+ creature:[...unitCommon(),
+  q('critBody','Body',0,13,1,0,'Shape','What kind of creature it is. Any goes through all thirteen.'),
+  q('critCross','Crossed with',0,14,1,0,'Shape','A second creature that grows out of the first.'),
+  q('critWho','Creature',0,99,1,0,'Shape','Each number is another individual. While it plays, the old one bursts on the beat and the new one grows.'),
+  q('critNext','Next',0,1,.01,0,'Motion','Going past the middle brings a new creature on the beat. Link this to a pad.'),
+  q('critSwap','Changes on',0,2,1,1,'Motion','When a new creature takes over: at once, on the next beat, or on the next bar.'),
+  q('critLife','Life',0,1,1,0,'Motion','Stays alive and dances without an end, or grows, opens and tears once a loop.'),
+  q('critBars','Bars per loop',1,16,1,4,'Motion','How many bars of four beats the loop lasts. Poses and bursts land on them.'),
+  q('critCast','Creatures per loop',1,8,1,1,'Motion','How many take turns in one loop, never more than one a bar. Each bursts on the first beat of a bar.'),
+  q('critSwell','Swell',0,1,.01,.5,'Shape','How fat it is. Link this to the bass.'),
+  q('critPulse','Pulse',0,1,.01,.35,'Motion','Swells on every beat of the loop.'),
+  q('critHoles','Holes',0,1,.01,.5,'Shape','How far the skin opens and shows its inside. Link this to the highs.'),
+  q('critTear','Tear',0,1,.01,0,'Shape','Skin becomes a web, then scraps. At the end hardly anything is left. Made for the drop.'),
+  q('critStrange','Strange',0,1,.01,.5,'Shape','Extra eyes, horns, feelers and lumps, and a body pulled out of true.'),
+  q('critMarks','Markings',0,1,.01,.35,'Material','Stripes, spots or freckles on the skin.'),
+  q('critInk','Ink',0,2,.01,1,'Material','Thickness and wobble of the drawn line. 0 leaves flat paint.'),
+  q('critHold','Hold',0,1,.01,.5,'Motion','How long each drawing stands still, from 24 to 8 a second. At 0 it moves smoothly.'),
+  q('critPaper','Paper',0,1,.01,1,'Material','Checks and scribbles behind it. 0 leaves one flat colour.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -631,6 +649,7 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  blacklight:[],
  rosettes:[],
  opfold:[],
+ creature:[],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -674,7 +693,7 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='iris'){const dive=v.eyeRows<2&&v.eyeDive!==0;hide(v.eyeRows<2,'eyeTogether');hide(v.eyeRows>1,'eyeDive');hide(dive,'eyeLid','eyeBlinks','eyeShine','eyeInside','eyeWhite','eyeVeins');hide(dive||!on('eyeLook'),'eyeGlances');hide(!on('eyePulse'),'eyePulses');hide(!on('eyeWhite'),'eyeVeins');}
  if(kind==='infinity'){hide(v.infDash<.5&&!m.infDash,'infRun');hide(!on('infPulse'),'infPulses');hide(!on('infLamps'),'infLamp');hide(v.infLamps<2&&!m.infLamps,'infOrbit');}
  // These four are solid shapes or sparks placed in space, so the flat bends pass them by.
- if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm'||kind==='voxels'||kind==='afterimage')hide(true,'stretch','warp','warpScale','twist');
+ if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm'||kind==='voxels'||kind==='afterimage'||kind==='creature')hide(true,'stretch','warp','warpScale','twist');
  if(kind==='ferro'){hide(!on('ferroPulse'),'ferroPulses');hide(v.ferroForm===1,'ferroTurn');hide(v.ferroForm!==2,'ferroClimb');}
  if(kind==='medusa'){hide(v.medusaCount<2&&!m.medusaCount,'medusaRise');hide(!on('medusaSpark'),'medusaSparks');}
  if(kind==='lightning'){hide(v.boltForm>0,'boltSea');hide(v.boltForm!==1,'boltTurn');hide(v.boltForm===1,'boltSpread');}
@@ -682,6 +701,7 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='voxels'){hide(!on('voxBurst'),'voxBursts');hide(!on('voxRoom'),'voxWide','voxFlow','voxLoose','voxWave');hide(v.voxForm===0,'voxSize','voxMove','voxMoves','voxTurn','voxGrid','voxCount','voxNear','voxTint');}
  if(kind==='swarm'){hide(v.swarmFrom===v.swarmTo,'swarmMorphs','swarmStagger');hide(!on('swarmMorphs'),'swarmStagger');hide(!on('swarmBurst'),'swarmBursts');}
  if(kind==='afterimage'){hide(v.afterForm!==0,'afterDance');hide(v.afterCrew<2&&!m.afterCrew,'afterCanon');}
+ if(kind==='creature')hide(v.critBars<2&&!m.critBars,'critCast');
  if(kind==='arabesque')hide(v.laceGrows<1&&!m.laceGrows,'laceSpread','laceZoom','laceOverlap');
  if(kind==='blacklight')hide(!on('doodleWave'),'doodleWaves');
  if(kind==='rosettes')hide(!on('roseSwell'),'roseSwells');
@@ -1007,6 +1027,21 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'crease-harlequin',name:'Harlequin',palette:['#ff1f4a','#00c8a8','#ffd02a','#4a2bff','#ff7ac8','#020002'],params:{creaseForm:1,creaseFill:6,creaseMirror:2,creaseTint:1,creaseBack:.8,creaseHues:1.8,creaseFolds:6,creaseStripes:5,creaseSkew:0,creaseSolid:.1,creaseNest:.3,creaseRun:2,glowMix:.15,glowThreshold:.6,glowSize:.3}},
   {id:'crease-dots',name:'Spot Paper',palette:['#ffffff','#ffe04a','#ff3a6a','#1a8aff','#00d0a0','#000000'],params:{creaseFill:7,creaseFolds:5,creaseStripes:14,creaseSkew:.25,creaseTint:.9,creaseBack:.4,creaseHues:1.2,creaseSolid:0,creaseNest:.2,glowMix:.2,glowThreshold:.55,glowSize:.3}},
   {id:'crease-waves',name:'Silk Waves',palette:['#ffffff','#e8f0ff','#d0e0ff','#f8f8ff','#c0d8ff','#000000'],params:{creaseFill:8,creaseFolds:4,creaseStripes:16,creaseSkew:.5,creaseSolid:0,creaseNest:.2,creaseTravel:.7,creaseRun:4}},
+ ]},
+ {kind:'creature',name:'Creature',description:'Hand-drawn hollow creatures that dance on the beat, open up and tear',palette:['#ff6d1c','#ffc62e','#ff2b1f','#d3190d','#7dfcff','#1f74f5'],looks:[
+  {id:'creature-sprout',name:'Sprout',palette:['#ff6d1c','#ffc62e','#ff2b1f','#d3190d','#7dfcff','#1f74f5'],params:{critBody:1,critWho:8}},
+  {id:'creature-bloom',name:'Whole Life',palette:['#17b8a6','#b8ffe0','#0b4f6c','#062a3f','#ffc9a8','#d9222a'],params:{critBody:1,critWho:0,critLife:1,phaseOffset:.5}},
+  {id:'creature-parade',name:'Parade',palette:['#ff6fb0','#ffd0dd','#e3125f','#8d0a45','#e9ff7a','#0c8f5a'],params:{critCast:4,critBars:8,critStrange:.6}},
+  {id:'creature-snail',name:'Snail',palette:['#2457ff','#7fd0ff','#ff3a2f','#0a1a6b','#fff0a6','#ff7fb6'],params:{critBody:12,critWho:3}},
+  {id:'creature-gulper',name:'Gulper',palette:['#9be815','#f2ff5a','#ff3d7f','#1c1240','#ff8ae2','#4a22c9'],params:{critBody:10,critWho:1,critHoles:.6}},
+  {id:'creature-serpent',name:'Bone Serpent',palette:['#efe6d2','#ffffff','#e5281b','#0a0a0a','#3a3a44','#0b0b0d'],params:{critBody:4,critWho:8,critMarks:.45}},
+  {id:'creature-drifter',name:'Drifter',palette:['#7a3cf0','#c9a4ff','#ff4f9a','#2a0f66','#fff6c2','#f7b500'],params:{critBody:2,critWho:4}},
+  {id:'creature-mask',name:'Red Mask',palette:['#ff3b2f','#ff9a7a','#8f0f1c','#1a1a1a','#ffd23f','#e9e4d8'],params:{critBody:13,critWho:3}},
+  {id:'creature-knot',name:'Knot Hand',palette:['#17b8a6','#b8ffe0','#0b4f6c','#062a3f','#ffc9a8','#d9222a'],params:{critBody:8,critWho:5,critCross:4}},
+  {id:'creature-walker',name:'Walker',palette:['#ff6fb0','#ffd0dd','#e3125f','#8d0a45','#e9ff7a','#0c8f5a'],params:{critBody:6,critWho:4,critPulse:.5}},
+  {id:'creature-twins',name:'Twins',palette:['#9be815','#f2ff5a','#ff3d7f','#1c1240','#ff8ae2','#4a22c9'],params:{critBody:11,critWho:8}},
+  {id:'creature-shreds',name:'Shreds',palette:['#efe6d2','#ffffff','#e5281b','#0a0a0a','#3a3a44','#0b0b0d'],params:{critBody:10,critWho:3,critTear:.62,critHoles:.8,critPaper:0}},
+  {id:'creature-chimera',name:'Chimeras',palette:['#7a3cf0','#c9a4ff','#ff4f9a','#2a0f66','#fff6c2','#f7b500'],params:{critCross:0,critStrange:1,critCast:4,critBars:8,critHoles:.6}}
  ]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}

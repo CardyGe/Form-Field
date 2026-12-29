@@ -15,6 +15,7 @@ import { SwarmRenderer } from './SwarmRenderer';
 import { CorridorRenderer } from './CorridorRenderer';
 import { VoxelsRenderer } from './VoxelsRenderer';
 import { AfterimageRenderer } from './AfterimageRenderer';
+import { CreatureRenderer } from './CreatureRenderer';
 import { SoundTunnelRenderer, type TunnelSound } from './SoundTunnelRenderer';
 import { prepareSurface, surfaceKey, type PreparedSurface } from './surface-fields';
 import { ringFrame, ringSlew } from '../core/rings';
@@ -74,6 +75,7 @@ export const CPU_UNIFORMS:Partial<Record<InstrumentKind,(layer:Layer,phase:numbe
  blacklight:()=>({uOrganic:0}),
  rosettes:()=>({uOrganic:0}),
  opfold:()=>({uOrganic:0}),
+ creature:()=>({uOrganic:0}),
  moire:(layer,phase,width,height,clip,{loop,holds,plain})=>{
   let hold=loop===undefined?undefined:holds?.get(layer.id);if(!hold&&loop!==undefined)holds?.set(layer.id,hold=new MoireHold());
   const aspect=width/height,view=1/layer.transform.scale,f=hold?hold.frame(layer.params,phase,loop!,aspect,view,!!plain):moireFrame(layer.params,phase,loop??clip,aspect,view);
@@ -125,6 +127,7 @@ export class InstrumentRenderer {
  private corridor:CorridorRenderer|null=null;
  private voxels:VoxelsRenderer|null=null;
  private afterimage:AfterimageRenderer|null=null;
+ private creature:CreatureRenderer|null=null;
  /** Live sound for Sound Tunnel, set for each preview frame; exports have none. */
  tunnelSound:TunnelSound|undefined;
  private readonly simulations=new Map<string,InkSimulation>();
@@ -207,6 +210,7 @@ export class InstrumentRenderer {
   }else u.uPatternTexture.value=layer.kind==='livingink'?this.pattern(layer,draw):layer.kind==='soundtunnel'?(this.tunnel??=new SoundTunnelRenderer()).draw(renderer,layer,local,width,height,plain?undefined:this.tunnelSound):layer.kind==='fracture'?(this.fracture??=new FractureRenderer()).draw(renderer,layer,local,width,height):
    layer.kind==='ferro'?(this.ferro??=new FerroRenderer()).draw(renderer,layer,local,width,height):layer.kind==='medusa'?(this.medusa??=new MedusaRenderer()).draw(renderer,layer,local,width,height):
    layer.kind==='lightning'?(this.lightning??=new LightningRenderer()).draw(renderer,layer,local,width,height,draw):layer.kind==='swarm'?(this.swarm??=new SwarmRenderer()).draw(renderer,layer,local,width,height):
+   layer.kind==='creature'?(this.creature??=new CreatureRenderer()).draw(renderer,layer,local,width,height,(loop??clip)/Math.max(1,Math.round(layer.params.cycles)),live,!!plain):
    layer.kind==='afterimage'?(this.afterimage??=new AfterimageRenderer()).draw(renderer,layer,local,width,height):layer.kind==='corridor'?(this.corridor??=new CorridorRenderer()).draw(renderer,layer,local):layer.kind==='voxels'?(this.voxels??=new VoxelsRenderer()).draw(renderer,layer,local,width,height):this.fallback;
   if(layer.kind==='infinity'){const planes=infinitySolid(layer.params.infForm,layer.params.infCut),held=(u.uInfPlanes??={value:Array.from({length:INFINITY_AXES},()=>new THREE.Vector4())}).value as THREE.Vector4[];planes.forEach((p,i)=>held[i].fromArray(p));(u.uInfAxes??={value:0}).value=planes.length;}
   if(layer.kind==='lightning'){(u.uBoltWideA??={value:null}).value=this.lightning!.wide[2];(u.uBoltWideB??={value:null}).value=this.lightning!.wide[4];(u.uBoltCloudy??={value:null}).value=this.lightning!.cloud;((u.uBoltTexel??={value:new THREE.Vector2()}).value as THREE.Vector2).copy(this.lightning!.texel);}
@@ -215,6 +219,6 @@ export class InstrumentRenderer {
  }
  getStats(){return {materials:this.materials.size,patterns:this.patterns.size};}
  /** After a lost GPU context: grown patterns and simulation state are gone and must be made again. */
- resetGpuHistory(){this.afterimage?.resetGpuHistory();this.ringState.clear();this.moireHolds.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
- dispose(){this.relief?.dispose();this.tunnel?.dispose();this.fracture?.dispose();this.ferro?.dispose();this.medusa?.dispose();this.lightning?.dispose();this.swarm?.dispose();this.corridor?.dispose();this.voxels?.dispose();this.afterimage?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
+ resetGpuHistory(){this.afterimage?.resetGpuHistory();this.creature?.resetGpuHistory();this.ringState.clear();this.moireHolds.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const t of this.patterns.values())t.dispose();this.patterns.clear();}
+ dispose(){this.relief?.dispose();this.tunnel?.dispose();this.fracture?.dispose();this.ferro?.dispose();this.medusa?.dispose();this.lightning?.dispose();this.swarm?.dispose();this.corridor?.dispose();this.voxels?.dispose();this.afterimage?.dispose();this.creature?.dispose();for(const s of this.surfaces.values())s.texture.dispose();this.surfaces.clear();for(const sim of this.simulations.values())sim.dispose();this.simulations.clear();for(const m of this.materials.values())m.dispose();for(const t of this.patterns.values())t.dispose();this.materials.clear();this.patterns.clear();this.init.dispose();this.step.dispose();this.fallback.dispose();}
 }

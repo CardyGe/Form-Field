@@ -44,6 +44,7 @@ const preferred: Partial<Record<LayerKind, string[]>> = {
   corridor: ['hallAim', 'hallSpeed'],
   voxels: ['voxNear', 'voxTilt'],
   afterimage: ['afterGrow', 'afterClose'],
+  creature: ['critSwell', 'critStrange'],
   arabesque: ['laceSize', 'laceAmount'],
   blacklight: ['doodleSize', 'doodleDetail'],
   rosettes: ['roseRings', 'roseMix'],
