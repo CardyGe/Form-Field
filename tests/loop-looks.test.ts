@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOP_KINDS, LOOP_PREFIX, LoopHold, loopFrame, loopGenes, loopLength, type LoopKind } from '../src/core/loop-looks';
-import { pulsesIn } from '../src/core/clocks';
+import { PulseClock, phaseShift, pulsesIn } from '../src/core/clocks';
 import { createLayer } from '../src/core/project';
 import { INSTRUMENT_PARAMETERS } from '../src/core/instruments';
 import { LOOP_SHADERS } from '../src/rendering/loop-looks-glsl';
@@ -69,4 +69,15 @@ test('live: paused, a choice shows at once; a clock that steps back a little doe
 });
 test('on a clock, one beat of the drawing falls on each beat or hit', () => {
   for (const kind of LOOP_KINDS) for (const Bars of [1, 4]) { const layer = createLayer(kind); Object.assign(layer.params, base(kind, { Bars }), { cycles: 2 }); assert.deepEqual(pulsesIn(layer, 'src', 'kick.count', 8), { perLoop: Bars * 8 }); }
+});
+test('on Every beat the drawing is on the same beat as the music, at any tempo, whatever the loop does', () => {
+  for (const kind of LOOP_KINDS) for (const bpm of [90, 128]) {
+    const layer = createLayer(kind), { perLoop } = pulsesIn(layer, 'src', 'tempo.every.4', 8), clock = new PulseClock(), L = loopLength(kind, layer.params), seen = new Set<string>();
+    for (let t = 0; t < 12; t += 1 / 30) {
+      const music = t * bpm / 60, loop = t / 8 % 1 * TAU, pulses = clock.step('tempo.every.4', { 'tempo.beat': Math.floor(music), 'tempo.phase': music % 1 }, 1 / 30, 0)!;
+      const f = loopFrame(kind, { ...layer.params, [LOOP_PREFIX[kind] + 'Hold']: 0 }, loop + phaseShift(layer, 'src', pulses, perLoop, loop), 8); seen.add(f.drawing);
+      const off = Math.abs(f.beat - music % L); assert.ok(Math.min(off, L - off) < 1e-6, `${kind}: beat ${f.beat} at ${music}`);
+    }
+    assert.ok(seen.size > 100, `${kind} moves`);
+  }
 });
