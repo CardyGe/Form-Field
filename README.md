@@ -20,6 +20,18 @@ The move: play deck 1, press **Liquid**, take the fader across (**Mix to 2**, `S
 
 Checks, after a build: `node scripts/verify-mix.mjs` (the app) and `node scripts/verify-mix-picture.mjs` (the picture). The design is in `docs/superpowers/specs/2026-12-28-mix-decks-design.md`.
 
+## Sound and tempo
+
+The app hears the tempo by itself, usually about four seconds after the music starts, and keeps it through breakdowns. Tap is there for when you want it.
+
+- **Sound input** (the meters in the top bar): a microphone, a sound card, or **This Mac's sound**, which is whatever the Mac is playing, such as Spotify. That one needs macOS 14.2 or later, and macOS asks once for permission.
+- **LOCKED** means the tempo is sure; **LISTENING** that it is not yet. **÷2** and **×2** are for music read at half or double its speed.
+- **Beat:** what everything set to *Beat* bounces to: *Kicks heard* or *Every beat* of the tempo. **Beat early** moves the beat to make up for a slow projector or wireless sound.
+- **The clock on each device** (instrument or effect) says what it moves with: the *Loop*, the tempo (every ½ beat to every 4 bars), or each *Kick*, *Snare* or *Hats*. *Same for every device* copies the choice. It works in Create, Camera, Map, Perform and Mix. Exports keep to the loop.
+- **Sliders** can be linked to the same choices.
+- Some have no clock: pictures and films, instruments that grow from frame to frame (Meridian, Morphogen, Orbital Chroma, Super 8 Paint, Smoke Cloud), those whose *Safety* goes by the loop's length (Prism Rings, Fluted Glass, Moiré, Strata), and Time, Feedback and Datamosh.
+- Hats and half beats can pass three flashes a second. *Check Set* does not count them.
+
 ## Sound Tunnel
 
 A new instrument with seven looks: a row of see-through discs made of glowing dots, with a hole running through them. Sound bends the discs and travels along the row. Low notes sit at the hole and high notes at the rim, each pitch range adjusts to its own loudness, and a kick swells the whole disc.

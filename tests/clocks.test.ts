@@ -4,6 +4,8 @@ import test from 'node:test';
 import { canClock, clockLink, clockOf, pulsesIn } from '../src/core/clocks';
 import { LayerLinks, setLayerLink } from '../src/core/layer-links';
 import { createLayer, createProject, validateProject } from '../src/core/project';
+import { createShow } from '../src/map/show';
+import { wallInputs } from '../src/map/messages';
 import { RATES } from '../src/rack/units';
 import type { Signals } from '../src/react/signals';
 import type { Layer, LayerKind } from '../src/shared/types';
@@ -53,4 +55,12 @@ test('the clock is saved with the layer, and is offered only where time can be m
   assert.equal(clockOf(validateProject(project(layer)).layers[0], 'punch'), 'tempo.every.16');
   assert.ok(canClock(layer, 'src', [], RATES) && canClock(layer, 'punch', ['punchAmount', 'punchHits'], RATES));
   assert.ok(!canClock(layer, 'glow', ['glow'], RATES) && !canClock(layer, 'feedback', ['feedback'], RATES) && !canClock(createLayer('orbital'), 'src', [], RATES));
+});
+
+test('Map sends the wall the hits and the tempo a device keeps time with', () => {
+  for (const input of ['kick.count', 'tempo.every.4']) {
+    const show = createShow(), source = project(on('surface', 'punch', input, { punchAmount: 1 }));
+    show.sources.push({ id: 's', kind: 'instrument', project: source, speed: 1, revision: 0, tempoSync: null });
+    for (const signal of [input, 'tempo.beat', 'tempo.phase']) assert.ok(wallInputs(show, null).has(signal), signal);
+  }
 });

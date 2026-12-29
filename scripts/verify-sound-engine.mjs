@@ -78,9 +78,9 @@ try {
   const choose = async (device, label) => { await clock(device).click(); await page.getByRole('menuitemcheckbox', { name: label, exact: true }).or(page.getByRole('menuitem', { name: label, exact: true })).click(); };
   const link = async device => (await layer()).links?.find(l => l.target === `clock.${device}`)?.input;
   /** The moments of the largest change in the picture: where in the beat they fall, and how long after a kick. */
-  const hits = () => page.evaluate(() => new Promise(done => {
+  const hits = (on = page) => on.evaluate(() => new Promise(done => {
     const from = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], small = new OffscreenCanvas(64, 36), g = small.getContext('2d', { willReadFrequently: true }), rows = [], began = performance.now(); let before, count, kicked = 0;
-    const see = now => { g.drawImage(from, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data, s = window.__studioTest.react.signals(); let sum = 0; if (before) for (let i = 0; i < d.length; i += 4) sum += Math.abs(d[i] - before[i]) + Math.abs(d[i + 1] - before[i + 1]);
+    const see = now => { g.drawImage(from, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data, s = window.__studioTest?.react?.signals() ?? {}; let sum = 0; if (before) for (let i = 0; i < d.length; i += 4) sum += Math.abs(d[i] - before[i]) + Math.abs(d[i + 1] - before[i + 1]);
       before = d; if (s['kick.count'] !== count) { count = s['kick.count']; kicked = now; } rows.push({ now, sum, phase: s['tempo.phase'], kick: now - kicked });
       if (now - began < 6000) requestAnimationFrame(see); else { const top = Math.max(...rows.map(r => r.sum)), out = []; for (const r of rows) if (r.sum > top * .5 && (!out.length || r.now - out.at(-1).now > 150)) out.push(r); done({ top, out }); } };
     requestAnimationFrame(see); }));
@@ -98,5 +98,19 @@ try {
   assert.equal(await link('src'), 'kick.count');
   await choose('src', 'Loop'); assert.equal(await link('src'), undefined); assert.equal(await link('punch'), 'kick.count');
   console.log('ok    each device keeps its own time');
+  // Camera: the same clock on its own effects, as the wall draws them.
+  await page.keyboard.press('Meta+2');
+  await page.getByLabel('Look', { exact: true }).selectOption('feed');
+  await page.getByLabel('Source', { exact: true }).selectOption({ label: 'Test pattern' });
+  await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Effects', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Punch', exact: true }).click();
+  const knob = page.locator('#device-rack [data-device="punch"] .rl-amount .rk-dial svg'); await page.waitForTimeout(600); const b = await knob.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y - 260, { steps: 6 }); await page.mouse.up();
+  await choose('punch', 'Kick');
+  const opened = rack.app.waitForEvent('window'); await page.getByRole('button', { name: 'Open output', exact: true }).click();
+  const wall = await opened; await wall.waitForLoadState(); await page.waitForTimeout(6000);
+  const seen = await hits(wall), gaps = seen.out.slice(1).map((r, i) => Math.round(r.now - seen.out[i].now));
+  assert.ok(gaps.length >= 9 && gaps.every(g => Math.abs(g - 500) < 80), `Camera on the wall: ${gaps}`);
+  await rack.shot('camera'); console.log(`ok    Camera on the wall: hits ${gaps.join(' ')} ms apart`);
   assert.deepEqual(rack.errors, []);
 } finally { await rack.shot('last').catch(() => {}); await rack.app.close().catch(() => {}); }
