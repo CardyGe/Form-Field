@@ -3,7 +3,7 @@
  * finish linking it, on the page's only thread. While the gate is on, a draw whose program is still linking is
  * refused before it reaches three.js, so the caller can carry on and try again on a later frame.
  */
-export interface LinkingProgram { isReady(): boolean }
+export interface LinkingProgram { isReady(): boolean; /** three.js clears it when it deletes the program, which then never says it is ready. */ program?: unknown }
 
 /** A draw was refused because its program is still linking. Nothing has failed. */
 export class ProgramsCompiling extends Error {
@@ -18,6 +18,8 @@ const TURN_LIMIT_MS = 5000;
  */
 let turn: { gate: ProgramGate; since: number } | null = null;
 
+const deleted = (program: LinkingProgram) => 'program' in program && program.program === undefined;
+
 export class ProgramGate {
   /** Off, as it is outside Perform, nothing is ever refused. */
   on = false;
@@ -31,7 +33,7 @@ export class ProgramGate {
   /** Whether the program that stopped the last attempt is still linking. */
   get linking(): boolean {
     if (!this.on || !this.waiting) return false;
-    if (this.waiting.isReady()) { this.waiting = null; this.endTurn(); return false; }
+    if (deleted(this.waiting) || this.waiting.isReady()) { this.waiting = null; this.endTurn(); return false; }
     return true;
   }
   /** Whether any renderer's gated program is still linking. */

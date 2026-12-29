@@ -826,8 +826,8 @@ export class StudioRenderer {
     if (!shared) this.turn.gate = this.gate;
   }
 
-  /** The studio light the sculpture reflects, made the first time a sculpture is drawn: most looks never need it. */
-  private ensureEnvironment(): void {
+  /** The studio light the sculpture reflects, made the first time a sculpture is drawn: most looks never need it. Made in one go, which stops the picture, so the mixer asks for it before it shows anything. */
+  ensureEnvironment(): void {
     if (this.environment) return;
     const room = new THREE.Scene();
     room.background = new THREE.Color('#545361');
@@ -1097,6 +1097,9 @@ export class StudioRenderer {
   buildAfter: StudioRenderer | null = null;
   /** Every effect that is in, or set to come in, is built. */
   get ownBuilt(): boolean { return !this.unbuilt(this.wanted) && !this.unbuilt(this.soon); }
+
+  /** So is everything else that could be raised on the look drawn last. */
+  get allBuilt(): boolean { return !this.nextUnbuilt(); }
 
   private nextUnbuilt(): Pass | undefined { return this.unbuilt(this.wanted) ?? this.unbuilt(this.soon) ?? this.unbuilt(); }
   private unbuilt(among?: ReadonlySet<Finish>): Pass | undefined {
@@ -2848,19 +2851,19 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.rest('chain', !!this.chainTargets && unused(layer => !!effectRuns(layer)), () => this.releaseChain());
     this.rest('tiles', !!(this.tileTarget || this.tileCells) && unused(tilesActive), () => {
       this.tileTarget?.dispose(); this.tileTarget = null; this.tileCells?.dispose(); this.tileCells = null; this.releaseGlyphs();
-      this.halos.tiles?.dispose(); this.halos.tiles = undefined;
+      this.halos.tiles?.release();
       this.tile.uniforms.uSource.value = this.tile.uniforms.uCells.value = this.cellColour.uniforms.uSource.value = null;
     });
     this.rest('signal', !!this.signalTargets && unused(signalActive), () => {
       for (const output of this.signalTargets ?? []) output.dispose();
-      this.halos.crt?.dispose(); this.halos.crt = undefined;
+      this.halos.crt?.release();
       this.signalTargets = null; this.vhs.uniforms.uSource.value = this.drop.uniforms.uSource.value = this.crt.uniforms.uSource.value = this.databend.uniforms.uSource.value = null;
       this.releaseJpeg();
     });
     for (const id of this.strataHolds.keys()) if (!project.layers.some(layer => layer.id === id)) this.strataHolds.delete(id);
     this.rest('depth', !!(this.depth || this.neon) && unused(depthActive), () => {
       this.depth?.release(); this.neon?.release();
-      for (const of of ['cloud', 'neon'] as const) { this.halos[of]?.dispose(); this.halos[of] = undefined; }
+      this.halos.cloud?.release(); this.halos.neon?.release();
     });
     for (const e of EXTRAS) this.rest(`extra:${e.id}`, !!this.extras[e.id] && unused(layer => extraActive(layer, e.id)), () => this.extras[e.id]?.release());
     this.rest('strata', !!this.strata && unused(strataActive), () => this.strata?.release());

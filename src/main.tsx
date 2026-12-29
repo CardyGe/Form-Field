@@ -21,7 +21,11 @@ import './ui/styles.css';
 import { installSliderGrab } from './ui/slider-grab';
 import { startScheme } from './ui/scheme';
 
+// Its own hidden process asks for this page: see electron/warm.cjs.
+if (location.hash === '#warm-looks') window.__warmLooks = () => import('./mix/warm').then(m => m.warmLooks());
+else {
 startScheme(location.hash === '#live-output' || location.hash === '#map-output' || location.hash === '#mix-output');
 installSliderGrab();
 
 createRoot(document.getElementById('root')!).render(location.hash === '#live-output' ? <LiveOutput /> : location.hash === '#map-output' ? <MapOutput /> : location.hash === '#mix-output' ? <MixOutput /> : <React.StrictMode><App /></React.StrictMode>);
+}

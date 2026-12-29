@@ -36,5 +36,7 @@ export class HaloPass {
     return this.output.texture;
   }
 
+  /** Frees the pictures and keeps the programs: they are built once, ahead of need. */
+  release(): void { this.pyramid.release(); this.output.dispose(); }
   dispose(): void { this.pyramid.dispose(); this.output.dispose(); this.add.dispose(); }
 }

@@ -19,6 +19,7 @@ const userData = require('./user-data.cjs');
 const installation = require('./installation.cjs');
 const { validateMenuModel, menuTemplate, quitAllowed, CLOSE_WHILE_PLAYING } = require('./menu.cjs');
 const { watchStudioCrash } = require('./output-window.cjs');
+const { runWarm, startWarm } = require('./warm.cjs');
 const { ExportManager, atomicWrite, asBuffer, validateProject, resolveMediaTools } = require('./export-manager.cjs');
 const { createProjectFile } = require('./project-files.cjs');
 
@@ -26,6 +27,9 @@ app.setName('Form & Field');
 // Chromium keeps 16 graphics contexts a page and silently stops the oldest past that, which on the projector window is
 // the stage itself. Perform plays up to 24 instruments beside the stage (scripts/verify-perform-contexts.mjs).
 app.commandLine.appendSwitch('max-active-webgl-contexts', '32');
+// The hidden copy that only draws every look once touches nothing of the user's.
+const warmFolder = app.commandLine.getSwitchValue('warm-looks');
+if (warmFolder) { runWarm({ app, BrowserWindow, folder: warmFolder, page: path.join(__dirname, '..', 'dist', 'index.html') }); return; }
 const explicitUserData = app.commandLine.getSwitchValue('user-data-dir');
 if (explicitUserData && !path.isAbsolute(explicitUserData)) throw new Error('--user-data-dir must be an absolute path.');
 // Without the switch, never the show build's folder: see user-data.cjs.
@@ -49,6 +53,7 @@ let depthControl;
 const cameraWindow = contents => live.isCameraWindow(contents, { studio: () => window, isLiveOutput: c => !!liveControl?.isOutput(c), isMapOutput: c => !!mapControl?.isOutput(c) });
 let installationControl;
 let quitting = false;
+let stopWarm = null;
 let quitRequested = false;
 let closingPromise = null;
 let closeWaiter = null;
@@ -332,6 +337,7 @@ app.whenReady().then(async () => {
     open: pageOpener('mix-output'), closeOtherOutput: () => { liveControl?.closeOutput(); mapControl?.closeOutput(); } });
   setMenu([]);
   createWindow();
+  if (app.isPackaged && !explicitUserData) startWarm({ userData: app.getPath('userData'), page: path.join(__dirname, '..', 'dist', 'index.html') }).then(stop => { stopWarm = stop; }, error => console.error(error));
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   // Another copy was opened on this data folder, and is told to wait: the studio window comes forward.
   app.on('second-instance', () => {
@@ -344,7 +350,7 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin' || process.env.STUDIO_DEV_URL) { quitRequested = true; if (!closingPromise) void requestClose(); }
 });
-app.on('will-quit', () => { installationControl?.stop(); depthControl?.stop(); });
+app.on('will-quit', () => { installationControl?.stop(); depthControl?.stop(); stopWarm?.(); });
 app.on('before-quit', event => {
   if (quitting || !manager) return;
   event.preventDefault(); quitRequested = true; void requestClose();
