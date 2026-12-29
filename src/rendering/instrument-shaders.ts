@@ -162,7 +162,7 @@ vec4 blocks(vec2 p,vec4 r,float k){
 const bodies:Record<InstrumentKind,string>={
 solidlight:solidLightGLSL,cathedral:cathedralGLSL,fracture:fractureGLSL,iris:irisGLSL,eventhorizon:eventHorizonGLSL,
 infinity:infinityGLSL,ferro:ferroGLSL,medusa:medusaGLSL,lightning:lightningGLSL,swarm:swarmGLSL,corridor:corridorGLSL,voxels:voxelsGLSL,afterimage:afterimageGLSL,
-arabesque:arabesqueGLSL,blacklight:blacklightGLSL,rosettes:rosettesGLSL,opfold:opFoldGLSL,creature:creatureGLSL,
+arabesque:arabesqueGLSL,blacklight:blacklightGLSL,rosettes:rosettesGLSL,opfold:opFoldGLSL,creature:creatureGLSL,masks:creatureGLSL,clay:creatureGLSL,paperstage:creatureGLSL,brush:creatureGLSL,dancers:creatureGLSL,
 chromablocks:/* glsl */`
 // Uneven rows, each cut into uneven blocks; every block is flat colour, a band of light, bars, fine lines or nothing.
 // Rows slide by whole trips of their own 5 to 8 blocks and travel by whole trips of 16 rows, and every layout is one of Recompose hashed states, so the loop closes.

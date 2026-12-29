@@ -3,9 +3,10 @@ import { TIMING_PARAMETERS } from './timing';
 import { RING_TIERS } from './rings';
 import { FLUTE_TIERS } from './flutes';
 import { MOIRE_TIERS } from './moire';
+import { isLoopKind } from './loop-looks';
 import type { Layer, ParameterDefinition } from '../shared/types';
 
-export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold','creature'] as const;
+export const INSTRUMENT_KINDS = ['livingink','relief','resonance','texturecuts','glitchtunnel','rings','fluted','soundtunnel','louvre','strands','lantern','agate','dotlattice','chromablocks','strata','moire','solidlight','cathedral','fracture','iris','eventhorizon','infinity','ferro','medusa','lightning','swarm','corridor','voxels','afterimage','arabesque','blacklight','rosettes','opfold','creature','masks','clay','paperstage','brush','dancers'] as const;
 export type InstrumentKind = typeof INSTRUMENT_KINDS[number];
 const p=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape'):ParameterDefinition=>({key,label,min,max,step,default:value,section});
 const lighting=()=>[p('lightAngle','Light angle',-Math.PI,Math.PI,.01,-.7,'Material'),p('roughness','Roughness',.08,1,.01,.35,'Material')];
@@ -604,6 +605,85 @@ export const INSTRUMENT_PARAMETERS:Record<InstrumentKind,ParameterDefinition[]>=
   q('critInk','Ink',0,2,.01,1,'Material','Thickness and wobble of the drawn line. 0 leaves flat paint.'),
   q('critHold','Hold',0,1,.01,.5,'Motion','How long each drawing stands still, from 24 to 8 a second. At 0 it moves smoothly.'),
   q('critPaper','Paper',0,1,.01,1,'Material','Checks and scribbles behind it. 0 leaves one flat colour.')],
+ masks:[...unitCommon(),
+  q('faceWho','Mask',0,99,1,0,'Shape','Each number is another set of masks.'),
+  q('faceNext','Next',0,1,.01,0,'Motion','Going past the middle brings another one. Link this to a pad.'),
+  q('faceSwap','Changes on',0,2,1,2,'Motion','When another one takes over: at once, on the next beat, or on the next bar.'),
+  q('faceBars','Bars per loop',1,16,1,4,'Motion','How many bars of four beats the loop lasts. Everything lands on them.'),
+  q('faceKick','Kick',0,1,.01,0,'Motion','Hits it right now. Link this to the kick drum or a pad.'),
+  q('faceEnergy','Energy',0,1,.01,.7,'Motion','How hard it moves on every beat.'),
+  q('faceStrange','Strange',0,1,.01,.4,'Shape','Eyes that do not match, and a view that leans.'),
+  q('faceHold','Hold',0,1,.01,.5,'Motion','How long each drawing stands still, from 30 to 8 a second. At 0 it moves smoothly.'),
+  q('faceView','View',0,3,1,0,'Shape','Fly from one mouth into the next, or a choir of three, eight or eighteen that sings in turn.'),
+  q('faceCrown','Crown',0,5,1,0,'Shape','What stands round the head. Any mixes them.'),
+  q('faceEyes','Eyes',0,5,1,0,'Shape','Any mixes them.'),
+  q('faceGround','Ground',0,4,1,0,'Shape','The pattern behind, and down the throat. The choir has rays of its own.'),
+  q('faceSing','Sing',0,1,.01,.8,'Motion','How wide the choir opens, and how much a mouth talks before it opens. Link this to a voice.'),
+  q('faceGrit','Ink grain',0,1,.01,.5,'Material','Specks where the ink missed the paper.')],
+ clay:[...unitCommon(),
+  q('clayWho','Lumps',0,99,1,0,'Shape','Each number is another box of lumps.'),
+  q('clayNext','Next',0,1,.01,0,'Motion','Going past the middle brings another one. Link this to a pad.'),
+  q('claySwap','Changes on',0,2,1,2,'Motion','When another one takes over: at once, on the next beat, or on the next bar.'),
+  q('clayBars','Bars per loop',1,16,1,4,'Motion','How many bars of four beats the loop lasts. Everything lands on them.'),
+  q('clayKick','Kick',0,1,.01,0,'Motion','Hits it right now. Link this to the kick drum or a pad.'),
+  q('clayEnergy','Energy',0,1,.01,.7,'Motion','How hard it moves on every beat.'),
+  q('clayStrange','Strange',0,1,.01,.4,'Shape','Lumps of odder sizes that turn on the pile.'),
+  q('clayHold','Hold',0,1,.01,.5,'Motion','How long each drawing stands still, from 30 to 8 a second. At 0 it moves smoothly.'),
+  q('clayPiles','Piles',0,2,1,1,'Shape','One, three, or a crowd. The crowd is the heaviest to draw.'),
+  q('claySide','From the side',-1,1,.01,0,'Shape','Walks the camera round the piles.'),
+  q('clayHigh','From above',0,1,.01,.35,'Shape','Lifts the camera.'),
+  q('clayDisc','Backdrop disc',0,1.2,.01,.72,'Shape','Size of the painted disc behind, which beats with the hit. 0 takes it away.'),
+  q('clayEyes','Eyes',0,1,.01,.38,'Shape','How many lumps have googly eyes.'),
+  q('clayMarks','Markings',0,1,.01,.6,'Material','How many lumps are marbled, striped or spotted.'),
+  q('clayThumbs','Thumbprints',0,1,.01,.55,'Material','Prints left in the clay.')],
+ paperstage:[...unitCommon(),
+  q('stageWho','Set',0,99,1,0,'Shape','Each number is another set of sheets.'),
+  q('stageNext','Next',0,1,.01,0,'Motion','Going past the middle brings another one. Link this to a pad.'),
+  q('stageSwap','Changes on',0,2,1,2,'Motion','When another one takes over: at once, on the next beat, or on the next bar.'),
+  q('stageBars','Bars per loop',1,16,1,4,'Motion','How many bars of four beats the loop lasts. Everything lands on them.'),
+  q('stageKick','Kick',0,1,.01,0,'Motion','Hits it right now. Link this to the kick drum or a pad.'),
+  q('stageEnergy','Energy',0,1,.01,.7,'Motion','How hard it moves on every beat.'),
+  q('stageStrange','Strange',0,1,.01,.4,'Shape','Sheets that lean, and a wheel that curls.'),
+  q('stageHold','Hold',0,1,.01,.5,'Motion','How long each drawing stands still, from 30 to 8 a second. At 0 it moves smoothly.'),
+  q('stageForm','Stage',0,2,1,0,'Shape','A street, a mirrored pair, or a wheel.'),
+  q('stageCut','Cut-outs',0,9,1,0,'Shape','What the sheets are cut into. Any mixes them.'),
+  q('stageSize','Size',.25,1,.01,.5,'Shape','Size of each cut-out in the street and the pair.'),
+  q('stageSun','Sun',0,.8,.01,.42,'Shape','Size of the sun behind, which kicks with the hit. 0 takes it away.'),
+  q('stageShadow','Shadow',0,.8,.01,.5,'Material','How deep the shadow under each sheet is.')],
+ brush:[...unitCommon(),
+  q('strokeWho','Painting',0,99,1,0,'Shape','Each number is another painting.'),
+  q('strokeNext','Next',0,1,.01,0,'Motion','Going past the middle brings another one. Link this to a pad.'),
+  q('strokeSwap','Changes on',0,2,1,2,'Motion','When another one takes over: at once, on the next beat, or on the next bar.'),
+  q('strokeBars','Bars per loop',1,16,1,4,'Motion','How many bars of four beats the loop lasts. Everything lands on them.'),
+  q('strokeKick','Kick',0,1,.01,0,'Motion','Hits it right now. Link this to the kick drum or a pad.'),
+  q('strokeEnergy','Energy',0,1,.01,.7,'Motion','How hard it moves on every beat.'),
+  q('strokeStrange','Strange',0,1,.01,.4,'Shape','Strokes that swell to odd widths.'),
+  q('strokeHold','Hold',0,1,.01,.5,'Motion','How long each drawing stands still, from 30 to 8 a second. At 0 it moves smoothly.'),
+  q('strokeFold','Mirror',0,4,1,0,'Shape','Loose strokes, or folded two, three, four or six ways.'),
+  q('strokeKind','Strokes',0,7,1,0,'Shape','The shape of each stroke. Any mixes them.'),
+  q('strokeRate','Strokes per beat',1,2,1,1,'Motion','A one-bar loop always has two.'),
+  q('strokeWidth','Width',.2,1,.01,.5,'Shape','Width of the brush.'),
+  q('strokeDry','Dry brush',0,1,.01,.5,'Material','How soon the paint runs out and the bristles show.'),
+  q('strokeSplash','Splashes',0,1,.01,.35,'Material','Drops thrown off when a stroke lands.')],
+ dancers:[...unitCommon(),
+  q('danceWho','Routine',0,99,1,0,'Shape','Each number is another dance and another troupe.'),
+  q('danceNext','Next',0,1,.01,0,'Motion','Going past the middle brings another one. Link this to a pad.'),
+  q('danceSwap','Changes on',0,2,1,2,'Motion','When another one takes over: at once, on the next beat, or on the next bar.'),
+  q('danceBars','Bars per loop',1,16,1,4,'Motion','How many bars of four beats the loop lasts. Everything lands on them.'),
+  q('danceKick','Kick',0,1,.01,0,'Motion','Hits it right now. Link this to the kick drum or a pad.'),
+  q('danceEnergy','Energy',0,1,.01,.7,'Motion','How hard it moves on every beat.'),
+  q('danceStrange','Strange',0,1,.01,.4,'Shape','Longer arms and legs.'),
+  q('danceHold','Hold',0,1,.01,.5,'Motion','How long each drawing stands still, from 30 to 8 a second. At 0 it moves smoothly.'),
+  q('danceCrew','Dancers',0,4,1,2,'Shape','One, a mirrored pair, three, a ring or a crowd.'),
+  q('danceEvery','Beats per pose',1,2,1,1,'Motion','A new pose on every beat, or on every other one.'),
+  q('danceEchoes','Echoes',0,4,1,4,'Shape','How many earlier poses hang behind.'),
+  q('danceLag','Echo gap',0,1,.01,.6,'Shape','How far back in time each echo is.'),
+  q('danceBuild','Build',0,1,.01,.45,'Shape','From thin to heavy.'),
+  q('danceDress','Dress',0,4,1,0,'Shape','Any mixes them.'),
+  q('danceCloth','Cloth',0,5,1,0,'Material','The pattern on the front figure. Any mixes them.'),
+  q('danceFloor','Backdrop',0,4,1,0,'Shape','Big sheets that trade colours on the bar. Any mixes them.'),
+  q('danceLeaves','Cut leaves',0,1,1,1,'Shape','Leaf shapes cut into the backdrop.'),
+  q('danceRings','Rings',0,1,.01,0,'Motion','Lines that step out from the figures on the hit.')],
 };
 // Additive controls preserve saved 0.9 appearances at their neutral defaults.
 const a=(key:string,label:string,min:number,max:number,step:number,value:number,section:ParameterDefinition['section']='Shape',description?:string):ParameterDefinition=>({...p(key,label,min,max,step,value,section),advanced:true,description});
@@ -666,6 +746,11 @@ const specific:Record<InstrumentKind,ParameterDefinition[]>={
  rosettes:[],
  opfold:[],
  creature:[],
+ masks:[],
+ clay:[],
+ paperstage:[],
+ brush:[],
+ dancers:[],
 };
 export const INSTRUMENT_UPGRADE_KEYS:Record<InstrumentKind,string[]>=Object.fromEntries(INSTRUMENT_KINDS.map(kind=>{
  const mode=kind==='livingink'?[p('inkMode','Pigment motion',0,2,1,0,'Motion'),{...p('simulationQuality','Chemical resolution',0,2,1,1),preparation:true},{...p('loopReturn','Loop return',0,.5,.01,.3,'Motion'),description:'Evolving chemistry: the share of the loop over which grown ink recedes back into its starting seeds, so the last frame flows into the first. At 0 the clip grows once and stops.'}]:kind==='relief'?[p('reliefMode','Relief construction',0,2,1,0)]:[];
@@ -709,7 +794,7 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='iris'){const dive=v.eyeRows<2&&v.eyeDive!==0;hide(v.eyeRows<2,'eyeTogether');hide(v.eyeRows>1,'eyeDive');hide(dive,'eyeLid','eyeBlinks','eyeShine','eyeInside','eyeWhite','eyeVeins');hide(dive||!on('eyeLook'),'eyeGlances');hide(!on('eyePulse'),'eyePulses');hide(!on('eyeWhite'),'eyeVeins');}
  if(kind==='infinity'){hide(v.infDash<.5&&!m.infDash,'infRun');hide(!on('infPulse'),'infPulses');hide(!on('infLamps'),'infLamp');hide(v.infLamps<2&&!m.infLamps,'infOrbit');}
  // These four are solid shapes or sparks placed in space, so the flat bends pass them by.
- if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm'||kind==='voxels'||kind==='afterimage'||kind==='creature')hide(true,'stretch','warp','warpScale','twist');
+ if(kind==='ferro'||kind==='medusa'||kind==='lightning'||kind==='swarm'||kind==='voxels'||kind==='afterimage'||kind==='creature'||isLoopKind(kind))hide(true,'stretch','warp','warpScale','twist');
  if(kind==='ferro'){hide(!on('ferroPulse'),'ferroPulses');hide(v.ferroForm===1,'ferroTurn');hide(v.ferroForm!==2,'ferroClimb');}
  if(kind==='medusa'){hide(v.medusaCount<2&&!m.medusaCount,'medusaRise');hide(!on('medusaSpark'),'medusaSparks');}
  if(kind==='lightning'){hide(v.boltForm>0,'boltSea');hide(v.boltForm!==1,'boltTurn');hide(v.boltForm===1,'boltSpread');}
@@ -718,6 +803,10 @@ export function idleControls({kind,params:v,modulations:m}:Pick<Layer,'kind'|'pa
  if(kind==='swarm'){hide(v.swarmFrom===v.swarmTo,'swarmMorphs','swarmStagger');hide(!on('swarmMorphs'),'swarmStagger');hide(!on('swarmBurst'),'swarmBursts');}
  if(kind==='afterimage'){hide(v.afterForm!==0,'afterDance');hide(v.afterCrew<2&&!m.afterCrew,'afterCanon');}
  if(kind==='creature')hide(v.critBars<2&&!m.critBars,'critCast');
+ if(kind==='masks')hide(v.faceView>0,'faceGround');
+ if(kind==='paperstage')hide(v.stageForm===2,'stageSize');
+ if(kind==='brush')hide(v.strokeBars<2&&!m.strokeBars,'strokeRate');
+ if(kind==='dancers')hide(v.danceBars<2&&!m.danceBars,'danceEvery'),hide(v.danceEchoes<1&&!m.danceEchoes,'danceLag');
  if(kind==='arabesque'){hide(v.laceGrows<1&&!m.laceGrows,'laceSpread','laceZoom','laceOverlap');hide(!on('laceTiles'),'laceWall');hide(v.laceMade>0,'laceGlow');}
  if(kind==='blacklight')hide(v.doodleView<1,'doodleTravel');
  if(kind==='blacklight')hide(!on('doodleWave'),'doodleWaves');
@@ -1084,6 +1173,56 @@ export const INSTRUMENTS:InstrumentInfo[]=[
   {id:'creature-twins',name:'Twins',palette:['#9be815','#f2ff5a','#ff3d7f','#1c1240','#ff8ae2','#4a22c9'],params:{critBody:11,critWho:8}},
   {id:'creature-shreds',name:'Shreds',palette:['#efe6d2','#ffffff','#e5281b','#0a0a0a','#3a3a44','#0b0b0d'],params:{critBody:10,critWho:3,critTear:.62,critHoles:.8,critPaper:0}},
   {id:'creature-chimera',name:'Chimeras',palette:['#7a3cf0','#c9a4ff','#ff4f9a','#2a0f66','#fff6c2','#f7b500'],params:{critCross:0,critStrange:1,critCast:4,critBars:8,critHoles:.6}}
+ ]},
+ {kind:'masks',name:'Lino Masks',description:'Lino-cut faces: fly into one mouth and out of the next, or a choir that sings in turn',palette:['#ff4b2e','#1c5bff','#ff8fc0','#16110f','#ffc531','#fff1d6'],looks:[
+  {id:'masks-swallow',name:'Swallow',palette:['#ff4b2e','#1c5bff','#ff8fc0','#16110f','#ffc531','#fff1d6'],params:{faceWho:2}},
+  {id:'masks-night',name:'Night Mouths',palette:['#ff3d81','#22e0c8','#ffd23f','#07051a','#2b1a63','#141033'],params:{faceWho:5,faceGround:2}},
+  {id:'masks-trio',name:'Three Singers',palette:['#fff200','#ff2fa8','#33ffb8','#05052e','#3d5bff','#1a1af0'],params:{faceView:1,faceWho:8}},
+  {id:'masks-choir',name:'Choir',palette:['#ff7a1a','#0f8b6d','#ffd400','#12261f','#c9ec4b','#f7f3e3'],params:{faceView:2,faceWho:12}},
+  {id:'masks-crowd',name:'Full House',palette:['#e0261b','#111111','#f0a13a','#0b0a0a','#e5d3b7','#f2e8d8'],params:{faceView:3,faceWho:15,faceStrange:0}},
+  {id:'masks-spiral',name:'Spiral Eyes',palette:['#e81e63','#5b2bd9','#ffe14d','#1d0b3a','#ff9ec7','#ffd9e8'],params:{faceEyes:3,faceGround:4,faceWho:7,faceBars:8}},
+  {id:'masks-horns',name:'Horned',palette:['#ffde59','#ff6f59','#f7fff7','#06262b','#0f8f8c','#0b5d66'],params:{faceView:1,faceCrown:2,faceWho:3}},
+  {id:'masks-lions',name:'Lions',palette:['#b8321f','#235a5c','#fbe9c6','#2b120d','#ef9a62','#f6c89f'],params:{faceView:2,faceCrown:5,faceEyes:4,faceWho:6}}
+ ]},
+ {kind:'clay',name:'Clay',description:'Lumps of modelling clay that land on every beat and squash the pile',palette:['#ff3d81','#22e0c8','#ffd23f','#07051a','#2b1a63','#141033'],looks:[
+  {id:'clay-trio',name:'Three Piles',palette:['#ff3d81','#22e0c8','#ffd23f','#07051a','#2b1a63','#141033'],params:{clayWho:6}},
+  {id:'clay-crowd',name:'Crowd',palette:['#b8321f','#235a5c','#fbe9c6','#2b120d','#ef9a62','#f6c89f'],params:{clayWho:5,clayPiles:2,clayDisc:0}},
+  {id:'clay-totem',name:'Totem',palette:['#ff4b2e','#1c5bff','#ff8fc0','#16110f','#ffc531','#fff1d6'],params:{clayWho:3,clayPiles:0}},
+  {id:'clay-watchers',name:'Watchers',palette:['#fff200','#ff2fa8','#33ffb8','#05052e','#3d5bff','#1a1af0'],params:{clayWho:7,clayEyes:1}},
+  {id:'clay-sweets',name:'Sweet Shop',palette:['#e81e63','#5b2bd9','#ffe14d','#1d0b3a','#ff9ec7','#ffd9e8'],params:{clayWho:2,clayPiles:2,clayMarks:1,clayEyes:0,clayDisc:0}},
+  {id:'clay-plain',name:'Plain Clay',palette:['#ffde59','#ff6f59','#f7fff7','#06262b','#0f8f8c','#0b5d66'],params:{clayWho:9,clayMarks:0,clayEyes:0,clayThumbs:1}},
+  {id:'clay-odd',name:'Odd Lumps',palette:['#c6ff1a','#ffffff','#ff5a1f','#000000','#242424','#101010'],params:{clayWho:8,clayStrange:1,clayPiles:0,claySide:0.4}},
+  {id:'clay-above',name:'From Above',palette:['#ff7a1a','#0f8b6d','#ffd400','#12261f','#c9ec4b','#f7f3e3'],params:{clayWho:4,clayPiles:2,clayHigh:1,clayDisc:0}}
+ ]},
+ {kind:'paperstage',name:'Paper Stage',description:'Cut paper that springs up on the beat and folds away',palette:['#ff4b2e','#1c5bff','#ff8fc0','#16110f','#ffc531','#fff1d6'],looks:[
+  {id:'stage-street',name:'Street',palette:['#ff4b2e','#1c5bff','#ff8fc0','#16110f','#ffc531','#fff1d6'],params:{stageWho:7}},
+  {id:'stage-wheel',name:'Paper Wheel',palette:['#e0261b','#111111','#f0a13a','#0b0a0a','#e5d3b7','#f2e8d8'],params:{stageWho:6,stageForm:2}},
+  {id:'stage-mirror',name:'Two Shores',palette:['#1f6b3a','#f2542d','#f7c948','#0e2417','#9cc27a','#dfe8c8'],params:{stageWho:5,stageForm:1,stageSize:0.8}},
+  {id:'stage-hands',name:'Hands Up',palette:['#ff3d81','#22e0c8','#ffd23f','#07051a','#2b1a63','#141033'],params:{stageWho:3,stageCut:7,stageSun:0.6}},
+  {id:'stage-eyes',name:'Watching Garden',palette:['#e81e63','#5b2bd9','#ffe14d','#1d0b3a','#ff9ec7','#ffd9e8'],params:{stageWho:4,stageCut:8,stageForm:1}},
+  {id:'stage-flowers',name:'Flower Clock',palette:['#ffde59','#ff6f59','#f7fff7','#06262b','#0f8f8c','#0b5d66'],params:{stageWho:8,stageCut:4,stageForm:2}},
+  {id:'stage-gale',name:'Gale',palette:['#b8321f','#235a5c','#fbe9c6','#2b120d','#ef9a62','#f6c89f'],params:{stageWho:9,stageStrange:1,stageSize:0.8}},
+  {id:'stage-town',name:'Old Town',palette:['#fff200','#ff2fa8','#33ffb8','#05052e','#3d5bff','#1a1af0'],params:{stageWho:2,stageCut:2,stageSun:0.55}}
+ ]},
+ {kind:'brush',name:'Brush',description:'Thick strokes of paint that land on the beat and dry up behind themselves',palette:['#ff3d81','#22e0c8','#ffd23f','#07051a','#2b1a63','#141033'],looks:[
+  {id:'brush-loose',name:'Loose Strokes',palette:['#ff3d81','#22e0c8','#ffd23f','#07051a','#2b1a63','#141033'],params:{strokeWho:7}},
+  {id:'brush-rorschach',name:'Two Halves',palette:['#1f6b3a','#f2542d','#f7c948','#0e2417','#9cc27a','#dfe8c8'],params:{strokeWho:1,strokeFold:1}},
+  {id:'brush-star',name:'Six Ways',palette:['#e0261b','#111111','#f0a13a','#0b0a0a','#e5d3b7','#f2e8d8'],params:{strokeWho:8,strokeFold:4}},
+  {id:'brush-rings',name:'Wet Rings',palette:['#fff200','#ff2fa8','#33ffb8','#05052e','#3d5bff','#1a1af0'],params:{strokeWho:3,strokeKind:1,strokeWidth:0.8}},
+  {id:'brush-swipes',name:'Swipes',palette:['#ffde59','#ff6f59','#f7fff7','#06262b','#0f8f8c','#0b5d66'],params:{strokeWho:5,strokeKind:5,strokeWidth:1,strokeDry:0.9}},
+  {id:'brush-curls',name:'Curls',palette:['#e81e63','#5b2bd9','#ffe14d','#1d0b3a','#ff9ec7','#ffd9e8'],params:{strokeWho:6,strokeKind:6,strokeRate:2}},
+  {id:'brush-tile',name:'Four Petals',palette:['#ff7a1a','#0f8b6d','#ffd400','#12261f','#c9ec4b','#f7f3e3'],params:{strokeWho:2,strokeFold:3}},
+  {id:'brush-dry',name:'Dry Brush',palette:['#c6ff1a','#ffffff','#ff5a1f','#000000','#242424','#101010'],params:{strokeWho:9,strokeDry:1,strokeSplash:1}}
+ ]},
+ {kind:'dancers',name:'Dancers',description:'Scissor-cut figures that hit a new pose on every beat',palette:['#b8321f','#235a5c','#fbe9c6','#2b120d','#ef9a62','#f6c89f'],looks:[
+  {id:'dance-trio',name:'Three in a Row',palette:['#b8321f','#235a5c','#fbe9c6','#2b120d','#ef9a62','#f6c89f'],params:{danceWho:20}},
+  {id:'dance-echo',name:'Echo Solo',palette:['#e0261b','#111111','#f0a13a','#0b0a0a','#e5d3b7','#f2e8d8'],params:{danceWho:16,danceCrew:0,danceLag:1}},
+  {id:'dance-pair',name:'Tiger Pair',palette:['#ff7a1a','#0f8b6d','#ffd400','#12261f','#c9ec4b','#f7f3e3'],params:{danceWho:3,danceCrew:1,danceCloth:3}},
+  {id:'dance-ring',name:'Ring Dance',palette:['#e81e63','#5b2bd9','#ffe14d','#1d0b3a','#ff9ec7','#ffd9e8'],params:{danceWho:8,danceCrew:3,danceCloth:2}},
+  {id:'dance-crowd',name:'Dance Floor',palette:['#ff3d81','#22e0c8','#ffd23f','#07051a','#2b1a63','#141033'],params:{danceWho:12,danceCrew:4,danceLag:0.1}},
+  {id:'dance-waves',name:'Shock Rings',palette:['#fff200','#ff2fa8','#33ffb8','#05052e','#3d5bff','#1a1af0'],params:{danceWho:5,danceRings:0.8}},
+  {id:'dance-halves',name:'Half and Half',palette:['#ff4b2e','#1c5bff','#ff8fc0','#16110f','#ffc531','#fff1d6'],params:{danceWho:2,danceCrew:1,danceCloth:4,danceLag:0.3}},
+  {id:'dance-spiders',name:'Four Arms',palette:['#ffde59','#ff6f59','#f7fff7','#06262b','#0f8f8c','#0b5d66'],params:{danceWho:11,danceDress:3,danceStrange:1}}
  ]},
 ];
 export function isInstrument(kind:string):kind is InstrumentKind{return (INSTRUMENT_KINDS as readonly string[]).includes(kind);}
