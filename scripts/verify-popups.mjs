@@ -1,5 +1,6 @@
 /** Everything that opens over a screen closes on a press beside it and on Esc, and that press or key does nothing it should not. node scripts/verify-popups.mjs */
 import assert from 'node:assert/strict';
+import { unfold } from './library-ui.mjs';
 import { openDevice, openRack } from './rack-kit.mjs';
 
 const r = await openRack('popups'), { page, model } = r; let failed = false;
@@ -49,7 +50,7 @@ try {
   await go('Map'); await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
   const stage = await page.locator('.map-stage').boundingBox(), on = (x, y) => [stage.x + stage.width * x, stage.y + stage.height * y];
   await page.mouse.move(...on(.35, .3)); await page.mouse.down(); await page.mouse.move(...on(.6, .6), { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300);
-  await page.locator('aside.lib').getByText('Hot Mandala').first().click(); await page.waitForTimeout(700); await page.locator('.map-tools').getByRole('button', { name: /Select/ }).first().click();
+  await unfold(page, 'preset:salt-mandala'); await page.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click(); await page.waitForTimeout(700); await page.locator('.map-tools').getByRole('button', { name: /Select/ }).first().click();
   const chosen = () => page.locator('#device-rack [data-device="shape"]').count(), kept = async how => { if (how === 'Esc') assert.ok(await chosen(), 'Esc let go of the shape too'); else if (!await chosen()) { await page.mouse.click(...on(.45, .45)); await page.waitForTimeout(250); } };
   await kept(); assert.ok(await chosen(), 'no shape to keep');
   await closes('Map: colours, the shape stays selected', { open: () => page.getByRole('button', { name: 'App colours' }).click(), box: page.locator('#colour-menu'), inside: [84, 2], off: on(.1, .1), after: kept });

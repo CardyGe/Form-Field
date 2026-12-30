@@ -688,7 +688,9 @@ try {
         ...[0, 1, 2, 3].map(n => [`surface-${n}`, presetsOf('surface', 'style', n).length]), ...[0, 1, 2, 3].map(n => [`sculpture-${n}`, presetsOf('sculpture', 'form', n).length])];
       for (const [filter, count] of counts) {
         await page.getByLabel('Preset library filter', { exact: true }).selectOption(filter);
-        assert.equal(await page.locator('.preset-card').count(), count, `Library ${filter} must show ${count} matching looks.`);
+        // All presets are folded, with their number on each heading.
+        const shown = filter === 'all' ? (await page.locator('.preset-group .lib-more').allTextContents()).reduce((sum, n) => sum + Number(n), 0) : await page.locator('.preset-card').count();
+        assert.equal(shown, count, `Library ${filter} must show ${count} matching looks.`);
       }
       for (const [kind, names] of [
         ['surface', presetsOf('surface').slice(0, 8).map(p => p.name)],

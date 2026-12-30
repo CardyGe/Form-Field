@@ -1,4 +1,5 @@
 // Every spot along a bar drags it, with one undo, in Create and Map; with no button in the way; its right-click menu opens the link.
+import { unfold } from './library-ui.mjs';
 import { openRack } from './rack-kit.mjs';
 const r = await openRack('drag2'), { page } = r; page.setDefaultTimeout(4000);
 let dragged = 0, bad = 0; const sweep = async (where, read) => { const rows = page.locator('#device-rack :is(.parameter, .rl-row):has(input[type=range]):visible'); const n = await rows.count(); console.log(where, 'rows', n);
@@ -16,6 +17,6 @@ try { await r.size(1512,900); await r.look('strands',['glow']); await page.waitF
  await sweep('Create', ()=>page.evaluate(()=>JSON.stringify(window.__studioTest.studioDraft.get().layers)));
  await page.locator('.tb-tabs').getByRole('button',{name:'Map'}).click(); await page.waitForTimeout(500); await page.locator('.map-tools').getByRole('button',{name:/Rectangle/}).click();
  const q=await page.locator('.map-stage').boundingBox(); await page.mouse.move(q.x+q.width*.2,q.y+q.height*.3); await page.mouse.down(); await page.mouse.move(q.x+q.width*.6,q.y+q.height*.7,{steps:5}); await page.mouse.up();
- await page.locator('aside.lib').getByText('Hot Mandala').first().click(); await page.waitForTimeout(900);
+ await unfold(page, 'preset:salt-mandala'); await page.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click(); await page.waitForTimeout(900);
  await sweep('Map', async()=>JSON.stringify(await page.locator('#device-rack input[type=range]').evaluateAll(a=>a.map(e=>e.value)))); console.log('errors', r.errors);
 } catch (e) { console.log(String(e).slice(0,500)); bad++; } finally { if (r.errors.length || dragged < 4) bad++; console.log(bad ? 'BAR DRAG CHECK FAILED' : 'Bar drag check passed'); process.exitCode = bad ? 1 : 0; await Promise.race([r.app.close(), new Promise(d=>setTimeout(d,4000))]); process.exit(process.exitCode); }

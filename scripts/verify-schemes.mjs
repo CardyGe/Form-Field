@@ -1,6 +1,7 @@
 /** Every word on the four screens can be read (4.5 to 1) in every colour scheme, chosen from the app's own menu. npx tsx scripts/verify-schemes.mjs */
 import assert from 'node:assert/strict';
 import { SCHEMES, themeOf } from '../src/ui/scheme.ts';
+import { unfold } from './library-ui.mjs';
 import { openRack } from './rack-kit.mjs';
 
 const r = await openRack('schemes'), { page, model } = r; let failed = false; await r.size(1512, 900);
@@ -39,7 +40,7 @@ try {
   await over('Shortcuts', () => page.keyboard.press('Shift+?'));
   await go('Camera'); await screen('Camera');
   await go('Mix'); await page.evaluate(() => window.__studioTest.mix.setHands({ fader: .5 })); await screen('Mix');
-  await go('Map'); await page.locator('.map-tools').getByRole('button', { name: /Rectangle/ }).click(); const b = await page.locator('.map-stage').boundingBox(); await page.mouse.move(b.x + b.width * .2, b.y + b.height * .3); await page.mouse.down(); await page.mouse.move(b.x + b.width * .6, b.y + b.height * .7, { steps: 5 }); await page.mouse.up(); await page.locator('aside.lib').getByText('Hot Mandala').first().click(); await page.waitForTimeout(1000); await screen('Map');
+  await go('Map'); await page.locator('.map-tools').getByRole('button', { name: /Rectangle/ }).click(); const b = await page.locator('.map-stage').boundingBox(); await page.mouse.move(b.x + b.width * .2, b.y + b.height * .3); await page.mouse.down(); await page.mouse.move(b.x + b.width * .6, b.y + b.height * .7, { steps: 5 }); await page.mouse.up(); await unfold(page, 'preset:salt-mandala'); await page.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click(); await page.waitForTimeout(1000); await screen('Map');
   await over('Shapes', () => page.locator('.map-list-open').click());
   await over('Show box', () => page.getByRole('button', { name: 'Show-wide sound and triggers' }).click());
   await go('Perform'); await screen('Perform');
