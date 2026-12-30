@@ -21,7 +21,12 @@ export const FLAT: Eq = [.5, .5, .5];
 /** How much light a part keeps. Even to the eye on the way down; three times as much at the top. */
 export const eqGain = (at: number): number => at <= .5 ? (at * 2) ** 2 : 1 + (at - .5) * 4;
 /** What the hands are doing now. Never saved: a set opens on deck 1, clean. */
-export interface Hands { /** 0 is deck 1 alone, 1 deck 2 alone. */ fader: number; levels: readonly [number, number]; /** Each deck's dark, middle and bright parts: half is as it is, 0 is without them. */ eq: readonly [Eq, Eq]; /** How hard the master effects hold the picture, all together. */ grip: number; /** How far in each effect of the bank is, by its id. */ pads: Readonly<Record<string, number>> }
+export interface Hands { /** 0 is deck 1 alone, 1 deck 2 alone. */ fader: number; levels: readonly [number, number]; /** Each deck's dark, middle and bright parts: half is as it is, 0 is without them. */ eq: readonly [Eq, Eq]; /** How hard the master effects hold the picture, all together. */ grip: number; /** How far in each effect of the bank is, by its id. */ pads: Readonly<Record<string, number>>;
+  /** Play: what is held on each deck, when anything is. */ board?: readonly [Board, Board]; /** The master effect a finger is throwing in, whatever Hold says. */ thrown?: string | null }
+/** One deck's controls in Play, by device and number (see board.ts): -1 to 1, and 0 or missing is the look as made. */
+export interface Board { /** The layer they are on. */ layer: string | null; to: Readonly<Record<string, number>>; /** The type a device is held on, where that is not the look's own. */ type: Readonly<Record<string, number>>; /** Hold buttons that are down. */ down: readonly string[];
+  /** The deck's pace, -1 to 1: 0 is as made. */ speed: number; /** Goes up when the controls go somewhere at once, not gliding, because the look has changed to match. */ cut: number }
+export const BOARD: Board = { layer: null, to: {}, type: {}, down: [], speed: 0, cut: 0 };
 export const HANDS: Hands = { fader: 0, levels: [1, 1], eq: [FLAT, FLAT], grip: 0, pads: {} };
 /** How many effects the master's bank holds: one for each Mute button of the MIDImix. */
 export const BANK = 8;

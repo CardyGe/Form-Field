@@ -4,7 +4,8 @@
  * changes; where the hands stand never is, so the app always opens on deck 1 with the effects let go.
  */
 import { hasLayerLinks } from '../core/layer-links';
-import { createLayer, validateProject } from '../core/project';
+import { withOrder } from '../core/effect-order';
+import { createLayer, validateProject, visibleParameterDefinitions } from '../core/project';
 import { effectsDefinitions, effectsLayer, effectsProject, keepEffects, readEffects, type LiveEffects } from '../live/effects';
 import { heardSignals } from '../live/heard';
 import { chooseDisplay } from '../live/settings';
@@ -14,11 +15,12 @@ import { performService } from '../perform/service';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { usesTileLightAudio } from '../react/tile-light';
 import { usesTunnelAudio } from '../react/tunnel-audio';
-import { addFinishEffect, FINISH_EFFECTS, finishAmount, finishEffectOn, finishRackEffects, isMuted, muteFinishEffect, type FinishEffect } from '../ui/finish-rack';
+import { addFinishEffect, FINISH_EFFECTS, finishAmount, finishEffectOn, copyFinishEffects, finishEffectsFor, finishRackEffects, isMuted, muteFinishEffect, pasteFinishEffects, type FinishEffect } from '../ui/finish-rack';
 import { HEALTHY, outputHealth, type OutputHealth } from '../ui/shell/status-store';
 import type { Signals } from '../react/signals';
 import type { Layer, MixPlay, MixReport, Project } from '../shared/types';
-import { BANK, BLENDS, HANDS, LENGTHS, freeSide, glideAt, startGlide, unit, type BlendStyle, type Glide, type Hands, type Side } from './mix';
+import { atRest, boardLayer, controlOf, effectById, partsOf, settled, touched, typeOf, boardList, withShare, type Device } from './board';
+import { BANK, BLENDS, BOARD, HANDS, LENGTHS, freeSide, glideAt, startGlide, unit, type BlendStyle, type Board, type Glide, type Hands, type Side } from './mix';
 
 /** What is kept from one day to the next. */
 export interface MixSet {
@@ -28,7 +30,9 @@ export interface MixSet {
   style: BlendStyle; /** The effects come and go with the fader. */ follow: boolean;
   /** Beats a timed move lasts. */ length: number;
   quality: 1080 | 720; display: number | null;
+  /** Play: a few controls for each device, under the hands. Edit: every device in the rack. */ view: View;
 }
+export type View = 'play' | 'edit';
 export type Part = Side | 'master';
 export interface MixState {
   set: MixSet; loaded: boolean;
@@ -39,7 +43,7 @@ export interface MixState {
   /** Why a deck could not take its look. */ failed: readonly [string | null, string | null];
   canUndo: boolean; canRedo: boolean;
 }
-interface Step { decks: MixSet['decks']; effects: LiveEffects; style: BlendStyle; layers: readonly [number, number] }
+interface Step { decks: MixSet['decks']; effects: LiveEffects; style: BlendStyle; layers: readonly [number, number]; board: Hands['board'] }
 
 const FIRST = ['medusa-bloom', 'eye-amber'] as const, STEPS = 60, SAVE_AFTER_MS = 500;
 /** The master effects recolour with these. */
@@ -66,7 +70,7 @@ function worn(layer: Layer, id: string): Layer {
   return { ...added, params: { ...added.params, ...(amount ? { [amount.key]: amount.usual } : {}), ...FOR_A_MIX[id] } };
 }
 export function firstSet(): MixSet {
-  return { decks: [presetDeck(FIRST[0]), presetDeck(FIRST[1])], effects: keepEffects(FIRST_BANK.reduce(worn, masterLayer({ params: {}, on: 'all' })), 'all')!, style: 'blend', follow: false, length: 8, quality: 1080, display: null };
+  return { decks: [presetDeck(FIRST[0]), presetDeck(FIRST[1])], effects: keepEffects(FIRST_BANK.reduce(worn, masterLayer({ params: {}, on: 'all' })), 'all')!, style: 'blend', follow: false, length: 8, quality: 1080, display: null, view: 'play' };
 }
 /** A saved set. `damaged`: something in it could not be read, so the file is worth keeping. */
 export function readSet(raw: unknown): { set: MixSet; damaged: boolean } {
@@ -79,7 +83,25 @@ export function readSet(raw: unknown): { set: MixSet; damaged: boolean } {
     decks, effects: readEffects(v.effects), follow: v.follow === true,
     style: typeof v.style === 'string' && Object.hasOwn(BLENDS, v.style) ? v.style as BlendStyle : first.style,
     length: LENGTHS.find(n => n === v.length) ?? first.length, quality: v.quality === 720 ? 720 : 1080,
-    display: typeof v.display === 'number' ? v.display : null } };
+    display: typeof v.display === 'number' ? v.display : null, view: v.view === 'edit' ? 'edit' : 'play' } };
+}
+
+/** What stands ready under a deck's picture in Play: seven effects that make something together, in the order that works. */
+const READY = [['laser', 'feedback', 'chrome', 'shatter', 'neon', 'mirror', 'sink'], ['laser', 'blocks', 'polar', 'vault', 'mirror', 'hyper', 'lake']] as const;
+/** How many effects a deck shows in Play. */
+export const PLACES = 8;
+/** Effects added at nothing, up to this many in all, after those that are there. */
+function ready(layer: Layer, ids: readonly string[], upTo: number): Layer {
+  const definitions = visibleParameterDefinitions(layer), can = finishEffectsFor(layer, definitions), had = finishRackEffects(layer, definitions).map(e => e.id);
+  const fresh = ids.filter(id => !had.includes(id) && can.some(e => e.id === id)).slice(0, Math.max(0, upTo - had.length));
+  return fresh.length ? withOrder(fresh.reduce((l, id) => addFinishEffect(l, effectById(id)!, definitions), layer), [...had, ...fresh]) : layer;
+}
+/** A new look under the effects that were playing: they stay as they are. A look with effects of its own keeps those, and the others wait at nothing. */
+function underEffects(look: Layer, from: Layer): Layer {
+  const definitions = visibleParameterDefinitions(look), own = finishRackEffects(look, definitions).map(e => e.id);
+  const theirs = finishRackEffects(from, visibleParameterDefinitions(from)).filter(e => !own.includes(e.id)).slice(0, Math.max(0, PLACES - own.length));
+  const next = pasteFinishEffects(look, copyFinishEffects(from, theirs), definitions);
+  return own.length ? withOrder(theirs.reduce((l, e) => withShare(l, e.id, 0), next), [...own, ...theirs.map(e => e.id)]) : next;
 }
 
 const hears = (project: Project | null): boolean => !!project && (hasLayerLinks(project) || project.layers.some(l => l.visible && (l.kind === 'scope' && l.params.scopeMode === 1 || listensToMusic(l) || usesTileLightAudio(l) || usesTunnelAudio(l))));
@@ -97,7 +119,7 @@ export class MixSession {
   private past: Step[] = []; private future: Step[] = []; private merged: string | null = null;
   private saving: ReturnType<typeof setTimeout> | null = null;
   private stopHearing: (() => void) | null = null;
-  private shown = false;
+  private onScreen = false;
   /** The sound and the tempo now, as the pictures take them. */
   signals: Signals = {};
   /** Where each deck is in its loop, so a picture carries on when it moves to the projector and back. */
@@ -125,12 +147,90 @@ export class MixSession {
   get play(): MixPlay { return { hands: this.at, style: this.state.set.style, follow: this.state.set.follow }; }
   get external(): boolean { return this.signals['tempo.external'] === 1; }
 
+  // ---- Play ----
+  board = (side: Side): Board => this.at.board?.[side] ?? BOARD;
+  private readonly seen: [{ look: Layer; board: Board; layer: Layer } | null, { look: Layer; board: Board; layer: Layer } | null] = [null, null];
+  /** The layer in hand as the hands have it: what its controls show, and what the room sees. */
+  shown(side: Side): Layer | null {
+    const look = this.layerOf(side), board = this.board(side), was = this.seen[side];
+    if (!look) return null;
+    if (was?.look === look && was.board.to === board.to && was.board.type === board.type) return was.layer;
+    const layer = boardLayer(look, board); this.seen[side] = { look, board, layer };
+    return layer;
+  }
+  /** A deck as it is seen, for anything that takes a copy of it. */
+  shownDeck(side: Side): Project | null {
+    const deck = this.state.set.decks[side], look = this.layerOf(side), layer = this.shown(side);
+    return deck && layer !== look ? { ...deck, layers: deck.layers.map(l => l === look ? layer! : l) } : deck;
+  }
+  private withBoard(side: Side, next: Partial<Board>): Hands['board'] {
+    const board = { ...this.board(side), layer: this.layerOf(side)?.id ?? null, ...next }, rest = this.board(side ? 0 : 1);
+    return side ? [rest, board] : [board, rest];
+  }
+  /** Tells the screen when Undo or Redo has come or gone; the hands themselves are told by `move`. */
+  private stepped(): void { if (this.state.canUndo !== this.past.length > 0 || this.state.canRedo !== this.future.length > 0) this.change({}); }
+  /** Moves controls of one deck. The look stays as it is. */
+  turn(side: Side, to: Readonly<Record<string, number>>, merge?: string): void {
+    if (!this.layerOf(side)) return;
+    const now = this.board(side), next = Object.fromEntries(Object.entries({ ...now.to, ...to }).filter(([, n]) => n));
+    if (Object.keys(to).every(id => (now.to[id] ?? 0) === (next[id] ?? 0))) return;
+    this.step(merge); this.move({ board: this.withBoard(side, { to: next }) }); this.stepped();
+  }
+  /** Holds a device on another type. A control that does something else there goes home. */
+  setType(side: Side, device: Device, to: number): void {
+    const layer = this.layerOf(side), now = this.board(side), list = layer && boardList(layer.kind, device);
+    if (!layer || !list?.type || to === typeOf(layer, device, now.type)) return;
+    const { [device]: _was, ...rest } = now.type, type = to === typeOf(layer, device) ? rest : { ...rest, [device]: to };
+    this.step(); this.move({ board: this.withBoard(side, { type, to: Object.fromEntries(Object.entries(now.to).filter(([id]) => partsOf(id)[0] !== device || controlOf(layer, id, now.type) === controlOf(layer, id, type))) }) }); this.stepped();
+  }
+  setSpeed(side: Side, speed: number, merge?: string): void {
+    if (speed === this.board(side).speed) return;
+    this.step(merge); this.move({ board: this.withBoard(side, { speed: Math.min(1, Math.max(-1, speed)) }) }); this.stepped();
+  }
+  /** A hold button goes down or comes up. Only what is held is ever on, so nothing of it is saved or undone. */
+  press(side: Side, id: string, on: boolean): void {
+    const { down } = this.board(side);
+    if (down.includes(id) !== on) this.move({ board: this.withBoard(side, { down: on ? [...down, id] : down.filter(x => x !== id) }) });
+  }
+  /** Throws a master effect in for as long as it is held, whatever Hold and the fader say. */
+  throwIn(id: string | null): void { if (id) this.wake(id); if ((this.at.thrown ?? null) !== id) this.move({ thrown: id }); }
+  /** Everything that is held down comes up: the finger may have left where nothing hears it. */
+  letGo = (): void => {
+    if (this.at.board?.some(b => b.down.length)) this.move({ board: [{ ...this.board(0), down: [] }, { ...this.board(1), down: [] }] });
+    this.throwIn(null);
+  };
+  /** The controls glide back to the look as it was made: one device's, or all of a deck's and its pace. */
+  home(side: Side, device?: Device): void {
+    const now = this.board(side), left = <T,>(all: Readonly<Record<string, T>>) => device ? Object.fromEntries(Object.entries(all).filter(([id]) => partsOf(id)[0] !== device)) as Record<string, T> : {};
+    if (atRest(now)) return;
+    this.step(); this.move({ board: this.withBoard(side, { to: left(now.to), type: left(now.type), ...(device ? {} : { speed: 0 }) }) }); this.stepped();
+  }
+  /** What is seen becomes the look, and the controls are at rest. The picture does not change. */
+  keep(side: Side): void {
+    const now = this.board(side), layer = this.layerOf(side);
+    if (!layer || !Object.keys(now.to).length && !Object.keys(now.type).length) return;
+    this.step(); this.settle(side, layer, settled(layer, now));
+  }
+  private settle(side: Side, from: Layer, { layer, board }: { layer: Layer; board: Board }, more: Partial<MixState> = {}): void {
+    const deck = this.state.set.decks[side]!;
+    // Before the deck goes over: both arrive in one message, and are drawn in one frame.
+    this.at = { ...this.at, board: this.withBoard(side, board) };
+    this.setDeck(side, { ...deck, layers: deck.layers.map(l => l === from ? layer : l) }, more); this.move({});
+  }
+  setView(view: View): void {
+    if (view === this.state.set.view) return;
+    this.letGo();
+    // Edit shows the looks themselves: what the hands hold goes into them first.
+    if (view === 'edit') for (const side of [0, 1] as const) this.keep(side);
+    this.put({ view });
+  }
+
   private change(next: Partial<MixState>): void {
     const before = this.state;
     this.state = { ...before, ...next, canUndo: this.past.length > 0, canRedo: this.future.length > 0 };
     if (before.set !== this.state.set) {
       const { set } = this.state;
-      for (const side of [0, 1] as const) if (set.decks[side] !== before.set.decks[side]) this.send({ type: 'deck', side, project: set.decks[side] });
+      for (const side of [0, 1] as const) if (set.decks[side] !== before.set.decks[side]) this.send({ type: 'deck', side, project: set.decks[side], hands: this.at });
       if (set.effects !== before.set.effects) this.send({ type: 'effects', project: this.master });
       if (set.style !== before.set.style || set.follow !== before.set.follow) this.send({ type: 'play', ...this.play });
       if (set.quality !== before.set.quality) this.send({ type: 'quality', height: set.quality });
@@ -148,22 +248,32 @@ export class MixSession {
     if (merge && merge === this.merged) return;
     this.merged = merge ?? null;
     const { set: { decks, effects, style }, layers } = this.state;
-    this.past = [...this.past.slice(1 - STEPS), { decks, effects, style, layers }];
+    this.past = [...this.past.slice(1 - STEPS), { decks, effects, style, layers, board: this.at.board }];
   }
   private back(from: Step[], to: Step[]): void {
     const step = from.pop();
     if (!step) return;
     const { set: { decks, effects, style }, layers } = this.state;
-    to.push({ decks, effects, style, layers }); this.merged = null;
-    this.put({ decks: step.decks, effects: step.effects, style: step.style }, { layers: step.layers });
+    to.push({ decks, effects, style, layers, board: this.at.board }); this.merged = null;
+    // Nothing held then is held again, and the controls are where they were at once, as the looks are.
+    if (step.board !== this.at.board) this.at = { ...this.at, board: [0, 1].map(side => ({ ...(step.board?.[side] ?? { ...BOARD, layer: this.board(side as Side).layer }), down: [], cut: this.board(side as Side).cut + 1 })) as unknown as Hands['board'] };
+    this.put({ decks: step.decks, effects: step.effects, style: step.style }, { layers: step.layers }); this.move({});
   }
   undo = (): void => this.back(this.past, this.future);
   redo = (): void => this.back(this.future, this.past);
 
-  /** Puts a look on a deck, the one nobody sees unless told otherwise, and brings up its devices. Null empties it. */
-  load(project: Project | null, side: Side = this.free()): Side {
+  /** Puts a look on a deck, the one nobody sees unless told otherwise, and brings up its devices. Null empties it. In Play the deck's effects stay for it, unless it comes `whole`. */
+  load(project: Project | null, side: Side = this.free(), whole = false): Side {
     this.step();
-    this.setDeck(side, project && own(project), { part: side, layers: side ? [this.state.layers[0], 0] : [0, this.state.layers[1]] });
+    const old = this.layerOf(side), now = this.board(side), under = !whole && this.state.set.view === 'play'; let look = project && own(project);
+    if (look && under) { const [first, ...rest] = look.layers, layer = old ? underEffects(first, old) : ready(first, READY[side], 7); look = { ...look, layers: [layer, ...rest] }; }
+    // What is held on the effects that stay goes with them; the instrument starts as it was made, and nothing stays pressed.
+    if (this.at.board) {
+      const on = look && under && old ? finishRackEffects(old, visibleParameterDefinitions(old)).map(e => e.id).filter(id => !finishRackEffects(project!.layers[0], visibleParameterDefinitions(project!.layers[0])).some(e => e.id === id)) : [];
+      const stays = <T,>(all: Readonly<Record<string, T>>) => Object.fromEntries(Object.entries(all).filter(([id]) => on.includes(partsOf(id)[0]))) as Record<string, T>;
+      this.at = { ...this.at, board: this.withBoard(side, { layer: look?.layers[0].id ?? null, to: stays(now.to), type: stays(now.type), down: [] }) };
+    }
+    this.setDeck(side, look, { part: side, layers: side ? [this.state.layers[0], 0] : [0, this.state.layers[1]] }); this.move({});
     return side;
   }
   free = (): Side => freeSide(this.at, this.state.set.style, this.state.part === 1 ? 1 : 0);
@@ -175,9 +285,16 @@ export class MixSession {
   editDeck(side: Side, change: (layer: Layer) => Layer, merge?: string): void {
     const deck = this.state.set.decks[side], layer = this.layerOf(side);
     if (!deck || !layer) return;
-    const next = change(layer);
-    if (next === layer) return;
-    this.step(merge); this.setDeck(side, { ...deck, layers: deck.layers.map(l => l === layer ? next : l) });
+    // The hand changes what it sees. Where Play holds a setting it changes, what that control did becomes the look's own first, so nothing jumps and nothing is masked.
+    const shown = this.shown(side)!, seen = change(shown);
+    if (seen === shown) return;
+    const now = this.board(side), rack = new Set(finishRackEffects(seen, visibleParameterDefinitions(seen)).map(e => e.id)), gone = (id: string) => { const [device] = partsOf(id); return device !== 'src' && !rack.has(device); };
+    const keys = new Set([...Object.keys(shown.params), ...Object.keys(seen.params)].filter(key => shown.params[key] !== seen.params[key])), held = (id: string) => gone(id) || touched(layer, now, id).some(key => keys.has(key));
+    const ids = [...Object.keys(now.to), ...Object.keys(now.type)].filter(held), down = now.down.filter(id => !gone(id));
+    this.step(merge);
+    if (shown === layer && down.length === now.down.length) { this.setDeck(side, { ...deck, layers: deck.layers.map(l => l === layer ? seen : l) }); return; }
+    const base = settled(layer, now, id => ids.includes(id));
+    this.settle(side, layer, { layer: change(base.layer), board: { ...(ids.length ? base.board : now), down } });
   }
   /** False when there is no room for more effects. A new one stands ready, out, at its own amount or the one it works at. */
   editMaster(change: (layer: Layer) => Layer, merge?: string): boolean {
@@ -199,7 +316,7 @@ export class MixSession {
   setQuality = (quality: 1080 | 720): void => this.put({ quality });
   setDisplay = (display: number): void => this.put({ display });
   edit = (part: Part): void => { if (part !== this.state.part) this.change({ part }); };
-  selectLayer = (side: Side, layer: number): void => this.change({ layers: side ? [this.state.layers[0], layer] : [layer, this.state.layers[1]] });
+  selectLayer = (side: Side, layer: number): void => { this.letGo(); this.keep(side); this.change({ layers: side ? [this.state.layers[0], layer] : [layer, this.state.layers[1]] }); };
 
   // ---- the hands ----
   private move(next: Partial<Hands>): void {
@@ -264,9 +381,9 @@ export class MixSession {
 
   // ---- sound ----
   /** Whether the Mix screen is up: with it or the projector on, what the decks follow is listened to. */
-  show(on: boolean): void { this.shown = on; this.listen(); }
+  show(on: boolean): void { this.onScreen = on; if (!on) this.letGo(); this.listen(); }
   private listen(): void {
-    const { set, open } = this.state, wants = (this.shown || open) && (set.decks.some(hears) || hears(this.master));
+    const { set, open } = this.state, wants = (this.onScreen || open) && (set.decks.some(hears) || hears(this.master));
     if (wants === !!this.stopHearing) return;
     if (!wants) { this.stopHearing!(); this.stopHearing = null; this.signals = {}; this.send({ type: 'signals', signals: {} }); return; }
     const engine = reactivity();
@@ -284,9 +401,9 @@ export class MixSession {
   start(): Promise<void> {
     return this.started ??= (async () => {
       const bridge = this.bridge;
-      if (!bridge) { this.change({ loaded: true }); return; }
+      if (!bridge) { this.change({ loaded: true }); this.ready(); return; }
       bridge.onOutputChanged((open, held) => {
-        if (held) { this.change({ blackout: held.blackout, guard: held.flashGuard }); if (held.play) this.at = held.play.hands; }
+        if (held) { this.change({ blackout: held.blackout, guard: held.flashGuard }); if (held.play) { this.at = held.play.hands; this.letGo(); } }
         this.change({ open, ...(open ? {} : { fps: 0, health: HEALTHY }) });
         if (open && !held) this.tell();
         for (const listener of this.handListeners) listener();
@@ -298,9 +415,16 @@ export class MixSession {
       const saved = await bridge.load().catch(() => ({ damaged: true as const })), broken = !!saved && typeof saved === 'object' && 'damaged' in saved, { set, damaged } = broken ? { set: firstSet(), damaged: true } : readSet(saved);
       if (damaged) await bridge.keepDamaged().catch(() => {});
       this.change({ set, loaded: true });
+      // Undo takes the effects away again from a set that was there before Play was.
+      if (!saved || broken || !Object.hasOwn(saved as object, 'view')) { if (saved && !broken) this.step(); this.ready(); }
       window.studio?.onBeforeClose(() => this.save());
       await this.findDisplays();
     })();
+  }
+  /** The first time Play is there: a few effects stand ready on each deck, at nothing. */
+  private ready(): void {
+    const [one, two] = this.state.set.decks.map((deck, side) => deck && { ...deck, layers: deck.layers.map((l, i) => i ? l : ready(l, READY[side], 7)) });
+    this.put({ decks: [one, two] });
   }
   /** Everything a window that has just opened, or reloaded itself, needs. */
   private tell(): void {
@@ -308,7 +432,7 @@ export class MixSession {
     // Dark first, so nothing shows before it should.
     this.send({ type: 'blackout', on: blackout }); this.send({ type: 'flashGuard', on: guard }); this.send({ type: 'quality', height: set.quality });
     this.send({ type: 'play', ...this.play }); this.send({ type: 'effects', project: this.master }); this.send({ type: 'phases', phases: this.phases });
-    for (const side of [0, 1] as const) this.send({ type: 'deck', side, project: set.decks[side] });
+    for (const side of [0, 1] as const) this.send({ type: 'deck', side, project: set.decks[side], hands: this.at });
   }
   private heard(report: MixReport): void {
     this.phases = report.phases;

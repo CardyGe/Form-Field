@@ -13,7 +13,8 @@ import { advancePhase, loopSeconds, needsPrepare } from '../map/playout';
 import type { Signals } from '../react/signals';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
-import { BLENDS, FLAT, SHEET, SIDES, eqGain, gripLayer, gripNow, onAir, type BlendStyle, type Eq, type Hands, type Side } from './mix';
+import { BoardHand } from './board';
+import { BLENDS, BOARD, FLAT, SHEET, SIDES, eqGain, gripLayer, gripNow, onAir, type BlendStyle, type Board, type Eq, type Hands, type Side } from './mix';
 import { Pace, UNSEEN } from './pace';
 import { mixFragment, showFragment } from './shaders';
 
@@ -23,6 +24,8 @@ export interface MixFrame { hands: Hands; style: BlendStyle; follow: boolean; si
 
 interface Deck {
   studio: StudioRenderer;
+  /** The look it was given. What follows is that look as the hands of Play have it: the same one while they hold nothing. */
+  look: Project | null; hand: BoardHand | null;
   /** The look being drawn; the one being got ready; and newer settings of that one, which came meanwhile. */
   project: Project | null; pending: Project | null; latest: Project | null;
   failed: string | null;
@@ -69,7 +72,7 @@ export class MixRenderer {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     this.passes = new Passes(renderer);
     this.black.needsUpdate = true;
-    const deck = (): Deck => ({ studio: new StudioRenderer(canvas, renderer), project: null, pending: null, latest: null, failed: null, phase: 0, clock: { motion: 0, transition: 0 }, playing: null, picture: null, since: 0 });
+    const deck = (): Deck => ({ studio: new StudioRenderer(canvas, renderer), look: null, hand: null, project: null, pending: null, latest: null, failed: null, phase: 0, clock: { motion: 0, transition: 0 }, playing: null, picture: null, since: 0 });
     this.decks = [deck(), deck()];
     this.effects = new StudioRenderer(canvas, renderer);
     for (const { studio } of this.decks) { studio.buildAfter = this.effects; studio.ensureEnvironment(); }
@@ -89,9 +92,15 @@ export class MixRenderer {
   };
 
   /** Puts a look on a deck. The one before it plays on until the new one can be drawn; a setting that moves takes effect at once. */
-  setDeck(side: Side, project: Project | null): void {
-    const deck = this.decks[side];
+  setDeck(side: Side, project: Project | null, board: Board = BOARD): void {
+    const deck = this.decks[side], hand = deck.hand ??= new BoardHand(board);
+    deck.look = project; hand.follow(board, 0);
     if (!project) { deck.project = deck.pending = deck.latest = deck.picture = null; deck.failed = null; return; }
+    this.take(deck, hand.wear(project));
+  }
+  private readonly looks = new WeakMap<Project, Project>();
+  private take(deck: Deck, project: Project): void {
+    this.looks.set(project, deck.look!);
     const heading = deck.latest ?? deck.pending ?? deck.project;
     if (project === heading) return;
     if (deck.pending) { if (!needsPrepare(deck.pending, project)) deck.latest = project; else this.prepare(deck, project); }
@@ -130,18 +139,25 @@ export class MixRenderer {
   set phases([one, two]: [number, number]) { this.decks[0].phase = one; this.decks[1].phase = two; }
 
   private drawDeck(side: Side, frame: MixFrame, now: number, seconds: number, width: number, height: number): void {
-    const deck = this.decks[side], project = deck.project;
+    const deck = this.decks[side], board = frame.hands.board?.[side] ?? BOARD, hand = deck.hand ??= new BoardHand(board);
+    if (hand.follow(board, seconds) && deck.look) this.take(deck, hand.wear(deck.look));
+    const project = deck.project;
     if (!project) return;
-    deck.phase = advancePhase(deck.phase, seconds, project, 1);
+    const rate = hand.paceOf(project);
+    deck.phase = advancePhase(deck.phase, seconds, project, rate);
     const clocked = needsClock(project), meridian = project.layers.some(l => l.visible && l.kind === 'meridian');
-    if (clocked) { deck.clock.loop = loopSeconds(project); advanceOrbitalClock(deck.clock, seconds, 1); }
-    deck.since += seconds;
+    // How long a loop really lasts at this pace.
+    const loop = loopSeconds(project) / Math.max(.05, Math.abs(rate));
+    if (clocked) { deck.clock.loop = loop; advanceOrbitalClock(deck.clock, seconds, rate); }
+    deck.since += seconds * Math.max(0, rate);
     const { scale, every } = this.shares[side];
     if (deck.picture && (this.frames + side) % every) return;
     width = Math.round(width * scale / 2) * 2; height = Math.round(height * scale / 2) * 2;
     try {
       if (meridian) deck.studio.setPerformanceSignals({ ...frame.signals, 'tempo.external': Number(frame.externalTempo) }, deck.since, this.guard);
-      deck.picture = deck.studio.picture(glided(project, now), deck.phase, width, height, { signals: frame.signals, now, externalTempo: frame.externalTempo }, true, clocked ? deck.clock : undefined);
+      const look = this.looks.get(project) ?? project, gliding = glided(look, now);
+      // Told its length, Feedback goes on through a pace that runs backwards or leaps.
+      deck.picture = deck.studio.picture(gliding === look ? project : hand.wear(gliding), deck.phase, width, height, { signals: frame.signals, now, externalTempo: frame.externalTempo, ...(rate === 1 ? {} : { loop }) }, true, clocked ? deck.clock : undefined);
       deck.since = 0; deck.studio.warmFinishes(project);
     } catch (error) {
       // Its shaders are still being linked: its last picture stays, and it is tried again on the next frame.
@@ -168,8 +184,8 @@ export class MixRenderer {
     this.passes.draw(this.mix, this.mixed);
     this.picture = this.mixed.texture;
     if (this.master) {
-      const grip = gripNow(frame.hands, frame.follow), { pads } = frame.hands;
-      try { this.picture = this.effects.treat(glided(this.master, now), this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, id => grip * (pads[id] ?? 0))) ?? this.picture; }
+      const grip = gripNow(frame.hands, frame.follow), { pads, thrown } = frame.hands;
+      try { this.picture = this.effects.treat(glided(this.master, now), this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, id => id === thrown ? 1 : grip * (pads[id] ?? 0))) ?? this.picture; }
       catch (error) { console.warn('The master effects could not be drawn.', error); this.master = null; }
     }
     this.limit();

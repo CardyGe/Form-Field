@@ -273,8 +273,8 @@ export interface LiveBridge {
 
 /** Where the mixer's hands stand and how they are taken: sent on every move of a fader. */
 export interface MixPlay { hands: import('../mix/mix').Hands; style: import('../mix/mix').BlendStyle; follow: boolean }
-/** Sent from the studio window to the mix window. A deck goes over only when it changes. */
-export type MixMessage = { type: 'deck'; side: 0 | 1; project: Project | null } | { type: 'effects'; project: Project } | ({ type: 'play' } & MixPlay) | { type: 'phases'; phases: [number, number] } | { type: 'quality'; height: number }
+/** Sent from the studio window to the mix window. A deck goes over only when it changes, with where the hands are on it, so both change in one frame. */
+export type MixMessage = { type: 'deck'; side: 0 | 1; project: Project | null; hands: import('../mix/mix').Hands } | { type: 'effects'; project: Project } | ({ type: 'play' } & MixPlay) | { type: 'phases'; phases: [number, number] } | { type: 'quality'; height: number }
   | { type: 'signals'; signals: import('../react/signals').Signals } | { type: 'blackout'; on: boolean } | { type: 'master'; level: number } | { type: 'flashGuard'; on: boolean } | { type: 'glide'; glide: import('../core/glide').Glide };
 /** What the mix window reports once a second and when a deck changes. */
 export interface MixReport { failed: [string | null, string | null]; phases: [number, number]; dropped: number; dimmed: boolean }

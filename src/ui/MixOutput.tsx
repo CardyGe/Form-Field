@@ -25,7 +25,7 @@ export default function MixOutput() {
     const frame: MixFrame = { hands: HANDS, style: 'blend', follow: false, signals: {}, externalTempo: false };
     let height = 1080, heard = 0;
     const off = bridge.onMessage(message => {
-      if (message.type === 'deck') mix.setDeck(message.side, message.project);
+      if (message.type === 'deck') { frame.hands = message.hands; mix.setDeck(message.side, message.project, message.hands.board?.[message.side]); }
       else if (message.type === 'effects') mix.setMaster(message.project);
       else if (message.type === 'play') { frame.hands = message.hands; frame.style = message.style; frame.follow = message.follow; }
       else if (message.type === 'signals') { if (acceptSignals(message.signals)) { frame.signals = message.signals; frame.externalTempo = message.signals['tempo.external'] === 1; heard = performance.now(); } }

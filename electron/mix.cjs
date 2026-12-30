@@ -13,13 +13,19 @@ const MESSAGE_TYPES = new Set(['deck', 'effects', 'play', 'phases', 'quality', '
 const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const within = (value, limit) => { try { return JSON.stringify(value).length < limit; } catch { return false; } };
 const share = value => typeof value === 'number' && value >= 0 && value <= 1;
+/** Play's controls on one deck: a few dozen numbers under short names. */
+const short = value => typeof value === 'string' && value.length <= 80;
+const few = (value, good) => plain(value) && Object.keys(value).length <= 256 && Object.entries(value).every(([key, n]) => short(key) && good(n));
+const acceptBoard = board => plain(board) && (board.layer === null || short(board.layer)) && few(board.to, n => Number.isFinite(n) && Math.abs(n) <= 1) && few(board.type, n => Number.isInteger(n) && n >= 0 && n < 256)
+  && Array.isArray(board.down) && board.down.length <= 32 && board.down.every(short) && Number.isFinite(board.speed) && Math.abs(board.speed) <= 1 && Number.isInteger(board.cut);
 /** Hands: the fader, both levels, three EQ knobs a deck, the effects' hold and how far in each effect is, all 0 to 1. */
-const acceptHands = hands => plain(hands) && share(hands.fader) && share(hands.grip) && Array.isArray(hands.levels) && hands.levels.length === 2 && hands.levels.every(share) && Array.isArray(hands.eq) && hands.eq.length === 2 && hands.eq.every(eq => Array.isArray(eq) && eq.length === 3 && eq.every(share)) && plain(hands.pads) && Object.values(hands.pads).every(share);
+const acceptHands = hands => plain(hands) && share(hands.fader) && share(hands.grip) && Array.isArray(hands.levels) && hands.levels.length === 2 && hands.levels.every(share) && Array.isArray(hands.eq) && hands.eq.length === 2 && hands.eq.every(eq => Array.isArray(eq) && eq.length === 3 && eq.every(share)) && plain(hands.pads) && Object.values(hands.pads).every(share)
+  && (hands.board === undefined || Array.isArray(hands.board) && hands.board.length === 2 && hands.board.every(acceptBoard)) && (hands.thrown === undefined || hands.thrown === null || short(hands.thrown));
 
 /** What the studio window may send to the mix window. The page that receives a deck draws it with the same code Create does. */
 function acceptMessage(message) {
   if (!plain(message) || !MESSAGE_TYPES.has(message.type)) return false;
-  if (message.type === 'deck') return (message.side === 0 || message.side === 1) && (message.project === null || plain(message.project)) && within(message, DECK_LIMIT);
+  if (message.type === 'deck') return (message.side === 0 || message.side === 1) && (message.project === null || plain(message.project)) && acceptHands(message.hands) && within(message, DECK_LIMIT);
   if (!within(message, MESSAGE_LIMIT)) return false;
   if (message.type === 'play') return acceptHands(message.hands) && typeof message.style === 'string';
   if (message.type === 'phases') return Array.isArray(message.phases) && message.phases.length === 2 && message.phases.every(Number.isFinite);
@@ -96,6 +102,7 @@ function setupMix({ BrowserWindow, ipcMain, screen, powerSaveBlocker, atomicWrit
   ipcMain.on('studio:mix:send', (event, message) => {
     if (!from(studio(), event) || !alive(output) || !acceptMessage(message)) return;
     if (message.type === 'blackout' || message.type === 'flashGuard') held[message.type] = message.on === true;
+    if (message.type === 'deck' && held.play) held.play = { ...held.play, hands: message.hands };
     if (message.type === 'play') held.play = { hands: message.hands, style: message.style, follow: message.follow === true };
     output.webContents.send('studio:mix:message', message);
   });

@@ -123,7 +123,7 @@ function useMixPictures(open: boolean, loaded: boolean, onError: (message: strin
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const { set, blackout, guard } = mixSession.get();
-      mix.setDeck(0, set.decks[0]); mix.setDeck(1, set.decks[1]); mix.setMaster(mixSession.master);
+      mix.setDeck(0, set.decks[0], mixSession.board(0)); mix.setDeck(1, set.decks[1], mixSession.board(1)); mix.setMaster(mixSession.master);
       mix.blackout = blackout; mix.flashGuard = guard;
       mix.draw({ ...mixSession.play, signals: mixSession.signals, externalTempo: mixSession.external }, now, 1280, 720);
       mix.sheetToCanvas(1280, 720); paint(sheet, sheet.width, sheet.height);
