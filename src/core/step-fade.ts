@@ -4,6 +4,7 @@
  * fast the old picture goes. The renderer blends (StudioRenderer.settled). Only what is played: exports and a paused picture change at once.
  */
 import { DEGREES, RATES } from '../rack/units';
+import { FINISH_EFFECTS, finishEffectOn } from '../ui/finish-rack';
 import type { Layer, LayerKind, Project } from '../shared/types';
 import { carries } from './carry';
 import { readParameterDefinitions } from './project';
@@ -14,6 +15,7 @@ const MOST_STEPS = 100;
 /** These wait for the beat before they change anything, and the change is made to land on it. */
 const WAITS = /^(crit|face|clay|stage|stroke|dance)(Who|Body|Cross)$/;
 
+const EFFECT_OF = new Map(FINISH_EFFECTS.flatMap(effect => effect.keys.map(key => [key, effect] as const)));
 const stepped = new Map<LayerKind, ReadonlySet<string>>();
 export function steppedSettings(kind: LayerKind): ReadonlySet<string> {
   let keys = stepped.get(kind);
@@ -31,7 +33,10 @@ function layerStepped(before: Layer, after: Layer): boolean {
     if (was === undefined || now === undefined || Math.round(was) === Math.round(now)) continue;
     if (key === 'cycles' && carries(after)) continue;
     const wait = WAITS.exec(key);
-    if (!wait || !((after.params[wait[1] + 'Swap'] ?? 0) >= .5)) return true;
+    if (wait && (after.params[wait[1] + 'Swap'] ?? 0) >= .5) continue;
+    // An effect that is out shows nothing of its settings, as when one is added at 0%.
+    const effect = EFFECT_OF.get(key), all = readParameterDefinitions(after.kind);
+    if (!effect || finishEffectOn(before, effect, all) || finishEffectOn(after, effect, all)) return true;
   }
   return false;
 }

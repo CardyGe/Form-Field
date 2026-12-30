@@ -11,10 +11,14 @@ const of = (...layers: Layer[]): Project => ({ ...createProject(), layers });
 const set = (p: Project, params: Record<string, number>): Project => ({ ...p, layers: p.layers.map(l => ({ ...l, params: { ...l.params, ...params } })) });
 
 test('a count, a choice or a rate asks for a fade; a slider, an angle and a seed do not', () => {
-  const p = of(look('dancers'));
+  const p = of(look('dancers', { bendAmount: .5, mirrorAmount: 1, neonAmount: 1, arcAmount: 1, crtAmount: 1, sortAmount: 1 }));
   for (const key of ['danceBars', 'danceCrew', 'bendCycles', 'neonPulses', 'arcStrikes']) assert.ok(steppedBetween(p, set(p, { [key]: (p.layers[0].params[key] ?? 0) + 1 })), key);
   for (const key of ['danceLag', 'danceKick', 'danceNext', 'mirrorAngle', 'crtLines', 'sortLength', 'seed', 'hue']) assert.ok(!steppedBetween(p, set(p, { [key]: (p.layers[0].params[key] ?? 0) + 1 })), key);
   assert.ok(!steppedBetween(p, p)); assert.ok(!steppedBetween(p, structuredClone(p)));
+});
+test('an effect that is out asks for nothing, whatever its settings', () => {
+  const p = of(look('dancers', { mirrorAmount: 0 })); assert.ok(!steppedBetween(p, set(p, { mirrorMode: 3 })));
+  const on = set(p, { mirrorAmount: 1 }); assert.ok(steppedBetween(on, set(on, { mirrorMode: 3 }))); assert.ok(steppedBetween(on, set(p, { mirrorMode: 3 })));
 });
 test('another look or another layer is a cut, and what waits for the beat needs no fade', () => {
   const p = of(look('dancers', { danceSwap: 1 })), named = (l: Layer, name: string): Layer => ({ ...l, name });
