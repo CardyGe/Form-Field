@@ -2,18 +2,11 @@
 // page's own code took. Run after a build, on a quiet Mac: node scripts/bench-mix.mjs <mix-set.json> [open|closed] [part ...]
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { openRack } from './rack-kit.mjs';
+import { openRack, watchFrames } from './rack-kit.mjs';
 
 const [file, where = 'open', ...only] = process.argv.slice(2), set = JSON.parse(await fs.readFile(file, 'utf8')), name = process.env.BENCH_NAME ?? `bench-mix-${where}`;
 const r = await openRack(name, { motion: true }), { page } = r, wait = ms => page.waitForTimeout(ms), mix = (fn, arg) => page.evaluate(fn, arg);
-await r.app.context().addInitScript(`(${(() => {
-  window.__inflight = INFLIGHT; const b = window.__bench = { frames: [], long: [], mark: '' }, raf = window.requestAnimationFrame.bind(window), gl = WebGL2RenderingContext.prototype; let at = 0, cpu = 0, drew = 0, drawing = false;
-  // Only frames with a new picture count: one the screen shows twice is a longer gap.
-  for (const name of ['drawElements', 'drawArrays']) { const draw = gl[name]; gl[name] = function (...args) { if (drawing) drew++; return draw.apply(this, args); }; }
-  window.requestAnimationFrame = run => raf(now => { if (now !== at) { if (drew || !b.draws) { b.frames.push([b.last ?? at, at - (b.last ?? at), cpu, b.mark]); b.last = at; cpu = 0; } at = now; drew = 0; } const from = performance.now(); drawing = true; try { run(now); } finally { drawing = false; cpu += performance.now() - from; } });
-  const keep = () => window.requestAnimationFrame(keep); keep();
-  try { new PerformanceObserver(list => { for (const e of list.getEntries()) b.long.push([e.startTime, e.duration, b.mark, (e.scripts ?? []).map(s => `${s.invoker}:${s.sourceFunctionName}@${s.sourceCharPosition} ${Math.round(s.duration)}`).join(' + '), Math.round((e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0))]); }).observe({ type: 'long-animation-frame' }); } catch {}
-}).toString().replace('INFLIGHT', process.env.INFLIGHT ?? '2')})()`);
+await watchFrames(r.app.context());
 await page.reload(); await page.getByText('Export engine ready', { exact: true }).waitFor();
 await r.size(1512, 900); await page.waitForFunction(() => window.__studioTest.mix.get().loaded);
 await mix(set => window.__studioTest.mix.put({ decks: set.decks, effects: set.effects, style: set.style, quality: set.quality, view: set.view ?? 'play' }), set);
