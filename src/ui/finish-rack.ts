@@ -305,9 +305,6 @@ export const effectPresets = (effect: FinishEffect): FinishLook[] => FINISH_LOOK
   const keys = Object.keys(look.params);
   return keys.length > 0 && keys.every(key => effect.keys.includes(key));
 });
-/** Whether the effect stands as this preset set it, whatever its amount. */
-export const onEffectPreset = (layer: Layer, effect: FinishEffect, preset: FinishLook, definitions: readonly ParameterDefinition[]): boolean =>
-  definitions.every(d => !effect.keys.includes(d.key) || d.key in effect.power || (layer.params[d.key] ?? d.default) === (preset.params[d.key] ?? d.default));
 /** One effect set as a preset has it. Its amount stays (0% where it is new), and so do the other effects and their order. */
 export function applyEffectPreset(layer: Layer, effect: FinishEffect, preset: FinishLook, definitions: readonly ParameterDefinition[]): Layer {
   const added = addFinishEffect(layer, effect, definitions), mine = effect.keys.filter(key => !(key in effect.power));

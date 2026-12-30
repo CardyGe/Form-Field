@@ -6,7 +6,7 @@ import { KIND_LABELS } from '../src/core/library';
 import type { LayerKind } from '../src/shared/types';
 import { warpControlVisible, visibleBelow } from '../src/rendering/warp';
 import { createLayer, createProject, readParameterDefinitions, validateProject, visibleParameterDefinitions } from '../src/core/project';
-import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, applyEffectPreset, effectPresets, onEffectPreset, auditionFinishEffect, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, pasteFinishEffects, removeFinishEffect, resetFinishEffect, searchFinishEffects, setFinishEffectsOn, toggleFinishEffect } from '../src/ui/finish-rack';
+import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, applyEffectPreset, effectPresets, auditionFinishEffect, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, pasteFinishEffects, removeFinishEffect, resetFinishEffect, searchFinishEffects, setFinishEffectsOn, toggleFinishEffect } from '../src/ui/finish-rack';
 
 const effect = (id: string) => FINISH_EFFECTS.find(item => item.id === id)!;
 const defs = (layer = createLayer('surface')) => visibleParameterDefinitions(layer);
@@ -279,7 +279,6 @@ test('a preset sets its own effect alone, keeps the amount, and comes in at 0% w
   layer = { ...layer, order: ['blob', 'chrome'], params: { ...layer.params, chromeAmount: .7, blobAmount: .4 } };
   const rods = effectPresets(effect('blob')).find(p => p.name === 'Glass Rods')!, next = applyEffectPreset(layer, effect('blob'), rods, defs());
   assert.equal(next.params.blobAmount, .4); assert.equal(next.params.blobForm, 4);
-  assert.ok(onEffectPreset(next, effect('blob'), rods, defs())); assert.ok(!onEffectPreset(layer, effect('blob'), rods, defs()));
   assert.equal(next.params.chromeAmount, .7); assert.deepEqual(next.order, layer.order); assert.deepEqual(Object.keys(next.rack!).sort(), ['blob', 'chrome']);
   const fresh = applyEffectPreset(createLayer('surface'), effect('blob'), rods, defs());
   assert.equal(fresh.params.blobAmount, 0); assert.ok(fresh.rack!.blob);

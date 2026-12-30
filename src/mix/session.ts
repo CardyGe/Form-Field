@@ -14,7 +14,7 @@ import { performService } from '../perform/service';
 import { reactivity, reactivityIfStarted } from '../react/engine';
 import { usesTileLightAudio } from '../react/tile-light';
 import { usesTunnelAudio } from '../react/tunnel-audio';
-import { addFinishEffect, FINISH_EFFECTS, finishAmount, finishEffectOn, finishRackEffects, isMuted, muteFinishEffect } from '../ui/finish-rack';
+import { addFinishEffect, FINISH_EFFECTS, finishAmount, finishEffectOn, finishRackEffects, isMuted, muteFinishEffect, type FinishEffect } from '../ui/finish-rack';
 import { HEALTHY, outputHealth, type OutputHealth } from '../ui/shell/status-store';
 import type { Signals } from '../react/signals';
 import type { Layer, MixPlay, MixReport, Project } from '../shared/types';
@@ -53,6 +53,11 @@ export const masterLayer = (effects: LiveEffects): Layer => effectsLayer(effects
 const FIRST_BANK = ['liquid', 'mirror', 'sort', 'shatter', 'neon', 'chrome', 'mosh', 'feedback'];
 /** Set for a whole mix: Liquid strong enough to run two pictures together, and Feedback without its window, which would cut to black as it came in. */
 const FOR_A_MIX: Readonly<Record<string, Record<string, number>>> = { liquid: { liquidAmount: .5 }, feedback: { echo: .9, echoBlend: 2, echoWindow: 0, echoRound: 0, echoSquare: 0 } };
+/** A preset of an effect over both decks: what a mix needs of the effect stays, all but its amount. */
+export function fitMix(layer: Layer, effect: FinishEffect): Layer {
+  const { [finishAmount(effect)?.key ?? '']: _amount, ...needs } = FOR_A_MIX[effect.id] ?? {};
+  return { ...layer, params: { ...layer.params, ...needs } };
+}
 /** An effect at the amount it works at when it is all the way in. */
 function worn(layer: Layer, id: string): Layer {
   const effect = FINISH_EFFECTS.find(e => e.id === id), amount = effect && finishAmount(effect);

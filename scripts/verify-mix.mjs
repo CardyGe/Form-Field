@@ -65,6 +65,17 @@ try {
     await lib.getByRole('button', { name: 'Frosted Pills', exact: true }).click(); assert.equal((await layer()).params.blobForm, 1);
     await page.keyboard.press('Meta+z'); await page.keyboard.press('Meta+z'); assert.deepEqual((await layer()).params, before.params); await lib.getByRole('button', { name: 'All', exact: true }).click(); await page.locator('.mx-program').click();
   });
+  await check('a preset of Feedback on Master keeps its amount and still builds in from nothing, on the pad it has and on a new one', async () => {
+    const lib = page.locator('aside.lib'), master = () => mix(() => window.__studioTest.mix.get().set.effects.params), pads = to => page.evaluate(p => window.__studioTest.mix.setHands({ grip: 0, pads: p }), to), chip = name => lib.getByRole('button', { name, exact: true }).click();
+    const mean = async () => (await look(page, '.mx-program canvas')).mean;
+    await mix(() => window.__studioTest.mix.edit('master')); await chip('Effects'); await lib.getByRole('button', { name: 'Feedback presets', exact: true }).click();
+    const each = async (why, all = ['Tunnel', 'Bloom Echo', 'Glitch Tunnel', 'Melt']) => { for (const name of all) { await lib.getByRole('button', { name, exact: true }).click(); assert.equal(await lib.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true', `${name} is marked`);
+      const p = await master(); assert.equal(p.echo, .9); assert.deepEqual([p.echoBlend, p.echoWindow ?? 0, p.echoRound ?? 0, p.echoSquare ?? 0], [2, 0, 0, 0], `${name}, ${why}`);
+      await pads({}); await wait(250); const bare = await mean(); await pads({ feedback: .03 }); await wait(120); const now = await mean(); assert.ok(now > bare * .8, `${name}, ${why}: ${bare.toFixed(1)} fell to ${now.toFixed(1)}`); await pads({}); } };
+    await each('the pad it has');
+    for (const name of ['Bloom Echo', 'Glitch Tunnel']) { await page.locator('.mx-press').filter({ hasText: 'Feedback' }).click({ button: 'right' }); await page.getByRole('menuitem', { name: 'Remove' }).click(); assert.equal(await page.locator('.mx-pad').count(), 7); await each('a new pad', [name]); assert.equal(await page.locator('.mx-pad').count(), 8); }
+    await page.evaluate(() => { while (window.__studioTest.mix.get().canUndo) window.__studioTest.mix.undo(); }); assert.deepEqual(await names(), ['Bloom', 'Amber']); await chip('All'); await mix(() => window.__studioTest.mix.edit(0)); await page.locator('.mx-program').click();
+  });
   await check('a tile dragged onto a deck goes on that one', async () => {
     await page.evaluate(() => { const to = document.querySelector('.mx-deck:first-child'), data = new DataTransfer(); data.setData('application/x-formfield-look', 'preset:neon-knot'); for (const type of ['dragenter', 'dragover', 'drop']) to.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })); });
     assert.equal((await names())[1], 'Amber'); assert.notEqual((await names())[0], 'Bloom'); await page.keyboard.press('Meta+z'); assert.deepEqual(await names(), ['Bloom', 'Amber']);

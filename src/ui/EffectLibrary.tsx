@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSPr
 import { createLayer, createProject, snapParameter, type FinishLook } from '../core/project';
 import { libraryTarget, onLibraryTarget } from '../looks/target';
 import { performService } from '../perform/service';
-import { FINISH_GROUPS, addFinishEffect, applyEffectPreset, auditionFinishEffect, effectPresets, onEffectPreset, swapFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, restoreFinishEffect, searchFinishEffects, type FinishEffect } from './finish-rack';
+import { FINISH_GROUPS, addFinishEffect, applyEffectPreset, auditionFinishEffect, effectPresets, swapFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, restoreFinishEffect, searchFinishEffects, type FinishEffect } from './finish-rack';
 import { createEffects, rackEffects } from '../rack/knobs';
 import { useRack } from './rack/rack-store';
 import { accentOf } from './rack/device-look';
@@ -93,9 +93,12 @@ function presetProject(preset: FinishLook) {
 
 /** One preset of an effect. A click sets the effect to it, at the amount the effect has; a new one comes in at 0%. */
 function EffectPresetTile({ effect, preset, target, inUse, previews }: { effect: FinishEffect; preset: FinishLook; target: EffectsTarget; inUse: boolean; previews: LookPreviews | null }) {
-  const { layer, definitions, locked } = target, key = `finish:${preset.id}`;
+  const { layer, locked } = target, key = `finish:${preset.id}`;
   const [url, setUrl] = useState<string | null>(() => LookPreviews.held(key) ?? null), rest = useRef(0), latest = useRef(target);
   latest.current = target;
+  const put = (l: Layer) => { const next = applyEffectPreset(l, effect, preset, latest.current.definitions); return latest.current.fit?.(next, effect) ?? next; };
+  // It stands as this preset leaves it: choosing it would change nothing.
+  const wanted = inUse ? put(layer).params : null, chosen = !!wanted && effect.keys.every(k => wanted[k] === layer.params[k]);
   useEffect(() => {
     let gone = false;
     if (!url && previews) void previews.stillOf(key, presetProject(preset)).then(made => { if (!gone && made) setUrl(made); });
@@ -106,10 +109,10 @@ function EffectPresetTile({ effect, preset, target, inUse, previews }: { effect:
   const hover = () => {
     // A running show keeps the GPU for itself.
     if (!target.audition || locked || performService().running) return;
-    rest.current = window.setTimeout(() => latest.current.audition?.(l => auditionFinishEffect(applyEffectPreset(l, effect, preset, latest.current.definitions), effect, latest.current.definitions)), REST_MS);
+    rest.current = window.setTimeout(() => latest.current.audition?.(l => auditionFinishEffect(put(l), effect, latest.current.definitions)), REST_MS);
   };
-  return <button type="button" className="lib-item fx-preset" disabled={locked} aria-pressed={inUse && onEffectPreset(layer, effect, preset, definitions)} data-help={`${effect.label}: ${preset.name} · ${preset.description}`}
-    onPointerEnter={hover} onPointerLeave={quiet} onClick={() => { quiet(); target.onStart(); target.edit(l => applyEffectPreset(l, effect, preset, definitions)); target.onEnd(); target.open(effect.id); }}>
+  return <button type="button" className="lib-item fx-preset" disabled={locked} aria-pressed={chosen} data-help={`${effect.label}: ${preset.name} · ${preset.description}`}
+    onPointerEnter={hover} onPointerLeave={quiet} onClick={() => { quiet(); target.onStart(); target.edit(put); target.onEnd(); target.open(effect.id); }}>
     <span className="lib-art">{url && <img src={url} alt="" draggable={false} />}</span><span className="lib-name">{preset.name}</span></button>;
 }
 

@@ -16,6 +16,8 @@ export interface EffectsTarget {
   edit: (change: (layer: Layer) => Layer) => void;
   onStart: () => void;
   onEnd: () => void;
+  /** Mix's Master only: what a preset may not change there. */
+  fit?: (layer: Layer, effect: FinishEffect) => Layer;
   /** Shows the rack with this effect open. */
   open: (id: string) => void;
   /** Create only: draws the layer as changed, in the viewer alone. Null goes back. Map has none, because its picture is the wall. */

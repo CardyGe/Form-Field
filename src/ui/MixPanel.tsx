@@ -12,7 +12,7 @@ import { reactable } from '../map/targets';
 import { EditGrouper } from '../map/undo-group';
 import { MixRenderer } from '../mix/MixRenderer';
 import { BANK, BLENDS, LENGTHS, SHEET, onAir, shareOf, type BlendStyle, type Eq, type Side } from '../mix/mix';
-import { masterLayer, mixSession } from '../mix/session';
+import { fitMix, masterLayer, mixSession } from '../mix/session';
 import { effectOf, type DialSets } from '../rack/dials';
 import { unitsOf } from '../rack/units';
 import { reactivity } from '../react/engine';
@@ -152,7 +152,7 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
   const definitions = useMemo(() => side === null ? master.definitions : layer ? visibleParameterDefinitions(layer) : [], [side, layer, master]);
   const edit = (change: (l: Layer) => Layer, step?: string) => { const merge = step ?? grouper.key(`rack-${part}`); if (side === null) editMaster(change, merge); else mixSession.editDeck(side, change, merge); };
   const onStart = () => grouper.begin(), onEnd = () => grouper.end();
-  usePublishTarget('mix', layer && { layer, definitions, locked: false, camera: side === null, edit, onStart, onEnd, open: openEffect });
+  usePublishTarget('mix', layer && { layer, definitions, locked: false, camera: side === null, fit: side === null ? fitMix : undefined, edit, onStart, onEnd, open: openEffect });
   const still = (d: ParameterDefinition) => !!layer?.modulations[d.key];
   const link = (shown: ParameterDefinition): ParamLinkApi | null => {
     const d = definitions.find(x => x.key === shown.key) ?? shown, own = layer && layerLink(layer, d.key);
