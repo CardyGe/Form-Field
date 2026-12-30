@@ -9,7 +9,7 @@ import { moves, type Link } from '../react/links';
 import { CHAR_KEYS, FEEDBACK_KEYS, LED_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, POP_KEYS, RASTER_KEYS, POINTS_KEYS, NEON_KEYS, RAY_KEYS, GLOW_KEYS, GRADE_KEYS, GRADIENT_KEYS, KEY_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, MIRROR_KEYS, POLAR_KEYS, PRINT_KEYS, SLIT_KEYS, SPLIT_KEYS, TOON_KEYS, WARP_KEYS } from '../core/finishing';
 import { supportsGlow } from '../rendering/bloom';
 import { GRADIENT_PALETTES } from '../rendering/colour-lens';
-import { KALEIDOSCOPE_INPUT, readParameterDefinitions } from '../core/project';
+import { FINISH_LOOKS, KALEIDOSCOPE_INPUT, readParameterDefinitions, type FinishLook } from '../core/project';
 import { kaleidoscopeInput, supportsFeedback } from '../rendering/feedback';
 import { EXTRA_CHOICES, EXTRA_OF, type ExtraId } from '../rendering/extras';
 import { supportsMosh } from '../rendering/datamosh';
@@ -298,6 +298,22 @@ export function addFinishEffect(layer: Layer, effect: FinishEffect, definitions:
   const fresh = !changedSettings(layer, effect, definitions);
   const look = Object.entries(effect.start ?? {}).filter(([key]) => !(key in effect.power));
   return withRack(fresh && look.length ? { ...layer, params: { ...layer.params, ...Object.fromEntries(look) } } : layer, effect.id, {});
+}
+
+/** The ready-made looks of one effect: those that set nothing else. */
+export const effectPresets = (effect: FinishEffect): FinishLook[] => FINISH_LOOKS.filter(look => {
+  const keys = Object.keys(look.params);
+  return keys.length > 0 && keys.every(key => effect.keys.includes(key));
+});
+/** Whether the effect stands as this preset set it, whatever its amount. */
+export const onEffectPreset = (layer: Layer, effect: FinishEffect, preset: FinishLook, definitions: readonly ParameterDefinition[]): boolean =>
+  definitions.every(d => !effect.keys.includes(d.key) || d.key in effect.power || (layer.params[d.key] ?? d.default) === (preset.params[d.key] ?? d.default));
+/** One effect set as a preset has it. Its amount stays (0% where it is new), and so do the other effects and their order. */
+export function applyEffectPreset(layer: Layer, effect: FinishEffect, preset: FinishLook, definitions: readonly ParameterDefinition[]): Layer {
+  const added = addFinishEffect(layer, effect, definitions), mine = effect.keys.filter(key => !(key in effect.power));
+  const params = { ...added.params }, modulations = { ...added.modulations };
+  for (const d of definitions) if (mine.includes(d.key)) { params[d.key] = preset.params[d.key] ?? d.default; delete modulations[d.key]; }
+  return dropLayerLinks({ ...added, params, modulations }, mine);
 }
 
 /** The layer with this effect at its usual amount: what resting on it in the library shows. */

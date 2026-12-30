@@ -83,7 +83,7 @@ try {
   // The other workspaces keep one row of five chips, and Create's chip is its own.
   await bodyFocus();await page.keyboard.press('ControlOrMeta+3');await page.getByRole('region',{name:'Map',exact:true}).waitFor();
   const map=await chipRows();
-  assert.deepEqual(map.labels,['All','Show','Presets','Media','Camera','Effects']);assert.equal(map.tops.length,1);assert.equal(map.scroll,false,'every chip of Map is in view');
+  assert.deepEqual(map.labels,['All','Show','Instruments','Media','Camera','Effects']);assert.equal(map.tops.length,1);assert.equal(map.scroll,false,'every chip of Map is in view');
   assert.equal(await library.locator('.lib-chips button[aria-pressed="true"]').count(),1);
   await page.keyboard.press('ControlOrMeta+1');await page.getByLabel('Project name',{exact:true}).waitFor();
   assert.equal(await library.getByRole('button',{name:'Instruments',exact:true}).getAttribute('aria-pressed'),'true');

@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { unfold } from './library-ui.mjs';
 import { _electron as electron } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,7 +72,7 @@ try {
     await studio.keyboard.press('Meta+4');
     await studio.getByRole('button', { name: 'Add scene' }).first().click();
     await studio.locator('[data-cell="0-0"]').click();
-    await studio.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click();
+    await unfold(studio, 'preset:salt-mandala'); await studio.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click();
     await studio.locator('[data-cell="0-0"][data-filled="true"]').waitFor({ timeout: 5000 });
     // Filling moved on to the next cell: back to this one, for its dials.
     await studio.locator('[data-cell="0-0"]').click();

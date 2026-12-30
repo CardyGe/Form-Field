@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { unfold } from './library-ui.mjs';
 import { _electron as electron } from 'playwright';
 import { openDevice, openRack, openSection } from './rack-kit.mjs';
 
@@ -146,12 +147,12 @@ try {
   const r = await stage.boundingBox(); await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
   await page.mouse.move(r.x + r.width * .05, r.y + r.height * .05); await page.mouse.down(); await page.mouse.move(r.x + r.width * .9, r.y + r.height * .9, { steps: 5 }); await page.mouse.up();
   await openSection(page, 'effect'); await page.getByRole('button', { name: 'Looks', exact: true }).click();
-  await page.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click(); await page.locator('aside.lib .lib-item[data-look="preset:dot-blackbody"]').click(); await page.waitForTimeout(800);
+  await page.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click(); await unfold(page, 'preset:dot-blackbody'); await page.locator('aside.lib .lib-item[data-look="preset:dot-blackbody"]').click(); await page.waitForTimeout(800);
   await choose('src', 'Kick'); await page.waitForTimeout(6000); await rack.shot('map'); await inTime('Map on the wall', map);
   await page.keyboard.press('Meta+4'); await page.getByRole('region', { name: 'Perform' }).waitFor();
   await page.getByRole('button', { name: 'Choose the place for zone 1' }).click(); await page.getByRole('menuitem', { name: 'Shape 1', exact: true }).click();
   await page.getByRole('button', { name: 'Add scene' }).click(); await page.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
-  await page.locator('[data-cell="0-0"]').click(); await page.locator('aside.lib .lib-item[data-look="preset:dot-blackbody"]').click(); await page.locator('[data-cell="0-0"][data-filled="true"]').waitFor();
+  await page.locator('[data-cell="0-0"]').click(); await unfold(page, 'preset:dot-blackbody'); await page.locator('aside.lib .lib-item[data-look="preset:dot-blackbody"]').click(); await page.locator('[data-cell="0-0"][data-filled="true"]').waitFor();
   await page.locator('[data-cell="0-0"]').click({ button: 'right' }); await page.getByRole('menuitem', { name: 'Edit', exact: true }).click(); await openDevice(page, 'src'); await choose('src', 'Kick'); await rack.shot('perform');
   await page.getByRole('button', { name: 'Start show' }).click(); await page.getByRole('button', { name: 'End show' }).waitFor();
   // Its own reaction to sound off, so only the clock can make it swell.

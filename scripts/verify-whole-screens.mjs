@@ -21,7 +21,7 @@ try {
     for (let i = part; i < all; i += parts) { const name = (await looks.nth(i).textContent()).trim(); await looks.nth(i).click(); await page.waitForTimeout(250); await each(name); }
   } else {
     await go('Map'); await page.locator('.map-tools').getByRole('button', { name: /Rectangle/ }).click(); const b = await page.locator('.map-stage').boundingBox(); await page.mouse.move(b.x + b.width * .2, b.y + b.height * .3); await page.mouse.down(); await page.mouse.move(b.x + b.width * .6, b.y + b.height * .7, { steps: 5 }); await page.mouse.up(); await each('an empty shape');
-    const looks = page.locator('aside.lib .lib-item[data-look]'); for (const i of [0, 5, 12]) { await looks.nth(i).click(); await page.waitForTimeout(700); await each(await looks.nth(i).getAttribute('data-look')); }
+    const looks = page.locator('aside.lib .lib-entry > .lib-item'); for (const i of [0, 5, 12]) { await looks.nth(i).click(); await page.waitForTimeout(700); await each(await looks.nth(i).textContent()); }
     await page.screenshot({ path: `${r.out}/map.png` });
   }
   console.log(`${count} devices opened: ${[...ids].join(', ')}`); console.log(bad.join('\n') || 'All right'); if (r.errors.length) console.log('Errors:', r.errors.slice(0, 3));

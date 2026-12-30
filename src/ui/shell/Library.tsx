@@ -1,11 +1,12 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { Workspace } from '../../commands/registry';
-import { deleteRefusal, entryNote, filterEntries, libraryEntries, usedByText, whereUsed, type LibraryChip, type LibraryEntry } from '../../looks/looks';
+import { deleteRefusal, entryNote, filterEntries, instrumentEntries, libraryEntries, usedByText, whereUsed, type LibraryChip, type LibraryEntry } from '../../looks/looks';
 import { requestReveal } from '../../looks/reveal';
 import { openLookRefusal } from '../../looks/open-look';
 import { previewKey } from '../../looks/preview-keys';
 import { dropRefusal, sayDrop, startLookDrag } from '../../looks/drag';
 import { LOOK_THUMBS } from '../look-thumbs';
+import { kindArt } from '../kindArt';
 import { libraryTarget, onLibraryTarget, pickFromLibrary } from '../../looks/target';
 import { LookPreviews } from '../lookPreviews';
 import { currentShow, editShow, onShowChange, showLoaded } from '../useMap';
@@ -18,6 +19,7 @@ import { Icon } from '../LayerControls';
 import { EffectLibrary } from '../EffectLibrary';
 import { useEffectsTarget, type Place } from '../effects-store';
 import { CameraLooks } from './CameraLooks';
+import { FoldEntry, LibraryList, useKeptPlace } from './library-place';
 import type { Project } from '../../shared/types';
 
 const LOOKS_CHIP: { id: LibraryChip; label: string }[] = [{ id: 'all', label: 'Looks' }];
@@ -26,7 +28,7 @@ export type CreateChip = 'instruments' | 'layer-presets' | 'show';
 /** Effects shows where a rack is on screen; it is never the chip a workspace opens on. */
 export type PanelChip = LibraryChip | CreateChip | 'effects';
 const CHIPS: { id: LibraryChip; label: string }[] = [
-  { id: 'all', label: 'All' }, { id: 'show', label: 'Show' }, { id: 'presets', label: 'Presets' },
+  { id: 'all', label: 'All' }, { id: 'show', label: 'Show' }, { id: 'presets', label: 'Instruments' },
   { id: 'media', label: 'Media' }, { id: 'camera', label: 'Camera' },
 ];
 /** The decks play instruments: the camera and videos stay with the screens that can. */
@@ -105,8 +107,8 @@ function dropHelp(mode: Workspace, entry: LibraryEntry): string | undefined {
  * One entry: a 16:9 still made when the tile first comes into view, its name, and its uses or group. Resting on it
  * plays it; dragging it carries the look to a cell or a shape.
  */
-function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
-  entry: LibraryEntry; previews: LookPreviews | null; mode: Workspace; onOpen?: (value: string) => void;
+function Tile({ entry, kind, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
+  entry: LibraryEntry; /** The tile stands for this whole instrument, under its own picture. */ kind?: string; previews: LookPreviews | null; mode: Workspace; onOpen?: (value: string) => void;
   /** The show's own tiles: right-click or the menu key. `from` is the tile when the keys opened it, for focus to come back to. */
   onMenu(entry: LibraryEntry, x: number, y: number, from: HTMLElement | null): void;
   renaming: boolean;
@@ -122,9 +124,9 @@ function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
   const [playing, setPlaying] = useState(false);
   const tile = useRef<HTMLElement>(null), live = useRef<HTMLCanvasElement>(null), rest = useRef(0);
   const project = render && 'project' in render ? render.project : null;
-  const hasRender = !!render;
+  const hasRender = !!render, picture = kind ? kindArt(kind) : still?.key === key ? still.url : undefined;
   useEffect(() => {
-    if (!previews || !hasRender || still?.key === key || !tile.current) return;
+    if (!previews || !hasRender || kind || still?.key === key || !tile.current) return;
     let cancelled = false;
     const seen = new IntersectionObserver(seenEntries => {
       if (!seenEntries.some(e => e.isIntersecting)) return;
@@ -134,7 +136,7 @@ function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
     });
     seen.observe(tile.current);
     return () => { cancelled = true; seen.disconnect(); };
-  }, [previews, key, hasRender, preset, project, still?.key]);
+  }, [previews, key, hasRender, kind, preset, project, still?.key]);
   useEffect(() => {
     if (!playing || !previews || !live.current) return;
     if (preset) previews.play(preset, live.current); else if (project) previews.playProject(key, project, live.current);
@@ -161,7 +163,7 @@ function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
   const help = dropHelp(mode, entry);
   const own = entry.chip === 'show';
   const art = <span className="lib-art">
-    {entry.value === 'live' ? <img src={LOOK_THUMBS.signal} alt="" draggable={false} /> : still?.key === key && <img src={still.url} alt="" draggable={false} />}
+    {entry.value === 'live' ? <img src={LOOK_THUMBS.signal} alt="" draggable={false} /> : picture && <img src={picture} alt="" draggable={false} />}
     {hasRender && <canvas ref={live} width={192} height={108} className={playing ? 'playing' : ''} />}
   </span>;
   // A preset's kind is the heading it stands under.
@@ -175,7 +177,7 @@ function Tile({ entry, previews, mode, onOpen, onMenu, renaming, onRenamed }: {
     const box = e.currentTarget.getBoundingClientRect();
     onMenu(entry, box.left + 8, box.bottom, e.currentTarget);
   };
-  return <button ref={tile as RefObject<HTMLButtonElement>} type="button" className="lib-item" draggable data-look={entry.value}
+  return <button ref={tile as RefObject<HTMLButtonElement>} type="button" className="lib-item" draggable data-look={kind ? undefined : entry.value}
     data-help={help ? `${named} · ${help}` : named}
     onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag} onKeyDown={menuKey} onClick={e => { if (e.detail > 1) return; if (onOpen) { leave(); onOpen(entry.value); } else pick(entry.value); }}
     onContextMenu={own ? e => { e.preventDefault(); leave(); onMenu(entry, e.clientX, e.clientY, null); } : undefined}>
@@ -238,7 +240,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
   const show = useSyncExternalStore(onShowChange, currentShow);
   const place = useSyncExternalStore(onLibraryTarget, libraryTarget), edited = useEffectsTarget('create');
   // Beside Perform, effects go to the look being edited, whichever cell is chosen.
-  const target = mode === 'perform' && chosen === 'effects' && edited ? { name: edited.layer.name } : place;
+  const target = mode === 'perform' && chosen === 'effects' && edited ? { name: edited.layer.name } : place, rack = useEffectsTarget(effects ?? 'create');
   const loaded = showLoaded();
   const [ownQuery, setOwnQuery] = useState(''), [effectQuery, setEffectQuery] = useState('');
   // Camera has its looks and its effects; the chip the other screens were left on is theirs.
@@ -268,10 +270,13 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
     deleted = null;
     if (statusStore.get().warnings.some(w => w.id === 'library' && w.text === gone.text)) say(null);
   }, [show]);
-  const listed = lookChip ? filterEntries(entries, lookChip, query) : [];
-  // One heading per group, as Create's presets have; a list that is all one group needs none.
-  const groups = [...listed.reduce((map, e) => map.set(e.group, [...map.get(e.group) ?? [], e]), new Map<string, LibraryEntry[]>())];
+  const listed = lookChip ? filterEntries(entries, lookChip, query) : [], instruments = instrumentEntries(listed, query);
+  // A heading each for the show, the camera and the instruments; a list that is all one group needs none.
+  const groups = [...listed.filter(e => e.chip !== 'presets').reduce((map, e) => map.set(e.group, [...map.get(e.group) ?? [], e]), new Map<string, LibraryEntry[]>())];
+  const headed = groups.length + Number(instruments.length > 0) > 1;
   const aside = useRef<HTMLElement>(null);
+  const list = `${mode}/${mode === 'live' && chip !== 'effects' ? 'looks' : chip}`;
+  useKeptPlace(aside, list, open && !query.trim() && (chip !== 'effects' || !!rack));
 
   // The tile menu (the show's own looks and videos) and the one name being edited in place.
   const [menu, setMenu] = useState<{ x: number; y: number; entry: LibraryEntry } | null>(null);
@@ -324,6 +329,9 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
     onWidth(width + step);
   };
 
+  const tile = (entry: LibraryEntry, kind?: string) => <Tile key={entry.value} entry={entry} kind={kind} previews={previews} mode={mode} onOpen={onOpen}
+    onMenu={openMenu} renaming={renaming === entry.value} onRenamed={renamed(entry)} />;
+  const heading = (name: string, count: number) => headed && <h3 className="preset-group">{name}<span>{count}</span></h3>;
   const nextSize = LIBRARY_SIZES[(LIBRARY_SIZES.indexOf(size) + 1) % LIBRARY_SIZES.length];
   const empty = listed.length || !lookChip ? null
     : query.trim() ? 'Nothing matches.'
@@ -332,7 +340,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
     : 'Nothing matches.';
 
   return <aside ref={aside} className="lib" aria-label="Library" data-shown={shown} data-size={size} data-workspace={mode} hidden={hidden}>
-    {!shown ? <button type="button" className="lib-strip" title="Show library · L" onClick={onToggle}>Library</button> : <>
+    {!shown ? <button type="button" className="lib-strip" title="Show library · L" onClick={onToggle}>Library</button> : <LibraryList value={list}>
       {(mode === 'map' || mode === 'perform') && <div className="lib-target" data-empty={!target} title={target?.name}>{target?.name ?? (mode === 'map' ? 'No shape selected' : 'No cell selected')}</div>}
       <div className="lib-head">
         <label className="lib-search"><Icon name="search" size={14} /><input type="search" aria-label="Search the library" placeholder={chip === 'effects' ? 'Search effects' : 'Search'} value={query}
@@ -344,17 +352,17 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
       <div className="lib-chips" ref={chipRow} onScroll={markMore} role="group" aria-label="Kinds">
         {[...(mode === 'live' ? LOOKS_CHIP : create ? CREATE_CHIPS : mode === 'mix' ? MIX_CHIPS : CHIPS), ...(effects ? [{ id: 'effects' as const, label: 'Effects' }] : [])].map(c => <button key={c.id} type="button" aria-pressed={isOn(c.id)} ref={el => { if (isOn(c.id)) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
-      {chip === 'effects' && effects ? <div className="lib-grid lib-effects"><EffectLibrary place={effects} query={query} /></div> : mode === 'live' ? <CameraLooks query={query} /> : create && !lookChip ? <div className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div className="lib-grid">
+      {chip === 'effects' && effects ? <div key={list} className="lib-grid lib-effects"><EffectLibrary place={effects} query={query} previews={previews} /></div> : mode === 'live' ? <CameraLooks key={list} query={query} /> : create && !lookChip ? <div key={list} className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div key={list} className="lib-grid">
         {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick('video'); }}>Video</button>}
-        {groups.map(([group, items]) => <Fragment key={group}>{groups.length > 1 && <h3 className="preset-group">{group}<span>{items.length}</span></h3>}
-          {items.map(entry => <Tile key={entry.value} entry={entry} previews={previews} mode={mode} onOpen={onOpen}
-            onMenu={openMenu} renaming={renaming === entry.value} onRenamed={renamed(entry)} />)}</Fragment>)}
+        {groups.map(([group, items]) => <section key={group} className="lib-group">{heading(group, items.length)}{items.map(entry => tile(entry))}</section>)}
+        {instruments.length > 0 && <section className="lib-group">{heading('Instruments', instruments.length)}
+          {instruments.map(({ kind, start, presets, found }) => <FoldEntry key={kind} id={kind} name={start.name} count={presets.length} found={found} head={tile(start, kind)}>{() => presets.map(entry => tile(entry))}</FoldEntry>)}</section>}
         {empty && <p className="lib-empty">{empty}</p>}
       </div>}
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}
         aria-valuemin={LIBRARY_WIDTH.min} aria-valuemax={LIBRARY_WIDTH.max} aria-valuenow={width} title="Drag to change the library's width"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} />
       {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.entry.name} entries={tileMenu(menu.entry)} onClose={closeMenu} />}
-    </>}
+    </LibraryList>}
   </aside>;
 }

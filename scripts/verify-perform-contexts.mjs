@@ -9,6 +9,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { unfold } from './library-ui.mjs';
 import { _electron as electron } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -88,7 +89,7 @@ try {
   // Looks are picked from the library: Looks on the Details card makes the shape the target of a click.
   await studio.getByRole('button', { name: 'Looks', exact: true }).click();
   await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
-  await studio.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click();
+  await unfold(studio, 'preset:salt-mandala'); await studio.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click();
   await wall.waitForFunction(() => Object.keys(window.__mapStats?.prepares ?? {}).length === 1, null, { timeout: 15000 });
   await sleep(1500);
 

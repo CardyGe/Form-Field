@@ -17,6 +17,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { unfold } from './library-ui.mjs';
 import { writeLongWav } from './make-perform-fixture.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -288,8 +289,9 @@ try {
   await studio.evaluate(() => document.querySelector('[data-cell="0-0"]').click());
   // Looks are picked from the library: a click on a tile fills the selected cell.
   await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
-  await studio.locator('aside.lib .lib-item[data-look^="preset:"]').first().waitFor();
-  const presets = await studio.evaluate(() => [...document.querySelectorAll('aside.lib .lib-item[data-look^="preset:"]')].map(b => b.dataset.look));
+  await studio.locator('aside.lib .lib-entry').first().waitFor();
+  // One instrument at a time shows its presets.
+  const presets = await studio.evaluate(() => [...document.querySelectorAll('aside.lib .lib-entry > .lib-more')].flatMap(more => { if (more.getAttribute('aria-expanded') === 'false') more.click(); return [...document.querySelectorAll('aside.lib .lib-fold .lib-item')].map(b => b.dataset.look); }));
   const place = async (row, zone, look) => {
     await studio.evaluate(([r, z]) => document.querySelector(`[data-cell="${r}-${z}"]`).click(), [row, zone]);
     if (look === 'video') { // the library's Media group holds a Video button, not a tile
@@ -297,7 +299,7 @@ try {
       await studio.locator('aside.lib .lib-video').click();
       await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
     } else {
-      await studio.locator(`aside.lib .lib-item[data-look="${look}"]`).waitFor();
+      await unfold(studio, look);
       await studio.evaluate(l => document.querySelector(`aside.lib .lib-item[data-look="${l}"]`).click(), look);
     }
     await studio.locator(`[data-cell="${row}-${zone}"][data-filled="true"]`).waitFor({ timeout: 4000 });

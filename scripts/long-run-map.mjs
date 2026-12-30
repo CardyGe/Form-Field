@@ -7,6 +7,7 @@ import { openSection } from './rack-kit.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { unfold } from './library-ui.mjs';
 import { _electron as electron } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,7 +28,7 @@ const playLook = async (page, value) => {
   const lib = page.locator('aside.lib');
   if (value === 'video') { await lib.getByRole('button', { name: 'Media', exact: true }).click(); await lib.getByRole('button', { name: 'Video', exact: true }).click(); return; }
   await lib.getByRole('button', { name: 'All', exact: true }).click();
-  await lib.locator(`.lib-item[data-look="${value}"]`).click();
+  await unfold(lib, value); await lib.locator(`.lib-item[data-look="${value}"]`).click();
 };
 
 const userData = path.join(out, 'user-data');

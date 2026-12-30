@@ -1,12 +1,12 @@
 /**
  * The library's Effects chip: every effect the layer can take, as pictures. A click adds one at 0%, ready to fade in, and
- * dragging right on a tile adds it and fades it in at once. Dragged down onto Create's rack, it goes in where it is let go. In Create, resting on a tile shows it on the picture.
+ * dragging right on a tile adds it and fades it in at once. Dragged down onto Create's rack, it goes in where it is let go. An effect's presets are folded under it. In Create, resting on a tile shows it on the picture.
  */
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { snapParameter } from '../core/project';
+import { createLayer, createProject, snapParameter, type FinishLook } from '../core/project';
 import { libraryTarget, onLibraryTarget } from '../looks/target';
 import { performService } from '../perform/service';
-import { FINISH_GROUPS, addFinishEffect, auditionFinishEffect, swapFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, restoreFinishEffect, searchFinishEffects, type FinishEffect } from './finish-rack';
+import { FINISH_GROUPS, addFinishEffect, applyEffectPreset, auditionFinishEffect, effectPresets, onEffectPreset, swapFinishEffect, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, restoreFinishEffect, searchFinishEffects, type FinishEffect } from './finish-rack';
 import { createEffects, rackEffects } from '../rack/knobs';
 import { useRack } from './rack/rack-store';
 import { accentOf } from './rack/device-look';
@@ -14,10 +14,12 @@ import type { Layer } from '../shared/types';
 import { FINISH_THUMBS } from './finish-thumbs';
 import { rackDrop, toggleFavourite, setSwapping, useEffectsTarget, useFavourites, useSwapping, type EffectsTarget, type Place } from './effects-store';
 import { Icon } from './LayerControls';
+import { LookPreviews } from './lookPreviews';
+import { Fold, FoldButton, useOpened } from './shell/library-place';
 
 const REST_MS = 250, DRAG_FROM = 5;
 
-function EffectTile({ effect, target, inUse, favourite, swap }: { effect: FinishEffect; target: EffectsTarget; inUse: boolean; favourite: boolean; /** The effect this one would take the place of. */ swap?: FinishEffect }) {
+function EffectTile({ effect, target, inUse, favourite, swap, open, presets }: { /** Its presets are dropped down. */ open: boolean; /** How many it has. */ presets: number; effect: FinishEffect; target: EffectsTarget; inUse: boolean; favourite: boolean; /** The effect this one would take the place of. */ swap?: FinishEffect }) {
   const { layer, definitions, locked } = target;
   const amount = finishAmount(effect), d = amount && definitions.find(x => x.key === amount.key), value = d ? layer.params[d.key] ?? 0 : 0;
   const rest = useRef(0), drag = useRef<{ x: number; y: number; from: number; moved: false | 'fade' | 'carry'; before: Layer } | null>(null), dragged = useRef(false);
@@ -69,7 +71,7 @@ function EffectTile({ effect, target, inUse, favourite, swap }: { effect: Finish
     window.addEventListener('keydown', esc, true);
     return () => window.removeEventListener('keydown', esc, true);
   });
-  return <div className="fx-tile" style={inUse ? { '--dev': accentOf(layer, effect.id) } as CSSProperties : undefined} data-in-use={inUse || undefined} data-on={finishEffectOn(layer, effect, definitions) || undefined}>
+  return <div className="fx-tile" style={inUse ? { '--dev': accentOf(layer, effect.id) } as CSSProperties : undefined} data-open={open || undefined} data-in-use={inUse || undefined} data-on={finishEffectOn(layer, effect, definitions) || undefined}>
     <button type="button" className="fx-add" disabled={locked || !!swap && inUse} aria-label={`${swap ? 'Swap to' : inUse ? 'Open' : 'Add'} ${effect.label}`} data-help={`${effect.label} · ${effect.description}${d ? ' Click to add at 0%, drag right to fade in.' : ''}${rackDrop() ? ' Drag down to a place in the rack.' : ''}`}
       onPointerEnter={hover} onPointerLeave={quiet}
       onPointerDown={e => { dragged.current = false; if (e.button === 0 && !swap) drag.current = { x: e.clientX, y: e.clientY, from: value, moved: false, before: layer }; }} onPointerMove={move} onPointerUp={() => up()} onPointerCancel={() => up(false)}
@@ -77,23 +79,63 @@ function EffectTile({ effect, target, inUse, favourite, swap }: { effect: Finish
       <span className="lib-art">{FINISH_THUMBS[effect.id] && <img src={FINISH_THUMBS[effect.id]} alt="" draggable={false} />}{d && value > 0 && <i style={{ width: `${value / d.max * 100}%` }} />}</span>
       <span className="lib-name">{effect.label}</span></button>
     <button type="button" className="fx-star" aria-label={`Favourite ${effect.label}`} aria-pressed={favourite} title={favourite ? 'Remove from favourites' : 'Keep at the top'} onClick={() => toggleFavourite(effect.id)}><Icon name="star" size={13} /></button>
+    {presets > 0 && <FoldButton id={effect.id} name={effect.label} count={presets} />}
     {carried && <span className={`fx-carried${carried.lands ? ' lands' : ''}`} style={{ left: carried.x, top: carried.y }} aria-hidden="true">{effect.label}</span>}
   </div>;
 }
 
-export function EffectLibrary({ place, query }: { place: Place; query: string }) {
-  const target = useEffectsTarget(place), favourites = useFavourites(), swapping = useSwapping(), { sets } = useRack();
+/** The preset at full on the pattern the effects' own pictures are made with, so its picture is the same on every layer. */
+function presetProject(preset: FinishLook) {
+  const layer = createLayer('surface');
+  Object.assign(layer.params, { seed: 1729 }, preset.params);
+  return { ...createProject(), background: '#111114', transparent: false, layers: [layer] };
+}
+
+/** One preset of an effect. A click sets the effect to it, at the amount the effect has; a new one comes in at 0%. */
+function EffectPresetTile({ effect, preset, target, inUse, previews }: { effect: FinishEffect; preset: FinishLook; target: EffectsTarget; inUse: boolean; previews: LookPreviews | null }) {
+  const { layer, definitions, locked } = target, key = `finish:${preset.id}`;
+  const [url, setUrl] = useState<string | null>(() => LookPreviews.held(key) ?? null), rest = useRef(0), latest = useRef(target);
+  latest.current = target;
+  useEffect(() => {
+    let gone = false;
+    if (!url && previews) void previews.stillOf(key, presetProject(preset)).then(made => { if (!gone && made) setUrl(made); });
+    return () => { gone = true; };
+  }, [previews, key, preset, url]);
+  const quiet = () => { window.clearTimeout(rest.current); latest.current.audition?.(null); };
+  useEffect(() => quiet, []);
+  const hover = () => {
+    // A running show keeps the GPU for itself.
+    if (!target.audition || locked || performService().running) return;
+    rest.current = window.setTimeout(() => latest.current.audition?.(l => auditionFinishEffect(applyEffectPreset(l, effect, preset, latest.current.definitions), effect, latest.current.definitions)), REST_MS);
+  };
+  return <button type="button" className="lib-item fx-preset" disabled={locked} aria-pressed={inUse && onEffectPreset(layer, effect, preset, definitions)} data-help={`${effect.label}: ${preset.name} · ${preset.description}`}
+    onPointerEnter={hover} onPointerLeave={quiet} onClick={() => { quiet(); target.onStart(); target.edit(l => applyEffectPreset(l, effect, preset, definitions)); target.onEnd(); target.open(effect.id); }}>
+    <span className="lib-art">{url && <img src={url} alt="" draggable={false} />}</span><span className="lib-name">{preset.name}</span></button>;
+}
+
+export function EffectLibrary({ place, query, previews }: { place: Place; query: string; previews: LookPreviews | null }) {
+  const target = useEffectsTarget(place), favourites = useFavourites(), swapping = useSwapping(), { sets } = useRack(), opened = useOpened();
   const shape = useSyncExternalStore(onLibraryTarget, libraryTarget);
   if (!target) return place !== 'map' ? <p className="lib-empty">{place === 'mix' ? 'Put a look on this deck first.' : 'Add a layer first.'}</p>
     : !shape ? <p className="lib-empty">Select a shape first.</p>
     : <p className="lib-empty">Effects go on an instrument. Pick a look for this shape first.</p>;
-  const { layer, definitions } = target, listed = searchFinishEffects(finishEffectsFor(layer, definitions), query);
+  const { layer, definitions } = target, available = finishEffectsFor(layer, definitions), listed = searchFinishEffects(available, query), q = query.trim().toLowerCase();
   const swap = finishRackEffects(layer, definitions).find(e => e.id === swapping);
   const used = new Set((target.camera ? finishRackEffects(layer, definitions) : place === 'create' ? createEffects(layer, definitions) : rackEffects(layer, definitions, sets)).map(e => e.id));
+  const presetTile = (effect: FinishEffect, preset: FinishLook) => <EffectPresetTile key={preset.id} effect={effect} preset={preset} target={target} inUse={used.has(effect.id)} previews={previews} />;
+  // While one effect is being swapped for another, a preset has no place to go.
+  const presetsOf = (effect: FinishEffect) => swap ? [] : effectPresets(effect);
+  // A search finds a preset by its own name too, where its effect is not listed already.
+  const found = q ? available.filter(e => !listed.includes(e)).flatMap(e => presetsOf(e).filter(p => p.name.toLowerCase().includes(q)).map(p => presetTile(e, p))) : [];
   const groups: [string, FinishEffect[]][] = [['Favourites', listed.filter(e => favourites.has(e.id))],
     ...FINISH_GROUPS.map((group): [string, FinishEffect[]] => [group, listed.filter(e => e.group === group && !favourites.has(e.id))])];
   return <>{swap && <p className="lib-swap">In place of <b>{swap.label}</b><button type="button" onClick={() => setSwapping(null)}>Cancel</button></p>}{target.locked && <p className="lib-empty">This shape is locked.</p>}
-    {groups.map(([group, effects]) => effects.length > 0 && <Fragment key={group}><h3 className="preset-group">{group}</h3>
-      {effects.map(effect => <EffectTile key={effect.id} effect={effect} target={target} inUse={used.has(effect.id)} favourite={favourites.has(effect.id)} swap={swap} />)}</Fragment>)}
-    {!listed.length && <p className="lib-empty">Nothing matches.</p>}</>;
+    {groups.map(([group, effects]) => effects.length > 0 && <section key={group} className="lib-group"><h3 className="preset-group">{group}</h3>
+      {effects.map(effect => {
+        const presets = presetsOf(effect), open = presets.length > 0 && opened === effect.id;
+        return <Fragment key={effect.id}><EffectTile effect={effect} target={target} inUse={used.has(effect.id)} favourite={favourites.has(effect.id)} swap={swap} open={open} presets={presets.length} />
+          {open && <Fold name={effect.label}>{presets.map(preset => presetTile(effect, preset))}</Fold>}</Fragment>;
+      })}</section>)}
+    {found.length > 0 && <section className="lib-group"><h3 className="preset-group">Presets</h3>{found}</section>}
+    {!listed.length && !found.length && <p className="lib-empty">Nothing matches.</p>}</>;
 }

@@ -6,7 +6,7 @@ import { KIND_LABELS } from '../src/core/library';
 import type { LayerKind } from '../src/shared/types';
 import { warpControlVisible, visibleBelow } from '../src/rendering/warp';
 import { createLayer, createProject, readParameterDefinitions, validateProject, visibleParameterDefinitions } from '../src/core/project';
-import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, auditionFinishEffect, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, pasteFinishEffects, removeFinishEffect, resetFinishEffect, searchFinishEffects, setFinishEffectsOn, toggleFinishEffect } from '../src/ui/finish-rack';
+import { FINISH_GROUPS, FINISH_EFFECTS, addFinishEffect, applyEffectPreset, effectPresets, onEffectPreset, auditionFinishEffect, canToggle, copyFinishEffects, finishAmount, finishEffectOn, finishEffectsFor, finishRackEffects, finishSummary, pasteFinishEffects, removeFinishEffect, resetFinishEffect, searchFinishEffects, setFinishEffectsOn, toggleFinishEffect } from '../src/ui/finish-rack';
 
 const effect = (id: string) => FINISH_EFFECTS.find(item => item.id === id)!;
 const defs = (layer = createLayer('surface')) => visibleParameterDefinitions(layer);
@@ -272,4 +272,20 @@ test('adding an effect never restarts a clip that is playing, and its whole-step
     const mirror = toggleFinishEffect(addFinishEffect(layer, effect('mirror'), defs(layer)), effect('mirror'), defs(layer));
     assert.equal(needsPrepare(with_(mirror), with_({ ...mirror, params: { ...mirror.params, mirrorMode: 1 } })), true);
   }
+});
+
+test('a preset sets its own effect alone, keeps the amount, and comes in at 0% where the effect is new', () => {
+  let layer = addFinishEffect(createLayer('surface'), effect('chrome'), defs()); layer = addFinishEffect(layer, effect('blob'), defs());
+  layer = { ...layer, order: ['blob', 'chrome'], params: { ...layer.params, chromeAmount: .7, blobAmount: .4 } };
+  const rods = effectPresets(effect('blob')).find(p => p.name === 'Glass Rods')!, next = applyEffectPreset(layer, effect('blob'), rods, defs());
+  assert.equal(next.params.blobAmount, .4); assert.equal(next.params.blobForm, 4);
+  assert.ok(onEffectPreset(next, effect('blob'), rods, defs())); assert.ok(!onEffectPreset(layer, effect('blob'), rods, defs()));
+  assert.equal(next.params.chromeAmount, .7); assert.deepEqual(next.order, layer.order); assert.deepEqual(Object.keys(next.rack!).sort(), ['blob', 'chrome']);
+  const fresh = applyEffectPreset(createLayer('surface'), effect('blob'), rods, defs());
+  assert.equal(fresh.params.blobAmount, 0); assert.ok(fresh.rack!.blob);
+});
+
+test('no preset of an effect touches another effect', () => {
+  for (const item of FINISH_EFFECTS) for (const preset of effectPresets(item)) assert.ok(Object.keys(preset.params).every(key => item.keys.includes(key)), preset.name);
+  assert.ok(FINISH_EFFECTS.filter(item => effectPresets(item).length).length >= 30);
 });

@@ -9,6 +9,7 @@ import './side-panel.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { unfold } from './library-ui.mjs';
 import { _electron as electron } from 'playwright';
 
 const root = process.cwd();
@@ -200,9 +201,10 @@ try {
   });
 
   await check('library: hovering a tile puts its name and group in the status line, and how to use it', async () => {
-    const tile = panel().locator('.lib-item[data-look^="preset:"]').first();
-    // The tiles stand under a heading per kind: the first preset's is the one after Camera.
-    const kind = (await panel().locator('.preset-group').nth(1).evaluate(h => h.firstChild.textContent)).trim();
+    // A preset stands under its instrument, which has to be opened first.
+    const kind = (await panel().locator('.lib-entry .lib-name').first().textContent()).trim();
+    await panel().locator('.lib-entry > .lib-more').first().click();
+    const tile = panel().locator('.lib-fold .lib-item').first();
     const want = `${(await tile.locator('.lib-name').textContent()).trim()} · ${kind} · Click to fill the selected shapes, or drag onto any shape.`;
     await tile.hover();
     await waitFor(async () => (await statusLine().locator('.sl-help').textContent()) === want, `"${want}" in the status line`, 3000)
@@ -604,7 +606,7 @@ try {
       await page.getByRole('button', { name: 'Add scene' }).click();
       await cell(row, 0).click();
       await panel().getByRole('button', { name: 'All', exact: true }).click();
-      await panel().locator('.lib-item[data-look="preset:salt-mandala"]').click();
+      await unfold(panel(), 'preset:salt-mandala'); await panel().locator('.lib-item[data-look="preset:salt-mandala"]').click();
       await page.locator(`[data-cell="${row}-0"][data-filled="true"]`).waitFor({ timeout: 4000 });
     }
     // Looks are prepared on the projector's picture: the wall must be open before the show can arm a scene.
@@ -777,7 +779,7 @@ try {
     await page.getByRole('button', { name: 'Looks', exact: true }).click();
     assert.equal((await panel().locator('.lib-target').textContent()).trim(), 'Shape 1', 'the library header does not name the shape');
     await panel().getByRole('button', { name: 'All', exact: true }).click();
-    await panel().locator('.lib-item[data-look="preset:salt-mandala"]').click();
+    await unfold(panel(), 'preset:salt-mandala'); await panel().locator('.lib-item[data-look="preset:salt-mandala"]').click();
     await waitFor(async () => (await page.getByRole('button', { name: 'Edit in Studio', exact: true }).count()) > 0, 'the shape to play the look');
     await page.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
     const bar = page.locator('.shape-edit-bar');
@@ -884,7 +886,7 @@ try {
 
     await run('library drag: a preset dropped on a Perform cell places a clip with a new look of its own', async () => {
       await lib.getByRole('button', { name: 'All', exact: true }).click();
-      await tile('preset:salt-mandala').scrollIntoViewIfNeeded();
+      await unfold(win, 'preset:salt-mandala'); await tile('preset:salt-mandala').scrollIntoViewIfNeeded();
       await tile('preset:salt-mandala').dragTo(cell(0, 0));
       await until(async () => (await show()).performance.clips.length === 1, 'the cell to take the preset');
       const s = await show();
@@ -1154,7 +1156,7 @@ try {
     await win.getByRole('button', { name: 'Add scene' }).click();
     await cell(0, 1).waitFor();
     await lib.getByRole('button', { name: 'All', exact: true }).click();
-    await tile('preset:salt-mandala').scrollIntoViewIfNeeded();
+    await unfold(win, 'preset:salt-mandala'); await tile('preset:salt-mandala').scrollIntoViewIfNeeded();
     await tile('preset:salt-mandala').dragTo(cell(0, 0));
     await until(async () => (await show()).performance.clips.length === 1, 'the cell to take the preset');
     const lookId = (await show()).sources[0].id, name = (await show()).sources[0].project.name;
@@ -1177,8 +1179,8 @@ try {
       await win.screenshot({ path: path.join(shots, 'tile-menu.png') });
       await win.keyboard.press('Escape');
       await until(async () => (await tileMenu().count()) === 0, 'Escape to close the menu', 3000);
-      await lib.getByRole('button', { name: 'Presets', exact: true }).click();
-      await tile('preset:salt-mandala').click({ button: 'right' });
+      await lib.getByRole('button', { name: 'Instruments', exact: true }).click();
+      await unfold(win, 'preset:salt-mandala'); await tile('preset:salt-mandala').click({ button: 'right' });
       await sleep(200);
       assert.equal(await tileMenu().count(), 0, 'a preset tile opened the menu');
       await lib.getByRole('button', { name: 'Show', exact: true }).click();

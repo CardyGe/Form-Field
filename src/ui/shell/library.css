@@ -56,7 +56,7 @@
   .lib .instrument-info strong { overflow: hidden; font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   .lib .instrument-info small { margin-top: 0; font-size: 11px; line-height: 16px; color: var(--ff-faint); }
   /* Pictures: two across, the name under each, the + on its corner. */
-  .lib[data-size="pictures"] .instrument-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px 4px; }
+  .lib[data-size="pictures"] .instrument-list { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px 4px; }
   .lib[data-size="pictures"] .instrument-card { position: relative; border-radius: 0; background: none; }
   .lib[data-size="pictures"] .instrument-try { flex-direction: column; align-items: stretch; gap: 2px; padding: 0; }
   .lib[data-size="pictures"] .instrument-art { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 2px; }
@@ -79,7 +79,7 @@
   .lib .preset-group { grid-column: 1 / -1; display: flex; justify-content: space-between; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--ff-line); color: var(--ff-text); font-size: 12px; font-weight: 600; line-height: 16px; }
   .lib .preset-group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
   /* A heading stays while its own tiles scroll under it. */
-  .lib-grid:not(.lib-create) > .preset-group { position: sticky; top: 0; z-index: 1; margin-top: 0; padding-bottom: 4px; background: var(--ff-panel); }
+  .lib-group > .preset-group { position: sticky; top: 0; z-index: 1; margin-top: 0; padding-bottom: 4px; background: var(--ff-panel); }
   .lib .preset-group span { color: var(--ff-faint); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .lib .preset-card { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: var(--ff-text); text-align: left; cursor: pointer; }
   .lib .preset-card:hover { background: none; }
@@ -91,7 +91,27 @@
   .lib .preset-card strong { overflow: hidden; font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   .lib .preset-card > span:not(.lib-art) { display: block; margin-top: -4px; overflow: hidden; color: var(--ff-faint); font-size: 11px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 
-  .lib-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); align-content: start; gap: 6px 4px; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; }
+  .lib-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); align-content: start; gap: 6px 4px; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; }
+  /* One heading's tiles. A row is filled up before the presets dropped down under it. */
+  .lib-group { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; grid-auto-flow: dense; align-content: start; gap: inherit; }
+  .lib-group > .preset-group { margin-top: 2px; }
+  /* An instrument or effect: a press plays it, the small button on its corner drops its presets down. */
+  .lib-entry { position: relative; min-width: 0; }
+  .lib-entry > .lib-item { width: 100%; }
+  .lib .lib-more { position: absolute; right: 0; bottom: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; min-width: 28px; height: 20px; padding: 0 4px 0 6px; border: 0; border-radius: 2px 0 2px 0; background: var(--ff-panel); color: var(--ff-muted); font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .lib .lib-more:hover, .lib .lib-more[aria-expanded="true"] { color: var(--ff-text); }
+  .lib .lib-more[aria-expanded="true"] { background: var(--ff-bg); }
+  /* 28 px to hit, drawn smaller. */
+  .lib-more::before { content: ''; position: absolute; inset: -8px 0 0 -4px; }
+  .lib-more svg { flex: none; }
+  .lib-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .lib :is(.lib-entry, .fx-tile)[data-open] > :first-child :is(.lib-art, .instrument-art) { outline: 1px solid var(--ff-text); outline-offset: -1px; }
+  .lib-fold { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px 4px; padding: 6px; border-radius: 4px; background: var(--ff-bg); }
+  .lib-fold :is(.lib-name, .preset-card strong) { font-size: 11px; }
+  .lib .lib-fold .preset-card > span:not(.lib-art) { display: none; }
+  .lib-fold .fx-preset { cursor: pointer; }
+  .fx-preset[aria-pressed="true"] .lib-art { border-color: var(--ff-text); outline: 1px solid var(--ff-text); }
+  .preset-group > .lib-more { position: relative; bottom: 0; margin: -2px 0; background: none; }
   .lib-item { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; text-align: left; cursor: grab; }
   .lib-art { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid transparent; border-radius: 2px; background: var(--ff-raised); }
   .lib-art img, .lib-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -133,7 +153,7 @@
   /* ---- smaller tiles, and names in a list ---- */
   .lib[data-size="small"] :is(.lib-grid:not(.lib-create), .preset-list) { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px; }
   .lib[data-size="small"] :is(.lib-name, .preset-card strong) { font-size: 11px; }
-  .lib[data-size="list"] :is(.lib-grid:not(.lib-create), .preset-list) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .lib[data-size="list"] :is(.lib-grid:not(.lib-create), .preset-list, .lib-fold) { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .lib[data-size="list"] :is(.lib-item, .fx-add, .preset-card) { flex-direction: row; align-items: center; gap: 8px; min-height: 28px; border-radius: 4px; }
   .lib[data-size="list"] :is(.lib-item, .fx-add, .preset-card):hover { background: var(--ff-hover); }
   .lib[data-size="list"] :is(.lib-item, .fx-add, .preset-card) .lib-art { flex: none; width: 36px; aspect-ratio: 16 / 9; border-radius: 2px; }
@@ -143,4 +163,12 @@
   .lib[data-size="small"] .instrument-art { width: 40px; height: 22px; }
   .lib[data-size="list"] .instrument-art { display: none; }
   .lib[data-size]:not([data-size="pictures"]) .instrument-try { padding: 2px 4px; min-height: 28px; }
+  /* On a picture it sits in the corner; in a list, and in Create's rows, at the end of the row. */
+  .lib[data-size="small"] .lib-more > span { display: none; }
+  .lib[data-size="small"] .lib-more { min-width: 20px; padding: 0; }
+  .lib[data-size="small"] .lib-more::before { left: -8px; }
+  .lib[data-size="list"] :is(.lib-entry, .fx-tile) { display: flex; align-items: center; }
+  .lib[data-size="list"] .lib-entry > .lib-item, .lib[data-size="list"] .fx-tile > .fx-add { flex: 1; min-width: 0; }
+  .lib[data-size="list"] .fx-star { position: static; flex: none; color: var(--ff-text); filter: none; }
+  .lib[data-size]:not([data-size="pictures"]) .instrument-card .lib-more, .lib[data-size="list"] .lib-more { position: relative; bottom: 0; flex: none; min-width: 36px; height: 28px; border-radius: 4px; background: none; }
 }

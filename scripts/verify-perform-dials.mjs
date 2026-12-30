@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { unfold } from './library-ui.mjs';
 import { _electron as electron } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,7 +74,7 @@ try {
   const library = studio.locator('aside.lib');
   await library.getByRole('button', { name: 'All', exact: true }).click();
   await studio.locator('[data-cell="0-0"]').click();
-  await library.locator('.lib-item[data-look="preset:salt-mandala"]').click();
+  await unfold(library, 'preset:salt-mandala'); await library.locator('.lib-item[data-look="preset:salt-mandala"]').click();
   await studio.locator('[data-cell="0-0"][data-filled="true"]').waitFor({ timeout: 4000 });
 
   await check('with no show, the dials play the selected cell\'s look: every look starts with pinned dials', async () => {
@@ -99,7 +100,7 @@ try {
   // A second scene with a look in zone 2 alone, to launch by its cell.
   await studio.getByRole('button', { name: 'Add scene' }).click();
   await studio.locator('[data-cell="1-1"]').click();
-  await library.locator('.lib-item[data-look="preset:porcelain-shutters"]').click();
+  await unfold(library, 'preset:porcelain-shutters'); await library.locator('.lib-item[data-look="preset:porcelain-shutters"]').click();
   await studio.locator('[data-cell="1-1"][data-filled="true"]').waitFor({ timeout: 4000 });
 
   // The wall, then the show.

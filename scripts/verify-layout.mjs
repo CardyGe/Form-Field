@@ -66,7 +66,7 @@ try {
  // The widest top bar: a projector open, a show running (the clock says HOLDING) and a controller with a long name.
  await page.setViewportSize({ width: 1512, height: 945 });
  await page.locator('[data-cell="0-0"]').click();
- await page.locator('aside.lib .lib-item[data-look^="preset:"]').first().click();
+ await page.locator('aside.lib .lib-entry > .lib-item').first().click();
  const wall = app.waitForEvent('window', { timeout: 15000 });
  await page.locator('.pf-shell').getByRole('button', { name: 'Open output', exact: true }).click();
  await wall;

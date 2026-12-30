@@ -66,6 +66,7 @@
   .fx-tile[data-on] .lib-art { border-color: var(--dev, var(--ff-text)); }
   /* How far it is faded in, along the foot of its picture. */
   .fx-add .lib-art i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--dev, var(--ff-text)); }
+  .lib .fx-tile > .lib-more, .lib .instrument-card > .lib-more { bottom: 18px; }
   .fx-star { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #fff; opacity: 0; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
   .fx-tile:hover .fx-star, .fx-star:focus-visible, .fx-star[aria-pressed="true"] { opacity: 1; }
   .fx-star[aria-pressed="true"] svg { fill: currentColor; }

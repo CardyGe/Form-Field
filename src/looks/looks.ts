@@ -2,6 +2,7 @@
 import { LIVE_SOURCE_ID, type ShowDocument } from '../map/show';
 import { PRESETS } from '../core/project';
 import { KIND_LABELS } from '../core/library';
+import { startingLooks } from './layers';
 
 export type LibraryChip = 'all' | 'show' | 'presets' | 'media' | 'camera';
 /** value is the drag payload: 'look:<sourceId>' | 'video:<videoId>' | 'preset:<presetId>' | 'live'. */
@@ -47,6 +48,18 @@ const onChip = (e: LibraryEntry, chip: LibraryChip) => chip === 'all' || e.chip 
 export function filterEntries(entries: LibraryEntry[], chip: LibraryChip, query: string): LibraryEntry[] {
   const q = query.trim().toLowerCase();
   return entries.filter(e => onChip(e, chip) && (q === '' || e.name.toLowerCase().includes(q) || e.group.toLowerCase().includes(q)));
+}
+
+/** One instrument of the list: `start` is the look it plays when it is picked itself. */
+export interface InstrumentEntry { kind: string; start: LibraryEntry; presets: LibraryEntry[]; /** Only its presets have the searched name: they show at once. */ found: boolean }
+/** The presets among the listed entries, folded under their instruments, in the list's order. */
+export function instrumentEntries(listed: LibraryEntry[], query: string): InstrumentEntry[] {
+  const q = query.trim().toLowerCase(), kindOf = new Map(PRESETS.map(p => [`preset:${p.id}`, p.kind])), kinds = new Map<string, LibraryEntry[]>();
+  for (const e of listed) { const kind = kindOf.get(e.value); if (kind) kinds.set(kind, [...kinds.get(kind) ?? [], e]); }
+  return [...kinds].map(([kind, presets]) => {
+    const name = presets[0].group, id = startingLooks[kind as keyof typeof startingLooks];
+    return { kind, presets, found: q !== '' && !name.toLowerCase().includes(q), start: { ...presets[0], value: id ? `preset:${id}` : presets[0].value, name } };
+  });
 }
 
 /** A tile's second line: how often the show uses its own looks and videos ("1 use", "3 uses", "Not used"); a preset's or the camera's group. */

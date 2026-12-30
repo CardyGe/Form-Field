@@ -7,7 +7,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
-import { createChip } from './library-ui.mjs';
+import { createChip, unfold } from './library-ui.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'work/sound-tunnel'), profile = path.join(out, `profile-${Date.now()}`);
 await fs.mkdir(profile, { recursive: true });
@@ -71,7 +71,7 @@ try {
   await ui.getByRole('button', { name: 'Looks', exact: true }).click();
   const lib = ui.locator('aside.lib');
   await lib.getByRole('button', { name: 'All', exact: true }).click();
-  await lib.locator('.lib-item[data-look="preset:tunnel-aurora"]').click();
+  await unfold(lib, 'preset:tunnel-aurora'); await lib.locator('.lib-item[data-look="preset:tunnel-aurora"]').click();
   const wallBefore = await heard(wall); builtIn(wallBefore); console.log('ok    Map wall: built-in rhythm', wallBefore);
   await ui.evaluate(() => window.__studioTest.react.testBeat(true));
   await ui.waitForTimeout(5000);

@@ -10,6 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { unfold } from './library-ui.mjs';
 import { _electron as electron } from 'playwright';
 
 // Looks are picked from the library: Looks on the Details card makes the shape the target, and a click on a tile fills
@@ -22,7 +23,7 @@ const playLook = async (page, value) => {
   const lib = page.locator('aside.lib');
   if (value === 'video') { await lib.getByRole('button', { name: 'Media', exact: true }).click(); await lib.getByRole('button', { name: 'Video', exact: true }).click(); return; }
   await lib.getByRole('button', { name: 'All', exact: true }).click();
-  await lib.locator(`.lib-item[data-look="${value}"]`).click();
+  await unfold(lib, value); await lib.locator(`.lib-item[data-look="${value}"]`).click();
 };
 
 
@@ -892,7 +893,7 @@ try {
     const named = (await studio.locator('aside.lib .lib-target').textContent()).trim();
     assert.equal(named, '2 shapes', `the library header reads ${named}`);
     await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
-    await studio.locator('aside.lib .lib-item[data-look="preset:porcelain-shutters"]').click();
+    await unfold(studio, 'preset:porcelain-shutters'); await studio.locator('aside.lib .lib-item[data-look="preset:porcelain-shutters"]').click();
     for (const end = Date.now() + 5000; Date.now() < end && (await plays()).filter(n => n === 'Hot Mandala').length !== 1; ) await sleep(150);
     const after = await plays();
     assert.equal(after.filter(n => n === 'Hot Mandala').length, 1, `the third shape changed too: ${after.join(', ')}`);
@@ -2196,7 +2197,7 @@ try {
       const library = studio.locator('aside.lib');
       await library.getByRole('button', { name: 'All', exact: true }).click();
       await studio.locator('[data-cell="0-0"]').click();
-      await library.locator('.lib-item[data-look="preset:salt-mandala"]').click();
+      await unfold(library, 'preset:salt-mandala'); await library.locator('.lib-item[data-look="preset:salt-mandala"]').click();
       await studio.locator('[data-cell="0-0"][data-filled="true"]').waitFor({ timeout: 4000 });
       await studio.getByRole('button', { name: 'Start show' }).click();
       await studio.getByRole('button', { name: 'End show' }).waitFor({ timeout: 5000 });

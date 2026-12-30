@@ -45,7 +45,7 @@ try {
   await go('Perform'); await screen('Perform');
   await over('Check Set', () => page.getByRole('button', { name: 'Check Set' }).click());
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: /^(Add scene|\+ ?Scene)$/ }).first().click(); await page.getByRole('button', { name: 'Choose the place for zone 1' }).click(); await page.getByRole('menuitem', { name: 'Shape 1', exact: true }).click();
-  for (const i of [0, 1]) { await page.locator(`[data-cell="${i}-0"]`).click(); await page.locator('aside.lib .lib-item[data-look]').nth(3 + i).click(); await page.waitForTimeout(400); }
+  for (const i of [0, 1]) { await page.locator(`[data-cell="${i}-0"]`).click(); await page.locator('aside.lib .lib-entry > .lib-item').nth(3 + i).click(); await page.waitForTimeout(400); }
   await page.getByRole('button', { name: 'Start show' }).click(); await page.waitForTimeout(500); await page.locator('.pf-scene').first().click(); await page.waitForTimeout(2600); await page.locator('.pf-scene').nth(1).click();
   await over('A show running', async () => {}, async () => {});
   await over('Blackout', () => page.locator('.tb-blackout').click(), () => page.locator('.tb-blackout').click());

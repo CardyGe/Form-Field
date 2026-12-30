@@ -40,6 +40,31 @@ try {
     await page.keyboard.press('Shift+Meta+z'); assert.notEqual((await names())[1], 'Amber'); await page.keyboard.press('Meta+z');
     await page.locator('.lib-search input').first().fill(''); await page.locator('.mx-program').click();
   });
+  await check('the library shows each instrument once, and its presets on a press of its small button', async () => {
+    const lib = page.locator('aside.lib'), more = name => lib.getByRole('button', { name: `${name} presets`, exact: true }), folds = lib.locator('.lib-fold');
+    assert.equal(await lib.locator('.lib-item').count(), await lib.locator('.lib-entry').count(), 'only instruments to begin with'); assert.equal(await folds.count(), 0);
+    await more('Iris').click(); assert.equal(await folds.locator('.lib-item').count(), 8); await more('Cathedral').click(); assert.equal(await folds.count(), 1, 'one at a time');
+    assert.equal(await folds.getAttribute('aria-label'), 'Presets of Cathedral'); assert.deepEqual(await names(), ['Bloom', 'Amber'], 'looking plays nothing');
+    const shown = await page.evaluate(() => { const f = document.querySelector('.lib-fold').getBoundingClientRect(), g = document.querySelector('.lib-grid').getBoundingClientRect(); return f.top >= g.top && f.bottom <= g.bottom + 1; }); assert.ok(shown, 'the presets are in view');
+  });
+  await check('the library keeps its place: another chip, another screen, a search, and hidden and shown again', async () => {
+    const lib = page.locator('aside.lib'), chip = name => lib.getByRole('button', { name, exact: true }).click(), top = () => page.evaluate(() => Math.round(document.querySelector('.lib-grid').scrollTop)), at = await top(), search = page.getByLabel('Search the library', { exact: true });
+    assert.ok(at > 200, `it stands at ${at}`); const same = async why => { await wait(300); assert.equal(await top(), at, why); assert.equal(await lib.locator('.lib-fold').getAttribute('aria-label'), 'Presets of Cathedral', why); };
+    await chip('Effects'); await wait(200); await lib.locator('.lib-grid').evaluate(g => { g.scrollTop = 700; }); await wait(200); await lib.getByRole('button', { name: 'Black hole presets', exact: true }).click(); await wait(100); const effects = await top();
+    await chip('All'); await same('back from Effects'); await search.fill('gargantua'); await wait(200); await search.fill(''); await same('after a search');
+    await chip('Effects'); await wait(300); assert.equal(await top(), effects, 'the effects too'); assert.equal(await lib.locator('.lib-fold').getAttribute('aria-label'), 'Presets of Black hole');
+    await page.keyboard.press('Meta+1'); await wait(500); await page.keyboard.press('Meta+5'); await wait(800); assert.equal(await top(), effects, 'back from Create, still on Effects');
+    await chip('All'); await same('back from Create'); await lib.getByRole('button', { name: 'Hide library', exact: true }).click(); await wait(200); await page.locator('.lib-strip').click(); await same('hidden and shown');
+  });
+  await check('a preset of an effect on a deck changes that effect alone: new at 0%, then at the amount it has', async () => {
+    const lib = page.locator('aside.lib'), layer = () => mix(() => { const { set, part } = window.__studioTest.mix.get(); const { params, rack } = set.decks[part].layers[0]; return { params, rack: Object.keys(rack ?? {}) }; });
+    await page.locator('.mx-deck').first().getByRole('button', { name: 'Effect', exact: true }).click(); await wait(300); const before = await layer();
+    await lib.getByRole('button', { name: 'Liquid glass presets', exact: true }).click(); await lib.getByRole('button', { name: 'Glass Rods', exact: true }).click(); const added = await layer();
+    assert.equal(added.params.blobAmount, 0, 'it waits at 0%'); assert.equal(added.params.blobForm, 4); assert.equal(added.params.glowMix, before.params.glowMix); assert.ok(before.rack.every(id => added.rack.includes(id)));
+    assert.equal(await lib.getByRole('button', { name: 'Glass Rods', exact: true }).getAttribute('aria-pressed'), 'true');
+    await lib.getByRole('button', { name: 'Frosted Pills', exact: true }).click(); assert.equal((await layer()).params.blobForm, 1);
+    await page.keyboard.press('Meta+z'); await page.keyboard.press('Meta+z'); assert.deepEqual((await layer()).params, before.params); await lib.getByRole('button', { name: 'All', exact: true }).click(); await page.locator('.mx-program').click();
+  });
   await check('a tile dragged onto a deck goes on that one', async () => {
     await page.evaluate(() => { const to = document.querySelector('.mx-deck:first-child'), data = new DataTransfer(); data.setData('application/x-formfield-look', 'preset:neon-knot'); for (const type of ['dragenter', 'dragover', 'drop']) to.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })); });
     assert.equal((await names())[1], 'Amber'); assert.notEqual((await names())[0], 'Bloom'); await page.keyboard.press('Meta+z'); assert.deepEqual(await names(), ['Bloom', 'Amber']);

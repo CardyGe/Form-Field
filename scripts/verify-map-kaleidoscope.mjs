@@ -10,7 +10,7 @@ import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
-import { createChip } from './library-ui.mjs';
+import { createChip, unfold } from './library-ui.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'work/kaleidoscope-task7');
@@ -90,7 +90,7 @@ try {
   // Picked from the library: Looks makes the shape the target of a click on a tile.
   await studio.getByRole('button', { name: 'Looks', exact: true }).click();
   await studio.locator('aside.lib').getByRole('button', { name: 'All', exact: true }).click();
-  await studio.locator('aside.lib .lib-item[data-look="preset:porcelain-shutters"]').click();
+  await unfold(studio, 'preset:porcelain-shutters'); await studio.locator('aside.lib .lib-item[data-look="preset:porcelain-shutters"]').click();
   await sleep(1500);
   await studio.getByRole('button', { name: 'Edit in Studio', exact: true }).click();
   await studio.locator('.shape-edit-bar').waitFor();

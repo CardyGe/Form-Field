@@ -6,7 +6,7 @@ import { applyEdit, presetComposition, type EditAction } from '../src/map/editor
 import { addRow, placeClip } from '../src/perform/grid-edit';
 import { createPerformanceSet } from '../src/perform/set';
 import { PRESETS } from '../src/core/project';
-import { whereUsed, showEntries, libraryEntries, filterEntries, entryNote } from '../src/looks/looks';
+import { whereUsed, showEntries, libraryEntries, filterEntries, entryNote, instrumentEntries } from '../src/looks/looks';
 
 const look = (seed = 1) => presetComposition(PRESETS[0].id, seed)!;
 const edit = (show: ShowDocument, action: EditAction): ShowDocument => { const r = applyEdit(show, action); assert.ok(r.ok, r.ok ? '' : `refused: ${r.reason}`); return r.show; };
@@ -112,4 +112,22 @@ test('a tile\'s second line: uses for the show\'s looks and videos, the group fo
   const camera = entries.find(e => e.value === 'live')!, preset = entries.find(e => e.chip === 'presets')!;
   assert.equal(entryNote({ ...camera, uses: 2 }), camera.group);
   assert.equal(entryNote(preset), preset.group);
+});
+
+test('presets fold under their instruments, each once and with every preset', () => {
+  const all = libraryEntries(createShow()), listed = instrumentEntries(filterEntries(all, 'all', ''), '');
+  assert.equal(listed.length, new Set(PRESETS.map(p => p.kind)).size);
+  assert.equal(listed.flatMap(i => i.presets).length, PRESETS.length);
+  assert.ok(listed.every(i => !i.found && i.presets.some(p => p.value === i.start.value)), 'an instrument starts with a preset of its own');
+  const surface = listed.find(i => i.kind === 'surface')!;
+  assert.equal(surface.start.name, 'Surface');
+  assert.equal(surface.start.value, 'preset:combed-silk');
+});
+
+test('a search for an instrument leaves it folded, and one for a preset shows only what it found', () => {
+  const all = libraryEntries(createShow()), search = (q: string) => instrumentEntries(filterEntries(all, 'all', q), q);
+  const kind = search('surface').find(i => i.kind === 'surface')!;
+  assert.equal(kind.found, false);
+  assert.equal(kind.presets.length, PRESETS.filter(p => p.kind === 'surface').length);
+  assert.deepEqual(search('gargantua').map(i => [i.kind, i.found, i.presets.map(p => p.name)]), [['eventhorizon', true, ['Gargantua']]]);
 });
