@@ -305,8 +305,8 @@ try {
       /** One effect as its switch turns it on. */
       one(id, on = 'all') { const layer = m.effectsLayer({ params: {}, on }, m.HOT_SIGNAL), definitions = m.effectsDefinitions(layer), effect = m.finishEffectsFor(layer, definitions).find(e => e.id === id); return m.keepEffects(m.toggleFinishEffect(m.addFinishEffect(layer, effect, definitions), effect, definitions), on); },
       ids() { const layer = m.effectsLayer({ params: {}, on: 'all' }, m.HOT_SIGNAL); return m.finishEffectsFor(layer, m.effectsDefinitions(layer)).map(e => e.id); },
-      /** The same moment again, so two pictures differ only by what was set. */
-      shot() { window.live.current.renderer.frame(0); return window.live.pixels(); },
+      /** The same moment again, so two pictures differ only by what was set: at once, without the fade a whole step gets while it plays (src/core/step-fade.ts). */
+      shot() { const studio = window.live.current.renderer.effects?.studio; if (studio) { studio.stepFrom = null; studio.stepAge = Infinity; } window.live.current.renderer.frame(0); return window.live.pixels(); },
       apart(a, b, limit = 0) { let sum = 0, most = 0, over = 0, n = 0; for (let i = 0; i < a.data.length; i += 4) for (let c = 0; c < 3; c++) { const d = Math.abs(a.data[i + c] - b.data[i + c]); sum += d; if (d > most) most = d; if (d > limit) over++; n++; } return { mean: sum / n, most, over: over / n }; },
     };
   });
