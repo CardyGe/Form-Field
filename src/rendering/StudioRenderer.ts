@@ -5,6 +5,8 @@ import { TileLightAudio, usesTileLightAudio } from '../react/tile-light';
 import type { Signals } from '../react/signals';
 import {FINISH_KEYS, FINISH_PARAMETERS} from '../core/finishing';
 import { InstrumentRenderer } from './InstrumentRenderer';
+import { Carry } from '../core/carry';
+import { STEP_FADE_MS, stepLeft, steppedBetween } from '../core/step-fade';
 import { ProgramGate, ProgramsCompiling, retryWhenLinked, type LinkingProgram } from './program-gate';
 import { isInstrument } from '../core/instruments';
 import * as THREE from 'three';
@@ -67,7 +69,7 @@ import { sculptureDeformation, sculptureDetail, sculptureLight, sculptureBackdro
 import { foilBackgroundFragment, foilReflection } from './foil';
 import {
   fullscreenVertex, surfaceFragment, imageFragment, compositeFragment,
-  finishFragment, displayFragment,
+  finishFragment, displayFragment, stepFadeFragment,
   downsampleFragment,
   patternFrameFragment,
 } from './shaders';
@@ -234,7 +236,7 @@ function drawTurn(renderer: THREE.WebGLRenderer): DrawTurn {
 }
 
 /** What a frame hears. */
-export interface StudioSound { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number }
+export interface StudioSound { signals: Signals; now: number; externalTempo?: boolean; tempoOnly?: boolean; loop?: number; /** The composition as it is set, where what is drawn has already been moved by sound (Map). */ asked?: Project }
 
 /** A device's own phase: the loop's, moved along by the clock it is on. */
 const clocked = (layer: Layer, device: string, phase: number): number => { const by = layer.clocks?.[device]; return by === undefined ? phase : ((phase + by) % TAU + TAU) % TAU; };
@@ -278,6 +280,10 @@ export class StudioRenderer {
   private readonly accumA = target();
   private readonly accumB = target();
   private readonly linearOutput = target();
+  /** A step's fade (core/step-fade): the picture it goes from, and the blend shown. */
+  private fadePair: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null = null;
+  /** The composition drawn last while playing, when, and how long ago (ms) a setting of it that goes in steps was changed. */
+  private stepFrom: Project | null = null; private stepNow = 0; private stepAge = Infinity;
   private readonly byteOutput = target(false, true);
   /** Delivery-size result of a supersampled export; sized independently of the working targets. */
   private readonly resolved = target();
@@ -335,6 +341,7 @@ export class StudioRenderer {
   private oilUnderlay: THREE.WebGLRenderTarget | null = null;
   private readonly composite: THREE.ShaderMaterial;
   private readonly finish: THREE.ShaderMaterial;
+  private readonly stepFade: THREE.ShaderMaterial;
   private readonly display: THREE.ShaderMaterial;
   private readonly downsample: THREE.ShaderMaterial;
   private readonly feedback: THREE.ShaderMaterial;
@@ -408,6 +415,7 @@ export class StudioRenderer {
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
   private readonly layerLinks = new LayerLinks();
+  private readonly carry = new Carry();
   private mosh: DatamoshPass | null = null;
   private depth: DepthPass | null = null;
   private neon: NeonPass | null = null;
@@ -584,6 +592,7 @@ export class StudioRenderer {
 
   /** Anything whose contents were built up over frames lived on the lost context, so it is rebuilt. */
   private readonly onContextRestored = () => {
+    this.stepFrom = null; this.stepAge = Infinity;
     for (const state of this.feedbackStates.values()) this.disposeFeedback(state);
     this.feedbackStates.clear();
     for (const timer of this.resting.values()) clearTimeout(timer);
@@ -711,6 +720,7 @@ export class StudioRenderer {
       uImage: { value: this.accumA.texture }, uBackground: { value: new THREE.Color(0) },
       uOpaque: { value: 0 }, uExactHighlights: { value: 0 }, toneMappingExposure: { value: 1 },
     });
+    this.stepFade = material(stepFadeFragment, { uFrom: { value: null }, uTo: { value: this.linearOutput.texture }, uMix: { value: 1 } });
     this.display = material(displayFragment, { uImage: { value: this.linearOutput.texture } });
     this.downsample = material(downsampleFragment, { uImage: { value: this.linearOutput.texture }, uSourceSize: { value: new THREE.Vector2(1, 1) }, uFactor: { value: 1 }, uWrap: { value: 0 } });
     this.slit = material(slitFragment, {
@@ -1090,6 +1100,7 @@ export class StudioRenderer {
    */
   warmFinishes(project: Project): void {
     if (this.warmFor === project) return;
+    if (!this.warmFor) void this.compileAhead([this.stepFade, this.copy]);
     this.warmFor = project;
     if (!this.warming && this.nextUnbuilt()) void this.warm();
   }
@@ -2926,7 +2937,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   /** The frame `render` shows, left on the graphics card as linear light with straight alpha: a deck of the mixer, in its `shared` context. */
   picture(project: Project, phase: number, width: number, height: number, sound: StudioSound | undefined, playing: boolean, orbitalClock?: OrbitalClock): THREE.Texture {
     this.drawFrame(false, project, phase, width, height, sound, playing, orbitalClock);
-    return this.linearOutput.texture;
+    return this.shownPicture;
   }
   private drawFrame(show: boolean, project: Project, phase: number, width?: number, height?: number, sound?: StudioSound, playing = true, orbitalClock?: OrbitalClock): void {
     if (this.exporting) return;
@@ -2956,19 +2967,21 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     this.turn.gate = this.gate;
     try {
       const smoke = audio ? this.emberAudio?.advance(audio.signals, audio.now) : undefined;
-      const driven = this.layerLinks.apply(project, sound?.signals, sound?.now ?? performance.now(), phase, !playing);
+      const driven = this.carry.apply(this.layerLinks.apply(project, sound?.signals, sound?.now ?? performance.now(), phase, !playing), phase, sound?.now ?? performance.now(), playing);
       this.beginFoldFrame(driven, sound?.now ?? performance.now(), sound?.signals);
       const tileSignals = tileSound ? this.tileLightAudio?.advance(tileSound.signals, tileSound.now) : undefined;
       this.instruments.tunnelSound = audio ? this.tunnelAudio?.advance(audio.signals, audio.now) : this.tunnelAudio;
       this.liveLoop = sound?.loop === undefined ? undefined : sound.loop;
+      const asked = sound?.asked ?? project, stepped = this.beforeStep(asked, w, h, playing);
       this.renderFrame(this.holdUnbuilt(driven, phase), phase, w, h, smoke, tileSignals, orbitalClock);
+      this.afterStep(asked, stepped, sound?.now ?? performance.now(), playing);
       this.liveLoop = undefined;
       if (show) {
         // Resizing a canvas, even to the size it already has, resets it and re-allocates its drawing buffer:
         // only when the size changes.
         const canvasSize = this.renderer.getSize(this.canvasSize);
         if (canvasSize.x !== w || canvasSize.y !== h) this.renderer.setSize(w, h, false);
-        this.display.uniforms.uImage.value = this.linearOutput.texture;
+        this.display.uniforms.uImage.value = this.shownPicture;
         this.draw(this.display, null);
       }
       // The look being replaced can go on drawing while the new one prepares: only the new one's first whole frame ends the hold.
@@ -2981,6 +2994,32 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
       this.instruments.tunnelSound = undefined;
       this.foldFrames.clear();
     }
+  }
+
+  private shownPicture: THREE.Texture = this.linearOutput.texture;
+  /** Called before a frame is drawn over the last one: whether a setting that goes in steps was changed since, with the last picture kept. */
+  private beforeStep(project: Project, width: number, height: number, playing: boolean): boolean {
+    if (width !== this.width || height !== this.height) { this.stepFrom = null; this.stepAge = Infinity; }
+    if (!playing || !this.stepFrom || !steppedBetween(this.stepFrom, project)) return false;
+    this.fadePair ??= [target(), target()];
+    for (const rt of this.fadePair) if (rt.width !== width || rt.height !== height) rt.setSize(width, height);
+    // Mid-fade the picture shown last is the blend.
+    if (this.stepAge >= STEP_FADE_MS) this.copyInto(this.linearOutput.texture, this.fadePair[0]); else this.fadePair.reverse();
+    return true;
+  }
+  /** Then, with the frame drawn: `shownPicture` is it, or the last picture shown on its way to it. */
+  private afterStep(project: Project, stepped: boolean, now: number, playing: boolean): void {
+    // A frame that took long, as the first of a new shape may, does not use the fade up.
+    const passed = Math.max(0, Math.min(50, now - this.stepNow));
+    this.stepNow = now; this.stepFrom = playing ? project : null;
+    if (stepped) this.stepAge = 0; else if (!playing) this.stepAge = Infinity;
+    this.shownPicture = this.linearOutput.texture;
+    if (this.stepAge >= STEP_FADE_MS || !this.fadePair) return;
+    this.stepAge += passed;
+    if (this.stepAge >= STEP_FADE_MS) return;
+    const [old, shown] = this.fadePair, u = this.stepFade.uniforms;
+    u.uFrom.value = old.texture; u.uMix.value = 1 - stepLeft(this.stepAge);
+    this.draw(this.stepFade, shown); this.shownPicture = shown.texture;
   }
 
   /**
@@ -3006,7 +3045,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     if (!this.shownFinishes.has(layer.id)) this.shownFinishes.set(layer.id, []);
     const held = this.holdUnbuilt(driven, phase), shown = evaluateLayer(held.layers[0], phase).params;
     if (!COMPOSITE_KEYS.some(key => (shown[key] ?? atRest(key)) !== atRest(key))) {
-      this.treating = false; this.releaseFeedback(held); this.releaseTimeTargets(held);
+      this.treating = false; this.stepFrom = null; this.stepAge = Infinity; this.releaseFeedback(held); this.releaseTimeTargets(held);
       return null;
     }
     // Coming back after a rest, an old trail does not come back with it.
@@ -3014,9 +3053,13 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     const state = this.drawState(), bound = this.renderer.getRenderTarget();
     this.previewPlaying = true; this.phaseHeld = false; this.liveLoop = project.duration;
     this.outside = picture; this.renderer.autoClear = true;
-    try { this.renderFrame(held, phase, width, height, undefined, sound.signals); }
+    try {
+      const stepped = this.beforeStep(project, width, height, true);
+      this.renderFrame(held, phase, width, height, undefined, sound.signals);
+      this.afterStep(project, stepped, sound.now, true);
+    }
     finally { this.outside = null; this.liveLoop = undefined; this.abandon(state); this.renderer.setRenderTarget(bound); }
-    return this.linearOutput.texture;
+    return this.shownPicture;
   }
 
   /**
@@ -3028,7 +3071,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
   private renderOutput(project: Project, phase: number, width: number, height: number, supersample = 1): THREE.WebGLRenderTarget {
     if (![1, 2, 3].includes(supersample)) throw new Error('Supersampling must be 1×, 2× or 3×.');
     // There is no sound to follow here: linked settings are drawn as they are set.
-    project = withoutLayerLinks(project);
+    project = withoutLayerLinks(project); this.stepFrom = null; this.stepAge = Infinity;
     if (supersample === 1) { this.renderFrame(project, phase, width, height); return this.linearOutput; }
     const sourceWidth = width * supersample, sourceHeight = height * supersample;
     if (sourceWidth > this.maxTargetSize || sourceHeight > this.maxTargetSize) {
@@ -3090,7 +3133,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     for (const asset of this.assets.values()) asset.texture.dispose();
     this.assets.clear();
     this.solid?.dispose(); this.solid = null;
-    for (const rt of [this.flat, this.fractalPreview, this.accumA, this.accumB, this.linearOutput, this.byteOutput, this.resolved]) rt.dispose();
+    for (const rt of [this.flat, this.fractalPreview, this.accumA, this.accumB, this.linearOutput, this.byteOutput, this.resolved, ...(this.fadePair ?? [])]) rt.dispose();
     this.environment?.dispose();
     this.releaseOilTargets();
     this.graphicSource?.dispose(); this.graphicSource = null;
@@ -3125,7 +3168,7 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
     for (const program of [...this.sortMap, ...this.sortRun, ...this.sortSteps, ...this.sortBack]) program.dispose();
     this.graphics.dispose(); this.instruments.dispose();
     this.orbital?.dispose(); this.orbital = null;
-    for (const mat of [this.super8, this.super8Projector, this.oilFields, this.oilPaint, this.oilLens, this.liquid, this.surface, this.fractal, this.copy, this.image, this.composite, this.finish, this.display, this.downsample, this.feedback, this.slit, this.slitBound, this.slitLag, this.timeGather, this.timeBound, this.timeLight, this.timeMedian, this.sculptureMaterial, this.sculptureDepthMaterial]) mat.dispose();
+    for (const mat of [this.super8, this.super8Projector, this.oilFields, this.oilPaint, this.oilLens, this.liquid, this.surface, this.fractal, this.copy, this.image, this.composite, this.finish, this.stepFade, this.display, this.downsample, this.feedback, this.slit, this.slitBound, this.slitLag, this.timeGather, this.timeBound, this.timeLight, this.timeMedian, this.sculptureMaterial, this.sculptureDepthMaterial]) mat.dispose();
     this.oilPattern.dispose();
     this.scope?.dispose(); this.scope = null;
     this.smokeClouds?.dispose(); this.smokeClouds = null;

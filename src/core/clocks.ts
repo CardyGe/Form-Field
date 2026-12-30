@@ -109,6 +109,8 @@ export class PulseClock {
     return this.at;
   }
 }
+/** How often an instrument pulses in one turn of its own; 0 if it does not. */
+export const instrumentPulses = ({ kind, params }: Layer): number => kind === 'creature' ? loopBeats(params) : isLoopKind(kind) ? loopLength(kind, params) : Math.abs(Math.round(params[INSTRUMENT_PULSE[kind]] ?? 0));
 /** How far a device's phase is moved from the loop's, given where it is in its pulses. */
 export const phaseShift = (layer: Pick<Layer, 'kind'>, device: string, pulses: number, perLoop: number, phase: number): number =>
   ((pulses + (FULLEST[device === 'src' ? layer.kind : device] ?? 0)) / perLoop % 1) * TAU - phase;

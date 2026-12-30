@@ -792,7 +792,8 @@ export class MapCompositor {
       const size = sourceSizeFor(places.map(s => landing(this.show.shapes.find(x => x.id === s.id) ?? s, this.show)), (meridian || slot.project.layers.some(layer => layer.kind === 'smokecloud')) ? 1 : scale);
       try {
         if (meridian) slot.renderer.setPerformanceSignals(this.signals, slot.performanceDt, this.options.flashGuard === true);
-        slot.renderer.render(withParams(glided(slot.project, now), this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now, loop: phaseLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms) }, true, clocked ? slot.orbitalClock : undefined);
+        const asked = glided(slot.project, now);
+        slot.renderer.render(withParams(asked, this.structureHold.apply(source.id, slot.project, this.drawn.params.get(source.id), slot.phase)), slot.phase, size.width, size.height, { signals: this.signals, now, asked, loop: phaseLoopSeconds(slot.project, speed, source.tempoSync, pace, bpms) }, true, clocked ? slot.orbitalClock : undefined);
         // Only a drawn frame uses up the Conductor's time: a draw the program gate refuses hands it on to the next one.
         slot.performanceDt = 0;
         if (swapAfterDraw) { this.settleSwap(source.id, 'started'); if (slot.texture) this.startSwap(source.id, slot.texture); }

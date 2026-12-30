@@ -655,6 +655,19 @@ void main() {
 }
 `;
 
+/** The picture before a step fading into the one after it: straight alpha in and out, weighed by alpha so a see-through edge brings no dark rim. */
+export const stepFadeFragment = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uFrom, uTo;
+uniform float uMix;
+void main() {
+  vec4 a=texture2D(uFrom,vUv),b=texture2D(uTo,vUv);
+  float alpha=mix(a.a,b.a,uMix);
+  gl_FragColor=vec4(alpha>0.?mix(a.rgb*a.a,b.rgb*b.a,uMix)/alpha:b.rgb,alpha);
+}
+`;
+
 export const finishFragment = /* glsl */`
 precision highp float;
 varying vec2 vUv;

@@ -56,7 +56,8 @@ export class CreatureHold {
     const press = p.critNext >= .5; let step = this.beats === L ? (beat - this.last + L) % L : 0;
     // A clock that follows a heard beat may step back a little: that is standing still, not a jump.
     if (playing && step > L - 1) step = 0;
-    if (this.beats !== L) this.off = 0;
+    // A loop of another length: it goes on at the same moment of its life.
+    if (this.beats !== L) this.off = this.beats ? Math.round(this.off * L / this.beats) : 0;
     // Stopped where it was, it stays as it was; moved by hand it is the plain loop again. After a long stall the show goes on with whoever was next.
     if (this.now && (playing ? step > 2 : step !== 0)) this.reset(playing);
     if (playing && press && !this.pressed && this.now) this.extra++;
