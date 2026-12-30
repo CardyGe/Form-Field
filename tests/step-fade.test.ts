@@ -42,6 +42,8 @@ test('Cycles: the picture stays where it is, then ends up whole pulses from the 
   const c = new Carry(), p = of(look('soundtunnel', { cycles: 1, soundBeats: 8 })), next = set(p, { cycles: 5 }), phase = 1.234;
   const was = turn(c, p, phase, 0); assert.ok(apart(turn(c, next, phase, 16), was) < 1e-9);
   const later = turn(c, next, phase, 5000), plain = 5 * phase / TAU % 1; assert.ok(Math.abs((later - plain) * 8 - Math.round((later - plain) * 8)) < 1e-9);
+  // A window opened now goes on from there, on the plain loop.
+  assert.ok(apart(turn(new Carry(), next, phase + c.first(next), 5000), later) < 1e-9);
   // A second change on the way starts from where it was shown.
   c.apply(next, phase, 5000, true); const half = turn(c, set(p, { cycles: 3 }), phase, 5100), mid = turn(c, set(p, { cycles: 3 }), phase, 5200); assert.ok(apart(turn(c, set(p, { cycles: 7 }), phase, 5200), mid) < 1e-9); assert.ok(Number.isFinite(half));
 });

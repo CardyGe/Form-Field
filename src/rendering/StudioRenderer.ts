@@ -415,7 +415,7 @@ export class StudioRenderer {
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
   private readonly layerLinks = new LayerLinks();
-  private readonly carry = new Carry();
+  readonly carry = new Carry();
   private mosh: DatamoshPass | null = null;
   private depth: DepthPass | null = null;
   private neon: NeonPass | null = null;

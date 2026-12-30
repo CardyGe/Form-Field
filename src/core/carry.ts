@@ -10,9 +10,11 @@ import type { Layer, Project } from '../shared/types';
 
 const TAU = Math.PI * 2, SLIDE_MS = 700, NO_KEYS: ReadonlySet<string> = new Set();
 /** `by`: turns of its own the instrument is moved by. `slide`: turns still to go, since `from`. */
-interface Kept { look: string; cycles: number; beats: number; by: number; slide: number; from: number; phase: number }
+interface Kept { look: string; cycles: number; beats: number; by: number; slide: number; from: number; phase: number; shift: number }
+/** Measured: part of what these do does not go by Cycles, so moving their phase would throw that part instead. They melt (core/step-fade). */
+const PARTLY: ReadonlySet<string> = new Set(['graphic', 'relief', 'kaleidoscope', 'livingink']);
 /** Whether changing Cycles leaves the instrument where it is, with nothing left to hide. */
-export const carries = (layer: Layer): boolean => layer.params.cycles !== undefined && canClock(layer, 'src', [], NO_KEYS);
+export const carries = (layer: Layer): boolean => !PARTLY.has(layer.kind) && layer.params.cycles !== undefined && canClock(layer, 'src', [], NO_KEYS);
 /** One that dances through its loop beat by beat: the beats of the loop, and how many each pose lasts. One that lives through its loop keeps its age instead. */
 function danceOf({ kind, params: p }: Layer): { beats: number; every: number } | null {
   if (isLoopKind(kind)) return { beats: loopLength(kind, p), every: kind === 'dancers' ? Math.max(1, Math.round(p.danceEvery)) : 1 };
@@ -36,6 +38,9 @@ export class Carry {
     return moved ? { ...project, layers } : project;
   }
 
+  /** How far the first instrument was moved in the frame drawn last, for another window to go on from. */
+  first(project: Project | null): number { return project ? this.kept.get(project.layers[0]?.id)?.shift ?? 0 : 0; }
+
   /** How far the phase of this layer's instrument is moved now, in radians. */
   private shift(layer: Layer, phase: number, now: number, playing: boolean): number {
     // On a clock it already goes on from where it is.
@@ -43,7 +48,7 @@ export class Carry {
     const dancing = danceOf(layer), dance = dancing?.beats ?? 0, cycles = Math.max(1, Math.round(layer.params.cycles)), look = `${layer.kind} ${layer.name}`;
     let k = this.kept.get(layer.id);
     // Another look, or a hand on the paused loop, starts from the plain loop.
-    if (!k || k.look !== look || !playing && k.phase !== phase) this.kept.set(layer.id, k = { look, cycles, beats: dance, by: 0, slide: 0, from: 0, phase });
+    if (!k || k.look !== look || !playing && k.phase !== phase) this.kept.set(layer.id, k = { look, cycles, beats: dance, by: 0, slide: 0, from: 0, phase, shift: 0 });
     else if (k.cycles !== cycles || k.beats !== dance) {
       if (playing) {
         const was = mod(k.cycles * phase / TAU + slid(k, now), 1), to = dance && k.beats ? mod(was * k.beats, dance) / dance : was, off = to - cycles * phase / TAU, parts = dancing ? dance / dancing.every : instrumentPulses(layer);
@@ -52,6 +57,6 @@ export class Carry {
       k.cycles = cycles; k.beats = dance;
     }
     k.phase = phase;
-    return slid(k, now) / cycles * TAU;
+    return k.shift = slid(k, now) / cycles * TAU;
   }
 }

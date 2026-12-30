@@ -126,7 +126,7 @@ export class MixRenderer {
   get built(): boolean { return [...this.decks.filter(d => d.project).map(d => d.studio), this.effects].every(studio => studio.allBuilt); }
 
   /** Where each deck is in its loop, for the projector to carry on from. */
-  get phases(): [number, number] { return [this.decks[0].phase, this.decks[1].phase]; }
+  get phases(): [number, number] { const at = ({ phase, studio, project }: Deck) => (phase + studio.carry.first(project) + TAU) % TAU; return [at(this.decks[0]), at(this.decks[1])]; }
   set phases([one, two]: [number, number]) { this.decks[0].phase = one; this.decks[1].phase = two; }
 
   private drawDeck(side: Side, frame: MixFrame, now: number, seconds: number, width: number, height: number): void {

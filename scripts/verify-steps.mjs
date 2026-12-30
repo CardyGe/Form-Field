@@ -9,7 +9,8 @@ const film = (win, selector, act = null) => win.evaluate(async ({ selector, act 
   const c = new OffscreenCanvas(96, 54), g = c.getContext('2d', { willReadFrequently: true }), frames = [], start = performance.now(); let done = false;
   const grab = () => { g.drawImage(document.querySelector(selector), 0, 0, 96, 54); return g.getImageData(0, 0, 96, 54).data; }, apart = (a, b) => a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / a.length;
   for (let now = start; now - start < 1300;) { now = await new Promise(requestAnimationFrame); if (act && !done && now - start > 200) { done = true; const t = window.__studioTest, layer = l => ({ ...l, params: { ...l.params, ...act.params } });
-    if (act.on === 'mix') t.mix.editDeck(0, layer); else t.studioDraft.edit(p => ({ ...p, layers: p.layers.map(layer) })); } frames.push({ at: now - start, px: grab() }); }
+    if (act.menu) { const menu = document.querySelector(act.menu); menu.selectedIndex = act.to; menu.dispatchEvent(new Event('change', { bubbles: true })); }
+    else if (act.on === 'mix') t.mix.editDeck(0, layer); else t.studioDraft.edit(p => ({ ...p, layers: p.layers.map(layer) })); } frames.push({ at: now - start, px: grab() }); }
   const whole = apart(frames[0].px, frames.at(-1).px), steps = frames.slice(1).map((f, i) => apart(f.px, frames[i].px)), moving = frames.slice(1).filter((_, i) => steps[i] > whole * .002);
   return { whole, largest: Math.max(...steps) / whole, took: moving.length ? moving.at(-1).at - moving[0].at : 0, rate: frames.length / 1.3 };
 }, { selector, act });
@@ -26,6 +27,13 @@ try {
   await check('Mix: a deck, as the room sees it', async () => {
     await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await page.evaluate(() => { const t = window.__studioTest; t.mix.load(t.studioDraft.get(), 0); t.mix.setHands({ fader: 0 }); }); await page.waitForTimeout(2500);
     melts(await film(page, '.mx-program canvas', { on: 'mix', params: { danceCrew: 4 } }));
+  });
+  await check('Map: a shape on the stage', async () => {
+    await page.locator('.tb-tabs').getByRole('button', { name: 'Map' }).click(); await page.waitForTimeout(1500); await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+    const b = await page.getByLabel('Stage', { exact: true }).boundingBox(); await page.mouse.move(b.x + b.width * .1, b.y + b.height * .1); await page.mouse.down(); await page.mouse.move(b.x + b.width * .9, b.y + b.height * .9, { steps: 5 }); await page.mouse.up();
+    await page.locator('.lib-search input').first().fill('dancers'); await page.waitForTimeout(400); await page.locator('.lib-item').first().click(); await page.waitForTimeout(2000);
+    await page.locator('[data-device="src"] .rk-more').click(); const motion = page.locator('[data-device="src"]').getByLabel('Motion amount value', { exact: true }); await motion.fill('0'); await motion.press('Enter'); await page.waitForTimeout(1500);
+    melts(await film(page, 'canvas[aria-label="Stage"]', { menu: '[data-device="src"] select[aria-label="Dancers"]', to: 4 }));
   });
   assert.deepEqual(r.errors, []);
 } finally { await r.app.close(); }
