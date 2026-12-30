@@ -60,8 +60,9 @@ function Shot({ of }: { of(pictures: PlayPictures): Picture }) {
     const el = box.current!;
     if (!picture || !pictures) return;
     el.append(picture.canvas);
-    const fit = () => pictures.fit(picture, el.clientWidth, el.clientHeight), seen = new ResizeObserver(fit);
-    fit(); seen.observe(el);
+    // It hears of the size once by itself, for all of them together: asked for here, every picture would lay the page out again.
+    const seen = new ResizeObserver(() => pictures.fit(picture, el.clientWidth, el.clientHeight));
+    seen.observe(el);
     return () => { seen.disconnect(); if (picture.canvas.parentElement === el) picture.canvas.remove(); };
   }, [picture, pictures]);
   return <span ref={box} className="pl-shot" aria-hidden="true" />;

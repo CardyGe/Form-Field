@@ -15,7 +15,7 @@ import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
 import { BoardHand } from './board';
 import { BLENDS, BOARD, FLAT, SHEET, SIDES, eqGain, gripLayer, gripNow, onAir, type BlendStyle, type Board, type Eq, type Hands, type Side } from './mix';
-import { Pace, UNSEEN } from './pace';
+import { Pace, Rhythm, UNSEEN } from './pace';
 import { mixFragment, showFragment } from './shaders';
 
 const TAU = Math.PI * 2;
@@ -35,6 +35,8 @@ interface Deck {
   since: number;
 }
 const GUARD_SIZE = [64, 36] as const;
+/** How many frames the graphics card may have in hand: with fewer it waits for the page, with more they pile up. */
+const IN_HAND = 3;
 
 export class MixRenderer {
   private readonly renderer: THREE.WebGLRenderer;
@@ -165,6 +167,21 @@ export class MixRenderer {
     }
   }
 
+  /** Frames the graphics card has been given and not finished. */
+  private readonly sent: WebGLSync[] = [];
+  private readonly rhythm = new Rhythm();
+  /** Ask on every refresh, before `draw`: false leaves the picture as it is this time. */
+  due(now: number): boolean {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    while (this.sent.length && (this.lost || gl.getSyncParameter(this.sent[0], gl.SYNC_STATUS) === gl.SIGNALED)) gl.deleteSync(this.sent.shift()!);
+    return this.rhythm.due(now, this.sent.length < IN_HAND, !this.sent.length);
+  }
+  private send(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) this.sent.push(sync);
+    gl.flush();
+  }
+
   /** Draws the next frame at this size and leaves it on the graphics card for `toCanvas` and the previews. */
   draw(frame: MixFrame, now: number, width: number, height: number): void {
     if (this.lost || this.disposed) return;
@@ -196,12 +213,14 @@ export class MixRenderer {
     if (this.lost) return;
     this.size(width, height);
     this.final(this.picture, null, true);
+    this.send();
   }
   /** Shows the mix and both decks on the canvas, each this large, laid out as SHEET says. */
   sheetToCanvas(width: number, height: number): void {
     if (this.lost) return;
     this.size(width * 3, height);
     this.drawSheet(null, width * 3, height, false);
+    this.send();
   }
   /** The same three pictures as bytes from the top left, for the window that has the controls. */
   async sheetPixels(width: number, height: number): Promise<Uint8ClampedArray<ArrayBuffer> | null> {

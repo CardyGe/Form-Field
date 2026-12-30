@@ -42,6 +42,7 @@ export default function MixOutput() {
       raf = requestAnimationFrame(tick);
       // The studio window has stopped: nothing it last heard keeps driving the picture.
       if (heard && now - heard > STALE_SIGNALS_MS) { heard = 0; frame.signals = {}; frame.externalTempo = false; }
+      if (!mix.due(now)) return;
       const width = Math.round(height * 16 / 9);
       mix.draw(frame, now, width, height); mix.toCanvas(width, height);
       tally.push(now, true, mix.light);

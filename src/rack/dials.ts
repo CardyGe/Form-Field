@@ -17,7 +17,7 @@ import { sortControlVisible } from '../rendering/sort';
 import { ownsStrata, strataControlVisible } from '../rendering/strata';
 import { tileControlVisible } from '../rendering/tiles';
 import { warpControlVisible } from '../rendering/warp';
-import { FINISH_EFFECTS, finishAmount, hasPower, isMuted, printControlShown, type FinishEffect } from '../ui/finish-rack';
+import { FINISH_EFFECTS, byKey, finishAmount, hasPower, isMuted, printControlShown, type FinishEffect } from '../ui/finish-rack';
 
 import { unitsOf } from './units';
 
@@ -119,7 +119,7 @@ const fadedIn = (layer: Layer, amount: { key: string; usual: number } | null | u
 function inUse(layer: Layer, effect: FinishEffect, steady = true): (key: string) => boolean {
   const test = IN_USE[effect.id], amount = finishAmount(effect), seen = fadedIn(layer, amount);
   if (!test) return () => true;
-  const shows = steady ? steadily(seen, test) : (key: string) => test(seen, key);
+  const shows = steady ? steadily(layer, test, seen) : (key: string) => test(seen, key);
   return key => key === amount?.key || shows(key);
 }
 
@@ -170,7 +170,7 @@ function sleepers(layer: Layer, device: DeviceId): ReadonlySet<string> {
 /** The device a setting sits on. */
 export const deviceOfKey = (layer: Layer, key: string): DeviceId => LAYER_SETTINGS.some(d => d.key === key) ? 'layer' : onSource(layer, key) ? 'src' : FINISH_EFFECTS.find(e => e.id !== 'colour' && e.keys.includes(key))?.id ?? 'src';
 export function definitionOf(layer: Layer, key: string): ParameterDefinition | undefined {
-  return LAYER_SETTINGS.find(d => d.key === key) ?? readParameterDefinitions(layer.kind).find(d => d.key === key);
+  return LAYER_SETTINGS.find(d => d.key === key) ?? byKey(readParameterDefinitions(layer.kind)).get(key);
 }
 
 /** The muted effect that keeps this setting's value while it is off, if one does. */
@@ -220,7 +220,7 @@ const within = (d: ParameterDefinition, value: number) => (value - d.min) / (d.m
 /** A dial ready to draw or play; null when it holds nothing, or nothing this look shows. */
 export function dialState(layer: Layer, device: DeviceId, dial: Dial | undefined): DialState | null {
   if (!dial?.length) return null;
-  const visible = new Map(steadyDefinitions(layer).map(d => [d.key, d]));
+  const visible = byKey(steadyDefinitions(layer));
   const own = effectOf(device);
   const targets = dial.flatMap(({ key, from = 0, to = 1 }) => {
     const d = LAYER_SETTINGS.find(s => s.key === key) ?? visible.get(key);

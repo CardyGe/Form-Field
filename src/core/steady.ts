@@ -11,16 +11,32 @@ const COUNTS = new Set(('patLayers lampCopies agateEyes barSteps eyeRows infLamp
 
 /** The layer as it is, and with every slider low, between and high: what any of these shows, a slider can bring up. */
 function stances(layer: Layer): Layer[] {
-  const sliders = readParameterDefinitions(layer.kind).filter(d => d.step !== 1 || COUNTS.has(d.key));
-  return [layer, ...[0, .6, 1].map(at => ({ ...layer, params: { ...layer.params, ...Object.fromEntries(sliders.map(d => {
-    const value = d.min + (d.max - d.min) * at;
-    return [d.key, d.step === 1 ? Math.round(value) : value];
-  })) } }))];
+  let all = stood.get(layer);
+  if (!all) stood.set(layer, all = [layer, ...heights(layer.kind).map(sliders => {
+    // A bare table: an ordinary object of 900 settings is laid out anew at every whole number that turns into a decimal, a fifth of a second for each new instrument.
+    const params: Layer['params'] = Object.assign(Object.create(null), layer.params);
+    for (const [key, value] of sliders) params[key] = value;
+    return { ...layer, params };
+  })]);
+  return all;
+}
+const stood = new WeakMap<Layer, Layer[]>(), setHeights = new Map<Layer['kind'], [string, number][][]>();
+/** Every slider of an instrument low, between and high. */
+function heights(kind: Layer['kind']): [string, number][][] {
+  let all = setHeights.get(kind);
+  if (!all) {
+    const sliders = readParameterDefinitions(kind).filter(d => d.step !== 1 || COUNTS.has(d.key));
+    setHeights.set(kind, all = [0, .6, 1].map(at => sliders.map((d): [string, number] => {
+      const value = d.min + (d.max - d.min) * at;
+      return [d.key, d.step === 1 ? Math.round(value) : value];
+    })));
+  }
+  return all;
 }
 
 /** A test of what shows now, turned into one of what could show with the menus as they are. */
-export function steadily(layer: Layer, shows: (layer: Layer, key: string) => boolean): (key: string) => boolean {
-  const all = stances(layer);
+export function steadily(layer: Layer, shows: (layer: Layer, key: string) => boolean, /** The layer with one of its sliders elsewhere, to begin with. */ seen = layer): (key: string) => boolean {
+  const all = seen === layer ? stances(layer) : [seen, ...stances(layer).slice(1)];
   return key => all.some(l => shows(l, key));
 }
 

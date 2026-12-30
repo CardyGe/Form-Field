@@ -139,6 +139,7 @@ function useMixPictures(open: boolean, loaded: boolean, pictures: { current: Pla
     mix.phases = mixSession.phases;
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
+      if (!mix.due(now)) return;
       const { set, blackout, guard } = mixSession.get();
       mix.setDeck(0, set.decks[0], mixSession.board(0)); mix.setDeck(1, set.decks[1], mixSession.board(1)); mix.setMaster(mixSession.master);
       mix.blackout = blackout; mix.flashGuard = guard;
@@ -159,12 +160,9 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
   const pictures = useRef<PlayPictures | null>(null), [drawn, setDrawn] = useState<PlayPictures | null>(null), play = set.view === 'play';
   const { refs, fps: ownFps } = useMixPictures(open, loaded, pictures, onError), fps = open ? outputFps : ownFps;
   useEffect(() => { void mixSession.start(); mixSession.show(true); window.addEventListener('blur', mixSession.letGo); return () => { window.removeEventListener('blur', mixSession.letGo); mixSession.show(false); }; }, []);
-  useEffect(() => {
-    if (!play || !loaded) return;
-    const made = pictures.current = new PlayPictures();
-    setDrawn(made);
-    return () => { pictures.current = null; setDrawn(null); made.dispose(); };
-  }, [play, loaded]);
+  // Made once: going over to Edit and back does not start them again.
+  useEffect(() => { if (play && !pictures.current) setDrawn(pictures.current = new PlayPictures()); }, [play]);
+  useEffect(() => () => { pictures.current?.dispose(); pictures.current = null; }, []);
   const openEffect = (id: string) => setShow(now => ({ id, at: (now?.at ?? 0) + 1 }));
   const editMaster = useCallback((change: (l: Layer) => Layer, merge?: string) => { if (!mixSession.editMaster(change, merge)) onError(`The bank holds ${BANK} effects. Remove one to add another.`); }, [onError]);
   const master = useMemo(() => { const layer = masterLayer(set.effects); return { layer, definitions: effectsDefinitions(layer) }; }, [set.effects]);
