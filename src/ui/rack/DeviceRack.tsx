@@ -50,6 +50,8 @@ export interface DeviceRackProps {
   locked?: boolean; extra?(d: ParameterDefinition): ReactNode; readOnly?(d: ParameterDefinition): boolean;
   /** The motion or sound link that is open, in a panel over its device. */ editor?: { key: string; label: string; node: ReactNode } | null; onCloseEditor?(): void;
   /** Holding the eye shows the picture without its effects. */ onCompare?(on: boolean): void;
+  /** One device with its every setting, and what a screen puts before them: Play in Mix, which has the others in its own way. `open` says which device a hand asks for next; null: none. */
+  lead?: { id: DeviceId; node: ReactNode; width: number; open(id: DeviceId | null): void };
   /** Counts up when the library asks for an effect to be shown. */ show: { id: string; at: number } | null;
 }
 
@@ -80,9 +82,11 @@ export const effectsIn = (layer: Layer, definitions: readonly ParameterDefinitio
 const foldedBy = new Map<string, Set<DeviceId>>();
 const foldsOf = (name: string) => { const kept = foldedBy.get(name) ?? new Set<DeviceId>(); foldedBy.set(name, kept); return kept; };
 
-export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasLayerBelow, edit, onStart, onEnd, animate, source, chain = true, panels, layerMenu = [], before = NONE, after = NONE, opening = ['src', 'effects', 'layer'], sets: ownSets, onDial, dialBox = true, locked = false, extra, readOnly, editor = null, onCloseEditor = () => {}, onCompare, show }: DeviceRackProps) {
+export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasLayerBelow, edit, onStart, onEnd, animate, source: instrument, chain = true, panels, layerMenu = [], before = NONE, after = NONE, opening = ['src', 'effects', 'layer'], sets: ownSets, onDial, dialBox = true, locked = false, extra, readOnly, editor = null, onCloseEditor = () => {}, onCompare, lead, show }: DeviceRackProps) {
   const { device, solo: aloneHere, sets: kept, pins, assigning } = useRack(), swapping = useSwapping(), sets = ownSets ?? kept, create = place === 'create', solo = create ? aloneHere : null;
-  const effects = useMemo(() => chain ? effectsIn(layer, definitions, sets, !!source, create) : [], [chain, !!source, layer, definitions, sets]);
+  const chained = useMemo(() => chain ? effectsIn(layer, definitions, sets, !!instrument, create) : [], [chain, !!instrument, layer, definitions, sets]);
+  // Led by one device, it stands alone: its screen has the others at hand.
+  const source = lead && lead.id !== 'src' ? null : instrument, effects = useMemo(() => lead ? chained.filter(e => e.id === lead.id) : chained, [chained, lead?.id]);
   const specs = useMemo(() => new Map([...before, ...after].map(p => [p.id, p])), [before, after]);
   const ids: DeviceId[] = rackIds(before, !!source, effects.map(e => e.id), !!panels, after), at = ids.includes(device) ? device : mainOf(ids), played = playedOf(ids, at, [...before, ...after]);
   const folded = foldsOf(create ? `${scope} ${layer.kind}` : place);
@@ -95,7 +99,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
 
   const act = (change: (l: Layer) => Layer) => { onStart(); edit(change); onEnd(); };
   const openUp = (id: DeviceId) => { folded.delete(id); setRecent(now => [id, ...now.filter(x => x !== id)]); };
-  const foldUp = (id: DeviceId) => { folded.add(id); setRecent(now => now.filter(x => x !== id)); if (wide === id) setWide(null); };
+  const foldUp = (id: DeviceId) => { if (lead) { lead.open(null); return; } folded.add(id); setRecent(now => now.filter(x => x !== id)); if (wide === id) setWide(null); };
   const nameOf = (id: DeviceId) => specs.get(id)?.name ?? (id === 'src' ? layer.name : effectOf(id)?.label ?? 'Layer');
   // Another layer brings its own devices: nothing half done on the last one is carried over.
   useEffect(() => { setMapping(null); setWide(null); setSwapping(null); setRecent(firstOpen()); }, [scope]);
@@ -106,7 +110,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   useEffect(() => { if (!assignNext.current) setMapping(now => now === null ? null : 0); }, [played]);
   
   // Mapping opens the device's every setting: any of them can go on the dial. Main keeps still while dials are assigned, whatever is put on them.
-  const wideNow = mapping !== null ? played : wide, heldSets = useRef<DialSets | null>(null);
+  const wideNow = mapping !== null ? played : lead?.id ?? wide, heldSets = useRef<DialSets | null>(null);
   heldSets.current = mapping === null ? null : heldSets.current ?? sets;
   useEffect(() => { if (create) setAssigning(mapping !== null); return () => { if (create) setAssigning(false); }; }, [create, mapping !== null]);
   const meridian = layer.kind === 'meridian', mainSets = create ? assigning ?? sets : heldSets.current ?? sets;
@@ -127,7 +131,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   const lookDials = useRef<readonly PlainDial[]>([]); lookDials.current = specs.get('look')?.dials ?? [];
   const subject = useMemo(() => locked || !varies ? null : at === 'look' ? lookDials.current.length ? dialSubject(place, scope, () => lookDials.current) : null : at === 'src' || effectOf(at) ? varyOf(at) : null, [locked, varies, at, layer, scope, specs, definitions]);
   const limiting = limits && !!subject?.rows && !varyShut && mapping === null, varyRows = (id: DeviceId) => varyCells(layer, id, limiting && at === id, held);
-  const fits = railRoom({ width, vary: varyWidth, dials: dialBox && played !== null, add: chain, keep: create, open: create ? [...source && srcOpen ? ['src'] : [], ...line.filter(id => id !== 'src')] : line,
+  const fits = railRoom({ width, vary: varyWidth, dials: dialBox && played !== null, add: chain && !lead, keep: create, open: create ? [...source && srcOpen ? ['src'] : [], ...line.filter(id => id !== 'src')] : line,
     devices: [...before.map(own), ...source ? [{ id: 'src', columns: main.length, face: !!pictureOf('src'), waiting: waits.length }] : [], ...parts.map(p => ({ id: p.item.id, columns: 1, two: p.columns.length > 1, face: !!p.face, waiting: flowWaiting(p.groups).length })), ...after.map(own), ...panels ? [{ id: 'layer', columns: 1 }] : []] });
   const all = wideNow && ids.includes(wideNow) ? wideNow : null, mainWide = fits.open.has('src') ? main.length * fits.column : 0;
   // Every setting of a device on screen at once.
@@ -138,20 +142,20 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     if (specs.has(all!)) return (at(panelSizes[all!]?.tall) ?? panelSizes[all!]?.all ?? 1) * RAIL.least;
     return taken.length * (w.alone ? RAIL.least : fits.column) + flowed(w).waiting.length * RAIL.least + (at(menusWide[all!]) ?? 0) + allFace;
   };
-  const boxed = dialBox && played !== null, gives = !!all && all !== 'src' && mainWide > 0, varyOpen = varyWidth > RAIL.rail, roomOf = (w: Whole) => w.alone ? width - RAIL.rail - (w.vary ? varyWidth + RAIL.gap : 0) - (boxed && w.dials ? RAIL.box + RAIL.gap : 0) - (gives && !w.way ? mainWide : 0) : fits.across - (gives && !w.way ? mainWide : 0) + (boxed && !w.dials ? RAIL.box + RAIL.gap : 0) + (varyOpen && !w.vary ? varyWidth - RAIL.rail : 0);
+  const boxed = dialBox && played !== null, gives = !!all && all !== 'src' && mainWide > 0, varyOpen = varyWidth > RAIL.rail, leads = lead && all === lead.id ? lead.width : 0, roomOf = (w: Whole) => -leads + (w.alone ? width - RAIL.rail - (w.vary ? varyWidth + RAIL.gap : 0) - (boxed && w.dials ? RAIL.box + RAIL.gap : 0) - (gives && !w.way ? mainWide : 0) : fits.across - (gives && !w.way ? mainWide : 0) + (boxed && !w.dials ? RAIL.box + RAIL.gap : 0) + (varyOpen && !w.vary ? varyWidth - RAIL.rail : 0));
   const whole = all ? wholeRoom(mostRows(high), { way: gives, dials: boxed, vary: varyOpen }, { dials: mapping !== null, vary: limiting }, w => needs(w) <= roomOf(w)) : null, rows = whole?.rows ?? ROWS, flow = whole && flowed(whole), noDials = !!whole && boxed && !whole.dials, varyAway = !!whole && varyOpen && !whole.vary, varyNow = varyAway ? RAIL.rail : varyWidth;
-  const allWidth = RAIL.rail + (whole ? Math.max(roomOf(whole), RAIL.least) : 0);
+  const allWidth = RAIL.rail + leads + (whole ? Math.max(roomOf(whole), RAIL.least) : 0);
   const railOpen = (id: DeviceId) => all && (id !== 'src' || whole!.way) ? all === id : fits.open.has(id), extraOf = (id: DeviceId) => all ? 0 : fits.extra.get(id) ?? 0;
   const railWidth = (id: DeviceId) => all === id ? allWidth : !railOpen(id) ? RAIL.rail : RAIL.rail + fits.column * (id === 'src' ? main.length + (all ? 0 : extraOf(id) + Number(fits.faces.has(id)) + Number(fits.options))
     : specs.has(id) ? own(specs.get(id)!).columns + extraOf(id) : 1 + Number(fits.two.has(id)) + Number(fits.faces.has(id)) + extraOf(id));
   /** A folded device was pressed: one showing its every setting makes way. */
-  const bringUp = (id: DeviceId) => { setWide(null); openUp(id); };
+  const bringUp = (id: DeviceId) => { if (lead) { lead.open(id); return; } setWide(null); openUp(id); };
   const openNow = [...fits.open].join(), glide = useGlide(`${openNow} ${all} ${ids.join()} ${varyNow}`, `${scope} ${layer.id} ${layer.kind}`, width), [still, setStill] = useState(0);
   useEffect(() => { root.current?.querySelector(`[data-device="${at}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [at, openNow, still]);
   const [target, setTarget] = useState<string | null>(null), sound = useContext(SoundRows), motion = useContext(MotionRows);
   useEffect(() => setTarget(null), [mapping, played]);
 
-  const nudge = (item: FinishEffect, by: -1 | 1) => { const list = effects.filter(canMove), to = list[list.indexOf(item) + by]; if (to && canMove(item)) act(l => moveFinishEffect(l, item.id, to.id, definitions)); };
+  const nudge = (item: FinishEffect, by: -1 | 1) => { const list = chained.filter(canMove), to = list[list.indexOf(item) + by]; if (to && canMove(item)) act(l => moveFinishEffect(l, item.id, to.id, definitions)); };
   const [carry, setCarry] = useState<{ id: DeviceId; by: number; slot: number } | null>(null), stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), [scope]);
   /** Carrying a device by its name past the others. Nothing moves until it is let go, and Esc lets go of it where it was. */
@@ -195,7 +199,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
         setIncoming((place < boxes.length ? boxes[place].left - RAIL.gap / 2 : boxOf(effects.at(-1)?.id ?? (ids.includes('src') ? 'src' : before.at(-1)!.id)).right + RAIL.gap / 2) - rack.left);
         return true;
     };
-    if (!chain || locked) return;
+    if (!chain || locked || lead) return;
     setRackDrop({
       over,
       // Looked at once more: a fade just taken back has moved the devices along.
@@ -216,8 +220,8 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     solo: () => {
       if (create) { setSolo(solo?.effect === item.id ? null : { layer: layer.id, effect: item.id }); return; }
       // Chosen before the edit: an edit may run twice, and soloSwitch forgets what was on as it gives it back.
-      const on = soloSwitch(layer, effects, definitions, item);
-      act(l => setFinishEffectsOn(l, effects, definitions, on));
+      const on = soloSwitch(layer, chained, definitions, item);
+      act(l => setFinishEffectsOn(l, chained, definitions, on));
     },
     remove: () => { const next = ids[ids.indexOf(item.id) - 1]; if (root.current!.querySelector(`[data-device="${item.id}"]`)?.contains(document.activeElement)) refocus.current = next; act(l => removeFinishEffect(l, item, definitions)); if (at === item.id) selectDevice(next); },
     swap: () => { if (swapping === item.id) setSwapping(null); else { browseEffects(); setSwapping(item.id); } },
@@ -234,7 +238,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     setMenu({ x, y, label: `${nameOf(id)} keeps time with`, entries: [{ kind: 'item', label: 'Loop', checked: !now, onSelect: () => put([id]) }, { kind: 'separator' }, ...CLOCKS.filter(([input]) => input.startsWith('tempo.')).map(item), { kind: 'separator' }, ...CLOCKS.filter(([input]) => !input.startsWith('tempo.')).map(item),
       ...clockable.length > 1 ? [{ kind: 'separator' as const }, { kind: 'item' as const, label: 'Same for every device', disabled: clockable.every(other => clockOf(layer, other) === now), onSelect: () => put(clockable, now) }] : []] });
   } };
-  const deviceMenu = (item: FinishEffect, x: number, y: number) => { const t = toolsOf(item), list = effects.filter(canMove), i = list.indexOf(item); setMenu({ x, y, label: item.label, entries: [
+  const deviceMenu = (item: FinishEffect, x: number, y: number) => { const t = toolsOf(item), list = chained.filter(canMove), i = list.indexOf(item); setMenu({ x, y, label: item.label, entries: [
     { kind: 'item', label: 'Mute', shortcut: 'M', checked: isMuted(layer, item), onSelect: t.mute }, { kind: 'item', label: 'Solo', shortcut: 'S', checked: soloedOf(item), onSelect: t.solo },
     { kind: 'separator' }, { kind: 'item', label: 'Vary', onSelect: t.vary }, { kind: 'item', label: 'Back to usual', onSelect: t.reset }, { kind: 'item', label: 'Swap', onSelect: t.swap },
     { kind: 'separator' }, { kind: 'item', label: 'Move left', shortcut: '⌥←', disabled: i < 1, onSelect: () => nudge(item, -1) }, { kind: 'item', label: 'Move right', shortcut: '⌥→', disabled: i < 0 || i > list.length - 2, onSelect: () => nudge(item, 1) },
@@ -249,7 +253,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     { kind: 'item', label: 'Usual order', disabled: !layer.order, onSelect: () => act(l => withOrder(l, [])) }, { kind: 'separator' },
     { kind: 'item', label: 'Remove all', danger: true, disabled: !effects.length, onSelect: () => act(l => effects.reduce((to, item) => removeFinishEffect(to, item, definitions), l)) }] });
 
-  const soloedOf = (item: FinishEffect) => create ? solo?.effect === item.id : soloedNow(layer, effects, definitions, item);
+  const soloedOf = (item: FinishEffect) => create ? solo?.effect === item.id : soloedNow(layer, chained, definitions, item);
   const compare = (on: boolean, onCompare: (on: boolean) => void) => ({ onPointerDown: (e: ReactPointerEvent) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); onCompare(true); } }, onPointerUp: () => onCompare(false), onPointerCancel: () => onCompare(false), onLostPointerCapture: () => onCompare(false), onBlur: () => onCompare(false),
     onKeyDown: (e: React.KeyboardEvent) => { if (on && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); onCompare(true); } }, onKeyUp: (e: React.KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') { e.stopPropagation(); onCompare(false); } } });
 
@@ -258,7 +262,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   useClickAway(!!editor && mapping === null, `.rk-editor, [data-key="${editor?.key}"]`, () => onCloseEditor?.());
   // Esc closes what is open over the rack, one thing a press.
   useEffect(() => {
-    const close = editor && mapping === null ? onCloseEditor : mapping !== null ? () => setMapping(null) : limiting ? () => setLimits(false) : swapping ? () => setSwapping(null) : wide ? () => setWide(null) : solo ? () => setSolo(null) : null;
+    const close = editor && mapping === null ? onCloseEditor : mapping !== null ? () => setMapping(null) : limiting ? () => setLimits(false) : swapping ? () => setSwapping(null) : lead ? () => lead.open(null) : wide ? () => setWide(null) : solo ? () => setSolo(null) : null;
     if (!close || menu || carry) return;
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.mm-overlay, [aria-modal="true"], dialog[open], :popover-open') || e.target instanceof HTMLElement && e.target.matches('input:not([type=range], [type=checkbox]), select, textarea')) return;
@@ -285,12 +289,12 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
     onSize={size => setPanelSizes(now => now[spec.id]?.first === size.first && now[spec.id]?.all === size.all && now[spec.id]?.tall?.join() === size.tall?.join() ? now : { ...now, [spec.id]: size })} onSelect={() => selectDevice(spec.id)} onName={() => name(spec.id)} onAll={on => openAll(spec.id, on)} />;
 
   const name = (id: DeviceId) => { if (mapping !== null) setMapping(null); if (railOpen(id)) foldUp(id); else bringUp(id); };
-  const openAll = (id: DeviceId, on: boolean) => { if (!on && mapping !== null) setMapping(null); setWide(on ? id : null); if (on) openUp(id); };
+  const openAll = (id: DeviceId, on: boolean) => { if (lead) { setMapping(null); lead.open(on ? id : null); return; } if (!on && mapping !== null) setMapping(null); setWide(on ? id : null); if (on) openUp(id); };
   const layover = <>{(carry || incoming !== null) && <i className="rk-slot-mark" style={{ left: carry?.slot ?? incoming! }} />}
     {editor && mapping === null && <section className="rk-panel rk-editor" style={{ left: editorAt } as CSSProperties} aria-label={editor.label}><header><strong>{editor.label}</strong><button type="button" className="rk-icon" aria-label="Close" title="Close" onClick={onCloseEditor}><Icon name="close" size={13} /></button></header>{editor.node}</section>}
     {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.label} entries={menu.entries} onClose={() => setMenu(null)} />}</>;
 
-    const railed = (id: DeviceId) => ({ id, glide, name: nameOf(id), layer, sets, open: railOpen(id), all: all === id, column: whole?.alone ? RAIL.least : fits.column, width: railWidth(id), high: rows, selected: at === id, carried: carry?.id === id ? carry.by : null, pick: mapped === id ? pick : undefined, vary: varyRows(id), edit, onStart, onEnd, animate, readOnly, rowExtra: extra, soloTitle: create ? undefined : 'See it alone, on the projector too · again to bring the others back',
+    const railed = (id: DeviceId) => ({ id, glide, lead: lead?.id === id && all === id ? lead : undefined, name: nameOf(id), layer, sets, open: railOpen(id), all: all === id, column: whole?.alone ? RAIL.least : fits.column, width: railWidth(id), high: rows, selected: at === id, carried: carry?.id === id ? carry.by : null, pick: mapped === id ? pick : undefined, vary: varyRows(id), edit, onStart, onEnd, animate, readOnly, rowExtra: extra, soloTitle: create ? undefined : 'See it alone, on the projector too · again to bring the others back',
       muted: false, soloed: false, dimmed: false, swapping: false, shown: 1, extra: extraOf(id), face: false,
       onSelect: () => selectDevice(id), onAll: (on: boolean) => openAll(id, on), onWide: (widths: number[]) => setMenusWide(now => now[id]?.join() === widths.join() ? now : { ...now, [id]: widths }), onName: () => name(id),
       onAssign: (key: string) => { const on = dialsOf(layer, id, sets), found = on.findIndex(dial => dial.some(t => t.key === key)), free = on.findIndex(dial => !dial.length), dial = found >= 0 ? found : mapped === id && mapping !== null ? mapping : free >= 0 ? free : 0; if (mapped === id && mapping === dial) { pick!.choose(key); return; } assignNext.current = key; selectDevice(id); setMapping(dial); } });
@@ -307,13 +311,13 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
       {source && <RailDevice {...railed('src')} columns={main} waiting={all === 'src' ? flow!.waiting : waits} under={all === 'src' ? flow!.under : undefined} shown={main.length} besides={fits.options && !all} face={fits.faces.has('src') && !all} picture={pictureOf('src')} clock={timeOf('src')} onMenu={sourceMenu}>{source}</RailDevice>}
       {parts.length > 0 && <div className={`rl-effects${fits.scrolls ? ' scrolls' : ''}`}>{parts.map(({ item, columns, groups, face }) => { const muted = isMuted(layer, item), view = muted ? mutedView(layer, item, edit) : { layer, edit }, amount = finishAmount(item), d = amount && definitions.find(x => x.key === amount.key);
         return <RailDevice key={item.id} {...railed(item.id)} effect={item} columns={columns} waiting={all === item.id ? flow!.waiting : flowWaiting(groups)} under={all === item.id ? flow!.under : undefined} shown={1 + Number(fits.two.has(item.id))} face={fits.faces.has(item.id) && !all} picture={face} muted={muted} soloed={soloedOf(item)} dimmed={!!solo && solo.effect !== item.id} swapping={swapping === item.id} amount={amount && d ? { d, usual: amount.usual } : undefined} tools={toolsOf(item)} clock={timeOf(item.id)}
-          onGrab={canMove(item) && !locked ? e => grab(e, item) : undefined} onNudge={canMove(item) && !locked ? by => nudge(item, by) : undefined} onMenu={(x, y) => { selectDevice(item.id); deviceMenu(item, x, y); }}>
+          onGrab={canMove(item) && !locked && !lead ? e => grab(e, item) : undefined} onNudge={canMove(item) && !locked ? by => nudge(item, by) : undefined} onMenu={(x, y) => { selectDevice(item.id); deviceMenu(item, x, y); }}>
           <EffectSettings item={item} {...view} definitions={definitions} extra={extra} readOnly={readOnly} animate={animate} onStart={onStart} onEnd={onEnd} hasLayerBelow={hasLayerBelow} loopSeconds={loopSeconds} /></RailDevice>; })}</div>}
-      {chain && add}
+      {chain && !lead && add}
       {after.map(panel)}
       {panels && <RailDevice {...railed('layer')} columns={[{ title: move?.label ?? 'Transform', places: LAYER_SETTINGS.map(d => ({ keys: [d.key] })) }]} waiting={[]} optionsOn={panels.some(p => p.on && p.id !== 'transform')} onMenu={(x, y) => setMenu({ x, y, label: 'Layer', entries: layerMenu })}>
         {panels.filter(p => p !== move).map(panel => <div className="rl-part" key={panel.id}><h4>{panel.label}</h4>{panel.content}</div>)}</RailDevice>}
-      {varies && <VaryBox subject={subject} name={nameOf(at)} accent={at === 'look' ? specs.get('look')?.accent : accentOf(layer, at)} picture={source && subject ? { layer, device: at } : null} width={varyNow} folded={varyShut || varyAway} wide={sharesOn} limits={limiting}
+      {varies && <VaryBox subject={subject} name={nameOf(at)} accent={at === 'look' ? specs.get('look')?.accent : accentOf(layer, at)} picture={instrument && subject ? { layer, device: at } : null} width={varyNow} folded={varyShut || varyAway} wide={sharesOn} limits={limiting}
         onFold={on => { setLimits(false); if (varyAway) setWide(null); setVary({ folded: on }); }} onWide={setShares} onLimits={on => { setMapping(null); setLimits(on); }} />}
       {layover}
     </section></SwatchPalette.Provider>;

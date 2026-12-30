@@ -103,4 +103,52 @@
   @container mix (max-height: 520px) { .mx-channel, .mx-eq { --k: 36px; } .mx-eq { width: 50px; padding: 0; } .mx-eq .rk-dial > output { display: none; } .mx-vol { width: 44px; } .mx-knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(76px, 1fr); } .mx-knobs > .mx-place:nth-child(n + 7) { display: none; } .mx-channel .rk-dial-name { font-size: 11px; } }
   @container mix (max-width: 800px) { .mx-knobs { grid-template-columns: minmax(0, 1fr); } .mx-knobs > .mx-place { display: none; } }
   .mx-empty { align-items: center; justify-content: center; color: var(--rl-name); }
+
+  /* ---- Play: every effect a place under its deck's picture, up for how much and across for the first thing it does ---- */
+  .mix-shell .pl-view { flex: none; } .mix-shell .pl-view button { width: 58px; }
+  .pl-glass { --lit: color-mix(in oklab, var(--dev) 88%, white); --rl-ground: #0a0909; --ff-text: #f1efec; position: relative; overflow: hidden; background: #000; touch-action: none; color: var(--ff-text); }
+  .pl-shot, .pl-glass > .veil { position: absolute; inset: 0; pointer-events: none; } .pl-shot > canvas { display: block; width: 100%; height: 100%; }
+  /* A word on a picture sits in its corner. */
+  .pl-glass > :is(em, output) { position: absolute; z-index: 2; height: 20px; padding: 0 6px; background: color-mix(in oklab, var(--rl-ground) 82%, transparent); color: var(--ff-text); font: 500 11px/20px var(--ff-font); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .pl-glass > .dot { position: absolute; z-index: 3; box-sizing: border-box; width: 14px; height: 14px; margin: -7px; border: 2px solid var(--lit); border-radius: 50%; background: #000; pointer-events: none; } .pl-glass:is(:hover, .held) > .dot { background: var(--lit); }
+  .pl-hit { min-width: 0; min-height: 0; padding: 0 4px; overflow: hidden; border: 0; border-radius: 4px; background: color-mix(in oklab, var(--dev) 26%, var(--rl-edge)); color: var(--ff-text); font: 600 12px/1 var(--ff-font); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; touch-action: none; }
+  .pl-hit:hover { background: color-mix(in oklab, var(--dev) 42%, var(--rl-edge)); } .pl-hit.held { background: var(--lit); color: #0c0b0a; } :root[data-ground="light"] .pl-hit.held { color: #fff; }
+  .mx-knobs.pl-places { grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(50% - 1px); gap: 2px; padding: 2px; }
+  .mx-fx.pl-fx { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 3px 3px; }
+  .pl-fx > header { flex: none; display: flex; align-items: center; height: 22px; padding-left: 3px; color: var(--rl-name); font-size: 12px; font-weight: 500; cursor: pointer; } .pl-fx > header > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl-fx:not(.out) > header, .pl-fx.chosen > header { color: var(--ff-text); } .pl-fx.chosen > header { font-weight: 600; }
+  .pl-lift { flex: 1; min-height: 0; border-radius: 3px; cursor: grab; } .pl-lift.held { cursor: grabbing; }
+  .pl-lift > .veil { bottom: calc(var(--at) * 100%); background: #050504b8; } :is(.pl-lift, .pl-master)::after { content: ''; position: absolute; z-index: 1; inset: auto 0 calc(var(--at) * (100% - 2px)); height: 2px; background: var(--lit); pointer-events: none; }
+  .pl-lift > .dot { left: clamp(8px, var(--x), calc(100% - 8px)); bottom: clamp(1px, calc(var(--at) * 100% - 7px), calc(100% - 15px)); margin: 0 0 0 -7px; }
+  .pl-lift > output { top: 0; right: 0; border-radius: 0 0 0 2px; } .out > .pl-lift > output { display: none; }
+  .pl-fx > .pl-hit { flex: none; height: 24px; padding: 0 1px; border-radius: 3px; font-size: 11px; }
+  /* The dials of a deck: three for its light and one for its pace. */
+  .mx-eq { --k: 28px; grid-template-rows: repeat(4, minmax(0, 1fr)); padding: 2px 0; } .mx-eq .rk-dial { min-height: 0; overflow: hidden; } .mx-channel .mx-eq .rk-dial-name { flex: none; height: 14px; line-height: 14px; } .mx-channel .mx-eq .rk-dial > output { line-height: 13px; } .mx-eq .rk-dial:last-child { border-radius: 0; box-shadow: inset 0 1px var(--rl-ground); }
+  @container mix (min-height: 680px) { .mx-eq { --k: 48px; } }
+  /* The bank: pressed an effect is thrown in, pulled up it stays. */
+  .mx-bank:has(> .pl-master) { grid-auto-flow: row; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); }
+  .pl-master { min-height: 0; cursor: ns-resize; } .pl-master > .veil { bottom: calc(var(--at) * 100%); background: #050504a6; } .pl-master:hover { box-shadow: inset 0 0 0 1px var(--dev); }
+  .pl-master > em { left: 0; bottom: 2px; max-width: 100%; box-sizing: border-box; border-radius: 0 2px 0 0; font-style: normal; font-size: 12px; } .pl-master.in > em { background: var(--lit); color: #0c0b0a; font-weight: 600; } .pl-master > output { right: 0; top: 0; border-radius: 0 0 0 2px; } .pl-master:not(.in) > output { display: none; }
+
+  /* ---- along the foot: the instrument and the effect in hand ---- */
+  .rl-rack.pl-foot { height: 248px; } .pl-foot > .rl { flex: 1 1 0; min-width: 0; } .pl-foot > .rl > header > .rl-light { order: -1; }
+  /* Out, its pads show what it would do and its buttons throw it in. */
+  .pl-foot > .rl.muted > .rl-body { opacity: 1; } .pl-foot > .rl.muted :is(.pl-rows, .pl-type) { opacity: .5; }
+  .pl-pad { flex: 5 1 0; min-width: 0; border-left: 1px solid var(--rl-ground); cursor: crosshair; } .rl-body > .pl-pad:first-child { border-left: 0; } .pl-pad.small { flex-grow: 3; }
+  /* Its pictures are dim but for where the hand is. */
+  .pl-pad > .veil { background: #05050494; mask-image: radial-gradient(circle 84px at var(--x) var(--y), transparent 45%, #000); } .pl-pad:is(:hover, .held) > .veil { background: #0505045c; }
+  .pl-pad::before, .pl-pad::after { content: ''; position: absolute; z-index: 1; background: color-mix(in oklab, var(--ff-text) 45%, transparent); pointer-events: none; } .pl-pad::before { inset: var(--y) 0 auto; height: 1px; } .pl-pad::after { inset: 0 auto 0 var(--x); width: 1px; }
+  .pl-pad > .dot { left: var(--x); top: var(--y); } .pl-pad > .rest { position: absolute; z-index: 1; width: 1px; height: 9px; margin: -4.5px 0; background: #fff; box-shadow: 0 0 2px #000; pointer-events: none; }
+  .pl-pad > em { font-style: normal; font-size: 12px; } .pl-pad > em:empty { display: none; } .pl-pad > .up { left: 0; top: 0; border-radius: 0 0 2px 0; } .pl-pad > .across { right: 0; bottom: 0; border-radius: 2px 0 0 0; }
+  .pl-foot .pl-side { flex: 3 1 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0 10px 8px; } .pl-foot .pl-side.two { flex-grow: 5; } .pl-foot .pl-side.bare { flex-grow: 4; padding-top: 10px; }
+  .pl-rows { flex: none; min-height: 0; display: grid; grid-template: repeat(var(--rows), 34px) / repeat(var(--cols), minmax(0, 1fr)); grid-auto-flow: column; gap: 0 20px; }
+  .pl-line { height: 34px; cursor: ew-resize; touch-action: none; } .pl-line > output { flex: none; padding-left: 4px; color: var(--ff-text); font-weight: 500; font-variant-numeric: tabular-nums; } .pl-line.held > output { color: var(--lit); }
+  .pl-type { flex: none; min-width: 0; } .pl-side.bare > .pl-type { flex: 3; display: flex; } .pl-side.bare > .pl-type > * { flex: 1; }
+  .pl-types { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 2px; } .pl-types > button { min-width: 0; height: 28px; min-height: 0; padding: 0 2px; overflow: hidden; border: 0; border-radius: 3px; background: color-mix(in oklab, var(--dev) 9%, var(--rl-edge)); color: var(--rl-name); font: 500 12px/1 var(--ff-font); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } .pl-side.bare .pl-types > button { height: auto; }
+  .pl-types > button:hover { color: var(--ff-text); } .pl-types > button[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); font-weight: 600; }
+  .pl-type > .rl-choice { height: 28px; } .pl-type > .rl-choice > span { flex: none; } .pl-type > .rl-choice > output { flex: 1; max-width: none; text-align: right; }
+  .pl-hits { flex: 1 0 30px; min-height: 0; display: flex; gap: 4px; } .pl-hits > .pl-hit { flex: 1; font-size: 13px; }
+  /* Beside a device's every setting. */
+  .pl-beside { flex: none; display: flex; min-width: 0; } .pl-beside > .pl-pad { flex: 1 1 0; } .pl-beside > .pl-hits { flex: 0 0 84px; box-sizing: border-box; flex-direction: column; padding: 8px 6px; border-inline: 1px solid var(--rl-ground); } .pl-beside .pl-hit { font-size: 12px; }
+  @media (max-width: 1400px) { .pl-fx > header { padding-left: 1px; font-size: 11px; } .mx-fx.pl-fx { padding-inline: 2px; } }
 }

@@ -2,7 +2,7 @@
 // hold, the looks tried come back, and Auto is one step. Run after a build: node scripts/verify-vary.mjs [create|others]
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { openDevice, openRack } from './rack-kit.mjs';
+import { mixInEdit, openDevice, openRack } from './rack-kit.mjs';
 
 const part = process.argv[2];
 if (!part) { const { spawn } = await import('node:child_process'); const codes = await Promise.all(['create', 'others'].map(p => new Promise(done => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', done)))); process.exit(codes.some(Boolean) ? 1 : 0); }
@@ -81,7 +81,7 @@ try {
     const windowOf = name => until(async () => r.app.windows().find(w => w.url().includes(name)), Boolean, 15000);
     const open = async (name, close = false) => { await page.getByRole('button', { name: close ? 'Close output' : 'Open output', exact: true }).click(); if (close) { await page.getByRole('button', { name: 'Open output', exact: true }).waitFor(); return; } const win = await windowOf(name); await win.waitForSelector('canvas'); await wait(2500); return win; };
     await check('Mix: the deck varies, glides in the mix and on the projector, and Undo takes it back', async () => {
-      await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(2500); await onlyColour(); const deck = () => page.evaluate(() => { const l = window.__studioTest.mix.get().set.decks[0].layers.at(-1); return JSON.stringify([l.params, l.palette]); }), before = await deck();
+      await mixInEdit(r); await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(2500); await onlyColour(); const deck = () => page.evaluate(() => { const l = window.__studioTest.mix.get().set.decks[0].layers.at(-1); return JSON.stringify([l.params, l.palette]); }), before = await deck();
       await go.click(); assert.notEqual(await deck(), before); await undo(); assert.equal(await deck(), before); await glides(page, '.mx-program canvas', () => go.click(), 'Mix');
       const win = await open('mix-output'); await glides(win, 'canvas', () => go.click(), 'Mix on the projector'); await open('', true);
     });

@@ -343,6 +343,15 @@ export class MixSession {
   pad = (id: string): void => {
     const into = !this.padIn(id);
     if (into) this.wake(id);
+    this.holdAnew(); this.recent = id; this.aim(id, Number(into)); this.tick(performance.now());
+  };
+  /** A hand on one effect of the bank: this far in, now. */
+  raise(id: string, at: number): void {
+    if (at) this.wake(id);
+    this.holdAnew(); this.recent = id; this.setHands({ pads: { ...this.at.pads, [id]: unit(at) } });
+    this.tick(performance.now());
+  }
+  private holdAnew(): void {
     if (!this.holdTo()) {
       // The bank was let go: this one comes in alone, and what is left of the others goes on leaving from where it is.
       const pads = Object.fromEntries(Object.entries(this.at.pads).map(([key, at]) => [key, at * this.at.grip]));
@@ -350,8 +359,7 @@ export class MixSession {
       delete this.glides.grip; this.at = { ...this.at, grip: 1, pads };
       for (const key of Object.keys(pads)) if (pads[key]) this.aim(key, 0);
     }
-    this.recent = id; this.aim(id, Number(into)); this.tick(performance.now());
-  };
+  }
   /** An effect that is switched off, or stands at nothing, would come in unseen. */
   private wake(id: string): void {
     const layer = masterLayer(this.state.set.effects), definitions = effectsDefinitions(layer), effect = FINISH_EFFECTS.find(e => e.id === id);

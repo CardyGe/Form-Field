@@ -98,12 +98,23 @@ export function shareIn(layer: Layer, id: string): number {
   const amount = amountOf(layer, id);
   return amount ? unit(Math.abs(layer.params[amount.d.key] ?? 0) / amount.d.max) : 1;
 }
+/** Where an effect comes in when it is asked for. */
+export const usualShare = (layer: Layer, id: string): number => { const amount = amountOf(layer, id); return amount ? unit(amount.usual / amount.d.max) : 1; };
 /** An effect this far in. One that is switched off comes on for it. */
 export function withShare(layer: Layer, id: string, share: number): Layer {
   const amount = amountOf(layer, id), effect = effectById(id);
   if (!amount || !effect) return layer;
   const on = isMuted(layer, effect) ? muteFinishEffect(layer, effect, [...settingsOf(layer).values()]) : layer;
   return writeSetting(on, id, amount.d.key, unit(share) * amount.d.max);
+}
+
+/** Out, keeping its amount; or in again, at that amount or its usual one. */
+export function flipShare(layer: Layer, id: string): Layer {
+  const effect = effectById(id);
+  if (!effect || !amountOf(layer, id)) return layer;
+  if (shareIn(layer, id)) return muteFinishEffect(layer, effect, [...settingsOf(layer).values()]);
+  const back = isMuted(layer, effect) ? muteFinishEffect(layer, effect, [...settingsOf(layer).values()]) : layer;
+  return shareIn(back, id) ? back : withShare(back, id, usualShare(layer, id));
 }
 
 /** The hold buttons on top: smooth settings run there and glide back, the others are there while it is down. An effect that is out comes in with it. */

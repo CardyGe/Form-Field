@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { unfold } from './library-ui.mjs';
 import { _electron as electron } from 'playwright';
-import { openDevice, openRack, openSection } from './rack-kit.mjs';
+import { mixInEdit, openDevice, openRack, openSection } from './rack-kit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'work/sound-engine'), profile = path.join(out, `profile-${Date.now()}`);
 await fs.mkdir(profile, { recursive: true });
@@ -137,7 +137,7 @@ try {
   const inTime = async (name, win) => { const [{ swing, at }, heard] = await Promise.all([swells(win), kicks()]), late = lateness(at, heard).map(Math.round), middle = [...late].sort((a, b) => a - b)[late.length >> 1];
     assert.ok(swing > 1.1 && at.length >= 8, `${name}: ${at.length} swells, ${swing}`); assert.ok(Math.abs(middle) < 70, `${name}: ${late} ms after the kick`); console.log(`ok    ${name}: an instrument on the kick is at its brightest ${late.join(' ')} ms after it`); };
   const wave = rack.model.createLayer('dotlattice'); wave.links = [{ id: 'c', input: 'kick.count', target: 'clock.src', mode: 'modulate', amount: 1, low: 0, high: 1, attackMs: 0, releaseMs: 0, on: true, name: '' }];
-  await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor();
+  await mixInEdit(rack); await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor();
   await page.evaluate(layer => { const m = window.__studioTest.mix; m.setHands({ fader: 0 }); m.load({ ...window.__studioTest.studioDraft.get(), id: crypto.randomUUID(), name: 'Wave', layers: [layer] }, 0); }, wave);
   await rack.shot('mix'); await page.waitForTimeout(1000); await page.evaluate(() => window.__studioTest.mix.openOutput()); await page.waitForTimeout(6000);
   const mixed = rack.app.windows().find(w => w.url().includes('mix-output')); assert.ok(mixed, 'no Mix output'); await inTime('Mix on the wall', mixed); await page.evaluate(() => window.__studioTest.mix.closeOutput()); await page.waitForTimeout(800);

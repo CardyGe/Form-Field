@@ -36,6 +36,7 @@ export interface RailDeviceProps {
   /** How many of each show now: an effect may have room for its first column alone. */ shown: number; extra: number; face: boolean; picture?: Face; /** What it has besides sliders stands beside them already. */ besides?: boolean;
   /** What changes now slides. */ glide: boolean; open: boolean; all: boolean; /** The width of a column, and of the whole device. */ column: number; width: number; /** How many settings high the rack is, or will be once it has grown. */ high: number;
   selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean; carried: number | null;
+  /** What a screen puts before its columns, and how wide that is. */ lead?: { node: ReactNode; width: number };
   /** What it has besides sliders, drawn by its own panels. */ children: ReactNode; /** One of those is in use. */ optionsOn?: boolean;
   amount?: { d: ParameterDefinition; usual: number };
   pick?: { now: number; dialOf(key: string): number | null; choose(key: string): void }; /** What a hand has said to Vary about its settings. */ vary: VaryCells;
@@ -48,7 +49,7 @@ export const FACE = RAIL.least;
 const SOMETHING = 'input, button, select, textarea, p, img';
 
 export function RailDevice(props: RailDeviceProps) {
-  const { id, name, layer, sets, effect, columns, waiting, under = [], shown, extra, face, picture, besides = false, glide, open, all, column, width, high, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, vary, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onWide, onAssign, onGrab, onNudge, clock, onMenu } = props, timed = CLOCKS.find(([input]) => input === clock?.input);
+  const { id, name, layer, sets, effect, columns, waiting, under = [], shown, extra, face, picture, besides = false, glide, open, all, column, width, high, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, vary, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onWide, onAssign, onGrab, onNudge, clock, lead, onMenu } = props, timed = CLOCKS.find(([input]) => input === clock?.input);
   const defs = deviceDefinitions(layer, id), byKey = useMemo(() => new Map(defs.map(d => [d.key, d])), [layer.kind, defs.map(d => d.key).join()]), meridian = id === 'src' && layer.kind === 'meridian', src = id === 'src';
   const slots = useRef(new Map<string, HTMLElement>()), [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set());
   const slot = useCallback((key: string) => { let el = slots.current.get(key); if (!el) { el = document.createElement('div'); el.className = 'rl-slot'; slots.current.set(key, el); } return el; }, []);
@@ -136,7 +137,7 @@ export function RailDevice(props: RailDeviceProps) {
       {c.amount && amount && <RackKnobAmount d={amount.d} usual={amount.usual} value={value} name={name} held={held || (readOnly?.(amount.d) ?? false)} set={setAmount} animate={animate && (() => animate(amount.d.key))} onStart={onStart} onEnd={onEnd} />}
       {c.places.map(place)}
       {under[i]?.map(g => <div key={g.keys[0]} className="rl-under">{g.title && <h4>{g.title}</h4>}{g.keys.map(key => setting(key))}</div>)}</div>) }));
-  const free = width - 28 - here.length * column, each = all ? shareWidth(Math.max(0, free), rows.length, [...has ? [across] : [], ...picture ? [FACE] : []]) : column;
+  const free = width - 28 - (lead?.width ?? 0) - here.length * column, each = all ? shareWidth(Math.max(0, free), rows.length, [...has ? [across] : [], ...picture ? [FACE] : []]) : column;
   const waits = rows.map((c, i): Part => ({ key: `wait${i}`, draw: out => cell(`wait${i}`, <div className="rl-col rl-wait" inert={out} style={{ width: each }}>{c.map((g, j) => <div key={g.keys[0]}>{(g.title || j === 0) && <h4>{g.title}</h4>}{g.keys.map(key => setting(key))}</div>)}</div>) }));
   const panelWidth = beside ? column : meridian ? across : Math.max(across, id === 'layer' ? 0 : each), panelShown = has && (all || beside);
   // Menus the panel lends to the columns live in it, so only one of it is ever drawn. It stays while the device folds; going from everything to less, only its place does.
@@ -145,7 +146,7 @@ export function RailDevice(props: RailDeviceProps) {
   const faceWidth = Math.floor(all ? Math.max(each, FACE) : column);
   const pictured: Part[] = picture && (all || face) ? [{ key: 'face', draw: out => <div key="face" className="rl-col rl-face" inert={out} style={{ width: faceWidth, '--glass': picture.glass } as CSSProperties}><FaceView face={picture} layer={layer} device={id} w={faceWidth} h={Math.round(Math.min(236, faceWidth * (picture.wide ? .5 : 1.15)))} edit={edit} onStart={onStart} onEnd={onEnd} /></div> }] : [];
   const accent = accentOf(layer, id), row = Math.max(0, free) < 132, inAll = [...row ? mains : [], ...waits, panel, ...pictured];
-  const parts = useLeaving(!open ? [] : all ? [...row ? [] : mains, { key: 'all', draw: out => <Scroller key="all" leaving={out} width={row ? width - 28 : free}>{inAll.map(p => p.draw(out))}</Scroller> }] : [...mains, ...waits, panel, ...pictured], glide);
+  const parts = useLeaving(!open ? [] : all ? [...row ? [] : mains, { key: 'all', draw: out => <Scroller key="all" leaving={out} width={row ? free + here.length * column : free}>{inAll.map(p => p.draw(out))}</Scroller> }] : [...mains, ...waits, panel, ...pictured], glide);
 
   return <section data-device={id} className={`rl ${open ? all ? 'wide' : 'open' : 'strip'}${selected ? ' picked' : ''}${muted ? ' muted' : ''}${dimmed ? ' dimmed' : ''}${swapping ? ' swapping' : ''}${carried === null ? '' : ' carried'}${src ? ' src' : ''}${pick ? ' mapping' : ''}${vary.on ? ' limiting' : ''}`} aria-label={name}
     style={{ width, '--dev': accent, transform: carried === null ? undefined : `translateX(${carried}px)` } as CSSProperties}
@@ -160,7 +161,7 @@ export function RailDevice(props: RailDeviceProps) {
       {open && <button type="button" className="rl-dots" aria-label={`${name}: more`} aria-haspopup="menu" title="More" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); onMenu(box.left, box.top - 4); }}><Icon name="more" size={14} /></button>}
       {tools && <button type="button" className="rl-solo" aria-pressed={soloed} aria-label={`Solo ${name}`} title={`${soloTitle} · S`} onClick={tools.solo}>S</button>}
     </header>
-    {parts.length > 0 && <div className="rl-body">{parts}</div>}
+    {parts.length > 0 && <div className="rl-body">{lead?.node}{parts}</div>}
   </section>;
 }
 

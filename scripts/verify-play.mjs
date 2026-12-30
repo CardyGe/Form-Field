@@ -1,0 +1,164 @@
+// Play, in Mix, in the real app: what a hand does to a deck's effects, pads, lines, types and hold buttons, the master's bank, the
+// projector window, and what is still there after a restart. Run after a build, a part at a time: node scripts/verify-play.mjs hand|more|whole|output|kinds|pace, or fit <width>
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { openRack } from './rack-kit.mjs';
+
+const lists = JSON.parse(fs.readFileSync(new URL('../src/mix/board-lists.json', import.meta.url), 'utf8')), part = process.argv[2] ?? 'hand', name = `verify-play-${part}${process.argv[3] ?? ''}`, results = [];
+let r = await openRack(name, { midi: part === 'whole' }), { page } = r, failed = false;
+const check = async (name, run) => { try { await run(); results.push(`ok    ${name}`); } catch (e) { failed = true; await r.shot(`fail-${results.length}`).catch(() => {}); results.push(`FAIL  ${name}\n      ${String(e.stack).split('\n').slice(0, 7).join('\n      ')}`); } };
+const wait = ms => page.waitForTimeout(ms), mix = (fn, arg) => page.evaluate(fn, arg);
+const deck = (side = 0) => mix(side => { const m = window.__studioTest.mix, l = m.layerOf(side), b = m.board(side), h = m.hands(); return { params: l.params, seen: m.shown(side).params, rack: Object.keys(l.rack ?? {}), to: b.to, type: b.type, down: b.down, speed: b.speed, thrown: h.thrown ?? null, pads: h.pads, grip: h.grip, undo: m.get().canUndo, view: m.get().set.view }; }, side);
+const box = async sel => { const b = await page.locator(sel).first().boundingBox(); assert.ok(b, `${sel} is not there`); return b; };
+const at = async (sel, x = .5, y = .5) => { const b = await box(sel); return [b.x + b.width * x, b.y + b.height * y]; };
+/** Takes hold of something and moves it by this many pixels. */
+const pull = async (sel, dx, dy, { x = .5, y = .5, up = true } = {}) => { const [a, b] = await at(sel, x, y); await page.mouse.move(a, b); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(a + dx * i / 6, b + dy * i / 6); if (up) await page.mouse.up(); await wait(60); };
+const undo = async () => { await page.keyboard.press('Meta+z'); await wait(60); };
+/** A rough copy of a picture, and how far two are apart. */
+const look = (sel, win = page) => win.evaluate(sel => new Promise(done => requestAnimationFrame(() => { const c = new OffscreenCanvas(48, 27), g = c.getContext('2d'); g.drawImage(document.querySelector(sel), 0, 0, 48, 27); done([...g.getImageData(0, 0, 48, 27).data]); })), sel);
+const apart = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
+const ONE = '.mx-deck[data-deck="1"] .mx-picture canvas', place = (id, side = 1) => `.mx-deck[data-deck="${side}"] [data-effect="${id}"]`, near = (a, b, by = .03) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
+const until = async (read, want, ms = 9000) => { const end = Date.now() + ms; let last; do { last = await read(); if (want(last)) return last; await wait(60); } while (Date.now() < end); throw new Error(`never happened; last ${JSON.stringify(last)?.slice(0, 300)}`); };
+const open = async () => { await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(2500); };
+const still = () => mix(() => { const m = window.__studioTest.mix; m.setSpeed(0, -.5); });
+
+try {
+  await r.size(1512, 900); await open();
+  if (part === 'hand') {
+    await check('it opens in Play: effects ready at nothing under each deck, two devices along the foot, and nothing to undo', async () => {
+      const [one, two] = [await deck(0), await deck(1)]; assert.equal(one.view, 'play'); assert.equal(two.rack.length, 7); assert.equal(one.undo, false);
+      assert.equal(await page.locator('.mx-deck [data-effect]').count(), 14); assert.equal(await page.locator('.pl-foot > .rl').count(), 2); assert.equal(await page.locator('.pl-master').count(), 8);
+    });
+    await check('an effect pulled up comes in, across changes it, and the whole pull is one step of Undo', async () => {
+      const was = await deck(); await pull(`${place('mirror')} .pl-lift`, 40, -40, { y: .9 }); const now = await deck();
+      assert.ok(now.params.kaleidoMix > .2 || Object.keys(now.params).some(k => now.params[k] !== was.params[k]), 'it is in'); assert.ok(Math.abs(now.to['mirror.0'] ?? now.to['mirror.1'] ?? 0) > .1, JSON.stringify(now.to));
+      assert.equal(await page.locator('.pl-foot > .rl').nth(1).getAttribute('data-device'), 'mirror', 'it is along the foot'); await undo(); const back = await deck(); assert.deepEqual(back.params, was.params); assert.deepEqual(back.to, {});
+      await page.keyboard.press('Shift+Meta+z'); await wait(60); assert.deepEqual((await deck()).to, now.to); assert.deepEqual((await deck()).params, now.params);
+    });
+    await check('a press alone changes nothing; a double-click takes it out and brings it back at the same amount; Esc puts a pull back', async () => {
+      const lift = `${place('mirror')} .pl-lift`, share = () => page.locator(lift).getAttribute('aria-valuenow').then(Number), was = await share(); await page.locator(lift).click(); assert.equal(await share(), was); await wait(500);
+      await page.locator(lift).dblclick(); await wait(80); assert.equal(await share(), 0); await wait(500); await page.locator(lift).dblclick(); await wait(80); assert.equal(await share(), was); await wait(500);
+      await pull(lift, 0, -25, { up: false }); assert.notEqual(await share(), was); await page.keyboard.press('Escape'); await wait(60); await page.mouse.up(); assert.equal(await share(), was);
+    });
+    await check('a hold button works while it is held, on an effect that is out too, and leaves nothing behind', async () => {
+      await still(); await wait(700); const was = await deck(), before = await look(ONE); const [x, y] = await at(`${place('chrome')} .pl-hit`); await page.mouse.move(x, y); await page.mouse.down(); await wait(500);
+      assert.deepEqual((await deck()).down, ['chrome.0']); const held = await look(ONE); assert.ok(apart(before, held) > 4, `the picture moved by ${apart(before, held)}`); await page.mouse.up(); await wait(1200);
+      const after = await deck(); assert.deepEqual(after.down, []); assert.deepEqual(after.params, was.params); assert.ok(apart(before, await look(ONE)) < 2, `${apart(before, await look(ONE))} left`);
+    });
+    await check('a hold lets go when the window loses the hand, when another look comes, and when Mix is left', async () => {
+      const [x, y] = await at(`${place('chrome')} .pl-hit`), down = async () => { await page.mouse.move(x, y); await page.mouse.down(); await wait(60); assert.equal((await deck()).down.length, 1); }, gone = async why => { await wait(120); assert.deepEqual((await deck()).down, [], why); await page.mouse.up(); };
+      await down(); await mix(() => window.dispatchEvent(new Event('blur'))); await gone('blur'); await down(); await page.keyboard.press('Meta+1'); await gone('left'); await open();
+      await down(); await mix(() => { const m = window.__studioTest.mix; m.load(m.get().set.decks[1], 0); }); await gone('another look'); await undo();
+    });
+    await check('a pad goes where it is pressed, follows the finger, and goes home on a double-click', async () => {
+      const pad = '.pl-foot .pl-pad'; await pull(pad, 60, -30, { x: .7, y: .3 }); const now = await deck(); assert.ok(Object.keys(now.to).filter(k => k.startsWith('src.')).length >= 1, JSON.stringify(now.to)); assert.notDeepEqual(now.seen, now.params);
+      await wait(400); await page.locator(pad).first().dblclick(); await wait(100); assert.deepEqual(Object.keys((await deck()).to).filter(k => k.startsWith('src.')), []);
+    });
+    await check('a line pulls from where it is, a type changes the look, and Back to look takes both home', async () => {
+      const was = await deck(); await pull('.pl-foot .pl-line', 60, 0); assert.equal(Object.keys((await deck()).to).length, Object.keys(was.to).length + 1);
+      const types = page.locator('.pl-foot .pl-types button[aria-pressed="false"]'); if (await types.count()) { await types.first().click(); await wait(80); assert.equal(Object.keys((await deck()).type).length, 1); }
+      await page.getByRole('button', { name: 'Back to look' }).click(); await wait(80); const now = await deck(); assert.deepEqual([now.to, now.type, now.speed], [{}, {}, 0]); assert.deepEqual(now.params, was.params); assert.ok(await page.getByRole('button', { name: 'Back to look' }).isDisabled());
+    });
+    await check('Speed: still a quarter up, backwards at the bottom', async () => {
+      await still(); await wait(500); const a = await look(ONE); await wait(500); assert.ok(apart(a, await look(ONE)) < .5, `it moves: ${apart(a, await look(ONE))}`);
+      const phase = () => mix(() => window.__studioTest.mix.phases[0]); await mix(() => window.__studioTest.mix.setSpeed(0, -1)); await wait(500); const p = await phase(); await wait(300); const q = await phase(); assert.ok(q < p || q - p > 5, `${p} then ${q}`);
+      await page.locator('.mx-deck[data-deck="1"] .mx-eq .rk-dial').last().dblclick(); await wait(80); assert.equal((await deck()).speed, 0);
+    });
+  }
+  if (part === 'more') {
+    await check('Keep makes it the look, and going to Edit does too: the picture stays as it is', async () => {
+      await still(); await pull('.pl-foot .pl-pad', 40, 20, { x: .75, y: .3 }); await wait(900); const seen = (await deck()).seen, before = await look(ONE); await page.getByRole('button', { name: 'Keep' }).click(); await wait(400); let now = await deck(); assert.deepEqual(now.params, seen); assert.deepEqual(now.to, {}); assert.ok(apart(before, await look(ONE)) < .6, `kept: ${apart(before, await look(ONE))}`);
+      await pull('.pl-foot .pl-pad', -80, 0, { x: .7, y: .5 }); await wait(500); const again = (await deck()).seen; await page.getByRole('button', { name: 'Edit', exact: true }).click(); await wait(500); now = await deck(); assert.deepEqual(now.params, again); assert.equal(now.view, 'edit'); assert.equal(await page.locator('.pl-foot').count(), 0); assert.ok(await page.locator('#device-rack [data-device]').count() > 4);
+      await page.getByRole('button', { name: 'Play', exact: true }).click(); await wait(500); assert.equal(await page.locator('.pl-foot > .rl').count(), 2);
+    });
+    await check('a master effect is thrown in while it is pressed; pulled up it stays; a double-click takes it out', async () => {
+      const pad = '.pl-master[aria-label^="Chrome"]', [x, y] = await at(pad); await page.mouse.move(x, y); await page.mouse.down(); await wait(80); assert.equal((await deck()).thrown, 'chrome'); await page.mouse.up(); await wait(80); let now = await deck(); assert.equal(now.thrown, null); assert.ok(!(now.pads.chrome > 0));
+      await pull(pad, 0, -30, { y: .8 }); now = await deck(); assert.ok(now.pads.chrome > .2 && now.grip === 1, JSON.stringify([now.pads, now.grip])); await wait(400); await page.locator(pad).dblclick(); await wait(80); now = await deck(); assert.ok(!now.pads.chrome); assert.equal(now.grip, 0); assert.equal(now.thrown, null);
+    });
+    await check('right-click: turn on, back to look, replace from the library, remove', async () => {
+      const menu = async (id, name) => { await page.locator(`${place(id)} header`).click({ button: 'right' }); await page.getByRole('menuitem', { name, exact: true }).click(); await wait(120); };
+      await menu('chrome', 'Turn on'); assert.ok(Number(await page.locator(`${place('chrome')} .pl-lift`).getAttribute('aria-valuenow')) > 20); await menu('shatter', 'Remove'); assert.ok(!(await deck()).rack.includes('shatter')); assert.equal(await page.locator(place('shatter')).count(), 0);
+      await menu('laser', 'Replace'); await page.locator('.lib-search input').first().fill('polar'); await wait(200); await page.locator('aside.lib .fx-add').first().click(); await wait(200); const now = await deck(); assert.ok(now.rack.includes('polar') && !now.rack.includes('laser'), now.rack.join()); await page.locator('.lib-search input').first().fill('');
+    });
+    await check('an effect carried from the library lands on the deck it is dropped on', async () => {
+      await page.locator('aside.lib').getByRole('button', { name: 'Effects', exact: true }).click(); await wait(200); const was = (await deck(1)).rack, tile = page.locator('aside.lib .fx-add:not([disabled])').nth(1), b = await tile.boundingBox(), [x, y] = await at('.mx-deck[data-deck="2"] .mx-knobs');
+      await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); await page.mouse.move(b.x + 24, b.y + 60, { steps: 4 }); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); await wait(200); const now = await deck(1); assert.equal(now.rack.length, was.length + 1); assert.equal((await mix(() => window.__studioTest.mix.get().part)), 1);
+    });
+    await check('it all works from the keyboard', async () => {
+      await page.keyboard.press('1'); await wait(100); const lift = page.locator(`${place('mirror')} .pl-lift`); await lift.focus(); const was = Number(await lift.getAttribute('aria-valuenow')); await page.keyboard.press('ArrowUp'); await wait(60); assert.ok(Number(await lift.getAttribute('aria-valuenow')) > was);
+      await page.locator('.pl-foot .pl-line').first().focus(); await page.keyboard.press('ArrowRight'); await wait(60); assert.ok(Object.keys((await deck()).to).length); await page.locator('.pl-foot .pl-pad').first().focus(); await page.keyboard.press('ArrowUp'); await wait(60);
+      await page.locator('.pl-foot .pl-hit').first().focus(); await page.keyboard.down('Enter'); await wait(80); assert.equal((await deck()).down.length, 1); await page.keyboard.up('Enter'); await wait(60); assert.equal((await deck()).down.length, 0);
+    });
+  }
+  if (part === 'whole') {
+    const send = (...bytes) => mix(b => window.__port.onmidimessage?.({ data: Uint8Array.from(b), timeStamp: performance.now() }), bytes);
+    await check('the arrow opens every setting beside the pads and the hold buttons, and closes again', async () => {
+      await page.locator('.pl-foot [data-device="src"] .rk-more').click(); await wait(400); assert.equal(await page.locator('#device-rack .pl-beside .pl-pad').count(), 1); assert.ok(await page.locator('#device-rack .pl-beside .pl-hit').count() >= 1); assert.ok(await page.locator('#device-rack [data-device="src"] .rl-row').count() > 15); await r.shot('whole-src');
+      await page.keyboard.press('Escape'); await wait(300); assert.equal(await page.locator('.pl-foot > .rl').count(), 2); await page.locator('.pl-foot .rk-name').nth(1).click(); await wait(400); assert.equal(await page.locator('#device-rack > .rl-effects .rl').count(), 1); await r.shot('whole-effect'); await page.locator('#device-rack .rk-more').first().click(); await wait(300); assert.equal(await page.locator('.pl-foot > .rl').count(), 2);
+    });
+    await check('opened, a setting shows what is seen, and a hand on it takes over without a jump', async () => {
+      await page.locator('.pl-foot [data-device="src"] .rk-more').click(); await wait(300); await still(); await pull('.pl-beside .pl-pad', 30, -20, { x: .8, y: .25 }); await wait(700); const was = await deck(), moved = Object.keys(was.seen).filter(k => was.seen[k] !== was.params[k]); assert.ok(moved.length, 'the pad moved something');
+      const key = await mix(keys => keys.find(k => document.querySelector(`#device-rack [data-key="${k}"] input[type="range"]`)), moved); assert.ok(key, moved.join()); const slider = page.locator(`#device-rack [data-key="${key}"] input[type="range"]`).first(); near(Number(await slider.inputValue()), was.seen[key], 1e-2 + Math.abs(was.seen[key]) * .01);
+      const before = await look(ONE); await slider.focus(); await page.keyboard.press('ArrowLeft'); await wait(500); const now = await deck(); for (const k of moved) if (k !== key) near(now.seen[k], was.seen[k], 1e-6); assert.notEqual(now.seen[key], was.seen[key]); assert.ok(apart(before, await look(ONE)) < 9, `${apart(before, await look(ONE))}`);
+      await page.keyboard.press('Escape'); await wait(200);
+    });
+    await check('a knob of the MIDImix on a setting the board holds moves the picture', async () => {
+      const slots = await mix(() => window.__studioTest.mix && [...document.querySelectorAll('.pl-foot')].length); assert.ok(slots); await page.keyboard.press('Meta+z'); await pull('.pl-foot .pl-pad', 40, 0, { x: .8, y: .3 }); const was = await deck(), cc = [16, 20, 24, 28, 46, 50, 54, 58];
+      let hit = null; for (const c of cc) { for (const v of [10, 40, 64, 90, 120]) await send(0xb0, c, v); await wait(200); const now = await deck(), key = Object.keys(now.seen).find(k => now.seen[k] !== was.seen[k]); if (key) { hit = [c, key]; assert.equal(now.seen[key], now.params[key], 'the knob is not masked'); break; } } assert.ok(hit, 'no knob moved anything'); console.log(`      cc ${hit[0]} moved ${hit[1]}`);
+    });
+  }
+  if (part === 'output') {
+    await mix(() => { const m = window.__studioTest.mix; m.setQuality(1080); m.setSpeed(0, -.5); return m.openOutput(); }); const end = Date.now() + 10000; let win; while (!win && Date.now() < end) { win = r.app.windows().find(w => w.url().includes('mix-output')); await wait(100); } assert.ok(win, 'no output window'); await wait(4000);
+    const out = () => look('canvas', win), changes = async (name, act, back) => { const a = await out(); await act(); await wait(900); const b = await out(); assert.ok(apart(a, b) > 2, `${name} does not reach the output: ${apart(a, b)}`); if (back) { await back(); await wait(1500); const c = await out(); assert.ok(apart(a, c) < 2.5, `${name} leaves ${apart(a, c)}`); } };
+    await check('a pad, a hold, a type and a throw all reach the output, and all go back', async () => {
+      const [x, y] = await at(`${place('chrome')} .pl-hit`); await changes('hold', async () => { await page.mouse.move(x, y); await page.mouse.down(); }, () => page.mouse.up());
+      await changes('pad', () => pull('.pl-foot .pl-pad', 20, -20, { x: .85, y: .2 }), () => page.locator('.pl-foot .pl-pad').first().dblclick());
+      const [u, v] = await at('.pl-master[aria-label^="Chrome"]'); await changes('throw', async () => { await page.mouse.move(u, v); await page.mouse.down(); }, () => page.mouse.up());
+    });
+    await check('Keep changes nothing in the output, from one frame to the next', async () => {
+      await pull('.pl-foot .pl-pad', 20, -20, { x: .85, y: .2 }); await wait(1200); const worst = win.evaluate(() => new Promise(done => { const c = new OffscreenCanvas(48, 27), g = c.getContext('2d', { willReadFrequently: true }), el = document.querySelector('canvas'); let last = null, worst = 0, n = 0; const step = () => { g.drawImage(el, 0, 0, 48, 27); const d = g.getImageData(0, 0, 48, 27).data; if (last) { let s = 0; for (let i = 0; i < d.length; i++) s += Math.abs(d[i] - last[i]); worst = Math.max(worst, s / d.length); } last = d; if (++n < 90) requestAnimationFrame(step); else done(worst); }; requestAnimationFrame(step); }));
+      await wait(200); await page.getByRole('button', { name: 'Keep' }).click(); const most = await worst; assert.ok(most < 1, `a frame jumped by ${most}`);
+    });
+    await check('Speed reaches it: still, then moving', async () => {
+      const a = await out(); await wait(600); assert.ok(apart(a, await out()) < .6, 'still'); await mix(() => window.__studioTest.mix.setSpeed(0, .6)); await wait(900); assert.ok(apart(a, await out()) > 1, 'moving');
+    });
+    await check('closing the output leaves the controls where they are', async () => { const was = await deck(); await mix(() => window.__studioTest.mix.closeOutput()); await wait(1500); const now = await deck(); assert.deepEqual([now.to, now.speed], [was.to, was.speed]); });
+    await check('after a restart: Play again, the looks as they were, nothing held', async () => {
+      await mix(() => window.__studioTest.mix.save()); const was = await deck(); await r.app.close(); r = await openRack(name, { keep: true }); page = r.page; await r.size(1512, 900); await open(); const now = await deck(); assert.deepEqual([now.to, now.type, now.down, now.speed, now.view], [{}, {}, [], 0, 'play']); assert.deepEqual(now.rack, was.rack); assert.deepEqual(now.params, was.params);
+    });
+  }
+  if (part === 'fit') {
+    /** Names that are cut, and controls outside their own box or the window. */
+    const faults = () => mix(() => { const out = [], seen = el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+      for (const el of document.querySelectorAll('.pl-fx > header > span, .pl-hit, .pl-types button, .pl-master > em, .pl-line > label, .pl-line > output, .pl-pad > em, .pl-foot .rk-name span, .cam-bar button, .pl-type output')) if (seen(el) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth) out.push(`cut: ${el.textContent}`);
+      for (const line of document.querySelectorAll('.pl-line')) { const [a, b] = [...line.children].map(c => c.getBoundingClientRect()); if (a.right > b.left + 1) out.push(`meets its number: ${line.textContent}`); }
+      for (const el of document.querySelectorAll('.pl-foot *, .mx-deck *, .mx-centre *, .cam-bar > *')) { const b = el.getBoundingClientRect(), card = el.closest('.pl-dev, .mx-deck, .mx-centre, .ws-toolbar')?.getBoundingClientRect(); if (b.width && card && !el.closest('svg, .rl-track, .pl-shot, .pl-glass, .mx-slot, .mx-vol') && (b.right > card.right + 1.5 || b.bottom > card.bottom + 1.5)) out.push(`outside: ${el.className || el.tagName} ${el.textContent.slice(0, 20)}`); }
+      return [...new Set(out)]; });
+    const all = Object.keys(lists).filter(k => !k.startsWith('src:'));
+    for (const [w, h] of [[1920, 1080], [1512, 900], [1440, 820], [1280, 720]].filter(([w]) => !process.argv[3] || w === Number(process.argv[3]))) await check(`${w} × ${h}: every effect in its place and in the foot, nothing cut`, async () => {
+      await r.size(w, h); await wait(300); const bad = new Set(); for (let i = 0; i < all.length; i += 8) {
+        await mix(ids => { const m = window.__studioTest.mix; m.setView('play'); m.editDeck(0, l => ({ ...l, rack: Object.fromEntries(ids.map(id => [id, {}])), order: undefined })); }, all.slice(i, i + 8)); await wait(120);
+        for (const f of await faults()) bad.add(f); for (const id of all.slice(i, i + 8)) { await page.locator(`${place(id)} header`).click().catch(() => bad.add(`no place: ${id}`)); await wait(40); for (const f of await faults()) bad.add(`${id}: ${f}`); } }
+      await r.shot(`fit-${w}`); assert.equal([...bad].slice(0, 40).join(' | '), '');
+    });
+  }
+  if (part === 'kinds') {
+    const kinds = Object.keys(lists).filter(k => k.startsWith('src:')).map(k => k.slice(4));
+    await check('every instrument along the foot, nothing cut, at 1280 and 1512', async () => { const bad = []; for (const kind of kinds) { const layer = r.model.createLayer(kind); await mix(layer => { const m = window.__studioTest.mix, d = m.get().set.decks[1]; m.load({ ...d, layers: [layer] }, 0); }, layer); for (const w of [1280, 1512]) { await r.size(w, w === 1280 ? 720 : 900); await wait(60);
+      for (const f of await mix(() => [...document.querySelectorAll('.pl-foot [data-device="src"] :is(.pl-hit, .pl-types button, .pl-line > label, .pl-line > output, .pl-pad > em, .pl-type output)')].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent).concat([...document.querySelectorAll('.pl-foot .pl-side')].filter(el => el.scrollHeight > el.clientHeight + 1).map(el => `too tall by ${el.scrollHeight - el.clientHeight}`)))) bad.push(`${kind} ${w}: ${f}`); if (kind === 'louvre') await r.shot(`louvre-${w}`); } } assert.equal(bad.join(' | '), ''); });
+  }
+  if (part === 'pace') {
+    const count = (win, ms) => win.evaluate(ms => new Promise(done => { const from = performance.now(), gaps = []; let last = from; const step = now => { gaps.push(now - last); last = now; if (now - from < ms) requestAnimationFrame(step); else done({ fps: Math.round(gaps.length * 1000 / (now - from)), worst: Math.round(Math.max(...gaps.slice(1))), late: gaps.filter(g => g > 30).length }); }; requestAnimationFrame(step); }), ms);
+    const shares = async () => { const s = await r.app.windows().find(w => w.url().includes('mix-output')).evaluate(() => window.__studioTest.mixShares()); console.log(`      drawn at ${s.map(x => `${Math.round(x.scale * 100)} %${x.every > 1 ? `, every ${x.every}` : ''}`).join(' and ')}`); }, show = (name, n) => console.log(`      ${name}: ${n.fps} fps, worst gap ${n.worst} ms, ${n.late} over 30 ms`);
+    await wait(2500); show('at rest', await count(page, 4000));
+    const play = async ms => { const [x, y] = await at('.pl-foot .pl-pad', .5, .5), b = await box('.pl-foot .pl-pad'), end = Date.now() + ms; await page.mouse.move(x, y); await page.mouse.down(); for (let i = 0; Date.now() < end; i++) await page.mouse.move(x + Math.cos(i / 9) * b.width * .4, y + Math.sin(i / 7) * b.height * .4); await page.mouse.up(); };
+    { const n = count(page, 5000); await play(5000); show('a pad played', await n); }
+    for (const side of [1, 2]) for (const el of await page.locator(`.mx-deck[data-deck="${side}"] .pl-lift`).all()) { const b = await el.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height * .9); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + b.height * .4, { steps: 3 }); await page.mouse.up(); }
+    await mix(() => window.__studioTest.mix.setHands({ fader: .5 })); await wait(4000); await r.shot('seven-up'); { const n = count(page, 5000); await play(5000); show('seven effects up on both decks, both seen, a pad played', await n); }
+    await mix(() => window.__studioTest.mix.openOutput()); await wait(6000); const win = r.app.windows().find(w => w.url().includes('mix-output'));
+    { const n = count(win, 6000), own = count(page, 6000); await play(5500); show('the output at 1080, the same', await n); await shares(); show('the controls then', await own); }
+    await mix(() => window.__studioTest.mix.setHands({ fader: 0 })); await wait(3000); { const n = count(win, 5000); await play(4500); show('the output, one deck seen', await n); await shares(); }
+  }
+  assert.deepEqual(r.errors, []);
+} catch (e) { failed = true; await r.shot('fail').catch(() => {}); results.push(`FAIL  ${String(e.stack).slice(0, 900)}`); }
+console.log(results.join('\n')); await r.app.close(); process.exit(failed ? 1 : 0);

@@ -1,6 +1,6 @@
 /** A setting that goes in steps (a count, a choice, bars) melts into its next step while it plays, on every screen, and changes at once when paused. node scripts/verify-steps.mjs */
 import assert from 'node:assert/strict';
-import { openRack } from './rack-kit.mjs';
+import { mixInEdit, openRack } from './rack-kit.mjs';
 
 const r = await openRack('steps'), { page } = r; let failed = false;
 const check = async (name, run) => { try { await run(); console.log(`ok    ${name}`); } catch (e) { failed = true; await r.shot('fail').catch(() => {}); console.log(`FAIL  ${name}\n      ${String(e.message).split('\n').slice(0, 4).join(' | ')}`); } };
@@ -25,7 +25,7 @@ try {
     assert.ok(f.whole > 3); assert.ok(f.largest > .9, `${f.largest}`); await page.getByRole('button', { name: 'Play', exact: true }).first().click();
   });
   await check('Mix: a deck, as the room sees it', async () => {
-    await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await page.evaluate(() => { const t = window.__studioTest; t.mix.load(t.studioDraft.get(), 0); t.mix.setHands({ fader: 0 }); }); await page.waitForTimeout(2500);
+    await mixInEdit(r); await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await page.evaluate(() => { const t = window.__studioTest; t.mix.load(t.studioDraft.get(), 0); t.mix.setHands({ fader: 0 }); }); await page.waitForTimeout(2500);
     melts(await film(page, '.mx-program canvas', { on: 'mix', params: { danceCrew: 4 } }));
   });
   await check('Map: a shape on the stage', async () => {

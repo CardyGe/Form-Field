@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { openRack } from './rack-kit.mjs';
+import { mixInEdit, openRack } from './rack-kit.mjs';
 
 let r = await openRack('verify-mix', { midi: true }), { page } = r, failed = false; const results = [];
 const check = async (name, run) => { try { await run(); results.push(`ok    ${name}`); } catch (e) { failed = true; await r.shot(`fail-${results.length}`).catch(() => {}); results.push(`FAIL  ${name}\n      ${String(e.stack).split('\n').slice(0, 6).join('\n      ')}`); } console.log(results.at(-1)); };
@@ -19,7 +19,7 @@ const offDeck = (deck = 0) => page.evaluate(n => new Promise(done => requestAnim
 const closeAll = () => mix(() => window.__studioTest.mix.closeOutput());
 
 try {
-  await r.size(1512, 900); await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(2500);
+  await r.size(1512, 900); await mixInEdit(r); await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(2500);
   await check('it opens on deck 1 with a look on both decks and the effects let go', async () => {
     assert.deepEqual(await names(), ['Bloom', 'Amber']); assert.deepEqual(await hands(), { fader: 0, levels: [1, 1], eq: [[.5, .5, .5], [.5, .5, .5]], grip: 0, pads: {} });
     assert.ok((await look(page, '.mx-program canvas')).mean > 3); assert.ok(await offDeck() < 6, 'the mix is deck 1');

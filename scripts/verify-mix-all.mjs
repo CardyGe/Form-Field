@@ -1,6 +1,6 @@
 // Every instrument on a deck and every effect in Mix's bank, drawn in the real app: a look comes up without a fault, an effect takes
 // hold of the mix, and let go it leaves no trace. Run after a build: node scripts/verify-mix-all.mjs [looks|effects] [part/parts]
-import { openRack } from './rack-kit.mjs';
+import { mixInEdit, openRack } from './rack-kit.mjs';
 const [what = 'looks', slice = '1/1'] = process.argv.slice(2), [part, parts] = slice.split('/').map(Number), mine = list => list.filter((_, i) => i % parts === part - 1);
 const r = await openRack(`verify-mix-all-${what}-${part}`), { page, model } = r, wait = ms => page.waitForTimeout(ms), bad = [], hands = h => page.evaluate(h => window.__studioTest.mix.setHands(h), h);
 /** The mix's light, and how far it is from deck 1's own picture on the same frame, 0 to 255. */
@@ -9,7 +9,7 @@ const see = () => page.evaluate(() => new Promise(done => requestAnimationFrame(
 const until = async (want, ms) => { const end = Date.now() + ms; let last; do { last = await see(); if (want(last)) break; await wait(100); } while (Date.now() < end); return last; };
 const say = (ok, name, seen) => { if (!ok) bad.push(name); console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}  ${Object.entries(seen).map(([k, v]) => `${k} ${typeof v === 'number' ? v.toFixed(1) : v}`).join('  ')}`); };
 try {
-  await r.size(1280, 720); await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(1500);
+  await r.size(1280, 720); await mixInEdit(r); await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(1500);
   if (what === 'looks') for (const kind of mine(Object.keys(model.KIND_LABELS).filter(k => !['image', 'video'].includes(k)))) {
     // Its own effects off: only the instrument is asked about here.
     await page.evaluate(layer => { const m = window.__studioTest.mix; m.load({ ...window.__studioTest.studioDraft.get(), id: crypto.randomUUID(), name: layer.kind, layers: [layer] }, 0); }, model.createLayer(kind));

@@ -39,6 +39,13 @@ export async function openRack(name, { midi = false, motion = false, entry = roo
   const layer = () => page.evaluate(() => window.__studioTest.studioDraft.get().layers.at(-1));
   return { app, page, out, userData, model, errors, size, look, layer, shot: file => page.screenshot({ path: path.join(out, `${file}.png`) }) };
 }
+/** Mix as Edit has it, the decks without the effects Play makes ready, and nothing of that in Undo. Before Mix is opened. */
+export async function mixInEdit({ page, model }) {
+  await page.waitForFunction(() => window.__studioTest.mix.get().loaded);
+  const decks = await page.evaluate(() => window.__studioTest.mix.get().set.decks);
+  for (const deck of decks) deck.layers = deck.layers.map(l => model.finishRackEffects(l, model.visibleParameterDefinitions(l)).reduce((l, e) => { const a = model.finishAmount(e); return a && !l.params[a.key] ? model.removeFinishEffect(l, e, model.visibleParameterDefinitions(l)) : l; }, l));
+  await page.evaluate(decks => window.__studioTest.mix.put({ decks, view: 'edit' }), decks);
+}
 /** Opens a device in the rack along the foot, on any screen. `all`: with its every setting. */
 export async function openDevice(page, id, { all = false } = {}) {
   const device = page.locator(`#device-rack [data-device="${id}"]`);
