@@ -53,7 +53,7 @@ export function Slider({ label, short, value, min, max, step, reset, unit = '', 
     : <SliderValue label={label} text={units.show(value)} parse={units.parse} disabled={disabled} onChange={onChange} />}</span>
     <input aria-label={label} title={`${label} · double-click to reset${react ? ' · right-click to link' : ''}`} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
       style={{ '--from': `${Math.min(middle, at)}%`, '--to': `${Math.max(middle, at)}%` } as CSSProperties} /></div>;
-  return react ? <div className="live-react-field" onContextMenu={e => askSetting(e, { key: label, label })}>{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
+  return react ? <div className="live-react-field" onContextMenu={e => askSetting(e, { key: label, label }, null, { link: react.onStop })}>{field}<ReactTo label={label} {...react} disabled={disabled || react.disabled} /></div> : field;
 }
 
 /** A tick-box row: one line. The help sentence is kept for the status line (data-help) and for Map's card, which shows it. */

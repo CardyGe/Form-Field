@@ -22,6 +22,7 @@ export interface SoundRowsApi {
   blocked: (key: string) => boolean;
   link: (key: string) => Link | undefined;
   toggle: (key: string) => void;
+  off: (key: string) => void;
   /** Where the link has moved the setting in the picture now. */
   value: (key: string) => number | undefined;
   strip: ReactNode;

@@ -30,15 +30,15 @@ export function askKnobPin(e: MouseEvent, api: KnobPinApi, { key, label }: { key
   change({ x: e.clientX, y: e.clientY, label, key, api, own: [] });
 }
 /** A setting's bar: its buttons are not drawn over it, where they would be in the way of a drag, so the menu presses them. */
-export function askSetting(e: MouseEvent<HTMLElement>, d: { key: string; label: string }, api: KnobPinApi | null = null): void {
+export function askSetting(e: MouseEvent<HTMLElement>, d: { key: string; label: string }, api: KnobPinApi | null = null, /** What takes each of them off. */ off: { motion?(): void; sound?(): void; link?(): void } = {}): void {
   const bar = e.currentTarget, own: MenuEntry[] = [];
-  const add = (label: string, selector: string, on: string) => {
+  const add = (label: string, selector: string, on: string, onUntick?: () => void) => {
     const button = bar.querySelector<HTMLElement>(selector);
-    if (button) own.push({ kind: 'item', label, checked: button.matches(on), disabled: button.matches(':disabled, .disabled'), title: button.title, onSelect: () => { button.focus(); button.click(); } }); // focused, so Escape closes what it opened
+    if (button) own.push({ kind: 'item', label, checked: button.matches(on), disabled: button.matches(':disabled, .disabled'), title: button.title, onSelect: () => { button.focus(); button.click(); }, onUntick }); // focused, so Escape closes what it opened
   };
-  add('Animate', '.mod-button', '.active');
-  add('Link to sound', '.sound-button', '.active');
-  add('Link to sound, beat or MIDI…', '.param-link-button, .react-to > summary, .react-to.disabled', '.on, .on > *');
+  add('Animate', '.mod-button', '.active', off.motion);
+  add('Link to sound', '.sound-button', '.active', off.sound);
+  add('Link to sound, beat or MIDI…', '.param-link-button, .react-to > summary, .react-to.disabled', '.on, .on > *', off.link);
   const reset = bar.querySelector<HTMLButtonElement>('.parameter-reset'), line = bar.querySelector<HTMLInputElement>('input[type="range"]');
   if (reset || line) own.push({ kind: 'item', label: 'Reset', disabled: reset?.disabled || line?.disabled, onSelect: () => reset ? reset.click() : line!.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true })) });
   if (!own.length && !api) return;

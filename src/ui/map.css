@@ -27,6 +27,10 @@
 .map-menu > button.danger:not(:disabled) { color: var(--ff-live); }
 .map-menu kbd { font: inherit; font-size: 11px; color: var(--muted); }
 .map-menu-check { display: inline-block; width: 16px; color: var(--accent); }
+/* A tick to press by itself: the whole start of the line, as tall as the line. */
+.map-menu-check.off { position: relative; }
+.map-menu-check.off::after { content: ''; position: absolute; inset: -6px 0 -6px -10px; border-radius: 4px; }
+.map-menu-check.off:hover { color: var(--ink); }
 .map-menu hr { margin: 4px 2px; border: 0; border-top: 1px solid var(--line); }
 .map-menu-swatches { display: flex; gap: 6px; padding: 6px 10px; }
 .map-menu-swatches button { width: 18px; height: 18px; padding: 0; border: 1px solid var(--ff-line2); border-radius: 3px; }

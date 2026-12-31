@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 /** One line of a right-click menu. */
 export type MenuEntry =
-  | { kind: 'item'; label: string; shortcut?: string; disabled?: boolean; danger?: boolean; checked?: boolean; /** Hover help, such as why the item is off. */ title?: string; onSelect: () => void }
+  | { kind: 'item'; label: string; shortcut?: string; disabled?: boolean; danger?: boolean; checked?: boolean; /** Hover help, such as why the item is off. */ title?: string; onSelect: () => void; /** The line opens something, and its tick by itself takes that off. */ onUntick?: () => void }
   | { kind: 'separator' }
   | { kind: 'swatches'; label: string; colours: string[]; current: string | null; disabled?: boolean; onPick: (colour: string) => void };
 
@@ -65,8 +65,8 @@ export default function MapMenu({ x, y, entries, label, className, onClose }: { 
           aria-label={`${entry.label} ${colour}`} title={colour} disabled={entry.disabled} style={{ background: colour }} onClick={() => choose(() => entry.onPick(colour))} />)}
       </div>;
       return <button key={i} type="button" role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={entry.checked}
-        className={entry.danger ? 'danger' : ''} disabled={entry.disabled} title={entry.title} onClick={() => choose(entry.onSelect)}>
-        <span>{ticks && <span className="map-menu-check" aria-hidden>{entry.checked ? '✓' : ''}</span>}{entry.label}</span>
+        className={entry.danger ? 'danger' : ''} disabled={entry.disabled} title={entry.title} onClick={e => choose(entry.checked && entry.onUntick && (e.target as Element).closest('.map-menu-check') ? entry.onUntick : entry.onSelect)}>
+        <span>{ticks && <span className={`map-menu-check${entry.checked && entry.onUntick ? ' off' : ''}`} title={entry.checked && entry.onUntick ? 'Turn off' : undefined} aria-hidden>{entry.checked ? '✓' : ''}</span>}{entry.label}</span>
         {entry.shortcut && <kbd>{entry.shortcut}</kbd>}
       </button>;
     })}

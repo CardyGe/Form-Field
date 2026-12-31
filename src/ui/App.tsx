@@ -912,7 +912,7 @@ export default function App() {
   const motionLabel = (key: string) => isHandTarget(key) && selected ? handName(selected, handOf(key)) : allDefinitions.find(d => d.key === key)?.label ?? { opacity: 'Opacity', 'transform.x': 'Horizontal', 'transform.y': 'Vertical', 'transform.scale': 'Size', 'transform.rotation': 'Rotation' }[key] ?? key;
   const openLink = soundKey ? layerLink(selected!, soundKey) : undefined;
   const soundRows: SoundRowsApi | null = selected ? {
-    open: soundKey, can: key => layerLinkRange(selected, key) !== null, blocked: key => linkBlocked(selected, key), link: key => layerLink(selected, key), toggle: linkSound,
+    open: soundKey, can: key => layerLinkRange(selected, key) !== null, blocked: key => linkBlocked(selected, key), link: key => layerLink(selected, key), toggle: linkSound, off: key => changeLink(key, null),
     value: key => (sideMode ? sideRendererRef : rendererRef).current?.linkedValue(selected.id, key),
     strip: soundKey && openLink && <SoundStrip key={`${selected.id} ${soundKey}`} label={motionLabel(soundKey)} link={openLink} engine={emberSound} meter={emberMeters}
       onEngine={() => { const engine = reactivity(); setEmberSound(engine); return engine; }} make={input => ({ ...makeLink(soundKey, input), id: openLink.id })} onStart={beginGesture} onEnd={endGesture} onChange={link => {
@@ -923,7 +923,7 @@ export default function App() {
   } : null;
   const motionRows = {
     value: (key: string) => selected && motionNow(selected, key, phase.current),
-    open: stripKey,
+    open: stripKey, off: (key: string) => changeMod(key, undefined),
     // A route for anything else would make the project unreadable; one already saved can still be opened and removed.
     can: (key: string) => key === 'opacity' || key.startsWith('transform.') || !!selected?.modulations[key] || routeDefinitions.some(d => d.key === key),
     editor: stripKey && stripMod && <MotionStrip key={`${selected?.id} ${stripKey}`} label={motionLabel(stripKey)} size={`${stripMod.kind} ${!!stripMod.range}`}>
