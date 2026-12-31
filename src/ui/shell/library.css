@@ -34,7 +34,8 @@
   .lib-hide:hover { background: var(--ff-hover); color: var(--ff-text); }
 
   /* The chips are plain words; the chosen one is in full text over a line. */
-  .lib-chips { display: flex; justify-content: space-between; gap: 0 6px; margin: 0 8px 6px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--ff-line); }
+  .lib-chips > button { min-width: 28px; }
+  .lib-chips { display: flex; justify-content: space-between; gap: 0 3px; margin: 0 5px 6px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--ff-line); }
   .lib-chips::-webkit-scrollbar { display: none; }
   .lib-chips[data-more="true"] { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
   .lib-chips button { height: 28px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; white-space: nowrap; flex: none; }
@@ -175,6 +176,7 @@
 
 @layer shell {
   /* Keep picture recognition, but reserve full colour for the item under the hand. */
+  .lib :is(.lib-item, .instrument-try):not(:hover,:focus-visible,[aria-pressed="true"],[data-applied]) :is(.lib-art, .instrument-art) { opacity: .78; }
   .lib[data-workspace="mix"] .lib-item:not(:hover,:focus-visible) .lib-art { opacity: .68; }
   .lib[data-workspace="mix"] .lib-target { font-weight: 600; }
 }

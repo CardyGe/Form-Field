@@ -17,12 +17,12 @@ export function ProjectorStatus() {
   const mix = useSyncExternalStore(mixSession.subscribe, mixSession.get);
   const registry = useRegistry(), contextOf = useCommandContext();
   const on = map.wallOpen || live.open || mix.open;
-  const fps = map.wallOpen ? map.fps : live.open && live.fps ? live.fps : mix.open && mix.fps ? mix.fps : null;
+  const guard = map.wallOpen ? map.guard : mix.open ? mix.guard : live.guard;
   const dark = blackoutOn(map, live, mix);
   // The same command as B, run by hand: it says so when no projector is open.
   const blackout = (target: Element) => registry.all().find(command => command.id === 'output.blackout')?.run(handContext(contextOf(target)), true);
   return <>
-    <ProjectorMonitor on={on} from={map.wallOpen ? 'map' : mix.open ? 'mix' : 'live'} fps={fps} />
+    <ProjectorMonitor on={on} from={map.wallOpen ? 'map' : mix.open ? 'mix' : 'live'} guard={guard} />
     <MasterFader />
     <button type="button" className="tb-blackout" aria-pressed={dark} title={dark ? 'The projector is blacked out: press to bring the picture back · B' : 'Black out the projector · B'}
       onClick={e => blackout(e.currentTarget)}>{dark ? 'Blackout on' : 'Blackout'}</button>

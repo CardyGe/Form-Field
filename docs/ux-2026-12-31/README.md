@@ -1,5 +1,7 @@
 # Form & Field · UI and UX audit
 
+[View the implemented branch and screenshots](implementation.md)
+
 31 December 2026 · 0.17.0 development build 1245 · `ffdcf57b` · [Delivery plan](plan.md)
 
 **Keep the instrument. Make the result of the next gesture obvious.** The strongest moment is opening Mix with two moving looks already playing. You can see both sources, hear the timing in your head and take the fader across immediately. The weakest moment is loading another look halfway through that blend. The library promises a free deck, both decks are visible, and one changes under your hand. On a laptop the same click can also make the effect controls disappear.

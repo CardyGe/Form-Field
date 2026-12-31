@@ -227,8 +227,8 @@ export function useLive(onError: (message: string) => void) {
   useEffect(() => () => { liveOutputControl.toggleBlackout = keptToggle; }, []);
   // Whether the artwork window is open, its frame rate and how it keeps up, for the top bar and the status line; closed once the Live screen goes.
   const shownFps = outputOpen ? Math.round(fps) : 0;
-  useEffect(() => setLiveOutput({ open: outputOpen, fps: shownFps, blackout, ...health }), [outputOpen, shownFps, blackout, health]);
-  useEffect(() => () => setLiveOutput(panelFailed.now && liveKept.open ? { open: true, fps: 0, blackout: liveKept.blackout, ...HEALTHY } : { open: false, fps: 0, blackout: false, ...HEALTHY }), []);
+  useEffect(() => setLiveOutput({ open: outputOpen, fps: shownFps, blackout, guard: flashGuard, ...health }), [outputOpen, shownFps, blackout, flashGuard, health]);
+  useEffect(() => () => setLiveOutput(panelFailed.now && liveKept.open ? { open: true, fps: 0, blackout: liveKept.blackout, guard: liveKept.flashGuard, ...HEALTHY } : { open: false, fps: 0, blackout: false, guard: false, ...HEALTHY }), []);
   const setFlashGuard = (on: boolean) => { setFlashGuardState(on); if (stage.current) stage.current.renderer.flashGuard = on; if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const clear = () => { stage.current?.renderer.clear(); if (outputOpen) bridge?.send({ type: 'clear' }); };
   const openOutput = async () => {

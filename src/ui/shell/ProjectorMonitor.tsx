@@ -7,10 +7,10 @@ type Feed = 'map' | 'live' | 'mix';
 const NAMES: Record<Feed, string> = { map: 'Map', live: 'Camera', mix: 'Mix' };
 
 /**
- * A small live picture of the projector, with where it is and its frame rate. Display only: it listens to the same
+ * A small live picture of the projector, with its source and the guard switch. Frame rate stays in the status line. Display only: it listens to the same
  * previews Map, Camera and Mix draw for themselves, so nothing is asked of the output window.
  */
-export function ProjectorMonitor({ on, from, fps }: { on: boolean; from: Feed; fps: number | null }) {
+export function ProjectorMonitor({ on, from, guard }: { on: boolean; from: Feed; guard: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null), now = useRef({ on, from });
   now.current = { on, from };
   // Drawn, not an <img> of a blob URL: Chromium kept every picture's resource for minutes, a native climb of ~7 MB a minute
@@ -34,6 +34,6 @@ export function ProjectorMonitor({ on, from, fps }: { on: boolean; from: Feed; f
   const gain = masterGain(useSyncExternalStore(master.subscribe, master.get));
   return <div className={`tb-out ${on ? 'on' : ''}`} title={on ? `${NAMES[from]} is on the projector` : 'Open the output in Camera, Map, Perform or Mix'}>
     <i className="tb-screen" aria-hidden="true"><canvas ref={canvas} width={144} height={80} style={gain < 1 ? { opacity: gain } : undefined} /></i>
-    <div className="tb-out-text"><b>{on ? 'On projector' : 'No projector'}</b>{on && fps !== null && <small>{fps} fps</small>}</div>
+    <div className="tb-out-text"><b>{on ? 'On projector' : 'No projector'}</b>{on && <small>{NAMES[from]} · Guard {guard ? 'on' : 'off'}</small>}</div>
   </div>;
 }

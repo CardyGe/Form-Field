@@ -97,7 +97,7 @@
     .tb-master > span { display: none; }
   }
   @media (max-width: 1400px) {
-    .tb-word, .tb-out-text small { display: none; }
+    .tb-word { display: none; }
     .tb-meter { display: none; }
     .tb-doc b, .tb-doc input { max-width: min(110px, 100%); }
     .tb-out-text { min-width: 0; }

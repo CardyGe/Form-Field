@@ -112,10 +112,10 @@ function Pad({ side, device, n, look, board, grouper }: { side: Side; device: De
   const { held, on } = usePull({ down: now => { start.current = [at(a.idX), at(a.idY)]; grouper.begin(); to(now); }, pull: to, up: () => grouper.end(), back: () => put(start.current[0], start.current[1]) });
   if (!a.X && !a.Y) return null;
   const within = ([lo, hi]: readonly [number, number], n: number) => Math.min(hi, Math.max(lo, n));
-  const x = pct(shareAt(a.rx, at(a.idX))), y = pct(shareAt(a.ry, at(a.idY)));
-  const position = [a.X && `${a.X[0]} ${x}`, a.Y && `${a.Y[0]} ${y}`].filter(Boolean).join(', ');
+  const x = shareAt(a.rx, at(a.idX)), y = shareAt(a.ry, at(a.idY));
+  const position = [a.X && `${a.X[0]} ${Math.round(x * 100)}%`, a.Y && `${a.Y[0]} ${Math.round(y * 100)}%`].filter(Boolean).join(', ');
   return <div aria-description={`${position}. Arrow keys to adjust.`} className={`pl-glass pl-pad${n ? ' small' : ''}${held ? ' held' : ''}`} data-pad={`${device}/${n}`} role="group" tabIndex={0} aria-label={[a.X?.[0], a.Y?.[0]].filter(Boolean).join(' and ')} title={[a.X && `Across: ${what(look, a.X)}`, a.Y && `Up: ${what(look, a.Y)}`, 'Double-click: back to the look'].filter(Boolean).join('\n')}
-    style={{ '--x': x, '--y': `calc(100% - ${y})` } as CSSProperties} {...on} onDoubleClick={() => put(0, 0)}
+    style={{ '--x': pct(x), '--y': pct(1 - y) } as CSSProperties} {...on} onDoubleClick={() => put(0, 0)}
     onKeyDown={e => { const [h, v] = arrow(e); if (!h && !v) return; e.preventDefault(); e.stopPropagation(); grouper.begin(); put(within(a.rx, at(a.idX) + h * .1), within(a.ry, at(a.idY) + v * .1)); }} onKeyUp={e => { if (e.key.startsWith('Arrow')) grouper.end(); }}>
     <Shot of={p => p.pad(side, device, n)} /><i className="veil" /><i className="rest" style={{ left: pct(shareAt(a.rx, 0)), top: pct(1 - shareAt(a.ry, 0)) }} /><em className="up">{a.Y?.[0]}</em><em className="across">{a.X?.[0]}</em><span className="dot" /></div>;
 }

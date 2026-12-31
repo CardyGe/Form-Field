@@ -1,4 +1,4 @@
-// Run on the built app with a temporary profile, simulated camera and no external output.
+// Run on the built app with a temporary profile, simulated camera and a windowed test output.
 import assert from 'node:assert/strict';
 import { openRack } from './rack-kit.mjs';
 
@@ -35,17 +35,32 @@ try {
   await button('Clear picture').waitFor();
   await dial.focus();
   await page.locator('.live-control.dial-target').first().waitFor();
+  await page.getByText(/Camera running/).first().waitFor();
   await shot('camera');
   await key('Meta+3');
   await page.locator('.rk-none[data-empty=true]').waitFor();
+  assert.ok(await library.locator('.lib-chips').evaluate(e => e.scrollWidth <= e.clientWidth), 'default Map tabs fit');
   await shot('map');
   await size(1280, 720);
-  await key('r'); await page.mouse.move(510,180); await page.mouse.down();
-  await page.mouse.move(760,310,{steps:10}); await page.mouse.up();
+  await key('r');
+  const stage = await page.locator('canvas[aria-label="Stage"]').boundingBox();
+  await page.mouse.move(stage.x + stage.width * .15, stage.y + stage.height * .2);
+  await page.mouse.down();
+  await page.mouse.move(stage.x + stage.width * .75, stage.y + stage.height * .7, { steps: 10 });
+  await page.mouse.up();
   await page.locator('.lib-target').filter({ hasText: 'Shape 1' }).waitFor();
+  await page.locator('.map-route').filter({ hasText:'Unassigned' }).waitFor();
   await shot('map-drawn');
   await key('Meta+5');
   await deck.locator('.pl-lift').first().waitFor();
+  const mute = button('Mute Feedback');
+  assert.equal(await mute.getAttribute('aria-pressed'), 'true');
+  await mute.click();
+  assert.equal(await mute.getAttribute('aria-pressed'), 'false');
+  await mute.click();
+  assert.equal(await mute.getAttribute('aria-pressed'), 'true');
+  await page.waitForTimeout(1200);
+  await shot('play');
   await showLibrary();
   await page.evaluate(() => window.__studioTest.mix.setHands({ fader: .5 }));
   await ink.click();
@@ -63,7 +78,9 @@ try {
     await size(w,h);
     for (const expanded of [false,true]) {
       if (expanded) await showLibrary();
-      await shot('mix-'+w+'-'+expanded); await playable(page.locator('.pl-lift'), 15);
+      else if (await library.getAttribute('data-shown') === 'true') await button('Hide library').click();
+      await shot(`mix-${w}-${expanded}`);
+      await playable(page.locator('.pl-lift'), 15);
       await playable(page.locator('.pl-fx .pl-hit'), 15);
       await playable(page.locator('.pl-master'), 8);
       await playable(page.locator('.tb-blackout'), 1);
@@ -77,7 +94,22 @@ try {
   await button('App colours').click(); await button('Daylight').click(); await key('Escape');
   await shot('daylight');
   await button('App colours').click(); await button('Ember').click(); await key('Escape');
-  await key('Meta+4'); await button('Add scene').click(); await ink.click();
+  await button('Open output').click();
+  await page.getByText('Mix · Guard off', { exact: true }).waitFor();
+  await button('Output guard off').click();
+  await page.getByText('Mix · Guard on', { exact: true }).waitFor();
+  await size(960,640);
+  await key('b'); await button('Blackout on').waitFor();
+  await playable(button('Blackout on'),1);
+  await shot('blackout');
+  await key('b'); await button('Close output').click();
+  await size(1280,720);
+  await key('Meta+4');
+  await ink.click();
+  await page.getByText('Add a scene first, then choose a look.', { exact: true }).waitFor();
+  await button('Add scene').click();
+  await page.getByText('Add a scene first, then choose a look.', { exact: true }).waitFor({ state: 'hidden' });
+  await ink.click();
   await button('Zone 1 needs a place').waitFor();
   await shot('routing');
   await size(960,640);
@@ -96,6 +128,7 @@ try {
   await page.getByRole('menuitem', {name:'Shape 1', exact:true}).click();
   await button('Zone 1 needs a place').waitFor({state:'hidden'});
   await button('Start show').click(); await page.locator('.pf-scene').click();
+  await page.locator('.pf-scene.queued, .pf-scene.playing').first().waitFor();
   await shot('queue');
   assert.deepEqual(r.errors, []);
   console.log('PASS compact layout, eight effects, live destinations, routing and launch access');

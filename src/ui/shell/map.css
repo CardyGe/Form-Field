@@ -32,6 +32,7 @@
   .map-row-name { flex: 1 1 auto; min-width: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The name keeps its room; the look it plays gives way first. */
   .map-row-plays { flex: 0 20 auto; min-width: 0; max-width: 50%; overflow: hidden; color: var(--ff-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .map-route { flex: none; font-size: 11px; color: inherit; }
   .map-row-reacts { flex: none; margin: 0; color: var(--ff-text); font-size: 11px; }
   .map-shape-list li.map-row.hidden .map-shape-name > * { opacity: .45; }
   .map-shape-list li.map-row.hidden .map-row-name { text-decoration: none; }
