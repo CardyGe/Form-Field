@@ -109,7 +109,7 @@
   .lib-more svg { flex: none; }
   .lib-more[aria-expanded="true"] svg { transform: rotate(180deg); }
   .lib :is(.lib-entry, .fx-tile)[data-open] > :first-child :is(.lib-art, .instrument-art) { outline: 1px solid var(--ff-text); outline-offset: -1px; }
-  .lib-fold { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px 4px; padding: 6px; border-radius: 4px; background: var(--ff-bg); }
+  .lib-fold { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(64px, 50% - 2px), 1fr)); gap: 6px 4px; padding: 6px; border-radius: 4px; background: var(--ff-bg); }
   .lib-fold :is(.lib-name, .preset-card strong) { font-size: 11px; }
   .lib .lib-fold .preset-card > span:not(.lib-art) { display: none; }
   .lib-fold .fx-preset { cursor: pointer; }
