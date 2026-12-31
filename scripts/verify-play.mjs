@@ -237,6 +237,9 @@ try {
     for (const side of [1, 2]) for (const el of await page.locator(`.mx-deck[data-deck="${side}"] .pl-lift`).all()) { const b = await el.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height * .9); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + b.height * .4, { steps: 3 }); await page.mouse.up(); }
     await mix(() => window.__studioTest.mix.setHands({ fader: .5 })); await wait(4000); await r.shot('seven-up'); { const n = count(page, 5000); await play(5000); show('seven effects up on both decks, both seen, a pad played', await n); }
     await mix(() => window.__studioTest.mix.openOutput()); await wait(6000); const win = r.app.windows().find(w => w.url().includes('mix-output'));
+    // Two master effects in, one of them and a deck's opening with the beat, the master's pad played.
+    await mix(() => { const m = window.__studioTest.mix, beat = id => ({ id, input: 'tempo.every.4', target: '', mode: 'modulate', amount: 1, low: 0, high: 1, attackMs: 0, releaseMs: 150, on: true, name: '' }); m.edit('master'); m.raise('mirror', .8); m.raise('chrome', .5); m.hear('master', 'mirror.in', beat('a')); m.hear(0, 'src.0', beat('b')); }); await wait(2500);
+    { const n = count(win, 5000); await play(4500); show('the output, two master effects and two controls on the beat', await n); await mix(() => { const m = window.__studioTest.mix; m.raise('mirror', 0); m.raise('chrome', 0); m.hear('master', 'mirror.in', null); m.hear(0, 'src.0', null); m.edit(0); }); await wait(2500); }
     { const n = count(win, 6000), own = count(page, 6000); await play(5500); show('the output at 1080, the same', await n); await shares(); show('the controls then', await own); }
     await mix(() => window.__studioTest.mix.setHands({ fader: 0 })); await wait(3000); { const n = count(win, 5000); await play(4500); show('the output, one deck seen', await n); await shares(); }
   }
