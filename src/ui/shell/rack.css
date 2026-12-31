@@ -12,7 +12,7 @@
   .tb-files .primary-button > svg { display: none; }
   .rack-layout .tb-lead { gap: 8px; }
   /* No room beside the tempo: they sit on the picture's top right corner. */
-  @media (max-width: 1240px) { .rack-layout .tb-files { position: fixed; z-index: 20; top: 48px; right: 4px; padding: 2px; border-radius: 4px; background: var(--ff-panel); } }
+  @media (max-width: 1240px) { .rack-layout .tb-files { position: fixed; z-index: 20; top: 38px; right: 4px; padding: 2px; border-radius: 4px; background: var(--ff-panel); } }
   /* While projecting the bar is fullest: the small projector picture and the controller's long name give way, so the file buttons stay put. */
   @media (max-width: 1660px) {
     .rack-layout .tb-out.on .tb-screen, .rack-layout:has(.tb-out.on) .tb-midi-name { display: none; }

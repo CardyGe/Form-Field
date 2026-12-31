@@ -20,6 +20,7 @@ test('a saved choice wins over the window size; widths stay within 184–360 and
   assert.equal(preferencesFrom({ libraryWidth: 'wide' }, 1440).libraryWidth, 252);
   assert.equal(preferencesFrom({ libraryWidth: 232 }, 1440).libraryWidth, 252, 'the old default grows; a chosen width stays');
   assert.equal(preferencesFrom({ libraryWidth: 240 }, 1440).libraryWidth, 240);
+  assert.deepEqual([undefined, 200, 20].map(libraryWidthMix => preferencesFrom({ libraryWidth: 240, libraryWidthMix }, 1440).libraryWidthMix), [132, 200, 124], 'Mix has a width of its own');
   assert.equal(preferencesFrom({ libraryChip: 'show' }, 1440).libraryChip, 'show');
   assert.equal(preferencesFrom({ libraryChip: 'mine' }, 1440).libraryChip, 'all');
 });

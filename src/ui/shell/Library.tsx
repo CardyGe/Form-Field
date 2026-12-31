@@ -14,7 +14,7 @@ import { newSourceId } from '../mapActions';
 import MapMenu, { type MenuEntry } from '../MapMenu';
 import { statusStore } from './status-store';
 import { performService } from '../../perform/service';
-import { LIBRARY_SIZES, LIBRARY_WIDTH, type LibrarySize } from '../useWorkspace';
+import { LIBRARY_SIZES, LIBRARY_WIDTH, MIX_LIBRARY_WIDTH, type LibrarySize } from '../useWorkspace';
 import { Icon } from '../LayerControls';
 import { EffectLibrary } from '../EffectLibrary';
 import { useEffectsTarget, type Place } from '../effects-store';
@@ -309,8 +309,9 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
 
   // The width follows the pointer on the page at once (the shell's --lib-w), and is remembered when it is let go.
   const drag = useRef<{ x: number; width: number; now: number } | null>(null);
+  const limits = mode === 'mix' ? MIX_LIBRARY_WIDTH : LIBRARY_WIDTH;
   const live = (next: number) => {
-    const clamped = Math.round(Math.min(LIBRARY_WIDTH.max, Math.max(LIBRARY_WIDTH.min, next)));
+    const clamped = Math.round(Math.min(limits.max, Math.max(limits.min, next)));
     aside.current?.closest<HTMLElement>('.studio-shell')?.style.setProperty('--lib-w', `${clamped}px`);
     return clamped;
   };
@@ -360,7 +361,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
         {empty && <p className="lib-empty">{empty}</p>}
       </div>}
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}
-        aria-valuemin={LIBRARY_WIDTH.min} aria-valuemax={LIBRARY_WIDTH.max} aria-valuenow={width} title="Drag to change the library's width"
+        aria-valuemin={limits.min} aria-valuemax={limits.max} aria-valuenow={width} title="Drag to change the library's width"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} />
       {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.entry.name} entries={tileMenu(menu.entry)} onClose={closeMenu} />}
     </LibraryList>}

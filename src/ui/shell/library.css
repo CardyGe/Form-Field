@@ -40,7 +40,10 @@
   .lib-chips button { height: 28px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ff-muted); font-size: 11px; font-weight: 500; white-space: nowrap; flex: none; }
   .lib-chips button:hover { color: var(--ff-text); }
   .lib-chips button[aria-pressed="true"] { border-bottom-color: var(--ff-text); color: var(--ff-text); }
-  /* One row everywhere. Narrowed past what fits, the row scrolls. */
+  /* One row everywhere. Narrowed past what fits, the row scrolls; Mix's, one picture wide, has two, and no room for the tile size. */
+  .lib[data-workspace="mix"] .lib-chips { flex-wrap: wrap; }
+  .lib-head { container: lib-head / inline-size; }
+  @container lib-head (max-width: 140px) { .lib-hide[aria-label^="Tile"] { display: none; } }
 
   /* ---- Create's Instruments and Presets: the drawer's own cards, fitted to the panel ---- */
   .lib-grid.lib-create { display: flex; flex-direction: column; gap: 8px; }
