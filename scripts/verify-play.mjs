@@ -1,10 +1,10 @@
 // Play, in Mix, in the real app: what a hand does to a deck's effects, pads, lines, types and hold buttons, the master's bank, the
-// projector window, and what is still there after a restart. Run after a build, a part at a time: node scripts/verify-play.mjs hand|more|places|whole|output|kinds|pace, or fit <width>
+// projector window, and what is still there after a restart. Run after a build, a part at a time: node scripts/verify-play.mjs hand|more|places|whole|output|kinds|pace, fit <width>, or opened <width> <0|1 for one half>
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { openRack } from './rack-kit.mjs';
 
-const lists = JSON.parse(fs.readFileSync(new URL('../src/mix/board-lists.json', import.meta.url), 'utf8')), part = process.argv[2] ?? 'hand', name = `verify-play-${part}${process.argv[3] ?? ''}`, results = [];
+const lists = JSON.parse(fs.readFileSync(new URL('../src/mix/board-lists.json', import.meta.url), 'utf8')), part = process.argv[2] ?? 'hand', name = `verify-play-${part}${process.argv[3] ?? ''}${process.argv[4] ?? ''}`, results = [];
 let r = await openRack(name, { midi: part === 'whole' }), { page } = r, failed = false;
 const check = async (name, run) => { try { await run(); results.push(`ok    ${name}`); } catch (e) { failed = true; await r.shot(`fail-${results.length}`).catch(() => {}); results.push(`FAIL  ${name}\n      ${String(e.stack).split('\n').slice(0, 7).join('\n      ')}`); } };
 const wait = ms => page.waitForTimeout(ms), mix = (fn, arg) => page.evaluate(fn, arg);
@@ -151,6 +151,31 @@ try {
       if (lifts.length < n || Math.min(...lifts) < 24 || over || add !== 1) bad.push(`${w} with ${n}: heights ${lifts}, over ${over}, add ${add}`); if (w === 1512) await r.shot(`places-${n}`); } }
     assert.equal(bad.join(' | '), '');
   });
+  if (part === 'opened') {
+    // Every instrument and effect with its every setting: all in sight, nothing cut off below or beside, and how high that makes the rack.
+    const width = Number(process.argv[3] ?? 1512), height = width === 1280 ? 720 : 900, half = process.argv[4], heights = {};
+    const list = Object.keys(lists).filter((_, i) => !half || i % 2 === Number(half));
+    await check(`every setting of everything at ${width}: nothing to scroll, nothing cut off, and no higher than it has to be`, async () => {
+      const bad = [], plain = await mix(() => window.__studioTest.mix.get().set.decks[0]); await r.size(width, height);
+      for (const id of list) {
+        const src = id.startsWith('src:'), layer = src ? r.model.createLayer(id.slice(4)) : { ...plain.layers[0], params: { ...r.model.createLayer(plain.layers[0].kind).params }, rack: { [id]: {} }, order: undefined };
+        await mix(({ layer, plain }) => window.__studioTest.mix.load({ ...plain, layers: [layer] }, 0), { layer, plain }); await wait(60);
+        const device = src ? 'src' : id; if (!src) await page.locator(`${place(id)} header`).click(); await page.locator(`.pl-foot [data-device="${device}"] .rk-more`).click(); await wait(140);
+        const seen = await mix(device => { const more = document.querySelector('#device-rack .rl-more'), box = more.getBoundingClientRect(), low = [...more.querySelectorAll('.rl-row, .rl-palette, .rl-options :is(input, select, button)')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.bottom > box.bottom + 2 || b.right > box.right + 2); }).map(e => e.dataset.key ?? e.getAttribute('aria-label') ?? e.className);
+          return { high: document.querySelector('#foot').offsetHeight, over: more.scrollWidth - more.clientWidth, low, rows: more.querySelectorAll('.rl-row').length, vary: !!document.querySelector('#device-rack > .vb')?.clientWidth, name: document.querySelector(`#device-rack [data-device="${device}"] .rk-name span`).clientHeight }; }, device);
+        heights[seen.high] = [...heights[seen.high] ?? [], id]; if (seen.over > 2 || seen.low.length || !seen.rows || seen.name < 14 || !seen.vary) bad.push(`${id}: ${JSON.stringify(seen)}`);
+        await page.locator('#device-rack .rk-more').first().click(); await wait(40);
+      }
+      // What is not there until it is asked for: Vary's box and the knobs' own, each whole when it comes.
+      const whole = sel => mix(sel => { const rack = document.querySelector('#device-rack').getBoundingClientRect(), all = [...document.querySelectorAll(`#device-rack ${sel}`)].map(e => e.getBoundingClientRect()); return all.length > 0 && all.every(b => b.height > 0 && b.bottom <= rack.bottom + 1); }, sel);
+      await page.locator('.pl-foot [data-device="src"] .rk-more').click(); await wait(200); assert.equal(await page.locator('#device-rack .rk-box').count(), 0);
+      await page.locator('#device-rack .vb .rk-name').click(); await wait(300); if (!await whole('.vb.open button')) bad.push('Vary is cut off'); await r.shot('vary'); await page.locator('#device-rack .vb-title').click(); await wait(300); assert.equal(await page.locator('#device-rack .vb.strip').count(), 1);
+      await page.locator('#device-rack .rl-more .rl-row:has(input[type=range])').first().click({ button: 'right' }); await page.getByRole('menuitem', { name: /dial/ }).first().click(); await wait(400); if (!await whole('.rk-box button')) bad.push('the knobs are cut off'); await r.shot('knobs'); await page.keyboard.press('Escape'); await wait(300); assert.equal(await page.locator('#device-rack .rk-box').count(), 0);
+      await page.locator('#device-rack [data-device] header').first().click({ button: 'right' }); await wait(150); await r.shot('menu'); assert.ok(await page.getByRole('menuitem').count() >= 2); await page.keyboard.press('Escape');
+      for (const [h, ids] of Object.entries(heights)) console.log(`      ${h}: ${ids.length}${Number(h) > 190 ? ` ${ids.join(' ')}` : ''}`);
+      assert.equal(bad.join('\n'), '');
+    });
+  }
   if (part === 'kinds') {
     const kinds = Object.keys(lists).filter(k => k.startsWith('src:')).map(k => k.slice(4));
     await check('every instrument along the foot, nothing cut, at 1280 and 1512', async () => { const bad = []; for (const kind of kinds) { const layer = r.model.createLayer(kind); await mix(layer => { const m = window.__studioTest.mix, d = m.get().set.decks[1]; m.load({ ...d, layers: [layer] }, 0); }, layer); for (const w of [1280, 1512]) { await r.size(w, w === 1280 ? 720 : 900); await wait(60);

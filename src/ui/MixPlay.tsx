@@ -165,7 +165,7 @@ const HOLDS = 84;
 export function handBeside({ side, device, look, board, grouper }: Pick<HandProps, 'side' | 'device' | 'look' | 'board' | 'grouper'>, width: number): { node: ReactNode; width: number } | null {
   const list = boardList(look.kind, device);
   if (!list) return null;
-  const pads = list.pads.filter((_, n) => { const a = axesOf(look, device, n, board.type); return a.X || a.Y; }).slice(0, width < 1300 ? 1 : 2), each = Math.round(Math.min(pads.length > 1 ? 210 : 280, width * (pads.length > 1 ? .13 : .17)));
+  const pads = list.pads.filter((_, n) => { const a = axesOf(look, device, n, board.type); return a.X || a.Y; }).slice(0, width < 1700 ? 1 : 2), each = Math.round(Math.min(200, width * .13));
   return { width: pads.length * each + HOLDS, node: <div className="pl-beside" style={{ width: pads.length * each + HOLDS }}>{pads.map((_, n) => <Pad key={n} side={side} device={device} n={list.pads.indexOf(pads[n])} look={look} board={board} grouper={grouper} />)}
     <div className="pl-hits">{list.hits.map(([hit], n) => <Hold key={n} side={side} id={`${device}.${n}`} name={hit} short board={board} />)}</div></div> };
 }

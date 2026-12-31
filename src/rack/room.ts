@@ -56,6 +56,13 @@ export function shareWidth(free: number, columns: number, floors: readonly numbe
   for (const floor of [...floors].sort((a, b) => b - a)) { if (floor <= left / n) break; left -= floor; n--; }
   return n ? Math.max(RAIL.least, Math.min(260, left / n)) : 0;
 }
+/** Play's rack with every setting of one device: from three rows, as high as its foot is closed, and lower ones. */
+export const TIGHT = { rows: 3, head: 34, row: 30 } as const;
+/** As low as it goes; Vary's box, once a hand has opened it, takes six rows, and the dials' box seven. */
+export function tightRoom(most: number, dials: boolean, varyOpen: boolean, fits: (w: Whole) => boolean): Whole {
+  const from = dials ? ROWS + 1 : varyOpen ? ROWS : TIGHT.rows, steps = Array.from({ length: most - from + 1 }, (_, i): Whole => ({ packed: false, way: true, dials, vary: true, alone: true, rows: from + i }));
+  return steps.find(fits) ?? steps.at(-1)!;
+}
 /** The most rows the rack may have in a window this high: the picture over it keeps its part. */
 export const mostRows = (high: number): number => Math.max(ROWS, Math.floor((high * .75 - 130) / RAIL.row));
 /** How the rack makes room for all of one device. */

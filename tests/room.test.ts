@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flowWaiting } from '../src/rack/rail';
-import { RAIL, mostRows, railRoom, shareWidth, wholeRoom, type RoomDevice, type RoomFor } from '../src/rack/room';
+import { flowWaiting, runOn } from '../src/rack/rail';
+import { RAIL, mostRows, railRoom, shareWidth, tightRoom, wholeRoom, type RoomDevice, type RoomFor } from '../src/rack/room';
 import { readPins } from '../src/ui/rack/rack-store';
 
 const effects = (n: number): RoomDevice[] => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, columns: 1, two: true }));
@@ -77,4 +77,15 @@ test('with All open Vary folds before the dials go, and stays while its limits a
   const take = (room: number, limits = false) => wholeRoom(11, { way: true, dials: true, vary: true }, { dials: false, vary: limits }, w => room + (w.vary ? 0 : 144) + (w.dials ? 0 : 280) + (w.alone ? 300 : 0) + w.rows >= 1008);
   assert.ok(take(1002).vary); const folded = take(900); assert.ok(!folded.vary && folded.dials && !folded.alone);
   assert.ok(!take(600).dials); const held = take(900, true); assert.ok(held.vary && !held.dials);
+});
+
+test("Play's low rack: groups run on over columns with nothing lost, and it is as low as the room allows", () => {
+  const group = (title: string, n: number) => ({ title, keys: Array.from({ length: n }, (_, i) => `${title}${i}`) }), groups = [group('A', 6), group('B', 6), group('C', 1), group('D', 4)];
+  for (const rows of [3, 4, 5, 6]) {
+    const columns = runOn(groups, rows); assert.deepEqual(columns.flatMap(c => c.flatMap(g => g.keys)), groups.flatMap(g => g.keys));
+    for (const c of columns) { assert.ok(c.reduce((n, g, i) => n + g.keys.length + Number(i > 0), 0) <= rows); if (c.length > 1) assert.ok(c.at(-1)!.keys.length > 1 || c.at(-1)!.title === 'C'); }
+  }
+  assert.equal(runOn(groups, 5).length, 4);
+  const low = (vary: boolean, columns: number) => tightRoom(12, false, vary, w => runOn(groups, w.rows).length <= columns).rows;
+  assert.deepEqual([low(false, 9), low(false, 4), low(true, 9)], [3, 5, 6]);
 });

@@ -11,7 +11,7 @@ import { keyOf } from '../../rack/groups';
 import { carry, stretchOf } from '../../rack/moving';
 import { rowName } from '../../rack/names';
 import { ROOM, ROWS, keysIn, type Place, type Waiting } from '../../rack/rail';
-import { RAIL, mostRows, shareWidth } from '../../rack/room';
+import { RAIL, TIGHT, mostRows, shareWidth } from '../../rack/room';
 import { unitsOf } from '../../rack/units';
 import { isUsual, usualOf } from '../../rack/usual';
 import { moves } from '../../react/links';
@@ -34,7 +34,7 @@ export interface RailDeviceProps {
   id: DeviceId; name: string; layer: Layer; sets: DialSets; effect?: FinishEffect;
   /** What stands here whatever is open, and what waits behind All, in columns. */ columns: readonly Column[]; waiting: readonly (readonly Waiting[])[]; /** And under those columns, one by one. */ under?: readonly (readonly Waiting[])[];
   /** How many of each show now: an effect may have room for its first column alone. */ shown: number; extra: number; face: boolean; picture?: Face; /** What it has besides sliders stands beside them already. */ besides?: boolean;
-  /** What changes now slides. */ glide: boolean; open: boolean; all: boolean; /** The width of a column, and of the whole device. */ column: number; width: number; /** How many settings high the rack is, or will be once it has grown. */ high: number;
+  /** What changes now slides. */ glide: boolean; open: boolean; all: boolean; /** The width of a column, and of the whole device. */ column: number; width: number; /** How many settings high the rack is, or will be once it has grown. */ high: number; /** Every setting in low rows, as Play has it, with the ones that stand in one place by their first. */ tight?: ReadonlyMap<string, Place>;
   selected: boolean; muted: boolean; soloed: boolean; dimmed: boolean; swapping: boolean; carried: number | null;
   /** What a screen puts before its columns, and how wide that is. */ lead?: { node: ReactNode; width: number };
   /** What it has besides sliders, drawn by its own panels. */ children: ReactNode; /** One of those is in use. */ optionsOn?: boolean;
@@ -49,7 +49,7 @@ export const FACE = RAIL.least;
 const SOMETHING = 'input, button, select, textarea, p, img';
 
 export function RailDevice(props: RailDeviceProps) {
-  const { id, name, layer, sets, effect, columns, waiting, under = [], shown, extra, face, picture, besides = false, glide, open, all, column, width, high, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, vary, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onWide, onAssign, onGrab, onNudge, clock, lead, onMenu } = props, timed = CLOCKS.find(([input]) => input === clock?.input);
+  const { id, name, layer, sets, effect, columns, waiting, under = [], shown, extra, face, picture, besides = false, glide, open, all, column, width, high, tight, selected, muted, soloed, dimmed, swapping, carried, children, optionsOn = false, amount, pick, vary, tools, edit, onStart, onEnd, animate, readOnly, rowExtra, soloTitle = 'See it alone, on this screen only', onSelect, onName, onAll, onWide, onAssign, onGrab, onNudge, clock, lead, onMenu } = props, timed = CLOCKS.find(([input]) => input === clock?.input);
   const defs = deviceDefinitions(layer, id), byKey = useMemo(() => new Map(defs.map(d => [d.key, d])), [layer.kind, defs.map(d => d.key).join()]), meridian = id === 'src' && layer.kind === 'meridian', src = id === 'src';
   const slots = useRef(new Map<string, HTMLElement>()), [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set());
   const slot = useCallback((key: string) => { let el = slots.current.get(key); if (!el) { el = document.createElement('div'); el.className = 'rl-slot'; slots.current.set(key, el); } return el; }, []);
@@ -63,7 +63,7 @@ export function RailDevice(props: RailDeviceProps) {
   const titles = new Map([...rows, ...under].flatMap(c => c.reduce<[string, string][]>((list, g) => [...list, ...g.keys.map((key): [string, string] => [key, g.title])], [])));
   const own = useMemo(() => new Set([...byKey.keys(), ...src && !meridian ? [PALETTE] : []]), [byKey, src, meridian]);
   const dialled = useMemo(() => new Set(dialsOf(layer, id, sets).flat().map(t => t.key)), [layer.kind, layer.macros?.pins, id, sets]);
-  const inMain = src ? mine : null, full = src && columns.reduce((sum, c) => sum + c.places.length, 0) >= ROOM.reduce((sum, n) => sum + n, 0);
+  const inMain = src && !tight ? mine : null, full = src && columns.reduce((sum, c) => sum + c.places.length, 0) >= ROOM.reduce((sum, n) => sum + n, 0);
   const menuOf = (key: string, choice = false): MenuEntry[] => {
     const main = inMain?.has(key), dial = dialsOf(layer, id, sets).findIndex(x => x.some(t => t.key === key));
     return [...!choice ? [{ kind: 'item' as const, label: dial < 0 ? 'Put on a dial' : `On dial ${dial + 1}`, onSelect: () => onAssign(key) }] : [],
@@ -105,7 +105,7 @@ export function RailDevice(props: RailDeviceProps) {
       const run = () => { el.style.width = narrow; return el.scrollWidth > el.clientWidth + 1 ? Math.ceil(el.scrollWidth + edge / 2) + 2 : el.offsetWidth; };
       let wide = 0;
       if (!all) wide = run();
-      else { const widths: number[] = []; for (let rows = ROWS; rows <= mostRows(window.innerHeight); rows++) { el.style.height = `${RAIL.height + (rows - ROWS) * RAIL.row}px`; widths.push(run()); } el.style.height = ''; wide = widths[high - ROWS] ?? widths.at(-1)!; tell.current(el.querySelector(SOMETHING) ? widths : []); }
+      else { const widths: number[] = []; const from = tight ? TIGHT.rows : ROWS; for (let rows = from; rows <= mostRows(window.innerHeight); rows++) { el.style.height = `${tight ? TIGHT.head + rows * TIGHT.row : RAIL.height + (rows - ROWS) * RAIL.row}px`; widths.push(run()); } el.style.height = ''; wide = widths[high - from] ?? widths.at(-1)!; tell.current(el.querySelector(SOMETHING) ? widths : []); }
       el.style.width = `${besides && !all ? column : wide}px`; setAcross(now => Math.abs(now - wide) < 1 ? now : wide);
     };
     fit();
@@ -113,7 +113,7 @@ export function RailDevice(props: RailDeviceProps) {
     // What comes and goes in the panel, as Meridian's groups do. Not on every render: measuring then slows a drag.
     const grown = new MutationObserver(fit); grown.observe(el, { childList: true, subtree: true });
     return () => { seen.disconnect(); grown.disconnect(); };
-  }, [all, besides, column, has, high, layer.kind]);
+  }, [all, besides, column, has, high, !!tight, layer.kind]);
   // What only All has, whether it is open or not. Meridian's panel has the rest of its settings.
   const hidden = open ? meridian ? defs.map(d => d.key).filter(key => !mine.has(key)) : [...columns.slice(shown).flatMap(c => c.places.flatMap(p => p.keys)), ...waiting.slice(extra).flatMap(c => c.flatMap(g => g.keys))] : [];
   const changed = optionsOn || hidden.some(key => moves(layer, key) || !isUsual(layer, key, readSetting(layer, id, key)));
@@ -138,7 +138,7 @@ export function RailDevice(props: RailDeviceProps) {
       {c.places.map(place)}
       {under[i]?.map(g => <div key={g.keys[0]} className="rl-under">{g.title && <h4>{g.title}</h4>}{g.keys.map(key => setting(key))}</div>)}</div>) }));
   const free = width - 28 - (lead?.width ?? 0) - here.length * column, each = all ? shareWidth(Math.max(0, free), rows.length, [...has ? [across] : [], ...picture ? [FACE] : []]) : column;
-  const waits = rows.map((c, i): Part => ({ key: `wait${i}`, draw: out => cell(`wait${i}`, <div className="rl-col rl-wait" inert={out} style={{ width: each }}>{c.map((g, j) => <div key={g.keys[0]}>{(g.title || j === 0) && <h4>{g.title}</h4>}{g.keys.map(key => setting(key))}</div>)}</div>) }));
+  const waits = rows.map((c, i): Part => ({ key: `wait${i}`, draw: out => cell(`wait${i}`, <div className="rl-col rl-wait" inert={out} style={{ width: each }}>{c.map((g, j) => <div key={g.keys[0]}>{(g.title || j === 0) && <h4>{g.title}</h4>}{g.keys.map(key => key === PALETTE ? claimed.has(key) && <Slot key={key} el={slot(key)} /> : tight?.has(key) ? place(tight.get(key)!) : setting(key, key === amount?.d.key ? { name: 'Amount' } : {}))}</div>)}</div>) }));
   const panelWidth = beside ? column : meridian ? across : Math.max(across, id === 'layer' ? 0 : each), panelShown = has && (all || beside);
   // Menus the panel lends to the columns live in it, so only one of it is ever drawn. It stays while the device folds; going from everything to less, only its place does.
   const nowOpen = useRef(open); nowOpen.current = open;

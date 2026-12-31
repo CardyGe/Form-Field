@@ -110,6 +110,20 @@ export function flowWaiting(groups: readonly Waiting[], rows = ROWS, taken: read
   return columns;
 }
 
+/** Groups one after another, on into the next column where one is full: fewer columns than whole groups take when the rack is low. No group begins with a single setting at the foot of a column. */
+export function runOn(groups: readonly Waiting[], rows: number): Waiting[][] {
+  const columns: Waiting[][] = [];
+  let left = 0;
+  for (const { title, keys } of groups) for (let from = 0; from < keys.length;) {
+    // The first heading in a column has a line of its own; one further down takes a setting's.
+    const room = left - 1, much = keys.length - from;
+    if (from || room < Math.min(2, much)) { columns.push([]); left = rows; } else left = room;
+    const n = Math.min(left, much);
+    columns.at(-1)!.push({ title: from ? '' : title, keys: keys.slice(from, from + n) }); from += n; left -= n;
+  }
+  return columns;
+}
+
 const EFFECTS = new Map(Object.entries(EFFECT_LISTS).map(([id, text]) => [id, text.split('|').map(part => part.trim().split(' ').filter(Boolean))]));
 /** An effect's two columns: the settings that change its picture most, then the next six. A place its mode leaves empty goes to the strongest that waits. */
 export function effectColumns(layer: Layer, id: DeviceId): { one: string[]; two: string[] } {
