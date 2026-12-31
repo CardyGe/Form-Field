@@ -5,6 +5,8 @@
 import { useSyncExternalStore } from 'react';
 import { GLIDE_MAX_MS, glideAt, glidedLayer, startGlide } from '../../core/glide';
 import { setName, type DeviceId } from '../../rack/dials';
+import { loadPrefs, reactivityIfStarted } from '../../react/engine';
+import { NO_STEP } from '../../map/undo-group';
 import { NO_HOLD, glideBetween, lookOf, partOf, partsOf, sameLook, varied, varyDevice, varyDials, wearLook, type Hold, type Look } from '../../rack/vary';
 import type { Layer, ParameterDefinition } from '../../shared/types';
 import type { PlainDial } from './PanelDevice';
@@ -14,6 +16,7 @@ export interface VaryState {
   /** 5 to 100. */ amount: number; /** Seconds. */ glide: number;
   /** Null until a hand has folded or opened it: then it is folded where the rack is narrow. */ folded: boolean | null;
   holds: Readonly<Record<string, Hold>>; tried: Readonly<Record<string, Tried>>;
+  /** Auto, in bars, by the key of what it varies. */ autos: Readonly<Record<string, number>>; /** What a press just now found nothing to change in, by its key. */ refused: string | null;
 }
 /** `worn`: the look as it was put on, so what a hand did since is told from it. */
 export interface Tried { at: number; list: readonly Look[]; worn: Look }
@@ -23,7 +26,7 @@ export function readVary(raw: unknown): Pick<VaryState, 'amount' | 'glide' | 'fo
   return { amount: number(v.amount, 5, 100, 45), glide: number(v.glide, 0, GLIDE_MAX_MS / 1000, 2), folded: typeof v.folded === 'boolean' ? v.folded : null };
 }
 const stored = () => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } };
-let state: VaryState = { ...readVary(typeof localStorage === 'undefined' ? null : stored()), holds: {}, tried: {} };
+let state: VaryState = { ...readVary(typeof localStorage === 'undefined' ? null : stored()), holds: {}, tried: {}, autos: {}, refused: null };
 const listeners = new Set<() => void>();
 const set = (next: Partial<VaryState>) => { state = { ...state, ...next }; listeners.forEach(tell => tell()); };
 export const varyState = (): VaryState => state;
@@ -118,11 +121,12 @@ export function dialSubject(place: string, scope: string, read: () => readonly P
     wear: (to, ms) => go(Object.fromEntries(dials.filter(d => !d.moving && to.params[d.key] !== undefined).map(d => [d.key, to.params[d.key]])), ms) };
 }
 
+let refusing: ReturnType<typeof setTimeout> | undefined;
 /** A new look for it. False: everything in it is locked or moves by itself. */
 export function press(subject: Subject, merge?: string): boolean {
   const from = settled(state.tried[subject.key], subject.look), look = subject.vary(merge);
-  if (!look) return false;
-  set({ tried: { ...state.tried, [subject.key]: added(from, look) } });
+  if (!look) { set({ refused: subject.key }); clearTimeout(refusing); refusing = setTimeout(() => set({ refused: null }), 1600); return false; }
+  set({ refused: null, tried: { ...state.tried, [subject.key]: added(from, look) } });
   return true;
 }
 /** One of the looks tried, soon there whatever Glide says. */
@@ -130,4 +134,38 @@ export function pickLook(subject: Subject, at: number): void {
   const from = settled(state.tried[subject.key], subject.look), look = from.list[at];
   if (!look) return;
   set({ tried: { ...state.tried, [subject.key]: { at, list: from.list, worn: subject.wear(look, Math.min(state.glide, .5) * 1000) } } });
+}
+
+/** An Auto run goes on while anything else on the screen is selected: until it is turned off or taken back, its device goes, or the screen is left. */
+interface Auto { bars: number; last: number; before: Look; fired: boolean; clock(): number; /** What it varies, as it is now. */ find(): Subject | null }
+const autos = new Map<string, Auto>(); let ticking = 0;
+const tellAutos = () => set({ autos: Object.fromEntries([...autos].map(([key, a]) => [key, a.bars])) });
+/** Bars since something, by the app's clock where it runs, else by the tempo last set. */
+function barClock(): () => number { const { bpm } = loadPrefs(); return () => { const now = performance.now(), clock = reactivityIfStarted()?.tempo.snapshot(now / 1000); return clock ? (clock.beats - clock.barOffset) / 4 : now / 240000 * bpm; }; }
+export function startAuto(subject: Subject, bars: number, find: Auto['find']): void {
+  const was = autos.get(subject.key), clock = was?.clock ?? barClock();
+  autos.set(subject.key, { bars, last: Math.floor(clock()), before: was?.before ?? subject.look, fired: was?.fired ?? false, clock, find });
+  tellAutos(); ticking ||= requestAnimationFrame(tick);
+}
+/** One run, or every one of them. */
+export function stopAuto(key?: string): void {
+  if (key === undefined ? !autos.size : !autos.has(key)) return;
+  if (key === undefined) autos.clear(); else autos.delete(key);
+  tellAutos();
+}
+/** The whole run is one step of Undo: taken back, it does not start over by itself. */
+const takenBack = (key: string, look: Look) => { const run = autos.get(key); return !!run?.fired && sameLook(look, run.before); };
+export const heedUndo = ({ key, look }: Subject) => { if (takenBack(key, look)) stopAuto(key); };
+/** How far it is to the next look, 0 to 1. */
+export const autoAt = (key: string): number | null => { const run = autos.get(key); return run ? Math.min(1, Math.max(0, (run.clock() - run.last) / run.bars)) : null; };
+function tick(): void {
+  ticking = 0;
+  for (const [key, run] of autos) {
+    const at = run.clock(); if (at < run.last || at - run.last > run.bars + 1) run.last = Math.floor(at);
+    if (at - run.last < run.bars) continue;
+    run.last = Math.floor(at); const subject = run.find();
+    if (subject?.key !== key || takenBack(key, subject.look)) { stopAuto(key); continue; }
+    if (press(subject, run.fired ? NO_STEP : undefined)) run.fired = true;
+  }
+  if (autos.size) ticking ||= requestAnimationFrame(tick);
 }

@@ -28,7 +28,7 @@ import { LOOK_LABELS, SENSITIVITY, defaultLiveSettings, type LiveSettings } from
 import type { MidimixStatus } from '../morphogen/midimix-mode';
 import { midimixStatusText } from '../morphogen/midimix-lights';
 import { ReactTo, linkFor } from './ReactControls';
-import { PRESETS, createLayer } from '../core/project';
+import { PRESETS, createLayer, visibleParameterDefinitions } from '../core/project';
 import { mapMidiLayer } from '../map/midimix';
 import { useMapMidi } from './useMapMidi';
 import { performService } from '../perform/service';
@@ -259,8 +259,13 @@ export default function MapRack({ map, onEditInStudio, setNote, onOpenLooks, lin
       <div><dt><kbd>Shift</kbd><kbd>Click</kbd></dt><dd>add or remove one</dd></div>
       <div><dt><kbd>Drag</kbd></dt><dd>box-select several</dd></div></>}
     </dl></section></Foot>;
+  // One shape or several, a lock on any of them holds its instrument.
+  const fresh = instrument ? () => {
+    const layer = instrument.read(), show = map.currentShow();
+    return layer && !show.shapes.some(s => ids.includes(s.id) && isShapeLocked(show, s)) ? { layer, definitions: visibleParameterDefinitions(layer), edit: instrument.edit, held: (d: ParameterDefinition) => !!layer.modulations[d.key] } : null;
+  } : undefined;
   const drawn = <DeviceRack place="map" scope={`${ids.join()} ${instrument?.layer.kind ?? shape?.sourceId ?? ''}`} layer={chain ? rack.layer : NO_LAYER} definitions={rack.definitions} loopSeconds={instrument?.loopSeconds ?? EFFECTS_LOOP} hasLayerBelow={instrument?.hasLayerBelow ?? false}
-    edit={chain ? rack.edit : nothing} onStart={onStart} onEnd={onEnd} source={instrument?.settings ?? null} chain={chain} panels={null} before={before} after={after} opening={OPENING} locked={locked} extra={rack.extra} readOnly={rack.readOnly} show={show}
+    edit={chain ? rack.edit : nothing} fresh={fresh} onStart={onStart} onEnd={onEnd} source={instrument?.settings ?? null} chain={chain} panels={null} before={before} after={after} opening={OPENING} locked={locked} extra={rack.extra} readOnly={rack.readOnly} show={show}
     {...instrument ? { sets: instrument.sets, onDial: (_kind, dial, to) => { instrument.pinKnob(dial, to.at(-1)?.key ?? null); return true; } } satisfies Partial<DeviceRackProps> : {}} />;
   return <Foot>{chain ? rack.wrap(drawn) : drawn}</Foot>;
 }

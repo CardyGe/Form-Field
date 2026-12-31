@@ -4,6 +4,8 @@
  */
 let next = 0;
 const BURST_MS = 600;
+/** The merge key of an Auto run's later changes: no step of Undo, and they leave Redo and the step a hand is making alone. Taking back the run's first change takes these back too. */
+export const NO_STEP = '+no-step';
 export class EditGrouper {
   private current: number | null = null;
   /** A drag, or a held key (whose repeats each begin again): one step until it ends. */

@@ -12,6 +12,7 @@ import { effectsDefinitions, effectsLayer, effectsProject, keepEffects, readEffe
 import { heardSignals } from '../live/heard';
 import { chooseDisplay } from '../live/settings';
 import { presetComposition } from '../map/editor';
+import { NO_STEP } from '../map/undo-group';
 import { listensToMusic } from '../meridian/panel';
 import { performService } from '../perform/service';
 import { reactivity, reactivityIfStarted } from '../react/engine';
@@ -250,6 +251,7 @@ export class MixSession {
   // ---- what is on the decks ----
   /** One step of Undo; changes with the same `merge` are the same step. */
   private step(merge?: string): void {
+    if (merge === NO_STEP) return;
     this.future = [];
     if (merge && merge === this.merged) return;
     this.merged = merge ?? null;
@@ -306,6 +308,15 @@ export class MixSession {
     this.step(merge);
     if (next.board) this.settle(side, layer, { layer: next.layer, board: next.board });
     else this.setDeck(side, { ...deck, layers: deck.layers.map(l => l === layer ? next.layer : l) });
+  }
+  /** The same for any layer of a deck, in hand or not. */
+  editLayer(side: Side, id: string, change: (layer: Layer) => Layer, merge?: string): void {
+    const deck = this.state.set.decks[side], layer = deck?.layers.find(l => l.id === id);
+    if (!deck || !layer) return;
+    if (layer === this.layerOf(side)) { this.editDeck(side, change, merge); return; }
+    const next = change(layer);
+    if (next === layer) return;
+    this.step(merge); this.setDeck(side, { ...deck, layers: deck.layers.map(l => l === layer ? next : l) });
   }
   /** False when there is no room for more effects. A new one stands ready, out, at its own amount or the one it works at. */
   editMaster(change: (layer: Layer) => Layer, merge?: string): boolean {
