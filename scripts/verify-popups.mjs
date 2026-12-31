@@ -48,8 +48,10 @@ try {
     const box = page.locator('.rk-editor'), start = async () => { await src.locator('.rl-row[data-key]').nth(3).click({ button: 'right' }); await menu.locator('button').filter({ hasText: /animate|motion/i }).first().click(); await box.waitFor(); await page.waitForTimeout(200); };
     await start(); await box.locator('header strong').click(); assert.ok(await box.isVisible(), 'a press inside'); { const b = await src.locator('.rl-row[data-key]').nth(3).boundingBox(); await page.mouse.click(b.x + 12, b.y + 8); } assert.ok(await box.isVisible(), 'its own row'); await page.mouse.click(900, 480); await page.waitForTimeout(100); assert.ok(!await box.isVisible(), 'a press beside it'); await start(); await page.keyboard.press('Escape'); assert.ok(!await box.isVisible(), 'Esc'); });
   await go('Map'); await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
-  const stage = await page.locator('.map-stage').boundingBox(), on = (x, y) => [stage.x + stage.width * x, stage.y + stage.height * y];
+  let stage = await page.locator('.map-stage').boundingBox(); const on = (x, y) => [stage.x + stage.width * x, stage.y + stage.height * y];
   await page.mouse.move(...on(.35, .3)); await page.mouse.down(); await page.mouse.move(...on(.6, .6), { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300);
+  // With a shape there the rack is taller, and the stage lower.
+  stage = await page.locator('.map-stage').boundingBox();
   await unfold(page, 'preset:salt-mandala'); await page.locator('aside.lib .lib-item[data-look="preset:salt-mandala"]').click(); await page.waitForTimeout(700); await page.locator('.map-tools').getByRole('button', { name: /Select/ }).first().click();
   const chosen = () => page.locator('#device-rack [data-device="shape"]').count(), kept = async how => { if (how === 'Esc') assert.ok(await chosen(), 'Esc let go of the shape too'); else if (!await chosen()) { await page.mouse.click(...on(.45, .45)); await page.waitForTimeout(250); } };
   await kept(); assert.ok(await chosen(), 'no shape to keep');
