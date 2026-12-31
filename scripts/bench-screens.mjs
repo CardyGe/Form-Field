@@ -1,13 +1,13 @@
 // How evenly Create and Camera play a heavy look: a line for each, of the frames with a new picture. Run after a build, on a quiet Mac: node scripts/bench-screens.mjs [create|live [part/parts]]
 import fs from 'node:fs/promises';
-import { openRack, watchFrames } from './rack-kit.mjs';
+import { openRack, retina, watchFrames } from './rack-kit.mjs';
 const which = process.argv[2] ?? 'create', r = await openRack(`bench-${which}`, { motion: true }), { page } = r, wait = ms => page.waitForTimeout(ms);
 await watchFrames(r.app.context()); await page.reload(); await page.getByText('Export engine ready', { exact: true }).waitFor(); await r.size(1512, 900);
 async function part(title, run, page = r.page) { await page.evaluate(t => { Object.assign(__bench, { frames: [], long: [], last: undefined, mark: t, draws: true }); }, title); await run();
   const f = await page.evaluate(() => __bench.frames), gaps = f.map(x => x[1]).filter(g => g > 0), sum = gaps.reduce((a, b) => a + b, 0);
   console.log(`${title.padEnd(34)} ${String(Math.round(gaps.length * 1000 / Math.max(1, sum))).padStart(3)} fps  stops ${gaps.filter(g => g > 40).length}  worst ${Math.round(Math.max(0, ...gaps))} ms  code ${(f.reduce((n, x) => n + x[2], 0) / Math.max(1, f.length)).toFixed(1)}\n      ${gaps.slice(60, 130).map(g => Math.round(g)).join(' ')}`); }
 if (which === 'create') {
-  if (process.env.DENSE) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1512, height: 900, deviceScaleFactor: 2, mobile: false }); }
+  if (process.env.DENSE) await retina(page);
   console.log('drawn at', await page.evaluate(() => { const c = document.querySelector('.preview-host canvas'); return `${c.width} × ${c.height}, density ${devicePixelRatio}`; }));
   for (const [kind, fx] of [['graphic', []], ['louvre', ['led', 'smear', 'strata']], ['cathedral', ['sort', 'neon', 'feedback', 'chrome', 'mirror', 'glow', 'brush']], ['arabesque', ['fur', 'vapour', 'arc', 'tiles', 'bokeh', 'mosh']]]) { await r.look(kind, fx, 1); await wait(6000); await part(`${kind} with ${fx.length} effects`, () => wait(3000)); }
   console.log('drawn at', await page.evaluate(() => { const c = document.querySelector('.preview-host canvas'); return `${c.width} × ${c.height}`; }));

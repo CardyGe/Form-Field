@@ -5,9 +5,10 @@ import { advanceOrbitalClock, hasOrbital, needsClock, type OrbitalClock } from '
 import { playbackPhase } from '../core/playback';
 import { glided, gliding } from '../core/glide';
 import { StudioRenderer } from '../rendering/StudioRenderer';
+import { FINISH_EFFECTS, finishAmount } from './finish-rack';
 import { useCanvasInteraction } from './useCanvasInteraction';
 import { previewSize } from '../rendering/preview-size';
-import { Pace } from '../mix/pace';
+import { Pace, REMEMBERED_MS } from '../mix/pace';
 import type { ReactivityEngine } from '../react/engine';
 
 const TAU = Math.PI * 2;
@@ -40,7 +41,7 @@ export function Preview({ active = true, tiled, project, playing, phase, rendere
     let box = { width: 960, height: 540 }, density = window.devicePixelRatio;
     const resize = new ResizeObserver(([entry]) => {
       box = { width: entry.contentRect.width, height: entry.contentRect.height };
-      invalidate.current = true;
+      whole(); invalidate.current = true;
     });
     resize.observe(host.current);
     // three.js rebuilds its GPU state when the context returns; the project must then be prepared again.
@@ -65,8 +66,9 @@ export function Preview({ active = true, tiled, project, playing, phase, rendere
     };
     surface.addEventListener('webglcontextlost', onContextLost);
     surface.addEventListener('webglcontextrestored', onContextRestored);
-    // A look too heavy for this many pixels is drawn with fewer while it plays, and starts whole again when it changes to another or an effect goes.
-    let gate = engine.frameGate(), pace = new Pace(), scale = 1, look = '', effects = 0;
+    // A look too heavy for this many pixels is drawn with fewer while it plays. It is whole again when stopped, in another window size, as another
+    // look or with an effect gone, and an edit a while after it was too much tries again.
+    let gate = engine.frameGate(), pace = new Pace(), scale = 1, look = '', effects = 0, softened = 0, seen: Project | null = null;
     const whole = () => { gate = engine.frameGate(); pace = new Pace(); scale = 1; };
     const loop = (now: number) => {
       if (!alive) return;
@@ -78,7 +80,7 @@ export function Preview({ active = true, tiled, project, playing, phase, rendere
         raf = requestAnimationFrame(loop);
         return;
       }
-      if(density!==window.devicePixelRatio){density=window.devicePixelRatio;invalidate.current=true;}
+      if(density!==window.devicePixelRatio){density=window.devicePixelRatio;whole();invalidate.current=true;}
       const duration = actualDuration(state.project), elapsed = (now - previous) / 1000, step = Math.min(elapsed, .1);
       const orbital = hasOrbital(state.project), clocked = needsClock(state.project);
       orbitalClock.loop = duration;
@@ -101,18 +103,23 @@ export function Preview({ active = true, tiled, project, playing, phase, rendere
         // Meridian's governor judges back-to-back drawn frames only: a paused preview says nothing about how heavy the show is.
         const meridian = state.project.layers.some(l => l.visible && l.kind === 'meridian');
         if (meridian && lastDrawn >= 0) engine.paceMeridian(now - lastDrawn);
-        const shown = state.project.layers.filter(l => l.visible).map(l => l.kind).join(' ');
-        if (shown !== look) { look = shown; whole(); }
+        if (state.project !== seen) {
+          const layers = state.project.layers.filter(l => l.visible), shown = layers.map(l => l.kind).join(' '), count = layers.reduce((n, l) => n + FINISH_EFFECTS.filter(e => (l.params[finishAmount(e)?.key ?? ''] ?? 0) > 0).length, 0);
+          if (shown !== look || count < effects || scale < 1 && now - softened > REMEMBERED_MS) whole();
+          seen = state.project; look = shown; effects = count;
+        }
         // Meridian gives up its own detail instead.
-        if (state.playing && !meridian) scale = pace.shares({ seen: [true, false], treated: false, loading: !engine.ownBuilt }, lastDrawn < 0 ? 0 : now - lastDrawn)[0].scale;
+        if (state.playing && !meridian) {
+          const next = pace.shares({ seen: [true, false], treated: false, loading: !engine.ownBuilt }, lastDrawn < 0 ? 0 : now - lastDrawn)[0].scale;
+          if (next < scale) softened = now;
+          scale = next;
+        }
         const size = previewSize(box.width, box.height, ratio, density);
-        size.width = Math.max(2, Math.round(size.width * scale)); size.height = Math.max(2, Math.round(size.height * scale));
+        if (state.playing) { size.width = Math.max(2, Math.round(size.width * scale)); size.height = Math.max(2, Math.round(size.height * scale)); }
         canvas.current!.style.width=`${size.cssWidth}px`;canvas.current!.style.height=`${size.cssHeight}px`;
         try { engine.render(glided(state.project, now), phase.current, size.width, size.height,
           state.smokeSound ? { signals: state.smokeSound.signals, now, externalTempo: state.smokeSound.prefs.tempo !== 'beat', tempoOnly: !state.playing } : undefined, state.playing, clocked ? orbitalClock : undefined);
           gate.sent();
-          if (engine.effectsShown < effects) whole();
-          effects = engine.effectsShown;
           engine.warmFinishes(state.project);
           const overlay = tileCanvas.current;
           if (state.tiled && overlay) {

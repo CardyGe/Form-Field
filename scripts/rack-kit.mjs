@@ -50,6 +50,8 @@ export async function watchFrames(context) {
   try { new PerformanceObserver(list => { for (const e of list.getEntries()) b.long.push([e.startTime, e.duration, b.mark, (e.scripts ?? []).map(s => `${s.invoker}:${s.sourceFunctionName}@${s.sourceCharPosition} ${Math.round(s.duration)}`).join(' + '), Math.round((e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0))]); }).observe({ type: 'long-animation-frame' }); } catch {}
 });
 }
+/** The studio window as a Retina screen shows it: twice the pixels, on a Mac with no such screen too. */
+export async function retina(page) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1512, height: 900, deviceScaleFactor: 2, mobile: false }); }
 /** Mix as Edit has it, the decks without the effects Play makes ready, and nothing of that in Undo. Before Mix is opened. */
 export async function mixInEdit({ page, model }) {
   await page.waitForFunction(() => window.__studioTest.mix.get().loaded);

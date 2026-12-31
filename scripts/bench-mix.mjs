@@ -2,13 +2,13 @@
 // page's own code took. Run after a build, on a quiet Mac: node scripts/bench-mix.mjs <mix-set.json> [open|closed] [part ...]
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { openRack, watchFrames } from './rack-kit.mjs';
+import { openRack, retina, watchFrames } from './rack-kit.mjs';
 
 const [file, where = 'open', ...only] = process.argv.slice(2), set = JSON.parse(await fs.readFile(file, 'utf8')), name = process.env.BENCH_NAME ?? `bench-mix-${where}`;
 const r = await openRack(name, { motion: true }), { page } = r, wait = ms => page.waitForTimeout(ms), mix = (fn, arg) => page.evaluate(fn, arg);
 await watchFrames(r.app.context());
 await page.reload(); await page.getByText('Export engine ready', { exact: true }).waitFor();
-await r.size(1512, 900); await page.waitForFunction(() => window.__studioTest.mix.get().loaded);
+await r.size(1512, 900); if (process.env.DENSE) await retina(page); await page.waitForFunction(() => window.__studioTest.mix.get().loaded);
 await mix(set => window.__studioTest.mix.put({ decks: set.decks, effects: set.effects, style: set.style, quality: set.quality, view: set.view ?? 'play' }), set);
 await page.keyboard.press('Meta+5'); await page.locator('.mix-shell').waitFor(); await wait(3000);
 let win = null;

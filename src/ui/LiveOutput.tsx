@@ -43,13 +43,15 @@ export default function LiveOutput() {
     });
     // A small picture for the operator, taken straight after a frame is drawn, ten times a second.
     const small = new OffscreenCanvas(...PREVIEW), context = small.getContext('2d')!;
-    let raf = 0, sent = 0, busy = false, fps = 0, counted = performance.now();
+    let raf = 0, sent = 0, busy = false, fps = 0, counted = performance.now(), last = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       if (heard && now - heard > STALE_SIGNALS_MS) { heard = 0; stage.renderer.signals = {}; }
-      tally.push(now, true, stage.renderer.limiterLight);
+      // The stage leaves a refresh out when the graphics card is behind; the canvas can only be read right after it drew.
+      const drew = stage.renderer.framesDrawn !== last; last = stage.renderer.framesDrawn;
+      tally.push(now, drew, stage.renderer.limiterLight);
       if (now - counted >= 1000) { fps = stage.renderer.stats().fps; counted = now; }
-      if (busy || now - sent < PREVIEW_EVERY_MS) return;
+      if (busy || !drew || now - sent < PREVIEW_EVERY_MS) return;
       sent = now; busy = true;
       context.drawImage(canvas.current!, 0, 0, ...PREVIEW);
       void small.convertToBlob({ type: 'image/jpeg', quality: .7 }).then(blob => blob.arrayBuffer()).then(bytes => bridge.sendPreview(bytes, fps)).catch(() => {}).finally(() => { busy = false; });

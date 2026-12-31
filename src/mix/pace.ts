@@ -10,7 +10,7 @@ const TOGETHER: readonly Share[] = [{ scale: .75, every: 1 }, { scale: .6, every
 /** Frames looked at together, and how many of them late means it is too much. */
 const WINDOW = 20, LATE = 3;
 /** How long a size that was too much is not tried again. The fader goes over and back many times in that. */
-const REMEMBERED_MS = 20000;
+export const REMEMBERED_MS = 20000;
 
 /** What is on screen now, and so what a late frame says something about. */
 export interface Scene { seen: readonly [boolean, boolean]; /** Master effects are in. */ treated: boolean; /** A look is being got ready: frames may come late for that alone. */ loading: boolean }

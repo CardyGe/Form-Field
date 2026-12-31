@@ -415,8 +415,6 @@ export class StudioRenderer {
   private readonly soon = new Set<Finish>();
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
-  /** How many effects the last frame drew. */
-  get effectsShown(): number { let n = 0; for (const shown of this.shownFinishes.values()) n += shown.length; return n; }
   private readonly layerLinks = new LayerLinks();
   readonly carry = new Carry();
   private mosh: DatamoshPass | null = null;
