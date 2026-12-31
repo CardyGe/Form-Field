@@ -1,6 +1,6 @@
 /**
  * The MIDImix as a mixer: its master fader crosses the decks, faders 1 and 2 are their levels and fader 8 is how hard the
- * effects hold. The Mute buttons are the effects of the bank, Rec Arm 1 mixes over and Rec Arm 8 takes hold or lets go.
+ * effects hold. The Mute buttons are the effects of the bank, and Rec Arm 8 takes hold or lets go.
  * The knobs play the rack, as everywhere. A fader never makes the picture jump (rack/pickup).
  */
 import { useEffect, useRef } from 'react';
@@ -33,7 +33,6 @@ export function useMixMidi(active: boolean, /** Controls a link listens to: thos
       if (status === 0x90 && value > 0) {
         const effect = MIDIMIX_MUTE_NOTES.indexOf(number);
         if (effect >= 0) { const id = mixSession.bank()[effect]; if (id) mixSession.pad(id); }
-        else if (number === MIDIMIX_ARM_NOTES[0]) mixSession.mixOver();
         else if (number === MIDIMIX_ARM_NOTES[7]) mixSession.toggleHold();
         return;
       }

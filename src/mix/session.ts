@@ -133,7 +133,7 @@ export class MixSession {
   /** Told on every move of a hand or a timed move: many times a second. */
   onHands = (listener: () => void): (() => void) => { this.handListeners.add(listener); return () => { this.handListeners.delete(listener); }; };
   /** Which end the fader is at, or on its way to. */
-  heading = (): Side => (this.glides.fader?.to ?? this.at.fader) >= .5 ? 1 : 0;
+  heading = (): Side => this.at.fader >= .5 ? 1 : 0;
   private holdTo = (): number => this.glides.grip?.to ?? this.at.grip;
   private padTo = (id: string): number => this.glides[id]?.to ?? this.at.pads[id] ?? 0;
   /** The effects of the bank, in the order they work and stand on the screen. */
@@ -142,7 +142,6 @@ export class MixSession {
   padIn = (id: string): boolean => this.holdTo() > 0 && this.padTo(id) > 0;
   /** Any effect has hold, or is taking it. */
   holding = (): boolean => this.bank().some(this.padIn);
-  gliding = (): boolean => !!this.glides.fader;
   get master(): Project { const { effects } = this.state.set; if (this.masterMade?.effects !== effects) this.masterMade = { effects, project: effectsProject(effects, PALETTE) }; return this.masterMade.project; }
   get play(): MixPlay { return { hands: this.at, style: this.state.set.style, follow: this.state.set.follow }; }
   get external(): boolean { return this.signals['tempo.external'] === 1; }
@@ -329,16 +328,13 @@ export class MixSession {
     // Hold brought up from nothing with no effect in: one comes with it, or the hand would move nothing.
     if (next.grip && !this.at.grip && !next.pads && !this.bank().some(this.padTo)) { const id = this.next(); if (id) { this.wake(id); next = { ...next, pads: { [id]: 1 } }; } }
     for (const id of Object.keys(next.pads ?? {})) delete this.glides[id];
-    if (next.fader !== undefined) delete this.glides.fader;
     if (next.grip !== undefined) delete this.glides.grip;
     this.move({ ...next, ...(next.fader === undefined ? {} : { fader: unit(next.fader) }), ...(next.grip === undefined ? {} : { grip: unit(next.grip) }) });
   }
   private aim(which: string, to: number): void {
-    const engine = reactivityIfStarted(), clock = engine?.tempo.snapshot(performance.now() / 1000), from = which === 'fader' || which === 'grip' ? this.at[which] : this.at.pads[which] ?? 0;
+    const engine = reactivityIfStarted(), clock = engine?.tempo.snapshot(performance.now() / 1000), from = which === 'grip' ? this.at.grip : this.at.pads[which] ?? 0;
     this.glides[which] = startGlide(from, to, this.state.set.length, performance.now(), clock ? { bpm: clock.bpm, beat: clock.beats - clock.barOffset } : {});
   }
-  /** The fader goes to the other deck over the chosen beats; pressed again on its way, it turns back. */
-  mixOver = (): void => { this.aim('fader', this.heading() ? 0 : 1); this.tick(performance.now()); };
   /** One effect of the bank builds in over the chosen beats, on both decks, or leaves again. */
   pad = (id: string): void => {
     const into = !this.padIn(id);
@@ -374,11 +370,11 @@ export class MixSession {
   };
   private readonly tick = (now: number): void => {
     cancelAnimationFrame(this.frame); this.frame = 0;
-    const next: { fader?: number; grip?: number } = {}, pads = { ...this.at.pads };
+    const next: { grip?: number } = {}, pads = { ...this.at.pads };
     for (const [which, glide] of Object.entries(this.glides)) {
       if (!glide) continue;
       const { value, done } = glideAt(glide, now);
-      if (which === 'fader' || which === 'grip') next[which] = value; else pads[which] = value;
+      if (which === 'grip') next.grip = value; else pads[which] = value;
       if (done) delete this.glides[which];
     }
     // The last effect has left: Hold rests too, so bringing it up by hand starts from nothing.

@@ -4,7 +4,7 @@
   :root[data-ground="light"] .mix-shell { --deck-1: oklch(.43 .09 225); --deck-2: oklch(.46 .11 58); --deck-ink: #fff; }
   .mix-shell [data-deck="1"] { --mine: var(--deck-1); } .mix-shell [data-deck="2"] { --mine: var(--deck-2); }
   /* --under: what stands over and under the output's picture. */
-  .mx-stage { --gap: 14px; --under: 280px; --pic: min(calc((100cqw - 2 * var(--gap)) / 3), calc((100cqh - var(--under)) * 16 / 9)); flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
+  .mx-stage { --gap: 14px; --under: 274px; --pic: min(calc((100cqw - 2 * var(--gap)) / 3), calc((100cqh - var(--under)) * 16 / 9)); flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); color: var(--ff-text); font: 12px/1.3 var(--ff-font); }
   .mx-stage button { font-family: inherit; }
   .mx-stage :focus-visible { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
   .mix-shell .mx-icon { display: grid; place-items: center; width: 28px; padding: 0 !important; }
@@ -19,7 +19,8 @@
   .mx-name:hover { color: var(--ff-text); }
   /* Its devices are along the foot. */
   .mx-name[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); } .mx-deck .mx-name[aria-pressed="true"] { background: var(--mine); color: var(--deck-ink); }
-  .mx-out { flex: none; display: flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 4px 4px 0 0; background: var(--ff-text); color: var(--rl-ground); font-size: 14px; font-weight: 700; }
+  .mx-out { flex: none; display: flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 4px 4px 0 0; background: var(--ff-text); color: var(--rl-ground); font-size: 14px; font-weight: 700; } .mx-out > span { flex: 1; }
+  .mx-out > .rl-choice { flex: none; height: 28px; margin-left: 10px; color: inherit; } .mx-out > .rl-choice > output { padding-left: 0; color: inherit; } .mx-out > .rl-choice::after { border-color: currentColor; }
   .mx-more { flex: none; display: grid; place-items: center; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; background: none; color: var(--ff-text); cursor: pointer; } .mx-more:hover { color: var(--ff-text); }
   .mx-picture { flex: none; display: block; width: 100%; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: #000; cursor: pointer; }
   .mx-picture canvas { display: block; width: min(100%, var(--pic)); height: auto; margin: 0 auto; aspect-ratio: 16 / 9; }
@@ -64,9 +65,8 @@
   .mx-mixer { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 5px solid var(--rl-ground); container: mixer / inline-size; }
   .mx-line { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 10px; }
   .mx-go { flex: none; width: 92px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: var(--rl-edge); color: var(--ff-text); font-size: 12px; font-weight: 600; cursor: pointer; } .mx-go:hover { background: var(--rl-track); }
-  .mx-over { background: var(--mine); color: var(--deck-ink); } .mx-over:hover { background: color-mix(in oklab, var(--mine) 85%, var(--ff-text)); }
   .mx-go[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); }
-  .mx-fader { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 80px; font-size: 20px; }
+  .mx-fader { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 74px; font-size: 20px; }
   .mx-fader > b { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 4px; background: var(--mine); color: var(--deck-ink); font-weight: 700; }
   .mx-slot { position: relative; flex: 1; align-self: stretch; }
   .mx-slot::before { content: ''; position: absolute; inset: calc(50% - 6px) 0 auto; height: 12px; border-radius: 6px; background: var(--rl-ground); }
@@ -74,9 +74,7 @@
   .mx-slot > i::before, .mx-slot > i::after { content: ''; position: absolute; top: 18%; bottom: 18%; width: 2px; background: var(--rl-ground); opacity: .3; } .mx-slot > i::before { left: 11px; } .mx-slot > i::after { right: 11px; }
   .mx-slot > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
   .mx-slot:has(> input:focus-visible) > i { outline: 2px solid var(--ff-accent); outline-offset: 2px; }
-  /* The fader has a line of its own unless there is a great deal of room; in a narrow column the bank has two. */
-  .mx-cross { flex: none; flex-wrap: wrap; row-gap: 0; padding-bottom: 0; } .mx-cross > .mx-fader { flex: 1 1 240px; }
-  .mx-cross > .rl-choice { flex: none; width: 74px; height: 28px; } .mx-cross > .rl-choice > output { margin-left: 0; flex: 1; padding-left: 0; }
+  .mx-cross { flex: none; }
   .mx-master { flex: none; display: flex; border-top: 1px solid var(--rl-ground); } .mx-master > .mx-name { flex: none; height: auto; padding: 0 12px; background: var(--rl-edge); font-weight: 600; } .mx-master > .mx-name[aria-pressed="true"] { background: var(--ff-text); }
   .mx-hold { flex: 1; height: 40px; } .mx-hold > .mx-go { width: 78px; }
   /* The bank: pads that fill with their colour as the effect builds in. One that comes back with Take hold keeps its name in colour. */
@@ -87,19 +85,19 @@
   .mx-pad.kept > .mx-press { color: color-mix(in oklab, var(--dev) 88%, white); box-shadow: inset 0 0 0 1px var(--dev); } .mx-pad.full > .mx-press { color: #0c0b0a; } .mx-pad.muted > .mx-press { color: var(--rl-name); }
   .mx-pad > .mx-bar { flex: none; padding: 0 8px; } .mx-pad > .mx-bar > label { visibility: hidden; } .mx-pad .rl-track { left: 8px; right: 8px; }
   .mx-bank > .mx-add { height: auto; justify-content: center; background: var(--rl-panel); }
-  @container mixer (max-width: 900px) { .mx-cross > .mx-fader { flex-basis: 100%; height: 74px; } .mx-cross > .mx-go { margin-left: auto; width: 110px; } }
   @container mixer (max-width: 600px) { .mx-press { font-size: 11px; line-height: 1.15; white-space: normal; } }
   @container mixer (max-width: 470px) { .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { min-height: 32px; font-size: 12px; } }
   /* What stands over and under the picture is taller in a narrow column. */
-  @container mix (max-width: 2728px) { .mx-stage { --under: 313px; } }
-  @container mix (max-width: 1438px) { .mx-stage { --under: 354px; } }
-  @container mix (max-width: 800px) { .mx-stage { --gap: 8px; --pic: calc((100cqh - var(--under)) * 16 / 9); grid-template-columns: 168px minmax(0, 1fr) 168px; } .mx-line { gap: 8px; } .mx-cross > .rl-choice { width: 62px; } .mx-line > .mx-go { width: 76px; } }
+  @container mix (max-width: 2728px) { .mx-stage { --under: 285px; } }
+  @container mix (max-width: 1438px) { .mx-stage { --under: 326px; } }
+  @container mix (max-width: 800px) { .mx-stage { --gap: 8px; --pic: calc((100cqh - var(--under)) * 16 / 9); grid-template-columns: 168px minmax(0, 1fr) 168px; } .mx-line { gap: 8px; } .mx-line > .mx-go { width: 76px; } }
   /* A tall one: pads, not columns. */
   @container mix (min-height: 680px) { .mx-bank { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mx-press { font-size: 13px; } }
   /* A low window: the pictures keep their size, and the bank's amounts are in the rack. */
-  @container mix (max-height: 520px) { .mx-stage { --under: 262px; } .mx-out, .mx-deck .mx-name, .mx-more { height: 28px; min-height: 28px; font-size: 13px; } .mx-deck .mx-name > b { width: 28px; font-size: 15px; } .mx-cross { padding-bottom: 4px; } .mx-cross > .mx-fader { height: 52px; } .mx-slot > i { top: 4px; bottom: 4px; } .mx-fader > b { width: 28px; height: 28px; font-size: 16px; } .mx-hold { height: 36px; } .mx-press { min-height: 28px; } .mx-pad > .mx-bar { display: none; } }
+  @container mix (max-height: 520px) { .mx-stage { --under: 234px; } .mx-out, .mx-deck .mx-name, .mx-more { height: 28px; min-height: 28px; font-size: 13px; } .mx-deck .mx-name > b { width: 28px; font-size: 15px; } .mx-cross > .mx-fader { height: 52px; } .mx-slot > i { top: 4px; bottom: 4px; } .mx-fader > b { width: 28px; height: 28px; font-size: 16px; } .mx-hold { height: 36px; } .mx-press { min-height: 28px; } .mx-pad > .mx-bar { display: none; } }
+  @container mix (max-width: 1100px) { .mx-eq { width: 50px; } .mx-vol { width: 44px; } }
   /* The knobs grow with the room there is. */
-  @container mix (min-height: 680px) { .mx-channel, .mx-eq { --k: 64px; } .mx-eq { width: 78px; } .mx-vol { width: 62px; } .mx-channel .rk-dial-name, .mx-channel .rk-dial > output { font-size: 13px; } }
+  @container mix (min-height: 680px) { .mx-channel, .mx-eq { --k: 64px; } .mx-channel .rk-dial-name, .mx-channel .rk-dial > output { font-size: 13px; } }
   @container mix (max-height: 520px) { .mx-channel, .mx-eq { --k: 36px; } .mx-eq { width: 50px; padding: 0; } .mx-eq .rk-dial > output { display: none; } .mx-vol { width: 44px; } .mx-knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(76px, 1fr); } .mx-knobs > .mx-place:nth-child(n + 7) { display: none; } .mx-channel .rk-dial-name { font-size: 11px; } }
   @container mix (max-width: 800px) { .mx-knobs { grid-template-columns: minmax(0, 1fr); } .mx-knobs > .mx-place { display: none; } }
   .mx-empty { align-items: center; justify-content: center; color: var(--rl-name); }
@@ -113,7 +111,9 @@
   .pl-glass > .dot { position: absolute; z-index: 3; box-sizing: border-box; width: 14px; height: 14px; margin: -7px; border: 2px solid var(--lit); border-radius: 50%; background: #000; pointer-events: none; } .pl-glass:is(:hover, .held) > .dot { background: var(--lit); }
   .pl-hit { min-width: 0; min-height: 0; padding: 0 4px; overflow: hidden; border: 0; border-radius: 4px; background: color-mix(in oklab, var(--dev) 26%, var(--rl-edge)); color: var(--ff-text); font: 600 12px/1 var(--ff-font); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; touch-action: none; }
   .pl-hit:hover { background: color-mix(in oklab, var(--dev) 42%, var(--rl-edge)); } .pl-hit.held { background: var(--lit); color: #0c0b0a; } :root[data-ground="light"] .pl-hit.held { color: #fff; }
-  .mx-knobs.pl-places { grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(50% - 1px); gap: 2px; padding: 2px; }
+  /* Two rows, or three for more than eight where there is height, so a picture is never squeezed away: more effects make more columns, and past six of those it scrolls. */
+  .mx-knobs.pl-places { grid-template-columns: repeat(var(--across), minmax(0, 1fr)); grid-auto-rows: calc(50% - 1px); gap: 2px; padding: 2px; }
+  @container mix (min-height: 600px) { .mx-knobs.pl-places.many { grid-template-columns: repeat(var(--across-three), minmax(0, 1fr)); grid-auto-rows: calc((100% - 4px) / 3); } }
   .mx-fx.pl-fx { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 3px 3px; }
   .pl-fx > header { flex: none; display: flex; align-items: center; height: 22px; padding-left: 3px; color: var(--rl-name); font-size: 12px; font-weight: 500; cursor: pointer; } .pl-fx > header > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pl-fx:not(.out) > header, .pl-fx.chosen > header { color: var(--ff-text); } .pl-fx.chosen > header { font-weight: 600; }
@@ -131,24 +131,24 @@
   .pl-master > em { left: 0; bottom: 2px; max-width: 100%; box-sizing: border-box; border-radius: 0 2px 0 0; font-style: normal; font-size: 12px; } .pl-master.in > em { background: var(--lit); color: #0c0b0a; font-weight: 600; } .pl-master > output { right: 0; top: 0; border-radius: 0 0 0 2px; } .pl-master:not(.in) > output { display: none; }
 
   /* ---- along the foot: the instrument and the effect in hand ---- */
-  .rl-rack.pl-foot { height: 248px; } .pl-foot > .rl { flex: 1 1 0; min-width: 0; } .pl-foot > .rl > header > .rl-light { order: -1; }
+  .rl-rack.pl-foot { height: 128px; } .pl-foot > .rl { flex: 1 1 0; min-width: 0; } .pl-foot > .rl > header > .rl-light { order: -1; }
   /* Out, its pads show what it would do and its buttons throw it in. */
   .pl-foot > .rl.muted > .rl-body { opacity: 1; } .pl-foot > .rl.muted :is(.pl-rows, .pl-type) { opacity: .5; }
-  .pl-pad { flex: 5 1 0; min-width: 0; border-left: 1px solid var(--rl-ground); cursor: crosshair; } .rl-body > .pl-pad:first-child { border-left: 0; } .pl-pad.small { flex-grow: 3; }
+  .pl-pad { flex: 3 1 0; min-width: 0; max-width: 340px; border-left: 1px solid var(--rl-ground); cursor: crosshair; } .rl-body > .pl-pad:first-child { border-left: 0; } .pl-pad.small { flex-grow: 2; }
   /* Its pictures are dim but for where the hand is. */
-  .pl-pad > .veil { background: #05050494; mask-image: radial-gradient(circle 84px at var(--x) var(--y), transparent 45%, #000); } .pl-pad:is(:hover, .held) > .veil { background: #0505045c; }
+  .pl-pad > .veil { background: #05050494; mask-image: radial-gradient(circle 60px at var(--x) var(--y), transparent 45%, #000); } .pl-pad:is(:hover, .held) > .veil { background: #0505045c; }
   .pl-pad::before, .pl-pad::after { content: ''; position: absolute; z-index: 1; background: color-mix(in oklab, var(--ff-text) 45%, transparent); pointer-events: none; } .pl-pad::before { inset: var(--y) 0 auto; height: 1px; } .pl-pad::after { inset: 0 auto 0 var(--x); width: 1px; }
   .pl-pad > .dot { left: var(--x); top: var(--y); } .pl-pad > .rest { position: absolute; z-index: 1; width: 1px; height: 9px; margin: -4.5px 0; background: #fff; box-shadow: 0 0 2px #000; pointer-events: none; }
   .pl-pad > em { font-style: normal; font-size: 12px; } .pl-pad > em:empty { display: none; } .pl-pad > .up { left: 0; top: 0; border-radius: 0 0 2px 0; } .pl-pad > .across { right: 0; bottom: 0; border-radius: 2px 0 0 0; }
-  .pl-foot .pl-side { flex: 3 1 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0 10px 8px; } .pl-foot .pl-side.two { flex-grow: 5; } .pl-foot .pl-side.bare { flex-grow: 4; padding-top: 10px; }
-  .pl-rows { flex: none; min-height: 0; display: grid; grid-template: repeat(var(--rows), 34px) / repeat(var(--cols), minmax(0, 1fr)); grid-auto-flow: column; gap: 0 20px; }
-  .pl-line { height: 34px; cursor: ew-resize; touch-action: none; } .pl-line > output { flex: none; padding-left: 4px; color: var(--ff-text); font-weight: 500; font-variant-numeric: tabular-nums; } .pl-line.held > output { color: var(--lit); }
-  .pl-type { flex: none; min-width: 0; } .pl-side.bare > .pl-type { flex: 3; display: flex; } .pl-side.bare > .pl-type > * { flex: 1; }
-  .pl-types { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 2px; } .pl-types > button { min-width: 0; height: 28px; min-height: 0; padding: 0 2px; overflow: hidden; border: 0; border-radius: 3px; background: color-mix(in oklab, var(--dev) 9%, var(--rl-edge)); color: var(--rl-name); font: 500 12px/1 var(--ff-font); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } .pl-side.bare .pl-types > button { height: auto; }
+  .pl-foot .pl-side { flex: 6 1 0; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 2px 10px; } .pl-foot .pl-side.bare { padding-top: 6px; }
+  .pl-rows { flex: none; min-height: 0; display: grid; grid-template: repeat(var(--rows), 30px) / repeat(var(--cols), minmax(0, 1fr)); grid-auto-flow: column; gap: 0 16px; }
+  .pl-line { height: 30px; cursor: ew-resize; touch-action: none; } .pl-line > output { flex: none; padding-left: 4px; color: var(--ff-text); font-weight: 500; font-variant-numeric: tabular-nums; } .pl-line.held > output { color: var(--lit); }
+  .pl-type { flex: none; min-width: 0; margin-bottom: 4px; } .pl-side.bare > .pl-type { flex: 3; display: flex; } .pl-side.bare > .pl-type > * { flex: 1; }
+  .pl-types { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 2px; } .pl-types > button { min-width: 0; height: 26px; min-height: 0; padding: 0 2px; overflow: hidden; border: 0; border-radius: 3px; background: color-mix(in oklab, var(--dev) 9%, var(--rl-edge)); color: var(--rl-name); font: 500 12px/1 var(--ff-font); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } .pl-side.bare .pl-types > button { height: auto; }
   .pl-types > button:hover { color: var(--ff-text); } .pl-types > button[aria-pressed="true"] { background: var(--ff-text); color: var(--rl-ground); font-weight: 600; }
-  .pl-type > .rl-choice { height: 28px; } .pl-type > .rl-choice > span { flex: none; } .pl-type > .rl-choice > output { flex: 1; max-width: none; text-align: right; }
-  .pl-hits { flex: 1 0 30px; min-height: 0; display: flex; gap: 4px; } .pl-hits > .pl-hit { flex: 1; font-size: 13px; }
+  .pl-type > .rl-choice { height: 26px; } .pl-type > .rl-choice > span { flex: none; } .pl-type > .rl-choice > output { flex: 1; max-width: none; text-align: right; }
+  .pl-hits { flex: none; box-sizing: border-box; width: 92px; display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 6px 0; } .pl-hits > .pl-hit { flex: 1; font-size: 13px; }
   /* Beside a device's every setting. */
-  .pl-beside { flex: none; display: flex; min-width: 0; } .pl-beside > .pl-pad { flex: 1 1 0; } .pl-beside > .pl-hits { flex: 0 0 84px; box-sizing: border-box; flex-direction: column; padding: 8px 6px; border-inline: 1px solid var(--rl-ground); } .pl-beside .pl-hit { font-size: 12px; }
-  @media (max-width: 1400px) { .pl-fx > header { padding-left: 1px; font-size: 11px; } .mx-fx.pl-fx { padding-inline: 2px; } }
+  .pl-beside { flex: none; display: flex; min-width: 0; } .pl-beside > .pl-pad { flex: 1 1 0; } .pl-beside > .pl-hits { width: 84px; padding: 8px 6px; border-inline: 1px solid var(--rl-ground); } .pl-beside .pl-hit { font-size: 12px; }
+  @media (max-width: 1500px) { .pl-fx > header { padding-left: 1px; font-size: 11px; } .mx-fx.pl-fx { padding-inline: 2px; } }
 }

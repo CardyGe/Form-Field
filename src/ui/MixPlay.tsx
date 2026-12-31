@@ -128,36 +128,34 @@ function Line({ side, id, control, look, board, grouper }: { side: Side; id: str
 }
 
 /** What it is: a button each, or a menu where the names do not fit. */
-function Types({ side, device, look, board }: { side: Side; device: Device; look: Layer; board: Board }) {
+function Types({ side, device, look, board, deep }: { side: Side; device: Device; look: Layer; board: Board; /** In how many rows. */ deep: number }) {
   const names = boardList(look.kind, device)!.type![1], now = typeOf(look, device, board.type), box = useRef<HTMLDivElement>(null), [cut, setCut] = useState<number | null>(null), set = (n: number) => mixSession.setType(side, device, n);
   const [width, setWidth] = useState(0), line = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { const el = line.current!, seen = new ResizeObserver(() => setWidth(el.clientWidth)); seen.observe(el); return () => seen.disconnect(); }, []);
   useLayoutEffect(() => { if (box.current && [...box.current.children].some(b => b.scrollWidth > b.clientWidth)) setCut(width || line.current!.clientWidth); }, [width, names]);
   const menu = names.length > 8 || cut !== null && width <= cut;
   return <div ref={line} className="pl-type">{menu ? <label className="rl-row rl-choice"><span>Type</span><output>{names[now]}</output><select aria-label="Type" value={now} onChange={e => set(Number(e.target.value))}>{names.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
-    : <div ref={box} className="pl-types" role="group" aria-label="Type" style={{ '--cols': names.length > 4 ? Math.ceil(names.length / 2) : names.length } as CSSProperties}>{names.map((name, i) => <button key={name} type="button" aria-pressed={i === now} title={name} onClick={() => set(i)}>{shortName(name)}</button>)}</div>}</div>;
+    : <div ref={box} className="pl-types" role="group" aria-label="Type" style={{ '--cols': Math.ceil(names.length / deep) } as CSSProperties}>{names.map((name, i) => <button key={name} type="button" aria-pressed={i === now} title={name} onClick={() => set(i)}>{shortName(name)}</button>)}</div>}</div>;
 }
 
 export interface HandProps { side: Side; device: Device; name: string; look: Layer; board: Board; grouper: EditGrouper; selected: boolean; onSelect(): void; onWhole(): void; onMenu(x: number, y: number): void }
-/** How many lines fit under each other, with the types and the holds below them. */
-const LINES = (types: number) => Math.floor((196 - (types ? types > 4 && types <= 8 ? 66 : 36 : 0)) / 34);
 /** A device along the foot with its few controls. */
 export function DeviceInHand({ side, device, name, look, board, grouper, selected, onSelect, onWhole, onMenu }: HandProps) {
   const list = boardList(look.kind, device)!, on = new Set(list.pads.flatMap(p => [p[1], p[2]])), types = list.type?.[1].length ?? 0, amount = device !== 'src' && !!amountOf(look, device), out = amount && !shareIn(look, device);
   const lines = list.controls.flatMap((_, i) => { const id = `${device}.${i}`, control = on.has(i) ? null : controlOf(look, id, board.type); return control ? [{ id, control }] : []; });
-  const high = LINES(types), rows = lines.length > high ? Math.ceil(lines.length / 2) : lines.length, cols = lines.length > rows ? 2 : 1;
+  // Four rows in all: the types take one, or two where they are many and the lines few.
+  const deep = types > 4 && types <= 8 && lines.length <= 6 ? 2 : 1, cols = Math.max(1, Math.ceil(lines.length / (types ? 4 - deep : 4))), rows = Math.ceil(lines.length / cols);
   return <section className={`rl open pl-dev${out ? ' muted' : ''}${selected ? ' picked' : ''}`} data-device={device} aria-label={name} style={{ '--dev': accentOf(look, device) } as CSSProperties} onPointerDownCapture={onSelect} onFocusCapture={e => { if (e.target.matches(':focus-visible')) onSelect(); }}>
     <header onContextMenu={e => { e.preventDefault(); onMenu(e.clientX, e.clientY); }}>
       {amount && <button type="button" className="rl-light" aria-pressed={out} aria-label={`${name} on`} title={out ? 'Bring it in' : 'Take it out'} onClick={() => mixSession.editDeck(side, l => flipShare(l, device))} />}
-      <button type="button" className="rk-name" title={`${name} · press for every setting`} onClick={onWhole}><span>{name}</span></button>
+      <button type="button" className="rk-name" title={`${name}\nPress: every setting\nRight-click: more`} onClick={onWhole}><span>{name}</span></button>
       <button type="button" className="rk-more" aria-label={`Every setting of ${name}`} title="Every setting" onClick={onWhole}><Icon name="expand" size={14} /></button>
-      <button type="button" className="rl-dots" aria-label={`${name}: more`} aria-haspopup="menu" title="More" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); onMenu(box.right, box.top); }}><Icon name="more" size={14} /></button>
     </header>
     <div className="rl-body">{list.pads.map((_, n) => <Pad key={n} side={side} device={device} n={n} look={look} board={board} grouper={grouper} />)}
-      <div className={`rl-col pl-side${lines.length ? '' : ' bare'}${cols > 1 ? ' two' : ''}`}>
+      <div className={`rl-col pl-side${lines.length ? '' : ' bare'}`}>
         {lines.length > 0 && <div className="pl-rows" style={{ '--rows': rows, '--cols': cols } as CSSProperties}>{lines.map(({ id, control }) => <Line key={id} side={side} id={id} control={control} look={look} board={board} grouper={grouper} />)}</div>}
-        {types > 0 && <Types side={side} device={device} look={look} board={board} />}
-        <div className="pl-hits">{list.hits.map(([hit], n) => <Hold key={n} side={side} id={`${device}.${n}`} name={hit} board={board} />)}</div></div></div>
+        {types > 0 && <Types side={side} device={device} look={look} board={board} deep={deep} />}</div>
+      <div className="pl-hits">{list.hits.map(([hit], n) => <Hold key={n} side={side} id={`${device}.${n}`} name={hit} board={board} />)}</div></div>
   </section>;
 }
 

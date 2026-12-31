@@ -1,5 +1,5 @@
 // Play, in Mix, in the real app: what a hand does to a deck's effects, pads, lines, types and hold buttons, the master's bank, the
-// projector window, and what is still there after a restart. Run after a build, a part at a time: node scripts/verify-play.mjs hand|more|whole|output|kinds|pace, or fit <width>
+// projector window, and what is still there after a restart. Run after a build, a part at a time: node scripts/verify-play.mjs hand|more|places|whole|output|kinds|pace, or fit <width>
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { openRack } from './rack-kit.mjs';
@@ -15,7 +15,8 @@ const at = async (sel, x = .5, y = .5) => { const b = await box(sel); return [b.
 const pull = async (sel, dx, dy, { x = .5, y = .5, up = true } = {}) => { const [a, b] = await at(sel, x, y); await page.mouse.move(a, b); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(a + dx * i / 6, b + dy * i / 6); if (up) await page.mouse.up(); await wait(60); };
 const undo = async () => { await page.keyboard.press('Meta+z'); await wait(60); };
 /** A rough copy of a picture, and how far two are apart. */
-const look = (sel, win = page) => win.evaluate(sel => new Promise(done => requestAnimationFrame(() => { const c = new OffscreenCanvas(48, 27), g = c.getContext('2d'); g.drawImage(document.querySelector(sel), 0, 0, 48, 27); done([...g.getImageData(0, 0, 48, 27).data]); })), sel);
+const look = (sel, win = page) => win.evaluate(sel => new Promise(done => { const c = new OffscreenCanvas(48, 27), g = c.getContext('2d'), read = () => { g.drawImage(document.querySelector(sel), 0, 0, 48, 27); const d = [...g.getImageData(0, 0, 48, 27).data];
+  /* A canvas reads as nothing on a refresh it was not drawn for. */ if (d[3]) done(d); else requestAnimationFrame(read); }; requestAnimationFrame(read); }), sel);
 const apart = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
 const ONE = '.mx-deck[data-deck="1"] .mx-picture canvas', place = (id, side = 1) => `.mx-deck[data-deck="${side}"] [data-effect="${id}"]`, near = (a, b, by = .03) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
 const until = async (read, want, ms = 9000) => { const end = Date.now() + ms; let last; do { last = await read(); if (want(last)) return last; await wait(60); } while (Date.now() < end); throw new Error(`never happened; last ${JSON.stringify(last)?.slice(0, 300)}`); };
@@ -116,7 +117,7 @@ try {
       const [u, v] = await at('.pl-master[aria-label^="Chrome"]'); await changes('throw', async () => { await page.mouse.move(u, v); await page.mouse.down(); }, () => page.mouse.up());
     });
     await check('Keep changes nothing in the output, from one frame to the next', async () => {
-      await pull('.pl-foot .pl-pad', 20, -20, { x: .85, y: .2 }); await wait(1200); const worst = win.evaluate(() => new Promise(done => { const c = new OffscreenCanvas(48, 27), g = c.getContext('2d', { willReadFrequently: true }), el = document.querySelector('canvas'); let last = null, worst = 0, n = 0; const step = () => { g.drawImage(el, 0, 0, 48, 27); const d = g.getImageData(0, 0, 48, 27).data; if (last) { let s = 0; for (let i = 0; i < d.length; i++) s += Math.abs(d[i] - last[i]); worst = Math.max(worst, s / d.length); } last = d; if (++n < 90) requestAnimationFrame(step); else done(worst); }; requestAnimationFrame(step); }));
+      await pull('.pl-foot .pl-pad', 20, -20, { x: .85, y: .2 }); await wait(1200); const worst = win.evaluate(() => new Promise(done => { const c = new OffscreenCanvas(48, 27), g = c.getContext('2d', { willReadFrequently: true }), el = document.querySelector('canvas'); let last = null, worst = 0, n = 0; const step = () => { g.drawImage(el, 0, 0, 48, 27); const d = g.getImageData(0, 0, 48, 27).data; if (!d[3]) { requestAnimationFrame(step); return; } if (last) { let s = 0; for (let i = 0; i < d.length; i++) s += Math.abs(d[i] - last[i]); worst = Math.max(worst, s / d.length); } last = d; if (++n < 90) requestAnimationFrame(step); else done(worst); }; requestAnimationFrame(step); }));
       await wait(200); await page.getByRole('button', { name: 'Keep' }).click(); const most = await worst; assert.ok(most < 1, `a frame jumped by ${most}`);
     });
     await check('Speed reaches it: still, then moving', async () => {
@@ -136,12 +137,20 @@ try {
       return [...new Set(out)]; });
     const all = Object.keys(lists).filter(k => !k.startsWith('src:'));
     for (const [w, h] of [[1920, 1080], [1512, 900], [1440, 820], [1280, 720]].filter(([w]) => !process.argv[3] || w === Number(process.argv[3]))) await check(`${w} × ${h}: every effect in its place and in the foot, nothing cut`, async () => {
-      await r.size(w, h); await wait(300); const bad = new Set(); for (let i = 0; i < all.length; i += 8) {
-        await mix(ids => { const m = window.__studioTest.mix; m.setView('play'); m.editDeck(0, l => ({ ...l, rack: Object.fromEntries(ids.map(id => [id, {}])), order: undefined })); }, all.slice(i, i + 8)); await wait(120);
-        for (const f of await faults()) bad.add(f); for (const id of all.slice(i, i + 8)) { await page.locator(`${place(id)} header`).click().catch(() => bad.add(`no place: ${id}`)); await wait(40); for (const f of await faults()) bad.add(`${id}: ${f}`); } }
+      await r.size(w, h); await wait(300); const bad = new Set(); /* The deck keeps up to three of its own. */ for (let i = 0; i < all.length; i += 5) {
+        await mix(ids => { const m = window.__studioTest.mix; m.setView('play'); m.editDeck(0, l => ({ ...l, rack: Object.fromEntries(ids.map(id => [id, {}])), order: undefined })); }, all.slice(i, i + 5)); await wait(120);
+        for (const f of await faults()) bad.add(f); for (const id of all.slice(i, i + 5)) { await page.locator(`${place(id)} header`).click().catch(() => bad.add(`no place: ${id}`)); await wait(40); for (const f of await faults()) bad.add(`${id}: ${f}`); } }
       await r.shot(`fit-${w}`); assert.equal([...bad].slice(0, 40).join(' | '), '');
     });
   }
+  if (part === 'places') await check('seven to fourteen effects on a deck: every picture is there, none over another, and + Effect in reach', async () => {
+    const all = Object.keys(lists).filter(k => !k.startsWith('src:')); const bad = [];
+    for (const [w, h] of [[1512, 900], [1280, 720]]) { await r.size(w, h); for (const n of [7, 8, 9, 10, 12, 14]) {
+      await mix(ids => { const m = window.__studioTest.mix; m.setView('play'); m.editDeck(0, l => ({ ...l, rack: Object.fromEntries(ids.map(id => [id, {}])), order: undefined })); }, all.slice(0, n)); await wait(150);
+      const { lifts, over, add } = await mix(() => { const d = document.querySelector('.mx-deck[data-deck="1"]'), box = [...d.querySelectorAll('.pl-fx')].map(e => e.getBoundingClientRect()); return { lifts: [...d.querySelectorAll('.pl-lift')].map(e => Math.round(e.getBoundingClientRect().height)), over: box.some((a, i) => box.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)), add: [...d.querySelectorAll('button')].filter(b => /^Effect$/.test(b.getAttribute('aria-label') ?? b.textContent.trim())).length }; });
+      if (lifts.length < n || Math.min(...lifts) < 24 || over || add !== 1) bad.push(`${w} with ${n}: heights ${lifts}, over ${over}, add ${add}`); if (w === 1512) await r.shot(`places-${n}`); } }
+    assert.equal(bad.join(' | '), '');
+  });
   if (part === 'kinds') {
     const kinds = Object.keys(lists).filter(k => k.startsWith('src:')).map(k => k.slice(4));
     await check('every instrument along the foot, nothing cut, at 1280 and 1512', async () => { const bad = []; for (const kind of kinds) { const layer = r.model.createLayer(kind); await mix(layer => { const m = window.__studioTest.mix, d = m.get().set.decks[1]; m.load({ ...d, layers: [layer] }, 0); }, layer); for (const w of [1280, 1512]) { await r.size(w, w === 1280 ? 720 : 900); await wait(60);

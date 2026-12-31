@@ -35,7 +35,6 @@ try {
   await check('a click in the library goes to the deck nobody sees, brings up its devices, and Undo takes it back', async () => {
     await page.locator('.lib-search input').first().fill('gargantua'); await page.locator('.lib-item').first().click();
     const now = await names(); assert.equal(now[0], 'Bloom'); assert.notEqual(now[1], 'Amber'); assert.equal((await state()).part, 1); assert.equal((await hands()).fader, 0);
-    await page.keyboard.press('Space'); await wait(200); assert.ok((await hands()).fader > 0, 'Space mixes straight after the click'); assert.deepEqual(await names(), now); await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
     await page.keyboard.press('Meta+z'); assert.deepEqual(await names(), ['Bloom', 'Amber']);
     await page.keyboard.press('Shift+Meta+z'); assert.notEqual((await names())[1], 'Amber'); await page.keyboard.press('Meta+z');
     await page.locator('.lib-search input').first().fill(''); await page.locator('.mx-program').click();
@@ -80,12 +79,17 @@ try {
     await page.evaluate(() => { const to = document.querySelector('.mx-deck:first-child'), data = new DataTransfer(); data.setData('application/x-formfield-look', 'preset:neon-knot'); for (const type of ['dragenter', 'dragover', 'drop']) to.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })); });
     assert.equal((await names())[1], 'Amber'); assert.notEqual((await names())[0], 'Bloom'); await page.keyboard.press('Meta+z'); assert.deepEqual(await names(), ['Bloom', 'Amber']);
   });
-  await check('Space mixes over to deck 2 and lands exactly on it; again on its way, it turns back', async () => {
-    await mix(() => window.__studioTest.mix.setLength(2)); await page.keyboard.press('Space'); await wait(300); assert.equal(await mix(() => window.__studioTest.mix.gliding()), true);
-    await until(hands, h => h.fader === 1); assert.ok(await offDeck(1) < 3, 'the mix is deck 2'); await page.keyboard.press('Space'); await wait(400); await page.keyboard.press('Space'); await until(hands, h => h.fader === 1); await page.keyboard.press('Space'); await until(hands, h => h.fader === 0);
+  await check('the crossfader moves by hand alone: nothing beside it, and neither Space nor Rec Arm 1 sends it over', async () => {
+    assert.equal(await page.locator('.mx-cross').locator('button, select').count(), 0); await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Space'); await send(0x90, 3, 127); await wait(400); assert.equal((await hands()).fader, 0);
+    await mix(() => window.__studioTest.mix.setHands({ fader: 1 })); await wait(200); assert.ok(await offDeck(1) < 3, 'the mix is deck 2'); await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
   });
-  await check('a hand on the fader takes it over', async () => {
-    await page.keyboard.press('Space'); await wait(300); const box = await page.locator('.mx-slot > i').boundingBox();
+  await check('Blend and how long the effects take are chosen over the output', async () => {
+    const pick = (name, value) => page.locator('.mx-out').getByLabel(name, { exact: true }).selectOption(value), set = () => mix(() => { const { style, length } = window.__studioTest.mix.get().set; return [style, length]; });
+    await pick('Blend', 'melt'); await pick('Effects length', '2'); assert.deepEqual(await set(), ['melt', 2]); await pick('Blend', 'blend');
+  });
+  await check('the fader stays where the hand leaves it', async () => {
+    const box = await page.locator('.mx-slot > i').boundingBox();
     await page.mouse.move(box.x + 12, box.y + 10); await page.mouse.down(); await page.mouse.move(box.x + 112, box.y + 10, { steps: 6 }); await page.mouse.up();
     const { fader } = await hands(); await wait(500); assert.equal((await hands()).fader, fader); assert.ok(fader > .1 && fader < 1, `it stands at ${fader}`);
     await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
@@ -107,7 +111,7 @@ try {
     const pad = name => page.getByRole('button', { name, exact: true }).and(page.locator('.mx-press')), pads = async () => (await hands()).pads;
     assert.equal(await page.locator('.mx-pad').count(), 8); await mix(() => window.__studioTest.mix.setHands({ grip: 0, pads: {} }));
     await pad('Liquid').click(); await wait(250); const part = (await pads()).liquid; assert.ok(part > 0 && part < 1, `it builds in: ${part}`); await until(pads, p => p.liquid === 1); await wait(1200); assert.ok(await offDeck() > 3, 'it holds deck 1');
-    await page.keyboard.press('Space'); await until(hands, h => h.fader === 1); await wait(300); assert.ok(await offDeck(1) > 3, 'it holds deck 2');
+    await mix(() => window.__studioTest.mix.setHands({ fader: 1 })); await wait(300); assert.ok(await offDeck(1) > 3, 'it holds deck 2');
     await pad('Neon trails').click(); await until(pads, p => p.neon === 1); await page.keyboard.press('Shift+Digit' + (1 + await mix(() => window.__studioTest.mix.bank().indexOf('neon')))); await until(pads, p => p.neon === 0);
     await pad('Liquid').click(); await until(pads, p => p.liquid === 0); await wait(200); assert.ok(await offDeck(1) < 3, 'deck 2 as it was made');
     await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
@@ -148,11 +152,11 @@ try {
     await page.mouse.move(x, b.y + b.height / 2); await page.mouse.down(); await wait(60); assert.equal(await level(), 1, 'no jump'); await page.mouse.move(x, b.y + b.height / 2 + b.height, { steps: 8 }); await page.mouse.up(); assert.equal(await level(), 0);
     await wait(200); assert.ok((await look(page, '.mx-program canvas')).mean < 1); await page.getByRole('slider', { name: 'Deck 1 level' }).focus(); await page.keyboard.press('ArrowUp'); assert.ok(await level() > 0); await deck(0).locator('.mx-vol > span').dblclick(); assert.equal(await level(), 1);
   });
-  await check('the MIDImix: its master fader crosses without a jump, Mute plays a pad, Rec Arm 1 mixes over', async () => {
+  await check('the MIDImix: its master fader crosses without a jump, and Mute plays a pad', async () => {
     await send(0xb0, 62, 90); assert.equal((await hands()).fader, 0); for (const v of [100, 110, 127]) await send(0xb0, 62, v); assert.equal((await hands()).fader, 1);
     await send(0xb0, 19, 60); await send(0xb0, 19, 0); assert.equal((await hands()).levels[0], 0); await send(0xb0, 19, 127); assert.equal((await hands()).levels[0], 1);
     const first = await mix(() => window.__studioTest.mix.bank()[0]), inn = () => page.evaluate(id => window.__studioTest.mix.padIn(id), first); await send(0x90, 1, 127); assert.equal(await inn(), true); await send(0x90, 1, 127); assert.equal(await inn(), false);
-    await send(0x90, 3, 127); await until(hands, h => h.fader === 0);
+    await mix(() => window.__studioTest.mix.setHands({ fader: 0 }));
   });
   await check('With fader: the effects are gone at both ends and full in the middle', async () => {
     await page.getByRole('button', { name: 'With fader' }).click(); await wait(200); assert.ok(await offDeck() < 6);
