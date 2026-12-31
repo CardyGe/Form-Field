@@ -928,12 +928,13 @@ try {
     await bar.getByRole('button', { name: 'Map', exact: true }).click();
     await win.getByRole('region', { name: 'Map', exact: true }).waitFor();
     const stage = win.getByLabel('Stage', { exact: true });
-    const r = await stage.boundingBox(), at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
+    await sleep(500); let r = await stage.boundingBox(); const at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
     await win.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name: 'Rectangle', exact: true }).click();
     await win.mouse.move(...at(.1, .15)); await win.mouse.down();
     await win.mouse.move(...at(.25, .4), { steps: 4 }); await win.mouse.move(...at(.4, .6), { steps: 4 }); await win.mouse.up();
     await win.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name: 'Select', exact: true }).click();
     await until(async () => (await show()).shapes.length === 1, 'the rectangle');
+    r = await stage.boundingBox(); // with a shape there the rack is taller, and the stage lower
 
     await run('library drag: Map help says a drop changes the shape it lands on, or every selected shape', async () => {
       await tile(`look:${lookId}`).hover();
@@ -1036,12 +1037,13 @@ try {
     await keys('ControlOrMeta+3');
     await win.getByRole('region', { name: 'Map', exact: true }).waitFor();
     const stage = win.getByLabel('Stage', { exact: true });
-    const r = await stage.boundingBox(), at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
+    await sleep(500); let r = await stage.boundingBox(); const at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
     await win.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name: 'Rectangle', exact: true }).click();
     await win.mouse.move(...at(.1, .15)); await win.mouse.down();
     await win.mouse.move(...at(.25, .4), { steps: 4 }); await win.mouse.move(...at(.4, .6), { steps: 4 }); await win.mouse.up();
     await win.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button', { name: 'Select', exact: true }).click();
     await until(async () => (await show()).shapes.length === 1, 'the rectangle');
+    r = await stage.boundingBox(); // with a shape there the rack is taller, and the stage lower
     await tile(`look:${lookId}`).dragTo(stage, { targetPosition: { x: r.width * .25, y: r.height * .4 } });
     await until(async () => (await show()).shapes[0].sourceId === lookId, 'the rectangle to play the look');
 
@@ -1318,12 +1320,12 @@ try {
       await keys('ControlOrMeta+3');
       await win.getByRole('region', { name: 'Map', exact: true }).waitFor();
       const stage = win.getByLabel('Stage', { exact: true });
-      const r = await stage.boundingBox(), at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
+      await sleep(500); let r = await stage.boundingBox(); const at = (fx, fy) => [r.x + fx * r.width, r.y + fy * r.height];
       const tools = win.getByRole('toolbar', { name: 'Tools', exact: true });
       for (const [x0, x1] of [[.1, .3], [.6, .8]]) {
         await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
         await win.mouse.move(...at(x0, .15)); await win.mouse.down();
-        await win.mouse.move(...at((x0 + x1) / 2, .4), { steps: 4 }); await win.mouse.move(...at(x1, .6), { steps: 4 }); await win.mouse.up();
+        await win.mouse.move(...at((x0 + x1) / 2, .4), { steps: 4 }); await win.mouse.move(...at(x1, .6), { steps: 4 }); await win.mouse.up(); await sleep(150); r = await stage.boundingBox();
       }
       await tools.getByRole('button', { name: 'Select', exact: true }).click();
       await until(async () => (await show()).shapes.length === 2, 'the rectangles');

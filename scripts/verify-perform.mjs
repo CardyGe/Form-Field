@@ -97,10 +97,11 @@ try {
   await go('Map');
   const stage = studio.getByLabel('Stage', { exact: true });
   await stage.waitFor();
-  const rect = await stage.evaluate(c => { const r = c.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; });
-  const at = (fx, fy) => [rect.left + fx * rect.width, rect.top + fy * rect.height];
+  // Read before each: with a shape there the rack is taller, and the stage lower.
+  const measure = () => stage.evaluate(c => { const r = c.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; });
+  let rect; const at = (fx, fy) => [rect.left + fx * rect.width, rect.top + fy * rect.height];
   for (const b of BOXES) {
-    await studio.getByRole('button', { name: 'Rectangle', exact: true }).click();
+    await studio.getByRole('button', { name: 'Rectangle', exact: true }).click(); await sleep(150); rect = await measure();
     await studio.mouse.move(...at(b.x0, b.y0)); await studio.mouse.down();
     await studio.mouse.move(...at((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2), { steps: 4 }); await studio.mouse.move(...at(b.x1, b.y1), { steps: 4 }); await studio.mouse.up();
   }
