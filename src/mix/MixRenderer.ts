@@ -14,7 +14,7 @@ import type { Signals } from '../react/signals';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
 import { BoardHand } from './board';
-import { BLENDS, BOARD, FLAT, SHEET, SIDES, eqGain, gripLayer, gripNow, onAir, type BlendStyle, type Board, type Eq, type Hands, type Side } from './mix';
+import { BLENDS, BOARD, FLAT, SHEET, SIDES, boardOf, eqGain, gripLayer, gripNow, onAir, type BlendStyle, type Board, type Eq, type Hands, type Side } from './mix';
 import { FrameGate } from '../rendering/gate';
 import { Pace, UNSEEN } from './pace';
 import { mixFragment, showFragment } from './shaders';
@@ -43,6 +43,8 @@ export class MixRenderer {
   private readonly decks: readonly [Deck, Deck];
   private readonly effects: StudioRenderer;
   private master: Project | null = null;
+  /** The master as its hands in Play have it, and what that was made from. */
+  private readonly masterHand = new BoardHand(BOARD); private worn: Project | null = null; private wornFrom: Project | null = null;
   private readonly mix: THREE.ShaderMaterial;
   private readonly show: THREE.ShaderMaterial;
   private readonly black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -131,7 +133,7 @@ export class MixRenderer {
   failure(side: Side): string | null { return this.decks[side].failed; }
   /** A deck still getting its look ready. */
   waiting(side: Side): boolean { const { pending, studio } = this.decks[side]; return !!pending || studio.holding; }
-  setMaster(project: Project | null): void { this.master = project; }
+  setMaster(project: Project | null, board: Board = BOARD): void { this.master = project; if (this.masterHand.follow(board, 0)) this.wornFrom = null; }
   /** Every effect that can be raised, on the looks and in the bank, is built. */
   get built(): boolean { return [...this.decks.filter(d => d.project).map(d => d.studio), this.effects].every(studio => studio.allBuilt); }
 
@@ -140,7 +142,7 @@ export class MixRenderer {
   set phases([one, two]: [number, number]) { this.decks[0].phase = one; this.decks[1].phase = two; }
 
   private drawDeck(side: Side, frame: MixFrame, now: number, seconds: number, width: number, height: number): void {
-    const deck = this.decks[side], board = frame.hands.board?.[side] ?? BOARD, hand = deck.hand ??= new BoardHand(board);
+    const deck = this.decks[side], board = boardOf(frame.hands, side), hand = deck.hand ??= new BoardHand(board);
     if (hand.follow(board, seconds) && deck.look) this.take(deck, hand.wear(deck.look));
     const project = deck.project;
     if (!project) return;
@@ -189,8 +191,9 @@ export class MixRenderer {
     this.passes.draw(this.mix, this.mixed);
     this.picture = this.mixed.texture;
     if (this.master) {
-      const grip = gripNow(frame.hands, frame.follow), { pads, thrown } = frame.hands;
-      try { this.picture = this.effects.treat(glided(this.master, now), this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, id => id === thrown ? 1 : grip * (pads[id] ?? 0))) ?? this.picture; }
+      const grip = gripNow(frame.hands, frame.follow), { pads } = frame.hands, hand = this.masterHand, made = glided(this.master, now);
+      if (hand.follow(boardOf(frame.hands, 'master'), seconds) || made !== this.wornFrom) { this.wornFrom = made; this.worn = hand.wear(made); }
+      try { this.picture = this.effects.treat(this.worn!, this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, id => grip * (pads[id] ?? 0) || hand.hitOf(id))) ?? this.picture; }
       catch (error) { console.warn('The master effects could not be drawn.', error); this.master = null; }
     }
     this.limit();

@@ -19,6 +19,7 @@ import { graphicRenderPlan } from './graphic-view';
 import { imageFit, sourceViewMatrix } from './source-view';
 import { EXRExporter, ZIP_COMPRESSION } from 'three/addons/exporters/EXRExporter.js';
 import { LayerLinks, withoutLayerLinks } from '../core/layer-links';
+import { heardLayer } from '../mix/board';
 import { evaluateLayer, frameCount, phaseAtFrame } from '../core/timeline';
 import { echoAppliedInSource, echoFade, echoSettings, feedbackActive, feedbackFragment, frameAtPhase, historyFrames, kaleidoscopeInput, supportsFeedback } from './feedback';
 import { channelSliceCounts, echoWeights, previewSliceScale, slicePhase, sliceWarpScale, slitActive, slitFragment, sliceDelays, sliceSourceRenders, supportsSlitScan } from './slitscan';
@@ -415,7 +416,7 @@ export class StudioRenderer {
   private readonly soon = new Set<Finish>();
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
-  private readonly layerLinks = new LayerLinks();
+  private readonly layerLinks = new LayerLinks(heardLayer);
   readonly carry = new Carry();
   private mosh: DatamoshPass | null = null;
   private depth: DepthPass | null = null;

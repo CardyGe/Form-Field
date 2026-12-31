@@ -69,8 +69,8 @@ const FALL = definition('fall', 'Fall', 0, 2000, 10, 200, 'How long it takes to 
 const LOW = definition('low', 'From', 0, 100, 1, 0, 'Where the control sets it at its lowest, in % of its range.');
 const HIGH = definition('high', 'To', 0, 100, 1, 100, 'Where the control sets it at its highest, in % of its range.');
 
-export function SoundStrip({ label, link, engine, meter, onEngine, make, onChange, onStart, onEnd }: {
-  label: string; link: Link; engine: ReactivityEngine | null; meter: MeterStore; onEngine: () => ReactivityEngine;
+export function SoundStrip({ label, link, engine, meter, midi: learns = true, onEngine, make, onChange, onStart, onEnd }: {
+  label: string; /** It can follow a MIDI control too. */ midi?: boolean; link: Link; engine: ReactivityEngine | null; meter: MeterStore; onEngine: () => ReactivityEngine;
   /** This link listening to something else, with that input's own starting values. */
   make: (input: string) => Link; onChange: (link: Link | null) => void; onStart: () => void; onEnd: () => void;
 }) {
@@ -87,7 +87,7 @@ export function SoundStrip({ label, link, engine, meter, onEngine, make, onChang
     <div className="finish-parts sound-sources" role="group" aria-label="Follows">
       <button type="button" title="Remove the link" onClick={() => onChange(null)}>Off</button>
       {SOURCES.map(([input, name]) => <button type="button" key={input} aria-pressed={link.input === input} onClick={() => choose(input)}>{name}</button>)}
-      <button type="button" aria-pressed={midi} title={midi ? signalLabel(link.input) : 'Move a control on your MIDI controller'} onClick={() => learning ? stopLearning() : startLearning(onEngine(), learnKey, input => onChange(midi ? { ...link, input } : make(input)))}>MIDI</button>
+      {learns && <button type="button" aria-pressed={midi} title={midi ? signalLabel(link.input) : 'Move a control on your MIDI controller'} onClick={() => learning ? stopLearning() : startLearning(onEngine(), learnKey, input => onChange(midi ? { ...link, input } : make(input)))}>MIDI</button>}
     </div>
     <div className="finish-parts sound-sources" role="group" aria-label="Follows the tempo">
       {TEMPO.map(([input, name]) => <button type="button" key={input} aria-pressed={link.input === input} onClick={() => choose(input)}>{name}</button>)}

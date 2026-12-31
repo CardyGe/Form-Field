@@ -4,7 +4,9 @@
  * Every one of them fits side by side: what there is no room for folds to its rail, which still has its name, its light and its amount.
  */
 import { CLOCKS, canClock, clockLink, clockOf, clockTarget } from '../../core/clocks';
-import { setLayerLink } from '../../core/layer-links';
+import { handOf, isHandOf } from '../../core/hand-links';
+import { dropLayerLinks, setLayerLink } from '../../core/layer-links';
+import { handName } from '../../mix/board';
 import { RATES } from '../../rack/units';
 import { loadPrefs, reactivity } from '../../react/engine';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
@@ -246,13 +248,15 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   } };
   /** Play's low rail has no room for the clock's button. */
   const timeEntry = (id: DeviceId, x: number, y: number): MenuEntry[] => { const time = lead && timeOf(id); return time ? [{ kind: 'item', label: 'Keep time with…', onSelect: () => { setTimeout(() => time.choose(x, y)); } }] : []; };
+  /** The sound on its controls of Play, which have no rows here. */
+  const soundEntry = (id: DeviceId): MenuEntry[] => { const on = (layer.links ?? []).map(l => l.target).filter(t => isHandOf(t, id)); return on.length ? [{ kind: 'item', label: `Take the sound off ${on.map(t => handName(layer, handOf(t))).join(', ')}`, disabled: locked, onSelect: () => act(l => dropLayerLinks(l, on)) }] : []; };
   const deviceMenu = (item: FinishEffect, x: number, y: number) => { const t = toolsOf(item), list = chained.filter(canMove), i = list.indexOf(item); setMenu({ x, y, label: item.label, entries: [
-    { kind: 'item', label: 'Mute', shortcut: 'M', checked: isMuted(layer, item), onSelect: t.mute }, { kind: 'item', label: 'Solo', shortcut: 'S', checked: soloedOf(item), onSelect: t.solo }, ...timeEntry(item.id, x, y),
+    { kind: 'item', label: 'Mute', shortcut: 'M', checked: isMuted(layer, item), onSelect: t.mute }, { kind: 'item', label: 'Solo', shortcut: 'S', checked: soloedOf(item), onSelect: t.solo }, ...timeEntry(item.id, x, y), ...soundEntry(item.id),
     { kind: 'separator' }, { kind: 'item', label: 'Vary', onSelect: t.vary }, { kind: 'item', label: 'Back to usual', onSelect: t.reset }, { kind: 'item', label: 'Swap', onSelect: t.swap },
     { kind: 'separator' }, { kind: 'item', label: 'Move left', shortcut: '⌥←', disabled: i < 1, onSelect: () => nudge(item, -1) }, { kind: 'item', label: 'Move right', shortcut: '⌥→', disabled: i < 0 || i > list.length - 2, onSelect: () => nudge(item, 1) },
     { kind: 'separator' }, { kind: 'item', label: 'Copy', onSelect: () => copy([item]) }, paste,
     { kind: 'separator' }, { kind: 'item', label: 'Remove', shortcut: '⌫', danger: true, onSelect: t.remove }] }); };
-  const sourceMenu = (x: number, y: number) => setMenu({ x, y, label: layer.name, entries: [{ kind: 'item', label: 'Vary', disabled: locked, onSelect: () => { press(varyOf('src')); } }, ...timeEntry('src', x, y),
+  const sourceMenu = (x: number, y: number) => setMenu({ x, y, label: layer.name, entries: [{ kind: 'item', label: 'Vary', disabled: locked, onSelect: () => { press(varyOf('src')); } }, ...timeEntry('src', x, y), ...soundEntry('src'),
     { kind: 'item', label: 'Back to usual', onSelect: () => act(l => deviceDefinitions(l, 'src').reduce((to, d) => carried(to, 'src', d.key, usualOf(l, d.key)), l)) }] });
   const someOn = effects.some(e => finishEffectOn(layer, e, definitions)), muted = effects.filter(e => isMuted(layer, e));
   const rackMenu = (x: number, y: number) => setMenu({ x, y, label: 'Effects', entries: [

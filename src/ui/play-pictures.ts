@@ -3,12 +3,12 @@
  * drawn by the app's own engine, one a frame, in a graphics context of their own, so they never hold up the mix.
  */
 import { createProject, visibleParameterDefinitions } from '../core/project';
-import { boardLayer, controlOf, boardList, partsOf, reachOf, shareIn, usualShare, withShare, type Device } from '../mix/board';
-import type { Side } from '../mix/mix';
-import { masterLayer, mixSession } from '../mix/session';
+import { boardLayer, controlOf, boardList, effectById, partsOf, reachOf, shareIn, usualShare, withShare, type Device } from '../mix/board';
+import type { Part, Side } from '../mix/mix';
+import { mixSession } from '../mix/session';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Layer } from '../shared/types';
-import { FINISH_EFFECTS, copyFinishEffects, finishRackEffects, pasteFinishEffects } from './finish-rack';
+import { copyFinishEffects, finishRackEffects, pasteFinishEffects } from './finish-rack';
 
 /** The two controls a pad moves, and how far each goes on this look. */
 export function axesOf(layer: Layer, device: Device, n: number, type: Readonly<Record<string, number>>) {
@@ -18,7 +18,7 @@ export function axesOf(layer: Layer, device: Device, n: number, type: Readonly<R
 export const shareAt = ([lo, hi]: readonly [number, number], n: number): number => Math.min(1, Math.max(0, (n - lo) / (hi - lo)));
 export const placeAt = ([lo, hi]: readonly [number, number], share: number): number => lo + Math.min(1, Math.max(0, share)) * (hi - lo);
 
-interface Picture { canvas: HTMLCanvasElement; cols: number; rows: number; rank: number; /** What it was drawn from, and when. */ sign: string; when: number; todo: number[]; make(cell: number): Layer | null; live?: Side; /** What `make` reads: nothing of it has changed, nothing has to be made. */ reads(): readonly unknown[]; read?: readonly unknown[] }
+interface Picture { canvas: HTMLCanvasElement; cols: number; rows: number; rank: number; /** What it was drawn from, and when. */ sign: string; when: number; todo: number[]; make(cell: number): Layer | null; live?: Part; /** What `make` reads: nothing of it has changed, nothing has to be made. */ reads(): readonly unknown[]; read?: readonly unknown[] }
 /** Pads whose pictures would all look the same, measured on each instrument and effect alone: they show their deck as it plays. A fixed list, so a pad never changes what it is while it is played. */
 const FLAT = new Set('src:morphogen/0 src:morphogen/1 src:creature/0 src:smokecloud/0 src:smokecloud/1 src:iris/1 src:orbital/0 src:orbital/1 mosh/0 balance/0 glow/0 defocus/0 rays/0 fur/0 brush/0 rain/0 vhs/0 jpeg/0 lake/0 aerial/0 neon/0 punch/0 key/0 extrude/0 weave/0 vapour/0'.split(' '));
 const WIDTH = 240, HEIGHT = 135, /** A picture is looked at again this often at most. */ AGAIN_MS = 900, /** While a hand moves, the graphics card is the mix's: the pictures follow when it has rested this long. */ REST_MS = 250, /** While the projector is on, it has the graphics card. */ OUTPUT_MS = 50, /** How many are kept for when their device comes back. */ KEPT = 60;
@@ -29,7 +29,11 @@ const effectsOn = (layer: Layer) => finishRackEffects(layer, visibleParameterDef
 const alone = (layer: Layer, id: string | null) => effectsOn(layer).reduce((l, e) => withShare(l, e.id, e.id === id ? Math.max(.75, usualShare(l, e.id)) : 0), layer);
 
 /** What a deck's pictures are made from. */
-const deckReads = (side: Side) => () => { const { to, type } = mixSession.board(side); return [mixSession.layerOf(side), to, type]; };
+const deckReads = (part: Part) => () => { const { to, type } = mixSession.board(part); return [mixSession.layerOf(part), to, type, ...(part === 'master' ? [faded()] : [])]; };
+/** The look the fader is on: what the master's pictures are made over. */
+const faded = (): Layer | null => { const side = mixSession.heading(); return mixSession.layerOf(side) ?? mixSession.layerOf(side ? 0 : 1); };
+/** It with one effect of the master on, and none of its own. */
+const under = (master: Layer, id: string): Layer | null => { const look = faded(); return look && pasteFinishEffects({ ...alone(look, null), order: undefined }, copyFinishEffects(master, [effectById(id)!]), visibleParameterDefinitions(look)); };
 
 export class PlayPictures {
   private readonly all = new Map<string, Picture>();
@@ -44,15 +48,16 @@ export class PlayPictures {
   dispose(): void { this.stopped = true; for (const stop of this.hears) stop(); }
 
   /** Every place of one pad. */
-  pad(side: Side, device: Device, n: number): Picture {
-    const kind = mixSession.layerOf(side)!.kind, cols = n ? 3 : 5, rows = 3;
-    return this.kept(`${side}/${kind}/${device}/${n}`, { cols, rows, rank: 0, reads: deckReads(side), ...(FLAT.has(`${device === 'src' ? `src:${kind}` : device}/${n}`) ? { live: side } : {}), make: cell => {
-      const look = mixSession.layerOf(side), board = mixSession.board(side);
+  pad(part: Part, device: Device, n: number): Picture {
+    const kind = mixSession.layerOf(part)!.kind, cols = n ? 3 : 5, rows = 3;
+    return this.kept(`${part}/${kind}/${device}/${n}`, { cols, rows, rank: 0, reads: deckReads(part), ...(FLAT.has(`${device === 'src' ? `src:${kind}` : device}/${n}`) ? { live: part } : {}), make: cell => {
+      const look = mixSession.layerOf(part), board = mixSession.board(part);
       if (look?.kind !== kind) return null;
       const layer = device !== 'src' && shareIn(look, device) < usualShare(look, device) * .6 ? withShare(look, device, usualShare(look, device)) : look, a = axesOf(layer, device, n, board.type);
       // Cell -1 is the look with this pad at rest: only what changes that makes them out of date.
       const at = (cell: number) => ({ [a.idX]: cell < 0 ? 0 : placeAt(a.rx, (cell % cols + .5) / cols), [a.idY]: cell < 0 ? 0 : placeAt(a.ry, 1 - (Math.floor(cell / cols) + .5) / rows) });
-      return boardLayer(layer, { to: { ...board.to, ...at(cell) }, type: board.type });
+      const seen = boardLayer(layer, { to: { ...board.to, ...at(cell) }, type: board.type });
+      return part === 'master' ? under(seen, device) : seen;
     } });
   }
   /** What one effect does to this look by itself. */
@@ -64,10 +69,7 @@ export class PlayPictures {
   }
   /** What a master effect does to the look the fader is on. */
   master(id: string): Picture {
-    return this.kept(`master/${id}`, { cols: 1, rows: 1, rank: 1, reads: () => { const side = mixSession.heading(); return [mixSession.layerOf(side) ?? mixSession.layerOf(side ? 0 : 1), mixSession.get().set.effects]; }, make: () => {
-      const side = mixSession.heading(), look = mixSession.layerOf(side) ?? mixSession.layerOf(side ? 0 : 1), effect = FINISH_EFFECTS.find(e => e.id === id)!;
-      return look && pasteFinishEffects({ ...alone(look, null), order: undefined }, copyFinishEffects(masterLayer(mixSession.get().set.effects), [effect]), visibleParameterDefinitions(look));
-    } });
+    return this.kept(`master/${id}`, { cols: 1, rows: 1, rank: 1, reads: deckReads('master'), make: () => under(mixSession.shown('master')!, id) });
   }
   private kept(key: string, of: Omit<Picture, 'canvas' | 'sign' | 'when' | 'todo'>): Picture {
     let picture = this.all.get(key);
@@ -87,9 +89,9 @@ export class PlayPictures {
     canvas.width = w; canvas.height = h; picture.sign = ''; picture.read = undefined;
     if (old) canvas.getContext('2d')!.drawImage(old, 0, 0, w, h);
   }
-  /** A deck has a new frame: the pads that show it take it. */
-  live(side: Side, from: HTMLCanvasElement): void {
-    for (const { canvas, live } of this.all.values()) if (live === side && canvas.isConnected && canvas.width) {
+  /** A deck or the mix has a new frame: the pads that show it take it. */
+  live(part: Part, from: HTMLCanvasElement): void {
+    for (const { canvas, live } of this.all.values()) if (live === part && canvas.isConnected && canvas.width) {
       const { width: w, height: h } = canvas, f = Math.max(w / from.width, h / from.height);
       canvas.getContext('2d')!.drawImage(from, (from.width - w / f) / 2, (from.height - h / f) / 2, w / f, h / f, 0, 0, w, h);
     }

@@ -12,6 +12,12 @@ Under the fader is the **bank**: eight effects that work on both decks. Press a 
 
 The move: play deck 1, press **Liquid**, take the fader across, press **Liquid** again, and deck 2 is left exactly as you made it, with only its own effects. **Let go** (`H`) takes every effect out together and **Take hold** brings the same ones back. **With fader** does it for you: gone at both ends, full in the middle. Right-click a pad for its settings or to remove it; **+ Effect** fills the gap from the library.
 
+### Play and Edit
+
+What is above is **Edit**: every setting of every device. **Play** is for the hands. Each effect, on a deck and in the bank, is a place with its own picture: drag **up** for how much, **across** for the first thing it does, and hold the button under it to throw it in for that long. The devices in hand are along the foot with pads, lines, types and hold buttons; the arrow shows a device's every setting. For a deck those are its instrument and one effect, for **Master** two effects. The master's effects hold as hard as **Hold** says; the hold buttons work whatever it says. **Back to look** takes the controls home, **Keep** makes what you see the look.
+
+**Sound:** press it, then any pad, line or effect, and choose what that control follows: bass, mids, highs, a hit, or the tempo. Or right-click the control. The sound takes it from where your hand has it towards its end, as far as **Amount** says; below 0 it goes the other way. On **How much**, the effect is there only with the sound, up to where you put it. The link belongs to the look, so it goes with it into a show.
+
 - **What the crossfader does**, at the top of the output: Blend, Melt, Burn, Light, Zoom, Cut.
 - **After an update:** open the app once, leave it open for about a minute, then quit and open it again. Meanwhile it gets every look ready out of sight; without that, a look can stop the picture the first time it is loaded.
 - **Keys:** `H` hold, `⇧1`–`⇧8` the pads, `1` `2` `3` bring up deck 1, deck 2 or the master effects, `⌘Z` undo.
@@ -19,7 +25,7 @@ The move: play deck 1, press **Liquid**, take the fader across, press **Liquid**
 - It plays on while you work in Create, and opens on deck 1 with the effects let go.
 - Decks play instruments, not the camera or videos.
 
-Checks, after a build: `node scripts/verify-mix.mjs` (the app), `node scripts/verify-mix-picture.mjs` (the picture), and `node scripts/verify-mix-all.mjs looks` or `effects` (every instrument on a deck, every effect in the bank). The design is in `docs/superpowers/specs/2026-12-28-mix-decks-design.md`.
+Checks, after a build: `node scripts/verify-mix.mjs` (Edit), `node scripts/verify-play.mjs hand` (Play, a part at a time; the parts are named in the file), `node scripts/verify-mix-picture.mjs` (the picture), and `node scripts/verify-mix-all.mjs looks` or `effects` (every instrument on a deck, every effect in the bank). The design is in `docs/superpowers/specs/2026-12-28-mix-decks-design.md`.
 
 ## Sound and tempo
 

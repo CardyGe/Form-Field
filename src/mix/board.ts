@@ -5,7 +5,9 @@
  */
 import { readParameterDefinitions } from '../core/project';
 import { isEvolving } from '../core/playback';
-import { reactable } from '../map/targets';
+import { handOf, handTarget, isHandTarget } from '../core/hand-links';
+import { canLinkParameter, reactable } from '../core/linkable';
+import type { Link } from '../react/links';
 import type { Layer, ParameterDefinition, Project } from '../shared/types';
 import { FINISH_EFFECTS, finishAmount, isMuted, muteFinishEffect, type FinishEffect } from '../ui/finish-rack';
 import { writeSetting } from '../rack/dials';
@@ -66,14 +68,14 @@ function typed(layer: Layer, type: Board['type']): Layer {
   const params = Object.fromEntries(Object.entries(type).flatMap(([device, n]) => { const key = listOf(layer, device).type?.[0]; return key ? [[key, n]] : []; }));
   return Object.keys(params).length ? { ...layer, params: { ...layer.params, ...params } } : layer;
 }
-/** The look with these controls where the hands have them, without the hold buttons. */
-export function boardLayer(look: Layer, { to, type }: Pick<Board, 'to' | 'type'>): Layer {
+/** The look with these controls where the hands have them, without the hold buttons. `live`: only what may move on every frame. */
+export function boardLayer(look: Layer, { to, type }: Pick<Board, 'to' | 'type'>, live = false): Layer {
   const layer = typed(look, type), all = settingsOf(layer), add: Record<string, number> = {};
   for (const [id, n] of Object.entries(to)) {
     const control = n ? controlOf(look, id, type) : null;
     if (!control) continue;
     for (const target of control.slice(1) as unknown as Target[]) {
-      const value = now(layer, target[0]), end = value === undefined ? null : endOf(target, n < 0, value);
+      const value = now(layer, target[0]), end = value === undefined || live && !reactable(all.get(target[0])!).ok ? null : endOf(target, n < 0, value);
       if (end !== null) add[target[0]] = (add[target[0]] ?? 0) + (end - value!) * Math.abs(n);
     }
   }
@@ -134,6 +136,28 @@ function held(layer: Layer, hits: Readonly<Record<string, number>>, down: readon
   return { ...layer, params };
 }
 
+/** A control's link to the sound, if it has one. */
+export const heardBy = (layer: Layer, id: string): Link | undefined => layer.links?.find(l => l.target === handTarget(id));
+/** What a link on an effect's `in` leaves of its amount: at full Amount it is there only with the sound; below 0 the sound takes it away. */
+export const openBy = (amount: number, heard: number): number => amount < 0 ? 1 + amount * heard : 1 - amount + amount * heard;
+/** What a hand calls it. */
+export const handName = (layer: Layer, id: string): string => id.endsWith('.in') ? 'How much' : controlOf(layer, id)?.[0] ?? '';
+/** Whether the sound can move any of a control: some only change by starting again. */
+export const canHear = (layer: Layer, id: string): boolean => id.endsWith('.in') ? !!amountOf(layer, partsOf(id)[0])
+  : ((controlOf(layer, id)?.slice(1) ?? []) as unknown as Target[]).some(([key]) => { const d = settingsOf(layer).get(key); return !!d && reactable(d).ok && canLinkParameter(layer, key); });
+/** The layer with the sound on its controls. `heard`: how strong a link is now, or null where nothing gives that sound: then the control is as the hand has it. */
+export function heardLayer(layer: Layer, links: readonly Link[], heard: (link: Link) => number | null): Layer {
+  const to: Record<string, number> = {}, open: [string, number][] = [];
+  for (const link of links) {
+    const id = handOf(link.target), at = isHandTarget(link.target) ? heard(link) : null;
+    if (at === null) continue;
+    if (!id.endsWith('.in')) { to[id] = Math.min(1, Math.max(-1, link.amount * at)); continue; }
+    const key = amountOf(layer, partsOf(id)[0])?.d.key; if (key) open.push([key, openBy(link.amount, at)]);
+  }
+  const next = boardLayer(layer, { to, type: {} }, true);
+  return open.length ? { ...next, params: { ...next.params, ...Object.fromEntries(open.map(([key, by]) => [key, (next.params[key] ?? 0) * by])) } } : next;
+}
+
 /** A deck's pace for a place of its Speed: the middle is as made, half-way left stands still, all the way left runs backwards, right is up to four times. */
 export const pace = (speed: number): number => speed < 0 ? 1 + 2 * speed : 4 ** speed;
 
@@ -172,6 +196,8 @@ export class BoardHand {
     const worn = look && held(boardLayer(look, { to: at, type }), hits, down);
     return worn && worn !== look ? { ...project, layers: project.layers.map(l => l === look ? worn : l) } : project;
   }
+  /** How far down a device's hold buttons are: 1 while one is held, then on its way to nothing. */
+  hitOf(device: Device): number { return Math.max(0, ...Object.entries(this.hits).map(([id, h]) => partsOf(id)[0] === device ? h : 0)); }
   /** Looks that grow to an end never run backwards. */
   paceOf(project: Project): number { return isEvolving(project) ? Math.max(0, this.rate) : this.rate; }
 }

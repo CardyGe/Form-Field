@@ -2,6 +2,7 @@
  * The rack's devices and their dials: the instrument, each effect and the layer itself, with eight dials each, picked to
  * be the settings worth playing. Pure. The MIDImix and the rack on screen both read their dials from here.
  */
+import { handOf, isHandTarget } from '../core/hand-links';
 import { defaultPinsOf } from '../core/default-pins';
 import { pinsOf, storeSnapshot, wander } from '../core/macros';
 import { MACRO_PINS_MAX, clampParameter, fineStep, macroDefinitions, readParameterDefinitions, snapParameter, visibleParameterDefinitions } from '../core/project';
@@ -168,7 +169,7 @@ function sleepers(layer: Layer, device: DeviceId): ReadonlySet<string> {
   return new Set(deviceDefinitions(layer, device).filter(d => !awake.has(d.key) || used && !used(d.key)).map(d => d.key));
 }
 /** The device a setting sits on. */
-export const deviceOfKey = (layer: Layer, key: string): DeviceId => LAYER_SETTINGS.some(d => d.key === key) ? 'layer' : onSource(layer, key) ? 'src' : FINISH_EFFECTS.find(e => e.id !== 'colour' && e.keys.includes(key))?.id ?? 'src';
+export const deviceOfKey = (layer: Layer, key: string): DeviceId => isHandTarget(key) ? handOf(key).split('.')[0] : LAYER_SETTINGS.some(d => d.key === key) ? 'layer' : onSource(layer, key) ? 'src' : FINISH_EFFECTS.find(e => e.id !== 'colour' && e.keys.includes(key))?.id ?? 'src';
 export function definitionOf(layer: Layer, key: string): ParameterDefinition | undefined {
   return LAYER_SETTINGS.find(d => d.key === key) ?? byKey(readParameterDefinitions(layer.kind)).get(key);
 }

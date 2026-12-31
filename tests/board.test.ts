@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLayer, createProject, readParameterDefinitions, visibleParameterDefinitions } from '../src/core/project';
+import { createLayer, createProject, readParameterDefinitions, validateProject, visibleParameterDefinitions } from '../src/core/project';
 import { KIND_LABELS } from '../src/core/library';
 import type { LayerKind, Project } from '../src/shared/types';
-import { FINISH_EFFECTS, addFinishEffect, finishRackEffects, isMuted, muteFinishEffect } from '../src/ui/finish-rack';
-import { BoardHand, amountOf, atRest, boardLayer, boardList, controlOf, pace, reachOf, settled, shareIn, typeOf, withShare, type Target } from '../src/mix/board';
-import { BOARD, type Board } from '../src/mix/mix';
+import { FINISH_EFFECTS, addFinishEffect, finishRackEffects, isMuted, muteFinishEffect, removeFinishEffect } from '../src/ui/finish-rack';
+import { BoardHand, amountOf, atRest, boardLayer, boardList, controlOf, heardLayer, openBy, pace, reachOf, settled, shareIn, typeOf, withShare, type Target } from '../src/mix/board';
+import { BOARD, type Board, type Hands, type Part } from '../src/mix/mix';
+import { effectsDefinitions } from '../src/live/effects';
+import { linkFor } from '../src/ui/ReactControls';
+import { LayerLinks } from '../src/core/layer-links';
 import { MixSession, presetDeck } from '../src/mix/session';
 
 const effect = (id: string) => FINISH_EFFECTS.find(e => e.id === id)!;
@@ -79,7 +82,7 @@ test('the pace: as made in the middle, still half-way left, backwards all the wa
 const ids = (s: MixSession, side: 0 | 1) => finishRackEffects(s.layerOf(side)!, visibleParameterDefinitions(s.layerOf(side)!)).map(e => e.id);
 Object.assign(globalThis, { window: {} });
 const started = async () => { const s = new MixSession(); await s.start(); return s; };
-const params = (s: MixSession, side: 0 | 1 = 0) => s.shown(side)!.params;
+const params = (s: MixSession, side: Part = 0) => s.shown(side)!.params;
 /** A control of the instrument on deck 1, how far it goes, and a setting it moves. */
 const first = (s: MixSession) => { const layer = s.layerOf(0)!, control = controlOf(layer, 'src.0')!, to = reachOf(layer, control)[1] || -1, seen = boardLayer(layer, { to: { 'src.0': to }, type: {} }); return { id: 'src.0', to, key: (control.slice(1) as unknown as Target[]).map(t => t[0]).find(k => seen.params[k] !== layer.params[k])! }; };
 
@@ -98,10 +101,10 @@ test('another hand on a setting the board holds is never masked: the rest of tha
 });
 
 test('nothing stays pressed: another look, the effect taken off, the screen left, or a view changed', async () => {
-  const s = await started(); s.load(presetDeck('eye-amber'), 0); const fx = ids(s, 0)[0], down = () => [...s.board(0).down, s.hands().thrown].filter(Boolean);
-  const hold = () => { s.press(0, `${fx}.0`, true); s.throwIn('liquid'); assert.equal(down().length, 2); };
+  const s = await started(); s.load(presetDeck('eye-amber'), 0); const fx = ids(s, 0)[0], down = () => [...s.board(0).down, ...s.board('master').down];
+  const hold = () => { s.press(0, `${fx}.0`, true); s.press('master', 'liquid.0', true); assert.equal(down().length, 2); };
   hold(); s.letGo(); assert.deepEqual(down(), []); hold(); s.show(false); assert.deepEqual(down(), []);
-  hold(); s.throwIn(null); s.editDeck(0, l => ({ ...l, rack: Object.fromEntries(Object.entries(l.rack!).filter(([id]) => id !== fx)), params: { ...createLayer(l.kind).params } })); assert.deepEqual(down(), []);
+  hold(); s.editMaster(l => removeFinishEffect(l, effect('liquid'), effectsDefinitions(l))); assert.deepEqual(s.board('master').down, []); s.undo(); s.editDeck(0, l => ({ ...l, rack: Object.fromEntries(Object.entries(l.rack!).filter(([id]) => id !== fx)), params: { ...createLayer(l.kind).params } })); assert.deepEqual(down(), []);
   s.press(0, 'src.0', true); s.load(presetDeck('medusa-bloom'), 0); assert.deepEqual(down(), []);
   hold(); s.setView('edit'); assert.deepEqual(down(), []);
 });
@@ -119,4 +122,42 @@ test('in Play a deck keeps its effects under a new look; a look with its own kee
   s.load(presetDeck('medusa-bloom'), 0); assert.equal(ids(s, 0).length, 8); assert.equal(shareIn(s.layerOf(0)!, 'mirror'), 0); assert.ok(shareIn(s.layerOf(0)!, 'glow') > .1);
   s.load(s.shownDeck(0), 1, true); assert.deepEqual(s.layerOf(1)!.params, s.shown(0)!.params);
   s.setView('edit'); s.load(presetDeck('eye-amber'), 0); assert.equal(ids(s, 0).length, 0);
+});
+
+test('the master is played as a deck is: its controls keep apart from the decks, Keep and Edit leave the picture, and Undo takes them back', async () => {
+  const s = await started(), sent: { type: string; hands?: Hands; project?: Project }[] = []; Object.assign(s, { send: (m: typeof sent[number]) => sent.push(m) });
+  const look = s.layerOf('master')!; assert.equal(s.shown('master'), look); s.turn('master', { 'chrome.0': 1, 'mirror.0': 1 }, 'drag'); const to = s.board('master').to, seen = params(s, 'master'); assert.notDeepEqual(seen, look.params);
+  s.turn(0, { 'src.0': .5 }); s.load(presetDeck('eye-amber'), 1); assert.deepEqual(s.board('master').to, to); assert.equal(s.board('master').layer, look.id);
+  s.keep('master'); assert.deepEqual(params(s, 'master'), seen); assert.equal(atRest(s.board('master')), true); assert.deepEqual(s.board(0).to, { 'src.0': .5 });
+  // The look and the controls that went into it arrive in one message.
+  const kept = sent.filter(m => m.type === 'effects').at(-1)!; assert.equal(atRest(kept.hands!.board![2]), true); assert.deepEqual(kept.project!.layers[0].params, seen);
+  s.undo(); assert.deepEqual(s.board('master').to, to); assert.deepEqual(params(s, 'master'), seen); s.home('master', 'chrome'); assert.deepEqual(Object.keys(s.board('master').to), ['mirror.0']);
+  s.setView('edit'); assert.equal(atRest(s.board('master')), true); assert.notDeepEqual(s.layerOf('master')!.params, look.params);
+});
+
+test('a hold on a master effect that is switched off wakes it, and its way out is as smooth as its way in', async () => {
+  const s = await started(); s.editMaster(l => muteFinishEffect(l, effect('chrome'), effectsDefinitions(l))); assert.ok(isMuted(s.layerOf('master')!, effect('chrome')));
+  s.press('master', 'chrome.0', true); assert.equal(isMuted(s.layerOf('master')!, effect('chrome')), false);
+  const hand = new BoardHand(BOARD), down = s.board('master'); for (let i = 0; i < 40; i++) hand.follow(down, .016); assert.equal(hand.hitOf('chrome'), 1); assert.equal(hand.hitOf('mirror'), 0);
+  hand.follow({ ...down, down: [] }, .05); const leaving = hand.hitOf('chrome'); assert.ok(leaving > .3 && leaving < 1); for (let i = 0; i < 80; i++) hand.follow({ ...down, down: [] }, .016); assert.equal(hand.hitOf('chrome'), 0);
+});
+
+test('sound on a control goes from where the hand has it to its end and no further, How much opens and closes, and silence is not the same as no sound', async () => {
+  const s = await started(); s.load(presetDeck('eye-amber'), 0); s.editDeck(0, l => withShare(l, 'mirror', .5)); const { id, to, key } = first(s), amount = amountOf(s.layerOf(0)!, 'mirror')!.d.key;
+  const link = (target: string, by: number) => ({ ...linkFor(`l-${target}`, 'audio.bass', '', ''), amount: by, attackMs: 0, releaseMs: 0 });
+  s.hear(0, id, link(id, Math.sign(to))); s.hear(0, 'mirror.in', link('mirror.in', 1)); s.turn(0, { [id]: to / 2 });
+  const links = new LayerLinks(heardLayer), draw = (signals?: Record<string, number>) => links.apply({ ...createProject(), layers: [s.shown(0)!] }, signals, 0, 0).layers[0].params, end = boardLayer(s.layerOf(0)!, { to: { [id]: to }, type: {} }).params[key], seen = params(s);
+  assert.deepEqual(draw({}), seen, 'no sound at all: as the hand has it'); assert.equal(draw({ 'audio.bass': 0 })[key], seen[key]); assert.equal(draw({ 'audio.bass': 0 })[amount], 0); assert.ok(Math.abs(draw({ 'audio.bass': 1 })[key] - end) < 1e-6); assert.equal(draw({ 'audio.bass': 1 })[amount], seen[amount]);
+  assert.deepEqual([openBy(1, .25), openBy(.5, 0), openBy(-1, 1), openBy(-1, 0)], [.25, .5, 0, 1]);
+  // It is saved with the look, stays through Keep, follows its effect to another look, and leaves with it.
+  s.keep(0); assert.equal(s.layerOf(0)!.links!.length, 2); assert.equal(validateProject(JSON.parse(JSON.stringify(s.get().set.decks[0]))).layers[0].links!.length, 2);
+  s.load(presetDeck('medusa-bloom'), 0); assert.deepEqual(s.layerOf(0)!.links!.map(l => l.target), ['hand.mirror.in']); s.editDeck(0, l => removeFinishEffect(l, effect('mirror'), visibleParameterDefinitions(l))); assert.equal(s.layerOf(0)!.links, undefined);
+  s.hear('master', 'chrome.0', link('chrome.0', 1)); assert.equal(s.layerOf('master')!.links!.length, 1); s.undo(); assert.equal(s.layerOf('master')!.links, undefined);
+});
+
+test('what the sound does is within what each control may reach, on every instrument and effect, and never touches a setting that would start again', () => {
+  const faults: string[] = [];
+  for (const kind of Object.keys(KIND_LABELS) as LayerKind[]) { const list = boardList(kind, 'src'); if (!list) continue; const layer = createLayer(kind), defs = new Map(readParameterDefinitions(kind).map(d => [d.key, d]));
+    for (const n of list.controls.keys()) for (const amount of [1, -1]) { const next = heardLayer(layer, [{ ...linkFor('x', 'audio.bass', `hand.src.${n}`, ''), amount }], () => .37); for (const [key, value] of Object.entries(next.params)) if (value !== layer.params[key]) { const d = defs.get(key)!; if (value < d.min || value > d.max || !Number.isFinite(value) || d.step >= 1 || d.preparation) faults.push(`${kind} ${n} ${key} ${value}`); } } }
+  assert.deepEqual(faults, []);
 });

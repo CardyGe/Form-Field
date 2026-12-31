@@ -3,6 +3,7 @@
  * switch turns it off and back on without losing the settings. Pure, so the rules are tested apart from the panel.
  */
 import { clockTarget } from '../core/clocks';
+import { isHandOf } from '../core/hand-links';
 import { dropLayerLinks, setLayerLink } from '../core/layer-links';
 import { FIRST_EFFECTS, chainOrder, withOrder } from '../core/effect-order';
 import { moves, type Link } from '../react/links';
@@ -238,7 +239,7 @@ export function removeFinishEffect(layer: Layer, effect: FinishEffect, definitio
 function clearFinishEffect(layer: Layer, effect: FinishEffect, definitions: readonly ParameterDefinition[]): Layer {
   const params = { ...layer.params }, modulations = { ...layer.modulations };
   for (const d of definitions) if (effect.keys.includes(d.key)) { params[d.key] = d.default; delete modulations[d.key]; }
-  return withRack(dropLayerLinks({ ...layer, params, modulations }, [...effect.keys, clockTarget(effect.id)]), effect.id, null);
+  return withRack(dropLayerLinks({ ...layer, params, modulations }, [...effect.keys, clockTarget(effect.id), ...(layer.links ?? []).map(l => l.target).filter(t => isHandOf(t, effect.id))]), effect.id, null);
 }
 
 /** Back to the look it was added with, at the amount it has now, so the picture does not lose the effect. */
@@ -333,7 +334,7 @@ export interface CopiedEffect { id: string; params: Record<string, number>; modu
 export function copyFinishEffects(layer: Layer, effects: readonly FinishEffect[]): CopiedEffect[] {
   const own = <T,>(values: Record<string, T>, keys: string[]) => Object.fromEntries(Object.entries(values).filter(([key]) => keys.includes(key)));
   return structuredClone(effects.map(({ id, keys }) => ({ id, params: own(layer.params, keys), modulations: own(layer.modulations, keys),
-    links: layer.links?.filter(l => keys.includes(l.target) || l.target === clockTarget(id)) ?? [], entry: layer.rack?.[id] ?? {} })));
+    links: layer.links?.filter(l => keys.includes(l.target) || l.target === clockTarget(id) || isHandOf(l.target, id)) ?? [], entry: layer.rack?.[id] ?? {} })));
 }
 /** Puts copied effects on a layer, each in place of its own and in the order they were copied in; those the layer cannot take are left out. */
 export function pasteFinishEffects(layer: Layer, copied: readonly CopiedEffect[], definitions: readonly ParameterDefinition[]): Layer {

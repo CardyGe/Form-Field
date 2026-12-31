@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { keyOf } from '../commands/registry';
 import { FrameTally } from '../map/playout';
 import { MixRenderer, type MixFrame } from '../mix/MixRenderer';
-import { HANDS } from '../mix/mix';
+import { HANDS, boardOf } from '../mix/mix';
 import { acceptSignals, STALE_SIGNALS_MS } from '../react/signals';
 import { applyMaster, clampMaster, isMasterLevel } from '../shared/master';
 
@@ -25,8 +25,8 @@ export default function MixOutput() {
     const frame: MixFrame = { hands: HANDS, style: 'blend', follow: false, signals: {}, externalTempo: false };
     let height = 1080, heard = 0;
     const off = bridge.onMessage(message => {
-      if (message.type === 'deck') { frame.hands = message.hands; mix.setDeck(message.side, message.project, message.hands.board?.[message.side]); }
-      else if (message.type === 'effects') mix.setMaster(message.project);
+      if (message.type === 'deck') { frame.hands = message.hands; mix.setDeck(message.side, message.project, boardOf(message.hands, message.side)); }
+      else if (message.type === 'effects') { frame.hands = message.hands; mix.setMaster(message.project, boardOf(message.hands, 'master')); }
       else if (message.type === 'play') { frame.hands = message.hands; frame.style = message.style; frame.follow = message.follow; }
       else if (message.type === 'signals') { if (acceptSignals(message.signals)) { frame.signals = message.signals; frame.externalTempo = message.signals['tempo.external'] === 1; heard = performance.now(); } }
       else if (message.type === 'phases') mix.phases = message.phases;

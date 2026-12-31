@@ -39,7 +39,7 @@ import meridianThumb from './assets/meridian.png';
 import super8Thumb from './assets/super8.png';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import { Preview } from './Preview';
-import { ReactDevices } from './ReactControls';
+import { ReactDevices, linkFor } from './ReactControls';
 import { reactivity, type ReactivityEngine } from '../react/engine';
 import { usesTunnelAudio } from '../react/tunnel-audio';
 import { usesTileLightAudio } from '../react/tile-light';
@@ -75,6 +75,9 @@ import { CommandViews } from './shell/CommandViews';
 import { TopBar } from './shell/TopBar';
 import { MotionEditor, MotionStrip, defaultMod } from './MotionEditor';
 import { Bars, SoundRows, SoundStrip, newLayerLink, type SoundRowsApi } from './SoundLink';
+import { isClockTarget } from '../core/clocks';
+import { handOf, isHandTarget } from '../core/hand-links';
+import { handName } from '../mix/board';
 import { hasLayerLinks, layerLink, layerLinkRange, linkBlocked, setLayerLink } from '../core/layer-links';
 import { linksNeedSound, type Link } from '../react/links';
 import { signalLabel } from '../react/signals';
@@ -761,7 +764,7 @@ export default function App() {
   };
   /** The setting whose sound link is open under its row, while it has one. */
   const soundKey = selected && openSound?.layer === selected.id && layerLink(selected, openSound.key) ? openSound.key : null;
-  const makeLink = (key: string, input: string, on = selected!) => newLayerLink(uid(), input, key, key === 'opacity' ? on.opacity : on.params[key] ?? 0, layerLinkRange(on, key)!);
+  const makeLink = (key: string, input: string, on = selected!) => isHandTarget(key) ? { ...linkFor(uid(), input, key, ''), amount: layerLink(on, key)?.amount ?? .6 } : newLayerLink(uid(), input, key, key === 'opacity' ? on.opacity : on.params[key] ?? 0, layerLinkRange(on, key)!);
   const changeLink = (key: string, link: Link | null) => editLayer(l => setLayerLink(l, key, link));
   /** A setting's level bars: follows the bass at once and opens the link under the row; on a linked setting it only opens or closes it. */
   const linkSound = (key: string) => {
@@ -903,7 +906,7 @@ export default function App() {
   const macroPins = selected ? { pinned: new Set(pinsOf(selected)), pinnable: new Set(macroDefinitions(selected.kind).map(d => d.key)), max: MACRO_PINS_MAX,
     toggle: (key: string) => editLayer(l => pinsOf(l).includes(key) ? unpinMacro(l, key) : pinMacro(l, key)) } : null;
   const stripDefinition = allDefinitions.find(d => d.key === stripKey), stripMod = stripKey ? selected?.modulations[stripKey] : undefined;
-  const motionLabel = (key: string) => allDefinitions.find(d => d.key === key)?.label ?? { opacity: 'Opacity', 'transform.x': 'Horizontal', 'transform.y': 'Vertical', 'transform.scale': 'Size', 'transform.rotation': 'Rotation' }[key] ?? key;
+  const motionLabel = (key: string) => isHandTarget(key) && selected ? handName(selected, handOf(key)) : allDefinitions.find(d => d.key === key)?.label ?? { opacity: 'Opacity', 'transform.x': 'Horizontal', 'transform.y': 'Vertical', 'transform.scale': 'Size', 'transform.rotation': 'Rotation' }[key] ?? key;
   const openLink = soundKey ? layerLink(selected!, soundKey) : undefined;
   const soundRows: SoundRowsApi | null = selected ? {
     open: soundKey, can: key => layerLinkRange(selected, key) !== null, blocked: key => linkBlocked(selected, key), link: key => layerLink(selected, key), toggle: linkSound,
@@ -980,7 +983,7 @@ export default function App() {
     </> : <div className="empty-inspector"><Icon name="layers" size={32} /><h2>No layers</h2><p>Add an instrument or image to begin.</p><button className="secondary-button" onClick={() => addLayer('surface')}>Add surface</button></div>}</aside>
   );
   // What the layer moves by itself, listed first in its device: a setting's motion or link opens over the rack.
-  const movingRows = selected && [...Object.keys(selected.modulations).filter(key => !routeHidden?.has(key)).map(key => ({ key, sound: false })), ...(selected.links ?? []).map(link => ({ key: link.target, sound: true }))];
+  const movingRows = selected && [...Object.keys(selected.modulations).filter(key => !routeHidden?.has(key)).map(key => ({ key, sound: false })), ...(selected.links ?? []).filter(link => !isClockTarget(link.target)).map(link => ({ key: link.target, sound: true }))];
   const editorLabel = (key: string) => { const on = deviceOfKey(selected!, key), d = allDefinitions.find(x => x.key === key); return `${effectOf(on)?.label ?? (on === 'src' ? selected!.name : 'Layer')} · ${d ? settingName(d, on) : motionLabel(key)}`; };
   const openEditor = motionRows.editor ? { key: stripKey!, label: editorLabel(stripKey!), node: motionRows.editor } : soundRows?.strip ? { key: soundKey!, label: editorLabel(soundKey!), node: soundRows.strip } : null;
   const rack = selected && <SoundRows.Provider value={soundRows && { ...soundRows, strip: null }}><MotionRows.Provider value={{ ...motionRows, editor: null }}>

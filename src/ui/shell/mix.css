@@ -118,17 +118,29 @@
   .pl-fx > header { flex: none; display: flex; align-items: center; height: 22px; padding-left: 3px; color: var(--rl-name); font-size: 12px; font-weight: 500; cursor: pointer; } .pl-fx > header > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pl-fx:not(.out) > header, .pl-fx.chosen > header { color: var(--ff-text); } .pl-fx.chosen > header { font-weight: 600; }
   .pl-lift { flex: 1; min-height: 0; border-radius: 3px; cursor: grab; } .pl-lift.held { cursor: grabbing; }
-  .pl-lift > .veil { bottom: calc(var(--at) * 100%); background: #050504b8; } :is(.pl-lift, .pl-master)::after { content: ''; position: absolute; z-index: 1; inset: auto 0 calc(var(--at) * (100% - 2px)); height: 2px; background: var(--lit); pointer-events: none; }
+  .pl-lift > .veil { bottom: calc(var(--at) * var(--open, 1) * 100%); background: #050504b8; } .pl-lift::after { content: ''; position: absolute; z-index: 1; inset: auto 0 calc(var(--at) * var(--open, 1) * (100% - 2px)); height: 2px; background: var(--lit); pointer-events: none; }
   .pl-lift > .dot { left: clamp(8px, var(--x), calc(100% - 8px)); bottom: clamp(1px, calc(var(--at) * 100% - 7px), calc(100% - 15px)); margin: 0 0 0 -7px; }
   .pl-lift > output { top: 0; right: 0; border-radius: 0 0 0 2px; } .out > .pl-lift > output { display: none; }
   .pl-fx > .pl-hit { flex: none; height: 24px; padding: 0 1px; border-radius: 3px; font-size: 11px; }
+  /* What follows the sound: a ring where the sound has it, beside the dot where the hand has it, and what it listens to. */
+  .pl-glass > .beat { position: absolute; z-index: 2; box-sizing: border-box; width: 18px; height: 18px; border: 3px solid var(--lit); border-radius: 50%; pointer-events: none; }
+  .pl-pad > .beat { left: calc(var(--x) + var(--beat-x, 0) * var(--swing-x)); top: calc(var(--y) - var(--beat-y, 0) * var(--swing-y)); margin: -9px; }
+  .pl-lift > .beat { left: clamp(8px, calc(var(--x) + var(--beat-x, 0) * var(--swing-x)), calc(100% - 8px)); bottom: clamp(1px, calc(var(--at) * 100% - 9px), calc(100% - 19px)); margin-left: -9px; }
+  .pl-line .beat { position: absolute; top: -3px; left: calc(var(--set) + var(--beat-x, 0) * var(--swing-x)); width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--lit); }
+  .pl-heard { flex: none; margin-left: auto; padding-left: 6px; overflow: hidden; color: var(--lit); font-size: 11px; font-weight: 600; } .pl-heard + output { margin-left: 4px; }
+  .pl-pad > em > b { margin-left: 6px; color: var(--lit); font-weight: 600; }
+  .pl-ear { flex: none; display: grid; margin-right: 1px; color: var(--lit); } .pl-ear > svg { width: 12px; height: 12px; }
+  .pl-put { display: inline-flex; align-items: center; gap: 5px; } .mix-shell .cam-bar .pl-put[aria-pressed="true"]:not(:disabled) { border-color: var(--ff-text); background: var(--ff-text); color: var(--rl-ground); }
+  .pl-putting :is(.pl-pad, .pl-lift, .pl-line) { cursor: pointer; } .pl-putting :is(.pl-pad, .pl-lift, .pl-line)::before { content: ''; position: absolute; z-index: 4; inset: 1px; width: auto; height: auto; border: 1px dashed var(--lit); border-radius: 3px; background: none; pointer-events: none; } .pl-putting :is(.pl-pad, .pl-lift, .pl-line):hover::before { border-style: solid; background: color-mix(in oklab, var(--lit) 16%, transparent); }
+  .pl-putting .pl-line::before { inset: 2px -5px; }
+  .rk-panel.pl-panel { position: fixed; z-index: 40; }
   /* The dials of a deck: three for its light and one for its pace. */
   .mx-eq { --k: 28px; grid-template-rows: repeat(4, minmax(0, 1fr)); padding: 2px 0; } .mx-eq .rk-dial { min-height: 0; overflow: hidden; } .mx-channel .mx-eq .rk-dial-name { flex: none; height: 14px; line-height: 14px; } .mx-channel .mx-eq .rk-dial > output { line-height: 13px; } .mx-eq .rk-dial:last-child { border-radius: 0; box-shadow: inset 0 1px var(--rl-ground); }
   @container mix (min-height: 680px) { .mx-eq { --k: 48px; } }
-  /* The bank: pressed an effect is thrown in, pulled up it stays. */
-  .mx-bank:has(> .pl-master) { grid-auto-flow: row; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); }
-  .pl-master { min-height: 0; cursor: ns-resize; } .pl-master > .veil { bottom: calc(var(--at) * 100%); background: #050504a6; } .pl-master:hover { box-shadow: inset 0 0 0 1px var(--dev); }
-  .pl-master > em { left: 0; bottom: 2px; max-width: 100%; box-sizing: border-box; border-radius: 0 2px 0 0; font-style: normal; font-size: 12px; } .pl-master.in > em { background: var(--lit); color: #0c0b0a; font-weight: 600; } .pl-master > output { right: 0; top: 0; border-radius: 0 0 0 2px; } .pl-master:not(.in) > output { display: none; }
+  /* The bank, as a deck's places are. Where it is low the name stands on the picture. */
+  .mx-bank:has(> .pl-fx) { grid-auto-flow: row; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 2px; padding: 2px; background: var(--rl-panel); container: bank / size; }
+  .mx-mixer.drop-over { outline: 2px solid var(--ff-accent); outline-offset: -2px; }
+  @container bank (max-height: 190px) { .pl-fx { position: relative; } .pl-fx > header { position: absolute; z-index: 2; left: 2px; top: 0; max-width: calc(100% - 4px); height: 18px; padding: 0 4px; border-radius: 0 0 2px 0; background: color-mix(in oklab, #0a0909 82%, transparent); color: #f1efec; pointer-events: none; } .pl-fx > .pl-hit { height: 20px; } .pl-lift > output { display: none; } }
 
   /* ---- along the foot: the instrument and the effect in hand ---- */
   .rl-rack.pl-foot { height: 128px; } .pl-foot > .rl { flex: 1 1 0; min-width: 0; } .pl-foot > .rl > header > .rl-light { order: -1; }

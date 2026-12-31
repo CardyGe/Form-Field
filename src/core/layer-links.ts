@@ -4,7 +4,7 @@
  * the set values. The target is a setting's key, or `opacity`, `transform.x`, `transform.y`, `transform.scale`, `transform.rotation`.
  */
 import { StructureHold } from '../meridian/structure-hold';
-import { evaluate, type Link, type Range } from '../react/links';
+import { evaluate, smooth, type Link, type Range } from '../react/links';
 import type { Signals } from '../react/signals';
 import type { Layer, Project } from '../shared/types';
 import { PulseClock, clockTarget, isClockTarget, phaseShift, pulsesIn } from './clocks';
@@ -58,6 +58,8 @@ const read = (layer: Layer, key: string): number =>
 
 /** Applies the links frame by frame, keeping each one's rise and fall between frames. */
 export class LayerLinks {
+  /** `hands`: what the sound on Play's controls does (`heardLayer` in mix/board.ts, which stands on this file). */
+  constructor(private readonly hands: (layer: Layer, links: readonly Link[], heard: (link: Link) => number | null) => Layer = layer => layer) {}
   private readonly state = new Map<string, Map<string, number>>();
   private readonly structure = new StructureHold();
   /** What is drawn now, by layer and setting, for the marker on the slider. */
@@ -76,12 +78,19 @@ export class LayerLinks {
     if (!hold) this.signals = signals ?? {};
     for (const id of this.state.keys()) if (!project.layers.some(l => l.id === id && l.links)) { this.state.delete(id); this.values.delete(id); this.clocks.delete(id); }
     const layers = project.layers.map((original, index): Layer => {
-      const { links: _links, ...layer } = original, links = live(original);
-      if (!links.length) { this.values.delete(layer.id); return layer; }
-      const state = this.state.get(layer.id) ?? new Map<string, number>(), values = new Map<string, number>();
-      this.state.set(layer.id, state); this.values.set(layer.id, values);
+      const { links: _links, ...set } = original, links = live(original);
+      if (!links.length) { this.values.delete(set.id); return set; }
+      const state = this.state.get(set.id) ?? new Map<string, number>(), values = new Map<string, number>();
+      this.state.set(set.id, state); this.values.set(set.id, values);
       for (const id of state.keys()) if (!links.some(l => l.id === id)) state.delete(id);
-      const params: { layer: number; key: string; value: number }[] = [], next: Layer = { ...layer, transform: { ...layer.transform } };
+      // Play's controls first: a setting with a link of its own moves from where they put it.
+      const layer = this.hands(set, links, link => {
+        const raw = this.signals[link.input];
+        if (raw === undefined) { state.delete(link.id); return null; }
+        const at = Math.min(1, Math.max(0, raw)), s = smooth(state.get(link.id) ?? at, at, dt, link.attackMs, link.releaseMs);
+        state.set(link.id, s); return s;
+      });
+      const params = Object.entries(layer.params).flatMap(([key, value]) => value === set.params[key] || links.some(l => l.target === key) ? [] : [{ layer: index, key, value }]), next: Layer = { ...layer, transform: { ...layer.transform } };
       for (const key of new Set(links.map(l => l.target))) {
         const range = layerLinkRange(layer, key);
         if (!range || linkBlocked(layer, key)) continue;

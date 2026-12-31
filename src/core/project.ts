@@ -1,4 +1,5 @@
 import { isClockTarget } from './clocks';
+import { isHandOf, isHandTarget } from './hand-links';
 import {FINISH_PARAMETERS, FINISH_KEYS, TOON_KEYS, FEEDBACK_KEYS, SLIT_KEYS, GLOW_KEYS, PRINT_KEYS, LED_KEYS, CHAR_KEYS, TILE_KEYS, VHS_KEYS, DROP_KEYS, CRT_KEYS, JPEG_KEYS, DATABEND_KEYS, SORT_KEYS, STRATA_KEYS, MOSH_KEYS, DEPTH_ALL_KEYS, SPLIT_KEYS, GRADIENT_KEYS, GRADE_KEYS, KEY_KEYS, WARP_KEYS, LIQUID_KEYS, LUMA_WARP_KEYS, POLAR_KEYS, MIRROR_KEYS} from './finishing';
 import { EXTRA_KEYS } from './extra-finishing';
 import { EFFECT_LOOKS } from './effect-looks';
@@ -1027,6 +1028,8 @@ export function applyFinish(layer: Layer, finishId: string): Layer {
   // The other finishes leave an effect added by hand alone.
   for (const key of look.effect || finishId === 'finish-none' ? [...FINISH_LOOK_KEYS, ...EXAMPLE_KEYS] : FINISH_LOOK_KEYS) { if ((keepEcho && key === 'echo') || (keepStrata && STRATA_KEYS.includes(key))) continue; next.params[key] = defaults.find(d => d.key === key)!.default; delete next.modulations[key]; next.links = next.links?.filter(l => l.target !== key); }
   Object.assign(next.params, look.params);
+  // The rack goes with its effects, and so does the sound on their controls in Play.
+  next.links = next.links?.filter(l => !isHandTarget(l.target) || isHandOf(l.target, 'src'));
   if (!next.links?.length) delete next.links;
   // What a switch would put back belonged to the finish this one replaces.
   delete next.rack; delete next.order;
@@ -1105,13 +1108,13 @@ export const MACRO_SLOTS = ['A', 'B', 'C', 'D'] as const;
 export function macroDefinitions(kind: LayerKind): ParameterDefinition[] { return DEFINITIONS[kind].filter(d => !d.momentary).map(d => ({ ...d })); }
 
 /** The most links one layer keeps. */
-const LAYER_LINKS_MAX = 32;
+const LAYER_LINKS_MAX = 96;
 /** Links that cannot be read, or that name a setting this layer does not have, are left out: the look still opens. */
 function linksState(input: unknown, targets: readonly string[]): Link[] {
   if (!Array.isArray(input)) return [];
   const ids = new Set<string>();
   return input.slice(0, LAYER_LINKS_MAX).flatMap(raw => {
-    const link = readLinkWith(raw, target => targets.includes(target) || isClockTarget(target));
+    const link = readLinkWith(raw, target => targets.includes(target) || isClockTarget(target) || isHandTarget(target));
     if (!link || ids.has(link.id)) return [];
     ids.add(link.id);
     return [link];
