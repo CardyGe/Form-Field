@@ -42,4 +42,4 @@ await check('Camera: no empty picture among fifty from an output that is behind'
   await page.getByRole('button', { name: 'Close output', exact: true }).click(); await wait(500);
   assert.equal(lights.length, 50, `only ${lights.length} pictures`); assert.equal(lights.filter(l => l < 1).length, 0, `${lights.filter(l => l < 1).length} of 50 empty`);
 });
-if (r.errors.length) { failed++; console.log('FAIL  no page errors', r.errors.slice(0, 3)); } await Promise.race([r.app.close(), wait(4000).catch(() => {})]); process.exit(failed ? 1 : 0);
+if (r.errors.length) { failed++; console.log('FAIL  no page errors', r.errors.slice(0, 3)); } const own = r.app.process(); await Promise.race([r.app.close(), new Promise(done => setTimeout(done, 4000))]); own.kill('SIGKILL'); process.exit(failed ? 1 : 0);
