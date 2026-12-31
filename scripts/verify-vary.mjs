@@ -72,6 +72,20 @@ try {
       await slide('Glide', .3); const before = await r.layer(), had = +(await count()).split(' ')[2]; await page.getByRole('button', { name: 'Every 1 bar', exact: true }).click();
       await until(async () => +(await count()).split(' ')[2], x => x >= had + 3, 14000); await undo(); await wait(200); assert.equal(bare(await r.layer()), bare(before)); assert.equal(await page.getByRole('button', { name: 'Auto off' }).getAttribute('aria-pressed'), 'true'); await wait(2500); assert.equal(bare(await r.layer()), bare(before), 'it stays off');
     });
+    const every = page.getByRole('button', { name: 'Every 1 bar', exact: true }), off = page.getByRole('button', { name: 'Auto off' }), on = async button => await button.getAttribute('aria-pressed') === 'true';
+    await check('Auto goes on when another device is selected, and is still on when it is selected again', async () => {
+      await pick('src'); await slide('Glide', .3); await every.click(); await page.locator('[data-device="mirror"] .rk-name').focus(); await page.keyboard.press('Tab'); await wait(300); assert.match(await page.locator('.vb-title').textContent(), /Mirror/);
+      assert.ok(await on(off), 'the other device has its own'); const was = bare(await r.layer()); await until(async () => bare(await r.layer()), x => x !== was); await pick('src'); assert.ok(await on(every)); await off.click();
+    });
+    await check('Auto goes on when another layer is selected; Undo takes back what the hand did, not what Auto did since', async () => {
+      const layers = () => page.evaluate(() => window.__studioTest.studioDraft.get().layers), top = async () => (await layers()).at(-1), low = async () => bare((await layers())[0]);
+      await page.evaluate(layer => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: [layer, { ...structuredClone(layer), id: 'top', name: 'Top' }] })), await r.layer()); await wait(200);
+      const chosen = async name => { await page.getByRole('button', { name: `Select ${name}`, exact: true }).first().click(); await wait(200); }, names = (await layers()).map(l => l.name); await chosen(names[0]); await pick('src'); const start = await low(); await every.click(); await until(low, x => x !== start);
+      await chosen('Top'); await pick('src'); assert.ok(await on(off)); const before = bare(await top()); await go.click(); assert.notEqual(bare(await top()), before);
+      let was = await low(); for (let i = 0; i < 2; i++) { await until(low, x => x !== was); was = await low(); } await undo(); await wait(100); assert.equal(bare(await top()), before, 'one Undo takes back the hand\'s change');
+      was = await low(); await until(low, x => x !== was); await undo(); await wait(100); assert.equal(await low(), start, 'the next takes back the run'); await wait(2600); assert.equal(await low(), start, 'and it stays off');
+      await every.click(); await page.evaluate(() => window.__studioTest.studioDraft.edit(p => ({ ...p, layers: p.layers.slice(0, 1) }))); await wait(2600); await off.click();
+    });
     await check('it folds and still varies; the canvas and the layer list go by it too', async () => {
       await page.locator('.vb-title').click(); await wait(300); let was = bare(await r.layer()); const now = async why => { const is = bare(await r.layer()); assert.notEqual(is, was, why); was = is; };
       await page.locator('.vb-short').click(); await now('folded'); await page.locator('canvas[aria-label="Composition preview"]').focus(); await page.keyboard.press('Enter'); await now('canvas'); await page.locator('.vb .rk-name').click();
@@ -89,16 +103,30 @@ try {
       await page.evaluate(() => { window.__studioTest.mix.edit('master'); }); await wait(300); await page.locator('#device-rack .rl-effects .rk-name').first().focus(); await page.keyboard.press('Tab'); await wait(200); const before = await page.evaluate(() => JSON.stringify(window.__studioTest.mix.get().set.effects)); await slide('Amount', 100); await go.click(); assert.notEqual(await page.evaluate(() => JSON.stringify(window.__studioTest.mix.get().set.effects)), before);
       await page.locator('.vb-count').click(); assert.equal(await page.locator('.vb-menu.plain').count(), 1); await page.keyboard.press('Escape'); await r.shot('mix');
     });
+    await check('Mix: Auto on one deck goes on while the other deck and the master are in hand, and ends with the screen', async () => {
+      const side = async part => { await page.evaluate(part => window.__studioTest.mix.edit(part), part); await wait(300); }, deck = n => page.evaluate(n => { const l = window.__studioTest.mix.get().set.decks[n].layers[0]; return JSON.stringify([l.params, l.palette]); }, n), every = page.getByRole('button', { name: 'Every 1 bar', exact: true });
+      await side(0); await pick('src'); await every.click(); const other = await deck(1);
+      for (const part of [1, 'master']) { await side(part); assert.notEqual(await every.getAttribute('aria-pressed'), 'true'); const was = await deck(0); await until(() => deck(0), x => x !== was); } assert.equal(await deck(1), other, 'only its own deck');
+      await side(0); await pick('src'); assert.equal(await every.getAttribute('aria-pressed'), 'true'); await page.keyboard.press('Meta+1'); await wait(400); const was = await deck(0); await wait(2600); assert.equal(await deck(0), was); await page.keyboard.press('Meta+5'); await wait(600);
+    });
     await check('Camera: a look varies by its dials, slowly, comes back, and has no limits', async () => {
       await page.keyboard.press('Meta+2'); await page.locator('.cam-shell').waitFor(); await wait(1500); await openDevice(page, 'look'); await page.locator('[data-device="look"] .rk-more, [data-device="look"] .rk-name').first().focus(); await wait(200); await slide('Glide', 1); await slide('Amount', 80);
       const dials = () => page.locator('.rk-box .rk-dial output').allTextContents(), before = await dials(); assert.ok(await page.locator('.vb-limits').isDisabled()); await go.click(); await wait(450); const mid = await dials(); await wait(1100); const end = await dials(); console.log(`      ${before} | ${mid} | ${end}`); assert.notDeepEqual(end, before); assert.notDeepEqual(mid, end);
       await page.getByRole('button', { name: 'Look before' }).click(); await wait(900); assert.deepEqual(await dials(), before); await r.shot('camera');
       await openDevice(page, 'output'); await page.locator('[data-device="output"] .rk-name').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await wait(150); assert.match(await go.textContent(), /Nothing to vary/);
+      // Auto on the look goes on with a device in hand that has nothing to vary.
+      await openDevice(page, 'look'); await page.locator('[data-device="look"] .rk-more, [data-device="look"] .rk-name').first().focus(); await wait(200); await page.getByRole('button', { name: 'Every 1 bar', exact: true }).click(); await openDevice(page, 'output'); await page.locator('[data-device="output"] .rk-name').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await wait(150); assert.match(await go.textContent(), /Nothing to vary/);
+      const saved = () => page.locator('.rk-box .rk-dial output').allTextContents(), was = String(await saved()); await until(async () => String(await saved()), x => x !== was); await openDevice(page, 'look'); await page.locator('[data-device="look"] .rk-more, [data-device="look"] .rk-name').first().focus(); await wait(200); await page.getByRole('button', { name: 'Auto off' }).click();
     });
     await check('Map: a shape\'s instrument varies and glides on the projector', async () => {
       await page.keyboard.press('Meta+3'); await wait(1500); await page.keyboard.press('r'); const stage = await page.locator('.map-stage').first().boundingBox(); await page.mouse.move(stage.x + stage.width * .25, stage.y + stage.height * .25); await page.mouse.down(); await page.mouse.move(stage.x + stage.width * .75, stage.y + stage.height * .75, { steps: 6 }); await page.mouse.up(); await wait(400);
       await page.locator('.lib-search input').first().fill('surface'); await page.locator('.lib-item').first().click(); await wait(1500); await openDevice(page, 'src'); await pick('src'); await onlyColour();
       const now = () => page.evaluate(() => JSON.stringify(window.__studioTest.show().sources.map(s => s.project.layers.map(l => [l.params, l.palette])))), before = await now(); await go.click(); assert.notEqual(await now(), before); await undo(); assert.equal(await now(), before); await r.shot('map');
+      // Another shape, and none at all.
+      const every = page.getByRole('button', { name: 'Every 1 bar', exact: true }); await every.click(); const by = await page.evaluate(() => [...document.querySelectorAll('canvas')].map(c => c.getBoundingClientRect().toJSON()).sort((a, b) => b.width * b.height - a.width * a.height)[0]); await page.keyboard.press('r'); await page.mouse.move(by.x + by.width * .25, by.y + by.height * .15); await page.mouse.down(); await page.mouse.move(by.x + by.width * .33, by.y + by.height * .25, { steps: 6 }); await page.mouse.up();
+      await until(() => page.evaluate(() => window.__studioTest.show().shapes.length), n => n === 2); let was = await now(); await until(now, x => x !== was);
+      await page.keyboard.press('v'); await page.keyboard.press('Escape'); await page.locator('.rk-none').waitFor(); was = await now(); await until(now, x => x !== was);
+      await page.mouse.click(by.x + by.width * .5, by.y + by.height * .5); await go.waitFor(); await pick('src'); assert.equal(await every.getAttribute('aria-pressed'), 'true'); await page.getByRole('button', { name: 'Auto off' }).click(); was = await now(); await wait(2600); assert.equal(await now(), was);
       const win = await open('map-output'); await glides(win, 'canvas', () => go.click(), 'Map on the projector'); await open('', true);
     });
   }

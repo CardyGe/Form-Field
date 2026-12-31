@@ -221,6 +221,9 @@ test('mapReducer: an edit followed by undo returns the original show, and redo b
   state = mapReducer(mapReducer(state, { type: 'undo' }), { type: 'edit', action: rect('b') });
   assert.equal(state.future.length, 0);
   assert.equal(mapReducer(initialMapState(start), { type: 'undo' }).show, start);
+  // An Auto run's later changes are no step, and leave redo alone.
+  const { NO_STEP } = await import('../src/map/undo-group'), undone = mapReducer(state, { type: 'undo' }), on = mapReducer(undone, { type: 'edit', action: rect('c'), merge: NO_STEP });
+  assert.equal(on.show.shapes.length, 1); assert.deepEqual([on.past, on.future], [undone.past, undone.future]);
 });
 
 test('autosaveSchedule: a flush while a write is in flight resolves only after that write finishes', async () => {

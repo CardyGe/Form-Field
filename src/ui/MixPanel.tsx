@@ -175,6 +175,11 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
   const layer = useHand(() => side === null ? master.layer : mixSession.shown(side));
   const definitions = useMemo(() => side === null ? master.definitions : layer ? visibleParameterDefinitions(layer) : [], [side, layer, master]);
   const edit = (change: (l: Layer) => Layer, step?: string) => { const merge = step ?? grouper.key(`rack-${part}`); if (side === null) editMaster(change, merge); else mixSession.editDeck(side, change, merge); };
+  const fresh = () => {
+    const { set } = mixSession.get(), id = layer?.id, now = side === null ? masterLayer(set.effects) : mixSession.layerOf(side)?.id === id ? mixSession.shown(side) : set.decks[side]?.layers.find(l => l.id === id);
+    return now ? { layer: now, definitions: side === null ? effectsDefinitions(now) : visibleParameterDefinitions(now), held: (d: ParameterDefinition) => !!now.modulations[d.key],
+      edit: (change: (l: Layer) => Layer, merge?: string) => { if (side === null) editMaster(change, merge); else mixSession.editLayer(side, now.id, change, merge); } } : null;
+  };
   const onStart = () => grouper.begin(), onEnd = () => grouper.end();
   usePublishTarget('mix', layer && { layer, definitions, locked: false, camera: side === null, fit: side === null ? fitMix : undefined, edit, onStart, onEnd, open: openEffect });
   const still = (d: ParameterDefinition) => !!layer?.modulations[d.key];
@@ -266,7 +271,7 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
       <Deck side={1} picture={refs.two} project={set.decks[1]} layerIndex={layers[1]} failed={failed[1]} picked={part === 1} {...deckProps} />
     </div>
     <Foot>{small && !whole ? <section className="rl-rack pl-foot" aria-label="Devices" id="device-rack">{inPlay('src', look!.name)}{second && inPlay(second.id, second.label)}</section> : layer ? <ParamLinks.Provider value={link}><DeviceRack lead={small && whole ? { id: whole, node: beside?.node ?? null, width: beside?.width ?? 0, open: openWhole } : undefined} place="mix" scope={`${part} ${layer.id}`} layer={layer} definitions={definitions} loopSeconds={deck ? loopSeconds(deck) : EFFECTS_LOOP} hasLayerBelow={!!deck && visibleBelow(deck.layers, layer.id)}
-      edit={edit} onStart={onStart} onEnd={onEnd} source={source} panels={null} before={before} extra={extra} readOnly={still} show={show} /></ParamLinks.Provider>
+      edit={edit} fresh={fresh} onStart={onStart} onEnd={onEnd} source={source} panels={null} before={before} extra={extra} readOnly={still} show={show} /></ParamLinks.Provider>
       : <div className="rl-rack mx-empty">Deck {Number(side) + 1} is empty. Pick a look in the library.</div>}</Foot>
     {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.label} entries={menu.entries} onClose={() => setMenu(null)} />}
   </section></Pictures.Provider>;

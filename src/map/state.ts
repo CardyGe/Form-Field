@@ -1,4 +1,5 @@
 import { applyEdit, type EditAction } from './editor';
+import { NO_STEP } from './undo-group';
 import type { ShowDocument } from './show';
 import type { Project } from '../shared/types';
 
@@ -26,6 +27,7 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
       if (!result.ok) return { ...state, refusal: result.reason };
       // An edit that changes nothing is not an undo step.
       if (result.show === state.show) return { ...state, refusal: null };
+      if (action.merge === NO_STEP) return { ...state, show: result.show, refusal: null };
       const merge = action.merge ?? null;
       if (merge && state.merge === merge && state.past.length) return { ...state, show: result.show, future: [], refusal: null, merge };
       return { show: result.show, past: [...state.past, state.show].slice(-LIMIT), future: [], refusal: null, merge };

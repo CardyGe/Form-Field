@@ -32,12 +32,14 @@ import { DialBox } from './DialBox';
 import { RailPanel, type PanelSize, type PanelSpec, type PlainDial } from './PanelDevice';
 import { FACE, RailDevice, type Column, type DeviceTools } from './RailDevice';
 import { VaryBox } from './VaryBox';
-import { dialSubject, layerSubject, press, setVary, useVary, varyCells } from './vary-store';
+import { dialSubject, layerSubject, press, setVary, startAuto, stopAuto, useVary, varyCells, type Subject } from './vary-store';
 import { selectDevice, setAssigning, setDials, setSolo, useRack, withDial } from './rack-store';
 
 export interface DeviceRackProps {
   layer: Layer; definitions: ParameterDefinition[]; loopSeconds: number; hasLayerBelow: boolean;
-  edit(change: (l: Layer) => Layer, /** Changes with the same one are one step of Undo. */ merge?: string): void; onStart(): void; onEnd(): void; /** Create's motion for a setting. */ animate?(key: string): void;
+  edit(change: (l: Layer) => Layer, /** Changes with the same one are one step of Undo. */ merge?: string): void;
+  /** This same layer as it is at any later moment, with another one selected too. Null: it is gone, or locked. */ fresh?(): { layer: Layer; definitions: readonly ParameterDefinition[]; edit: DeviceRackProps['edit']; held?(d: ParameterDefinition): boolean } | null;
+  onStart(): void; onEnd(): void; /** Create's motion for a setting. */ animate?(key: string): void;
   place: Place;
   /** What the rack is about: with another shape or layer, nothing half done is carried over. */ scope: string;
   /** The instrument's own settings; null where nothing of the kind is there. */ source: ReactNode;
@@ -82,7 +84,7 @@ export const effectsIn = (layer: Layer, definitions: readonly ParameterDefinitio
 const foldedBy = new Map<string, Set<DeviceId>>();
 const foldsOf = (name: string) => { const kept = foldedBy.get(name) ?? new Set<DeviceId>(); foldedBy.set(name, kept); return kept; };
 
-export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasLayerBelow, edit, onStart, onEnd, animate, source: instrument, chain = true, panels, layerMenu = [], before = NONE, after = NONE, opening = ['src', 'effects', 'layer'], sets: ownSets, onDial, dialBox = true, locked = false, extra, readOnly, editor = null, onCloseEditor = () => {}, onCompare, lead, show }: DeviceRackProps) {
+export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasLayerBelow, edit, fresh, onStart, onEnd, animate, source: instrument, chain = true, panels, layerMenu = [], before = NONE, after = NONE, opening = ['src', 'effects', 'layer'], sets: ownSets, onDial, dialBox = true, locked = false, extra, readOnly, editor = null, onCloseEditor = () => {}, onCompare, lead, show }: DeviceRackProps) {
   const { device, solo: aloneHere, sets: kept, pins, assigning } = useRack(), swapping = useSwapping(), sets = ownSets ?? kept, create = place === 'create', solo = create ? aloneHere : null;
   const chained = useMemo(() => chain ? effectsIn(layer, definitions, sets, !!instrument, create) : [], [chain, !!instrument, layer, definitions, sets]);
   // Led by one device, it stands alone: its screen has the others at hand.
@@ -129,7 +131,17 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
   const varyWidth = !varies ? 0 : varyShut ? RAIL.rail : sharesOn ? RAIL.varyWide : RAIL.vary, held = (d: ParameterDefinition) => readOnly?.(d) ?? false;
   const varyOf = (id: DeviceId) => { const item = effects.find(e => e.id === id), view = item && isMuted(layer, item) ? mutedView(layer, item, edit) : { layer, edit }; return layerSubject({ place, scope, device: id, held, ...view }); };
   const lookDials = useRef<readonly PlainDial[]>([]); lookDials.current = specs.get('look')?.dials ?? [];
-  const subject = useMemo(() => locked || !varies ? null : at === 'look' ? lookDials.current.length ? dialSubject(place, scope, () => lookDials.current) : null : at === 'src' || effectOf(at) ? varyOf(at) : null, [locked, varies, at, layer, scope, specs, definitions]);
+  const subjectOf = (id: DeviceId) => locked || !varies ? null : id === 'look' ? lookDials.current.length ? dialSubject(place, scope, () => lookDials.current) : null : id === 'src' || effectOf(id) ? varyOf(id) : null;
+  /** For Auto: one device of this layer as it is at any later moment, whatever is selected by then. Without `fresh`, only while this rack still has it. */
+  const latest = useRef<(id: DeviceId) => Subject | null>(subjectOf);
+  useEffect(() => { latest.current = subjectOf; });
+  useEffect(() => () => { latest.current = () => null; }, []);
+  const finder = (id: DeviceId) => (): Subject | null => {
+    if (!fresh || id === 'look') return latest.current(id);
+    const now = fresh(), item = now && effectsIn(now.layer, now.definitions, sets, !!instrument, create).find(e => e.id === id);
+    return now && (id === 'src' || item) ? layerSubject({ place, scope, device: id, held: now.held, ...item && isMuted(now.layer, item) ? mutedView(now.layer, item, now.edit) : { layer: now.layer, edit: now.edit } }) : null;
+  };
+  const subject = useMemo(() => subjectOf(at), [locked, varies, at, layer, scope, specs, definitions]);
   const limiting = limits && !!subject?.rows && !varyShut && mapping === null, varyRows = (id: DeviceId) => varyCells(layer, id, limiting && at === id, held);
   const fits = railRoom({ width, vary: varyWidth, dials: dialBox && played !== null, add: chain && !lead, keep: create, open: create ? [...source && srcOpen ? ['src'] : [], ...line.filter(id => id !== 'src')] : line,
     devices: [...before.map(own), ...source ? [{ id: 'src', columns: main.length, face: !!pictureOf('src'), waiting: waits.length }] : [], ...parts.map(p => ({ id: p.item.id, columns: 1, two: p.columns.length > 1, face: !!p.face, waiting: flowWaiting(p.groups).length })), ...after.map(own), ...panels ? [{ id: 'layer', columns: 1 }] : []] });
@@ -318,7 +330,7 @@ export function DeviceRack({ place, scope, layer, definitions, loopSeconds, hasL
       {panels && <RailDevice {...railed('layer')} columns={[{ title: move?.label ?? 'Transform', places: LAYER_SETTINGS.map(d => ({ keys: [d.key] })) }]} waiting={[]} optionsOn={panels.some(p => p.on && p.id !== 'transform')} onMenu={(x, y) => setMenu({ x, y, label: 'Layer', entries: layerMenu })}>
         {panels.filter(p => p !== move).map(panel => <div className="rl-part" key={panel.id}><h4>{panel.label}</h4>{panel.content}</div>)}</RailDevice>}
       {varies && <VaryBox subject={subject} name={nameOf(at)} accent={at === 'look' ? specs.get('look')?.accent : accentOf(layer, at)} picture={instrument && subject ? { layer, device: at } : null} width={varyNow} folded={varyShut || varyAway} wide={sharesOn} limits={limiting}
-        onFold={on => { setLimits(false); if (varyAway) setWide(null); setVary({ folded: on }); }} onWide={setShares} onLimits={on => { setMapping(null); setLimits(on); }} />}
+        onAuto={bars => { if (subject) { if (bars) startAuto(subject, bars, finder(at)); else stopAuto(subject.key); } }} onFold={on => { setLimits(false); if (varyAway) setWide(null); setVary({ folded: on }); }} onWide={setShares} onLimits={on => { setMapping(null); setLimits(on); }} />}
       {layover}
     </section></SwatchPalette.Provider>;
 }

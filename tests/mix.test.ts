@@ -4,6 +4,7 @@ import { createLayer } from '../src/core/project';
 import { FINISH_EFFECTS, hasPower } from '../src/ui/finish-rack';
 import { HANDS, eqGain, freeSide, glideAt, gripLayer, gripNow, onAir, startGlide } from '../src/mix/mix';
 import { Pace, Rhythm, UNSEEN } from '../src/mix/pace';
+import { NO_STEP } from '../src/map/undo-group';
 import { MixSession, firstSet, presetDeck, readSet } from '../src/mix/session';
 
 test('a deck reaches the picture only with its level up and the fader off the other end', () => {
@@ -84,6 +85,15 @@ test('a look goes on as a copy, one drag is one step of Undo, and the hands are 
   for (const v of [.1, .2, .3]) s.editDeck(1, l => ({ ...l, opacity: v }), 'drag');
   s.undo(); assert.equal(s.layerOf(1)!.opacity, look.layers[0].opacity); assert.equal(s.hands().fader, .3);
   s.undo(); assert.equal(s.get().set.decks[1], was[1]); s.redo(); s.redo(); assert.equal(s.layerOf(1)!.opacity, .3);
+});
+
+test('an Auto run changes a layer that is not in hand, and only its first change is a step of Undo', () => {
+  const s = new MixSession(), look = presetDeck('neon-knot')!, under = { ...look.layers[0], id: 'under' }, layer = (id: string) => s.get().set.decks[1]!.layers.find(l => l.id === id)!.opacity;
+  s.load({ ...look, layers: [look.layers[0], under] }, 1); const top = look.layers[0].id, auto = (opacity: number, merge?: string) => s.editLayer(1, 'under', l => ({ ...l, opacity }), merge);
+  auto(.9); s.editDeck(1, l => ({ ...l, opacity: .5 }), 'drag'); auto(.8, NO_STEP); s.editDeck(1, l => ({ ...l, opacity: .4 }), 'drag'); auto(.7, NO_STEP);
+  assert.deepEqual([layer(top), layer('under')], [.4, .7]);
+  s.undo(); assert.deepEqual([layer(top), layer('under')], [look.layers[0].opacity, .9]); auto(.6, NO_STEP); s.redo(); assert.equal(layer(top), .4);
+  s.undo(); s.undo(); assert.equal(layer('under'), under.opacity);
 });
 
 /** A session whose timed moves are taken by hand: `at` seconds on, everything is where it would be. */

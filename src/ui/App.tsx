@@ -10,7 +10,7 @@ import { SurfaceEditor } from './SurfaceEditor';
 import { ColourInput, NumberBox, LayerShapeControls, Parameter, ChoiceParameter, Icon, MacroPins, MotionRows, patterns, mirrorModes, sculptureForms } from './LayerControls';
 import { MacroBar } from './MacroBar';
 import { pinMacro, pinsOf, unpinMacro } from '../core/macros';
-import { layerSubject, press } from './rack/vary-store';
+import { layerSubject, press, stopAuto } from './rack/vary-store';
 import { FinishSections, type FinishPanel } from './FinishControls';
 import { DeviceRack } from './rack/DeviceRack';
 import { motionNow } from '../rack/moving';
@@ -57,6 +57,7 @@ import { LookPreviews, useBrowserPreviews } from './lookPreviews';
 import { recoveredDraftStash, readDraftRecovery, type DraftRecovery, addToShowRefusal, lookEditBar, projectForStudioSave, stashStudio, type ShapeEdit, type StudioStash } from './studio-edit';
 import { carriesLook, LOOK_DRAG, parseLook, useLookDrag } from '../looks/drag';
 import { isTextEntry } from '../map/keys';
+import { NO_STEP } from '../map/undo-group';
 import { newSourceId } from './mapActions';
 import MapPanel from './MapPanel';
 import PerformPanel from './PerformPanel';
@@ -395,7 +396,7 @@ export default function App() {
     if (message) notify(message);
     if (sameProjectData(next, projectRef.current)) return;
     if (record) { projectFiles.current.set(projectRef.current, projectPath.current); projectFiles.current.set(next, projectPath.current); }
-    const again = record && !!merge && merge === merged.current; merged.current = merge;
+    const joins = merge === NO_STEP, again = joins || record && !!merge && merge === merged.current; if (!joins) merged.current = merge;
     if (record && !again && (!gesture.current || !gestureChanged.current)) { history.current.push(projectRef.current); history.current = history.current.slice(-80); future.current = []; }
     if (gesture.current && !again) gestureChanged.current = true;
     projectRef.current = next; setProject(next); setHistoryRevision(n => n + 1);
@@ -540,6 +541,8 @@ export default function App() {
   const showLibrary = () => { if (!workspace.libraryShown) workspace.toggleLibrary(); };
   // Each screen comes back on the chip it was left on.
   const [onEffects, setOnEffects] = useState<Partial<Record<Workspace, boolean>>>({}), effectsChip = !!onEffects[mode];
+  // Auto goes on as other things on a screen are selected, but not behind another screen.
+  useEffect(() => () => stopAuto(), [mode]);
   const setEffectsChip = (on: boolean) => setOnEffects(now => ({ ...now, [mode]: on }));
   /** The library's effects beside the rack they go to. */
   const showEffects = () => { setEffectsChip(true); if (mode !== 'map' && mode !== 'live' && mode !== 'mix') setTab('Effects'); };
@@ -984,7 +987,7 @@ export default function App() {
   const editorLabel = (key: string) => { const on = deviceOfKey(selected!, key), d = allDefinitions.find(x => x.key === key); return `${effectOf(on)?.label ?? (on === 'src' ? selected!.name : 'Layer')} · ${d ? settingName(d, on) : motionLabel(key)}`; };
   const openEditor = motionRows.editor ? { key: stripKey!, label: editorLabel(stripKey!), node: motionRows.editor } : soundRows?.strip ? { key: soundKey!, label: editorLabel(soundKey!), node: soundRows.strip } : null;
   const rack = selected && <SoundRows.Provider value={soundRows && { ...soundRows, strip: null }}><MotionRows.Provider value={{ ...motionRows, editor: null }}>
-    <DeviceRack place="create" dialBox={!clipRack} scope={selected.id} layer={selected} definitions={definitions} loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} edit={(change, merge) => editLayer(change, undefined, merge)} onStart={beginGesture} onEnd={endGesture} animate={animate} show={rackShow} onCompare={setComparing}
+    <DeviceRack place="create" dialBox={!clipRack} scope={selected.id} layer={selected} definitions={definitions} loopSeconds={project.duration} hasLayerBelow={visibleBelow(project.layers, selected.id)} edit={(change, merge) => editLayer(change, undefined, merge)} fresh={() => { const layer = projectRef.current.layers.find(l => l.id === selected.id); return layer ? { layer, definitions: visibleParameterDefinitions(layer), edit: (change, merge) => editLayer(change, layer.id, merge) } : null; }} onStart={beginGesture} onEnd={endGesture} animate={animate} show={rackShow} onCompare={setComparing}
       source={<>{coveredBy && <p className="muted-text" role="status">Covered by {coveredBy.name}; changes here won't show.</p>}{shapeControls}</>} layerMenu={[{ kind: 'item', label: 'Duplicate layer', disabled: project.layers.length >= 4, onSelect: () => copyLayer(selected.id) }, { kind: 'item', label: 'Delete layer', danger: true, disabled: layerStays, onSelect: () => deleteLayer(selected.id) }]} editor={openEditor} onCloseEditor={() => { setOpenMotion(null); setOpenSound(null); }}
       panels={[{ id: 'mix', label: 'Mix', content: <><EditableName label="Layer name" value={selected.name} maxLength={60} onCommit={name => editLayer(l => ({ ...l, name }))} /><label className="stacked-label">Blending<select aria-label="Blending" value={selected.blend} onChange={e => editLayer(l => ({ ...l, blend: e.target.value as Layer['blend'] }))}>{BLENDS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></> },
         ...layerPanels, ...(movingRows?.length ? [{ id: 'moving', label: 'Moving', content: movingRows.map(({ key, sound }) => <button className="route-row" key={`${key} ${sound}`} onClick={() => sound ? linkSound(key) : animate(key)}>{sound ? <Bars /> : <Icon name="wave" size={14} />}<span>{motionLabel(key)}</span></button>) }] : [])]} />
