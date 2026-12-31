@@ -21,7 +21,7 @@ import { addFinishEffect, FINISH_EFFECTS, finishAmount, finishEffectOn, copyFini
 import { HEALTHY, outputHealth, type OutputHealth } from '../ui/shell/status-store';
 import type { Signals } from '../react/signals';
 import type { Layer, MixPlay, MixReport, Project } from '../shared/types';
-import { atRest, boardLayer, controlOf, effectById, partsOf, settled, touched, typeOf, boardList, withShare, type Device } from './board';
+import { atRest, boardLayer, controlOf, effectById, partsOf, settled, touched, typeOf, boardList, isHit, withShare, type Device } from './board';
 import { BANK, BLENDS, BOARD, HANDS, LENGTHS, PARTS, boardOf, freeSide, glideAt, startGlide, unit, type BlendStyle, type Board, type Boards, type Glide, type Hands, type Part, type Side } from './mix';
 
 /** What is kept from one day to the next. */
@@ -194,6 +194,7 @@ export class MixSession {
   }
   /** Puts the sound on one of Play's controls, or takes it off. */
   hear(part: Part, id: string, link: Link | null, merge?: string): void {
+    if (link && part === 'master' && isHit(id)) this.wake(partsOf(id)[0]);
     const change = (l: Layer) => setLayerLink(l, handTarget(id), link && { ...link, target: handTarget(id) });
     if (part === 'master') this.editMaster(change, merge); else this.editDeck(part, change, merge);
   }

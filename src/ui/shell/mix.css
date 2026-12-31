@@ -131,7 +131,8 @@
   .pl-pad > em > b { margin-left: 6px; color: var(--lit); font-weight: 600; }
   .pl-ear { flex: none; display: grid; margin-right: 1px; color: var(--lit); } .pl-ear > svg { width: 12px; height: 12px; }
   .pl-put { display: inline-flex; align-items: center; gap: 5px; } .mix-shell .cam-bar .pl-put[aria-pressed="true"]:not(:disabled) { border-color: var(--ff-text); background: var(--ff-text); color: var(--rl-ground); }
-  .pl-putting :is(.pl-pad, .pl-lift, .pl-line) { cursor: pointer; } .pl-putting :is(.pl-pad, .pl-lift, .pl-line)::before { content: ''; position: absolute; z-index: 4; inset: 1px; width: auto; height: auto; border: 1px dashed var(--lit); border-radius: 3px; background: none; pointer-events: none; } .pl-putting :is(.pl-pad, .pl-lift, .pl-line):hover::before { border-style: solid; background: color-mix(in oklab, var(--lit) 16%, transparent); }
+  .pl-putting :is(.pl-pad, .pl-lift, .pl-line, .pl-hit) { cursor: pointer; } .pl-putting :is(.pl-pad, .pl-lift, .pl-line, .pl-hit)::before { content: ''; position: absolute; z-index: 4; inset: 1px; width: auto; height: auto; border: 1px dashed var(--lit); border-radius: 3px; background: none; pointer-events: none; } .pl-putting :is(.pl-pad, .pl-lift, .pl-line, .pl-hit):hover::before { border-style: solid; background: color-mix(in oklab, var(--lit) 16%, transparent); }
+  .pl-hit { position: relative; } .pl-hit > .pl-ear { position: absolute; top: 2px; right: 2px; margin: 0; } .pl-hit > .pl-ear > svg { width: 9px; height: 9px; } .pl-hit.held > .pl-ear { color: inherit; }
   .pl-putting .pl-line::before { inset: 2px -5px; }
   .rk-panel.pl-panel { position: fixed; z-index: 40; }
   /* The dials of a deck: three for its light and one for its pace. */
@@ -180,6 +181,8 @@
   .mx-deck > header .mx-add { justify-content: center; }
   .mx-channel { background: var(--rl-panel); }
   .pl-hit:not(.held,:hover,:focus-visible) { background: var(--rl-edge); color: var(--ff-text); }
+  /* A sound presses it: it lights as far as it is down. */
+  .pl-hit.heard:not(.held) { background: color-mix(in oklab, var(--dev) calc(var(--press, 0) * 75%), var(--rl-edge)); }
   .pl-fx > header { color: var(--ff-text); }
   .pl-lift { background: #292828; }
   .pl-fx.out:not(:hover,:focus-within) .pl-shot { opacity: .16; }

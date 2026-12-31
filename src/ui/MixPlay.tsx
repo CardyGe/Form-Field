@@ -2,10 +2,10 @@
  * Play, in Mix: a few controls for each device, all under the hand at once. Every effect of a deck, and of the master, is a place
  * under its own picture: up is how much of it there is, across is the first thing it does. The devices in hand are along the foot
  * with the rest of theirs: pads for two settings under one finger, lines, types, and buttons that work while they are held.
- * Any of these controls but the types and the buttons can follow the sound.
+ * Any of these controls but the types can follow the sound; a button is pressed by it.
  */
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, createContext, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { boardList, controlOf, flipShare, heardBy, openBy, reachOf, settingsOf, shareIn, typeOf, withShare, type Control, type Device, type Target, amountOf, pace } from '../mix/board';
+import { boardList, controlOf, flipShare, heardBy, hitId, openBy, pressBy, reachOf, settingsOf, shareIn, typeOf, withShare, type Control, type Device, type Target, amountOf, pace } from '../mix/board';
 import type { Board, Part } from '../mix/mix';
 import { mixSession } from '../mix/session';
 import type { EditGrouper } from '../map/undo-group';
@@ -109,11 +109,14 @@ function Shot({ of }: { of(pictures: PlayPictures): Picture }) {
 }
 
 /** A button that works for as long as it is held. */
-export function Hold({ part, id, name, short, board }: { part: Part; id: string; name: string; short?: boolean; board: Board }) {
+export function Hold({ part, device, n, look, name, short, board }: { part: Part; device: Device; n: number; look: Layer; name: string; short?: boolean; board: Board }) {
+  const id = `${device}.${n}`, ear = hitId(device, n), link = heardBy(look, ear), box = useRef<HTMLButtonElement>(null), hear = useHear(part, [ear]);
+  useBeat(box, { '--press': { link, read: s => !link || s === null ? 0 : Math.max(0, pressBy(link.amount, s)) } });
   const down = board.down.includes(id), press = (on: boolean) => mixSession.press(part, id, on);
-  return <button type="button" className={`pl-hit${down ? ' held' : ''}`} aria-pressed={down} title={`${name} · hold`} onContextMenu={e => { if (down) e.preventDefault(); }}
-    onPointerDown={e => { if (e.button !== 0 || e.ctrlKey) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); press(true); }} onPointerUp={() => press(false)} onPointerCancel={() => press(false)} onLostPointerCapture={() => press(false)}
-    onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) press(true); }} onKeyUp={e => { if (e.key === 'Enter') press(false); }} onBlur={() => { if (down) press(false); }}>{short ? shortName(name) : name}</button>;
+  return <button ref={box} type="button" className={`pl-hit${down ? ' held' : ''}${link?.on ? ' heard' : ''}`} aria-pressed={down} title={`${name} · hold${link?.on ? `\nPressed by ${signalLabel(link.input).toLowerCase()}` : ''}`} onContextMenu={e => { if (down) { e.preventDefault(); e.stopPropagation(); } else hear.menu(e); }}
+    onClick={e => { const ask = hear.press, at = e.currentTarget.getBoundingClientRect(), x = e.clientX || at.x, y = e.clientY || at.y; /* After the press has ended: what was open closes on it first. */ if (ask) setTimeout(() => ask(x, y)); }}
+    onPointerDown={e => { if (e.button !== 0 || e.ctrlKey || hear.press) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); press(true); }} onPointerUp={() => press(false)} onPointerCancel={() => press(false)} onLostPointerCapture={() => press(false)}
+    onKeyDown={e => { if (e.key !== 'Enter' || hear.press) return; e.preventDefault(); if (!e.repeat) press(true); }} onKeyUp={e => { if (e.key === 'Enter') press(false); }} onBlur={() => { if (down) press(false); }}>{short ? shortName(name) : name}{link?.on && <i className="pl-ear"><Bars /></i>}</button>;
 }
 
 /** An effect's place on its deck, or in the master's bank. */
@@ -131,7 +134,7 @@ export function EffectPlace({ part, effect, look, board, chosen, grouper, onOpen
       onDoubleClick={() => { if (hear.press) return; grouper.begin(); mixSession.turn(part, { [a.idX]: 0, ...(own ? {} : { [a.idY]: 0 }) }, grouper.key('place')); if (own) flip(); grouper.end(); }}
       onKeyDown={e => { const [h, v] = arrow(e); if (!h && !v) return; e.preventDefault(); e.stopPropagation(); onOpen(); grouper.begin(); if (h) across(x + h * .05); if (v) upTo(y + v * .05); }} onKeyUp={e => { if (e.key.startsWith('Arrow')) grouper.end(); }}>
       <Shot of={p => part === 'master' ? p.master(id) : p.effect(part, id)} /><i className="veil" />{side?.on && <i className="beat" />}<span className="dot" /><output>{number}</output></div>
-    {hit && <Hold part={part} id={`${id}.0`} name={hit[0]} short board={board} />}
+    {hit && <Hold part={part} device={id} n={0} look={look} name={hit[0]} short board={board} />}
   </section>;
 }
 
@@ -191,7 +194,7 @@ export function DeviceInHand({ part, device, name, look, board, grouper, selecte
       <div className={`rl-col pl-side${lines.length ? '' : ' bare'}`}>
         {lines.length > 0 && <div className="pl-rows" style={{ '--rows': rows, '--cols': cols } as CSSProperties}>{lines.map(({ id, control }) => <Line key={id} part={part} id={id} control={control} look={look} board={board} grouper={grouper} />)}</div>}
         {types > 0 && <Types part={part} device={device} look={look} board={board} deep={deep} />}</div>
-      <div className="pl-hits">{list.hits.map(([hit], n) => <Hold key={n} part={part} id={`${device}.${n}`} name={hit} board={board} />)}</div></div>
+      <div className="pl-hits">{list.hits.map(([hit], n) => <Hold key={n} part={part} device={device} n={n} look={look} name={hit} board={board} />)}</div></div>
   </section>;
 }
 
@@ -203,5 +206,5 @@ export function handBeside({ part, device, look, board, grouper }: Pick<HandProp
   if (!list) return null;
   const pads = list.pads.filter((_, n) => { const a = axesOf(look, device, n, board.type); return a.X || a.Y; }).slice(0, width < 1700 ? 1 : 2), each = Math.round(Math.min(200, width * .13));
   return { width: pads.length * each + HOLDS, node: <div className="pl-beside" style={{ width: pads.length * each + HOLDS }}>{pads.map((_, n) => <Pad key={n} part={part} device={device} n={list.pads.indexOf(pads[n])} look={look} board={board} grouper={grouper} />)}
-    <div className="pl-hits">{list.hits.map(([hit], n) => <Hold key={n} part={part} id={`${device}.${n}`} name={hit} short board={board} />)}</div></div> };
+    <div className="pl-hits">{list.hits.map(([hit], n) => <Hold key={n} part={part} device={device} n={n} look={look} name={hit} short board={board} />)}</div></div> };
 }

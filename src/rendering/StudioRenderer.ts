@@ -1,4 +1,5 @@
 import { FrameGate } from './gate';
+import type { Link } from '../react/links';
 import type { OrbitalClock } from '../core/orbital';
 import { TunnelAudio, usesTunnelAudio } from '../react/tunnel-audio';
 import { EmberSmokeAudio, usesEmberSmokeAudio, type SmokeAudioFrame } from '../react/ember-smoke';
@@ -3032,10 +3033,10 @@ void main(){vec2 p=(uView*vec3(vUv,1.)).xy;gl_FragColor=any(lessThan(p,vec2(0.))
    * An effect that draws its source at another moment gets this moment's picture instead.
    * `grip`: the mixer's say in how strongly the effects hold the picture, after sound and motion have moved them.
    */
-  treat(project: Project, picture: THREE.Texture, phase: number, width: number, height: number, sound: { signals: Signals; now: number }, grip?: (layer: Layer) => Layer): THREE.Texture | null {
+  treat(project: Project, picture: THREE.Texture, phase: number, width: number, height: number, sound: { signals: Signals; now: number }, grip?: (layer: Layer, heard: (link: Link) => number | undefined) => Layer): THREE.Texture | null {
     this.assertUsable();
     const layer = project.layers[0], linked = this.layerLinks.apply(project, sound.signals, sound.now, phase);
-    const driven = grip ? { ...linked, layers: [grip(evaluateLayer(linked.layers[0], phase))] } : linked;
+    const driven = grip ? { ...linked, layers: [grip(evaluateLayer(linked.layers[0], phase), link => this.layerLinks.heard(layer.id, link))] } : linked;
     if (this.treatState !== 'ready') {
       if (this.treatState === 'cold') {
         this.treatState = 'building';

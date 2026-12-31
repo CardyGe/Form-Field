@@ -13,7 +13,7 @@ import { advancePhase, loopSeconds, needsPrepare } from '../map/playout';
 import type { Signals } from '../react/signals';
 import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
-import { BoardHand } from './board';
+import { BoardHand, pressedBy } from './board';
 import { BLENDS, BOARD, FLAT, SHEET, SIDES, boardOf, eqGain, gripLayer, gripNow, onAir, type BlendStyle, type Board, type Eq, type Hands, type Side } from './mix';
 import { FrameGate } from '../rendering/gate';
 import { Pace, UNSEEN } from './pace';
@@ -193,7 +193,7 @@ export class MixRenderer {
     if (this.master) {
       const grip = gripNow(frame.hands, frame.follow), { pads } = frame.hands, hand = this.masterHand, made = glided(this.master, now);
       if (hand.follow(boardOf(frame.hands, 'master'), seconds) || made !== this.wornFrom) { this.wornFrom = made; this.worn = hand.wear(made); }
-      try { this.picture = this.effects.treat(this.worn!, this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, layer => gripLayer(layer, id => grip * (pads[id] ?? 0) || hand.hitOf(id))) ?? this.picture; }
+      try { this.picture = this.effects.treat(this.worn!, this.mixed.texture, this.time % EFFECTS_LOOP / EFFECTS_LOOP * TAU, width, height, { signals: frame.signals, now }, (layer, heard) => gripLayer(layer, id => grip * (pads[id] ?? 0) || Math.max(hand.hitOf(id), pressedBy(this.worn!.layers[0].links ?? [], id, heard)))) ?? this.picture; }
       catch (error) { console.warn('The master effects could not be drawn.', error); this.master = null; }
     }
     this.limit();

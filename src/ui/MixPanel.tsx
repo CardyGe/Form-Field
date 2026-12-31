@@ -10,7 +10,7 @@ import { LOOK_DRAG, carriesLook, useLookDrag } from '../looks/drag';
 import { loopSeconds } from '../map/playout';
 import { reactable } from '../map/targets';
 import { EditGrouper } from '../map/undo-group';
-import { atRest, boardList, canHear, flipShare, handName, heardBy, shareIn, withShare } from '../mix/board';
+import { atRest, boardList, canHear, flipShare, handName, heardBy, hitId, isHit, shareIn, withShare } from '../mix/board';
 import { MixRenderer } from '../mix/MixRenderer';
 import { BANK, BLENDS, LENGTHS, SHEET, onAir, shareOf, type BlendStyle, type Eq, type Part, type Side } from '../mix/mix';
 import { PLACES, fitMix, mixSession } from '../mix/session';
@@ -200,7 +200,7 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
   const act = (part: Part, change: (l: Layer) => Layer, merge?: string) => { if (part === 'master') editMaster(change, merge); else mixSession.editDeck(part, change, merge); };
   const deviceMenu = (part: Part, id: DeviceId, x: number, y: number) => {
     const look = mixSession.layerOf(part), effect = effectOf(id), side = part === 'master' ? 0 : part; if (!look) return;
-    const list = boardList(look.kind, id)!, first = list.pads[0]?.[1], ids = [...effect ? [`${id}.in`] : [], ...first === undefined ? [] : [`${id}.${first}`]];
+    const list = boardList(look.kind, id)!, first = list.pads[0]?.[1], ids = [...effect ? [`${id}.in`] : [], ...first === undefined ? [] : [`${id}.${first}`], ...list.hits.map((_, n) => hitId(id, n))];
     setMenu({ x, y, label: effect?.label ?? look.name, entries: [...part === 'master' ? [{ kind: 'item' as const, label: `${mixSession.padIn(id) ? 'Take out' : 'Bring in'}${set.length ? ` over ${lengthName(set.length).toLowerCase()}` : ''}`, shortcut: `⇧${mixSession.bank().indexOf(id) + 1}`, onSelect: () => mixSession.pad(id) }] : effect && finishAmount(effect) ? [{ kind: 'item' as const, label: shareIn(look, id) ? 'Turn off' : 'Turn on', onSelect: () => mixSession.editDeck(side, l => flipShare(l, id)) }] : [],
       { kind: 'item', label: 'Every setting', onSelect: () => { mixSession.edit(part); setTimeout(() => openWhole(id)); } }, { kind: 'item', label: 'Back to look', onSelect: () => mixSession.home(part, id) },
       { kind: 'separator' }, ...hearEntries(part, ids, x),
@@ -212,7 +212,7 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
   const [putting, setPutting] = useState(false), [ear, setEar] = useState<{ part: Part; id: string; left: number; bottom: number } | null>(null), lastHeard = useRef('audio.bass'), meter = useMemo(() => new MeterStore(), []);
   const nameOf = (part: Part, id: string) => { const look = mixSession.shown(part)!, device = effectOf(id.split('.')[0])?.label ?? look.name; return { device, control: handName(look, id) }; };
   /** A link as it starts: far enough to be seen at once, and down where the hand is already at the top. On How much it is there only with the sound. */
-  const newLink = (part: Part, id: string, input: string): Link => { const link = linkFor(newItemId('link'), input, '', ''), at = mixSession.board(part).to[id] ?? 0; return { ...link, amount: id.endsWith('.in') ? 1 : at > .8 ? -.6 : .6 }; };
+  const newLink = (part: Part, id: string, input: string): Link => { const link = linkFor(newItemId('link'), input, '', ''), at = mixSession.board(part).to[id] ?? 0; return { ...link, amount: id.endsWith('.in') || isHit(id) ? 1 : at > .8 ? -.6 : .6 }; };
   const openEar = (part: Part, id: string, x: number) => {
     if (!heardBy(mixSession.layerOf(part)!, id)) { reactivity(); mixSession.hear(part, id, newLink(part, id, lastHeard.current)); }
     // Over the foot, as near the hand as it can be without covering the control or the mixer.
@@ -223,7 +223,7 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
   const hearEntries = (part: Part, ids: readonly string[], x: number): MenuEntry[] => { const look = mixSession.shown(part)!; return ids.map(id => { const link = heardBy(look, id), can = canHear(look, id); return { kind: 'item' as const, label: `${nameOf(part, id).control} follows ${link ? signalLabel(link.input).toLowerCase() : 'sound'}`, checked: !!link?.on, disabled: !can && !link, title: can ? undefined : 'It starts again when it changes, so sound cannot move it', onSelect: () => openEar(part, id, x) }; }); };
   const hearing = { on: putting, ask: (part: Part, ids: readonly string[], x: number, y: number, press: boolean) => {
     if (press && ids.length === 1 && canHear(mixSession.shown(part)!, ids[0])) { openEar(part, ids[0], x); return; }
-    setMenu({ x, y, label: nameOf(part, ids[0]).device, entries: [...hearEntries(part, ids, x), ...press ? [] : [{ kind: 'separator' as const }, { kind: 'item' as const, label: 'Back to look', onSelect: () => mixSession.turn(part, Object.fromEntries(ids.map(id => [id, 0]))) }]] });
+    setMenu({ x, y, label: nameOf(part, ids[0]).device, entries: [...hearEntries(part, ids, x), ...press || ids.every(isHit) ? [] : [{ kind: 'separator' as const }, { kind: 'item' as const, label: 'Back to look', onSelect: () => mixSession.turn(part, Object.fromEntries(ids.map(id => [id, 0]))) }]] });
   } };
   useClickAway(ear !== null, '.pl-panel', () => setEar(null));
   useClickAway(putting && ear === null, '.mix-shell, #foot, .pl-panel', () => setPutting(false));

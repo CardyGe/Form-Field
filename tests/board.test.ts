@@ -4,7 +4,8 @@ import { createLayer, createProject, readParameterDefinitions, validateProject, 
 import { KIND_LABELS } from '../src/core/library';
 import type { LayerKind, Project } from '../src/shared/types';
 import { FINISH_EFFECTS, addFinishEffect, finishRackEffects, isMuted, muteFinishEffect, removeFinishEffect } from '../src/ui/finish-rack';
-import { BoardHand, amountOf, atRest, boardLayer, boardList, controlOf, heardLayer, openBy, pace, reachOf, settled, shareIn, typeOf, withShare, type Target } from '../src/mix/board';
+import type { Link } from '../src/react/links';
+import { BoardHand, amountOf, atRest, boardLayer, boardList, canHear, controlOf, handName, heardLayer, hitId, openBy, pressBy, pressedBy, pace, reachOf, settled, shareIn, typeOf, withShare, type Target } from '../src/mix/board';
 import { BOARD, type Board, type Hands, type Part } from '../src/mix/mix';
 import { effectsDefinitions } from '../src/live/effects';
 import { linkFor } from '../src/ui/ReactControls';
@@ -153,6 +154,21 @@ test('sound on a control goes from where the hand has it to its end and no furth
   s.keep(0); assert.equal(s.layerOf(0)!.links!.length, 2); assert.equal(validateProject(JSON.parse(JSON.stringify(s.get().set.decks[0]))).layers[0].links!.length, 2);
   s.load(presetDeck('medusa-bloom'), 0); assert.deepEqual(s.layerOf(0)!.links!.map(l => l.target), ['hand.mirror.in']); s.editDeck(0, l => removeFinishEffect(l, effect('mirror'), visibleParameterDefinitions(l))); assert.equal(s.layerOf(0)!.links, undefined);
   s.hear('master', 'chrome.0', link('chrome.0', 1)); assert.equal(s.layerOf('master')!.links!.length, 1); s.undo(); assert.equal(s.layerOf('master')!.links, undefined);
+});
+
+test('sound presses a hold button as a finger does, on an effect that is out too, and lets it go with the sound', async () => {
+  const s = await started(); s.load(presetDeck('medusa-bloom'), 0); s.editDeck(0, l => withShare(l, 'mirror', 0)); s.editDeck(0, l => withShare(l, 'chrome', 0));
+  const link = (by = 1): Link => ({ ...linkFor('l', 'audio.bass', '', ''), amount: by, attackMs: 0, releaseMs: 0 });
+  for (const [device, n] of [['src', 0], ['mirror', 0], ['chrome', 0]] as const) {
+    s.hear(0, hitId(device, n), link()); const look = s.layerOf(0)!, links = new LayerLinks(heardLayer), draw = (signals: Record<string, number>) => links.apply({ ...createProject(), layers: [look] }, signals, 0, 0).layers[0].params;
+    const finger = new BoardHand(BOARD); for (let i = 0; i < 60; i++) finger.follow(board({ down: [`${device}.${n}`], layer: look.id }), .016);
+    assert.deepEqual(draw({ 'audio.bass': 1 }), finger.wear({ ...createProject(), layers: [look] }).layers[0].params, device); assert.notDeepEqual(draw({ 'audio.bass': 1 }), look.params);
+    assert.deepEqual(draw({ 'audio.bass': 0 }), look.params); assert.deepEqual(draw({}), look.params);
+    assert.equal(validateProject(JSON.parse(JSON.stringify(s.get().set.decks[0]))).layers[0].links![0].target, `hand.${device}.hit${n}`); assert.ok(handName(look, hitId(device, n))); assert.ok(canHear(look, hitId(device, n)));
+    s.hear(0, hitId(device, n), null); assert.equal(s.layerOf(0)!.links, undefined);
+  }
+  const on = { ...link(), target: 'hand.chrome.hit0' }; assert.deepEqual([pressedBy([on], 'chrome', () => .7), pressedBy([on], 'mirror', () => .7), pressedBy([on], 'chrome', () => undefined), pressedBy([{ ...on, amount: -1 }], 'chrome', () => undefined), pressedBy([{ ...on, on: false }], 'chrome', () => 1)], [.7, 0, 0, 0, 0]);
+  assert.deepEqual([pressBy(1, .5), pressBy(-1, 0), pressBy(-1, 1)], [.5, 1, 0]);
 });
 
 test('what the sound does is within what each control may reach, on every instrument and effect, and never touches a setting that would start again', () => {

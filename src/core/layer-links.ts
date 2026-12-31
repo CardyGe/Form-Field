@@ -120,5 +120,7 @@ export class LayerLinks {
     return { ...project, layers };
   }
 
+  /** How strong a link's sound is now, with its rise and fall. */
+  heard(layerId: string, link: Link): number | undefined { return this.state.get(layerId)?.get(link.id); }
   value(layerId: string, key: string): number | undefined { return this.values.get(layerId)?.get(key); }
 }

@@ -140,22 +140,33 @@ function held(layer: Layer, hits: Readonly<Record<string, number>>, down: readon
 export const heardBy = (layer: Layer, id: string): Link | undefined => layer.links?.find(l => l.target === handTarget(id));
 /** What a link on an effect's `in` leaves of its amount: at full Amount it is there only with the sound; below 0 the sound takes it away. */
 export const openBy = (amount: number, heard: number): number => amount < 0 ? 1 + amount * heard : 1 - amount + amount * heard;
+/** A hold button as a link knows it, `chrome.hit0`, and back to its place; null for anything else. */
+export const hitId = (device: Device, n: number): string => `${device}.hit${n}`;
+export const isHit = (id: string): boolean => /\.hit\d$/.test(id);
+const placeOf = (id: string): string => id.replace('.hit', '.');
+const hitAt = (layer: Layer, id: string) => { const [device, n] = partsOf(placeOf(id)); return listOf(layer, device).hits[n]; };
+/** How far down a link has its hold button: with the sound, or below 0 until the sound. */
+export const pressBy = (amount: number, heard: number): number => amount < 0 ? -amount * (1 - heard) : amount * heard;
+/** How far down the sound has an effect's hold buttons: on the master that lets the effect in, as a finger does. */
+export const pressedBy = (links: readonly Link[], device: Device, heard: (link: Link) => number | undefined): number => Math.max(0, ...links.filter(l => l.on && isHandTarget(l.target) && isHit(handOf(l.target)) && partsOf(handOf(l.target))[0] === device).map(l => pressBy(l.amount, heard(l) ?? (l.amount < 0 ? 1 : 0))));
 /** What a hand calls it. */
-export const handName = (layer: Layer, id: string): string => id.endsWith('.in') ? 'How much' : controlOf(layer, id)?.[0] ?? '';
+export const handName = (layer: Layer, id: string): string => id.endsWith('.in') ? 'How much' : isHit(id) ? hitAt(layer, id)?.[0] ?? '' : controlOf(layer, id)?.[0] ?? '';
 /** Whether the sound can move any of a control: some only change by starting again. */
-export const canHear = (layer: Layer, id: string): boolean => id.endsWith('.in') ? !!amountOf(layer, partsOf(id)[0])
+export const canHear = (layer: Layer, id: string): boolean => isHit(id) ? !!hitAt(layer, id) : id.endsWith('.in') ? !!amountOf(layer, partsOf(id)[0])
   : ((controlOf(layer, id)?.slice(1) ?? []) as unknown as Target[]).some(([key]) => { const d = settingsOf(layer).get(key); return !!d && reactable(d).ok && canLinkParameter(layer, key); });
 /** The layer with the sound on its controls. `heard`: how strong a link is now, or null where nothing gives that sound: then the control is as the hand has it. */
 export function heardLayer(layer: Layer, links: readonly Link[], heard: (link: Link) => number | null): Layer {
-  const to: Record<string, number> = {}, open: [string, number][] = [];
+  const to: Record<string, number> = {}, open: [string, number][] = [], hits: Record<string, number> = {};
   for (const link of links) {
     const id = handOf(link.target), at = isHandTarget(link.target) ? heard(link) : null;
     if (at === null) continue;
+    if (isHit(id)) { hits[placeOf(id)] = pressBy(link.amount, at); continue; }
     if (!id.endsWith('.in')) { to[id] = Math.min(1, Math.max(-1, link.amount * at)); continue; }
     const key = amountOf(layer, partsOf(id)[0])?.d.key; if (key) open.push([key, openBy(link.amount, at)]);
   }
-  const next = boardLayer(layer, { to, type: {} }, true);
-  return open.length ? { ...next, params: { ...next.params, ...Object.fromEntries(open.map(([key, by]) => [key, (next.params[key] ?? 0) * by])) } } : next;
+  const next = boardLayer(layer, { to, type: {} }, true), opened = open.length ? { ...next, params: { ...next.params, ...Object.fromEntries(open.map(([key, by]) => [key, (next.params[key] ?? 0) * by])) } } : next;
+  // Half-way down is down, for what cannot go there smoothly.
+  return held(opened, hits, Object.keys(hits).filter(id => hits[id] > .5));
 }
 
 /** A deck's pace for a place of its Speed: the middle is as made, half-way left stands still, all the way left runs backwards, right is up to four times. */
