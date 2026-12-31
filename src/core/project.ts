@@ -672,12 +672,13 @@ const TILE_ALL_KEYS = [...LED_KEYS, ...CHAR_KEYS, ...TILE_KEYS];
 const SIGNAL_ALL_KEYS = [...VHS_KEYS, ...DROP_KEYS, ...CRT_KEYS, ...JPEG_KEYS, ...DATABEND_KEYS];
 const SORT_ALL_KEYS = [...SORT_KEYS];
 const WARP_ALL_KEYS = [...WARP_KEYS, ...LIQUID_KEYS, ...LUMA_WARP_KEYS, ...POLAR_KEYS, ...MIRROR_KEYS];
+const IS_FINISH: ReadonlySet<string> = new Set(FINISH_KEYS);
 export function surfaceParameterVisible(params: Layer['params'], key: string): boolean {
   if (params.style !== SURFACE_FOLD) return !FOLD_KEYS.includes(key);
   const shapeOnly = FOLD_SHAPE_KEYS.indexOf(key);
   if (shapeOnly >= 0) return params.foldShape === shapeOnly + 1;
   if (FOLD_PATH_KEYS.includes(key)) return (params.foldPath ?? 0) > 0;
-  return FOLD_KEYS.includes(key) || FOLD_SHARED_KEYS.includes(key) || FINISH_KEYS.includes(key);
+  return FOLD_KEYS.includes(key) || FOLD_SHARED_KEYS.includes(key) || IS_FINISH.has(key);
 }
 
 /** `idle` adds the controls hidden only because they do nothing right now. */
@@ -705,7 +706,7 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
   }
   if (layer.kind === 'graphic') {
     const keys = graphicVisibleKeys(layer.params);
-    return definitions.filter(d => keys.has(d.key)||FINISH_KEYS.includes(d.key));
+    return definitions.filter(d => keys.has(d.key)||IS_FINISH.has(d.key));
   }
   if(layer.kind==='livingink'&&layer.params.inkMode===2){
     const keys=new Set(['ageColour','inkMode','simulationQuality','loopReturn','pigmentCarry','scale','motion','backgroundOpacity','flowDirection','travel','eddyScale','surfaceHole','pattern','branching','seedCoverage','development','relief','pigment','edgeInk','edgeSoftness','lightAngle','lightHeight','fillLight','roughness','anisotropy','sheenAngle','clearcoat','saturation','hue','exposure',...FINISH_KEYS]);
@@ -716,7 +717,7 @@ function familyParameterDefinitions(layer: Layer): ParameterDefinition[] {
     // and the area outside the box is always the tunnel, never a background.
     const own=new Set(INSTRUMENT_PARAMETERS.glitchtunnel.map(d=>d.key).filter(key=>!INSTRUMENT_UPGRADE_KEYS.glitchtunnel.includes(key)));
     own.delete('backgroundOpacity');own.add('phaseOffset');
-    return definitions.filter(d=>(own.has(d.key)||FINISH_KEYS.includes(d.key))&&!FEEDBACK_KEYS.includes(d.key)&&(d.key!=='streakAxis'||(layer.params.streaks??0)>0));
+    return definitions.filter(d=>(own.has(d.key)||IS_FINISH.has(d.key))&&!FEEDBACK_KEYS.includes(d.key)&&(d.key!=='streakAxis'||(layer.params.streaks??0)>0));
   }
   if(layer.kind==='rings'){
     // The material and directed keys do nothing here; every ring/prism control always shows.

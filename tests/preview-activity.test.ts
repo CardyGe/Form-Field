@@ -1,3 +1,4 @@
+import { Pace, REMEMBERED_MS } from '../src/mix/pace';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -30,6 +31,7 @@ test('hidden Preview neither prepares nor draws, and resumes with the newest pro
     render() { drawn++; }
     needsRefresh() { return refresh; } warmFinishes() {}
     isContextLost() { return false; }
+    ownBuilt = true; frameGate() { return { due: () => true, sent() {} }; }
     dispose() {}
   }
   const modules: Record<string, unknown> = {
@@ -40,6 +42,8 @@ test('hidden Preview neither prepares nor draws, and resumes with the newest pro
     '../core/playback': { playbackPhase: (p: number, d: number) => p + d },
     '../rendering/StudioRenderer': { StudioRenderer: Renderer },
     './useCanvasInteraction': { useCanvasInteraction: () => ({ feedback: {}, axes: [] }) },
+    './finish-rack': { FINISH_EFFECTS: [], finishAmount: () => null },
+    '../mix/pace': { Pace, REMEMBERED_MS },
     '../rendering/preview-size': { previewSize: () => ({ width: 960, height: 540, cssWidth: 960, cssHeight: 540 }) },
   };
   const source = readFileSync(new URL('../src/ui/Preview.tsx', import.meta.url), 'utf8');

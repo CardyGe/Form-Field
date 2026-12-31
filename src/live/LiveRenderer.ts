@@ -44,6 +44,7 @@ import { Net } from './Net';
 import { WallLimiterGl } from '../map/wall-limiter-gl';
 import { LIMITER, limiterScales, stepLimiterFade } from '../meridian/wall-limiter';
 import { MERIDIAN_DEFAULTS } from '../meridian/parameters';
+import { FrameGate } from '../rendering/gate';
 import { MeridianGovernor } from '../meridian/governor';
 import type { Look } from './look';
 import { FIND_SIZE, findWall, type WallResult } from './wall-find';
@@ -315,11 +316,14 @@ export class LiveRenderer {
   start(): void {
     if (this.running || this.disposed) return;
     this.running = true; this.last = performance.now();
+    const gate = new FrameGate(this.renderer.getContext() as WebGL2RenderingContext);
     const loop = (now: number) => {
       if (!this.running) return;
+      // The time a frame waited goes to the next one.
+      if (!gate.due(now)) { this.raf = requestAnimationFrame(loop); return; }
       const elapsed = now - this.last; this.last = now;
       if (elapsed > this.counted.worst) this.counted.worst = elapsed;
-      this.frame(elapsed / 1000);
+      this.frame(elapsed / 1000); gate.sent();
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

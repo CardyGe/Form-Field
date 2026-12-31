@@ -126,7 +126,7 @@ export const FINISH_EFFECTS: FinishEffect[] = [
 
 /** The effects this layer shows: supported, with at least one of their settings available. */
 export function finishEffectsFor(layer: Layer, definitions: readonly ParameterDefinition[]): FinishEffect[] {
-  const available = new Set(definitions.map(d => d.key));
+  const available = byKey(definitions);
   // A Kaleidoscope on Layer below or Feedback manages its own echo, so the generic Feedback effect would do nothing.
   const ownEcho = layer.kind === 'kaleidoscope' && kaleidoscopeInput(layer.params) >= KALEIDOSCOPE_INPUT.below;
   return FINISH_EFFECTS.filter(effect => !(ownEcho && effect.id === 'feedback') && effect.supported(layer) && effect.keys.some(key => available.has(key)));
@@ -136,9 +136,19 @@ export function hasPower(effect: FinishEffect): boolean {
   return Object.keys(effect.power).length > 0;
 }
 
+/** A list of settings by their keys, worked out once: every effect looks its own up in it. */
+const byKeys = new WeakMap<readonly ParameterDefinition[], ReadonlyMap<string, ParameterDefinition>>();
+export function byKey(definitions: readonly ParameterDefinition[]): ReadonlyMap<string, ParameterDefinition> {
+  let map = byKeys.get(definitions);
+  if (!map) byKeys.set(definitions, map = new Map(definitions.map(d => [d.key, d])));
+  return map;
+}
 /** How many settings differ from their defaults. */
 export function changedSettings(layer: Pick<Layer, 'params'>, effect: FinishEffect, definitions: readonly ParameterDefinition[]): number {
-  return definitions.filter(d => effect.keys.includes(d.key) && (layer.params[d.key] ?? d.default) !== d.default).length;
+  const all = byKey(definitions);
+  let changed = 0;
+  for (const key of effect.keys) { const d = all.get(key); if (d && (layer.params[key] ?? d.default) !== d.default) changed++; }
+  return changed;
 }
 
 /** Whether the effect is changing the picture. */

@@ -39,6 +39,19 @@ export async function openRack(name, { midi = false, motion = false, entry = roo
   const layer = () => page.evaluate(() => window.__studioTest.studioDraft.get().layers.at(-1));
   return { app, page, out, userData, model, errors, size, look, layer, shot: file => page.screenshot({ path: path.join(out, `${file}.png`) }) };
 }
+/** Keeps every drawn frame of every window opened from now on in `__bench.frames`, as [when, since the last, the page's own work, mark], and long stops in `__bench.long`. */
+export async function watchFrames(context) {
+  await context.addInitScript(() => {
+  const b = window.__bench = { frames: [], long: [], mark: '' }, raf = window.requestAnimationFrame.bind(window), gl = WebGL2RenderingContext.prototype; let at = 0, cpu = 0, drew = 0, drawing = false;
+  // Only frames with a new picture count: one the screen shows twice is a longer gap.
+  for (const name of ['drawElements', 'drawArrays']) { const draw = gl[name]; gl[name] = function (...args) { if (drawing) drew++; return draw.apply(this, args); }; }
+  window.requestAnimationFrame = run => raf(now => { if (now !== at) { if (drew || !b.draws) { b.frames.push([b.last ?? at, at - (b.last ?? at), cpu, b.mark]); b.last = at; cpu = 0; } at = now; drew = 0; } const from = performance.now(); drawing = true; try { run(now); } finally { drawing = false; cpu += performance.now() - from; } });
+  const keep = () => window.requestAnimationFrame(keep); keep();
+  try { new PerformanceObserver(list => { for (const e of list.getEntries()) b.long.push([e.startTime, e.duration, b.mark, (e.scripts ?? []).map(s => `${s.invoker}:${s.sourceFunctionName}@${s.sourceCharPosition} ${Math.round(s.duration)}`).join(' + '), Math.round((e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0))]); }).observe({ type: 'long-animation-frame' }); } catch {}
+});
+}
+/** The studio window as a Retina screen shows it: twice the pixels, on a Mac with no such screen too. */
+export async function retina(page) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1512, height: 900, deviceScaleFactor: 2, mobile: false }); }
 /** Mix as Edit has it, the decks without the effects Play makes ready, and nothing of that in Undo. Before Mix is opened. */
 export async function mixInEdit({ page, model }) {
   await page.waitForFunction(() => window.__studioTest.mix.get().loaded);

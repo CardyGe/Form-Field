@@ -15,6 +15,7 @@ import { StudioRenderer } from '../rendering/StudioRenderer';
 import type { Project } from '../shared/types';
 import { BoardHand } from './board';
 import { BLENDS, BOARD, FLAT, SHEET, SIDES, eqGain, gripLayer, gripNow, onAir, type BlendStyle, type Board, type Eq, type Hands, type Side } from './mix';
+import { FrameGate } from '../rendering/gate';
 import { Pace, UNSEEN } from './pace';
 import { mixFragment, showFragment } from './shaders';
 
@@ -165,6 +166,10 @@ export class MixRenderer {
     }
   }
 
+  private gate: FrameGate | null = null;
+  /** Ask on every refresh, before `draw`: false leaves the picture as it is this time. */
+  due(now: number): boolean { return (this.gate ??= new FrameGate(this.renderer.getContext() as WebGL2RenderingContext)).due(now); }
+
   /** Draws the next frame at this size and leaves it on the graphics card for `toCanvas` and the previews. */
   draw(frame: MixFrame, now: number, width: number, height: number): void {
     if (this.lost || this.disposed) return;
@@ -196,12 +201,14 @@ export class MixRenderer {
     if (this.lost) return;
     this.size(width, height);
     this.final(this.picture, null, true);
+    this.gate?.sent();
   }
   /** Shows the mix and both decks on the canvas, each this large, laid out as SHEET says. */
   sheetToCanvas(width: number, height: number): void {
     if (this.lost) return;
     this.size(width * 3, height);
     this.drawSheet(null, width * 3, height, false);
+    this.gate?.sent();
   }
   /** The same three pictures as bytes from the top left, for the window that has the controls. */
   async sheetPixels(width: number, height: number): Promise<Uint8ClampedArray<ArrayBuffer> | null> {

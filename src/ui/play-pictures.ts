@@ -18,15 +18,18 @@ export function axesOf(layer: Layer, device: Device, n: number, type: Readonly<R
 export const shareAt = ([lo, hi]: readonly [number, number], n: number): number => Math.min(1, Math.max(0, (n - lo) / (hi - lo)));
 export const placeAt = ([lo, hi]: readonly [number, number], share: number): number => lo + Math.min(1, Math.max(0, share)) * (hi - lo);
 
-interface Picture { canvas: HTMLCanvasElement; cols: number; rows: number; rank: number; /** What it was drawn from, and when. */ sign: string; when: number; todo: number[]; make(cell: number): Layer | null; live?: Side }
+interface Picture { canvas: HTMLCanvasElement; cols: number; rows: number; rank: number; /** What it was drawn from, and when. */ sign: string; when: number; todo: number[]; make(cell: number): Layer | null; live?: Side; /** What `make` reads: nothing of it has changed, nothing has to be made. */ reads(): readonly unknown[]; read?: readonly unknown[] }
 /** Pads whose pictures would all look the same, measured on each instrument and effect alone: they show their deck as it plays. A fixed list, so a pad never changes what it is while it is played. */
 const FLAT = new Set('src:morphogen/0 src:morphogen/1 src:creature/0 src:smokecloud/0 src:smokecloud/1 src:iris/1 src:orbital/0 src:orbital/1 mosh/0 balance/0 glow/0 defocus/0 rays/0 fur/0 brush/0 rain/0 vhs/0 jpeg/0 lake/0 aerial/0 neon/0 punch/0 key/0 extrude/0 weave/0 vapour/0'.split(' '));
-const WIDTH = 240, HEIGHT = 135, /** A picture is looked at again this often. */ LOOK_MS = 250, AGAIN_MS = 900, /** While the projector is on, it has the graphics card. */ OUTPUT_MS = 50, /** How many are kept for when their device comes back. */ KEPT = 60;
+const WIDTH = 240, HEIGHT = 135, /** A picture is looked at again this often at most. */ AGAIN_MS = 900, /** While a hand moves, the graphics card is the mix's: the pictures follow when it has rested this long. */ REST_MS = 250, /** While the projector is on, it has the graphics card. */ OUTPUT_MS = 50, /** How many are kept for when their device comes back. */ KEPT = 60;
 /** Where in the loop they are taken: past the start, where some looks are still empty. */
 const PHASE = 1.9;
 
 const effectsOn = (layer: Layer) => finishRackEffects(layer, visibleParameterDefinitions(layer));
 const alone = (layer: Layer, id: string | null) => effectsOn(layer).reduce((l, e) => withShare(l, e.id, e.id === id ? Math.max(.75, usualShare(l, e.id)) : 0), layer);
+
+/** What a deck's pictures are made from. */
+const deckReads = (side: Side) => () => { const { to, type } = mixSession.board(side); return [mixSession.layerOf(side), to, type]; };
 
 export class PlayPictures {
   private readonly all = new Map<string, Picture>();
@@ -34,13 +37,16 @@ export class PlayPictures {
   private readonly studio = new StudioRenderer(this.canvas);
   private readonly base = createProject();
   private stopped = false;
+  private moved = 0;
+  private set = mixSession.get().set;
+  private readonly hears = [mixSession.onHands(() => { this.moved = performance.now(); }), mixSession.subscribe(() => { const { set } = mixSession.get(); if (set !== this.set) { this.set = set; this.moved = performance.now(); } })];
   constructor() { void this.run(); }
-  dispose(): void { this.stopped = true; }
+  dispose(): void { this.stopped = true; for (const stop of this.hears) stop(); }
 
   /** Every place of one pad. */
   pad(side: Side, device: Device, n: number): Picture {
     const kind = mixSession.layerOf(side)!.kind, cols = n ? 3 : 5, rows = 3;
-    return this.kept(`${side}/${kind}/${device}/${n}`, { cols, rows, rank: 0, ...(FLAT.has(`${device === 'src' ? `src:${kind}` : device}/${n}`) ? { live: side } : {}), make: cell => {
+    return this.kept(`${side}/${kind}/${device}/${n}`, { cols, rows, rank: 0, reads: deckReads(side), ...(FLAT.has(`${device === 'src' ? `src:${kind}` : device}/${n}`) ? { live: side } : {}), make: cell => {
       const look = mixSession.layerOf(side), board = mixSession.board(side);
       if (look?.kind !== kind) return null;
       const layer = device !== 'src' && shareIn(look, device) < usualShare(look, device) * .6 ? withShare(look, device, usualShare(look, device)) : look, a = axesOf(layer, device, n, board.type);
@@ -51,14 +57,14 @@ export class PlayPictures {
   }
   /** What one effect does to this look by itself. */
   effect(side: Side, id: string): Picture {
-    return this.kept(`${side}/${id}/face`, { cols: 1, rows: 1, rank: 1, make: () => {
+    return this.kept(`${side}/${id}/face`, { cols: 1, rows: 1, rank: 1, reads: deckReads(side), make: () => {
       const look = mixSession.layerOf(side), board = mixSession.board(side);
       return look && boardLayer(alone(look, id), { to: Object.fromEntries(Object.entries(board.to).filter(([key]) => ['src', id].includes(partsOf(key)[0]))), type: board.type });
     } });
   }
   /** What a master effect does to the look the fader is on. */
   master(id: string): Picture {
-    return this.kept(`master/${id}`, { cols: 1, rows: 1, rank: 1, make: () => {
+    return this.kept(`master/${id}`, { cols: 1, rows: 1, rank: 1, reads: () => { const side = mixSession.heading(); return [mixSession.layerOf(side) ?? mixSession.layerOf(side ? 0 : 1), mixSession.get().set.effects]; }, make: () => {
       const side = mixSession.heading(), look = mixSession.layerOf(side) ?? mixSession.layerOf(side ? 0 : 1), effect = FINISH_EFFECTS.find(e => e.id === id)!;
       return look && pasteFinishEffects({ ...alone(look, null), order: undefined }, copyFinishEffects(masterLayer(mixSession.get().set.effects), [effect]), visibleParameterDefinitions(look));
     } });
@@ -78,7 +84,7 @@ export class PlayPictures {
     if (!w || !h || Math.abs(canvas.width - w) < 7 && Math.abs(canvas.height - h) < 7) return;
     const old = canvas.width && picture.sign ? Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }) : null;
     old?.getContext('2d')!.drawImage(canvas, 0, 0);
-    canvas.width = w; canvas.height = h; picture.sign = '';
+    canvas.width = w; canvas.height = h; picture.sign = ''; picture.read = undefined;
     if (old) canvas.getContext('2d')!.drawImage(old, 0, 0, w, h);
   }
   /** A deck has a new frame: the pads that show it take it. */
@@ -89,23 +95,29 @@ export class PlayPictures {
     }
   }
 
+  /** Finds one picture that is out of date and lists what of it to draw. One at a time: working out a look takes a moment. */
   private look(now: number): void {
     for (const picture of this.all.values()) {
       const { canvas, todo, when, live, cols, rows } = picture;
       if (live !== undefined || todo.length || now - when < AGAIN_MS || !canvas.isConnected || !canvas.width) continue;
+      const reads = picture.reads();
+      if (picture.read?.every((was, i) => was === reads[i])) continue;
+      picture.read = reads;
       const rest = picture.make(cols * rows > 1 ? -1 : 0), sign = rest && JSON.stringify([rest.kind, rest.params, rest.palette, rest.order]);
-      if (!sign || sign === picture.sign) continue;
+      if (!sign || sign === picture.sign) return;
       picture.sign = sign; picture.when = now;
       const n = cols * rows, middle = (n - 1) / 2;
       // The last is drawn first: the middle, where the look itself is.
       picture.todo = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(b - middle) - Math.abs(a - middle));
+      return;
     }
   }
   private async run(): Promise<void> {
     const wait = (ms: number) => new Promise(done => setTimeout(done, ms));
-    for (let looked = 0; !this.stopped;) {
+    while (!this.stopped) {
       const now = performance.now();
-      if (now - looked > LOOK_MS) { looked = now; this.look(now); }
+      if (now - this.moved < REST_MS) { await wait(80); continue; }
+      this.look(now);
       const next = [...this.all.values()].filter(p => p.todo.length && p.canvas.isConnected).sort((a, b) => a.rank - b.rank)[0];
       if (!next || document.hidden) { await wait(80); continue; }
       await this.draw(next, next.todo.pop()!).catch(error => console.warn('A small picture could not be drawn.', error));

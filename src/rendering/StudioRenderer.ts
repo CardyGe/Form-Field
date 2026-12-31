@@ -1,3 +1,4 @@
+import { FrameGate } from './gate';
 import type { OrbitalClock } from '../core/orbital';
 import { TunnelAudio, usesTunnelAudio } from '../react/tunnel-audio';
 import { EmberSmokeAudio, usesEmberSmokeAudio, type SmokeAudioFrame } from '../react/ember-smoke';
@@ -878,6 +879,8 @@ export class StudioRenderer {
   }
   private drawState() { return { autoClear: this.renderer.autoClear, clear: this.renderer.getClearColor(new THREE.Color()), alpha: this.renderer.getClearAlpha() }; }
 
+  /** For a page that draws on every refresh. */
+  frameGate(): FrameGate { return new FrameGate(this.renderer.getContext() as WebGL2RenderingContext); }
   isContextLost(): boolean { return this.renderer.getContext().isContextLost(); }
 
   private assertUsable(): void {
