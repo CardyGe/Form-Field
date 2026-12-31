@@ -1,3 +1,4 @@
+import { FrameGate } from './gate';
 import type { OrbitalClock } from '../core/orbital';
 import { TunnelAudio, usesTunnelAudio } from '../react/tunnel-audio';
 import { EmberSmokeAudio, usesEmberSmokeAudio, type SmokeAudioFrame } from '../react/ember-smoke';
@@ -414,6 +415,8 @@ export class StudioRenderer {
   private readonly soon = new Set<Finish>();
   /** The effects each layer showed in the last frame. Empty after a prepare: a new look's first frame is always whole. */
   private readonly shownFinishes = new Map<string, readonly Finish[]>();
+  /** How many effects the last frame drew. */
+  get effectsShown(): number { let n = 0; for (const shown of this.shownFinishes.values()) n += shown.length; return n; }
   private readonly layerLinks = new LayerLinks();
   readonly carry = new Carry();
   private mosh: DatamoshPass | null = null;
@@ -878,6 +881,8 @@ export class StudioRenderer {
   }
   private drawState() { return { autoClear: this.renderer.autoClear, clear: this.renderer.getClearColor(new THREE.Color()), alpha: this.renderer.getClearAlpha() }; }
 
+  /** For a page that draws on every refresh. */
+  frameGate(): FrameGate { return new FrameGate(this.renderer.getContext() as WebGL2RenderingContext); }
   isContextLost(): boolean { return this.renderer.getContext().isContextLost(); }
 
   private assertUsable(): void {
